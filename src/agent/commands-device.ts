@@ -4,6 +4,7 @@ import { catalogProduct } from "../document/typical-gen/presets/camera-swap.ts";
 import { keptCableKeeps, keptParts, keptProblem, keptValue } from "../document/door-kept.ts";
 import { aimOptics, deviceTypical } from "../document/view-cone-resolve.ts";
 import { pairDoorTwinCode } from "../document/pair-door-twin.ts";
+import { doorHardwareHints, doorHardwareText, noRexTwinCode } from "../document/door-hardware-words.ts";
 import { gatewayProductOf, isGatewaySpec, lockLineOf } from "../document/panel-layout/wireless.ts";
 import { isWirelessLock } from "../document/range-resolve.ts";
 import { runsOfDevice } from "../document/links/resolve.ts";
@@ -425,11 +426,15 @@ export function addOneSteps(root: string, given: Args): Step[] {
       // A Verkada camera whose Location names a pole takes EDC's pole Typical for it (Carteret, round 3: a CB62-TE at "Pole 1" took Q7).
       const location = flag(args, "location") ?? "";
       // A Verkada reader or intercom on a pair of doors with crash bars takes the strike pair (A44, A45; blind test set 4 job 02).
+      // A reader door whose exit device or kept hardware lets people out takes A8, no REX (blind test set 5 job 04, Avon ES).
       const pairWords = { leaves: flag(args, "leaves"), text: ["description", "hardware", "location", "door"].map((key) => flag(args, key) ?? "").join(" ") };
-      const twin = named && flag(args, "typical") === undefined ? indoorTwinCode(doc.typicals, named, location) ?? poleTwinCode(doc.typicals, named, location) ?? pairDoorTwinCode(doc.typicals, named, pairWords) ?? room(named) : null;
+      const twin = named && flag(args, "typical") === undefined ? indoorTwinCode(doc.typicals, named, location) ?? poleTwinCode(doc.typicals, named, location) ?? pairDoorTwinCode(doc.typicals, named, pairWords) ?? noRexTwinCode(doc.typicals, named.defaultTypicalId, doorHardwareText({ hardware: flag(args, "hardware"), description: flag(args, "description"), location }), flag(args, "kept") ?? "") ?? room(named) : null;
       if (twin) {
         const flags = new Map(args.flags);
         flags.set("typical", [`library:${twin}`]);
+        // The no-REX door keeps the composite door cable to the controller, its REX pair spare: EDC runs "new comp cable to
+        // the door" on every Avon ES door, REX or none (REV A, Doors 1 to 5; calculator 2 x 500 ft composite).
+        if (twin === "A8" && flag(args, "cable") === undefined) flags.set("cable", ["L"]);
         args = { ...args, flags };
       }
       return libraryCopySteps(root, doc, flag(args, "typical"));
@@ -660,7 +665,9 @@ export const DEVICE_COMMANDS: Command[] = [
       const noTypical = bare.length ? `${listWords(bare)} ${bare.length === 1 ? "has" : "have"} no Typical, so Issue stops on ${bare.length === 1 ? "it" : "them"}: the Typical gives the mounting height, back box, voltage and cable label. Pick one with plot device set <job> ${bare[0]} --typical <code>. plot library list shows the codes.` : "";
       // A new reader or intercom that shares a door with the other, each buying the lock (blind test set 4 job 02 round 3, bug 3).
       const doubled = doubleDoorHints(doc, new Set(doc.devices.filter((device) => !had.has(device.id)).map((device) => device.name)));
-      const out = { ...result, ...(doubled.length ? { hints: doubled } : {}), ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}), ...(subpanels.length ? { subpanels } : {}), ...(ceiling ? { ceiling } : {}), ...(noTypical ? { noTypical } : {}) };
+      // A door whose hardware words and Typical disagree says so, with the change to make (door-hardware-words.ts).
+      const doorHardware = doc.devices.filter((device) => !had.has(device.id)).flatMap((device) => doorHardwareHints(device, deviceTypical(doc, device)));
+      const out = { ...result, ...(doubled.length ? { hints: doubled } : {}), ...(doorHardware.length ? { doorHardware } : {}), ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}), ...(subpanels.length ? { subpanels } : {}), ...(ceiling ? { ceiling } : {}), ...(noTypical ? { noTypical } : {}) };
       if (bool(args, "dry-run")) return out;
       // A new ACP takes the doors nearest it: five doors changed panel and the reply said nothing (hub, Manchester Phase 3).
       const after = doorPanels(doc);

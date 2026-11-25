@@ -1175,3 +1175,24 @@ one export (`plot labor`), easy to change or drop.
 | A camera pole Block in every new job | test/device.test.ts pins the default Block list; the GC hand-hole took the same road | No stock Block: `block find pole` gives the one `block add` command |
 | The anchor basket's part number | StrongPoles' spec sheet names the SteadyMax 20/25/30 Anchor Basket Assembly with no part number | Prints "SP-SM25XH anchor basket" |
 | A pole and its camera on one spot | The sameSpot check fails a pole placed on its camera's own spot | The hint says to place the pole just beside its camera |
+
+## Settled 2026-11-25 (KAL-612 fixes 72, blind test set 5 job 04: Avon ES reader doors)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A Verkada reader door whose exit device has no electric hardware, or that keeps its electric hardware | **Changed: dropped with no `--typical`, it takes library A8 (no REX) in place of A6, on the composite L (L2 spare).** A typed Typical stays, and `device add` and `job check` offer A8 as a hint (`doorHardware`) | Avon ES design REV A 2-20-2025 and calculator: no REX on any of five doors (Doors 3, 5 exit devices; 1, 2, 4 reuse their hardware), "Run new comp cable to the door" on each, 2 x 500 ft composite. Washington Twp Library (hub job 46): inside doors keep their lock, no REX. Meadowbrook ES (167): rim exit pairs with no motion REX |
+| An exit device with no electric hardware, strike by others | **Added: a hint** naming `--lockModel "HES 9600-630"` (surface rim strike for the bar's latch), never a silent buy | Avon Doors 3 and 5: "New HES 9600 RIM Strike for Exit Device 3/4 Latch"; calculator 2 x HES 9600-630 |
+| Hardware words that say the door keeps its electric hardware | **Added: a hint** naming `--kept lock` | Avon Doors 1, 2, 4: "Reuse the electronic hardware currently installed" |
+| Hardware words that say electric latch retraction (QEL) on a strike Typical | **Added: a hint** naming A28 | Ringwood Ryerson (hub job 96): A6 retyped for a QEL bar |
+| A reader's Wall type | **Changed: `--wallType Mullion` buys no ACC-AD-BP, as mullion words did; Brick (block, CMU, concrete, stone) keeps it, and the Access schedule's Notes say "Reader brick mounted, on its backplate."** | Avon Door 1 "New Brick mounted AD34 Reader", Doors 3 to 5 "New mullion mounted AD34 Reader". Backplate rule as KAL-699 (Mt Holly 46 of 46; Morehead City none on mullions) |
+| The ACP's Blocks row beside its boards under Head End | **Changed: "ACP (one panel, 2 boards), see Head End ..." when a panel holds more than one board** | Avon calculator lists one line, AC42-HW Qty 2; Plot's "AC43, 1" beside "AC43, 2" read as three controllers |
+| A scale measured from two points | **Changed: within 2% of a standard scale, on a plan with nothing on it yet, it rounds to it (reply `roundedFrom`; `--snap off` keeps it). Past 2% the reply's note says the scale is measured and names the nearest standard one** | Avon's scans have no scale bar; title blocks printed 1" = 22'-2 5/8" and 1" = 21'-7 3/4". Two points picked on a scan miss by about 1% |
+| `plot labor --help` | **Fixed: a group word with --help prints that group's usage** | Avon gaps.md, Plot bugs |
+
+### Owner's calls (fixes 72)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Backplates on Avon | EDC's notes say Door 1 brick and Doors 3 to 5 mullion (Door 2 says neither), which by KAL-699's rule buys 2; the calculator buys 3 | The rule stays: one with each AD34 not on a mullion |
+| Library A8 typed by hand runs three cables (L1, L3, L4); A8 picked from the hardware words runs the composite L | Avon runs composite to every no-REX door; A8's own note says "No REX, so no composite" | A typed A8 is unchanged; the hint to A8 adds `--cable L` |
+| REX on a kept-hardware door | Avon and Washington Twp leave it off; Pinelands (161) keeps the old REX on a takeover door | No new REX where the words or `--kept` say the lock stays; a reader swap keeps everything, as before |

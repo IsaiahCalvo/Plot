@@ -6,6 +6,9 @@ import { pagingRoomsHint } from "./paging-rooms-hint.ts";
 import { hornCoverageHint } from "./commands-paging-coverage.ts";
 import { exteriorHornHint } from "../document/systems/exterior-horns.ts";
 import { gateHint, retrofitHint } from "../document/retrofit-hint.ts";
+import { doorHardwareHints } from "../document/door-hardware-words.ts";
+import { isWork } from "../document/device-status.ts";
+import { deviceTypical } from "../document/view-cone-resolve.ts";
 import { siteCableHint } from "../document/site-cable-hint.ts";
 import { multisensorHint } from "../document/multisensor-hint.ts";
 import { atDoorHint } from "../document/at-door-hint.ts";
@@ -252,6 +255,7 @@ export const JOB_COMMANDS: Command[] = [
       const tieIn = tieInHint(settled as never);
       const atDoor = atDoorHint(settled);
       const gate = gateHint(settled);
+      const doorHardware = settled.devices.filter(isWork).flatMap((device) => doorHardwareHints(device, deviceTypical(settled, device)));
       const siteCable = siteCableHint(settled as never);
       const multisensor = multisensorHint(settled as never);
       const pagingRooms = await pagingRoomsHint(settled);
@@ -300,6 +304,9 @@ export const JOB_COMMANDS: Command[] = [
         ...(atDoor ? { controllerAtDoor: { ok: true, hint: atDoor } } : {}),
         // A gate bought all new while the other doors keep their hardware: a hint (Ringwood p.4, Hewitt's iron gate).
         ...(gate ? { gateHardware: { ok: true, hint: gate } } : {}),
+        // A door whose hardware words and Typical disagree (a strike by others on an exit device, a kept lock bought new, a REX
+        // the hardware makes needless): a hint each, never a fault (blind test set 5 job 04, Avon ES).
+        ...(doorHardware.length ? { doorHardware: { ok: true, hints: doorHardware } } : {}),
         // Outdoor and extended-reach CAT 6 on one site, where one cable buys fewer boxes: a hint (Hillsdale calc, 3 boxes of one cable).
         ...(siteCable ? { siteCable: { ok: true, hint: siteCable } } : {}),
         // Three or more single cameras on one pole, where one four-sensor camera may do: a hint (Carteret, EDC's CH63-E a pole).

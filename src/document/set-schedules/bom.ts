@@ -494,6 +494,18 @@ function hubRoom(device: Device): string {
   return spot.kind === "placed" ? `${spot.sheetId} ${Math.round(spot.xIn)},${Math.round(spot.yIn)}` : "";
 }
 
+/**
+ * " (one panel, 2 boards)" for ACPs that hold more than one board each: the Blocks row names the panel and its first
+ * board's model, and Head End buys each board, so "AC43, 1" beside "AC43, 2" read as three controllers (Avon ES, blind
+ * test set 5 job 04; EDC's calculator lists one line, AC42-HW Qty 2). Blank when each panel holds one board.
+ */
+function panelBoardsWords(host: SetScheduleHost, panels: readonly Device[]): string {
+  const ids = new Set(panels.map((device) => device.id));
+  const boards = panelJob(host as unknown as PanelHost).builds.filter((build) => ids.has(build.panel.device.id)).reduce((sum, build) => sum + build.boards.length, 0);
+  if (boards <= panels.length) return "";
+  return ` (${panels.length === 1 ? "one panel" : `${panels.length} panels`}, ${boards} boards)`;
+}
+
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   // A switch in a pole or outdoor enclosure is bought as that enclosure's switch, under Head End (bughunt 14).
   const inEnclosure = new Set(enclosureGearOf(host).flatMap((g) => g.wall.flatMap((item) => (item.deviceId ? [item.deviceId] : []))));
@@ -551,7 +563,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
         const swap = (text: string): string => text.replace(new RegExp(`\\b(WV-)?${bare.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "gi"), (hit, wv) => (wv ? bucket.model : bucket.model.replace(/^WV-/i, "")));
         named = swap(named);
       }
-      let what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : bucket.kept ? `${named} (existing reader, kept)` : named) : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
+      let what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : bucket.kept ? `${named} (existing reader, kept)` : named) : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}${panelBoardsWords(host, bucket.devices)}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
       // A LENS cabinet is bought whole and drawn on its wall layout: it names itself, it is not short a Typical
       // (look passes 6 and 9: CPC and Calvary printed "LENS, no Typical yet" for their expansions).
       const cabinet = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "lensPanel") ? lensCabinet(bucket.block) : null;
@@ -985,13 +997,15 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   // box holds only its plastic single gang and mullion mount plates (Verkada AD34 datasheet, "Included accessories" and
   // "Ordering information", read 2026-11-17). EDC's calcs buy one with each new AD34 (Mt Holly 46 of 46, KAL-699 gap 10;
   // Hardyston 39, Kent Place 27, Union Catholic 14: all bom adds), not on a mullion (Morehead City's calc; Lavallette
-  // buys 5 for 7). A row the Typical keys, or a line typed under Other Items, stands instead.
+  // buys 5 for 7). A row the Typical keys, or a line typed under Other Items, stands instead. The Wall type field counts
+  // too: --wallType Mullion takes none, --wallType Brick keeps it (Avon ES, blind test set 5 job 04: Door 1's reader brick
+  // mounted, the others on the mullion).
   const plates = new Map<Device, number>();
   for (const device of devices) {
     const typical = typicalOf(host, device);
     if (!typical || !isWork(device) || statusOf(device) === "relocate" || isOwnerFurnished(device) || keys(device, /^ACC-AD-BP/i)) continue;
     const readers = typical.parts.filter((row) => /^verkada$/i.test(row.maker.trim()) && /^AD34\b/i.test(row.partNumber.trim()) && !row.byOthers && !row.existing && !EXISTING_ROW.test(row.description));
-    const mullion = /\bmullion\b/i.test(`${readers.map((row) => row.description).join(" ")} ${typical.subtitle ?? ""} ${deviceField(device, "model")} ${deviceField(device, "location")} ${deviceField(device, "surface")} ${device.description ?? ""}`);
+    const mullion = /\bmullion\b/i.test(`${readers.map((row) => row.description).join(" ")} ${typical.subtitle ?? ""} ${deviceField(device, "model")} ${deviceField(device, "location")} ${deviceField(device, "surface")} ${deviceField(device, "wallType")} ${device.description ?? ""}`);
     const count = mullion ? 0 : readers.reduce((sum, row) => sum + partQty(row), 0);
     if (count > 0) plates.set(device, count);
   }
