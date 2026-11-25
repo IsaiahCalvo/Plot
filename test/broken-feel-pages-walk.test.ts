@@ -797,20 +797,22 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.locator(".strip-split").first().focus();
     await page.keyboard.press("Tab");
     await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false);
-    const title = (): Promise<string> => page.evaluate(() => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 240));
+    // Read the picked row from the panel's words and its field values: two
+    // Camera rows have the same words and differ only in their Tag field.
+    const title = (): Promise<string> => page.evaluate(() => [document.querySelector(".props-panel")?.textContent ?? "", ...Array.from(document.querySelectorAll<HTMLInputElement | HTMLSelectElement>(".props-panel input, .props-panel select"), (field) => field.value)].join(" | ").replace(/\s+/g, " ").trim());
     const before = await title();
     // Tab left the page for the tools: no row could be picked without the mouse.
     await page.keyboard.press("Tab");
-    await page.waitForFunction((was) => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 240) !== was, before, { timeout: 5000 });
+    await page.waitForFunction((was) => [document.querySelector(".props-panel")?.textContent ?? "", ...Array.from(document.querySelectorAll<HTMLInputElement | HTMLSelectElement>(".props-panel input, .props-panel select"), (field) => field.value)].join(" | ").replace(/\s+/g, " ").trim() !== was, before, { timeout: 5000 });
     const first = await title();
     expect(await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId)).toBe("D1");
     await page.keyboard.press("Tab");
-    await page.waitForFunction((was) => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 240) !== was, first, { timeout: 5000 });
+    await page.waitForFunction((was) => [document.querySelector(".props-panel")?.textContent ?? "", ...Array.from(document.querySelectorAll<HTMLInputElement | HTMLSelectElement>(".props-panel input, .props-panel select"), (field) => field.value)].join(" | ").replace(/\s+/g, " ").trim() !== was, first, { timeout: 5000 });
     await page.keyboard.press("Shift+Tab");
-    await page.waitForFunction((was) => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 240) === was, first, { timeout: 5000 });
+    await page.waitForFunction((was) => [document.querySelector(".props-panel")?.textContent ?? "", ...Array.from(document.querySelectorAll<HTMLInputElement | HTMLSelectElement>(".props-panel input, .props-panel select"), (field) => field.value)].join(" | ").replace(/\s+/g, " ").trim() === was, first, { timeout: 5000 });
     expect(await page.evaluate(() => document.activeElement?.matches("[data-desk]") ?? false)).toBe(true);
     await page.keyboard.press("Escape");
-    await page.waitForFunction((was) => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 240) === was, before, { timeout: 5000 });
+    await page.waitForFunction((was) => [document.querySelector(".props-panel")?.textContent ?? "", ...Array.from(document.querySelectorAll<HTMLInputElement | HTMLSelectElement>(".props-panel input, .props-panel select"), (field) => field.value)].join(" | ").replace(/\s+/g, " ").trim() === was, before, { timeout: 5000 });
     await page.keyboard.press("Tab");
     await page.waitForFunction(() => document.activeElement?.matches(".dock-btn") ?? false, undefined, { timeout: 5000 });
     await page.context().close();
