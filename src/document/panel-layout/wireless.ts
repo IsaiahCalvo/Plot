@@ -44,6 +44,13 @@ export interface GatewayProduct {
   readonly locks: number | null;
   /** Lock to gateway, feet, through normal walls. */
   readonly reachFt: number | null;
+  /**
+   * How far out `gateway place` puts a lock from its gateway, when that is less than the maker's figure: EDC plans the
+   * AD-400 radio at 150 ft ("150' Range to AD400 Locks", South River ES design p.1 and p.2, blind test set 5 job 02),
+   * against Schlage's 200 ft "typical" through normal walls (data sheet 104447), and moved New Hanover's Bradley Creek
+   * hub off a door spot 187 ft from its far lock "for better RF" (SOW Rev B). The coverage circle keeps the maker's.
+   */
+  readonly planFt?: number;
   /** Where the numbers came from. */
   readonly source: string;
   /** Its draw at 24 VDC, when its data sheet gives one (the GWE: 100 mA, against 330 mA at 12 VDC). */
@@ -52,12 +59,12 @@ export interface GatewayProduct {
   readonly ownController?: true;
 }
 
-const PIM400_GATEWAY: GatewayProduct = { model: "PIM400-485", name: "Schlage PIM400-485", type: "M4", line: "ad", locks: 16, reachFt: 200, source: "Schlage data sheet 104447" };
+const PIM400_GATEWAY: GatewayProduct = { model: "PIM400-485", name: "Schlage PIM400-485", type: "M4", line: "ad", locks: 16, reachFt: 200, planFt: 150, source: "Schlage data sheet 104447" };
 /**
  * PIM400-1501: a PIM400 with a Mercury LP1501 inside, on PoE over CAT6, its own IP controller (South Amboy,
  * gap 3). Same AD radio as the PIM400-485 (16 locks, 200 ft); it lands on the network, never on a panel port.
  */
-const PIM1501_GATEWAY: GatewayProduct = { model: "PIM400-1501", name: "Schlage PIM400-1501", type: "", line: "ad", locks: 16, reachFt: 200, source: "Schlage PIM400 data sheets", ownController: true };
+const PIM1501_GATEWAY: GatewayProduct = { model: "PIM400-1501", name: "Schlage PIM400-1501", type: "", line: "ad", locks: 16, reachFt: 200, planFt: 150, source: "Schlage PIM400 data sheets", ownController: true };
 const GWE_GATEWAY: GatewayProduct = { model: "GWE", name: "Schlage ENGAGE GWE", type: "M10", line: "engage", locks: 5, reachFt: 30, source: "Schlage ENGAGE GWE data sheet 110842", mA24: 100 };
 /** Verkada WH32 in hub mode for AL54 locks (AL54 End-to-End Setup Guide: 16 locks a hub, 150 ft; Plumsted, hub job 75). */
 const WH32_GATEWAY: GatewayProduct = { model: "WH32", name: "Verkada WH32", type: "M16", line: "vlink", locks: 16, reachFt: 150, source: "Verkada AL54 End-to-End Setup Guide" };

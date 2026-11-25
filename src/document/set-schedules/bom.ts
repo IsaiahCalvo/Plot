@@ -26,7 +26,7 @@ import { closetNameIn, closetPlanOf, type ClosetSource } from "../closets.ts";
 import { accessDoors } from "./access.ts";
 import { exitReaderBuys } from "../exit-readers.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
-import { batteryBoxes } from "../panel-layout/build.ts";
+import { batteryBoxes, type PanelBuild } from "../panel-layout/build.ts";
 import { BATTERY_12AH, BATTERY_7AH, IPRO_BT1212, type Product } from "../panel-layout/catalog.ts";
 import { closetsOf, equipmentOf } from "../links/types.ts";
 import { homeClosetOf, type HomeClosetDoc } from "../links/closets.ts";
@@ -448,12 +448,60 @@ function lensCabinet(block: string): Equipment {
 /** The closet supply for ENGAGE hubs past the first (Altronix AL600ULACMCB: 12 VDC, 6 A). */
 export const HUB_CLOSET_SUPPLY = { part: "AL600ULACMCB", amps: 6, description: "Power Supply, 12 VDC 6 A, in the closet, for the Wireless Lock Hubs past the first on each panel's RS-485 bus" } as const;
 
-/** The closet an ENGAGE hub (ACCX-HUB-GWE) out on the plan homes to, whose supply powers it; null keeps the AL175ULX rule. */
-export function engageHubCloset(host: SetScheduleHost, device: Device): string | null {
-  if (device.placement.kind !== "placed") return null;
-  const typical = typicalOf(host, device);
-  if (!typical || !typical.parts.some((row) => /^ACCX-HUB-GWE/i.test(row.partNumber.trim()))) return null;
-  return homeClosetOf(host as unknown as HomeClosetDoc, device)?.closet?.id ?? null;
+/** The supplies Verkada's hubs past the first on a panel's bus take, as the BOM buys them and labor prices them. */
+export type HubSupplyPlan = {
+  /** Each closet's hub supply (AL600ULACMCB): the hubs it feeds and how many supplies, one per 6 A. */
+  readonly closets: readonly { readonly key: string; readonly hubs: readonly Device[]; readonly qty: number }[];
+  /** AL175ULX supplies where the hubs hang (hubs in one room share one, one per 1.75 A), and the hubs they serve. */
+  readonly local: { readonly qty: number; readonly rooms: readonly { readonly hubs: readonly Device[]; readonly qty: number }[]; readonly users: readonly Device[] };
+};
+
+/**
+ * Verkada's wireless lock hubs chain on one RS-485 bus a panel, but a door port powers one device only (Verkada
+ * "Third-Party Wireless Locks": never daisy-chain power from a door port), so the hubs past the first need 12 VDC of
+ * their own. Two or more past the first on a panel in a closet share the closet's hub supply, each on its own output
+ * (panel-layout/gateway-supply.ts withHubClosetSupply has the evidence; Landing.closetHubSupply marks them): one
+ * Altronix AL600ULACMCB a closet, one more per 6 A. The rest each take an Altronix AL175ULX where they hang, one per
+ * 1.75 A, hubs in one room sharing one (Norwood, hub job 113 gap 2), as power never runs hub to hub (New Hanover, blind
+ * test set 4 job 01, design p.2 "WIRING RULES"). Grouped by the hub's Panel field, else its home closet. An
+ * owner-furnished hub keeps the supply it has (South River, hub job 115 gap 4).
+ */
+export function hubSupplyPlan(host: SetScheduleHost, devices: readonly Device[]): HubSupplyPlan {
+  const none: HubSupplyPlan = { closets: [], local: { qty: 0, rooms: [], users: [] } };
+  const isHub = (device: Device): boolean => (typicalOf(host, device)?.parts ?? []).some((row) => /^ACCX-HUB-/i.test(row.partNumber));
+  const hubs = devices.filter((device) => isWork(device) && !isOwnerFurnished(device) && isHub(device));
+  if (hubs.length < 2) return none;
+  const groups = new Map<string, Device[]>();
+  for (const device of hubs) {
+    const key = deviceField(device, "panel").trim().toUpperCase() || `closet:${homeClosetOf(host as never, device)?.closet?.id ?? ""}`;
+    groups.set(key, [...(groups.get(key) ?? []), device]);
+  }
+  const drawOf = (device: Device): number => ((typicalOf(host, device) ? typicalWiring(typicalOf(host, device)!) : null)?.parts ?? []).reduce((sum, part) => sum + (part.drawMa ?? 0), 0) || 330;
+  // The hub the panel powers is the first on its bus (the wall layout's order).
+  const builds = panelJob(host as unknown as PanelHost).builds;
+  const landed = new Map(builds.flatMap((build) => build.landings.flatMap((landing) => (landing.pimBus === undefined ? [] : landing.door.members.map((member) => [member.id, { landing, build }] as const)))));
+  const closetOf = (build: PanelBuild): string => homeClosetOf(host as never, build.panel.device)?.closet?.id ?? `room:${build.panel.room.trim().toLowerCase()}`;
+  const closets = new Map<string, Device[]>();
+  const local: { hubs: Device[]; qty: number }[] = [];
+  const users: Device[] = [];
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const rest = [...group].sort((a, b) => (landed.get(a.id)?.landing.pimBus ?? 99) - (landed.get(b.id)?.landing.pimBus ?? 99)).slice(1);
+    const rooms = new Map<string, Device[]>();
+    for (const device of rest) {
+      const at = landed.get(device.id);
+      if (at?.landing.closetHubSupply) closets.set(closetOf(at.build), [...(closets.get(closetOf(at.build)) ?? []), device]);
+      else rooms.set(hubRoom(device), [...(rooms.get(hubRoom(device)) ?? []), device]);
+    }
+    for (const room of rooms.values()) local.push({ hubs: room, qty: Math.ceil(room.reduce((sum, device) => sum + drawOf(device), 0) / 1000 / 1.75) });
+    if (rooms.size) {
+      users.push(...group.filter((device) => !landed.get(device.id)?.landing.closetHubSupply));
+    }
+  }
+  return {
+    closets: [...closets].map(([key, list]) => ({ key, hubs: list, qty: Math.ceil(list.reduce((total, device) => total + drawOf(device), 0) / 1000 / HUB_CLOSET_SUPPLY.amps) })),
+    local: { qty: local.reduce((sum, room) => sum + room.qty, 0), rooms: local, users },
+  };
 }
 
 /**
@@ -1020,62 +1068,22 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     const entry = { maker: "Aiphone", part: "IXGW-TGW", description: "IXG Series Mobile App and Cellular Gateway, one per system, DIN rail in the head end", qty: 1, codes: new Set<string>(), ids: new Set(ixg.map((device) => device.id)), systems: new Set<BomSystem>(ixg.map((device) => deviceSystem(host, device))), byOthers: false, pole: false };
     parts.set("aiphone\u0000ixgw-tgw", entry);
   }
-  // Verkada's wireless lock hubs chain on one RS-485 bus a panel, but a door port powers one device only (Verkada
-  // "Third-Party Wireless Locks": never daisy-chain power from a door port). So a panel with two or more hubs buys an
-  // Altronix AL175ULX for the hubs past the first, one per 1.75 A they draw (Norwood, hub job 113 gap 2: bought by bom
-  // add). Grouped by the hub's Panel field, else its home closet. A typed AL175 line or a keyed supply stands instead; an
-  // owner-furnished hub keeps the supply it has (South River, hub job 115 gap 4).
-  const hubs = devices.filter((device) => isWork(device) && !isOwnerFurnished(device) && keys(device, /^ACCX-HUB-/i));
-  if (hubs.length > 1 && ![...typedItems].some((item) => /^AL175/.test(item))) {
-    const groups = new Map<string, Device[]>();
-    for (const device of hubs) {
-      const key = deviceField(device, "panel").trim().toUpperCase() || `closet:${homeClosetOf(host as never, device)?.closet?.id ?? ""}`;
-      groups.set(key, [...(groups.get(key) ?? []), device]);
-    }
-    const drawOf = (device: Device): number => ((typicalOf(host, device) ? typicalWiring(typicalOf(host, device)!) : null)?.parts ?? []).reduce((sum, part) => sum + (part.drawMa ?? 0), 0) || 330;
-    // The hub the panel powers is the first on its bus (the wall layout's order); the rest each take a supply where they
-    // hang. Hubs in one room share one supply, one per 1.75 A (Norwood); hubs in different rooms each take their own, as
-    // power never runs hub to hub (New Hanover, blind test set 4 job 01, design p.2 "WIRING RULES": "Do NOT daisy-chain
-    // power across PIMs ... each additional PIM needs its own external 12VDC PSU"; EDC buys three for four hubs).
-    const busOrder = new Map(panelJob(host as unknown as PanelHost).builds.flatMap((build) => build.landings).flatMap((landing) => (landing.pimBus === undefined ? [] : landing.door.members.map((member) => [member.id, landing.pimBus!] as const))));
-    let qty = 0;
-    const users: Device[] = [];
-    // ENGAGE hubs (ACCX-HUB-GWE) in the corridors past the first on a panel take their 12 VDC from one supply in their
-    // closet, on the same 18/4 as their RS-485: EDC buys one Altronix AL600ULACMCB and a 12 V 6 Ah battery a closet
-    // (South River ES calculator, blind test set 5 job 02: 4 for 4 closets; East Rockaway, blind test set 3 job 02: 4,
-    // none in the closet whose one hub the AC12 powers; Avon, hub job 05: 1). Norwood (hub job 113) bought AL175UL
-    // instead: an owner's call in docs/research/rule-evidence-audit.md. A hub with no closet, or the only one past the first
-    // in its closet, keeps the AL175ULX rule.
-    const closetHubs = new Map<string, Device[]>();
-    for (const group of groups.values()) {
-      if (group.length < 2) continue;
-      const rest = [...group].sort((a, b) => (busOrder.get(a.id) ?? 99) - (busOrder.get(b.id) ?? 99)).slice(1);
-      const rooms = new Map<string, Device[]>();
-      // A closet supply serves two or more hubs past the first; a lone one keeps its AL175ULX where it hangs (hub job 115
-      // gap 4, bughunt-8: a second ENGAGE hub on an AC42's bus takes the AL175ULX).
-      const inCloset = new Map<string, Device[]>();
-      for (const device of rest) {
-        const closet = engageHubCloset(host, device);
-        if (closet) inCloset.set(closet, [...(inCloset.get(closet) ?? []), device]);
-      }
-      const sharesCloset = (device: Device): boolean => { const closet = engageHubCloset(host, device); return !!closet && (inCloset.get(closet)?.length ?? 0) >= 2; };
-      for (const device of rest) {
-        if (sharesCloset(device)) closetHubs.set(engageHubCloset(host, device)!, [...(closetHubs.get(engageHubCloset(host, device)!) ?? []), device]);
-        else rooms.set(hubRoom(device), [...(rooms.get(hubRoom(device)) ?? []), device]);
-      }
-      for (const room of rooms.values()) qty += Math.ceil(room.reduce((sum, device) => sum + drawOf(device), 0) / 1000 / 1.75);
-      if (rooms.size) users.push(...group.filter((device) => !sharesCloset(device)));
-    }
-    if (closetHubs.size) {
-      const fed = [...closetHubs.values()].flat();
-      const supplies = [...closetHubs.values()].reduce((sum, list) => sum + Math.ceil(list.reduce((total, device) => total + drawOf(device), 0) / 1000 / HUB_CLOSET_SUPPLY.amps), 0);
+  // The hubs' supplies past the first on each bus (hubSupplyPlan): a closet's AL600ULACMCB and its 12 V 6 Ah battery
+  // (EDC: one battery a closet supply, South River ES; two at East Rockaway, an owner's call), else an AL175ULX where
+  // the hub hangs. A typed AL175 line or a keyed supply stands instead.
+  if (![...typedItems].some((item) => /^AL175/.test(item))) {
+    const plan = hubSupplyPlan(host, devices);
+    if (plan.closets.length) {
+      const fed = plan.closets.flatMap((closet) => closet.hubs);
+      const supplies = plan.closets.reduce((sum, closet) => sum + closet.qty, 0);
       const codes = new Set(fed.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; }));
       const systems = new Set<BomSystem>(fed.map((device) => deviceSystem(host, device)));
       parts.set("altronix\u0000al600ulacmcb-hubs", { maker: "Altronix", part: HUB_CLOSET_SUPPLY.part, description: HUB_CLOSET_SUPPLY.description, qty: supplies, codes, ids: new Set(fed.map((device) => device.id)), systems, byOthers: false, pole: false });
       parts.set("\u0000battery-12v6ah-hubs", { maker: "", part: "", description: `${GATEWAY_SUPPLY_BATTERY.description}, for the Wireless Lock Hub power supply`, qty: supplies, codes, ids: new Set(fed.map((device) => device.id)), systems, byOthers: false, pole: false });
     }
-    if (qty > 0) {
-      const entry = { maker: "Altronix", part: "AL175ULX", description: "Power Supply, 12 VDC 1.75 A, beside each Wireless Lock Hub past the first on a panel's RS-485 bus (hubs in one room share one)", qty, codes: new Set(users.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(users.map((device) => device.id)), systems: new Set<BomSystem>(users.map((device) => deviceSystem(host, device))), byOthers: false, pole: false };
+    if (plan.local.qty > 0) {
+      const users = plan.local.users;
+      const entry = { maker: "Altronix", part: "AL175ULX", description: "Power Supply, 12 VDC 1.75 A, beside each Wireless Lock Hub past the first on a panel's RS-485 bus (hubs in one room share one)", qty: plan.local.qty, codes: new Set(users.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(users.map((device) => device.id)), systems: new Set<BomSystem>(users.map((device) => deviceSystem(host, device))), byOthers: false, pole: false };
       parts.set("altronix\u0000al175ulx-hubs", entry);
     }
   }
@@ -1104,7 +1112,10 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   // A battery wireless lock EDC buys takes its batteries (Hoboken Jackson St, KAL-710 gap 5: both calcs buy them,
   // Plot bought none). Verkada AL54: "8xAA L91 lithium batteries" (AL54-MS data sheet; AL54-CY install guide the same),
   // not in the box; one Energizer L91 8 pack a lock, as EDC's calc buys. Schlage LE: "Uses 4 AA batteries" (LE Series
-  // data sheet 111389); Duracell Procell boxes of 24, EDC's PC1500BKD. A typed battery line stands instead.
+  // data sheet 111389), and the AD-400 the same (user guide 104387 p.12); Duracell Procell boxes of 24, EDC's PC1500BKD,
+  // for both: South River ES's calculator buys 13 for its 65 LE and 5 AD-400 locks (blind test set 5 job 02; 4 AA a lock
+  // makes 12), East Rockaway's 8 for 46 LE (blind test set 3 job 02). A kept lock buys none (New Hanover reused its
+  // AD-400s, blind test set 4 job 01). A typed battery line stands instead.
   const lockOf = (device: Device): string => {
     const typical = typicalOf(host, device);
     const row = typical ? lockPart(typical) : undefined;
@@ -1114,7 +1125,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   };
   const cells = [
     { pattern: /^(Verkada\s+)?AL54\b/i, maker: "Energizer", part: "L91SBP-8", per: 8, pack: 8, typed: /^(L91|AA\s*L91)/, words: "Ultimate Lithium AA Batteries, 8 Pack, for the AL54 Wireless Locks (8 AA L91 a lock)" },
-    { pattern: /^(Schlage\s+)?LE(B|M|\s|$)/i, maker: "Duracell", part: "PC1500BKD", per: 4, pack: 24, typed: /^PC1500/, words: "Procell AA Batteries, 24 Pack, for the Schlage LE Wireless Locks (4 AA a lock)" },
+    { pattern: /^(Schlage\s+)?(LE(B|M|\s|$)|AD-?4\d\d)/i, maker: "Duracell", part: "PC1500BKD", per: 4, pack: 24, typed: /^PC1500/, words: "Procell AA Batteries, 24 Pack, for the Schlage Wireless Locks (4 AA a lock)" },
   ];
   for (const cell of cells) {
     const users = devices.filter((device) => cell.pattern.test(lockOf(device)));

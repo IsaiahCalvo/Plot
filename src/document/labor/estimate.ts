@@ -27,7 +27,7 @@ import { closetPlanOf } from "../closets.ts";
 import { isDataCode } from "../links/slots.ts";
 import { wallFieldPlan } from "../wall-fields/columns.ts";
 import type { GearItem } from "../wall-fields/gear.ts";
-import { bomSchedule } from "../set-schedules/bom.ts";
+import { bomSchedule, hubSupplyPlan } from "../set-schedules/bom.ts";
 import type { SetScheduleHost } from "../set-schedules/table.ts";
 import { inOwnersRack } from "../systems/paging-owner-gear.ts";
 import { preampRuns } from "../systems/paging-preamp-runs.ts";
@@ -489,6 +489,14 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   head(anyNew && !takeover ? "ac.system.new" : "ac.system.existing", doors);
   if (takeover) t.notes.push("The new controllers replace an old system, so the head end is priced as a takeover (the calculator's AC System Type: Existing). That line covers taking the old system out.");
   head("ac.closet", closetCount);
+  // The supplies of Verkada's hubs past the first, as the BOM buys them (set-schedules/bom.ts hubSupplyPlan). A closet's
+  // AL600ULACMCB rides on that closet's row, as East Rockaway's V2 prices its four AL600 gateway supplies in C25 and
+  // South River ES's in its 4 closets; one in a closet with no controller, and each AL175ULX hung by a hub outside any
+  // closet, takes that row's 1.75 h (ac.gateway.supply; blind test set 5 job 02 round 2: 11 supplies, no hours).
+  const counted = new Set([...closets.map((row) => row.closetId), ...intercomClosets]);
+  const plan = hubSupplyPlan(doc as unknown as SetScheduleHost, doc.devices.filter((device) => lockPowerValue(deviceField(device, "lockPower")) !== "At door"));
+  for (const closet of plan.closets) if (!counted.has(closet.key)) t.add("ac.gateway.supply", closet.qty, ctx.tag(closet.hubs[0]!));
+  for (const room of plan.local.rooms) t.add("ac.gateway.supply", room.qty, ctx.tag(room.hubs[0]!));
   for (const { closetId } of closets) {
     const mine = newBoards.filter((row) => row.closet === closetId).map((row) => row.item);
     const heads = mine.filter((item) => MERCURY_HEAD.test(item.partNumber));

@@ -8,6 +8,7 @@ import { portText, type Landing } from "./build.ts";
 import { readerSwapOnly } from "../door-takeover.ts";
 import { ownLockSupply } from "./budget.ts";
 import { hubChainsPower } from "./wireless.ts";
+import { HUB_CLOSET_PART } from "./gateway-supply.ts";
 
 /**
  * The panel end of each home-run conductor, as the board or supply prints
@@ -107,11 +108,14 @@ const PIM_PART = /PIM400/i;
 /**
  * The supply a chained gateway past the first takes its 12 VDC from (Verkada: "Each hub must be powered individually").
  * An existing or owner-furnished hub keeps the supply it has (South River, hub job 115 gap 4: four reused AL600s); a
- * new Verkada hub takes the Altronix AL175ULX the BOM buys for it (bom.ts); anything else a supply Plot does not name.
+ * new Verkada hub takes the closet's AL600ULACMCB or the Altronix AL175ULX the BOM buys for it (bom.ts); anything else
+ * a supply Plot does not name.
  */
 function hubSupply(spec: TypicalSpec, landing: Landing): string {
   const members = landing.door.members.length ? landing.door.members : [landing.door.lead];
   if (members.every((m) => isExisting(m) || isOwnerFurnished(m))) return "Existing 12 VDC supply";
+  // Two or more past the first share the hub supply in the panel's closet (gateway-supply.ts withHubClosetSupply).
+  if (landing.closetHubSupply) return `${HUB_CLOSET_PART} 12 VDC supply`;
   if (spec.parts.some((p) => /\bACCX-HUB-/i.test(`${p.productId ?? ""} ${p.keyText ?? ""}`))) return "AL175ULX 12 VDC supply";
   return "Separate 12 VDC supply";
 }

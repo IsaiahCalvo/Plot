@@ -1,4 +1,5 @@
-import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { applyAction, type PlotAction, type PlotDocument } from "../document/model.ts";
+import { doorLandings, keepLandingsActions, movedDoors } from "./keep-landings.ts";
 import { panelCommandRef, wirelessOnlyPanelHint } from "../document/wireless-panel-hint.ts";
 import { landingWords, panelJob, panelModelHint, powerBudget, FAMILY_WORDS, type ExistingPanel, type PanelBuild } from "../document/panel-layout/index.ts";
 import { sheetBuildingOf } from "../document/panel-layout/doors.ts";
@@ -211,29 +212,59 @@ export const PANEL_COMMANDS: Command[] = [
     name: "panel assign",
     usage: "plot panel assign <job> <door device...> --panel <ACP>|none  |  plot panel assign <job> --pairs \"D-1-01=AC12-1-01,D-1-02=AC12-1-02\"",
     summary: "Land doors on an ACP through their Panel field, or none to go back to the nearest ACP. --pairs lands many doors, each on its own panel, in one undo step. To put a door on one board and port, use plot panel port.",
-    run: (ctx, args) =>
-      write(ctx, args, (doc) => {
-        // Many doors on many panels at once: 23 doors on 23 AC12s took 23 commands (Cape May gap 18).
-        const pairs = flag(args, "pairs");
-        if (pairs !== undefined) {
-          const items = pairs.split(/[,;\n]/).map((item) => item.trim()).filter(Boolean);
-          if (!items.length) throw new ArgsError('Give --pairs as "D-1-01=AC12-1-01,D-1-02=AC12-1-02"');
-          return items.map((item) => {
-            const [door, panel] = item.split("=").map((word) => word?.trim() ?? "");
-            if (!door || !panel) throw new ArgsError(`"${item}" is not door=panel, like D-1-01=AC12-1-01`);
-            const id = findDeviceRef(doc, door).id;
-            const tag = /^none$/i.test(panel) ? "" : panelTagRef(doc, panel);
-            return [setField(id, "panel", tag), ...followPanelCloset(doc, id, tag)];
-          }).flat();
-        }
-        const refs = args.positional.slice(1);
-        if (!refs.length) throw new ArgsError("Name at least one door Device by its tag");
-        const want = need(args, "panel", "the ACP tag, or none");
-        const tag = /^none$/i.test(want) ? "" : panelTagRef(doc, want);
-        return refs.flatMap((ref) => {
-          const id = findDeviceRef(doc, ref).id;
-          return [setField(id, "panel", tag), ...followPanelCloset(doc, id, tag)];
-        });
-      }),
+    run: (ctx, args) => {
+      // A door he does not name stays where it is: Plot writes its Panel field when landing the named ones would move it,
+      // and the reply names each one kept or moved (blind test set 5 job 02 round 2: assigning GW-2-09 and GW-2-10 also
+      // moved GW-2-01 and GW-2-02, and the reply said only "then 1 more edit").
+      let kept: PlotAction[] = [];
+      let moved: string[] = [];
+      let start: PlotDocument | undefined;
+      const result = write(ctx, args, (doc) => {
+        start = doc;
+        const before = doorLandings(doc);
+        const named = assignActions(doc, args);
+        const ids = new Set(named.flatMap((action) => (action.type === "editScheduleField" ? [action.deviceId] : [])));
+        const keep = (next: PlotDocument): PlotAction[] => {
+          kept = keepLandingsActions(before, next, ids);
+          const after = kept.reduce((current, action) => applyAction({ document: current, action }), next);
+          moved = movedDoors(before, after, ids);
+          return kept;
+        };
+        return [...named, keep];
+      });
+      const tags = new Map((start?.devices ?? []).map((device) => [device.id, device.name] as const));
+      const byPanel = new Map<string, string[]>();
+      for (const action of kept) if (action.type === "editScheduleField") byPanel.set(String(action.value), [...(byPanel.get(String(action.value)) ?? []), tags.get(action.deviceId) ?? action.deviceId]);
+      const keptWords = [...byPanel].map(([panel, list]) => `${listOf(list)} ${list.length === 1 ? "stays" : "stay"} on ${panel}: Plot set ${list.length === 1 ? "its" : "their"} Panel field so ${list.length === 1 ? "it does" : "they do"} not move.`);
+      return { ...result, ...(keptWords.length ? { kept: keptWords } : {}), ...(moved.length ? { doorsMoved: moved } : {}) };
+    },
   },
 ];
+
+/** "A", "A and B", "A, B and C". */
+const listOf = (words: readonly string[]): string => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
+
+/** The Panel field writes `panel assign` makes for the doors it names. */
+function assignActions(doc: PlotDocument, args: Args): PlotAction[] {
+  // Many doors on many panels at once: 23 doors on 23 AC12s took 23 commands (Cape May gap 18).
+  const pairs = flag(args, "pairs");
+  if (pairs !== undefined) {
+    const items = pairs.split(/[,;\n]/).map((item) => item.trim()).filter(Boolean);
+    if (!items.length) throw new ArgsError('Give --pairs as "D-1-01=AC12-1-01,D-1-02=AC12-1-02"');
+    return items.map((item) => {
+      const [door, panel] = item.split("=").map((word) => word?.trim() ?? "");
+      if (!door || !panel) throw new ArgsError(`"${item}" is not door=panel, like D-1-01=AC12-1-01`);
+      const id = findDeviceRef(doc, door).id;
+      const tag = /^none$/i.test(panel) ? "" : panelTagRef(doc, panel);
+      return [setField(id, "panel", tag), ...followPanelCloset(doc, id, tag)];
+    }).flat();
+  }
+  const refs = args.positional.slice(1);
+  if (!refs.length) throw new ArgsError("Name at least one door Device by its tag");
+  const want = need(args, "panel", "the ACP tag, or none");
+  const tag = /^none$/i.test(want) ? "" : panelTagRef(doc, want);
+  return refs.flatMap((ref) => {
+    const id = findDeviceRef(doc, ref).id;
+    return [setField(id, "panel", tag), ...followPanelCloset(doc, id, tag)];
+  });
+}
