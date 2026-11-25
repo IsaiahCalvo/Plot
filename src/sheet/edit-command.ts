@@ -108,6 +108,9 @@ setOverrideTeller((text) => say(text));
 
 onEditEnd(() => {
   dropPointModifiers();
+  // The last snap goes with its command: the next command painted it again at the old corner
+  // before the pointer moved (D#14: Move's endpoint mark stayed up into Rotate).
+  editSnap = null;
   const own = desk?.desk.querySelector<SVGSVGElement>("[data-edit-overlay]");
   if (own) own.innerHTML = "";
 });
