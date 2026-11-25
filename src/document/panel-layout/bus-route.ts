@@ -129,8 +129,11 @@ function spotOf(door: JobDoor, sheetId: string): Point | null {
 }
 
 /**
- * The gateways in bus order along the drawn route from the panel. Gateways on another Sheet or off the route keep their
- * door order, after the ones on it. Null when the route decides nothing (fewer than two gateways on it).
+ * The gateways in bus order along the drawn route from the panel. A gateway on the panel's Sheet but off the route hangs
+ * on it by its nearest point and takes its place there, nearest first (blind test 5 job 02 round 4: GW-2-01, a corner
+ * hub just off South River's drawn corridor route, was chained last, 140 ft back from the far end, so the bus ran 565 ft;
+ * a designer runs it from the hub at that corner). Gateways on another Sheet keep their door order, after the rest. Null
+ * when the route decides nothing (fewer than two gateways on it).
  */
 export function busRouteOrder(panel: Device, gateways: readonly JobDoor[], sheets: readonly Sheet[]): JobDoor[] | null {
   if (gateways.length < 2 || panel.placement.kind !== "placed") return null;
@@ -148,6 +151,11 @@ export function busRouteOrder(panel: Device, gateways: readonly JobDoor[], sheet
     if (listed || near) spots.set(door.id, p);
   }
   if (spots.size < 2) return null;
+  // Off the route but on this Sheet: hung on the route at its nearest point (network does that for every target).
+  for (const door of gateways) {
+    const p = spotOf(door, sheetId);
+    if (p && !spots.has(door.id)) spots.set(door.id, p);
+  }
   const { graph, attached } = network(pathways, new Map([["#panel", root], ...spots]));
   const start = attached.get("#panel");
   if (!start) return null;

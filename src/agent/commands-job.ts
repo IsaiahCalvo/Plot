@@ -1,5 +1,6 @@
 import path from "node:path";
 import { gatewayClosetHint } from "../document/gateway-closet-hint.ts";
+import { lockFamilyHint } from "../document/wireless-lock-family.ts";
 import { enclosureUpsHint } from "../document/enclosure-ups-hint.ts";
 import { wirelessPanelHint } from "../document/wireless-panel-hint.ts";
 import { campusControllerHint } from "../document/systems/campus-controller.ts";
@@ -264,7 +265,9 @@ export const JOB_COMMANDS: Command[] = [
       const pagingRooms = await pagingRoomsHint(settled);
       const hornCoverage = hornCoverageHint(settled);
       const exteriorHorns = exteriorHornHint(settled as never);
-      const gatewayCloset = gatewayClosetHint(settled as never);
+      const gatewayCloset = gatewayClosetHint(settled as never, jobArg(args));
+      // New AD-400 cylindrical locks on doors that read like LE mortise on ENGAGE hubs: a hint, never a change (fixes 79).
+      const lockFamily = lockFamilyHint(settled as never, jobArg(args));
       const enclosureUps = enclosureUpsHint(settled, jobArg(args));
       const wirelessPanel = wirelessPanelHint(settled as never);
       const campusController = campusControllerHint(settled as never);
@@ -328,6 +331,7 @@ export const JOB_COMMANDS: Command[] = [
         ...(exteriorHorns ? { exteriorHorns: { ok: true, hint: exteriorHorns } } : {}),
         // Wireless lock gateways far from their panel, with a closet nearer them: a hint (one short bus a closet).
         ...(gatewayCloset ? { gatewayCloset: { ok: true, hint: gatewayCloset } } : {}),
+        ...(lockFamily ? { lockFamily: { ok: true, hint: lockFamily } } : {}),
         // A new AC42 that runs only wireless lock hubs, where EDC puts an AC12: a hint (New Hanover, Hillsdale, Norwood).
         ...(wirelessPanel ? { wirelessPanel: { ok: true, hint: wirelessPanel } } : {}),
         // Two Nyquist controllers in two buildings of one site, where one pages the campus: a hint (Brigantine, one controller).

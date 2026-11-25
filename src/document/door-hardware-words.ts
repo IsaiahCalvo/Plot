@@ -120,5 +120,10 @@ export function readerMountHint(tags: readonly string[], job?: string): string |
   // hint named four readers and gave a command for the first only). One reader keeps the line test/kal612-fixes-75 pins.
   const set = one || !job ? `plot device set <job> ${tags[0]} --wallType Mullion` : `plot device set "${job}" ${tags.join(" ")} --wallType Mullion`;
   const mullion = one || !job ? `A reader on the door's mullion needs none: ${set}.` : `A reader on the door's mullion needs none. To set them all: ${set}.`;
-  return `${shown}: Plot buys ${one ? "a backplate (ACC-AD-BP) for the reader" : "a backplate (ACC-AD-BP) for each reader"}, since nothing says how ${one ? "it mounts" : "they mount"}. ${mullion} A reader on a wall keeps it: --wallType Brick or --wallType Drywall.`;
+  // The line sets every reader it names to Mullion, so a wall reader pasted with it would lose its backplate (set 1
+  // Lopatcong MS round 13 rough spot): say plainly to take wall readers out first. One reader keeps fixes-75's words.
+  const wall = one || !job
+    ? "A reader on a wall keeps it: --wallType Brick or --wallType Drywall."
+    : "Before you paste it, take out any reader on a wall: a wall reader keeps its backplate. Set those with --wallType Brick or --wallType Drywall.";
+  return `${shown}: Plot buys ${one ? "a backplate (ACC-AD-BP) for the reader" : "a backplate (ACC-AD-BP) for each reader"}, since nothing says how ${one ? "it mounts" : "they mount"}. ${mullion} ${wall}`;
 }
