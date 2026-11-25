@@ -1107,7 +1107,7 @@ one export (`plot labor`), easy to change or drop.
 | Rule | Call | Why |
 | --- | --- | --- |
 | The hub `gateway place` and the guide pick on Verkada panels | **Changed: Verkada's own hub**, M18 (ACCX-HUB-PIM) for AD-400 locks and M17 (ACCX-HUB-GWE) for LE and NDE, over a Schlage hub Typical no gateway uses yet | South River ES calculator (24 ACCX-HUB-GWE, 2 ACCX-HUB-PIM); Norwood (hub job 113), Somers Point (148), Montgomery (81) |
-| Hubs in a closet | **Changed: one PIM a closet**, only when its locks sit within three quarters of its reach (150 ft); the rest by their locks | South River ES design p.1, p.2: each hub in the corridor ceiling by 2 to 4 locks; task notes take PIM reach as 150 ft. Murrayville PIM-2 in the IDF stays |
+| Hubs in a closet | **Changed: one PIM a closet**, with its locks inside its reach; the rest by their locks | South River ES design p.1, p.2: each hub in the corridor ceiling by 2 to 4 locks. Murrayville PIM-2 in the IDF stays (New Hanover p.1), so the closet keeps the full reach |
 | How locks group | **Changed: of the seeds with the biggest group, the outermost first**, and a spot between doors kept inside the floor's outline | Round 1 grouped rooms 209 and 211 and hung their hub over the roof |
 | A lock's hub after `gateway place` | **Changed: its own group's hub**, written to its Panel field | Round 1: all 23 lower level locks paired with GW-1-01 |
 | Labor for a hub on a Block of its own category | **Changed: priced as a hub** (C30 2.5 h install and wiring, C33 one shielded run) | South River ES calculator: 26 hubs, 65 h and 52 h |

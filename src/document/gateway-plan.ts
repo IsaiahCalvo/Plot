@@ -256,10 +256,9 @@ export function planGateways(doc: PlotDocument, onlySheet?: Sheet, opts: { reado
       // A PIM whose closet reaches all its locks hangs in that closet beside the panel, on a short local link with no
       // cable run: EDC's Murrayville PIM-2 sits "in the IDF next to the AC12" (SOW Rev B 4.2: "short local interconnect
       // only (no counted cable run)"). A short-reach ENGAGE gateway stays by its doors (East Rockaway scope). One hub a
-      // closet, and only with its locks inside three quarters of its reach: EDC hangs the rest in the corridor ceiling
-      // by their locks (South River ES design p.1 and p.2; blind test set 5 job 02, gap 2: Plot stacked nine PIMs in two
-      // closets, locks up to 150 ft away through classroom walls).
-      const closets = line.line === "ad" ? closetPicks(doc, sheet, list.map((group) => (group.members.some((m) => inSeparateStructure(m.device)) ? [] : group.members)), product.reachFt! * perFt * CENTRAL_PAST) : [];
+      // closet: EDC hangs the rest in the corridor ceiling by their locks (South River ES design p.1 and p.2; blind test
+      // set 5 job 02, gap 2: Plot stacked nine PIMs in two closets, locks up to 150 ft away through classroom walls).
+      const closets = line.line === "ad" ? closetPicks(doc, sheet, list.map((group) => (group.members.some((m) => inSeparateStructure(m.device)) ? [] : group.members)), product.reachFt! * perFt) : [];
       for (const [index, group] of list.entries()) {
         const closet = closets[index] ?? null;
         if (closet) group.center = { x: closet.x, y: closet.y };
