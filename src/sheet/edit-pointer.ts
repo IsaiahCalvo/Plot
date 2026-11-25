@@ -3,7 +3,7 @@ import { overrideRefuses, spendSnapOverride, takeFromBase, throughFrom, throughM
 import { tangentTarget } from "../document/curve-actions.ts";
 import type { Shape } from "../document/shapes.ts";
 import type { Point } from "../document/geom.ts";
-import { canOffset } from "../document/edit-offset.ts";
+import { canOffset, offsetRefusal } from "../document/edit-offset.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { liveViewportTurn } from "./viewport-camera.ts";
 import { turnedMarquee } from "../document/select.ts";
@@ -34,16 +34,6 @@ import type { PickItem } from "../document/select.ts";
 
 const DRAG_PX = 5;
 const OFFSET_ASK = "Click a Line, Wall, Polyline, Rectangle, Circle or Arc";
-/** What a refused Offset pick is called, so the note names it (D#9: an Arrow click did nothing, silently). */
-const OFFSET_REFUSED: Readonly<Record<string, string>> = {
-  arrow: "an Arrow", text: "a Text box", callout: "a Callout", cloud: "a Cloud", dimension: "a Dimension", polygon: "a Polygon",
-  pen: "Pen ink", freehand: "Freehand ink", spline: "a Spline", zone: "a Location", divider: "a Location divider", pathway: "a Pathway",
-};
-
-/** Not a "Click ..." line: those are the command bar's own, and stay off the toast. */
-export function offsetRefusal(kind: string): string {
-  return `Offset can't copy ${OFFSET_REFUSED[kind] ?? "that Annotation"}. Pick a Line, Wall, Polyline, Rectangle, Circle or Arc`;
-}
 const TWO_POINT: readonly EditTool[] = ["move", "copy", "stretch", "rotate", "scale", "mirror", "array", "polar"];
 const WORD: Partial<Record<EditTool, string>> = {
   move: "Moved", copy: "Copied", stretch: "Stretched", rotate: "Rotated", scale: "Scaled", mirror: "Mirrored", array: "Array made", polar: "Polar array made",
