@@ -4,7 +4,7 @@ import { doorRoleOf } from "../document/door-schedule.ts";
 import { isWork, statusOf, STATUS_WORDS } from "../document/device-status.ts";
 import { typicalSheetOf } from "../document/detail-sheets.ts";
 import { isPanelDevice } from "../document/panel-layout/doors.ts";
-import { FAMILY_WORDS, landingWords, panelJob, panelModelHint, panelTypeOf } from "../document/panel-layout/index.ts";
+import { familyWordsOf, landingWords, panelJob, panelModelHint, panelTypeOf } from "../document/panel-layout/index.ts";
 import { panelTypeSheet } from "../document/panel-sheets.ts";
 import { ppKit } from "../shell/selection-panel.ts";
 import { doorPortRows, panelHandRows } from "./panel-hand-fields.ts";
@@ -48,7 +48,7 @@ export function panelSection(document: PlotDocument, device: Device): string {
     const doors = build?.landings.length ?? kept?.doors.length ?? 0;
     const findings = job.findings.filter((item) => item.panel === device.name).length;
     // An existing panel gets nothing new from Plot: its doors land on it, and its boards are field verified (River Edge gap 2).
-    const what = build ? `${FAMILY_WORDS[build.family]}, ${build.boards.map((b) => b.product.model).join(" + ") || "no boards"}` : kept ? "Nothing new: existing panel, field verify its boards" : "";
+    const what = build ? `${familyWordsOf(build)}, ${build.boards.map((b) => b.product.model).join(" + ") || "no boards"}` : kept ? "Nothing new: existing panel, field verify its boards" : "";
     // A Model naming no board Plot knows keeps the fallback, and says which board Plot draws (bughunt 6, item 9).
     const hint = build ? panelModelHint(build) : null;
     const rows = `

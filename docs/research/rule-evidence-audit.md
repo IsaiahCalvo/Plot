@@ -1454,3 +1454,22 @@ one export (`plot labor`), easy to change or drop.
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
 | The closet hub supply's part on G01 (round 7 item 3) | G01's Power Supply Board Schedule names the board, AL600ULXB, as Schneider's board schedules do for an AL600ULACM (Columbia SEC-J07: "LPS1-C-01 AL600ULXB", with the ACM8CB on its own row); the BOM, Enclosure Schedule, G02 and H01 name the kit, AL600ULACMCB, and the hub supply has no distribution board row. test/kal612-fixes-82 pins "Altronix AL600ULXB" on that row word for word | Not changed in fixes 85: printing AL600ULACMCB there changes a pinned test, so it waits for the owner's word. Recommended: the kit name on the hub supply row, which has no distribution board row to pair with |
+
+### Fixes 88 (blind test 6 round 1: Galaxy and 550 Madison panels)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Lenel OnGuard boards | **Added: LNL-X3300, LNL-X4420, LNL-X2220, LNL-1320, LNL-1300, LNL-1100, LNL-1200** (Mercury's boards under LenelS2 part numbers). `--model LNL-X4420`, `LNL-X3300` or `Lenel`; a blank Model on a job whose Systems line or notes name Lenel or OnGuard. An X3300 panel takes LNL-1320s and an LNL-1300 for an odd last door | Galaxy SE-006 SEC-H01 to H04 (job 02 p.11 to 14): X3300 on the E8M3 door, eight LNL-1320-S3 on the main plate, an LNL-1300-S3 alone in P01. Package 2 p.17, p.18 (job 03): R1823 and R1411 on an LNL-1300. LenelS2 data sheets for the X4420 (07/2024), 1300 (07/2024), 1200 (Series 3); closet-gear-sources.md section 8 for the X3300 and 1320 |
+| AMAG boards | **Added: M2150-2DBC, AC24/4, OC4/8, DBU** to `panel board --add`; the `panel set` usage names AMAG | 550 Madison wallfield sheets p.22 to 25 (2DBC with AC8/4 or AC24/4, DBU with AC24/4, OC4/8), panel typicals p.47 to 49; AMAG M2150 US datasheet Feb 2026 p.3, p.5 |
+| Boards in one enclosure | **Changed: eight reader boards (16 doors) an enclosure; a controller with no reader port and plug-in modules do not count.** Past that, doors fill another ACP in the same closet, and `job check` says to add one | Galaxy SEC-H01, H02 and Package 2 Types A, C, G: eight LNL-1320 a box; LifeSafety E8M2 sheet p.1-2: eight Mercury slots. Plot filled a Trove2M2 with nine (job 02 gap 6, job 03 gap 3) |
+| A new ACP in a closet that has a controller | **Changed: it joins that closet's controller** (was: the main closet's, over RS-485 between closets) | Galaxy SEC-C01 (job 02 p.8): C1E.TR's P06, P07 and P08 run in C1E.TR; job 02 gap 4 |
+| The head-end closet's ACP | **Changed: placed after another closet's ACP, it leads, and the ACPs Plot made controllers in other closets (blank Model) become its subpanels** | 550 Madison: head end in Security Command Center C-12 (task-full); job 04 bug 1 |
+| Board power past one AL400 | **Changed: one Altronix AL1012ULXPD8 (10 A) where the boards would take three AL400ULPD8; two AL400ULPD8 stay where two carry them (test/bughunt-15)** | 550 Madison p.22 to 25 and p.52: "Altronix, ACP Power Supply, AL1012ULXPD8" beside every panel; edc-standard-parts.md (two AMAG jobs: "AL1012ULXPD8 for the panel"); AL1012ULX series data sheet. Job 02 gap 5: 19 supplies, 38 batteries for 56 doors |
+
+### Owner's calls (fixes 88)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Lock and board power on a Lenel job | Both Galaxy sets use LifeSafety FPO250 and FPO150 in an E8M3, one pair a box (job 02 SEC-H01; job 03 p.16 to 23). Isaiah's ruling (2026-10-02) makes the Altronix AL600ULACM Plot's lock supply, and 550 Madison uses Altronix | Altronix stays the default on Lenel panels too; a Model that names FPO or LifeSafety (`--model "LNL-X3300 FPO"`) gives LifeSafety power |
+| Board power between one and three AL400ULPD8 | 550 Madison buys one AL1012ULXPD8 for every panel, small or full; an earlier ruling (bughunt 15) hangs a second AL400ULPD8 in its own box when one cannot carry six boards and twelve readers | Two AL400ULPD8 up to that point, one AL1012ULXPD8 past it |
+| A panel of 16 doors: two AL600ULACM or one 16-output supply | 550 Madison hangs a Maximal33D (16 outputs) on its 16-door CAB5 panels and an AL600ULACM on 8-door ones; Galaxy one FPO250 with two M8 | Two AL600ULACM (8 outputs each). The Maximal33D has no data in the repo yet |

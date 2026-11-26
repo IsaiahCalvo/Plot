@@ -1,7 +1,7 @@
 import { applyAction, type PlotAction, type PlotDocument } from "../document/model.ts";
 import { doorLandings, keepLandingsActions, movedDoors } from "./keep-landings.ts";
 import { panelCommandRef, wirelessOnlyPanelHint } from "../document/wireless-panel-hint.ts";
-import { landingWords, panelJob, panelModelHint, powerBudget, FAMILY_WORDS, type ExistingPanel, type PanelBuild } from "../document/panel-layout/index.ts";
+import { landingWords, panelJob, panelModelHint, powerBudget, familyWordsOf, type ExistingPanel, type PanelBuild } from "../document/panel-layout/index.ts";
 import { sheetBuildingOf } from "../document/panel-layout/doors.ts";
 import { panelTypeSheet } from "../document/panel-sheets.ts";
 import { KNOWN_PANEL_MODELS, knownPanelModel } from "../document/panel-layout/model-hint.ts";
@@ -91,7 +91,7 @@ export function panelList(document: PlotDocument) {
     panels: job.builds.map((build) => ({
       panel: build.panel.tag,
       model: build.panel.model,
-      family: FAMILY_WORDS[build.family],
+      family: familyWordsOf(build),
       ...modelHint(document, job.builds, build),
       ...typeOf(document, build),
       room: build.panel.room,
@@ -108,7 +108,7 @@ export function panelShow(document: PlotDocument, build: PanelBuild) {
   return {
     panel: build.panel.tag,
     model: build.panel.model,
-    family: FAMILY_WORDS[build.family],
+    family: familyWordsOf(build),
     fixed: build.fixed,
     ...modelHint(document, panelJob(document).builds, build),
     ...typeOf(document, build),
@@ -199,8 +199,8 @@ export const PANEL_COMMANDS: Command[] = [
   },
   {
     name: "panel set",
-    usage: 'plot panel set <job> <ACP> [--model AC42|AC41|AC12|LP1502|MP1502|MonitorCast|LENS|"Brivo ACS6100"|""] [--room 1-03] [--controller ACP-1-01|none] [--enclosure Trove1|MC-T1MK1F4SMC|...|""] [--battery "<maker> <part> 12V 5Ah"|""] [--batteries N|""]',
-    summary: "Set what an ACP is (its Model field) or its room. A blank model lets Plot pick from the doors' Typicals. --controller makes it a subpanel enclosure: it holds MR52s (Mercury or i-PRO) that run on that ACP's controller (a new one or an Existing one) over RS-485, and take no network cable. Between two closets the riser draws the RS-485 run; anywhere else the subpanel gets its own G1 run to its controller on the Cable Schedule (its Panel field names the controller; none makes it a full panel again). A model Plot doesn't know is refused, with the ones it knows. --enclosure picks the box: Mercury takes Trove2M2, T1MK1F4 (Trove1 kit) or E8M2; i-PRO takes MC-T2MK7F8MC, MC-T1MK1F4SMC, MC-T1MK1F4SQMC or E8M2; Brivo its regular or large chassis (blank is Plot's pick). --battery and --batteries change the panel's own batteries, the ones in its box: the part (volts and amp hours, with maker and part if known) and how many. The BOM and the H Sheet follow; blank puts Plot's back.",
+    usage: 'plot panel set <job> <ACP> [--model AC42|AC41|AC12|LP1502|MP1502|MonitorCast|LNL-X3300|LNL-X4420|AMAG|LENS|"Brivo ACS6100"|""] [--room 1-03] [--controller ACP-1-01|none] [--enclosure Trove1|MC-T1MK1F4SMC|...|""] [--battery "<maker> <part> 12V 5Ah"|""] [--batteries N|""]',
+    summary: "Set what an ACP is (its Model field) or its room. A blank model lets Plot pick from the doors' Typicals. --controller makes it a subpanel enclosure: it holds MR52s (Mercury or i-PRO) that run on that ACP's controller (a new one or an Existing one) over RS-485, and take no network cable. Between two closets the riser draws the RS-485 run; anywhere else the subpanel gets its own G1 run to its controller on the Cable Schedule (its Panel field names the controller; none makes it a full panel again). A model Plot doesn't know is refused, with the ones it knows. Lenel (LNL-X3300, LNL-X4420, LNL-X2220, or Lenel alone) draws Mercury's boards under LenelS2 part numbers: an LNL-X3300 with LNL-1320s (an LNL-1300 for an odd last door, an LNL-1100 for monitor points); a blank Model on a job whose Systems line or notes name Lenel or OnGuard does the same. AMAG draws M2150 boards in an MN-CAB enclosure. A Mercury enclosure holds eight reader boards (16 doors): past that, doors fill another ACP in the same closet, which runs on this one's controller. --enclosure picks the box: Mercury takes Trove2M2, T1MK1F4 (Trove1 kit) or E8M2; i-PRO takes MC-T2MK7F8MC, MC-T1MK1F4SMC, MC-T1MK1F4SQMC or E8M2; Brivo its regular or large chassis (blank is Plot's pick). --battery and --batteries change the panel's own batteries, the ones in its box: the part (volts and amp hours, with maker and part if known) and how many. The BOM and the H Sheet follow; blank puts Plot's back.",
     run: (ctx, args) => {
       const result = write(ctx, args, (doc) => panelActions(doc, args));
       if (flag(args, "model") === undefined) return result;

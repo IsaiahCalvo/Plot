@@ -9,11 +9,12 @@ import { setDoorLandingCloset } from "../closet-homes.ts";
 import { tiesFireAlarm } from "../fire-alarm-tie.ts";
 import { manTrapPartners } from "../set-schedules/man-trap.ts";
 import { panelModelHint } from "./model-hint.ts";
-import { buildPanel, familyOfDoors, portText, type PanelBuild } from "./build.ts";
+import { buildPanel, familyOfDoors, isMonitorDoor, MR16IN_INPUTS, portText, type PanelBuild } from "./build.ts";
+import { FAMILY_WORDS as FAMILY_WORDS_OF, MERCURY_ENCLOSURE_BOARDS } from "./catalog.ts";
 import { shareHubClosetSupply, withGatewaySupplies, withHubClosetSupply } from "./gateway-supply.ts";
 import { checkPanel, type PanelFinding } from "./check.ts";
-import { assignDoors, jobDoors, jobPanels, pickedFamily, sheetBuildingOf, type JobDoor, type JobPanel, type PanelHost, type SplitManTrap } from "./doors.ts";
-import { gatewayForLine, gatewayModel, gatewayProductOf, isStandaloneLock, isWirelessDoor, jobGateways, lockLineOf, MERCURY_GATEWAYS, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
+import { assignDoors, type BoardRoom, jobDoors, jobPanels, pickedFamily, sheetBuildingOf, type JobDoor, type JobPanel, type PanelHost, type SplitManTrap } from "./doors.ts";
+import { gatewayForLine, gatewayModel, gatewayProductOf, hasGateway, isStandaloneLock, isWirelessDoor, jobGateways, lockLineOf, MERCURY_GATEWAYS, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
 import { boardByModel, panelHands } from "./hand.ts";
 import type { Board } from "./catalog.ts";
 import { isExisting, isOffJob } from "../device-status.ts";
@@ -34,6 +35,12 @@ export type { PanelFinding } from "./check.ts";
 export type { JobDoor, JobPanel, PanelHost } from "./doors.ts";
 export { powerBudget, mAText, type BudgetRow, type Load } from "./budget.ts";
 export { FAMILY_WORDS, type PanelFamily } from "./catalog.ts";
+
+/** The family words a panel's page and list print: a Mercury panel of Lenel boards reads as Lenel OnGuard. */
+export function familyWordsOf(build: Pick<PanelBuild, "family" | "boards">): string {
+  const words = FAMILY_WORDS_OF[build.family];
+  return build.family === "mercury" && build.boards.some((board) => board.product.maker === "Lenel") ? words.replace(/^Mercury/, "Lenel OnGuard") : words;
+}
 
 export interface PanelType {
   /** A, B, C. */
@@ -157,7 +164,17 @@ export function panelJob(host: PanelHost): PanelJob {
   const paired = pairLocks(locks, gateways, host.sections.flatMap((section) => section.sheets));
   const served = new Map<string, number>();
   for (const gateway of paired.values()) served.set(gateway.id, (served.get(gateway.id) ?? 0) + 1);
-  const landed = assignDoors(ported, panels, buildingOf, splits, (device) => homeClosetOf(host as never, device)?.closet.id ?? null, (gateway) => served.get(gateway.id) ?? 0);
+  // A Mercury enclosure holds eight reader boards; past that, doors fill the next enclosure in the closet (catalog.ts).
+  const doorsFamily = ported.length > 0 ? familyOfDoors(ported) : null;
+  const boardRoom: BoardRoom = {
+    isBoard: (panel) => {
+      const family = panel.family ?? (doorsFamily ? pickedFamily(panel, doorsFamily) : null);
+      return family === "mercury" || family === "ipro";
+    },
+    weight: (door) => (door.gateway || hasGateway(door.wiring) || isMonitorDoor(door) ? 1 / MR16IN_INPUTS * 2 : 1),
+    doors: MERCURY_ENCLOSURE_BOARDS * 2,
+  };
+  const landed = assignDoors(ported, panels, buildingOf, splits, (device) => homeClosetOf(host as never, device)?.closet.id ?? null, (gateway) => served.get(gateway.id) ?? 0, boardRoom);
   // His hand changes to each panel (slice 11): ports, supply models, boards hidden or added.
   const hands = panelHands(host);
   // The ports the set last went out with: each door keeps its own while it can (bughunt 38).

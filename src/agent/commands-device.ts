@@ -19,6 +19,7 @@ import { homeClosetOf } from "../document/links/index.ts";
 import { closetSwitchByOthers } from "../document/closet-network.ts";
 import { panelJob } from "../document/panel-layout/index.ts";
 import { isPanelDevice } from "../document/panel-layout/doors.ts";
+import { MERCURY_CONTROLLER, MERCURY_ENCLOSURE_BOARDS } from "../document/panel-layout/catalog.ts";
 import { familyOfDoors } from "../document/panel-layout/build.ts";
 import { closetPlanOf } from "../document/closets.ts";
 import { deviceBuilding } from "../document/closet-homes.ts";
@@ -568,12 +569,22 @@ const ADD_USAGE = `plot device add <job> --block <name> [--sheet B01 --at x,y [-
  * `panel assign` writes it, in the same undo step. Blind test 01 round 4, bug 2: a second ACP dropped on the
  * readers' floor took all six doors from the closet's ACP, unasked. Doors that landed nowhere take the nearest panel.
  */
-function keepDoorsStep(before: () => ReadonlyMap<string, { readonly tag: string; readonly leadId: string }>, had: () => ReadonlySet<string>): Step {
+function keepDoorsStep(before: () => ReadonlyMap<string, { readonly tag: string; readonly leadId: string }>, had: () => ReadonlySet<string>, start: () => PlotDocument | undefined = () => undefined): Step {
   return (next) => {
     const added = next.devices.filter((device) => !had().has(device.id));
     if (!added.some((device) => isPanelDevice(next.stencil, device))) return [];
-    return keepLandingsActions(before(), next);
+    return keepLandingsActions(before(), next, overFullDoors(start()));
   };
+}
+
+/**
+ * The doors on a Mercury panel past one enclosure's eight reader boards: a new ACP in that closet may take them, so
+ * they are not pinned back (blind test 6 job 02 gap 6: the closet's 39 doors stayed on one Trove of nine boards).
+ */
+function overFullDoors(doc: PlotDocument | undefined): ReadonlySet<string> {
+  if (!doc) return new Set();
+  const full = panelJob(doc).builds.filter((build) => (build.family === "mercury" || build.family === "ipro") && build.boards.filter((b) => !b.product.module && !(b.product.doors === 0 && MERCURY_CONTROLLER.test(b.product.model))).length > MERCURY_ENCLOSURE_BOARDS);
+  return new Set(full.flatMap((build) => build.landings.map((landing) => landing.door.lead.id)));
 }
 
 /**
@@ -618,9 +629,25 @@ function subpanelStep(which: (doc: PlotDocument) => ReadonlySet<string>, typed: 
       .filter((build) => !ids.has(build.panel.device.id) && !build.controller && boardFamilyOf(build.family) === "mercury" && isWork(build.panel.device) && !deviceField(build.panel.device, "panel").trim())
       .map((build) => build.panel.device)
       .sort((a, b) => Number(closetOf(b)?.id === main) - Number(closetOf(a)?.id === main));
+    const building = (device: Device) => deviceBuilding(next as never, device);
     return added.flatMap((device) => {
       const mine = closetOf(device);
-      const head = mine && hosts.find((host) => closetOf(host) && closetOf(host)!.id !== mine.id && deviceBuilding(next as never, host) === deviceBuilding(next as never, device));
+      if (!mine) return [];
+      // Its own closet's controller first: a new ACP beside ACP-P1-02 in C1E.TR joined ACP-P1-01 in C1W.TR (blind test
+      // 6 job 02 gap 4). It takes the doors past the first enclosure's eight boards (doors.ts assignDoors), so no
+      // door's Panel field is written.
+      const own = hosts.find((host) => closetOf(host)?.id === mine.id && building(host) === building(device));
+      if (own) return [{ type: "editScheduleField", deviceId: device.id, field: "panel", value: own.name } as PlotAction];
+      // The head-end closet's controller leads: placed after a panel in another closet, the MDF's ACP took MR52s on
+      // Sub-Cellar 2's controller (blind test 6 job 04 bug 1). The panels Plot made controllers in other closets, with
+      // a blank Model, become its subpanels, and theirs with them; a panel he typed a Model for keeps its controller.
+      if (mine.id === main) {
+        const led = hosts.filter((host) => closetOf(host) && closetOf(host)!.id !== mine.id && building(host) === building(device) && !deviceField(host, "model").trim());
+        const names = new Set(led.map((host) => host.name.toLowerCase()));
+        const theirs = next.devices.filter((one) => isPanelDevice(next.stencil, one) && names.has(deviceField(one, "panel").trim().toLowerCase()));
+        return [...led, ...theirs].map((one) => ({ type: "editScheduleField", deviceId: one.id, field: "panel", value: device.name }) as PlotAction);
+      }
+      const head = hosts.find((host) => closetOf(host) && closetOf(host)!.id !== mine.id && building(host) === building(device));
       if (!head) return [];
       const leads = (job.builds.find((build) => build.panel.device.id === head.id)?.landings ?? []).map((landing) => landing.door.lead).filter((lead) => !typed().has(lead.id) && homeBefore(lead) === mine.id);
       return [{ type: "editScheduleField", deviceId: device.id, field: "panel", value: head.name } as PlotAction, ...leads.map((lead) => ({ type: "editScheduleField", deviceId: lead.id, field: "panel", value: device.name }) as PlotAction)];
@@ -679,7 +706,7 @@ export const DEVICE_COMMANDS: Command[] = [
       const keep: Step[] = [(doc) => ((landed = doorLandings(doc)), (had = new Set(doc.devices.map((d) => d.id))), (typed = new Set(doc.devices.filter((d) => deviceField(d, "panel").trim()).map((d) => d.id))), (first = doc), [])];
       const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
       const fresh = (doc: PlotDocument) => new Set(doc.devices.filter((device) => !had.has(device.id)).map((device) => device.id));
-      const steps = [...keep, ...withStrobeTypicals(ctx.root, rows.flatMap((row, i) => named(addOneSteps(ctx.root, row), i))), keepDoorsStep(() => landed, () => had), stationCableStep(fresh), subpanelStep(fresh, () => typed, (lead) => {
+      const steps = [...keep, ...withStrobeTypicals(ctx.root, rows.flatMap((row, i) => named(addOneSteps(ctx.root, row), i))), keepDoorsStep(() => landed, () => had, () => first), stationCableStep(fresh), subpanelStep(fresh, () => typed, (lead) => {
         const was = first?.devices.find((d) => d.id === lead.id);
         return first && was ? homeClosetOf(first, was)?.closet.id : undefined;
       })];
@@ -693,11 +720,21 @@ export const DEVICE_COMMANDS: Command[] = [
       const ptz = doc.devices.some((device) => !had.has(device.id) && catalogProduct(doc.stencil.blocks.find((block) => block.id === device.blockId)?.name ?? "")?.form === "ptz");
       // A new ACP Plot made a subpanel enclosure says so, with the way back (subpanelStep).
       const subs = doc.devices.filter((device) => !had.has(device.id) && isPanelDevice(doc.stencil, device) && deviceField(device, "panel").trim());
+      const builds = panelJob(doc).builds;
+      const closetOfDevice = (device: Device) => homeClosetOf(doc as never, device)?.closet.id;
+      const boardWord = (tag: string) => (builds.find((build) => build.panel.tag === tag)?.boards.some((board) => board.product.maker === "Lenel") ? "LNL-1320" : "MR52");
       const subpanels = subs.map((device) => {
-        const doors = doc.devices.filter((one) => one.id !== device.id && deviceField(one, "panel").trim() === device.name).map((one) => one.name);
+        const doors = doc.devices.filter((one) => one.id !== device.id && deviceField(one, "panel").trim() === device.name && !isPanelDevice(doc.stencil, one)).map((one) => one.name);
         const lands = doors.length ? ` ${listWords(doors)}, in its closet's area, ${doors.length === 1 ? "lands" : "land"} on its boards.` : "";
-        return `${device.name} holds MR52 boards on ${deviceField(device, "panel").trim()}'s controller, over one shielded RS-485 run between the closets (Mercury: up to 4,000 ft).${lands} To give it a controller of its own: plot panel set <job> ${device.name} --controller none.`;
+        const head = deviceField(device, "panel").trim();
+        const headDevice = doc.devices.find((one) => one.name === head);
+        const together = headDevice && closetOfDevice(headDevice) === closetOfDevice(device);
+        const run = together ? `in the same closet. It takes the doors past the first enclosure's ${MERCURY_ENCLOSURE_BOARDS} boards.` : "over one shielded RS-485 run between the closets (Mercury: up to 4,000 ft).";
+        return `${device.name} holds ${boardWord(device.name)} boards on ${head}'s controller, ${run}${lands} To give it a controller of its own: plot panel set <job> ${device.name} --controller none.`;
       });
+      // Panels in other closets that now run on the head end's new controller (subpanelStep).
+      const ledBy = doc.devices.filter((device) => had.has(device.id) && isPanelDevice(doc.stencil, device) && first && deviceField(device, "panel").trim() && deviceField(device, "panel").trim() !== deviceField(first.devices.find((one) => one.id === device.id) ?? device, "panel").trim());
+      for (const device of ledBy) subpanels.push(`${device.name} now holds ${boardWord(device.name)} boards on ${deviceField(device, "panel").trim()}'s controller, in the head-end closet. To give it a controller of its own: plot panel set <job> ${device.name} --controller none.`);
       // A Device typed --typical none whose Block has a Typical says Issue will stop on it (blind test set 4 job 02 bug 4).
       const typedNone = rows.some((row) => /^none$/i.test(flag(row, "typical")?.trim() ?? ""));
       const bare = typedNone ? doc.devices.filter((device) => !had.has(device.id) && !deviceTypical(doc, device) && !!doc.stencil.blocks.find((block) => block.id === device.blockId)?.defaultTypicalId).map((device) => device.name) : [];

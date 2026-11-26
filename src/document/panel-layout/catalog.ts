@@ -241,8 +241,55 @@ export const IPRO_MP1501: Board = { ...MERCURY_MP1501, maker: "i-PRO", model: "M
 /** Openings a one-door Mercury controller manages with its expansion boards (MP1501 and LP1501 data sheets). */
 export const MERCURY_1501_ADDRESSES = 17;
 export const IPRO_MR16IN: Board = { ...MERCURY_MR16IN, maker: "i-PRO", model: "MC-MR16IN", orderAs: "MC-MR16IN-S3" };
-/** A Mercury controller, the board that runs the panel (not an MR52 reader module). */
-export const MERCURY_CONTROLLER = /[LM]P150[12]/;
+/**
+ * MR16OUT, Mercury's 16-relay output board: the Lenel LNL-1200-S3 is the same board (Altronix's Trove guide pairs each
+ * Lenel board with its Mercury twin). LNL-1200 Series 3 data sheet (firealarm.com copy of LenelS2's, read 2026-11-26):
+ * 6 x 8 x 1 in, 12 to 24 VDC, 1100 mA at most, 850 mA nominal at 12 VDC; 16 Form-C relays, 5 A at 30 VDC. Elevator
+ * floor control and other outputs land on it. It serves no door.
+ */
+export const MERCURY_MR16OUT: Board = {
+  maker: "Mercury", description: "Output Control Module, 16 Relays", model: "MR16OUT", h: 8, w: 6, d: 1,
+  doors: 0, portWord: "Output", port: [], shared: [], readerMa: 0, selfMa: 850,
+};
+
+/**
+ * LenelS2 OnGuard boards: Mercury boards under Lenel part numbers (the Altronix Trove Mercury/LenelS2 guide p8 pairs
+ * "LNL-1320 / MR52" and lists the LP1502 as the LNL-2220). Schneider's Galaxy sets (blind test 6 jobs 02 and 03, SEC-H01
+ * to H04 and Package 2 p16 to p23) hang an LNL-X3300 on each E8M3's door backplate and eight LNL-1320-S3 on its main
+ * backplate, with LNL-1300-S3 and LNL-1100-S3 where a panel needs them.
+ * - LNL-X3300 data sheet (Honeywell, 2024/07; closet-gear-sources.md section 8): 5 x 6 x 1 in, 12 to 24 VDC 250 mA,
+ *   two 2-wire RS-485 ports for up to 64 devices, no reader port.
+ * - LNL-X4420 data sheet (lenels2.com, 07/23/2024, read 2026-11-26): 8 x 6 x 1 in, 12 to 24 VDC 550 mA not counting
+ *   readers, two reader ports at 300 mA each, 8 inputs, 4 Form-C relays, two SIO ports, up to 64 doors.
+ * - LNL-1320-S3 data sheet (Honeywell, 2025/12): the MR52's 6 x 8 x 1 in, 550 mA at 12 VDC, two readers at 300 mA.
+ * - LNL-1300 Series 3 data sheet (lenels2.com, 07/08/2024, read 2026-11-26): 4.25 x 2.75 x 1 in, 150 mA at 12 VDC
+ *   plus reader current, one reader, 2 supervised inputs, 2 relays. Reader power is VIN passed through; Plot counts
+ *   the 300 mA a Mercury reader port allows.
+ * - LNL-1100-S3: the MR16IN (16 inputs, 6 x 8 in); Plot uses the MR16IN data sheet's draw (`check`).
+ */
+const lenel = (board: Board, model: string, description: string, orderAs?: string): Board => ({ ...board, maker: "Lenel", model, description, ...(orderAs ? { orderAs } : {}) });
+export const LENEL_X3300: Board = {
+  maker: "Lenel", description: "Intelligent System Controller", model: "LNL-X3300", h: 6, w: 5, d: 1,
+  doors: 0, portWord: "Reader", port: [], shared: [], readerMa: 0, selfMa: 250,
+};
+export const LENEL_X4420: Board = { ...lenel(MERCURY_LP1502, "LNL-X4420", "Intelligent Dual Reader Controller"), selfMa: 550 };
+export const LENEL_X2220: Board = lenel(MERCURY_LP1502, "LNL-X2220", "Intelligent Dual Reader Controller");
+export const LENEL_1320: Board = lenel(MERCURY_MR52, "LNL-1320", "Dual Reader Interface Module", "LNL-1320-S3");
+export const LENEL_1300: Board = {
+  maker: "Lenel", description: "Single Reader Interface Module", model: "LNL-1300", orderAs: "LNL-1300-S3", h: 2.75, w: 4.25, d: 1,
+  doors: 1, portWord: "Reader", port: MERCURY_PORT, shared: [], readerMa: 300, selfMa: 150,
+};
+export const LENEL_1100: Board = { ...lenel(MERCURY_MR16IN, "LNL-1100", "Input Control Module, 16 Inputs", "LNL-1100-S3"), check: true };
+export const LENEL_1200: Board = lenel(MERCURY_MR16OUT, "LNL-1200", "Output Control Module, 16 Relays", "LNL-1200-S3");
+
+/** A Mercury controller, the board that runs the panel (not an MR52 reader module), Lenel's too. */
+export const MERCURY_CONTROLLER = /[LM]P150[12]|LNL-X\d{4}/;
+/**
+ * Reader boards one Mercury enclosure holds: Schneider's E8M3 takes eight on its main backplate, the controller on the
+ * door when it has no reader port (Galaxy SEC-H01, H02; Package 2 Panel Types A, C and G), and LifeSafety's E8M2 has
+ * eight Mercury slots (E8M2 sheet p. 1-2). More doors take another enclosure on the same controller.
+ */
+export const MERCURY_ENCLOSURE_BOARDS = 8;
 
 /** ACM Series install guide Rev. 050819 p. 2-7 and datasheet p. 1-2 (docs/reference/products/altronix.md). */
 export const ALTRONIX_LOCK: Supply = {
@@ -278,6 +325,19 @@ export const ALTRONIX_BOARD: Supply = {
   maker: "Altronix", description: "Board Power Supply, 8 Fused Outputs", model: "AL400ULPD8", h: 13, w: 12.5, d: 3.25,
   amps: 4, outputs: 8, outputAmps: 3.5, outputWord: "Output", inputAmps: 3.5,
   board: "AL400ULXB2", voltageSetting: "SW1 ON (12 VDC)",
+  distribution: { model: "PD8UL", description: "Power Distribution Board, 8 Fused Outputs", fai: false },
+};
+/**
+ * AL1012ULXPD8, the bigger board supply: Schneider's "ACP Power Supply" beside each 550 Madison panel (wallfield sheets 1
+ * to 4, p. 22 to 25; its terminations p. 52). AL1012ULX series data sheet (altronix.com DS_AL1012ULXseries, read
+ * 2026-11-26): 12 VDC, 10 A continuous; 8 fused outputs (PD8UL) of 3.5 A; 115 VAC 2.6 A; 15.5 x 12.23 x 4.5 in; two
+ * 12 V 12 Ah batteries inside. Plot takes it in place of a second or third AL400ULPD8 once one AL400 cannot carry the
+ * boards and readers (blind test 6 job 02 gap 5: three AL400s for nine boards).
+ */
+export const ALTRONIX_BOARD_10A: Supply = {
+  maker: "Altronix", description: "Board Power Supply, 10 A, 8 Fused Outputs", model: "AL1012ULXPD8", h: 15.5, w: 12.23, d: 4.5,
+  amps: 10, outputs: 8, outputAmps: 3.5, outputWord: "Output", inputAmps: 2.6,
+  board: "AL1012ULXB", voltageSetting: "12 VDC",
   distribution: { model: "PD8UL", description: "Power Distribution Board, 8 Fused Outputs", fai: false },
 };
 /** FlexPower Gen 2 manual P03-040 p. 22-23: 3.2 A in, 20 A at 12 VDC; FAI on the supply (TB2). M8 manual p. 2: 3 A an output. */
@@ -441,6 +501,17 @@ export const AMAG_4DC = amagBoard("M2150-4DC", "Door Controller, 4 Doors", 4, 12
 export const AMAG_8DC = amagBoard("M2150-8DC", "Door Controller, 8 Doors", 8, 10.24, 11.03);
 /** Plugs onto the database controller; AMAG ProWire p. 16: supply fault reporting to the 8DBC needs one. */
 export const AMAG_AC84: Board = { ...amagBoard("M2150-AC8/4", "8-Input 4-Output Module", 0, 3.23, 4.53), port: [], portWord: "Input", module: true };
+/**
+ * The other M2150 boards Schneider's 550 Madison set hangs (panel typicals p. 47 to 49; wallfield "ACP Enclosure
+ * Contents", p. 22 to 25: ACP-01-02 and ACP-37-01 are a 2DBC with an AC8/4, ACP-02-01 a 2DBC with an AC24/4, ACP-38-01
+ * a DBU with an AC24/4, ACP-05-02 adds an OC4/8). AMAG US datasheet Feb 2026: DBU 9.45 W x 6.3 H in (p. 3), AC24/4
+ * 6.89 W x 12.6 H in, an RS-485 module of 24 inputs and 4 outputs (p. 5). The 2DBC's size is not printed and the OC4/8
+ * has no public sheet, so both take the board they sit beside (`check`).
+ */
+export const AMAG_2DBC = amagBoard("M2150-2DBC", "Database Controller, 2 Doors", 2, 10.24, 11.03);
+export const AMAG_DBU: Board = { ...amagBoard("M2150-DBU", "Database Unit", 0, 6.3, 9.45), port: [], portWord: "Input", check: false };
+export const AMAG_AC244: Board = { ...amagBoard("M2150-AC24/4", "24-Input 4-Output Module", 0, 12.6, 6.89), port: [], portWord: "Input", check: false };
+export const AMAG_OC48: Board = { ...amagBoard("M2150-OC4/8", "4-Input 8-Output Module", 0, 3.23, 4.53), port: [], portWord: "Output", module: true };
 
 /** AMAG datasheet p. 6: the enclosure with its PSU, 12 VDC from 20 VAC or 24 VDC. */
 export interface AmagCabinet extends Enclosure {
