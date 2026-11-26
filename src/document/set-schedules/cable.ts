@@ -62,6 +62,7 @@ import { chainPathway, deviceChains, type ChainLink } from "./device-chain.ts";
 import { gatewaySupplyName, hubClosetSupplyName } from "../panel-layout/gateway-supply.ts";
 import { BOOSTER_COAX, donorRuns, oneTrunkRun } from "./coax-rows.ts";
 import { typicalCode } from "../typicals.ts";
+import { withOthersSwitchHome } from "../switch-home-detail.ts";
 import { numberedFor } from "../links/pim-number.ts";
 import { speakerHead } from "../links/resolve.ts";
 import { cableParts, cableTag as linkTag, deviceTypical, endText, runsOfDevice as linkRunsOf, wiringCablesOf, type ResolveHost } from "../links/resolve.ts";
@@ -162,6 +163,11 @@ export function labelOf(cable: WiringCable, rule: string, device?: Device): stri
 }
 
 type Base = Pick<CableRun, "deviceId" | "device" | "floor" | "typical">;
+
+/** The Typical with its bare switch home marked "(By Others)" where the detail prints it so (switch-home-detail.ts). */
+function switchHomeOf<T extends Typical | null | undefined>(host: SetScheduleHost, typical: T): T {
+  return (typical ? withOthersSwitchHome(host as never, typical) : typical) as T;
+}
 
 const PANEL_HOME = /access control panel|controller|\bacp\b|reader interface|door module/i;
 const POWER_HOME = /power supply|\blps\b|power distribution/i;
@@ -628,7 +634,7 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
   const runs = linkRunsOf(host, device.id);
   if (runs.length === 0) return null;
   const resolve = host as unknown as ResolveHost;
-  const typical = deviceTypical(resolve, device);
+  const typical = switchHomeOf(host, deviceTypical(resolve, device));
   return runs.flatMap((run) => {
     const type = run.cableTypeId ? findCableType(host.cableTypes, run.cableTypeId) : impliedDataType(host, device, run);
     if (!type) return [];
@@ -881,7 +887,7 @@ const RADIO_ADAPTER = FAR_RADIO_TO;
 function cabledRunsNow(host: SetScheduleHost, device: Device): CableRun[] {
   const linked = linkedRows(host, device, { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: typicalText(host, device) }, typicalOf(host, device)?.cableLabelRule ?? "");
   if (linked) return linked;
-  const typical = typicalOf(host, device);
+  const typical = switchHomeOf(host, typicalOf(host, device));
   const wiring = homeRuns(typical);
   const rule = typical?.cableLabelRule ?? "";
   const code = typicalText(host, device);

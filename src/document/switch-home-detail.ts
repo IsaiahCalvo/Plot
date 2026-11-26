@@ -61,11 +61,11 @@ const keptOthers = new WeakMap<Typical, Typical>();
 
 /**
  * The other way round: EDC's mount details send the cable "To PoE Network Switch" (camera-mounts.ts toSwitch), which
- * names no one. When every Device on the Typical runs to a closet whose switch is the owner's, the words say so, as
- * Schneider's do: "To PoE Network Switch (By Others)" (Bellmawr, blind test 02: five multisensors moved from R1, "To PoE
+ * names no one. When every Device on the Typical runs to a closet whose switch is the owner's, the words are Schneider's
+ * own, "To PoE Switch (By Others)", in the detail and in the Cable Schedule's To column alike (Bellmawr, blind test 02: five multisensors moved from R1, "To PoE
  * Switch (By Others)", to R9 and lost the words while their closets' switches stayed the district's).
  */
-function withOthersSwitchHome(host: Host, typical: Typical): Typical {
+export function withOthersSwitchHome(host: Host, typical: Typical): Typical {
   const wiring = typical.wiring;
   const bare = (home: string | null | undefined): home is string => !!home && SWITCH_HOME.test(home) && !/\(by /i.test(home);
   if (!wiring?.cables.some((cable) => bare(cable.home))) return typical;
@@ -73,7 +73,7 @@ function withOthersSwitchHome(host: Host, typical: Typical): Typical {
   if (!homes || !homes.every((home) => closetSwitchByOthers(host as unknown as NetworkHost, home.id))) return typical;
   const was = keptOthers.get(typical);
   if (was) return was;
-  const out: Typical = { ...typical, wiring: { ...wiring, cables: wiring.cables.map((cable) => (bare(cable.home) ? { ...cable, home: `${cable.home} (By Others)` } : cable)) } };
+  const out: Typical = { ...typical, wiring: { ...wiring, cables: wiring.cables.map((cable) => (bare(cable.home) ? { ...cable, home: `${cable.home.replace(/\bPoE Network Switch\b/i, "PoE Switch")} (By Others)` } : cable)) } };
   keptOthers.set(typical, out);
   return out;
 }

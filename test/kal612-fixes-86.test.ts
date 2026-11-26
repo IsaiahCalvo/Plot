@@ -134,7 +134,7 @@ describe("a multisensor at \"Exterior\" on a school's floor plan (item 5)", () =
 });
 
 describe("an EDC mount detail at an owner's switch (item 5, Bellmawr)", () => {
-  it("adds (By Others) to its bare switch home while the closet's switch is the owner's", async () => {
+  it("says (By Others) on its switch home, and in the Cable Schedule, while the closet's switch is the owner's", async () => {
     await ok("job", "new", "SW", "--name", "SW", "--systems", "Video Surveillance");
     await ok("sheet", "building", "SW", "B01", "--building", "Burke School");
     await ok("closet", "add", "SW", "--floor", "1", "--name", "IDF 1");
@@ -144,8 +144,12 @@ describe("an EDC mount detail at an owner's switch (item 5, Bellmawr)", () => {
       const r9 = doc.typicals.find((one) => one.library?.id === "lib-camera-vk-r9")!;
       return withEdcSwitchHome(doc, r9).wiring!.cables.map((cable) => cable.home ?? "").filter((home) => /switch/i.test(home));
     };
-    expect(homes()).toEqual(["To PoE Network Switch (By Others)"]);
+    const scheduleTo = async () => rowsOf(await ok("schedule", "show", "SW", "cable")).find((row) => row.From?.startsWith("C-"))?.To;
+    // Schneider's own words, in the detail and the Cable Schedule alike, as the camera printed on R1 before.
+    expect(homes()).toEqual(["To PoE Switch (By Others)"]);
+    expect(await scheduleTo()).toBe("PoE Switch (By Others)");
     await ok("closet", "wall", "SW", "IDF 1", "--network", "edc");
     expect(homes()).toEqual(["To PoE Network Switch"]);
+    expect(await scheduleTo()).toBe("PoE Network Switch");
   }, 120_000);
 });
