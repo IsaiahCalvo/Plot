@@ -19,12 +19,45 @@ const MIN_CLOSETS = 3;
 const MIN_SAVING = 0.25;
 
 export type FiberChainHint = {
-  /** The closets in chain order, the main closet first. */
+  /** The closets in the order the chain takes them in, the main closet first. */
   readonly order: readonly string[];
+  /** Each closet's link: its backbone points at the closet nearest it already on the chain. */
+  readonly links: readonly { readonly from: string; readonly to: string; readonly feet: number }[];
   readonly starFt: number;
   readonly chainFt: number;
   readonly hint: string;
 };
+
+/**
+ * The cheapest links that join every closet to the main closet: each step adds the closet nearest any closet already on
+ * the chain (KAL-612 fixes 100, job 01 bug 1). EDC's SE-201.00 runs two columns of IDFs, each IDF to the one below it, so a
+ * closet links to the one under it, not to the last one taken. Real lengths first: a leg between floors whose plans do not
+ * line up is a guess (the rise alone), so it is used only when no measured leg reaches a closet that is left.
+ */
+function cheapestLinks(host: SetScheduleHost, main: Closet, closets: readonly Closet[]): { chain: Closet[]; links: { from: Closet; to: Closet; feet: number }[] } | null {
+  const chain: Closet[] = [main];
+  const links: { from: Closet; to: Closet; feet: number }[] = [];
+  const left = [...closets];
+  while (left.length) {
+    let pick: { k: number; to: Closet; feet: number } | null = null;
+    for (const known of [true, false]) {
+      left.forEach((one, k) => {
+        for (const on of chain) {
+          // Measured as the edited backbone will be: from the new closet to the one on the chain, drop and loop at each end.
+          const feet = backboneCableFeet(host, { fromClosetId: one.id, toClosetId: on.id }, true, known);
+          if (feet !== null && (!pick || feet < pick.feet)) pick = { k, to: on, feet };
+        }
+      });
+      if (pick) break;
+    }
+    if (!pick) return null;
+    const { k, to, feet } = pick as { k: number; to: Closet; feet: number };
+    const from = left.splice(k, 1)[0]!;
+    chain.push(from);
+    links.push({ from, to, feet });
+  }
+  return { chain, links };
+}
 
 /** The chain hint for the job's new fiber backbones, or null when they are not a star to the main closet or a chain saves little. */
 export function fiberChainHint(host: SetScheduleHost, job = "<job>"): FiberChainHint | null {
@@ -43,29 +76,18 @@ export function fiberChainHint(host: SetScheduleHost, job = "<job>"): FiberChain
     if (feet === null) return null;
     starFt += feet;
   }
-  // Nearest next: from the main closet, link the closet nearest the chain's last one, then the one nearest that.
-  const chain: Closet[] = [main];
-  const left = [...closets];
-  let chainFt = 0;
-  while (left.length) {
-    const tail = chain.at(-1)!;
-    let best = -1;
-    let bestFt = Number.POSITIVE_INFINITY;
-    // Measured as the edited backbone will be: from the new closet to the one before it, drop and loop at each end.
-    left.forEach((one, k) => {
-      const feet = backboneCableFeet(host, { fromClosetId: one.id, toClosetId: tail.id }, true);
-      if (feet !== null && feet < bestFt) [best, bestFt] = [k, feet];
-    });
-    if (best < 0) return null;
-    chain.push(left.splice(best, 1)[0]!);
-    chainFt += bestFt;
-  }
+  const built = cheapestLinks(host, main, closets);
+  if (!built) return null;
+  const chainFt = built.links.reduce((sum, link) => sum + link.feet, 0);
   if (chainFt > starFt * (1 - MIN_SAVING)) return null;
   const name = (one: Closet): string => closetNameIn(one, plan.closets);
-  const order = chain.map(name);
+  const order = built.chain.map(name);
+  const links = built.links.map((link) => ({ from: name(link.from), to: name(link.to), feet: link.feet }));
   const ft = (feet: number): string => `${Math.round(feet).toLocaleString("en-US")} ft`;
-  const first = order[1]!;
-  const second = order[2]!;
-  const hint = `Each of the ${lines.length} closets runs its own fiber to ${order[0]}: ${ft(starFt)}. Chained, each closet to the next toward ${order[0]}, the fiber runs about ${ft(chainFt)}, but a break then cuts off every closet past it. To chain them in this order (${order.join(", ")}), point each backbone at the closet before it: plot riser backbone edit ${job} --from "${second}" --new-to "${first}", and so on.`;
-  return { order, starFt, chainFt, hint };
+  // A job name with a space must be quoted for the command to paste.
+  const jobWord = job === "<job>" || !/\s/.test(job) ? job : `"${job}"`;
+  const step = links[1] ?? links[0]!;
+  const pairs = links.map((link) => `${link.from} to ${link.to}`).join(", ");
+  const hint = `Each of the ${lines.length} closets runs its own fiber to ${order[0]}: ${ft(starFt)}. Chained, each closet to the nearest closet toward ${order[0]}, the fiber runs about ${ft(chainFt)}, but a break then cuts off every closet past it. To chain them (${pairs}), point each backbone at the closet it links to: plot riser backbone edit ${jobWord} --from "${step.from}" --new-to "${step.to}", and so on.`;
+  return { order, links, starFt, chainFt, hint };
 }

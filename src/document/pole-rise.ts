@@ -1,5 +1,6 @@
 import { gaugeText, type CableType } from "./cable-types.ts";
 import type { Device } from "./device.ts";
+import { GROUND_FLOOR, ROOF_FLOOR } from "./floor-label.ts";
 import { cameraOptics, cameraPoleOf, deviceTypical } from "./view-cone-resolve.ts";
 import type { Typical } from "./typicals.ts";
 
@@ -29,6 +30,28 @@ export function isPoleTypical(typical: Pick<Typical, "wiring"> | null | undefine
 
 type Host = Parameters<typeof cameraOptics>[0];
 
+type SheetsHost = { readonly sections?: readonly { readonly sheets: readonly { readonly id: string; readonly building?: string; readonly buildingFloor: number }[] }[] };
+
+/**
+ * A pole that stands on a roof deck or a parking deck, not on grade: its plan's floor is the roof, or a floor above the
+ * building's grade floor (the Ground Floor when the building has one, else floor 1), or a level below grade. Its conduit
+ * runs exposed on the slab: no trench and no hand-hole (KAL-612 fixes 100, blind test set 6 job 01 bug 2). EDC's Battery
+ * Parking Garage roof plan (SE-115) mounts its cameras "to existing light poles, conduit for cabling to be
+ * interconnected", and its pole-mount detail runs 3/4" flexible Sealtight to the camera; the set draws no hand-hole.
+ */
+export function poleOnStructure(host: SheetsHost, device: Pick<Device, "placement">): boolean {
+  const at = device.placement;
+  if (at.kind !== "placed") return false;
+  const sheets = (host.sections ?? []).flatMap((section) => section.sheets);
+  const sheet = sheets.find((one) => one.id === at.sheetId);
+  if (!sheet) return false;
+  const floor = sheet.buildingFloor;
+  if (floor === ROOF_FLOOR || floor < GROUND_FLOOR) return true;
+  const building = (sheet.building ?? "").trim().toLowerCase();
+  const hasGround = sheets.some((one) => (one.building ?? "").trim().toLowerCase() === building && one.buildingFloor === GROUND_FLOOR);
+  return floor > (hasGround ? GROUND_FLOOR : 1);
+}
+
 /** Feet to add to a pole camera's Ethernet run for the pole, the trench and the loop, or 0 when it is on no pole. */
 export function poleAllowanceFt(host: Host, device: Device, type: Pick<CableType, "description" | "application">): number {
   // Ethernet only (max-run.ts isEthernet, kept apart so the Cable Schedule need not load the limit checks).
@@ -36,8 +59,10 @@ export function poleAllowanceFt(host: Host, device: Device, type: Pick<CableType
   const typical = deviceTypical(host, device);
   // A camera beside a camera pole Device climbs that pole too, whatever its Typical draws (Red Bank, set 5 job 01 round 3).
   if (!isPoleTypical(typical) && !cameraPoleOf(host, device)) return 0;
+  // A pole on a roof or parking deck climbs from the slab: no trench to leave and no hand-hole to loop in.
+  const site = poleOnStructure(host as SheetsHost, device) ? 0 : 2 * BURIAL_FT + POLE_LOOP_FT;
   // Rounded to a hundredth first: 240 in through meters and back is 20.000000001 ft, not 21.
-  return Math.ceil(Math.round((poleHeightFt(host, device, typical) + 2 * BURIAL_FT + POLE_LOOP_FT) * 100) / 100);
+  return Math.ceil(Math.round((poleHeightFt(host, device, typical) + site) * 100) / 100);
 }
 
 function poleHeightFt(host: Host, device: Device, typical: Typical | null): number {

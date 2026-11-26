@@ -16,6 +16,9 @@ import { paperTagsFor, sheetBubbleIn, tagDropFor } from "../document/print-devic
 import { tagPaperName, tagPrintFactor } from "../document/tag-print.ts";
 import { deviceHome } from "../document/closet-homes.ts";
 import type { Sheet } from "../document/sheet.ts";
+import { isPoleTypical, poleOnStructure } from "../document/pole-rise.ts";
+import { deviceTypical } from "../document/view-cone-resolve.ts";
+import { isWork } from "../document/device-status.ts";
 
 /**
  * A Device's cable takes one home run: naming it on a new or edited home run takes it off the Sheet's other home runs
@@ -279,6 +282,17 @@ function resizeHintFor(doc: PlotDocument, resize: readonly { readonly pathway: s
   return `These conduits are drawn at another size than their cables need. Plot sizes them by NEC Chapter 9 fill: ${rules.join("; ")}. Run plot pathway size <job> to set each one.`;
 }
 
+/**
+ * The hand-hole hint when the job has none: one at each pole on grade. Poles that all stand on a roof or parking deck take
+ * none, their conduit runs on the slab (poleOnStructure; KAL-612 fixes 100, Battery Parking Garage roof light poles).
+ */
+function handholeHint(doc: PlotDocument): { hint: string } | { note: string } {
+  const poleBlocks = new Set(doc.stencil.blocks.filter((block) => block.figure === "cameraPole").map((block) => block.id));
+  const poles = doc.devices.filter((device) => device.placement.kind === "placed" && isWork(device) && (poleBlocks.has(device.blockId) || isPoleTypical(deviceTypical(doc as never, device))));
+  if (poles.length > 0 && poles.every((pole) => poleOnStructure(doc, pole))) return { note: "Your poles stand on a roof or parking deck, so they take no hand-hole: their conduit runs on the slab." };
+  return { hint: `No hand-hole yet. ${doc.stencil.blocks.some((block) => block.figure === "handhole") ? "" : `Make its Block with ${HANDHOLE_ADD}. `}Place one at each pole on grade with plot device add <job> --block "Hand-hole (by GC)" --sheet B01 --at x,y, and the Legend lists the site work for the GC. A pole on a roof or parking deck takes none.` };
+}
+
 export const PATHWAY_COMMANDS: Command[] = [
   {
     name: "pathway list",
@@ -289,7 +303,7 @@ export const PATHWAY_COMMANDS: Command[] = [
   {
     name: "pathway gc",
     usage: "plot pathway gc <job>",
-    summary: "The site work for the GC to price: the hand-holes (count and tags) and the conduit drawn, size by size, with its feet. A stretch of conduit that runs along another (a --joins branch on its trunk) counts once. The Legend prints the same rows under Site Work by GC once the job has a hand-hole.",
+    summary: "The site work for the GC to price: the hand-holes (count and tags) and the conduit drawn, size by size, with its feet. With no hand-hole it hints at one for each pole on grade; poles that all stand on a roof or parking deck take none, and a note says so. A stretch of conduit that runs along another (a --joins branch on its trunk) counts once. The Legend prints the same rows under Site Work by GC once the job has a hand-hole.",
     run: (ctx, args) =>
       read(ctx, args, (doc) => {
         const work = siteWork(doc, allSheets(doc));
@@ -301,7 +315,7 @@ export const PATHWAY_COMMANDS: Command[] = [
           legend,
           ...(work.existing?.length ? { existing: work.existing, existingHint: `Existing conduit is the owner's: the GC neither builds nor resizes it.${work.existing.some((one) => one.overFill) ? " Some runs are too full for their cables: check the size in the field, or draw new conduit beside them." : ""}${work.existing.some((one) => one.fillPct === null) ? " Give each one its size with plot pathway edit to see how full it runs." : ""}` } : {}),
           ...(work.resize?.length ? { resize: work.resize, resizeHint: resizeHintFor(doc, work.resize) } : {}),
-          ...(work.handholes.length === 0 ? { hint: `No hand-hole yet. ${doc.stencil.blocks.some((block) => block.figure === "handhole") ? "" : `Make its Block with ${HANDHOLE_ADD}. `}Place one at each pole with plot device add <job> --block "Hand-hole (by GC)" --sheet B01 --at x,y, and the Legend lists the site work for the GC.` } : {}),
+          ...(work.handholes.length === 0 ? handholeHint(doc) : {}),
         };
       }),
   },

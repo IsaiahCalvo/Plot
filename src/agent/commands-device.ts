@@ -2,7 +2,7 @@ import { deviceField, findBlock, oldUnitIsAnalog, typedCableFeet, type Device } 
 import { endOfSale, endOfSaleText, PTZ_HINT } from "../document/end-of-sale.ts";
 import { catalogProduct } from "../document/typical-gen/presets/camera-swap.ts";
 import { keptCableKeeps, keptParts, keptProblem, keptValue } from "../document/door-kept.ts";
-import { aimOptics, deviceTypical } from "../document/view-cone-resolve.ts";
+import { aimOptics, deviceTypical, typicalCamera } from "../document/view-cone-resolve.ts";
 import { pairDoorTwinCode } from "../document/pair-door-twin.ts";
 import { lockFamilyHint } from "../document/wireless-lock-family.ts";
 import { doorHardwareHints, readerMountHint, readerMountUnknown, doorHardwareText, noRexTwinCode } from "../document/door-hardware-words.ts";
@@ -595,6 +595,28 @@ function overFullDoors(doc: PlotDocument | undefined): ReadonlySet<string> {
  * Aiphone's IX-MV7 manual and IX sheets name Cat-5e/6, and EDC's CAT 6A there is the job's own choice (OWNCS Option A,
  * every field cable CAT 6A), so it takes CAT 6 (A1) unless the job's door station already runs on CAT 6A (A4).
  */
+/** A camera model's code for matching: "Axis M3045-V" and "M3045-V" both read M3045V. */
+const cameraCode = (text: string): string => (text.trim().split(/\s+/).filter((word) => /\d/.test(word)).join("") || text).toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/**
+ * A camera given a new Typical takes that Typical's camera: a Model typed for the old camera gives way (KAL-612 fixes 100,
+ * 550 Madison job 04 gap 4: C-1-04 moved to library R28, Axis FA1105 on an FA54, and kept "Axis M3045-V", so the
+ * Camera Schedule and the BOM bought the old dome). A --model typed in the same command, or later, stands. Hands back the
+ * Devices whose Model it cleared, each with the old Model and the new camera.
+ */
+function typicalCameraStep(ids: () => readonly string[], cleared: { tag: string; was: string; now: string }[]): Step {
+  return (next) =>
+    next.devices.flatMap((device) => {
+      if (!ids().includes(device.id)) return [];
+      const was = deviceField(device, "model").trim();
+      const typical = was ? deviceTypical(next as never, device) : null;
+      const camera = typical ? typicalCamera(typical) : null;
+      if (!camera || !cameraCode(was) || cameraCode(camera.product).includes(cameraCode(was)) || cameraCode(was).includes(cameraCode(camera.product))) return [];
+      cleared.push({ tag: device.name, was, now: camera.product });
+      return [{ type: "editScheduleField", deviceId: device.id, field: "model", value: "" } as PlotAction];
+    });
+}
+
 function stationCableStep(which: (doc: PlotDocument) => ReadonlySet<string>): Step {
   return (next) => {
     const ids = which(next);
@@ -842,20 +864,23 @@ export const DEVICE_COMMANDS: Command[] = [
       args = printedDoorArgs(read(ctx, args, (doc) => doc), args);
       args = poeKeypadArgs(read(ctx, args, (doc) => deviceRefs(args).map((ref) => typicalOfDevice(doc, findDeviceRef(doc, ref)))), args);
       const panelWords: ClosetPanelWords = { moved: [], hints: [] };
+      const cleared: { tag: string; was: string; now: string }[] = [];
       const written = write(ctx, args, (doc) => {
         const ids = setRefIds(doc, args);
         const actions = [...ids.flatMap((id) => fieldActions(doc, id, args)), ...homeClosetActions(doc, ids, args), ...atActions(doc, ids, args)];
         if (actions.length === 0) throw new Error(`Say what to change: ${FIELD_HELP}`);
         // A door sent to another closet lands on a panel there, or the reply says why not (closet-panel.ts).
         const closetMove = flag(args, "closet") !== undefined && flag(args, "panel") === undefined ? [closetPanelStep(() => ids, panelWords)] : [];
-        return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), ...actions, ...closetMove, ...(flag(args, "model") !== undefined ? [stationCableStep(() => new Set(ids))] : [])];
+        const newCamera = flag(args, "typical") !== undefined && flag(args, "model") === undefined ? [typicalCameraStep(() => ids, cleared)] : [];
+        return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), ...actions, ...closetMove, ...newCamera, ...(flag(args, "model") !== undefined ? [stationCableStep(() => new Set(ids))] : [])];
       });
       const job = arg(args, 0, "the job");
       const result = panelWords.moved.length || panelWords.hints.length
         ? { ...written, ...(panelWords.moved.length ? { doorsMoved: panelWords.moved } : {}), ...(panelWords.hints.length ? { hints: [...((written as { hints?: string[] }).hints ?? []), ...panelWords.hints.map((h) => h.replaceAll("<job>", /\s/.test(job) ? `"${job}"` : job))] } : {}) }
         : written;
       const refs = () => (flag(args, "tag") ? [flag(args, "tag")!] : deviceRefs(args));
-      return withWallHints(ctx, args, withClosetHints(ctx, args, withStillPrints(ctx, args, withModelHints(ctx, args, result, refs), refs), refs), refs);
+      const told = cleared.length && typeof result === "object" && result !== null ? { ...result, models: [...new Map(cleared.map((one) => [one.tag, one] as const)).values()].map((one) => `${one.tag} takes its Typical's camera, ${one.now}, in place of the Model ${one.was}. To keep ${one.was}, type it again with --model.`) } : result;
+      return withWallHints(ctx, args, withClosetHints(ctx, args, withStillPrints(ctx, args, withModelHints(ctx, args, told, refs), refs), refs), refs);
     },
   },
   {
