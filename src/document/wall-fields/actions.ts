@@ -14,7 +14,7 @@ import { choiceActions } from "./closet-choices.ts";
  * branch's own setDeviceCloset and setFloorCloset were folded into those.
  */
 
-export type ClosetSettingAction = { readonly type: "setClosetSetting"; readonly closetKey: string; readonly wall?: WallKind; readonly network?: NetworkBy; readonly rack?: RackChoice; readonly switchMaker?: SwitchMaker; readonly by?: OverrideBy };
+export type ClosetSettingAction = { readonly type: "setClosetSetting"; readonly closetKey: string; readonly wall?: WallKind; readonly network?: NetworkBy; readonly rack?: RackChoice; readonly switchMaker?: SwitchMaker; readonly by?: OverrideBy; /** He typed the network (`closet wall --network`): kept even when it is Plot's own choice (owners-network-drawn.ts). */ readonly typed?: true };
 
 export const CLOSET_SETTING_ACTION_TYPES: readonly ClosetSettingAction["type"][] = ["setClosetSetting"];
 

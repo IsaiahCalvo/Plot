@@ -13,6 +13,7 @@ import { doorHardwareHints, readerMountHint, readerMountUnknown } from "../docum
 import { isWork } from "../document/device-status.ts";
 import { deviceTypical } from "../document/view-cone-resolve.ts";
 import { siteCableHint } from "../document/site-cable-hint.ts";
+import { networkCableHint } from "../document/network-cable-hint.ts";
 import { multisensorHint } from "../document/multisensor-hint.ts";
 import { atDoorHint } from "../document/at-door-hint.ts";
 import { tieInHint } from "../document/systems/paging-tie-in.ts";
@@ -262,6 +263,8 @@ export const JOB_COMMANDS: Command[] = [
       // Readers nobody said the mount of buy a backplate a mullion reader does not take (Avon ES, set 5 job 04 round 2).
       const readerMount = readerMountHint(settled.devices.filter((device) => isWork(device) && readerMountUnknown(device, deviceTypical(settled, device))).map((device) => device.name), jobArg(args));
       const siteCable = siteCableHint(settled as never);
+      // His notes put network cable on others while the BOM buys the data cable (blind test 6 job 03 gap 3): a hint.
+      const networkCable = networkCableHint(settled as never, jobArg(args));
       const multisensor = multisensorHint(settled as never);
       const pagingRooms = await pagingRoomsHint(settled);
       const hornCoverage = hornCoverageHint(settled);
@@ -318,6 +321,7 @@ export const JOB_COMMANDS: Command[] = [
         ...(readerMount ? { readerMount: { ok: true, hint: readerMount } } : {}),
         // Outdoor and extended-reach CAT 6 on one site, where one cable buys fewer boxes: a hint (Hillsdale calc, 3 boxes of one cable).
         ...(siteCable ? { siteCable: { ok: true, hint: siteCable } } : {}),
+        ...(networkCable ? { networkCable: { ok: true, codes: networkCable.codes, runs: networkCable.runs, hint: networkCable.hint } } : {}),
         // An outdoor enclosure's UPS stands indoors: which building, nothing said (Red Bank, set 5 job 01 round 3). A hint.
         ...(enclosureUps.length ? { enclosureUps: { ok: true, hints: enclosureUps } } : {}),
         // Three or more single cameras on one pole, where one four-sensor camera may do: a hint (Carteret, EDC's CH63-E a pole).

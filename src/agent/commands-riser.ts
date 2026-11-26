@@ -5,6 +5,8 @@ import { closetPlanOf, isRiserSystem, riserStatusesOf, RISER_STATUS_DEFAULT, RIS
 import { buildRiserModel, type RiserHost } from "../document/riser/riser-model.ts";
 import { isRiserSheet } from "../document/riser/riser-sheets.ts";
 import { rs485Count, rs485Links, rs485Words } from "../document/riser/riser-rs485.ts";
+import { fiberChainHint } from "../document/riser/fiber-chain-hint.ts";
+import type { SetScheduleHost } from "../document/set-schedules/table.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { DEVICE_STATUSES, statusFromWords, type DeviceStatus } from "../document/device-status.ts";
 import { ArgsError, arg, flag, flags, need, num, type Args } from "./args.ts";
@@ -30,7 +32,7 @@ function backboneName(document: PlotDocument, backbone: Backbone): string {
   return `${name(backbone.fromClosetId)} to ${name(backbone.toClosetId)}${number}`;
 }
 
-export function riserView(document: PlotDocument) {
+export function riserView(document: PlotDocument, job = "<job>") {
   const plan = closetPlanOf(document);
   const model = buildRiserModel(document as unknown as RiserHost);
   const name = (id: string) => {
@@ -51,6 +53,8 @@ export function riserView(document: PlotDocument) {
     backbones: plan.backbones.map((backbone) => ({ backbone: backboneName(document, backbone), id: backbone.id, from: name(backbone.fromClosetId), to: name(backbone.toClosetId), cables: cablesText(document, backbone.cables), ...(backbone.existing ? { existing: true } : {}) })),
     // A controller's RS-485 to its subpanels in another closet, as C01 draws it: found from the subpanel's Panel field, never stored.
     ...(rs485.length ? { rs485: rs485.map((link) => ({ from: name(link.fromClosetId), to: name(link.toClosetId), cables: link.cables.length ? cablesText(document, link.cables) : rs485Count(link), runs: rs485Words(link) })) } : {}),
+    // Every closet's own fiber home run to the main closet, where a chain closet to closet runs far less (fiber-chain-hint.ts).
+    ...((chain) => (chain ? { fiberChain: { order: chain.order, homeRunsFt: chain.starFt, chainedFt: chain.chainFt, hint: chain.hint } } : {}))(fiberChainHint(document as unknown as SetScheduleHost, job)),
     groups: model.groups.map((group) => ({ label: group.label, closet: name(group.closetId), floor: group.floor, system: group.system, side: group.side, cables: group.cableText, devices: group.deviceIds.map((id) => tags.get(id) ?? id), ...(group.doorBranches ? { doorBranches: group.doorBranches.map((branch) => ({ label: `${branch.head} ${branch.tags}`, cables: branch.codeText, devices: branch.deviceIds.map((id) => tags.get(id) ?? id) })) } : {}) })),
   };
 }
@@ -92,7 +96,7 @@ function findBackbone(document: PlotDocument, args: Args): Backbone {
 }
 
 export const RISER_COMMANDS: Command[] = [
-  { name: "riser show", usage: "plot riser show <job>", summary: "The riser: main closet, closets with their cable bundles, backbones, Device groups, hidden systems, and the C Sheets Plot drew.", run: (ctx, args) => read(ctx, args, riserView) },
+  { name: "riser show", usage: "plot riser show <job>", summary: "The riser: main closet, closets with their cable bundles, backbones, Device groups, hidden systems, and the C Sheets Plot drew. When three or more closets of one building each run their own new fiber to the main closet and a chain, each closet to the nearest one toward the main closet, saves a quarter of the fiber or more, fiberChain gives the chain's order, both lengths and the step to chain them.", run: (ctx, args) => read(ctx, args, (document) => riserView(document, arg(args, 0, "the job"))) },
   {
     name: "riser main",
     usage: "plot riser main <job> <closet>",

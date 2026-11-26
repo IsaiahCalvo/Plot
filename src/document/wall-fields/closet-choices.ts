@@ -90,7 +90,7 @@ export function closetChoiceOf(host: OverrideHost, closetKey: string): ClosetSet
   return all.find((one) => one.key === closetKey) ?? all.find((one) => norm(one.key) === norm(closetKey));
 }
 
-export type ChoicePatch = { readonly wall?: WallKind; readonly network?: NetworkBy; readonly rack?: RackChoice; readonly switchMaker?: SwitchMaker };
+export type ChoicePatch = { readonly wall?: WallKind; readonly network?: NetworkBy; readonly rack?: RackChoice; readonly switchMaker?: SwitchMaker; readonly typed?: true };
 type ChoiceHost = OverrideHost & { readonly closets?: readonly { readonly id: string }[] };
 
 /** The store key a closet's choices sit under: a closet of the job by its id, else the room words lowercased. */
@@ -107,7 +107,10 @@ export function choiceActions(host: ChoiceHost, closetKey: string, patch: Choice
   return wants.flatMap(([prop, value]): OverrideAction[] => {
     if (value === undefined || !choiceValueOk(prop, value)) return [];
     const at = choiceKey(key, prop);
-    if (value === plotChoice(prop, own, host, key)) return at in store ? [{ type: "setOverride", key: at, by }] : [];
+    // A network he typed is kept even when it is Plot's own, so the set knows he said it (KAL-612 fixes 96: a closet he
+    // marked on the owner's network draws no network gear on its wall layout; owners-network-drawn.ts).
+    const keep = prop === "network" && patch.typed === true;
+    if (!keep && value === plotChoice(prop, own, host, key)) return at in store ? [{ type: "setOverride", key: at, by }] : [];
     return store[at]?.value === value ? [] : [{ type: "setOverride", key: at, value, by }];
   });
 }

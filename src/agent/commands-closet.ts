@@ -287,7 +287,7 @@ export const CLOSET_COMMANDS: Command[] = [
         if (switches !== undefined && !SWITCH_MAKERS.includes(switches as SwitchMaker)) throw new ArgsError(`--switches is aruba, meraki or eagleeye, not "${switches}"`);
         if (wall !== undefined && !WALLS.includes(wall as WallKind)) throw new ArgsError(`--wall is new or existing, not "${wall}"`);
         if (network !== undefined && !NETWORKS.includes(network as NetworkBy)) throw new ArgsError(`--network is edc or others, not "${network}"`);
-        const set: PlotAction[] = wall === undefined && network === undefined && switches === undefined && rack === undefined ? [] : [{ type: "setClosetSetting", closetKey, by: "cli", ...(wall ? { wall: wall as WallKind } : {}), ...(network ? { network: network as NetworkBy } : {}), ...(switches ? { switchMaker: switches as SwitchMaker } : {}), ...(rack ? { rack: rack as RackChoice } : {}) }];
+        const set: PlotAction[] = wall === undefined && network === undefined && switches === undefined && rack === undefined ? [] : [{ type: "setClosetSetting", closetKey, by: "cli", ...(wall ? { wall: wall as WallKind } : {}), ...(network ? { network: network as NetworkBy, typed: true as const } : {}), ...(switches ? { switchMaker: switches as SwitchMaker } : {}), ...(rack ? { rack: rack as RackChoice } : {}) }];
         const reset = back.flatMap((prop) => choiceResetActions(doc, closetKey, prop as ChoiceProp)) as PlotAction[];
         if (back.length > 0 && reset.length === 0 && set.length === 0) throw new ArgsError(`${ref} already uses Plot's choice for ${back.join(", ")}. Nothing changed.`);
         return [...set, ...reset];
