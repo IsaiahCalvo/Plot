@@ -58,6 +58,8 @@ export function withEdcSwitchHome(host: Host, typical: Typical): Typical {
 }
 
 const keptOthers = new WeakMap<Typical, Typical>();
+/** EDC's camera mount home, as camera-mounts.ts and the 550 Madison scenes word it, with nothing after it. */
+const EDC_SWITCH_HOME = /^\s*To PoE (Network )?Switch\s*$/i;
 
 /**
  * The other way round: EDC's mount details send the cable "To PoE Network Switch" (camera-mounts.ts toSwitch), which
@@ -67,13 +69,14 @@ const keptOthers = new WeakMap<Typical, Typical>();
  */
 export function withOthersSwitchHome(host: Host, typical: Typical): Typical {
   const wiring = typical.wiring;
-  const bare = (home: string | null | undefined): home is string => !!home && SWITCH_HOME.test(home) && !/\(by /i.test(home);
-  if (!wiring?.cables.some((cable) => bare(cable.home))) return typical;
+  // Only a camera's own plain switch home: a radio's "PoE Switch Port (NetWay or Closet Switch)" already names its switch.
+  const bare = (home: string | null | undefined): home is string => !!home && EDC_SWITCH_HOME.test(home);
+  if (typical.kind !== "camera" || !wiring?.cables.some((cable) => bare(cable.home))) return typical;
   const homes = homesOf(host, typical);
   if (!homes || !homes.every((home) => closetSwitchByOthers(host as unknown as NetworkHost, home.id))) return typical;
   const was = keptOthers.get(typical);
   if (was) return was;
-  const out: Typical = { ...typical, wiring: { ...wiring, cables: wiring.cables.map((cable) => (bare(cable.home) ? { ...cable, home: `${cable.home.replace(/\bPoE Network Switch\b/i, "PoE Switch")} (By Others)` } : cable)) } };
+  const out: Typical = { ...typical, wiring: { ...wiring, cables: wiring.cables.map((cable) => (bare(cable.home) ? { ...cable, home: "To PoE Switch (By Others)" } : cable)) } };
   keptOthers.set(typical, out);
   return out;
 }
