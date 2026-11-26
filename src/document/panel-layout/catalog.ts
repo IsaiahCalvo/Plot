@@ -515,6 +515,18 @@ export const AMAG_DBU: Board = { ...amagBoard("M2150-DBU", "Database Unit", 0, 6
 export const AMAG_AC244: Board = { ...amagBoard("M2150-AC24/4", "24-Input 4-Output Module", 0, 12.6, 6.89), port: [], portWord: "Input", check: false };
 export const AMAG_OC48: Board = { ...amagBoard("M2150-OC4/8", "4-Input 8-Output Module", 0, 3.23, 4.53), port: [], portWord: "Output", module: true };
 
+/**
+ * AMAG's elevator controller, the floor select relays for card readers in elevator cabs (Type G1). AMAG data sheet
+ * "Symmetry multiNODE 2150 Elevator Controller" (amag.com, (c) 2022, read 2026-11-26): "controls and records access
+ * for up to 64 floors", "can control one, two or four elevator cabs" (1 cab at 64 floors, 2 at 32, 4 at 16), "one
+ * relay for each floor to be secured", single Form C, 8 A at 30 VDC; 18 VAC; on the cab or in the elevator machine
+ * room; purchasing M2150-ELEV and M2150-ELEV-EXT. Schneider's 550 Madison set hangs them as their own panels
+ * (ACP-ELEV-05-01, ACP-ELEV-38-01: "M2150-ELEV, Relay Boards 1 & 2", 16 relays a board). The sheet prints no size.
+ */
+export const AMAG_ELEV: Product = { maker: "AMAG", description: "Elevator Controller, Floor Select Relays, up to 4 Cabs", model: "M2150-ELEV", h: 0, w: 0, check: true };
+/** Cabs one M2150-ELEV runs at 16 floors each (AMAG elevator controller data sheet). */
+export const AMAG_ELEV_CABS = 4;
+
 /** AMAG datasheet p. 6: the enclosure with its PSU, 12 VDC from 20 VAC or 24 VDC. */
 export interface AmagCabinet extends Enclosure {
   readonly psu: Supply;

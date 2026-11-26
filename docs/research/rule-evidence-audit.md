@@ -1683,3 +1683,22 @@ one export (`plot labor`), easy to change or drop.
 | Hours for a KVM, console or workstation | No EDC calculator has a row. i-PRO Labor Calculator B19 "Number of Monitors" gives 1 h set-up and 8.63 h cabling a wall monitor; CORP PRICE C6 "NVR – Rack & Mount" 2 h | 2 h a box at C6. Owner: say if a workstation should take the monitor row instead |
 | A lift for every garage camera (job 01) | MTA's union estimate puts a lift on every item and prices 2 domes a crew-day. EDC's Copper Calculator rents a lift by the drops "hands at 24'"; no EDC calculator or job found prices a lift a camera | Unchanged: a lift for cameras 16 ft up or more or on a pole, at the Copper Calculator tiers; 2 h an outdoor camera (fixes 90) |
 | The Camera Schedule's In/Out for "Valet Parking C-11" | Its In/Out reads "parking" as weather (Harrington Park gap 6); Battery Parking Garage's open decks print Outdoor by that word on N1 domes | Left as it is: only labor's test changed, so the schedule on open garage decks keeps printing Outdoor |
+
+### KAL-612 fixes 99 (blind test set 6 round 3: panels)
+
+| Rule | Change | Evidence |
+| --- | --- | --- |
+| Which subpanel in a closet takes the doors past the controller's enclosure | **Changed: the subpanels fill one at a time, in tag order, each to whole two-reader boards** (was the one nearest each door, so two side by side split 15 and 7 and each bought an LNL-1300) | Galaxy SE-006 SEC-J03 (PDF p.17): 310-P07-B01 and 310-P08-B01 hold eight LNL-1320-S3 each, 310-P06-B01 four, and the whole set one LNL-1300-S3 (on 310-P01-B01, SEC-H03 p.14). Blind test 6 job 02 round 3 bug 2 |
+| `device set --closet` on a door named to the old closet's panel | **Added: the door moves to the panel in the new closet that has a free port, and its Panel field is written; with none, it stays and the reply says how** | Job 02 round 3 bug 1: CR-P2-17 sent to C1W.TR stayed on ACP-P1-02 in C1E.TR, with its reader cable homed west. Plot itself wrote the Panel field when the subpanel took the closet's area |
+| A "No port" finding's suggested panel | **Changed: a panel in the doors' own closet first; a Mercury subpanel (or blank Model) counts the boards it can still add; the board he hid is named** | Job 04 round 3 bug 2: round 2's `panel board --hide` left 8 doors on no port, and the finding named ACP-1-02 on the ground floor while ACP-P1-02 in the same closet C-12 held none |
+| E1's board words on another make's panel | **Changed as printed: library E1 names the input boards its contacts land on** (AMAG M2150-AC8/4 or AC24/4, LenelS2 LNL-1100-S3, i-PRO MC-MR16IN-S3); on AMAG the resistor words become the maker's own | 550 Madison SEC-J pages land contacts on M2150-AC8/4 and AC24/4 inputs; AMAG M2150 US datasheet Feb 2026 p.8 gives 2, 3 or 4 state supervision and no resistor values |
+| AMAG "No subpanels" fix | **Changed: on a blank Model the fix says to type the Model too** (`--model AMAG --controller none`); clearing the field alone gave it Plot's pick, a Mercury LP1502 | Job 04 round 3 rough edge 3 |
+| Floor relays for G1 cabs on AMAG | **Added: one AMAG M2150-ELEV elevator controller for up to four cabs in a closet**, bought under Head End and listed by `panel show` | AMAG "Symmetry multiNODE 2150 Elevator Controller" data sheet ((c) 2022): one, two or four cabs (64, 32 or 16 floors), one Form C relay per secured floor, on the cab or in the machine room. 550 Madison: ACP-ELEV-05-01 and ACP-ELEV-38-01 "M2150-ELEV, Relay Boards 1 & 2", ACP-ELEV-38-02 "M2150-ELEV-EXT" |
+| The subpanel BOM row's part number (LNL-1320-S3) | **Not changed: blocked by a merged test.** test/kal612-fixes-94.test.ts finds the row by Part Number "LNL-1320-S3". The part number is LenelS2's right order code for the Series 3 dual reader board (LNL-1320-S3 data sheet); the row's words say it is a subpanel enclosure | Job 02 round 3 bug 3 |
+
+### Owner's calls (fixes 99)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Mercury and Lenel G1 relay boards | The G1 detail says one relay a floor on the panel's relay board (MR16OUT, LNL-1200); Plot adds none by itself on Mercury, only by `panel board --add` or `bom add` | Not built here: no Mercury job in the evidence counts the boards. AMAG gets M2150-ELEV (above) |
+| How many floors a cab serves | 550 Madison G1: ELV-W3 8 conductors (4 floors), ELV-C1 16, ELV-F1 32 (16 floors); Plot has no floor count per cab | 16 floors a cab, so four cabs to one M2150-ELEV |

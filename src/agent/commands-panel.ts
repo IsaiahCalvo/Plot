@@ -85,8 +85,8 @@ function modelHint(document: PlotDocument, builds: readonly PanelBuild[], build:
   return { ...(hint ? { hint } : {}), ...(smaller ? { smallerModel: smaller } : {}) };
 }
 
-/** A panel finding's `plot panel assign <job>` lines, ready to paste for this job. */
-const forJob = (text: string, job?: string): string => (job ? text.replaceAll("plot panel assign <job> ", `plot panel assign "${job}" `) : text);
+/** A panel finding's `plot panel assign <job>`, `panel set <job>` and `panel board <job>` lines, ready to paste for this job. */
+const forJob = (text: string, job?: string): string => (job ? text.replace(/plot panel (assign|set|board) <job> /g, (_whole, verb: string) => `plot panel ${verb} "${job}" `) : text);
 
 export function panelList(document: PlotDocument, jobName?: string) {
   const job = panelJob(document);
@@ -121,6 +121,7 @@ export function panelShow(document: PlotDocument, build: PanelBuild, jobName?: s
     enclosure: build.enclosure?.model ?? null,
     boards: build.boards.map((board) => ({ position: board.position, model: board.product.model, where: board.where })),
     supplies: build.supplies.map((supply) => ({ tag: supply.tag, model: supply.product.model, role: supply.role })),
+    ...(build.elevators?.length ? { elevatorControllers: build.elevators.map((unit) => `${unit.maker} ${unit.model}: ${unit.description}, in the elevator machine room`) } : {}),
     ...noLockSupplyWhy(build),
     batteries: build.batteries.map((battery) => battery.model || `${battery.volts}V ${battery.ah}Ah`),
     landings: build.landings.map((landing) => ({

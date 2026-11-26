@@ -10,7 +10,7 @@ import { tiesFireAlarm } from "../fire-alarm-tie.ts";
 import { manTrapPartners } from "../set-schedules/man-trap.ts";
 import { panelModelHint } from "./model-hint.ts";
 import { buildPanel, familyOfDoors, isMonitorDoor, MR16IN_INPUTS, portText, type PanelBuild } from "./build.ts";
-import { FAMILY_WORDS as FAMILY_WORDS_OF, MERCURY_ENCLOSURE_BOARDS } from "./catalog.ts";
+import { AMAG_ELEV, AMAG_ELEV_CABS, FAMILY_WORDS as FAMILY_WORDS_OF, MERCURY_ENCLOSURE_BOARDS } from "./catalog.ts";
 import { shareHubClosetSupply, withGatewaySupplies, withHubClosetSupply } from "./gateway-supply.ts";
 import { checkPanel, type PanelFinding } from "./check.ts";
 import { assignDoors, type BoardRoom, jobDoors, jobPanels, pickedFamily, sheetBuildingOf, type JobDoor, type JobPanel, type PanelHost, type SplitManTrap } from "./doors.ts";
@@ -228,6 +228,20 @@ export function panelJob(host: PanelHost): PanelJob {
       next += addressed(one);
     }
   }
+  // An AMAG panel's G1 cabs take AMAG's elevator controller for their floor relays, one for up to four cabs (catalog.ts
+  // AMAG_ELEV). With none, 550 Madison's three cabs took three OC4/8 boards by hand (blind test 6 job 04 round 3 gap 6),
+  // where Schneider's set hangs M2150-ELEV panels in the machine rooms.
+  // The panels of one closet share them: the cabs on two panels in the MDF need one controller, not two.
+  const cabRooms = new Map<string, { first: number; cabs: number }>();
+  builds.forEach((build, at) => {
+    if (build.family !== "amag") return;
+    const cabs = build.landings.filter((landing) => landing.door.wiring?.parts.some((part) => part.id === "EIP")).length;
+    if (cabs === 0) return;
+    const room = build.panel.room.trim().toLowerCase() || build.panel.device.id;
+    const was = cabRooms.get(room);
+    cabRooms.set(room, { first: was?.first ?? at, cabs: (was?.cabs ?? 0) + cabs });
+  });
+  for (const { first, cabs } of cabRooms.values()) builds[first] = { ...builds[first]!, elevators: Array.from({ length: Math.ceil(cabs / AMAG_ELEV_CABS) }, () => AMAG_ELEV) };
   // A board with more hubs on its bus than Verkada allows: the panel check names how to split them by where they hang,
   // not by tag (hub-groups.ts; blind test 5 job 02 round 7).
   const sheetsAll = host.sections.flatMap((section) => section.sheets);

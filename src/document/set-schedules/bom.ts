@@ -1,3 +1,4 @@
+import { withMonitorBoardWords } from "../monitor-board-words.ts";
 import { chainNoun } from "./device-chain.ts";
 import { buysSecurityRelay } from "../security-relay-printed.ts";
 import { BELL_CONTROLLER_WORDS, isBellController } from "../systems/bell-controller.ts";
@@ -630,7 +631,9 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const panel = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "acp" || inEnclosure.has(device.id));
       // Its words name other Typicals as this job numbers them: C1's "(Schlage LE ENGAGE, Type M10)" named a library
       // gateway the job does not hold (Somers Point, hub job 148 gap 2).
-      let named = typical ? `${typicalCode(typical)} ${typical.library ? jobTypeWords(host as never, typical.subtitle || typical.title, "job codes") : typical.subtitle || typical.title}`.trim() : "";
+      // A library E1 names the input boards its contacts really land on: AMAG's AC8/4 on an AMAG job (monitor-board-words.ts).
+      const shown = typical ? withMonitorBoardWords(host, typical) : null;
+      let named = typical && shown ? `${typicalCode(typical)} ${typical.library ? jobTypeWords(host as never, shown.subtitle || shown.title, "job codes") : shown.subtitle || shown.title}`.trim() : "";
       // A typed model names the Device in its words too: S1's "WV-S66700-Z3 4K PTZ" bought as WV-X66700-Z3S (Randolph, hub
       // job 159 gap 2). The row's part number, with or without i-PRO's "WV-", gives way to the typed one.
       const own = (first?.partNumber ?? "").trim();
@@ -1617,6 +1620,7 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     const ordered = (battery: (typeof build.batteries)[number]) => (build.family === "ipro" && battery === BATTERY_12AH ? IPRO_BT1212 : battery);
     build.batteries.forEach((battery, at) => add("Battery", markIn(ordered(battery), boxes[at]), boxes[at] ?? tag, id));
     for (const other of build.others) add("Part", mark(other), tag, id);
+    for (const unit of build.elevators ?? []) add("Elevator Controller", mark(unit), tag, id);
   }
   // New boards on an existing panel's bus are this job's to buy; the panel itself is not listed (panel-layout/index.ts).
   for (const kept of panelJob(host as unknown as PanelHost).existing) {

@@ -230,15 +230,29 @@ export function freeDoorPorts(build: PanelBuild): number {
 }
 
 /**
- * The panel of the same system with the most free door ports, nearest floor first on a tie, so a
- * "No port" finding can name where the door fits (bughunt 22, Left 3). Null when none has room.
+ * The panel of the same system with room for the doors, so a "No port" finding can name where the door fits (bughunt
+ * 22, Left 3). A panel in the same closet comes first: the doors' cables already run there. A Mercury subpanel
+ * enclosure (or one with a blank Model) grows a board for each two doors up to its eight, so it has room though it
+ * holds no board yet: a round 2 file with boards hidden by hand left 8 doors on no port, and the finding sent them to a
+ * panel on another floor while the subpanel beside them held none (blind test 6 job 04 round 3 bug 2). Then the most
+ * free door ports, nearest floor first on a tie. Null when none has room.
  */
-function roomElsewhere(build: PanelBuild, others: readonly PanelBuild[]): { tag: string; free: number } | null {
+function roomElsewhere(build: PanelBuild, others: readonly PanelBuild[]): { tag: string; free: number; grows: number; here: boolean } | null {
   const floor = build.panel.device.buildingFloor;
+  const room = build.panel.room.trim().toLowerCase();
+  const here = (other: PanelBuild) => !!room && other.panel.room.trim().toLowerCase() === room;
+  const grows = (other: PanelBuild): number => {
+    const mercury = other.family === "mercury" || other.family === "ipro";
+    if (!mercury || !(other.controller || !other.panel.model.trim())) return 0;
+    const counted = other.boards.filter((b) => !b.product.module && !(b.product.doors === 0 && MERCURY_CONTROLLER.test(b.product.model))).length;
+    return Math.max(0, MERCURY_ENCLOSURE_BOARDS - counted) * 2;
+  };
+  const roomOf = (other: PanelBuild) => freeDoorPorts(other) + grows(other);
   const fits = others
-    .filter((other) => other !== build && other.family === build.family && freeDoorPorts(other) > 0)
-    .sort((a, b) => freeDoorPorts(b) - freeDoorPorts(a) || Math.abs(a.panel.device.buildingFloor - floor) - Math.abs(b.panel.device.buildingFloor - floor));
-  return fits[0] ? { tag: fits[0].panel.tag, free: freeDoorPorts(fits[0]) } : null;
+    .filter((other) => other !== build && other.family === build.family && roomOf(other) > 0)
+    .sort((a, b) => Number(here(b)) - Number(here(a)) || roomOf(b) - roomOf(a) || Math.abs(a.panel.device.buildingFloor - floor) - Math.abs(b.panel.device.buildingFloor - floor));
+  const best = fits[0];
+  return best ? { tag: best.panel.tag, free: freeDoorPorts(best), grows: grows(best), here: here(best) } : null;
 }
 
 /**
@@ -262,9 +276,14 @@ export function checkPanel(build: PanelBuild, others: readonly PanelBuild[] = []
     const names = lost.map((l) => l.door.name).join(", ");
     const one = lost.length === 1;
     const room = roomElsewhere(build, others);
-    const fix = room
-      ? `${room.tag} has ${room.free} free door port${room.free === 1 ? "" : "s"}: set ${one ? "the door's" : "their"} Panel to ${room.tag}, or use a bigger controller.`
-      : `Use a bigger controller, or land ${one ? "that door" : "them"} on another panel.`;
+    const set = `set ${one ? "the door's" : "their"} Panel to ${room?.tag}`;
+    // Boards he hid hold no doors: showing one again lands them here (the panel's hand, slice 11).
+    const hidden = build.hiddenBoards?.length ? ` Or show a board you hid: plot panel board <job> ${tag} --show ${build.hiddenBoards[0]!.position}.` : "";
+    const fix = room && room.grows > 0
+      ? `${room.tag}${room.here ? " in the same closet" : ""} takes up to ${room.free + room.grows} more doors: ${set}.${hidden}`
+      : room
+        ? `${room.tag} has ${room.free} free door port${room.free === 1 ? "" : "s"}: ${set}, or use a bigger controller.${hidden}`
+        : `Use a bigger controller, or land ${one ? "that door" : "them"} on another panel.${hidden}`;
     out.push({ panel: tag, kind: "port", text: `No port: ${lost.length} door${one ? "" : "s"} (${names}) can't land on ${tag}. Its ${model} has ${ports} door port${ports === 1 ? "" : "s"}, and other doors take ${ports === 1 ? "it" : "them"}. ${fix}` });
   }
   const enc = build.enclosure;
