@@ -1,7 +1,7 @@
 import { fittedNotesHeightIn } from "../document/notes-fit.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import { applyAction, type PlotDocument } from "../document/model.ts";
-import { chooseNotesCorner, markBusy, markHard, type Occupancy } from "../document/notes-spot.ts";
+import { chooseNotesCorner, markBusy, markHard, reshapeNotesInGrid, type Occupancy } from "../document/notes-spot.ts";
 import { shapePaintBox } from "../document/frame-hold.ts";
 import { allSheets, viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
@@ -182,9 +182,6 @@ function markImageInk(grid: Occupancy, view: { x: number; y: number; w: number; 
   }
 }
 
-/** The narrowest a list is made to fit a column of blank paper: under this its lines break every few words. */
-const NARROW_MIN_IN = 3.2;
-
 /** Samples per cell side, as the desk reads its canvas (sheet/notes-spot.ts SUB). */
 const SUB = 8;
 
@@ -276,30 +273,17 @@ export async function headlessNotesSpot(document: PlotDocument, sheet: Sheet): P
     markBusy(grid, { ...box, xIn: view.x + box.xIn, yIn: view.y + box.yIn });
   }
   for (const { box, amount, hard } of viewObstacles(document, { ...sheet, notes: null })) if (hard) markHard(grid, box); else if (amount >= 1) markBusy(grid, box, amount);
-  const { box, crowded } = chooseNotesCorner(grid, { widthIn: frame.widthIn, heightIn: Math.max(frame.heightIn, NOTES_ROOM_IN) });
+  const triedHeightIn = Math.max(frame.heightIn, NOTES_ROOM_IN);
+  const { box, crowded } = chooseNotesCorner(grid, { widthIn: frame.widthIn, heightIn: triedHeightIn });
   if (crowded) {
-    // No corner at its width: a wider, shorter list may fit a blank strip above or below the plan (Varisco's aerial
-    // leaves 1 in of paper along its top, 14 in wide). Else it stays where it stands, as the desk leaves it.
-    for (const times of [1.5, 2, 2.5, 3, 4]) {
-      const widthIn = Math.min(view.w - 0.5, frame.widthIn * times);
-      if (widthIn <= frame.widthIn) break;
-      const heightIn = fittedNotesHeightIn({ ...frame, widthIn, manualHeight: false });
-      const wide = chooseNotesCorner(grid, { widthIn, heightIn });
-      if (!wide.crowded) return { xIn: wide.box.xIn, yIn: wide.box.yIn, widthIn, heightIn };
-    }
-    // Or a narrower, taller one: the column of paper between two parts of a plan, or beside the title block
-    // (Clifton B01 placed again with no crop: 3 in of paper between the basement and the next floor).
-    // Not under two thirds of its width: a thinner column breaks every few words and reads worse than a list
-    // that crosses the plan's faint grid lines (Watchung B01, where a 2.6 in column took the top left).
-    for (const times of [0.8, 0.65]) {
-      const widthIn = Math.max(NARROW_MIN_IN, frame.widthIn * times);
-      if (widthIn >= frame.widthIn) break;
-      const heightIn = fittedNotesHeightIn({ ...frame, widthIn, manualHeight: false });
-      if (heightIn > view.h) continue;
-      const narrow = chooseNotesCorner(grid, { widthIn, heightIn });
-      if (!narrow.crowded) return { xIn: narrow.box.xIn, yIn: narrow.box.yIn, widthIn, heightIn };
-    }
-    return undefined;
+    const reshaped = reshapeNotesInGrid(
+      grid,
+      view,
+      frame,
+      (widthIn) => fittedNotesHeightIn({ ...frame, widthIn, manualHeight: false }),
+      triedHeightIn,
+    );
+    return reshaped ? { xIn: reshaped.xIn, yIn: reshaped.yIn, widthIn: reshaped.widthIn, heightIn: reshaped.heightIn } : undefined;
   }
   // Low on the sheet the list keeps its foot, high up its head, as the desk does.
   const low = view.y + view.h - (box.yIn + box.heightIn) < box.yIn - view.y;
@@ -312,7 +296,7 @@ export async function settleNotesForIssue(document: PlotDocument): Promise<PlotD
   let next = document;
   for (const sheet of allSheets(document)) {
     const spot = await headlessNotesSpot(next, sheet).catch(() => undefined);
-    if (spot?.widthIn !== undefined && spot.heightIn !== undefined) next = applyAction({ document: next, action: { type: "resizeNotes", sheetId: sheet.id, widthIn: spot.widthIn, heightIn: spot.heightIn, xIn: spot.xIn, yIn: spot.yIn } });
+    if (spot?.widthIn !== undefined && spot.heightIn !== undefined) next = applyAction({ document: next, action: { type: "resizeNotes", sheetId: sheet.id, widthIn: spot.widthIn, heightIn: spot.heightIn, xIn: spot.xIn, yIn: spot.yIn, auto: true } });
     else if (spot) next = applyAction({ document: next, action: { type: "moveNotes", sheetId: sheet.id, xIn: spot.xIn, yIn: spot.yIn, auto: true } });
   }
   return next;

@@ -1689,8 +1689,14 @@ function scheduleNotesSettle(retry = false): void {
  * keeps them there too: an Undo right after opening a job put them back in the
  * default corner, and the bubbles round it hopped to dodge them.
  */
-function settleNotesTo(doc: PlotDocument, sheetId: string, spot: { xIn: number; yIn: number }): PlotDocument {
-  const move: PlotAction = { type: "moveNotes", sheetId, ...spot, auto: true };
+function settleNotesTo(
+  doc: PlotDocument,
+  sheetId: string,
+  spot: { xIn: number; yIn: number; widthIn?: number; heightIn?: number },
+): PlotDocument {
+  const move: PlotAction = spot.widthIn !== undefined && spot.heightIn !== undefined
+    ? { type: "resizeNotes", sheetId, xIn: spot.xIn, yIn: spot.yIn, widthIn: spot.widthIn, heightIn: spot.heightIn, auto: true }
+    : { type: "moveNotes", sheetId, xIn: spot.xIn, yIn: spot.yIn, auto: true };
   const next = applyTracked({ document: doc, action: move, policy: "skip" });
   const current = history.current();
   if (next !== doc && current && findSheet(current, sheetId)) {
@@ -4802,7 +4808,12 @@ async function landWalk(plan: WalkPlan, source: string): Promise<void> {
   if (!state.document || blocksEdits()) return;
   try {
     const label = `Import walk ${source}`;
-    state.document = applyBatchWithHistory({ history, document: state.document, actions: [...plan.actions], label });
+    // Imported .kvjob PDFs arrive unmeasured (`measured: false`); measure their Contrast/tone right away so gray
+    // line drawings land readable on first paint and stay settled after reload (#595).
+    const afterWalk = plan.actions.reduce((current, action) => applyAction({ document: current, action }), state.document);
+    const displaySteps = await unmeasuredPlanSteps(afterWalk, measureOfUnderlay).catch(() => []);
+    if (!state.document || blocksEdits()) return;
+    state.document = applyBatchWithHistory({ history, document: state.document, actions: [...plan.actions, ...displaySteps], label });
     // Show what came in: the first Sheet the walk added.
     const first = allSheets(state.document).find((sheet) => drawingNumber(sheet.id) === plan.pages.find((page) => page.isNew)?.sheet);
     if (first && first.id !== state.selectedSheetId) turnToSheet(first.id);

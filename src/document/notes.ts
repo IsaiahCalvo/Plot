@@ -317,9 +317,19 @@ export function moveNotesOn(sheet: Sheet, xIn: number, yIn: number, auto = false
  * Resize the frame. With `at`, the top left moves too: a drag on the top or
  * left edge (or a corner other than the bottom right) keeps the far side still.
  */
-export function resizeNotesOn(sheet: Sheet, widthIn: number, heightIn: number, at?: { xIn: number; yIn: number }): Sheet {
+export function resizeNotesOn(
+  sheet: Sheet,
+  widthIn: number,
+  heightIn: number,
+  at?: { xIn: number; yIn: number },
+  auto = false,
+): Sheet {
   if (!sheet.notes) {
     throw new NotesError("This Page has no Keynotes to resize");
+  }
+  if (auto && sheet.notes.placed === true) {
+    // He put it there; Plot does not move or resize it again.
+    return sheet;
   }
   const box = requireNotesOnPaper(sheet, {
     xIn: at?.xIn ?? sheet.notes.xIn,
@@ -327,10 +337,10 @@ export function resizeNotesOn(sheet: Sheet, widthIn: number, heightIn: number, a
     widthIn,
     heightIn,
   });
-  const dragged = Math.abs(box.heightIn - sheet.notes.heightIn) > 0.01 || sheet.notes.manualHeight === true;
+  const dragged = !auto && (Math.abs(box.heightIn - sheet.notes.heightIn) > 0.01 || sheet.notes.manualHeight === true);
   return {
     ...sheet,
-    notes: { ...sheet.notes, xIn: box.xIn, yIn: box.yIn, widthIn: box.widthIn, heightIn: box.heightIn, manualHeight: dragged, placed: true },
+    notes: { ...sheet.notes, xIn: box.xIn, yIn: box.yIn, widthIn: box.widthIn, heightIn: box.heightIn, manualHeight: dragged, placed: !auto },
   };
 }
 

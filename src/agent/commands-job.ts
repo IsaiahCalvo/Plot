@@ -242,7 +242,9 @@ export const JOB_COMMANDS: Command[] = [
         ...(plan.notes.length ? { notes: plan.notes } : {}),
       };
       if (plan.actions.length === 0) return { ...summary, changed: false, note: "Nothing to add: the job already has this walk." };
-      const result = write(ctx, args, [...plan.actions], `Import walk${walk.pkg.job?.name ? ` ${walk.pkg.job.name}` : ""}`);
+      const afterWalk = plan.actions.reduce((current, action) => applyAction({ document: current, action }), document);
+      const displaySteps = await unmeasuredPlanSteps(afterWalk, underlayMeasure).catch(() => []);
+      const result = write(ctx, args, [...plan.actions, ...displaySteps], `Import walk${walk.pkg.job?.name ? ` ${walk.pkg.job.name}` : ""}`);
       return { ...result, ...summary };
     },
   },
