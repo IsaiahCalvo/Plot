@@ -139,6 +139,10 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("ipro.outdoor", "Video", "Outdoor camera, mount and focus", "camera", h(2, "ipro"), `${IPRO}!C4`),
   r("ipro.run", "Video", "Indoor cable run", "cable run", h(2, "ipro"), `${IPRO}!C5`),
   r("ipro.nvr", "Video", "NVR, rack and mount", "NVR", h(2, "ipro"), `${IPRO}!C6`),
+  // A KVM switch, rack LCD console or VMS workstation hung with the recorders: no EDC calculator names one, so each
+  // takes CORP PRICE's one head-end box row, "NVR – Rack & Mount", 2 h (blind test set 6 job 01: a KVM8, LCD19 and
+  // WSSV took no hours). An owner's call (rule-evidence-audit.md, fixes 98).
+  r("ipro.headend", "Video", "Head-end box (KVM, console or workstation), set in place and mount", "box", h(2, "ipro"), `${IPRO}!C6 (the NVR's rack and mount row)`),
   // CORP PRICE prices one VMS set-up a job; EDC priced Drinq Linq's 27 cameras at that one 8 h. Plot takes one 8 h for
   // each 32 cameras or part, so a 125-camera garage is not set up in a day (blind test set 6 job 01; owner's call,
   // rule-evidence-audit.md, "VMS set-up by camera count").

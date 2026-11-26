@@ -100,11 +100,14 @@ i-PRO, CORP PRICE (the sheet EDC priced Drinq Linq with, 89 hours, $13,350 at $1
 | C4 | Outdoor camera, mount and focus | 2 |
 | C5 | Indoor cable run | 2 |
 | C6 | NVR, rack and mount | 2 |
+| C6 (Plot's `ipro.headend`) | A KVM switch, rack LCD console or VMS workstation, at the same rack and mount row (fixes 98, owner's call) | 2 |
 | C7 | Configure VMS (one a job) | 8 |
 | C8 | Network switch, rack, mount and configure | 5 |
 
 A camera is indoor or outdoor as the Camera Schedule's In/Out prints it (its Location, then its Typical), not as its
 model is rated: Drinq Linq's CORP PRICE counts 16 indoor cameras though most are outdoor-rated.
+
+A cable run counts only when EDC pulls it: a run whose Cable Type is marked by others (`cable edit <job> A1 --by others`) takes no run hours, camera, controller or station (fixes 98, Galaxy L345: 90 camera runs, 180 h, dropped).
 
 Verkada, Labor Calculator (column N is set-up hours at I17:I19 $225; column O is cabling hours at I20 $160):
 indoor camera O6 2 and N6 0.15; outdoor O7 4 and N7 0.15; CAT 6 run O8 2.9; switch N9 4.9; wireless radio N10 2 and

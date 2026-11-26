@@ -1,7 +1,7 @@
 import type { PlotDocument } from "../model.ts";
 import { nyquistAddOn } from "../systems/paging-addon.ts";
 import { amplifierClosets } from "../systems/paging-owner-gear.ts";
-import { deviceField, findBlock, lockPowerValue, type Device } from "../device.ts";
+import { deviceField, findBlock, lockPowerValue, poeMasterStation, type Device } from "../device.ts";
 import { isReplacement, isWork, statusOf } from "../device-status.ts";
 import { sitesSeparate } from "../site-split.ts";
 import { deviceSite } from "../closet-homes.ts";
@@ -245,6 +245,23 @@ function newRunCount(runs: readonly CableRun[], data?: boolean): number {
   return keys.size;
 }
 
+/** Cable Type codes another trade buys and pulls (`cable edit <job> A1 --by others`). */
+function othersCodes(doc: PlotDocument): ReadonlySet<string> {
+  return new Set((doc.cableTypes ?? []).filter((type) => type.byOthers === true).map((type) => type.code.trim().toUpperCase()));
+}
+
+/**
+ * A run another trade pulls: its Typical's cable says by others, or its Cable Type (or the composite it is part of) is
+ * marked by others. EDC's calculators count the runs EDC pulls ("How many CAT6 cable runs do we need for these
+ * cameras?", i-PRO Labor Calculator B8; CORP PRICE C5 "Indoor Cabling Run"), so such a run takes no pull hours. Galaxy
+ * L345 (blind test set 6 job 03, Schneider p.4 note 1: "All network cables ... are to be provided by others") marked A1
+ * and A9 by others and still priced 90 camera runs (180 h) and 7 controller runs.
+ */
+function pulledByOthers(run: CableRun, others: ReadonlySet<string>): boolean {
+  if (run.byOthers) return true;
+  return others.has(run.code.trim().toUpperCase()) || (!!run.composite && others.has(run.composite.trim().toUpperCase()));
+}
+
 /** Every box Plot hangs in a closet, its rack's own frame included. */
 function closetItems(doc: PlotDocument): { closet: string; closetId: string; items: GearItem[] }[] {
   return wallFieldPlan(doc).gear.map((gear) => ({ closet: gear.closet.name, closetId: gear.closet.key, items: [...gear.wall, ...(gear.rack ? [gear.rack.frame, ...gear.rack.items] : [])] }));
@@ -355,7 +372,10 @@ function distanceRate(feet: number): string | null {
 type Ctx = {
   readonly doc: PlotDocument;
   readonly t: Tally;
+  /** Each Device's cable runs, a run whose Cable Type another trade pulls (`cable edit --by others`) marked by others. */
   readonly runs: ReadonlyMap<string, CableRun[]>;
+  /** The runs as the Typicals draw them, whoever pulls them: whether a station has a cable at all. */
+  readonly drawn: ReadonlyMap<string, CableRun[]>;
   readonly handled: Set<string>;
   /** The name a Device's hours go under: its tag, with its Building when another Building has the same tag. */
   readonly tag: (device: Device) => string;
@@ -444,7 +464,9 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   }
   const typicals = door.members.map((device) => deviceTypical(doc, device)).filter((typical): typical is Typical => Boolean(typical));
   const doorRuns = runsOf(ctx, door.members);
-  const allKept = doorRuns.length > 0 && newRunCount(doorRuns) === 0;
+  // Kept wiring reads the runs as drawn: a door whose cable another trade pulls is still a new door install.
+  const drawnRuns = door.members.flatMap((device) => ctx.drawn.get(device.id) ?? []);
+  const allKept = drawnRuns.length > 0 && newRunCount(drawnRuns) === 0;
   // A wireless lock (AD-400, LE, NDE) carries its own reader: EDC's V2 sets the reader rows to N/A, the door to INTERIOR,
   // and counts it a door on the head end (J2) and on C32, 0.33 h (East Rockaway, 46 doors: B2, B4, B6, B32).
   const wireless = !intercom && typicals.some((typical) => (typical.wiring ? partsWithRowWords(typical) : []).some((part) => LOCK_KINDS.has(part.kind) && !part.existing && lockRateOf(part) === "ac.lock.wireless"));
@@ -550,6 +572,12 @@ const AMAG_HEAD = /\bM2150-?(\d?DBC|DBU)\b/i;
 const AMAG_SUB = /\bM2150-?\dDC\b/i;
 const AMAG_IO = /\bM2150-?AC24\/4/i;
 const AMAG_MODULE = /\bM2150-?(AC8\/4|OC4\/8)/i;
+/**
+ * The OC4/8 output module is the board an elevator's floor relays land on: V2.1.3's I/O board row (C31, 2 h) is where
+ * EDC priced OWNCS's elevator MR16OUT (B31 = 1). 550 Madison added one by hand for each G1 cab and it took no hours
+ * (blind test set 6 job 04 bug 5). The AC8/4 Plot plugs on for door contacts stays inside the controller's hours.
+ */
+const AMAG_OUTPUT = /\bM2150-?OC4\/8/i;
 const isHead = (part: string): boolean => MERCURY_HEAD.test(part) || AMAG_HEAD.test(part);
 const isSub = (part: string): boolean => (MERCURY_SUB.test(part) && !MERCURY_IO.test(part)) || AMAG_SUB.test(part);
 
@@ -587,6 +615,27 @@ function troves(t: Tally, mine: readonly GearItem[]): void {
 const troveRate = (doors: number): string => (doors <= 2 ? "ac.board.mercury0" : doors <= 4 ? "ac.board.mercury1" : doors <= 8 ? "ac.board.mercury3" : "ac.board.mercury7");
 
 /** The access head end: closets, controllers, their CAT 6 runs, training, set-up and project management (LaborCalc rows 22 to 47). */
+/** A part that names an intercom master or desk station: "Master Station" on K2, the 2N Indoor Touch, an IX-MV7-W. */
+const MASTER_PART = /\b(master|desk)\s+station\b/i;
+
+/**
+ * An intercom master station by what it is, whatever its Block's Category: a desk station Block, a PoE master station
+ * Model (Aiphone IX-MV7-W), or a Typical that draws a new master station and no door (no lock, contact or reader). Plot's
+ * own `block find` hint puts the 2N Indoor Touch on a Block of Category Other with K2 (Galaxy L345, blind test set 6 job
+ * 03 bug 1: listed under No rate though its door stations were priced). V2.1.3 prices the station's mount (M28) and its
+ * set-up and test (M29), and its CAT 6A run on C34 (OWNCS's IX-MV7-W, blind test 2 job 09).
+ */
+function isStation(doc: PlotDocument, device: Device): boolean {
+  const category = categoryOf(doc, device);
+  if (category === "desk-stations") return true;
+  if (category === "cameras" || category === "intercoms") return false;
+  if (poeMasterStation(deviceField(device, "model"))) return true;
+  const typical = deviceTypical(doc, device);
+  const parts = typical?.wiring ? partsWithRowWords(typical) : [];
+  if (parts.some((part) => DOOR_PART_KINDS.has(part.kind) || part.kind === "cardReader" || part.kind === "turnstile")) return false;
+  return parts.some((part) => !part.existing && !part.byOthers && MASTER_PART.test(`${part.label} ${part.productId}`));
+}
+
 /** Intercoms the job works on that are their own door's controller: a door Typical that draws a new intercom and homes no run to a panel. */
 function ownIntercoms(ctx: Ctx): Device[] {
   return ctx.doc.devices.filter((device) => {
@@ -659,7 +708,7 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
     if (mine.some((item) => AMAG_BOARD.test(item.partNumber)) || (tier === null && (heads.length > 0 || subs > 0))) {
       troves(t, mine);
       for (const item of mine) {
-        if (MERCURY_IO.test(item.partNumber) || AMAG_IO.test(item.partNumber)) t.add("ac.board.io", 1, item.tag);
+        if (MERCURY_IO.test(item.partNumber) || AMAG_IO.test(item.partNumber) || AMAG_OUTPUT.test(item.partNumber)) t.add("ac.board.io", 1, item.tag);
         else if (!isHead(item.partNumber) && !isSub(item.partNumber) && !AMAG_MODULE.test(item.partNumber)) t.miss("Access Control", `Controller ${item.partNumber || item.description}`, item.tag, "No EDC calculator gives hours for this controller.");
       }
       continue;
@@ -722,6 +771,8 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
 }
 
 type CameraSet = "ipro" | "vk" | "video";
+/** Head-end boxes a closet holds beside the recorders, each at CORP PRICE's rack-and-mount row (rates.ts ipro.headend). */
+const HEAD_END_BOXES: ReadonlySet<string> = new Set(["kvm", "console", "workstation"]);
 type CameraMount = "indoor" | "outdoor" | "pendant" | "pole";
 
 /** A camera on a pole: a pole Typical (its views mount on a pole) or a Location that names one. */
@@ -737,6 +788,18 @@ const PENDANT = /\bpendant\b|\bpipe mount\b|\bdrop pipe\b|\blight grid\b/i;
 const PARKING = /\b(garage|parking (deck|structure|ramp|levels?))\b/i;
 /** A room with walls inside a parking structure: its cameras stay indoor. */
 const ENCLOSED_ROOM = /\b(office|room|booth|closet|cab|lounge|rest ?room|bathroom|kitchen|lobby)\b/i;
+
+/** Weather words besides "parking": a lot is open to the sky, a portico or soffit is out in the weather. */
+const WEATHER_BUT_PARKING = /\b(portico|canopy|overhang|soffit|exterior|outdoors?|outside|light pole|pole|parking lot)\b/i;
+
+/**
+ * A Location whose only weather word is "parking", on a camera whose Typical hangs it indoors: a parking room or level
+ * inside a building is no weather. 550 Madison's indoor Axis M3045-V domes on N1 in "Valet Parking C-11" priced as
+ * outdoor (blind test set 6 job 04 bug 5). A parking structure's open decks keep their own rule below (parkingJob).
+ */
+function parkingWordAlone(location: string, typical: Typical | null): boolean {
+  return !!typical && !typicalIsOutdoor(typical) && /\bparking\b/i.test(location) && !WEATHER_BUT_PARKING.test(location);
+}
 
 function parkingJob(doc: PlotDocument): boolean {
   const sheets = doc.sections.flatMap((section) => section.sheets) as readonly { readonly building?: string }[];
@@ -754,7 +817,7 @@ function cameraMount(doc: PlotDocument, device: Device, parking: boolean): Camer
   const typical = deviceTypical(doc, device);
   const words = `${typical?.subtitle ?? ""} ${typical?.parts.map((part) => `${part.description} ${part.partNumber}`).join(" ") ?? ""} ${deviceField(device, "location")}`;
   if (PENDANT.test(words)) return "pendant";
-  if (cameraHangsOutdoor(doc, device)) return "outdoor";
+  if (cameraHangsOutdoor(doc, device) && !parkingWordAlone(deviceField(device, "location"), typical)) return "outdoor";
   if (parking && cameraClass(doc, device).outdoor && !ENCLOSED_ROOM.test(deviceField(device, "location"))) return "outdoor";
   return "indoor";
 }
@@ -815,6 +878,13 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[
         t.scope = head;
         if (recorded > 0) t.add("ipro.nvr", 1, item.tag);
         else t.miss("Video", "NVR", item.tag, "EDC's i-PRO calculator gives NVR hours; this job has no i-PRO camera.");
+        t.scope = null;
+        if (item.deviceId) ctx.handled.add(item.deviceId);
+      }
+      if (HEAD_END_BOXES.has(item.kind)) {
+        t.scope = head;
+        if (recorded > 0) t.add("ipro.headend", 1, item.tag);
+        else t.miss("Video", item.label || item.description, item.tag, "EDC's camera calculators price head-end boxes; this job has no camera that records to a VMS.");
         t.scope = null;
         if (item.deviceId) ctx.handled.add(item.deviceId);
       }
@@ -927,7 +997,7 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
     ctx.handled.add(device.id);
     const words = wordsBy.get(device.id) ?? "";
     const own = ctx.runs.get(device.id) ?? [];
-    const analog = newRunCount(own, true) === 0 && !NYQUIST.test(`${findBlock(doc.stencil, device.blockId)?.name ?? ""} ${deviceField(device, "model")}`) && mountOf(device, words) !== null;
+    const analog = newRunCount(ctx.drawn.get(device.id) ?? [], true) === 0 && !NYQUIST.test(`${findBlock(doc.stencil, device.blockId)?.name ?? ""} ${deviceField(device, "model")}`) && mountOf(device, words) !== null;
     if (nyquist && !analog) {
       t.add("nq.device", 1, ctx.tag(device));
       t.add("nq.run", newRunCount(own, true), ctx.tag(device));
@@ -1171,8 +1241,13 @@ export function laborEstimate(doc: PlotDocument, table: LaborTable = laborTable(
 function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalculatorId> | null): Tally {
   const t = new Tally(table, on);
   const runs = new Map<string, CableRun[]>();
-  for (const run of cableRunsOf(doc)) runs.set(run.deviceId, [...(runs.get(run.deviceId) ?? []), run]);
-  const ctx: Ctx = { doc, t, runs, handled: new Set(), tag: tagNamer(doc), vkCabling: 0, strikeLeaves: 0 };
+  const drawn = new Map<string, CableRun[]>();
+  const others = othersCodes(doc);
+  for (const run of cableRunsOf(doc)) {
+    drawn.set(run.deviceId, [...(drawn.get(run.deviceId) ?? []), run]);
+    runs.set(run.deviceId, [...(runs.get(run.deviceId) ?? []), pulledByOthers(run, others) ? { ...run, byOthers: true as const } : run]);
+  }
+  const ctx: Ctx = { doc, t, runs, drawn, handled: new Set(), tag: tagNamer(doc), vkCabling: 0, strikeLeaves: 0 };
   const items = closetItems(doc);
 
   // Doors first: a door's reader, intercom, contact and REX are one door to the calculator.
@@ -1235,7 +1310,7 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   accessHead(ctx, doors + ctx.strikeLeaves, monitors, doorWords.join(" "), intercomClosets);
   // An intercom's master or desk station: its CAT 6A run (V2.1.3 C34), and once a job the intercom's mount (M28) and
   // set-up and test (M29). OWNCS's IX-MV7-W in Main Office 102 (blind test 2 job 09 listed the desk station as No rate).
-  const stations = doc.devices.filter((device) => categoryOf(doc, device) === "desk-stations" && isWork(device) && !ctx.handled.has(device.id));
+  const stations = doc.devices.filter((device) => isWork(device) && !ctx.handled.has(device.id) && isStation(doc, device));
   for (const device of stations) {
     ctx.handled.add(device.id);
     t.add("ac.intercom.run", newRunCount(ctx.runs.get(device.id) ?? [], true), ctx.tag(device));
@@ -1244,7 +1319,7 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   // controller is no master station to mount: EDC's Norwood and Beaufort (WHS, CMS) calculators buy ACCX-TBL-3 with no
   // M28 or M29 row; its set-up is the Verkada configuration line (blind test set 4 job 02, labor b). A wired master
   // station (OWNCS's IX-MV7-W) keeps both.
-  const tabletOnly = ownIntercoms(ctx).length > 0 && stations.every((device) => newRunCount(ctx.runs.get(device.id) ?? []) === 0);
+  const tabletOnly = ownIntercoms(ctx).length > 0 && stations.every((device) => newRunCount(ctx.drawn.get(device.id) ?? []) === 0);
   if (stations.length > 0 && !tabletOnly) {
     t.add("ac.intercom.mount", 1);
     t.add("ac.intercom.setup", 1);
