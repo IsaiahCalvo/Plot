@@ -236,6 +236,17 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // list, up to four 12 V/12 Ah batteries. Plot picks it when an outdoor enclosure's boards don't fit a WP3 (enclosure-fit.ts).
   WP5: { id: "WP5", kind: "outdoorEnclosure", label: "NEMA 4", maker: "Altronix", description: "NEMA 4/IP 66 Rated Power Supply/Battery Outdoor Enclosure, 19.31\"H x 17.32\"W x 9.58\"D", partNumber: "ALT-WP5", size: { h: 19.31, w: 17.32, d: 9.58 } },
   PDU8S: rackItem("PDU8S", "pdu", "PDU", "APC", "Switched Rack PDU 1U, 120V 15A, (8) 5-15R", "AP7900B", 1),
+  // Cisco's industrial DIN-rail switch, for an outdoor or garage enclosure: the MTA garage bid's riser names "Cisco IE-4000"
+  // for its MDF cabinet and IDF details (blind test set 6 job 01, drawings PDF p12 and p13). Cisco IE 4000 data sheet (c78-733058, read
+  // 2026-11-26): IE-4000-8GT8GP4G-E, 8 GE copper, 8 GE PoE/PoE+ with a 240 W budget, 4 GE combo uplinks; DIN rail;
+  // 155.4 x 155.4 x 129.2 mm; 40 W itself; 9.6 to 60 VDC in, from a Cisco DIN-rail AC supply (PWR-IE240W-PCAC-L or
+  // PWR-IE480W-PCAC-L). Amps are its 280 W at 120 VAC. Cisco has announced its end of sale; the IE3300 and IE3400 follow it.
+  IE4000: { id: "IE4000", kind: "networkSwitch", label: "PoE Switch, 8P", maker: "Cisco", description: "Industrial Ethernet 4000, 8 GE + 8 GE PoE+ (240 W), 4 GE Combo Uplinks, DIN Rail", partNumber: "IE-4000-8GT8GP4G-E", size: { h: 6.12, w: 6.12, d: 5.09 }, amps: 2.3 },
+  // Genetec's rack recorder, for a Genetec Security Center job: the MTA garage estimate buys a Streamvault directory server and
+  // an archive server (job 01, Internal Estimate, VSS lines 4 and 5: "SV-4011EX-R4-D240-210"). Streamvault SV-4000E
+  // data sheet: SV-4020E(X)-R4, 1U, 17.1 W x 29.83 D x 1.68 H in, 300 cameras at 465 Mbps, dual 550 W supplies
+  // (4.6 A at 120 VAC); drives and size per Genetec's quote.
+  NVRSV: rackItem("NVRSV", "nvr", "Streamvault", "Genetec", "Streamvault SV-4000 Rack Server, 1U, up to 300 cameras (drives per Genetec quote)", "SV-4020EX-R4", 1, { size: { h: 1.68, w: 17.1, d: 29.83 }, amps: 4.6, drops: 1 }),
   FE2U: rackItem("FE2U", "fiberEnclosure", "Fiber Enclosure", "Belden", "FiberExpress ECX 2RU Fiber Enclosure", "ECX-02U", 2),
 };
 

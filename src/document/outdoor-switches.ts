@@ -30,6 +30,11 @@ export function hardenedSwitchPorts(part: string, label = ""): number | undefine
   if (/^(?:ALT-)?NETWAY(?:5BT|4E|SP4BT|4BT)/.test(p)) return 4;
   const cleer = /^NV-CLR-0*(\d{1,2})\b/.exec(p);
   if (cleer) return Number(cleer[1]);
+  // Cisco's industrial switches name their PoE ports in the part: IE-4000-8GT8GP4G-E has 8 ("8GP"), IE-4010-16S12P 12
+  // (Cisco IE 4000 and IE 4010 data sheets). Read as 16 drops on one switch, two of them merged into one (Battery Garage,
+  // blind test set 6 job 01 bug 2).
+  const ie = /^IE-\d{4}-/.test(p) ? /(\d{1,2})G?P(?=\d|-|$)/.exec(p.slice(8)) : null;
+  if (ie) return Number(ie[1]);
   const catalog = Object.values(GEAR).find((eq) => eq.kind === "networkSwitch" && eq.partNumber.toUpperCase() === p);
   const words = `${catalog?.label ?? label} ${p}`;
   const named = /\b(\d{1,2})\s*-?\s*(?:P\b|PORT)/i.exec(words);

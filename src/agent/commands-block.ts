@@ -85,8 +85,14 @@ export const BLOCK_COMMANDS: Command[] = [
         // and the one command that makes its Block, so the model is not swapped for the nearest one.
         const library = libraryMatches(shownLibrary(ctx.root).typicals, words);
         if (library.length) {
-          const pick = hintTypical(library);
+          // A library camera named by its exact model wins ("P3245-LV" is the N50, not the P3245-LVE's N52).
+          const asked = words.join(" ");
+          const same = library.filter((one) => (one.model ?? "").toLowerCase().replace(/^\S+\s+(?=\S)/, "") === asked);
+          const pick = hintTypical(same.length ? same : library);
           const name = pick.model || words.join(" ");
+          // The job has that camera's Block already (the Axis P3245-LV, for N51 on a pendant): place it with the Typical.
+          const own = pick.model ? doc.stencil.blocks.find((b) => b.name.trim().toLowerCase() === pick.model.toLowerCase()) : undefined;
+          if (own) return { found, library, hint: `The ${own.name} Block takes ${library.filter((one) => one.model === pick.model).map((one) => one.code).join(", ")} too. Place it with device add --block "${own.name}" --typical ${pick.code}.` };
           return { found, library, hint: `No Block matches, but the EDC library has ${library.map((one) => one.code).join(", ")}. Make its Block with plot block add <job> --name "${name}" --figure ${pick.figure} --category ${pick.category} --prefix ${pick.prefix} --typical ${pick.code}, then place it with device add --block "${name}".` };
         }
         // The GC's hand-hole is no Block a new job ships (a test pins the default list), but Plot draws it: name the one command.
