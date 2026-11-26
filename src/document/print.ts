@@ -39,6 +39,7 @@ import {
 } from "./patching.ts";
 import { PATCHING_FILL_IN_PT, patchingCellText, patchingFillInNote, patchingPrintCell, patchingPrintedColumns } from "./patching-print.ts";
 import { drawTitleBlockStrip } from "./print-title-block.ts";
+import { titleBlockDrawingTitleText, titleBlockSiteText } from "./title-block-place.ts";
 import { sheetRevisionRows } from "./revisions.ts";
 import { drawMarkers } from "./print-markers.ts";
 import { drawNotesFrame, notesNeedBacking } from "./print-notes.ts";
@@ -220,9 +221,9 @@ function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sh
     drawingNumber: drawingNumber(sheet.id),
     drawingScale: titleBlockScaleLabel(sheet, setPaper(document)),
     projectName: tb.projectName,
-    site: tb.site,
+    site: titleBlockSiteText(sheet),
     address: tb.address,
-    drawingTitle: tb.drawingTitle || sheet.name,
+    drawingTitle: titleBlockDrawingTitleText(sheet),
     // A draft print says so in red beside REVISION, in place of the set's status word.
     forRecord: draft || tb.forRecord,
     stamp: draft ? DRAFT_MARK : tb.stamp,

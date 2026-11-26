@@ -72,6 +72,15 @@ function buildingRow(document: PlotDocument, sheet: Sheet): string {
   return row("Building", `${input({ edit: "sheet-building", value: sheet.building ?? "", label: "Building this plan is in", placeholder: "Main", data: `data-sheet-id="${esc(sheet.id)}" list="pp-building-names"` })}${list}`);
 }
 
+/** A plan's wing, beside its building (#560): keeps Wing imported from Walkthru visible and editable on Your Page. */
+function wingRow(document: PlotDocument, sheet: Sheet): string {
+  if (sheet.kind !== "plan") return "";
+  const { row, input, esc } = ppKit;
+  const names = [...new Set(allSheets(document).map((item) => (item.wing ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const list = names.length ? `<datalist id="pp-wing-names">${names.map((name) => `<option value="${esc(name)}"></option>`).join("")}</datalist>` : "";
+  return row("Wing", `${input({ edit: "sheet-wing", value: sheet.wing ?? "", label: "Wing this plan is in", placeholder: "Optional", data: `data-sheet-id="${esc(sheet.id)}"${list ? ' list="pp-wing-names"' : ""}` })}${list}`);
+}
+
 /** The Sheet's own rows: name, floor (a plan he draws), scale. */
 function sheetRows(document: PlotDocument, sheet: Sheet): string {
   const { row, input, esc } = ppKit;
@@ -79,7 +88,7 @@ function sheetRows(document: PlotDocument, sheet: Sheet): string {
   const name = row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Page name", data: who }));
   const floor = isGeneratedPage(document, sheet) ? "" : row("Floor", input({ edit: "sheet-floor", kind: "floor", value: floorLabel(sheet.buildingFloor), label: "Floor", data: who }));
   const scale = sheet.kind === "plan" || sheet.viewport.underlay ? scaleRow(document, sheet) : "";
-  return `${name}${floor}${buildingRow(document, sheet)}${scale}`;
+  return `${name}${floor}${buildingRow(document, sheet)}${wingRow(document, sheet)}${scale}`;
 }
 
 /** Duplicate stays a door on the phone, where there are no Sheet tabs to right-click. */

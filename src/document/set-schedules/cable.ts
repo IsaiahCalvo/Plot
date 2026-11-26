@@ -9,6 +9,7 @@ import { closetPlanOf, sameBuilding, type ClosetSource } from "../closets.ts";
 import { type PreampRun } from "../systems/paging-preamp-runs.ts";
 import { preampLandings } from "../systems/preamp-ports.ts";
 import { drawingNumber, type Sheet } from "../sheet.ts";
+import { floorLabel } from "../floor-label.ts";
 import { cableLengthTbd, deviceField, lockPowerAtDoor, lockPowerValue, NO_HOME_CLOSET, onOwnGateway, typedCableFeet, type Device } from "../device.ts";
 import { deviceBuilding, deviceSystem, farEndRadio, systemHead, type HomeHost } from "../closet-homes.ts";
 import { FAR_RADIO_TO } from "../radio-words.ts";
@@ -1265,6 +1266,22 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
   // A leg of a reused composite (L1 of LX) is reused too (KAL-693: a kept door's reader cable), and a takeover door's wiring (KAL-699).
   const reused = (run: CableRun): boolean => run.existing === true || isExistingCable(cableTypeOf(host, run.code)) || (!!run.composite && isExistingCable(cableTypeOf(host, run.composite)));
   const reusedLeg = (run: CableRun): boolean => !isExistingCable(cableTypeOf(host, run.code)) && (run.existing === true || (!!run.composite && isExistingCable(cableTypeOf(host, run.composite))));
+  const planSheets = new Map<string, Sheet>();
+  for (const section of host.sections) {
+    for (const sheet of section.sheets) {
+      if (sheet.kind === "plan") planSheets.set(sheet.id, sheet);
+    }
+  }
+  const cableLocationOf = (device: (typeof devices)[number]): string => {
+    const known = locationOf(device, host);
+    if (known) return known;
+    if (device.placement.kind !== "placed") return "";
+    const sheet = planSheets.get(device.placement.sheetId);
+    const building = sheet?.building?.trim() ?? "";
+    const wing = sheet?.wing?.trim() ?? "";
+    if (!building && !wing) return "";
+    return [building, wing, `Floor ${floorLabel(device.buildingFloor)}`].filter(Boolean).join(", ");
+  };
   let hidden = 0;
   const hiddenDevices = new Set<string>();
   const rowsOf = (device: (typeof devices)[number]): SetRow[] => {
@@ -1280,7 +1297,7 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
       const codes = [...new Set(old.map((run) => run.code))];
       rows.push({
         deviceIds: [device.id],
-        cells: [old.map((run) => run.tag).filter(Boolean).join(", "), codes.join(", "), `Existing cable, reused (${old.length} cable${old.length === 1 ? "" : "s"})`, device.name, locationOf(device, host), old[0]!.closet, old[0]!.to, "", "Existing, reused", LENGTH_TBD, old[0]!.typical, sheetOf(device)],
+        cells: [old.map((run) => run.tag).filter(Boolean).join(", "), codes.join(", "), `Existing cable, reused (${old.length} cable${old.length === 1 ? "" : "s"})`, device.name, cableLocationOf(device), old[0]!.closet, old[0]!.to, "", "Existing, reused", LENGTH_TBD, old[0]!.typical, sheetOf(device)],
         locked: ["tag", "location", "length"],
       });
     }
@@ -1288,7 +1305,7 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
   };
   const runRow = (device: (typeof devices)[number], run: CableRun): SetRow => ({
       deviceIds: [device.id],
-      cells: [run.tag, run.composite ? `${run.code} (${run.composite})` : run.code, `${run.carries ? carriesTypeText(host, run.code, run.carries) : cableTypeText(host, run.code)}${run.byOthers ? " (by others)" : reusedLeg(run) ? " (existing, reused)" : ""}`, device.name, locationOf(device, host), run.closet, run.to, run.terminations, run.pathway, lengthOf(device, run), run.typical, sheetOf(device)],
+      cells: [run.tag, run.composite ? `${run.code} (${run.composite})` : run.code, `${run.carries ? carriesTypeText(host, run.code, run.carries) : cableTypeText(host, run.code)}${run.byOthers ? " (by others)" : reusedLeg(run) ? " (existing, reused)" : ""}`, device.name, cableLocationOf(device), run.closet, run.to, run.terminations, run.pathway, lengthOf(device, run), run.typical, sheetOf(device)],
       ...(run.runId ? { runId: run.runId } : {}),
       // A composite's parts share one run and one typed tag: type it on a plain cable only.
       // Gear in a closet prints its closet, so its Location takes no typing either.

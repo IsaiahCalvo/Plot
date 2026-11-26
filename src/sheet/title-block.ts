@@ -15,6 +15,7 @@ import { frontOf, jobNumberLine } from "../document/front-matter.ts";
 import { JOB_LINE_LEAD } from "./title-block-job-line.ts";
 import { VIEWPORT_RADIUS_IN } from "../document/viewport-frame.ts";
 import { sheetRevisionRows } from "../document/revisions.ts";
+import { titleBlockDrawingTitleText, titleBlockSiteText } from "../document/title-block-place.ts";
 import { titleBlockLinesSvg } from "./title-block-lines.ts";
 
 const EDC_LOGO_SRC = new URL("../assets/edc-logo.svg", import.meta.url).href;
@@ -123,10 +124,10 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
         <div class="tb-project">
           <div class="proj-info">
             <div class="proj-name"${field("projectName")}${fit("projectName", tb.projectName)}>${esc(tb.projectName)}</div>
-            <div class="proj-site"${field("site")}${fit("site", tb.site)}>${esc(tb.site)}</div>
+            <div class="proj-site"${field("site")}${fit("site", titleBlockSiteText(sheet))}>${esc(titleBlockSiteText(sheet))}</div>
             <div class="proj-addr"${field("address")}${fit("address", tb.address)}>${esc(tb.address)}</div>${jobLine(document)}
           </div>
-          <div class="proj-title${drawingTitleIsCut(tb.drawingTitle || sheet.name) ? " is-cut" : ""}"${field("drawingTitle")}${titleFit(tb.drawingTitle || sheet.name)}>${esc(tb.drawingTitle || sheet.name)}</div>
+          <div class="proj-title${drawingTitleIsCut(titleBlockDrawingTitleText(sheet)) ? " is-cut" : ""}"${field("drawingTitle")}${titleFit(titleBlockDrawingTitleText(sheet))}>${esc(titleBlockDrawingTitleText(sheet))}</div>
         </div>
         <div class="tb-blank"></div>
         <div class="tb-rev">
