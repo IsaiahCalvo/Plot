@@ -74,6 +74,19 @@ function edcOrderCode(row: { readonly maker: string }, number: string): boolean 
   return /^LENS[A-Z0-9]+(-[A-Z0-9]+)?$/.test(number) || /^(eastern datacomm|edc)$/i.test(row.maker.trim());
 }
 
+/**
+ * The drawn name is the row's maker and model with nothing else: "2N IP Verso" over a row of maker "2N", part "IP
+ * Verso" (Schneider's own words on Galaxy SEC-K02-P2). A maker whose name holds a digit ("2N", "3M") read as the model,
+ * so library A49 failed its own check (blind test set 6, job 03 bug 1).
+ */
+function namesRow(drawn: string, maker: string, number: string): boolean {
+  const whole = squash(drawn);
+  const model = squash(number);
+  if (whole === squash(`${maker} ${number}`)) return true;
+  // A drawn name that drops the maker, or one that writes it out ("2N Telekomunikace IP Verso"), still ends in the model.
+  return /[A-Z]/.test(model) && model.length >= 6 && whole.endsWith(model) && !!maker.trim() && whole.startsWith(squash(maker));
+}
+
 export function drawnPartClashes(host: { readonly typicals: readonly Typical[]; readonly devices: readonly { readonly typical?: unknown }[] }): DrawnPartClash[] {
   const used = new Set(host.devices.flatMap((device) => {
     const ref = device.typical as { kind?: string; typicalId?: string } | undefined;
@@ -98,6 +111,7 @@ export function drawnPartClashes(host: { readonly typicals: readonly Typical[]; 
       // An owner-furnished row ("Owner furnished", OneKey Omega, hub job 85) or a TBD names no product to match.
       if (!model || /included|in the lock|built.?in|by others|existing|owner|furnished|\bOFE\b|\bOFCI\b|^TBD$/i.test(number)) continue;
       if (sameProduct(squash(number), model) || edcPartFor(squash(number), model) || edcOrderCode(row, number.toUpperCase())) continue;
+      if (namesRow(drawn, row.maker, number)) continue;
       out.push({ typical: typicalCode(typical), key: key!, row: [row.maker.trim(), number].filter(Boolean).join(" "), drawn });
     }
   }

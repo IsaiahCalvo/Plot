@@ -80,9 +80,13 @@ export const DOOR_2N_VERSO: TypicalSpec = {
   ],
 };
 
-/** 2N Indoor Touch 2.0 on its desk stand: 7 in touchscreen, PoE 802.3af (2n.com). Class and watts not published. */
+/**
+ * 2N Indoor Touch 2.0 on its desk stand: 7 in touchscreen, PoE 802.3af (2n.com). Class and watts not published. Maker
+ * first and model last, so the keyed row reads maker "2N", part "Indoor Touch 2.0", Schneider's words on Galaxy K1
+ * (SEC-K02-P2); the row read TBD, TBD (blind test set 6, job 03 bug 2).
+ */
 export const TWO_N_INDOOR_TOUCH: PartSpec = {
-  id: "DEV", kind: "other", label: "Master Station", keyText: "2N, Indoor Touch 2.0, Video Master Station, 7 in Touchscreen, Desk Stand", productId: "2N Indoor Touch 2.0",
+  id: "DEV", kind: "other", label: "Master Station", keyText: "2N, Video Master Station, 7 in Touchscreen, Desk Stand, Indoor Touch 2.0", productId: "2N Indoor Touch 2.0",
   byOthers: false, keyed: true, size: { w: 9.25, h: 6.5, d: 1.57 }, poe: { class: 0, watts: 12.95 },
   role: "remote", mount: { heightIn: 30, ref: "floor" }, slot: "wall", face: "both", terminals: [{ name: "RJ45", jack: "rj45", role: "data" }],
 };
