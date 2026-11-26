@@ -2,7 +2,7 @@ import { lockPowerAtDoor } from "../device.ts";
 import { isLockCable } from "../typical-gen/lock-home.ts";
 import { partsWithRowWords } from "../typical-gen-input.ts";
 import {
-  ALTRONIX_BOARD, ALTRONIX_LOCK, ALTRONIX_LOCK_24, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_14AH, BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE, BRIVO_DOOR_BOARD, BRIVO_MAIN, BRIVO_PSB, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
+  ALTRONIX_BOARD, ALTRONIX_BOARD_10A, LENEL_1100, LENEL_1300, LENEL_1320, LENEL_X2220, LENEL_X3300, LENEL_X4420, ALTRONIX_LOCK, ALTRONIX_LOCK_24, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_14AH, BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE, BRIVO_DOOR_BOARD, BRIVO_MAIN, BRIVO_PSB, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
   LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_CONTROLLER, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1501, MERCURY_MP1502, MERCURY_MR16IN, MERCURY_MR52, TROVE1_LOCK_SUPPLY, TROVE1_SUPPLY, TROVE2_BOARD_SUPPLY, TROVE2_LOCK_SUPPLY, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
@@ -308,6 +308,28 @@ function brivoBoards(count: number): Board[] {
   return [BRIVO_MAIN, ...Array.from({ length: Math.ceil(Math.max(0, count - BRIVO_MAIN.doors) / BRIVO_DOOR_BOARD.doors) }, () => BRIVO_DOOR_BOARD)];
 }
 
+/**
+ * Lenel OnGuard boards for `count` reader doors (catalog.ts LENEL_*). Schneider's Galaxy panels run on an LNL-X3300,
+ * which has no reader port, with LNL-1320-S3 dual reader boards for the doors and an LNL-1300-S3 for an odd last door
+ * (Package 2, Panel Type B: 310H-R1823 on an LNL-1300; Type C: 310H-R1411). A Model that names the LNL-X4420 or
+ * LNL-X2220 gets it, two readers on the controller itself, then LNL-1320s, as the LP1502 and its MR52s. A gateway chain
+ * needs a reader port on the controller, so a panel with gateways takes the X4420.
+ */
+function lenelBoards(count: number, model: string, controllers: number): Board[] {
+  const typed = /X[\s-]?4420/i.test(model) ? LENEL_X4420 : /X[\s-]?2220/i.test(model) ? LENEL_X2220 : null;
+  const head = typed ?? (controllers > 0 ? LENEL_X4420 : LENEL_X3300);
+  if (head.doors === 0) return [head, ...lenelReaderBoards(count)];
+  const heads = Math.max(1, controllers);
+  const n = Math.max(heads, boardCount(count));
+  return [...Array.from({ length: heads }, () => head), ...Array.from({ length: n - heads }, () => LENEL_1320)];
+}
+
+/** LNL-1320s two doors each, and an LNL-1300 for an odd last door (Schneider's Galaxy Panel Types B, C, E and F). */
+function lenelReaderBoards(count: number): Board[] {
+  const doors = Math.max(0, count);
+  return [...Array.from({ length: Math.floor(doors / 2) }, () => LENEL_1320), ...(doors % 2 ? [LENEL_1300] : [])];
+}
+
 function mercuryBoards(family: PanelFamily, count: number, model = "", controllers = 1): Board[] {
   const one = LP1501_WORDS.exec(model);
   if (one) {
@@ -568,6 +590,8 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const family = panel.family ?? pickedFamily(panel, familyOfDoors(wired.length > 0 ? wired : rest.length > 0 ? rest : given));
   // Subpanels on another panel's RS-485: Mercury and i-PRO MR52s. Other systems keep a controller in each box.
   const sub = !!panel.controller && (family === "mercury" || family === "ipro");
+  // LenelS2 OnGuard: the same Mercury boards under Lenel's part numbers (catalog.ts LENEL_*).
+  const lenel = family === "mercury" && !!panel.lenel;
   // A gateway (M4) lands its RS-485 pair on this family's reader port words.
   const doors = (intercoms.length > 0 ? given.filter((door) => !intercoms.includes(door)) : given).map((door) => (door.gateway ? gatewayOnFamily(door, family) : door));
   // His enclosure pick (Manchester Phase 3, ClickUp job 32 gap 7) wins over Plot's; an E8M2 brings LifeSafety power.
@@ -593,9 +617,10 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const locks = dry.length + intercomDry.length;
   const pick = (count: number) => {
     const amag = family === "amag" ? amagBuild(count) : null;
-    const inputs = Array.from({ length: Math.ceil(monitors.length / MR16IN_INPUTS) }, () => (family === "ipro" ? IPRO_MR16IN : MERCURY_MR16IN));
-    const subBoards = sub ? Array.from({ length: Math.ceil(Math.max(0, count) / MERCURY_MR52.doors) }, () => (family === "ipro" ? IPRO_MR52 : MERCURY_MR52)) : null;
-    const boardsFor = family === "verkada" ? null : family === "brivo" ? brivoBoards(count) : amag ? amag.boards : subBoards ? [...subBoards, ...inputs] : access ? [...mercuryBoards(family, count, panel.model, chains), ...inputs] : [];
+    const inputs = Array.from({ length: Math.ceil(monitors.length / MR16IN_INPUTS) }, () => (family === "ipro" ? IPRO_MR16IN : lenel ? LENEL_1100 : MERCURY_MR16IN));
+    const subBoards = sub ? (lenel ? lenelReaderBoards(count) : Array.from({ length: Math.ceil(Math.max(0, count) / MERCURY_MR52.doors) }, () => (family === "ipro" ? IPRO_MR52 : MERCURY_MR52))) : null;
+    const heads = lenel ? lenelBoards(count, panel.model, chains) : null;
+    const boardsFor = family === "verkada" ? null : family === "brivo" ? brivoBoards(count) : amag ? amag.boards : subBoards ? [...subBoards, ...inputs] : heads ? [...heads, ...inputs] : access ? [...mercuryBoards(family, count, panel.model, chains), ...inputs] : [];
     // An i-PRO gateway panel with up to four wired locks and two boards fits the 4-door Trove1 kit, whose ACM4
     // has four lock outputs: EDC's Manchester Phase 3 estimate buys a Trove 1 for the MP1501, one MR52, three
     // gateways and one strike door; Plot drew a Trove 2 (hub, 2026-11-12).
@@ -828,29 +853,42 @@ function batteriesByHand(tag: string, power: readonly PlacedSupply[], plot: read
  */
 export function splitBoardPower(power: readonly PlacedSupply[], boards: readonly PlacedBoard[], landings: readonly Landing[], sfx: string): { supplies: PlacedSupply[]; byPosition: Map<string, string> } {
   const at = power.findIndex((s) => s.role === "board");
-  const first = at >= 0 ? power[at]! : null;
+  let first = at >= 0 ? power[at]! : null;
   const none = { supplies: [...power], byPosition: new Map<string, string>() };
   // A kit's own supply (the Trove1 kit's eFlow4NB) comes once with the kit: no second one to hang, so an
   // overload stays on it and the power budget says so (South Amboy: 16 GWE at 330 mA in one Trove1).
   if (!first || first.inKit || power.filter((s) => s.role === "board").length > 1) return none;
   // Each supply stays at or under 80 percent of its rating (budget.ts SUPPLY_LOAD_SHARE, bughunt 16).
-  const cap = supplyLimitMa(first.product.amps * 1000);
+  let cap = supplyLimitMa(first.product.amps * 1000);
   const positions = [...new Set(boards.map((b) => b.position))];
   const loadAt = (position: string): number =>
     boards.filter((b) => b.position === position).reduce((sum, b) => sum + (b.product.selfMa ?? 0), 0) +
     landings.filter((l) => l.board?.position === position).flatMap((l) => doorLoads(l)).filter((load) => !onLockSupply(load)).reduce((sum, load) => sum + load.mA, 0);
   const total = positions.reduce((sum, p) => sum + loadAt(p), 0);
   if (!(cap > 0) || total <= cap) return none;
-  const groups: string[][] = [[]];
-  let used = 0;
-  for (const position of positions) {
-    const load = loadAt(position);
-    if (used + load > cap && groups[groups.length - 1]!.length > 0) {
-      groups.push([]);
-      used = 0;
+  const split = (limit: number): string[][] => {
+    const groups: string[][] = [[]];
+    let used = 0;
+    for (const position of positions) {
+      const load = loadAt(position);
+      if (used + load > limit && groups[groups.length - 1]!.length > 0) {
+        groups.push([]);
+        used = 0;
+      }
+      groups[groups.length - 1]!.push(position);
+      used += load;
     }
-    groups[groups.length - 1]!.push(position);
-    used += load;
+    return groups;
+  };
+  let groups = split(cap);
+  // Two AL400ULPD8 stay where two carry the boards (bughunt 15: DPS2 in its own DPS-..B box). Where it would take
+  // three, one AL1012ULXPD8 (10 A, eight outputs) carries them, Schneider's one "ACP Power Supply" a panel at
+  // 550 Madison (catalog.ts ALTRONIX_BOARD_10A). One he picked by hand stays.
+  if (groups.length > 2 && first.product === ALTRONIX_BOARD && !first.plot) {
+    first = { ...first, product: ALTRONIX_BOARD_10A };
+    cap = supplyLimitMa(ALTRONIX_BOARD_10A.amps * 1000);
+    if (total <= cap) return { supplies: power.map((s, i) => (i === at ? first! : s)), byPosition: new Map<string, string>() };
+    groups = split(cap);
   }
   const stem = (i: number): string => `DPS${i + 1}`;
   const made = groups.map((feeds, i): PlacedSupply =>

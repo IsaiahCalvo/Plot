@@ -10,7 +10,7 @@ import type { CableSpec, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import { ESTIMATE_MA, mAText, powerBudget, supplyLimitMa } from "./budget.ts";
 import type { Landing, PanelBuild } from "./build.ts";
 import { isIntercomDoor } from "./doors.ts";
-import { MERCURY_1501_ADDRESSES, MERCURY_CONTROLLER } from "./catalog.ts";
+import { MERCURY_1501_ADDRESSES, MERCURY_CONTROLLER, MERCURY_ENCLOSURE_BOARDS } from "./catalog.ts";
 import { namesListed } from "./hub-groups.ts";
 import { gatewayModel, gatewayProductOf, hasPim, MERCURY_ADDRESSES, MERCURY_GATEWAYS, VERKADA_GATEWAYS, VERKADA_NO_WIRELESS } from "./wireless.ts";
 
@@ -261,7 +261,13 @@ export function checkPanel(build: PanelBuild, others: readonly PanelBuild[] = []
     out.push({ panel: tag, kind: "port", text: `No port: ${lost.length} door${one ? "" : "s"} (${names}) can't land on ${tag}. Its ${model} has ${ports} door port${ports === 1 ? "" : "s"}, and other doors take ${ports === 1 ? "it" : "them"}. ${fix}` });
   }
   const enc = build.enclosure;
-  if (enc && build.boards.length > enc.slots + enc.doorSlots) {
+  // A Mercury enclosure holds eight reader boards (catalog.ts MERCURY_ENCLOSURE_BOARDS); a controller with no reader
+  // port (LNL-X3300) hangs on the door and takes none of them.
+  const mercury = build.family === "mercury" || build.family === "ipro";
+  const counted = mercury ? build.boards.filter((b) => !b.product.module && !(b.product.doors === 0 && MERCURY_CONTROLLER.test(b.product.model))).length : build.boards.length;
+  if (enc && mercury && counted > MERCURY_ENCLOSURE_BOARDS) {
+    out.push({ panel: tag, kind: "boards", text: `Too many boards: ${tag} needs ${counted} boards, and one enclosure holds ${MERCURY_ENCLOSURE_BOARDS}. Add an ACP in the same closet: it runs on ${build.controller?.tag ?? tag}'s controller and takes the doors past ${MERCURY_ENCLOSURE_BOARDS} boards.` });
+  } else if (enc && build.boards.length > enc.slots + enc.doorSlots) {
     out.push({ panel: tag, kind: "boards", text: `Too many boards: ${tag} needs ${build.boards.length} boards, and the ${enc.maker} ${enc.model} holds ${enc.slots + enc.doorSlots}. Split the doors over two panels.` });
   }
   const shared = new Map<string, { words: string; mA: number; fed: { door: string; part: PartSpec }[] }>();

@@ -1,6 +1,6 @@
 import { overridesOf, type OverrideHost } from "../overrides.ts";
 import {
-  ALTRONIX_AL175, ALTRONIX_BOARD, ALTRONIX_LOCK, ALTRONIX_LOCK_24, AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_CAB5, BRIVO_DOOR_BOARD, BRIVO_MAIN, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52,
+  ALTRONIX_AL175, ALTRONIX_BOARD, ALTRONIX_BOARD_10A, AMAG_2DBC, AMAG_AC244, AMAG_DBU, AMAG_OC48, LENEL_1100, LENEL_1200, LENEL_1300, LENEL_1320, LENEL_X2220, LENEL_X3300, LENEL_X4420, MERCURY_MR16OUT, ALTRONIX_LOCK, ALTRONIX_LOCK_24, AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_CAB5, BRIVO_DOOR_BOARD, BRIVO_MAIN, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52,
   LSP_FPO150, LSP_FPO250, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1501, MERCURY_MP1502, MERCURY_MR16IN, MERCURY_MR52, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
   type Board, type PanelFamily, type Supply,
 } from "./catalog.ts";
@@ -122,10 +122,10 @@ export function panelHandOf(host: OverrideHost, acpId: string): PanelHand {
 }
 
 /** "AL-600 ULACM", "Altronix AL600ULACM" and "al600ulacm" are one model. */
-const plain = (model: string): string => model.toUpperCase().replace(/^(ALTRONIX|LIFESAFETY POWER|LIFE SAFETY POWER|LSP|AMAG|MERCURY|VERKADA|I-PRO|BRIVO)\s+/, "").replace(/[\s_-]/g, "");
+const plain = (model: string): string => model.toUpperCase().replace(/^(ALTRONIX|LIFESAFETY POWER|LIFE SAFETY POWER|LSP|AMAG|MERCURY|VERKADA|I-PRO|BRIVO|LENEL)\s+/, "").replace(/[\s_-]/g, "");
 
 /** Every supply a panel can take by hand. */
-export const SUPPLY_CHOICES: readonly Supply[] = [ALTRONIX_LOCK, ALTRONIX_LOCK_24, ALTRONIX_AL175, ALTRONIX_BOARD, LSP_FPO250, LSP_FPO150, AMAG_CAB3A.psu, AMAG_CAB5.psu];
+export const SUPPLY_CHOICES: readonly Supply[] = [ALTRONIX_LOCK, ALTRONIX_LOCK_24, ALTRONIX_AL175, ALTRONIX_BOARD, ALTRONIX_BOARD_10A, LSP_FPO250, LSP_FPO150, AMAG_CAB3A.psu, AMAG_CAB5.psu];
 
 export function supplyByModel(model: string): Supply | null {
   const want = plain(model);
@@ -137,14 +137,20 @@ export function boardChoices(family: PanelFamily): readonly Board[] {
   if (family === "verkada") return [VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62];
   if (family === "mercury") return [MERCURY_LP1502, MERCURY_MP1502, MERCURY_LP1501, MERCURY_MP1501, MERCURY_MR52, MERCURY_MR16IN];
   if (family === "ipro") return [IPRO_LP1502, IPRO_MP1502, IPRO_LP1501, IPRO_MP1501, IPRO_MR52, IPRO_MR16IN];
-  if (family === "amag") return [AMAG_4DBC, AMAG_8DBC, AMAG_4DC, AMAG_8DC, AMAG_AC84];
+  if (family === "amag") return [AMAG_4DBC, AMAG_8DBC, AMAG_2DBC, AMAG_4DC, AMAG_8DC, AMAG_AC84, AMAG_AC244, AMAG_OC48, AMAG_DBU];
   if (family === "brivo") return [BRIVO_MAIN, BRIVO_DOOR_BOARD];
   return [];
 }
 
+/**
+ * Boards a Mercury panel also takes by name, past the ones its refusal lists: the MR16OUT (550 Madison's elevator relays,
+ * blind test 6 job 04 gap 6) and Lenel's boards, which are Mercury's under LenelS2 part numbers (catalog.ts LENEL_*).
+ */
+const MERCURY_MORE: readonly Board[] = [MERCURY_MR16OUT, LENEL_X3300, LENEL_X4420, LENEL_X2220, LENEL_1320, LENEL_1300, LENEL_1100, LENEL_1200];
+
 export function boardByModel(family: PanelFamily, model: string): Board | null {
   const want = plain(model);
-  return want ? boardChoices(family).find((board) => plain(board.model) === want || plain(board.model).replace(/^(MC|M2150)/, "") === want) ?? null : null;
+  return want ? [...boardChoices(family), ...(family === "mercury" ? MERCURY_MORE : [])].find((board) => plain(board.model) === want || plain(board.model).replace(/^(MC|M2150|LNL)/, "") === want || plain(board.orderAs ?? "") === want) ?? null : null;
 }
 
 /** "LPS1" from "LPS1-1-01" on ACP-1-01: the part of a supply's tag that names it on its panel. */

@@ -207,7 +207,9 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     }
     // Only a panel whose Model names Mercury or AMAG (LP1502, Lenel, Symmetry): a panel with no Model is Plot's guess from
     // its doors, and a job that names no access software has not said whose license it buys (the demo job's bare ACP).
-    const named = familyOfModel(build.panel.model);
+    // A Lenel panel (its Model, or the job's Systems line or notes, name Lenel or OnGuard) has said whose software it
+    // runs: OnGuard, one door license a door (blind test 6 job 02 gap 3: "No OnGuard door license row").
+    const named = build.panel.lenel ? "mercury" : familyOfModel(build.panel.model);
     if ((build.family === "mercury" || build.family === "amag") && (named === "mercury" || named === "amag") && !typedSoftware) {
       const gateways = new Set(build.wireless.map((lock) => lock.gateway.id));
       const leads = [...build.landings.filter((landing) => !landing.input && !gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc" && !landing.door.exitOf).map((landing) => landing.door.lead), ...build.wireless.map((lock) => lock.door.lead)];
