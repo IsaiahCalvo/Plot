@@ -566,10 +566,21 @@ function hubRoom(device: Device): string {
  */
 function panelBoardsWords(host: SetScheduleHost, panels: readonly Device[]): string {
   const ids = new Set(panels.map((device) => device.id));
-  const boards = panelJob(host as unknown as PanelHost).builds.filter((build) => ids.has(build.panel.device.id)).reduce((sum, build) => sum + build.boards.length, 0);
+  const builds = panelJob(host as unknown as PanelHost).builds.filter((build) => ids.has(build.panel.device.id));
+  const boards = builds.reduce((sum, build) => sum + build.boards.length, 0);
+  // Subpanel enclosures have no controller: the row names their first board, so say what they are, or "ACP (3 panels,
+  // 15 boards) LNL-1320-S3, 3" read as three panels that are LNL-1320s (blind test 6 job 02 bug 4).
+  const heads = [...new Set(builds.flatMap((build) => (build.controller ? [build.controller.tag] : [])))];
+  if (heads.length > 0 && builds.length === panels.length && builds.every((build) => build.controller)) {
+    const count = panels.length === 1 ? "one enclosure" : `${panels.length} enclosures`;
+    return ` subpanel${panels.length === 1 ? "" : "s"} (${count}, ${boards} board${boards === 1 ? "" : "s"}, on ${listOf(heads)}'s controller${heads.length === 1 ? "" : "s"})`;
+  }
   if (boards <= panels.length) return "";
   return ` (${panels.length === 1 ? "one panel" : `${panels.length} panels`}, ${boards} boards)`;
 }
+
+/** "A", "A and B", "A, B and C". */
+const listOf = (words: readonly string[]): string => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   // A switch in a pole or outdoor enclosure is bought as that enclosure's switch, under Head End (bughunt 14).

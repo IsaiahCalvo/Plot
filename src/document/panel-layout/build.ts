@@ -9,7 +9,7 @@ import {
 import { isIntercomDoor, pickedFamily, type JobDoor, type JobPanel } from "./doors.ts";
 import { gatewayModel, gatewayOnFamily, gatewayProductOf, hasGateway, MERCURY_GATEWAYS, VERKADA_GATEWAYS } from "./wireless.ts";
 import { boardCount, lockSupplyCount, verkadaControllers } from "../gear-model/rules.ts";
-import { AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, type AmagCabinet } from "./catalog.ts";
+import { AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC244, AMAG_AC84, AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, LENEL_TROVE, type AmagCabinet } from "./catalog.ts";
 import type { GatewaySupply } from "./gateway-supply.ts";
 import { boardByModel, supplyByModel, supplyStem, type BatteryPick, type PanelHand } from "./hand.ts";
 import { batteryOf, enclosureByModel, enclosureChoices, isTrove1Kit } from "./hand-enclosure.ts";
@@ -181,6 +181,8 @@ const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 /** How many doors past its own a panel is sized for, at most, to keep the boards its doors went out on. */
 const MAX_GROW = 64;
 const FAMILY_NAME: Record<PanelFamily, string> = { verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS", brivo: "Brivo" };
+/** "a Mercury", "an AMAG": the article the family name takes when read aloud. */
+const aFamily = (family: PanelFamily): string => `${family === "amag" ? "an" : "a"} ${FAMILY_NAME[family]}`;
 
 /** Verkada when any door's typical is wired for a Verkada controller, AMAG for an AMAG one, else Mercury. */
 export function familyOfDoors(doors: readonly JobDoor[]): PanelFamily {
@@ -253,7 +255,8 @@ export function isMonitorDoor(door: JobDoor): boolean {
 
 /** The MR16IN's 16 inputs (Mercury MR16IN installation manual: "Inputs 1 to 16"). */
 export const MR16IN_INPUTS = 16;
-const isInputBoard = (board: PlacedBoard): boolean => /MR16IN$/.test(board.product.model);
+// The LNL-1100 is Lenel's MR16IN (catalog.ts LENEL_1100): a Lenel panel's monitor points land on it too.
+const isInputBoard = (board: PlacedBoard): boolean => /MR16IN$|^LNL-1100$/.test(board.product.model);
 
 /** His Model words pick LifeSafety Power for lock power ("LP1502 FPO", "LifeSafety"). */
 export function lifeSafetyPower(model: string): boolean {
@@ -446,11 +449,52 @@ function supplies(family: PanelFamily, tag: string, dryLocks: number, cabinet: A
  * MN-CAB4A, an 8DBC and an 8DC up to sixteen in an MN-CAB5. Each controller carries an AC8/4 for the
  * supply's fault inputs. Past sixteen the panel runs out of ports: one controller takes sixteen readers.
  */
-function amagBuild(count: number): { boards: Board[]; cabinet: AmagCabinet } {
+function amagDoorBuild(count: number): { boards: Board[]; cabinet: AmagCabinet } {
   if (count <= 4) return { boards: [AMAG_4DBC, AMAG_AC84], cabinet: AMAG_CAB3A };
   if (count <= 8) return { boards: [AMAG_8DBC, AMAG_AC84], cabinet: AMAG_CAB3A };
   if (count <= 12) return { boards: [AMAG_8DBC, AMAG_AC84, AMAG_4DC], cabinet: AMAG_CAB4A };
   return { boards: [AMAG_8DBC, AMAG_AC84, AMAG_8DC], cabinet: AMAG_CAB5 };
+}
+
+/**
+ * The inputs an AMAG I/O board gives a door monitor point: the AC8/4's eight and the AC24/4's twenty-four (AMAG US
+ * datasheet Feb 2026 p. 5). Schneider's 550 Madison points lists land contact-only doors (type C1) on them: ACP-SC2-01's
+ * DC-SC2-01, -02 and -04 on "M2150-AC8/4 Board 1" Inputs 1 to 3 (SEC-I01, p. 28), never on a door port.
+ */
+export function amagInputs(model: string): number {
+  return model === AMAG_AC84.model ? 8 : model === AMAG_AC244.model ? 24 : 0;
+}
+
+/**
+ * I/O modules each AMAG door board takes: one on an 8DBC, 8DC or 2DBC ("INSTALL OPTIONAL I/O MODULE"), two on a
+ * 4DBC or 4DC ("INSTALL FIRST/SECOND OPTIONAL I/O MODULE"), as Schneider's 550 Madison typical terminations print
+ * them (SEC-J01 to J05, p. 43 to 47); SC1-39 hangs "M2150-8DBC, M2150-4DC, (2) M2150-AC8/4" (SEC-G02, p. 23).
+ */
+const amagModuleRoom = (board: Board): number => (/^M2150-4D/.test(board.model) ? 2 : board.doors > 0 ? 1 : 0);
+
+/**
+ * AMAG boards for `count` reader doors and `monitors` contact-only doors. Up to eight monitor points ride the AC8/4
+ * Plot already puts on the controller. Past that, more AC8/4s plug onto the door boards while they have module room,
+ * then AC24/4s, which take a slot of their own, so a CAB3A with two boards becomes a CAB4A.
+ */
+function amagBuild(count: number, monitors = 0): { boards: Board[]; cabinet: AmagCabinet } {
+  const base = amagDoorBuild(count);
+  const ac84 = base.boards.filter((b) => b === AMAG_AC84).length;
+  let left = Math.max(0, monitors - ac84 * amagInputs(AMAG_AC84.model));
+  if (left === 0) return base;
+  const boards = [...base.boards];
+  let room = boards.reduce((sum, b) => sum + amagModuleRoom(b), 0) - ac84;
+  while (left > 0 && room > 0) {
+    boards.push(AMAG_AC84);
+    left -= amagInputs(AMAG_AC84.model);
+    room -= 1;
+  }
+  while (left > 0) {
+    boards.push(AMAG_AC244);
+    left -= amagInputs(AMAG_AC244.model);
+  }
+  const slots = boards.filter((b) => !b.module).length;
+  return { boards, cabinet: slots > base.cabinet.slots && base.cabinet === AMAG_CAB3A ? AMAG_CAB4A : base.cabinet };
 }
 
 /**
@@ -603,7 +647,8 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const mercuryBus = (family === "mercury" || family === "ipro") && pims > 0 && !sub;
   // Door-ajar points ride MR16IN inputs on a Mercury or i-PRO panel, sixteen to a module, and take no reader port.
   // On a Verkada panel they ride the controllers' AUX inputs, two to an AC42 (hub job 138 gap 1).
-  const monitors = family === "mercury" || family === "ipro" || family === "verkada" ? doors.filter(isMonitorDoor) : [];
+  // On an AMAG panel they ride the AC8/4 and AC24/4 inputs (amagInputs).
+  const monitors = family === "mercury" || family === "ipro" || family === "verkada" || family === "amag" ? doors.filter(isMonitorDoor) : [];
   // Mercury: each chain of up to 8 gateways shares one controller's Reader 1, so a chain counts as one door
   // when Plot sizes the boards, and each chain gets its own controller.
   const chains = mercuryBus ? Math.ceil(pims / MERCURY_GATEWAYS) : 0;
@@ -616,7 +661,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const wirelessOnly = (mercuryBus || monitors.length > 0) && !lsp && pims + monitors.length === doors.length && dry.length === 0 && intercomDry.length === 0;
   const locks = dry.length + intercomDry.length;
   const pick = (count: number) => {
-    const amag = family === "amag" ? amagBuild(count) : null;
+    const amag = family === "amag" ? amagBuild(count, monitors.length) : null;
     const inputs = Array.from({ length: Math.ceil(monitors.length / MR16IN_INPUTS) }, () => (family === "ipro" ? IPRO_MR16IN : lenel ? LENEL_1100 : MERCURY_MR16IN));
     const subBoards = sub ? (lenel ? lenelReaderBoards(count) : Array.from({ length: Math.ceil(Math.max(0, count) / MERCURY_MR52.doors) }, () => (family === "ipro" ? IPRO_MR52 : MERCURY_MR52))) : null;
     const heads = lenel ? lenelBoards(count, panel.model, chains) : null;
@@ -657,17 +702,22 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
       if (fit > best) [sized, best] = [more, fit];
     }
   }
-  const { amag, enclosure, kit } = sized;
+  const { amag, kit } = sized;
+  // Lenel's boards hang on the same TM2 backplate: Altronix sells it as the Trove "Mercury/LenelS2" (Trove Mercury/LenelS2
+  // Installation Guide, Rev. TMERC101817). On a Lenel panel the key names Lenel, not Mercury (blind test 6 job 02 bug 5).
+  const enclosure = lenel && sized.enclosure === ALTRONIX_TROVE ? LENEL_TROVE : sized.enclosure;
+  // His AMAG cabinet (panel set --enclosure MN-CAB5) brings its own supply and transformer.
+  const cabinet = amag ? (enclosure && "psu" in enclosure ? (enclosure as AmagCabinet) : amag.cabinet) : null;
   const chosen = { ...sized.chosen, boards: inIssuedPlaces(sized.chosen.boards, heldHere.map(([, was]) => was)) };
   const notes: HandNote[] = [];
   if (hand?.enclosure && !handEnclosure) {
     const choices = enclosureChoices(family).map((one) => one.model);
-    notes.push({ text: `Enclosure unknown: you picked ${hand.enclosure} for ${panel.tag}, and ${choices.length ? `a ${FAMILY_NAME[family]} panel takes ${choices.join(", ")}` : `Plot picks no enclosure for a ${FAMILY_NAME[family]} panel`}. Plot draws its own.` });
+    notes.push({ text: `Enclosure unknown: you picked ${hand.enclosure} for ${panel.tag}, and ${choices.length ? `${aFamily(family)} panel takes ${choices.join(", ")}` : `Plot picks no enclosure for a ${FAMILY_NAME[family]} panel`}. Plot draws its own.` });
   }
   // His boards (slice 11): added ones after Plot's, then the ones he hid taken out. Letters stay Plot's.
   const extra = (hand?.added ?? []).flatMap((model) => {
     const board = boardByModel(family, model);
-    if (!board) notes.push({ text: `Board unknown: you added ${model} to ${panel.tag}, and a ${FAMILY_NAME[family]} panel takes no ${model}. Plot leaves it out.` });
+    if (!board) notes.push({ text: `Board unknown: you added ${model} to ${panel.tag}, and ${aFamily(family)} panel takes no ${model}. Plot leaves it out.` });
     return board ? [board] : [];
   });
   const all = place([...chosen.boards, ...extra], enclosure).map((b, i) => (i >= chosen.boards.length ? { ...b, added: true as const } : b));
@@ -679,7 +729,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const handNone = (s: PlacedSupply): boolean => /^none$/i.test(hand?.supplies.get(supplyStem(s.tag, sfx)) ?? "");
   // Every lock on its outputs set for 24 VDC (A44, A45): the 24 V Class 2 model, as EDC sells it (catalog ALTRONIX_LOCK_24).
   const at24 = locksAt24([...dry, ...intercomDry]);
-  const power = supplies(family, panel.tag, dry.length + intercomDry.length, amag?.cabinet ?? null, lsp, kit).filter((s) => !handNone(s)).map((s): PlacedSupply => {
+  const power = supplies(family, panel.tag, dry.length + intercomDry.length, cabinet, lsp, kit).filter((s) => !handNone(s)).map((s): PlacedSupply => {
     if (at24 && s.product === ALTRONIX_LOCK) s = { ...s, product: ALTRONIX_LOCK_24 };
     const model = hand?.supplies.get(supplyStem(s.tag, sfx));
     const product = model ? supplyByModel(model) : null;
@@ -719,7 +769,9 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   // Each monitor point takes the next free input, module by module; past the last one it has none.
   const inputSlots = family === "verkada"
     ? boards.flatMap((board) => Array.from({ length: verkadaInputs(board.product) }, (_, i) => ({ board, port: i + 1 })))
-    : boards.filter(isInputBoard).flatMap((board) => Array.from({ length: MR16IN_INPUTS }, (_, i) => ({ board, port: i + 1 })));
+    : family === "amag"
+      ? boards.flatMap((board) => Array.from({ length: amagInputs(board.product.model) }, (_, i) => ({ board, port: i + 1 })))
+      : boards.filter(isInputBoard).flatMap((board) => Array.from({ length: MR16IN_INPUTS }, (_, i) => ({ board, port: i + 1 })));
   const inputOf = new Map<JobDoor, { board: PlacedBoard; port: number; rex2?: true } | null>(monitors.map((door, i) => [door, inputSlots[i] ?? null] as const));
   const kept = new Map(fitsIn(boards).map(([id, was]) => [id, { board: was.board, port: was.port }] as const));
   const ports = assignPorts(boards, reservedOn, portDoors, hand?.ports ?? new Map(), panel.tag, kept, reservedPorts);
@@ -735,7 +787,9 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     if (slot) continue;
     notes.push({ door: door.name, text: family === "verkada"
       ? `No free input: ${doorWords(door)} is a door monitor point, and ${panel.tag}'s controllers have ${inputSlots.length} AUX inputs, all taken. Land it on a door's spare REX2 input in Command, or wire its contact in series with another monitor point.`
-      : `No free input: ${doorWords(door)} is a door monitor point, and ${panel.tag} has ${inputSlots.length} MR16IN inputs, all taken. Add an MR16IN.` });
+      : family === "amag"
+        ? `No free input: ${doorWords(door)} is a door monitor point, and ${panel.tag}'s AC8/4 and AC24/4 boards have ${inputSlots.length} inputs, all taken. Add an AC24/4 (plot panel board --add M2150-AC24/4).`
+        : `No free input: ${doorWords(door)} is a door monitor point, and ${panel.tag} has ${inputSlots.length} MR16IN inputs, all taken. Add an MR16IN.` });
   }
   notes.push(...ports.notes);
   for (const door of doors) if ((onBus.has(door) || onAux(door)) && hand?.ports.has(door.id) && !busPins.has(door)) notes.push({ door: door.name, text: `Gateway chain: ${doorWords(door)} has a ${gatewayModel(door)} on the RS-485 chain, which Plot places, so your port for it is not used.` });
@@ -808,12 +862,12 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const rank = (l: Landing): number => (l.board ? boards.indexOf(l.board) * 100 + l.port : 1e6);
   if (pinSig) landings.sort((a, b) => rank(a) - rank(b));
   const hiddenBoards = all.filter((b) => hand?.hidden.has(b.position));
-  if (panel.controller && !sub) notes.push({ text: `No subpanels: ${panel.tag}'s Panel field names ${panel.controller.tag}, and a ${FAMILY_NAME[family]} panel's boards cannot run on another panel's RS-485. Plot builds ${panel.tag} with its own controller. Clear the field, or use Mercury or i-PRO boards.` });
+  if (panel.controller && !sub) notes.push({ text: `No subpanels: ${panel.tag}'s Panel field names ${panel.controller.tag}, and ${aFamily(family)} panel's boards cannot run on another panel's RS-485. Plot builds ${panel.tag} with its own controller. Clear the field, or use Mercury or i-PRO boards.` });
   const plotBatteries = batteries(family, boards, supplied);
   const picked = hand?.battery ? batteriesByHand(panel.tag, supplied, plotBatteries, hand.battery, notes) : null;
   return {
     panel, family, enclosure, boards, supplies: supplied, batteries: picked?.batteries ?? plotBatteries, ...(picked ? { batteryHand: { own: picked.own } } : {}),
-    others: family === "lens" ? LENS_PARTS : amag ? [amag.cabinet.transformer] : [], landings, ownController: intercoms, wireless, fixed: chosen.fixed,
+    others: family === "lens" ? LENS_PARTS : cabinet ? [cabinet.transformer] : [], landings, ownController: intercoms, wireless, fixed: chosen.fixed,
     ...(hiddenBoards.length > 0 ? { hiddenBoards } : {}), ...(notes.length > 0 ? { handNotes: notes } : {}), ...(pinSig ? { pinSig } : {}), ...(intercomLocks.length > 0 ? { intercomLocks } : {}),
     ...(sub ? { controller: { tag: panel.controller!.tag, room: panel.controller!.room } } : {}),
   };

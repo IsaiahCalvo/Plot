@@ -618,7 +618,7 @@ function stationCableStep(which: (doc: PlotDocument) => ReadonlySet<string>): St
 function subpanelStep(which: (doc: PlotDocument) => ReadonlySet<string>, typed: () => ReadonlySet<string>, homeBefore: (lead: Device) => string | undefined): Step {
   return (next) => {
     const ids = which(next);
-    const added = next.devices.filter((device) => ids.has(device.id) && isPanelDevice(next.stencil, device) && isWork(device) && !deviceField(device, "model").trim() && !deviceField(device, "panel").trim());
+    const added = next.devices.filter((device) => ids.has(device.id) && isPanelDevice(next.stencil, device) && isWork(device) && makerOnly(deviceField(device, "model")) && !deviceField(device, "panel").trim());
     if (added.length === 0) return [];
     const job = panelJob(next);
     const ported = job.doors.filter((door) => !door.gateway && !door.exitOf);
@@ -653,6 +653,15 @@ function subpanelStep(which: (doc: PlotDocument) => ReadonlySet<string>, typed: 
       return [{ type: "editScheduleField", deviceId: device.id, field: "panel", value: head.name } as PlotAction, ...leads.map((lead) => ({ type: "editScheduleField", deviceId: lead.id, field: "panel", value: device.name }) as PlotAction)];
     });
   };
+}
+
+/**
+ * A Model that names a maker and no board ("Lenel", "Mercury", "LenelS2 OnGuard", "i-PRO") picks the family, not a
+ * controller, so a new ACP with it joins its closet's controller as a blank one does (blind test 6 job 03 bug 3: rows
+ * typed "model": "Lenel" each got an LNL-X3300, and the reply said nothing). A board's name keeps its own controller.
+ */
+function makerOnly(model: string): boolean {
+  return /^\s*((mercury|altronix|lenel(\s?s2)?|on\s?guard|lenel(\s?s2)? on\s?guard|i-?pro|monitor\s?cast|i-?pro monitor\s?cast|life\s?safety( power)?|lsp|fpo)\s*)?$/i.test(model);
 }
 
 /** "CR-3-01", "CR-3-01 and CR-4-01", "A, B and C". */
@@ -723,7 +732,11 @@ export const DEVICE_COMMANDS: Command[] = [
       const subs = doc.devices.filter((device) => !had.has(device.id) && isPanelDevice(doc.stencil, device) && deviceField(device, "panel").trim());
       const builds = panelJob(doc).builds;
       const closetOfDevice = (device: Device) => homeClosetOf(doc as never, device)?.closet.id;
-      const boardWord = (tag: string) => (builds.find((build) => build.panel.tag === tag)?.boards.some((board) => board.product.maker === "Lenel") ? "LNL-1320" : "MR52");
+      const boardWord = (tag: string) => {
+        // A subpanel with no doors yet has no boards: its Lenel controller still makes them LNL-1320s.
+        const build = builds.find((one) => one.panel.tag === tag);
+        return build?.boards.some((board) => board.product.maker === "Lenel") || build?.panel.lenel ? "LNL-1320" : "MR52";
+      };
       const subpanels = subs.map((device) => {
         const doors = doc.devices.filter((one) => one.id !== device.id && deviceField(one, "panel").trim() === device.name && !isPanelDevice(doc.stencil, one)).map((one) => one.name);
         const lands = doors.length ? ` ${listWords(doors)}, in its closet's area, ${doors.length === 1 ? "lands" : "land"} on its boards.` : "";

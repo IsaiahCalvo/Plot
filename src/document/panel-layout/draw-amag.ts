@@ -38,10 +38,11 @@ export function drawAmag(ink: Ink, build: PanelBuild, key: Key, zone: Zone): num
     ink.text(left + 0.08, top + 0.28, b.position, 13);
     ink.boxWords(left, top, b.product.w * s, 0.35, [boardName(build, b)], PT.part);
     ink.balloon(left + (b.product.w * s) / 2, top + b.product.h * s * 0.75, key.of(b.product));
-    const mod = build.boards.find((m) => m.product.module && m.position === b.position);
-    if (mod) {
+    // A 4DBC or 4DC takes two I/O modules (build.ts amagModuleRoom): the second sits below the first.
+    const mods = build.boards.filter((m) => m.product.module && m.position === b.position);
+    for (const [i, mod] of mods.entries()) {
       const mx = left + (b.product.w - mod.product.w - 0.5) * s;
-      const my = top + 1.2 * s;
+      const my = top + (1.2 + i * (mod.product.h + 0.4)) * s;
       ink.rect(mx, my, mod.product.w * s, mod.product.h * s, W.thin, { fill: "#ffffff" });
       ink.boxWords(mx, my, mod.product.w * s, mod.product.h * s * 0.6, [boardName(build, mod)], PT.small);
       ink.balloon(mx + (mod.product.w * s) / 2, my + mod.product.h * s * 0.78, key.of(mod.product), PT.small);

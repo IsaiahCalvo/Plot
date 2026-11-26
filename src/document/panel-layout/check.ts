@@ -241,6 +241,13 @@ function roomElsewhere(build: PanelBuild, others: readonly PanelBuild[]): { tag:
   return fits[0] ? { tag: fits[0].panel.tag, free: freeDoorPorts(fits[0]) } : null;
 }
 
+/**
+ * Boards that take a slot of their own. A plug-in module rides its board (catalog.ts `module`): the AC8/4 on an
+ * M2150-8DBC, which Schneider's 550 Madison hangs alone in an MN-CAB3A (ACP-SC2-01, SEC-G01 p. 22), so it never
+ * counts against the cabinet (blind test 6 job 04 bug 3: every AMAG panel failed "needs 2 boards").
+ */
+const slotted = (build: PanelBuild): number => build.boards.filter((b) => !b.product.module).length;
+
 /** Every finding for one panel. `others` is every panel on the job, so a full one can name one with room. */
 export function checkPanel(build: PanelBuild, others: readonly PanelBuild[] = []): PanelFinding[] {
   const tag = build.panel.tag;
@@ -266,9 +273,9 @@ export function checkPanel(build: PanelBuild, others: readonly PanelBuild[] = []
   const mercury = build.family === "mercury" || build.family === "ipro";
   const counted = mercury ? build.boards.filter((b) => !b.product.module && !(b.product.doors === 0 && MERCURY_CONTROLLER.test(b.product.model))).length : build.boards.length;
   if (enc && mercury && counted > MERCURY_ENCLOSURE_BOARDS) {
-    out.push({ panel: tag, kind: "boards", text: `Too many boards: ${tag} needs ${counted} boards, and one enclosure holds ${MERCURY_ENCLOSURE_BOARDS}. Add an ACP in the same closet: it runs on ${build.controller?.tag ?? tag}'s controller and takes the doors past ${MERCURY_ENCLOSURE_BOARDS} boards.` });
-  } else if (enc && build.boards.length > enc.slots + enc.doorSlots) {
-    out.push({ panel: tag, kind: "boards", text: `Too many boards: ${tag} needs ${build.boards.length} boards, and the ${enc.maker} ${enc.model} holds ${enc.slots + enc.doorSlots}. Split the doors over two panels.` });
+    out.push({ panel: tag, kind: "boards", text: `Too many boards: ${tag} needs ${counted} boards, and one enclosure holds ${MERCURY_ENCLOSURE_BOARDS}. Add an ACP in the same closet and leave its Model blank: it runs on ${build.controller?.tag ?? tag}'s controller and takes the doors past ${MERCURY_ENCLOSURE_BOARDS} boards.` });
+  } else if (enc && slotted(build) > enc.slots + enc.doorSlots) {
+    out.push({ panel: tag, kind: "boards", text: `Too many boards: ${tag} needs ${slotted(build)} boards, and the ${enc.maker} ${enc.model} holds ${enc.slots + enc.doorSlots}. Split the doors over two panels.` });
   }
   const shared = new Map<string, { words: string; mA: number; fed: { door: string; part: PartSpec }[] }>();
   for (const landing of build.landings) {
