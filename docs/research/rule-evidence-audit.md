@@ -1577,3 +1577,18 @@ one export (`plot labor`), easy to change or drop.
 
 
 | The relay board on the panel's board list | 550 Madison gap 6: `panel board --add MR16OUT` was refused; the board is the panel builder's | `bom add` for now (G1's key lists only its drawing). Note for the panel builder: let the panel's board list take MR16OUT (and LNL-1200, M2150-AC8) |
+
+## KAL-612 fixes 97 (blind test set 6, round 2)
+
+| Rule | Plot | Evidence |
+| --- | --- | --- |
+| Aiphone door station on a maglock-and-operator door | **Added B12**: B11 plus an Aiphone IX-DA on A1, its door release contact (N/O, COM) on E1 to a supervised panel input, as A41 releases its IX-DV | 550 Madison SEC-L07 E1 (p.61, "Video Intercom Station, See Note 2"), intercom schedule p.53 (IX-DA substation, IX-MV master), AMAG I/O list p.30 ("ic_D-SC1-10B_unlock" on a board input); Aiphone IX-DA/IX-BA spec sheet |
+| A maker with a digit in its name ("2N") | A row's maker and model that spell the drawn product ("2N" + "IP Verso" = "2N IP Verso") are one product, so library A49 passes its own check; `typical swap-part --as` keeps the row's maker when the name opens with it | Galaxy SEC-K02-P2 (p.31) prints "2N, IP Verso" and "2N, Indoor Touch 2.0" with no order code |
+| An issued revision's marks | Not a use: `job purge` lists a Typical, Block or Category that only an issue's marks still name | 550 Madison round 2 bug 7: B1, B2, A5, A6, N1 and Q1 freed after Revision 0 stayed |
+| Site cable from an outdoor enclosure | Only when the run is not drawn as a home run inside a building (the rule `pathway size` sizes as EMT) | Battery garage round 2 bug 5: elevator cameras in an open garage; Red Bank (set 5 job 01) keeps its hint, its run is not drawn |
+
+### Owner's calls (fixes 97)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| IX-DA contact rating | Aiphone's spec sheet says 24 V AC/DC 500 mA, N/O; its IX-DA tech page says form C, 1 A | Owner's call: B12's notes give the lower 0.5 A, the spec sheet's; the station only signals a panel input, so either rating holds |

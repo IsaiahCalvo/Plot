@@ -485,6 +485,8 @@ const PART_NOUN = /\b(?:lock|maglock|strike|contact|reader|camera|speaker|horn|s
 
 /** "GRI, Door Position Contact, Surface Mount, 4460A": maker first, model last (it has a digit); else all words. */
 export function rowWords(part: Pick<PartSpec, "keyText" | "label"> & Partial<Pick<PartSpec, "productId">>): Pick<TypicalPart, "description" | "maker" | "partNumber"> {
+  const confirmed = makerFirstModelLast(part);
+  if (confirmed) return confirmed;
   const read = rowWordsOf(part);
   // Words that name no maker or model take them from the part's product ("Verkada ACCX-HUB-GWE"): a hub row printed
   // TBD maker and part (Norwood, hub job 113 gap 1).
@@ -502,7 +504,24 @@ export function rowWords(part: Pick<PartSpec, "keyText" | "label"> & Partial<Pic
   return { maker: product[1]!, description: words.replace(lead, ""), partNumber: product[2]! };
 }
 
-function rowWordsOf(part: Pick<PartSpec, "keyText" | "label">): Pick<TypicalPart, "description" | "maker" | "partNumber"> {
+/**
+ * "2N, IP Video Intercom Door Station, 1 Module, Surface Frame, IP Verso" over product "2N IP Verso": the first bit and
+ * the last make the product, so they are its maker and model, though neither looks like one (a maker with a digit, a
+ * model with none). Schneider names the station "2N, IP Verso" (Galaxy SEC-K02-P2); a swap to it printed maker "IP Video
+ * Intercom Door Station" (blind test set 6, job 03 bug 1).
+ */
+function makerFirstModelLast(part: Pick<PartSpec, "keyText" | "label"> & Partial<Pick<PartSpec, "productId">>): Pick<TypicalPart, "description" | "maker" | "partNumber"> | null {
+  const product = (part.productId ?? "").replace(/\s*\(by others\)\s*$/i, "").trim();
+  if (!product) return null;
+  const bits = (part.keyText ?? part.label).replace(/\s*\(by others\)\s*$/i, "").trim().split(",").map((bit) => bit.trim());
+  if (bits.length < 3) return null;
+  const maker = bits[0]!;
+  const model = bits[bits.length - 1]!;
+  if (`${maker} ${model}`.toLowerCase() !== product.toLowerCase()) return null;
+  return { maker, description: bits.slice(1, -1).join(", "), partNumber: model };
+}
+
+function rowWordsOf(part: Pick<PartSpec, "keyText" | "label">):Pick<TypicalPart, "description" | "maker" | "partNumber"> {
   // The row's own By others box says it; the words would print it twice.
   const words = (part.keyText ?? part.label).replace(/\s*\(by others\)\s*$/i, "").trim();
   const bits = words.split(",").map((bit) => bit.trim());

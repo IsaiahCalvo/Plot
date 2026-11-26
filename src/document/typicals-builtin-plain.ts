@@ -1,6 +1,7 @@
 import { cableTypeIdFor } from "./cable-types.ts";
 import type { CableSpec } from "./device-links.ts";
 import { DOOR_2N_VERSO, INTERCOM_2N_MASTER } from "./typical-gen/presets/door-2n.ts";
+import { DOOR_AIPHONE_IX_DA_OPERATOR } from "./typical-gen/presets/door-aiphone-operator.ts";
 import { DOOR_LOCK_ONLY, DOOR_OPERATOR_LOCK_BY_OTHERS, DOOR_READER_ONLY } from "./typical-gen/presets/door-plain-mercury.ts";
 import { DOOR_MAGLOCK_OPERATOR, DOOR_PAIR_MULTIPOINT, DOOR_PAIR_TWO_LOCKS } from "./typical-gen/presets/door-pair-mercury.ts";
 import { ELEVATOR_FLOOR_RELAYS } from "./typical-gen/presets/reader-elevator-relay.ts";
@@ -76,6 +77,13 @@ export const BUILTIN_B11 = door("B", 11, "Card Reader Door, Maglock on the Lock 
   row("Request-to-exit Push Button, Pneumatic Time Delay, Form Z", "Alarm Controls", "TS-14"), BOX, ...OPERATOR_ROWS,
 ], DOOR_MAGLOCK_OPERATOR, counted(["L", 1], ["D1", 3]));
 
+/** B12: B11 with an Aiphone IX-DA door station released through a panel input (door-aiphone-operator.ts; 550 Madison E1). */
+export const BUILTIN_B12 = door("B", 12, "Card Reader Door, Maglock, Automatic Door Operator and Push to Open Buttons, Aiphone IX-DA Door Station Released through a Panel Input", [
+  CONTACT, READER, others("Magnetic Lock, fail-safe"), row("Request-to-exit Motion Sensor", "Bosch", "DS160"),
+  row("Request-to-exit Push Button, Pneumatic Time Delay, Form Z", "Alarm Controls", "TS-14"), ...OPERATOR_ROWS,
+  row("IX Series Video Door Station, Surface Mount", "Aiphone", "IX-DA"), BOX,
+], DOOR_AIPHONE_IX_DA_OPERATOR, counted(["L", 1], ["D1", 3], ["A1", 1], ["E1", 1]));
+
 /** G1: its key lists the drawing's own parts; the relay board is the panel's (reader-elevator-relay.ts). */
 export const BUILTIN_G1 = door("G", 1, "Elevator Cab Card Reader, Floor Enable Relays on a Relay Output Board", [
   row("Card Reader, OSDP, in the elevator cab's car station"),
@@ -101,4 +109,4 @@ export const BUILTIN_T1 = door("T", 1, "Turnstile Lane, Entry and Exit Card Read
 
 export const BUILTIN_K2: Typical = { ...networkTypical(INTERCOM_2N_MASTER), id: "lib-intercom-k2", kind: "intercom", subtitle: "2N Indoor Touch 2.0 Master Station, Desk Stand, PoE", library: { id: "lib-intercom-k2", version: 1 } };
 
-export const BUILTIN_PLAIN_DOORS: readonly Typical[] = [BUILTIN_A46, BUILTIN_A47, BUILTIN_A48, BUILTIN_A49, BUILTIN_B9, BUILTIN_B10, BUILTIN_B11, BUILTIN_G1, BUILTIN_T1];
+export const BUILTIN_PLAIN_DOORS: readonly Typical[] = [BUILTIN_A46, BUILTIN_A47, BUILTIN_A48, BUILTIN_A49, BUILTIN_B9, BUILTIN_B10, BUILTIN_B11, BUILTIN_B12, BUILTIN_G1, BUILTIN_T1];

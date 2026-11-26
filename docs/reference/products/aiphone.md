@@ -20,6 +20,25 @@ I researched these on 2026-11-14 for Covenant House (ClickUp hub job 70). That j
 | Mounting | Surface mount. Aiphone's 30° angle box is the SBX-1XDV30 (Covenant House's calculator). | Data sheet; calculator |
 | Rating | IP54, IK08, −40 to 140 °F | Data sheet |
 
+## IX-DA video door station (surface mount, vandal resistant)
+
+Researched 2026-11-26 for library B12 (blind test set 6, 550 Madison doors SC1-10B and C-13A, Schneider door type E1 with an IX-DA substation and an IX-MV master).
+
+**Sources.**
+- *IX-DA, IX-BA Spec Sheet* (code 0416): <https://www.aiphone.com/wp-content/uploads/IX-BA-IX-DA-Spec.pdf>
+- *IX-DA Technical Specifications*: <https://www.aiphone.com/kb/ix-da-technical-specifications>
+
+| Fact | Value | Source |
+|---|---|---|
+| Power | PoE, IEEE 802.3af. Class and watts are **not published**; Plot draws Class 0 (12.95 W), the most an 802.3af port gives. | Spec sheet; tech page |
+| Contact output | One door release dry contact, printed N/O, COM, N/C. 24 V AC/DC, 500 mA (spec sheet); the tech page says form C, 1 A. Plot's notes give the lower 0.5 A. | Spec sheet; tech page |
+| Contact input | One, for call-in. Rating and terminal names **not published**. | Spec sheet |
+| Audio out | 600 Ω, 300 mV rms | Tech page |
+| Wire | CAT5e or CAT6, 330 ft | Spec sheet |
+| Size | 5-1/16 in. H × 3-13/16 in. W × 1-5/8 in. D (the tech page prints 5-1/8 in. H) | Spec sheet |
+| Mounting | Surface mount. Mounting height **not published**; Plot keeps the top at 48 in. as EDC's other door stations. | Spec sheet |
+| Rating | IP55, −40 to 140 °F. IK rating **not published**. | Spec sheet; tech page |
+
 ## IX-SS-2G audio door station (flush, 2-gang)
 
 **Source.** *IX-SS-2G Data Sheet*: <https://www.aiphone.com/wp-content/uploads/IX-SS-2G-Data-Sheet.pdf>
