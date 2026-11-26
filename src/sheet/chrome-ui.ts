@@ -195,7 +195,7 @@ export function renderOpenPlotsDialogHtml(input: {
     <div class="dialog-backdrop" data-open-dialog>
       <div class="dialog open-dialog" role="dialog" aria-modal="true" aria-labelledby="open-plots-title">
         <h2 id="open-plots-title">Open a job</h2>
-        ${rows ? `<ul class="landing-list plots" aria-label="Projects">${rows}</ul>` : `<p class="empty-note">No Projects in the jobs folder yet. New Project makes one.</p>`}
+        ${rows ? `<ul class="landing-list plots" aria-label="Projects">${rows}</ul>` : `<p class="empty-note">No Projects yet. New Project makes one.</p>`}
         <div class="dialog-actions">
           <button type="button" class="p-btn" data-open-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
           ${rows ? "" : `<button type="button" class="p-btn is-primary" data-open-create ${input.busy ? "disabled" : ""}>${icon("plus", 16)}New Project</button>`}
@@ -334,8 +334,8 @@ function landingListHtml(plots: readonly LandingPlot[], view: { sort: LandingSor
   if (plots.length === 0) {
     return `
         <div class="landing-empty">
-          <p class="landing-empty-title">No Projects in the jobs folder yet</p>
-          <p class="landing-empty-note">Start with New Project. It makes the job folder and its .plt file. Open finds a .plt that is already there.</p>
+          <p class="landing-empty-title">No Projects yet</p>
+          <p class="landing-empty-note">Start with New Project, or Open a saved Project (.plt).</p>
           <p class="landing-empty-actions">
             <button type="button" class="p-btn is-primary" data-landing-start="create">${icon("plus", 16)}New Project</button>
             <button type="button" class="p-btn" data-landing-start="open">${icon("folder", 16)}Open…</button>

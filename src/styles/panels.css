@@ -230,9 +230,11 @@
   color: var(--ink-muted);
 }
 
+/* Enabled placeholders use text-3 (--ink-faint, >= 4.5:1); disabled placeholders keep --ink-off in states.css (#602). */
 .pp-input input::placeholder,
+.pp-input textarea::placeholder,
 .p-input::placeholder {
-  color: var(--ink-off);
+  color: var(--ink-faint);
 }
 
 .pp-input input.is-invalid,
