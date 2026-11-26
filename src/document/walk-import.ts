@@ -2,7 +2,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
 import { deviceSuiteId } from "./device.ts";
 import { blockForItem } from "./field-changes.ts";
-import { floorPlanTitle, parseFloor } from "./floor-label.ts";
+import { floorLabel, floorPlanTitle, parseFloor } from "./floor-label.ts";
 import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { underlayToViewport } from "./scale.ts";
 import { allSheets, drawingNumber, type Sheet } from "./sheet.ts";
@@ -177,7 +177,18 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     const fallbackTitle = floor !== null
       ? floorPlanTitle(floor)
       : (floorWords ? (/\bplan$/i.test(floorWords) ? floorWords : `${floorWords} Plan`) : floorPlanTitle(1));
-    step({ type: "createSheet", section: "B", name: title || fallbackTitle, buildingFloor: floor ?? 1 });
+    // Keep descriptive walk floor words (like "Level 1", "First Floor", "Basement", "Cellar",
+    // or unparsed labels) on the Sheet name even when the page already carries a walk title (#530).
+    const floorCode = floor !== null ? floorLabel(floor) : "";
+    const keepFloorWords = Boolean(
+      floorWords &&
+      (floor === null || floorWords.toLowerCase() !== floorCode.toLowerCase()) &&
+      (!title || !title.toLowerCase().includes(floorWords.toLowerCase())),
+    );
+    const sheetName = title
+      ? (keepFloorWords ? `${title} — ${floorWords}` : title)
+      : fallbackTitle;
+    step({ type: "createSheet", section: "B", name: sheetName, buildingFloor: floor ?? 1 });
     const made = allSheets(work).find((sheet) => !before.has(sheet.id))!;
     if (clean(page.building)) step({ type: "setSheetBuilding", sheetId: made.id, building: clean(page.building) });
     step({ type: "placeUnderlay", sheetId: made.id, fileName: fileName(page, label), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(read.bytes), page: 1, pageCount: 1, sourceWidth: read.width, sourceHeight: read.height });
