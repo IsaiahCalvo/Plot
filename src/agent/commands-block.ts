@@ -29,6 +29,9 @@ export function libraryMatches(typicals: readonly Typical[], words: readonly str
     const camera = t.kind === "camera";
     const first = t.parts.find((row) => row.partNumber.trim());
     const model = camera && first ? `${first.maker} ${first.partNumber}`.trim() : "";
+    // A door Typical's Block stands where its reader does, tagged as its cables are: T1's turnstile lane takes TS-1-01
+    // under its rule TS-xx-yy, not EQ-1-01 (blind test set 6 job 04 gap 4; 550 Madison SEC-T01 tags the lane readers).
+    if (t.kind === "door") return [{ code: typicalCode(t), title: t.subtitle || t.title, model, figure: "cardReader", category: "Doors", prefix: /^[A-Z]+(?=-)/.exec(t.cableLabelRule.trim())?.[0] ?? "CR" }];
     return [{ code: typicalCode(t), title: t.subtitle || t.title, model, figure: camera ? "camera" : "equipment", category: camera ? "Cameras" : "Other", prefix: camera ? "C" : "EQ" }];
   }).slice(0, 5);
 }

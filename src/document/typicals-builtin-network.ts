@@ -43,7 +43,7 @@ const SUBTITLES: Record<string, string> = {
 /** "Network Type W2 Installation and Wiring Detail" -> "Installation and Wiring Detail". */
 const titleOf = (spec: TypicalSpec) => spec.title.replace(/^.*?Type [A-Z]\d+:?\s+/, "");
 
-function networkTypical(spec: TypicalSpec): Typical {
+export function networkTypical(spec: TypicalSpec): Typical {
   const keys = keyNumbers(spec);
   const id = `lib-net-${spec.code.toLowerCase()}`;
   // Default cables: the codes of the home runs (A1 or A4; the rack's fiber backbone too).
