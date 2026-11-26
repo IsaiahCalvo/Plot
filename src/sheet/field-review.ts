@@ -39,7 +39,7 @@ export function renderFieldReviewHtml(input: { suggestions: readonly FieldSugges
   const notes = input.notes.length === 0 ? "" : `
     <section class="ir-group">
       <h3>Left out <span class="num">${input.notes.length}</span></h3>
-      <ul class="ir-rows">${input.notes.map((note) => `<li><span class="ir-why">${escapeHtml(note)}</span></li>`).join("")}</ul>
+      <ul class="ir-rows">${input.notes.map((note) => `<li class="fr-li"><span class="ir-why">${escapeHtml(note)}</span></li>`).join("")}</ul>
     </section>`;
   const count = input.suggestions.filter(canAccept).length;
   const sub = fieldSummaryLine(input.suggestions.length, input.notes);

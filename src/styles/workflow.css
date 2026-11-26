@@ -458,6 +458,12 @@ body.is-renumbering .kit-rotate {
   padding: 0;
 }
 
+.ir-rows li.fr-li > .ir-why {
+  display: block;
+  padding: var(--sp-1) var(--sp-25);
+  line-height: var(--lh-sm);
+}
+
 .dialog-backdrop .dialog label.p-check.fr-row {
   align-items: flex-start;
   min-height: 36px;
