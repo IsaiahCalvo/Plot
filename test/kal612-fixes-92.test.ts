@@ -13,7 +13,7 @@ import { allSheets, isEdcCompany } from "../src/document/sheet.ts";
 import { layoutBrand } from "../src/document/print-title-block-parts.ts";
 import type { TbText } from "../src/document/print-title-block-css.ts";
 import { riserLayout } from "../src/document/riser/riser-sheets.ts";
-import { U } from "../src/document/riser/riser-geom.ts";
+import { widthU } from "../src/document/riser/riser-bands.ts";
 
 /**
  * Blind test set 6, all four Galaxy and garage jobs (KAL-612 fixes 92):
@@ -141,18 +141,25 @@ describe("a Device runs on one home run", () => {
 });
 
 describe("riser keeps room for the words right of each closet", () => {
-  it("gives three closets on one floor the right-hand room the left-hand words get", async () => {
+  it("keeps the words right of three closets on one floor inside their columns", async () => {
     await run("job", "new", "R3", "--name", "R3");
     await run("sheet", "scale", "R3", "B01", "--scale", '1" = 40\'-0"');
     const spots: [string, number][] = [["IDF W", 3], ["IDF C", 15], ["IDF E", 28]];
-    for (const [name] of spots) await run("closet", "add", "R3", "--floor", "1", "--name", name);
+    for (const [name] of spots) await run("closet", "add", "R3", "--floor", "1", "--name", name, "--contents", "PP (by others),SW (by others)");
     for (const [name, x] of spots) {
       await run("closet", "spot", "R3", name, "--sheet", "B01", "--at", `${x},8`);
       await run("device", "add", "R3", "--block", "ACP", "--sheet", "B01", "--at", `${x + 0.3},8.5`);
       for (const dx of [1, 2]) await run("device", "add", "R3", "--block", "CR", "--sheet", "B01", "--at", `${x + dx},10`, "--door", `D${x}${dx}`);
+      await run("device", "add", "R3", "--block", "C", "--sheet", "B01", "--at", `${x + 0.5},11`);
     }
     const page = riserLayout(openJob(root, "R3").document as never).pages.find((one) => one.kind === "building") as any;
     expect(page.columns).toHaveLength(3);
-    for (const geom of page.columns) expect(geom.labelLeft + U.col.labelRight * geom.f + 8).toBeLessThanOrEqual(geom.end + 1);
+    // Every line of the words right of a closet ends inside its column, so the last one stays on the Sheet.
+    for (const band of page.bands) {
+      band.cols.forEach((col: any, index: number) => {
+        const geom = page.columns[index];
+        for (const row of col.right) for (const line of row.lines) expect(geom.labelLeft + widthU(line)).toBeLessThanOrEqual(geom.end + 1);
+      });
+    }
   });
 });

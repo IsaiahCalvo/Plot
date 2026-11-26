@@ -390,9 +390,16 @@ export function buildingLayout(model: RiserModel, building: string, widthUnits: 
   let grown = spans;
   let { f, columns } = lay(spans);
   // A wide box also pushes its column's right-hand words toward the next column: three closets on one floor left
-  // "To Card Readers" one word a line, the third closet's past the Sheet's edge (KAL-612 set 6, job 03 C01). The
-  // words to the right keep the room the left-hand ones get (labelRight, scaled as the column is).
-  const wordsOver = (geom: ColumnGeom, col: number): number => (narrow[col] ? 0 : geom.labelLeft + U.col.labelRight * geom.f + 8 - geom.end);
+  // "To Card Readers" one word a line, the third closet's past the Sheet's edge (KAL-612 set 6, job 03 C01). A column
+  // grows only when its right-hand words could not fit: the lead of each label ("To Card Readers") and its longest
+  // word stay on one line. A column whose words fit draws as before.
+  const rightNeed = Array.from({ length: count }, (_, col) => {
+    const ids = new Set(inCol(col).map((info) => info.closet.id));
+    const groups = model.groups.filter((group) => group.side === "right" && sameBuilding(group.building, building) && mine(group.closetId) && ids.has(group.closetId));
+    const pieces = groups.flatMap((group) => [group.head.split("(")[0]!.trim(), ...`${group.head} ${group.tags}`.split(/\s+/)]);
+    return Math.max(0, ...pieces.filter(Boolean).map((piece) => widthU(piece)));
+  });
+  const wordsOver = (geom: ColumnGeom, col: number): number => (narrow[col] || rightNeed[col]! === 0 ? 0 : geom.labelLeft + rightNeed[col]! + 8 - geom.end);
   for (let pass = 0; pass < 8; pass += 1) {
     const over = columns.map((geom, col) => Math.max(0, geom.boxX + geom.boxW + BOX_EDGE_U - geom.end, wordsOver(geom, col)));
     if (over.every((value) => value < 0.5)) break;
