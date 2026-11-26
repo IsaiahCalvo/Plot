@@ -163,7 +163,8 @@ function outdoorBoxes(host: WallFieldHost, closet: Closet, cables: readonly { de
   const pick = { ...defaultHardenedSwitch(host, cables.map((cable) => cable.device)), size: { h: 0, w: 0, d: 0 } };
   const plot = typed ? { ...pick, maker: "", label: "PoE Switch", description: "Hardened PoE Switch with SFP Uplink", partNumber: typed } : pick;
   const first = pickedPart(host, closet.key, "switch", plot);
-  const ports = hardenedSwitchPorts(first.partNumber, first.label);
+  // A typed part Plot can't read keeps the ports of Plot's pick, so the enclosure keeps its switches (outdoor-switches.ts).
+  const ports = hardenedSwitchPorts(first.partNumber, first.label) ?? hardenedSwitchPorts(pick.partNumber, pick.label);
   // Ports of the switches he added himself count first.
   const addedPorts = addedBoxes(closetEdits(host as OverrideHost, closet.key)).filter(({ eq }) => eq.kind === "networkSwitch").reduce((sum, { eq }) => sum + (hardenedSwitchPorts(eq.partNumber, eq.label) ?? 0), 0);
   // The cables as the link model lands them, packed a switch's worth each (outdoor-switches.ts): the Cable and
@@ -236,9 +237,11 @@ function sizeOutdoor(host: WallFieldHost, closet: Closet, cables: readonly { dev
   }
   const warnings: string[] = [];
   const plotSwitches = switches.filter((g) => !g.added);
-  const ports = hardenedSwitchPorts(plotSwitches[0]?.partNumber ?? "", plotSwitches[0]?.label ?? "");
-  if (plotSwitches.length > 1 && ports) warnings.push(`${closet.name} feeds ${cables.length} cameras. One switch here has ${ports} ports, so the enclosure takes ${plotSwitches.length}.`);
-  if (!ports && plotSwitches[0]?.partNumber) warnings.push(`Plot can't tell how many ports ${plotSwitches[0].partNumber} has, so ${closet.name} draws one switch for ${cables.length} cameras. Add another with plot gear add if it needs one.`);
+  const read = hardenedSwitchPorts(plotSwitches[0]?.partNumber ?? "", plotSwitches[0]?.label ?? "");
+  const pick = defaultHardenedSwitch(host, cables.map((cable) => cable.device));
+  const ports = read ?? hardenedSwitchPorts(pick.partNumber, pick.label);
+  if (plotSwitches.length > 1 && read) warnings.push(`${closet.name} feeds ${cables.length} cameras. One switch here has ${ports} ports, so the enclosure takes ${plotSwitches.length}.`);
+  if (!read && ports && plotSwitches[0]?.partNumber) warnings.push(`Plot can't tell how many PoE ports ${plotSwitches[0].partNumber} has, so it counts ${ports} a switch, as its own pick has, and ${closet.name} takes ${plotSwitches.length}.`);
   // The load: the supplies' input (3 A each, POE360 data sheet), or the cameras' port watts at 120 VAC when he took the supplies off.
   const supplyAmps = wall.filter((g) => g.kind === "dcSupply").reduce((sum, g) => sum + (g.amps ?? 0), 0);
   const watts = cables.reduce((sum, cable) => sum + portWatts(host, cable.device), 0);

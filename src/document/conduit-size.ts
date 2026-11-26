@@ -42,6 +42,39 @@ export function fillSize(cables: number, odIn = SITE_CABLE_OD_IN): string | null
 
 const rank = (size: string): number => PVC40.findIndex((one) => one.size === size);
 
+/**
+ * Conduit inside a building: EMT, NEC Chapter 9 Table 4 total internal areas. A home run drawn with a size on a floor
+ * plan runs in the building's own raceway, not a GC trench (blind test 6 job 01: 1" RGS trunks in an open garage with
+ * up to 8 CAT6, where gc asked for 2-1/2" by the direct-burial rule). RMC (RGS) is a little roomier size for size, so
+ * EMT's areas are the safe default.
+ */
+export const EMT: readonly { readonly size: string; readonly areaIn2: number }[] = [
+  { size: '1/2"', areaIn2: 0.304 },
+  { size: '3/4"', areaIn2: 0.533 },
+  { size: '1"', areaIn2: 0.864 },
+  { size: '1-1/4"', areaIn2: 1.496 },
+  { size: '1-1/2"', areaIn2: 2.036 },
+  { size: '2"', areaIn2: 3.356 },
+  { size: '2-1/2"', areaIn2: 5.858 },
+  { size: '3"', areaIn2: 8.846 },
+  { size: '3-1/2"', areaIn2: 11.545 },
+  { size: '4"', areaIn2: 14.753 },
+];
+
+/** Plain building CAT 6: 0.235 in across (Belden 2412 data sheet, nominal OD). */
+export const BUILDING_CABLE_OD_IN = 0.235;
+
+/** TIA-569 sets 3/4" (metric 21) as the smallest conduit for a horizontal data run. */
+export const BUILDING_MIN = '3/4"';
+
+/** The EMT size a run inside a building needs for `cables` CAT 6: NEC fill, at least 3/4". */
+export function buildingConduitSizeFor(cables: number): string {
+  const n = Math.max(1, cables);
+  const need = (n * Math.PI * (BUILDING_CABLE_OD_IN / 2) ** 2) / fillShare(n);
+  const fill = EMT.find((one) => one.areaIn2 >= need)?.size ?? EMT.at(-1)!.size;
+  return rank(fill) > rank(BUILDING_MIN) ? fill : BUILDING_MIN;
+}
+
 /** The size a stretch carrying `cables` runs needs: the fill size, at least EDC's branch or trunk size. */
 export function conduitSizeFor(cables: number): string {
   const floor = cables >= 2 ? TRUNK_MIN : BRANCH_MIN;
@@ -74,7 +107,7 @@ export type ConduitNeed = { readonly pathwayId: string; readonly cables: number;
  * Device, and at least one run for each site conduit along it: a `--joins` branch is one pole's run riding its trunk.
  * A conduit's own Devices are not its cables (a branch lists the trunk's far pole and the hand-holes it passes).
  */
-export function conduitNeeds(sheet: Pick<Sheet, "pathways">): ConduitNeed[] {
+export function conduitNeeds(sheet: Pick<Sheet, "pathways">, inside: (pathway: Pathway) => boolean = () => false): ConduitNeed[] {
   const all = (sheet.pathways ?? []).filter((pathway) => pathway.points.length > 1);
   const routes = all.filter((pathway) => isSiteConduit(pathway));
   const homeRuns = all.filter((pathway) => pathway.kind === "homeRun");
@@ -108,7 +141,7 @@ export function conduitNeeds(sheet: Pick<Sheet, "pathways">): ConduitNeed[] {
     // A route that only repeats earlier ones (a conduit drawn over the home runs in it) adds no trench: it takes the
     // most any of its stretches carries.
     const cables = Math.max(1, anyOwn ? own : most);
-    return { pathwayId: pathway.id, cables, trunk: cables >= 2, size: conduitSizeFor(cables) };
+    return { pathwayId: pathway.id, cables, trunk: cables >= 2, size: inside(pathway) ? buildingConduitSizeFor(cables) : conduitSizeFor(cables) };
   });
 }
 

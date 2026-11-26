@@ -24,6 +24,7 @@ import { planTurnRefusal, turnedPdfBytes } from "../document/turn-plan.ts";
 import { drawnPastViewport, leveledPlanBytes, levelTurnOf, planLevelRefusal } from "../document/level-plan.ts";
 import { arg, ArgsError, bool, flag, need, num, parsePairArg, type Args } from "./args.ts";
 import { findSheetRef } from "./refs.ts";
+import { planScaleOf } from "../document/pathways.ts";
 import { read, write, type Command, type Ctx } from "./command-types.ts";
 import { applyAction, type PlotAction, type PlotDocument } from "../document/model.ts";
 import { planPastViewport, planView } from "./describe.ts";
@@ -311,6 +312,7 @@ export const PLAN_COMMANDS: Command[] = [
       const oldPlan = findSheetRef(openJob(ctx.root, arg(args, 0, "the job")).document, arg(args, 1, "the Sheet, like B01")).viewport.underlay;
       const shownClip = crop ?? (oldPlan?.clip && sameUnderlaySize(oldPlan.source, { width: seen.input.sourceWidth, height: seen.input.sourceHeight }) ? oldPlan.clip : null);
       const look = seen.input.mimeType === "application/pdf" ? await placedPdfLook(decodeUnderlayBytes(seen.input.bytesBase64), seen.input.page ?? 1, page) : null;
+      let halfNote: string | undefined;
       const measured = await planMeasure({ mimeType: seen.input.mimeType, bytes: decodeUnderlayBytes(seen.input.bytesBase64), page: seen.input.page ?? 1, width: seen.input.sourceWidth, height: seen.input.sourceHeight, clip: shownClip });
       const steps = (doc: PlotDocument): PlotAction[] => {
         const paper = paperOf(doc);
@@ -336,9 +338,15 @@ export const PLAN_COMMANDS: Command[] = [
           if (wanted !== undefined && native === null) throw new ArgsError("Plot can't find a printed scale on that page. Give --printed (the scale the architect drew it at) with --scale.");
           if (native !== null) {
             const view = viewportBoxInches(sheet);
-            const target = wanted !== undefined
+            const fitting = wanted !== undefined
               ? { label: scaleLabelOnPaper(wanted, paper), paperInPerWorldIn: wanted }
               : largestFittingScale({ pageWidthIn: keptW / perIn, pageHeightIn: keptH / perIn, native, view, paper });
+            // The other half of one floor already placed: the halves print at one scale, as Schneider's Package 2 sets
+            // each floor's west and east plans at 3/64" = 1'-0" (p6 to p11). A crop 30 pt taller put level 3 east at
+            // 1" = 30'-0" beside the west half's 3/64" (blind test 6 job 03 bug 7). The smaller scale fits both.
+            const half = wanted === undefined && fitting ? halfScale(doc, sheet, native) : null;
+            const target = half && fitting && half.paperInPerWorldIn < fitting.paperInPerWorldIn - 1e-12 ? { label: scaleLabelOnPaper(half.paperInPerWorldIn, paper), paperInPerWorldIn: half.paperInPerWorldIn } : fitting;
+            if (half && fitting && half.paperInPerWorldIn > fitting.paperInPerWorldIn + 1e-12) halfNote = `${drawingNumber(half.sheet.id)}, the other part of this floor, is at ${scaleLabelOnPaper(half.paperInPerWorldIn, paper)}, but this crop fits only at ${fitting.label}. Put both at ${fitting.label}: plot sheet plan <job> ${drawingNumber(half.sheet.id)} --scale "${fitting.label}" with its --file, --page and --crop.`;
             // A --scale he gives wins over the old plan's scale, which a same-size page would otherwise keep (bughunt 13); so does a new crop, and --shrunk.
             if (target) input = { ...input, placeAt: { native, target: target.paperInPerWorldIn, label: target.label, ...(picture ? { perIn } : {}) }, ...(wanted !== undefined || kept || flag(args, "shrunk") !== undefined ? { keepScale: false } : {}) };
           }
@@ -384,7 +392,7 @@ export const PLAN_COMMANDS: Command[] = [
       const noScale = seen.input.mimeType === "application/pdf" && native === null && !bool(args, "fit") && !job?.drawingScale
         ? `Plot found no printed scale on page ${seen.filePage?.page ?? seen.input.page ?? 1}, so the plan is fitted with no Drawing Scale. Give --printed with the scale the architect drew it at, or set one with plot sheet scale.`
         : undefined;
-      const warning = [past, turnedBack, keptScale, noScale, look?.photos].filter(Boolean).join(" ");
+      const warning = [past, turnedBack, keptScale, noScale, look?.photos, halfNote].filter(Boolean).join(" ");
       const alone = seen.filePage ? `${drawingNumberOf(arg(args, 1, ""))} holds page ${seen.filePage.page} of ${seen.filePage.pages} of ${seen.input.fileName} on its own, so the job keeps it as page 1 of 1.` : undefined;
       const notes = [note, alone, look?.marks].filter(Boolean).join(" ");
       // The page kept alone is page 1 of 1 in the job; the reply also names it as it is in the file he named (job 01 gap 5:
@@ -1064,4 +1072,18 @@ function scaleWords(label: string | null | undefined, rounded: { from: string; t
 
 function pastAfter(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotAction[]): string | null {
   return planPastViewport(findSheetRef(docAfter(ctx, args, steps), arg(args, 1, "the Sheet")));
+}
+
+/** Another plan Sheet of the same floor and building with a scaled plan on it: the other half of one floor, and its scale. */
+function halfScale(doc: PlotDocument, sheet: Sheet, printed: number): { sheet: Sheet; paperInPerWorldIn: number } | null {
+  const same = (a: string | undefined, b: string | undefined) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+  for (const other of allSheets(doc)) {
+    if (other.id === sheet.id || other.kind !== "plan" || other.buildingFloor !== sheet.buildingFloor || !same(other.building, sheet.building) || !other.viewport.underlay) continue;
+    // Only a page the architect drew at the same scale: an enlarged plan of part of the floor keeps its own.
+    const theirs = other.viewport.underlay.source.printed;
+    if (!theirs || Math.abs(theirs - printed) > printed * 0.01) continue;
+    const scale = planScaleOf(other);
+    if (scale && scale > 0) return { sheet: other, paperInPerWorldIn: scale };
+  }
+  return null;
 }

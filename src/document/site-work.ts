@@ -4,6 +4,8 @@ import type { Point } from "./geom.ts";
 import { nearestOnPolyline, planScaleOf, type Pathway } from "./pathways.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
 import { conduitNeeds, existingConduitFill, isSiteConduit } from "./conduit-size.ts";
+import { closetsOf } from "./links/types.ts";
+import { isSitePlanSheet } from "./plan-furniture.ts";
 
 /**
  * The site work a camera job leaves to the general contractor, listed so the GC can price it (blind test set 2,
@@ -44,6 +46,23 @@ export const HANDHOLE_ADD = 'plot block add <job> --name "Hand-hole (by GC)" --f
 /** True when a Device draws the GC's hand-hole. */
 export function isHandhole(stencil: Stencil, device: Pick<Device, "blockId">): boolean {
   return findBlock(stencil, device.blockId)?.figure === "handhole";
+}
+
+/**
+ * Whether a sized route on this Sheet runs inside a building, so it is sized as building raceway, not a GC trench: a
+ * home run with Devices on a plan that is not a site plan, shows no hand-hole and runs to no pole (blind test 6 job 01,
+ * the garage's 1" RGS home runs). A conduit drawn as such stays site work, as does anything on a site plan.
+ */
+export function insideRunOf(host: Host, sheet: Sheet): (pathway: Pathway) => boolean {
+  if (isSitePlanSheet(sheet)) return () => false;
+  const placedHere = host.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id);
+  if (placedHere.some((device) => isHandhole(host.stencil, device))) return () => false;
+  const closets = closetsOf(host as never);
+  const poles = new Set(closets.filter((closet) => closet.kind === "pole").map((closet) => closet.id));
+  const poleNames = closets.filter((closet) => closet.kind === "pole").map((closet) => closet.name.trim().toLowerCase());
+  const onPole = new Set(host.devices.filter((device) => device.homeClosetId && poles.has(device.homeClosetId)).map((device) => device.id));
+  return (pathway) =>
+    pathway.kind === "homeRun" && pathway.deviceIds.length > 0 && !poleNames.includes((pathway.toLabel ?? "").trim().toLowerCase()) && !pathway.deviceIds.some((id) => onPole.has(id));
 }
 
 /** How close two routes run, in paper inches, to be one trench (pathways.ts JOIN_IN). */
@@ -105,7 +124,7 @@ export function siteWork(host: Host, sheets: readonly Sheet[]): SiteWork {
     .sort((a, b) => tradeInches(b.size) - tradeInches(a.size) || a.size.localeCompare(b.size));
   const resize = sheets.flatMap((sheet) => {
     const index = new Map((sheet.pathways ?? []).map((pathway, at) => [pathway.id, { pathway, at }]));
-    return conduitNeeds(sheet).flatMap((need) => {
+    return conduitNeeds(sheet, insideRunOf(host, sheet)).flatMap((need) => {
       const hit = index.get(need.pathwayId)!;
       const drawn = sizeOf(hit.pathway);
       return drawn.replace(/\s+/g, "") === need.size ? [] : [{ pathway: `${drawingNumber(sheet.id)}/${hit.at + 1}`, drawn, needs: need.size, cables: need.cables }];

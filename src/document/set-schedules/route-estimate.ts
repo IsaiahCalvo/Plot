@@ -395,7 +395,10 @@ function bestGuess(host: Host, sheet: Sheet, scale: number, at: Point, landing: 
   const spot = closetPointOn(host, landing, sheet, true);
   // A riser tag on another floor (Mt Vernon gap 8): square across to it, then down the riser.
   const rise = spot ? riseFeet(host, sheet, landing) : 0;
-  if (spot) return { feet: square(at, spot, sheet) / scale / 12 + rise, words: `Estimate: no route drawn${riseWords(sheet, landing, rise)}` };
+  // Then on along the closet's own floor from where the riser lands (blind test 6 job 01 bug 6: a roof camera sent to
+  // the level 6 enclosure by its stair riser tag measured the roof run and 14 ft, not the run from the stair to IDF 13).
+  const below = spot && rise ? legOnClosetFloor(host, sheet, spot, landing) : 0;
+  if (spot) return { feet: square(at, spot, sheet) / scale / 12 + rise + below, words: `Estimate: no route drawn${riseWords(sheet, landing, rise)}` };
   return along(host, sheet, runs[0], scale, at, landing) ?? viaNearestCloset(host, sheet, scale, at, landing) ?? viaStack(host, sheet, scale, at, landing);
 }
 
@@ -443,12 +446,46 @@ function legOnClosetFloor(host: Host, sheet: Sheet, riser: Point, end: Closet): 
   if (sheet.buildingFloor === end.buildingFloor) return 0;
   const scale = planScaleOf(sheet);
   if (!scale) return 0;
-  for (const other of host.sections.flatMap((section) => section.sheets)) {
-    const map = other.id === sheet.id || other.buildingFloor !== end.buildingFloor ? null : stackMap(sheet, other);
+  const others = host.sections.flatMap((section) => section.sheets).filter((other) => other.id !== sheet.id && other.buildingFloor === end.buildingFloor);
+  for (const other of others) {
+    const map = stackMap(sheet, other);
     const spot = map ? closetPointOn(host, end, other) : null;
     if (map && spot) return square(riser, map(spot), sheet) / scale / 12;
   }
+  // Two pages of one set at one drawing scale, each scaled by its own measured length a few percent apart: the spot on
+  // the page still lines up, so measure the leg on the closet's own plan at its own scale (blind test 6 job 01: the roof
+  // and level 6 plans, both snapped to 1" = 40'-0", measured 7% apart and never stacked, so C-R-03 lost its level 6 leg).
+  for (const other of others) {
+    const map = pageMap(sheet, other);
+    const spot = map ? closetPointOn(host, end, other) : null;
+    const otherScale = planScaleOf(other);
+    if (map && spot && otherScale) return square(map(riser), spot, other) / otherScale / 12;
+  }
   return 0;
+}
+
+/**
+ * The same spot on another page of one size, one building, drawn at near one real scale (within a tenth): a point on
+ * `one` mapped onto `other` by page units. Null for pages of another size, or an enlarged plan (twice the scale).
+ */
+function pageMap(one: Sheet, other: Sheet): ((point: Point) => Point) | null {
+  const a = one.viewport.underlay;
+  const b = other.viewport.underlay;
+  const scaleA = planScaleOf(one);
+  const scaleB = planScaleOf(other);
+  if (!a || !b || !scaleA || !scaleB) return null;
+  if ((one.building ?? "").trim().toLowerCase() !== (other.building ?? "").trim().toLowerCase()) return null;
+  if (!near(a.source.width, b.source.width, a.source.width * 0.01) || !near(a.source.height, b.source.height, a.source.height * 0.01)) return null;
+  const realA = a.placement.widthIn / a.source.width / scaleA;
+  const realB = b.placement.widthIn / b.source.width / scaleB;
+  if (!near(realA, realB, realA * 0.1)) return null;
+  const pa = a.placement;
+  const pb = b.placement;
+  return (point) => {
+    const u = ((point.xIn - pa.xIn) * a.source.width) / pa.widthIn;
+    const v = ((point.yIn - pa.yIn) * a.source.height) / pa.heightIn;
+    return { xIn: pb.xIn + (u * pb.widthIn) / b.source.width, yIn: pb.yIn + (v * pb.heightIn) / b.source.height };
+  };
 }
 
 function viaStack(host: Host, sheet: Sheet, scale: number, at: Point, landing: Closet): Option | null {

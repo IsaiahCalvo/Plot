@@ -1,5 +1,5 @@
 import { isDcSignalTypical } from "./dc-signal.ts";
-import { closetSpotOnCut } from "./closet-spot-cuts.ts";
+import { closetSpotOnCut, closetSpotOnStack } from "./closet-spot-cuts.ts";
 import { closetPlanOf, sameBuilding, type Closet, type ClosetPlan, type ClosetSource, type RiserSystem } from "./closets.ts";
 import { closetSpotOn, closetTagPoint, type Closet as LinkCloset } from "./links/types.ts";
 import { devicesNamedLoosely } from "./device-index.ts";
@@ -215,15 +215,17 @@ function wordsName(raw: Pick<LinkCloset, "name" | "room">, label: string | undef
 }
 
 /** Where a room closet shows on this Sheet: its tag, else the end of a home run that names it (Viewport inches). */
-export function closetPointOnSheet(raw: LinkCloset | undefined, sheet: Sheet): { xIn: number; yIn: number; tag?: true } | null {
-  if (!raw || (raw.kind && raw.kind !== "room")) return null;
+export function closetPointOnSheet(raw: LinkCloset | undefined, sheet: Sheet, outdoorToo = false): { xIn: number; yIn: number; tag?: true } | null {
+  if (!raw || (raw.kind && raw.kind !== "room" && !(outdoorToo && raw.kind === "outdoor"))) return null;
   const spot = closetSpotOn(raw, sheet.id);
   if (spot) {
     const shape = sheet.shapes.find((item) => item.id === spot.shapeId);
     const at = closetTagPoint(shape);
     if (at) return { ...at, tag: true };
   }
-  const run = (sheet.pathways ?? []).find((item) => item.kind === "homeRun" && item.points.length > 1 && wordsName(raw, item.toLabel));
+  // A run that goes on off the Sheet (--beyond) ends at the page's edge, not at its closet: B06's run to 5W.TR, 190 ft
+  // past its end, drew 5W.TR at that edge and took two cameras from 5E.TR's tag (blind test 6 job 03 bug 5).
+  const run = (sheet.pathways ?? []).find((item) => item.kind === "homeRun" && item.points.length > 1 && !(item.beyondFt && item.beyondFt > 0) && wordsName(raw, item.toLabel));
   return run ? run.points.at(-1)! : null;
 }
 
@@ -250,13 +252,25 @@ function nearestShown(host: PlanHost, plan: ClosetPlan, device: PlacedLike, firs
   const sheets = host.sections.flatMap((section) => section.sheets);
   const shown: Shown[] = peers.flatMap((closet) => {
     const raw = rawOf(closet);
-    const here = closetPointOnSheet(raw, sheet);
+    // An outdoor enclosure on the floor counts too: the floor rule already picks among them, and with two on an open
+    // garage deck every camera went to the first one (blind test 6 job 01 bug 1: 70 devices sent by hand).
+    const here = closetPointOnSheet(raw, sheet, true);
     // One floor cut over two Sheets: a closet tagged on the other cut is on this plan too, at the same spot
     // on the page. South Amboy's IDF 1 tag on B02 took all 53 Devices there from the MDF tagged on B01 (Nov 9 audit).
     const across = !here && raw && (!raw.kind || raw.kind === "room") ? closetSpotOnCut(sheets, raw, sheet) : null;
     const at = here ?? (across ? { ...across, tag: true as const } : null);
     return at ? [{ closet, at }] : [];
   });
+  // A floor with no closet of its own: the closets show where their tags sit on the stacked plan of their floor, so
+  // each half of a floor runs to the closet under that half (blind test 6 job 02: every C2 Device, west and east, went
+  // to C1W.TR, and 49 were sent to C1E.TR by hand).
+  if (shown.length === 0 && sheet.buildingFloor !== first.buildingFloor) {
+    for (const closet of peers) {
+      const raw = rawOf(closet);
+      const at = raw && (!raw.kind || raw.kind === "room" || raw.kind === "outdoor") ? closetSpotOnStack(sheets, raw, sheet) : null;
+      if (at) shown.push({ closet, at: { ...at, tag: true as const } });
+    }
+  }
   if (shown.length === 0) return null;
   if (shown.length === 1) return { closet: shown[0]!.closet, reason: "nearest" };
   // Shown only by home runs' ends (no closet tag on the plan): the floor's first closet, as before.
