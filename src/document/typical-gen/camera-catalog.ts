@@ -45,6 +45,15 @@ export const CAMERAS: Record<string, Product> = {
   "P4705-PLVE": cam("Axis", "P4705-PLVE", "Fixed Camera", "axisP4705PLVE", 8.2, 4.98, "dualLens", "PoE Class 3", true),
   "P1445-LE": cam("Axis", "P1445-LE", "Fixed Bullet Network Camera", "axisP1445LEstanding", 10.51, 5.94, "bullet", "PoE Class 3", true),
   "Q8414-LVS": cam("Axis", "Q8414-LVS", "Vandal Resistant Fixed Dome Network Camera", "axisQ8414LVS", 8.56, 8.21, "corner", "PoE Class 3"),
+  // M3057-PLVE Mk II: 360 degree fisheye, H 66 x Ø 149 mm, 802.3af/at Type 1 Class 3 (8.0 W typical, 11.9 W max), IP66,
+  // IK10 (Axis datasheet 470380, read 2026-11-26). Galaxy's fit-out puts one in a corridor (blind test set 6 job 02,
+  // SEC-N02). Drawn with the M3068-P's art, the Axis fisheye Plot has a drawing of.
+  "M3057-PLVE": cam("Axis", "M3057-PLVE", "360 degree Fisheye Camera", "axisM3068P", 5.87, 2.6, "fisheye", "PoE Class 3", true),
+  // P9106-V: elevator corner camera, 92 H x 146 W x 122 D mm, 802.3af/at Type 1 Class 1 (2.8 W typical, 3.2 W max),
+  // IP66, IK10, corner mount on two or three surfaces; works with PoE-over-coax converters (Axis datasheet, read
+  // 2026-11-26). The MTA garage bid buys two for its elevator cabs (blind test set 6 job 01, drawings SE-000, SE-102).
+  // Drawn with the Q8414-LVS's art, the Axis corner camera Plot has a drawing of.
+  "P9106-V": cam("Axis", "P9106-V", "Elevator Corner Camera", "axisQ8414LVS", 5.75, 3.62, "corner", "PoE Class 1"),
   // Axis split (modular) cameras: sensor, main unit.
   "F2105-RE": cam("Axis", "F2105-RE", "Sensor Unit", "axisF2105RE", 1.17, 2.49, "modular", "from the main unit"),
   "F1035-E": cam("Axis", "F1035-E", "Fisheye Sensor Unit", "axisF1035E", 1.17, 2.36, "modular", "from the main unit"),

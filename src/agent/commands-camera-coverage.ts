@@ -9,6 +9,8 @@ import { paperInPerFt } from "../document/range-resolve.ts";
 import { drawingNumber, type Sheet } from "../document/sheet.ts";
 import { DORI_PURPOSES, purposeOf, type ViewPurpose } from "../document/view-cone.ts";
 import { namedAreas } from "../document/sheet-named-areas.ts";
+import { uncoveredPlaces, type MustSeePlace } from "../document/camera-must-see.ts";
+import { isCamera } from "../document/set-schedules/camera.ts";
 import { arg, ArgsError, flag, num } from "./args.ts";
 import { read, type Command } from "./command-types.ts";
 import { findSheetRef } from "./refs.ts";
@@ -156,6 +158,26 @@ function boundaryRow(found: PlanBoundary, job: string, sheet: string, perFt: num
   };
 }
 
+/** Most places listed under mustSee; the hint gives the full count. */
+const MUST_SEE_MOST = 25;
+
+/** The stairs, elevator lobbies and ways in on the Sheet that no camera covers, with the dome to put there. Null for none. */
+function mustSeeRow(host: Parameters<typeof cameraSpots>[0], sheet: Sheet, spots: ReturnType<typeof cameraSpots>, words: Parameters<typeof uncoveredPlaces>[3]) {
+  const cameras = host.devices.filter((device) => isCamera(host as never, device));
+  const places = uncoveredPlaces(sheet, cameras, spots, paperInPerFt(sheet) ? words : []);
+  if (places.length === 0) return null;
+  // The job's own dome, else any dome: the library's spare models are outdoor ones (camera-plan.ts LIBRARY).
+  const dome = cameraKinds(host as never, "observe", null).find((one) => !allRound(one) && one.onJob);
+  const camera = dome ? dome.product : "a dome";
+  const row = (place: MustSeePlace) => ({ place: place.name, kind: place.kind, at: `${place.at.xIn},${place.at.yIn}`, camera: dome?.product ?? "dome", from: place.from === "area" ? "a room or area you named" : "the plan's words" });
+  const first = places[0]!;
+  const none = places.length === 1 ? "1 here has no camera yet" : `${places.length} here have no camera yet`;
+  return {
+    places: places.slice(0, MUST_SEE_MOST).map(row),
+    hint: `Each elevator lobby, ramp and way in gets a camera, and often each stair too: ${none}. The first is ${first.name}, at ${first.at.xIn},${first.at.yIn}. Put ${camera} at each with plot device add --at. Corridors, open decks and big rooms take more: measure each with --area. A hint only.`,
+  };
+}
+
 /** Said when a gap's dome stands on a new pole and the plan has no traced Wall or named area to put it on. */
 const OUTLINE_WORDS = " To put a dome on a building or lot instead, outline it with plot sheet area add --name.";
 
@@ -163,7 +185,7 @@ export const CAMERA_COVERAGE_COMMANDS: Command[] = [
   {
     name: "camera coverage",
     usage: 'plot camera coverage <job> <sheet> [--area "x,y x,y" | "x,y x,y x,y ..." | "<room or area name>" | plan] [--level detect|observe|recognize|identify] [--model CH63-E [--height 25]]',
-    summary: "How much floor each camera on a scaled plan sees: its maker's field of view, aimed as you set it, out to where its picture still holds the level's pixels (Detect 25, Observe 62, Recognize 125, Identify 250 a meter, IEC 62676-4), stopped at traced Walls. --level picks the level for every camera; with none each keeps its own. --area, two corners or an outline in Viewport inches, or the name of a room, area or Sheet area on the plan, adds the share of that area the cameras see at each level, the spot farthest from any view, how many of each camera kind on the job it takes, a dome and a multisensor from the library when the job has none, spots for multisensors on poles over the parts nobody sees, and a spot for each gap's dome with its aim (a traced Wall, a named room or area such as a building or lot, a building or parking lot the plan's own words name, a light pole the plan marks \"LP\" for a dome, else a new pole at the gap's edge). At Detect it weighs the overlap: what the views add up to over the area, against the 2.4 times an open site laid out with overlap reaches, with spots for the cameras that reach it, fewest new poles first, a set of domes that needs no new pole when it sees about as much, and nextSpots past the count that need no new pole. With no --level an area is measured at Detect when every camera there is an outdoor model (an open outdoor area), else at Observe. With no --area it offers the site's edge when the plan's CAD layers draw a closed property line, parcel line, limit of work or fence round every camera, or lots on one lot line layer that touch and together close round every camera (areaFromPlan; --area plan measures it), else says in one line what to trace (areaToTrace). --model, with --height in feet, adds a camera you have not placed yet. A hint only: it writes nothing and never fails a check.",
+    summary: "How much floor each camera on a scaled plan sees: its maker's field of view, aimed as you set it, out to where its picture still holds the level's pixels (Detect 25, Observe 62, Recognize 125, Identify 250 a meter, IEC 62676-4), stopped at traced Walls. --level picks the level for every camera; with none each keeps its own. --area, two corners or an outline in Viewport inches, or the name of a room, area or Sheet area on the plan, adds the share of that area the cameras see at each level, the spot farthest from any view, how many of each camera kind on the job it takes, a dome and a multisensor from the library when the job has none, spots for multisensors on poles over the parts nobody sees, and a spot for each gap's dome with its aim (a traced Wall, a named room or area such as a building or lot, a building or parking lot the plan's own words name, a light pole the plan marks \"LP\" for a dome, else a new pole at the gap's edge). At Detect it weighs the overlap: what the views add up to over the area, against the 2.4 times an open site laid out with overlap reaches, with spots for the cameras that reach it, fewest new poles first, a set of domes that needs no new pole when it sees about as much, and nextSpots past the count that need no new pole. With no --level an area is measured at Detect when every camera there is an outdoor model (an open outdoor area), else at Observe. With no --area it offers the site's edge when the plan's CAD layers draw a closed property line, parcel line, limit of work or fence round every camera, or lots on one lot line layer that touch and together close round every camera (areaFromPlan; --area plan measures it), else says in one line what to trace (areaToTrace). Indoors and in a garage (not every camera an outdoor model), with no --area it lists under mustSee each stair, elevator lobby, ramp, turnstile and way in (a room or area you named, or on a scaled plan the plan's own words) that no camera stands in, names in its Location or sees, with a dome to put there. --model, with --height in feet, adds a camera you have not placed yet. A hint only: it writes nothing and never fails a check.",
     run: async (ctx, args) => {
       const doc = read(ctx, args, (one) => one);
       const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
@@ -196,7 +218,9 @@ export const CAMERA_COVERAGE_COMMANDS: Command[] = [
           // A site's edge matters on an open outdoor site: every camera an outdoor model, as the area's Detect level reads it.
           const outdoor = spots.length > 0 && defaultLevel(spots.map((one) => one.product)).level === "detect";
           const offer = apexes.length && outdoor ? (found ? { areaFromPlan: boundaryRow(found, job, number, paperInPerFt(sheet)) } : { areaToTrace: traceWords(edge, apart) }) : {};
-          return { sheet: number, ...(picked ? { level: purposeOf(picked).label } : {}), cameras: spots.map(row), ...(view ? { model: view } : {}), ...(spots.length ? {} : { note: "No camera here with a lens Plot knows, or the plan has no scale." }), ...offer };
+          // Indoors and in a garage, the places every camera set covers: each stair, elevator lobby and way in (camera-must-see.ts).
+          const must = outdoor ? null : mustSeeRow(host, sheet, spots, placeWords);
+          return { sheet: number, ...(picked ? { level: purposeOf(picked).label } : {}), cameras: spots.map(row), ...(view ? { model: view } : {}), ...(spots.length ? {} : { note: "No camera here with a lens Plot knows, or the plan has no scale." }), ...offer, ...(must ? { mustSee: must } : {}) };
         }
         let picked2: { ring: Ring; name?: string };
         let areaCheck: string | null = null;

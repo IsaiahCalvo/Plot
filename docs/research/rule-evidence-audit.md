@@ -1520,3 +1520,21 @@ one export (`plot labor`), easy to change or drop.
 | When a camera needs a lift | EDC's Copper Calculator: "hands at 24'"; a ladder reaches about 16 ft; MTA puts a lift on every garage camera | 16 ft up or more, or on a pole |
 | VMS set-up on a big job | CORP PRICE: 8 h a job (27 cameras on Drinq Linq). MTA: 20 days for five men (servers, integration, testing, training) | 8 h for each 32 cameras |
 | A pendant camera indoors | EDC's pendant caps all sit on outdoor rows; no EDC job prices an indoor pendant | The outdoor hours |
+
+### Fixes 91 (blind test 6: camera models, mounts, head end)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| The BOM buys the Block's camera | **Changed: a camera Block on another camera's Typical buys the Block's model**; a typed Model wins, and an end-of-sale Block on its replacement's Typical keeps the replacement | Job 01 bug 3: a WV-S8544L Block on R10 and R11 bought the WV-S8543. test/kal612-f91-cameras.test.ts |
+| Axis cameras | **Added: library Typicals N50, N51, N52, N53, N54, P20, Q20, O5** on the closest Schneider details, devices swapped; no Block in a new job (test/device.test.ts pins that list), so `block find` gives the `block add` line by exact model | Job 02 SEC-N01/N02, job 03 camera schedule p32 to p36, job 04 camera schedule p65, job 01 SE-000; Axis datasheets (docs/reference/products/axis.md) |
+| Industrial switch in an outdoor box | **Added: IE-4000 (8 PoE+ ports a switch)**; 16 drops buy two | Job 01 drawings PDF p12 and p13; Cisco c78-733058. Job 01 replay: 17 IE-4000 to 19 (IDF 2 and IDF 3 hold more than 8 cameras) |
+| Genetec licenses | **Added: one GSC-Om-E base and one GSC-Om-E-1C a camera** on a Streamvault or Genetec job; a typed GSC-Om line stands | Job 01 estimate VSS lines 1, 4 and 5 |
+| Indoor camera spots | **Added: `camera coverage` mustSee**, each stair, elevator lobby, ramp, turnstile and way in with no camera, off outlined rooms or a scaled plan's words | Job 01 EDC p2, p5 to p9; job 02 SEC-N01/N02; job 03 p32 to p36; job 04 p65 |
+
+### Owner's calls (fixes 91)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| P3245-LV recessed mount | Axis's datasheet names the TP3201; Schneider's Galaxy core and shell N1 keys a TP3202 for the same camera | TP3201, the maker's own sheet |
+| A camera at every stair | EDC's garage covers each stair (job 01). Schneider's 550 Madison covers stairs on some floors only (job 04 p65: Stair C and D on the 1st, Stair A on the pit level, the stair halls on the 8th); Galaxy's office floors have none (job 03 p32 to p36) | List every stair with no camera, and say "often" in the hint |
+| How many cameras an open garage deck takes | EDC puts 8 360s on each of levels 2 to 6 (job 01 p5 to p9), but the plans have no scale or text to size a deck by | Left open: outline the deck and use `camera coverage --area` |
