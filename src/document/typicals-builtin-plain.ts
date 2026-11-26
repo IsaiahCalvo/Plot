@@ -1,0 +1,105 @@
+import { cableTypeIdFor } from "./cable-types.ts";
+import type { CableSpec } from "./device-links.ts";
+import { DOOR_2N_VERSO, INTERCOM_2N_MASTER } from "./typical-gen/presets/door-2n.ts";
+import { DOOR_LOCK_ONLY, DOOR_OPERATOR_LOCK_BY_OTHERS, DOOR_READER_ONLY } from "./typical-gen/presets/door-plain-mercury.ts";
+import { DOOR_MAGLOCK_OPERATOR, DOOR_PAIR_MULTIPOINT, DOOR_PAIR_TWO_LOCKS } from "./typical-gen/presets/door-pair-mercury.ts";
+import { ELEVATOR_FLOOR_RELAYS } from "./typical-gen/presets/reader-elevator-relay.ts";
+import { TURNSTILE } from "./typical-gen/presets/turnstile.ts";
+import type { TypicalSpec } from "./typical-gen/types.ts";
+import { networkTypical } from "./typicals-builtin-network.ts";
+import type { Typical, TypicalPart } from "./typicals.ts";
+
+/**
+ * Door, entry and intercom Typicals for dry-relay panels (Mercury, Lenel, AMAG) from blind test set 6 (KAL-612 fixes
+ * 89): the turnstile lane, elevator floor relays, plain doors built by hand from wiring files, and the 2N IP line.
+ * Sources are on each wiring preset.
+ */
+
+type Row = Omit<TypicalPart, "key">;
+const row = (description: string, maker = "", partNumber = "", extra: Partial<TypicalPart> = {}): Row => ({ description, maker, partNumber, byOthers: false, ...extra });
+const others = (description: string, extra: Partial<TypicalPart> = {}): Row => row(description, "", "", { byOthers: true, ...extra });
+const cables = (...codes: string[]): CableSpec => ({ kind: "list", items: codes.map((code) => ({ cableTypeId: cableTypeIdFor(code), count: 1 })) });
+const counted = (...items: [string, number][]): CableSpec => ({ kind: "list", items: items.map(([code, count]) => ({ cableTypeId: cableTypeIdFor(code), count })) });
+
+function door(family: string, number: number, subtitle: string, rows: Row[], wiring: TypicalSpec, cable: CableSpec, labelRule = "CR-D-xx-yy"): Typical {
+  const [ingress, egress, fireAlarm] = (wiring.notes?.paragraphs ?? []).map((p) => p.replace(/^[^:]+:\s*/, ""));
+  const id = `lib-door-${family.toLowerCase()}${number}`;
+  return {
+    id,
+    kind: "door",
+    family,
+    number,
+    title: "Layout and Wiring",
+    subtitle,
+    drawing: { kind: "generated", generator: "typical-gen", spec: null },
+    parts: rows.map((one, index) => ({ key: index + 1, ...one })),
+    operation: { ingress: ingress ?? "", egress: egress ?? "", fireAlarm: fireAlarm ?? "" },
+    notes: ["Cable Label: xx-Floor Number, yy-Device Number.", ...(wiring.notes?.paragraphs.slice(3) ?? [])],
+    defaultCable: cable,
+    cableLabelRule: labelRule,
+    pinned: false,
+    library: { id, version: 1 },
+    wiring,
+  };
+}
+
+const CONTACT = row("Door Contact", "GRI", "4460A");
+const READER = row("Card Reader, OSDP");
+const MORTISE = others("Electrified Mortise Lock with REX Switch");
+const HINGE = others("Electrified Power Transfer Hinge");
+const BOX = others("Junction Box");
+const OPERATOR_ROWS = [others("Automatic Door Operator"), others("Push to Open Button, Entry and Exit", { qty: 2 })];
+
+// A46 has no reader, whose "+24 VDC" says the door's voltage on A1: the lock row says it (Schlage L9000 electrified
+// mortise locks take 12 or 24 VDC, field selectable; 550 Madison A3 p.56: "To Lock Power Supply", fail safe on a fire alarm).
+const MORTISE_SUPPLY = others("Electrified Mortise Lock with REX Switch, 12/24 VDC, fail-safe");
+export const BUILTIN_A46 = door("A", 46, "Locked Door, No Reader, Electrified Lock with REX Switch, Door Contact, Fire Alarm Release", [CONTACT, MORTISE_SUPPLY, HINGE, BOX], DOOR_LOCK_ONLY, cables("L2", "L3", "L4"), "DC-D-xx-yy");
+export const BUILTIN_A47 = door("A", 47, "Card Reader and Door Contact, No Lock (Monitor Only)", [CONTACT, READER, BOX], DOOR_READER_ONLY, cables("L1", "L3"));
+export const BUILTIN_A48 = door("A", 48, "Card Reader Door, Automatic Door Operator and Push to Open Buttons, Lock by Others", [CONTACT, READER, MORTISE, HINGE, BOX, ...OPERATOR_ROWS], DOOR_OPERATOR_LOCK_BY_OTHERS, counted(["L", 1], ["D1", 3]));
+export const BUILTIN_A49 = door("A", 49, "Card Reader Door, 2N IP Verso Door Station Released through a Panel Input, Electric Strike, REX Motion Sensor", [
+  CONTACT,
+  row("Multi-Technology Mullion Card Reader", "Schlage", "MT11"),
+  row("Request-to-exit Motion Sensor", "Bosch", "DS160"),
+  row("Electric Strike, fail secure, recessed (allowance)", "HES", "1006-630"),
+  row("IP Video Intercom Door Station, 1 Module, Surface Frame", "2N", "IP Verso"),
+  BOX,
+], DOOR_2N_VERSO, cables("L", "A1", "E1"));
+
+export const BUILTIN_B9 = door("B", 9, "Pair of Doors, Card Reader, Electrified Lock with REX Switch on Each Leaf, Two Door Contacts", [
+  { ...CONTACT, perLeaf: true }, READER, { ...MORTISE, perLeaf: true }, { ...HINGE, perLeaf: true }, BOX,
+], DOOR_PAIR_TWO_LOCKS, counted(["L", 1], ["L4", 1]));
+export const BUILTIN_B10 = door("B", 10, "Pair of Doors, Card Reader, Multipoint Lock with REX Switch, Two Door Contacts", [
+  { ...CONTACT, qty: 2 }, READER, others("Multipoint Lock with REX Switch"), HINGE, BOX,
+], DOOR_PAIR_MULTIPOINT, cables("L"));
+export const BUILTIN_B11 = door("B", 11, "Card Reader Door, Maglock on the Lock Power Supply, Automatic Door Operator and Push to Open Buttons", [
+  CONTACT, READER, others("Magnetic Lock, fail-safe"), row("Request-to-exit Motion Sensor", "Bosch", "DS160"),
+  row("Request-to-exit Push Button, Pneumatic Time Delay, Form Z", "Alarm Controls", "TS-14"), BOX, ...OPERATOR_ROWS,
+], DOOR_MAGLOCK_OPERATOR, counted(["L", 1], ["D1", 3]));
+
+/** G1: the relay board is a Typical part only, so the BOM buys it per cab; the panel's own board list does not take it yet. */
+export const BUILTIN_G1 = door("G", 1, "Elevator Cab Card Reader, Floor Enable Relays on a Relay Output Board", [
+  row("Card Reader, OSDP, in the elevator cab's car station"),
+  BOX,
+  row("Output Control Module, 16 Relays, one relay per floor on access (the panel family's own board)", "Mercury", "MR16OUT"),
+  others("Elevator Interface Panel and Traveling Cable (by elevator contractor)"),
+], ELEVATOR_FLOOR_RELAYS, cables("L1", "E1"), "CR-EL-xx-yy");
+
+/**
+ * T1's cables each take their own tag letters, so the five lanes' six cables never share a tag: 550 Madison prints
+ * TS-PEDX-IN, TS-PEDX-OUT, TS-PEDX-IN-VALID, TS-PEDX-OUT-VALID, FACP and TS-PED1-IN-Alarm (SEC-T04, p.76), the same on
+ * every lane, which `plot check` fails (five cables share one tag). The preset keeps Madison's words for its scene test.
+ */
+const LANE_LABELS: Readonly<Record<string, string>> = { L1: "TSN-xx-yy", L1X: "TSX-xx-yy", VI: "TSNV-xx-yy", VO: "TSXV-xx-yy", FA: "TSFA-xx-yy", D1: "TSAL-xx-yy" };
+const LANE: TypicalSpec = { ...TURNSTILE, cables: TURNSTILE.cables.map((one) => ({ ...one, label: LANE_LABELS[one.id] ?? one.label })) };
+
+/** T1: one turnstile lane, a reader each way, the lane's control I/O on the panel (550 Madison SEC-T01 to T05). */
+export const BUILTIN_T1 = door("T", 1, "Turnstile Lane, Entry and Exit Card Readers, Lane Control to the Panel", [
+  row("Card Reader, OSDP, Entry", "", "", { qty: 1 }),
+  row("Card Reader, OSDP, Exit", "", "", { qty: 1 }),
+  others("Turnstile Pedestals and Lane Controller (by turnstile maker)"),
+  BOX,
+], LANE, counted(["L1", 2], ["E1", 2], ["E2", 1], ["D1", 1]), "TS-xx-yy");
+
+export const BUILTIN_K2: Typical = { ...networkTypical(INTERCOM_2N_MASTER), id: "lib-intercom-k2", kind: "intercom", subtitle: "2N Indoor Touch 2.0 Master Station, Desk Stand, PoE", library: { id: "lib-intercom-k2", version: 1 } };
+
+export const BUILTIN_PLAIN_DOORS: readonly Typical[] = [BUILTIN_A46, BUILTIN_A47, BUILTIN_A48, BUILTIN_A49, BUILTIN_B9, BUILTIN_B10, BUILTIN_B11, BUILTIN_G1, BUILTIN_T1];

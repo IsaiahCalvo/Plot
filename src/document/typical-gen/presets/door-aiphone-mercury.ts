@@ -47,7 +47,7 @@ export const DOOR_AIPHONE_IX_DV_MERCURY: TypicalSpec = {
       "Ingress: Tap a valid card on the reader. Or a visitor calls from the door station, staff answer at the master station and press its door release: the station's output 1 closes a supervised input on the panel, and the panel switches the lock power supply, which releases the strike. An unanswered call leaves the door locked.",
       "Egress: Free egress at all times by mechanical hardware. The REX motion sensor shunts the door contact.",
       "Fire Alarm Condition: The fail-secure strike stays locked from the entry side. You can still exit freely.",
-      "Program the station's output 1 for door release (Aiphone IX Support Tool), and the panel input to unlock this door (MonitorCast).",
+      "Program the station's output 1 for door release (Aiphone IX Support Tool), and the panel input to unlock this door in the access control software.",
       "E1: Red NO1, Black COM1, to a supervised input on the panel's reader board, with its end-of-line resistors at the station. The station's contact is dry, 24 V at 1 A, and never carries lock power.",
       "Door Station: Aiphone IX-DV on PoE (A1, 802.3af Class 0, 5.28 W), 4-1/2 x 8-1/16 x 2-1/16 in. Keep the call button within ADA reach.",
     ],
