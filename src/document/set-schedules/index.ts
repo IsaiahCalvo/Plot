@@ -2,7 +2,7 @@ import { withOldTags } from "./old-tags.ts";
 import { withBuildings } from "./building-column.ts";
 import type { Device } from "../device.ts";
 import { accessDoors, accessSchedule } from "./access.ts";
-import { avDevices, avSchedule } from "./av.ts";
+import { avRowDevices, avSchedule } from "./av.ts";
 import { bomDevices, bomSchedule } from "./bom.ts";
 import { cableRunsOf, cableSchedule } from "./cable.ts";
 import { cameraDevices, cameraSchedule } from "./camera.ts";
@@ -311,7 +311,7 @@ function devicesOf(host: SetScheduleHost, kind: SetScheduleKind): Device[] {
       return host.devices.filter((device) => ids.has(device.id));
     }
     case "av":
-      return avDevices(host);
+      return avRowDevices(host);
     case "bom":
       return bomDevices(host);
     case "clocks":

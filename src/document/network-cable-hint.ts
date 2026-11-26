@@ -1,4 +1,5 @@
 import { isUnboughtCable } from "./cable-types.ts";
+import { cliWord } from "./cli-word.ts";
 import { closetNetworkBy } from "./closet-network.ts";
 import { isEthernet } from "./max-run.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
@@ -54,6 +55,6 @@ export function networkCableHint(host: NotesHost, job = "<job>"): NetworkCableHi
   const codes = [...runs.keys()].sort();
   const count = [...runs.values()].reduce((sum, n) => sum + n, 0);
   const list = codes.length > 1 ? `${codes.slice(0, -1).join(", ")} and ${codes.at(-1)}` : codes[0]!;
-  const hint = `Your notes say network cable is by others, but the Bill of Materials buys ${count} data cable run${count === 1 ? "" : "s"} on ${list}. If the owner's network contractor pulls them, mark ${codes.length === 1 ? "it" : "each"} by others: ${codes.map((code) => `plot cable edit ${job} ${code} --by others`).join(", then ")}. The Cable Schedule keeps the runs, marked by others.`;
+  const hint = `Your notes say network cable is by others, but the Bill of Materials buys ${count} data cable run${count === 1 ? "" : "s"} on ${list}. If the owner's network contractor pulls them, mark ${codes.length === 1 ? "it" : "each"} by others: ${codes.map((code) => `plot cable edit ${job === "<job>" ? job : cliWord(job)} ${code} --by others`).join(", then ")}. The Cable Schedule keeps the runs, marked by others.`;
   return { codes, runs: count, hint };
 }

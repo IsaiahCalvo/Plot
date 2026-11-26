@@ -13,6 +13,7 @@ import type { PanelFamily } from "./panel-layout/catalog.ts";
 import { inSeparateStructure } from "./outdoor-gap.ts";
 import { sitesSeparate } from "./site-split.ts";
 import { deviceSite } from "./closet-homes.ts";
+import { cliWord } from "./cli-word.ts";
 import { deviceTypical } from "./view-cone-resolve.ts";
 
 /**
@@ -437,7 +438,7 @@ function closetsWithNoPanel(doc: PlotDocument, placed: readonly PlannedGateway[]
   for (const one of placed) if (one.closet && !one.panel) bare.set(one.closet, [...(bare.get(one.closet) ?? []), one]);
   return [...bare].map(([closet, list]) => {
     const locks = list.reduce((sum, one) => sum + one.locks.length, 0);
-    return `${closet} is the nearest closet to ${count(list.length, "gateway")} (${count(locks, "lock")}) and has no panel. Put an ACP in ${closet} (plot device add <job> --block ACP --sheet ${list[0]!.sheet} --location ${closet} ...), so its gateways run a short bus from there. EDC puts a controller in each closet that serves locks (East Rockaway: five AC12s in five closets).`;
+    return `${closet} is the nearest closet to ${count(list.length, "gateway")} (${count(locks, "lock")}) and has no panel. Put an ACP in ${closet} (plot device add <job> --block ACP --sheet ${list[0]!.sheet} --location ${cliWord(closet)} ...), so its gateways run a short bus from there. EDC puts a controller in each closet that serves locks (East Rockaway: five AC12s in five closets).`;
   });
 }
 

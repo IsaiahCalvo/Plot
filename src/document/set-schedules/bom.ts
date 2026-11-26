@@ -31,7 +31,7 @@ import { batteryBoxes, type PanelBuild } from "../panel-layout/build.ts";
 import { BATTERY_12AH, BATTERY_7AH, IPRO_BT1212, type Product } from "../panel-layout/catalog.ts";
 import { closetsOf, equipmentOf } from "../links/types.ts";
 import { homeClosetOf, type HomeClosetDoc } from "../links/closets.ts";
-import { closetSwitchByOthers, type NetworkHost } from "../closet-network.ts";
+import { closetSettingOf, closetSwitchByOthers, type NetworkHost } from "../closet-network.ts";
 import { wallFieldPlan } from "../wall-fields/columns.ts";
 import type { WallFieldHost } from "../wall-fields/closets.ts";
 import { PAGING_PRODUCTS } from "../systems/paging-products.ts";
@@ -339,9 +339,17 @@ function typedModel(device: Device): string {
   return deviceField(device, "model").trim();
 }
 
+/**
+ * Makers a typed Model may lead with though no Typical row in the job names them. Plot's A1 and the library's A5 draw
+ * their reader as a bare "Card Reader" row with no maker, so 56 doors typed "HID Signo 40" printed Manufacturer TBD
+ * (blind test set 6 job 02, rounds 2 and 3). HID makes the Signo readers: HID Signo Reader Install Guide PLT-03704
+ * Rev. A.4 (docs/reference/typicals/component-primer.md), the reader Plot's own A2 wiring is drawn from.
+ */
+const CATALOG_MAKERS: readonly string[] = ["HID"];
+
 /** Every maker the job's Typicals name, longest first, to read a typed "Ubiquiti NS-5AC" as maker and part. */
 function jobMakers(host: SetScheduleHost, devices: readonly Device[]): string[] {
-  const makers = new Set<string>();
+  const makers = new Set<string>(CATALOG_MAKERS);
   for (const device of devices) for (const part of typicalOf(host, device)?.parts ?? []) if (part.maker.trim()) makers.add(part.maker.trim());
   return [...makers].sort((a, b) => b.length - a.length);
 }
@@ -1728,7 +1736,13 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
       // drew for it are the owner's too and nothing EDC buys (Beaufort, hub job 111 gap 3; New Hanover, job 107 gap 5).
       // With no rack either (rack none), the CAT6 lands on the owner's own patch panel: Plot's drawn one is not bought
       // (South River trailer, hub job 116 gap 4; Norwood, job 113 gap 5).
-      const ownersCloset = g.closet.setting.network === "others" && (box.byOthers || g.closet.setting.rack === "none");
+      // A closet he typed onto the owner's network (`closet wall --network others`) buys no patch panel or cable manager
+      // either, as fixes 96 leaves its rack off the wall layout (KAL-612 fixes 101, blind test set 6 job 04 bug 6): the
+      // CAT6 lands on the owner's panels. Schneider, 550 Madison submittal p.27 (Meet Me Room rack: servers, KVM, "PDU (By
+      // Others)", no patch panel) and pp.17 to 20 (cameras run to the "Network Switch"); Project Galaxy Package 1 SEC-G01
+      // and SEC-G02 (no patch panel). A rack size he picked keeps its panels: that rack is EDC's.
+      const typedOwners = closetSettingOf(host as unknown as NetworkHost, g.closet.key)?.network === "others" && ["auto", "none", "existing"].includes(g.closet.setting.rack ?? "auto");
+      const ownersCloset = g.closet.setting.network === "others" && (box.byOthers || g.closet.setting.rack === "none" || typedOwners);
       if (!box.added && ownersCloset && OWNERS_NETWORK_GEAR.has(box.kind)) continue;
       laidOut.add(g.closet.key);
       // The owner's switch Plot sized for the closet names no model nobody gave: "CX 6100 48G (by others), JL675A" read
