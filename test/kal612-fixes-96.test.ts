@@ -7,6 +7,7 @@ import { parsePlot, type PlotDocument } from "../src/document/model.ts";
 import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { networkCableHint } from "../src/document/network-cable-hint.ts";
 import { fiberChainHint } from "../src/document/riser/fiber-chain-hint.ts";
+import { wallFieldPlan, wallFieldSet } from "../src/document/wall-fields/columns.ts";
 
 /**
  * KAL-612 fixes 96 (blind test set 6, round 2): by others and cable.
@@ -117,5 +118,32 @@ describe("a fiber chain closet to closet (job 01 gap 5)", { timeout: 180_000 }, 
     expect((await ok("riser", "show", "C")).fiberChain).toBeUndefined();
     await stack("T", 3);
     expect(fiberChainHint(doc("T") as never)).toBeNull();
+  });
+});
+
+describe("a closet he marked on the owner's network draws no network gear (job 02 gap 7)", { timeout: 180_000 }, () => {
+  async function closet(job: string): Promise<void> {
+    await ok("job", "new", job, "--name", job);
+    await ok("sheet", "plan", job, "B01", "--file", PLAN);
+    await ok("closet", "add", job, "--floor", "1", "--name", "MDF", "--room", "120");
+    await ok("closet", "spot", job, "MDF", "--sheet", "B01", "--at", "17.9,7.1");
+    await ok("gear", "add", job, "MDF", "AL600");
+    for (const x of [6, 8, 10, 12, 14, 16]) await ok("device", "add", job, "--block", "C", "--sheet", "B01", "--at", `${x},10`);
+    await ok("cable", "edit", job, "A1", "--by", "others");
+    await ok("gear", "set", job, "MDF", "NVR-1", "--by", "others");
+  }
+  const entries = (job: string) => wallFieldPlan(doc(job) as never).entries.map((e) => `${e.kind} ${e.title}`);
+
+  it("keeps the rack page for Plot's default, and leaves it off once he types --network others", async () => {
+    await closet("W");
+    expect(entries("W")).toEqual(["wall Wall Layout MDF (120)", "rack Rack Elevation MDF (120)"]);
+    await ok("closet", "wall", "W", "MDF", "--network", "others");
+    expect(entries("W")).toEqual(["wall Wall Layout MDF (120)"]);
+    const words = JSON.stringify(wallFieldSet(doc("W") as never).columns.map((c) => c.column));
+    expect(words).toContain("AL600");
+    expect(words).not.toMatch(/Wall Rack|Patch Panel|PoE Switch|SMX2000/);
+    // Plot's choice back: the rack page returns.
+    await ok("closet", "wall", "W", "MDF", "--plot", "network");
+    expect(entries("W")).toEqual(["wall Wall Layout MDF (120)", "rack Rack Elevation MDF (120)"]);
   });
 });

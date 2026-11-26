@@ -11,6 +11,7 @@ import { wallPrims, sizeText } from "./draw-wall.ts";
 import { rackPrims } from "./draw-rack.ts";
 import { enclosureGear } from "./enclosure-gear.ts";
 import { printedGear } from "./shelf-ups.ts";
+import { drawnClosetGear } from "./owners-network-drawn.ts";
 import type { SetScheduleHost } from "../set-schedules/table.ts";
 import { enclosurePrims } from "./draw-enclosure.ts";
 import { amps, closetUps, currentRows, injectorPowerRows, injectorsOnUps, keyLine, keyList, table, tagRanges, terminationRows, type Block } from "./draw-tables.ts";
@@ -521,8 +522,10 @@ function wallFieldPlanOf(host: WallFieldHost): { gear: ClosetGear[]; entries: Wa
       entries.push({ id: `${c.key}:existing`, kind: "existing", title: `Owner's Rack ${c.name}, Existing Conditions`, gear: g });
       continue;
     }
-    if (g.wall.length > 0 || !g.rack) entries.push({ id: `${c.key}:wall`, kind: "wall", title: `Wall Layout ${c.name}`, gear: g });
-    if (g.rack) entries.push({ id: `${c.key}:rack`, kind: "rack", title: `Rack Elevation ${c.name}`, gear: g });
+    // On the owner's network the wall shows only what the contractor hangs (owners-network-drawn.ts): no rack page.
+    const drawn = drawnClosetGear(host, g);
+    if (drawn.wall.length > 0 || !drawn.rack) entries.push({ id: `${c.key}:wall`, kind: "wall", title: `Wall Layout ${c.name}`, gear: g });
+    if (drawn.rack) entries.push({ id: `${c.key}:rack`, kind: "rack", title: `Rack Elevation ${c.name}`, gear: g });
   }
   return { gear, entries };
 }
@@ -534,9 +537,9 @@ function drawingKeys(items: readonly GearItem[]): Map<string, number> {
   return keys;
 }
 
-function columnKeys(e: WallEntry): Map<string, number> {
+function columnKeys(e: WallEntry, host?: WallFieldHost): Map<string, number> {
   const g = e.gear;
-  if (e.kind === "wall") return drawingKeys(g.wall);
+  if (e.kind === "wall") return drawingKeys((host ? drawnClosetGear(host, g) : g).wall);
   if (e.kind === "rack") return drawingKeys(g.rack ? [g.rack.frame, ...g.rack.items] : []);
   return drawingKeys([...inEnclosure(g.wall), ...(g.rack?.items ?? [])]);
 }
@@ -567,9 +570,9 @@ function buildSet(host: WallFieldHost): WallFieldSet {
   const { gear, entries } = wallFieldPlan(host);
   const columns = entries.map((e) => {
     const draw = (): Drawn => {
-      const keys = columnKeys(e);
+      const keys = columnKeys(e, host);
       // The shelf UPS prints the part the Bill of Materials buys (shelf-ups.ts).
-      const g = printedGear(host as unknown as SetScheduleHost, e.gear);
+      const g = printedGear(host as unknown as SetScheduleHost, e.kind === "wall" ? drawnClosetGear(host, e.gear) : e.gear);
       return e.kind === "enclosure" ? enclosureColumn(g, keys) : e.kind === "existing" ? existingColumn(g, keys, e.photo) : e.kind === "wall" ? wallColumn(g, keys) : rackColumn(g, keys) ?? { prims: [], beside: () => null };
     };
     return column(e.id, e.gear.closet, e.kind, e.title, draw);
