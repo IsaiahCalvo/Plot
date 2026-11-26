@@ -357,6 +357,8 @@ export const LSP_FPO150: Supply = {
 export const ALTRONIX_TROVE: Enclosure = {
   maker: "Altronix", description: "Enclosure with Mercury Backplate", model: "Trove2M2", h: 27.25, w: 21.5, d: 6.5, slots: 3, doorSlots: 6, inputWords: "From DPS1",
 };
+/** The Trove2M2 on a Lenel panel: the same box and TM2 backplate, which Altronix sells for Mercury and LenelS2 boards alike. */
+export const LENEL_TROVE: Enclosure = { ...ALTRONIX_TROVE, description: "Enclosure with LenelS2 Backplate" };
 /**
  * Trove1 kit for a small Mercury panel with no wired locks (Manchester HS, gap 5: EDC's calculator buys one
  * MC-T1MK1F4SMC and one 12 V 6 Ah battery). Altronix T1MK1F4 page (altronix.com, read 2026-11-03): Trove1

@@ -1556,6 +1556,27 @@ one export (`plot labor`), easy to change or drop.
 | Conduit fill inside a building | EDC job 01 runs up to 8 CAT6 in 1" RGS (over NEC 40% fill); NEC Chapter 9 asks 1-1/4" EMT for 8 | NEC fill (1-1/4" for 8), so the size never fails inspection |
 | Cellar tags | Galaxy's sheets name levels C1 and C2 (tags like 310-B02-C01); Plot prints P1 and P2 | `--floor C2` is taken as P2; tags still print P2 until the owner says cellar letters should print |
 
+## Fixes 94 (KAL-612 set 6 round 2, access control panels)
+
+| Rule | Change | Evidence |
+| --- | --- | --- |
+| Plain door Typicals on an AMAG panel | **Changed: A1, A46 to B11, G1 and T1 on an AMAG panel are one system (no Two systems)** | 550 Madison SEC-J01 to J05 (p. 43 to 47): each M2150 board takes L1 to the card reader, L2 to the REX, L3 to the door contact and E1 to the lock power supply, the plain doors' cables |
+| AMAG contact-only doors | **Changed: they land on AC8/4 inputs (8 each), then AC24/4 inputs (24 each), not door ports.** One AC8/4 rides an 8DBC, 8DC or 2DBC, two a 4DBC or 4DC; an AC24/4 takes a slot, so a CAB3A with two boards becomes a CAB4A | 550 Madison SEC-I01 p. 28: DC-SC2-01, -02, -04 (type C1) on "M2150-AC8/4 Board 1" Inputs 1 to 3; SEC-J01 to J05 "INSTALL (FIRST/SECOND) OPTIONAL I/O MODULE"; SEC-G02 p. 23 "M2150-8DBC, M2150-4DC, (2) M2150-AC8/4"; AMAG US datasheet Feb 2026 p. 5 |
+| A plug-in module in the cabinet count | **Changed: an AC8/4 (or OC4/8) takes no slot** | 550 Madison SEC-G01 p. 22: ACP-SC2-01 is an 8DBC and an AC8/4 in an MN-CAB3A (one slot) |
+| AMAG cabinet by hand | **Added: `panel set --enclosure` takes MN-CAB3A, MN-CAB4A, MN-CAB5**, each with its own supply and transformer | AMAG datasheet p. 6; 550 Madison SEC-G01 to G04 hang all three |
+| A subpanel's make | **Changed: a subpanel enclosure with a blank Model (or a maker word alone) takes its controller's family; under a Lenel controller, LNL-1320s** | Set 6 job 02 bug 2; LNL-1320-S3 data sheet (runs on LenelS2 controllers); Galaxy SEC-H01 to H04 hang only LNL boards |
+| A Lenel panel's enclosure key | **Changed: "Enclosure with LenelS2 Backplate" for the Trove2M2** | Altronix "Trove Mercury/LenelS2 Installation Guide", Rev. TMERC101817: one TM2 backplate for both |
+| Subpanels on the BOM Blocks row | **Changed: the words call them subpanels and name their controller; part and qty stay the first board** (rebuild-gaps-162 pins the part) | Set 6 job 02 bug 4 |
+| A new ACP with a maker word alone | **Changed: it joins its closet's controller as a blank Model does; a controller's name keeps its own.** The board check says to leave the Model blank | Set 6 job 03 bug 3 |
+| Doors in a closet with a subpanel | **Changed: the controller's enclosure fills first; its subpanels take the doors past eight boards, doors named to the controller too** | Set 6 job 02 bug 3 (27 named doors stayed, 11 moved by hand); job 03 bug 3 (the lead kept 6 of 17); Galaxy SEC-H01, H02: eight LNL-1320 a box on one controller |
+
+### Owner's calls (fixes 94)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Lock supplies in a 16-door enclosure | Galaxy (job 02 SEC-G01/G02, job 03 p. 16 to 23): one LifeSafety FPO250 (16 outputs, two M8) and one FPO150 a box. 550 Madison: an Altronix Maximal33D (16 outputs) in its big closets (SEC-G02, G04), an AL600ULACM (8) in small ones. Plot hangs two AL600ULACM (8 outputs each) for 16 locks, which kal612-fixes-88.test.ts pins | Left as is: a 16-output lock supply per enclosure needs the owner's OK to change that test |
+| An AMAG subpanel | M2150 boards each need a database controller in the box (550 Madison: every ACP has its own DBC or DBU) | A Panel field naming another ACP on an AMAG panel says No subpanels and builds its own controller, as before |
+
 ### Fixes 86 (blind test 5 round 8: Red Bank Marine Park cameras; set 1 Bellmawr cameras)
 
 | Rule | Plot now | Evidence |

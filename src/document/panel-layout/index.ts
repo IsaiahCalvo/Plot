@@ -122,6 +122,17 @@ function boardFamily(family: string): string {
   return family === "ipro" ? "mercury" : family;
 }
 
+/**
+ * A door's Typical fits the panel's boards. The plain door Typicals (A1, A46 to B11, G1, T1) name no maker, so
+ * familyOfDoors calls them Mercury, yet they are dry-relay doors: Schneider's 550 Madison AMAG set lands the same
+ * cables on its M2150 boards (SEC-J01 to J05, p. 43 to 47: L1 to the card reader, L2 to the request-to-exit, L3 to
+ * the door contact, E1 to the lock power supply), and terminals.ts prints the M2150's own port words for them. So
+ * one on an AMAG panel is one system. A Verkada or Brivo door on an AMAG panel, or the other way, still is not.
+ */
+function fitsBoards(doorFamily: string, panelFamily: string): boolean {
+  return boardFamily(doorFamily) === boardFamily(panelFamily) || (doorFamily === "mercury" && panelFamily === "amag");
+}
+
 const SYSTEM_WORDS: Record<string, string> ={ verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS", brivo: "Brivo" };
 
 function typeLetter(index: number): string {
@@ -260,12 +271,12 @@ export function panelJob(host: PanelHost): PanelJob {
   // turned Verkada and took all twelve Mercury doors with it, with no word (bughunt 15).
   const mixed: PanelFinding[] = builds.flatMap((build) => {
     if (build.family === "lens") return [];
-    const oddDoors = build.landings.map((l) => l.door).filter((door) => door.wiring && !door.gateway && namesSystem(door) && boardFamily(familyOfDoors([door])) !== boardFamily(build.family));
+    const oddDoors = build.landings.map((l) => l.door).filter((door) => door.wiring && !door.gateway && namesSystem(door) && !fitsBoards(familyOfDoors([door]), build.family));
     if (oddDoors.length === 0) return [];
     const odd = oddDoors.map((door) => door.name);
     const first = familyOfDoors([oddDoors[0]!]);
     const names = odd.length <= 3 ? odd.join(", ") : `${odd.slice(0, 2).join(", ")} and ${odd.length - 2} more`;
-    return [{ panel: build.panel.tag, kind: "boards", text: `Two systems: ${build.panel.tag} is a ${SYSTEM_WORDS[build.family]} panel, and ${odd.length === 1 ? `door ${names} uses a` : `${odd.length} of its doors (${names}) use`} ${SYSTEM_WORDS[first]} Typical${odd.length === 1 ? "" : "s"}. Give ${odd.length === 1 ? "it a panel of its own" : "them a panel of their own"}, or a ${SYSTEM_WORDS[build.family]} Typical.` }];
+    return [{ panel: build.panel.tag, kind: "boards", text: `Two systems: ${build.panel.tag} is ${build.family === "amag" ? "an" : "a"} ${SYSTEM_WORDS[build.family]} panel, and ${odd.length === 1 ? `door ${names} uses a` : `${odd.length} of its doors (${names}) use`} ${SYSTEM_WORDS[first]} Typical${odd.length === 1 ? "" : "s"}. Give ${odd.length === 1 ? "it a panel of its own" : "them a panel of their own"}, or ${build.family === "amag" ? "an" : "a"} ${SYSTEM_WORDS[build.family]} Typical.` }];
   });
   // A man-trap pair no panel had two free ports for: the halves cannot interlock across panels (bughunt 20, Left 3).
   const split: PanelFinding[] = splits.flatMap(([a, b]) => {

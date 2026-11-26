@@ -1,5 +1,5 @@
 import {
-  ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_14AH, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE,
+  AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_14AH, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE,
   IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LSP_E8M,
   type Battery, type Enclosure, type PanelFamily,
 } from "./catalog.ts";
@@ -16,6 +16,8 @@ export function enclosureChoices(family: PanelFamily): readonly Enclosure[] {
   if (family === "mercury") return [ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, LSP_E8M];
   if (family === "ipro") return [IPRO_TROVE2_KIT, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, LSP_E8M];
   if (family === "brivo") return [BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE];
+  // AMAG's M2150 cabinets (AMAG datasheet Feb 2026 p. 6); 550 Madison hangs all three (SEC-G01 to G04, p. 22 to 25).
+  if (family === "amag") return [AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5];
   return [];
 }
 
@@ -24,14 +26,14 @@ export function isTrove1Kit(enclosure: Enclosure | null | undefined): boolean {
   return enclosure === ALTRONIX_TROVE1_KIT || enclosure === IPRO_TROVE1_KIT || enclosure === IPRO_TROVE1_KIT_4;
 }
 
-const plain = (text: string): string => text.toUpperCase().replace(/^(ALTRONIX|LIFESAFETY POWER|LIFE SAFETY POWER|LSP|I-PRO|MERCURY|BRIVO)\s+/, "").replace(/[\s_-]/g, "");
+const plain = (text: string): string => text.toUpperCase().replace(/^(ALTRONIX|LIFESAFETY POWER|LIFE SAFETY POWER|LSP|I-PRO|MERCURY|BRIVO|AMAG)\s+/, "").replace(/[\s_-]/g, "");
 
 /** "Trove1", "Trove 1", "T1MK1F4", "MC-T1MK1F4SMC" and "trove2m2" each name one choice; null when none fits. */
 export function enclosureByModel(family: PanelFamily, text: string): Enclosure | null {
   const want = plain(text);
   if (!want) return null;
   const choices = enclosureChoices(family);
-  const hit = choices.find((one) => plain(one.model) === want || plain(one.model).replace(/^MC/, "") === want);
+  const hit = choices.find((one) => plain(one.model) === want || plain(one.model).replace(/^M[CN]/, "") === want);
   if (hit) return hit;
   // A Trove word alone names the family's plain kit: the one-board Trove 1 and the Trove 2.
   if (/^TROVE1(KIT)?$/.test(want)) return choices.find((one) => one === ALTRONIX_TROVE1_KIT || one === IPRO_TROVE1_KIT) ?? null;

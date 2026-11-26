@@ -147,7 +147,16 @@ export function jobPanels(host: PanelHost): JobPanel[] {
   };
   return panels.map((panel) => {
     const head = named(panel);
-    return head && !named(head) ? { ...panel, controller: { id: head.device.id, tag: head.tag, room: head.room } } : panel;
+    if (!head || named(head)) return panel;
+    const controller = { id: head.device.id, tag: head.tag, room: head.room };
+    // A subpanel enclosure's boards run on its controller, so they are its controller's make: a blank Model (or a
+    // maker word alone) under an LNL-X4420 takes LNL-1320s, not Mercury MR52s (blind test 6 job 02 bug 2: the
+    // subpanels drew MR52s until a sheet note named Lenel). LenelS2 sells the LNL-1320 to run on its own controllers
+    // (LNL-1320-S3 data sheet); a Model that names other boards keeps them.
+    const follows = !panel.family || (head.lenel && lenelPanel(panel.model, true));
+    if (!follows) return { ...panel, controller };
+    const { monitorCast: _cast, lenel: _lenel, ...own } = panel;
+    return { ...own, family: head.family ?? panel.family, ...(head.monitorCast && !head.family ? { monitorCast: true as const } : {}), ...(head.lenel ? { lenel: true as const } : {}), controller };
   });
 }
 
@@ -361,10 +370,27 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
     const landed = door.landedOnId ? panels.find((item) => item.device.id === door.landedOnId) : undefined;
     return landed ?? namedPanel(door.panelText, door.lead, panels, buildingOf);
   };
-  // Doors he landed or named take their ports first.
+  /** A Mercury enclosure with no room left for this door (blind test 6 job 02 gap 6: one Trove took nine boards). */
+  const boardFull = (panel: JobPanel, door: JobDoor): boolean => !!boardRoom && boardRoom.isBoard(panel) && (filled.get(panel) ?? 0) + boardRoom.weight(door) > boardRoom.doors + 1e-9;
+  // A subpanel enclosure in its controller's own closet: the controller's enclosure fills first, then its subpanels
+  // take the doors past its eight boards (blind test 6 job 02 bug 3 and job 03 bug 3: a new ACP beside the full one took
+  // the doors nearest it, so the lead kept 6 of 17, and doors named to the full one never moved).
+  const groupOf = (item: JobPanel) => closetOf(item.device) ?? (item.room || item.device.id);
+  const sameCloset = (sub: JobPanel, head: JobPanel) => sub.controller?.id === head.device.id && groupOf(sub) === groupOf(head) && isWork(sub.device) === isWork(head.device);
+  const headOf = (panel: JobPanel): JobPanel | undefined => (panel.controller ? access.find((item) => sameCloset(panel, item)) : undefined);
+  const subOf = (door: JobDoor, head: JobPanel): JobPanel | undefined =>
+    access
+      .filter((item) => sameCloset(item, head) && boardRoom!.isBoard(item) && !boardFull(item, door) && free(item))
+      .sort((a, b) => distance(door.lead, a.device) - distance(door.lead, b.device) || a.tag.localeCompare(b.tag, undefined, { numeric: true }))[0];
+  // Doors he landed or named take their ports first. One named to a full enclosure whose controller runs a subpanel
+  // enclosure in the same closet goes on that subpanel: it still runs on the controller its Panel field names.
+  const rerouted = new Map<string, JobPanel>();
   for (const door of doors) {
     const fixed = fixedOf(door);
-    if (fixed && !isIntercomDoor(door)) take(fixed, door);
+    if (!fixed || isIntercomDoor(door)) continue;
+    const sub = boardRoom && !door.landedOnId && boardRoom.isBoard(fixed) && boardFull(fixed, door) ? subOf(door, fixed) : undefined;
+    if (sub) rerouted.set(door.id, sub);
+    take(sub ?? fixed, door);
   }
   const nearOf = (door: JobDoor) => [...access].sort((a, b) => distance(door.lead, a.device) - distance(door.lead, b.device));
   /** The panel Plot would pick with every port free: on the plan by distance, else by building and floor. */
@@ -383,11 +409,9 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
     return onPlan ?? nearestFloorPanel(here.length > 0 ? here : access, door.floor);
   };
   /**
-   * A Mercury enclosure with no room left for this door (blind test 6 job 02 gap 6: one Trove took nine boards). The
-   * door goes to another enclosure in the same closet that has room, the nearest first; with none, it stays, and the
-   * panel check says to add one.
+   * The door on a full enclosure goes to another enclosure in the same closet that has room, the nearest first; with
+   * none, it stays, and the panel check says to add one.
    */
-  const boardFull = (panel: JobPanel, door: JobDoor): boolean => !!boardRoom && boardRoom.isBoard(panel) && (filled.get(panel) ?? 0) + boardRoom.weight(door) > boardRoom.doors + 1e-9;
   const closetPeer = (door: JobDoor, panel: JobPanel): JobPanel | undefined => {
     const group = (item: JobPanel) => closetOf(item.device) ?? (item.room || item.device.id);
     return access
@@ -463,7 +487,7 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
   for (const door of [...turns.filter((one) => one.gateway), ...turns.filter((one) => !one.gateway)]) {
     if (out.has(door.id)) continue;
     const named = door.panelText.toLowerCase();
-    let panel = fixedOf(door);
+    let panel = rerouted.get(door.id) ?? fixedOf(door);
     const ownDoor = door.exitOf ? out.get(door.exitOf) : undefined;
     if (!panel && !named && ownDoor && free(ownDoor)) {
       take(ownDoor, door);
@@ -491,7 +515,9 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
       if (panel && !isWork(door.lead) && isWork(panel.device)) continue;
       if (panel && !isIntercomDoor(door)) {
         const verkada = verkadaPick(door, panel);
+        const head = boardRoom && boardRoom.isBoard(panel) ? headOf(panel) : undefined;
         if (verkada) panel = verkada;
+        else if (head && boardRoom!.isBoard(head) && free(head) && !boardFull(head, door)) panel = head;
         else if (!free(panel)) panel = roomy(door, panel, 1) ?? panel;
         else if (boardFull(panel, door)) panel = closetPeer(door, panel) ?? panel;
         take(panel, door);
