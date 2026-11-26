@@ -231,14 +231,33 @@ export function applyWallEdit(sheet: Sheet, edit: WallEdit): Sheet {
   return stretchJoinedWalls(sheet, next, [edit.shapeId]);
 }
 
-function onRun(point: Point, a: Point, b: Point): boolean {
+function onRun(point: Point, a: Point, b: Point, tol = JOIN_TOL_IN): boolean {
   const len = distance(a, b);
   if (len < MIN_SEGMENT_IN) {
     return false;
   }
   const s = ((point.xIn - a.xIn) * (b.xIn - a.xIn) + (point.yIn - a.yIn) * (b.yIn - a.yIn)) / len;
   const off = Math.abs((point.xIn - a.xIn) * (b.yIn - a.yIn) - (point.yIn - a.yIn) * (b.xIn - a.xIn)) / len;
-  return off <= JOIN_TOL_IN && s > JOIN_TOL_IN && s < len - JOIN_TOL_IN;
+  return off <= tol && s > JOIN_TOL_IN && s < len - JOIN_TOL_IN;
+}
+
+function notParallel(a: WallGeom, b: WallGeom): boolean {
+  const la = Math.max(distance(a.a, a.b), MIN_SEGMENT_IN);
+  const lb = Math.max(distance(b.a, b.b), MIN_SEGMENT_IN);
+  const ux = (a.b.xIn - a.a.xIn) / la;
+  const uy = (a.b.yIn - a.a.yIn) / la;
+  const vx = (b.b.xIn - b.a.xIn) / lb;
+  const vy = (b.b.yIn - b.a.yIn) / lb;
+  return Math.abs(ux * vy - uy * vx) > 0.25;
+}
+
+function runShift(point: Point, was: WallGeom, now: WallGeom): Point {
+  const len = Math.max(distance(was.a, was.b), MIN_SEGMENT_IN);
+  const t = Math.min(1, Math.max(0, ((point.xIn - was.a.xIn) * (was.b.xIn - was.a.xIn) + (point.yIn - was.a.yIn) * (was.b.yIn - was.a.yIn)) / (len * len)));
+  return {
+    xIn: point.xIn + (now.a.xIn - was.a.xIn) * (1 - t) + (now.b.xIn - was.b.xIn) * t,
+    yIn: point.yIn + (now.a.yIn - was.a.yIn) * (1 - t) + (now.b.yIn - was.b.yIn) * t,
+  };
 }
 
 /**
@@ -257,14 +276,29 @@ export function stretchJoinedWalls(before: Sheet, after: Sheet, movedIds: readon
   if (pairs.length === 0) {
     return after;
   }
-  const follow = (end: Point): Point | null => {
+  const follow = (geom: WallGeom, end: Point): Point | null => {
     for (const { was, now } of pairs) {
       if (distance(end, was.a) <= JOIN_TOL_IN) return now.a;
       if (distance(end, was.b) <= JOIN_TOL_IN) return now.b;
     }
     for (const { was, now } of pairs) {
       if (onRun(end, was.a, was.b)) {
+        return runShift(end, was, now);
+      }
+    }
+    // A perpendicular wall snapped to a moved wall's face rather than its centerline
+    // still forms a watertight corner in wallFaceRings: stretch it by the same delta.
+    for (const { was, now } of pairs) {
+      if (!notParallel(geom, was)) continue;
+      const faceTol = Math.max(JOIN_TOL_IN, (was.thicknessIn + geom.thicknessIn) / 2 + JOIN_TOL_IN);
+      if (distance(end, was.a) <= faceTol) {
         return { xIn: end.xIn + now.a.xIn - was.a.xIn, yIn: end.yIn + now.a.yIn - was.a.yIn };
+      }
+      if (distance(end, was.b) <= faceTol) {
+        return { xIn: end.xIn + now.b.xIn - was.b.xIn, yIn: end.yIn + now.b.yIn - was.b.yIn };
+      }
+      if (onRun(end, was.a, was.b, faceTol)) {
+        return runShift(end, was, now);
       }
     }
     return null;
@@ -275,7 +309,7 @@ export function stretchJoinedWalls(before: Sheet, after: Sheet, movedIds: readon
     }
     let geom = shape.geom;
     for (const end of ["a", "b"] as const) {
-      const to = follow(geom[end]);
+      const to = follow(geom, geom[end]);
       if (to && distance(to, geom[end === "a" ? "b" : "a"]) > MIN_SEGMENT_IN && distance(to, geom[end]) > 1e-9) {
         geom = setWallEnd(geom, end, to);
       }
