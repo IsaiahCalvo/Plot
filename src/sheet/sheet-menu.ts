@@ -1,6 +1,6 @@
 import { canDetach } from "../document/recipes/detach.ts";
 import { nextFreeSheetId } from "../document/sheet-actions.ts";
-import { floorLabel, floorText, parseFloor } from "../document/floor-label.ts";
+import { floorChangeMessage, floorLabel, floorText, parseFloor } from "../document/floor-label.ts";
 import type { SectionLetter } from "../document/model.ts";
 import { isPatchingSheet } from "../document/patching.ts";
 import { isGeneratedPage } from "../document/page-sources.ts";
@@ -139,7 +139,11 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
   floor?.addEventListener("change", () => {
     const value = parseFloor(floor.value);
     if (value === null || value === sheet.buildingFloor) return;
-    host.run([{ type: "setSheetBuildingFloor", sheetId: sheet.id, buildingFloor: value }], "Change floor", floorText(value));
+    host.run(
+      [{ type: "setSheetBuildingFloor", sheetId: sheet.id, buildingFloor: value }],
+      "Change floor",
+      floorChangeMessage(floor.value, value, floorText(value)),
+    );
   });
   menu.addEventListener("click", (event) => {
     const item = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-sheet-item]") : null;

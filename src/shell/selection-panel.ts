@@ -3,7 +3,7 @@ import { polylineLength } from "../document/polyline-arcs.ts";
 import { planScaleOf } from "../document/pathways.ts";
 import { DASH_PRESETS, dashKeyOf, dashOfKey } from "../document/dash-presets.ts";
 import type { FieldKind } from "./field-kinds.ts";
-import { FLOOR_HINT, parseFloor } from "../document/floor-label.ts";
+import { FLOOR_HINT, floorChangeMessage, parseFloor } from "../document/floor-label.ts";
 import { areaFieldAction } from "../document/floor-area-edit.ts";
 import { kindWord } from "./kind-word.ts";
 import { DEVICE_STATUSES, isDeviceStatus, STATUS_WORDS, statusOf } from "../document/device-status.ts";
@@ -1410,7 +1410,7 @@ function actionFor(field: PanelField): Edit | string | null {
       const floor = parseFloor(field.value);
       const id = field.dataset.sheetId ?? "";
       return floor !== null
-        ? { action: { type: "setSheetBuildingFloor", sheetId: id, buildingFloor: floor }, done: "Floor changed" }
+        ? { action: { type: "setSheetBuildingFloor", sheetId: id, buildingFloor: floor }, done: floorChangeMessage(field.value, floor) }
         : FLOOR_HINT;
     }
     case "area-floor":

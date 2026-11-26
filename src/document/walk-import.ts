@@ -2,7 +2,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
 import { deviceSuiteId } from "./device.ts";
 import { blockForItem } from "./field-changes.ts";
-import { floorPlanTitle, parseFloor } from "./floor-label.ts";
+import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
 import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { underlayToViewport } from "./scale.ts";
 import { allSheets, drawingNumber, type Sheet } from "./sheet.ts";
@@ -152,6 +152,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   };
   const pages: { page: string; sheet: string; title: string; isNew: boolean }[] = [];
   const sheetOfPage = new Map<string, Sheet>();
+  const belowGradeByBuilding = new Map<string, Map<number, string>>();
   for (const [index, page] of (walk.pkg.pages ?? []).entries()) {
     const label = clean(page.pageId) || `Page ${index + 1}`;
     const title = clean(page.title) || clean(page.name);
@@ -170,11 +171,33 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     if (typeof read === "string") { notes.push(`${label} is left out: ${read}.`); continue; }
     turns.set(clean(page.pageId), read.turn);
     const floorWords = clean(page.floor);
-    const floor = floorWords ? parseFloor(floorWords) : null;
-    if (floorWords && floor === null) notes.push(`${label} says floor "${floorWords}", which Plot can't read, so its Sheet is floor 1. Change it with Sheet floor.`);
+    let floor = floorWords ? parseFloor(floorWords) : null;
+    let floorReassigned = false;
+    if (floorWords && floor === null) {
+      notes.push(`${label} says floor "${floorWords}", which Plot can't read, so its Sheet is floor 1. Change it with Sheet floor.`);
+    } else if (floor !== null && floor < 0 && isPlainFloor(floor)) {
+      // Two distinct below-grade names in the same building (e.g. "Basement" and "Cellar")
+      // both parse to P1 (-1); place the second on the next free P-level so they stay separate (#562).
+      const bKey = clean(page.building).toLowerCase();
+      const normWord = floorWords.toLowerCase();
+      const used = belowGradeByBuilding.get(bKey) ?? new Map<number, string>();
+      belowGradeByBuilding.set(bKey, used);
+      const claimedBy = used.get(floor);
+      if (claimedBy && claimedBy.toLowerCase() !== normWord) {
+        let next = floor - 1;
+        while (next >= LOWEST_FLOOR && used.has(next)) next -= 1;
+        if (next >= LOWEST_FLOOR) {
+          const originalLabel = floorLabel(floor);
+          floor = next;
+          floorReassigned = true;
+          notes.push(`${label} says floor "${floorWords}", which also maps to ${originalLabel}; Plot placed it on ${floorLabel(floor)} to keep it separate from "${claimedBy}".`);
+        }
+      }
+      if (!used.has(floor)) used.set(floor, floorWords);
+    }
     const before = new Set(allSheets(work).map((sheet) => sheet.id));
-    // No title: the floor's plan title, "Second Floor Plan", or the walk's own floor words when Plot can't parse them (#530).
-    const fallbackTitle = floor !== null
+    // No title: the floor's plan title, "Second Floor Plan", or the walk's own floor words when Plot can't parse them (#530) or reassigned a below-grade collision (#562).
+    const fallbackTitle = floor !== null && !floorReassigned
       ? floorPlanTitle(floor)
       : (floorWords ? (/\bplan$/i.test(floorWords) ? floorWords : `${floorWords} Plan`) : floorPlanTitle(1));
     step({ type: "createSheet", section: "B", name: title || fallbackTitle, buildingFloor: floor ?? 1 });

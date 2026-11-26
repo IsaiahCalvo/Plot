@@ -201,3 +201,19 @@ export function floorPlanTitle(floor: number): string {
   const tail = n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
   return `${ORDINAL_WORDS[n - 1] ?? `${n}${tail}`} Floor Plan`;
 }
+
+/**
+ * Confirmation text when the user types a floor into a Floor field (#567).
+ * When Plot stores a typed word under a short code ("Mezzanine" -> "M1",
+ * "Roof" -> "R", "Basement" -> "P1"), say so plainly instead of rewriting
+ * the box silently.
+ */
+export function floorChangeMessage(rawInput: string, floor: number, fallback = "Floor changed"): string {
+  const typed = rawInput.trim();
+  const code = floorLabel(floor);
+  if (typed && typed.toLowerCase() !== code.toLowerCase()) {
+    return `Saved "${typed}" as floor code ${code}`;
+  }
+  return fallback;
+}
+
