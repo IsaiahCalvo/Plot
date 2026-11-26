@@ -13,6 +13,7 @@ import { findClosetRef, parsePair } from "./refs.ts";
 import { AgentError } from "./session.ts";
 import { recorderShortfall, recorderShortfallText } from "../document/recorder-storage.ts";
 import { read, write, type Command } from "./command-types.ts";
+import { panelJob, type PanelHost } from "../document/panel-layout/index.ts";
 
 /**
  * The boxes Plot hangs on each closet's wall and in its rack (Section G), and
@@ -41,17 +42,28 @@ const drops = (n: number): string => `${n} ${n === 1 ? "drop" : "drops"}`;
 
 /**
  * Who lands on a box: up to three Devices by tag ("C-1-08 lands on it", "C-1-01 and C-1-02 land on it"), else the count
- * ("7 Devices land on it").
+ * ("7 Devices land on it"), or "4 hubs land on it" when each is a wireless lock hub (`hubs`: their Device ids; blind
+ * test 5 job 02 round 8: an AC12 of 4 hubs and the hub supply read "4 Devices" and "8 Devices").
  */
-export function landsWords(item: Pick<GearItem, "lands">): string {
+export function landsWords(item: Pick<GearItem, "lands">, hubs: ReadonlySet<string> = new Set()): string {
   const tags = item.lands.map((one) => one.tag).filter(Boolean);
   const n = item.lands.length;
   if (tags.length === n && n > 0 && n <= 3) return `${n > 1 ? `${tags.slice(0, -1).join(", ")} and ${tags[n - 1]}` : tags[0]} ${n === 1 ? "lands" : "land"} on it`;
+  if (n > 0 && item.lands.every((one) => hubs.has(one.deviceId))) return `${n} ${n === 1 ? "hub lands" : "hubs land"} on it`;
   return `${n} ${n === 1 ? "Device lands" : "Devices land"} on it`;
 }
 
+/** The Device ids of the job's wireless lock hubs: each lands on a controller's bus as a gateway. */
+function hubIds(document: PlotDocument): Set<string> {
+  try {
+    return new Set(panelJob(document as unknown as PanelHost).builds.flatMap((build) => build.landings.filter((l) => l.door.gateway).flatMap((l) => l.door.members.map((member) => member.id))));
+  } catch {
+    return new Set();
+  }
+}
+
 /** Why Plot put the box there, in a few words. */
-function whyChosen(item: GearItem, gear: ClosetGear): string {
+function whyChosen(item: GearItem, gear: ClosetGear, hubs: ReadonlySet<string> = new Set()): string {
   if (item.added) return item.kind === "networkSwitch" && item.lands.length ? `You added it. Switches ${drops(item.lands.length)}` : "You added it";
   const lands = item.lands.length;
   switch (item.kind) {
@@ -67,9 +79,9 @@ function whyChosen(item: GearItem, gear: ClosetGear): string {
     case "gateway": return "Routes the site's network to the internet";
     // An existing switch that already gives PoE++ needs none: its words say so and the injectors go (Hillside, hub job 130 gap 6).
     // Bought with the enclosure, hung at the camera: its pole detail draws it, G02 does not (enclosure-gear.ts atPole).
-    case "surge": return item.atPole ? `Bought here for ${item.lands[0]?.tag ?? "a pole camera"}. It goes in the camera's pole box, as its Typical draws it, not in this enclosure` : lands ? landsWords(item) : "Plot's pick for the closet";
+    case "surge": return item.atPole ? `Bought here for ${item.lands[0]?.tag ?? "a pole camera"}. It goes in the camera's pole box, as its Typical draws it, not in this enclosure` : lands ? landsWords(item, hubs) : "Plot's pick for the closet";
     case "poeInjector": return `Feeds ${item.lands[0]?.tag ?? "a camera"} 802.3bt (PoE++) power${item.inTypical ? "" : ". When the closet's switch already gives PoE++, say so with gear set on the switch (--description \"... 802.3bt (PoE++) ports\") and the injectors go"}`;
-    default: return lands ? landsWords(item) : item.panelTag ? `Part of ${item.panelTag}` : "Plot's pick for the closet";
+    default: return lands ? landsWords(item, hubs) : item.panelTag ? `Part of ${item.panelTag}` : "Plot's pick for the closet";
   }
 }
 
@@ -90,12 +102,12 @@ function sizeOf(g: GearItem): { size?: string } {
   return maker ? { size: sizeText({ ...g, size: maker }) } : {};
 }
 
-function boxView(row: BoxRow, gear: ClosetGear) {
+function boxView(row: BoxRow, gear: ClosetGear, hubs: ReadonlySet<string> = new Set()) {
   const g = row.item;
   return {
     slot: g.key, tag: g.tag, where: row.where, ...(row.hidden ? { hidden: true } : {}), kind: g.kind, maker: g.maker, model: g.partNumber, description: g.description,
     ...sizeOf(g), ...(g.rackU ? { rackU: `${g.rackU.at}${g.rackU.units > 1 ? `-${g.rackU.at + g.rackU.units - 1}` : ""}` } : {}),
-    amps: g.amps ?? g.power ?? null, by: g.byOthers ? "others" : "edc", why: whyChosen(g, gear),
+    amps: g.amps ?? g.power ?? null, by: g.byOthers ? "others" : "edc", why: whyChosen(g, gear, hubs),
     ...(g.offset ? { offset: g.offset } : {}), ...(g.openPorts !== undefined ? { openPorts: g.openPorts } : {}), ...(g.hand?.length ? { yourChanges: g.hand, plotPick: g.plot ? [g.plot.maker, g.plot.partNumber].filter(Boolean).join(" ") || g.plot.description : null } : {}),
     swaps: swapsFor(g).map((eq) => eq.id),
   };
@@ -107,7 +119,8 @@ function listView(document: PlotDocument, ref: string | undefined) {
   const gap = recorderShortfall(document as never);
   const short = gap ? recorderShortfallText(gap) : null;
   const holds = new Set(gap?.recorders.map((one) => one.closet) ?? []);
-  return { closets: all.map((gear) => ({ closet: gear.closet.name, key: gear.closet.key, boxes: closetBoxes(gear).map((row) => boxView(row, gear)), warnings: short && holds.has(gear.closet.name) ? [...gear.warnings, short] : gear.warnings })) };
+  const hubs = hubIds(document);
+  return { closets: all.map((gear) => ({ closet: gear.closet.name, key: gear.closet.key, boxes: closetBoxes(gear).map((row) => boxView(row, gear, hubs)), warnings: short && holds.has(gear.closet.name) ? [...gear.warnings, short] : gear.warnings })) };
 }
 
 /** The box a command names, in the named closet. */

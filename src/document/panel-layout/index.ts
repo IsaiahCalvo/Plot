@@ -274,7 +274,7 @@ export function panelJob(host: PanelHost): PanelJob {
   const idle: PanelFinding[] = builds.flatMap((build) => {
     const model = deviceField(build.panel.device, "model").trim();
     if (build.family !== "verkada" || !model || build.landings.length > 0 || build.wireless.length > 0) return [];
-    return [{ panel: build.panel.tag, deviceId: build.panel.device.id, kind: "boards" as const, text: `Nothing lands on this ${model}: no door, input or gateway is on it, so the Head End buys no controller. Clear its Model (panel set --model "") to keep a lock power supply only, or land doors on it.` }];
+    return [{ panel: build.panel.tag, deviceId: build.panel.device.id, kind: "boards" as const, text: `Nothing lands on this ${model} (${build.panel.tag}): no door, input or gateway is on it, so the Head End buys no controller. Clear its Model (panel set --model "") to keep a lock power supply only, or land doors on it.` }];
   });
   // Integration: the landed cable (model-linking) wins; a Panel field that disagrees with it is a finding.
   const torn: PanelFinding[] = doors.flatMap((door) => {

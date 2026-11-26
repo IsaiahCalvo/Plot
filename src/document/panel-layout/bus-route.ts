@@ -19,6 +19,8 @@ export type Point = { readonly x: number; readonly y: number };
 const ON_ROUTE_IN = 0.75;
 /** A pathway's end this close to another pathway joins it there. */
 const JOIN_IN = 0.15;
+/** A spot this close to a second pathway sits on it too. */
+const SAME_IN = 0.01;
 
 const key = (p: Point): string => `${Math.round(p.x * 1000)}|${Math.round(p.y * 1000)}`;
 const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -86,6 +88,13 @@ function network(pathways: readonly Pathway[], targets: ReadonlyMap<string, Poin
     const hit = nearest(p);
     if (!hit) continue;
     hit.seg.stops.push({ t: hit.t, at: hit.at });
+    // Two pathways drawn over one corridor: the spot is on both, so the walk passes it on either (South River ES round 8:
+    // GW-2-06 hung on one of two overlapping runs and the walk went west on the other, leaving it an arm of its own).
+    for (const seg of segments) {
+      if (seg === hit.seg) continue;
+      const also = project(hit.at, seg.a, seg.b);
+      if (also.off <= SAME_IN) seg.stops.push({ t: also.t, at: hit.at });
+    }
     const own = `target:${id}`;
     graph.where.set(own, p);
     graph.edges.set(own, new Map());
@@ -123,6 +132,16 @@ function shortest(graph: Graph, from: string): { far: Map<string, number>; paren
 const placedOn = (device: Device, sheetId: string): Point | null =>
   device.placement.kind === "placed" && device.placement.sheetId === sheetId ? { x: device.placement.xIn, y: device.placement.yIn } : null;
 
+/** Arms out of the head, by the way each leaves it: those within a right angle of each other are one side. */
+function sidesByWay(ways: readonly Point[]): number[] {
+  const side = ways.map((_, i) => i);
+  const top = (i: number): number => (side[i] === i ? i : (side[i] = top(side[i]!)));
+  for (let i = 0; i < ways.length; i += 1) {
+    for (let j = i + 1; j < ways.length; j += 1) if (ways[i]!.x * ways[j]!.x + ways[i]!.y * ways[j]!.y > 0) side[top(j)] = top(i);
+  }
+  return ways.map((_, i) => top(i));
+}
+
 /** A gateway door's spot: its lead, or the first member placed. */
 function spotOf(door: JobDoor, sheetId: string): Point | null {
   return [door.lead, ...door.members].map((device) => placedOn(device, sheetId)).find((p) => p !== null) ?? null;
@@ -136,6 +155,18 @@ function spotOf(door: JobDoor, sheetId: string): Point | null {
  * when the route decides nothing (fewer than two gateways on it).
  */
 export function busRouteOrder(panel: Device, gateways: readonly JobDoor[], sheets: readonly Sheet[]): JobDoor[] | null {
+  return busRouteWalk(panel, gateways, sheets)?.order ?? null;
+}
+
+/**
+ * A bus order and the side of the head each gateway hangs on. `deepFirst` takes the branch with the farthest gateway
+ * first at each fork, for grouping hubs (hub-groups.ts tries both walks). `branch` numbers the arms of the route's first fork out
+ * of the panel (-1: on the stretch before that fork, or off the route's Sheet). A chain with gateways on two arms runs
+ * back past the head (blind test 5 job 02 round 8: GW-2-06's 210 ft link ran from by 207 back west past the MDF door).
+ */
+export type BusWalk = { readonly order: JobDoor[]; readonly branch: ReadonlyMap<JobDoor, number> };
+
+export function busRouteWalk(panel: Device, gateways: readonly JobDoor[], sheets: readonly Sheet[], deepFirst = false): BusWalk | null {
   if (gateways.length < 2 || panel.placement.kind !== "placed") return null;
   const sheetId = panel.placement.sheetId;
   const sheet = sheets.find((one) => one.id === sheetId);
@@ -172,16 +203,39 @@ export function busRouteOrder(panel: Device, gateways: readonly JobDoor[], sheet
     deepest.set(node, value);
     return value;
   };
+  // A gateway hung on the route where the walk passes is picked up on the way, deep first or not.
+  const bare = (node: string): boolean => byNode.has(node) && !(children.get(node) ?? []).some((kid) => depth(kid) >= 0);
   const out: JobDoor[] = [];
   const walk = (node: string): void => {
     const door = byNode.get(node);
     if (door) out.push(door);
-    const kids = (children.get(node) ?? []).filter((kid) => depth(kid) >= 0).sort((m, n) => depth(m) - depth(n));
+    const kids = (children.get(node) ?? []).filter((kid) => depth(kid) >= 0).sort((m, n) => (deepFirst ? Number(!bare(m)) - Number(!bare(n)) || depth(n) - depth(m) : depth(m) - depth(n)));
     for (const kid of kids) walk(kid);
   };
   walk(start);
   if (out.length < 2) return null;
-  return [...out, ...gateways.filter((door) => !out.includes(door))];
+  // The head's fork: down from the panel while one stretch of route holds every gateway past it. A gateway hung on that
+  // stretch is a leaf there and rides with any arm.
+  const relevant = (node: string) => (children.get(node) ?? []).filter((kid) => depth(kid) >= 0);
+  const leaf = bare;
+  let fork = start;
+  for (let guard = 0; guard < graph.edges.size; guard += 1) {
+    const onward = relevant(fork).filter((kid) => !leaf(kid));
+    if (onward.length !== 1 || byNode.has(onward[0]!)) break;
+    fork = onward[0]!;
+  }
+  const branch = new Map<JobDoor, number>(gateways.map((door) => [door, -1] as const));
+  const mark = (node: string, arm: number): void => {
+    const door = byNode.get(node);
+    if (door) branch.set(door, arm);
+    for (const kid of children.get(node) ?? []) mark(kid, arm);
+  };
+  const arms = relevant(fork).filter((kid) => !leaf(kid));
+  // Two pathways drawn over the same corridor make two arms the same way: within a right angle they are one side.
+  const at = graph.where.get(fork)!;
+  const sides = sidesByWay(arms.map((kid) => ({ x: graph.where.get(kid)!.x - at.x, y: graph.where.get(kid)!.y - at.y })));
+  arms.forEach((kid, arm) => mark(kid, sides[arm]!));
+  return { order: [...out, ...gateways.filter((door) => !out.includes(door))], branch };
 }
 
 /**
@@ -245,6 +299,14 @@ export function spotInches(sheet: Sheet | undefined, spots: ReadonlyMap<string, 
  * along a drawn route. A stand-in for the corridor a designer would run the bus down.
  */
 export function spotTreeOrder<T>(root: Point, items: readonly { readonly item: T; readonly at: Point }[]): T[] {
+  return spotTreeWalk(root, items).order;
+}
+
+/**
+ * `spotTreeOrder` with the side of the head each item hangs on: the tree's arms out of the panel, those within a right
+ * angle of each other taken as one side, so a chain joining two sides runs back past the head.
+ */
+export function spotTreeWalk<T>(root: Point, items: readonly { readonly item: T; readonly at: Point }[], deepFirst = false): { order: T[]; branch: Map<T, number> } {
   const nodes = [{ at: root, item: null as T | null }, ...items.map((one) => ({ at: one.at, item: one.item as T | null }))];
   const parent = new Array<number>(nodes.length).fill(-1);
   const best = nodes.map((node) => dist(node.at, root));
@@ -270,8 +332,16 @@ export function spotTreeOrder<T>(root: Point, items: readonly { readonly item: T
   const out: T[] = [];
   const walk = (i: number): void => {
     if (i !== 0) out.push(nodes[i]!.item as T);
-    for (const k of [...kids[i]!].sort((m, n) => reach.get(m)! - reach.get(n)!)) walk(k);
+    for (const k of [...kids[i]!].sort((m, n) => (deepFirst ? Number(kids[m]!.length > 0) - Number(kids[n]!.length > 0) || reach.get(n)! - reach.get(m)! : reach.get(m)! - reach.get(n)!))) walk(k);
   };
   walk(0);
-  return out;
+  const arms = kids[0]!;
+  const sides = sidesByWay(arms.map((k) => ({ x: nodes[k]!.at.x - root.x, y: nodes[k]!.at.y - root.y })));
+  const branch = new Map<T, number>();
+  const mark = (i: number, arm: number): void => {
+    branch.set(nodes[i]!.item as T, arm);
+    for (const k of kids[i]!) mark(k, arm);
+  };
+  arms.forEach((k, i) => mark(k, sides[i]!));
+  return { order: out, branch };
 }

@@ -50,9 +50,16 @@ export function boardRows(builds: readonly PanelBuild[], detail: DetailOf): stri
       // An AC12 runs on PoE from its switch port, with no supply of its own to plug in (bughunt 28).
       const powered = builtIn ? (p.inputWords === "PoE" ? "PoE" : "Built-in supply, 120 VAC") : x.product.module ? boardName(b, b.boards.find((o) => o.position === x.position && !o.product.module)!) : boardPower ? (boardPower.product.distribution ? distributionName(boardPower.tag) : boardPower.tag) : "";
       const addr = p.addressSwitches ? addressText(++address, p.addressSwitches) : /M2150-\dDC$/.test(p.model) ? "5 (link center and right pins)" : "N/A";
-      const ports = b.landings.filter((l) => l.board === x).length;
+      // A wireless lock hub on the board's bus is a hub, not a door; its locks are the doors (blind test 5 job 02 round 8:
+      // ACP-1-01's notes read "3 doors" for 3 hubs and 4 locks).
+      const mine = b.landings.filter((l) => l.board === x);
+      const hubs = mine.filter((l) => l.door.gateway);
+      const ports = mine.length - hubs.length;
+      const ids = new Set(hubs.map((l) => l.door.id));
+      const locks = b.wireless.filter((w) => ids.has(w.gateway.id)).length;
+      const radio = hubs.length ? `${hubs.length} ${hubs.length === 1 ? "hub" : "hubs"}${locks ? `, ${locks} wireless ${locks === 1 ? "door" : "doors"}` : ""}` : "";
       const jumpers = p.model.endsWith("LP1502") ? "J7 PASS (12 VDC in); J5 EOL on (bus end)" : p.model.endsWith("MR52") ? "J1 PT (12 VDC in); J4 EOL on only at the bus's last unit" : "";
-      const notes = [p.module ? "Mounted on the controller" : "", jumpers, ports ? `${ports} ${p.portWord === "Input" ? (ports === 1 ? "door monitor point" : "door monitor points") : ports === 1 ? "door" : "doors"}` : ""].filter(Boolean).join(". ");
+      const notes = [p.module ? "Mounted on the controller" : "", jumpers, ports ? `${ports} ${p.portWord === "Input" ? (ports === 1 ? "door monitor point" : "door monitor points") : ports === 1 ? "door" : "doors"}` : "", radio].filter(Boolean).join(". ");
       return [where(b), builtIn ? verkadaBoxTag(b, x) : b.panel.tag, boardName(b, x), `${p.maker} ${p.orderAs ?? p.model}`, detail(b, b.landings.filter((l) => l.board === x)), powered, builtIn || p.module ? "N/A" : String(output), addr, notes];
     });
   });

@@ -85,7 +85,10 @@ function modelHint(document: PlotDocument, builds: readonly PanelBuild[], build:
   return { ...(hint ? { hint } : {}), ...(smaller ? { smallerModel: smaller } : {}) };
 }
 
-export function panelList(document: PlotDocument) {
+/** A panel finding's `plot panel assign <job>` lines, ready to paste for this job. */
+const forJob = (text: string, job?: string): string => (job ? text.replaceAll("plot panel assign <job> ", `plot panel assign "${job}" `) : text);
+
+export function panelList(document: PlotDocument, jobName?: string) {
   const job = panelJob(document);
   return {
     panels: job.builds.map((build) => ({
@@ -100,11 +103,11 @@ export function panelList(document: PlotDocument) {
       supplies: build.supplies.map((supply) => supply.product.model),
     })),
     ...(job.existing.length ? { existing: job.existing.map((kept) => ({ panel: kept.panel.tag, model: kept.panel.model, room: kept.panel.room, doors: kept.doors.map((door) => door.name), newBoards: kept.added.map((board) => board.model) })) } : {}),
-    findings: job.findings.map((finding) => finding.text),
+    findings: job.findings.map((finding) => forJob(finding.text, jobName)),
   };
 }
 
-export function panelShow(document: PlotDocument, build: PanelBuild) {
+export function panelShow(document: PlotDocument, build: PanelBuild, jobName?: string) {
   return {
     panel: build.panel.tag,
     model: build.panel.model,
@@ -130,7 +133,7 @@ export function panelShow(document: PlotDocument, build: PanelBuild) {
     // Wireless locks (C1) land by radio on a gateway, not on a port (decisions audit 3).
     wireless: build.wireless.map((w) => ({ door: w.door.name, gateway: w.gateway.name })),
     budget: powerBudget(build).map((row) => ({ supply: row.supply, product: row.product, totalMa: row.totalMa, capacityMa: row.capacityMa })),
-    findings: panelJob(document).findings.filter((finding) => finding.panel === build.panel.tag).map((finding) => finding.text),
+    findings: panelJob(document).findings.filter((finding) => finding.panel === build.panel.tag).map((finding) => forJob(finding.text, jobName)),
   };
 }
 
@@ -187,14 +190,14 @@ function panelActions(document: PlotDocument, args: Args): PlotAction[] {
 }
 
 export const PANEL_COMMANDS: Command[] = [
-  { name: "panel list", usage: "plot panel list <job>", summary: "Every ACP panel: model, family, Panel Type and its H Sheet, the doors it lands, boards, supplies, and the panel findings.", run: (ctx, args) => read(ctx, args, panelList) },
+  { name: "panel list", usage: "plot panel list <job>", summary: "Every ACP panel: model, family, Panel Type and its H Sheet, the doors it lands, boards, supplies, and the panel findings.", run: (ctx, args) => read(ctx, args, (doc) => panelList(doc, arg(args, 0, "the job"))) },
   {
     name: "panel show",
     usage: "plot panel show <job> <ACP>",
     summary: "One panel as Section H draws it: enclosure, boards, supplies, batteries, each door's board and port, the power budget and findings.",
     run: (ctx, args) => read(ctx, args, (doc) => {
       const kept = existingPanelRef(doc, arg(args, 1, "the ACP, like ACP-1-01"));
-      return kept ? existingShow(doc, kept) : panelShow(doc, findPanelRef(doc, arg(args, 1, "the ACP, like ACP-1-01")));
+      return kept ? existingShow(doc, kept) : panelShow(doc, findPanelRef(doc, arg(args, 1, "the ACP, like ACP-1-01")), arg(args, 0, "the job"));
     }),
   },
   {

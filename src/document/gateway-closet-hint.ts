@@ -3,6 +3,7 @@ import { closetsOn, panelIn } from "./gateway-plan.ts";
 import { panelJob, type PanelBuild, type PanelHost } from "./panel-layout/index.ts";
 import { CHAIN_REACH_FT, hubGroupsByPlace, namesListed, panelsForGroups } from "./panel-layout/hub-groups.ts";
 import { VERKADA_GATEWAYS } from "./panel-layout/wireless.ts";
+import { busRouteWalk } from "./panel-layout/bus-route.ts";
 import { estimateFeet } from "./set-schedules/route-estimate.ts";
 import { planScaleOf } from "./pathways.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
@@ -32,18 +33,22 @@ export type FarGateway = { readonly name: string; readonly panel: string; readon
 
 const listed = (items: readonly string[]): string => (items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : (items[0] ?? ""));
 
+/** A hub whose link from the hub before it runs back past the panel's closet: the chain has hubs on two sides of it. */
+export type BackLink = { readonly panel: string; readonly closet: string; readonly hub: string; readonly from: string; readonly feet: number };
+
 /** Closets with no panel that sit much nearer some gateways than those gateways' panel, and gateways far down a chain. */
-export function gatewayClosets(doc: PlotDocument): { nearer: NearerCloset[]; far: FarGateway[] } {
+export function gatewayClosets(doc: PlotDocument): { nearer: NearerCloset[]; far: FarGateway[]; back: BackLink[] } {
   const nearer = new Map<string, { closet: string; sheet: string; panel: string; gateways: NearerCloset["gateways"][number][] }>();
   const far: FarGateway[] = [];
+  const back: BackLink[] = [];
   let job: ReturnType<typeof panelJob>;
   let runs: ReturnType<typeof cableRunsOf>;
   try {
     job = panelJob(doc as unknown as PanelHost);
-    if (!job.builds.some((build) => build.landings.some((landing) => landing.pimBus !== undefined))) return { nearer: [], far };
+    if (!job.builds.some((build) => build.landings.some((landing) => landing.pimBus !== undefined))) return { nearer: [], far, back };
     runs = cableRunsOf(doc as unknown as SetScheduleHost);
   } catch {
-    return { nearer: [], far };
+    return { nearer: [], far, back };
   }
   const sheets = allSheets(doc);
   for (const build of job.builds) {
@@ -57,12 +62,23 @@ export function gatewayClosets(doc: PlotDocument): { nearer: NearerCloset[]; far
     for (const bus of buses.values()) {
       let chain = 0;
       const offRoute: string[] = [];
-      for (const landing of [...bus].sort((a, b) => a.pimBus! - b.pimBus!)) {
+      const sorted = [...bus].sort((a, b) => a.pimBus! - b.pimBus!);
+      // Along the drawn route, a chain with hubs on two sides of its closet runs back past it (blind test 5 job 02
+      // round 8: ACP-2-02 ran GW-2-09, 10 and 11 east of the MDF, then GW-2-06 210 ft back west past the MDF door).
+      const sides = busRouteWalk(panel, sorted.map((l) => l.door), sheets)?.branch;
+      let side = -1;
+      let before = "";
+      for (const landing of sorted) {
         const lead = landing.door.lead;
         const ids = new Set(landing.door.members.map((member) => member.id));
         const homes = new Set((landing.door.wiring?.cables ?? []).filter((cable) => cable.home).map((cable) => cable.code));
         const own = runs.filter((run) => ids.has(run.deviceId) && homes.has(run.code));
-        chain += own.reduce((most, run) => Math.max(most, run.feet ?? 0), 0);
+        const feet = own.reduce((most, run) => Math.max(most, run.feet ?? 0), 0);
+        chain += feet;
+        const arm = sides?.get(landing.door) ?? -1;
+        if (arm >= 0 && side >= 0 && arm !== side && !back.some((one) => one.panel === build.panel.tag)) back.push({ panel: build.panel.tag, closet: build.panel.room, hub: lead.name, from: before, feet: Math.round(feet) });
+        if (arm >= 0) side = arm;
+        before = lead.name;
         // Only on a plan with a route drawn: a plan with none keeps the closet line alone (kal612-fixes-56 pins it).
         const routes = lead.placement.kind === "placed" && (sheets.find((one) => one.id === (lead.placement as { sheetId: string }).sheetId)?.pathways ?? []).some((path) => path.points.length > 1);
         if (routes && own.some((run) => /^Estimate: no route drawn/.test(run.pathway ?? ""))) offRoute.push(lead.name);
@@ -83,7 +99,7 @@ export function gatewayClosets(doc: PlotDocument): { nearer: NearerCloset[]; far
       }
     }
   }
-  return { nearer: [...nearer.values()], far };
+  return { nearer: [...nearer.values()], far, back };
 }
 
 /** A closet's hubs regrouped over its own controllers by where they hang, every chain inside the far line. */
@@ -141,11 +157,15 @@ export function closetRegroups(doc: PlotDocument, farPanels: ReadonlySet<string>
 
 /** The job check hint, or null when every gateway runs a short bus from its own closet. */
 export function gatewayClosetHint(doc: PlotDocument, job?: string): string | null {
-  const { nearer, far } = gatewayClosets(doc);
-  const regroups = closetRegroups(doc, new Set(far.map((one) => one.panel)));
+  const { nearer, far, back } = gatewayClosets(doc);
+  const regroups = closetRegroups(doc, new Set([...far, ...back].map((one) => one.panel)));
   const regrouped = new Set(regroups.flatMap((one) => one.groups.map((group) => group.panel)));
   const name = job ? `"${job}"` : "<job>";
-  const lines = regroups.map((one) => `Regroup the hubs in ${one.closet} by where they hang${one.routed ? " along the drawn route" : ""}, and every chain stays under ${FAR_CHAIN_FT} ft (the longest about ${one.longestFt} ft), with no new closet: ${one.groups.map((group) => `${group.panel} takes ${namesListed(group.hubs)}`).join("; ")}. Run ${one.moves.map((move) => `plot panel assign ${name} ${move.hubs.join(" ")} --panel ${move.panel}`).join(", then ")}.`);
+  const lines = regroups.map((one) => {
+    const turn = back.find((link) => one.groups.some((group) => group.panel === link.panel));
+    const why = turn ? ` Now ${turn.hub}'s ${turn.feet} ft link from ${turn.from} runs back past ${turn.closet}, where ${turn.panel}'s chain starts.` : "";
+    return `Regroup the hubs in ${one.closet} by where they hang${one.routed ? " along the drawn route" : ""}, and every chain stays under ${FAR_CHAIN_FT} ft (the longest about ${one.longestFt} ft), with no new closet: ${one.groups.map((group) => `${group.panel} takes ${namesListed(group.hubs)}`).join("; ")}.${why} Run ${one.moves.map((move) => `plot panel assign ${name} ${move.hubs.join(" ")} --panel ${move.panel}`).join(", then ")}.`;
+  });
   lines.push(...nearer.map((one) => {
     const names = one.gateways.map((g) => g.name);
     const closetFt = Math.max(...one.gateways.map((g) => g.closetFt));
