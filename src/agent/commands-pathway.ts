@@ -5,7 +5,7 @@ import type { PathwayPatch } from "../document/pathway-actions.ts";
 import { squaredRoute } from "../document/pathway-square.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { HANDHOLE_ADD, insideRunOf, siteWork, siteWorkRows } from "../document/site-work.ts";
-import { conduitNeeds } from "../document/conduit-size.ts";
+import { conduitNeeds, sameTradeSize } from "../document/conduit-size.ts";
 import { ArgsError, arg, bool, flag, flags, need, num, parsePairArg, type Args } from "./args.ts";
 import { findDeviceOnSheet, findDeviceRef, findPathwayRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -288,7 +288,7 @@ export const PATHWAY_COMMANDS: Command[] = [
           .flatMap((sheet) => {
             const byId = new Map((sheet.pathways ?? []).map((pathway) => [pathway.id, pathway]));
             return conduitNeeds(sheet, insideRunOf(doc, sheet))
-              .filter((need) => (byId.get(need.pathwayId)?.size ?? "").replace(/\s+/g, "") !== need.size)
+              .filter((need) => !sameTradeSize(byId.get(need.pathwayId)?.size ?? "", need.size))
               .map((need): PlotAction => ({ type: "editPathway", sheetId: sheet.id, pathwayId: need.pathwayId, patch: { size: need.size } }));
           });
       });

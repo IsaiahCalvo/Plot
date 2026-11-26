@@ -3,7 +3,7 @@ import { isWork } from "./device-status.ts";
 import type { Point } from "./geom.ts";
 import { nearestOnPolyline, planScaleOf, type Pathway } from "./pathways.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
-import { conduitNeeds, existingConduitFill, isSiteConduit } from "./conduit-size.ts";
+import { conduitNeeds, existingConduitFill, isSiteConduit, sameTradeSize, tradeSizeInches } from "./conduit-size.ts";
 import { closetsOf } from "./links/types.ts";
 import { isSitePlanSheet } from "./plan-furniture.ts";
 
@@ -127,7 +127,7 @@ export function siteWork(host: Host, sheets: readonly Sheet[]): SiteWork {
     return conduitNeeds(sheet, insideRunOf(host, sheet)).flatMap((need) => {
       const hit = index.get(need.pathwayId)!;
       const drawn = sizeOf(hit.pathway);
-      return drawn.replace(/\s+/g, "") === need.size ? [] : [{ pathway: `${drawingNumber(sheet.id)}/${hit.at + 1}`, drawn, needs: need.size, cables: need.cables }];
+      return sameTradeSize(drawn, need.size) ? [] : [{ pathway: `${drawingNumber(sheet.id)}/${hit.at + 1}`, drawn, needs: need.size, cables: need.cables }];
     });
   });
   const existing = sheets.flatMap((sheet) => {
@@ -138,13 +138,7 @@ export function siteWork(host: Host, sheets: readonly Sheet[]): SiteWork {
 }
 
 /** A trade size in inches, for the order (2-1/2" before 1-1/2"); 0 when it reads as none. */
-function tradeInches(size: string): number {
-  const match = /^(\d+(?:\.\d+)?)?(?:[- ]?(\d+)\/(\d+))?/.exec(size.trim());
-  if (!match) return 0;
-  const whole = match[1] ? Number(match[1]) : 0;
-  const part = match[2] && match[3] ? Number(match[2]) / Number(match[3]) : 0;
-  return whole + part;
-}
+const tradeInches = (size: string): number => tradeSizeInches(size) ?? 0;
 
 /** The Legend's Site Work rows: what, how many, and who puts it in. Empty when the job draws no hand-hole. */
 export function siteWorkRows(work: SiteWork): string[][] {

@@ -36,6 +36,7 @@ import { lensDevices } from "../systems/lens-roles.ts";
 import { clockDevices, isWireless } from "../systems/clock-roles.ts";
 import { ATS_INTEGRATOR_ID, integratorOnlyIds } from "../systems/lens-sign-typicals.ts";
 import { typicalOfDevice } from "../systems/host.ts";
+import { tradeSizeInches } from "../conduit-size.ts";
 import { PAGING_BACKUP_IDS } from "../wall-fields/catalog.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
 import type { Typical } from "../typicals.ts";
@@ -287,6 +288,8 @@ const DOOR_PART_KINDS = new Set(["lock", "strike", "maglock", "exitDevice", "doo
 const OUTSIDE_CAB = /\b(lobby|vestibule|hall(way)?|corridor|pit|machine room|shaft|landing|stair(well|way|s)?)\b/i;
 /** A shared reader-only Typical names its other uses too: "Elevator Cab, Pedestal or Time Clock", "Elevator Cab or Turnstile Lane". */
 const OTHER_READER_USES = /\b(pedestal|time clock|turnstile|gate|kiosk)\b/i;
+/** The elevator's own gear a cab Typical draws (G1's interface panel), never a door's lock or operator. */
+const ELEVATOR_GEAR = /\belevator\b/i;
 const CAB = /\belevator\s+(cab|car)\b|\b(cab|car)\s+(reader|station)\b/i;
 
 /**
@@ -299,7 +302,9 @@ const CAB = /\belevator\s+(cab|car)\b|\b(cab|car)\s+(reader|station)\b/i;
 function elevatorReader(doc: PlotDocument, door: AccessDoor): boolean {
   const typicals = door.members.map((device) => deviceTypical(doc, device));
   const parts = typicals.flatMap((typical) => (typical?.wiring ? partsWithRowWords(typical) : []));
-  if (parts.some((part) => DOOR_PART_KINDS.has(part.kind))) return false;
+  // G1 draws the elevator contractor's interface panel (a by-others box, kind doorOperator) at the far end of its floor
+  // relays: no door part. 550 Madison's three G1 cabs were priced as doors (blind test set 6 job 04, bug 6).
+  if (parts.some((part) => DOOR_PART_KINDS.has(part.kind) && !ELEVATOR_GEAR.test(`${part.label} ${part.productId}`))) return false;
   const own = door.members.map((device) => `${deviceField(device, "location")} ${deviceField(device, "door")} ${device.description}`).join(" ");
   if (CAB.test(own)) return true;
   const drawn = door.members.map((device) => `${findBlock(doc.stencil, device.blockId)?.name ?? ""} ${deviceTypical(doc, device)?.title ?? ""} ${deviceTypical(doc, device)?.subtitle ?? ""}`).join(" ")
@@ -308,6 +313,17 @@ function elevatorReader(doc: PlotDocument, door: AccessDoor): boolean {
   // A Typical that is the cab's alone (A34, which draws the elevator controller's call leads) needs no more words.
   if (!OTHER_READER_USES.test(drawn)) return !OUTSIDE_CAB.test(own);
   return ELEVATOR.test(own) && !OUTSIDE_CAB.test(own);
+}
+
+/** New card readers a turnstile lane's Typical draws (entry and exit); 1 for any other door. */
+function laneReaders(doc: PlotDocument, door: AccessDoor): number {
+  const counts = door.members.map((device) => {
+    const typical = deviceTypical(doc, device);
+    const parts = typical?.wiring ? partsWithRowWords(typical) : [];
+    if (!parts.some((part) => part.kind === "turnstile")) return 1;
+    return parts.filter((part) => part.kind === "cardReader" && !part.existing && !part.byOthers).length;
+  });
+  return Math.max(1, ...counts);
 }
 
 /** Electrified exit devices a door buys: the ones its Typical draws, or each leaf's when a per-leaf row buys one a leaf. */
@@ -439,6 +455,14 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   if (hasReader) {
     t.add(readerRate, 1, tag);
     t.add(intercom || joined.length > 0 ? "ac.type.intercom" : "ac.type.reader", 1, tag);
+    // A turnstile lane reads both ways: T1 draws an entry and an exit reader on one Device (550 Madison SEC-T04). Each
+    // reader past the first takes the reader rows alone, as a door's own exit reader does above; the lane stays one
+    // door. No EDC calculator has a turnstile row (owner's call, rule-evidence-audit.md fixes 93).
+    const more = laneReaders(doc, door) - 1;
+    if (more > 0) {
+      t.add(readerRate, more, tag);
+      t.add("ac.type.reader", more, tag);
+    }
   }
   const words = door.members.map((device) => `${deviceField(device, "location")} ${deviceField(device, "door")} ${device.description}`).join(" ") + typicals.map((typical) => ` ${typical.title} ${typical.subtitle}`).join("");
   // Which side the door is on reads its own words too: its name on the Door Schedule and its Hardware ("exterior door,
@@ -508,9 +532,59 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
 }
 
 // MP15xx is Mercury's current host (EDC's OWNCS MC-MP1502); MR16IN/OUT are I/O boards, their own V2.1.3 row (C31).
-const MERCURY_HEAD = /\b[LEM]P-?15\d\d\b/i;
-const MERCURY_IO = /\bMR-?16\s*(IN|OUT)/i;
-const MERCURY_SUB = /\bMR-?(5\d|16|62)/i;
+// LenelS2 sells the same Mercury boards under its own numbers (Altronix's Trove Mercury/LenelS2 guide p8; catalog.ts
+// LENEL_*): the LNL-X controllers are hosts, the LNL-1320 (MR52) and LNL-1300 sub boards, the LNL-1100 (MR16IN) and
+// LNL-1200 (MR16OUT) I/O boards. Blind test set 6 jobs 02 and 03 listed 29 and 71 of them under No rate.
+const MERCURY_HEAD = /\b[LEM]P-?15\d\d\b|\bLNL-?X\d{4}\b/i;
+const MERCURY_IO = /\bMR-?16\s*(IN|OUT)|\bLNL-?1[12]00\b/i;
+const MERCURY_SUB = /\bMR-?(5\d|16|62)|\bLNL-?13[02]0\b/i;
+const LENEL_BOARD = /\bLNL-?(X\d{4}|1[123]\d0)\b/i;
+/**
+ * AMAG Symmetry M2150 (catalog.ts AMAG_*): a database controller (2DBC, 4DBC, 8DBC, or the DBU with no doors) runs the
+ * panel, door controllers (4DC, 8DC) hang off it on RS-485, the AC24/4 is an input board on the same bus, and the AC8/4
+ * and OC4/8 plug onto a controller. No EDC calculator prices AMAG; its boards take the Trove rows by the doors each
+ * enclosure runs (owner's call, rule-evidence-audit.md fixes 93).
+ */
+const AMAG_BOARD = /\bM2150-?/i;
+const AMAG_HEAD = /\bM2150-?(\d?DBC|DBU)\b/i;
+const AMAG_SUB = /\bM2150-?\dDC\b/i;
+const AMAG_IO = /\bM2150-?AC24\/4/i;
+const AMAG_MODULE = /\bM2150-?(AC8\/4|OC4\/8)/i;
+const isHead = (part: string): boolean => MERCURY_HEAD.test(part) || AMAG_HEAD.test(part);
+const isSub = (part: string): boolean => (MERCURY_SUB.test(part) && !MERCURY_IO.test(part)) || AMAG_SUB.test(part);
+
+/**
+ * Doors one board runs, for the Trove rows ("2 Door", "4 Door", "8 Door", "16 Door Trove", V2.1.3 B26 to B29): an
+ * LP1502 or LNL-X4420 two, an LP1501 one, the LNL-X3300 none (it has no reader port), an MR52 or LNL-1320 two, an
+ * LNL-1300 one; an AMAG board its own count (8DBC eight).
+ */
+function boardDoors(part: string): number {
+  const amag = /\bM2150-?(\d)D(B?C)\b/i.exec(part);
+  if (amag) return Number(amag[1]);
+  if (/\bLNL-?X3300\b|\bM2150-?DBU\b/i.test(part)) return 0;
+  if (/\b[LEM]P-?1501\b|\bMR-?5[01]\b|\bLNL-?1300\b/i.test(part)) return 1;
+  return isHead(part) || isSub(part) ? 2 : 0;
+}
+
+/** Each enclosure's Trove rows: its doors over 16-door Troves, the last at the row its doors fill. */
+function troves(t: Tally, mine: readonly GearItem[]): void {
+  const byBox = new Map<string, GearItem[]>();
+  for (const item of mine) {
+    if (!isHead(item.partNumber) && !isSub(item.partNumber)) continue;
+    const key = item.panelTag ?? "";
+    byBox.set(key, [...(byBox.get(key) ?? []), item]);
+  }
+  for (const boards of byBox.values()) {
+    const doors = boards.reduce((sum, item) => sum + boardDoors(item.partNumber), 0);
+    const tag = (boards.find((item) => isHead(item.partNumber)) ?? boards[0]!).tag;
+    const count = Math.max(1, Math.ceil(doors / 16));
+    if (count > 1) t.add("ac.board.mercury7", count - 1, tag);
+    t.add(troveRate(doors - 16 * (count - 1)), 1, tag);
+  }
+}
+
+/** The Trove row for an enclosure running `doors` doors (16 at most). */
+const troveRate = (doors: number): string => (doors <= 2 ? "ac.board.mercury0" : doors <= 4 ? "ac.board.mercury1" : doors <= 8 ? "ac.board.mercury3" : "ac.board.mercury7");
 
 /** The access head end: closets, controllers, their CAT 6 runs, training, set-up and project management (LaborCalc rows 22 to 47). */
 /** Intercoms the job works on that are their own door's controller: a door Typical that draws a new intercom and homes no run to a panel. */
@@ -578,6 +652,18 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
     const tier = heads.length
       ? each === 0 ? "ac.board.mercury0" : each === 1 ? "ac.board.mercury1" : each <= 3 ? "ac.board.mercury3" : each <= 7 ? "ac.board.mercury7" : null
       : subDoors <= 2 ? "ac.board.mercury0" : subDoors <= 4 ? "ac.board.mercury1" : subDoors <= 8 ? "ac.board.mercury3" : subDoors <= 16 ? "ac.board.mercury7" : null;
+    // A closet past the tiers holds more than one enclosure (eight reader boards fill one, catalog.ts
+    // MERCURY_ENCLOSURE_BOARDS), and an AMAG closet has no tier of its own: each enclosure then takes the Trove row its
+    // doors fill, the calculator's rows by doors, a second Trove past 16. Galaxy C2 and C1 (blind test set 6 job 02):
+    // an LNL-X4420 with 7 LNL-1320s and two subpanels of 8 and 4 boards in C1E.TR; 550 Madison's LP1502 with 8 MR52s.
+    if (mine.some((item) => AMAG_BOARD.test(item.partNumber)) || (tier === null && (heads.length > 0 || subs > 0))) {
+      troves(t, mine);
+      for (const item of mine) {
+        if (MERCURY_IO.test(item.partNumber) || AMAG_IO.test(item.partNumber)) t.add("ac.board.io", 1, item.tag);
+        else if (!isHead(item.partNumber) && !isSub(item.partNumber) && !AMAG_MODULE.test(item.partNumber)) t.miss("Access Control", `Controller ${item.partNumber || item.description}`, item.tag, "No EDC calculator gives hours for this controller.");
+      }
+      continue;
+    }
     const subAlone = heads.length === 0 ? mine.find((item) => MERCURY_SUB.test(item.partNumber) && !MERCURY_IO.test(item.partNumber)) : undefined;
     if (subAlone && tier) t.add(tier, 1, subAlone.tag);
     for (const item of mine) {
@@ -618,9 +704,12 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   // each buy one (blind test set 4 job 01, both calculators C35). Buildings on one campus share it.
   const sites = sitesSeparate(doc as never) ? new Set(boardDevices.map((device) => deviceSite(doc as never, device).toUpperCase()).filter(Boolean)).size : 1;
   if (anyNew) head("ac.training", Math.max(1, sites));
-  const verkada = atDoor.length > 0 || newBoards.some(({ item }) => /\bAC\d\d\b/i.test(item.partNumber)) || (newBoards.length === 0 && /verkada/i.test(doorWords));
-  const mercury = newBoards.some(({ item }) => MERCURY_HEAD.test(item.partNumber));
+  // AMAG's M2150-AC24/4 input board is no Verkada AC24.
+  const verkada = atDoor.length > 0 || newBoards.some(({ item }) => /\bAC\d\d\b/i.test(item.partNumber) && !AMAG_BOARD.test(item.partNumber)) || (newBoards.length === 0 && /verkada/i.test(doorWords));
+  const mercury = newBoards.some(({ item }) => isHead(item.partNumber));
   const brand = verkada ? "verkada" : mercury ? "mercury" : null;
+  if (newBoards.some(({ item }) => LENEL_BOARD.test(item.partNumber))) t.notes.push("Lenel LNL boards are Mercury boards under Lenel part numbers, so they take the Mercury rows.");
+  if (newBoards.some(({ item }) => AMAG_BOARD.test(item.partNumber))) t.notes.push("No calculator prices AMAG, so its boards take the Mercury rows by the doors each enclosure runs, and its set-up the Mercury set-up.");
   if (!brand) {
     t.notes.push("System set-up and project management have no rate: Plot finds no Verkada or Mercury controller to price them by.");
     return;
@@ -1189,17 +1278,9 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   return t;
 }
 
-/** A trade size in inches (3/4" 0.75, 1-1/4" 1.25); null when it reads as none. */
-function tradeSizeIn(size: string): number | null {
-  const match = /^\s*(\d+(?:\.\d+)?)?(?:[- ]?(\d+)\/(\d+))?/.exec(size);
-  const whole = match?.[1] ? Number(match[1]) : 0;
-  const part = match?.[2] && match[3] ? Number(match[2]) / Number(match[3]) : 0;
-  return whole + part > 0 ? whole + part : null;
-}
-
 /** The conduit row for a trade size; a route with no size is Plot's default 3/4". Null past 2". */
 function conduitRate(size: string): string | null {
-  const inches = tradeSizeIn(size) ?? 0.75;
+  const inches = tradeSizeInches(size) ?? 0.75;
   if (inches <= 0.75) return "cabling.conduit.075";
   if (inches <= 1) return "cabling.conduit.1";
   if (inches <= 1.25) return "cabling.conduit.125";

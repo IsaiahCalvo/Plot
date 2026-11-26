@@ -152,6 +152,20 @@ Proof, the four set 6 jobs from their plot-result PLTs: Battery Parking Garage 7
 Galaxy C2 and C1 361.3 h to 526.4 h; Galaxy levels 3 to 5 786.25 h to 1,070.55 h; 550 Madison 651.2 h to 949.05 h.
 Owner's calls: rule-evidence-audit.md, fixes 90.
 
+### Lenel, AMAG, big panels, elevator cabs and turnstiles (fixes 93, blind test set 6 round 2)
+
+- Lenel's LNL boards are Mercury boards: LNL-X controllers on the Mercury controller rows, LNL-1320 and LNL-1300 as sub
+  boards, LNL-1100 and LNL-1200 on the I/O row (C31), and Mercury set-up and project management (B45, B46).
+- A closet past the 16-door Trove (more than one enclosure), or an AMAG closet, prices each enclosure at the Trove row
+  its doors fill (B26 to B29: 2, 4, 8, 16 doors), a second Trove past 16. AMAG has no EDC row: owner's call.
+- Conduit sizes read as written: 3/4", 3/4 in., 1-1/4", 1 1/4".
+- A G1 cab takes the elevator rows (M26, M27); its interface panel is the elevator contractor's, not a door part.
+- A T1 turnstile lane is one door with two readers: the reader rows (C4, C5) twice. No EDC row for turnstiles: owner's call.
+
+Proof, from the round 2 PLTs: Battery Parking Garage 916.2 h to 1,211.4 h (the 3/4" conduit, 4,919 ft); Galaxy C2 and C1
+537.4 h to 565.9 h, plus $18,000 Mercury set-up and $2,800 project management; Galaxy levels 3 to 5 1,027.1 h to
+1,092.6 h; 550 Madison 918.8 h to 961.1 h (3 cabs, 5 lanes, IDF 1's two enclosures).
+
 ## Paging
 
 Nyquist, C4000 (dollars, with the hours the line's own words give): E51/F51 "1 Hour Config/1 Hour Install: Analog

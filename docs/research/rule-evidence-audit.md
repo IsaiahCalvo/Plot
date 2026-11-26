@@ -1577,3 +1577,21 @@ one export (`plot labor`), easy to change or drop.
 
 
 | The relay board on the panel's board list | 550 Madison gap 6: `panel board --add MR16OUT` was refused; the board is the panel builder's | `bom add` for now (G1's key lists only its drawing). Note for the panel builder: let the panel's board list take MR16OUT (and LNL-1200, M2150-AC8) |
+
+### Fixes 93 (blind test set 6 round 2: labor, Plot Nightly)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Lenel boards in labor | **Changed: LNL-X controllers take the Mercury controller rows, LNL-1320 and LNL-1300 count as sub boards, LNL-1100 and LNL-1200 as I/O boards, and the job takes Mercury set-up and project management** | Set 6 round 2 job 02 gap 4 (LNL-X4420 x2, LNL-1320 x26, LNL-1300 x1 under No rate) and job 03 bug 4 (71 boards). They are Mercury boards under LenelS2 numbers: Altronix Trove Mercury/LenelS2 guide p8 ("LNL-1320 / MR52"), catalog.ts LENEL_* |
+| A closet past the 16-door Trove | **Changed: each enclosure (panel) takes the Trove row its doors fill, a second Trove past 16 doors. Closets inside the tiers keep the old count** | V2.1.3 rows B26 to B29 ("2 Door" to "16 Door Trove"); one enclosure holds 8 reader boards (catalog.ts MERCURY_ENCLOSURE_BOARDS, Galaxy SEC-H01). Job 04's LP1502 with 8 MR52s in IDF 1 and job 02's C1E.TR (host with 7, subpanels of 8 and 4) were under No rate |
+| Conduit trade size words | **Fixed: "3/4", 3/4 in., 1-1/4", 1 1/4", ¾", 21 mm all read right** in labor, the GC count's order, `pathway size`'s resize list and existing conduit fill | Job 01 bug 3: 4,919 ft of 3/4" read as 3 in., no hours. Metric designators: NEC 300.1(C) |
+| Elevator cab on G1 | **Changed: G1's elevator interface panel (by the elevator contractor) is no door part, so a G1 cab takes V2.1.3 M26 and M27 and leaves the door count** | Job 04 bug 6: CR-P1-10 to 12 priced as doors. OWNCS V2.1.3 Labor Calculator L26, L27 (the only elevator rows EDC has) |
+| Turnstile lane on T1 | **Changed: each reader past the first on a turnstile Typical takes the reader rows (C4, C5), as a door's own exit reader does; the lane stays one door** | Job 04 bug 6 (51 readers counted 5 lanes once); 550 Madison SEC-T04 p.76 draws an entry and an exit reader a lane |
+
+### Owner's calls (fixes 93)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| AMAG M2150 labor | No EDC calculator has an AMAG row. AMAG's own boards run 2, 4 or 8 doors (datasheet Feb 2026) | The Mercury Trove row by the doors each enclosure runs, the AC24/4 on the I/O row, the plug-on AC8/4 and OC4/8 inside the controller's hours, and Mercury set-up. A note in the estimate says so |
+| Turnstile lane hours | No EDC calculator, ClickUp task or EDC job prices a turnstile (ClickUp search "turnstile": one camera list only). The turnstile maker installs the pedestals (T1 draws its controller by others) | A door with two readers: door, side and wiring rows once, reader rows twice. No pedestal hours |
+| VMS set-up on a big camera job | Job 01's owner estimate gives VSS 50 crew-days for 98 cameras (MTA union basis). EDC's i-PRO calculator 3.4 has two answers: CORP PRICE C7 "Configure VMS (one a job)" 8 h, which EDC priced Drinq Linq with, and its Labor Calculator N6 and N7, 0.62 h of data work a camera, with N21 24.44 h an NVR, left at 0 on that job | Unchanged: 8 h for each 32 cameras. Owner: say if the Labor Calculator's 0.62 h a camera and 24.44 h an NVR should be added |
