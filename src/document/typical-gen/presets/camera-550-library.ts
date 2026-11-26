@@ -37,6 +37,29 @@ export const LIB_R28 = recode(M550_R1, "R28");
  * eBridge100TM (SEC-O07, E1). The F41 takes one F sensor unit on RJ12, PoE Class 3 (7.7 W max) or 8 to 28 V DC (Axis F41
  * datasheet T10061904); the F1035-E is 194 degrees, 30 mm by 62 mm, with a 3 m or 12 m cable (T10061990).
  */
-export const LIB_O6 = recode(M550_E1, "O6");
+export const LIB_O6 = onTravelCable(recode(M550_E1, "O6"));
+
+/**
+ * Schneider's E1 codes the camera's home run "Travel Cable (By Others)", a cable no contractor's Cable Types hold. In the
+ * library the run follows O5 (Columbia's O1, fixes 91): EDC pulls CAT 6 (A1) to a media converter at the elevator panel
+ * in the EMR, and the travel cable, by others, carries it to the cab's converter. The EMR converter is drawn but not
+ * keyed: Schneider's key names one eBridge100TM, and whether it ships as a pair is not checked (Altronix's pages were out
+ * of reach, 2026-11-26), so it stays an owner's call in docs/research/rule-evidence-audit.md.
+ */
+function onTravelCable(base: TypicalSpec): TypicalSpec {
+  const spec: TypicalSpec = structuredClone(base);
+  const door = spec.parts.find((part) => part.id === "DOOR")!;
+  const cab = spec.parts.find((part) => part.id === "S1")!;
+  spec.parts.push(
+    { ...structuredClone(door), id: "EMR", label: "Elevator Panel in EMR (By Others)" },
+    { ...structuredClone(cab), id: "S0", label: "M/C", within: "EMR", keyed: false, keyText: undefined, terminals: [{ name: "In", role: "data" }, { name: "RG59", role: "data" }] },
+  );
+  spec.cables = spec.cables.flatMap((cable) =>
+    cable.id === "A1"
+      ? [{ id: "A1", code: "A1", label: cable.label, home: "To PoE Network Switch", plugTo: "S0", conductors: [] }, { id: "CT", code: "PC", tickText: "Travel Cable (By Others)", from: "S0", plugTo: "S1", conductors: [], connector: "bnc" }]
+      : [cable],
+  );
+  return spec;
+}
 
 export const LIBRARY_550_CAMERAS: readonly TypicalSpec[] = [LIB_Q21, LIB_Q22, LIB_Q23, LIB_P21, LIB_R28, LIB_O6];
