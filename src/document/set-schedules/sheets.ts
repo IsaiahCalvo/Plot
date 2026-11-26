@@ -886,7 +886,11 @@ export function withSetScheduleSheets<S extends SectionLike>(host: ScheduleSheet
     const next = led.every((sheet, index) => sheet === (sheets ?? section.sheets)[index]) ? sheets : led;
     if (!next) return section;
     changed = true;
-    const title = section.title || (kinds[0] ? SECTION_TITLES[kinds[0]] : "");
+    // A Section whose last schedule Sheet goes (its table rides a G Sheet again) gives back the title Plot gave it, so
+    // a page that came and went over many edits leaves the job as the edits worked at once do (quick-edit-late-pages).
+    const emptied = next.length === 0 && section.sheets.length > 0;
+    const given = SET_SCHEDULE_KINDS.some((kind) => SET_SCHEDULE_INFO[kind].section === section.letter && SECTION_TITLES[kind] === section.title);
+    const title = emptied && given ? "" : section.title || (kinds[0] ? SECTION_TITLES[kinds[0]] : "");
     return { ...section, title, sheets: next } as unknown as S;
   });
   return changed ? sections : host.sections;
