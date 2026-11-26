@@ -33,6 +33,7 @@ import { renumberPick, renumberSeries } from "./renumber-order.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { actionCatalog } from "./actions-catalog.ts";
 import { homeClosetActions, homeClosetHints } from "./commands-closet.ts";
+import { closetPanelStep, type ClosetPanelWords } from "./closet-panel.ts";
 import { libraryCopySteps } from "./library.ts";
 import { indoorTwinCode } from "../document/camera-indoor-twin.ts";
 import { poleTwinCode } from "../document/camera-pole-twin.ts";
@@ -840,12 +841,19 @@ export const DEVICE_COMMANDS: Command[] = [
       args = read(ctx, args, (doc) => hubArgs(doc, args, setRefIds(doc, args)));
       args = printedDoorArgs(read(ctx, args, (doc) => doc), args);
       args = poeKeypadArgs(read(ctx, args, (doc) => deviceRefs(args).map((ref) => typicalOfDevice(doc, findDeviceRef(doc, ref)))), args);
-      const result = write(ctx, args, (doc) => {
+      const panelWords: ClosetPanelWords = { moved: [], hints: [] };
+      const written = write(ctx, args, (doc) => {
         const ids = setRefIds(doc, args);
         const actions = [...ids.flatMap((id) => fieldActions(doc, id, args)), ...homeClosetActions(doc, ids, args), ...atActions(doc, ids, args)];
         if (actions.length === 0) throw new Error(`Say what to change: ${FIELD_HELP}`);
-        return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), ...actions, ...(flag(args, "model") !== undefined ? [stationCableStep(() => new Set(ids))] : [])];
+        // A door sent to another closet lands on a panel there, or the reply says why not (closet-panel.ts).
+        const closetMove = flag(args, "closet") !== undefined && flag(args, "panel") === undefined ? [closetPanelStep(() => ids, panelWords)] : [];
+        return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), ...actions, ...closetMove, ...(flag(args, "model") !== undefined ? [stationCableStep(() => new Set(ids))] : [])];
       });
+      const job = arg(args, 0, "the job");
+      const result = panelWords.moved.length || panelWords.hints.length
+        ? { ...written, ...(panelWords.moved.length ? { doorsMoved: panelWords.moved } : {}), ...(panelWords.hints.length ? { hints: [...((written as { hints?: string[] }).hints ?? []), ...panelWords.hints.map((h) => h.replaceAll("<job>", /\s/.test(job) ? `"${job}"` : job))] } : {}) }
+        : written;
       const refs = () => (flag(args, "tag") ? [flag(args, "tag")!] : deviceRefs(args));
       return withWallHints(ctx, args, withClosetHints(ctx, args, withStillPrints(ctx, args, withModelHints(ctx, args, result, refs), refs), refs), refs);
     },

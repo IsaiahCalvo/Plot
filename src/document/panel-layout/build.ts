@@ -171,6 +171,11 @@ export interface PanelBuild {
   readonly controller?: { readonly tag: string; readonly room: string };
   /** A subpanel enclosure's boards take addresses after this many on its controller's bus. */
   readonly addressFrom?: number;
+  /**
+   * AMAG elevator controllers for the G1 cabs that land here (catalog.ts AMAG_ELEV): their own boxes in the elevator
+   * machine room, bought under Head End with the panel, not boards in its cabinet.
+   */
+  readonly elevators?: readonly Product[];
   /** Too many hubs on the board's bus: the groups to split them into by where they hang, in bus order (hub-groups.ts). */
   readonly hubGroups?: readonly (readonly string[])[];
   /** The subpanel enclosures this panel's controller runs over RS-485, each in its own closet. */
@@ -862,7 +867,12 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const rank = (l: Landing): number => (l.board ? boards.indexOf(l.board) * 100 + l.port : 1e6);
   if (pinSig) landings.sort((a, b) => rank(a) - rank(b));
   const hiddenBoards = all.filter((b) => hand?.hidden.has(b.position));
-  if (panel.controller && !sub) notes.push({ text: `No subpanels: ${panel.tag}'s Panel field names ${panel.controller.tag}, and ${aFamily(family)} panel's boards cannot run on another panel's RS-485. Plot builds ${panel.tag} with its own controller. Clear the field, or use Mercury or i-PRO boards.` });
+  // A blank Model here takes its controller's make, so clearing the Panel field alone gave it Plot's pick from its doors:
+  // an AMAG panel turned into a Mercury LP1502 with MR52s (blind test 6 job 04 round 3 rough edge 3). The fix names the
+  // Model to type with it.
+  const keepModel = !panel.model.trim() ? OWN_MODEL_WORD[family] : undefined;
+  const fix = keepModel ? `To keep it ${SYSTEM_NAME[family] ?? family}, give it the Model too: plot panel set <job> ${panel.tag} --model ${keepModel} --controller none.` : `Clear the field (plot panel set <job> ${panel.tag} --controller none), or use Mercury or i-PRO boards.`;
+  if (panel.controller && !sub) notes.push({ text: `No subpanels: ${panel.tag}'s Panel field names ${panel.controller.tag}, and ${aFamily(family)} panel's boards cannot run on another panel's RS-485. Plot builds ${panel.tag} with its own controller. ${fix}` });
   const plotBatteries = batteries(family, boards, supplied);
   const picked = hand?.battery ? batteriesByHand(panel.tag, supplied, plotBatteries, hand.battery, notes) : null;
   return {
@@ -872,6 +882,10 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     ...(sub ? { controller: { tag: panel.controller!.tag, room: panel.controller!.room } } : {}),
   };
 }
+
+/** The Model word that keeps a panel of each family with no subpanels, for the No subpanels fix. */
+const OWN_MODEL_WORD: Partial<Record<PanelFamily, string>> = { amag: "AMAG", brivo: '"Brivo ACS6100"' };
+const SYSTEM_NAME: Partial<Record<PanelFamily, string>> = { amag: "AMAG", brivo: "Brivo" };
 
 /**
  * His battery pick on the panel's own batteries: the ones in the panel's box (a kit's, a Verkada controller's, the

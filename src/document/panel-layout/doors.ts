@@ -378,10 +378,13 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
   const groupOf = (item: JobPanel) => closetOf(item.device) ?? (item.room || item.device.id);
   const sameCloset = (sub: JobPanel, head: JobPanel) => sub.controller?.id === head.device.id && groupOf(sub) === groupOf(head) && isWork(sub.device) === isWork(head.device);
   const headOf = (panel: JobPanel): JobPanel | undefined => (panel.controller ? access.find((item) => sameCloset(panel, item)) : undefined);
+  // The subpanels fill one at a time, in tag order, each to whole boards before the next: by nearness, two enclosures
+  // side by side split 15 and 7 and each bought a single-reader LNL-1300 where 16 and 6 need none (blind test 6 job 02
+  // round 3 bug 2; Schneider's Galaxy SEC-H01 to H04 hang one LNL-1300 in all).
   const subOf = (door: JobDoor, head: JobPanel): JobPanel | undefined =>
     access
       .filter((item) => sameCloset(item, head) && boardRoom!.isBoard(item) && !boardFull(item, door) && free(item))
-      .sort((a, b) => distance(door.lead, a.device) - distance(door.lead, b.device) || a.tag.localeCompare(b.tag, undefined, { numeric: true }))[0];
+      .sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }))[0];
   // Doors he landed or named take their ports first. One named to a full enclosure whose controller runs a subpanel
   // enclosure in the same closet goes on that subpanel: it still runs on the controller its Panel field names.
   const rerouted = new Map<string, JobPanel>();
@@ -516,8 +519,12 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
       if (panel && !isIntercomDoor(door)) {
         const verkada = verkadaPick(door, panel);
         const head = boardRoom && boardRoom.isBoard(panel) ? headOf(panel) : undefined;
+        // The controller's own subpanels in its closet, filled in turn (subOf), before any other enclosure there.
+        const lead = head ?? (boardRoom && boardRoom.isBoard(panel) ? panel : undefined);
+        const turn = lead && (head || boardFull(panel, door)) ? subOf(door, lead) : undefined;
         if (verkada) panel = verkada;
         else if (head && boardRoom!.isBoard(head) && free(head) && !boardFull(head, door)) panel = head;
+        else if (turn) panel = turn;
         else if (!free(panel)) panel = roomy(door, panel, 1) ?? panel;
         else if (boardFull(panel, door)) panel = closetPeer(door, panel) ?? panel;
         take(panel, door);
