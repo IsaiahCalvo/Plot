@@ -48,13 +48,12 @@ export function renderAboutDialogHtml(): string {
     .join("");
   return `<div class="dialog-backdrop about-backdrop" data-about-dialog>
       <div class="dialog about-dialog" role="dialog" aria-modal="true" aria-labelledby="about-title">
-        <div class="about-head">
+        <div class="dialog-head">
           <h2 id="about-title">About Plot</h2>
-          <button type="button" class="about-close" data-about-close aria-label="Close">${icon("x", 14)}</button>
+          <button type="button" class="p-btn is-icon dialog-x" data-about-close aria-label="Close">${icon("x", 14)}</button>
         </div>
         <p class="about-lead">Shop drawings for low-voltage contractors. Plot uses these free parts, with thanks.</p>
         <ul class="about-credits">${rows}</ul>
-        <div class="dialog-actions"><button type="button" class="p-btn is-primary" data-about-close>Close</button></div>
       </div>
     </div>`;
 }
@@ -83,7 +82,7 @@ export function openAbout(): void {
     }
   });
   window.addEventListener("keydown", onKey, true);
-  root?.querySelector<HTMLButtonElement>(".dialog-actions [data-about-close]")?.focus();
+  root?.querySelector<HTMLButtonElement>("[data-about-close]")?.focus();
 }
 
 /** Any `[data-open-about]` opens it: the menu row and the phone File row. */
