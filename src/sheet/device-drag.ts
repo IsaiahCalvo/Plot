@@ -446,6 +446,7 @@ function swallowClick(event: MouseEvent): void {
 export function tagUnderPad(event: PointerEvent): HTMLElement | null {
   if (!(event.target instanceof Element) || !event.target.matches(".handle-pad")) return null;
   for (const node of document.elementsFromPoint(event.clientX, event.clientY)) {
+    if (node.closest(".figure-svg")) return null;
     const tag = node.closest<HTMLElement>(".device-label");
     if (tag?.closest(".device-mark[data-device-id]")) return tag;
   }

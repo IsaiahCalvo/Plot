@@ -187,15 +187,16 @@ export function renderOpenPlotsDialogHtml(input: {
   openPath: string | null;
   busy: boolean;
   sort?: LandingSort;
+  canDelete?: boolean;
 }): string {
   // The same rows as the Projects page, in its order: name, job folder, when it
   // was saved, and a damaged file marked before he picks it (critique 6, leftover a).
-  const rows = sortedPlots(input.plots, input.sort).map((plot) => landingRowHtml(plot, plot.path === input.openPath)).join("");
+  const rows = sortedPlots(input.plots, input.sort).map((plot) => landingRowHtml(plot, plot.path === input.openPath, undefined, input.canDelete)).join("");
   return `
     <div class="dialog-backdrop" data-open-dialog>
       <div class="dialog open-dialog" role="dialog" aria-modal="true" aria-labelledby="open-plots-title">
         <h2 id="open-plots-title">Open a job</h2>
-        ${rows ? `<ul class="landing-list plots" aria-label="Projects">${rows}</ul>` : `<p class="empty-note">No Projects in the jobs folder yet. New Project makes one.</p>`}
+        ${rows ? `<ul class="landing-list plots${input.canDelete ? " has-delete" : ""}" aria-label="Projects">${rows}</ul>` : `<p class="empty-note">No Projects in the jobs folder yet. New Project makes one.</p>`}
         <div class="dialog-actions">
           <button type="button" class="p-btn" data-open-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
           ${rows ? "" : `<button type="button" class="p-btn is-primary" data-open-create ${input.busy ? "disabled" : ""}>${icon("plus", 16)}New Project</button>`}
@@ -261,7 +262,7 @@ export type LandingSuite = {
 };
 
 /** One Project row: its name, the job folder it lives in, when it was saved; a press opens it. */
-function landingRowHtml(plot: LandingPlot, current = false, suite?: LandingSuite): string {
+function landingRowHtml(plot: LandingPlot, current = false, suite?: LandingSuite, canDelete = false): string {
   const name = plot.name.replace(/\.plt$/i, "");
   const where = plot.jobFolder ? `${plot.jobFolder} · ${plot.name}` : plot.name;
   const damaged = Boolean(plot.damage);
@@ -276,9 +277,12 @@ function landingRowHtml(plot: LandingPlot, current = false, suite?: LandingSuite
       : sharedIn
         ? `<span class="ip-badge is-shared" data-tip="Shared in the Survey Project ${escapeAttr(sharedIn)}">${icon("users", 12)}${escapeAttr(sharedIn)}</span>`
         : "";
-  // A button can't sit inside the row's button: Share is its neighbour, laid over the row's right end.
+  // A button can't sit inside the row's button: Share and Delete are its neighbours, laid over the row's right end.
   const share = suite && !damaged
     ? `<button type="button" class="landing-share${sharedIn ? " is-shared" : ""}" data-suite-share="${escapeAttr(plot.path)}" aria-label="Share ${escapeAttr(name)}" data-tip="${sharedIn ? `Shared in ${escapeAttr(sharedIn)}. Change where it is shared` : "Share in a Survey Project"}">${icon("users", 16)}</button>`
+    : "";
+  const remove = canDelete
+    ? `<button type="button" class="landing-delete" data-delete-plot="${escapeAttr(plot.path)}" data-delete-plot-name="${escapeAttr(name)}" aria-label="Delete ${escapeAttr(name)}" data-tip="Delete ${escapeAttr(name)}">${icon("trash", 14)}</button>`
     : "";
   return `
           <li>
@@ -287,7 +291,7 @@ function landingRowHtml(plot: LandingPlot, current = false, suite?: LandingSuite
               <span class="landing-row-name"><span class="landing-row-title">${escapeAttr(name)}</span>${badge}</span>
               <span class="landing-row-meta"><span class="landing-row-job${sameFolder ? " is-same" : ""}">${escapeAttr(plot.jobFolder ?? "")}</span><span class="landing-row-when num">${escapeAttr(savedWhen(plot.modifiedAt))}</span></span>
               <span class="landing-row-go">${icon("enter", 14)}</span>
-            </button>${share}
+            </button>${share}${remove}
           </li>`;
 }
 
@@ -312,7 +316,7 @@ function matchingPlots(plots: readonly LandingPlot[], query: string): LandingPlo
 }
 
 /** The table under the Projects page's head: its column names and rows, or why none show. */
-export function renderLandingResultsHtml(plots: readonly LandingPlot[], view: { sort: LandingSort; query: string }, suite?: LandingSuite): string {
+export function renderLandingResultsHtml(plots: readonly LandingPlot[], view: { sort: LandingSort; query: string }, suite?: LandingSuite, canDelete = false): string {
   const shown = sortedPlots(matchingPlots(plots, view.query), view.sort);
   if (shown.length === 0) {
     return `
@@ -325,12 +329,12 @@ export function renderLandingResultsHtml(plots: readonly LandingPlot[], view: { 
   // column's head goes too, so no heading stands over a blank column (KAL-798).
   const anyFolder = shown.some((plot) => plot.jobFolder && plot.jobFolder.toLowerCase() !== plot.name.replace(/\.plt$/i, "").toLowerCase());
   return `
-        <div class="landing-cols${suite ? " is-signed-in" : ""}" aria-hidden="true"><span>Name</span><span>${anyFolder ? "Job folder" : ""}</span><span>Saved</span></div>
-        <ul class="landing-list${suite ? " is-signed-in" : ""}" aria-label="Projects">${shown.map((plot) => landingRowHtml(plot, false, suite)).join("")}
+        <div class="landing-cols${suite ? " is-signed-in" : ""}${canDelete ? " has-delete" : ""}" aria-hidden="true"><span>Name</span><span>${anyFolder ? "Job folder" : ""}</span><span>Saved</span></div>
+        <ul class="landing-list${suite ? " is-signed-in" : ""}${canDelete ? " has-delete" : ""}" aria-label="Projects">${shown.map((plot) => landingRowHtml(plot, false, suite, canDelete)).join("")}
         </ul>`;
 }
 
-function landingListHtml(plots: readonly LandingPlot[], view: { sort: LandingSort; query: string }, suite?: LandingSuite): string {
+function landingListHtml(plots: readonly LandingPlot[], view: { sort: LandingSort; query: string }, suite?: LandingSuite, canDelete = false): string {
   if (plots.length === 0) {
     return `
         <div class="landing-empty">
@@ -342,7 +346,7 @@ function landingListHtml(plots: readonly LandingPlot[], view: { sort: LandingSor
           </p>
         </div>`;
   }
-  return `<div class="landing-results" data-landing-results>${renderLandingResultsHtml(plots, view, suite)}</div>`;
+  return `<div class="landing-results" data-landing-results>${renderLandingResultsHtml(plots, view, suite, canDelete)}</div>`;
 }
 
 /** Search and the sort pick, in the page's head as on Rayon's home. */
@@ -368,6 +372,7 @@ export function renderLandingDeskHtml(
     plots?: readonly LandingPlot[];
     sort?: LandingSort;
     query?: string;
+    canDelete?: boolean;
     /** KAL-580: the bar's sign-in part, a note, the jobs shared from other computers, and the rows' shared names. */
     account?: { barHtml: string; noteHtml: string; afterHtml: string; rows?: LandingSuite };
   } = {},
@@ -396,7 +401,7 @@ export function renderLandingDeskHtml(
             </div>
             ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}
             ${input.account?.noteHtml ?? ""}
-            ${landingListHtml(plots, view, input.account?.rows)}
+            ${landingListHtml(plots, view, input.account?.rows, input.canDelete)}
             ${input.account?.afterHtml ?? ""}
           </main>
         </div>
