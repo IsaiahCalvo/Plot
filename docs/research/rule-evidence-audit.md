@@ -1616,3 +1616,20 @@ one export (`plot labor`), easy to change or drop.
 | AMAG M2150 labor | No EDC calculator has an AMAG row. AMAG's own boards run 2, 4 or 8 doors (datasheet Feb 2026) | The Mercury Trove row by the doors each enclosure runs, the AC24/4 on the I/O row, the plug-on AC8/4 and OC4/8 inside the controller's hours, and Mercury set-up. A note in the estimate says so |
 | Turnstile lane hours | No EDC calculator, ClickUp task or EDC job prices a turnstile (ClickUp search "turnstile": one camera list only). The turnstile maker installs the pedestals (T1 draws its controller by others) | A door with two readers: door, side and wiring rows once, reader rows twice. No pedestal hours |
 | VMS set-up on a big camera job | Job 01's owner estimate gives VSS 50 crew-days for 98 cameras (MTA union basis). EDC's i-PRO calculator 3.4 has two answers: CORP PRICE C7 "Configure VMS (one a job)" 8 h, which EDC priced Drinq Linq with, and its Labor Calculator N6 and N7, 0.62 h of data work a camera, with N21 24.44 h an NVR, left at 0 on that job | Unchanged: 8 h for each 32 cameras. Owner: say if the Labor Calculator's 0.62 h a camera and 24.44 h an NVR should be added |
+
+### Fixes 95 (blind test 6 round 2: cameras and the head end)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| A camera beside a must-see place's name | **Changed: a camera within 15 ft of the name counts, aimed or not** | 550 Madison (job 04) bug 4: a camera 0.16 in (3 ft) from "ELEV LOBBY" was listed. On 550 Madison's sheets the cameras that serve a stair or lobby stand 2 to 16 ft from its name, while the nearest camera to B09 Stair B, which has none, stands 20 ft off. A stair is about 10 ft by 20 ft (IBC 1011.2 width, 1011.6 landings), so 15 ft from its name stays inside it or at its door. |
+| One place the plan names twice | **Changed: listed once, and dropped when any camera covers it or its Location names it**; names that only say what they are (ELEV. LOBBY) stay one place each | Galaxy (job 02) B03: STAIR H printed twice, listed twice |
+| Words past a match line or the crop | **Changed: only words the Sheet shows count** (inside the plan's crop, on this Sheet's side of each match line) | Galaxy L345 (job 03) B03: VESTIBULE past the match line is a B04 room |
+| Hanwha multisensors, Axis split cameras | **Added: library Typicals Q21, Q22, Q23 (PNM-9080VQ), P21 (PNM-7000VD pendant), R28 (FA1105 on FA54), O6 (F1035-E on F41)**, Schneider's own details with the firm's name taken out of the notes | 550 Madison answer p. 65 (19 PNM-9080VQ, 9 PNM-7000VD, 16 F41, 3 FA54), SEC-O04 to O07 (pages 69 to 72); makers' datasheets in docs/reference/products/axis.md and hanwha-vision.md |
+| Head end | **Added: `--rack 45` (SR45UBMD), KVM8, LCD19, WSSV, IE4010** | Job 01 drawings p11 and p12 (45U cabinet, 48-port IE-4000, KVM); gaps.md round 2 gaps 6 and 7 |
+| Typed Genetec lines | **Changed: a typed add-on keeps Plot's lines; a typed base or camera license stands for its own line only** | Job 01 round 2 bug 2 |
+| A home run to another closet | **Changed: the Devices it names leave the old switch for the new closet's**, and `device set --closet` frees a port left on another closet's switch | Job 01 round 2 bug 1: C-G-03 stayed on SW-IDF 1 (773 ft) after a home run and `device set --closet MDF` |
+
+### Owner's calls (fixes 95)
+
+- The garage's "48-port IE-4000" (job 01 p11, p12): Cisco makes no 48-port IE 4000 or IE 4010. Plot offers the IE-4010-4S24P (24 PoE+, 1RU), so 48 drops take two. An IE 5000 or a Catalyst 9300 48-port is the other reading.
+- R28 buys one FA54 main unit for each FA1105 sensor. 550 Madison buys 3 FA54 for its pinhole sensors; an FA54 takes up to four, so sharing one is the other reading.

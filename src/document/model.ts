@@ -2759,6 +2759,14 @@ function closetSpotsStep(before: PlotDocument, after: PlotDocument): PlotDocumen
   return closetSpotsInStep(after, before);
 }
 
+/** Whether any plan Sheet's pathways changed in the step (a home run drawn, edited or deleted). */
+function pathwaysChanged(before: PlotDocument, after: PlotDocument): boolean {
+  if (after.sections === before.sections) return false;
+  const was = new Map(before.sections.flatMap((section) => section.sheets).map((sheet) => [sheet.id, sheet.pathways]));
+  const now = after.sections.flatMap((section) => section.sheets);
+  return now.length !== was.size || now.some((sheet) => was.get(sheet.id) !== sheet.pathways);
+}
+
 /**
  * A Device's cable runs follow its cable list, patch text he typed lands on
  * the runs, and every Device's patch text reads back from them (links/step.ts).
@@ -2768,6 +2776,13 @@ function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   const same = after.devices === before.devices && after.cableTypes === before.cableTypes && after.cableRuns === before.cableRuns && after.equipment === before.equipment && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules;
   // A gear change (a hardened switch's model) repacks an outdoor enclosure's cables (outdoor-switches.ts).
   if (same) {
+    // A home run drawn or edited to another closet moves its Devices' home (closet-homes.ts nearestShown, byRun): their
+    // cables leave the old closet's switch and land on the new one's in the same step, as a Device sent there by hand
+    // does (blind test set 6 job 01 bug 1: a home run to the MDF left four cameras on SW-IDF 1, 372 ft).
+    if (pathwaysChanged(before, after)) {
+      const moved = rehomeLanded(before, after);
+      if (moved !== after) return { ...moved, ...linksStep(moved, moved.devices) };
+    }
     if (after.overrides === before.overrides) return after;
     const packed = packOutdoorSwitches(after);
     return packed === after ? after : { ...packed, ...linksStep(packed, packed.devices) };

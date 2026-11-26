@@ -52,7 +52,7 @@ export const TYPED_PART_LIMITS = { part: 80, maker: 40, description: 60, minIn: 
 
 const PREFIX: Partial<Record<GearKind, string>> = {
   rack: "RACK", patchPanel: "PP", networkSwitch: "SW", fiberEnclosure: "FE", pdu: "PDU", ups: "UPS", nvr: "NVR", gateway: "GW",
-  controller: "ACP", lockPower: "LPS", alarmPanel: "AP", unified: "ACP", pagingHead: "PA", lensHead: "LENS", masterClock: "MC",
+  controller: "ACP", lockPower: "LPS", alarmPanel: "AP", unified: "ACP", pagingHead: "PA", lensHead: "LENS", masterClock: "MC", kvm: "KVM", console: "LCD", workstation: "WS",
 };
 
 function fromGear(eq: Equipment, group: string): HandPart {

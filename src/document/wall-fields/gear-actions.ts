@@ -46,7 +46,7 @@ const set = (closetKey: string, slot: string, prop: GearProp, value: unknown, by
 
 function why(item: GearItem, gear: ClosetGear, retype = true): string {
   if (fixedBox(item)) {
-    if (item.kind === "rack") return `Plot has no rack with that part number. Pick its size in ${gear.closet.name}'s card (plot closet wall --rack 4|8|10|12|18|18f|25|42), or give a catalog rack's part number (EWR-10-17SD, EGAV-PRE6U600D; plot gear catalog lists them). To say who furnishes it, give --by others alone; the Bill of Materials then lists it "by others".`;
+    if (item.kind === "rack") return `Plot has no rack with that part number. Pick its size in ${gear.closet.name}'s card (plot closet wall --rack 4|8|10|12|18|18f|25|42|45), or give a catalog rack's part number (EWR-10-17SD, EGAV-PRE6U600D; plot gear catalog lists them). To say who furnishes it, give --by others alone; the Bill of Materials then lists it "by others".`;
     const name = boxName(item);
     // The hubs' closet supply follows the hubs it feeds (panel-layout/gateway-supply.ts hubClosetBoxes).
     if (item.label === "Hub Power") return `${name} powers the wireless lock hubs past the first on the panels in ${gear.closet.name}. Plot sizes it from those hubs: move a hub to another panel or closet to change it.`;

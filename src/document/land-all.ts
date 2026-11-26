@@ -693,6 +693,9 @@ export function freeRetired<H extends LandHost>(before: LandHost, after: H): H {
  */
 type RehomeHost = LandHost & Partial<Pick<PlotDocument, "closetFloorRules">>;
 
+/** A Device sent by hand: its cable leaves whatever closet it sits in, but the one it was sent to. */
+const ANY_OTHER = "\u0000any other closet";
+
 export function rehomeLanded<H extends RehomeHost>(before: RehomeHost, after: H): H {
   // The Sheets too: a closet tag placed or dragged on a plan changes which closet is nearest (bughunt 21).
   if (closetsOf(after).length < 2 || (after.devices === before.devices && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.sections === before.sections)) return after;
@@ -705,10 +708,14 @@ export function rehomeLanded<H extends RehomeHost>(before: RehomeHost, after: H)
     return !old || figureOf(after, device) === "switch" || pagingHeadFor(after, device) ? [] : [{ device, old }];
   });
   const froms = asked.map(({ old }) => homeClosetOf(before, old)?.closet.id);
-  asked.forEach(({ device }, index) => {
+  // Sent by hand to the closet it already homed to (a home run named it first): its cable may still sit on another
+  // closet's switch. It leaves any closet but the one it was sent to (blind test set 6 job 01 bug 1: `device set
+  // --closet MDF` kept SW-IDF 1, 350 to 773 ft, until the switch was cleared by hand).
+  asked.forEach(({ device, old }, index) => {
     const from = froms[index];
     const to = from ? homeClosetOf(after, device)?.closet : undefined;
     if (from && to && from !== to.id) moved.set(device.id, { from, to });
+    else if (to && device.homeClosetId && device.homeClosetId !== old.homeClosetId && device.homeClosetId === to.id) moved.set(device.id, { from: ANY_OTHER, to });
   });
   if (moved.size === 0) return after;
   const equipment = new Map(equipmentOf(after).map((item) => [item.id, item]));
@@ -718,7 +725,7 @@ export function rehomeLanded<H extends RehomeHost>(before: RehomeHost, after: H)
     if (run.cord || run.a.kind !== "device" || run.b.kind !== "port" || !(run.slot === PATCH_SLOT || isDataRun(after, run))) continue;
     const move = moved.get(run.a.deviceId);
     const on = equipment.get(run.b.equipmentId);
-    if (!move || !on || (on.kind !== "switch" && on.kind !== "patchPanel") || on.closetId !== move.from) continue;
+    if (!move || !on || (on.kind !== "switch" && on.kind !== "patchPanel") || (move.from === ANY_OTHER ? !on.closetId || on.closetId === move.to.id : on.closetId !== move.from)) continue;
     const group = byCloset.get(move.to.id) ?? { closet: move.to, runs: [] };
     group.runs.push(run);
     byCloset.set(move.to.id, group);
