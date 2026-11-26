@@ -12,7 +12,8 @@ import { networkCableHint } from "../src/document/network-cable-hint.ts";
  * - A hint's pasted command keeps a job name with a space in quotes (job 03 bug 3).
  * - A reader typed "HID Signo 40" on a Typical whose reader row names no maker buys from HID, not TBD (job 02 bug 4).
  * - A wall page whose closets he set to the owner's network, so it draws no rack, is titled Wall Layouts (job 02 bug 5).
- * - Such a closet buys no patch panel or cable manager (job 04 bug 6; Schneider 550 Madison p.27, Galaxy SEC-G01/G02).
+ * - Patch panels follow the cable, not the closet: bought while the contractor pulls the CAT6, none once it is by others
+ *   (job 04 bug 6; Schneider 550 Madison p.27, Galaxy SEC-G01/G02; set 1 Bellmawr keeps its panels).
  * - The Intercom Schedule lists each door's own door station beside the masters (job 04 gap 3; 550 Madison p.53).
  */
 
@@ -105,25 +106,14 @@ describe("a closet he set to the owner's network (job 02 bug 5, job 04 bug 6)", 
     expect(gTitles("W")).toContain("Wall Layouts and Rack Elevations");
   });
 
-  it("buys no patch panel or cable manager there, and buys them again on Plot's default", async () => {
-    await drops("P");
-    expect((await network("P")).length).toBeGreaterThan(0);
-    await ok("closet", "wall", "P", "MDF", "--network", "others");
-    expect(await network("P")).toEqual([]);
-    await ok("closet", "wall", "P", "MDF", "--plot", "network");
-    expect((await network("P")).length).toBeGreaterThan(0);
-  });
-
-  it("leaves them off on an existing wall too: the CAT6 lands on the owner's panels", async () => {
+  it("buys patch panels where the contractor pulls the CAT6, on the owner's network too, and none once the cable is by others", async () => {
+    // The patch panel follows the cable, not the closet: set 1 Bellmawr buys them in the owner's closets because EDC runs
+    // the CAT6; 550 Madison's and Galaxy's racks hold none, as their network cable is by others.
     await drops("E");
     await ok("closet", "wall", "E", "MDF", "--wall", "existing", "--network", "others");
+    expect((await network("E")).length).toBeGreaterThan(0);
+    await ok("cable", "edit", "E", "A1", "--by", "others");
     expect(await network("E")).toEqual([]);
-  });
-
-  it("keeps them when he picked the rack size: that rack is the contractor's", async () => {
-    await drops("S");
-    await ok("closet", "wall", "S", "MDF", "--network", "others", "--rack", "12");
-    expect((await network("S")).length).toBeGreaterThan(0);
   });
 });
 
