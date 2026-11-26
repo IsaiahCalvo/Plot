@@ -129,15 +129,27 @@ describe("the frame's header pieces", () => {
     expect(saved).toContain('aria-label="Up to date. Plot saves every change to the job file as you work."');
   });
 
-  it("opens the save details card only while the job is not up to date", () => {
-    saveState.set("failed");
-    setSaveDetailsOpen(true);
-    const open = rightPanel();
-    expect(open).toContain('class="save-details"');
-    expect(open).toContain("data-save-retry");
-    expect(open).toContain('aria-expanded="true"');
+  it("opens the save details card in every state (including Up to date) and only sets aria-controls when open", () => {
     saveState.set("saved");
-    expect(rightPanel()).not.toContain('class="save-details"');
+    setSaveDetailsOpen(false);
+    const closed = rightPanel();
+    expect(closed).not.toContain('class="save-details"');
+    expect(closed).not.toContain('aria-controls="save-details"');
+    expect(closed).toContain('aria-expanded="false"');
+
+    setSaveDetailsOpen(true);
+    const savedOpen = rightPanel();
+    expect(savedOpen).toContain('class="save-details"');
+    expect(savedOpen).toContain('id="save-details"');
+    expect(savedOpen).toContain('aria-controls="save-details"');
+    expect(savedOpen).toContain('aria-expanded="true"');
+    expect(savedOpen).not.toContain("data-save-retry");
+
+    saveState.set("failed");
+    const failedOpen = rightPanel();
+    expect(failedOpen).toContain('class="save-details"');
+    expect(failedOpen).toContain("data-save-retry");
+    expect(failedOpen).toContain('aria-expanded="true"');
     setSaveDetailsOpen(false);
   });
 

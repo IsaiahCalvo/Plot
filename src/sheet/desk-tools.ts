@@ -685,9 +685,9 @@ export function bindUnderlay(input: {
         liveCalibrate.step = "length";
         liveCalibrate.error = "";
       }
-      refreshCalibrate();
       event.preventDefault();
       event.stopPropagation();
+      refreshCalibrate();
       return;
     }
     const bendHit = event.target instanceof Element ? event.target.closest("[data-bend-handle]") : null;

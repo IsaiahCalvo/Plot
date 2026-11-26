@@ -405,16 +405,19 @@ async function restore(path: string, backup: string): Promise<void> {
  * failure that lands after the desk painted must still turn it red. The next
  * paint's slot diff lands on the same HTML, so nothing fights.
  */
+let lastPaintedSaveState = saveState.get();
+
 function paintSaveState(): void {
-  // Up to date shuts the details card for good, so a later failure does not open it unasked.
-  if (saveState.get() === "saved") setSaveDetailsOpen(false);
+  const value = saveState.get();
+  // Finishing a save shuts a prior failure/saving card automatically, while still letting a user open the green card by clicking it (#601).
+  if (value === "saved" && lastPaintedSaveState !== "saved") setSaveDetailsOpen(false);
+  lastPaintedSaveState = value;
   const hadFocus = document.activeElement?.closest("[data-save-state]") != null;
   const html = renderSaveStateHtml().replace(/<!--[^>]*-->/g, "");
   for (const el of document.querySelectorAll("[data-save-state]")) {
     el.outerHTML = html;
   }
   if (hadFocus) document.querySelector<HTMLElement>("[data-save-chip]")?.focus({ preventScroll: true });
-  const value = saveState.get();
   for (const el of document.querySelectorAll(".phone-chip-save")) {
     el.textContent = SAVE_WORD[value];
     const dot = el.previousElementSibling;
@@ -539,12 +542,8 @@ export function configureSaveGuard(next: Deps): void {
       paintSaveState();
       return;
     }
-    // Survey's sync chip: up to date, a click saves now; otherwise it opens or shuts the details.
+    // Survey's sync chip: opens or shuts Save status details in every state, including "Up to date" (#601).
     if (target?.closest("[data-save-chip]")) {
-      if (saveState.get() === "saved") {
-        document.querySelector<HTMLButtonElement>("#save-plot:not(:disabled)")?.click();
-        return;
-      }
       setSaveDetailsOpen(!saveDetailsShown());
       paintSaveState();
       return;

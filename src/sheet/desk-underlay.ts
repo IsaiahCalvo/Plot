@@ -3,10 +3,10 @@ import type { CalibrateDrawingScaleInput, Sheet, Underlay } from "../document/mo
 import { PLAN_SNAP_KIND } from "../document/snap.ts";
 import { isSnapKindOn } from "../document/snap-curves.ts";
 import { warmPlanLines } from "./underlay-vector-cache.ts";
-import type { CalibrateSession } from "./calibrate-ui.ts";
 import { paperDistanceInches, parseWorldInches, resolveScalePages } from "../document/scale.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { calibrate, clearCalibrate, printedNote, readApplyScope, scalePreview, setButtonWords, snapButtonHtml, snapSuggestion, startCalibrate } from "./calibrate-ui.ts";
+import { focusLength } from "./calibrate-focus.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
 import { imageUnderlaySrc, rasterPdfUnderlay } from "./underlay-raster.ts";
 import { underlayPaintKey } from "./underlay-paint-key.ts";
@@ -55,31 +55,6 @@ export function repaintCalibrateForm(input: CalibrateFormInput): void {
 }
 
 let exactNext = false;
-/** The session whose Length field was already focused once, so a repaint never steals the caret back. */
-let focusedFor: CalibrateSession | null = null;
-
-/**
- * Bluebeam's Calibrate: after the second point the caret waits in Length, so
- * typing 120' and Enter is the whole step.
- */
-function focusLength(root: HTMLElement): void {
-  const session = calibrate.session;
-  const field = root.querySelector<HTMLInputElement>("[data-calibrate-length]");
-  if (!session || session.step !== "length" || !field || focusedFor === session) {
-    return;
-  }
-  focusedFor = session;
-  const put = (): void => {
-    const live = root.querySelector<HTMLInputElement>("[data-calibrate-length]") ?? field;
-    if (live.isConnected && document.activeElement !== live) {
-      live.focus({ preventScroll: true });
-      live.setSelectionRange(live.value.length, live.value.length);
-    }
-  };
-  put();
-  // The press that set the second point ends after this paint; take focus back from it.
-  window.setTimeout(put, 0);
-}
 
 export function bindCalibrateForm(input: CalibrateFormInput): void {
   input.root.querySelector<HTMLInputElement>("[data-calibrate-length]")?.addEventListener("input", (event) => {

@@ -235,6 +235,7 @@ export const JOB_COMMANDS: Command[] = [
         from: "walkthru",
         ...(walk.pkg.job?.name ? { walk: walk.pkg.job.name } : {}),
         pages: plan.pages.map((one) => ({ page: one.page, sheet: one.sheet, title: one.title, ...(one.isNew ? {} : { already: true }) })),
+        ...(plan.addedSheets?.length ? { addedSheets: plan.addedSheets } : {}),
         devices: plan.devices.length,
         byBlock,
         notInJob: plan.notInJob.map(({ choices, blockId: _id, ...one }) => ({ ...one, blocks: choices.map((choice) => choice.name) })),

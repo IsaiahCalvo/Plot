@@ -56,12 +56,21 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string }): string {
   const { plan } = input;
   const fresh = plan.pages.filter((page) => page.isNew);
+  const added = plan.addedSheets ?? [];
   const pages = plan.pages.map((page) => `${page.page} ${page.isNew ? "becomes" : "is already"} ${page.sheet}${page.title ? `, ${page.title}` : ""}`);
+  const extraSheets = added.map((one) => `${one.sheet}${one.title ? `, ${one.title}` : ""}`);
   const blocks = plan.byBlock.map((one) => `${one.count} × ${one.block}`);
   const here = plan.alreadyHere.count ? [`${plural(plan.alreadyHere.count, "device is", "devices are")} in this job already, so ${plan.alreadyHere.count === 1 ? "it is" : "they are"} skipped.`] : [];
   const can = plan.actions.length > 0;
+  const summaryParts: string[] = [];
+  if (fresh.length > 0 || added.length === 0) summaryParts.push(plural(fresh.length, "plan Sheet", "plan Sheets"));
+  if (added.length > 0) summaryParts.push(`${plural(added.length, "other Sheet", "other Sheets")} (${added.map((one) => one.sheet).join(", ")})`);
+  summaryParts.push(plural(plan.devices.length, "device", "devices"));
+  const joined = summaryParts.length === 2
+    ? `${summaryParts[0]} and ${summaryParts[1]}`
+    : `${summaryParts.slice(0, -1).join(", ")}, and ${summaryParts.at(-1)}`;
   const sub = can
-    ? `Adds ${plural(fresh.length, "plan Sheet", "plan Sheets")} and ${plural(plan.devices.length, "device", "devices")}. Nothing changes until you import. Ctrl+Z takes it all back.`
+    ? `Adds ${joined}. Nothing changes until you import. Ctrl+Z takes it all back.`
     : "Nothing to add: this job already has this walk.";
   return `
     <div class="dialog-backdrop" data-walk-review>
@@ -71,7 +80,7 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string }):
           <button type="button" class="p-btn is-icon dialog-x" data-wr-close aria-label="Close">${CLOSE_SVG}</button>
         </div>
         <p class="dialog-sub">${sub}</p>
-        <div class="ir-list">${group("Pages", plan.pages.length, pages)}${group("Devices", plan.devices.length, blocks)}${pickGroup(plan)}${group("Already here", plan.alreadyHere.count, here)}${group("Notes", plan.notes.length, plan.notes)}</div>
+        <div class="ir-list">${group("Pages", plan.pages.length, pages)}${group("Other Sheets added", added.length, extraSheets)}${group("Devices", plan.devices.length, blocks)}${pickGroup(plan)}${group("Already here", plan.alreadyHere.count, here)}${group("Notes", plan.notes.length, plan.notes)}</div>
         <div class="dialog-actions">
           <button type="button" class="secondary" data-wr-close>${can ? "Not now" : "Close"}</button>
           ${can ? `<button type="button" data-wr-import>Import</button>` : ""}
