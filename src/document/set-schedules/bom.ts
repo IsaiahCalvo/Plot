@@ -340,9 +340,17 @@ function typedModel(device: Device): string {
   return deviceField(device, "model").trim();
 }
 
+/**
+ * Makers a typed Model may lead with though no Typical row in the job names them. Plot's A1 and the library's A5 draw
+ * their reader as a bare "Card Reader" row with no maker, so 56 doors typed "HID Signo 40" printed Manufacturer TBD
+ * (blind test set 6 job 02, rounds 2 and 3). HID makes the Signo readers: HID Signo Reader Install Guide PLT-03704
+ * Rev. A.4 (docs/reference/typicals/component-primer.md), the reader Plot's own A2 wiring is drawn from.
+ */
+const CATALOG_MAKERS: readonly string[] = ["HID"];
+
 /** Every maker the job's Typicals name, longest first, to read a typed "Ubiquiti NS-5AC" as maker and part. */
 function jobMakers(host: SetScheduleHost, devices: readonly Device[]): string[] {
-  const makers = new Set<string>();
+  const makers = new Set<string>(CATALOG_MAKERS);
   for (const device of devices) for (const part of typicalOf(host, device)?.parts ?? []) if (part.maker.trim()) makers.add(part.maker.trim());
   return [...makers].sort((a, b) => b.length - a.length);
 }

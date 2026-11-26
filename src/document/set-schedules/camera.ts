@@ -89,6 +89,8 @@ const MODEL_MAKERS: readonly (readonly [RegExp, string])[] = [
   [/^(?:XN[A-Z]|QN[A-Z]|PN[A-Z]|TN[A-Z]|ANV|HCV)-/i, "Hanwha Vision"],
   [/^C[A-Z]\d{2}(?:-|$)/i, "Verkada"],
   [/^[MPQF]\d{4}(?:-|$)/i, "Axis"],
+  // A reader typed by its HID model alone ("Signo 40"): HID Signo Reader Install Guide PLT-03704 (component-primer.md).
+  [/^Signo\b/i, "HID"],
 ];
 export function makerOfModel(model: string): string | undefined {
   const typed = model.trim();

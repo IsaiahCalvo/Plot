@@ -14,6 +14,7 @@ import { AgentError } from "./session.ts";
 import { recorderShortfall, recorderShortfallText } from "../document/recorder-storage.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { panelJob, type PanelHost } from "../document/panel-layout/index.ts";
+import { cliWord } from "../document/cli-word.ts";
 
 /**
  * The boxes Plot hangs on each closet's wall and in its rack (Section G), and
@@ -221,7 +222,7 @@ function recorderSwapNote(before: PlotDocument, after: PlotDocument, closet: Clo
   const had = new Set(closetBoxes(gearOfCloset(before, closet.closet.name)).map((row) => row.item.key));
   const made = now.wall.find((g) => g.kind === "nvr" && !had.has(g.key));
   if (!made || now.rack?.items.some((g) => g.kind === "nvr")) return undefined;
-  return `${made.tag} is now the ${made.partNumber || made.label}, on a wall shelf. The rack NVR${old.partNumber ? ` (${old.partNumber})` : ""} is off. To put it back, take this one out: plot gear hide ${job} "${closet.closet.name}" ${made.tag}.`;
+  return `${made.tag} is now the ${made.partNumber || made.label}, on a wall shelf. The rack NVR${old.partNumber ? ` (${old.partNumber})` : ""} is off. To put it back, take this one out: plot gear hide ${cliWord(job)} "${closet.closet.name}" ${made.tag}.`;
 }
 
 export const GEAR_COMMANDS: Command[] = [

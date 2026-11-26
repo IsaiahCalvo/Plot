@@ -9,6 +9,7 @@ import { planScaleOf } from "./pathways.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
+import { cliWord } from "./cli-word.ts";
 
 /**
  * A panel in a closet nearer the gateways (blind test 3 job 02 round 3, gap 1: two panels ran gateways up to 820 ft of
@@ -170,7 +171,7 @@ export function gatewayClosetHint(doc: PlotDocument, job?: string): string | nul
     const names = one.gateways.map((g) => g.name);
     const closetFt = Math.max(...one.gateways.map((g) => g.closetFt));
     const panelFt = Math.min(...one.gateways.map((g) => g.panelFt));
-    return `${one.closet} has no panel, and ${listed(names)} ${names.length === 1 ? "is" : "are"} about ${closetFt} ft from it, and at least ${panelFt} ft from ${one.panel}. Put an ACP in ${one.closet} (plot device add <job> --block ACP --sheet ${one.sheet} --location ${one.closet} ...), so ${names.length === 1 ? "it runs" : "they run"} a short bus from there. A controller in each closet that serves locks keeps each bus short.`;
+    return `${one.closet} has no panel, and ${listed(names)} ${names.length === 1 ? "is" : "are"} about ${closetFt} ft from it, and at least ${panelFt} ft from ${one.panel}. Put an ACP in ${one.closet} (plot device add <job> --block ACP --sheet ${one.sheet} --location ${cliWord(one.closet)} ...), so ${names.length === 1 ? "it runs" : "they run"} a short bus from there. A controller in each closet that serves locks keeps each bus short.`;
  }));
   // The farthest gateway of each panel: one line a panel, not one a gateway.
   const byPanel = new Map<string, FarGateway>();

@@ -5,6 +5,7 @@ import { reconcilePages } from "../recipes/reconcile.ts";
 import { drawingNumber, titleSourceSheet, type Sheet } from "../sheet.ts";
 import { existingWallColumn, wallFieldPlan, wallFieldSet, type WallColumn, type WallEntry } from "./columns.ts";
 import type { WallFieldHost } from "./closets.ts";
+import { ownersNetworkOffWall } from "./owners-network-drawn.ts";
 import { boldWidthIn } from "../print-text.ts";
 import { printedWeights, wallFieldItems, WALL_MAX_SCALE, WALL_TITLE_PT } from "./layout.ts";
 import { PAGE_PAD_IN } from "../set-schedules/layout.ts";
@@ -111,16 +112,26 @@ export const ENCLOSURE_TITLE = "Enclosure Schedule";
  */
 export const EXISTING_WALLS_TITLE = "Closet Equipment, Existing Conditions";
 
-/** Each wall page's title: the drawn pages count among themselves, and so do the pages of unsurveyed closets. */
-function wallTitles(groups: readonly (readonly WallEntry[])[]): string[] {
-  const bare = groups.map((group) => group.every((entry) => entry.kind === "existing"));
-  const total = (which: boolean): number => bare.filter((one) => one === which).length;
-  const at = new Map<boolean, number>();
-  return bare.map((which) => {
+/**
+ * A page whose every closet he set to the owner's network (`closet wall --network others`), so fixes 96 leaves the
+ * owner's rack off and the page draws only the plywood, trough, enclosures and supplies. Schneider titles those pages
+ * "Security Wallfield Layouts", no rack on them (Project Galaxy SE-006 Package 1, drawing list SEC-G01-P1 and
+ * SEC-G02-P1; blind test set 6 job 02 round 3 gap 5: G02 and G03 kept "Wall Layouts and Rack Elevations").
+ * A rack-less page on Plot's default network words keeps WALL_FIELD_TITLE: the merged Section G tests pin it
+ * (wall-fields, shared-schedule-sheets, recipes-reconcile), so that wider change is the owner's call.
+ */
+export const WALLS_ONLY_TITLE = "Wall Layouts";
+
+/** Each wall page's title: pages of one title count among themselves (drawn with a rack, walls only, unsurveyed closets). */
+function wallTitles(groups: readonly (readonly WallEntry[])[], host: WallFieldHost): string[] {
+  const ownersOnly = (group: readonly WallEntry[]): boolean => group.every((entry) => entry.kind === "wall" && ownersNetworkOffWall(host, entry.gear));
+  const words = groups.map((group) => (group.every((entry) => entry.kind === "existing") ? EXISTING_WALLS_TITLE : ownersOnly(group) ? WALLS_ONLY_TITLE : WALL_FIELD_TITLE));
+  const total = (which: string): number => words.filter((one) => one === which).length;
+  const at = new Map<string, number>();
+  return words.map((which) => {
     const n = (at.get(which) ?? 0) + 1;
     at.set(which, n);
-    const words = which ? EXISTING_WALLS_TITLE : WALL_FIELD_TITLE;
-    return total(which) > 1 ? `${words} ${n} of ${total(which)}` : words;
+    return total(which) > 1 ? `${which} ${n} of ${total(which)}` : which;
   });
 }
 
@@ -366,7 +377,7 @@ let wantsKept: { key: readonly unknown[]; wants: PageWant[] } | null = null;
 function wallFieldWantsNow(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }): PageWant[] {
   const groups = wallPagesOf(host);
   const withSchedule = hasSchedule(host) && wallFieldPlan(host).entries.length > 0;
-  const titles = wallTitles(groups);
+  const titles = wallTitles(groups, host as unknown as WallFieldHost);
   const seen = new Map<string, number>();
   const walls = groups.map((group, index): PageWant => {
     const closet = group[0]!.id.slice(0, group[0]!.id.lastIndexOf(":"));
