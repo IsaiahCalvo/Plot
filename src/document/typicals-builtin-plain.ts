@@ -76,12 +76,11 @@ export const BUILTIN_B11 = door("B", 11, "Card Reader Door, Maglock on the Lock 
   row("Request-to-exit Push Button, Pneumatic Time Delay, Form Z", "Alarm Controls", "TS-14"), BOX, ...OPERATOR_ROWS,
 ], DOOR_MAGLOCK_OPERATOR, counted(["L", 1], ["D1", 3]));
 
-/** G1: the relay board is a Typical part only, so the BOM buys it per cab; the panel's own board list does not take it yet. */
+/** G1: its key lists the drawing's own parts; the relay board is the panel's (reader-elevator-relay.ts). */
 export const BUILTIN_G1 = door("G", 1, "Elevator Cab Card Reader, Floor Enable Relays on a Relay Output Board", [
   row("Card Reader, OSDP, in the elevator cab's car station"),
   BOX,
-  row("Output Control Module, 16 Relays, one relay per floor on access (the panel family's own board)", "Mercury", "MR16OUT"),
-  others("Elevator Interface Panel and Traveling Cable (by elevator contractor)"),
+  others("Elevator Interface Panel, one floor enable pair per floor"),
 ], ELEVATOR_FLOOR_RELAYS, cables("L1", "E1"), "CR-EL-xx-yy");
 
 /**

@@ -11,20 +11,20 @@ import { READER_ONLY } from "./reader-only.ts";
  * board in the elevator panel (550 riser p.17: relay panels in EMR 5-08 and service EMR 38-04).
  *
  * The board is the panel family's own output module (Mercury MR16OUT: 16 Form C relays, MR16OUT installation manual;
- * Lenel sells it as LNL-1200, AMAG's is the M2150-AC8). It is a Typical part only, so the BOM buys one per cab; the
- * panel's board list does not take it yet (550 Madison gap 6: `panel board --add MR16OUT` refused). The reader and L1 are
+ * Lenel sells it as LNL-1200, AMAG's is the M2150-AC8). It is the panel's, not a G1 part: the detail's key lists only
+ * what the drawing shows (test/outdoor-run-key-extras), and the panel's board list does not take it yet (550 Madison
+ * gap 6: `panel board --add MR16OUT` refused), so a job buys it with `bom add` until the panel builder adds it. The reader and L1 are
  * A1's; the cab's traveling cable is the elevator contractor's, as A34 and 550 G1 say.
  */
 
-/** The elevator contractor's interface panel: one enable pair per floor. Drawn at the far end of E1 only. */
+/** The elevator contractor's interface panel: one enable pair per floor. Drawn at the far end of E1, keyed as G1's third row. */
 const ELEVATOR_INTERFACE: PartSpec = {
   id: "EIP",
   kind: "doorOperator",
   label: "Elevator Interface Panel",
-  keyText: "Elevator Interface Panel, one floor enable pair per floor (by elevator contractor)",
+  keyText: "Elevator Interface Panel, one floor enable pair per floor",
   productId: "Elevator interface panel (by elevator contractor)",
   byOthers: true,
-  keyed: false,
   role: "remote",
   size: { w: 12, h: 12, d: 4 },
   mount: { heightIn: 48, ref: "floor" },

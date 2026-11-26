@@ -68,12 +68,12 @@ describe("the new library Typicals", () => {
     expect(b10.jumpers?.length).toBe(1);
   });
 
-  it("G1 buys the panel family's relay board as a Typical part and runs one E1 per floor to the elevator panel", () => {
+  it("G1 runs one E1 per floor from a relay board's NO and C to the elevator panel, and keys only what it draws", () => {
     const g1 = lib("lib-door-g1");
-    expect(g1.parts.some((p) => p.partNumber === "MR16OUT")).toBe(true);
     const e1 = g1.wiring!.cables.find((c) => c.code === "E1")!;
     expect(e1.homeTerminals).toEqual({ Red: "NO", Black: "C" });
     expect(g1.wiring!.parts.find((p) => p.id === "EIP")?.byOthers).toBe(true);
+    expect(g1.parts.length).toBe(3);
   });
 
   it("A49 and K2 are the 2N line, with no Aiphone part", () => {
