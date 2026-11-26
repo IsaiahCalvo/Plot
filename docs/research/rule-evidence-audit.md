@@ -1577,3 +1577,19 @@ one export (`plot labor`), easy to change or drop.
 
 
 | The relay board on the panel's board list | 550 Madison gap 6: `panel board --add MR16OUT` was refused; the board is the panel builder's | `bom add` for now (G1's key lists only its drawing). Note for the panel builder: let the panel's board list take MR16OUT (and LNL-1200, M2150-AC8) |
+
+### KAL-612 fixes 96 (blind test set 6 round 2: by others and cable)
+
+| Rule | Change | Evidence |
+| --- | --- | --- |
+| A Device sent to a closet on the floor's other plan (two half plans, each its own page) | **Added: the Issue warning names the plan the closet is on and the two ways to give the length** (a home run to the plan's edge with `--beyond`, or a typed Cable length). The length stays blank | Galaxy Package 2 job 03 bug 5: CR-5-18 on B06 (Level 5 East) to ACP-5-01 in 5W.TR on B05 (Level 5 West). The pages share no spot; bughunt 17's ruling and test/bughunt-17.test.ts keep the blank until he gives a length |
+| Closet fiber: a home run from each IDF, or a chain | **Added: a `riser show` hint (`fiberChain`)** when three or more closets of one building each run new fiber to the main closet and a chain saves a quarter or more. Nothing changes until he edits the backbones | EDC Battery Parking Garage SE-201.00: 14 IDFs chained by fiber, each to the one below, grade's IDF ADD-2 to the MDF; the bid buys 500 LF of fiber. Plot's home runs ran 8,690 ft; the chain Plot offers runs about 950 ft |
+| CAT6 drop and loop allowance | **Not changed** (10 ft a run) | Battery Parking Garage: 6,000 LF of CAT6 against 5,500 LF of conduit "from cameras to IDFs and MDF", about 5 ft a camera over the conduit, but its 14 IDFs sit two a level. Plot's 113 ft a camera comes from the drawn home runs and the tester's closet spread (1 IDF on level 1, 125 cameras against 98), not the 10 ft slack. One job is too little to cut the slack on every job |
+
+### Owner's calls (fixes 96)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Data cable when the notes put network cable on others | Schneider, Galaxy Package 2 p.4: A1 "See Note 1", "All network cables, including patch cords, are to be provided by others." EDC, Bellmawr (blind 02, V3 pp.1 to 4): "NEW CAT6" at every camera on the owner's PoE switch (By Others) | Bought, with a `job check` hint (`checks.networkCable`) naming `cable edit <job> A1 --by others`. Plot never marks it itself |
+| Network gear by others on a new wall layout (job 02 gap 7) | Schneider SEC-G01-P1 and SEC-G02-P1: plywood, enclosures, trough, EMT and fire alarm tie-in only, no rack or network gear. EDC Avon (rebuild 05: "rack, switch and PDU print by others though the originals name none of them"), Manchester (rebuild 32 gap 17, hidden by hand). Plot draws the by-others rack and its rack elevation | **Not built: blocked by merged tests.** `closet wall --network others` equals Plot's default ("SW (By Others)"), so the store keeps no mark of it, and leaving the rack off for every closet on the owner's network takes Section G pages away that test/recipes-reconcile.test.ts (G01 to G04 numbering, 6 tests), test/generated-keep.test.ts (8 tests) pin. The owner rules first |
+| An existing rack by others on the BOM (job 01) | `closet wall MDF --network edc --rack existing` lists "Existing Rack (by others)", qty 1, no part | **Not built: blocked by merged tests.** test/kal612-fixes-66.test.ts ("reads Existing Rack (by others) with more than four drops") and test/rebuild-gaps-162.test.ts (gap 163-5) require that row |
