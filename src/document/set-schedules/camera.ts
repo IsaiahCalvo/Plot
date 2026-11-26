@@ -4,6 +4,7 @@ import { typicalIsOutdoor } from "../plan-symbols.ts";
 import { partQty, type Typical } from "../typicals.ts";
 import type { Device } from "../device.ts";
 import { deviceField } from "../device.ts";
+import { bareMountFeet } from "../systems/clock-heights.ts";
 
 /** Location words for a spot out in the weather, under a roof or not: a portico, canopy, soffit, exterior wall. */
 const OUT_IN_THE_WEATHER = /\b(portico|canopy|overhang|soffit|exterior|outdoors?|outside|parking|light pole|pole)\b/i;
@@ -113,11 +114,21 @@ function num(value: number): string {
   return String(Math.round(value * 10) / 10);
 }
 
+/**
+ * A typed Mount Height as the cell prints it: a bare number is feet, as Plot reads it for the cone and the pole climb
+ * (cameraMountIn), so "12" prints "12 ft" beside the other rows' "20 ft" (blind test 5 job 01, Red Bank round 8 bug 2).
+ * Words he typed with a unit ("12'-0\"", "3.5 m") stay as typed.
+ */
+export function mountHeightWords(typed: string): string {
+  const feet = bareMountFeet(typed);
+  return feet !== null ? `${feet} ft` : typed;
+}
+
 /** What the lens, angle, heading, purpose and reach cells say for one camera. */
 export function cameraView(host: SetScheduleHost, device: Device): { model: string; lens: string; angle: string; heading: string; purpose: string; reach: string; mount: string } {
   const optics = cameraOptics(host, device);
   const typed = deviceField(device, "model");
-  const mountTyped = deviceField(device, "mountHeight");
+  const mountTyped = mountHeightWords(deviceField(device, "mountHeight"));
   if (optics.kind !== "lens") {
     const model = optics.kind === "noLens" ? optics.product : typed;
     return { model, lens: optics.kind === "noLens" ? "No lens figures" : "", angle: "", heading: "", purpose: "", reach: "", mount: mountTyped };

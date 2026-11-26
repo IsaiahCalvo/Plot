@@ -1,6 +1,7 @@
 import { WALL_TWINS, wallTwinCode } from "../document/camera-wall-twin.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { planPlaces } from "../document/plan-places.ts";
+import { isSitePlanSheet } from "../document/plan-furniture.ts";
 import { isOutdoorEthernet, isIndoorEthernet } from "../document/max-run.ts";
 import { homeClosetOf } from "../document/links/index.ts";
 import { flag, type Args } from "./args.ts";
@@ -16,7 +17,8 @@ const ON_WORDS_IN = 0.375;
 /**
  * `device add` rows of a multisensor with no --typical, dropped on a building the plan's own words name ("MASONRY
  * BUILDING"), take that camera's outdoor wall mount (camera-wall-twin.ts; Red Bank Marine Park, blind test 5 job 01,
- * round 7 bug 2). A row whose Location reads indoors, under a roof or on a pole keeps its Block's Typical.
+ * round 7 bug 2), as do rows on a building's own plan whose Location says outside ("Exterior": Bellmawr, blind test 02).
+ * A row whose Location reads indoors, under a roof, on a pole or as a pendant keeps its Block's Typical.
  */
 export async function withPlanBuildingWalls(doc: PlotDocument, rows: Args[]): Promise<Args[]> {
   const wants = (row: Args): { sheetId: string; at: { x: number; y: number } } | null => {
@@ -43,8 +45,11 @@ export async function withPlanBuildingWalls(doc: PlotDocument, rows: Args[]): Pr
       const ys = place.ring.map((p) => p.yIn);
       return ask.at.x >= Math.min(...xs) - ON_WORDS_IN && ask.at.x <= Math.max(...xs) + ON_WORDS_IN && ask.at.y >= Math.min(...ys) - ON_WORDS_IN && ask.at.y <= Math.max(...ys) + ON_WORDS_IN;
     });
-    if (!on) return row;
-    const code = wallTwinCode(doc.typicals, findBlockRef(doc, flag(row, "block")!), flag(row, "location") ?? "", true);
+    // Off the plan's building words, a Location with an outside word alone ("Exterior") still puts it on the building's
+    // outside wall when the Sheet is a building's own plan, not a site plan (Bellmawr, blind test 02).
+    const sheet = findSheetRef(doc, ask.sheetId);
+    const buildingPlan = !!sheet.building?.trim() && !isSitePlanSheet(sheet);
+    const code = wallTwinCode(doc.typicals, findBlockRef(doc, flag(row, "block")!), flag(row, "location") ?? "", on, buildingPlan);
     if (!code) return row;
     const flags = new Map(row.flags);
     flags.set("typical", [`library:${code}`]);

@@ -1436,7 +1436,7 @@ one export (`plot labor`), easy to change or drop.
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
 | A CH63-E on a flat outside wall | The library draws the CH63-E outdoors only on a corner (R14); the large arm alone on a wall exists for the CH53-E (R9) | R14 until the library has a CH63-E wall arm |
-| An outdoor wall camera's height | R14's drawing reads 8 ft; the tester typed 12 ft on Red Bank; no EDC page names a wall height for a park building | The detail's own 8 ft; type Mount Height to change it |
+| An outdoor wall camera's height | R14's drawing reads 8 ft; the tester typed 12 ft on Red Bank; no EDC page names a wall height for a park building | Changed in fixes 86: 10 ft (see below) |
 | Lots a plan does not list | A neighbor's lot (the boat club's 2.02) touches the park; joining every touching lot would cover it | Only listed lots join; the rest are named under `left` to check |
 
 ### Fixes 85 (blind test 5 round 7: South River ES wireless locks)
@@ -1555,3 +1555,23 @@ one export (`plot labor`), easy to change or drop.
 | --- | --- | --- |
 | Conduit fill inside a building | EDC job 01 runs up to 8 CAT6 in 1" RGS (over NEC 40% fill); NEC Chapter 9 asks 1-1/4" EMT for 8 | NEC fill (1-1/4" for 8), so the size never fails inspection |
 | Cellar tags | Galaxy's sheets name levels C1 and C2 (tags like 310-B02-C01); Plot prints P1 and P2 | `--floor C2` is taken as P2; tags still print P2 until the owner says cellar letters should print |
+
+### Fixes 86 (blind test 5 round 8: Red Bank Marine Park cameras; set 1 Bellmawr cameras)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| A camera detail's cable code | **Changed on the printed page only: the scene's code word and a drawn detail's home callout follow the one code every work camera on the Typical runs** (mixed codes keep the drawing's) | Round 8 bug 1: O01's corner detail printed A1 and the pole dome A7 while all 8 cameras ran A8; R17 printed A1 though its own cable is A7 (Columbia O2's lifted "A1") |
+| An outside wall detail fed from an outdoor enclosure | **Changed on the printed page only: Rock Center P3's overhead outdoor panel ("Exterior Soffit"), "3/4\" Conduit to above finished ceiling" and "thru J-hooks" go; the run reads "Outdoor CAT6 (A8) in conduit from the enclosure" and a note says it comes underground and up the wall to the junction box; Columbia O2's "To Surge Suppressor At Building Entry" reads "To PoE Network Switch in <enclosure>"** | P3 (SE-011 Rev2 p.97) runs to a ceiling inside; Red Bank bid item 94 runs each pole's data in a buried 2 in. conduit from the cabinet, and C-1-08 homes to the same outdoor box |
+| The surge protector of an outside wall camera | **Changed: the detail's home reads "To Surge Protector in <enclosure>" when the enclosure hangs its Ditek in the box; `gear list` says it goes in this enclosure, between the cable and the switch port** | P3 itself sends its cable "To Ditek Surge Protector in IT Room"; round 8 bugs 1 and 4: SP-7 named no spot and the corner detail drew none |
+| A bare typed Mount Height | **Changed: 60 or less is feet for a camera or a pole ("12" is 12 ft, printed "12 ft"); a bigger bare number and words with a unit read as before** | Round 8 bug 2: "12" printed with no unit and the cone used 12 in. ADA 307.4 keeps a camera's bottom at 80 in or more, and 60 ft is the most Plot takes, so no bare number up to 60 means inches |
+| An outside wall camera's height | **Changed: 10 ft when its outside wall Typical draws it lower; a typed Mount Height wins** | Verkada CP52-E install guide V1.8 p.3: 8 to 10 ft above the ground on a wall arm; Verkada's LPR help page: CB53-E and CB63-E 8 to 10 ft. The top of that range keeps it out of reach at a public site (round 8 bug 3) |
+| A multisensor at a bare "Exterior" | **Changed: on a building's own plan (a Sheet with a Building, not titled as a site plan) it takes the outdoor wall mount (CH53-E R9, R13 on a corner); "pendant" or "pole" in the Location keeps the Block's or pole Typical** | Bellmawr (set 1 job 02): five CH53-E at "Exterior" on the schools' floor plans took R1, the indoor pendant. Its EDC design names no mount |
+| An EDC mount detail at an owner's switch | **Changed: "To PoE Network Switch" reads Schneider's "To PoE Switch (By Others)", in the detail and the Cable Schedule, while every camera on it runs to a closet whose switch is the owner's** | Bellmawr: R1 printed "To PoE Switch (By Others)" and its Cable Schedule rows read "PoE Switch (By Others)"; moved to R9, its five cameras would have lost the words while the district's switches stayed. The rows now read as round 17 did |
+
+### Owner's calls (fixes 86)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| An outside wall camera's height | Verkada: 8 to 10 ft on a wall arm (CP52-E guide, LPR page); the Red Bank tester typed 12 ft; no EDC or Schneider page names one | 10 ft |
+| A lot spot's words (round 8 bug 5) | The spot counts as no new pole; its words say "on a light pole there or a new pole". kal612-fixes-78.test.ts pins those words | Left as is: the test pins the words, so the owner rules first |
+
