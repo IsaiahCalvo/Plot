@@ -6,7 +6,8 @@ import { rs485Links } from "../riser/riser-rs485.ts";
 import { typicalIsOutdoor } from "../plan-symbols.ts";
 import { coaxOnEcHeadEnd } from "../land-all.ts";
 import { floorText } from "../floor-label.ts";
-import { deviceField, hasExtender, lockPowerValue, type Device } from "../device.ts";
+import { endOfSale } from "../end-of-sale.ts";
+import { cameraBlockModel, deviceField, hasExtender, lockPowerValue, type Device } from "../device.ts";
 import { SURE_FI_KIT, wirelessLinkOf } from "../door-wireless-link.ts";
 import { deviceLeaves } from "../door-leaves.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
@@ -420,7 +421,9 @@ const READER_MODEL = /\b(?:AD\d{2}|RP?K?\d{2}|Signo|MTB\d+|reader|keypad)\b/i;
  * the row's part number is the fuller SKU of it (Camden: CD63-E typed on CD63-512E-HW keeps the storage size).
  */
 function boughtModel(device: Device, row: Typical["parts"][number] | undefined, kind?: string): string {
-  const typed = typedModel(device);
+  // No Model typed: a maker's camera Block buys its own camera, not the one its Typical draws (Battery Garage, blind test
+  // set 6 job 01 bug 3: WV-S8544L Blocks on R10 bought R10's WV-S8543).
+  const typed = typedModel(device) || (kind === "camera" ? blockCamera(device, row) : "");
   const own = (row?.partNumber ?? "").trim();
   if (!typed || !row || typed.toLowerCase() === own.toLowerCase()) return "";
   // A door's typed Model takes its reader only when it names a reader (Cape May's AD64), not the intercom at that door (Somerset's TD53).
@@ -434,6 +437,18 @@ function boughtModel(device: Device, row: Typical["parts"][number] | undefined, 
   const pieces = typed.toUpperCase().split("-");
   const base = /\d/.test(pieces[0]!) || pieces.length < 2 ? pieces[0]! : `${pieces[0]}-${pieces[1]}`;
   return own.length > typed.length && own.toUpperCase().startsWith(base) ? "" : typed;
+}
+
+/**
+ * The camera a maker's camera Block buys on a Typical drawn for another camera. A Block of a model its maker stopped selling
+ * keeps the Typical's camera when that is the model the maker names in its place (`device add --block "Verkada CB62-TE"
+ * --typical Q18` buys Q18's CB63-TE, end-of-sale.ts).
+ */
+function blockCamera(device: Device, row: Typical["parts"][number] | undefined): string {
+  const model = cameraBlockModel(device.blockId);
+  const next = model ? endOfSale(model)?.next : undefined;
+  if (next && (row?.partNumber ?? "").trim().toUpperCase().startsWith(next.toUpperCase())) return "";
+  return model;
 }
 
 /** The LENS cabinet a Block with the LENS panel figure stands for: an expansion, a LENS-2, else the LENS IP head end. */

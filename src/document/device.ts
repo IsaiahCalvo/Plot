@@ -816,6 +816,18 @@ export const HANWHA_CAMERA_BLOCK_IDS: readonly (readonly [string, string, string
   ["block-hw-pnm-7000vd", "PNM-7000VD", "lib-camera-hw-r4"],
 ];
 
+/** The Axis camera Blocks: id, model, and the library Typical each takes (typicals-builtin-cameras.ts AXIS_CAMERA_BLOCKS). */
+export const AXIS_CAMERA_BLOCK_IDS: readonly (readonly [string, string, string])[] = [];
+
+/**
+ * The camera model a maker's camera Block stands for ("WV-S8544L" for block-ip-s8544), else "". A Device of that Block
+ * buys this model even on another camera's Typical: Battery Garage (blind test set 6, job 01 bug 3) put WV-S8544L Blocks
+ * on R10, the WV-S8543's wall bracket, and the Bill of Materials bought the WV-S8543.
+ */
+export function cameraBlockModel(blockId: string): string {
+  return [...VERKADA_CAMERA_BLOCK_IDS, ...IPRO_CAMERA_BLOCK_IDS, ...HANWHA_CAMERA_BLOCK_IDS, ...AXIS_CAMERA_BLOCK_IDS].find(([id]) => id === blockId)?.[1] ?? "";
+}
+
 export function defaultStencil(): Stencil {
   return {
     categories: [
