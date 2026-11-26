@@ -58,6 +58,12 @@ export type RackInput = {
    * Watchung Hills' ten IDFs on a paging-only head-end swap). New fiber still ends on EDC's fiber enclosure.
    */
   readonly ownersPanels?: boolean;
+  /**
+   * The closet's riser words say its patch panels are by others ("PP (By Others)") on the owner's network: the rack they
+   * sit in is the owner's too, so it names no model (blind test 6 job 03 bug 3: 6 EWR-12-17SD racks, 6 patch panels and
+   * 6 cable managers bought where Schneider's riser, Package 2 p12, notes the owner's switch and panels).
+   */
+  readonly ownersRack?: boolean;
   /** Cameras in the closet that need 802.3bt (PoE++) and would each take an injector on a PoE+ switch (poe-injectors.ts). */
   readonly poePlusPlus?: number;
   /**
@@ -145,7 +151,7 @@ export function rackFor(input: RackInput): RackOut | null {
   // with six drops it printed "EWR Closed Lockable Wall Rack, 12U ... EWR-12-17SD (by others)" and an Aruba switch, a
   // UPS and a PDU by model, all nobody gave, where the same school's other closet, with four, read "Existing Rack (by
   // others)" (blind test set 4, job 04 round 3 bug 4). His rack pick (a size, or a box he changed) still wins.
-  const ownersCloset = others && input.closet.setting.wall === "existing" && (input.choice ?? "auto") === "auto" && !rackEdited(input.edits);
+  const ownersCloset = others && (input.closet.setting.wall === "existing" || input.ownersRack === true) && (input.choice ?? "auto") === "auto" && !rackEdited(input.edits);
   const owners = (eq: Equipment, key: string): Equipment => (others && (input.choice === "existing" || ownersCloset) && input.edits?.get(key)?.byOthers !== false ? unnamedOwners(eq) : eq);
   // Patch panels, CAT6 first, each landing its drops on ports in tag order (a typed port wins).
   const panels: GearItem[] = [];
@@ -218,7 +224,8 @@ export function rackFor(input: RackInput): RackOut | null {
   const deep = [...top, ...bottom].some((g) => (g.size?.d ?? 0) > EWR17_FITS_IN);
   if (deep && picked.id === GEAR.RACK12!.id) picked = GEAR.RACK12D!;
   // The existing rack is the owner's: drawn at the size the gear needs, by others, with only EDC's gear new.
-  const frameEq = choice === "existing" || ownersSmall || ownersCloset ? { ...auto, label: "Existing Rack", maker: "", description: "Existing Rack (by others)", partNumber: "" } : picked;
+  const existingRack = choice === "existing" || ownersSmall || (ownersCloset && input.closet.setting.wall === "existing");
+  const frameEq = existingRack ? { ...auto, label: "Existing Rack", maker: "", description: "Existing Rack (by others)", partNumber: "" } : ownersCloset ? { ...auto, label: "Rack", maker: "", description: "Rack (by others)", partNumber: "" } : picked;
   const units = Math.max(frameEq.units!, used);
   const warning = units > frameEq.units! ? `The gear takes ${used}U and the ${frameEq.units}U rack holds ${frameEq.units}U. Pick a bigger rack.` : undefined;
   const placed: GearItem[] = [];

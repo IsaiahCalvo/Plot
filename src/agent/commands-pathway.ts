@@ -4,7 +4,7 @@ import { beyondFtOf, isPathwayKind, pathwayDeviceIds, pathwayFeet, pathwayLabel,
 import type { PathwayPatch } from "../document/pathway-actions.ts";
 import { squaredRoute } from "../document/pathway-square.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
-import { HANDHOLE_ADD, siteWork, siteWorkRows } from "../document/site-work.ts";
+import { HANDHOLE_ADD, insideRunOf, siteWork, siteWorkRows } from "../document/site-work.ts";
 import { conduitNeeds } from "../document/conduit-size.ts";
 import { ArgsError, arg, bool, flag, flags, need, num, parsePairArg, type Args } from "./args.ts";
 import { findDeviceOnSheet, findDeviceRef, findPathwayRef, findSheetRef } from "./refs.ts";
@@ -14,6 +14,35 @@ import { runOverText, runsOverOn } from "../document/max-run.ts";
 import { closetsOn } from "../document/gateway-plan.ts";
 import { paperTagsFor, sheetBubbleIn, tagDropFor } from "../document/print-devices.ts";
 import { tagPaperName, tagPrintFactor } from "../document/tag-print.ts";
+import { deviceHome } from "../document/closet-homes.ts";
+import type { Sheet } from "../document/sheet.ts";
+
+/**
+ * A Device's cable takes one home run: naming it on a new or edited home run takes it off the Sheet's other home runs
+ * (blind test 6 job 02 gap 8: C2 devices left on the first run to C1W.TR and named on a new one to C1E.TR chained both,
+ * 553 ft for a 231 ft run).
+ */
+function offOtherHomeRuns(sheet: Sheet, keepId: string, deviceIds: readonly string[]): PlotAction[] {
+  const named = new Set(deviceIds);
+  if (named.size === 0) return [];
+  return (sheet.pathways ?? [])
+    .filter((other) => other.id !== keepId && other.kind === "homeRun" && other.deviceIds.some((id) => named.has(id)))
+    .map((other) => ({ type: "editPathway", sheetId: sheet.id, pathwayId: other.id, patch: { deviceIds: other.deviceIds.filter((id) => !named.has(id)) } }) as PlotAction);
+}
+
+/** "C-5-12 and C-5-13 now run to 5W.TR": Devices a new route moved to another closet, other than those it names. */
+function rehomedBy(before: PlotDocument, after: PlotDocument, named: ReadonlySet<string>): string {
+  const was = new Map(before.devices.map((device) => [device.id, deviceHome(before as never, device)?.closet.name ?? null] as const));
+  const to = new Map<string, string[]>();
+  for (const device of after.devices) {
+    if (named.has(device.id) || !was.has(device.id)) continue;
+    const now = deviceHome(after as never, device)?.closet.name ?? null;
+    if (!now || now === was.get(device.id)) continue;
+    to.set(now, [...(to.get(now) ?? []), device.name]);
+  }
+  const and = (tags: string[]) => (tags.length < 2 ? tags.join("") : `${tags.slice(0, -1).join(", ")} and ${tags.at(-1)}`);
+  return [...to].map(([closet, tags]) => `${and(tags)} now run${tags.length === 1 ? "s" : ""} to ${closet}. Send ${tags.length === 1 ? "it" : "them"} back with plot device set <job> ${tags.join(" ")} --closet "<closet>".`).join(" ");
+}
 
 /**
  * Cable pathways on a plan Sheet (home run, conduit, J-hooks, cable tray),
@@ -250,7 +279,7 @@ export const PATHWAY_COMMANDS: Command[] = [
   {
     name: "pathway size",
     usage: "plot pathway size <job> [--sheet B01]",
-    summary: "Size each site conduit, and each home run drawn with a size, by what it carries: NEC Chapter 9 fill on 0.300 in direct-burial CAT 6, at least 1-1/2\" for one pole's branch and 2-1/2\" for a trunk of two or more runs. Run it after the branches are drawn: a trunk grows as branches join it.",
+    summary: "Size each site conduit, and each home run drawn with a size, by what it carries: NEC Chapter 9 fill on 0.300 in direct-burial CAT 6, at least 1-1/2\" for one pole's branch and 2-1/2\" for a trunk of two or more runs. A home run with Devices on a building plan (no hand-hole, no pole) is sized as EMT for 0.235 in CAT 6, at least 3/4\". Run it after the branches are drawn: a trunk grows as branches join it.",
     run: (ctx, args) => {
       const actions = read(ctx, args, (doc) => {
         const only = flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined;
@@ -258,7 +287,7 @@ export const PATHWAY_COMMANDS: Command[] = [
           .filter((sheet) => !only || sheet.id === only)
           .flatMap((sheet) => {
             const byId = new Map((sheet.pathways ?? []).map((pathway) => [pathway.id, pathway]));
-            return conduitNeeds(sheet)
+            return conduitNeeds(sheet, insideRunOf(doc, sheet))
               .filter((need) => (byId.get(need.pathwayId)?.size ?? "").replace(/\s+/g, "") !== need.size)
               .map((need): PlotAction => ({ type: "editPathway", sheetId: sheet.id, pathwayId: need.pathwayId, patch: { size: need.size } }));
           });
@@ -273,6 +302,8 @@ export const PATHWAY_COMMANDS: Command[] = [
     summary: "Draw a pathway on a plan Sheet. A home run's last point is its closet end: cable lengths run from each Device to it, so list the points from the far end to the closet. With no --devices, the Devices the route passes join it (existing conduit instead carries the cables of the home runs drawn along it); with --devices the route serves just the Devices named, whatever it passes (--only says the same). --joins B01/1 draws a short leg: give its points from the Device, and it runs straight to the nearest point of that route and on along it to the closet, with that route's kind, size and closet label (no --kind needed) and only the Devices named. --square draws every leg up or across, with an elbow where a leg ran at a slant, so no run cuts a room corner to corner; --square 32 squares it to a building that sits turned 32 degrees on its plan.",
     run: (ctx, args) => {
       let drawn: { id: string; sheetId: string; points: readonly { xIn: number; yIn: number }[] } | null = null;
+      let before: PlotDocument | null = null;
+      let named = new Set<string>();
       const result = withContinues(ctx, args, write(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
         // --joins B04/1: the leg ends on that route and rides it to the closet, with the trunk's kind, size and closet label.
@@ -296,11 +327,15 @@ export const PATHWAY_COMMANDS: Command[] = [
         // Devices named are the Devices served: C-1-04, only passed, was joined to every route on Hoboken B01 (hub, 2026-11-12).
         const exact = patch.deviceIds !== undefined;
         drawn = { id, sheetId: sheet.id, points };
-        return exact ? [action, { type: "editPathway", sheetId: sheet.id, pathwayId: id, patch: { deviceIds: patch.deviceIds } }] : [action];
+        before = doc;
+        named = new Set(patch.deviceIds ?? []);
+        return exact ? [action, { type: "editPathway", sheetId: sheet.id, pathwayId: id, patch: { deviceIds: patch.deviceIds } }, ...(kind === "homeRun" ? offOtherHomeRuns(sheet, id, patch.deviceIds ?? []) : [])] : [action];
       }));
       if (!drawn || bool(args, "dry-run")) return result;
-      const warnings = drawnRouteWarnings(openJob(ctx.root, arg(args, 0, "the job")).document, drawn);
-      return warnings.length ? { ...result, warnings } : result;
+      const after = openJob(ctx.root, arg(args, 0, "the job")).document;
+      const warnings = drawnRouteWarnings(after, drawn);
+      const moved = before ? rehomedBy(before, after, named) : "";
+      return { ...result, ...(warnings.length ? { warnings } : {}), ...(moved ? { rehomed: moved } : {}) };
     },
   },
   {
@@ -312,7 +347,8 @@ export const PATHWAY_COMMANDS: Command[] = [
         const { sheet, pathway } = findPathwayRef(doc, arg(args, 1, "the pathway, like B01/1"));
         const patch = patchArgs(doc, args, sheet.id, pathway.points);
         if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --kind, --size, --to, --label, --spacing, --beyond, --points, --square or --devices");
-        return [{ type: "editPathway", sheetId: sheet.id, pathwayId: pathway.id, patch }];
+        const homeRun = (patch.kind ?? pathway.kind) === "homeRun";
+        return [{ type: "editPathway", sheetId: sheet.id, pathwayId: pathway.id, patch }, ...(homeRun && patch.deviceIds ? offOtherHomeRuns(sheet, pathway.id, patch.deviceIds) : [])];
       })),
   },
   {

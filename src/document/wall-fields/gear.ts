@@ -225,6 +225,24 @@ function recorderClosets(host: WallFieldHost, all: readonly Closet[]): Set<strin
 }
 
 /**
+ * His change to the recorder (`gear set ... NVR-1 --by others`, a model) follows the recorder when it moves to another
+ * closet of the same building (blind test 6 job 03 bug 4: NVR-1 set by others in 3E.TR came back as EDC's in 5W.TR once
+ * a route made 5W.TR the closet with the most cameras, and job check asked for its model again). The closet's own
+ * change wins.
+ */
+export function recorderEdits(host: WallFieldHost, closetKey: string, all: readonly Closet[]): ReadonlyMap<string, SlotEdit> {
+  const own = closetEdits(host as OverrideHost, closetKey);
+  if (own.has("nvr")) return own;
+  const keep = recorderClosets(host, all);
+  if (!keep.has(closetKey)) return own;
+  const buildings = new Map(linkClosetsOf(host as never).map((item) => [item.id, (item.building ?? "").trim().toLowerCase()]));
+  const building = buildings.get(closetKey) ?? "";
+  const stray = all.find((c) => c.key !== closetKey && !keep.has(c.key) && (buildings.get(c.key) ?? "") === building && closetEdits(host as OverrideHost, c.key).has("nvr"));
+  if (!stray) return own;
+  return new Map([...own, ["nvr", closetEdits(host as OverrideHost, stray.key).get("nvr")!]]);
+}
+
+/**
  * The closets whose recorder EDC buys: it records new non-Verkada cameras (rackFor's nvrOurs), he has named its
  * model, so it is on EDC's BOM, and he has not set it by others or hidden it. A camera system EDC sells with its own
  * recorder runs on its own switch in its own rack, so that closet's network gear is EDC's too unless he says otherwise
@@ -237,7 +255,7 @@ export function edcRecorderClosets(host: WallFieldHost): Set<string> {
   return new Set(all.filter((c) => {
     if (!keep.has(c.key)) return false;
     if (!c.field.some((d) => nonVerkadaCamera(host, d) && statusOf(d) === "new")) return false;
-    const edits = closetEdits(host as OverrideHost, c.key);
+    const edits = recorderEdits(host, c.key, all);
     const nvr = edits.get("nvr");
     if (nvr?.model && !nvr.hidden && nvr.byOthers !== true) return true;
     // A recorder he added himself with its model (`gear add MDF NVRRL`, a shelf NVR on the wall).
@@ -443,7 +461,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
     wall.push({ ...item(findGear(typicalInjector(host, d)) ?? GEAR.POE90!, `poe:${d.id}`, `INJ-${ownInjector.length + n + 1}`, false, [{ deviceId: d.id, tag: d.name, code, at: "PoE Out" }]), inTypical: true });
   });
   // His changes to single boxes (gear-overrides.ts), before the drops are counted: a box he hid needs none.
-  const edits = closetEdits(host as OverrideHost, closet.key);
+  const edits = recorderEdits(host, closet.key, all);
   const hidden: GearItem[] = [];
   if (edits.size > 0) {
     const kept = applyEdits(wall, edits, hidden, true);
@@ -483,11 +501,13 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   // speakers). A closet whose new drops all go to network Devices (Wi-Fi access points, data outlets) is a cabling job:
   // EDC buys its panels for them (Trenton McKnight, job 172 gap 4: "New fiber and Cat 6A patch panels at the closets").
   const cablingJob = cat6.length + cat6a.length > 0 && [...cat6, ...cat6a].every((d) => deviceSystem(host as unknown as HomeHost, d) === "network");
-  const ownersPanels = closet.setting.rack === "existing" && closet.setting.network === "others" && !cablingJob;
+  // The riser words he typed for the closet ("PP (By Others)") on the owner's network say the same of its panels.
+  const panelWordsTheirs = closet.setting.network === "others" && !cablingJob && (modelCloset?.contents ?? []).some((entry) => /^\s*(?:PP|patch\s*panels?)\b.*\bby\s+others\b/i.test(entry));
+  const ownersPanels = (closet.setting.rack === "existing" && closet.setting.network === "others" && !cablingJob) || panelWordsTheirs;
   // A closet whose every drop is a camera (the recorder's own drop aside) takes EDC's camera head end (rack-fill.ts).
   const dataDrops = [...cat6, ...cat6a, ...reusedData];
   const camerasOnly = dataDrops.length > 0 && doors.length === 0 && paging.length === 0 && alarm.length === 0 && wall.every((g) => !g.drops || g.kind === "nvr") && dataDrops.every((d) => deviceSystem(host as unknown as HomeHost, d) === "video");
-  const net = rackFor({ closet, cat6, ...(camerasOnly ? { camerasOnly: true } : {}), reused: reusedData, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, ...(nvrNew ? { nvrOurs: true } : {}), fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(ownersPanels ? { ownersPanels: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), ...(ownInjector.length ? { poePlusPlus: ownInjector.length } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), ...(nvrTag && host.devices.some((d) => eagleEyeCamera(host, d)) ? { eagleEye: true } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
+  const net = rackFor({ closet, cat6, ...(camerasOnly ? { camerasOnly: true } : {}), reused: reusedData, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, ...(nvrNew ? { nvrOurs: true } : {}), fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(ownersPanels ? { ownersPanels: true } : {}), ...(panelWordsTheirs ? { ownersRack: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), ...(ownInjector.length ? { poePlusPlus: ownInjector.length } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), ...(nvrTag && host.devices.some((d) => eagleEyeCamera(host, d)) ? { eagleEye: true } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
   // No rack (job 63 gap 3: a small shelter closet with one switch on the wall): the rack's gear hangs on the
   // plywood instead, and the rack frame, its cable managers and its PDU are not drawn or bought.
   // A recorder on a wall shelf with one switch's drops and no fiber takes no rack either: the switch hangs on the

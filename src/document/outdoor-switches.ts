@@ -30,11 +30,12 @@ export function hardenedSwitchPorts(part: string, label = ""): number | undefine
   if (/^(?:ALT-)?NETWAY(?:5BT|4E|SP4BT|4BT)/.test(p)) return 4;
   const cleer = /^NV-CLR-0*(\d{1,2})\b/.exec(p);
   if (cleer) return Number(cleer[1]);
-  // Cisco's industrial switches name their PoE ports in the part: IE-4000-8GT8GP4G-E has 8 ("8GP"), IE-4010-16S12P 12
-  // (Cisco IE 4000 and IE 4010 data sheets). Read as 16 drops on one switch, two of them merged into one (Battery Garage,
-  // blind test set 6 job 01 bug 2).
-  const ie = /^IE-\d{4}-/.test(p) ? /(\d{1,2})G?P(?=\d|-|$)/.exec(p.slice(8)) : null;
-  if (ie) return Number(ie[1]);
+  // Cisco Industrial Ethernet names its PoE ports in the part: IE-4000-8GT8GP4G-E has 8 GE copper, 8 GE PoE+ ("8GP")
+  // and 4 GE SFP; IE-5000-12S12P-10G has 12 PoE+ ("12P") (Cisco IE 4000 and IE 5000 data sheets, ordering tables). Read as
+  // 16 drops on one switch, two of them merged into one (blind test set 6 job 01 bug 2).
+  const cisco = /^IE-?\d{4}-([0-9A-Z]+)/.exec(p);
+  const poe = cisco ? /(\d{1,2})G?P(?=\d|[A-Z]|$)/.exec(cisco[1]!) : null;
+  if (poe) return Number(poe[1]);
   const catalog = Object.values(GEAR).find((eq) => eq.kind === "networkSwitch" && eq.partNumber.toUpperCase() === p);
   const words = `${catalog?.label ?? label} ${p}`;
   const named = /\b(\d{1,2})\s*-?\s*(?:P\b|PORT)/i.exec(words);
@@ -53,7 +54,11 @@ function firstSwitchPart(host: PackHost, closet: Closet, first: Equipment | unde
   const device = first?.deviceId ? host.devices.find((one) => one.id === first.deviceId) : undefined;
   const typed = device?.fields?.model?.trim();
   if (typed) return { partNumber: typed, label: "" };
-  // Plot's pick for the cameras landed here (hardened-switch.ts): the 802.3bt board when one needs it.
+  return plotPick(host, closet);
+}
+
+/** Plot's pick for the cameras landed here (hardened-switch.ts): the 802.3bt board when one needs it. */
+function plotPick(host: PackHost, closet: Closet): { partNumber: string; label: string } {
   const switches = new Set(closetSwitchList(host, closet.id).map((item) => item.id));
   const ids = new Set(runsOf(host).filter((run) => run.a.kind === "device" && run.b.kind === "port" && switches.has(run.b.equipmentId)).map((run) => (run.a as { deviceId: string }).deviceId));
   const plot = defaultHardenedSwitch(host as unknown as WallFieldHost, host.devices.filter((one) => ids.has(one.id)));
@@ -68,10 +73,14 @@ export function closetSwitchList(host: LinkLists, closetId: string): Equipment[]
   return [first!, ...rest.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))];
 }
 
-/** Ports each switch in an outdoor enclosure gives, or undefined when Plot can't read its model (one switch then). */
+/**
+ * Ports each switch in an outdoor enclosure gives. A typed model Plot can't read keeps the ports of Plot's own pick, so
+ * typing the owner's switch never folds two switches into one (blind test 6 job 01 bug 2: IE-4000-8GT8GP4G-E on a
+ * 16-drop enclosure took SW-IDF 2-2 away and left 16 drops on SW-IDF 2).
+ */
 export function outdoorSwitchPorts(host: PackHost, closet: Closet): number | undefined {
   const part = firstSwitchPart(host, closet, closetSwitchList(host, closet.id)[0]);
-  return hardenedSwitchPorts(part.partNumber, part.label);
+  return hardenedSwitchPorts(part.partNumber, part.label) ?? hardenedSwitchPorts(plotPick(host, closet).partNumber, plotPick(host, closet).label);
 }
 
 const numbered = (run: CableRun): boolean => !run.cord && run.b.kind === "port" && /^\d+$/.test(run.b.port ?? "");

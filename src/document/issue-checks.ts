@@ -528,6 +528,8 @@ function copperBackbones(host: Host): SetWarning[] {
  * Trenton McKnight D18, 2026), and NEC 770.154 asks for a plenum (OFNP or OFCP) cable in a space that moves air. N1, Plot's
  * fiber between buildings, is indoor/outdoor. One warning a cable code.
  */
+const outsideEnd = (closet: { readonly kind?: string }): boolean => closet.kind === "outdoor" || closet.kind === "pole";
+
 function fiberNotPlenum(host: Host): SetWarning[] {
   if (!host.cableTypes) return [];
   const closets = closetsOf(host as never);
@@ -537,6 +539,10 @@ function fiberNotPlenum(host: Host): SetWarning[] {
     const from = closets.find((closet) => closet.id === fiber.line.fromClosetId);
     const to = closets.find((closet) => closet.id === fiber.line.toClosetId);
     if (!from || !to || !sameBuilding(from.building ?? "", to.building ?? "") || /plenum/i.test(fiber.type.installation) || seen.has(fiber.type.code)) continue;
+    // A run out to an outdoor or pole enclosure is in a wet place, not air space: an open garage deck's NEMA 4X boxes
+    // fed in exterior RGS (blind test 6 job 01, Battery Parking Garage spec 27 05 33 and SE-100 to SE-115). NEC 300.9
+    // makes a raceway outside above grade a wet location, which takes an outdoor-rated jacket, so plenum is the wrong ask.
+    if (outsideEnd(from) || outsideEnd(to)) continue;
     seen.add(fiber.type.code);
     // The armored plenum twin of N1: CommScope P-006-DZ-5L-FSUAQ, 6 fiber OM3, interlocking armor, plenum (NEC OFCP)
     // (commscope.com item 760127639, read 2026-11-25). Other cables get no part named.

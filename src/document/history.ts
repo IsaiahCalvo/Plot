@@ -515,7 +515,7 @@ export function historyLabel(action: PlotAction): string | null {
 /** The title block fields as the Title block panel names them. */
 const TITLE_FIELD_WORD: Record<string, string> = {
   systemsDescription: "Systems", projectName: "Project", site: "Site", address: "Address", drawingTitle: "Title",
-  companyAddress: "our address", companyPhone: "phone", companySite: "website", forRecord: "For Record", revision: "revisions",
+  companyName: "our company", companyAddress: "our address", companyPhone: "phone", companySite: "website", forRecord: "For Record", revision: "revisions",
 };
 
 const REVISION_WORD: Record<string, string> = { number: "#", date: "Date", description: "Description", by: "By" };

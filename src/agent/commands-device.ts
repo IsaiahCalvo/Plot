@@ -711,7 +711,8 @@ export const DEVICE_COMMANDS: Command[] = [
         return first && was ? homeClosetOf(first, was)?.closet.id : undefined;
       })];
       // The document after the steps, saved or not: --dry-run gives the same olderModels and ptz hints, where they help most (blind test 2, job 03 bug 2).
-      const { document: doc, ...result } = applySteps(job, steps, { label: flag(args, "label") ?? (rows.length > 1 ? `Place ${rows.length} Devices` : undefined), dryRun: bool(args, "dry-run") });
+      // Every page Plot draws is laid out once, after the last Device, not after each one (applyActionsHoldingAll).
+      const { document: doc, ...result } = applySteps(job, steps, { label: flag(args, "label") ?? (rows.length > 1 ? `Place ${rows.length} Devices` : undefined), dryRun: bool(args, "dry-run"), holdPages: true });
       // A camera its maker no longer sells says so, with the model the maker names instead (end-of-sale.ts).
       const olderModels = [...new Set(doc.devices.filter((device) => !had.has(device.id)).map((device) => doc.stencil.blocks.find((block) => block.id === device.blockId)?.name ?? ""))].flatMap((name) => {
         const row = endOfSale(name);
