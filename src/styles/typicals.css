@@ -797,6 +797,6 @@ button.ty-live:focus-visible {
 }
 
 .tn-all-code:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: var(--focus-ring);
 }

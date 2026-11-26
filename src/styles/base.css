@@ -109,6 +109,14 @@ input:focus {
   border-color: var(--legacy-accent);
 }
 
+/* Enabled placeholders read at text-3 contrast (4.5:1+) in both Light and Dark modes;
+   states.css overrides :disabled::placeholder to --ink-off. */
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+
 .field-error {
   display: block;
   color: var(--error);

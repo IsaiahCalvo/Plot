@@ -28,7 +28,7 @@ export function floorAreasRailHtml(document: PlotDocument, sheet: Sheet): string
       const who = `data-sheet-id="${esc(sheet.id)}" data-area-id="${esc(area.id)}"`;
       const count = devicesInArea(document.devices, sheet, area);
       const title = `Area ${index + 1}`;
-      const head = `<div class="fa-head"><span class="fa-title">${esc(title)}</span><span class="fa-count">${esc(plural(count, "Device"))}</span><button type="button" class="fa-remove" data-floor-area-remove="${esc(area.id)}" aria-label="Remove ${esc(title)}, ${esc(areaLabel(area))}" title="Remove this area. Its Devices take the Page's floor." ${off}>${icon("trash", 14)}</button></div>`;
+      const head = `<div class="fa-head"><span class="fa-title">${esc(title)}</span><span class="fa-count">${esc(plural(count, "Block"))}</span><button type="button" class="fa-remove" data-floor-area-remove="${esc(area.id)}" aria-label="Remove ${esc(title)}, ${esc(areaLabel(area))}" title="Remove this area. Its Blocks take the Page's floor." ${off}>${icon("trash", 14)}</button></div>`;
       const fields =
         row("Floor", input({ edit: "area-floor", kind: "floor", value: floorLabel(area.buildingFloor), label: `${title} floor`, data: who })) +
         row("Building", input({ edit: "area-building", value: area.building ?? "", label: `${title} building`, placeholder: sheet.building?.trim() || "Same as the Page", data: `${who} list="fa-building-names"` })) +
@@ -39,7 +39,7 @@ export function floorAreasRailHtml(document: PlotDocument, sheet: Sheet): string
     .join("");
   const note = areas.length
     ? `<p class="pp-note">Double-click the plan, then drag an area's tag to move it or its corners to resize it.</p>`
-    : `<p class="pp-note">One Page can show several floor plans. Draw a box round each one, and the Devices in it take its floor.</p>`;
+    : `<p class="pp-note">One Page can show several floor plans. Draw a box round each one, and the Blocks in it take its floor.</p>`;
   const draw = `<div class="pp-actions"><button type="button" class="pp-btn" data-floor-area-draw ${off}>${icon("zone", 14)}Draw a floor area</button></div>`;
   return `<div data-floor-areas>${section("floor-areas", "Floors on this Page", `${rows}${note}${draw}${list}`)}</div>`;
 }

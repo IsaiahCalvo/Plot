@@ -55,13 +55,13 @@ function profileHtml(view: AccountView): string {
     return `<div class="settings-profile">${face}<div class="settings-row-words"><span class="settings-row-name settings-email">${esc(view.email)}</span><span class="settings-row-hint">Signed in with your Survey account</span></div></div>`;
   }
   const button = view.available ? `<button type="button" class="p-btn" data-settings-act="sign-in">Sign in</button>` : "";
-  return row("Not signed in", button, view.available ? "Sign in with your Survey account to share jobs." : "");
+  return row("Not signed in", button, view.available ? "Sign in with your Survey account to share Projects." : "");
 }
 
 /** General: Profile, Appearance, then the account itself (Sign out, when signed in). */
 export function generalHtml(view: AccountView = accountView()): string {
   const account = view.email
-    ? group("Account", row("Sign out of Plot", `<button type="button" class="p-btn" data-settings-act="sign-out">Sign out</button>`, "Your job files stay on this computer."))
+    ? group("Account", row("Sign out of Plot", `<button type="button" class="p-btn" data-settings-act="sign-out">Sign out</button>`, "Your Project files stay on this computer."))
     : "";
   return [
     group("Profile", profileHtml(view)),
