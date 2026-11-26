@@ -73,7 +73,7 @@ The hours above are the same in V2.1.3. It adds these, each one row of `rates.ts
 | J14 = ... + M25 x LOCK.EL_EXIT | 5 a leaf | Each exit device past the first on a door Typical whose lock EDC buys (a pair's second leaf; OWNCS M25 = 3) |
 | M26, M27 | 5.5 field (door crew), 8 set-up (head-end crew) | A reader whose Location, Door or Description says elevator. It is no door: J2 leaves it out (OWNCS: 9 doors, 10 readers) |
 | C27 HEADEND.TROVE_4DOOR, Verkada | 1.5 | Verkada AC43, the 4-door controller after the AC42 |
-| C31 HEADEND.IO_BOARD | 2 a board | Mercury MR16IN and MR16OUT, no longer counted as sub reader boards (OWNCS B31 = 1, the elevator's MR16OUT) |
+| C31 HEADEND.IO_BOARD | 2 a board | Mercury MR16IN and MR16OUT, no longer counted as sub reader boards (OWNCS B31 = 1, the elevator's MR16OUT). AMAG's M2150-ELEV elevator controller takes one a cab it serves, its floor relay boards (fixes 103) |
 | C33 WIRING.SHIELDED | 2 a run | A closet of Mercury sub boards with no host of its own: one RS-485 trunk to the host's closet (OWNCS B33 = 1, IDF 312) |
 | C27 to C29, i-Pro | 3, 4.5, 6.5 | Such a closet is its own enclosure, at the tier its sub count reaches (OWNCS: B27 for MDF's MP1502 with one MR52, B28 for IDF 312's three) |
 | C34 WIRING.CAT6_CTRL ("Cat6A field runs for intercom") | 1.5 a run | Each new data run of a desk or master station |
@@ -106,6 +106,8 @@ i-PRO, CORP PRICE (the sheet EDC priced Drinq Linq with, 89 hours, $13,350 at $1
 
 A camera is indoor or outdoor as the Camera Schedule's In/Out prints it (its Location, then its Typical), not as its
 model is rated: Drinq Linq's CORP PRICE counts 16 indoor cameras though most are outdoor-rated.
+
+A reader door whose own Typical draws a new intercom door station (A49's 2N IP Verso, A41's IX-DV) takes Reader Type INTERCOM (2 h) and the station's CAT 6A run (C34), as Norwood's Door Type 1 prices a reader door with an intercom (fixes 103). On a Lenel or AMAG job the Mercury rows keep their hours and read by the panel family: "Controller, Lenel, up to 8 doors", "System set-up, AMAG".
 
 A cable run counts only when EDC pulls it: a run whose Cable Type is marked by others (`cable edit <job> A1 --by others`) takes no run hours, camera, controller or station (fixes 98, Galaxy L345: 90 camera runs, 180 h, dropped).
 
