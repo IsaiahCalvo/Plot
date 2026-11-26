@@ -44,7 +44,10 @@ export function mustSeeKind(text: string): MustSeeKind | null {
   return KINDS.find(([, test]) => test.test(words))?.[0] ?? null;
 }
 
-export type MustSeePlace = { readonly name: string; readonly kind: MustSeeKind; readonly at: ConePoint; readonly from: "area" | "plan" };
+/** A camera near a place whose view misses it: turning it to `deg` (compass, as `device aim --deg`) points it at the place. */
+export type MustSeeTurn = { readonly tag: string; readonly deg: number; readonly ft: number };
+
+export type MustSeePlace = { readonly name: string; readonly kind: MustSeeKind; readonly at: ConePoint; readonly from: "area" | "plan"; readonly turn?: MustSeeTurn };
 
 const center = (ring: readonly ConePoint[]): ConePoint => ({
   xIn: Math.round((ring.reduce((sum, p) => sum + p.xIn, 0) / ring.length) * 100) / 100,
@@ -60,6 +63,20 @@ const center = (ring: readonly ConePoint[]): ConePoint => ({
  * camera to a stair with none (B09 Stair B) stands 20 ft off and serves a switchgear room.
  */
 export const NEAR_FT = 15;
+
+/**
+ * How near a camera whose view Plot knows must stand to a place's name to count whichever way it faces, in feet (KAL-612
+ * fixes 100). Past this it counts only when its view takes in the name. The name sits in the place's middle, and the
+ * narrowest place the rule lists, an egress stair of two 44 in. flights (IBC 1011.2), is about 8 ft across, so its walls
+ * stand 4 ft or more from the middle: a camera within 2 ft hangs inside the place with the place on every side of it.
+ * Evidence: Galaxy job 03, round 2, the four lobby cameras aimed away stood 2.4 to 4.8 ft from "LOBBY" and Plot's prompt to
+ * turn them was right; 550 Madison job 04 B10 hangs its stair cameras on the stair's name (0.0 and 0.1 ft) and B04's lobby
+ * camera 1.6 ft from it. A camera whose view Plot does not know (no lens) still counts within NEAR_FT, aimed or not.
+ */
+export const VERY_NEAR_FT = 2;
+
+/** Compass degrees from one point to another on the Sheet, as `device aim --deg` takes them: 0 up the page, 90 to the right. */
+const bearing = (from: ConePoint, to: ConePoint): number => Math.round(((((Math.atan2(to.xIn - from.xIn, -(to.yIn - from.yIn)) * 180) / Math.PI) % 360) + 360) % 360);
 
 /** Words a place name is made of that only say its kind: what is left names one place ("STAIR H", "ELEV LOBBY 3"). */
 const KIND_WORDS = new Set("stair stairs stairway stairwell exit elevator lobby lob vestibule entrance entry ramp turnstile turnstiles main front rear side north south east west public building garage vehicle pedestrian up down parking service freight passenger".split(" "));
@@ -81,8 +98,9 @@ const namesOne = (name: string): boolean => placeWords(name).split(" ").some((wo
 /**
  * The places on the Sheet the rule names that no camera covers: a named room or area (an outlined room, a Sheet area)
  * with no camera inside it, no camera whose Location names it and no camera view over its middle, and a place the plan's
- * own words name (on a scaled plan only) that no camera view reaches, no camera stands within NEAR_FT of, and, when the
- * name names one place, no camera's Location names. The same one-place name twice on a Sheet is one place (blind test
+ * own words name (on a scaled plan only) that no camera view reaches, no camera hangs on (VERY_NEAR_FT, or NEAR_FT for a
+ * camera with no known view) and, when the name names one place, no camera's Location names. A place with a camera near it
+ * whose view misses it says which camera and the heading that points it there (turn). The same one-place name twice on a Sheet is one place (blind test
  * set 6 job 02, Galaxy cellar: "STAIR H" at two spots on B03), listed once.
  */
 export function uncoveredPlaces(sheet: Sheet, cameras: readonly Device[], spots: readonly CameraSpot[], words: readonly PlanWord[]): MustSeePlace[] {
@@ -100,7 +118,15 @@ export function uncoveredPlaces(sheet: Sheet, cameras: readonly Device[], spots:
   });
   // Plan words need the cameras' views to tell, so only a scaled plan with a camera view reads them.
   const perFt = paperInPerFt(sheet);
-  const near = (p: ConePoint): boolean => perFt !== null && at.some((one) => Math.hypot(one.xIn - p.xIn, one.yIn - p.yIn) <= NEAR_FT * perFt);
+  // A camera whose view Plot knows counts when it sees the name or hangs on it; one with no known view, within NEAR_FT.
+  const viewed = new Set(spots.map((spot) => spot.device.id));
+  const placed = here.flatMap((device) => (device.placement.kind === "placed" ? [{ device, p: { xIn: device.placement.xIn, yIn: device.placement.yIn } }] : []));
+  const ftTo = (one: ConePoint, p: ConePoint): number => (perFt ? Math.hypot(one.xIn - p.xIn, one.yIn - p.yIn) / perFt : Number.POSITIVE_INFINITY);
+  const near = (p: ConePoint): boolean => placed.some((one) => ftTo(one.p, p) <= (viewed.has(one.device.id) ? VERY_NEAR_FT : NEAR_FT));
+  const turnTo = (p: ConePoint): MustSeeTurn | undefined => {
+    const close = placed.filter((one) => viewed.has(one.device.id) && ftTo(one.p, p) <= NEAR_FT).sort((a, b) => ftTo(a.p, p) - ftTo(b.p, p))[0];
+    return close ? { tag: close.device.name, deg: bearing(close.p, p), ft: Math.round(ftTo(close.p, p) * 10) / 10 } : undefined;
+  };
   const found = wordsShownOn(sheet, words, at).flatMap((word) => {
     const kind = mustSeeKind(word.text);
     if (!kind || !(word.x1 > word.x0)) return [];
@@ -110,7 +136,8 @@ export function uncoveredPlaces(sheet: Sheet, cameras: readonly Device[], spots:
     const key = placeWords(name);
     const one = namesOne(name);
     const covered = seen(middle) || near(middle) || (one && locations.some((loc) => loc.includes(` ${key} `)));
-    return [{ place: { name, kind, at: middle, from: "plan" as const }, key: one ? key : null, covered }];
+    const turn = covered ? undefined : turnTo(middle);
+    return [{ place: { name, kind, at: middle, from: "plan" as const, ...(turn ? { turn } : {}) }, key: one ? key : null, covered }];
   });
   // A one-place name is covered when any of its spots is.
   const coveredNames = new Set(found.flatMap((one) => (one.covered && one.key ? [one.key] : [])));

@@ -54,7 +54,7 @@ export function riserView(document: PlotDocument, job = "<job>") {
     // A controller's RS-485 to its subpanels in another closet, as C01 draws it: found from the subpanel's Panel field, never stored.
     ...(rs485.length ? { rs485: rs485.map((link) => ({ from: name(link.fromClosetId), to: name(link.toClosetId), cables: link.cables.length ? cablesText(document, link.cables) : rs485Count(link), runs: rs485Words(link) })) } : {}),
     // Every closet's own fiber home run to the main closet, where a chain closet to closet runs far less (fiber-chain-hint.ts).
-    ...((chain) => (chain ? { fiberChain: { order: chain.order, homeRunsFt: chain.starFt, chainedFt: chain.chainFt, hint: chain.hint } } : {}))(fiberChainHint(document as unknown as SetScheduleHost, job)),
+    ...((chain) => (chain ? { fiberChain: { order: chain.order, links: chain.links, homeRunsFt: chain.starFt, chainedFt: chain.chainFt, hint: chain.hint } } : {}))(fiberChainHint(document as unknown as SetScheduleHost, job)),
     groups: model.groups.map((group) => ({ label: group.label, closet: name(group.closetId), floor: group.floor, system: group.system, side: group.side, cables: group.cableText, devices: group.deviceIds.map((id) => tags.get(id) ?? id), ...(group.doorBranches ? { doorBranches: group.doorBranches.map((branch) => ({ label: `${branch.head} ${branch.tags}`, cables: branch.codeText, devices: branch.deviceIds.map((id) => tags.get(id) ?? id) })) } : {}) })),
   };
 }
