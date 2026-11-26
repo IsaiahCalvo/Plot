@@ -1632,6 +1632,7 @@ one export (`plot labor`), easy to change or drop.
 ### Owner's calls (fixes 95)
 
 - The garage's "48-port IE-4000" (job 01 p11, p12): Cisco makes no 48-port IE 4000 or IE 4010. Plot offers the IE-4010-4S24P (24 PoE+, 1RU), so 48 drops take two. An IE 5000 or a Catalyst 9300 48-port is the other reading.
+- O6's home run: Schneider's E1 codes it "Travel Cable (By Others)", which no Cable Types hold. The library draws it as O5 does: A1 to an unkeyed media converter at the elevator panel in the EMR, then the travel cable (by others) to the cab's eBridge100TM. Whether the eBridge100TM ships as a pair, or the EMR end needs a second one bought, is not checked (Altronix's pages were out of reach).
 - R28 buys one FA54 main unit for each FA1105 sensor. 550 Madison buys 3 FA54 for its pinhole sensors; an FA54 takes up to four, so sharing one is the other reading.
 
 ## KAL-612 fixes 97 (blind test set 6, round 2)

@@ -51,7 +51,7 @@ Schneider's 550 Madison details, renumbered in Plot's library (`src/document/typ
 | FA54 main unit (R28) | Takes up to four FA sensor units on RJ12. 12 V DC, 14 W typical, 30 W max; the 12 V supply and its circuit come by others (Schneider's note 2). Plot buys one FA54 a sensor. | Axis FA54 datasheet T10089063; 550 Madison SEC-O06, R1 |
 | FA1105 sensor (R28) | Pinhole sensor unit for the FA54, the lobby desk's hidden cameras. | 550 Madison SEC-O06, R1 |
 | F41 main unit (O6) | Takes one F sensor unit on RJ12. PoE Class 3 (7.7 W max) or 8 to 28 V DC. | Axis F41 datasheet T10061904 |
-| F1035-E sensor (O6) | 194°, 30 x 62 mm, 3 m or 12 m cable, in the elevator cab's access door; over the travel cable with an Altronix eBridge100TM. | Axis F1035-E datasheet T10061990; 550 Madison SEC-O07, E1 |
+| F1035-E sensor (O6) | 194°, 30 x 62 mm, 3 m or 12 m cable, in the elevator cab's access door; over the travel cable (by others) with an Altronix eBridge100TM. EDC's A1 runs to a converter at the elevator panel in the EMR, drawn but not keyed. | Axis F1035-E datasheet T10061990; 550 Madison SEC-O07, E1 |
 
 ## Left open
 
