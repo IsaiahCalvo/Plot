@@ -14,7 +14,7 @@ import { selectionItems, type PickItem } from "../document/select.ts";
 
 import { viewportBoxInches } from "../document/sheet.ts";
 import { apertureInches, snapOverride, snapPoint, type SnapAxis, type SnapHit } from "../document/snap.ts";
-import { calloutLeaderRuns, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, HIGHLIGHTER_STROKE, isClosedGeom, textCorners } from "../document/shapes.ts";
+import { calloutLeaderRuns, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, HIGHLIGHTER_STROKE, isClosedGeom, shapeTurnDeg, textCorners } from "../document/shapes.ts";
 import { arcFromConstruction, circleFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type ShapeGeom, type StrokeStyle } from "../document/shapes.ts";
 import { cloudOutline } from "../document/cloud.ts";
 import { cloudBorderD, drawsCloud } from "../document/cloud-border.ts";
@@ -892,13 +892,15 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     visible = `${shapeFillSvg(shape, px)}<rect ${attrs} x="${x}" y="${y}" width="${w}" height="${h}" />`;
     extras = `<rect ${hit} x="${x}" y="${y}" width="${w}" height="${h}" />`;
   } else if (geom.kind === "image") {
-    // A picture lifted off a detail page (Detach): its own bytes in its box.
+    // A picture lifted off a detail page (Detach) or placed on the plan: its own bytes in its box, rotated by turnDeg (#590).
     const x = Math.min(geom.a.xIn, geom.b.xIn) * px;
     const y = Math.min(geom.a.yIn, geom.b.yIn) * px;
     const w = Math.abs(geom.b.xIn - geom.a.xIn) * px;
     const h = Math.abs(geom.b.yIn - geom.a.yIn) * px;
-    visible = `<image class="shape-image" href="${liftedImageUrl(geom)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none" />`;
-    extras = `<rect ${hit} x="${x}" y="${y}" width="${w}" height="${h}" />`;
+    const deg = shapeTurnDeg(shape);
+    const tf = deg ? ` transform="rotate(${deg} ${x + w / 2} ${y + h / 2})"` : "";
+    visible = `<image class="shape-image" href="${liftedImageUrl(geom)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"${tf} />`;
+    extras = `<rect ${hit} x="${x}" y="${y}" width="${w}" height="${h}"${tf} />`;
   } else if (geom.kind === "circle") {
     visible = `${shapeFillSvg(shape, px)}<circle ${attrs} cx="${geom.cx * px}" cy="${geom.cy * px}" r="${geom.r * px}" />`;
     extras = `<circle ${hit} cx="${geom.cx * px}" cy="${geom.cy * px}" r="${geom.r * px}" />`;

@@ -38,9 +38,9 @@ export function pinPosName(pin: Pin): string {
   return PIN_POS.find((pos) => near(pos.fx, pin.fx) && near(pos.fy, pin.fy))?.name ?? CUSTOM;
 }
 
-/** Shapes that turn have a pin; a Line, Wall, Dimension, Text box, Callout or Image has none. */
+/** Shapes that turn have a pin; a Line, Wall, Dimension, Text box or Callout has none. */
 export function shapeTurns(shape: Shape): boolean {
-  return !["line", "arrow", "wall", "divider", "matchline", "dimension", "text", "callout", "image"].includes(shape.geom.kind);
+  return !["line", "arrow", "wall", "divider", "matchline", "dimension", "text", "callout"].includes(shape.geom.kind);
 }
 
 /**

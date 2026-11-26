@@ -1,5 +1,5 @@
 import { screenPxToInches, screenPxToUserUnits } from "../document/drawing-geometry.ts";
-import { boxContains, geomContainsPoint, isClosedGeom, type Box, distanceToShape, type Shape } from "../document/shapes.ts";
+import { boxContains, isClosedGeom, shapeContainsPoint, type Box, distanceToShape, type Shape } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
 import type { HandleId } from "./handles.ts";
 
@@ -87,7 +87,7 @@ export function interiorShapeUnderPointer(input: {
   }
   for (let index = input.shapes.length - 1; index >= 0; index -= 1) {
     const shape = input.shapes[index];
-    if (shape && isClosedGeom(shape.geom) && geomContainsPoint(shape.geom, input.point)) {
+    if (shape && isClosedGeom(shape.geom) && shapeContainsPoint(shape, input.point)) {
       return shape;
     }
   }

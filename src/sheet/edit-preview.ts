@@ -1,5 +1,5 @@
 import type { Point } from "../document/geom.ts";
-import { deviceBox, geomSegments, type Shape } from "../document/shapes.ts";
+import { deviceBox, geomSegments, imageCorners, type Shape } from "../document/shapes.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import type { EditPicks } from "../document/edit-shared.ts";
 import type { Placement } from "../document/edit-transform.ts";
@@ -19,6 +19,11 @@ function n(value: number): string {
 
 export function shapePath(shape: Shape): string {
   const g = shape.geom;
+  if (g.kind === "image" && shape.turnDeg) {
+    const corners = imageCorners(shape);
+    const d = `${corners.map((p, i) => `${i ? "L" : "M"}${n(p.xIn * PX_PER_IN)} ${n(p.yIn * PX_PER_IN)}`).join("")}Z`;
+    return `<path d="${d}" />`;
+  }
   if (g.kind === "circle") {
     return `<circle cx="${n(g.cx * PX_PER_IN)}" cy="${n(g.cy * PX_PER_IN)}" r="${n(g.r * PX_PER_IN)}" />`;
   }
