@@ -132,6 +132,26 @@ so its floors stood and the Parts Calculator billed them: J59 "Prof Services - C
 and J62 "Project Management" $50 (C27, E27). Plot bills both once a job (`ipro.cabling.min`, `ipro.pm.min`). Owner's
 call: whether EDC means these on top of CORP PRICE (rule-evidence-audit.md, fixes 38).
 
+### Other makers, mounts, lifts, conduit and crew-days (fixes 90, blind test set 6)
+
+- Axis, Hanwha and generic cameras take CORP PRICE's rows under their own calculator, `video` ("Video Calculator,
+  other makers"): they record to a recorder or VMS, as i-PRO's do.
+- A pendant camera (pendant mount or cap, drop pipe, light grid) and a pole camera have their own rows, `ipro.pendant`
+  and `ipro.pole`, at the outdoor 2 h. Verkada prices both on its outdoor row (O7).
+- In a job or Building named a garage or parking deck, an outdoor-rated camera outside an enclosed room counts outdoor.
+- VMS set-up (`ipro.vms`) is one 8 h for each 32 cameras or part.
+- Cameras 16 ft up or more, or on a pole, rent a lift at the Copper Calculator's tiers (C22:D22): `cam.lift.day` $600 to
+  10 cameras, `cam.lift.week` $950 to 50, `cam.lift.month` $1,800 to 150, `cam.lift.months` $3,000. Verkada keeps `vk.lift`.
+- New conduit counts by size and feet, under the `cabling` calculator: `cabling.conduit.075`, `.1`, `.125`, `.15` and
+  `.2` at NECA's rigid steel units, 0.06 to 0.11 h a foot (Champion Fiberglass's NECA Labor Units sheet). A job with the
+  GC's hand-holes, and existing conduit, count none. A size past 2 in. is listed under No rate.
+- `labor show` and the export give `manDays` (hours over 8, rounded, as the Copper and Fiber calculators' "Approx Man
+  Days") and `crewDays` (a crew of two).
+
+Proof, the four set 6 jobs from their plot-result PLTs: Battery Parking Garage 757 h to 1,255.5 h (78.5 crew-days);
+Galaxy C2 and C1 361.3 h to 526.4 h; Galaxy levels 3 to 5 786.25 h to 1,070.55 h; 550 Madison 651.2 h to 949.05 h.
+Owner's calls: rule-evidence-audit.md, fixes 90.
+
 ## Paging
 
 Nyquist, C4000 (dollars, with the hours the line's own words give): E51/F51 "1 Hour Config/1 Hour Install: Analog
