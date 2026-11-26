@@ -1049,6 +1049,11 @@ export interface TypicalSpec {
   sceneStack?: { parts: string[]; rot?: number; box?: [number, number, number, number] };
   /** Scene items (by index) to leave out: line work of a Schneider device that the swap replaced but the lift did not tag. */
   sceneDrop?: number[];
+  /**
+   * A job's own words for a scene's unbound word runs, keyed by the words the scene draws ("A1" to "A8": the cable
+   * code its Devices really run). Set at print time (camera-run-detail.ts); wins over the EDC swap words (scene-words.ts).
+   */
+  sceneWords?: Record<string, string>;
   /** Where note paragraphs the scene has no lines for start (inches, first baseline); omitted: under the scene's last note. */
   sceneNotesAt?: [number, number];
   /** Scene paths (by index) redrawn with new path data: a cord that now ends at a different part. */

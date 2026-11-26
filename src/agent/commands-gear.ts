@@ -67,7 +67,9 @@ function whyChosen(item: GearItem, gear: ClosetGear): string {
     case "gateway": return "Routes the site's network to the internet";
     // An existing switch that already gives PoE++ needs none: its words say so and the injectors go (Hillside, hub job 130 gap 6).
     // Bought with the enclosure, hung at the camera: its pole detail draws it, G02 does not (enclosure-gear.ts atPole).
-    case "surge": return item.atPole ? `Bought here for ${item.lands[0]?.tag ?? "a pole camera"}. It goes in the camera's pole box, as its Typical draws it, not in this enclosure` : lands ? landsWords(item) : "Plot's pick for the closet";
+    // One that hangs in the box says so too, as G02 draws it and the camera's detail names it ("To Surge Protector in ..."):
+    // SP-7 said only "C-1-08 lands on it" beside six that named their pole box (Red Bank round 8 bug 4).
+    case "surge": return item.atPole ? `Bought here for ${item.lands[0]?.tag ?? "a pole camera"}. It goes in the camera's pole box, as its Typical draws it, not in this enclosure` : lands ? `${landsWords(item)}. It goes in this enclosure, between the camera's cable and its switch port` : "Plot's pick for the closet";
     case "poeInjector": return `Feeds ${item.lands[0]?.tag ?? "a camera"} 802.3bt (PoE++) power${item.inTypical ? "" : ". When the closet's switch already gives PoE++, say so with gear set on the switch (--description \"... 802.3bt (PoE++) ports\") and the injectors go"}`;
     default: return lands ? landsWords(item) : item.panelTag ? `Part of ${item.panelTag}` : "Plot's pick for the closet";
   }

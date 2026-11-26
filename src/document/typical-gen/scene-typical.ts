@@ -189,6 +189,8 @@ export function sceneDrawing(spec: TypicalSpec, scene: Scene = sceneById(spec.sc
     }
     const [, tx, ty, said, size, face, rot, saidLen] = it;
     const s = words?.[said] ?? said;
+    // A job's words that blank a scene's run (a soffit the camera's wall does not have) leave it out.
+    if (s === "" && said !== "" && !x.bind) continue;
     const len = s === said ? saidLen : textWidth(s, size, faceOf(face));
     const title = x.tag === "title";
     const p: Text = { t: "text", x: title ? tx + len / 2 : tx, y: ty, s, size, ...faceOf(face), ...(rot ? { rot } : {}), len, ...(title ? { anchor: "middle" as const } : {}), ...(x.tag ? { tag: x.tag } : {}) };
