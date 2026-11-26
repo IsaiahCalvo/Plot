@@ -96,7 +96,7 @@ function findBackbone(document: PlotDocument, args: Args): Backbone {
 }
 
 export const RISER_COMMANDS: Command[] = [
-  { name: "riser show", usage: "plot riser show <job>", summary: "The riser: main closet, closets with their cable bundles, backbones, Device groups, hidden systems, and the C Sheets Plot drew. When three or more closets of one building each run their own new fiber to the main closet and a chain, each closet to the nearest one toward the main closet, saves a quarter of the fiber or more, fiberChain gives the chain's order, both lengths and the step to chain them.", run: (ctx, args) => read(ctx, args, (document) => riserView(document, arg(args, 0, "the job"))) },
+  { name: "riser show", usage: "plot riser show <job>", summary: "The riser: main closet, closets with their cable bundles, backbones, Device groups, hidden systems, and the C Sheets Plot drew. When three or more closets of one building each run their own new fiber to the main closet and a chain, each closet to the nearest one toward the main closet, saves a quarter of the fiber or more, fiberChain gives the chain's order, each closet's link (links), both lengths and the step to chain them.", run: (ctx, args) => read(ctx, args, (document) => riserView(document, arg(args, 0, "the job"))) },
   {
     name: "riser main",
     usage: "plot riser main <job> <closet>",
