@@ -82,7 +82,11 @@ export const BLOCK_COMMANDS: Command[] = [
         const poleHint = poleWords && !doc.stencil.blocks.some((b) => b.figure === "cameraPole") ? `No camera pole Block yet. Make it with ${CAMERA_POLE_ADD}, then place one beside each pole camera with device add --block "Camera pole", ${POLE_PLACE_WORDS}. It draws the pole symbol, takes a Legend row, and buys a 25 ft pole and its anchor base in the Bill of Materials.` : undefined;
         // A Block for a camera its maker no longer sells says so here too, before it is placed (end-of-sale.ts).
         const olderModels = [...new Set(found.map((b) => endOfSale(b.block)).filter((row) => row !== null))].map(endOfSaleText);
-        if (found.length) return { found, ...(olderModels.length ? { olderModels } : {}), ...(poleHint ? { hint: poleHint } : {}) };
+        // A camera Block whose model the library hangs other ways too (the PNM-7000VD's R4 on the ceiling, P21 on a pendant):
+        // name those Typicals, so a Device takes the one its mount needs (blind test set 6 job 04, fixes 95).
+        const others = poleHint || found.length !== 1 ? [] : libraryMatches(shownLibrary(ctx.root).typicals, words).filter((one) => one.model && one.model.toLowerCase() === found[0]!.block.toLowerCase() && one.code !== found[0]!.defaultTypical);
+        const otherHint = others.length ? `The ${found[0]!.block} Block takes ${found[0]!.defaultTypical ?? "its own Typical"}. The library also has ${others.map((one) => `${one.code} (${one.title.replace(/^.*?–\s*/, "")})`).join(", ")}: place it with device add --block "${found[0]!.block}" --typical ${others[0]!.code}.` : undefined;
+        if (found.length) return { found, ...(olderModels.length ? { olderModels } : {}), ...(poleHint ? { hint: poleHint } : otherHint ? { hint: otherHint } : {}) };
         if (poleHint) return { found, hint: poleHint };
         // A camera the library has a Typical for but no Block (the i-PRO U2140LA, blind test 2 job 04): name the Typical
         // and the one command that makes its Block, so the model is not swapped for the nearest one.

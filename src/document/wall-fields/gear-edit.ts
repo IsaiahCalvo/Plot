@@ -67,7 +67,7 @@ export function editBox(item: GearItem, edit: SlotEdit | undefined, onWall: bool
 }
 
 const TAG_PREFIX: Partial<Record<GearKind, string>> = {
-  fiberEnclosure: "FE", patchPanel: "PP", networkSwitch: "SW", pdu: "PDU", ups: "UPS", nvr: "NVR", gateway: "GW", alarmPanel: "AP", lockPower: "LPS", cableManager: "HCM",
+  fiberEnclosure: "FE", patchPanel: "PP", networkSwitch: "SW", pdu: "PDU", ups: "UPS", nvr: "NVR", gateway: "GW", alarmPanel: "AP", lockPower: "LPS", cableManager: "HCM", kvm: "KVM", console: "LCD", workstation: "WS",
 };
 
 /** The analog paging backup set's boxes (`closet backup`), tagged by what they do: BA-1 the backup amp, TR-1 a zone's transfer relay. */

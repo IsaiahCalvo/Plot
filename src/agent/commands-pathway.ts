@@ -30,18 +30,27 @@ function offOtherHomeRuns(sheet: Sheet, keepId: string, deviceIds: readonly stri
     .map((other) => ({ type: "editPathway", sheetId: sheet.id, pathwayId: other.id, patch: { deviceIds: other.deviceIds.filter((id) => !named.has(id)) } }) as PlotAction);
 }
 
-/** "C-5-12 and C-5-13 now run to 5W.TR": Devices a new route moved to another closet, other than those it names. */
+/**
+ * "C-5-12 and C-5-13 now run to 5W.TR": Devices a new route moved to another closet. Those it names move with it, their
+ * cables onto that closet's switch (blind test set 6 job 01 bug 1: the reply named none of the four cameras a home run to
+ * the MDF took from IDF 1); the others it only passed get the line that sends them back.
+ */
 function rehomedBy(before: PlotDocument, after: PlotDocument, named: ReadonlySet<string>): string {
   const was = new Map(before.devices.map((device) => [device.id, deviceHome(before as never, device)?.closet.name ?? null] as const));
+  const own = new Map<string, string[]>();
   const to = new Map<string, string[]>();
   for (const device of after.devices) {
-    if (named.has(device.id) || !was.has(device.id)) continue;
+    if (!was.has(device.id)) continue;
     const now = deviceHome(after as never, device)?.closet.name ?? null;
     if (!now || now === was.get(device.id)) continue;
-    to.set(now, [...(to.get(now) ?? []), device.name]);
+    const into = named.has(device.id) ? own : to;
+    into.set(now, [...(into.get(now) ?? []), device.name]);
   }
   const and = (tags: string[]) => (tags.length < 2 ? tags.join("") : `${tags.slice(0, -1).join(", ")} and ${tags.at(-1)}`);
-  return [...to].map(([closet, tags]) => `${and(tags)} now run${tags.length === 1 ? "s" : ""} to ${closet}. Send ${tags.length === 1 ? "it" : "them"} back with plot device set <job> ${tags.join(" ")} --closet "<closet>".`).join(" ");
+  const runs = (tags: string[]) => `${and(tags)} now run${tags.length === 1 ? "s" : ""}`;
+  const mine = [...own].map(([closet, tags]) => `${runs(tags)} to ${closet}, as this home run says.`);
+  const passed = [...to].map(([closet, tags]) => `${runs(tags)} to ${closet}. Send ${tags.length === 1 ? "it" : "them"} back with plot device set <job> ${tags.join(" ")} --closet "<closet>".`);
+  return [...mine, ...passed].join(" ");
 }
 
 /**

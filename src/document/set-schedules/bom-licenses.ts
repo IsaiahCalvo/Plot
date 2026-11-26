@@ -296,8 +296,13 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     }
   }
   // Cameras that record to Genetec Security Center (a Streamvault, or the job's words): one Omnicast camera license each
-  // and one base package a job. A typed GSC-Om line stands.
-  if (genetecJob(host) && ![...typedParts].some((part) => part.startsWith("GSC-OM"))) {
+  // and one base package a job. A typed base package (GSC-Om-S, -P or -E, Omnicast's Standard, Professional and
+  // Enterprise tiers) stands for Plot's base, and a typed camera license (GSC-Om-E-1C) for Plot's camera lines. Any other
+  // GSC-Om add-on, such as a Federation license (GSC-Om-FED), adds to them and replaces neither (blind test set 6 job 01
+  // bug 2: typing GSC-Om-FED wiped out the base and all 125 camera licenses).
+  const typedBase = [...typedParts].some((part) => /^GSC-OM-[SPE]$/.test(part));
+  const typedCameras = [...typedParts].some((part) => /^GSC-OM-[SPE]-\d*C$/.test(part));
+  if (genetecJob(host) && !(typedBase && typedCameras)) {
     let first: Device | undefined;
     for (const device of devices) {
       if (blockOf(host, device)?.categoryId !== "cameras" || isOwnerFurnished(device) || isExisting(device)) continue;
@@ -305,9 +310,9 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
       if (typical?.parts.some((part) => isVerkada(part.maker)) || /verkada/i.test(deviceField(device, "model"))) continue;
       if (eagleEyeCamera(typical?.parts ?? [], deviceField(device, "model"))) continue;
       first ??= device;
-      add(LIC.genetecCamera, device, typical ? typicalCode(typical) : "", "Video");
+      if (!typedCameras) add(LIC.genetecCamera, device, typical ? typicalCode(typical) : "", "Video");
     }
-    if (first) add(LIC.genetecBase, first, "", "Video");
+    if (first && !typedBase) add(LIC.genetecBase, first, "", "Video");
   }
   // An Eagle Eye camera EDC buys takes one PR1 licence; so does an existing camera moved onto the job's CMVR, read off its
   // words (Arbor Terrace, hub job 165 gap 4: 7 new + 9 existing domes buy 16). A typed EN-PR1 line stands.
