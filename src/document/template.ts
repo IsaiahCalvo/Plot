@@ -8,6 +8,8 @@ export type PaperSize = {
 
 export type CompanyChrome = {
   readonly name: string;
+  /** The name the title block's first contact line prints, when not DEFAULT_COMPANY_NAME. */
+  readonly titleName?: string;
   readonly address: string;
   readonly phone: string;
   readonly site: string;

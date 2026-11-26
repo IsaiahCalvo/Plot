@@ -227,6 +227,7 @@ function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sh
     forRecord: draft || tb.forRecord,
     stamp: draft ? DRAFT_MARK : tb.stamp,
     revisions: sheetRevisionRows(sheet, document.issues),
+    companyName: tb.companyName,
     companyAddress: tb.companyAddress,
     companyPhone: tb.companyPhone,
     companySite: tb.companySite,

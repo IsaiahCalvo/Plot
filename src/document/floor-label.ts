@@ -104,7 +104,7 @@ const ORDINAL_MAP = new Map(ORDINAL_WORDS.map((w, i) => [w.toLowerCase(), i + 1]
 
 /**
  * A floor typed by hand: "2", "2nd Floor", "Second Floor", "P1", "p2", "Level P1",
- * "-1", "B1", "Basement" or "Cellar" (a basement level, the same as P1); "M1",
+ * "-1", "B1", "C1", "Basement" or "Cellar" (a basement level, the same as P1); "M1",
  * "Mezzanine" or "Mezz" (over floor 1), "M2", "Floor 2 Mezzanine" or "Second Floor
  * Mezzanine"; "R", "RF" or "Roof"; "LL" or "Lower Level"; "G" or "Ground Floor".
  * Null for anything else, 0 among them.
@@ -114,7 +114,8 @@ export function parseFloor(text: unknown): number | null {
   if (typeof text !== "string") return null;
   const word = text.trim().replace(/^(level|floor|lvl)\s*/i, "").replace(/\s+/g, "");
   let value = Number.NaN;
-  const below = /^[PB](\d+)$/i.exec(word)
+  // A cellar level is typed C1, C2 (Schneider's cellar fit-out plans, Package 2 p6 to p9, name them so).
+  const below = /^[PBC](\d+)$/i.exec(word)
     ?? /^(?:Basement|Cellar)(\d*)$/i.exec(word)
     ?? /^(?:Basement|Cellar)(?:Floor|Level)$/i.exec(word);
   const subBasement = /^Sub-?basement(\d*)$/i.exec(word);

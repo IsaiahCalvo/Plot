@@ -8,7 +8,7 @@ import {
   viewportBoxInches,
   type TitleBlockTextField,
 } from "../document/sheet.ts";
-import { drawingNumber, stampWord, TITLE_BLOCK_TEXT_FIELDS } from "../document/sheet.ts";
+import { DEFAULT_COMPANY_NAME, drawingNumber, isEdcCompany, stampWord, TITLE_BLOCK_TEXT_FIELDS } from "../document/sheet.ts";
 import { REVISION_COLUMNS, STRIP_HEIGHT_IN, STRIP_WIDTH_IN, revisionFieldName } from "./title-block-layout.ts";
 import { ensureTitleBlockEditing } from "./title-block-fields.ts";
 import { frontOf, jobNumberLine } from "../document/front-matter.ts";
@@ -143,12 +143,23 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
         </div>
       </div>
       <div class="tb-brand">
-        <img src="${esc(EDC_LOGO_SRC)}" alt="Eastern DataComm" />
-        <div class="contact">EASTERN DATACOMM, LLC<br><span${field("companyAddress")}>${esc(tb.companyAddress)}</span><br><span${field("companyPhone")}>${esc(tb.companyPhone)}</span> · <span${field("companySite")}>${esc(tb.companySite)}</span></div>
+        ${brandHead(tb.companyName, field("companyName"))}<span${field("companyAddress")}>${esc(tb.companyAddress)}</span><br><span${field("companyPhone")}>${esc(tb.companyPhone)}</span> · <span${field("companySite")}>${esc(tb.companySite)}</span></div>
         <div class="legal"${field("legalLine")}>${esc(tb.legalLine)}</div>
       </div>
       ${titleBlockLinesSvg()}
     </div>`;
+}
+
+/**
+ * Eastern DataComm's logo with its name under it, or another firm's name where the logo goes
+ * (print-title-block-parts.ts layoutBrand prints the same), so a set for any contractor carries its own name.
+ */
+function brandHead(name: string | undefined, attrs: string): string {
+  const firm = name?.trim() || DEFAULT_COMPANY_NAME;
+  if (isEdcCompany(name)) return `<img src="${esc(EDC_LOGO_SRC)}" alt="Eastern DataComm" />
+        <div class="contact"><span${attrs}>${esc(firm)}</span><br>`;
+  return `<div class="firm"${attrs}>${esc(firm)}</div>
+        <div class="contact">`;
 }
 
 /** @deprecated Use titleStripHtml. Kept for print-era call sites. */

@@ -389,8 +389,12 @@ export function buildingLayout(model: RiserModel, building: string, widthUnits: 
   const spans = wide.map((span, col) => span - cuts[col]!);
   let grown = spans;
   let { f, columns } = lay(spans);
-  for (let pass = 0; pass < 4; pass += 1) {
-    const over = columns.map((geom) => Math.max(0, geom.boxX + geom.boxW + BOX_EDGE_U - geom.end));
+  // A wide box also pushes its column's right-hand words toward the next column: three closets on one floor left
+  // "To Card Readers" one word a line, the third closet's past the Sheet's edge (KAL-612 set 6, job 03 C01). The
+  // words to the right keep the room the left-hand ones get (labelRight, scaled as the column is).
+  const wordsOver = (geom: ColumnGeom, col: number): number => (narrow[col] ? 0 : geom.labelLeft + U.col.labelRight * geom.f + 8 - geom.end);
+  for (let pass = 0; pass < 8; pass += 1) {
+    const over = columns.map((geom, col) => Math.max(0, geom.boxX + geom.boxW + BOX_EDGE_U - geom.end, wordsOver(geom, col)));
     if (over.every((value) => value < 0.5)) break;
     grown = grown.map((span, col) => span + over[col]! / f);
     ({ f, columns } = lay(grown));

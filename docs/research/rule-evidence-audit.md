@@ -1454,3 +1454,20 @@ one export (`plot labor`), easy to change or drop.
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
 | The closet hub supply's part on G01 (round 7 item 3) | G01's Power Supply Board Schedule names the board, AL600ULXB, as Schneider's board schedules do for an AL600ULACM (Columbia SEC-J07: "LPS1-C-01 AL600ULXB", with the ACM8CB on its own row); the BOM, Enclosure Schedule, G02 and H01 name the kit, AL600ULACMCB, and the hub supply has no distribution board row. test/kal612-fixes-82 pins "Altronix AL600ULXB" on that row word for word | Not changed in fixes 85: printing AL600ULACMCB there changes a pinned test, so it waits for the owner's word. Recommended: the kit name on the hub supply row, which has no distribution board row to pair with |
+
+## Fixes 92 (KAL-612 set 6, Galaxy and garage jobs)
+
+| Rule | Change | Evidence |
+| --- | --- | --- |
+| Conduit inside a building | **Changed: `pathway gc` and `pathway size` size a home run on a floor plan (not a site plan, no hand-hole, not to a pole) as building EMT by NEC Chapter 9 fill on 0.235 in CAT 6, at least 3/4"** | Set 6 job 01: the garage's trunks are 1" and 3/4" RGS inside the building (spec 27 05 33, SE-100 to SE-115), where gc asked for the 2-1/2" direct-burial trunk. Belden 2412 OD; TIA-569 3/4" least |
+| Plenum ask on outdoor runs | **Changed: no plenum warning on a fiber run to an outdoor or pole enclosure** | NEC 300.9: a raceway outdoors above grade is a wet location; job 01's open garage decks |
+| Halves of one floor | **Added: `sheet plan` gives the second half of a floor the first half's scale** | Schneider Package 2 p6 to p9: every half-floor plan prints at 3/64" = 1'-0" |
+| Riser right-hand words | **Changed: a wide closet box no longer eats the room for the words right of it; columns shrink instead** | Set 6 job 03 C01: three closets on level 3, the third one's words ran off the page |
+| Title block firm | **Added: `companyName`; EDC's logo prints only on an EDC set** | Set 6 jobs 03 and 04 gaps: another firm's set carried EDC's mark |
+
+### Owner's calls (fixes 92)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Conduit fill inside a building | EDC job 01 runs up to 8 CAT6 in 1" RGS (over NEC 40% fill); NEC Chapter 9 asks 1-1/4" EMT for 8 | NEC fill (1-1/4" for 8), so the size never fails inspection |
+| Cellar tags | Galaxy's sheets name levels C1 and C2 (tags like 310-B02-C01); Plot prints P1 and P2 | `--floor C2` is taken as P2; tags still print P2 until the owner says cellar letters should print |

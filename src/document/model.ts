@@ -58,6 +58,7 @@ import {
   emptyViewport,
   findSheet,
   isSheetKind,
+  DEFAULT_COMPANY_NAME,
   sheetTemplateOf,
   viewportBoxInches,
   allSheets,
@@ -2511,6 +2512,30 @@ export function applyActionsHoldingSchedules(document: PlotDocument, run: (apply
 }
 
 /**
+ * Many actions as one step with every page Plot draws laid out once, at the end: the schedules and wall layouts, and
+ * the riser, System Diagram and detail pages too. A bulk add laid the riser and every panel layout out again after each
+ * Device: 78 to 90 rows took over 2 minutes (blind test 6, jobs 03 and 04). The actions in between see those pages as
+ * they were, so only a run of edits that reads none of them (placing Devices) takes this.
+ */
+export function applyActionsHoldingAll(document: PlotDocument, run: (apply: (current: PlotDocument, action: PlotAction, now?: Date) => PlotDocument) => PlotDocument): PlotDocument {
+  let ran = false;
+  let after: PlotDocument;
+  pagesHeld += 1;
+  drawnHeld += 1;
+  try {
+    after = run((current, action, now) => {
+      ran = true;
+      return applyAction({ document: current, action, now });
+    });
+  } finally {
+    pagesHeld -= 1;
+    drawnHeld -= 1;
+  }
+  if (!ran || after === document) return after;
+  return settleDragPages(after, document);
+}
+
+/**
  * One frame of a pointer drag, with the set's schedule and wall layout pages left as they were:
  * a Wall, a Text box or a Dimension under the pointer worked every schedule out again on each
  * frame, 40 ms a frame with 46 Devices (drag audit, 2026-11-09). The release calls
@@ -4636,6 +4661,8 @@ function parseTitleBlock(value: unknown, fallback: { projectName: string; drawin
     site: requireString(value.site, "The title block's site"),
     address: requireString(value.address, "The title block's address"),
     drawingTitle: requireString(value.drawingTitle, "The title block's drawing title"),
+    // A PLT from before the field was Eastern DataComm's set.
+    companyName: typeof value.companyName === "string" ? value.companyName : DEFAULT_COMPANY_NAME,
     companyAddress: requireString(value.companyAddress, "The title block's company address"),
     companyPhone: requireString(value.companyPhone, "The title block's company phone"),
     companySite: requireString(value.companySite, "The title block's company website"),

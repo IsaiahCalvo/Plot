@@ -78,9 +78,8 @@ export function drawTitleBlockStrip(page: PdfPageBuilder, values: TitleBlockPrin
     );
   }
   const logo = layout.logo;
-  ops.push(
-    logoOperators({ x: logo.x * PT_PER_IN, y: logo.y * PT_PER_IN, w: logo.w * PT_PER_IN, h: logo.h * PT_PER_IN }),
-  );
+  // Another firm's title block has no logo box (print-title-block-parts.ts layoutBrand).
+  if (logo.w > 0) ops.push(logoOperators({ x: logo.x * PT_PER_IN, y: logo.y * PT_PER_IN, w: logo.w * PT_PER_IN, h: logo.h * PT_PER_IN }));
   ops.push("Q");
   page.raw(ops.join("\n"));
   for (const text of layout.texts) {

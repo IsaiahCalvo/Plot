@@ -211,7 +211,7 @@ function scaleArg(args: Args, name: string, paper: "half" | "arch-d"): number | 
   const label = flag(args, name);
   if (label === undefined) return undefined;
   const value = scaleOfLabel(label.replace(/[”″]/g, '"').replace(/[’′]/g, "'"), paper);
-  if (value === null) throw new ArgsError(`--${name} takes a scale like 1/8" = 1'-0" or 1" = 20'-0", not "${label}".`);
+  if (value === null) throw new ArgsError(`--${name} takes a scale like 1/8" = 1'-0", 1" = 20'-0" or 1:250, not "${label}".`);
   return value;
 }
 
@@ -246,7 +246,7 @@ function physicalScaleArg(args: Args, name: string): number | undefined {
   const label = flag(args, name);
   if (label === undefined) return undefined;
   const value = physicalScaleOfLabel(label.replace(/[”″]/g, '"').replace(/[’′]/g, "'"));
-  if (value === null) throw new ArgsError(`--${name} takes a scale like 1/8" = 1'-0" or 1" = 20'-0", not "${label}".`);
+  if (value === null) throw new ArgsError(`--${name} takes a scale like 1/8" = 1'-0", 1" = 20'-0" or 1:250, not "${label}".`);
   return value;
 }
 

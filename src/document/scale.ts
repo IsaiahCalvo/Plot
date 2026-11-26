@@ -484,6 +484,13 @@ export function scaleOfLabel(label: string | null | undefined, paper: "half" | "
   if (known) {
     return known.paperInPerWorldIn;
   }
+  // A metric ratio, as a set drawn in metric prints it: "1:250", "1 : 100" (550 Madison's base-building plans, blind
+  // test 6 job 04, title block "1:250"). One unit on the page is that many in the building.
+  const ratio = /^1\s*:\s*(\d+(?:\.\d+)?)$/.exec(text);
+  if (ratio) {
+    const n = Number(ratio[1]);
+    return n >= 1 && Number.isFinite(n) ? (1 / n) * canvasPerPrinted(paper) : null;
+  }
   const match = /^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)\s*"\s*=\s*(.+)$/.exec(text);
   if (!match) {
     return null;
