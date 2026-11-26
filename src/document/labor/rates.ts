@@ -46,6 +46,8 @@ const AC3 = "EDC Access Control Calculator V2 (East Rockaway HS-MS Wireless Lock
 const FIBER = "EDC Fiber Optic Calculator (Trenton McKnight, 6-11-2026), Fiber Calculator";
 const FIBER_LINDE = "EDC Fiber Optic Calculator (Linde Keasbey, 7-31-2025), Sheet1";
 const COPPER = "EDC Copper Calculator (Trenton McKnight, 6-11-2026), Copper Calculator";
+// No EDC calculator has a conduit hours row; its nearest is the S&S Nyquist calculator's one dollars line (E63).
+const NECA_RGS = "NECA Manual of Labor Units, galvanized rigid steel conduit, as Champion Fiberglass's NECA Labor Units sheet (2022) lists it; EDC's only conduit line, EDC Nyquist Calculator, January 2026 update (Simon & Schuster), C4000!E63, is $15,000 for 1,000 ft, parts and labor";
 const LENS_DB = "EDC LENS Quote Tool PAGING 1.6 (OWNCS Nyquist Calculator, Option A), Database (Parts_Table)";
 
 export const LABOR_CREWS: readonly LaborCrew[] = [
@@ -137,7 +139,16 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("ipro.outdoor", "Video", "Outdoor camera, mount and focus", "camera", h(2, "ipro"), `${IPRO}!C4`),
   r("ipro.run", "Video", "Indoor cable run", "cable run", h(2, "ipro"), `${IPRO}!C5`),
   r("ipro.nvr", "Video", "NVR, rack and mount", "NVR", h(2, "ipro"), `${IPRO}!C6`),
-  r("ipro.vms", "Video", "Set up the VMS", "job", h(8, "ipro"), `${IPRO}!C7`),
+  // CORP PRICE prices one VMS set-up a job; EDC priced Drinq Linq's 27 cameras at that one 8 h. Plot takes one 8 h for
+  // each 32 cameras or part, so a 125-camera garage is not set up in a day (blind test set 6 job 01; owner's call,
+  // rule-evidence-audit.md, "VMS set-up by camera count").
+  r("ipro.vms", "Video", "Set up the VMS", "32 cameras", h(8, "ipro"), `${IPRO}!C7`),
+  // A pendant (hung on a pipe from the deck, a beam or a light grid) and a pole camera go up on a lift or tall ladder
+  // like an outdoor one, so CORP PRICE's outdoor row prices them: EDC's Kuhl calculator (3.9) puts its pendant-cap
+  // four-sensors on the Outdoor row (C7), and Carteret's pole cameras are outdoor rows too (owner's call,
+  // rule-evidence-audit.md, "Camera hours by mount").
+  r("ipro.pendant", "Video", "Pendant camera, hang on its pipe and focus", "camera", h(2, "ipro"), `${IPRO}!C4 (the outdoor row)`),
+  r("ipro.pole", "Video", "Pole camera, mount and focus", "camera", h(2, "ipro"), `${IPRO}!C4 (the outdoor row)`),
   r("ipro.switch", "Video", "Network switch, rack, mount and set up", "switch", h(5, "ipro"), `${IPRO}!C8`),
   // The i-PRO calculator's Parts Calculator bills its Labor Calculator's floors on top of CORP PRICE: EDC left the Labor
   // Calculator's inputs at 0 on Drinq Linq, so C24 = MAX(G22, E24) gave $1,400 (E24: fewer than 5 cameras typed there)
@@ -162,6 +173,13 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("vk.lift", "Video", "Lift rental, 30 ft bucket truck, 2 weeks", "job", usd(3499), `${VK_CARTERET}!J61 ("EDC Lift Rental, 30' Bucket Truck 2 Week Rental")`),
   r("vk.gridless", "Video", "Gridless install, 2 men 1 day", "kit", usd(2800), `${VK_CARTERET}!J62 ("Prof Services - Gridless Install Labor (2 Man 1 Day)")`),
   r("vk.pole.enclosure", "Video", "Pole enclosure install", "enclosure", usd(2800), `${VK_CARTERET}!J63 ("Prof Services - Pole Enclosure Install Labor")`),
+  // A lift for cameras mounted out of a ladder's reach (16 ft up or more) or on a pole: EDC's Copper Calculator rents
+  // one by how many drops need it, "hands at 24'" (C22:D22: 1 day to 10, 1 week to 50, 1 month to 150, else 2 months).
+  // Verkada's own pole line (vk.lift) stays on Verkada jobs.
+  r("cam.lift.day", "Video", "Lift rental, 1 day (up to 10 cameras up high)", "job", usd(600), `${COPPER}!C22:D22 (1 to 10 drops that need a lift)`),
+  r("cam.lift.week", "Video", "Lift rental, 1 week (11 to 50 cameras up high)", "job", usd(950), `${COPPER}!C22:D22 (11 to 50 drops)`),
+  r("cam.lift.month", "Video", "Lift rental, 1 month (51 to 150 cameras up high)", "job", usd(1800), `${COPPER}!C22:D22 (51 to 150 drops)`),
+  r("cam.lift.months", "Video", "Lift rental, 2 months (over 150 cameras up high)", "job", usd(3000), `${COPPER}!C22:D22 (over 150 drops)`),
   r("radio.mount", "Radios", "Wireless radio, mount", "radio", h(6, "vk-cable"), `${VK}!O10 (i-PRO calculator, Labor Calculator!O18, the same)`),
   r("radio.setup", "Radios", "Wireless radio, set up", "radio", h(2, "vk-install"), `${VK}!N10 (i-PRO calculator, Labor Calculator!N18, the same)`),
   // Paging: Nyquist from its calculator (dollars, with the hours its own words give); LENS speakers by mount.
@@ -199,6 +217,15 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("fiber.round", "Network", "Round fiber hours up to whole hours", "hour", h(1, "cabling"), `${FIBER}!C11 (ROUNDUP of the hours, 0)`),
   // A wall rack a new fiber backbone lands in: no fiber row prices it, so the Copper Calculator's rack row in the same
   // book, "Supply and Install How many Open Bay Racks?", 2 hours a rack (an owner's call, rule-evidence-audit.md).
+  // New conduit EDC runs (a conduit route, or a home run drawn with a trade size), by trade size: NECA's average
+  // man-hours a 100 ft of rigid steel conduit, as Champion Fiberglass publishes them (3/4" 6, 1" 7, 1-1/4" 8, 1-1/2" 9,
+  // 2" 11). No EDC calculator prices conduit; MTA's own estimate for blind test set 6 job 01 runs 3/4" RGS at 216 ft a
+  // day for three men (0.11 h a foot, union, a lift on every item). Owner's call, rule-evidence-audit.md, "Conduit labor".
+  r("cabling.conduit.075", "Network", "Conduit, 3/4 in. or smaller, run and fit", "foot", h(0.06, "cabling"), `${NECA_RGS} (3/4": 6 h a 100 ft)`),
+  r("cabling.conduit.1", "Network", "Conduit, 1 in., run and fit", "foot", h(0.07, "cabling"), `${NECA_RGS} (1": 7 h a 100 ft)`),
+  r("cabling.conduit.125", "Network", "Conduit, 1-1/4 in., run and fit", "foot", h(0.08, "cabling"), `${NECA_RGS} (1-1/4": 8 h a 100 ft)`),
+  r("cabling.conduit.15", "Network", "Conduit, 1-1/2 in., run and fit", "foot", h(0.09, "cabling"), `${NECA_RGS} (1-1/2": 9 h a 100 ft)`),
+  r("cabling.conduit.2", "Network", "Conduit, 2 in., run and fit", "foot", h(0.11, "cabling"), `${NECA_RGS} (2": 11 h a 100 ft)`),
   r("cabling.rack", "Network", "Rack, supply and install", "rack", h(2, "cabling"), `${COPPER}!A9 (racks x 2), C159 "rack and plywood"`),
 ];
 

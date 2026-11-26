@@ -34,6 +34,8 @@ export function laborRows(estimate: LaborEstimate): { rows: string[][]; bold: nu
   }
   bold.push(rows.length);
   rows.push(["", "Job total", "", "", "", num(estimate.hours), "", "", num(estimate.dollars), "", ""]);
+  rows.push(["", "Man-days, 8 hours each", "", "", "", num(estimate.manDays), "", "", "", "", ""]);
+  rows.push(["", "Crew-days, a crew of two", "", "", "", num(estimate.crewDays), "", "", "", "", ""]);
   for (const note of estimate.notes) rows.push(["", note, "", "", "", "", "", "", "", "", ""]);
   return { rows, bold };
 }

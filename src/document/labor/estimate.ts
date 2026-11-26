@@ -8,7 +8,7 @@ import { deviceSite } from "../closet-homes.ts";
 import { keptParts } from "../door-kept.ts";
 import { deviceLeaves } from "../door-leaves.ts";
 import { doorRoleOf } from "../door-schedule.ts";
-import { deviceTypical } from "../view-cone-resolve.ts";
+import { cameraOptics, deviceTypical } from "../view-cone-resolve.ts";
 import { typicalIsOutdoor } from "../plan-symbols.ts";
 import { partsWithRowWords } from "../typical-gen-input.ts";
 import { cameraClass, cameraHangsOutdoor } from "../camera-counts.ts";
@@ -24,6 +24,7 @@ import { cableRunsOf, type CableRun } from "../set-schedules/cable.ts";
 import { backboneCableFeet } from "../set-schedules/route-estimate.ts";
 import { FIBER_RUN_SHARE, fiberBuyFeet, newFiberBackbones, type FiberBackbone } from "../set-schedules/fiber-backbone.ts";
 import { closetPlanOf } from "../closets.ts";
+import { isHandhole, siteWork } from "../site-work.ts";
 import { isDataCode } from "../links/slots.ts";
 import { wallFieldPlan } from "../wall-fields/columns.ts";
 import type { GearItem } from "../wall-fields/gear.ts";
@@ -72,6 +73,10 @@ export type DeviceHours = { readonly device: string; readonly system: string; re
 
 export type LaborEstimate = {
   readonly hours: number;
+  /** Hours over 8, rounded as EDC's Copper and Fiber calculators give "Approx Man Days" (C24 = ROUND(C23 / 8, 0)). */
+  readonly manDays: number;
+  /** Days for a crew of two (EDC's "2 Man 1 Day" line on its Verkada calculator): hours over 16, to a tenth. */
+  readonly crewDays: number;
   readonly dollars: number;
   readonly systems: readonly { readonly system: string; readonly hours: number; readonly dollars: number }[];
   readonly lines: readonly LaborLine[];
@@ -81,6 +86,8 @@ export type LaborEstimate = {
 };
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
+/** A crew is two: EDC's Verkada calculator bills "Gridless Install Labor (2 Man 1 Day)" (Carteret, Parts Calculator J62). */
+export const CREW_SIZE = 2;
 
 /** Adds up hours by rate, by Device, and the items with no rate. */
 class Tally {
@@ -211,8 +218,11 @@ class Tally {
       return { system, hours: round2(mine.reduce((sum, line) => sum + (line.hours ?? 0), 0)), dollars: round2(mine.reduce((sum, line) => sum + line.dollars, 0)) };
     });
     const byTag = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
+    const hours = round2(systems.reduce((sum, item) => sum + item.hours, 0));
     return {
-      hours: round2(systems.reduce((sum, item) => sum + item.hours, 0)),
+      hours,
+      manDays: Math.round(hours / 8),
+      crewDays: Math.round((hours / (8 * CREW_SIZE)) * 10) / 10,
       dollars: round2(systems.reduce((sum, item) => sum + item.dollars, 0)),
       systems,
       lines,
@@ -270,6 +280,35 @@ const MARKED_EXIT = /\bmarked exit\b|\bexit door\b|\begress\b/i;
 const ELEVATOR = /\belevator\b/i;
 
 const LOCK_KINDS = new Set(["lock", "strike", "maglock", "exitDevice", "doorOperator", "turnstile"]);
+
+/** Parts that make a Typical a door: a lock or a contact. A reader in a cab has neither (A13, A34, 550 Madison's A6). */
+const DOOR_PART_KINDS = new Set(["lock", "strike", "maglock", "exitDevice", "doorOperator", "doorContact"]);
+/** Words for a spot outside the cab: an elevator lobby's or vestibule's door is a door (blind test set 6, jobs 02 to 04). */
+const OUTSIDE_CAB = /\b(lobby|vestibule|hall(way)?|corridor|pit|machine room|shaft|landing|stair(well|way|s)?)\b/i;
+/** A shared reader-only Typical names its other uses too: "Elevator Cab, Pedestal or Time Clock", "Elevator Cab or Turnstile Lane". */
+const OTHER_READER_USES = /\b(pedestal|time clock|turnstile|gate|kiosk)\b/i;
+const CAB = /\belevator\s+(cab|car)\b|\b(cab|car)\s+(reader|station)\b/i;
+
+/**
+ * An elevator cab reader, which V2.1.3 prices on its own rows (M26, M27) and leaves out of the door count (J2). Only a
+ * reader in the cab is one: its Typical draws no lock and no contact, and the Typical or Block says elevator, or the
+ * Device's own words name the cab ("Elevator Cab W3"). A Typical shared with pedestals or turnstiles takes the Device's
+ * words to tell, and an elevator lobby, vestibule or pit door is a door: blind test set 6 charged 4 lobby doors on job
+ * 02, 2 on job 03 and 5 on job 04 as elevators, each out of the door count, from the word in its Location alone.
+ */
+function elevatorReader(doc: PlotDocument, door: AccessDoor): boolean {
+  const typicals = door.members.map((device) => deviceTypical(doc, device));
+  const parts = typicals.flatMap((typical) => (typical?.wiring ? partsWithRowWords(typical) : []));
+  if (parts.some((part) => DOOR_PART_KINDS.has(part.kind))) return false;
+  const own = door.members.map((device) => `${deviceField(device, "location")} ${deviceField(device, "door")} ${device.description}`).join(" ");
+  if (CAB.test(own)) return true;
+  const drawn = door.members.map((device) => `${findBlock(doc.stencil, device.blockId)?.name ?? ""} ${deviceTypical(doc, device)?.title ?? ""} ${deviceTypical(doc, device)?.subtitle ?? ""}`).join(" ")
+    + parts.map((part) => ` ${part.label} ${part.productId}`).join("");
+  if (!ELEVATOR.test(drawn)) return false;
+  // A Typical that is the cab's alone (A34, which draws the elevator controller's call leads) needs no more words.
+  if (!OTHER_READER_USES.test(drawn)) return !OUTSIDE_CAB.test(own);
+  return ELEVATOR.test(own) && !OUTSIDE_CAB.test(own);
+}
 
 /** Electrified exit devices a door buys: the ones its Typical draws, or each leaf's when a per-leaf row buys one a leaf. */
 function exitLeaves(doc: PlotDocument, door: AccessDoor, locks: readonly Pick<PartSpec, "kind" | "label" | "productId">[]): number {
@@ -375,8 +414,7 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   const hasReader = intercom || (!noNewReader && (door.reader.trim() !== "" || door.members.some((device) => doorRoleOf(doc.stencil, device) === "reader")));
   const status = statusOf(lead);
   // An elevator reader is no door to V2.1.3 (J2 leaves it out): its field work (M26) and set-up (M27) are its own rows.
-  const where = door.members.map((device) => `${deviceField(device, "location")} ${deviceField(device, "door")} ${device.description}`).join(" ");
-  if (!intercom && ELEVATOR.test(where)) {
+  if (!intercom && elevatorReader(doc, door)) {
     t.add("ac.elevator.field", 1, tag);
     t.add("ac.elevator.setup", 1, tag);
     return null;
@@ -594,51 +632,121 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   t.notes.push("System set-up and project management are in dollars, as EDC's calculator has them, with no hours.");
 }
 
-/** Cameras by maker: i-PRO at the CORP PRICE sheet's hours, Verkada at its Labor Calculator's; then the recorders and switches. */
+type CameraSet = "ipro" | "vk" | "video";
+type CameraMount = "indoor" | "outdoor" | "pendant" | "pole";
+
+/** A camera on a pole: a pole Typical (its views mount on a pole) or a Location that names one. */
+function onPole(doc: PlotDocument, device: Device): boolean {
+  const context = deviceTypical(doc, device)?.wiring?.context;
+  const views: readonly { readonly mount?: string }[] = context && "views" in context ? ((context.views ?? []) as readonly { readonly mount?: string }[]) : [];
+  return views.some((view) => view.mount === "pole") || /\bpole\b/i.test(deviceField(device, "location"));
+}
+
+/** A camera hung on a pipe: a pendant mount or cap, a drop pipe, a light grid. */
+const PENDANT = /\bpendant\b|\bpipe mount\b|\bdrop pipe\b|\blight grid\b/i;
+/** A parking structure: its decks are open to the weather (blind test set 6 job 01, Battery Parking Garage). */
+const PARKING = /\b(garage|parking (deck|structure|ramp|levels?))\b/i;
+/** A room with walls inside a parking structure: its cameras stay indoor. */
+const ENCLOSED_ROOM = /\b(office|room|booth|closet|cab|lounge|rest ?room|bathroom|kitchen|lobby)\b/i;
+
+function parkingJob(doc: PlotDocument): boolean {
+  const sheets = doc.sections.flatMap((section) => section.sheets) as readonly { readonly building?: string }[];
+  return PARKING.test([doc.project.name, ...sheets.map((sheet) => sheet.building ?? "")].join(" "));
+}
+
+/**
+ * A camera's kind and mount for its hours. Indoor or outdoor is the Camera Schedule's (Drinq Linq's S4556L), except in
+ * a parking structure, where an outdoor-rated camera on a deck, ramp, aisle or stair is out in the weather: the owner's
+ * bid lists all 96 of Battery Parking Garage's deck cameras as exterior items, where Plot counted 102 of its 125 indoor
+ * ("drive aisle", "stair door"). A pendant or pole mount is its own row.
+ */
+function cameraMount(doc: PlotDocument, device: Device, parking: boolean): CameraMount {
+  if (onPole(doc, device)) return "pole";
+  const typical = deviceTypical(doc, device);
+  const words = `${typical?.subtitle ?? ""} ${typical?.parts.map((part) => `${part.description} ${part.partNumber}`).join(" ") ?? ""} ${deviceField(device, "location")}`;
+  if (PENDANT.test(words)) return "pendant";
+  if (cameraHangsOutdoor(doc, device)) return "outdoor";
+  if (parking && cameraClass(doc, device).outdoor && !ENCLOSED_ROOM.test(deviceField(device, "location"))) return "outdoor";
+  return "indoor";
+}
+
+/** Out of a ladder's reach: EDC's Copper Calculator asks which drops need a lift, "hands at 24'". 16 ft up or more. */
+export const LIFT_FROM_FT = 16;
+function needsLift(doc: PlotDocument, device: Device, mount: CameraMount): boolean {
+  if (mount === "pole") return true;
+  const optics = cameraOptics(doc as never, device);
+  return optics.kind === "lens" && optics.heightM !== null && optics.heightM * 3.28084 >= LIFT_FROM_FT - 1e-6;
+}
+
+const liftRate = (cameras: number): string => (cameras > 150 ? "cam.lift.months" : cameras > 50 ? "cam.lift.month" : cameras > 10 ? "cam.lift.week" : "cam.lift.day");
+
+/**
+ * Cameras by maker: i-PRO at the CORP PRICE sheet's hours, Verkada at its Labor Calculator's, and every other maker
+ * (Axis, Hanwha, a generic dome) at CORP PRICE's rows under the "other makers" calculator: they record to a recorder or
+ * VMS as i-PRO's do (blind test set 6: 60, 90 and 101 Axis cameras had no hours). Then the recorders, switches, VMS
+ * set-up (one for each 32 cameras) and a lift for cameras up high; Verkada keeps its own lift line.
+ */
 function videoLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[] }[]): void {
   const { doc, t } = ctx;
-  const count = { ipro: 0, vk: 0 };
+  const count = { ipro: 0, vk: 0, video: 0 };
+  const parking = parkingJob(doc);
+  let high = 0;
   for (const device of doc.devices) {
     if (categoryOf(doc, device) !== "cameras" || !isWork(device) || ctx.handled.has(device.id)) continue;
     ctx.handled.add(device.id);
     const camera = cameraClass(doc, device);
-    const set = /verkada/i.test(camera.maker) ? "vk" : /i-?pro|panasonic/i.test(camera.maker) ? "ipro" : null;
+    const set: CameraSet = /verkada/i.test(camera.maker) ? "vk" : /i-?pro|panasonic/i.test(camera.maker) ? "ipro" : "video";
     const runs = newRunCount(ctx.runs.get(device.id) ?? [], true);
-    if (!set) {
-      t.miss("Video", `${camera.maker || "Camera"} camera`, ctx.tag(device), "EDC's calculators give camera hours for i-PRO and Verkada only.");
+    const tag = ctx.tag(device);
+    const mount = cameraMount(doc, device, parking);
+    count[set] += 1;
+    if (set === "vk") {
+      const rate = mount === "indoor" ? "vk.indoor" : "vk.outdoor";
+      t.add(rate, 1, tag);
+      t.add("vk.setup", 1, tag);
+      t.add("vk.run", runs, tag);
+      ctx.vkCabling += t.hourDollars(rate) + runs * t.hourDollars("vk.run");
       continue;
     }
-    count[set] += 1;
-    // Indoor or outdoor as the Camera Schedule prints it, not as the model is rated (Drinq Linq's S4556L).
-    t.add(`${set}.${cameraHangsOutdoor(doc, device) ? "outdoor" : "indoor"}`, 1, ctx.tag(device));
-    if (set === "vk") t.add("vk.setup", 1, ctx.tag(device));
-    t.add(`${set}.run`, runs, ctx.tag(device));
-    if (set === "vk") ctx.vkCabling += t.hourDollars(`vk.${cameraHangsOutdoor(doc, device) ? "outdoor" : "indoor"}`) + runs * t.hourDollars("vk.run");
+    t.scope = set;
+    t.add(`ipro.${mount}`, 1, tag);
+    t.add("ipro.run", runs, tag);
+    t.scope = null;
+    if (needsLift(doc, device, mount)) high += 1;
   }
-  const main = count.ipro >= count.vk ? "ipro" : "vk";
-  const any = count.ipro + count.vk > 0;
+  const recorded = count.ipro + count.video;
+  const head: "ipro" | "video" = count.ipro >= count.video ? "ipro" : "video";
+  const main: CameraSet = recorded >= count.vk ? head : "vk";
+  const any = recorded + count.vk > 0;
   let vkSwitches = 0;
   for (const { items: boxes } of items) {
     for (const item of boxes) {
       if (item.byOthers) continue;
       if (item.kind === "nvr") {
-        if (count.ipro > 0) t.add("ipro.nvr", 1, item.tag);
+        t.scope = head;
+        if (recorded > 0) t.add("ipro.nvr", 1, item.tag);
         else t.miss("Video", "NVR", item.tag, "EDC's i-PRO calculator gives NVR hours; this job has no i-PRO camera.");
+        t.scope = null;
         if (item.deviceId) ctx.handled.add(item.deviceId);
       }
       if (item.kind === "networkSwitch") {
         if (any) {
-          t.add(`${main}.switch`, 1, item.tag);
+          t.scope = main === "vk" ? null : main;
+          t.add(main === "vk" ? "vk.switch" : "ipro.switch", 1, item.tag);
+          t.scope = null;
           if (main === "vk") vkSwitches += 1;
         } else t.miss("Network", "Network switch", item.tag, "EDC gives switch hours only in its camera calculators, and this job has no camera.");
         if (item.deviceId) ctx.handled.add(item.deviceId);
       }
     }
   }
-  if (count.ipro > 0) t.add("ipro.vms", 1);
+  t.scope = head;
+  if (recorded > 0) t.add("ipro.vms", Math.ceil(recorded / 32));
+  if (high > 0) t.add(liftRate(high), 1);
+  t.scope = null;
   if (count.vk > 0) t.add("vk.training", 1);
   poleSiteLabor(ctx, count.vk);
-  calculatorMinimums(ctx, count, vkSwitches);
+  calculatorMinimums(ctx, count, vkSwitches, head);
 }
 
 /** Gridless gear by its words: the Sentry 2 (GS2-), the Sentry 0 comms kit (GSO-), or the maker's name. */
@@ -651,12 +759,7 @@ const GRIDLESS = /gridless|GS[2O0]-/i;
  */
 function poleSiteLabor(ctx: Ctx, verkadaCameras: number): void {
   const { doc, t } = ctx;
-  const onPole = (device: Device): boolean => {
-    const context = deviceTypical(doc, device)?.wiring?.context;
-    const views: readonly { readonly mount?: string }[] = context && "views" in context ? ((context.views ?? []) as readonly { readonly mount?: string }[]) : [];
-    return views.some((view) => view.mount === "pole") || /\bpole\b/i.test(deviceField(device, "location"));
-  };
-  if (verkadaCameras > 0 && doc.devices.some((device) => categoryOf(doc, device) === "cameras" && isWork(device) && /verkada/i.test(cameraClass(doc, device).maker) && onPole(device))) t.add("vk.lift", 1);
+  if (verkadaCameras > 0 && doc.devices.some((device) => categoryOf(doc, device) === "cameras" && isWork(device) && /verkada/i.test(cameraClass(doc, device).maker) && onPole(doc, device))) t.add("vk.lift", 1);
   for (const device of doc.devices) {
     if (!isWork(device) || ctx.handled.has(device.id) || categoryOf(doc, device) === "cameras") continue;
     if (!GRIDLESS.test(wordsOf(doc, device, deviceTypical(doc, device)))) continue;
@@ -673,11 +776,13 @@ function poleSiteLabor(ctx: Ctx, verkadaCameras: number): void {
  * each camera's set-up price and 10 % of each switch's, at least $50; cabling is topped up to $2,800 ($1,400 under 5
  * cameras) when the cameras' mounts and runs come to less (Labor Calculator C16, C19).
  */
-function calculatorMinimums(ctx: Ctx, count: { readonly ipro: number; readonly vk: number }, vkSwitches: number): void {
+function calculatorMinimums(ctx: Ctx, count: { readonly ipro: number; readonly vk: number; readonly video: number }, vkSwitches: number, head: "ipro" | "video"): void {
   const { t } = ctx;
-  if (count.ipro > 0) {
+  if (count.ipro + count.video > 0) {
+    t.scope = head;
     t.add("ipro.cabling.min", 1);
     t.add("ipro.pm.min", 1);
+    t.scope = null;
   }
   if (count.vk === 0) return;
   const pm = count.vk * t.dollarsOf("vk.pm.camera") + vkSwitches * t.dollarsOf("vk.pm.switch");
@@ -1065,6 +1170,7 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   pagingLabor(ctx, items);
   schoolSystemsLabor(ctx);
   fiberLabor(ctx);
+  conduitLabor(ctx);
 
   // Everything else EDC installs: no calculator covers it, so it shows as a hole, never a guess.
   const gearDevices = new Set(items.flatMap(({ items: boxes }) => boxes.flatMap((item) => (item.deviceId ? [item.deviceId] : []))));
@@ -1081,6 +1187,44 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
     if (unmeasured.length) t.notes.push(`No cable length yet, so wiring distance adds no hours: ${unmeasured.join(", ")}.`);
   }
   return t;
+}
+
+/** A trade size in inches (3/4" 0.75, 1-1/4" 1.25); null when it reads as none. */
+function tradeSizeIn(size: string): number | null {
+  const match = /^\s*(\d+(?:\.\d+)?)?(?:[- ]?(\d+)\/(\d+))?/.exec(size);
+  const whole = match?.[1] ? Number(match[1]) : 0;
+  const part = match?.[2] && match[3] ? Number(match[2]) / Number(match[3]) : 0;
+  return whole + part > 0 ? whole + part : null;
+}
+
+/** The conduit row for a trade size; a route with no size is Plot's default 3/4". Null past 2". */
+function conduitRate(size: string): string | null {
+  const inches = tradeSizeIn(size) ?? 0.75;
+  if (inches <= 0.75) return "cabling.conduit.075";
+  if (inches <= 1) return "cabling.conduit.1";
+  if (inches <= 1.25) return "cabling.conduit.125";
+  if (inches <= 1.5) return "cabling.conduit.15";
+  if (inches <= 2) return "cabling.conduit.2";
+  return null;
+}
+
+/**
+ * New conduit EDC runs, by trade size and length: each conduit route and each home run drawn with a trade size, a
+ * stretch along an earlier route counted once (site-work.ts). Battery Parking Garage's 5,455 ft of RGS added no hours
+ * (blind test set 6 job 01). A job with the GC's hand-holes leaves its site conduit to the GC (Hillsdale's legend), and
+ * the owner's existing conduit is no new work, so neither counts.
+ */
+function conduitLabor(ctx: Ctx): void {
+  const { doc, t } = ctx;
+  if (doc.devices.some((device) => isHandhole(doc.stencil, device))) return;
+  const work = siteWork(doc, doc.sections.flatMap((section) => section.sheets));
+  for (const row of work.conduit) {
+    if (row.feet === null || row.feet <= 0) continue;
+    const rate = conduitRate(row.size);
+    if (rate) t.add(rate, row.feet);
+    else t.miss("Network", `Conduit ${row.size}`, row.pathways[0] ?? "", "Plot has labor units for conduit up to 2 in. only.", row.feet);
+  }
+  if (work.unmeasured.length) t.notes.push(`Conduit on a plan with no scale adds no hours: ${work.unmeasured.join(", ")}.`);
 }
 
 /** Every rate, for `plot labor rates` and the export's Rates tab. */

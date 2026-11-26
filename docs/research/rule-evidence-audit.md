@@ -1497,3 +1497,26 @@ one export (`plot labor`), easy to change or drop.
 | B11 on a pair | 550 Madison E1 draws a single leaf; some maglock operator openings are pairs | B11 is a single leaf; a pair with two maglocks is still to add |
 | A default turnstile Block | A new job ships no turnstile Block; test/new-project-defaults pins the default Block list, so adding one waits for the owner. No pedestal figure exists; 550 Madison tags the lane's readers on the plan | `block find` names the Block to make (card reader figure, tags TS). Recommended: ship it by default, and add a pedestal figure |
 | The relay board on the panel's board list | 550 Madison gap 6: `panel board --add MR16OUT` was refused; the board is the panel builder's | G1 buys it as a Typical part, one per cab. Note for the panel builder: let the panel's board list take MR16OUT (and LNL-1200, M2150-AC8) |
+
+### Fixes 90 (blind test set 6: labor, Plot Nightly)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Elevator cab reader | **Changed: only a reader in the cab takes the elevator rows (V2.1.3 M26, M27) and leaves the door count.** Its Typical draws no lock and no contact, and the Typical or Block says elevator, or its own words name the cab ("Elevator Cab W3"). A Typical shared with pedestals or turnstiles (A13, a hand-built "Elevator Cab or Turnstile Lane") takes the Device's words; a lobby, vestibule, hall, pit or landing door is a door | Set 6 job 02: 4 lobby and vestibule doors (C2L13, C2L34, C2N13A, C2N13B) took 54 h of elevator rows; job 03: CR-3-02 and CR-3-24 (27 h); job 04: 5 vestibule and pit doors beside its 3 real cabs. OWNCS V2.1.3 (set 2 job 09) is the source of the rows |
+| Cameras of other makers | **Added: Axis, Hanwha and generic cameras take the i-PRO Video Surveillance Calculator's CORP PRICE rows** (indoor 1 h, outdoor 2 h, run 2 h, NVR, switch, VMS) under their own calculator, "Video Calculator, other makers" | They record to a recorder or VMS, as i-PRO's do; Verkada's cloud calculator is the other EDC camera tool. Set 6 jobs 02 to 04: 60, 90 and 101 cameras had no hours |
+| Pendant and pole mounts | **Added: their own rows at the outdoor hours** (i-PRO and other makers 2 h; Verkada keeps its outdoor row, 4 h) | EDC's Kuhl calculator (3.9, set 4 job 03) puts its pendant-cap four-sensors on the Outdoor row (C7: 9); Carteret's pole cameras are outdoor rows with a lift (set 3 job 01) |
+| Parking garage cameras | **Changed for labor only: in a job or Building named a garage or parking deck, an outdoor-rated camera outside an enclosed room (office, booth, lobby, cab) is outdoor** | MTA's bid sheet and estimate for Battery Parking Garage list all 96 deck cameras as exterior items; Plot counted 102 of 125 indoor from "drive aisle" and "stair door" |
+| Conduit labor | **Added: new conduit (a conduit route, or a home run with a trade size) by size and feet, at NECA's rigid steel units** (3/4" 0.06 h a foot, 1" 0.07, 1-1/4" 0.08, 1-1/2" 0.09, 2" 0.11); none on a job with the GC's hand-holes or on existing conduit; past 2" under No rate | Champion Fiberglass, "NECA Labor Units" (2022): galvanized rigid steel 6, 7, 8, 9, 11 man-hours a 100 ft. No EDC calculator prices conduit. Battery Parking Garage: 5,455 ft of RGS added 0 h |
+| Lift for cameras up high | **Added: a lift rental when cameras mount 16 ft up or more, or on a pole, at EDC's Copper Calculator tiers** ($600 a day to 10, $950 a week to 50, $1,800 a month to 150, $3,000 two months past that). Verkada keeps `vk.lift` | Trenton McKnight Copper Calculator C22:D22, "How many drops (wallplates) require a lift (hands at 24)" (D93) |
+| VMS set-up | **Changed: one 8 h set-up for each 32 cameras or part** | CORP PRICE C7, one 8 h a job; EDC priced Drinq Linq's 27 cameras at that one 8 h. Battery Parking Garage's 125 cameras now take 32 h |
+| Crew-days | **Added: `manDays` (hours over 8, rounded) and `crewDays` (a crew of two) on `labor show` and the export** | Copper and Fiber calculators C24 and C12, "Approx Man Days" = ROUND(hours / 8, 0); Carteret's "Gridless Install Labor (2 Man 1 Day)" |
+
+### Owner's calls (fixes 90)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Hours a garage camera takes | EDC's CORP PRICE: 2 h an outdoor camera. MTA's union estimate: 2 domes a day for two men (8 man-hours) and 2 360s a day for five (20 man-hours), a lift on every item | EDC's 2 h. Battery Parking Garage reads 78.5 crew-days against MTA's 212, most of the gap union productivity |
+| Conduit hours a foot | NECA rigid steel 3/4": 0.06 h. MTA: 216 ft a day for three men, 0.11 h. EDC's S&S Nyquist line: $15 a foot parts and labor | NECA's units, for every conduit kind until EDC gives its own (no maker unit found for EMT) |
+| When a camera needs a lift | EDC's Copper Calculator: "hands at 24'"; a ladder reaches about 16 ft; MTA puts a lift on every garage camera | 16 ft up or more, or on a pole |
+| VMS set-up on a big job | CORP PRICE: 8 h a job (27 cameras on Drinq Linq). MTA: 20 days for five men (servers, integration, testing, training) | 8 h for each 32 cameras |
+| A pendant camera indoors | EDC's pendant caps all sit on outdoor rows; no EDC job prices an indoor pendant | The outdoor hours |
