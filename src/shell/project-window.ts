@@ -61,6 +61,7 @@ function symbolRows(document: PlotDocument): string {
   return `
     ${row("Symbols", input({ edit: "project-symbol", value: symbolSizeText(projectSymbolSizeIn(document)), label: "Block symbol size on paper, every Page", unit: "in", numeric: true }))}
     ${row("Tags", input({ edit: "project-tag", value: tagSizeText(printedTagPt(document, projectTagPt(document))), label: `How tall Block tags print on ${tagPaperName(document)}, in points`, unit: "pt", numeric: true, data: `data-pp-tag-paper="${document.printPaper === "ansiB" ? "ansiB" : "archD"}" title="How tall Block tags print on ${tagPaperName(document)}"` }))}
+    <p class="pp-note">Tags shows the printed size on ${tagPaperName(document)}${document.printPaper === "ansiB" ? "" : " (2× 11x17)"}.</p>
     ${row("Symbol set", selectBox(`data-pp-symbol-set ${off}`, [
       { value: "edc", label: "EDC color", on: !document.lineSymbols },
       { value: "line", label: "Line", on: Boolean(document.lineSymbols) },
@@ -79,7 +80,7 @@ function paperRows(document: PlotDocument): string {
       { value: "ansiB", label: "11x17", on: document.printPaper === "ansiB" },
       { value: "archD", label: "Arch D (11x17 scaled up)", on: document.printPaper !== "ansiB" },
     ], "Paper size for the whole set"))}
-    <p class="pp-note">One size for the whole set. Pages are laid out on 11x17. Arch D prints them larger, and the title block gives each plan's true scale on Arch D.</p>`;
+    <p class="pp-note">One size for the whole set. Pages are laid out on 11x17. Arch D prints them at 2× size, so Tags and the title block scale update to their printed Arch D size.</p>`;
 }
 
 /** The window's sections, also what the find box jumps into. */
