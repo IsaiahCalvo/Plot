@@ -335,7 +335,7 @@ import { installSettingsWindow, openSettings } from "./shell/settings-window.ts"
 
 type JobsRootResponse = { jobsRoot: string };
 type JobsResponse = { jobFolders: string[] };
-type PlotsResponse = { plots: LandingPlot[] };
+type PlotsResponse = { plots: LandingPlot[]; canDelete?: boolean };
 type FileDialog = "create" | "open" | null;
 type PlotResponse = { document: PlotDocument; path: string; revision?: string };
 type ErrorResponse = { error: string };
@@ -352,6 +352,7 @@ type AppState = {
   liveViewId: string | null;
   jobFolders: string[];
   plots: LandingPlot[];
+  canDeletePlots: boolean;
   fileDialog: FileDialog;
   status: string;
   statusKind: "ok" | "error";
@@ -398,6 +399,7 @@ const state: AppState = {
   liveViewId: null,
   jobFolders: [],
   plots: [],
+  canDeletePlots: false,
   fileDialog: null,
   status: "",
   statusKind: "ok",
@@ -1097,6 +1099,44 @@ function bindOpenRows(root: ParentNode): void {
       }
     });
   });
+  root.querySelectorAll<HTMLButtonElement>("[data-delete-plot]").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const filePath = button.dataset.deletePlot;
+      const name = button.dataset.deletePlotName || filePath || "this job";
+      if (!filePath || state.busy) return;
+      if (typeof window.confirm === "function" && !window.confirm(`Delete "${name}" from this browser? This cannot be undone.`)) {
+        return;
+      }
+      void deleteStoredPlot(filePath, name);
+    });
+  });
+}
+
+async function deleteStoredPlot(filePath: string, name: string): Promise<void> {
+  if (state.busy) return;
+  state.busy = true;
+  render();
+  try {
+    await api<{ deleted: string }>("/api/plots/delete", {
+      method: "POST",
+      body: JSON.stringify({ path: filePath }),
+    });
+    if (state.openPath === filePath) {
+      state.document = null;
+      state.openPath = null;
+      state.selectedSheetId = null;
+      state.selectedDeviceId = null;
+      state.fileDialog = null;
+    }
+    await refreshAllPlots({ quiet: true });
+    setStatus(`Deleted ${name}`);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't delete that job", "error");
+  } finally {
+    state.busy = false;
+    render();
+  }
 }
 
 /** Search and the sort pick redraw the rows only, so the field keeps the cursor. */
@@ -1104,7 +1144,7 @@ function bindLandingTools(): void {
   const results = document.querySelector<HTMLElement>("[data-landing-results]");
   if (!results) return;
   const redraw = (): void => {
-    results.innerHTML = renderLandingResultsHtml(state.plots, landingView, landingRows());
+    results.innerHTML = renderLandingResultsHtml(state.plots, landingView, landingRows(), state.canDeletePlots);
     bindOpenRows(results);
     bindShareButtons(results);
   };
@@ -1689,8 +1729,14 @@ function scheduleNotesSettle(retry = false): void {
  * keeps them there too: an Undo right after opening a job put them back in the
  * default corner, and the bubbles round it hopped to dodge them.
  */
-function settleNotesTo(doc: PlotDocument, sheetId: string, spot: { xIn: number; yIn: number }): PlotDocument {
-  const move: PlotAction = { type: "moveNotes", sheetId, ...spot, auto: true };
+function settleNotesTo(
+  doc: PlotDocument,
+  sheetId: string,
+  spot: { xIn: number; yIn: number; widthIn?: number; heightIn?: number },
+): PlotDocument {
+  const move: PlotAction = spot.widthIn !== undefined && spot.heightIn !== undefined
+    ? { type: "resizeNotes", sheetId, xIn: spot.xIn, yIn: spot.yIn, widthIn: spot.widthIn, heightIn: spot.heightIn, auto: true }
+    : { type: "moveNotes", sheetId, xIn: spot.xIn, yIn: spot.yIn, auto: true };
   const next = applyTracked({ document: doc, action: move, policy: "skip" });
   const current = history.current();
   if (next !== doc && current && findSheet(current, sheetId)) {
@@ -2540,7 +2586,7 @@ function appHtml(): string {
         fileHtml,
         toast,
       })
-    : renderLandingDeskHtml({ toast, plots: state.plots, ...landingView, account: landingAccount() });
+    : renderLandingDeskHtml({ toast, plots: state.plots, ...landingView, canDelete: state.canDeletePlots, account: landingAccount() });
   const createDialog =
     state.fileDialog === "create"
       ? renderCreateProjectDialogHtml({
@@ -2563,6 +2609,7 @@ function appHtml(): string {
           openPath: state.openPath,
           busy: state.busy,
           sort: landingView.sort,
+          canDelete: state.canDeletePlots,
         })
       : "";
   const deleteDialog = deleteDialogHtmlNow();
@@ -2814,7 +2861,24 @@ function bind(): void {
     });
   }
   if (projectName instanceof HTMLInputElement) {
+    let keepAutoSelection = false;
+    projectName.addEventListener("focus", () => {
+      if (nameFollowsFolder && projectName.value !== "") {
+        projectName.select();
+        keepAutoSelection = true;
+      }
+    });
+    projectName.addEventListener("mouseup", (event) => {
+      if (keepAutoSelection) {
+        event.preventDefault();
+        keepAutoSelection = false;
+      }
+    });
+    projectName.addEventListener("blur", () => {
+      keepAutoSelection = false;
+    });
     projectName.addEventListener("input", () => {
+      keepAutoSelection = false;
       state.projectName = projectName.value;
       state.nameError = "";
       nameFollowsFolder = projectName.value === "";
@@ -2871,10 +2935,10 @@ function bind(): void {
     event.preventDefault();
     void renameAndSave();
   });
-  document.querySelector("#save-plot")?.addEventListener("click", () => {
-    void persistOpen("Saved").finally(() => {
-      render();
-    });
+  document.querySelector("#save-plot")?.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    saveNow();
   });
   document.querySelector("[data-export-kvjob]")?.addEventListener("click", () => void exportKvjob());
   document.querySelector("[data-import-field-changes]")?.addEventListener("click", () => void importFieldChanges());
@@ -3440,6 +3504,26 @@ async function persistOpen(okPrefix: string): Promise<PlotResponse | null> {
     () => undefined,
   );
   return run;
+}
+
+/**
+ * Save now (Ctrl+S or Menu > Save now): write the open job and stay in it (#579).
+ * Flushes any queued field-save timer and closes an open File menu without leaving the job.
+ */
+function saveNow(): void {
+  if (!state.document || !state.openPath || state.busy) {
+    return;
+  }
+  if (fieldSaveTimer !== undefined) {
+    window.clearTimeout(fieldSaveTimer);
+    fieldSaveTimer = undefined;
+  }
+  if (state.chrome.file) {
+    closeChromeMenus();
+  }
+  void persistOpen("Saved").finally(() => {
+    render();
+  });
 }
 
 /**
@@ -4802,7 +4886,12 @@ async function landWalk(plan: WalkPlan, source: string): Promise<void> {
   if (!state.document || blocksEdits()) return;
   try {
     const label = `Import walk ${source}`;
-    state.document = applyBatchWithHistory({ history, document: state.document, actions: [...plan.actions], label });
+    // Imported .kvjob PDFs arrive unmeasured (`measured: false`); measure their Contrast/tone right away so gray
+    // line drawings land readable on first paint and stay settled after reload (#595).
+    const afterWalk = plan.actions.reduce((current, action) => applyAction({ document: current, action }), state.document);
+    const displaySteps = await unmeasuredPlanSteps(afterWalk, measureOfUnderlay).catch(() => []);
+    if (!state.document || blocksEdits()) return;
+    state.document = applyBatchWithHistory({ history, document: state.document, actions: [...plan.actions, ...displaySteps], label });
     // Show what came in: the first Sheet the walk added.
     const first = allSheets(state.document).find((sheet) => drawingNumber(sheet.id) === plan.pages.find((page) => page.isNew)?.sheet);
     if (first && first.id !== state.selectedSheetId) turnToSheet(first.id);
@@ -4810,7 +4899,12 @@ async function landWalk(plan: WalkPlan, source: string): Promise<void> {
     await persistOpen("Saved the walk");
     // Say what came in: a walk of plans alone brings no devices.
     const sheets = plan.pages.filter((page) => page.isNew).length;
-    const parts = [sheets ? `${sheets} plan ${sheets === 1 ? "Sheet" : "Sheets"}` : "", plan.devices.length ? `${plan.devices.length} ${plan.devices.length === 1 ? "device" : "devices"}` : ""].filter(Boolean);
+    const extra = plan.addedSheets?.length ?? 0;
+    const parts = [
+      sheets ? `${sheets} plan ${sheets === 1 ? "Sheet" : "Sheets"}` : "",
+      extra ? `${extra} other ${extra === 1 ? "Sheet" : "Sheets"}` : "",
+      plan.devices.length ? `${plan.devices.length} ${plan.devices.length === 1 ? "device" : "devices"}` : "",
+    ].filter(Boolean);
     setStatus(`Imported ${parts.join(" and ") || "nothing new"} from ${source}. Ctrl+Z takes it back.`, "ok");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : String(error), "error");
@@ -6552,7 +6646,7 @@ function moveTag(deviceId: string, dxIn: number, dyIn: number): void {
     setStatus(error instanceof Error ? error.message : "Plot can't move that tag", "error");
   }
   render();
-  saveSoon("Saved");
+  saveSoon("Moved tag only — device stayed at its spot");
 }
 
 /** Save where a Shape turns about (Visio's pin), in one undo step. Null puts it back in the middle. */
@@ -7787,6 +7881,12 @@ function bindGlobalKeys(): void {
         return;
       }
     }
+    if (matchesShortcut(event, "save")) {
+      event.preventDefault();
+      event.stopPropagation();
+      saveNow();
+      return;
+    }
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) {
       return;
     }
@@ -7801,11 +7901,6 @@ function bindGlobalKeys(): void {
     if (matchesShortcut(event, "command-line")) {
       event.preventDefault();
       openCommandLine();
-      return;
-    }
-    if (matchesShortcut(event, "save")) {
-      event.preventDefault();
-      document.querySelector<HTMLButtonElement>("#save-plot")?.click();
       return;
     }
     if (matchesShortcut(event, "issue")) {
@@ -8260,6 +8355,7 @@ async function refreshAllPlots(input?: { quiet?: boolean }): Promise<void> {
     const listed = await api<PlotsResponse>("/api/plots");
     if (ask !== plotsAsked) return;
     state.plots = listed.plots;
+    state.canDeletePlots = Boolean(listed.canDelete);
     // Shared jobs saved since Survey's list last heard of them go now (KAL-580).
     void sendShared();
     if (!input?.quiet) {

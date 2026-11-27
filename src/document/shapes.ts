@@ -597,11 +597,27 @@ export function calloutKnee(geom: CalloutGeom): Point | null {
 /** The box a Shape shows in: a turned label's turned words, else its own box. A pick's frame and its grips read it (UI audit 13). */
 export function shownBox(shape: Shape): Box {
   const geom = shape.geom;
+  if (geom.kind === "image" && shape.turnDeg) {
+    const pts = imageCorners(shape);
+    const xs = pts.map((p) => p.xIn);
+    const ys = pts.map((p) => p.yIn);
+    return { xIn: Math.min(...xs), yIn: Math.min(...ys), widthIn: Math.max(...xs) - Math.min(...xs), heightIn: Math.max(...ys) - Math.min(...ys) };
+  }
   if (geom.kind !== "text" || !geom.face || !geom.rotDeg) return shapeBox(shape);
   const pts = textCorners(geom);
   const xs = pts.map((p) => p.xIn);
   const ys = pts.map((p) => p.yIn);
   return { xIn: Math.min(...xs), yIn: Math.min(...ys), widthIn: Math.max(...xs) - Math.min(...xs), heightIn: Math.max(...ys) - Math.min(...ys) };
+}
+
+/** The four corners of a Picture Shape on the paper, turned about its center by `turnDeg`. */
+export function imageCorners(shape: Shape): [Point, Point, Point, Point] {
+  const geom = shape.geom as ImageGeom;
+  const corners = rectCorners(geom.a, geom.b);
+  const deg = shape.turnDeg ?? 0;
+  if (!deg) return corners;
+  const center = { xIn: (geom.a.xIn + geom.b.xIn) / 2, yIn: (geom.a.yIn + geom.b.yIn) / 2 };
+  return corners.map((p) => turnPoint(p, deg, center)) as [Point, Point, Point, Point];
 }
 
 export function textCorners(geom: TextGeom): [Point, Point, Point, Point] {
@@ -769,6 +785,14 @@ export function requireViewportPoint(sheet: Sheet, point: Point, label: string):
   return requireViewportDrop(sheet, point.xIn, point.yIn, label);
 }
 
+/** Whether `point` lies inside a closed Shape, honoring a rotated Picture's `turnDeg`. */
+export function shapeContainsPoint(shape: Shape, point: Point): boolean {
+  if (shape.geom.kind === "image" && shape.turnDeg) {
+    return pointInsidePolygon(point, imageCorners(shape));
+  }
+  return geomContainsPoint(shape.geom, point);
+}
+
 export function distanceToShape(point: Point, shape: Shape): number {
   const geom = shape.geom;
   if (geom.kind === "circle") {
@@ -805,6 +829,17 @@ export function distanceToShape(point: Point, shape: Shape): number {
   }
   if (geom.kind === "curve") {
     return distanceToPolyline(point, flattenCubics(geom.cubics));
+  }
+  if (geom.kind === "image" && shape.turnDeg) {
+    const corners = imageCorners(shape);
+    if (pointInsidePolygon(point, corners)) return 0;
+    const segs: [Point, Point][] = [
+      [corners[0], corners[1]],
+      [corners[1], corners[2]],
+      [corners[2], corners[3]],
+      [corners[3], corners[0]],
+    ];
+    return Math.min(...segs.map(([a, b]) => projectDistance(point, a, b)));
   }
   if (geom.kind === "text" && geom.face && geom.rotDeg) {
     // A label turned up a wire picks by its turned box, as it shows.
@@ -1110,12 +1145,42 @@ export function mirrorShapeAbout(shape: Shape, a: Point, b: Point): Shape {
   return carryPin(shape, mirrorShapeOnly(shape, a, b), (point) => reflectPoint(point, a, b));
 }
 
+function isAxisAlignedTurn(deg: number): boolean {
+  const mod = Math.abs(normalTurn(deg) % 90);
+  return mod < 1e-6 || Math.abs(mod - 90) < 1e-6;
+}
+
+function rectFromPoints(points: readonly Point[]): RectGeom {
+  const xs = points.map((p) => p.xIn);
+  const ys = points.map((p) => p.yIn);
+  return {
+    kind: "rectangle",
+    a: { xIn: Math.min(...xs), yIn: Math.min(...ys) },
+    b: { xIn: Math.max(...xs), yIn: Math.max(...ys) },
+  };
+}
+
 function mirrorShapeOnly(shape: Shape, a: Point, b: Point): Shape {
   const mirrored = mirrorGeomOf(shape, a, b);
   // A box turned t, mirrored in a line at angle f, is a box turned 2f - t.
   const { turnDeg: _old, ...rest } = mirrored;
-  if (!shape.turnDeg || !keepsTurn(mirrored.geom)) return rest;
   const lineDeg = (Math.atan2(b.yIn - a.yIn, b.xIn - a.xIn) * 180) / Math.PI;
+  if (shape.geom.kind === "rectangle") {
+    const newTurn = normalTurn(2 * lineDeg);
+    if (isAxisAlignedTurn(newTurn)) {
+      const pts = mirrored.geom.kind === "polyline" ? mirrored.geom.points : rectCorners(shape.geom.a, shape.geom.b).map((p) => reflectPoint(p, a, b));
+      return { ...rest, geom: rectFromPoints(pts) };
+    }
+    return { ...rest, ...withTurn(newTurn) };
+  }
+  if (isTurnedRectangle(shape) && mirrored.geom.kind === "polyline") {
+    const newTurn = normalTurn(2 * lineDeg - (shape.turnDeg ?? 0));
+    if (isAxisAlignedTurn(newTurn)) {
+      return { ...rest, geom: rectFromPoints(mirrored.geom.points) };
+    }
+    return { ...rest, ...withTurn(newTurn) };
+  }
+  if (!shape.turnDeg || !keepsTurn(mirrored.geom)) return rest;
   return { ...rest, ...withTurn(2 * lineDeg - shape.turnDeg) };
 }
 
@@ -1182,11 +1247,11 @@ function geomCenter(geom: ShapeGeom): Point {
 }
 
 /**
- * Rotate about the Shape's own center. The model has no angle field, so a
- * Rectangle becomes the closed Polyline of its rotated corners rather than
- * pretending an axis-aligned box turned. A Text box and a Callout box stay
- * axis-aligned in printed space: about their own middle they are left alone,
- * and about another point they ride round it, still level.
+ * Rotate about the Shape's own center. A Rectangle becomes the closed Polyline
+ * of its rotated corners; a Picture orbits `about` and keeps its angle in
+ * `turnDeg`. A Text box and a Callout box stay axis-aligned in printed space:
+ * about their own middle they are left alone, and about another point they ride
+ * round it, still level.
  */
 export function rotateShapeAbout(shape: Shape, deg: number, center?: Point): Shape {
   requireFinite(deg, "Rotation");
@@ -1203,7 +1268,7 @@ function turnShapeGeom(shape: Shape, deg: number, about: Point): Shape {
     xIn: about.xIn + (point.xIn - about.xIn) * cos - (point.yIn - about.yIn) * sin,
     yIn: about.yIn + (point.xIn - about.xIn) * sin + (point.yIn - about.yIn) * cos,
   });
-  if (shape.geom.kind === "text" || shape.geom.kind === "callout" || shape.geom.kind === "image") {
+  if (shape.geom.kind === "text" || shape.geom.kind === "callout") {
     // Its words stay level, but in a pick that turns about another point it rides round with the rest
     // (PowerPoint and Survey keep each thing's place in the turned frame); left behind, the pick came apart.
     const box = geomBox(shape.geom);
@@ -1212,6 +1277,15 @@ function turnShapeGeom(shape: Shape, deg: number, about: Point): Shape {
     const dx = to.xIn - middle.xIn;
     const dy = to.yIn - middle.yIn;
     return Math.hypot(dx, dy) < 1e-9 ? shape : translateShape(shape, dx, dy);
+  }
+  if (shape.geom.kind === "image") {
+    // A Picture keeps its unrotated box centered at its orbiting middle and stores its rotation in `turnDeg` (#590).
+    const middle = geomCenter(shape.geom);
+    const to = turn(middle);
+    const dx = to.xIn - middle.xIn;
+    const dy = to.yIn - middle.yIn;
+    const moved = Math.hypot(dx, dy) < 1e-9 ? shape : translateShape(shape, dx, dy);
+    return turnedBy(moved, shape, deg);
   }
   if (shape.geom.kind === "rectangle") {
     return turnedBy({ ...shape, geom: { kind: "polyline", points: rectCorners(shape.geom.a, shape.geom.b).map(turn), closed: true } }, shape, deg);
@@ -1227,6 +1301,7 @@ function turnShapeGeom(shape: Shape, deg: number, about: Point): Shape {
 export function keepsTurn(geom: ShapeGeom): boolean {
   return (
     geom.kind === "rectangle" ||
+    geom.kind === "image" ||
     geom.kind === "polyline" ||
     geom.kind === "pen" ||
     geom.kind === "curve" ||

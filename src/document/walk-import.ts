@@ -2,7 +2,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
 import { deviceSuiteId } from "./device.ts";
 import { blockForItem } from "./field-changes.ts";
-import { floorPlanTitle, parseFloor } from "./floor-label.ts";
+import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
 import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { underlayToViewport } from "./scale.ts";
 import { allSheets, drawingNumber, type Sheet } from "./sheet.ts";
@@ -31,6 +31,8 @@ export type WalkFile = { readonly pkg: WalkPackage; readonly files: Readonly<Rec
 export type WalkPlan = {
   /** Each walk page and the Sheet it lands on; `isNew` false is a Sheet an earlier import made. */
   readonly pages: readonly { readonly page: string; readonly sheet: string; readonly title: string; readonly isNew: boolean }[];
+  /** Discipline, detail, or diagram Sheets Plot adds automatically for the imported devices (e.g. G01, O01, C01, L01, D01). */
+  readonly addedSheets?: readonly { readonly sheet: string; readonly title: string }[];
   readonly devices: readonly { readonly tag: string; readonly block: string; readonly sheet: string; readonly suiteId: string }[];
   readonly byBlock: readonly { readonly block: string; readonly count: number }[];
   /**
@@ -150,8 +152,11 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     work = applyAction({ document: work, action });
     actions.push(action);
   };
+  const initialSheetIds = new Set(allSheets(document).map((sheet) => sheet.id));
+  const planSheetIds = new Set<string>();
   const pages: { page: string; sheet: string; title: string; isNew: boolean }[] = [];
   const sheetOfPage = new Map<string, Sheet>();
+  const belowGradeByBuilding = new Map<string, Map<number, string>>();
   for (const [index, page] of (walk.pkg.pages ?? []).entries()) {
     const label = clean(page.pageId) || `Page ${index + 1}`;
     const title = clean(page.title) || clean(page.name);
@@ -170,17 +175,51 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     if (typeof read === "string") { notes.push(`${label} is left out: ${read}.`); continue; }
     turns.set(clean(page.pageId), read.turn);
     const floorWords = clean(page.floor);
-    const floor = floorWords ? parseFloor(floorWords) : null;
-    if (floorWords && floor === null) notes.push(`${label} says floor "${floorWords}", which Plot can't read, so its Sheet is floor 1. Change it with Sheet floor.`);
+    let floor = floorWords ? parseFloor(floorWords) : null;
+    let floorReassigned = false;
+    if (floorWords && floor === null) {
+      notes.push(`${label} says floor "${floorWords}", which Plot can't read, so its Sheet is floor 1. Change it with Sheet floor.`);
+    } else if (floor !== null && floor < 0 && isPlainFloor(floor)) {
+      // Two distinct below-grade names in the same building (e.g. "Basement" and "Cellar")
+      // both parse to P1 (-1); place the second on the next free P-level so they stay separate (#562).
+      const bKey = clean(page.building).toLowerCase();
+      const normWord = floorWords.toLowerCase();
+      const used = belowGradeByBuilding.get(bKey) ?? new Map<number, string>();
+      belowGradeByBuilding.set(bKey, used);
+      const claimedBy = used.get(floor);
+      if (claimedBy && claimedBy.toLowerCase() !== normWord) {
+        let next = floor - 1;
+        while (next >= LOWEST_FLOOR && used.has(next)) next -= 1;
+        if (next >= LOWEST_FLOOR) {
+          const originalLabel = floorLabel(floor);
+          floor = next;
+          floorReassigned = true;
+          notes.push(`${label} says floor "${floorWords}", which also maps to ${originalLabel}; Plot placed it on ${floorLabel(floor)} to keep it separate from "${claimedBy}".`);
+        }
+      }
+      if (!used.has(floor)) used.set(floor, floorWords);
+    }
     const before = new Set(allSheets(work).map((sheet) => sheet.id));
-    // No title: the floor's plan title, "Second Floor Plan", or the walk's own floor words when Plot can't parse them (#530).
-    const fallbackTitle = floor !== null
+    // No title: the floor's plan title, "Second Floor Plan", or the walk's own floor words when Plot can't parse them (#530) or reassigned a below-grade collision (#562).
+    const fallbackTitle = floor !== null && !floorReassigned
       ? floorPlanTitle(floor)
       : (floorWords ? (/\bplan$/i.test(floorWords) ? floorWords : `${floorWords} Plan`) : floorPlanTitle(1));
-    step({ type: "createSheet", section: "B", name: title || fallbackTitle, buildingFloor: floor ?? 1 });
+    // Keep descriptive walk floor words (like "Level 1", "First Floor", "Basement", "Cellar",
+    // or unparsed labels) on the Sheet name even when the page already carries a walk title (#530).
+    const floorCode = floor !== null ? floorLabel(floor) : "";
+    const keepFloorWords = Boolean(
+      floorWords &&
+      (floor === null || floorWords.toLowerCase() !== floorCode.toLowerCase()) &&
+      (!title || !title.toLowerCase().includes(floorWords.toLowerCase())),
+    );
+    const sheetName = title
+      ? (keepFloorWords ? `${title} — ${floorWords}` : title)
+      : fallbackTitle;
+    step({ type: "createSheet", section: "B", name: sheetName, buildingFloor: floor ?? 1 });
     const made = allSheets(work).find((sheet) => !before.has(sheet.id))!;
+    planSheetIds.add(made.id);
     if (clean(page.building)) step({ type: "setSheetBuilding", sheetId: made.id, building: clean(page.building) });
-    step({ type: "placeUnderlay", sheetId: made.id, fileName: fileName(page, label), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(read.bytes), page: 1, pageCount: 1, sourceWidth: read.width, sourceHeight: read.height });
+    step({ type: "placeUnderlay", sheetId: made.id, fileName: fileName(page, label), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(read.bytes), page: 1, pageCount: 1, sourceWidth: read.width, sourceHeight: read.height, measured: false });
     step({ type: "setSuiteFields", sheetId: made.id, ...(key ? { suitePage: key } : {}), ...(clean(page.wing) ? { wing: clean(page.wing) } : {}) });
     const sheet = allSheets(work).find((one) => one.id === made.id)!;
     sheetOfPage.set(clean(page.pageId), sheet);
@@ -199,10 +238,18 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     else if (tag !== one.asked) notes.push(`${one.asked} is taken in this job, so that ${one.block} is ${tag}.`);
     return { tag, block: one.block, sheet: one.sheet, suiteId: one.suiteId };
   });
+  // Discipline, detail, and diagram Sheets Plot creates as side effects of dropping those devices (e.g. C01, D01, G01, L01, O01).
+  const addedSheets = allSheets(work)
+    .filter((sheet) => !initialSheetIds.has(sheet.id) && !planSheetIds.has(sheet.id))
+    .map((sheet) => ({
+      sheet: drawingNumber(sheet.id),
+      title: sheet.titleBlock.drawingTitle || sheet.name || "",
+    }));
   const counts = new Map<string, number>();
   for (const one of devices) counts.set(one.block, (counts.get(one.block) ?? 0) + 1);
   return {
     pages,
+    addedSheets,
     devices,
     byBlock: [...counts].map(([block, count]) => ({ block, count })),
     notInJob: [...placed.notInJob.values()].map((one) => ({ ...one, count: one.tags.length, tags: one.tags.filter(Boolean) })),
@@ -227,18 +274,42 @@ function choicesFor(document: PlotDocument, item: WalkItem): { blockId: string; 
   return blocks.map((block) => ({ blockId: block.id, name: block.name })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/**
+ * Assign a unique shared id within this walk file. Walkthru's Duplicate page used to copy a Node with the
+ * same `suiteId` and a new `nativeId` (#578): checking `alreadyHere` against earlier items in the same file
+ * skipped the second item even in an empty job. Keeping the first id and giving a duplicate a deterministic
+ * id preserves both items on their pages and still recognizes both as already here on a second import.
+ */
+function distinctWalkSuiteId(raw: string, item: WalkItem, used: Set<string>): string {
+  if (!raw) return "";
+  if (!used.has(raw)) {
+    used.add(raw);
+    return raw;
+  }
+  const hint = clean(item.source?.nativeId) || clean(item.pageId);
+  let candidate = hint ? `${raw}:${hint}` : `${raw}:2`;
+  let n = 2;
+  while (used.has(candidate)) {
+    n += 1;
+    candidate = hint ? `${raw}:${hint}:${n}` : `${raw}:${n}`;
+  }
+  used.add(candidate);
+  return candidate;
+}
+
 /** Each item as a dropDevice on its page's Sheet, then its Wing and Location. */
 function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, turns: ReadonlyMap<string, number>, picks: WalkPicks, step: (action: PlotAction) => void, notes: string[]): Placed {
   const out: Placed = { list: [], notInJob: new Map(), alreadyHere: [], notes: [] };
-  // The shared ids in the job, with the Tag each goes by here.
-  const known = new Map(document.devices.map((device) => [deviceSuiteId(device), device.name]));
+  // The shared ids ALREADY in the job before this import, with the Tag each goes by here.
+  const existing = new Map(document.devices.map((device) => [deviceSuiteId(device), device.name]));
+  const usedInFile = new Set<string>();
   const taken = new Set(document.devices.map((device) => device.name.trim().toLowerCase()));
   const pageOf = new Map((walk.pkg.pages ?? []).map((page) => [clean(page.pageId), page]));
   for (const item of walk.pkg.items ?? []) {
     const tag = clean(item.tag);
-    const suiteId = clean(item.suiteId);
+    const suiteId = distinctWalkSuiteId(clean(item.suiteId), item, usedInFile);
     const name = tag || "A device";
-    if (suiteId && known.has(suiteId)) { out.alreadyHere.push(known.get(suiteId) ?? tag); continue; }
+    if (suiteId && existing.has(suiteId)) { out.alreadyHere.push(existing.get(suiteId) ?? tag); continue; }
     let block = blockForItem(document, item);
     if (!block) {
       // No plain match: the Block the user picked for this Category, else it is left out and listed.
@@ -261,7 +332,6 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
     const free = tag && !taken.has(tag.toLowerCase());
     step({ type: "dropDevice", sheetId: sheet.id, blockId: block.id, xIn: at.xIn, yIn: at.yIn, ...(free ? { tag } : {}), suiteId });
     if (free) taken.add(tag.toLowerCase());
-    known.set(suiteId, tag);
     const wing = clean(item.wing);
     const location = clean(item.location);
     // A Device follows its Sheet's Wing; it keeps its own only when the walk says another.

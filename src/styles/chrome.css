@@ -1830,7 +1830,7 @@ label.dock-btn {
   display: flex;
   align-items: center;
   gap: var(--sp-15);
-  max-width: min(434px, calc(100vw - var(--sp-4)));
+  max-width: min(560px, calc(100vw - var(--sp-4)));
   min-height: var(--h-bar);
   /* Survey's toast card (KAL-810; its ToastHost.css): panel, a line edge,
      heading ink at 13/500, 9px 14px, 8px corners, its deep shadow. It stays
@@ -1858,13 +1858,13 @@ label.dock-btn {
   padding-right: var(--sp-3);
 }
 
-/* Two lines at most, so a long message reads instead of ending in "…". */
+/* Up to three lines so toasts with an action button (e.g. Moved page + Renumber, #566) never truncate mid-sentence. */
 .toast > span {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   overflow-wrap: anywhere;
 }
 

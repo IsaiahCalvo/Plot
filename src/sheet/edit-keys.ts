@@ -19,7 +19,7 @@ import { installWipeout } from "./wipeout-ui.ts";
 import { installPlacePicture } from "./picture-ui.ts";
 import { installImportSvg } from "./svg-import-ui.ts";
 import { selectOptionEnter, selectOptionEscape, selectOptionKey } from "./select-options.ts";
-import { currentArgs, editSession, endEdit, flipMode, modeOf, setArg, setMode } from "./edit-state.ts";
+import { currentArgs, editSession, endEdit, endsRepeatingCopy, flipMode, modeOf, setArg, setMode } from "./edit-state.ts";
 
 /**
  * The keyboard and the command-bar clicks for an edit command. Installed once
@@ -113,9 +113,8 @@ function onKey(event: KeyboardEvent): void {
       return;
     }
     // Enter with nothing new typed ends a repeating Copy (AutoCAD: <Exit> is COPY's default).
-    if (s.tool === "copy" && (s.copies ?? 0) > 0 && (s.typed ?? []).length === 0) {
-      endEdit();
-      armTool.peek()?.("select");
+    if (endsRepeatingCopy(s)) {
+      cancel();
       return;
     }
     if (!commitTyped() && !s.picking) say("Click on the Page to go on, or press Esc");
@@ -185,6 +184,17 @@ function onInput(event: Event): void {
   else paintPreview();
 }
 
+/** Runs the command bar's Done button: finishes a repeating Copy when nothing new is typed, else commits. */
+export function finishCommandDone(): void {
+  const s = editSession();
+  if (!s) return;
+  if (endsRepeatingCopy(s)) {
+    cancel();
+    return;
+  }
+  if (!commitTyped()) cancel();
+}
+
 function onClick(event: MouseEvent): void {
   const from = event.target instanceof Element ? event.target : null;
   if (!from) return;
@@ -205,7 +215,7 @@ function onClick(event: MouseEvent): void {
   if (from.closest("[data-command-done]")) {
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (!commitTyped()) cancel();
+    finishCommandDone();
     return;
   }
   // Control sweep 6: the dock slot carries data-edit-mode too (the desk's mode), so a bare

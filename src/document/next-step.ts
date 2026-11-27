@@ -65,7 +65,8 @@ export type NextStepHost = {
 export function nextStep(host: NextStepHost): NextStep | null {
   const plans = host.sheets.filter((sheet) => sheet.kind === "plan");
   if (plans.length === 0) return null;
-  const bare = plans.find((sheet) => !sheet.viewport.underlay);
+  const bare = plans.find((sheet) => sheet.id === host.openSheetId && !sheet.viewport.underlay)
+    ?? plans.find((sheet) => !sheet.viewport.underlay);
   if (bare && plans.every((sheet) => !sheet.viewport.underlay)) {
     return { kind: "plan", label: "Place the floor plan", why: "A PDF, DXF or picture from the architect.", sheetId: bare.id };
   }

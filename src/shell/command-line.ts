@@ -310,38 +310,63 @@ function onKey(event: KeyboardEvent): void {
   event.stopPropagation();
 }
 
+function onPointerDown(event: PointerEvent): void {
+  const from = event.target instanceof Element ? event.target : null;
+  if (!from) return;
+  if (from.closest("[data-command-line]")) {
+    event.stopPropagation();
+  }
+}
+
 function onClick(event: MouseEvent): void {
   const from = event.target instanceof Element ? event.target : null;
   if (!from) return;
   const blockRow = from.closest<HTMLElement>("[data-block-hit]");
   if (blockRow) {
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
     armHit(blockRow.dataset.blockHit ?? "");
     return;
   }
   const row = from.closest<HTMLElement>("[data-command-id]");
   if (row) {
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
     const command = commandById(row.dataset.commandId ?? "");
     if (command) runPicked(command);
     return;
   }
   const tabButton = from.closest<HTMLElement>("[data-cl-tab]");
   if (tabButton) {
+    event.preventDefault();
+    event.stopPropagation();
     tab = tabButton.dataset.clTab === "blocks" ? "blocks" : "actions";
     repaint();
     return;
   }
   if (from.closest("[data-command-clear]")) {
+    event.preventDefault();
+    event.stopPropagation();
     closeCommandLine();
     return;
   }
   if (from.closest("[data-open-command-line]")) {
+    event.preventDefault();
+    event.stopPropagation();
     // The search button opens the strip and, pressed again, closes it.
     if (chromeState().commandLine.open) closeCommandLine();
     else openCommandLine();
     return;
   }
+}
+
+function onOutsideClick(event: MouseEvent): void {
+  const from = event.target instanceof Element ? event.target : null;
+  if (!from) return;
   // A press anywhere else puts the dock back, as Rayon does.
-  if (chromeState().commandLine.open && !from.closest("[data-command-line]")) {
+  if (chromeState().commandLine.open && !from.closest("[data-command-line]") && !from.closest("[data-open-command-line]")) {
     closeCommandLine();
   }
 }
@@ -352,7 +377,9 @@ export function bindCommandLine(): void {
   marks.__plotCommandLine = true;
   document.addEventListener("input", onInput);
   document.addEventListener("keydown", onKey, true);
-  document.addEventListener("click", onClick);
+  document.addEventListener("pointerdown", onPointerDown);
+  document.addEventListener("click", onClick, true);
+  document.addEventListener("click", onOutsideClick);
   // Every tool he arms, however he armed it, is the one Space brings back.
   activeTool.onChange((tool) => {
     if (tool === "select") return;

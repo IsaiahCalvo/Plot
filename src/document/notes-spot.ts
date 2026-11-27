@@ -290,3 +290,47 @@ function inkWithin(grid: Occupancy, box: Box): number {
   for (let r = r0; r < r1; r += 1) for (let c = c0; c < c1; c += 1) sum += grid.busy[r * grid.cols + c]!;
   return sum / ((c1 - c0) * (r1 - r0));
 }
+
+/** The narrowest a list is made to fit a column of blank paper: under this its lines break every few words. */
+export const NARROW_NOTES_MIN_IN = 3.2;
+
+/**
+ * When the standard Notes frame does not fit on clear paper (`crowded`), try
+ * reshaping it onto clear paper: first at its own fitted height (if shorter
+ * than the padded room), then wider and shorter (a blank strip above or below a
+ * full-sheet plan), then narrower and taller (a column beside the title block
+ * or between wings). Returns null when no clear paper exists at any size.
+ */
+export function reshapeNotesInGrid(
+  grid: Occupancy,
+  view: { readonly w: number; readonly h: number },
+  frame: { readonly widthIn: number; readonly heightIn: number },
+  heightForWidth: (widthIn: number) => number,
+  triedHeightIn = frame.heightIn,
+): Box | null {
+  const ownHeight = heightForWidth(frame.widthIn);
+  if (ownHeight + 0.05 < triedHeightIn && ownHeight <= view.h) {
+    const compact = chooseNotesCorner(grid, { widthIn: frame.widthIn, heightIn: ownHeight });
+    if (!compact.crowded) return { xIn: compact.box.xIn, yIn: compact.box.yIn, widthIn: frame.widthIn, heightIn: ownHeight };
+  }
+  // Wider, shorter list: fits a blank strip above or below a full-sheet plan.
+  for (const times of [1.5, 2, 2.5, 3, 4]) {
+    const widthIn = Math.min(view.w - 0.5, frame.widthIn * times);
+    if (widthIn <= frame.widthIn) break;
+    const heightIn = heightForWidth(widthIn);
+    if (heightIn > view.h) continue;
+    const wide = chooseNotesCorner(grid, { widthIn, heightIn });
+    if (!wide.crowded) return { xIn: wide.box.xIn, yIn: wide.box.yIn, widthIn, heightIn };
+  }
+  // Narrower, taller list: fits a blank column beside the title block or between wings.
+  // Not under two thirds of its width: a thinner column breaks every few words.
+  for (const times of [0.8, 0.65]) {
+    const widthIn = Math.max(NARROW_NOTES_MIN_IN, frame.widthIn * times);
+    if (widthIn >= frame.widthIn) break;
+    const heightIn = heightForWidth(widthIn);
+    if (heightIn > view.h) continue;
+    const narrow = chooseNotesCorner(grid, { widthIn, heightIn });
+    if (!narrow.crowded) return { xIn: narrow.box.xIn, yIn: narrow.box.yIn, widthIn, heightIn };
+  }
+  return null;
+}

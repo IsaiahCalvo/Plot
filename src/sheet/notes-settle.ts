@@ -1,7 +1,9 @@
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
-import { boxIsClear, chooseNotesCorner, markBusy, markHard, type Occupancy } from "../document/notes-spot.ts";
+import { fittedNotesHeightIn } from "../document/notes-fit.ts";
+import { boxIsClear, chooseNotesCorner, markBusy, markHard, reshapeNotesInGrid, type Occupancy } from "../document/notes-spot.ts";
 import { viewportBoxInches, type PlotLike, type Sheet } from "../document/sheet.ts";
 import type { Device } from "../document/device.ts";
+import { underlayDisplayOf } from "../document/underlay-display.ts";
 import { viewObstacles } from "../document/view-spot.ts";
 import { DRAWN_ON_SHEET, measureDrawn, notesGrid, NOTES_ROOM_IN } from "./notes-spot.ts";
 import { underlayPaintKey } from "./underlay-paint-key.ts";
@@ -30,8 +32,12 @@ function planKey(sheet: Sheet): string {
 
 export function notesSettleKey(sheet: Sheet): string {
   const underlay = sheet.viewport.underlay;
+  const shown = underlay && !isLayerHidden(sheet.layerStates, underlay.layerId) ? underlay : null;
+  const display = shown ? underlayDisplayOf(shown) : null;
   return JSON.stringify([
-    underlay && !isLayerHidden(sheet.layerStates, underlay.layerId) ? underlayPaintKey(underlay) : null,
+    shown ? underlayPaintKey(shown) : null,
+    shown?.clip ?? null,
+    display ? [display.tone, display.levels ?? 0, display.opacity] : null,
     sheet.views.map((view) => [view.xIn, view.yIn, view.widthIn, view.heightIn]),
     sheet.sheetTable ? [sheet.sheetTable.xIn, sheet.sheetTable.yIn, sheet.sheetTable.widthIn, sheet.sheetTable.heightIn] : null,
     (sheet.enlargedPlans ?? []).map((plan) => [plan.xIn, plan.yIn, plan.widthIn, plan.heightIn]),
@@ -46,7 +52,9 @@ function planPainted(): boolean {
   return graphic.dataset.painted === "1";
 }
 
-export function settleNotesSpot(document: PlotLike & { readonly devices: readonly Device[] }, sheet: Sheet): { xIn: number; yIn: number } | "wait" | undefined {
+export type SettledNotesSpot = { readonly xIn: number; readonly yIn: number; readonly widthIn?: number; readonly heightIn?: number };
+
+export function settleNotesSpot(document: PlotLike & { readonly devices: readonly Device[] }, sheet: Sheet): SettledNotesSpot | "wait" | undefined {
   const frame = sheet.notes;
   if (typeof window === "undefined" || !frame || frame.placed !== false) return undefined;
   if (isLayerHidden(sheet.layerStates, frame.layerId) || isLayerLocked(sheet.layerStates, frame.layerId)) return undefined;
@@ -55,18 +63,38 @@ export function settleNotesSpot(document: PlotLike & { readonly devices: readonl
   if (!planPainted()) return "wait";
   const grid = obstacleGrid(document, sheet);
   if (!grid) return "wait";
-  const pick = chooseNotesCorner(grid, { widthIn: frame.widthIn, heightIn: Math.max(frame.heightIn, NOTES_ROOM_IN) });
+  const area = viewportBoxInches(sheet);
+  const triedHeightIn = Math.max(frame.heightIn, NOTES_ROOM_IN);
+  const pick = chooseNotesCorner(grid, { widthIn: frame.widthIn, heightIn: triedHeightIn });
   measured.set(sheet.id, key);
   measuredPlan.set(sheet.id, planKey(sheet));
-  // No clear paper on the Sheet: the list stays where it stands, as the Issue prints it
-  // (agent/notes-settle-cli.ts), rather than hopping onto the least-drawn part of the plan.
-  // Opening Avon moved its notes onto the building and saved them there (shared gap, Avon 8).
-  if (pick.crowded) return undefined;
   // Already on clear paper (the Issue set it there, or the desk did last time): it stays, so a look changes nothing.
   if (boxIsClear(grid, { xIn: frame.xIn, yIn: frame.yIn, widthIn: frame.widthIn, heightIn: frame.heightIn })) return undefined;
+  if (pick.crowded) {
+    // No corner at its width: try a wider/shorter strip or narrower/taller column on clear paper, as print does
+    // (notes-settle-cli.ts). If truly no clear paper exists (an aerial edge to edge, Avon 8), stay put.
+    const reshaped = reshapeNotesInGrid(
+      grid,
+      area,
+      frame,
+      (widthIn) => fittedNotesHeightIn({ ...frame, widthIn, manualHeight: false }),
+      triedHeightIn,
+    );
+    if (!reshaped) return undefined;
+    if (
+      Math.abs(reshaped.xIn - frame.xIn) < 0.1
+      && Math.abs(reshaped.yIn - frame.yIn) < 0.1
+      && Math.abs(reshaped.widthIn - frame.widthIn) < 0.1
+      && Math.abs(reshaped.heightIn - frame.heightIn) < 0.1
+    ) {
+      return undefined;
+    }
+    return Math.abs(reshaped.widthIn - frame.widthIn) < 0.05 && Math.abs(reshaped.heightIn - frame.heightIn) < 0.05
+      ? { xIn: reshaped.xIn, yIn: reshaped.yIn }
+      : { xIn: reshaped.xIn, yIn: reshaped.yIn, widthIn: reshaped.widthIn, heightIn: reshaped.heightIn };
+  }
   const { box } = pick;
   // Low on the sheet the list keeps its foot, high up its head, as notes-fit.ts grows it.
-  const area = viewportBoxInches(sheet);
   const low = area.y + area.h - (box.yIn + box.heightIn) < box.yIn - area.y;
   const yIn = low ? box.yIn + box.heightIn - frame.heightIn : box.yIn;
   const next = { xIn: box.xIn, yIn };

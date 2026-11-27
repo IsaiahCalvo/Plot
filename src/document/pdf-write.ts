@@ -539,6 +539,8 @@ export class PdfPageBuilder {
     smooth?: boolean;
     /** Degrees clockwise the picture turns inside its box. */
     turn?: 90 | 180 | 270;
+    /** Arbitrary degrees clockwise the picture turns about its box center (rotated Picture Shapes). */
+    turnDeg?: number;
   }): this {
     this.imageIndex += 1;
     const name = `Im${this.imageIndex}`;
@@ -556,8 +558,18 @@ export class PdfPageBuilder {
     const origin = pageToPdf(input.xIn, input.yIn + input.hIn);
     const w = input.wIn * PT_PER_IN;
     const h = input.hIn * PT_PER_IN;
-    // The image's unit square onto the box, its top edge turned to the box's right (90), bottom (180) or left (270).
-    const m = input.turn === 90 ? [0, -h, w, 0, origin.x, origin.y + h] : input.turn === 180 ? [-w, 0, 0, -h, origin.x + w, origin.y + h] : input.turn === 270 ? [0, h, -w, 0, origin.x + w, origin.y] : [w, 0, 0, h, origin.x, origin.y];
+    let m: number[];
+    if (input.turnDeg && Number.isFinite(input.turnDeg)) {
+      const cx = origin.x + w / 2;
+      const cy = origin.y + h / 2;
+      const rad = (-input.turnDeg * Math.PI) / 180;
+      const c = Math.cos(rad);
+      const s = Math.sin(rad);
+      m = [w * c, w * s, -h * s, h * c, cx - (w * c - h * s) / 2, cy - (w * s + h * c) / 2];
+    } else {
+      // The image's unit square onto the box, its top edge turned to the box's right (90), bottom (180) or left (270).
+      m = input.turn === 90 ? [0, -h, w, 0, origin.x, origin.y + h] : input.turn === 180 ? [-w, 0, 0, -h, origin.x + w, origin.y + h] : input.turn === 270 ? [0, h, -w, 0, origin.x + w, origin.y] : [w, 0, 0, h, origin.x, origin.y];
+    }
     this.chunks.push(
       "q",
       `${m.map(n).join(" ")} cm`,

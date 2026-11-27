@@ -345,7 +345,7 @@ export function bindUnderlay(input: {
     }
     const readout = input.root.querySelector<HTMLElement>("[data-command-readout]");
     if (readout) {
-      const drag = currentDragOut();
+      const drag = isEditingText() ? null : currentDragOut();
       readout.textContent = drag ? commandReadout(drag.start, drag.current) : "";
     }
     const hint = input.root.querySelector(".desk-hint");
@@ -362,6 +362,7 @@ export function bindUnderlay(input: {
     if (commit && commit !== "pending" && commit !== "close-polygon") {
       if ((commit.type === "drawText" || commit.type === "drawCallout") && !commit.text) {
         askShapeTextIn(commit, input.sheet, (text) => input.onDraw?.({ ...commit, text }));
+        refreshDraw();
         return;
       }
       input.onDraw?.(commit);
@@ -685,9 +686,9 @@ export function bindUnderlay(input: {
         liveCalibrate.step = "length";
         liveCalibrate.error = "";
       }
-      refreshCalibrate();
       event.preventDefault();
       event.stopPropagation();
+      refreshCalibrate();
       return;
     }
     const bendHit = event.target instanceof Element ? event.target.closest("[data-bend-handle]") : null;

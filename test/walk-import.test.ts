@@ -125,20 +125,23 @@ describe("plot job import-kvjob: a walk from Walkthru", () => {
     expect(html).toContain(`<option value="b-fa">FA Pull</option>`);
   });
 
-  it("counts only what is left out under Not in this job; picked Categories get their own heading (tester #550)", () => {
+  it("keeps Category rows in stable order when picking Blocks (#569) without saying Not in this job 0 (#550)", () => {
     const base = { pages: [], devices: [], byBlock: [], alreadyHere: { count: 0, tags: [] }, notes: [], actions: [{ type: "clearSelection" as const }] };
     const choices = [{ blockId: "b-1", name: "Block one" }];
     const picked = (category: string) => ({ category, count: 0, tags: [], choices, blockId: "b-1", block: "Block one" });
     const heads = (html: string) => [...html.matchAll(/<h3>([^<]+) <span class="num">(\d+)<\/span><\/h3>/g)].map((m) => `${m[1]} ${m[2]}`);
+    const pickOrder = (html: string) => [...html.matchAll(/data-wr-pick="([^"]+)"/g)].map((m) => m[1]);
     // The tester's walk: Camera, Door and Intercom, all three with a Block picked.
     const all = renderWalkReviewHtml({ source: "RT Camden QA", plan: { ...base, notInJob: [picked("Camera"), picked("Door"), picked("Intercom")] } });
     expect(heads(all)).toEqual(["Block for each Category 3"]);
     expect(all).not.toContain("Not in this job");
-    expect(all.match(/data-wr-pick=/g)).toHaveLength(3);
+    expect(pickOrder(all)).toEqual(["Camera", "Door", "Intercom"]);
     expect(all).toContain("Pick a Block to bring a Category in, or leave it out.");
-    // One left out with 2 devices, one picked: each heading counts what it lists.
-    const mixed = renderWalkReviewHtml({ source: "Walk", plan: { ...base, notInJob: [{ category: "Fire alarm", count: 2, tags: ["FA-1", "FA-2"], choices }, picked("Camera")] } });
-    expect(heads(mixed)).toEqual(["Not in this job 2", "Block for each Category 1"]);
+    // Picking the first category must NOT jump it below the second unpicked category (#569).
+    const mixed = renderWalkReviewHtml({ source: "Walk", plan: { ...base, notInJob: [picked("Quokka Sensor"), { category: "Wombat Camera", count: 2, tags: ["W-1", "W-2"], choices }] } });
+    expect(heads(mixed)).toEqual(["Block for each Category 2"]);
+    expect(pickOrder(mixed)).toEqual(["Quokka Sensor", "Wombat Camera"]);
+    expect(mixed).toContain("2 devices are still left out.");
     expect(mixed.match(/wr-hint/g)).toHaveLength(1);
     expect(mixed).toContain('id="wr-pick-0"');
     expect(mixed).toContain('id="wr-pick-1"');
@@ -220,5 +223,51 @@ describe("plot job import-kvjob: a walk from Walkthru", () => {
     // Only the truly unreadable label emits a fallback note.
     expect(done.notes.filter((n: string) => n.includes("can't read"))).toHaveLength(1);
     expect(done.notes.join(" ")).toContain("Cellar mezzanine");
+  });
+
+  it("imports both items when a walk file repeats a suiteId from Duplicate page in an empty job (#578)", async () => {
+    await ok("job", "new", "DUP", "--name", "DUP");
+    const sharedSuiteId = "20b8e348-935e-4385-a408-0eb10d897777";
+    const pkg = {
+      format: "kalvoe.job", version: 1, sourceApp: "walkthru",
+      job: { suiteJobId: "walk-dup", name: "Pass77 Page QA", source: src("walk-dup") },
+      pages: [
+        { pageId: "P01", file: "pages/p1.pdf", pageIndex: 0, widthPt: 1224, heightPt: 792, building: "Pass80 Hall", floor: "1", title: "Original", source: src("orig-page") },
+        { pageId: "P02", file: "pages/p2.pdf", pageIndex: 0, widthPt: 1224, heightPt: 792, title: "Copy", source: src("copy-page") },
+      ],
+      items: [
+        // Duplicate copy listed first with no place fields; original listed second with wing + location.
+        { suiteId: sharedSuiteId, tag: "CR-1-01", library: { categoryName: "Doors", typeName: "CR" }, pageId: "P02", position: { x: 0.3, y: 0.4 }, mediaIds: [], source: src("7903aa0e-copy") },
+        { suiteId: sharedSuiteId, tag: "CR-1-01", library: { categoryName: "Doors", typeName: "CR" }, pageId: "P01", position: { x: 0.3, y: 0.4 }, building: "Pass80 Hall", wing: "East", floor: "1", location: "Main Entry", mediaIds: [], source: src("e04f6743-orig") },
+      ],
+      annotations: [], media: [],
+    };
+    const file = path.join(root, "dup-page.kvjob");
+    writeFileSync(file, zipSync({ "package.json": strToU8(JSON.stringify(pkg)), "pages/p1.pdf": await pdf(1), "pages/p2.pdf": await pdf(1) }));
+
+    const dry = await ok("job", "import-kvjob", "DUP", file, "--dry-run");
+    expect(dry.alreadyHere).toEqual({ count: 0, tags: [] });
+    expect(dry.devices).toBe(2);
+
+    const done = await ok("job", "import-kvjob", "DUP", file);
+    expect(done.changed).toBe(true);
+    expect(done.alreadyHere).toEqual({ count: 0, tags: [] });
+    const after = readPlot(path.join(root, "DUP", "DUP.plt")).document;
+    expect(after.devices).toHaveLength(2);
+    const p1Sheet = allSheets(after).find((s) => s.suitePage === "walkthru:orig-page")!;
+    const p2Sheet = allSheets(after).find((s) => s.suitePage === "walkthru:copy-page")!;
+    const onP1 = after.devices.find((d) => d.placement.kind === "placed" && d.placement.sheetId === p1Sheet.id)!;
+    const onP2 = after.devices.find((d) => d.placement.kind === "placed" && d.placement.sheetId === p2Sheet.id)!;
+    expect(onP1).toBeDefined();
+    expect(onP2).toBeDefined();
+    expect(onP1.suiteId).not.toBe(onP2.suiteId);
+    expect(onP1.wing).toBe("East");
+    expect(deviceField(onP1, "location")).toBe("Main Entry");
+
+    // Re-importing the exact same .kvjob recognizes both devices as already here and adds nothing.
+    const again = await ok("job", "import-kvjob", "DUP", file);
+    expect(again.changed).toBe(false);
+    expect(again.alreadyHere.count).toBe(2);
+    expect(readPlot(path.join(root, "DUP", "DUP.plt")).document.devices).toHaveLength(2);
   });
 });

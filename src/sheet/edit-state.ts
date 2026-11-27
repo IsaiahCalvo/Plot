@@ -93,6 +93,11 @@ export function endEdit(): void {
   session = null;
 }
 
+/** True when Enter or Done with nothing new typed should end a repeating Copy / grip Copy. */
+export function endsRepeatingCopy(s: Pick<EditSession, "tool" | "gripCopy" | "copies" | "typed">): boolean {
+  return (s.tool === "copy" || s.gripCopy === true) && (s.copies ?? 0) > 0 && (s.typed ?? []).length === 0;
+}
+
 export function modeOf(key: string): string {
   return modes[key] ?? "";
 }

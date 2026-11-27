@@ -292,7 +292,11 @@ export function deviceViewCone(document: Doc, sheet: Sheet, device: Device): Vie
   });
 }
 
-/** The Walls drawn on the plan, as segments: a cone stops at them (Noor-Ul-Iman 6). */
-export function planWalls(sheet: Pick<Sheet, "shapes">): [ConePoint, ConePoint][] {
-  return sheet.shapes.flatMap((shape): [ConePoint, ConePoint][] => (shape.geom.kind === "wall" ? [[shape.geom.a, shape.geom.b]] : []));
+/** The visible Walls drawn on the plan, as segments: a cone stops at them (Noor-Ul-Iman 6). */
+export function planWalls(sheet: Pick<Sheet, "shapes"> & { readonly layerStates?: Sheet["layerStates"] }): [ConePoint, ConePoint][] {
+  return sheet.shapes.flatMap((shape): [ConePoint, ConePoint][] =>
+    shape.geom.kind === "wall" && (!sheet.layerStates || !isLayerHidden(sheet.layerStates, shape.layerId))
+      ? [[shape.geom.a, shape.geom.b]]
+      : [],
+  );
 }

@@ -126,10 +126,12 @@ export function viewCone(input: {
   const { dx, dy } = along(headingDeg);
   const tip = { xIn: input.apex.xIn + dx * r, yIn: input.apex.yIn + dy * r };
   const walls = input.walls ?? [];
-  const cut = (ring: ConePoint[]): ConePoint[] => (walls.length ? stopAtWalls(input.apex, ring, walls) : ring);
   const fisheye = lens.layout === "fisheye";
-  const shape = (radiusIn: number): ConePoint[][] =>
-    fisheye ? [cut(fan(input.apex, headingDeg, 360, radiusIn))] : headHeadingsDeg(lens, input.view).map((head) => cut(fan(input.apex, head, Math.min(angleDeg, 360), radiusIn)));
+  const shape = (radiusIn: number): ConePoint[][] => {
+    const build = (head: number, sweep: number): ConePoint[] =>
+      walls.length ? clipFanToWalls(input.apex, head, sweep, radiusIn, walls) : fan(input.apex, head, sweep, radiusIn);
+    return fisheye ? [build(headingDeg, 360)] : headHeadingsDeg(lens, input.view).map((head) => build(head, Math.min(angleDeg, 360)));
+  };
   const own = purposeOf(input.view?.purpose);
   // Each stricter purpose ends nearer the camera; one the cone already stops short of (a typed reach) is the whole cone, so it is left out.
   const bands: DoriBand[] = !input.bands
@@ -144,6 +146,10 @@ export function viewCone(input: {
 
 /** A hit closer than this to the camera (paper inches) is the wall it hangs on, not one it looks through. */
 const OWN_WALL_IN = 0.04;
+/** Regular arc step when clipping a fan against walls (matches range-geometry.ts). */
+const ARC_STEP_DEG = 3;
+/** Tiny angular offset around wall endpoints so rays graze both sides of every corner cleanly. */
+const CORNER_EPS_DEG = 1e-4;
 
 /** Where the ray from `o` along `d` (t from 0 to 1) first meets segment a-b, as t, or null. */
 function rayHit(o: ConePoint, d: { x: number; y: number }, a: ConePoint, b: ConePoint): number | null {
@@ -155,25 +161,147 @@ function rayHit(o: ConePoint, d: { x: number; y: number }, a: ConePoint, b: Cone
   const ay = a.yIn - o.yIn;
   const t = (ax * ey - ay * ex) / den;
   const u = (ax * d.y - ay * d.x) / den;
-  return t > 0 && t <= 1 && u >= 0 && u <= 1 ? t : null;
+  return t > 0 && t <= 1 + 1e-9 && u >= -1e-9 && u <= 1 + 1e-9 ? Math.min(t, 1) : null;
+}
+
+/** Compass heading from `from` to `to`, degrees 0 up, 90 right. */
+function compassDeg(from: ConePoint, to: ConePoint): number {
+  const deg = (Math.atan2(to.xIn - from.xIn, -(to.yIn - from.yIn)) * 180) / Math.PI;
+  return ((deg % 360) + 360) % 360;
+}
+
+/** Points where segment a-b crosses the circle (center, r) strictly inside (0, 1). */
+function circleSegmentHits(center: ConePoint, r: number, a: ConePoint, b: ConePoint): ConePoint[] {
+  const dx = b.xIn - a.xIn;
+  const dy = b.yIn - a.yIn;
+  const fx = a.xIn - center.xIn;
+  const fy = a.yIn - center.yIn;
+  const qa = dx * dx + dy * dy;
+  if (qa < 1e-12) return [];
+  const qb = 2 * (fx * dx + fy * dy);
+  const qc = fx * fx + fy * fy - r * r;
+  const disc = qb * qb - 4 * qa * qc;
+  if (disc < 0) return [];
+  const sq = Math.sqrt(disc);
+  const out: ConePoint[] = [];
+  for (const u of [(-qb - sq) / (2 * qa), (-qb + sq) / (2 * qa)]) {
+    if (u > 1e-9 && u < 1 - 1e-9) out.push({ xIn: a.xIn + dx * u, yIn: a.yIn + dy * u });
+  }
+  return out;
+}
+
+/** Strict interior crossing point of two wall segments, or null. */
+function segmentCross(a: ConePoint, b: ConePoint, c: ConePoint, d: ConePoint): ConePoint | null {
+  const rx = b.xIn - a.xIn;
+  const ry = b.yIn - a.yIn;
+  const sx = d.xIn - c.xIn;
+  const sy = d.yIn - c.yIn;
+  const den = rx * sy - ry * sx;
+  if (Math.abs(den) < 1e-12) return null;
+  const qpx = c.xIn - a.xIn;
+  const qpy = c.yIn - a.yIn;
+  const t = (qpx * sy - qpy * sx) / den;
+  const u = (qpx * ry - qpy * rx) / den;
+  if (t > 1e-9 && t < 1 - 1e-9 && u > 1e-9 && u < 1 - 1e-9) {
+    return { xIn: a.xIn + rx * t, yIn: a.yIn + ry * t };
+  }
+  return null;
 }
 
 /**
- * The cone's arc pulled in to the first wall each sight line meets, as AutoCAD-style camera plugins and
- * IPVM's designer clip a field of view at walls (Noor-Ul-Iman 6: a corridor camera "saw" into the
- * classrooms). Each arc point is one sight line from the camera; the apex stays.
+ * Exact 2D visibility polygon of a camera fan against `walls`: casts rays along the regular arc
+ * steps plus every wall endpoint (±CORNER_EPS_DEG), wall-arc intersection, and wall-wall crossing
+ * inside the fan so short/oblique walls are never skipped and wall corners cast crisp shadow edges.
  */
-function stopAtWalls(apex: ConePoint, ring: ConePoint[], walls: readonly (readonly [ConePoint, ConePoint])[]): ConePoint[] {
-  return ring.map((point) => {
-    if (point === apex) return point;
-    const d = { x: point.xIn - apex.xIn, y: point.yIn - apex.yIn };
-    const len = Math.hypot(d.x, d.y);
-    if (!(len > 0)) return point;
+function clipFanToWalls(
+  apex: ConePoint,
+  headingDeg: number,
+  angleDeg: number,
+  radiusIn: number,
+  walls: readonly (readonly [ConePoint, ConePoint])[],
+): ConePoint[] {
+  const angle = Math.min(360, Math.max(0, angleDeg));
+  const full = angle >= 359.9;
+  const sweep = full ? 360 : angle;
+  const startDeg = headingDeg - sweep / 2;
+  const steps = Math.max(2, Math.ceil(sweep / ARC_STEP_DEG));
+  const angles: number[] = [];
+
+  for (let i = 0; i <= steps; i += 1) {
+    if (full && i === steps) break;
+    angles.push((sweep * i) / steps);
+  }
+
+  const addAngle = (rel: number): void => {
+    if (full) {
+      angles.push(((rel % 360) + 360) % 360);
+    } else if (rel >= 0 && rel <= sweep) {
+      angles.push(rel);
+    }
+  };
+
+  const relOf = (pt: ConePoint): number => {
+    let rel = (((compassDeg(apex, pt) - startDeg) % 360) + 360) % 360;
+    if (!full && rel > 360 - CORNER_EPS_DEG * 2) rel -= 360;
+    return rel;
+  };
+
+  const addPoint = (pt: ConePoint, bracket: boolean): void => {
+    const dist = Math.hypot(pt.xIn - apex.xIn, pt.yIn - apex.yIn);
+    if (!(dist > OWN_WALL_IN)) return;
+    const rel = relOf(pt);
+    if (bracket) {
+      addAngle(rel - CORNER_EPS_DEG);
+      addAngle(rel);
+      addAngle(rel + CORNER_EPS_DEG);
+    } else {
+      addAngle(rel);
+    }
+  };
+
+  for (let i = 0; i < walls.length; i += 1) {
+    const [a, b] = walls[i]!;
+    addPoint(a, true);
+    addPoint(b, true);
+    for (const hit of circleSegmentHits(apex, radiusIn, a, b)) {
+      addPoint(hit, false);
+    }
+    for (let j = i + 1; j < walls.length; j += 1) {
+      const [c, d] = walls[j]!;
+      const cross = segmentCross(a, b, c, d);
+      if (cross && Math.hypot(cross.xIn - apex.xIn, cross.yIn - apex.yIn) <= radiusIn + 1e-6) {
+        addPoint(cross, false);
+      }
+    }
+  }
+
+  angles.sort((l, r) => l - r);
+  const unique: number[] = [];
+  for (const a of angles) {
+    if (unique.length === 0 || a - unique[unique.length - 1]! > 1e-7) {
+      unique.push(a);
+    }
+  }
+
+  const out: ConePoint[] = full ? [] : [apex];
+  for (const rel of unique) {
+    const { dx, dy } = along(startDeg + rel);
+    const d = { x: dx * radiusIn, y: dy * radiusIn };
     let best = 1;
     for (const [a, b] of walls) {
       const t = rayHit(apex, d, a, b);
-      if (t !== null && t * len > OWN_WALL_IN && t < best) best = t;
+      if (t !== null && t * radiusIn > OWN_WALL_IN && t < best) best = t;
     }
-    return best < 1 ? { xIn: apex.xIn + d.x * best, yIn: apex.yIn + d.y * best } : point;
-  });
+    const pt = { xIn: apex.xIn + d.x * best, yIn: apex.yIn + d.y * best };
+    const prev = out[out.length - 1];
+    if (!prev || Math.hypot(pt.xIn - prev.xIn, pt.yIn - prev.yIn) > 1e-7) {
+      out.push(pt);
+    }
+  }
+  if (full && out.length > 1) {
+    const first = out[0]!;
+    const last = out[out.length - 1]!;
+    if (Math.hypot(first.xIn - last.xIn, first.yIn - last.yIn) <= 1e-7) out.pop();
+  }
+  return out;
 }

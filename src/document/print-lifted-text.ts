@@ -31,12 +31,12 @@ export function liftedPaperFont(geom: Pick<TextGeom, "face" | "family" | "italic
 }
 
 /** A picture lifted off a detail page: its own bytes in its box, as the page printed it. */
-export function paintLiftedImage(page: PdfPageBuilder, geom: ImageGeom, dx: number, dy: number): void {
+export function paintLiftedImage(page: PdfPageBuilder, geom: ImageGeom, dx: number, dy: number, turnDeg = 0): void {
   const image = imageFromBytes({ mimeType: geom.mimeType, bytes: decodeUnderlayBytes(geom.bytesBase64) });
   if (!image) return;
   const x = Math.min(geom.a.xIn, geom.b.xIn) + dx;
   const y = Math.min(geom.a.yIn, geom.b.yIn) + dy;
-  page.imageIn({ xIn: x, yIn: y, wIn: Math.abs(geom.b.xIn - geom.a.xIn), hIn: Math.abs(geom.b.yIn - geom.a.yIn), widthPx: image.width, heightPx: image.height, bytes: image.bytes, filter: image.filter, colorSpace: image.colorSpace });
+  page.imageIn({ xIn: x, yIn: y, wIn: Math.abs(geom.b.xIn - geom.a.xIn), hIn: Math.abs(geom.b.yIn - geom.a.yIn), widthPx: image.width, heightPx: image.height, bytes: image.bytes, filter: image.filter, colorSpace: image.colorSpace, ...(turnDeg ? { turnDeg } : {}) });
 }
 
 export function paintLiftedText(page: PdfPageBuilder, shape: Shape, geom: TextGeom, x: number, y: number): void {

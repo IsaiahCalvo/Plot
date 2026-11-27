@@ -235,6 +235,7 @@ export const JOB_COMMANDS: Command[] = [
         from: "walkthru",
         ...(walk.pkg.job?.name ? { walk: walk.pkg.job.name } : {}),
         pages: plan.pages.map((one) => ({ page: one.page, sheet: one.sheet, title: one.title, ...(one.isNew ? {} : { already: true }) })),
+        ...(plan.addedSheets?.length ? { addedSheets: plan.addedSheets } : {}),
         devices: plan.devices.length,
         byBlock,
         notInJob: plan.notInJob.map(({ choices, blockId: _id, ...one }) => ({ ...one, blocks: choices.map((choice) => choice.name) })),
@@ -242,7 +243,9 @@ export const JOB_COMMANDS: Command[] = [
         ...(plan.notes.length ? { notes: plan.notes } : {}),
       };
       if (plan.actions.length === 0) return { ...summary, changed: false, note: "Nothing to add: the job already has this walk." };
-      const result = write(ctx, args, [...plan.actions], `Import walk${walk.pkg.job?.name ? ` ${walk.pkg.job.name}` : ""}`);
+      const afterWalk = plan.actions.reduce((current, action) => applyAction({ document: current, action }), document);
+      const displaySteps = await unmeasuredPlanSteps(afterWalk, underlayMeasure).catch(() => []);
+      const result = write(ctx, args, [...plan.actions, ...displaySteps], `Import walk${walk.pkg.job?.name ? ` ${walk.pkg.job.name}` : ""}`);
       return { ...result, ...summary };
     },
   },

@@ -262,7 +262,7 @@ export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; b
     return [...ghosts, ...grips];
   }
   // A Cloud keeps every handle: losing an axis on a revision cloud is a bug.
-  // A Text box, Callout or Image keeps its words square to the page: no turn.
-  const turns = geom.kind !== "text" && geom.kind !== "callout" && geom.kind !== "image";
+  // A Text box or Callout keeps its words square to the page: no turn.
+  const turns = geom.kind !== "text" && geom.kind !== "callout";
   return boxHandles({ box: input.box, zoom: input.zoom, rotation: turns, pin: input.pin });
 }

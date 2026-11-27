@@ -40,7 +40,7 @@ const WORD: Partial<Record<EditTool, string>> = {
 };
 
 /** Enter or Done. True when it did something; false means there was nothing to commit. */
-export function commitTyped(): boolean {
+export function commitTyped(useFallback = true): boolean {
   const d = editDesk();
   const s = editSession();
   if (!d || !s) return false;
@@ -107,7 +107,7 @@ export function commitTyped(): boolean {
       return true;
     }
     const items = currentItems();
-    const plan = planFor({ tool: s.tool, items, picks: picksOn(d.sheet, d.document.devices, items), base, cursor: s.cursor, scale: scaleOf(d.sheet) });
+    const plan = planFor({ tool: s.tool, items, picks: picksOn(d.sheet, d.document.devices, items), base, cursor: s.cursor, scale: scaleOf(d.sheet), useFallback });
     if (!plan) {
       say(s.tool === "scale" ? "Type a scale factor above 0" : s.tool === "array" && Math.round(numberArg("rows")) !== 1 ? (modeOf("array") === "distribute" ? "Pick the far corner of the grid, or type the gaps" : "Pick the corner of the next cell, or type the gaps") : s.tool === "array" || s.tool === "polar" ? "Count runs from 2 to 100" : "Type a value in the pill, or click a point", "error");
       return true;
@@ -473,7 +473,7 @@ function pointTool(d: EditDesk, point: Point): void {
     return;
   }
   s.points.pop();
-  if (!commitTyped()) repaint();
+  if (!commitTyped(false)) repaint();
 }
 
 export function bindEditCommand(input: EditDesk & { tool: string }): void {
