@@ -12,6 +12,8 @@ const EDC_SCENE_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>
 };
 
 /** The new words for a scene's own words on an EDC swap (a Typical with swapped parts), or none. */
-export function sceneWordsOf(spec: Pick<TypicalSpec, "scene" | "sceneSwap">): Readonly<Record<string, string>> | undefined {
-  return spec.scene && (spec.sceneSwap?.length ?? 0) > 0 ? EDC_SCENE_WORDS[spec.scene] : undefined;
+export function sceneWordsOf(spec: Pick<TypicalSpec, "scene" | "sceneSwap" | "sceneWords">): Readonly<Record<string, string>> | undefined {
+  const edc = spec.scene && (spec.sceneSwap?.length ?? 0) > 0 ? EDC_SCENE_WORDS[spec.scene] : undefined;
+  // A job's own words (camera-run-detail.ts) win: they are keyed by the scene's words, as the EDC words are.
+  return spec.sceneWords ? { ...edc, ...spec.sceneWords } : edc;
 }

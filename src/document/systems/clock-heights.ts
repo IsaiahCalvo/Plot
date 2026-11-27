@@ -12,6 +12,24 @@ export function parseHeightIn(text: string): number | null {
 export const MOUNT_HEIGHT_MAX_IN = 720;
 
 /**
+ * A camera's or a pole's typed Mount Height in inches. A bare number of 60 or less is feet: no camera hangs that few
+ * inches up (its bottom keeps 80 in of headroom, ADA 307.4) and 60 ft is the most Plot takes, so `--mountHeight 12` is
+ * 12 ft, as the Camera Schedule prints it (blind test 5 job 01, Red Bank round 8 bug 2: the cone used 12 in). A bigger
+ * bare number ("96") and words with a unit read as parseHeightIn reads them.
+ */
+export function cameraMountIn(text: string): number | null {
+  const feet = bareMountFeet(text);
+  return feet !== null ? feet * 12 : parseHeightIn(text);
+}
+
+/** The feet a bare-number Mount Height means (cameraMountIn), else null. */
+export function bareMountFeet(text: string): number | null {
+  const bare = /^\s*(\d+(?:\.\d+)?)\s*$/.exec(text);
+  const n = bare ? Number(bare[1]) : NaN;
+  return n > 0 && n <= MOUNT_HEIGHT_MAX_IN / 12 ? n : null;
+}
+
+/**
  * Why a typed Mount Height can't be used, or null when it can (blank clears it).
  * Bughunt 22, made by Claude, Isaiah may overrule: "-3" printed on N01 while
  * Reach used the drawing's height, so Plot now refuses a height it can't read.

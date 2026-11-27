@@ -58,6 +58,7 @@ import {
   emptyViewport,
   findSheet,
   isSheetKind,
+  DEFAULT_COMPANY_NAME,
   sheetTemplateOf,
   viewportBoxInches,
   allSheets,
@@ -2511,6 +2512,30 @@ export function applyActionsHoldingSchedules(document: PlotDocument, run: (apply
 }
 
 /**
+ * Many actions as one step with every page Plot draws laid out once, at the end: the schedules and wall layouts, and
+ * the riser, System Diagram and detail pages too. A bulk add laid the riser and every panel layout out again after each
+ * Device: 78 to 90 rows took over 2 minutes (blind test 6, jobs 03 and 04). The actions in between see those pages as
+ * they were, so only a run of edits that reads none of them (placing Devices) takes this.
+ */
+export function applyActionsHoldingAll(document: PlotDocument, run: (apply: (current: PlotDocument, action: PlotAction, now?: Date) => PlotDocument) => PlotDocument): PlotDocument {
+  let ran = false;
+  let after: PlotDocument;
+  pagesHeld += 1;
+  drawnHeld += 1;
+  try {
+    after = run((current, action, now) => {
+      ran = true;
+      return applyAction({ document: current, action, now });
+    });
+  } finally {
+    pagesHeld -= 1;
+    drawnHeld -= 1;
+  }
+  if (!ran || after === document) return after;
+  return settleDragPages(after, document);
+}
+
+/**
  * One frame of a pointer drag, with the set's schedule and wall layout pages left as they were:
  * a Wall, a Text box or a Dimension under the pointer worked every schedule out again on each
  * frame, 40 ms a frame with 46 Devices (drag audit, 2026-11-09). The release calls
@@ -2734,6 +2759,14 @@ function closetSpotsStep(before: PlotDocument, after: PlotDocument): PlotDocumen
   return closetSpotsInStep(after, before);
 }
 
+/** Whether any plan Sheet's pathways changed in the step (a home run drawn, edited or deleted). */
+function pathwaysChanged(before: PlotDocument, after: PlotDocument): boolean {
+  if (after.sections === before.sections) return false;
+  const was = new Map(before.sections.flatMap((section) => section.sheets).map((sheet) => [sheet.id, sheet.pathways]));
+  const now = after.sections.flatMap((section) => section.sheets);
+  return now.length !== was.size || now.some((sheet) => was.get(sheet.id) !== sheet.pathways);
+}
+
 /**
  * A Device's cable runs follow its cable list, patch text he typed lands on
  * the runs, and every Device's patch text reads back from them (links/step.ts).
@@ -2743,6 +2776,13 @@ function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   const same = after.devices === before.devices && after.cableTypes === before.cableTypes && after.cableRuns === before.cableRuns && after.equipment === before.equipment && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules;
   // A gear change (a hardened switch's model) repacks an outdoor enclosure's cables (outdoor-switches.ts).
   if (same) {
+    // A home run drawn or edited to another closet moves its Devices' home (closet-homes.ts nearestShown, byRun): their
+    // cables leave the old closet's switch and land on the new one's in the same step, as a Device sent there by hand
+    // does (blind test set 6 job 01 bug 1: a home run to the MDF left four cameras on SW-IDF 1, 372 ft).
+    if (pathwaysChanged(before, after)) {
+      const moved = rehomeLanded(before, after);
+      if (moved !== after) return { ...moved, ...linksStep(moved, moved.devices) };
+    }
     if (after.overrides === before.overrides) return after;
     const packed = packOutdoorSwitches(after);
     return packed === after ? after : { ...packed, ...linksStep(packed, packed.devices) };
@@ -4636,6 +4676,8 @@ function parseTitleBlock(value: unknown, fallback: { projectName: string; drawin
     site: requireString(value.site, "The title block's site"),
     address: requireString(value.address, "The title block's address"),
     drawingTitle: requireString(value.drawingTitle, "The title block's drawing title"),
+    // A PLT from before the field was Eastern DataComm's set.
+    companyName: typeof value.companyName === "string" ? value.companyName : DEFAULT_COMPANY_NAME,
     companyAddress: requireString(value.companyAddress, "The title block's company address"),
     companyPhone: requireString(value.companyPhone, "The title block's company phone"),
     companySite: requireString(value.companySite, "The title block's company website"),

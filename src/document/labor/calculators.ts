@@ -11,6 +11,9 @@ export const LABOR_CALCULATORS = [
   { id: "intercom", name: "Intercom (Access Control Quote Tool)", words: /intercom/i },
   { id: "verkada", name: "Verkada Calculator", words: /verkada/i },
   { id: "ipro", name: "i-PRO Video Calculator", words: /\bi-?pro\b/i },
+  // Cameras of any other maker that record to a recorder or VMS (Axis, Hanwha, a generic dome): the same Video
+  // Surveillance Calculator's CORP PRICE rows, under their own name so a job can turn them off (blind test set 6).
+  { id: "video", name: "Video Calculator, other makers", words: /\b(axis|hanwha|avigilon|bosch|hikvision|vivotek)\b/i },
   { id: "nyquist", name: "Nyquist Calculator", words: /nyquist/i },
   { id: "lens", name: "LENS Paging Calculator", words: /\blens\b/i },
   // EDC's Fiber Optic Calculator, with its book's Copper Calculator for racks (Trenton McKnight, 2026).
@@ -33,6 +36,7 @@ export function calculatorName(id: LaborCalculatorId): string {
 export function calculatorOfRate(rateId: string): LaborCalculatorId {
   if (rateId === "ac.type.intercom") return "intercom";
   if (rateId.startsWith("ipro.")) return "ipro";
+  if (rateId.startsWith("cam.")) return "video";
   if (rateId.startsWith("vk.") || rateId.startsWith("radio.")) return "verkada";
   if (rateId.startsWith("nq.")) return "nyquist";
   if (rateId.startsWith("lens.")) return "lens";

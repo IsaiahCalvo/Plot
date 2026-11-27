@@ -85,7 +85,7 @@ export const LABOR_COMMANDS: Command[] = [
   },
   {
     name: "labor calculators",
-    usage: "plot labor calculators <job> [--use access,intercom,verkada,ipro,nyquist,lens] [--default]",
+    usage: "plot labor calculators <job> [--use access,intercom,verkada,ipro,video,nyquist,lens,cabling] [--default]",
     summary: "Plot Nightly. Which EDC calculators the job's labor comes from. Until you pick, Plot turns on the ones the job's Devices use and the ones its Systems name. --use picks them (comma list); --default goes back to Plot's pick. An item whose calculator is off shows under noRate.",
     run: (ctx, args) => {
       const use = flag(args, "use");

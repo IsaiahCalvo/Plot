@@ -53,6 +53,9 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "Axis P4705-PLVE": panorama(180, 1920, 2),
   "Axis P1445-LE": zoom(110, 38, 1920),
   "Axis Q8414-LVS": zoom(105, 49, 1280),
+  // M3057-PLVE Mk II: 183 degrees, 2016 x 2016 360 degree overview; P9106-V: 130 degrees, 2016 x 1512 (Axis datasheets, read 2026-11-26).
+  "Axis M3057-PLVE": fisheye(183, 2016),
+  "Axis P9106-V": fixed(130, 2016),
   "Axis F2105-RE": fixed(108, 1920),
   "Axis FA1105": fixed(111, 1920),
   // Axis F1035-E: fisheye sensor unit; the image circle's size is not published. Left blank.

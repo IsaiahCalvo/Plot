@@ -749,8 +749,12 @@ function drawnPartOf(wiring: TypicalSpec, ref: string): PartSpec {
 function typedAs(typical: Typical, wiring: TypicalSpec, drawn: PartSpec, as: string): PartSpec {
   const words = as.split(/\s+/);
   const at = words.findIndex((word) => /\d/.test(word));
-  const [maker, partNumber] = at > 0 ? [words.slice(0, at).join(" "), words.slice(at).join(" ")] : ["", as];
   const row = typical.parts.find((item) => item.key === keyNumbers(wiring).get(drawn.id));
+  // A maker whose name holds a digit ("2N IP Verso") split at its own name: the BOM printed maker "IP Video Intercom Door
+  // Station", part "2N IP Verso" (blind test set 6, job 03 bug 1). The row's maker, when the name opens with it, is the maker.
+  const rowMaker = row?.maker.trim() ?? "";
+  const lead = rowMaker && as.toLowerCase().startsWith(`${rowMaker.toLowerCase()} `) ? rowMaker : "";
+  const [maker, partNumber] = lead ? [lead, as.slice(lead.length).trim()] : at > 0 ? [words.slice(0, at).join(" "), words.slice(at).join(" ")] : ["", as];
   const same = row && row.partNumber.trim().toUpperCase() === partNumber.toUpperCase();
   const description = same ? row.description.trim() : rowWords(drawn).description.trim();
   const keyText = [same ? row.maker.trim() || maker : maker, description, partNumber].filter(Boolean).join(", ");

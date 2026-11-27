@@ -10,7 +10,7 @@ import { drawEnclosure } from "./draw-enclosure.ts";
 import { drawVerkada } from "./draw-verkada.ts";
 import { drawAmag } from "./draw-amag.ts";
 import { drawWiring, wiringHeight, wiringWidth } from "./draw-wiring.ts";
-import { FAMILY_WORDS, panelTypeOf, type PanelJob, type PanelType } from "./index.ts";
+import { familyWordsOf, panelTypeOf, type PanelJob, type PanelType } from "./index.ts";
 import { panelNotes } from "./notes.ts";
 import { standbyTable } from "./standby.ts";
 
@@ -246,7 +246,7 @@ function typeTermination(type: PanelType, sheetOf: SheetOf, room: number, kinds:
 function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: SheetOf): void {
   const build = type.builds[0]!;
   // "ACP-1-01 in MDF (120)": the room may carry its own brackets (first-use ruling 2026-10-03).
-  const paraEnd = ink.para(LEFT, 0.42, `${FAMILY_WORDS[build.family]}. Typical for: ${typicalFor(type.builds.map((b) => b.panel)).join(", ")}.`, w * 0.9, PT.body);
+  const paraEnd = ink.para(LEFT, 0.42, `${familyWordsOf(build)}. Typical for: ${typicalFor(type.builds.map((b) => b.panel)).join(", ")}.`, w * 0.9, PT.body);
   const standby = build.family === "lens" ? null : standbyTable(build);
   // Lines the list still wraps to push the page down: three lines printed over the Enclosure label
   // and the Termination Schedule's head (look pass, Nov 9: Cape May PD H02).

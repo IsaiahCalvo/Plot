@@ -207,6 +207,7 @@ export function typicalView(document: PlotDocument, typical: Typical) {
   const wiringNow = wiring ? wiringView(wiring) : null;
   const wiringShown = shownWiring && shownWiring !== wiring ? wiringView(shownWiring) : null;
   const differs = {
+    heading: typicalHeading(shown) !== typicalHeading(typical),
     parts: printedParts.join("\n") !== parts.join("\n"),
     notes: reworded,
     cableLabelRule: shown.cableLabelRule !== typical.cableLabelRule,
@@ -217,6 +218,7 @@ export function typicalView(document: PlotDocument, typical: Typical) {
     typical: typicalCode(typical),
     id: typical.id,
     heading: typicalHeading(typical),
+    ...(differs.heading ? { headingAsPrinted: typicalHeading(shown) } : {}),
     kind: typical.kind,
     drawing: typical.drawing.kind,
     ...(note ? { asPrinted: note } : {}),

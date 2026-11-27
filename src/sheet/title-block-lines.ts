@@ -32,6 +32,7 @@ const BLANK = {
   drawingTitle: "",
   forRecord: false,
   revisions: [],
+  companyName: "",
   companyAddress: "",
   companyPhone: "",
   companySite: "",

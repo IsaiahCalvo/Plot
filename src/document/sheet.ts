@@ -52,6 +52,8 @@ export type TitleBlock = {
   readonly site: string;
   readonly address: string;
   readonly drawingTitle: string;
+  /** The contractor whose set this is, on the first contact line. Eastern DataComm's prints its logo over it; any other prints its name there instead. */
+  readonly companyName: string;
   readonly companyAddress: string;
   readonly companyPhone: string;
   readonly companySite: string;
@@ -204,6 +206,7 @@ export const TITLE_BLOCK_TEXT_FIELDS = [
   "site",
   "address",
   "drawingTitle",
+  "companyName",
   "companyAddress",
   "companyPhone",
   "companySite",
@@ -221,6 +224,18 @@ export type TitleBlockEdit =
   | { readonly field: "revisions"; readonly value: readonly RevisionRow[] };
 
 export const REVISION_ROW_COUNT = 5;
+
+/** The company line a job from before the field printed: Eastern DataComm's, as every set did. */
+export const DEFAULT_COMPANY_NAME = "EASTERN DATACOMM, LLC";
+
+/**
+ * True when the title block is Eastern DataComm's, so it prints EDC's logo. Plot is sold to any
+ * contractor; a set for another firm carried EDC's mark (KAL-612 set 6, jobs 03 and 04 gaps).
+ */
+export function isEdcCompany(name: string | undefined): boolean {
+  const words = (name ?? "").trim();
+  return words === "" || /\beastern\s*data\s*comm\b/i.test(words);
+}
 
 export function isAuthoredSheetKind(kind: SheetKind): kind is AuthoredSheetKind {
   return (AUTHORED_SHEET_KINDS as readonly string[]).includes(kind);
@@ -250,6 +265,7 @@ export function emptyTitleBlock(input: {
     site: "",
     address: "",
     drawingTitle: input.drawingTitle,
+    companyName: company.titleName ?? DEFAULT_COMPANY_NAME,
     companyAddress: company.address,
     companyPhone: company.phone,
     companySite: company.site,
@@ -265,6 +281,7 @@ export const SET_WIDE_TITLE_FIELDS = [
   "systemsDescription",
   "site",
   "address",
+  "companyName",
   "companyAddress",
   "companyPhone",
   "companySite",

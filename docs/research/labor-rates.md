@@ -100,11 +100,14 @@ i-PRO, CORP PRICE (the sheet EDC priced Drinq Linq with, 89 hours, $13,350 at $1
 | C4 | Outdoor camera, mount and focus | 2 |
 | C5 | Indoor cable run | 2 |
 | C6 | NVR, rack and mount | 2 |
+| C6 (Plot's `ipro.headend`) | A KVM switch, rack LCD console or VMS workstation, at the same rack and mount row (fixes 98, owner's call) | 2 |
 | C7 | Configure VMS (one a job) | 8 |
 | C8 | Network switch, rack, mount and configure | 5 |
 
 A camera is indoor or outdoor as the Camera Schedule's In/Out prints it (its Location, then its Typical), not as its
 model is rated: Drinq Linq's CORP PRICE counts 16 indoor cameras though most are outdoor-rated.
+
+A cable run counts only when EDC pulls it: a run whose Cable Type is marked by others (`cable edit <job> A1 --by others`) takes no run hours, camera, controller or station (fixes 98, Galaxy L345: 90 camera runs, 180 h, dropped).
 
 Verkada, Labor Calculator (column N is set-up hours at I17:I19 $225; column O is cabling hours at I20 $160):
 indoor camera O6 2 and N6 0.15; outdoor O7 4 and N7 0.15; CAT 6 run O8 2.9; switch N9 4.9; wireless radio N10 2 and
@@ -131,6 +134,40 @@ i-PRO 3.4: Plot prices the hours from CORP PRICE, as EDC did on Drinq Linq. EDC 
 so its floors stood and the Parts Calculator billed them: J59 "Prof Services - Cabling Parts & Labor" $1,400 (C24, E24)
 and J62 "Project Management" $50 (C27, E27). Plot bills both once a job (`ipro.cabling.min`, `ipro.pm.min`). Owner's
 call: whether EDC means these on top of CORP PRICE (rule-evidence-audit.md, fixes 38).
+
+### Other makers, mounts, lifts, conduit and crew-days (fixes 90, blind test set 6)
+
+- Axis, Hanwha and generic cameras take CORP PRICE's rows under their own calculator, `video` ("Video Calculator,
+  other makers"): they record to a recorder or VMS, as i-PRO's do.
+- A pendant camera (pendant mount or cap, drop pipe, light grid) and a pole camera have their own rows, `ipro.pendant`
+  and `ipro.pole`, at the outdoor 2 h. Verkada prices both on its outdoor row (O7).
+- In a job or Building named a garage or parking deck, an outdoor-rated camera outside an enclosed room counts outdoor.
+- VMS set-up (`ipro.vms`) is one 8 h for each 32 cameras or part.
+- Cameras 16 ft up or more, or on a pole, rent a lift at the Copper Calculator's tiers (C22:D22): `cam.lift.day` $600 to
+  10 cameras, `cam.lift.week` $950 to 50, `cam.lift.month` $1,800 to 150, `cam.lift.months` $3,000. Verkada keeps `vk.lift`.
+- New conduit counts by size and feet, under the `cabling` calculator: `cabling.conduit.075`, `.1`, `.125`, `.15` and
+  `.2` at NECA's rigid steel units, 0.06 to 0.11 h a foot (Champion Fiberglass's NECA Labor Units sheet). A job with the
+  GC's hand-holes, and existing conduit, count none. A size past 2 in. is listed under No rate.
+- `labor show` and the export give `manDays` (hours over 8, rounded, as the Copper and Fiber calculators' "Approx Man
+  Days") and `crewDays` (a crew of two).
+
+Proof, the four set 6 jobs from their plot-result PLTs: Battery Parking Garage 757 h to 1,255.5 h (78.5 crew-days);
+Galaxy C2 and C1 361.3 h to 526.4 h; Galaxy levels 3 to 5 786.25 h to 1,070.55 h; 550 Madison 651.2 h to 949.05 h.
+Owner's calls: rule-evidence-audit.md, fixes 90.
+
+### Lenel, AMAG, big panels, elevator cabs and turnstiles (fixes 93, blind test set 6 round 2)
+
+- Lenel's LNL boards are Mercury boards: LNL-X controllers on the Mercury controller rows, LNL-1320 and LNL-1300 as sub
+  boards, LNL-1100 and LNL-1200 on the I/O row (C31), and Mercury set-up and project management (B45, B46).
+- A closet past the 16-door Trove (more than one enclosure), or an AMAG closet, prices each enclosure at the Trove row
+  its doors fill (B26 to B29: 2, 4, 8, 16 doors), a second Trove past 16. AMAG has no EDC row: owner's call.
+- Conduit sizes read as written: 3/4", 3/4 in., 1-1/4", 1 1/4".
+- A G1 cab takes the elevator rows (M26, M27); its interface panel is the elevator contractor's, not a door part.
+- A T1 turnstile lane is one door with two readers: the reader rows (C4, C5) twice. No EDC row for turnstiles: owner's call.
+
+Proof, from the round 2 PLTs: Battery Parking Garage 916.2 h to 1,211.4 h (the 3/4" conduit, 4,919 ft); Galaxy C2 and C1
+537.4 h to 565.9 h, plus $18,000 Mercury set-up and $2,800 project management; Galaxy levels 3 to 5 1,027.1 h to
+1,092.6 h; 550 Madison 918.8 h to 961.1 h (3 cabs, 5 lanes, IDF 1's two enclosures).
 
 ## Paging
 

@@ -10,7 +10,7 @@ import type { CableSpec, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import { ESTIMATE_MA, mAText, powerBudget, supplyLimitMa } from "./budget.ts";
 import type { Landing, PanelBuild } from "./build.ts";
 import { isIntercomDoor } from "./doors.ts";
-import { MERCURY_1501_ADDRESSES, MERCURY_CONTROLLER } from "./catalog.ts";
+import { MERCURY_1501_ADDRESSES, MERCURY_CONTROLLER, MERCURY_ENCLOSURE_BOARDS } from "./catalog.ts";
 import { namesListed } from "./hub-groups.ts";
 import { gatewayModel, gatewayProductOf, hasPim, MERCURY_ADDRESSES, MERCURY_GATEWAYS, VERKADA_GATEWAYS, VERKADA_NO_WIRELESS } from "./wireless.ts";
 
@@ -105,13 +105,41 @@ const ORDINALS = ["second", "third", "fourth", "fifth", "sixth", "seventh", "eig
  * How to split a bus of too many hubs by where they hang (hub-groups.ts), not by tag: the group holding most of the
  * panel's first hubs stays, each other group gets a controller of its own. EDC groups each closet's hubs into short
  * chains by place (South River ES design p.1: "AC12 (3) GWE-14 -> 1 -> 2"), so the words never name a tag-order tail.
+ * `spare`: controllers already in the same closet with nothing on them, in the order to fill. Each group they take is
+ * named on its controller with the panel assign line to paste (South River ES round 8: the words still asked for "a
+ * second controller" with ACP-1-02 and ACP-1-03 already in the closet, and gave no command).
  */
-function hubSplitWords(groups: readonly (readonly string[])[], first: readonly string[], tag: string): string {
+function hubSplitWords(groups: readonly (readonly string[])[], first: readonly string[], tag: string, spare: readonly string[] = []): string {
   const kept = groups.map((group) => group.filter((name) => first.includes(name)).length);
   const stay = kept.indexOf(Math.max(...kept));
   const others = groups.filter((_, i) => i !== stay);
-  const moves = others.map((group, i) => `${namesListed(group)} on ${i === 0 ? "a second controller" : `a ${ORDINALS[i] ?? "further"}`}`);
-  return `Split them by where they hang, so each controller runs one short chain. Keep ${namesListed(groups[stay]!)} on ${tag}; put ${moves.join("; ")}. Add each controller in the same closet, then move its hubs with panel assign.`;
+  const lead = `Split them by where they hang, so each controller runs one short chain. Keep ${namesListed(groups[stay]!)} on ${tag}; put`;
+  if (spare.length === 0) {
+    const moves = others.map((group, i) => `${namesListed(group)} on ${i === 0 ? "a second controller" : `a ${ORDINALS[i] ?? "further"}`}`);
+    return `${lead} ${moves.join("; ")}. Add each controller in the same closet, then move its hubs with panel assign.`;
+  }
+  const onto = others.map((group, i) => ({ group, panel: spare[i] }));
+  const fresh = onto.filter((one) => !one.panel).length;
+  const moves = onto.map((one, i) => `${namesListed(one.group)} on ${one.panel ?? (i === onto.length - fresh ? "a new controller" : "another")}`);
+  const add = fresh === 0 ? "" : ` Add ${fresh === 1 ? "that controller" : `those ${fresh} controllers`} in the same closet, then move ${fresh === 1 ? "its" : "their"} hubs with panel assign.`;
+  const run = onto.filter((one) => one.panel).map((one) => `plot panel assign <job> ${one.group.join(" ")} --panel ${one.panel}`);
+  return `${lead} ${moves.join("; ")}. Run ${run.join(", then ")}.${add}`;
+}
+
+/** A one-board Verkada controller in the build's closet that nothing lands on: it takes a group of the split hubs. */
+const idleHere = (build: PanelBuild, other: PanelBuild): boolean =>
+  other !== build && other.family === "verkada" && other.boards.length === 1 && other.panel.room === build.panel.room && other.landings.length === 0 && other.wireless.length === 0;
+
+/**
+ * The closet's empty controllers this panel's split takes, in tag order: a panel earlier in tag order with its own
+ * split takes its share first, so two crowded panels in one closet never name the same controller.
+ */
+function spareControllers(build: PanelBuild, others: readonly PanelBuild[]): string[] {
+  const byTag = (a: PanelBuild, b: PanelBuild) => a.panel.tag.localeCompare(b.panel.tag, undefined, { numeric: true });
+  const idle = others.filter((other) => idleHere(build, other)).sort(byTag).map((other) => other.panel.tag);
+  const before = others.filter((other) => other !== build && other.panel.room === build.panel.room && (other.hubGroups?.length ?? 0) > 1 && byTag(other, build) < 0);
+  const taken = before.reduce((sum, other) => sum + other.hubGroups!.length - 1, 0);
+  return idle.slice(taken);
 }
 
 /**
@@ -119,7 +147,7 @@ function hubSplitWords(groups: readonly (readonly string[])[], first: readonly s
  * Verkada AC62 or AC43 takes no PIM400-485, a PIM serves 16 locks, a Verkada controller 4 PIMs,
  * and a Mercury LP1502 counts wired doors and wireless locks together, 64 at most.
  */
-function wirelessFindings(build: PanelBuild): PanelFinding[] {
+function wirelessFindings(build: PanelBuild, others: readonly PanelBuild[] = []): PanelFinding[] {
   const tag = build.panel.tag;
   const gateways = build.landings.filter((l) => l.door.gateway).map((l) => l.door);
   // A C2 door draws its PIM with the lock: it lands its PIM on a reader port too (decisions audit 4).
@@ -145,7 +173,7 @@ function wirelessFindings(build: PanelBuild): PanelFinding[] {
       const mine = bus.filter((l) => l.board === overBoard);
       const over = mine.filter((l) => l.pimBus! > VERKADA_GATEWAYS).map((l) => l.door.name);
       const extra = over.length > 1 ? `${over.slice(0, -1).join(", ")} and ${over.at(-1)}` : over[0]!;
-      const fix = build.hubGroups && build.hubGroups.length > 1 ? hubSplitWords(build.hubGroups, mine.filter((l) => l.pimBus! <= VERKADA_GATEWAYS).map((l) => l.door.name), tag) : `Move ${extra} to another controller.`;
+      const fix = build.hubGroups && build.hubGroups.length > 1 ? hubSplitWords(build.hubGroups, mine.filter((l) => l.pimBus! <= VERKADA_GATEWAYS).map((l) => l.door.name), tag, spareControllers(build, others)) : `Move ${extra} to another controller.`;
       out.push({ panel: tag, kind: "port", text: `Too many ${gatewayModel(mine[0]!.door) === "PIM400-485" ? "PIMs" : "gateways"}: ${mine.length} ${gatewayModel(mine[0]!.door)}s share ${b.model === "AC41" ? "the AUX cassette" : `${b.portWord} 1`} on ${tag}'s ${b.model}, and Verkada allows ${VERKADA_GATEWAYS}. ${fix}` });
     } else if (bus.length === 0 && gateways.length > VERKADA_GATEWAYS * Math.max(1, build.boards.length)) out.push({ panel: tag, kind: "port", text: `Too many gateways: ${gateways.length} ${gatewayModel(gateways[0]!)}s land on ${tag}. A Verkada controller takes ${VERKADA_GATEWAYS} at most. Move some to another controller.` });
   }
@@ -202,23 +230,44 @@ export function freeDoorPorts(build: PanelBuild): number {
 }
 
 /**
- * The panel of the same system with the most free door ports, nearest floor first on a tie, so a
- * "No port" finding can name where the door fits (bughunt 22, Left 3). Null when none has room.
+ * The panel of the same system with room for the doors, so a "No port" finding can name where the door fits (bughunt
+ * 22, Left 3). A panel in the same closet comes first: the doors' cables already run there. A Mercury subpanel
+ * enclosure (or one with a blank Model) grows a board for each two doors up to its eight, so it has room though it
+ * holds no board yet: a round 2 file with boards hidden by hand left 8 doors on no port, and the finding sent them to a
+ * panel on another floor while the subpanel beside them held none (blind test 6 job 04 round 3 bug 2). Then the most
+ * free door ports, nearest floor first on a tie. Null when none has room.
  */
-function roomElsewhere(build: PanelBuild, others: readonly PanelBuild[]): { tag: string; free: number } | null {
+function roomElsewhere(build: PanelBuild, others: readonly PanelBuild[]): { tag: string; free: number; grows: number; here: boolean } | null {
   const floor = build.panel.device.buildingFloor;
+  const room = build.panel.room.trim().toLowerCase();
+  const here = (other: PanelBuild) => !!room && other.panel.room.trim().toLowerCase() === room;
+  const grows = (other: PanelBuild): number => {
+    const mercury = other.family === "mercury" || other.family === "ipro";
+    if (!mercury || !(other.controller || !other.panel.model.trim())) return 0;
+    const counted = other.boards.filter((b) => !b.product.module && !(b.product.doors === 0 && MERCURY_CONTROLLER.test(b.product.model))).length;
+    return Math.max(0, MERCURY_ENCLOSURE_BOARDS - counted) * 2;
+  };
+  const roomOf = (other: PanelBuild) => freeDoorPorts(other) + grows(other);
   const fits = others
-    .filter((other) => other !== build && other.family === build.family && freeDoorPorts(other) > 0)
-    .sort((a, b) => freeDoorPorts(b) - freeDoorPorts(a) || Math.abs(a.panel.device.buildingFloor - floor) - Math.abs(b.panel.device.buildingFloor - floor));
-  return fits[0] ? { tag: fits[0].panel.tag, free: freeDoorPorts(fits[0]) } : null;
+    .filter((other) => other !== build && other.family === build.family && roomOf(other) > 0)
+    .sort((a, b) => Number(here(b)) - Number(here(a)) || roomOf(b) - roomOf(a) || Math.abs(a.panel.device.buildingFloor - floor) - Math.abs(b.panel.device.buildingFloor - floor));
+  const best = fits[0];
+  return best ? { tag: best.panel.tag, free: freeDoorPorts(best), grows: grows(best), here: here(best) } : null;
 }
+
+/**
+ * Boards that take a slot of their own. A plug-in module rides its board (catalog.ts `module`): the AC8/4 on an
+ * M2150-8DBC, which Schneider's 550 Madison hangs alone in an MN-CAB3A (ACP-SC2-01, SEC-G01 p. 22), so it never
+ * counts against the cabinet (blind test 6 job 04 bug 3: every AMAG panel failed "needs 2 boards").
+ */
+const slotted = (build: PanelBuild): number => build.boards.filter((b) => !b.product.module).length;
 
 /** Every finding for one panel. `others` is every panel on the job, so a full one can name one with room. */
 export function checkPanel(build: PanelBuild, others: readonly PanelBuild[] = []): PanelFinding[] {
   const tag = build.panel.tag;
   // What his hand changes broke (slice 11): a port another door already has, a board gone, a supply Plot doesn't know.
   const hand = (build.handNotes ?? []).map((note): PanelFinding => ({ panel: tag, ...(note.door ? { door: note.door } : {}), kind: "port", text: note.text }));
-  const out: PanelFinding[] = [...hand, ...wirelessFindings(build)];
+  const out: PanelFinding[] = [...hand, ...wirelessFindings(build, others)];
   const lost = build.landings.filter((l) => !l.board);
   if (lost.length > 0) {
     const ports = build.boards.reduce((s, b) => s + b.product.doors, 0);
@@ -227,14 +276,25 @@ export function checkPanel(build: PanelBuild, others: readonly PanelBuild[] = []
     const names = lost.map((l) => l.door.name).join(", ");
     const one = lost.length === 1;
     const room = roomElsewhere(build, others);
-    const fix = room
-      ? `${room.tag} has ${room.free} free door port${room.free === 1 ? "" : "s"}: set ${one ? "the door's" : "their"} Panel to ${room.tag}, or use a bigger controller.`
-      : `Use a bigger controller, or land ${one ? "that door" : "them"} on another panel.`;
+    const set = `set ${one ? "the door's" : "their"} Panel to ${room?.tag}`;
+    // Boards he hid hold no doors: showing one again lands them here (the panel's hand, slice 11).
+    const hidden = build.hiddenBoards?.length ? ` Or show a board you hid: plot panel board <job> ${tag} --show ${build.hiddenBoards[0]!.position}.` : "";
+    const fix = room && room.grows > 0
+      ? `${room.tag}${room.here ? " in the same closet" : ""} takes up to ${room.free + room.grows} more doors: ${set}.${hidden}`
+      : room
+        ? `${room.tag} has ${room.free} free door port${room.free === 1 ? "" : "s"}: ${set}, or use a bigger controller.${hidden}`
+        : `Use a bigger controller, or land ${one ? "that door" : "them"} on another panel.${hidden}`;
     out.push({ panel: tag, kind: "port", text: `No port: ${lost.length} door${one ? "" : "s"} (${names}) can't land on ${tag}. Its ${model} has ${ports} door port${ports === 1 ? "" : "s"}, and other doors take ${ports === 1 ? "it" : "them"}. ${fix}` });
   }
   const enc = build.enclosure;
-  if (enc && build.boards.length > enc.slots + enc.doorSlots) {
-    out.push({ panel: tag, kind: "boards", text: `Too many boards: ${tag} needs ${build.boards.length} boards, and the ${enc.maker} ${enc.model} holds ${enc.slots + enc.doorSlots}. Split the doors over two panels.` });
+  // A Mercury enclosure holds eight reader boards (catalog.ts MERCURY_ENCLOSURE_BOARDS); a controller with no reader
+  // port (LNL-X3300) hangs on the door and takes none of them.
+  const mercury = build.family === "mercury" || build.family === "ipro";
+  const counted = mercury ? build.boards.filter((b) => !b.product.module && !(b.product.doors === 0 && MERCURY_CONTROLLER.test(b.product.model))).length : build.boards.length;
+  if (enc && mercury && counted > MERCURY_ENCLOSURE_BOARDS) {
+    out.push({ panel: tag, kind: "boards", text: `Too many boards: ${tag} needs ${counted} boards, and one enclosure holds ${MERCURY_ENCLOSURE_BOARDS}. Add an ACP in the same closet and leave its Model blank: it runs on ${build.controller?.tag ?? tag}'s controller and takes the doors past ${MERCURY_ENCLOSURE_BOARDS} boards.` });
+  } else if (enc && slotted(build) > enc.slots + enc.doorSlots) {
+    out.push({ panel: tag, kind: "boards", text: `Too many boards: ${tag} needs ${slotted(build)} boards, and the ${enc.maker} ${enc.model} holds ${enc.slots + enc.doorSlots}. Split the doors over two panels.` });
   }
   const shared = new Map<string, { words: string; mA: number; fed: { door: string; part: PartSpec }[] }>();
   for (const landing of build.landings) {

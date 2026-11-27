@@ -42,6 +42,75 @@ export function fillSize(cables: number, odIn = SITE_CABLE_OD_IN): string | null
 
 const rank = (size: string): number => PVC40.findIndex((one) => one.size === size);
 
+/** Metric designators (NEC 300.1(C)) for the trade sizes, so "21 mm" reads as 3/4". */
+const METRIC: Readonly<Record<string, number>> = { 16: 0.5, 21: 0.75, 27: 1, 35: 1.25, 41: 1.5, 53: 2, 63: 2.5, 78: 3, 91: 3.5, 103: 4 };
+const VULGAR: Readonly<Record<string, number>> = { "¼": 0.25, "½": 0.5, "¾": 0.75 };
+
+/**
+ * A conduit trade size in inches from how it is written: 3/4", 3/4 in., 1-1/4", 1 1/4", 1.25", 2", ¾", 21 mm. Null
+ * when no size reads. A plain "3/4" once read as 3 in. (the whole number took the 3 before the fraction could), so
+ * 4,919 ft of 3/4" conduit got no labor (blind test set 6 job 01, bug 3).
+ */
+export function tradeSizeInches(size: string | undefined | null): number | null {
+  const text = (size ?? "").trim().replace(/[″”“]/g, '"');
+  if (!text) return null;
+  const metric = /^(\d+)\s*(mm\b|metric\b)/i.exec(text) ?? /^metric\s*(\d+)/i.exec(text);
+  if (metric) return METRIC[metric[1]!] ?? null;
+  const mixed = /^(\d+)\s*(?:-\s*|\s+)(\d+)\s*\/\s*(\d+)/.exec(text);
+  const fraction = /^(\d+)\s*\/\s*(\d+)/.exec(text);
+  const vulgar = /^(\d+)?\s*-?\s*([¼½¾])/.exec(text);
+  const plain = /^(\d+(?:\.\d+)?|\.\d+)/.exec(text);
+  const value = mixed
+    ? Number(mixed[3]) > 0 ? Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]) : NaN
+    : fraction
+      ? Number(fraction[2]) > 0 ? Number(fraction[1]) / Number(fraction[2]) : NaN
+      : vulgar
+        ? Number(vulgar[1] ?? 0) + VULGAR[vulgar[2]!]!
+        : plain ? Number(plain[1]) : NaN;
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** Two written trade sizes are the same size: '3/4"' and "3/4 in.", '1-1/4"' and '1 1/4"'. */
+export function sameTradeSize(a: string | undefined | null, b: string | undefined | null): boolean {
+  const x = tradeSizeInches(a);
+  const y = tradeSizeInches(b);
+  if (x !== null && y !== null) return Math.abs(x - y) < 1e-6;
+  return (a ?? "").replace(/\s+/g, "") === (b ?? "").replace(/\s+/g, "");
+}
+
+/**
+ * Conduit inside a building: EMT, NEC Chapter 9 Table 4 total internal areas. A home run drawn with a size on a floor
+ * plan runs in the building's own raceway, not a GC trench (blind test 6 job 01: 1" RGS trunks in an open garage with
+ * up to 8 CAT6, where gc asked for 2-1/2" by the direct-burial rule). RMC (RGS) is a little roomier size for size, so
+ * EMT's areas are the safe default.
+ */
+export const EMT: readonly { readonly size: string; readonly areaIn2: number }[] = [
+  { size: '1/2"', areaIn2: 0.304 },
+  { size: '3/4"', areaIn2: 0.533 },
+  { size: '1"', areaIn2: 0.864 },
+  { size: '1-1/4"', areaIn2: 1.496 },
+  { size: '1-1/2"', areaIn2: 2.036 },
+  { size: '2"', areaIn2: 3.356 },
+  { size: '2-1/2"', areaIn2: 5.858 },
+  { size: '3"', areaIn2: 8.846 },
+  { size: '3-1/2"', areaIn2: 11.545 },
+  { size: '4"', areaIn2: 14.753 },
+];
+
+/** Plain building CAT 6: 0.235 in across (Belden 2412 data sheet, nominal OD). */
+export const BUILDING_CABLE_OD_IN = 0.235;
+
+/** TIA-569 sets 3/4" (metric 21) as the smallest conduit for a horizontal data run. */
+export const BUILDING_MIN = '3/4"';
+
+/** The EMT size a run inside a building needs for `cables` CAT 6: NEC fill, at least 3/4". */
+export function buildingConduitSizeFor(cables: number): string {
+  const n = Math.max(1, cables);
+  const need = (n * Math.PI * (BUILDING_CABLE_OD_IN / 2) ** 2) / fillShare(n);
+  const fill = EMT.find((one) => one.areaIn2 >= need)?.size ?? EMT.at(-1)!.size;
+  return rank(fill) > rank(BUILDING_MIN) ? fill : BUILDING_MIN;
+}
+
 /** The size a stretch carrying `cables` runs needs: the fill size, at least EDC's branch or trunk size. */
 export function conduitSizeFor(cables: number): string {
   const floor = cables >= 2 ? TRUNK_MIN : BRANCH_MIN;
@@ -74,7 +143,7 @@ export type ConduitNeed = { readonly pathwayId: string; readonly cables: number;
  * Device, and at least one run for each site conduit along it: a `--joins` branch is one pole's run riding its trunk.
  * A conduit's own Devices are not its cables (a branch lists the trunk's far pole and the hand-holes it passes).
  */
-export function conduitNeeds(sheet: Pick<Sheet, "pathways">): ConduitNeed[] {
+export function conduitNeeds(sheet: Pick<Sheet, "pathways">, inside: (pathway: Pathway) => boolean = () => false): ConduitNeed[] {
   const all = (sheet.pathways ?? []).filter((pathway) => pathway.points.length > 1);
   const routes = all.filter((pathway) => isSiteConduit(pathway));
   const homeRuns = all.filter((pathway) => pathway.kind === "homeRun");
@@ -108,7 +177,7 @@ export function conduitNeeds(sheet: Pick<Sheet, "pathways">): ConduitNeed[] {
     // A route that only repeats earlier ones (a conduit drawn over the home runs in it) adds no trench: it takes the
     // most any of its stretches carries.
     const cables = Math.max(1, anyOwn ? own : most);
-    return { pathwayId: pathway.id, cables, trunk: cables >= 2, size: conduitSizeFor(cables) };
+    return { pathwayId: pathway.id, cables, trunk: cables >= 2, size: inside(pathway) ? buildingConduitSizeFor(cables) : conduitSizeFor(cables) };
   });
 }
 
@@ -125,8 +194,7 @@ export function existingConduitFill(sheet: Pick<Sheet, "pathways">): ExistingFil
   const carried = existingConduitCables(all);
   return all.filter((pathway) => pathway.kind === "existingConduit" && pathway.points.length > 1).map((pathway) => {
     const most = carried.get(pathway.id)?.most ?? 0;
-    const size = (pathway.size ?? "").replace(/\s+/g, "");
-    const area = PVC40.find((one) => one.size === size)?.areaIn2;
+    const area = PVC40.find((one) => sameTradeSize(one.size, pathway.size))?.areaIn2;
     const used = most * Math.PI * (SITE_CABLE_OD_IN / 2) ** 2;
     const fillPct = area ? Math.round((used / area) * 100) : null;
     return { pathwayId: pathway.id, size: pathway.size?.trim() || "No size", cables: most, fillPct, overFill: area !== undefined && most > 0 && used > area * fillShare(most) };

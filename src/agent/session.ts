@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { applyAction, applyActionsHoldingSchedules, parsePlot, PlotDocumentError, serializePlot, type PlotAction, type PlotDocument } from "../document/model.ts";
+import { applyAction, applyActionsHoldingAll, applyActionsHoldingSchedules, parsePlot, PlotDocumentError, serializePlot, type PlotAction, type PlotDocument } from "../document/model.ts";
 import { newProjectDocument } from "../document/new-project.ts";
 import { historyLabel, nameTheStep } from "../document/history.ts";
 import { assertSafeRelativeName, plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
@@ -46,10 +46,30 @@ export function resolveJob(root: string, ref: string): string {
   throw new AgentError(`${trimmed} holds ${plots.length} PLTs. Name one: ${plots.map((p) => path.relative(root, p)).join(", ")}`);
 }
 
+/**
+ * Jobs this process has read, by file, with the file's time and size: one command opens its job three or four times
+ * (device add read a 6 MB job four times, 15 of its 40 s; blind test 6 job 03). A file whose time or size moved is read
+ * again. Documents are never changed in place, so one parse serves every read.
+ */
+const opened = new Map<string, { readonly stamp: string; readonly document: PlotDocument; readonly revision: string }>();
+
+function stampOf(file: string): string | null {
+  try {
+    const stat = statSync(file);
+    return `${stat.mtimeMs}|${stat.size}`;
+  } catch {
+    return null;
+  }
+}
+
 export function openJob(root: string, ref: string): OpenJob {
   const file = resolveJob(root, ref);
-  const opened = readPlot(file);
-  return { root, path: file, relative: path.relative(root, file), document: opened.document, revision: opened.revision };
+  const stamp = stampOf(file);
+  const kept = stamp ? opened.get(file) : undefined;
+  if (kept && kept.stamp === stamp) return { root, path: file, relative: path.relative(root, file), document: kept.document, revision: kept.revision };
+  const read = readPlot(file);
+  if (stamp) opened.set(file, { stamp, document: read.document, revision: read.revision });
+  return { root, path: file, relative: path.relative(root, file), document: read.document, revision: read.revision };
 }
 
 export function newJob(root: string, input: { folder: string; name: string; now?: Date; systemsDescription?: string; jobNumber?: string }): OpenJob {
@@ -86,7 +106,7 @@ export const EXCEL_KEPT = "Your job Excel has edits Plot lacks, so Plot left it 
 export type Step = PlotAction | ((document: PlotDocument) => readonly PlotAction[]);
 
 /** Apply actions in order as one undo step, then save. Nothing is written when any action fails. */
-export function applySteps(job: OpenJob, steps: readonly Step[], options: { label?: string; dryRun?: boolean; now?: Date } = {}): StepResult & { document: PlotDocument } {
+export function applySteps(job: OpenJob, steps: readonly Step[], options: { label?: string; dryRun?: boolean; now?: Date; holdPages?: boolean } = {}): StepResult & { document: PlotDocument } {
   if (steps.length === 0) throw new AgentError("Give at least one action");
   const before = job.document;
   let next = before;
@@ -121,7 +141,7 @@ export function applySteps(job: OpenJob, steps: readonly Step[], options: { labe
   };
   if (steps.length > 1 || typeof steps[0] === "function") {
     // Many actions: the schedule pages are laid out once, at the end (Watchung, gap S29-12).
-    next = applyActionsHoldingSchedules(before, (held) => {
+    next = (options.holdPages ? applyActionsHoldingAll : applyActionsHoldingSchedules)(before, (held) => {
       apply = (current, action) => held(current, action, options.now);
       return all();
     });

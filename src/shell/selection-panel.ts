@@ -3,7 +3,7 @@ import { polylineLength } from "../document/polyline-arcs.ts";
 import { planScaleOf } from "../document/pathways.ts";
 import { DASH_PRESETS, dashKeyOf, dashOfKey } from "../document/dash-presets.ts";
 import type { FieldKind } from "./field-kinds.ts";
-import { FLOOR_HINT, parseFloor } from "../document/floor-label.ts";
+import { FLOOR_HINT, floorChangeMessage, parseFloor } from "../document/floor-label.ts";
 import { areaFieldAction } from "../document/floor-area-edit.ts";
 import { kindWord } from "./kind-word.ts";
 import { DEVICE_STATUSES, isDeviceStatus, STATUS_WORDS, statusOf } from "../document/device-status.ts";
@@ -14,8 +14,8 @@ import { derivedRooms } from "../sheet/derived-rooms.ts";
 import { alignButtonsHtml } from "../sheet/edit-bar.ts";
 import { layerSelectHtml } from "../sheet/layer-move.ts";
 import { panelHandSelectAction } from "../sheet/panel-hand-fields.ts";
-import type { PlotAction, PlotDocument } from "../document/model.ts";
-import { canvasTagPt, printedTagRange, tagPaperName } from "../document/tag-print.ts";
+import { projectTagPt, type PlotAction, type PlotDocument } from "../document/model.ts";
+import { canvasTagPt, printedTagPt, printedTagRange, tagPaperName } from "../document/tag-print.ts";
 import { MAX_TAG_PT, MIN_TAG_PT } from "../document/device.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { isRiserSheet, pickedRiserGroups } from "../document/riser/riser-sheets.ts";
@@ -1264,7 +1264,9 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
     send({ type: "editScheduleField", deviceId: field.dataset.deviceId, field: "exitSupply", value: off ? "Off" : "" }, off ? "The exit device runs on the main lock supply" : "The exit device has its own supply");
   } else if (field.dataset.ppPaper !== undefined) {
     const small = field.value === "ansiB";
-    send({ type: "setPrintPaper", paper: small ? "ansiB" : "archD" }, small ? "The set prints on 11x17" : "The set prints on Arch D");
+    const doc = panelPinHost?.document;
+    const tagNote = doc ? ` — Tags print at ${Math.round(printedTagPt(small ? { printPaper: "ansiB" } : {}, projectTagPt(doc)) * 10) / 10} pt` : "";
+    send({ type: "setPrintPaper", paper: small ? "ansiB" : "archD" }, `${small ? "The set prints on 11x17" : "The set prints on Arch D"}${tagNote}`);
   } else if (field.dataset.panelHand !== undefined) {
     const edit = panelHandSelectAction(field);
     if (edit) send(edit.action, edit.done);
@@ -1410,7 +1412,7 @@ function actionFor(field: PanelField): Edit | string | null {
       const floor = parseFloor(field.value);
       const id = field.dataset.sheetId ?? "";
       return floor !== null
-        ? { action: { type: "setSheetBuildingFloor", sheetId: id, buildingFloor: floor }, done: "Floor changed" }
+        ? { action: { type: "setSheetBuildingFloor", sheetId: id, buildingFloor: floor }, done: floorChangeMessage(field.value, floor) }
         : FLOOR_HINT;
     }
     case "area-floor":
@@ -1423,6 +1425,8 @@ function actionFor(field: PanelField): Edit | string | null {
     }
     case "sheet-building":
       return { action: { type: "setSheetBuilding", sheetId: field.dataset.sheetId ?? "", building: field.value.trim() }, done: field.value.trim() ? `This plan is in ${field.value.trim()}` : "This plan is in the main building" };
+    case "sheet-wing":
+      return { action: { type: "setSuiteFields", sheetId: field.dataset.sheetId ?? "", wing: field.value.trim() }, done: field.value.trim() ? `Wing set to ${field.value.trim()}` : "Wing cleared" };
     case "device-w":
     case "device-h": {
       const w = sibling(field, "device-w");

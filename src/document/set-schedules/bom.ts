@@ -1,3 +1,4 @@
+import { withMonitorBoardWords } from "../monitor-board-words.ts";
 import { chainNoun } from "./device-chain.ts";
 import { buysSecurityRelay } from "../security-relay-printed.ts";
 import { BELL_CONTROLLER_WORDS, isBellController } from "../systems/bell-controller.ts";
@@ -6,7 +7,8 @@ import { rs485Links } from "../riser/riser-rs485.ts";
 import { typicalIsOutdoor } from "../plan-symbols.ts";
 import { coaxOnEcHeadEnd } from "../land-all.ts";
 import { floorText } from "../floor-label.ts";
-import { deviceField, hasExtender, lockPowerValue, type Device } from "../device.ts";
+import { endOfSale } from "../end-of-sale.ts";
+import { cameraBlockModel, deviceField, hasExtender, lockPowerValue, type Device } from "../device.ts";
 import { SURE_FI_KIT, wirelessLinkOf } from "../door-wireless-link.ts";
 import { deviceLeaves } from "../door-leaves.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
@@ -338,9 +340,17 @@ function typedModel(device: Device): string {
   return deviceField(device, "model").trim();
 }
 
+/**
+ * Makers a typed Model may lead with though no Typical row in the job names them. Plot's A1 and the library's A5 draw
+ * their reader as a bare "Card Reader" row with no maker, so 56 doors typed "HID Signo 40" printed Manufacturer TBD
+ * (blind test set 6 job 02, rounds 2 and 3). HID makes the Signo readers: HID Signo Reader Install Guide PLT-03704
+ * Rev. A.4 (docs/reference/typicals/component-primer.md), the reader Plot's own A2 wiring is drawn from.
+ */
+const CATALOG_MAKERS: readonly string[] = ["HID"];
+
 /** Every maker the job's Typicals name, longest first, to read a typed "Ubiquiti NS-5AC" as maker and part. */
 function jobMakers(host: SetScheduleHost, devices: readonly Device[]): string[] {
-  const makers = new Set<string>();
+  const makers = new Set<string>(CATALOG_MAKERS);
   for (const device of devices) for (const part of typicalOf(host, device)?.parts ?? []) if (part.maker.trim()) makers.add(part.maker.trim());
   return [...makers].sort((a, b) => b.length - a.length);
 }
@@ -420,7 +430,9 @@ const READER_MODEL = /\b(?:AD\d{2}|RP?K?\d{2}|Signo|MTB\d+|reader|keypad)\b/i;
  * the row's part number is the fuller SKU of it (Camden: CD63-E typed on CD63-512E-HW keeps the storage size).
  */
 function boughtModel(device: Device, row: Typical["parts"][number] | undefined, kind?: string): string {
-  const typed = typedModel(device);
+  // No Model typed: a maker's camera Block buys its own camera, not the one its Typical draws (Battery Garage, blind test
+  // set 6 job 01 bug 3: WV-S8544L Blocks on R10 bought R10's WV-S8543).
+  const typed = typedModel(device) || (kind === "camera" ? blockCamera(device, row) : "");
   const own = (row?.partNumber ?? "").trim();
   if (!typed || !row || typed.toLowerCase() === own.toLowerCase()) return "";
   // A door's typed Model takes its reader only when it names a reader (Cape May's AD64), not the intercom at that door (Somerset's TD53).
@@ -434,6 +446,18 @@ function boughtModel(device: Device, row: Typical["parts"][number] | undefined, 
   const pieces = typed.toUpperCase().split("-");
   const base = /\d/.test(pieces[0]!) || pieces.length < 2 ? pieces[0]! : `${pieces[0]}-${pieces[1]}`;
   return own.length > typed.length && own.toUpperCase().startsWith(base) ? "" : typed;
+}
+
+/**
+ * The camera a maker's camera Block buys on a Typical drawn for another camera. A Block of a model its maker stopped selling
+ * keeps the Typical's camera when that is the model the maker names in its place (`device add --block "Verkada CB62-TE"
+ * --typical Q18` buys Q18's CB63-TE, end-of-sale.ts).
+ */
+function blockCamera(device: Device, row: Typical["parts"][number] | undefined): string {
+  const model = cameraBlockModel(device.blockId);
+  const next = model ? endOfSale(model)?.next : undefined;
+  if (next && (row?.partNumber ?? "").trim().toUpperCase().startsWith(next.toUpperCase())) return "";
+  return model;
 }
 
 /** The LENS cabinet a Block with the LENS panel figure stands for: an expansion, a LENS-2, else the LENS IP head end. */
@@ -551,10 +575,21 @@ function hubRoom(device: Device): string {
  */
 function panelBoardsWords(host: SetScheduleHost, panels: readonly Device[]): string {
   const ids = new Set(panels.map((device) => device.id));
-  const boards = panelJob(host as unknown as PanelHost).builds.filter((build) => ids.has(build.panel.device.id)).reduce((sum, build) => sum + build.boards.length, 0);
+  const builds = panelJob(host as unknown as PanelHost).builds.filter((build) => ids.has(build.panel.device.id));
+  const boards = builds.reduce((sum, build) => sum + build.boards.length, 0);
+  // Subpanel enclosures have no controller: the row names their first board, so say what they are, or "ACP (3 panels,
+  // 15 boards) LNL-1320-S3, 3" read as three panels that are LNL-1320s (blind test 6 job 02 bug 4).
+  const heads = [...new Set(builds.flatMap((build) => (build.controller ? [build.controller.tag] : [])))];
+  if (heads.length > 0 && builds.length === panels.length && builds.every((build) => build.controller)) {
+    const count = panels.length === 1 ? "one enclosure" : `${panels.length} enclosures`;
+    return ` subpanel${panels.length === 1 ? "" : "s"} (${count}, ${boards} board${boards === 1 ? "" : "s"}, on ${listOf(heads)}'s controller${heads.length === 1 ? "" : "s"})`;
+  }
   if (boards <= panels.length) return "";
   return ` (${panels.length === 1 ? "one panel" : `${panels.length} panels`}, ${boards} boards)`;
 }
+
+/** "A", "A and B", "A, B and C". */
+const listOf = (words: readonly string[]): string => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   // A switch in a pole or outdoor enclosure is bought as that enclosure's switch, under Head End (bughunt 14).
@@ -604,7 +639,9 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const panel = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "acp" || inEnclosure.has(device.id));
       // Its words name other Typicals as this job numbers them: C1's "(Schlage LE ENGAGE, Type M10)" named a library
       // gateway the job does not hold (Somers Point, hub job 148 gap 2).
-      let named = typical ? `${typicalCode(typical)} ${typical.library ? jobTypeWords(host as never, typical.subtitle || typical.title, "job codes") : typical.subtitle || typical.title}`.trim() : "";
+      // A library E1 names the input boards its contacts really land on: AMAG's AC8/4 on an AMAG job (monitor-board-words.ts).
+      const shown = typical ? withMonitorBoardWords(host, typical) : null;
+      let named = typical && shown ? `${typicalCode(typical)} ${typical.library ? jobTypeWords(host as never, shown.subtitle || shown.title, "job codes") : shown.subtitle || shown.title}`.trim() : "";
       // A typed model names the Device in its words too: S1's "WV-S66700-Z3 4K PTZ" bought as WV-X66700-Z3S (Randolph, hub
       // job 159 gap 2). The row's part number, with or without i-PRO's "WV-", gives way to the typed one.
       const own = (first?.partNumber ?? "").trim();
@@ -1451,8 +1488,8 @@ const EXISTING_ROW = /(?:^|,\s*|\(\s*)existing\b/i;
 const recorderNamed = (box: { readonly kind: string; readonly partNumber: string }): boolean => box.kind === "nvr" && box.partNumber.trim() !== "";
 const OWNERS_NETWORK_GEAR = new Set<string>(["patchPanel", "cableManager", "pdu", "ups"]);
 const WALL_BOUGHT = new Set<string>(["rack", "patchPanel", "networkSwitch", "cableManager", "fiberEnclosure", "pdu", "ups", "gateway", "lockPower"]);
-const WALL_WORDS: Readonly<Record<string, string>> = { rack: "Rack", patchPanel: "Patch Panel", networkSwitch: "Network Switch", cableManager: "Cable Manager", fiberEnclosure: "Fiber Enclosure", pdu: "PDU", ups: "UPS", gateway: "Gateway", lockPower: "Power Supply", nvr: "NVR" };
-const WALL_SYSTEM: Readonly<Record<string, BomSystem>> = { rack: "Network", patchPanel: "Network", networkSwitch: "Network", cableManager: "Network", fiberEnclosure: "Network", pdu: "Network", ups: "Network", gateway: "Network", lockPower: "Access Control", nvr: "Video" };
+const WALL_WORDS: Readonly<Record<string, string>> = { rack: "Rack", patchPanel: "Patch Panel", networkSwitch: "Network Switch", cableManager: "Cable Manager", fiberEnclosure: "Fiber Enclosure", pdu: "PDU", ups: "UPS", gateway: "Gateway", lockPower: "Power Supply", nvr: "NVR", kvm: "KVM Switch", console: "LCD Console", workstation: "Workstation" };
+const WALL_SYSTEM: Readonly<Record<string, BomSystem>> = { rack: "Network", patchPanel: "Network", networkSwitch: "Network", cableManager: "Network", fiberEnclosure: "Network", pdu: "Network", ups: "Network", gateway: "Network", lockPower: "Access Control", nvr: "Video", kvm: "Video", console: "Video", workstation: "Video" };
 
 /**
  * EDC's LENSUPS1500 is the paging head end's UPS (catalog.ts UPSE): EDC's Amity answer lists "UPS (Battery Backups),
@@ -1591,6 +1628,7 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     const ordered = (battery: (typeof build.batteries)[number]) => (build.family === "ipro" && battery === BATTERY_12AH ? IPRO_BT1212 : battery);
     build.batteries.forEach((battery, at) => add("Battery", markIn(ordered(battery), boxes[at]), boxes[at] ?? tag, id));
     for (const other of build.others) add("Part", mark(other), tag, id);
+    for (const unit of build.elevators ?? []) add("Elevator Controller", mark(unit), tag, id);
   }
   // New boards on an existing panel's bus are this job's to buy; the panel itself is not listed (panel-layout/index.ts).
   for (const kept of panelJob(host as unknown as PanelHost).existing) {

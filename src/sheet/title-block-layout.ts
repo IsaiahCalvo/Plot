@@ -51,6 +51,7 @@ export const TITLE_FIELDS = [
 ] as const;
 
 export const COMPANY_FIELDS = [
+  { key: "companyName", label: "Company", editable: true },
   { key: "companyAddress", label: "Address", editable: true },
   { key: "companyPhone", label: "Phone", editable: true },
   { key: "companySite", label: "Site", editable: true },
@@ -126,6 +127,7 @@ export const STRIP_FIELD_ORDER: readonly TitleBlockFieldSpec[] = [
   { name: "drawingTitle", label: "Drawing Title", kind: "text", wraps: false },
   { name: "forRecord", label: "For Record", kind: "flag", wraps: false },
   ...revisionFieldSpecs(),
+  { name: "companyName", label: "Our Company", kind: "text", wraps: false },
   { name: "companyAddress", label: "Our Address", kind: "text", wraps: false },
   { name: "companyPhone", label: "Phone", kind: "text", wraps: false },
   { name: "companySite", label: "Website", kind: "text", wraps: false },

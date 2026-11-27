@@ -78,6 +78,13 @@ const LIC = {
   // ButterflyMX bills its software a property a year, priced by units or employees (butterflymx.com/cost, read 2026-11-16);
   // EDC's River Edge calc buys one "Commercial Intercom Software, 9-15 suites, 1 year" line (hub job 2 gap 20). No dealer SKU.
   butterflyMx: { part: "Commercial Intercom Software", description: "ButterflyMX Commercial Intercom Software, per property, 1 year (tier by suites per ButterflyMX quote)", maker: "ButterflyMX" },
+  // Genetec Security Center's video module, Omnicast: a base package, which "does not include camera licenses", and one
+  // camera connection license "per camera, encoder, or decoder", a multisensor counting once (GSC-Om-E and GSC-Om-E-1C,
+  // netcamcenter.com Genetec listings, read 2026-11-26). The MTA garage estimate buys "Genetec Security Center - Omnicast
+  // Enterprise - license", 1 EA, for its 98 cameras (blind test set 6 job 01, Internal Estimate, VSS line 1), and the run
+  // typed 135 camera licenses by hand (job 01 gap 6). Enterprise is that estimate's tier; `schedule licenses --part` swaps it.
+  genetecBase: { part: "GSC-Om-E", description: "Genetec Security Center Omnicast Enterprise, base package; camera licenses are sold apart", maker: "Genetec" },
+  genetecCamera: { part: "GSC-Om-E-1C", description: "Genetec Omnicast Enterprise Camera License, per camera (a multisensor counts once)", maker: "Genetec" },
   videoInsight: { part: "IPSVC-UL", description: "Video Insight Single Camera License and Maintenance, for a third-party camera on the Video Insight server", maker: "i-PRO" },
 } as const satisfies Record<string, License>;
 
@@ -207,7 +214,9 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     }
     // Only a panel whose Model names Mercury or AMAG (LP1502, Lenel, Symmetry): a panel with no Model is Plot's guess from
     // its doors, and a job that names no access software has not said whose license it buys (the demo job's bare ACP).
-    const named = familyOfModel(build.panel.model);
+    // A Lenel panel (its Model, or the job's Systems line or notes, name Lenel or OnGuard) has said whose software it
+    // runs: OnGuard, one door license a door (blind test 6 job 02 gap 3: "No OnGuard door license row").
+    const named = build.panel.lenel ? "mercury" : familyOfModel(build.panel.model);
     if ((build.family === "mercury" || build.family === "amag") && (named === "mercury" || named === "amag") && !typedSoftware) {
       const gateways = new Set(build.wireless.map((lock) => lock.gateway.id));
       const leads = [...build.landings.filter((landing) => !landing.input && !gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc" && !landing.door.exitOf).map((landing) => landing.door.lead), ...build.wireless.map((lock) => lock.door.lead)];
@@ -285,6 +294,25 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
       if (viLicensedCamera(typical?.parts ?? [], deviceField(device, "model"))) continue;
       add(LIC.videoInsight, device, typical ? typicalCode(typical) : "", "Video");
     }
+  }
+  // Cameras that record to Genetec Security Center (a Streamvault, or the job's words): one Omnicast camera license each
+  // and one base package a job. A typed base package (GSC-Om-S, -P or -E, Omnicast's Standard, Professional and
+  // Enterprise tiers) stands for Plot's base, and a typed camera license (GSC-Om-E-1C) for Plot's camera lines. Any other
+  // GSC-Om add-on, such as a Federation license (GSC-Om-FED), adds to them and replaces neither (blind test set 6 job 01
+  // bug 2: typing GSC-Om-FED wiped out the base and all 125 camera licenses).
+  const typedBase = [...typedParts].some((part) => /^GSC-OM-[SPE]$/.test(part));
+  const typedCameras = [...typedParts].some((part) => /^GSC-OM-[SPE]-\d*C$/.test(part));
+  if (genetecJob(host) && !(typedBase && typedCameras)) {
+    let first: Device | undefined;
+    for (const device of devices) {
+      if (blockOf(host, device)?.categoryId !== "cameras" || isOwnerFurnished(device) || isExisting(device)) continue;
+      const typical = typicalOf(host, device);
+      if (typical?.parts.some((part) => isVerkada(part.maker)) || /verkada/i.test(deviceField(device, "model"))) continue;
+      if (eagleEyeCamera(typical?.parts ?? [], deviceField(device, "model"))) continue;
+      first ??= device;
+      if (!typedCameras) add(LIC.genetecCamera, device, typical ? typicalCode(typical) : "", "Video");
+    }
+    if (first && !typedBase) add(LIC.genetecBase, first, "", "Video");
   }
   // An Eagle Eye camera EDC buys takes one PR1 licence; so does an existing camera moved onto the job's CMVR, read off its
   // words (Arbor Terrace, hub job 165 gap 4: 7 new + 9 existing domes buy 16). A typed EN-PR1 line stands.
@@ -408,4 +436,16 @@ function videoInsightJob(host: SetScheduleHost): boolean {
   if ((h.closets ?? []).some((closet) => (closet.contents ?? []).some((item) => vi.test(item)))) return true;
   if (h.overrides && vi.test(JSON.stringify(h.overrides))) return true;
   return host.devices.some((device) => vi.test(`${device.description ?? ""} ${deviceField(device, "model")}`));
+}
+
+/**
+ * The job records to Genetec Security Center: a closet's contents, a gear edit (a Streamvault recorder) or a Device's words
+ * name Genetec, Streamvault, Omnicast or Security Center.
+ */
+function genetecJob(host: SetScheduleHost): boolean {
+  const words = /genetec|stream\s?vault|omnicast|security center|\bSV-\d{4}|"NVRSV"/i;
+  const h = host as { readonly closets?: readonly { readonly contents?: readonly string[] }[]; readonly overrides?: unknown };
+  if ((h.closets ?? []).some((closet) => (closet.contents ?? []).some((item) => words.test(item)))) return true;
+  if (h.overrides && words.test(JSON.stringify(h.overrides))) return true;
+  return host.devices.some((device) => words.test(`${device.description ?? ""} ${deviceField(device, "model")}`));
 }

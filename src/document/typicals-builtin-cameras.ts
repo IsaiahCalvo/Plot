@@ -3,6 +3,8 @@ import { EDC_N5, EDC_N39, EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_
 import { EDC_N12, EDC_N13, EDC_Q3, EDC_Q16, EDC_Q17, EDC_S1, EDC_S2, EDC_S3, EDC_R17, EDC_R21, EDC_S4, EDC_S5, EDC_S6, EDC_Q10 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
 import { EDC_MOUNT_CAMERAS, EDC_N19, EDC_N40, EDC_N41, EDC_N42 } from "./typical-gen/presets/camera-mounts.ts";
 import { EDC_KAL606_CAMERAS, EDC_P9, EDC_Q14 } from "./typical-gen/presets/camera-kal606.ts";
+import { AXIS_CAMERAS } from "./typical-gen/presets/camera-axis.ts";
+import { LIBRARY_550_CAMERAS } from "./typical-gen/presets/camera-550-library.ts";
 
 /** A mount Typical as the library ships it (its home-run words to the switch), so a Block's Typical is that same one. */
 const mountTypical = (code: string): TypicalSpec => EDC_MOUNT_CAMERAS.find((spec) => spec.code === code)!;
@@ -248,3 +250,47 @@ export const BUILTIN_GENERIC_CAMERAS: readonly Typical[] = [EDC_P9, EDC_Q14].map
   const id = `lib-camera-${spec.code.toLowerCase()}`;
   return { ...base, id, library: { id, version: 1 } };
 });
+
+/**
+ * The Axis cameras Schneider's NYC shop drawings use (KAL-612 blind test set 6, fixes 91; presets/camera-axis.ts), in the
+ * library only: a new job ships no Axis Block (test/device.test.ts pins the default Blocks), so `block find P3245-LV`
+ * offers the Typical and the block add line that makes its Block.
+ */
+export function axisCameraLibraryId(spec: Pick<TypicalSpec, "code">): string {
+  return `lib-camera-ax-${spec.code.toLowerCase()}`;
+}
+
+export const BUILTIN_AXIS_CAMERAS: readonly Typical[] = AXIS_CAMERAS.map((spec) => {
+  const base = cameraTypical(spec);
+  const id = axisCameraLibraryId(spec);
+  const keyed = systemTypical(spec, "camera", "", ["Axis", "Ditek", "NVT Phybridge"]).parts;
+  // N51's extension pipe goes in only past the telescopic mount's 2 m: keyed, not bought, as the Ditek rows EDC skips.
+  return { ...base, id, library: { id, version: 1 }, parts: keyed.map((row) => (/^Extension Pipe\b/.test(row.description) ? { ...row, qty: 0 } : row)) };
+});
+
+const PART_NUMBER = /^[A-Za-z0-9][A-Za-z0-9-]*\d[A-Za-z0-9-]*$/;
+
+/**
+ * Schneider's 550 Madison Hanwha multisensors and Axis split cameras (KAL-612 blind test set 6, fixes 95;
+ * presets/camera-550-library.ts), in the library only, as the Axis ones above: `block find PNM-9080VQ` offers the
+ * Typical and the block add line that makes its Block.
+ */
+export const BUILTIN_550_CAMERAS: readonly Typical[] = LIBRARY_550_CAMERAS.map((spec) => {
+  const base = cameraTypical(spec);
+  const id = `lib-camera-sc-${spec.code.toLowerCase()}`;
+  const keyed = systemTypical(spec, "camera", "", ["Axis", "Hanwha", "Altronix"]).parts;
+  return { ...base, id, library: { id, version: 1 }, parts: keyed.map(schneiderKeyRow) };
+});
+
+/**
+ * 550 Madison keys a part "Maker, Model, What" ("Hanwha, PNM-9080VQ, Multi-Sensor ..."), where EDC's library keys read
+ * "Maker, What, Model": the row's part number is the model, not the words. "Altronix Media Converter (...), eBridge100TM" names its maker first.
+ */
+function schneiderKeyRow(row: Typical["parts"][number]): Typical["parts"][number] {
+  if (PART_NUMBER.test(row.description.trim()) && /\s/.test(row.partNumber.trim())) return { ...row, partNumber: row.description.trim(), description: row.partNumber.trim() };
+  const lead = /^(Axis|Altronix|Hanwha),?\s+(.+?)(?:,\s*([A-Za-z0-9-]+))?$/.exec(row.description.trim());
+  if (!row.maker && lead) {
+    return { ...row, maker: lead[1]!, partNumber: lead[3] ?? "", description: lead[2]! };
+  }
+  return row;
+}

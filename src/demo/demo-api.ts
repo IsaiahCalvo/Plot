@@ -422,13 +422,33 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   }
   if (method === "GET" && url === "/api/plots") {
     const plots = Object.keys(store).sort().map((p) => ({ name: p.split("/")[1], path: p, jobFolder: p.split("/")[0] }));
-    return json(200, { plots });
+    return json(200, { plots, canDelete: true });
   }
   const jobPlots = /^\/api\/jobs\/([^/]+)\/plots$/.exec(url);
   if (method === "GET" && jobPlots) {
     const folder = decodeURIComponent(jobPlots[1] ?? "");
     const plots = Object.keys(store).filter((p) => p.startsWith(`${folder}/`)).map((p) => ({ name: p.split("/")[1], path: p }));
     return json(200, { plots });
+  }
+  if (method === "POST" && url === "/api/plots/delete") {
+    const b = await body(init);
+    const target = String(b.path ?? "");
+    if (!target || !store[target]) {
+      return json(404, { error: "That job is not saved in this browser." });
+    }
+    const { [target]: _goneDoc, ...nextStore } = store;
+    const { [target]: _goneRev, ...nextRevs } = readRevs();
+    const { [target]: _goneBackups, ...nextBackups } = readBackups();
+    failed.delete("jobs");
+    failed.delete("backups");
+    persist(nextStore);
+    writeRevs(nextRevs);
+    try { big.setItem(BACKUPS_KEY, JSON.stringify(nextBackups)); } catch { /* storage full or private mode */ }
+    try {
+      const saved = sessionStorage.getItem(SESSION_KEY);
+      if (saved && JSON.parse(saved)?.openPath === target) sessionStorage.removeItem(SESSION_KEY);
+    } catch { /* private mode */ }
+    return json(200, { deleted: target });
   }
   if (method === "POST" && url === "/api/plots/save") {
     const b = await body(init);

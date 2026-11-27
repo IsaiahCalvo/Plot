@@ -20,6 +20,7 @@ const TITLE_WORDS: Record<string, string> = {
   systemsDescription: "Systems Description",
   site: "Site",
   address: "Address",
+  companyName: "Company name",
   companyAddress: "Company address",
   companyPhone: "Company phone",
   companySite: "Company web site",

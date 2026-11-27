@@ -237,7 +237,7 @@ function symbolClick(target: HTMLElement, doc: PlotDocument, what: string, devic
       place: (at) => {
         // The click is the symbol's new middle; `place` is the Device's real spot.
         const to = { dxIn: at.xIn + size.widthIn / 2 - place.xIn, dyIn: at.yIn + size.heightIn / 2 - place.yIn };
-        const refused = send({ type: "offsetDeviceSymbol", sheetId: sheet.id, deviceIds: [deviceId], to }, "Symbol moved off its spot");
+        const refused = send({ type: "offsetDeviceSymbol", sheetId: sheet.id, deviceIds: [deviceId], to }, "Symbol moved off its spot — device stayed put");
         if (refused) showError(target, refused);
       },
     });

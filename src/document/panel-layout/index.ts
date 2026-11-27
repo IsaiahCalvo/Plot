@@ -9,11 +9,12 @@ import { setDoorLandingCloset } from "../closet-homes.ts";
 import { tiesFireAlarm } from "../fire-alarm-tie.ts";
 import { manTrapPartners } from "../set-schedules/man-trap.ts";
 import { panelModelHint } from "./model-hint.ts";
-import { buildPanel, familyOfDoors, portText, type PanelBuild } from "./build.ts";
+import { buildPanel, familyOfDoors, isMonitorDoor, MR16IN_INPUTS, portText, type PanelBuild } from "./build.ts";
+import { AMAG_ELEV, AMAG_ELEV_CABS, FAMILY_WORDS as FAMILY_WORDS_OF, MERCURY_ENCLOSURE_BOARDS } from "./catalog.ts";
 import { shareHubClosetSupply, withGatewaySupplies, withHubClosetSupply } from "./gateway-supply.ts";
 import { checkPanel, type PanelFinding } from "./check.ts";
-import { assignDoors, jobDoors, jobPanels, pickedFamily, sheetBuildingOf, type JobDoor, type JobPanel, type PanelHost, type SplitManTrap } from "./doors.ts";
-import { gatewayForLine, gatewayModel, gatewayProductOf, isStandaloneLock, isWirelessDoor, jobGateways, lockLineOf, MERCURY_GATEWAYS, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
+import { assignDoors, type BoardRoom, jobDoors, jobPanels, pickedFamily, sheetBuildingOf, type JobDoor, type JobPanel, type PanelHost, type SplitManTrap } from "./doors.ts";
+import { gatewayForLine, gatewayModel, gatewayProductOf, hasGateway, isStandaloneLock, isWirelessDoor, jobGateways, lockLineOf, MERCURY_GATEWAYS, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
 import { boardByModel, panelHands } from "./hand.ts";
 import type { Board } from "./catalog.ts";
 import { isExisting, isOffJob } from "../device-status.ts";
@@ -34,6 +35,12 @@ export type { PanelFinding } from "./check.ts";
 export type { JobDoor, JobPanel, PanelHost } from "./doors.ts";
 export { powerBudget, mAText, type BudgetRow, type Load } from "./budget.ts";
 export { FAMILY_WORDS, type PanelFamily } from "./catalog.ts";
+
+/** The family words a panel's page and list print: a Mercury panel of Lenel boards reads as Lenel OnGuard. */
+export function familyWordsOf(build: Pick<PanelBuild, "family" | "boards">): string {
+  const words = FAMILY_WORDS_OF[build.family];
+  return build.family === "mercury" && build.boards.some((board) => board.product.maker === "Lenel") ? words.replace(/^Mercury/, "Lenel OnGuard") : words;
+}
 
 export interface PanelType {
   /** A, B, C. */
@@ -115,6 +122,17 @@ function boardFamily(family: string): string {
   return family === "ipro" ? "mercury" : family;
 }
 
+/**
+ * A door's Typical fits the panel's boards. The plain door Typicals (A1, A46 to B11, G1, T1) name no maker, so
+ * familyOfDoors calls them Mercury, yet they are dry-relay doors: Schneider's 550 Madison AMAG set lands the same
+ * cables on its M2150 boards (SEC-J01 to J05, p. 43 to 47: L1 to the card reader, L2 to the request-to-exit, L3 to
+ * the door contact, E1 to the lock power supply), and terminals.ts prints the M2150's own port words for them. So
+ * one on an AMAG panel is one system. A Verkada or Brivo door on an AMAG panel, or the other way, still is not.
+ */
+function fitsBoards(doorFamily: string, panelFamily: string): boolean {
+  return boardFamily(doorFamily) === boardFamily(panelFamily) || (doorFamily === "mercury" && panelFamily === "amag");
+}
+
 const SYSTEM_WORDS: Record<string, string> ={ verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS", brivo: "Brivo" };
 
 function typeLetter(index: number): string {
@@ -157,7 +175,17 @@ export function panelJob(host: PanelHost): PanelJob {
   const paired = pairLocks(locks, gateways, host.sections.flatMap((section) => section.sheets));
   const served = new Map<string, number>();
   for (const gateway of paired.values()) served.set(gateway.id, (served.get(gateway.id) ?? 0) + 1);
-  const landed = assignDoors(ported, panels, buildingOf, splits, (device) => homeClosetOf(host as never, device)?.closet.id ?? null, (gateway) => served.get(gateway.id) ?? 0);
+  // A Mercury enclosure holds eight reader boards; past that, doors fill the next enclosure in the closet (catalog.ts).
+  const doorsFamily = ported.length > 0 ? familyOfDoors(ported) : null;
+  const boardRoom: BoardRoom = {
+    isBoard: (panel) => {
+      const family = panel.family ?? (doorsFamily ? pickedFamily(panel, doorsFamily) : null);
+      return family === "mercury" || family === "ipro";
+    },
+    weight: (door) => (door.gateway || hasGateway(door.wiring) || isMonitorDoor(door) ? 1 / MR16IN_INPUTS * 2 : 1),
+    doors: MERCURY_ENCLOSURE_BOARDS * 2,
+  };
+  const landed = assignDoors(ported, panels, buildingOf, splits, (device) => homeClosetOf(host as never, device)?.closet.id ?? null, (gateway) => served.get(gateway.id) ?? 0, boardRoom);
   // His hand changes to each panel (slice 11): ports, supply models, boards hidden or added.
   const hands = panelHands(host);
   // The ports the set last went out with: each door keeps its own while it can (bughunt 38).
@@ -200,6 +228,20 @@ export function panelJob(host: PanelHost): PanelJob {
       next += addressed(one);
     }
   }
+  // An AMAG panel's G1 cabs take AMAG's elevator controller for their floor relays, one for up to four cabs (catalog.ts
+  // AMAG_ELEV). With none, 550 Madison's three cabs took three OC4/8 boards by hand (blind test 6 job 04 round 3 gap 6),
+  // where Schneider's set hangs M2150-ELEV panels in the machine rooms.
+  // The panels of one closet share them: the cabs on two panels in the MDF need one controller, not two.
+  const cabRooms = new Map<string, { first: number; cabs: number }>();
+  builds.forEach((build, at) => {
+    if (build.family !== "amag") return;
+    const cabs = build.landings.filter((landing) => landing.door.wiring?.parts.some((part) => part.id === "EIP")).length;
+    if (cabs === 0) return;
+    const room = build.panel.room.trim().toLowerCase() || build.panel.device.id;
+    const was = cabRooms.get(room);
+    cabRooms.set(room, { first: was?.first ?? at, cabs: (was?.cabs ?? 0) + cabs });
+  });
+  for (const { first, cabs } of cabRooms.values()) builds[first] = { ...builds[first]!, elevators: Array.from({ length: Math.ceil(cabs / AMAG_ELEV_CABS) }, () => AMAG_ELEV) };
   // A board with more hubs on its bus than Verkada allows: the panel check names how to split them by where they hang,
   // not by tag (hub-groups.ts; blind test 5 job 02 round 7).
   const sheetsAll = host.sections.flatMap((section) => section.sheets);
@@ -243,12 +285,12 @@ export function panelJob(host: PanelHost): PanelJob {
   // turned Verkada and took all twelve Mercury doors with it, with no word (bughunt 15).
   const mixed: PanelFinding[] = builds.flatMap((build) => {
     if (build.family === "lens") return [];
-    const oddDoors = build.landings.map((l) => l.door).filter((door) => door.wiring && !door.gateway && namesSystem(door) && boardFamily(familyOfDoors([door])) !== boardFamily(build.family));
+    const oddDoors = build.landings.map((l) => l.door).filter((door) => door.wiring && !door.gateway && namesSystem(door) && !fitsBoards(familyOfDoors([door]), build.family));
     if (oddDoors.length === 0) return [];
     const odd = oddDoors.map((door) => door.name);
     const first = familyOfDoors([oddDoors[0]!]);
     const names = odd.length <= 3 ? odd.join(", ") : `${odd.slice(0, 2).join(", ")} and ${odd.length - 2} more`;
-    return [{ panel: build.panel.tag, kind: "boards", text: `Two systems: ${build.panel.tag} is a ${SYSTEM_WORDS[build.family]} panel, and ${odd.length === 1 ? `door ${names} uses a` : `${odd.length} of its doors (${names}) use`} ${SYSTEM_WORDS[first]} Typical${odd.length === 1 ? "" : "s"}. Give ${odd.length === 1 ? "it a panel of its own" : "them a panel of their own"}, or a ${SYSTEM_WORDS[build.family]} Typical.` }];
+    return [{ panel: build.panel.tag, kind: "boards", text: `Two systems: ${build.panel.tag} is ${build.family === "amag" ? "an" : "a"} ${SYSTEM_WORDS[build.family]} panel, and ${odd.length === 1 ? `door ${names} uses a` : `${odd.length} of its doors (${names}) use`} ${SYSTEM_WORDS[first]} Typical${odd.length === 1 ? "" : "s"}. Give ${odd.length === 1 ? "it a panel of its own" : "them a panel of their own"}, or ${build.family === "amag" ? "an" : "a"} ${SYSTEM_WORDS[build.family]} Typical.` }];
   });
   // A man-trap pair no panel had two free ports for: the halves cannot interlock across panels (bughunt 20, Left 3).
   const split: PanelFinding[] = splits.flatMap(([a, b]) => {
@@ -274,7 +316,7 @@ export function panelJob(host: PanelHost): PanelJob {
   const idle: PanelFinding[] = builds.flatMap((build) => {
     const model = deviceField(build.panel.device, "model").trim();
     if (build.family !== "verkada" || !model || build.landings.length > 0 || build.wireless.length > 0) return [];
-    return [{ panel: build.panel.tag, deviceId: build.panel.device.id, kind: "boards" as const, text: `Nothing lands on this ${model}: no door, input or gateway is on it, so the Head End buys no controller. Clear its Model (panel set --model "") to keep a lock power supply only, or land doors on it.` }];
+    return [{ panel: build.panel.tag, deviceId: build.panel.device.id, kind: "boards" as const, text: `Nothing lands on this ${model} (${build.panel.tag}): no door, input or gateway is on it, so the Head End buys no controller. Clear its Model (panel set --model "") to keep a lock power supply only, or land doors on it.` }];
   });
   // Integration: the landed cable (model-linking) wins; a Panel field that disagrees with it is a finding.
   const torn: PanelFinding[] = doors.flatMap((door) => {

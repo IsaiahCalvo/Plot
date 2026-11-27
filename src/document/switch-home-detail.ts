@@ -40,7 +40,7 @@ function homesOf(host: Host, typical: Typical): { id: string; name: string }[] |
 export function withEdcSwitchHome(host: Host, typical: Typical): Typical {
   const wiring = typical.wiring;
   const switchHome = (home: string | null | undefined): home is string => !!home && SWITCH_HOME.test(home) && BY_OTHERS.test(home);
-  if (!wiring?.cables.some((cable) => switchHome(cable.home))) return typical;
+  if (!wiring?.cables.some((cable) => switchHome(cable.home))) return withOthersSwitchHome(host, typical);
   const homes = homesOf(host, typical);
   if (!homes) return typical;
   const others = [...new Map(homes.filter((home) => closetSwitchByOthers(host as unknown as NetworkHost, home.id)).map((home) => [home.id, home.name])).values()];
@@ -54,5 +54,29 @@ export function withEdcSwitchHome(host: Host, typical: Typical): Typical {
   };
   const out: Typical = { ...typical, wiring: { ...wiring, cables: wiring.cables.map((cable) => (switchHome(cable.home) ? { ...cable, home: words(cable.home) } : cable)) } };
   kept.set(typical, { key, out });
+  return out;
+}
+
+const keptOthers = new WeakMap<Typical, Typical>();
+/** EDC's camera mount home, as camera-mounts.ts and the 550 Madison scenes word it, with nothing after it. */
+const EDC_SWITCH_HOME = /^\s*To PoE (Network )?Switch\s*$/i;
+
+/**
+ * The other way round: EDC's mount details send the cable "To PoE Network Switch" (camera-mounts.ts toSwitch), which
+ * names no one. When every Device on the Typical runs to a closet whose switch is the owner's, the words are Schneider's
+ * own, "To PoE Switch (By Others)", in the detail and in the Cable Schedule's To column alike (Bellmawr, blind test 02: five multisensors moved from R1, "To PoE
+ * Switch (By Others)", to R9 and lost the words while their closets' switches stayed the district's).
+ */
+export function withOthersSwitchHome(host: Host, typical: Typical): Typical {
+  const wiring = typical.wiring;
+  // Only a camera's own plain switch home: a radio's "PoE Switch Port (NetWay or Closet Switch)" already names its switch.
+  const bare = (home: string | null | undefined): home is string => !!home && EDC_SWITCH_HOME.test(home);
+  if (typical.kind !== "camera" || !wiring?.cables.some((cable) => bare(cable.home))) return typical;
+  const homes = homesOf(host, typical);
+  if (!homes || !homes.every((home) => closetSwitchByOthers(host as unknown as NetworkHost, home.id))) return typical;
+  const was = keptOthers.get(typical);
+  if (was) return was;
+  const out: Typical = { ...typical, wiring: { ...wiring, cables: wiring.cables.map((cable) => (bare(cable.home) ? { ...cable, home: "To PoE Switch (By Others)" } : cable)) } };
+  keptOthers.set(typical, out);
   return out;
 }

@@ -25,19 +25,25 @@ export const WALL_TWINS: Readonly<Record<string, { readonly ownId: string; reado
 /** A Location on a building's outside: an outside word and a wall, corner or building word ("Exterior wall, north side"). */
 const OUTSIDE = /\b(exterior|outside|outdoors?)\b/i;
 const ON_A_BUILDING = /\b(walls?|corners?|fa[cç]ades?|buildings?)\b/i;
-/** A spot under a roof or on a pole keeps its own mount: a pendant hangs under a canopy, a pole takes its pole Typical. */
-const NOT_A_WALL = /\b(soffit|canopy|overhang|portico|poles?)\b/i;
+/**
+ * A spot under a roof or on a pole keeps its own mount: a pendant hangs under a canopy, a pole takes its pole Typical, and a
+ * Location that asks for the pendant keeps it.
+ */
+const NOT_A_WALL = /\b(soffit|canopy|overhang|portico|poles?|pendants?|pendent)\b/i;
 const CORNER = /\bcorners?\b/i;
 
 /**
  * The library code a new camera of this Block takes on a building's outside, else null. `onBuilding`: its spot is on a
- * building the plan's own words name (plan-places.ts), as `camera coverage` names such a spot. A Location that reads
- * indoors, under a roof or on a pole keeps the Block's Typical; so does a Block that no longer draws its own Typical.
+ * building the plan's own words name (plan-places.ts), as `camera coverage` names such a spot. `onBuildingPlan`: it is
+ * dropped on a building's own plan (a Sheet with a Building, not a site plan), where an outside word alone ("Exterior")
+ * puts it on that building's outside wall (Bellmawr, blind test 02: five CH53-E at "Exterior" on the schools' floor plans
+ * kept R1, the indoor pendant). On a site plan a bare "Exterior" says nothing of a wall. A Location that reads indoors,
+ * under a roof, on a pole or as a pendant keeps the Block's Typical; so does a Block that no longer draws its own Typical.
  */
-export function wallTwinCode(typicals: readonly Typical[], block: Pick<Block, "id" | "defaultTypicalId">, location: string, onBuilding: boolean): string | null {
+export function wallTwinCode(typicals: readonly Typical[], block: Pick<Block, "id" | "defaultTypicalId">, location: string, onBuilding: boolean, onBuildingPlan = false): string | null {
   const twin = WALL_TWINS[block.id];
   if (!twin || NOT_A_WALL.test(location) || INDOORS.test(location)) return null;
-  const outside = onBuilding || (OUTSIDE.test(location) && ON_A_BUILDING.test(location));
+  const outside = onBuilding || (OUTSIDE.test(location) && (ON_A_BUILDING.test(location) || onBuildingPlan));
   if (!outside) return null;
   const id = block.defaultTypicalId;
   const own = id === twin.ownId || typicals.some((t) => t.id === id && t.library?.id === twin.ownId);

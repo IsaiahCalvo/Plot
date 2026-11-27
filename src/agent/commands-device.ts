@@ -2,7 +2,7 @@ import { deviceField, findBlock, oldUnitIsAnalog, typedCableFeet, type Device } 
 import { endOfSale, endOfSaleText, PTZ_HINT } from "../document/end-of-sale.ts";
 import { catalogProduct } from "../document/typical-gen/presets/camera-swap.ts";
 import { keptCableKeeps, keptParts, keptProblem, keptValue } from "../document/door-kept.ts";
-import { aimOptics, deviceTypical } from "../document/view-cone-resolve.ts";
+import { aimOptics, deviceTypical, typicalCamera } from "../document/view-cone-resolve.ts";
 import { pairDoorTwinCode } from "../document/pair-door-twin.ts";
 import { lockFamilyHint } from "../document/wireless-lock-family.ts";
 import { doorHardwareHints, readerMountHint, readerMountUnknown, doorHardwareText, noRexTwinCode } from "../document/door-hardware-words.ts";
@@ -19,6 +19,7 @@ import { homeClosetOf } from "../document/links/index.ts";
 import { closetSwitchByOthers } from "../document/closet-network.ts";
 import { panelJob } from "../document/panel-layout/index.ts";
 import { isPanelDevice } from "../document/panel-layout/doors.ts";
+import { MERCURY_CONTROLLER, MERCURY_ENCLOSURE_BOARDS } from "../document/panel-layout/catalog.ts";
 import { familyOfDoors } from "../document/panel-layout/build.ts";
 import { closetPlanOf } from "../document/closets.ts";
 import { deviceBuilding } from "../document/closet-homes.ts";
@@ -32,6 +33,7 @@ import { renumberPick, renumberSeries } from "./renumber-order.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { actionCatalog } from "./actions-catalog.ts";
 import { homeClosetActions, homeClosetHints } from "./commands-closet.ts";
+import { closetPanelStep, type ClosetPanelWords } from "./closet-panel.ts";
 import { libraryCopySteps } from "./library.ts";
 import { indoorTwinCode } from "../document/camera-indoor-twin.ts";
 import { poleTwinCode } from "../document/camera-pole-twin.ts";
@@ -568,12 +570,22 @@ const ADD_USAGE = `plot device add <job> --block <name> [--sheet B01 --at x,y [-
  * `panel assign` writes it, in the same undo step. Blind test 01 round 4, bug 2: a second ACP dropped on the
  * readers' floor took all six doors from the closet's ACP, unasked. Doors that landed nowhere take the nearest panel.
  */
-function keepDoorsStep(before: () => ReadonlyMap<string, { readonly tag: string; readonly leadId: string }>, had: () => ReadonlySet<string>): Step {
+function keepDoorsStep(before: () => ReadonlyMap<string, { readonly tag: string; readonly leadId: string }>, had: () => ReadonlySet<string>, start: () => PlotDocument | undefined = () => undefined): Step {
   return (next) => {
     const added = next.devices.filter((device) => !had().has(device.id));
     if (!added.some((device) => isPanelDevice(next.stencil, device))) return [];
-    return keepLandingsActions(before(), next);
+    return keepLandingsActions(before(), next, overFullDoors(start()));
   };
+}
+
+/**
+ * The doors on a Mercury panel past one enclosure's eight reader boards: a new ACP in that closet may take them, so
+ * they are not pinned back (blind test 6 job 02 gap 6: the closet's 39 doors stayed on one Trove of nine boards).
+ */
+function overFullDoors(doc: PlotDocument | undefined): ReadonlySet<string> {
+  if (!doc) return new Set();
+  const full = panelJob(doc).builds.filter((build) => (build.family === "mercury" || build.family === "ipro") && build.boards.filter((b) => !b.product.module && !(b.product.doors === 0 && MERCURY_CONTROLLER.test(b.product.model))).length > MERCURY_ENCLOSURE_BOARDS);
+  return new Set(full.flatMap((build) => build.landings.map((landing) => landing.door.lead.id)));
 }
 
 /**
@@ -583,6 +595,28 @@ function keepDoorsStep(before: () => ReadonlyMap<string, { readonly tag: string;
  * Aiphone's IX-MV7 manual and IX sheets name Cat-5e/6, and EDC's CAT 6A there is the job's own choice (OWNCS Option A,
  * every field cable CAT 6A), so it takes CAT 6 (A1) unless the job's door station already runs on CAT 6A (A4).
  */
+/** A camera model's code for matching: "Axis M3045-V" and "M3045-V" both read M3045V. */
+const cameraCode = (text: string): string => (text.trim().split(/\s+/).filter((word) => /\d/.test(word)).join("") || text).toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/**
+ * A camera given a new Typical takes that Typical's camera: a Model typed for the old camera gives way (KAL-612 fixes 100,
+ * 550 Madison job 04 gap 4: C-1-04 moved to library R28, Axis FA1105 on an FA54, and kept "Axis M3045-V", so the
+ * Camera Schedule and the BOM bought the old dome). A --model typed in the same command, or later, stands. Hands back the
+ * Devices whose Model it cleared, each with the old Model and the new camera.
+ */
+function typicalCameraStep(ids: () => readonly string[], cleared: { tag: string; was: string; now: string }[]): Step {
+  return (next) =>
+    next.devices.flatMap((device) => {
+      if (!ids().includes(device.id)) return [];
+      const was = deviceField(device, "model").trim();
+      const typical = was ? deviceTypical(next as never, device) : null;
+      const camera = typical ? typicalCamera(typical) : null;
+      if (!camera || !cameraCode(was) || cameraCode(camera.product).includes(cameraCode(was)) || cameraCode(was).includes(cameraCode(camera.product))) return [];
+      cleared.push({ tag: device.name, was, now: camera.product });
+      return [{ type: "editScheduleField", deviceId: device.id, field: "model", value: "" } as PlotAction];
+    });
+}
+
 function stationCableStep(which: (doc: PlotDocument) => ReadonlySet<string>): Step {
   return (next) => {
     const ids = which(next);
@@ -607,7 +641,7 @@ function stationCableStep(which: (doc: PlotDocument) => ReadonlySet<string>): St
 function subpanelStep(which: (doc: PlotDocument) => ReadonlySet<string>, typed: () => ReadonlySet<string>, homeBefore: (lead: Device) => string | undefined): Step {
   return (next) => {
     const ids = which(next);
-    const added = next.devices.filter((device) => ids.has(device.id) && isPanelDevice(next.stencil, device) && isWork(device) && !deviceField(device, "model").trim() && !deviceField(device, "panel").trim());
+    const added = next.devices.filter((device) => ids.has(device.id) && isPanelDevice(next.stencil, device) && isWork(device) && makerOnly(deviceField(device, "model")) && !deviceField(device, "panel").trim());
     if (added.length === 0) return [];
     const job = panelJob(next);
     const ported = job.doors.filter((door) => !door.gateway && !door.exitOf);
@@ -618,14 +652,39 @@ function subpanelStep(which: (doc: PlotDocument) => ReadonlySet<string>, typed: 
       .filter((build) => !ids.has(build.panel.device.id) && !build.controller && boardFamilyOf(build.family) === "mercury" && isWork(build.panel.device) && !deviceField(build.panel.device, "panel").trim())
       .map((build) => build.panel.device)
       .sort((a, b) => Number(closetOf(b)?.id === main) - Number(closetOf(a)?.id === main));
+    const building = (device: Device) => deviceBuilding(next as never, device);
     return added.flatMap((device) => {
       const mine = closetOf(device);
-      const head = mine && hosts.find((host) => closetOf(host) && closetOf(host)!.id !== mine.id && deviceBuilding(next as never, host) === deviceBuilding(next as never, device));
+      if (!mine) return [];
+      // Its own closet's controller first: a new ACP beside ACP-P1-02 in C1E.TR joined ACP-P1-01 in C1W.TR (blind test
+      // 6 job 02 gap 4). It takes the doors past the first enclosure's eight boards (doors.ts assignDoors), so no
+      // door's Panel field is written.
+      const own = hosts.find((host) => closetOf(host)?.id === mine.id && building(host) === building(device));
+      if (own) return [{ type: "editScheduleField", deviceId: device.id, field: "panel", value: own.name } as PlotAction];
+      // The head-end closet's controller leads: placed after a panel in another closet, the MDF's ACP took MR52s on
+      // Sub-Cellar 2's controller (blind test 6 job 04 bug 1). The panels Plot made controllers in other closets, with
+      // a blank Model, become its subpanels, and theirs with them; a panel he typed a Model for keeps its controller.
+      if (mine.id === main) {
+        const led = hosts.filter((host) => closetOf(host) && closetOf(host)!.id !== mine.id && building(host) === building(device) && !deviceField(host, "model").trim());
+        const names = new Set(led.map((host) => host.name.toLowerCase()));
+        const theirs = next.devices.filter((one) => isPanelDevice(next.stencil, one) && names.has(deviceField(one, "panel").trim().toLowerCase()));
+        return [...led, ...theirs].map((one) => ({ type: "editScheduleField", deviceId: one.id, field: "panel", value: device.name }) as PlotAction);
+      }
+      const head = hosts.find((host) => closetOf(host) && closetOf(host)!.id !== mine.id && building(host) === building(device));
       if (!head) return [];
       const leads = (job.builds.find((build) => build.panel.device.id === head.id)?.landings ?? []).map((landing) => landing.door.lead).filter((lead) => !typed().has(lead.id) && homeBefore(lead) === mine.id);
       return [{ type: "editScheduleField", deviceId: device.id, field: "panel", value: head.name } as PlotAction, ...leads.map((lead) => ({ type: "editScheduleField", deviceId: lead.id, field: "panel", value: device.name }) as PlotAction)];
     });
   };
+}
+
+/**
+ * A Model that names a maker and no board ("Lenel", "Mercury", "LenelS2 OnGuard", "i-PRO") picks the family, not a
+ * controller, so a new ACP with it joins its closet's controller as a blank one does (blind test 6 job 03 bug 3: rows
+ * typed "model": "Lenel" each got an LNL-X3300, and the reply said nothing). A board's name keeps its own controller.
+ */
+function makerOnly(model: string): boolean {
+  return /^\s*((mercury|altronix|lenel(\s?s2)?|on\s?guard|lenel(\s?s2)? on\s?guard|i-?pro|monitor\s?cast|i-?pro monitor\s?cast|life\s?safety( power)?|lsp|fpo)\s*)?$/i.test(model);
 }
 
 /** "CR-3-01", "CR-3-01 and CR-4-01", "A, B and C". */
@@ -679,12 +738,13 @@ export const DEVICE_COMMANDS: Command[] = [
       const keep: Step[] = [(doc) => ((landed = doorLandings(doc)), (had = new Set(doc.devices.map((d) => d.id))), (typed = new Set(doc.devices.filter((d) => deviceField(d, "panel").trim()).map((d) => d.id))), (first = doc), [])];
       const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
       const fresh = (doc: PlotDocument) => new Set(doc.devices.filter((device) => !had.has(device.id)).map((device) => device.id));
-      const steps = [...keep, ...withStrobeTypicals(ctx.root, rows.flatMap((row, i) => named(addOneSteps(ctx.root, row), i))), keepDoorsStep(() => landed, () => had), stationCableStep(fresh), subpanelStep(fresh, () => typed, (lead) => {
+      const steps = [...keep, ...withStrobeTypicals(ctx.root, rows.flatMap((row, i) => named(addOneSteps(ctx.root, row), i))), keepDoorsStep(() => landed, () => had, () => first), stationCableStep(fresh), subpanelStep(fresh, () => typed, (lead) => {
         const was = first?.devices.find((d) => d.id === lead.id);
         return first && was ? homeClosetOf(first, was)?.closet.id : undefined;
       })];
       // The document after the steps, saved or not: --dry-run gives the same olderModels and ptz hints, where they help most (blind test 2, job 03 bug 2).
-      const { document: doc, ...result } = applySteps(job, steps, { label: flag(args, "label") ?? (rows.length > 1 ? `Place ${rows.length} Devices` : undefined), dryRun: bool(args, "dry-run") });
+      // Every page Plot draws is laid out once, after the last Device, not after each one (applyActionsHoldingAll).
+      const { document: doc, ...result } = applySteps(job, steps, { label: flag(args, "label") ?? (rows.length > 1 ? `Place ${rows.length} Devices` : undefined), dryRun: bool(args, "dry-run"), holdPages: true });
       // A camera its maker no longer sells says so, with the model the maker names instead (end-of-sale.ts).
       const olderModels = [...new Set(doc.devices.filter((device) => !had.has(device.id)).map((device) => doc.stencil.blocks.find((block) => block.id === device.blockId)?.name ?? ""))].flatMap((name) => {
         const row = endOfSale(name);
@@ -693,11 +753,25 @@ export const DEVICE_COMMANDS: Command[] = [
       const ptz = doc.devices.some((device) => !had.has(device.id) && catalogProduct(doc.stencil.blocks.find((block) => block.id === device.blockId)?.name ?? "")?.form === "ptz");
       // A new ACP Plot made a subpanel enclosure says so, with the way back (subpanelStep).
       const subs = doc.devices.filter((device) => !had.has(device.id) && isPanelDevice(doc.stencil, device) && deviceField(device, "panel").trim());
+      const builds = panelJob(doc).builds;
+      const closetOfDevice = (device: Device) => homeClosetOf(doc as never, device)?.closet.id;
+      const boardWord = (tag: string) => {
+        // A subpanel with no doors yet has no boards: its Lenel controller still makes them LNL-1320s.
+        const build = builds.find((one) => one.panel.tag === tag);
+        return build?.boards.some((board) => board.product.maker === "Lenel") || build?.panel.lenel ? "LNL-1320" : "MR52";
+      };
       const subpanels = subs.map((device) => {
-        const doors = doc.devices.filter((one) => one.id !== device.id && deviceField(one, "panel").trim() === device.name).map((one) => one.name);
+        const doors = doc.devices.filter((one) => one.id !== device.id && deviceField(one, "panel").trim() === device.name && !isPanelDevice(doc.stencil, one)).map((one) => one.name);
         const lands = doors.length ? ` ${listWords(doors)}, in its closet's area, ${doors.length === 1 ? "lands" : "land"} on its boards.` : "";
-        return `${device.name} holds MR52 boards on ${deviceField(device, "panel").trim()}'s controller, over one shielded RS-485 run between the closets (Mercury: up to 4,000 ft).${lands} To give it a controller of its own: plot panel set <job> ${device.name} --controller none.`;
+        const head = deviceField(device, "panel").trim();
+        const headDevice = doc.devices.find((one) => one.name === head);
+        const together = headDevice && closetOfDevice(headDevice) === closetOfDevice(device);
+        const run = together ? `in the same closet. It takes the doors past the first enclosure's ${MERCURY_ENCLOSURE_BOARDS} boards.` : "over one shielded RS-485 run between the closets (Mercury: up to 4,000 ft).";
+        return `${device.name} holds ${boardWord(device.name)} boards on ${head}'s controller, ${run}${lands} To give it a controller of its own: plot panel set <job> ${device.name} --controller none.`;
       });
+      // Panels in other closets that now run on the head end's new controller (subpanelStep).
+      const ledBy = doc.devices.filter((device) => had.has(device.id) && isPanelDevice(doc.stencil, device) && first && deviceField(device, "panel").trim() && deviceField(device, "panel").trim() !== deviceField(first.devices.find((one) => one.id === device.id) ?? device, "panel").trim());
+      for (const device of ledBy) subpanels.push(`${device.name} now holds ${boardWord(device.name)} boards on ${deviceField(device, "panel").trim()}'s controller, in the head-end closet. To give it a controller of its own: plot panel set <job> ${device.name} --controller none.`);
       // A Device typed --typical none whose Block has a Typical says Issue will stop on it (blind test set 4 job 02 bug 4).
       const typedNone = rows.some((row) => /^none$/i.test(flag(row, "typical")?.trim() ?? ""));
       const bare = typedNone ? doc.devices.filter((device) => !had.has(device.id) && !deviceTypical(doc, device) && !!doc.stencil.blocks.find((block) => block.id === device.blockId)?.defaultTypicalId).map((device) => device.name) : [];
@@ -789,14 +863,24 @@ export const DEVICE_COMMANDS: Command[] = [
       args = read(ctx, args, (doc) => hubArgs(doc, args, setRefIds(doc, args)));
       args = printedDoorArgs(read(ctx, args, (doc) => doc), args);
       args = poeKeypadArgs(read(ctx, args, (doc) => deviceRefs(args).map((ref) => typicalOfDevice(doc, findDeviceRef(doc, ref)))), args);
-      const result = write(ctx, args, (doc) => {
+      const panelWords: ClosetPanelWords = { moved: [], hints: [] };
+      const cleared: { tag: string; was: string; now: string }[] = [];
+      const written = write(ctx, args, (doc) => {
         const ids = setRefIds(doc, args);
         const actions = [...ids.flatMap((id) => fieldActions(doc, id, args)), ...homeClosetActions(doc, ids, args), ...atActions(doc, ids, args)];
         if (actions.length === 0) throw new Error(`Say what to change: ${FIELD_HELP}`);
-        return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), ...actions, ...(flag(args, "model") !== undefined ? [stationCableStep(() => new Set(ids))] : [])];
+        // A door sent to another closet lands on a panel there, or the reply says why not (closet-panel.ts).
+        const closetMove = flag(args, "closet") !== undefined && flag(args, "panel") === undefined ? [closetPanelStep(() => ids, panelWords)] : [];
+        const newCamera = flag(args, "typical") !== undefined && flag(args, "model") === undefined ? [typicalCameraStep(() => ids, cleared)] : [];
+        return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), ...actions, ...closetMove, ...newCamera, ...(flag(args, "model") !== undefined ? [stationCableStep(() => new Set(ids))] : [])];
       });
+      const job = arg(args, 0, "the job");
+      const result = panelWords.moved.length || panelWords.hints.length
+        ? { ...written, ...(panelWords.moved.length ? { doorsMoved: panelWords.moved } : {}), ...(panelWords.hints.length ? { hints: [...((written as { hints?: string[] }).hints ?? []), ...panelWords.hints.map((h) => h.replaceAll("<job>", /\s/.test(job) ? `"${job}"` : job))] } : {}) }
+        : written;
       const refs = () => (flag(args, "tag") ? [flag(args, "tag")!] : deviceRefs(args));
-      return withWallHints(ctx, args, withClosetHints(ctx, args, withStillPrints(ctx, args, withModelHints(ctx, args, result, refs), refs), refs), refs);
+      const told = cleared.length && typeof result === "object" && result !== null ? { ...result, models: [...new Map(cleared.map((one) => [one.tag, one] as const)).values()].map((one) => `${one.tag} takes its Typical's camera, ${one.now}, in place of the Model ${one.was}. To keep ${one.was}, type it again with --model.`) } : result;
+      return withWallHints(ctx, args, withClosetHints(ctx, args, withStillPrints(ctx, args, withModelHints(ctx, args, told, refs), refs), refs), refs);
     },
   },
   {

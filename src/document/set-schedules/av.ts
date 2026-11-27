@@ -6,11 +6,13 @@ import type { PartKind } from "../typical-gen/types.ts";
 import { keyNumbers } from "../typical-gen/parts.ts";
 import { cableRunsOf } from "./cable.ts";
 import { switchPortText } from "./camera.ts";
-import { bubbleCableText, byFloorThenTag, categoryIdOf, locationOf, sheetOf, typicalOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
+import { bubbleCableText, byFloorThenTag, cableTypeOf, categoryIdOf, locationOf, sheetOf, typicalOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 import { closetText, homeClosetOf } from "./where.ts";
 import { runsOfDevice as linkRunsOf } from "../links/resolve.ts";
 import { closetsOf, equipmentOf } from "../links/types.ts";
 import type { CableRun as CableRunRow } from "./cable.ts";
+import { isWork } from "../device-status.ts";
+import { isEthernet } from "../max-run.ts";
 
 /**
  * The AV and Paging Schedule: every speaker, horn, strobe, call switch and
@@ -123,11 +125,73 @@ function whatText(host: SetScheduleHost, device: Device): { device: string; make
   return { device: own?.label || title || device.description, maker, model };
 }
 
+/**
+ * A door whose own Typical draws an intercom door station (B12's Aiphone IX-DA, A41's IX-DV): the station rides the
+ * door's tag, so no intercom Device stands for it. Schneider's 550 Madison Intercom Schedule (submittal p.53, SEC-K01)
+ * lists each such door station as a Substation row beside the masters (IC-01-01 at D-01A-07A, IX-DA), with its
+ * terminating room and model (KAL-612 fixes 101, blind test set 6 job 04 gap 3). Only on a job whose schedule already
+ * holds an intercom station: a door intercom alone (a Verkada TD53 door) keeps the set it had.
+ */
+function doorStation(host: SetScheduleHost, device: Device): { label: string; maker: string; model: string } | null {
+  if (!isWork(device) || isAvDevice(host, device)) return null;
+  const typical = typicalOf(host, device);
+  const wiring = typical?.wiring;
+  if (typical?.kind !== "door" || !wiring) return null;
+  const part = wiring.parts.find((one) => one.kind === "intercom" && !one.byOthers && !one.existing);
+  if (!part) return null;
+  const key = keyNumbers(wiring).get(part.id);
+  const row = key === undefined ? undefined : typical.parts.find((one) => one.key === key);
+  if (row?.byOthers || row?.existing) return null;
+  const product = part.productId ?? "";
+  const maker = row?.maker || product.split(/[ ,]+/)[0] || "";
+  const model = row?.partNumber || (maker && product.startsWith(maker) ? product.slice(maker.length).replace(/^[ ,]+/, "") : product);
+  return { label: part.label || "Door Station", maker, model };
+}
+
+/** The doors whose stations the schedule lists: none unless the schedule already holds an intercom station. */
+function doorStations(host: SetScheduleHost, listed: readonly Device[]): { device: Device; station: { label: string; maker: string; model: string } }[] {
+  if (!listed.some((device) => isIntercom(host, device))) return [];
+  return host.devices.flatMap((device) => {
+    const station = doorStation(host, device);
+    return station ? [{ device, station }] : [];
+  });
+}
+
+/** Every Device the schedule has a row for: its AV and intercom Devices, and the doors whose stations it lists. */
+export function avRowDevices(host: SetScheduleHost): Device[] {
+  const listed = avDevices(host);
+  return [...listed, ...doorStations(host, listed).map((one) => one.device)];
+}
+
+function doorStationRow(host: SetScheduleHost, device: Device, station: { label: string; maker: string; model: string }, own: readonly CableRunRow[]) {
+  // The station's own data run (IC-P2-04, A1 to "SW-IDF SC1 port 16"), not the reader, lock or contact runs of its door.
+  const data = own.filter((run) => {
+    const type = run.code ? cableTypeOf(host, run.code) : undefined;
+    return type ? isEthernet(type) : false;
+  });
+  const to = data.map((run) => run.feed?.to ?? run.to).find(Boolean) ?? "";
+  const port = /^(.+) port (.+)$/.exec(to);
+  const closet = data.map((run) => run.feed?.closet ?? run.closet).find(Boolean) || (homeClosetOf(host, device) ? closetText(homeClosetOf(host, device)!, closetsOf(host)) : "");
+  return {
+    deviceIds: [device.id],
+    cells: [
+      locationOf(device, host), floorLabel(device.buildingFloor), device.name, station.label, closet || to,
+      port ? port[1]! : to, port ? port[2]! : "", [...new Set(data.map((run) => run.code))].join(", "), typicalText(host, device),
+      station.maker, station.model, "", "", data.map((run) => run.tag).filter(Boolean).join(", "), device.patch.ip, "Door station", sheetOf(device),
+    ],
+  };
+}
+
 export function avSchedule(host: SetScheduleHost): SetTable {
   const runs = new Map<string, ReturnType<typeof cableRunsOf>>();
   for (const run of cableRunsOf(host)) runs.set(run.deviceId, [...(runs.get(run.deviceId) ?? []), run]);
+  const listed = avDevices(host);
+  const stations = doorStations(host, listed);
+  const stationOf = new Map(stations.map((one) => [one.device.id, one.station]));
   // Flat, like Schneider's intercom list: floor, then device number.
-  const rows = [...avDevices(host)].sort(byFloorThenTag).map((device) => {
+  const rows = [...listed, ...stations.map((one) => one.device)].sort(byFloorThenTag).map((device) => {
+    const station = stationOf.get(device.id);
+    if (station) return doorStationRow(host, device, station, runs.get(device.id) ?? []);
     const what = whatText(host, device);
     const own = runs.get(device.id) ?? [];
     const home = [...new Set(own.map((run) => run.feed?.to ?? run.to).filter(Boolean))].join(", ");

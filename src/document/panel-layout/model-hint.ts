@@ -25,7 +25,7 @@ export function panelModelHint(build: PanelBuild): string | null {
 
 /** The Model words `plot panel set --model` takes, for its refusal (Manchester Phase 3, ClickUp job 32 gap 1). */
 export const KNOWN_PANEL_MODELS =
-  "AC12, AC41, AC42, AC43 or AC62 (Verkada); LP1501, LP1502, MP1501, MP1502 or MR52 (Mercury, or MC-MP1501 and the like for i-PRO); MonitorCast; AMAG Symmetry; Brivo ACS6100; LENS; or a maker alone (Verkada, Mercury, i-PRO, AMAG, Brivo, LifeSafety FPO) to let Plot pick the boards";
+  "AC12, AC41, AC42, AC43 or AC62 (Verkada); LP1501, LP1502, MP1501, MP1502 or MR52 (Mercury, or MC-MP1501 and the like for i-PRO); MonitorCast; LNL-X3300, LNL-X4420 or LNL-X2220 (Lenel OnGuard); AMAG Symmetry; Brivo ACS6100; LENS; or a maker alone (Verkada, Mercury, Lenel, i-PRO, AMAG, Brivo, LifeSafety FPO) to let Plot pick the boards";
 
 /**
  * True when his Model words name a board or maker Plot knows. "FOO123" was taken and drew a board Plot picked, with

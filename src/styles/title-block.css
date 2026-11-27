@@ -391,6 +391,17 @@
   flex: 0 0 auto;
 }
 
+/* Another firm's name, in the logo's place (print-title-block-parts.ts FIRM_STYLE). */
+.tb-brand .firm {
+  height: 0.68in;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 17.2pt/1.08 var(--font-paper);
+  text-align: center;
+  overflow: hidden;
+}
+
 .tb-brand .contact {
   font: 700 9.5pt/1.14 var(--font-paper);
   text-align: center;

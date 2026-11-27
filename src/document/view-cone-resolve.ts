@@ -1,6 +1,6 @@
 import { BY_OTHERS_CAMERA_BLOCK_ID, deviceField, type Block, type Device } from "./device.ts";
 import { isLayerHidden, LAYER_DORI } from "./layers.ts";
-import { parseHeightIn } from "./systems/clock-heights.ts";
+import { cameraMountIn } from "./systems/clock-heights.ts";
 import { pageScaleOf } from "./scale.ts";
 import type { Sheet } from "./sheet.ts";
 import { findTypical, type Typical } from "./typicals.ts";
@@ -112,11 +112,30 @@ function poleHeightM(document: Doc, device: Device, typical: Typical | null, dra
   if (heightIsRule(typical)) return null;
   const pole = cameraPoleOf(document, device);
   if (pole) {
-    const typedIn = parseHeightIn(deviceField(pole, "mountHeight"));
+    const typedIn = cameraMountIn(deviceField(pole, "mountHeight"));
     return (typedIn !== null && typedIn > 0 ? typedIn : POLE_CAMERA_IN) * 0.0254;
   }
   const unset = drawnM === null || drawnM / 0.0254 < UNSET_WALL_IN;
   return onPoleView(typical) && unset ? POLE_CAMERA_IN * 0.0254 : null;
+}
+
+/**
+ * Where a camera on a building's outside wall sits, inches above grade, when its drawing hangs it lower: 10 ft, the top of
+ * the 8 to 10 ft Verkada gives for an outdoor camera on a wall arm (CP52-E install guide V1.8 p.3; the LPR help page gives
+ * CB53-E and CB63-E the same 8 to 10 ft), so a person on the ground can't reach it at a public site (blind test 5 job 01,
+ * Red Bank round 8 bug 3: R14's drawing put C-1-08 at 8 ft). Rock Center P3, the wall the outdoor mounts are drawn on,
+ * carries the 8 ft wall height cameraTypical gives a view that names none. No EDC page names a wall height (owner's call
+ * in docs/research/rule-evidence-audit.md); a typed Mount Height wins.
+ */
+export const OUTDOOR_WALL_CAMERA_IN = 120;
+const WALL_MOUNTS: ReadonlySet<string> = new Set(["recessedWall", "surfaceWall", "wallArm"]);
+
+/** An outside wall camera's height in meters when its drawing hangs it under OUTDOOR_WALL_CAMERA_IN, else null. */
+function outdoorWallHeightM(typical: Typical | null, drawnM: number | null): number | null {
+  const views = (typical?.wiring?.context as { readonly views?: readonly { readonly mount?: string; readonly exterior?: boolean }[] } | undefined)?.views ?? [];
+  const outsideWall = views.length > 0 && views.every((view) => WALL_MOUNTS.has(view.mount ?? "")) && views.some((view) => view.exterior === true);
+  if (!outsideWall || (drawnM !== null && drawnM / 0.0254 >= OUTDOOR_WALL_CAMERA_IN)) return null;
+  return OUTDOOR_WALL_CAMERA_IN * 0.0254;
 }
 
 /** The Typical a Device follows: the one set on it, else its Block's default. */
@@ -183,14 +202,14 @@ export function cameraOptics(document: Doc, device: Device): CameraOptics {
   const onCamera = camera !== null || document.stencil.blocks.find((item) => item.id === device.blockId)?.categoryId === "cameras";
   const typedLens = typed && onCamera ? lensForModel(typed) : null;
   if (typedLens) {
-    const typedIn = parseHeightIn(deviceField(device, "mountHeight"));
-    return { kind: "lens", product: typed, lens: typedLens, heightM: typedIn !== null && typedIn > 0 ? typedIn * 0.0254 : onPole ?? camera?.heightM ?? null };
+    const typedIn = cameraMountIn(deviceField(device, "mountHeight"));
+    return { kind: "lens", product: typed, lens: typedLens, heightM: typedIn !== null && typedIn > 0 ? typedIn * 0.0254 : onPole ?? outdoorWallHeightM(typical, camera?.heightM ?? null) ?? camera?.heightM ?? null };
   }
   if (!camera) return { kind: "none" };
   const lens = lensForProduct(camera.product);
   // A Mount Height he types wins over the drawing's (UI audit 20), so Reach and the cone use the height the cell prints.
-  const typedIn = parseHeightIn(deviceField(device, "mountHeight"));
-  const heightM = typedIn !== null && typedIn > 0 ? typedIn * 0.0254 : onPole ?? camera.heightM;
+  const typedIn = cameraMountIn(deviceField(device, "mountHeight"));
+  const heightM = typedIn !== null && typedIn > 0 ? typedIn * 0.0254 : onPole ?? outdoorWallHeightM(typical, camera.heightM) ?? camera.heightM;
   return lens ? { kind: "lens", product: camera.product, lens, heightM } : { kind: "noLens", product: camera.product };
 }
 

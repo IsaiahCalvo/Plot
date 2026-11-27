@@ -1436,7 +1436,7 @@ one export (`plot labor`), easy to change or drop.
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
 | A CH63-E on a flat outside wall | The library draws the CH63-E outdoors only on a corner (R14); the large arm alone on a wall exists for the CH53-E (R9) | R14 until the library has a CH63-E wall arm |
-| An outdoor wall camera's height | R14's drawing reads 8 ft; the tester typed 12 ft on Red Bank; no EDC page names a wall height for a park building | The detail's own 8 ft; type Mount Height to change it |
+| An outdoor wall camera's height | R14's drawing reads 8 ft; the tester typed 12 ft on Red Bank; no EDC page names a wall height for a park building | Changed in fixes 86: 10 ft (see below) |
 | Lots a plan does not list | A neighbor's lot (the boat club's 2.02) touches the park; joining every touching lot would cover it | Only listed lots join; the rest are named under `left` to check |
 
 ### Fixes 85 (blind test 5 round 7: South River ES wireless locks)
@@ -1454,3 +1454,279 @@ one export (`plot labor`), easy to change or drop.
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
 | The closet hub supply's part on G01 (round 7 item 3) | G01's Power Supply Board Schedule names the board, AL600ULXB, as Schneider's board schedules do for an AL600ULACM (Columbia SEC-J07: "LPS1-C-01 AL600ULXB", with the ACM8CB on its own row); the BOM, Enclosure Schedule, G02 and H01 name the kit, AL600ULACMCB, and the hub supply has no distribution board row. test/kal612-fixes-82 pins "Altronix AL600ULXB" on that row word for word | Not changed in fixes 85: printing AL600ULACMCB there changes a pinned test, so it waits for the owner's word. Recommended: the kit name on the hub supply row, which has no distribution board row to pair with |
+
+### Fixes 88 (blind test 6 round 1: Galaxy and 550 Madison panels)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Lenel OnGuard boards | **Added: LNL-X3300, LNL-X4420, LNL-X2220, LNL-1320, LNL-1300, LNL-1100, LNL-1200** (Mercury's boards under LenelS2 part numbers). `--model LNL-X4420`, `LNL-X3300` or `Lenel`; a blank Model on a job whose Systems line or notes name Lenel or OnGuard. An X3300 panel takes LNL-1320s and an LNL-1300 for an odd last door | Galaxy SE-006 SEC-H01 to H04 (job 02 p.11 to 14): X3300 on the E8M3 door, eight LNL-1320-S3 on the main plate, an LNL-1300-S3 alone in P01. Package 2 p.17, p.18 (job 03): R1823 and R1411 on an LNL-1300. LenelS2 data sheets for the X4420 (07/2024), 1300 (07/2024), 1200 (Series 3); closet-gear-sources.md section 8 for the X3300 and 1320 |
+| AMAG boards | **Added: M2150-2DBC, AC24/4, OC4/8, DBU** to `panel board --add`; the `panel set` usage names AMAG | 550 Madison wallfield sheets p.22 to 25 (2DBC with AC8/4 or AC24/4, DBU with AC24/4, OC4/8), panel typicals p.47 to 49; AMAG M2150 US datasheet Feb 2026 p.3, p.5 |
+| Boards in one enclosure | **Changed: eight reader boards (16 doors) an enclosure; a controller with no reader port and plug-in modules do not count.** Past that, doors fill another ACP in the same closet, and `job check` says to add one | Galaxy SEC-H01, H02 and Package 2 Types A, C, G: eight LNL-1320 a box; LifeSafety E8M2 sheet p.1-2: eight Mercury slots. Plot filled a Trove2M2 with nine (job 02 gap 6, job 03 gap 3) |
+| A new ACP in a closet that has a controller | **Changed: it joins that closet's controller** (was: the main closet's, over RS-485 between closets) | Galaxy SEC-C01 (job 02 p.8): C1E.TR's P06, P07 and P08 run in C1E.TR; job 02 gap 4 |
+| The head-end closet's ACP | **Changed: placed after another closet's ACP, it leads, and the ACPs Plot made controllers in other closets (blank Model) become its subpanels** | 550 Madison: head end in Security Command Center C-12 (task-full); job 04 bug 1 |
+| Board power past one AL400 | **Changed: one Altronix AL1012ULXPD8 (10 A) where the boards would take three AL400ULPD8; two AL400ULPD8 stay where two carry them (test/bughunt-15)** | 550 Madison p.22 to 25 and p.52: "Altronix, ACP Power Supply, AL1012ULXPD8" beside every panel; edc-standard-parts.md (two AMAG jobs: "AL1012ULXPD8 for the panel"); AL1012ULX series data sheet. Job 02 gap 5: 19 supplies, 38 batteries for 56 doors |
+
+### Owner's calls (fixes 88)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Lock and board power on a Lenel job | Both Galaxy sets use LifeSafety FPO250 and FPO150 in an E8M3, one pair a box (job 02 SEC-H01; job 03 p.16 to 23). Isaiah's ruling (2026-10-02) makes the Altronix AL600ULACM Plot's lock supply, and 550 Madison uses Altronix | Altronix stays the default on Lenel panels too; a Model that names FPO or LifeSafety (`--model "LNL-X3300 FPO"`) gives LifeSafety power |
+| Board power between one and three AL400ULPD8 | 550 Madison buys one AL1012ULXPD8 for every panel, small or full; an earlier ruling (bughunt 15) hangs a second AL400ULPD8 in its own box when one cannot carry six boards and twelve readers | Two AL400ULPD8 up to that point, one AL1012ULXPD8 past it |
+| A panel of 16 doors: two AL600ULACM or one 16-output supply | 550 Madison hangs a Maximal33D (16 outputs) on its 16-door CAB5 panels and an AL600ULACM on 8-door ones; Galaxy one FPO250 with two M8 | Two AL600ULACM (8 outputs each). The Maximal33D has no data in the repo yet |
+
+### Fixes 89 (blind test set 6: door, entry and intercom Typicals on a dry-relay panel)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Lock-only stair door | **Added A46**: A1 with no reader and no L1; the lock's REX, the contact, and L4 on a fail-safe lock supply output that the fire alarm drops. Its lock row reads "12/24 VDC, fail-safe" (Schlage L9000 electrified locks: 12 or 24 VDC, field selectable), as no reader says the door's voltage | 550 Madison SEC-L02 door type A3 (p.56): "No entry allowed", an alarm when the door opens; stair doors 3-01, 4-01, 5-01 (p.55) |
+| Reader-only door | **Added A47**: reader and contact, no lock (L1, L3) | Galaxy package 2 SEC-A02-P2 cable type N "L1, L3" (p.4); 550 Madison F1 (p.62) |
+| Operator door, lock by others | **Added A48**: A1 plus a door operator on D1 from a panel output (NO, C) and each push-to-open button on its own D1 to a panel input | Galaxy cable type P "L1, L2, L3, (2) L4, (3) D1" (p.4, doors 03V12A, 03V12B, 03Z11, p.24); 550 Madison D4 and D5 (p.60) |
+| Pair of doors | **Added B9** (an electrified lock on each leaf, each on its own L4 home run, REX switches spliced on L2) **and B10** (one multipoint lock on the active leaf); both put the two contacts in series on L3 | B9: Galaxy cable type M "L1, L2, L3, (2) L4" (p.4), nine pairs on levels 3 to 5 (p.24 to p.29). B10: 550 Madison SEC-L03 B1 and B2 (p.57) |
+| Maglock door with an operator | **Added B11**: B6's maglock on the lock power supply (motion REX and push button break lock power) plus A48's operator and buttons | 550 Madison SEC-L07 E1 (p.61), doors SC1-10B, SC1-22B, C-13A (p.55) |
+| Elevator floor control on a dry-relay panel | **Added G1**: a reader in the cab on L1 (in the traveling cable, by the elevator contractor) and one E1 per floor from a relay board's NO and C to the elevator interface panel. The relay board (Mercury MR16OUT; Lenel LNL-1200, AMAG M2150-AC8 are the same job) is the panel's, not a G1 part: a Typical's key lists only what its drawing shows (test/outdoor-run-key-extras), so a job buys it with `bom add` until the panel's board list takes it | 550 Madison SEC-L08 G1 (p.62): "Each Floor Button will require one 2 conductor wire from the access control panel to the elevator interface panel"; riser p.17 relay panels. MR16OUT installation manual: 16 Form C relays |
+| Turnstile lane | **Added Typical T1 (the existing turnstile wiring) to the library; `block find <job> turnstile` names it and the Block to make (card reader figure, Doors, prefix TS from its label rule; any door Typical found that way offers the same, not EQ under Other)**. No default Block: test/new-project-defaults pins the default Block list | 550 Madison SEC-T01 to T05: five lanes, a reader each way, lane control on the panel. Madison labels every lane's cables the same (TS-PEDX-IN, TS-PEDX-OUT, FACP, SEC-T04 p.76), which fails `plot check` on five lanes, so the library T1 tags each cable by its own letters under rule TS-xx-yy (TSN, TSX, TSNV, TSXV, TSFA, TSAL) |
+| 2N intercom line | **Added A49** (A41's door with a 2N IP Verso; Relay 1 NO and COM on E1 to a supervised panel input) **and K2** (2N Indoor Touch 2.0 on a desk, patch cord from a one-jack outlet) | Galaxy SEC-K02-P2 (p.31) types K3 and K1, SEC-K01-P2 (p.30) cable "A1, E1". 2N IP Verso installation manual (wiki.2n.com, read 2026-11-26): PoE 802.3af, RELAY1 30 V / 1 A, surface frame 107 x 130 x 28 mm. 2n.com Indoor Touch 2.0: 7 in, PoE 802.3af, 235 x 165 x 40 mm |
+| Library notes name only what the job uses | **Changed: A41's note says "the access control software", not one maker's; B6 and B7 say a 12 VDC auxiliary output (the panel's or the lock power supply's) powers the motion sensor, not a Verkada controller.** B6 and B7 lose their AC42/AC12 words on purpose | Set 6 job 03 gap 6: a Lenel job printed A41's MonitorCast and B6's Verkada words |
+
+### Owner's calls (fixes 89)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Pair of doors: two locks or one multipoint lock | Galaxy type M buys a lock on each leaf, "(2) L4"; 550 Madison B1 and B2 draw one multipoint lock that throws the inactive leaf's bolts | Both ship: B9 two locks, B10 one multipoint lock. Pick by the hardware schedule |
+| The door operator's activate input | 550 Madison D4, D5, E1 and Galaxy type P run it from a panel output on D1; EDC's A37 fires it from the lock power supply's second output | A48 and B11 fire it from a panel output, as both Schneider sets do; A37 stays as EDC drew it |
+| B11 on a pair | 550 Madison E1 draws a single leaf; some maglock operator openings are pairs | B11 is a single leaf; a pair with two maglocks is still to add |
+| A default turnstile Block | A new job ships no turnstile Block; test/new-project-defaults pins the default Block list, so adding one waits for the owner. No pedestal figure exists; 550 Madison tags the lane's readers on the plan | `block find` names the Block to make (card reader figure, tags TS). Recommended: ship it by default, and add a pedestal figure |
+| The relay board on the panel's board list | 550 Madison gap 6: `panel board --add MR16OUT` was refused; the board is the panel builder's | G1 buys it as a Typical part, one per cab. Note for the panel builder: let the panel's board list take MR16OUT (and LNL-1200, M2150-AC8) |
+
+### Fixes 90 (blind test set 6: labor, Plot Nightly)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Elevator cab reader | **Changed: only a reader in the cab takes the elevator rows (V2.1.3 M26, M27) and leaves the door count.** Its Typical draws no lock and no contact, and the Typical or Block says elevator, or its own words name the cab ("Elevator Cab W3"). A Typical shared with pedestals or turnstiles (A13, a hand-built "Elevator Cab or Turnstile Lane") takes the Device's words; a lobby, vestibule, hall, pit or landing door is a door | Set 6 job 02: 4 lobby and vestibule doors (C2L13, C2L34, C2N13A, C2N13B) took 54 h of elevator rows; job 03: CR-3-02 and CR-3-24 (27 h); job 04: 5 vestibule and pit doors beside its 3 real cabs. OWNCS V2.1.3 (set 2 job 09) is the source of the rows |
+| Cameras of other makers | **Added: Axis, Hanwha and generic cameras take the i-PRO Video Surveillance Calculator's CORP PRICE rows** (indoor 1 h, outdoor 2 h, run 2 h, NVR, switch, VMS) under their own calculator, "Video Calculator, other makers" | They record to a recorder or VMS, as i-PRO's do; Verkada's cloud calculator is the other EDC camera tool. Set 6 jobs 02 to 04: 60, 90 and 101 cameras had no hours |
+| Pendant and pole mounts | **Added: their own rows at the outdoor hours** (i-PRO and other makers 2 h; Verkada keeps its outdoor row, 4 h) | EDC's Kuhl calculator (3.9, set 4 job 03) puts its pendant-cap four-sensors on the Outdoor row (C7: 9); Carteret's pole cameras are outdoor rows with a lift (set 3 job 01) |
+| Parking garage cameras | **Changed for labor only: in a job or Building named a garage or parking deck, an outdoor-rated camera outside an enclosed room (office, booth, lobby, cab) is outdoor** | MTA's bid sheet and estimate for Battery Parking Garage list all 96 deck cameras as exterior items; Plot counted 102 of 125 indoor from "drive aisle" and "stair door" |
+| Conduit labor | **Added: new conduit (a conduit route, or a home run with a trade size) by size and feet, at NECA's rigid steel units** (3/4" 0.06 h a foot, 1" 0.07, 1-1/4" 0.08, 1-1/2" 0.09, 2" 0.11); none on a job with the GC's hand-holes or on existing conduit; past 2" under No rate | Champion Fiberglass, "NECA Labor Units" (2022): galvanized rigid steel 6, 7, 8, 9, 11 man-hours a 100 ft. No EDC calculator prices conduit. Battery Parking Garage: 5,455 ft of RGS added 0 h |
+| Lift for cameras up high | **Added: a lift rental when cameras mount 16 ft up or more, or on a pole, at EDC's Copper Calculator tiers** ($600 a day to 10, $950 a week to 50, $1,800 a month to 150, $3,000 two months past that). Verkada keeps `vk.lift` | Trenton McKnight Copper Calculator C22:D22, "How many drops (wallplates) require a lift (hands at 24)" (D93) |
+| VMS set-up | **Changed: one 8 h set-up for each 32 cameras or part** | CORP PRICE C7, one 8 h a job; EDC priced Drinq Linq's 27 cameras at that one 8 h. Battery Parking Garage's 125 cameras now take 32 h |
+| Crew-days | **Added: `manDays` (hours over 8, rounded) and `crewDays` (a crew of two) on `labor show` and the export** | Copper and Fiber calculators C24 and C12, "Approx Man Days" = ROUND(hours / 8, 0); Carteret's "Gridless Install Labor (2 Man 1 Day)" |
+
+### Owner's calls (fixes 90)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Hours a garage camera takes | EDC's CORP PRICE: 2 h an outdoor camera. MTA's union estimate: 2 domes a day for two men (8 man-hours) and 2 360s a day for five (20 man-hours), a lift on every item | EDC's 2 h. Battery Parking Garage reads 78.5 crew-days against MTA's 212, most of the gap union productivity |
+| Conduit hours a foot | NECA rigid steel 3/4": 0.06 h. MTA: 216 ft a day for three men, 0.11 h. EDC's S&S Nyquist line: $15 a foot parts and labor | NECA's units, for every conduit kind until EDC gives its own (no maker unit found for EMT) |
+| When a camera needs a lift | EDC's Copper Calculator: "hands at 24'"; a ladder reaches about 16 ft; MTA puts a lift on every garage camera | 16 ft up or more, or on a pole |
+| VMS set-up on a big job | CORP PRICE: 8 h a job (27 cameras on Drinq Linq). MTA: 20 days for five men (servers, integration, testing, training) | 8 h for each 32 cameras |
+| A pendant camera indoors | EDC's pendant caps all sit on outdoor rows; no EDC job prices an indoor pendant | The outdoor hours |
+
+### Fixes 91 (blind test 6: camera models, mounts, head end)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| The BOM buys the Block's camera | **Changed: a camera Block on another camera's Typical buys the Block's model**; a typed Model wins, and an end-of-sale Block on its replacement's Typical keeps the replacement | Job 01 bug 3: a WV-S8544L Block on R10 and R11 bought the WV-S8543. test/kal612-f91-cameras.test.ts |
+| Axis cameras | **Added: library Typicals N50, N51, N52, N53, N54, P20, Q20, O5** on the closest Schneider details, devices swapped; no Block in a new job (test/device.test.ts pins that list), so `block find` gives the `block add` line by exact model | Job 02 SEC-N01/N02, job 03 camera schedule p32 to p36, job 04 camera schedule p65, job 01 SE-000; Axis datasheets (docs/reference/products/axis.md) |
+| Industrial switch in an outdoor box | **Added: IE-4000 (8 PoE+ ports a switch)**; 16 drops buy two | Job 01 drawings PDF p12 and p13; Cisco c78-733058. Job 01 replay: 17 IE-4000 to 19 (IDF 2 and IDF 3 hold more than 8 cameras) |
+| Genetec licenses | **Added: one GSC-Om-E base and one GSC-Om-E-1C a camera** on a Streamvault or Genetec job; a typed GSC-Om line stands | Job 01 estimate VSS lines 1, 4 and 5 |
+| Indoor camera spots | **Added: `camera coverage` mustSee**, each stair, elevator lobby, ramp, turnstile and way in with no camera, off outlined rooms or a scaled plan's words | Job 01 EDC p2, p5 to p9; job 02 SEC-N01/N02; job 03 p32 to p36; job 04 p65 |
+
+### Owner's calls (fixes 91)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| P3245-LV recessed mount | Axis's datasheet names the TP3201; Schneider's Galaxy core and shell N1 keys a TP3202 for the same camera | TP3201, the maker's own sheet |
+| A camera at every stair | EDC's garage covers each stair (job 01). Schneider's 550 Madison covers stairs on some floors only (job 04 p65: Stair C and D on the 1st, Stair A on the pit level, the stair halls on the 8th); Galaxy's office floors have none (job 03 p32 to p36) | List every stair with no camera, and say "often" in the hint |
+| How many cameras an open garage deck takes | EDC puts 8 360s on each of levels 2 to 6 (job 01 p5 to p9), but the plans have no scale or text to size a deck by | Left open: outline the deck and use `camera coverage --area` |
+
+## Fixes 92 (KAL-612 set 6, Galaxy and garage jobs)
+
+| Rule | Change | Evidence |
+| --- | --- | --- |
+| Conduit inside a building | **Changed: `pathway gc` and `pathway size` size a home run on a floor plan (not a site plan, no hand-hole, not to a pole) as building EMT by NEC Chapter 9 fill on 0.235 in CAT 6, at least 3/4"** | Set 6 job 01: the garage's trunks are 1" and 3/4" RGS inside the building (spec 27 05 33, SE-100 to SE-115), where gc asked for the 2-1/2" direct-burial trunk. Belden 2412 OD; TIA-569 3/4" least |
+| Plenum ask on outdoor runs | **Changed: no plenum warning on a fiber run to an outdoor or pole enclosure** | NEC 300.9: a raceway outdoors above grade is a wet location; job 01's open garage decks |
+| Halves of one floor | **Added: `sheet plan` gives the second half of a floor the first half's scale** | Schneider Package 2 p6 to p9: every half-floor plan prints at 3/64" = 1'-0" |
+| Riser right-hand words | **Changed: a wide closet box no longer eats the room for the words right of it; columns shrink instead** | Set 6 job 03 C01: three closets on level 3, the third one's words ran off the page |
+| Title block firm | **Added: `companyName`; EDC's logo prints only on an EDC set** | Set 6 jobs 03 and 04 gaps: another firm's set carried EDC's mark |
+
+### Owner's calls (fixes 92)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Conduit fill inside a building | EDC job 01 runs up to 8 CAT6 in 1" RGS (over NEC 40% fill); NEC Chapter 9 asks 1-1/4" EMT for 8 | NEC fill (1-1/4" for 8), so the size never fails inspection |
+| Cellar tags | Galaxy's sheets name levels C1 and C2 (tags like 310-B02-C01); Plot prints P1 and P2 | `--floor C2` is taken as P2; tags still print P2 until the owner says cellar letters should print |
+
+## Fixes 94 (KAL-612 set 6 round 2, access control panels)
+
+| Rule | Change | Evidence |
+| --- | --- | --- |
+| Plain door Typicals on an AMAG panel | **Changed: A1, A46 to B11, G1 and T1 on an AMAG panel are one system (no Two systems)** | 550 Madison SEC-J01 to J05 (p. 43 to 47): each M2150 board takes L1 to the card reader, L2 to the REX, L3 to the door contact and E1 to the lock power supply, the plain doors' cables |
+| AMAG contact-only doors | **Changed: they land on AC8/4 inputs (8 each), then AC24/4 inputs (24 each), not door ports.** One AC8/4 rides an 8DBC, 8DC or 2DBC, two a 4DBC or 4DC; an AC24/4 takes a slot, so a CAB3A with two boards becomes a CAB4A | 550 Madison SEC-I01 p. 28: DC-SC2-01, -02, -04 (type C1) on "M2150-AC8/4 Board 1" Inputs 1 to 3; SEC-J01 to J05 "INSTALL (FIRST/SECOND) OPTIONAL I/O MODULE"; SEC-G02 p. 23 "M2150-8DBC, M2150-4DC, (2) M2150-AC8/4"; AMAG US datasheet Feb 2026 p. 5 |
+| A plug-in module in the cabinet count | **Changed: an AC8/4 (or OC4/8) takes no slot** | 550 Madison SEC-G01 p. 22: ACP-SC2-01 is an 8DBC and an AC8/4 in an MN-CAB3A (one slot) |
+| AMAG cabinet by hand | **Added: `panel set --enclosure` takes MN-CAB3A, MN-CAB4A, MN-CAB5**, each with its own supply and transformer | AMAG datasheet p. 6; 550 Madison SEC-G01 to G04 hang all three |
+| A subpanel's make | **Changed: a subpanel enclosure with a blank Model (or a maker word alone) takes its controller's family; under a Lenel controller, LNL-1320s** | Set 6 job 02 bug 2; LNL-1320-S3 data sheet (runs on LenelS2 controllers); Galaxy SEC-H01 to H04 hang only LNL boards |
+| A Lenel panel's enclosure key | **Changed: "Enclosure with LenelS2 Backplate" for the Trove2M2** | Altronix "Trove Mercury/LenelS2 Installation Guide", Rev. TMERC101817: one TM2 backplate for both |
+| Subpanels on the BOM Blocks row | **Changed: the words call them subpanels and name their controller; part and qty stay the first board** (rebuild-gaps-162 pins the part) | Set 6 job 02 bug 4 |
+| A new ACP with a maker word alone | **Changed: it joins its closet's controller as a blank Model does; a controller's name keeps its own.** The board check says to leave the Model blank | Set 6 job 03 bug 3 |
+| Doors in a closet with a subpanel | **Changed: the controller's enclosure fills first; its subpanels take the doors past eight boards, doors named to the controller too** | Set 6 job 02 bug 3 (27 named doors stayed, 11 moved by hand); job 03 bug 3 (the lead kept 6 of 17); Galaxy SEC-H01, H02: eight LNL-1320 a box on one controller |
+
+### Owner's calls (fixes 94)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Lock supplies in a 16-door enclosure | Galaxy (job 02 SEC-G01/G02, job 03 p. 16 to 23): one LifeSafety FPO250 (16 outputs, two M8) and one FPO150 a box. 550 Madison: an Altronix Maximal33D (16 outputs) in its big closets (SEC-G02, G04), an AL600ULACM (8) in small ones. Plot hangs two AL600ULACM (8 outputs each) for 16 locks, which kal612-fixes-88.test.ts pins | Left as is: a 16-output lock supply per enclosure needs the owner's OK to change that test |
+| An AMAG subpanel | M2150 boards each need a database controller in the box (550 Madison: every ACP has its own DBC or DBU) | A Panel field naming another ACP on an AMAG panel says No subpanels and builds its own controller, as before |
+
+### Fixes 86 (blind test 5 round 8: Red Bank Marine Park cameras; set 1 Bellmawr cameras)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| A camera detail's cable code | **Changed on the printed page only: the scene's code word and a drawn detail's home callout follow the one code every work camera on the Typical runs** (mixed codes keep the drawing's) | Round 8 bug 1: O01's corner detail printed A1 and the pole dome A7 while all 8 cameras ran A8; R17 printed A1 though its own cable is A7 (Columbia O2's lifted "A1") |
+| An outside wall detail fed from an outdoor enclosure | **Changed on the printed page only: Rock Center P3's overhead outdoor panel ("Exterior Soffit"), "3/4\" Conduit to above finished ceiling" and "thru J-hooks" go; the run reads "Outdoor CAT6 (A8) in conduit from the enclosure" and a note says it comes underground and up the wall to the junction box; Columbia O2's "To Surge Suppressor At Building Entry" reads "To PoE Network Switch in <enclosure>"** | P3 (SE-011 Rev2 p.97) runs to a ceiling inside; Red Bank bid item 94 runs each pole's data in a buried 2 in. conduit from the cabinet, and C-1-08 homes to the same outdoor box |
+| The surge protector of an outside wall camera | **Changed: the detail's home reads "To Surge Protector in <enclosure>" when the enclosure hangs its Ditek in the box; `gear list` says it goes in this enclosure, between the cable and the switch port** | P3 itself sends its cable "To Ditek Surge Protector in IT Room"; round 8 bugs 1 and 4: SP-7 named no spot and the corner detail drew none |
+| A bare typed Mount Height | **Changed: 60 or less is feet for a camera or a pole ("12" is 12 ft, printed "12 ft"); a bigger bare number and words with a unit read as before** | Round 8 bug 2: "12" printed with no unit and the cone used 12 in. ADA 307.4 keeps a camera's bottom at 80 in or more, and 60 ft is the most Plot takes, so no bare number up to 60 means inches |
+| An outside wall camera's height | **Changed: 10 ft when its outside wall Typical draws it lower; a typed Mount Height wins** | Verkada CP52-E install guide V1.8 p.3: 8 to 10 ft above the ground on a wall arm; Verkada's LPR help page: CB53-E and CB63-E 8 to 10 ft. The top of that range keeps it out of reach at a public site (round 8 bug 3) |
+| A multisensor at a bare "Exterior" | **Changed: on a building's own plan (a Sheet with a Building, not titled as a site plan) it takes the outdoor wall mount (CH53-E R9, R13 on a corner); "pendant" or "pole" in the Location keeps the Block's or pole Typical** | Bellmawr (set 1 job 02): five CH53-E at "Exterior" on the schools' floor plans took R1, the indoor pendant. Its EDC design names no mount |
+| An EDC mount detail at an owner's switch | **Changed: "To PoE Network Switch" reads Schneider's "To PoE Switch (By Others)", in the detail and the Cable Schedule, while every camera on it runs to a closet whose switch is the owner's** | Bellmawr: R1 printed "To PoE Switch (By Others)" and its Cable Schedule rows read "PoE Switch (By Others)"; moved to R9, its five cameras would have lost the words while the district's switches stayed. The rows now read as round 17 did |
+
+### Owner's calls (fixes 86)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| An outside wall camera's height | Verkada: 8 to 10 ft on a wall arm (CP52-E guide, LPR page); the Red Bank tester typed 12 ft; no EDC or Schneider page names one | 10 ft |
+| A lot spot's words (round 8 bug 5) | The spot counts as no new pole; its words say "on a light pole there or a new pole". kal612-fixes-78.test.ts pins those words | Left as is: the test pins the words, so the owner rules first |
+
+
+| The relay board on the panel's board list | 550 Madison gap 6: `panel board --add MR16OUT` was refused; the board is the panel builder's | `bom add` for now (G1's key lists only its drawing). Note for the panel builder: let the panel's board list take MR16OUT (and LNL-1200, M2150-AC8) |
+
+### Fixes 93 (blind test set 6 round 2: labor, Plot Nightly)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Lenel boards in labor | **Changed: LNL-X controllers take the Mercury controller rows, LNL-1320 and LNL-1300 count as sub boards, LNL-1100 and LNL-1200 as I/O boards, and the job takes Mercury set-up and project management** | Set 6 round 2 job 02 gap 4 (LNL-X4420 x2, LNL-1320 x26, LNL-1300 x1 under No rate) and job 03 bug 4 (71 boards). They are Mercury boards under LenelS2 numbers: Altronix Trove Mercury/LenelS2 guide p8 ("LNL-1320 / MR52"), catalog.ts LENEL_* |
+| A closet past the 16-door Trove | **Changed: each enclosure (panel) takes the Trove row its doors fill, a second Trove past 16 doors. Closets inside the tiers keep the old count** | V2.1.3 rows B26 to B29 ("2 Door" to "16 Door Trove"); one enclosure holds 8 reader boards (catalog.ts MERCURY_ENCLOSURE_BOARDS, Galaxy SEC-H01). Job 04's LP1502 with 8 MR52s in IDF 1 and job 02's C1E.TR (host with 7, subpanels of 8 and 4) were under No rate |
+| Conduit trade size words | **Fixed: "3/4", 3/4 in., 1-1/4", 1 1/4", ¾", 21 mm all read right** in labor, the GC count's order, `pathway size`'s resize list and existing conduit fill | Job 01 bug 3: 4,919 ft of 3/4" read as 3 in., no hours. Metric designators: NEC 300.1(C) |
+| Elevator cab on G1 | **Changed: G1's elevator interface panel (by the elevator contractor) is no door part, so a G1 cab takes V2.1.3 M26 and M27 and leaves the door count** | Job 04 bug 6: CR-P1-10 to 12 priced as doors. OWNCS V2.1.3 Labor Calculator L26, L27 (the only elevator rows EDC has) |
+| Turnstile lane on T1 | **Changed: each reader past the first on a turnstile Typical takes the reader rows (C4, C5), as a door's own exit reader does; the lane stays one door** | Job 04 bug 6 (51 readers counted 5 lanes once); 550 Madison SEC-T04 p.76 draws an entry and an exit reader a lane |
+
+### Owner's calls (fixes 93)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| AMAG M2150 labor | No EDC calculator has an AMAG row. AMAG's own boards run 2, 4 or 8 doors (datasheet Feb 2026) | The Mercury Trove row by the doors each enclosure runs, the AC24/4 on the I/O row, the plug-on AC8/4 and OC4/8 inside the controller's hours, and Mercury set-up. A note in the estimate says so |
+| Turnstile lane hours | No EDC calculator, ClickUp task or EDC job prices a turnstile (ClickUp search "turnstile": one camera list only). The turnstile maker installs the pedestals (T1 draws its controller by others) | A door with two readers: door, side and wiring rows once, reader rows twice. No pedestal hours |
+| VMS set-up on a big camera job | Job 01's owner estimate gives VSS 50 crew-days for 98 cameras (MTA union basis). EDC's i-PRO calculator 3.4 has two answers: CORP PRICE C7 "Configure VMS (one a job)" 8 h, which EDC priced Drinq Linq with, and its Labor Calculator N6 and N7, 0.62 h of data work a camera, with N21 24.44 h an NVR, left at 0 on that job | Unchanged: 8 h for each 32 cameras. Owner: say if the Labor Calculator's 0.62 h a camera and 24.44 h an NVR should be added |
+
+### Fixes 95 (blind test 6 round 2: cameras and the head end)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| A camera beside a must-see place's name | **Changed: a camera within 15 ft of the name counts, aimed or not** | 550 Madison (job 04) bug 4: a camera 0.16 in (3 ft) from "ELEV LOBBY" was listed. On 550 Madison's sheets the cameras that serve a stair or lobby stand 2 to 16 ft from its name, while the nearest camera to B09 Stair B, which has none, stands 20 ft off. A stair is about 10 ft by 20 ft (IBC 1011.2 width, 1011.6 landings), so 15 ft from its name stays inside it or at its door. |
+| One place the plan names twice | **Changed: listed once, and dropped when any camera covers it or its Location names it**; names that only say what they are (ELEV. LOBBY) stay one place each | Galaxy (job 02) B03: STAIR H printed twice, listed twice |
+| Words past a match line or the crop | **Changed: only words the Sheet shows count** (inside the plan's crop, on this Sheet's side of each match line) | Galaxy L345 (job 03) B03: VESTIBULE past the match line is a B04 room |
+| Hanwha multisensors, Axis split cameras | **Added: library Typicals Q21, Q22, Q23 (PNM-9080VQ), P21 (PNM-7000VD pendant), R28 (FA1105 on FA54), O6 (F1035-E on F41)**, Schneider's own details with the firm's name taken out of the notes | 550 Madison answer p. 65 (19 PNM-9080VQ, 9 PNM-7000VD, 16 F41, 3 FA54), SEC-O04 to O07 (pages 69 to 72); makers' datasheets in docs/reference/products/axis.md and hanwha-vision.md |
+| Head end | **Added: `--rack 45` (SR45UBMD), KVM8, LCD19, WSSV, IE4010** | Job 01 drawings p11 and p12 (45U cabinet, 48-port IE-4000, KVM); gaps.md round 2 gaps 6 and 7 |
+| Typed Genetec lines | **Changed: a typed add-on keeps Plot's lines; a typed base or camera license stands for its own line only** | Job 01 round 2 bug 2 |
+| A home run to another closet | **Changed: the Devices it names leave the old switch for the new closet's**, and `device set --closet` frees a port left on another closet's switch | Job 01 round 2 bug 1: C-G-03 stayed on SW-IDF 1 (773 ft) after a home run and `device set --closet MDF` |
+
+### Owner's calls (fixes 95)
+
+- The garage's "48-port IE-4000" (job 01 p11, p12): Cisco makes no 48-port IE 4000 or IE 4010. Plot offers the IE-4010-4S24P (24 PoE+, 1RU), so 48 drops take two. An IE 5000 or a Catalyst 9300 48-port is the other reading.
+- O6's home run: Schneider's E1 codes it "Travel Cable (By Others)", which no Cable Types hold. The library draws it as O5 does: A1 to an unkeyed media converter at the elevator panel in the EMR, then the travel cable (by others) to the cab's eBridge100TM. Whether the eBridge100TM ships as a pair, or the EMR end needs a second one bought, is not checked (Altronix's pages were out of reach).
+- R28 buys one FA54 main unit for each FA1105 sensor. 550 Madison buys 3 FA54 for its pinhole sensors; an FA54 takes up to four, so sharing one is the other reading.
+
+## KAL-612 fixes 97 (blind test set 6, round 2)
+
+| Rule | Plot | Evidence |
+| --- | --- | --- |
+| Aiphone door station on a maglock-and-operator door | **Added B12**: B11 plus an Aiphone IX-DA on A1, its door release contact (N/O, COM) on E1 to a supervised panel input, as A41 releases its IX-DV | 550 Madison SEC-L07 E1 (p.61, "Video Intercom Station, See Note 2"), intercom schedule p.53 (IX-DA substation, IX-MV master), AMAG I/O list p.30 ("ic_D-SC1-10B_unlock" on a board input); Aiphone IX-DA/IX-BA spec sheet |
+| A maker with a digit in its name ("2N") | A row's maker and model that spell the drawn product ("2N" + "IP Verso" = "2N IP Verso") are one product, so library A49 passes its own check; `typical swap-part --as` keeps the row's maker when the name opens with it | Galaxy SEC-K02-P2 (p.31) prints "2N, IP Verso" and "2N, Indoor Touch 2.0" with no order code |
+| An issued revision's marks | Not a use: `job purge` lists a Typical, Block or Category that only an issue's marks still name | 550 Madison round 2 bug 7: B1, B2, A5, A6, N1 and Q1 freed after Revision 0 stayed |
+| Site cable from an outdoor enclosure | Only when the run is not drawn as a home run inside a building (the rule `pathway size` sizes as EMT) | Battery garage round 2 bug 5: elevator cameras in an open garage; Red Bank (set 5 job 01) keeps its hint, its run is not drawn |
+
+### Owner's calls (fixes 97)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| IX-DA contact rating | Aiphone's spec sheet says 24 V AC/DC 500 mA, N/O; its IX-DA tech page says form C, 1 A | Owner's call: B12's notes give the lower 0.5 A, the spec sheet's; the station only signals a panel input, so either rating holds |
+
+### KAL-612 fixes 96 (blind test set 6 round 2: by others and cable)
+
+| Rule | Change | Evidence |
+| --- | --- | --- |
+| A Device sent to a closet on the floor's other plan (two half plans, each its own page) | **Added: the Issue warning names the plan the closet is on and the two ways to give the length** (a home run to the plan's edge with `--beyond`, or a typed Cable length). The length stays blank | Galaxy Package 2 job 03 bug 5: CR-5-18 on B06 (Level 5 East) to ACP-5-01 in 5W.TR on B05 (Level 5 West). The pages share no spot; bughunt 17's ruling and test/bughunt-17.test.ts keep the blank until he gives a length |
+| Closet fiber: a home run from each IDF, or a chain | **Added: a `riser show` hint (`fiberChain`)** when three or more closets of one building each run new fiber to the main closet and a chain saves a quarter or more. Nothing changes until he edits the backbones | EDC Battery Parking Garage SE-201.00: 14 IDFs chained by fiber, each to the one below, grade's IDF ADD-2 to the MDF; the bid buys 500 LF of fiber. Plot's home runs ran 8,690 ft; the chain Plot offers runs about 950 ft |
+| CAT6 drop and loop allowance | **Not changed** (10 ft a run) | Battery Parking Garage: 6,000 LF of CAT6 against 5,500 LF of conduit "from cameras to IDFs and MDF", about 5 ft a camera over the conduit, but its 14 IDFs sit two a level. Plot's 113 ft a camera comes from the drawn home runs and the tester's closet spread (1 IDF on level 1, 125 cameras against 98), not the 10 ft slack. One job is too little to cut the slack on every job |
+
+### Owner's calls (fixes 96)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Data cable when the notes put network cable on others | Schneider, Galaxy Package 2 p.4: A1 "See Note 1", "All network cables, including patch cords, are to be provided by others." EDC, Bellmawr (blind 02, V3 pp.1 to 4): "NEW CAT6" at every camera on the owner's PoE switch (By Others) | Bought, with a `job check` hint (`checks.networkCable`) naming `cable edit <job> A1 --by others`. Plot never marks it itself |
+| Network gear by others on a new wall layout (job 02 gap 7) | Schneider SEC-G01-P1 and SEC-G02-P1: plywood, enclosures, trough, EMT and fire alarm tie-in only, no rack or network gear. EDC Avon (rebuild 05: "rack, switch and PDU print by others though the originals name none of them"), Manchester (rebuild 32 gap 17, hidden by hand). Plot draws the by-others rack and its rack elevation | **Built for a typed choice only.** `closet wall <job> <closet> --network others` is now kept as a hand change even though it matches Plot's default, and that closet's wall layout drops the owner's rack, switch, patch panels, cable managers, PDU, UPS and NVR, and its rack page. A closet left on Plot's default draws as before, so the Section G numbering tests stay green. Any box EDC buys (an NVR left to EDC) keeps the rack on the page. `--plot network` puts it back. |
+| An existing rack by others on the BOM (job 01) | `closet wall MDF --network edc --rack existing` lists "Existing Rack (by others)", qty 1, no part | **Not built: blocked by merged tests.** test/kal612-fixes-66.test.ts ("reads Existing Rack (by others) with more than four drops") and test/rebuild-gaps-162.test.ts (gap 163-5) require that row |
+
+## KAL-612 fixes 98 (blind test set 6 round 3: labor, Plot Nightly)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| An intercom master station on a Block of another Category | **Changed: a master station is known by its desk station Block, its PoE master Model, or a Typical that draws a new master station and no door**, and takes the mount (M28), set-up (M29) and CAT 6A run (C34) rows | Galaxy L345 (set 6 job 03) bug 1: Plot's own `block find` hint put the 2N Indoor Touch on Category Other with K2, and it sat under No rate. V2.1.3 M28, M29, C34 as OWNCS's IX-MV7-W (set 2 job 09) |
+| Cable another trade pulls | **Changed: a run whose Cable Type (or composite) is marked by others takes no pull hours**; the camera, door or station install stays | Galaxy L345 bug 2: A1 and A9 by others (Schneider p.4 note 1, "All network cables ... are to be provided by others") still priced 90 camera runs (180 h) and 7 controller runs. EDC's calculators count runs EDC pulls: i-PRO Labor Calculator B8 "How many CAT6 cable runs do we need for these cameras?", CORP PRICE C5 "Indoor Cabling Run" |
+| AMAG OC4/8 output board | **Changed: the I/O board row, 2 h** (fixes 93 kept it inside the controller's hours) | 550 Madison (job 04) bug 5: one OC4/8 a G1 cab for the floor relays, no hours. EDC priced OWNCS's elevator MR16OUT on V2.1.3 C31 (B31 = 1). The AC8/4 Plot plugs on for contacts stays inside the controller's hours |
+| KVM switch, rack LCD console, VMS workstation | **Added: `ipro.headend`, 2 h a box** (CORP PRICE C6, the NVR's rack and mount row) | Battery Parking Garage (job 01) bug 3: KVM8, LCD19, WSSV took no hours. No EDC calculator names them; C6 is CORP PRICE's one head-end box row |
+| "Parking" in a Location | **Changed for labor: a parking word alone leaves a camera on an indoor Typical indoor**; "parking lot" and the other weather words still read outdoor, and a parking structure's outdoor-rated cameras keep the garage rule | 550 Madison bug 5: Axis M3045-V domes on N1 in "Valet Parking C-11" priced outdoor. The Camera Schedule's In/Out still reads the word as weather (see the owner's calls) |
+
+### Owner's calls (fixes 98)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Hours for a KVM, console or workstation | No EDC calculator has a row. i-PRO Labor Calculator B19 "Number of Monitors" gives 1 h set-up and 8.63 h cabling a wall monitor; CORP PRICE C6 "NVR – Rack & Mount" 2 h | 2 h a box at C6. Owner: say if a workstation should take the monitor row instead |
+| A lift for every garage camera (job 01) | MTA's union estimate puts a lift on every item and prices 2 domes a crew-day. EDC's Copper Calculator rents a lift by the drops "hands at 24'"; no EDC calculator or job found prices a lift a camera | Unchanged: a lift for cameras 16 ft up or more or on a pole, at the Copper Calculator tiers; 2 h an outdoor camera (fixes 90) |
+| The Camera Schedule's In/Out for "Valet Parking C-11" | Its In/Out reads "parking" as weather (Harrington Park gap 6); Battery Parking Garage's open decks print Outdoor by that word on N1 domes | Left as it is: only labor's test changed, so the schedule on open garage decks keeps printing Outdoor |
+
+### KAL-612 fixes 99 (blind test set 6 round 3: panels)
+
+| Rule | Change | Evidence |
+| --- | --- | --- |
+| Which subpanel in a closet takes the doors past the controller's enclosure | **Changed: the subpanels fill one at a time, in tag order, each to whole two-reader boards** (was the one nearest each door, so two side by side split 15 and 7 and each bought an LNL-1300) | Galaxy SE-006 SEC-J03 (PDF p.17): 310-P07-B01 and 310-P08-B01 hold eight LNL-1320-S3 each, 310-P06-B01 four, and the whole set one LNL-1300-S3 (on 310-P01-B01, SEC-H03 p.14). Blind test 6 job 02 round 3 bug 2 |
+| `device set --closet` on a door named to the old closet's panel | **Added: the door moves to the panel in the new closet that has a free port, and its Panel field is written; with none, it stays and the reply says how** | Job 02 round 3 bug 1: CR-P2-17 sent to C1W.TR stayed on ACP-P1-02 in C1E.TR, with its reader cable homed west. Plot itself wrote the Panel field when the subpanel took the closet's area |
+| A "No port" finding's suggested panel | **Changed: a panel in the doors' own closet first; a Mercury subpanel (or blank Model) counts the boards it can still add; the board he hid is named** | Job 04 round 3 bug 2: round 2's `panel board --hide` left 8 doors on no port, and the finding named ACP-1-02 on the ground floor while ACP-P1-02 in the same closet C-12 held none |
+| E1's board words on another make's panel | **Changed as printed: library E1 names the input boards its contacts land on** (AMAG M2150-AC8/4 or AC24/4, LenelS2 LNL-1100-S3, i-PRO MC-MR16IN-S3); on AMAG the resistor words become the maker's own | 550 Madison SEC-J pages land contacts on M2150-AC8/4 and AC24/4 inputs; AMAG M2150 US datasheet Feb 2026 p.8 gives 2, 3 or 4 state supervision and no resistor values |
+| AMAG "No subpanels" fix | **Changed: on a blank Model the fix says to type the Model too** (`--model AMAG --controller none`); clearing the field alone gave it Plot's pick, a Mercury LP1502 | Job 04 round 3 rough edge 3 |
+| Floor relays for G1 cabs on AMAG | **Added: one AMAG M2150-ELEV elevator controller for up to four cabs in a closet**, bought under Head End and listed by `panel show` | AMAG "Symmetry multiNODE 2150 Elevator Controller" data sheet ((c) 2022): one, two or four cabs (64, 32 or 16 floors), one Form C relay per secured floor, on the cab or in the machine room. 550 Madison: ACP-ELEV-05-01 and ACP-ELEV-38-01 "M2150-ELEV, Relay Boards 1 & 2", ACP-ELEV-38-02 "M2150-ELEV-EXT" |
+| The subpanel BOM row's part number (LNL-1320-S3) | **Not changed: blocked by a merged test.** test/kal612-fixes-94.test.ts finds the row by Part Number "LNL-1320-S3". The part number is LenelS2's right order code for the Series 3 dual reader board (LNL-1320-S3 data sheet); the row's words say it is a subpanel enclosure | Job 02 round 3 bug 3 |
+
+### Owner's calls (fixes 99)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Mercury and Lenel G1 relay boards | The G1 detail says one relay a floor on the panel's relay board (MR16OUT, LNL-1200); Plot adds none by itself on Mercury, only by `panel board --add` or `bom add` | Not built here: no Mercury job in the evidence counts the boards. AMAG gets M2150-ELEV (above) |
+| How many floors a cab serves | 550 Madison G1: ELV-W3 8 conductors (4 floors), ELV-C1 16, ELV-F1 32 (16 floors); Plot has no floor count per cab | 16 floors a cab, so four cabs to one M2150-ELEV |
+
+## KAL-612 fixes 100 (blind test set 6, round 3: cameras and cable)
+
+| Rule | Plot | Evidence |
+| --- | --- | --- |
+| A backbone between floors whose plans line up | **Changed: across the floor plus the rise** when the two plans stack, or are pages of one size scaled within a tenth of each other (each scaled by its own measured length). Plans that do not line up keep the rise alone (bughunt 17, Trenton job 172) | Battery Parking Garage (set 6 job 01, round 3 bug 1): levels 3 and 4, both snapped to 1" = 40'-0", measured 7% apart, so IDF 7 (level 3 east) to IDF 8 (level 4 west), about 200 ft apart, printed 44 ft; it now prints 314 ft |
+| The fiber chain's links | **Changed: each closet links to the nearest closet already on the chain** (a tree, not one path), by measured legs first; a rise-only guess only when nothing measured reaches a closet. `riser show` gives `links` | EDC SE-201.00: two IDFs a level, each chained to the one below, grade's IDF ADD-2 to the MDF, 500 LF for 14 IDFs. Round 3 job 01's chain zigzagged (IDF 6 to IDF 8 to IDF 7); now the west and east columns each run up, with one leg across |
+| A camera covering a must-see place | **Changed: a camera whose view Plot knows counts when its view takes in the name, or when it hangs within 2 ft of it** (VERY_NEAR_FT). A camera with no known lens keeps the 15 ft rule. A camera within 15 ft whose view misses gives the `device aim` line | Galaxy (job 03) round 2: four lobby cameras aimed away stood 2.4 to 4.8 ft from "LOBBY"; Plot's prompt to turn them was right, and fixes 95's 15 ft rule dropped it. 550 Madison (job 04) B10 hangs stair cameras on the name (0.0 and 0.1 ft), B04's lobby camera 1.6 ft off. 2 ft: an egress stair of two 44 in. flights (IBC 1011.2) is about 8 ft across, so a camera within 2 ft of its middle stands inside it |
+| A camera moved to another Typical | **Changed: takes the Typical's camera**; a typed Model of another camera is cleared and the reply says so; a `--model` in the same command stands | 550 Madison round 3 gap 4: C-1-04 moved to R28 (FA1105 on FA54) kept "Axis M3045-V" |
+| Hand-holes and trench at a pole on a roof or parking deck | **Changed: none.** `pathway gc` asks hand-holes only for poles on grade; a deck pole's camera cable adds the climb only, not 2 x 2 ft of trench and the 10 ft hand-hole loop | Battery Parking Garage SE-115 (EDC p10): "Cameras to be mounted to existing light poles, conduit for cabling to be interconnected"; the pole-mount dome detail (p14) runs 3/4" flexible Sealtight to the camera; no hand-hole in the set |
+| CAT6 a camera (job 01: 113 ft against 61) | **Not changed** (10 ft slack a run) | Measured on round 3's plan: the drawn home runs average 101 ft a camera, square across to the camera's own closet 88 ft, straight 70 ft. Each camera runs to its nearest IDF; the excess is the drawn trunks (each zigzags through every camera on it, about 13 ft a camera over square) and the layout (125 cameras against 98; spots 70 ft from their IDF in a straight line). EDC's 6,000 LF of CAT6 against 5,500 LF of conduit is about 5 ft a camera over the conduit; Plot's 10 ft slack is BICSI's 3 m. The roof pole fix above takes 14 ft off each of 4 roof cameras |
+
+### Owner's calls (fixes 100)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Lobby cameras near a generic name ("ELEV. LOBBY") whose view misses it | 550 Madison B07: cameras whose Location says Mid-Rise and Hi-Rise Elevator Lobby stand 11 and 13 ft from the name, facing straight away. Galaxy round 2: the same case was a camera aimed the wrong way | Listed, with the `device aim` line and "if it is that place's camera"; 550 Madison B01 to B03 "STAIR D" (a Stair B door camera 6.5 to 9.5 ft off, facing away) are listed the same way |
+| A backbone between plans that do not line up | Job 01 bug 1 asks the length be called unknown; bughunt 17 and Trenton keep the rise alone on the Cable Schedule | The Cable Schedule keeps the rise alone (BB-03 IDF 3 to IDF 1 still prints 44 ft); only the fiber chain treats the leg as unknown |
+
+### KAL-612 fixes 101 (blind test set 6, round 3)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Commands printed in hints | **Changed: a job, closet or room name with a space or a shell sign goes in double quotes** (network cable hint, gear recorder note, gateway closet hints). A plain name stays bare | Job 03 bug 3: `plot cable edit Galaxy L345 A1 --by others` failed when pasted |
+| A typed reader model on a Typical whose reader row names no maker | **Changed: "HID Signo 40" buys Manufacturer HID, Part Number Signo 40; "Signo 20" alone reads HID too** | Job 02 bug 4 (56 doors printed TBD). HID Signo Reader Install Guide PLT-03704 Rev. A.4 (component-primer.md) |
+| Title of a wall page with no rack | **Changed only for closets typed `--network others`: "Wall Layouts"**. A rack-less page on Plot's default keeps "Wall Layouts and Rack Elevations" | Galaxy SE-006 Package 1, SEC-G01-P1 and SEC-G02-P1 "Security Wallfield Layouts", no rack. Merged tests pin the old title on other rack-less pages (test/wall-fields.test.ts "opens with the Enclosure Schedule on G01...", test/shared-schedule-sheets.test.ts, test/recipes-reconcile.test.ts): owner's call |
+| Intercom Schedule rows | **Changed: a door whose own Typical draws a door station (B12 IX-DA, A41 IX-DV) gets a row, "Door station", with its data run's closet, switch port, cable tag and model**, once the schedule holds an intercom station | 550 Madison submittal p.53 (SEC-K01): 4 masters (IX-MV) and 4 substations (IX-DA) at doors D-SC1-10B, Valet C-11, D-01A-07A, D-01-05C |
+| Patch panels and cable managers in a closet on the owner's network (job 04 bug 6) | **Not changed: they follow the cable, not the closet** (coordinator's ruling, 2026-11-26, settles the split). Bought while the contractor pulls the CAT6; none once every data cable homed there is by others, as Plot already did. A new test pins it | Off: Schneider 550 Madison p.27 and Galaxy SEC-G01/G02, where network cable is by others (Galaxy Package 2 p.4 Note 1). On: set 1 Bellmawr, owner's network but EDC's new CAT6 (its replay keeps 10 patch panels and 12 cable managers). On job 04 the task says "we run CAT6 to their patch panels", so its panels stay until A1 is marked by others |

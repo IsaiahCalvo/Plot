@@ -335,7 +335,7 @@ import { installSettingsWindow, openSettings } from "./shell/settings-window.ts"
 
 type JobsRootResponse = { jobsRoot: string };
 type JobsResponse = { jobFolders: string[] };
-type PlotsResponse = { plots: LandingPlot[] };
+type PlotsResponse = { plots: LandingPlot[]; canDelete?: boolean };
 type FileDialog = "create" | "open" | null;
 type PlotResponse = { document: PlotDocument; path: string; revision?: string };
 type ErrorResponse = { error: string };
@@ -352,6 +352,7 @@ type AppState = {
   liveViewId: string | null;
   jobFolders: string[];
   plots: LandingPlot[];
+  canDeletePlots: boolean;
   fileDialog: FileDialog;
   status: string;
   statusKind: "ok" | "error";
@@ -398,6 +399,7 @@ const state: AppState = {
   liveViewId: null,
   jobFolders: [],
   plots: [],
+  canDeletePlots: false,
   fileDialog: null,
   status: "",
   statusKind: "ok",
@@ -1097,6 +1099,44 @@ function bindOpenRows(root: ParentNode): void {
       }
     });
   });
+  root.querySelectorAll<HTMLButtonElement>("[data-delete-plot]").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const filePath = button.dataset.deletePlot;
+      const name = button.dataset.deletePlotName || filePath || "this job";
+      if (!filePath || state.busy) return;
+      if (typeof window.confirm === "function" && !window.confirm(`Delete "${name}" from this browser? This cannot be undone.`)) {
+        return;
+      }
+      void deleteStoredPlot(filePath, name);
+    });
+  });
+}
+
+async function deleteStoredPlot(filePath: string, name: string): Promise<void> {
+  if (state.busy) return;
+  state.busy = true;
+  render();
+  try {
+    await api<{ deleted: string }>("/api/plots/delete", {
+      method: "POST",
+      body: JSON.stringify({ path: filePath }),
+    });
+    if (state.openPath === filePath) {
+      state.document = null;
+      state.openPath = null;
+      state.selectedSheetId = null;
+      state.selectedDeviceId = null;
+      state.fileDialog = null;
+    }
+    await refreshAllPlots({ quiet: true });
+    setStatus(`Deleted ${name}`);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't delete that job", "error");
+  } finally {
+    state.busy = false;
+    render();
+  }
 }
 
 /** Search and the sort pick redraw the rows only, so the field keeps the cursor. */
@@ -1104,7 +1144,7 @@ function bindLandingTools(): void {
   const results = document.querySelector<HTMLElement>("[data-landing-results]");
   if (!results) return;
   const redraw = (): void => {
-    results.innerHTML = renderLandingResultsHtml(state.plots, landingView, landingRows());
+    results.innerHTML = renderLandingResultsHtml(state.plots, landingView, landingRows(), state.canDeletePlots);
     bindOpenRows(results);
     bindShareButtons(results);
   };
@@ -2540,7 +2580,7 @@ function appHtml(): string {
         fileHtml,
         toast,
       })
-    : renderLandingDeskHtml({ toast, plots: state.plots, ...landingView, account: landingAccount() });
+    : renderLandingDeskHtml({ toast, plots: state.plots, ...landingView, canDelete: state.canDeletePlots, account: landingAccount() });
   const createDialog =
     state.fileDialog === "create"
       ? renderCreateProjectDialogHtml({
@@ -2563,6 +2603,7 @@ function appHtml(): string {
           openPath: state.openPath,
           busy: state.busy,
           sort: landingView.sort,
+          canDelete: state.canDeletePlots,
         })
       : "";
   const deleteDialog = deleteDialogHtmlNow();
@@ -2814,7 +2855,24 @@ function bind(): void {
     });
   }
   if (projectName instanceof HTMLInputElement) {
+    let keepAutoSelection = false;
+    projectName.addEventListener("focus", () => {
+      if (nameFollowsFolder && projectName.value !== "") {
+        projectName.select();
+        keepAutoSelection = true;
+      }
+    });
+    projectName.addEventListener("mouseup", (event) => {
+      if (keepAutoSelection) {
+        event.preventDefault();
+        keepAutoSelection = false;
+      }
+    });
+    projectName.addEventListener("blur", () => {
+      keepAutoSelection = false;
+    });
     projectName.addEventListener("input", () => {
+      keepAutoSelection = false;
       state.projectName = projectName.value;
       state.nameError = "";
       nameFollowsFolder = projectName.value === "";
@@ -6552,7 +6610,7 @@ function moveTag(deviceId: string, dxIn: number, dyIn: number): void {
     setStatus(error instanceof Error ? error.message : "Plot can't move that tag", "error");
   }
   render();
-  saveSoon("Saved");
+  saveSoon("Moved tag only — device stayed at its spot");
 }
 
 /** Save where a Shape turns about (Visio's pin), in one undo step. Null puts it back in the middle. */
@@ -8260,6 +8318,7 @@ async function refreshAllPlots(input?: { quiet?: boolean }): Promise<void> {
     const listed = await api<PlotsResponse>("/api/plots");
     if (ask !== plotsAsked) return;
     state.plots = listed.plots;
+    state.canDeletePlots = Boolean(listed.canDelete);
     // Shared jobs saved since Survey's list last heard of them go now (KAL-580).
     void sendShared();
     if (!input?.quiet) {

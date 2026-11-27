@@ -20,7 +20,9 @@ export type GearKind =
   // A cellular booster's amplifier on the plywood (gear-model/booster-heads.ts).
   | "booster"
   // A door's security relay in the closet (gear-model/relay-boxes.ts).
-  | "relay";
+  | "relay"
+  // A head end's KVM switch, its rack LCD console and a video client workstation (KAL-612 set 6 fixes 95).
+  | "kvm" | "console" | "workstation";
 
 export type Equipment = {
   readonly id: string;
@@ -104,6 +106,11 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   RACK18F: { id: "RACK18F", kind: "rack", label: "Floor Rack, 18U, on Wheels", maker: "Tripp Lite", description: "SmartRack 18U Mid-Depth Half-Height Rack Enclosure Cabinet, on Casters", partNumber: "SR18UB", size: { h: 35.6, w: 23.62, d: 33.5 }, units: 18 },
   RACK25F: { id: "RACK25F", kind: "rack", label: "Floor Cabinet, 25U", maker: "Tripp Lite", description: "SmartRack 25U Standard-Depth Rack Enclosure Cabinet", partNumber: "SR25UB", size: { h: 47.75, w: 23.62, d: 43.12 }, units: 25 },
   RACK42F: { id: "RACK42F", kind: "rack", label: "Floor Cabinet, 42U", maker: "Tripp Lite", description: "SmartRack 42U Standard-Depth Rack Enclosure Cabinet", partNumber: "SR42UB", size: { h: 78.5, w: 23.62, d: 43.12 }, units: 42 },
+  // The 45U cabinet the MTA garage's MDF takes: "EIA standard equipment cabinet ... 19"W x 36"D x 45 rack units ... lockable
+  // louvered rear" (blind test set 6 job 01, drawings PDF p12 note 5; estimate item 8 line 9, 19"W x 36"D x 85"H, 45 racks).
+  // Tripp Lite SR45UBMD SmartRack Mid-Depth: 45U, 90.3 H x 23.63 W x 36 D in, perforated locking front door, split
+  // locking rear doors, 3000 lb (Tripp Lite SR45UBMD data sheet, read 2026-11-26).
+  RACK45C: { id: "RACK45C", kind: "rack", label: "Floor Cabinet, 45U", maker: "Tripp Lite", description: "SmartRack 45U Mid-Depth Rack Enclosure Cabinet, 36 in Deep", partNumber: "SR45UBMD", size: { h: 90.3, w: 23.63, d: 36 }, units: 45 },
   RACK45: { id: "RACK45", kind: "rack", label: "Two-Post Rack", maker: "Panduit", description: "Two-Post Rack 45RU, 19\" EIA", partNumber: "R2P", size: { h: 84, w: 20.3, d: 3 }, units: 45 },
   PP6: rackItem("PP6", "patchPanel", "Patch Panel, 24P, CAT6", "Panduit", "Mini-Com Patch Panel 24-Port with CAT6 Jacks", "CPP24FMWBLY + CJ688TGBL", 1, { art: "vendor:panduit/CPP24FMWBLY:front" }),
   // The 48-port panel Gamers Choice (hub job 76 gap 5) bought: Leviton 69586-U48, "Cat 6 Flat Patch Panel, 48-Port, 2RU,
@@ -236,11 +243,38 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // list, up to four 12 V/12 Ah batteries. Plot picks it when an outdoor enclosure's boards don't fit a WP3 (enclosure-fit.ts).
   WP5: { id: "WP5", kind: "outdoorEnclosure", label: "NEMA 4", maker: "Altronix", description: "NEMA 4/IP 66 Rated Power Supply/Battery Outdoor Enclosure, 19.31\"H x 17.32\"W x 9.58\"D", partNumber: "ALT-WP5", size: { h: 19.31, w: 17.32, d: 9.58 } },
   PDU8S: rackItem("PDU8S", "pdu", "PDU", "APC", "Switched Rack PDU 1U, 120V 15A, (8) 5-15R", "AP7900B", 1),
+  // Cisco's industrial DIN-rail switch, for an outdoor or garage enclosure: the MTA garage bid's riser names "Cisco IE-4000"
+  // for its MDF cabinet and IDF details (blind test set 6 job 01, drawings PDF p12 and p13). Cisco IE 4000 data sheet (c78-733058, read
+  // 2026-11-26): IE-4000-8GT8GP4G-E, 8 GE copper, 8 GE PoE/PoE+ with a 240 W budget, 4 GE combo uplinks; DIN rail;
+  // 155.4 x 155.4 x 129.2 mm; 40 W itself; 9.6 to 60 VDC in, from a Cisco DIN-rail AC supply (PWR-IE240W-PCAC-L or
+  // PWR-IE480W-PCAC-L). Amps are its 280 W at 120 VAC. Cisco has announced its end of sale; the IE3300 and IE3400 follow it.
+  IE4000: { id: "IE4000", kind: "networkSwitch", label: "PoE Switch, 8P", maker: "Cisco", description: "Industrial Ethernet 4000, 8 GE + 8 GE PoE+ (240 W), 4 GE Combo Uplinks, DIN Rail", partNumber: "IE-4000-8GT8GP4G-E", size: { h: 6.12, w: 6.12, d: 5.09 }, amps: 2.3 },
+  // Genetec's rack recorder, for a Genetec Security Center job: the MTA garage estimate buys a Streamvault directory server and
+  // an archive server (job 01, Internal Estimate, VSS lines 4 and 5: "SV-4011EX-R4-D240-210"). Streamvault SV-4000E
+  // data sheet: SV-4020E(X)-R4, 1U, 17.1 W x 29.83 D x 1.68 H in, 300 cameras at 465 Mbps, dual 550 W supplies
+  // (4.6 A at 120 VAC); drives and size per Genetec's quote.
+  NVRSV: rackItem("NVRSV", "nvr", "Streamvault", "Genetec", "Streamvault SV-4000 Rack Server, 1U, up to 300 cameras (drives per Genetec quote)", "SV-4020EX-R4", 1, { size: { h: 1.68, w: 17.1, d: 29.83 }, amps: 4.6, drops: 1 }),
+  // The MDF's 48-port PoE switch "Cisco IE-4000" (job 01, drawings PDF p12 note 3; estimate item 8 line 12 "48 Port PoE
+  // Network Switch"). Cisco makes no 48-port IE 4000: its rack model, the IE 4010, tops out at 24 PoE+ ports, so 48 drops
+  // take two (owner's call, rule-evidence-audit.md). Cisco IE 4010 data sheet (c78-737279, read 2026-11-26):
+  // IE-4010-4S24P, 24 GE PoE/PoE+, 4 GE SFP uplinks, 1RU, 385 W PoE on two 250 W supplies (PWR-RGD-AC-DC-250, 3.3 A each
+  // at 100 to 240 VAC), 1.75 x 17.5 x 15.18 in.
+  IE4010: rackItem("IE4010", "networkSwitch", "PoE Switch, 24P", "Cisco", "Industrial Ethernet 4010, 24 GE PoE+ (385 W), 4 GE SFP Uplinks, 1RU", "IE-4010-4S24P", 1, { size: { h: 1.75, w: 17.5, d: 15.18 }, amps: 6.6 }),
+  // The MDF's "8-port KVM switch" and "19" EIA 1RU slide-out LCD monitor with keyboard" (job 01, drawings PDF p12 note 3;
+  // estimate item 8 lines 13 and 14). Tripp Lite B022-U08 NetDirector 8-port 1U KVM, 100 to 240 VAC adapter, 7.67 W
+  // (its size is not published; Plot draws 1U). Tripp Lite B021-000-19 1U console, 19 in LCD with keyboard and touchpad,
+  // 1.71 x 17.69 x 28.44 in, 1.2 A at 120 V (Tripp Lite data sheets, read 2026-11-26).
+  KVM8: rackItem("KVM8", "kvm", "KVM Switch, 8P", "Tripp Lite", "NetDirector 8-Port 1U Rack-Mount KVM Switch", "B022-U08", 1, { amps: 0.1 }),
+  LCD19: rackItem("LCD19", "console", "LCD Console", "Tripp Lite", "1U Rack-Mount Console, 19 in LCD, Keyboard and Touchpad", "B021-000-19", 1, { size: { h: 1.71, w: 17.69, d: 28.44 }, amps: 1.2 }),
+  // The video client the MTA garage puts in the manager's office (job 01, drawings PDF p2 and p3: "Workstation & VMS
+  // Client"). Genetec Streamvault SVW-300E T1 tower: Security Center installed, up to 8 monitors, 6.1 W x 13.8 H x 10.8 D in,
+  // 260 W supply (Streamvault SVW-300E data sheet). Configuration per Genetec's quote.
+  WSSV: { id: "WSSV", kind: "workstation", label: "Workstation", maker: "Genetec", description: "Streamvault SVW-300E Security Workstation, Tower (configuration per Genetec quote)", partNumber: "SVW-300E", size: { h: 13.8, w: 6.1, d: 10.8 }, amps: 2.2, drops: 1 },
   FE2U: rackItem("FE2U", "fiberEnclosure", "Fiber Enclosure", "Belden", "FiberExpress ECX 2RU Fiber Enclosure", "ECX-02U", 2),
 };
 
 /** Kinds Plot fills from the job: he can add another of these from the catalog (gear overrides). Panels and controllers come from ACPs on the plan. */
-const ADDABLE_KINDS: ReadonlySet<GearKind> = new Set<GearKind>(["fiberEnclosure", "patchPanel", "networkSwitch", "cableManager", "pdu", "ups", "nvr", "gateway", "alarmPanel", "lockPower"]);
+const ADDABLE_KINDS: ReadonlySet<GearKind> = new Set<GearKind>(["fiberEnclosure", "patchPanel", "networkSwitch", "cableManager", "pdu", "ups", "nvr", "gateway", "alarmPanel", "lockPower", "kvm", "console", "workstation"]);
 
 /**
  * The analog paging backup set (`closet backup`): its boxes are added by hand too, though Plot fills no box of their
@@ -326,7 +360,7 @@ export const RACKS = [GEAR.RACK12!, GEAR.RACK18!, GEAR.RACK40!, GEAR.RACK45!];
  * The rack he picks for a closet: Plot sizes it (12U, else 18U), a set size, the existing rack, by others, or none:
  * a small closet whose switch hangs on the wall or sits on a shelf, with no rack, cable manager or PDU (job 63 gap 3).
  */
-export type RackChoice = "auto" | "3" | "4" | "6" | "6e" | "10" | "12" | "18" | "18f" | "25" | "42" | "existing" | "none";
+export type RackChoice = "auto" | "3" | "4" | "6" | "6e" | "10" | "12" | "18" | "18f" | "25" | "42" | "45" | "existing" | "none";
 
 /** Who makes a closet's switches: HPE Aruba (EDC's default) or Cisco Meraki. */
 export type SwitchMaker = "aruba" | "meraki" | "eagleeye";
@@ -355,7 +389,7 @@ export function switchFor(maker: SwitchMaker | undefined, drops: number): Equipm
  * The rack each sized choice buys. "6" is saved jobs' small pick, the 8U EWR-8-17SD (KAL-627: Middle Atlantic makes no 6U
  * closed rack); "6e" is a true 6U, Echogear's EGAV-PRE6U600D; "10" the 10U EWR-10-17SD.
  */
-export const RACK_BY_CHOICE: Readonly<Record<SizedRack, Equipment>> = { "3": GEAR.RACK3!, "4": GEAR.RACK4!, "6": GEAR.RACK6!, "6e": GEAR.RACK6E!, "10": GEAR.RACK10!, "12": GEAR.RACK12!, "18": GEAR.RACK18!, "18f": GEAR.RACK18F!, "25": GEAR.RACK25F!, "42": GEAR.RACK42F! };
+export const RACK_BY_CHOICE: Readonly<Record<SizedRack, Equipment>> = { "3": GEAR.RACK3!, "4": GEAR.RACK4!, "6": GEAR.RACK6!, "6e": GEAR.RACK6E!, "10": GEAR.RACK10!, "12": GEAR.RACK12!, "18": GEAR.RACK18!, "18f": GEAR.RACK18F!, "25": GEAR.RACK25F!, "42": GEAR.RACK42F!, "45": GEAR.RACK45C! };
 export type SizedRack = Exclude<RackChoice, "auto" | "existing" | "none">;
 
 /** The rack choice a typed part number buys ("EWR-10-17SD", "MA-EWR-10-17SD", "EGAV-PRE6U600D"), or null. */
@@ -366,10 +400,10 @@ export function rackChoiceOfModel(text: string): SizedRack | null {
 }
 
 /** Racks that stand on the floor, not hung on the plywood. */
-export const FLOOR_RACKS: ReadonlySet<string> = new Set(["RACK45", "RACK18F", "RACK25F", "RACK42F"]);
+export const FLOOR_RACKS: ReadonlySet<string> = new Set(["RACK45", "RACK18F", "RACK25F", "RACK42F", "RACK45C"]);
 
 /** Rack gear: it takes rack units and snaps to a rack's U rows on a wall you draw yourself (BUILD-PLAN slice 18). */
-export const RACK_GEAR_KINDS: ReadonlySet<GearKind> = new Set<GearKind>(["patchPanel", "networkSwitch", "cableManager", "fiberEnclosure", "pdu", "ups", "nvr"]);
+export const RACK_GEAR_KINDS: ReadonlySet<GearKind> = new Set<GearKind>(["patchPanel", "networkSwitch", "cableManager", "fiberEnclosure", "pdu", "ups", "nvr", "kvm", "console"]);
 
 /**
  * The plywood and the trough, which a wall you draw yourself places like any

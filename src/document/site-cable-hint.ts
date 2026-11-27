@@ -3,6 +3,8 @@ import { homeClosetOf } from "./links/index.ts";
 import { EXTENDED_REACH_MAX_RUN_FT, isEthernet, isIndoorEthernet, isOutdoorEthernet, isOutdoorExtendedReach } from "./max-run.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
 import { cableTypeOf, type SetScheduleHost } from "./set-schedules/table.ts";
+import { allSheets } from "./sheet.ts";
+import { insideRunOf } from "./site-work.ts";
 
 /**
  * One site cable, not two (blind test 2 round 5, job 06 gap 4). On Hillsdale EDC runs one direct-burial cable to every
@@ -31,6 +33,21 @@ function homesOutdoors(host: Host, deviceId: string): boolean {
 }
 
 /**
+ * Devices whose home run is drawn inside a building: a home run on a building plan with no hand-hole and no pole
+ * (site-work.ts insideRunOf, the rule `pathway size` sizes as EMT). Their cable never goes underground, whatever
+ * enclosure it leaves. Battery garage (blind test set 6, job 01 bug 5): the elevator cameras C-G-30 and C-G-31 home to an
+ * outdoor enclosure in an open garage on drawn indoor home runs, and the hint told them to run direct-burial cable.
+ */
+function onIndoorRuns(host: SetScheduleHost): Set<string> {
+  const doc = host as unknown as Parameters<typeof insideRunOf>[0] & Parameters<typeof allSheets>[0];
+  if (!Array.isArray((doc as { sections?: unknown }).sections)) return new Set();
+  return new Set(allSheets(doc).flatMap((sheet) => {
+    const inside = insideRunOf(doc, sheet);
+    return (sheet.pathways ?? []).flatMap((pathway) => (inside(pathway) ? pathway.deviceIds : []));
+  }));
+}
+
+/**
  * Outdoor CAT 6 and extended-reach CAT 6 runs on one job whose separate boxes cost more than one cable's, or indoor CAT 6
  * runs that leave an outdoor enclosure beside the site's cable, else null.
  */
@@ -38,6 +55,7 @@ export function siteCableMix(host: SetScheduleHost): SiteCableMix | null {
   const outdoor = new Map<string, { feet: number; tags: Set<string>; longest: number }>();
   const farther = new Map<string, number>();
   const indoor = { codes: new Set<string>(), feet: 0, tags: new Set<string>() };
+  let inBuilding: Set<string> | null = null;
   for (const row of cableRunsOf(host)) {
     if (row.existing || row.byOthers || row.feet === null || row.feet <= 0) continue;
     const type = cableTypeOf(host, row.code);
@@ -49,7 +67,7 @@ export function siteCableMix(host: SetScheduleHost): SiteCableMix | null {
       one.tags.add(row.device);
       one.longest = Math.max(one.longest, row.feet);
       outdoor.set(type.code, one);
-    } else if (isIndoorEthernet(type) && homesOutdoors(host as Host, row.deviceId)) {
+    } else if (isIndoorEthernet(type) && homesOutdoors(host as Host, row.deviceId) && !(inBuilding ??= onIndoorRuns(host)).has(row.deviceId)) {
       indoor.codes.add(type.code);
       indoor.feet += row.feet;
       indoor.tags.add(row.device);

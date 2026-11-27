@@ -50,8 +50,20 @@ export function printedScalesIn(text: string): number[] {
     const feet = Number(match[1]);
     if (feet > 1) add(1 / (feet * 12), match.index ?? 0);
   }
+  // A metric set's ratio ("SCALE: 1:250", or a usual metric ratio alone), only when no feet-and-inches scale shows.
+  if (counts.size === 0) {
+    for (const match of flat.matchAll(METRIC)) {
+      const n = Number(match[2]);
+      if (match[1] || METRIC_USUAL.has(n)) add(1 / n, match.index ?? 0);
+    }
+  }
   return [...counts.values()].sort((a, b) => b.n - a.n || a.first - b.first).map((item) => item.value);
 }
+
+/** "1:250", with "Scale" before it or not; a ratio of 1:20 to 1:5000. */
+const METRIC = /(\bscale\s*:?\s*)?\b1\s?:\s?(\d{2,4})\b(?![:\d])/gi;
+/** The ratios metric plans are drawn at (ISO 5455): a bare one counts only from this list. */
+const METRIC_USUAL = new Set([20, 25, 50, 75, 100, 125, 200, 250, 500, 1000]);
 
 /** The scale printed on the architect's page, in its own words (physical inches, not the canvas). */
 export function printedScaleLabel(paperInPerWorldIn: number): string {

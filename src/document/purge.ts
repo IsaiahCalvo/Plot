@@ -65,9 +65,18 @@ export function namesId(text: string, id: string): boolean {
   return new RegExp(`(?<![A-Za-z0-9_-])${escapeRe(id)}(?![A-Za-z0-9_-])`).test(text);
 }
 
+/**
+ * An issued revision's snapshot of the set (each Device's spot, Block and Typical; each Typical's look) is a record of
+ * what was sent, not a use: it only tells the next revision what to cloud. 550 Madison (blind test set 6, job 04 bug 7)
+ * moved every Device off B1, B2, A5, A6, N1 and Q1 after Revision 0, and job purge said "Nothing to clean up" because
+ * Revision 0's marks still named them.
+ */
+const ISSUE_SNAPSHOTS = ["deviceMarks", "typicalMarks", "planMarks", "setMark"];
+
 /** The job as text with the `drop` keys left out, and the Template swapped for `stencil` when given. */
 function jobText(doc: PlotDocument, drop: readonly string[], stencil?: object): string {
-  return JSON.stringify({ ...omit(doc, drop), ...(stencil ? { stencil } : {}) });
+  const issues = drop.includes("issues") ? undefined : doc.issues?.map((issue) => omit(issue, ISSUE_SNAPSHOTS));
+  return JSON.stringify({ ...omit(doc, drop), ...(issues ? { issues } : {}), ...(stencil ? { stencil } : {}) });
 }
 
 function unusedBlocks(doc: PlotDocument): PurgeItem[] {

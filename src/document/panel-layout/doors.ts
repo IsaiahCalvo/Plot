@@ -67,6 +67,8 @@ export interface JobPanel {
   readonly controller?: { readonly id: string; readonly tag: string; readonly room: string };
   /** A blank Model on a job that names MonitorCast (jobNamesMonitorCast): Mercury doors make it an i-PRO panel. */
   readonly monitorCast?: true;
+  /** Its Mercury boards go by their LenelS2 part numbers (LNL-X3300, LNL-1320): its Model or the job names Lenel (lenelPanel). */
+  readonly lenel?: true;
 }
 
 /** The family Plot picks for a panel with a blank Model: its doors', with Mercury read as MonitorCast on a MonitorCast job. */
@@ -82,7 +84,7 @@ export function familyOfModel(model: string): PanelFamily | null {
   if (/I-?PRO|MONITORCAST|\bMC-/.test(m)) return "ipro";
   if (/AMAG|M2150|SYMMETRY/.test(m)) return "amag";
   if (/BRIVO|\bACS[\s-]?6\d{3}\b/.test(m)) return "brivo";
-  if (/LP\s?15|MP[\s-]?15|MR\s?5|MERCURY|ALTRONIX|LENEL|LIFE\s?SAFETY|\bFPO/.test(m)) return "mercury";
+  if (/LP\s?15|MP[\s-]?15|MR\s?5|MERCURY|ALTRONIX|LENEL|\bLNL-?|ON\s?GUARD|LIFE\s?SAFETY|\bFPO/.test(m)) return "mercury";
   return null;
 }
 
@@ -101,10 +103,30 @@ export function jobNamesMonitorCast(host: Pick<PanelHost, "sections">, models: r
   return [...words, ...models].some((text) => /\bmonitor\s?cast\b/i.test(text));
 }
 
+/** Words that name LenelS2 OnGuard: "Lenel", "LenelS2", "OnGuard", an LNL- part. */
+const LENEL_WORDS = /\blenel|\bon\s?guard\b|\bLNL-?[X\d]/i;
+
+/**
+ * The job runs LenelS2 OnGuard: the Systems line or a General Note names it (blind test 6 job 02 gap 3: "The Systems
+ * field and notes say Lenel OnGuard and nothing changes"). A panel with a blank Model, or a maker word alone, then
+ * takes Lenel's boards; one whose Model names a Mercury board (LP1502) keeps it.
+ */
+export function jobNamesLenel(host: Pick<PanelHost, "sections">): boolean {
+  const words = host.sections.flatMap((section) => section.sheets.flatMap((sheet) => [sheet.titleBlock?.systemsDescription ?? "", ...(sheet.notes?.notes ?? []).map((note) => note.text)]));
+  return words.some((text) => LENEL_WORDS.test(text));
+}
+
+/** The panel's boards are Lenel's: its Model names Lenel, or it names no board and the job is a Lenel job. */
+export function lenelPanel(model: string, lenelJob: boolean): boolean {
+  if (LENEL_WORDS.test(model)) return true;
+  return lenelJob && (!model.trim() || /^\s*(mercury|altronix|life\s?safety( power)?|lsp|fpo)\s*$/i.test(model));
+}
+
 export function jobPanels(host: PanelHost): JobPanel[] {
   const zones = zoneRoomsOf(host as unknown as Parameters<typeof zoneRoomsOf>[0]);
   const acps = host.devices.filter((device) => isPanelDevice(host.stencil, device));
   const monitorCast = jobNamesMonitorCast(host, acps.map((device) => deviceField(device, "model")));
+  const lenelJob = jobNamesLenel(host);
   const panels: JobPanel[] = acps
     .map((device) => {
       const model = deviceField(device, "model").trim();
@@ -113,7 +135,8 @@ export function jobPanels(host: PanelHost): JobPanel[] {
       const own = familyOfModel(model);
       // A blank Model on a MonitorCast job, or one naming Mercury boards by their bare part (LP1502), is i-PRO's.
       const family = monitorCast && own === "mercury" && /^\s*(MERCURY\s+)?[LM]P[\s-]?15\d\d\s*$/i.test(model) ? "ipro" : own;
-      return { device, tag: device.name, model, family, ...(monitorCast && family === null ? { monitorCast: true as const } : {}), room: closet ?? (deviceField(device, "location").trim() || zones[device.id] || "") };
+      const lenel = family !== "ipro" && family !== "verkada" && family !== "amag" && family !== "brivo" && family !== "lens" && lenelPanel(model, lenelJob);
+      return { device, tag: device.name, model, family, ...(monitorCast && family === null ? { monitorCast: true as const } : {}), ...(lenel ? { lenel: true as const } : {}), room: closet ?? (deviceField(device, "location").trim() || zones[device.id] || "") };
     })
     .sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }));
   // An ACP whose Panel field names another ACP hangs that panel's subpanels in its own enclosure. One step
@@ -124,7 +147,16 @@ export function jobPanels(host: PanelHost): JobPanel[] {
   };
   return panels.map((panel) => {
     const head = named(panel);
-    return head && !named(head) ? { ...panel, controller: { id: head.device.id, tag: head.tag, room: head.room } } : panel;
+    if (!head || named(head)) return panel;
+    const controller = { id: head.device.id, tag: head.tag, room: head.room };
+    // A subpanel enclosure's boards run on its controller, so they are its controller's make: a blank Model (or a
+    // maker word alone) under an LNL-X4420 takes LNL-1320s, not Mercury MR52s (blind test 6 job 02 bug 2: the
+    // subpanels drew MR52s until a sheet note named Lenel). LenelS2 sells the LNL-1320 to run on its own controllers
+    // (LNL-1320-S3 data sheet); a Model that names other boards keeps them.
+    const follows = !panel.family || (head.lenel && lenelPanel(panel.model, true));
+    if (!follows) return { ...panel, controller };
+    const { monitorCast: _cast, lenel: _lenel, ...own } = panel;
+    return { ...own, family: head.family ?? panel.family, ...(head.monitorCast && !head.family ? { monitorCast: true as const } : {}), ...(head.lenel ? { lenel: true as const } : {}), controller };
   });
 }
 
@@ -308,15 +340,28 @@ export function namedPanel(text: string, door: Device, panels: readonly JobPanel
   return hits.find((item) => buildingOf(item.device).toLowerCase() === home) ?? hits[0];
 }
 
-export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel[], buildingOf: (device: Device) => string = () => "", splits: SplitManTrap[] = [], closetOf: (device: Device) => string | null = () => null, locksOf: (gateway: JobDoor) => number = () => 0): Map<string, JobPanel> {
+/**
+ * A panel of boards fills one enclosure at a time (catalog.ts MERCURY_ENCLOSURE_BOARDS): `isBoard` says which panels
+ * are Mercury enclosures, `weight` what a door takes of one (a reader door 1, a monitor point or a chained gateway an
+ * eighth), `doors` how many reader doors one enclosure holds.
+ */
+export interface BoardRoom {
+  readonly isBoard: (panel: JobPanel) => boolean;
+  readonly weight: (door: JobDoor) => number;
+  readonly doors: number;
+}
+
+export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel[], buildingOf: (device: Device) => string = () => "", splits: SplitManTrap[] = [], closetOf: (device: Device) => string | null = () => null, locksOf: (gateway: JobDoor) => number = () => 0, boardRoom: BoardRoom | null = null): Map<string, JobPanel> {
   const out = new Map<string, JobPanel>();
   const access = panels.filter((panel) => panel.family !== "lens");
   const used = new Map<JobPanel, number>();
+  const filled = new Map<JobPanel, number>();
   // Verkada runs a controller with wireless locks in wireless mode: it takes no wired door (KAL-710, gap 1).
   const gatewaysOn = new Map<JobPanel, JobDoor[]>();
   const wiredOn = new Set<JobPanel>();
   const take = (panel: JobPanel, door?: JobDoor) => {
     used.set(panel, (used.get(panel) ?? 0) + 1);
+    if (door && boardRoom) filled.set(panel, (filled.get(panel) ?? 0) + boardRoom.weight(door));
     if (door?.gateway) gatewaysOn.set(panel, [...(gatewaysOn.get(panel) ?? []), door]);
     else if (door) wiredOn.add(panel);
   };
@@ -325,10 +370,30 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
     const landed = door.landedOnId ? panels.find((item) => item.device.id === door.landedOnId) : undefined;
     return landed ?? namedPanel(door.panelText, door.lead, panels, buildingOf);
   };
-  // Doors he landed or named take their ports first.
+  /** A Mercury enclosure with no room left for this door (blind test 6 job 02 gap 6: one Trove took nine boards). */
+  const boardFull = (panel: JobPanel, door: JobDoor): boolean => !!boardRoom && boardRoom.isBoard(panel) && (filled.get(panel) ?? 0) + boardRoom.weight(door) > boardRoom.doors + 1e-9;
+  // A subpanel enclosure in its controller's own closet: the controller's enclosure fills first, then its subpanels
+  // take the doors past its eight boards (blind test 6 job 02 bug 3 and job 03 bug 3: a new ACP beside the full one took
+  // the doors nearest it, so the lead kept 6 of 17, and doors named to the full one never moved).
+  const groupOf = (item: JobPanel) => closetOf(item.device) ?? (item.room || item.device.id);
+  const sameCloset = (sub: JobPanel, head: JobPanel) => sub.controller?.id === head.device.id && groupOf(sub) === groupOf(head) && isWork(sub.device) === isWork(head.device);
+  const headOf = (panel: JobPanel): JobPanel | undefined => (panel.controller ? access.find((item) => sameCloset(panel, item)) : undefined);
+  // The subpanels fill one at a time, in tag order, each to whole boards before the next: by nearness, two enclosures
+  // side by side split 15 and 7 and each bought a single-reader LNL-1300 where 16 and 6 need none (blind test 6 job 02
+  // round 3 bug 2; Schneider's Galaxy SEC-H01 to H04 hang one LNL-1300 in all).
+  const subOf = (door: JobDoor, head: JobPanel): JobPanel | undefined =>
+    access
+      .filter((item) => sameCloset(item, head) && boardRoom!.isBoard(item) && !boardFull(item, door) && free(item))
+      .sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }))[0];
+  // Doors he landed or named take their ports first. One named to a full enclosure whose controller runs a subpanel
+  // enclosure in the same closet goes on that subpanel: it still runs on the controller its Panel field names.
+  const rerouted = new Map<string, JobPanel>();
   for (const door of doors) {
     const fixed = fixedOf(door);
-    if (fixed && !isIntercomDoor(door)) take(fixed, door);
+    if (!fixed || isIntercomDoor(door)) continue;
+    const sub = boardRoom && !door.landedOnId && boardRoom.isBoard(fixed) && boardFull(fixed, door) ? subOf(door, fixed) : undefined;
+    if (sub) rerouted.set(door.id, sub);
+    take(sub ?? fixed, door);
   }
   const nearOf = (door: JobDoor) => [...access].sort((a, b) => distance(door.lead, a.device) - distance(door.lead, b.device));
   /** The panel Plot would pick with every port free: on the plan by distance, else by building and floor. */
@@ -345,6 +410,16 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
     const home = buildingOf(door.lead).toLowerCase();
     const here = access.filter((item) => buildingOf(item.device).toLowerCase() === home);
     return onPlan ?? nearestFloorPanel(here.length > 0 ? here : access, door.floor);
+  };
+  /**
+   * The door on a full enclosure goes to another enclosure in the same closet that has room, the nearest first; with
+   * none, it stays, and the panel check says to add one.
+   */
+  const closetPeer = (door: JobDoor, panel: JobPanel): JobPanel | undefined => {
+    const group = (item: JobPanel) => closetOf(item.device) ?? (item.room || item.device.id);
+    return access
+      .filter((item) => item !== panel && group(item) === group(panel) && isWork(item.device) === isWork(panel.device) && boardRoom!.isBoard(item) && !boardFull(item, door))
+      .sort((a, b) => distance(door.lead, a.device) - distance(door.lead, b.device) || a.tag.localeCompare(b.tag, undefined, { numeric: true }))[0];
   };
   /** The next panel with room for n doors: the natural one, on the plan by distance, else in the same closet room on any floor. */
   const roomy = (door: JobDoor, panel: JobPanel, n: number): JobPanel | undefined =>
@@ -415,7 +490,7 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
   for (const door of [...turns.filter((one) => one.gateway), ...turns.filter((one) => !one.gateway)]) {
     if (out.has(door.id)) continue;
     const named = door.panelText.toLowerCase();
-    let panel = fixedOf(door);
+    let panel = rerouted.get(door.id) ?? fixedOf(door);
     const ownDoor = door.exitOf ? out.get(door.exitOf) : undefined;
     if (!panel && !named && ownDoor && free(ownDoor)) {
       take(ownDoor, door);
@@ -443,8 +518,15 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
       if (panel && !isWork(door.lead) && isWork(panel.device)) continue;
       if (panel && !isIntercomDoor(door)) {
         const verkada = verkadaPick(door, panel);
+        const head = boardRoom && boardRoom.isBoard(panel) ? headOf(panel) : undefined;
+        // The controller's own subpanels in its closet, filled in turn (subOf), before any other enclosure there.
+        const lead = head ?? (boardRoom && boardRoom.isBoard(panel) ? panel : undefined);
+        const turn = lead && (head || boardFull(panel, door)) ? subOf(door, lead) : undefined;
         if (verkada) panel = verkada;
+        else if (head && boardRoom!.isBoard(head) && free(head) && !boardFull(head, door)) panel = head;
+        else if (turn) panel = turn;
         else if (!free(panel)) panel = roomy(door, panel, 1) ?? panel;
+        else if (boardFull(panel, door)) panel = closetPeer(door, panel) ?? panel;
         take(panel, door);
       }
     }

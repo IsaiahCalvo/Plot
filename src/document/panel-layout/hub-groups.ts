@@ -1,6 +1,6 @@
 import type { Device } from "../device.ts";
 import type { Sheet } from "../sheet.ts";
-import { busRouteOrder, spotInches, spotTreeOrder, type Point } from "./bus-route.ts";
+import { busRouteWalk, spotInches, spotTreeWalk, type Point } from "./bus-route.ts";
 import type { JobDoor } from "./doors.ts";
 
 /**
@@ -35,13 +35,45 @@ export function hubGroupsByPlace(panel: Device, doors: readonly JobDoor[], sheet
   const root = spotOf(panel, sheetId)!;
   const placed = doors.flatMap((door) => { const at = spotOf(door.lead, sheetId); return at ? [{ item: door, at }] : []; });
   if (placed.length === 0) return null;
-  const walked = busRouteOrder(panel, doors, sheets) ?? spotTreeOrder(root, placed);
-  const order = [...walked.filter((door) => placed.some((one) => one.item === door)), ...doors.filter((door) => !walked.includes(door) && placed.some((one) => one.item === door))];
-  const off = doors.filter((door) => !order.includes(door));
   const spots = new Map<string, Point>([["#panel", root], ...placed.map((one) => [one.item.id, one.at] as const)]);
   const inches = spotInches(sheet, spots);
+  // The walk that finishes the near branch first, and the one that takes the far branch first: a hub on the corridor
+  // before a fork groups with the hubs past it on the far side too (South River ES round 8: GW-2-06 with the west wing).
+  const tries = [false, true].flatMap((deep) => {
+    const walk = busRouteWalk(panel, doors, sheets, deep) ?? spotTreeWalk(root, placed, deep);
+    const cut = cutWalk(walk, placed.map((one) => one.item), inches, size, count, leg, limit);
+    return cut ? [{ ...cut, deep }] : [];
+  });
+  // In reach first, then one side a chain, then the least cable; the near-branch-first walk on a tie, as before.
+  const total = (one: (typeof tries)[number]) => Math.round(one.chains.reduce((sum, ft) => sum + ft, 0) * 1000);
+  const rank = (one: (typeof tries)[number]) => [one.inReach ? 0 : 1, one.sided ? 0 : 1, total(one), one.deep ? 1 : 0];
+  const best = tries.sort((a, b) => { const [x, y] = [rank(a), rank(b)]; return x.reduce((d, v, i) => d || v - y[i]!, 0); })[0];
+  if (!best) return null;
+  const { groups, chains } = { groups: best.groups.map((group) => [...group]), chains: [...best.chains] };
+  const off = doors.filter((door) => !placed.some((one) => one.item === door));
+  // Hubs on another plan cannot be placed by distance: they ride with the last group that has room, else their own.
+  for (const door of off) {
+    const room = groups.find((group) => group.length < size);
+    if (room) room.push(door);
+    else { groups.push([door]); chains.push(0); }
+  }
+  return { groups, chains };
+}
+
+type Cut = { readonly groups: readonly (readonly JobDoor[])[]; readonly chains: readonly number[]; readonly inReach: boolean; readonly sided: boolean };
+
+/**
+ * The walk's hubs cut into contiguous runs of at most `size`, `count` runs at least: in reach (`limit`) and one side of
+ * the head a chain when it can be, then the least cable; with nothing in reach, the longest chain as short as it can be.
+ */
+function cutWalk(walk: { readonly order: readonly JobDoor[]; readonly branch: ReadonlyMap<JobDoor, number> }, placed: readonly JobDoor[], inches: (a: string, b: string) => number, size: number, count: number | undefined, leg: (inches: number) => number, limit: number | undefined): Cut | null {
+  const order = [...walk.order.filter((door) => placed.includes(door)), ...placed.filter((door) => !walk.order.includes(door))];
   const n = order.length;
   const k = Math.min(n, Math.max(count ?? 0, Math.ceil(n / size)));
+  // A chain with hubs on two sides of the head runs back past it (bus-route.ts busRouteWalk): no such chain while a cut
+  // without one exists (blind test 5 job 02 round 8: GW-2-09, 10, 11 east of the MDF and GW-2-06 west on one AC12).
+  const side = order.map((door) => walk.branch.get(door) ?? -1);
+  const oneSide = (from: number, to: number): boolean => new Set(side.slice(from, to).filter((arm) => arm >= 0)).size <= 1;
   const memo = new Map<string, number>();
   const chainOf = (from: number, to: number): number => {
     const key = `${from}|${to}`;
@@ -52,7 +84,7 @@ export function hubGroupsByPlace(panel: Device, doors: readonly JobDoor[], sheet
     return total;
   };
   /** Contiguous cuts into k groups of at most `size`, by `score` folded with `join`; cut[g][i] where the last group starts. */
-  const solve = (join: (sofar: number, chain: number) => number, cap = Number.POSITIVE_INFINITY) => {
+  const solve = (join: (sofar: number, chain: number) => number, cap = Number.POSITIVE_INFINITY, sided = false) => {
     const best = Array.from({ length: k + 1 }, () => new Array<number>(n + 1).fill(Number.POSITIVE_INFINITY));
     const cut = Array.from({ length: k + 1 }, () => new Array<number>(n + 1).fill(-1));
     best[0]![0] = 0;
@@ -60,7 +92,7 @@ export function hubGroupsByPlace(panel: Device, doors: readonly JobDoor[], sheet
       for (let i = 1; i <= n; i += 1) {
         for (let j = Math.max(0, i - size); j < i; j += 1) {
           const chain = chainOf(j, i);
-          if (!Number.isFinite(best[g - 1]![j]!) || chain > cap + 1e-9) continue;
+          if (!Number.isFinite(best[g - 1]![j]!) || chain > cap + 1e-9 || (sided && !oneSide(j, i))) continue;
           const score = join(best[g - 1]![j]!, chain);
           if (score < best[g]![i]! - 1e-9) { best[g]![i] = score; cut[g]![i] = j; }
         }
@@ -69,12 +101,13 @@ export function hubGroupsByPlace(panel: Device, doors: readonly JobDoor[], sheet
     return Number.isFinite(best[k]![n]!) ? { score: best[k]![n]!, cut } : null;
   };
   const sum = (sofar: number, chain: number) => sofar + chain;
-  let cuts = limit !== undefined ? solve(sum, limit) : null;
-  if (!cuts) {
-    const longest = solve(Math.max);
-    if (!longest) return null;
-    cuts = solve(sum, longest.score);
-  }
+  const shortest = (sided: boolean) => {
+    const longest = solve(Math.max, Number.POSITIVE_INFINITY, sided);
+    return longest ? solve(sum, longest.score, sided) : null;
+  };
+  const sidedInReach = limit !== undefined ? solve(sum, limit, true) : null;
+  const inReach = sidedInReach ?? (limit !== undefined ? solve(sum, limit) : null);
+  const cuts = inReach ?? shortest(false);
   if (!cuts) return null;
   const groups: JobDoor[][] = [];
   const chains: number[] = [];
@@ -84,13 +117,9 @@ export function hubGroupsByPlace(panel: Device, doors: readonly JobDoor[], sheet
     chains.unshift(chainOf(j, i));
     i = j;
   }
-  // Hubs on another plan cannot be placed by distance: they ride with the last group that has room, else their own.
-  for (const door of off) {
-    const room = groups.find((group) => group.length < size);
-    if (room) room.push(door);
-    else { groups.push([door]); chains.push(0); }
-  }
-  return { groups, chains };
+  let at = 0;
+  const sided = groups.every((group) => { const ok = oneSide(at, at + group.length); at += group.length; return ok; });
+  return { groups, chains, inReach: inReach !== null && (limit === undefined || chains.every((ft) => ft <= limit + 1e-9)), sided };
 }
 
 /**

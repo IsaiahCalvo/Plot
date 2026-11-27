@@ -177,6 +177,20 @@ export const squareAcross = (a: Point, b: Point, sheet: Sheet): number => square
 
 /** Real feet from one closet to another: the backbone length he typed, else measured on a plan that shows both, else stacked floors; null when nothing measures it. */
 export function backboneFeet(host: Host, from: Closet, to: Closet): number | null {
+  return closetLegFeet(host, from, to, false);
+}
+
+/**
+ * As backboneFeet, but null where the run across the floor is unknown: closets on two floors whose plans do not line up
+ * (KAL-612 fixes 100, blind test set 6 job 01 bug 1). There backboneFeet counts the rise alone, 0 ft across, so IDF 7 at
+ * the east end of level 3 and IDF 8 at the west end of level 4, about 200 ft apart, measured 14 ft and the fiber chain
+ * hopped between them. A chain picks its links by this, never by a guess.
+ */
+export function backboneFeetKnown(host: Host, from: Closet, to: Closet): number | null {
+  return closetLegFeet(host, from, to, true);
+}
+
+function closetLegFeet(host: Host, from: Closet, to: Closet, known: boolean): number | null {
   if (from.id === to.id) return 0;
   // The length he typed on the backbone between them wins: he measured it (bughunt 17).
   const typed = closetPlanOf(host as never).backbones.find((item) => item.lengthFt && ((item.fromClosetId === from.id && item.toClosetId === to.id) || (item.fromClosetId === to.id && item.toClosetId === from.id)));
@@ -192,8 +206,10 @@ export function backboneFeet(host: Host, from: Closet, to: Closet): number | nul
     }
   }
   const sameBuilding = (from.building ?? "").trim().toLowerCase() === (to.building ?? "").trim().toLowerCase();
-  if (sameBuilding && from.buildingFloor !== to.buildingFloor) return stackedFeet(host, from, to) + floorsApart(from.buildingFloor, to.buildingFloor, jobFloors(host)) * FLOOR_TO_FLOOR_FT;
-  return null;
+  if (!sameBuilding || from.buildingFloor === to.buildingFloor) return null;
+  const across = stackedFeet(host, from, to);
+  if (across === null && known) return null;
+  return (across ?? 0) + floorsApart(from.buildingFloor, to.buildingFloor, jobFloors(host)) * FLOOR_TO_FLOOR_FT;
 }
 
 /** How close, in real feet, a drawn route's end must come to a closet's spot to start or end there. */
@@ -231,10 +247,12 @@ export function backboneRoute(host: Host, from: Closet, to: Closet): { feet: num
 /**
  * The run across the floor between two closets on stacked plans of one building: a set's floor plans line up on their
  * pages (Hoboken A1.11 and A1.12, Stair #1 within 3 ft; Trenton's two Visio pages), so the lower closet runs across its
- * floor to under the upper one, then rises. Only when the plans stack (one scale, placed alike); else 0, the rise alone, as
- * before (Trenton McKnight, job 172 gap 8: the MDF on B01 and both IDFs on B02 measured 24 ft each).
+ * floor to under the upper one, then rises. Only when the plans stack (one scale, placed alike), or when they are pages of
+ * one size drawn at near one scale, each scaled by its own measured length (pageMap; blind test set 6 job 01: levels 3
+ * and 4, both snapped to 1" = 40'-0", measured 7% apart). Else null: the caller counts the rise alone, as before
+ * (Trenton McKnight, job 172 gap 8: the MDF on B01 and both IDFs on B02 measured 24 ft each).
  */
-function stackedFeet(host: Host, from: Closet, to: Closet): number {
+function stackedFeet(host: Host, from: Closet, to: Closet): number | null {
   const sheets = host.sections.flatMap((section) => section.sheets);
   for (const one of sheets) {
     const scale = planScaleOf(one);
@@ -247,7 +265,19 @@ function stackedFeet(host: Host, from: Closet, to: Closet): number {
       if (map && b) return square(a, map(b), one) / scale / 12;
     }
   }
-  return 0;
+  for (const one of sheets) {
+    const scale = planScaleOf(one);
+    const a = scale ? closetPointOn(host, from, one) : null;
+    if (!a || !scale) continue;
+    for (const other of sheets) {
+      if (other.id === one.id || other.buildingFloor === one.buildingFloor) continue;
+      const map = pageMap(one, other);
+      const b = map ? closetPointOn(host, to, other) : null;
+      const otherScale = planScaleOf(other);
+      if (map && b && otherScale) return square(map(a), b, other) / otherScale / 12;
+    }
+  }
+  return null;
 }
 
 /**
@@ -277,12 +307,12 @@ const total = (host: Host, feet: number, ends = SLACK_FT): number => roundCableF
  * One cable on a backbone: the length typed on it, else the leg Plot measures between its closets (as a door
  * cable riding it counts that leg) with slack, rounded the job's way. Null when nothing measures it (bughunt 36).
  */
-export function backboneCableFeet(host: Host, line: { readonly fromClosetId: string; readonly toClosetId: string; readonly lengthFt?: number; readonly existing?: true }, fiber = false): number | null {
+export function backboneCableFeet(host: Host, line: { readonly fromClosetId: string; readonly toClosetId: string; readonly lengthFt?: number; readonly existing?: true }, fiber = false, known = false): number | null {
   if (line.lengthFt !== undefined) return line.lengthFt;
   const closets = closetsOf(host);
   const from = closets.find((closet) => closet.id === line.fromClosetId);
   const to = closets.find((closet) => closet.id === line.toClosetId);
-  const leg = from && to ? backboneFeet(host, from, to) : null;
+  const leg = from && to ? closetLegFeet(host, from, to, known) : null;
   // A new fiber run takes a drop and a service loop at each end in place of the copper slack (fiber-backbone.ts).
   return leg === null ? null : total(host, leg, fiber && !line.existing ? FIBER_ENDS_FT : SLACK_FT);
 }
@@ -395,7 +425,10 @@ function bestGuess(host: Host, sheet: Sheet, scale: number, at: Point, landing: 
   const spot = closetPointOn(host, landing, sheet, true);
   // A riser tag on another floor (Mt Vernon gap 8): square across to it, then down the riser.
   const rise = spot ? riseFeet(host, sheet, landing) : 0;
-  if (spot) return { feet: square(at, spot, sheet) / scale / 12 + rise, words: `Estimate: no route drawn${riseWords(sheet, landing, rise)}` };
+  // Then on along the closet's own floor from where the riser lands (blind test 6 job 01 bug 6: a roof camera sent to
+  // the level 6 enclosure by its stair riser tag measured the roof run and 14 ft, not the run from the stair to IDF 13).
+  const below = spot && rise ? legOnClosetFloor(host, sheet, spot, landing) : 0;
+  if (spot) return { feet: square(at, spot, sheet) / scale / 12 + rise + below, words: `Estimate: no route drawn${riseWords(sheet, landing, rise)}` };
   return along(host, sheet, runs[0], scale, at, landing) ?? viaNearestCloset(host, sheet, scale, at, landing) ?? viaStack(host, sheet, scale, at, landing);
 }
 
@@ -443,12 +476,46 @@ function legOnClosetFloor(host: Host, sheet: Sheet, riser: Point, end: Closet): 
   if (sheet.buildingFloor === end.buildingFloor) return 0;
   const scale = planScaleOf(sheet);
   if (!scale) return 0;
-  for (const other of host.sections.flatMap((section) => section.sheets)) {
-    const map = other.id === sheet.id || other.buildingFloor !== end.buildingFloor ? null : stackMap(sheet, other);
+  const others = host.sections.flatMap((section) => section.sheets).filter((other) => other.id !== sheet.id && other.buildingFloor === end.buildingFloor);
+  for (const other of others) {
+    const map = stackMap(sheet, other);
     const spot = map ? closetPointOn(host, end, other) : null;
     if (map && spot) return square(riser, map(spot), sheet) / scale / 12;
   }
+  // Two pages of one set at one drawing scale, each scaled by its own measured length a few percent apart: the spot on
+  // the page still lines up, so measure the leg on the closet's own plan at its own scale (blind test 6 job 01: the roof
+  // and level 6 plans, both snapped to 1" = 40'-0", measured 7% apart and never stacked, so C-R-03 lost its level 6 leg).
+  for (const other of others) {
+    const map = pageMap(sheet, other);
+    const spot = map ? closetPointOn(host, end, other) : null;
+    const otherScale = planScaleOf(other);
+    if (map && spot && otherScale) return square(map(riser), spot, other) / otherScale / 12;
+  }
   return 0;
+}
+
+/**
+ * The same spot on another page of one size, one building, drawn at near one real scale (within a tenth): a point on
+ * `one` mapped onto `other` by page units. Null for pages of another size, or an enlarged plan (twice the scale).
+ */
+function pageMap(one: Sheet, other: Sheet): ((point: Point) => Point) | null {
+  const a = one.viewport.underlay;
+  const b = other.viewport.underlay;
+  const scaleA = planScaleOf(one);
+  const scaleB = planScaleOf(other);
+  if (!a || !b || !scaleA || !scaleB) return null;
+  if ((one.building ?? "").trim().toLowerCase() !== (other.building ?? "").trim().toLowerCase()) return null;
+  if (!near(a.source.width, b.source.width, a.source.width * 0.01) || !near(a.source.height, b.source.height, a.source.height * 0.01)) return null;
+  const realA = a.placement.widthIn / a.source.width / scaleA;
+  const realB = b.placement.widthIn / b.source.width / scaleB;
+  if (!near(realA, realB, realA * 0.1)) return null;
+  const pa = a.placement;
+  const pb = b.placement;
+  return (point) => {
+    const u = ((point.xIn - pa.xIn) * a.source.width) / pa.widthIn;
+    const v = ((point.yIn - pa.yIn) * a.source.height) / pa.heightIn;
+    return { xIn: pb.xIn + (u * pb.widthIn) / b.source.width, yIn: pb.yIn + (v * pb.heightIn) / b.source.height };
+  };
 }
 
 function viaStack(host: Host, sheet: Sheet, scale: number, at: Point, landing: Closet): Option | null {

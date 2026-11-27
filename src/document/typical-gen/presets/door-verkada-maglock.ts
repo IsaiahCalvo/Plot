@@ -99,6 +99,13 @@ const panelRun = (cable: CableSpec): CableSpec => {
 const SUPPLY_FIRE_RELEASE = "Wire the fire alarm control panel's relay (by others) to the lock power supply's fire alarm input (Altronix AL600ULACM: FACP), which drops every fail-safe output.";
 
 /**
+ * The motion sensor's power on a dry-relay panel, in words that name no maker's controller: B6 printed the Verkada
+ * AC12, AC42 and AC62 landings on Mercury and AMAG doors (blind test set 6, job 03 gap 6: library notes must name only
+ * what the job uses). The DS160 takes 12 VDC (Bosch DS160 installation guide).
+ */
+const PANEL_SENSOR_POWER = "Motion Sensor Power: Land L2 Red and Black on a 12 VDC auxiliary output in the closet, the panel's or the lock power supply's. With no power, the sensor reads as motion all the time, so the magnetic lock stays released.";
+
+/**
  * B6: B5's maglock door for a dry-relay panel (Mercury, AMAG, i-PRO): the maglock runs to a lock power supply output,
  * not to the controller (Linden PAL, hub job 97: B5 copied onto an MP1502 landed on no lock output). The reader is
  * A1's OSDP reader on the panel's reader port; the motion sensor's relay 2 and the push button still break the lock's
@@ -125,7 +132,7 @@ export const DOOR_MAGLOCK_SUPPLY: TypicalSpec = {
       "Egress: Request-to-exit motion sensor and/or request-to-exit push button break power to the magnetic lock directly, provide request-to-exit signal to the panel's REX input and allow egress.",
       "Fire Alarm Condition: The fire alarm cuts the magnetic lock's power, so the door is free both ways. " + SUPPLY_FIRE_RELEASE,
       "L4: Red to the lock supply output's fail-safe (NC) side, Black to its COM. The panel's lock relay triggers that output.",
-      sensorPowerNote("With no power, the sensor reads as motion all the time, so the magnetic lock stays released."),
+      PANEL_SENSOR_POWER,
     ],
   },
 };
