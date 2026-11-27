@@ -1,6 +1,6 @@
 import { closetSpotOn, closetSpotsOf, sameBuildingName } from "../document/links/types.ts";
 import { isSitePlanSheet } from "../document/plan-furniture.ts";
-import { floorLabel } from "../document/floor-label.ts";
+import { floorLabel, floorText } from "../document/floor-label.ts";
 import "../styles/closets.css";
 import { deviceHome } from "../document/closet-homes.ts";
 import { closetLabel, closetPlanOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, type Closet } from "../document/closets.ts";
@@ -62,24 +62,36 @@ function foundClosetsHtml(document: PlotDocument): string {
     return "";
   }
   const key = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ");
-  const have = new Set(closetPlanOf(document).closets.flatMap((closet) => [closet.name, closet.room ?? "", closetLabel(closet), `${closet.name} ${closet.room ?? ""}`].map(key)).filter(Boolean));
   const closets = closetPlanOf(document).closets;
+  const have = new Set(closets.flatMap((closet) => [closet.name, closet.room ?? "", closetLabel(closet), `${closet.name} ${closet.room ?? ""}`].map(key)).filter(Boolean));
   const ids = new Set(closets.map((closet) => closet.id));
+  // "Floor 2 closet" is Plot's stand-in when a panel has no room of its own, not a named second closet like "IDF 110".
+  const isStandIn = (item: ReturnType<typeof wallClosetsOf>[number]): boolean => key(item.name) === key(`${floorText(item.floor)} closet`);
+  const homed = (device: PlotDocument["devices"][number], standIn: boolean): boolean => {
+    if (device.homeClosetId && ids.has(device.homeClosetId)) return true;
+    if (!standIn) return false;
+    const home = deviceHome(document, device);
+    if (!home || !ids.has(home.closet.id)) return false;
+    return home.reason === "override" || home.reason === "floor" || home.closet.buildingFloor === device.buildingFloor;
+  };
   // Already in the job: its name or room matches one ("IDF 110" is IDF 1 in room 110), or its panels are homed in one.
   const covered = (item: ReturnType<typeof wallClosetsOf>[number]): boolean =>
     have.has(key(item.name)) ||
     closets.some((closet) => closet.room && key(item.name).split(" ").includes(key(closet.room))) ||
-    item.headEnds.every((device) => device.homeClosetId && ids.has(device.homeClosetId));
+    item.headEnds.every((device) => homed(device, isStandIn(item)));
   const left = found
     .filter((closet) => !covered(closet))
     // The MDF first: the first closet added is the main one.
     .sort((a, b) => Number(/^mdf\b/i.test(b.name)) - Number(/^mdf\b/i.test(a.name)));
   if (left.length === 0) return "";
-  const first = closetPlanOf(document).closets.length === 0;
+  const first = closets.length === 0;
   const rows = left.map((closet) => {
-    const gear = closet.headEnds.slice(0, 3).map((device) => device.name).join(", ") + (closet.headEnds.length > 3 ? "…" : "");
+    const standIn = isStandIn(closet);
+    const waiting = closet.headEnds.filter((device) => !homed(device, standIn));
+    const shown = waiting.length > 0 ? waiting : closet.headEnds;
+    const gear = shown.slice(0, 3).map((device) => device.name).join(", ") + (shown.length > 3 ? "…" : "");
     // "IDF 110" names the closet; "Floor 1 closet" is only Plot's stand-in, so that one takes Plot's next name (MDF, IDF 1…).
-    const name = /\bcloset$/i.test(closet.name) ? "" : closet.name;
+    const name = standIn ? "" : closet.name;
     return `<div class="clo-found" data-cl-found>
         <span class="clo-found-name">${esc(closet.name)}</span>
         <span class="ty-hint">${esc(gear)}</span>
