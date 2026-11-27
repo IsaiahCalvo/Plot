@@ -33,11 +33,11 @@ const SAVE_WHY: Record<SaveState, string> = {
   readonly: "This job is open in another tab. Take over editing to change it here.",
 };
 
-/** Whether the save chip's details card is open. Survey shows it for every state but "Up to date". */
+/** Whether the save chip's details card is open. Opens in every state, including "Up to date" (SUITE-RULES, #601). */
 let saveDetailsOpen = false;
 
 export function saveDetailsShown(): boolean {
-  return saveDetailsOpen && saveState.get() !== "saved";
+  return saveDetailsOpen;
 }
 
 export function setSaveDetailsOpen(open: boolean): void {
@@ -47,9 +47,9 @@ export function setSaveDetailsOpen(open: boolean): void {
 /**
  * Survey's sync chip (src/components/SyncStatusChip.jsx) in its narrow face,
  * as in Survey's left rail: the dot alone, or a spinner while it saves, and
- * the word as its tooltip. The header has no room for the word. Up to date, a
- * click saves now, as Survey's flushes; otherwise it opens the details card,
- * with Retry when the save failed.
+ * the word as its tooltip. The header has no room for the word. Clicking the
+ * dot opens or shuts the Save status details card in every state (with Retry
+ * when the save failed).
  */
 export function renderSaveStateHtml(): string {
   const value = saveState.get();
@@ -60,6 +60,7 @@ export function renderSaveStateHtml(): string {
     : `<span class="save-dot ${saveDotClass(value)}" aria-hidden="true"></span>`;
   const open = saveDetailsShown();
   const tip = open ? "" : ` data-tip="${escapeAttr(word)}" data-tip-side="bottom"`;
+  const controls = open ? ` aria-controls="save-details"` : "";
   const label = `${word.replace(/\.\.\.$/, "")}. ${SAVE_WHY[value]}`;
   const retry = value === "failed" ? `<button type="button" class="save-retry" data-save-retry>Retry</button>` : "";
   const details = open
@@ -67,7 +68,7 @@ export function renderSaveStateHtml(): string {
     : "";
   return slot(
     "save",
-    `<span class="save-state" data-save-state="${value}"><button type="button" class="save-chip" data-save-chip aria-live="polite" aria-label="${escapeAttr(label)}" aria-expanded="${open}" aria-controls="save-details"${tip}>${shape}</button>${details}</span>`,
+    `<span class="save-state" data-save-state="${value}"><button type="button" class="save-chip" data-save-chip aria-live="polite" aria-label="${escapeAttr(label)}" aria-expanded="${open}"${controls}${tip}>${shape}</button>${details}</span>`,
   );
 }
 

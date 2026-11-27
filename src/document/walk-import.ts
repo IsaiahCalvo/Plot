@@ -31,6 +31,8 @@ export type WalkFile = { readonly pkg: WalkPackage; readonly files: Readonly<Rec
 export type WalkPlan = {
   /** Each walk page and the Sheet it lands on; `isNew` false is a Sheet an earlier import made. */
   readonly pages: readonly { readonly page: string; readonly sheet: string; readonly title: string; readonly isNew: boolean }[];
+  /** Discipline, detail, or diagram Sheets Plot adds automatically for the imported devices (e.g. G01, O01, C01, L01, D01). */
+  readonly addedSheets?: readonly { readonly sheet: string; readonly title: string }[];
   readonly devices: readonly { readonly tag: string; readonly block: string; readonly sheet: string; readonly suiteId: string }[];
   readonly byBlock: readonly { readonly block: string; readonly count: number }[];
   /**
@@ -150,6 +152,8 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     work = applyAction({ document: work, action });
     actions.push(action);
   };
+  const initialSheetIds = new Set(allSheets(document).map((sheet) => sheet.id));
+  const planSheetIds = new Set<string>();
   const pages: { page: string; sheet: string; title: string; isNew: boolean }[] = [];
   const sheetOfPage = new Map<string, Sheet>();
   const belowGradeByBuilding = new Map<string, Map<number, string>>();
@@ -213,6 +217,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
       : fallbackTitle;
     step({ type: "createSheet", section: "B", name: sheetName, buildingFloor: floor ?? 1 });
     const made = allSheets(work).find((sheet) => !before.has(sheet.id))!;
+    planSheetIds.add(made.id);
     if (clean(page.building)) step({ type: "setSheetBuilding", sheetId: made.id, building: clean(page.building) });
     step({ type: "placeUnderlay", sheetId: made.id, fileName: fileName(page, label), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(read.bytes), page: 1, pageCount: 1, sourceWidth: read.width, sourceHeight: read.height, measured: false });
     step({ type: "setSuiteFields", sheetId: made.id, ...(key ? { suitePage: key } : {}), ...(clean(page.wing) ? { wing: clean(page.wing) } : {}) });
@@ -233,10 +238,18 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     else if (tag !== one.asked) notes.push(`${one.asked} is taken in this job, so that ${one.block} is ${tag}.`);
     return { tag, block: one.block, sheet: one.sheet, suiteId: one.suiteId };
   });
+  // Discipline, detail, and diagram Sheets Plot creates as side effects of dropping those devices (e.g. C01, D01, G01, L01, O01).
+  const addedSheets = allSheets(work)
+    .filter((sheet) => !initialSheetIds.has(sheet.id) && !planSheetIds.has(sheet.id))
+    .map((sheet) => ({
+      sheet: drawingNumber(sheet.id),
+      title: sheet.titleBlock.drawingTitle || sheet.name || "",
+    }));
   const counts = new Map<string, number>();
   for (const one of devices) counts.set(one.block, (counts.get(one.block) ?? 0) + 1);
   return {
     pages,
+    addedSheets,
     devices,
     byBlock: [...counts].map(([block, count]) => ({ block, count })),
     notInJob: [...placed.notInJob.values()].map((one) => ({ ...one, count: one.tags.length, tags: one.tags.filter(Boolean) })),

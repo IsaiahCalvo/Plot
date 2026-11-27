@@ -31,7 +31,7 @@ export function calibrateFormHtml(sheet: Sheet, session: CalibrateSession): stri
   const lengthStep =
     session.step === "length"
       ? `<label class="p-row calibrate-length"><span class="p-label">Length</span>
-          <input class="p-input" data-calibrate-length data-kind="length" value="${escapeAttr(session.length)}" placeholder="20' or 10'-6&quot;" inputmode="text" autocomplete="off" spellcheck="false" ${session.error ? `aria-invalid="true"` : ""} />
+          <input class="p-input" data-calibrate-length data-kind="length" value="${escapeAttr(session.length)}" placeholder="20' or 10'-6&quot;" inputmode="text" autocomplete="off" spellcheck="false" autofocus ${session.error ? `aria-invalid="true"` : ""} />
         </label>
         <div class="p-row"><span class="p-label">Scale</span><span class="pp-static calibrate-preview" data-calibrate-preview>${escapeAttr(preview)}</span></div>
         ${noteRow}
