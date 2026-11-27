@@ -2929,10 +2929,10 @@ function bind(): void {
     event.preventDefault();
     void renameAndSave();
   });
-  document.querySelector("#save-plot")?.addEventListener("click", () => {
-    void persistOpen("Saved").finally(() => {
-      render();
-    });
+  document.querySelector("#save-plot")?.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    saveNow();
   });
   document.querySelector("[data-export-kvjob]")?.addEventListener("click", () => void exportKvjob());
   document.querySelector("[data-import-field-changes]")?.addEventListener("click", () => void importFieldChanges());
@@ -3498,6 +3498,26 @@ async function persistOpen(okPrefix: string): Promise<PlotResponse | null> {
     () => undefined,
   );
   return run;
+}
+
+/**
+ * Save now (Ctrl+S or Menu > Save now): write the open job and stay in it (#579).
+ * Flushes any queued field-save timer and closes an open File menu without leaving the job.
+ */
+function saveNow(): void {
+  if (!state.document || !state.openPath || state.busy) {
+    return;
+  }
+  if (fieldSaveTimer !== undefined) {
+    window.clearTimeout(fieldSaveTimer);
+    fieldSaveTimer = undefined;
+  }
+  if (state.chrome.file) {
+    closeChromeMenus();
+  }
+  void persistOpen("Saved").finally(() => {
+    render();
+  });
 }
 
 /**
@@ -7845,6 +7865,12 @@ function bindGlobalKeys(): void {
         return;
       }
     }
+    if (matchesShortcut(event, "save")) {
+      event.preventDefault();
+      event.stopPropagation();
+      saveNow();
+      return;
+    }
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) {
       return;
     }
@@ -7859,11 +7885,6 @@ function bindGlobalKeys(): void {
     if (matchesShortcut(event, "command-line")) {
       event.preventDefault();
       openCommandLine();
-      return;
-    }
-    if (matchesShortcut(event, "save")) {
-      event.preventDefault();
-      document.querySelector<HTMLButtonElement>("#save-plot")?.click();
       return;
     }
     if (matchesShortcut(event, "issue")) {

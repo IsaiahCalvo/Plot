@@ -261,18 +261,42 @@ function choicesFor(document: PlotDocument, item: WalkItem): { blockId: string; 
   return blocks.map((block) => ({ blockId: block.id, name: block.name })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/**
+ * Assign a unique shared id within this walk file. Walkthru's Duplicate page used to copy a Node with the
+ * same `suiteId` and a new `nativeId` (#578): checking `alreadyHere` against earlier items in the same file
+ * skipped the second item even in an empty job. Keeping the first id and giving a duplicate a deterministic
+ * id preserves both items on their pages and still recognizes both as already here on a second import.
+ */
+function distinctWalkSuiteId(raw: string, item: WalkItem, used: Set<string>): string {
+  if (!raw) return "";
+  if (!used.has(raw)) {
+    used.add(raw);
+    return raw;
+  }
+  const hint = clean(item.source?.nativeId) || clean(item.pageId);
+  let candidate = hint ? `${raw}:${hint}` : `${raw}:2`;
+  let n = 2;
+  while (used.has(candidate)) {
+    n += 1;
+    candidate = hint ? `${raw}:${hint}:${n}` : `${raw}:${n}`;
+  }
+  used.add(candidate);
+  return candidate;
+}
+
 /** Each item as a dropDevice on its page's Sheet, then its Wing and Location. */
 function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, turns: ReadonlyMap<string, number>, picks: WalkPicks, step: (action: PlotAction) => void, notes: string[]): Placed {
   const out: Placed = { list: [], notInJob: new Map(), alreadyHere: [], notes: [] };
-  // The shared ids in the job, with the Tag each goes by here.
-  const known = new Map(document.devices.map((device) => [deviceSuiteId(device), device.name]));
+  // The shared ids ALREADY in the job before this import, with the Tag each goes by here.
+  const existing = new Map(document.devices.map((device) => [deviceSuiteId(device), device.name]));
+  const usedInFile = new Set<string>();
   const taken = new Set(document.devices.map((device) => device.name.trim().toLowerCase()));
   const pageOf = new Map((walk.pkg.pages ?? []).map((page) => [clean(page.pageId), page]));
   for (const item of walk.pkg.items ?? []) {
     const tag = clean(item.tag);
-    const suiteId = clean(item.suiteId);
+    const suiteId = distinctWalkSuiteId(clean(item.suiteId), item, usedInFile);
     const name = tag || "A device";
-    if (suiteId && known.has(suiteId)) { out.alreadyHere.push(known.get(suiteId) ?? tag); continue; }
+    if (suiteId && existing.has(suiteId)) { out.alreadyHere.push(existing.get(suiteId) ?? tag); continue; }
     let block = blockForItem(document, item);
     if (!block) {
       // No plain match: the Block the user picked for this Category, else it is left out and listed.
@@ -295,7 +319,6 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
     const free = tag && !taken.has(tag.toLowerCase());
     step({ type: "dropDevice", sheetId: sheet.id, blockId: block.id, xIn: at.xIn, yIn: at.yIn, ...(free ? { tag } : {}), suiteId });
     if (free) taken.add(tag.toLowerCase());
-    known.set(suiteId, tag);
     const wing = clean(item.wing);
     const location = clean(item.location);
     // A Device follows its Sheet's Wing; it keeps its own only when the walk says another.

@@ -224,4 +224,50 @@ describe("plot job import-kvjob: a walk from Walkthru", () => {
     expect(done.notes.filter((n: string) => n.includes("can't read"))).toHaveLength(1);
     expect(done.notes.join(" ")).toContain("Cellar mezzanine");
   });
+
+  it("imports both items when a walk file repeats a suiteId from Duplicate page in an empty job (#578)", async () => {
+    await ok("job", "new", "DUP", "--name", "DUP");
+    const sharedSuiteId = "20b8e348-935e-4385-a408-0eb10d897777";
+    const pkg = {
+      format: "kalvoe.job", version: 1, sourceApp: "walkthru",
+      job: { suiteJobId: "walk-dup", name: "Pass77 Page QA", source: src("walk-dup") },
+      pages: [
+        { pageId: "P01", file: "pages/p1.pdf", pageIndex: 0, widthPt: 1224, heightPt: 792, building: "Pass80 Hall", floor: "1", title: "Original", source: src("orig-page") },
+        { pageId: "P02", file: "pages/p2.pdf", pageIndex: 0, widthPt: 1224, heightPt: 792, title: "Copy", source: src("copy-page") },
+      ],
+      items: [
+        // Duplicate copy listed first with no place fields; original listed second with wing + location.
+        { suiteId: sharedSuiteId, tag: "CR-1-01", library: { categoryName: "Doors", typeName: "CR" }, pageId: "P02", position: { x: 0.3, y: 0.4 }, mediaIds: [], source: src("7903aa0e-copy") },
+        { suiteId: sharedSuiteId, tag: "CR-1-01", library: { categoryName: "Doors", typeName: "CR" }, pageId: "P01", position: { x: 0.3, y: 0.4 }, building: "Pass80 Hall", wing: "East", floor: "1", location: "Main Entry", mediaIds: [], source: src("e04f6743-orig") },
+      ],
+      annotations: [], media: [],
+    };
+    const file = path.join(root, "dup-page.kvjob");
+    writeFileSync(file, zipSync({ "package.json": strToU8(JSON.stringify(pkg)), "pages/p1.pdf": await pdf(1), "pages/p2.pdf": await pdf(1) }));
+
+    const dry = await ok("job", "import-kvjob", "DUP", file, "--dry-run");
+    expect(dry.alreadyHere).toEqual({ count: 0, tags: [] });
+    expect(dry.devices).toBe(2);
+
+    const done = await ok("job", "import-kvjob", "DUP", file);
+    expect(done.changed).toBe(true);
+    expect(done.alreadyHere).toEqual({ count: 0, tags: [] });
+    const after = readPlot(path.join(root, "DUP", "DUP.plt")).document;
+    expect(after.devices).toHaveLength(2);
+    const p1Sheet = allSheets(after).find((s) => s.suitePage === "walkthru:orig-page")!;
+    const p2Sheet = allSheets(after).find((s) => s.suitePage === "walkthru:copy-page")!;
+    const onP1 = after.devices.find((d) => d.placement.kind === "placed" && d.placement.sheetId === p1Sheet.id)!;
+    const onP2 = after.devices.find((d) => d.placement.kind === "placed" && d.placement.sheetId === p2Sheet.id)!;
+    expect(onP1).toBeDefined();
+    expect(onP2).toBeDefined();
+    expect(onP1.suiteId).not.toBe(onP2.suiteId);
+    expect(onP1.wing).toBe("East");
+    expect(deviceField(onP1, "location")).toBe("Main Entry");
+
+    // Re-importing the exact same .kvjob recognizes both devices as already here and adds nothing.
+    const again = await ok("job", "import-kvjob", "DUP", file);
+    expect(again.changed).toBe(false);
+    expect(again.alreadyHere.count).toBe(2);
+    expect(readPlot(path.join(root, "DUP", "DUP.plt")).document.devices).toHaveLength(2);
+  });
 });
