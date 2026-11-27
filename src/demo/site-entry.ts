@@ -7,6 +7,9 @@ import "./demo.css";
 import { installDemoApi, storedSeedEdition } from "./demo-api.ts";
 import { loadArt } from "../document/typical-gen/art.ts";
 import { holdUntilArt } from "./art-gate.ts";
+import { listenForArrivals, showReceivePage } from "./move-receive.ts";
+import { showSendPage } from "./move-send.ts";
+import { moveRoute, showMoveBanner } from "./move-ui.ts";
 
 const PREFIX = "plot.site";
 const SAMPLES = [
@@ -49,21 +52,35 @@ async function loadSamples(): Promise<Record<string, unknown>> {
   return seeds;
 }
 
-await installDemoApi({
-  seeds: await loadSamples(),
-  open: { jobFolder: "Sample School", openPath: SAMPLES[0][0], selectedSheetId: "B1" },
-  keyPrefix: PREFIX,
-  seedEdition: SEED_EDITION,
-  jobsRoot: "Test site (saved in this browser only)",
-});
-// The hosted demo has no job files on disk to share: no Survey sign-in here (KAL-580).
-(globalThis as { plotSuiteOff?: boolean }).plotSuiteOff = true;
-await import("../main.ts");
+// Moving to a new address: a page of its own, without starting the app, so nothing saves over the jobs (move-page.ts).
+const route = moveRoute(window.location.search);
+const app = document.getElementById("app");
+if (route && app) {
+  if (route === "receive") showReceivePage(app, PREFIX);
+  else showSendPage(app);
+} else {
+  await startApp();
+}
 
-// The drawing art comes after the app's own scripts, so the job shows first (typical-gen/art.ts).
-const art = loadArt();
-holdUntilArt(art);
-// A failed load reaches the page's guard (site.html), which shows its Reload banner.
-art.catch((error: unknown) => {
-  throw error;
-});
+async function startApp(): Promise<void> {
+  await installDemoApi({
+    seeds: await loadSamples(),
+    open: { jobFolder: "Sample School", openPath: SAMPLES[0][0], selectedSheetId: "B1" },
+    keyPrefix: PREFIX,
+    seedEdition: SEED_EDITION,
+    jobsRoot: "Test site (saved in this browser only)",
+  });
+  // The hosted demo has no job files on disk to share: no Survey sign-in here (KAL-580).
+  (globalThis as { plotSuiteOff?: boolean }).plotSuiteOff = true;
+  await import("../main.ts");
+
+  // The drawing art comes after the app's own scripts, so the job shows first (typical-gen/art.ts).
+  const art = loadArt();
+  holdUntilArt(art);
+  // A failed load reaches the page's guard (site.html), which shows its Reload banner.
+  art.catch((error: unknown) => {
+    throw error;
+  });
+  listenForArrivals();
+  showMoveBanner();
+}
