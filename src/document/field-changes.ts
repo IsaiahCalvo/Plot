@@ -64,9 +64,32 @@ export function readFieldPackage(bytes: Uint8Array): FieldPackage {
   return pkg;
 }
 
+const clean = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+const isFraction = (p: unknown): p is Fraction => !!p && Number.isFinite((p as Fraction).x) && Number.isFinite((p as Fraction).y);
+
+function suitePageKeys(page: InPage): string[] {
+  const keys: string[] = [];
+  const app = clean(page.source?.app);
+  const nativeId = clean(page.source?.nativeId);
+  const pageId = clean(page.pageId);
+  const push = (key: string) => {
+    if (key && !keys.includes(key)) keys.push(key);
+  };
+  if (app && nativeId) push(`${app}:${nativeId}`);
+  if (app && pageId) push(`${app}:${pageId}`);
+  if (nativeId) push(`walkthru:${nativeId}`);
+  if (pageId) push(`walkthru:${pageId}`);
+  return keys;
+}
+
 function sheetOfPage(sheets: readonly Sheet[], page: InPage): Sheet | undefined {
   const native = page.source?.app === "plot" ? page.source.nativeId : undefined;
-  return sheets.find((sheet) => sheet.id === native) ?? sheets.find((sheet) => drawingNumber(sheet.id) === page.pageId);
+  const direct = sheets.find((sheet) => sheet.id === native) ?? sheets.find((sheet) => drawingNumber(sheet.id) === page.pageId);
+  if (direct) return direct;
+  // Walkthru→Plot→Survey→Plot send-back keeps Walkthru page ids (e.g. P01) while Plot's sheet is B02 with suitePage="walkthru:..." (#534).
+  const keys = suitePageKeys(page);
+  if (keys.length === 0) return undefined;
+  return sheets.find((sheet) => Boolean(sheet.suitePage && keys.includes(sheet.suitePage)));
 }
 
 /** A spot on a page as plan inches on its Sheet's main view. */
@@ -74,9 +97,6 @@ function planAt(sheet: Sheet, page: InPage, at: Fraction): { xIn: number; yIn: n
   const paper = paperFromFraction(at, page.widthPt ?? 0, page.heightPt ?? 0);
   return paperToPlan(sheetViewports(sheet)[0]!, paper);
 }
-
-const clean = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
-const isFraction = (p: unknown): p is Fraction => !!p && Number.isFinite((p as Fraction).x) && Number.isFinite((p as Fraction).y);
 
 /** A red line as a Plot Shape on the Field marks Layer, in its Sheet's plan inches. Null for one Plot can't draw. */
 export function markupShape(sheet: Sheet, page: InPage, mark: KvjobMarkup, id: string): Shape | null {

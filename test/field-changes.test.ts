@@ -125,6 +125,51 @@ describe("what Survey sends that Plot reads", () => {
     expect(runAt(1224, 792, 0.5)).toHaveLength(0);
     expect(runAt(1224, 792, 2)).toHaveLength(1);
   });
+
+  it("matches Walkthru-originated pages via Sheet.suitePage so send-back moves and redlines are suggested (#534)", async () => {
+    const base = doc();
+    const origSheet = allSheets(base).find((s: any) => s.kind === "plan") ?? allSheets(base)[0]!;
+    const device = base.devices.find((one: any) => one.placement.kind === "placed" && one.placement.sheetId === origSheet.id)!;
+    const withSuitePage = {
+      ...base,
+      sections: base.sections.map((section: any) => ({
+        ...section,
+        sheets: section.sheets.map((s: any) => (s.id === origSheet.id ? { ...s, suitePage: "walkthru:floor-1:0" } : s)),
+      })),
+    };
+    const { pageFraction } = await import("../src/document/kvjob.ts");
+    const { planToPaper, sheetViewports } = await import("../src/document/viewports.ts");
+    const { fieldSuggestions } = await import("../src/document/field-changes.ts");
+    const paper = planToPaper(sheetViewports(origSheet)[0]!, device.placement);
+    const origin = pageFraction(paper, 2592, 1728);
+    // Survey send-back keeps Walkthru pageId "P01" and source { app: "walkthru", nativeId: "floor-1:0" }.
+    const pkg = {
+      format: "kalvoe.job",
+      sourceApp: "survey",
+      pages: [{ pageId: "P01", widthPt: 2592, heightPt: 1728, source: { app: "walkthru", nativeId: "floor-1:0" } }],
+      items: [{ suiteId: device.suiteId || device.id, tag: device.name, pageId: "P01", position: { x: origin.x + 62 / 2592, y: origin.y - 19 / 1728 } }],
+      annotations: [{ kind: "markup", shape: "cloud", pageId: "P01", points: [{ x: 0.2, y: 0.2 }, { x: 0.3, y: 0.3 }], author: "Grok" }],
+    };
+    const { suggestions, notes } = fieldSuggestions(withSuitePage, pkg);
+    expect(notes).toEqual([]);
+    expect(suggestions.map((s) => s.kind)).toEqual(["move", "redline"]);
+    expect(suggestions[0]).toMatchObject({ kind: "move", sheetId: origSheet.id });
+    expect(suggestions[1]).toMatchObject({ kind: "redline", sheetId: origSheet.id });
+
+    // Also matches when suitePage was stored by Walkthru pageId ("walkthru:P01").
+    const withPageIdKey = {
+      ...base,
+      sections: base.sections.map((section: any) => ({
+        ...section,
+        sheets: section.sheets.map((s: any) => (s.id === origSheet.id ? { ...s, suitePage: "walkthru:P01" } : s)),
+      })),
+    };
+    const resByPageId = fieldSuggestions(withPageIdKey, {
+      ...pkg,
+      pages: [{ pageId: "P01", widthPt: 2592, heightPt: 1728, source: { app: "walkthru" } }],
+    });
+    expect(resByPageId.suggestions.map((s) => s.kind)).toEqual(["move", "redline"]);
+  });
 });
 
 describe("the desk's Field changes window", () => {
