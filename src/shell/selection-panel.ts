@@ -1423,6 +1423,8 @@ function actionFor(field: PanelField): Edit | string | null {
     }
     case "sheet-building":
       return { action: { type: "setSheetBuilding", sheetId: field.dataset.sheetId ?? "", building: field.value.trim() }, done: field.value.trim() ? `This plan is in ${field.value.trim()}` : "This plan is in the main building" };
+    case "sheet-wing":
+      return { action: { type: "setSuiteFields", sheetId: field.dataset.sheetId ?? "", wing: field.value.trim() }, done: field.value.trim() ? `Wing set to ${field.value.trim()}` : "Wing cleared" };
     case "device-w":
     case "device-h": {
       const w = sibling(field, "device-w");
