@@ -56,8 +56,19 @@ export function startSuiteLanding(input: Hooks): void {
     was = now;
   });
   window.addEventListener("online", () => void refreshSuite());
-  // A job saved in the desk sends its new details within a minute, page or not.
-  window.setInterval(() => void sendShared(true), 60_000);
+  // A job saved in the desk sends its new details within a minute, page or not — skip while hidden to avoid background disk/network churn.
+  let lastPeriodicSyncAt = Date.now();
+  const runPeriodicSync = () => {
+    if (typeof document !== "undefined" && document.hidden) return;
+    lastPeriodicSyncAt = Date.now();
+    void sendShared(true);
+  };
+  window.setInterval(runPeriodicSync, 60_000);
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && Date.now() - lastPeriodicSyncAt >= 60_000) runPeriodicSync();
+    });
+  }
   void startSuite();
 }
 

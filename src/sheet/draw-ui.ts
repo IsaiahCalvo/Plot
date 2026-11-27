@@ -212,17 +212,46 @@ function liftedTurn(geom: { readonly rotDeg?: number; readonly sizePt?: number }
   return `;transform:rotate(${geom.rotDeg}deg);transform-origin:${SHAPE_TEXT_PAD_X_IN * pxPerIn}px ${baseline * pxPerIn}px`;
 }
 
+const MAX_LIFTED_IMAGES = 64;
 const liftedImages = new Map<string, string>();
+
+function liftedImageKey(mimeType: string, b64: string): string {
+  const len = b64.length;
+  const mid = Math.floor(len / 2);
+  const sample = `${mimeType}|${len}|${b64.slice(0, 64)}|${b64.slice(mid, mid + 64)}|${b64.slice(-64)}`;
+  let h1 = 5381;
+  let h2 = 2166136261;
+  for (let i = 0; i < sample.length; i += 1) {
+    const code = sample.charCodeAt(i);
+    h1 = ((h1 * 33) ^ code) >>> 0;
+    h2 = Math.imul(h2 ^ code, 16777619) >>> 0;
+  }
+  return `${mimeType}:${len}:${h1.toString(36)}:${h2.toString(36)}`;
+}
 
 /** A lifted picture's address: one object URL per picture, so a repaint does not carry its bytes again. */
 function liftedImageUrl(geom: { readonly mimeType: string; readonly bytesBase64: string }): string {
-  const hit = liftedImages.get(geom.bytesBase64);
-  if (hit) return hit;
+  const key = liftedImageKey(geom.mimeType, geom.bytesBase64);
+  const hit = liftedImages.get(key);
+  if (hit) {
+    liftedImages.delete(key);
+    liftedImages.set(key, hit);
+    return hit;
+  }
   let url = `data:${geom.mimeType};base64,${geom.bytesBase64}`;
   if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function" && typeof Blob !== "undefined") {
     url = URL.createObjectURL(new Blob([decodeUnderlayBytes(geom.bytesBase64) as Uint8Array<ArrayBuffer>], { type: geom.mimeType }));
   }
-  liftedImages.set(geom.bytesBase64, url);
+  liftedImages.set(key, url);
+  while (liftedImages.size > MAX_LIFTED_IMAGES) {
+    const oldestKey = liftedImages.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldestUrl = liftedImages.get(oldestKey);
+    liftedImages.delete(oldestKey);
+    if (typeof oldestUrl === "string" && oldestUrl.startsWith("blob:") && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+      URL.revokeObjectURL(oldestUrl);
+    }
+  }
   return url;
 }
 
