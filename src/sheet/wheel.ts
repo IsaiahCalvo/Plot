@@ -24,6 +24,15 @@ export const WHEEL_NOTCH_STEP_FACTOR = Math.exp(WHEEL_NOTCH_EXPONENT * WHEEL_NOT
 const TRACKPAD_THRESHOLD_PX = 50;
 /** Survey caps one event at ten notches. */
 const MAX_WHEEL_DELTA_PX = 1000;
+/**
+ * Cap one trackpad tick at the trackpad threshold and bound any single wheel
+ * event to that same log step (exp(0.625) ≈ 1.87x). Prevents a large burst
+ * arriving while locked in trackpad regime (or a huge Ctrl+wheel spike) from
+ * slamming straight to MAX_ZOOM in one event, while leaving small trackpad
+ * ticks and ordinary mouse notches unchanged.
+ */
+const MAX_TRACKPAD_DELTA_PX = TRACKPAD_THRESHOLD_PX;
+const MAX_WHEEL_STEP_LOG = MAX_TRACKPAD_DELTA_PX * TRACKPAD_EXPONENT;
 /** Survey settles a zoom gesture 110 ms after the last tick; the regime holds until then. */
 export const WHEEL_SETTLE_MS = 110;
 
@@ -57,9 +66,11 @@ export function wheelRegimeOf(event: Pick<WheelLike, "deltaY" | "deltaMode">, vi
 /** Survey's `getWheelZoomScale`, as a factor on the current zoom. */
 export function wheelZoomFactor(deltaY: number, deltaMode: number, regime: WheelRegime, viewHeightPx = 800): number {
   const d = normalizeWheelDelta(deltaY, deltaMode, viewHeightPx);
-  const capped = Math.max(-MAX_WHEEL_DELTA_PX, Math.min(MAX_WHEEL_DELTA_PX, d));
+  const maxDelta = regime === "trackpad" ? MAX_TRACKPAD_DELTA_PX : MAX_WHEEL_DELTA_PX;
+  const capped = Math.max(-maxDelta, Math.min(maxDelta, d));
   const exponent = regime === "trackpad" ? TRACKPAD_EXPONENT : WHEEL_NOTCH_EXPONENT;
-  return Math.exp(-capped * exponent);
+  const step = Math.max(-MAX_WHEEL_STEP_LOG, Math.min(MAX_WHEEL_STEP_LOG, -capped * exponent));
+  return Math.exp(step);
 }
 
 /**
