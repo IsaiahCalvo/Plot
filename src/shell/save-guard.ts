@@ -536,6 +536,12 @@ export function configureSaveGuard(next: Deps): void {
   window.addEventListener("online", () => retryNow());
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest("[data-save-close]")) {
+      setSaveDetailsOpen(false);
+      paintSaveState();
+      document.querySelector<HTMLElement>("[data-save-chip]")?.focus({ preventScroll: true });
+      return;
+    }
     if (target?.closest("[data-save-retry]")) {
       setSaveDetailsOpen(false);
       retryNow();
