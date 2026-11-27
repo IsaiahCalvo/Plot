@@ -70,6 +70,7 @@ p.job-template-list {
 }
 
 .job-template-row:has(input:focus-visible) {
+  outline: none;
   box-shadow: var(--focus-ring);
 }
 
@@ -104,6 +105,14 @@ p.job-template-list {
   font-size: var(--text-xs);
 }
 
+/* A row still loading: Survey's skeleton blocks where the radio, the name and the Page count go (skeleton.css). */
 .job-template-ghost {
-  background: var(--fill);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-2);
+}
+
+.job-template-ghost > .sk-end {
+  margin-left: auto;
 }

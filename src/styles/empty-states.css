@@ -1,0 +1,16 @@
+/* A panel's "nothing here yet" line, as Survey draws it everywhere
+   (styles.css .spaces-list__empty, MarkLibraryPanel.css, searchTextPanel.css):
+   one centred line of caption grey, 13px / 1.4, with room round it. Loaded
+   after chrome.css and panels.css so it is the one look. */
+.empty-line,
+.pp-empty,
+.sl-empty,
+.nl-empty,
+.hl-empty {
+  margin: 0;
+  padding: 32px 20px;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+}

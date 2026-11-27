@@ -96,6 +96,6 @@ describe("the Issue dialog's warning groups (UI audit 38)", () => {
     expect(foot).toContain("padding: var(--sp-2) 0 var(--sp-4);");
     // The dialog's bottom padding the foot has to reach.
     const dialog = css.slice(css.indexOf(".dialog-backdrop .dialog {"), css.indexOf("}", css.indexOf(".dialog-backdrop .dialog {")));
-    expect(dialog).toContain("padding: var(--sp-3) var(--sp-4) var(--sp-4);");
+    expect(dialog).toContain("padding: 18px 18px var(--sp-4);");
   });
 });

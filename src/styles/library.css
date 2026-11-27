@@ -191,6 +191,7 @@
 }
 
 #app .lib-card:focus-visible .lib-prev {
+  outline: none;
   box-shadow: var(--focus-ring);
 }
 

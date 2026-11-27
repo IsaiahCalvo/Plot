@@ -8,7 +8,8 @@
      hover      --fill (a grey-filled button steps to --hairline-mid), 150ms
      pressed    --pressed, at once; a coloured button uses its own --press-fill
      selected   --accent-wash; hover does not repaint it, a press still shows
-     focus      --focus-ring, 2px, on :focus-visible only
+     focus      2px grey (--focus, text-2), 2px outside, on :focus-visible only;
+                none after a press, none on typing fields (Survey)
      disabled   dimmed ink (--ink-off), no hover, no press, cursor not-allowed
      drag       grab, then grabbing over everything; the item lifts
                 (--drag-lift-*), a place that takes it shows --drop-outline
@@ -80,12 +81,12 @@
 .p-btn.is-danger,
 .dialog-actions button.is-danger,
 .te-dialog .p-btn.is-danger {
-  --press-fill: var(--error-press);
+  --press-fill: var(--danger-fill-press);
 }
 
 :is(#app, body) .save-retry:hover,
 :is(#app, body) .te-dialog .p-btn.is-danger:hover {
-  background-color: var(--error-hover);
+  background-color: var(--danger-fill-hover);
   filter: none;
 }
 
@@ -329,6 +330,7 @@
 
 :is(#app, body) .seg-item:focus-visible,
 :is(#app, body) .p-seg-btn:focus-visible {
+  outline: none;
   box-shadow: var(--focus-ring);
 }
 
@@ -336,8 +338,18 @@
    reached with Tab shows it). Its own focus look, the caption grey line on
    raised-2 (panels.css), stays under it. The fields set box-shadow: none,
    which hid chrome.css's ring. */
-:is(#app, body) :is(.pp-input input, .pp-input textarea, .pp-select select, .p-input, .p-select):focus-visible {
-  box-shadow: var(--focus-ring);
+/* Survey (styles.css): a typing field never takes the ring; its border and
+   fill change instead (panels.css, chrome.css). A select is a button, so it
+   wears the ring like one. */
+:is(#app, body) :is(.pp-input input, .pp-input textarea, input.p-input, textarea.p-input):focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+:is(#app, body) :is(.pp-select select, select.p-select, .p-select select):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: none;
 }
 
 :is(#app, body) .seg-item:is([aria-pressed="true"], [aria-selected="true"]):focus-visible {
@@ -346,7 +358,7 @@
 
 :is(#app, body) .layer-fold:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 2px var(--accent-mid);
+  box-shadow: inset 0 0 0 2px var(--focus);
 }
 
 

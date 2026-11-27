@@ -29,7 +29,8 @@ describe("Plot reorder next-step (#565) & toast sizing (#566)", () => {
 
   it("gives toasts enough width and lines to avoid truncating action notices (#566)", () => {
     const css = readFileSync(new URL("../src/styles/chrome.css", import.meta.url), "utf8");
-    expect(css).toContain("max-width: min(560px, calc(100vw - var(--sp-4)))");
+    // Survey's toast is 420 wide at most (ToastHost.css); three lines keep an action notice whole.
+    expect(css).toContain("max-width: min(420px, calc(100vw - var(--sp-4)))");
     expect(css).toContain("line-clamp: 3;");
   });
 });

@@ -915,7 +915,7 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
 }
 
 .layer-fold:focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
 
@@ -2267,6 +2267,9 @@ button.sc-sync:hover > span {
   place-items: center;
   padding: var(--sp-4);
   background: var(--overlay);
+  /* Survey's scrim (DialogCard DIALOG_OVERLAY_STYLE) blurs what is under it. */
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   animation: plot-overlay-in var(--motion-dialog) var(--ease-out);
 }
 
@@ -2357,12 +2360,13 @@ button.sc-sync:hover > span {
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
-  width: min(400px, calc(100vw - var(--sp-8)));
+  width: min(380px, calc(100vw - var(--sp-8)));
   min-width: 0;
   max-width: none;
   max-height: calc(100vh - var(--sp-8));
   margin: 0;
-  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  /* Survey's DialogCard: 18px round the header and sides, 16px under the body. */
+  padding: 18px 18px var(--sp-4);
   overflow-y: auto;
   border: 0;
   border-radius: var(--r-dialog);
@@ -2378,7 +2382,8 @@ button.sc-sync:hover > span {
 .dialog-backdrop .dialog h2 {
   margin: 0;
   color: var(--ink);
-  font: var(--weight-strong) 16px / 1.3 var(--font-ui);
+  font: 700 16px / 1.3 var(--font-ui);
+  letter-spacing: -0.015em;
 }
 
 .dialog-backdrop .dialog > p,
@@ -2401,13 +2406,17 @@ button.sc-sync:hover > span {
   min-width: 0;
 }
 
+/* Survey's dialog × (hub-icon-btn): 24px, no plate, the glyph brightens. */
 .dialog-backdrop .dialog-x.p-btn {
-  background: var(--fill);
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  background: transparent;
   color: var(--ink-muted);
 }
 
 .dialog-backdrop .dialog-x.p-btn:hover {
-  background: var(--fill-2);
+  background: transparent;
   color: var(--ink);
 }
 
@@ -2422,10 +2431,10 @@ button.sc-sync:hover > span {
 .dialog-backdrop .dialog label {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-1);
+  gap: 6px;
   margin: 0;
   color: var(--ink-muted);
-  font-size: var(--text-sm);
+  font-size: 11px;
 }
 
 .dialog-backdrop .dialog input:not([type="checkbox"], [type="radio"]),
@@ -2433,30 +2442,37 @@ button.sc-sync:hover > span {
 .dialog-backdrop .dialog textarea {
   box-sizing: border-box;
   width: 100%;
-  min-height: var(--h-control);
+  min-height: 32px;
   margin: 0;
-  padding: var(--sp-1) var(--sp-15);
-  /* Survey's field (KAL-810; its AccountSettings and hub search): the edge
-     line is what says "type here", on the panel's fill. */
+  padding: 0 10px;
+  /* Survey's dialog field (DialogCard DIALOG_FIELD_STYLE): 32 tall, 13px
+     words, the edge line on the ground. The edge is what says "type here". */
   border: 1px solid var(--edge);
   border-radius: var(--r-control);
   outline: none;
-  background: var(--panel);
+  background: var(--desk);
   color: var(--ink);
-  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  font: var(--weight-regular) 13px / 18px var(--font-ui);
   box-shadow: none;
+}
+
+.dialog-backdrop .dialog textarea {
+  padding: 7px 10px;
 }
 
 .dialog-backdrop .dialog input:not([type="checkbox"], [type="radio"]):hover,
 .dialog-backdrop .dialog select:hover,
 .dialog-backdrop .dialog textarea:hover {
-  border-color: var(--hairline-strong);
+  background: var(--hover-ground);
 }
 
 .dialog-backdrop .dialog input:not([type="checkbox"], [type="radio"]):focus,
 .dialog-backdrop .dialog select:focus,
 .dialog-backdrop .dialog textarea:focus {
-  border-color: var(--accent);
+  /* Survey: no accent on a typing field; the line firms to text-3 and the
+     field lifts to raised-2. */
+  border-color: var(--ink-muted);
+  background: var(--fill-2);
   outline: none;
 }
 
@@ -2512,6 +2528,23 @@ button.sc-sync:hover > span {
 
 .dialog-foot .dialog-actions {
   margin-left: auto;
+}
+
+/* Survey's dialog footer (DialogCard DIALOG_FOOTER_STYLE): the buttons sit on
+   a bar of the ground under a line, edge to edge, 12px 16px, 8px apart. Only
+   the footer that closes the dialog becomes the bar. */
+.dialog-backdrop .dialog > :is(.dialog-actions, .dialog-foot):last-child,
+.dialog-backdrop .dialog > form:last-child > :is(.dialog-actions, .dialog-foot):last-child {
+  gap: var(--sp-2);
+  margin: var(--sp-1) -18px -16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--hairline-mid);
+  background: var(--desk);
+}
+
+.dialog-backdrop .dialog > .dialog-foot:last-child .dialog-actions,
+.dialog-backdrop .dialog > form:last-child > .dialog-foot:last-child .dialog-actions {
+  gap: var(--sp-2);
 }
 
 .p-foot-note {
@@ -3953,6 +3986,7 @@ button.sc-sync:hover > span {
   cursor: pointer;
 }
 .fp-attach-file:focus-within {
+  outline: none;
   box-shadow: var(--focus-ring);
 }
 

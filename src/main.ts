@@ -9,6 +9,7 @@ import { pointPromptActive } from "./sheet/snap-override.ts";
 import { installPlanLineSnap } from "./sheet/underlay-vector-cache.ts";
 import { duplicateGeneratedPage } from "./sheet/sheet-menu.ts";
 import "./shell/menu-keys.ts";
+import "./shell/focus-ring-source.ts";
 import { FLOOR_HINT, floorLabel, floorPlanTitle, parseFloor } from "./document/floor-label.ts";
 import { notesGoTo } from "./sheet/notes-goto.ts";
 import { framePickedOn, syncFramePick } from "./sheet/frame-pick.ts";
@@ -353,6 +354,8 @@ type AppState = {
   liveViewId: string | null;
   jobFolders: string[];
   plots: LandingPlot[];
+  /** False until the first job list comes back: the Projects page shows skeleton rows, not "No Projects yet". */
+  plotsListed: boolean;
   canDeletePlots: boolean;
   fileDialog: FileDialog;
   status: string;
@@ -400,6 +403,7 @@ const state: AppState = {
   liveViewId: null,
   jobFolders: [],
   plots: [],
+  plotsListed: false,
   canDeletePlots: false,
   fileDialog: null,
   status: "",
@@ -1373,7 +1377,7 @@ function setStatus(message: string, kind: "ok" | "error" = "ok", goSheet: string
       document.querySelector(".toast")?.remove();
       // The same words later paint a fresh toast, not the gone one's unchanged slot.
       markSlotDirty("toast");
-    }, goSheet || action ? 8000 : 2800);
+    }, goSheet || action ? 8000 : 3000);
   }
 }
 
@@ -2587,7 +2591,7 @@ function appHtml(): string {
         fileHtml,
         toast,
       })
-    : renderLandingDeskHtml({ toast, plots: state.plots, ...landingView, canDelete: state.canDeletePlots, account: landingAccount() });
+    : renderLandingDeskHtml({ toast, plots: state.plots, loading: !state.plotsListed, ...landingView, canDelete: state.canDeletePlots, account: landingAccount() });
   const createDialog =
     state.fileDialog === "create"
       ? renderCreateProjectDialogHtml({
@@ -2607,6 +2611,7 @@ function appHtml(): string {
     state.fileDialog === "open"
       ? renderOpenPlotsDialogHtml({
           plots: state.plots,
+          loading: !state.plotsListed,
           openPath: state.openPath,
           busy: state.busy,
           sort: landingView.sort,
@@ -8356,6 +8361,7 @@ async function refreshAllPlots(input?: { quiet?: boolean }): Promise<void> {
     const listed = await api<PlotsResponse>("/api/plots");
     if (ask !== plotsAsked) return;
     state.plots = listed.plots;
+    state.plotsListed = true;
     state.canDeletePlots = Boolean(listed.canDelete);
     // Shared jobs saved since Survey's list last heard of them go now (KAL-580).
     void sendShared();
@@ -8369,6 +8375,7 @@ async function refreshAllPlots(input?: { quiet?: boolean }): Promise<void> {
   } catch (error) {
     if (ask !== plotsAsked) return;
     state.plots = [];
+    state.plotsListed = true;
     if (!input?.quiet) {
       setStatus(error instanceof Error ? error.message : "Plot can't list the job files", "error");
     }

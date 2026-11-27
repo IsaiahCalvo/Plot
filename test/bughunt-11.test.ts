@@ -32,7 +32,8 @@ function fakePage(started: boolean) {
 
 describe("bughunt 11: the test site says what is going on", () => {
   it("shows a loading note in the page itself, and a slower note after a while", () => {
-    expect(SITE).toMatch(/<div id="app">\s*<div class="boot-note" data-boot-note>\s*<h1>Loading Plot…<\/h1>/);
+    // Survey's quiet loading look: a thin bar over one line, after a short wait (owner 2026-11-27).
+    expect(SITE).toMatch(/<div id="app">\s*<div class="boot-note is-quiet" data-boot-note[^>]*>\s*<span class="boot-bar" aria-hidden="true"><\/span>\s*<h1>Loading Plot…<\/h1>/);
     expect(SITE).toContain("Still loading.");
     // The guard runs before the app's module, and needs no other file.
     expect(SITE.indexOf("<script>")).toBeLessThan(SITE.indexOf('<script type="module"'));

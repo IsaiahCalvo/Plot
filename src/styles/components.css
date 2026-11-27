@@ -67,13 +67,15 @@
    coral or grey ones). Words on it wear on-coral's ink. */
 .p-btn.is-danger,
 .dialog-actions button.is-danger {
-  background: var(--error);
-  color: var(--ink-inverse);
+  border-color: var(--danger-fill);
+  background: var(--danger-fill);
+  color: var(--on-danger);
 }
 
 .p-btn.is-danger:hover,
 .dialog-actions button.is-danger:hover {
-  background: var(--error-hover);
+  border-color: var(--danger-fill-hover);
+  background: var(--danger-fill-hover);
 }
 
 /* Ghost: Survey's tertiary, a quiet word with no box; the mouse firms the
@@ -98,9 +100,23 @@
   color: var(--ink-muted);
 }
 
+/* Survey's lone-icon button (hub.css .hub-icon-btn): no plate on hover, ever;
+   the glyph brightens and grows a little, and shrinks while pressed. */
 .p-btn.is-icon:hover {
-  background: var(--fill);
-  color: var(--ink-body);
+  background: transparent;
+  color: var(--ink);
+}
+
+.p-btn.is-icon > svg {
+  transition: transform 100ms var(--ease-out);
+}
+
+.p-btn.is-icon:not(:disabled):hover:not(:active) > svg {
+  transform: scale(1.12);
+}
+
+.p-btn.is-icon:not(:disabled):active > svg {
+  transform: scale(0.88);
 }
 
 /* On (a toggle that is pressed): the accent tint. */
@@ -118,14 +134,16 @@
 .calibrate-actions button:focus-visible,
 .p-seg-item input:focus-visible + span,
 .p-check input:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: none;
 }
 
 .pp-btn:disabled,
 .p-btn:disabled,
 .dialog-actions button:disabled,
 .calibrate-actions button:disabled {
+  border-color: var(--hairline-mid);
   color: var(--ink-off);
   cursor: not-allowed;
 }
