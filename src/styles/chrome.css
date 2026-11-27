@@ -1858,7 +1858,7 @@ label.dock-btn {
   padding-right: var(--sp-3);
 }
 
-/* Up to three lines so toasts with an action button (e.g. Moved page + Renumber, #566) never truncate mid-sentence. */
+/* Up to three lines so toasts with an action button (e.g. Moved page + Renumber, issue 566) never truncate mid-sentence. */
 .toast > span {
   display: -webkit-box;
   overflow: hidden;
