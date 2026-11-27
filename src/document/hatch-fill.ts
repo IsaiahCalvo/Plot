@@ -5,7 +5,7 @@ import { cleanFillStyle, FILL_GRAY, HATCH_COLOR, type FillStyle } from "./fill-s
 import { isLayerHidden, isLayerLocked, LAYER_SHAPES } from "./layers.ts";
 import { defaultStroke, geomSegments, requireViewportPoint, type Shape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
-import { wallFaceRings } from "./wall-geometry.ts";
+import { pointInRing, wallFaceRings, wallPieces } from "./wall-geometry.ts";
 import type { WallGeom } from "./walls.ts";
 
 /**
@@ -220,6 +220,40 @@ function unbound(shape: Shape): Shape {
   return { ...shape, geom };
 }
 
+function samePoints(a: readonly Point[], b: readonly Point[]): boolean {
+  return a === b || (a.length === b.length && a.every((p, i) => p.xIn === b[i]!.xIn && p.yIn === b[i]!.yIn));
+}
+
+function sameRegionGeom(a: Extract<Shape["geom"], { kind: "polyline" }>, b: Extract<Shape["geom"], { kind: "polyline" }>): boolean {
+  if (!samePoints(a.points, b.points)) return false;
+  const ah = a.holes ?? [];
+  const bh = b.holes ?? [];
+  return ah.length === bh.length && ah.every((ring, i) => samePoints(ring, bh[i]!));
+}
+
+function boxesTouch(a: Box, b: Box, pad: number): boolean {
+  return a.x0 <= b.x1 + pad && a.x1 >= b.x0 - pad && a.y0 <= b.y1 + pad && a.y1 >= b.y0 - pad;
+}
+
+function wallBounds(geom: WallGeom): Box {
+  const half = geom.thicknessIn / 2;
+  return {
+    x0: Math.min(geom.a.xIn, geom.b.xIn) - half,
+    y0: Math.min(geom.a.yIn, geom.b.yIn) - half,
+    x1: Math.max(geom.a.xIn, geom.b.xIn) + half,
+    y1: Math.max(geom.a.yIn, geom.b.yIn) + half,
+  };
+}
+
+function mapSeed(seed: Point, was: Box, is: Box): Point {
+  const along = (v: number, a0: number, a1: number, b0: number, b1: number): number =>
+    a1 - a0 > 1e-9 ? b0 + ((v - a0) / (a1 - a0)) * (b1 - b0) : v + (b0 - a0);
+  return {
+    xIn: along(seed.xIn, was.x0, was.x1, is.x0, is.x1),
+    yIn: along(seed.yIn, was.y0, was.y1, is.y0, is.y1),
+  };
+}
+
 /**
  * AutoCAD's associative hatch: a region whose edges changed is traced again inside them. Its own inside point is
  * carried along with its edges' box (a Rectangle grown from a corner takes the point with it), then the area
@@ -231,10 +265,24 @@ export function followBoundHatches(before: Sheet, after: Sheet): Sheet {
   if (!after.shapes.some((shape) => shape.geom.kind === "polyline" && shape.geom.boundBy)) return after;
   const old = new Map(before.shapes.map((shape) => [shape.id, shape]));
   const now = new Map(after.shapes.map((shape) => [shape.id, shape]));
-  const wallsOf = (sheet: Sheet): Shape[] => sheet.shapes.filter((shape) => shape.geom.kind === "wall");
+  const wallsOf = (sheet: Sheet): (Shape & { readonly geom: WallGeom })[] =>
+    sheet.shapes.filter(
+      (shape): shape is Shape & { readonly geom: WallGeom } =>
+        shape.geom.kind === "wall" && !isLayerHidden(sheet.layerStates, shape.layerId),
+    );
   const oldWalls = wallsOf(before);
   const newWalls = wallsOf(after);
-  const wallsMoved = oldWalls.length !== newWalls.length || newWalls.some((wall, i) => wall.geom !== oldWalls[i]!.geom);
+  const oldWallById = new Map(oldWalls.map((wall) => [wall.id, wall]));
+  const newWallById = new Map(newWalls.map((wall) => [wall.id, wall]));
+  const wallsMoved = oldWalls.length !== newWalls.length || newWalls.some((wall) => oldWallById.get(wall.id)?.geom !== wall.geom);
+  let wallSolids: Point[][] | null = null;
+  const inWallBody = (pt: Point): boolean => {
+    if (!wallSolids) {
+      const { pieces, hubs } = wallPieces(newWalls.map((wall) => ({ id: wall.id, geom: wall.geom })));
+      wallSolids = [...pieces.values(), ...hubs].filter((ring) => ring.length >= 3);
+    }
+    return wallSolids.some((ring) => pointInRing(pt, ring));
+  };
   let changed = false;
   const shapes = after.shapes.map((shape) => {
     const geom = shape.geom;
@@ -245,7 +293,7 @@ export function followBoundHatches(before: Sheet, after: Sheet): Sheet {
     const moved = by.some((id) => (id === "walls" ? wallsMoved : old.get(id)?.geom !== now.get(id)?.geom));
     if (!moved) {
       // Moved, cut or reshaped by itself: it is no longer the area inside its edges.
-      if (prev.geom !== geom) {
+      if (!sameRegionGeom(prev.geom, geom)) {
         changed = true;
         return unbound(shape);
       }
@@ -254,15 +302,38 @@ export function followBoundHatches(before: Sheet, after: Sheet): Sheet {
     changed = true;
     if (by.some((id) => id !== "walls" && !now.has(id))) return unbound(shape);
     const seed0 = regionInteriorPoint(prev.geom.points, prev.geom.holes);
-    const ownBox = (from: Map<string, Shape>): Box | null => boxOf(by.flatMap((id) => (id === "walls" ? [] : from.get(id) ? edgesOf(from.get(id)!).flat() : [])));
-    const was = ownBox(old);
-    const is = ownBox(now);
     if (!seed0) return unbound(shape);
-    let seed = seed0;
-    if (was && is) {
-      if (seed0.xIn < was.x0 || seed0.xIn > was.x1 || seed0.yIn < was.y0 || seed0.yIn > was.y1) return unbound(shape);
-      const along = (v: number, a0: number, a1: number, b0: number, b1: number): number => (a1 - a0 > 1e-9 ? b0 + ((v - a0) / (a1 - a0)) * (b1 - b0) : v + (b0 - a0));
-      seed = { xIn: along(seed0.xIn, was.x0, was.x1, is.x0, is.x1), yIn: along(seed0.yIn, was.y0, was.y1, is.y0, is.y1) };
+    const hasWalls = by.includes("walls");
+    const nonWallPts = (from: Map<string, Shape>): Point[] =>
+      by.flatMap((id) => (id === "walls" ? [] : from.get(id) ? edgesOf(from.get(id)!).flat() : []));
+    const seeds: Point[] = [];
+    if (!hasWalls) {
+      const was = boxOf(nonWallPts(old));
+      const is = boxOf(nonWallPts(now));
+      if (was && is) {
+        if (seed0.xIn < was.x0 || seed0.xIn > was.x1 || seed0.yIn < was.y0 || seed0.yIn > was.y1) return unbound(shape);
+        seeds.push(mapSeed(seed0, was, is));
+      } else {
+        seeds.push(seed0);
+      }
+    } else {
+      const prevBox = boxOf(prev.geom.points);
+      const roomWallIds = prevBox
+        ? oldWalls.filter((wall) => boxesTouch(wallBounds(wall.geom), prevBox, HATCH_GAP_IN + 0.01)).map((wall) => wall.id)
+        : [];
+      const roomPts = (wallMap: Map<string, Shape & { readonly geom: WallGeom }>, shapeMap: Map<string, Shape>): Point[] => [
+        ...nonWallPts(shapeMap),
+        ...roomWallIds.flatMap((id) => {
+          const wall = wallMap.get(id);
+          return wall ? [wall.geom.a, wall.geom.b] : [];
+        }),
+      ];
+      const was = boxOf(roomPts(oldWallById, old));
+      const is = boxOf(roomPts(newWallById, now));
+      if (was && is && seed0.xIn >= was.x0 && seed0.xIn <= was.x1 && seed0.yIn >= was.y0 && seed0.yIn <= was.y1) {
+        seeds.push(mapSeed(seed0, was, is));
+      }
+      seeds.push(seed0);
     }
     const polys: Point[][] = [];
     const owners: string[] = [];
@@ -273,15 +344,28 @@ export function followBoundHatches(before: Sheet, after: Sheet): Sheet {
         owners.push(id);
       }
     }
-    if (by.includes("walls")) {
-      for (const ring of wallFaceRings(newWalls.map((wall) => ({ id: wall.id, geom: wall.geom as WallGeom })))) {
+    if (hasWalls) {
+      for (const ring of wallFaceRings(newWalls.map((wall) => ({ id: wall.id, geom: wall.geom })))) {
         if (ring.length < 3) continue;
         polys.push([...ring, ring[0]!]);
         owners.push("walls");
       }
     }
     const edges: HatchEdges = { polys, owners };
-    const found = boundaryIn(regionGraph(polys, HATCH_TOL_IN), seed) ?? boundaryIn(regionGraph(polys, HATCH_TOL_IN, HATCH_GAP_IN), seed);
+    const validSeeds = hasWalls ? seeds.filter((pt) => !inWallBody(pt)) : seeds;
+    const tight = regionGraph(polys, HATCH_TOL_IN);
+    let found: Boundary | null = null;
+    for (const seed of validSeeds) {
+      found = boundaryIn(tight, seed);
+      if (found) break;
+    }
+    if (!found && validSeeds.length > 0) {
+      const gap = regionGraph(polys, HATCH_TOL_IN, HATCH_GAP_IN);
+      for (const seed of validSeeds) {
+        found = boundaryIn(gap, seed);
+        if (found) break;
+      }
+    }
     if (!found) return unbound(shape);
     const { holes: _holes, boundBy: _by, ...rest } = geom;
     return {
