@@ -129,13 +129,21 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   /* A control on an accent strip: a darker step in light mode, so white words stay above 4.5:1. */
   --on-accent-hover: #00000026;
   --on-accent-pressed: #00000040;
-  --focus-ring: 0 0 0 2px var(--accent-mid);
+  /* Survey's ring (styles.css :focus-visible): calm grey text-2, never the accent. */
+  --focus: var(--ink-body);
+  --focus-ring: 0 0 0 2px var(--focus);
 
   /* Semantic: one set */
   --ok: #1f7a4d;
   --warn: #9a5b00;
   --error: #d92d20; /* danger */
   --error-text: #b42318; /* danger-text */
+  /* The filled red confirm (Survey hub.css .is-danger primary): its own three
+     steps and white words. */
+  --danger-fill: var(--error);
+  --danger-fill-hover: var(--error-hover);
+  --danger-fill-press: var(--error-press);
+  --on-danger: #ffffff;
   /* A damaged job's badge in the Open list: the error hue at a wash, as --accent-wash is to --accent */
   --error-wash: #fdeceb;
   /* Something cut by the Viewport's frame, in the Markups list: the warn hue at a wash */
@@ -229,12 +237,18 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --accent-mid: color-mix(in srgb, var(--accent) 60%, var(--panel));
   --on-accent-hover: #ffffff29;
   --on-accent-pressed: #ffffff40;
-  --focus-ring: 0 0 0 2px var(--accent-mid);
+  /* Survey's ring (styles.css :focus-visible): calm grey text-2, never the accent. */
+  --focus: var(--ink-body);
+  --focus-ring: 0 0 0 2px var(--focus);
 
   --ok: #8baa6e;
   --warn: #d4a54a;
   --error: #ef4444; /* danger */
   --error-text: #f87171; /* danger-text */
+  --danger-fill: #dc2626; /* Survey suite --danger-fill */
+  --danger-fill-hover: #ef4444; /* --danger */
+  --danger-fill-press: #b91c1c; /* --danger-press */
+  --on-danger: #ffffff;
   --error-wash: color-mix(in srgb, var(--error) 15%, var(--panel));
   --warn-wash: color-mix(in srgb, var(--warn) 15%, var(--panel));
 
@@ -257,7 +271,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --shadow-dialog: 0 0 0 1px #2c2c2f, 0 24px 60px #0000008c;
   --shadow-popover: var(--shadow-float);
   --shadow-paper: 0 0 0 0.5px #00000066, 0 1px 3px #00000059, 0 4px 16px #00000066;
-  --overlay: rgba(0, 0, 0, 0.5);
+  --overlay: rgba(10, 10, 11, 0.6); /* Survey suite --overlay-scrim */
   --scrim-canvas: color-mix(in srgb, var(--desk) 58%, transparent);
 
   /* Glyphs the schedule grid paints as background pictures. A picture cannot read a
@@ -284,7 +298,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --font-paper-calibri: Calibri, Carlito, sans-serif;
   --font-paper-arial: Arial, "Liberation Sans", sans-serif;
   --font-paper-verdana: Verdana, "DejaVu Sans", sans-serif;
-  --tracking-ui: 0.1px;
+  --tracking-ui: 0; /* Survey sets no extra letter-spacing on its UI */
   --tracking-mono: 0.5px;
   --text-badge: 9px;
   /* Survey's sizes for its shared controls (KAL-810): a button's label, a
@@ -410,7 +424,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --dur-window: var(--motion-dialog);
   /* A menu slides 8px from the side it opens on. */
   --slide: 8px;
-  --tooltip-delay: 700ms;
+  --tooltip-delay: 400ms;
   --ease: var(--ease-out);
   --dur-grow: var(--motion-panel);
   --ease-grow: var(--ease-out);

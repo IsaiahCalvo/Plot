@@ -115,12 +115,17 @@ function panelHits(hits: readonly DrawingHit[], k = 1): string {
     .join("");
 }
 
-/** A detail Sheet while the drawing art loads: one line in the middle, never cached. */
+/**
+ * A detail Sheet while the drawing art loads, never cached. As Survey shows a
+ * page it has not drawn yet (skeleton.css .sk-paper-sweep): the paper keeps
+ * its size under a faint still tint, with one quiet grey line in the middle.
+ */
 function artLoadingSvg(sheet: Sheet): string {
   const box = viewportBoxInches(sheet);
   return `<svg class="detail-sheet" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" data-art-loading="">
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
-      <text x="${r(box.w / 2)}" y="${r(box.h / 2)}" text-anchor="middle" font-size="0.3" font-family="Arial, sans-serif" fill="#4a5566">Loading the drawings…</text>
+      <rect x="0" y="0" width="${r(box.w)}" height="${r(box.h)}" fill="rgb(20 24 32 / 0.04)"/>
+      <text x="${r(box.w / 2)}" y="${r(box.h / 2)}" text-anchor="middle" font-size="0.3" font-family="Arial, sans-serif" fill="#666666">Loading the drawings…</text>
     </svg>`;
 }
 

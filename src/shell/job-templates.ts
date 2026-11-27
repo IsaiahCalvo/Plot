@@ -2,6 +2,7 @@ import type { JobTemplateRow } from "../document/job-template-api.ts";
 import { jobFromTemplate } from "../document/job-template.ts";
 import { parsePlotValue, type PlotDocument } from "../document/model.ts";
 import { openSaveJobTemplate } from "./job-template-save.ts";
+import { skeletonBlockHtml, skeletonHtml, skeletonWidth } from "./skeleton.ts";
 
 function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -80,8 +81,16 @@ function rowHtml(row: JobTemplateRow): string {
 
 function listHtml(): string {
   if (!start.loaded) {
-    // Grey rows the size of the real ones while the list loads (suite rules: no pop-in).
-    return `<ul class="job-template-list is-loading" data-job-template-list aria-busy="true"><li class="job-template-ghost"></li><li class="job-template-ghost"></li></ul>`;
+    // Rows the size of the real ones while the list loads, in Survey's skeleton look (skeleton.ts):
+    // still grey blocks for the radio, the name and the Page count, shown after a short wait.
+    return skeletonHtml({
+      tag: "ul",
+      label: "Loading job templates…",
+      className: "job-template-list is-loading",
+      inner: [0, 1]
+        .map((i) => `<li class="job-template-ghost" aria-hidden="true">${skeletonBlockHtml({ w: 14, h: 14, round: true })}${skeletonBlockHtml({ w: skeletonWidth(i, 0.7), h: 11 })}${skeletonBlockHtml({ w: 44, h: 9, className: "sk-end" })}</li>`)
+        .join(""),
+    }).replace("<ul ", "<ul data-job-template-list ");
   }
   if (start.failed) return `<p class="empty-note job-template-list" data-job-template-list role="alert">${escapeHtml(start.failed)}</p>`;
   if (start.rows.length === 0) {

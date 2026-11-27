@@ -30,7 +30,7 @@ describe("Wave 14 suite UI polish — placeholders, focus rings, tokens, and sui
     }
 
     const states = readFileSync("src/styles/states.css", "utf8");
-    expect(states).toMatch(/\.layer-fold:focus-visible\s*\{[\s\S]*?outline:\s*none;[\s\S]*?box-shadow:\s*inset 0 0 0 2px var\(--accent-mid\);/);
+    expect(states).toMatch(/\.layer-fold:focus-visible\s*\{[\s\S]*?outline:\s*none;[\s\S]*?box-shadow:\s*inset 0 0 0 2px var\(--focus\);/);
   });
 
   it("replaces deleted --hud-ink token in draw.css with --ink", () => {

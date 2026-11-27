@@ -6,6 +6,7 @@ import type { PlotShareFacts } from "../document/plot-share.ts";
 import { noteFromToastHtml } from "../shell/status-strip.ts";
 import { keyText } from "../shell/keymap.ts";
 import { nightlyRowHtml } from "../shell/nightly.ts";
+import { landingSkeletonHtml } from "../shell/skeleton.ts";
 
 /**
  * What is left of version 1's chrome: the File menu, the two file dialogs, the
@@ -184,6 +185,8 @@ export function renderCreateProjectDialogHtml(input: {
 
 export function renderOpenPlotsDialogHtml(input: {
   plots: readonly LandingPlot[];
+  /** The job list has not come back yet: skeleton rows, as Survey shows (skeleton.ts). */
+  loading?: boolean;
   openPath: string | null;
   busy: boolean;
   sort?: LandingSort;
@@ -196,10 +199,10 @@ export function renderOpenPlotsDialogHtml(input: {
     <div class="dialog-backdrop" data-open-dialog>
       <div class="dialog open-dialog" role="dialog" aria-modal="true" aria-labelledby="open-plots-title">
         <h2 id="open-plots-title">Open a job</h2>
-        ${rows ? `<ul class="landing-list plots${input.canDelete ? " has-delete" : ""}" aria-label="Projects">${rows}</ul>` : `<p class="empty-note">No Projects yet. New Project makes one.</p>`}
+        ${input.loading && !rows ? landingSkeletonHtml(4) : rows ? `<ul class="landing-list plots${input.canDelete ? " has-delete" : ""}" aria-label="Projects">${rows}</ul>` : `<p class="empty-note">No Projects yet. New Project makes one.</p>`}
         <div class="dialog-actions">
           <button type="button" class="p-btn" data-open-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
-          ${rows ? "" : `<button type="button" class="p-btn is-primary" data-open-create ${input.busy ? "disabled" : ""}>${icon("plus", 16)}New Project</button>`}
+          ${rows || input.loading ? "" : `<button type="button" class="p-btn is-primary" data-open-create ${input.busy ? "disabled" : ""}>${icon("plus", 16)}New Project</button>`}
         </div>
       </div>
     </div>`;
@@ -370,6 +373,8 @@ export function renderLandingDeskHtml(
   input: {
     toast?: string;
     plots?: readonly LandingPlot[];
+    /** The job list has not come back yet: skeleton rows in the table's place (Survey's look, skeleton.ts). */
+    loading?: boolean;
     sort?: LandingSort;
     query?: string;
     canDelete?: boolean;
@@ -401,7 +406,7 @@ export function renderLandingDeskHtml(
             </div>
             ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}
             ${input.account?.noteHtml ?? ""}
-            ${landingListHtml(plots, view, input.account?.rows, input.canDelete)}
+            ${input.loading && plots.length === 0 ? landingSkeletonHtml() : landingListHtml(plots, view, input.account?.rows, input.canDelete)}
             ${input.account?.afterHtml ?? ""}
           </main>
         </div>

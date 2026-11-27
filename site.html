@@ -29,11 +29,25 @@
       .boot-note button, .load-banner button { font: inherit; font-weight: 600; padding: 7px 16px; border-radius: 6px; border: 0; background: #0062e6; color: #fff; cursor: pointer; }
       .load-banner { position: fixed; z-index: 2147483647; top: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); box-sizing: border-box; display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 8px; background: #fff; border: 1px solid #e3b4b4; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); font: 14px/1.4 system-ui, sans-serif; color: #1c2430; }
       @keyframes boot-show { to { opacity: 1; } }
+      /* While Plot loads: Survey's quiet loading look (QuietLoading.jsx, owner 2026-11-27 "Survey needs
+         to be treated as the standard"). Nothing for 300ms, so a fast load shows nothing, then a thin
+         120px bar over one small grey line, fading in together. */
+      .boot-note.is-quiet { display: flex; flex-direction: column; align-items: center; gap: 14px; position: fixed; inset: 0; margin: 0; max-width: none; justify-content: center; box-sizing: border-box; opacity: 0; animation: boot-in 220ms ease-out 300ms forwards; }
+      .boot-note.is-quiet h1 { margin: 0; font: 400 13px/18px "Geist", system-ui, -apple-system, "Segoe UI", sans-serif; color: #666666; }
+      .boot-note.is-quiet .boot-slow { max-width: 440px; margin: 0; font-size: 13px; line-height: 18px; color: #666666; }
+      .boot-bar { position: relative; width: 120px; height: 3px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, #666666 22%, transparent); }
+      .boot-bar::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; border-radius: 2px; background: #4b4b4b; animation: boot-bar 1.4s ease-in-out infinite; }
+      @keyframes boot-in { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes boot-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+      @media (prefers-reduced-motion: reduce) { .boot-note.is-quiet { animation-duration: 1ms; } .boot-bar::after { animation: none; left: 30%; } }
       /* Dark (the suite greys and Plot blue): the same notes before the app's own styles load. */
       html[data-theme="dark"] { background: #131315; color-scheme: dark; }
       html[data-theme="dark"] .boot-note, html[data-theme="dark"] .load-banner { color: #e8e7e2; }
       html[data-theme="dark"] .boot-note p { color: #d2d1cc; }
       html[data-theme="dark"] .boot-note .boot-file { color: #9a9a97; }
+      html[data-theme="dark"] .boot-note.is-quiet h1, html[data-theme="dark"] .boot-note.is-quiet .boot-slow { color: #9a9a97; }
+      html[data-theme="dark"] .boot-bar { background: color-mix(in srgb, #9a9a97 22%, transparent); }
+      html[data-theme="dark"] .boot-bar::after { background: #d2d1cc; }
       html[data-theme="dark"] .boot-note button, html[data-theme="dark"] .load-banner button { background: #5b9cff; color: #131315; }
       html[data-theme="dark"] .load-banner { background: #1c1c1e; border-color: #ef4444; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); }
     </style>
@@ -109,9 +123,9 @@
   </head>
   <body>
     <div id="app">
-      <div class="boot-note" data-boot-note>
+      <div class="boot-note is-quiet" data-boot-note role="status" aria-live="polite">
+        <span class="boot-bar" aria-hidden="true"></span>
         <h1>Loading Plot…</h1>
-        <p>This takes a few seconds the first time.</p>
         <p class="boot-slow">Still loading. The first visit downloads about 5 MB, so a slow connection can take a while.</p>
       </div>
     </div>

@@ -115,9 +115,23 @@
   letter-spacing: inherit;
 }
 
-:where(button, input, select, textarea, [tabindex]):focus-visible {
+/* Survey's ring: 2px of text-2 drawn 2px outside the control (Survey
+   styles.css :focus-visible). Typing fields never take it: the caret shows
+   where you are, and the field's own border and fill change (chrome.css,
+   panels.css). After a press no ring shows at all (focus-ring-source.ts). */
+:where(button, select, [tabindex], a[href], input[type="checkbox"], input[type="radio"], input[type="range"], input[type="button"], input[type="submit"], input[type="color"], input[type="file"]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="color"], [type="file"]), textarea, [contenteditable]:not([contenteditable="false"])):focus-visible {
   outline: none;
-  box-shadow: var(--focus-ring);
+}
+
+html[data-focus-ring="pointer"] :focus-visible:not(textarea, select, [contenteditable], [contenteditable] *, input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="file"])) {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 /* A file picker is a label over a see-through file box (.sr-file, a real hit
@@ -414,9 +428,11 @@ button:disabled,
   height: var(--h-control);
   margin: 0;
   padding: var(--sp-1) var(--sp-15);
-  border: 1px solid transparent;
+  /* The same field as panels.css .pp-input (Survey's): the edge line on the
+     panel, raised on hover, text-3 line on raised-2 while focused. */
+  border: 1px solid var(--edge);
   border-radius: var(--r-control);
-  background: var(--fill);
+  background: var(--panel);
   color: var(--ink);
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
   outline: none;
@@ -430,12 +446,19 @@ button:disabled,
   padding-right: 22px;
 }
 
-.menu-field input:hover {
-  border-color: var(--hairline-strong);
+.menu-field input:hover,
+#app .props-panel select:hover,
+#app .dock-sets select:hover,
+#app .left-panel select:hover {
+  background: var(--fill);
 }
 
-.menu-field input:focus {
-  border-color: var(--accent);
+.menu-field input:focus,
+#app .props-panel select:focus,
+#app .dock-sets select:focus,
+#app .left-panel select:focus {
+  border-color: var(--ink-muted);
+  background: var(--fill-2);
   outline: none;
   box-shadow: none;
 }
@@ -1329,7 +1352,8 @@ button:disabled,
   z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-05);
+  /* Survey's menus stack their rows with no gap (annotationContextMenu.css). */
+  gap: 0;
   min-width: 180px;
   max-height: 70vh;
   overflow-y: auto;
@@ -1340,7 +1364,7 @@ button:disabled,
   box-shadow: var(--shadow-float);
   color: var(--ink);
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
-  letter-spacing: var(--tracking-ui);
+  letter-spacing: 0;
   animation: plot-pop-down var(--dur-fade) var(--ease);
 }
 
@@ -1363,11 +1387,14 @@ button:disabled,
 .popover-head,
 .menu-group {
   margin: 0;
-  padding: var(--sp-15) var(--menu-item-pad-x);
+  /* Survey's menu heading: 11/600 caption grey, 4px 10px 2px. */
+  padding: 4px var(--menu-item-pad-x) 2px;
   color: var(--ink-muted);
-  font-weight: var(--weight-regular);
+  font-size: 11px;
+  font-weight: var(--weight-strong);
+  line-height: 16px;
   text-transform: none;
-  letter-spacing: var(--tracking-ui);
+  letter-spacing: 0;
 }
 
 /* A <label> row (Place floor plan, which wraps its file input) drops the
@@ -1401,13 +1428,14 @@ label.dock-btn {
   color: var(--ink);
 }
 
+/* Survey's row hover is raised-2 (--surface-3), one step above raised. */
 #app .menu-item:hover:not(:disabled),
 .popover .menu-item:hover:not(:disabled) {
-  background: var(--fill);
+  background: var(--fill-2);
 }
 
 .menu-item .ic {
-  color: var(--ink-body);
+  color: var(--ink-muted);
 }
 
 /* The Snap menu's polar angles: one row of small choices, so the menu fits a 768 px window. */
@@ -1434,13 +1462,15 @@ label.dock-btn {
 }
 
 .polar-step:hover {
-  background: var(--fill);
+  background: var(--fill-2);
 }
 
+/* Chosen words never turn the accent (Survey tokens.css revision 5): the
+   selected fill, ink words at 600. */
 .polar-step[aria-checked="true"] {
   background: var(--accent-wash);
-  color: var(--accent);
-  font-weight: var(--weight-medium);
+  color: var(--ink);
+  font-weight: var(--weight-strong);
 }
 
 .menu-item > span {
@@ -1486,8 +1516,11 @@ label.dock-btn {
   font-weight: 600;
 }
 
+/* The current row: ink words at 600, never accent words (Survey tokens.css
+   revision 5). A chosen icon may keep the accent. */
 #app .menu-item[aria-current="true"] {
-  color: var(--accent);
+  color: var(--ink);
+  font-weight: var(--weight-strong);
 }
 
 #app .menu-item[aria-current="true"] .ic {
@@ -1527,11 +1560,12 @@ label.dock-btn {
   visibility: hidden;
 }
 
+/* Survey's separator: the line across the menu, 4px above and below. */
 .menu-rule {
   flex: 0 0 auto;
   height: 1px;
-  margin: var(--sp-05) var(--sp-15);
-  background: var(--hairline);
+  margin: 4px 0;
+  background: var(--hairline-mid);
 }
 
 .menu-note {
@@ -1829,15 +1863,16 @@ label.dock-btn {
 .toast {
   display: flex;
   align-items: center;
-  gap: var(--sp-15);
-  max-width: min(560px, calc(100vw - var(--sp-4)));
+  /* Survey's ToastHost.css: 16px between the words and the action, 420 wide at most. */
+  gap: var(--sp-4);
+  max-width: min(420px, calc(100vw - var(--sp-4)));
   min-height: var(--h-bar);
   /* Survey's toast card (KAL-810; its ToastHost.css): panel, a line edge,
      heading ink at 13/500, 9px 14px, 8px corners, its deep shadow. It stays
      under the Sheet tabs, not at the bottom as in Survey, so it never covers
      Plot's bottom dock. */
   box-sizing: border-box;
-  padding: 7px 14px;
+  padding: 9px 14px;
   border: 1px solid var(--hairline-mid);
   border-radius: var(--r-menu);
   background: var(--panel);
@@ -1846,7 +1881,7 @@ label.dock-btn {
   font: var(--weight-medium) var(--text-toast) / var(--lh-toast) var(--font-ui);
   /* A passing notice never eats a press meant for the paper under it. */
   pointer-events: none;
-  animation: plot-pop-down var(--dur-fade) var(--ease);
+  animation: plot-pop-down var(--motion-toast) var(--ease-out);
 }
 
 /* An action or a close button sits nearer the right edge. */
@@ -1868,19 +1903,27 @@ label.dock-btn {
   overflow-wrap: anywhere;
 }
 
+/* Survey's toast action (ToastHost.css .app-toast__action): the calm text
+   link, underlined, text-2 words at 400 that firm to ink under the mouse. */
 #app .toast-action {
   pointer-events: auto;
   flex: 0 0 auto;
-  height: var(--h-icon-button);
-  padding: 0 var(--sp-15);
-  border-radius: var(--r-small);
-  color: var(--accent);
-  font-weight: var(--weight-medium);
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink-body);
+  font: inherit;
+  font-weight: var(--weight-regular);
+  text-decoration: underline;
   white-space: nowrap;
 }
 
 #app .toast-action:hover {
-  background: var(--accent-wash);
+  background: none;
+  color: var(--ink);
 }
 
 .toast .ic {

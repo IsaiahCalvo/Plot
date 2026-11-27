@@ -10,9 +10,10 @@
 
 import { placeFloating } from "./float.ts";
 
-const OPEN_DELAY_MS = 700;
+/** Survey's first tooltip waits 400ms (src/components/Tooltip.jsx). */
+const OPEN_DELAY_MS = 400;
 /** Moving to a neighbor inside this window shows its tip at once. */
-const SKIP_WINDOW_MS = 400;
+const SKIP_WINDOW_MS = 600;
 const GAP_PX = 6;
 
 let node: HTMLElement | null = null;

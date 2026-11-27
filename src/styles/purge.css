@@ -67,6 +67,7 @@
 
 .dialog-backdrop .dialog .purge-row input:focus-visible {
   border-radius: 2px;
+  outline: none;
   box-shadow: var(--focus-ring);
 }
 
