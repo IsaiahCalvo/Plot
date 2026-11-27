@@ -11,7 +11,7 @@
  * without his say.
  */
 import "../styles/save-guard.css";
-import { parsePlot, type PlotDocument } from "../document/model.ts";
+import { parsePlotValue, type PlotDocument } from "../document/model.ts";
 import { jsonBody } from "../document/save-body.ts";
 import { SAVE_WORD, saveDotClass, saveState } from "./contracts.ts";
 import { renderSaveStateHtml, saveDetailsShown, setSaveDetailsOpen } from "./title-bar.ts";
@@ -165,7 +165,7 @@ async function diskIsLastAttempt(path: string): Promise<boolean> {
   try {
     const opened = await post("/api/plots/open", { path });
     if (opened.status !== 200) return false;
-    const same = JSON.stringify(opened.body.document) === JSON.stringify(parsePlot(JSON.stringify(lastFailed)));
+    const same = JSON.stringify(opened.body.document) === JSON.stringify(parsePlotValue(lastFailed));
     if (same && typeof opened.body.revision === "string") {
       revision = opened.body.revision;
       base = lastFailed;
@@ -457,7 +457,7 @@ async function followOutsideEdits(): Promise<void> {
     if (path !== openPath || mode !== "editor" || saveState.get() !== "saved" || pendingWrites > 0) return;
     revision = opened.body.revision;
     const label = head.label ?? "Changed outside this tab";
-    const theirs = parsePlot(JSON.stringify(opened.body.document));
+    const theirs = parsePlotValue(opened.body.document);
     // What this tab holds without having written it (plans measured as the job opened, the view it
     // opened to) stays on top of the outside edit, so a plan does not turn pale when a command lands.
     const mine = deps.current()?.document;
@@ -486,7 +486,7 @@ async function rebaseOnOutside(mine: PlotDocument): Promise<PlotDocument | null>
     const head = await fetch(`/api/agent/revision?path=${encodeURIComponent(path)}`).then((r) => (r.ok ? (r.json() as Promise<{ revision: string | null; label: string | null }>) : null)).catch(() => null);
     const opened = await post("/api/plots/open", { path });
     if (opened.status !== 200 || typeof opened.body.revision !== "string" || path !== openPath) return null;
-    const theirs = parsePlot(JSON.stringify(opened.body.document));
+    const theirs = parsePlotValue(opened.body.document);
     const merged = mergeOutsideEdit(base, mine, theirs);
     if (!merged) {
       console.info(`Plot: the outside edit and this tab both changed ${lastClashAt()}`);

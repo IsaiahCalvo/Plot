@@ -25,7 +25,7 @@ export async function inspectPdfBytes(input: {
 }): Promise<PlaceUnderlayInput> {
   try {
     const data = input.bytes.slice();
-    const bytesBase64 = encodeUnderlayBytes(input.bytes.slice());
+    const bytesBase64 = encodeUnderlayBytes(input.bytes);
     const task = pdfjs.getDocument({ data, disableAutoFetch: true, disableStream: true });
     const pdf = await task.promise;
     try {

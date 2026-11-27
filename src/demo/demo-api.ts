@@ -9,7 +9,8 @@ import { APPEARANCE_KEY } from "../shell/appearance.ts";
 import { notesLibraryRoute, type NotesLibraryStore } from "../document/notes-library-api.ts";
 import { jobTemplatesRoute, JobTemplateError, type JobTemplateStore } from "../document/job-template-api.ts";
 import { emptyNotesLibrary, NotesLibraryError, parseNotesLibrary } from "../document/notes-library.ts";
-import { parsePlot, type PlotDocument } from "../document/model.ts";
+import { parsePlotValue, type PlotDocument } from "../document/model.ts";
+import { collectReferencedBlobIds, extractBlobsFromJson, packDeduplicatedJson, unpackDeduplicatedJson } from "../document/blob-dedupe.ts";
 import { renderDraftPdf, renderIssuePdf, type PrintScope } from "../document/print.ts";
 import { inspectIssuePdf } from "../document/pdf-write.ts";
 import { showIssuedPdf } from "./demo-preview.ts";
@@ -165,11 +166,27 @@ function noteUnwritten(): void {
   whenIdle(writeStore);
 }
 
+function writeDeduplicatedKeep(storageKey: string, value: unknown): void {
+  if (big.hasBlobPool && big.putBlobs) {
+    const { json, blobs } = extractBlobsFromJson(value, big.getBlob ? (id) => big.getBlob!(id) : undefined);
+    big.putBlobs(blobs, storageKey);
+    big.setItem(storageKey, json);
+  } else {
+    big.setItem(storageKey, packDeduplicatedJson(value));
+  }
+}
+
+function pruneOrphanBlobs(): void {
+  if (!big.hasBlobPool || !big.pruneBlobs) return;
+  const live = collectReferencedBlobIds(big.getItem(STORE_KEY), big.getItem(BACKUPS_KEY));
+  big.pruneBlobs(live);
+}
+
 export function writeStore(): void {
   if (!unwritten) return;
   unwritten = false;
   try {
-    if (memory) big.setItem(STORE_KEY, JSON.stringify(memory));
+    if (memory) writeDeduplicatedKeep(STORE_KEY, memory);
   } catch {
     // Storage full or blocked: keep working from memory for this visit.
   }
@@ -227,7 +244,7 @@ function load(): Store {
   try {
     const raw = big.getItem(STORE_KEY);
     fresh = raw === null;
-    memory = raw ? (JSON.parse(raw) as Store) : {};
+    memory = raw ? unpackDeduplicatedJson<Store>(raw, big.getBlob ? (id) => big.getBlob!(id) : undefined) : {};
   } catch {
     fresh = true;
     memory = {};
@@ -236,14 +253,14 @@ function load(): Store {
   // brings up an old .plt, so a new field (Typicals, Cable Types) is never missing.
   for (const [path, document] of Object.entries(memory)) {
     try {
-      memory[path] = parsePlot(JSON.stringify(document));
+      memory[path] = parsePlotValue(document);
     } catch {
       delete memory[path];
     }
   }
   // The samples go in on the first visit only, so a renamed or changed sample stays as he left it.
   if (fresh) {
-    for (const [path, seed] of Object.entries(options.seeds)) memory[path] ??= parsePlot(JSON.stringify(seed));
+    for (const [path, seed] of Object.entries(options.seeds)) memory[path] ??= parsePlotValue(seed);
   } else {
     takeNewSeeds(memory);
   }
@@ -263,7 +280,7 @@ function takeNewSeeds(store: Store): void {
       for (let n = 2; Object.keys(store).some((p) => p.split("/")[0] === name); n += 1) name = `${folder} (${edition.keepOldAs} ${n})`;
       store[`${name}/${name}.plt`] = { ...old, project: { ...old.project, name } };
     }
-    store[path] = parsePlot(JSON.stringify(seed));
+    store[path] = parsePlotValue(seed);
   }
   persist(store);
 }
@@ -324,7 +341,7 @@ const templateStore: JobTemplateStore = {
     return Object.entries(readTemplates()).map(([name, row]) => {
       let document: PlotDocument | null = null;
       try {
-        document = parsePlot(JSON.stringify(row.document));
+        document = parsePlotValue(row.document);
       } catch {
         // A damaged one is left out of the list.
       }
@@ -333,7 +350,7 @@ const templateStore: JobTemplateStore = {
   },
   read(name) {
     const row = readTemplates()[name];
-    return row ? parsePlot(JSON.stringify(row.document)) : null;
+    return row ? parsePlotValue(row.document) : null;
   },
   create(name, document) {
     writeTemplates({ ...readTemplates(), [name]: { document, savedAt: new Date().toISOString() } });
@@ -443,7 +460,11 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     failed.delete("backups");
     persist(nextStore);
     writeRevs(nextRevs);
-    try { big.setItem(BACKUPS_KEY, JSON.stringify(nextBackups)); } catch { /* storage full or private mode */ }
+    try {
+      writeDeduplicatedKeep(BACKUPS_KEY, nextBackups);
+    } catch { /* storage full or private mode */ }
+    writeStore();
+    pruneOrphanBlobs();
     try {
       const saved = sessionStorage.getItem(SESSION_KEY);
       if (saved && JSON.parse(saved)?.openPath === target) sessionStorage.removeItem(SESSION_KEY);
@@ -452,7 +473,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   }
   if (method === "POST" && url === "/api/plots/save") {
     const b = await body(init);
-    const document = parsePlot(JSON.stringify(b.document));
+    const document = parsePlotValue(b.document);
     const jobFolder = String(b.jobFolder ?? JOB()).trim() || JOB();
     const named = typeof b.fileName === "string" && b.fileName.trim() !== "";
     const fileName = named ? String(b.fileName).trim() : fileNameFor(document.project.name);
@@ -491,7 +512,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   if (method === "POST" && url === "/api/plots/rename") {
     const b = await body(init);
     const from = String(b.path);
-    const document = parsePlot(JSON.stringify(b.document));
+    const document = parsePlotValue(b.document);
     const to = `${from.split("/")[0]}/${fileNameFor(String(b.name))}`;
     const revs = readRevs();
     if (!store[from]) return json(409, { error: `${from.split("/")[1]} is no longer in this demo.`, code: "missing" });
@@ -520,7 +541,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   }
   if (method === "POST" && url === "/api/plots/issue") {
     const b = await body(init);
-    const document = parsePlot(JSON.stringify(b.document));
+    const document = parsePlotValue(b.document);
     const scope = (b.scope as PrintScope | undefined) ?? { kind: "all" };
     // The desk has just drawn this PDF and handed it to the browser as a download: show those bytes, not a second render.
     const bytes = lastPdf && Date.now() - lastPdf.at < 60_000 ? lastPdf.bytes : typeof b.draftSheetId === "string" && b.draftSheetId ? await renderDraftPdf(document, b.draftSheetId) : await renderIssuePdf(document, scope);
@@ -650,6 +671,7 @@ export async function installDemoApi(next: DemoOptions): Promise<void> {
   if (reset) {
     big.removeItem(STORE_KEY);
     big.removeItem(BACKUPS_KEY);
+    big.pruneBlobs?.(new Set());
   }
   askToKeep();
   // For walk scripts: the jobs as this tab holds them (they no longer sit in localStorage).

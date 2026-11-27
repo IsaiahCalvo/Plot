@@ -6,7 +6,7 @@ import type { Plugin } from "vite";
 import { existsSync, readFileSync } from "node:fs";
 import {
   listPlotsInJobFolder,
-  parsePlot,
+  parsePlotValue,
   patchingXlsxPathFor,
   plotFileName,
   preparePlotForSave,
@@ -366,7 +366,7 @@ export function plotLocalApi(): Plugin {
               sendJson(res, 400, { error: "Plot needs a job folder and a document" });
               return;
             }
-            const document = preparePlotForSave(parsePlot(JSON.stringify(body.document)));
+            const document = preparePlotForSave(parsePlotValue(body.document));
             const jobFolder = assertSafeRelativeName(body.jobFolder, "Job folder");
             const named = typeof body.fileName === "string" && body.fileName.trim().length > 0;
             const fileName = named ? assertSafeRelativeName(String(body.fileName), "File name") : plotFileName(document.project.name);
@@ -393,7 +393,7 @@ export function plotLocalApi(): Plugin {
               return;
             }
             const from = resolveUnderRoot(root, body.path);
-            const document = preparePlotForSave(parsePlot(JSON.stringify(body.document)));
+            const document = preparePlotForSave(parsePlotValue(body.document));
             const to = resolveUnderRoot(root, path.join(path.dirname(path.relative(root, from)), plotFileName(body.name)));
             const saved = renamePlot({
               document,
@@ -509,7 +509,7 @@ export function plotLocalApi(): Plugin {
               sendJson(res, 400, { error: "Plot needs a job folder and a document" });
               return;
             }
-            const document = preparePlotForSave(parsePlot(JSON.stringify(body.document)));
+            const document = preparePlotForSave(parsePlotValue(body.document));
             const jobFolder = assertSafeRelativeName(body.jobFolder, "Job folder");
             const fileName =
               typeof body.fileName === "string" && body.fileName.trim().length > 0
