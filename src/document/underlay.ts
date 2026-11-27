@@ -137,20 +137,87 @@ export function classifyUnderlay(input: { fileName: string; mimeType: string }):
   throw new Error(`${shown} isn't a floor plan Plot can place. Use a PDF, a DXF, or a still image such as JPEG or PNG.`);
 }
 
+/**
+ * Bounded LRU cache for decoded multi-KB base64 plan/image bytes.
+ * Opening a job, switching sheets, measuring contrast, reading rooms, and
+ * printing all decode the same underlay `bytesBase64`; returning a `.slice()`
+ * from the cache avoids repeating base64 decoding while keeping the cached
+ * buffer safe from `pdf.js` Worker ArrayBuffer transfers.
+ */
+const DECODE_CACHE_MIN_CHARS = 1024;
+const DECODE_CACHE_MAX_ENTRIES = 8;
+const DECODE_CACHE_MAX_BYTES = 64 * 1024 * 1024;
+type CachedDecode = { readonly bytes: Uint8Array; readonly canonical: boolean };
+const decodeCache = new Map<string, CachedDecode>();
+let decodeCacheBytes = 0;
+
+function cacheDecodedBytes(key: string, bytes: Uint8Array, canonical: boolean): void {
+  if (key.length < DECODE_CACHE_MIN_CHARS || bytes.byteLength > DECODE_CACHE_MAX_BYTES) return;
+  const existing = decodeCache.get(key);
+  if (existing) {
+    decodeCache.delete(key);
+    decodeCacheBytes -= existing.bytes.byteLength;
+  }
+  while (
+    decodeCache.size >= DECODE_CACHE_MAX_ENTRIES ||
+    (decodeCache.size > 0 && decodeCacheBytes + bytes.byteLength > DECODE_CACHE_MAX_BYTES)
+  ) {
+    const oldestKey = decodeCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldest = decodeCache.get(oldestKey)!;
+    decodeCache.delete(oldestKey);
+    decodeCacheBytes -= oldest.bytes.byteLength;
+  }
+  decodeCache.set(key, { bytes, canonical });
+  decodeCacheBytes += bytes.byteLength;
+}
+
+/** Read-only metrics for tests verifying decode cache hits and bounds. */
+export function underlayDecodeCacheStats(): { readonly entries: number; readonly bytes: number } {
+  return { entries: decodeCache.size, bytes: decodeCacheBytes };
+}
+
+/** Clear the underlay decode cache (tests). */
+export function clearUnderlayDecodeCache(): void {
+  decodeCache.clear();
+  decodeCacheBytes = 0;
+}
+
+const STRICT_BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}(?:==)?|[A-Za-z0-9+/]{3}=?)?$/;
+const HAS_NODE_BUFFER = typeof Buffer !== "undefined" && typeof Buffer.from === "function";
+
 export function decodeUnderlayBytes(bytesBase64: string): Uint8Array {
   if (typeof bytesBase64 !== "string" || bytesBase64.trim().length === 0) {
     throw new Error("That file is empty");
   }
+  const hit = decodeCache.get(bytesBase64);
+  if (hit) {
+    decodeCache.delete(bytesBase64);
+    decodeCache.set(bytesBase64, hit);
+    return hit.bytes.slice();
+  }
   try {
-    const binary = atob(bytesBase64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i += 1) {
-      bytes[i] = binary.charCodeAt(i);
+    let bytes: Uint8Array;
+    if (HAS_NODE_BUFFER) {
+      const compact = /[\t\n\f\r ]/.test(bytesBase64) ? bytesBase64.replace(/[\t\n\f\r ]+/g, "") : bytesBase64;
+      if (compact.length === 0) throw new Error("That file is empty");
+      if (compact.length % 4 === 1 || !STRICT_BASE64.test(compact)) {
+        throw new Error("Plot can't read that file");
+      }
+      const buf = Buffer.from(compact, "base64");
+      bytes = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength).slice();
+    } else {
+      const binary = atob(bytesBase64);
+      bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) {
+        bytes[i] = binary.charCodeAt(i);
+      }
     }
     if (bytes.length === 0) {
       throw new Error("That file is empty");
     }
-    return bytes;
+    cacheDecodedBytes(bytesBase64, bytes, false);
+    return bytes.slice();
   } catch (error) {
     if (error instanceof Error && error.message === "That file is empty") {
       throw error;
@@ -163,12 +230,19 @@ export function encodeUnderlayBytes(bytes: Uint8Array): string {
   if (bytes.length === 0) {
     throw new Error("That file is empty");
   }
-  const chunk = 0x8000;
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  let base64: string;
+  if (HAS_NODE_BUFFER) {
+    base64 = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64");
+  } else {
+    const chunk = 0x8000;
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+    }
+    base64 = btoa(binary);
   }
-  return btoa(binary);
+  cacheDecodedBytes(base64, bytes.slice(), true);
+  return base64;
 }
 
 export function requireFiniteInches(value: number, label: string): number {
@@ -272,7 +346,7 @@ export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: numbe
       kind,
       fileName: input.fileName.trim(),
       mimeType: input.mimeType.trim() || (kind === "pdf" ? "application/pdf" : "application/octet-stream"),
-      bytesBase64: encodeUnderlayBytes(bytes),
+      bytesBase64: decodeCache.get(input.bytesBase64)?.canonical ? input.bytesBase64 : encodeUnderlayBytes(bytes),
       page,
       pageCount,
       width: sourceWidth,

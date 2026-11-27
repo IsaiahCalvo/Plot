@@ -74,10 +74,15 @@ const text = (value: string | undefined): string | undefined => (value && value.
 
 /** The page each Sheet prints on in the issued set, read off its bookmarks ("B01 First Floor Plan"). */
 function sheetPages(document: PlotDocument, titles: readonly string[]): Map<string, number> {
+  const indexByNumber = new Map<string, number>();
+  for (let i = 0; i < titles.length; i += 1) {
+    const number = titles[i]!.split(" ")[0] ?? "";
+    if (number && !indexByNumber.has(number)) indexByNumber.set(number, i);
+  }
   const pages = new Map<string, number>();
   for (const sheet of allSheets(document)) {
-    const index = titles.findIndex((title) => title.split(" ")[0] === drawingNumber(sheet.id));
-    if (index >= 0) pages.set(sheet.id, index);
+    const index = indexByNumber.get(drawingNumber(sheet.id));
+    if (index !== undefined) pages.set(sheet.id, index);
   }
   return pages;
 }
@@ -85,8 +90,9 @@ function sheetPages(document: PlotDocument, titles: readonly string[]): Map<stri
 /** The package's words for a job whose set printed these pages (sizes in points, bookmark titles). */
 export function kvjobPackage(document: PlotDocument, printed: readonly { readonly title: string; readonly widthPt: number; readonly heightPt: number }[], exportedAt: string): KvjobPackage {
   const sheets = allSheets(document);
+  const sheetById = new Map(sheets.map((sheet) => [sheet.id, sheet]));
   const onPage = sheetPages(document, printed.map((page) => page.title));
-  const sheetOfPage = new Map([...onPage].map(([sheetId, index]) => [index, sheets.find((sheet) => sheet.id === sheetId)!]));
+  const sheetOfPage = new Map([...onPage].map(([sheetId, index]) => [index, sheetById.get(sheetId)!]));
   const pages: KvjobPage[] = printed.map((page, index) => {
     const sheet = sheetOfPage.get(index);
     const pageId = sheet ? drawingNumber(sheet.id) : `P${index + 1}`;
@@ -106,7 +112,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
   for (const device of document.devices) {
     const at = device.placement;
     if (at.kind !== "placed" || device.status === "remove") continue;
-    const sheet = sheets.find((item) => item.id === at.sheetId);
+    const sheet = sheetById.get(at.sheetId);
     const index = onPage.get(at.sheetId);
     if (!sheet || index === undefined) continue;
     const page = pages[index]!;
@@ -168,14 +174,15 @@ export async function kvjobZip(document: PlotDocument, setPdf: Uint8Array, expor
   const titles = bookmarkTitles(set);
   const printed = set.getPages().map((page, index) => ({ title: titles[index] ?? "", widthPt: page.getWidth(), heightPt: page.getHeight() }));
   const pkg = kvjobPackage(document, printed, exportedAt);
-  const files: Record<string, Uint8Array> = {};
+  // PDF pages are already Flate-compressed by pdf-lib; level 1 avoids wasting CPU on re-deflating embedded streams while keeping JSON compact at level 6.
+  const files: Record<string, [Uint8Array, { level: 1 | 6 }]> = {};
   for (const [index, page] of pkg.pages.entries()) {
     const one = await PDFDocument.create();
     const [copied] = await one.copyPages(set, [index]);
     one.addPage(copied!);
-    files[page.file] = await one.save();
+    files[page.file] = [await one.save(), { level: 1 }];
   }
-  files["package.json"] = strToU8(JSON.stringify(pkg, null, 1));
-  files["library.json"] = strToU8(JSON.stringify(kvjobLibrary(pkg.items), null, 1));
-  return { bytes: zipSync(files, { level: 6 }), package: pkg };
+  files["package.json"] = [strToU8(JSON.stringify(pkg, null, 1)), { level: 6 }];
+  files["library.json"] = [strToU8(JSON.stringify(kvjobLibrary(pkg.items), null, 1)), { level: 6 }];
+  return { bytes: zipSync(files), package: pkg };
 }

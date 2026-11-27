@@ -5,6 +5,7 @@ export {
   emptySections,
   nextSheetId,
   parsePlot,
+  parsePlotValue,
   PLOT_EXTENSION,
   PLOT_KIND,
   PLOT_VERSION,

@@ -1,4 +1,6 @@
 import type { PlotDocument } from "../document/model.ts";
+import { extractBlobsFromJson, packDeduplicatedJson, unpackDeduplicatedJson } from "../document/blob-dedupe.ts";
+import type { BigKeeps } from "./demo-idb.ts";
 
 /**
  * The test site's backups: the last few saves of each job, as the server's
@@ -7,10 +9,17 @@ import type { PlotDocument } from "../document/model.ts";
  * save, so on the click of a Loop drop (BUGHUNT-3, finding 8). Now a save
  * only notes the copy; the write waits for the browser to be idle, and runs
  * at once before anything reads the backups or the page goes away.
+ *
+ * Large `bytesBase64` floor plans and photos are deduplicated by content hash
+ * (into the IndexedDB blob pool when available, or an inline `files` table
+ * otherwise) so keeping 3 backups never multiplies PDF storage by 3x.
  */
 export type Backups = Record<string, { file: string; savedAt: string; document: PlotDocument }[]>;
 
 type Pending = { readonly path: string; readonly savedAt: string; readonly document: PlotDocument };
+
+export type BackupStorage = Pick<Storage, "getItem" | "setItem" | "removeItem"> &
+  Partial<Pick<BigKeeps, "hasBlobPool" | "getBlob" | "putBlobs">>;
 
 export type BackupWriter = {
   /** Notes `document` as the newest backup of `path`; written when idle. */
@@ -34,7 +43,7 @@ export const whenIdle: Schedule = (run) => {
   else setTimeout(run, 250);
 };
 
-export function createBackupWriter(input: { storageKey: () => string; kept: number; schedule?: Schedule; storage?: () => Pick<Storage, "getItem" | "setItem" | "removeItem"> }): BackupWriter {
+export function createBackupWriter(input: { storageKey: () => string; kept: number; schedule?: Schedule; storage?: () => BackupStorage }): BackupWriter {
   const storage = input.storage ?? (() => localStorage);
   const schedule = input.schedule ?? whenIdle;
   let pending: Pending[] = [];
@@ -42,9 +51,24 @@ export function createBackupWriter(input: { storageKey: () => string; kept: numb
 
   const readStored = (): Backups => {
     try {
-      return JSON.parse(storage().getItem(input.storageKey()) ?? "{}") as Backups;
+      const store = storage();
+      const raw = store.getItem(input.storageKey());
+      if (!raw) return {};
+      return unpackDeduplicatedJson<Backups>(raw, store.getBlob ? (id) => store.getBlob!(id) : undefined);
     } catch {
       return {};
+    }
+  };
+
+  const writeStored = (all: Backups): void => {
+    const store = storage();
+    const key = input.storageKey();
+    if (store.hasBlobPool && store.putBlobs) {
+      const { json, blobs } = extractBlobsFromJson(all, store.getBlob ? (id) => store.getBlob!(id) : undefined);
+      store.putBlobs(blobs, key);
+      store.setItem(key, json);
+    } else {
+      store.setItem(key, packDeduplicatedJson(all));
     }
   };
 
@@ -58,7 +82,7 @@ export function createBackupWriter(input: { storageKey: () => string; kept: numb
     }
     pending = [];
     try {
-      storage().setItem(input.storageKey(), JSON.stringify(all));
+      writeStored(all);
     } catch {
       // A full browser store keeps the job, not its backups.
       try {

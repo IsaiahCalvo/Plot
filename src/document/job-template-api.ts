@@ -1,5 +1,5 @@
 import { jobTemplateFrom } from "./job-template.ts";
-import { parsePlot, type PlotDocument } from "./model.ts";
+import { parsePlotValue, type PlotDocument } from "./model.ts";
 import { validatePlotName } from "./names.ts";
 import { allSheets } from "./sheet.ts";
 
@@ -60,7 +60,7 @@ export async function jobTemplatesRoute(method: string, url: string, body: () =>
       const name = cleanTemplateName(raw.name);
       const taken = store.list().some((row) => row.name.toLowerCase() === name.toLowerCase());
       if (taken) return { status: 409, body: { error: `A job template named ${name} already exists. Pick another name.`, code: "exists" } };
-      const template = jobTemplateFrom(parsePlot(JSON.stringify(raw.document)), { name, now });
+      const template = jobTemplateFrom(parsePlotValue(raw.document), { name, now });
       store.create(name, template);
       return { status: 200, body: { templates: templateRows(store), name } };
     }

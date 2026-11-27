@@ -19,7 +19,7 @@ import type { PlotDocument } from "./model.ts";
 function sameBytes(file: string, bytes: Uint8Array): boolean {
   try {
     if (statSync(file).size !== bytes.length) return false;
-    return Buffer.from(readFileSync(file)).equals(Buffer.from(bytes));
+    return readFileSync(file).equals(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
   } catch {
     return false;
   }

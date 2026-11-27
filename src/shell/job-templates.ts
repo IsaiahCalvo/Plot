@@ -1,6 +1,6 @@
 import type { JobTemplateRow } from "../document/job-template-api.ts";
 import { jobFromTemplate } from "../document/job-template.ts";
-import { parsePlot, type PlotDocument } from "../document/model.ts";
+import { parsePlotValue, type PlotDocument } from "../document/model.ts";
 import { openSaveJobTemplate } from "./job-template-save.ts";
 
 function escapeHtml(value: string): string {
@@ -107,7 +107,7 @@ export function jobTemplateStartHtml(): string {
 /** The new job from the picked template, with its own name, Systems and job number. */
 export async function jobFromPickedTemplate(template: string, input: { name: string; systemsDescription?: string; jobNumber?: string }): Promise<PlotDocument> {
   const reply = await call<{ document: unknown }>("/api/job-templates/open", { name: template });
-  return jobFromTemplate(parsePlot(JSON.stringify(reply.document)), input);
+  return jobFromTemplate(parsePlotValue(reply.document), input);
 }
 
 function showTab(tab: StartTab): void {

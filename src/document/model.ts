@@ -5057,14 +5057,20 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
   } catch {
     throw new PlotDocumentError("The file is damaged: its text is garbled or cut short.");
   }
-  if (!isRecord(raw)) {
+  return parsePlotValue(raw, asLockCopy);
+}
+
+/** Validate and normalize an already-parsed Plot object without a redundant JSON stringify/parse round-trip. */
+export function parsePlotValue(input: unknown, asLockCopy = false): PlotDocument {
+  if (!isRecord(input)) {
     throw new PlotDocumentError("The file is damaged: it holds no job.");
   }
-  if (raw.kind !== PLOT_KIND) {
+  if (input.kind !== PLOT_KIND) {
     throw new PlotDocumentError("This is not a Plot job file.");
   }
+  let raw: Record<string, unknown> = input;
   if (raw.version === PLOT_SHARED_FILES_VERSION) {
-    withSharedFiles(raw);
+    raw = withSharedFiles(raw);
   } else if (raw.version !== PLOT_VERSION) {
     throw new PlotDocumentError(`A newer Plot saved this file (file version ${String(raw.version)}).`);
   }
@@ -5251,7 +5257,7 @@ function withLockedSources(document: PlotDocument, raw: unknown): PlotDocument {
   for (const [id, value] of Object.entries(raw)) {
     if (!isRecord(value)) continue;
     try {
-      const { lockedSources: _inner, ...copy } = parsePlot(JSON.stringify({ ...value, lockedSources: undefined }), true);
+      const { lockedSources: _inner, ...copy } = parsePlotValue({ ...value, lockedSources: undefined }, true);
       out[id] = copy as PlotDocument;
     } catch {
       // A copy that can't be read is left out; its pages draw live.
@@ -5365,27 +5371,48 @@ export function serializePlot(document: PlotDocument): string {
   return `${versioned.slice(0, versioned.lastIndexOf("}")).trimEnd()},\n  "files": ${JSON.stringify(files)}\n}\n`;
 }
 
-/** Put each `plot-file:<id>` name back as the bytes it names (one shared string per file). */
-function withSharedFiles(raw: Record<string, unknown>): void {
+/** Put each `plot-file:<id>` name back as the bytes it names (one shared string per file), without mutating `raw`. */
+function withSharedFiles(raw: Record<string, unknown>): Record<string, unknown> {
   const files = raw.files;
-  delete raw.files;
   if (!isRecord(files)) throw new PlotDocumentError("The file is damaged: its plan files are missing.");
-  const walk = (value: unknown): void => {
+  const walk = (value: unknown): unknown => {
     if (Array.isArray(value)) {
-      value.forEach(walk);
-      return;
+      let changed = false;
+      const next = new Array<unknown>(value.length);
+      for (let i = 0; i < value.length; i += 1) {
+        const before = value[i];
+        const after = walk(before);
+        next[i] = after;
+        if (after !== before) changed = true;
+      }
+      return changed ? next : value;
     }
-    if (!isRecord(value)) return;
+    if (!isRecord(value)) return value;
+    let changed = false;
+    const out: Record<string, unknown> = {};
     for (const key of Object.keys(value)) {
       const item = value[key];
       if (key === "bytesBase64" && typeof item === "string" && item.startsWith(SHARED_FILE_REF)) {
         const bytes = files[item.slice(SHARED_FILE_REF.length)];
         if (typeof bytes !== "string") throw new PlotDocumentError("The file is damaged: a plan file it names is missing.");
-        value[key] = bytes;
-      } else if (typeof item === "object" && item !== null) walk(item);
+        out[key] = bytes;
+        changed = true;
+      } else if (typeof item === "object" && item !== null) {
+        const after = walk(item);
+        out[key] = after;
+        if (after !== item) changed = true;
+      } else {
+        out[key] = item;
+      }
     }
+    return changed ? out : value;
   };
-  walk(raw);
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(raw)) {
+    if (key === "files") continue;
+    out[key] = walk(raw[key]);
+  }
+  return out;
 }
 
 export function sectionLettersOf(document: PlotDocument): SectionLetter[] {

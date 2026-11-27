@@ -320,12 +320,20 @@ export function writePatchingSidecar(filePath: string, document: PlotDocument, p
     }
     return true;
   }
+  const copies = snapshotPatching(document, autoRoomsFor(document, roomsOfEntries(rooms)));
+  const nextRecord = JSON.stringify({ rows: table, ids: patchingExcelIdsOf(document, table), planRooms: rooms, copies });
+  if (existsSync(target) && existsSync(record)) {
+    try {
+      if (readFileSync(record, "utf8") === nextRecord) return false;
+    } catch {
+      // Unreadable record: write fresh workbook and record below.
+    }
+  }
   writeFileAtomic(target, writeXlsxSheet({ sheetName: PATCHING_TITLE, rows: table }));
   // Each tag's Device too: a delete that closes the gap renumbers tags while his workbook keeps the old ones (bughunt 30).
   // The cells as written are the last copy his edits are weighed against (bughunt nov17): without them a cell Plot
   // filled (a port Land all gave, a room) read as changed in Plot too, and his first edit to it stopped Apply.
-  const copies = snapshotPatching(document, autoRoomsFor(document, roomsOfEntries(rooms)));
-  writeFileAtomic(record, JSON.stringify({ rows: table, ids: patchingExcelIdsOf(document, table), planRooms: rooms, copies }));
+  writeFileAtomic(record, nextRecord);
   return false;
 }
 
