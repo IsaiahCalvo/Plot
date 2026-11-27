@@ -1,5 +1,5 @@
 import type { PickItem } from "../document/select.ts";
-import { isClosedGeom, geomContainsPoint, type Shape } from "../document/shapes.ts";
+import { isClosedGeom, shapeContainsPoint, type Shape } from "../document/shapes.ts";
 import { statusFacts } from "../shell/contracts.ts";
 import { shapeUnderPointer } from "./hit.ts";
 
@@ -38,7 +38,7 @@ export function shapesUnder(shapes: readonly Shape[], point: { xIn: number; yIn:
   for (let index = shapes.length - 1; index >= 0; index -= 1) {
     const shape = shapes[index]!;
     if (shapeUnderPointer(shape, point, zoom)) strokes.push(shape.id);
-    else if (isClosedGeom(shape.geom) && geomContainsPoint(shape.geom, point)) insides.push(shape.id);
+    else if (isClosedGeom(shape.geom) && shapeContainsPoint(shape, point)) insides.push(shape.id);
   }
   return [...strokes, ...insides];
 }

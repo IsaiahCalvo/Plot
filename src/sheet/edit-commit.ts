@@ -102,6 +102,8 @@ export function planFor(input: {
   base: Point;
   cursor: Point | null;
   scale: number | null;
+  /** True on Enter / Done commit: empty numeric pills like Scale's Factor accept their advertised fallback. */
+  useFallback?: boolean;
 }): Plan {
   const { tool, items, base } = input;
   if (tool === "polar") {
@@ -125,7 +127,16 @@ export function planFor(input: {
   if (tool === "scale") {
     const typed = rawArg("factor");
     const reference = Math.hypot(middleOf(input.picks).xIn - base.xIn, middleOf(input.picks).yIn - base.yIn);
-    const ratio = typed !== "" ? Number(typed) : input.cursor && reference > 1e-3 ? Math.hypot(input.cursor.xIn - base.xIn, input.cursor.yIn - base.yIn) / reference : NaN;
+    const cursorDist = input.cursor ? Math.hypot(input.cursor.xIn - base.xIn, input.cursor.yIn - base.yIn) : 0;
+    const cursorRatio = input.cursor && reference > 1e-3 && cursorDist > 1e-3 ? cursorDist / reference : NaN;
+    const ratio =
+      typed !== ""
+        ? Number(typed)
+        : input.useFallback
+          ? numberArg("factor")
+          : Number.isFinite(cursorRatio)
+            ? cursorRatio
+            : NaN;
     if (!(ratio > 0) || !Number.isFinite(ratio)) return null;
     return { placements: [scaling(ratio, base)], verb: { verb: "scale", items, ratio, origin: base, ...(gripCopying() ? { copy: true } : {}) } };
   }
