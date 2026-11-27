@@ -34,6 +34,17 @@
   white-space: normal;
 }
 
+/* Plain read-only values in "Made by Plot" (e.g. Date: "Today, until you issue the set") wrap like link rows (#603). */
+.made-card .pp-static:not(.pc-link) {
+  height: auto;
+  min-height: var(--h-control);
+  padding-block: calc((var(--h-control) - var(--lh-sm)) / 2);
+  line-height: var(--lh-sm);
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
 .made-card .pc-link svg {
   flex: none;
   margin-left: auto;

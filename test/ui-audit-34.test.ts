@@ -47,7 +47,7 @@ describe("the job desk (UI audit 34)", () => {
     expect(full).toContain(">Open a job</h2>");
     expect(full).not.toContain("PLT</h2>");
     const empty = renderOpenPlotsDialogHtml({ plots: [], openPath: null, busy: false });
-    expect(empty).toContain("No Projects in the jobs folder yet. New Project makes one.");
+    expect(empty).toContain("No Projects yet. New Project makes one.");
     expect(empty).not.toContain("No PLTs");
   });
 

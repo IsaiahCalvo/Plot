@@ -62,8 +62,10 @@ export function renderPhoneBottomBarHtml(): string {
 /** Top-left on the phone: which Sheet this is and whether it is saved. Tap for Sheets. */
 export function renderPhoneChipHtml(sheet: Sheet | null): string {
   const value = saveState.get();
-  return `<button type="button" class="phone-chip" data-phone-stop="sheets" aria-label="Pages">
-    <b class="num">${escapeAttr(sheet ? drawingNumber(sheet.id) : "No Page")}</b>${icon("chev", 12)}
+  const pageName = sheet ? drawingNumber(sheet.id) : "No Page";
+  const label = sheet ? `${pageName} · Pages` : "Pages";
+  return `<button type="button" class="phone-chip" data-phone-stop="sheets" aria-label="${escapeAttr(label)}">
+    <b class="num">${escapeAttr(pageName)}</b>${icon("chev", 12)}
     ${slot("chip-save", `<span class="save-dot ${saveDotClass(value)}" aria-hidden="true"></span><span class="phone-chip-save">${SAVE_WORD[value]}</span>`)}
   </button>`;
 }
