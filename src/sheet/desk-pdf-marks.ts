@@ -17,7 +17,41 @@ import { underlayHostClip } from "./underlay-host-clip.ts";
 const MARKS_PX = 4096;
 
 /** Per plan file and page: the picture's URL, null when the page has no marks, or the draw still running. */
+const MAX_DRAWN = 16;
 const drawn = new Map<string, string | null | Promise<void>>();
+
+function isMarksUrlInUse(url: string): boolean {
+  if (typeof document === "undefined") return false;
+  for (const root of [document, ...paneRoots]) {
+    if (root !== document && !(root as ShadowRoot).host.isConnected) {
+      paneRoots.delete(root as ShadowRoot);
+      continue;
+    }
+    const imgs = root.querySelectorAll<HTMLImageElement>("img.pdf-marks");
+    for (const img of imgs) {
+      if (img.src === url) return true;
+    }
+  }
+  return false;
+}
+
+function setDrawnEntry(key: string, value: string | null | Promise<void>): void {
+  const previous = drawn.get(key);
+  if (typeof previous === "string" && previous !== value && previous.startsWith("blob:") && !isMarksUrlInUse(previous)) {
+    URL.revokeObjectURL(previous);
+  }
+  drawn.delete(key);
+  drawn.set(key, value);
+  for (const [oldKey, oldValue] of drawn) {
+    if (drawn.size <= MAX_DRAWN) break;
+    if (oldKey === key) continue;
+    if (typeof oldValue === "string" && oldValue.startsWith("blob:")) {
+      if (isMarksUrlInUse(oldValue)) continue;
+      URL.revokeObjectURL(oldValue);
+    }
+    drawn.delete(oldKey);
+  }
+}
 
 /** The plan file and page as a short word safe in an attribute: a hash of its page, size, tail and name. */
 function keyOf(underlay: Underlay): string {
@@ -74,7 +108,7 @@ async function drawMarks(key: string, underlay: Underlay): Promise<void> {
   } catch {
     url = null;
   }
-  drawn.set(key, url);
+  setDrawnEntry(key, url);
   if (url) fillPdfMarks(key, url);
 }
 
@@ -109,7 +143,13 @@ export function pdfMarksLayerHtml(sheet: Sheet, layerStates: Sheet["layerStates"
   if (isLayerHidden(layerStates, underlay.layerId) || isLayerHidden(layerStates, LAYER_CUSTOMER_MARKS)) return "";
   const key = keyOf(underlay);
   const got = drawn.get(key);
-  if (got === undefined) drawn.set(key, drawMarks(key, underlay));
+  if (got === undefined) {
+    setDrawnEntry(key, drawMarks(key, underlay));
+  } else {
+    // Refresh LRU position on cache hit.
+    drawn.delete(key);
+    drawn.set(key, got);
+  }
   if (got === null) return "";
   const place = underlay.placement;
   const box = [place.xIn, place.yIn, place.widthIn, place.heightIn].map((v) => `${Math.round(v * PX_PER_IN * 100) / 100}px`);
