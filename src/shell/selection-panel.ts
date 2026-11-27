@@ -551,6 +551,9 @@ const SHAPE_WORD: Record<string, string> = {
 };
 
 function shapeWord(shape: Shape): string {
+  if (shape.wipeout) {
+    return "Wipeout";
+  }
   if (shape.geom.kind === "polyline" && shape.geom.region === "hatch") {
     return "Hatch";
   }

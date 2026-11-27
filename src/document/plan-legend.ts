@@ -3,6 +3,7 @@ import { sheetSymbolRows, type FrontHost } from "./front-data.ts";
 import { legendLines } from "./front-layout-legend.ts";
 import { text, widthOf, type FrontItem } from "./front-layout-kit.ts";
 import { isLayerHidden, LAYER_PLAN_LEGEND, isDeviceHidden } from "./layers.ts";
+import { planBoxObstacles, type BoxIn } from "./plan-box-place.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 
 /**
@@ -12,9 +13,9 @@ import { viewportBoxInches, type Sheet } from "./sheet.ts";
  * is still the Legend page, as on Schneider's sets, so this one is off until
  * he turns on its box in the Sheet card's Show row (the Plan legend Layer).
  * It sits in the lower left corner (the north arrow and key plan hold the
- * lower right, the notes the upper right), or the nearest spot along the
- * edges that covers no Device. Main view inches, drawn by the
- * Legend page's own items so the desk and the Issue match.
+ * lower right), or the nearest spot along the edges that covers no Device,
+ * no Notes frame as printed, and no enlarged view. Main view inches, drawn by
+ * the Legend page's own items so the desk and the Issue match.
  */
 
 const EDGE_IN = 0.3;
@@ -39,31 +40,40 @@ export function planLegendOn(sheet: Pick<Sheet, "kind" | "layerStates">): boolea
 }
 
 /**
- * Where the box goes: the lower left corner, unless a Device sits under it
- * there (Watchung B01's box covered SPK-1-240, look pass 3). Then it slides
- * along the bottom edge, short of the north arrow's corner, then up the left
- * edge, then along the top, to the first spot that covers no Device. With no
- * free spot it takes the one that covers the fewest.
+ * Where the box goes: the lower left corner, unless a Device, the Notes frame as
+ * printed, or an enlarged view sits under it there (Watchung B01 covered SPK-1-240;
+ * #588 covered a lower-left Notes list). Slides along the bottom edge short of
+ * the north arrow's corner, then up the left edge, along the top, and down the
+ * right edge to the first spot clear of obstacles and Devices.
  */
-function freeSpot(host: FrontHost, sheet: Sheet, view: { w: number; h: number }, w: number, h: number): { x: number; y: number } {
+function freeSpot(host: FrontHost, sheet: Sheet, view: { x: number; y: number; w: number; h: number }, w: number, h: number): { x: number; y: number } {
   const bottom = Math.max(EDGE_IN, view.h - EDGE_IN - h);
   const right = Math.max(EDGE_IN, view.w * 0.78 - w);
+  const farRight = Math.max(EDGE_IN, view.w - EDGE_IN - w);
   const spots: { x: number; y: number }[] = [];
   for (let x = EDGE_IN; x <= right + 1e-9; x += STEP_IN) spots.push({ x, y: bottom });
   for (let y = bottom - STEP_IN; y >= EDGE_IN - 1e-9; y -= STEP_IN) spots.push({ x: EDGE_IN, y });
   for (let x = EDGE_IN + STEP_IN; x <= right + 1e-9; x += STEP_IN) spots.push({ x, y: EDGE_IN });
+  for (let y = EDGE_IN; y <= bottom + 1e-9; y += STEP_IN) spots.push({ x: farRight, y });
   const boxes = host.devices.flatMap((device) => {
     const p = device.placement;
-    return p.kind === "placed" && p.sheetId === sheet.id && !isDeviceHidden(sheet.layerStates, device) ? [{ l: p.xIn - p.widthIn / 2 - KEEP_IN, r: p.xIn + p.widthIn / 2 + KEEP_IN, t: p.yIn - p.heightIn / 2 - KEEP_IN, b: p.yIn + p.heightIn / 2 + KEEP_IN }] : [];
+    return p.kind === "placed" && p.sheetId === sheet.id && !isDeviceHidden(sheet.layerStates, device) ? [{ x: p.xIn - p.widthIn / 2 - KEEP_IN, y: p.yIn - p.heightIn / 2 - KEEP_IN, w: p.widthIn + 2 * KEEP_IN, h: p.heightIn + 2 * KEEP_IN }] : [];
   });
-  let best = spots[0]!;
-  let fewest = Infinity;
+  const keepOff = planBoxObstacles(host, sheet, view);
+  const overlaps = (spot: { x: number; y: number }, b: BoxIn): boolean =>
+    b.x < spot.x + w && b.x + b.w > spot.x && b.y < spot.y + h && b.y + b.h > spot.y;
+  let bestClear: { x: number; y: number } | null = null;
+  let fewestClear = Infinity;
+  let bestAny = spots[0]!;
+  let fewestAny = Infinity;
   for (const spot of spots) {
-    const hits = boxes.filter((box) => box.l < spot.x + w && box.r > spot.x && box.t < spot.y + h && box.b > spot.y).length;
+    const hits = boxes.filter((box) => overlaps(spot, box)).length;
+    if (hits < fewestAny) { fewestAny = hits; bestAny = spot; }
+    if (keepOff.some((box) => overlaps(spot, box))) continue;
     if (hits === 0) return spot;
-    if (hits < fewest) { fewest = hits; best = spot; }
+    if (hits < fewestClear) { fewestClear = hits; bestClear = spot; }
   }
-  return best;
+  return bestClear ?? bestAny;
 }
 
 export function planLegend(host: FrontHost, sheet: Sheet): PlanLegend | null {

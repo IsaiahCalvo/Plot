@@ -428,8 +428,8 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   if (tool === "circle") {
     return pending ? "Set the radius" : "Set the center";
   }
-  // A text box opens on one click; while he types, the prompt says so (critique 5).
-  if (tool === "text" && isEditingText()) {
+  // A text box or callout opens on placement; while typing, the prompt says so (critique 5, #582).
+  if ((tool === "text" || tool === "callout") && isEditingText()) {
     return "Type the text · Enter for a new line · Esc or a click away keeps it";
   }
   if (tool === "text") {
@@ -739,6 +739,9 @@ export function drawHint(tool: DeskTool, pending: number): string {
   }
   if (tool === "cloud") {
     return pending ? "Cloud · Click the opposite corner · Esc cancels" : "Cloud · Click two corners for a revision cloud";
+  }
+  if ((tool === "text" || tool === "callout") && isEditingText()) {
+    return "Type the text · Enter for a new line · Esc or a click away keeps it";
   }
   if (tool === "text") {
     return pending ? "Text · Type now, or click the opposite corner for a width · Esc cancels" : "Text · Click, then type · Not a Keynote";
@@ -1309,7 +1312,7 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
   const view = viewportBoxInches(sheet);
   overlay.setAttribute("viewBox", `0 0 ${view.w * PX_PER_IN} ${view.h * PX_PER_IN}`);
   overlay.replaceChildren();
-  if (!live) {
+  if (!live || ((live.tool === "text" || live.tool === "callout") && isEditingText())) {
     return;
   }
   const pts = lockTypedSpan(live, previewPoints(live));
