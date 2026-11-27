@@ -7,6 +7,7 @@ import { deviceHome, placedFloorHome, type HomeHost } from "../document/closet-h
 import { modelReach, type DiagramHost } from "../document/system-page/diagram-model.ts";
 import { cableSpecText, defaultCableFor, defaultTypicalSlot, typicalSlotText, type TypicalSlot } from "../document/device-links.ts";
 import { typicalSheetOf } from "../document/detail-sheets.ts";
+import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { compareTypicals, typicalCode, TYPICAL_KIND_INFO } from "../document/typicals.ts";
 import { ppKit } from "../shell/selection-panel.ts";
 import { verkadaModelHint } from "../document/model-hint.ts";
@@ -237,4 +238,39 @@ export function linkSelectAction(field: HTMLSelectElement): { action: PlotAction
   }
   const choice: TypicalSlot | "default" = value === "default" ? "default" : value === "tbd" ? { kind: "tbd" } : value === "blank" ? { kind: "blank" } : { kind: "ref", typicalId: value };
   return { action: { type: "setDeviceTypical", deviceIds, value: choice }, done: value === "default" ? "Typical follows the Block" : "Typical set" };
+}
+
+const TYPICAL_SHEET_ACTIONS = new Set([
+  "setDeviceTypical",
+  "copyLibraryTypical",
+  "copyLibraryTypicals",
+  "setTypicalWiring",
+  "addTypical",
+  "editTypical",
+  "editBlock",
+]);
+
+/** Sheets auto-added by an action, as drawing numbers and titles. */
+export function addedSheetsSince(before: PlotDocument, after: PlotDocument): { readonly sheet: string; readonly title: string }[] {
+  const had = new Set(allSheets(before).map((sheet) => sheet.id));
+  return allSheets(after)
+    .filter((sheet) => !had.has(sheet.id))
+    .map((sheet) => ({
+      sheet: drawingNumber(sheet.id),
+      title: sheet.titleBlock.drawingTitle || sheet.name || "",
+    }));
+}
+
+/**
+ * Append any Sheets Plot auto-added during a Typical action to its toast (#607).
+ * Unchanged when no new Sheets were added or for non-Typical actions.
+ */
+export function toastWithAddedSheets(action: PlotAction, before: PlotDocument, after: PlotDocument, done: string): string {
+  if (!TYPICAL_SHEET_ACTIONS.has(action.type)) return done;
+  const added = addedSheetsSince(before, after);
+  if (added.length === 0) return done;
+  const names = added.length === 1 && added[0]!.title
+    ? `${added[0]!.sheet} (${added[0]!.title})`
+    : added.map((one) => one.sheet).join(", ");
+  return `${done} · Added ${names}`;
 }

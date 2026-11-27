@@ -274,6 +274,7 @@ import { checkPrintedNow, type PrintedCheck, cloudNewDevicesNow, landAllNow, lan
 import { renumberTypicalActions, typicalGaps } from "./document/typical-numbers.ts";
 import { typicalOfDevice } from "./document/systems/host.ts";
 import { typicalCode } from "./document/typicals.ts";
+import { toastWithAddedSheets } from "./sheet/typical-fields.ts";
 import { bindTypicalsPanel } from "./sheet/typicals-bind.ts";
 import { typicalsPaneState } from "./sheet/typicals-pane.ts";
 import { bindClosetsPanel } from "./sheet/closets-bind.ts";
@@ -8963,10 +8964,11 @@ function provideSlots(): void {
       // A panel step can move the pick (a closet tag set down comes picked): the Device picked before it
       // stayed drawn as picked beside the tag, though no key reached it.
       syncSelectedDevice();
-      void persistOpen(done);
+      const note = toastWithAddedSheets(action, before, state.document, done);
+      void persistOpen(note);
       // A moved closet tag says which Devices it took: they run to the nearest closet.
       const rehomed = action.type === "placeClosetSpot" ? rehomedWords(before, state.document) : "";
-      setStatus(rehomed ? `${rehomed}. Each runs to its nearest closet.` : done);
+      setStatus(rehomed ? `${rehomed}. Each runs to its nearest closet.` : note);
     } catch (error) {
       const why = error instanceof Error ? error.message : "Plot can't make that change";
       // A number field says why in place and keeps what he typed; others toast.
