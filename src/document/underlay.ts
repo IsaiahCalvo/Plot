@@ -100,6 +100,8 @@ export type PlaceUnderlayInput = {
   readonly tone?: UnderlayTone;
   /** The plan's measured line tone (underlay-display.ts `measureLineTone`); none, the plain fade. */
   readonly levels?: number;
+  /** False when placed without measuring its pixels (walk import), so opening or settling measures Contrast once. */
+  readonly measured?: boolean;
   /** Replacing an Underlay with a page of another size: keep the old Drawing Scale. */
   readonly keepScale?: boolean;
   /**
@@ -286,7 +288,8 @@ export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: numbe
       opacity: 1,
       ...(clampUnderlayLevels(input.levels) > 0 ? { levels: clampUnderlayLevels(input.levels) } : {}),
       // A plan placed now is measured as it goes in (or could not be): opening the job does not try again.
-      measured: true,
+      // Callers that place without measuring (like walk import) pass `measured: false` so Contrast is measured on settle/open.
+      ...(input.measured === false ? {} : { measured: true as const }),
     },
     ...(clip ? { clip } : {}),
   };

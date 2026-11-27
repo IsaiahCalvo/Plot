@@ -801,8 +801,8 @@ export type PlotAction =
   | { readonly type: "deleteNote"; readonly sheetId: string; readonly noteId: string }
   /** `auto`: Plot keeps an untouched frame in blank paper (sheet/notes-settle.ts); his own moves leave it off. */
   | { readonly type: "moveNotes"; readonly sheetId: string; readonly xIn: number; readonly yIn: number; readonly auto?: boolean }
-  /** `xIn`/`yIn`: a drag on the top or left side moves the top left too. */
-  | { readonly type: "resizeNotes"; readonly sheetId: string; readonly widthIn: number; readonly heightIn: number; readonly xIn?: number; readonly yIn?: number }
+  /** `xIn`/`yIn`: a drag on the top or left side moves the top left too. `auto`: Plot reshapes an untouched frame into clear paper. */
+  | { readonly type: "resizeNotes"; readonly sheetId: string; readonly widthIn: number; readonly heightIn: number; readonly xIn?: number; readonly yIn?: number; readonly auto?: boolean }
   | { readonly type: "addMarker"; readonly sheetId: string; readonly noteId: string; readonly xIn: number; readonly yIn: number; readonly puff?: boolean }
   | { readonly type: "retargetMarker"; readonly sheetId: string; readonly markerId: string; readonly noteId: string }
   | { readonly type: "setMarkerPuff"; readonly sheetId: string; readonly markerId: string; readonly puff: boolean }
@@ -3796,7 +3796,7 @@ function applyActionCore(input: {
           throw new PlotDocumentError("The Keynotes Layer is locked on this Page");
         }
         const at = action.xIn !== undefined && action.yIn !== undefined ? { xIn: action.xIn, yIn: action.yIn } : undefined;
-        return { sheet: fitNotesFrame(resizeNotesOn(sheet, action.widthIn, action.heightIn, at)) };
+        return { sheet: fitNotesFrame(resizeNotesOn(sheet, action.widthIn, action.heightIn, at, action.auto === true)) };
       });
     case "addMarker":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
