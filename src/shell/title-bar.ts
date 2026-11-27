@@ -48,8 +48,8 @@ export function setSaveDetailsOpen(open: boolean): void {
  * Survey's sync chip (src/components/SyncStatusChip.jsx) in its narrow face,
  * as in Survey's left rail: the dot alone, or a spinner while it saves, and
  * the word as its tooltip. The header has no room for the word. Clicking the
- * dot opens or shuts the Save status details card in every state (with Retry
- * when the save failed).
+ * dot opens or shuts the titled Save status details dialog in every state
+ * (with Retry when the save failed).
  */
 export function renderSaveStateHtml(): string {
   const value = saveState.get();
@@ -62,9 +62,11 @@ export function renderSaveStateHtml(): string {
   const tip = open ? "" : ` data-tip="${escapeAttr(word)}" data-tip-side="bottom"`;
   const controls = open ? ` aria-controls="save-details"` : "";
   const label = `${word.replace(/\.\.\.$/, "")}. ${SAVE_WHY[value]}`;
-  const retry = value === "failed" ? `<button type="button" class="save-retry" data-save-retry>Retry</button>` : "";
+  const actions = value === "failed"
+    ? `<div class="save-details-actions"><button type="button" class="save-retry" data-save-retry>Retry</button></div>`
+    : "";
   const details = open
-    ? `<div class="save-details" id="save-details" role="dialog" aria-label="Save status details"><span>${escapeAttr(SAVE_WHY[value])}</span>${retry}</div>`
+    ? `<div class="save-details" id="save-details" role="dialog" aria-label="Save status details" aria-labelledby="save-details-title"><div class="save-details-head"><h2 class="save-details-title" id="save-details-title">Save status details</h2><button type="button" class="p-btn is-icon save-details-close" data-save-close aria-label="Close">${icon("x", 14)}</button></div><div class="save-details-body"><div class="save-details-status">${shape}<span class="save-details-word">${escapeAttr(word)}</span></div><p class="save-details-why">${escapeAttr(SAVE_WHY[value])}</p>${actions}</div></div>`
     : "";
   return slot(
     "save",

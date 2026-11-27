@@ -135,7 +135,7 @@ describe("#598: walk import review lists auto-added discipline Sheets", () => {
 });
 
 describe("#601: green save dot opens Save status details and aria-controls matches DOM", () => {
-  it("opens Save status details in the green Up to date state and omits aria-controls while closed", () => {
+  it("opens a titled Save status details dialog in the green Up to date state and omits aria-controls while closed", () => {
     saveState.set("saved");
     setSaveDetailsOpen(false);
     expect(saveDetailsShown()).toBe(false);
@@ -150,8 +150,56 @@ describe("#601: green save dot opens Save status details and aria-controls match
     expect(open).toContain('aria-expanded="true"');
     expect(open).toContain('aria-controls="save-details"');
     expect(open).toContain('id="save-details"');
+    expect(open).toContain('role="dialog"');
     expect(open).toContain('aria-label="Save status details"');
+    expect(open).toContain('aria-labelledby="save-details-title"');
+    expect(open).toContain('<h2 class="save-details-title" id="save-details-title">Save status details</h2>');
+    expect(open).toContain("data-save-close");
+    expect(open).toContain('aria-label="Close"');
+    expect(open).toContain('<span class="save-details-word">Up to date</span>');
     expect(open).toContain("Plot saves every change to the job file as you work.");
+    expect(open).not.toContain("data-save-retry");
+  });
+
+  it("renders the same titled Save status details dialog across saving, failed, conflict, and readonly states", () => {
+    setSaveDetailsOpen(true);
+
+    saveState.set("saving");
+    const saving = renderSaveStateHtml();
+    expect(saving).toContain(">Save status details</h2>");
+    expect(saving).toContain('<span class="save-details-word">Saving...</span>');
+    expect(saving).toContain("save-spin");
+    expect(saving).not.toContain("data-save-retry");
+
+    saveState.set("failed");
+    const failed = renderSaveStateHtml();
+    expect(failed).toContain(">Save status details</h2>");
+    expect(failed).toContain('<span class="save-details-word">Not saved</span>');
+    expect(failed).toContain("save-dot is-failed");
+    expect(failed).toContain("data-save-retry");
+
+    saveState.set("conflict");
+    const conflict = renderSaveStateHtml();
+    expect(conflict).toContain(">Save status details</h2>");
+    expect(conflict).toContain('<span class="save-details-word">Not saved</span>');
+    expect(conflict).toContain("The job file changed in another window.");
+    expect(conflict).not.toContain("data-save-retry");
+
+    saveState.set("readonly");
+    const readonly = renderSaveStateHtml();
+    expect(readonly).toContain(">Save status details</h2>");
+    expect(readonly).toContain('<span class="save-details-word">Read-only</span>');
+    expect(readonly).toContain("This job is open in another tab.");
+    expect(readonly).not.toContain("data-save-retry");
+  });
+
+  it("wires save-guard click and Escape handlers for chip toggle, close button, and outside click", async () => {
+    const { readFileSync } = await import("node:fs");
+    const guard = readFileSync("src/shell/save-guard.ts", "utf8");
+    expect(guard).toContain('target?.closest("[data-save-close]")');
+    expect(guard).toContain('target?.closest("[data-save-chip]")');
+    expect(guard).toContain('!target?.closest(".save-details")');
+    expect(guard).toContain('event.key !== "Escape" || !saveDetailsShown()');
   });
 });
 

@@ -129,7 +129,7 @@ describe("the frame's header pieces", () => {
     expect(saved).toContain('aria-label="Up to date. Plot saves every change to the job file as you work."');
   });
 
-  it("opens the save details card in every state (including Up to date) and only sets aria-controls when open", () => {
+  it("opens the save details dialog in every state (including Up to date) and only sets aria-controls when open", () => {
     saveState.set("saved");
     setSaveDetailsOpen(false);
     const closed = rightPanel();
@@ -143,11 +143,16 @@ describe("the frame's header pieces", () => {
     expect(savedOpen).toContain('id="save-details"');
     expect(savedOpen).toContain('aria-controls="save-details"');
     expect(savedOpen).toContain('aria-expanded="true"');
+    expect(savedOpen).toContain('<h2 class="save-details-title" id="save-details-title">Save status details</h2>');
+    expect(savedOpen).toContain("data-save-close");
+    expect(savedOpen).toContain('<span class="save-details-word">Up to date</span>');
     expect(savedOpen).not.toContain("data-save-retry");
 
     saveState.set("failed");
     const failedOpen = rightPanel();
     expect(failedOpen).toContain('class="save-details"');
+    expect(failedOpen).toContain('<h2 class="save-details-title" id="save-details-title">Save status details</h2>');
+    expect(failedOpen).toContain('<span class="save-details-word">Not saved</span>');
     expect(failedOpen).toContain("data-save-retry");
     expect(failedOpen).toContain('aria-expanded="true"');
     setSaveDetailsOpen(false);
