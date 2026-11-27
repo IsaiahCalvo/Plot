@@ -131,8 +131,8 @@
 }
 
 .floor-area-tag:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .floor-area.is-picked .floor-area-tag {
@@ -237,8 +237,8 @@
 }
 
 .fa-remove:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .fa-remove:disabled {

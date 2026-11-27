@@ -18,7 +18,7 @@ function saveDialogHtml(name: string, error: string, busy: boolean): string {
         <label>Job template name
           <input id="job-template-name" data-kind="file-name" value="${escapeHtml(name)}" autocomplete="off" ${error ? `aria-invalid="true" aria-describedby="job-template-error"` : ""} />
           ${error ? `<span class="field-error" id="job-template-error" role="alert">${escapeHtml(error)}</span>` : ""}
-          <span class="field-hint">Keeps the Pages, title block, Template, Layers and settings. Leaves out Devices, Pathways, floor plans and the site's details.</span>
+          <span class="field-hint">Keeps the Pages, title block, Template, Layers and settings. Leaves out Blocks, Pathways, floor plans and the site's details.</span>
         </label>
         <div class="dialog-actions">
           <button type="button" class="p-btn" data-job-template-cancel ${busy ? "disabled" : ""}>Cancel</button>
@@ -32,7 +32,7 @@ function saveDialogHtml(name: string, error: string, busy: boolean): string {
 export function openSaveJobTemplate(saved: () => void): void {
   const job = currentDocument.peek()?.() ?? null;
   if (!job) {
-    showStatus.peek()?.("Open a job first, then save it as a job template.", "error");
+    showStatus.peek()?.("Open a Project first, then save it as a job template.", "error");
     return;
   }
   document.querySelector("[data-job-template-dialog]")?.remove();

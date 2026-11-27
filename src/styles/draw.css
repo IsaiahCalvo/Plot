@@ -15,7 +15,7 @@
 .draw-popover,
 .more-popover,
 .schedules-popover {
-  color: var(--hud-ink);
+  color: var(--ink);
 }
 
 /* Devices and their tags are the top annotation layer (critique 3, finding 8):
@@ -1923,8 +1923,8 @@ html.is-copy-drag * {
 }
 
 .object-iso-chip button:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 /* The degree box at the turn handle (turn-pill.ts): Survey's 60 by 28 px box, in Plot's own chrome. */

@@ -344,6 +344,11 @@
   box-shadow: var(--focus-ring), var(--shadow-float);
 }
 
+:is(#app, body) .layer-fold:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent-mid);
+}
+
 
 /* The command line's field holds the caret the whole time it is open, so it
    always shows the text field's focus look: the accent edge. */

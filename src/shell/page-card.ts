@@ -69,7 +69,7 @@ function statusBoxes(document: PlotDocument, off: string): string {
   const shown = new Set(riserStatusesOf(document));
   const keep = [...shown].filter((status) => !onJob.has(status)).join(",");
   const boxes = DEVICE_STATUSES.filter((status) => onJob.has(status)).map((status) => `<label class="p-check pc-check"><input type="checkbox" data-pc-status="${status}" ${shown.has(status) ? "checked" : ""} ${off} /><span>${esc(STATUS_WORDS[status])}</span></label>`).join("");
-  return `<p class="pp-note">And these Devices:</p><div class="pc-checks" role="group" aria-label="Devices the riser shows" data-pc-status-keep="${keep}">${boxes}</div>`;
+  return `<p class="pp-note">And these Blocks:</p><div class="pc-checks" role="group" aria-label="Blocks the riser shows" data-pc-status-keep="${keep}">${boxes}</div>`;
 }
 
 function riserStatusesNow(): DeviceStatus[] {

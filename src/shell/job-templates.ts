@@ -85,7 +85,7 @@ function listHtml(): string {
   }
   if (start.failed) return `<p class="empty-note job-template-list" data-job-template-list role="alert">${escapeHtml(start.failed)}</p>`;
   if (start.rows.length === 0) {
-    return `<p class="empty-note job-template-list" data-job-template-list>No job templates yet. To make one, open a job you like and choose <strong>Save as job template</strong> in the file menu.</p>`;
+    return `<p class="empty-note job-template-list" data-job-template-list>No job templates yet. To make one, open a Project you like and choose <strong>Save as job template</strong> in the file menu.</p>`;
   }
   return `<ul class="job-template-list" data-job-template-list role="radiogroup" aria-label="Job templates">${start.rows.map(rowHtml).join("")}</ul>`;
 }
@@ -100,7 +100,7 @@ export function jobTemplateStartHtml(): string {
     </div>
     <div class="start-panel" id="start-panel-template" role="tabpanel" aria-labelledby="start-tab-template" data-start-panel="template" ${start.tab === "template" ? "" : "hidden"}>
       ${listHtml()}
-      <span class="field-hint">The new job gets the template's Pages, title block, Template, Layers and settings. Nothing is placed on the plans yet.</span>
+      <span class="field-hint">The new Project gets the template's Pages, title block, Template, Layers and settings. Nothing is placed on the plans yet.</span>
     </div>`;
 }
 
