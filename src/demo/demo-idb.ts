@@ -51,6 +51,14 @@ function request<T>(req: IDBRequest<T>): Promise<T> {
   });
 }
 
+/** The site database, opened (and upgraded) the same way the keeps open it; null with no IndexedDB. */
+export function openSiteDb(factory?: IDBFactory): Promise<IDBDatabase | null> {
+  return openDb(factory);
+}
+
+/** The object store names inside the site database (move-jobs.ts copies both). */
+export const SITE_STORES = { keeps: STORE, blobs: BLOB_STORE } as const;
+
 function openDb(factory?: IDBFactory): Promise<IDBDatabase | null> {
   const idb = factory ?? (typeof indexedDB !== "undefined" ? indexedDB : undefined);
   if (!idb) return Promise.resolve(null);
