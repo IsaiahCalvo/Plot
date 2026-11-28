@@ -8,7 +8,7 @@ import { selectedDeviceIds } from "../document/select.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
 import { gripPadSvg, handleSize, RING_PX, ROTATE_R_PX } from "./handles.ts";
-import { HANDLE_REACH_PX } from "./view-cone-layer.ts";
+import { coneHandlePoint } from "./view-cone-layer.ts";
 
 /**
  * Coverage on the desk (docs/ui/build-v4/TOOLS-2.md), only while the Sheet's
@@ -52,14 +52,11 @@ export function renderRangeLayerHtml(input: { document: PlotDocument; sheet: She
     if (chosen && free && kind === "beam") {
       const ax = shape.apex.xIn * px;
       const ay = shape.apex.yIn * px;
-      const far = Math.hypot(shape.tip.xIn * px - ax, shape.tip.yIn * px - ay);
-      const near = Math.min(1, handleSize(HANDLE_REACH_PX, zoom) / Math.max(far, 1e-9));
-      const tx = ax + (shape.tip.xIn * px - ax) * near;
-      const ty = ay + (shape.tip.yIn * px - ay) * near;
+      const pt = coneHandlePoint({ x: ax, y: ay }, { x: shape.tip.xIn * px, y: shape.tip.yIn * px }, zoom);
       handle =
-        `<line class="view-cone-aim" x1="${ax}" y1="${ay}" x2="${tx}" y2="${ty}" />` +
-        gripPadSvg(`data-range-handle="${esc(device.id)}"`, tx, ty, ROTATE_R_PX * 2, zoom) +
-        `<circle class="handle handle-endpoint view-cone-handle" data-range-handle="${esc(device.id)}" cx="${tx}" cy="${ty}" r="${handleSize(ROTATE_R_PX, zoom)}" stroke-width="${handleSize(RING_PX, zoom)}"><title>Drag to turn the radio. Shift snaps to 15°.</title></circle>`;
+        `<line class="view-cone-aim" x1="${ax}" y1="${ay}" x2="${pt.x}" y2="${pt.y}" />` +
+        gripPadSvg(`data-range-handle="${esc(device.id)}"`, pt.x, pt.y, ROTATE_R_PX * 2, zoom, pt.maxPadPx) +
+        `<circle class="handle handle-endpoint view-cone-handle" data-range-handle="${esc(device.id)}" cx="${pt.x}" cy="${pt.y}" r="${handleSize(ROTATE_R_PX, zoom)}" stroke-width="${handleSize(RING_PX, zoom)}"><title>Drag to turn the radio. Shift snaps to 15°.</title></circle>`;
     }
   }
   const marks = lockMarks(document, sheet, px, zoom);

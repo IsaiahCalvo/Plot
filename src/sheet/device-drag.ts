@@ -22,21 +22,75 @@ import { dragCopy } from "./edit-clipboard.ts";
 
 const START_PX = 4;
 const TOUCH_START_PX = 10;
+/** Finger hit radius for dragging an already-selected or Move-armed Device (matches desk-tools tap radius). */
+export const TOUCH_DRAG_HIT_RADIUS_PX = 22;
+/** Mouse hit radius inside a tiny selected Device's 20 px selection frame. */
+export const MOUSE_SELECTED_HIT_RADIUS_PX = 10;
+
+const HANDLE_GUARD = "[data-handle], [data-resize-handle], [data-cone-handle], [data-range-handle], [data-text-shape]";
+const TAP_PLACE_GUARD = `${HANDLE_GUARD}, .viewport-tools, .sheet-tools, .calibrate-form`;
 
 /**
- * Critique 4, finding 4: on a phone a swipe that starts on a Device pans, as
- * in Bluebeam for iPad and Apple Maps. A finger moves a Device only after Move
- * from the long-press menu or the Device card arms it; the next drag on it
- * moves it and the arming ends.
+ * On a phone a swipe starting on an unselected Device pans the plan (Bluebeam
+ * for iPad, Apple Maps). An already-selected Device in Viewport edit mode — or
+ * one armed via Move from the Device card or long-press menu — drags directly
+ * with a finger, and tapping a new spot while Move is armed relocates it there.
  */
 let touchMoveIds: readonly string[] = [];
+let activePointerId: number | null = null;
 
 export function armTouchMove(ids: readonly string[]): void {
   touchMoveIds = [...ids];
 }
 
+export function clearTouchMove(): void {
+  touchMoveIds = [];
+}
+
+export function hasTouchMoveArmed(): boolean {
+  return touchMoveIds.length > 0;
+}
+
 export function isTouchMoveArmed(id: string | undefined): boolean {
   return Boolean(id && touchMoveIds.includes(id));
+}
+
+export function isDeviceDragOwning(pointerId: number): boolean {
+  return activePointerId !== null && activePointerId === pointerId;
+}
+
+/**
+ * Nearest placed Device within `radiusPx` of `(clientX, clientY)` only if that
+ * nearest Device is in `allowedIds`, so a press aimed at a different nearby
+ * Device is never hijacked.
+ */
+export function nearestEligibleDeviceId(
+  viewport: ParentNode,
+  clientX: number,
+  clientY: number,
+  allowedIds: readonly string[],
+  radiusPx: number,
+): string | null {
+  if (allowedIds.length === 0 || radiusPx <= 0) return null;
+  let nearestId: string | null = null;
+  let nearestScore = Infinity;
+  for (const mark of viewport.querySelectorAll<HTMLElement>(".device-layer .device-mark[data-device-id]")) {
+    const markId = mark.dataset.deviceId;
+    if (!markId) continue;
+    const box = mark.getBoundingClientRect();
+    if (box.width === 0 && box.height === 0) continue;
+    const dx = Math.max(box.left - clientX, 0, clientX - box.right);
+    const dy = Math.max(box.top - clientY, 0, clientY - box.bottom);
+    const edgeDist = Math.hypot(dx, dy);
+    if (edgeDist > radiusPx) continue;
+    const centerDist = Math.hypot(clientX - (box.left + box.right) / 2, clientY - (box.top + box.bottom) / 2);
+    const score = edgeDist + centerDist * 1e-3;
+    if (score < nearestScore) {
+      nearestScore = score;
+      nearestId = markId;
+    }
+  }
+  return nearestId && allowedIds.includes(nearestId) ? nearestId : null;
 }
 
 /**
@@ -238,7 +292,12 @@ export function bindDeviceDrag(input: {
       return;
     }
     // Before the marks lift into the moving wrapper, so the picture left home is of them where they were.
-    if (!press.live && !press.tag) startCopyWatch(event);
+    if (!press.live && !press.tag) {
+      startCopyWatch(event);
+      if (event.pointerType === "touch") {
+        window.dispatchEvent(new Event("plot:device-drag-start"));
+      }
+    }
     press.live = true;
     event.preventDefault();
     copying?.keys.see(event);
@@ -259,10 +318,13 @@ export function bindDeviceDrag(input: {
     detach();
     press = null;
     pressPlan = null;
+    if (activePointerId === done.pointerId) {
+      activePointerId = null;
+    }
     if (!done.live) {
       return;
     }
-    if (event.pointerType === "touch") {
+    if (event.pointerType === "touch" || done.ids.some((itemId) => isTouchMoveArmed(itemId))) {
       touchMoveIds = [];
     }
     // The marks go home before the write, so the paint that follows finds them.
@@ -290,6 +352,9 @@ export function bindDeviceDrag(input: {
     endCopyWatch();
     paint(0, 0);
     detach();
+    if (press && activePointerId === press.pointerId) {
+      activePointerId = null;
+    }
     press = null;
     pressPlan = null;
   };
@@ -326,43 +391,135 @@ export function bindDeviceDrag(input: {
     window.removeEventListener("keydown", onKey, true);
   };
 
+  /**
+   * Move button -> tap destination: when Move is armed and the user taps a
+   * clear spot on the plan (without panning >= 10 px), relocate the armed
+   * Device(s) so their center lands there. A drag >= 10 px cancels the tap and
+   * lets the viewport pan normally while keeping Move armed.
+   */
+  let placeTap: { pointerId: number; x: number; y: number; ids: string[] } | null = null;
+  const endPlaceTap = (): void => {
+    placeTap = null;
+    window.removeEventListener("pointerdown", onPlaceOther, true);
+    window.removeEventListener("pointermove", onPlaceMove);
+    window.removeEventListener("pointerup", onPlaceUp);
+    window.removeEventListener("pointercancel", endPlaceTap);
+  };
+  const onPlaceOther = (event: PointerEvent): void => {
+    if (placeTap && event.pointerId !== placeTap.pointerId) endPlaceTap();
+  };
+  const onPlaceMove = (event: PointerEvent): void => {
+    if (!placeTap || event.pointerId !== placeTap.pointerId) return;
+    if (Math.hypot(event.clientX - placeTap.x, event.clientY - placeTap.y) >= TOUCH_START_PX) {
+      endPlaceTap();
+    }
+  };
+  const onPlaceUp = (event: PointerEvent): void => {
+    if (!placeTap || event.pointerId !== placeTap.pointerId) return;
+    const tap = placeTap;
+    endPlaceTap();
+    if (Math.hypot(event.clientX - tap.x, event.clientY - tap.y) >= TOUCH_START_PX) return;
+    const marks = tap.ids
+      .map((itemId) => input.viewport.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(itemId)}"]`))
+      .filter((mark): mark is HTMLElement => mark !== null);
+    if (marks.length === 0) return;
+    let dxIn: number;
+    let dyIn: number;
+    const ctm = planMatrix();
+    const layoutCoords = marks
+      .map((mark) => ({ x: parseFloat(mark.style.left), y: parseFloat(mark.style.top) }))
+      .filter((pt) => Number.isFinite(pt.x) && Number.isFinite(pt.y));
+    if (ctm && layoutCoords.length === marks.length) {
+      const avgXIn = layoutCoords.reduce((sum, pt) => sum + pt.x, 0) / layoutCoords.length / PX_PER_IN;
+      const avgYIn = layoutCoords.reduce((sum, pt) => sum + pt.y, 0) / layoutCoords.length / PX_PER_IN;
+      const target = new DOMPoint(event.clientX, event.clientY).matrixTransform(ctm.inverse());
+      dxIn = target.x / PX_PER_IN - avgXIn;
+      dyIn = target.y / PX_PER_IN - avgYIn;
+    } else {
+      const rects = marks.map((mark) => mark.getBoundingClientRect());
+      const avgX = rects.reduce((sum, box) => sum + box.left + box.width / 2, 0) / rects.length;
+      const avgY = rects.reduce((sum, box) => sum + box.top + box.height / 2, 0) / rects.length;
+      const { dx, dy } = screenDeltaToPlan(event.clientX - avgX, event.clientY - avgY);
+      const scale = PX_PER_IN * Math.max(input.zoom(), 0.01);
+      dxIn = dx / scale;
+      dyIn = dy / scale;
+    }
+    if (input.hold) {
+      const clamped = input.hold(tap.ids, dxIn, dyIn);
+      if (Math.hypot(clamped.dxIn - dxIn, clamped.dyIn - dyIn) > 1e-6) noteDragHeld();
+      dxIn = clamped.dxIn;
+      dyIn = clamped.dyIn;
+    }
+    touchMoveIds = [];
+    window.addEventListener("click", swallowClick, { capture: true, once: true });
+    window.setTimeout(() => window.removeEventListener("click", swallowClick, { capture: true }), 60);
+    input.onMoveDevices?.(tap.ids, dxIn, dyIn);
+  };
+  const startPlaceTap = (event: PointerEvent, ids: readonly string[]): void => {
+    endPlaceTap();
+    placeTap = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, ids: [...ids] };
+    window.addEventListener("pointerdown", onPlaceOther, true);
+    window.addEventListener("pointermove", onPlaceMove);
+    window.addEventListener("pointerup", onPlaceUp);
+    window.addEventListener("pointercancel", endPlaceTap);
+  };
+
   const onDown = (event: PointerEvent): void => {
     if (event.button !== 0 || event.shiftKey || !input.enabled()) {
       return;
     }
+    const target = event.target instanceof Element ? event.target : null;
+    const onHandle = Boolean(target?.closest(HANDLE_GUARD));
     const padTag = tagUnderPad(event);
-    const hit = padTag ? padTag.closest<HTMLElement>(".device-mark[data-device-id]") : event.target instanceof Element ? event.target.closest<HTMLElement>(".device-mark[data-device-id]") : null;
+    const hit = padTag ? padTag.closest<HTMLElement>(".device-mark[data-device-id]") : target ? target.closest<HTMLElement>(".device-mark[data-device-id]") : null;
     // Under a Shape drawn over it, the Device is still the one that drags.
-    const under = hit ? null : event.target instanceof Element && event.target.closest("[data-handle], [data-resize-handle], [data-cone-handle], [data-text-shape]") ? null : devicesAt(event.clientX, event.clientY)[0];
-    const id = hit?.dataset.deviceId ?? under;
+    const under = hit || onHandle ? null : devicesAt(event.clientX, event.clientY)[0];
+    const picked = input.selection ? selectedDeviceIds(input.selection) : [];
+    const eligible = [...new Set([...touchMoveIds, ...picked])];
+    const touchLike = event.pointerType === "touch" || event.pointerType === "pen";
+    // At phone zoom a placed Device can be 3-5 px wide inside a 24 px selection
+    // frame: match the selected or Move-armed Device within finger reach when no
+    // handle was directly pressed.
+    const near =
+      hit || under || onHandle
+        ? null
+        : nearestEligibleDeviceId(input.viewport, event.clientX, event.clientY, eligible, touchLike ? TOUCH_DRAG_HIT_RADIUS_PX : MOUSE_SELECTED_HIT_RADIUS_PX);
+    const id = hit?.dataset.deviceId ?? under ?? near;
     if (!id) {
+      if (touchMoveIds.length > 0 && !target?.closest(TAP_PLACE_GUARD)) {
+        startPlaceTap(event, touchMoveIds);
+      }
       return;
     }
     if (event.pointerType === "touch") {
-      if (!isTouchMoveArmed(id)) {
+      const armed = isTouchMoveArmed(id);
+      const selected = picked.includes(id);
+      if (!armed && !selected) {
         return;
       }
+      const ids = armed ? [...touchMoveIds] : picked;
       pressPlan = null;
-      press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, ids: [...touchMoveIds], live: false };
-      // The drag owns this finger: the desk must not pan under it.
-      event.stopPropagation();
+      press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, ids, live: false };
+      activePointerId = event.pointerId;
       attach();
       return;
     }
-    const tag = padTag && input.onMoveTag ? padTag : hit && input.onMoveTag && event.target instanceof Element ? event.target.closest<HTMLElement>(".device-label") : null;
+    const tag = padTag && input.onMoveTag ? padTag : hit && input.onMoveTag && target ? target.closest<HTMLElement>(".device-label") : null;
     if (tag) {
       pressPlan = null;
       press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, ids: [id], live: false, tag };
+      activePointerId = event.pointerId;
       attach();
       return;
     }
-    const picked = input.selection ? selectedDeviceIds(input.selection) : [];
+    const armed = isTouchMoveArmed(id);
     // In a stack, the picked Device under the press is the one that moves,
     // even when another is drawn on top of it (feel audit 10).
-    const held = picked.includes(id) || devicesAt(event.clientX, event.clientY).some((under) => picked.includes(under));
-    const ids = held ? picked : [id];
+    const held = picked.includes(id) || devicesAt(event.clientX, event.clientY).some((itemId) => picked.includes(itemId));
+    const ids = armed ? [...touchMoveIds] : held ? picked : [id];
     pressPlan = null;
     press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, ids, live: false };
+    activePointerId = event.pointerId;
     attach();
   };
 
@@ -373,6 +530,9 @@ export function bindDeviceDrag(input: {
     input.viewport.removeEventListener("pointerdown", onDown, true);
     if (!press) {
       detach();
+    }
+    if (!placeTap) {
+      endPlaceTap();
     }
   };
 }

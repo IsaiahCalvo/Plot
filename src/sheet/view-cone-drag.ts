@@ -1,4 +1,5 @@
 import { normalizeHeading } from "../document/view-cone.ts";
+import { isTouchMoveArmed } from "./device-drag.ts";
 import { DRAG_START_PX } from "./handle-kit.ts";
 import { liveViewportTurn, screenAngleToPlan } from "./viewport-camera.ts";
 
@@ -51,8 +52,11 @@ export function bindViewConeDrag(input: {
 }): void {
   let live: { deviceId: string; apex: { x: number; y: number }; last: number | null; what: "camera" | "beam"; offDeg: number; startDeg: number; downX: number; downY: number; moved: boolean } | null = null;
 
+  const markOf = (deviceId: string): HTMLElement | null =>
+    input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(deviceId)}"]`);
+
   const apexOf = (deviceId: string): { x: number; y: number } | null => {
-    const mark = input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(deviceId)}"]`);
+    const mark = markOf(deviceId);
     if (!mark) return null;
     const box = mark.getBoundingClientRect();
     return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
@@ -94,11 +98,28 @@ export function bindViewConeDrag(input: {
       const hit = event.target instanceof Element ? event.target.closest("[data-cone-handle], [data-range-handle]") : null;
       const deviceId = hit?.getAttribute("data-cone-handle") ?? hit?.getAttribute("data-range-handle");
       if (!deviceId || event.button !== 0) return;
+      const mark = markOf(deviceId);
       const apex = apexOf(deviceId);
       if (!apex) return;
       const box = hit!.getBoundingClientRect();
       const middle = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
       const press = { x: event.clientX, y: event.clientY };
+      // An invisible grip-pad must never steal a press aimed at the device body
+      // (or while Move is armed for this device); a direct hit on the visible
+      // cone handle circle still rotates the cone.
+      if (hit!.classList.contains("grip-pad")) {
+        if (isTouchMoveArmed(deviceId)) return;
+        const markBox = mark?.getBoundingClientRect();
+        const onMark =
+          markBox &&
+          press.x >= markBox.left &&
+          press.x <= markBox.right &&
+          press.y >= markBox.top &&
+          press.y <= markBox.bottom;
+        const distToApex = Math.hypot(press.x - apex.x, press.y - apex.y);
+        const distToHandle = Math.hypot(press.x - middle.x, press.y - middle.y);
+        if (onMark || distToApex <= distToHandle) return;
+      }
       live = {
         deviceId,
         apex,
