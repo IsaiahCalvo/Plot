@@ -8,7 +8,7 @@ import {
   rotationDeg,
   CLICK_VS_DRAG_PX,
 } from "../document/drawing-geometry.ts";
-import { tagUnderPad } from "./device-drag.ts";
+import { hasTouchMoveArmed, isDeviceDragOwning, tagUnderPad } from "./device-drag.ts";
 import { homeClones, isCopyEvent, watchCopyKey, type CopyWatch } from "./copy-drag.ts";
 import { dragCopy } from "./edit-clipboard.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
@@ -847,7 +847,7 @@ export function bindUnderlay(input: {
     // A finger on a Marker's own glyph means the Marker: it opens its note
     // (workflow audit 9), even with a Device close by.
     const onMarker = event.target instanceof Element && event.target.closest("[data-marker-id]") !== null;
-    const tapped = !onMarker && (input.tool ?? "select") === "select" && isTouchPress(event) ? nearestDeviceMark(event.clientX, event.clientY, 22) : null;
+    const tapped = !onMarker && !hasTouchMoveArmed() && (input.tool ?? "select") === "select" && isTouchPress(event) ? nearestDeviceMark(event.clientX, event.clientY, 22) : null;
     if (tapped?.dataset.deviceId) {
       const id = tapped.dataset.deviceId;
       const start = { x: event.clientX, y: event.clientY, at: performance.now(), pointerId: event.pointerId };
@@ -2223,8 +2223,11 @@ export function bindShapeEditing(input: {
       // Shape instead swallows the press the placement needs.
       return;
     }
+    if (isDeviceDragOwning(event.pointerId)) {
+      return;
+    }
     const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest("[data-resize-handle], [data-cone-handle]")) {
+    if (target?.closest("[data-resize-handle], [data-cone-handle], [data-range-handle]")) {
       return;
     }
     const point = pointFrom(event);
@@ -2406,7 +2409,7 @@ export function bindShapeEditing(input: {
     // (critique 4, finding 1). Only Move plan moves it.
     // The second click of a double-click is how he enters Viewport mode. A
     // marquee here would eat that gesture.
-    if (pressCount(event) >= 2) {
+    if (pressCount(event) >= 2 || hasTouchMoveArmed()) {
       return;
     }
     pickVertex(null);

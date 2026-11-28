@@ -1,3 +1,4 @@
+import { MIN_ZOOM } from "../document/drawing-geometry.ts";
 import { isLayerHidden, isLayerLocked, layerColor, LAYER_DORI, LAYER_VIEW_CONES, isDeviceHidden, isDeviceLocked } from "../document/layers.ts";
 import { deskFade, fadeAttr, fadeCss } from "../document/layer-fade.ts";
 import type { PlotDocument } from "../document/model.ts";
@@ -21,6 +22,37 @@ import { markSlotDirty } from "../shell/paint-slots.ts";
 
 /** The turn handle never sits further than this from the camera, in screen pixels. */
 export const HANDLE_REACH_PX = 96;
+/** Minimum screen-pixel standoff so a zoomed-out cone handle never sits on top of the camera body. */
+export const HANDLE_MIN_REACH_PX = 36;
+/** On coarse/touch pointers, keep the cone handle past the 22 px device touch target + 22 px handle pad. */
+export const HANDLE_MIN_REACH_COARSE_PX = 48;
+
+/**
+ * Position of a cone or beam turn handle in layout px, plus the maximum screen-px
+ * hit-pad radius that keeps the pad strictly clear of the device center.
+ */
+export function coneHandlePoint(
+  apex: { x: number; y: number },
+  tip: { x: number; y: number },
+  zoom: number,
+  coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches,
+): { x: number; y: number; maxPadPx: number } {
+  const dx = tip.x - apex.x;
+  const dy = tip.y - apex.y;
+  const far = Math.hypot(dx, dy);
+  const safeZoom = Math.max(zoom, MIN_ZOOM);
+  const minReachPx = coarse ? HANDLE_MIN_REACH_COARSE_PX : HANDLE_MIN_REACH_PX;
+  const minUnits = handleSize(minReachPx, safeZoom);
+  const maxUnits = handleSize(HANDLE_REACH_PX, safeZoom);
+  const reach = far > 1e-9 ? Math.min(maxUnits, Math.max(far, minUnits)) : minUnits;
+  const scale = far > 1e-9 ? reach / far : 0;
+  const x = far > 1e-9 ? apex.x + dx * scale : apex.x;
+  const y = far > 1e-9 ? apex.y + dy * scale : apex.y - minUnits;
+  const reachScreenPx = reach * safeZoom;
+  // Leave at least 16 screen px around the device center free for moving the device.
+  const maxPadPx = Math.max(ROTATE_R_PX, reachScreenPx - 16);
+  return { x, y, maxPadPx };
+}
 
 function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -84,17 +116,14 @@ export function renderViewConeLayerHtml(input: { document: PlotDocument; sheet: 
       const ring = handleSize(RING_PX, zoom);
       const ax = device.placement.xIn * px;
       const ay = device.placement.yIn * px;
-      // At the tip, or HANDLE_REACH_PX out along the heading when the tip is
-      // farther: a 40 ft cone's tip is often off the screen, and a turn only
-      // needs the direction.
-      const far = Math.hypot(cone.tip.xIn * px - ax, cone.tip.yIn * px - ay);
-      const near = Math.min(1, handleSize(HANDLE_REACH_PX, zoom) / Math.max(far, 1e-9));
-      const tx = ax + (cone.tip.xIn * px - ax) * near;
-      const ty = ay + (cone.tip.yIn * px - ay) * near;
+      // Stand off at least HANDLE_MIN_REACH_PX (48 on coarse) and at most HANDLE_REACH_PX
+      // along the heading so the turn handle stays clear of the camera body at phone zoom
+      // and within reach on a 40 ft cone.
+      const pt = coneHandlePoint({ x: ax, y: ay }, { x: cone.tip.xIn * px, y: cone.tip.yIn * px }, zoom);
       handle =
-        `<line class="view-cone-aim" x1="${ax}" y1="${ay}" x2="${tx}" y2="${ty}" />` +
-        gripPadSvg(`data-cone-handle="${esc(device.id)}"`, tx, ty, ROTATE_R_PX * 2, zoom) +
-        `<circle class="handle handle-endpoint view-cone-handle" data-cone-handle="${esc(device.id)}" cx="${tx}" cy="${ty}" r="${r}" stroke-width="${ring}"><title>Drag to turn the camera. Shift snaps to 15°.</title></circle>`;
+        `<line class="view-cone-aim" x1="${ax}" y1="${ay}" x2="${pt.x}" y2="${pt.y}" />` +
+        gripPadSvg(`data-cone-handle="${esc(device.id)}"`, pt.x, pt.y, ROTATE_R_PX * 2, zoom, pt.maxPadPx) +
+        `<circle class="handle handle-endpoint view-cone-handle" data-cone-handle="${esc(device.id)}" cx="${pt.x}" cy="${pt.y}" r="${r}" stroke-width="${ring}"><title>Drag to turn the camera. Shift snaps to 15°.</title></circle>`;
     }
   }
   if (fans.length === 0) return "";

@@ -73,7 +73,8 @@ export function bindPinShow(viewport: HTMLElement): () => void {
   const onLeave = (): void => showPin(false);
   const onDown = (event: PointerEvent): void => {
     const target = event.target instanceof Element ? event.target : null;
-    if (!target?.closest(`${ROTATE}, ${PIN}`)) showPin(false);
+    if (target?.closest(ROTATE)) showPin(true);
+    else if (!target?.closest(PIN)) showPin(false);
   };
   viewport.addEventListener("pointermove", onMove);
   viewport.addEventListener("pointerleave", onLeave);

@@ -290,6 +290,22 @@ body:has(> .find-pop) .frame-pick-hint {
   animation: plot-pop-up var(--dur-fade) var(--ease);
 }
 
+/* Short landscape phone (e.g. 740x360): dock the card to the side opposite the
+   selected Device so it never covers the floor plan or the Device being dragged. */
+@media (max-height: 500px) {
+  .device-card {
+    left: auto;
+    right: var(--sp-2);
+    width: min(260px, 38vw);
+    max-height: calc(100dvh - var(--h-phone-bottom-bar) - 56px);
+    border-radius: var(--r-side);
+  }
+  .device-card.is-side-left {
+    left: var(--sp-2);
+    right: auto;
+  }
+}
+
 .device-card .phone-grab {
   display: block;
   width: 32px;

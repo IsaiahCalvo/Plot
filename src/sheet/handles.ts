@@ -63,9 +63,10 @@ export function handleSize(screenPx: number, zoom: number): number {
  * data attributes, so a press on it is a press on the grip. Paint it before the
  * grip, so the grip wins a direct hit where two pads overlap.
  */
-export function gripPadSvg(own: string, cx: number, cy: number, visPx: number, zoom: number): string {
+export function gripPadSvg(own: string, cx: number, cy: number, visPx: number, zoom: number, maxRadiusPx = Infinity): string {
   const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-  return `<circle class="grip-pad" ${own} cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${handleSize(padBasePx(coarse, visPx) / 2, zoom).toFixed(3)}" />`;
+  const radiusPx = Math.max(visPx / 2, Math.min(padBasePx(coarse, visPx) / 2, maxRadiusPx));
+  return `<circle class="grip-pad" ${own} cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${handleSize(radiusPx, zoom).toFixed(3)}" />`;
 }
 
 /**

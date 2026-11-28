@@ -12,7 +12,7 @@ import { planLegend } from "../document/plan-legend.ts";
 import { planBoxes } from "../document/plan-boxes.ts";
 import { frontItemSvg } from "./front-sheet-view.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
-import { isTouchMoveArmed } from "./device-drag.ts";
+import { clearTouchMove, isDeviceDragOwning, isTouchMoveArmed } from "./device-drag.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
 import { isLayerHidden, isLayerLocked, LAYER_PLAN_LEGEND, LAYER_SCHEDULE_TABLE } from "../document/layers.ts";
@@ -2314,6 +2314,7 @@ export function bindDesk(input: {
     // The paint that asked for this switch may have moved the view between the
     // two maps already (renderDeskHtml), so settle the maps, then go where they say.
     if (from === "viewport" && focus !== "viewport") {
+      clearTouchMove();
       const working = viewportCams.get(sheet.id);
       if (working) {
         viewportCams.delete(sheet.id);
@@ -2554,6 +2555,9 @@ export function bindDesk(input: {
         `${event.pointerType === "touch" ? "" : "[data-underlay], "}[data-device], [data-shape-id], [data-resize-handle], [data-cone-handle], [data-notes-frame], [data-sheet-table], [data-marker-id], [data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .canvas-menu, [data-viewport-empty], .viewport-file-btn, ${CHROME_SURFACES}`,
       )
     ) {
+      return;
+    }
+    if (isDeviceDragOwning(event.pointerId)) {
       return;
     }
     if (event.pointerType === "touch" && event.target instanceof Element && isTouchMoveArmed(event.target.closest<HTMLElement>(".device-mark")?.dataset.deviceId)) {

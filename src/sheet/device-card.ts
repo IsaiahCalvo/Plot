@@ -8,7 +8,7 @@ import { drawingNumber } from "../document/sheet.ts";
 import { blockLabel, tileWords } from "./stencil.ts";
 import { armTool, selection as selectionStore } from "../shell/contracts.ts";
 import type { PickItem } from "../document/select.ts";
-import { armTouchMove } from "./device-drag.ts";
+import { armTouchMove, clearTouchMove, isTouchMoveArmed } from "./device-drag.ts";
 import { editHost } from "./edit-spec.ts";
 import { cableSpecText, defaultTypicalSlot, typicalSlotText } from "../document/device-links.ts";
 import { CABLE_HELP, CABLE_HINT, cableDatalistHtml, linkSelectAction, typicalOptions } from "./typical-fields.ts";
@@ -164,6 +164,11 @@ function paint(): void {
   bindCard(next);
   if (showing.kind === "device") {
     const id = showing.id;
+    const mark = window.document.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(id)}"]`);
+    if (mark && window.innerHeight <= 500) {
+      const box = mark.getBoundingClientRect();
+      next.classList.toggle("is-side-left", box.left + box.width / 2 > window.innerWidth / 2);
+    }
     window.requestAnimationFrame(() => keepAboveCard(id, next));
   }
 }
@@ -174,6 +179,7 @@ function paint(): void {
  * the desk scrolls the same way (Sheet mode on the phone is a native scroller).
  */
 function keepAboveCard(id: string, card: HTMLElement): void {
+  if (window.innerHeight <= 500) return;
   const mark = window.document.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(id)}"]`);
   const desk = window.document.querySelector<HTMLElement>("[data-desk]");
   if (!mark || !desk || !card.isConnected) return;
@@ -181,8 +187,16 @@ function keepAboveCard(id: string, card: HTMLElement): void {
   const r = mark.getBoundingClientRect();
   const y = r.top + r.height / 2;
   const deskTop = desk.getBoundingClientRect().top;
-  if (y > deskTop + 24 && y < top - 24) return;
-  desk.scrollBy({ top: y - (deskTop + top) / 2, behavior: "smooth" });
+  // Never push the Device under the top mode strip or page tabs on short landscape phones.
+  const topChrome = [...window.document.querySelectorAll<HTMLElement>(".mode-strip, .sheet-tabs, .phone-chip")].reduce((max, el) => {
+    const box = el.getBoundingClientRect();
+    return box.height > 0 && box.top < top ? Math.max(max, box.bottom) : max;
+  }, deskTop);
+  const safeTop = Math.max(deskTop + 24, topChrome + 16);
+  const safeBottom = top - 24;
+  if (safeBottom <= safeTop) return;
+  if (y > safeTop && y < safeBottom) return;
+  desk.scrollBy({ top: y - (safeTop + safeBottom) / 2, behavior: "smooth" });
 }
 
 /** The long press is about to open the menu: the pick it makes opens no card. */
@@ -207,9 +221,9 @@ function commit(field: HTMLInputElement | HTMLTextAreaElement): void {
 }
 
 /**
- * Move on the phone (critique 4, finding 4): a swipe on a Device pans, so a
- * finger moves one only after this arms it. The card steps aside so the
- * Device is in reach; the next drag on it moves it, as one undo step.
+ * Move on the phone (critique 4, finding 4): the card steps aside so the
+ * Device is in reach; the next drag on it (or tap on its new spot) moves it,
+ * as one undo step.
  */
 export function armPhoneMove(pick: readonly PickItem[]): void {
   const ids = pick.filter((item) => item.kind === "device").map((item) => item.id);
@@ -222,7 +236,7 @@ export function armPhoneMove(pick: readonly PickItem[]): void {
   showing = null;
   unmount();
   const name = wiring?.document()?.devices.find((device) => device.id === ids[0])?.name ?? "the Block";
-  editHost.peek()?.say(ids.length === 1 ? `Drag ${name} to its new place` : `Drag one of the ${ids.length} Blocks to move them`);
+  editHost.peek()?.say(ids.length === 1 ? `Drag ${name} or tap its new place` : `Drag one of the ${ids.length} Blocks or tap their new place`);
 }
 
 function bindCard(card: HTMLElement): void {
@@ -267,6 +281,10 @@ function bindCard(card: HTMLElement): void {
 
 /** Follow the selection: one Device or one Marker opens the card on the phone. */
 function follow(selection: PlotSelection | null): void {
+  const pickedIds = selection ? selectedDeviceIds(selection) : [];
+  if (!pickedIds.some((id) => isTouchMoveArmed(id))) {
+    clearTouchMove();
+  }
   const document = wiring?.document();
   if (!document || !selection || !isPhone() || keyOf(selection) === dismissed) {
     if (keyOf(selection) !== dismissed) dismissed = "";
@@ -282,7 +300,7 @@ function follow(selection: PlotSelection | null): void {
     return;
   }
   dismissed = "";
-  const ids = selectedDeviceIds(selection);
+  const ids = pickedIds;
   if (selection.kind === "pick" && ids.length === 1 && selection.items.length === 1) {
     showing = { kind: "device", id: ids[0]! };
   } else if (selection.kind === "marker") {
@@ -318,12 +336,14 @@ export function installDeviceCard(input: Wiring): void {
   window.addEventListener("resize", () => {
     if (!isPhone()) unmount();
   });
-  // A bottom-bar drawer takes the card's place, as Close would.
-  window.addEventListener("plot:phone-drawer", () => {
+  const stepAside = (): void => {
     if (!showing) return;
     (document.activeElement as HTMLElement | null)?.blur?.();
     dismissed = keyOf(selectionStore.get());
     showing = null;
     unmount();
-  });
+  };
+  // A bottom-bar drawer or live Device drag takes the card's place, as Close would.
+  window.addEventListener("plot:phone-drawer", stepAside);
+  window.addEventListener("plot:device-drag-start", stepAside);
 }
