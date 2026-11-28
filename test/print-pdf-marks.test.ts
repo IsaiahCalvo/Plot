@@ -1,10 +1,10 @@
-import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, PDFString } from "pdf-lib";
+import { decodePDFRawStream, degrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFString } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, renderIssuePdf } from "../src/document/index.ts";
 import { encodeUnderlayBytes } from "../src/document/underlay.ts";
 import { LAYER_CUSTOMER_MARKS } from "../src/document/layers.ts";
-import { pdfMarksOnly } from "../src/document/pdf-marks.ts";
-import { MARKS_PAGE, markedPlanPdf } from "./pdf-marks-fixture.ts";
+import { countPdfMarks, pdfMarksOnly } from "../src/document/pdf-marks.ts";
+import { BLUE, MARKS_PAGE, markedPlanPdf } from "./pdf-marks-fixture.ts";
 
 /**
  * KAL-671: the customer's marks on a plan PDF (annotations) print over the plan in the issued set, in their own
@@ -80,5 +80,134 @@ describe("the desk's marks-only PDF", () => {
     const plain = await PDFDocument.create();
     plain.addPage([200, 200]);
     expect(await pdfMarksOnly(await plain.save(), 1)).toBeNull();
+  });
+});
+
+async function walkthruPlanWithFreeText(options?: { rotation?: 0 | 90 | 180 | 270 }): Promise<Uint8Array> {
+  const doc = await PDFDocument.create({ updateMetadata: false });
+  const page = doc.addPage([MARKS_PAGE.width, MARKS_PAGE.height]);
+  if (options?.rotation) page.setRotation(degrees(options.rotation));
+  page.drawText("ROOM 101", { x: 100, y: 100, size: 10 });
+  const inkAp = doc.context.register(
+    doc.context.flateStream(`${BLUE.join(" ")} RG 3 w 1 J 1 j 40 300 m 120 300 l S`, {
+      Type: "XObject",
+      Subtype: "Form",
+      BBox: [35, 295, 125, 305],
+    }),
+  );
+  const annots = [
+    // Ink mark with /AP, like Walkthru pen/rect/ellipse/arrow exports.
+    doc.context.register(doc.context.obj({
+      Type: "Annot",
+      Subtype: "Ink",
+      Rect: [35, 295, 125, 305],
+      F: 4,
+      C: [...BLUE],
+      AP: { N: inkAp },
+    })),
+    // Plain FreeText mark without /AP, as Walkthru exports unrotated solid/borderless text (#624).
+    doc.context.register(doc.context.obj({
+      Type: "Annot",
+      Subtype: "FreeText",
+      Rect: [160, 260, 320, 286],
+      Contents: PDFString.of("Pass272 Camd"),
+      DA: PDFString.of("/Helv 14 Tf 0.85 0.12 0.12 rg"),
+      DS: PDFString.of("font: bold 14pt Helvetica; text-align:left; color:#d91f1f"),
+      Border: [0, 0, 0],
+      CA: 1,
+      Q: 0,
+      F: 4,
+    })),
+    // Framed FreeText without /AP with fill, border, quadding, and smart quotes.
+    doc.context.register(doc.context.obj({
+      Type: "Annot",
+      Subtype: "FreeText",
+      Rect: [160, 180, 340, 220],
+      Contents: PDFString.of("Check “West” Door"),
+      DA: PDFString.of("/TiRo 11 Tf 0.1 0.2 0.3 rg 0.2 0.4 0.6 RG"),
+      C: [1, 0.98, 0.85],
+      Border: [0, 0, 1.5],
+      CA: 0.9,
+      Q: 1,
+      F: 4,
+    })),
+    // Empty FreeText without fill or border and hidden FreeText are both ignored.
+    doc.context.register(doc.context.obj({
+      Type: "Annot",
+      Subtype: "FreeText",
+      Rect: [10, 10, 80, 30],
+      Contents: PDFString.of("   "),
+      DA: PDFString.of("/Helv 12 Tf 0 0 0 rg"),
+      Border: [0, 0, 0],
+      F: 4,
+    })),
+    doc.context.register(doc.context.obj({
+      Type: "Annot",
+      Subtype: "FreeText",
+      Rect: [10, 40, 100, 60],
+      Contents: PDFString.of("Hidden"),
+      DA: PDFString.of("/Helv 12 Tf 0 0 0 rg"),
+      F: PDFNumber.of(2),
+    })),
+  ];
+  page.node.set(PDFName.of("Annots"), doc.context.obj(annots));
+  return doc.save({ useObjectStreams: false });
+}
+
+describe("Walkthru FreeText marks without /AP (#624)", () => {
+  it("counts, renders into the desk marks-only PDF, and prints in the issued set alongside ink marks", async () => {
+    const bytes = await walkthruPlanWithFreeText();
+    const source = await PDFDocument.load(bytes, { updateMetadata: false });
+    // 1 ink + 2 visible FreeText marks (empty and hidden FreeText omitted).
+    expect(countPdfMarks(source, 0)).toBe(3);
+
+    const only = await pdfMarksOnly(bytes, 1);
+    expect(only).not.toBeNull();
+    const onlyDoc = await PDFDocument.load(only!);
+    const mkRef = onlyDoc.getPage(0).node.Resources()!.lookup(PDFName.of("XObject"), PDFDict).get(PDFName.of("MK"));
+    const mkForm = onlyDoc.context.lookup(mkRef as PDFRef) as PDFRawStream;
+    const mkOps = text(onlyDoc, mkRef);
+    expect(mkOps.match(/\/M\d+ Do/g)).toHaveLength(3);
+
+    const pictures = mkForm.dict.lookup(PDFName.of("Resources"), PDFDict).lookup(PDFName.of("XObject"), PDFDict);
+    const freeTextRef = pictures.get(PDFName.of("M1")) as PDFRef;
+    const freeTextStream = onlyDoc.context.lookup(freeTextRef) as PDFRawStream;
+    const freeTextOps = text(onlyDoc, freeTextRef);
+    // Red color from /DA, Helvetica-Bold from /DS, and hex-encoded "Pass272 Camd".
+    expect(freeTextOps).toContain("0.85 0.12 0.12 rg");
+    expect(freeTextOps).toContain("/F0 14 Tf");
+    const hexPass = Array.from("Pass272 Camd", (ch) => ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")).join("");
+    expect(freeTextOps).toContain(`<${hexPass}> Tj`);
+    const fonts = freeTextStream.dict.lookup(PDFName.of("Resources"), PDFDict).lookup(PDFName.of("Font"), PDFDict);
+    const f0 = onlyDoc.context.lookup(fonts.get(PDFName.of("F0")) as PDFRef, PDFDict);
+    expect(f0.lookup(PDFName.of("BaseFont"), PDFName).asString()).toBe("/Helvetica-Bold");
+
+    // Framed FreeText has fill, border, and smart quotes normalized cleanly.
+    const framedOps = text(onlyDoc, pictures.get(PDFName.of("M2")));
+    expect(framedOps).toContain("1 0.98 0.85 rg");
+    expect(framedOps).toContain("1.5 w");
+    expect(framedOps).toContain("0.2 0.4 0.6 RG");
+
+    // Placed on a Plot sheet and issued: all 3 marks appear in the issued PDF's Customer marks form.
+    const doc0 = applyAction({ document: createProject({ name: "Camden" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+    const placed = applyAction({
+      document: doc0,
+      action: { type: "placeUnderlay", sheetId: "B1", fileName: "Walkthru.pdf", mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(bytes), page: 1, pageCount: 1, sourceWidth: MARKS_PAGE.width, sourceHeight: MARKS_PAGE.height },
+    });
+    const out = await issued(placed);
+    expect(out.marks!.match(/\/M\d+ Do/g)).toHaveLength(3);
+  });
+
+  it("orients synthesized FreeText upright on rotated pages", async () => {
+    const bytes = await walkthruPlanWithFreeText({ rotation: 90 });
+    const only = await pdfMarksOnly(bytes, 1);
+    expect(only).not.toBeNull();
+    const onlyDoc = await PDFDocument.load(only!);
+    expect(onlyDoc.getPage(0).getRotation().angle).toBe(90);
+    const mkRef = onlyDoc.getPage(0).node.Resources()!.lookup(PDFName.of("XObject"), PDFDict).get(PDFName.of("MK"));
+    const mkForm = onlyDoc.context.lookup(mkRef as PDFRef) as PDFRawStream;
+    const pictures = mkForm.dict.lookup(PDFName.of("Resources"), PDFDict).lookup(PDFName.of("XObject"), PDFDict);
+    const freeTextOps = text(onlyDoc, pictures.get(PDFName.of("M1")));
+    expect(freeTextOps).toContain("q 0 1 -1 0 160 0 cm");
   });
 });

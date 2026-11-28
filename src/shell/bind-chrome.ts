@@ -130,7 +130,8 @@ function onChromeClick(event: MouseEvent): void {
   const forward = hit("[data-forward]");
   if (forward) {
     const target = forward.dataset.forward ? document.querySelector<HTMLElement>(forward.dataset.forward) : null;
-    setChromeState({ flyout: null });
+    const inFileDrawer = Boolean(forward.closest('[data-phone-drawer="file"]'));
+    setChromeState({ flyout: null, ...(inFileDrawer && target && !(target as HTMLButtonElement).disabled ? { phoneStop: null } : {}) });
     if (target && !(target as HTMLButtonElement).disabled) {
       event.preventDefault();
       // A click does not put the caret in a box: "Place Blocks" pressed the Blocks search and nothing showed (KAL-614).

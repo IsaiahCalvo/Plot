@@ -393,6 +393,10 @@ describe("the phone", () => {
     const html = renderPhoneFileDrawerHtml({ document: jobWithSheet() });
     expect(html).toContain('data-phone-drawer="file"');
     expect(html).toContain('data-forward="#print-set"');
+    expect(html).toContain('data-forward="[data-export-kvjob]"');
+    expect(html).toContain("Export for Survey (.kvjob)");
+    expect(html).toContain('data-forward="[data-import-walk]"');
+    expect(html).toContain('data-forward="[data-import-field-changes]"');
     expect(html).toContain('data-forward="#save-plot"');
     expect(html).toContain('data-forward="[data-add-sheet=&quot;B&quot;]"');
     expect(html).toContain('data-forward="[data-empty-create]"');
