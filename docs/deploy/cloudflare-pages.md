@@ -45,3 +45,32 @@ For the hosted standalone web build:
 npm run site:build
 ls -la dist-site/_headers dist-site/_redirects
 ```
+
+## Moving to plot.kalvoe.com
+
+Plot's new home is `https://plot.kalvoe.com`, and only that address. Saved jobs
+live in the browser and belong to the address they were saved at, so one new
+home means people move their jobs once.
+
+Set this on the Pages project (Production) before the first build:
+
+| Variable | Value |
+| --- | --- |
+| `VITE_PLOT_NEW_HOMES` | `https://plot.kalvoe.com` |
+
+Order of the switch:
+
+1. Build the Pages project and check it on its `pages.dev` address with a
+   throwaway job. Don't save real jobs there: that address isn't the new home.
+2. Add `plot.kalvoe.com` as the project's custom domain and update its DNS
+   record, which today points at the Vercel project. Jobs already saved at
+   plot.kalvoe.com stay, because the address doesn't change.
+3. Deploy branch `claude/plot-old-home-sender` to the Vercel project's
+   production with `VITE_PLOT_NEW_HOMES=https://plot.kalvoe.com` and
+   `VITE_PLOT_ANNOUNCE_MOVE=1`. It is the build Vercel runs today plus the
+   sending half of the move, so the old address keeps working and shows a
+   "Plot has a new address" banner. Rolling back is one click in Vercel.
+4. Check the move in a real browser: save a test job on the old address, open
+   `https://plot.kalvoe.com/?plot-move=receive`, bring the jobs over, and
+   confirm the job opens. Nothing on the new address is overwritten.
+5. Keep the Vercel project up until people have had time to move their jobs.
