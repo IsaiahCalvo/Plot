@@ -123,8 +123,11 @@ export function renderPhoneFileDrawerHtml(input: { document: PlotDocument; openF
       </div>
       <div class="phone-drawer-body">
         ${row("Issue a PDF", "print", "#print-set", "The whole set, ready to hand over")}
+        ${row("Export for Survey (.kvjob)", "fileDown", "[data-export-kvjob]", "Download the job file for Survey")}
         ${row("Save now", "save", "#save-plot", "Saves the job file now")}
         ${row("Add a Page", "plus", `[data-add-sheet="${escapeAttr(section)}"]`, `A new Page in Section ${section}`)}
+        ${row("Import a walk (.kvjob)", "file", "[data-import-walk]", "Bring in pages and devices from Walkthru")}
+        ${row("Import field changes", "file", "[data-import-field-changes]", "Bring back edits from Survey")}
         <div class="phone-rename" data-rename-slot></div>
         <button type="button" class="phone-row" data-show-pane="history">${icon("history", 20)}<span class="phone-row-text"><b>History</b><span>Every step, to go back or forward</span></span></button>
         <button type="button" class="phone-row" data-show-pane="markups">${icon("annotations", 20)}<span class="phone-row-text"><b>Annotations</b><span>Everything drawn on this Page</span></span></button>

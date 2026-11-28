@@ -5,7 +5,8 @@
   /* Below the sheet tabs, so the banner never hides where he is. */
   top: 52px;
   left: 50%;
-  z-index: 1000;
+  /* Below drawers (--z-drawer) and dialogs/popovers (--z-popover), so the banner never covers File sheets or modals (issue 626). */
+  z-index: calc(var(--z-drawer) - 1);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -170,6 +171,13 @@
     top: auto;
     bottom: calc(var(--sp-2) + 64px);
     width: calc(100vw - 32px);
+  }
+
+  /* When a phone drawer rises from the bottom bar, move the banner under the
+     top chip so it stays clear of the File sheet and every other drawer (issue 626). */
+  body:has(.desk-stack.is-phone[data-phone-open]:not([data-phone-open=""])) .save-banner {
+    top: 56px;
+    bottom: auto;
   }
 
   .save-details {
