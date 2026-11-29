@@ -91,6 +91,7 @@ function scheduleHeadHtml(input: {
   const more = [
     { attr: "data-schedule-to-pane", label: "Open in a pane" },
     { attr: "data-copy-schedule", label: "Copy as text" },
+    { attr: "data-export-all-xlsx", label: "Export every schedule to one Excel file" },
     ...(input.readOnly
       ? []
       : [
@@ -567,6 +568,8 @@ export function bindScheduleView(input: PrintHandlers & {
   onShowPatchingSheet?: () => void;
   onApplyJobExcel?: () => void;
   onExportXlsx: () => void;
+  /** Every printed schedule, Bill of Materials and Cable Schedule included, as one workbook (KAL-856). */
+  onExportAllXlsx?: () => void;
   onCopy: () => void;
   onPaste: () => void;
   onImportXlsx: (file: File) => void;
@@ -616,6 +619,9 @@ export function bindScheduleView(input: PrintHandlers & {
   });
   input.root.querySelector("[data-export-schedule-xlsx]")?.addEventListener("click", () => {
     input.onExportXlsx();
+  });
+  input.root.querySelector("[data-export-all-xlsx]")?.addEventListener("click", () => {
+    input.onExportAllXlsx?.();
   });
   input.root.querySelector("[data-copy-schedule]")?.addEventListener("click", () => {
     input.onCopy();

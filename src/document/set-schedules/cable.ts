@@ -1,3 +1,4 @@
+import { runAllowanceFt } from "../cable-allowances.ts";
 import { routeInchesBetween, routeTakesBus } from "../panel-layout/bus-route.ts";
 import { rs485Links, rs485OnRiser, rs485Words, subpanelController } from "../riser/riser-rs485.ts";
 import { closetSpotsOf, closetsOf, PATCH_SLOT } from "../links/types.ts";
@@ -596,7 +597,11 @@ function whereMeasured(host: SetScheduleHost, device: Device, run: LinkRun | nul
   // A closet marked verify in field owes its lengths wherever the plan stands (Rahway: 28 blank Length cells).
   const verify = !route.length && closet?.verify === true;
   const tbd = verify || (!route.length && closet !== null && closetSpotsOf(closet).length === 0 && plan !== undefined && planScaleOf(plan) !== null && !drawnTo(closet));
-  return { closet: closet ? closetText(closet, closetsOf(host)) : "", length: route.length, feet: route.feet, pathway: route.pathway || (verify ? TBD_PATHWAY : ""), ...(tbd ? { tbd: true as const } : {}) };
+  // The job's allowances (KAL-856): slack at each end and the drop from the ceiling. None set: the same length as before.
+  const extra = route.feet === null || route.feet === undefined ? 0 : runAllowanceFt(host, deviceField(device, "mountHeight"), route.pathway.startsWith("Estimate"));
+  const feet = extra && route.feet !== null && route.feet !== undefined ? Math.max(0, route.feet + extra) : route.feet;
+  const length = extra && feet !== null && feet !== undefined ? `${feet} ft` : route.length;
+  return { closet: closet ? closetText(closet, closetsOf(host)) : "", length, feet, pathway: route.pathway || (verify ? TBD_PATHWAY : ""), ...(tbd ? { tbd: true as const } : {}) };
 }
 
 /** The Pathway of a far-end radio's own cable: to its PoE adapter at its building, not to a closet. */

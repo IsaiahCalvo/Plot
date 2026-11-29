@@ -1,3 +1,4 @@
+import { ALLOWANCE_KEYS, ALLOWANCE_LIMITS, checkAllowance, parseCableAllowances, withAllowance, type CableAllowanceKey, type CableAllowances } from "./cable-allowances.ts";
 import { parseLayersOff, withLayersOff } from "./plan-layers.ts";
 import { titlesFollowSystems } from "./systems-words.ts";
 import { changedCodes, sectionsWithTypicalRefs } from "./typical-numbers.ts";
@@ -548,6 +549,8 @@ export type PlotDocument = {
   readonly printPaper?: "ansiB";
   /** How the Cable Schedule rounds a run to whole feet (pathways.ts). Missing: up to the next foot. */
   readonly cableRounding?: "upTenth" | "nearest";
+  /** The job's cable allowances: slack per end, ceiling drop, floor height, waste (cable-allowances.ts). Missing: Plot's defaults. */
+  readonly cableAllowances?: CableAllowances;
   /** Whether the access control ties into the fire alarm (fire-alarm-tie.ts). Missing: the doors decide. */
   readonly fireAlarmTieIn?: "yes" | "no";
   /**
@@ -668,6 +671,7 @@ export type PlotAction =
   | { readonly type: "setWallPhoto"; readonly closetKey: string; readonly photo: { readonly image: { readonly mimeType: string; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number; readonly source?: string }; readonly scale?: WallPhotoScale; readonly area?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }; readonly boxes: readonly WallPhotoBox[] } | null }
   | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
   | { readonly type: "setCableRounding"; readonly rounding: CableRounding }
+  | { readonly type: "setCableAllowance"; readonly key: CableAllowanceKey; readonly value: number | null }
   | { readonly type: "setFireAlarmTieIn"; readonly tie: "yes" | "no" | "" }
   | { readonly type: "setExistingCables"; readonly rows: "each" | "device" | "off" }
   | { readonly type: "setDeskStations"; readonly mode: "auto" | "on" | "off" }
@@ -3312,6 +3316,18 @@ function applyActionCore(input: {
       const { cableRounding: _was, ...rest } = document;
       return { ...rest, ...(action.rounding === "up" ? {} : { cableRounding: action.rounding }), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
+    case "setCableAllowance": {
+      if (!ALLOWANCE_KEYS.includes(action.key)) throw new PlotDocumentError("That is not a cable allowance");
+      const value = action.value === null ? null : checkAllowance(action.key, action.value);
+      if (action.value !== null && value === null) {
+        const { min, max } = ALLOWANCE_LIMITS[action.key];
+        throw new PlotDocumentError(`Type a number from ${min} to ${max}`);
+      }
+      const next = withAllowance(document.cableAllowances, action.key, value);
+      if (JSON.stringify(next ?? null) === JSON.stringify(document.cableAllowances ?? null)) return document;
+      const { cableAllowances: _was, ...rest } = document;
+      return { ...rest, ...(next ? { cableAllowances: next } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    }
     case "setSymbolStyle": {
       const symbolSizeIn = action.symbolSizeIn === undefined ? projectSymbolSizeIn(document) : wrapDeviceError(() => requireSymbolSize(action.symbolSizeIn!));
       const tagSizePt = action.tagSizePt === undefined ? projectTagPt(document) : wrapDeviceError(() => requireTagSize(action.tagSizePt!));
@@ -5146,6 +5162,7 @@ export function parsePlotValue(input: unknown, asLockCopy = false): PlotDocument
     ...parseWallPhotos(raw.wallPhotos),
     ...(raw.printPaper === "ansiB" ? { printPaper: "ansiB" as const } : {}),
     ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
+    ...parseCableAllowances(raw.cableAllowances),
     ...(raw.fireAlarmTieIn === "yes" || raw.fireAlarmTieIn === "no" ? { fireAlarmTieIn: raw.fireAlarmTieIn } : {}),
     ...(raw.existingCables === "device" || raw.existingCables === "off" ? { existingCables: raw.existingCables } : {}),
     ...(raw.deskStations === "on" || raw.deskStations === "off" ? { deskStations: raw.deskStations } : {}),

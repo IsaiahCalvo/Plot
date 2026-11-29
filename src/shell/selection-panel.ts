@@ -1,3 +1,4 @@
+import { ALLOWANCE_KEYS, ALLOWANCE_LABELS, ALLOWANCE_LIMITS } from "../document/cable-allowances.ts";
 import { REASON_MS, sayAtField } from "./field-guard.ts";
 import { polylineLength } from "../document/polyline-arcs.ts";
 import { planScaleOf } from "../document/pathways.ts";
@@ -1379,6 +1380,17 @@ function actionFor(field: PanelField): Edit | string | null {
       if (linkDeviceIds(field).length > 1) return groupCableAction(field);
       // Blank is a choice too: this Device takes no cable on this job.
       return { action: { type: "setDeviceLinkText", deviceId, field: "cable", text: field.value }, done: field.value.trim() ? "Cable set" : "Cable left blank" };
+    case "cable-allowance": {
+      // The job's cable allowances (KAL-856): blank puts Plot's default back.
+      const key = ALLOWANCE_KEYS.find((item) => item === field.dataset.allowanceKey);
+      if (!key) return null;
+      const text = field.value.trim().replace(/\s*(ft|feet|'|%)$/i, "");
+      const { min, max } = ALLOWANCE_LIMITS[key];
+      if (!text) return { action: { type: "setCableAllowance", key, value: null }, done: `${ALLOWANCE_LABELS[key]} is back to Plot's` };
+      const value = Number(text);
+      if (!Number.isFinite(value) || value < min || value > max) return `Type a number from ${min} to ${max}, or leave it blank for Plot's`;
+      return { action: { type: "setCableAllowance", key, value }, done: `${ALLOWANCE_LABELS[key]} set to ${num(value)}${key === "wastePct" ? "%" : " ft"}` };
+    }
     case "project-name": {
       const name = field.value.trim();
       return name ? { action: { type: "renameProject", name }, done: "Project renamed" } : "A Project needs a name";

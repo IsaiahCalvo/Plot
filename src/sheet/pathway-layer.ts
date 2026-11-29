@@ -197,7 +197,7 @@ export function repaintPathways(input: { document: PlotDocument; sheet: Sheet; p
   grips?.remove();
   markSlotDirty("pathways");
   // The panel's lengths follow the drag, not just the release.
-  paintLiveLengths(document, input.sheet, input.document.devices, roundingOf(input.document));
+  paintLiveLengths(document, input.sheet, input.document.devices, roundingOf(input.document), input.document);
 }
 
 /**
