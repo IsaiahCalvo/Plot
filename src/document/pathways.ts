@@ -379,7 +379,8 @@ export function pathwayDeviceIds(pathways: readonly Pathway[], pathway: Pathway)
 }
 
 /** One Device's run on its Sheet, or null when no Pathway serves it. */
-export function deviceRunOn(sheet: SheetLike, device: PlacedLike, rounding: CableRounding = "up"): DeviceRun | null {
+/** `extraFt`: the job's allowances past the 10 ft of slack (cable-allowances.ts runAllowanceFt), for the panel and the checks. */
+export function deviceRunOn(sheet: SheetLike, device: PlacedLike, rounding: CableRounding = "up", extraFt = 0): DeviceRun | null {
   const at = placedOn(device, sheet.id);
   if (!at) return null;
   const all = sheet.pathways ?? [];
@@ -391,7 +392,7 @@ export function deviceRunOn(sheet: SheetLike, device: PlacedLike, rounding: Cabl
   const beyondIn = scale ? beyondFtOf(sheet.pathways ?? [], route) * 12 * scale : 0;
   const lengthFt = cableFeet(routeLengthIn(route.points, at) + (route.kind === "homeRun" ? trunkBeyondIn(sheet.pathways ?? [], route) : 0) + beyondIn, scale, SLACK_FT, rounding);
   const label = [...new Set(serving.map(pathwayLabel))].join(", ");
-  return { pathwayId: route.id, sheetId: sheet.id, lengthFt, label };
+  return { pathwayId: route.id, sheetId: sheet.id, lengthFt: lengthFt === null || !extraFt ? lengthFt : Math.max(0, lengthFt + extraFt), label };
 }
 
 /** How close (paper inches) a home run's last point must come to another home run to join it. */

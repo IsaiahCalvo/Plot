@@ -26,6 +26,7 @@ import { BOM_COMMANDS } from "./commands-bom.ts";
 import { PAGING_COMMANDS } from "./commands-paging.ts";
 import { PATCHING_PRINT_COLUMNS } from "../document/patching-print.ts";
 import { CABLE_ROUNDING_WORDS, roundingOf, type CableRounding } from "../document/pathways.ts";
+import { ALLOWANCE_LIMITS, allowanceWords, ceilingOf, closetSlackOf, deviceSlackOf, floorToFloorOf, wasteOf, type CableAllowanceKey } from "../document/cable-allowances.ts";
 
 /** The command line's names for the Cable Schedule's rounding: up, up-tenth, nearest. */
 const ROUNDING_NAMES: Readonly<Record<string, CableRounding>> = { up: "up", "up-tenth": "upTenth", nearest: "nearest" };
@@ -344,6 +345,24 @@ export const SCHEDULE_COMMANDS: Command[] = [
       const rounding = ROUNDING_NAMES[named.toLowerCase()];
       if (!rounding) throw new ArgsError(`Cable lengths round up, up-tenth or nearest, not "${named}".`);
       return write(ctx, args, () => [{ type: "setCableRounding", rounding }]);
+    },
+  },
+  {
+    name: "schedule allowances",
+    usage: "plot schedule allowances <job> [--closet-slack <ft>] [--device-slack <ft>] [--ceiling <ft>|off] [--floor-height <ft>] [--waste <percent>]",
+    summary: "The job's cable allowances (KAL-856): slack at the closet end of each run (10 ft unless set), slack at the Device end (none unless set), a ceiling height so each run adds the drop to the Device's Mount Height (off unless set), the floor-to-floor height a run or backbone climbs per floor (14 ft unless set), and the extra cable the Bill of Materials orders for waste, in percent (none unless set). Give \"default\" to put one back. With no flag it says the job's. One undo step per flag.",
+    run: (ctx, args) => {
+      const keys: readonly [string, CableAllowanceKey][] = [["closet-slack", "closetSlackFt"], ["device-slack", "deviceSlackFt"], ["ceiling", "ceilingFt"], ["floor-height", "floorToFloorFt"], ["waste", "wastePct"]];
+      const given = keys.filter(([name]) => flag(args, name) !== undefined);
+      if (given.length === 0) return read(ctx, args, (doc) => ({ closetSlackFt: closetSlackOf(doc), deviceSlackFt: deviceSlackOf(doc), ceilingFt: ceilingOf(doc), floorToFloorFt: floorToFloorOf(doc), wastePct: wasteOf(doc), words: allowanceWords(doc) }));
+      return write(ctx, args, () => given.map(([name, key]) => {
+        const text = String(flag(args, name)).trim().toLowerCase();
+        if (text === "default" || text === "off" || text === "none") return { type: "setCableAllowance" as const, key, value: null };
+        const value = Number(text.replace(/\s*(ft|feet|%)$/, ""));
+        const { min, max } = ALLOWANCE_LIMITS[key];
+        if (!Number.isFinite(value) || value < min || value > max) throw new ArgsError(`--${name} takes a number from ${min} to ${max}, or default, not "${text}".`);
+        return { type: "setCableAllowance" as const, key, value };
+      }));
     },
   },
   {

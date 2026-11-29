@@ -1,3 +1,4 @@
+import { floorToFloorOf } from "../cable-allowances.ts";
 import type { Device } from "../device.ts";
 import type { Typical } from "../typicals.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
@@ -49,7 +50,7 @@ export function donorSpotFeet(host: SetScheduleHost, device: Device, spot: PartS
   const across = squareAcross({ xIn: spot.xIn, yIn: spot.yIn }, end, sheet) / scale / 12;
   const rise = closet ? riseFeet(host, sheet, closet) : 0;
   const from = spot.tag ? `${spot.tag} on ${drawingNumber(sheet.id)}` : drawingNumber(sheet.id);
-  return { feet: estimateFeet(across + rise), pathway: `Estimate: ${from} to ${to}${closet ? riseWords(sheet, closet, rise) : ""}` };
+  return { feet: estimateFeet(across + rise), pathway: `Estimate: ${from} to ${to}${closet ? riseWords(sheet, closet, rise, floorToFloorOf(host)) : ""}` };
 }
 
 /** A trunk antenna keeps its first coax run, its IN; the others its bubble counts are its tap's THRU and drop. */

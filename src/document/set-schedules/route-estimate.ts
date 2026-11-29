@@ -1,3 +1,4 @@
+import { closetSlackOf, DEFAULT_FLOOR_TO_FLOOR_FT, floorToFloorOf } from "../cable-allowances.ts";
 import { floorsApart } from "../floor-label.ts";
 import { hasFloorAreas, sheetAtSpot } from "../floor-areas.ts";
 import { closetPlanOf } from "../closets.ts";
@@ -37,7 +38,7 @@ import { FIBER_ENDS_FT } from "./fiber-backbone.ts";
  */
 
 /** Feet of riser between two floors, for a backbone leg up or down. */
-export const FLOOR_TO_FLOOR_FT = 14;
+export const FLOOR_TO_FLOOR_FT = DEFAULT_FLOOR_TO_FLOOR_FT;
 
 export type RouteFeet = {
   /** Feet with slack, rounded the job's way, or null when nothing measures it. */
@@ -209,7 +210,7 @@ function closetLegFeet(host: Host, from: Closet, to: Closet, known: boolean): nu
   if (!sameBuilding || from.buildingFloor === to.buildingFloor) return null;
   const across = stackedFeet(host, from, to);
   if (across === null && known) return null;
-  return (across ?? 0) + floorsApart(from.buildingFloor, to.buildingFloor, jobFloors(host)) * FLOOR_TO_FLOOR_FT;
+  return (across ?? 0) + floorsApart(from.buildingFloor, to.buildingFloor, jobFloors(host)) * floorToFloorOf(host);
 }
 
 /** How close, in real feet, a drawn route's end must come to a closet's spot to start or end there. */
@@ -290,13 +291,13 @@ function stackedFeet(host: Host, from: Closet, to: Closet): number | null {
 export function riseFeet(host: Host, sheet: Sheet, end: Closet): number {
   if (sheet.buildingFloor === end.buildingFloor) return 0;
   if ((sheet.building ?? "").trim().toLowerCase() !== (end.building ?? "").trim().toLowerCase()) return 0;
-  return floorsApart(sheet.buildingFloor, end.buildingFloor, jobFloors(host)) * FLOOR_TO_FLOOR_FT;
+  return floorsApart(sheet.buildingFloor, end.buildingFloor, jobFloors(host)) * floorToFloorOf(host);
 }
 
 /** ", down 1 floor" when the run rides the riser to its closet's floor. */
-export function riseWords(sheet: Sheet, end: Closet, feet: number): string {
+export function riseWords(sheet: Sheet, end: Closet, feet: number, floorFt = FLOOR_TO_FLOOR_FT): string {
   if (feet === 0) return "";
-  const floors = Math.round((feet / FLOOR_TO_FLOOR_FT) * 2) / 2;
+  const floors = Math.round((feet / floorFt) * 2) / 2;
   const count = floors === 0.5 ? "half a floor" : `${floors} floor${floors === 1 ? "" : "s"}`;
   return `, ${end.buildingFloor > sheet.buildingFloor ? "up" : "down"} ${count}`;
 }
@@ -314,7 +315,7 @@ export function backboneCableFeet(host: Host, line: { readonly fromClosetId: str
   const to = closets.find((closet) => closet.id === line.toClosetId);
   const leg = from && to ? closetLegFeet(host, from, to, known) : null;
   // A new fiber run takes a drop and a service loop at each end in place of the copper slack (fiber-backbone.ts).
-  return leg === null ? null : total(host, leg, fiber && !line.existing ? FIBER_ENDS_FT : SLACK_FT);
+  return leg === null ? null : total(host, leg, fiber && !line.existing ? FIBER_ENDS_FT : closetSlackOf(host));
 }
 
 /** The drawn route a backbone takes, when one runs closet to closet (see backboneRoute); none for a typed length. */
@@ -369,7 +370,7 @@ export function drawnRouteFeet(host: Host, device: Device, pathwayId: string, la
   const beyond = beyondFtOf(sheet.pathways ?? [], route);
   const below = end && rise && !beyond ? legOnClosetFloor(host, sheet, route.points.at(-1)!, end) : 0;
   const feet = routeLengthIn(route.points, at) / scale / 12 + rise + below + beyond;
-  const riser = end ? riseWords(sheet, end, rise) : "";
+  const riser = end ? riseWords(sheet, end, rise, floorToFloorOf(host)) : "";
   // A leg nothing measures (two closets no plan shows together) keeps the drawn part, and says so.
   if (leg === null) return { feet: total(host, feet), pathway: `${label}${riser}${backboneWords(end, landing)} (not counted)`, estimated: false };
   return { feet: total(host, feet + leg), pathway: `${label}${riser}${backboneWords(end, landing)}`, estimated: false };
@@ -398,7 +399,7 @@ function along(host: Host, sheet: Sheet, pick: Run | undefined, scale: number, a
   const rise = riseFeet(host, sheet, pick.end);
   const beyond = beyondFtOf(sheet.pathways ?? [], pick.run);
   const below = rise && !beyond ? legOnClosetFloor(host, sheet, pick.run.points.at(-1)!, pick.end) : 0;
-  return { feet: routeLengthIn(pick.run.points, at) / scale / 12 + rise + below + leg + beyond, words: `Estimate: home run to ${pick.end.name}${riseWords(sheet, pick.end, rise)}${backboneWords(pick.end, landing)}` };
+  return { feet: routeLengthIn(pick.run.points, at) / scale / 12 + rise + below + leg + beyond, words: `Estimate: home run to ${pick.end.name}${riseWords(sheet, pick.end, rise, floorToFloorOf(host))}${backboneWords(pick.end, landing)}` };
 }
 
 /** Square across to the nearest closet the Sheet shows, then on by backbone. */
@@ -428,7 +429,7 @@ function bestGuess(host: Host, sheet: Sheet, scale: number, at: Point, landing: 
   // Then on along the closet's own floor from where the riser lands (blind test 6 job 01 bug 6: a roof camera sent to
   // the level 6 enclosure by its stair riser tag measured the roof run and 14 ft, not the run from the stair to IDF 13).
   const below = spot && rise ? legOnClosetFloor(host, sheet, spot, landing) : 0;
-  if (spot) return { feet: square(at, spot, sheet) / scale / 12 + rise + below, words: `Estimate: no route drawn${riseWords(sheet, landing, rise)}` };
+  if (spot) return { feet: square(at, spot, sheet) / scale / 12 + rise + below, words: `Estimate: no route drawn${riseWords(sheet, landing, rise, floorToFloorOf(host))}` };
   return along(host, sheet, runs[0], scale, at, landing) ?? viaNearestCloset(host, sheet, scale, at, landing) ?? viaStack(host, sheet, scale, at, landing);
 }
 
@@ -536,7 +537,7 @@ function viaStack(host: Host, sheet: Sheet, scale: number, at: Point, landing: C
     const floors = floorsApart(sheet.buildingFloor, landing.buildingFloor, jobFloors(host));
     const way = landing.buildingFloor > sheet.buildingFloor ? "up" : "down";
     const count = floors === 0.5 ? "half a floor" : `${floors} floor${floors === 1 ? "" : "s"}`;
-    return { feet: square(at, spot, sheet) / scale / 12 + floors * FLOOR_TO_FLOOR_FT, words: `Estimate: no route drawn, ${way} ${count} to ${landing.name}` };
+    return { feet: square(at, spot, sheet) / scale / 12 + floors * floorToFloorOf(host), words: `Estimate: no route drawn, ${way} ${count} to ${landing.name}` };
   }
   return null;
 }

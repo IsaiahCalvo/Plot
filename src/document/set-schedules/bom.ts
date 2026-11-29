@@ -1,3 +1,4 @@
+import { wasteOf, withWasteFt } from "../cable-allowances.ts";
 import { withMonitorBoardWords } from "../monitor-board-words.ts";
 import { chainNoun } from "./device-chain.ts";
 import { buysSecurityRelay } from "../security-relay-printed.ts";
@@ -1389,7 +1390,10 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       const part = type ? cablePartText(type) : "";
       const maker = type ? (type.maker.trim() || (type.partNumber.trim() ? "TBD" : "")) : "";
       const riding = backbone.get(code) ?? 0;
-      const boxes = isFiberType(type) ? fiberOrderText(entry) : boxesText(entry, type ? `${type.application} ${type.description}` : "", Boolean(type && compositeParts(host, type.code)));
+      // The job's waste allowance (KAL-856) goes on what is ordered, not on the feet the runs measure.
+      const order = { ...entry, feet: withWasteFt(host, entry.feet) };
+      const bought = isFiberType(type) ? fiberOrderText(order) : boxesText(order, type ? `${type.application} ${type.description}` : "", Boolean(type && compositeParts(host, type.code)));
+      const boxes = bought && wasteOf(host) > 0 ? `${bought}, with ${wasteOf(host)}% extra` : bought;
       return { deviceIds: [...entry.ids], cells: [code, systemsText(entry.systems), what, maker, type ? tbd(part, false) : "", qty, `${runsText(entry, code)}${boxes}${riding ? ` (${riding} on backbones)` : ""}`] };
     });
   return { heading: "Cables", rows: bySystem(rows, 1) };

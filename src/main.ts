@@ -3427,6 +3427,9 @@ function bind(): void {
       onExportXlsx: () => {
         void exportScheduleXlsx();
       },
+      onExportAllXlsx: () => {
+        void exportAllSchedulesXlsx();
+      },
       onCopy: () => {
         void copySchedule();
       },
@@ -4914,6 +4917,23 @@ async function landWalk(plan: WalkPlan, source: string): Promise<void> {
     setStatus(`Imported ${parts.join(" and ") || "nothing new"} from ${source}. Ctrl+Z takes it back.`, "ok");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : String(error), "error");
+  }
+  render();
+}
+
+/** Every schedule the set prints, one tab each, in one Excel file (KAL-856): "550 Madison Schedules.xlsx". Nothing is kept in the job. */
+async function exportAllSchedulesXlsx(): Promise<void> {
+  if (!state.document) return;
+  try {
+    const rooms = await planRoomsOf(state.document);
+    const shown = withAutoLocations(state.document, autoRoomsFor(state.document, rooms));
+    const safe = state.document.project.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
+    const file = `${safe} Schedules.xlsx`;
+    const { serializeSetSchedulesBook } = await import("./document/set-schedules/excel.ts");
+    downloadBytes(serializeSetSchedulesBook(shown), file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    setStatus(`Exported ${file}`);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't export the schedules", "error");
   }
   render();
 }

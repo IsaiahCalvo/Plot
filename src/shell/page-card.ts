@@ -1,3 +1,4 @@
+import { ALLOWANCE_LABELS, allowanceWords, DEFAULT_CLOSET_SLACK_FT, DEFAULT_FLOOR_TO_FLOOR_FT, type CableAllowanceKey } from "../document/cable-allowances.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { doorPortList } from "../sheet/panel-fields.ts";
 import { planScaleOf } from "../document/plan-furniture.ts";
@@ -16,7 +17,7 @@ import { riserSystemsOnJob } from "../document/riser/riser-model.ts";
 import { installLockCard, lockCardHtml } from "./page-lock-card.ts";
 import { createSlot, type Slot } from "./store.ts";
 import { plotBusy, printDraftNow } from "./print-draft-slot.ts";
-import { CABLE_ROUNDINGS, CABLE_ROUNDING_WORDS, roundingOf, SLACK_FT } from "../document/pathways.ts";
+import { CABLE_ROUNDINGS, CABLE_ROUNDING_WORDS, roundingOf } from "../document/pathways.ts";
 import { isDeviceHidden, isLayerHidden, LAYER_COVERAGE, LAYER_DORI, LAYER_CAMERA_COUNTS, LAYER_PLAN_LEGEND, LAYER_VIEW_CONES } from "../document/layers.ts";
 import { deviceCoverage } from "../document/range-resolve.ts";
 
@@ -87,7 +88,24 @@ export function cableSettings(document: PlotDocument): string {
   const now = roundingOf(document);
   const options = CABLE_ROUNDINGS.map((value) => ({ value, label: CABLE_ROUNDING_WORDS[value], on: value === now }));
   const pick = ppKit.row("Lengths", ppKit.selectBox(`data-pc-rounding ${off}`, options, "How each cable length rounds to whole feet"));
-  return `${pick}<p class="pp-note">Each length has ${SLACK_FT} ft of slack and rounds to whole feet. To match an old set, pick the way it rounds. With no route drawn, Pathway says Estimate and the length rounds up to 5 ft.</p>`;
+  return `${pick}<p class="pp-note">Each length rounds to whole feet. To match an old set, pick the way it rounds. With no route drawn, Pathway says Estimate and the length rounds up to 5 ft.</p>${allowanceRows(document)}`;
+}
+
+/**
+ * The job's cable allowances (KAL-856), as D-Tools, Bluebeam and STACK let an estimator set them: slack at each end,
+ * the drop from the ceiling, the floor height and extra for waste. A blank field is Plot's default, shown as its hint.
+ */
+function allowanceRows(document: PlotDocument): string {
+  const set = document.cableAllowances ?? {};
+  const field = (key: CableAllowanceKey, unit: string, hint: string, why: string): string =>
+    ppKit.row(ALLOWANCE_LABELS[key], ppKit.input({ edit: "cable-allowance", value: set[key] === undefined ? "" : String(set[key]), label: `${ALLOWANCE_LABELS[key]}: ${why}`, unit, numeric: true, kind: "number", placeholder: hint, data: `data-allowance-key="${key}"` }));
+  return [
+    field("closetSlackFt", "ft", String(DEFAULT_CLOSET_SLACK_FT), "slack left at the closet end of each run"),
+    field("deviceSlackFt", "ft", "0", "slack left at the Device end of each run"),
+    field("ceilingFt", "ft", "None", "each run adds the drop from the ceiling to the Device's Mount Height"),
+    field("floorToFloorFt", "ft", String(DEFAULT_FLOOR_TO_FLOOR_FT), "what a run or backbone climbs for each floor"),
+    field("wastePct", "%", "0", "extra cable the Bill of Materials orders"),
+  ].join("") + `<p class="pp-note">Each run gets ${esc(allowanceWords(document))}. Ceiling height adds the drop to each Device with a Mount Height typed. Extra for waste goes on the Bill of Materials order, not on the runs.</p>`;
 }
 
 /**

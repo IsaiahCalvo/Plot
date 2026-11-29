@@ -1,4 +1,5 @@
-import type { Device } from "../document/device.ts";
+import { deviceField, type Device } from "../document/device.ts";
+import { allowanceWords, runAllowanceFt } from "../document/cable-allowances.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import {
   deviceRunOn,
@@ -8,9 +9,7 @@ import {
   pathwayFeet,
   planScaleOf,
   roundingOf,
-  SLACK_FT,
   spacingOf,
-  type CableRounding,
   type Pathway,
   type PathwayKind,
 } from "../document/pathways.ts";
@@ -32,9 +31,9 @@ function note(text: string): string {
 }
 
 /** The length, in red with how far over when the cable is too long for its run. A drag updates the plain one live. */
-function lengthValue(length: string | null, over: RunOver | undefined, deviceId: string): string {
+function lengthValue(length: string | null, over: RunOver | undefined, deviceId: string, ends: string): string {
   const { esc, stat } = ppKit;
-  if (!over) return stat(length || "No length", `Cable to the closet end, with ${SLACK_FT} ft of slack`, liveLengthAttr("run", deviceId));
+  if (!over) return stat(length || "No length", `Cable to the closet end, with ${ends}`, liveLengthAttr("run", deviceId));
   // Over its limit, the length is the one G04 prints, backbone leg and all, so it matches "ft over" (bughunt 35).
   return `<span class="pp-static is-over" title="${esc(runOverText(over))}" data-run-over="${esc(over.deviceId)}">${esc(`${over.lengthFt} ft · ${over.overFt} ft over`)}</span>`;
 }
@@ -43,14 +42,14 @@ function overNotes(overs: readonly RunOver[]): string {
   return overs.map((over) => `<p class="pp-error" data-run-over-note="${ppKit.esc(over.deviceId)}">${ppKit.esc(runOverText(over))}</p>`).join("");
 }
 
-function deviceRow(sheet: Sheet, pathway: Pathway, device: Device, rounding: CableRounding, over?: RunOver): string {
+function deviceRow(document: PlotDocument, sheet: Sheet, pathway: Pathway, device: Device, over?: RunOver): string {
   const { esc, row, canEdit } = ppKit;
-  const length = deviceRunText(sheet, device, rounding);
+  const length = deviceRunText(sheet, device, roundingOf(document), document);
   // A cable existing conduit carries because its home run runs along it is not the conduit's to drop (pathwayDeviceIds).
   const remove = canEdit() && pathway.deviceIds.includes(device.id)
     ? `<button type="button" class="pp-btn pp-btn-inline" data-pathway-unlink="${esc(device.id)}" data-pathway-id="${esc(pathway.id)}" data-pathway-keep="${esc(pathway.deviceIds.filter((id) => id !== device.id).join(","))}" title="This pathway stops serving ${esc(device.name)}">Remove</button>`
     : "";
-  return row(device.name, `<div class="pp-pair">${lengthValue(length, over, device.id)}${remove}</div>`, `data-pathway-served="${esc(device.id)}"`);
+  return row(device.name, `<div class="pp-pair">${lengthValue(length, over, device.id, allowanceWords(document))}${remove}</div>`, `data-pathway-served="${esc(device.id)}"`);
 }
 
 function kindValue(pathway: Pathway): string {
@@ -92,7 +91,7 @@ export function pathwayPanelBody(document: PlotDocument, sheet: Sheet, items: re
     .filter((device): device is Device => Boolean(device));
   const overs = runsOverOn(document, sheet).filter((over) => pathway.deviceIds.includes(over.deviceId));
   const deviceRows = served.length
-    ? served.map((device) => deviceRow(sheet, pathway, device, roundingOf(document), overs.find((over) => over.deviceId === device.id))).join("") + overNotes(overs)
+    ? served.map((device) => deviceRow(document, sheet, pathway, device, overs.find((over) => over.deviceId === device.id))).join("") + overNotes(overs)
     : note(pathway.kind === "existingConduit" ? "No cable runs in it yet. Draw a home run along it." : "It serves no Blocks. Draw it through a Block, or click one while you draw.");
   return `
     ${section("selection", "Selection", selectionRows, `<span class="pp-kind">Pathway</span>`)}
@@ -105,14 +104,14 @@ export function deviceCableSection(document: PlotDocument, device: Device): stri
   if (device.placement.kind !== "placed") return "";
   const sheetId = device.placement.sheetId;
   const sheet = allSheets(document).find((item) => item.id === sheetId);
-  const run = sheet ? deviceRunOn(sheet, device, roundingOf(document)) : null;
+  const run = sheet ? deviceRunOn(sheet, device, roundingOf(document), runAllowanceFt(document, deviceField(device, "mountHeight"))) : null;
   if (!sheet || !run) return "";
   const { esc, row, section, stat } = ppKit;
   const over = runsOverOn(document, sheet).find((item) => item.deviceId === device.id);
   const pick = `<button type="button" class="pp-btn pp-btn-inline" data-pathway-pick="${esc(run.pathwayId)}" title="Pick this pathway">${esc(run.label)}</button>`;
   const rows = `
     ${row("Pathway", pick)}
-    ${row("Length", over ? lengthValue(`${run.lengthFt} ft`, over, device.id) : stat(run.lengthFt === null ? "No scale" : `${run.lengthFt} ft`, `To the closet end, with ${SLACK_FT} ft of slack`, liveLengthAttr("run", device.id)))}
+    ${row("Length", over ? lengthValue(`${run.lengthFt} ft`, over, device.id, allowanceWords(document)) : stat(run.lengthFt === null ? "No scale" : `${run.lengthFt} ft`, `To the closet end, with ${allowanceWords(document)}`, liveLengthAttr("run", device.id)))}
     ${run.lengthFt === null ? note(NO_SCALE) : ""}${over ? overNotes([over]) : ""}`;
   return section("cable-run", "Cable run", rows);
 }
