@@ -53,11 +53,13 @@ function paintHint(edge: SVGElement | null): void {
     document.body.append(hint);
   }
   const box = edge.getBoundingClientRect();
+  const deskTop = edge.closest<HTMLElement>("[data-desk]")?.getBoundingClientRect().top ?? 0;
+  const minTop = Math.max(8, deskTop + 8);
   hint.style.left = `${Math.round(box.left + box.width / 2)}px`;
   // Above the frame when there is room, so the chip covers no room names on the plan (real-user
-  // audit, Nov 17); inside its top edge when the frame starts at the top of the window.
+  // audit, Nov 17); inside its top edge when the frame starts at the top of the desk.
   const above = box.top - (hint.offsetHeight || 38) - 6;
-  hint.style.top = `${Math.round(above >= 8 ? above : Math.max(8, box.top + 12))}px`;
+  hint.style.top = `${Math.round(above >= minTop ? above : Math.max(minTop, box.top + 12))}px`;
 }
 
 /** Pick the Viewport frame on this Sheet (a click on the plan in Sheet mode). */

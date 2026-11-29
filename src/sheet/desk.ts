@@ -90,7 +90,7 @@ import {
   zoomViewportAbout,
   type ViewportCam,
 } from "./viewport-camera.ts";
-import { TOOL_OVERFLOW_MAX_WIDTH, renderEmptyDeskActionsHtml, renderViewportEmptyHtml, type ChromeOpen } from "./chrome-ui.ts";
+import { renderEmptyDeskActionsHtml, renderViewportEmptyHtml, type ChromeOpen } from "./chrome-ui.ts";
 import { bindLayersPanel } from "./layers-panel.ts";
 import {
   cancelDraw,
@@ -388,7 +388,7 @@ function sheetFitZoom(contentWidth: number, contentHeight: number, viewWidth: nu
 /** Where each Sheet's desk and paper sat on screen when Fit sheet last fitted it. */
 /** `fit` is the desk the fit itself was made in; `rect` moves on with each hold. */
 const fitHolds = new Map<string, { readonly rect: DeskRect; readonly paperLeft: number; readonly paperTop: number; readonly zoom: number; readonly fit: DeskRect }>();
-type DeskRect = { readonly left: number; readonly right: number; readonly height: number; readonly windowHeight: number };
+type DeskRect = { readonly left: number; readonly right: number; readonly top: number; readonly height: number; readonly windowHeight: number };
 
 /**
  * A left panel (the Stencil, Typicals, Sheets, Layers) opened or closed beside
@@ -399,7 +399,7 @@ type DeskRect = { readonly left: number; readonly right: number; readonly height
  * a pane opened (full job walk, 2026-10-21).
  */
 function onlyLeftEdge(was: DeskRect, now: DeskRect): boolean {
-  return was.height === now.height && Math.abs(was.right - now.right) < 1;
+  return was.height === now.height && Math.abs(was.top - now.top) < 1 && Math.abs(was.right - now.right) < 1;
 }
 
 /**
@@ -410,7 +410,8 @@ function onlyLeftEdge(was: DeskRect, now: DeskRect): boolean {
  */
 function onlyBottomEdge(was: DeskRect, now: DeskRect): boolean {
   // A window made shorter is not a dock: that still fits again (AUDIT SC-8).
-  return was.windowHeight === now.windowHeight && Math.abs(was.left - now.left) < 1 && Math.abs(was.right - now.right) < 1;
+  // Phone top-chrome growth moves the desk's top edge, so that refits too.
+  return was.windowHeight === now.windowHeight && Math.abs(was.top - now.top) < 1 && Math.abs(was.left - now.left) < 1 && Math.abs(was.right - now.right) < 1;
 }
 
 /**
@@ -1399,9 +1400,11 @@ export function bindDesk(input: {
     return true;
   };
 
+  const isPhoneViewport = (): boolean => typeof window !== "undefined" && breakpointFor(window.innerWidth) === "phone";
+
   const rectNow = (): DeskRect => {
     const box = desk.getBoundingClientRect();
-    return { left: box.left, right: box.right, height: desk.clientHeight, windowHeight: window.innerHeight };
+    return { left: box.left, right: box.right, top: box.top, height: desk.clientHeight, windowHeight: window.innerHeight };
   };
   const viewKey = (): string => `${sheet.id}|${planMoves() ? "viewport" : "paper"}`;
   const publish = (): void => {
@@ -1430,7 +1433,7 @@ export function bindDesk(input: {
    */
   const holdFit = (): boolean => {
     const held = fitHolds.get(sheet.id);
-    if (!held || pinned() || input.focus === "titleBlock" || Math.abs(held.zoom - camera.zoom) > 1e-9) return false;
+    if (!held || isPhoneViewport() || pinned() || input.focus === "titleBlock" || Math.abs(held.zoom - camera.zoom) > 1e-9) return false;
     const now = rectNow();
     if (!onlyLeftEdge(held.rect, now) && !onlyBottomEdge(held.rect, now)) return false;
     sizePaper(camera.zoom);
@@ -1457,7 +1460,7 @@ export function bindDesk(input: {
    */
   const glideFit = (): boolean => {
     const held = fitHolds.get(sheet.id);
-    if (!held || !paperSlot || pinned() || input.focus === "titleBlock" || Math.abs(held.zoom - camera.zoom) > 1e-9) return false;
+    if (!held || isPhoneViewport() || !paperSlot || pinned() || input.focus === "titleBlock" || Math.abs(held.zoom - camera.zoom) > 1e-9) return false;
     const now = rectNow();
     // Not under a docked table: a left panel that closed there fitted the paper into the short
     // desk, 820 px down to 456 (Nov 9 walk). There the paper holds, as the table's own opening does.
@@ -1765,7 +1768,7 @@ export function bindDesk(input: {
     stopGlide();
     // §2.8 — an open drawer stands on the desk without shrinking it, so the fit
     // works against the part of the desk he can still see. W1 publishes how much.
-    const phone = typeof window !== "undefined" && window.innerWidth <= TOOL_OVERFLOW_MAX_WIDTH;
+    const phone = isPhoneViewport();
     // A phone drawer is on its way down whenever a fit happens (a Sheet picked
     // from it), so the phone fits the whole desk and the plan never jumps.
     const viewW = desk.clientWidth - deskInset.left - deskInset.right;
@@ -1792,26 +1795,15 @@ export function bindDesk(input: {
       originX: placed.x + (box ? box.x * PX_PER_IN * zoom : 0) - deskInset.left,
       originY: placed.y + (box ? box.y * PX_PER_IN * zoom : 0) - (box || phone ? 0 : deskInset.down),
     });
-    // A phone's paper is wider than tall: the fit is by width, and centring it
-    // left a gray band above the paper (critique 7). It sits under the Sheet
-    // pill instead, so a drawer rising from the bottom bar covers only desk.
-    const shownH = box ? box.h * PX_PER_IN * zoom : slotH;
-    const top = phone ? phoneTopInset() : 0;
-    const scrollTop = phone && shownH < viewH - top ? Math.max(0, placed.y + (box ? box.y * PX_PER_IN * zoom : 0) - top) : centered.scrollTop;
-    camera = { zoom, scrollLeft: centered.scrollLeft, scrollTop, fitted };
+    // On phone, top chrome (page/sync pill and any active mode strip) lives in
+    // its own grid row above `.region-desk`, so centering vertically keeps the
+    // plan balanced in the visible canvas with no overlap or blank void (issue #631).
+    camera = { zoom, scrollLeft: centered.scrollLeft, scrollTop: centered.scrollTop, fitted };
     applyCamera();
     const at = paperSlot.getBoundingClientRect();
     if (fitted && !box) fitHolds.set(sheet.id, { rect: rectNow(), paperLeft: at.left, paperTop: at.top, zoom, fit: rectNow() });
     else fitHolds.delete(sheet.id);
     flash();
-  };
-
-  /** Room the phone's floating Sheet pill takes at the top of the desk, plus a margin. */
-  const phoneTopInset = (): number => {
-    const chip = document.querySelector<HTMLElement>(".phone-chip");
-    const deskTop = desk.getBoundingClientRect().top;
-    const bottom = chip && chip.offsetParent !== null ? chip.getBoundingClientRect().bottom - deskTop : 48;
-    return Math.max(0, bottom) + 12;
   };
 
   const fitWidth = (): void => {
@@ -1837,12 +1829,10 @@ export function bindDesk(input: {
   /**
    * A phone opens on the plan, not the whole sheet (critique 2, N5), and the
    * whole plan (critique 3, finding 4): the Viewport frame fits the space
-   * between the Sheet pill and the bottom bar with nothing cut off, the way a
-   * PDF viewer opens a page. He pinches in from there.
+   * between the top chrome row and the bottom bar with nothing cut off.
    */
   const fitPlanForPhone = (): boolean => {
-    const phone = typeof window !== "undefined" && window.innerWidth <= TOOL_OVERFLOW_MAX_WIDTH;
-    if (!phone || isPatchingSheet(sheet)) {
+    if (!isPhoneViewport() || isPatchingSheet(sheet)) {
       return false;
     }
     const view = viewportBoxInches(sheet);
@@ -1861,6 +1851,21 @@ export function bindDesk(input: {
    */
   const fitSheet = (): void => {
     fitBox(null);
+  };
+
+  /** Re-center the plan in the phone visible canvas (e.g., after Viewport Done or closing the Device card). */
+  const refitPhoneCanvas = (): void => {
+    if (!isPhoneViewport() || !started || !desk.isConnected || pinned()) {
+      return;
+    }
+    fitHolds.delete(sheet.id);
+    quietBars = true;
+    bars?.hush();
+    try {
+      if (!fitPlanForPhone()) fitSheet();
+    } finally {
+      quietBars = false;
+    }
   };
 
   /** §2.9, §6.2 — minimum scroll, never a zoom change. */
@@ -2153,7 +2158,7 @@ export function bindDesk(input: {
    */
   const presize = (): void => {
     if (pinned()) return;
-    const phone = typeof window !== "undefined" && window.innerWidth <= TOOL_OVERFLOW_MAX_WIDTH;
+    const phone = isPhoneViewport();
     const stored = cameras.get(sheet.id);
     const contentW = sheet.template.paper.widthIn * PX_PER_IN;
     const contentH = sheet.template.paper.heightIn * PX_PER_IN;
@@ -2184,11 +2189,15 @@ export function bindDesk(input: {
       bars = bindScrollbars({ desk, mount: railMount, content: deskSpace });
     }
     quietBars = true;
+    const leftViewportOnPhone = isPhoneViewport() && lastBoundFocus?.sheetId === sheet.id && lastBoundFocus.focus === "viewport" && input.focus === "sheet";
     // A Sheet opens at Fit sheet exactly once. After that the camera is his, and
     // nothing — no focus change, no re-render — refits it. AUDIT TB-2, TB-3, SC-8.
+    // On phone, leaving Viewport mode (Done) re-centers the plan in the visible canvas
+    // so an inspector-card scroll never leaves it stranded above a blank area (issue #631).
     if (pinned()) {
       // The whole set's board decides where this paper goes.
-    } else if (!cameras.has(sheet.id)) {
+    } else if (!cameras.has(sheet.id) || leftViewportOnPhone) {
+      fitHolds.delete(sheet.id);
       if (!fitPlanForPhone()) {
         fitSheet();
       }
@@ -2311,6 +2320,7 @@ export function bindDesk(input: {
       vpCam = cam;
       applyViewportWorld();
     };
+    const leftViewportOnPhone = isPhoneViewport() && from === "viewport" && focus === "sheet";
     // The paint that asked for this switch may have moved the view between the
     // two maps already (renderDeskHtml), so settle the maps, then go where they say.
     if (from === "viewport" && focus !== "viewport") {
@@ -2319,6 +2329,7 @@ export function bindDesk(input: {
       if (working) {
         viewportCams.delete(sheet.id);
         if (viewCommits(sheet)) {
+          if (leftViewportOnPhone) refitPhoneCanvas();
           // The plan stays exactly where he left it; the job takes that view as what prints and
           // the paint that follows shows the same picture from the new plan (AutoCAD).
           commitPlanView(sheet.id, working);
@@ -2340,6 +2351,7 @@ export function bindDesk(input: {
       swapTo(want);
       if (want === IDENTITY_VIEWPORT_CAM) viewportCams.delete(sheet.id);
     }
+    if (leftViewportOnPhone) refitPhoneCanvas();
     lastBoundFocus = { sheetId: sheet.id, focus, pendingMarker: false };
     publish();
     return true;
@@ -2361,8 +2373,7 @@ export function bindDesk(input: {
     }
     // A phone drawer stands over the desk and goes again: the plan holds still
     // under it (critique 3, finding 4). Panels at the sides refit.
-    const phone = typeof window !== "undefined" && window.innerWidth <= TOOL_OVERFLOW_MAX_WIDTH;
-    if (phone && was.left === deskInset.left && was.right === deskInset.right) {
+    if (isPhoneViewport() && was.left === deskInset.left && was.right === deskInset.right) {
       return;
     }
     // The dock's room came in after the first fit (a reload): that is no table rising under a held
@@ -2371,6 +2382,15 @@ export function bindDesk(input: {
     if (was.bottom !== deskInset.bottom || was.down !== deskInset.down) fitHolds.delete(sheet.id);
     api.refit();
   });
+
+  const onDeviceCardClosed = (): void => {
+    if (!desk.isConnected || currentLive !== live) {
+      window.removeEventListener("plot:device-card-closed", onDeviceCardClosed);
+      return;
+    }
+    refitPhoneCanvas();
+  };
+  window.addEventListener("plot:device-card-closed", onDeviceCardClosed);
 
   if (typeof ResizeObserver === "function") {
     // AUDIT SC-8 — the window used to leave the sheet at a 5x fragment.

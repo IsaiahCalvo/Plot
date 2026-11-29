@@ -123,6 +123,8 @@ let mounted: HTMLElement | null = null;
 /** What the card shows: a Device id, or a note by Sheet and id. */
 let showing: { kind: "device"; id: string } | { kind: "note"; sheetId: string; noteId: string } | null = null;
 let dismissed = "";
+/** Whether `keepAboveCard` scrolled the desk to clear the rising inspector sheet. */
+let cardScrolled = false;
 
 function keyOf(selection: PlotSelection | null): string {
   if (!selection) return "";
@@ -132,6 +134,7 @@ function keyOf(selection: PlotSelection | null): string {
 function unmount(): void {
   mounted?.remove();
   mounted = null;
+  cardScrolled = false;
 }
 
 function paint(): void {
@@ -169,7 +172,11 @@ function paint(): void {
       const box = mark.getBoundingClientRect();
       next.classList.toggle("is-side-left", box.left + box.width / 2 > window.innerWidth / 2);
     }
-    window.requestAnimationFrame(() => keepAboveCard(id, next));
+    // Wait past the current frame's ResizeObserver pass (e.g., mode strip opening)
+    // so the desk's refit does not cancel this scroll.
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => keepAboveCard(id, next));
+    });
   }
 }
 
@@ -196,6 +203,7 @@ function keepAboveCard(id: string, card: HTMLElement): void {
   const safeBottom = top - 24;
   if (safeBottom <= safeTop) return;
   if (y > safeTop && y < safeBottom) return;
+  cardScrolled = true;
   desk.scrollBy({ top: y - (safeTop + safeBottom) / 2, behavior: "smooth" });
 }
 
@@ -254,9 +262,11 @@ function bindCard(card: HTMLElement): void {
     if (id) armPhoneMove([{ kind: "device", id }]);
   });
   card.querySelector("[data-dc-close]")?.addEventListener("click", () => {
+    const restore = cardScrolled;
     dismissed = keyOf(selectionStore.get());
     showing = null;
     unmount();
+    if (restore) window.dispatchEvent(new CustomEvent("plot:device-card-closed"));
   });
   card.querySelector<HTMLSelectElement>('[data-dc-link="typical"]')?.addEventListener("change", (event) => {
     const edit = linkSelectAction(event.currentTarget as HTMLSelectElement);
@@ -286,10 +296,13 @@ function follow(selection: PlotSelection | null): void {
     clearTouchMove();
   }
   const document = wiring?.document();
+  const wasShowing = showing !== null;
+  const restore = cardScrolled;
   if (!document || !selection || !isPhone() || keyOf(selection) === dismissed) {
     if (keyOf(selection) !== dismissed) dismissed = "";
     showing = null;
     unmount();
+    if (wasShowing && restore && isPhone()) window.dispatchEvent(new CustomEvent("plot:device-card-closed"));
     return;
   }
   if (performance.now() < menuHoldUntil) {
@@ -311,6 +324,9 @@ function follow(selection: PlotSelection | null): void {
     showing = null;
   }
   paint();
+  if (wasShowing && showing === null && restore && isPhone()) {
+    window.dispatchEvent(new CustomEvent("plot:device-card-closed"));
+  }
 }
 
 /** Show a note in the card, for a Find hit on a note. */

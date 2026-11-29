@@ -194,16 +194,24 @@
 }
 
 .is-phone .region-canvas-top:has(.mode-strip) .toast-stack {
-  top: calc(var(--sp-2) + 40px + var(--sp-2) + 60px);
+  top: calc(100% + var(--sp-2));
 }
 
-/* Phone: the tab card is the chip at the top left, so the strip stands alone
-   under it in the card, the screen's width, and its line may wrap. */
-.is-phone .sheet-tabs:has(.mode-strip) {
-  display: grid;
-  top: calc(var(--sp-2) + 40px + var(--sp-2));
-  right: var(--sp-2);
+/* Phone: the page/sync chip is row 1 of the top chrome row, so any active mode
+   strip (Viewport, Title block, Move plan) stacks cleanly beneath it in flow
+   and never runs under the chip or covers the plan (issue 631). */
+.is-phone .sheet-tabs:has(> .sheet-tab-card > .mode-strip:not(.is-ghost)) {
+  display: block;
+  order: 2;
+  position: static;
+  top: auto;
+  left: auto;
+  right: auto;
+  width: 100%;
+  min-width: 0;
   max-width: none;
+  animation: none;
+  transition: none;
 }
 
 .is-phone .sheet-tab-card > .sheet-tab-rail {
@@ -213,6 +221,10 @@
 .is-phone .mode-strip {
   height: auto;
   min-height: var(--h-mode-strip);
+  animation: none;
+}
+
+.is-phone .mode-strip > * {
   animation: none;
 }
 

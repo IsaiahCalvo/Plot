@@ -2882,8 +2882,9 @@ label.dock-btn {
 
 #app .desk-stack.is-phone {
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) calc(var(--h-phone-bottom-bar) + env(safe-area-inset-bottom, 0px));
+  grid-template-rows: auto minmax(0, 1fr) calc(var(--h-phone-bottom-bar) + env(safe-area-inset-bottom, 0px));
   grid-template-areas:
+    "top"
     "desk"
     "bar";
 }
@@ -2894,6 +2895,20 @@ label.dock-btn {
 .is-phone .region-right-rail,
 .is-phone .canvas-readout {
   display: none;
+}
+
+/* Phone top chrome owns its own grid row above the desk, so the page/sync chip
+   and any active edit mode strip stack cleanly and never overlap each other or
+   cover the top of the plan (issue 631). */
+.is-phone .region-canvas-top {
+  grid-area: top;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  background: var(--desk);
+  pointer-events: auto;
 }
 
 .is-phone .region-phone {
@@ -2938,9 +2953,9 @@ label.dock-btn {
 
 /* Top-left: which Sheet, and whether it is saved, in words and a dot. */
 .is-phone .phone-chip {
-  position: absolute;
-  top: var(--sp-2);
-  left: var(--sp-2);
+  position: static;
+  order: 1;
+  align-self: flex-start;
   display: inline-flex;
   align-items: center;
   gap: var(--sp-15);
@@ -2959,9 +2974,9 @@ label.dock-btn {
 }
 
 /* On the phone the schedule card fills the screen; the toast ("Added Sheet
-   PS1… Go to PS1") stands over it, not behind it. */
+   PS1… Go to PS1") stands over it, not behind it, right below the top chrome row. */
 .is-phone .toast-stack {
-  top: 56px;
+  top: calc(100% + var(--sp-2));
   width: calc(100vw - var(--sp-4) * 2);
 }
 
