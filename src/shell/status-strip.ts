@@ -30,9 +30,15 @@ export function noteFromToastHtml(toastHtml: string | undefined): { text: string
   return text.length > 0 ? { text, kind, ...(goSheet ? { goSheet } : {}), ...(action ? { action } : {}) } : null;
 }
 
+/** Plain-English hint shown when you drag a Device's tag without moving the Device itself (#563). */
+export const TAG_ONLY_MOVE_HINT = "Only the tag moved — the device stayed put. Drag the symbol or edit Position X and Y to move it.";
+/** Stay visible long enough to read comfortably before auto-dismissing. */
+export const TAG_ONLY_MOVE_HINT_MS = 6000;
+
 /**
- * The toast. `main.ts` removes any `.toast` 2.8 s after an ok message, or 8 s
- * when it offers a step (Rayon's toast with one text button: "Go to PS1").
+ * The toast. `main.ts` removes any `.toast` 3 s after an ok message, 6 s for
+ * an explanatory hint, or 8 s when it offers a step (Rayon's toast with one
+ * text button: "Go to PS1").
  */
 export function renderToastHtml(note: { text: string; kind: string; goSheet?: string; action?: string } | null): string {
   const warning = statusFacts.get().warning;
@@ -48,6 +54,17 @@ export function renderToastHtml(note: { text: string; kind: string; goSheet?: st
     ? `<div class="toast is-sticky" data-status-warning data-kind="warn" role="status">${icon("warn", 14)}<span>${escapeHtml(platformKeys(warning))}</span></div>`
     : "";
   return toast || warn ? `<div class="toast-stack">${warn}${toast}</div>` : "";
+}
+
+/** Remove the transient toast note (`[data-status-note]`) and its empty `.toast-stack`, leaving any sticky warning intact. */
+export function removeToastNoteElement(root: ParentNode = document): void {
+  const live = root.querySelector<HTMLElement>("[data-status-note]");
+  if (!live) return;
+  const stack = live.parentElement;
+  live.remove();
+  if (stack && stack.classList.contains("toast-stack") && stack.childElementCount === 0) {
+    stack.remove();
+  }
 }
 
 /**
