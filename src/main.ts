@@ -152,7 +152,7 @@ import { installManage } from "./sheet/manage-ui.ts";
 import { currentLayout, installSplitView, routeDevicePick, syncSplitView } from "./shell/split-view.ts";
 import { installWholeSet, syncWholeSet, wholeSetShown } from "./shell/whole-set.ts";
 import { pickedRowSelector, setOutlinePagesShown } from "./shell/show-on.ts";
-import { noteFromToastHtml, renderToastHtml } from "./shell/status-strip.ts";
+import { noteFromToastHtml, removeToastNoteElement, renderToastHtml, TAG_ONLY_MOVE_HINT, TAG_ONLY_MOVE_HINT_MS } from "./shell/status-strip.ts";
 import { outlineSelectors } from "./document/where-shown.ts";
 import { sheetToShowStep } from "./shell/step-sheet.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
@@ -1357,7 +1357,13 @@ function sayHeld(): void {
   }, 0);
 }
 
-function setStatus(message: string, kind: "ok" | "error" = "ok", goSheet: string | null = null, action: { label: string; run: () => void } | null = null): void {
+function setStatus(
+  message: string,
+  kind: "ok" | "error" = "ok",
+  goSheet: string | null = null,
+  action: { label: string; run: () => void } | null = null,
+  durationMs?: number,
+): void {
   if (heldNote && kind === "ok" && message && message !== HELD_WORDS && !/held inside/i.test(message)) {
     message = `${message} · held inside the Viewport`;
   }
@@ -1365,19 +1371,25 @@ function setStatus(message: string, kind: "ok" | "error" = "ok", goSheet: string
   state.statusKind = kind;
   state.statusGoSheet = goSheet;
   toastAction = action;
+  if (state.status && (toastAction !== null || toastWorthy(state.status, state.statusKind))) {
+    markSlotDirty("toast");
+  }
   if (statusClearTimer !== undefined) {
     window.clearTimeout(statusClearTimer);
     statusClearTimer = undefined;
   }
   if (message && kind === "ok") {
-    // A toast with a step to take stays long enough to read and click.
+    const timeoutMs = durationMs ?? (goSheet || action ? 8000 : 3000);
+    // A toast with a step to take (or an explanatory hint) stays long enough to read.
     statusClearTimer = window.setTimeout(() => {
       state.status = "";
       state.statusGoSheet = null;
-      document.querySelector(".toast")?.remove();
+      toastAction = null;
+      statusClearTimer = undefined;
+      removeToastNoteElement(document);
       // The same words later paint a fresh toast, not the gone one's unchanged slot.
       markSlotDirty("toast");
-    }, goSheet || action ? 8000 : 3000);
+    }, timeoutMs);
   }
 }
 
@@ -3712,8 +3724,8 @@ async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
   state.openPath = saved.path;
   jobExcelEdits = saved.excelKept === true;
   writeSession();
-  // A toast that offers a step (Move to Sheet's Renumber now) stays: "Saved" shows in the Saved dot already.
-  if (!saved.notice && toastAction && okPrefix === "Saved") return reply;
+  // An active visible toast (an action step or explanatory hint) stays through background save: "Saved" shows in the Saved dot already.
+  if (!saved.notice && okPrefix === "Saved" && (toastAction || (state.status && toastWorthy(state.status, state.statusKind)))) return reply;
   // The job Excel's notice carries its Apply: the Patching Schedule keeps that step in its More menu.
   setStatus(saved.notice ?? okPrefix, "ok", null, saved.notice ? { label: "Apply", run: () => void applyJobPatchingExcel() } : null);
   return reply;
@@ -6661,6 +6673,7 @@ function moveTag(deviceId: string, dxIn: number, dyIn: number): void {
   const free = { dxIn: hold((box.left + box.right) / 2 + dxIn), dyIn: hold((box.top + box.bottom) / 2 + dyIn) };
   // Let go close to its symbol, it sits back against it with no leader (tagDropFor).
   const at = sheet ? tagDropFor(state.document, sheet, deviceId, free)?.at ?? free : free;
+  let moved = false;
   try {
     state.document = applyTracked({ document: state.document, action: { type: "setDeviceTag", deviceIds: [deviceId], at } });
     state.document = applyTracked({
@@ -6668,11 +6681,15 @@ function moveTag(deviceId: string, dxIn: number, dyIn: number): void {
       action: { type: "selectItems", sheetId: state.selectedSheetId, items: [{ kind: "device" as const, id: deviceId }] },
     });
     syncSelectedDevice();
+    moved = true;
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't move that tag", "error");
   }
+  if (moved) {
+    setStatus(TAG_ONLY_MOVE_HINT, "ok", null, null, TAG_ONLY_MOVE_HINT_MS);
+  }
   render();
-  saveSoon("Moved tag only — device stayed at its spot");
+  saveSoon("Saved");
 }
 
 /** Save where a Shape turns about (Visio's pin), in one undo step. Null puts it back in the middle. */
@@ -7643,6 +7660,10 @@ function bindToastGoSheet(): void {
       state.status = "";
       state.statusGoSheet = null;
       toastAction = null;
+      if (statusClearTimer !== undefined) {
+        window.clearTimeout(statusClearTimer);
+        statusClearTimer = undefined;
+      }
       // The last paint still holds the toast; the next one swaps the slot whatever its words.
       markSlotDirty("toast");
     }

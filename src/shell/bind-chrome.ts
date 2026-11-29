@@ -285,7 +285,12 @@ function onChromeClick(event: MouseEvent): void {
   }
 
   if (hit("[data-toast-close]")) {
-    hit<HTMLElement>(".toast")?.remove();
+    const toast = hit<HTMLElement>(".toast");
+    const stack = toast?.parentElement;
+    toast?.remove();
+    if (stack?.classList.contains("toast-stack") && stack.childElementCount === 0) {
+      stack.remove();
+    }
     return;
   }
 
