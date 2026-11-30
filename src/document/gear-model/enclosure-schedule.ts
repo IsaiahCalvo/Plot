@@ -37,6 +37,8 @@ export function describeEnclosure(g: Pick<GearItem, "kind" | "label" | "maker" |
   if (g.typed) return [g.typed.maker, g.typed.description].filter(Boolean).join(" ") || g.typed.partNumber;
   if (g.kind === "lockPower") return g.label === "Board Power" ? "Device Power Enclosure" : g.label === "Hub Power" ? "Hub Power Enclosure" : "Lock Power Enclosure";
   if (g.kind === "alarmPanel") return "Alarm Panel Enclosure";
+  // Schneider's words on 550 Madison's wall layouts: "AMAG, Elevator Controller Enclosure, M2150-ELEV" (SEC-G01 p.22).
+  if (g.label === "ELEV") return "Elevator Controller Enclosure";
   if (g.kind === "lensHead") return g.label === "EXP" ? "LENS Expansion Enclosure" : g.description;
   if (g.kind === "unified") return /lifesafety/i.test(g.maker) ? "Unified Access Control Enclosure" : "Access Control Enclosure";
   return `Access Control Enclosure (${g.maker} ${g.description})`;

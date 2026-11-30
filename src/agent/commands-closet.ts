@@ -23,6 +23,7 @@ import { pagingBackupKit } from "../document/systems/paging-backup.ts";
 import { addBoxActions } from "../document/wall-fields/gear-add.ts";
 import { closetBoxes } from "../document/wall-fields/gear-actions.ts";
 import { gearOfCloset } from "./commands-gear.ts";
+import { patchPanelActions } from "./closet-patch-panels.ts";
 
 /**
  * Closets (MDF, IDF 2): the rooms a job's cables run home to. Named the way
@@ -266,9 +267,15 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet wall",
-    usage: "plot closet wall <job> <closet> [--wall new|existing] [--network edc|others] [--switches aruba|meraki|eagleeye] [--rack auto|4|6|10|12|18|25|42|45|existing|none] [--plot wall,network,rack,switches|all]",
-    summary: "For the wall field (Section G): a new plywood wall or an existing one, who furnishes the network gear, who makes the switches (HPE Aruba, Cisco Meraki or Eagle Eye Networks), and the rack (auto: Plot sizes it; 3U or 4U (a VPM-3 or VPM-4 vertical panel mount, for one switch and its patch panel), 8, 10 (Middle Atlantic EWR-10-17SD), 12 or 18U on the wall; 18f, an 18U floor rack on wheels; 25 or 42U floor cabinets; the existing rack, by others; or none: no rack, the switch and the rest hang on the wall). --plot puts Plot's choice back for the ones named. Each choice is a hand change: plot override list shows it. One box: plot gear set. A rack by its part number: plot gear set <job> <closet> RACK-1-01 --model EWR-10-17SD (any catalog rack; EGAV-PRE6U600D is a true 6U). A wall rack set on the floor for now: plot gear set <job> <closet> RACK-1-01 --stand floor.",
+    usage: "plot closet wall <job> <closet> [--wall new|existing] [--network edc|others] [--switches aruba|meraki|eagleeye] [--rack auto|4|6|10|12|18|25|42|45|existing|none] [--plot wall,network,rack,switches|all]  |  plot closet wall <job> <closet>|all --patch-panels others|edc",
+    summary: "For the wall field (Section G): a new plywood wall or an existing one, who furnishes the network gear, who makes the switches (HPE Aruba, Cisco Meraki or Eagle Eye Networks), and the rack (auto: Plot sizes it; 3U or 4U (a VPM-3 or VPM-4 vertical panel mount, for one switch and its patch panel), 8, 10 (Middle Atlantic EWR-10-17SD), 12 or 18U on the wall; 18f, an 18U floor rack on wheels; 25 or 42U floor cabinets; the existing rack, by others; or none: no rack, the switch and the rest hang on the wall). --plot puts Plot's choice back for the ones named. Each choice is a hand change: plot override list shows it. One box: plot gear set. A rack by its part number: plot gear set <job> <closet> RACK-1-01 --model EWR-10-17SD (any catalog rack; EGAV-PRE6U600D is a true 6U). A wall rack set on the floor for now: plot gear set <job> <closet> RACK-1-01 --stand floor. --patch-panels others says the owner has the patch panels in a closet on the owner's network (all: every such closet): the riser prints PP (By Others), and the Bill of Materials buys no patch panel or cable manager there while you still pull the CAT6; edc gives them back to you.",
     run: (ctx, args) => {
+      // The owner's patch panels (closet-patch-panels.ts): one closet, or all of them, in one step.
+      const patchPanels = flag(args, "patch-panels");
+      if (patchPanels !== undefined) {
+        if (["wall", "network", "switches", "rack", "plot"].some((name) => flag(args, name) !== undefined)) throw new ArgsError("Give --patch-panels on its own, then the other changes in a second command.");
+        return write(ctx, args, (doc) => patchPanelActions(doc, arg(args, 1, "the closet, or all"), patchPanels === "true" ? "" : patchPanels));
+      }
       const result = write(ctx, args, (doc) => {
         const ref = arg(args, 1, "the closet");
         // With no closets yet, the wall fields key a closet by its room words.

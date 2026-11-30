@@ -521,9 +521,11 @@ export const AMAG_OC48: Board = { ...amagBoard("M2150-OC4/8", "4-Input 8-Output 
  * for up to 64 floors", "can control one, two or four elevator cabs" (1 cab at 64 floors, 2 at 32, 4 at 16), "one
  * relay for each floor to be secured", single Form C, 8 A at 30 VDC; 18 VAC; on the cab or in the elevator machine
  * room; purchasing M2150-ELEV and M2150-ELEV-EXT. Schneider's 550 Madison set hangs them as their own panels
- * (ACP-ELEV-05-01, ACP-ELEV-38-01: "M2150-ELEV, Relay Boards 1 & 2", 16 relays a board). The sheet prints no size.
+ * (ACP-ELEV-05-01, ACP-ELEV-38-01: "M2150-ELEV, Relay Boards 1 & 2", 16 relays a board). The data sheet prints no size;
+ * Schneider's wall layouts draw each "Elevator Controller Enclosure, M2150-ELEV" at 20" x 20" x 6.8" (HxWxD) (SEC-G01
+ * p.22, SEC-G03 p.24, SEC-G04 p.25), so Plot hangs it at that size (`check`: not the maker's own figure).
  */
-export const AMAG_ELEV: Product = { maker: "AMAG", description: "Elevator Controller, Floor Select Relays, up to 4 Cabs", model: "M2150-ELEV", h: 0, w: 0, check: true };
+export const AMAG_ELEV: Product = { maker: "AMAG", description: "Elevator Controller, Floor Select Relays, up to 4 Cabs", model: "M2150-ELEV", h: 20, w: 20, d: 6.8, check: true };
 /** Cabs one M2150-ELEV runs at 16 floors each (AMAG elevator controller data sheet). */
 export const AMAG_ELEV_CABS = 4;
 

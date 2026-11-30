@@ -10,12 +10,13 @@ import { tiesFireAlarm } from "../fire-alarm-tie.ts";
 import { manTrapPartners } from "../set-schedules/man-trap.ts";
 import { panelModelHint } from "./model-hint.ts";
 import { buildPanel, familyOfDoors, isMonitorDoor, MR16IN_INPUTS, portText, type PanelBuild } from "./build.ts";
-import { AMAG_ELEV, AMAG_ELEV_CABS, FAMILY_WORDS as FAMILY_WORDS_OF, MERCURY_ENCLOSURE_BOARDS } from "./catalog.ts";
+import { AMAG_ELEV, AMAG_ELEV_CABS, AMAG_OC48, FAMILY_WORDS as FAMILY_WORDS_OF, MERCURY_ENCLOSURE_BOARDS } from "./catalog.ts";
+import { elevatorFloorPart } from "./elevator-boxes.ts";
 import { shareHubClosetSupply, withGatewaySupplies, withHubClosetSupply } from "./gateway-supply.ts";
 import { checkPanel, type PanelFinding } from "./check.ts";
 import { assignDoors, type BoardRoom, jobDoors, jobPanels, pickedFamily, sheetBuildingOf, type JobDoor, type JobPanel, type PanelHost, type SplitManTrap } from "./doors.ts";
 import { gatewayForLine, gatewayModel, gatewayProductOf, hasGateway, isStandaloneLock, isWirelessDoor, jobGateways, lockLineOf, MERCURY_GATEWAYS, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
-import { boardByModel, panelHands } from "./hand.ts";
+import { boardByModel, panelAddedKey, panelHands } from "./hand.ts";
 import type { Board } from "./catalog.ts";
 import { isExisting, isOffJob } from "../device-status.ts";
 import { doorRoleOf } from "../door-schedule.ts";
@@ -242,6 +243,20 @@ export function panelJob(host: PanelHost): PanelJob {
     cabRooms.set(room, { first: was?.first ?? at, cabs: (was?.cabs ?? 0) + cabs });
   });
   for (const { first, cabs } of cabRooms.values()) builds[first] = { ...builds[first]!, elevators: Array.from({ length: Math.ceil(cabs / AMAG_ELEV_CABS) }, () => AMAG_ELEV) };
+  // Each one is its own enclosure with its own tag, numbered on its floor: ACP-ELEV-38-01 and -38-02 in one EMR, as
+  // Schneider's 550 Madison wall layouts name them (SEC-G01 to G04). His room for them rides along (elevator-boxes.ts).
+  const elevatorNumbers = new Map<string, number>();
+  builds.forEach((build, at) => {
+    if (!build.elevators?.length) return;
+    const floor = elevatorFloorPart(build.panel.tag);
+    const tags = build.elevators.map(() => {
+      const next = (elevatorNumbers.get(floor) ?? 0) + 1;
+      elevatorNumbers.set(floor, next);
+      return `ACP-ELEV-${floor}${String(next).padStart(2, "0")}`;
+    });
+    const room = hands.get(build.panel.device.id)?.elevatorRoom;
+    builds[at] = { ...build, elevatorTags: tags, ...(room ? { elevatorRoom: room } : {}) };
+  });
   // A board with more hubs on its bus than Verkada allows: the panel check names how to split them by where they hang,
   // not by tag (hub-groups.ts; blind test 5 job 02 round 7).
   const sheetsAll = host.sections.flatMap((section) => section.sheets);
@@ -337,6 +352,20 @@ export function panelJob(host: PanelHost): PanelJob {
         : `No gateway: ${door.name} has a wireless lock, and no gateway is on its floor. Put one near the door.`;
       return { panel: "", door: door.name, kind: "port" as const, text };
     });
+  // OC4/8 boards he added by hand for the cabs' floor relays, now that Plot buys AMAG's elevator controller for them:
+  // the relays are bought twice and nothing says so. 550 Madison's round 3 file kept three beside the new M2150-ELEV
+  // (blind test set 6, job 04 round 4 rough 4). Schneider's set hangs the ELEV for the cabs (SEC-G01 to G04) and an
+  // OC4/8 only on a panel with no cabs (ACP-38-01's turnstile outputs, SEC-G04 p.25), so one beside the cabs is a repeat.
+  const relayRooms = new Set(builds.filter((build) => build.elevators?.length).map((build) => build.panel.room.trim().toLowerCase() || build.panel.device.id));
+  const twice: PanelFinding[] = builds.flatMap((build) => {
+    const room = build.panel.room.trim().toLowerCase() || build.panel.device.id;
+    if (build.family !== "amag" || !relayRooms.has(room)) return [];
+    const extra = [...build.boards, ...(build.hiddenBoards ?? [])].filter((board) => board.added && board.product.model === AMAG_OC48.model);
+    if (extra.length === 0) return [];
+    const cabs = builds.filter((one) => (one.panel.room.trim().toLowerCase() || one.panel.device.id) === room).flatMap((one) => one.elevatorTags ?? []);
+    const boards = extra.length === 1 ? `an ${AMAG_OC48.model} board` : `${extra.length} ${AMAG_OC48.model} boards`;
+    return [{ panel: build.panel.tag, deviceId: build.panel.device.id, kind: "boards" as const, text: `Floor relays bought twice: you added ${boards} to ${build.panel.tag}, and Plot now buys the AMAG M2150-ELEV elevator controller (${cabs.join(", ")}) for the cabs' floor relays. If ${extra.length === 1 ? "it was" : "they were"} for the cabs, clear ${extra.length === 1 ? "it" : "them"}: plot override clear <job> ${panelAddedKey(build.panel.device.id)}` }];
+  });
   let findings: readonly PanelFinding[] | null = null;
   const job: PanelJob = {
     builds,
@@ -349,7 +378,7 @@ export function panelJob(host: PanelHost): PanelJob {
       return gateway && ownControllers.includes(gateway) ? [{ door, gateway }] : [];
     }),
     get findings() {
-      findings ??= [...lost, ...alone, ...split, ...lonely, ...unknownModels, ...idle, ...torn, ...away, ...mixed, ...builds.flatMap((build) => checkPanel(build, builds))];
+      findings ??= [...lost, ...alone, ...split, ...lonely, ...unknownModels, ...idle, ...torn, ...away, ...mixed, ...twice, ...builds.flatMap((build) => checkPanel(build, builds))];
       return findings;
     },
   };

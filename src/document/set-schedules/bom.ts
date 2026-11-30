@@ -1,4 +1,6 @@
 import { wasteOf, withWasteFt } from "../cable-allowances.ts";
+import { TURNSTILE_LANE_ROW, turnstileBankRows } from "./bom-turnstile.ts";
+import { elevatorBoxesOf } from "../panel-layout/elevator-boxes.ts";
 import { withMonitorBoardWords } from "../monitor-board-words.ts";
 import { chainNoun } from "./device-chain.ts";
 import { buysSecurityRelay } from "../security-relay-printed.ts";
@@ -940,6 +942,21 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   // An amplifier that rides in the head end's cabinet, or shares another amplifier's, buys no cabinet of its own.
   const cabinet = [...parts.values()].find((entry) => entry.part === PAGING_CABINET);
   if (cabinet) cabinet.qty -= Math.min(cabinet.qty - 1, sharedAmpCabinets(host, devices, (device) => typicalOf(host, device), (device) => headEndAmpUnused(host as never, device), (device) => inOwnersRack(host as never, device)));
+  // A bank of turnstile lanes: its pedestals, power supplies, desk controller and the cables to each master, as
+  // Schneider's turnstile diagram counts them, in place of T1's one-pedestal-a-lane row (bom-turnstile.ts).
+  for (const [key, lane] of [...parts]) {
+    if (!lane.byOthers || !TURNSTILE_LANE_ROW.test(lane.description)) continue;
+    parts.delete(key);
+    const banks = new Map<string, number>();
+    for (const id of lane.ids) {
+      const at = byId.get(id)?.placement;
+      const sheet = at?.kind === "placed" ? at.sheetId : "";
+      banks.set(sheet, (banks.get(sheet) ?? 0) + 1);
+    }
+    for (const row of turnstileBankRows([...banks.values()])) {
+      parts.set(`\u0000turnstile\u0000${row.description.toLowerCase()}`, { maker: "", part: "", description: row.description, qty: row.qty, codes: new Set(lane.codes), ids: new Set(lane.ids), systems: new Set(lane.systems), byOthers: row.byOthers, pole: false });
+    }
+  }
   const desks = devices.filter((device) => isDeskStation(host, device));
   if (desks.length) {
     const block = blockOf(host, desks[0]!)?.name ?? "DS";
@@ -1632,7 +1649,8 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     const ordered = (battery: (typeof build.batteries)[number]) => (build.family === "ipro" && battery === BATTERY_12AH ? IPRO_BT1212 : battery);
     build.batteries.forEach((battery, at) => add("Battery", markIn(ordered(battery), boxes[at]), boxes[at] ?? tag, id));
     for (const other of build.others) add("Part", mark(other), tag, id);
-    for (const unit of build.elevators ?? []) add("Elevator Controller", mark(unit), tag, id);
+    // Each in its own enclosure, beside the panel or in the room he named (elevator-boxes.ts): Where names it there.
+    for (const box of elevatorBoxesOf(build)) add("Elevator Controller", mark(box.product), `${box.tag} in ${box.room}`, id);
   }
   // New boards on an existing panel's bus are this job's to buy; the panel itself is not listed (panel-layout/index.ts).
   for (const kept of panelJob(host as unknown as PanelHost).existing) {
@@ -1753,6 +1771,15 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
       // Plot does not size the owner's switches either: one line for the closet, not one per 48 ports.
       if (unnamedOwners && ownerSwitchClosets.has(g.closet.key)) continue;
       if (unnamedOwners) ownerSwitchClosets.add(g.closet.key);
+      // The owner's rack Plot sized but nobody picked names no make either: Galaxy's BOM listed an EWR-12-17SD and an
+      // SRW18USDP "(by others)", two makes and sizes for two closets on the owner's network whose wall layouts draw no
+      // rack (blind test set 6, job 02 round 4 rough 3). One plain "Rack (by others)" line, as the owner's switch reads.
+      // A rack size he picked (closet wall --rack 12) or a model he typed still prints.
+      const unnamedRack = box.kind === "rack" && box.byOthers && g.closet.setting.network === "others" && !box.added && !box.typed && !box.hand?.includes("model") && (g.closet.setting.rack ?? "auto") === "auto" && Boolean(box.partNumber.trim());
+      if (unnamedRack) {
+        add(box.tag || "Rack", { maker: "", model: "", description: "Rack (by others)" }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, "Network", "Rack");
+        continue;
+      }
       const plus = unnamedOwners ? poePlusIproCameras(host as unknown as WallFieldHost, g.closet) : [];
       const check = plus.length ? `. Each ${plus.join(" and ")} needs a PoE+ port (802.3at): field verify, else add an i-PRO WJ-PU201P` : "";
       const description = unnamedOwners ? `Network Switch, the owner's existing PoE switch (by others)${check}` : box.byOthers && !NOT_OURS.test(box.description) ? `${box.description} (by others)` : box.description;

@@ -14,6 +14,7 @@ import type { DetailItem } from "../detail-layout.ts";
 import { contentHash } from "../typical-drawing.ts";
 import { artGeneration } from "../typical-gen/art.ts";
 import { jobKey, sameJob } from "../job-key.ts";
+import { elevatorBoxesOf, elevatorClosetId } from "../panel-layout/elevator-boxes.ts";
 import { describeEnclosure, ENCLOSURE_KINDS, enclosureRows, enclosureScheduleDrawing, type EnclosureRow, type TypeOf } from "../gear-model/enclosure-schedule.ts";
 import { accessBoxes, type AccessBox } from "../gear-model/access.ts";
 import { panelOffCloset } from "../panel-at-door.ts";
@@ -149,13 +150,30 @@ export function enclosureScheduleRows(host: Omit<WallFieldHost, "sections"> & { 
   // His hand layouts' enclosures list too (hand-gear-feed.ts), each after its closet's rows.
   const plan = wallFieldPlan(host);
   const typeOf = typeOfHost(host);
-  return [...withHandRows(enclosureRows(plan.gear, typeOf, layoutSheetOf(host, plan.entries)), handEnclosureRows(host)), ...looseRows(host, typeOf), ...atDoorRows(host, typeOf)];
+  return [...withHandRows(enclosureRows(plan.gear, typeOf, layoutSheetOf(host, plan.entries)), handEnclosureRows(host)), ...looseRows(host, typeOf), ...atDoorRows(host, typeOf), ...elevatorRoomRows(host, typeOf)];
+}
+
+/**
+ * An elevator controller he hung in a room that is no closet (`panel set --elevator-room "EMR 38-04"`): no wall layout
+ * draws it, so G01 lists it at that room, as Schneider's 550 Madison lists ACP-ELEV-38-01 in its EMR (elevator-boxes.ts).
+ */
+function elevatorRoomBoxes(host: Omit<WallFieldHost, "sections"> & { readonly sections?: readonly SectionLike[] }) {
+  return panelJob((host.sections ? host : { ...host, sections: [] }) as unknown as PanelHost).builds
+    .filter((build) => build.elevators?.length && build.elevatorRoom && elevatorClosetId(host as never, build, null) === null)
+    .flatMap((build) => elevatorBoxesOf(build).map((box) => ({ build, box })));
+}
+
+function elevatorRoomRows(host: Omit<WallFieldHost, "sections"> & { readonly sections?: readonly SectionLike[] }, typeOf: TypeOf): EnclosureRow[] {
+  return elevatorRoomBoxes(host).map(({ build, box }) => {
+    const type = typeOf(build.panel.tag);
+    return { floor: floorLabel(build.panel.device.buildingFloor), location: box.room, name: box.tag, description: "Elevator Controller Enclosure", partNumber: box.product.model, panelType: type?.letter ?? "", drawing: type?.sheet ?? "", notes: `In the elevator machine room, on ${build.panel.tag}. No wall layout` };
+  });
 }
 
 /** How many rows the Enclosure Schedule has, without asking which Sheet each Panel Type prints on (panel-sheets.ts asks this to place Section H's pages). */
 export function enclosureScheduleRowCount(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }): number {
   const plan = wallFieldPlan(host);
-  return withHandRows(enclosureRows(plan.gear, () => null, layoutSheetOf(host, plan.entries)), handEnclosureRows(host)).length + loosePanels(host).length + atDoorBoxes(host).length;
+  return withHandRows(enclosureRows(plan.gear, () => null, layoutSheetOf(host, plan.entries)), handEnclosureRows(host)).length + loosePanels(host).length + atDoorBoxes(host).length + elevatorRoomBoxes(host).length;
 }
 
 /**

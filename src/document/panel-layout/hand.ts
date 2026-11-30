@@ -15,6 +15,8 @@ import {
  * - the enclosure: `panel/enclosure/<ACP id>/model` = "MC-T1MK1F4SMC" (Manchester Phase 3, ClickUp job 32 gap 7)
  * - the panel's own batteries: `panel/battery/<ACP id>/pick` = { part: "12V 5Ah", count: 1 } (Alpine Learning, job 31
  *   gap 11; Manchester Phase 3, job 32 gap 8)
+ * - the room its elevator controller hangs in: `panel/elevator/<ACP id>/room` = "EMR 38-04" (blind test set 6, job 04
+ *   round 4 rough 3: Schneider's 550 Madison hangs ACP-ELEV-38-01 in the EMR, SEC-G04 p.25)
  * The build (build.ts) reads them, so the H Sheet, its tables, the Access
  * schedule and the door's "Lands on" all follow, and the checker runs on the result.
  */
@@ -34,6 +36,8 @@ export type PanelHand = {
   readonly enclosure?: string;
   /** The panel's own batteries he picked: the part words, the count, or both. */
   readonly battery?: BatteryPick;
+  /** The room he named for its elevator controllers: a closet's name or room, or an elevator machine room's words. */
+  readonly elevatorRoom?: string;
 };
 
 export type BatteryPick = { readonly part?: string; readonly count?: number };
@@ -53,6 +57,7 @@ export const panelBoardKey = (acpId: string, position: string): string => `panel
 export const panelAddedKey = (acpId: string): string => `panel/board/${acpId}/added`;
 export const panelEnclosureKey = (acpId: string): string => `panel/enclosure/${acpId}/model`;
 export const panelBatteryKey = (acpId: string): string => `panel/battery/${acpId}/pick`;
+export const panelElevatorRoomKey = (acpId: string): string => `panel/elevator/${acpId}/room`;
 
 export type PanelKey =
   | { readonly kind: "port"; readonly acpId: string; readonly doorId: string }
@@ -60,7 +65,8 @@ export type PanelKey =
   | { readonly kind: "hidden"; readonly acpId: string; readonly position: string }
   | { readonly kind: "added"; readonly acpId: string }
   | { readonly kind: "enclosure"; readonly acpId: string }
-  | { readonly kind: "battery"; readonly acpId: string };
+  | { readonly kind: "battery"; readonly acpId: string }
+  | { readonly kind: "elevatorRoom"; readonly acpId: string };
 
 /** What a `panel/…` key changes, or null when it is not one. */
 export function panelKeyOf(key: string): PanelKey | null {
@@ -74,6 +80,7 @@ export function panelKeyOf(key: string): PanelKey | null {
   if (kind === "board" && parts.length === 3 && parts[2] === "added") return { kind: "added", acpId };
   if (kind === "enclosure" && parts.length === 3 && parts[2] === "model") return { kind: "enclosure", acpId };
   if (kind === "battery" && parts.length === 3 && parts[2] === "pick") return { kind: "battery", acpId };
+  if (kind === "elevator" && parts.length === 3 && parts[2] === "room") return { kind: "elevatorRoom", acpId };
   return null;
 }
 
@@ -91,7 +98,7 @@ export function panelHands(host: OverrideHost): Map<string, PanelHand> {
   const all = overridesOf(host);
   const hit = cache.get(all);
   if (hit) return hit;
-  type Open = { ports: [string, PortPin, string][]; supplies: Map<string, string>; hidden: Set<string>; added: string[]; enclosure?: string; battery?: BatteryPick };
+  type Open = { ports: [string, PortPin, string][]; supplies: Map<string, string>; hidden: Set<string>; added: string[]; enclosure?: string; battery?: BatteryPick; elevatorRoom?: string };
   const open = new Map<string, Open>();
   const of = (acpId: string): Open => {
     let one = open.get(acpId);
@@ -107,11 +114,12 @@ export function panelHands(host: OverrideHost): Map<string, PanelHand> {
     else if (at.kind === "added" && Array.isArray(item.value)) of(at.acpId).added.push(...item.value.filter((m): m is string => typeof m === "string" && m.trim() !== ""));
     else if (at.kind === "enclosure" && typeof item.value === "string" && item.value.trim()) of(at.acpId).enclosure = item.value.trim();
     else if (at.kind === "battery" && isBatteryPick(item.value)) of(at.acpId).battery = item.value;
+    else if (at.kind === "elevatorRoom" && typeof item.value === "string" && item.value.trim()) of(at.acpId).elevatorRoom = item.value.trim();
   }
   const out = new Map<string, PanelHand>();
   for (const [acpId, one] of open) {
     const ports = new Map(one.ports.sort((a, b) => a[2].localeCompare(b[2])).map(([door, pin]) => [door, pin] as const));
-    out.set(acpId, { ports, supplies: one.supplies, hidden: one.hidden, added: one.added, ...(one.enclosure ? { enclosure: one.enclosure } : {}), ...(one.battery ? { battery: one.battery } : {}) });
+    out.set(acpId, { ports, supplies: one.supplies, hidden: one.hidden, added: one.added, ...(one.enclosure ? { enclosure: one.enclosure } : {}), ...(one.battery ? { battery: one.battery } : {}), ...(one.elevatorRoom ? { elevatorRoom: one.elevatorRoom } : {}) });
   }
   cache.set(all, out);
   return out;

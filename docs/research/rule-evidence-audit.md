@@ -1762,3 +1762,21 @@ one export (`plot labor`), easy to change or drop.
 | --- | --- | --- |
 | Elevator controller: hours by cab or by controller | OWNCS: one elevator, one relay board, 2 h. One M2150-ELEV runs up to 4 cabs, so a controller-wide 2 h would price 3 cabs at 2 h; Schneider's 550 Madison has about 4 relay boards for 3 cabs | One I/O board row a cab (at least one a controller) |
 | Cabling minimum when another trade pulls every camera cable | The calculator's minimum has no test of the runs, and its line also covers camera install and positioning (F59). Against: the tester reads it as a cable floor, and no EDC job shows it with all cable by others | Kept; the owner may drop it with `labor set <job> --rate ipro.cabling.min --dollars 0` |
+
+### KAL-612 fixes 104 (blind test set 6, round 4)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Where an AMAG M2150-ELEV hangs | **Changed: its own 20 x 20 x 6.8 in enclosure beside its panel, in the panel's closet, tagged per floor (ACP-ELEV-P1-01), with an Enclosure Schedule row.** `panel set --elevator-room` moves it to a closet or to a room with no wall layout | Schneider 550 Madison ACP-ELEV pages: SEC-G01 p.22, G03 p.24, G04 p.25 (20"x20"x6.8" enclosures beside the ACPs in the closets). Job 04 round 4 bug 2 |
+| OC4/8 boards added by hand where an ELEV now buys the floor relays | **Changed: a "Floor relays bought twice" finding with `plot override clear <job> panel/board/<id>/added`.** Never removed on its own: the board may serve other relays | Job 04 round 4: the round 3 file's hand-added OC4/8 boards beside fixes 99's ELEV |
+| A turnstile bank on the BOM | **Changed: master pedestal with its lane controller per lane, one end pedestal a bank, one power supply for two masters, the desk push button controller (all by the turnstile maker), and a 16C#22 control cable and a 3C#12 power cable to each master** | Schneider 550 Madison SEC-T01 p.73: PED 1 to 5 Master, PED 6 end, three supplies "(PED 1 and 2)", "(PED 3 and 4)", "(PED 5)", "(5) 16C#22", "Power Cable for PED (Max 75 feet), 3C#12". Job 04 round 4 gap 7 |
+| The owner's rack nobody picked | **Changed: one plain "Rack (by others)" line, no maker or model**, for a closet on the owner's network with rack auto. A picked size or typed model still prints | Galaxy (job 02) round 4 rough 3: an EWR-12-17SD and an SRW18USDP "(by others)" for two closets whose Schneider wall layouts (SEC-G01/G02 Package 1) draw no rack |
+| Patch panels where the owner has them | **Changed: `closet wall <closet>\|all --patch-panels others` writes "PP (By Others)", and `job check` gives the command as a hint.** Fixes 101's ruling stands: they follow the cable until he marks them | 550 Madison task "we run CAT6 to their patch panels"; Schneider p.27 buys none. Bellmawr (set 1) keeps its panels, so a hint, not a default |
+| Library A50 and D4 | **Added.** A50: a strike door with an Aiphone IX-DA whose door release runs on E1 to a supervised panel input. D4: a long range reader opening an existing gate or overhead door operator on D1, no lock | 550 Madison SEC-K01 p.53 and the p.55 door schedule (IX-DA at strike doors); SEC-L09 p.63 (I1, ramp gate operator by others) |
+
+### Owner's calls (fixes 104)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The turnstile "RS-232/422 link" to the first pedestal | The tester's note names one; Schneider's T01 (p.73) and T04 draw only the 16C#22 control cable from the desk controller to each master | The 16C#22 control cable to each master, as Schneider draws it; no RS-232/422 row |
+| D4's long range reader model | The maker's long range reader data sheet could not be fetched (blocked download); 550 Madison names no model on L09 | "Long range card reader, OSDP (the job picks the model)": the BOM asks for the model rather than guess one |
