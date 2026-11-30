@@ -596,6 +596,8 @@ const AMAG_HEAD = /\bM2150-?(\d?DBC|DBU)\b/i;
 const AMAG_SUB = /\bM2150-?\dDC\b/i;
 const AMAG_IO = /\bM2150-?AC24\/4/i;
 const AMAG_MODULE = /\bM2150-?(AC8\/4|OC4\/8)/i;
+// The M2150-ELEV elevator controller, now its own box on the panel list (fixes 104), takes its hours in elevatorControllers().
+const AMAG_ELEV = /\bM2150-?ELEV\b/i;
 /**
  * The OC4/8 output module is the board an elevator's floor relays land on: V2.1.3's I/O board row (C31, 2 h) is where
  * EDC priced OWNCS's elevator MR16OUT (B31 = 1). 550 Madison added one by hand for each G1 cab and it took no hours
@@ -756,7 +758,7 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
       troves(t, mine);
       for (const item of mine) {
         if (MERCURY_IO.test(item.partNumber) || AMAG_IO.test(item.partNumber) || AMAG_OUTPUT.test(item.partNumber)) t.add("ac.board.io", 1, item.tag);
-        else if (!isHead(item.partNumber) && !isSub(item.partNumber) && !AMAG_MODULE.test(item.partNumber)) t.miss("Access Control", `Controller ${item.partNumber || item.description}`, item.tag, "No EDC calculator gives hours for this controller.");
+        else if (!isHead(item.partNumber) && !isSub(item.partNumber) && !AMAG_MODULE.test(item.partNumber) && !AMAG_ELEV.test(item.partNumber)) t.miss("Access Control", `Controller ${item.partNumber || item.description}`, item.tag, "No EDC calculator gives hours for this controller.");
       }
       continue;
     }
@@ -767,7 +769,7 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
       if (model) t.add(`ac.board.ac${model}`, 1, item.tag);
       else if (MERCURY_IO.test(item.partNumber)) t.add("ac.board.io", 1, item.tag);
       else if (heads.includes(item) && tier) t.add(tier, 1, item.tag);
-      else if (!MERCURY_SUB.test(item.partNumber)) t.miss("Access Control", `Controller ${item.partNumber || item.description}`, item.tag, "No EDC calculator gives hours for this controller.");
+      else if (!MERCURY_SUB.test(item.partNumber) && !AMAG_ELEV.test(item.partNumber)) t.miss("Access Control", `Controller ${item.partNumber || item.description}`, item.tag, "No EDC calculator gives hours for this controller.");
     }
   }
   // A closet of Mercury sub boards with no host of its own hangs off the host's closet on one shielded RS-485 trunk
