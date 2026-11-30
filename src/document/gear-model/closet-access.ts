@@ -7,6 +7,7 @@ import { panelOffCloset } from "../panel-at-door.ts";
 import type { Closet, WallFieldHost } from "../wall-fields/closets.ts";
 import { hubClosetBoxes } from "../panel-layout/gateway-supply.ts";
 import { accessBoxes, HUB_SUPPLY_EQUIPMENT, type AccessBox } from "./access.ts";
+import { elevatorBoxesOf, elevatorClosetId, elevatorEquipment } from "../panel-layout/elevator-boxes.ts";
 
 /**
  * The access gear on one closet's wall, read from Section H's panel builds:
@@ -32,6 +33,14 @@ export function closetAccess(host: WallFieldHost, closet: Closet, doorDevices: r
   for (const build of mine) {
     out.push(...accessBoxes(build, false));
     if (build.landings.length === 0 && build.ownController.length === 0 && build.wireless.length === 0 && build.family !== "lens") warnings.push(`${build.panel.tag} has no doors landing on it.`);
+  }
+  // An AMAG panel's elevator controllers: each its own box, beside its panel or in the closet he named (elevator-boxes.ts).
+  for (const build of job.builds) {
+    if (!build.elevators?.length) continue;
+    const own = heads.has(build.panel.device.id) ? closet.key : null;
+    const home = elevatorClosetId(host as never, build, own);
+    if (home !== closet.key) continue;
+    for (const box of elevatorBoxesOf(build)) out.push({ equipment: elevatorEquipment(box), tag: box.tag, lands: [], panelTag: build.panel.tag });
   }
   // The hubs' closet supply the BOM buys and H01 places, one hub an output, beside the panels it serves.
   for (const box of hubClosetBoxes(mine)) {

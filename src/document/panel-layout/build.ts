@@ -176,6 +176,10 @@ export interface PanelBuild {
    * machine room, bought under Head End with the panel, not boards in its cabinet.
    */
   readonly elevators?: readonly Product[];
+  /** Each elevator controller's enclosure tag, ACP-ELEV-P1-01 as Schneider names them (550 Madison SEC-G01 to G04). */
+  readonly elevatorTags?: readonly string[];
+  /** The room he named for them (`panel set --elevator-room`); none hangs them beside this panel. */
+  readonly elevatorRoom?: string;
   /** Too many hubs on the board's bus: the groups to split them into by where they hang, in bus order (hub-groups.ts). */
   readonly hubGroups?: readonly (readonly string[])[];
   /** The subpanel enclosures this panel's controller runs over RS-485, each in its own closet. */

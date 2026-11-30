@@ -60,6 +60,7 @@ export function panelHandFacts(host: PanelSheetHost): (key: string, value: unkno
       const first = own[0];
       return build.batteryHand ? { words: `Batteries: ${own.length} x ${first ? `${[first.maker, first.model].filter(Boolean).join(" ") || "battery"}, ${first.volts} V ${first.ah} Ah` : "none"} on ${tag}`, used: true, sheetIds } : gone(`Batteries on ${tag} that Plot can't use`);
     }
+    if (at.kind === "elevatorRoom") return build.elevators?.length ? { words: `Elevator controller room: ${String(value)} for ${(build.elevatorTags ?? []).join(", ")} on ${tag}`, used: true, sheetIds: [] } : gone(`Elevator controller room on ${tag}, which has no elevator controller`);
     const added = [...build.boards, ...(build.hiddenBoards ?? [])].filter((one) => one.added);
     return added.length > 0 ? { words: `Added ${added.length === 1 ? "board" : "boards"}: ${added.map((one: PanelBuild["boards"][number]) => `${one.position} (${one.product.model})`).join(", ")} on ${tag}`, used: true, sheetIds } : gone(`Added boards on ${tag} that Plot can't use`);
   };

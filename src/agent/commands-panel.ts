@@ -12,6 +12,9 @@ import { read, write, type Command } from "./command-types.ts";
 import { homeClosetOf } from "../document/links/index.ts";
 import { NO_HOME_CLOSET } from "../document/device.ts";
 import { noLockSupplyWhy } from "./panel-lock-why.ts";
+import { elevatorBoxesOf } from "../document/panel-layout/elevator-boxes.ts";
+import { cliWord } from "../document/cli-word.ts";
+import { panelElevatorRoomKey } from "../document/panel-layout/hand.ts";
 
 /**
  * Panel layouts (Section H): each ACP Device is a panel. Its Model field
@@ -85,8 +88,8 @@ function modelHint(document: PlotDocument, builds: readonly PanelBuild[], build:
   return { ...(hint ? { hint } : {}), ...(smaller ? { smallerModel: smaller } : {}) };
 }
 
-/** A panel finding's `plot panel assign <job>`, `panel set <job>` and `panel board <job>` lines, ready to paste for this job. */
-const forJob = (text: string, job?: string): string => (job ? text.replace(/plot panel (assign|set|board) <job> /g, (_whole, verb: string) => `plot panel ${verb} "${job}" `) : text);
+/** A panel finding's `plot panel assign <job>`, `panel set <job>`, `panel board <job>` and `override clear <job>` lines, ready to paste for this job. */
+const forJob = (text: string, job?: string): string => (job ? text.replace(/plot (panel (?:assign|set|board)|override clear) <job> /g, (_whole, verb: string) => `plot ${verb} "${job}" `) : text);
 
 export function panelList(document: PlotDocument, jobName?: string) {
   const job = panelJob(document);
@@ -107,6 +110,16 @@ export function panelList(document: PlotDocument, jobName?: string) {
   };
 }
 
+/** Each elevator controller, its enclosure tag and its room, and how to hang them in the elevator machine room instead. */
+function elevatorWords(build: PanelBuild, jobName?: string) {
+  const boxes = elevatorBoxesOf(build);
+  const job = jobName ? cliWord(jobName) : "<job>";
+  return {
+    elevatorControllers: boxes.map((box) => `${box.tag}: ${box.product.maker} ${box.product.model}, ${box.product.description}, in ${box.room}`),
+    ...(boxes.some((box) => box.byHand) ? {} : { elevatorRoom: `Plot hangs ${boxes.length === 1 ? "it" : "them"} beside ${build.panel.tag}. To hang ${boxes.length === 1 ? "it" : "them"} in the elevator machine room, name it: plot panel set ${job} ${build.panel.tag} --elevator-room "EMR 5-08". A closet's name puts ${boxes.length === 1 ? "it" : "them"} on that closet's wall.` }),
+  };
+}
+
 export function panelShow(document: PlotDocument, build: PanelBuild, jobName?: string) {
   return {
     panel: build.panel.tag,
@@ -121,7 +134,7 @@ export function panelShow(document: PlotDocument, build: PanelBuild, jobName?: s
     enclosure: build.enclosure?.model ?? null,
     boards: build.boards.map((board) => ({ position: board.position, model: board.product.model, where: board.where })),
     supplies: build.supplies.map((supply) => ({ tag: supply.tag, model: supply.product.model, role: supply.role })),
-    ...(build.elevators?.length ? { elevatorControllers: build.elevators.map((unit) => `${unit.maker} ${unit.model}: ${unit.description}, in the elevator machine room`) } : {}),
+    ...(build.elevators?.length ? elevatorWords(build, jobName) : {}),
     ...noLockSupplyWhy(build),
     batteries: build.batteries.map((battery) => battery.model || `${battery.volts}V ${battery.ah}Ah`),
     landings: build.landings.map((landing) => ({
@@ -186,7 +199,21 @@ function panelActions(document: PlotDocument, args: Args): PlotAction[] {
     if (tag && (existingPanelRef(document, tag)?.panel ?? findPanelRef(document, tag).panel).device.id === id) throw new ArgsError("An ACP cannot be its own controller. Name the ACP whose controller runs this one's boards.");
     out.push(setField(id, "panel", tag));
   }
-  if (!out.length) throw new ArgsError('Say what to change: --model AC42 (blank lets Plot pick), --room "1-03", --controller ACP-1-01, --enclosure MC-T1MK1F4SMC, --battery "12V 5Ah" or --batteries 3');
+  // The room its elevator controllers hang in (elevator-boxes.ts): a closet, or the elevator machine room's words.
+  const elevatorRoom = flag(args, "elevator-room");
+  if (elevatorRoom !== undefined) {
+    const key = panelElevatorRoomKey(id);
+    const words = elevatorRoom === "true" ? "" : elevatorRoom.trim();
+    if (kept) throw new ArgsError(`${kept.panel.tag} is an Existing panel: Plot buys no elevator controller for it.`);
+    if (!words || /^plot$/i.test(words)) {
+      if (document.overrides?.[key] === undefined) throw new ArgsError("Its elevator controllers already hang beside the panel. Nothing changed.");
+      out.push({ type: "resetOverride", key } as PlotAction);
+    } else {
+      if (!findPanelRef(document, arg(args, 1, "the ACP")).elevators?.length) throw new ArgsError("This panel has no elevator controller: Plot buys one only for elevator cab readers (Type G1) on an AMAG panel.");
+      out.push({ type: "setOverride", key, value: words, by: "cli" } as PlotAction);
+    }
+  }
+  if (!out.length) throw new ArgsError('Say what to change: --model AC42 (blank lets Plot pick), --room "1-03", --controller ACP-1-01, --enclosure MC-T1MK1F4SMC, --battery "12V 5Ah", --batteries 3 or --elevator-room "EMR 5-08"');
   return out;
 }
 
@@ -203,8 +230,8 @@ export const PANEL_COMMANDS: Command[] = [
   },
   {
     name: "panel set",
-    usage: 'plot panel set <job> <ACP> [--model AC42|AC41|AC12|LP1502|MP1502|MonitorCast|LNL-X3300|LNL-X4420|AMAG|LENS|"Brivo ACS6100"|""] [--room 1-03] [--controller ACP-1-01|none] [--enclosure Trove1|MC-T1MK1F4SMC|...|""] [--battery "<maker> <part> 12V 5Ah"|""] [--batteries N|""]',
-    summary: "Set what an ACP is (its Model field) or its room. A blank model lets Plot pick from the doors' Typicals. --controller makes it a subpanel enclosure: it holds MR52s (Mercury or i-PRO) that run on that ACP's controller (a new one or an Existing one) over RS-485, and take no network cable. Between two closets the riser draws the RS-485 run; anywhere else the subpanel gets its own G1 run to its controller on the Cable Schedule (its Panel field names the controller; none makes it a full panel again). A model Plot doesn't know is refused, with the ones it knows. Lenel (LNL-X3300, LNL-X4420, LNL-X2220, or Lenel alone) draws Mercury's boards under LenelS2 part numbers: an LNL-X3300 with LNL-1320s (an LNL-1300 for an odd last door, an LNL-1100 for monitor points); a blank Model on a job whose Systems line or notes name Lenel or OnGuard does the same. AMAG draws M2150 boards in an MN-CAB enclosure; the plain door Typicals land on them, and a contact-only door lands on an AC8/4 or AC24/4 input. A subpanel enclosure takes its controller's make (LNL-1320s under a Lenel controller). A Mercury enclosure holds eight reader boards (16 doors): past that, doors fill another ACP in the same closet (its Model blank or a maker alone), which runs on this one's controller. --enclosure picks the box: Mercury takes Trove2M2, T1MK1F4 (Trove1 kit) or E8M2; i-PRO takes MC-T2MK7F8MC, MC-T1MK1F4SMC, MC-T1MK1F4SQMC or E8M2; AMAG takes MN-CAB3A, MN-CAB4A or MN-CAB5; Brivo its regular or large chassis (blank is Plot's pick). --battery and --batteries change the panel's own batteries, the ones in its box: the part (volts and amp hours, with maker and part if known) and how many. The BOM and the H Sheet follow; blank puts Plot's back.",
+    usage: 'plot panel set <job> <ACP> [--model AC42|AC41|AC12|LP1502|MP1502|MonitorCast|LNL-X3300|LNL-X4420|AMAG|LENS|"Brivo ACS6100"|""] [--room 1-03] [--controller ACP-1-01|none] [--enclosure Trove1|MC-T1MK1F4SMC|...|""] [--battery "<maker> <part> 12V 5Ah"|""] [--batteries N|""] [--elevator-room "EMR 5-08"|""]',
+    summary: "Set what an ACP is (its Model field) or its room. A blank model lets Plot pick from the doors' Typicals. --controller makes it a subpanel enclosure: it holds MR52s (Mercury or i-PRO) that run on that ACP's controller (a new one or an Existing one) over RS-485, and take no network cable. Between two closets the riser draws the RS-485 run; anywhere else the subpanel gets its own G1 run to its controller on the Cable Schedule (its Panel field names the controller; none makes it a full panel again). A model Plot doesn't know is refused, with the ones it knows. Lenel (LNL-X3300, LNL-X4420, LNL-X2220, or Lenel alone) draws Mercury's boards under LenelS2 part numbers: an LNL-X3300 with LNL-1320s (an LNL-1300 for an odd last door, an LNL-1100 for monitor points); a blank Model on a job whose Systems line or notes name Lenel or OnGuard does the same. AMAG draws M2150 boards in an MN-CAB enclosure; the plain door Typicals land on them, and a contact-only door lands on an AC8/4 or AC24/4 input. A subpanel enclosure takes its controller's make (LNL-1320s under a Lenel controller). A Mercury enclosure holds eight reader boards (16 doors): past that, doors fill another ACP in the same closet (its Model blank or a maker alone), which runs on this one's controller. --enclosure picks the box: Mercury takes Trove2M2, T1MK1F4 (Trove1 kit) or E8M2; i-PRO takes MC-T2MK7F8MC, MC-T1MK1F4SMC, MC-T1MK1F4SQMC or E8M2; AMAG takes MN-CAB3A, MN-CAB4A or MN-CAB5; Brivo its regular or large chassis (blank is Plot's pick). --battery and --batteries change the panel's own batteries, the ones in its box: the part (volts and amp hours, with maker and part if known) and how many. The BOM and the H Sheet follow; blank puts Plot's back. --elevator-room names the room an AMAG panel's elevator controllers (M2150-ELEV, one for up to four G1 cabs) hang in: a closet's name or room hangs them on that closet's wall; other words (the elevator machine room) give each its own Enclosure Schedule row in that room. Blank hangs them beside the panel again.",
     run: (ctx, args) => {
       const result = write(ctx, args, (doc) => panelActions(doc, args));
       if (flag(args, "model") === undefined) return result;
