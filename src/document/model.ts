@@ -1,3 +1,4 @@
+import { lineUpField, type PlanLineUp } from "./plan-line-up.ts";
 import { parseLayersOff, withLayersOff } from "./plan-layers.ts";
 import { titlesFollowSystems } from "./systems-words.ts";
 import { changedCodes, sectionsWithTypicalRefs } from "./typical-numbers.ts";
@@ -704,6 +705,8 @@ export type PlotAction =
   | { readonly type: "setSheetOwnSite"; readonly sheetId: string; readonly own: boolean }
   /** A plan not drawn to scale: it keeps its working scale and prints "NTS" (`Sheet.notToScale`). */
   | { readonly type: "setSheetNotToScale"; readonly sheetId: string; readonly on: boolean }
+  /** Pin how a plan lines up with another plan of its building (`Sheet.lineUp`); null takes the pin off. */
+  | { readonly type: "setSheetLineUp"; readonly sheetId: string; readonly lineUp: PlanLineUp | null }
   /** A plan Sheet whose picture is an elevation or a photo (`Sheet.elevation`): no cones, no north or scale asked. */
   | { readonly type: "setSheetElevation"; readonly sheetId: string; readonly on: boolean }
   /** AutoCAD's Display Locked on the floor plan's main Viewport (`Sheet.viewLocked`). */
@@ -3492,6 +3495,14 @@ function applyActionCore(input: {
       const { notToScale: _was, ...rest } = current;
       return updateSheet(document, action.sheetId, action.on ? { ...rest, notToScale: true } : rest, input.now);
     }
+    case "setSheetLineUp": {
+      const current = requireSheet(document, action.sheetId);
+      const { lineUp: _was, ...rest } = current;
+      if (!action.lineUp) return current.lineUp ? updateSheet(document, action.sheetId, rest, input.now) : document;
+      if (action.lineUp.sheetId === current.id) throw new PlotDocumentError("Pick another plan to line this one up with.");
+      requireSheet(document, action.lineUp.sheetId);
+      return updateSheet(document, action.sheetId, { ...rest, lineUp: action.lineUp }, input.now);
+    }
     case "setSheetElevation": {
       const current = requireSheet(document, action.sheetId);
       if (current.kind !== "plan") throw new PlotDocumentError("Only a plan Page can show an elevation or photo.");
@@ -4992,6 +5003,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...floorAreasField(value.floorAreas),
     ...(value.ownSite === true ? { ownSite: true as const } : {}),
     ...(value.notToScale === true ? { notToScale: true as const } : {}),
+    ...lineUpField(value.lineUp),
     ...(value.elevation === true ? { elevation: true as const } : {}),
     ...(value.viewLocked === true ? { viewLocked: true as const } : {}),
     ...(isRecord(value.keyPlanOwn) && typeof value.keyPlanOwn.widthIn === "number" && typeof value.keyPlanOwn.heightIn === "number" && value.keyPlanOwn.widthIn > 0 && value.keyPlanOwn.heightIn > 0

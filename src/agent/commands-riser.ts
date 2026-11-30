@@ -9,7 +9,10 @@ import { fiberChainHint } from "../document/riser/fiber-chain-hint.ts";
 import type { SetScheduleHost } from "../document/set-schedules/table.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { DEVICE_STATUSES, statusFromWords, type DeviceStatus } from "../document/device-status.ts";
-import { ArgsError, arg, flag, flags, need, num, type Args } from "./args.ts";
+import { ArgsError, arg, bool, flag, flags, need, num, type Args } from "./args.ts";
+import { openJob } from "./session.ts";
+import { closetSpotsOf, closetsOf } from "../document/links/types.ts";
+import { backboneFeet, backboneFeetKnown } from "../document/set-schedules/route-estimate.ts";
 import { AgentRefError, closetName, findClosetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 
@@ -121,9 +124,11 @@ export const RISER_COMMANDS: Command[] = [
     name: "riser backbone edit",
     usage: 'plot riser backbone edit <job> --from "IDF 1" [--to MDF] [--number 2] [--cables "N1, (2)A4"] [--new-to "IDF 2"] [--length 120|none] [--existing on|off]',
     summary: "Change a backbone's cables, the closet it runs to, or its length in feet (for two closets no plan shows together; the Cable Schedule adds it to the door cables that ride it). --length none clears it. --existing on marks the owner's cable already in place: the riser draws it and says Existing (By Others), the Bill of Materials buys none; off makes it EDC's again.",
-    run: (ctx, args) =>
-      write(ctx, args, (doc) => {
+    run: (ctx, args) => {
+      let id = "";
+      const result = write(ctx, args, (doc) => {
         const backbone = findBackbone(doc, args);
+        id = backbone.id;
         const cables = cablesArg(doc, args);
         const newTo = flag(args, "new-to");
         const lengthText = flag(args, "length");
@@ -132,7 +137,12 @@ export const RISER_COMMANDS: Command[] = [
         const lengthFt = lengthText === undefined ? undefined : backboneLengthArg(lengthText);
         const action: PlotAction = { type: "editBackbone", backboneId: backbone.id, ...(cables ? { cables } : {}), ...(newTo ? { toClosetId: findClosetRef(doc, newTo).id } : {}), ...(lengthFt !== undefined ? { lengthFt } : {}), ...(existing !== undefined ? { existing } : {}) };
         return [action];
-      }),
+      });
+      if (bool(args, "dry-run")) return result;
+      const job = arg(args, 0, "the job");
+      const warning = unmeasuredBackboneWarning(openJob(ctx.root, job).document, id, job);
+      return warning ? { ...result, warning } : result;
+    },
   },
   {
     name: "riser backbone remove",
@@ -188,6 +198,33 @@ export const RISER_COMMANDS: Command[] = [
       }),
   },
 ];
+
+/**
+ * Said right after an edit that leaves a backbone with no length Plot can trust (KAL-612 fixes 102, blind test set 6
+ * job 01 bug 2): no plan shows both closets, or their floors' plans don't line up, so the Cable Schedule prints a blank
+ * or the rise alone. Null for the owner's cable, a typed length, or a leg Plot measures.
+ */
+export function unmeasuredBackboneWarning(document: PlotDocument, backboneId: string, job: string): string | null {
+  const line = closetPlanOf(document).backbones.find((one) => one.id === backboneId);
+  if (!line || line.existing || line.lengthFt || line.cables.length === 0) return null;
+  const host = document as never;
+  const closets = closetsOf(host);
+  const from = closets.find((one) => one.id === line.fromClosetId);
+  const to = closets.find((one) => one.id === line.toClosetId);
+  if (!from || !to || backboneFeetKnown(host, from, to) !== null) return null;
+  const feet = backboneFeet(host, from, to);
+  const jobWord = /[\s"'$&|;<>()]/.test(job) ? `"${job.replace(/"/g, '\\"')}"` : job;
+  const a = closetName(from);
+  const b = closetName(to);
+  const what = feet === null ? "has no length: no plan shows both closets, so the Cable Schedule prints no feet" : `counts only the rise between floors, ${Math.round(feet)} ft: the closets' plans don't line up on the page, so the Cable Schedule comes up short`;
+  const sameBuilding = (from.building ?? "").trim().toLowerCase() === (to.building ?? "").trim().toLowerCase();
+  const planOf = (closet: typeof from): string => {
+    const spot = closetSpotsOf(closet).find((one) => !one.riser);
+    return spot ? drawingNumber(spot.sheetId) : "<sheet>";
+  };
+  const pin = sameBuilding ? ` Or pin the two plans together at a spot they share (a column or a stair): plot sheet line-up ${jobWord} ${planOf(from)} --at x,y --to ${planOf(to)} --to-at x,y.` : "";
+  return `The backbone from ${a} to ${b} ${what}. Type the measured length: plot riser backbone edit ${jobWord} --from "${a}" --to "${b}" --length 400.${pin}`;
+}
 
 /** "120", "120'", "120 ft": feet; "none" or "" clears it. */
 export function backboneLengthArg(value: string): number | null {

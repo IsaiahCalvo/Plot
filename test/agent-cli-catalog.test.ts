@@ -175,6 +175,8 @@ const ALL = [
   "outlineZone",
   // The intercom desk stations Plot buys for a site with none drawn (blind test set 4 job 01): plot schedule desk-stations.
   "setDeskStations",
+  // How two floor plans of one building line up, a spot on each, each at its own scale (KAL-612 fixes 102): plot sheet line-up.
+  "setSheetLineUp",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

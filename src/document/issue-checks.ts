@@ -48,7 +48,7 @@ import { notesBackingBox } from "./print-notes.ts";
 import { panelAtDoor, panelOffCloset } from "./panel-at-door.ts";
 import { shownPlacement } from "./underlay-clip.ts";
 import { closetSpotOn, closetSpotsOf, closetsOf } from "./links/types.ts";
-import { backboneFeet, backboneOffNts, closetOfLabel, closetPointOn, FLOOR_TO_FLOOR_FT, namesCloset } from "./set-schedules/route-estimate.ts";
+import { backboneFeet, backboneFeetKnown, backboneOffNts, closetOfLabel, closetPointOn, FLOOR_TO_FLOOR_FT, namesCloset } from "./set-schedules/route-estimate.ts";
 import { closetPlanOf, UPLINK_COPPER_MAX_FT } from "./closet-actions.ts";
 import { closetNameIn, sameBuilding } from "./closets.ts";
 import { newFiberBackbones } from "./set-schedules/fiber-backbone.ts";
@@ -189,7 +189,12 @@ export type SetWarning =
   | { readonly kind: "copperBackbone"; readonly from: string; readonly to: string; readonly code: string; readonly feet: number; readonly existing?: true }
   /** Backbones EDC pulls that nothing measures: two buildings' closets no plan shows together (campus bughunt, Nov 17). */
   | { readonly kind: "fiberNotPlenum"; readonly code: string; readonly from: string; readonly to: string; readonly installation: string; readonly part: string | null }
-  | { readonly kind: "backboneNoLength"; readonly lines: readonly { readonly from: string; readonly to: string }[] }
+  | { readonly kind: "backboneNoLength"; readonly lines: readonly { readonly from: string; readonly to: string; readonly oneBuilding?: true }[] }
+  /**
+   * A backbone between floors whose plans do not line up: Plot counts the rise alone, as if the closets stood one above
+   * the other (KAL-612 fixes 102, blind test set 6 job 01 bug 2). Each closet's plan, to pin them with `sheet line-up`.
+   */
+  | { readonly kind: "backboneRiseOnly"; readonly lines: readonly { readonly from: string; readonly to: string; readonly feet: number; readonly fromSheet: string; readonly toSheet: string }[] }
   /** A backbone that takes no drawn route though one ends near its closets, as after a tag moved (backbone-route-check.ts). */
   | { readonly kind: "backboneRouteMiss"; readonly miss: RouteMiss }
   | { readonly kind: "offPlan"; readonly sheetId: string; readonly number: string; readonly layer: string; readonly noPrint: boolean; readonly tags: readonly string[]; readonly deviceId: string };
@@ -375,7 +380,7 @@ export function setWarnings(host: Host): SetWarning[] {
     for (const move of portsMovedSinceIssue(host as never)) out.push({ kind: "portMoved", deviceId: move.deviceId, move });
   }
   if (host.stencil && host.typicals && host.cableTypes) out.push(...closetsToVerify(host as unknown as SetScheduleHost), ...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
-  out.push(...copperBackbones(host), ...backbonesNoLength(host), ...fiberNotPlenum(host));
+  out.push(...copperBackbones(host), ...backbonesNoLength(host), ...backbonesRiseOnly(host), ...fiberNotPlenum(host));
   if (host.cableTypes) out.push(...backboneRouteMisses(host as never).map((miss): SetWarning => ({ kind: "backboneRouteMiss", miss })));
   out.push(...wallsNotSurveyed(host), ...racksFull(host), ...switchesFull(host), ...poeShorts(host), ...enclosuresFull(host), ...nvrsNoModel(host), ...nvrsTooSmall(host), ...smallLockSupplies(host));
   const issues = (host as { issues?: readonly SetIssue[] }).issues ?? [];
@@ -567,9 +572,40 @@ function backbonesNoLength(host: Host): SetWarning[] {
     const from = closets.find((closet) => closet.id === line.fromClosetId);
     const to = closets.find((closet) => closet.id === line.toClosetId);
     if (!from || !to || backboneFeet(host as never, from, to) !== null) continue;
-    lines.push({ from: closetNameIn(from, closets), to: closetNameIn(to, closets) });
+    lines.push({ from: closetNameIn(from, closets), to: closetNameIn(to, closets), ...(sameBuilding(from.building ?? "", to.building ?? "") ? { oneBuilding: true as const } : {}) });
   }
   return lines.length > 0 ? [{ kind: "backboneNoLength", lines }] : [];
+}
+
+/** The drawing number of the first plan a closet's own tag stands on (not a riser tag), or null. */
+function ownPlanOf(closet: Parameters<typeof closetSpotsOf>[0]): string | null {
+  const spot = closetSpotsOf(closet).find((one) => !one.riser);
+  return spot ? drawingNumber(spot.sheetId) : null;
+}
+
+/**
+ * Backbones EDC pulls between floors whose plans do not line up, with no length typed: the Cable Schedule printed the
+ * rise alone, as if one closet stood right above the other, and nothing said so (KAL-612 fixes 102, blind test set 6 job
+ * 01 bug 2: IDF 5 at the east end of level 2 to the MDF on grade). Only where both closets have their own tag on a plan:
+ * Plot knows where each is, and the designer can pin the two plans together or type the length.
+ */
+function backbonesRiseOnly(host: Host): SetWarning[] {
+  if (!host.cableTypes) return [];
+  const plan = closetPlanOf(host as never);
+  const closets = closetsOf(host as never);
+  const lines: { from: string; to: string; feet: number; fromSheet: string; toSheet: string }[] = [];
+  for (const line of plan.backbones) {
+    if (line.existing || line.cables.length === 0 || line.lengthFt) continue;
+    const from = closets.find((closet) => closet.id === line.fromClosetId);
+    const to = closets.find((closet) => closet.id === line.toClosetId);
+    const fromSheet = from ? ownPlanOf(from) : null;
+    const toSheet = to ? ownPlanOf(to) : null;
+    if (!from || !to || !fromSheet || !toSheet || fromSheet === toSheet) continue;
+    const feet = backboneFeet(host as never, from, to);
+    if (feet === null || backboneFeetKnown(host as never, from, to) !== null) continue;
+    lines.push({ from: closetNameIn(from, closets), to: closetNameIn(to, closets), feet: Math.round(feet), fromSheet, toSheet });
+  }
+  return lines.length > 0 ? [{ kind: "backboneRiseOnly", lines }] : [];
 }
 
 /**
@@ -1039,7 +1075,15 @@ export function setWarningText(warning: SetWarning): string {
       const first = warning.lines[0]!;
       const which = warning.lines.length === 1 ? `The backbone from ${first.from} to ${first.to} has` : `${warning.lines.length} backbones have`;
       const list = warning.lines.length === 1 ? "" : ` (${warning.lines.slice(0, 4).map((line) => `${line.from} to ${line.to}`).join("; ")}${warning.lines.length > 4 ? `; and ${warning.lines.length - 4} more` : ""})`;
-      return `${which} no length${list}: no plan shows both closets, so the Cable Schedule prints no feet and the Bill of Materials buys none. Type the measured length: plot riser backbone edit <job> --from "${first.from}" --to "${first.to}" --length 400.`;
+      // Two plans of one building: pinning them together lets Plot measure it (KAL-612 fixes 102).
+      const pin = warning.lines.some((line) => line.oneBuilding) ? " If the two closets' plans share a spot (a column or a stair), pin them together instead and Plot measures it: plot sheet line-up <job> <sheet> --at x,y --to <sheet> --to-at x,y." : "";
+      return `${which} no length${list}: no plan shows both closets, so the Cable Schedule prints no feet and the Bill of Materials buys none. Type the measured length: plot riser backbone edit <job> --from "${first.from}" --to "${first.to}" --length 400.${pin}`;
+    }
+    case "backboneRiseOnly": {
+      const first = warning.lines[0]!;
+      const which = warning.lines.length === 1 ? `The backbone from ${first.from} to ${first.to} counts` : `${warning.lines.length} backbones count`;
+      const list = warning.lines.length === 1 ? ` (${first.feet} ft)` : ` (${warning.lines.slice(0, 4).map((line) => `${line.from} to ${line.to}`).join("; ")}${warning.lines.length > 4 ? `; and ${warning.lines.length - 4} more` : ""})`;
+      return `${which} only the rise between floors${list}: the closets' plans don't line up on the page, so Plot can't measure the run across, and the Cable Schedule and the Bill of Materials come up short. Pin the two plans together at a spot they share (a column or a stair): plot sheet line-up <job> ${first.fromSheet} --at x,y --to ${first.toSheet} --to-at x,y. Or type the measured length: plot riser backbone edit <job> --from "${first.from}" --to "${first.to}" --length 400.`;
     }
     case "runNoCloset":
       return warning.to
