@@ -87,6 +87,21 @@ export type LaborEstimate = {
 };
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
+
+/** Doors an enclosure on each Mercury Trove row runs at most (V2.1.3 B26 to B29: "2 Door", "4 Door", "8 Door", "16 Door Trove"). */
+const TROVE_DOORS: Readonly<Record<string, number>> = { "ac.board.mercury0": 2, "ac.board.mercury1": 4, "ac.board.mercury3": 8, "ac.board.mercury7": 16 };
+
+/**
+ * A Mercury row's words on a job whose boards are Lenel or AMAG: the same hours, worded by the panel family the job
+ * buys. Galaxy C2 and C1's Lenel job read "Controller, Mercury 1502 with up to 7 sub boards" and "System set-up,
+ * Mercury" (blind test set 6 job 02, rough edge 2). The Trove rows are by doors, so the words give the doors.
+ */
+function familyTask(rateId: string, family: string): string | null {
+  const doors = TROVE_DOORS[rateId];
+  if (doors !== undefined) return `Controller, ${family}, up to ${doors} doors`;
+  if (rateId.startsWith("ac.setup.mercury.")) return `System set-up, ${family}`;
+  return null;
+}
 /** A crew is two: EDC's Verkada calculator bills "Gridless Install Labor (2 Man 1 Day)" (Carteret, Parts Calculator J62). */
 export const CREW_SIZE = 2;
 
@@ -104,6 +119,8 @@ class Tally {
   readonly used = new Set<LaborCalculatorId>();
   /** Set while counting an intercom door: its rows are the intercom tool's. */
   scope: LaborCalculatorId | null = null;
+  /** The panel family the Mercury rows' words name, when every board on them is Lenel or AMAG ("Lenel", "AMAG or Lenel"). */
+  family: string | null = null;
   private readonly table: LaborTable;
   private readonly on: ReadonlySet<LaborCalculatorId> | null;
   // Plain fields, not parameter properties: the CLI bundle runs this file with Node's type stripping.
@@ -156,6 +173,8 @@ class Tally {
 
   /** A line's words: the battery left out when none of its units buys one, and named as "where bought" when some do. */
   private taskOf(rate: LaborRate, key: string, qty: number): string {
+    const family = this.family ? familyTask(rate.id, this.family) : null;
+    if (family) return family;
     const bare = this.bare.get(key) ?? 0;
     if (bare === 0 || !/ power supply and battery,/.test(rate.task)) return rate.task;
     return bare >= qty ? rate.task.replace(/^Wireless lock gateway power supply and battery,/, "Wireless lock hub power supply, no battery,") : rate.task.replace(/ power supply and battery,/, " power supply, and its battery where one is bought,");
@@ -441,6 +460,10 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   const names = new Set([door.door, lead.name, deviceField(lead, "door")].map((word) => word.trim().toLowerCase()).filter(Boolean));
   const joined = intercom ? [] : doc.devices.filter((device) => !door.members.includes(device) && !ctx.handled.has(device.id) && isWork(device) && categoryOf(doc, device) === "intercoms" && names.has(deviceField(device, "door").trim().toLowerCase()));
   joined.forEach((device) => ctx.handled.add(device.id));
+  // A reader door whose own Typical draws a new intercom door station (A49: a card reader and a 2N IP Verso on one
+  // door) is the same opening too: Norwood's Door Type 1 prices the reader NEW with Reader Type INTERCOM (2 h), not a
+  // plain reader (0.25 h). Galaxy L345's CR-3-02 and CR-3-24 took the plain reader row (blind test set 6 job 03 bug 2).
+  const stationDrawn = !intercom && door.members.some((device) => (deviceTypical(doc, device)?.wiring?.parts ?? []).some((part) => part.kind === "intercom" && !part.existing && !part.byOthers));
   // An intercom door is the intercom tool's: the same rows as the access calculator (labor-rates.md).
   t.scope = intercom ? "intercom" : null;
   // A door whose Typicals all draw no new reader is monitor only, whatever its Block: A40's existing intercom runs the
@@ -476,7 +499,7 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   if (wireless) t.add("ac.wireless.door", 1, tag);
   if (hasReader) {
     t.add(readerRate, 1, tag);
-    t.add(intercom || joined.length > 0 ? "ac.type.intercom" : "ac.type.reader", 1, tag);
+    t.add(intercom || joined.length > 0 || stationDrawn ? "ac.type.intercom" : "ac.type.reader", 1, tag);
     // A turnstile lane reads both ways: T1 draws an entry and an exit reader on one Device (550 Madison SEC-T04). Each
     // reader past the first takes the reader rows alone, as a door's own exit reader does above; the lane stays one
     // door. No EDC calculator has a turnstile row (owner's call, rule-evidence-audit.md fixes 93).
@@ -549,7 +572,8 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   // The intercom's own CAT 6A run (V2.1.3 C34), as the master station's is: EDC counts both of OWNCS's Aiphone runs
   // (blind test 2 job 09 L3). Verkada's TD intercoms run on their own calculator's rows and keep them.
   const verkadaIntercom = typicals.some((typical) => typical.parts.some((row) => /verkada/i.test(row.maker) || /\bTD[56]\d/i.test(row.partNumber)));
-  if (intercom && !verkadaIntercom) t.add("ac.intercom.run", newRunCount(doorRuns, true), tag);
+  // A door station drawn on a reader door's Typical brings its own data run the same way (the reader's L is no data run).
+  if ((intercom || stationDrawn) && !verkadaIntercom) t.add("ac.intercom.run", newRunCount(doorRuns, true), tag);
   return hasReader || wireless ? "reader" : "monitor";
 }
 
@@ -644,6 +668,29 @@ function ownIntercoms(ctx: Ctx): Device[] {
     if (!wiring || !wiring.parts.some((part) => part.kind === "intercom" && !part.existing && !part.byOthers)) return false;
     return !wiring.cables.some((cable) => /access control panel|controller|\bacp\b/i.test(cable.home ?? ""));
   });
+}
+
+/**
+ * AMAG's M2150-ELEV elevator controller (panel-layout/index.ts buys one for up to four G1 cabs in a closet) holds the
+ * floor relays, one relay board a cab. EDC's only elevator head-end line is V2.1.3's I/O board row: OWNCS priced its one
+ * elevator's MR16OUT relay board there (C31, B31 = 1, 2 h), the cab reader itself on M26 and M27. So each cab the
+ * controller serves takes one I/O board row, the hours 550 Madison's hand-added OC4/8 boards took before the controller
+ * replaced them; Schneider hangs about one relay board a cab there too (ACP-ELEV-05-01 "Relay Boards 1 & 2",
+ * ACP-ELEV-38-01 and its -EXT, for 3 cabs). The controller took no hours (blind test set 6 job 04 bug 2).
+ */
+function elevatorControllers(ctx: Ctx, builds: ReturnType<typeof panelJob>["builds"]): void {
+  const roomOf = (build: (typeof builds)[number]) => build.panel.room.trim().toLowerCase() || build.panel.device.id;
+  const cabsOf = (build: (typeof builds)[number]) => build.landings.filter((landing) => landing.door.wiring?.parts.some((part) => part.id === "EIP")).length;
+  let priced = 0;
+  for (const build of builds) {
+    const units = build.elevators?.length ?? 0;
+    if (units === 0 || !isWork(build.panel.device)) continue;
+    const cabs = builds.filter((one) => one.family === build.family && roomOf(one) === roomOf(build)).reduce((sum, one) => sum + cabsOf(one), 0);
+    const boards = Math.max(units, cabs);
+    ctx.t.add("ac.board.io", boards, build.panel.tag);
+    priced += boards;
+  }
+  if (priced > 0) ctx.t.notes.push(`The elevator controller's floor relays take the I/O board row, one relay board a cab, as EDC's calculator prices an elevator's relay board: ${priced} board${priced === 1 ? "" : "s"}.`);
 }
 
 function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string, intercomClosets: ReadonlySet<string>): void {
@@ -757,6 +804,10 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   const verkada = atDoor.length > 0 || newBoards.some(({ item }) => /\bAC\d\d\b/i.test(item.partNumber) && !AMAG_BOARD.test(item.partNumber)) || (newBoards.length === 0 && /verkada/i.test(doorWords));
   const mercury = newBoards.some(({ item }) => isHead(item.partNumber));
   const brand = verkada ? "verkada" : mercury ? "mercury" : null;
+  // The Mercury rows' words name the boards the job buys: Lenel, AMAG, or Mercury itself (kept as it reads on a Mercury job).
+  const families = new Set(newBoards.filter(({ item }) => isHead(item.partNumber) || isSub(item.partNumber)).map(({ item }) => (AMAG_BOARD.test(item.partNumber) ? "AMAG" : LENEL_BOARD.test(item.partNumber) ? "Lenel" : "Mercury")));
+  if (brand === "mercury" && families.size > 0 && !(families.size === 1 && families.has("Mercury"))) t.family = [...families].sort().join(" or ");
+  elevatorControllers(ctx, panels);
   if (newBoards.some(({ item }) => LENEL_BOARD.test(item.partNumber))) t.notes.push("Lenel LNL boards are Mercury boards under Lenel part numbers, so they take the Mercury rows.");
   if (newBoards.some(({ item }) => AMAG_BOARD.test(item.partNumber))) t.notes.push("No calculator prices AMAG, so its boards take the Mercury rows by the doors each enclosure runs, and its set-up the Mercury set-up.");
   if (!brand) {

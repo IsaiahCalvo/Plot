@@ -1746,3 +1746,19 @@ one export (`plot labor`), easy to change or drop.
 | --- | --- | --- |
 | A flat CAT6 allowance per camera at bid time | EDC's Battery Parking Garage estimate buys 50 LF a camera (p12) and bids 6,000 LF for 98 cameras; Plot's Cable Schedule measures each run (job 01: 112 ft a camera from the tester's drawn trunks) | Measured runs. A bid allowance belongs in Plot Nightly's labor estimate if the owner wants it, not in the Cable Schedule |
 | Floor to floor height in a parking garage | EDC's estimate assumes "25 LF Height between Levels and ~100 LF to MDF" for fiber (p11); Plot's riser counts 14 ft a floor (FLOOR_TO_FLOOR_FT) | 14 ft kept: one estimate's allowance, not a measured floor height |
+
+## KAL-612 fixes 103 (blind test set 6 round 4: labor, Plot Nightly)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| AMAG M2150-ELEV elevator controller (job 04 bug 2) | **Changed: one I/O board row (V2.1.3 C31, 2 h) for each G1 cab the controller serves**, on the panel that buys it, with a note | EDC's only elevator head-end line: OWNCS V2.1.3 priced its one elevator's MR16OUT relay board on C31 (B31 = 1); the cab reader keeps M26 and M27. Schneider 550 Madison hangs about one relay board a cab (ACP-ELEV-05-01 "Relay Boards 1 & 2", ACP-ELEV-38-01 and -38-02 EXT, for 3 cabs; task-full.md). Fix 98 priced the hand-added OC4/8 a cab the same way. 550 Madison: +6 h |
+| A reader door whose Typical draws an intercom door station (job 03 bug 2) | **Changed: the reader takes Reader Type INTERCOM (2 h, not 0.25 h) and the station's CAT 6A run (C34, 1.5 h) when EDC pulls it**, as an intercom whose Door field names the reader door already did | Norwood calculator, Door Type 1: Reader Status NEW 1.25 h, Reader Type INTERCOM 2 h. Galaxy L345 CR-3-02 and CR-3-24 on A49 (2N IP Verso): +3.5 h (A1 by others, so no run). 550 Madison's 4 IX-DV doors (CR-P2-04, CR-P1-03, CR-1-02, CR-1-08) take it too: +13 h |
+| Mercury rows on a Lenel or AMAG job (job 02 rough edge 2) | **Changed: worded by the panel family, same hours**: "Controller, Lenel, up to 8 doors", "System set-up, AMAG". The Trove rows are by doors (V2.1.3 B26 to B29 "2 Door" to "16 Door Trove"), so the words give doors. A Mercury job keeps its words | Galaxy C2 and C1 read "Controller, Mercury 1502 with up to 7 sub boards" and "System set-up, Mercury" on LNL boards |
+| Video cabling minimum with all camera cable by others (job 03 bug 3) | **Not changed: the $1,400 stays** | EDC's i-PRO 3.4 calculator (Drinq Linq): Labor Calculator C24 = IF($G$22<$E$24,$E$24,$G$22), E24 = IF((C6+C7)<5,1400,2800), no test of the runs; Drinq Linq had every input at 0 and still bought Parts Calculator J59 "Prof Services - Cabling Parts & Labor" $1,400, whose words (F59) read "Cabling, Camera Install & Positioning" |
+
+### Owner's calls (fixes 103)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Elevator controller: hours by cab or by controller | OWNCS: one elevator, one relay board, 2 h. One M2150-ELEV runs up to 4 cabs, so a controller-wide 2 h would price 3 cabs at 2 h; Schneider's 550 Madison has about 4 relay boards for 3 cabs | One I/O board row a cab (at least one a controller) |
+| Cabling minimum when another trade pulls every camera cable | The calculator's minimum has no test of the runs, and its line also covers camera install and positioning (F59). Against: the tester reads it as a cable floor, and no EDC job shows it with all cable by others | Kept; the owner may drop it with `labor set <job> --rate ipro.cabling.min --dollars 0` |
