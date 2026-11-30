@@ -1075,8 +1075,9 @@ export function setWarningText(warning: SetWarning): string {
       const first = warning.lines[0]!;
       const which = warning.lines.length === 1 ? `The backbone from ${first.from} to ${first.to} has` : `${warning.lines.length} backbones have`;
       const list = warning.lines.length === 1 ? "" : ` (${warning.lines.slice(0, 4).map((line) => `${line.from} to ${line.to}`).join("; ")}${warning.lines.length > 4 ? `; and ${warning.lines.length - 4} more` : ""})`;
-      // Two plans of one building: pinning them together lets Plot measure it (KAL-612 fixes 102).
-      const pin = warning.lines.some((line) => line.oneBuilding) ? " If the two closets' plans share a spot (a column or a stair), pin them together instead and Plot measures it: plot sheet line-up <job> <sheet> --at x,y --to <sheet> --to-at x,y." : "";
+      // Two plans of one building: pinning them together lets Plot measure it (KAL-612 fixes 102), at a spot both show,
+      // two spots when one is drawn turned (fixes 106).
+      const pin = warning.lines.some((line) => line.oneBuilding) ? " A pin needs a spot both plans show, such as a column or a stair corner. If the two closets' plans share one, pin them together there instead and Plot measures it: plot sheet line-up <job> <sheet> --at x,y --to <sheet> --to-at x,y. Give --at and --to-at twice when one plan is drawn turned." : "";
       return `${which} no length${list}: no plan shows both closets, so the Cable Schedule prints no feet and the Bill of Materials buys none. Type the measured length: plot riser backbone edit <job> --from "${first.from}" --to "${first.to}" --length 400.${pin}`;
     }
     case "backboneRiseOnly": {
