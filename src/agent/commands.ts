@@ -20,6 +20,7 @@ import { PANEL_HAND_COMMANDS } from "./commands-panel-hand.ts";
 import { PANEL_DOOR_COMMANDS } from "./commands-panel-door.ts";
 import { BLOCK_COMMANDS } from "./commands-block.ts";
 import { PLAN_COMMANDS } from "./commands-plan.ts";
+import { LINE_UP_COMMANDS } from "./commands-line-up.ts";
 import { PLAN_LAYERS_COMMANDS } from "./commands-plan-layers.ts";
 import { SHAPE_COMMANDS } from "./commands-shape.ts";
 import { BREAK_LINE_COMMANDS } from "./commands-breakline.ts";
@@ -52,6 +53,7 @@ import { settlePatchingRooms } from "./patching-rooms.ts";
 export const COMMANDS: readonly Command[] = [
   ...JOB_COMMANDS,
   ...PLAN_COMMANDS,
+  ...LINE_UP_COMMANDS,
   // The floor plan's own CAD layers off on a Page (PLANLAYERS).
   ...PLAN_LAYERS_COMMANDS,
   // Shapes' Fill and outline, as the Style panel sets them (docs/research/hatch-and-color.md).

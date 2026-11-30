@@ -1,3 +1,4 @@
+import type { PlanLineUp } from "./plan-line-up.ts";
 import type { SheetLayerState } from "./layers.ts";
 import type { LayerIsolation } from "./layer-isolate.ts";
 import type { Marker, NotesFrame } from "./notes.ts";
@@ -127,6 +128,11 @@ export type Sheet = {
    * Schedule marks its lengths approximate, as an AutoCAD set marks an NTS view (coordinator, 2026-11-10).
    */
   readonly notToScale?: true;
+  /**
+   * How this plan lines up with another plan of its building, pinned by the designer: a spot here and the same spot
+   * there, each plan at its own scale (plan-line-up.ts, `sheet line-up`). Absent: plans line up only when they stack.
+   */
+  readonly lineUp?: PlanLineUp;
   /**
    * The picture under this plan Sheet is an elevation or a photo of a building front, not a floor plan (Harrington
    * Park, hub job 54: the survey's street photo). A cone has no meaning on it, so none is drawn and job check asks

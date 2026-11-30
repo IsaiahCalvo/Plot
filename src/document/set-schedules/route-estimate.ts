@@ -1,5 +1,6 @@
 import { closetSlackOf, DEFAULT_FLOOR_TO_FLOOR_FT, floorToFloorOf } from "../cable-allowances.ts";
 import { floorsApart } from "../floor-label.ts";
+import { pinnedMap } from "../plan-line-up.ts";
 import { hasFloorAreas, sheetAtSpot } from "../floor-areas.ts";
 import { closetPlanOf } from "../closets.ts";
 import { deviceField, type Device } from "../device.ts";
@@ -191,11 +192,21 @@ export function backboneFeetKnown(host: Host, from: Closet, to: Closet): number 
   return closetLegFeet(host, from, to, true);
 }
 
-function closetLegFeet(host: Host, from: Closet, to: Closet, known: boolean): number | null {
+/** The length typed on a backbone between the two closets, either way round, or null. */
+export function typedBackboneFeet(host: Host, from: Pick<Closet, "id">, to: Pick<Closet, "id">): number | null {
+  const typed = closetPlanOf(host as never).backbones.find((item) => item.lengthFt && ((item.fromClosetId === from.id && item.toClosetId === to.id) || (item.fromClosetId === to.id && item.toClosetId === from.id)));
+  return typed?.lengthFt ?? null;
+}
+
+/**
+ * `known`: false takes any length (typed, measured, or the rise alone); true leaves out the rise-alone guess; "measured"
+ * leaves out a typed length too, so the fiber chain can tell a leg it measured from one he typed (KAL-612 fixes 102).
+ */
+function closetLegFeet(host: Host, from: Closet, to: Closet, known: boolean | "measured"): number | null {
   if (from.id === to.id) return 0;
   // The length he typed on the backbone between them wins: he measured it (bughunt 17).
-  const typed = closetPlanOf(host as never).backbones.find((item) => item.lengthFt && ((item.fromClosetId === from.id && item.toClosetId === to.id) || (item.fromClosetId === to.id && item.toClosetId === from.id)));
-  if (typed?.lengthFt) return typed.lengthFt;
+  const typed = known === "measured" ? undefined : typedBackboneFeet(host, from, to);
+  if (typed) return typed;
   const drawn = backboneRoute(host, from, to);
   if (drawn) return drawn.feet;
   for (const section of host.sections) {
@@ -207,10 +218,33 @@ function closetLegFeet(host: Host, from: Closet, to: Closet, known: boolean): nu
     }
   }
   const sameBuilding = (from.building ?? "").trim().toLowerCase() === (to.building ?? "").trim().toLowerCase();
+  // Plans he lined up with `sheet line-up`, each at its own scale: across, plus the rise when the floors differ.
+  const pinned = sameBuilding ? pinnedFeet(host, from, to) : null;
+  if (pinned !== null) return pinned + (from.buildingFloor === to.buildingFloor ? 0 : floorsApart(from.buildingFloor, to.buildingFloor, jobFloors(host)) * FLOOR_TO_FLOOR_FT);
   if (!sameBuilding || from.buildingFloor === to.buildingFloor) return null;
   const across = stackedFeet(host, from, to);
   if (across === null && known) return null;
   return (across ?? 0) + floorsApart(from.buildingFloor, to.buildingFloor, jobFloors(host)) * floorToFloorOf(host);
+}
+
+/**
+ * The run across, real feet, between two closets on plans he lined up (`Sheet.lineUp`, KAL-612 fixes 102): the from
+ * closet's spot carried onto the to closet's plan, each plan at its own scale. Null when no pin joins their plans.
+ */
+function pinnedFeet(host: Host, from: Closet, to: Closet): number | null {
+  const sheets = host.sections.flatMap((section) => section.sheets);
+  if (!sheets.some((sheet) => sheet.lineUp)) return null;
+  for (const one of sheets) {
+    const a = planScaleOf(one) ? closetPointOn(host, from, one, true) : null;
+    if (!a) continue;
+    for (const other of sheets) {
+      const scale = planScaleOf(other);
+      const map = scale ? pinnedMap(sheets, one, other, pageMap) : null;
+      const b = map ? closetPointOn(host, to, other, true) : null;
+      if (map && b && scale) return square(map(a), b, other) / scale / 12;
+    }
+  }
+  return null;
 }
 
 /** How close, in real feet, a drawn route's end must come to a closet's spot to start or end there. */
@@ -308,7 +342,7 @@ const total = (host: Host, feet: number, ends = SLACK_FT): number => roundCableF
  * One cable on a backbone: the length typed on it, else the leg Plot measures between its closets (as a door
  * cable riding it counts that leg) with slack, rounded the job's way. Null when nothing measures it (bughunt 36).
  */
-export function backboneCableFeet(host: Host, line: { readonly fromClosetId: string; readonly toClosetId: string; readonly lengthFt?: number; readonly existing?: true }, fiber = false, known = false): number | null {
+export function backboneCableFeet(host: Host, line: { readonly fromClosetId: string; readonly toClosetId: string; readonly lengthFt?: number; readonly existing?: true }, fiber = false, known: boolean | "measured" = false): number | null {
   if (line.lengthFt !== undefined) return line.lengthFt;
   const closets = closetsOf(host);
   const from = closets.find((closet) => closet.id === line.fromClosetId);
@@ -492,6 +526,14 @@ function legOnClosetFloor(host: Host, sheet: Sheet, riser: Point, end: Closet): 
     const otherScale = planScaleOf(other);
     if (map && spot && otherScale) return square(map(riser), spot, other) / otherScale / 12;
   }
+  // Plans he lined up with `sheet line-up`, each at its own scale (KAL-612 fixes 102).
+  const sheets = host.sections.flatMap((section) => section.sheets);
+  for (const other of others) {
+    const map = pinnedMap(sheets, sheet, other, pageMap);
+    const spot = map ? closetPointOn(host, end, other) : null;
+    const otherScale = planScaleOf(other);
+    if (map && spot && otherScale) return square(map(riser), spot, other) / otherScale / 12;
+  }
   return 0;
 }
 
@@ -530,7 +572,7 @@ function viaStack(host: Host, sheet: Sheet, scale: number, at: Point, landing: C
     const otherScale = planScaleOf(other);
     // Two plans of one floor (a store and its warehouse) are side by side, not stacked.
     if (other.id === sheet.id || !theirs || !otherScale || other.buildingFloor !== landing.buildingFloor || other.buildingFloor === sheet.buildingFloor) continue;
-    const map = stackMap(sheet, other);
+    const map = stackMap(sheet, other) ?? pinnedMap(host.sections.flatMap((section) => section.sheets), other, sheet, pageMap);
     const found = map ? closetPointOn(host, landing, other) : null;
     if (!map || !found) continue;
     const spot = map(found);

@@ -177,6 +177,8 @@ const ALL = [
   "setDeskStations",
   // The job's cable allowances: slack per end, ceiling drop, floor height, waste (KAL-856): plot schedule allowances.
   "setCableAllowance",
+  // How two floor plans of one building line up, a spot on each, each at its own scale (KAL-612 fixes 102): plot sheet line-up.
+  "setSheetLineUp",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.
