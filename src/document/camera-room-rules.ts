@@ -1,7 +1,8 @@
 import type { Device } from "./device.ts";
 import { isWork } from "./device-status.ts";
 import { insideRing, type CameraSpot } from "./camera-area.ts";
-import { mustSeeKind, NEAR_FT, placeWords } from "./camera-must-see.ts";
+import { mustSeeKind, namesNumber, NEAR_FT, placeWords, roomNumberOf, type FloorCameras } from "./camera-must-see.ts";
+import { distinctRuns, type MeasuredCorridor } from "./corridor-walk.ts";
 import type { PlanWord } from "./plan-places.ts";
 import { namedAreas } from "./sheet-named-areas.ts";
 import { paperInPerFt } from "./range-resolve.ts";
@@ -290,7 +291,8 @@ export type RoomShort = {
   readonly name: string;
   readonly kind: RoomKind;
   readonly at: ConePoint;
-  readonly from: "area" | "plan";
+  /** An outlined room or area, the plan's words, or a corridor the plan names measured off its lines (corridor-walk.ts). */
+  readonly from: "area" | "plan" | "lines";
   readonly size?: RoomSize;
   readonly takes?: number;
   /** Cameras in it now: for a parking deck, its 360 cameras. */
@@ -320,8 +322,11 @@ export const sizedKind = (kind: RoomKind): boolean => SIZED.has(kind);
 /** A deck's domes that stand on open deck, away from its stairs, ramps, elevators and ways in. */
 export type DeckDomes = { readonly deck: string; readonly tags: readonly string[] };
 
-/** The job round the Sheet: its other Sheets, for a room named on two Sheets or seen from the floor above. */
-export type RoomJob = { readonly sheets: readonly Sheet[] };
+/**
+ * The job round the Sheet: its other Sheets, for a room named on two Sheets or seen from the floor above; the cameras of
+ * the floor's other Sheets (camera-must-see.ts FloorCameras); and the corridors the plan names, measured off its lines.
+ */
+export type RoomJob = { readonly sheets: readonly Sheet[]; readonly floor?: FloorCameras; readonly corridors?: readonly MeasuredCorridor[] };
 
 /**
  * A view counts for a room's name only from a camera that could stand in the room, when the plan has no traced Walls to
@@ -331,6 +336,25 @@ export type RoomJob = { readonly sheets: readonly Sheet[] };
  * Studios and rack rooms are big rooms whose cameras hang inside and aim across them, so any view counts.
  */
 const VIEW_REACH_FT: Record<RoomKind, number> = { corridor: CORRIDOR_FT_EACH, studio: Infinity, "rack room": Infinity, lockers: 0, "parking deck": Infinity, servery: Infinity, store: 0, "coffee bar": 0 };
+
+/**
+ * The corridors measured off the plan's lines (corridor-walk.ts), each with its own stretch's size and the cameras along
+ * it: within half its width and a foot of its line, each camera once. One whose line an earlier name's run already walked
+ * has no size: it is that corridor (blind test 7 job 01 prints CORRIDOR at up to five spots round one Galaxy core).
+ */
+function corridorRows(corridors: readonly MeasuredCorridor[], placed: readonly PlacedCamera[], perFt: number | null, edge: number): { at: ConePoint; size?: RoomSize; cameras: Device[] }[] {
+  if (!perFt || corridors.length === 0) return [];
+  const own = distinctRuns(corridors.map((one) => one.run), perFt);
+  const counted = new Set<string>();
+  return corridors.map((one, i) => {
+    const part = own[i];
+    if (!part) return { at: one.at, cameras: [] };
+    const reach = (one.run.widthFt / 2) * perFt + edge;
+    const cameras = placed.filter((cam) => !counted.has(cam.device.id) && part.points.some((p) => Math.hypot(p.xIn - cam.p.xIn, p.yIn - cam.p.yIn) <= reach)).map((cam) => cam.device);
+    for (const device of cameras) counted.add(device.id);
+    return { at: one.at, size: { sqFt: Math.round(part.lengthFt * one.run.widthFt), longFt: part.lengthFt }, cameras };
+  });
+}
 
 /** Words a dome's Location or a plan word near it may carry that put it at a deck's stair, ramp, elevator or way in. */
 const DECK_SPOT = /\b(?:booth|gate|door|office|kiosk|cashier|pay|entry|exit|entrance|vestibule|lobby|stair|ramp|elev)/i;
@@ -352,7 +376,7 @@ export function roomsShort(sheet: Sheet, cameras: readonly Device[], spots: read
   const placed = here.flatMap((device) => (device.placement.kind === "placed" ? [{ device, p: { xIn: device.placement.xIn, yIn: device.placement.yIn } }] : []));
   const perFt = paperInPerFt(sheet);
   const edge = perFt ? EDGE_FT * perFt : 0;
-  const shown = perFt ? wordsShownOn(sheet, words, placed.map((one) => one.p)) : [];
+  const shown = perFt ? wordsShownOn(sheet, words, placed.filter((one) => !job.floor?.visiting?.has(one.device.id)).map((one) => one.p)) : [];
   const middle = (word: PlanWord): ConePoint => ({ xIn: Math.round(((word.x0 + word.x1) / 2) * 100) / 100, yIn: Math.round(((word.y0 + word.y1) / 2) * 100) / 100 });
   const spotWords = shown.filter((word) => DECK_SPOT.test(word.text) || mustSeeKind(word.text));
   const extraDomes: DeckDomes[] = [];
@@ -386,10 +410,12 @@ export function roomsShort(sheet: Sheet, cameras: readonly Device[], spots: read
     return far <= reach && spot.cone.some((ring) => insideRing(p, ring));
   });
   const locations = here.map((device) => ` ${placeWords(device.fields?.location ?? "")} `);
+  const floorLocations = (job.floor?.locations ?? []).map((one) => ` ${placeWords(one)} `);
+  const measured = corridorRows(job.corridors ?? [], placed, perFt, edge);
   const outlined = named.filter((area) => area.kind);
   const sameFloor = job.sheets.filter((one) => one.id !== sheet.id && one.buildingFloor === sheet.buildingFloor && (one.building ?? "") === (sheet.building ?? ""));
   const elsewhere = sameFloor.flatMap((one) => namedAreas(one).map((area) => area.name));
-  const found = stackedRoomWords(shown, garage).flatMap((word) => {
+  const found = stackedRoomWords(shown, garage).flatMap((word): { room: RoomShort; key: string | null; covered: boolean }[] => {
     const name = word.text.replace(/\s+/g, " ").replace(/[\s\-–:]+$/, "").trim();
     const kind = roomKind(name, garage);
     if (!kind || !(word.x1 > word.x0)) return [];
@@ -399,10 +425,24 @@ export function roomsShort(sheet: Sheet, cameras: readonly Device[], spots: read
     const one = namesOneRoom(name);
     // A room outlined only on the Sheet past the match line is that Sheet's; a room of another floor is counted there.
     if (one && (elsewhere.some((other) => sameRoom(name, other)) || otherFloorsRoom(name, sheet, job.sheets))) return [];
+    // A corridor measured off the plan's lines is counted by its length (corridorRows); one whose line another corridor's
+    // name already measured is that corridor.
+    const lines = kind === "corridor" ? measured.find((one) => Math.hypot(one.at.xIn - at.xIn, one.at.yIn - at.yIn) < 0.02) : undefined;
+    const number = roomNumberOf(word, shown);
+    if (lines) {
+      if (!lines.size) return [];
+      // Its cameras: those along its line, and those on the floor whose Location names its number, each once.
+      const named = number ? [...floorLocations, ...locations].filter((loc) => namesNumber(loc, number)).length : 0;
+      const along = lines.cameras.filter((device) => namesNumber(` ${placeWords(device.fields?.location ?? "")} `, number)).length;
+      const now = lines.cameras.length + named - along;
+      const takes = roomTakes(kind, lines.size);
+      return [{ room: { name, kind, at, from: "lines" as const, size: lines.size, takes, now }, key: null, covered: now >= takes }];
+    }
     const near = kind === "corridor" ? CORRIDOR_NEAR_FT : NEAR_FT;
     const key = placeWords(name);
     // A camera past a traced Wall is the next room's, however near (fixes 110: job 02's corridor camera 9.3 ft from LOCKERS).
-    const covered = seen(at, kind) || placed.some((cam) => Math.hypot(cam.p.xIn - at.xIn, cam.p.yIn - at.yIn) / perFt <= near && !wallBetween(cam.p, at, wallLines)) || (one && locations.some((loc) => loc.includes(` ${key} `)));
+    // A camera whose Location names the room number printed under the name counts, on any Sheet of the floor (fixes 118).
+    const covered = seen(at, kind) || placed.some((cam) => Math.hypot(cam.p.xIn - at.xIn, cam.p.yIn - at.yIn) / perFt <= near && !wallBetween(cam.p, at, wallLines)) || (one && [...locations, ...floorLocations].some((loc) => loc.includes(` ${key} `))) || [...locations, ...floorLocations].some((loc) => namesNumber(loc, number));
     // A coffee bar takes 2 along its counter: one camera near its name is not all it takes.
     const nearCount = kind === "coffee bar" ? placed.filter((cam) => Math.hypot(cam.p.xIn - at.xIn, cam.p.yIn - at.yIn) / perFt <= near && !wallBetween(cam.p, at, wallLines)).length : 0;
     const fewer = covered && kind === "coffee bar" && nearCount < COFFEE_BAR_EACH ? { takes: COFFEE_BAR_EACH, now: nearCount } : null;
@@ -417,7 +457,7 @@ export function roomsShort(sheet: Sheet, cameras: readonly Device[], spots: read
   });
   const unmeasured = new Map<string, { name: string; kind: RoomKind; count: number }>();
   for (const one of found) {
-    if (!one.covered || !SIZED.has(one.room.kind)) continue;
+    if (!one.covered || !SIZED.has(one.room.kind) || one.room.from === "lines") continue;
     const id = one.key ?? one.room.name.toUpperCase();
     const was = unmeasured.get(id);
     if (was) { if (!one.key) was.count += 1; } else unmeasured.set(id, { name: one.room.name, kind: one.room.kind, count: 1 });
