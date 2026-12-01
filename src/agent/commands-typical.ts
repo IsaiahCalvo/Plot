@@ -438,7 +438,15 @@ export const TYPICAL_COMMANDS: Command[] = [
           // --again: a second job Typical from one library code, as two camera kinds on one mount (CM5 and CM7 on Q23's
           // corner mount, blind test set 7 job 03 gap 13), each to be edited apart.
           if (have && !bool(args, "again")) throw new Error(`This job has library Typical ${typicalCode(source)} already, as ${typicalCode(have)}. Edit ${typicalCode(have)} instead. For a second copy to edit apart, add --again.`);
-          return [{ type: "copyLibraryTypical", typical: source, cableTypes: library.cableTypes }];
+          // Words typed beside --from-library (--subtitle, --title, --ingress, --note, --patch) go on the copy in the same
+          // undo step. They were dropped with no word: St. Joseph HS's R46 kept the library heading, and a typical edit was
+          // needed after (blind test set 7 job 04 round 2, bug 2).
+          const id = `typical-${crypto.randomUUID()}`;
+          const patch = patchFrom(args, doc);
+          return [
+            { type: "copyLibraryTypical", typical: source, cableTypes: library.cableTypes, id } as PlotAction,
+            ...(Object.keys(patch).length ? [{ type: "editTypical", typicalId: id, patch } as PlotAction] : []),
+          ];
         });
       }
       const kind = need(args, "kind", `one of ${TYPICAL_KINDS.join(", ")}`);
@@ -507,10 +515,22 @@ export const TYPICAL_COMMANDS: Command[] = [
         const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((line, at) => line.trim() === (b[at] ?? "").trim());
         // A Typical saved before the split holds the operation lines among its notes: read past them.
         const own = operationFromNotes(typical.notes).notes;
-        const edited = own.length > 0 && !same(own, was) && !same(own, fromFile);
+        // The library's own "Cable Label: xx-Floor Number, ..." line is on the Typical, never in its wiring file, so
+        // it is not an edit: A51 and E1 said "keeps its own notes: they were edited" when nothing had edited them
+        // (blind test set 7 job 04 round 2, bug 3). It stays where it was when the file's notes come in.
+        const isLabel = (line: string): boolean => /^Cable Label:/i.test(line.trim());
+        const bare = (lines: readonly string[]): string[] => lines.filter((line) => !isLabel(line));
+        const label = own.filter(isLabel);
+        // A library copy whose notes still read as the library's own is not edited either (E1 keeps two of its wiring's
+        // notes, worded as the library has them).
+        const source = typical.library ? shownLibrary(ctx.root).typicals.find((one) => libraryIdOf(one) === libraryIdOf(typical)) : undefined;
+        const asLibrary = !!source && same(bare(own), bare(operationFromNotes(source.notes).notes));
+        const edited = bare(own).length > 0 && !asLibrary && !same(bare(own), bare(was)) && !same(bare(own), bare(fromFile));
         const keep = edited && !flag(args, "file-notes");
         if (keep && fromFile.length) note = `${typicalCode(typical)} keeps its own notes: they were edited on the Typical. Pass --file-notes to take the wiring file's notes.`;
-        const notes = (fromFile.length || own.length !== typical.notes.length) && !keep ? { notes: fromFile.length ? [...fromFile] : own } : {};
+        const labelFirst = own.length > 0 && isLabel(own[0]!);
+        const withLabel = (lines: readonly string[]): string[] => (label.length && !lines.some(isLabel) ? (labelFirst ? [...label, ...lines] : [...lines, ...label]) : [...lines]);
+        const notes = (fromFile.length || own.length !== typical.notes.length) && !keep ? { notes: fromFile.length ? withLabel(fromFile) : own } : {};
         // An operation line the file changed since the last wiring is the newer word; one he typed on the Typical
         // since (it differs from the old file's and the file left it alone) stays.
         const lines: Partial<Record<"ingress" | "egress" | "fireAlarm", string>> = {};
