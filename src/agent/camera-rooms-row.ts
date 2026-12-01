@@ -5,6 +5,7 @@ import { planWalls } from "../document/view-cone-resolve.ts";
 import type { FloorVisitors } from "../document/camera-floor-visitors.ts";
 import { corridorCrossings, type MeasuredCorridor } from "../document/corridor-walk.ts";
 import { CAMERAS } from "../document/typical-gen/camera-catalog.ts";
+import { indoorDome, indoorScorer } from "../document/camera-indoor-pick.ts";
 import { lensForModel } from "../document/typical-gen/camera-lens.ts";
 import { namedAreas } from "../document/sheet-named-areas.ts";
 import type { PlanWord } from "../document/plan-places.ts";
@@ -32,9 +33,11 @@ export const allRoundSpot = (spot: Pick<Spots[number], "angleDeg" | "heads">): b
  * multisensor comes before a fisheye: the garage design the deck rule follows hangs four-head WV-S8544LGs over its aisles
  * (blind test 6 job 01, SE-110 to SE-114), where a fisheye's picture thins out toward the edge of its circle.
  */
-function cameraNames(host: Host): { dome: string; disc: string } {
+function cameraNames(host: Host, garage = false): { dome: string; disc: string } {
   const kinds = cameraKinds(host as never, "observe", null);
-  const dome = kinds.find((one) => one.sweepDeg < 300 && one.onJob)?.product ?? "dome";
+  // Indoors, the dome the job hangs inside (camera-indoor-pick.ts, fixes 122); a garage keeps the job's first dome.
+  const inside = garage ? null : indoorDome(host, kinds.filter((one) => one.sweepDeg < 300 && one.onJob).map((one) => one.product));
+  const dome = inside ?? kinds.find((one) => one.sweepDeg < 300 && one.onJob)?.product ?? "dome";
   const onJob = kinds.filter((one) => one.sweepDeg >= 300 && one.onJob);
   const heads = (one: (typeof onJob)[number]) => modelView(one.product, one.heightFt)?.heads ?? 1;
   const multi = onJob.filter((one) => heads(one) > 1).sort((a, b) => heads(b) - heads(a))[0];
@@ -61,7 +64,9 @@ export function multiSensorFor(host: Host, heads: number): string | null {
   const maker = onJob[0]!.product.trim().split(/\s+/)[0]!;
   const fromCatalog = Object.values(CAMERAS).filter((one) => one.maker === maker).map((one) => `${one.maker} ${one.model}`);
   const pool = [...onJob.map((one) => one.product), ...fromCatalog].filter((product, i, all) => all.indexOf(product) === i && headsOf(product) >= heads);
-  return pool.sort((a, b) => headsOf(a) - headsOf(b))[0] ?? null;
+  // Of as many heads, the one that hangs inside most surely: the school bid's ceiling CM3 and CM5, not its wall CM4 and CM6 (fixes 122).
+  const score = indoorScorer(host);
+  return pool.sort((a, b) => headsOf(a) - headsOf(b) || score(a) - score(b))[0] ?? null;
 }
 
 const cameraFor = (kind: RoomKind, names: { dome: string; disc: string }): string => (kind === "parking deck" ? names.disc : names.dome);
@@ -108,7 +113,7 @@ export function roomsRow(host: Host, sheet: Sheet, ownSpots: Spots, words: reado
   const spots = [...ownSpots, ...(floor.visitors?.spots ?? [])];
   const round = new Set(spots.filter(allRoundSpot).map((spot) => spot.device.id));
   const { short, unmeasured, extraDomes, measured } = roomsShort(sheet, cameras, spots, paperInPerFt(sheet) ? words : [], garage, (device) => round.has(device.id), { sheets: allSheets(host as never), ...(floor.visitors ? { floor: floor.visitors.floor } : {}), ...(floor.corridors ? { corridors: floor.corridors } : {}) });
-  const names = cameraNames(host);
+  const names = cameraNames(host, garage);
   const number = drawingNumber(sheet.id);
   const deckOutlined = namedAreas(sheet).some((area) => roomKind(area.name, garage) === "parking deck");
   const outline = (name: string) => `plot camera room "${job}" ${number} --name "${name}" --area "x,y x,y"`;
@@ -236,7 +241,7 @@ export function areaRoomRow(host: Host, sheet: Sheet, ring: readonly ConePoint[]
   const placed = host.devices.flatMap((device) => (isCamera(host as never, device) && isWork(device) && device.placement.kind === "placed" && device.placement.sheetId === sheet.id ? [{ device, p: { xIn: device.placement.xIn, yIn: device.placement.yIn } }] : []));
   const inside = roomCameras(placed, { name: name ?? "", ring }, kind, edge, planWalls(sheet)).map((one) => one.device);
   const has = kind === "parking deck" ? inside.filter((device) => round.has(device.id)).length : inside.length;
-  const camera = cameraFor(kind, cameraNames(host));
+  const camera = cameraFor(kind, cameraNames(host, garage));
   const rule = RULE_WORDS[kind];
   const ask = has >= takes ? `It has ${has}.` : `It has ${has}: add ${plural(takes - has, camera)}.`;
   return { kind, takes, has, camera, hint: `${rule.charAt(0).toUpperCase()}${rule.slice(1)}, so this one takes ${takes}. ${ask} A hint only.` };

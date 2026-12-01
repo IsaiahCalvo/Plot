@@ -2090,3 +2090,18 @@ Measured by reading each real design's camera tags onto the corridors Plot walks
 | A corridor inside a suite, past its card reader doors | Job 01 level 9: Schneider hangs no camera on the 92 ft corridor at the match line (09P23) or the 66 ft one along the east wellness rooms (4.8 ft wide), each past or between the doors CR-9-06 and CR-9-08 lead to, while the core corridors get 3 each. Blind test 6 job 03 (Schneider's lower office floors) hangs domes down every corridor round its cores | Counted as any corridor; the designer leaves it out. Once lined up, the 09P23 corridor asks 2 where Schneider hangs none |
 | Narrow corridors | Job 01: the four named corridors under 5 ft wide (66, 58, 25 and 15 ft) carry no camera; job 04's 63 ft one at 5.4 ft has a fisheye at its vestibule | No width rule: one job, and a width read off the lines can be a foot out |
 | Fixes 118's level 9 count | Fixes 118 read 4 domes in each of level 9's corridors; reading the tags onto the plan gives 3 down each of 4 core corridors (12) and 2 in the elevator lobbies, 16 in all as task-full.md says | 12, as above |
+
+### KAL-612 fixes 122 (blind test set 7, round 3: which camera a coverage hint offers)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| The camera named for an indoor place | **The job's camera that hangs inside: one the job hangs inside, else one a job Typical hangs inside, else one Plot's library hangs on a ceiling. A model the job hangs outside counts last. A garage's Sheet keeps the job's first dome.** | St. Joseph bid set T401 camera legend (interior cameras on the ceiling, exterior at 144 in. AFF on the wall); T101 puts CM5 (9.0C-H5A-3MH) and CM3 at corridor crossings, CM1 domes indoors. Job 03 round 3 gaps 1 and 2, job 04 round 3 |
+| CM4 indoors | **R48: the 10 MP dual head on the ceiling, as R40 hangs the 6 MP** | Avigilon H5DH data sheet: one housing and one direct surface mount for both models |
+| Axis M3085-V | **N55: surface on the ceiling, on Columbia's N2 as N54 hangs the M3045-V; 102° by 55°, 1920 x 1080, PoE Class 2** | Job 01 (Galaxy levels 9 to 11) camera schedule SEC-N01 to N03: ten M3085-V, Indoor, Ceiling, detail N2, over the servery counters and coffee bar. Axis data sheet T10180059 (M32.2) |
+
+### Owner's calls (fixes 122)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A fisheye or a dome at a stair or vestibule | The St. Joseph bid set (pages 16 to 28) hangs 30 CM9 fisheyes: about 11 in vestibules and foyers, about 7 at stairs, the rest in small rooms (nurse, media center), two gyms, a cafeteria and passages. The same pages hang CM1 domes in about 8 vestibules and at many stairs. Schneider's Galaxy floors (job 01, blind test 6 job 03) hang domes at stairs | The dome stays the camera named; a job that hangs a fisheye inside, or holds one on an indoor Typical, also gets `or` with that fisheye at each stair and way in |
+| A fisheye in gyms, cafeterias and open rooms | The bid set hangs a few there; Plot has no room rule for a gym or cafeteria yet | No hint there yet |

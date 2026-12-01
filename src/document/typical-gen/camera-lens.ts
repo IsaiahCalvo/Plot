@@ -46,6 +46,8 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "Axis M3045-V": fixed(106, 1920),
   "Axis M3065-V": fixed(102, 1920),
   "Axis M3075-V": fixed(102, 1920),
+  // M3085-V: 3.1 mm, 102° by 55°, 1920 x 1080 (Axis datasheet T10180059 M32.2, read 2026-12-01).
+  "Axis M3085-V": fixed(102, 1920),
   "Axis M3068-P": fisheye(185, 2880),
   "Axis P3807-PVE": panorama(180, 4320, 4),
   "Axis P3827-PVE": panorama(180, 3712, 4),
