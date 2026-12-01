@@ -1,7 +1,7 @@
 import { lockSplitHint } from "../document/lock-others.ts";
 import { JOB_LOCKS_COMMAND } from "./job-locks.ts";
 import { JOB_FURNISH_COMMAND } from "./job-furnish.ts";
-import { ownersPatchPanelHint } from "../document/owners-patch-panel-hint.ts";
+import { ownersPatchPanelHint, panelsToOwnerHint } from "../document/owners-patch-panel-hint.ts";
 import path from "node:path";
 import { gatewayClosetHint } from "../document/gateway-closet-hint.ts";
 import { lockFamilyHint } from "../document/wireless-lock-family.ts";
@@ -274,6 +274,8 @@ export const JOB_COMMANDS: Command[] = [
       const networkCable = networkCableHint(settled as never, jobArg(args));
       // Patch panels bought in closets on the owner's network, where the owner may have them (blind test 6 job 04): a hint.
       const ownersPanels = ownersPatchPanelHint(settled as never, jobArg(args));
+      // Patch panels Plot gave to the owner because the owner furnishes most Devices (blind test set 7 job 03): a hint.
+      const panelsToOwner = panelsToOwnerHint(settled as never, jobArg(args));
       const multisensor = multisensorHint(settled as never);
       const pagingRooms = await pagingRoomsHint(settled);
       const hornCoverage = hornCoverageHint(settled);
@@ -334,6 +336,7 @@ export const JOB_COMMANDS: Command[] = [
         ...(siteCable ? { siteCable: { ok: true, hint: siteCable } } : {}),
         ...(networkCable ? { networkCable: { ok: true, codes: networkCable.codes, runs: networkCable.runs, hint: networkCable.hint } } : {}),
         ...(ownersPanels ? { ownersPatchPanels: { ok: true, closets: ownersPanels.closets, patchPanels: ownersPanels.patchPanels, hint: ownersPanels.hint } } : {}),
+        ...(panelsToOwner ? { panelsToOwner: { ok: true, closets: panelsToOwner.closets, patchPanels: panelsToOwner.patchPanels, hint: panelsToOwner.hint } } : {}),
         // An outdoor enclosure's UPS stands indoors: which building, nothing said (Red Bank, set 5 job 01 round 3). A hint.
         ...(enclosureUps.length ? { enclosureUps: { ok: true, hints: enclosureUps } } : {}),
         // Three or more single cameras on one pole, where one four-sensor camera may do: a hint (Carteret, EDC's CH63-E a pole).

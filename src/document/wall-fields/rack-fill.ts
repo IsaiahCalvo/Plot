@@ -296,9 +296,16 @@ export function unnamedOwners(eq: Equipment, existing = true): Equipment {
   return { ...rest, ...words, maker: "", partNumber: "" };
 }
 
-/** Whether he changed the rack itself: any edit but a box he added on the wall (one with no rack units). */
+/**
+ * Whether he changed the rack itself: any edit but a box he added on the wall (one with no rack units), or a box he only
+ * handed to the owner (`gear set ... --by others`, nothing else changed). Handing the recorder to the owner in the owner's
+ * existing closet turned the rack, switch, PDU and UPS into Plot's sized models "(by others)" (SRW18USDP, JL675A,
+ * AP9562, SMX2000LVUS), where the same school district's other ten existing closets read "Owner's existing ..., field
+ * verify" (blind test set 7, job 03 round 2 bug 3: TC-B at E.P. Clarke and TC-A at Lincoln, NVR-2 and NVR-3 by others).
+ */
 function rackEdited(edits: ReadonlyMap<string, SlotEdit> | undefined): boolean {
   if (!edits || edits.size === 0) return false;
   const onWall = new Set(addedBoxes(edits).filter(({ eq }) => eq.units === undefined).map(({ slot }) => slot));
-  return [...edits.keys()].some((slot) => !onWall.has(slot));
+  const handedOver = (edit: SlotEdit): boolean => edit.byOthers === true && Object.keys(edit).every((prop) => prop === "byOthers");
+  return [...edits].some(([slot, edit]) => !onWall.has(slot) && !handedOver(edit));
 }
