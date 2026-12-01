@@ -1934,3 +1934,21 @@ Checked, no change:
 | Closet wire trough | Yonkers SE-300 notes 3 and 4 say to furnish a 6 x 6 x 48 in. and a 4 x 4 x 60 in. trough with screw covers (NEMA 1); Plot draws the trough on the wall layout and does not buy it | Not bought; add it with `bom add` until the owner rules |
 | The iSTAR lock supply | Yonkers hangs the SPS-9900/UIB lock supply; Plot hangs its Altronix lock supply | Altronix, Plot's default lock supply |
 | UPS | Yonkers puts the UPS in the electrical contractor's rack, not EDC's | No UPS bought for it |
+
+## KAL-612 fixes 112 (blind test set 7, round 1: owner furnished and by others)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| An owner-furnished Device with no Typical (a master station placed as a desk station) | **Changed: listed "(owner furnished, install only)", not bought** | Job 02 gap 6: DS-1-01 status owner still printed "Aiphone IX-MV7-W, 1" as a purchase |
+| Who furnishes the devices on the whole job | **Added: `job furnish <job> owner`.** Every New Device turns owner furnished, now and when placed later. Each one's Typical parts are the owner's, except boxes, conduit, wire and door hardware; an owner panel's boards, supplies and batteries are by others; a Typical's junction box by others is bought | Yonkers spec 28 00 00, 1.01 b: the owner furnishes "cameras, card readers, controllers, goosenecks, power supplies, door contacts, motion detectors and others"; 1.01 b.1: the contractor furnishes "all wire, conduit, supporting devices, boxes, connections, stub ups and rough in". Job 02's commands took 10 `gear set --by others` and 10 `typical edit --patch` lines to get there |
+| One Device marked owner, with no job setting | Unchanged: the owner hands over that unit and its own maker's accessories; the contractor buys its other parts and a new lock supply beside an owner's panel | Paramus gap 4 (the camera's mounts), Clifton hub job 124 gap 3, South River hub job 116 gap 2. Yonkers is a different scope (install only), so it is a job setting, not a change to this rule |
+| The owner's network gear in a new closet whose panels are by others | **Changed: "Owner's PoE switch", "Owner's rack PDU", "Owner's UPS", and the BOM's "the owner's PoE switch".** An existing closet (wall or rack marked existing) keeps "Owner's existing ..., field verify" | Job 01: six new telecom rooms on levels 9 to 11, "switches by others" (Schneider SE-014 Package 4, p.4 Note 1). `closet wall all --patch-panels others` wrote "PP (By Others)", which made Plot draw the owner's existing rack |
+| Patch panels in a closet on the owner's network | **Changed: none bought when more than half the closet's new data drops serve owner-furnished Devices.** `--patch-panels edc` buys them again; the contractor's own Devices still buy them | On: set 1 Bellmawr, EDC's Verkada cameras on its own panels beside "PoE Switch (By Others)" (replay unchanged). Off: job 04 St. Joseph HS, owner procures most cameras (general note 4) and T405 (p.33) terminates on "existing patch panel by owner"; job 02 Yonkers, the contractor punches down to "the patch panel designated" (1.01 b.1) |
+
+### Owner's calls (fixes 112)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| How many owner-furnished drops make the closet the owner's panels | Job 04 is about 95% owner cameras (its contractor-bought note 5 cameras land on the same owner panels); Bellmawr has none; no job shows a half-and-half closet | More than half the closet's new data drops |
+| An owner-furnished row's words | Plot's Typical rows say "(owner furnished, EDC installs)"; words the app shows never name a customer | New rows say "(owner furnished, install only)"; the old Typical rows are left as tests pin them |
+| A camera mount from another maker on an install-only job | Yonkers says the contractor furnishes "supporting devices"; Paramus had EDC buy the mounts of an owner's camera | The owner's, with the camera (as its own maker's are); only boxes, conduit and wire stay bought |

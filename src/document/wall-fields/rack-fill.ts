@@ -152,7 +152,11 @@ export function rackFor(input: RackInput): RackOut | null {
   // UPS and a PDU by model, all nobody gave, where the same school's other closet, with four, read "Existing Rack (by
   // others)" (blind test set 4, job 04 round 3 bug 4). His rack pick (a size, or a box he changed) still wins.
   const ownersCloset = others && (input.closet.setting.wall === "existing" || input.ownersRack === true) && (input.choice ?? "auto") === "auto" && !rackEdited(input.edits);
-  const owners = (eq: Equipment, key: string): Equipment => (others && (input.choice === "existing" || ownersCloset) && input.edits?.get(key)?.byOthers !== false ? unnamedOwners(eq) : eq);
+  // Only an existing closet (wall or rack marked existing) holds the owner's existing gear. A new fit-out whose riser says
+  // its panels are by others ("PP (By Others)") holds the owner's new gear: "Owner's existing UPS, field verify" read as
+  // gear already on site (blind test set 7, job 01: six new telecom rooms, "switches by others", Schneider p.4 Note 1).
+  const existingCloset = input.choice === "existing" || input.closet.setting.wall === "existing";
+  const owners = (eq: Equipment, key: string): Equipment => (others && (input.choice === "existing" || ownersCloset) && input.edits?.get(key)?.byOthers !== false ? unnamedOwners(eq, existingCloset) : eq);
   // Patch panels, CAT6 first, each landing its drops on ports in tag order (a typed port wins).
   const panels: GearItem[] = [];
   // A panel model he picked on PP-1 that has more ports (Leviton 69586-U48) lands that many drops a panel: the typed
@@ -264,6 +268,9 @@ function cameraHeadEnd(input: RackInput, total: number, sw: Equipment | undefine
   return !addedBoxes(edits).some(({ eq }) => eq.units !== undefined && eq.kind !== "patchPanel");
 }
 
+/** The owner's new switch's words in a new closet; the Bill of Materials reads them to say "the owner's PoE switch". */
+export const OWNERS_NEW_SWITCH = "Owner's PoE switch";
+
 /** Words for the owner's own box Plot drew to size the rack: no maker or model, and a reminder to check it on site. */
 const OWNERS_WORDS: Partial<Record<Equipment["kind"], { label: string; description: string }>> = {
   networkSwitch: { label: "Owner's Switch", description: "Owner's existing PoE switch, field verify" },
@@ -271,9 +278,19 @@ const OWNERS_WORDS: Partial<Record<Equipment["kind"], { label: string; descripti
   ups: { label: "Owner's UPS", description: "Owner's existing UPS, field verify" },
 };
 
-/** The owner's switch, PDU or UPS with no maker or model: Plot sized it, nobody named it. Other gear is unchanged. */
-export function unnamedOwners(eq: Equipment): Equipment {
-  const words = OWNERS_WORDS[eq.kind];
+/** The owner's new gear in a new closet (a fit-out with the network by others): nothing on site to verify yet. */
+const OWNERS_NEW_WORDS: Partial<Record<Equipment["kind"], { label: string; description: string }>> = {
+  networkSwitch: { label: "Owner's Switch", description: OWNERS_NEW_SWITCH },
+  pdu: { label: "Owner's PDU", description: "Owner's rack PDU" },
+  ups: { label: "Owner's UPS", description: "Owner's UPS" },
+};
+
+/**
+ * The owner's switch, PDU or UPS with no maker or model: Plot sized it, nobody named it. Other gear is unchanged.
+ * existing false: a new closet's, so it says nothing of gear already on site.
+ */
+export function unnamedOwners(eq: Equipment, existing = true): Equipment {
+  const words = (existing ? OWNERS_WORDS : OWNERS_NEW_WORDS)[eq.kind];
   if (!words) return eq;
   const { art: _art, outputVa: _va, ...rest } = eq;
   return { ...rest, ...words, maker: "", partNumber: "" };

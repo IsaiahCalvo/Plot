@@ -323,6 +323,7 @@ import { MountingHeightError, type JobHeights } from "./mounting-heights.ts";
 import { withWallFieldSheets } from "./wall-fields/sheets.ts";
 import { setSuiteFieldsOn, type SuiteFieldsAction } from "./suite-fields.ts";
 import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction, riserInStep, type ClosetAction } from "./closet-actions.ts";
+import { withOwnerFurnishedDrops } from "./owner-furnish.ts";
 import { applyOverrideAction, isOverrideAction, OverrideError, parseOverrides, sameButPlaces, type OverrideAction, type Overrides } from "./overrides.ts";
 import { applyPanelHandAction, isPanelHandAction, PanelHandError, type PanelHandAction } from "./panel-layout/hand-actions.ts";
 import { withoutDanglingPanelNames } from "./panel-layout/dangling.ts";
@@ -3456,7 +3457,8 @@ function applyActionCore(input: {
         now: input.now,
       }));
       // A speaker dropped on its Block's Typical buys EDC's (paging-speaker-default.ts); one on a Typical of his own keeps none.
-      const dropped = action.ownTypical ? placed : withDroppedSpeakerModel(document, placed);
+      // On a job the owner furnishes (owner-furnish.ts), a new Device comes in owner furnished.
+      const dropped = withOwnerFurnishedDrops(document, action.ownTypical ? placed : withDroppedSpeakerModel(document, placed));
       const tag = action.tag?.trim();
       const suiteId = action.suiteId?.trim();
       if (!tag && !suiteId) return dropped;
@@ -3485,7 +3487,7 @@ function applyActionCore(input: {
         buildingFloor: action.buildingFloor,
         now: input.now,
       });
-      return action.ownTypical ? made : withDroppedSpeakerModel(document, made);
+      return withOwnerFurnishedDrops(document, action.ownTypical ? made : withDroppedSpeakerModel(document, made));
     }
     case "deleteDevice":
       return deleteDeviceActionOn({
