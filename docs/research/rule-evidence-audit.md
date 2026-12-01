@@ -1873,3 +1873,21 @@ Checked, no change:
 | --- | --- | --- |
 | A covered deck with few cameras | Job 01's level 1 (SE-109, p4) is a covered deck with one 360, at its elevator; levels 2 to 6 carry 8 each | Count it like levels 2 to 6 (3 on level 1's outline): five decks against one |
 | Room name gray on the plan | The tester found the deck names faint; Schneider prints room names in the same gray | Keep the gray |
+
+### KAL-612 fixes 109 (blind test set 6, round 6: ELEV page, turnstile bank cables, IE 4000 supplies)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Elevator controller's CAT 6 page | **The plan its closet sits on (its tag's plan, else the one plan of its floor), once `panel set --elevator-room` names the room**; beside its panel, its panel's page as before | Job 04 round 6 rough 3: ACP-ELEV-R-01 in IDF R (38-04, roof, B12) printed B03, the Cellar plan of its panel ACP-P1-01 |
+| Turnstile bank cables | **A "Turnstile Bank" group on the Cable Schedule for 2 or more lanes on a Sheet: each master pedestal's 16C#22 control cable from the desk push button controller (measured to the nearest desk station), its 3C#12 power cable from a supply shared by two masters (in the panel's closet only when the lane's run is 75 ft or less, else "within 75 ft, verify in field"), and the maker's 12C#24, 2C#18, 4C#22 interconnect to the next pedestal (by turnstile maker, 1 1/4 in. conduit)**. A lone lane is unchanged | Job 04 SEC-T01 (p73): "Cables to Master PED 1" and "2-5" tables, "Turnstile Control Cable, Push Button Controller, 16C#22", "Power Cable for PED (Max 75 feet), Turnstile Power Supply, 3C#12", "Manufacturer Supplied Cables, Adjacent Turnstiles, 12C#24, 2C#18, 4C#22", "Manufacturer recommends 1 1/4" Conduit for interconnect cables"; SEC-T04 (p76) "To Desktop Pushbutton Controller at Lobby Desk, 16C#22AWG" on each lane's Gunnebo DTC card |
+| A serial link from the panel to the first pedestal | **None added** | SEC-T01 and T04 (p73, p76) run no RS-485 or RS-232 line to a pedestal: the panel reaches each lane by its reader cables, the valid relay pairs, the fire alarm pair and the general alarm input (T1's own cables). The Gunnebo interface module's RS-232/RS-485 ports are unused there |
+| Turnstile wiring pages | **Unchanged: one T1 page** | Schneider's five turnstile pages (p73 to p77) are one bank system diagram (T01), entry and exit typicals (T02, T03) and two panel termination pages (T04, T05), not a page a lane. Plot's T1 covers T02 to T04 on one page; the bank diagram is left open |
+| DIN-rail supply for a Cisco IE 4000 | **Each IE 4000 in an outdoor enclosure takes its own Cisco DIN-rail supply, PWR-IE240W-PCAC-L for up to 240 W of load (40 W itself plus its cameras' port watts), else PWR-IE480W-PCAC-L; a supply after the first takes his model on the first**. Other switches keep POE360s by port watts | Cisco IE 4000 data sheet c78-733058 (catalog.ts IE4000): 9.6 to 60 VDC in, fed from the PWR-IE240W-PCAC-L or PWR-IE480W-PCAC-L, 40 W itself. Job 01 round 6 bug 4: 15 supplies for 23 switches, Plot's watts count (one POE360 for up to 360 W) gave the second switch none; the round 1 hand-set supplies only changed the model |
+| Lobby security desk elevation | **Left open** | Job 04 SEC-G05 (p26): plan and elevation of the lobby desk with 3 workstations, an IX-MV, the Gunnebo 5-lane push button controller, visitor scanner and printer, monitors, a 269R panic button. Plot's only desk view (av-wall-desk.ts) is one button under a desk top; Plot places none of the workstations, so no detail model fits |
+
+### Owner's calls (fixes 109)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| One DIN supply a switch, or one for two | The IE 4000 data sheet names a supply for the switch; one 480 W supply could feed two lightly loaded switches' DC inputs | One a switch: each switch keeps its power if the other's supply fails |
+| Where the turnstile supplies stand | Job 04 draws them in the Cellar Security Room with the panels, yet its lanes measure 115 to 130 ft to their panel's closet against the maker's 75 ft | The panel's closet when the run is 75 ft or less, else near the bank, verify in field |

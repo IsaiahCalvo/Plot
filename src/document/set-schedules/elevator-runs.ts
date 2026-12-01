@@ -1,7 +1,8 @@
 import type { Device } from "../device.ts";
-import { closetsOf, type Closet } from "../links/types.ts";
+import { closetSpotsOf, closetsOf, type Closet } from "../links/types.ts";
 import { closetNamed, elevatorCabs, type ElevatorBox, type ElevatorCab } from "../panel-layout/elevator-boxes.ts";
 import { panelJob, type PanelBuild, type PanelHost } from "../panel-layout/index.ts";
+import { drawingNumber } from "../sheet.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
 import { estimateFeet } from "./route-estimate.ts";
 import type { SetScheduleHost } from "./table.ts";
@@ -68,7 +69,22 @@ export type ElevatorDataRun = {
   readonly pathway: string;
   readonly length: string;
   readonly feet: number | null;
+  /** The plan page it hangs on, as the Cable Schedule's Page column prints it. */
+  readonly sheet: string;
 };
+
+/**
+ * The plan a closet sits on: its tag's plan, else the one plan of its floor (and building). Null: neither. A controller
+ * hung in the roof EMR printed its panel's page, the Cellar plan, not the roof plan (blind test set 6 job 04 round 6 rough 3).
+ */
+export function closetPlanSheet(host: SetScheduleHost, closet: Closet): string | null {
+  const plans = host.sections.flatMap((section) => section.sheets).filter((sheet) => sheet.kind === "plan");
+  const tagged = closetSpotsOf(closet).find((spot) => !spot.riser && plans.some((sheet) => sheet.id === spot.sheetId));
+  if (tagged) return drawingNumber(tagged.sheetId);
+  const building = closet.building?.trim().toLowerCase() ?? "";
+  const floor = plans.filter((sheet) => sheet.buildingFloor === closet.buildingFloor && (sheet.building?.trim().toLowerCase() ?? "") === building);
+  return floor.length === 1 ? drawingNumber(floor[0]!.id) : null;
+}
 
 /** Each elevator controller's A1 to the switch in the closet it hangs in, or its panel's closet for a room on no plan. */
 export function elevatorDataRuns(host: SetScheduleHost): ElevatorDataRun[] {
@@ -78,6 +94,8 @@ export function elevatorDataRuns(host: SetScheduleHost): ElevatorDataRun[] {
     const closet = hung ?? panelClosetOf(host, build.panel.device);
     const name = closet ? closetText(closet, closetsOf(host)) : "";
     const feet = hung ? estimateFeet(0) : null;
+    const panelSheet = build.panel.device.placement.kind === "placed" ? drawingNumber(build.panel.device.placement.sheetId) : "Unplaced";
+    const sheet = (build.elevatorRoom?.trim() && hung && closetPlanSheet(host, hung)) || panelSheet;
     return (build.elevatorTags ?? []).map((tag, i) => ({
       box: { tag, product: build.elevators![i]!, room: build.elevatorRoom?.trim() || build.panel.room, byHand: Boolean(build.elevatorRoom?.trim()) },
       build,
@@ -87,6 +105,7 @@ export function elevatorDataRuns(host: SetScheduleHost): ElevatorDataRun[] {
       pathway: hung ? "Estimate: in the closet" : "",
       length: feet === null ? "" : `${feet} ft`,
       feet,
+      sheet,
     }));
   });
 }

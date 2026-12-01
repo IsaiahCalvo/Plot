@@ -76,6 +76,7 @@ function whyChosen(item: GearItem, gear: ClosetGear, hubs: ReadonlySet<string> =
     // A closet with no rack (a shelf recorder's) read "Backs up the rack" (Drinq Linq, blind test 2 job 04 bug 2).
     case "ups": return gear.rack ? "Backs up the rack" : upsBacks(gear);
     case "pdu": return "Feeds the rack";
+    case "dcSupply": return item.feeds ? `Powers ${item.feeds}` : lands ? landsWords(item, hubs) : item.panelTag ? `Part of ${item.panelTag}` : "Plot's pick for the closet";
     case "nvr": return "Records the cameras that are not Verkada";
     case "gateway": return "Routes the site's network to the internet";
     // An existing switch that already gives PoE++ needs none: its words say so and the injectors go (Hillside, hub job 130 gap 6).

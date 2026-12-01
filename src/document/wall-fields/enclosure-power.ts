@@ -51,6 +51,30 @@ export function enclosureUps(): Equipment {
   return { ...ups, label: "UPS", description: ENCLOSURE_UPS_WORDS, partNumber: CAMERA_SHELF_UPS_PART, size: { h: 0, w: 0, d: 0 } };
 }
 
+/**
+ * Cisco's DIN-rail AC supplies for its industrial switch. The IE 4000 runs on 9.6 to 60 VDC and takes no AC itself, so each
+ * one needs a DC supply beside it: Cisco's IE 4000 data sheet (c78-733058, read 2026-11-26, catalog.ts IE4000) feeds it from
+ * the PWR-IE240W-PCAC-L or PWR-IE480W-PCAC-L. Plot fed two IE 4000s in one enclosure from one Altronix POE360, sized by
+ * camera watts, so the second switch had no supply (blind test set 6 job 01 round 6, bug 4: 15 supplies for 23 switches).
+ */
+const DIN_SUPPLY = (watts: 240 | 480): Equipment => ({
+  id: `PWRIE${watts}`, kind: "dcSupply", label: "Power Supply", maker: "Cisco", description: `Industrial DIN Rail Power Supply, ${watts} W, AC In`,
+  partNumber: `PWR-IE${watts}W-PCAC-L`, size: { h: 0, w: 0, d: 0 }, power: "Per maker",
+});
+
+/** What an IE 4000 draws itself, before its PoE ports: 40 W (the same data sheet). */
+export const DIN_SWITCH_OWN_W = 40;
+
+/** A switch that takes its own DIN-rail DC supply: the Cisco IE 4000. */
+export function takesDinSupply(partNumber: string): boolean {
+  return partNumber.trim().toUpperCase() === (GEAR.IE4000?.partNumber ?? "").toUpperCase();
+}
+
+/** The DIN-rail supply for one switch's load (its own draw and its cameras' port watts): 240 W, else 480 W. */
+export function dinSupplyFor(watts: number): Equipment {
+  return DIN_SUPPLY(watts <= 240 ? 240 : 480);
+}
+
 /** Supplies for a port budget: one POE360 a 360 W, at least one. */
 export function suppliesFor(watts: number): number {
   return Math.max(1, Math.ceil(watts / POE360_W - 1e-9));

@@ -1,5 +1,6 @@
 import { runAllowanceFt } from "../cable-allowances.ts";
 import { elevatorCabOf, elevatorDataRuns, floorRelayText, floorSelectWhere } from "./elevator-runs.ts";
+import { TURNSTILE_HEADING, turnstileBankCableRows } from "./turnstile-runs.ts";
 import { routeInchesBetween, routeTakesBus } from "../panel-layout/bus-route.ts";
 import { rs485Links, rs485OnRiser, rs485Words, subpanelController } from "../riser/riser-rs485.ts";
 import { closetSpotsOf, closetsOf, PATCH_SLOT } from "../links/types.ts";
@@ -1356,10 +1357,14 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
   // Each AMAG elevator controller's own network cable (elevator-runs.ts).
   const elevators = elevatorDataRuns(host).map((run): SetRow => ({
     deviceIds: [],
-    cells: [run.box.tag, run.code, cableTypeText(host, run.code), run.box.tag, run.box.room, run.closet, run.to, "", run.pathway, run.length || LENGTH_TBD, "", sheetOf(run.build.panel.device)],
+    cells: [run.box.tag, run.code, cableTypeText(host, run.code), run.box.tag, run.box.room, run.closet, run.to, "", run.pathway, run.length || LENGTH_TBD, "", run.sheet],
     locked: ["tag", "location", "length"],
   }));
   if (elevators.length) groups.push({ heading: ELEVATOR_HEADING, rows: elevators });
+  // A bank of turnstile lanes: each master pedestal's desk control cable and power cable, and the maker's pedestal
+  // interconnects, as Schneider's turnstile system diagram lists them (turnstile-runs.ts).
+  const turnstiles = turnstileBankCableRows(host, (device) => byDevice.get(device.id) ?? []);
+  if (turnstiles.length) groups.push({ heading: TURNSTILE_HEADING, rows: turnstiles });
   // Pathway and Length fill from drawn routes and run lengths. A job with
   // neither prints no empty fifth of the sheet (Schneider fidelity audit).
   const at = (key: string) => COLUMNS.findIndex((column) => column.key === key);

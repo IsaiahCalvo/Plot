@@ -124,6 +124,8 @@ export type GearItem = Equipment & {
   readonly stand?: "floor";
   /** A box he added from the catalog. */
   readonly added?: true;
+  /** The switch a DIN-rail supply powers, by tag: each Cisco IE 4000 takes its own (enclosure-power.ts). */
+  readonly feeds?: string;
   /**
    * A surge protector the enclosure buys that hangs at its camera's pole, in the pole box the camera's Typical draws:
    * listed and bought here, drawn on the pole detail, never inside the enclosure (enclosure-gear.ts).

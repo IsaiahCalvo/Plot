@@ -13,7 +13,7 @@ import { addedBoxes } from "./gear-overrides.ts";
 import { closetSwitchList } from "../outdoor-switches.ts";
 import { defaultHardenedSwitch } from "./hardened-switch.ts";
 import { runsOf, type LinkLists } from "../links/types.ts";
-import { enclosureUps, hardenedSwitchPorts, portWatts, POE360, suppliesFor, upsFor } from "./enclosure-power.ts";
+import { DIN_SWITCH_OWN_W, dinSupplyFor, enclosureUps, hardenedSwitchPorts, portWatts, POE360, suppliesFor, takesDinSupply, upsFor } from "./enclosure-power.ts";
 import { allSheets } from "../sheet.ts";
 import { closetSpotOn, closetTagPoint } from "../links/types.ts";
 import { paperInPerFt } from "../range-resolve.ts";
@@ -189,9 +189,28 @@ function outdoorBoxes(host: WallFieldHost, closet: Closet, cables: readonly { de
     const pick = k === 0 ? undefined : closetEdits(host as OverrideHost, closet.key).get("switch")?.model;
     out.push((pick && swapped(one, pick)) || one);
   }
-  const watts = cables.reduce((sum, cable) => sum + portWatts(host, cable.device), 0);
-  const supplies = suppliesFor(watts);
-  for (let k = 0; k < supplies; k += 1) out.push(item(POE360, k === 0 ? "supply" : `supply:${k + 1}`, k === 0 ? `PS-${short}` : `PS-${short}-${k + 1}`));
+  // A switch that runs on DC (the Cisco IE 4000) takes its own DIN-rail supply, sized to its load; the rest share POE360s
+  // by their cameras' port watts, as before (enclosure-power.ts).
+  // His `gear set` on a switch slot lands later (applyEdits), so read the part each slot will print.
+  const din = out.filter((g) => g.kind === "networkSwitch" && takesDinSupply(pickedPart(host, closet.key, g.key, g).partNumber));
+  const onDin = new Set(din.flatMap((g) => g.lands.map((land) => land.deviceId)));
+  const shared = out.length > din.length ? cables.filter((cable) => !onDin.has(cable.device.id)) : [];
+  const watts = shared.reduce((sum, cable) => sum + portWatts(host, cable.device), 0);
+  const supplies = out.length > din.length ? suppliesFor(watts) : 0;
+  const tagOf = (k: number) => (k === 0 ? `PS-${short}` : `PS-${short}-${k + 1}`);
+  const slotOf = (k: number) => (k === 0 ? "supply" : `supply:${k + 1}`);
+  for (let k = 0; k < supplies; k += 1) out.push(item(POE360, slotOf(k), tagOf(k)));
+  // Each DIN supply after the first takes his model on the first, as a switch after the first does (his PWR-IE170W-PC-AC).
+  const supplyPick = closetEdits(host as OverrideHost, closet.key).get("supply")?.model;
+  din.forEach((sw, n) => {
+    const k = supplies + n;
+    const load = DIN_SWITCH_OWN_W + sw.lands.reduce((sum, land) => {
+      const device = cables.find((cable) => cable.device.id === land.deviceId)?.device;
+      return sum + (device ? portWatts(host, device) : 30);
+    }, 0);
+    const one: GearItem = { ...item(dinSupplyFor(load), slotOf(k), tagOf(k)), feeds: sw.tag };
+    out.push((k > 0 && supplyPick && swapped(one, supplyPick)) || one);
+  });
   // The box that holds these boards, with the switches he added himself (his `gear set` on the box still wins).
   const added = addedBoxes(closetEdits(host as OverrideHost, closet.key)).map(({ eq }) => eq.partNumber);
   return [item(nemaBox([...out.map((g) => g.partNumber), ...added]), "enclosure", `ENC-${short}`), ...out];
