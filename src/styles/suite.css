@@ -117,7 +117,7 @@
 
 #app .landing-delete:hover {
   background: var(--fill);
-  color: var(--danger, #c62828);
+  color: var(--error-text);
 }
 
 #app .landing-delete:focus-visible {

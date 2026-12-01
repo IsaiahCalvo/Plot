@@ -385,6 +385,9 @@ function sheetFitZoom(contentWidth: number, contentHeight: number, viewWidth: nu
   return Math.min(fit(viewWidth, Infinity, padding), fit(Infinity, viewHeight, Math.max(padding, 2 * EDIT_BAR_PX)));
 }
 
+/** The gap between the top of a phone's desk and the paper a fit places there. */
+const PHONE_PAPER_TOP = 12;
+
 /** Where each Sheet's desk and paper sat on screen when Fit sheet last fitted it. */
 /** `fit` is the desk the fit itself was made in; `rect` moves on with each hold. */
 const fitHolds = new Map<string, { readonly rect: DeskRect; readonly paperLeft: number; readonly paperTop: number; readonly zoom: number; readonly fit: DeskRect }>();
@@ -1795,10 +1798,14 @@ export function bindDesk(input: {
       originX: placed.x + (box ? box.x * PX_PER_IN * zoom : 0) - deskInset.left,
       originY: placed.y + (box ? box.y * PX_PER_IN * zoom : 0) - (box || phone ? 0 : deskInset.down),
     });
-    // On phone, top chrome (page/sync pill and any active mode strip) lives in
-    // its own grid row above `.region-desk`, so centering vertically keeps the
-    // plan balanced in the visible canvas with no overlap or blank void (issue #631).
-    camera = { zoom, scrollLeft: centered.scrollLeft, scrollTop: centered.scrollTop, fitted };
+    // A phone's paper is wider than tall: the fit is by width, and centring it left a gray band
+    // above the paper (critique 7). It sits at the top of the desk instead, just under the top
+    // chrome row (the Sheet pill and any mode strip, issue #631), so a drawer rising from the
+    // bottom bar covers only desk.
+    const shownH = box ? box.h * PX_PER_IN * zoom : slotH;
+    const top = phone ? PHONE_PAPER_TOP : 0;
+    const scrollTop = phone && shownH < viewH - top ? Math.max(0, placed.y + (box ? box.y * PX_PER_IN * zoom : 0) - top) : centered.scrollTop;
+    camera = { zoom, scrollLeft: centered.scrollLeft, scrollTop, fitted };
     applyCamera();
     const at = paperSlot.getBoundingClientRect();
     if (fitted && !box) fitHolds.set(sheet.id, { rect: rectNow(), paperLeft: at.left, paperTop: at.top, zoom, fit: rectNow() });

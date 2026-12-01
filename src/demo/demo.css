@@ -129,12 +129,29 @@
   font: var(--weight-medium) var(--text-lg) / 1 var(--font-ui);
   text-decoration: none;
   cursor: pointer;
+  --press-fill: var(--accent-press);
+  transition: background-color var(--motion-state) var(--ease-out);
 }
 
 .move-button.is-quiet {
   background: transparent;
   color: var(--accent);
   padding: 0 var(--sp-2);
+  --press-fill: var(--pressed);
+}
+
+.move-button:hover {
+  background: var(--accent-hover);
+}
+
+/* The "Open Plot" link is an <a>, which states.css's pressed rule does not reach. */
+.move-button:active {
+  background: var(--press-fill);
+  transition-duration: 0s;
+}
+
+.move-button.is-quiet:hover {
+  background: var(--fill);
 }
 
 .move-button:focus-visible {
