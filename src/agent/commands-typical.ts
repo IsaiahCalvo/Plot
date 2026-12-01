@@ -424,8 +424,8 @@ export const TYPICAL_COMMANDS: Command[] = [
   },
   {
     name: "typical new",
-    usage: `plot typical new <job> --kind ${TYPICAL_KINDS.join("|")} [--family A] [--wiring spec.json | --from-library <code or id>] [--title --subtitle --ingress --egress --fireAlarm --note --cable-rule --default-cable] [--force: take wiring that fails its lint]`,
-    summary: "Add a Typical: blank, drawn from a wiring spec, or copied from the EDC library. The next free number in the family. With no --family: the wiring code's letter, else the lock's family (a maglock door is B). plot spec presets gives each wiring's kind: a ceiling PoE sensor (context sensor) is --kind misc.",
+    usage: `plot typical new <job> --kind ${TYPICAL_KINDS.join("|")} [--family A] [--wiring spec.json | --from-library <code or id> [--again]] [--title --subtitle --ingress --egress --fireAlarm --note --cable-rule --default-cable] [--force: take wiring that fails its lint]`,
+    summary: "Add a Typical: blank, drawn from a wiring spec, or copied from the EDC library. The next free number in the family. --from-library with --again adds a second copy of a library Typical the job has already, under the next free code, to edit apart (two camera kinds on one mount). With no --family: the wiring code's letter, else the lock's family (a maglock door is B). plot spec presets gives each wiring's kind: a ceiling PoE sensor (context sensor) is --kind misc.",
     run: (ctx, args) => {
       const from = flag(args, "from-library");
       if (from) {
@@ -435,7 +435,9 @@ export const TYPICAL_COMMANDS: Command[] = [
         return write(ctx, args, (doc) => {
           // A copy patched into another product is no longer this one: a fresh copy comes in beside it (hub job 133 gap 3).
           const have = doc.typicals.find((t) => libraryIdOf(t) === libraryIdOf(source) && !libraryCopyDrifted(t) && !libraryCopyEdited(t));
-          if (have) throw new Error(`This job has library Typical ${typicalCode(source)} already, as ${typicalCode(have)}. Edit ${typicalCode(have)} instead.`);
+          // --again: a second job Typical from one library code, as two camera kinds on one mount (CM5 and CM7 on Q23's
+          // corner mount, blind test set 7 job 03 gap 13), each to be edited apart.
+          if (have && !bool(args, "again")) throw new Error(`This job has library Typical ${typicalCode(source)} already, as ${typicalCode(have)}. Edit ${typicalCode(have)} instead, or add --again for a second copy to edit apart.`);
           return [{ type: "copyLibraryTypical", typical: source, cableTypes: library.cableTypes }];
         });
       }
