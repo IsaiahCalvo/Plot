@@ -437,7 +437,7 @@ export const TYPICAL_COMMANDS: Command[] = [
           const have = doc.typicals.find((t) => libraryIdOf(t) === libraryIdOf(source) && !libraryCopyDrifted(t) && !libraryCopyEdited(t));
           // --again: a second job Typical from one library code, as two camera kinds on one mount (CM5 and CM7 on Q23's
           // corner mount, blind test set 7 job 03 gap 13), each to be edited apart.
-          if (have && !bool(args, "again")) throw new Error(`This job has library Typical ${typicalCode(source)} already, as ${typicalCode(have)}. Edit ${typicalCode(have)} instead, or add --again for a second copy to edit apart.`);
+          if (have && !bool(args, "again")) throw new Error(`This job has library Typical ${typicalCode(source)} already, as ${typicalCode(have)}. Edit ${typicalCode(have)} instead. For a second copy to edit apart, add --again.`);
           return [{ type: "copyLibraryTypical", typical: source, cableTypes: library.cableTypes }];
         });
       }
