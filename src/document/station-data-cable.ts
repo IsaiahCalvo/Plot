@@ -87,7 +87,7 @@ export function stationDataCableSteps(before: PlotDocument, next: PlotDocument):
   const now = cameraDataCode(next) ?? STOCK;
   if (!cableTypeByCode(next.cableTypes, now)) return [];
   const old = new Map(before.devices.map((device) => [device.id, device]));
-  return next.devices.flatMap((device): PlotAction[] => {
+  const moves = next.devices.flatMap((device): PlotAction[] => {
     if (!isStation(next, device)) return [];
     const code = stationCode(next, device);
     if (!code || code.toUpperCase() === now.toUpperCase()) return [];
@@ -96,5 +96,51 @@ export function stationDataCableSteps(before: PlotDocument, next: PlotDocument):
     const follows = prior ? priorCode === code && code.toUpperCase() === was.toUpperCase() && was !== now : code.toUpperCase() === STOCK;
     if (!follows) return [];
     return [{ type: "setDeviceLinkText", deviceId: device.id, field: "cable", text: swapped(cableSpecText(device.cable, next.cableTypes), code, now) }];
+  });
+  return [...moves, ...typicalFollowSteps(next, moves)];
+}
+
+/**
+ * A station Typical prints the cable its stations ride (KAL-612 fixes 123, School 35 round 3 gap 14): the A52 detail and
+ * the panel's Termination Schedule printed A1 while each IX-DA door station ran the job's A5 (CAT 5e) on the Cable
+ * Schedule and BOM. The engineer's set tags every intercom run with the cameras' cable I, "23 AWG / 4 pair CAT5E"
+ * (SE-000 p1, SE-100 p2), and Aiphone runs the IX system on CAT 5e or better (IX Series system design guide). When
+ * every Device on the Typical is a station on one CAT cable and the Typical's own data run names another, the run, its
+ * default cable and its PoE note take the stations' code. A Typical whose stations ride two cables keeps its own.
+ */
+function typicalFollowSteps(next: PlotDocument, moves: readonly PlotAction[]): PlotAction[] {
+  const moved = new Map(moves.flatMap((move) => (move.type === "setDeviceLinkText" ? [[move.deviceId, move.text] as const] : [])));
+  const codeOf = (device: Device): string | null => {
+    const text = moved.get(device.id);
+    if (text === undefined) return stationCode(next, device);
+    const cats = text.split(",").map((part) => part.trim().replace(/^\(\d+\)/, "")).filter((code) => indoorCat(cableTypeByCode(next.cableTypes, code)));
+    return cats.length === 1 ? cats[0]! : null;
+  };
+  return next.typicals.flatMap((typical): PlotAction[] => {
+    const wiring = typical.wiring;
+    if (!wiring) return [];
+    const on = next.devices.filter((device) => device.typical?.kind === "ref" && device.typical.typicalId === typical.id);
+    if (on.length === 0 || !on.every((device) => isStation(next, device))) return [];
+    const codes = new Set(on.map(codeOf));
+    const want = codes.size === 1 ? [...codes][0] : null;
+    if (!want) return [];
+    // The Typical's one data run: a CAT cable that plugs into a part and carries no wires.
+    const runs = wiring.cables.filter((cable) => cable.plugTo && cable.conductors.length === 0 && indoorCat(cableTypeByCode(next.cableTypes, cable.code)));
+    if (runs.length !== 1 || runs[0]!.code.toUpperCase() === want.toUpperCase()) return [];
+    const from = runs[0]!.code;
+    const token = new RegExp(`\\b${from}\\b`, "g");
+    // Only a PoE note that names no CAT words takes the new code ("on PoE (A1, 802.3af)"); "CAT6 (A1)" stays as written.
+    const note = (line: string) => (/PoE/.test(line) && !/CAT\s?\d/i.test(line) ? line.replace(token, want) : line);
+    const notes = wiring.notes ? { ...wiring.notes, paragraphs: wiring.notes.paragraphs.map(note) } : undefined;
+    const cables = wiring.cables.map((cable) => (cable === runs[0] ? { ...cable, code: want } : cable));
+    const wantType = cableTypeByCode(next.cableTypes, want)!;
+    const fromType = cableTypeByCode(next.cableTypes, from);
+    const defaultCable = typical.defaultCable.kind === "list" && fromType
+      ? { ...typical.defaultCable, items: typical.defaultCable.items.map((item) => (item.cableTypeId === fromType.id ? { ...item, cableTypeId: wantType.id } : item)) }
+      : typical.defaultCable;
+    return [
+      { type: "setTypicalWiring", typicalId: typical.id, wiring: { ...wiring, cables, ...(notes ? { notes } : {}) } },
+      { type: "editTypical", typicalId: typical.id, patch: { notes: typical.notes.map(note), defaultCable } },
+    ];
   });
 }

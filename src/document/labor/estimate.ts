@@ -761,6 +761,8 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   // A Mercury panel hangs as one enclosure ("unified"); its boards (MP1502 host, MR52 subs, MR16 I/O) are inside it.
   // Count them as the panel list shows them, so the calculator's controller rows see them (blind test 2 job 09).
   const panels = panelJob(doc as unknown as PanelHost).builds;
+  // A spare ACP with no doors hangs no kit (panel-layout/build.ts spareKit): nothing to install, no hours to ask for.
+  for (const build of panels) if (build.spare) ctx.handled.add(build.panel.device.id);
   const builds = new Map(panels.map((build) => [build.panel.tag, build]));
   const inside = (item: GearItem): GearItem[] => {
     const build = item.kind === "unified" && item.panelTag ? builds.get(item.panelTag) : undefined;

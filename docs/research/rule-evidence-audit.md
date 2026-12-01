@@ -2063,3 +2063,19 @@ Checked, no change:
 | Which siren | Job 02 names no siren model | DSC SD-15W (12 VDC, 404 mA), DSC's own 15 W siren |
 | Corbus cable | Job 02 SE-705A p25 prints RED BLK YEL GRN; the cable code is not named | D3, Plot's 4-conductor alarm cable |
 | The motion sensor's tamper | Bosch data sheet p3 gives an NC tamper; job 02 SE-705A p25 prints the screws as − + AL ... T T and calls for one zone per sensor | Not wired; one zone per sensor, alarm pair only |
+
+### KAL-612 fixes 123 (blind test set 7, round 3: access control and power)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| A door's in and out readers on iSTAR | **Both readers of a door stay on one kit: a door named to a kit with room for one reader takes its exit reader to the next kit in the closet** | Job 02 (Community School 35) SE-300 p12: two "16 DOOR iSTAR ULTRA SE" kits in the MDF, each door's IN and OUT readers on one kit (SE-702A p18 door details); the door's lock, REX and contact land on the controller that reads it. Round 3 bug 1: C103 and C103 Exit split across ACP-P1-01 and -03 |
+| The second M8 on an FPO250-M8 | **FPO250-M8 is the supply and one M8; once a lock lands past output 8, the Distribution table, Components key and BOM add a LifeSafety M8 (8 fused outputs) as its own part** | LifeSafety Power model number decoder (lsp_model_number_decoder.pdf): modules follow the hyphen, "Multiples of the same accessory module are preceded by the quantity", "A quantity of one has no prefix" (FPO250-2M8 is two). M8 data sheet (ds_m8.pdf) ordering: "M8 8 Output, Fused", 6 x 4 x 1.5 in, 3 A. Job 01 (Galaxy) H01 to H08 p14 to p21: two M8 in each enclosure, bought in one unit "FPO150/250-2M82M8PNLXE8M3" |
+| A door station Typical's data cable | **When every station on the Typical rides one CAT cable that differs from the Typical's own run, the run, its default cable and its PoE note take that code; the PoE run never prints in the panel's Cables column** | Job 02 SE-000 p1 and SE-100 p2: cable I, "23 AWG / 4 pair CAT5E", for "IP CCTV camera, network", and every intercom tag reads "1/I". Round 3 gap 14: A52 (L02) and H04 printed A1 while the Cable Schedule ran A5. Aiphone IX runs on CAT 5e or better |
+| A spare blank ACP in an iSTAR closet | **No kit, no supply, no panel page while no door lands on it; the Blocks row says no kit is bought, and labor asks no hours for it** | Job 02 SE-300 to SE-302: a kit hangs only where doors land (one a closet, two in the MDF). Software House sells the kit by its readers (USTAR008-SE, USTAR016-SE). Round 3: a third MDF ACP came up as an empty USTAR008-SE kit |
+
+### Owner's calls (fixes 123)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Buy the second M8 as a board, or the FPO250-2M8 unit | Galaxy buys both M8s in one unit (FPO150/250-2M82M8PNLXE8M3); LifeSafety sells the M8 by itself (ds_m8.pdf) | Keep the FPO250-M8 row and add an M8 row, so the job's own FPO250-M8 picks and tests stay as they are |
+| A PoE note that names CAT words ("CAT6 (A1)") | Only the A52, A50 and B12 notes name the station's run, and they say "on PoE (A1, 802.3af)" | Only a PoE note with no CAT words takes the new code; one that names CAT 6 stays as written |

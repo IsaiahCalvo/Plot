@@ -36,7 +36,8 @@ import { accessDoors } from "./access.ts";
 import { exitReaderBuys } from "../exit-readers.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import { batteryBoxes, type PanelBuild } from "../panel-layout/build.ts";
-import { BATTERY_12AH, BATTERY_7AH, IPRO_BT1212, type Product } from "../panel-layout/catalog.ts";
+import { BATTERY_12AH, BATTERY_7AH, IPRO_BT1212, LSP_M8, type Product } from "../panel-layout/catalog.ts";
+import { supplyBoardsInUse } from "../panel-layout/names.ts";
 import { closetsOf, equipmentOf } from "../links/types.ts";
 import { homeClosetOf, type HomeClosetDoc } from "../links/closets.ts";
 import { closetSwitchByOthers, type NetworkHost } from "../closet-network.ts";
@@ -595,6 +596,13 @@ function panelBoardsWords(host: SetScheduleHost, panels: readonly Device[]): str
   return ` (${panels.length === 1 ? "one panel" : `${panels.length} panels`}, ${boards} boards)`;
 }
 
+/** Every one of these ACPs is a spare iSTAR ACP with no doors, so it has no kit (panel-layout/build.ts spareKit). */
+function spareAcps(host: SetScheduleHost, panels: readonly Device[]): boolean {
+  const ids = new Set(panels.map((device) => device.id));
+  const builds = panelJob(host as unknown as PanelHost).builds.filter((build) => ids.has(build.panel.device.id));
+  return builds.length === panels.length && builds.every((build) => build.spare);
+}
+
 /** "A", "A and B", "A, B and C". */
 const listOf = (words: readonly string[]): string => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 
@@ -717,7 +725,9 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
         const swap = (text: string): string => text.replace(new RegExp(`\\b(WV-)?${bare.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "gi"), (hit, wv) => (wv ? bucket.model : bucket.model.replace(/^WV-/i, "")));
         named = swap(named);
       }
-      let what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : bucket.kept ? `${named} (existing ${bucket.keptWords}, kept)` : named) : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}${panelBoardsWords(host, bucket.devices)}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
+      // A spare ACP beside an iSTAR kit with no doors on it buys nothing (panel-layout/build.ts spareKit).
+      const spare = panel && spareAcps(host, bucket.devices);
+      let what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : bucket.kept ? `${named} (existing ${bucket.keptWords}, kept)` : named) : byOthers ? `${bucket.category} (by others)` : spare ? `${bucket.category}, spare: no doors land on it, so no kit is bought` : panel ? `${bucket.category}${panelBoardsWords(host, bucket.devices)}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
       // A LENS cabinet is bought whole and drawn on its wall layout: it names itself, it is not short a Typical
       // (look passes 6 and 9: CPC and Calvary printed "LENS, no Typical yet" for their expansions).
       const cabinet = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "lensPanel") ? lensCabinet(bucket.block) : null;
@@ -1761,6 +1771,12 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     const markIn = <P extends Pick<Product, "maker" | "model" | "description" | "orderAs">>(product: P, box: string | undefined): P => (box && newBox.has(box) ? product : mark(product));
     // A kit's own supply comes with the kit; Brivo's supply board is ordered beside the chassis (hub job 128).
     for (const supply of build.supplies) if (!supply.inKit || supply.product.maker === "Brivo") add("Supply", markIn(supply.product, supply.enclosureTag), supply.enclosureTag ?? tag, id);
+    // An FPO250-M8 is the supply and one M8 (LifeSafety's model number decoder): the second M8 its locks 9 to 16 land on
+    // (PDB2) is bought as its own part (catalog.ts LSP_M8).
+    for (const supply of build.supplies) {
+      if (supply.product.distribution?.model !== LSP_M8.model) continue;
+      for (let k = 1; k < supplyBoardsInUse(build, supply); k += 1) add("Board", markIn(LSP_M8, supply.enclosureTag), supply.enclosureTag ?? tag, id);
+    }
     const boxes = batteryBoxes(build);
     // A MonitorCast Trove2 kit's 12 Ah pair is ordered as i-PRO's MC-BT1212, as EDC's OWNCS calculator buys it.
     const ordered = (battery: (typeof build.batteries)[number]) => (build.family === "ipro" && battery === BATTERY_12AH ? IPRO_BT1212 : battery);

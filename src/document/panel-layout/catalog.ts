@@ -365,6 +365,15 @@ export const LSP_FPO250: Supply = {
   amps: 20, outputs: 16, outputAmps: 3, outputWord: "Output", inputAmps: 3.2,
   board: "FPO250", fai: true, distribution: { model: "M8", boards: 2, description: "Managed Lock Module, 8 Outputs", fai: true },
 };
+/**
+ * The second M8 an FPO250-M8 carries once a lock lands past its eighth output (PDB2). LifeSafety's model number decoder
+ * (lsp_model_number_decoder.pdf): the part after the hyphen lists the modules, "Multiples of the same accessory module
+ * are preceded by the quantity" and "A quantity of one has no prefix", so FPO250-M8 is the supply and one M8, and
+ * FPO250-2M8 two (16 managed outputs). The M8 is sold by itself (M8 data sheet ds_m8.pdf ordering: "M8 8 Output, Fused",
+ * 6 x 4 x 1.5 in, 3 A an output). Schneider's Galaxy enclosures buy both M8s in the one unit, FPO150/250-2M82M8PNLXE8M3
+ * (H01 to H08 p. 14 to 21); Plot keeps FPO250-M8 and buys the second board as its own row.
+ */
+export const LSP_M8: Product = { maker: "LifeSafety Power", description: "Managed Output Module, 8 Fused Outputs", model: "M8", h: 6, w: 4, d: 1.5 };
 /** FlexPower Gen 2 manual p. 22-23: 2.5 A in, 12 A at 12 VDC. D8 manual p. 2: D8P 2.5 A an output. */
 export const LSP_FPO150: Supply = {
   maker: "LifeSafety Power", description: "Board Power Supply, 150 W, with D8P Outputs", model: "FPO150-D8P", h: 8.25, w: 5.5,
