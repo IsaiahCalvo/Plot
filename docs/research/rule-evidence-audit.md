@@ -1914,3 +1914,10 @@ Checked, no change:
 | The deck pendant indoors only | A covered deck is open-sided and damp; the WV-S8544L is an outdoor camera either way, and EDC's C-1 draws the same hang on every covered level | Every covered deck, any level that is not grade or roof |
 | Where the turnstile supplies stand | Schneider draws them in the Cellar Security Room with the panels (SEC-T01), past the maker's 75 ft; the desk is in reach and has power | The desk when the closet is out of reach and the desk is within 75 ft |
 | A Legend row for D5 and F2 | The Legend lists the job's own codes; D5 and F2 come from the library and are not yet in the job's list, so the Legend leaves them out | Left open: add them to the job's list when a bank is placed, in a later fix |
+
+### Owner's calls (fixes 114)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The cable an intercom station rides when the cameras ride CAT 5e | Community School 35 (blind test set 7 job 02): the plans tag every door station and master "1/I", the CAT 5e cable I that also serves the cameras (SE-100 p2, SE-000 p1). The same set's legend reads its intercom tag "XX-IC-ZZ 1/A", cable A, CAT 6. Aiphone's IX system runs on CAT 5e or better | The station follows the one indoor CAT cable every camera rides, when someone chose it by hand on a camera; a station on a Typical's CAT 6A or a typed cable keeps its own |
+| A path of pins against a page match | St. Joseph High School (blind test set 7 job 04, T106A to T107E): lower floor B and main floor A share a page size and scale but show two parts of the school, and the path through that page match put a closet 380 ft off. Plans of one size and scale that do stack (Battery Parking Garage) still line up by page | A path of pins alone wins; a path that mixes a page match with a pin is used only when no path of pins joins the two plans |
