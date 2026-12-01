@@ -264,8 +264,15 @@ function turnAt(grid: InkGrid, p: ConePoint, d: Dir, widthIn: number, most: numb
   return null;
 }
 
+/**
+ * The same corridor name drawn on another Sheet of the floor (two halves of a floor cut from two pages that overlap at
+ * the match line): `counted` says whether this Sheet counts it, `sheet` names the other Sheet, `at` the name there, and
+ * `lineUp` the `sheet line-up` step that pins the two plans at the name, empty when they are lined up.
+ */
+export type CorridorTwin = { readonly sheet: string; readonly at: ConePoint; readonly counted: boolean; readonly lineUp: string };
+
 /** A corridor the plan names, measured off its lines: its name's middle and its run. */
-export type MeasuredCorridor = { readonly at: ConePoint; readonly run: CorridorRun };
+export type MeasuredCorridor = { readonly at: ConePoint; readonly run: CorridorRun; readonly twin?: CorridorTwin };
 
 /** The part of a run no run before it walked: its own length in feet and its points, one a foot. Null for a run already walked. */
 export type DistinctRun = { readonly lengthFt: number; readonly points: readonly ConePoint[] } | null;
@@ -301,7 +308,7 @@ export function distinctRuns(runs: readonly CorridorRun[], perFt: number): Disti
 }
 
 /** Points along a path one foot apart. */
-function feetAlong(path: readonly ConePoint[], perFt: number): ConePoint[] {
+export function feetAlong(path: readonly ConePoint[], perFt: number): ConePoint[] {
   const out: ConePoint[] = [];
   let carry = 0;
   for (let i = 1; i < path.length; i += 1) {

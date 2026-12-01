@@ -1,5 +1,6 @@
-import { corridorNear, inkGrid, wallRuns, type CorridorRun } from "../document/corridor-walk.ts";
+import { corridorNear, inkGrid, wallRuns, type MeasuredCorridor } from "../document/corridor-walk.ts";
 import type { PlanWord } from "../document/plan-places.ts";
+import { notRoomNames } from "../document/plan-word-notes.ts";
 import { paperInPerFt } from "../document/range-resolve.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
@@ -66,8 +67,7 @@ export async function sheetPlanInk(sheet: Sheet): Promise<{ runs: ConePoint[][];
   }
 }
 
-/** A corridor the plan names, measured off its lines: the word's middle and its run. */
-export type MeasuredCorridor = { readonly at: ConePoint; readonly run: CorridorRun };
+export type { MeasuredCorridor };
 
 /**
  * Each plan word given that names a corridor, measured off the Sheet's lines (corridor-walk.ts). Empty for a plan with no
@@ -75,7 +75,12 @@ export type MeasuredCorridor = { readonly at: ConePoint; readonly run: CorridorR
  */
 export async function sheetCorridorRuns(sheet: Sheet, words: readonly PlanWord[], isCorridor: (text: string) => boolean): Promise<MeasuredCorridor[]> {
   const perFt = paperInPerFt(sheet);
-  const named = words.filter((word) => isCorridor(word.text));
+  // A note about another floor or a callout's title names no corridor here (plan-word-notes.ts, fixes 121).
+  const candidates = words.filter((word) => isCorridor(word.text));
+  const notes = notRoomNames(candidates, words);
+  // A name the PDF prints twice at one spot is one corridor.
+  const middle = (word: PlanWord) => ({ x: (word.x0 + word.x1) / 2, y: (word.y0 + word.y1) / 2 });
+  const named = candidates.filter((word, i) => !notes.has(word) && !candidates.slice(0, i).some((one) => one.text.trim() === word.text.trim() && Math.hypot(middle(one).x - middle(word).x, middle(one).y - middle(word).y) < 0.02));
   if (!perFt || named.length === 0) return [];
   const ink = await sheetPlanInk(sheet);
   if (!ink || ink.runs.length === 0) return [];

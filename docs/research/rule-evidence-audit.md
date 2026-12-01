@@ -2063,3 +2063,30 @@ Checked, no change:
 | Which siren | Job 02 names no siren model | DSC SD-15W (12 VDC, 404 mA), DSC's own 15 W siren |
 | Corbus cable | Job 02 SE-705A p25 prints RED BLK YEL GRN; the cable code is not named | D3, Plot's 4-conductor alarm cable |
 | The motion sensor's tamper | Bosch data sheet p3 gives an NC tamper; job 02 SE-705A p25 prints the screws as − + AL ... T T and calls for one zone per sensor | Not wired; one zone per sensor, alarm pair only |
+
+### KAL-612 fixes 121 (blind test set 7, round 3: corridor camera counts)
+
+Measured by reading each real design's camera tags onto the corridors Plot walks off the same plan (tag within half the corridor's width and 4 to 6 ft of its line), every corridor of jobs 01, 03 and 04:
+
+| Job | Named corridor Plot measures | Cameras on it in the design | Heads on it | One a 50 ft asks |
+| --- | --- | --- | --- | --- |
+| 01 Galaxy (Schneider, SEC-B01W to B03E p.4 to p.9) | about 1,040 ft | about 20 domes | about 20 | 27 |
+| 03 St. Joseph ES and MS (engineer, T101 to T105B p.16 to p.21) | about 2,820 ft | about 48 | about 85 | 73 |
+| 04 St. Joseph HS (engineer, T106A to T107E p.22 to p.28) | about 2,600 ft | about 35 interior | about 75 | 72 |
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| What a measured corridor counts | **Heads, not cameras: each head whose view takes in the corridor's floor 10 ft or more away counts, from a camera on its line, on the stretch another name walked, or within a corridor's width (10 ft at the least) past its end. A camera hung in it counts once at the least, a dual head twice. One camera counts for each corridor its heads face. One head each 50 ft, as before** | Table above: the engineer's designs meet one head each 50 ft (75 and 85 heads where the rule asks 72 and 73) with half as many cameras, dual heads along (CM3) and 3-head and 4-head cameras where corridors meet (CM5, CM7). Schneider's level 9 hangs 3 domes down each core corridor of 100 to 130 ft (C01, C03, C02; C05, C06, C08 on p.4; C09, C11, C12; C13, C15, C16 on p.5), as one a 50 ft asks. Round 3 bugs: jobs 03 and 04 swapped in dual heads and stayed short; job 04's CM7 (C-2-28) at the end of Corridor C214 counted none |
+| A camera hung on the corridor's wall | **Within half the measured width and 2 ft of the corridor's line** | Job 04 C-1-52 hangs 4.8 ft off the line of Hallway C181 (7.1 ft wide as read) |
+| A stub | **A stretch of its own under 30 ft that opens off another named corridor takes no count** | Job 04: 10 of 12 named stretches of 13 to 29 ft carry no camera (B105 at 13 ft off South Corridor B103, round 3 gaps.md); job 01's 15 and 25 ft ones none; job 03: 3 of 4 under 30 ft none or only a crossing's multisensor |
+| One corridor on both halves of a floor | **Counted on the Sheet that measures more of it; while the two are not lined up both rows name the `sheet line-up` step at the name, and once they are, that Sheet counts the other's cameras too. Two plan Sheets of one floor, Building and scale show the same place when 8 or more words that each plan prints once match at one offset, other than the offset at which the pages' own title blocks match** | Job 01: CORRIDOR (09P23) at B01 26.27,13.06 (92 ft) and B02 6.01,12.99 (50 ft) asked 3; the halves share 21 room numbers at -20.27,-0.06 in |
+| A callout's title or a note | **No room: a name whose line above or below (or itself) says above, below, beyond, overhead or under, or names a floor (1st FL.); a name whose line under it leads on (TO GYM BLDG); a name with no room number under it within 4 text heights of a callout bubble (W1 over A301)** | Job 02 B01 "1st FL. MAIN / CORRIDOR / ABOVE"; B02 "LINK / CORRIDOR / TO GYM BLDG" over WB/A814 and "MAIN / CORRIDOR" beside W1/A301 (round 3 gaps.md bug 3) |
+| Which cameras a row counted | **`counted` on each row, `corridors` lists every measured corridor, short or not** | Job 04 round 3: "D203 and C102 I left alone" for not knowing which cameras counted |
+
+### Owner's calls (fixes 121)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A corridor inside a suite, past its card reader doors | Job 01 level 9: Schneider hangs no camera on the 92 ft corridor at the match line (09P23) or the 66 ft one along the east wellness rooms (4.8 ft wide), each past or between the doors CR-9-06 and CR-9-08 lead to, while the core corridors get 3 each. Blind test 6 job 03 (Schneider's lower office floors) hangs domes down every corridor round its cores | Counted as any corridor; the designer leaves it out. Once lined up, the 09P23 corridor asks 2 where Schneider hangs none |
+| Narrow corridors | Job 01: the four named corridors under 5 ft wide (66, 58, 25 and 15 ft) carry no camera; job 04's 63 ft one at 5.4 ft has a fisheye at its vestibule | No width rule: one job, and a width read off the lines can be a foot out |
+| Fixes 118's level 9 count | Fixes 118 read 4 domes in each of level 9's corridors; reading the tags onto the plan gives 3 down each of 4 core corridors (12) and 2 in the elevator lobbies, 16 in all as task-full.md says | 12, as above |

@@ -121,7 +121,7 @@ export const namesNumber = (location: string, number: string | null): boolean =>
  * side of a match line is this Sheet's; `locations` are the Locations of every camera on those Sheets, for a place their
  * Location names.
  */
-export type FloorCameras = { readonly visiting?: ReadonlySet<string>; readonly locations?: readonly string[] };
+export type FloorCameras = { readonly visiting?: ReadonlySet<string>; readonly locations?: readonly string[]; readonly locationTags?: readonly string[] };
 
 /**
  * The places on the Sheet the rule names that no camera covers: a named room or area (an outlined room, a Sheet area)

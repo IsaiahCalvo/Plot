@@ -15,6 +15,7 @@ import { garageSheet, roomKind } from "../document/camera-room-rules.ts";
 import { floorVisitors, type FloorVisitors } from "../document/camera-floor-visitors.ts";
 import { allSheets } from "../document/sheet.ts";
 import { sheetCorridorRuns } from "./plan-ink.ts";
+import { withTwins } from "./corridor-twins.ts";
 import { areaRoomRow, roomsRow } from "./camera-rooms-row.ts";
 import { arg, ArgsError, flag, num } from "./args.ts";
 import { read, type Command } from "./command-types.ts";
@@ -211,7 +212,9 @@ export const CAMERA_COVERAGE_COMMANDS: Command[] = [
       // Corridors the plan names, measured off its lines, for a count with no outline (plan-ink.ts, fixes 118).
       const garageJob = garageSheet(sheet, (doc as { project?: { name?: string } }).project?.name ?? "");
       const corridorName = (text: string) => roomKind(text.replace(/\s+/g, " ").replace(/[\s\-–:]+$/, "").trim(), garageJob) === "corridor";
-      const corridors = flag(args, "area") === undefined ? await sheetCorridorRuns(sheet, placeWords, corridorName) : [];
+      const measured = flag(args, "area") === undefined ? await sheetCorridorRuns(sheet, placeWords, corridorName) : [];
+      // A corridor the floor's other half shows too, while the two are not lined up, counts on one of them (fixes 121).
+      const corridors = await withTwins(allSheets(doc as never), sheet, measured, placeWords, job, corridorName);
       return ((): unknown => {
         const host = doc as unknown as Parameters<typeof cameraSpots>[0];
         const model = flag(args, "model");

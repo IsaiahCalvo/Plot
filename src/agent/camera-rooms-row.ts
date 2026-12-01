@@ -107,7 +107,7 @@ export function roomsRow(host: Host, sheet: Sheet, ownSpots: Spots, words: reado
   const cameras = [...host.devices.filter((device) => isCamera(host as never, device)), ...(floor.visitors?.cameras ?? [])];
   const spots = [...ownSpots, ...(floor.visitors?.spots ?? [])];
   const round = new Set(spots.filter(allRoundSpot).map((spot) => spot.device.id));
-  const { short, unmeasured, extraDomes } = roomsShort(sheet, cameras, spots, paperInPerFt(sheet) ? words : [], garage, (device) => round.has(device.id), { sheets: allSheets(host as never), ...(floor.visitors ? { floor: floor.visitors.floor } : {}), ...(floor.corridors ? { corridors: floor.corridors } : {}) });
+  const { short, unmeasured, extraDomes, measured } = roomsShort(sheet, cameras, spots, paperInPerFt(sheet) ? words : [], garage, (device) => round.has(device.id), { sheets: allSheets(host as never), ...(floor.visitors ? { floor: floor.visitors.floor } : {}), ...(floor.corridors ? { corridors: floor.corridors } : {}) });
   const names = cameraNames(host);
   const number = drawingNumber(sheet.id);
   const deckOutlined = namedAreas(sheet).some((area) => roomKind(area.name, garage) === "parking deck");
@@ -122,9 +122,15 @@ export function roomsRow(host: Host, sheet: Sheet, ownSpots: Spots, words: reado
         : "";
   const domes = extraDomesRow(extraDomes ?? [], names.disc);
   const cross = crossingsRow(host, sheet, cameras, spots, floor.corridors ?? []);
-  const extra = { row: { ...domes.row, ...cross.row }, hint: `${domes.hint}${cross.hint}` };
+  const twice = twiceRow(floor.corridors ?? []);
+  // Every measured corridor with the cameras it counted, short or not, so you can see which ones count (fixes 121, job 04).
+  const corridorList = measured?.length ? { corridors: measured.map((one) => ({ place: one.name, at: `${one.at.xIn},${one.at.yIn}`, lengthFt: one.size?.longFt, takes: one.takes, has: one.now, ...(one.counted?.length ? { counted: one.counted } : {}) })) } : {};
+  const extra = { row: { ...domes.row, ...cross.row, ...twice.row, ...corridorList }, hint: `${domes.hint}${cross.hint}${twice.hint}` };
   const toOutline = unmeasured.length ? { toOutline: unmeasured.map((one) => ({ place: one.name, kind: one.kind, ...(one.count > 1 ? { count: one.count } : {}) })) } : {};
-  if (short.length === 0 && unmeasured.length === 0) return deckWords || extra.hint ? { ...extra.row, hint: `${`${deckWords}${extra.hint}`.trim()} A hint only.` } : null;
+  if (short.length === 0 && unmeasured.length === 0) {
+    const met = measured?.length ? ` Each corridor Plot measured off the plan's lines has the cameras it takes: see corridors.` : "";
+    return deckWords || extra.hint || met ? { ...extra.row, hint: `${`${deckWords}${extra.hint}${met}`.trim()} A hint only.` } : null;
+  }
   const dual = multiSensorFor(host, 2);
   const row = (one: RoomShort) => ({
     place: one.name,
@@ -135,6 +141,8 @@ export function roomsRow(host: Host, sheet: Sheet, ownSpots: Spots, words: reado
     ...(one.size ? { sqFt: one.size.sqFt, ...(one.kind === "corridor" || one.kind === "rack room" ? { lengthFt: one.size.longFt } : {}) } : {}),
     ...(one.takes !== undefined ? { takes: one.takes } : {}),
     has: one.now,
+    // The cameras it counted, so you can see which ones to swap or move (fixes 121, job 04).
+    ...(one.counted?.length ? { counted: one.counted } : {}),
     // Along a corridor, a dual head looks both ways: one stands for two domes (fixes 118, the school design's CM3).
     ...(one.from === "lines" && dual && one.size ? { or: { camera: dual, takes: Math.max(1, Math.ceil(one.size.longFt / (2 * CORRIDOR_FT_EACH))) } } : {}),
     ...(one.others ? { otherCameras: one.others } : {}),
@@ -163,6 +171,20 @@ export function roomsRow(host: Host, sheet: Sheet, ownSpots: Spots, words: reado
     ...extra.row,
     hint: `${lead} ${rulesFor(short.map((one) => one.kind))} Put each with plot device add --at.${linesWords}${size}${deckWords}${extra.hint} A hint only.`,
   };
+}
+
+/**
+ * The corridors drawn on this Sheet and on another of the floor that is not lined up with it (corridor-twins.ts): each is
+ * counted on one Sheet only, and the hint gives the `sheet line-up` step that lets a camera on either plan count on both.
+ */
+function twiceRow(corridors: readonly MeasuredCorridor[]): { row: { drawnTwice?: { at: string; alsoOn: string; countedHere: boolean; lineUp?: string }[] }; hint: string } {
+  const twins = corridors.flatMap((one) => (one.twin ? [{ at: `${Math.round(one.at.xIn * 100) / 100},${Math.round(one.at.yIn * 100) / 100}`, alsoOn: one.twin.sheet, countedHere: one.twin.counted, lineUp: one.twin.lineUp }] : []));
+  if (twins.length === 0) return { row: {}, hint: "" };
+  const first = twins[0]!;
+  const where = first.countedHere ? "Plot counts it on this Sheet only" : `Plot counts it on ${first.alsoOn}, not here`;
+  const lead = twins.length === 1 ? `The corridor at ${first.at} is drawn on ${first.alsoOn} too, and ${where}.` : `${twins.length} corridors here are drawn on another Sheet of this floor too, each counted on one Sheet only (see drawnTwice). The first, at ${first.at}, is on ${first.alsoOn} too.`;
+  const step = first.lineUp ? ` Line the two plans up so a camera on either counts on both: ${first.lineUp}.` : " The two plans are lined up, so the cameras on both count.";
+  return { row: { drawnTwice: twins.map(({ lineUp, ...one }) => (lineUp ? { ...one, lineUp } : one)) }, hint: ` ${lead}${step}` };
 }
 
 /** How near a crossing a multisensor already hangs for the crossing to have one, in feet: about a corridor's width. */

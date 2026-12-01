@@ -50,6 +50,8 @@ export function floorVisitors(sheets: readonly Sheet[], sheet: Sheet, cameras: r
   }
   const visiting = new Set(visitors.map((device) => device.id));
   // A visitor counts here as a camera, Location and all; the floor's others lend their Location alone.
-  const locations = onFloor.filter((device) => !visiting.has(device.id)).map((device) => device.fields?.location ?? "").filter((text) => text.trim());
-  return { cameras: visitors, spots, floor: { visiting, locations } };
+  const lenders = onFloor.filter((device) => !visiting.has(device.id) && (device.fields?.location ?? "").trim());
+  const locations = lenders.map((device) => device.fields?.location ?? "");
+  // Their tags, one for each Location, for the rows that list the cameras they counted (KAL-612 set 7 fixes 121).
+  return { cameras: visitors, spots, floor: { visiting, locations, locationTags: lenders.map((device) => device.name) } };
 }
