@@ -1827,3 +1827,23 @@ Measured with one-off scripts kept out of the repo: Plot's own `routeLengthIn` a
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
 | A pin's two spots disagree with the plans' scales | The spots are what the designer saw on both pages; a scale picked by eye on a page with no dimensions can be off as much (set 6 job 01: grade drawn at a guessed 1" = 30'-0") | The spots win, with a warning naming both distances |
+
+### KAL-612 fixes 107 (blind test set 6, round 5: camera counts by room)
+
+`camera coverage` with no `--area` lists under `rooms` the rooms that take a count by their size (src/document/camera-room-rules.ts). A suggestion only: Plot places nothing.
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Corridor | **One camera for each 50 ft of its length, one at least, aimed down it** | Schneider Galaxy office floors (job 03): SEC-B01W-P2 (p6) about 700 ft of corridor, 14 corridor cameras; SEC-B03E-P2 (p11) about 350 ft, 6; camera schedule p32 to p36, 69 corridor cameras. Axis corridor format (9:16): a 1080p dome at a 40° view holds Observe (62 px/m, IEC 62676-4) to about 78 ft and Recognize (125) to about 39 ft |
+| Studio | **One camera for each 1,000 sq ft, one at least** | Schneider Galaxy cellar (job 02, p4, p5, schedule p18 to p19): Studio A about 6,700 sq ft 7 cameras, B 6,800 7, C 7,700 8, X and Y about 2,250 each 2 each. Job 03: studios of 600 to 900 sq ft one each |
+| Rack room (CER, data center, server room) | **A camera at each end of each aisle, an aisle each 7 ft along its long side** | TIA-942 hot and cold aisles (4 ft cold, 3 ft hot) between rows of 42 in. cabinets: 7 ft a row. Job 03 3W.CER (p6): 58 pendant cameras in two rows on its long walls over about 195 ft (29 aisles); 3E.CER (p7) 22. Closets (MDF, IDF, TR) are left out: no set read puts a camera in one |
+| Lockers | **One camera, at the lockers or at the door of a room where people change** | Job 02 (p7): one in each of three locker rooms; job 03: one a floor. Job 02's changing and dressing rooms (p4) have none |
+| Open parking deck (on a garage's Sheet) | **One 360 camera for each 8,000 sq ft, over the drive aisles; domes at the stairs, ramps, elevators and ways in**. A plan with no words shows no deck: the reply says to outline one | MTA Battery Parking Garage (job 01, SE-110 to SE-114, p5 to p9): 8 i-PRO 360s on each deck of levels 2 to 6; level 2 measures about 60,000 sq ft by its stalls (8 ft 6 in. by 18 ft) and 72,000 by the test's grid scale, so 7,500 to 9,000 sq ft a 360 |
+| A room read only from the plan's words | **Listed when no camera stands near its name (25 ft for a corridor, 15 ft else) or sees it; one with a camera near goes under `toOutline`, with the `paging room` step that outlines it for a count** | Plot reads no walls off a PDF: casting rays from the room's name to the drawn lines on job 03's plan hit the room tag's own box, door swings and hatching (tried, dropped) |
+
+### Owner's calls (fixes 107)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Studio density | Job 02's five TV studios land on one per 1,000 sq ft; job 03's Studio 4E (about 3,600 sq ft, p11) has 2, one per 1,800 | One per 1,000 sq ft: five studios against one. Studio 4E reads 4 where Schneider hung 2 |
+| Deck size per 360 | Job 01's plans print no scale; its stalls give about 7,500 sq ft a 360, the test's grid scale 9,000 | 8,000, within one camera either way on job 01's decks |

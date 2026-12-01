@@ -11,6 +11,8 @@ import { DORI_PURPOSES, purposeOf, type ViewPurpose } from "../document/view-con
 import { namedAreas } from "../document/sheet-named-areas.ts";
 import { uncoveredPlaces, type MustSeePlace } from "../document/camera-must-see.ts";
 import { isCamera } from "../document/set-schedules/camera.ts";
+import { garageSheet } from "../document/camera-room-rules.ts";
+import { areaRoomRow, roomsRow } from "./camera-rooms-row.ts";
 import { arg, ArgsError, flag, num } from "./args.ts";
 import { read, type Command } from "./command-types.ts";
 import { findSheetRef } from "./refs.ts";
@@ -212,6 +214,7 @@ export const CAMERA_COVERAGE_COMMANDS: Command[] = [
         if (height !== undefined && model === undefined) throw new ArgsError("--height goes with --model: the camera you have not placed yet.");
         if (model !== undefined && !modelView(model, height ?? null)) throw new ArgsError(`Plot has no field of view for ${model}. Give a camera model Plot knows, like CH63-E or CD63-E.`);
         const number = drawingNumber(sheet.id);
+        const garage = garageSheet(sheet, (doc as { project?: { name?: string } }).project?.name ?? "");
         const row = (spot: ReturnType<typeof cameraSpots>[number]) => ({ tag: spot.device.name, camera: spot.product, purpose: purposeOf(spot.purpose).label, reachFt: spot.reachFt, angleDeg: spot.angleDeg, ...(spot.heads > 1 ? { heads: spot.heads } : {}), seesSqFt: spot.sqFt });
         const areaText = flag(args, "area");
         if (!areaText) {
@@ -224,7 +227,9 @@ export const CAMERA_COVERAGE_COMMANDS: Command[] = [
           const offer = apexes.length && outdoor ? (found ? { areaFromPlan: boundaryRow(found, job, number, paperInPerFt(sheet)) } : { areaToTrace: traceWords(edge, apart) }) : {};
           // Indoors and in a garage, the places every camera set covers: each stair, elevator lobby and way in (camera-must-see.ts).
           const must = outdoor ? null : mustSeeRow(host, sheet, spots, placeWords, job);
-          return { sheet: number, ...(picked ? { level: purposeOf(picked).label } : {}), cameras: spots.map(row), ...(view ? { model: view } : {}), ...(spots.length ? {} : { note: "No camera here with a lens Plot knows, or the plan has no scale." }), ...offer, ...(must ? { mustSee: must } : {}) };
+          // Rooms that take a count by their size: corridors, studios, rack rooms, lockers, a garage's decks (camera-room-rules.ts).
+          const rooms = outdoor && !garage ? null : roomsRow(host, sheet, spots, placeWords, job, garage);
+          return { sheet: number, ...(picked ? { level: purposeOf(picked).label } : {}), cameras: spots.map(row), ...(view ? { model: view } : {}), ...(spots.length ? {} : { note: "No camera here with a lens Plot knows, or the plan has no scale." }), ...offer, ...(must ? { mustSee: must } : {}), ...(rooms ? { rooms } : {}) };
         }
         let picked2: { ring: Ring; name?: string };
         let areaCheck: string | null = null;
@@ -301,10 +306,12 @@ export const CAMERA_COVERAGE_COMMANDS: Command[] = [
             .sort((a, b) => a.one.poles - b.one.poles || a.i - b.i)
             .map(({ one }) => one)
           : [];
+        const room = areaRoomRow(host, sheet, ring, name, own, garage);
         const bare = gaps.some((spot) => spot.mount.kind === "pole") && planWalls(sheet).length === 0 && others.length === 0;
         return {
           sheet: number,
           ...(name ? { areaName: name } : {}),
+          ...(room ? { room } : {}),
           level: purposeOf(level).label,
           levelWhy: picked ? `${purposeOf(level).label}, as you picked` : fallback.why,
           area: { sqFt: found.areaSqFt, coveredPercent: found.coveredPercent, ...(found.farthestAt ? { farthestFromViewFt: found.farthestFt, farthestAt: `${found.farthestAt.xIn},${found.farthestAt.yIn}` } : {}) },
