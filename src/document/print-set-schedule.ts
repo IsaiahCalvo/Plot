@@ -1,5 +1,7 @@
 import type { PdfPageBuilder } from "./pdf-write.ts";
-import { schedulePageItems, TABLE_RULE_IN, type ScheduleItem } from "./set-schedules/layout.ts";
+import { layoutSchedule, schedulePageItems, TABLE_RULE_IN, type ScheduleItem } from "./set-schedules/layout.ts";
+import { sheetTableAsSet } from "./sheet-table-cells.ts";
+import type { PlotDocument } from "./model.ts";
 import { customPageOf, type CustomHost } from "./tables/custom.ts";
 import { setScheduleKindOfSheet, setScheduleSheetItems } from "./set-schedules/sheets.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
@@ -47,4 +49,20 @@ export function drawScheduleItemsIn(page: PdfPageBuilder, view: { readonly x: nu
       page.textIn({ xIn: view.x + item.x, yIn: view.y + item.y, text: pdfSafe(item.text), sizePt: item.sizePt, font: item.bold ? "F2" : "ArialNarrow", color: INK });
     }
   }
+}
+
+/**
+ * A schedule put on a Page with Put on sheet (sheet-table.ts), in its box, in the
+ * set's table style (#641: the desk showed it and Issue left it out). The desk
+ * scrolls a long one; paper shows the rows that fit the box, as the desk opens.
+ */
+export function drawPlacedSheetTable(page: PdfPageBuilder, document: PlotDocument, sheet: Sheet): void {
+  const box = sheet.sheetTable;
+  if (!box) return;
+  const layout = layoutSchedule(sheetTableAsSet(box.kind, document), { w: box.widthIn, h: box.heightIn });
+  page.save();
+  page.fillRgb("#ffffff").rectIn(box.xIn, box.yIn, box.widthIn, box.heightIn, "f");
+  page.rectIn(box.xIn, box.yIn, box.widthIn, box.heightIn, "W n");
+  drawScheduleItemsIn(page, { x: box.xIn, y: box.yIn }, schedulePageItems(layout, 0));
+  page.restore();
 }
