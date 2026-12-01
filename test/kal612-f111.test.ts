@@ -54,14 +54,14 @@ describe("Avigilon cameras (St. Joseph CM1 to CM9)", () => {
     expect(lensForProduct("Avigilon 8.0C-H5A-FE-DO1")).toMatchObject({ layout: "fisheye" });
   });
 
-  it("finds a Block by model, and buys a multisensor with its wall arm, adapter and dome cover", async () => {
+  it("finds a Block by model, and buys a multisensor with its wall arm and pendant adapter", async () => {
     await run("job", "new", "Av", "--name", "Av");
     const found = await run("block", "find", "Av", "15.0C-H5A-3MH");
     expect(String(found.hint)).toContain("--typical R43");
     await run("block", "add", "Av", "--name", "Avigilon 15.0C-H5A-3MH", "--figure", "camera", "--category", "Cameras", "--prefix", "C", "--typical", "R43");
     await run("device", "add", "Av", "--block", "Avigilon 15.0C-H5A-3MH");
     const parts = rowsOf(await run("schedule", "show", "Av", "bom")).filter((row) => row.Manufacturer === "Avigilon").map((row) => row["Part Number"]);
-    expect(parts.sort()).toEqual(["15.0C-H5A-3MH", "H5AMH-AD-PEND1", "H5AMH-DO-COVR1", "WLMT-1001"]);
+    expect(parts.sort()).toEqual(["15.0C-H5A-3MH", "H5AMH-AD-PEND1", "WLMT-1001"]);
     const view = await run("device", "view", "Av", "C-1-01");
     expect(view.angleDeg).toBe(106);
     expect(view.headsDeg).toEqual([0, 120, 240]);
