@@ -43,7 +43,9 @@ export function lockText(landing: Landing): string {
 
 function cablesText(landing: Landing): string {
   const spec = landing.door.wiring;
-  return spec ? [...new Set(spec.cables.filter((c) => c.home).map((c) => c.code))].join(", ") : "";
+  // A door station's PoE run lands on a network switch, not on this panel (KAL-612 fixes 123, School 35 H04: the IX-DA's
+  // A1 printed in the access panel's Cables column).
+  return spec ? [...new Set(spec.cables.filter((c) => c.home && !/\bswitch\b/i.test(c.home)).map((c) => c.code))].join(", ") : "";
 }
 
 /**

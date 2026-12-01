@@ -808,7 +808,9 @@ export const DEVICE_COMMANDS: Command[] = [
       if (moved.length) return { ...out, doorsMoved: moved, note: "Doors land on the nearest ACP. To keep one where it was: plot panel assign <job> <door> --panel <ACP>." };
       // A new ACP that took no door says how to give it one.
       const empty = doc.devices.filter((device) => !had.has(device.id) && isPanelDevice(doc.stencil, device) && ![...after.values()].includes(device.name));
-      return empty.length && landed.size ? { ...out, note: `${empty.map((device) => device.name).join(", ")} ${empty.length === 1 ? "takes" : "take"} no doors yet: the doors keep their panels. To land one on it: plot panel assign <job> <door> --panel ${empty[0]!.name}.` } : out;
+      // A spare iSTAR ACP buys no kit while it has no doors (build.ts spareKit): say so, so nobody counts one.
+      const spare = empty.some((device) => builds.find((one) => one.panel.device.id === device.id)?.spare);
+      return empty.length && landed.size ? { ...out, note: `${empty.map((device) => device.name).join(", ")} ${empty.length === 1 ? "takes" : "take"} no doors yet: the doors keep their panels.${spare ? " Plot buys no iSTAR kit for an ACP with no doors." : ""} To land one on it: plot panel assign <job> <door> --panel ${empty[0]!.name}.` } : out;
     },
   },
   {

@@ -2,7 +2,8 @@ import type { PanelBuild, PlacedBoard } from "./build.ts";
 import { boardShows, CAP, Ink, PT, W, widthOf } from "./draw-kit.ts";
 import type { Key } from "./draw-key.ts";
 import { supplyBox } from "./draw-verkada.ts";
-import { boardName } from "./names.ts";
+import { boardName, supplyBoardsInUse } from "./names.ts";
+import { LSP_M8 } from "./catalog.ts";
 
 /**
  * A backplate panel (Mercury in an Altronix Trove, i-PRO in a LifeSafety
@@ -210,6 +211,8 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
     const words = [...(shared ? [inside[0]!.tag] : []), supply.tag, supply.product.model];
     ink.boxWords(inX(left), inY(sy), colW * s, h * s * 0.6, words, fitPt(words, colW * s - 0.08, PT.part));
     ink.balloon(inX(left + colW / 2), inY(sy + h * 0.75), key.of(supply.product));
+    // Its second M8 (PDB2), once a lock lands on it, is a part of its own in the key (catalog.ts LSP_M8).
+    if (supply.product.distribution?.model === LSP_M8.model && supplyBoardsInUse(build, supply) > 1) ink.balloon(inX(left + colW * 0.85), inY(sy + h * 0.75), key.of(LSP_M8, " (PDB2)"));
     sy += h + 0.75;
   }
   // LENS: names only, two columns, dashed, until EDC sends a build (panel-layouts.md, question 3).

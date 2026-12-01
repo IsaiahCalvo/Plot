@@ -4,7 +4,7 @@ import { fireAlarmWords, releasesOnFire } from "../typical-gen/lock-fail.ts";
 import type { Landing, PanelBuild, PlacedSupply } from "./build.ts";
 import type { Table } from "./draw-kit.ts";
 import { rowKeys } from "../tables/spec.ts";
-import { boardName, distributionName, verkadaBoxTag } from "./names.ts";
+import { boardName, distributionName, supplyBoardsInUse, verkadaBoxTag } from "./names.ts";
 import { lockText } from "./draw-tables.ts";
 import { HUB_CLOSET_BATTERY, hubClosetBoxes } from "./gateway-supply.ts";
 import { ALTRONIX_LOCK_24 } from "./catalog.ts";
@@ -164,7 +164,8 @@ export const DISTRIBUTION_HEAD = ["Location", "Enclosure Name", "Power Distribut
 export function distributionRows(builds: readonly PanelBuild[], detail: DetailOf): string[][] {
   return builds.flatMap((b) =>
     // One row a board: an FPO250's two M8s are PDB1 and PDB2, as Schneider's Galaxy J04 lists them (p. 26).
-    b.supplies.filter((s) => s.product.distribution).flatMap((s) => Array.from({ length: Math.max(1, s.product.distribution!.boards ?? 1) }, (_, i) => {
+    // The second M8 only once a lock lands on it: an FPO250-M8 carries one (names.ts boardsInUse).
+    b.supplies.filter((s) => s.product.distribution).flatMap((s) => Array.from({ length: supplyBoardsInUse(b, s) }, (_, i) => {
       const d = s.product.distribution!;
       const enclosure = enclosureOf(b, s);
       const settings = d.model === "ACM8" ? acmSwitches(b, s) : /^M8/.test(d.model) ? "Zones set in NetLink: FAI on each lock zone" : "N/A";

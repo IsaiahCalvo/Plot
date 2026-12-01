@@ -286,7 +286,8 @@ export function panelJob(watched: PanelHost): PanelJob {
     if (split) builds[i] = { ...build, hubGroups: split.groups.map((group) => group.map((door) => door.name)) };
   }
   const groups = new Map<string, PanelBuild[]>();
-  for (const build of builds) {
+  // A spare iSTAR ACP with no doors buys nothing, so it takes no panel type and no page (build.ts spareKit).
+  for (const build of builds.filter((one) => !one.spare)) {
     const sig = partsSignature(build);
     groups.set(sig, [...(groups.get(sig) ?? []), build]);
   }

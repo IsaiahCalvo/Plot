@@ -418,12 +418,28 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
   // Doors he landed or named take their ports first. One named to a full enclosure whose controller runs a subpanel
   // enclosure in the same closet goes on that subpanel: it still runs on the controller its Panel field names.
   const rerouted = new Map<string, JobPanel>();
+  // An iSTAR door's in and out readers stay on one kit: its lock, REX and contact land on the controller that reads the
+  // door, so the exit reader does too (School 35 SE-300 p12 and SE-702A p18: each door's IN and OUT readers on one
+  // "16 DOOR iSTAR ULTRA SE" kit; Software House runs a door's two readers on one ACM, iSTAR Ultra SE install guide).
+  // A door named to a kit with room for one reader only takes its exit reader with it to the next kit in the closet.
+  const exitOfLead = new Map(doors.filter((door) => door.exitOf).map((door) => [door.exitOf!, door] as const));
+  const placedAt = new Map<string, JobPanel>();
   for (const door of doors) {
     const fixed = fixedOf(door);
     if (!fixed || isIntercomDoor(door)) continue;
-    const sub = boardRoom && !door.landedOnId && boardRoom.isBoard(fixed) && boardFull(fixed, door) ? subOf(door, fixed) ?? istarPeerOf(door, fixed) : undefined;
+    const leadAt = door.exitOf ? placedAt.get(door.exitOf) : undefined;
+    const leadFixed = door.exitOf ? doors.find((one) => one.id === door.exitOf) : undefined;
+    const follow = leadAt && leadFixed && boardRoom && !door.landedOnId && fixed.family === "istar" && leadAt.family === "istar" && fixedOf(leadFixed) === fixed && leadAt !== fixed && !boardFull(leadAt, door) ? leadAt : undefined;
+    const exit = exitOfLead.get(door.id);
+    const roomFor2 = (panel: JobPanel) => !!boardRoom && (filled.get(panel) ?? 0) + boardRoom.weight(door, panel) + boardRoom.weight(exit!, panel) <= (boardRoom.doorsOn?.(panel) ?? boardRoom.doors) + 1e-9;
+    const pairMoves = !follow && exit && boardRoom && !door.landedOnId && fixed.family === "istar" && fixedOf(exit) === fixed && !exit.landedOnId && !boardFull(fixed, door) && !roomFor2(fixed);
+    const pairPeer = pairMoves
+      ? access.filter((item) => item.istarPeer === fixed.tag && free(item, 2) && roomFor2(item)).sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }))[0]
+      : undefined;
+    const sub = follow ?? pairPeer ?? (boardRoom && !door.landedOnId && boardRoom.isBoard(fixed) && boardFull(fixed, door) ? subOf(door, fixed) ?? istarPeerOf(door, fixed) : undefined);
     if (sub) rerouted.set(door.id, sub);
     take(sub ?? fixed, door);
+    placedAt.set(door.id, sub ?? fixed);
   }
   const nearOf = (door: JobDoor) => [...access].sort((a, b) => distance(door.lead, a.device) - distance(door.lead, b.device));
   /** The panel Plot would pick with every port free: on the plan by distance, else by building and floor. */

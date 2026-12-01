@@ -47,6 +47,31 @@ export function outputPlace(supply: OutputSupply, output: number): { readonly on
   return { on: distributionName(supply.tag, board), output: output - (board - 1) * each, board };
 }
 
+/**
+ * How many of a supply's distribution boards its locks use: an FPO250 hangs its second M8 (PDB2) only once a lock lands
+ * past output 8 (KAL-612 fixes 123, Galaxy round 3: the drawings landed locks 9 to 16 on PDB2 while the BOM bought one
+ * FPO250-M8, which carries one M8). A supply with one board, or no locks, uses one.
+ */
+export function boardsInUse(supply: OutputSupply, outputs: readonly number[]): number {
+  const most = Math.max(1, supply.product.distribution?.boards ?? 1);
+  if (most === 1) return 1;
+  return Math.max(1, ...outputs.map((output) => outputPlace(supply, output).board));
+}
+
+interface LockedOutputs {
+  readonly landings: readonly { readonly lockOutput: { readonly supply: { readonly tag: string }; readonly output: number } | null }[];
+  readonly intercomLocks?: readonly { readonly supply: { readonly tag: string }; readonly output: number }[];
+}
+
+/** The distribution boards a panel's locks use on one of its supplies (boardsInUse). */
+export function supplyBoardsInUse(build: LockedOutputs, supply: OutputSupply): number {
+  const outputs = [
+    ...build.landings.flatMap((l) => (l.lockOutput && l.lockOutput.supply.tag === supply.tag ? [l.lockOutput.output] : [])),
+    ...(build.intercomLocks ?? []).flatMap((item) => (item.supply.tag === supply.tag ? [item.output] : [])),
+  ];
+  return boardsInUse(supply, outputs);
+}
+
 /** "LPS1-1-01-PDB1 Output 3": the output words a lock's landing prints. */
 export function outputWords(supply: OutputSupply, output: number): string {
   const at = outputPlace(supply, output);

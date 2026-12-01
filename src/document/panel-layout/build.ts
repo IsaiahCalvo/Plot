@@ -141,6 +141,8 @@ export interface WirelessLock {
 
 export interface PanelBuild {
   readonly panel: JobPanel;
+  /** A blank ACP beside an iSTAR kit with no doors on it: no kit, no supply, no page (buildPanel spareKit). */
+  readonly spare?: true;
   /** Its doors take no fire alarm tie-in: the job says so, or every one is a takeover (fire-alarm-tie.ts, KAL-699). */
   readonly noFireTie?: true;
   readonly family: PanelFamily;
@@ -745,7 +747,11 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     return was && was.panel === panel.device.id && !hand?.ports.has(door.id) && !chained ? [[door.id, was] as const] : [];
   });
   const fitsIn = (boards: readonly PlacedBoard[]) => heldHere.filter(([, was]) => boards.some((b) => b.position === was.board && b.product.model === was.model));
-  let sized = pick(portCount);
+  // A blank ACP beside an iSTAR kit that no door reaches is a spare: Plot hangs no kit and buys no supply there. The
+  // engineer's set hangs a kit only where it has doors (School 35 SE-300 to SE-302: one kit a closet, two in the MDF for
+  // 30 readers), and Software House sells the kit for its readers (USTAR008-SE, USTAR016-SE). Fill it and the kit comes back.
+  const spareKit = family === "istar" && !!panel.istarPeer && given.length === 0 && wireless.length === 0 && !hand?.added.length && !hand?.enclosure && !hand?.supplies.size;
+  let sized = spareKit ? { amag: null, enclosure: null, chosen: { boards: [] as Board[], fixed: false }, kit: false } : pick(portCount);
   if (heldHere.length > 0 && family !== "lens") {
     const first = place(sized.chosen.boards, sized.enclosure);
     let best = fitsIn(first).length;
@@ -790,7 +796,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const handNone = (s: PlacedSupply): boolean => /^none$/i.test(hand?.supplies.get(supplyStem(s.tag, sfx)) ?? "");
   // Every lock on its outputs set for 24 VDC (A44, A45): the 24 V Class 2 model, as EDC sells it (catalog ALTRONIX_LOCK_24).
   const at24 = locksAt24([...dry, ...intercomDry]);
-  const power = supplies(family, panel.tag, dry.length + intercomDry.length, cabinet, lsp, kit, panel.model).filter((s) => !handNone(s)).map((s): PlacedSupply => {
+  const power = (spareKit ? [] : supplies(family, panel.tag, dry.length + intercomDry.length, cabinet, lsp, kit, panel.model)).filter((s) => !handNone(s)).map((s): PlacedSupply => {
     if (at24 && s.product === ALTRONIX_LOCK) s = { ...s, product: ALTRONIX_LOCK_24 };
     const model = hand?.supplies.get(supplyStem(s.tag, sfx));
     const product = model ? supplyByModel(model) : null;
@@ -955,6 +961,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     others: family === "lens" ? LENS_PARTS : cabinet ? [cabinet.transformer] : [], landings, ownController: intercoms, wireless, fixed: chosen.fixed,
     ...(hiddenBoards.length > 0 ? { hiddenBoards } : {}), ...(notes.length > 0 ? { handNotes: notes } : {}), ...(pinSig ? { pinSig } : {}), ...(intercomLocks.length > 0 ? { intercomLocks } : {}),
     ...(sub ? { controller: { tag: panel.controller!.tag, room: panel.controller!.room } } : {}),
+    ...(spareKit ? { spare: true as const } : {}),
   };
 }
 
