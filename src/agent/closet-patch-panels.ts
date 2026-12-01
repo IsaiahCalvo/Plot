@@ -1,6 +1,7 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { closetPlanOf } from "../document/closets.ts";
 import { closetNetworkBy } from "../document/closet-network.ts";
+import { closetPanelsPick, panelsPickKey } from "../document/closet-panels-pick.ts";
 import { ArgsError } from "./args.ts";
 import { findClosetRef } from "./refs.ts";
 
@@ -32,6 +33,11 @@ export function patchPanelActions(doc: PlotDocument, ref: string, value: string)
       if (closets.length === 1) throw new ArgsError(`${closet.name}'s network is EDC's, so its patch panels are EDC's too. If the owner keeps the network there, run: plot closet wall <job> "${closet.name}" --network others`);
       continue;
     }
+    // The pick is kept too: a closet whose drops serve mostly owner-furnished Devices lands on the owner's panels until
+    // he says they are EDC's (closet-panels-pick.ts).
+    const picked = closetPanelsPick(doc, closet.id);
+    if (who === "edc" && picked !== "edc") out.push({ type: "setOverride", key: panelsPickKey(closet.id), value: "edc", by: "cli" } as PlotAction);
+    if (who === "others" && picked === "edc") out.push({ type: "resetOverride", key: panelsPickKey(closet.id) } as PlotAction);
     const now = closet.contents ?? plan.closets.find((item) => item.id === closet.id)?.contents ?? [];
     const want = who === "others" ? OWNERS_PP : OURS_PP;
     const next = now.some((entry) => PP_ENTRY.test(entry)) ? now.map((entry) => (PP_ENTRY.test(entry) ? want : entry)) : [want, ...now];

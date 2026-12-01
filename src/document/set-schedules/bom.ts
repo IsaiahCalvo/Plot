@@ -17,6 +17,8 @@ import { cameraBlockModel, deviceField, hasExtender, lockPowerValue, type Device
 import { SURE_FI_KIT, wirelessLinkOf } from "../door-wireless-link.ts";
 import { deviceLeaves } from "../door-leaves.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
+import { contractorBox, jobOwnerFurnishes, ownerHoldsPart } from "../owner-furnish.ts";
+import { OWNERS_NEW_SWITCH } from "../wall-fields/rack-fill.ts";
 import { isCoaxReuseType } from "../links/slots.ts";
 import { needsPoePlusPlus, poePlusIproCameras } from "../wall-fields/poe-injectors.ts";
 import { AMP_CLOSET_UPS, POE_PLUS_PLUS_SWITCH, ROUTER_BOX, type GearItem } from "../wall-fields/gear.ts";
@@ -633,8 +635,9 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     buckets.set(key, bucket);
   }
   const makers = jobMakers(host, devices);
-  const rows = [...buckets.values()]
-    .sort((a, b) => a.category.localeCompare(b.category) || a.block.localeCompare(b.block) || (a.typical && b.typical ? compareTypicals(a.typical, b.typical) : a.typical ? -1 : b.typical ? 1 : 0))
+  const sorted = [...buckets.values()]
+    .sort((a, b) => a.category.localeCompare(b.category) || a.block.localeCompare(b.block) || (a.typical && b.typical ? compareTypicals(a.typical, b.typical) : a.typical ? -1 : b.typical ? 1 : 0));
+  const rows = sorted
     .map((bucket): SetRow => {
       const typical = bucket.typical;
       // The part that names the Device: key 1, or the lead part its wiring names (V17's controller, not its cabinet).
@@ -697,7 +700,10 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
         deviceIds: bucket.devices.map((device) => device.id),
         cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${what}${bucket.kept ? "" : packed(maker, part, bucket.devices.length * Math.max(1, first?.qty ?? 1)).words}`, typical ? tbd(maker, !!bucket.owner && !maker) : bucket.model ? maker : "", typical ? tbd(part, !!bucket.owner && !part) : bucket.model ? part : "", qty, floorsText(bucket.devices, host)],
       };
-    });
+    })
+    // An owner-furnished Device with no Typical (a master station placed as a desk station) is listed, not bought: its row
+    // read "Aiphone IX-MV7-W" like a purchase (blind test set 7, job 02, gap 6).
+    .map((row, at) => (!sorted[at]!.typical && sorted[at]!.owner && !/\bowner furnished\b/i.test(row.cells[2] ?? "") ? { ...row, cells: row.cells.map((cell, i) => (i === 2 ? `${cell} ${OWNER_WORDS}` : cell)) } : row));
   return { heading: "Blocks", rows: bySystem(rows, 1) };
 }
 
@@ -808,7 +814,11 @@ function isNyquistPhone(host: SetScheduleHost, device: Device): boolean {
   return !!lead && !!productNamedIn(lead.partNumber, phone);
 }
 
-type PartEntry = { maker: string; part: string; description: string; qty: number; codes: Set<string>; ids: Set<string>; systems: Set<BomSystem>; byOthers: boolean; pole: boolean };
+/** owner: the owner hands it over with an owner-furnished Device on a job the owner furnishes (listed, not bought). */
+type PartEntry = { maker: string; part: string; description: string; qty: number; codes: Set<string>; ids: Set<string>; systems: Set<BomSystem>; byOthers: boolean; owner?: boolean; pole: boolean };
+
+/** The words an owner-furnished row Plot adds carries: listed, never bought. */
+const OWNER_WORDS = "(owner furnished, install only)";
 
 /**
  * The C4000 software bundle each Nyquist system controller is bought with, sized to the zones it pages: B1 up to 3
@@ -890,7 +900,8 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       // A Verkada junction box mount is the camera's box: the stock box beside it is not bought too (Haven at Davidson,
       // hub job 119 gap 5).
       if (typed !== genericBox(typical, typed) && typical.parts.some((row) => /^ACC-MNT-\w*JBOX/i.test(row.partNumber.trim()))) continue;
-      const part = genericBox(typical, typed);
+      // On a job the owner furnishes, the contractor buys the boxes the library prints by others (owner-furnish.ts).
+      const part = genericBox(typical, contractorBox(host as never, typical, typed, given));
       // A head end whose amplifier the AMP Devices replace buys none (hub job 99 gap 1).
       // An all-IP job's head end needs no matrix mixer preamp either: no 70 V zone to feed (Newmark, hub job 142 gap 1).
       const idlePreamp = /^NQ-P0100\b/i.test(part.partNumber.trim()) && allIpPaging(host as never);
@@ -923,19 +934,27 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       const key = named ? `${part.maker}\u0000${part.partNumber}`.toLowerCase() : `${part.maker}\u0000${part.partNumber}\u0000${words}`.toLowerCase();
       // A key row that says "(by others)" is by others, though the part was not marked so (bughunt 27: the pole box read TBD).
       const byOthers = part.byOthers || /\(by others\)\s*$/i.test(part.description);
-      const entry = parts.get(key) ?? { maker: part.maker, part: part.partNumber, description: words.replace(/\s*\(by others\)\s*$/i, ""), qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(), byOthers, pole: poleBoxes.has(part.key) };
       // A row that counts more than one per Device (two panel pairs on a pole) buys that many each (Camden gap 4).
       // "(1 in the kit)": that many come in the lead part's kit, so the row buys the rest (Woodbury, hub job 103 gap 4: the
       // WilsonPro 460149 kit holds one donor, one dome and one surge, and the calculator buys only the extra ones).
       const inKit = Number(/\b(\d+) (?:in|come in|ships? in) the kit\b/i.exec(part.description)?.[1] ?? 0);
       const each = Math.max(0, partQty(part) - inKit);
       if (each === 0) continue;
-      // A row on each leaf buys twice on a pair of doors (Whippany Actuation, job 95 gap 2; Mountainside, job 17 gap 15).
-      entry.qty += part.perLeaf ? users.reduce((sum, device) => sum + each * deviceLeaves(device, typical), 0) : users.length * each;
-      entry.codes.add(typicalCode(typical));
-      for (const device of users) entry.systems.add(deviceSystem(host, device));
-      users.forEach((device) => entry.ids.add(device.id));
-      parts.set(key, entry);
+      // On a job the owner furnishes, the owner hands over an owner-furnished Device's own parts (contacts, REX, a door
+      // station): listed on their own row, not bought (owner-furnish.ts; blind test set 7, job 02, gap 6).
+      const held = byOthers ? [] : users.filter((device) => ownerHoldsPart(host as never, typical, typed, device));
+      const bought = held.length ? users.filter((device) => !held.includes(device)) : users;
+      for (const [list, owner] of [[bought, false], [held, true]] as const) {
+        if (list.length === 0) continue;
+        const at = owner ? `owner\u0000${key}` : key;
+        const entry = parts.get(at) ?? { maker: part.maker, part: part.partNumber, description: words.replace(/\s*\(by others\)\s*$/i, ""), qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(), byOthers: byOthers || owner, ...(owner ? { owner: true } : {}), pole: poleBoxes.has(part.key) };
+        // A row on each leaf buys twice on a pair of doors (Whippany Actuation, job 95 gap 2; Mountainside, job 17 gap 15).
+        entry.qty += part.perLeaf ? list.reduce((sum, device) => sum + each * deviceLeaves(device, typical), 0) : list.length * each;
+        entry.codes.add(typicalCode(typical));
+        for (const device of list) entry.systems.add(deviceSystem(host, device));
+        list.forEach((device) => entry.ids.add(device.id));
+        parts.set(at, entry);
+      }
     }
   }
   // Cameras on one pole share its box (bughunt 27): one box a pole.
@@ -1292,7 +1311,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     .map((entry): SetRow => ({
       deviceIds: [...entry.ids],
       // A part we buy with no maker or part number says TBD, not a blank (Isaiah, 2026-10-02).
-      cells: [[...entry.codes].sort().join(", "), systemsText(entry.systems), entry.byOthers ? `${entry.description} (by others)` : `${entry.description}${packed(entry.maker, entry.part, entry.qty).words}`, tbd(entry.maker, entry.byOthers), tbd(entry.part, entry.byOthers), String(entry.byOthers ? entry.qty : packed(entry.maker, entry.part, entry.qty).qty), `${blocksText(host, entry.ids)}${entry.pole && entry.qty < entry.ids.size ? ` on ${entry.qty} pole${entry.qty === 1 ? "" : "s"}` : ""}`],
+      cells: [[...entry.codes].sort().join(", "), systemsText(entry.systems), entry.owner ? `${entry.description} ${OWNER_WORDS}` : entry.byOthers ? `${entry.description} (by others)` : `${entry.description}${packed(entry.maker, entry.part, entry.qty).words}`, tbd(entry.maker, entry.byOthers), tbd(entry.part, entry.byOthers), String(entry.byOthers ? entry.qty : packed(entry.maker, entry.part, entry.qty).qty), `${blocksText(host, entry.ids)}${entry.pole && entry.qty < entry.ids.size ? ` on ${entry.qty} pole${entry.qty === 1 ? "" : "s"}` : ""}`],
     }));
   return { heading: "Parts", rows: bySystem(rows, 1) };
 }
@@ -1637,6 +1656,7 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     const switches = [...g.wall, ...(g.rack?.items ?? [])].filter((box) => box.kind === "networkSwitch" && !ROUTER_BOX.test(`${box.partNumber} ${box.description}`));
     return { poePlusPlus: switches.length > 0 && switches.every((box) => POE_PLUS_PLUS_SWITCH.test(`${box.partNumber} ${box.description}`)), owners: g.closet.setting.network === "others" };
   };
+  const ownerJob = jobOwnerFurnishes(host as never);
   for (const build of panelJob(host as unknown as PanelHost).builds) {
     const tag = build.panel.tag;
     const id = build.panel.device.id;
@@ -1670,7 +1690,8 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     // A supply in its own box beside the panel, and the batteries it charges, are in that box: LPS-1-01, not ACP-1-01 (look pass 11).
     // An owner-furnished panel's board supply comes with it, but a lock supply Plot adds for the doors is new and EDC's
     // to buy, with its batteries (South River trailer, hub job 116 gap 2: a new AL175ULX printed "by others").
-    const newBox = new Set(status === "owner" && !othersPanels.has(tag) ? build.supplies.filter((supply) => supply.role === "lock" && supply.enclosureTag).map((supply) => supply.enclosureTag!) : []);
+    // On a job the owner furnishes, the owner furnishes the power supplies too (Yonkers spec 1.01 b; owner-furnish.ts).
+    const newBox = new Set(status === "owner" && !othersPanels.has(tag) && !ownerJob ? build.supplies.filter((supply) => supply.role === "lock" && supply.enclosureTag).map((supply) => supply.enclosureTag!) : []);
     const markIn = <P extends Pick<Product, "maker" | "model" | "description" | "orderAs">>(product: P, box: string | undefined): P => (box && newBox.has(box) ? product : mark(product));
     // A kit's own supply comes with the kit; Brivo's supply board is ordered beside the chassis (hub job 128).
     for (const supply of build.supplies) if (!supply.inKit || supply.product.maker === "Brivo") add("Supply", markIn(supply.product, supply.enclosureTag), supply.enclosureTag ?? tag, id);
@@ -1812,7 +1833,7 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
       }
       const plus = unnamedOwners ? poePlusIproCameras(host as unknown as WallFieldHost, g.closet) : [];
       const check = plus.length ? `. Each ${plus.join(" and ")} needs a PoE+ port (802.3at): field verify, else add an i-PRO WJ-PU201P` : "";
-      const description = unnamedOwners ? `Network Switch, the owner's existing PoE switch (by others)${check}` : box.byOthers && !NOT_OURS.test(box.description) ? `${box.description} (by others)` : box.description;
+      const description = unnamedOwners ? `Network Switch, the owner's ${g.ownersNew || box.description === OWNERS_NEW_SWITCH ? "" : "existing "}PoE switch (by others)${check}` : box.byOthers && !NOT_OURS.test(box.description) ? `${box.description} (by others)` : box.description;
       add(box.tag || (WALL_WORDS[box.kind] ?? "Equipment"), unnamedOwners ? { maker: "", model: "", description } : { maker: box.maker, model: shelfUpsPart(box, pagingCloset), description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, wallBoxSystem(box, pagingCloset), WALL_WORDS[box.kind] ?? (PAGING_BACKUP_IDS.has(box.id) ? box.label : undefined));
       // A lock supply carries two 12 V batteries in series, as a panel's own Altronix supply does (panel-layout/build.ts).
       // A box typed over as something else (River Edge's ButterflyMX plug-in adapter on PS-1) charges no batteries (Nov 9 audit A-2).

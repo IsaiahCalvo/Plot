@@ -1,4 +1,5 @@
 import { isWork, statusOf } from "../device-status.ts";
+import { closetPanelsPick, ownerDropsMostly } from "../closet-panels-pick.ts";
 import { libraryCodeOf } from "../typical-numbers.ts";
 import { isExistingCable, isUnboughtCable } from "../cable-types.ts";
 import { isCoaxReuseType, isDataType } from "../links/slots.ts";
@@ -152,6 +153,12 @@ export type ClosetGear = {
   readonly noFireTie?: true;
   /** Door cables that come in over the backbone from another closet to land on a panel here (bughunt 17). */
   readonly arriving?: readonly { readonly from: string; readonly runs: readonly { readonly code: string; readonly count: number }[] }[];
+  /**
+   * The owner's network gear here is new, not on site: a closet not marked existing whose riser says its patch panels
+   * are by others (a fit-out with the network by others, blind test set 7 job 01). The Bill of Materials then says "the
+   * owner's PoE switch", not "existing".
+   */
+  readonly ownersNew?: true;
 };
 
 const DOOR = /^L(W|\d)?$/;
@@ -505,7 +512,10 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const cablingJob = cat6.length + cat6a.length > 0 && [...cat6, ...cat6a].every((d) => deviceSystem(host as unknown as HomeHost, d) === "network");
   // The riser words he typed for the closet ("PP (By Others)") on the owner's network say the same of its panels.
   const panelWordsTheirs = closet.setting.network === "others" && !cablingJob && (modelCloset?.contents ?? []).some((entry) => /^\s*(?:PP|patch\s*panels?)\b.*\bby\s+others\b/i.test(entry));
-  const ownersPanels = (closet.setting.rack === "existing" && closet.setting.network === "others" && !cablingJob) || panelWordsTheirs;
+  // On the owner's network, drops that serve mostly owner-furnished Devices land on the owner's panels, unless he said
+  // the panels are EDC's (closet-panels-pick.ts; blind test set 7, job 04).
+  const ownerDevicePanels = closet.setting.network === "others" && !cablingJob && closetPanelsPick(host as never, closet.key) !== "edc" && ownerDropsMostly([...cat6, ...cat6a]);
+  const ownersPanels = (closet.setting.rack === "existing" && closet.setting.network === "others" && !cablingJob) || panelWordsTheirs || ownerDevicePanels;
   // A closet whose every drop is a camera (the recorder's own drop aside) takes EDC's camera head end (rack-fill.ts).
   const dataDrops = [...cat6, ...cat6a, ...reusedData];
   const camerasOnly = dataDrops.length > 0 && doors.length === 0 && paging.length === 0 && alarm.length === 0 && wall.every((g) => !g.drops || g.kind === "nvr") && dataDrops.every((d) => deviceSystem(host as unknown as HomeHost, d) === "video");
@@ -570,7 +580,9 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   // Panels whose doors take no fire alarm tie-in draw no "Fire Alarm Tie-In (by others)" box (KAL-699 gap 17).
   const fireBuilds = panelJob((host.sections ? host : { ...host, sections: [] }) as unknown as PanelHost).builds.filter((build) => closet.headEnds.some((device) => device.id === build.panel.device.id));
   const noFireTie = fireBuilds.length > 0 && fireBuilds.every((build) => build.noFireTie);
-  const out = { closet, wall, rack, ...(shelf ? { shelf: true as const } : {}), ...(noFireTie ? { noFireTie: true as const } : {}), ...(arriving.length ? { arriving } : {}), ...(noChannel.length ? { noChannel } : {}), ...(hidden.length ? { hidden } : {}), runs: [...runs].map(([code, count]) => ({ code, count })).filter((r) => r.count > 0).sort((a, b) => a.code.localeCompare(b.code)), warnings };
+  // A new closet whose riser says its panels are by others holds the owner's new network gear, not gear on site (job 01).
+  const ownersNew = panelWordsTheirs && closet.setting.wall !== "existing" && closet.setting.rack !== "existing";
+  const out = { closet, wall, rack, ...(ownersNew ? { ownersNew: true as const } : {}), ...(shelf ? { shelf: true as const } : {}), ...(noFireTie ? { noFireTie: true as const } : {}), ...(arriving.length ? { arriving } : {}), ...(noChannel.length ? { noChannel } : {}), ...(hidden.length ? { hidden } : {}), runs: [...runs].map(([code, count]) => ({ code, count })).filter((r) => r.count > 0).sort((a, b) => a.code.localeCompare(b.code)), warnings };
   const { total } = currentRows(out);
   // NEC 210.19/210.20: a continuous load on a 20 A circuit stays at 80%, 16 A.
   if (total > 16) warnings.push(`${closet.name} draws ${total.toFixed(2)} A at 120 VAC. Ask the electrician for ${Math.ceil(total / 16)} dedicated 20 A circuits, 16 A each at most.`);
