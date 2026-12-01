@@ -11,7 +11,7 @@ import type { Sheet } from "./sheet.ts";
 import type { ConePoint } from "./view-cone-geometry.ts";
 import { isGroundFloor, isRoof } from "./floor-label.ts";
 import { planWalls } from "./view-cone-resolve.ts";
-import { namesOneRoom, nearRing, otherFloorsRoom, sameRoom } from "./camera-room-words.ts";
+import { namesOneRoom, nearRing, otherFloorsRoom, ringGap, roomKey, sameRoom, wallBetween, wallOffRing } from "./camera-room-words.ts";
 
 /**
  * How many cameras a room of a known kind takes, as a plain rule from real designs (KAL-612 blind test set 6, fixes 107).
@@ -107,6 +107,54 @@ export const DECK_LEVEL_WORDS: Record<Exclude<DeckLevel, "covered">, string> = {
  * the room next door, past the wall, does not count.
  */
 export const EDGE_FT = 1;
+
+/** Words in a camera's Location that name a place of the room's own kind. A deck's edge cameras always count. */
+const KIND_WORDS: Record<RoomKind, RegExp> = {
+  corridor: /\b(?:corr|corridor|corridors|hall|hallway)\b/i,
+  studio: /\bstudios?\b/i,
+  "rack room": /\b(?:cer|data|server|computer|equipment|racks?)\b/i,
+  lockers: /\blockers?\b/i,
+  "parking deck": /./,
+};
+/** Words that place a camera within a room, not name a room: "east end", "by the door", "northwest". */
+const POSITION_WORDS = /\b(?:north|south|east|west|northeast|northwest|southeast|southwest|end|ends|side|corner|center|centre|middle|mid|near|by|at|of|the|and|above|below|over|on|in|to|door|wall|ceiling|left|right|top|bottom|upper|lower|front|back|rear|camera|cam)\b/g;
+
+/**
+ * Whether a camera's Location names a room other than this one: it has words of its own beyond a room number and a
+ * spot in the room, none of them the room's kind, and it is not this room's name. Fixes 110, blind test 6 job 03: on
+ * Galaxy level 4, C-4-13 ("Vestibule 04R24") stood 0.07 in outside STUDIO 4D's outline and counted as its camera, and
+ * C-4-14 ("Open Workspace 04Z41") counted for Corridor 4.
+ */
+export function namesAnotherRoom(location: string, roomName: string, kind: RoomKind): boolean {
+  if (kind === "parking deck" || !location.trim() || sameRoom(location, roomName)) return false;
+  const own = roomKey(roomName);
+  if (own && ` ${roomKey(location)} `.includes(` ${own} `)) return false;
+  if (KIND_WORDS[kind].test(location)) return false;
+  const rest = placeWords(location).replace(POSITION_WORDS, " ").replace(/\b[0-9a-z-]*\d[0-9a-z-]*\b/g, " ");
+  return /[a-z]{3,}/.test(rest);
+}
+
+/** A placed camera and its spot. */
+type PlacedCamera = { readonly device: Device; readonly p: ConePoint };
+
+/**
+ * The cameras that are a room's: inside its outline, or whose Location is the room's name, or within EDGE_FT outside
+ * its edge (a camera on the room's own wall), unless that edge camera's Location names another room or a traced Wall
+ * stands between it and the room. `camera room` and `camera coverage` count a room's cameras with this one rule (fixes
+ * 110, blind test 6 job 02: coverage counted C-P2-10, "Corridor C2R28", 1.8 in outside the outline, and camera room did
+ * not, so one said the corridor had what it takes and the other asked for one more).
+ */
+export function roomCameras<T extends PlacedCamera>(placed: readonly T[], area: { readonly name: string; readonly ring: readonly ConePoint[] }, kind: RoomKind, edge: number, walls: readonly (readonly [ConePoint, ConePoint])[]): T[] {
+  const key = area.name.trim().toLowerCase();
+  return placed.filter((one) => {
+    const location = one.device.fields?.location ?? "";
+    if (location.trim().toLowerCase() === key) return true;
+    const gap = ringGap(one.p, area.ring);
+    if (gap === 0) return true;
+    if (gap > edge) return false;
+    return !namesAnotherRoom(location, area.name, kind) && !wallOffRing(one.p, area.ring, walls, edge);
+  });
+}
 
 /** Longest run of words read as a room name, not a note. */
 const LONGEST = 32;
@@ -242,11 +290,11 @@ export function roomsShort(sheet: Sheet, cameras: readonly Device[], spots: read
   const spotWords = shown.filter((word) => DECK_SPOT.test(word.text) || mustSeeKind(word.text));
   const extraDomes: DeckDomes[] = [];
   const named = namedAreas(sheet).map((area) => ({ ...area, kind: roomKind(area.name, garage) }));
+  const wallLines = planWalls(sheet);
   const areas = named.flatMap((area): RoomShort[] => {
     const kind = area.kind;
     if (!kind || (kind === "parking deck" && deckLevel(sheet, area.name) !== "covered")) return [];
-    const key = area.name.trim().toLowerCase();
-    const inside = placed.filter((one) => nearRing(one.p, area.ring, edge) || (one.device.fields?.location ?? "").trim().toLowerCase() === key);
+    const inside = roomCameras(placed, area, kind, edge, wallLines);
     const counted = kind === "parking deck" ? inside.filter((one) => allRound(one.device)) : inside;
     if (kind === "parking deck" && perFt) {
       // The engineer's covered decks hang domes only at the stairs, ramps and elevator (SE-110 to SE-114): a dome on open
@@ -263,7 +311,7 @@ export function roomsShort(sheet: Sheet, cameras: readonly Device[], spots: read
   });
   const extra = extraDomes.length ? { extraDomes } : {};
   if (!perFt) return { short: areas, unmeasured: [], ...extra };
-  const walls = planWalls(sheet).length > 0;
+  const walls = wallLines.length > 0;
   const seen = (p: ConePoint, kind: RoomKind): boolean => spots.some((spot) => {
     const reach = walls ? Infinity : VIEW_REACH_FT[kind];
     if (spot.device.placement.kind !== "placed" || !(reach > 0)) return false;
@@ -286,7 +334,8 @@ export function roomsShort(sheet: Sheet, cameras: readonly Device[], spots: read
     if (one && (elsewhere.some((other) => sameRoom(name, other)) || otherFloorsRoom(name, sheet, job.sheets))) return [];
     const near = kind === "corridor" ? CORRIDOR_NEAR_FT : NEAR_FT;
     const key = placeWords(name);
-    const covered = seen(at, kind) || placed.some((cam) => Math.hypot(cam.p.xIn - at.xIn, cam.p.yIn - at.yIn) / perFt <= near) || (one && locations.some((loc) => loc.includes(` ${key} `)));
+    // A camera past a traced Wall is the next room's, however near (fixes 110: job 02's corridor camera 9.3 ft from LOCKERS).
+    const covered = seen(at, kind) || placed.some((cam) => Math.hypot(cam.p.xIn - at.xIn, cam.p.yIn - at.yIn) / perFt <= near && !wallBetween(cam.p, at, wallLines)) || (one && locations.some((loc) => loc.includes(` ${key} `)));
     return [{ room: { name, kind, at, from: "plan" as const, now: 0 }, key: one ? key : null, covered }];
   });
   const coveredNames = new Set(found.flatMap((one) => (one.covered && one.key ? [one.key] : [])));

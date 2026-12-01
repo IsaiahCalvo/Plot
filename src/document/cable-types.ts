@@ -193,6 +193,12 @@ const ON_DEMAND_CABLES: readonly Seed[] = [
   // "one new GameChanger extended-distance run" free-air to the far wall. Paige 258310333, GameChanger riser (CMR), 22 AWG
   // solid, 4 pair: 2.5 Gbps and 100 W PoE to 656 ft (200 m), 10 Mbps to 850 ft (Paige data sheet).
   ["A9", "22AWG – 4P", "Ethernet, Data (CAT 6), Extended Reach", "Paige", "258310333", "Riser, Indoor"],
+  // A bank of turnstile lanes (fixes 110, blind test 6 job 04): Schneider's 550 Madison turnstile diagram (SEC-T01, p73)
+  // runs a "Turnstile Control Cable, Push Button Controller, 16C#22" and a "Power Cable for PED (Max 75 feet), Turnstile
+  // Power Supply, 3C#12" to each master pedestal. D and F are Schneider's power and discrete wiring letters; no Schneider
+  // set uses D5 or F2. No maker part: the BOM prints the gauge.
+  ["D5", "22AWG – 16C", "Turnstile Control (Desk Push Button Controller to Master Pedestal)", "", ""],
+  ["F2", "12AWG – 3C", "Turnstile Power (Supply to Master Pedestal, 75 ft at most)", "", ""],
 ];
 
 /** The codes a job takes only when it uses them (A8, A9), as Cable Types. */

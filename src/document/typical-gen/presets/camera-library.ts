@@ -115,6 +115,23 @@ export const EDC_R27: TypicalSpec = {
   sceneCopy: [...(R27_BASE.sceneCopy ?? []), { items: [26, 32, 72, 90, 91], by: [0, 0], text: { 26: "A1", 32: "Junction Box", 72: "CAT6 Patch Cord", 90: "Cut to length on site,", 91: "1.5 m (59\") max, indoors only" } }],
 };
 
+// R29: the WV-S8544L multi-sensor hung from the slab on a drop pipe, over a covered parking deck's aisles (fixes 110,
+// blind test 6 job 01). The engineer's garage design hangs its WV-S8544LGs from the concrete deck between the beams:
+// "CUT PIPE TO DESIRED LENGTH", "CAMERA HEIGHT TO BE VERIFIED IN FIELD", the lens "NOT LOWER THAN THE CONCRETE BEAMS, BUT
+// AS LOW AS POSSIBLE" (MTA Battery Parking Garage, detail C-1, p14). i-PRO lists the WV-QCL101-W pendant mount bracket
+// and the WV-QSR503F1-W mount bracket (1-1/2 in. ANSI female thread) for the camera (WV-S8544L page, read 2026-12-01),
+// the same pendant R27 draws, with the QCL101-W's 1-1/2 in. NPT pipe up to 1.5 m. No pole, so no pole climb.
+const R29_SPEC = swapDevices(EDC_R27, "R29", "i-PRO Multi-Sensor – Pendant", { CAM: "WV-S8544L", MK1: "WV-QCL101-W", MK3: "WV-QSR503F1-W" });
+const R29_PIPE_WORDS = ["1.5\" Threaded Pipe", "Cut to length on site,", "1.5 m (59\") max"];
+// Under a deck, not an inside ceiling: a deck has no finished ceiling, so that line goes unnamed.
+const R29_CAPTION = "Pendant Mounted - Under Deck";
+export const EDC_R29: TypicalSpec = {
+  ...R29_SPEC,
+  context: R29_SPEC.context.kind === "ceiling" ? { ...R29_SPEC.context, caption: R29_CAPTION, views: R29_SPEC.context.views?.map((view) => ({ ...view, caption: R29_CAPTION, conduit: R29_PIPE_WORDS })) } : R29_SPEC.context,
+  sceneWords: { "Pendant Mounted - Interior": R29_CAPTION, "Ceiling Slab": "Concrete Deck Above", "Finished Ceiling": "" },
+  sceneCopy: (R29_SPEC.sceneCopy ?? []).map((copy) => (copy.text?.[91] ? { ...copy, text: { ...copy.text, 91: "1.5 m (59\") max" } } : copy)),
+};
+
 /** Another camera in a library Typical's place: its mounts and scene stay as the base draws them. */
 const recam = (base: TypicalSpec, code: string, title: string, model: string): TypicalSpec => ({ ...swapDevices(base, code, title, { CAM: model }), ...(base.sceneSwap ? { sceneSwap: base.sceneSwap } : {}) });
 

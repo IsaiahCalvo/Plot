@@ -71,6 +71,8 @@ export type ElevatorDataRun = {
   readonly feet: number | null;
   /** The plan page it hangs on, as the Cable Schedule's Page column prints it. */
   readonly sheet: string;
+  /** Where it hangs, as the Cable Schedule's Location prints it: its closet's name, "IDF R (38-04)", when it hangs in one. */
+  readonly location: string;
 };
 
 /**
@@ -106,6 +108,8 @@ export function elevatorDataRuns(host: SetScheduleHost): ElevatorDataRun[] {
       length: feet === null ? "" : `${feet} ft`,
       feet,
       sheet,
+      // In a closet, the closet's name as every closet row prints it (fixes 110, job 04 rough 3: "38-04" beside "IDF R (38-04)").
+      location: hung && name ? name : build.elevatorRoom?.trim() || build.panel.room,
     }));
   });
 }

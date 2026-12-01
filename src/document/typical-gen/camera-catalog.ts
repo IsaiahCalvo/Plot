@@ -275,6 +275,9 @@ export const MOUNTS: Record<string, Product> = {
   // bracket and the pendant bracket the drop pipe hangs from, drawn with the QSR503's art (no size read).
   "WV-QSR507F1-W": mnt("i-PRO", "WV-QSR507F1-W", "Shroud Bracket for Dual-Sensor Camera, ANSI Female Thread", "iproShroudQSR503", "pendant", 11.81, 2),
   "WV-QCL101-W": mnt("i-PRO", "WV-QCL101-W", "Pendant Mount Bracket", "iproShroudQSR503", "pendant", 11.81, 2),
+  // The S85 multi-sensor's mount bracket with a 1-1/2 in. ANSI female thread, for a drop pipe from the QCL101-W (i-PRO's
+  // WV-S8544L page lists both, read 2026-12-01); drawn with the QSR503's art, no size read.
+  "WV-QSR503F1-W": mnt("i-PRO", "WV-QSR503F1-W", "Mount Bracket, ANSI Female Thread", "iproShroudQSR503", "pendant", 11.81, 2),
   "WV-QCN500-W": mnt("i-PRO", "WV-QCN500-W", "Corner Mount Bracket", "iproCornerQCN", "bracket", 3, 7),
   "WV-QPL500-W": mnt("i-PRO", "WV-QPL500-W", "Pole Mount Bracket", "iproPoleQPL", "bracket", 2.6, 8),
   "WV-QEM500-W": mnt("i-PRO", "WV-QEM500-W", "Embedded Mount Bracket", "iproEmbedQEM", "recessed", 8, 3.8),

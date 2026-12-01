@@ -1,7 +1,7 @@
 import { modelView, type cameraSpots } from "../document/camera-area.ts";
-import { nearRing } from "../document/camera-room-words.ts";
 import { cameraKinds } from "../document/camera-plan.ts";
-import { DECK_LEVEL_WORDS, deckLevel, EDGE_FT, roomKind, roomSizeOf, roomsShort, roomTakes, RULE_WORDS, type DeckDomes, type RoomKind, type RoomShort } from "../document/camera-room-rules.ts";
+import { DECK_LEVEL_WORDS, deckLevel, EDGE_FT, roomCameras, roomKind, roomSizeOf, roomsShort, roomTakes, RULE_WORDS, type DeckDomes, type RoomKind, type RoomShort } from "../document/camera-room-rules.ts";
+import { planWalls } from "../document/view-cone-resolve.ts";
 import { namedAreas } from "../document/sheet-named-areas.ts";
 import type { PlanWord } from "../document/plan-places.ts";
 import { paperInPerFt } from "../document/range-resolve.ts";
@@ -143,7 +143,9 @@ export function areaRoomRow(host: Host, sheet: Sheet, ring: readonly ConePoint[]
   const takes = roomTakes(kind, size);
   const round = new Set(spots.filter(allRoundSpot).map((spot) => spot.device.id));
   const edge = EDGE_FT * perFt;
-  const inside = host.devices.filter((device) => isCamera(host as never, device) && isWork(device) && device.placement.kind === "placed" && device.placement.sheetId === sheet.id && nearRing(device.placement, ring, edge));
+  // One rule with camera coverage (camera-room-rules.ts roomCameras): its Location names it, or it stands in it or on its edge.
+  const placed = host.devices.flatMap((device) => (isCamera(host as never, device) && isWork(device) && device.placement.kind === "placed" && device.placement.sheetId === sheet.id ? [{ device, p: { xIn: device.placement.xIn, yIn: device.placement.yIn } }] : []));
+  const inside = roomCameras(placed, { name: name ?? "", ring }, kind, edge, planWalls(sheet)).map((one) => one.device);
   const has = kind === "parking deck" ? inside.filter((device) => round.has(device.id)).length : inside.length;
   const camera = cameraFor(kind, cameraNames(host));
   const rule = RULE_WORDS[kind];

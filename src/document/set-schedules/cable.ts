@@ -1357,7 +1357,7 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
   // Each AMAG elevator controller's own network cable (elevator-runs.ts).
   const elevators = elevatorDataRuns(host).map((run): SetRow => ({
     deviceIds: [],
-    cells: [run.box.tag, run.code, cableTypeText(host, run.code), run.box.tag, run.box.room, run.closet, run.to, "", run.pathway, run.length || LENGTH_TBD, "", run.sheet],
+    cells: [run.box.tag, run.code, cableTypeText(host, run.code), run.box.tag, run.location, run.closet, run.to, "", run.pathway, run.length || LENGTH_TBD, "", run.sheet],
     locked: ["tag", "location", "length"],
   }));
   if (elevators.length) groups.push({ heading: ELEVATOR_HEADING, rows: elevators });

@@ -61,6 +61,24 @@ export function coneColors(document: ColorDocument, device: Device, polygons: nu
   return [CONE_MODEL_COLORS[index % CONE_MODEL_COLORS.length]!];
 }
 
+/**
+ * How near the Viewport's frame a cropped plan's edge stands, in Viewport inches, for cones to stop there. Past such an
+ * edge there is only a strip of margin up to the frame, so a cone that ran into it looked like it ran off the plan (fixes
+ * 110, blind test 6 job 03: Galaxy B03's top crop stands 0.35 in under the frame, and C-4-01's and C-4-03's cones ran up
+ * to it). A crop edge farther in keeps its cones, as a line drawing's paper goes on white past it (Noor-Ul-Iman, Clifton).
+ */
+const CROP_NEAR_FRAME_IN = 1;
+
+/** The frame, cut back to each crop edge that stands within CROP_NEAR_FRAME_IN of it. */
+function cropNearFrame(frame: { x: number; y: number; w: number; h: number }, p: { xIn: number; yIn: number; widthIn: number; heightIn: number }): { x: number; y: number; w: number; h: number } {
+  const near = (gap: number) => gap > 0 && gap <= CROP_NEAR_FRAME_IN;
+  const left = near(p.xIn - frame.x) ? p.xIn : frame.x;
+  const top = near(p.yIn - frame.y) ? p.yIn : frame.y;
+  const right = near(frame.x + frame.w - (p.xIn + p.widthIn)) ? p.xIn + p.widthIn : frame.x + frame.w;
+  const bottom = near(frame.y + frame.h - (p.yIn + p.heightIn)) ? p.yIn + p.heightIn : frame.y + frame.h;
+  return right > left && bottom > top ? { x: left, y: top, w: right - left, h: bottom - top } : frame;
+}
+
 /** At or under this opacity a plan picture's edge no longer shows on paper. */
 const SEEN_EDGE_OPACITY = 0.25;
 
@@ -83,7 +101,8 @@ export function coneClipBox(sheet: Sheet): { x: number; y: number; w: number; h:
   // flat at its crop had no edge to explain it (hub, Clifton B02, 2026-11-12). A picture file in Color keeps the cut.
   if (!underlay) return frame;
   const paper = display.tone === "faded" || (display.tone === "color" && underlay.source.kind === "pdf");
-  if (!underlayPrints(sheet) || paper || display.opacity <= SEEN_EDGE_OPACITY) return frame;
+  if (!underlayPrints(sheet)) return frame;
+  if (paper || display.opacity <= SEEN_EDGE_OPACITY) return underlay.clip ? cropNearFrame(frame, shownPlacement(underlay)) : frame;
   const p = shownPlacement(underlay);
   const x = Math.max(0, p.xIn);
   const y = Math.max(0, p.yIn);

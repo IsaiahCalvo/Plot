@@ -39,6 +39,7 @@ import { indoorTwinCode } from "../document/camera-indoor-twin.ts";
 import { poleTwinCode } from "../document/camera-pole-twin.ts";
 import { wallTwinCode } from "../document/camera-wall-twin.ts";
 import { wallTwinHint, wallTwinSiteCable, withPlanBuildingWalls } from "./camera-wall-rows.ts";
+import { withDeckPendants } from "./camera-deck-rows.ts";
 import { hornRoomCode, keepsTypicalTap, newSpeakerTap, speakerRoomCode, zoneVoltageTap } from "../document/paging-speaker-default.ts";
 import { poeStationCable } from "../document/poe-station-cable.ts";
 import { isMasterStation, masterStationCode } from "../document/master-station-cable.ts";
@@ -719,7 +720,8 @@ export const DEVICE_COMMANDS: Command[] = [
       const planned = await withPlanCeilings(opened, deviceAddRows(args, known));
       // A multisensor dropped on a building the plan names takes its outdoor wall mount (camera-wall-rows.ts).
       const { ceiling } = planned;
-      const rows = await withPlanBuildingWalls(opened, planned.rows);
+      // A pole multi-sensor dropped over a covered deck you outlined hangs from the slab (camera-deck-rows.ts).
+      const rows = withDeckPendants(opened, await withPlanBuildingWalls(opened, planned.rows));
       const from = flag(args, "from");
       // In a list, a refusal names its row: "Row 12 of devices.csv: There is no Block ...".
       const named = (steps: Step[], i: number): Step[] => from === undefined ? steps : steps.map((step): Step => typeof step !== "function" ? step : (doc) => {

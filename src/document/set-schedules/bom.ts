@@ -1,5 +1,6 @@
 import { wasteOf, withWasteFt } from "../cable-allowances.ts";
 import { TURNSTILE_LANE_ROW, turnstileBankRows } from "./bom-turnstile.ts";
+import { CONTROL_CODE, POWER_CODE, turnstileBank, turnstileCableType } from "./turnstile-runs.ts";
 import { elevatorDataRuns } from "./elevator-runs.ts";
 import { elevatorBoxesOf } from "../panel-layout/elevator-boxes.ts";
 import { withMonitorBoardWords } from "../monitor-board-words.ts";
@@ -21,7 +22,7 @@ import { needsPoePlusPlus, poePlusIproCameras } from "../wall-fields/poe-injecto
 import { AMP_CLOSET_UPS, POE_PLUS_PLUS_SWITCH, ROUTER_BOX, type GearItem } from "../wall-fields/gear.ts";
 import { compareTypicals, partQty, typicalCode, type Typical, type TypicalPart } from "../typicals.ts";
 import { libraryCodeOf } from "../typical-numbers.ts";
-import { cableRunsOf, compositeParts, ownZoneLine, preampCableRuns } from "./cable.ts";
+import { cableRunsOf, compositeParts, ownZoneLine, preampCableRuns, type CableRun } from "./cable.ts";
 import { edcSoldAs, productNamedIn, systemProduct, type SystemProduct } from "../systems/products.ts";
 import { allIpPaging, headEndAmpUnused, isAmpProduct, jobZoneCount, pagingZones } from "../systems/paging-zones.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
@@ -954,7 +955,10 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       const sheet = at?.kind === "placed" ? at.sheetId : "";
       banks.set(sheet, (banks.get(sheet) ?? 0) + 1);
     }
+    // The control and power cables are bought by the foot under Cables, once they have a code (turnstile-runs.ts).
+    const coded = new Set([turnstileCableType(host, CONTROL_CODE) ? "control" : "", turnstileCableType(host, POWER_CODE) ? "power" : ""]);
     for (const row of turnstileBankRows([...banks.values()])) {
+      if ((coded.has("control") && /^Turnstile Control Cable\b/.test(row.description)) || (coded.has("power") && /^Turnstile Power Cable\b/.test(row.description))) continue;
       parts.set(`\u0000turnstile\u0000${row.description.toLowerCase()}`, { maker: "", part: "", description: row.description, qty: row.qty, codes: new Set(lane.codes), ids: new Set(lane.ids), systems: new Set(lane.systems), byOthers: row.byOthers, pole: false });
     }
   }
@@ -1408,10 +1412,24 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     }
     codes.set(run.code, entry);
   }
+  // A bank of turnstile lanes: each master's control and power cable, as the Cable Schedule lists them (turnstile-runs.ts).
+  const laneRuns = new Map<string, CableRun[]>();
+  for (const run of cableRunsOf(host)) laneRuns.set(run.deviceId, [...(laneRuns.get(run.deviceId) ?? []), run]);
+  for (const buy of turnstileBank(host, (device) => laneRuns.get(device.id) ?? []).buys) {
+    const entry = codes.get(buy.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
+    entry.runs += 1;
+    entry.ids.add(buy.laneId);
+    entry.systems.add("Access Control");
+    if (buy.feet !== null) {
+      entry.feet += buy.feet;
+      entry.measured += 1;
+    }
+    codes.set(buy.code, entry);
+  }
   const rows = [...codes.entries()]
     .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
     .map(([code, entry]): SetRow => {
-      const type = host.cableTypes.find((item) => item.code.toUpperCase() === code.toUpperCase());
+      const type = host.cableTypes.find((item) => item.code.toUpperCase() === code.toUpperCase()) ?? ([CONTROL_CODE, POWER_CODE].includes(code) ? turnstileCableType(host, code) ?? undefined : undefined);
       const what = type ? `${type.application}, ${type.description}` : code === "TBD" ? "Cable not chosen yet" : "Not in this job's Cable Types";
       // Cable is bought by the foot: the Qty is feet once every run is measured.
       const qty = String(entry.runs);

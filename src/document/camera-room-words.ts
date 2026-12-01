@@ -73,3 +73,39 @@ export function otherFloorsRoom(name: string, sheet: Pick<Sheet, "buildingFloor"
   if (floor === null || !Number.isInteger(sheet.buildingFloor) || sheet.buildingFloor < 1 || floor === sheet.buildingFloor) return false;
   return sheets.some((one) => one.buildingFloor === floor && (one.building ?? "") === (sheet.building ?? ""));
 }
+
+/** Whether the segment a to b crosses the segment c to d (touching ends count). */
+function crosses(a: ConePoint, b: ConePoint, c: ConePoint, d: ConePoint): boolean {
+  const side = (p: ConePoint, q: ConePoint, r: ConePoint) => (q.xIn - p.xIn) * (r.yIn - p.yIn) - (q.yIn - p.yIn) * (r.xIn - p.xIn);
+  const [d1, d2, d3, d4] = [side(c, d, a), side(c, d, b), side(a, b, c), side(a, b, d)];
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+}
+
+/** Whether a traced Wall stands between two points: a camera past a wall does not stand in the room beyond it. */
+export function wallBetween(a: ConePoint, b: ConePoint, walls: readonly (readonly [ConePoint, ConePoint])[]): boolean {
+  return walls.some(([c, d]) => crosses(a, b, c, d));
+}
+
+/**
+ * Whether a traced Wall stands between a point just outside a ring and the ring's inside: the line from the point to the
+ * ring's nearest edge, carried `inset` past that edge into the room. A camera hung on the room's own wall, inside the
+ * Wall's line, crosses none; one on the far face of the Wall, in the room next door, crosses it.
+ */
+export function wallOffRing(p: ConePoint, ring: readonly ConePoint[], walls: readonly (readonly [ConePoint, ConePoint])[], inset: number): boolean {
+  if (walls.length === 0 || insideRing(p, ring)) return false;
+  let best: { q: ConePoint; d: number } | null = null;
+  for (let i = 0; i < ring.length; i += 1) {
+    const a = ring[i]!;
+    const b = ring[(i + 1) % ring.length]!;
+    const dx = b.xIn - a.xIn;
+    const dy = b.yIn - a.yIn;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 > 0 ? Math.max(0, Math.min(1, ((p.xIn - a.xIn) * dx + (p.yIn - a.yIn) * dy) / len2)) : 0;
+    const q = { xIn: a.xIn + t * dx, yIn: a.yIn + t * dy };
+    const d = Math.hypot(p.xIn - q.xIn, p.yIn - q.yIn);
+    if (!best || d < best.d) best = { q, d };
+  }
+  if (!best || best.d === 0) return false;
+  const inward = { xIn: best.q.xIn + ((best.q.xIn - p.xIn) / best.d) * inset, yIn: best.q.yIn + ((best.q.yIn - p.yIn) / best.d) * inset };
+  return wallBetween(p, inward, walls);
+}

@@ -1,3 +1,4 @@
+import { cableTypeByCode, onDemandCableTypes, type CableType } from "../cable-types.ts";
 import type { Device } from "../device.ts";
 import { TURNSTILE_LANE_ROW } from "./bom-turnstile.ts";
 import { deviceHomeFeet } from "./route-estimate.ts";
@@ -52,32 +53,61 @@ function deskOf(host: SetScheduleHost, lane: Device): Device | null {
 export const POWER_MAX_FT = 75;
 
 /**
- * Where the power supply stands: in the lane's closet when its run is in reach, else within the maker's reach of the
- * pedestal, placed in the field (Madison's lanes measure 115 to 130 ft to their panel's closet).
+ * Where a power supply stands, and its run: in the lane's closet when the lane's own run is in the maker's reach, else at
+ * the desk whose push button controller the control cable runs to, when that is in reach (fixes 110, blind test 6 job 04:
+ * Madison's lanes measure 115 to 130 ft to their closet, and its lobby desk 35 to 50 ft). The desk already takes 120 VAC
+ * for the controller's 24 VDC plug-in supply (SEC-T01, p73), and Gunnebo feeds each master pedestal from a dedicated
+ * mains line it asks the client to bring to it (SpeedStile FP operating manual: "three core, earthed", a breaker and a
+ * lockable disconnect upstream). Neither in reach: within the maker's reach of the pedestal, placed in the field.
  */
-function powerEnd(own: LaneRun | undefined): string {
-  return own && inReach(own) ? own.closet : `Within ${POWER_MAX_FT} ft of the pedestal, verify in field`;
+function powerRun(own: LaneRun | undefined, desk: { where: string; tag: string; feet: number | null } | null): { end: string; pathway: string; length: string; feet: number | null } {
+  if (own && inReach(own)) return { end: own.closet, pathway: own.pathway, length: own.length, feet: feetOf(own.length) };
+  if (desk && desk.feet !== null && desk.feet <= POWER_MAX_FT) return { end: desk.where, pathway: `Estimate: to the desk at ${desk.tag}`, length: `${desk.feet} ft`, feet: desk.feet };
+  return { end: `Within ${POWER_MAX_FT} ft of the pedestal, verify in field`, pathway: "", length: "TBD", feet: null };
 }
 
-function powerRoute(own: LaneRun | undefined): [string, string] {
-  return own && inReach(own) ? [own.pathway, own.length] : ["", "TBD"];
-}
+const feetOf = (length: string): number | null => {
+  const feet = Number(/(\d+)\s*ft/.exec(length)?.[1] ?? NaN);
+  return Number.isFinite(feet) ? feet : null;
+};
 
 /** The lane's own run is no longer than the power cable may be. */
 function inReach(own: LaneRun): boolean {
-  const feet = Number(/(\d+)\s*ft/.exec(own.length)?.[1] ?? NaN);
-  return Number.isFinite(feet) && feet <= POWER_MAX_FT;
+  const feet = feetOf(own.length);
+  return feet !== null && feet <= POWER_MAX_FT;
+}
+
+/** The control and power cables' codes: the job's own Cable Types, else Plot's (cable-types.ts). */
+export const CONTROL_CODE = "D5";
+export const POWER_CODE = "F2";
+
+/**
+ * The Cable Type a turnstile code stands for: the job's, when it has the code for the same cable, else Plot's own. Null
+ * when the job uses the code for another cable: the row then prints no code, as before.
+ */
+export function turnstileCableType(host: Pick<SetScheduleHost, "cableTypes">, code: string): CableType | null {
+  const seed = onDemandCableTypes().find((type) => type.code === code) ?? null;
+  const own = cableTypeByCode(host.cableTypes ?? [], code);
+  if (!own || !seed) return own ?? seed;
+  const plain = (text: string) => text.replace(/\s+/g, "").toUpperCase();
+  return plain(own.description) === plain(seed.description) ? own : null;
 }
 
 /** A lane's own cable, as the Cable Schedule lists it: its tag, closet, length and pathway. */
 export type LaneRun = { readonly tag: string; readonly closet: string; readonly length: string; readonly pathway: string };
 
+/** One bank cable we buy: its code and measured feet (null: not measured). */
+export type TurnstileBuy = { readonly code: string; readonly feet: number | null; readonly laneId: string };
+
 /**
- * The bank's rows. `runsOf` gives each lane's own cables (the first one sets the tags' numbers and the power cable's
- * closet, length and pathway). Banks of one lane give none.
+ * The bank's rows, and the coded cables among them for the Bill of Materials. `runsOf` gives each lane's own cables (the
+ * first one sets the tags' numbers and the power cable's closet, length and pathway). Banks of one lane give none.
  */
-export function turnstileBankCableRows(host: SetScheduleHost, runsOf: (device: Device) => readonly LaneRun[]): SetRow[] {
+export function turnstileBank(host: SetScheduleHost, runsOf: (device: Device) => readonly LaneRun[]): { rows: SetRow[]; buys: TurnstileBuy[] } {
   const rows: SetRow[] = [];
+  const buys: TurnstileBuy[] = [];
+  const control = turnstileCableType(host, CONTROL_CODE) ? CONTROL_CODE : "";
+  const power = turnstileCableType(host, POWER_CODE) ? POWER_CODE : "";
   let supply = 0;
   for (const lanes of turnstileBanks(host)) {
     if (lanes.length < 2) continue;
@@ -88,16 +118,25 @@ export function turnstileBankCableRows(host: SetScheduleHost, runsOf: (device: D
       const number = own?.tag.replace(/^[^-]*-/, "") || lane.name;
       const where = locationOf(lane, host);
       const page = sheetOf(lane);
-      const control = desk ? deviceHomeFeet(host as never, lane, desk) : null;
+      const toDesk = desk ? deviceHomeFeet(host as never, lane, desk) : null;
+      const deskFeet = toDesk?.feet ?? null;
+      const supplyAt = powerRun(own, desk ? { where: deskWhere, tag: desk.name, feet: deskFeet } : null);
       if (i % 2 === 0) supply += 1;
       const next = lanes[i + 1];
       const locked = { locked: ["tag", "location", "length"] };
       rows.push(
-        { deviceIds: [], cells: [`TSC-${number}`, "", "Turnstile Control Cable, 16 conductor 22 AWG", lane.name, where, deskWhere, "Turnstile Push Button Controller", "", control?.feet != null ? `Estimate: to the desk at ${desk!.name}` : "", control?.feet != null ? `${control.feet} ft` : "TBD", "", page], ...locked },
-        { deviceIds: [], cells: [`TSP-${number}`, "", `Turnstile Power Cable, 3 conductor 12 AWG, ${POWER_MAX_FT} ft at most`, lane.name, where, powerEnd(own), `Turnstile Power Supply ${supply}`, "", ...powerRoute(own), "", page], ...locked },
+        { deviceIds: [], cells: [`TSC-${number}`, control, "Turnstile Control Cable, 16 conductor 22 AWG", lane.name, where, deskWhere, "Turnstile Push Button Controller", "", deskFeet != null ? `Estimate: to the desk at ${desk!.name}` : "", deskFeet != null ? `${deskFeet} ft` : "TBD", "", page], ...locked },
+        { deviceIds: [], cells: [`TSP-${number}`, power, `Turnstile Power Cable, 3 conductor 12 AWG, ${POWER_MAX_FT} ft at most`, lane.name, where, supplyAt.end, `Turnstile Power Supply ${supply}`, "", supplyAt.pathway, supplyAt.length, "", page], ...locked },
         { deviceIds: [], cells: [`TSI-${number}`, "", "Pedestal Interconnect, 12C#24, 2C#18 and 4C#22 (by turnstile maker)", lane.name, where, next ? locationOf(next, host) : where, next ? `${next.name} pedestal` : "End pedestal", "", "1 1/4 in. conduit, as the turnstile maker advises", "", "", page], ...locked },
       );
+      if (control) buys.push({ code: control, feet: deskFeet, laneId: lane.id });
+      if (power) buys.push({ code: power, feet: supplyAt.feet, laneId: lane.id });
     });
   }
-  return rows;
+  return { rows, buys };
+}
+
+/** The bank's rows on the Cable Schedule (turnstileBank). */
+export function turnstileBankCableRows(host: SetScheduleHost, runsOf: (device: Device) => readonly LaneRun[]): SetRow[] {
+  return turnstileBank(host, runsOf).rows;
 }
