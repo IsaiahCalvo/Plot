@@ -2079,3 +2079,4 @@ Checked, no change:
 | --- | --- | --- |
 | Buy the second M8 as a board, or the FPO250-2M8 unit | Galaxy buys both M8s in one unit (FPO150/250-2M82M8PNLXE8M3); LifeSafety sells the M8 by itself (ds_m8.pdf) | Keep the FPO250-M8 row and add an M8 row, so the job's own FPO250-M8 picks and tests stay as they are |
 | A PoE note that names CAT words ("CAT6 (A1)") | Only the A52, A50 and B12 notes name the station's run, and they say "on PoE (A1, 802.3af)" | Only a PoE note with no CAT words takes the new code; one that names CAT 6 stays as written |
+| A second M8 on an enclosure with 8 locks or fewer | Galaxy H01 to H08 buy the same unit (two M8) in every enclosure, the 3 and 4 door ones too; the drawings land no lock past output 8 there, and the brief asks for the board only where the drawing uses it | The second M8 only once a lock lands past output 8 |
