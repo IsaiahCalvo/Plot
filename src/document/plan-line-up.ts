@@ -24,6 +24,16 @@ export type PlanLineUp = {
   readonly at: ScaleUv;
   /** The same spot of the building on the other Sheet's plan. */
   readonly to: ScaleUv;
+  /**
+   * A second spot on this plan and the same spot on the other (KAL-612 fixes 106): two spots fix the scale and the turn
+   * between the plans together, for plans drawn turned against each other. Battery Parking Garage draws its original
+   * garage (SE-100, grid A to E across the page) turned against the addition (SE-108, grid 1 to 12 across): their key
+   * maps and the original garage's corner on SE-110 show it. One spot alone maps the scale only, with no turn.
+   */
+  readonly at2?: ScaleUv;
+  readonly to2?: ScaleUv;
+  /** Degrees the other plan is drawn turned from this one, clockwise on the page, when one spot and the turn are known. */
+  readonly turnDeg?: number;
 };
 
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
@@ -36,11 +46,16 @@ const uvOf = (value: unknown): ScaleUv | null => {
 /** Reads a stored line-up; a damaged one is dropped. */
 export function lineUpField(value: unknown): { lineUp?: PlanLineUp } {
   if (!value || typeof value !== "object") return {};
-  const record = value as { sheetId?: unknown; at?: unknown; to?: unknown };
+  const record = value as { sheetId?: unknown; at?: unknown; to?: unknown; at2?: unknown; to2?: unknown; turnDeg?: unknown };
   const at = uvOf(record.at);
   const to = uvOf(record.to);
   if (typeof record.sheetId !== "string" || !record.sheetId || !at || !to) return {};
-  return { lineUp: { sheetId: record.sheetId, at, to } };
+  // A second spot counts only as a pair; a turn only with one spot.
+  const at2 = uvOf(record.at2);
+  const to2 = uvOf(record.to2);
+  const second = at2 && to2 ? { at2, to2 } : {};
+  const turn = !at2 && finite(record.turnDeg) && record.turnDeg !== 0 ? { turnDeg: record.turnDeg } : {};
+  return { lineUp: { sheetId: record.sheetId, at, to, ...second, ...turn } };
 }
 
 const viewportOf = (sheet: Sheet, uv: ScaleUv): Point | null => {
@@ -58,23 +73,65 @@ export function uvOnPlan(sheet: Sheet, point: Point): ScaleUv | null {
 
 type Map = (point: Point) => Point;
 
+/** A turn and scale as one number pair: a point offset times it is the offset on the other plan (complex product). */
+type Spin = { readonly re: number; readonly im: number };
+
+const times = (p: Point, c: Spin): Point => ({ xIn: p.xIn * c.re - p.yIn * c.im, yIn: p.xIn * c.im + p.yIn * c.re });
+
+/**
+ * The pin a Sheet holds to another, as a spot on each plan and the turn and scale from the holder's plan to the other's.
+ * One spot: the plans' own scales and the turn he gave (none by default). Two spots: the spots fix both. Viewport inches
+ * run down the page, so a positive turn is clockwise. Null when the plans lack a scale, or the two spots sit on one point.
+ */
+function pinSpin(holder: Sheet, other: Sheet, pin: PlanLineUp): { a: Point; b: Point; c: Spin } | null {
+  const scaleA = planScaleOf(holder);
+  const scaleB = planScaleOf(other);
+  const a = viewportOf(holder, pin.at);
+  const b = viewportOf(other, pin.to);
+  if (!scaleA || !scaleB || !a || !b) return null;
+  if (pin.at2 && pin.to2) {
+    const a2 = viewportOf(holder, pin.at2);
+    const b2 = viewportOf(other, pin.to2);
+    if (!a2 || !b2) return null;
+    const da = { xIn: a2.xIn - a.xIn, yIn: a2.yIn - a.yIn };
+    const db = { xIn: b2.xIn - b.xIn, yIn: b2.yIn - b.yIn };
+    const size = da.xIn * da.xIn + da.yIn * da.yIn;
+    if (size < 1e-9) return null;
+    return { a, b, c: { re: (db.xIn * da.xIn + db.yIn * da.yIn) / size, im: (db.yIn * da.xIn - db.xIn * da.yIn) / size } };
+  }
+  const k = scaleB / scaleA;
+  const turn = ((pin.turnDeg ?? 0) * Math.PI) / 180;
+  return { a, b, c: { re: k * Math.cos(turn), im: k * Math.sin(turn) } };
+}
+
 /**
  * The map from a point on `one` to the same spot on `other` by the pin between them (either Sheet may hold it): the
- * offset from the pinned spot, in real inches at `one`'s scale, laid off from the pinned spot on `other` at its scale.
- * Null when neither holds a pin to the other, or either plan has no scale.
+ * offset from the pinned spot, in real inches at `one`'s scale, laid off from the pinned spot on `other` at its scale,
+ * turned when the plans are drawn turned. Null when neither holds a pin to the other, or either plan has no scale.
  */
-function pinMap(one: Sheet, other: Sheet): Map | null {
-  const own = one.lineUp?.sheetId === other.id ? { here: one.lineUp.at, there: one.lineUp.to } : null;
-  const theirs = !own && other.lineUp?.sheetId === one.id ? { here: other.lineUp.to, there: other.lineUp.at } : null;
-  const pin = own ?? theirs;
-  const scaleA = planScaleOf(one);
-  const scaleB = planScaleOf(other);
-  if (!pin || !scaleA || !scaleB) return null;
-  const a = viewportOf(one, pin.here);
-  const b = viewportOf(other, pin.there);
-  if (!a || !b) return null;
-  const k = scaleB / scaleA;
-  return (point) => ({ xIn: b.xIn + (point.xIn - a.xIn) * k, yIn: b.yIn + (point.yIn - a.yIn) * k });
+export function lineUpMap(one: Sheet, other: Sheet): Map | null {
+  const own = one.lineUp?.sheetId === other.id ? one.lineUp : null;
+  const theirs = !own && other.lineUp?.sheetId === one.id ? other.lineUp : null;
+  if (own) {
+    const spin = pinSpin(one, other, own);
+    if (!spin) return null;
+    const { a, b, c } = spin;
+    return (point) => {
+      const off = times({ xIn: point.xIn - a.xIn, yIn: point.yIn - a.yIn }, c);
+      return { xIn: b.xIn + off.xIn, yIn: b.yIn + off.yIn };
+    };
+  }
+  if (!theirs) return null;
+  const spin = pinSpin(other, one, theirs);
+  if (!spin) return null;
+  // Held by the other Sheet: run its map backward.
+  const { a, b, c } = spin;
+  const size = c.re * c.re + c.im * c.im;
+  const back = { re: c.re / size, im: -c.im / size };
+  return (point) => {
+    const off = times({ xIn: point.xIn - b.xIn, yIn: point.yIn - b.yIn }, back);
+    return { xIn: a.xIn + off.xIn, yIn: a.yIn + off.yIn };
+  };
 }
 
 const sameBuilding = (a: Sheet, b: Sheet): boolean => (a.building ?? "").trim().toLowerCase() === (b.building ?? "").trim().toLowerCase();
@@ -98,7 +155,7 @@ export function pinnedMap(sheets: readonly Sheet[], from: Sheet, to: Sheet, page
     for (const step of front) {
       for (const sheet of pool) {
         if (sheet.id === step.sheet.id) continue;
-        const pin = pinMap(step.sheet, sheet);
+        const pin = lineUpMap(step.sheet, sheet);
         // A page match only between floors: two plans of one floor sit side by side, not stacked (bughunt 17).
         const page = pin || sheet.buildingFloor === step.sheet.buildingFloor ? null : pageMap(step.sheet, sheet);
         const edge = pin ?? page;

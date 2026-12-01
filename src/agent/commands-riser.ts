@@ -222,7 +222,10 @@ export function unmeasuredBackboneWarning(document: PlotDocument, backboneId: st
     const spot = closetSpotsOf(closet).find((one) => !one.riser);
     return spot ? drawingNumber(spot.sheetId) : "<sheet>";
   };
-  const pin = sameBuilding ? ` Or pin the two plans together at a spot they share (a column or a stair): plot sheet line-up ${jobWord} ${planOf(from)} --at x,y --to ${planOf(to)} --to-at x,y.` : "";
+  const command = `plot sheet line-up ${jobWord} ${planOf(from)} --at x,y --to ${planOf(to)} --to-at x,y`;
+  // No plan shows both closets (a building and its addition): a pin needs a spot both plans show, and plans drawn
+  // turned need two (KAL-612 fixes 106, set 6 job 01 round 5: a pin on a spot only one plan showed misplaces the closet).
+  const pin = !sameBuilding ? "" : feet === null ? ` A pin needs a spot both plans show, such as a column or a stair corner. If they share one, pin them together there: ${command}. Give --at and --to-at twice when one plan is drawn turned.` : ` Or pin the two plans together at a spot they share (a column or a stair): ${command}.`;
   return `The backbone from ${a} to ${b} ${what}. Type the measured length: plot riser backbone edit ${jobWord} --from "${a}" --to "${b}" --length 400.${pin}`;
 }
 
