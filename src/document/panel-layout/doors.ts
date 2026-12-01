@@ -80,6 +80,8 @@ export function pickedFamily(panel: Pick<JobPanel, "monitorCast">, fromDoors: Pa
 export function familyOfModel(model: string): PanelFamily | null {
   const m = model.toUpperCase();
   if (/LENS/.test(m)) return "lens";
+  // Software House iSTAR: "iSTAR Ultra SE", "Software House", a kit part (USTAR016-SE, GSTAR016-SE) or C•CURE.
+  if (/I-?STAR|SOFTWARE\s?HOUSE|\b[UG]STAR[\d-]|C\W?CURE/.test(m)) return "istar";
   if (/\bAC[\s-]?(12|41|42|43|62)\b|VERKADA/.test(m)) return "verkada";
   if (/I-?PRO|MONITORCAST|\bMC-/.test(m)) return "ipro";
   if (/AMAG|M2150|SYMMETRY/.test(m)) return "amag";
@@ -135,7 +137,7 @@ export function jobPanels(host: PanelHost): JobPanel[] {
       const own = familyOfModel(model);
       // A blank Model on a MonitorCast job, or one naming Mercury boards by their bare part (LP1502), is i-PRO's.
       const family = monitorCast && own === "mercury" && /^\s*(MERCURY\s+)?[LM]P[\s-]?15\d\d\s*$/i.test(model) ? "ipro" : own;
-      const lenel = family !== "ipro" && family !== "verkada" && family !== "amag" && family !== "brivo" && family !== "lens" && lenelPanel(model, lenelJob);
+      const lenel = family !== "ipro" && family !== "verkada" && family !== "amag" && family !== "brivo" && family !== "lens" && family !== "istar" && lenelPanel(model, lenelJob);
       return { device, tag: device.name, model, family, ...(monitorCast && family === null ? { monitorCast: true as const } : {}), ...(lenel ? { lenel: true as const } : {}), room: closet ?? (deviceField(device, "location").trim() || zones[device.id] || "") };
     })
     .sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }));

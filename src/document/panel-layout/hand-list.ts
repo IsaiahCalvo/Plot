@@ -2,7 +2,7 @@ import type { Sheet } from "../sheet.ts";
 import { PANEL_SECTION, panelLayoutPages, type PanelSheetHost } from "../panel-sheets.ts";
 import { tagSuffix, type PanelBuild } from "./build.ts";
 import { doorWords, portOnBoard } from "./hand-build.ts";
-import { panelKeyOf, supplyStem } from "./hand.ts";
+import { ALL_PANELS, panelKeyOf, supplyStem } from "./hand.ts";
 import { panelJob } from "./index.ts";
 
 /**
@@ -32,6 +32,8 @@ export function panelHandFacts(host: PanelSheetHost): (key: string, value: unkno
   return (key, value) => {
     const at = panelKeyOf(key);
     if (!at) return null;
+    const powerWords = (pick: unknown): string => (pick === "lifesafety" ? "LifeSafety Power" : "Altronix");
+    if (at.kind === "power" && at.acpId === ALL_PANELS) return { words: `Power supplies: ${powerWords(value)} on every panel that has no pick of its own`, used: true, sheetIds: [] };
     const build = builds.get(at.acpId);
     const sheetIds = build && sheets.has(at.acpId) ? [sheets.get(at.acpId)!] : [];
     const gone = (words: string): HandFacts => ({ words, used: false, sheetIds: [] });
@@ -60,6 +62,7 @@ export function panelHandFacts(host: PanelSheetHost): (key: string, value: unkno
       const first = own[0];
       return build.batteryHand ? { words: `Batteries: ${own.length} x ${first ? `${[first.maker, first.model].filter(Boolean).join(" ") || "battery"}, ${first.volts} V ${first.ah} Ah` : "none"} on ${tag}`, used: true, sheetIds } : gone(`Batteries on ${tag} that Plot can't use`);
     }
+    if (at.kind === "power") return { words: `Power supplies: ${powerWords(value)} on ${tag}`, used: true, sheetIds };
     if (at.kind === "elevatorRoom") return build.elevators?.length ? { words: `Elevator controller room: ${String(value)} for ${(build.elevatorTags ?? []).join(", ")} on ${tag}`, used: true, sheetIds: [] } : gone(`Elevator controller room on ${tag}, which has no elevator controller`);
     const added = [...build.boards, ...(build.hiddenBoards ?? [])].filter((one) => one.added);
     return added.length > 0 ? { words: `Added ${added.length === 1 ? "board" : "boards"}: ${added.map((one: PanelBuild["boards"][number]) => `${one.position} (${one.product.model})`).join(", ")} on ${tag}`, used: true, sheetIds } : gone(`Added boards on ${tag} that Plot can't use`);

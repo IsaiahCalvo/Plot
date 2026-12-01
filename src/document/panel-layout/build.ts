@@ -9,6 +9,7 @@ import {
 import { isIntercomDoor, pickedFamily, type JobDoor, type JobPanel } from "./doors.ts";
 import { gatewayModel, gatewayOnFamily, gatewayProductOf, hasGateway, MERCURY_GATEWAYS, VERKADA_GATEWAYS } from "./wireless.ts";
 import { boardCount, lockSupplyCount, verkadaControllers } from "../gear-model/rules.ts";
+import { ISTAR_ACM, ISTAR_ACM_SE, ISTAR_G2_16, ISTAR_G2_8, ISTAR_GCM, ISTAR_PSU, ISTAR_READERS, ISTAR_SE_16, ISTAR_SE_8, ISTAR_ULTRA_16, ISTAR_ULTRA_8 } from "./catalog.ts";
 import { AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC244, AMAG_AC84, AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, LENEL_TROVE, type AmagCabinet } from "./catalog.ts";
 import type { GatewaySupply } from "./gateway-supply.ts";
 import { boardByModel, supplyByModel, supplyStem, type BatteryPick, type PanelHand } from "./hand.ts";
@@ -189,7 +190,7 @@ export interface PanelBuild {
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 /** How many doors past its own a panel is sized for, at most, to keep the boards its doors went out on. */
 const MAX_GROW = 64;
-const FAMILY_NAME: Record<PanelFamily, string> = { verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS", brivo: "Brivo" };
+const FAMILY_NAME: Record<PanelFamily, string> = { verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS", brivo: "Brivo", istar: "Software House iSTAR" };
 /** "a Mercury", "an AMAG": the article the family name takes when read aloud. */
 const aFamily = (family: PanelFamily): string => `${family === "amag" ? "an" : "a"} ${FAMILY_NAME[family]}`;
 
@@ -320,6 +321,32 @@ function brivoBoards(count: number): Board[] {
   return [BRIVO_MAIN, ...Array.from({ length: Math.ceil(Math.max(0, count - BRIVO_MAIN.doors) / BRIVO_DOOR_BOARD.doors) }, () => BRIVO_DOOR_BOARD)];
 }
 
+/** The iSTAR his Model names: the G2 SE, the Ultra (not SE, no supply in its box), else the Ultra SE (its Pro Mode too). */
+export function istarKind(model: string): "g2" | "ultra" | "se" {
+  if (/\bG2\b|GSTAR/i.test(model)) return "g2";
+  if (/\bULTRA\b(?![\s-]*(SE|G2)\b)|\bUSTAR0\d\d\b(?!-SE)/i.test(model)) return "ultra";
+  return "se";
+}
+
+/**
+ * Software House iSTAR boards for `count` readers (catalog.ts ISTAR_*): the GCM, then an ACM for each eight readers, two at
+ * most (USTAR016-SE). Past sixteen the panel runs out of ports, as an AMAG one does: another ACP takes the rest.
+ */
+function istarBoards(count: number, model: string): Board[] {
+  const acm = istarKind(model) === "ultra" ? ISTAR_ACM : ISTAR_ACM_SE;
+  const acms = Math.min(ISTAR_READERS / acm.doors, Math.max(1, Math.ceil(Math.max(0, count) / acm.doors)));
+  return [ISTAR_GCM, ...Array.from({ length: acms }, () => acm)];
+}
+
+/** The kit an iSTAR panel is bought as: its enclosure, with the GCM and ACMs (and the Ultra SE's supply) inside. */
+function istarEnclosure(boards: readonly Board[], model: string): Enclosure {
+  const two = boards.filter((board) => board.doors > 0).length > 1;
+  const kind = istarKind(model);
+  if (kind === "g2") return two ? ISTAR_G2_16 : ISTAR_G2_8;
+  if (kind === "ultra") return two ? ISTAR_ULTRA_16 : ISTAR_ULTRA_8;
+  return two ? ISTAR_SE_16 : ISTAR_SE_8;
+}
+
 /**
  * Lenel OnGuard boards for `count` reader doors (catalog.ts LENEL_*). Schneider's Galaxy panels run on an LNL-X3300,
  * which has no reader port, with LNL-1320-S3 dual reader boards for the doors and an LNL-1300-S3 for an odd last door
@@ -422,7 +449,7 @@ export function tagSuffix(tag: string): string {
  * (`lifeSafetyPower`) puts a Mercury panel's boards and both supplies in the LifeSafety E8M2, and gives an
  * AMAG panel a LifeSafety FPO lock supply.
  */
-function supplies(family: PanelFamily, tag: string, dryLocks: number, cabinet: AmagCabinet | null, lsp = false, kit = false): PlacedSupply[] {
+function supplies(family: PanelFamily, tag: string, dryLocks: number, cabinet: AmagCabinet | null, lsp = false, kit = false, model = ""): PlacedSupply[] {
   if (family === "lens") return [];
   const sfx = tagSuffix(tag);
   // A wireless-only Mercury panel in a Trove1 kit: the kit's own supply powers the boards and gateways; no lock supply.
@@ -437,6 +464,13 @@ function supplies(family: PanelFamily, tag: string, dryLocks: number, cabinet: A
   if (family === "verkada") return locksOf(ALTRONIX_LOCK, 0, true);
   // Brivo: the chassis' own supply board runs the boards and readers; locks take an Altronix supply beside it.
   if (family === "brivo") return [...locksOf(ALTRONIX_LOCK, 0, true), { tag: `DPS1-${sfx}`, product: BRIVO_PSB, role: "board", inKit: true }];
+  // iSTAR Ultra SE: its kit's own supply runs the boards and readers, and the SE has no lock power of its own (install
+  // guide: "no embedded lock power management"), so locks take an Altronix supply beside it. The Ultra's kit has no
+  // supply: an Altronix board supply beside it too, as on a Mercury panel.
+  if (family === "istar") {
+    if (istarKind(model) === "ultra") return [...locksOf(ALTRONIX_LOCK, 0, true), { tag: `DPS1-${sfx}`, product: ALTRONIX_BOARD, role: "board", outside: true, enclosureTag: `DPS-${sfx}` }];
+    return [...locksOf(ALTRONIX_LOCK, 0, true), { tag: `DPS1-${sfx}`, product: ISTAR_PSU, role: "board", inKit: true }];
+  }
   if (family === "amag") return [{ tag: `CPS1a-${sfx}`, product: cabinet!.psu, role: "board" }, ...locksOf(lsp ? LSP_FPO250 : ALTRONIX_LOCK, 1, true)];
   if (lsp) return [...locksOf(LSP_FPO250, 1, false), { tag: `DPS1-${sfx}`, product: LSP_FPO150, role: "board" }];
   // i-PRO MonitorCast: the Trove2 kit's own lock and board power (South Amboy gap 4); past its eight lock
@@ -529,6 +563,8 @@ function batteries(family: PanelFamily, boards: readonly PlacedBoard[], power: r
   if (family === "lens") return [BATTERY_7AH, BATTERY_7AH];
   // Brivo: the chassis' 14 Ah first, then two 7 Ah for each Altronix lock supply beside it.
   if (family === "brivo") return [BATTERY_14AH, ...power.filter((p) => !p.inKit).flatMap(supplyPair)];
+  // iSTAR: two 12 V 7 Ah in the Ultra SE's box for its own supply (catalog.ts ISTAR_PSU, `check`), then a pair on each Altronix supply.
+  if (family === "istar") return [...(power.some((p) => p.inKit) ? [BATTERY_7AH, BATTERY_7AH] : []), ...power.filter((p) => !p.inKit).flatMap(supplyPair)];
   // Columbia SEC-J07: one 12 V battery on each AMAG supply, two on each Altronix supply.
   return power.flatMap(supplyPair);
 }
@@ -649,7 +685,10 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const doors = (intercoms.length > 0 ? given.filter((door) => !intercoms.includes(door)) : given).map((door) => (door.gateway ? gatewayOnFamily(door, family) : door));
   // His enclosure pick (Manchester Phase 3, ClickUp job 32 gap 7) wins over Plot's; an E8M2 brings LifeSafety power.
   const handEnclosure = hand?.enclosure ? enclosureByModel(family, hand.enclosure) : null;
-  const lsp = handEnclosure ? handEnclosure === LSP_E8M : (family === "mercury" || family === "amag" || family === "ipro") && lifeSafetyPower(panel.model);
+  // His power pick (plot panel set --power, for this panel or all of them) wins over the Model's words; Altronix stays
+  // Plot's default (Isaiah, 2026-10-02). Schneider hangs LifeSafety FPO supplies on Lenel (Galaxy p14 to p21; KAL-612 fixes 111).
+  const lspFamily = family === "mercury" || family === "amag" || family === "ipro";
+  const lsp = handEnclosure ? handEnclosure === LSP_E8M : lspFamily && (hand?.power ? hand.power === "lifesafety" : lifeSafetyPower(panel.model));
   const access = family !== "lens";
   const pims = doors.filter((door) => door.gateway || hasGateway(door.wiring)).length;
   // A subpanel enclosure has no controller of its own, so a gateway there lands on an MR52's reader port.
@@ -674,13 +713,13 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     const inputs = Array.from({ length: Math.ceil(monitors.length / MR16IN_INPUTS) }, () => (family === "ipro" ? IPRO_MR16IN : lenel ? LENEL_1100 : MERCURY_MR16IN));
     const subBoards = sub ? (lenel ? lenelReaderBoards(count) : Array.from({ length: Math.ceil(Math.max(0, count) / MERCURY_MR52.doors) }, () => (family === "ipro" ? IPRO_MR52 : MERCURY_MR52))) : null;
     const heads = lenel ? lenelBoards(count, panel.model, chains) : null;
-    const boardsFor = family === "verkada" ? null : family === "brivo" ? brivoBoards(count) : amag ? amag.boards : subBoards ? [...subBoards, ...inputs] : heads ? [...heads, ...inputs] : access ? [...mercuryBoards(family, count, panel.model, chains), ...inputs] : [];
+    const boardsFor = family === "verkada" ? null : family === "brivo" ? brivoBoards(count) : family === "istar" ? istarBoards(count, panel.model) : amag ? amag.boards : subBoards ? [...subBoards, ...inputs] : heads ? [...heads, ...inputs] : access ? [...mercuryBoards(family, count, panel.model, chains), ...inputs] : [];
     // An i-PRO gateway panel with up to four wired locks and two boards fits the 4-door Trove1 kit, whose ACM4
     // has four lock outputs: EDC's Manchester Phase 3 estimate buys a Trove 1 for the MP1501, one MR52, three
     // gateways and one strike door; Plot drew a Trove 2 (hub, 2026-11-12).
     const fewLocks = family === "ipro" && mercuryBus && !lsp && locks > 0 && locks <= TROVE1_LOCK_SUPPLY.outputs;
     const kit = handEnclosure ? isTrove1Kit(handEnclosure) : (wirelessOnly || fewLocks) && !!boardsFor && boardsFor.length <= ALTRONIX_TROVE1_KIT.slots;
-    const enclosure = handEnclosure ?? (family === "verkada" ? null : family === "brivo" ? ((boardsFor?.length ?? 1) <= BRIVO_CHASSIS.slots ? BRIVO_CHASSIS : BRIVO_CHASSIS_LARGE) : amag ? amag.cabinet : kit ? (family === "ipro" ? (boardsFor!.length > 1 || fewLocks ? IPRO_TROVE1_KIT_4 : IPRO_TROVE1_KIT) : ALTRONIX_TROVE1_KIT) : lsp ? LSP_E8M : family === "ipro" ? IPRO_TROVE2_KIT : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE);
+    const enclosure = handEnclosure ?? (family === "verkada" ? null : family === "istar" ? istarEnclosure(boardsFor ?? [], panel.model) : family === "brivo" ? ((boardsFor?.length ?? 1) <= BRIVO_CHASSIS.slots ? BRIVO_CHASSIS : BRIVO_CHASSIS_LARGE) : amag ? amag.cabinet : kit ? (family === "ipro" ? (boardsFor!.length > 1 || fewLocks ? IPRO_TROVE1_KIT_4 : IPRO_TROVE1_KIT) : ALTRONIX_TROVE1_KIT) : lsp ? LSP_E8M : family === "ipro" ? IPRO_TROVE2_KIT : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE);
     const chosen = family === "verkada" ? verkadaBoards(panel.model, count, intercoms.length, pims) : { boards: boardsFor ?? [], fixed: false };
     return { amag, enclosure, chosen, kit };
   };
@@ -738,7 +777,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const handNone = (s: PlacedSupply): boolean => /^none$/i.test(hand?.supplies.get(supplyStem(s.tag, sfx)) ?? "");
   // Every lock on its outputs set for 24 VDC (A44, A45): the 24 V Class 2 model, as EDC sells it (catalog ALTRONIX_LOCK_24).
   const at24 = locksAt24([...dry, ...intercomDry]);
-  const power = supplies(family, panel.tag, dry.length + intercomDry.length, cabinet, lsp, kit).filter((s) => !handNone(s)).map((s): PlacedSupply => {
+  const power = supplies(family, panel.tag, dry.length + intercomDry.length, cabinet, lsp, kit, panel.model).filter((s) => !handNone(s)).map((s): PlacedSupply => {
     if (at24 && s.product === ALTRONIX_LOCK) s = { ...s, product: ALTRONIX_LOCK_24 };
     const model = hand?.supplies.get(supplyStem(s.tag, sfx));
     const product = model ? supplyByModel(model) : null;

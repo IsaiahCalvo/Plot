@@ -618,8 +618,12 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     // though its Model still says LP1502 (OCVTS Jackson, hub job 168 gap 4).
     // It buys by the board's order code and maker, as Head End lists it: the Blocks row said MC-MR52 with no maker where
     // Head End said i-PRO MC-MR52-S3B (OWNCS, blind test 2 round 5 job 09 bug B3).
-    const firstBoard = !typical && blockOf(host, device)?.figure === "acp" ? panelJob(host as unknown as PanelHost).builds.find((build) => build.panel.device.id === device.id)?.boards[0]?.product : undefined;
-    const panelBoard = firstBoard ? firstBoard.orderAs ?? firstBoard.model : undefined;
+    const acpBuild = !typical && blockOf(host, device)?.figure === "acp" ? panelJob(host as unknown as PanelHost).builds.find((build) => build.panel.device.id === device.id) : undefined;
+    // A board that ships in its kit is not bought alone: the row names the kit, as Head End buys it (Software House
+    // iSTAR Ultra SE: USTAR016-SE holds the GCM and two ACMs; KAL-612 fixes 111).
+    const kitBoard = acpBuild?.boards[0]?.product.inKit ? acpBuild.enclosure : undefined;
+    const firstBoard = kitBoard ?? acpBuild?.boards[0]?.product;
+    const panelBoard = kitBoard ? kitBoard.partNumber ?? kitBoard.model : firstBoard ? firstBoard.orderAs ?? firstBoard.model : undefined;
     // A LENS-3 head end on a Typical drawn on the LENS-2 cabinet (X12's PA tie-in) buys EDC's LENSBASE3A, the LENS-2 board
     // with the wireless base station, not a LENS-2 (Amity Orange, blind test round 2 bug 6; Amity LENS-3 quote 2025-05-27).
     const lens3Head = !!named && named.partNumber.trim().toUpperCase() === LENS_2_HEAD.partNumber && isLens3(device);
@@ -1651,7 +1655,8 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     // An AC12 that carries wireless locks on its gateway hubs is no 1-door controller: it serves up to 16 of them
     // (Somers Point, hub job 148 gap 5; Verkada's calculator: "ACU up to 16 Wireless Doors").
     const wirelessWords = (product: Product): Product => ((build.wireless.length || build.landings.some((landing) => landing.pimBus !== undefined)) && /^AC12$/i.test(product.model.trim()) ? { ...product, description: `${product.description}, up to 16 Wireless Doors on its Gateway Hubs` } : product);
-    for (const board of build.boards) add("Board", mark(wirelessWords(board.product)), tag, id);
+    // An iSTAR kit's GCM and ACMs come in the kit, bought once as the enclosure; a board he added by hand is bought.
+    for (const board of build.boards) if (!board.product.inKit || board.added) add("Board", mark(wirelessWords(board.product)), tag, id);
     // An AC12 takes Verkada's 60 W high-surge PoE++ injector, as EDC's access calculators buy one per AC12 (Varisco, hub
     // job 4 gap 12; Bridgewater, job 81 gap 4), unless its closet's switches give 802.3bt themselves (KAL-623). On the
     // owner's network the owner's switch powers it: Verkada runs the AC12 on 802.3at PoE+ (30 W), PoE++ only for PoE

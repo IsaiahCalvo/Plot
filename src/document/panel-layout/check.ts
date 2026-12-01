@@ -340,7 +340,9 @@ export function checkPanel(build: PanelBuild, others: readonly PanelBuild[] = []
       continue;
     }
     if (row.aux || row.capacityMa === null) continue;
-    const limit = supplyLimitMa(row.capacityMa);
+    // A kit supply rated at the maker's fully loaded draw is held to that draw, not 80 percent of it (iSTAR Ultra SE).
+    const fullLoad = build.supplies.some((s) => s.tag === row.supply && s.product.fullLoad);
+    const limit = fullLoad ? row.capacityMa : supplyLimitMa(row.capacityMa);
     if (row.totalMa <= limit) continue;
     // Past 80 percent but within its rating: it works, but leaves no room to charge or for inrush (bughunt 16).
     if (row.totalMa <= row.capacityMa) {

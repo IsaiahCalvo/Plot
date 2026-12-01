@@ -167,6 +167,19 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "Hanwha XNF-8010R": fisheye(192, 2048),
   "Hanwha PNM-7082RVD": heads(2, [107, 56], 1920),
   "Hanwha PNM-C16083RVQ": heads(4, [100, 53], 2592),
+  // Avigilon (KAL-612 blind test 7, fixes 111; datasheets read 2026-12-01), 16:9 where both are printed. H6A dome 4.4-9.3 mm:
+  // 111° to 47° at 2688 px (4MP), 109° to 47° at 3328 px (6MP). H5A dual head 3.35-7.0 mm: 91° to 43° a head, 2048 px (3MP)
+  // or 2592 px (5MP). H5A multisensor 3.3-5.7 mm: 97° to 53° a head at 1920 px (3MP), 106° to 58° at 2560 px (5MP). H5A
+  // fisheye 1.4 mm: 180° on a 2048 x 2048 sensor.
+  "Avigilon 4.0C-H6A-D1": zoom(111, 47, 2688),
+  "Avigilon 6.0C-H6A-DO1-IR": zoom(109, 47, 3328),
+  "Avigilon 6.0C-H5DH-DO1-IR": heads(2, [91, 43], 2048),
+  "Avigilon 10.0C-H5DH-DO1-IR": heads(2, [91, 43], 2592),
+  "Avigilon 9.0C-H5A-3MH": heads(3, [97, 53], 1920),
+  "Avigilon 15.0C-H5A-3MH": heads(3, [106, 58], 2560),
+  "Avigilon 12C-H5A-4MH": heads(4, [97, 53], 1920),
+  "Avigilon 20C-H5A-4MH": heads(4, [106, 58], 2560),
+  "Avigilon 8.0C-H5A-FE-DO1": fisheye(180, 2048),
 };
 
 /** The lens for a typical part's `productId` ("Axis P3265-LV"), or null when Plot has none. */

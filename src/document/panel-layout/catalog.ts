@@ -7,7 +7,7 @@
  * the report lists them for Isaiah to confirm.
  */
 
-export type PanelFamily = "verkada" | "mercury" | "amag" | "ipro" | "lens" | "brivo";
+export type PanelFamily = "verkada" | "mercury" | "amag" | "ipro" | "lens" | "brivo" | "istar";
 
 export const FAMILY_WORDS: Record<PanelFamily, string> = {
   verkada: "Verkada",
@@ -16,6 +16,7 @@ export const FAMILY_WORDS: Record<PanelFamily, string> = {
   ipro: "i-PRO MonitorCast",
   lens: "LENS",
   brivo: "Brivo ACS6100",
+  istar: "Software House iSTAR",
 };
 
 export interface Product {
@@ -67,6 +68,8 @@ export interface Board extends Product {
   readonly fai?: boolean;
   /** Plugs onto another board rather than taking a slot (AMAG AC8/4). */
   readonly module?: boolean;
+  /** Comes in the enclosure's kit (the iSTAR Ultra SE's GCM and ACMs): drawn and wired, never bought on its own. */
+  readonly inKit?: boolean;
 }
 
 /** A board that splits a supply into outputs: Altronix ACM8 or PD8UL, LifeSafety M8 or D8P. */
@@ -93,6 +96,8 @@ export interface Supply extends Product {
   readonly outputAmps: number;
   /** "Output". */
   readonly outputWord: string;
+  /** Its amps is what the maker says the full kit draws (iSTAR Ultra SE): the maker sized it, so no 80 percent headroom. */
+  readonly fullLoad?: boolean;
 }
 
 export interface Enclosure extends Product {
@@ -549,4 +554,53 @@ export const AMAG_CAB4A: AmagCabinet = {
 export const AMAG_CAB5: AmagCabinet = {
   maker: "AMAG", description: "Access Control Enclosure", model: "MN-CAB5", h: 26.2, w: 20.8, d: 4.1, slots: 2, doorSlots: 0,
   psu: amagPsu("MN-PSU-6", 6), transformer: amagTransformer("MN-TRANS-150-UL"), inputWords: "Not published",
+};
+
+/**
+ * Software House iSTAR (KAL-612 blind test 7, fixes 111: the Yonkers School 35 conformed set hangs an "iSTAR Ultra SE &
+ * SPS-9900/UIB, 16 doors" in each closet, SE-300 to SE-302). Sources, read 2026-12-01:
+ * - iSTAR Ultra SE installation guide (manuals.online copy): GCM plus ACMs; "The maximum number of readers per ACM is 8";
+ *   per ACM in Ultra mode 16 inputs and 8 Form C relays, dry 5 A at 30 VDC, "no embedded lock power management"; the
+ *   wall mount enclosure 24.25 x 16.5 x 4 in, 26.5 lb; it ships with a power supply installed; GCM input 12 VDC, 1.5 A
+ *   minimum, 4.5 A maximum fully loaded. Order as kits: USTAR008-SE (GCM, one ACM, wall mount enclosure, power supply,
+ *   up to 8 readers), USTAR016-SE (GCM, two ACMs, up to 16 readers); USTAR-ACM-SE is the ACM board alone. Pro Mode runs
+ *   the same boards for C•CURE 800/8000.
+ * - iSTAR Ultra data sheet (sourcesecurity.com): the iSTAR Ultra (not SE) ACM has 8 readers, 24 inputs, 16 relays and two
+ *   lock power feeds; its enclosure is 25 x 22 x 5 in and is sold with no power supply (USTAR008, USTAR016).
+ * - iSTAR Ultra G2 SE data sheet (NA EN 5.22): GSTAR008-SE and GSTAR016-SE kits; reader power 12 VDC; each ACM 8 readers.
+ * Not published (`check`): terminal names on the reader ports (Plot prints the words C•CURE uses: DSM, REX), the supply's
+ * own rating (Plot takes the 4.5 A a fully loaded unit draws) and the battery the enclosure takes (Plot hangs two 12 V
+ * 7 Ah, as on an Altronix supply).
+ */
+const ISTAR_PORT = ["+12V", "GND", "D0", "D1", "LED", "BZR", "DSM", "DSM RTN", "REX", "REX RTN", "NO", "C", "NC"];
+const swh = "Software House";
+/** The GCM runs the panel and has no reader port (like Lenel's LNL-X3300). It comes in the kit. */
+export const ISTAR_GCM: Board = {
+  maker: swh, description: "iSTAR General Controller Module", model: "GCM", h: 8, w: 10, d: 1,
+  doors: 0, portWord: "Reader", port: [], shared: [], readerMa: 0, selfMa: 500, inKit: true, check: true,
+};
+/**
+ * An ACM serves eight readers. Its AUX output and reader power share 1.5 A (iSTAR Ultra installation manual UM-280), so
+ * each of the eight reader ports gets an eighth of it.
+ */
+export const ISTAR_ACM_SE: Board = {
+  maker: swh, description: "iSTAR Ultra SE Access Control Module, 8 Readers", model: "USTAR-ACM-SE", h: 8, w: 10, d: 1,
+  doors: 8, portWord: "Reader", port: ISTAR_PORT, shared: [], readerMa: 187, selfMa: 500, inKit: true, check: true,
+};
+export const ISTAR_ACM: Board = { ...ISTAR_ACM_SE, description: "iSTAR Ultra Access Control Module, 8 Readers", model: "USTAR-ACM" };
+/** Readers one iSTAR Ultra or Ultra SE controller takes: two ACMs of eight (USTAR016-SE). More readers take another panel. */
+export const ISTAR_READERS = 16;
+const istarKit = (model: string, description: string, acms: number, se: boolean): Enclosure => ({
+  maker: swh, description, model, h: se ? 24.25 : 25, w: se ? 16.5 : 22, d: se ? 4 : 5, slots: 1 + acms, doorSlots: 0, inputWords: "Not published", check: true,
+});
+export const ISTAR_SE_8 = istarKit("USTAR008-SE", "iSTAR Ultra SE, GCM and 1 ACM (8 Readers), Wall Mount Enclosure and Power Supply", 1, true);
+export const ISTAR_SE_16 = istarKit("USTAR016-SE", "iSTAR Ultra SE, GCM and 2 ACMs (16 Readers), Wall Mount Enclosure and Power Supply", 2, true);
+export const ISTAR_G2_8 = { ...istarKit("GSTAR008-SE", "iSTAR Ultra G2 SE, GCM and 1 ACM (8 Readers), Wall Mount Enclosure and Power Supply", 1, true), h: 24.25, w: 16.65, d: 4.07 };
+export const ISTAR_G2_16 = { ...istarKit("GSTAR016-SE", "iSTAR Ultra G2 SE, GCM and 2 ACMs (16 Readers), Wall Mount Enclosure and Power Supply", 2, true), h: 24.25, w: 16.65, d: 4.07 };
+export const ISTAR_ULTRA_8 = istarKit("USTAR008", "iSTAR Ultra, GCM and 1 ACM (8 Readers), Wall Mount Enclosure, no Power Supply", 1, false);
+export const ISTAR_ULTRA_16 = istarKit("USTAR016", "iSTAR Ultra, GCM and 2 ACMs (16 Readers), Wall Mount Enclosure, no Power Supply", 2, false);
+/** The supply an Ultra SE kit ships with: drawn and budgeted, bought with the kit. */
+export const ISTAR_PSU: Supply = {
+  maker: swh, description: "Power Supply, in the iSTAR Ultra SE Kit", model: "iSTAR PSU", h: 6, w: 8, d: 2,
+  amps: 4.5, outputs: 3, outputAmps: 4.5, outputWord: "Output", voltageSetting: "12 VDC", fullLoad: true, check: true,
 };

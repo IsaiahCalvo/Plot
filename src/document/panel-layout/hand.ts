@@ -1,3 +1,4 @@
+import { ISTAR_ACM, ISTAR_ACM_SE } from "./catalog.ts";
 import { overridesOf, type OverrideHost } from "../overrides.ts";
 import {
   ALTRONIX_AL175, ALTRONIX_BOARD, ALTRONIX_BOARD_10A, AMAG_2DBC, AMAG_AC244, AMAG_DBU, AMAG_OC48, LENEL_1100, LENEL_1200, LENEL_1300, LENEL_1320, LENEL_X2220, LENEL_X3300, LENEL_X4420, MERCURY_MR16OUT, ALTRONIX_LOCK, ALTRONIX_LOCK_24, AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_CAB5, BRIVO_DOOR_BOARD, BRIVO_MAIN, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52,
@@ -38,7 +39,13 @@ export type PanelHand = {
   readonly battery?: BatteryPick;
   /** The room he named for its elevator controllers: a closet's name or room, or an elevator machine room's words. */
   readonly elevatorRoom?: string;
+  /** Whose power supplies he picked: LifeSafety Power (FPO in an E8M2) or Altronix, for this panel or the whole job. */
+  readonly power?: PanelPower;
 };
+
+export type PanelPower = "lifesafety" | "altronix";
+/** The id a job-wide pick is kept under, in place of an ACP's id (`plot panel set <job> all --power lifesafety`). */
+export const ALL_PANELS = "all";
 
 export type BatteryPick = { readonly part?: string; readonly count?: number };
 
@@ -58,6 +65,7 @@ export const panelAddedKey = (acpId: string): string => `panel/board/${acpId}/ad
 export const panelEnclosureKey = (acpId: string): string => `panel/enclosure/${acpId}/model`;
 export const panelBatteryKey = (acpId: string): string => `panel/battery/${acpId}/pick`;
 export const panelElevatorRoomKey = (acpId: string): string => `panel/elevator/${acpId}/room`;
+export const panelPowerKey = (acpId: string): string => `panel/power/${acpId}/make`;
 
 export type PanelKey =
   | { readonly kind: "port"; readonly acpId: string; readonly doorId: string }
@@ -66,7 +74,8 @@ export type PanelKey =
   | { readonly kind: "added"; readonly acpId: string }
   | { readonly kind: "enclosure"; readonly acpId: string }
   | { readonly kind: "battery"; readonly acpId: string }
-  | { readonly kind: "elevatorRoom"; readonly acpId: string };
+  | { readonly kind: "elevatorRoom"; readonly acpId: string }
+  | { readonly kind: "power"; readonly acpId: string };
 
 /** What a `panel/…` key changes, or null when it is not one. */
 export function panelKeyOf(key: string): PanelKey | null {
@@ -81,6 +90,7 @@ export function panelKeyOf(key: string): PanelKey | null {
   if (kind === "enclosure" && parts.length === 3 && parts[2] === "model") return { kind: "enclosure", acpId };
   if (kind === "battery" && parts.length === 3 && parts[2] === "pick") return { kind: "battery", acpId };
   if (kind === "elevator" && parts.length === 3 && parts[2] === "room") return { kind: "elevatorRoom", acpId };
+  if (kind === "power" && parts.length === 3 && parts[2] === "make") return { kind: "power", acpId };
   return null;
 }
 
@@ -98,7 +108,7 @@ export function panelHands(host: OverrideHost): Map<string, PanelHand> {
   const all = overridesOf(host);
   const hit = cache.get(all);
   if (hit) return hit;
-  type Open = { ports: [string, PortPin, string][]; supplies: Map<string, string>; hidden: Set<string>; added: string[]; enclosure?: string; battery?: BatteryPick; elevatorRoom?: string };
+  type Open = { ports: [string, PortPin, string][]; supplies: Map<string, string>; hidden: Set<string>; added: string[]; enclosure?: string; battery?: BatteryPick; elevatorRoom?: string; power?: PanelPower };
   const open = new Map<string, Open>();
   const of = (acpId: string): Open => {
     let one = open.get(acpId);
@@ -115,22 +125,30 @@ export function panelHands(host: OverrideHost): Map<string, PanelHand> {
     else if (at.kind === "enclosure" && typeof item.value === "string" && item.value.trim()) of(at.acpId).enclosure = item.value.trim();
     else if (at.kind === "battery" && isBatteryPick(item.value)) of(at.acpId).battery = item.value;
     else if (at.kind === "elevatorRoom" && typeof item.value === "string" && item.value.trim()) of(at.acpId).elevatorRoom = item.value.trim();
+    else if (at.kind === "power" && (item.value === "lifesafety" || item.value === "altronix")) of(at.acpId).power = item.value;
   }
   const out = new Map<string, PanelHand>();
   for (const [acpId, one] of open) {
     const ports = new Map(one.ports.sort((a, b) => a[2].localeCompare(b[2])).map(([door, pin]) => [door, pin] as const));
-    out.set(acpId, { ports, supplies: one.supplies, hidden: one.hidden, added: one.added, ...(one.enclosure ? { enclosure: one.enclosure } : {}), ...(one.battery ? { battery: one.battery } : {}), ...(one.elevatorRoom ? { elevatorRoom: one.elevatorRoom } : {}) });
+    out.set(acpId, { ports, supplies: one.supplies, hidden: one.hidden, added: one.added, ...(one.enclosure ? { enclosure: one.enclosure } : {}), ...(one.battery ? { battery: one.battery } : {}), ...(one.elevatorRoom ? { elevatorRoom: one.elevatorRoom } : {}), ...(one.power ? { power: one.power } : {}) });
   }
   cache.set(all, out);
   return out;
 }
 
 export function panelHandOf(host: OverrideHost, acpId: string): PanelHand {
-  return panelHands(host).get(acpId) ?? EMPTY;
+  return handFor(panelHands(host), acpId) ?? EMPTY;
+}
+
+/** A panel's own hand changes, with the job's power pick when the panel has none of its own. */
+export function handFor(hands: ReadonlyMap<string, PanelHand>, acpId: string): PanelHand | null {
+  const own = hands.get(acpId) ?? null;
+  const job = hands.get(ALL_PANELS)?.power;
+  return !job || own?.power ? own : { ...(own ?? EMPTY), power: job };
 }
 
 /** "AL-600 ULACM", "Altronix AL600ULACM" and "al600ulacm" are one model. */
-const plain = (model: string): string => model.toUpperCase().replace(/^(ALTRONIX|LIFESAFETY POWER|LIFE SAFETY POWER|LSP|AMAG|MERCURY|VERKADA|I-PRO|BRIVO|LENEL)\s+/, "").replace(/[\s_-]/g, "");
+const plain = (model: string): string => model.toUpperCase().replace(/^(ALTRONIX|LIFESAFETY POWER|LIFE SAFETY POWER|LSP|AMAG|MERCURY|VERKADA|I-PRO|BRIVO|LENEL|SOFTWARE HOUSE)\s+/, "").replace(/[\s_-]/g, "");
 
 /** Every supply a panel can take by hand. */
 export const SUPPLY_CHOICES: readonly Supply[] = [ALTRONIX_LOCK, ALTRONIX_LOCK_24, ALTRONIX_AL175, ALTRONIX_BOARD, ALTRONIX_BOARD_10A, LSP_FPO250, LSP_FPO150, AMAG_CAB3A.psu, AMAG_CAB5.psu];
@@ -147,6 +165,7 @@ export function boardChoices(family: PanelFamily): readonly Board[] {
   if (family === "ipro") return [IPRO_LP1502, IPRO_MP1502, IPRO_LP1501, IPRO_MP1501, IPRO_MR52, IPRO_MR16IN];
   if (family === "amag") return [AMAG_4DBC, AMAG_8DBC, AMAG_2DBC, AMAG_4DC, AMAG_8DC, AMAG_AC84, AMAG_AC244, AMAG_OC48, AMAG_DBU];
   if (family === "brivo") return [BRIVO_MAIN, BRIVO_DOOR_BOARD];
+  if (family === "istar") return [ISTAR_ACM_SE, ISTAR_ACM];
   return [];
 }
 

@@ -17,7 +17,7 @@ import { shareHubClosetSupply, withGatewaySupplies, withHubClosetSupply } from "
 import { checkPanel, type PanelFinding } from "./check.ts";
 import { assignDoors, type BoardRoom, jobDoors, jobPanels, pickedFamily, sheetBuildingOf, type JobDoor, type JobPanel, type PanelHost, type SplitManTrap } from "./doors.ts";
 import { gatewayForLine, gatewayModel, gatewayProductOf, hasGateway, isStandaloneLock, isWirelessDoor, jobGateways, lockLineOf, MERCURY_GATEWAYS, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
-import { boardByModel, panelAddedKey, panelHands } from "./hand.ts";
+import { boardByModel, handFor, panelAddedKey, panelHands } from "./hand.ts";
 import type { Board } from "./catalog.ts";
 import { isExisting, isOffJob } from "../device-status.ts";
 import { doorRoleOf } from "../door-schedule.ts";
@@ -129,13 +129,14 @@ function boardFamily(family: string): string {
  * familyOfDoors calls them Mercury, yet they are dry-relay doors: Schneider's 550 Madison AMAG set lands the same
  * cables on its M2150 boards (SEC-J01 to J05, p. 43 to 47: L1 to the card reader, L2 to the request-to-exit, L3 to
  * the door contact, E1 to the lock power supply), and terminals.ts prints the M2150's own port words for them. So
- * one on an AMAG panel is one system. A Verkada or Brivo door on an AMAG panel, or the other way, still is not.
+ * one on an AMAG panel is one system, and on an iSTAR panel. A Verkada or Brivo door on an AMAG panel, or the other way, still is not.
  */
 function fitsBoards(doorFamily: string, panelFamily: string): boolean {
-  return boardFamily(doorFamily) === boardFamily(panelFamily) || (doorFamily === "mercury" && panelFamily === "amag");
+  // An iSTAR ACM section takes the same reader, contact, REX and lock relay cables (terminals.ts istar): one system too.
+  return boardFamily(doorFamily) === boardFamily(panelFamily) || (doorFamily === "mercury" && (panelFamily === "amag" || panelFamily === "istar"));
 }
 
-const SYSTEM_WORDS: Record<string, string> ={ verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS", brivo: "Brivo" };
+const SYSTEM_WORDS: Record<string, string> ={ verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS", brivo: "Brivo", istar: "Software House iSTAR" };
 
 function typeLetter(index: number): string {
   return index < 26 ? LETTERS[index]! : `${LETTERS[Math.floor(index / 26) - 1]}${LETTERS[index % 26]}`;
@@ -211,7 +212,7 @@ export function panelJob(watched: PanelHost): PanelJob {
         const gateway = paired.get(door.id);
         return gateway && landed.get(gateway.id) === panel ? [{ door, gateway }] : [];
       }),
-      hands.get(panel.device.id) ?? null,
+      handFor(hands, panel.device.id),
       issued,
       (pims) => busRouteOrder(panel.device, pims, host.sections.flatMap((section) => section.sheets)) ?? pims,
     )))),

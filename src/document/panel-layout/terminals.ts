@@ -56,6 +56,20 @@ function brivo(code: string, color: string): string | undefined {
 }
 
 /**
+ * iSTAR ACM reader section words (catalog ISTAR_PORT): C•CURE names a door's inputs DSM (door state monitor) and REX.
+ * Software House prints no terminal names in its public sheets, so these carry `check` on the board.
+ */
+function istar(code: string, color: string): string | undefined {
+  const map: Record<string, Record<string, string>> = {
+    L1: { White: "D0", Green: "D1", Red: "+12V", Black: "GND" },
+    L5: { Red: "+12V", Black: "GND", Green: "D0", White: "D1", Orange: "LED", Brown: "BZR" },
+    L3: { Red: "DSM", Black: "DSM RTN", White: "DSM", Green: "DSM RTN" },
+    L2: { White: "REX", Green: "REX RTN" },
+  };
+  return map[code]?.[color];
+}
+
+/**
  * A typical made for Mercury boards (A1, A2) on a Verkada door port: the
  * port's own words (catalog VERKADA_PORT). Wiegand lands on D0 D1 RLED GLED
  * (no buzzer terminal), OSDP on A and B, as the Verkada typicals land them
@@ -171,6 +185,8 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   // A Brivo door port prints its own words, whatever board a Mercury or Verkada Typical named (hub job 128).
   const onBrivo = board?.product.maker === "Brivo" ? brivo(cable.code, k.color) : undefined;
   if (onBrivo) return `${port} ${onBrivo}`;
+  const onIstar = board?.product.maker === "Software House" ? istar(cable.code, k.color) : undefined;
+  if (onIstar) return `${port} ${onIstar}`;
   const named = cable.homeTerminals?.[k.color];
   if (named && board?.product.model === "AC41") {
     const pim = k.to.some((t) => spec.parts.some((p) => p.id === t.part && PIM_PART.test(`${p.productId ?? ""} ${p.keyText ?? ""}`)));

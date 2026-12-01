@@ -14,7 +14,7 @@ import { NO_HOME_CLOSET } from "../document/device.ts";
 import { noLockSupplyWhy } from "./panel-lock-why.ts";
 import { elevatorBoxesOf } from "../document/panel-layout/elevator-boxes.ts";
 import { cliWord } from "../document/cli-word.ts";
-import { panelElevatorRoomKey } from "../document/panel-layout/hand.ts";
+import { ALL_PANELS, panelElevatorRoomKey, panelPowerKey } from "../document/panel-layout/hand.ts";
 
 /**
  * Panel layouts (Section H): each ACP Device is a panel. Its Model field
@@ -170,7 +170,29 @@ function setField(deviceId: string, field: "model" | "location" | "panel", value
   return { type: "editScheduleField", deviceId, field, value };
 }
 
+/**
+ * Whose power supplies a panel takes, or every panel (`all`): LifeSafety Power (FPO supplies in an E8M2) or Altronix,
+ * Plot's default. Schneider's Lenel sets hang LifeSafety FPO (Galaxy levels 9 to 11, p14 to p21); EDC's jobs hang Altronix.
+ */
+function powerAction(document: PlotDocument, acpId: string, words: string): PlotAction {
+  const key = panelPowerKey(acpId);
+  const pick = words.trim().toLowerCase().replace(/[\s_-]+/g, "");
+  if (!pick || pick === "true" || pick === "plot") {
+    if (document.overrides?.[key] === undefined) throw new ArgsError("Plot already picks the power supplies here. Nothing changed.");
+    return { type: "resetOverride", key } as PlotAction;
+  }
+  const value = /^(lifesafety(power)?|lsp|fpo)$/.test(pick) ? "lifesafety" : /^altronix$/.test(pick) ? "altronix" : null;
+  if (!value) throw new ArgsError(`Plot doesn't know the power supply maker ${words}. Use --power lifesafety, --power altronix, or blank for Plot's pick (Altronix).`);
+  return { type: "setOverride", key, value, by: "cli" } as PlotAction;
+}
+
 function panelActions(document: PlotDocument, args: Args): PlotAction[] {
+  const power = flag(args, "power");
+  // A job-wide pick: every panel without its own takes it.
+  if (/^all$/i.test(arg(args, 1, "the ACP, like ACP-1-01"))) {
+    if (power === undefined || ["model", "enclosure", "battery", "batteries", "room", "controller", "elevator-room"].some((name) => flag(args, name) !== undefined)) throw new ArgsError("With all, Plot changes only --power: plot panel set <job> all --power lifesafety");
+    return [powerAction(document, ALL_PANELS, power)];
+  }
   const kept = existingPanelRef(document, arg(args, 1, "the ACP, like ACP-1-01"));
   const id = (kept?.panel ?? findPanelRef(document, arg(args, 1, "the ACP, like ACP-1-01")).panel).device.id;
   const out: PlotAction[] = [];
@@ -214,7 +236,11 @@ function panelActions(document: PlotDocument, args: Args): PlotAction[] {
       out.push({ type: "setOverride", key, value: words, by: "cli" } as PlotAction);
     }
   }
-  if (!out.length) throw new ArgsError('Say what to change: --model AC42 (blank lets Plot pick), --room "1-03", --controller ACP-1-01, --enclosure MC-T1MK1F4SMC, --battery "12V 5Ah", --batteries 3 or --elevator-room "EMR 5-08"');
+  if (power !== undefined) {
+    if (kept) throw new ArgsError(`${kept.panel.tag} is an Existing panel: Plot buys no power supply for it.`);
+    out.push(powerAction(document, id, power));
+  }
+  if (!out.length) throw new ArgsError('Say what to change: --model AC42 (blank lets Plot pick), --room "1-03", --controller ACP-1-01, --enclosure MC-T1MK1F4SMC, --battery "12V 5Ah", --batteries 3 --elevator-room "EMR 5-08" or --power lifesafety');
   return out;
 }
 
@@ -231,8 +257,8 @@ export const PANEL_COMMANDS: Command[] = [
   },
   {
     name: "panel set",
-    usage: 'plot panel set <job> <ACP> [--model AC42|AC41|AC12|LP1502|MP1502|MonitorCast|LNL-X3300|LNL-X4420|AMAG|LENS|"Brivo ACS6100"|""] [--room 1-03] [--controller ACP-1-01|none] [--enclosure Trove1|MC-T1MK1F4SMC|...|""] [--battery "<maker> <part> 12V 5Ah"|""] [--batteries N|""] [--elevator-room "EMR 5-08"|""]',
-    summary: "Set what an ACP is (its Model field) or its room. A blank model lets Plot pick from the doors' Typicals. --controller makes it a subpanel enclosure: it holds MR52s (Mercury or i-PRO) that run on that ACP's controller (a new one or an Existing one) over RS-485, and take no network cable. Between two closets the riser draws the RS-485 run; anywhere else the subpanel gets its own G1 run to its controller on the Cable Schedule (its Panel field names the controller; none makes it a full panel again). A model Plot doesn't know is refused, with the ones it knows. Lenel (LNL-X3300, LNL-X4420, LNL-X2220, or Lenel alone) draws Mercury's boards under LenelS2 part numbers: an LNL-X3300 with LNL-1320s (an LNL-1300 for an odd last door, an LNL-1100 for monitor points); a blank Model on a job whose Systems line or notes name Lenel or OnGuard does the same. AMAG draws M2150 boards in an MN-CAB enclosure; the plain door Typicals land on them, and a contact-only door lands on an AC8/4 or AC24/4 input. A subpanel enclosure takes its controller's make (LNL-1320s under a Lenel controller). A Mercury enclosure holds eight reader boards (16 doors): past that, doors fill another ACP in the same closet (its Model blank or a maker alone), which runs on this one's controller. --enclosure picks the box: Mercury takes Trove2M2, T1MK1F4 (Trove1 kit) or E8M2; i-PRO takes MC-T2MK7F8MC, MC-T1MK1F4SMC, MC-T1MK1F4SQMC or E8M2; AMAG takes MN-CAB3A, MN-CAB4A or MN-CAB5; Brivo its regular or large chassis (blank is Plot's pick). --battery and --batteries change the panel's own batteries, the ones in its box: the part (volts and amp hours, with maker and part if known) and how many. The BOM and the H Sheet follow; blank puts Plot's back. --elevator-room names the room an AMAG panel's elevator controllers (M2150-ELEV, one for up to four G1 cabs) hang in: a closet's name or room hangs them on that closet's wall; other words (the elevator machine room) give each its own Enclosure Schedule row in that room. Blank hangs them beside the panel again.",
+    usage: 'plot panel set <job> <ACP> [--model AC42|AC41|AC12|LP1502|MP1502|MonitorCast|LNL-X3300|LNL-X4420|AMAG|"iSTAR Ultra SE"|LENS|"Brivo ACS6100"|""] [--room 1-03] [--controller ACP-1-01|none] [--enclosure Trove1|MC-T1MK1F4SMC|...|""] [--battery "<maker> <part> 12V 5Ah"|""] [--batteries N|""] [--elevator-room "EMR 5-08"|""] [--power lifesafety|altronix|""]  |  plot panel set <job> all --power lifesafety|altronix|""',
+    summary: "Set what an ACP is (its Model field) or its room. A blank model lets Plot pick from the doors' Typicals. --controller makes it a subpanel enclosure: it holds MR52s (Mercury or i-PRO) that run on that ACP's controller (a new one or an Existing one) over RS-485, and take no network cable. Between two closets the riser draws the RS-485 run; anywhere else the subpanel gets its own G1 run to its controller on the Cable Schedule (its Panel field names the controller; none makes it a full panel again). A model Plot doesn't know is refused, with the ones it knows. Lenel (LNL-X3300, LNL-X4420, LNL-X2220, or Lenel alone) draws Mercury's boards under LenelS2 part numbers: an LNL-X3300 with LNL-1320s (an LNL-1300 for an odd last door, an LNL-1100 for monitor points); a blank Model on a job whose Systems line or notes name Lenel or OnGuard does the same. AMAG draws M2150 boards in an MN-CAB enclosure; the plain door Typicals land on them, and a contact-only door lands on an AC8/4 or AC24/4 input. Software House iSTAR (iSTAR Ultra SE, iSTAR Ultra G2 or iSTAR Ultra) draws a GCM and one ACM a group of eight readers in the maker's kit (USTAR008-SE or USTAR016-SE, 16 readers at most); the BOM buys the kit, not its boards, and the locks take an Altronix lock supply. A subpanel enclosure takes its controller's make (LNL-1320s under a Lenel controller). A Mercury enclosure holds eight reader boards (16 doors): past that, doors fill another ACP in the same closet (its Model blank or a maker alone), which runs on this one's controller. --enclosure picks the box: Mercury takes Trove2M2, T1MK1F4 (Trove1 kit) or E8M2; i-PRO takes MC-T2MK7F8MC, MC-T1MK1F4SMC, MC-T1MK1F4SQMC or E8M2; AMAG takes MN-CAB3A, MN-CAB4A or MN-CAB5; iSTAR takes its 8 or 16 reader kit; Brivo its regular or large chassis (blank is Plot's pick). --battery and --batteries change the panel's own batteries, the ones in its box: the part (volts and amp hours, with maker and part if known) and how many. The BOM and the H Sheet follow; blank puts Plot's back. --elevator-room names the room an AMAG panel's elevator controllers (M2150-ELEV, one for up to four G1 cabs) hang in: a closet's name or room hangs them on that closet's wall; other words (the elevator machine room) give each its own Enclosure Schedule row in that room. Blank hangs them beside the panel again. --power picks whose power supplies a Mercury, Lenel, i-PRO or AMAG panel takes: lifesafety puts the boards and LifeSafety FPO supplies in an E8M2 (an AMAG panel keeps its cabinet and takes an FPO lock supply); altronix keeps Altronix, Plot\'s default. With all in place of the ACP it sets every panel that has no pick of its own. A picked enclosure wins over it; blank goes back to Plot\'s pick.",
     run: (ctx, args) => {
       const result = write(ctx, args, (doc) => panelActions(doc, args));
       if (flag(args, "model") === undefined) return result;

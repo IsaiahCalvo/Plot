@@ -196,6 +196,20 @@ export const CAMERAS: Record<string, Product> = {
   "QNV-6082R1": cam("Hanwha", "QNV-6082R1", "2MP Outdoor Dome Camera", "hwXNDC6083RV", 5.39, 4.18, "dome", "802.3af Class 3, 7.7 W", true),
   "QNF-C9010": cam("Hanwha", "QNF-C9010", "Indoor Fisheye Camera", "iproS4176A", 3.9, 2.05, "fisheye", "802.3af Class 3, 7.3 W"),
   "PNM-7000VD": cam("Hanwha", "PNM-7000VD", "Multi-Directional Fixed Dome Network Camera", "hwPNM7000VD", 6.3, 3.2, "dualLens", "PoE (802.3af)"),
+  // Avigilon (KAL-612 blind test 7, fixes 111): the models the St. Joseph Public Schools bid names for camera types CM1 to
+  // CM9 (spec unit prices 6 to 8). Sizes and power from Avigilon's datasheets (read 2026-12-01): H6A dome Ø182 x 132 mm
+  // surface, 802.3af Class 3 or 802.3at (25 W with IR, 18 W without); H5A dual head 218 x 118 x 82 mm direct surface,
+  // 802.3af Class 3, 13 W; H5A multisensor 304 x 114 mm surface, 802.3at, 25.5 W (camera only: it takes an adapter and a
+  // dome cover); H5A fisheye Ø145.5 x 62 mm, 802.3af Class 3, 11 W. Drawn with the nearest drawings Plot has.
+  "4.0C-H6A-D1": cam("Avigilon", "4.0C-H6A-D1", "4MP Indoor Dome Camera", "hwXNDC6083RV", 7.17, 5.2, "dome", "802.3at Class 4, 18 W"),
+  "6.0C-H6A-DO1-IR": cam("Avigilon", "6.0C-H6A-DO1-IR", "6MP Outdoor IR Dome Camera", "hwXNDC6083RV", 7.17, 5.2, "dome", "802.3at Class 4, 25 W", true),
+  "6.0C-H5DH-DO1-IR": cam("Avigilon", "6.0C-H5DH-DO1-IR", "2 x 3MP Dual Head Camera", "hwPNM7000VD", 8.58, 3.23, "dualLens", "802.3af Class 3, 13 W", true),
+  "10.0C-H5DH-DO1-IR": cam("Avigilon", "10.0C-H5DH-DO1-IR", "2 x 5MP Dual Head Camera", "hwPNM7000VD", 8.58, 3.23, "dualLens", "802.3af Class 3, 13 W", true),
+  "9.0C-H5A-3MH": cam("Avigilon", "9.0C-H5A-3MH", "3 x 3MP Multisensor Camera", "iproS8544", 11.97, 4.49, "multiSensor", "802.3at, 25.5 W", true),
+  "15.0C-H5A-3MH": cam("Avigilon", "15.0C-H5A-3MH", "3 x 5MP Multisensor Camera", "iproS8544", 11.97, 4.49, "multiSensor", "802.3at, 25.5 W", true),
+  "12C-H5A-4MH": cam("Avigilon", "12C-H5A-4MH", "4 x 3MP Multisensor Camera", "iproS8544", 11.97, 4.49, "multiSensor", "802.3at, 25.5 W", true),
+  "20C-H5A-4MH": cam("Avigilon", "20C-H5A-4MH", "4 x 5MP Multisensor Camera", "iproS8544", 11.97, 4.49, "multiSensor", "802.3at, 25.5 W", true),
+  "8.0C-H5A-FE-DO1": cam("Avigilon", "8.0C-H5A-FE-DO1", "8MP Outdoor Fisheye Camera", "iproS4176A", 5.73, 2.44, "fisheye", "802.3af Class 3, 11 W", true),
 };
 
 export const MOUNTS: Record<string, Product> = {
@@ -303,4 +317,11 @@ export const MOUNTS: Record<string, Product> = {
   "SBP-300WM1": mnt("Hanwha", "SBP-300WM1", "Wall Mounting Hardware", "hwWallSBP300WM", "arm", 13, 3.6),
   "SBP-300KM": mnt("Hanwha", "SBP-300KM", "Corner Mounting Hardware", "hwCornerSBP300KM", "bracket", 3.4, 9),
   "SBP-167HMW": mnt("Hanwha", "SBP-167HMW", "Hanging Mount", "hwHangSBP167HMW", "pendant", 5.6, 3.6),
+  // Avigilon wall mounts, as each camera's datasheet names them (read 2026-12-01), drawn with i-PRO's arm and shroud art (no
+  // drawing read): the H5A dual head hangs on CM-MT-WALL1 by its H5DH-MT-NPTA1 pendant adapter; the H5A multisensor on
+  // WLMT-1001 by its H5AMH-AD-PEND1 pendant adapter, which takes a dome cover of its own.
+  "CM-MT-WALL1": mnt("Avigilon", "CM-MT-WALL1", "Pendant Wall Mount", "iproWallQWL501", "arm", 8, 2.8),
+  "H5DH-MT-NPTA1": mnt("Avigilon", "H5DH-MT-NPTA1", "Pendant NPT Adapter", "iproShroudQSR503", "pendant", 8.58, 2),
+  "WLMT-1001": mnt("Avigilon", "WLMT-1001", "Wall Mount Arm", "iproWallQWL501", "arm", 8, 2.8),
+  "H5AMH-AD-PEND1": mnt("Avigilon", "H5AMH-AD-PEND1", "Outdoor Pendant Adapter", "iproShroudQSR503", "pendant", 11.97, 2),
 };

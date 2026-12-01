@@ -1,3 +1,4 @@
+import { ISTAR_G2_16, ISTAR_G2_8, ISTAR_SE_16, ISTAR_SE_8, ISTAR_ULTRA_16, ISTAR_ULTRA_8 } from "./catalog.ts";
 import {
   AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_14AH, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE,
   IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LSP_E8M,
@@ -16,6 +17,8 @@ export function enclosureChoices(family: PanelFamily): readonly Enclosure[] {
   if (family === "mercury") return [ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, LSP_E8M];
   if (family === "ipro") return [IPRO_TROVE2_KIT, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, LSP_E8M];
   if (family === "brivo") return [BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE];
+  // Software House sells the iSTAR as kits: enclosure, GCM, ACMs, and on the Ultra SE its supply.
+  if (family === "istar") return [ISTAR_SE_8, ISTAR_SE_16, ISTAR_G2_8, ISTAR_G2_16, ISTAR_ULTRA_8, ISTAR_ULTRA_16];
   // AMAG's M2150 cabinets (AMAG datasheet Feb 2026 p. 6); 550 Madison hangs all three (SEC-G01 to G04, p. 22 to 25).
   if (family === "amag") return [AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5];
   return [];
@@ -26,7 +29,7 @@ export function isTrove1Kit(enclosure: Enclosure | null | undefined): boolean {
   return enclosure === ALTRONIX_TROVE1_KIT || enclosure === IPRO_TROVE1_KIT || enclosure === IPRO_TROVE1_KIT_4;
 }
 
-const plain = (text: string): string => text.toUpperCase().replace(/^(ALTRONIX|LIFESAFETY POWER|LIFE SAFETY POWER|LSP|I-PRO|MERCURY|BRIVO|AMAG)\s+/, "").replace(/[\s_-]/g, "");
+const plain = (text: string): string => text.toUpperCase().replace(/^(ALTRONIX|LIFESAFETY POWER|LIFE SAFETY POWER|LSP|I-PRO|MERCURY|BRIVO|AMAG|SOFTWARE HOUSE)\s+/, "").replace(/[\s_-]/g, "");
 
 /** "Trove1", "Trove 1", "T1MK1F4", "MC-T1MK1F4SMC" and "trove2m2" each name one choice; null when none fits. */
 export function enclosureByModel(family: PanelFamily, text: string): Enclosure | null {

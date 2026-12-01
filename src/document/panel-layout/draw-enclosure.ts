@@ -235,7 +235,7 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
   // A kit's supply takes the batteries the build gives it (the Trove1 kit's one); an Altronix or LifeSafety supply two.
   // Brivo's chassis supply takes its one 14 Ah (hub job 128), not an Altronix pair.
   // His battery pick (plot panel set --batteries) is the count in the panel's own box.
-  const kitBatteries = build.batteryHand ? build.batteryHand.own : build.supplies.every((one) => one.inKit) ? build.batteries.length : build.family === "brivo" ? 1 : 0;
+  const kitBatteries = build.batteryHand ? build.batteryHand.own : build.supplies.every((one) => one.inKit) ? build.batteries.length : build.family === "brivo" ? 1 : build.family === "istar" && build.supplies.some((one) => one.inKit) ? 2 : 0;
   if (insideCount > 0 && build.batteries.length > 0 && (!build.batteryHand || build.batteryHand.own > 0)) key.of(build.batteries[0]!, ` (${kitBatteries || insideCount * 2})`);
   return drawOutside(ink, key, build, outside, lay, { x, y, w: enc.w * s, h: enc.h * s }, zone);
 }
