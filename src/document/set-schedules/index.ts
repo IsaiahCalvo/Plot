@@ -16,7 +16,7 @@ import type { SetScheduleHost, SetTable } from "./table.ts";
 import { demoDevices, demoSchedule, withStatusRows } from "./demo.ts";
 import { isRemoved } from "../device-status.ts";
 import { jobKey, sameJob } from "../job-key.ts";
-import { noteReads, sameReads, watchDeviceReads, type DeviceReads } from "./device-reads.ts";
+import { askReadsLater, noteReads, sameReads, watchDeviceReads, type DeviceReads } from "./device-reads.ts";
 
 export * from "./table.ts";
 export { accessSchedule, accessDoors } from "./access.ts";
@@ -204,6 +204,7 @@ function sameRest(a: readonly unknown[], b: readonly unknown[]): boolean {
 let readsWatched = true;
 export function watchScheduleReads(on: boolean): void {
   readsWatched = on;
+  askReadsLater(on);
 }
 const unwatched = new Map<SetScheduleKind, SetTable>();
 

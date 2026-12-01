@@ -1,3 +1,4 @@
+import { plainJob } from "../set-schedules/device-reads.ts";
 import { busRouteOrder } from "./bus-route.ts";
 import { CHAIN_REACH_FT, hubGroupsByPlace } from "./hub-groups.ts";
 import { planScaleOf } from "../pathways.ts";
@@ -152,7 +153,8 @@ function addedToExisting(panel: JobPanel, doors: readonly JobDoor[], models: rea
 
 let cache: { key: readonly unknown[]; job: PanelJob } | null = null;
 
-export function panelJob(host: PanelHost): PanelJob {
+export function panelJob(watched: PanelHost): PanelJob {
+  const host = plainJob(watched);
   const key = [host.devices, host.typicals, host.sections, host.stencil, host.cableRuns, host.equipment, placeFreeOverrides(host.overrides), (host as { issues?: unknown }).issues, (host as { closets?: unknown }).closets, (host as { closetFloorRules?: unknown }).closetFloorRules];
   if (cache && cache.key.every((item, index) => item === key[index])) return cache.job;
   // A panel or door marked Remove or Future (a later phase) comes off the head end: no port, no power (device-status.ts).

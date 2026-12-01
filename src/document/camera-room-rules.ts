@@ -117,7 +117,7 @@ const KIND_WORDS: Record<RoomKind, RegExp> = {
   "parking deck": /./,
 };
 /** Words that place a camera within a room, not name a room: "east end", "by the door", "northwest". */
-const POSITION_WORDS = /\b(?:north|south|east|west|northeast|northwest|southeast|southwest|end|ends|side|corner|center|centre|middle|mid|near|by|at|of|the|and|above|below|over|on|in|to|door|wall|ceiling|left|right|top|bottom|upper|lower|front|back|rear|camera|cam)\b/g;
+const POSITION_WORDS = /\b(?:north|south|east|west|northeast|northwest|southeast|southwest|end|ends|side|corner|center|middle|mid|near|by|at|of|the|and|above|below|over|on|in|to|door|wall|ceiling|left|right|top|bottom|upper|lower|front|back|rear|camera|cam)\b/g;
 
 /**
  * Whether a camera's Location names a room other than this one: it has words of its own beyond a room number and a

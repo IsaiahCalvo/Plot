@@ -27,6 +27,7 @@ import { canDetach } from "../document/recipes/detach.ts";
 import { pdfPageToPng } from "./render.ts";
 import { readPdfText } from "./plan-text.ts";
 import { cropCuts, cropCutsNote } from "./crop-cuts.ts";
+import { readCrop, viewportCropToPaper, type Crop } from "./page-crop.ts";
 import { withPlanRoomsCli } from "./plan-rooms-cli.ts";
 import { settleNotesForIssue } from "./notes-settle-cli.ts";
 import { pageItems } from "./page-items.ts";
@@ -184,19 +185,31 @@ function pageCompare(document: PlotDocument, ref: string) {
   return { sheet: number, outOfDate, changes, ...(goneWords.length ? { goneWords } : {}) };
 }
 
-type Crop = { x: number; y: number; w: number; h: number };
-
-function cropOf(args: Args, paper: { widthIn: number; heightIn: number }): Crop | undefined {
-  const value = flag(args, "crop");
+/**
+ * The crop box on the paper. `--crop` is paper inches from the paper's top left corner, as the PNG shows it;
+ * `--viewport-crop` is Viewport inches, like a Device's spot, and Plot works out the paper box (page-crop.ts).
+ */
+function cropOf(args: Args, paper: { widthIn: number; heightIn: number }, sheet: Sheet): Crop | undefined {
+  const paperValue = flag(args, "crop");
+  const viewValue = flag(args, "viewport-crop");
+  if (paperValue !== undefined && viewValue !== undefined) throw new ArgsError("Give --crop (paper inches) or --viewport-crop (Viewport inches), not both.");
+  const value = paperValue ?? viewValue;
   if (value === undefined) return undefined;
-  const parts = value.split(",").map((part) => Number(part.trim()));
-  if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) throw new ArgsError(`--crop takes four numbers in inches, x,y,w,h from the paper's top left corner, like 2,3,10,8. You gave "${value}".`);
-  const [x, y, w, h] = parts as [number, number, number, number];
-  if (w <= 0 || h <= 0) throw new ArgsError("--crop needs a width and height above 0.");
-  if (x < 0 || y < 0 || x + w > paper.widthIn + 1e-6 || y + h > paper.heightIn + 1e-6) {
-    throw new ArgsError(`--crop ${value} runs off the paper. The page is ${+paper.widthIn.toFixed(2)} x ${+paper.heightIn.toFixed(2)} in.`);
+  const name = paperValue !== undefined ? "crop" : "viewport-crop";
+  let asked: Crop;
+  try {
+    asked = readCrop(value, name, paperValue !== undefined ? "in inches from the paper's top left corner" : "in Viewport inches, like a Device's spot");
+  } catch (error) {
+    throw new ArgsError((error as Error).message);
   }
-  return { x, y, w, h };
+  const crop = paperValue !== undefined ? asked : viewportCropToPaper(sheet, asked, paper);
+  const { x, y, w, h } = crop;
+  if (x < -1e-6 || y < -1e-6 || x + w > paper.widthIn + 1e-6 || y + h > paper.heightIn + 1e-6) {
+    const size = `The page is ${+paper.widthIn.toFixed(2)} x ${+paper.heightIn.toFixed(2)} in.`;
+    if (paperValue !== undefined) throw new ArgsError(`--crop ${value} runs off the paper. ${size} --crop is paper inches; for Viewport inches, like a Device's spot, use --viewport-crop.`);
+    throw new ArgsError(`--viewport-crop ${value} runs off the paper: it is ${x},${y},${w},${h} on the paper. ${size}`);
+  }
+  return { x: Math.max(0, x), y: Math.max(0, y), w, h };
 }
 
 /** "--png" alone writes C01.png in the current folder; "--png x.png" writes there. */
@@ -239,7 +252,7 @@ export async function pageRender(ctx: Ctx, args: Args) {
   const printed = await withPlanRoomsCli(await settleNotesForIssue(document));
   const pdf = await renderIssuePdf(printed, { kind: "range", from: index + 1, to: index + 1 });
   const paper = inspectIssuePdf(pdf).mediaBoxes[0] ?? { widthIn: 0, heightIn: 0 };
-  const crop = cropOf(args, paper);
+  const crop = cropOf(args, paper, sheet);
   if (pdfFile) writeFileSync(pdfFile, pdf);
   const picture = pngFile ? await pdfPageToPng(pdf, { dpi, ...(crop ? { crop } : {}) }) : null;
   if (pngFile && picture) writeFileSync(pngFile, picture.png);
@@ -322,8 +335,8 @@ export const PAGE_COMMANDS: Command[] = [
   },
   {
     name: "page render",
-    usage: "plot page render <job> <sheet> [--png file.png] [--pdf file.pdf] [--dpi 100] [--crop x,y,w,h]",
-    summary: "Draw one page with Issue's own code, so it matches that page of the issued PDF. Writes a PNG (C01.png in this folder unless you name one), the one-page PDF with --pdf, or both. --dpi sets the PNG's detail (36 to 300); --crop is a box on the paper in inches from its top left corner.",
+    usage: "plot page render <job> <sheet> [--png file.png] [--pdf file.pdf] [--dpi 100] [--crop x,y,w,h | --viewport-crop x,y,w,h]",
+    summary: "Draw one page with Issue's own code, so it matches that page of the issued PDF. Writes a PNG (C01.png in this folder unless you name one), the one-page PDF with --pdf, or both. --dpi sets the PNG's detail (36 to 300); --crop is a box on the paper, in paper inches from its top left corner (the 11x17 page is 17 x 11 in, so these are not the Sheet's inches); --viewport-crop is a box in Viewport inches, like a Device's spot, and the reply's crop gives it on the paper.",
     run: pageRender,
   },
   {
