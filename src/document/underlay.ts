@@ -183,7 +183,20 @@ export function clearUnderlayDecodeCache(): void {
   decodeCacheBytes = 0;
 }
 
-const STRICT_BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}(?:==)?|[A-Za-z0-9+/]{3}=?)?$/;
+/**
+ * Strict base64 check with no regex that repeats a group: V8 recursed once per
+ * 4-character group and threw "Maximum call stack size exceeded" on a 6 MB plan
+ * PDF (about 8 M characters; blind test 8, job 04, A1-101), which read as
+ * "Plot can't read that file". Same rule as before: only the 64 letters, then at
+ * most "=" or "==" at the very end of a whole 4-character group.
+ */
+export function isStrictBase64(compact: string): boolean {
+  if (/[^A-Za-z0-9+/=]/.test(compact)) return false;
+  const pad = compact.indexOf("=");
+  if (pad === -1) return compact.length % 4 !== 1;
+  const tail = compact.slice(pad);
+  return (tail === "=" || tail === "==") && compact.length % 4 === 0;
+}
 const HAS_NODE_BUFFER = typeof Buffer !== "undefined" && typeof Buffer.from === "function";
 
 export function decodeUnderlayBytes(bytesBase64: string): Uint8Array {
@@ -201,7 +214,7 @@ export function decodeUnderlayBytes(bytesBase64: string): Uint8Array {
     if (HAS_NODE_BUFFER) {
       const compact = /[\t\n\f\r ]/.test(bytesBase64) ? bytesBase64.replace(/[\t\n\f\r ]+/g, "") : bytesBase64;
       if (compact.length === 0) throw new Error("That file is empty");
-      if (compact.length % 4 === 1 || !STRICT_BASE64.test(compact)) {
+      if (!isStrictBase64(compact)) {
         throw new Error("Plot can't read that file");
       }
       const buf = Buffer.from(compact, "base64");
