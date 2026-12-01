@@ -3,7 +3,7 @@ import type { Device } from "../document/device.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { boldWidthIn, shapeTextHeightIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PT, widestWordBoxIn } from "../document/print-text.ts";
 import { ArgsError, flag, parsePairArg } from "./args.ts";
-import { findDeviceRef, findSheetRef } from "./refs.ts";
+import { deviceRefWords, findDeviceRef, findSheetRef } from "./refs.ts";
 import { write, type Command } from "./command-types.ts";
 
 /**
@@ -73,7 +73,7 @@ export const DEVICE_NOTE_COMMANDS: readonly Command[] = [
         if (!text) throw new ArgsError("Give the note's words with --text");
         const color = (flag(args, "color") ?? NOTE_RED).replace(/^#/, "");
         if (!/^[0-9a-f]{6}$/i.test(color)) throw new ArgsError("--color takes a six-digit hex code, like d32f2f");
-        const devices = refs.map((ref) => findDeviceRef(doc, ref));
+        const devices = deviceRefWords(doc, refs).map((ref) => findDeviceRef(doc, ref));
         const off = devices.filter((d) => d.placement.kind !== "placed");
         if (off.length) throw new Error(`${off.map((d) => d.name).join(", ")} ${off.length === 1 ? "is" : "are"} on the Schedule only. Place ${off.length === 1 ? "it" : "them"} on a plan first, or keep the note in --description.`);
         const placed = devices as Placed[];

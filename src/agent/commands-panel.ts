@@ -7,7 +7,7 @@ import { panelTypeSheet } from "../document/panel-sheets.ts";
 import { KNOWN_PANEL_MODELS, knownPanelModel } from "../document/panel-layout/model-hint.ts";
 import { typicalSheetOf } from "../document/detail-sheets.ts";
 import { ArgsError, arg, flag, need, type Args } from "./args.ts";
-import { AgentRefError, findDeviceRef } from "./refs.ts";
+import { AgentRefError, deviceRefWords, findDeviceRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { homeClosetOf } from "../document/links/index.ts";
 import { NO_HOME_CLOSET } from "../document/device.ts";
@@ -295,7 +295,7 @@ function assignActions(doc: PlotDocument, args: Args): PlotAction[] {
   if (!refs.length) throw new ArgsError("Name at least one door Device by its tag");
   const want = need(args, "panel", "the ACP tag, or none");
   const tag = /^none$/i.test(want) ? "" : panelTagRef(doc, want);
-  return refs.flatMap((ref) => {
+  return deviceRefWords(doc, refs).flatMap((ref) => {
     const id = findDeviceRef(doc, ref).id;
     return [setField(id, "panel", tag), ...followPanelCloset(doc, id, tag)];
   });

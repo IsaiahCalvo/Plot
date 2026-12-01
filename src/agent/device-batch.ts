@@ -117,3 +117,31 @@ function csvRows(text: string, sep: string): Row[] {
   const names = head.map((name) => name.trim().replace(/^--/, ""));
   return body.map((cells) => Object.fromEntries(names.map((name, i) => [name, (cells[i] ?? "").trim()])));
 }
+
+/**
+ * `device move --from moves.json`: one row a Device, each with its tag (device or tag) and to, by or sheet, as the
+ * flags of one `device move`. A spot is "x,y", [x, y] or { x, y }, as device list prints `at`. Blind test set 7 job 01
+ * bug 4: twenty Devices went back one `device move` at a time after a plan moved under them.
+ */
+export function deviceMoveRows(args: Args, from: string): Args[] {
+  if (from === "true") throw new ArgsError("Give --from a file: moves.json, moves.csv, or - for JSON on stdin");
+  if (args.positional.length > 1) throw new ArgsError("Name the Devices in the --from list or on the command, not both.");
+  const rows = readRows(from);
+  if (rows.length === 0) throw new ArgsError(`${sourceName(from)} has no Devices in it`);
+  const spot = (value: unknown): string => typeof value === "object" && value !== null && !Array.isArray(value) && "x" in value && "y" in value ? `${(value as { x: unknown }).x},${(value as { y: unknown }).y}` : Array.isArray(value) ? value.join(",") : String(value);
+  return rows.map((row, i) => {
+    const flags = new Map<string, string[]>();
+    let tag = "";
+    for (const [raw, value] of Object.entries(row)) {
+      const key = raw.trim().replace(/^--/, "").toLowerCase();
+      if (value === undefined || value === null || value === "") continue;
+      if (key === "device" || key === "tag") tag = String(value).trim();
+      else if (key === "to" || key === "at" || key === "by" || key === "sheet") flags.set(key === "at" ? "to" : key, [spot(value)]);
+      else if (key !== "x" && key !== "y") throw new ArgsError(`Row ${i + 1} of ${sourceName(from)} has "${raw}", which plot device move does not take. It takes: device, to, by, sheet.`);
+    }
+    if (row.x !== undefined && row.y !== undefined && !flags.has("to")) flags.set("to", [`${row.x},${row.y}`]);
+    if (!tag) throw new ArgsError(`Row ${i + 1} of ${sourceName(from)} names no Device. Give its tag, like "device": "C-1-01".`);
+    if (!flags.has("to") && !flags.has("by") && !flags.has("sheet")) throw new ArgsError(`Row ${i + 1} of ${sourceName(from)} says no spot. Give to x,y or by dx,dy.`);
+    return { positional: [args.positional[0]!, tag], flags };
+  });
+}

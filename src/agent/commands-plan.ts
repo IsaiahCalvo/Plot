@@ -8,6 +8,7 @@ import { planPartPng } from "./plan-part.ts";
 import { ownKeyPlanBox } from "../document/plan-furniture.ts";
 import path from "node:path";
 import { largestFittingScale, printedScalesIn } from "../document/printed-scale.ts";
+import { printedClaimArg, printedClaimHint } from "./printed-claim.ts";
 import { graphicScaleOf } from "../document/graphic-scale.ts";
 import { pdfBytesMeasure } from "../document/pdf-measure.ts";
 import { drawingScaleForSheet, formatPhysicalScale, modernScaleLabel, pageScaleOf, physicalScaleOfLabel, sameUnderlaySource, scaleLabelOnPaper, scaleOfLabel, standardScales, type StandardScale } from "../document/scale.ts";
@@ -276,7 +277,7 @@ function cropArg(args: Args): UnderlayClip | undefined {
   }
   return { x0: n[0]!, y0: n[1]!, x1: n[2]!, y1: n[3]! };
 }
-const SCALE_USAGE = 'plot sheet scale <job> <sheet> --from x,y --to x,y --length "240\'" [--snap "3/32\\" = 1\'-0\\""] [--pages this|all]  |  plot sheet scale <job> <sheet> --nts [off]  |  plot sheet scale <job> <sheet> --scale "1\\" = 20\'-0\\"" (no floor plan) | --scale none (takes the scale off, floor plan or not)';
+const SCALE_USAGE = 'plot sheet scale <job> <sheet> --from x,y --to x,y --length "240\'" [--snap "3/32\\" = 1\'-0\\""] [--pages this|all]  |  plot sheet scale <job> <sheet> --nts [off]  |  plot sheet scale <job> <sheet> --scale "1\\" = 20\'-0\\"" (no floor plan) | --scale none (takes the scale off, floor plan or not)  |  plot sheet scale <job> <sheet> --printed "3/32\\" = 1\'-0\\"" | --printed none (the scale the PDF plan says it is, alone or with --from --to --length)';
 
 export const PLAN_COMMANDS: Command[] = [
   {
@@ -691,6 +692,12 @@ export const PLAN_COMMANDS: Command[] = [
           : `${number} prints NTS with no bar scale, and Issue no longer asks for its scale. It has no working scale, so type the cable lengths of Devices on it: \`device set <job> ${number} --cableLength 200\` gives every cable on it one length.`;
         return { ...result, notToScale: on, note: on ? onNote : `${number} prints its scale and bar scale again.` };
       }
+      const printedWord = flag(args, "printed");
+      const printedClaim = printedWord === undefined ? undefined : printedClaimArg(printedWord);
+      if (printedWord !== undefined && flag(args, "from") === undefined && flag(args, "to") === undefined && flag(args, "length") === undefined) {
+        if (flag(args, "scale") !== undefined || flag(args, "snap") !== undefined || flag(args, "pages") !== undefined) throw new ArgsError("--printed goes alone, or with --from, --to and --length.");
+        return printedOnly(ctx, args, printedClaim ?? null);
+      }
       const typed = flag(args, "scale");
       if (typed !== undefined) {
         if (["from", "to", "length", "snap", "pages"].some((name) => flag(args, name) !== undefined)) throw new ArgsError("--scale is for a Sheet with no floor plan; give it alone, or --from, --to and --length.");
@@ -736,7 +743,8 @@ export const PLAN_COMMANDS: Command[] = [
         // with nothing on it yet, so the title block prints 1" = 20'-0", not 1" = 20'-4 1/4" (blind test set 5 job 04).
         const near = snap === undefined && !snapOff && empty ? nearStandardScale(applyAction({ document: doc, action }), sheet.id, paper) : null;
         round.to = near ? { from: near.from, to: near.to.label } : null;
-        return [near ? { ...action, snapTo: near.to.paperInPerWorldIn, ...about } as PlotAction : action];
+        const claim: PlotAction[] = printedClaim !== undefined ? [{ type: "setUnderlayPrinted", sheetId: sheet.id, printed: printedClaim }] : [];
+        return [near ? { ...action, snapTo: near.to.paperInPerWorldIn, ...about } as PlotAction : action, ...claim];
       };
       const was = openJob(ctx.root, arg(args, 0, "the job")).document;
       const result = write(ctx, args, steps, "Set Drawing Scale");
@@ -746,10 +754,27 @@ export const PLAN_COMMANDS: Command[] = [
       const rounded = round.to;
       const measured = scaleWords(plan?.drawingScale, rounded, drawingNumberOf(arg(args, 1, "")), paperOf(docAfter(ctx, args, steps)));
       const note = [shared.kept, measured].filter(Boolean).join(" ");
-      return { ...result, plan, ...(rounded ? { roundedFrom: rounded.from } : {}), ...(warning ? { warning } : {}), ...(note ? { note } : {}) };
+      const printedHint = printedClaimHint(drawingNumberOf(arg(args, 1, "")), findSheetRef(docAfter(ctx, args, steps), arg(args, 1, "")));
+      return { ...result, plan, ...(rounded ? { roundedFrom: rounded.from } : {}), ...(warning ? { warning } : {}), ...(note ? { note } : {}), ...(printedHint ? { printedHint } : {}) };
     },
   },
 ];
+
+/** `sheet scale --printed` alone: the scale the plan says it is, fixed or dropped, with nothing placed again. */
+function printedOnly(ctx: Ctx, args: Args, printed: number | null) {
+  const steps = (doc: PlotDocument): PlotAction[] => {
+    const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
+    const underlay = sheet.viewport.underlay;
+    if (!underlay || underlay.source.kind !== "pdf") throw new ArgsError(`${drawingNumberOf(arg(args, 1, ""))} has no PDF floor plan, so it says no scale of its own. Use --scale, or --from, --to and --length.`);
+    return [{ type: "setUnderlayPrinted", sheetId: sheet.id, printed }];
+  };
+  const result = write(ctx, args, steps, "Change the scale the plan says");
+  const sheet = findSheetRef(docAfter(ctx, args, steps), arg(args, 1, ""));
+  const number = drawingNumberOf(arg(args, 1, ""));
+  const still = printedClaimHint(number, sheet);
+  const said = printed === null ? `${number}'s plan says no scale now, so Issue no longer checks its Drawing Scale against one.` : `${number}'s plan says ${formatPhysicalScale(printed)} now.`;
+  return { ...result, plan: planView(sheet, paperOf(docAfter(ctx, args, steps))), note: still ? `${said} ${still}` : said };
+}
 
 const TEXT_USAGE = 'plot plan text <file.pdf> [--page 4] [--find "^C-\\d"] [--box x,y,w,h] [--strokes [--color 16324f]] [--job <job> --sheet B01]';
 

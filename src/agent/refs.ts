@@ -172,3 +172,45 @@ export function parsePair(text: string, what: string): { x: number; y: number } 
   }
   return { x: parts[0]!, y: parts[1]! };
 }
+
+/**
+ * The Device refs a command's words name, as the person typed them: "C-1-02,C-1-03" names two, and so does
+ * "Upton MS/CR-1-19,Upton MS/DC-1-12" (blind test set 7 jobs 03 and 04: device status read the whole list as one tag).
+ * A bare tag after one that names its building, as in "Upton MS/CR-1-19,DC-1-12", is in that building when the bare tag
+ * alone is not one Device. A building name the shell split at its space ("Upton" "MS/C-1-16", unquoted) joins back up
+ * (job 03 commands 141 to 144). `known` says whether one ref names something; it defaults to one Device.
+ */
+export function deviceRefWords(document: PlotDocument, words: readonly string[], known?: (ref: string) => boolean): string[] {
+  const names = (ref: string): boolean => {
+    try {
+      findDeviceRef(document, ref);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const isKnown = known ?? names;
+  const joined: string[] = [];
+  for (let at = 0; at < words.length; at++) {
+    const word = words[at]!;
+    const next = words[at + 1];
+    if (next !== undefined && !word.includes("/") && !word.includes(",") && next.includes("/") && !isKnown(word) && isKnown(`${word} ${next}`.split(",")[0]!)) {
+      joined.push(`${word} ${next}`);
+      at++;
+    } else joined.push(word);
+  }
+  const out: string[] = [];
+  for (const word of joined) {
+    if (!word.includes(",") || isKnown(word)) {
+      if (word.trim()) out.push(word.trim());
+      continue;
+    }
+    let place = "";
+    for (const piece of word.split(",").map((one) => one.trim()).filter(Boolean)) {
+      const cut = piece.lastIndexOf("/");
+      if (cut > 0) place = piece.slice(0, cut);
+      out.push(cut < 0 && place && !isKnown(piece) && isKnown(`${place}/${piece}`) ? `${place}/${piece}` : piece);
+    }
+  }
+  return out;
+}

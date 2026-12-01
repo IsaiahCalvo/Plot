@@ -7,7 +7,7 @@ import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { HANDHOLE_ADD, insideRunOf, siteWork, siteWorkRows } from "../document/site-work.ts";
 import { conduitNeeds, sameTradeSize } from "../document/conduit-size.ts";
 import { ArgsError, arg, bool, flag, flags, need, num, parsePairArg, type Args } from "./args.ts";
-import { findDeviceOnSheet, findDeviceRef, findPathwayRef, findSheetRef } from "./refs.ts";
+import { deviceRefWords, findDeviceOnSheet, findDeviceRef, findPathwayRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { openJob } from "./session.ts";
 import { runOverText, runsOverOn } from "../document/max-run.ts";
@@ -459,7 +459,7 @@ export const PATHWAY_COMMANDS: Command[] = [
         const at = !back && flag(args, "at") !== undefined ? parsePairArg(args, "at", "how far from the real spot, like 0.4,-0.3") : null;
         const mark = bool(args, "no-mark") ? false : bool(args, "show-mark") ? true : undefined;
         const by = back || at || (mark !== undefined && flag(args, "by") === undefined) ? null : parsePairArg(args, "by", "how far to move the symbol, like 0.4,-0.3, or --at, or --back");
-        const devices = refs.map((ref) => findDeviceRef(doc, ref));
+        const devices = deviceRefWords(doc, refs).map((ref) => findDeviceRef(doc, ref));
         const bySheet = new Map<string, string[]>();
         for (const device of devices) {
           if (device.placement.kind !== "placed") throw new ArgsError(`${device.name} is not on a plan yet`);
