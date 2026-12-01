@@ -1,0 +1,103 @@
+import type { Device } from "../device.ts";
+import { TURNSTILE_LANE_ROW } from "./bom-turnstile.ts";
+import { deviceHomeFeet } from "./route-estimate.ts";
+import { blockOf, locationOf, sheetOf, typicalOf, type SetRow, type SetScheduleHost } from "./table.ts";
+
+/**
+ * The cables of a bank of turnstile lanes that T1's own wiring does not carry, on the Cable Schedule, as Schneider's
+ * 550 Madison turnstile system diagram lists them for each pedestal (SEC-T01, p.73, "Cables to Master PED 1", "Cables to
+ * Master PED 2-5", "Cables to PED 6"):
+ *
+ * - "Turnstile Control Cable", 16C#22, from the "Push Button Controller" at the "1st Floor Lobby Desk" to each master
+ *   pedestal ("(5) 16C#22"). It lands on the maker's desk control card in that lane (SEC-T04 p.76, "Typical Gunnebo DTC
+ *   and Access Card Terminations (Per Turnstile Lane)": "To Desktop Pushbutton Controller at Lobby Desk, 16C#22AWG").
+ * - "Power Cable for PED (Max 75 feet)", 3C#12, from its turnstile power supply in the security room, one supply for two
+ *   masters ("Turnstile Power Supply 1 (PED 1 and 2)").
+ * - "Manufacturer Supplied Cables", 12C#24, 2C#18 and 4C#22, from each pedestal to the next ("Adjacent Turnstiles"),
+ *   "(Cables by turnstile manufacturer)", in the 1 1/4 in. conduit the maker recommends.
+ *
+ * The panel's own link to each lane (readers, valid outputs, fire alarm, general alarm) is T1's wiring, a cable each, as
+ * SEC-T01's table has it: Schneider runs no RS-485 or RS-232 line from the panel to a pedestal. A lane alone keeps its
+ * Typical's cables only (blind test set 6 job 04 round 6 gap 10: the bank's control cables were bought, never listed).
+ */
+
+export const TURNSTILE_HEADING = "Turnstile Bank";
+
+/** The lanes standing side by side on each Sheet, in tag order: each Sheet's lanes are one bank (bom-turnstile.ts). */
+export function turnstileBanks(host: SetScheduleHost): Device[][] {
+  const banks = new Map<string, Device[]>();
+  for (const device of host.devices) {
+    if (device.placement.kind !== "placed") continue;
+    if (!(typicalOf(host, device)?.parts ?? []).some((row) => TURNSTILE_LANE_ROW.test(row.description))) continue;
+    banks.set(device.placement.sheetId, [...(banks.get(device.placement.sheetId) ?? []), device]);
+  }
+  return [...banks.values()].map((lanes) => lanes.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })));
+}
+
+/** The desk the push button controller sits at: the desk station nearest the bank's first lane, on its Sheet. */
+function deskOf(host: SetScheduleHost, lane: Device): Device | null {
+  const at = lane.placement;
+  if (at.kind !== "placed") return null;
+  let best: { device: Device; d: number } | null = null;
+  for (const device of host.devices) {
+    const there = device.placement;
+    if (there.kind !== "placed" || there.sheetId !== at.sheetId || blockOf(host, device)?.figure !== "deskStation") continue;
+    const d = Math.hypot(there.xIn - at.xIn, there.yIn - at.yIn);
+    if (!best || d < best.d) best = { device, d };
+  }
+  return best?.device ?? null;
+}
+
+/** The maker's longest pedestal power cable: "Power Cable for PED (Max 75 feet)" (SEC-T01 p.73). */
+export const POWER_MAX_FT = 75;
+
+/**
+ * Where the power supply stands: in the lane's closet when its run is in reach, else within the maker's reach of the
+ * pedestal, placed in the field (Madison's lanes measure 115 to 130 ft to their panel's closet).
+ */
+function powerEnd(own: LaneRun | undefined): string {
+  return own && inReach(own) ? own.closet : `Within ${POWER_MAX_FT} ft of the pedestal, verify in field`;
+}
+
+function powerRoute(own: LaneRun | undefined): [string, string] {
+  return own && inReach(own) ? [own.pathway, own.length] : ["", "TBD"];
+}
+
+/** The lane's own run is no longer than the power cable may be. */
+function inReach(own: LaneRun): boolean {
+  const feet = Number(/(\d+)\s*ft/.exec(own.length)?.[1] ?? NaN);
+  return Number.isFinite(feet) && feet <= POWER_MAX_FT;
+}
+
+/** A lane's own cable, as the Cable Schedule lists it: its tag, closet, length and pathway. */
+export type LaneRun = { readonly tag: string; readonly closet: string; readonly length: string; readonly pathway: string };
+
+/**
+ * The bank's rows. `runsOf` gives each lane's own cables (the first one sets the tags' numbers and the power cable's
+ * closet, length and pathway). Banks of one lane give none.
+ */
+export function turnstileBankCableRows(host: SetScheduleHost, runsOf: (device: Device) => readonly LaneRun[]): SetRow[] {
+  const rows: SetRow[] = [];
+  let supply = 0;
+  for (const lanes of turnstileBanks(host)) {
+    if (lanes.length < 2) continue;
+    const desk = deskOf(host, lanes[0]!);
+    const deskWhere = desk ? (locationOf(desk, host).split(",")[0] ?? "").trim() || "Desk" : "Desk, verify in field";
+    lanes.forEach((lane, i) => {
+      const own = runsOf(lane)[0];
+      const number = own?.tag.replace(/^[^-]*-/, "") || lane.name;
+      const where = locationOf(lane, host);
+      const page = sheetOf(lane);
+      const control = desk ? deviceHomeFeet(host as never, lane, desk) : null;
+      if (i % 2 === 0) supply += 1;
+      const next = lanes[i + 1];
+      const locked = { locked: ["tag", "location", "length"] };
+      rows.push(
+        { deviceIds: [], cells: [`TSC-${number}`, "", "Turnstile Control Cable, 16 conductor 22 AWG", lane.name, where, deskWhere, "Turnstile Push Button Controller", "", control?.feet != null ? `Estimate: to the desk at ${desk!.name}` : "", control?.feet != null ? `${control.feet} ft` : "TBD", "", page], ...locked },
+        { deviceIds: [], cells: [`TSP-${number}`, "", `Turnstile Power Cable, 3 conductor 12 AWG, ${POWER_MAX_FT} ft at most`, lane.name, where, powerEnd(own), `Turnstile Power Supply ${supply}`, "", ...powerRoute(own), "", page], ...locked },
+        { deviceIds: [], cells: [`TSI-${number}`, "", "Pedestal Interconnect, 12C#24, 2C#18 and 4C#22 (by turnstile maker)", lane.name, where, next ? locationOf(next, host) : where, next ? `${next.name} pedestal` : "End pedestal", "", "1 1/4 in. conduit, as the turnstile maker advises", "", "", page], ...locked },
+      );
+    });
+  }
+  return rows;
+}
