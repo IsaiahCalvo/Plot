@@ -688,6 +688,10 @@ describe("annotation tools, in the browser", () => {
     await page.mouse.dblclick(on!.x, on!.y);
     await page.waitForFunction(() => document.querySelector("[data-desk] .handle-vertex[data-handle=v1]") !== null);
     expect(await grips()).toEqual(["v0", "v1", "v2", "v3"]);
+    // The double-click may land within a few pixels of v1 (the curve's fit points snap to the demo
+    // plan's lines since KAL-749). A press there inside half a second is a third click, which takes
+    // the point away (press-count.ts), as the OS would count it. Let the click count lapse first.
+    await page.waitForTimeout(600);
     const grip = (await page.locator("[data-desk] .handle-vertex[data-handle=v1]").boundingBox())!;
     const gx = grip.x + grip.width / 2;
     const gy = grip.y + grip.height / 2;
