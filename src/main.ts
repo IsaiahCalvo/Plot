@@ -134,7 +134,7 @@ import { printedSheetIds } from "./sheet/schedule-print.ts";
 import { printedTitle } from "./document/schedule-actions.ts";
 import type { TableView } from "./document/schedule-placement.ts";
 import { printedKindOf } from "./sheet/schedule-sync.ts";
-import { serializeModelTableTsv, serializeModelTableXlsx, tableFileName, tableSpec, tableSpecsOf, TABLE_SPECS } from "./document/tables/index.ts";
+import { serializeAllSchedulesBook, serializeModelTableTsv, serializeModelTableXlsx, tableFileName, tableSpec, tableSpecsOf, TABLE_SPECS } from "./document/tables/index.ts";
 import { frontSheetOf } from "./document/front-sheets.ts";
 import { installNotesLibraryPane } from "./sheet/notes-library-pane.ts";
 import { clearNotesLiveReport, installNotesLivePane, makeLiveOnOpen } from "./sheet/notes-live-pane.ts";
@@ -4941,8 +4941,7 @@ async function exportAllSchedulesXlsx(): Promise<void> {
     const shown = withAutoLocations(state.document, autoRoomsFor(state.document, rooms));
     const safe = state.document.project.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
     const file = `${safe} Schedules.xlsx`;
-    const { serializeSetSchedulesBook } = await import("./document/set-schedules/excel.ts");
-    downloadBytes(serializeSetSchedulesBook(shown), file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    downloadBytes(serializeAllSchedulesBook(shown), file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     setStatus(`Exported ${file}`);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't export the schedules", "error");

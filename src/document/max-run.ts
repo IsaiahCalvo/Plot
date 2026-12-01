@@ -1,7 +1,7 @@
 import { gaugeText, isExistingCable, type CableType } from "./cable-types.ts";
 import { readerSwapOnly } from "./door-takeover.ts";
 import { deviceField, hasExtender, type Device } from "./device.ts";
-import { runAllowanceFt } from "./cable-allowances.ts";
+import { rawRunAllowanceFt } from "./cable-allowances.ts";
 import { distance, type Point } from "./geom.ts";
 import { deviceRunOn, nearestOnPolyline, planScaleOf, roundingOf, SLACK_FT, type Pathway } from "./pathways.ts";
 import { bubbleCodes, cableRunsOf, type CableRun } from "./set-schedules/cable.ts";
@@ -190,7 +190,7 @@ let overCache: { key: readonly unknown[]; bySheet: Map<Sheet, readonly RunOver[]
 function overOn(host: Host, sheet: Sheet): RunOver[] {
   let printed: Map<string, Map<string, number>> | null = null;
   return host.devices.flatMap((device) => {
-    const run = device.placement.kind === "placed" && device.placement.sheetId === sheet.id ? deviceRunOn(sheet, device, roundingOf(host), runAllowanceFt(host, deviceField(device, "mountHeight"))) : null;
+    const run = device.placement.kind === "placed" && device.placement.sheetId === sheet.id ? deviceRunOn(sheet, device, roundingOf(host), rawRunAllowanceFt(host, deviceField(device, "mountHeight"))) : null;
     if (!run || run.lengthFt === null) return [];
     const limit = deviceMaxRun(host, device);
     if (!limit) return [];

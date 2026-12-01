@@ -1,10 +1,11 @@
 import { deviceHome, typedHomeDevice, type HomeHost } from "../closet-homes.ts";
 import type { Device } from "../device.ts";
+import { sheetAtSpot } from "../floor-areas.ts";
 import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { closetsOf, equipmentOf } from "../links/types.ts";
-import { cableLengthText, deviceRuns, roundingOf, type CableRounding, type DeviceRun } from "../pathways.ts";
+import { beyondFtOf, deviceRuns, planScaleOf, roundCableFeet, roundingOf, routeLengthIn, SLACK_FT, type CableRounding, type DeviceRun } from "../pathways.ts";
 import type { SetScheduleHost } from "./table.ts";
-import { drawnRouteFeet, estimatedRouteFeet } from "./route-estimate.ts";
+import { backboneFeet, closetOfLabel, drawnRouteFeet, estimatedRouteFeet, riseFeet } from "./route-estimate.ts";
 import { roomRepeatsName, withBuilding } from "../closet-words.ts";
 
 /**
@@ -101,21 +102,60 @@ export type RunRoute = {
 };
 
 /**
+ * Unrounded feet of a drawn route (without slack), when its legs need no stacked-floor estimate.
+ * Lets runRoute add fractional allowances before rounding once, without touching route-estimate.ts.
+ */
+function rawDrawnRouteFeet(host: SetScheduleHost, device: Device, pathwayId: string, landing: Closet | null): number | null {
+  const at = device.placement;
+  if (at.kind !== "placed") return null;
+  let onSheet;
+  for (const section of host.sections) {
+    onSheet = section.sheets.find((item) => item.id === at.sheetId);
+    if (onSheet) break;
+  }
+  const sheet = onSheet ? sheetAtSpot(onSheet, at) : undefined;
+  const route = sheet?.pathways?.find((item) => item.id === pathwayId);
+  const scale = sheet ? planScaleOf(sheet) : null;
+  if (!sheet || !route || !scale) return null;
+  const end = route.kind === "homeRun" ? closetOfLabel(host, route.toLabel, sheet) : null;
+  const rise = end ? riseFeet(host, sheet, end) : 0;
+  const beyond = beyondFtOf(sheet.pathways ?? [], route);
+  // Stacked-floor leg below the riser lives in route-estimate.ts; let the caller round over routed.feet there.
+  if (end && rise && !beyond) return null;
+  const leg = end && landing ? backboneFeet(host, end, landing) : 0;
+  return routeLengthIn(route.points, at) / scale / 12 + rise + beyond + (leg ?? 0);
+}
+
+/**
  * One cable's length and route. A length set on its own run wins (model-
  * linking's record); else the drawn route that serves its Device, measured
- * at the plan's scale with slack, plus the backbone leg when its home run
- * ends at another closet than `landing`; else an estimate, which its Pathway
- * says it is (route-estimate.ts, UI audit 16).
+ * at the plan's scale with slack and `extraFt` (unrounded job allowances past
+ * the default 10 ft slack), plus the backbone leg when its home run ends at
+ * another closet than `landing`; else an estimate, which its Pathway says it
+ * is (route-estimate.ts, UI audit 16).
  */
-export function runRoute(host: SetScheduleHost, device: Device, run?: LinkRun | null, landing: Closet | null = null): RunRoute {
+export function runRoute(host: SetScheduleHost, device: Device, run?: LinkRun | null, landing: Closet | null = null, extraFt = 0): RunRoute {
   if (run?.lengthFt !== undefined) {
     const drawn = drawnRunOf(host, device);
     return { feet: run.lengthFt, length: `${run.lengthFt} ft`, pathway: drawn?.label ?? (run.pathway ? "Drawn route" : "") };
   }
   const drawn = drawnRunOf(host, device) ?? closetMateRun(host, device);
   const routed = drawn ? drawnRouteFeet(host, device, drawn.pathwayId, drawn.label, landing) : estimatedRouteFeet(host, device, landing);
-  if (routed) return { feet: routed.feet, length: routed.feet === null ? "" : `${routed.feet} ft`, pathway: routed.pathway };
-  return { feet: drawn?.lengthFt ?? null, length: cableLengthText(drawn), pathway: drawn?.label ?? (run?.pathway ? "Drawn route" : "") };
+  if (routed) {
+    let feet = routed.feet;
+    if (extraFt && feet !== null) {
+      if (routed.estimated) {
+        feet = Math.max(0, feet + (Math.ceil((extraFt - 0.1 - 1e-9) / 5) * 5 || 0));
+      } else {
+        const raw = drawn ? rawDrawnRouteFeet(host, device, drawn.pathwayId, landing) : null;
+        feet = roundCableFeet(raw !== null ? raw + SLACK_FT + extraFt : feet + extraFt, roundingOf(host));
+      }
+    }
+    return { feet, length: feet === null ? "" : `${feet} ft`, pathway: routed.pathway };
+  }
+  const base = drawn?.lengthFt ?? null;
+  const feet = base !== null && extraFt ? roundCableFeet(base + extraFt, roundingOf(host)) : base;
+  return { feet, length: feet === null ? "" : `${feet} ft`, pathway: drawn?.label ?? (run?.pathway ? "Drawn route" : "") };
 }
 
 /**

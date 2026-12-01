@@ -217,7 +217,7 @@ export function roundingOf(host: object): CableRounding {
 export function roundCableFeet(feet: number, rounding: CableRounding = "up"): number {
   // A hair over a whole foot from float noise is still that foot.
   if (rounding === "nearest") return Math.max(0, Math.round(feet));
-  return Math.max(0, Math.ceil(feet - (rounding === "upTenth" ? 0.1 : 1e-9)));
+  return Math.max(0, Math.ceil(feet - (rounding === "upTenth" ? 0.1 + 1e-9 : 1e-9)));
 }
 
 /**
@@ -379,7 +379,7 @@ export function pathwayDeviceIds(pathways: readonly Pathway[], pathway: Pathway)
 }
 
 /** One Device's run on its Sheet, or null when no Pathway serves it. */
-/** `extraFt`: the job's allowances past the 10 ft of slack (cable-allowances.ts runAllowanceFt), for the panel and the checks. */
+/** `extraFt`: the job's unrounded allowances past the 10 ft of slack (cable-allowances.ts rawRunAllowanceFt), for the panel and the checks. */
 export function deviceRunOn(sheet: SheetLike, device: PlacedLike, rounding: CableRounding = "up", extraFt = 0): DeviceRun | null {
   const at = placedOn(device, sheet.id);
   if (!at) return null;
@@ -390,9 +390,9 @@ export function deviceRunOn(sheet: SheetLike, device: PlacedLike, rounding: Cabl
   const scale = planScaleOf(sheet);
   // The feet typed for the part off the Sheet, as paper inches at this plan's scale, so they round with the rest.
   const beyondIn = scale ? beyondFtOf(sheet.pathways ?? [], route) * 12 * scale : 0;
-  const lengthFt = cableFeet(routeLengthIn(route.points, at) + (route.kind === "homeRun" ? trunkBeyondIn(sheet.pathways ?? [], route) : 0) + beyondIn, scale, SLACK_FT, rounding);
+  const lengthFt = cableFeet(routeLengthIn(route.points, at) + (route.kind === "homeRun" ? trunkBeyondIn(sheet.pathways ?? [], route) : 0) + beyondIn, scale, SLACK_FT + extraFt, rounding);
   const label = [...new Set(serving.map(pathwayLabel))].join(", ");
-  return { pathwayId: route.id, sheetId: sheet.id, lengthFt: lengthFt === null || !extraFt ? lengthFt : Math.max(0, lengthFt + extraFt), label };
+  return { pathwayId: route.id, sheetId: sheet.id, lengthFt, label };
 }
 
 /** How close (paper inches) a home run's last point must come to another home run to join it. */

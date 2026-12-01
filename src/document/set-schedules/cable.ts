@@ -1,4 +1,4 @@
-import { runAllowanceFt } from "../cable-allowances.ts";
+import { rawRunAllowanceFt } from "../cable-allowances.ts";
 import { elevatorCabOf, elevatorDataRuns, floorRelayText, floorSelectWhere } from "./elevator-runs.ts";
 import { TURNSTILE_HEADING, turnstileBankCableRows } from "./turnstile-runs.ts";
 import { routeInchesBetween, routeTakesBus } from "../panel-layout/bus-route.ts";
@@ -589,7 +589,8 @@ function whereMeasured(host: SetScheduleHost, device: Device, run: LinkRun | nul
   const chained = before ? hopWhere(host, device, before) : null;
   if (chained) return chained;
   const closet = landingClosetOf(host, device, run);
-  const route = runRoute(host, device, run, closet);
+  // The job's allowances (KAL-856): slack at each end and the drop from the ceiling, added before rounding so fractional slack follows the job's rounding.
+  const route = runRoute(host, device, run, closet, rawRunAllowanceFt(host, deviceField(device, "mountHeight")));
   // A closet nobody has put on a plan yet (a cabling request that names no closet): the length is to be determined.
   // Only where the plan could measure it: a Sheet with no Drawing Scale has its own warning and stays blank.
   const at = device.placement;
@@ -599,11 +600,7 @@ function whereMeasured(host: SetScheduleHost, device: Device, run: LinkRun | nul
   // A closet marked verify in field owes its lengths wherever the plan stands (Rahway: 28 blank Length cells).
   const verify = !route.length && closet?.verify === true;
   const tbd = verify || (!route.length && closet !== null && closetSpotsOf(closet).length === 0 && plan !== undefined && planScaleOf(plan) !== null && !drawnTo(closet));
-  // The job's allowances (KAL-856): slack at each end and the drop from the ceiling. None set: the same length as before.
-  const extra = route.feet === null || route.feet === undefined ? 0 : runAllowanceFt(host, deviceField(device, "mountHeight"), route.pathway.startsWith("Estimate"));
-  const feet = extra && route.feet !== null && route.feet !== undefined ? Math.max(0, route.feet + extra) : route.feet;
-  const length = extra && feet !== null && feet !== undefined ? `${feet} ft` : route.length;
-  return { closet: closet ? closetText(closet, closetsOf(host)) : "", length, feet, pathway: route.pathway || (verify ? TBD_PATHWAY : ""), ...(tbd ? { tbd: true as const } : {}) };
+  return { closet: closet ? closetText(closet, closetsOf(host)) : "", length: route.length, feet: route.feet, pathway: route.pathway || (verify ? TBD_PATHWAY : ""), ...(tbd ? { tbd: true as const } : {}) };
 }
 
 /** The Pathway of a far-end radio's own cable: to its PoE adapter at its building, not to a closet. */
