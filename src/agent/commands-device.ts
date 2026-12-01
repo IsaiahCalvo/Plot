@@ -1098,7 +1098,7 @@ export const DEVICE_COMMANDS: Command[] = [
         const rotations = [...byTurn].map(([turn, ids]): PlotAction => ({ type: "setDeviceRotation", deviceIds: ids, rotationDeg: turn }));
         const cones = devices.flatMap((device, i): PlotAction[] => (aimOptics(doc, device).kind !== "none" ? [{ type: "setDeviceView", deviceId: device.id, view: { headingDeg: turns[i]! } }] : []));
         return [...rotations, ...cones];
-      }, "Aim Devices");
+      }, flag(args, "deg") === undefined ? "Aim Devices" : undefined);
       return flag(args, "deg") !== undefined ? result : { ...result, aimed };
     },
   },
