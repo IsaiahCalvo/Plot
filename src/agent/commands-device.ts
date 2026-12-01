@@ -27,7 +27,7 @@ import { PATCHING_FIELDS, type PatchingField } from "../document/patching.ts";
 import { SCHEDULE_FIELDS, type ScheduleField } from "../document/schedule.ts";
 import { arg, ArgsError, bool, flag, flags, need, num, floorFlag, parsePairArg, readJson, type Args } from "./args.ts";
 import { cableTypeList, deviceList } from "./describe.ts";
-import { withDoorTagSpots } from "./door-tag-spots.ts";
+import { roomNumberOnlyNote, withDoorTagSpots } from "./door-tag-spots.ts";
 import { deviceRefWords, findBlockRef, findCableTypeRef, findDeviceRef, findSheetRef } from "./refs.ts";
 import { cableRunsOf } from "../document/set-schedules/cable.ts";
 import { renumberPick, renumberSeries } from "./renumber-order.ts";
@@ -725,7 +725,7 @@ export const DEVICE_COMMANDS: Command[] = [
   {
     name: "device add",
     usage: ADD_USAGE,
-    summary: "Drop a Device of a Block on a Sheet at a spot (Viewport inches), or onto the Schedule only (no --sheet). Many at once, as one undo step: give --at more than once (one Device at each spot, same flags), or --from a JSON list or CSV file whose rows hold the same flags (block, sheet, at, location, typical ...). --doors 101A,101B with --sheet puts one Device on each door number the Sheet's PDF plan prints, its Door field set to the number; a --from row with a door and a sheet but no at does the same. A number the plan does not print, or prints in two places, gets no Device and the reply names it (notOnPlan, printedTwice).",
+    summary: "Drop a Device of a Block on a Sheet at a spot (Viewport inches), or onto the Schedule only (no --sheet). Many at once, as one undo step: give --at more than once (one Device at each spot, same flags), or --from a JSON list or CSV file whose rows hold the same flags (block, sheet, at, location, typical ...). --doors 101A,101B with --sheet puts one Device on each door number the Sheet's PDF plan prints, its Door field set to the number; a --from row with a door and a sheet but no at does the same. A number the plan does not print, prints in two places, or prints only as a room's number under its name, gets no Device and the reply names it (notOnPlan, printedTwice, roomNumberOnly).",
     run: async (ctx, args) => {
       const known = new Set([...ADD_USAGE.matchAll(/--([A-Za-z][\w-]*)/g)].map((match) => match[1]!));
       const opened = openJob(ctx.root, arg(args, 0, "the job")).document;
@@ -800,7 +800,7 @@ export const DEVICE_COMMANDS: Command[] = [
       // New AD-400 cylindrical locks that read like LE mortise on ENGAGE hubs: a hint, never a change (fixes 79).
       const lockFamily = lockFamilyHint(doc as never, arg(args, 0, "the job"), new Set(doc.devices.filter((device) => !had.has(device.id)).map((device) => device.id)));
       const out = { ...result, ...(readerMount ? { readerMount } : {}), ...(lockFamily ? { lockFamily } : {}), ...(doubled.length ? { hints: doubled } : {}), ...(doorHardware.length ? { doorHardware } : {}), ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}), ...(subpanels.length ? { subpanels } : {}), ...(ceiling ? { ceiling } : {}), ...(noTypical ? { noTypical } : {}) };
-      if (doorTags.notOnPlan.length || doorTags.twice.length) Object.assign(out, { ...(doorTags.notOnPlan.length ? { notOnPlan: doorTags.notOnPlan, notOnPlanNote: `The plan does not print ${listWords(doorTags.notOnPlan)}, so ${doorTags.notOnPlan.length === 1 ? "that door gets" : "those doors get"} no Device. Give each spot with --at x,y.` } : {}), ...(doorTags.twice.length ? { printedTwice: doorTags.twice } : {}) });
+      if (doorTags.notOnPlan.length || doorTags.twice.length || doorTags.roomNumberOnly.length) Object.assign(out, { ...(doorTags.notOnPlan.length ? { notOnPlan: doorTags.notOnPlan, notOnPlanNote: `The plan does not print ${listWords(doorTags.notOnPlan)}, so ${doorTags.notOnPlan.length === 1 ? "that door gets" : "those doors get"} no Device. Give each spot with --at x,y.` } : {}), ...(doorTags.twice.length ? { printedTwice: doorTags.twice } : {}), ...(doorTags.roomNumberOnly.length ? { roomNumberOnly: doorTags.roomNumberOnly, roomNumberOnlyNote: roomNumberOnlyNote(doorTags.roomNumberOnly) } : {}) });
       if (bool(args, "dry-run")) return out;
       // A new ACP takes the doors nearest it: five doors changed panel and the reply said nothing (hub, Manchester Phase 3).
       const after = doorPanels(doc);
@@ -1099,7 +1099,8 @@ export const DEVICE_COMMANDS: Command[] = [
         const cones = devices.flatMap((device, i): PlotAction[] => (aimOptics(doc, device).kind !== "none" ? [{ type: "setDeviceView", deviceId: device.id, view: { headingDeg: turns[i]! } }] : []));
         return [...rotations, ...cones];
       }, flag(args, "deg") === undefined ? "Aim Devices" : undefined);
-      return flag(args, "deg") !== undefined ? result : { ...result, aimed };
+      // Every way to aim lists each tag and its degrees, --deg too (blind test set 7 job 03 round 2, bug 4).
+      return { ...result, aimed };
     },
   },
   {

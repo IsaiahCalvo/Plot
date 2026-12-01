@@ -140,7 +140,9 @@ const sameBuilding = (a: Sheet, b: Sheet): boolean => (a.building ?? "").trim().
  * The map from a point on `from` to the same spot on `to`, through the pins he set, and through plans of other floors
  * that already line up on their pages (`pageMap`, handed in by the caller): one pin from level 1 to level 2 lines level 1
  * up with every level above that stacks on level 2. Only a path with at least one pin counts, so jobs with no pin
- * measure as before. A path of pins alone wins over one through a page match. Null when no such path joins them.
+ * measure as before. A path of pins alone wins over one through a page match. Null when no such path joins them, or
+ * when the two plans are of other floors and line up on their own pages with no pin between them (the caller's page
+ * match measures them).
  */
 export function pinnedMap(sheets: readonly Sheet[], from: Sheet, to: Sheet, pageMap: (one: Sheet, other: Sheet) => Map | null): Map | null {
   if (from.id === to.id || !sameBuilding(from, to)) return null;
@@ -149,7 +151,15 @@ export function pinnedMap(sheets: readonly Sheet[], from: Sheet, to: Sheet, page
   // stack. St. Joseph High School (blind test set 7 job 04, T106A to T107E): lower floor B and main floor A share a
   // page size and scale but show two units of the school, so the path through that page match put a closet 380 ft off,
   // where his pins (main floor A to main floor C to lower floor A) measured right.
-  return pathOf(sheets, from, to, () => null) ?? pathOf(sheets, from, to, pageMap);
+  const pins = pathOf(sheets, from, to, () => null);
+  if (pins) return pins;
+  // Two plans of other floors that line up on their own pages need no detour through somebody else's pin: the caller's
+  // page match measures them, as in a job with no pin. A path that strings page matches through an unrelated pin only
+  // stacks more guesses. Community School 35 (blind test set 7 job 02, round 2): the main first floor (page 2) stacks on
+  // the basement (page 1, the MDF), but the path went page 2 to the community wing's basement (page 6), through his pin
+  // to the wing's first floor and back to page 1, and its runs came out about 157 ft long.
+  if (from.buildingFloor !== to.buildingFloor && pageMap(from, to)) return null;
+  return pathOf(sheets, from, to, pageMap);
 }
 
 function pathOf(sheets: readonly Sheet[], from: Sheet, to: Sheet, pageMap: (one: Sheet, other: Sheet) => Map | null): Map | null {
