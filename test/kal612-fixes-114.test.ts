@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -126,5 +126,49 @@ describe("intrusion zones land in their own closet (item 2, job 02 bug 5)", { ti
     // A Panel he types still wins.
     await ok("device", "set", "A", "MS-3-02", "--panel", "BE-1-01");
     expect((await cable("A")).find((row) => row.From === "MS-3-02")?.To).toBe("BE-1-01 Z1");
+  });
+});
+
+describe("pathways (item 3)", { timeout: 240_000 }, () => {
+  async function corridor(job: string): Promise<void> {
+    await ok("job", "new", job, "--name", job);
+    await plan(job, "B01", 1, "10'");
+    await ok("closet", "add", job, "--floor", "1", "--name", "MDF");
+    await ok("closet", "spot", job, "MDF", "--sheet", "B01", "--at", "22,10");
+    await ok("device", "add", job, "--block", "C", "--sheet", "B01", "--at", "8,10", "--at", "12,10", "--at", "16,12", "--location", "Corridor");
+  }
+
+  it("gives a --joins leg no Device he did not name, and says so (job 01 bug 1)", async () => {
+    await corridor("J");
+    await ok("pathway", "add", "J", "--sheet", "B01", "--kind", "homeRun", "--to", "MDF", "--points", "8,10 12,10 22,10", "--devices", "C-1-01,C-1-02");
+    const reply = await ok("pathway", "add", "J", "--sheet", "B01", "--joins", "B01/1", "--points", "16,12 16,10");
+    expect(reply.notes?.[0]).toContain("B01/2 serves no Device");
+    const listed = (await ok("pathway", "list", "J")) as { pathway: string; devices: string[] }[];
+    expect(listed.find((one) => one.pathway === "B01/2")?.devices).toEqual([]);
+    expect(listed.find((one) => one.pathway === "B01/1")?.devices).toEqual(["C-1-01", "C-1-02"]);
+    // Named, the leg takes just that Device.
+    await ok("pathway", "add", "J", "--sheet", "B01", "--joins", "B01/1", "--points", "16,12 16,10", "--devices", "C-1-03");
+    expect(((await ok("pathway", "list", "J")) as { pathway: string; devices: string[] }[]).find((one) => one.pathway === "B01/3")?.devices).toEqual(["C-1-03"]);
+  });
+
+  it("draws many routes from a list in one undo step, a leg joining a route drawn before it (job 02)", async () => {
+    await corridor("L");
+    const file = path.join(root, "routes.json");
+    writeFileSync(file, JSON.stringify([
+      { sheet: "B01", kind: "homeRun", to: "MDF", points: [[8, 10], [12, 10], [22, 10]], devices: ["C-1-01", "C-1-02"] },
+      { sheet: "B01", joins: "B01/1", points: "16,12 16,10", devices: "C-1-03" },
+    ]));
+    const reply = await ok("pathway", "add", "L", "--from", file);
+    expect(reply.pathways).toEqual(["B01/1", "B01/2"]);
+    expect(reply.label).toBe("Draw 2 pathways");
+    const listed = (await ok("pathway", "list", "L")) as { pathway: string; devices: string[]; kind: string }[];
+    expect(listed.map((one) => [one.pathway, one.kind, one.devices.join(",")])).toEqual([["B01/1", "homeRun", "C-1-01,C-1-02"], ["B01/2", "homeRun", "C-1-03"]]);
+    await ok("undo", "L");
+    expect(await ok("pathway", "list", "L")).toEqual([]);
+    // A bad route names its place in the list, and nothing is drawn.
+    writeFileSync(file, JSON.stringify([{ sheet: "B01", kind: "homeRun", points: "1,1 2,2" }, { sheet: "B01", points: "1,1 2,2" }]));
+    const bad = await run("pathway", "add", "L", "--from", file);
+    expect(bad.ok ? "" : bad.error).toContain(`Route 2 of ${file}: Give --kind`);
+    expect(await ok("pathway", "list", "L")).toEqual([]);
   });
 });

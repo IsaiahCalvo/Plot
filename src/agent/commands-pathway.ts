@@ -9,7 +9,8 @@ import { conduitNeeds, sameTradeSize } from "../document/conduit-size.ts";
 import { ArgsError, arg, bool, flag, flags, need, num, parsePairArg, type Args } from "./args.ts";
 import { findDeviceOnSheet, findDeviceRef, findPathwayRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
-import { openJob } from "./session.ts";
+import { applySteps, openJob, type Step } from "./session.ts";
+import { readFileSync } from "node:fs";
 import { runOverText, runsOverOn } from "../document/max-run.ts";
 import { closetsOn } from "../document/gateway-plan.ts";
 import { paperTagsFor, sheetBubbleIn, tagDropFor } from "../document/print-devices.ts";
@@ -293,6 +294,86 @@ function handholeHint(doc: PlotDocument): { hint: string } | { note: string } {
   return { hint: `No hand-hole yet. ${doc.stencil.blocks.some((block) => block.figure === "handhole") ? "" : `Make its Block with ${HANDHOLE_ADD}. `}Place one at each pole on grade with plot device add <job> --block "Hand-hole (by GC)" --sheet B01 --at x,y, and the Legend lists the site work for the GC. A pole on a roof or parking deck takes none.` };
 }
 
+type Drawn = { id: string; sheetId: string; points: readonly { xIn: number; yIn: number }[]; named: readonly string[]; bareLeg: boolean };
+
+/**
+ * One route's actions, built on the job as it stands when the step runs, so a route in a list can join one drawn
+ * before it. `where` names the route in a refusal ("Route 3 of routes.json: ..."), as `device add --from` names its row.
+ */
+function routeStep(args: Args, done: (route: Drawn) => void, where: string | null): Step {
+  return (doc) => {
+    try {
+      return routeActions(doc, args, done);
+    } catch (error) {
+      if (where && error instanceof Error) error.message = `${where}: ${error.message}`;
+      throw error;
+    }
+  };
+}
+
+function routeActions(doc: PlotDocument, args: Args, done: (route: Drawn) => void): PlotAction[] {
+  const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
+  // --joins B04/1: the leg ends on that route and rides it to the closet, with the trunk's kind, size and closet label.
+  const trunk = flag(args, "joins") !== undefined ? findPathwayRef(doc, flag(args, "joins")!) : null;
+  if (trunk && trunk.sheet.id !== sheet.id) throw new ArgsError(`${flag(args, "joins")} is on another Sheet. A leg joins a route on its own Sheet.`);
+  const kind = kindArg(args) ?? trunk?.pathway.kind;
+  if (!kind) throw new ArgsError(`Give --kind (${KINDS})`);
+  // Only a home run carries a closet label and feet past its end: on a conduit they were dropped without a word
+  // (bughunt nov17: --kind conduit --to "IDF 1" saved no closet). A flag that does nothing is refused.
+  if (kind !== "homeRun") {
+    const homeOnly = ["to", "beyond", "continues"].filter((name) => flag(args, name) !== undefined);
+    if (homeOnly.length) throw new ArgsError(`Only a home run takes ${homeOnly.map((name) => `--${name}`).join(" or ")}. Draw it with --kind homeRun to name its closet, or leave ${homeOnly.length === 1 ? "it" : "them"} off.`);
+  }
+  const patch = patchArgs(doc, args, sheet.id);
+  if (!patch.points) throw new ArgsError('Give --points, like "1,1 5,1 5,4"');
+  const points = trunk ? joinedRoute(patch.points, trunk.pathway.points) : patch.points;
+  const id = crypto.randomUUID();
+  // A leg that rides a trunk passes every Device on it, and they have routes of their own: it serves the Devices named
+  // and no other, none when none are named (DO-2-03, only passed, joined DO-2-04's run; Galaxy, blind test set 7 job 01:
+  // a leg drawn with no --devices took CR-9-05 and C-9-03 off the corridor trunk).
+  // Devices named are the Devices served: C-1-04, only passed, was joined to every route on Hoboken B01 (hub, 2026-11-12).
+  const deviceIds = patch.deviceIds ?? (trunk ? [] : undefined);
+  const action: PlotAction = { type: "drawPathway", id, sheetId: sheet.id, kind, points, size: patch.size ?? (trunk ? trunk.pathway.size : undefined), toLabel: patch.toLabel ?? trunk?.pathway.toLabel, spacingFt: patch.spacingFt ?? trunk?.pathway.spacingFt, ...(patch.beyondFt ? { beyondFt: patch.beyondFt } : {}), deviceIds };
+  done({ id, sheetId: sheet.id, points, named: deviceIds ?? [], bareLeg: Boolean(trunk) && deviceIds?.length === 0 });
+  return deviceIds !== undefined ? [action, { type: "editPathway", sheetId: sheet.id, pathwayId: id, patch: { deviceIds } }, ...(kind === "homeRun" ? offOtherHomeRuns(sheet, id, deviceIds) : [])] : [action];
+}
+
+/**
+ * The routes in a --from list (JSON, or - for stdin), each as the flags one `pathway add` takes: "points" may be a
+ * string ("1,1 5,1") or a list of [x, y] pairs, "devices" a string or a list of tags, "only" and "square" true. The
+ * other flags given on the command line (--sheet, --kind, --to) fill what a route leaves out (Community School 35,
+ * blind test set 7 job 02: 18 home runs took 18 calls and 18 undo steps).
+ */
+function routeArgs(args: Args, from: string): Args[] {
+  let text: string;
+  try {
+    text = readFileSync(from === "-" ? 0 : from, "utf8").replace(/^\uFEFF/, "");
+  } catch {
+    throw new ArgsError(`There is no file ${from}`);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new ArgsError(`${from} is not JSON. Give a list of routes, like [{"sheet":"B01","kind":"homeRun","to":"MDF","points":"1,1 5,1"}]`);
+  }
+  const list = Array.isArray(parsed) ? parsed : null;
+  if (!list || list.length === 0 || list.some((row) => typeof row !== "object" || row === null || Array.isArray(row))) {
+    throw new ArgsError(`${from} must hold a list of routes, like [{"sheet":"B01","kind":"homeRun","to":"MDF","points":"1,1 5,1"}]`);
+  }
+  const shared = new Map([...args.flags].filter(([name]) => name !== "from" && name !== "dry-run" && name !== "label"));
+  return (list as Record<string, unknown>[]).map((row) => {
+    const flags = new Map(shared);
+    for (const [raw, value] of Object.entries(row)) {
+      const name = raw.replace(/^--/, "");
+      if (value === null || value === undefined || value === false) continue;
+      const text = name === "points" && Array.isArray(value) ? value.map((pair) => (Array.isArray(pair) ? pair.join(",") : String(pair))).join(" ") : Array.isArray(value) ? value.join(",") : value === true ? "true" : String(value);
+      flags.set(name, [text]);
+    }
+    return { positional: args.positional, flags };
+  });
+}
+
 export const PATHWAY_COMMANDS: Command[] = [
   {
     name: "pathway list",
@@ -341,44 +422,29 @@ export const PATHWAY_COMMANDS: Command[] = [
   },
   {
     name: "pathway add",
-    usage: `plot pathway add <job> --sheet B01 --kind ${KINDS} --points "1,1 5,1 5,4" [--square [deg]] [--size 3/4"] [--to IDF-1] [--spacing 4] [--beyond 150 | --continues B01/2[@x,y]] [--devices C-1-01,C-1-02 [--only]] [--joins B01/1]`,
-    summary: "Draw a pathway on a plan Sheet. A home run's last point is its closet end: cable lengths run from each Device to it, so list the points from the far end to the closet. With no --devices, the Devices the route passes join it (existing conduit instead carries the cables of the home runs drawn along it); with --devices the route serves just the Devices named, whatever it passes (--only says the same). --joins B01/1 draws a short leg: give its points from the Device, and it runs straight to the nearest point of that route and on along it to the closet, with that route's kind, size and closet label (no --kind needed) and only the Devices named. --square draws every leg up or across, with an elbow where a leg ran at a slant, so no run cuts a room corner to corner; --square 32 squares it to a building that sits turned 32 degrees on its plan.",
+    usage: `plot pathway add <job> --sheet B01 --kind ${KINDS} --points "1,1 5,1 5,4" [--square [deg]] [--size 3/4"] [--to IDF-1] [--spacing 4] [--beyond 150 | --continues B01/2[@x,y]] [--devices C-1-01,C-1-02 [--only]] [--joins B01/1] | plot pathway add <job> --from routes.json`,
+    summary: "Draw a pathway on a plan Sheet. A home run's last point is its closet end: cable lengths run from each Device to it, so list the points from the far end to the closet. With no --devices, the Devices the route passes join it (existing conduit instead carries the cables of the home runs drawn along it); with --devices the route serves just the Devices named, whatever it passes (--only says the same). --joins B01/1 draws a short leg: give its points from the Device, and it runs straight to the nearest point of that route and on along it to the closet, with that route's kind, size and closet label (no --kind needed) and only the Devices named (none when you name none). --square draws every leg up or across, with an elbow where a leg ran at a slant, so no run cuts a room corner to corner; --square 32 squares it to a building that sits turned 32 degrees on its plan. --from routes.json draws many routes in one undo step: a list of routes, each with the same names as the flags, like [{\"sheet\":\"B01\",\"kind\":\"homeRun\",\"to\":\"MDF\",\"points\":\"1,1 5,1\",\"devices\":\"C-1-01,C-1-02\"}]; a route may join one drawn before it in the list.",
     run: (ctx, args) => {
-      let drawn: { id: string; sheetId: string; points: readonly { xIn: number; yIn: number }[] } | null = null;
+      const from = flag(args, "from");
+      const routes = from === undefined ? [args] : routeArgs(args, from);
+      const drawn: Drawn[] = [];
       let before: PlotDocument | null = null;
-      let named = new Set<string>();
-      const result = withContinues(ctx, args, write(ctx, args, (doc) => {
-        const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
-        // --joins B04/1: the leg ends on that route and rides it to the closet, with the trunk's kind, size and closet label.
-        const trunk = flag(args, "joins") !== undefined ? findPathwayRef(doc, flag(args, "joins")!) : null;
-        if (trunk && trunk.sheet.id !== sheet.id) throw new ArgsError(`${flag(args, "joins")} is on another Sheet. A leg joins a route on its own Sheet.`);
-        const kind = kindArg(args) ?? trunk?.pathway.kind;
-        if (!kind) throw new ArgsError(`Give --kind (${KINDS})`);
-        // Only a home run carries a closet label and feet past its end: on a conduit they were dropped without a word
-        // (bughunt nov17: --kind conduit --to "IDF 1" saved no closet). A flag that does nothing is refused.
-        if (kind !== "homeRun") {
-          const homeOnly = ["to", "beyond", "continues"].filter((name) => flag(args, name) !== undefined);
-          if (homeOnly.length) throw new ArgsError(`Only a home run takes ${homeOnly.map((name) => `--${name}`).join(" or ")}. Draw it with --kind homeRun to name its closet, or leave ${homeOnly.length === 1 ? "it" : "them"} off.`);
-        }
-        const patch = patchArgs(doc, args, sheet.id);
-        if (!patch.points) throw new ArgsError('Give --points, like "1,1 5,1 5,4"');
-        const points = trunk ? joinedRoute(patch.points, trunk.pathway.points) : patch.points;
-        const id = crypto.randomUUID();
-        const action: PlotAction = { type: "drawPathway", id, sheetId: sheet.id, kind, points, size: patch.size ?? (trunk ? trunk.pathway.size : undefined), toLabel: patch.toLabel ?? trunk?.pathway.toLabel, spacingFt: patch.spacingFt ?? trunk?.pathway.spacingFt, ...(patch.beyondFt ? { beyondFt: patch.beyondFt } : {}), deviceIds: patch.deviceIds };
-        // A leg that rides a trunk passes every Device on it, and they have routes of their own: it serves the Devices
-        // named and no other (DO-2-03, only passed, joined DO-2-04's run).
-        // Devices named are the Devices served: C-1-04, only passed, was joined to every route on Hoboken B01 (hub, 2026-11-12).
-        const exact = patch.deviceIds !== undefined;
-        drawn = { id, sheetId: sheet.id, points };
-        before = doc;
-        named = new Set(patch.deviceIds ?? []);
-        return exact ? [action, { type: "editPathway", sheetId: sheet.id, pathwayId: id, patch: { deviceIds: patch.deviceIds } }, ...(kind === "homeRun" ? offOtherHomeRuns(sheet, id, patch.deviceIds ?? []) : [])] : [action];
-      }));
-      if (!drawn || bool(args, "dry-run")) return result;
-      const after = openJob(ctx.root, arg(args, 0, "the job")).document;
-      const warnings = drawnRouteWarnings(after, drawn);
+      const named = new Set<string>();
+      const steps: Step[] = [(doc) => ((before = doc), []), ...routes.map((one, i) => routeStep(one, (route) => {
+        drawn.push(route);
+        for (const id of route.named) named.add(id);
+      }, from === undefined ? null : `Route ${i + 1} of ${from === "-" ? "the list on stdin" : from}`))];
+      const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
+      const label = flag(args, "label") ?? (routes.length > 1 ? `Draw ${routes.length} pathways` : undefined);
+      const { document: after, ...applied } = applySteps(job, steps, { label, dryRun: bool(args, "dry-run") });
+      const result = from === undefined ? withContinues(ctx, args, applied) : applied;
+      if (drawn.length === 0 || bool(args, "dry-run")) return result;
+      const warnings = drawn.flatMap((route) => drawnRouteWarnings(after, route));
       const moved = before ? rehomedBy(before, after, named) : "";
-      return { ...result, ...(warnings.length ? { warnings } : {}), ...(moved ? { rehomed: moved } : {}) };
+      // A leg on a trunk serves only the Devices named: with none named it serves none, and says so (blind test set 7 job 01).
+      const bare = drawn.filter((route) => route.bareLeg).map((route) => findPathwayRef(after, route.id).name);
+      const notes = bare.length ? [`${bare.join(", ")} ${bare.length === 1 ? "serves" : "serve"} no Device. Name the Devices with plot pathway edit <job> ${bare[0]} --devices C-1-01.`] : [];
+      return { ...result, ...(drawn.length > 1 ? { pathways: drawn.map((route) => findPathwayRef(after, route.id).name) } : {}), ...(warnings.length ? { warnings } : {}), ...(moved ? { rehomed: moved } : {}), ...(notes.length ? { notes } : {}) };
     },
   },
   {
