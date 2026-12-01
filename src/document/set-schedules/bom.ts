@@ -1490,6 +1490,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
   }
   // The CAT 6 to each NQ-P0100 pre-amp `paging music` buys (cable.ts preampCableRuns), as the Cable Schedule lists it.
   for (const { run, like } of preampCableRuns(host)) {
+    if (isUnboughtCable(cableTypeOf(host, run.code))) continue;
     const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
     entry.runs += 1;
     entry.systems.add("Paging");
@@ -1501,6 +1502,8 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
   }
   // Each AMAG elevator controller's network cable, as the Cable Schedule lists it (elevator-runs.ts).
   for (const run of elevatorDataRuns(host)) {
+    // A drop whose Cable Type is by others or existing stays on the Cable Schedule, unbought (tester report #648).
+    if (isUnboughtCable(cableTypeOf(host, run.code))) continue;
     const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
     entry.runs += 1;
     entry.systems.add("Access Control");
@@ -1514,6 +1517,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
   const laneRuns = new Map<string, CableRun[]>();
   for (const run of cableRunsOf(host)) laneRuns.set(run.deviceId, [...(laneRuns.get(run.deviceId) ?? []), run]);
   for (const buy of turnstileBank(host, (device) => laneRuns.get(device.id) ?? []).buys) {
+    if (isUnboughtCable(turnstileCableType(host, buy.code))) continue;
     const entry = codes.get(buy.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
     entry.runs += 1;
     entry.ids.add(buy.laneId);

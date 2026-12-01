@@ -60,7 +60,7 @@ describe("the seventh review's leftovers, in the browser", () => {
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
     const executablePath = "/opt/pw-browsers/chromium";
-    browser = existsSync(executablePath) ? await chromium.launch({ executablePath }) : await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
+    browser = existsSync(executablePath) ? await chromium.launch({ executablePath }) : await chromium.launch().catch(() => chromium.launch({ channel: "chrome" }));
   }, 90_000);
 
   afterAll(async () => {
