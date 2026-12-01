@@ -226,7 +226,7 @@ describe("closet spot (item 5, job 02 bug 4)", { timeout: 240_000 }, () => {
     await ok("closet", "add", "S", "--floor", "1", "--name", "MDF");
     const reply = await run("closet", "spot", "S", "MDF", "--sheet", "B01", "--at", "37.16,16.59");
     expect(reply.ok).toBe(false);
-    expect(reply.error).toMatch(/^--at 37\.16,16\.59 is off B01\. Its plan runs from 0 to [\d.]+ across and 0 to [\d.]+ down\. Nothing changed\.$/);
+    expect((reply as { error?: string }).error).toMatch(/^--at 37\.16,16\.59 is off B01\. Its plan runs from 0 to [\d.]+ across and 0 to [\d.]+ down\. Nothing changed\.$/);
     expect((await run("closet", "spot", "S", "MDF", "--sheet", "B01", "--at", "-1,5")).ok).toBe(false);
     expect((await ok("closet", "spot", "S", "MDF", "--sheet", "B01", "--at", "20,12")).label).toBe("Show closet on plan");
   });

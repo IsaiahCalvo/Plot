@@ -423,7 +423,7 @@ export const CLOSET_COMMANDS: Command[] = [
       // --label here is where the words stand, not the undo step's name: the reply's label read "27.44,13.0" (Amity,
       // blind test round 4 gap 7).
       const result = write(ctx, { ...args, flags: new Map([...args.flags].filter(([name]) => name !== "label" && name !== "place")) }, place);
-      const notes = [placeNote, leaderNote].filter((note): note is string => Boolean(note));
+      const notes = ([placeNote, leaderNote] as (string | null)[]).filter((note): note is string => Boolean(note));
       return notes.length ? { ...result, notes } : result;
     },
   },
