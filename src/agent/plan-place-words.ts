@@ -26,6 +26,7 @@ export async function sheetPlanWords(sheet: Sheet): Promise<PlanWord[]> {
       y0: place.yIn + (line.cy - line.size / 2) * k,
       x1: place.xIn + (line.cx + line.w / 2) * k,
       y1: place.yIn + (line.cy + line.size / 2) * k,
+      ...(line.angle ? { turned: true } : {}),
     }));
   } catch {
     return [];

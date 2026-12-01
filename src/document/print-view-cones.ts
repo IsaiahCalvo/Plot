@@ -8,6 +8,8 @@ import { doriAlphas } from "./view-cone.ts";
 import { deviceViewCone } from "./view-cone-resolve.ts";
 import { coneClipBox, coneColors } from "./view-cone-colors.ts";
 import { flatConeFills } from "./view-cone-flat.ts";
+import { matchLineCut } from "./view-cone-match-cut.ts";
+import type { PlanTextBox } from "./plan-text.ts";
 
 /**
  * Camera view cones on the printed Sheet, the desk's `.view-cone` look: a
@@ -51,7 +53,7 @@ function outline(rings: { xIn: number; yIn: number }[][]): { xIn: number; yIn: n
   }
 }
 
-export function drawViewCones(page: PdfPageBuilder, document: ConeDocument, sheet: Sheet): void {
+export function drawViewCones(page: PdfPageBuilder, document: ConeDocument, sheet: Sheet, planText: readonly PlanTextBox[] = []): void {
   if (isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES)) return;
   const view = viewportBoxInches(sheet);
   const color = layerColor(LAYER_VIEW_CONES, document.layers);
@@ -60,12 +62,15 @@ export function drawViewCones(page: PdfPageBuilder, document: ConeDocument, shee
   type Rings = { xIn: number; yIn: number }[][];
   const cones: { rings: Rings; alpha: number; color: string }[] = [];
   const bands: { rings: Rings; alpha: number; color: string }[] = [];
+  // On this Sheet's side of its match lines (view-cone-match-cut.ts).
+  const cut = matchLineCut(sheet, planText, document.devices);
+  const kept = (rings: readonly (readonly { xIn: number; yIn: number }[])[]) => (cut ? cut(rings) : rings);
   for (const device of document.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) continue;
     if (isDeviceHidden(sheet.layerStates, device)) continue;
     const cone = deviceViewCone(document, sheet, device);
     if (!cone) continue;
-    const onPaper = (rings: readonly (readonly { xIn: number; yIn: number }[])[]) => outline(rings.map((ring) => ring.map((pt) => ({ xIn: view.x + pt.xIn, yIn: view.y + pt.yIn }))));
+    const onPaper = (rings: readonly (readonly { xIn: number; yIn: number }[])[]) => outline(kept(rings).map((ring) => ring.map((pt) => ({ xIn: view.x + pt.xIn, yIn: view.y + pt.yIn }))));
     // With the DORI bands on, every zone prints at its purpose's own tone, as on the desk and in the Legend's key.
     const tones = cone.bands && cone.purpose ? doriAlphas(cone.purpose, cone.bands.map((band) => band.purpose)) : null;
     // By model, and by head on a multi-lens camera, as the desk colors them (view-cone-colors.ts).

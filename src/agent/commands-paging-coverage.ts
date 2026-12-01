@@ -8,6 +8,7 @@ import type { SystemHost } from "../document/systems/host.ts";
 import { arg, ArgsError, bool, flag } from "./args.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { findSheetRef } from "./refs.ts";
+import { outlineRoomActions } from "./room-outline.ts";
 
 /**
  * "At 30 W, the horn's top tap, ...": a floor sized at a lower tap takes about (reach / top reach)² of the horns at the
@@ -87,7 +88,7 @@ export const PAGING_COVERAGE_COMMANDS: Command[] = [
   {
     name: "paging room",
     usage: 'plot paging room <job> <sheet> [--name "Stair A" --area "x,y x,y" | "x,y x,y x,y ..." [--high]] [--name "Main Area" --high | --low]',
-    summary: `Outline a room on a plan, most of all a scan Plot can't read room names on, and see how many paging speakers it takes. --area is two corners or an outline in Viewport inches; the room is a Location, named --name. On a scaled plan a room takes one ceiling speaker per ${ROOM_SQ_FT_PER_SPEAKER} sq ft, one at least, and a corridor one every ${2 * CEILING_FT} ft (Bogen's spacing at a ${CEILING_FT} ft ceiling). A gym, cafeteria, warehouse or hall takes one at least, since it takes horns or wall speakers; --high marks any other room that way, such as a high room with no ceiling grid. --name with --high or --low and no --area marks a room already outlined. job check lists the outlined rooms short of speakers, and stops asking you to check a scan by eye once its rooms are outlined. With no --area it lists the rooms on the Sheet. One undo step.`,
+    summary: `Outline a room on a plan, most of all a scan Plot can't read room names on, and see how many paging speakers it takes. --area is two corners or an outline in Viewport inches; the room is a Location, named --name. On a scaled plan a room takes one ceiling speaker per ${ROOM_SQ_FT_PER_SPEAKER} sq ft, one at least, and a corridor one every ${2 * CEILING_FT} ft (Bogen's spacing at a ${CEILING_FT} ft ceiling). A gym, cafeteria, warehouse or hall takes one at least, since it takes horns or wall speakers; --high marks any other room that way, such as a high room with no ceiling grid. --name with --high or --low and no --area marks a room already outlined. A --name the Sheet already has redraws that room, never adds a second. For a camera count, use camera room. job check lists the outlined rooms short of speakers, and stops asking you to check a scan by eye once its rooms are outlined. With no --area it lists the rooms on the Sheet. One undo step.`,
     run: (ctx, args) => {
       const ref = arg(args, 1, "the Sheet, like B01");
       const areaText = flag(args, "area");
@@ -113,12 +114,15 @@ export const PAGING_COVERAGE_COMMANDS: Command[] = [
       }
       if (name === undefined || !name.trim() || name === "true") throw new ArgsError('Give the room a --name, like --name "Stair A".');
       const points = ringArg(areaText);
-      const id = crypto.randomUUID();
+      let id = "";
       let sheetId = "";
+      // A room the Sheet has by this name is redrawn, not added twice (room-outline.ts); it keeps its high mark.
       const result = write(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, ref);
         sheetId = sheet.id;
-        return [{ type: "outlineZone", sheetId: sheet.id, points, name: name.trim(), id }, ...(high ? [withHighRoom(doc, id, true)] : [])];
+        const out = outlineRoomActions(sheet, name, points);
+        id = out.id;
+        return [...out.actions, ...(high ? [withHighRoom(doc, id, true)] : [])];
       }, "Outline room");
       return read(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, sheetId || ref);

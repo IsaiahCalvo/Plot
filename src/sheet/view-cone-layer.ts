@@ -9,6 +9,8 @@ import { flatConeFills, type ConeFill } from "../document/view-cone-flat.ts";
 import { doriAlphas } from "../document/view-cone.ts";
 import { deviceViewCone } from "../document/view-cone-resolve.ts";
 import { coneClipBox, coneColors } from "../document/view-cone-colors.ts";
+import { matchLineCut } from "../document/view-cone-match-cut.ts";
+import { planTextNow } from "../document/plan-text-read.ts";
 import { gripPadSvg, handleSize, RING_PX, ROTATE_R_PX } from "./handles.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
 
@@ -80,11 +82,14 @@ export function renderViewConeLayerHtml(input: { document: PlotDocument; sheet: 
   // Cones of one color fill once, as the Issue prints them (view-cone-flat.ts): their own paths then carry the edge only.
   const flat: ConeFill[] = [];
   let handle = "";
+  // On this Sheet's side of its match lines, as the Issue prints them (view-cone-match-cut.ts).
+  const matchCut = matchLineCut(sheet, planTextNow(sheet) ?? [], document.devices);
   for (const device of document.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) continue;
     if (isDeviceHidden(sheet.layerStates, device)) continue;
-    const cone = deviceViewCone(document, sheet, device);
-    if (!cone) continue;
+    const whole = deviceViewCone(document, sheet, device);
+    if (!whole) continue;
+    const cone = matchCut ? { ...whole, polygons: matchCut(whole.polygons), ...(whole.bands ? { bands: whole.bands.map((band) => ({ ...band, polygons: matchCut(band.polygons) })) } : {}) } : whole;
     // By model, and by head on a multi-lens camera, as System Surveyor's surveys color them (view-cone-colors.ts).
     const colors = coneColors(document, device, cone.polygons.length);
     const oneColor = colors.every((item) => item === colors[0]);

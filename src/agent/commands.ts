@@ -27,6 +27,7 @@ import { BREAK_LINE_COMMANDS } from "./commands-breakline.ts";
 import { RANGE_COMMANDS } from "./commands-range.ts";
 import { PAGING_COVERAGE_COMMANDS } from "./commands-paging-coverage.ts";
 import { CAMERA_COVERAGE_COMMANDS } from "./commands-camera-coverage.ts";
+import { CAMERA_ROOM_COMMANDS } from "./commands-camera-room.ts";
 import { GATEWAY_COMMANDS } from "./commands-gateway.ts";
 import { PART_SPOT_COMMANDS } from "./commands-part-spot.ts";
 import { NOTES_COMMANDS } from "./commands-notes.ts";
@@ -89,6 +90,7 @@ export const COMMANDS: readonly Command[] = [
   ...RANGE_COMMANDS,
   ...PAGING_COVERAGE_COMMANDS,
   ...CAMERA_COVERAGE_COMMANDS,
+  ...CAMERA_ROOM_COMMANDS,
   // Wireless lock gateways where the locks need them (blind test 3 job 02, gap 8).
   ...GATEWAY_COMMANDS,
   ...PART_SPOT_COMMANDS,

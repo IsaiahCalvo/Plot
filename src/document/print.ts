@@ -561,7 +561,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     // Wipeouts hide the picture, and only the picture (wipeout.ts).
     drawWipeouts(page, sheet);
     // Camera view cones sit on the plan, under walls, Shapes and Devices, as on the desk.
-    drawViewCones(page, document, sheet);
+    drawViewCones(page, document, sheet, planText);
     // Gateway circles and radio beams, only with the Coverage Layer on.
     drawRanges(page, document, sheet);
     drawShapes(page, sheet, "strokes", planText, document.devices);

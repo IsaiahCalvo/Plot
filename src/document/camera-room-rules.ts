@@ -9,6 +9,9 @@ import { wordsShownOn } from "./plan-words-shown.ts";
 import { ringArea } from "./zones.ts";
 import type { Sheet } from "./sheet.ts";
 import type { ConePoint } from "./view-cone-geometry.ts";
+import { isGroundFloor, isRoof } from "./floor-label.ts";
+import { planWalls } from "./view-cone-resolve.ts";
+import { namesOneRoom, nearRing, otherFloorsRoom, sameRoom } from "./camera-room-words.ts";
 
 /**
  * How many cameras a room of a known kind takes, as a plain rule from real designs (KAL-612 blind test set 6, fixes 107).
@@ -65,6 +68,45 @@ export const LOCKERS_EACH = 1;
  * aisles, half the 72 ft Observe reach Plot gives the i-PRO WV-S4576L, as cars and columns block a low deck's views.
  */
 export const DECK_SQ_FT_EACH = 8000;
+
+/**
+ * Where a deck sits. The 8,000 sq ft rule comes from the covered decks (a deck above), levels 2 to 6 of the MTA garage
+ * (SE-110 to SE-114). The same design puts no such count on its roof or at grade (fixes 108, blind test 6 job 01: the
+ * rule asked 9 on the roof and 3 on each grade deck, 73 360s against the design's 45):
+ * - The open roof (SE-115, p10) hangs its cameras on the existing light poles ("cameras to be mounted to existing light
+ *   poles"): 4 pole domes, domes at the stairs and 3 360s at the stair, elevator and ramp ends, over about 74,000 sq ft.
+ * - Grade (SE-100 and SE-108, p2 and p3) hangs domes on the columns and at the ways in, booths and ramps (27 on the
+ *   original garage), with no 360 over its aisles.
+ * Level 1 of the addition (SE-109, p4) is a covered deck and carries one 360, at its elevator: the split is an owner's
+ * call in rule-evidence-audit.md; the rule keeps counting a covered deck.
+ */
+export type DeckLevel = "covered" | "roof" | "grade";
+const ROOF_WORDS = /\broof\b/i;
+const GRADE_WORDS = /\b(?:grade|ground|street\s+level)\b/i;
+
+/** The level of a deck: by its own name first, else the Sheet's floor, name and title. */
+export function deckLevel(sheet: Pick<Sheet, "name" | "titleBlock" | "buildingFloor">, name = ""): DeckLevel {
+  if (ROOF_WORDS.test(name)) return "roof";
+  if (GRADE_WORDS.test(name)) return "grade";
+  const texts = [sheet.name, sheet.titleBlock?.drawingTitle ?? ""];
+  if (isRoof(sheet.buildingFloor) || texts.some((text) => ROOF_WORDS.test(text))) return "roof";
+  if (isGroundFloor(sheet.buildingFloor) || texts.some((text) => GRADE_WORDS.test(text))) return "grade";
+  return "covered";
+}
+
+/** What a deck that takes no 360 count gets instead, as a hint prints it. */
+export const DECK_LEVEL_WORDS: Record<Exclude<DeckLevel, "covered">, string> = {
+  roof: "an open roof deck takes its cameras on its light poles, with domes at the stairs, elevators and ramps, so Plot gives it no 360 count",
+  grade: "a parking deck at grade takes domes on its columns and at the ways in, booths, ramps, stairs and elevators, so Plot gives it no 360 count",
+};
+
+/**
+ * How near an outline a camera may stand and still count as the room's, in feet: a camera hung on the room's wall stands
+ * on the outline's line, and an outline traced by eye misses the wall by a little (fixes 108, blind test 6 job 03: C-4-11
+ * and C-4-15 stood 0.02 in outside the corridors they watch). One foot is about a partition's thickness, so a camera in
+ * the room next door, past the wall, does not count.
+ */
+export const EDGE_FT = 1;
 
 /** Longest run of words read as a room name, not a note. */
 const LONGEST = 32;
@@ -154,51 +196,97 @@ const center = (ring: readonly ConePoint[]): ConePoint => ({
 export const CORRIDOR_NEAR_FT = CORRIDOR_FT_EACH / 2;
 
 /** What roomsShort finds: the rooms short of cameras, and the rooms the plan's words name that have a camera near but no size Plot can see. */
-export type RoomsFound = { readonly short: readonly RoomShort[]; readonly unmeasured: readonly { readonly name: string; readonly kind: RoomKind; readonly count: number }[] };
+export type RoomsFound = { readonly short: readonly RoomShort[]; readonly unmeasured: readonly { readonly name: string; readonly kind: RoomKind; readonly count: number }[]; readonly extraDomes?: readonly DeckDomes[] };
 
 /** Kinds whose count grows with size: a room of these read only from words needs an outline for a count. */
 const SIZED: ReadonlySet<RoomKind> = new Set(["corridor", "studio", "rack room", "parking deck"]);
 
+
+/** A deck's domes that stand on open deck, away from its stairs, ramps, elevators and ways in. */
+export type DeckDomes = { readonly deck: string; readonly tags: readonly string[] };
+
+/** The job round the Sheet: its other Sheets, for a room named on two Sheets or seen from the floor above. */
+export type RoomJob = { readonly sheets: readonly Sheet[] };
+
+/**
+ * A view counts for a room's name only from a camera that could stand in the room, when the plan has no traced Walls to
+ * stop it: a corridor camera aims down its corridor, so within one corridor spacing; a locker room's camera hangs in it, so
+ * none (its nearness counts instead). Blind test 6 job 02: the corridor and lobby cameras' views reached the Galaxy
+ * cellar's LOCKERS words through walls nobody traced, from 22 to 24 ft away, and no locker room asked for a camera.
+ * Studios and rack rooms are big rooms whose cameras hang inside and aim across them, so any view counts.
+ */
+const VIEW_REACH_FT: Record<RoomKind, number> = { corridor: CORRIDOR_FT_EACH, studio: Infinity, "rack room": Infinity, lockers: 0, "parking deck": Infinity };
+
+/** Words a dome's Location or a plan word near it may carry that put it at a deck's stair, ramp, elevator or way in. */
+const DECK_SPOT = /\b(?:booth|gate|door|office|kiosk|cashier|pay|entry|exit|entrance|vestibule|lobby|stair|ramp|elev)/i;
+
 /**
  * The rooms on the Sheet that take more cameras than they have. A named room or area (an outlined room, a Sheet area) is
- * measured on a scaled plan, and its cameras counted inside it: it is listed when it holds fewer than it takes. A room
- * the plan's own words name has no size Plot can see, so it is listed only when no camera sees its name, stands near it
- * (CORRIDOR_NEAR_FT for a corridor, else NEAR_FT) or, for a name that names one room, names it in its Location; one with
- * a camera near goes under `unmeasured` when its count grows with its size, so the designer can outline it. One name the
- * plan prints twice ("STUDIO 4E") is one room. `allRound` says which cameras are 360 cameras, for a parking deck.
+ * measured on a scaled plan, and its cameras counted inside it, or within EDGE_FT of its edge: it is listed when it holds
+ * fewer than it takes. A deck at grade or on the roof takes no count (deckLevel). A room the plan's own words name has no
+ * size Plot can see, so it is listed only when no camera stands near it (CORRIDOR_NEAR_FT for a corridor, else NEAR_FT),
+ * sees it (VIEW_REACH_FT with no traced Walls) or, for a name that names one room, names it in its Location; one with a
+ * camera near goes under `unmeasured` when its count grows with its size, so the designer can outline it. A word is
+ * left out when it names a room you outlined on this Sheet, or one outlined only on another Sheet of the same floor, or
+ * a room of another floor seen from above (camera-room-words.ts). One name the plan prints twice is one room.
+ * `allRound` says which cameras are 360 cameras, for a parking deck; a covered deck's other cameras that stand on open
+ * deck, away from its stairs, ramps, elevators and ways in, come back under `extraDomes`.
  */
-export function roomsShort(sheet: Sheet, cameras: readonly Device[], spots: readonly CameraSpot[], words: readonly PlanWord[], garage: boolean, allRound: (device: Device) => boolean): RoomsFound {
+export function roomsShort(sheet: Sheet, cameras: readonly Device[], spots: readonly CameraSpot[], words: readonly PlanWord[], garage: boolean, allRound: (device: Device) => boolean, job: RoomJob = { sheets: [] }): RoomsFound {
   const here = cameras.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id && isWork(device));
   const placed = here.flatMap((device) => (device.placement.kind === "placed" ? [{ device, p: { xIn: device.placement.xIn, yIn: device.placement.yIn } }] : []));
   const perFt = paperInPerFt(sheet);
-  const areas = namedAreas(sheet).flatMap((area): RoomShort[] => {
-    const kind = roomKind(area.name, garage);
-    if (!kind) return [];
+  const edge = perFt ? EDGE_FT * perFt : 0;
+  const shown = perFt ? wordsShownOn(sheet, words, placed.map((one) => one.p)) : [];
+  const middle = (word: PlanWord): ConePoint => ({ xIn: Math.round(((word.x0 + word.x1) / 2) * 100) / 100, yIn: Math.round(((word.y0 + word.y1) / 2) * 100) / 100 });
+  const spotWords = shown.filter((word) => DECK_SPOT.test(word.text) || mustSeeKind(word.text));
+  const extraDomes: DeckDomes[] = [];
+  const named = namedAreas(sheet).map((area) => ({ ...area, kind: roomKind(area.name, garage) }));
+  const areas = named.flatMap((area): RoomShort[] => {
+    const kind = area.kind;
+    if (!kind || (kind === "parking deck" && deckLevel(sheet, area.name) !== "covered")) return [];
     const key = area.name.trim().toLowerCase();
-    const inside = placed.filter((one) => insideRing(one.p, area.ring) || (one.device.fields?.location ?? "").trim().toLowerCase() === key);
+    const inside = placed.filter((one) => nearRing(one.p, area.ring, edge) || (one.device.fields?.location ?? "").trim().toLowerCase() === key);
     const counted = kind === "parking deck" ? inside.filter((one) => allRound(one.device)) : inside;
+    if (kind === "parking deck" && perFt) {
+      // The engineer's covered decks hang domes only at the stairs, ramps and elevator (SE-110 to SE-114): a dome on open
+      // deck watches what the 360s over the aisles see.
+      const atSpot = (one: (typeof inside)[number]) => DECK_SPOT.test(one.device.fields?.location ?? "") || !!mustSeeKind(one.device.fields?.location ?? "") || spotWords.some((word) => Math.hypot(middle(word).xIn - one.p.xIn, middle(word).yIn - one.p.yIn) / perFt <= NEAR_FT);
+      const tags = inside.filter((one) => !allRound(one.device) && !atSpot(one)).map((one) => one.device.name);
+      if (tags.length) extraDomes.push({ deck: area.name.trim(), tags });
+    }
     const base = { name: area.name.trim(), kind, at: center(area.ring), from: "area" as const, now: counted.length, ...(kind === "parking deck" ? { others: inside.length - counted.length } : {}) };
     if (!perFt) return counted.length ? [] : [base];
     const size = roomSizeOf(area.ring, perFt);
     const takes = roomTakes(kind, size);
     return counted.length < takes ? [{ ...base, size, takes }] : [];
   });
-  if (!perFt) return { short: areas, unmeasured: [] };
-  const seen = (p: ConePoint): boolean => spots.some((spot) => spot.cone.some((ring) => insideRing(p, ring)));
+  const extra = extraDomes.length ? { extraDomes } : {};
+  if (!perFt) return { short: areas, unmeasured: [], ...extra };
+  const walls = planWalls(sheet).length > 0;
+  const seen = (p: ConePoint, kind: RoomKind): boolean => spots.some((spot) => {
+    const reach = walls ? Infinity : VIEW_REACH_FT[kind];
+    if (spot.device.placement.kind !== "placed" || !(reach > 0)) return false;
+    const far = Math.hypot(spot.device.placement.xIn - p.xIn, spot.device.placement.yIn - p.yIn) / perFt;
+    return far <= reach && spot.cone.some((ring) => insideRing(p, ring));
+  });
   const locations = here.map((device) => ` ${placeWords(device.fields?.location ?? "")} `);
-  const outlined = namedAreas(sheet).flatMap((area) => (roomKind(area.name, garage) ? [area.ring] : []));
-  const found = wordsShownOn(sheet, words, placed.map((one) => one.p)).flatMap((word) => {
-    const name = word.text.replace(/\s+/g, " ").replace(/[\s\-\u2013:]+$/, "").trim();
+  const outlined = named.filter((area) => area.kind);
+  const sameFloor = job.sheets.filter((one) => one.id !== sheet.id && one.buildingFloor === sheet.buildingFloor && (one.building ?? "") === (sheet.building ?? ""));
+  const elsewhere = sameFloor.flatMap((one) => namedAreas(one).map((area) => area.name));
+  const found = shown.flatMap((word) => {
+    const name = word.text.replace(/\s+/g, " ").replace(/[\s\-–:]+$/, "").trim();
     const kind = roomKind(name, garage);
     if (!kind || !(word.x1 > word.x0)) return [];
-    const at = { xIn: Math.round(((word.x0 + word.x1) / 2) * 100) / 100, yIn: Math.round(((word.y0 + word.y1) / 2) * 100) / 100 };
-    // A word inside a room you outlined is that room, measured above.
-    if (outlined.some((ring) => insideRing(at, ring))) return [];
+    const at = middle(word);
+    // A word in or on the edge of a room you outlined, or naming one, is that room, measured above.
+    if (outlined.some((area) => nearRing(at, area.ring, edge) || sameRoom(name, area.name))) return [];
+    const one = namesOneRoom(name);
+    // A room outlined only on the Sheet past the match line is that Sheet's; a room of another floor is counted there.
+    if (one && (elsewhere.some((other) => sameRoom(name, other)) || otherFloorsRoom(name, sheet, job.sheets))) return [];
     const near = kind === "corridor" ? CORRIDOR_NEAR_FT : NEAR_FT;
     const key = placeWords(name);
-    // "STUDIO 4M", "3W.CER" name one room; "CORRIDOR", "LOCKERS" only a kind.
-    const one = /\d|\./.test(name) || /\s+[a-z]$/i.test(name);
-    const covered = seen(at) || placed.some((cam) => Math.hypot(cam.p.xIn - at.xIn, cam.p.yIn - at.yIn) / perFt <= near) || (one && locations.some((loc) => loc.includes(` ${key} `)));
+    const covered = seen(at, kind) || placed.some((cam) => Math.hypot(cam.p.xIn - at.xIn, cam.p.yIn - at.yIn) / perFt <= near) || (one && locations.some((loc) => loc.includes(` ${key} `)));
     return [{ room: { name, kind, at, from: "plan" as const, now: 0 }, key: one ? key : null, covered }];
   });
   const coveredNames = new Set(found.flatMap((one) => (one.covered && one.key ? [one.key] : [])));
@@ -215,5 +303,5 @@ export function roomsShort(sheet: Sheet, cameras: readonly Device[], spots: read
     const was = unmeasured.get(id);
     if (was) { if (!one.key) was.count += 1; } else unmeasured.set(id, { name: one.room.name, kind: one.room.kind, count: 1 });
   }
-  return { short: [...areas, ...plan], unmeasured: [...unmeasured.values()] };
+  return { short: [...areas, ...plan], unmeasured: [...unmeasured.values()], ...extra };
 }

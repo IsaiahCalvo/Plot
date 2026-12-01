@@ -10,7 +10,8 @@ import type { NamedRing } from "./camera-gaps.ts";
  */
 
 /** A run of the plan's words, its box in Viewport inches. */
-export type PlanWord = { readonly text: string; readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
+/** A run of the plan's words, its box in Viewport inches. `turned`: printed on a slant or upright (its box still runs flat). */
+export type PlanWord = { readonly text: string; readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number; readonly turned?: boolean };
 
 const BUILDING = /\b(?:BUILDING|BLDG|COMFORT STATION|REST ?ROOMS?|BATH ?ROOMS?|BATH ?HOUSE|TOILETS?|PAVILION|CONCESSIONS?|BOAT ?HOUSE|FIELD ?HOUSE|GARAGE)\b/i;
 const LOT = /\b(?:PARKING (?:LOT|AREA)|CAR PARK)\b/i;
