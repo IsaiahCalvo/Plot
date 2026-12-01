@@ -1,5 +1,5 @@
 import { deviceField, type Device } from "../device.ts";
-import { intrusionPoints, INTRUSION_ROLE_WORDS, isWirelessRole, type IntrusionPoint } from "../systems/intrusion-points.ts";
+import { DSC_ROLE_WORDS, intrusionPoints, INTRUSION_ROLE_WORDS, isDscAlarm, isWirelessRole, type IntrusionPoint } from "../systems/intrusion-points.ts";
 import { bubbleCableText, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -32,8 +32,9 @@ export function intrusionScheduleDevices(host: SetScheduleHost): Device[] {
   return intrusionPoints(host).map((p) => p.device);
 }
 
-function landsOn(p: IntrusionPoint): string {
-  if (p.role === "bp") return "Network (WAN)";
+function landsOn(p: IntrusionPoint, dsc = false): string {
+  // A DSC HS2128 reaches the network only through the communicator the owner picks.
+  if (p.role === "bp") return dsc ? "Communicator" : "Network (WAN)";
   if (p.role === "wh") return "Network";
   // A BK22 on its own CAT6 joins the panel over the network, not a port (Type I13).
   if (p.role === "kp" && p.input === "Network") return "Network (PoE)";
@@ -50,16 +51,17 @@ function portOf(p: IntrusionPoint): number {
 
 export function intrusionSchedule(host: SetScheduleHost): SetTable {
   const points = intrusionPoints(host);
+  const dscOf = (p: IntrusionPoint) => isDscAlarm(host, p.device);
   const row = (p: IntrusionPoint) => ({
     deviceIds: [p.device.id],
     cells: [
       p.zone ? String(p.zone) : "",
       p.device.name,
       TAG[p.role],
-      p.device.description || INTRUSION_ROLE_WORDS[p.role],
+      p.device.description || (dscOf(p) ? DSC_ROLE_WORDS[p.role] : undefined) || INTRUSION_ROLE_WORDS[p.role],
       locationOf(p.device, host),
       deviceField(p.device, "alarmDelay"),
-      landsOn(p),
+      landsOn(p, dscOf(p)),
       bubbleCableText(host, p.device),
       typicalText(host, p.device),
       sheetOf(p.device),
@@ -76,10 +78,15 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
   const panels = [...new Set(points.filter((p) => p.role === "bp").map((p) => p.panel))];
   const split = panels.length > 1;
   const of = (list: IntrusionPoint[], panel: string) => (split ? list.filter((p) => p.panel === panel) : list);
+  // A DSC panel's expanders and keypads ride Corbus and its sirens the Bell output, not RS-485 ports.
+  const busWords = (panel: string) => {
+    const mine = points.filter((p) => p.role === "bp" && (!split || p.panel === panel));
+    return mine.length > 0 && mine.every(dscOf) ? "Corbus and Bell Blocks (Expanders, Keypads and Sirens)" : "RS-485 Blocks (Expanders, Keypads and Siren Strobes)";
+  };
   const groups = [
     ...(split ? panels : [""]).flatMap((panel) => [
       { heading: `${split ? `${panel}: ` : ""}Zones (Door Contacts and Motion Sensors)`, rows: of(zones, panel).map(row) },
-      { heading: `${split ? `${panel}: ` : ""}RS-485 Blocks (Expanders, Keypads and Siren Strobes)`, rows: of(bus, panel).map(row) },
+      { heading: `${split ? `${panel}: ` : ""}${busWords(panel)}`, rows: of(bus, panel).map(row) },
     ]),
     // A point that found no panel stays on the schedule, never dropped.
     ...(split ? [{ heading: "No Panel", rows: [...zones, ...bus].filter((p) => !panels.includes(p.panel)).map(row) }] : []),

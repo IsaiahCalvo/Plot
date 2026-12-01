@@ -15,6 +15,7 @@ import {
 import { BLOCK_SYMBOL, FIGURE_IDS, defaultStencil, type Block, type Device, type FigureId, type Stencil } from "./device.ts";
 import { addBlockToStencil } from "./block-add.ts";
 import { copyLibraryTypical } from "./typicals-library.ts";
+import { pendingLibraryTypical } from "./block-defaults.ts";
 import { libraryCodeOf, libraryCopyEdited, withTypeRefs } from "./typical-numbers.ts";
 import { WiringError, type WiringEdit } from "./typical-wiring.ts";
 import { applyWiringEdit } from "./typical-wiring-edit.ts";
@@ -386,7 +387,8 @@ function applyDeviceCore(host: TypicalHost, action: TypicalAction): Partial<Typi
     }
     case "setBlockDefaultTypical": {
       if (!host.stencil.blocks.some((block) => block.id === action.blockId)) throw new TypicalActionError("That Block is not in this Template");
-      if (action.typicalId) requireTypical(host, action.typicalId);
+      // A library id the Block waits on (lib-alarm-i18) is fine: a drop copies it in (block-defaults.ts).
+      if (action.typicalId && !pendingLibraryTypical(action.typicalId, host.typicals)) requireTypical(host, action.typicalId);
       const was = host.stencil.blocks.find((block) => block.id === action.blockId)?.defaultTypicalId;
       const blocks = host.stencil.blocks.map((block) =>
         block.id !== action.blockId ? block : action.typicalId ? { ...block, defaultTypicalId: action.typicalId } : withoutDefault(block),

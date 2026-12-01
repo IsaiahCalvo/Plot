@@ -1,5 +1,6 @@
 import { lockSplitHint } from "../document/lock-others.ts";
 import { JOB_LOCKS_COMMAND } from "./job-locks.ts";
+import { JOB_ALARM_COMMAND } from "./job-alarm.ts";
 import { JOB_FURNISH_COMMAND } from "./job-furnish.ts";
 import { ownersPatchPanelHint } from "../document/owners-patch-panel-hint.ts";
 import path from "node:path";
@@ -502,6 +503,7 @@ export const JOB_COMMANDS: Command[] = [
     },
   },
   JOB_LOCKS_COMMAND,
+  JOB_ALARM_COMMAND,
   JOB_FURNISH_COMMAND,
   {
     name: "job purge",

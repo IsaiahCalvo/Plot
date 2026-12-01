@@ -1,4 +1,5 @@
 import { VERKADA_ALARM_TYPICALS } from "./typical-gen/presets/verkada-alarm.ts";
+import { DSC_ALARM_TYPICALS } from "./typical-gen/presets/dsc-alarm.ts";
 import { systemTypical } from "./typicals-builtin-systems.ts";
 import type { Typical } from "./typicals.ts";
 
@@ -25,6 +26,13 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   I15: "Wireless Motion Sensor, Battery (Verkada QM11-W)",
   I16: "Recessed Door Position Contact on an Alarm Zone (Verkada BR13)",
   I17: "Wired Motion Sensor on the BSP Run (Verkada QM11-R)",
+  // DSC PowerSeries Neo (KAL-612 fixes 120; presets/dsc-alarm.ts, docs/reference/products/dsc.md).
+  I18: "Alarm Panel Head End (DSC HS2128, Transformer, Battery)",
+  I19: "Zone Expander on Corbus (DSC HSM2108)",
+  I20: "Keypad on Corbus (DSC HS2LCD)",
+  I21: "Wired Motion Sensor on a DSC Zone (Bosch ISC-PDL1-W18G)",
+  I22: "Siren on the DSC Bell Output (DSC SD-15W)",
+  I23: "Door Position Contact on a DSC Zone (GRI 4460A)",
 };
 
 /**
@@ -37,8 +45,11 @@ const OWN_DEVICE: Readonly<Record<string, readonly string[]>> = { I1: ["BE32-HW"
 /** Parts a Device takes more than one of: I9's two leaves each get a contact (Mountainside gap 6). */
 const PER_DEVICE: Readonly<Record<string, Readonly<Record<string, number>>>> = { I9: { "4460A": 2 } };
 
-export const BUILTIN_INTRUSION: readonly Typical[] = VERKADA_ALARM_TYPICALS.map((spec) => {
-  const typical = systemTypical(spec, "alarm", SUBTITLES[spec.code] ?? "", ["Verkada", "GRI", "Eastern DataComm"]);
+const DSC_MAKERS = ["DSC", "Bosch", "GRI", "Eastern DataComm"];
+
+export const BUILTIN_INTRUSION: readonly Typical[] = [...VERKADA_ALARM_TYPICALS, ...DSC_ALARM_TYPICALS].map((spec) => {
+  const dsc = DSC_ALARM_TYPICALS.includes(spec);
+  const typical = systemTypical(spec, "alarm", SUBTITLES[spec.code] ?? "", dsc ? DSC_MAKERS : ["Verkada", "GRI", "Eastern DataComm"]);
   const skip = OWN_DEVICE[spec.code] ?? [];
   const qty = PER_DEVICE[spec.code] ?? {};
   const parts = typical.parts.filter((part) => !skip.includes(part.partNumber)).map((part) => (qty[part.partNumber] ? { ...part, qty: qty[part.partNumber] } : part));

@@ -103,3 +103,59 @@ describe("A52: Aiphone IX-DA door with an electrified mortise lock and an operat
     });
   }, 60_000);
 });
+
+type Cells = Record<string, string>;
+async function cableRows(ok: Ok, job: string): Promise<Cells[]> {
+  const shown = (await ok("schedule", "show", job, "cable")) as { groups?: { rows: { cells: Cells }[] }[]; rows?: { cells: Cells }[] };
+  return (shown.groups ?? [{ rows: shown.rows ?? [] }]).flatMap((group) => group.rows.map((row) => row.cells));
+}
+
+describe("DSC PowerSeries Neo wired alarm, I18 to I23 (job 02 gap)", () => {
+  it("passes each Typical's check", async () => {
+    await inJob(async (ok) => {
+      for (const code of ["I18", "I19", "I20", "I21", "I22", "I23"]) {
+        await ok("typical", "new", "N", "--from-library", code);
+        expect((await ok("check", "N", code)).pass, code).toBe(true);
+      }
+    });
+  }, 120_000);
+
+  it("job alarm dsc moves the Devices and Blocks, and DSC zones and Corbus land", async () => {
+    await inJob(async (ok) => {
+      await ok("closet", "add", "N", "--floor", "1", "--name", "MDF");
+      await ok("closet", "spot", "N", "MDF", "--sheet", "B01", "--at", "8,8");
+      await ok("device", "add", "N", "--block", "BP", "--sheet", "B01", "--at", "8.5,8");
+      await ok("device", "add", "N", "--block", "BE", "--sheet", "B01", "--at", "9,8");
+      expect((await ok("job", "alarm", "N")).alarm).toBe("verkada");
+      const moved = await ok("job", "alarm", "N", "dsc");
+      expect(moved.devices).toEqual(["BP-1-01", "BE-1-01"]);
+      expect((await ok("job", "alarm", "N")).alarm).toBe("dsc");
+      // Blocks with no Device yet take DSC too: a new keypad, motion, siren and contacts are DSC.
+      await ok("device", "add", "N", "--block", "KP", "--sheet", "B01", "--at", "10,8");
+      await ok("device", "add", "N", "--block", "MS", "--sheet", "B01", "--at", "12,8");
+      await ok("device", "add", "N", "--block", "SS", "--sheet", "B01", "--at", "13,8", "--at", "14,8");
+      await ok("device", "add", "N", "--block", "DPC", "--sheet", "B01", "--at", "15,8");
+      const list = JSON.stringify(await ok("typical", "list", "N"));
+      for (const code of ["I18", "I19", "I20", "I21", "I22", "I23"]) expect(list).toContain(`"${code}"`);
+      expect(list).not.toMatch(/"I[1-6]"/);
+      const rows = await cableRows(ok, "N");
+      const to = (from: string) => rows.find((row) => row.From?.startsWith(from))?.To;
+      expect(to("BE-1-01")).toBe("BP-1-01 Corbus");
+      expect(to("KP-1-01")).toBe("BP-1-01 Corbus");
+      // The contact and the motion each take a zone of the nearest board, the HSM2108 beside them.
+      expect([to("DPC-1-01"), to("MS-1-01")].sort()).toEqual(["BE-1-01 Z1", "BE-1-01 Z2"]);
+      expect(to("SS-1-01")).toBe("BP-1-01 BELL");
+      const bom = JSON.stringify(await ok("schedule", "show", "N", "bom"));
+      for (const part of ["HS2128", "HSM2108", "HS2LCD", "ISC-PDL1-W18G", "SD-15W"]) expect(bom).toContain(part);
+      expect(bom).not.toMatch(/BP52|BE32|BK22|BR11/);
+      // Two SD-15W sirens draw 808 mA on a 700 mA Bell output.
+      const findings = JSON.stringify(await ok("check", "N"));
+      expect(findings).toContain("Bell output gives 700 mA");
+      // And back: one undo step each way.
+      await ok("job", "alarm", "N", "verkada");
+      expect((await ok("job", "alarm", "N")).alarm).toBe("verkada");
+      await ok("undo", "N");
+      expect((await ok("job", "alarm", "N")).alarm).toBe("dsc");
+    });
+  }, 120_000);
+});

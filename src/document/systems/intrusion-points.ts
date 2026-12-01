@@ -20,12 +20,41 @@ import { deviceHome, type HomeHost } from "../closet-homes.ts";
 export type IntrusionRole = "bp" | "be" | "kp" | "ms" | "ss" | "dpc" | "wh" | "db" | "wds" | "wms";
 
 const BY_PREFIX: Readonly<Record<string, IntrusionRole>> = { BP: "bp", BE: "be", KP: "kp", MS: "ms", SS: "ss", DPC: "dpc", WH: "wh", DB: "db", WDS: "wds" };
-const BY_CODE: Readonly<Record<string, IntrusionRole>> = { I1: "bp", I2: "be", I3: "kp", I4: "ms", I5: "ss", I6: "dpc", I7: "wh", I8: "db", I11: "wds", I12: "bp", I13: "kp", I15: "wms" };
+const BY_CODE: Readonly<Record<string, IntrusionRole>> = { I1: "bp", I2: "be", I3: "kp", I4: "ms", I5: "ss", I6: "dpc", I7: "wh", I8: "db", I11: "wds", I12: "bp", I13: "kp", I15: "wms", I18: "bp", I19: "be", I20: "kp", I21: "ms", I22: "ss", I23: "dpc" };
+
+/**
+ * DSC PowerSeries Neo (Types I18 to I23, KAL-612 fixes 120; docs/reference/products/dsc.md): the HS2128 has 8 zones on
+ * its board and takes up to 15 HSM2108 expanders (8 zones each) and 16 keypads, all on its one Corbus, so no port or
+ * chain limit; sirens ride its Bell output (700 mA). Its zones keep no fire alarm tie-in.
+ */
+const DSC_CODES = new Set(["I18", "I19", "I20", "I21", "I22", "I23"]);
+const DSC_WORDS = /\bDSC\b|\bHS2(?:016|032|064|128)\b|\bHSM2108\b|\bHS2LCD\b|PowerSeries/i;
+export const DSC_PANEL_ZONES = 8;
+export const DSC_EXPANDERS_PER_PANEL = 15;
+export const DSC_BELL_MA = 700;
+
+/** A DSC alarm Device: a Type I18 to I23, or a Model or Typical part naming DSC's panel line. */
+export function isDscAlarm(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
+  return DSC_CODES.has(typicalLibraryCode(host, device)) || DSC_WORDS.test(deviceField(device, "model")) || typicalSays(host, device, DSC_WORDS);
+}
+
+/** The library code of a Device's Typical (a job may hold library I18 under another code), else its own code. */
+function typicalLibraryCode(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): string {
+  const typical = typicalOfDevice(host, device);
+  const lib = /^lib-alarm-(i\d+)$/.exec(typical?.library?.id ?? "");
+  return lib ? lib[1]!.toUpperCase() : typicalCodeOf(host, device);
+}
 
 export const INTRUSION_ROLE_WORDS: Readonly<Record<IntrusionRole, string>> = {
   bp: "Alarm Panel (BP52)", be: "Alarm Expander (BE32)", kp: "Keypad (BK22)", ms: "Motion Sensor (BR11)",
   ss: "Siren Strobe (BZ32)", dpc: "Door Contact (GRI 4460A)", wh: "Wireless Hub (WH52)", db: "Wireless Panic Button (BR33)",
   wds: "Wireless Door Sensor (QC11-W)", wms: "Wireless Motion Sensor (QM11-W)",
+};
+
+/** The same roles in DSC's words (Types I18 to I23). */
+export const DSC_ROLE_WORDS: Readonly<Partial<Record<IntrusionRole, string>>> = {
+  bp: "Alarm Panel (DSC HS2128)", be: "Zone Expander (DSC HSM2108)", kp: "Keypad (DSC HS2LCD)", ms: "Motion Sensor",
+  ss: "Siren", dpc: "Door Contact (GRI 4460A)",
 };
 
 /** Battery devices that pair with a VLink hub over the air: no cable, no zone. */
@@ -50,8 +79,9 @@ export function isBp42(host: Pick<SystemHost, "stencil" | "typicals">, device: D
   return /\bBP42/i.test(deviceField(device, "model")) || typicalSays(host, device, /\bBP42/i);
 }
 
-/** Zones on a wired panel's own board: a BP42 10, a BP52 32. */
+/** Zones on a wired panel's own board: a BP42 10, a BP52 32, a DSC HS2128 8. */
 export function panelZones(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): number {
+  if (isDscAlarm(host, device)) return DSC_PANEL_ZONES;
   return isBp42(host, device) ? BP42_ZONES : ZONES_ON.bp;
 }
 
@@ -85,7 +115,7 @@ export function intrusionRole(host: Pick<SystemHost, "stencil" | "typicals">, de
     if (role) return role;
   }
   if (typicalOfDevice(host, device)?.kind !== "alarm") return null;
-  return BY_CODE[typicalCodeOf(host, device)] ?? (typicalSays(host, device, /QC11-W/i) ? "wds" : isWirelessMotion(host, device) ? "wms" : null);
+  return BY_CODE[typicalCodeOf(host, device)] ?? (DSC_CODES.has(typicalLibraryCode(host, device)) ? BY_CODE[typicalLibraryCode(host, device)] : undefined) ?? (typicalSays(host, device, /QC11-W/i) ? "wds" : isWirelessMotion(host, device) ? "wms" : null);
 }
 
 /** A battery motion sensor: Type I15, a QM11-W on its Typical or Model, or a motion Typical that says wireless and buys no cable. */
@@ -165,8 +195,14 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
     counts.set(panel, n + 1);
     const head = byName.get(panel);
     boards.push({ device, role: "be", panel, first: (head ? panelZones(host, head) : ZONES_ON.bp) + n * ZONES_ON.be + 1, used: 0 });
-    const port = n < EXPANDERS_PER_PANEL ? EXPANDER_PORTS[Math.floor(n / EXPANDERS_PER_CHAIN)]! : 0;
     const typed = typedBoard(device, panels);
+    if (head && isDscAlarm(host, head)) {
+      // A DSC expander rides the panel's one Corbus, wired back to its RED BLK YEL GRN; 15 at most.
+      const room = n < DSC_EXPANDERS_PER_PANEL;
+      out.push({ device, role: "be", zone: 0, board: panel, input: room ? "Corbus" : "", auto: !typed, panel, from: room ? { device: head, terminal: "Corbus", panel: true } : null });
+      continue;
+    }
+    const port = n < EXPANDERS_PER_PANEL ? EXPANDER_PORTS[Math.floor(n / EXPANDERS_PER_CHAIN)]! : 0;
     if (!panel || !port) {
       // Past sixteen expanders the panel has no chain left: say so, never stack a fifth on a chain.
       out.push({ device, role: "be", zone: 0, board: panel, input: "", auto: !typed, panel, from: null });
@@ -180,7 +216,7 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
   // Zone 1 of each panel is the fire alarm tie-in Type I1 draws (the FACP's common alarm relay): no
   // contact or motion takes it (Mountainside gap 17).
   // A BP32 has no wired zones: contacts and motions find a BE32, or no zone.
-  for (const device of panels) if (!isWirelessPanel(host, device)) boards.push({ device, role: "bp", panel: device.name, first: 1, used: FIRE_ZONES, zones: panelZones(host, device) });
+  for (const device of panels) if (!isWirelessPanel(host, device)) boards.push({ device, role: "bp", panel: device.name, first: 1, used: isDscAlarm(host, device) ? 0 : FIRE_ZONES, zones: panelZones(host, device) });
   for (const device of panels) if (isWirelessPanel(host, device)) boardPanelOnly.set(device.name.toUpperCase(), device.name);
   const boardPanel = new Map([...boards.map((b): [string, string] => [b.device.name.toUpperCase(), b.panel]), ...boardPanelOnly]);
   const panelOf = (device: Device): string => {
@@ -218,6 +254,13 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
       continue;
     }
     const panel = panelOf(device);
+    const dscHead = byName.get(panel);
+    if ((role === "kp" || role === "ss") && dscHead && isDscAlarm(host, dscHead)) {
+      // DSC: a keypad on Corbus, a siren on the Bell output, each wired back to the panel.
+      const terminal = role === "kp" ? "Corbus" : "Bell";
+      out.push({ device, role, zone: 0, board: panel, input: terminal, auto: !typedBoard(device, panels), panel, from: { device: dscHead, terminal: role === "kp" ? "Corbus" : "BELL", panel: true } });
+      continue;
+    }
     if (role === "kp" || role === "ss") {
       // Keypads and strobes share RS-485 2 and 4 of their own panel (Types I3 and I5 draw port 2).
       const typed = typedBoard(device, panels);
@@ -293,13 +336,25 @@ export function alarmChecks(host: Pick<SystemHost, "stencil" | "typicals" | "dev
     const over = points.filter((p) => p.role === "be" && p.panel === panel && !p.input);
     if (over.length === 0) continue;
     const count = points.filter((p) => p.role === "be" && p.panel === panel).length;
-    const text = panel
-      ? `${panel} has ${count} expanders, and a BP52 takes ${EXPANDERS_PER_PANEL} (4 RS-485 ports, ${EXPANDERS_PER_CHAIN} to a chain). ${over.map((p) => p.device.name).join(", ")} land on no chain. Add a panel, or type another panel in their Panel field.`
-      : `No alarm panel: ${over.map((p) => p.device.name).join(", ")} have no BP52 to chain to. Place a BP52 (Type I1).`;
+    const head = points.find((p) => p.role === "bp" && p.device.name === panel)?.device;
+    const dsc = !!head && isDscAlarm(host, head);
+    const text = !panel
+      ? `No alarm panel: ${over.map((p) => p.device.name).join(", ")} have no BP52 to chain to. Place a BP52 (Type I1).`
+      : dsc
+        ? `${panel} has ${count} expanders, and a DSC HS2128 takes ${DSC_EXPANDERS_PER_PANEL} on its Corbus. ${over.map((p) => p.device.name).join(", ")} land on no panel. Add a panel, or type another panel in their Panel field.`
+        : `${panel} has ${count} expanders, and a BP52 takes ${EXPANDERS_PER_PANEL} (4 RS-485 ports, ${EXPANDERS_PER_CHAIN} to a chain). ${over.map((p) => p.device.name).join(", ")} land on no chain. Add a panel, or type another panel in their Panel field.`;
     out.push(finding("alarm", "fail", `chains-${panel}`, text, over.map((p) => p.device)));
   }
   const lost = points.filter((p) => (p.role === "ms" || p.role === "dpc") && !p.board);
-  if (lost.length > 0) out.push(finding("alarm", "fail", "no-zone", `No free zone: ${lost.map((p) => p.device.name).join(", ")} ${lost.length === 1 ? "lands" : "land"} on no alarm board. Add a BE32 expander near ${lost.length === 1 ? "it" : "them"}.`, lost.map((p) => p.device)));
+  const dscJob = points.some((p) => p.role === "bp" && isDscAlarm(host, p.device));
+  if (lost.length > 0) out.push(finding("alarm", "fail", "no-zone", `No free zone: ${lost.map((p) => p.device.name).join(", ")} ${lost.length === 1 ? "lands" : "land"} on no alarm board. Add ${dscJob ? "an HSM2108" : "a BE32"} expander near ${lost.length === 1 ? "it" : "them"}.`, lost.map((p) => p.device)));
+  // A DSC Bell output gives 700 mA (HS2128 install guide p5): sirens past that need an HSM2204 output module or an
+  // HSM2300 supply. A warning, as the engineer's set may power them so.
+  for (const head of points.filter((p) => p.role === "bp" && isDscAlarm(host, p.device))) {
+    const sirens = points.filter((p) => p.role === "ss" && p.panel === head.device.name && p.input === "Bell");
+    const ma = sirens.reduce((sum, p) => sum + sirenMa(host, p.device), 0);
+    if (ma > DSC_BELL_MA) out.push(finding("alarm", "warn", `bell-${head.device.name}`, `${head.device.name}'s Bell output gives ${DSC_BELL_MA} mA, and its ${sirens.length} sirens draw ${ma} mA. Put the rest on an HSM2204 output module or an HSM2300 power supply.`, sirens.map((p) => p.device)));
+  }
   const unpaired = points.filter((p) => isWirelessRole(p.role) && !p.board);
   if (unpaired.length > 0) out.push(finding("alarm", "fail", "no-hub", `No wireless hub: ${unpaired.map((p) => p.device.name).join(", ")} ${unpaired.length === 1 ? "pairs" : "pair"} with nothing. Place a WH52 (Type I7) within 300 ft.`, unpaired.map((p) => p.device)));
   const hubNames = new Set(points.filter((p) => isWirelessRole(p.role) && p.board).map((p) => p.board));
@@ -308,6 +363,12 @@ export function alarmChecks(host: Pick<SystemHost, "stencil" | "typicals" | "dev
     if (paired.length > SENSORS_PER_HUB) out.push(finding("alarm", "fail", `hub-${hub.device.name}`, `${hub.device.name} pairs ${paired.length} wireless devices, and a hub takes ${SENSORS_PER_HUB}. Add a hub.`, paired.map((p) => p.device)));
   }
   return out;
+}
+
+/** A siren's draw from its Typical's wiring (the DSC SD-15W: 404 mA), else 404 mA. */
+function sirenMa(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): number {
+  const parts = typicalOfDevice(host, device)?.wiring?.parts ?? [];
+  return parts.find((part) => part.id === "SS")?.drawMa ?? 404;
 }
 
 /** The free board closest to the Device on its own Sheet (an expander wins a tie with the panel beside it). */
