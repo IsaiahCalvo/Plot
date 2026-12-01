@@ -1801,6 +1801,8 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
   // build to buy it, so the wall layout does (job 45 gap 1: LPS-1 drawn, never bought).
   const built = new Set(panelJob(host as unknown as PanelHost).builds.map((build) => build.panel.tag));
   const ownerSwitchClosets = new Set<string>();
+  // Closets whose owner's network gear is new, not on site (gear.ts ownersNew): their switch reads "the owner's PoE switch".
+  const ownersNewClosets = new Set(wallFieldPlan(host as unknown as WallFieldHost).gear.filter((g) => g.ownersNew).map((g) => g.closet.key));
   for (const g of wallFieldPlan(host as unknown as WallFieldHost).gear) {
     if (enclosureClosets.has(g.closet.key)) continue;
     const seen = new Set<string>();
@@ -1868,7 +1870,7 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     if (record.kind === "switch" && record.closetId && othersOf(record) && !record.model?.trim()) {
       if (ownerSwitchClosets.has(record.closetId)) continue;
       ownerSwitchClosets.add(record.closetId);
-      add(record.name || "Network Switch", { maker: "", model: "", description: "Network Switch, the owner's existing PoE switch (by others)" }, closet ? `${record.name} in ${closet}` : record.name, undefined, "Network", "Network Switch");
+      add(record.name || "Network Switch", { maker: "", model: "", description: `Network Switch, the owner's ${ownersNewClosets.has(record.closetId) ? "" : "existing "}PoE switch (by others)` }, closet ? `${record.name} in ${closet}` : record.name, undefined, "Network", "Network Switch");
       continue;
     }
     add(record.name || (words[record.kind] ?? "Equipment"), { maker: record.maker ?? "", model: record.model ?? "", description: `${words[record.kind] ?? "Equipment"}${ports}${othersOf(record) ? " (by others)" : ""}` }, closet ? `${record.name} in ${closet}` : record.name, undefined, record.kind === "amplifier" ? "Paging" : record.kind === "switch" || record.kind === "patchPanel" ? "Network" : "");
