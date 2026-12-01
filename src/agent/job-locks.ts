@@ -29,7 +29,7 @@ const changedCodes = (before: readonly Typical[], after: readonly Typical[]): st
 export const JOB_LOCKS_COMMAND: Command = {
   name: "job locks",
   usage: "plot job locks <job> [others|typical] [--dry-run]",
-  summary: "Who furnishes the door hardware on the whole job. others marks every door Typical's lock, strike, maglock, exit device and power transfer by others (the door supplier's): they print \"(by others)\", and the Bill of Materials and labor drop them. A library Typical you add later comes in the same way. typical puts back each library Typical's own (an HES strike allowance on A41, A49 and A50). With no pick it says the job's. One undo step.",
+  summary: "Who furnishes the door hardware on the whole job. others marks every door Typical's lock, strike, maglock, exit device and power transfer by others (the door supplier's): they print \"(by others)\" and the Bill of Materials drops them. A library Typical you add later comes in the same way. typical puts back each library Typical's own (an HES strike allowance on A41, A49 and A50). With no pick it says the job's. One undo step.",
   run: (ctx, args) => {
     const pick = args.positional[1]?.trim().toLowerCase();
     if (pick === undefined) {
