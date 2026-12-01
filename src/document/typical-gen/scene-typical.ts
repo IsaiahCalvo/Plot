@@ -9,6 +9,9 @@ import { sceneWordsOf } from "./scene-words.ts";
 import type { Scene, SceneExtra } from "./scenes/types.ts";
 import type { TypicalSpec } from "./types.ts";
 
+
+/** The size a camera detail prints its cable label at, at least: EDC's own camera details (scenes/col-n1.ts). */
+const CABLE_LABEL_PT = 4.98;
 /**
  * A typical drawn from a lifted Schneider scene (scenes/, lift-scene.py): his
  * column by construction, path for path and word for word, with crisp vector
@@ -187,7 +190,13 @@ export function sceneDrawing(spec: TypicalSpec, scene: Scene = sceneById(spec.sc
       });
       continue;
     }
-    const [, tx, ty, said, size, face, rot, saidLen] = it;
+    const [, tx, ty, said, drawnSize, face, rot, drawnLen] = it;
+    // A cable label traced at 4.02 pt (Schneider's 550 Madison details) printed "C-yy-zz" at 3.88 pt on the camera
+    // detail Sheet, under job check's 4.5 pt (blind test set 7 job 03 bug 2). It takes the 4.98 pt EDC's own camera
+    // details print it at (col-n1 to col-o2); the words stay his.
+    const small = /^cable:.*:label$/.test(x.bind?.[0] ?? "") && drawnSize < CABLE_LABEL_PT;
+    const size = small ? CABLE_LABEL_PT : drawnSize;
+    const saidLen = small ? (drawnLen * CABLE_LABEL_PT) / drawnSize : drawnLen;
     const s = words?.[said] ?? said;
     // A job's words that blank a scene's run (a soffit the camera's wall does not have) leave it out.
     if (s === "" && said !== "" && !x.bind) continue;

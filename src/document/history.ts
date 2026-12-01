@@ -274,6 +274,7 @@ const LABELS: Record<string, string | null> = {
   setSheetOwnSite: "Change site and address",
   setSuiteFields: "Set Wing and Location",
   setSheetNotToScale: "Mark plan not to scale",
+  setUnderlayPrinted: "Change the scale the plan says",
   setOwnKeyPlan: "Key plan",
   offsetDeviceSymbol: "Move symbol off its spot",
   setSheetInSet: "Put Page in or out of the set",

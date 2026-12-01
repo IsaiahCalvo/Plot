@@ -862,6 +862,12 @@ function listed(items: readonly string[]): string {
   return items.length > LISTED ? `${shown} and ${items.length - LISTED} more` : shown;
 }
 
+/**
+ * N1 in the backbone hint is a Cable Type, the 6 strand fiber (cable-types.ts), not the camera Typical N1 a renumbered
+ * job also holds: blind test set 7 job 04 read it as the camera detail. The hint says which.
+ */
+const FIBER_WORDS = "Cable Type N1, 6 strand fiber, not Typical N1";
+
 /** One line for the Issue dialog. */
 export function setWarningText(warning: SetWarning): string {
   switch (warning.kind) {
@@ -1065,8 +1071,8 @@ export function setWarningText(warning: SetWarning): string {
     case "nvrTooSmall":
       return warning.text;
     case "copperBackbone":
-      if (warning.existing) return `The owner's backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft, so the link there is fiber or passes another switch. Ask the owner, then name its cable: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1.`;
-      return `The backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft. Make it fiber: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1. If the owner's network already links these closets, mark it theirs and name its fiber instead (--existing on --cables N1).`;
+      if (warning.existing) return `The owner's backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft, so the link there is fiber or passes another switch. Ask the owner, then name its cable: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1 (${FIBER_WORDS}).`;
+      return `The backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft. Make it fiber: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1 (${FIBER_WORDS}). If the owner's network already links these closets, mark it theirs and name its fiber instead (--existing on --cables N1).`;
     case "fiberNotPlenum":
       return `${warning.code} runs from ${warning.from} to ${warning.to} inside one building, but its jacket is ${warning.installation ? `"${warning.installation}"` : "not named"}, not plenum. Fiber above a ceiling needs a plenum jacket. Make it plenum: plot cable edit <job> ${warning.code} --installation "Plenum, Indoor"${warning.part ? ` ${warning.part}` : ""}.`;
     case "backboneRouteMiss":

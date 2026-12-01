@@ -5,6 +5,7 @@ import { DOOR_AIPHONE_IX_DA_OPERATOR } from "./typical-gen/presets/door-aiphone-
 import { DOOR_AIPHONE_IX_DA_STRIKE } from "./typical-gen/presets/door-aiphone-strike.ts";
 import { DOOR_GATE_TRIGGER } from "./typical-gen/presets/door-gate-trigger.ts";
 import { DOOR_LOCK_ONLY, DOOR_OPERATOR_LOCK_BY_OTHERS, DOOR_READER_ONLY } from "./typical-gen/presets/door-plain-mercury.ts";
+import { DOOR_LOCAL_ALARM, DOOR_STRIKE_ONLY } from "./typical-gen/presets/door-strike-only.ts";
 import { DOOR_MAGLOCK_OPERATOR, DOOR_PAIR_MULTIPOINT, DOOR_PAIR_TWO_LOCKS } from "./typical-gen/presets/door-pair-mercury.ts";
 import { ELEVATOR_FLOOR_RELAYS } from "./typical-gen/presets/reader-elevator-relay.ts";
 import { TURNSTILE } from "./typical-gen/presets/turnstile.ts";
@@ -128,4 +129,18 @@ export const BUILTIN_T1 = door("T", 1, "Turnstile Lane, Entry and Exit Card Read
 
 export const BUILTIN_K2: Typical = { ...networkTypical(INTERCOM_2N_MASTER), id: "lib-intercom-k2", kind: "intercom", subtitle: "2N Indoor Touch 2.0 Master Station, Desk Stand, PoE", library: { id: "lib-intercom-k2", version: 1 } };
 
-export const BUILTIN_PLAIN_DOORS: readonly Typical[] = [BUILTIN_A46, BUILTIN_A47, BUILTIN_A48, BUILTIN_A49, BUILTIN_B9, BUILTIN_B10, BUILTIN_B11, BUILTIN_B12, BUILTIN_A50, BUILTIN_D4, BUILTIN_G1, BUILTIN_T1];
+/** A51: a strike door with no reader, a contact and the strike on the lock supply (door-strike-only.ts; St. Joseph AC2). */
+export const BUILTIN_A51 = door("A", 51, "Locked Door, No Reader, Electric Strike, Door Contact", [
+  CONTACT,
+  row("Electric Strike, 12/24 VDC, fail-secure", "Von Duprin", "6000 Series"),
+  BOX,
+], DOOR_STRIKE_ONLY, cables("L3", "L4"), "DC-D-xx-yy");
+
+/** E4: a local door alarm on the door's contact, reporting to the panel (door-strike-only.ts; Yonkers CS 35 iLDA). */
+export const BUILTIN_E4 = door("E", 4, "Local Door Alarm, Door Contact, Alarm and Bypass to Panel Inputs, Shunt from a Panel Output", [
+  CONTACT,
+  row("Local Door Alarm, Sounder and Keyswitch, 12/24 VDC, 2-Gang Box", "Nu2 Systems", "iLDA"),
+  BOX,
+], DOOR_LOCAL_ALARM, cables("D2"), "DA-D-xx-yy");
+
+export const BUILTIN_PLAIN_DOORS: readonly Typical[] = [BUILTIN_A46, BUILTIN_A47, BUILTIN_A48, BUILTIN_A49, BUILTIN_B9, BUILTIN_B10, BUILTIN_B11, BUILTIN_B12, BUILTIN_A50, BUILTIN_D4, BUILTIN_G1, BUILTIN_T1, BUILTIN_A51, BUILTIN_E4];

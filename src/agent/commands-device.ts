@@ -27,7 +27,8 @@ import { PATCHING_FIELDS, type PatchingField } from "../document/patching.ts";
 import { SCHEDULE_FIELDS, type ScheduleField } from "../document/schedule.ts";
 import { arg, ArgsError, bool, flag, flags, need, num, floorFlag, parsePairArg, readJson, type Args } from "./args.ts";
 import { cableTypeList, deviceList } from "./describe.ts";
-import { findBlockRef, findCableTypeRef, findDeviceRef, findSheetRef } from "./refs.ts";
+import { withDoorTagSpots } from "./door-tag-spots.ts";
+import { deviceRefWords, findBlockRef, findCableTypeRef, findDeviceRef, findSheetRef } from "./refs.ts";
 import { cableRunsOf } from "../document/set-schedules/cable.ts";
 import { renumberPick, renumberSeries } from "./renumber-order.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -51,7 +52,8 @@ import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
 import { builtinOfCode, jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf, libraryCopyDrifted } from "../document/typical-numbers.ts";
 import { verkadaModelHint } from "../document/model-hint.ts";
 import { doubleControlledDoors, doubleDoorText, intercomModelClash, modelClashText } from "../document/door-controller-checks.ts";
-import { deviceAddRows, sourceName } from "./device-batch.ts";
+import { deviceAddRows, deviceMoveRows, sourceName } from "./device-batch.ts";
+import { aimTurns } from "./device-aim.ts";
 import { readSurveyPages, surveyRows } from "./survey-import.ts";
 import { readSystemSurveyorPages, type SystemSurveyorPage } from "./system-surveyor.ts";
 import { readEdcVisioPages } from "./edc-visio.ts";
@@ -197,10 +199,11 @@ function withStillPrints(ctx: Parameters<Command["run"]>[0], args: Args, result:
 }
 
 /** Devices after the first positional (the job): one or more tags. */
-function deviceRefs(args: Args): string[] {
+function deviceRefs(args: Args, doc?: PlotDocument, known?: (ref: string) => boolean): string[] {
   // Tags split by commas name each one, as `pathway add --devices` takes them: "C-1-02,C-1-03" read as one tag and the
-  // miss listed every tag without saying why (blind test 2 round 5, job 06 bug 2).
-  const refs = args.positional.slice(1).flatMap((ref) => ref.split(",").map((one) => one.trim()).filter(Boolean));
+  // miss listed every tag without saying why (blind test 2 round 5, job 06 bug 2). With the job in hand a list of
+  // building-named tags splits too (refs.ts deviceRefWords).
+  const refs = doc ? deviceRefWords(doc, args.positional.slice(1), known) : args.positional.slice(1).flatMap((ref) => ref.split(",").map((one) => one.trim()).filter(Boolean));
   if (refs.length === 0) throw new Error("Name at least one Device by its tag, like C-1-01");
   return refs;
 }
@@ -287,7 +290,7 @@ export function analogCableNote(tags: readonly string[]): string {
  */
 function setRefIds(doc: PlotDocument, args: Args): string[] {
   const ids: string[] = [];
-  for (const ref of deviceRefs(args)) {
+  for (const ref of deviceRefs(args, doc, (one) => refNames(doc, one))) {
     try {
       ids.push(findDeviceRef(doc, ref).id);
       continue;
@@ -316,6 +319,15 @@ function isDoorDevice(doc: PlotDocument, device: Device): boolean {
  * The Devices one word of \`device status\` names: a tag, or \`all\` or a Sheet (B01) for every access control door in the
  * job or on that Sheet, so a whole retrofit is one command (KAL-693: Lopatcong MS keeps every door's lock and cable).
  */
+/** Whether one ref names a Device, a Sheet or all, as statusRefIds and setRefIds read it. */
+function refNames(doc: PlotDocument, ref: string): boolean {
+  try {
+    return statusRefIds(doc, ref).length >= 0;
+  } catch {
+    return false;
+  }
+}
+
 export function statusRefIds(doc: PlotDocument, ref: string): string[] {
   if (/^all$/i.test(ref.trim()) && !doc.devices.some((device) => device.name.toLowerCase() === "all")) return doc.devices.filter((device) => isDoorDevice(doc, device)).map((device) => device.id);
   try {
@@ -564,7 +576,7 @@ async function withPlanCeilings(doc: PlotDocument, rows: Args[]): Promise<{ rows
   return { rows: next, ...(words ? { ceiling: words } : {}) };
 }
 
-const ADD_USAGE = `plot device add <job> --block <name> [--sheet B01 --at x,y [--at x,y ...]] [--floor 2] [${FIELD_HELP}]  |  plot device add <job> --from devices.json|devices.csv|-`;
+const ADD_USAGE = `plot device add <job> --block <name> [--sheet B01 --at x,y [--at x,y ...] | --sheet B01 --doors 101A,101B] [--floor 2] [${FIELD_HELP}]  |  plot device add <job> --from devices.json|devices.csv|-`;
 
 /**
  * A new ACP takes no door that already lands on a panel: each keeps its panel through its Panel field, as
@@ -713,11 +725,13 @@ export const DEVICE_COMMANDS: Command[] = [
   {
     name: "device add",
     usage: ADD_USAGE,
-    summary: "Drop a Device of a Block on a Sheet at a spot (Viewport inches), or onto the Schedule only (no --sheet). Many at once, as one undo step: give --at more than once (one Device at each spot, same flags), or --from a JSON list or CSV file whose rows hold the same flags (block, sheet, at, location, typical ...).",
+    summary: "Drop a Device of a Block on a Sheet at a spot (Viewport inches), or onto the Schedule only (no --sheet). Many at once, as one undo step: give --at more than once (one Device at each spot, same flags), or --from a JSON list or CSV file whose rows hold the same flags (block, sheet, at, location, typical ...). --doors 101A,101B with --sheet puts one Device on each door number the Sheet's PDF plan prints, its Door field set to the number; a --from row with a door and a sheet but no at does the same. A number the plan does not print, or prints in two places, gets no Device and the reply names it (notOnPlan, printedTwice).",
     run: async (ctx, args) => {
       const known = new Set([...ADD_USAGE.matchAll(/--([A-Za-z][\w-]*)/g)].map((match) => match[1]!));
       const opened = openJob(ctx.root, arg(args, 0, "the job")).document;
-      const planned = await withPlanCeilings(opened, deviceAddRows(args, known));
+      // --doors, or a row with a door and no spot, goes on the door tag the plan prints (door-tag-spots.ts).
+      const doorTags = await withDoorTagSpots(opened, deviceAddRows(args, known));
+      const planned = await withPlanCeilings(opened, doorTags.rows);
       // A multisensor dropped on a building the plan names takes its outdoor wall mount (camera-wall-rows.ts).
       const { ceiling } = planned;
       // A pole multi-sensor dropped over a covered deck you outlined hangs from the slab (camera-deck-rows.ts).
@@ -786,6 +800,7 @@ export const DEVICE_COMMANDS: Command[] = [
       // New AD-400 cylindrical locks that read like LE mortise on ENGAGE hubs: a hint, never a change (fixes 79).
       const lockFamily = lockFamilyHint(doc as never, arg(args, 0, "the job"), new Set(doc.devices.filter((device) => !had.has(device.id)).map((device) => device.id)));
       const out = { ...result, ...(readerMount ? { readerMount } : {}), ...(lockFamily ? { lockFamily } : {}), ...(doubled.length ? { hints: doubled } : {}), ...(doorHardware.length ? { doorHardware } : {}), ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}), ...(subpanels.length ? { subpanels } : {}), ...(ceiling ? { ceiling } : {}), ...(noTypical ? { noTypical } : {}) };
+      if (doorTags.notOnPlan.length || doorTags.twice.length) Object.assign(out, { ...(doorTags.notOnPlan.length ? { notOnPlan: doorTags.notOnPlan, notOnPlanNote: `The plan does not print ${listWords(doorTags.notOnPlan)}, so ${doorTags.notOnPlan.length === 1 ? "that door gets" : "those doors get"} no Device. Give each spot with --at x,y.` } : {}), ...(doorTags.twice.length ? { printedTwice: doorTags.twice } : {}) });
       if (bool(args, "dry-run")) return out;
       // A new ACP takes the doors nearest it: five doors changed panel and the reply said nothing (hub, Manchester Phase 3).
       const after = doorPanels(doc);
@@ -864,7 +879,7 @@ export const DEVICE_COMMANDS: Command[] = [
       }
       args = read(ctx, args, (doc) => hubArgs(doc, args, setRefIds(doc, args)));
       args = printedDoorArgs(read(ctx, args, (doc) => doc), args);
-      args = poeKeypadArgs(read(ctx, args, (doc) => deviceRefs(args).map((ref) => typicalOfDevice(doc, findDeviceRef(doc, ref)))), args);
+      args = poeKeypadArgs(read(ctx, args, (doc) => deviceRefs(args, doc).map((ref) => typicalOfDevice(doc, findDeviceRef(doc, ref)))), args);
       const panelWords: ClosetPanelWords = { moved: [], hints: [] };
       const cleared: { tag: string; was: string; now: string }[] = [];
       const written = write(ctx, args, (doc) => {
@@ -887,40 +902,28 @@ export const DEVICE_COMMANDS: Command[] = [
   },
   {
     name: "device move",
-    usage: "plot device move <job> <device...> (--by dx,dy | --to x,y | --sheet B03 [--to x,y])",
-    summary: "Move Devices by an offset, or one Device to a spot (Viewport inches; y grows down). --sheet moves placed Devices to another plan Sheet, as Move to Sheet does: each keeps its tag, IP, MAC, cable and landing, at the same spot unless --to; one undo step. --sheet with --to also places an unplaced Device.",
-    run: (ctx, args) =>
-      write(ctx, args, (doc) => {
-        const devices = deviceRefs(args).map((ref) => findDeviceRef(doc, ref));
-        const to = flag(args, "to");
-        const target = flag(args, "sheet");
-        // --sheet naming the Sheet a Device is on already, with --to, is a plain move there (hub, Rahway Franklin:
-        // "DO-2-01 is already on B05" and nothing moved).
-        const here = target !== undefined && to !== undefined && devices.length === 1 && devices[0]!.placement.kind === "placed" && devices[0]!.placement.sheetId === floorPlanRef(doc, target, "Move").id;
-        if (!here && target !== undefined && flag(args, "by") === undefined && devices.some((d) => d.placement.kind === "placed")) {
-          const sheet = floorPlanRef(doc, target, "Move");
-          const at = to === undefined ? undefined : parsePairArg(args, "to", "the spot");
-          return [{ type: "moveDevicesToSheet", sheetId: sheet.id, deviceIds: devices.map((d) => d.id), ...(at ? { at: { xIn: at.x, yIn: at.y } } : {}) }];
-        }
-        if (to !== undefined) {
-          if (devices.length !== 1) throw new Error("--to moves one Device; use --by for several");
-          const device = devices[0]!;
-          const at = parsePairArg(args, "to", "the spot");
-          if (device.placement.kind === "unplaced") {
-            const sheet = floorPlanRef(doc, need(args, "sheet", "the Sheet to place it on"), "Place");
-            return [{ type: "placeUnplacedDevice", sheetId: sheet.id, deviceId: device.id, xIn: at.x, yIn: at.y }];
+    usage: "plot device move <job> <device...> (--by dx,dy | --to x,y | --sheet B03 [--to x,y])  |  plot device move <job> --from moves.json|moves.csv|-",
+    summary: "Move Devices by an offset, or one Device to a spot (Viewport inches; y grows down). --sheet moves placed Devices to another plan Sheet, as Move to Sheet does: each keeps its tag, IP, MAC, cable and landing, at the same spot unless --to; one undo step. --sheet with --to also places an unplaced Device. --from moves many Devices in one undo step: a JSON list or CSV file with one row a Device, its tag (device) and to x,y, by dx,dy or sheet, as device list prints them.",
+    run: (ctx, args) => {
+      const from = flag(args, "from");
+      if (from === undefined) return write(ctx, args, (doc) => moveActions(doc, args));
+      const rows = deviceMoveRows(args, from);
+      return write(ctx, args, (doc) => {
+        const seen = new Set<string>();
+        return rows.flatMap((row, i) => {
+          try {
+            const actions = moveActions(doc, row);
+            const id = findDeviceRef(doc, row.positional[1]!).id;
+            if (seen.has(id)) throw new ArgsError(`${row.positional[1]} is in the list twice. Give each Device one row.`);
+            seen.add(id);
+            return actions;
+          } catch (error) {
+            if (error instanceof Error && !error.message.startsWith("Row ")) error.message = `Row ${i + 1} of ${sourceName(from)}: ${error.message}`;
+            throw error;
           }
-          return [{ type: "moveDevices", sheetId: device.placement.sheetId, deviceIds: [device.id], dxIn: at.x - device.placement.xIn, dyIn: at.y - device.placement.yIn }];
-        }
-        if (target !== undefined && flag(args, "by") === undefined) {
-          throw new Error(`${devices.map((d) => d.name).join(", ")} ${devices.length === 1 ? "is" : "are"} not on a Sheet yet. Place one with --sheet ${target} --to x,y.`);
-        }
-        const by = parsePairArg(args, "by", "the offset, like 2,0");
-        const placed = devices.filter((d) => d.placement.kind === "placed");
-        if (placed.length !== devices.length) throw new Error("A Device on the Schedule only has no spot to move from; place it with --to and --sheet");
-        const sheets = [...new Set(placed.map((d) => (d.placement.kind === "placed" ? d.placement.sheetId : "")))];
-        return sheets.map((sheetId) => ({ type: "moveDevices", sheetId, deviceIds: placed.filter((d) => d.placement.kind === "placed" && d.placement.sheetId === sheetId).map((d) => d.id), dxIn: by.x, dyIn: by.y }) as PlotAction);
-      }),
+        });
+      }, rows.length > 1 ? `Move ${rows.length} Devices` : undefined);
+    },
   },
   {
     name: "device delete",
@@ -930,7 +933,7 @@ export const DEVICE_COMMANDS: Command[] = [
       // Opened once: the step's own document after gives the new tags, with no second read of the file.
       const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
       const before = new Map(job.document.devices.map((device) => [device.id, device.name]));
-      const steps = deviceRefs(args).map((ref) => ({ type: "deleteDevice", deviceId: findDeviceRef(job.document, ref).id, mode: flag(args, "gap") ? "gap" : "resequence" }) as PlotAction);
+      const steps = deviceRefs(args, job.document).map((ref) => ({ type: "deleteDevice", deviceId: findDeviceRef(job.document, ref).id, mode: flag(args, "gap") ? "gap" : "resequence" }) as PlotAction);
       const { document, ...result } = applySteps(job, steps, { label: flag(args, "label"), dryRun: bool(args, "dry-run") });
       const moved = flag(args, "gap") ? [] : renamedTags(before, document.devices);
       return moved.length === 0 ? result : { ...result, renumbered: moved, message: renumberedWords(moved) };
@@ -942,7 +945,7 @@ export const DEVICE_COMMANDS: Command[] = [
     summary: "Take placed Devices off their plans and back to the Schedule, one undo step: a spot the owner designates later (six desk stations, location by the client). They keep their tag, Typical, cables and fields; --location types the words their Location prints. A Location that says the owner picks the spot (\"Client to designate\", \"Location by owner\", \"Location TBD\") keeps Issue and job check from calling them missing; the Bill of Materials counts them as not on a plan.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
-        const devices = deviceRefs(args).map((ref) => findDeviceRef(doc, ref));
+        const devices = deviceRefs(args, doc).map((ref) => findDeviceRef(doc, ref));
         if (devices.length === 0) throw new Error("Name at least one Device by its tag, like DS-1-01");
         const location = flag(args, "location");
         const placed = devices.filter((d) => d.placement.kind === "placed");
@@ -964,7 +967,7 @@ export const DEVICE_COMMANDS: Command[] = [
         const words = args.positional.slice(1);
         const status = words.length > 0 ? statusFromWords(words[words.length - 1]!) : null;
         if (!status) throw new Error("Say the status last: new, existing, relocate, remove, future or owner (owner furnished, EDC installs). Like: plot device status job C-1-01 C-1-02 existing");
-        const refs = words.slice(0, -1);
+        const refs = deviceRefWords(doc, words.slice(0, -1), (one) => refNames(doc, one));
         if (refs.length === 0) throw new Error("Name at least one Device by its tag, like C-1-01");
         const ids = [...new Set(refs.flatMap((ref) => statusRefIds(doc, ref)))];
         if (ids.length === 0) throw new Error(`${refs.join(", ")} holds no access control door. Name the doors by tag, like CR-1-01.`);
@@ -1079,20 +1082,25 @@ export const DEVICE_COMMANDS: Command[] = [
   },
   {
     name: "device aim",
-    usage: "plot device aim <job> <device...> --deg 90",
-    summary: "Turn Devices' symbols to aim them, degrees clockwise from up (0 up, 90 right, 180 down, 270 left), one undo step. A horn's mouth and sound arcs point that way, as a camera's lens and view cone do; the tag stays level.",
-    run: (ctx, args) =>
-      write(ctx, args, (doc) => {
-        const deg = Number(need(args, "deg", "the aim in degrees, like 90"));
-        if (!Number.isFinite(deg)) throw new Error("--deg takes a number of degrees, like 90.");
-        const refs = deviceRefs(args);
+    usage: "plot device aim <job> <device...> --deg 90 | --at x,y | --away x,y | --along",
+    summary: "Turn Devices' symbols to aim them, degrees clockwise from up (0 up, 90 right, 180 down, 270 left), one undo step. A horn's mouth and sound arcs point that way, as a camera's lens and view cone do; the tag stays level. --at x,y aims each at one spot, --away x,y each away from it (give the building's middle and wall cameras face out), --along each at the next one named and the last back at the one before (a corridor's cameras in order).",
+    run: (ctx, args) => {
+      let aimed: { tag: string; deg: number }[] = [];
+      const result = write(ctx, args, (doc) => {
+        const refs = deviceRefs(args, doc);
         if (refs.length === 0) throw new Error("Name at least one Device by its tag, like S-1-01");
-        const turn = ((Math.round(deg) % 360) + 360) % 360;
         const devices = refs.map((ref) => findDeviceRef(doc, ref));
-        // A camera's cone turns with its symbol (Greenwich PD gap 1: 13 cones stayed put until device view --heading).
-        const cones = devices.filter((device) => aimOptics(doc, device).kind !== "none").map((device): PlotAction => ({ type: "setDeviceView", deviceId: device.id, view: { headingDeg: turn } }));
-        return [{ type: "setDeviceRotation", deviceIds: devices.map((device) => device.id), rotationDeg: turn }, ...cones];
-      }),
+        const turns = aimTurns(devices, args);
+        aimed = devices.map((device, i) => ({ tag: device.name, deg: turns[i]! }));
+        // One rotation step for each aim; a camera's cone turns with its symbol (Greenwich PD gap 1: 13 cones stayed put until device view --heading).
+        const byTurn = new Map<number, string[]>();
+        devices.forEach((device, i) => byTurn.set(turns[i]!, [...(byTurn.get(turns[i]!) ?? []), device.id]));
+        const rotations = [...byTurn].map(([turn, ids]): PlotAction => ({ type: "setDeviceRotation", deviceIds: ids, rotationDeg: turn }));
+        const cones = devices.flatMap((device, i): PlotAction[] => (aimOptics(doc, device).kind !== "none" ? [{ type: "setDeviceView", deviceId: device.id, view: { headingDeg: turns[i]! } }] : []));
+        return [...rotations, ...cones];
+      }, flag(args, "deg") === undefined ? "Aim Devices" : undefined);
+      return flag(args, "deg") !== undefined ? result : { ...result, aimed };
+    },
   },
   {
     name: "device renumber",
@@ -1175,6 +1183,39 @@ export const DEVICE_COMMANDS: Command[] = [
 
 function xy(at: { x: number; y: number }): { xIn: number; yIn: number } {
   return { xIn: at.x, yIn: at.y };
+}
+
+/** The steps one `device move` takes: --by, --to or --sheet on the Devices its words name. */
+function moveActions(doc: PlotDocument, args: Args): PlotAction[] {
+  const devices = deviceRefs(args, doc).map((ref) => findDeviceRef(doc, ref));
+  const to = flag(args, "to");
+  const target = flag(args, "sheet");
+  // --sheet naming the Sheet a Device is on already, with --to, is a plain move there (hub, Rahway Franklin:
+  // "DO-2-01 is already on B05" and nothing moved).
+  const here = target !== undefined && to !== undefined && devices.length === 1 && devices[0]!.placement.kind === "placed" && devices[0]!.placement.sheetId === floorPlanRef(doc, target, "Move").id;
+  if (!here && target !== undefined && flag(args, "by") === undefined && devices.some((d) => d.placement.kind === "placed")) {
+    const sheet = floorPlanRef(doc, target, "Move");
+    const at = to === undefined ? undefined : parsePairArg(args, "to", "the spot");
+    return [{ type: "moveDevicesToSheet", sheetId: sheet.id, deviceIds: devices.map((d) => d.id), ...(at ? { at: { xIn: at.x, yIn: at.y } } : {}) }];
+  }
+  if (to !== undefined) {
+    if (devices.length !== 1) throw new Error("--to moves one Device; use --by for several");
+    const device = devices[0]!;
+    const at = parsePairArg(args, "to", "the spot");
+    if (device.placement.kind === "unplaced") {
+      const sheet = floorPlanRef(doc, need(args, "sheet", "the Sheet to place it on"), "Place");
+      return [{ type: "placeUnplacedDevice", sheetId: sheet.id, deviceId: device.id, xIn: at.x, yIn: at.y }];
+    }
+    return [{ type: "moveDevices", sheetId: device.placement.sheetId, deviceIds: [device.id], dxIn: at.x - device.placement.xIn, dyIn: at.y - device.placement.yIn }];
+  }
+  if (target !== undefined && flag(args, "by") === undefined) {
+    throw new Error(`${devices.map((d) => d.name).join(", ")} ${devices.length === 1 ? "is" : "are"} not on a Sheet yet. Place one with --sheet ${target} --to x,y.`);
+  }
+  const by = parsePairArg(args, "by", "the offset, like 2,0");
+  const placed = devices.filter((d) => d.placement.kind === "placed");
+  if (placed.length !== devices.length) throw new Error("A Device on the Schedule only has no spot to move from; place it with --to and --sheet");
+  const sheets = [...new Set(placed.map((d) => (d.placement.kind === "placed" ? d.placement.sheetId : "")))];
+  return sheets.map((sheetId) => ({ type: "moveDevices", sheetId, deviceIds: placed.filter((d) => d.placement.kind === "placed" && d.placement.sheetId === sheetId).map((d) => d.id), dxIn: by.x, dyIn: by.y }) as PlotAction);
 }
 
 /** --at x,y on device set: one placed Device to that spot on its Sheet, as device move --to (Davion gap 24). */

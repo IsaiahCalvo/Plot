@@ -1,6 +1,6 @@
 import { modelView, type cameraSpots } from "../document/camera-area.ts";
 import { cameraKinds } from "../document/camera-plan.ts";
-import { DECK_LEVEL_WORDS, deckLevel, EDGE_FT, roomCameras, roomKind, roomSizeOf, roomsShort, roomTakes, RULE_WORDS, type DeckDomes, type RoomKind, type RoomShort } from "../document/camera-room-rules.ts";
+import { DECK_LEVEL_WORDS, deckLevel, EDGE_FT, roomCameras, roomKind, roomSizeOf, roomsShort, roomTakes, RULE_WORDS, sizedKind, type DeckDomes, type RoomKind, type RoomShort } from "../document/camera-room-rules.ts";
 import { planWalls } from "../document/view-cone-resolve.ts";
 import { namedAreas } from "../document/sheet-named-areas.ts";
 import type { PlanWord } from "../document/plan-places.ts";
@@ -110,7 +110,7 @@ export function roomsRow(host: Host, sheet: Sheet, spots: Spots, words: readonly
   const unsized = short.filter((one) => one.takes === undefined);
   // Rooms Plot reads only from the plan's words have no size it can see: those short of a camera, and those with one near
   // whose count grows with their size. One sentence names them all and the step that measures one.
-  const blind = [...unsized.filter((one) => one.kind !== "lockers").map((one) => ({ name: one.name, kind: one.kind, count: 1 })), ...unmeasured.filter((one) => !unsized.some((u) => u.name === one.name))];
+  const blind = [...unsized.filter((one) => sizedKind(one.kind)).map((one) => ({ name: one.name, kind: one.kind, count: 1 })), ...unmeasured.filter((one) => !unsized.some((u) => u.name === one.name))];
   const shown = blind.map((one) => `${one.name.replace(/\.$/, "")}${one.count > 1 ? ` (${one.count} spots)` : ""}`);
   const example = blind[0] ? `${blind[0].name}${blind[0].count > 1 ? " 1" : ""}` : "";
   const size = blind.length ? ` Plot reads ${blind.length === 1 ? "this room" : "these rooms"} only from the plan's words and can't see ${blind.length === 1 ? "its" : "their"} size, so it can't count ${blind.length === 1 ? "its" : "their"} cameras: ${listWords(shown)}. Outline each with ${outline(example)} and run this again for a count.` : "";

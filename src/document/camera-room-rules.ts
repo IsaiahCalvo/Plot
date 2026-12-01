@@ -18,7 +18,7 @@ import { namesOneRoom, nearRing, otherFloorsRoom, ringGap, roomKey, sameRoom, wa
  * `camera coverage` lists stairs, lobbies and ways in (camera-must-see.ts); these are the rooms that take a count by their
  * size, which a designer otherwise has to guess. Each rule is a suggestion: Plot places nothing.
  */
-export type RoomKind = "corridor" | "studio" | "rack room" | "lockers" | "parking deck";
+export type RoomKind = "corridor" | "studio" | "rack room" | "lockers" | "parking deck" | "servery" | "store" | "coffee bar";
 
 /**
  * A corridor takes one camera for each 50 ft of its length, one at least, aimed down it.
@@ -70,6 +70,31 @@ export const LOCKERS_EACH = 1;
 export const DECK_SQ_FT_EACH = 8000;
 
 /**
+ * A servery takes one dome for each 250 sq ft, one at least, plus a wide view camera over each serving counter. Schneider's
+ * Galaxy level 10 dining floor (blind test 7 job 01, SEC-B02E p.7, camera schedule p.27 to p.28): Servery North (about
+ * 70 by 28 ft, 2,000 sq ft) takes 8 P3245-LV domes and 8 M3085-V wide view cameras in two rows of 4 along its counters;
+ * Servery South (about 34 by 30 ft, 1,000 sq ft) takes 4 domes and no wide view. Both are one dome each 250 to 260 sq ft.
+ * Plot can't see a counter, so it counts the domes and the words name the counter cameras.
+ */
+export const SERVERY_SQ_FT_EACH = 250;
+
+/**
+ * A store takes one camera for each 150 sq ft, one at least, one of them at its door. Schneider's company store on the
+ * same floor (job 01 p.7, about 24 by 24 ft, 570 sq ft) takes 4: C-50 at the door and 3 over the floor (schedule p.27).
+ * A tenant's retail space is not this store: the owner's base building design at 550 Madison (blind test 6 job 04, SEC-B05
+ * and the camera schedule) puts no camera in RETAIL, RETAIL NORTH or RETAIL SOUTH, so a store's name says whose it is
+ * (company, gift, school). One job is thin evidence: rule-evidence-audit.md lists it as an owner's call.
+ */
+export const STORE_SQ_FT_EACH = 150;
+
+/**
+ * A coffee bar takes 2 wide view cameras along its counter. Job 01 hangs two M3085-V over the level 10 coffee bar
+ * (C-42 and C-49, p.7 and schedule p.27). An office floor's work cafe or pantry is not a coffee bar: Schneider's Galaxy
+ * office floors (blind test 6 job 03, p.8 to p.11) put no camera in a WORK CAFE.
+ */
+export const COFFEE_BAR_EACH = 2;
+
+/**
  * Where a deck sits. The 8,000 sq ft rule comes from the covered decks (a deck above), levels 2 to 6 of the MTA garage
  * (SE-110 to SE-114). The same design puts no such count on its roof or at grade (fixes 108, blind test 6 job 01: the
  * rule asked 9 on the roof and 3 on each grade deck, 73 360s against the design's 45):
@@ -115,6 +140,9 @@ const KIND_WORDS: Record<RoomKind, RegExp> = {
   "rack room": /\b(?:cer|data|server|computer|equipment|racks?)\b/i,
   lockers: /\blockers?\b/i,
   "parking deck": /./,
+  servery: /\bservery\b/i,
+  store: /\b(?:store|shop|retail)\b/i,
+  "coffee bar": /\b(?:coffee|espresso)\b/i,
 };
 /** Words that place a camera within a room, not name a room: "east end", "by the door", "northwest". */
 const POSITION_WORDS = /\b(?:north|south|east|west|northeast|northwest|southeast|southwest|end|ends|side|corner|center|middle|mid|near|by|at|of|the|and|above|below|over|on|in|to|door|wall|ceiling|left|right|top|bottom|upper|lower|front|back|rear|camera|cam)\b/g;
@@ -165,6 +193,10 @@ const KINDS: readonly [Exclude<RoomKind, "parking deck">, RegExp][] = [
   ["studio", /^(?:(?:tv|television|broadcast|film|photo|production|sound|recording|main)\s+studio(?:\s+[a-z0-9]{1,3})?|studio\s+[a-z0-9]{1,3})(?:\s*-\s*.*)?$/i],
   ["rack room", /^(?:(?:[0-9a-z]{1,3}\.)?cer|data\s+(?:center|hall|room)|server\s+room|computer\s+room|central\s+equipment\s+room)(?:\s+[0-9a-z]{1,3})?$/i],
   ["lockers", /^(?:(?:staff|employee|men'?s|women'?s|crew|talent)\s+)?locker(?:s|\s+room|\s+area|\s+alcove)?(?:\s+[0-9a-z.-]{1,6})?$/i],
+  ["servery", /^(?:[a-z]+\s+)?servery(?:\s+[a-z0-9-]{1,8})?$/i],
+  // A bare STORE is often a store room; a store's name says whose it is. A kitchen takes no count (rule-evidence-audit.md).
+  ["store", /^(?:(?:company|gift|school|campus|spirit|book|retail)\s+(?:store|shop)|bookstore)(?:\s+[0-9a-z-]{1,8})?$/i],
+  ["coffee bar", /^(?:coffee|espresso)\s+(?:bar|shop)(?:\s+[0-9a-z-]{1,8})?$/i],
 ];
 /** On a garage's Sheet, an area named as a level, deck or parking floor is open deck. */
 const DECK = /\b(?:deck|level|parking|garage|floor|aisles?|roof|bay)\b/i;
@@ -184,6 +216,32 @@ export function roomKind(text: string, garage = false): RoomKind | null {
   if (found === "studio" && NOT_STUDIO.test(words)) return null;
   if (found) return found;
   return garage && DECK.test(words) ? "parking deck" : null;
+}
+
+/** Kinds whose name a plan often stacks on two lines ("COMPANY" over "STORE", "COFFEE" over "BAR"). */
+const STACKED_KINDS: ReadonlySet<RoomKind> = new Set(["servery", "store", "coffee bar"]);
+
+/**
+ * The plan's words with a room name stacked on two lines read as one: a run and the run just under it, centered on each
+ * other, whose words together name a servery, store or coffee bar. Job 01's level 10 plan (blind test 7) prints COMPANY
+ * over STORE, COFFEE over BAR and SERVERY over NORTH, one word a line. Other kinds read as before.
+ */
+export function stackedRoomWords(words: readonly PlanWord[], garage = false): PlanWord[] {
+  const used = new Set<PlanWord>();
+  const joined: PlanWord[] = [];
+  const mid = (word: PlanWord) => (word.x0 + word.x1) / 2;
+  for (const top of words) {
+    if (used.has(top) || top.turned) continue;
+    const high = top.y1 - top.y0;
+    const under = words.find((word) => word !== top && !used.has(word) && !word.turned && word.y0 >= top.y1 - high * 0.3 && word.y0 - top.y1 <= high * 0.8 && Math.abs(mid(word) - mid(top)) <= Math.max(top.x1 - top.x0, word.x1 - word.x0) / 2);
+    if (!under) continue;
+    const text = `${top.text.trim()} ${under.text.trim()}`;
+    const kind = roomKind(text, garage);
+    if (!kind || !STACKED_KINDS.has(kind)) continue;
+    used.add(top).add(under);
+    joined.push({ text, x0: Math.min(top.x0, under.x0), y0: top.y0, x1: Math.max(top.x1, under.x1), y1: under.y1 });
+  }
+  return joined.length ? [...words.filter((word) => !used.has(word)), ...joined] : [...words];
 }
 
 /** A room's size in feet: its area, and the length of the strip it makes (a corridor's length, a rack room's long side). */
@@ -209,6 +267,9 @@ export function roomTakes(kind: RoomKind, size: RoomSize): number {
     case "rack room": return 2 * Math.max(1, Math.round(size.longFt / AISLE_FT));
     case "lockers": return LOCKERS_EACH;
     case "parking deck": return Math.max(1, Math.round(size.sqFt / DECK_SQ_FT_EACH));
+    case "servery": return Math.max(1, Math.round(size.sqFt / SERVERY_SQ_FT_EACH));
+    case "store": return Math.max(1, Math.round(size.sqFt / STORE_SQ_FT_EACH));
+    case "coffee bar": return COFFEE_BAR_EACH;
   }
 }
 
@@ -219,6 +280,9 @@ export const RULE_WORDS: Record<RoomKind, string> = {
   "rack room": "a rack room takes a camera at each end of each aisle, an aisle for each 7 ft of its length",
   lockers: "lockers take one camera, at the lockers or at the door of a room where people change, never inside it",
   "parking deck": "an open parking deck takes one 360 camera for each 8,000 sq ft, over its drive aisles, with domes at the stairs, ramps, elevators and ways in",
+  servery: "a servery takes one dome for each 250 sq ft, plus a wide view camera over each serving counter",
+  store: "a store takes one camera for each 150 sq ft, one of them at its door",
+  "coffee bar": "a coffee bar takes 2 wide view cameras along its counter",
 };
 
 /** A room that takes more cameras than it has. `size`, `takes` only for a room Plot can measure (an outline on a scaled plan). */
@@ -247,7 +311,10 @@ export const CORRIDOR_NEAR_FT = CORRIDOR_FT_EACH / 2;
 export type RoomsFound = { readonly short: readonly RoomShort[]; readonly unmeasured: readonly { readonly name: string; readonly kind: RoomKind; readonly count: number }[]; readonly extraDomes?: readonly DeckDomes[] };
 
 /** Kinds whose count grows with size: a room of these read only from words needs an outline for a count. */
-const SIZED: ReadonlySet<RoomKind> = new Set(["corridor", "studio", "rack room", "parking deck"]);
+const SIZED: ReadonlySet<RoomKind> = new Set(["corridor", "studio", "rack room", "parking deck", "servery", "store"]);
+
+/** Whether a room's count grows with its size, so a room read only from words needs an outline for a count. */
+export const sizedKind = (kind: RoomKind): boolean => SIZED.has(kind);
 
 
 /** A deck's domes that stand on open deck, away from its stairs, ramps, elevators and ways in. */
@@ -263,7 +330,7 @@ export type RoomJob = { readonly sheets: readonly Sheet[] };
  * cellar's LOCKERS words through walls nobody traced, from 22 to 24 ft away, and no locker room asked for a camera.
  * Studios and rack rooms are big rooms whose cameras hang inside and aim across them, so any view counts.
  */
-const VIEW_REACH_FT: Record<RoomKind, number> = { corridor: CORRIDOR_FT_EACH, studio: Infinity, "rack room": Infinity, lockers: 0, "parking deck": Infinity };
+const VIEW_REACH_FT: Record<RoomKind, number> = { corridor: CORRIDOR_FT_EACH, studio: Infinity, "rack room": Infinity, lockers: 0, "parking deck": Infinity, servery: Infinity, store: 0, "coffee bar": 0 };
 
 /** Words a dome's Location or a plan word near it may carry that put it at a deck's stair, ramp, elevator or way in. */
 const DECK_SPOT = /\b(?:booth|gate|door|office|kiosk|cashier|pay|entry|exit|entrance|vestibule|lobby|stair|ramp|elev)/i;
@@ -322,7 +389,7 @@ export function roomsShort(sheet: Sheet, cameras: readonly Device[], spots: read
   const outlined = named.filter((area) => area.kind);
   const sameFloor = job.sheets.filter((one) => one.id !== sheet.id && one.buildingFloor === sheet.buildingFloor && (one.building ?? "") === (sheet.building ?? ""));
   const elsewhere = sameFloor.flatMap((one) => namedAreas(one).map((area) => area.name));
-  const found = shown.flatMap((word) => {
+  const found = stackedRoomWords(shown, garage).flatMap((word) => {
     const name = word.text.replace(/\s+/g, " ").replace(/[\s\-–:]+$/, "").trim();
     const kind = roomKind(name, garage);
     if (!kind || !(word.x1 > word.x0)) return [];
@@ -336,7 +403,10 @@ export function roomsShort(sheet: Sheet, cameras: readonly Device[], spots: read
     const key = placeWords(name);
     // A camera past a traced Wall is the next room's, however near (fixes 110: job 02's corridor camera 9.3 ft from LOCKERS).
     const covered = seen(at, kind) || placed.some((cam) => Math.hypot(cam.p.xIn - at.xIn, cam.p.yIn - at.yIn) / perFt <= near && !wallBetween(cam.p, at, wallLines)) || (one && locations.some((loc) => loc.includes(` ${key} `)));
-    return [{ room: { name, kind, at, from: "plan" as const, now: 0 }, key: one ? key : null, covered }];
+    // A coffee bar takes 2 along its counter: one camera near its name is not all it takes.
+    const nearCount = kind === "coffee bar" ? placed.filter((cam) => Math.hypot(cam.p.xIn - at.xIn, cam.p.yIn - at.yIn) / perFt <= near && !wallBetween(cam.p, at, wallLines)).length : 0;
+    const fewer = covered && kind === "coffee bar" && nearCount < COFFEE_BAR_EACH ? { takes: COFFEE_BAR_EACH, now: nearCount } : null;
+    return [{ room: { name, kind, at, from: "plan" as const, now: 0, ...(fewer ?? {}) }, key: one ? key : null, covered: covered && !fewer }];
   });
   const coveredNames = new Set(found.flatMap((one) => (one.covered && one.key ? [one.key] : [])));
   const listed = new Set<string>();

@@ -179,6 +179,8 @@ const ALL = [
   "setCableAllowance",
   // How two floor plans of one building line up, a spot on each, each at its own scale (KAL-612 fixes 102): plot sheet line-up.
   "setSheetLineUp",
+  // The scale a plan's PDF says it is, fixed without placing the plan again (KAL-612 fixes 115): plot sheet scale --printed.
+  "setUnderlayPrinted",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

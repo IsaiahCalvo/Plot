@@ -2,7 +2,7 @@ import { deviceField, type Device } from "../document/device.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { orderByPosition } from "../document/renumber.ts";
 import { flag, type Args } from "./args.ts";
-import { findBlockRef, findDeviceRef } from "./refs.ts";
+import { deviceRefWords, findBlockRef, findDeviceRef } from "./refs.ts";
 
 /**
  * Which Devices `device renumber` numbers, and in what order (KAL-692).
@@ -67,7 +67,7 @@ export function renumberPick(document: PlotDocument, args: Args): string[] {
     if (picked.length === 0) throw new Error(`No Device uses ${blockRef}'s tags yet, so there is nothing to renumber.`);
   } else {
     if (refs.length === 0) throw new Error("Name at least one Device by its tag, like C-1-01, or give --block SPK");
-    picked = refs.map((ref) => findDeviceRef(document, ref));
+    picked = deviceRefWords(document, refs).map((ref) => findDeviceRef(document, ref));
   }
   const order = (word as RenumberOrderWord | undefined) ?? (blockRef ? (picked.some((device) => oldNumber(device) !== null) ? "old-tag" : "plan") : "given");
   const sorted = order === "old-tag" ? oldTagOrder(document, picked) : order === "plan" ? planOrder(document, picked) : picked;

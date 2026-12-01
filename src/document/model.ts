@@ -710,6 +710,8 @@ export type PlotAction =
   | { readonly type: "setSheetOwnSite"; readonly sheetId: string; readonly own: boolean }
   /** A plan not drawn to scale: it keeps its working scale and prints "NTS" (`Sheet.notToScale`). */
   | { readonly type: "setSheetNotToScale"; readonly sheetId: string; readonly on: boolean }
+  /** The scale the plan's PDF says it is (physical inches a real inch), as `sheet plan --printed` set it; null drops the claim. */
+  | { readonly type: "setUnderlayPrinted"; readonly sheetId: string; readonly printed: number | null }
   /** Pin how a plan lines up with another plan of its building (`Sheet.lineUp`); null takes the pin off. */
   | { readonly type: "setSheetLineUp"; readonly sheetId: string; readonly lineUp: PlanLineUp | null }
   /** A plan Sheet whose picture is an elevation or a photo (`Sheet.elevation`): no cones, no north or scale asked. */
@@ -3512,6 +3514,17 @@ function applyActionCore(input: {
       if (Boolean(current.notToScale) === action.on) return document;
       const { notToScale: _was, ...rest } = current;
       return updateSheet(document, action.sheetId, action.on ? { ...rest, notToScale: true } : rest, input.now);
+    }
+    case "setUnderlayPrinted": {
+      // A plan placed off a wrong printed scale keeps its claim on the PDF, and Issue warned on it after a true measure
+      // with no way to clear it short of placing the plan again (blind test set 7 job 03 gap 10).
+      const current = requireSheet(document, action.sheetId);
+      const underlay = current.viewport.underlay;
+      if (!underlay || underlay.source.kind !== "pdf") throw new PlotDocumentError("Only a PDF floor plan says its own scale.");
+      const { printed: _was, ...source } = underlay.source;
+      if ((underlay.source.printed ?? null) === action.printed) return document;
+      const next = action.printed !== null && Number.isFinite(action.printed) && action.printed > 0 ? { ...source, printed: action.printed } : source;
+      return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay: { ...underlay, source: next } } }, input.now);
     }
     case "setSheetLineUp": {
       const current = requireSheet(document, action.sheetId);
