@@ -9,6 +9,7 @@ import {
 import { isIntercomDoor, pickedFamily, type JobDoor, type JobPanel } from "./doors.ts";
 import { gatewayModel, gatewayOnFamily, gatewayProductOf, hasGateway, MERCURY_GATEWAYS, VERKADA_GATEWAYS } from "./wireless.ts";
 import { boardCount, lockSupplyCount, verkadaControllers } from "../gear-model/rules.ts";
+import { doorPoints, istarPointBoards } from "./istar-points.ts";
 import { ISTAR_ACM, ISTAR_ACM_SE, ISTAR_G2_16, ISTAR_G2_8, ISTAR_GCM, ISTAR_PSU, ISTAR_READERS, ISTAR_SE_16, ISTAR_SE_8, ISTAR_ULTRA_16, ISTAR_ULTRA_8 } from "./catalog.ts";
 import { AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC244, AMAG_AC84, AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, LENEL_TROVE, type AmagCabinet } from "./catalog.ts";
 import type { GatewaySupply } from "./gateway-supply.ts";
@@ -29,8 +30,8 @@ export interface PlacedBoard {
   /** Position letter: A, B, C. */
   readonly position: string;
   readonly product: Board;
-  /** On the main backplate or the door backplate. */
-  readonly where: "main" | "door";
+  /** On the main backplate or the door backplate, or in a termination box beside the panel (catalog.ts `box`). */
+  readonly where: "main" | "door" | "box";
   /** He added it by hand (slice 11). */
   readonly added?: true;
 }
@@ -93,6 +94,13 @@ export interface Landing {
   readonly rexPower?: RexPower;
   /** A door monitor point (E1, E2): `port` is its input on an MR16IN, or a Verkada controller's AUX input, not a door port. */
   readonly input?: true;
+  /**
+   * A door alarm or monitor point on an iSTAR panel (istar-points.ts): each input and relay it takes on the I/8 and R/8
+   * modules, by the name of the point at the door ("Alarm", "Bypass", "Shunt"). `board` and `port` are its first input.
+   */
+  readonly points?: readonly { readonly name: string; readonly board: PlacedBoard; readonly port: number }[];
+  /** The supply that powers this door alarm (an iLDA on an iSTAR panel takes lock power, SE-705 p. 24). */
+  readonly alarmPower?: string;
   /** A Verkada monitor point on a door port's spare REX2 input, once the AUX inputs are full (hub job 167 gap 2). */
   readonly rex2?: true;
   /**
@@ -425,7 +433,11 @@ function inIssuedPlaces(boards: readonly Board[], held: readonly { readonly boar
 
 function place(boards: readonly Board[], enclosure: Enclosure | null): PlacedBoard[] {
   let slot = -1;
+  let boxed = 0;
+  const slotted = boards.filter((product) => !product.module && !product.box).length;
   return boards.map((product) => {
+    // A termination box module (iSTAR I/8, R/8) takes the letters after the backplate's boards and no slot of its own.
+    if (product.box) return { position: letterOf(slotted + boxed++), product, where: "box" as const };
     if (!product.module) slot += 1;
     return { position: letterOf(Math.max(0, slot)), product, where: enclosure && slot >= enclosure.slots ? "door" : "main" };
   });
@@ -696,7 +708,8 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   // Door-ajar points ride MR16IN inputs on a Mercury or i-PRO panel, sixteen to a module, and take no reader port.
   // On a Verkada panel they ride the controllers' AUX inputs, two to an AC42 (hub job 138 gap 1).
   // On an AMAG panel they ride the AC8/4 and AC24/4 inputs (amagInputs).
-  const monitors = family === "mercury" || family === "ipro" || family === "verkada" || family === "amag" ? doors.filter(isMonitorDoor) : [];
+  // On an iSTAR panel they ride I/8 inputs and R/8 relays in a termination box (istar-points.ts), not reader ports.
+  const monitors = family === "mercury" || family === "ipro" || family === "verkada" || family === "amag" || family === "istar" ? doors.filter(isMonitorDoor) : [];
   // Mercury: each chain of up to 8 gateways shares one controller's Reader 1, so a chain counts as one door
   // when Plot sizes the boards, and each chain gets its own controller.
   const chains = mercuryBus ? Math.ceil(pims / MERCURY_GATEWAYS) : 0;
@@ -713,13 +726,13 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     const inputs = Array.from({ length: Math.ceil(monitors.length / MR16IN_INPUTS) }, () => (family === "ipro" ? IPRO_MR16IN : lenel ? LENEL_1100 : MERCURY_MR16IN));
     const subBoards = sub ? (lenel ? lenelReaderBoards(count) : Array.from({ length: Math.ceil(Math.max(0, count) / MERCURY_MR52.doors) }, () => (family === "ipro" ? IPRO_MR52 : MERCURY_MR52))) : null;
     const heads = lenel ? lenelBoards(count, panel.model, chains) : null;
-    const boardsFor = family === "verkada" ? null : family === "brivo" ? brivoBoards(count) : family === "istar" ? istarBoards(count, panel.model) : amag ? amag.boards : subBoards ? [...subBoards, ...inputs] : heads ? [...heads, ...inputs] : access ? [...mercuryBoards(family, count, panel.model, chains), ...inputs] : [];
+    const boardsFor = family === "verkada" ? null : family === "brivo" ? brivoBoards(count) : family === "istar" ? [...istarBoards(count, panel.model), ...istarPointBoards(monitors.map((door) => door.wiring))] : amag ? amag.boards : subBoards ? [...subBoards, ...inputs] : heads ? [...heads, ...inputs] : access ? [...mercuryBoards(family, count, panel.model, chains), ...inputs] : [];
     // An i-PRO gateway panel with up to four wired locks and two boards fits the 4-door Trove1 kit, whose ACM4
     // has four lock outputs: EDC's Manchester Phase 3 estimate buys a Trove 1 for the MP1501, one MR52, three
     // gateways and one strike door; Plot drew a Trove 2 (hub, 2026-11-12).
     const fewLocks = family === "ipro" && mercuryBus && !lsp && locks > 0 && locks <= TROVE1_LOCK_SUPPLY.outputs;
     const kit = handEnclosure ? isTrove1Kit(handEnclosure) : (wirelessOnly || fewLocks) && !!boardsFor && boardsFor.length <= ALTRONIX_TROVE1_KIT.slots;
-    const enclosure = handEnclosure ?? (family === "verkada" ? null : family === "istar" ? istarEnclosure(boardsFor ?? [], panel.model) : family === "brivo" ? ((boardsFor?.length ?? 1) <= BRIVO_CHASSIS.slots ? BRIVO_CHASSIS : BRIVO_CHASSIS_LARGE) : amag ? amag.cabinet : kit ? (family === "ipro" ? (boardsFor!.length > 1 || fewLocks ? IPRO_TROVE1_KIT_4 : IPRO_TROVE1_KIT) : ALTRONIX_TROVE1_KIT) : lsp ? LSP_E8M : family === "ipro" ? IPRO_TROVE2_KIT : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE);
+    const enclosure = handEnclosure ?? (family === "verkada" ? null : family === "istar" ? istarEnclosure((boardsFor ?? []).filter((b) => !b.box), panel.model) : family === "brivo" ? ((boardsFor?.length ?? 1) <= BRIVO_CHASSIS.slots ? BRIVO_CHASSIS : BRIVO_CHASSIS_LARGE) : amag ? amag.cabinet : kit ? (family === "ipro" ? (boardsFor!.length > 1 || fewLocks ? IPRO_TROVE1_KIT_4 : IPRO_TROVE1_KIT) : ALTRONIX_TROVE1_KIT) : lsp ? LSP_E8M : family === "ipro" ? IPRO_TROVE2_KIT : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE);
     const chosen = family === "verkada" ? verkadaBoards(panel.model, count, intercoms.length, pims) : { boards: boardsFor ?? [], fixed: false };
     return { amag, enclosure, chosen, kit };
   };
@@ -821,6 +834,20 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
       ? boards.flatMap((board) => Array.from({ length: amagInputs(board.product.model) }, (_, i) => ({ board, port: i + 1 })))
       : boards.filter(isInputBoard).flatMap((board) => Array.from({ length: MR16IN_INPUTS }, (_, i) => ({ board, port: i + 1 })));
   const inputOf = new Map<JobDoor, { board: PlacedBoard; port: number; rex2?: true } | null>(monitors.map((door, i) => [door, inputSlots[i] ?? null] as const));
+  // iSTAR: each door alarm takes its inputs on the I/8s and its relays on the R/8s, in door order (istar-points.ts).
+  const pointsOf = new Map<JobDoor, NonNullable<Landing["points"]>>();
+  if (family === "istar") {
+    const free = (kind: "input" | "relay") => boards.filter((b) => b.product.box === kind).flatMap((board) => Array.from({ length: board.product.points ?? 8 }, (_, i) => ({ board, port: i + 1 })));
+    const ins = free("input");
+    const outs = free("relay");
+    for (const door of monitors) {
+      const want = doorPoints(door.wiring);
+      if (ins.length < want.inputs.length || outs.length < want.relays.length) continue;
+      const got = [...want.inputs.map((name) => ({ name, ...ins.shift()! })), ...want.relays.map((name) => ({ name, ...outs.shift()! }))];
+      pointsOf.set(door, got);
+      inputOf.set(door, { board: got[0]!.board, port: got[0]!.port });
+    }
+  }
   const kept = new Map(fitsIn(boards).map(([id, was]) => [id, { board: was.board, port: was.port }] as const));
   const ports = assignPorts(boards, reservedOn, portDoors, hand?.ports ?? new Map(), panel.tag, kept, reservedPorts);
   // Past the AUX inputs, a Verkada monitor point lands on a door port's spare REX2, as EDC wires two DPIs beside a door
@@ -833,7 +860,9 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   }
   for (const [door, slot] of inputOf) {
     if (slot) continue;
-    notes.push({ door: door.name, text: family === "verkada"
+    notes.push({ door: door.name, text: family === "istar"
+      ? `No free input: ${doorWords(door)} is a door alarm or monitor point, and ${panel.tag}'s I/8 and R/8 modules are full. Add a module (plot panel board --add I/8, or R/8).`
+      : family === "verkada"
       ? `No free input: ${doorWords(door)} is a door monitor point, and ${panel.tag}'s controllers have ${inputSlots.length} AUX inputs, all taken. Land it on a door's spare REX2 input in Command, or wire its contact in series with another monitor point.`
       : family === "amag"
         ? `No free input: ${doorWords(door)} is a door monitor point, and ${panel.tag}'s AC8/4 and AC24/4 boards have ${inputSlots.length} inputs, all taken. Add an AC24/4 (plot panel board --add M2150-AC24/4).`
@@ -852,7 +881,10 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     }
     if (inputOf.has(door)) {
       const slot = inputOf.get(door);
-      return { door, board: slot?.board ?? null, port: slot?.port ?? 0, lockOutput: null, dryLock: false, input: true as const, ...(slot?.rex2 ? { rex2: true as const } : {}) };
+      const points = pointsOf.get(door);
+      // A door alarm on an iSTAR panel takes lock power, else the board supply (SE-705 p. 24: "FROM LOCK PWR").
+      const alarmPower = points ? (lockSupplies[0]?.tag ?? power.find((s) => s.role === "board")?.tag) : undefined;
+      return { door, board: slot?.board ?? null, port: slot?.port ?? 0, lockOutput: null, dryLock: false, input: true as const, ...(slot?.rex2 ? { rex2: true as const } : {}), ...(points ? { points } : {}), ...(alarmPower ? { alarmPower } : {}) };
     }
     const chain = auxPlace.get(door);
     if (onAux(door)) return { door, board: auxBoard!, port: 0, lockOutput: null, dryLock: false, aux: true, pimBus: chain! };

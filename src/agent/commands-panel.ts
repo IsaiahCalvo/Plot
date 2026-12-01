@@ -13,6 +13,14 @@ import { homeClosetOf } from "../document/links/index.ts";
 import { NO_HOME_CLOSET } from "../document/device.ts";
 import { noLockSupplyWhy } from "./panel-lock-why.ts";
 import { elevatorBoxesOf } from "../document/panel-layout/elevator-boxes.ts";
+import { outputWords } from "../document/panel-layout/names.ts";
+import type { Landing } from "../document/panel-layout/build.ts";
+
+/** "LPS1-1-01 output 3"; on a supply with two distribution boards, the board's own: "LPS1-1-01-PDB2 output 1". */
+function lockOutputText({ supply, output }: NonNullable<Landing["lockOutput"]>): string {
+  if ((supply.product.distribution?.boards ?? 1) <= 1) return `${supply.tag} output ${output}`;
+  return outputWords(supply, output).replace(` ${supply.product.outputWord} `, " output ");
+}
 import { cliWord } from "../document/cli-word.ts";
 import { ALL_PANELS, panelElevatorRoomKey, panelPowerKey } from "../document/panel-layout/hand.ts";
 
@@ -143,7 +151,7 @@ export function panelShow(document: PlotDocument, build: PanelBuild, jobName?: s
       devices: landing.door.members.map((device) => device.name),
       board: landing.board?.position ?? null,
       port: landing.port,
-      lock: landing.lockOutput ? `${landing.lockOutput.supply.tag} output ${landing.lockOutput.output}` : landing.dryLock ? "To Lock Power Supply" : null,
+      lock: landing.lockOutput ? lockOutputText(landing.lockOutput) : landing.dryLock ? "To Lock Power Supply" : null,
     })),
     // Wireless locks (C1) land by radio on a gateway, not on a port (decisions audit 3).
     wireless: build.wireless.map((w) => ({ door: w.door.name, gateway: w.gateway.name })),

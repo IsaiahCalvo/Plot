@@ -35,6 +35,7 @@ import { closetText, homeClosetOf, panelClosetOf } from "./where.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
 import { sheetBuildingOf } from "../panel-layout/doors.ts";
 import { panelTerminal } from "../panel-layout/terminals.ts";
+import { outputPlace } from "../panel-layout/names.ts";
 import { isLockCable } from "../typical-gen/lock-home.ts";
 import { isManTrapTypical, manTrapPartners, pairedBoardText, withManTrapNote } from "./man-trap.ts";
 import { doorLockFail, fireAlarmWords, lockFail, releasesOnFire } from "../typical-gen/lock-fail.ts";
@@ -272,7 +273,9 @@ function landedLockText(landing: Pick<Landing, "door" | "lockOutput">): string {
   if (!spec || !out) return "";
   const lock = spec.cables.find((cable) => cable.home && isLockCable(spec, cable));
   const head = (lock?.label ?? "").split("-")[0] || "LU";
-  return `${out.supply.tag} / ${head}(${lock?.code ?? "L4"})-${out.supply.product.outputWord} ${out.output}`;
+  // On a supply with two distribution boards (FPO250, two M8s) the output is the board's own: "LPS1-1-01-PDB2 / LU(L4)-Output 1".
+  const at = (out.supply.product.distribution?.boards ?? 1) > 1 ? outputPlace(out.supply, out.output) : { on: out.supply.tag, output: out.output };
+  return `${at.on} / ${head}(${lock?.code ?? "L4"})-${out.supply.product.outputWord} ${at.output}`;
 }
 
 function boardText(cables: readonly WiringCable[], landing: Landing | null): string {

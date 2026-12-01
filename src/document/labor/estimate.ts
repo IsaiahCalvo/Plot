@@ -653,8 +653,18 @@ const AMAG_ELEV = /\bM2150-?ELEV\b/i;
  * (blind test set 6 job 04 bug 5). The AC8/4 Plot plugs on for door contacts stays inside the controller's hours.
  */
 const AMAG_OUTPUT = /\bM2150-?OC4\/8/i;
-const isHead = (part: string): boolean => MERCURY_HEAD.test(part) || AMAG_HEAD.test(part);
-const isSub = (part: string): boolean => (MERCURY_SUB.test(part) && !MERCURY_IO.test(part)) || AMAG_SUB.test(part);
+/**
+ * Software House iSTAR (catalog.ts ISTAR_*): the GCM runs the kit and has no reader port, each ACM runs eight readers,
+ * and the I/8 input and R/8 relay modules hang on its RS-485 in a termination box. No EDC calculator prices iSTAR, so
+ * its boards take the Trove rows by the doors each kit runs and the I/O board row for each module, as AMAG's do (owner's
+ * call, rule-evidence-audit.md fixes 93 and 116). Blind test set 7 job 02 listed 8 GCMs and 12 ACMs under No rate.
+ */
+const ISTAR_HEAD = /^GCM$/i;
+const ISTAR_SUB = /\bUSTAR-ACM(-SE)?\b|\bGSTAR-ACM(-SE)?\b/i;
+const ISTAR_IO = /^[IR]\/8$/i;
+const ISTAR_BOARD = (part: string): boolean => ISTAR_HEAD.test(part) || ISTAR_SUB.test(part) || ISTAR_IO.test(part);
+const isHead = (part: string): boolean => MERCURY_HEAD.test(part) || AMAG_HEAD.test(part) || ISTAR_HEAD.test(part);
+const isSub = (part: string): boolean => (MERCURY_SUB.test(part) && !MERCURY_IO.test(part)) || AMAG_SUB.test(part) || ISTAR_SUB.test(part);
 
 /**
  * Doors one board runs, for the Trove rows ("2 Door", "4 Door", "8 Door", "16 Door Trove", V2.1.3 B26 to B29): an
@@ -664,7 +674,8 @@ const isSub = (part: string): boolean => (MERCURY_SUB.test(part) && !MERCURY_IO.
 function boardDoors(part: string): number {
   const amag = /\bM2150-?(\d)D(B?C)\b/i.exec(part);
   if (amag) return Number(amag[1]);
-  if (/\bLNL-?X3300\b|\bM2150-?DBU\b/i.test(part)) return 0;
+  if (/\bLNL-?X3300\b|\bM2150-?DBU\b/i.test(part) || ISTAR_HEAD.test(part)) return 0;
+  if (ISTAR_SUB.test(part)) return 8;
   if (/\b[LEM]P-?1501\b|\bMR-?5[01]\b|\bLNL-?1300\b/i.test(part)) return 1;
   return isHead(part) || isSub(part) ? 2 : 0;
 }
@@ -803,10 +814,10 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
     // MERCURY_ENCLOSURE_BOARDS), and an AMAG closet has no tier of its own: each enclosure then takes the Trove row its
     // doors fill, the calculator's rows by doors, a second Trove past 16. Galaxy C2 and C1 (blind test set 6 job 02):
     // an LNL-X4420 with 7 LNL-1320s and two subpanels of 8 and 4 boards in C1E.TR; 550 Madison's LP1502 with 8 MR52s.
-    if (mine.some((item) => AMAG_BOARD.test(item.partNumber)) || (tier === null && (heads.length > 0 || subs > 0))) {
+    if (mine.some((item) => AMAG_BOARD.test(item.partNumber) || ISTAR_BOARD(item.partNumber)) || (tier === null && (heads.length > 0 || subs > 0))) {
       troves(t, mine);
       for (const item of mine) {
-        if (MERCURY_IO.test(item.partNumber) || AMAG_IO.test(item.partNumber) || AMAG_OUTPUT.test(item.partNumber)) t.add("ac.board.io", 1, item.tag);
+        if (MERCURY_IO.test(item.partNumber) || AMAG_IO.test(item.partNumber) || AMAG_OUTPUT.test(item.partNumber) || ISTAR_IO.test(item.partNumber)) t.add("ac.board.io", 1, item.tag);
         else if (!isHead(item.partNumber) && !isSub(item.partNumber) && !AMAG_MODULE.test(item.partNumber) && !AMAG_ELEV.test(item.partNumber)) t.miss("Access Control", `Controller ${item.partNumber || item.description}`, item.tag, "No EDC calculator gives hours for this controller.");
       }
       continue;

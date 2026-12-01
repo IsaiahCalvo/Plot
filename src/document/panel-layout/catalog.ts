@@ -70,6 +70,13 @@ export interface Board extends Product {
   readonly module?: boolean;
   /** Comes in the enclosure's kit (the iSTAR Ultra SE's GCM and ACMs): drawn and wired, never bought on its own. */
   readonly inKit?: boolean;
+  /**
+   * Hangs in a termination box beside the panel, not on its backplate (the iSTAR I/8 and R/8 in the engineer's door
+   * alarm interface box): it takes no enclosure slot. Its ports are `points` inputs or relays, not door ports.
+   */
+  readonly box?: "input" | "relay";
+  /** A box module's inputs or relays (I/8: 8). */
+  readonly points?: number;
 }
 
 /** A board that splits a supply into outputs: Altronix ACM8 or PD8UL, LifeSafety M8 or D8P. */
@@ -78,6 +85,8 @@ export interface Distribution {
   readonly description: string;
   /** A fire alarm signal can drop its outputs. */
   readonly fai: boolean;
+  /** How many of these boards the supply carries; its outputs split evenly over them (FPO250: two M8s). Absent: one. */
+  readonly boards?: number;
 }
 
 export interface Supply extends Product {
@@ -345,11 +354,16 @@ export const ALTRONIX_BOARD_10A: Supply = {
   board: "AL1012ULXB", voltageSetting: "12 VDC",
   distribution: { model: "PD8UL", description: "Power Distribution Board, 8 Fused Outputs", fai: false },
 };
-/** FlexPower Gen 2 manual P03-040 p. 22-23: 3.2 A in, 20 A at 12 VDC; FAI on the supply (TB2). M8 manual p. 2: 3 A an output. */
+/**
+ * FlexPower Gen 2 manual P03-040 p. 22-23: 3.2 A in, 20 A at 12 VDC; FAI on the supply (TB2). M8 manual p. 2: 8 outputs,
+ * 3 A an output. Two M8 boards on one FPO250, 16 lock outputs: Schneider's Galaxy enclosures buy "FPO150/250-2M82M8P"
+ * and name each lock supply's boards PDB1 and PDB2, both M8 (Package 4, SEC-J04 p. 26; H01 to H08 p. 14 to 21). Each
+ * board prints its own Output 1 to 8 (names.ts outputPlace); past 16 locks the panel takes another FPO250.
+ */
 export const LSP_FPO250: Supply = {
   maker: "LifeSafety Power", description: "Lock Power Supply, 250 W, with M8 Managed Outputs", model: "FPO250-M8", h: 8.25, w: 5.5,
   amps: 20, outputs: 16, outputAmps: 3, outputWord: "Output", inputAmps: 3.2,
-  board: "FPO250", fai: true, distribution: { model: "M8 (2)", description: "Managed Lock Module, 8 Outputs", fai: true },
+  board: "FPO250", fai: true, distribution: { model: "M8", boards: 2, description: "Managed Lock Module, 8 Outputs", fai: true },
 };
 /** FlexPower Gen 2 manual p. 22-23: 2.5 A in, 12 A at 12 VDC. D8 manual p. 2: D8P 2.5 A an output. */
 export const LSP_FPO150: Supply = {
@@ -430,9 +444,15 @@ export const TROVE2_BOARD_SUPPLY: Supply = {
   board: "VR6", voltageSetting: "12 VDC (VR6)",
   distribution: { model: "PDS8", description: "Power Distribution, 8 Fused Outputs", fai: false },
 };
-/** E8M2 sheet P01-819_2 p. 1-3: 36 x 30 x 6.5 in, 8 Mercury slots. */
+/**
+ * E8M2 sheet P01-819_2 p. 1-3: 36 x 30 x 6.5 in, 8 Mercury boards in all. The E8M mounting guide puts the supplies and
+ * distribution at the top, then six 6 x 8 in Mercury slots, then the battery space at the bottom (ds_e8m.pdf, noted in
+ * docs/reference/products/panel-layouts.md); the trailing M2 is LifeSafety's door backplate variant. So six boards go on
+ * the main backplate and two on the door, as Schneider hangs the rest on the door backplate (Galaxy SEC-H03, p. 16).
+ * Eight on the main backplate ran boards G and H over the Low Voltage band and the batteries (blind test 7 job 01, H05).
+ */
 export const LSP_E8M: Enclosure = {
-  maker: "LifeSafety Power", description: "Unified Enclosure with Mercury Backplate", model: "E8M2", h: 36, w: 30, d: 6.5, slots: 8, doorSlots: 0,
+  maker: "LifeSafety Power", description: "Unified Enclosure with Mercury Backplate", model: "E8M2", h: 36, w: 30, d: 6.5, slots: 6, doorSlots: 2,
 };
 export const LENS_CABINET: Enclosure = {
   maker: "EDC", description: "LENS Cabinet (to be confirmed)", model: "LENS", h: 30, w: 24, slots: 4, doorSlots: 0, check: true,
@@ -588,6 +608,22 @@ export const ISTAR_ACM_SE: Board = {
   doors: 8, portWord: "Reader", port: ISTAR_PORT, shared: [], readerMa: 187, selfMa: 500, inKit: true, check: true,
 };
 export const ISTAR_ACM: Board = { ...ISTAR_ACM_SE, description: "iSTAR Ultra Access Control Module, 8 Readers", model: "USTAR-ACM" };
+/**
+ * Door alarms and door monitor points on an iSTAR panel land on Software House I/8 input and R/8 relay modules, on the
+ * ACM's RS-485, in a termination box beside the panel, not on a reader port: the engineer's School 35 set lands each
+ * iLDA's ALARM and BYPASS on two I/8 inputs (I8-1-A, I8-1-B), its SHUNT/SILENCE on an R/8 relay and its power on lock
+ * power, eight door alarms to a box with two I/8s and one R/8 (SE-705 p. 24 "iLDA Terminations, DMA Doors 1-8", the
+ * boards printed "TYCO/SWH I/8 BOARD" and "R/8"; SE-300 p. 12 "ILDA Interface #1, iLDA 1-8"). Eight inputs or eight
+ * relays a module, as their names say; Software House prints no size or terminal names in a public sheet (`check`).
+ */
+export const ISTAR_I8: Board = {
+  maker: swh, description: "I/8 Input Module, 8 Inputs", model: "I/8", h: 5, w: 6, d: 1,
+  doors: 0, points: 8, portWord: "Input", port: [], shared: [], readerMa: 0, check: true, box: "input",
+};
+export const ISTAR_R8: Board = {
+  maker: swh, description: "R/8 Output Module, 8 Relays", model: "R/8", h: 5, w: 6, d: 1,
+  doors: 0, points: 8, portWord: "Relay", port: [], shared: [], readerMa: 0, check: true, box: "relay",
+};
 /** Readers one iSTAR Ultra or Ultra SE controller takes: two ACMs of eight (USTAR016-SE). More readers take another panel. */
 export const ISTAR_READERS = 16;
 const istarKit = (model: string, description: string, acms: number, se: boolean): Enclosure => ({

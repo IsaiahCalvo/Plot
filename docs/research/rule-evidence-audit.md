@@ -2005,3 +2005,22 @@ Checked, no change:
 | Does a kitchen take a count | Job 01 puts 4 cameras among 9 kitchen areas on level 10 (none in most back of house rooms); blind test 6 job 02 puts none in its KITCHEN; 550 Madison puts one in an existing kitchen | No count: the designer places them |
 | The store rule rests on one job | Job 01's company store is the only owner-run store in the sets read | One per 150 sq ft; revisit when a second job shows one |
 | The coffee bar rule rests on one job | Job 01 hangs 2 wide view cameras; the office floors' work cafes take none | 2 at a coffee bar named so; a work cafe or pantry takes none |
+
+### KAL-612 fixes 116 (blind test set 7, round 2: panels and power)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| An FPO250-M8's lock outputs | **Two M8 boards of 8 outputs each, PDB1 and PDB2: lock 9 lands on PDB2 Output 1, never "Output 9"; the Distribution table has one row a board** | Galaxy levels 9 to 11 (Schneider), J04 p26: "F10-PDB1, F10-PDB2" under each FPO250; H01 to H08 each enclosure "FPO150/250-2M82M8PNLXE8M3", two M8 boards. Blind test 7 job 01 printed outputs 1 to 16 on one M8 |
+| An E8M2 with more than six boards | **Six boards on the main backplate, the rest on the door backplate, drawn on the Door view; the band and battery words shrink to fit** | LifeSafety E8M mounting guide as summed up in docs/reference/products/panel-layouts.md (six board spaces over the band and batteries); Galaxy SEC-H03 p16 "Unified Enclosure w/door backplate". Blind test 7 job 01 H05 drew boards G and H over the Low Voltage band and batteries |
+| An iSTAR closet past 16 readers | **A blank-Model ACP in the same closet as an iSTAR panel hangs another kit of the same model, and the doors past 16 move to it, those named to the full one too. The No port fix says so** | Yonkers School 35 SE-300 p12: the MDF hangs two "16 DOOR iSTAR" kits side by side; iSTAR Ultra SE installation guide: 16 readers a kit at most (two ACMs) |
+| An iSTAR door alarm or monitor point | **Lands on I/8 inputs (8 a module) and an R/8 relay (8 a module) in a box beside the kit, not on a reader port: E4's Alarm and Bypass on two inputs, its Shunt on a relay, its power from the lock supply; E1's contact on one input. The modules print in the Door Alarm Interface box and on the typical's terminations** | Yonkers SE-705 p24 "Intelligent Local Door Alarm": ALARM and BYPASS to iSTAR inputs, SHUNT/SILENCE from an iSTAR relay, power from lock power; the same page draws Software House I8 and R8 modules in the iLDA termination box, fed RS-485 from the ACM, with boxes 1 and 2 mounted per SE-300. Blind test 7 job 02 printed "Not landed" for every E4 |
+| iSTAR labor (Nightly) | **Each kit takes the Trove rows by the readers its ACMs run (8 an ACM, the GCM none); each I/8 and R/8 takes the I/O board row** | No EDC calculator prices iSTAR; AMAG takes the same rows (fixes 93). Blind test 7 job 02 listed 8 GCMs and 12 ACMs under No rate |
+
+### Owner's calls (fixes 116)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| E8M2 slots | A web summary of the E8M data sheet says "(8) slots"; Plot's panel-layouts note and Galaxy's drawings show six over the band, with two more on the door backplate | Six on the main backplate, two on the door |
+| iSTAR on the Trove rows | EDC's calculator has rows for Mercury and none for iSTAR; AMAG already rides the Trove rows (fixes 93) | The Trove rows by reader count, the I/O row for each module, until EDC sets iSTAR rates |
+| A UPS in each closet | Yonkers' spec is silent, and SE-300 to SE-302 put the UPS in the electrical contractor's network rack; fixes 111 already chose no UPS, and the existing rack's by-others row is blocked on a merged test | No UPS part added |
+| A NetLink schedule (Galaxy J04) | Schneider prints the PDB names and the NLX network module's notes on J04; Plot prints the Supply and Distribution tables on H01 (now with PDB1 and PDB2) and does not draw the NLX module (fixes 111 owner's call) | Not built: it needs the NLX module first |

@@ -1,5 +1,5 @@
 import type { PanelBuild, PlacedBoard } from "./build.ts";
-import { boardShows, CAP, Ink, PT, W } from "./draw-kit.ts";
+import { boardShows, CAP, Ink, PT, W, widthOf } from "./draw-kit.ts";
 import type { Key } from "./draw-key.ts";
 import { supplyBox } from "./draw-verkada.ts";
 import { boardName } from "./names.ts";
@@ -25,25 +25,36 @@ function boardBox(ink: Ink, key: Key, b: PlacedBoard, name: string, x: number, y
   const w = size.w * s;
   const h = size.h * s;
   ink.rect(x, y, w, h, W.box);
+  // A board drawn small (an enclosure and its door side by side, an E8M2 at about 1/15) takes its words and
+  // balloon down to fit, so the tag no longer runs past the box and the balloon no longer sits on the letter.
+  const narrow = w < 0.75;
+  const partPt = Math.max(4.5, Math.min(PT.part, ...[name, b.product.model].map((t) => (PT.part * (w - 0.08)) / Math.max(0.01, widthOf(t, PT.part)))));
+  const letterPt = LETTER_PT;
+  const ballPt = narrow ? PT.small : PT.body;
   // The position letter in the top corner, the tag and model under its
   // baseline, then the balloon. On a door backplate the boards draw small,
   // and the tag used to run into the letter (slice 11 leftover).
-  const base = y + LETTER_TOP + (LETTER_PT / 72) * CAP;
-  ink.text(x + 0.08, base, b.position, LETTER_PT);
-  const r = (PT.body / 72) * 0.85;
+  const base = y + LETTER_TOP + (letterPt / 72) * CAP;
+  ink.text(x + 0.08, base, b.position, letterPt);
+  const r = (ballPt / 72) * 0.85;
   // A board too short for the letter, two lines and the balloon in a stack (an MP1501 at 2 in tall): the balloon
   // goes to the top right corner, level with the letter, and the words sit at the foot of the box, so the balloon
   // no longer prints over the board's own name (hub, Manchester Phase 3 H01, 2026-11-12).
-  const lead = (PT.part / 72) * 1.2;
+  const lead = (partPt / 72) * 1.2;
   if (base + LETTER_GAP + lead * 2 + r * 2 + 0.09 > y + h) {
     const foot = y + h - 0.07;
-    ink.text(x + w / 2, foot - lead, name, PT.part, { anchor: "middle" });
-    ink.text(x + w / 2, foot, b.product.model, PT.part, { anchor: "middle" });
-    ink.balloon(x + w - r - 0.06, y + r + 0.05, key.of(b.product));
+    ink.text(x + w / 2, foot - lead, name, partPt, { anchor: "middle" });
+    ink.text(x + w / 2, foot, b.product.model, partPt, { anchor: "middle" });
+    ink.balloon(x + w - r - 0.04, y + r + 0.04, key.of(b.product), ballPt);
     return;
   }
-  const under = ink.wordsUnder(x, base + LETTER_GAP, w, [name, b.product.model], PT.part);
-  ink.balloon(x + w / 2, Math.min(Math.max(y + h * 0.66, under + r + 0.05), y + h - r - 0.04), key.of(b.product));
+  const under = ink.wordsUnder(x, base + LETTER_GAP, w, [name, b.product.model], partPt);
+  ink.balloon(x + w / 2, Math.min(Math.max(y + h * 0.66, under + r + 0.05), y + h - r - 0.04), key.of(b.product), ballPt);
+}
+
+/** The largest size up to `max` at which every line fits `room` inches, 4.5 pt at least. */
+function fitPt(lines: readonly string[], room: number, max: number): number {
+  return Math.max(4.5, Math.min(max, ...lines.map((t) => (max * Math.max(0.1, room)) / Math.max(0.01, widthOf(t, max)))));
 }
 
 /** The position letter's size, its caps' gap from the board's top edge, and the clear space under its baseline. */
@@ -140,14 +151,25 @@ function drawOutside(ink: Ink, key: Key, build: PanelBuild, outside: readonly Su
 
 export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone): number {
   const enc = build.enclosure!;
-  const door = build.boards.filter((b) => b.where === "door");
+  // Boards stay above the Low Voltage band and the battery space: two columns of 8 in slots from 1 in down. A main
+  // backplate given more boards than fit there draws the rest on the door view (blind test 7 job 01, H05: boards G and H
+  // of an E8M2 ran over the band and the batteries). A narrow box stacks its boards in one column and shrinks them instead.
+  const fitRows = Math.max(1, Math.floor((enc.h - 1 - BATTERY_IN - 1.6 - 1 + SLOT.gap) / (SLOT.h + SLOT.gap)));
+  const mainAll = build.boards.filter((b) => b.where === "main");
+  const fit = enc.w >= 20 ? fitRows * 2 : mainAll.length;
+  const main = mainAll.slice(0, fit);
+  const door = [...build.boards.filter((b) => b.where === "door"), ...mainAll.slice(fit)];
   const views = door.length > 0 ? 2 : 1;
   const gap = 1;
   // Supplies in their own boxes sit 4 in from the enclosure: in a row beside
   // it, in a column beside it, or in a row under it. Plot keeps whichever
   // draws largest, so a width-bound row no longer leaves a band at the bottom.
   const outside = build.supplies.filter((one) => one.outside);
-  const lay = supplyLayout(enc, views, gap, outside.map((one) => one.product), zone);
+  // A door alarm interface box under the views (drawInterfaceBox) takes its share of the height first.
+  const boxRows = Math.ceil(build.boards.filter((b) => b.where === "box").length / 3);
+  const boxH = boxRows > 0 ? boxRows * (BOX_BOARD.h + 0.75) + 0.75 : 0;
+  const viewZone = boxH > 0 ? { ...zone, h: (zone.h - 0.7) * (enc.h / (enc.h + boxH)) } : zone;
+  const lay = supplyLayout(enc, views, gap, outside.map((one) => one.product), viewZone);
   const s = lay.s;
   const total = enc.w * s * views + gap * (views - 1) + (lay.kind === "under" ? 0 : lay.sideW * s);
   let x = zone.x + (zone.w - total) / 2;
@@ -185,7 +207,8 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
   for (const supply of shared ? [inside[1]!] : inside) {
     const h = Math.min(supply.product.h, 7);
     ink.rect(inX(left), inY(sy), colW * s, h * s, W.box);
-    ink.boxWords(inX(left), inY(sy), colW * s, h * s * 0.6, [...(shared ? [inside[0]!.tag] : []), supply.tag, supply.product.model], PT.part);
+    const words = [...(shared ? [inside[0]!.tag] : []), supply.tag, supply.product.model];
+    ink.boxWords(inX(left), inY(sy), colW * s, h * s * 0.6, words, fitPt(words, colW * s - 0.08, PT.part));
     ink.balloon(inX(left + colW / 2), inY(sy + h * 0.75), key.of(supply.product));
     sy += h + 0.75;
   }
@@ -207,7 +230,7 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
   // A box with room for one column of boards (the Trove1 kit) stacks them down to the Low Voltage band.
   const across = enc.w - 0.5 - TROUGH - 0.5 - bx;
   const oneColumn = across < SLOT.w * 2 + SLOT.gap ? { w: across, h: bottom - 1.6 - 0.5 - 1 } : undefined;
-  slots(ink, key, build, build.boards.filter((b) => b.where === "main"), inX(bx), inY(1), s, oneColumn);
+  slots(ink, key, build, main, inX(bx), inY(1), s, oneColumn);
   const tx = enc.w - 0.5 - TROUGH - 0.4 - 1.25;
   const th = bottom - 3;
   if (tx > bx + SLOT.w * 2 + SLOT.gap && build.family !== "lens") {
@@ -217,14 +240,22 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
   }
   // Low Voltage band and the battery reserve.
   ink.rect(inX(0.5), inY(bottom - 1.6), (enc.w - 1) * s, 1.2 * s, W.thin);
-  ink.text(inX(enc.w / 2), inY(bottom - 0.8), "Low Voltage", PT.head, { anchor: "middle" });
+  // Drawn small (beside a door view), the band's words shrink to sit inside it.
+  const bandRoom = (1.2 * s * 72) / CAP;
+  const bandPt = bandRoom / 1.15 >= PT.head ? PT.head : Math.max(4.5, bandRoom / 1.7);
+  const bandY = bandPt >= PT.head ? inY(bottom - 0.8) : inY(bottom - 1.0) + ((bandPt / 72) * CAP) / 2;
+  ink.text(inX(enc.w / 2), bandY, "Low Voltage", bandPt, { anchor: "middle" });
   const insideCount = build.supplies.filter((one) => !one.outside).length;
   if (insideCount > 0 || build.family === "lens") {
     const bz = { x: inX(1), y: inY(bottom), w: (enc.w - 2) * s, h: BATTERY_IN * s };
     ink.hatch(bz.x, bz.y, bz.w, bz.h);
     ink.rect(bz.x, bz.y, bz.w, bz.h, W.thin);
-    ink.rect(bz.x + bz.w / 2 - 1.45, bz.y + bz.h / 2 - 0.2, 2.9, 0.34, 0, { fill: "#ffffff" });
-    ink.text(bz.x + bz.w / 2, bz.y + bz.h / 2 + 0.06, "Space Reserve for Batteries", PT.head, { anchor: "middle" });
+    // The words clear the enclosure's balloon at the left end of the band.
+    const label = "Space Reserve for Batteries";
+    const batPt = fitPt([label], bz.w - 0.9, PT.head);
+    const labelW = widthOf(label, batPt) + 0.2;
+    ink.rect(bz.x + bz.w / 2 - labelW / 2, bz.y + bz.h / 2 - (batPt / 72) * 0.85, labelW, (batPt / 72) * 1.45, 0, { fill: "#ffffff" });
+    ink.text(bz.x + bz.w / 2, bz.y + bz.h / 2 + (batPt / 72) * 0.3, label, batPt, { anchor: "middle" });
     // The 4 in dimension outside the enclosure's edge: inside it, "4.00" ran across the frame line.
     const dimX = inX(enc.w) + 0.12;
     ink.line(dimX, bz.y, dimX, bz.y + bz.h, W.thin);
@@ -237,5 +268,34 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
   // His battery pick (plot panel set --batteries) is the count in the panel's own box.
   const kitBatteries = build.batteryHand ? build.batteryHand.own : build.supplies.every((one) => one.inKit) ? build.batteries.length : build.family === "brivo" ? 1 : build.family === "istar" && build.supplies.some((one) => one.inKit) ? 2 : 0;
   if (insideCount > 0 && build.batteries.length > 0 && (!build.batteryHand || build.batteryHand.own > 0)) key.of(build.batteries[0]!, ` (${kitBatteries || insideCount * 2})`);
-  return drawOutside(ink, key, build, outside, lay, { x, y, w: enc.w * s, h: enc.h * s }, zone);
+  const under = drawOutside(ink, key, build, outside, lay, { x, y, w: enc.w * s, h: enc.h * s }, zone);
+  const boxed = build.boards.filter((b) => b.where === "box");
+  return boxed.length > 0 ? drawInterfaceBox(ink, key, build, boxed, under, s, zone) : under;
+}
+
+/** A box module drawn 6 x 6 in, a little taller than its 6 x 5 (catalog.ts ISTAR_I8, `check`), so its letter, tag and model stack. */
+const BOX_BOARD = { w: 6, h: 6 };
+
+/**
+ * The termination box beside an iSTAR panel that holds its I/8 and R/8 modules, three across, under the enclosure, as
+ * the engineer's School 35 set hangs an "ILDA Interface" box beside each Ultra SE (SE-300 p. 12, SE-705 p. 24).
+ * Returns the y under it.
+ */
+function drawInterfaceBox(ink: Ink, key: Key, build: PanelBuild, boxed: readonly PlacedBoard[], top: number, s: number, zone: Zone): number {
+  const cols = Math.min(3, boxed.length);
+  const rows = Math.ceil(boxed.length / cols);
+  const gap = 0.75;
+  const w = (cols * (BOX_BOARD.w + gap) + gap) * s;
+  const h = (rows * (BOX_BOARD.h + gap) + gap) * s;
+  const x = zone.x + (zone.w - w) / 2;
+  const y = top + 0.3;
+  ink.text(x + w / 2, y - 0.08, "Door Alarm Interface", PT.head, { anchor: "middle", italic: true });
+  ink.rect(x, y, w, h, W.frame);
+  boxed.forEach((b, i) => {
+    const bx = x + (gap + (i % cols) * (BOX_BOARD.w + gap)) * s;
+    const by = y + (gap + Math.floor(i / cols) * (BOX_BOARD.h + gap)) * s;
+    boardBox(ink, key, b, boardName(build, b), bx, by, s, BOX_BOARD);
+    ink.hit(bx, by, BOX_BOARD.w * s, BOX_BOARD.h * s, `device:${build.panel.device.id}`, `Board ${b.position} on ${build.panel.tag}`, boardShows(build, b));
+  });
+  return y + h + 0.4;
 }

@@ -2,7 +2,7 @@ import { gatewaySupplyRows, hubSupplyRows, mAText, ownLockSupply, powerBudget, t
 import { HUB_CLOSET_AMPS, HUB_CLOSET_PART, hubClosetSupplies } from "./gateway-supply.ts";
 import { portText, type Landing, type PanelBuild } from "./build.ts";
 import type { Table } from "./draw-kit.ts";
-import { distributionName } from "./names.ts";
+import { outputWords } from "./names.ts";
 import { hasGateway } from "./wireless.ts";
 import { namesListed } from "./hub-groups.ts";
 
@@ -24,8 +24,7 @@ function typicalText(landing: Landing, sheetOf: SheetOf): string {
 export function lockText(landing: Landing): string {
   if (landing.lockOutput) {
     const { supply, output } = landing.lockOutput;
-    const on = supply.product.distribution ? distributionName(supply.tag) : supply.tag;
-    return `${on} ${supply.product.outputWord} ${output}`;
+    return outputWords(supply, output);
   }
   if (!landing.board) return "";
   const spec = landing.door.wiring;
@@ -73,8 +72,7 @@ function intercomRows(build: PanelBuild, sheetOf: SheetOf): string[][] {
     const relay = spec?.cables.flatMap((c) => c.conductors.flatMap((k) => k.to.map((t) => t.terminal))).find((name) => /^Relay \d/.test(name))?.replace(/ (NO|NC|COM)$/, "");
     const cables = spec ? [...new Set(spec.cables.filter((c) => /lock power|power supply|panel|board|controller/i.test(c.home ?? "")).map((c) => c.code))].join(", ") : "";
     const typical = door.typical ? `${door.typical.family}${door.typical.number}${sheetOf(door.typical.id) ? ` (${sheetOf(door.typical.id)})` : ""}` : "None";
-    const on = supply.product.distribution ? distributionName(supply.tag) : supply.tag;
-    return ["", `Intercom ${door.lead.name}`, door.name, relay ?? "", typical, cables, `${on} ${supply.product.outputWord} ${output}`];
+    return ["", `Intercom ${door.lead.name}`, door.name, relay ?? "", typical, cables, outputWords(supply, output)];
   });
 }
 

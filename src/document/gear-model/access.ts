@@ -1,7 +1,7 @@
 import { portText, type PanelBuild, type PlacedSupply } from "../panel-layout/build.ts";
 import { ALTRONIX_LOCK_24, type Board, type Enclosure, type Supply } from "../panel-layout/catalog.ts";
 import { HUB_CLOSET_BATTERY, HUB_CLOSET_OUTPUTS, HUB_CLOSET_PART } from "../panel-layout/gateway-supply.ts";
-import { verkadaBoxTag } from "../panel-layout/names.ts";
+import { outputWords, verkadaBoxTag } from "../panel-layout/names.ts";
 import type { GearKind, Equipment } from "../wall-fields/catalog.ts";
 
 /**
@@ -77,7 +77,7 @@ export function accessBoxes(build: PanelBuild, virtual: boolean): AccessBox[] {
     out.push({ equipment: enclosureEquipment(build.enclosure, inside, build.landings.length), tag, ...(deviceId ? { deviceId } : {}), lands, panelTag });
   }
   for (const s of build.supplies.filter((x) => supplyOnWall(build, x))) {
-    const lands = build.landings.filter((l) => l.lockOutput?.supply === s).map((l) => ({ ...doorAt(l), at: `${s.product.outputWord} ${l.lockOutput!.output}` }));
+    const lands = build.landings.filter((l) => l.lockOutput?.supply === s).map((l) => ({ ...doorAt(l), at: (s.product.distribution?.boards ?? 1) > 1 ? outputWords(s, l.lockOutput!.output).slice(s.tag.length + 1) : `${s.product.outputWord} ${l.lockOutput!.output}` }));
     out.push({ equipment: supplyEquipment(s.product, s.role), tag: s.enclosureTag ?? s.tag, lands, panelTag });
   }
   return out;

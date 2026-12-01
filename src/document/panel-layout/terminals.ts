@@ -9,6 +9,8 @@ import { readerSwapOnly } from "../door-takeover.ts";
 import { ownLockSupply } from "./budget.ts";
 import { hubChainsPower } from "./wireless.ts";
 import { HUB_CLOSET_PART } from "./gateway-supply.ts";
+import { outputPlace } from "./names.ts";
+import { pointRole } from "./istar-points.ts";
 
 /**
  * The panel end of each home-run conductor, as the board or supply prints
@@ -150,7 +152,9 @@ function lockOutputTerminal(spec: TypicalSpec, door: Landing["door"], { supply, 
     const failSafe = doorLockFail(door.typical ? partsWithRowWords(door.typical) : spec.parts, spec.cables, door.typical?.operation.fireAlarm || fireAlarmWords(spec), typed) === "Fail Safe";
     return `${supply.tag} ${supply.product.outputWord} ${output} ${plus ? (failSafe ? "NC" : "NO") : "COM"}`;
   }
-  return `${supply.tag} ${supply.product.outputWord} ${output} ${plus ? "+" : "−"}`;
+  // A supply with two distribution boards (FPO250, two M8s) prints the board and its own output: "LPS1-1-01-PDB2 Output 1 +".
+  const at = (supply.product.distribution?.boards ?? 1) > 1 ? outputPlace(supply, output) : { on: supply.tag, output };
+  return `${at.on} ${supply.product.outputWord} ${at.output} ${plus ? "+" : "−"}`;
 }
 
 /**
@@ -172,11 +176,28 @@ export function intercomSupplyTerminals(spec: TypicalSpec, door: Landing["door"]
   return words.length === cable.conductors.filter((k) => !k.spare).length ? words.join(", ") : "";
 }
 
+/**
+ * A door alarm on an iSTAR panel (istar-points.ts): ALARM and BYPASS on their I/8 inputs, SHUNT/SILENCE on its R/8
+ * relay, power on lock power, as the engineer's School 35 set lands each iLDA (SE-705 p. 24). An input's two wires take
+ * its two screws, as on the Mercury inputs; the relay's pair lands on NO and C.
+ */
+function istarPointTerminal(spec: TypicalSpec, landing: Landing, k: Conductor): string | null {
+  const role = pointRole(spec, k);
+  if (!role) return null;
+  if (role.kind === "power") return `${landing.alarmPower ?? "DPS1"} ${role.second ? "−" : "+"} 12 VDC`;
+  const point = landing.points?.find((one) => one.name === role.name);
+  if (!point) return null;
+  const tag = point.board.product.model;
+  if (role.kind === "relay") return `${tag} (${point.board.position}) Relay ${point.port} ${role.second ? "C" : "NO"}`;
+  return `${tag} (${point.board.position}) Input ${point.port} ${role.second ? "(2nd)" : "(1st)"}`;
+}
+
 export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableSpec, k: Conductor): string | null {
   if (k.spare) return null;
   const board = landing.board;
   const port = portText(landing);
   if (isLockCable(spec, cable) && landing.lockOutput) return lockOutputTerminal(spec, landing.door, landing.lockOutput, k);
+  if (landing.points) return istarPointTerminal(spec, landing, k);
   // A door monitor point (E1) on an MR16IN input: each input is a pair of screws with no polarity, so
   // each wire prints its own screw, as the Mercury board inputs do ("Input 3 (1st)", "Input 3 (2nd)").
   // On a Verkada controller's AUX input: the signal on IN, the return on the GND beside it (hub job 138 gap 1).

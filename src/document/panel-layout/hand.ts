@@ -1,4 +1,4 @@
-import { ISTAR_ACM, ISTAR_ACM_SE } from "./catalog.ts";
+import { ISTAR_ACM, ISTAR_ACM_SE, ISTAR_I8, ISTAR_R8 } from "./catalog.ts";
 import { overridesOf, type OverrideHost } from "../overrides.ts";
 import {
   ALTRONIX_AL175, ALTRONIX_BOARD, ALTRONIX_BOARD_10A, AMAG_2DBC, AMAG_AC244, AMAG_DBU, AMAG_OC48, LENEL_1100, LENEL_1200, LENEL_1300, LENEL_1320, LENEL_X2220, LENEL_X3300, LENEL_X4420, MERCURY_MR16OUT, ALTRONIX_LOCK, ALTRONIX_LOCK_24, AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_CAB5, BRIVO_DOOR_BOARD, BRIVO_MAIN, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52,
@@ -165,7 +165,7 @@ export function boardChoices(family: PanelFamily): readonly Board[] {
   if (family === "ipro") return [IPRO_LP1502, IPRO_MP1502, IPRO_LP1501, IPRO_MP1501, IPRO_MR52, IPRO_MR16IN];
   if (family === "amag") return [AMAG_4DBC, AMAG_8DBC, AMAG_2DBC, AMAG_4DC, AMAG_8DC, AMAG_AC84, AMAG_AC244, AMAG_OC48, AMAG_DBU];
   if (family === "brivo") return [BRIVO_MAIN, BRIVO_DOOR_BOARD];
-  if (family === "istar") return [ISTAR_ACM_SE, ISTAR_ACM];
+  if (family === "istar") return [ISTAR_ACM_SE, ISTAR_ACM, ISTAR_I8, ISTAR_R8];
   return [];
 }
 

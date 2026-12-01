@@ -1,5 +1,5 @@
 import { floorsApart } from "../floor-label.ts";
-import { isWork } from "../device-status.ts";
+import { isExisting, isWork } from "../device-status.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import { deviceField, findBlock, type Device, type Stencil } from "../device.ts";
 import { doorHardware, doorNameBook, doorPointName, doorRoleOf, hardwareOfDoors, isDoorScheduleRow } from "../door-schedule.ts";
@@ -69,6 +69,8 @@ export interface JobPanel {
   readonly monitorCast?: true;
   /** Its Mercury boards go by their LenelS2 part numbers (LNL-X3300, LNL-1320): its Model or the job names Lenel (lenelPanel). */
   readonly lenel?: true;
+  /** A blank-Model ACP that hangs another iSTAR kit beside this tag's in the same closet (withIstarPeers). */
+  readonly istarPeer?: string;
 }
 
 /** The family Plot picks for a panel with a blank Model: its doors', with Mercury read as MonitorCast on a MonitorCast job. */
@@ -159,6 +161,24 @@ export function jobPanels(host: PanelHost): JobPanel[] {
     if (!follows) return { ...panel, controller };
     const { monitorCast: _cast, lenel: _lenel, ...own } = panel;
     return { ...own, family: head.family ?? panel.family, ...(head.monitorCast && !head.family ? { monitorCast: true as const } : {}), ...(head.lenel ? { lenel: true as const } : {}), controller };
+  });
+}
+
+/**
+ * A blank-Model ACP in the same closet as an iSTAR panel is another iSTAR kit, with its own GCM: each Ultra SE kit
+ * carries 16 readers (catalog.ts ISTAR_READERS), and the engineer's set hangs two "16 DOOR iSTAR ULTRA SE" kits, each
+ * with its own lock supply, side by side in IDF-1 (Yonkers Community School 35, SE-300 p. 12). It takes the doors past
+ * the first kit's 16, as a blank ACP takes a Mercury enclosure's (assignDoors). iSTAR has no subpanels on RS-485, so the
+ * kit runs on its own controller; its Model follows the closet's iSTAR panel (Ultra, Ultra SE or G2).
+ */
+export function withIstarPeers(panels: readonly JobPanel[], closetOf: (device: Device) => string | null): JobPanel[] {
+  const group = (panel: JobPanel) => closetOf(panel.device) ?? (panel.room.trim().toLowerCase() || panel.device.id);
+  return panels.map((panel) => {
+    if (panel.family || panel.controller || isExisting(panel.device)) return panel;
+    const head = panels.find((other) => other !== panel && other.family === "istar" && isWork(other.device) === isWork(panel.device) && group(other) === group(panel));
+    if (!head) return panel;
+    const { monitorCast: _cast, lenel: _lenel, ...own } = panel;
+    return { ...own, family: "istar", model: head.model, istarPeer: head.tag };
   });
 }
 
@@ -349,8 +369,10 @@ export function namedPanel(text: string, door: Device, panels: readonly JobPanel
  */
 export interface BoardRoom {
   readonly isBoard: (panel: JobPanel) => boolean;
-  readonly weight: (door: JobDoor) => number;
+  readonly weight: (door: JobDoor, panel?: JobPanel) => number;
   readonly doors: number;
+  /** What one panel of this family holds, when it is not `doors` (an iSTAR kit: 16 readers). */
+  readonly doorsOn?: (panel: JobPanel) => number;
 }
 
 export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel[], buildingOf: (device: Device) => string = () => "", splits: SplitManTrap[] = [], closetOf: (device: Device) => string | null = () => null, locksOf: (gateway: JobDoor) => number = () => 0, boardRoom: BoardRoom | null = null): Map<string, JobPanel> {
@@ -363,7 +385,7 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
   const wiredOn = new Set<JobPanel>();
   const take = (panel: JobPanel, door?: JobDoor) => {
     used.set(panel, (used.get(panel) ?? 0) + 1);
-    if (door && boardRoom) filled.set(panel, (filled.get(panel) ?? 0) + boardRoom.weight(door));
+    if (door && boardRoom) filled.set(panel, (filled.get(panel) ?? 0) + boardRoom.weight(door, panel));
     if (door?.gateway) gatewaysOn.set(panel, [...(gatewaysOn.get(panel) ?? []), door]);
     else if (door) wiredOn.add(panel);
   };
@@ -373,7 +395,7 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
     return landed ?? namedPanel(door.panelText, door.lead, panels, buildingOf);
   };
   /** A Mercury enclosure with no room left for this door (blind test 6 job 02 gap 6: one Trove took nine boards). */
-  const boardFull = (panel: JobPanel, door: JobDoor): boolean => !!boardRoom && boardRoom.isBoard(panel) && (filled.get(panel) ?? 0) + boardRoom.weight(door) > boardRoom.doors + 1e-9;
+  const boardFull = (panel: JobPanel, door: JobDoor): boolean => !!boardRoom && boardRoom.isBoard(panel) && (filled.get(panel) ?? 0) + boardRoom.weight(door, panel) > (boardRoom.doorsOn?.(panel) ?? boardRoom.doors) + 1e-9;
   // A subpanel enclosure in its controller's own closet: the controller's enclosure fills first, then its subpanels
   // take the doors past its eight boards (blind test 6 job 02 bug 3 and job 03 bug 3: a new ACP beside the full one took
   // the doors nearest it, so the lead kept 6 of 17, and doors named to the full one never moved).
@@ -387,13 +409,19 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
     access
       .filter((item) => sameCloset(item, head) && boardRoom!.isBoard(item) && !boardFull(item, door) && free(item))
       .sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }))[0];
+  // A door named to a full iSTAR kit goes to the kit Plot hangs on a blank ACP beside it (withIstarPeers), in tag order:
+  // a door added while the closet had one ACP carries that ACP in its Panel field (School 35 SE-300 p12: two 16 door kits side by side in the MDF).
+  const istarPeerOf = (door: JobDoor, full: JobPanel): JobPanel | undefined =>
+    full.family !== "istar" ? undefined : access
+      .filter((item) => item.istarPeer === full.tag && !boardFull(item, door) && free(item))
+      .sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }))[0];
   // Doors he landed or named take their ports first. One named to a full enclosure whose controller runs a subpanel
   // enclosure in the same closet goes on that subpanel: it still runs on the controller its Panel field names.
   const rerouted = new Map<string, JobPanel>();
   for (const door of doors) {
     const fixed = fixedOf(door);
     if (!fixed || isIntercomDoor(door)) continue;
-    const sub = boardRoom && !door.landedOnId && boardRoom.isBoard(fixed) && boardFull(fixed, door) ? subOf(door, fixed) : undefined;
+    const sub = boardRoom && !door.landedOnId && boardRoom.isBoard(fixed) && boardFull(fixed, door) ? subOf(door, fixed) ?? istarPeerOf(door, fixed) : undefined;
     if (sub) rerouted.set(door.id, sub);
     take(sub ?? fixed, door);
   }
@@ -494,7 +522,7 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
     const named = door.panelText.toLowerCase();
     let panel = rerouted.get(door.id) ?? fixedOf(door);
     const ownDoor = door.exitOf ? out.get(door.exitOf) : undefined;
-    if (!panel && !named && ownDoor && free(ownDoor)) {
+    if (!panel && !named && ownDoor && free(ownDoor) && !(ownDoor.family === "istar" && boardFull(ownDoor, door))) {
       take(ownDoor, door);
       out.set(door.id, ownDoor);
       continue;
@@ -503,10 +531,14 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
     if (!panel && !named && exit && !isIntercomDoor(door)) {
       const near = natural(door);
       if (near && !(!isWork(door.lead) && isWork(near.device))) {
-        const spot = roomy(door, near, 2) ?? (free(near) ? near : roomy(door, near, 1) ?? near);
+        const first = roomy(door, near, 2) ?? (free(near) ? near : roomy(door, near, 1) ?? near);
+        // A full iSTAR kit sends the door and its exit reader together to the next kit in the closet (withIstarPeers).
+        // Room for both: the lead and its exit reader, two readers.
+        const roomFor2 = (panel: JobPanel) => (filled.get(panel) ?? 0) + boardRoom!.weight(door, panel) + boardRoom!.weight(exit, panel) <= (boardRoom!.doorsOn?.(panel) ?? boardRoom!.doors) + 1e-9;
+        const spot = first.family === "istar" && boardRoom && !roomFor2(first) ? access.filter((item) => item !== first && item.family === "istar" && groupOf(item) === groupOf(first) && isWork(item.device) === isWork(first.device) && roomFor2(item)).sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }))[0] ?? closetPeer(door, first) ?? first : first;
         take(spot, door);
         out.set(door.id, spot);
-        if (free(spot)) {
+        if (free(spot) && !(spot.family === "istar" && boardFull(spot, exit))) {
           take(spot, exit);
           out.set(exit.id, spot);
         }

@@ -163,12 +163,13 @@ export const DISTRIBUTION_HEAD = ["Location", "Enclosure Name", "Power Distribut
 
 export function distributionRows(builds: readonly PanelBuild[], detail: DetailOf): string[][] {
   return builds.flatMap((b) =>
-    b.supplies.filter((s) => s.product.distribution).map((s) => {
+    // One row a board: an FPO250's two M8s are PDB1 and PDB2, as Schneider's Galaxy J04 lists them (p. 26).
+    b.supplies.filter((s) => s.product.distribution).flatMap((s) => Array.from({ length: Math.max(1, s.product.distribution!.boards ?? 1) }, (_, i) => {
       const d = s.product.distribution!;
       const enclosure = enclosureOf(b, s);
       const settings = d.model === "ACM8" ? acmSwitches(b, s) : /^M8/.test(d.model) ? "Zones set in NetLink: FAI on each lock zone" : "N/A";
-      return [where(b), enclosure, distributionName(s.tag), `${s.product.maker} ${d.model}`, detail(b, []), s.tag, d.fai && !b.noFireTie ? "Yes" : "No", settings, ""];
-    }),
+      return [where(b), enclosure, distributionName(s.tag, i + 1), `${s.product.maker} ${d.model}`, detail(b, []), s.tag, d.fai && !b.noFireTie ? "Yes" : "No", settings, ""];
+    })),
   );
 }
 

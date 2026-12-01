@@ -10,12 +10,13 @@ import { setDoorLandingCloset } from "../closet-homes.ts";
 import { tiesFireAlarm } from "../fire-alarm-tie.ts";
 import { manTrapPartners } from "../set-schedules/man-trap.ts";
 import { panelModelHint } from "./model-hint.ts";
+import { outputWords } from "./names.ts";
 import { buildPanel, familyOfDoors, isMonitorDoor, MR16IN_INPUTS, portText, type PanelBuild } from "./build.ts";
-import { AMAG_ELEV, AMAG_ELEV_CABS, AMAG_OC48, FAMILY_WORDS as FAMILY_WORDS_OF, MERCURY_ENCLOSURE_BOARDS } from "./catalog.ts";
+import { AMAG_ELEV, AMAG_ELEV_CABS, AMAG_OC48, FAMILY_WORDS as FAMILY_WORDS_OF, ISTAR_READERS, MERCURY_ENCLOSURE_BOARDS } from "./catalog.ts";
 import { elevatorClosetPanel, elevatorFloorPart } from "./elevator-boxes.ts";
 import { shareHubClosetSupply, withGatewaySupplies, withHubClosetSupply } from "./gateway-supply.ts";
 import { checkPanel, type PanelFinding } from "./check.ts";
-import { assignDoors, type BoardRoom, jobDoors, jobPanels, pickedFamily, sheetBuildingOf, type JobDoor, type JobPanel, type PanelHost, type SplitManTrap } from "./doors.ts";
+import { assignDoors, type BoardRoom, jobDoors, jobPanels, pickedFamily, withIstarPeers, sheetBuildingOf, type JobDoor, type JobPanel, type PanelHost, type SplitManTrap } from "./doors.ts";
 import { gatewayForLine, gatewayModel, gatewayProductOf, hasGateway, isStandaloneLock, isWirelessDoor, jobGateways, lockLineOf, MERCURY_GATEWAYS, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
 import { boardByModel, handFor, panelAddedKey, panelHands } from "./hand.ts";
 import type { Board } from "./catalog.ts";
@@ -162,7 +163,8 @@ export function panelJob(watched: PanelHost): PanelJob {
   if (cache && cache.key.every((item, index) => item === key[index])) return cache.job;
   // A panel or door marked Remove or Future (a later phase) comes off the head end: no port, no power (device-status.ts).
   // An existing door stays on its panel: the supply still feeds it (ruling 2026-10-07).
-  const panels = jobPanels(host).filter((panel) => !isOffJob(panel.device));
+  // A blank-Model ACP beside an iSTAR panel is another iSTAR kit (doors.ts withIstarPeers).
+  const panels = withIstarPeers(jobPanels(host).filter((panel) => !isOffJob(panel.device)), (device) => homeClosetOf(host as never, device)?.closet.id ?? null);
   // A door with no Typical and nothing on it (no reader, contact, button or lock) has no hardware yet: no port, no
   // power and no license until it has one; Issue names it (blind test 01: three fire doors placed as a bare D took
   // ports, load and licenses, 9 doors for 6 real). A door with a contact beside it is a monitored door and keeps its port.
@@ -183,13 +185,16 @@ export function panelJob(watched: PanelHost): PanelJob {
   for (const gateway of paired.values()) served.set(gateway.id, (served.get(gateway.id) ?? 0) + 1);
   // A Mercury enclosure holds eight reader boards; past that, doors fill the next enclosure in the closet (catalog.ts).
   const doorsFamily = ported.length > 0 ? familyOfDoors(ported) : null;
+  // An iSTAR kit carries 16 readers (USTAR016-SE); past that, doors take the next kit in the closet (withIstarPeers).
+  // Its door alarms and monitor points land on I/8 and R/8 modules, not on reader ports.
   const boardRoom: BoardRoom = {
     isBoard: (panel) => {
       const family = panel.family ?? (doorsFamily ? pickedFamily(panel, doorsFamily) : null);
-      return family === "mercury" || family === "ipro";
+      return family === "mercury" || family === "ipro" || family === "istar";
     },
-    weight: (door) => (door.gateway || hasGateway(door.wiring) || isMonitorDoor(door) ? 1 / MR16IN_INPUTS * 2 : 1),
+    weight: (door, panel) => (panel?.family === "istar" ? (isMonitorDoor(door) ? 0 : 1) : door.gateway || hasGateway(door.wiring) || isMonitorDoor(door) ? 1 / MR16IN_INPUTS * 2 : 1),
     doors: MERCURY_ENCLOSURE_BOARDS * 2,
+    doorsOn: (panel) => (panel.family === "istar" ? ISTAR_READERS : MERCURY_ENCLOSURE_BOARDS * 2),
   };
   const landed = assignDoors(ported, panels, buildingOf, splits, (device) => homeClosetOf(host as never, device)?.closet.id ?? null, (gateway) => served.get(gateway.id) ?? 0, boardRoom);
   // His hand changes to each panel (slice 11): ports, supply models, boards hidden or added.
@@ -451,7 +456,7 @@ export function landingWords(job: PanelJob, doorId: string): string | null {
     const landing = build.landings.find((l) => l.door.id === doorId);
     if (!landing) continue;
     if (!landing.board) return `${build.panel.tag}, no port left`;
-    const lock = landing.lockOutput ? `, lock on ${landing.lockOutput.supply.tag} ${landing.lockOutput.supply.product.outputWord} ${landing.lockOutput.output}` : "";
+    const lock = landing.lockOutput ? `, lock on ${(landing.lockOutput.supply.product.distribution?.boards ?? 1) > 1 ? outputWords(landing.lockOutput.supply, landing.lockOutput.output) : `${landing.lockOutput.supply.tag} ${landing.lockOutput.supply.product.outputWord} ${landing.lockOutput.output}`}` : "";
     // A PIM on the AC12's or AC42's Door 1 bus says where it sits on the chain, and when it is past Verkada's four (bughunt 7).
     // Mercury multi-drops eight on its controller's Reader 1 (build.ts mercuryBusBoards).
     const most = build.family === "verkada" ? VERKADA_GATEWAYS : MERCURY_GATEWAYS;

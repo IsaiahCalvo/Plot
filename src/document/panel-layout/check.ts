@@ -260,7 +260,8 @@ function roomElsewhere(build: PanelBuild, others: readonly PanelBuild[]): { tag:
  * M2150-8DBC, which Schneider's 550 Madison hangs alone in an MN-CAB3A (ACP-SC2-01, SEC-G01 p. 22), so it never
  * counts against the cabinet (blind test 6 job 04 bug 3: every AMAG panel failed "needs 2 boards").
  */
-const slotted = (build: PanelBuild): number => build.boards.filter((b) => !b.product.module).length;
+// A termination box module (iSTAR I/8, R/8) hangs beside the panel and takes no slot either.
+const slotted = (build: PanelBuild): number => build.boards.filter((b) => !b.product.module && b.where !== "box").length;
 
 /** Every finding for one panel. `others` is every panel on the job, so a full one can name one with room. */
 export function checkPanel(build: PanelBuild, others: readonly PanelBuild[] = []): PanelFinding[] {
@@ -283,7 +284,10 @@ export function checkPanel(build: PanelBuild, others: readonly PanelBuild[] = []
       ? `${room.tag}${room.here ? " in the same closet" : ""} takes up to ${room.free + room.grows} more doors: ${set}.${hidden}`
       : room
         ? `${room.tag} has ${room.free} free door port${room.free === 1 ? "" : "s"}: ${set}, or use a bigger controller.${hidden}`
-        : `Use a bigger controller, or land ${one ? "that door" : "them"} on another panel.${hidden}`;
+        : build.family === "istar"
+          // One iSTAR kit carries 16 readers; a blank ACP beside it hangs the next kit (doors.ts withIstarPeers).
+          ? `Add an ACP in the same closet and leave its Model blank: Plot hangs another iSTAR kit there and moves the doors past ${ports} to it.${hidden}`
+          : `Use a bigger controller, or land ${one ? "that door" : "them"} on another panel.${hidden}`;
     out.push({ panel: tag, kind: "port", text: `No port: ${lost.length} door${one ? "" : "s"} (${names}) can't land on ${tag}. Its ${model} has ${ports} door port${ports === 1 ? "" : "s"}, and other doors take ${ports === 1 ? "it" : "them"}. ${fix}` });
   }
   const enc = build.enclosure;
