@@ -40,6 +40,10 @@ export const AXIS_N52 = swapDevices(RC_Q2, "N52", "Axis P3245-LVE Outdoor Dome �
 export const AXIS_N53 = swapDevices(RC_Q2, "N53", "Axis P3247-LVE Outdoor Dome – Exterior Wall", { CAM: "P3247-LVE" });
 // The small M3045-V dome on the ceiling, in Columbia's N2, as N7 hangs Verkada's mini dome.
 export const AXIS_N54 = swapDevices(COL_N2, "N54", "Axis M3045-V Mini Dome – Surface Ceiling", { CAM: "M3045-V" });
+// N55: the M3085-V wide view mini dome on the ceiling, in Columbia's N2, as N54 hangs the M3045-V. Schneider's Galaxy
+// camera schedule hangs it on the ceiling, Indoor, on the same detail as its P3245-LV domes (blind test 7 job 01, SEC-N02
+// p.27-28: ten over the servery counters and coffee bar). Its bracket comes in the box (Axis datasheet T10180059).
+export const AXIS_N55 = swapDevices(COL_N2, "N55", "Axis M3085-V Wide View Dome – Surface Ceiling", { CAM: "M3085-V" });
 // P20: the M3057-PLVE fisheye on the ceiling, in Rock Center's R1, as P1 hangs Verkada's fisheye. Its bracket comes in
 // the box (Axis datasheet 470380).
 export const AXIS_P20 = swapDevices(RC_R1, "P20", "Axis M3057-PLVE 360 Fisheye – Surface Ceiling", { CAM: "M3057-PLVE" });
@@ -60,4 +64,4 @@ export const AXIS_O5 = swapDevices(COL_O1, "O5", "Axis P9106-V Elevator Corner C
 });
 
 /** The Axis camera Typicals in Plot's library. */
-export const AXIS_CAMERAS: readonly TypicalSpec[] = [AXIS_N50, AXIS_N51, AXIS_N52, AXIS_N53, AXIS_N54, AXIS_P20, AXIS_Q20, AXIS_O5];
+export const AXIS_CAMERAS: readonly TypicalSpec[] = [AXIS_N50, AXIS_N51, AXIS_N52, AXIS_N53, AXIS_N54, AXIS_N55, AXIS_P20, AXIS_Q20, AXIS_O5];

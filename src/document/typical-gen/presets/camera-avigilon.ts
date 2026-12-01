@@ -43,8 +43,14 @@ export const AVIGILON_P30 = swapDevices(RC_R1, "P30", "Avigilon H5A Fisheye – 
  */
 export const AVIGILON_R46 = swapDevices(RC_R1, "R46", "Avigilon H5A 3-Sensor 15 MP – Surface Ceiling", { CAM: "15.0C-H5A-3MH" });
 export const AVIGILON_R47 = swapDevices(RC_R1, "R47", "Avigilon H5A 4-Sensor 20 MP – Surface Ceiling", { CAM: "20C-H5A-4MH" });
+/**
+ * CM4, the 10 MP dual head, indoors on the ceiling (KAL-612 fixes 122; blind test set 7 job 04 round 3: the corridor hint
+ * offered it with only R41, its exterior wall mount). The H5DH datasheet gives one housing and one direct surface mount for
+ * the 6 MP and 10 MP models, so it hangs as R40 does.
+ */
+export const AVIGILON_R48 = swapDevices(RC_R1, "R48", "Avigilon H5A Dual Head 10 MP – Surface Ceiling", { CAM: "10.0C-H5DH-DO1-IR" });
 /** The ceiling copies of models the library already holds on a wall: their own library ids, beside AVIGILON_CAMERAS. */
-export const AVIGILON_CEILING_MULTISENSORS: readonly TypicalSpec[] = [AVIGILON_R46, AVIGILON_R47];
+export const AVIGILON_CEILING_MULTISENSORS: readonly TypicalSpec[] = [AVIGILON_R46, AVIGILON_R47, AVIGILON_R48];
 
 /** The Avigilon camera Typicals in Plot's library. */
 export const AVIGILON_CAMERAS: readonly TypicalSpec[] = [AVIGILON_N60, AVIGILON_N61, AVIGILON_R40, AVIGILON_R41, AVIGILON_R42, AVIGILON_R43, AVIGILON_R44, AVIGILON_R45, AVIGILON_P30];

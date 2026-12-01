@@ -2063,3 +2063,18 @@ Checked, no change:
 | Which siren | Job 02 names no siren model | DSC SD-15W (12 VDC, 404 mA), DSC's own 15 W siren |
 | Corbus cable | Job 02 SE-705A p25 prints RED BLK YEL GRN; the cable code is not named | D3, Plot's 4-conductor alarm cable |
 | The motion sensor's tamper | Bosch data sheet p3 gives an NC tamper; job 02 SE-705A p25 prints the screws as − + AL ... T T and calls for one zone per sensor | Not wired; one zone per sensor, alarm pair only |
+
+### KAL-612 fixes 122 (blind test set 7, round 3: which camera a coverage hint offers)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| The camera named for an indoor place | **The job's camera that hangs inside: one the job hangs inside, else one a job Typical hangs inside, else one Plot's library hangs on a ceiling. A model the job hangs outside counts last. A garage's Sheet keeps the job's first dome.** | St. Joseph bid set T401 camera legend (interior cameras on the ceiling, exterior at 144 in. AFF on the wall); T101 puts CM5 (9.0C-H5A-3MH) and CM3 at corridor crossings, CM1 domes indoors. Job 03 round 3 gaps 1 and 2, job 04 round 3 |
+| CM4 indoors | **R48: the 10 MP dual head on the ceiling, as R40 hangs the 6 MP** | Avigilon H5DH data sheet: one housing and one direct surface mount for both models |
+| Axis M3085-V | **N55: surface on the ceiling, on Columbia's N2 as N54 hangs the M3045-V; 102° by 55°, 1920 x 1080, PoE Class 2** | Job 01 (Galaxy levels 9 to 11) camera schedule SEC-N01 to N03: ten M3085-V, Indoor, Ceiling, detail N2, over the servery counters and coffee bar. Axis data sheet T10180059 (M32.2) |
+
+### Owner's calls (fixes 122)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A fisheye or a dome at a stair or vestibule | The St. Joseph bid set (pages 16 to 28) hangs 30 CM9 fisheyes: about 11 in vestibules and foyers, about 7 at stairs, the rest in small rooms (nurse, media center), two gyms, a cafeteria and passages. The same pages hang CM1 domes in about 8 vestibules and at many stairs. Schneider's Galaxy floors (job 01, blind test 6 job 03) hang domes at stairs | The dome stays the camera named; a job that hangs a fisheye inside, or holds one on an indoor Typical, also gets `or` with that fisheye at each stair and way in |
+| A fisheye in gyms, cafeterias and open rooms | The bid set hangs a few there; Plot has no room rule for a gym or cafeteria yet | No hint there yet |

@@ -10,6 +10,7 @@ import { drawingNumber, type Sheet } from "../document/sheet.ts";
 import { DORI_PURPOSES, purposeOf, type ViewPurpose } from "../document/view-cone.ts";
 import { namedAreas } from "../document/sheet-named-areas.ts";
 import { uncoveredPlaces, type MustSeePlace } from "../document/camera-must-see.ts";
+import { indoorDome, indoorFisheye } from "../document/camera-indoor-pick.ts";
 import { isCamera } from "../document/set-schedules/camera.ts";
 import { garageSheet, roomKind } from "../document/camera-room-rules.ts";
 import { floorVisitors, type FloorVisitors } from "../document/camera-floor-visitors.ts";
@@ -167,25 +168,32 @@ function boundaryRow(found: PlanBoundary, job: string, sheet: string, perFt: num
 const MUST_SEE_MOST = 25;
 
 /** The stairs, elevator lobbies and ways in on the Sheet that no camera covers, with the dome to put there. Null for none. */
-function mustSeeRow(host: Parameters<typeof cameraSpots>[0], sheet: Sheet, ownSpots: ReturnType<typeof cameraSpots>, words: Parameters<typeof uncoveredPlaces>[3], job: string, visitors: FloorVisitors) {
+function mustSeeRow(host: Parameters<typeof cameraSpots>[0], sheet: Sheet, ownSpots: ReturnType<typeof cameraSpots>, words: Parameters<typeof uncoveredPlaces>[3], job: string, visitors: FloorVisitors, garage = false) {
   // The floor's other Sheets lend their cameras: a lined-up Sheet's at their spot here, the rest by Location (fixes 118).
   const cameras = [...host.devices.filter((device) => isCamera(host as never, device)), ...visitors.cameras];
   const spots = [...ownSpots, ...visitors.spots];
   const places = uncoveredPlaces(sheet, cameras, spots, paperInPerFt(sheet) ? words : [], visitors.floor);
   if (places.length === 0) return null;
   // The job's own dome, else any dome: the library's spare models are outdoor ones (camera-plan.ts LIBRARY).
-  const dome = cameraKinds(host as never, "observe", null).find((one) => !allRound(one) && one.onJob);
-  const camera = dome ? dome.product : "a dome";
+  // Indoors, the dome the job hangs inside, not its outdoor one (camera-indoor-pick.ts, fixes 122); a garage keeps its first.
+  const domes = cameraKinds(host as never, "observe", null).filter((one) => !allRound(one) && one.onJob);
+  const inside = garage ? null : indoorDome(host, domes.map((one) => one.product));
+  const domeName = inside ?? domes[0]?.product;
+  const camera = domeName ?? "a dome";
+  // A job that hangs a fisheye inside is offered it at stairs and ways in: the school bid hangs 30 there and in small rooms (fixes 122).
+  const fisheye = garage ? null : indoorFisheye(host);
+  const fisheyeFits = (place: MustSeePlace) => fisheye !== null && (place.kind === "stair" || place.kind === "entrance");
   const aim = (place: MustSeePlace): string | null => (place.turn ? `plot device aim "${job}" ${place.turn.tag} --deg ${place.turn.deg}` : null);
-  const row = (place: MustSeePlace) => ({ place: place.name, kind: place.kind, at: `${place.at.xIn},${place.at.yIn}`, camera: dome?.product ?? "dome", from: place.from === "area" ? "a room or area you named" : "the plan's words", ...(place.turn ? { faces: `${place.turn.tag}, ${place.turn.ft} ft away, faces away from it`, aim: aim(place)! } : {}) });
+  const row = (place: MustSeePlace) => ({ place: place.name, kind: place.kind, at: `${place.at.xIn},${place.at.yIn}`, camera: domeName ?? "dome", ...(fisheyeFits(place) ? { or: { camera: fisheye! } } : {}), from: place.from === "area" ? "a room or area you named" : "the plan's words", ...(place.turn ? { faces: `${place.turn.tag}, ${place.turn.ft} ft away, faces away from it`, aim: aim(place)! } : {}) });
   const first = places[0]!;
   const none = places.length === 1 ? "1 here has no camera yet" : `${places.length} here have no camera yet`;
   // A camera beside the place whose view misses it: turning it may be all it takes (KAL-612 fixes 100, Galaxy job 03).
   const turned = places.find((place) => place.turn);
+  const fisheyeWords = places.some(fisheyeFits) ? ` A fisheye (${fisheye}) on the ceiling sees a whole stair landing or vestibule: see or under each stair and way in.` : "";
   const turnWords = turned?.turn ? ` ${turned.turn.tag} stands ${turned.turn.ft} ft from ${turned.name} but faces away: if it is that place's camera, turn it with ${aim(turned)}.` : "";
   return {
     places: places.slice(0, MUST_SEE_MOST).map(row),
-    hint: `Each elevator lobby, ramp and way in gets a camera, and often each stair too: ${none}. The first is ${first.name}, at ${first.at.xIn},${first.at.yIn}. Put ${camera} at each with plot device add --at.${turnWords} Corridors, open decks and big rooms take more: measure each with --area. A hint only.`,
+    hint: `Each elevator lobby, ramp and way in gets a camera, and often each stair too: ${none}. The first is ${first.name}, at ${first.at.xIn},${first.at.yIn}. Put ${camera} at each with plot device add --at.${fisheyeWords}${turnWords} Corridors, open decks and big rooms take more: measure each with --area. A hint only.`,
   };
 }
 
@@ -238,7 +246,7 @@ export const CAMERA_COVERAGE_COMMANDS: Command[] = [
           // The cameras on the floor's other Sheets (camera-floor-visitors.ts): a lined-up Sheet's stand here at their spot.
           const sheets = allSheets(doc as never);
           const visitors = floorVisitors(sheets, sheet, host.devices.filter((device) => isCamera(host as never, device)), (other) => cameraSpots(host, other, picked ? () => picked : undefined));
-          const must = outdoor ? null : mustSeeRow(host, sheet, spots, placeWords, job, visitors);
+          const must = outdoor ? null : mustSeeRow(host, sheet, spots, placeWords, job, visitors, garage);
           // Rooms that take a count by their size: corridors, studios, rack rooms, lockers, a garage's decks (camera-room-rules.ts).
           const rooms = outdoor && !garage ? null : roomsRow(host, sheet, spots, placeWords, job, garage, { visitors, corridors });
           return { sheet: number, ...(picked ? { level: purposeOf(picked).label } : {}), cameras: spots.map(row), ...(view ? { model: view } : {}), ...(spots.length ? {} : { note: "No camera here with a lens Plot knows, or the plan has no scale." }), ...offer, ...(must ? { mustSee: must } : {}), ...(rooms ? { rooms } : {}) };
