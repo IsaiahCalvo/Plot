@@ -260,6 +260,8 @@ describe("A51, E4 and the fiber hint's words (item 8)", () => {
 
   it("the fiber backbone hint says N1 is the cable type, not the Typical", () => {
     const text = setWarningText({ kind: "copperBackbone", from: "MDF", to: "IDF 2", code: "A1", feet: 420 } as never);
-    expect(text).toContain("--cables N1 (Cable Type N1, 6 strand fiber, not Typical N1)");
+    expect(text).toContain("Make it fiber (Cable Type N1, 6 strand fiber, not Typical N1): plot riser backbone edit");
+    const owners = setWarningText({ kind: "copperBackbone", from: "MDF", to: "IDF 2", code: "A1", feet: 420, existing: true } as never);
+    expect(owners).toMatch(/\(Cable Type N1, 6 strand fiber, not Typical N1\): plot riser backbone edit .* --cables N1\.$/);
   });
 });
