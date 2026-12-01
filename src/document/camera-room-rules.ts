@@ -3,7 +3,7 @@ import { isWork } from "./device-status.ts";
 import { insideRing, type CameraSpot } from "./camera-area.ts";
 import { mustSeeKind, namesNumber, NEAR_FT, placeWords, roomNumberOf, type FloorCameras } from "./camera-must-see.ts";
 import type { MeasuredCorridor } from "./corridor-walk.ts";
-import { corridorCounts, countedTag } from "./corridor-cameras.ts";
+import { corridorCounts, countedTag, type CorridorCount } from "./corridor-cameras.ts";
 import { notRoomNames } from "./plan-word-notes.ts";
 import type { PlanWord } from "./plan-places.ts";
 import { namedAreas } from "./sheet-named-areas.ts";
@@ -303,6 +303,8 @@ export type RoomShort = {
   readonly others?: number;
   /** The tags of the cameras counted in `now`, a multi-head camera with its heads ("C-2-28 (2 heads)"). */
   readonly counted?: readonly string[];
+  /** A corridor measured off the plan's lines: what corridor-cameras.ts counted, for a dual head's spot (fixes 125). */
+  readonly corridor?: CorridorCount;
 };
 
 const center = (ring: readonly ConePoint[]): ConePoint => ({
@@ -436,7 +438,7 @@ export function roomsShort(sheet: Sheet, cameras: readonly Device[], spots: read
       const now = lines.heads + hereNamed.length + floorNamed.length;
       const takes = roomTakes(kind, lines.size);
       const counted = [...lines.cameras.map(countedTag), ...hereNamed, ...floorNamed];
-      return [{ room: { name, kind, at, from: "lines" as const, size: lines.size, takes, now, ...(counted.length ? { counted } : {}) }, key: null, covered: now >= takes }];
+      return [{ room: { name, kind, at, from: "lines" as const, size: lines.size, takes, now, ...(counted.length ? { counted } : {}), corridor: lines }, key: null, covered: now >= takes }];
     }
     const near = kind === "corridor" ? CORRIDOR_NEAR_FT : NEAR_FT;
     const key = placeWords(name);
