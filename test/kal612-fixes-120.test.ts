@@ -67,3 +67,20 @@ describe("typical wiring says notes were edited only when they were (job 04 bug 
     });
   });
 });
+
+describe("Avigilon 15 MP and 20 MP multisensors on a ceiling (job 04 gap)", () => {
+  it("has R46 and R47, and each draws a cone per head", async () => {
+    await inJob(async (ok) => {
+      const found = await ok("block", "find", "N", "15.0C-H5A-3MH");
+      expect(found.library.map((one: { code: string }) => one.code)).toContain("R46");
+      await ok("block", "add", "N", "--name", "Avigilon 20C-H5A-4MH", "--figure", "camera", "--category", "Cameras", "--prefix", "C", "--typical", "R47");
+      await ok("device", "add", "N", "--block", "Avigilon 20C-H5A-4MH");
+      const view = await ok("device", "view", "N", "C-1-01");
+      expect(view.headsDeg).toHaveLength(4);
+      const shown = JSON.stringify(await ok("typical", "show", "N", "R47"));
+      expect(shown).toContain("20C-H5A-4MH");
+      expect(shown).toContain("Ceiling");
+      expect(shown).not.toContain("WLMT-1001");
+    });
+  }, 60_000);
+});

@@ -35,6 +35,17 @@ export const AVIGILON_R45 = onWall(EDC_R10, "R45", "Avigilon H5A 4-Sensor – Ex
 // CM9: the H5A fisheye on the ceiling, its built-in mounting plate (H5A fisheye datasheet).
 export const AVIGILON_P30 = swapDevices(RC_R1, "P30", "Avigilon H5A Fisheye – Surface Ceiling", { CAM: "8.0C-H5A-FE-DO1" });
 
+/**
+ * CM6 and CM8 indoors, on the ceiling (KAL-612 fixes 120; blind test set 7 job 04 round 2: the library hung the 15 MP
+ * and 20 MP multisensors only on an exterior wall, so the commons, gym and pool ceilings copied R42 and R44 and swapped
+ * the camera by hand). The H5A multisensor datasheet gives one housing and one set of mounts for the 9 to 20 MP models,
+ * so these hang as R42 and R44 do; the lens figures (camera-lens.ts) draw each head's cone.
+ */
+export const AVIGILON_R46 = swapDevices(RC_R1, "R46", "Avigilon H5A 3-Sensor 15 MP – Surface Ceiling", { CAM: "15.0C-H5A-3MH" });
+export const AVIGILON_R47 = swapDevices(RC_R1, "R47", "Avigilon H5A 4-Sensor 20 MP – Surface Ceiling", { CAM: "20C-H5A-4MH" });
+/** The ceiling copies of models the library already holds on a wall: their own library ids, beside AVIGILON_CAMERAS. */
+export const AVIGILON_CEILING_MULTISENSORS: readonly TypicalSpec[] = [AVIGILON_R46, AVIGILON_R47];
+
 /** The Avigilon camera Typicals in Plot's library. */
 export const AVIGILON_CAMERAS: readonly TypicalSpec[] = [AVIGILON_N60, AVIGILON_N61, AVIGILON_R40, AVIGILON_R41, AVIGILON_R42, AVIGILON_R43, AVIGILON_R44, AVIGILON_R45, AVIGILON_P30];
 
