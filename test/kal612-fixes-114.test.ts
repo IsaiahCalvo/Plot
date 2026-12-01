@@ -104,3 +104,27 @@ describe("lined-up plans measure honestly (item 1)", { timeout: 240_000 }, () =>
     expect(feetOf(row)).toBeLessThanOrEqual(85);
   });
 });
+
+describe("intrusion zones land in their own closet (item 2, job 02 bug 5)", { timeout: 240_000 }, () => {
+  it("puts a motion sensor on an expander in the closet its cable runs to, not the first by tag", async () => {
+    await ok("job", "new", "A", "--name", "A");
+    await plan("A", "B01", 1, null);
+    await plan("A", "B02", 2, null);
+    await plan("A", "B03", 3, null);
+    await ok("closet", "add", "A", "--floor", "1", "--name", "MDF");
+    await ok("closet", "add", "A", "--floor", "2", "--name", "IDF 2");
+    await ok("closet", "spot", "A", "MDF", "--sheet", "B01", "--at", "8,8");
+    await ok("closet", "spot", "A", "IDF 2", "--sheet", "B02", "--at", "20,15");
+    // Floor 3 has no closet: its cables run to IDF 2 below it.
+    await ok("closet", "floor-rule", "A", "--floor", "3", "--closet", "IDF 2");
+    await ok("device", "add", "A", "--block", "BP", "--sheet", "B01", "--at", "8.5,8");
+    await ok("device", "add", "A", "--block", "BE", "--sheet", "B01", "--at", "9,8");
+    await ok("device", "add", "A", "--block", "BE", "--sheet", "B02", "--at", "20.5,15");
+    await ok("device", "add", "A", "--block", "MS", "--sheet", "B03", "--at", "19,14", "--at", "18,14");
+    const rows = (await cable("A")).filter((row) => row.From?.startsWith("MS-"));
+    expect(rows.map((row) => row.To)).toEqual(["BE-2-01 Z1", "BE-2-01 Z2"]);
+    // A Panel he types still wins.
+    await ok("device", "set", "A", "MS-3-02", "--panel", "BE-1-01");
+    expect((await cable("A")).find((row) => row.From === "MS-3-02")?.To).toBe("BE-1-01 Z1");
+  });
+});

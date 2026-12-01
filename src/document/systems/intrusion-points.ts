@@ -1,5 +1,6 @@
 import { deviceField, findBlock, type Device } from "../device.ts";
 import { finding, seriesPrefix, typicalCodeOf, typicalOfDevice, type SystemFinding, type SystemHost } from "./host.ts";
+import { deviceHome, type HomeHost } from "../closet-homes.ts";
 
 /**
  * What each Device is in a Verkada wired intrusion alarm (Davion, 2026-11-02),
@@ -9,10 +10,12 @@ import { finding, seriesPrefix, typicalCodeOf, typicalOfDevice, type SystemFindi
  * - BP52 panel: 32 zones, 4 RS-485 ports (install guide pp. 15-16).
  * - BE32 expander: 8 zones, rides RS-485, at most 4 on one chain (datasheet p. 3).
  * - Contacts and motions take a zone; keypads, strobes and expanders take a port.
- * Plot lands a zone on the nearest board of its own panel on the same Sheet
- * with a zone free, an expander before the panel (Types I4 and I6 land on an
- * expander), then any of that panel's boards on the floor, then any of them.
- * A typed Panel ("BE-1-02") picks the board.
+ * Plot lands a zone on a board in the closet the Device's own cable runs to,
+ * as any field Device homes (nearest on its Sheet first), then on the nearest
+ * board of its own panel on the same Sheet with a zone free, an expander
+ * before the panel (Types I4 and I6 land on an expander), then any of that
+ * panel's boards on the floor, then any of them. A typed Panel ("BE-1-02")
+ * picks the board.
  */
 export type IntrusionRole = "bp" | "be" | "kp" | "ms" | "ss" | "dpc" | "wh" | "db" | "wds" | "wms";
 
@@ -191,6 +194,7 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
     return panels.find((p) => p.buildingFloor === device.buildingFloor)?.name ?? panels[0]?.name ?? "";
   };
   const field = all.filter((x) => x.role !== "bp" && x.role !== "be").sort((a, b) => byFloorTag(a.device, b.device));
+  const closetOf = homeClosets(host);
   const busTurn = new Map<string, number>();
   // VLink hubs a wireless sensor pairs with: a WH52, a BP32 panel, a BK22 on PoE (BP32 and BK22 datasheets: 160 sensors each).
   const hubs = all
@@ -234,7 +238,15 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
     const typed = deviceField(device, "panel").trim().toUpperCase();
     const free = (b: Board) => b.used < (b.zones ?? ZONES_ON[b.role]);
     const own = boards.filter((b) => b.panel === panel && free(b));
+    // A board in the closet this Device's cable runs to comes first, as for any field Device (KAL-612 fixes 114):
+    // Community School 35's first floor has no closet and homes to the MDF in the basement, where three expanders hang,
+    // but its motion sensors took zones on the second floor's expanders in IDF 3 by tag order, runs up to 537 ft
+    // (blind test set 7 job 02, risers p9 to p11 put each floor's motion sensors on its own closet's expanders).
+    const home = closetOf(device);
+    const inCloset = home ? boards.filter((b) => free(b) && closetOf(b.device) === home) : [];
     const pick = boards.find((b) => typed && typed.startsWith(b.device.name.toUpperCase()) && free(b))
+      ?? nearest(inCloset, device)
+      ?? inCloset[0]
       ?? nearest(own, device)
       ?? own.find((b) => b.device.buildingFloor === device.buildingFloor)
       ?? own[0];
@@ -246,6 +258,19 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
     out.push({ device, role, zone: pick.first + pick.used - 1, board: pick.device.name, input: `Z${pick.used}`, auto: !typed, panel: pick.panel, from: { device: pick.device, terminal: `Z${pick.used}`, panel: pick.role === "bp" } });
   }
   return out;
+}
+
+/**
+ * The closet each Device's cable runs to (closet-homes.ts), by id; null for every Device when the host carries no
+ * Sheets (a bare test host), so the zones land as before.
+ */
+function homeClosets(host: object): (device: Device) => string | null {
+  if (!("sections" in host) || !Array.isArray((host as { sections?: unknown }).sections)) return () => null;
+  const known = new Map<string, string | null>();
+  return (device) => {
+    if (!known.has(device.id)) known.set(device.id, deviceHome(host as HomeHost, device)?.closet.id ?? null);
+    return known.get(device.id)!;
+  };
 }
 
 /** The Device a bus run comes from: the expander before it on the chain (its RS-485 OUT), else the panel's port. */
