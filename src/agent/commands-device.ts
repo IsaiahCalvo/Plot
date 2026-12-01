@@ -617,7 +617,7 @@ const cameraCode = (text: string): string => (text.trim().split(/\s+/).filter((w
  * Camera Schedule and the BOM bought the old dome). A --model typed in the same command, or later, stands. Hands back the
  * Devices whose Model it cleared, each with the old Model and the new camera.
  */
-function typicalCameraStep(ids: () => readonly string[], cleared: { tag: string; was: string; now: string }[]): Step {
+export function typicalCameraStep(ids: () => readonly string[], cleared: { tag: string; was: string; now: string }[]): Step {
   return (next) =>
     next.devices.flatMap((device) => {
       if (!ids().includes(device.id)) return [];

@@ -88,12 +88,23 @@ export function doorPartRole(part: Pick<TypicalPart, "description" | "partNumber
  * door keeps its lock, contact and REX alike (the old box stays with them: Pinelands, hub job 161 gap 1 bought 47 boxes
  * for doors that kept everything but the reader). The reader is the Device's own unit, never a row here.
  */
-export function keepsRow(device: Pick<Device, "fields">, part: Pick<TypicalPart, "description" | "partNumber">): boolean {
+export function keepsRow(device: Pick<Device, "fields">, part: Pick<TypicalPart, "description" | "partNumber">, typical?: Pick<Typical, "parts"> | null): boolean {
   const kept = keptParts(device);
   if (kept.size === 0) return false;
   const role = doorPartRole(part);
+  if (role === "box" && typical) return boxKept(kept, typical);
   if (role === "box") return kept.has("lock") && kept.has("contact") && kept.has("rex");
   return role !== null && kept.has(role);
+}
+
+/**
+ * The door's box stays when every lock, contact and REX its Typical has stays: nothing new goes in at the door. A door
+ * with only a contact (E1) that kept it still bought a junction box (blind test set 7 round 3, St. Joseph HS: ten kept
+ * E1 contacts, each counted in "Junction Box (by others)").
+ */
+function boxKept(kept: ReadonlySet<KeptPart>, typical: Pick<Typical, "parts">): boolean {
+  const roles = new Set(typical.parts.map(doorPartRole).filter((role): role is Exclude<KeptPart, "reader"> => role !== null && role !== "box"));
+  return roles.size > 0 && [...roles].every((role) => kept.has(role));
 }
 
 /** "Lock, contact and REX": the kept parts as a sentence names them. */

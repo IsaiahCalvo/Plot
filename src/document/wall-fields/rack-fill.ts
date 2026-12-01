@@ -45,6 +45,8 @@ export type RackInput = {
   readonly nvrOurs?: boolean;
   /** The recorder's tag, unique in the set (NVR-2 in the second closet that needs one); missing is NVR-1. */
   readonly nvrTag?: string;
+  /** The makers of the cameras the recorder records ("Avigilon"), so its words name them; none leaves the words plain. */
+  readonly nvrMakers?: readonly string[];
   readonly fiber: boolean;
   readonly byOthers: boolean;
   /**
@@ -64,6 +66,12 @@ export type RackInput = {
    * 6 cable managers bought where Schneider's riser, Package 2 p12, notes the owner's switch and panels).
    */
   readonly ownersRack?: boolean;
+  /**
+   * A new closet on the owner's network on a job the owner furnishes (gear.ts ownersNew): the owner's rack there is new,
+   * not existing. A new school's MDF with three drops printed "Existing Rack (by others)" (blind test set 7, job 02
+   * round 3 bug 2: Yonkers Community School 35, new construction, spec 1.01 b).
+   */
+  readonly ownersNew?: boolean;
   /** Cameras in the closet that need 802.3bt (PoE++) and would each take an injector on a PoE+ switch (poe-injectors.ts). */
   readonly poePlusPlus?: number;
   /**
@@ -206,7 +214,7 @@ export function rackFor(input: RackInput): RackOut | null {
   });
   if (left.length) top.push(manager("hcmx"), ...left);
   left = [];
-  if (input.nvr) top.push(make(input.eagleEye ? GEAR.NVREE! : GEAR.NVR!, "nvr", input.nvrTag ?? "NVR-1", others && !input.nvrOurs));
+  if (input.nvr) top.push(make(input.eagleEye ? GEAR.NVREE! : recorderFor(input.nvrMakers ?? []), "nvr", input.nvrTag ?? "NVR-1", others && !input.nvrOurs));
   let bottom = switches.length && !small && !cameraHead ? [make(owners(GEAR.PDU!, "pdu"), "pdu", "PDU-1", others), make(owners(GEAR.UPS!, "ups"), "ups", "UPS-1", others)] : [];
   const edits = input.edits;
   if (edits && edits.size > 0) {
@@ -228,8 +236,10 @@ export function rackFor(input: RackInput): RackOut | null {
   const deep = [...top, ...bottom].some((g) => (g.size?.d ?? 0) > EWR17_FITS_IN);
   if (deep && picked.id === GEAR.RACK12!.id) picked = GEAR.RACK12D!;
   // The existing rack is the owner's: drawn at the size the gear needs, by others, with only EDC's gear new.
-  const existingRack = choice === "existing" || ownersSmall || (ownersCloset && input.closet.setting.wall === "existing");
-  const frameEq = existingRack ? { ...auto, label: "Existing Rack", maker: "", description: "Existing Rack (by others)", partNumber: "" } : ownersCloset ? { ...auto, label: "Rack", maker: "", description: "Rack (by others)", partNumber: "" } : picked;
+  // A small site in a new closet the owner furnishes has the owner's rack too, but a new one: "Rack (by others)".
+  const newOwnersSmall = ownersSmall && input.ownersNew === true && choice !== "existing";
+  const existingRack = choice === "existing" || (ownersSmall && !newOwnersSmall) || (ownersCloset && input.closet.setting.wall === "existing");
+  const frameEq = existingRack ? { ...auto, label: "Existing Rack", maker: "", description: "Existing Rack (by others)", partNumber: "" } : ownersCloset || newOwnersSmall ? { ...auto, label: "Rack", maker: "", description: "Rack (by others)", partNumber: "" } : picked;
   const units = Math.max(frameEq.units!, used);
   const warning = units > frameEq.units! ? `The gear takes ${used}U and the ${frameEq.units}U rack holds ${frameEq.units}U. Pick a bigger rack.` : undefined;
   const placed: GearItem[] = [];
@@ -266,6 +276,14 @@ function cameraHeadEnd(input: RackInput, total: number, sw: Equipment | undefine
   if (!edits || edits.size === 0) return true;
   if (edits.get("rack")) return false;
   return !addedBoxes(edits).some(({ eq }) => eq.units !== undefined && eq.kind !== "patchPanel");
+}
+
+/** The generic recorder, its words naming the makers of the cameras it records: "for the Avigilon cameras". */
+export function recorderFor(makers: readonly string[]): Equipment {
+  const nvr = GEAR.NVR!;
+  if (makers.length === 0) return nvr;
+  const list = makers.length === 1 ? makers[0]! : `${makers.slice(0, -1).join(", ")} and ${makers[makers.length - 1]}`;
+  return { ...nvr, description: `Network Video Recorder for the ${list} cameras (model per the camera schedule)` };
 }
 
 /** The owner's new switch's words in a new closet; the Bill of Materials reads them to say "the owner's PoE switch". */
