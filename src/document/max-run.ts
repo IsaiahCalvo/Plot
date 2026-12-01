@@ -10,6 +10,9 @@ import { statusOf } from "./device-status.ts";
 import { panelAtDoor } from "./panel-at-door.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
 import { jobKey, sameJob } from "./job-key.ts";
+import { setRunReach } from "./closet-homes.ts";
+import { estimatedRouteFeet } from "./set-schedules/route-estimate.ts";
+import { closetsOf } from "./links/types.ts";
 
 /**
  * How long one cable may run. Ethernet (CAT 5e, 6, 6A) stops at a 100 m
@@ -139,6 +142,23 @@ function withExtender(device: Pick<Device, "fields">, type: Pick<CableType, "des
 export function isEthernet(type: Pick<CableType, "description" | "application">): boolean {
   return /^CAT (5e|6|6A)$/.test(gaugeText(type)) && /ethernet|data/i.test(type.application);
 }
+
+// Homing asks how far an Ethernet run reaches each closet, so a pick past 295 ft can take a nearer closet in the
+// building (closet-homes.ts reachHome, KAL-612 fixes 126). A run with a PoE extender or extended-reach cable has no
+// 295 ft limit here.
+setRunReach({
+  limit: (host, device) => {
+    // Homing runs on lighter hosts too (a delete's, a bare test's): with no Cable Types there is no cable to hold.
+    const full = host as Partial<Host>;
+    if (!Array.isArray(full.cableTypes) || !Array.isArray(full.sections) || !Array.isArray(full.typicals) || !full.stencil) return null;
+    const limit = deviceMaxRun(host as Host, device);
+    return limit?.ethernet && limit.maxFt <= ETHERNET_MAX_RUN_FT ? limit.maxFt : null;
+  },
+  feet: (host, device, closet) => {
+    const landing = closetsOf(host as Host).find((item) => item.id === closet.id) ?? null;
+    return landing ? estimatedRouteFeet(host as Host, device, landing)?.feet ?? null : null;
+  },
+});
 
 /** The tightest limit among the Device's cables, with the code that sets it. */
 export function deviceMaxRun(host: Host, device: Device): { code: string; words: string; maxFt: number; ethernet?: true } | null {

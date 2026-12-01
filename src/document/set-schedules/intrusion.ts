@@ -26,7 +26,7 @@ const COLUMNS: readonly SetColumn[] = [
 ];
 
 /** The Device Tag column: the Block's tag prefix, "DPC", "MS". */
-const TAG: Readonly<Record<IntrusionPoint["role"], string>> = { bp: "BP", be: "BE", kp: "KP", ms: "MS", ss: "SS", dpc: "DPC", wh: "WH", db: "DB", wds: "WDS", wms: "MS" };
+const TAG: Readonly<Record<IntrusionPoint["role"], string>> = { bp: "BP", be: "BE", kp: "KP", ms: "MS", ss: "SS", dpc: "DPC", wh: "WH", db: "DB", wds: "WDS", wms: "MS", om: "BE" };
 
 export function intrusionScheduleDevices(host: SetScheduleHost): Device[] {
   return intrusionPoints(host).map((p) => p.device);
@@ -70,7 +70,7 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
   const byPanel = (a: IntrusionPoint, b: IntrusionPoint) => a.panel.localeCompare(b.panel, undefined, { numeric: true });
   const zones = points.filter((p) => p.role === "ms" || p.role === "dpc").sort((a, b) => byPanel(a, b) || (a.zone || 1e6) - (b.zone || 1e6));
   const networked = (p: IntrusionPoint) => p.role === "kp" && p.input === "Network";
-  const bus = points.filter((p) => (p.role === "be" || p.role === "kp" || p.role === "ss") && !networked(p)).sort((a, b) => byPanel(a, b) || portOf(a) - portOf(b));
+  const bus = points.filter((p) => (p.role === "be" || p.role === "om" || p.role === "kp" || p.role === "ss") && !networked(p)).sort((a, b) => byPanel(a, b) || portOf(a) - portOf(b));
   const heads = points.filter((p) => p.role === "bp" || p.role === "wh" || networked(p));
   const wireless = points.filter((p) => isWirelessRole(p.role)).sort((a, b) => a.board.localeCompare(b.board, undefined, { numeric: true }) || (a.role === b.role ? 0 : a.role === "wds" ? -1 : 1));
   const wirelessWords = [wireless.some((p) => p.role === "wds") ? "Door Sensors" : "", wireless.some((p) => p.role === "wms") ? "Motion Sensors" : "", wireless.some((p) => p.role === "db") ? "Panic Buttons" : ""].filter(Boolean).join(wireless.length && new Set(wireless.map((p) => p.role)).size > 2 ? ", " : " and ");
@@ -81,7 +81,8 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
   // A DSC panel's expanders and keypads ride Corbus and its sirens the Bell output, not RS-485 ports.
   const busWords = (panel: string) => {
     const mine = points.filter((p) => p.role === "bp" && (!split || p.panel === panel));
-    return mine.length > 0 && mine.every(dscOf) ? "Corbus and Bell Blocks (Expanders, Keypads and Sirens)" : "RS-485 Blocks (Expanders, Keypads and Siren Strobes)";
+    const modules = points.some((p) => p.role === "om" && (!split || p.panel === panel));
+    return mine.length > 0 && mine.every(dscOf) ? `Corbus and Bell Blocks (Expanders, ${modules ? "Output Modules, " : ""}Keypads and Sirens)` : "RS-485 Blocks (Expanders, Keypads and Siren Strobes)";
   };
   const groups = [
     ...(split ? panels : [""]).flatMap((panel) => [

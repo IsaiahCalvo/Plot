@@ -1,4 +1,4 @@
-import { farEndRadio, landedHome, placedFloorHome } from "../closet-homes.ts";
+import { farEndRadio, landedHome, placedFloorHome, reachHome } from "../closet-homes.ts";
 import { closetPlanOf, type RiserData } from "../closets.ts";
 import { NO_HOME_CLOSET, onOwnGateway, type Device } from "../device.ts";
 import type { Sheet } from "../sheet.ts";
@@ -38,7 +38,8 @@ export function homeClosetOf(doc: HomeClosetDoc, device: Pick<Device, "buildingF
   const placed = { ...(device as Partial<Device>), buildingFloor: device.buildingFloor, placement };
   const floorHome = placedFloorHome({ closets, sections: doc.sections ?? [], devices }, plan, placed);
   // A door Plot homes runs to the closet of the panel it lands on (KAL-699 gap 5).
-  const home = landedHome(doc, plan, placed, floorHome) ?? floorHome;
+  // Past the Ethernet limit, a nearer closet in the building, as deviceHome picks (KAL-612 fixes 126).
+  const home = landedHome(doc, plan, placed, floorHome) ?? reachHome(doc, plan, placed, floorHome) ?? floorHome;
   const closet = home ? closets.find((item) => item.id === home.closet.id) : undefined;
   if (!home || !closet) return null;
   return { closet, why: home.reason === "floor" ? "rule" : "nearest" };
