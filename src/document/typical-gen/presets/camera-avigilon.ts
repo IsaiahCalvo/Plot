@@ -39,7 +39,7 @@ export const AVIGILON_P30 = swapDevices(RC_R1, "P30", "Avigilon H5A Fisheye – 
 export const AVIGILON_CAMERAS: readonly TypicalSpec[] = [AVIGILON_N60, AVIGILON_N61, AVIGILON_R40, AVIGILON_R41, AVIGILON_R42, AVIGILON_R43, AVIGILON_R44, AVIGILON_R45, AVIGILON_P30];
 
 /**
- * Rows a Typical buys that its drawing does not show: the H5A multisensor is "Camera Only" and takes an adapter and a
+ * Rows a Typical should buy that its drawing does not show (not yet bought: the owner rules on keyed extras first): the H5A multisensor is "Camera Only" and takes an adapter and a
  * dome cover (H5A multisensor datasheet: H5AMH-AD-DOME1 outdoor surface adapter, H5AMH-DO-COVR1 clear dome cover; the
  * pendant adapter takes the same cover).
  */

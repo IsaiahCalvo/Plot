@@ -4,7 +4,7 @@ import { EDC_N12, EDC_N13, EDC_Q3, EDC_Q16, EDC_Q17, EDC_S1, EDC_S2, EDC_S3, EDC
 import { EDC_MOUNT_CAMERAS, EDC_N19, EDC_N40, EDC_N41, EDC_N42 } from "./typical-gen/presets/camera-mounts.ts";
 import { EDC_KAL606_CAMERAS, EDC_P9, EDC_Q14 } from "./typical-gen/presets/camera-kal606.ts";
 import { AXIS_CAMERAS } from "./typical-gen/presets/camera-axis.ts";
-import { AVIGILON_CAMERAS, AVIGILON_EXTRA_ROWS } from "./typical-gen/presets/camera-avigilon.ts";
+import { AVIGILON_CAMERAS } from "./typical-gen/presets/camera-avigilon.ts";
 import { LIBRARY_550_CAMERAS } from "./typical-gen/presets/camera-550-library.ts";
 
 /** A mount Typical as the library ships it (its home-run words to the switch), so a Block's Typical is that same one. */
@@ -272,14 +272,14 @@ export const BUILTIN_AXIS_CAMERAS: readonly Typical[] = AXIS_CAMERAS.map((spec) 
 /**
  * The Avigilon cameras an engineer's school bid names (KAL-612 blind test 7, fixes 111; presets/camera-avigilon.ts), in
  * the library only, as the Axis ones: `block find 4.0C-H6A-D1` offers the Typical and the block add line that makes its
- * Block. A multisensor buys its adapter and dome cover as rows of their own.
+ * Block. Each buys the parts its drawing shows. The H5A multisensor's dome cover (and, on a ceiling, its surface
+ * adapter) is not drawn, and outdoor-run-key-extras pins the list of keyed extras, so it waits on the owner as Q18's
+ * SJBOX does (rows in AVIGILON_EXTRA_ROWS, presets/camera-avigilon.ts).
  */
 export const BUILTIN_AVIGILON_CAMERAS: readonly Typical[] = AVIGILON_CAMERAS.map((spec) => {
   const base = cameraTypical(spec);
   const id = `lib-camera-av-${spec.code.toLowerCase()}`;
-  const keyed = systemTypical(spec, "camera", "", ["Avigilon", "Ditek"]).parts;
-  const extra = (AVIGILON_EXTRA_ROWS[spec.code] ?? []).map((row, at) => ({ key: Math.max(0, ...keyed.map((one) => one.key)) + 1 + at, ...row, byOthers: false }));
-  return { ...base, id, library: { id, version: 1 }, parts: [...keyed, ...extra] };
+  return { ...base, id, library: { id, version: 1 }, parts: systemTypical(spec, "camera", "", ["Avigilon", "Ditek"]).parts };
 });
 
 const PART_NUMBER = /^[A-Za-z0-9][A-Za-z0-9-]*\d[A-Za-z0-9-]*$/;
