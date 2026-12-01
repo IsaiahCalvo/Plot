@@ -53,6 +53,7 @@ import { builtinOfCode, jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf, libraryCo
 import { verkadaModelHint } from "../document/model-hint.ts";
 import { doubleControlledDoors, doubleDoorText, intercomModelClash, modelClashText } from "../document/door-controller-checks.ts";
 import { deviceAddRows, deviceMoveRows, sourceName } from "./device-batch.ts";
+import { aimTurns } from "./device-aim.ts";
 import { readSurveyPages, surveyRows } from "./survey-import.ts";
 import { readSystemSurveyorPages, type SystemSurveyorPage } from "./system-surveyor.ts";
 import { readEdcVisioPages } from "./edc-visio.ts";
@@ -1081,20 +1082,25 @@ export const DEVICE_COMMANDS: Command[] = [
   },
   {
     name: "device aim",
-    usage: "plot device aim <job> <device...> --deg 90",
-    summary: "Turn Devices' symbols to aim them, degrees clockwise from up (0 up, 90 right, 180 down, 270 left), one undo step. A horn's mouth and sound arcs point that way, as a camera's lens and view cone do; the tag stays level.",
-    run: (ctx, args) =>
-      write(ctx, args, (doc) => {
-        const deg = Number(need(args, "deg", "the aim in degrees, like 90"));
-        if (!Number.isFinite(deg)) throw new Error("--deg takes a number of degrees, like 90.");
+    usage: "plot device aim <job> <device...> --deg 90 | --at x,y | --away x,y | --along",
+    summary: "Turn Devices' symbols to aim them, degrees clockwise from up (0 up, 90 right, 180 down, 270 left), one undo step. A horn's mouth and sound arcs point that way, as a camera's lens and view cone do; the tag stays level. --at x,y aims each at one spot, --away x,y each away from it (give the building's middle and wall cameras face out), --along each at the next one named and the last back at the one before (a corridor's cameras in order).",
+    run: (ctx, args) => {
+      let aimed: { tag: string; deg: number }[] = [];
+      const result = write(ctx, args, (doc) => {
         const refs = deviceRefs(args, doc);
         if (refs.length === 0) throw new Error("Name at least one Device by its tag, like S-1-01");
-        const turn = ((Math.round(deg) % 360) + 360) % 360;
         const devices = refs.map((ref) => findDeviceRef(doc, ref));
-        // A camera's cone turns with its symbol (Greenwich PD gap 1: 13 cones stayed put until device view --heading).
-        const cones = devices.filter((device) => aimOptics(doc, device).kind !== "none").map((device): PlotAction => ({ type: "setDeviceView", deviceId: device.id, view: { headingDeg: turn } }));
-        return [{ type: "setDeviceRotation", deviceIds: devices.map((device) => device.id), rotationDeg: turn }, ...cones];
-      }),
+        const turns = aimTurns(devices, args);
+        aimed = devices.map((device, i) => ({ tag: device.name, deg: turns[i]! }));
+        // One rotation step for each aim; a camera's cone turns with its symbol (Greenwich PD gap 1: 13 cones stayed put until device view --heading).
+        const byTurn = new Map<number, string[]>();
+        devices.forEach((device, i) => byTurn.set(turns[i]!, [...(byTurn.get(turns[i]!) ?? []), device.id]));
+        const rotations = [...byTurn].map(([turn, ids]): PlotAction => ({ type: "setDeviceRotation", deviceIds: ids, rotationDeg: turn }));
+        const cones = devices.flatMap((device, i): PlotAction[] => (aimOptics(doc, device).kind !== "none" ? [{ type: "setDeviceView", deviceId: device.id, view: { headingDeg: turns[i]! } }] : []));
+        return [...rotations, ...cones];
+      }, "Aim Devices");
+      return flag(args, "deg") !== undefined ? result : { ...result, aimed };
+    },
   },
   {
     name: "device renumber",

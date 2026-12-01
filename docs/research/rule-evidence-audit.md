@@ -1914,3 +1914,26 @@ Checked, no change:
 | The deck pendant indoors only | A covered deck is open-sided and damp; the WV-S8544L is an outdoor camera either way, and EDC's C-1 draws the same hang on every covered level | Every covered deck, any level that is not grade or roof |
 | Where the turnstile supplies stand | Schneider draws them in the Cellar Security Room with the panels (SEC-T01), past the maker's 75 ft; the desk is in reach and has power | The desk when the closet is out of reach and the desk is within 75 ft |
 | A Legend row for D5 and F2 | The Legend lists the job's own codes; D5 and F2 come from the library and are not yet in the job's list, so the Legend leaves them out | Left open: add them to the job's list when a bank is placed, in a later fix |
+
+### KAL-612 fixes 115 (blind test set 7, round 1: coverage, bulk edits and small bugs)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| A servery's cameras | **One dome for each 250 sq ft, one at least; the words add a wide view camera over each serving counter, which Plot can't see** | Job 01 (Galaxy levels 9 to 11), SEC-B02E p.7 and camera schedule p.27 to p.28: Servery North (about 70 by 28 ft) takes 8 P3245-LV domes plus 8 M3085-V in two rows of 4 along its counters; Servery South (about 34 by 30 ft) takes 4 domes. One dome each 250 to 260 sq ft in both |
+| A store's cameras | **One camera for each 150 sq ft, one at least, one at its door, for a store whose name says whose it is (company, gift, school, book store)** | Job 01 p.7: the company store (about 24 by 24 ft) takes 4, C-50 at its door. Blind test 6 job 04 (550 Madison base building): no camera in a tenant's RETAIL, RETAIL NORTH or RETAIL SOUTH |
+| A coffee bar's cameras | **2 wide view cameras along its counter** | Job 01 p.7: C-42 and C-49, both M3085-V, over the level 10 coffee bar. Blind test 6 job 03: no camera in the office floors' WORK CAFE |
+| A kitchen's cameras | **No count** | Split, below |
+| A stacked room name | **COMPANY over STORE, COFFEE over BAR, SERVERY over NORTH read as one name, for these three kinds only** | Job 01's level 10 plan prints each word on its own line |
+| A Hanwha SBP mount is no clock | **Sapling's IP clocks are SAP-n and SBP 3xxx; a Hanwha SBP-300WM or SBP-329HM mount no longer reads as a 15.4 W clock** | Job 03 bug 1: the Hanwha SBP-300WM, SBP-329HM and SBP-300KM mounts on its Q cameras read as Sapling clocks, 46.2 W a camera filed under "Clocks (must fix)". Sapling's IP models in Plot's library are SAP-4BS-12R-0 and SBP 3100 |
+| An owner's existing switch | **A switch by others in a closet whose wall is the owner's existing one is the owner's switch: no guessed 110 W budget; a new closet's switch by others keeps it** | Job 03 bug 1: owner's existing switches held to the TL-SG1016PE's 110 W. Fixes 73 item 6 keeps the new closet's budget (its test stays as it was) |
+| A camera detail's cable label | **At least 4.98 pt, the size EDC's own camera details print it** | Job 03 bug 2: Schneider's traced 550 Madison scenes printed C-yy-zz at 3.88 pt, under job check's 4.5 pt; scenes/col-n1 to col-o2 print 4.98 |
+| A51 strike door, no reader | **Contact on L3, Von Duprin 6000 Series strike (12/24 VDC, fail-secure) on L4 from a lock supply output** | St. Joseph Public Schools bid set (job 04 inputs), T402 "Door w/ Electric Strike" and "Door w/ Electric Hardware Riser", AC2; Von Duprin 6000 Series data sheet |
+| E4 local door alarm | **A sounder and keyswitch in a 2-gang box at 48 in, the contact wired to its own input, one D2 (8 conductors) to the panel: power, alarm relay, bypass relay, shunt** | Yonkers Community School 35 conformed set (job 02 inputs), SE-705 p.24 "Intelligent Local Door Alarm" and its "D" cable; SE-100 p.2 puts one on each in/out exterior door |
+
+### Owner's calls (fixes 115)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Does a kitchen take a count | Job 01 puts 4 cameras among 9 kitchen areas on level 10 (none in most back of house rooms); blind test 6 job 02 puts none in its KITCHEN; 550 Madison puts one in an existing kitchen | No count: the designer places them |
+| The store rule rests on one job | Job 01's company store is the only owner-run store in the sets read | One per 150 sq ft; revisit when a second job shows one |
+| The coffee bar rule rests on one job | Job 01 hangs 2 wide view cameras; the office floors' work cafes take none | 2 at a coffee bar named so; a work cafe or pantry takes none |
