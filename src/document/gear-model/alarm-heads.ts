@@ -4,7 +4,8 @@ import type { Equipment } from "../wall-fields/catalog.ts";
 import type { Closet, WallFieldHost } from "../wall-fields/closets.ts";
 import { BE32, BP52 } from "../typical-gen/presets/verkada-alarm-parts.ts";
 import type { HeadEndBox } from "./head-ends.ts";
-import { expanderInCloset } from "../systems/intrusion-points.ts";
+import { expanderInCloset, isDscAlarm } from "../systems/intrusion-points.ts";
+import { HS2128, HSM2108 } from "../typical-gen/presets/dsc-alarm-parts.ts";
 
 /**
  * The Verkada alarm panel (BP) and expanders (BE) homed to a closet, on its
@@ -26,6 +27,18 @@ export const ALARM_EXPANDER: Equipment = {
   id: "BE32", kind: "alarmPanel", label: "BE32", maker: "Verkada",
   description: "8-Zone Alarm Expander, Powered from the Panel's RS-485 (Type I2)", partNumber: "BE32-HW",
   size: size(BE32.size), power: "From the alarm panel",
+};
+
+/** The DSC PowerSeries Neo panel and expander in their PC5003C cabinets (Types I18, I19; dsc-alarm-parts.ts). */
+export const DSC_PANEL: Equipment = {
+  id: "HS2128", kind: "alarmPanel", label: "HS2128", maker: "DSC",
+  description: "128-Zone Alarm Panel in PC5003C Cabinet, Battery Inside (Type I18)", partNumber: "HS2128",
+  size: size(HS2128.size), power: "16.5 VAC plug-in transformer",
+};
+export const DSC_EXPANDER: Equipment = {
+  id: "HSM2108", kind: "alarmPanel", label: "HSM2108", maker: "DSC",
+  description: "8-Zone Expander in PC5003C Cabinet, Powered from Corbus (Type I19)", partNumber: "HSM2108",
+  size: size(HSM2108.size), power: "From the alarm panel",
 };
 
 /**
@@ -51,9 +64,9 @@ export function alarmHeads(h: WallFieldHost, closet: Closet): HeadEndBox[] {
   return [
     // A panel whose Location names a room that is not this closet (a BP32 in the lobby, hub job 35) is not on this wall,
     // as an expander out in the building is not. One whose Model names another panel is drawn as that model.
-    ...of("bp").filter((d) => expanderInCloset(d, closet)).map((d) => ({ equipment: typedAlarmPanel(d), tag: d.name, deviceId: d.id, lands: [] })),
+    ...of("bp").filter((d) => expanderInCloset(d, closet)).map((d) => ({ equipment: isDscAlarm(h, d) ? DSC_PANEL : typedAlarmPanel(d), tag: d.name, deviceId: d.id, lands: [] })),
     // An expander out in the building (its Location names no closet) mounts near its zones, not on this wall.
-    ...of("be").filter((d) => expanderInCloset(d, closet)).map((d) => ({ equipment: ALARM_EXPANDER, tag: d.name, deviceId: d.id, lands: [] })),
+    ...of("be").filter((d) => expanderInCloset(d, closet)).map((d) => ({ equipment: isDscAlarm(h, d) ? DSC_EXPANDER : ALARM_EXPANDER, tag: d.name, deviceId: d.id, lands: [] })),
   ];
 }
 

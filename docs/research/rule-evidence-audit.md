@@ -2043,3 +2043,23 @@ Checked, no change:
 | Corridor density | Job 01: Schneider hangs 4 domes in the level 9 west and east corridors where 50 ft spacing gives 8 each, and 8 in level 11 west where the plan names no corridor at all (Plot gives none there). Level 10 is close (Plot 10, Schneider 13) | One camera each 50 ft, as fixes 107 set; a corridor the plan does not name still needs an outline |
 | A dome or a dual head down a corridor | Schneider's office floors (job 01, blind test 6 job 03) hang domes down every corridor and at its crossings; the engineer's school design (jobs 03, 04) hangs dual heads, 3-heads and 4-heads | The dome stays the camera named; a dual head (`or`) and the crossings' multisensor are offered beside it only on a job that already hangs a multisensor |
 | A wide view camera count over a servery's counters | Job 01 Servery North (about 2,000 sq ft, two serving lines) hangs 8 M3085-V in two rows of 4 over its counters; Servery South (about 1,000 sq ft) hangs none. No other job read has a servery (blind test 6 jobs 01 to 04 none). Plot can't see a counter on the plan | **Not built:** one room with counters and one without is too little for a count. The servery keeps one dome each 250 sq ft and its words still say to add a wide view camera over each serving counter; revisit when a second job shows one |
+
+### KAL-612 fixes 120 (blind test set 7, round 2: Typicals)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| A52 intercom door with a mortise lock | **A48's door (reader, electrified mortise lock with built-in REX through a transfer hinge, contact, operator, push buttons) plus an Aiphone IX-DA whose door release runs on E1 to a supervised panel input** | Job 02 (Community School 35) conformed set: SE-100 p2 (video door stations at both main entry vestibules), SE-704 p23 detail A03 ("Schlage - Electrified L Series") and A06 ("ITG to program for door unlock event"), SE-703 p20 ("Single door with contact, card reader, electric mortise lock & built in RTE") |
+| DSC wired alarm, I18 to I23 | **HS2128 panel, HSM2108 expanders on Corbus, HS2LCD keypad, Bosch ISC-PDL1-W18G motion on its own zone, 5.6k EOL on every zone; `job alarm <job> dsc` picks it** | Job 02 SE-300 p12 ("DSC - 128 Zone Panel, P/N HS2128E", "HS2LCD"), SE-705A p25 (each closet's "Zone Expander 9-16", 5.6K EOL, "Terminate unused zones with 5.6K EOL resistor", the ISC-PDL1-W18G detail). Facts: docs/reference/products/dsc.md |
+| Avigilon ceiling multisensors | **R46 (15.0C-H5A-3MH) and R47 (20C-H5A-4MH), surface on a ceiling, a cone a head** | Job 04 (St. Joseph HS) gaps: interior multisensors on ceilings. Avigilon H5A multisensor data sheets |
+| `typical new --from-library` words | **`--subtitle` and other edit words typed beside it land on the copy** | Job 04 bug 2 |
+| `typical wiring` notes | **Says notes were edited only when they differ from the file, the Typical before, and the library's own** | Job 04 bug 3 |
+
+### Owner's calls (fixes 120)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Where the intercom's door release comes from on A52 | Job 02 SE-704 p23 takes the release from an Aiphone IXW-MA relay adapter on the station's network. Aiphone's IX-DA has its own dry contact (N/O, COM, N/C, 24 V 0.5 A), and Plot's A50 and B12 already use it | The IX-DA's own contact, as A50 and B12; an IXW-MA is a part you add |
+| How many sirens one DSC Bell output takes | HS2128 install guide p5: Bell gives 700 mA. Job 02 does not name a siren or count them a panel | Every siren on the panel's Bell output, with a note (not a fault) past 700 mA that names an HSM2204 or HSM2300 |
+| Which siren | Job 02 names no siren model | DSC SD-15W (12 VDC, 404 mA), DSC's own 15 W siren |
+| Corbus cable | Job 02 SE-705A p25 prints RED BLK YEL GRN; the cable code is not named | D3, Plot's 4-conductor alarm cable |
+| The motion sensor's tamper | Bosch data sheet p3 gives an NC tamper; job 02 SE-705A p25 prints the screws as − + AL ... T T and calls for one zone per sensor | Not wired; one zone per sensor, alarm pair only |

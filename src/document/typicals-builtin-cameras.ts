@@ -4,7 +4,7 @@ import { EDC_N12, EDC_N13, EDC_Q3, EDC_Q16, EDC_Q17, EDC_S1, EDC_S2, EDC_S3, EDC
 import { EDC_MOUNT_CAMERAS, EDC_N19, EDC_N40, EDC_N41, EDC_N42 } from "./typical-gen/presets/camera-mounts.ts";
 import { EDC_KAL606_CAMERAS, EDC_P9, EDC_Q14 } from "./typical-gen/presets/camera-kal606.ts";
 import { AXIS_CAMERAS } from "./typical-gen/presets/camera-axis.ts";
-import { AVIGILON_CAMERAS } from "./typical-gen/presets/camera-avigilon.ts";
+import { AVIGILON_CAMERAS, AVIGILON_CEILING_MULTISENSORS } from "./typical-gen/presets/camera-avigilon.ts";
 import { LIBRARY_550_CAMERAS } from "./typical-gen/presets/camera-550-library.ts";
 
 /** A mount Typical as the library ships it (its home-run words to the switch), so a Block's Typical is that same one. */
@@ -279,6 +279,13 @@ export const BUILTIN_AXIS_CAMERAS: readonly Typical[] = AXIS_CAMERAS.map((spec) 
 export const BUILTIN_AVIGILON_CAMERAS: readonly Typical[] = AVIGILON_CAMERAS.map((spec) => {
   const base = cameraTypical(spec);
   const id = `lib-camera-av-${spec.code.toLowerCase()}`;
+  return { ...base, id, library: { id, version: 1 }, parts: systemTypical(spec, "camera", "", ["Avigilon", "Ditek"]).parts };
+});
+
+/** The 15 MP and 20 MP multisensors on a ceiling (R46, R47; fixes 120), under their own library ids. */
+export const BUILTIN_AVIGILON_CEILING_CAMERAS: readonly Typical[] = AVIGILON_CEILING_MULTISENSORS.map((spec) => {
+  const base = cameraTypical(spec);
+  const id = `lib-camera-avc-${spec.code.toLowerCase()}`;
   return { ...base, id, library: { id, version: 1 }, parts: systemTypical(spec, "camera", "", ["Avigilon", "Ditek"]).parts };
 });
 
