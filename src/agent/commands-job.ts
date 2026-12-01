@@ -1,3 +1,5 @@
+import { lockSplitHint } from "../document/lock-others.ts";
+import { JOB_LOCKS_COMMAND } from "./job-locks.ts";
 import { ownersPatchPanelHint } from "../document/owners-patch-panel-hint.ts";
 import path from "node:path";
 import { gatewayClosetHint } from "../document/gateway-closet-hint.ts";
@@ -281,6 +283,8 @@ export const JOB_COMMANDS: Command[] = [
       const enclosureUps = enclosureUpsHint(settled, jobArg(args), await enclosurePlanBuildings(settled));
       const wirelessPanel = wirelessPanelHint(settled as never);
       const campusController = campusControllerHint(settled as never);
+      // One door Typical's lock by others and another's bought, with no job setting (blind test 6 job 03 round 5 bug 1): a hint.
+      const lockSplit = lockSplitHint(settled, jobArg(args));
       const checks = {
         links: { ok: found.links > 0, count: found.links },
         bookmarks: { ok: found.pagesWithoutBookmark.length === 0, ...(found.pagesWithoutBookmark.length ? { pagesWithout: found.pagesWithoutBookmark } : {}) },
@@ -348,6 +352,7 @@ export const JOB_COMMANDS: Command[] = [
         ...(wirelessPanel ? { wirelessPanel: { ok: true, hint: wirelessPanel } } : {}),
         // Two Nyquist controllers in two buildings of one site, where one pages the campus: a hint (Brigantine, one controller).
         ...(campusController ? { campusController: { ok: true, hint: campusController } } : {}),
+        ...(lockSplit ? { locksByOthers: { ok: true, others: lockSplit.others, bought: lockSplit.bought, hint: lockSplit.hint } } : {}),
         // A search for a placed Device's tag lands on its plan page and on one other page at least (a schedule).
         tags: {
           ok: found.tags.notOnPlan.length === 0 && found.tags.onNoOtherPage.length === 0,
@@ -495,6 +500,7 @@ export const JOB_COMMANDS: Command[] = [
       return write(ctx, args, [{ type: "setFireAlarmTieIn", tie }]);
     },
   },
+  JOB_LOCKS_COMMAND,
   {
     name: "job purge",
     usage: "plot job purge <job> [--dry-run] [--all]",

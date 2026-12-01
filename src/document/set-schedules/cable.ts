@@ -1,4 +1,5 @@
 import { runAllowanceFt } from "../cable-allowances.ts";
+import { elevatorCabOf, elevatorDataRuns, floorRelayText, floorSelectWhere } from "./elevator-runs.ts";
 import { routeInchesBetween, routeTakesBus } from "../panel-layout/bus-route.ts";
 import { rs485Links, rs485OnRiser, rs485Words, subpanelController } from "../riser/riser-rs485.ts";
 import { closetSpotsOf, closetsOf, PATCH_SLOT } from "../links/types.ts";
@@ -873,11 +874,30 @@ function insideCoaxRuns(host: SetScheduleHost, device: Device, runs: CableRun[])
 }
 
 function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
-  const runs = cabledRunsNow(host, device);
+  const runs = onElevatorController(host, device, cabledRunsNow(host, device));
   // The far radio's cable ends on its own PoE adapter at the radio (job 151), whatever its Typical's home says.
   if (radioAtFarEnd(host, device)) return runs.map((run) => ({ ...run, to: RADIO_ADAPTER }));
   // A door on a wireless reader link: every cable that would leave the door stops at its Remote Interface (KAL-699 gap 6).
   return wirelessLinkOf(device) ? runs.map(toRemoteInterface) : runs;
+}
+
+/**
+ * An AMAG cab's floor select cable ends on its elevator controller's floor relays, in the room the controller hangs in,
+ * not on the reader's home panel (elevator-runs.ts; blind test set 6, job 04 round 5 bug 1). Its reader stays on the panel.
+ */
+function onElevatorController(host: SetScheduleHost, device: Device, runs: CableRun[]): CableRun[] {
+  const cab = runs.length ? elevatorCabOf(host, device) : null;
+  if (!cab) return runs;
+  const floorCables = (cab.door.wiring?.cables ?? []).filter((cable) => /relay output board/i.test(homeText(cable.home)));
+  if (floorCables.length === 0) return runs;
+  const where = floorSelectWhere(host, device, cab);
+  return runs.map((run) => {
+    const cable = run.fromWiring ? floorCables.find((one) => one.code.toUpperCase() === run.code.toUpperCase()) : undefined;
+    if (!cable || run.byOthers || run.existing) return run;
+    const { tbd: _tbd, ...rest } = run;
+    void _tbd;
+    return { ...rest, ...where, to: cab.box.tag, terminations: floorRelayText(cable, cab.cab) };
+  });
 }
 
 /** A linked door's cable: a few feet at the door to the Remote Interface. One already at the door stays. */
@@ -1129,6 +1149,9 @@ function lockedOf(tag: boolean, location: boolean): { locked?: string[] } {
 export const BACKBONE_HEADING = "Backbones";
 export const PREAMP_HEADING = "Closet Gear";
 
+/** The Cable Schedule group of each elevator controller's own network cable. */
+export const ELEVATOR_HEADING = "Elevator Controllers";
+
 /**
  * The CAT 6 run to each NQ-P0100 pre-amp that `paging music` buys (paging-preamp-runs.ts): it takes its closet's
  * amplifiers' length, since it sits on the shelf beside them, and lands on their switch on a port of its own
@@ -1330,6 +1353,13 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
   if (backbones.length) groups.push({ heading: BACKBONE_HEADING, rows: backbones });
   const preamps = preampRows(host);
   if (preamps.length) groups.push({ heading: PREAMP_HEADING, rows: preamps });
+  // Each AMAG elevator controller's own network cable (elevator-runs.ts).
+  const elevators = elevatorDataRuns(host).map((run): SetRow => ({
+    deviceIds: [],
+    cells: [run.box.tag, run.code, cableTypeText(host, run.code), run.box.tag, run.box.room, run.closet, run.to, "", run.pathway, run.length || LENGTH_TBD, "", sheetOf(run.build.panel.device)],
+    locked: ["tag", "location", "length"],
+  }));
+  if (elevators.length) groups.push({ heading: ELEVATOR_HEADING, rows: elevators });
   // Pathway and Length fill from drawn routes and run lengths. A job with
   // neither prints no empty fifth of the sheet (Schneider fidelity audit).
   const at = (key: string) => COLUMNS.findIndex((column) => column.key === key);

@@ -1,3 +1,4 @@
+import { othersRowWords } from "./lock-others.ts";
 import { canvasPt, LINE as LINE_PT, PAGE_DRAWING_SCALE, sheetIn, titleBaselineIn, TYPE } from "./paper-tokens.ts";
 import type { JobHeights } from "./mounting-heights.ts";
 import type { ScheduleItem } from "./set-schedules/layout.ts";
@@ -94,7 +95,8 @@ function textBlock(typical: Typical, cableTypes: readonly CableType[], widthIn: 
     add("Parts", true);
     for (const part of typical.parts) {
       const product = [part.maker, part.partNumber].filter(Boolean).join(", ");
-      add(`${part.key}. ${partQty(part) > 1 ? `(${partQty(part)}) ` : ""}${part.description || "Part"}${product ? `, ${product}` : ""}${part.byOthers && !/\(by others\)/i.test(part.description ?? "") ? " (by others)" : ""}${partQty(part) === 0 ? " (not used)" : partFlagWords(part)}`);
+      // A row by others is no allowance, whatever its words kept (lock-others.ts).
+      add(`${part.key}. ${partQty(part) > 1 ? `(${partQty(part)}) ` : ""}${othersRowWords(part).description || "Part"}${product ? `, ${product}` : ""}${part.byOthers && !/\(by others\)/i.test(part.description ?? "") ? " (by others)" : ""}${partQty(part) === 0 ? " (not used)" : partFlagWords(part)}`);
     }
   }
   const op = typical.operation;

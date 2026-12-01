@@ -1,3 +1,4 @@
+import { jobLocksByOthers, locksByOthersTypical } from "./lock-others.ts";
 import { cableTypeByCode, cableTypeIdFor, parseCableTypes, type CableType } from "./cable-types.ts";
 import type { CableSpec } from "./device-links.ts";
 import { parseTypicals } from "./typicals-parse.ts";
@@ -82,7 +83,7 @@ function carryCables(spec: CableSpec, from: readonly CableType[], into: readonly
  * the next free number in its family), its cables matched to the job's by code.
  */
 export function copyLibraryTypical(
-  job: { readonly typicals: readonly Typical[]; readonly cableTypes: readonly CableType[] },
+  job: { readonly typicals: readonly Typical[]; readonly cableTypes: readonly CableType[]; readonly overrides?: Readonly<Record<string, unknown>> },
   source: Typical,
   libraryCables: readonly CableType[],
   id?: string,
@@ -98,7 +99,8 @@ export function copyLibraryTypical(
     pinned: false,
     library: { id: libraryIdOf(source), version: source.library?.version ?? 1 },
   };
-  return { typical, cableTypes: carried.cableTypes };
+  // A job whose locks are all by the door supplier takes each new door Typical's lock hardware by others too (lock-others.ts).
+  return { typical: jobLocksByOthers(job) ? locksByOthersTypical(typical) : typical, cableTypes: carried.cableTypes };
 }
 
 /**

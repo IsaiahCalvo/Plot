@@ -116,7 +116,8 @@ function elevatorWords(build: PanelBuild, jobName?: string) {
   const job = jobName ? cliWord(jobName) : "<job>";
   return {
     elevatorControllers: boxes.map((box) => `${box.tag}: ${box.product.maker} ${box.product.model}, ${box.product.description}, in ${box.room}`),
-    ...(boxes.some((box) => box.byHand) ? {} : { elevatorRoom: `Plot hangs ${boxes.length === 1 ? "it" : "them"} beside ${build.panel.tag}. To hang ${boxes.length === 1 ? "it" : "them"} in the elevator machine room, name it: plot panel set ${job} ${build.panel.tag} --elevator-room "EMR 5-08". A closet's name puts ${boxes.length === 1 ? "it" : "them"} on that closet's wall.` }),
+    // Once set, the room itself, as `panel set --elevator-room` took it (blind test 6 job 04 round 5 rough 2: the key went).
+    ...(build.elevatorRoom?.trim() ? { elevatorRoom: build.elevatorRoom.trim() } : { elevatorRoom: `Plot hangs ${boxes.length === 1 ? "it" : "them"} beside ${build.panel.tag}. To hang ${boxes.length === 1 ? "it" : "them"} in the elevator machine room, name it: plot panel set ${job} ${build.panel.tag} --elevator-room "EMR 5-08". A closet's name puts ${boxes.length === 1 ? "it" : "them"} on that closet's wall.` }),
   };
 }
 

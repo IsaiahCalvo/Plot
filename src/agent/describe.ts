@@ -1,3 +1,4 @@
+import { othersRowWords } from "../document/lock-others.ts";
 import { keyWords } from "../document/typical-gen-input.ts";
 import { shownPlacement } from "../document/underlay-clip.ts";
 import type { Underlay } from "../document/underlay.ts";
@@ -198,7 +199,7 @@ export function typicalView(document: PlotDocument, typical: Typical) {
   // IDF", its Typical numbers; hub, Rahway, 2026-11-12), a paging speaker's bought model and a tie-in's words (NWR7,
   // blind test 05 round 4 gap 3: an agent that read the job got the zone words V01 does not print).
   const shown = typicalAsPrinted(document, typical);
-  const partLines = (of: Typical) => of.parts.map((part) => `${part.key}. ${keyWords({ ...part, qty: 1 }) || [part.maker, part.partNumber].filter(Boolean).join(", ")}${part.byOthers ? " (by others)" : ""}${part.qty === 0 ? " (not used)" : part.qty && part.qty > 1 ? ` (Qty ${part.qty})` : ""}`);
+  const partLines = (of: Typical) => of.parts.map(othersRowWords).map((part) => `${part.key}. ${keyWords({ ...part, qty: 1 }) || [part.maker, part.partNumber].filter(Boolean).join(", ")}${part.byOthers ? " (by others)" : ""}${part.qty === 0 ? " (not used)" : part.qty && part.qty > 1 ? ` (Qty ${part.qty})` : ""}`);
   const parts = partLines(typical);
   const printedParts = partLines(shown);
   const printed = shown.notes;

@@ -7,7 +7,7 @@ import { panelOffCloset } from "../panel-at-door.ts";
 import type { Closet, WallFieldHost } from "../wall-fields/closets.ts";
 import { hubClosetBoxes } from "../panel-layout/gateway-supply.ts";
 import { accessBoxes, HUB_SUPPLY_EQUIPMENT, type AccessBox } from "./access.ts";
-import { elevatorBoxesOf, elevatorClosetId, elevatorEquipment } from "../panel-layout/elevator-boxes.ts";
+import { elevatorBoxesOf, elevatorCabs, elevatorClosetId, elevatorClosetPanel, elevatorEquipment } from "../panel-layout/elevator-boxes.ts";
 
 /**
  * The access gear on one closet's wall, read from Section H's panel builds:
@@ -35,12 +35,19 @@ export function closetAccess(host: WallFieldHost, closet: Closet, doorDevices: r
     if (build.landings.length === 0 && build.ownController.length === 0 && build.wireless.length === 0 && build.family !== "lens") warnings.push(`${build.panel.tag} has no doors landing on it.`);
   }
   // An AMAG panel's elevator controllers: each its own box, beside its panel or in the closet he named (elevator-boxes.ts).
+  // Each lists the cabs whose floor relays land on it, so its Terminations row shows them (job 04 round 5 bug 1). Hung in
+  // another closet, it takes that closet's panel for its Panel Type and drawing, not the cabs' home panel's (rough 2).
+  const cabs = [...new Map([...elevatorCabs(job.builds).values()].map((one) => [`${one.box.tag}\u0000${one.door.id}`, one])).values()];
   for (const build of job.builds) {
     if (!build.elevators?.length) continue;
     const own = heads.has(build.panel.device.id) ? closet.key : null;
     const home = elevatorClosetId(host as never, build, own);
     if (home !== closet.key) continue;
-    for (const box of elevatorBoxesOf(build)) out.push({ equipment: elevatorEquipment(box), tag: box.tag, lands: [], panelTag: build.panel.tag });
+    const there = own ? null : elevatorClosetPanel(host, job.builds, build.elevatorRoom);
+    for (const box of elevatorBoxesOf(build)) {
+      const lands = cabs.filter((one) => one.box.tag === box.tag).map((one) => ({ deviceId: one.door.lead.id, tag: one.door.name, at: `Cab ${one.cab} floor relays` }));
+      out.push({ equipment: elevatorEquipment(box), tag: box.tag, lands, panelTag: (there ?? build).panel.tag });
+    }
   }
   // The hubs' closet supply the BOM buys and H01 places, one hub an output, beside the panels it serves.
   for (const box of hubClosetBoxes(mine)) {

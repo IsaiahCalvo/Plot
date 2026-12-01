@@ -1,3 +1,4 @@
+import { othersRowWords } from "../document/lock-others.ts";
 import { typicalAsPrinted } from "../document/detail-sheets.ts";
 import path from "node:path";
 import { ArgsError } from "./args.ts";
@@ -136,7 +137,8 @@ export function keyedParts(spec: TypicalSpec): TypicalPart[] {
   const keys = keyNumbers(spec);
   return spec.parts.flatMap((part) => {
     const key = keys.get(part.id);
-    return key === undefined ? [] : [{ key, ...rowWords(part), byOthers: part.byOthers ?? false, ...keyedQtyField(spec, part) }];
+    // A part by others is no allowance: a key text that kept "(allowance)" printed "(allowance) (by others)" (blind test 6, job 04 round 5).
+    return key === undefined ? [] : [othersRowWords({ key, ...rowWords(part), byOthers: part.byOthers ?? false, ...keyedQtyField(spec, part) })];
   });
 }
 

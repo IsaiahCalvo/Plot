@@ -1,3 +1,4 @@
+import { doubleBuyWarnings } from "../document/double-buy.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { issuedSheets } from "../document/print.ts";
 import { titleBlockOverflows, titleBlockUnprintable } from "../document/title-block-fit.ts";
@@ -57,6 +58,8 @@ export function issueFindings(document: PlotDocument): IssueFinding[] {
   for (const item of setWarnings(document)) (owedSetWarning(item) ? owed : fault)(setWarningText(item));
   // A finding that belongs to no panel yet (a wireless lock with no gateway) has no name to lead with (Daybright, hub job 143 gap 4).
   for (const item of panelJob(document).findings) fault(item.panel ? `${item.panel}: ${item.text}` : item.text);
+  // A line typed under Other Items for what Plot now buys itself (double-buy.ts; blind test 6 job 04 round 5).
+  for (const text of doubleBuyWarnings(document as never)) fault(text);
   for (const gap of typicalGaps(document.typicals)) fault(`${typicalGapText(gap)} Run plot typical renumber to do it.`);
   return out;
 }

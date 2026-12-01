@@ -1,7 +1,7 @@
 import { closetsOf, type Closet as LinkCloset, type LinkLists } from "../links/types.ts";
 import type { Equipment } from "../wall-fields/catalog.ts";
-import { tagSuffix, type PanelBuild } from "./build.ts";
-import type { Product } from "./catalog.ts";
+import { tagSuffix, type Landing, type PanelBuild } from "./build.ts";
+import { AMAG_ELEV_CABS, type Product } from "./catalog.ts";
 
 /**
  * Where an AMAG panel's elevator controllers hang (catalog.ts AMAG_ELEV). Schneider's 550 Madison hangs each M2150-ELEV
@@ -67,4 +67,41 @@ export function elevatorEquipment(box: ElevatorBox): Equipment {
     // AMAG's elevator controller data sheet: 18 VAC, from its own transformer.
     power: "18 VAC transformer", doors: 0,
   };
+}
+
+/** The room key the panels of one closet share their elevator controllers by (index.ts cabRooms). */
+const roomKey = (build: PanelBuild): string => build.panel.room.trim().toLowerCase() || build.panel.device.id;
+
+/** A G1 cab on its elevator controller: the box, the panel that buys it, and which of its cabs this is (1 to 4). */
+export type ElevatorCab = { readonly box: ElevatorBox; readonly build: PanelBuild; readonly cab: number; readonly door: Landing["door"] };
+
+/** A landing that is an elevator cab's reader (Type G1: it draws the elevator interface panel). */
+export const isCabLanding = (landing: Pick<Landing, "door">): boolean => landing.door.wiring?.parts.some((part) => part.id === "EIP") ?? false;
+
+/**
+ * Each AMAG G1 cab and the elevator controller its floor relays hang on: the cabs of one closet's panels, in landing
+ * order, four to a controller, as index.ts buys them. AMAG's elevator controller data sheet: "one relay for each floor
+ * to be secured", up to four cabs at 16 floors each; Schneider's 550 Madison lands each cab on its ACP-ELEV (points list
+ * SEC-I14 p.41: CR-ELV-F1 and its floor relays on ACP-ELEV-38-01). Keyed by each member Device's id.
+ */
+export function elevatorCabs(builds: readonly PanelBuild[]): Map<string, ElevatorCab> {
+  const out = new Map<string, ElevatorCab>();
+  for (const owner of builds) {
+    const boxes = elevatorBoxesOf(owner);
+    if (boxes.length === 0) continue;
+    const cabs = builds.filter((one) => one.family === owner.family && roomKey(one) === roomKey(owner)).flatMap((one) => one.landings.filter(isCabLanding));
+    cabs.forEach((landing, i) => {
+      const box = boxes[Math.min(boxes.length - 1, Math.floor(i / AMAG_ELEV_CABS))]!;
+      const cab: ElevatorCab = { box, build: owner, cab: (i % AMAG_ELEV_CABS) + 1, door: landing.door };
+      for (const member of landing.door.members) out.set(member.id, cab);
+    });
+  }
+  return out;
+}
+
+/** The first panel in the closet his room words name, other than none: its tag and Panel Type are the room's. */
+export function elevatorClosetPanel(host: unknown, builds: readonly PanelBuild[], room: string | undefined): PanelBuild | null {
+  const closet = room?.trim() ? closetNamed(host as LinkLists, room) : null;
+  if (!closet) return null;
+  return builds.find((build) => closetNamed(host as LinkLists, build.panel.room)?.id === closet.id) ?? null;
 }

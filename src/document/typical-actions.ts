@@ -251,7 +251,7 @@ function applyTypicalCore(host: TypicalHost, action: TypicalAction): Partial<Typ
       return { typicals: [...host.typicals, action.patch ? patched(made, action.patch) : made] };
     }
     case "copyLibraryTypical": {
-      const copied = copyLibraryTypical({ typicals: host.typicals, cableTypes: host.cableTypes }, action.typical, action.cableTypes, action.id);
+      const copied = copyLibraryTypical({ typicals: host.typicals, cableTypes: host.cableTypes, overrides: (host as { overrides?: Readonly<Record<string, unknown>> }).overrides }, action.typical, action.cableTypes, action.id);
       // Its words name library codes ("(Type C1)" on M4): each one the job holds under another code reads that code
       // (Avon gap 10: M4's C1 pointed at the job's C1, an LE lock).
       const libToJob = new Map(host.typicals.filter((item) => item.library && libraryCodeOf(item) !== typicalCode(item)).map((item) => [libraryCodeOf(item), typicalCode(item)] as const));
@@ -263,12 +263,12 @@ function applyTypicalCore(host: TypicalHost, action: TypicalAction): Partial<Typ
       return { ...added, devices: editDevices({ ...host, ...added }, action.deviceIds, (device) => withTypicalChoice(device, value)) };
     }
     case "copyLibraryTypicals": {
-      let now: { typicals: readonly Typical[]; cableTypes: readonly CableType[] } = { typicals: host.typicals, cableTypes: host.cableTypes };
+      let now: { typicals: readonly Typical[]; cableTypes: readonly CableType[]; overrides?: Readonly<Record<string, unknown>> } = { typicals: host.typicals, cableTypes: host.cableTypes, overrides: (host as { overrides?: Readonly<Record<string, unknown>> }).overrides };
       action.typicals.forEach((source, i) => {
         const copied = copyLibraryTypical(now, source, action.cableTypes, action.ids?.[i]);
         const libToJob = new Map(now.typicals.filter((item) => item.library && libraryCodeOf(item) !== typicalCode(item)).map((item) => [libraryCodeOf(item), typicalCode(item)] as const));
         const typical = libToJob.size ? withTypeRefs([copied.typical], libToJob)[0]! : copied.typical;
-        now = { typicals: [...now.typicals, typical], cableTypes: copied.cableTypes };
+        now = { ...now, typicals: [...now.typicals, typical], cableTypes: copied.cableTypes };
       });
       return now;
     }
@@ -493,7 +493,7 @@ export function rowWords(part: Pick<PartSpec, "keyText" | "label"> & Partial<Pic
   const product = part.productId ? /^([A-Z][A-Za-z&.-]*) (\S*\d\S*)$/.exec(part.productId.trim()) : null;
   if (!product) return read;
   const lead = new RegExp(`^${product[1]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")},\\s*`, "i");
-  if (!read.maker && !read.partNumber) return { description: read.description.replace(lead, ""), maker: product[1]!, partNumber: product[2]! };
+  if (!read.maker && !read.partNumber) return productOutOfWords(read.description.replace(lead, ""), product[1]!, product[2]!);
   // Words that name the product's model but read another part number out of a comma ("ACSI, K-103 REX Switch Kit ...,
   // wired to the AD-400 RTX" read part "wired to the AD-400 RTX") take the product's maker and model (hub job 118 gap 5).
   const squash = (text: string): string => text.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -502,6 +502,23 @@ export function rowWords(part: Pick<PartSpec, "keyText" | "label"> & Partial<Pic
   const words = (part.keyText ?? part.label).replace(/\s*\(by others\)\s*$/i, "").trim();
   if (!squash(words).includes(model)) return read;
   return { maker: product[1]!, description: words.replace(lead, ""), partNumber: product[2]! };
+}
+
+/**
+ * Words that name the product inside them ("Electric Strike, fail secure, HES 1006-630 or equal" over product "HES
+ * 1006-630") print the maker and model once, in their own columns: the row read "HES, Electric Strike, fail secure, HES
+ * 1006-630 or equal, 1006-630" (blind test set 6, job 04 round 5 rough 3). Words after the model in its bit ("or equal")
+ * stay with the part number; a bracket after it ("(allowance)") stays with the words.
+ */
+function productOutOfWords(words: string, maker: string, model: string): Pick<TypicalPart, "description" | "maker" | "partNumber"> {
+  const esc = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const hit = new RegExp(`(^|,\\s*)${esc(maker)}\\s+${esc(model)}(?![\\w-])([^,]*)`, "i").exec(words);
+  if (!hit) return { description: words, maker, partNumber: model };
+  const tail = hit[2]!.trim();
+  const rest = `${words.slice(0, hit.index)}${words.slice(hit.index + hit[0].length)}`.replace(/^\s*,\s*/, "").trim();
+  if (!rest) return { description: words, maker, partNumber: model };
+  if (!tail || /^\(.*\)$/.test(tail)) return { description: tail ? `${rest} ${tail}` : rest, maker, partNumber: model };
+  return { description: rest, maker, partNumber: `${model} ${tail}` };
 }
 
 /**

@@ -1,5 +1,6 @@
 import { wasteOf, withWasteFt } from "../cable-allowances.ts";
 import { TURNSTILE_LANE_ROW, turnstileBankRows } from "./bom-turnstile.ts";
+import { elevatorDataRuns } from "./elevator-runs.ts";
 import { elevatorBoxesOf } from "../panel-layout/elevator-boxes.ts";
 import { withMonitorBoardWords } from "../monitor-board-words.ts";
 import { chainNoun } from "./device-chain.ts";
@@ -1392,6 +1393,17 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     entry.systems.add("Paging");
     if (like?.feet !== null && like?.feet !== undefined) {
       entry.feet += like.feet;
+      entry.measured += 1;
+    }
+    codes.set(run.code, entry);
+  }
+  // Each AMAG elevator controller's network cable, as the Cable Schedule lists it (elevator-runs.ts).
+  for (const run of elevatorDataRuns(host)) {
+    const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
+    entry.runs += 1;
+    entry.systems.add("Access Control");
+    if (run.feet !== null) {
+      entry.feet += run.feet;
       entry.measured += 1;
     }
     codes.set(run.code, entry);

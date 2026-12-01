@@ -1780,3 +1780,23 @@ one export (`plot labor`), easy to change or drop.
 | --- | --- | --- |
 | The turnstile "RS-232/422 link" to the first pedestal | The tester's note names one; Schneider's T01 (p.73) and T04 draw only the 16C#22 control cable from the desk controller to each master | The 16C#22 control cable to each master, as Schneider draws it; no RS-232/422 row |
 | D4's long range reader model | The maker's long range reader data sheet could not be fetched (blocked download); 550 Madison names no model on L09 | "Long range card reader, OSDP (the job picks the model)": the BOM asks for the model rather than guess one |
+
+### KAL-612 fixes 105 (blind test set 6, round 5)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Locks furnished by the door supplier, job wide | **Added: `job locks <job> others` marks every door Typical's lock, strike, maglock, exit device and power transfer by others, now and as each library Typical comes in; the BOM and labor drop them. `typical` puts the library's own back.** A job with no setting is unchanged; `job check` gives the command as a hint when one door Typical's lock is by others and another's is bought | Galaxy (job 03) round 5 bug 1: A2 (library A49) bought an HES 1006 strike allowance and labor priced "Lock: recessed strike" while A1's lock and the task say locks by the door supplier. 550 Madison (job 04) round 5 rough 3: library A50 did the same; the tester marked it by others with a wiring edit. Library A1 already draws its lock by others |
+| A by-others row's words | **Changed: no "(allowance)"** (it printed "(allowance) (by others)"), and words that name their product print the maker and model once ("Electric Strike, fail secure" / HES / "1006-630 or equal") | Job 04 round 5 rough 3 |
+| A hand-added Other Items line Plot now buys | **Added: "Turnstiles bought twice" (beside Type T1 lanes) and "Elevator controller bought twice" (beside an M2150-ELEV) at Issue, with the `plot bom remove` line.** Never removed on its own | Job 04 round 5 rough 4: the round 1 line "Optical turnstile, 5 lanes (6 pedestals)" beside fixes 104's bank (SEC-T01 p.73). Worded as fixes 104's "Floor relays bought twice" |
+| Where a G1 cab's floor select cable ends | **Changed: on its M2150-ELEV's floor relays ("Red: Cab 1 floor relay NO, Black: Cab 1 floor relay C"), in the room it hangs in.** In a room named by `--elevator-room`, 10 ft from the elevator contractor's interface panel beside it | AMAG elevator controller data sheet (AMAG-5013): "one relay for each floor to be secured". Schneider 550 Madison SEC-I14 p.41 (ACP-ELEV-38-01 points list: Relay Boards 1 and 2, one floor per relay); SEC-C01 p.17 (EMR SC2-18: the ELEV and the "Elevator Demarcation Panel (By Others)" in one room, joined by "C1, 2C per floor") |
+| How an ELEV joins the system | **Added: its own A1 to the network switch in the closet it hangs in** (Cable Schedule group "Elevator Controllers", bought with the job's A1) | AMAG data sheet: "NIC plug-in module to connect via a TCP/IP network". SEC-C01 p.17: the EMR's elevator panel has its own A1 to the Network Switch |
+| An ELEV hung in a closet with its own panel | **Changed: it takes that closet's tag (ACP-ELEV-R-01), Panel Type and drawing** | Job 04 round 5 bug 1: after `--elevator-room 38-04` it kept ACP-ELEV-P1-01 and the P1 panel's type |
+
+### Owner's calls (fixes 105)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Where a cab's reader lands | Schneider's SEC-I14 p.41 lands CR-ELV-F1 on the M2150-ELEV's own reader channel; Plot has landed cab readers on the home panel's door ports since fixes 99, and merged tests (fixes 99, 103 labor) count them there | The reader stays on the panel's door port; only the floor select cable moves to the ELEV |
+| How ELEVs join the system | AMAG's data sheet offers a TCP/IP NIC or a 20 mA current loop chain from controller to controller; Schneider's riser draws an A1 to the switch | One A1 to the switch for each ELEV |
+| Floor select length in the machine room | Schneider draws the C1 between the ELEV and the demarcation panel in one room with no length | A 10 ft estimate (the closet estimate), marked "Estimate" in Pathway |
+| A reader that differs from A1's (A49's Schlage MT11 beside an HID Signo) | Galaxy round 5 bug 1 names it with the strike; no rule says which reader a job keeps | Not built: `typical edit` swaps it by hand. The lock half is fixed |

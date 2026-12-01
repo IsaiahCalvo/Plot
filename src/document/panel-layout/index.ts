@@ -11,7 +11,7 @@ import { manTrapPartners } from "../set-schedules/man-trap.ts";
 import { panelModelHint } from "./model-hint.ts";
 import { buildPanel, familyOfDoors, isMonitorDoor, MR16IN_INPUTS, portText, type PanelBuild } from "./build.ts";
 import { AMAG_ELEV, AMAG_ELEV_CABS, AMAG_OC48, FAMILY_WORDS as FAMILY_WORDS_OF, MERCURY_ENCLOSURE_BOARDS } from "./catalog.ts";
-import { elevatorFloorPart } from "./elevator-boxes.ts";
+import { elevatorClosetPanel, elevatorFloorPart } from "./elevator-boxes.ts";
 import { shareHubClosetSupply, withGatewaySupplies, withHubClosetSupply } from "./gateway-supply.ts";
 import { checkPanel, type PanelFinding } from "./check.ts";
 import { assignDoors, type BoardRoom, jobDoors, jobPanels, pickedFamily, sheetBuildingOf, type JobDoor, type JobPanel, type PanelHost, type SplitManTrap } from "./doors.ts";
@@ -248,7 +248,10 @@ export function panelJob(host: PanelHost): PanelJob {
   const elevatorNumbers = new Map<string, number>();
   builds.forEach((build, at) => {
     if (!build.elevators?.length) return;
-    const floor = elevatorFloorPart(build.panel.tag);
+    // Hung in another closet, they take that closet's floor, as its own panel's tag reads: Schneider's EMR 38-04 boxes
+    // are ACP-ELEV-38-01 and -38-02 beside ACP-38-01 (SEC-G04 p.25), not the cabs' home panel's (job 04 round 5 rough 2).
+    const there = elevatorClosetPanel(host, builds, hands.get(build.panel.device.id)?.elevatorRoom);
+    const floor = elevatorFloorPart((there ?? build).panel.tag);
     const tags = build.elevators.map(() => {
       const next = (elevatorNumbers.get(floor) ?? 0) + 1;
       elevatorNumbers.set(floor, next);
