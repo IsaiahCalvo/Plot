@@ -126,6 +126,7 @@ describe("LifeSafety Power picked per panel or for the job (Galaxy levels 9 to 1
     await run("panel", "set", JOB, "ACP-1-01", "--power", "lifesafety");
     expect(buildOf(JOB, "ACP-1-01").enclosure?.model).toBe("E8M2");
     expect(supplies("ACP-1-01")).toEqual(["FPO250-M8", "FPO150-D8P"]);
+    expect((await run("panel", "show", JOB, "ACP-1-01")).family).toBe("Lenel OnGuard with LifeSafety Power");
     expect(buildOf(JOB, "ACP-1-02").enclosure?.model).toBe("Trove2M2");
   });
 
@@ -141,5 +142,27 @@ describe("LifeSafety Power picked per panel or for the job (Galaxy levels 9 to 1
   it("refuses a maker it doesn't know, and other changes beside all", async () => {
     expect(await fails("panel", "set", JOB, "all", "--power", "bogus")).toMatch(/--power lifesafety, --power altronix/);
     expect(await fails("panel", "set", JOB, "all", "--power", "lifesafety", "--room", "x")).toMatch(/only --power/);
+  });
+});
+
+describe("a spec's own cable for each door function (St. Joseph T401, p29: Belden 5302UE REX, 5300UE lock)", () => {
+  const JOB = "Cables";
+  const cables = async () => rowsOf(await run("schedule", "show", JOB, "bom")).filter((row) => /^L\d?$/.test(row.Item ?? "")).map((row) => `${row.Item} ${row.Manufacturer} ${row["Part Number"]}`);
+  beforeAll(async () => {
+    await run("job", "new", JOB, "--name", JOB);
+    await run("closet", "add", JOB, "--floor", "1", "--name", "MDF", "--room", "Storage");
+    await run("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "18,6.6", "--location", "Storage");
+    await run("device", "add", JOB, "--block", "CR", "--sheet", "B01", ...spots(2), "--typical", "A1");
+  }, 240_000);
+
+  it("buys the composite L as one cable until its maker and part are cleared, then each part by its own", async () => {
+    expect(await cables()).toEqual(["L Prysmian CAROL 4ERS1S (plenum: 4EPL1S)"]);
+    await run("cable", "edit", JOB, "L", "--maker", "", "--partNumber", "");
+    await run("cable", "edit", JOB, "L2", "--maker", "Belden", "--partNumber", "5302UE");
+    await run("cable", "edit", JOB, "L4", "--maker", "Belden", "--partNumber", "5300UE");
+    const rows = await cables();
+    expect(rows).toContain("L2 Belden 5302UE");
+    expect(rows).toContain("L4 Belden 5300UE");
+    expect(rows.some((row) => row.startsWith("L "))).toBe(false);
   });
 });

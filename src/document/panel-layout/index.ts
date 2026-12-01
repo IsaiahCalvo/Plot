@@ -39,9 +39,11 @@ export { powerBudget, mAText, type BudgetRow, type Load } from "./budget.ts";
 export { FAMILY_WORDS, type PanelFamily } from "./catalog.ts";
 
 /** The family words a panel's page and list print: a Mercury panel of Lenel boards reads as Lenel OnGuard. */
-export function familyWordsOf(build: Pick<PanelBuild, "family" | "boards">): string {
+export function familyWordsOf(build: Pick<PanelBuild, "family" | "boards"> & Partial<Pick<PanelBuild, "supplies">>): string {
   const words = FAMILY_WORDS_OF[build.family];
-  return build.family === "mercury" && build.boards.some((board) => board.product.maker === "Lenel") ? words.replace(/^Mercury/, "Lenel OnGuard") : words;
+  const named = build.family === "mercury" && build.boards.some((board) => board.product.maker === "Lenel") ? words.replace(/^Mercury/, "Lenel OnGuard") : words;
+  // LifeSafety Power picked in place of Altronix (plot panel set --power lifesafety) says so.
+  return build.supplies?.some((supply) => supply.product.maker === "LifeSafety Power") && !build.supplies.some((supply) => supply.product.maker === "Altronix") ? named.replace(/with Altronix power$/, "with LifeSafety Power") : named;
 }
 
 export interface PanelType {

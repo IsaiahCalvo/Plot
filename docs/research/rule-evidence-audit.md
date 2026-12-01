@@ -1914,3 +1914,23 @@ Checked, no change:
 | The deck pendant indoors only | A covered deck is open-sided and damp; the WV-S8544L is an outdoor camera either way, and EDC's C-1 draws the same hang on every covered level | Every covered deck, any level that is not grade or roof |
 | Where the turnstile supplies stand | Schneider draws them in the Cellar Security Room with the panels (SEC-T01), past the maker's 75 ft; the desk is in reach and has power | The desk when the closet is out of reach and the desk is within 75 ft |
 | A Legend row for D5 and F2 | The Legend lists the job's own codes; D5 and F2 come from the library and are not yet in the job's list, so the Legend leaves them out | Left open: add them to the job's list when a bank is placed, in a later fix |
+
+### KAL-612 fixes 111 (blind test set 7, round 1: makers and panels)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Software House iSTAR | **`panel set --model "iSTAR Ultra SE"` (G2, Ultra) draws a GCM and one ACM for each eight readers in the maker's kit, USTAR008-SE or USTAR016-SE; more than 16 readers take another panel. The BOM buys the kit once, never its boards. Locks take an Altronix lock supply; the kit's own supply runs the boards and readers, held to the 4.5 A a fully loaded unit draws** | Yonkers School 35 SE-300 to SE-302 (p12 to p14): "iSTAR Ultra SE & SPS-9900/UIB, 16 doors" in each closet. iSTAR Ultra SE installation guide: 8 readers an ACM, no lock power, GCM 12 VDC 1.5 A minimum, 4.5 A fully loaded; order codes USTAR008-SE, USTAR016-SE |
+| Avigilon cameras | **Library Typicals for the nine models the St. Joseph bid names, each with lens data; a multisensor buys its adapter and dome cover** | St. Joseph spec, unit prices p6 to p8 (CM1 to CM9); T401 legend; Avigilon H6A, H5A, H5DH and H5A multisensor data sheets |
+| LifeSafety power | **Altronix stays the default; `panel set <ACP> --power lifesafety`, or `all` for the job, hangs the LifeSafety FPO supplies in an E8M2** | Galaxy levels 9 to 11 (Schneider), p14 to p21: FPO150 and FPO250 in E8M3 enclosures. EDC's jobs: Altronix (Isaiah, 2026-10-02) |
+| A composite cable bought as its parts | **A composite Cable Type (L) with no maker and no part of its own is bought as its parts, each by its own maker and part** | St. Joseph T401 (p29) names a Belden cable for each door function: 5500UE DPS, 5302UE REX, 5304FE reader, 5300UE lock, 5541FE RS-485 |
+
+### Owner's calls (fixes 111)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| One Lenel controller a floor, a subpanel in the floor's other closet | Galaxy (Schneider) runs floors 9 and 10 that way (subpanels P54, P57, P80 on RS-485, SEC-I04 p25), but gives 10E its own controller P78 and 11E its own; the set 6 Galaxy job has a controller in each enclosure | No bulk rule. `panel set <job> ACP-9-02 --model Lenel --controller ACP-9-01` makes the other closet's ACP a subpanel, with its RS-485 run on the riser |
+| The LifeSafety parts in each enclosure | Galaxy hangs an E8M3 with FPO150 and FPO250, two M8, two M8P and an NLX network module (NL4 on the small DSNY01); Plot's LifeSafety pick draws the E8M2 with FPO250-M8 and FPO150-D8P, as EDC first chose it | Kept as is; the M8P boards and the NLX module are not drawn |
+| Duress buttons on a Lenel input board | Galaxy lands duress buttons DB-IN1 to DB-IN4 on LNL-1100s (p23, p24); Plot has no Typical for a duress button on an access panel input | Left open: contact-only doors already land on LNL-1100s |
+| Closet wire trough | Yonkers SE-300 notes 3 and 4 say to furnish a 6 x 6 x 48 in. and a 4 x 4 x 60 in. trough with screw covers (NEMA 1); Plot draws the trough on the wall layout and does not buy it | Not bought; add it with `bom add` until the owner rules |
+| The iSTAR lock supply | Yonkers hangs the SPS-9900/UIB lock supply; Plot hangs its Altronix lock supply | Altronix, Plot's default lock supply |
+| UPS | Yonkers puts the UPS in the electrical contractor's rack, not EDC's | No UPS bought for it |

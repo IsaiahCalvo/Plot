@@ -1311,9 +1311,15 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
   // A composite (L, the banana cable) is pulled as one cable: the Cable Schedule opens it into its parts
   // (L1 to L4) for their tags, but the job buys the composite, one pull a door (ClickUp rebuild S16-16).
   const pulls = new Map<string, { code: string; deviceId: string; parts: Map<string, { count: number; feet: number; measured: number }> }>();
+  // A composite with no maker and no part of its own is bought as its parts, each by its own maker's part: the
+  // St. Joseph bid names a Belden cable for each door function (T401, p29: 5302UE REX, 5304FE reader, 5300UE lock).
+  const asParts = (code: string): boolean => {
+    const type = cableTypeOf(host, code);
+    return !!type && !type.maker.trim() && !type.partNumber.trim();
+  };
   for (const run of cableRunsOf(host)) {
     // A cable the customer furnishes and pulls is not EDC's to buy (River Edge gap 5).
-    if (!ids.has(run.deviceId) || !run.composite || run.byOthers || ownZoneLine(host, run) || readerSwapOnly(byId.get(run.deviceId)!)) continue;
+    if (!ids.has(run.deviceId) || !run.composite || asParts(run.composite) || run.byOthers || ownZoneLine(host, run) || readerSwapOnly(byId.get(run.deviceId)!)) continue;
     // Existing cable the job reuses, or cable another trade furnishes, is not bought (Englewood gap 3, Hillsdale gap 12).
     if (isUnboughtCable(cableTypeOf(host, run.code)) || isUnboughtCable(cableTypeOf(host, run.composite))) continue;
     const key = `${run.deviceId}\u0000${run.composite}`;
@@ -1343,9 +1349,9 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     codes.set(pull.code, entry);
   }
   for (const run of cableRunsOf(host)) {
-    if (!ids.has(run.deviceId) || !run.code || run.composite || run.byOthers || ownZoneLine(host, run)) continue;
+    if (!ids.has(run.deviceId) || !run.code || (run.composite && !asParts(run.composite)) || run.byOthers || ownZoneLine(host, run)) continue;
     // Existing cable the job reuses, or cable another trade furnishes, is not bought (Englewood gap 3, Hillsdale gap 12).
-    if (isUnboughtCable(cableTypeOf(host, run.code))) continue;
+    if (isUnboughtCable(cableTypeOf(host, run.code)) || (run.composite && isUnboughtCable(cableTypeOf(host, run.composite)))) continue;
     // A takeover door reuses its wiring to the old panel's closet (Pinelands, hub job 161 gap 1).
     if (readerSwapOnly(byId.get(run.deviceId)!)) continue;
     // A door with no lock pulls no lock power run.
