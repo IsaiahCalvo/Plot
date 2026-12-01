@@ -349,11 +349,11 @@ export function alarmChecks(host: Pick<SystemHost, "stencil" | "typicals" | "dev
   const dscJob = points.some((p) => p.role === "bp" && isDscAlarm(host, p.device));
   if (lost.length > 0) out.push(finding("alarm", "fail", "no-zone", `No free zone: ${lost.map((p) => p.device.name).join(", ")} ${lost.length === 1 ? "lands" : "land"} on no alarm board. Add ${dscJob ? "an HSM2108" : "a BE32"} expander near ${lost.length === 1 ? "it" : "them"}.`, lost.map((p) => p.device)));
   // A DSC Bell output gives 700 mA (HS2128 install guide p5): sirens past that need an HSM2204 output module or an
-  // HSM2300 supply. A warning, as the engineer's set may power them so.
+  // HSM2300 supply. A note, not a fault: the siren is Plot's pick when the set names none, and Plot draws neither yet.
   for (const head of points.filter((p) => p.role === "bp" && isDscAlarm(host, p.device))) {
     const sirens = points.filter((p) => p.role === "ss" && p.panel === head.device.name && p.input === "Bell");
     const ma = sirens.reduce((sum, p) => sum + sirenMa(host, p.device), 0);
-    if (ma > DSC_BELL_MA) out.push(finding("alarm", "warn", `bell-${head.device.name}`, `${head.device.name}'s Bell output gives ${DSC_BELL_MA} mA, and its ${sirens.length} sirens draw ${ma} mA. Put the rest on an HSM2204 output module or an HSM2300 power supply.`, sirens.map((p) => p.device)));
+    if (ma > DSC_BELL_MA) out.push(finding("alarm", "info", `bell-${head.device.name}`, `${head.device.name}'s Bell output gives ${DSC_BELL_MA} mA, and its ${sirens.length} sirens draw ${ma} mA. Put the rest on an HSM2204 output module or an HSM2300 power supply.`, sirens.map((p) => p.device)));
   }
   const unpaired = points.filter((p) => isWirelessRole(p.role) && !p.board);
   if (unpaired.length > 0) out.push(finding("alarm", "fail", "no-hub", `No wireless hub: ${unpaired.map((p) => p.device.name).join(", ")} ${unpaired.length === 1 ? "pairs" : "pair"} with nothing. Place a WH52 (Type I7) within 300 ft.`, unpaired.map((p) => p.device)));

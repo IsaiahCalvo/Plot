@@ -148,9 +148,12 @@ describe("DSC PowerSeries Neo wired alarm, I18 to I23 (job 02 gap)", () => {
       const bom = JSON.stringify(await ok("schedule", "show", "N", "bom"));
       for (const part of ["HS2128", "HSM2108", "HS2LCD", "ISC-PDL1-W18G", "SD-15W"]) expect(bom).toContain(part);
       expect(bom).not.toMatch(/BP52|BE32|BK22|BR11/);
-      // Two SD-15W sirens draw 808 mA on a 700 mA Bell output.
+      // Two SD-15W sirens draw 808 mA on a 700 mA Bell output: a note, since the siren is Plot's pick.
       const findings = JSON.stringify(await ok("check", "N"));
       expect(findings).toContain("Bell output gives 700 mA");
+      const issue = (await ok("job", "check", "N")).checks.issue;
+      expect(JSON.stringify(issue.failing ?? [])).not.toContain("Bell output");
+      expect(JSON.stringify(issue.noted ?? [])).toContain("Bell output gives 700 mA");
       // And back: one undo step each way.
       await ok("job", "alarm", "N", "verkada");
       expect((await ok("job", "alarm", "N")).alarm).toBe("verkada");
