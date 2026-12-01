@@ -113,6 +113,21 @@ export function probe<Host extends object, T>(key: string, host: Host, ask: (hos
   }
 }
 
+/** Off in a process that lays the job out once and exits (the `plot` command, set-schedules/index.ts): nothing asks later what a watch read. */
+let readsAsked = true;
+export function askReadsLater(on: boolean): void {
+  readsAsked = on;
+}
+
+/**
+ * The job a watch's own copy stands for, where nothing will ask later what the watch read: an answer worked out
+ * from the whole job (the panel layout) is the same either way, and keyed on each watch's copy it was worked out
+ * once a watch, 30 times in one `job check` of a 1,000-device set (blind test set 6 job 04, round 7).
+ */
+export function plainJob<Host extends object>(host: Host): Host {
+  return !readsAsked && running && running.watched === host ? (running.host as Host) : host;
+}
+
 const UNREAD = Symbol("unread");
 const fieldReads = new Map<string, Read>();
 const fieldRead = (key: string): Read => {

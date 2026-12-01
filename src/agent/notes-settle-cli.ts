@@ -59,12 +59,33 @@ function markSegment(grid: Occupancy, at: ToPaper, perPt: number, a: readonly nu
   if (![a[0], a[1], b[0], b[1]].every((v) => Number.isFinite(v))) return;
   const [ax, ay, bx, by] = [a[0]!, a[1]!, b[0]!, b[1]!];
   const steps = Math.min(4000, Math.max(1, Math.ceil((Math.hypot(bx - ax, by - ay) * perPt) / (grid.cellIn / 10))));
+  // Samples a tenth of a cell apart mostly land in the cell before them: marking a cell twice changes nothing
+  // (markBusy keeps the larger amount), so a sample on the last one's cells is skipped (blind test set 6 job 04: 1.6 s
+  // of `job check`).
+  const ox = grid.area.xIn;
+  const oy = grid.area.yIn;
+  const cell = grid.cellIn;
+  let c0 = NaN;
+  let r0 = NaN;
+  let c1 = NaN;
+  let r1 = NaN;
   for (let i = 0; i <= steps; i += 1) {
     const x = ax + ((bx - ax) * i) / steps;
     const y = ay + ((by - ay) * i) / steps;
     if (x < clip[0] || x > clip[2] || y < clip[1] || y > clip[3]) continue;
     const p = at(x, y);
-    markBusy(grid, { xIn: p.x - 0.001, yIn: p.y - 0.001, widthIn: 0.002, heightIn: 0.002 }, amount);
+    const xIn = p.x - 0.001;
+    const yIn = p.y - 0.001;
+    const a0 = Math.floor((xIn - ox) / cell);
+    const b0 = Math.floor((yIn - oy) / cell);
+    const a1 = Math.ceil((xIn + 0.002 - ox) / cell);
+    const b1 = Math.ceil((yIn + 0.002 - oy) / cell);
+    if (a0 === c0 && b0 === r0 && a1 === c1 && b1 === r1) continue;
+    c0 = a0;
+    r0 = b0;
+    c1 = a1;
+    r1 = b1;
+    markBusy(grid, { xIn, yIn, widthIn: 0.002, heightIn: 0.002 }, amount);
   }
 }
 
