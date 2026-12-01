@@ -12,6 +12,9 @@ import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { blockList } from "./describe.ts";
 import { findBlockRef, findDeviceRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
+import { typicalCameraStep } from "./commands-device.ts";
+import { typicalCamera } from "../document/view-cone-resolve.ts";
+import type { Step } from "./session.ts";
 
 /**
  * Finding and adding Blocks for a device kind (`block find`, `block add`).
@@ -71,7 +74,7 @@ export const BLOCK_COMMANDS: Command[] = [
         const hits = new Set(
           doc.stencil.blocks
             .filter((b) => {
-              const text = [b.name, series.get(b.seriesId) ?? "", b.categoryId ? (categories.get(b.categoryId) ?? "") : "", b.figure, FIGURE_WORDS[b.figure] ?? ""].join(" ").toLowerCase();
+              const text = [b.name, series.get(b.seriesId) ?? "", b.categoryId ? (categories.get(b.categoryId) ?? "") : "", b.figure, FIGURE_WORDS[b.figure] ?? "", ...typicalModelWords(doc, b.defaultTypicalId)].join(" ").toLowerCase();
               return words.every((w) => new RegExp(`(^|[^a-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(text));
             })
             .map((b) => b.id),
@@ -152,12 +155,59 @@ export const BLOCK_COMMANDS: Command[] = [
   {
     name: "device block",
     usage: "plot device block <job> <tag>[,<tag>...] --block <block>",
-    summary: "Move placed Devices to another Block. They keep their tags and places; a Typical they took from the old Block's default follows the new one's. One undo step.",
-    run: (ctx, args) =>
-      write(ctx, args, (doc) => {
+    summary: "Move placed Devices to another Block. They keep their tags and places and take the new Block's default Typical, unless you gave them another; a camera Model typed for the old camera gives way. The reply names what was kept. One undo step.",
+    run: (ctx, args) => {
+      const kept: string[] = [];
+      const cleared: { tag: string; was: string; now: string }[] = [];
+      let deviceIds: string[] = [];
+      const written = write(ctx, args, (doc) => {
         const tags = arg(args, 1, "the Device tags, like ACP-1-01").split(",").map((tag) => tag.trim()).filter(Boolean);
-        const deviceIds = tags.map((tag) => findDeviceRef(doc, tag).id);
-        return [{ type: "setDeviceBlock", deviceIds, blockId: findBlockRef(doc, need(args, "block", "the Block to move them to")).id }];
-      }),
+        deviceIds = tags.map((tag) => findDeviceRef(doc, tag).id);
+        const target = findBlockRef(doc, need(args, "block", "the Block to move them to"));
+        return [(now) => [{ type: "setDeviceBlock", deviceIds, blockId: target.id }, ...blockTypicalActions(now, deviceIds, target.id, arg(args, 0, "the job"), kept)], typicalCameraStep(() => deviceIds, cleared)] satisfies Step[];
+      });
+      const models = [...new Map(cleared.map((one) => [one.tag, one] as const)).values()].map((one) => `${one.tag} takes its Typical's camera, ${one.now}, in place of the Model ${one.was}. To keep ${one.was}, type it again with plot device set --model.`);
+      return { ...written, ...(kept.length ? { kept } : {}), ...(models.length ? { models } : {}) };
+    },
   },
 ];
+
+/**
+ * A Device moved to another Block takes that Block's default Typical when the one it holds is the old Block's default:
+ * C-1-04 moved from the dome Block to the dual head Block kept the dome's N60, so the BOM and Camera Schedule printed a
+ * dome under a dual head Block, with no word (blind test set 7, job 04 round 3 bug 3; job 03 bug 5). A Typical he gave it
+ * that is not the old Block's default stays, and the reply says so with the line that changes it.
+ */
+function blockTypicalActions(doc: PlotDocument, deviceIds: readonly string[], blockId: string, job: string, kept: string[]): PlotAction[] {
+  const target = doc.stencil.blocks.find((block) => block.id === blockId);
+  const fresh = target?.defaultTypicalId ? doc.typicals.find((typical) => typical.id === target.defaultTypicalId) : undefined;
+  const follow: string[] = [];
+  for (const id of deviceIds) {
+    const device = doc.devices.find((one) => one.id === id);
+    if (!device || device.blockId === blockId || device.typical?.kind !== "ref") continue;
+    const own = doc.typicals.find((typical) => typical.id === (device.typical as { typicalId: string }).typicalId);
+    if (!own || own.id === fresh?.id) continue;
+    const oldDefault = doc.stencil.blocks.find((block) => block.id === device.blockId)?.defaultTypicalId;
+    if (fresh && own.id === oldDefault) follow.push(id);
+    else {
+      const quoted = /\s/.test(job) ? `"${job}"` : job;
+      kept.push(fresh
+        ? `${device.name} keeps its Typical ${typicalCode(own)}, not ${target!.name}'s ${typicalCode(fresh)}. To use ${typicalCode(fresh)}: plot device set ${quoted} ${device.name} --typical ${typicalCode(fresh)}.`
+        : `${device.name} keeps its Typical ${typicalCode(own)}: ${target!.name} has no Typical of its own. To change it: plot device set ${quoted} ${device.name} --typical <code>.`);
+    }
+  }
+  return follow.length ? [{ type: "setDeviceTypical", deviceIds: follow, value: "default" } as PlotAction] : [];
+}
+
+/**
+ * The model its default Typical holds, so `block find` finds a Block by the camera or part it buys: the job's CM4 Block on
+ * R41 (Avigilon 10.0C-H5DH-DO1-IR) was "No Block matches", and the hint made a second Block for the same camera (blind
+ * test set 7, job 04 round 3 bug 4; job 03 gap 8). The Typical's camera, else its first keyed row, with its maker.
+ */
+function typicalModelWords(doc: PlotDocument, typicalId: string | null | undefined): string[] {
+  const typical = typicalId ? doc.typicals.find((one) => one.id === typicalId) : undefined;
+  if (!typical) return [];
+  const camera = typicalCamera(typical)?.product ?? "";
+  const lead = typical.parts.find((part) => part.key === 1);
+  return [camera, lead ? `${lead.maker} ${lead.partNumber}` : ""].filter((words) => words.trim());
+}

@@ -442,6 +442,10 @@ function boughtModel(device: Device, row: Typical["parts"][number] | undefined, 
   const typed = typedModel(device) || (kind === "camera" ? blockCamera(device, row) : "");
   const own = (row?.partNumber ?? "").trim();
   if (!typed || !row || typed.toLowerCase() === own.toLowerCase()) return "";
+  // The row's own model typed with its maker in front ("Avigilon 15.0C-H5A-3MH" on R4's 15.0C-H5A-3MH) is the row's own:
+  // the same Typical split into two BOM rows, 3 typed and 5 not (blind test set 7, job 03 round 3 gap 6).
+  const maker = (row.maker ?? "").trim();
+  if (maker && typed.toLowerCase() === `${maker} ${own}`.toLowerCase()) return "";
   // A door's typed Model takes its reader only when it names a reader (Cape May's AD64), not the intercom at that door (Somerset's TD53).
   if (kind === "cardReader" && !READER_MODEL.test(typed)) return "";
   // A row number that only runs on past the typed model in the same word (CSD2X2VRU over a typed CSD2X2VR) is another
@@ -822,7 +826,7 @@ function boughtFor(host: SetScheduleHost, part: TypicalPart, device: Device): bo
   // swap only" buys none of its Typical's rows (Pinelands, hub job 161 gap 1). The reader is the lead row, never listed here.
   if (readerSwapOnly(device) && !/license/i.test(part.description)) return false;
   // A door's lock, contact or REX said existing and kept (device status ... --keep) is not bought (KAL-693, Lopatcong MS).
-  if (keepsRow(device, part)) return false;
+  if (keepsRow(device, part, typicalOf(host, device))) return false;
   // A door with no lock buys no lock, transfer or release relay (Paterson, hub job 164 gap 2).
   if (doorHasNoLock(device) && (DOOR_HARDWARE_ROW.test(`${part.description} ${part.partNumber}`) || /\brelay\b|ACC-IOX-RELAY/i.test(`${part.description} ${part.partNumber}`))) return false;
   if (/\bby others\b|\blocksmith\b|\bowner\b/i.test(deviceField(device, "hardware")) && DOOR_HARDWARE_ROW.test(`${part.description} ${part.partNumber}`)) return false;

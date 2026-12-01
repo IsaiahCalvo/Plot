@@ -151,7 +151,7 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   FE: rackItem("FE", "fiberEnclosure", "Fiber Enclosure", "Leviton", "Opt-X UHDX 1RU Fiber Enclosure", "5R1UD-S12", 1, { art: "vendor:leviton/5R1UD-S12:front" }),
   PDU: rackItem("PDU", "pdu", "PDU", "APC", "Basic Rack PDU 1U, 120V 15A, (10) 5-15R", "AP9562", 1),
   UPS: rackItem("UPS", "ups", "UPS", "APC", "Smart-UPS X 2000VA Rack/Tower LCD 120V", "SMX2000LVUS", 2, { amps: 16, outputVa: 1920 }),
-  NVR: rackItem("NVR", "nvr", "NVR", "", "Network Video Recorder for the non-Verkada cameras (model per the camera schedule)", "", 2, { drops: 1, power: "Per model" }),
+  NVR: rackItem("NVR", "nvr", "NVR", "", "Network Video Recorder (model per the camera schedule)", "", 2, { drops: 1, power: "Per model" }),
   // Swaps he can pick on a box (gear overrides, BUILD-PLAN slice 10). Plot never picks these itself. Sizes are
   // the makers' rack units; amps are left out where the rack's load, not the nameplate, is what prints (the UPS
   // row of the current table) or where the maker states none at 120 VAC.

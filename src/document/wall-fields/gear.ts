@@ -201,6 +201,35 @@ function nonVerkadaCamera(host: WallFieldHost, device: Device): boolean {
   return NOT_VERKADA_CAMERA.test(words) && !/verkada/i.test(deviceField(device, "model"));
 }
 
+/**
+ * The maker of the camera a recorder records: the Typical's row for its camera, unless a Model typed on the Device leads
+ * with another maker the job's Typicals name. Empty when nothing names one.
+ */
+function recordedMaker(host: WallFieldHost, device: Device, makers: readonly string[]): string {
+  const typed = deviceField(device, "model").trim().toLowerCase();
+  const lead = makers.find((maker) => typed.startsWith(`${maker.toLowerCase()} `));
+  if (lead) return lead;
+  const typical = deviceTypical(host, device);
+  const product = (typical ? typicalCamera(typical)?.product ?? "" : "").toUpperCase();
+  if (!typical || !product) return "";
+  return typical.parts.find((row) => row.partNumber.trim() && product.includes(row.partNumber.trim().toUpperCase()))?.maker.trim() ?? "";
+}
+
+/**
+ * The makers of the cameras a closet's recorder records, all in its building: an all-Avigilon job's NVR read "for the
+ * non-Verkada cameras", which names a maker the job does not have (blind test set 7, job 03 round 3 gap 7).
+ */
+function recordedMakers(host: WallFieldHost, closet: Closet, all: readonly Closet[]): string[] {
+  const buildings = new Map(linkClosetsOf(host as never).map((item) => [item.id, (item.building ?? "").trim().toLowerCase()]));
+  const building = buildings.get(closet.key) ?? "";
+  const makers = [...new Set(host.devices.flatMap((d) => typicalOf(host, d)?.parts.map((row) => row.maker.trim()) ?? []).filter(Boolean))].sort((a, b) => b.length - a.length);
+  const cameras = all.filter((c) => (buildings.get(c.key) ?? "") === building).flatMap((c) => c.field).filter((d) => nonVerkadaCamera(host, d));
+  const named = cameras.map((d) => recordedMaker(host, d, makers));
+  // One camera with no maker leaves the words plain: naming only some makers would leave the others out.
+  if (named.some((maker) => !maker)) return [];
+  return [...new Set(named)].sort((a, b) => a.localeCompare(b));
+}
+
 /** An Eagle Eye camera: its typed model or its Typical's camera is Eagle Eye's (EN-CDUM-008a, "Eagle Eye DF04"). */
 function eagleEyeCamera(host: WallFieldHost, device: Device): boolean {
   if (findBlock(host.stencil, device.blockId)?.categoryId !== "cameras") return false;
@@ -501,6 +530,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   // Network: the drops, and the gear's own.
   const own = wall.filter((g) => g.drops).map((g) => ({ tag: g.tag, ...(g.deviceId ? { deviceId: g.deviceId } : {}) }));
   const nvrTag = rackNvr ? nvrTagFor(host, closet, all) : undefined;
+  const nvrMakers = rackNvr ? recordedMakers(host, closet, all) : [];
   // A recorder he hid takes no patch panel or switch port (Wildwood gap 7: NVR-2 hidden, still on PP-1 and SW-IDF 1).
   if (nvrTag && !edits.get("nvr")?.hidden) own.push({ tag: nvrTag });
   // Switch equipment in this closet that is no Switch Device (Land all's "SW-MDF") names the rack's switch, so G02 and the Patching Schedule agree.
@@ -527,7 +557,12 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   // A closet whose every drop is a camera (the recorder's own drop aside) takes EDC's camera head end (rack-fill.ts).
   const dataDrops = [...cat6, ...cat6a, ...reusedData];
   const camerasOnly = dataDrops.length > 0 && doors.length === 0 && paging.length === 0 && alarm.length === 0 && wall.every((g) => !g.drops || g.kind === "nvr") && dataDrops.every((d) => deviceSystem(host as unknown as HomeHost, d) === "video");
-  const net = rackFor({ closet, cat6, ...(camerasOnly ? { camerasOnly: true } : {}), reused: reusedData, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, ...(nvrNew ? { nvrOurs: true } : {}), fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(ownersPanels ? { ownersPanels: true } : {}), ...(panelWordsTheirs ? { ownersRack: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), ...(ownInjector.length ? { poePlusPlus: ownInjector.length } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), ...(nvrTag && host.devices.some((d) => eagleEyeCamera(host, d)) ? { eagleEye: true } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
+  // A new closet whose riser says its panels are by others holds the owner's new network gear, not gear on site (job 01).
+  // So does a closet on the owner's network on a job the owner furnishes, unless it is marked existing: owner furnished
+  // is not existing. A brand-new school's BOM read "the owner's existing PoE switch" (blind test set 7, job 02 round 2,
+  // gap 12: Yonkers Community School 35, new construction, spec 1.01 b has the owner furnish the devices).
+  const ownersNew = (panelWordsTheirs || (closet.setting.network === "others" && jobOwnerFurnishes(host as never))) && closet.setting.wall !== "existing" && closet.setting.rack !== "existing";
+  const net = rackFor({ closet, ...(ownersNew ? { ownersNew: true } : {}), cat6, ...(camerasOnly ? { camerasOnly: true } : {}), reused: reusedData, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, ...(nvrNew ? { nvrOurs: true } : {}), fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(ownersPanels ? { ownersPanels: true } : {}), ...(panelWordsTheirs ? { ownersRack: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), ...(ownInjector.length ? { poePlusPlus: ownInjector.length } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), ...(nvrMakers.length ? { nvrMakers } : {}), ...(nvrTag && host.devices.some((d) => eagleEyeCamera(host, d)) ? { eagleEye: true } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
   // No rack (job 63 gap 3: a small shelter closet with one switch on the wall): the rack's gear hangs on the
   // plywood instead, and the rack frame, its cable managers and its PDU are not drawn or bought.
   // A recorder on a wall shelf with one switch's drops and no fiber takes no rack either: the switch hangs on the
@@ -588,11 +623,6 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   // Panels whose doors take no fire alarm tie-in draw no "Fire Alarm Tie-In (by others)" box (KAL-699 gap 17).
   const fireBuilds = panelJob((host.sections ? host : { ...host, sections: [] }) as unknown as PanelHost).builds.filter((build) => closet.headEnds.some((device) => device.id === build.panel.device.id));
   const noFireTie = fireBuilds.length > 0 && fireBuilds.every((build) => build.noFireTie);
-  // A new closet whose riser says its panels are by others holds the owner's new network gear, not gear on site (job 01).
-  // So does a closet on the owner's network on a job the owner furnishes, unless it is marked existing: owner furnished
-  // is not existing. A brand-new school's BOM read "the owner's existing PoE switch" (blind test set 7, job 02 round 2,
-  // gap 12: Yonkers Community School 35, new construction, spec 1.01 b has the owner furnish the devices).
-  const ownersNew = (panelWordsTheirs || (closet.setting.network === "others" && jobOwnerFurnishes(host as never))) && closet.setting.wall !== "existing" && closet.setting.rack !== "existing";
   const out = { closet, wall, rack, ...(ownersNew ? { ownersNew: true as const } : {}), ...(panelsToOwner ? { panelsToOwner: true as const } : {}), ...(shelf ? { shelf: true as const } : {}), ...(noFireTie ? { noFireTie: true as const } : {}), ...(arriving.length ? { arriving } : {}), ...(noChannel.length ? { noChannel } : {}), ...(hidden.length ? { hidden } : {}), runs: [...runs].map(([code, count]) => ({ code, count })).filter((r) => r.count > 0).sort((a, b) => a.code.localeCompare(b.code)), warnings };
   const { total } = currentRows(out);
   // NEC 210.19/210.20: a continuous load on a 20 A circuit stays at 80%, 16 A.
