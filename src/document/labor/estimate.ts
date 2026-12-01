@@ -2,7 +2,7 @@ import type { PlotDocument } from "../model.ts";
 import { nyquistAddOn } from "../systems/paging-addon.ts";
 import { amplifierClosets } from "../systems/paging-owner-gear.ts";
 import { deviceField, findBlock, lockPowerValue, poeMasterStation, type Device } from "../device.ts";
-import { isReplacement, isWork, statusOf } from "../device-status.ts";
+import { isOwnerFurnished, isReplacement, isWork, statusOf } from "../device-status.ts";
 import { sitesSeparate } from "../site-split.ts";
 import { deviceSite } from "../closet-homes.ts";
 import { keptParts } from "../door-kept.ts";
@@ -36,6 +36,7 @@ import { lensDevices } from "../systems/lens-roles.ts";
 import { clockDevices, isWireless } from "../systems/clock-roles.ts";
 import { ATS_INTEGRATOR_ID, integratorOnlyIds } from "../systems/lens-sign-typicals.ts";
 import { typicalOfDevice } from "../systems/host.ts";
+import { intrusionRole, isWirelessRole, type IntrusionRole } from "../systems/intrusion-points.ts";
 import { tradeSizeInches } from "../conduit-size.ts";
 import { PAGING_BACKUP_IDS } from "../wall-fields/catalog.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
@@ -301,12 +302,20 @@ const HARDWARE_OUTSIDE = /\b(exterior|outdoor)\b(?!\s+trim)/i;
 const outsideDoor = (words: string) => EXTERIOR.test(words) || (/\bentrance\b/i.test(words) && !/\b(inner|interior|inside)\b/i.test(words));
 
 /** The calculator's lock row for a lock part on the door's Typical; null for a door operator or turnstile. */
-export function lockRateOf(part: Pick<PartSpec, "kind" | "label" | "productId">): string | null {
+export function lockRateOf(part: Pick<PartSpec, "kind" | "label" | "productId" | "keyText">): string | null {
   const words = `${part.label} ${part.productId}`;
   if (part.kind === "maglock" || /maglock|magnetic lock/i.test(words)) return "ac.lock.maglock";
   if (part.kind === "exitDevice" || /exit device|panic|crash bar/i.test(words)) return "ac.lock.exit";
   if (/wireless|\bNDE\d*|\bLE\d*\b|\bAD-?[34]00\b/i.test(words)) return "ac.lock.wireless";
   if (part.kind === "strike" || /strike/i.test(words)) return /\brim\b|surface|\b9[456]\d\d/i.test(words) ? "ac.lock.rim" : "ac.lock.recessed";
+  // A drawing's generic lock ("Electric Lock w/ Built-in REX Switch", library A46) is whatever its Typical's row buys:
+  // St. Joseph HS's A3 row reads "Von Duprin, Electric Strike or Electric Retractor, 6000 Series" (the design's AC2
+  // door, T402 p.30), priced as a mortise lock at 2 h, not EDC's recessed strike at 3 h (blind test set 7 job 04).
+  const row = part.keyText ?? "";
+  if (part.kind === "lock" && row && !/mortise|mortice|lever|handle|cylindrical|\bND\d\d/i.test(words)) {
+    if (/maglock|magnetic lock/i.test(row)) return "ac.lock.maglock";
+    if (/\bstrike\b/i.test(row)) return /\brim\b|surface|\b9[456]\d\d/i.test(row) ? "ac.lock.rim" : "ac.lock.recessed";
+  }
   // V2.1.3 gives an electrified lever its own row (LOCK.EL_HANDLE): EDC's OWNCS closet doors take ND80EU levers.
   if (part.kind === "lock" && /\b(lever|handle|cylindrical)\b|\bND\d\d/i.test(words) && !/mortise|mortice/i.test(words)) return "ac.lock.handle";
   if (part.kind === "lock") return "ac.lock.mortise";
@@ -446,6 +455,39 @@ function gatewayLabor(ctx: Ctx, door: AccessDoor): void {
   if (door.members.some((device) => isWork(device) && lockPowerValue(deviceField(device, "lockPower")) === "At door")) t.add("ac.gateway.supply", 1, tag);
 }
 
+/** What a Device's own Typical draws for a door: a new lock, a contact, a reader or intercom. */
+function drawsFor(doc: PlotDocument, device: Device): { lock: boolean; contact: boolean; reader: boolean } {
+  const typical = deviceTypical(doc, device);
+  const parts = typical?.wiring ? partsWithRowWords(typical) : [];
+  return {
+    lock: parts.some((part) => LOCK_KINDS.has(part.kind) && !part.existing),
+    contact: parts.some((part) => part.kind === "doorContact"),
+    reader: parts.some((part) => part.kind === "cardReader" || part.kind === "intercom"),
+  };
+}
+
+/**
+ * A Door Schedule row joins a contact Block to the nearest reader door. A lock-only door on the contact Block (library
+ * A46: a strike, its REX and a contact on one Typical) beside a reader door whose own Typical draws its own lock or
+ * contact is a second door, not that door's contact: St. Joseph HS's D-1-05 was priced as part of the reader door
+ * next to it (blind test set 7 job 04, bug 3). Each such Device is its own door here.
+ */
+function splitLockDoors(doc: PlotDocument, door: AccessDoor): AccessDoor[] {
+  if (door.exit || door.own || door.members.length < 2) return [door];
+  const alone = door.members.filter((device) => {
+    const draws = drawsFor(doc, device);
+    return draws.lock && draws.contact && !draws.reader;
+  });
+  const rest = door.members.filter((device) => !alone.includes(device));
+  if (alone.length === 0 || rest.length === 0) return [door];
+  if (!rest.some((device) => { const draws = drawsFor(doc, device); return draws.lock || draws.contact; })) return [door];
+  const lead = rest.includes(door.lead) ? door.lead : (rest.find((device) => doorRoleOf(doc.stencil, device) === "reader") ?? rest[0]!);
+  return [
+    { ...door, lead, members: [lead, ...rest.filter((device) => device !== lead)] },
+    ...alone.map((device): AccessDoor => ({ lead: device, members: [device], reader: "", contact: device.name, rex: "", door: deviceField(device, "door").trim() || device.name })),
+  ];
+}
+
 /** One door's hours, row by row as the access calculator sums a door type (LaborCalc rows 3 to 10). */
 function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks: string[]): "reader" | "monitor" | null {
   const { doc, t } = ctx;
@@ -475,7 +517,8 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   // An elevator reader is no door to V2.1.3 (J2 leaves it out): its field work (M26) and set-up (M27) are its own rows.
   if (!intercom && elevatorReader(doc, door)) {
     t.add("ac.elevator.field", 1, tag);
-    t.add("ac.elevator.setup", 1, tag);
+    // An owner-furnished cab reader is the owner's to set up and test (job 02's spec, as accessHead's set-up).
+    if (!door.members.filter((device) => isWork(device)).every((device) => isOwnerFurnished(device))) t.add("ac.elevator.setup", 1, tag);
     return null;
   }
   const readerRate = kept.has("reader") ? "ac.reader.keep" : status === "replace" ? "ac.reader.upgrade" : "ac.reader.new";
@@ -524,7 +567,13 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   // A wireless lock door is INTERIOR whatever side it is on: the lock's own body is the work, with no cable at the
   // door. New Hanover's calculators (blind test set 4 job 01, Door Type 2, D6) price Murrayville's eleven AD400s
   // INTERIOR, the SOW's "exterior door" ones among them; East Rockaway's V2 (46) and OneKey's V1.4 (column C) agree.
-  t.add(!hasReader && !wireless ? "ac.side.monitor" : wireless ? "ac.side.interior" : marked ? "ac.side.marked" : outside ? "ac.side.exterior" : "ac.side.interior", 1, tag);
+  // A door with a lock EDC's board runs and no reader (library A46: a strike, its REX and a contact; or an old door kept
+  // whole and tied to the new board, `--keep all`) is a locked door, not a sensor: EDC's calculator gives it its side
+  // and counts it a door (South River's Door Type 3 takeover doors: EXISTING, EXTERIOR, lock N/A, REUSE WIRING).
+  // MONITOR ONLY is the "sensor-only / ajar" point (V2.1.3 Labor Database J22). St. Joseph ES's kept doors and St.
+  // Joseph HS's AC2 doors took 0.25 h as monitor only (blind test set 7 jobs 03 and 04).
+  const locked = !hasReader && !wireless && (doorLocks.length > 0 || kept.has("lock"));
+  t.add(!hasReader && !wireless && !locked ? "ac.side.monitor" : wireless ? "ac.side.interior" : marked ? "ac.side.marked" : outside ? "ac.side.exterior" : "ac.side.interior", 1, tag);
   let secondLeaves = 0;
   if (!kept.has("lock")) {
     const locks = typicals.flatMap((typical) => (typical.wiring ? partsWithRowWords(typical) : [])).filter((part) => LOCK_KINDS.has(part.kind) && !part.existing);
@@ -574,7 +623,7 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   const verkadaIntercom = typicals.some((typical) => typical.parts.some((row) => /verkada/i.test(row.maker) || /\bTD[56]\d/i.test(row.partNumber)));
   // A door station drawn on a reader door's Typical brings its own data run the same way (the reader's L is no data run).
   if ((intercom || stationDrawn) && !verkadaIntercom) t.add("ac.intercom.run", newRunCount(doorRuns, true), tag);
-  return hasReader || wireless ? "reader" : "monitor";
+  return hasReader || wireless || locked ? "reader" : "monitor";
 }
 
 // MP15xx is Mercury's current host (EDC's OWNCS MC-MP1502); MR16IN/OUT are I/O boards, their own V2.1.3 row (C31).
@@ -695,7 +744,7 @@ function elevatorControllers(ctx: Ctx, builds: ReturnType<typeof panelJob>["buil
   if (priced > 0) ctx.t.notes.push(`The elevator controller's floor relays take the I/O board row, one relay board a cab, as EDC's calculator prices an elevator's relay board: ${priced} board${priced === 1 ? "" : "s"}.`);
 }
 
-function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string, intercomClosets: ReadonlySet<string>): void {
+function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string, intercomClosets: ReadonlySet<string>, owned: { readonly reader: number; readonly monitor: number }): void {
   const { doc, t } = ctx;
   const byId = new Map(doc.devices.map((device) => [device.id, device]));
   // A Mercury panel hangs as one enclosure ("unified"); its boards (MP1502 host, MR52 subs, MR16 I/O) are inside it.
@@ -816,11 +865,16 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
     t.notes.push("System set-up and project management have no rate: Plot finds no Verkada or Mercury controller to price them by.");
     return;
   }
-  head(`ac.setup.${brand}.door`, doors);
-  head(`ac.setup.${brand}.sensor`, monitors);
-  head(`ac.setup.${brand}.job`, 1);
+  // Owner-furnished doors take install hours only: the owner sets them up (job 02's spec, 28 00 00 1.21: "Programming,
+  // software, and materials necessary for initial configuration ... is by others"; blind test set 7 job 02).
+  const setDoors = Math.max(0, doors - owned.reader);
+  const setMonitors = Math.max(0, monitors - owned.monitor);
+  head(`ac.setup.${brand}.door`, setDoors);
+  head(`ac.setup.${brand}.sensor`, setMonitors);
+  if (setDoors + setMonitors > 0) head(`ac.setup.${brand}.job`, 1);
   head(`ac.pm.${brand}`, doors);
   t.notes.push("System set-up and project management are in dollars, as EDC's calculator has them, with no hours.");
+  if (owned.reader + owned.monitor > 0) t.notes.push(`The owner furnishes ${owned.reader + owned.monitor} door${owned.reader + owned.monitor === 1 ? "" : "s"}. They take install hours only: their system set-up is the owner's.`);
 }
 
 type CameraSet = "ipro" | "vk" | "video";
@@ -828,11 +882,16 @@ type CameraSet = "ipro" | "vk" | "video";
 const HEAD_END_BOXES: ReadonlySet<string> = new Set(["kvm", "console", "workstation"]);
 type CameraMount = "indoor" | "outdoor" | "pendant" | "pole";
 
-/** A camera on a pole: a pole Typical (its views mount on a pole) or a Location that names one. */
-function onPole(doc: PlotDocument, device: Device): boolean {
+/** The mounts a camera Typical's views draw ("pendant", "wallArm", "corner"); none when it draws no views. */
+function viewMounts(doc: PlotDocument, device: Device): string[] {
   const context = deviceTypical(doc, device)?.wiring?.context;
   const views: readonly { readonly mount?: string }[] = context && "views" in context ? ((context.views ?? []) as readonly { readonly mount?: string }[]) : [];
-  return views.some((view) => view.mount === "pole") || /\bpole\b/i.test(deviceField(device, "location"));
+  return views.flatMap((view) => (view.mount ? [view.mount] : []));
+}
+
+/** A camera on a pole: a pole Typical (its views mount on a pole) or a Location that names one. */
+function onPole(doc: PlotDocument, device: Device): boolean {
+  return viewMounts(doc, device).includes("pole") || /\bpole\b/i.test(deviceField(device, "location"));
 }
 
 /** A camera hung on a pipe: a pendant mount or cap, a drop pipe, a light grid. */
@@ -869,7 +928,12 @@ function cameraMount(doc: PlotDocument, device: Device, parking: boolean): Camer
   if (onPole(doc, device)) return "pole";
   const typical = deviceTypical(doc, device);
   const words = `${typical?.subtitle ?? ""} ${typical?.parts.map((part) => `${part.description} ${part.partNumber}`).join(" ") ?? ""} ${deviceField(device, "location")}`;
-  if (PENDANT.test(words)) return "pendant";
+  // A Typical that draws its mounts says how the camera hangs. "Pendant" in a dome's name is the maker's word for the
+  // housing on a wall arm or corner bracket (Avigilon's "Pendant Wall Mount", "Pendant Corner Mount"): that camera is
+  // on a wall, not on a pipe. St. Joseph's 41 wall and corner multi-sensors were priced as pipe pendants (blind test
+  // set 7 job 03); their views draw wallArm and corner.
+  const mounts = viewMounts(doc, device);
+  if (mounts.length > 0 ? mounts.includes("pendant") || PENDANT.test(deviceField(device, "location")) : PENDANT.test(words)) return "pendant";
   if (cameraHangsOutdoor(doc, device) && !parkingWordAlone(deviceField(device, "location"), typical)) return "outdoor";
   if (parking && cameraClass(doc, device).outdoor && !ENCLOSED_ROOM.test(deviceField(device, "location"))) return "outdoor";
   return "indoor";
@@ -896,6 +960,11 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[
   const count = { ipro: 0, vk: 0, video: 0 };
   const parking = parkingJob(doc);
   let high = 0;
+  // Cameras the owner furnishes take install hours only: their set-up (the VMS, Verkada's per-camera set-up) is the
+  // owner's, as job 02's spec has it ("System commissioning, programming, and testing will be performed by owner's
+  // representatives", 28 00 00 1.01 b and 1.21; blind test set 7 job 02).
+  let setUp = 0;
+  let ownerCameras = 0;
   for (const device of doc.devices) {
     if (categoryOf(doc, device) !== "cameras" || !isWork(device) || ctx.handled.has(device.id)) continue;
     ctx.handled.add(device.id);
@@ -905,10 +974,12 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[
     const tag = ctx.tag(device);
     const mount = cameraMount(doc, device, parking);
     count[set] += 1;
+    const owners = isOwnerFurnished(device);
+    if (owners) ownerCameras += 1;
     if (set === "vk") {
       const rate = mount === "indoor" ? "vk.indoor" : "vk.outdoor";
       t.add(rate, 1, tag);
-      t.add("vk.setup", 1, tag);
+      if (!owners) t.add("vk.setup", 1, tag);
       t.add("vk.run", runs, tag);
       ctx.vkCabling += t.hourDollars(rate) + runs * t.hourDollars("vk.run");
       continue;
@@ -917,8 +988,15 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[
     t.add(`ipro.${mount}`, 1, tag);
     t.add("ipro.run", runs, tag);
     t.scope = null;
+    if (!owners) setUp += 1;
     if (needsLift(doc, device, mount)) high += 1;
   }
+  // The VMS is set up on the recorders: when every recorder is another trade's (`gear set <job> <closet> NVR-1 --by
+  // others`), so is the set-up. Galaxy L9-11's recording is by others (Schneider), and Plot still priced 3 x 8 h
+  // (blind test set 7 job 01, bug 3). An owner-furnished recorder is installed, not set up.
+  const byId = new Map(doc.devices.map((device) => [device.id, device]));
+  const recorders = items.flatMap(({ items: boxes }) => boxes.filter((item) => item.kind === "nvr"));
+  const othersRecord = recorders.length > 0 && recorders.every((item) => item.byOthers || (!!item.deviceId && byId.has(item.deviceId) && isOwnerFurnished(byId.get(item.deviceId)!)));
   const recorded = count.ipro + count.video;
   const head: "ipro" | "video" = count.ipro >= count.video ? "ipro" : "video";
   const main: CameraSet = recorded >= count.vk ? head : "vk";
@@ -953,12 +1031,74 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[
     }
   }
   t.scope = head;
-  if (recorded > 0) t.add("ipro.vms", Math.ceil(recorded / 32));
+  const vmsCameras = othersRecord ? 0 : Math.min(setUp, recorded);
+  if (vmsCameras > 0) t.add("ipro.vms", Math.ceil(vmsCameras / 32));
+  if (recorded > 0 && othersRecord) t.notes.push("Every recorder is by others, so the VMS set-up is theirs and adds no hours.");
+  if (ownerCameras > 0) t.notes.push(`The owner furnishes ${ownerCameras} camera${ownerCameras === 1 ? "" : "s"}. They take install hours only: their set-up is the owner's.`);
   if (high > 0) t.add(liftRate(high), 1);
   t.scope = null;
   if (count.vk > 0) t.add("vk.training", 1);
   poleSiteLabor(ctx, count.vk);
   calculatorMinimums(ctx, count, vkSwitches, head);
+}
+
+/** Alarm sensors: each one a monitor-only point, a "Door Type 4 (DPI ONLY)" column on EDC's access calculator. */
+const ALARM_SENSORS: ReadonlySet<IntrusionRole> = new Set(["ms", "dpc", "wds", "wms", "db"]);
+
+const alarmDistance = (feet: number): string | null => {
+  const rate = distanceRate(feet);
+  return rate ? rate.replace(/^ac\.wire\./, "ac.alarm.wire.") : null;
+};
+
+/**
+ * An intrusion alarm, on the access calculator's rows as EDC prices one (rates.ts AC_DPI; owner's call,
+ * rule-evidence-audit.md fixes 113): each motion sensor or contact a monitor-only point (0.25 h) with new wiring (2 h)
+ * and its distance, or a wireless one paired at the head end (0.33 h); each expander or hub the gateway row (2.5 h);
+ * each RS-485 bus run to an expander, keypad or siren a shielded run (2 h); the keypad the reader rows (new, keypad);
+ * the panel the closet row (1.75 h) and its CAT 6 the controller run (1.5 h); set-up $75 a sensor (CONFIG.PER_DPI).
+ * Blind test set 7 job 02 listed 64 motion sensors, 9 sirens, a keypad, the panel and 11 expanders under No rate.
+ */
+function intrusionLabor(ctx: Ctx): void {
+  const { doc, t } = ctx;
+  let setUp = 0;
+  const unmeasured: string[] = [];
+  for (const device of doc.devices) {
+    if (!isWork(device) || ctx.handled.has(device.id)) continue;
+    const role = intrusionRole(doc as never, device);
+    if (!role) continue;
+    ctx.handled.add(device.id);
+    const tag = ctx.tag(device);
+    const runs = ctx.runs.get(device.id) ?? [];
+    const data = newRunCount(runs, true);
+    const bus = newRunCount(runs, false);
+    if (ALARM_SENSORS.has(role)) {
+      t.add("ac.alarm.point", 1, tag);
+      if (!isOwnerFurnished(device)) setUp += 1;
+      if (isWirelessRole(role)) {
+        t.add("ac.alarm.wireless", 1, tag);
+        continue;
+      }
+      if (data + bus === 0) continue;
+      t.add("ac.alarm.wire", 1, tag);
+      const feet = runs.filter((run) => !run.existing && !run.byOthers).map((run) => run.feet).filter((value): value is number => value !== null);
+      if (feet.length === 0) unmeasured.push(tag);
+      else {
+        const rate = alarmDistance(Math.max(...feet));
+        if (rate) t.add(rate, 1, tag);
+      }
+      continue;
+    }
+    if (role === "bp") t.add("ac.alarm.panel", 1, tag);
+    if (role === "be" || role === "wh") t.add("ac.alarm.expander", 1, tag);
+    if (role === "kp") {
+      t.add(statusOf(device) === "replace" ? "ac.reader.upgrade" : "ac.reader.new", 1, tag);
+      t.add("ac.type.reader", 1, tag);
+    }
+    t.add("ac.board.run", data, tag);
+    if (role !== "bp") t.add("ac.alarm.bus", bus, tag);
+  }
+  if (setUp > 0) t.add("ac.alarm.setup", setUp);
+  if (unmeasured.length) t.notes.push(`No cable length yet, so alarm wiring distance adds no hours: ${unmeasured.join(", ")}.`);
 }
 
 /** Gridless gear by its words: the Sentry 2 (GS2-), the Sentry 0 comms kit (GSO-), or the maker's name. */
@@ -1310,11 +1450,14 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   const othersLocks: string[] = [];
   const doorWords: string[] = [];
   const intercomClosets = new Set<string>();
+  // Doors whose every worked Device the owner furnishes: installed, not set up (accessHead).
+  const owned = { reader: 0, monitor: 0 };
+  const ownersDoor = (door: AccessDoor) => door.members.filter((device) => isWork(device)).every((device) => isOwnerFurnished(device));
   const homeOf = (door: AccessDoor, kind: string | null) => {
     const closet = kind && door.own ? homeClosetOf(doc as never, door.lead) : null;
     if (closet) intercomClosets.add(closet.id);
   };
-  for (const door of accessDoors(doc)) {
+  for (const door of accessDoors(doc).flatMap((row) => splitLockDoors(doc, row))) {
     if (isGatewayDoor(doc, door)) {
       gatewayLabor(ctx, door);
       continue;
@@ -1324,6 +1467,7 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
     t.scope = null;
     if (kind === "reader") doors += 1;
     if (kind === "monitor") monitors += 1;
+    if (kind && ownersDoor(door)) owned[kind] += 1;
     if (kind) doorWords.push(...door.members.map((device) => wordsOf(doc, device, deviceTypical(doc, device))));
   }
   // A gateway on a Block of its own category (the guide's `block add --name GW --figure gateway --category "Wireless
@@ -1349,6 +1493,7 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
     t.scope = null;
     if (kind === "reader") doors += 1;
     if (kind === "monitor") monitors += 1;
+    if (kind && ownersDoor(own)) owned[kind] += 1;
     if (kind) doorWords.push(...door.members.map((device) => wordsOf(doc, device, deviceTypical(doc, device))));
   }
   // An intercom on no door still takes the reader rows, as the calculator's INTERCOM reader type.
@@ -1360,7 +1505,7 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
     t.add("ac.type.intercom", 1, ctx.tag(device));
     t.scope = null;
   }
-  accessHead(ctx, doors + ctx.strikeLeaves, monitors, doorWords.join(" "), intercomClosets);
+  accessHead(ctx, doors + ctx.strikeLeaves, monitors, doorWords.join(" "), intercomClosets, owned);
   // An intercom's master or desk station: its CAT 6A run (V2.1.3 C34), and once a job the intercom's mount (M28) and
   // set-up and test (M29). OWNCS's IX-MV7-W in Main Office 102 (blind test 2 job 09 listed the desk station as No rate).
   const stations = doc.devices.filter((device) => isWork(device) && !ctx.handled.has(device.id) && isStation(doc, device));
@@ -1375,8 +1520,9 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   const tabletOnly = ownIntercoms(ctx).length > 0 && stations.every((device) => newRunCount(ctx.drawn.get(device.id) ?? []) === 0);
   if (stations.length > 0 && !tabletOnly) {
     t.add("ac.intercom.mount", 1);
-    t.add("ac.intercom.setup", 1);
+    if (!stations.every((device) => isOwnerFurnished(device))) t.add("ac.intercom.setup", 1);
   }
+  intrusionLabor(ctx);
   videoLabor(ctx, items);
   for (const device of doc.devices) {
     if (categoryOf(doc, device) !== "radios" || !isWork(device) || ctx.handled.has(device.id)) continue;

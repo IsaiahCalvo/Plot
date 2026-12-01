@@ -8,7 +8,7 @@
 
 export const LABOR_RATES_FILE = "plot-labor-rates.json";
 
-export type LaborSystem = "Access Control" | "Video" | "Paging" | "Radios" | "Emergency Notification" | "Clocks" | "Network";
+export type LaborSystem = "Access Control" | "Intrusion" | "Video" | "Paging" | "Radios" | "Emergency Notification" | "Clocks" | "Network";
 
 /** Who does the work, and what an hour of it sells for. */
 export type LaborCrew = { readonly id: string; readonly name: string; readonly dollarsPerHour: number; readonly source: string };
@@ -48,6 +48,12 @@ const FIBER_LINDE = "EDC Fiber Optic Calculator (Linde Keasbey, 7-31-2025), Shee
 const COPPER = "EDC Copper Calculator (Trenton McKnight, 6-11-2026), Copper Calculator";
 // No EDC calculator has a conduit hours row; its nearest is the S&S Nyquist calculator's one dollars line (E63).
 const NECA_RGS = "NECA Manual of Labor Units, galvanized rigid steel conduit, as Champion Fiberglass's NECA Labor Units sheet (2022) lists it; EDC's only conduit line, EDC Nyquist Calculator, January 2026 update (Simon & Schuster), C4000!E63, is $15,000 for 1,000 ft, parts and labor";
+// EDC prices an intrusion alarm on its access calculator: each motion sensor or contact a "Door Type 4 (DPI ONLY)"
+// column (V1.3 LaborCalc H1 to H11, its defaults EXISTING, MONITOR ONLY, NEW WIRING, Normal <100FT), each hub or
+// expander on "Number of Wireless PIMS/GWEs" and each hub's and siren's bus on "Shielded Runs" (Mountainside's
+// bw-alarms and df-alarms LaborCalc, 41 and 61 points; Clifton's "AC+Alarms V1.3" LaborCalc; clickup-rebuilds/gaps
+// 17 and 35). V2.1.3 sets a DPI point up at CONFIG.PER_DPI.
+const AC_DPI = "EDC Access Control Labor Calculator V1.3 (South River ES, 1-29-26), LaborCalc";
 const LENS_DB = "EDC LENS Quote Tool PAGING 1.6 (OWNCS Nyquist Calculator, Option A), Database (Parts_Table)";
 
 export const LABOR_CREWS: readonly LaborCrew[] = [
@@ -125,6 +131,19 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("ac.intercom.mount", "Access Control", "Intercom master station, mount", "job", h(2, "ac-head"), `${AC2}!M28 (into B37)`),
   r("ac.intercom.setup", "Access Control", "Intercom, set up and test", "job", h(2, "ac-head"), `${AC2}!M29 (priced at B40 in B45)`),
   r("ac.elevator.setup", "Access Control", "Elevator, set up and test", "elevator", h(8, "ac-head"), `${AC2}!M27 (priced at B40 in B45)`),
+  // Intrusion alarms, on the access calculator's rows as EDC prices them (AC_DPI above; owner's call,
+  // rule-evidence-audit.md, fixes 113). Blind test set 7 job 02 listed 64 motion sensors, 9 sirens, a keypad, the panel
+  // and 11 expanders under No rate.
+  r("ac.alarm.point", "Intrusion", "Alarm sensor (motion sensor or contact), mount", "sensor", h(0.25, "ac-door"), `${AC_DPI}!H6 (Door Type 4, DPI ONLY: MONITOR ONLY)`),
+  r("ac.alarm.wire", "Intrusion", "Alarm sensor wiring, new", "sensor", h(2, "ac-wiring"), `${AC_DPI}!H8 (Door Type 4, DPI ONLY: NEW WIRING)`),
+  r("ac.alarm.wire.normal", "Intrusion", "Alarm sensor wiring distance: 25 to 100 ft", "sensor", h(0.5, "ac-wiring"), `${AC_DPI}!H9 (Door Type 4: Normal <100FT); ${AC}!C9`),
+  r("ac.alarm.wire.far", "Intrusion", "Alarm sensor wiring distance: 100 to 300 ft", "sensor", h(1, "ac-wiring"), `${AC}!C9`),
+  r("ac.alarm.wire.farther", "Intrusion", "Alarm sensor wiring distance: 300 ft or more", "sensor", h(2, "ac-wiring"), `${AC}!C9`),
+  r("ac.alarm.wireless", "Intrusion", "Wireless alarm sensor, pair at the head end", "sensor", h(0.33, "ac-head"), `${AC2}!C32 (HEADEND.WIRELESS_DOOR), as Mountainside's alarm LaborCalc prices wireless points`),
+  r("ac.alarm.expander", "Intrusion", "Alarm expander or wireless hub, install", "board", h(2.5, "ac-head"), `${AC2}!C30 (HEADEND.PIMS_GWE, "Headend install only"), as Mountainside's alarm LaborCalc counts its hubs`),
+  r("ac.alarm.bus", "Intrusion", "Alarm bus run (RS-485) to an expander, keypad or siren", "cable run", h(2, "ac-wiring"), `${AC2}!C33 (WIRING.SHIELDED), as Mountainside counts hubs and siren strobes`),
+  r("ac.alarm.panel", "Intrusion", "Alarm panel and battery, mount and wire", "panel", h(1.75, "ac-head"), `${AC}!C25 (the closet row a panel's enclosure and supply are priced in)`),
+  r("ac.alarm.setup", "Intrusion", "Alarm set-up, each sensor", "sensor", usd(75), "EDC Access Control Calculator V2.1.3 (OWNCS, 09/16/2026), Labor Database!I76 (CONFIG.PER_DPI, Verkada, $75)"),
   r("ac.training", "Access Control", "Training, half day", "site", h(6, "ac-training"), `${AC}!C35 ($900, B47)`),
   r("ac.setup.verkada.door", "Access Control", "System set-up, Verkada", "door", usd(112.5), `${AC}!B45`),
   r("ac.setup.verkada.sensor", "Access Control", "System set-up, Verkada", "monitor-only door", usd(75), `${AC}!B45`),
@@ -137,7 +156,10 @@ export const LABOR_RATES: readonly LaborRate[] = [
   // Cameras: i-PRO from the CORP PRICE sheet EDC priced Drinq Linq with; Verkada from its Labor Calculator.
   r("ipro.indoor", "Video", "Indoor camera, mount and focus", "camera", h(1, "ipro"), `${IPRO}!C3`),
   r("ipro.outdoor", "Video", "Outdoor camera, mount and focus", "camera", h(2, "ipro"), `${IPRO}!C4`),
-  r("ipro.run", "Video", "Indoor cable run", "cable run", h(2, "ipro"), `${IPRO}!C5`),
+  // CORP PRICE has one cabling row, "Indoor Cabling Run", and EDC put every run on it, its 11 outdoor cameras' too
+  // (Drinq Linq: 27 cameras, 18 runs on C5). So an outdoor camera's run takes the same 2 h, and the line says so
+  // (blind test set 7 job 03 read "Indoor cable run" on its outdoor cameras).
+  r("ipro.run", "Video", "Camera cable run, indoor or outdoor", "cable run", h(2, "ipro"), `${IPRO}!C5 ("Indoor Cabling Run", EDC's one row for every camera run)`),
   r("ipro.nvr", "Video", "NVR, rack and mount", "NVR", h(2, "ipro"), `${IPRO}!C6`),
   // A KVM switch, rack LCD console or VMS workstation hung with the recorders: no EDC calculator names one, so each
   // takes CORP PRICE's one head-end box row, "NVR – Rack & Mount", 2 h (blind test set 6 job 01: a KVM8, LCD19 and

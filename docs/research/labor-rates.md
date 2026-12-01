@@ -220,10 +220,29 @@ The tool's own signboard row, LENSSIGN2, carries no install, and no EDC clock ca
 call (rule-evidence-audit.md, fixes 61). The rows count under the LENS calculator. A master clock and a converter box
 take no rate.
 
+## Intrusion, lock-only doors and owner-furnished work (fixes 113, blind test set 7)
+
+- Intrusion (system Intrusion, `ac.alarm.*`, under the access calculator): EDC prices an alarm on its access LaborCalc.
+  Each motion sensor or contact is a "Door Type 4 (DPI ONLY)" point: 0.25 h (MONITOR ONLY), new wiring 2 h and its
+  distance (0.5, 1 or 2 h), or 0.33 h at the head end when wireless. Each expander or hub 2.5 h (HEADEND.PIMS_GWE), each
+  RS-485 bus run to an expander, keypad or siren 2 h (WIRING.SHIELDED), a keypad the reader rows (new, keypad), the panel
+  1.75 h (the closet row) and its CAT 6 1.5 h, set-up $75 a sensor (CONFIG.PER_DPI). Sources: Mountainside's and
+  Clifton's alarm LaborCalcs, South River ES V1.3 (H1 to H11), OWNCS V2.1.3 Labor Database.
+- A door with a lock and no reader (A46), or an old door kept whole on a new board, takes its side and counts as a door;
+  MONITOR ONLY is for a sensor alone. A lock-only door on a contact Block beside a reader door is its own door.
+- A lock part named only "Electric Lock" reads its Typical row, so a strike there is a strike.
+- A camera Typical that draws its mounts is a pendant only on a pipe view; "pendant" on a wall arm or corner bracket is
+  the maker's word for the dome. Every camera run stays on CORP PRICE's one cabling row, now worded "Camera cable run,
+  indoor or outdoor", as EDC put Drinq Linq's outdoor runs there too.
+- No VMS set-up when every recorder is by others or owner-furnished.
+- An owner-furnished Device takes install hours only: no set-up lines for it (access, elevator, intercom, VMS, Verkada
+  camera, alarm). Project management, the head end and training stay. Job 02's spec: "programming ... is by others".
+- Conduit past 2 in. still has no rate: a merged test pins it. NECA's GRC units for it are in rule-evidence-audit.md.
+
 ## No rate
 
-Anything else EDC installs (WAPs, wired and IP clocks, intrusion, data outlets, other makers' cameras, speaker wire
-runs, a door operator) is listed under `noRate` with its count and Devices, never given hours.
+Anything else EDC installs (WAPs, wired and IP clocks, data outlets, speaker wire runs, a door operator) is listed
+under `noRate` with its count and Devices, never given hours.
 
 ## Proof: jobs 02 and 04 rebuilt from their plot-result PLT (2026-11-23)
 
