@@ -172,3 +172,50 @@ describe("pathways (item 3)", { timeout: 240_000 }, () => {
     expect(await ok("pathway", "list", "L")).toEqual([]);
   });
 });
+
+describe("an intercom station rides the job's camera cable (item 4, job 02 bug 3)", { timeout: 240_000 }, () => {
+  const cables = async (job: string): Promise<Record<string, string>> =>
+    Object.fromEntries(((await ok("device", "list", job)) as { device: string; cable: string }[]).map((one) => [one.device, one.cable]));
+
+  it("moves a station off stock CAT 6 when the cameras ride a CAT 5e he chose, and back when they split", async () => {
+    await ok("job", "new", "I", "--name", "I");
+    await ok("sheet", "plan", "I", "B01", "--file", PLAN, "--page", "1");
+    await ok("device", "add", "I", "--block", "C", "--sheet", "B01", "--at", "10,10", "--location", "Hall");
+    await ok("device", "add", "I", "--block", "C", "--sheet", "B01", "--at", "12,10", "--location", "Hall");
+    await ok("device", "add", "I", "--block", "IC", "--sheet", "B01", "--at", "14,10", "--location", "Front door");
+    await ok("device", "add", "I", "--block", "IC", "--sheet", "B01", "--at", "16,10", "--location", "Side door");
+    // A Typical or a hand that says CAT 6A keeps its own.
+    await ok("device", "set", "I", "IC-1-02", "--cable", "A4,L2,L3,L4,E1,E2");
+    await ok("cable", "add", "I", "--code", "A5", "--description", "24AWG – 4P (CAT 5e)", "--application", "IP cameras and intercoms");
+    expect((await cables("I"))["IC-1-01"]).toMatch(/^A1,/);
+
+    await ok("device", "set", "I", "C-1-01", "C-1-02", "--cable", "A5");
+    let now = await cables("I");
+    expect(now["IC-1-01"]).toBe("A5,L2,L3,L4,E1,E2");
+    expect(now["IC-1-02"]).toBe("A4,L2,L3,L4,E1,E2");
+    // The station's data run keeps its own tag and goes to the switch, as its CAT 6 did.
+    const row = (await cable("I")).find((one) => one.From === "IC-1-01" && one.Cable === "A5");
+    expect(row?.["Cable Tag"]).toBe("IC-01-01");
+    // A station placed now takes the job's cable.
+    await ok("device", "add", "I", "--block", "IC", "--sheet", "B01", "--at", "18,10", "--location", "Back door");
+    expect((await cables("I"))["IC-1-03"]).toMatch(/^A5,/);
+
+    // Cameras on two cables: the stations that followed go back to CAT 6.
+    await ok("device", "set", "I", "C-1-01", "--cable", "A1");
+    now = await cables("I");
+    expect(now["IC-1-01"]).toBe("A1,L2,L3,L4,E1,E2");
+    expect(now["IC-1-03"]).toMatch(/^A1,/);
+    expect(now["IC-1-02"]).toBe("A4,L2,L3,L4,E1,E2");
+    // One undo step takes the camera and its stations back together.
+    await ok("undo", "I");
+    expect((await cables("I"))["IC-1-01"]).toBe("A5,L2,L3,L4,E1,E2");
+  });
+
+  it("leaves stations alone when no camera cable was chosen by hand", async () => {
+    await ok("job", "new", "K", "--name", "K");
+    await ok("sheet", "plan", "K", "B01", "--file", PLAN, "--page", "1");
+    await ok("device", "add", "K", "--block", "C", "--sheet", "B01", "--at", "10,10", "--location", "Hall");
+    await ok("device", "add", "K", "--block", "IC", "--sheet", "B01", "--at", "14,10", "--location", "Front door");
+    expect((await cables("K"))["IC-1-01"]).toMatch(/^A1,/);
+  });
+});
