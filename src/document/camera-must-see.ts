@@ -95,6 +95,34 @@ export function placeWords(text: string): string {
 /** Whether the name names one place ("STAIR H"), not only a kind ("ELEV. LOBBY", "VESTIBULE"). */
 const namesOne = (name: string): boolean => placeWords(name).split(" ").some((word) => word && !KIND_WORDS.has(word));
 
+/** A room number as plans print it under a room's name: E101, C266, 10M10, 09R33, B-104. */
+const ROOM_NUMBER = /^(?=.*\d)(?=.{3,8}$)[a-z]{0,2}-?\d{1,4}(?:[a-z]{1,2}\d{0,3})?$/i;
+
+/**
+ * The room number a plan prints just under a room's name, in plain words ("e101"), or null. A school's and an office's
+ * plans print the name and the number on two lines: St. Joseph High School's T106A prints CORRIDOR over E101, and its
+ * camera's Location reads "Corridor E101" (KAL-612 set 7 fixes 118, job 04). The number must start within one line's
+ * height under the name and stand centered under it.
+ */
+export function roomNumberOf(word: PlanWord, words: readonly PlanWord[]): string | null {
+  const high = word.y1 - word.y0;
+  if (!(high > 0) || word.turned) return null;
+  const mid = (one: PlanWord) => (one.x0 + one.x1) / 2;
+  const under = words.find((one) => one !== word && !one.turned && ROOM_NUMBER.test(one.text.trim()) && one.y0 >= word.y1 - high * 0.4 && one.y0 - word.y1 <= high * 0.8 && Math.abs(mid(one) - mid(word)) <= Math.max(word.x1 - word.x0, one.x1 - one.x0) / 2);
+  return under ? placeWords(under.text) : null;
+}
+
+/** Whether a Location in plain words (padded with spaces) names a room number as a word of its own. */
+export const namesNumber = (location: string, number: string | null): boolean => !!number && location.includes(` ${number} `);
+
+/**
+ * Cameras on the other Sheets of the same floor (KAL-612 set 7 fixes 118, job 04): `visiting` are the ones on a Sheet lined
+ * up with this one, drawn here at their spot on this plan (camera-floor-visitors.ts), so they count but never decide which
+ * side of a match line is this Sheet's; `locations` are the Locations of every camera on those Sheets, for a place their
+ * Location names.
+ */
+export type FloorCameras = { readonly visiting?: ReadonlySet<string>; readonly locations?: readonly string[] };
+
 /**
  * The places on the Sheet the rule names that no camera covers: a named room or area (an outlined room, a Sheet area)
  * with no camera inside it, no camera whose Location names it and no camera view over its middle, and a place the plan's
@@ -103,10 +131,10 @@ const namesOne = (name: string): boolean => placeWords(name).split(" ").some((wo
  * whose view misses it says which camera and the heading that points it there (turn). The same one-place name twice on a Sheet is one place (blind test
  * set 6 job 02, Galaxy cellar: "STAIR H" at two spots on B03), listed once.
  */
-export function uncoveredPlaces(sheet: Sheet, cameras: readonly Device[], spots: readonly CameraSpot[], words: readonly PlanWord[]): MustSeePlace[] {
+export function uncoveredPlaces(sheet: Sheet, cameras: readonly Device[], spots: readonly CameraSpot[], words: readonly PlanWord[], floor: FloorCameras = {}): MustSeePlace[] {
   const here = cameras.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id && isWork(device));
   const named = new Set(here.map((device) => (device.fields?.location ?? "").trim().toLowerCase()).filter(Boolean));
-  const locations = here.map((device) => ` ${placeWords(device.fields?.location ?? "")} `);
+  const locations = [...here.map((device) => device.fields?.location ?? ""), ...(floor.locations ?? [])].map((one) => ` ${placeWords(one)} `);
   const seen = (p: ConePoint): boolean => spots.some((spot) => spot.cone.some((ring) => insideRing(p, ring)));
   const at = here.flatMap((device) => (device.placement.kind === "placed" ? [{ xIn: device.placement.xIn, yIn: device.placement.yIn }] : []));
   const standsIn = (ring: readonly ConePoint[]): boolean => at.some((p) => insideRing(p, ring));
@@ -127,7 +155,8 @@ export function uncoveredPlaces(sheet: Sheet, cameras: readonly Device[], spots:
     const close = placed.filter((one) => viewed.has(one.device.id) && ftTo(one.p, p) <= NEAR_FT).sort((a, b) => ftTo(a.p, p) - ftTo(b.p, p))[0];
     return close ? { tag: close.device.name, deg: bearing(close.p, p), ft: Math.round(ftTo(close.p, p) * 10) / 10 } : undefined;
   };
-  const found = wordsShownOn(sheet, words, at).flatMap((word) => {
+  const own = here.flatMap((device) => (device.placement.kind === "placed" && !floor.visiting?.has(device.id) ? [{ xIn: device.placement.xIn, yIn: device.placement.yIn }] : []));
+  const found = wordsShownOn(sheet, words, own).flatMap((word) => {
     const kind = mustSeeKind(word.text);
     if (!kind || !(word.x1 > word.x0)) return [];
     const middle = { xIn: Math.round(((word.x0 + word.x1) / 2) * 100) / 100, yIn: Math.round(((word.y0 + word.y1) / 2) * 100) / 100 };
@@ -135,7 +164,9 @@ export function uncoveredPlaces(sheet: Sheet, cameras: readonly Device[], spots:
     const name = word.text.replace(/\s+/g, " ").trim();
     const key = placeWords(name);
     const one = namesOne(name);
-    const covered = seen(middle) || near(middle) || (one && locations.some((loc) => loc.includes(` ${key} `)));
+    // A camera whose Location names the room number printed under the name is that place's, on any Sheet of the floor.
+    const number = roomNumberOf(word, words);
+    const covered = seen(middle) || near(middle) || (one && locations.some((loc) => loc.includes(` ${key} `))) || locations.some((loc) => namesNumber(loc, number));
     const turn = covered ? undefined : turnTo(middle);
     return [{ place: { name, kind, at: middle, from: "plan" as const, ...(turn ? { turn } : {}) }, key: one ? key : null, covered }];
   });

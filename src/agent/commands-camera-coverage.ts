@@ -11,7 +11,10 @@ import { DORI_PURPOSES, purposeOf, type ViewPurpose } from "../document/view-con
 import { namedAreas } from "../document/sheet-named-areas.ts";
 import { uncoveredPlaces, type MustSeePlace } from "../document/camera-must-see.ts";
 import { isCamera } from "../document/set-schedules/camera.ts";
-import { garageSheet } from "../document/camera-room-rules.ts";
+import { garageSheet, roomKind } from "../document/camera-room-rules.ts";
+import { floorVisitors, type FloorVisitors } from "../document/camera-floor-visitors.ts";
+import { allSheets } from "../document/sheet.ts";
+import { sheetCorridorRuns } from "./plan-ink.ts";
 import { areaRoomRow, roomsRow } from "./camera-rooms-row.ts";
 import { arg, ArgsError, flag, num } from "./args.ts";
 import { read, type Command } from "./command-types.ts";
@@ -164,9 +167,11 @@ function boundaryRow(found: PlanBoundary, job: string, sheet: string, perFt: num
 const MUST_SEE_MOST = 25;
 
 /** The stairs, elevator lobbies and ways in on the Sheet that no camera covers, with the dome to put there. Null for none. */
-function mustSeeRow(host: Parameters<typeof cameraSpots>[0], sheet: Sheet, spots: ReturnType<typeof cameraSpots>, words: Parameters<typeof uncoveredPlaces>[3], job: string) {
-  const cameras = host.devices.filter((device) => isCamera(host as never, device));
-  const places = uncoveredPlaces(sheet, cameras, spots, paperInPerFt(sheet) ? words : []);
+function mustSeeRow(host: Parameters<typeof cameraSpots>[0], sheet: Sheet, ownSpots: ReturnType<typeof cameraSpots>, words: Parameters<typeof uncoveredPlaces>[3], job: string, visitors: FloorVisitors) {
+  // The floor's other Sheets lend their cameras: a lined-up Sheet's at their spot here, the rest by Location (fixes 118).
+  const cameras = [...host.devices.filter((device) => isCamera(host as never, device)), ...visitors.cameras];
+  const spots = [...ownSpots, ...visitors.spots];
+  const places = uncoveredPlaces(sheet, cameras, spots, paperInPerFt(sheet) ? words : [], visitors.floor);
   if (places.length === 0) return null;
   // The job's own dome, else any dome: the library's spare models are outdoor ones (camera-plan.ts LIBRARY).
   const dome = cameraKinds(host as never, "observe", null).find((one) => !allRound(one) && one.onJob);
@@ -203,6 +208,10 @@ export const CAMERA_COVERAGE_COMMANDS: Command[] = [
       const wantsPlan = areaFlag !== undefined && areaFlag.trim().toLowerCase() === "plan";
       const edge = areaFlag === undefined || wantsPlan ? await sheetBoundaryRuns(sheet) : null;
       const job = arg(args, 0, "the job");
+      // Corridors the plan names, measured off its lines, for a count with no outline (plan-ink.ts, fixes 118).
+      const garageJob = garageSheet(sheet, (doc as { project?: { name?: string } }).project?.name ?? "");
+      const corridorName = (text: string) => roomKind(text.replace(/\s+/g, " ").replace(/[\s\-–:]+$/, "").trim(), garageJob) === "corridor";
+      const corridors = flag(args, "area") === undefined ? await sheetCorridorRuns(sheet, placeWords, corridorName) : [];
       return ((): unknown => {
         const host = doc as unknown as Parameters<typeof cameraSpots>[0];
         const model = flag(args, "model");
@@ -226,9 +235,12 @@ export const CAMERA_COVERAGE_COMMANDS: Command[] = [
           const outdoor = spots.length > 0 && defaultLevel(spots.map((one) => one.product)).level === "detect";
           const offer = apexes.length && outdoor ? (found ? { areaFromPlan: boundaryRow(found, job, number, paperInPerFt(sheet)) } : { areaToTrace: traceWords(edge, apart) }) : {};
           // Indoors and in a garage, the places every camera set covers: each stair, elevator lobby and way in (camera-must-see.ts).
-          const must = outdoor ? null : mustSeeRow(host, sheet, spots, placeWords, job);
+          // The cameras on the floor's other Sheets (camera-floor-visitors.ts): a lined-up Sheet's stand here at their spot.
+          const sheets = allSheets(doc as never);
+          const visitors = floorVisitors(sheets, sheet, host.devices.filter((device) => isCamera(host as never, device)), (other) => cameraSpots(host, other, picked ? () => picked : undefined));
+          const must = outdoor ? null : mustSeeRow(host, sheet, spots, placeWords, job, visitors);
           // Rooms that take a count by their size: corridors, studios, rack rooms, lockers, a garage's decks (camera-room-rules.ts).
-          const rooms = outdoor && !garage ? null : roomsRow(host, sheet, spots, placeWords, job, garage);
+          const rooms = outdoor && !garage ? null : roomsRow(host, sheet, spots, placeWords, job, garage, { visitors, corridors });
           return { sheet: number, ...(picked ? { level: purposeOf(picked).label } : {}), cameras: spots.map(row), ...(view ? { model: view } : {}), ...(spots.length ? {} : { note: "No camera here with a lens Plot knows, or the plan has no scale." }), ...offer, ...(must ? { mustSee: must } : {}), ...(rooms ? { rooms } : {}) };
         }
         let picked2: { ring: Ring; name?: string };

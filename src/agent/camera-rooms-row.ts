@@ -1,7 +1,11 @@
 import { modelView, type cameraSpots } from "../document/camera-area.ts";
 import { cameraKinds } from "../document/camera-plan.ts";
-import { DECK_LEVEL_WORDS, deckLevel, EDGE_FT, roomCameras, roomKind, roomSizeOf, roomsShort, roomTakes, RULE_WORDS, sizedKind, type DeckDomes, type RoomKind, type RoomShort } from "../document/camera-room-rules.ts";
+import { CORRIDOR_FT_EACH, DECK_LEVEL_WORDS, deckLevel, EDGE_FT, roomCameras, roomKind, roomSizeOf, roomsShort, roomTakes, RULE_WORDS, sizedKind, type DeckDomes, type RoomKind, type RoomShort } from "../document/camera-room-rules.ts";
 import { planWalls } from "../document/view-cone-resolve.ts";
+import type { FloorVisitors } from "../document/camera-floor-visitors.ts";
+import { corridorCrossings, type MeasuredCorridor } from "../document/corridor-walk.ts";
+import { CAMERAS } from "../document/typical-gen/camera-catalog.ts";
+import { lensForModel } from "../document/typical-gen/camera-lens.ts";
 import { namedAreas } from "../document/sheet-named-areas.ts";
 import type { PlanWord } from "../document/plan-places.ts";
 import { paperInPerFt } from "../document/range-resolve.ts";
@@ -36,6 +40,28 @@ function cameraNames(host: Host): { dome: string; disc: string } {
   const multi = onJob.filter((one) => heads(one) > 1).sort((a, b) => heads(b) - heads(a))[0];
   const disc = (multi ?? onJob[0] ?? kinds.find((one) => one.sweepDeg >= 300))?.product ?? "360 camera";
   return { dome, disc };
+}
+
+/** Heads a camera model has: more than one on a multisensor or a dual head. */
+const headsOf = (product: string): number => {
+  const lens = lensForModel(product);
+  return lens?.layout === "heads" ? (lens.sensors ?? 1) : 1;
+};
+
+/**
+ * The multisensor with the fewest heads, `heads` or more, for a job that already hangs one (KAL-612 set 7 fixes 118): the
+ * job's own first, else one of the same maker from Plot's catalog. Null on a job with no multisensor placed: Schneider's
+ * office floors (blind test 6 job 03, blind test 7 job 01) hang domes down every corridor and at its crossings, while
+ * the engineer's school design (blind test 7 jobs 03 and 04, T101 and T106A) hangs a dual head along a corridor, a 3-head
+ * at a T and a 4-head at a crossing. The dome stays the first camera named; the multisensor is offered beside it.
+ */
+export function multiSensorFor(host: Host, heads: number): string | null {
+  const onJob = cameraKinds(host as never, "observe", null).filter((one) => one.onJob && headsOf(one.product) >= 2);
+  if (onJob.length === 0) return null;
+  const maker = onJob[0]!.product.trim().split(/\s+/)[0]!;
+  const fromCatalog = Object.values(CAMERAS).filter((one) => one.maker === maker).map((one) => `${one.maker} ${one.model}`);
+  const pool = [...onJob.map((one) => one.product), ...fromCatalog].filter((product, i, all) => all.indexOf(product) === i && headsOf(product) >= heads);
+  return pool.sort((a, b) => headsOf(a) - headsOf(b))[0] ?? null;
 }
 
 const cameraFor = (kind: RoomKind, names: { dome: string; disc: string }): string => (kind === "parking deck" ? names.disc : names.dome);
@@ -76,10 +102,12 @@ function extraDomesRow(decks: readonly DeckDomes[], disc: string): { row: { extr
  * camera to add. Null for none. On a garage's Sheet with no deck outlined, says how to outline one for a count, since a
  * plan with no words shows Plot no deck (blind test 6 job 01).
  */
-export function roomsRow(host: Host, sheet: Sheet, spots: Spots, words: readonly PlanWord[], job: string, garage: boolean) {
-  const cameras = host.devices.filter((device) => isCamera(host as never, device));
+export function roomsRow(host: Host, sheet: Sheet, ownSpots: Spots, words: readonly PlanWord[], job: string, garage: boolean, floor: { readonly visitors?: FloorVisitors; readonly corridors?: readonly MeasuredCorridor[] } = {}) {
+  // The floor's other Sheets lend their cameras (camera-floor-visitors.ts); a corridor the plan names comes measured off its lines.
+  const cameras = [...host.devices.filter((device) => isCamera(host as never, device)), ...(floor.visitors?.cameras ?? [])];
+  const spots = [...ownSpots, ...(floor.visitors?.spots ?? [])];
   const round = new Set(spots.filter(allRoundSpot).map((spot) => spot.device.id));
-  const { short, unmeasured, extraDomes } = roomsShort(sheet, cameras, spots, paperInPerFt(sheet) ? words : [], garage, (device) => round.has(device.id), { sheets: allSheets(host as never) });
+  const { short, unmeasured, extraDomes } = roomsShort(sheet, cameras, spots, paperInPerFt(sheet) ? words : [], garage, (device) => round.has(device.id), { sheets: allSheets(host as never), ...(floor.visitors ? { floor: floor.visitors.floor } : {}), ...(floor.corridors ? { corridors: floor.corridors } : {}) });
   const names = cameraNames(host);
   const number = drawingNumber(sheet.id);
   const deckOutlined = namedAreas(sheet).some((area) => roomKind(area.name, garage) === "parking deck");
@@ -92,18 +120,23 @@ export function roomsRow(host: Host, sheet: Sheet, spots: Spots, words: readonly
       : !deckOutlined
         ? ` This Sheet shows a parking garage: ${RULE_WORDS["parking deck"]}. Plot can't see a deck's edge on this plan, so outline each deck with ${outline("Level deck")} and run this again for a count.`
         : "";
-  const extra = extraDomesRow(extraDomes ?? [], names.disc);
+  const domes = extraDomesRow(extraDomes ?? [], names.disc);
+  const cross = crossingsRow(host, sheet, cameras, spots, floor.corridors ?? []);
+  const extra = { row: { ...domes.row, ...cross.row }, hint: `${domes.hint}${cross.hint}` };
   const toOutline = unmeasured.length ? { toOutline: unmeasured.map((one) => ({ place: one.name, kind: one.kind, ...(one.count > 1 ? { count: one.count } : {}) })) } : {};
   if (short.length === 0 && unmeasured.length === 0) return deckWords || extra.hint ? { ...extra.row, hint: `${`${deckWords}${extra.hint}`.trim()} A hint only.` } : null;
+  const dual = multiSensorFor(host, 2);
   const row = (one: RoomShort) => ({
     place: one.name,
     kind: one.kind,
     at: `${one.at.xIn},${one.at.yIn}`,
     camera: cameraFor(one.kind, names),
-    from: one.from === "area" ? "a room or area you named" : "the plan's words",
+    from: one.from === "area" ? "a room or area you named" : one.from === "lines" ? "the plan's words, measured off its lines" : "the plan's words",
     ...(one.size ? { sqFt: one.size.sqFt, ...(one.kind === "corridor" || one.kind === "rack room" ? { lengthFt: one.size.longFt } : {}) } : {}),
     ...(one.takes !== undefined ? { takes: one.takes } : {}),
     has: one.now,
+    // Along a corridor, a dual head looks both ways: one stands for two domes (fixes 118, the school design's CM3).
+    ...(one.from === "lines" && dual && one.size ? { or: { camera: dual, takes: Math.max(1, Math.ceil(one.size.longFt / (2 * CORRIDOR_FT_EACH))) } } : {}),
     ...(one.others ? { otherCameras: one.others } : {}),
   });
   const sized = short.filter((one) => one.takes !== undefined);
@@ -120,11 +153,45 @@ export function roomsRow(host: Host, sheet: Sheet, spots: Spots, words: readonly
   const lead = first
     ? `${plural(sized.length, "room")} here ${sized.length === 1 ? "takes" : "take"} more cameras than ${sized.length === 1 ? "it has" : "they have"}. The first is ${first.name}, at ${first.at.xIn},${first.at.yIn}: it takes ${plural(first.takes!, cameraFor(first.kind, names))} and has ${first.now}${first.others ? ` (and ${plural(first.others, "other camera")})` : ""}.${more}`
     : `${plural(short.length, "room")} here ${short.length === 1 ? "has" : "have"} no camera near ${short.length === 1 ? "its" : "their"} name yet. The first is ${unsized[0]!.name}, at ${unsized[0]!.at.xIn},${unsized[0]!.at.yIn}.`;
+  // A corridor measured off the plan's lines: its length is Plot's reading of the walls, so the designer checks it.
+  const lined = short.find((one) => one.from === "lines");
+  const dualWords = lined && dual ? ` A dual head camera (${dual}) looks both ways down a corridor, so it takes half as many: see or under each corridor.` : "";
+  const linesWords = lined ? ` Plot measures each corridor the plan names along the walls it draws: check each lengthFt, and if one is wrong, outline it with ${outline(lined.name)}.${dualWords}` : "";
   return {
     places: short.slice(0, ROOMS_MOST).map(row),
     ...toOutline,
     ...extra.row,
-    hint: `${lead} ${rulesFor(short.map((one) => one.kind))} Put each with plot device add --at.${size}${deckWords}${extra.hint} A hint only.`,
+    hint: `${lead} ${rulesFor(short.map((one) => one.kind))} Put each with plot device add --at.${linesWords}${size}${deckWords}${extra.hint} A hint only.`,
+  };
+}
+
+/** How near a crossing a multisensor already hangs for the crossing to have one, in feet: about a corridor's width. */
+const CROSSING_NEAR_FT = 10;
+/** Most crossings listed. */
+const CROSSINGS_MOST = 25;
+
+/**
+ * The spots where the corridors the plan names meet (corridor-walk.ts), each with the multisensor that looks down each way,
+ * on a job that already hangs a multisensor (multiSensorFor). A crossing with a multisensor within 10 ft is left out; a
+ * camera there of another kind is named, so the designer can swap it.
+ */
+function crossingsRow(host: Host, sheet: Sheet, cameras: Host["devices"], spots: Spots, corridors: readonly MeasuredCorridor[]): { row: { crossings?: { at: string; ways: number; camera: string; near?: string }[] }; hint: string } {
+  const perFt = paperInPerFt(sheet);
+  if (!perFt || corridors.length < 2 || !multiSensorFor(host, 2)) return { row: {}, hint: "" };
+  const placed = cameras.flatMap((device) => (device.placement.kind === "placed" && device.placement.sheetId === sheet.id && isWork(device) ? [{ device, p: device.placement }] : []));
+  const products = new Map(spots.map((spot) => [spot.device.id, spot.product]));
+  const rows = corridorCrossings(corridors.map((one) => one.run), perFt).flatMap((one) => {
+    const near = placed.filter((cam) => Math.hypot(cam.p.xIn - one.at.xIn, cam.p.yIn - one.at.yIn) / perFt <= CROSSING_NEAR_FT).sort((a, b) => Math.hypot(a.p.xIn - one.at.xIn, a.p.yIn - one.at.yIn) - Math.hypot(b.p.xIn - one.at.xIn, b.p.yIn - one.at.yIn));
+    if (near.some((cam) => headsOf(products.get(cam.device.id) ?? "") >= 2)) return [];
+    const camera = multiSensorFor(host, one.arms);
+    return camera ? [{ at: `${Math.round(one.at.xIn * 100) / 100},${Math.round(one.at.yIn * 100) / 100}`, ways: one.arms, camera, ...(near[0] ? { near: near[0].device.name } : {}) }] : [];
+  });
+  if (rows.length === 0) return { row: {}, hint: "" };
+  const first = rows[0]!;
+  const swap = first.near ? ` (${first.near} hangs there now: swap it)` : "";
+  return {
+    row: { crossings: rows.slice(0, CROSSINGS_MOST) },
+    hint: ` Where corridors meet, a multisensor can look down each way: ${plural(rows.length, "spot")} here, listed under crossings. The first is at ${first.at}, where ${first.ways} ways meet: ${first.camera}${swap}.`,
   };
 }
 
