@@ -3,6 +3,7 @@ import type { CableSpec } from "./device-links.ts";
 import { DOOR_2N_VERSO, INTERCOM_2N_MASTER } from "./typical-gen/presets/door-2n.ts";
 import { DOOR_AIPHONE_IX_DA_OPERATOR } from "./typical-gen/presets/door-aiphone-operator.ts";
 import { DOOR_AIPHONE_IX_DA_STRIKE } from "./typical-gen/presets/door-aiphone-strike.ts";
+import { DOOR_AIPHONE_IX_DA_MORTISE } from "./typical-gen/presets/door-aiphone-mortise.ts";
 import { DOOR_GATE_TRIGGER } from "./typical-gen/presets/door-gate-trigger.ts";
 import { DOOR_LOCK_ONLY, DOOR_OPERATOR_LOCK_BY_OTHERS, DOOR_READER_ONLY } from "./typical-gen/presets/door-plain-mercury.ts";
 import { DOOR_LOCAL_ALARM, DOOR_STRIKE_ONLY } from "./typical-gen/presets/door-strike-only.ts";
@@ -97,6 +98,12 @@ export const BUILTIN_A50 = door("A", 50, "Card Reader Door, Aiphone IX-DA Door S
   BOX,
 ], DOOR_AIPHONE_IX_DA_STRIKE, cables("L", "A1", "E1"));
 
+/** A52: A48's mortise lock door and operator with the Aiphone IX-DA released through a panel input (door-aiphone-mortise.ts). */
+export const BUILTIN_A52 = door("A", 52, "Card Reader Door, Electrified Mortise Lock with REX Switch, Automatic Door Operator and Push to Open Buttons, Aiphone IX-DA Door Station Released through a Panel Input", [
+  CONTACT, READER, MORTISE, HINGE, ...OPERATOR_ROWS,
+  row("IX Series Video Door Station, Surface Mount", "Aiphone", "IX-DA"), BOX,
+], DOOR_AIPHONE_IX_DA_MORTISE, counted(["L", 1], ["D1", 3], ["A1", 1], ["E1", 1]));
+
 /** D4: a reader that opens an existing gate or overhead door through its operator, as 550 Madison's I1 (door-gate-trigger.ts). */
 export const BUILTIN_D4 = door("D", 4, "Long Range Card Reader Opens an Existing Gate or Overhead Door Operator, No Lock", [
   row("Long Range Card Reader"),
@@ -143,4 +150,4 @@ export const BUILTIN_E4 = door("E", 4, "Local Door Alarm, Door Contact, Alarm an
   BOX,
 ], DOOR_LOCAL_ALARM, cables("D2"), "DA-D-xx-yy");
 
-export const BUILTIN_PLAIN_DOORS: readonly Typical[] = [BUILTIN_A46, BUILTIN_A47, BUILTIN_A48, BUILTIN_A49, BUILTIN_B9, BUILTIN_B10, BUILTIN_B11, BUILTIN_B12, BUILTIN_A50, BUILTIN_D4, BUILTIN_G1, BUILTIN_T1, BUILTIN_A51, BUILTIN_E4];
+export const BUILTIN_PLAIN_DOORS: readonly Typical[] = [BUILTIN_A46, BUILTIN_A47, BUILTIN_A48, BUILTIN_A49, BUILTIN_B9, BUILTIN_B10, BUILTIN_B11, BUILTIN_B12, BUILTIN_A50, BUILTIN_D4, BUILTIN_G1, BUILTIN_T1, BUILTIN_A51, BUILTIN_E4, BUILTIN_A52];

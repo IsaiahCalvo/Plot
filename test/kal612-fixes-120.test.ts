@@ -84,3 +84,22 @@ describe("Avigilon 15 MP and 20 MP multisensors on a ceiling (job 04 gap)", () =
     });
   }, 60_000);
 });
+
+describe("A52: Aiphone IX-DA door with an electrified mortise lock and an operator (job 02 gap 7)", () => {
+  it("draws the mortise lock, the operator and the station, passes its check, and lands on iSTAR with no finding", async () => {
+    await inJob(async (ok) => {
+      await ok("closet", "add", "N", "--floor", "1", "--name", "MDF");
+      await ok("device", "add", "N", "--block", "ACP", "--sheet", "B01", "--at", "5,5");
+      await ok("device", "add", "N", "--block", "CR", "--sheet", "B01", "--at", "8,5", "--typical", "A52");
+      await ok("panel", "set", "N", "ACP-1-01", "--model", "iSTAR Ultra SE");
+      expect((await ok("panel", "list", "N")).findings).toEqual([]);
+      expect((await ok("check", "N", "A52")).pass).toBe(true);
+      const shown = JSON.stringify(await ok("typical", "show", "N", "A52"));
+      expect(shown).toContain("Electrified Mortise Lock with REX Switch");
+      expect(shown).toContain("Automatic Door Operator");
+      expect(shown).toContain("IX-DA");
+      expect(shown).not.toMatch(/Magnetic Lock|Electric Strike/);
+      expect(JSON.stringify(await ok("schedule", "show", "N", "bom"))).toContain("IX-DA");
+    });
+  }, 60_000);
+});
