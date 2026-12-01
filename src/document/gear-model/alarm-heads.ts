@@ -4,8 +4,8 @@ import type { Equipment } from "../wall-fields/catalog.ts";
 import type { Closet, WallFieldHost } from "../wall-fields/closets.ts";
 import { BE32, BP52 } from "../typical-gen/presets/verkada-alarm-parts.ts";
 import type { HeadEndBox } from "./head-ends.ts";
-import { expanderInCloset, isDscAlarm } from "../systems/intrusion-points.ts";
-import { HS2128, HSM2108 } from "../typical-gen/presets/dsc-alarm-parts.ts";
+import { expanderInCloset, isDscAlarm, isDscOutputModule } from "../systems/intrusion-points.ts";
+import { HS2128, HSM2108, HSM2204 } from "../typical-gen/presets/dsc-alarm-parts.ts";
 
 /**
  * The Verkada alarm panel (BP) and expanders (BE) homed to a closet, on its
@@ -41,6 +41,13 @@ export const DSC_EXPANDER: Equipment = {
   size: size(HSM2108.size), power: "From the alarm panel",
 };
 
+/** The DSC HSM2204 output module in its PC5003C cabinet, with its own transformer and battery (Type I24, fixes 126). */
+export const DSC_OUTPUT_MODULE: Equipment = {
+  id: "HSM2204", kind: "alarmPanel", label: "HSM2204", maker: "DSC",
+  description: "Power Supply and 4 High-Current Output Module in PC5003C Cabinet, Battery Inside (Type I24)", partNumber: "HSM2204",
+  size: size(HSM2204.size), power: "16.5 VAC plug-in transformer",
+};
+
 /**
  * The panel as his Model field names it: a BP32 is not a BP52 with a battery and cellular module inside, so its
  * box carries its own part number and plain words (the wall showed a BP52 the job did not have; hub job 35).
@@ -66,7 +73,7 @@ export function alarmHeads(h: WallFieldHost, closet: Closet): HeadEndBox[] {
     // as an expander out in the building is not. One whose Model names another panel is drawn as that model.
     ...of("bp").filter((d) => expanderInCloset(d, closet)).map((d) => ({ equipment: isDscAlarm(h, d) ? DSC_PANEL : typedAlarmPanel(d), tag: d.name, deviceId: d.id, lands: [] })),
     // An expander out in the building (its Location names no closet) mounts near its zones, not on this wall.
-    ...of("be").filter((d) => expanderInCloset(d, closet)).map((d) => ({ equipment: isDscAlarm(h, d) ? DSC_EXPANDER : ALARM_EXPANDER, tag: d.name, deviceId: d.id, lands: [] })),
+    ...of("be").filter((d) => expanderInCloset(d, closet)).map((d) => ({ equipment: isDscOutputModule(h, d) ? DSC_OUTPUT_MODULE : isDscAlarm(h, d) ? DSC_EXPANDER : ALARM_EXPANDER, tag: d.name, deviceId: d.id, lands: [] })),
   ];
 }
 

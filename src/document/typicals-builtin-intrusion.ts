@@ -33,6 +33,7 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   I21: "Wired Motion Sensor on a DSC Zone (Bosch ISC-PDL1-W18G)",
   I22: "Siren on the DSC Bell Output (DSC SD-15W)",
   I23: "Door Position Contact on a DSC Zone (GRI 4460A)",
+  I24: "Siren Output Module on Corbus (DSC HSM2204, Transformer, Battery)",
 };
 
 /**
