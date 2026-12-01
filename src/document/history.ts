@@ -1,5 +1,5 @@
 import { typicalCode } from "./typicals.ts";
-import { closetSpotOn, closetSpotsOf } from "./links/types.ts";
+import { closetSpotOn, closetSpotsOf, closetTagPoint } from "./links/types.ts";
 import { applyAction, type PlotAction, type PlotDocument, type PlotSelection } from "./model.ts";
 import { MANAGE_ACTION_LABELS } from "./manage-actions.ts";
 import { PATHWAY_ACTION_LABELS } from "./pathway-actions.ts";
@@ -695,8 +695,13 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
     // Its words pulled off the spot on a leader, or put back: named as the desk's buttons name them, so Undo and
     // the toast say the same thing ("Leader added" was undone as "Move MDF on B01").
     const onLeader = tagIn(before, spot.shapeId)?.geom.kind === "callout";
-    if (action.label && !onLeader) return "Add leader";
-    if (!action.label && onLeader) return "Remove leader";
+    // Only when the spot stays put: a spot moved onto a Device's symbol stands its words on a leader by itself, and
+    // "Add leader" read as if the tag had not moved (blind test set 7 job 02 bug 4, KAL-612 fixes 114).
+    const from = closetTagPoint(tagIn(before, spot.shapeId));
+    const to = closetTagPoint(tagIn(next, (changed ?? spot).shapeId));
+    const moved = Boolean(from && to && Math.hypot(from.xIn - to.xIn, from.yIn - to.yIn) > 0.01);
+    if (!moved && action.label && !onLeader) return "Add leader";
+    if (!moved && !action.label && onLeader) return "Remove leader";
     // A riser tag moved is still a riser tag: the closet's own tag stays where it was.
     return (changed ?? spot).riser || (!changed && action.riser === true) ? `Move riser tag for ${closet.name} on ${sheetName}` : `Move ${closet.name} on ${sheetName}`;
   }

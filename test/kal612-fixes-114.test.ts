@@ -219,3 +219,30 @@ describe("an intercom station rides the job's camera cable (item 4, job 02 bug 3
     expect((await cables("K"))["IC-1-01"]).toMatch(/^A1,/);
   });
 });
+
+describe("closet spot (item 5, job 02 bug 4)", { timeout: 240_000 }, () => {
+  it("refuses a spot off the Sheet and changes nothing", async () => {
+    await ok("job", "new", "S", "--name", "S");
+    await ok("closet", "add", "S", "--floor", "1", "--name", "MDF");
+    const reply = await run("closet", "spot", "S", "MDF", "--sheet", "B01", "--at", "37.16,16.59");
+    expect(reply.ok).toBe(false);
+    expect(reply.error).toMatch(/^--at 37\.16,16\.59 is off B01\. Its plan runs from 0 to [\d.]+ across and 0 to [\d.]+ down\. Nothing changed\.$/);
+    expect((await run("closet", "spot", "S", "MDF", "--sheet", "B01", "--at", "-1,5")).ok).toBe(false);
+    expect((await ok("closet", "spot", "S", "MDF", "--sheet", "B01", "--at", "20,12")).label).toBe("Show closet on plan");
+  });
+
+  it("names a move onto a Device's symbol as a move, and says why the words stand on a leader", async () => {
+    await ok("job", "new", "M", "--name", "M");
+    await ok("sheet", "plan", "M", "B01", "--file", PLAN, "--page", "1");
+    await ok("closet", "add", "M", "--floor", "1", "--name", "MDF");
+    await ok("device", "add", "M", "--block", "C", "--sheet", "B01", "--at", "10,10", "--location", "Hall");
+    await ok("closet", "spot", "M", "MDF", "--sheet", "B01", "--at", "20,12");
+    const moved = await ok("closet", "spot", "M", "MDF", "--sheet", "B01", "--at", "10,10");
+    expect(moved.label).toBe("Move MDF on B01");
+    expect(moved.notes).toEqual(["A Device's symbol sits under MDF's spot, so its words stand beside it on a leader. Cables measure to the spot. Give --label x,y to put the words somewhere else."]);
+    // Moved off the symbol, the words come back to the spot, and the step is still a move.
+    const back = await ok("closet", "spot", "M", "MDF", "--sheet", "B01", "--at", "20,12");
+    expect(back.label).toBe("Move MDF on B01");
+    expect(back.notes).toBeUndefined();
+  });
+});
