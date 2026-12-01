@@ -33,3 +33,33 @@ export function ownersPatchPanelHint(host: WallFieldHost, job = "<job>"): Owners
   const hint = `The owner keeps the network in ${where}, but the Bill of Materials buys ${patchPanels} patch panel${patchPanels === 1 ? "" : "s"}${managers} there for your cable. If the owner has the patch panels, mark them the owner's: plot closet wall ${job === "<job>" ? job : cliWord(job)} ${target} --patch-panels others. You still pull the cable.`;
   return { closets, patchPanels, cableManagers, hint };
 }
+
+/**
+ * `job check`'s hint for the other way round: closets where Plot gave the patch panels to the owner by itself, because most
+ * of their new data drops serve owner-furnished Devices (closet-panels-pick.ts, fix 112). The cutoff is an owner's call
+ * (docs/research/rule-evidence-audit.md). But a job can make the drops yours though the owner furnishes the cameras:
+ * St. Joseph's elementary and middle schools (blind test set 7, job 03 round 2, gap 1: the owner furnishes 187 of 191
+ * cameras, while "data drops for cameras and boards are part of this job" and unit price 1 is "pull and terminate a new
+ * CAT6 data drop"). `job check` gave no word that the panels had moved, so the tester found it by hand. A hint, never a
+ * change, naming the one command that buys them again.
+ */
+export type PanelsToOwnerHint = { readonly closets: readonly string[]; readonly patchPanels: number; readonly hint: string };
+
+export function panelsToOwnerHint(host: WallFieldHost, job = "<job>"): PanelsToOwnerHint | null {
+  const closets: string[] = [];
+  let patchPanels = 0;
+  for (const g of wallFieldPlan(host).gear) {
+    if (g.closet.enclosure || !g.panelsToOwner) continue;
+    const panels = [...g.wall, ...(g.rack?.items ?? [])].filter((box) => box.kind === "patchPanel" && box.byOthers && !box.added).length;
+    if (panels === 0) continue;
+    closets.push(g.closet.name);
+    patchPanels += panels;
+  }
+  if (patchPanels === 0) return null;
+  const one = closets.length === 1;
+  const where = one ? closets[0]! : `${closets.length} closets`;
+  const target = one ? cliWord(closets[0]!) : "all";
+  const panels = patchPanels === 1 ? "patch panel" : `${patchPanels} patch panels`;
+  const hint = `Most new data drops in ${where} serve owner-furnished Devices, so Plot gives ${one ? "its" : "their"} ${panels} to the owner, and the Bill of Materials buys none. If you pull and land those drops on your own patch panels, buy them again: plot closet wall ${job === "<job>" ? job : cliWord(job)} ${target} --patch-panels edc.`;
+  return { closets, patchPanels, hint };
+}

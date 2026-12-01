@@ -60,7 +60,7 @@ import { licenseLines } from "./bom-licenses.ts";
 import { lockModelWords } from "../lock-models.ts";
 import { jobTypeWords } from "../typical-job-words.ts";
 import { doorHasNoLock, readerSwapOnly } from "../door-takeover.ts";
-import { keepsReader, keepsRow } from "../door-kept.ts";
+import { doorPartRole, keepsReader, keepsRow, keptParts, type KeptPart } from "../door-kept.ts";
 import { defaultDeskStations } from "../desk-station-default.ts";
 import { isVerkadaDesk } from "../desk-station.ts";
 import { LENS_2_HEAD, LENS_3_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
@@ -598,10 +598,57 @@ function panelBoardsWords(host: SetScheduleHost, panels: readonly Device[]): str
 /** "A", "A and B", "A, B and C". */
 const listOf = (words: readonly string[]): string => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 
+/** A typed Model that is words, not a maker's part ("Owner-furnished motion sensor"): it names no maker. */
+function ownerWordsModel(model: string): boolean {
+  return /\s/.test(model.trim()) && !productNamedIn(model) && !makerOfModel(model);
+}
+
+/**
+ * A Typical's heading without its maker and model ("(Verkada BR11)", "(Verkada BP52, Battery, ...)"), for an owner's
+ * Device typed in words: the owner's unit is not that maker's, so "Verkada Owner-furnished siren" read as a Verkada part
+ * (blind test set 7, job 02 round 2, bug 3).
+ */
+function withoutMakerModel(heading: string, row: Typical["parts"][number]): string {
+  const maker = row.maker.trim();
+  const stem = row.partNumber.trim().split("-")[0] ?? "";
+  if (!maker || !stem) return heading;
+  const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return heading
+    .replace(new RegExp(`\\s*\\b${escape(maker)}\\s+${escape(stem)}[\\w-]*`, "gi"), "")
+    .replace(/\(\s*,\s*/g, "(")
+    .replace(/\s*,\s*\)/g, ")")
+    .replace(/\s*\(\s*\)/g, "")
+    .trim();
+}
+
+/** A door Typical with a reader or intercom of its own (its row then names that unit). */
+function doorHasReader(typical: Typical): boolean {
+  if (typical.wiring) return typical.wiring.parts.some((part) => part.kind === "cardReader" || part.kind === "intercom");
+  return typical.parts.some((part) => /\b(reader|intercom|door station)\b/i.test(part.description));
+}
+
+/**
+ * What a door keeps, as its Blocks row words it: "reader" for a door that keeps its own reader; for a door with no reader,
+ * whose row names its contact (E1, a strike door's A51), the kept parts its Typical has ("contact", "lock and contact"),
+ * and only when the row's own part is kept. Blank when the row is bought.
+ * St. Joseph HS (blind test set 7, job 04 round 2 bug 1): ten E1 doors kept their contacts (`--keep contact`) and the
+ * E1 row still bought 45 DPS-M, 35 new plus the 10 kept. St. Joseph elementary (job 03 bug 2): kept A2 strike doors and
+ * E1 contact doors read "(existing reader, kept)", though neither has a reader.
+ */
+function doorKept(typical: Typical | null, named: Typical["parts"][number] | undefined, device: Device): string {
+  const role = typical?.kind === "door" && named && !doorHasReader(typical) ? doorPartRole(named) : null;
+  if (!role || role === "box") return keepsReader(device) ? "reader" : "";
+  if (!keepsRow(device, named!)) return "";
+  const has = new Set(typical!.parts.map(doorPartRole));
+  const kept = (["lock", "contact", "rex"] as const satisfies readonly KeptPart[]).filter((part) => has.has(part) && keptParts(device).has(part));
+  const words = kept.map((part) => (part === "rex" ? "REX" : part));
+  return words.length <= 1 ? (words[0] ?? role) : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+}
+
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   // A switch in a pole or outdoor enclosure is bought as that enclosure's switch, under Head End (bughunt 14).
   const inEnclosure = new Set(enclosureGearOf(host).flatMap((g) => g.wall.flatMap((item) => (item.deviceId ? [item.deviceId] : []))));
-  const buckets = new Map<string, { block: string; category: string; typical: Typical | null; model: string; owner: boolean; kept?: boolean; lock?: boolean; boardMaker?: string; devices: Device[] }>();
+  const buckets = new Map<string, { block: string; category: string; typical: Typical | null; model: string; owner: boolean; kept?: boolean; keptWords?: string; lock?: boolean; boardMaker?: string; devices: Device[] }>();
   for (const device of devices) {
     const typical = typicalOf(host, device);
     const block = blockOf(host, device)?.name ?? "";
@@ -629,12 +676,19 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     // A LENS-3 head end on a Typical drawn on the LENS-2 cabinet (X12's PA tie-in) buys EDC's LENSBASE3A, the LENS-2 board
     // with the wireless base station, not a LENS-2 (Amity Orange, blind test round 2 bug 6; Amity LENS-3 quote 2025-05-27).
     const lens3Head = !!named && named.partNumber.trim().toUpperCase() === LENS_2_HEAD.partNumber && isLens3(device);
-    const model = lens3Head ? LENS_3_HEAD.partNumber : lockModel || (typical ? boughtModel(device, lead?.row, lead?.kind) : panelBoard ?? typedModel(device));
+    // An owner-furnished Device names itself by the Model typed on it, even where its Typical's own unit takes no typed
+    // Model (an alarm Typical draws its motion sensor as a REX-like input): 64 owner motion sensors typed "Owner-furnished
+    // motion sensor" printed Verkada BR11, a model nobody buys, beside I2, I3 and I5 that printed their Model (blind test
+    // set 7, job 02 round 2, gap 8 and bug 3).
+    const ownerTyped = typical && !lead && typical.kind !== "door" && isOwnerFurnished(device) ? typedModel(device) : "";
+    const model = lens3Head ? LENS_3_HEAD.partNumber : lockModel || (typical ? boughtModel(device, lead?.row, lead?.kind) || ownerTyped : panelBoard ?? typedModel(device));
     const owner = isOwnerFurnished(device) || (!lockModel && Boolean(lead?.row.byOthers ?? named?.byOthers));
     // A door that keeps its own reader on a controller swap: listed, not bought (KAL-693; Norwood, hub job 113 gap 4).
-    const kept = !owner && keepsReader(device);
-    const key = `${block}\u0000${typical?.id ?? ""}\u0000${model.toLowerCase()}\u0000${owner}\u0000${kept}`;
-    const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, owner, kept, lock: !!lockModel, devices: [], ...(panelBoard && firstBoard?.maker ? { boardMaker: firstBoard.maker } : {}) };
+    // A door with no reader keeps what its row names: its contact, or its strike and contact (doorKept below).
+    const keptWords = owner ? "" : doorKept(typical, named, device);
+    const kept = Boolean(keptWords);
+    const key = `${block}\u0000${typical?.id ?? ""}\u0000${model.toLowerCase()}\u0000${owner}\u0000${keptWords}`;
+    const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, owner, kept, keptWords, lock: !!lockModel, devices: [], ...(panelBoard && firstBoard?.maker ? { boardMaker: firstBoard.maker } : {}) };
     bucket.devices.push(device);
     buckets.set(key, bucket);
   }
@@ -657,12 +711,13 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       // A typed model names the Device in its words too: S1's "WV-S66700-Z3 4K PTZ" bought as WV-X66700-Z3S (Randolph, hub
       // job 159 gap 2). The row's part number, with or without i-PRO's "WV-", gives way to the typed one.
       const own = (first?.partNumber ?? "").trim();
-      if (bucket.model && own && !bucket.lock) {
+      if (bucket.owner && bucket.model && first && ownerWordsModel(bucket.model)) named = withoutMakerModel(named, first);
+      else if (bucket.model && own && !bucket.lock) {
         const bare = own.replace(/^WV-/i, "");
         const swap = (text: string): string => text.replace(new RegExp(`\\b(WV-)?${bare.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "gi"), (hit, wv) => (wv ? bucket.model : bucket.model.replace(/^WV-/i, "")));
         named = swap(named);
       }
-      let what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : bucket.kept ? `${named} (existing reader, kept)` : named) : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}${panelBoardsWords(host, bucket.devices)}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
+      let what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : bucket.kept ? `${named} (existing ${bucket.keptWords}, kept)` : named) : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}${panelBoardsWords(host, bucket.devices)}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
       // A LENS cabinet is bought whole and drawn on its wall layout: it names itself, it is not short a Typical
       // (look passes 6 and 9: CPC and Calvary printed "LENS, no Typical yet" for their expansions).
       const cabinet = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "lensPanel") ? lensCabinet(bucket.block) : null;
