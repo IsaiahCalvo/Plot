@@ -402,7 +402,7 @@ export function alarmChecks(host: Pick<SystemHost, "stencil" | "typicals" | "dev
     const each = Math.max(1, Math.min(HSM2204_OUTPUTS, Math.floor(HSM2204_AUX_MA / Math.max(1, ...sirens.map((p) => sirenMa(host, p.device))))));
     const more = Math.ceil((sirens.length - fit) / each);
     const add = more === 1 ? "an HSM2204 output module (Type I24) on its Corbus" : `${more} HSM2204 output modules (Type I24) on its Corbus`;
-    out.push(finding("alarm", "info", `bell-${head.device.name}`, `${head.device.name}'s Bell output gives ${DSC_BELL_MA} mA, and its ${sirens.length} sirens draw ${ma} mA. Add ${add}: each runs ${each} more siren${each === 1 ? "" : "s"}, and Plot moves the rest onto it.`, sirens.map((p) => p.device)));
+    out.push(finding("alarm", "info", `bell-${head.device.name}`, `${head.device.name}'s Bell output gives ${DSC_BELL_MA} mA, and its ${sirens.length} sirens draw ${ma} mA. Add ${add}: ${more === 1 ? "it runs" : "each runs"} ${each} more siren${each === 1 ? "" : "s"}, and Plot moves the rest onto ${more === 1 ? "it" : "them"}.`, sirens.map((p) => p.device)));
   }
   const unpaired = points.filter((p) => isWirelessRole(p.role) && !p.board);
   if (unpaired.length > 0) out.push(finding("alarm", "fail", "no-hub", `No wireless hub: ${unpaired.map((p) => p.device.name).join(", ")} ${unpaired.length === 1 ? "pairs" : "pair"} with nothing. Place a WH52 (Type I7) within 300 ft.`, unpaired.map((p) => p.device)));

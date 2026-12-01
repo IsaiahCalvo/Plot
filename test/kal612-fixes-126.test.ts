@@ -101,7 +101,7 @@ describe("item 3: the HSM2204 output module runs sirens past the Bell output", {
     await dscJob("S", 3);
     const note = JSON.stringify(await ok("check", "S"));
     expect(note).toContain("Bell output gives 700 mA");
-    expect(note).toContain("Add an HSM2204 output module (Type I24) on its Corbus: each runs 2 more sirens");
+    expect(note).toContain("Add an HSM2204 output module (Type I24) on its Corbus: it runs 2 more sirens, and Plot moves the rest onto it.");
     await ok("device", "add", "S", "--block", "BE", "--sheet", "B01", "--typical", "library:I24", "--at", "8,9", "--location", "MDF");
     expect(JSON.stringify(await ok("check", "S"))).not.toContain("Bell output gives 700 mA");
     const rows = await cable("S");
