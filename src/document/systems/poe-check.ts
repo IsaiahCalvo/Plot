@@ -3,8 +3,8 @@ import { productNamedIn } from "./products.ts";
 import { finding, fmt, tagList, typicalOfDevice, type FindingSystem, type SystemFinding, type SystemHost } from "./host.ts";
 import { wallFieldPlan } from "../wall-fields/columns.ts";
 import type { Equipment } from "../links/types.ts";
-import { isOwnersSwitch } from "../links/owners-switch.ts";
-import { closetNetworkBy } from "../closet-network.ts";
+import { isOwnersSwitch, ownerGivesPort } from "../links/owners-switch.ts";
+import { closetNetworkBy, closetSettingOf } from "../closet-network.ts";
 import { frontOf, rfisOf, type FrontMatter } from "../front-matter.ts";
 
 /**
@@ -21,10 +21,17 @@ export const DEFAULT_POE_BUDGET_W = 110;
 const BIG_POE_MODEL = "JL809A";
 const BIG_POE_W = 600;
 
+/**
+ * Sapling's IP clocks: the SAP analog (SAP-4BS-12R-0) and the SBP 3000-series digital (SBP 3100). Hanwha's camera
+ * mounts are SBP too (SBP-300WM, SBP-329HM), so a bare "SBP-" read a multi-sensor camera's wall mount as a clock and
+ * filed its switch's PoE overload under "Clocks" (blind test set 7 job 03 bug 1).
+ */
+const SAPLING_IP = /\bSAP-\d|\bSBP[\s-]?3\d{3}\b/i;
+
 const KNOWN: readonly [RegExp, number][] = [
   [/NQ-S1810/i, 13],
-  [/SAP-|SBP-.*2\.5/i, 4],
-  [/SBP-/i, 15.4],
+  [/\bSAP-\d|\bSBP[\s-]?3\d{3}\b.*2\.5/i, 4],
+  [SAPLING_IP, 15.4],
 ];
 
 export function poeWattsOf(host: SystemHost, device: Device): number {
@@ -57,7 +64,7 @@ function ownersAc12Watts(host: SystemHost, device: Device): number {
 function poeSystemOf(host: SystemHost, device: Device): FindingSystem | null {
   const ids = [deviceField(device, "model"), ...(typicalOfDevice(host, device)?.wiring?.parts ?? []).filter((p) => p.role !== "remote").map((p) => p.productId)];
   if (ids.some((id) => /NQ-/i.test(id))) return "paging";
-  if (ids.some((id) => /SAP-|SBP-/i.test(id))) return "clock";
+  if (ids.some((id) => SAPLING_IP.test(id))) return "clock";
   return null;
 }
 
@@ -158,8 +165,16 @@ function rfiAsks(host: SystemHost, name: string): boolean {
 function ownersUnknown(host: SystemHost, name: string): string | null {
   const doc = host as SystemHost & { readonly equipment?: readonly Equipment[]; readonly closets?: readonly { id: string; name: string }[] };
   const item = (doc.equipment ?? []).find((one) => one.kind === "switch" && one.name.toUpperCase() === name.toUpperCase());
-  if (!item || item.model?.trim() || !isOwnersSwitch(doc as never, item)) return null;
+  // An existing closet's switch by others is the owner's existing one too, as its rack prints it ("Owner's existing PoE
+  // switch, field verify"): blind test set 7 job 03 bug 1 held it to the TL-SG1016PE's 110 W. A new closet's switch by
+  // others keeps the guessed budget (KAL-612 fixes 73 item 6).
+  if (!item || item.model?.trim() || !(isOwnersSwitch(doc as never, item) || existingClosetSwitch(doc, item))) return null;
   return (doc.closets ?? []).find((one) => one.id === item.closetId)?.name ?? "MDF";
+}
+
+/** A switch by others, not set EDC's, in a closet whose wall is the owner's existing one (closet add --wall existing). */
+function existingClosetSwitch(doc: SystemHost, item: Equipment): boolean {
+  return !!item.closetId && !item.deviceId && closetSettingOf(doc as never, item.closetId)?.wall === "existing" && ownerGivesPort(doc as never, item);
 }
 
 const wattsIn = (words: string): string | undefined => /(\d+(?:\.\d+)?)\s*W\b/i.exec(words)?.[1];
