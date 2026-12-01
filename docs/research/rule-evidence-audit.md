@@ -1974,3 +1974,10 @@ Checked, no change:
 | An alarm keypad's rows | No EDC sheet seen says where Mountainside's keypads went; the access calculator's Reader Type has KEYPAD (0.25) | The reader rows (new, keypad) plus its bus run |
 | An alarm panel's row | No calculator row names one; the closet row (C25) is where EDC prices an enclosure and its supply | 1.75 h, and 1.5 h for its CAT 6 |
 | Conduit past 2 in. | NECA (Champion Fiberglass, 2022) gives GRC 2-1/2" 15, 3" 20, 3-1/2" 25, 4" 30 man-hours a 100 ft | **Not built:** kal612-fixes-90-labor.test.ts pins a 3" conduit under No rate. Waits on the owner's OK |
+
+### Owner's calls (fixes 114)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The cable an intercom station rides when the cameras ride CAT 5e | Community School 35 (blind test set 7 job 02): the plans tag every door station and master "1/I", the CAT 5e cable I that also serves the cameras (SE-100 p2, SE-000 p1). The same set's legend reads its intercom tag "XX-IC-ZZ 1/A", cable A, CAT 6. Aiphone's IX system runs on CAT 5e or better | The station follows the one indoor CAT cable every camera rides, when someone chose it by hand on a camera; a station on a Typical's CAT 6A or a typed cable keeps its own |
+| A path of pins against a page match | St. Joseph High School (blind test set 7 job 04, T106A to T107E): lower floor B and main floor A share a page size and scale but show two parts of the school, and the path through that page match put a closet 380 ft off. Plans of one size and scale that do stack (Battery Parking Garage) still line up by page | A path of pins alone wins; a path that mixes a page match with a pin is used only when no path of pins joins the two plans |

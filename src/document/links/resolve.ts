@@ -1,7 +1,7 @@
 import { floorTwo } from "../floor-label.ts";
 import { isSwitchPort } from "../switch-port.ts";
 import { placeholderOrder, replacePlaceholders } from "./label-placeholders.ts";
-import { cableTypeByCode, findCableType, isExistingCable, type CableType } from "../cable-types.ts";
+import { cableTypeByCode, findCableType, gaugeText, isExistingCable, type CableType } from "../cable-types.ts";
 import { deviceField, type Device } from "../device.ts";
 import { deviceById } from "../device-index.ts";
 import { labelUnderRule, typicalWiring } from "../typical-gen-input.ts";
@@ -152,9 +152,13 @@ function isSpeakerLine(type: CableType): boolean {
   return /^Speaker Line\b/i.test(type.application);
 }
 
-/** A CAT data cable (A1, A4, A7): one Ethernet run stands in for another at the Device. */
+/**
+ * A CAT data cable (A1, A4, A7): one Ethernet run stands in for another at the Device. An owner's own CAT 5e may name
+ * its use and not "Ethernet" ("IP cameras and intercoms"): its CAT words count (KAL-612 fixes 114, a door station's run
+ * on the job's CAT 5e took the reader's tag).
+ */
 function isEthernet(type: CableType): boolean {
-  return /^Ethernet\b/i.test(type.application);
+  return /^Ethernet\b/i.test(type.application) || /^CAT /.test(gaugeText(type));
 }
 
 /**

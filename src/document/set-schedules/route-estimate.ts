@@ -487,6 +487,7 @@ function stackMap(one: Sheet, other: Sheet): ((point: Point) => Point) | null {
   const scaleB = planScaleOf(other);
   if (!a || !b || !scaleA || !scaleB) return null;
   if ((one.building ?? "").trim().toLowerCase() !== (other.building ?? "").trim().toLowerCase()) return null;
+  if (twoDrawingsOfOnePage(a, b)) return null;
   const pa = a.placement;
   const pb = b.placement;
   if (!near(a.source.width, b.source.width, a.source.width * 0.01) || !near(a.source.height, b.source.height, a.source.height * 0.01)) return null;
@@ -511,7 +512,18 @@ function legOnClosetFloor(host: Host, sheet: Sheet, riser: Point, end: Closet): 
   if (sheet.buildingFloor === end.buildingFloor) return 0;
   const scale = planScaleOf(sheet);
   if (!scale) return 0;
-  const others = host.sections.flatMap((section) => section.sheets).filter((other) => other.id !== sheet.id && other.buildingFloor === end.buildingFloor);
+  const sheets = host.sections.flatMap((section) => section.sheets);
+  const others = sheets.filter((other) => other.id !== sheet.id && other.buildingFloor === end.buildingFloor);
+  // Plans he lined up with `sheet line-up`, each at its own scale (KAL-612 fixes 102), first: his pin beats a page that
+  // only looks like it stacks. Community School 35 (blind test set 7 job 02, page 6 of the plans) draws the community
+  // wing's basement and first floor side by side on one page; cut into two Sheets, the page match measured the first
+  // floor's runs from the wrong half of the page, about 150 ft long, though he had pinned the two plans.
+  for (const other of others) {
+    const map = pinnedMap(sheets, sheet, other, pageMap);
+    const spot = map ? closetPointOn(host, end, other) : null;
+    const otherScale = planScaleOf(other);
+    if (map && spot && otherScale) return square(map(riser), spot, other) / otherScale / 12;
+  }
   for (const other of others) {
     const map = stackMap(sheet, other);
     const spot = map ? closetPointOn(host, end, other) : null;
@@ -526,15 +538,18 @@ function legOnClosetFloor(host: Host, sheet: Sheet, riser: Point, end: Closet): 
     const otherScale = planScaleOf(other);
     if (map && spot && otherScale) return square(map(riser), spot, other) / otherScale / 12;
   }
-  // Plans he lined up with `sheet line-up`, each at its own scale (KAL-612 fixes 102).
-  const sheets = host.sections.flatMap((section) => section.sheets);
-  for (const other of others) {
-    const map = pinnedMap(sheets, sheet, other, pageMap);
-    const spot = map ? closetPointOn(host, end, other) : null;
-    const otherScale = planScaleOf(other);
-    if (map && spot && otherScale) return square(map(riser), spot, other) / otherScale / 12;
-  }
   return 0;
+}
+
+/**
+ * Two plans cut from one page of one file, side by side (Community School 35, blind test set 7 job 02: page 6 draws the
+ * community wing's basement and first floor next to each other): two drawings, not two floors stacked on the page. True
+ * when both Sheets show the same page and their cuts share no part of it. One floor plan placed for two floors (a typical
+ * floor) shows the same cut on both, so it still stacks.
+ */
+function twoDrawingsOfOnePage(a: NonNullable<Sheet["viewport"]["underlay"]>, b: NonNullable<Sheet["viewport"]["underlay"]>): boolean {
+  if (!sameUnderlaySource(a.source, b.source) || a.source.page !== b.source.page || !a.clip || !b.clip) return false;
+  return a.clip.x1 <= b.clip.x0 || b.clip.x1 <= a.clip.x0 || a.clip.y1 <= b.clip.y0 || b.clip.y1 <= a.clip.y0;
 }
 
 /**
@@ -548,6 +563,7 @@ function pageMap(one: Sheet, other: Sheet): ((point: Point) => Point) | null {
   const scaleB = planScaleOf(other);
   if (!a || !b || !scaleA || !scaleB) return null;
   if ((one.building ?? "").trim().toLowerCase() !== (other.building ?? "").trim().toLowerCase()) return null;
+  if (twoDrawingsOfOnePage(a, b)) return null;
   if (!near(a.source.width, b.source.width, a.source.width * 0.01) || !near(a.source.height, b.source.height, a.source.height * 0.01)) return null;
   const realA = a.placement.widthIn / a.source.width / scaleA;
   const realB = b.placement.widthIn / b.source.width / scaleB;
@@ -563,19 +579,24 @@ function pageMap(one: Sheet, other: Sheet): ((point: Point) => Point) | null {
 
 function viaStack(host: Host, sheet: Sheet, scale: number, at: Point, landing: Closet): Option | null {
   const mine = sheet.viewport.underlay?.placement;
-  // Two plans of one floor sit side by side, not stacked: a closet on this floor's other plan keeps the
-  // blank length until he types the backbone's length (bughunt 17 ruling), not "down 0 floors".
-  if (sheet.buildingFloor === landing.buildingFloor) return null;
   if (!mine || (sheet.building ?? "").trim().toLowerCase() !== (landing.building ?? "").trim().toLowerCase()) return null;
-  for (const other of host.sections.flatMap((section) => section.sheets)) {
+  const sheets = host.sections.flatMap((section) => section.sheets);
+  const sameFloor = sheet.buildingFloor === landing.buildingFloor;
+  for (const other of sheets) {
     const theirs = other.viewport.underlay?.placement;
     const otherScale = planScaleOf(other);
-    // Two plans of one floor (a store and its warehouse) are side by side, not stacked.
-    if (other.id === sheet.id || !theirs || !otherScale || other.buildingFloor !== landing.buildingFloor || other.buildingFloor === sheet.buildingFloor) continue;
-    const map = stackMap(sheet, other) ?? pinnedMap(host.sections.flatMap((section) => section.sheets), other, sheet, pageMap);
+    if (other.id === sheet.id || !theirs || !otherScale || other.buildingFloor !== landing.buildingFloor) continue;
+    // His pin first: it beats a page that only looks like it stacks (St. Joseph High School, blind test set 7 job 04).
+    const pinned = pinnedMap(sheets, other, sheet, pageMap);
+    // Two plans of one floor sit side by side, not stacked: a closet on this floor's other plan keeps the blank length
+    // until he types the backbone's length (bughunt 17 ruling), or lines the two plans up (KAL-612 fixes 114: St. Joseph's
+    // lower floor B lined up with lower floor A at the gas meter printed blank lengths).
+    if (sameFloor && !pinned) continue;
+    const map = pinned ?? (other.buildingFloor === sheet.buildingFloor ? null : stackMap(sheet, other));
     const found = map ? closetPointOn(host, landing, other) : null;
     if (!map || !found) continue;
     const spot = map(found);
+    if (sameFloor) return { feet: square(at, spot, sheet) / scale / 12, words: `Estimate: no route drawn, across to ${landing.name}` };
     const floors = floorsApart(sheet.buildingFloor, landing.buildingFloor, jobFloors(host));
     const way = landing.buildingFloor > sheet.buildingFloor ? "up" : "down";
     const count = floors === 0.5 ? "half a floor" : `${floors} floor${floors === 1 ? "" : "s"}`;

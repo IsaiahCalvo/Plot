@@ -8,6 +8,7 @@ import { listPlotsInJobFolder } from "../document/files.ts";
 import { readPlot, readRevision, writePlot } from "../document/plot-store.ts";
 import { speakerWireSteps } from "../document/paging-wire-step.ts";
 import { masterStationFollowSteps } from "../document/master-station-cable.ts";
+import { stationDataCableSteps } from "../document/station-data-cable.ts";
 import { ampLineSteps } from "../document/paging-amp-lines.ts";
 import { routesLost } from "../document/backbone-route-check.ts";
 import { keepStep, readJournal, recordStep, stepDocument, writeJournal } from "./journal.ts";
@@ -137,6 +138,8 @@ export function applySteps(job: OpenJob, steps: readonly Step[], options: { labe
     if (next !== before) for (const action of speakerWireSteps(next)) next = apply(next, action);
     // A master station follows its door station between CAT 6 and CAT 6A (master-station-cable.ts).
     if (next !== before) for (const action of masterStationFollowSteps(before, next)) next = apply(next, action);
+    // An intercom station rides the cable the job's cameras ride (station-data-cable.ts).
+    if (next !== before) for (const action of stationDataCableSteps(before, next)) next = apply(next, action);
     return next;
   };
   if (steps.length > 1 || typeof steps[0] === "function") {
