@@ -241,7 +241,8 @@ export function encodeUnderlayBytes(bytes: Uint8Array): string {
     }
     base64 = btoa(binary);
   }
-  cacheDecodedBytes(base64, bytes.slice(), true);
+  // A plain Uint8Array copy: a Node Buffer's .slice() is a Buffer view of the caller's memory, and pdf.js refuses a Buffer.
+  cacheDecodedBytes(base64, new Uint8Array(bytes), true);
   return base64;
 }
 

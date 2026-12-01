@@ -72,9 +72,11 @@ describe("phone Viewport mode strip layout and Done re-centering (#631)", () => 
     const deviceCard = readFileSync("src/sheet/device-card.ts", "utf8");
     const framePick = readFileSync("src/sheet/frame-pick.ts", "utf8");
 
-    // Desk uses layout breakpoint rather than legacy 720px threshold and centers vertically on phone.
+    // Desk uses layout breakpoint rather than legacy 720px threshold. A phone fit puts the paper at
+    // the top of the desk, under the top chrome row, not centred with a gray band above (critique 7,
+    // review7-leftovers-walk "the phone's paper sits under the Sheet pill").
     expect(desk).toContain('breakpointFor(window.innerWidth) === "phone"');
-    expect(desk).toContain("scrollTop: centered.scrollTop");
+    expect(desk).toContain("const top = phone ? PHONE_PAPER_TOP : 0;");
     expect(desk).toContain("leftViewportOnPhone");
     expect(desk).toContain("refitPhoneCanvas()");
     expect(desk).toContain('window.addEventListener("plot:device-card-closed", onDeviceCardClosed)');

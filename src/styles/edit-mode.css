@@ -228,6 +228,24 @@
   animation: none;
 }
 
+/* Title block mode is the exception: its strip floats over the top of the desk,
+   just under the pill, and takes no room in the row. The title block sits at
+   the foot of the paper, so the strip covers none of it, and the paper does not
+   drop by the strip's height on the way in ("Nothing jumps", SUITE-RULES; the
+   fields keep their place, title-block-pixels items 31 and 33). */
+.is-phone .sheet-tabs:has(> .sheet-tab-card > .mode-strip[data-edit-crumbs="titleBlock"]:not(.is-ghost)) {
+  position: absolute;
+  top: 100%;
+  left: var(--sp-2);
+  right: var(--sp-2);
+  width: auto;
+}
+
+/* Its toasts drop below the floating strip, which may wrap to two lines (54px at 390 wide). */
+.is-phone .region-canvas-top:has(.mode-strip[data-edit-crumbs="titleBlock"]:not(.is-ghost)) .toast-stack {
+  top: calc(100% + var(--sp-2) + 60px + var(--sp-2));
+}
+
 .is-phone .mode-line {
   white-space: normal;
 }

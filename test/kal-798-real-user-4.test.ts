@@ -8,7 +8,7 @@ describe("real-user audit, batch 4", () => {
   });
 
   it("puts the Selecting Viewport chip above the frame when there is room", () => {
-    expect(readFileSync("src/sheet/frame-pick.ts", "utf8")).toContain("above >= 8 ? above");
+    expect(readFileSync("src/sheet/frame-pick.ts", "utf8")).toContain("above >= minTop ? above");
   });
 
   it("lets the cover take a PDF and reads its first page", () => {
