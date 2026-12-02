@@ -220,7 +220,7 @@ function closetLegFeet(host: Host, from: Closet, to: Closet, known: boolean | "m
   const sameBuilding = (from.building ?? "").trim().toLowerCase() === (to.building ?? "").trim().toLowerCase();
   // Plans he lined up with `sheet line-up`, each at its own scale: across, plus the rise when the floors differ.
   const pinned = sameBuilding ? pinnedFeet(host, from, to) : null;
-  if (pinned !== null) return pinned + (from.buildingFloor === to.buildingFloor ? 0 : floorsApart(from.buildingFloor, to.buildingFloor, jobFloors(host)) * FLOOR_TO_FLOOR_FT);
+  if (pinned !== null) return pinned + (from.buildingFloor === to.buildingFloor ? 0 : floorsApart(from.buildingFloor, to.buildingFloor, jobFloors(host)) * floorToFloorOf(host));
   if (!sameBuilding || from.buildingFloor === to.buildingFloor) return null;
   const across = stackedFeet(host, from, to);
   if (across === null && known) return null;

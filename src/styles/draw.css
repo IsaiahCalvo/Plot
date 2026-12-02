@@ -528,6 +528,14 @@
   pointer-events: auto;
 }
 
+/* A drawn line keeps its paper weight but never draws thinner than 1 screen
+   px, so a 0.015 in Rectangle still shows at Fit page (tester #636). Kept at
+   :where() weight, so casings and Wipeout frames set their own widths. The
+   printed page is drawn apart from this and keeps the true weight. */
+:where(.shape-layer) :where(.shape-stroke[style*="--ink-w"]) {
+  stroke-width: max(var(--ink-w), calc(1px / (var(--desk-zoom, 1) * var(--plan-zoom, 1))));
+}
+
 /* Rayon: hover pre-highlights a Shape blue with no handles; a picked Shape
    keeps the blue and gets its handles. The marquee pre-highlight is the same. */
 .desk[data-tool="select"] .shape-mark:hover .shape-stroke,

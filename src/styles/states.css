@@ -275,9 +275,17 @@
   cursor: not-allowed;
 }
 
-:is(#app, body) :is(button:disabled, [aria-disabled="true"], select:disabled, textarea:disabled, input:disabled:not([type="checkbox"], [type="radio"], [type="range"])):not(.paper *) {
+:is(#app, body) :is(button:disabled, [aria-disabled="true"], select:disabled, textarea:disabled, input:disabled:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])):not(.paper *) {
   color: var(--ink-off) !important;
   opacity: 1;
+}
+
+/* A file picker is a see-through file box over its label (.sr-file). Off, the
+   box stays see-through and the label dims: made solid, the box drew the
+   browser's own "Choose File" over the dock's Place floor plan icon, cut to
+   "Ch" (tester #637). */
+:is(#app, body) label:has(> input[type="file"]:disabled):not(.paper *) {
+  color: var(--ink-off) !important;
 }
 
 :is(#app, body) :is(button:disabled, [aria-disabled="true"]):not(.paper *) * {
