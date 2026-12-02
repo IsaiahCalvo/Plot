@@ -7,7 +7,7 @@ import { motionMs } from "./motion-time.ts";
  * call this. Only `transform` animates; its new place is already laid out.
  * Returns the animation, or null when there was nothing to glide.
  */
-export function glideFrom(el: HTMLElement, was: { left: number; top: number }, time: "--motion-panel" = "--motion-panel"): Animation | null {
+export function glideFrom(el: HTMLElement, was: { left: number; top: number }, time: "--motion-panel" | "--motion-toast" = "--motion-panel"): Animation | null {
   if (reducedMotion() || typeof el.animate !== "function") return null;
   const ms = motionMs(time);
   const now = el.getBoundingClientRect();

@@ -27,6 +27,31 @@
   display: none;
 }
 
+/* It comes in as a toast does, sliding 8px on --motion-toast, and leaves as a
+   still copy that fades on --motion-toast-exit (leave-fade.ts). It popped in
+   and out in one frame (KAL-864). */
+.save-banner:not([hidden]) {
+  animation: save-banner-in var(--motion-toast) var(--ease-out);
+}
+
+.save-banner.is-leaving-pop {
+  animation: save-banner-out var(--motion-toast-exit) var(--ease-in) forwards !important;
+}
+
+@keyframes save-banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--save-banner-from, -8px));
+  }
+}
+
+@keyframes save-banner-out {
+  to {
+    opacity: 0;
+    transform: translateY(var(--save-banner-from, -8px));
+  }
+}
+
 .save-banner[data-tone="error"] {
   border-left-color: var(--error);
 }
@@ -174,6 +199,7 @@
 
 @media (max-width: 600px) {
   .save-banner {
+    --save-banner-from: 8px;
     top: auto;
     bottom: calc(var(--sp-2) + 64px);
     width: calc(100vw - 32px);
@@ -184,6 +210,7 @@
   body:has(.desk-stack.is-phone[data-phone-open]:not([data-phone-open=""])) .save-banner {
     top: 56px;
     bottom: auto;
+    --save-banner-from: -8px;
   }
 
   .save-details {
@@ -209,7 +236,7 @@
     max-width: none;
   }
 
-  body:has(> .save-banner:not([hidden])) .is-landing .landing-body {
+  body:has(> .save-banner:not([hidden]):not(.is-leaving-pop)) .is-landing .landing-body {
     padding-top: calc(var(--sp-3) + var(--save-banner-h, 0px) + var(--sp-4));
   }
 }

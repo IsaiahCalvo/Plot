@@ -5,6 +5,8 @@
  * gone or he acts (Survey's StorageFailureBanner: honest, plain, one action).
  */
 
+import { glideFrom } from "./flip-glide.ts";
+
 export type BannerKind = "failed" | "conflict" | "readonly" | "damaged";
 export type BannerAction = { label: string; primary?: boolean; run: () => void };
 
@@ -31,11 +33,23 @@ function ensureHost(): HTMLElement {
   return host;
 }
 
+/**
+ * On the Projects page the list moves down to make room for the banner
+ * (save-guard.css). It moved in one frame; it glides there now, by a
+ * transform on the toast time, as the banner slides in or fades (KAL-864).
+ */
+function withLandingGlide(change: () => void): void {
+  const body = document.querySelector<HTMLElement>(".desk-stack.is-landing .landing-body");
+  const was = body?.getBoundingClientRect();
+  change();
+  if (body && was) glideFrom(body, was, "--motion-toast");
+}
+
 export function showBanner(input: { kind: BannerKind; tone: "error" | "info"; text: string; actions: BannerAction[] }): void {
   const el = ensureHost();
   const key = `${input.kind}|${input.tone}|${input.text}|${input.actions.map((a) => a.label).join("|")}`;
   showing = input.kind;
-  el.hidden = false;
+  if (el.hidden) withLandingGlide(() => (el.hidden = false));
   el.dataset.kind = input.kind;
   el.dataset.tone = input.tone;
   if (key === lastKey) return;
@@ -63,7 +77,8 @@ export function showBanner(input: { kind: BannerKind; tone: "error" | "info"; te
 /** Hide the banner; with a kind, only when that is what it shows. */
 export function hideBanner(kind?: BannerKind): void {
   if (!host || (kind && showing !== kind)) return;
-  host.hidden = true;
+  const el = host;
+  if (!el.hidden) withLandingGlide(() => (el.hidden = true));
   showing = null;
   lastKey = "";
 }
