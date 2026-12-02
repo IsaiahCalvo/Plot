@@ -420,6 +420,18 @@ function jobReads(host: object): unknown[] {
   return Object.keys(all).filter((key) => !RIDE_BLIND.has(key)).sort().flatMap((key) => [key, all[key]]);
 }
 
+/**
+ * An Intercom Schedule keeps its own Sheet in K, ahead of the intercom details there, as SE-011's K01 "Intercom System"
+ * table comes before its K details (p76) and Rock Center prints K01A on its own. Harrison (KAL-612 blind test set 8 job 03,
+ * round 3) printed its five stations as a guest under G01 "Schedules", which the Drawing List never names, so the set read
+ * as having none. Only when K holds a detail Sheet: a job with no intercom details (the sample school) keeps the guest.
+ */
+function ownsIntercomPage(host: ShareHost, section: SectionLike, kinds: readonly SetScheduleKind[]): boolean {
+  if (section.letter !== SET_SCHEDULE_INFO.av.section || !kinds.includes("av")) return false;
+  if (!section.sheets.some((sheet) => sheet.kind === "detail")) return false;
+  return avScheduleTitle(host as unknown as SetScheduleHost) === INTERCOM_SCHEDULE_TITLE;
+}
+
 /** `wall`: the room the unsurveyed walls take under the Enclosure Schedule; left out, `wallReserveIn` says. `homeless` counts the guests that found no room. */
 function placeGuestsWith(host: ShareHost, on: ReadonlySet<SetScheduleKind>, wall?: number | null, emptyLead = false): { guests: Map<ShareKey, SetScheduleKind[]>; sheets: ShareSheet[]; homeless: number } {
   const guests = new Map<ShareKey, SetScheduleKind[]>();
@@ -434,6 +446,7 @@ function placeGuestsWith(host: ShareHost, on: ReadonlySet<SetScheduleKind>, wall
     const only = packed.sheets[0];
     // Its own Sheet with his notes or a lock stays where it is.
     if (!only || packed.sheets.some((sheet) => sheet.closed !== null)) return [];
+    if (ownsIntercomPage(host, section, kinds)) return [];
     if (packed.sheets.length === 1) {
       const group = [only.kind as SetScheduleKind, ...(packed.shared.get(only.kind) ?? [])];
       return group.length === kinds.length ? [group] : [];

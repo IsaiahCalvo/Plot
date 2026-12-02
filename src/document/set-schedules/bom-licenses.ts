@@ -85,6 +85,18 @@ const LIC = {
   // typed 135 camera licenses by hand (job 01 gap 6). Enterprise is that estimate's tier; `schedule licenses --part` swaps it.
   genetecBase: { part: "GSC-Om-E", description: "Genetec Security Center Omnicast Enterprise, base package; camera licenses are sold apart", maker: "Genetec" },
   genetecCamera: { part: "GSC-Om-E-1C", description: "Genetec Omnicast Enterprise Camera License, per camera (a multisensor counts once)", maker: "Genetec" },
+  // Pelco VideoXpert Professional: "1 camera license for VideoXpert Pro plus one year SUP" (VXP-1C) or "plus three year SUP"
+  // (VXP-1C-3Y), one per camera (Pelco VxP v3.1 product specification C4050S-F.a, 01/07/19). Waterfowl's spec 16852 names
+  // VXP-1C-3Y on each camera and a VXP-P2-96-6-D server (blind test set 8 job 04); the run kept it as a Typical note.
+  videoXpert: { part: "VXP-1C-3Y", description: "Pelco VideoXpert Professional 1 Camera License, with 3-Year Software Upgrade Plan", maker: "Pelco" },
+  videoXpertOneYear: { part: "VXP-1C", description: "Pelco VideoXpert Professional 1 Camera License, with 1-Year Software Upgrade Plan", maker: "Pelco" },
+  // Milestone XProtect: "Generally, you need one device license per hardware device with a camera" (doc.milestonesys.com,
+  // Licenses explained, 2025R1, read 2026-12-02). The device license's part follows the XProtect tier, so the row names it in
+  // words, as the door license does, and `schedule licenses --part` types the tier's part.
+  milestone: { part: "XProtect device license", description: "Milestone XProtect Device License, one per camera (part by XProtect tier, per Milestone quote)", maker: "Milestone" },
+  // Avigilon Control Center sells one camera channel license per camera in its Core, Standard or Enterprise edition (ACC 7
+  // data sheet, Rev 7, Dec 2020: editions by cameras per server, ordering through Avigilon sales), so the row names it in words.
+  avigilonAcc: { part: "ACC camera license", description: "Avigilon Control Center Camera Channel License, one per camera (edition per Avigilon quote)", maker: "Avigilon" },
   videoInsight: { part: "IPSVC-UL", description: "Video Insight Single Camera License and Maintenance, for a third-party camera on the Video Insight server", maker: "i-PRO" },
 } as const satisfies Record<string, License>;
 
@@ -321,6 +333,23 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     }
     if (first && !typedBase) add(LIC.genetecBase, first, "", "Video");
   }
+  // Cameras that record to a VMS the job names (Pelco VideoXpert, Milestone XProtect, Avigilon Control Center): one camera
+  // license each, as Genetec's Omnicast above. Not on a Genetec or Video Insight job, which count their own; a typed line
+  // of that VMS stands (KAL-612 fixes 140, blind test set 8 job 04: Pelco licenses could not be bought).
+  const vms = genetecJob(host) || videoInsightJob(host) ? null : namedVms(host);
+  if (vms) {
+    const license = vms === "videoXpert" ? (terms.job === 1 ? LIC.videoXpertOneYear : LIC.videoXpert) : LIC[vms];
+    const typedVms = [...typedParts].some((part) => (vms === "videoXpert" ? /^VXP-1C\b/ : vms === "milestone" ? /^XP\w*DL$|XPROTECT/ : /^ACC\d?-|^ACC CAMERA/).test(part));
+    if (!typedVms) {
+      for (const device of devices) {
+        if (blockOf(host, device)?.categoryId !== "cameras" || isOwnerFurnished(device) || isExisting(device)) continue;
+        const typical = typicalOf(host, device);
+        if (typical?.parts.some((part) => isVerkada(part.maker)) || /verkada/i.test(deviceField(device, "model"))) continue;
+        if (eagleEyeCamera(typical?.parts ?? [], deviceField(device, "model"))) continue;
+        add(license, device, typical ? typicalCode(typical) : "", "Video");
+      }
+    }
+  }
   // An Eagle Eye camera EDC buys takes one PR1 licence; so does an existing camera moved onto the job's CMVR, read off its
   // words (Arbor Terrace, hub job 165 gap 4: 7 new + 9 existing domes buy 16). A typed EN-PR1 line stands.
   const eagleEyeLicense = at(LIC.eagleEye);
@@ -443,6 +472,28 @@ function videoInsightJob(host: SetScheduleHost): boolean {
   if ((h.closets ?? []).some((closet) => (closet.contents ?? []).some((item) => vi.test(item)))) return true;
   if (h.overrides && vi.test(JSON.stringify(h.overrides))) return true;
   return host.devices.some((device) => vi.test(`${device.description ?? ""} ${deviceField(device, "model")}`));
+}
+
+/** The words that name each VMS Plot counts camera licenses for: its name, or its servers' parts (VideoXpert's VXP-). */
+const VMS_WORDS: readonly ["videoXpert" | "milestone" | "avigilonAcc", RegExp][] = [
+  ["videoXpert", /video ?xpert|\bVXP-[A-Z0-9]/i],
+  ["milestone", /\bmilestone\b|\bx ?protect\b/i],
+  ["avigilonAcc", /avigilon control center|avigilon unity|\bACC ?[5-9](?:\.\d+)?\b(?!-)/i],
+];
+
+/**
+ * The VMS the job names, read where `genetecJob` reads: a closet's contents, a gear edit (a recorder's model or maker), a
+ * Device's words, and the Sheets' Systems line.
+ */
+function namedVms(host: SetScheduleHost): "videoXpert" | "milestone" | "avigilonAcc" | null {
+  const h = host as { readonly closets?: readonly { readonly contents?: readonly string[] }[]; readonly overrides?: unknown; readonly sections?: readonly { readonly sheets: readonly { readonly titleBlock?: { readonly systemsDescription?: string } }[] }[] };
+  const texts = [
+    ...(h.closets ?? []).flatMap((closet) => closet.contents ?? []),
+    h.overrides ? JSON.stringify(h.overrides) : "",
+    ...(h.sections ?? []).flatMap((section) => section.sheets.map((sheet) => sheet.titleBlock?.systemsDescription ?? "")),
+    ...host.devices.map((device) => `${device.description ?? ""} ${deviceField(device, "model")}`),
+  ].join("\n");
+  return VMS_WORDS.find(([, words]) => words.test(texts))?.[0] ?? null;
 }
 
 /**

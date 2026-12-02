@@ -25,7 +25,7 @@ const typeOf = (doc: Pick<PlotDocument, "cableTypes">, id: string): CableType | 
 
 /** CAT 5e, 6 or 6A for use inside a building, by its words (an owner's added CAT 5e may name no "data"). */
 function indoorCat(type: CableType | undefined): boolean {
-  if (!type || !/^CAT (5e|6|6A)$/.test(gaugeText(type))) return false;
+  if (!type || !/^CAT (5e|6|6A|6E)$/.test(gaugeText(type))) return false;
   return !/outdoor|burial|extended reach/i.test(`${type.description} ${type.application} ${type.installation}`);
 }
 

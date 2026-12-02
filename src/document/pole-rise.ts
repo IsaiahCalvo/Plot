@@ -55,7 +55,7 @@ export function poleOnStructure(host: SheetsHost, device: Pick<Device, "placemen
 /** Feet to add to a pole camera's Ethernet run for the pole, the trench and the loop, or 0 when it is on no pole. */
 export function poleAllowanceFt(host: Host, device: Device, type: Pick<CableType, "description" | "application">): number {
   // Ethernet only (max-run.ts isEthernet, kept apart so the Cable Schedule need not load the limit checks).
-  if (!/^CAT (5e|6|6A)$/.test(gaugeText(type)) || !/ethernet|data/i.test(type.application)) return 0;
+  if (!/^CAT (5e|6|6A|6E)$/.test(gaugeText(type)) || !/ethernet|data/i.test(type.application)) return 0;
   const typical = deviceTypical(host, device);
   // A camera beside a camera pole Device climbs that pole too, whatever its Typical draws (Red Bank, set 5 job 01 round 3).
   if (!isPoleTypical(typical) && !cameraPoleOf(host, device)) return 0;

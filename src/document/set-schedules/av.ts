@@ -223,11 +223,17 @@ export function avSchedule(host: SetScheduleHost): SetTable {
       ],
     };
   });
-  // An intercom list (SE-011 K01) or a job with no zones typed prints no empty Zone column.
+  // An intercom list (SE-011 K01) or a job with no zones typed prints no empty Zone column. An intercom list prints no
+  // empty Tap column either: SE-011's K01 has none, and Harrison's (KAL-612 fixes 140) printed one blank down the page.
+  const title = avScheduleTitle(host);
   const zoneAt = COLUMNS.findIndex((column) => column.key === "zone");
-  if (rows.some((row) => row.cells[zoneAt])) return { title: avScheduleTitle(host), columns: COLUMNS, groups: [{ heading: "", rows }], deviceList: true };
-  const keep = (_: unknown, index: number) => index !== zoneAt;
-  return { title: avScheduleTitle(host), columns: COLUMNS.filter(keep), groups: [{ heading: "", rows: rows.map((row) => ({ ...row, cells: row.cells.filter(keep) })) }], deviceList: true };
+  const tapAt = COLUMNS.findIndex((column) => column.key === "tap");
+  const drop = new Set<number>();
+  if (!rows.some((row) => row.cells[zoneAt])) drop.add(zoneAt);
+  if (title === INTERCOM_SCHEDULE_TITLE && !rows.some((row) => row.cells[tapAt])) drop.add(tapAt);
+  if (drop.size === 0) return { title, columns: COLUMNS, groups: [{ heading: "", rows }], deviceList: true };
+  const keep = (_: unknown, index: number) => !drop.has(index);
+  return { title, columns: COLUMNS.filter(keep), groups: [{ heading: "", rows: rows.map((row) => ({ ...row, cells: row.cells.filter(keep) })) }], deviceList: true };
 }
 
 /**

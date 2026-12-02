@@ -147,8 +147,9 @@ const EDC_CABLES: readonly Seed[] = [
  * composite's parts).
  */
 export function gaugeText(type: Pick<CableType, "description" | "application">): string {
-  const cat = /\bCAT ?(5e|6A|6)\b/i.exec(`${type.description} ${type.application}`);
-  if (cat) return `CAT ${cat[1]!.toUpperCase().replace("E", "e")}`;
+  const cat = /\bCAT ?(5e|6A|6E|6)\b/i.exec(`${type.description} ${type.application}`);
+  // CAT 6E keeps its capital E ("CAT 6E" on Southwire's sheet); CAT 5e its small one.
+  if (cat) return `CAT ${/^5e$/i.test(cat[1]!) ? "5e" : cat[1]!.toUpperCase()}`;
   const parts: string[] = [];
   for (const match of type.description.matchAll(/(\d+)\s*AWG\s*[–-]\s*(\d+)\s*([CP])/gi)) {
     const [, gauge, count, kind] = match;
@@ -206,9 +207,15 @@ const ON_DEMAND_CABLES: readonly Seed[] = [
   // set uses D5 or F2. No maker part: the BOM prints the gauge.
   ["D5", "22AWG – 16C", "Turnstile Control Cable (Desk Push Button Controller to Master Pedestal)", "", ""],
   ["F2", "12AWG – 3C", "Turnstile Power Cable (Supply to Master Pedestal, 75 ft at most)", "", ""],
+  // CAT 6E, the enhanced CAT 6 an engineer names for camera runs (Fox Lane HS, blind test set 8 job 01: E9.02 runs every
+  // camera "CAT6E to the nearest IDF"; the run typed CAT 6, A1, for want of a code). Southwire's Category 6E CMP-LP (SPEC
+  // 13146): 23 AWG solid bare copper, 4 pair, tested to 550 MHz (TIA 568.D.2), UL 444 CMP plenum, rated for PoE; I99997-1A
+  // is the blue 1000 ft reel. It is still CAT 6 to the channel: 295 ft, CAT 6 jacks and panels. A12 is the next A number no
+  // Schneider set and no Plot code uses (cable-codes.md).
+  ["A12", "23AWG – 4P", "Ethernet, Data (CAT 6E)", "Southwire", "I99997-1A"],
 ];
 
-/** The codes a job takes only when it uses them (A8 to A11), as Cable Types. */
+/** The codes a job takes only when it uses them (A8 to A12, L7, D5, F2), as Cable Types. */
 export function onDemandCableTypes(): CableType[] {
   return seeded(ON_DEMAND_CABLES);
 }

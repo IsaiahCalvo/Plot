@@ -2375,3 +2375,25 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | The volume control's lead on a 25 V zone (overrules fixes 133) | Bogen's Speaker Line Attenuator drawing prints "70V RED"; Bogen's AT10A/AT35A sheet sells one lead set for 25 V or 70 V lines, and the tester read "70V RED" on a 25 V job as a wrong word | "25V RED" on a 25 V zone, "70V RED" otherwise (the library drawing keeps Bogen's words) |
 | Is the HID 20KTKS a mullion reader? | The tester called it "HID's keypad reader, not a mullion reader"; HID's distributor listing names it "Signo 20K, Mullion with Keypad" | Mullion with keypad, as HID names it |
 | iCLASS SE words on a typed swap | Fixes 132's test pins "HID, Card Reader, +24 VDC, RPK40" for an RPK40 swapped over A1 | Only Signo numbers bring their own words; iCLASS SE models keep the row's words and only drive the wire warning |
+
+### KAL-612 fixes 140 (blind test set 8 round 3: catalog, schedules and labor)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Axis M4216-LV | **Added: N46, the M4216-LV on N2's surface ceiling mount, library only; its lens draws 100° to 45° at 2304 px; `block find M4216` gives the block add line** | Job 01 (Fox Lane) camera schedule names the M4216-LV; Axis datasheet T10170907/EN/M36.2/202609: 3–6 mm, 100°–45° horizontal, 2304 x 1728, PoE Class 3, 9.7 W max, IP42, IK08, Ø121 x 71 mm |
+| CAT 6E cable | **Added: A12, on demand (joins a job only when a run uses it), Southwire I99997-1A "Ethernet, Data (CAT 6E), 23AWG – 4P". It reads as CAT 6E, runs 295 ft and lands on the rack's CAT 6 patch panel** | Job 01 E9.02 calls the camera cable CAT 6E; Southwire Category 6E CMP-LP SPEC 13146: 23 AWG solid, 4 pair, 550 MHz, UL 444 CMP. TIA-568 channel length 100 m (295 ft as Plot's other copper data codes) |
+| Intercom Schedule page | **Added: when the K section holds intercom details, the Intercom Schedule prints on its own K01 page ahead of them (K02 Intercom System Details) instead of riding the G schedules page, and drops its Tap column when no row has a tap. A job with no K details keeps the schedule on G (bughunt-11 pins it)** | SE-011 K01 (p. 76) and Rock Center K01A print their system schedule as the first page of their own section, ahead of the details; job 03 (Harrison) round 3 printed the intercom schedule only under G01 "Schedules", which the Drawing List never names |
+| Genetec SVW-305E | **Added catalog box WSSV305: Streamvault SVW-305E-T3-S2000-I7 tower workstation (Quadro 2000 series GPU, Core i7, 16 GB, 500 W supply)** | Job 03 spec 28 00 00 part 2 item 9 names the part line |
+| VMS camera licenses off Verkada | **Added: a job whose words (closet contents, typed BOM items, the title block's systems, a device's model or description) name Pelco VideoXpert buys one VXP-1C-3Y a camera EDC buys (VXP-1C on a 1-year term); Milestone XProtect and Avigilon ACC buy one device or camera license a camera, part per quote. A typed license part stands in Plot's place, as it does for Genetec** | Job 04 (Waterfowl) names a Pelco VideoXpert recorder and left the camera licenses off; Pelco VideoXpert licensing C4050S-F.a (01/07/19): one VXP-1C channel license a camera, -3Y with three years of upgrades; Milestone "Licenses explained" (one device license a camera); Avigilon ACC 7 data sheet (one camera channel license a camera) |
+| Intrusion set-up and video minimums in hours | **Changed: `ac.alarm.setup` is 0.3 h a sensor at the head-end rate ($75, as before); `ipro.cabling.min` is 8 h of the cabling crew ($1,400, as before); `ipro.pm.min` is 0.2 h of the head-end tech ($50, as before). Dollars do not move; Verkada's rows stay dollars (merged tests pin them)** | V2.1.3 Labor Database CONFIG.PER_DPI $75 a sensor, and its B45 adds set-up as hours at B40's $250 (fixes 134's rule). Job 02 (Washington Irving) round 3 left these out of the hour total |
+
+### Owner's calls (fixes 140)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The rate behind the video project management floor | The calculator gives $50 flat, no crew; PM elsewhere is priced at the head-end rate (fixes 134) | 0.2 h at the head-end tech's $250 |
+| The rate behind the video cabling floor | The calculator gives $1,400 flat; the floor stands in for cabling work | 8 h at the cabling crew's $175 |
+| The SVW-305E's size | Genetec publishes no size for the 305E; the SVW-300E tower is the nearest tower with a published size | The SVW-300E tower's 13.8 x 6.1 x 10.8 in |
+| Milestone and Avigilon license parts | Each maker sells several license tiers (XProtect Essential+ to Corporate; ACC Core, Standard, Enterprise); the job rarely names the tier | One license a camera, part "per quote", until a typed item names the part |
+| When the Intercom Schedule gets its own page | SE-011 and Rock Center give each system schedule its own section page; the sample school's short intercom schedule rides G with no K sheet (bughunt-11) | Its own K01 page only when K already holds intercom details |
+| VideoXpert term | Pelco sells VXP-1C (1 year of upgrades) and VXP-1C-3Y | VXP-1C-3Y on any term longer than 1 year; VXP-1C on a 1-year term |

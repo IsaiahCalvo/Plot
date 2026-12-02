@@ -280,6 +280,12 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // Client"). Genetec Streamvault SVW-300E T1 tower: Security Center installed, up to 8 monitors, 6.1 W x 13.8 H x 10.8 D in,
   // 260 W supply (Streamvault SVW-300E data sheet). Configuration per Genetec's quote.
   WSSV: { id: "WSSV", kind: "workstation", label: "Workstation", maker: "Genetec", description: "Streamvault SVW-300E Security Workstation, Tower (configuration per Genetec quote)", partNumber: "SVW-300E", size: { h: 13.8, w: 6.1, d: 10.8 }, amps: 2.2, drops: 1 },
+  // The client station a Genetec bid names (KAL-612 fixes 140, blind test set 8 job 03: Harrison's spec 28 00 00 item 9,
+  // "Client stations – use Genetec SVW-305E series", three of them, each with two 27 in 4K monitors; the run typed them over
+  // WSSV). The spec's own part line: "SVW-305E-T3-S2000-I7 Tower Workstation 1x NVIDIA Quadro 2000 Series GPU 1x Core
+  // i7-12700k 16GB 1x 512GB M.2 SSD 1x 1TB SATA 1x 1GbE RJ45 1x 500W PSU". Amps are its 500 W supply at 120 VAC; no SVW-305E
+  // size is published here, so Plot draws the SVW-300E tower's (6.1 W x 13.8 H x 10.8 D in, as WSSV).
+  WSSV305: { id: "WSSV305", kind: "workstation", label: "Workstation", maker: "Genetec", description: "Streamvault SVW-305E Tower Workstation, Quadro 2000 Series GPU, Core i7, 16 GB, 500 W Supply", partNumber: "SVW-305E-T3-S2000-I7", size: { h: 13.8, w: 6.1, d: 10.8 }, amps: 4.2, drops: 1 },
   // Aiphone IXW-MA network relay adapter for an IX intercom, on a 3- or 4-gang box in the closet: the Harrison Rec
   // Center bid buys "Relay Module - IXW-MA" (spec p.27) and SE300 hangs "Aiphone IP relay module P/N: IXW-MA, to be
   // mounted on a JB" beside the panels with a CAT-6 drop; SE704 A06 lands relay output 1 on a 2-conductor cable to the

@@ -1175,7 +1175,7 @@ const alarmDistance = (feet: number): string | null => {
  * rule-evidence-audit.md fixes 113): each motion sensor or contact a monitor-only point (0.25 h) with new wiring (2 h)
  * and its distance, or a wireless one paired at the head end (0.33 h); each expander or hub the gateway row (2.5 h);
  * each RS-485 bus run to an expander, keypad or siren a shielded run (2 h); the keypad the reader rows (new, keypad);
- * the panel the closet row (1.75 h) and its CAT 6 the controller run (1.5 h); set-up $75 a sensor (CONFIG.PER_DPI).
+ * the panel the closet row (1.75 h) and its CAT 6 the controller run (1.5 h); set-up 0.3 h a sensor (CONFIG.PER_DPI $75 at B40).
  * Blind test set 7 job 02 listed 64 motion sensors, 9 sirens, a keypad, the panel and 11 expanders under No rate.
  */
 function intrusionLabor(ctx: Ctx): void {
