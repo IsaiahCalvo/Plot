@@ -226,6 +226,9 @@ export function typicalHeading(typical: Pick<Typical, "kind" | "family" | "numbe
  */
 export function typicalLabel(typical: Pick<Typical, "kind"> & Partial<Pick<Typical, "wiring">>): string {
   const label = TYPICAL_KIND_INFO[typical.kind].label;
+  // A tamper switch on a panel input (library E5) lands as a door monitor point but is no door (blind test set 8 job 04
+  // gap 8: a copy of E1 printed "Door Type E3" over a rack's tamper switch).
+  if (typical.kind === "door" && typical.wiring?.parts.length && typical.wiring.parts.every((part) => part.label === "Tamper Switch")) return "Tamper Switch";
   if (typical.kind !== "av" || !typical.wiring) return label;
   const video = typical.wiring.parts.some((part) => part.terminals.some((t) => t.role === "videoIn" || t.role === "videoOut" || t.jack === "hdmi" || /\b(HDMI|HDBaseT)\b/i.test(`${t.name} ${t.text ?? ""}`)));
   return video ? "AV" : label;

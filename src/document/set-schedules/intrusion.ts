@@ -1,5 +1,5 @@
 import { deviceField, type Device } from "../device.ts";
-import { DSC_ROLE_WORDS, intrusionPoints, INTRUSION_ROLE_WORDS, isDscAlarm, isWirelessRole, type IntrusionPoint } from "../systems/intrusion-points.ts";
+import { BOSCH_ROLE_WORDS, DSC_ROLE_WORDS, intrusionPoints, INTRUSION_ROLE_WORDS, isWiredHead, isWirelessRole, type IntrusionPoint } from "../systems/intrusion-points.ts";
 import { bubbleCableText, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -26,7 +26,7 @@ const COLUMNS: readonly SetColumn[] = [
 ];
 
 /** The Device Tag column: the Block's tag prefix, "DPC", "MS". */
-const TAG: Readonly<Record<IntrusionPoint["role"], string>> = { bp: "BP", be: "BE", kp: "KP", ms: "MS", ss: "SS", dpc: "DPC", wh: "WH", db: "DB", wds: "WDS", wms: "MS", om: "BE" };
+const TAG: Readonly<Record<IntrusionPoint["role"], string>> = { bp: "BP", be: "BE", kp: "KP", ms: "MS", ss: "SS", dpc: "DPC", wh: "WH", db: "DB", wds: "WDS", wms: "MS", om: "BE", pb: "PB" };
 
 export function intrusionScheduleDevices(host: SetScheduleHost): Device[] {
   return intrusionPoints(host).map((p) => p.device);
@@ -35,11 +35,13 @@ export function intrusionScheduleDevices(host: SetScheduleHost): Device[] {
 function landsOn(p: IntrusionPoint, dsc = false): string {
   // A DSC HS2128 reaches the network only through the communicator the owner picks.
   if (p.role === "bp") return dsc ? "Communicator" : "Network (WAN)";
+  // A panic button on a Verkada AX11 input (Type I14).
+  if (p.role === "pb" && p.board === "AX11") return "AX11 input";
   if (p.role === "wh") return "Network";
   // A BK22 on its own CAT6 joins the panel over the network, not a port (Type I13).
   if (p.role === "kp" && p.input === "Network") return "Network (PoE)";
   if (isWirelessRole(p.role)) return p.board ? `${p.board}, wireless${p.auto ? " (auto)" : ""}` : "No wireless hub";
-  if (!p.board) return p.role === "ms" || p.role === "dpc" ? "No free zone" : "No panel";
+  if (!p.board) return p.role === "ms" || p.role === "dpc" || p.role === "pb" ? "No free zone" : "No panel";
   if (!p.input) return `${p.board}, no RS-485 chain free`;
   return `${p.board} ${p.input}${p.auto ? " (auto)" : ""}`;
 }
@@ -51,14 +53,15 @@ function portOf(p: IntrusionPoint): number {
 
 export function intrusionSchedule(host: SetScheduleHost): SetTable {
   const points = intrusionPoints(host);
-  const dscOf = (p: IntrusionPoint) => isDscAlarm(host, p.device);
+  const familyOf = (p: IntrusionPoint) => isWiredHead(host, p.device);
+  const dscOf = (p: IntrusionPoint) => familyOf(p) === "dsc";
   const row = (p: IntrusionPoint) => ({
     deviceIds: [p.device.id],
     cells: [
       p.zone ? String(p.zone) : "",
       p.device.name,
       TAG[p.role],
-      p.device.description || (dscOf(p) ? DSC_ROLE_WORDS[p.role] : undefined) || INTRUSION_ROLE_WORDS[p.role],
+      p.device.description || (familyOf(p) === "bosch" ? BOSCH_ROLE_WORDS[p.role] : dscOf(p) ? DSC_ROLE_WORDS[p.role] : undefined) || INTRUSION_ROLE_WORDS[p.role],
       locationOf(p.device, host),
       deviceField(p.device, "alarmDelay"),
       landsOn(p, dscOf(p)),
@@ -68,12 +71,14 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
     ],
   });
   const byPanel = (a: IntrusionPoint, b: IntrusionPoint) => a.panel.localeCompare(b.panel, undefined, { numeric: true });
-  const zones = points.filter((p) => p.role === "ms" || p.role === "dpc").sort((a, b) => byPanel(a, b) || (a.zone || 1e6) - (b.zone || 1e6));
+  const zones = points.filter((p) => p.role === "ms" || p.role === "dpc" || p.role === "pb").sort((a, b) => byPanel(a, b) || (a.zone || 1e6) - (b.zone || 1e6));
   const networked = (p: IntrusionPoint) => p.role === "kp" && p.input === "Network";
   const bus = points.filter((p) => (p.role === "be" || p.role === "om" || p.role === "kp" || p.role === "ss") && !networked(p)).sort((a, b) => byPanel(a, b) || portOf(a) - portOf(b));
-  const heads = points.filter((p) => p.role === "bp" || p.role === "wh" || networked(p));
+  const headRows = points.filter((p) => p.role === "bp" || p.role === "wh" || networked(p));
   const wireless = points.filter((p) => isWirelessRole(p.role)).sort((a, b) => a.board.localeCompare(b.board, undefined, { numeric: true }) || (a.role === b.role ? 0 : a.role === "wds" ? -1 : 1));
   const wirelessWords = [wireless.some((p) => p.role === "wds") ? "Door Sensors" : "", wireless.some((p) => p.role === "wms") ? "Motion Sensors" : "", wireless.some((p) => p.role === "db") ? "Panic Buttons" : ""].filter(Boolean).join(wireless.length && new Set(wireless.map((p) => p.role)).size > 2 ? ", " : " and ");
+  // Panic buttons on zones join the heading only when the job has one, so a job with none keeps its page as it was.
+  const zoneWords = zones.some((p) => p.role === "pb") ? "Door Contacts, Motion Sensors and Panic Buttons" : "Door Contacts and Motion Sensors";
   // Two panels (two schools on one set): each panel's zones and RS-485 Devices under its own heading, as each is wired.
   const panels = [...new Set(points.filter((p) => p.role === "bp").map((p) => p.panel))];
   const split = panels.length > 1;
@@ -82,17 +87,18 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
   const busWords = (panel: string) => {
     const mine = points.filter((p) => p.role === "bp" && (!split || p.panel === panel));
     const modules = points.some((p) => p.role === "om" && (!split || p.panel === panel));
+    if (mine.length > 0 && mine.every((p) => familyOf(p) === "bosch")) return "SDI2 and Output Blocks (Expanders, Keypads and Sirens)";
     return mine.length > 0 && mine.every(dscOf) ? `Corbus and Bell Blocks (Expanders, ${modules ? "Output Modules, " : ""}Keypads and Sirens)` : "RS-485 Blocks (Expanders, Keypads and Siren Strobes)";
   };
   const groups = [
     ...(split ? panels : [""]).flatMap((panel) => [
-      { heading: `${split ? `${panel}: ` : ""}Zones (Door Contacts and Motion Sensors)`, rows: of(zones, panel).map(row) },
+      { heading: `${split ? `${panel}: ` : ""}Zones (${zoneWords})`, rows: of(zones, panel).map(row) },
       { heading: `${split ? `${panel}: ` : ""}${busWords(panel)}`, rows: of(bus, panel).map(row) },
     ]),
     // A point that found no panel stays on the schedule, never dropped.
     ...(split ? [{ heading: "No Panel", rows: [...zones, ...bus].filter((p) => !panels.includes(p.panel)).map(row) }] : []),
     { heading: `Wireless Blocks (${wirelessWords || "Panic Buttons"})`, rows: wireless.map(row) },
-    { heading: heads.some(networked) ? "Alarm Panels and Network Blocks" : "Alarm Panels", rows: heads.map(row) },
+    { heading: headRows.some(networked) ? "Alarm Panels and Network Blocks" : "Alarm Panels", rows: headRows.map(row) },
   ].filter((g) => g.rows.length > 0);
   // The Zone Type column prints once a zone has a type typed; a job that types none keeps its page as it was.
   const at = COLUMNS.findIndex((column) => column.key === "delay");

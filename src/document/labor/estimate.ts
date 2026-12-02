@@ -37,7 +37,8 @@ import { clockDevices, isWireless } from "../systems/clock-roles.ts";
 import { ATS_INTEGRATOR_ID, integratorOnlyIds } from "../systems/lens-sign-typicals.ts";
 import { typicalOfDevice } from "../systems/host.ts";
 import { isAmplifier, isVolumeControl } from "../systems/paging-zones.ts";
-import { intrusionRole, isDscAlarm, isWirelessRole, type IntrusionRole } from "../systems/intrusion-points.ts";
+import { intrusionPlan, intrusionRole, isWiredHead, isWirelessRole, type IntrusionRole } from "../systems/intrusion-points.ts";
+import { isTamperTypical } from "../typicals-builtin-plain.ts";
 import { tradeSizeInches } from "../conduit-size.ts";
 import { PAGING_BACKUP_IDS } from "../wall-fields/catalog.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
@@ -122,6 +123,14 @@ function kindTask(rate: LaborRate, kinds: ReadonlyMap<string, number>, qty: numb
   if (rate.id === "ac.alarm.expander" && kinds.has(OUTPUT_MODULE_KIND)) {
     return (kinds.get(OUTPUT_MODULE_KIND) ?? 0) >= qty ? "Alarm output module, install" : "Alarm expander, output module or wireless hub, install";
   }
+  if (rate.id === "ac.alarm.point") {
+    // Panic buttons and tamper switches take the sensor row too (KAL-612 fixes 128): its words name them.
+    const named = [...kinds.entries()].filter(([, n]) => n > 0);
+    const plain = qty - named.reduce((sum, [, n]) => sum + n, 0);
+    const words = [...(plain > 0 ? ["motion sensor", "contact"] : []), ...named.map(([kind]) => kind)];
+    if (plain <= 0 && words.length === 1) return `${words[0]![0]!.toUpperCase()}${words[0]!.slice(1)}, mount`;
+    return rate.task.replace("(motion sensor or contact)", `(${words.length > 1 ? `${words.slice(0, -1).join(", ")} or ${words.at(-1)}` : words[0]})`);
+  }
   if (rate.id === "ac.alarm.bus") {
     const buses = [...kinds.keys()].sort((a, b) => Number(a === BELL_OUTPUT) - Number(b === BELL_OUTPUT) || a.localeCompare(b));
     const bus = buses.every((name) => name !== BELL_OUTPUT);
@@ -129,6 +138,10 @@ function kindTask(rate: LaborRate, kinds: ReadonlyMap<string, number>, qty: numb
   }
   return rate.task;
 }
+
+/** A wired panic button and a tamper switch on the alarm sensor row. */
+const PANIC_KIND = "panic button";
+const TAMPER_KIND = "tamper switch";
 
 /** A DSC HSM2204 output module on the expander row. */
 const OUTPUT_MODULE_KIND = "output module";
@@ -1119,7 +1132,7 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[
 }
 
 /** Alarm sensors: each one a monitor-only point, a "Door Type 4 (DPI ONLY)" column on EDC's access calculator. */
-const ALARM_SENSORS: ReadonlySet<IntrusionRole> = new Set(["ms", "dpc", "wds", "wms", "db"]);
+const ALARM_SENSORS: ReadonlySet<IntrusionRole> = new Set(["ms", "dpc", "wds", "wms", "db", "pb"]);
 
 const alarmDistance = (feet: number): string | null => {
   const rate = distanceRate(feet);
@@ -1148,7 +1161,8 @@ function intrusionLabor(ctx: Ctx): void {
     const data = newRunCount(runs, true);
     const bus = newRunCount(runs, false);
     if (ALARM_SENSORS.has(role)) {
-      t.add("ac.alarm.point", 1, tag);
+      if (role === "pb") t.addKind("ac.alarm.point", 1, tag, PANIC_KIND);
+      else t.add("ac.alarm.point", 1, tag);
       if (!isOwnerFurnished(device)) setUp += 1;
       if (isWirelessRole(role)) {
         t.add("ac.alarm.wireless", 1, tag);
@@ -1175,10 +1189,47 @@ function intrusionLabor(ctx: Ctx): void {
     t.add("ac.board.run", data, tag);
     // DSC's keypads and expanders ride Corbus and its sirens the Bell output (HS2128 install guide pp2-3); Verkada's
     // keypads, expanders and strobes ride RS-485 (BP52 install guide pp15-16).
-    if (role !== "bp") t.addKind("ac.alarm.bus", bus, tag, isDscAlarm(doc as never, device) ? (role === "ss" ? BELL_OUTPUT : "Corbus") : "RS-485");
+    if (role !== "bp") t.addKind("ac.alarm.bus", bus, tag, busWord(doc, device, role));
+  }
+  // Expanders Plot adds as zones fill (intrusion-points.ts): each one the expander row and its bus run to the panel.
+  for (const added of intrusionPlan(doc as never).added) {
+    t.add("ac.alarm.expander", 1, added.device.name);
+    t.addKind("ac.alarm.bus", 1, added.device.name, added.bus);
   }
   if (setUp > 0) t.add("ac.alarm.setup", setUp);
   if (unmeasured.length) t.notes.push(`No cable length yet, so alarm wiring distance adds no hours: ${unmeasured.join(", ")}.`);
+}
+
+/** The bus an alarm Device's run rides: DSC's Corbus or Bell output, Bosch's SDI2 or Output A, else Verkada's RS-485. */
+function busWord(doc: PlotDocument, device: Device, role: IntrusionRole): string {
+  const family = isWiredHead(doc as never, device);
+  if (family === "dsc") return role === "ss" ? BELL_OUTPUT : "Corbus";
+  if (family === "bosch") return role === "ss" ? "Output A" : "SDI2";
+  return "RS-485";
+}
+
+/**
+ * A tamper switch on a panel input (library E5) is a monitor point to the calculator, not a door: the alarm sensor rows
+ * (mount 0.25 h, new wiring 2 h, its distance), as EDC prices a monitor-only point (blind test set 8 job 04 gap 8: four
+ * tamper switches priced as doors, 1 h install each on top).
+ */
+function tamperLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[]): void {
+  const { t } = ctx;
+  door.members.forEach((device) => ctx.handled.add(device.id));
+  // Each switch is its own input, even where two sit close enough to read as one door (two racks side by side).
+  for (const device of door.members.filter((one) => isWork(one))) {
+    const tag = ctx.tag(device);
+    t.addKind("ac.alarm.point", 1, tag, TAMPER_KIND);
+    const runs = runsOf(ctx, [device]);
+    if (newRunCount(runs) === 0) continue;
+    t.add("ac.alarm.wire", 1, tag);
+    const feet = runs.filter((run) => !run.existing && !run.byOthers).map((run) => run.feet).filter((value): value is number => value !== null);
+    if (feet.length === 0) unmeasured.push(tag);
+    else {
+      const rate = alarmDistance(Math.max(...feet));
+      if (rate) t.add(rate, 1, tag);
+    }
+  }
 }
 
 /** Gridless gear by its words: the Sentry 2 (GS2-), the Sentry 0 comms kit (GSO-), or the maker's name. */
@@ -1565,6 +1616,10 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   for (const door of accessDoors(doc).flatMap((row) => splitLockDoors(doc, row))) {
     if (isGatewayDoor(doc, door)) {
       gatewayLabor(ctx, door);
+      continue;
+    }
+    if (door.members.every((device) => isTamperTypical(deviceTypical(doc, device)))) {
+      tamperLabor(ctx, door, unmeasured);
       continue;
     }
     const kind = doorLabor(ctx, door, unmeasured, othersLocks);

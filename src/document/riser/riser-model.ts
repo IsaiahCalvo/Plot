@@ -27,6 +27,7 @@ const MIC_INPUT = /^MIC-|\bmic(?:rophone)?s?\b|\bXLR\b/i;
 import { deviceCoverage } from "../range-resolve.ts";
 import { findTypical, typicalCode, type Typical } from "../typicals.ts";
 import { isDcSignalTypical } from "../dc-signal.ts";
+import { isTamperTypical } from "../typicals-builtin-plain.ts";
 import { gatewayProductOf, hasGateway, isGatewaySpec, isWirelessDoor, jobGateways, pairLocks } from "../panel-layout/wireless.ts";
 import { isIntercomDoor, jobDoors } from "../panel-layout/doors.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
@@ -187,9 +188,11 @@ function groupHead(host: RiserHost, devices: readonly Device[]): string {
   // A gateway is not the locks it serves: name the gateway (decisions audit 3), "To Schlage PIM400-485 Gateways".
   const gear = deviceCoverage(host, first);
   // A C2 door draws its PIM with the lock but is still a door: it lists with the card readers, "with PIM" (CLI-E2E-2).
-  const plain = groupWord(prefix, category?.name ?? block?.name ?? "");
   const link = first.typical;
-  const wiring = link?.kind === "ref" ? findTypical(host.typicals, link.typicalId)?.wiring : undefined;
+  const typical = link?.kind === "ref" ? findTypical(host.typicals, link.typicalId) : undefined;
+  const wiring = typical?.wiring;
+  // A tamper switch on a cabinet door is a monitor point, not a door (KAL-612 fixes 128): "To Tamper Switches".
+  const plain = isTamperTypical(typical) ? "Tamper Switches" : groupWord(prefix, category?.name ?? block?.name ?? "");
   // Only a door whose Typical holds a lock gateway is "with PIM": a Verkada alarm's wireless hub is a hub, no more
   // (Clifton access: WH-1-01 read "Wireless Hub with PIM").
   const word = gear?.role !== "gateway" ? plain : wiring && !isGatewaySpec(wiring) ? (hasGateway(wiring) ? `${plain} with PIM` : plain) : `${gear.product || "Wireless"} Gateways`;

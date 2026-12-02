@@ -1,4 +1,5 @@
 import { endOfSale, endOfSaleText } from "../document/end-of-sale.ts";
+import { isTamperTypical } from "../document/typicals-builtin-plain.ts";
 import { FIGURE_IDS } from "../document/device.ts";
 import { HANDHOLE_ADD } from "../document/site-work.ts";
 import { asksForVolumeControl, VOLUME_CONTROL_ADD } from "./volume-control-block.ts";
@@ -35,7 +36,8 @@ export function libraryMatches(typicals: readonly Typical[], words: readonly str
     const model = camera && first ? `${first.maker} ${first.partNumber}`.trim() : "";
     // A door Typical's Block stands where its reader does, tagged as its cables are: T1's turnstile lane takes TS-1-01
     // under its rule TS-xx-yy, not EQ-1-01 (blind test set 6 job 04 gap 4; 550 Madison SEC-T01 tags the lane readers).
-    if (t.kind === "door") return [{ code: typicalCode(t), title: t.subtitle || t.title, model, figure: "cardReader", category: "Doors", prefix: /^[A-Z]+(?=-)/.exec(t.cableLabelRule.trim())?.[0] ?? "CR" }];
+    // A tamper switch (E5) is no reader: it stands as a contact (KAL-612 fixes 128).
+    if (t.kind === "door") return [{ code: typicalCode(t), title: t.subtitle || t.title, model, figure: isTamperTypical(t) ? "contact" : "cardReader", category: "Doors", prefix: /^[A-Z]+(?=-)/.exec(t.cableLabelRule.trim())?.[0] ?? "CR" }];
     return [{ code: typicalCode(t), title: t.subtitle || t.title, model, figure: camera ? "camera" : "equipment", category: camera ? "Cameras" : "Other", prefix: camera ? "C" : "EQ" }];
   }).slice(0, 5);
 }
