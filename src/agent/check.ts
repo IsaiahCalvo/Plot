@@ -1,6 +1,7 @@
 import { conflictWords, moveWords } from "../document/height-words.ts";
 import { checkCircuit } from "../document/circuit/index.ts";
 import { wiringWarnings } from "../document/typical-wiring-check.ts";
+import { readerWireMismatch } from "../document/reader-models.ts";
 import { findCollisions, generateTypical, leaderCrossings } from "../document/typical-gen/index.ts";
 import type { TypicalSpec } from "../document/typical-gen/types.ts";
 import { outsideBuilding } from "../document/typical-gen/elev-bounds.ts";
@@ -72,7 +73,12 @@ function drawingCheck(spec: TypicalSpec): TypicalCheck["drawing"] {
 export function checkTypicalSpec(spec: TypicalSpec, name = spec.code): TypicalCheck {
   const report = checkCircuit(spec);
   const circuit = report.problems.map((p) => ({ kind: p.kind, key: p.key, text: p.text, ...(p.steps.length ? { steps: p.steps } : {}), ...(p.excepted ? { excepted: p.excepted } : {}) }));
-  const wiring = wiringWarnings(spec).map((w) => ({ kind: w.kind, text: w.text }));
+  // A card reader named as a product that talks another wire than the drawing lands (OSDP on RS-485, or Wiegand).
+  const readers = spec.parts.flatMap((part) => {
+    const text = readerWireMismatch(name, part);
+    return text ? [{ kind: "readerWire", text }] : [];
+  });
+  const wiring = [...wiringWarnings(spec).map((w) => ({ kind: w.kind, text: w.text })), ...readers];
   const drawing = drawingCheck(spec);
   const unknownRoles = rolesMissing(spec);
   const open = circuit.filter((p) => !p.excepted).length + wiring.length;

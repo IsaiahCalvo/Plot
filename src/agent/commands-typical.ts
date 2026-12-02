@@ -28,6 +28,7 @@ import { openJob } from "./session.ts";
 import { catalogProduct, withProduct } from "../document/typical-gen/presets/camera-swap.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { headingMaker, notesAfterTypedSwap, typedDescription, withModelWatts, type OldProduct } from "./typed-swap-words.ts";
+import { drawnReaderWire, hidReader, readerWireMismatch } from "../document/reader-models.ts";
 
 /** A wiring spec from --wiring (file, `-` or JSON), read the way a PLT reads it, and linted. */
 export function wiringArg(args: Args, name = "wiring"): TypicalSpec {
@@ -593,7 +594,8 @@ export const TYPICAL_COMMANDS: Command[] = [
       const from = flag(args, "from");
       const as = flag(args, "as")?.trim();
       if ([named, from, as].filter(Boolean).length !== 1) throw new Error("Say which part to draw: --part <library part id or name>, --from <library Typical code> (Q5, or Q5:CAM), or --as \"<maker> <part number>\" to keep the drawing and name it as another product.");
-      return write(ctx, args, (doc) => {
+      let readerWire: string | null = null;
+      const result = write(ctx, args, (doc) => {
         const typical = findTypicalRef(doc, arg(args, 1, "the Typical code"));
         const wiring = typicalWiring(typical);
         if (!wiring) throw new Error(`Typical ${typicalCode(typical)} has no wiring drawing, so it draws no parts to swap.`);
@@ -605,6 +607,9 @@ export const TYPICAL_COMMANDS: Command[] = [
         const { byOthers: _theirs, ...bare } = picked;
         void _theirs;
         const chosen = (drawn.byOthers ? { ...bare, byOthers: true } : bare) as typeof picked;
+        // A Wiegand reader named over a reader the Typical lands on RS-485 (OSDP), or the other way round: say so (set 8, job 04).
+        // The typed name alone: an old row's "OSDP" carried over says nothing of the new reader.
+        readerWire = readerWireMismatch(typicalCode(typical), as ? { ...chosen, keyText: as, productId: as } : chosen);
         const swap = { type: "editTypicalWiring", typicalId: typical.id, edit: { op: "replacePart", part: drawn.id, with: chosen } } as PlotAction;
         // A heading that names the part swapped out names the new one: N16 still read "Verkada CD43-E Outdoor Dome"
         // over a CD53-E (hub, Hoboken, 2026-11-12). A heading that does not name it is his words and stays.
@@ -655,6 +660,7 @@ export const TYPICAL_COMMANDS: Command[] = [
         const patch = { ...heading, ...(notes ? { notes } : {}) };
         return Object.keys(patch).length ? [swap, { type: "editTypical", typicalId: typical.id, patch }] : [swap];
       });
+      return readerWire ? { ...result, readerWire } : result;
     },
   },
   {
@@ -807,7 +813,14 @@ function typedAs(typical: Typical, wiring: TypicalSpec, drawn: PartSpec, as: str
   const [maker, partNumber] = lead ? [lead, as.slice(lead.length).trim()] : at > 0 ? [words.slice(0, at).join(" "), words.slice(at).join(" ")] : ["", as];
   const same = row && row.partNumber.trim().toUpperCase() === partNumber.toUpperCase();
   // Another product: the old one's model, its mount words and its maker leave the words (blind test set 8, jobs 02 to 04).
-  const description = same ? row.description.trim() : withModelWatts(typedDescription((row?.description ?? rowWords(drawn).description).trim(), oldProductOf(typical, wiring, drawn), drawn.productId ?? "", maker, as), oldProductOf(typical, wiring, drawn).model, partNumber);
+  // A reader Plot knows by its HID number takes that reader's words: "Multi-Technology Mullion Card Reader" stayed on a
+  // Schlage MT11 swapped for a Signo 20K keypad reader (set 8, job 03).
+  // A Signo talks either wire, so its row names the one the drawing lands: "Signo 20K Mullion Card Reader with Keypad, OSDP".
+  const known = drawn.kind === "cardReader" ? hidReader(as) : null;
+  const drawnWire = drawnReaderWire(drawn);
+  // Only a Signo's words come in: an iCLASS SE reader (RPK40) keeps the row's own words, as fixes 132 set them.
+  const knownWords = known && !known.wire ? [known.words, drawnWire === "osdp" ? "OSDP" : drawnWire === "wiegand" ? "Wiegand" : ""].filter(Boolean).join(", ") : undefined;
+  const description = same ? row.description.trim() : withModelWatts(typedDescription((knownWords ?? row?.description ?? rowWords(drawn).description).trim(), oldProductOf(typical, wiring, drawn), drawn.productId ?? "", maker, as), oldProductOf(typical, wiring, drawn).model, partNumber);
   const keyText = [same ? row.maker.trim() || maker : maker, description, partNumber].filter(Boolean).join(", ");
   return { ...drawn, productId: as, keyText, ...namedAs(drawn, description, as) };
 }

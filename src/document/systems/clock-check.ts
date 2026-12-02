@@ -37,10 +37,12 @@ export function clockChecks(host: SystemHost): SystemFinding[] {
   const room = (d: Device) => deviceField(d, "location") || rooms[d.id] || "";
   const masters = list.filter((x) => x.role === "mc");
   const radio = list.filter((x) => isWireless(x.role) || x.role === "cl");
-  if (radio.length && masters.length !== 1) {
+  if (radio.length && masters.length === 0 && joinsOwnersClocks(host)) {
+    out.push(finding(C, "info", "master", `${tagList(radio.map((r) => r.device))} ${radio.length === 1 ? "takes its" : "take their"} time from the owner's existing master clock, as the job's notes say. Check its signal at each clock before you hang it.`, radio.map((r) => r.device)));
+  } else if (radio.length && masters.length !== 1) {
     out.push(masters.length
       ? finding(C, "fail", "masters", `Keep one master clock per system: this job has ${masters.length} (${tagList(masters.map((m) => m.device))}). Use a network repeater for another building.`, masters.map((m) => m.device))
-      : finding(C, "fail", "master", `Add a master clock (MC): ${tagList(radio.map((r) => r.device))} ${radio.length === 1 ? "takes its" : "take their"} time from one.`, radio.map((r) => r.device)));
+      : finding(C, "fail", "master", `Add a master clock (MC): ${tagList(radio.map((r) => r.device))} ${radio.length === 1 ? "takes its" : "take their"} time from one. If they join the owner's existing clock system, say so in a plan note, or add its master and set it to Existing.`, radio.map((r) => r.device)));
   }
   for (const m of masters) {
     if (/SMA-3R|rack/i.test(deviceField(m.device, "model"))) out.push(finding(C, "warn", "antenna", `Use the remote antenna on ${m.device.name}: a master in a rack or cabinet needs its antenna outside the metal.`, [m.device]));
@@ -69,6 +71,20 @@ export function clockChecks(host: SystemHost): SystemFinding[] {
   if (makers.size > 1) out.push(finding(C, "fail", "brand", `Use one clock maker: ${[...makers].join(" and ")} clocks never hear each other's master.`, list.map((x) => x.device)));
   if (masters.length) out.push(finding(C, "info", "bells", "Bells run from the paging schedule; clocks and paging share the school's NTP server. A PCM2000 that stays takes one 18/2 relay pair from the master (Type Z8).", masters.map((m) => m.device)));
   return out;
+}
+
+/**
+ * Words that say the new clocks join a clock system the owner already has: "the district's existing wireless clock
+ * system", "existing master clock". Fox Lane HS (blind test 8 job 01): the engineer's E5.01 to E5.03 hang about 30 new
+ * wireless clocks to "match the district's wireless clock system" and draw no master clock; Plot failed the set until
+ * a master was added by hand. Read from the Sheets' notes and the clocks' own words.
+ */
+const OWNERS_CLOCKS = /\bexisting\b[\w' -]{0,40}?\b(?:master clock|clock system|clock network|clock transmitter)\b/i;
+
+export function joinsOwnersClocks(host: Pick<SystemHost, "stencil" | "typicals" | "devices" | "sections">): boolean {
+  const notes = (host.sections ?? []).flatMap((section) => section.sheets.flatMap((sheet) => sheet.notes?.notes.map((note) => note.text) ?? []));
+  const clocks = clockDevices(host).flatMap(({ device }) => [device.description, deviceField(device, "model"), deviceField(device, "location")]);
+  return [...notes, ...clocks].some((text) => OWNERS_CLOCKS.test(text ?? ""));
 }
 
 /** A digital clock with no Typical takes Z9; a network repeater on the radio repeater's Z6 takes Z10 (clock-new-typicals.ts). */

@@ -2335,3 +2335,23 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | The smallest readable plan scale | SE-011, Columbia Site O and the engineers' sets print floor plans at 1/16" on 11x17 or larger (1/8" and 3/32" full size). Schneider's Galaxy sets print at 3/64" on 11x17: Fitout Package 2 pp. 6 to 11, core and shell pp. 6 to 53 | A hint under 1/16" on the set's paper, never a fault, so a 3/64" set still issues |
 | A new WV-S2552L Block in every new job | test/device.test.ts and new-project-defaults pin a new job's default Blocks | Library only (N45), as the Axis, Avigilon and Pelco cameras: `block find` makes the Block in one step |
 | Catalog sizes for the Streamvault and Catalyst boxes | Neither maker's page read here gives H x W x D | Plot draws their rack units (2U, 1U) at 19 x 12 in until a data sheet gives the size |
+
+### KAL-612 fixes 139 (blind test set 8, round 3: words on details and hints)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Volume control detail's sample speaker | **Named by the Typical the speakers on the controls' zones use (two at most, "Type V2 or V4"; with more, the one most use)** | Job 01 (Fox Lane HS) round 3 bug 2: after `typical renumber` the V9 detail became V1 and its library label "Ceiling Speaker (Type V1)" named the control itself; the speakers were V2 and V4 |
+| Volume control lead on a 25 V zone | **The red input lead reads "25V RED" when every control on the Typical runs a 25 V zone; landings keep the terminal** | Bogen AT10A/AT35A installation sheet 54-2126-01A ("Attenuators for 25V/70V Speaker Line"): one red hot lead takes the cable from the amp or zone output on either voltage, black COM, green to the speakers. Job 01 bug 3: "70V RED" beside "25 V Zone Output" |
+| Labor note on speaker wire | **Home runs and speaker-to-speaker legs counted apart** | Job 01 bug 4: the Cable Schedule had 61 home runs and 66 legs; the note said "127 runs". Hours do not change |
+| `ceiling` hint after a mixed batch | **Counts the rows that typed a grid (2x2) and the rows that stay round** | Job 01 bug 1: 59 rows typed "2x2 grid" and got V20, 59 typed none; the hint said "the speakers stay round" |
+| Master clock on the owner's clock system | **A plan note or a clock's words that say "existing ... clock system" (or master clock) turn the must fix into an info line** | Job 01: the engineer's E5.01 to E5.03 hang about 30 wireless clocks to "match the district's wireless clock system" and draw no master clock; task-full.md lists none |
+| HID Signo reader by its order number | **20KTKS-00-000000 reads "Signo 20K Mullion Card Reader with Keypad", plus the wire the drawing lands** | Job 03 (Harrison) bug 4; distributor listing "Synercard SIGNO20K, Mullion W Keypad" for 20KTKS-00-000000; Signo 20 and 20K are mullion size, 40 and 40K wall switch size |
+| A reader whose wire differs from the drawing | **`swap-part` replies `readerWire`; `plot check` fails the Typical until a matching door Typical is used or the row names the wire set** | Job 04 (Waterfowl): spec 17440 2.09 buys the RPK40 as Wiegand, and the real set wires its RPK40 doors on Wiegand L5; A1 still landed it on RS-485 and `plot check` passed |
+
+### Owner's calls (fixes 139)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The volume control's lead on a 25 V zone (overrules fixes 133) | Bogen's Speaker Line Attenuator drawing prints "70V RED"; Bogen's AT10A/AT35A sheet sells one lead set for 25 V or 70 V lines, and the tester read "70V RED" on a 25 V job as a wrong word | "25V RED" on a 25 V zone, "70V RED" otherwise (the library drawing keeps Bogen's words) |
+| Is the HID 20KTKS a mullion reader? | The tester called it "HID's keypad reader, not a mullion reader"; HID's distributor listing names it "Signo 20K, Mullion with Keypad" | Mullion with keypad, as HID names it |
+| iCLASS SE words on a typed swap | Fixes 132's test pins "HID, Card Reader, +24 VDC, RPK40" for an RPK40 swapped over A1 | Only Signo numbers bring their own words; iCLASS SE models keep the row's words and only drive the wire warning |

@@ -144,7 +144,7 @@ const withTapNote = (note: string, lineV: 70 | 25): string => (lineV === 25 ? no
  * The line voltage a Device runs at: its own Tap ("1 W @ 25 V"), else its amplifier's Zone list ("Classrooms @ 25 V").
  * A volume control has no tap: its line is its zone's, when the zone's speakers all run at one voltage.
  */
-function lineVOf(host: Host, device: Device): 70 | 25 | null {
+export function lineVOf(host: Host, device: Device): 70 | 25 | null {
   const own = tapLineV(device);
   if (own) return own;
   if (!isVolumeControl(host as never, device)) return zoneLineV(host as never, device);

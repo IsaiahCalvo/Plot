@@ -43,7 +43,7 @@ import { poleTwinCode } from "../document/camera-pole-twin.ts";
 import { wallTwinCode } from "../document/camera-wall-twin.ts";
 import { wallTwinHint, wallTwinSiteCable, withPlanBuildingWalls } from "./camera-wall-rows.ts";
 import { withDeckPendants } from "./camera-deck-rows.ts";
-import { hornRoomCode, keepsTypicalTap, newSpeakerTap, speakerRoomCode, zoneVoltageTap } from "../document/paging-speaker-default.ts";
+import { bothSpeakersHint, hornRoomCode, keepsTypicalTap, newSpeakerTap, speakerRoomCode, zoneVoltageTap } from "../document/paging-speaker-default.ts";
 import { poeStationCable } from "../document/poe-station-cable.ts";
 import { isMasterStation, masterStationCode } from "../document/master-station-cable.ts";
 import { defaultCeiling, isSchoolJob } from "../document/paging-speaker-default.ts";
@@ -557,8 +557,16 @@ async function withPlanCeilings(doc: PlotDocument, rows: Args[]): Promise<{ rows
   };
   const sheetIds = rows.map(wants).filter((id): id is string => id !== null);
   if (sheetIds.length === 0) return { rows };
+  // Rows in the same batch that typed a grid ceiling took the 2x2 already: the hint counts both kinds (blind test 8 job 01,
+  // Fox Lane round 3 bug 1: 59 rows typed "2x2 grid" and got V20, 59 typed none, and the hint said "the speakers stay round").
+  const gridTyped = rows.filter((row) => {
+    if (typedModel(row) || flag(row, "typical") !== undefined) return false;
+    const block = (() => { try { return findBlockRef(doc, flag(row, "block") ?? ""); } catch { return undefined; } })();
+    return block?.id === "block-spk" && speakerRoomCode(block, doc.typicals, "", flag(row, "ceilingType") ?? "") === "V20";
+  }).length;
   const plans = await planCeilings(doc, sheetIds);
   const school = isSchoolJob(doc);
+  const untyped = sheetIds.filter((id) => plans.get(id)?.bothSpeakers && plans.get(id)?.plan === null).length;
   const said = new Set<string>();
   const next = rows.map((row) => {
     const id = wants(row);
@@ -567,7 +575,7 @@ async function withPlanCeilings(doc: PlotDocument, rows: Args[]): Promise<{ rows
     // A legend listing both a 2x2 lay-in and a round ceiling speaker, with no ceiling words for the rooms, can't pick each
     // room's kind: the speakers stay round (V11), which fits either ceiling (planListsBothSpeakers).
     if (bothSpeakers && plan === null) {
-      said.add("The plan lists both a 2x2 lay-in speaker and a round ceiling speaker, but no room's ceiling, so the speakers stay round. Type --ceilingType \"2x2 grid\" for each room with a grid.");
+      said.add(bothSpeakersHint(gridTyped, untyped));
       return row;
     }
     const ceiling = defaultCeiling(plan, school);
