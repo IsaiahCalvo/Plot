@@ -92,3 +92,16 @@ describe("item 2: on a 2-door Mercury board the release takes a spare input", ()
     ]);
   });
 });
+
+describe("item 3: block find shows a door Typical's lead device as its model (job 01 bug 3)", () => {
+  const cli = useJob();
+  it("names the 2N station on D5 and the reader on the Verkada pedestal doors", async () => {
+    const reply = await cli.ok("block", "find", JOB, "pedestal");
+    const model = (code: string) => (reply.library as { code: string; model: string }[]).find((one) => one.code === code)?.model;
+    expect(model("D5")).toMatch(/^2N /);
+    expect(model("D2")).toBe("Verkada TD53");
+    expect(model("A13")).toBe("Verkada AD34");
+    // The hint still names the Block by the words, as before.
+    expect(reply.hint).toContain('--name "pedestal"');
+  });
+});

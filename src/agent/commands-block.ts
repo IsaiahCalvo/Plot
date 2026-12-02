@@ -33,7 +33,25 @@ import type { Step } from "./session.ts";
  */
 
 /** Library Typicals whose title or key words hold every one of the words: a model number finds its Typical. */
-export function libraryMatches(typicals: readonly Typical[], words: readonly string[], alarm: "bosch" | "dsc" | null = null, makers: ReadonlySet<string> = makerWords(typicals)): { code: string; title: string; model: string; figure: string; category: string; prefix: string }[] {
+type LibraryMatch = { code: string; title: string; model: string; figure: string; category: string; prefix: string; leadModel?: string };
+
+/**
+ * The device a door Typical stands for, by the product its wiring names: the door station on an intercom door, else
+ * the reader. `block find pedestal` listed D5 (a 2N IP Verso on a pedestal) and the reader doors with a blank model
+ * (blind test set 9 job 01 round 4 bug 3). It only shows in the reply: the hints keep naming a door Block by its title.
+ */
+function doorLead(t: Typical): { leadModel?: string } {
+  const parts = t.wiring?.parts ?? [];
+  const lead = parts.find((p) => p.kind === "intercom" && p.productId) ?? parts.find((p) => p.kind === "cardReader" && p.productId);
+  return lead?.productId ? { leadModel: lead.productId } : {};
+}
+
+/** The library rows as the reply shows them: a door's lead device fills its model. */
+export function shownMatches(rows: readonly LibraryMatch[]): Omit<LibraryMatch, "leadModel">[] {
+  return rows.map(({ leadModel, ...row }) => ({ ...row, model: row.model || leadModel || "" }));
+}
+
+export function libraryMatches(typicals: readonly Typical[], words: readonly string[], alarm: "bosch" | "dsc" | null = null, makers: ReadonlySet<string> = makerWords(typicals)): LibraryMatch[] {
   if (words.length === 0) return [];
   // Several words read as a phrase: a Typical whose heading holds them in order comes first ("door release" finds A57's
   // desk button before the doors whose key rows say "release"; KAL-612 fixes 142).
@@ -68,7 +86,7 @@ export function libraryMatches(typicals: readonly Typical[], words: readonly str
     // A tamper switch (E5) is no reader: it stands as a contact (KAL-612 fixes 128).
     // A desk release or lockdown button (A57, A58) stands as a button.
     const button = isButtonPoint({ wiring: t.wiring ?? undefined } as never);
-    if (t.kind === "door") return { code: typicalCode(t), title: t.subtitle || t.title, model, figure: isTamperTypical(t) ? "contact" : button ? "button" : "cardReader", category: button ? "Buttons" : "Doors", prefix: /^[A-Z]+(?=-)/.exec(t.cableLabelRule.trim())?.[0] ?? "CR" };
+    if (t.kind === "door") return { code: typicalCode(t), title: t.subtitle || t.title, model, ...doorLead(t), figure: isTamperTypical(t) ? "contact" : button ? "button" : "cardReader", category: button ? "Buttons" : "Doors", prefix: /^[A-Z]+(?=-)/.exec(t.cableLabelRule.trim())?.[0] ?? "CR" };
     // An alarm Typical's Block is an Intrusion Block on the alarm figure of what it is, tagged by its cable rule (GB-xx-yy).
     if (role) return { code: typicalCode(t), title: t.subtitle || t.title, model, figure: ALARM_FIGURE[role], category: "Intrusion", prefix: /^[A-Z]+(?=-)/.exec(t.cableLabelRule.trim())?.[0] ?? "EQ" };
     // A speaker or horn Typical's Block is a Paging speaker, tagged as the stock SPK and HRN Blocks are, with its model
@@ -194,7 +212,7 @@ export const BLOCK_COMMANDS: Command[] = [
         // P3267-LVE Block hid the M4216-LV's N46 from `block find Axis` (blind test set 9 job 01, round 2).
         const more = found.length && !poleHint && !otherHint && !lockdownHint ? moreByMakerOrModel(ctx.root, doc, [...hits], words) : [];
         const moreHint = more.length ? `The library also has ${codeList(more)} for these words. Make a Block for one, as plot block add <job> --name "${blockName(more[0]!)}" --figure ${more[0]!.figure} --category ${more[0]!.category} --prefix ${more[0]!.prefix} --typical ${more[0]!.code} does for ${more[0]!.code}.` : undefined;
-        if (found.length) return { found, ...(more.length ? { library: more } : {}), ...(olderModels.length ? { olderModels } : {}), ...(poleHint ? { hint: poleHint } : otherHint ? { hint: otherHint } : lockdownHint ? { hint: lockdownHint } : moreHint ? { hint: moreHint } : {}) };
+        if (found.length) return { found, ...(more.length ? { library: shownMatches(more) } : {}), ...(olderModels.length ? { olderModels } : {}), ...(poleHint ? { hint: poleHint } : otherHint ? { hint: otherHint } : lockdownHint ? { hint: lockdownHint } : moreHint ? { hint: moreHint } : {}) };
         if (poleHint) return { found, hint: poleHint };
         // A volume control is no Block a new job ships (a test pins the default list): device add makes it (volume-control-block.ts).
         if (asksForVolumeControl(words)) return { found, hint: `No volume control Block yet. device add --block VC makes it on Typical V9 (Bogen's speaker line attenuator) in the same step, or make it first with ${VOLUME_CONTROL_ADD}. Give each one the Zone of the speakers it sets.` };
@@ -210,13 +228,13 @@ export const BLOCK_COMMANDS: Command[] = [
           const name = pick.model || words.join(" ");
           // The job has that camera's Block already (the Axis P3245-LV, for N51 on a pendant): place it with the Typical.
           const own = pick.model ? doc.stencil.blocks.find((b) => b.name.trim().toLowerCase() === pick.model.toLowerCase()) : undefined;
-          if (own) return { found, library, hint: `The ${own.name} Block takes ${library.filter((one) => one.model === pick.model).map((one) => one.code).join(", ")} too. Place it with device add --block "${own.name}" --typical ${pick.code}.` };
+          if (own) return { found, library: shownMatches(library), hint: `The ${own.name} Block takes ${library.filter((one) => one.model === pick.model).map((one) => one.code).join(", ")} too. Place it with device add --block "${own.name}" --typical ${pick.code}.` };
           // A speaker goes on the job's own speaker Block (SPK, HRN), with that Typical: no second Block for one kind.
           const sounderBlock = pick.figure === "speaker" ? doc.stencil.blocks.find((b) => b.figure === "speaker" && b.name.trim().toUpperCase() === pick.prefix) : undefined;
-          if (sounderBlock && (same.length || library.length <= 5)) return { found, library, hint: `No Block is named for it, but the library has ${library.map((one) => one.code).join(", ")}. Place it on the ${sounderBlock.name} Block with device add --block ${sounderBlock.name} --typical ${pick.code}.` };
+          if (sounderBlock && (same.length || library.length <= 5)) return { found, library: shownMatches(library), hint: `No Block is named for it, but the library has ${library.map((one) => one.code).join(", ")}. Place it on the ${sounderBlock.name} Block with device add --block ${sounderBlock.name} --typical ${pick.code}.` };
           // A maker's whole line (16 Axis Typicals) has no one Block to make: say to pick one.
-          if (!same.length && library.length > 5) return { found, library, hint: `No Block matches, but the library has ${library.length} Typicals that do: ${codeList(library)}. Pick one and make its Block, as plot block add <job> --name "${blockName(pick)}" --figure ${pick.figure} --category ${pick.category} --prefix ${pick.prefix} --typical ${pick.code} does for ${pick.code}, then place it with device add --block "${blockName(pick)}".` };
-          return { found, library, hint: `No Block matches, but the EDC library has ${library.map((one) => one.code).join(", ")}. Make its Block with plot block add <job> --name "${name}" --figure ${pick.figure} --category ${pick.category} --prefix ${pick.prefix} --typical ${pick.code}, then place it with device add --block "${name}".` };
+          if (!same.length && library.length > 5) return { found, library: shownMatches(library), hint: `No Block matches, but the library has ${library.length} Typicals that do: ${codeList(library)}. Pick one and make its Block, as plot block add <job> --name "${blockName(pick)}" --figure ${pick.figure} --category ${pick.category} --prefix ${pick.prefix} --typical ${pick.code} does for ${pick.code}, then place it with device add --block "${blockName(pick)}".` };
+          return { found, library: shownMatches(library), hint: `No Block matches, but the EDC library has ${library.map((one) => one.code).join(", ")}. Make its Block with plot block add <job> --name "${name}" --figure ${pick.figure} --category ${pick.category} --prefix ${pick.prefix} --typical ${pick.code}, then place it with device add --block "${name}".` };
         }
         // The GC's hand-hole is no Block a new job ships (a test pins the default list), but Plot draws it: name the one command.
         if (words.every((w) => FIGURE_WORDS.handhole.includes(w))) return { found, hint: `No Block matches. Make the GC's hand-hole Block with ${HANDHOLE_ADD}, then place one at each pole with device add --block "Hand-hole (by GC)".` };
