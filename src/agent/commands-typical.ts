@@ -433,8 +433,6 @@ export const TYPICAL_COMMANDS: Command[] = [
         const library = shownLibrary(ctx.root);
         const source = library.typicals.find((t) => t.id === from || t.library?.id === from || typicalCode(t).toUpperCase() === from.toUpperCase());
         if (!source) throw new Error(`The library has no Typical "${from}". It has: ${library.typicals.map(typicalCode).join(", ")}`);
-        // History names the code the copy ends with, not the one it held for one step (bughunt 16).
-        const moved = read(ctx, args, (doc) => freeCopyNumber(doc.typicals, library.typicals, source));
         return write(ctx, args, (doc) => {
           // A copy patched into another product is no longer this one: a fresh copy comes in beside it (hub job 133 gap 3).
           const have = doc.typicals.find((t) => libraryIdOf(t) === libraryIdOf(source) && !libraryCopyDrifted(t) && !libraryCopyEdited(t));
@@ -446,13 +444,11 @@ export const TYPICAL_COMMANDS: Command[] = [
           // needed after (blind test set 7 job 04 round 2, bug 2).
           const id = `typical-${crypto.randomUUID()}`;
           const patch = patchFrom(args, doc);
-          const free = freeCopyNumber(doc.typicals, library.typicals, source);
           return [
             { type: "copyLibraryTypical", typical: source, cableTypes: library.cableTypes, id } as PlotAction,
-            ...(free === null ? [] : [{ type: "setTypicalCode", typicalId: id, family: source.family, number: free } as PlotAction]),
             ...(Object.keys(patch).length ? [{ type: "editTypical", typicalId: id, patch } as PlotAction] : []),
           ];
-        }, moved === null ? undefined : `Add Typical from the library ${source.family}${moved}`);
+        });
       }
       const kind = need(args, "kind", `one of ${TYPICAL_KINDS.join(", ")}`);
       if (!isTypicalKind(kind)) throw new Error(`A Typical kind is one of ${TYPICAL_KINDS.join(", ")}`);
@@ -781,24 +777,6 @@ function drawnPartOf(wiring: TypicalSpec, ref: string): PartSpec {
   return hit;
 }
 
-/**
- * The drawn part named as a product the library lacks: "Carlon E987NJ" is maker Carlon, part E987NJ. Its row's own
- * words stay when the row already names that part (he typed it there first); else the drawn part's words, renamed.
- */
-/**
- * The number a library copy takes when its own code is taken in the job: the next one past the job's highest that no
- * library Typical uses either. A second A5 took A50, the library's Aiphone A50, and typical renumber was needed (blind
- * test set 8, job 02 bug B7). Null when the copy keeps its own code, or the next number is free in the library too.
- */
-export function freeCopyNumber(job: readonly Typical[], library: readonly Typical[], source: Typical): number | null {
-  if (!job.some((item) => item.family === source.family && item.number === source.number)) return null;
-  const used = new Set([...job, ...library].filter((item) => item.family === source.family).map((item) => item.number));
-  const next = nextTypicalNumber(job, source.family);
-  let number = next;
-  while (used.has(number)) number += 1;
-  return number === next ? null : number;
-}
-
 /** The product a drawn part was before a swap: its keyed row's maker and part number, else its own words'. */
 function oldProductOf(typical: Typical, wiring: TypicalSpec, drawn: PartSpec): OldProduct {
   const row = typical.parts.find((item) => item.key === keyNumbers(wiring).get(drawn.id));
@@ -806,6 +784,10 @@ function oldProductOf(typical: Typical, wiring: TypicalSpec, drawn: PartSpec): O
   return { maker: row?.maker.trim() || words.maker.trim(), model: row?.partNumber.trim() || words.partNumber.trim() };
 }
 
+/**
+ * The drawn part named as a product the library lacks: "Carlon E987NJ" is maker Carlon, part E987NJ. Its row's own
+ * words stay when the row already names that part (he typed it there first); else the drawn part's words, renamed.
+ */
 function typedAs(typical: Typical, wiring: TypicalSpec, drawn: PartSpec, as: string): PartSpec {
   const words = as.split(/\s+/);
   const at = words.findIndex((word) => /\d/.test(word));

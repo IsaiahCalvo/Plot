@@ -147,30 +147,6 @@ describe("the riser labels the panel's run with its own cable (job 04 bug 4)", (
   }, 60_000);
 });
 
-describe("a second library copy takes a code no library Typical uses (job 02 bug B7)", () => {
-  it("skips the library's A50 to A52", async () => {
-    const { builtinTypicalsLibrary } = await import("../src/document/typicals-builtin.ts");
-    const library = builtinTypicalsLibrary().typicals.filter((t) => t.family === "A").map((t) => t.number);
-    await ok("job", "new", "AG", "--name", "AG");
-    await ok("typical", "new", "AG", "--from-library", "A49");
-    await ok("typical", "new", "AG", "--from-library", "A5");
-    await ok("typical", "new", "AG", "--from-library", "A5", "--again");
-    const codes = openJob(root, "AG").document.typicals.filter((t) => t.family === "A").map((t) => t.number);
-    expect(codes.slice(0, 2)).toEqual([49, 5]);
-    const copy = codes[2]!;
-    expect(copy).toBeGreaterThan(49);
-    expect(library).not.toContain(copy);
-  }, 60_000);
-
-  it("leaves the number alone when the next one is free", async () => {
-    const { freeCopyNumber } = await import("../src/agent/commands-typical.ts");
-    const t = (family: string, number: number) => ({ family, number }) as never;
-    expect(freeCopyNumber([t("A", 5)], [t("A", 5), t("A", 7)], t("A", 5))).toBeNull();
-    expect(freeCopyNumber([t("A", 5), t("A", 6)], [t("A", 5), t("A", 7), t("A", 8)], t("A", 5))).toBe(9);
-    expect(freeCopyNumber([t("A", 1)], [t("A", 5)], t("A", 5))).toBeNull();
-  });
-});
-
 describe("the guide and a new job agree on the paper (job 03 bug 4)", () => {
   it("a new job prints on 11x17, and the agent docs say so", async () => {
     const { readFileSync } = await import("node:fs");
@@ -183,4 +159,25 @@ describe("the guide and a new job agree on the paper (job 03 bug 4)", () => {
       expect(text).toMatch(/11x17, the layout size, for a new Project/);
     }
   });
+});
+
+describe("the parts list prints a cable's use once (job 03 bug 5)", () => {
+  it("drops the use when the words already open with it", async () => {
+    const { cableWords } = await import("../src/document/cable-words.ts");
+    expect(cableWords({ application: "Fiber Optic Backbone", description: "Fiber Optic Backbone, 12 Strand, OM3 Multimode" })).toBe("Fiber Optic Backbone, 12 Strand, OM3 Multimode");
+    expect(cableWords({ application: "Fiber Optic Backbone", description: "6 Strand, OM3 Multimode, Armored" })).toBe("Fiber Optic Backbone, 6 Strand, OM3 Multimode, Armored");
+    expect(cableWords({ application: "Ethernet, Data (CAT 6)", description: "23AWG – 4P" }, " ")).toBe("Ethernet, Data (CAT 6) 23AWG – 4P");
+    expect(cableWords({ application: "Low Voltage Power", description: "18AWG – 2C" })).toBe("Low Voltage Power, 18AWG – 2C");
+  });
+
+  it("prints the edited N1 once on the parts list", async () => {
+    await ok("job", "new", "FB", "--name", "FB");
+    await ok("cable", "edit", "FB", "N1", "--description", "Fiber Optic Backbone, 12 Strand, OM3 Multimode, Plenum");
+    await ok("closet", "add", "FB", "--floor", "1", "--room", "101", "--name", "IDF-1");
+    await ok("closet", "add", "FB", "--floor", "1", "--room", "201", "--name", "IDF-2");
+    await ok("riser", "backbone", "edit", "FB", "--from", "IDF-2", "--to", "IDF-1", "--cables", "N1");
+    const bom = JSON.stringify(await ok("schedule", "show", "FB", "bom"));
+    expect(bom).toContain("Fiber Optic Backbone, 12 Strand, OM3 Multimode, Plenum");
+    expect(bom).not.toContain("Fiber Optic Backbone, Fiber Optic Backbone");
+  }, 60_000);
 });

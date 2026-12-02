@@ -1,5 +1,6 @@
 import { runAllowanceFt } from "../cable-allowances.ts";
 import { withMonitorBoardWords } from "../monitor-board-words.ts";
+import { cableWords } from "../cable-words.ts";
 import { elevatorCabOf, elevatorDataRuns, floorRelayText, floorSelectWhere } from "./elevator-runs.ts";
 import { TURNSTILE_HEADING, turnstileBankCableRows } from "./turnstile-runs.ts";
 import { routeInchesBetween, routeTakesBus } from "../panel-layout/bus-route.ts";
@@ -1128,7 +1129,7 @@ export function cableTypeText(host: SetScheduleHost, code: string): string {
   const type = cableTypeOf(host, code);
   if (!type) return code === "TBD" ? "Not chosen yet" : "Not in this job's Cable Types";
   // Cable the job reuses says so on every row, so nobody pulls it new (Englewood gap 3).
-  const words = `${type.application}, ${type.description}`;
+  const words = cableWords(type);
   // Not when the Cable Type's own words already say so: Englewood's A1X read "Existing Cable Reused (No New
   // Cable), Existing CAT5e/CAT6 (existing, reused)" (look pass 11).
   const said = /\breused?\b/i.test(words) && /\bexisting\b/i.test(words);

@@ -1,4 +1,5 @@
 import { wasteOf, withWasteFt } from "../cable-allowances.ts";
+import { cableWords } from "../cable-words.ts";
 import { TURNSTILE_LANE_ROW, turnstileBankRows } from "./bom-turnstile.ts";
 import { CONTROL_CODE, POWER_CODE, turnstileBank, turnstileCableType } from "./turnstile-runs.ts";
 import { elevatorDataRuns } from "./elevator-runs.ts";
@@ -1528,7 +1529,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
     .map(([code, entry]): SetRow => {
       const type = host.cableTypes.find((item) => item.code.toUpperCase() === code.toUpperCase()) ?? ([CONTROL_CODE, POWER_CODE].includes(code) ? turnstileCableType(host, code) ?? undefined : undefined);
-      const what = type ? `${type.application}, ${type.description}` : code === "TBD" ? "Cable not chosen yet" : "Not in this job's Cable Types";
+      const what = type ? cableWords(type) : code === "TBD" ? "Cable not chosen yet" : "Not in this job's Cable Types";
       // Cable is bought by the foot: the Qty is feet once every run is measured.
       const qty = String(entry.runs);
       // No part number: print its gauge and conductors ("22/2 twisted pair, shielded") and leave the maker blank (Isaiah, 2026-10-02).
@@ -1537,7 +1538,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       const riding = backbone.get(code) ?? 0;
       // The job's waste allowance (KAL-856) goes on what is ordered, not on the feet the runs measure.
       const order = { ...entry, feet: withWasteFt(host, entry.feet) };
-      const bought = isFiberType(type) ? fiberOrderText(order) : boxesText(order, type ? `${type.application} ${type.description}` : "", Boolean(type && compositeParts(host, type.code)));
+      const bought = isFiberType(type) ? fiberOrderText(order) : boxesText(order, type ? cableWords(type, " ") : "", Boolean(type && compositeParts(host, type.code)));
       const boxes = bought && wasteOf(host) > 0 ? `${bought}, with ${wasteOf(host)}% extra` : bought;
       return { deviceIds: [...entry.ids], cells: [code, systemsText(entry.systems), what, maker, type ? tbd(part, false) : "", qty, `${runsText(entry, code)}${boxes}${riding ? ` (${riding} on backbones)` : ""}`] };
     });

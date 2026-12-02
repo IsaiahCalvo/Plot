@@ -2159,3 +2159,21 @@ Measured by reading each real design's camera tags onto the corridors Plot walks
 | --- | --- | --- |
 | RS-485 (G1) and 18/2 lock power (F1) between rooms on Schneider's Galaxy jobs | Job 01's gap read "Schneider runs F1 18/2 lock power from the M8 boards and G1 RS-485 between TRs". Schneider's own pages say otherwise: G1 and F1 appear only in the cable legend (SEC-A02-P4 p2; set 6 job 02 SEC-A02-P1 p2, job 03 SEC-A02-P2 p4). F1 is in door type N only ("L1, L2, L3, L4, F1 ... Door with Request to Exit PIR": the PIR's power), and the lock rides L4 (16 or 14 AWG). The risers (SEC-C01-P4 p10, SEC-C01-P1 p8) draw only A1 per TR and the door cables, no cable between TRs; each enclosure has its own NLX network module (SEC-J05, J04 p26) | No new cable between rooms. A door with a PIR REX on its own 18/2 is a door Typical's cable, not a riser cable; left for a later fix |
 | The keypad's own labor row | A row of its own would read cleaner; the merged fixes 113 test pins the keypad on the reader row | Keep the row, change its words |
+
+### KAL-612 fixes 132 (blind test set 8, round 1: bugs)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| A large plan PDF | **Decodes with a check that never recurses: a 6 MB PDF places and draws** | Job 04 A1-101 (6.0 MB, about 8 M base64 characters) placed "ok" and drew blank: V8 threw "Maximum call stack size exceeded" on the old regex |
+| `swap-part --as` words | **The row drops the old model, the old maker and the old mount words ("surface mount"), keeps the old voltage words; a heading names the new maker; note sentences that name the old model, or the old maker when no other row is that maker, go** | Job 04 Q23 to Pelco and A1's reader (Issue then said "No voltage"); job 03 A41 to IX-DVF (Aiphone sells the IX-DV surface mount and the IX-DVF flush mount); job 02 K2 to Grandstream GSC3570 |
+| A Ground Floor cable tag | **CR-D-G-05, as the Device tag prints G; LL, M1 and R likewise** | Job 02 bug B1 printed CR-D-P0.25-05 |
+| Riser floor names from the plans | **"Sub-Basement" reads as its own name; two floors of one building never share a name (both keep Plot's)** | Job 02 B01 "Sub-Basement Plan - Area B" (P2) and "Basement Plan" (P1) both printed "Basement" |
+| A Lenel E1's Cable Schedule To | **Names the board the contacts land on (LNL-1100-S3), as H01 and the E1 detail do** | Job 04 bug 3 |
+| A panel's run on the riser | **A panel with no cable typed takes the one data cable its Cable Schedule row runs (A1), not the closet's most common field code** | Job 04 bug 4: four A7 cameras made C01 label PP to ACP-1-01 "A7" |
+| A cable's words on the parts list | **The use prints once when the typed words already open with it** | Job 03 bug 5: "Fiber Optic Backbone, Fiber Optic Backbone, 12 Strand" |
+
+### Owner's calls (fixes 132)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A new job's paper | The code (model.ts `printPaper: "ansiB"`), `job issue --help`, the 2026-10-02 and 2026-10-04 rulings ("11x17 for the whole set"; "Lay every page out for 11x17 at Schneider's sizes") and EDC's and Schneider's shop drawing sets say 11x17. The engineers' bid sets in set 8 are larger: job 02's TY sheets 30 x 42 in, job 03's SE sheets 42 x 30 in, job 04's SC sheets 34 x 22 in. The plot skill said "Arch D unless the Project picks 11x17" | 11x17 stays; the skill and plot-for-agents.md now say so, and `--paper arch-d` prints the same page scaled up |
