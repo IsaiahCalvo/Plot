@@ -77,7 +77,9 @@ export function intercomRfis(host: Host): PendingRfi[] {
     }
     if (jobSays) {
       const tags = asked.map((device) => device.name).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-      return [{ gc: "", se: "", description: `Which doors${at} already have an intercom: ${doorsText(tags)}? Plot gives each a new reader. If an intercom runs a door, that door needs only a new door contact.`.slice(0, 200) }];
+      // The printed RFI speaks for the contractor, never as "Plot" (blind test 2 job 07 round 3, bug 1: A03 printed "Plot
+      // gives each a new reader"; KAL-612 fixes 158, owner OK 2026-12-02 to change kal612-fixes-39).
+      return [{ gc: "", se: "", description: `Which doors${at} already have an intercom: ${doorsText(tags)}? This set gives each a new reader. If an intercom runs a door, that door needs only a new door contact.`.slice(0, 200) }];
     }
     return asked
       .filter((device) => INTERCOM.test(`${deviceField(device, "location")} ${deviceField(device, "door")} ${device.description}`))

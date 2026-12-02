@@ -12,6 +12,8 @@ import { cableLimitWords, cableMaxRunFt, deviceMaxRun, estimatesOver, OSDP_NODE_
 import type { SetScheduleHost } from "../src/document/set-schedules/table.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
 import { supplyBatteryCount } from "../src/document/panel-layout/build.ts";
+import { ENCLOSURE_UPS_WORDS, isEnclosureUpsDefault } from "../src/document/wall-fields/enclosure-power.ts";
+import { upsPlaceLines } from "../src/document/wall-fields/draw-enclosure.ts";
 
 /**
  * KAL-612 fixes 158: held-back access control and power items, built with the owner's OK of 2026-12-02 to update old
@@ -104,4 +106,12 @@ describe("hub and lock supplies (item 2)", () => {
     expect([lock.product.model, lock.product.outputs, lock.product.distribution?.boards]).toEqual(["Maximal33D", 16, 2]);
     expect(supplyBatteryCount(lock.product)).toBe(4);
   }, 180_000);
+});
+
+describe("words (item 3)", () => {
+  it("writes the UPS's place in normal case, and still knows a job saved with the capital", () => {
+    expect(ENCLOSURE_UPS_WORDS).toBe("1500 VA UPS, indoors, feeds the enclosure");
+    expect(isEnclosureUpsDefault("1500 VA UPS, indoors, feeds the Enclosure")).toBe(true);
+    expect(upsPlaceLines("1500 VA UPS, indoors, feeds the Enclosure")).toEqual(["Indoors, feeds the box"]);
+  });
 });

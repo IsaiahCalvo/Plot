@@ -7,12 +7,12 @@ import { namedAreas } from "./sheet-named-areas.ts";
 import { planWordsInSentence } from "./plan-places.ts";
 import type { ConePoint } from "./view-cone-geometry.ts";
 import { wallFieldPlan } from "./wall-fields/columns.ts";
-import { ENCLOSURE_UPS_WORDS } from "./wall-fields/enclosure-power.ts";
+import { isEnclosureUpsDefault } from "./wall-fields/enclosure-power.ts";
 import { TYPED_LIMITS } from "./wall-fields/gear-overrides.ts";
 
 /**
  * Which building holds an outdoor enclosure's UPS (blind test 5 job 01, Red Bank Marine Park, round 3 gap 3: Plot put
- * the 1500 VA UPS "indoors, feeds the Enclosure", as its data sheet asks, but nothing asked which building, so the
+ * the 1500 VA UPS "indoors, feeds the enclosure", as its data sheet asks, but nothing asked which building, so the
  * designer had to notice; EDC's own answer put the gear in an IDF in the park's bathroom building). A hint names the
  * nearest closet or named room or area on the enclosure's plan, and the one command that says where the UPS stands.
  * It goes once the UPS's words are changed. A hint only: nothing fails.
@@ -73,7 +73,7 @@ function nearestPlace(doc: PlotDocument, closet: Closet, buildings: PlanBuilding
 /** The UPS's words for a room, never past the 60 characters `gear set --description` takes. */
 export function upsWords(room: string): string {
   const most = TYPED_LIMITS.description;
-  const full = `1500 VA UPS, in ${room}, feeds the Enclosure`;
+  const full = `1500 VA UPS, in ${room}, feeds the enclosure`;
   if (full.length <= most) return full;
   const short = `1500 VA UPS in ${room}`;
   return short.length <= most ? short : `${short.slice(0, most - 3).trimEnd()}...`;
@@ -84,7 +84,7 @@ export function enclosureUpsHint(doc: PlotDocument, job: string, buildings: Plan
   const out: string[] = [];
   for (const gear of wallFieldPlan(doc as never).gear) {
     if (gear.closet.enclosure !== "outdoor") continue;
-    const ups = gear.wall.find((item) => item.kind === "ups" && item.description === ENCLOSURE_UPS_WORDS);
+    const ups = gear.wall.find((item) => item.kind === "ups" && isEnclosureUpsDefault(item.description));
     const closet = (doc.closets ?? []).find((one: Closet) => one.id === gear.closet.key);
     if (!ups || !closet) continue;
     const name = closet.name;

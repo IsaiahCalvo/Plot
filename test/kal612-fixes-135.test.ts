@@ -56,7 +56,8 @@ describe("panic buttons after job alarm (job 03 bugs 3 and 4)", { timeout: 240_0
     await ok("device", "add", "P", "--block", "PB", "--sheet", "B01", "--at", "5,3", "--description", "Panic button under the front desk on a DSC zone");
     expect((await devices("P")).find((one) => one.device === "PB-1-01")!.typical).toBe("I32");
     const pb = (await rows("P", "intrusion")).find((row) => row["Point Name"] === "PB-1-01")!;
-    expect(pb["Block Type"]).toBe("Wired Panic Button");
+    // Names its part, as the other zone rows do: set 8 job 03 SE-705A names each point's device (owner OK 2026-12-02).
+    expect(pb["Block Type"]).toBe("Wired Panic Button (Potter HUSD-15BL)");
     expect(pb["Panel/Expander and Input"]).toMatch(/^BP-1-01 Z\d/);
   });
 

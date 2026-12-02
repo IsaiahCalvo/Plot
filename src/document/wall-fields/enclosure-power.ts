@@ -44,7 +44,10 @@ const POE360_W = 360;
  * feeds the box: a 1500 VA tower is 17.28 in deep and rated for indoors (enclosure-fit.ts), and it fits no NEMA box Plot
  * picks (Red Bank Marine Park, blind test 5 job 01, bug 1: it was drawn and bought "in the Enclosure", a WP3).
  */
-export const ENCLOSURE_UPS_WORDS = "1500 VA UPS, indoors, feeds the Enclosure";
+// "the enclosure" in normal case: the app's own words follow docs/ui/writing-rules.md (KAL-612 fixes 158, owner OK 2026-12-02).
+export const ENCLOSURE_UPS_WORDS = "1500 VA UPS, indoors, feeds the enclosure";
+/** The UPS's default words, in either case: a job saved before fixes 158 may hold "feeds the Enclosure". */
+export const isEnclosureUpsDefault = (description: string): boolean => description.trim().toLowerCase() === ENCLOSURE_UPS_WORDS.toLowerCase();
 
 export function enclosureUps(): Equipment {
   const { amps: _amps, ...ups } = GEAR.UPSE!;
