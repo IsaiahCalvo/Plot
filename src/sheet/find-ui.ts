@@ -9,6 +9,7 @@ import { isRedoKeyEvent, isUndoKeyEvent } from "../document/history.ts";
 import { registerCommand } from "../shell/command-registry.ts";
 import { keyText, matchesShortcut } from "../shell/keymap.ts";
 import { focusDeskForKeys } from "../shell/tab-start.ts";
+import { glideFrom } from "../shell/flip-glide.ts";
 
 /**
  * The Find box. Ctrl+F on the desk, the Find button in a Schedule card, and
@@ -281,11 +282,15 @@ function setReplaceOpen(open: boolean): void {
   replaceOpen = open;
   said = null;
   if (!pop) return;
+  // From 1000 px wide the box moves to the plan's top right with Replace open (workflow-find.css);
+  // it leapt there in one frame, and back. It glides from where it stood now (KAL-864).
+  const was = pop.getBoundingClientRect();
   pop.toggleAttribute("data-replace", open);
   pop.querySelector<HTMLElement>("[data-find-replace-fold]")!.classList.toggle("is-shut", !open);
   const more = pop.querySelector<HTMLElement>("[data-find-more]");
   more?.setAttribute("aria-expanded", String(open));
   if (more) more.dataset.tip = open ? "Hide Replace" : "Replace";
+  glideFrom(pop, was);
   search();
   const field = pop.querySelector<HTMLInputElement>(open ? "[data-find-with]" : "[data-find-input]");
   field?.focus();
