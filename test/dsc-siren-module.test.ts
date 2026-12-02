@@ -2,7 +2,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { checkTypicalSpec } from "../src/agent/check.ts";
 import { runCommand } from "../src/agent/commands.ts";
+import { findCollisions, generateTypical } from "../src/document/typical-gen/index.ts";
+import { ALARM_I24 } from "../src/document/typical-gen/presets/dsc-alarm.ts";
 
 /**
  * DSC HSM2204 siren output module fixes:
@@ -140,5 +143,41 @@ describe("#658: DSC output module with no compatible DSC panel fails plot check"
     const fail = (badCheck.systems ?? []).find((item: { level: string; text: string }) => item.level === "fail" && item.text.includes("BE-1-01"));
     expect(fail).toBeDefined();
     expect(fail.text).toMatch(/DSC/i);
+  });
+});
+
+describe("#660: I24 siren-module sheet draws and wires AUX+, O1 and O2", () => {
+  it("draws AUX+, O1 and O2, matches every wired terminal named in its notes, and draws clean with zero collisions", () => {
+    const check = checkTypicalSpec(ALARM_I24, "I24");
+    expect(check.pass).toBe(true);
+    expect(check.circuit).toEqual([]);
+    expect(check.wiring).toEqual([]);
+    expect(check.drawing.overlaps).toEqual([]);
+    expect(check.drawing.crossings).toBe(0);
+
+    const out = generateTypical(ALARM_I24);
+    expect(out.report.undrawn).toEqual([]);
+    expect(findCollisions(out.drawing)).toEqual([]);
+
+    const drawnTerminals = new Set(
+      out.drawing.prims
+        .filter((prim): prim is Extract<typeof prim, { t: "text" }> => prim.t === "text" && prim.tag === "terminalName")
+        .map((prim) => prim.s),
+    );
+    expect([...drawnTerminals]).toEqual(expect.arrayContaining(["AUX+", "O1", "O2"]));
+
+    // Every wired terminal named in I24's notes exists on the drawing.
+    const notesText = (ALARM_I24.notes?.paragraphs ?? []).join(" ");
+    const notedTerminals = [...new Set(notesText.match(/\b(?:AUX\+|O1|O2|RED|BLK|YEL|GRN|AC)\b|AUX\+/g) ?? [])];
+    expect(notedTerminals).toEqual(expect.arrayContaining(["AC", "RED", "BLK", "YEL", "GRN", "AUX+", "O1", "O2"]));
+    for (const terminal of notedTerminals) {
+      expect(drawnTerminals.has(terminal), `expected terminal "${terminal}" from I24 notes to be drawn`).toBe(true);
+    }
+
+    // Both siren output runs are drawn and labeled on the sheet.
+    const homes = out.drawing.prims
+      .filter((prim): prim is Extract<typeof prim, { t: "text" }> => prim.t === "text" && prim.tag === "home")
+      .map((prim) => prim.s);
+    expect(homes).toEqual(expect.arrayContaining(["To Siren 1 (O1)", "To Siren 2 (O2)"]));
   });
 });
