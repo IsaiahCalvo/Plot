@@ -1,6 +1,6 @@
 import { ISTAR_G2_16, ISTAR_G2_8, ISTAR_SE_16, ISTAR_SE_8, ISTAR_ULTRA_16, ISTAR_ULTRA_8 } from "./catalog.ts";
 import {
-  AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_14AH, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE,
+  AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_14AH, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE, ALTRONIX_TROVE_VERTX,
   IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LSP_E8M,
   type Battery, type Enclosure, type PanelFamily,
 } from "./catalog.ts";
@@ -17,6 +17,7 @@ export function enclosureChoices(family: PanelFamily): readonly Enclosure[] {
   if (family === "mercury") return [ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, LSP_E8M];
   if (family === "ipro") return [IPRO_TROVE2_KIT, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, LSP_E8M];
   if (family === "brivo") return [BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE];
+  if (family === "vertx") return [ALTRONIX_TROVE_VERTX];
   // Software House sells the iSTAR as kits: enclosure, GCM, ACMs, and on the Ultra SE its supply.
   if (family === "istar") return [ISTAR_SE_8, ISTAR_SE_16, ISTAR_G2_8, ISTAR_G2_16, ISTAR_ULTRA_8, ISTAR_ULTRA_16];
   // AMAG's M2150 cabinets (AMAG datasheet Feb 2026 p. 6); 550 Madison hangs all three (SEC-G01 to G04, p. 22 to 25).

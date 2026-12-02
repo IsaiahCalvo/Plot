@@ -7,7 +7,7 @@
  * the report lists them for Isaiah to confirm.
  */
 
-export type PanelFamily = "verkada" | "mercury" | "amag" | "ipro" | "lens" | "brivo" | "istar";
+export type PanelFamily = "verkada" | "mercury" | "amag" | "ipro" | "lens" | "brivo" | "istar" | "vertx";
 
 export const FAMILY_WORDS: Record<PanelFamily, string> = {
   verkada: "Verkada",
@@ -17,6 +17,7 @@ export const FAMILY_WORDS: Record<PanelFamily, string> = {
   lens: "LENS",
   brivo: "Brivo ACS6100",
   istar: "Software House iSTAR",
+  vertx: "HID VertX",
 };
 
 export interface Product {
@@ -491,6 +492,27 @@ export const BRIVO_PSB: Supply = {
   maker: "Brivo", description: "ACS6100 Power Supply Board (boards and readers only), with 19 VDC Transformer", model: "B-ACS6100-PSB", h: 5, w: 6, d: 1.5,
   amps: 4.2, outputs: 4, outputAmps: 4.2, outputWord: "Output", voltageSetting: "12 VDC", check: true,
 };
+/**
+ * HID VertX (blind test 8 job 01: spec 281500 1.04 buys an HID R40 and a "Door/Reader Interface, Vertx V100" for each
+ * door, on RS-485 to the district's existing system). HID VertX V100 Installation Guide (manualmachine.com, read
+ * 2026-12-02): two sets of door devices, or one door with a reader in and out; P7 +12VDC and Ground, 12-16 VDC, 1 A
+ * most, 450 mA average with two R40 readers; reader ports Reader Power, Ground, Data 0/Data, Data 1/Clock, Green LED,
+ * Red LED, Beeper, Hold; inputs Door Monitor and REX (+/-); Strike and Aux relays NO, C, NC, dry, 2 A at 30 VDC;
+ * address dial. V100 data sheet (securityinformed.com): 60 mA with no readers, 500 mA for readers in all; 5.8 W x
+ * 4.825 H x 1.275 D in. V1000 (securityinformed.com): the TCP/IP controller over the V100s on RS-485, 12-18 VDC
+ * 140 mA, same footprint, 64 doors. Altronix TV2 (altronix.com): the Trove2 backplate for HID VertX V100 and V1000,
+ * sold in the Trove2V2 kit, 27.25 x 21.5 x 6.5 in. The relays are dry, so locks take an Altronix lock supply.
+ */
+const VERTX_PORT = ["Reader Power", "Ground", "Data 0", "Data 1", "Green LED", "Beeper", "Door Monitor +", "Door Monitor -", "REX +", "REX -", "Strike NO", "Strike C", "Strike NC"];
+export const VERTX_V100: Board = {
+  maker: "HID", description: "VertX Door/Reader Interface, 2 Readers", model: "V100", h: 4.825, w: 5.8, d: 1.275,
+  doors: 2, portWord: "Reader", port: VERTX_PORT, shared: [], readerMa: 250, selfMa: 60,
+};
+export const VERTX_V1000: Board = {
+  maker: "HID", description: "VertX Networked Controller, TCP/IP", model: "V1000", h: 4.825, w: 5.8, d: 1.275,
+  doors: 0, portWord: "Reader", port: [], shared: [], readerMa: 0, selfMa: 140,
+};
+export const ALTRONIX_TROVE_VERTX: Enclosure = { ...ALTRONIX_TROVE, description: "Enclosure with HID VertX Backplate", model: "Trove2V2" };
 export const BATTERY_14AH: Battery = { maker: "Generic", description: "Battery, 12 V 14 Ah, sealed lead acid (Brivo chassis)", model: "12V 14Ah SLA", h: 3.9, w: 5.9, volts: 12, ah: 14 };
 
 export interface Battery extends Product {
