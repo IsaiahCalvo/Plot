@@ -98,3 +98,23 @@ describe("a Ground Floor cable tag prints G (job 02 bug B1)", () => {
     expect(schedule).not.toContain("P0.25");
   }, 60_000);
 });
+
+describe("the riser names P2 and P1 apart (job 02 bug B2)", () => {
+  it("reads Sub-Basement, and never gives two floors of one building one name", async () => {
+    const { planFloorNames } = await import("../src/document/riser/riser-words.ts");
+    const named = planFloorNames([
+      { name: "Sub-Basement Plan - Area B", buildingFloor: -2 },
+      { name: "Basement Plan - Area A", buildingFloor: -1 },
+    ]);
+    expect(named["|-2"]).toBe("Sub-Basement");
+    expect(named["|-1"]).toBe("Basement");
+    const same = planFloorNames([
+      { name: "Basement Plan", buildingFloor: -2 },
+      { name: "Basement Plan", buildingFloor: -1 },
+      { name: "Basement Plan", buildingFloor: -1, building: "Annex" },
+    ]);
+    expect(same["|-2"]).toBeUndefined();
+    expect(same["|-1"]).toBeUndefined();
+    expect(same["annex|-1"]).toBe("Basement");
+  });
+});
