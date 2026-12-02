@@ -2490,3 +2490,22 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | Schedule import key with a status word | Job 03 (Begich MS) prints existing points as "DPC-1-01 (Existing)"; the owner's list has the bare tag | A bare tag matches its row when only the status word differs; an exact match still wins |
 | View number before a scale note | Job 04 FM-E001 and PU-E001 "ZONE PLAN - FIRST FLOOR 1 1/16"=1'-0"" | A mixed number that is no standard scale, whose fraction is one, reads as the fraction; 1 1/2" stays |
 | Axis P3267-LVE (N47) | Fox Lane MS (set 9 job 01) drawings p.4 "EC to provide and install Axis P3267-LVE camera", p.3 key note 6 at 10 ft above grade; Axis datasheet 487409 | On the Q2 outside wall detail, as N53's P3247-LVE (same housing). Only a wall mount: no set shows another |
+
+## KAL-612 fixes 147 (blind test set 9 round 2: intrusion and POPITs)
+
+| Rule | Evidence | Plot's pick |
+| --- | --- | --- |
+| One panel point number each | Bosch B9512G manual p258: a B208 at address N holds N x 10 + 1 to 8; B299 guide 2.1: address 0 is points 9 to 99, then 100 a module. Set 9 job 03 printed zones 11 to 35 twice | POPIT numbers skip every number a B208 holds |
+| Where a B299 hangs | B299 guide 3.4 measures all data loops from the B299; job 03's IDF POPITs drew loops into closets with no module | A B299 in each closet its POPITs' loops run to; the panel's closet uses the panel's own |
+| B299 loop length | B299 guide 3.4: 1,800 ft at 22 AWG to 11,650 ft at 14 AWG, all loops combined. Job 03 had 4,610 ft on one B299 | A closet past the limit splits its loops over another B299 there (up to six on a B9512G); `job check` says so, and warns when none is left |
+| A kept sensor on I38 | I38 draws the kept sensor as "Existing Sensor" by others; the D9127U is the new part (D9127 data sheet) | `--keep device` keeps the sensor and still buys the D9127U |
+| Bus run of an added module | Job 03 EDC E401 p12 runs the bus to each module; placed BE Blocks already got one | Each added B208, B299 or HSM2108 gets its run, chained in its closet as placed BE Blocks are |
+| Keypads under Intrusion | Job 03 is alarm only; EDC prices keypads on the access calculator's reader rows (fixes 37) | Same rows and hours, listed under Intrusion |
+
+### Owner's calls (fixes 147)
+
+- Job 03's labor (about 517 h before, about 532 h now with three added B299s) is kept. Its biggest part, 228 h, is the
+  EDC calculator's DPI "NEW WIRING" rate (2 h a point) plus its distance adders, so it has a source. Change the rate if
+  EDC prices POPIT points lower.
+- A B5512 or B4512 is taken as one B299, as the B8512G. Bosch's B299 guide names the B9512G and B8512G only.
+- An added module's first run between two closets with no backbone length and no shared plan stays blank, not guessed.

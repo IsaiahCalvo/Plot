@@ -179,6 +179,12 @@ class Tally {
   readonly used = new Set<LaborCalculatorId>();
   /** Set while counting an intercom door: its rows are the intercom tool's. */
   scope: LaborCalculatorId | null = null;
+  /**
+   * Set while counting units that belong to another system than their rate's own (an alarm keypad on the access reader
+   * rows): a line whose every unit was counted so prints under that system (`claimed`).
+   */
+  system: string | null = null;
+  private readonly claimed = new Map<string, { system: string; qty: number }>();
   /** The panel family the Mercury rows' words name, when every board on them is Lenel or AMAG ("Lenel", "AMAG or Lenel"). */
   family: string | null = null;
   private readonly table: LaborTable;
@@ -212,8 +218,12 @@ class Tally {
     line.qty += qty;
     if (tag && !line.devices.includes(tag)) line.devices.push(tag);
     this.qty.set(key, line);
+    if (this.system) {
+      const was = this.claimed.get(key);
+      this.claimed.set(key, { system: this.system, qty: (was && was.system === this.system ? was.qty : 0) + qty });
+    }
     if (tag && rate.hours !== undefined) {
-      const was = this.perDevice.get(tag) ?? { system: rate.system, hours: 0 };
+      const was = this.perDevice.get(tag) ?? { system: this.system ?? rate.system, hours: 0 };
       this.perDevice.set(tag, { system: was.system, hours: was.hours + rate.hours * qty });
     }
   }
@@ -328,8 +338,9 @@ class Tally {
       const hours = rate.hours !== undefined ? round2(rate.hours * counted.qty) : null;
       const amount = this.amounts.get(`${calculator}|${rate.id}`);
       const dollars = amount ?? (rate.hours !== undefined ? (hours ?? 0) * (perHour ?? 0) : (rate.dollars ?? 0) * counted.qty);
+      const claim = this.claimed.get(`${calculator}|${rate.id}`);
       return [{
-        system: rate.system, task: this.taskOf(rate, `${calculator}|${rate.id}`, counted.qty), per: rate.per, qty: round2(counted.qty), hoursEach: rate.hours !== undefined ? round2(rate.hours) : null, hours,
+        system: claim && claim.qty >= counted.qty ? claim.system : rate.system, task: this.taskOf(rate, `${calculator}|${rate.id}`, counted.qty), per: rate.per, qty: round2(counted.qty), hoursEach: rate.hours !== undefined ? round2(rate.hours) : null, hours,
         dollarsPerHour: perHour, dollarsEach: amount ?? rate.dollars ?? null, dollars: round2(dollars), devices: counted.devices, rate: rate.id, source: rate.source,
         calculator, crew: rate.crew ?? null,
       }];
@@ -1280,12 +1291,17 @@ function intrusionLabor(ctx: Ctx): void {
     // An HSM2204 output module mounts and wires as an expander does, in its own cabinet on Corbus (fixes 126).
     if (role === "om") t.addKind("ac.alarm.expander", 1, tag, OUTPUT_MODULE_KIND);
     if (role === "be" || role === "wh") t.add("ac.alarm.expander", 1, tag);
+    // An alarm keypad and the panel's network drop are priced on the access calculator's rows (a keypad is a reader to
+    // EDC's calculator, C5), but they are the alarm's: on a job with no access work they print under Intrusion, not
+    // Access Control (blind test set 9 job 03, an alarm-only school: "Keypad, upgrade" sat under Access Control).
+    t.system = "Intrusion";
     if (role === "kp") {
       if (statusOf(device) === "replace") ctx.removalPriced.add(device.id);
       t.addKind(statusOf(device) === "replace" ? "ac.reader.upgrade" : "ac.reader.new", 1, tag, KEYPAD_KIND);
       t.add("ac.type.reader", 1, tag);
     }
     t.add("ac.board.run", data, tag);
+    t.system = null;
     // DSC's keypads and expanders ride Corbus and its sirens the Bell output (HS2128 install guide pp2-3); Verkada's
     // keypads, expanders and strobes ride RS-485 (BP52 install guide pp15-16).
     if (role !== "bp") t.addKind("ac.alarm.bus", bus, tag, busWord(doc, device, role));

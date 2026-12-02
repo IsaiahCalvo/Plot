@@ -4,6 +4,7 @@ import { cableWords } from "../cable-words.ts";
 import { TURNSTILE_LANE_ROW, turnstileBankRows } from "./bom-turnstile.ts";
 import { CONTROL_CODE, POWER_CODE, turnstileBank, turnstileCableType } from "./turnstile-runs.ts";
 import { elevatorDataRuns } from "./elevator-runs.ts";
+import { alarmModuleRuns } from "./alarm-module-runs.ts";
 import { elevatorBoxesOf } from "../panel-layout/elevator-boxes.ts";
 import { withMonitorBoardWords } from "../monitor-board-words.ts";
 import { chainNoun } from "./device-chain.ts";
@@ -663,7 +664,10 @@ function doorHasReader(typical: Typical): boolean {
  */
 function doorKept(typical: Typical | null, named: Typical["parts"][number] | undefined, device: Device): string {
   // An intrusion sensor kept on the new panel (device status ... new --keep device): listed, not bought (KAL-612 fixes 141).
-  if (typical?.kind === "alarm") return keptParts(device).has("device") ? "device" : "";
+  // A Typical that already draws the old sensor as kept (I38: a new D9127U at an existing contact) keeps buying its own
+  // new part: the kept device is that old sensor, listed by others already (blind test set 9 job 03 bug 2: --keep device
+  // on I38 dropped the D9127U to Qty 0).
+  if (typical?.kind === "alarm") return keptParts(device).has("device") && !drawsKeptSensor(typical) ? "device" : "";
   const role = typical?.kind === "door" && named && !doorHasReader(typical) ? doorPartRole(named) : null;
   if (!role || role === "box") return keepsReader(device) ? "reader" : "";
   if (!keepsRow(device, named!)) return "";
@@ -671,6 +675,11 @@ function doorKept(typical: Typical | null, named: Typical["parts"][number] | und
   const kept = (["lock", "contact", "rex"] as const satisfies readonly KeptPart[]).filter((part) => has.has(part) && keptParts(device).has(part));
   const words = kept.map((part) => (part === "rex" ? "REX" : part));
   return words.length <= 1 ? (words[0] ?? role) : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+}
+
+/** An alarm Typical whose own drawing holds the old sensor, kept and by others (I38's "Existing Sensor"). */
+function drawsKeptSensor(typical: Typical): boolean {
+  return (typical.wiring?.parts ?? []).some((part) => part.byOthers === true && /^existing\b/i.test(part.label));
 }
 
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
@@ -1369,7 +1378,8 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   // Zone Schedule and the wall layout list it (KAL-612 fixes 128). A typed line for the same part stands instead.
   const alarmAdded = host.devices.some((device) => device.blockId === "block-bp" || device.blockId === "block-be") || host.typicals.some((typical) => typical.kind === "alarm") ? intrusionPlan(host as never).added : [];
   for (const family of ["dsc", "bosch"] as const) {
-    const mine = alarmAdded.filter((one) => one.family === family);
+    // An added B299 (for POPITs) is bought on its own row below, never as a B208.
+    const mine = alarmAdded.filter((one) => one.family === family && !one.popex);
     const row = family === "dsc" ? { maker: "DSC", part: "HSM2108", description: "8-Zone Expander Module in PC5003C Cabinet" } : { maker: "Bosch", part: "B208", description: "Octo-Input Module on SDI2" };
     if (!mine.length || typedItems.has(row.part)) continue;
     const key = `${row.maker.toLowerCase()}\u0000${row.part.toLowerCase()}`;
@@ -1567,6 +1577,18 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     entry.systems.add("Paging");
     if (like?.feet !== null && like?.feet !== undefined) {
       addPieces(entry, like.feet);
+      entry.measured += 1;
+    }
+    codes.set(run.code, entry);
+  }
+  // The bus run to each alarm module Plot adds in a closet, as the Cable Schedule lists it (alarm-module-runs.ts).
+  for (const run of alarmModuleRuns(host)) {
+    if (isUnboughtCable(cableTypeOf(host, run.code))) continue;
+    const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
+    entry.runs += 1;
+    entry.systems.add("Intrusion");
+    if (run.feet !== null) {
+      addPieces(entry, run.feet);
       entry.measured += 1;
     }
     codes.set(run.code, entry);

@@ -45,6 +45,8 @@ export type TableImportReport = {
   readonly kept: number;
   /** Rows in the file Plot can't match, with why. */
   readonly notImported: readonly { readonly tag: string; readonly why: string }[];
+  /** Headings in the file that name no column of the table: their cells change nothing. */
+  readonly ignored?: readonly string[];
 };
 
 /** `fileCopy`: the file's white cells by row key, the base the next import compares against. */
@@ -153,7 +155,7 @@ export function planTableImport(input: {
   resolutions?: readonly TableClashResolution[];
 }): TableImportPlan {
   const spec = tableSpec(input.id);
-  const data = tableData(input.shown, input.id);
+  let data = tableData(input.shown, input.id);
   if (whiteColumns(data).length === 0) throw new Error(`Plot works out every cell of the ${spec.title}, so there is nothing to import. Change it on the plan.`);
   // A file from before the suite words still reads: its "Device Name" is the Block Name (old-headings.ts).
   const headerAt = input.rows.findIndex((row) => row.some((cell) => sameHeading(cell, spec.matchBy)));
@@ -161,7 +163,20 @@ export function planTableImport(input: {
   const header = input.rows[headerAt]!;
   const fileKey = header.findIndex((cell) => sameHeading(cell, spec.matchBy));
   // File column to table column, by header; a column the file lacks changes nothing.
-  const mapped = header.map((cell) => data.columns.findIndex((column) => sameHeading(column.header, cell)));
+  const mapOn = (table: TableData) => header.map((cell) => table.columns.findIndex((column) => sameHeading(column.header, cell)));
+  let mapped = mapOn(data);
+  // A column a schedule prints only once a row has a value (the Intrusion Zone Schedule's Area and Zone Type) still
+  // reads from a file: the first import of burglary areas read "Import 0 cells" until one point had an Area typed
+  // (blind test set 9 job 03 bug 3).
+  if (header.some((cell, at) => cell.trim() && mapped[at]! < 0)) {
+    const every = tableData({ ...input.shown, everyColumn: true } as PlotDocument, input.id);
+    const wider = mapOn(every);
+    if (wider.filter((at) => at >= 0).length > mapped.filter((at) => at >= 0).length) {
+      data = every;
+      mapped = wider;
+    }
+  }
+  const ignored = header.filter((cell, at) => cell.trim() && mapped[at]! < 0).map((cell) => cell.trim());
   const key = keyIndex(spec, data);
   const plotKeys = occurrenceKeys(data.rows.map((row) => row.cells[key] ?? ""));
   const byKey = new Map(plotKeys.flatMap((tag, index) => (tag ? [[fold(tag), index] as const] : [])));
@@ -231,7 +246,7 @@ export function planTableImport(input: {
     });
   });
   if (clashes.length > 0) throw new TableClashError(clashes);
-  return { edits, report: { changed: [...changed], cells: edits.length, kept, notImported }, fileCopy };
+  return { edits, report: { changed: [...changed], cells: edits.length, kept, notImported, ...(ignored.length ? { ignored } : {}) }, fileCopy };
 }
 
 /** "Changed 2 cells on 2 cables. 1 cell was Plot's own value and stayed. Plot could not match 1 row." */
@@ -243,6 +258,8 @@ export function tableImportSummary(report: TableImportReport, unit: string): str
   const missed = report.notImported.length;
   const names = report.notImported.slice(0, 3).map((row) => row.tag).join(", ");
   if (missed > 0) parts.push(`Plot could not match ${missed} row${missed === 1 ? "" : "s"}: ${names}${missed > 3 ? " and more" : ""}.`);
+  const ignored = report.ignored ?? [];
+  if (ignored.length > 0) parts.push(`This schedule has no ${ignored.length === 1 ? "column" : "columns"} named ${ignored.map((name) => `"${name}"`).join(", ")}, so Plot skipped ${ignored.length === 1 ? "it" : "them"}.`);
   return parts.join(" ");
 }
 

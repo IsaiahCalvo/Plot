@@ -17,7 +17,11 @@ import { actionsForEdits, gridViewOf, type GridColumnKey, type GridEdit } from "
  * to every Device on the door, a Cable Tag to its run.
  */
 export function tableEditActions(document: PlotDocument, id: TableId, edits: readonly TableCellEdit[]): PlotAction[] {
-  const columns = tableData(document, id).columns;
+  // A column the table prints only once a row has a value (an import's first Area) is read on the table with every
+  // column showing, so its cells land (tables/excel.ts planTableImport).
+  const plain = tableData(document, id).columns;
+  const view = edits.some((edit) => !plain.some((column) => column.key === edit.column)) ? ({ ...document, everyColumn: true } as PlotDocument) : document;
+  const columns = view === document ? plain : tableData(view, id).columns;
   const grid: GridEdit[] = edits.flatMap((edit) => {
     const at = columns.findIndex((column) => column.key === edit.column);
     if (at < 0) return [];
@@ -25,7 +29,7 @@ export function tableEditActions(document: PlotDocument, id: TableId, edits: rea
     const key = (isReadOnlyScheduleKind(id) ? `set-${at + 1}` : edit.column) as GridColumnKey;
     return [{ deviceId: edit.row, key, value: edit.value }];
   });
-  return actionsForEdits(gridViewOf(document, id), grid);
+  return actionsForEdits(gridViewOf(view, id), grid);
 }
 
 /** A picked file's rows as text: a workbook's first tab, or CSV and TSV. */

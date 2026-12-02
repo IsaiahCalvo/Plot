@@ -86,8 +86,12 @@ D1640 size: **not published**; Plot draws 2.5 x 3.5 x 2.5 in. D126 size: Plot dr
 - Single-point module (I38): Bosch D9127U POPIT. 0.8 mA. Screw terminals for the data loop and the sensor loop, 33 kΩ
   at the far end of the sensor loop (under 100 Ω of wire). 3.2 x 1.5 x 0.9 in, fits a standard outlet box.
   https://cdn.commerce.boschsecurity.com/public/documents/D9127_POPIT_Modules_Data_sheet_enUS_2538276107.pdf
-- POPEX module: Bosch B299 on SDI2 (R Y G B), 35 mA plus its POPITs, six on a B9512G. Address 0 is points 9 to 99,
-  then 100 more points for each module. Plot numbers the POPIT points that way and buys the B299s.
+- POPEX module: Bosch B299 on SDI2 (R Y G B), 35 mA plus its POPITs, six on a B9512G, one on a B8512G. Address 0 is
+  points 9 to 99, then 100 more points for each module (guide 2.1). Up to 100 POPITs. A B208 at address N holds points
+  N x 10 + 1 to 8 (B9512G manual, p258), so POPIT numbers skip those. All data loops on one B299 combined: 1,800 ft at
+  22 AWG, 2,890 ft at 20, 4,600 ft at 18, 7,320 ft at 16, 11,650 ft at 14 (guide 3.4). SDI2 to the B299: 200 ft at
+  22 AWG, 500 ft at 18. Plot hangs a B299 in each closet POPIT loops run to, splits a closet's loops over more B299s past
+  the limit, and buys the B299s.
   https://cdn.commerce.boschsecurity.com/public/documents/B299_InGuide_Installation_Manual_enUS_18582742155.pdf
 - Cellular: Bosch B444 plug-in LTE communicator (Verizon), straight into the B9512G. 40 mA standby, 150 mA in alarm.
   Magnetic antenna on an 8.2 ft lead. I26 now carries it, and the panel's Ethernet port gets a CAT6 run (A1).

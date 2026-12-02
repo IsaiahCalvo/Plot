@@ -1,6 +1,6 @@
 import type { Device } from "../device.ts";
 import { finding, typicalOfDevice, type SystemFinding, type SystemHost } from "./host.ts";
-import { intrusionPlan, isWiredHead, isWirelessRole, popexCount, type IntrusionPlan } from "./intrusion-points.ts";
+import { intrusionPlan, isWiredHead, isWirelessRole, type IntrusionPlan } from "./intrusion-points.ts";
 import { AUX_SUPPLY } from "../typical-gen/presets/alarm-f141-parts.ts";
 
 /**
@@ -56,7 +56,8 @@ export function alarmPower(host: Host, plan: IntrusionPlan = intrusionPlan(host)
     let supplies = 0;
     while (drawMa + supplies * supply.draw > capacityMa + supplies * supply.ma) supplies += 1;
     const limit = SUPPLIES_PER_PANEL[family];
-    const popex = family === "bosch" ? popexCount(mine.filter((p) => p.role === "sp").length) : 0;
+    // Every B299 its POPITs need, beside the panel or added in another closet (intrusion-points.ts).
+    const popex = family === "bosch" ? (plan.popexes ?? []).filter((one) => one.panel === head.device.name).length : 0;
     return [{ panel: head.device, family, capacityMa, drawMa, supplies: Math.min(supplies, limit), short: supplies > limit, popex }];
   });
 }

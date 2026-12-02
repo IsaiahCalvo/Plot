@@ -2,6 +2,7 @@ import { rawRunAllowanceFt } from "../cable-allowances.ts";
 import { withMonitorBoardWords } from "../monitor-board-words.ts";
 import { cableWords } from "../cable-words.ts";
 import { elevatorCabOf, elevatorDataRuns, floorRelayText, floorSelectWhere } from "./elevator-runs.ts";
+import { alarmModuleRuns } from "./alarm-module-runs.ts";
 import { TURNSTILE_HEADING, turnstileBankCableRows } from "./turnstile-runs.ts";
 import { routeInchesBetween, routeTakesBus } from "../panel-layout/bus-route.ts";
 import { rs485Links, rs485OnRiser, rs485Words, subpanelController } from "../riser/riser-rs485.ts";
@@ -1239,6 +1240,8 @@ function lockedOf(tag: boolean, location: boolean): { locked?: string[] } {
 }
 
 export const BACKBONE_HEADING = "Backbones";
+/** The Cable Schedule group of the bus runs to the alarm modules Plot adds. */
+export const ALARM_MODULE_HEADING = "Alarm Modules";
 export const PREAMP_HEADING = "Closet Gear";
 
 /** The Cable Schedule group of each elevator controller's own network cable. */
@@ -1443,6 +1446,13 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
   }
   const backbones = backboneRows(host);
   if (backbones.length) groups.push({ heading: BACKBONE_HEADING, rows: backbones });
+  // The bus run of each alarm module Plot adds in a closet (alarm-module-runs.ts).
+  const modules = alarmModuleRuns(host).map((run): SetRow => ({
+    deviceIds: [],
+    cells: [run.tag, run.code, cableTypeText(host, run.code), run.device.name, run.location, run.closet, run.to, "", run.pathway, run.feet === null ? "" : `${run.feet} ft`, run.typical, ""],
+    locked: ["tag", "location", "length"],
+  }));
+  if (modules.length) groups.push({ heading: ALARM_MODULE_HEADING, rows: modules });
   const preamps = preampRows(host);
   if (preamps.length) groups.push({ heading: PREAMP_HEADING, rows: preamps });
   // Each AMAG elevator controller's own network cable (elevator-runs.ts).

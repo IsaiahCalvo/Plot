@@ -6,6 +6,7 @@ import { asksForVolumeControl, VOLUME_CONTROL_ADD } from "./volume-control-block
 import { asksForClockBridge, CLOCK_BRIDGE_ADD } from "./clock-bridge-block.ts";
 import { CAMERA_POLE_ADD, POLE_PLACE_WORDS } from "../document/set-schedules/bom-poles.ts";
 import { typicalCode } from "../document/typicals.ts";
+import { INTRUSION_ROLE_WORDS, libraryAlarmFamily, libraryAlarmRole, type IntrusionRole } from "../document/systems/intrusion-points.ts";
 import { jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf } from "../document/typical-numbers.ts";
 import { FIGURE_WORDS } from "../sheet/block-search.ts";
 import { arg, ArgsError, flag, need } from "./args.ts";
@@ -28,14 +29,25 @@ import type { Step } from "./session.ts";
  */
 
 /** Library Typicals whose title or key words hold every one of the words: a model number finds its Typical. */
-export function libraryMatches(typicals: readonly Typical[], words: readonly string[]): { code: string; title: string; model: string; figure: string; category: string; prefix: string }[] {
+export function libraryMatches(typicals: readonly Typical[], words: readonly string[], alarm: "bosch" | "dsc" | null = null): { code: string; title: string; model: string; figure: string; category: string; prefix: string }[] {
   if (words.length === 0) return [];
   // Several words read as a phrase: a Typical whose heading holds them in order comes first ("door release" finds A57's
   // desk button before the doors whose key rows say "release"; KAL-612 fixes 142).
   const phrase = words.length > 1 ? words.join(" ") : "";
-  const ranked = phrase ? [...typicals].sort((a, b) => Number(!headingHas(a, phrase)) - Number(!headingHas(b, phrase))) : typicals;
+  // On a job whose alarm is Bosch or DSC, that panel line's alarm Typicals come first, then other alarm Typicals, then the
+  // rest: `block find glass` on a Bosch job listed M6 (a Honeywell VISTA kit) before I34, the glass break on a Bosch point
+  // (blind test set 9 jobs 02 and 03).
+  const alarmRank = (t: Typical): number => {
+    if (!alarm) return 0;
+    const family = libraryAlarmFamily(typicalCode(t));
+    return t.kind === "alarm" && family === alarm ? 0 : t.kind === "alarm" ? 1 : 2;
+  };
+  const ranked = [...typicals].sort((a, b) => alarmRank(a) - alarmRank(b) || (phrase ? Number(!headingHas(a, phrase)) - Number(!headingHas(b, phrase)) : 0));
   return ranked.flatMap((t) => {
-    const text = [t.title, t.subtitle ?? "", ...t.parts.map((row) => `${row.maker} ${row.partNumber} ${row.description}`)].join(" ").toLowerCase();
+    // An alarm Typical is found by what it is too: I36 is the Bosch monitor point, though its heading says "Relay"
+    // (blind test set 9 job 03: `block find "monitor point"` listed only E1 and E2).
+    const role = t.kind === "alarm" ? libraryAlarmRole(typicalCode(t)) : undefined;
+    const text = [t.title, t.subtitle ?? "", role ? INTRUSION_ROLE_WORDS[role] : "", ...t.parts.map((row) => `${row.maker} ${row.partNumber} ${row.description}`)].join(" ").toLowerCase();
     if (!words.every((w) => text.includes(w))) return [];
     const camera = t.kind === "camera";
     const first = t.parts.find((row) => row.partNumber.trim());
@@ -46,8 +58,23 @@ export function libraryMatches(typicals: readonly Typical[], words: readonly str
     // A desk release or lockdown button (A57, A58) stands as a button.
     const button = isButtonPoint({ wiring: t.wiring ?? undefined } as never);
     if (t.kind === "door") return [{ code: typicalCode(t), title: t.subtitle || t.title, model, figure: isTamperTypical(t) ? "contact" : button ? "button" : "cardReader", category: button ? "Buttons" : "Doors", prefix: /^[A-Z]+(?=-)/.exec(t.cableLabelRule.trim())?.[0] ?? "CR" }];
+    // An alarm Typical's Block is an Intrusion Block on the alarm figure of what it is, tagged by its cable rule (GB-xx-yy).
+    if (role) return [{ code: typicalCode(t), title: t.subtitle || t.title, model, figure: ALARM_FIGURE[role], category: "Intrusion", prefix: /^[A-Z]+(?=-)/.exec(t.cableLabelRule.trim())?.[0] ?? "EQ" }];
     return [{ code: typicalCode(t), title: t.subtitle || t.title, model, figure: camera ? "camera" : "equipment", category: camera ? "Cameras" : "Other", prefix: camera ? "C" : "EQ" }];
   }).slice(0, 5);
+}
+
+/** The plan figure a Block for each alarm role draws. */
+const ALARM_FIGURE: Readonly<Record<IntrusionRole, string>> = {
+  bp: "alarmPanel", be: "alarmPanel", om: "alarmPanel", kp: "keypad", ss: "siren", ms: "alarmMotion", wms: "alarmMotion", gb: "alarmMotion",
+  dpc: "alarmContact", wds: "alarmContact", mp: "alarmContact", sp: "alarmContact", pb: "button", db: "button", ks: "button", wh: "hub",
+};
+
+/** The job's alarm panel line, by the library alarm Typicals it holds (after `job alarm bosch|dsc`), else null. */
+export function jobAlarmFamily(doc: PlotDocument): "bosch" | "dsc" | null {
+  const codes = doc.typicals.map((t) => /^lib-alarm-(i\d+)$/.exec(t.library?.id ?? "")?.[1]?.toUpperCase() ?? "");
+  if (codes.includes("I26")) return "bosch";
+  return codes.includes("I18") ? "dsc" : null;
 }
 
 const headingHas = (t: Typical, phrase: string): boolean => `${t.title} ${t.subtitle ?? ""}`.toLowerCase().includes(phrase);
@@ -100,7 +127,7 @@ export const BLOCK_COMMANDS: Command[] = [
         const olderModels = [...new Set(found.map((b) => endOfSale(b.block)).filter((row) => row !== null))].map(endOfSaleText);
         // A camera Block whose model the library hangs other ways too (the PNM-7000VD's R4 on the ceiling, P21 on a pendant):
         // name those Typicals, so a Device takes the one its mount needs (blind test set 6 job 04, fixes 95).
-        const others = poleHint || found.length !== 1 ? [] : libraryMatches(shownLibrary(ctx.root).typicals, words).filter((one) => one.model && one.model.toLowerCase() === found[0]!.block.toLowerCase() && one.code !== found[0]!.defaultTypical);
+        const others = poleHint || found.length !== 1 ? [] : libraryMatches(shownLibrary(ctx.root).typicals, words, jobAlarmFamily(doc)).filter((one) => one.model && one.model.toLowerCase() === found[0]!.block.toLowerCase() && one.code !== found[0]!.defaultTypical);
         const otherHint = others.length ? `The ${found[0]!.block} Block takes ${found[0]!.defaultTypical ?? "its own Typical"}. The library also has ${others.map((one) => `${one.code} (${one.title.replace(/^.*?–\s*/, "")})`).join(", ")}: place it with device add --block "${found[0]!.block}" --typical ${others[0]!.code}.` : undefined;
         // The LENS lockdown stations (LDS, LDB) are the only lockdown Blocks a job ships: name the access panel's button too
         // (A58; blind test set 9 job 02, a lockdown button wired to the access control panel).
@@ -113,7 +140,7 @@ export const BLOCK_COMMANDS: Command[] = [
         if (asksForClockBridge(words)) return { found, hint: `No clock Bluetooth bridge Block yet. device add --block CBH makes it on Typical Z12 (Primex Sync Bluetooth Bridge, PoE) in the same step, or make it first with ${CLOCK_BRIDGE_ADD}. Put one on each floor of each building.` };
         // A camera the library has a Typical for but no Block (the i-PRO U2140LA, blind test 2 job 04): name the Typical
         // and the one command that makes its Block, so the model is not swapped for the nearest one.
-        const library = libraryMatches(shownLibrary(ctx.root).typicals, words);
+        const library = libraryMatches(shownLibrary(ctx.root).typicals, words, jobAlarmFamily(doc));
         if (library.length) {
           // A library camera named by its exact model wins ("P3245-LV" is the N50, not the P3245-LVE's N52).
           const asked = words.join(" ");

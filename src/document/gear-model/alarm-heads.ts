@@ -7,6 +7,7 @@ import type { HeadEndBox } from "./head-ends.ts";
 import { expanderInCloset, intrusionPlan, isBoschAlarm, isDscAlarm, isDscOutputModule } from "../systems/intrusion-points.ts";
 import { typicalOfDevice } from "../systems/host.ts";
 import { B208, B9512G } from "../typical-gen/presets/bosch-alarm-parts.ts";
+import { B299_REMOTE } from "../typical-gen/presets/alarm-f141-parts.ts";
 import { HS2128, HSM2108, HSM2204 } from "../typical-gen/presets/dsc-alarm-parts.ts";
 
 /**
@@ -62,6 +63,13 @@ export const BOSCH_EXPANDER: Equipment = {
   size: size(B208.size), power: "From the alarm panel",
 };
 
+/** The Bosch B299 POPEX module Plot adds in a closet for the POPITs whose loops run there (I38's B299, 4 x 3 x 1 in). */
+export const BOSCH_POPEX: Equipment = {
+  id: "B299", kind: "alarmPanel", label: "B299", maker: "Bosch",
+  description: "POPEX Module for Single-Point Modules, on SDI2", partNumber: "B299",
+  size: size(B299_REMOTE.size), power: "From the alarm panel",
+};
+
 /**
  * An expander as its Model or its Typical names it: a BE whose Typical was swapped to a Bosch B208 (swap-part) or whose
  * Model says one is that part, never the Verkada BE32 (blind test set 8 job 02 bug B4: the gear list kept the BE32).
@@ -106,7 +114,7 @@ export function alarmHeads(h: WallFieldHost, closet: Closet): HeadEndBox[] {
     ...of("be").filter((d) => expanderInCloset(d, closet)).map((d) => ({ equipment: expanderEquipment(h, d), tag: d.name, deviceId: d.id, lands: [] })),
     // Expanders Plot adds as a DSC or Bosch panel's zones fill hang in the closet their first zone's cable runs to.
     ...(here.some((d) => systemHead(host(h), d) === "bp" || systemHead(host(h), d) === "be") || h.devices.some((d) => systemHead(host(h), d) === "bp")
-      ? intrusionPlan(h as never).added.filter((one) => (one.closet ?? IMPLICIT_CLOSET_KEY) === closet.key).map((one) => ({ equipment: one.family === "bosch" ? BOSCH_EXPANDER : DSC_EXPANDER, tag: one.device.name, lands: [] }))
+      ? intrusionPlan(h as never).added.filter((one) => (one.closet ?? IMPLICIT_CLOSET_KEY) === closet.key).map((one) => ({ equipment: one.popex ? BOSCH_POPEX : one.family === "bosch" ? BOSCH_EXPANDER : DSC_EXPANDER, tag: one.device.name, lands: [] }))
       : []),
   ];
 }

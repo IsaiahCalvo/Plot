@@ -1,5 +1,5 @@
 import { deviceField, type Device } from "../device.ts";
-import { ZONE_ROLES, BOSCH_ROLE_WORDS, DSC_ROLE_WORDS, intrusionPoints, INTRUSION_ROLE_WORDS, isWiredHead, isWirelessRole, type IntrusionPoint } from "../systems/intrusion-points.ts";
+import { isPopexModule, ZONE_ROLES, BOSCH_ROLE_WORDS, DSC_ROLE_WORDS, intrusionPoints, INTRUSION_ROLE_WORDS, isWiredHead, isWirelessRole, type IntrusionPoint } from "../systems/intrusion-points.ts";
 import { bubbleCableText, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 import { deviceTypical } from "../links/resolve.ts";
 import { leadPart } from "./bom.ts";
@@ -30,6 +30,9 @@ const COLUMNS: readonly SetColumn[] = [
   // Each row names its plan Sheet, last, as on the Cable Schedule (beat Schneider, VA 28 05 00 1.6.F; look pass six, Nov 10).
   { key: "sheet", header: "Page", weight: 0.5, align: "center" },
 ];
+
+/** A B299 Plot adds in a closet for the POPITs whose loops run there. */
+const POPEX_WORDS = "POPEX Module (Bosch B299)";
 
 /** The Device Tag column: the Block's tag prefix, "DPC", "MS". */
 const TAG: Readonly<Record<IntrusionPoint["role"], string>> = { bp: "BP", be: "BE", kp: "KP", ms: "MS", ss: "SS", dpc: "DPC", wh: "WH", db: "DB", wds: "WDS", wms: "MS", om: "BE", pb: "PB", gb: "GB", mp: "MP", ks: "KS", sp: "SP" };
@@ -96,7 +99,7 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
       // The part, never the Device's own words: a panic button typed "Panic button under the front desk" printed that
       // where every other row names its part (blind test set 8 job 03 bug 4). The words stay on the Device.
       // A sensor kept on the new panel says so, so the installer tests and rewires it instead of hanging a new one.
-      `${familyOf(p) ? partWords(host, p, (familyOf(p) === "bosch" ? BOSCH_ROLE_WORDS[p.role] : DSC_ROLE_WORDS[p.role]) || INTRUSION_ROLE_WORDS[p.role]) : INTRUSION_ROLE_WORDS[p.role]}${keptParts(p.device).has("device") ? ", existing, kept" : ""}`,
+      `${p.role === "be" && isPopexModule(p.device) ? POPEX_WORDS : familyOf(p) ? partWords(host, p, (familyOf(p) === "bosch" ? BOSCH_ROLE_WORDS[p.role] : DSC_ROLE_WORDS[p.role]) || INTRUSION_ROLE_WORDS[p.role]) : INTRUSION_ROLE_WORDS[p.role]}${keptParts(p.device).has("device") ? ", existing, kept" : ""}`,
       locationOf(p.device, host),
       deviceField(p.device, "alarmArea"),
       deviceField(p.device, "alarmDelay"),
@@ -137,7 +140,9 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
     { heading: headRows.some(networked) ? "Alarm Panels and Network Blocks" : "Alarm Panels", rows: headRows.map(row) },
   ].filter((g) => g.rows.length > 0);
   // The Area and Zone Type columns print once a Device has one typed; a job that types none keeps its page as it was.
-  const off = new Set([["area", "alarmArea"], ["delay", "alarmDelay"]].filter(([, field]) => !points.some((p) => deviceField(p.device, field as "alarmArea").trim())).map(([key]) => COLUMNS.findIndex((column) => column.key === key)));
+  // An import reads them all (`everyColumn`, tables/excel.ts), so the first file of areas still lands.
+  const every = (host as { everyColumn?: boolean }).everyColumn === true;
+  const off = new Set([["area", "alarmArea"], ["delay", "alarmDelay"]].filter(([, field]) => !every && !points.some((p) => deviceField(p.device, field as "alarmArea").trim())).map(([key]) => COLUMNS.findIndex((column) => column.key === key)));
   if (off.size === 0) return { title: "Intrusion Zone Schedule", columns: COLUMNS, groups };
   return { title: "Intrusion Zone Schedule", columns: COLUMNS.filter((_, i) => !off.has(i)), groups: groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, cells: r.cells.filter((_, i) => !off.has(i)) })) })) };
 }

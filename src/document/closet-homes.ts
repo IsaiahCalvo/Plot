@@ -122,6 +122,9 @@ export function deviceHome(host: HomeHost, device: Device): DeviceHomeInfo | nul
   const own = homeOf(plan.homes, device.id);
   const overridden = own ? plan.closets.find((closet) => closet.id === own.closetId) : undefined;
   if (overridden) return { closet: overridden, reason: "override" };
+  // A module Plot adds in a closet (an alarm expander's stand-in, "virtual:BE-2-07") hangs in the closet it carries.
+  const carried = !own && device.id.startsWith("virtual:") && device.homeClosetId ? plan.closets.find((closet) => closet.id === device.homeClosetId) : undefined;
+  if (carried) return { closet: carried, reason: "override" };
   const home = placedFloorHome(host, plan, device);
   return landedHome(host, plan, device, home) ?? reachHome(host, plan, device, home) ?? home;
 }
