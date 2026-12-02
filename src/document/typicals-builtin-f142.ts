@@ -42,12 +42,11 @@ function door(family: "A" | "D", number: number, subtitle: string, rows: Row[], 
   };
 }
 
-const BOX = others("Single Gang Box");
+// The single gang box behind each button is drawn on the detail (by others) and needs no parts row, as LNL-CK's box.
 
 /** A57: a door release button at a desk, on a panel input (Baxter E501). */
 export const BUILTIN_A57 = door("A", 57, "Door Release Button at a Desk, on an Access Control Panel Input", [
   row("Door Release Pushbutton, momentary, normally open contact, labeled for its door, single gang"),
-  BOX,
 ], DESK_RELEASE_A57, cables("E1"), "REL-xx-yy", {
   ingress: "Staff press the button: the panel unlocks the door it is set for, for a few seconds, and logs it.",
   egress: "No lock at the button. The door keeps its own Typical.",
@@ -57,7 +56,6 @@ export const BUILTIN_A57 = door("A", 57, "Door Release Button at a Desk, on an A
 /** A58: a lockdown button on a panel input (Baxter E501). */
 export const BUILTIN_A58 = door("A", 58, "Lockdown Button on an Access Control Panel Input, Locks the Lockdown Group", [
   row("Lockdown Pushbutton, mushroom, normally open contact, under a hinged cover (STI Stopper or equal), labeled LOCKDOWN"),
-  BOX,
 ], LOCKDOWN_A58, cables("E1"), "LKD-xx-yy", {
   ingress: "Lift the cover and press: the panel locks every door in the lockdown group. Readers stay on for the groups the owner picks.",
   egress: "No lock at the button. Each door keeps free egress by its own hardware.",

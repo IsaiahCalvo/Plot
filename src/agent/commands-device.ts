@@ -1040,7 +1040,7 @@ export const DEVICE_COMMANDS: Command[] = [
             return !!device && isGatewaySpec(deviceTypical(doc as never, device)?.wiring) && !device.relocatedFrom;
           });
         }
-        if (from !== undefined && status !== "relocate" && status !== "replace" && status !== "existing") throw new Error("--from says where a relocated Device came from, where a replaced one's old unit hangs, or where an existing one that moves here stood. Use it with relocate, replace or existing.");
+        if (from !== undefined && status !== "relocate" && status !== "replace" && status !== "existing") throw new Error("--from says where a relocated Device came from, or where a replaced one's old unit hangs. Use it with relocate or replace, or with existing for an existing Device that moves here.");
         const keep = flag(args, "keep");
         const keptText = keep === undefined ? undefined : keptValue(keep.replace(/\bcables?\b|\bwiring\b/gi, "").replace(/^[\s,]+|[\s,]+$/g, "") || "none");
         const keepCable = keep !== undefined && (/\b(cables?|wiring)\b/i.test(keep) || /^\s*all\s*$/i.test(keep));
