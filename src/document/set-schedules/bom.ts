@@ -110,8 +110,9 @@ export const BOM_ITEM_ROW = "bom-item:";
  * His loose items (bom-items.ts), as typed: what no Device or Typical stands
  * for. The heading is EDC's word for a line the calculator adds by hand.
  */
-function otherGroup(host: SetScheduleHost, options = false): SetGroup {
-  const items = ((host as { readonly bomItems?: readonly BomItem[] }).bomItems ?? []).filter((item) => Boolean(item.option) === options);
+function otherGroup(host: SetScheduleHost, options = false, alternate: number | null = null): SetGroup {
+  // A loose item priced in an add alternate prints after that alternate's Devices, not in the base bid's Other Items.
+  const items = looseItems(host).filter((item) => Boolean(item.option) === options && (options || (item.alternate ?? null) === alternate));
   const rows = items.map((item): SetRow => ({
     deviceIds: [],
     target: `${BOM_ITEM_ROW}${item.id}`,
@@ -119,6 +120,8 @@ function otherGroup(host: SetScheduleHost, options = false): SetGroup {
   }));
   return { heading: options ? OPTIONS : OTHER_ITEMS, rows };
 }
+
+const looseItems = (host: SetScheduleHost): readonly BomItem[] => (host as { readonly bomItems?: readonly BomItem[] }).bomItems ?? [];
 
 /** An option line's description ends "(Option)", once (Manasquan DPW, job 77 gap 2). */
 function optionWords(description: string): string {
@@ -2097,11 +2100,46 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     }
     add(record.name || (words[record.kind] ?? "Equipment"), { maker: record.maker ?? "", model: record.model ?? "", description: `${words[record.kind] ?? "Equipment"}${ports}${othersOf(record) ? " (by others)" : ""}` }, closet ? `${record.name} in ${closet}` : record.name, undefined, record.kind === "amplifier" ? "Paging" : record.kind === "switch" || record.kind === "patchPanel" ? "Network" : "");
   }
+  mergeOwnerSwitches(items);
   const rows = [...items.values()].map((entry): SetRow => ({
     deviceIds: [...entry.ids],
     cells: [entry.item, systemsText(entry.systems), entry.description, tbd(entry.maker, NOT_OURS.test(entry.description)), tbd(entry.part, NOT_OURS.test(entry.description)), String(entry.qty), whereWords(entry.where)],
   }));
   return { heading: "Head End", rows: bySystem(rows, 1) };
+}
+
+/** "Network Switch, the owner's existing PoE switch (by others)" and its PoE+ check: ". Each WV-S8544L needs ...". */
+const OWNER_SWITCH = /^(Network Switch, the owner's (?:existing )?PoE switch \(by others\))(?:\. Each (.+?) needs a PoE\+ port \(802\.3at\): field verify, else add an i-PRO WJ-PU201P)?$/;
+
+/**
+ * The owner's switches, one line for the job: a closet with no PoE+ camera printed its own row under its tag beside the
+ * line for the others ("SW-TR1 Warehouse Purchasing" beside "Network Switch", 9; blind test set 9 job 04 rounds 2 and 3),
+ * since the PoE+ check made the words differ. The merged line keeps every camera the check names.
+ */
+type HeadEndEntry = { item: string; description: string; maker: string; part: string; qty: number; where: Set<string>; ids: Set<string>; systems: Set<BomSystem> };
+function mergeOwnerSwitches(items: Map<string, HeadEndEntry>): void {
+  const groups = new Map<string, { keys: string[]; models: string[] }>();
+  for (const [key, entry] of items) {
+    const hit = !entry.maker && !entry.part ? OWNER_SWITCH.exec(entry.description) : null;
+    if (!hit) continue;
+    const group = groups.get(hit[1]!) ?? { keys: [], models: [] };
+    group.keys.push(key);
+    for (const model of hit[2]?.split(" and ") ?? []) if (!group.models.includes(model)) group.models.push(model);
+    groups.set(hit[1]!, group);
+  }
+  for (const [base, group] of groups) {
+    if (group.keys.length < 2) continue;
+    const [first, ...rest] = group.keys.map((key) => items.get(key)!);
+    for (const entry of rest) {
+      first!.qty += entry.qty;
+      for (const where of entry.where) first!.where.add(where);
+      for (const id of entry.ids) first!.ids.add(id);
+      for (const system of entry.systems) first!.systems.add(system);
+    }
+    for (const key of group.keys.slice(1)) items.delete(key);
+    first!.item = "Network Switch";
+    first!.description = `${base}${group.models.length ? `. Each ${group.models.join(" and ")} needs a PoE+ port (802.3at): field verify, else add an i-PRO WJ-PU201P` : ""}`;
+  }
 }
 
 /**
@@ -2235,7 +2273,7 @@ function panelsBoughtAsBoards(host: SetScheduleHost): Map<string, string> {
  * the Total count only the base bid. The head end and pathways stay in the base bid.
  */
 function alternateGroups(host: SetScheduleHost, devices: readonly Device[], riding: ReadonlySet<string>): SetGroup[] {
-  return alternatesIn(devices).flatMap((n) => {
+  return alternatesIn([...devices, ...looseItems(host)]).flatMap((n) => {
     const mine = devices.filter((device) => alternateOf(device) === n);
     const bought = mine.filter((device) => statusOf(device) !== "relocate");
     const words = alternateWords(n);
@@ -2244,6 +2282,7 @@ function alternateGroups(host: SetScheduleHost, devices: readonly Device[], ridi
       { ...partGroup(host, mine), heading: `${words} Parts` },
       { ...licenseGroup(host, bought), heading: `${words} Licenses` },
       { ...cableGroup(host, mine, true), heading: `${words} Cable` },
+      { ...otherGroup(host, false, n), heading: `${words} ${OTHER_ITEMS}` },
     ];
   });
 }
@@ -2263,7 +2302,7 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
   const models = [...new Set(underHeadEnd.map((device) => boards.get(device.id)!))];
   const headEndWords = underHeadEnd.length ? `Head End buys the ${underHeadEnd.length === 1 ? "" : `${underHeadEnd.length} `}${models.length === 1 ? models[0]! : "Verkada"} ${underHeadEnd.length === 1 ? "controller" : "controllers"}.` : "";
   const totalWords = [leftOutWords(host, riding), headEndWords].filter(Boolean).map((words) => (/[.]$/.test(words) ? words : `${words}.`)).join(" ");
-  const plotGroups = [deviceGroup(host, own.filter((device) => !poles.includes(device) && !boards.has(device.id))), poleGroup(poles), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, [...moved, ...host.devices.filter((device) => statusOf(device) === "existing" && !!device.relocatedFrom)]), headEndGroup(host), cableGroup(host, devices), pathwayGroup(host), ...alternateGroups(host, work, riding), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
+  const plotGroups = [deviceGroup(host, own.filter((device) => !poles.includes(device) && !boards.has(device.id))), poleGroup(poles), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, [...moved, ...host.devices.filter((device) => statusOf(device) === "existing" && !!device.relocatedFrom)]), headEndGroup(host), cableGroup(host, devices), pathwayGroup(host), ...alternateGroups(host, work, riding), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => (row.target?.startsWith(BOM_ITEM_ROW) ? row : { ...row, locked: COUNTED })) }));
   const groups = [...plotGroups, otherGroup(host), otherGroup(host, true)].filter((group) => group.rows.length > 0);
   return {
     title: "Block Count and Bill of Materials",

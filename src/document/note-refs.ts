@@ -1,4 +1,5 @@
 import { typicalSheetOf } from "./detail-sheets.ts";
+import { BID_NOTE, bidNoteWords } from "./alternate-note.ts";
 import { tiesIntoExistingPaging } from "./systems/paging-tie-in.ts";
 import type { Device } from "./device.ts";
 import { frontSheetOf } from "./front-sheets.ts";
@@ -304,6 +305,11 @@ export function resolveRef(host: NoteRefHost, kind: "sheet" | "sheets", what: st
 export function resolveNoteText(host: NoteRefHost, text: string, from?: NoteFrom): { text: string; bad: string[]; drafts: { token: string; sheet: string }[] } {
   // Plot's own general note 3 on a job with no riser page pointed at "the riser", a page the set never has
   // (hub, Rutgers Prep gap 11: reworded by hand on all three plans). It names the Cable Schedule instead.
+  // The bid note prints the plan's own alternate words (alternate-note.ts).
+  if (text.trim() === BID_NOTE) {
+    const sheetId = (from as { readonly id?: string } | undefined)?.id;
+    return { text: (sheetId ? bidNoteWords(host.devices ?? [], sheetId) : null) ?? BID_NOTE, bad: [], drafts: [] };
+  }
   const reuse = text.trim() === HOME_RUN_NOTE ? planReuse(host, from) : null;
   if (reuse === "all") return { text: REUSED_NOTE, bad: [], drafts: [] };
   if (text.trim() === HOME_RUN_NOTE && noClosetRuns(host, from)) return { text: NO_HOME_RUN_NOTE, bad: [], drafts: [] };
@@ -349,7 +355,7 @@ export function noteText(host: NoteRefHost, text: string, from?: NoteFrom): stri
 
 /** True when a note's printed words can differ from its typed ones: it holds a reference, or it is general note 1. */
 export function printsOtherwise(text: string): boolean {
-  return hasNoteRefs(text) || text.trim() === HOME_RUN_NOTE;
+  return hasNoteRefs(text) || text.trim() === HOME_RUN_NOTE || text.trim() === BID_NOTE;
 }
 
 /** `yours`: the token names a page he draws by its number ({sheet:B04}), which a reference cannot follow. */

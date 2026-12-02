@@ -2552,3 +2552,17 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | --- | --- | --- |
 | Key switch with a tubular key or the owner's cylinder | Baxter names no model. A59's row asks for a mortise cylinder keyed to the owner's system; the KP1A takes Securitron's tubular key | A60 buys the KP1A; a job that wants the owner's cylinder types another model on the row |
 | Video labor of 20 h for one camera on the owner's recorder (Baxter round 2, not changed) | 2 h mount, 2 h run, 8 h `ipro.cabling.min` (i-PRO 3.4 Labor Calculator C24 = IF(G22 < E24, E24, G22), E24 = $1,400 under 5 cameras: the calculator's own small-job floor) and 8 h `ipro.vms.add` (one 8 h for each 32 cameras, though fixes 134 wrote it as "a quarter hour a camera"). A quarter hour a camera gives 0.25 h for one camera; merged tests pin 8 h for 3 cameras (kal612-fixes-134-labor "adds the cameras to the existing VMS", kal612-fixes-144-labor item 6) and the full $1,400 for one i-PRO camera (kal612-fixes-38 item 4) | Unchanged until the owner says: `ipro.vms.add` at 0.25 h a camera would make Baxter 12.45 h |
+
+## KAL-612 fixes 153 (blind test set 9 round 3, item 153)
+
+| Rule | Evidence | Plot's rule |
+| --- | --- | --- |
+| Marking an add alternate on a plan | RSA Anchorage (set 9 job 04) SN-E201 general note A: "Base bid: no work required. Additive alternate #1: provide all work as shown on this sheet." The symbols carry no mark. No other bid set in sets 1 to 9 marks an alternate on a plan (set 2 job 08's "alternate" is a product alternate, not a bid) | A plan that holds an alternate's Devices gets one bid note; where base bid and alternate share the plan, the note names the alternate's tags. The Cable Schedule takes the Device schedules' Bid column |
+| Owner's switches on the BOM | Anchorage round 2 and 3 BOMs: a closet with no PoE+ camera printed its own "SW-TR1 Warehouse Purchasing" row beside "Network Switch (9)" | One "Network Switch" line for the owner's switches of a kind (existing or new); its PoE+ check names every camera that needs it |
+| A far radio on the riser | Anchorage round 3: each gate radio drew as "To Cameras ... over Wireless Link PTP-1-04 to PTP-1-02" and again as "To Point-to-point radio PTP-1-04; Wireless Link" | A far radio that cameras ride draws once, on their branch; a far radio with nothing on it keeps its own branch (hub job 151) |
+
+### Owner's calls (fixes 153)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The lift rental on an add alternate | EDC's Copper Calculator rents the lift by the job's count of drops that need one (C22:D22: a day to 10, a week to 50). The tester: "the alternate should get the day, or nothing past the base bid's week". An alternate the owner may buy alone needs its own lift; one bought with the base bid shares the base bid's | Each bid by its own count: the base bid's cameras up high set its tier, the alternate's its own (Anchorage: base 10, a day; alternate 2, a day) |

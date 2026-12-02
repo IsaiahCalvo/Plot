@@ -37,6 +37,8 @@ export function gearOfCloset(document: PlotDocument, ref: string): ClosetGear {
   throw new AgentError(`${ref} has no wall layout yet. Plot draws one once an ACP, a switch or a Device homes there.`);
 }
 
+const gearByKey = (document: PlotDocument, key: string): ClosetGear | undefined => wallFieldPlan(document).gear.find((one) => one.closet.key === key);
+
 const catalogLine = (eq: Equipment) => ({ id: eq.id, kind: eq.kind, maker: eq.maker, model: eq.partNumber, description: eq.description, size: `${eq.size.h}x${eq.size.w}x${eq.size.d} in (HxWxD)`, ...(eq.units !== undefined ? { units: eq.units } : {}), ...(eq.amps !== undefined ? { amps: eq.amps } : {}) });
 
 /** "1 drop", "6 drops": the count with its word, one or many (Red Bank round 7 bug 5: "1 Devices land on it"). */
@@ -330,25 +332,25 @@ export const GEAR_COMMANDS: Command[] = [
   },
   {
     name: "gear add",
-    usage: 'plot gear add <job> <closet> <catalog id or part number> [--tag FE-2] [--model "typed part" --maker --description --units|--size --amps]',
-    summary: "Add a box from the catalog (plot gear catalog), or a switch part the catalog doesn't know (GSM4212UX goes in as SW24 typed GSM4212UX): rack gear goes in the closet's rack, the rest on the wall. It takes the next free tag unless you give one. With --model (and --maker, --description, --units or --size, --amps) the new box is that typed part in one step: a second JL684B goes in as SW24 --model JL684B.",
+    usage: 'plot gear add <job> <closet>|all <catalog id or part number> [--tag FE-2] [--model "typed part" --maker --description --units|--size --amps]',
+    summary: "Add a box from the catalog (plot gear catalog), or a switch part the catalog doesn't know (GSM4212UX goes in as SW24 typed GSM4212UX): rack gear goes in the closet's rack, the rest on the wall. It takes the next free tag unless you give one. With --model (and --maker, --description, --units or --size, --amps) the new box is that typed part in one step: a second JL684B goes in as SW24 --model JL684B. all in place of the closet adds the box to every closet's wall layout (not an outdoor box) in one step.",
     run: (ctx, args) => {
       let note: string | undefined;
-      const result = write(ctx, args, (document) => {
-        const gear = gearOfCloset(document, arg(args, 1, 'the closet, like MDF or "IDF 1"'));
-        const typedPart = arg(args, 2, "the box to add: a catalog id like FE, or a part number");
+      const typedPart = () => arg(args, 2, "the box to add: a catalog id like FE, or a part number");
+      const addTo = (document: PlotDocument, gear: ClosetGear, tag: string | undefined): PlotAction[] => {
+        const part = typedPart();
         // A part the catalog doesn't know goes in as the box it stands in for, typed as that part (job 122 gap 2).
-        const stand = findGear(typedPart) ? undefined : standInFor(typedPart);
+        const stand = findGear(part) ? undefined : standInFor(part);
         // A part typed with --units goes in the rack (Rocket, job 146 gap 4: UXG-Lite --model UDM-Pro --units 1 was refused).
-        const racked = num(args, "units") !== undefined ? rackBoxFor(stand ? stand.id : typedPart) : undefined;
-        const what = racked ? racked.id : stand ? stand.id : typedPart;
-        const add = guard(() => addBoxActions(document, gear, what, flag(args, "tag"), "cli")) as PlotAction[];
-        note = recorderSwapNote(document, add.reduce((doc, action) => applyAction({ document: doc, action }), document), gear, arg(args, 0, "the job"));
-        const model = flag(args, "model") ?? (stand ? typedPart : undefined);
+        const racked = num(args, "units") !== undefined ? rackBoxFor(stand ? stand.id : part) : undefined;
+        const what = racked ? racked.id : stand ? stand.id : part;
+        const add = guard(() => addBoxActions(document, gear, what, tag, "cli")) as PlotAction[];
+        const model = flag(args, "model") ?? (stand ? part : undefined);
         if (model === undefined) return add;
         // Typed in the same step (Covenant House gap 7: a second JL684B went in as SW24 and was retyped after).
         const after = add.reduce((doc, action) => applyAction({ document: doc, action }), document);
-        const now = gearOfCloset(after, gear.closet.name);
+        // By key: three buildings may each have a TR1.
+        const now = gearByKey(after, gear.closet.key) ?? gearOfCloset(after, gear.closet.name);
         const had = new Set(closetBoxes(gear).map((row) => row.item.key));
         const made = closetBoxes(now).find((row) => !had.has(row.item.key) && !row.hidden);
         if (!made) return add;
@@ -357,6 +359,32 @@ export const GEAR_COMMANDS: Command[] = [
         const words = stand ? standInWords(model) : {};
         const full = Object.keys(words).length ? { ...words, ...(typed ?? { partNumber: model }) } : typed ?? model;
         return [...add, ...(guard(() => modelActions(now, made, full, "cli")) as PlotAction[])];
+      };
+      // The same box in every closet (`gear add <job> all PP6`): Anchorage's second patch panel took 10 commands, one a
+      // closet, where `gear set all` typed its model once (blind test set 9 job 04 round 3).
+      if (/^all$/i.test((args.positional[1] ?? "").trim())) {
+        if (flag(args, "tag") !== undefined) throw new ArgsError("--tag names one box. Leave it off with all: each closet takes its next free tag.");
+        return write(ctx, args, (document) => {
+          const out: PlotAction[] = [];
+          let doc = document;
+          for (const one of wallFieldPlan(document).gear) {
+            if (one.closet.enclosure) continue;
+            const gear = gearByKey(doc, one.closet.key);
+            if (!gear) continue;
+            const actions = addTo(doc, gear, undefined);
+            doc = actions.reduce((next, action) => applyAction({ document: next, action }), doc);
+            out.push(...actions);
+          }
+          if (out.length === 0) throw new AgentError("The job has no closet wall layout to add to. Add a closet with: plot closet add");
+          return out;
+        }, "Add a box to every closet");
+      }
+      const result = write(ctx, args, (document) => {
+        const gear = gearOfCloset(document, arg(args, 1, 'the closet, like MDF or "IDF 1"'));
+        typedPart();
+        const add = addTo(document, gear, flag(args, "tag"));
+        note = recorderSwapNote(document, add.reduce((doc, action) => applyAction({ document: doc, action }), document), gear, arg(args, 0, "the job"));
+        return add;
       }, "Add a box");
       return note ? { ...result, note } : result;
     },

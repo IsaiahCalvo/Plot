@@ -1,3 +1,5 @@
+import { parseAlternate } from "./device-alternate.ts";
+
 /**
  * Loose items on the Bill of Materials: what a job buys that no Device or
  * Typical stands for, such as a card pack, a reader back plate or an
@@ -27,14 +29,22 @@ export type BomItem = {
    * unpriced intercom lines; Dual Insurance 123 gap 6's optional strike).
    */
   readonly option?: true;
+  /**
+   * The add alternate the item is priced in (device-alternate.ts): it prints under "Add Alternate 1 Other Items",
+   * after that alternate's Devices, and leaves the base bid's Other Items. The patch cords of Anchorage's eight
+   * alternate cameras stayed in the base bid (blind test set 9 job 04 round 3).
+   */
+  readonly alternate?: number;
 };
 
 /** The edit that marks a loose item an option ("yes") or a base line (""): not a grid column. */
 export const BOM_OPTION_FIELD = "option";
+/** The edit that sets a loose item's add alternate ("1", "2") or puts it back in the base bid ("" or "0"). */
+export const BOM_ALTERNATE_FIELD = "alternate";
 
 export type BomItemAction =
   /** One or more cells typed into loose items; an id no item has adds one at the foot. A row left blank goes. */
-  | { readonly type: "setBomItems"; readonly edits: readonly { readonly id: string; readonly field: BomItemField | typeof BOM_OPTION_FIELD; readonly value: string }[] }
+  | { readonly type: "setBomItems"; readonly edits: readonly { readonly id: string; readonly field: BomItemField | typeof BOM_OPTION_FIELD | typeof BOM_ALTERNATE_FIELD; readonly value: string }[] }
   | { readonly type: "deleteBomItems"; readonly ids: readonly string[] };
 
 export class BomItemError extends Error {
@@ -59,6 +69,14 @@ export function parseQty(value: string): number {
   return Number(text);
 }
 
+/** "1" to "99" is that add alternate; "", "0" or "base" is the base bid; anything else is refused in words. */
+export function parseAlternateWord(value: string): number | null {
+  const text = value.trim().toLowerCase();
+  if (text === "" || text === "0" || text === "base") return null;
+  if (!/^\d{1,2}$/.test(text)) throw new BomItemError(`--alternate takes the alternate's number, like 1, or 0 for the base bid. "${value.trim()}" is not one.`);
+  return Number(text);
+}
+
 /** The next unused id: "bi1", "bi2". */
 function nextId(items: readonly BomItem[], taken: ReadonlySet<string>): string {
   const used = new Set([...items.map((item) => item.id), ...taken]);
@@ -76,7 +94,7 @@ export function applyBomItemAction(items: readonly BomItem[], action: BomItemAct
   const made = new Map<string, string>();
   let changed = false;
   for (const edit of action.edits) {
-    if (edit.field !== BOM_OPTION_FIELD && !(BOM_ITEM_FIELDS as readonly string[]).includes(edit.field)) throw new BomItemError(`A loose item has no ${edit.field}.`);
+    if (edit.field !== BOM_OPTION_FIELD && edit.field !== BOM_ALTERNATE_FIELD && !(BOM_ITEM_FIELDS as readonly string[]).includes(edit.field)) throw new BomItemError(`A loose item has no ${edit.field}.`);
     let at = next.findIndex((item) => item.id === edit.id);
     if (at < 0) {
       const id = made.get(edit.id) ?? nextId(next, new Set(made.values()));
@@ -93,6 +111,14 @@ export function applyBomItemAction(items: readonly BomItem[], action: BomItemAct
       if (Boolean(item.option) === on) continue;
       const { option: _was, ...base } = item;
       next[at] = on ? { ...base, option: true } : base;
+      changed = true;
+      continue;
+    }
+    if (edit.field === BOM_ALTERNATE_FIELD) {
+      const n = parseAlternateWord(edit.value);
+      if ((item.alternate ?? null) === n) continue;
+      const { alternate: _was, ...base } = item;
+      next[at] = n === null ? base : { ...base, alternate: n };
       changed = true;
       continue;
     }
@@ -117,7 +143,7 @@ export function parseBomItems(value: unknown): readonly BomItem[] | undefined {
     seen.add(id);
     const text = (key: string): string => (typeof record[key] === "string" ? (record[key] as string) : "");
     const qty = typeof record.qty === "number" && Number.isInteger(record.qty) && record.qty >= 0 ? record.qty : 0;
-    const item: BomItem = { id, item: text("item"), system: text("system"), description: text("description"), maker: text("maker"), partNumber: text("partNumber"), qty, note: text("note"), ...(record.option === true ? { option: true as const } : {}) };
+    const item: BomItem = { id, item: text("item"), system: text("system"), description: text("description"), maker: text("maker"), partNumber: text("partNumber"), qty, note: text("note"), ...(record.option === true ? { option: true as const } : {}), ...parseAlternate(record.alternate) };
     if (!isBlank(item)) items.push(item);
   }
   return items.length > 0 ? items : undefined;
