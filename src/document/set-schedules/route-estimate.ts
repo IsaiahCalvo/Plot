@@ -410,7 +410,7 @@ export function drawnRouteFeet(host: Host, device: Device, pathwayId: string, la
   return { feet: total(host, feet + leg), pathway: `${label}${riser}${backboneWords(end, landing)}`, estimated: false };
 }
 
-type Option = { readonly feet: number; readonly words: string };
+type Option = { readonly feet: number; readonly words: string; /** Its backbone leg is a length he typed. */ readonly typed?: true };
 
 type Run = { readonly run: Pathway; readonly end: Closet; readonly off: number };
 
@@ -445,7 +445,8 @@ function viaNearestCloset(host: Host, sheet: Sheet, scale: number, at: Point, la
       return spot && leg !== null ? [{ closet, feet: square(at, spot, sheet) / scale / 12 + riseFeet(host, sheet, closet) + leg }] : [];
     })
     .sort((a, b) => a.feet - b.feet)[0];
-  return shown ? { feet: shown.feet, words: `Estimate: no route drawn${backboneWords(shown.closet, landing)}` } : null;
+  // A backbone length he typed is his measure of the riser between the two closets (#659).
+  return shown ? { feet: shown.feet, words: `Estimate: no route drawn${backboneWords(shown.closet, landing)}`, ...(typedBackboneFeet(host, shown.closet, landing) ? { typed: true as const } : {}) } : null;
 }
 
 /**
@@ -471,6 +472,8 @@ function bestGuess(host: Host, sheet: Sheet, scale: number, at: Point, landing: 
   // floor's TC-F (blind test set 7 job 04, round 4 gap 3; KAL-612 fixes 126).
   const across = viaNearestCloset(host, sheet, scale, at, landing);
   const stacked = viaStack(host, sheet, scale, at, landing);
+  // A typed backbone wins over the stacked plan's straight-line guess: he measured that leg (#659).
+  if (across?.typed) return across;
   return across && stacked ? (stacked.feet < across.feet ? stacked : across) : across ?? stacked;
 }
 
@@ -610,6 +613,20 @@ function viaStack(host: Host, sheet: Sheet, scale: number, at: Point, landing: C
     return { feet: square(at, spot, sheet) / scale / 12 + floors * floorToFloorOf(host), words: `Estimate: no route drawn, ${way} ${count} to ${landing.name}` };
   }
   return null;
+}
+
+/**
+ * The estimate's own feet, before slack and before rounding to 5 ft steps: what the closet pick holds to the 295 ft
+ * limit once it adds the job's slack (closet-homes.ts reachHome, #657). Null as estimatedRouteFeet.
+ */
+export function estimatedRouteRawFeet(host: Host, device: Device, landing: Closet | null): number | null {
+  const at = device.placement;
+  if (at.kind !== "placed" || !landing) return null;
+  const onSheet = sheetById(host, at.sheetId);
+  const sheet = onSheet ? sheetAtSpot(onSheet, at) : undefined;
+  const scale = sheet ? planScaleOf(sheet) : null;
+  if (!sheet || !scale) return null;
+  return bestGuess(host, sheet, scale, { xIn: at.xIn, yIn: at.yIn }, landing)?.feet ?? null;
 }
 
 /** The estimate for a cable with no drawn route, or null when the Sheet shows no closet and no home run. */

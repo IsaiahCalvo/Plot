@@ -11,7 +11,7 @@ import { panelAtDoor } from "./panel-at-door.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
 import { jobKey, sameJob } from "./job-key.ts";
 import { setRunReach } from "./closet-homes.ts";
-import { estimatedRouteFeet } from "./set-schedules/route-estimate.ts";
+import { estimatedRouteRawFeet } from "./set-schedules/route-estimate.ts";
 import { closetsOf } from "./links/types.ts";
 
 /**
@@ -156,7 +156,11 @@ setRunReach({
   },
   feet: (host, device, closet) => {
     const landing = closetsOf(host as Host).find((item) => item.id === closet.id) ?? null;
-    return landing ? estimatedRouteFeet(host as Host, device, landing)?.feet ?? null : null;
+    // The cable as installed: the route plus the slack and drop the job sets (closet slack, Device slack, ceiling drop),
+    // unrounded (#657). TIA-568's 90 m counts every foot of horizontal cable, service loops too. The old padded estimate
+    // always added 10 ft: 30 ft of closet slack took a 280 ft route to 300 ft with no move, and 0 ft still moved 286 ft.
+    const raw = landing ? estimatedRouteRawFeet(host as Host, device, landing) : null;
+    return raw === null ? null : raw + SLACK_FT + rawRunAllowanceFt(host as Host, deviceField(device, "mountHeight"));
   },
 });
 
