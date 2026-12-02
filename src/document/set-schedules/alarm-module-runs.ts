@@ -26,6 +26,11 @@ export type AlarmModuleRun = {
   readonly pathway: string;
   readonly feet: number | null;
   readonly typical: string;
+  /**
+   * Its leg stays in a closet: it chains on from a module before it there, or hangs in the panel's own closet. False for
+   * the first module in another closet (its run crosses to the panel's closet) and when Plot knows no closet.
+   */
+  readonly inCloset: boolean;
 };
 
 /** "BE-2-12" as its cable tag reads, by the expander rule BE-xx-yy: "BE-02-12". */
@@ -73,6 +78,7 @@ export function alarmModuleRuns(host: SetScheduleHost): AlarmModuleRun[] {
     before.set(key, one.device.name);
     const across = !prev && closet && panelCloset && closet.id !== panelCloset.id ? closetLeg(host, closet, panelCloset) ?? fromClosetSpot(host, one.device, closet, panelCloset) : null;
     const feet = prev || !closet || !panelCloset || closet.id === panelCloset.id ? estimateFeet(0) : across;
+    const inCloset = !!prev || (!!closet && !!panelCloset && closet.id === panelCloset.id);
     const pathway = prev ? `Estimate: ${one.bus} bus from ${prev}` : closet && panelCloset && closet.id !== panelCloset.id ? `Estimate: ${one.bus} bus to ${panelCloset.name}` : `Estimate: in the closet with ${one.panel}`;
     return {
       device: one.device,
@@ -84,6 +90,7 @@ export function alarmModuleRuns(host: SetScheduleHost): AlarmModuleRun[] {
       pathway,
       feet,
       typical: typical ? typicalCode(typical) : "",
+      inCloset,
     };
   });
 }
