@@ -101,7 +101,11 @@ export function closetPointOn(host: Host, closet: Closet, sheet: Sheet, floorOnl
     const at = closetTagPoint(shape);
     if (at) return at;
   }
-  const run = (sheet.pathways ?? []).find((item) => item.kind === "homeRun" && item.points.length > 1 && closetOfLabel(host, item.toLabel, sheet)?.id === closet.id);
+  // A run with feet typed past the Page's edge stops at that edge, short of the closet: its end is no place for the
+  // closet (Washington Irving, blind test 8 job 02, KAL-612 fixes 138: first floor Area A's run to the MDF leaves its
+  // page 50 ft short, and the second floor's run measured its leg to that edge, 24.9 ft where the pins give 71 ft).
+  const runs = sheet.pathways ?? [];
+  const run = runs.find((item) => item.kind === "homeRun" && item.points.length > 1 && closetOfLabel(host, item.toLabel, sheet)?.id === closet.id && beyondFtOf(runs, item) === 0);
   if (run) return run.points.at(-1)!;
   for (const record of equipmentOf(host)) {
     if (record.closetId !== closet.id || !record.deviceId) continue;
@@ -234,12 +238,15 @@ function closetLegFeet(host: Host, from: Closet, to: Closet, known: boolean | "m
 function pinnedFeet(host: Host, from: Closet, to: Closet): number | null {
   const sheets = host.sections.flatMap((section) => section.sheets);
   if (!sheets.some((sheet) => sheet.lineUp)) return null;
-  for (const one of sheets) {
+  // Each closet's own floor first: on another floor's plan its spot is at best where a run meets the riser (KAL-612
+  // fixes 138, Washington Irving: IDF 1's leg to the MDF measured from the sub-basement run's riser end, not IDF 1).
+  const onFloor = (floor: number) => [...sheets.filter((sheet) => sheet.buildingFloor === floor), ...sheets.filter((sheet) => sheet.buildingFloor !== floor)];
+  for (const one of onFloor(from.buildingFloor)) {
     const a = planScaleOf(one) ? closetPointOn(host, from, one, true) : null;
     if (!a) continue;
-    for (const other of sheets) {
+    for (const other of onFloor(to.buildingFloor)) {
       const scale = planScaleOf(other);
-      const map = scale ? pinnedMap(sheets, one, other, pageMap) : null;
+      const map = scale ? pinnedMap(sheets, one, other, alikePageMap(sheets)) : null;
       const b = map ? closetPointOn(host, to, other, true) : null;
       if (map && b && scale) return square(map(a), b, other) / scale / 12;
     }
@@ -531,7 +538,7 @@ function closetFloorLeg(host: Host, sheet: Sheet, riser: Point, end: Closet): nu
   // wing's basement and first floor side by side on one page; cut into two Sheets, the page match measured the first
   // floor's runs from the wrong half of the page, about 150 ft long, though he had pinned the two plans.
   for (const other of others) {
-    const map = pinnedMap(sheets, sheet, other, pageMap);
+    const map = pinnedMap(sheets, sheet, other, alikePageMap(sheets));
     const spot = map ? closetPointOn(host, end, other) : null;
     const otherScale = planScaleOf(other);
     if (map && spot && otherScale) return square(map(riser), spot, other) / otherScale / 12;
@@ -576,6 +583,35 @@ function pagesAlike(sheets: readonly Sheet[], one: Sheet, other: Sheet): boolean
   const a = wingOf(one);
   const b = wingOf(other);
   return !a || !b || a === b;
+}
+
+/**
+ * The page match a pin chain may take: only between pages laid out alike (pagesAlike), so two area plans of one floor
+ * never stack on each other's floors by page size alone. Washington Irving (blind test 8 job 02, KAL-612 fixes 138):
+ * the second floor Area A page matched the first floor Area B page by size and scale, so the pin from first floor Area A
+ * to Area B never counted and the run to the MDF measured 24.9 ft where the pins give about 71 ft.
+ */
+function alikePageMap(sheets: readonly Sheet[]): (one: Sheet, other: Sheet) => ((point: Point) => Point) | null {
+  return (one, other) => (pagesAlike(sheets, one, other) && shownAlike(one, other) ? pageMap(one, other) : null);
+}
+
+/** The share of its page a plan shows: its crop's area over the page's, or 1 with no crop. */
+function shownShare(sheet: Sheet): number {
+  const underlay = sheet.viewport.underlay;
+  if (!underlay?.clip || underlay.source.width <= 0 || underlay.source.height <= 0) return 1;
+  const { x0, y0, x1, y1 } = underlay.clip;
+  return Math.max(0, ((x1 - x0) * (y1 - y0)) / (underlay.source.width * underlay.source.height));
+}
+
+/**
+ * Two plans that show near the same share of their pages (the smaller at least two thirds of the larger): pages of one
+ * set laid out alike. Washington Irving's Area A plans (blind test 8 job 02) each keep 47 to 51% of their pages, cut the
+ * same way floor to floor; a plan cut to a third of a page does not line up with a whole page by chance (KAL-612 fixes 138).
+ */
+function shownAlike(one: Sheet, other: Sheet): boolean {
+  const a = shownShare(one);
+  const b = shownShare(other);
+  return Math.min(a, b) >= (2 / 3) * Math.max(a, b);
 }
 
 /** How Plot measures a home run to a closet on another floor: the drawn part, the feet typed off the Page, the riser
@@ -642,7 +678,7 @@ function viaStack(host: Host, sheet: Sheet, scale: number, at: Point, landing: C
     const otherScale = planScaleOf(other);
     if (other.id === sheet.id || !theirs || !otherScale || other.buildingFloor !== landing.buildingFloor) continue;
     // His pin first: it beats a page that only looks like it stacks (St. Joseph High School, blind test set 7 job 04).
-    const pinned = pinnedMap(sheets, other, sheet, pageMap);
+    const pinned = pinnedMap(sheets, other, sheet, alikePageMap(sheets));
     // Two plans of one floor sit side by side, not stacked: a closet on this floor's other plan keeps the blank length
     // until he types the backbone's length (bughunt 17 ruling), or lines the two plans up (KAL-612 fixes 114: St. Joseph's
     // lower floor B lined up with lower floor A at the gas meter printed blank lengths).
@@ -709,7 +745,7 @@ export function deviceHomeFeet(host: Host, device: Device, home: Device): RouteF
  * plan of the run's own wing or area, when that is another Sheet: pin the run's plan to it, and it to the closet's plan,
  * and the pins chain. Null when the leg already measures, or no plan on that floor shows the closet.
  */
-export function closetFloorLineUp(host: Host, sheet: Sheet, route: Pathway): { readonly closetPlan: Sheet; readonly via?: Sheet } | null {
+export function closetFloorLineUp(host: Host, sheet: Sheet, route: Pathway): { readonly closetPlan: Sheet; readonly via?: Sheet; readonly viaStacks?: true } | null {
   const parts = homeRunParts(host, sheet, route);
   if (!parts || parts.closetFloorFt !== null) return null;
   const end = closetOfLabel(host, route.toLabel, sheet);
@@ -719,7 +755,11 @@ export function closetFloorLineUp(host: Host, sheet: Sheet, route: Pathway): { r
   if (!closetPlan) return null;
   const wing = wingOf(sheet);
   const via = wing && wingOf(closetPlan) !== wing ? sheets.find((other) => other.viewport.underlay && wingOf(other) === wing) : undefined;
-  return { closetPlan, ...(via ? { via } : {}) };
+  // The run's plan already lines up with its own area's plan on the closet's floor, page for page (KAL-612 fixes 138):
+  // one pin, from that plan to the closet's, does it.
+  const all = host.sections.flatMap((section) => section.sheets);
+  const viaStacks = via && alikePageMap(all)(sheet, via) ? { viaStacks: true as const } : {};
+  return { closetPlan, ...(via ? { via } : {}), ...viaStacks };
 }
 
 /** The `sheet line-up` steps closetFloorLineUp names, in words for a note or a hint. Null when none are needed. */
@@ -732,6 +772,7 @@ export function closetFloorLineUpWords(host: Host, sheet: Sheet, route: Pathway,
   const step = (from: Sheet, to: Sheet) => `plot sheet line-up ${quoted} ${name(from)} --at x,y --to ${name(to)} --to-at x,y`;
   const closet = end?.name ?? "the closet";
   if (!plans.via) return `Pin ${name(sheet)} to ${name(plans.closetPlan)}, ${closet}'s plan, at a spot both show, such as a stair corner: ${step(sheet, plans.closetPlan)}.`;
+  if (plans.viaStacks) return `Pin ${name(plans.via)} to ${name(plans.closetPlan)}, ${closet}'s plan, where the two areas meet: ${step(plans.via, plans.closetPlan)}. ${name(sheet)} already lines up with ${name(plans.via)} on the page.`;
   const viaPinned = !!plans.via.lineUp;
   const second = viaPinned ? "" : `, then ${step(plans.via, plans.closetPlan)}`;
   const area = wingOf(sheet).replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
