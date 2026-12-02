@@ -9,6 +9,8 @@ import { typicalOfDevice } from "../systems/host.ts";
 import { B208, B9512G } from "../typical-gen/presets/bosch-alarm-parts.ts";
 import { B299_REMOTE } from "../typical-gen/presets/alarm-f141-parts.ts";
 import { HS2128, HSM2108, HSM2204 } from "../typical-gen/presets/dsc-alarm-parts.ts";
+import { AUX_SUPPLY } from "../typical-gen/presets/alarm-f141-parts.ts";
+import { alarmPower } from "../systems/intrusion-power.ts";
 
 /**
  * The Verkada alarm panel (BP) and expanders (BE) homed to a closet, on its
@@ -98,6 +100,27 @@ function typedAlarmPanel(device: Device): Equipment {
   return { ...rest, id: label, label, description: "Alarm Panel", partNumber: model };
 }
 
+/**
+ * A power supply module the power check buys for a panel (B520 in its B8103 enclosure, HSM2300 in its PC5003C cabinet),
+ * drawn beside that panel: the BOM bought one the wall layout never showed (KAL-612 fixes 155; blind test set 9 job 03,
+ * round 4 gap 5). B520 data sheet: the module mounts in a B8103 enclosure, with its own transformer and battery.
+ */
+function auxSupplyBox(family: "bosch" | "dsc"): Equipment {
+  const supply = AUX_SUPPLY[family];
+  return {
+    id: supply.part, kind: "alarmPanel", label: supply.part, maker: supply.maker,
+    description: `${supply.description}, Battery Inside`, partNumber: supply.part,
+    size: size(family === "bosch" ? B9512G.size : HSM2108.size), power: `${supply.transformer.part} plug-in transformer`,
+  };
+}
+
+/** Each panel's bought supplies, tagged APS-1, APS-2 and on across the job in panel order. */
+function auxSupplies(h: WallFieldHost): { panelId: string; equipment: Equipment; tag: string }[] {
+  if (!h.devices.some((d) => systemHead(host(h), d) === "bp")) return [];
+  let n = 0;
+  return alarmPower(h as never).flatMap((one) => Array.from({ length: one.supplies }, () => ({ panelId: one.panel.id, equipment: auxSupplyBox(one.family), tag: `APS-${(n += 1)}` })));
+}
+
 const host = (h: WallFieldHost) => h as unknown as HomeHost;
 
 /** The alarm panels, then the expanders, homed to this closet, in tag order. */
@@ -106,10 +129,14 @@ export function alarmHeads(h: WallFieldHost, closet: Closet): HeadEndBox[] {
   const here: Device[] = [];
   for (const d of [...closet.headEnds, ...closet.field]) if (!seen.has(d.id)) { seen.add(d.id); here.push(d); }
   const of = (kind: "bp" | "be") => here.filter((d) => systemHead(host(h), d) === kind).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const panels = of("bp").filter((d) => expanderInCloset(d, closet));
+  const panelIds = new Set(panels.map((d) => d.id));
   return [
     // A panel whose Location names a room that is not this closet (a BP32 in the lobby, hub job 35) is not on this wall,
     // as an expander out in the building is not. One whose Model names another panel is drawn as that model.
-    ...of("bp").filter((d) => expanderInCloset(d, closet)).map((d) => ({ equipment: isBoschAlarm(h, d) ? BOSCH_PANEL : isDscAlarm(h, d) ? DSC_PANEL : typedAlarmPanel(d), tag: d.name, deviceId: d.id, lands: [] })),
+    ...panels.map((d) => ({ equipment: isBoschAlarm(h, d) ? BOSCH_PANEL : isDscAlarm(h, d) ? DSC_PANEL : typedAlarmPanel(d), tag: d.name, deviceId: d.id, lands: [] })),
+    // The supplies the power check buys hang beside their panel. The BOM buys them from the check, not from this box.
+    ...(panels.length ? auxSupplies(h).filter((one) => panelIds.has(one.panelId)).map((one) => ({ equipment: one.equipment, tag: one.tag, lands: [] })) : []),
     // An expander out in the building (its Location names no closet) mounts near its zones, not on this wall.
     ...of("be").filter((d) => expanderInCloset(d, closet)).map((d) => ({ equipment: expanderEquipment(h, d), tag: d.name, deviceId: d.id, lands: [] })),
     // Expanders Plot adds as a DSC or Bosch panel's zones fill hang in the closet their first zone's cable runs to.

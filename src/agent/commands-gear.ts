@@ -88,6 +88,8 @@ function whyChosen(item: GearItem, gear: ClosetGear, hubs: ReadonlySet<string> =
     // One that hangs in the box says so too, as G02 draws it and the camera's detail names it ("To Surge Protector in ..."):
     // SP-7 said only "C-1-08 lands on it" beside six that named their pole box (Red Bank round 8 bug 4).
     case "surge": return item.atPole ? `Bought here for ${item.lands[0]?.tag ?? "a pole camera"}. It goes in the camera's pole box, as its Typical draws it, not in this enclosure` : lands ? `${landsWords(item, hubs)}. It goes in this enclosure, between the camera's cable and its switch port` : "Plot's pick for the closet";
+    // A power supply module the power check buys for the alarm panel beside it (KAL-612 fixes 155).
+    case "alarmPanel": return item.key.startsWith("alarm:APS-") ? "Adds power the alarm panel's own supply is short. The Bill of Materials buys it with its transformer and battery" : lands ? landsWords(item, hubs) : item.panelTag ? `Part of ${item.panelTag}` : "Plot's pick for the closet";
     case "poeInjector": return `Feeds ${item.lands[0]?.tag ?? "a camera"} 802.3bt (PoE++) power${item.inTypical ? "" : ". When the closet's switch already gives PoE++, say so with gear set on the switch (--description \"... 802.3bt (PoE++) ports\") and the injectors go"}`;
     default: return lands ? landsWords(item, hubs) : item.panelTag ? `Part of ${item.panelTag}` : "Plot's pick for the closet";
   }

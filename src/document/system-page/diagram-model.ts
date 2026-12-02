@@ -1,4 +1,5 @@
 import { fireAlarmSetting, tiesFireAlarm } from "../fire-alarm-tie.ts";
+import { alarmAreaWords } from "../alarm-areas.ts";
 import { isBellController } from "../systems/bell-controller.ts";
 import { readerSwapOnly } from "../door-takeover.ts";
 import { findCableType, type CableType } from "../cable-types.ts";
@@ -519,6 +520,15 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     if (parent) hang(parent, group, link.wireless ? "wireless" : "cable");
     else roots.push(group);
   }
+  // An alarm group names the burglary areas its points arm with; the panel names every area on the job, as the
+  // engineer's riser lists AREA 1A to 2D beside the panel (KAL-612 fixes 155; blind test set 9 job 03, E401 p12).
+  const areaLines = (group: Group): string[] => {
+    const first = group.facts[0]!;
+    if (first.system !== "intrusion") return [];
+    const devices = first.head === "bp" ? facts.filter((fact) => fact.system === "intrusion").map((fact) => fact.device) : group.facts.map((fact) => fact.device);
+    const words = alarmAreaWords(devices);
+    return words ? [words] : [];
+  };
   const node = (group: Group, link: LinkKind, seen: ReadonlySet<Group>): DiagramNode => {
     const first = group.facts[0]!;
     const count = group.facts.length;
@@ -535,7 +545,7 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     return {
       key: group.key,
       name,
-      lines: linesOf(group, host),
+      lines: [...linesOf(group, host), ...areaLines(group)],
       figure,
       style: symbolStyleOf(host, first.block?.id),
       deviceIds: group.facts.map((fact) => fact.device.id),

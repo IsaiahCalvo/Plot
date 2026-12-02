@@ -7,7 +7,7 @@ import { isPlainFloor } from "../floor-label.ts";
 import { isExisting, isOffJob, isWork, statusOf, type DeviceStatus } from "../device-status.ts";
 import { handRiserGear } from "../hand-gear-feed.ts";
 import { readerDoorOf } from "../door-parts.ts";
-import { expanderInCloset, intrusionPlan } from "../systems/intrusion-points.ts";
+import { expanderInCloset, intrusionPlan, intrusionRole, isFireInputModule, type IntrusionRole } from "../systems/intrusion-points.ts";
 import { gearKeyParts } from "../wall-fields/gear-overrides.ts";
 import { closetGear } from "../wall-fields/gear.ts";
 import { homeBound, homeRunItems } from "../door-ends.ts";
@@ -18,6 +18,8 @@ import { ampZones, isAmplifier, isStationSpeaker, pagingZones, zoneFeeds, zoneLi
 import { fmt } from "../systems/host.ts";
 import { closetPlanOf, DEFAULT_CLOSET_CONTENTS, riserStatusesOf, sameBuilding, type Backbone, type Closet, type ClosetPlan, type RiserSystem } from "../closets.ts";
 import { cellularKind } from "../systems/cellular.ts";
+import { closetSettingOf } from "../closet-network.ts";
+import { alarmAreaWords } from "../alarm-areas.ts";
 import { boosterRun, cellularBranches, donorBranches } from "./riser-cellular.ts";
 import { CELL_GATEWAY, reachIsCell } from "../system-page/diagram-model.ts";
 import { findCableType } from "../cable-types.ts";
@@ -194,11 +196,26 @@ function groupHead(host: RiserHost, devices: readonly Device[]): string {
   const typical = link?.kind === "ref" ? findTypical(host.typicals, link.typicalId) : undefined;
   const wiring = typical?.wiring;
   // A tamper switch on a cabinet door is a monitor point, not a door (KAL-612 fixes 128): "To Tamper Switches".
-  const plain = isTamperTypical(typical) ? "Tamper Switches" : groupWord(prefix, category?.name ?? block?.name ?? "");
+  // An alarm point names what it is, as the motions' "To Motion Sensors" does: glass breaks and monitor points read "To
+  // Intrusion", the Category, on a GB or MP Block (KAL-612 fixes 155; blind test set 9 job 03 C01).
+  const plain = isTamperTypical(typical) ? "Tamper Switches" : alarmGroupWord(host, first) ?? groupWord(prefix, category?.name ?? block?.name ?? "");
   // Only a door whose Typical holds a lock gateway is "with PIM": a Verkada alarm's wireless hub is a hub, no more
   // (Clifton access: WH-1-01 read "Wireless Hub with PIM").
   const word = gear?.role !== "gateway" ? plain : wiring && !isGatewaySpec(wiring) ? (hasGateway(wiring) ? `${plain} with PIM` : plain) : `${gear.product || "Wireless"} Gateways`;
   return `To ${devices.length === 1 ? singularWord(word) : word} (Typ. of ${devices.length}):`;
+}
+
+const ALARM_GROUP: Readonly<Partial<Record<IntrusionRole, string>>> = { gb: "Glass Breaks", mp: "Monitor Points", ks: "Key Switches", pb: "Panic Buttons" };
+
+/**
+ * What an alarm Device's group is called by its role (a glass break, a monitor point, a fire alarm input module), else
+ * null. A single-point module keeps its Block's word: it stands at a door contact, "To Door Contacts" (kal612-fixes-147).
+ */
+function alarmGroupWord(host: RiserHost, device: Device): string | null {
+  const role = intrusionRole(host as never, device);
+  if (!role) return null;
+  if (role === "be" && isFireInputModule(host as never, device)) return "Fire Alarm Input Modules";
+  return ALARM_GROUP[role] ?? null;
 }
 
 /**
@@ -514,7 +531,10 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const branches = doors.length > 0 && bucket.devices.every((device) => panelOutsideCloset(host, device)) ? doorBranchesOf(host, doors) : [];
     // The far radio says which link it is; a camera on a radio says which link it rides.
     const over = bucket.link ? `; ${bucket.link.radio.id === bucket.devices[0]!.id ? "" : "over "}${linkWords(bucket.link)}` : bucket.doorLink ? `; over ${linkWordsOf(bucket.doorLink)}` : "";
-    const tags = `${listed}${serving}${atDoors}${over}`;
+    // Alarm points name the burglary areas they arm with, as the engineer's riser lists AREA 1A to 2D (KAL-612 fixes 155;
+    // blind test set 9 job 03, answer E401 p12). Only when a point has one typed.
+    const areas = bucket.system === "intrusion" ? alarmAreaWords(bucket.devices) : "";
+    const tags = `${listed}${serving}${atDoors}${over}${areas ? `; ${areas}` : ""}`;
     // An exit reader's tick names its reader cable alone: the door's lock, contact and REX cables are its door's. The tick
     // names the cables on the branch, as the home run's count does: a leg that starts in the door's junction box (B5's D1
     // and E1, to the push button and maglock) runs at the door, not on the branch (blind test 01 round 4, bug 4).
@@ -655,7 +675,14 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     // set 5 job 03: C01 drew PP, C6 and Patch Cords in two fiber-only closets).
     const fiberCodes = plotWords && fed.length === 0 && shown.length === 0 && handHeads.length === 0 && !hand.stack.length ? newFiberCodesAt(closet.id) : [];
     const fiberWords = fiberCodes.length ? { ...closet, contents: closet.contents.map((item) => (PATCH_PANEL_ENTRY.test(item) ? `FE (${fiberCodes.join(", ")})` : item)) } : null;
-    const kept = fiberWords ?? (panelOnly ? { ...closet, contents: closet.contents.filter((item) => !PATCH_PANEL_ENTRY.test(item)) } : panelWords);
+    // A closet that holds only alarm boards and points (B208s, B299s, zone expanders) puts nothing on the network: Plot's
+    // own "SW (By Others)" and "PP (C6)" go, words he typed or a closet card choice stay (KAL-612 fixes 155; blind test set
+    // 9 job 03: C01 drew "SW (by others)" in IDF 1 and IDF 2, where every cable lands on an alarm module).
+    const alarmOnly = plotWords && !left.some((item) => patched(codeAt(item.cableTypeId))) && patchedRight.length === 0 && mine.length > 0 && mine.every((group) => group.system === "intrusion") && !hand.stack.length && !handHeads.length
+      && heads.every((head) => !patched(head.patchCode ?? "") && !head.codes.split(/[,\s]+/).some((code) => patched(code.replace(/^\(\d+\)/, ""))))
+      && !newBackboneAt(closet.id) && !closetSettingOf(host as never, closet.id)?.network;
+    const kept = alarmOnly ? { ...closet, contents: closet.contents.filter((item) => !PATCH_PANEL_ENTRY.test(item) && !SWITCH_ENTRY.test(item)) }
+      : fiberWords ?? (panelOnly ? { ...closet, contents: closet.contents.filter((item) => !PATCH_PANEL_ENTRY.test(item)) } : panelWords);
     return { closet: rack?.closet ?? kept, main: isMainOf(closet), headEnd: linkGear([...shown, ...handHeads], host.cableTypes), bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id), ...(patchedRight.length ? { patchedRight } : {}), ...(feedCodes.length ? { feedCodes } : {}), ...(rightCodes.length > 1 ? { rightCodes } : {}) };
   });
   function newBackboneAt(closetId: string): boolean {

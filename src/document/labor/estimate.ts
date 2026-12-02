@@ -132,6 +132,17 @@ function kindTask(rate: LaborRate, kinds: ReadonlyMap<string, number>, qty: numb
     if (keypads === 0) return rate.task;
     return rate.task.replace(/^Reader,/, keypads >= qty ? "Keypad," : "Reader or keypad,");
   }
+  // An alarm job's keypads and its panel's drop ride the access calculator's rows (C5 KEYPAD, C34) but read as the alarm's
+  // own work: "Reader type: reader or keypad" and "CAT 6 run to a controller" sat on an alarm-only job (KAL-612 fixes 155;
+  // blind test set 9 job 03, round 4 gap 1). A line shared with access doors keeps the calculator's words.
+  if (rate.id === "ac.type.reader" && (kinds.get(ALARM_KEYPAD_KIND) ?? 0) >= qty) return "Keypad type: alarm keypad";
+  if (rate.id === "ac.board.run") {
+    const panels = kinds.get(ALARM_PANEL_KIND) ?? 0;
+    const alarm = panels + (kinds.get(ALARM_MODULE_KIND) ?? 0);
+    if (alarm === 0) return rate.task;
+    if (alarm < qty) return "CAT 6 run to a controller or alarm panel";
+    return panels >= qty ? "CAT 6 run to the alarm panel" : "CAT 6 run to an alarm panel or module";
+  }
   if (rate.id === "ac.alarm.expander" && kinds.has(OUTPUT_MODULE_KIND)) {
     return (kinds.get(OUTPUT_MODULE_KIND) ?? 0) >= qty ? "Alarm output module, install" : "Alarm expander, output module or wireless hub, install";
   }
@@ -154,6 +165,11 @@ function kindTask(rate: LaborRate, kinds: ReadonlyMap<string, number>, qty: numb
 /** A wired panic button and a tamper switch on the alarm sensor row. */
 const PANIC_KIND = "panic button";
 const TAMPER_KIND = "tamper switch";
+
+/** An alarm panel's keypad on the reader type row, and an alarm panel's or module's own CAT 6 on the controller run row. */
+const ALARM_KEYPAD_KIND = "alarm keypad";
+const ALARM_PANEL_KIND = "alarm panel";
+const ALARM_MODULE_KIND = "alarm module";
 
 /** A DSC HSM2204 output module on the expander row. */
 const OUTPUT_MODULE_KIND = "output module";
@@ -1286,9 +1302,9 @@ function intrusionLabor(ctx: Ctx): void {
     if (role === "kp") {
       if (statusOf(device) === "replace") ctx.removalPriced.add(device.id);
       t.addKind(statusOf(device) === "replace" ? "ac.reader.upgrade" : "ac.reader.new", 1, tag, KEYPAD_KIND);
-      t.add("ac.type.reader", 1, tag);
+      t.addKind("ac.type.reader", 1, tag, ALARM_KEYPAD_KIND);
     }
-    t.add("ac.board.run", data, tag);
+    t.addKind("ac.board.run", data, tag, role === "bp" ? ALARM_PANEL_KIND : ALARM_MODULE_KIND);
     t.system = null;
     // DSC's keypads and expanders ride Corbus and its sirens the Bell output (HS2128 install guide pp2-3); Verkada's
     // keypads, expanders and strobes ride RS-485 (BP52 install guide pp15-16).
