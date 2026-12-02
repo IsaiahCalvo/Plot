@@ -134,7 +134,7 @@ main panel, an outdoor closet in Plot, so Plot bills it no J63 line: owner's cal
 
 i-PRO 3.4: Plot prices the hours from CORP PRICE, as EDC did on Drinq Linq. EDC left that job's Labor Calculator at 0,
 so its floors stood and the Parts Calculator billed them: J59 "Prof Services - Cabling Parts & Labor" $1,400 (C24, E24)
-and J62 "Project Management" $50 (C27, E27). Plot bills both once a job (`ipro.cabling.min`, `ipro.pm.min`). Owner's
+and J62 "Project Management" $50 (C27, E27). Plot bills both once a job (`ipro.cabling.min`, `ipro.pm.min`), since fixes 140 as hours at the same dollars: 8 h of the cabling crew ($175) and 0.2 h of the head-end tech ($250). Owner's
 call: whether EDC means these on top of CORP PRICE (rule-evidence-audit.md, fixes 38).
 
 ### Other makers, mounts, lifts, conduit and crew-days (fixes 90, blind test set 6)
@@ -232,7 +232,7 @@ no controller hours. All three are owner's calls (rule-evidence-audit.md, fixes 
   Each motion sensor or contact is a "Door Type 4 (DPI ONLY)" point: 0.25 h (MONITOR ONLY), new wiring 2 h and its
   distance (0.5, 1 or 2 h), or 0.33 h at the head end when wireless. Each expander or hub 2.5 h (HEADEND.PIMS_GWE), each
   RS-485 bus run to an expander, keypad or siren 2 h (WIRING.SHIELDED), a keypad the reader rows (new, keypad), the panel
-  1.75 h (the closet row) and its CAT 6 1.5 h, set-up $75 a sensor (CONFIG.PER_DPI). Sources: Mountainside's and
+  1.75 h (the closet row) and its CAT 6 1.5 h, set-up 0.3 h of the head-end tech a sensor (CONFIG.PER_DPI, $75 at $250; fixes 140, it was dollars only). Sources: Mountainside's and
   Clifton's alarm LaborCalcs, South River ES V1.3 (H1 to H11), OWNCS V2.1.3 Labor Database.
 - A door with a lock and no reader (A46), or an old door kept whole on a new board, takes its side and counts as a door;
   MONITOR ONLY is for a sensor alone. A lock-only door on a contact Block beside a reader door is its own door.

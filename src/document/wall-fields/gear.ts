@@ -2,7 +2,7 @@ import { isWork, statusOf } from "../device-status.ts";
 import { closetPanelsPick, ownerDropsMostly } from "../closet-panels-pick.ts";
 import { jobOwnerFurnishes } from "../owner-furnish.ts";
 import { libraryCodeOf } from "../typical-numbers.ts";
-import { isExistingCable, isUnboughtCable } from "../cable-types.ts";
+import { gaugeText, isExistingCable, isUnboughtCable } from "../cable-types.ts";
 import { isCoaxReuseType, isDataType } from "../links/slots.ts";
 import { floorLabel } from "../floor-label.ts";
 import { findBlock, deviceField, type Device } from "../device.ts";
@@ -171,6 +171,8 @@ const DOOR = /^L(W|\d)?$/;
 const CAT6 = /^A[17]$/;
 /** An extended-reach Ethernet cable type (A8): max-run.ts reads the same words. */
 const extendedReachData = (type: { readonly application: string } | undefined): boolean => !!type && /extended reach/i.test(type.application) && /ethernet|data/i.test(type.application);
+/** CAT 6E data (A12): enhanced CAT 6 lands on the CAT 6 patch panels and switch ports, as A1 does (KAL-612 fixes 140). */
+const cat6eData = (type: { readonly description: string; readonly application: string } | undefined): boolean => !!type && gaugeText(type) === "CAT 6E" && /ethernet|data/i.test(type.application);
 // An Eagle Eye model typed on a Block (EN-CDUM-008a on the C Block, Brandywine) names Eagle Eye by its EN- prefix.
 const NOT_VERKADA_CAMERA = /i-?pro|wv-|hanwha|axis|hikvision|eagle ?eye|avigilon|bosch|pelco|(^|\s)EN-[A-Z]{2,6}-/i;
 
@@ -386,7 +388,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
       const reused = isExistingCable(type);
       // Extended-reach outdoor CAT 6 (A8, Paige GameChanger) is a camera's data run like A7: it takes its switch port, so
       // the gear list and G01 count every camera (Hillsdale, blind test 2 job 06 bug 1: only the 5 A7 runs counted of 10).
-      const isCat6 = CAT6.test(run.code) || (!reused && extendedReachData(type)) || (reused && isDataType(type) && run.code !== "A4");
+      const isCat6 = CAT6.test(run.code) || (!reused && (extendedReachData(type) || cat6eData(type))) || (reused && isDataType(type) && run.code !== "A4");
       if (head !== "amp" && !onLoop && !(boardsHere.has(device.id) && isCat6) && !(reused && /^U/i.test(run.code))) runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
       if (DOOR.test(run.code)) {
         doors.push(device);

@@ -44,6 +44,10 @@ export const AXIS_N54 = swapDevices(COL_N2, "N54", "Axis M3045-V Mini Dome – S
 // camera schedule hangs it on the ceiling, Indoor, on the same detail as its P3245-LV domes (blind test 7 job 01, SEC-N02
 // p.27-28: ten over the servery counters and coffee bar). Its bracket comes in the box (Axis datasheet T10180059).
 export const AXIS_N55 = swapDevices(COL_N2, "N55", "Axis M3085-V Wide View Dome – Surface Ceiling", { CAM: "M3085-V" });
+// N46: the M4216-LV varifocal dome on the ceiling, in Columbia's N2, as N55 hangs the M3085-V. Fox Lane HS's security plan
+// (blind test set 8 job 01, E9.02) hangs 21 in its corridors and gym wing. Its datasheet (T10170907) lists the T94C01M
+// J-box plate and the TM3207 and T94C01L recessed mounts as options; the base screws to the ceiling or a box.
+export const AXIS_N46 = swapDevices(COL_N2, "N46", "Axis M4216-LV Varifocal Dome – Surface Ceiling", { CAM: "M4216-LV" });
 // P20: the M3057-PLVE fisheye on the ceiling, in Rock Center's R1, as P1 hangs Verkada's fisheye. Its bracket comes in
 // the box (Axis datasheet 470380).
 export const AXIS_P20 = swapDevices(RC_R1, "P20", "Axis M3057-PLVE 360 Fisheye – Surface Ceiling", { CAM: "M3057-PLVE" });
@@ -74,4 +78,4 @@ export const AXIS_R50 = swapDevices(RC_R1, "R50", "Axis P3737-PLE Four-Lens – 
 export const AXIS_R51 = swapDevices(RC_R1, "R51", "Axis P4705-PLVE Two-Lens – Surface Ceiling", { CAM: "P4705-PLVE" });
 
 /** The Axis camera Typicals in Plot's library. */
-export const AXIS_CAMERAS: readonly TypicalSpec[] = [AXIS_N50, AXIS_N51, AXIS_N52, AXIS_N53, AXIS_N54, AXIS_N55, AXIS_P20, AXIS_Q20, AXIS_O5, AXIS_R50, AXIS_R51];
+export const AXIS_CAMERAS: readonly TypicalSpec[] = [AXIS_N50, AXIS_N51, AXIS_N52, AXIS_N53, AXIS_N54, AXIS_N55, AXIS_N46, AXIS_P20, AXIS_Q20, AXIS_O5, AXIS_R50, AXIS_R51];

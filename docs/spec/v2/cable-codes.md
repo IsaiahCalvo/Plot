@@ -16,6 +16,7 @@ Every row is plenum, indoor unless it says otherwise (the L and LW composites ar
 | A4 | Ethernet, Data (CAT 6A) | 23AWG, 4 pair | Any device a job puts on CAT 6A (Wi-Fi APs, for example) | New |
 | A7 | Ethernet, Data (CAT 6), outdoor and direct burial | 23AWG, 4 pair, gel-filled | Pole and parking-lot cameras (N12, Q3) | New (2026-10-02) |
 | A8 | Ethernet, Data (CAT 6), outdoor, extended reach | 22AWG, 4 pair, solid, gel-filled (Paige 258320804 GameChanger) | A pole camera 295 to 656 ft out, with no pole switch | EDC Hillsdale calculator (2026-11-24) |
+| A12 | Ethernet, Data (CAT 6E) | 23AWG, 4 pair, solid, 550 MHz, CMP (Southwire Category 6E CMP-LP, SPEC 13146; I99997-1A blue 1000 ft reel) | Cameras an engineer runs on "CAT6E" (Fox Lane HS E9.02); still CAT 6 to the channel: 295 ft, CAT 6 jacks and panels | New (2026-12-02, KAL-612 fixes 140) |
 | C1 | Low voltage power, discrete wiring | 18AWG, 6 conductors | Access control, general | Schneider (SE-011) |
 | D1 | Low voltage power, discrete wiring | 18AWG, 4 conductors | Door outputs (D2, D5, B4, G5, T1 alarm), general | Schneider (SE-011) |
 | D2 | Low voltage power, discrete wiring | 22AWG, 8 conductors | General | Schneider (SE-011) |
@@ -89,3 +90,4 @@ A `.plt` saved before this table keeps its own cable list, so it opens unchanged
 11. Clock wire takes Y (2026-10-02): W and Z read as typical families (Wi-Fi, clocks). Y1 18/2, Y2 14/2.
 12. Outdoor and direct-burial CAT 6 for poles is A7 (added 2026-10-02 with the pole typicals N12 and Q3; its installation reads "Outdoor, Direct Burial").
 13. Extended-reach outdoor CAT 6 is A8 (added 2026-11-24): EDC's Hillsdale calculator buys Paige GameChanger 258320804 for pole cameras up to about 650 ft from one switch. Paige rates it 2.5 Gbps and 100 W PoE to 656 ft (200 m), so Plot's long-run check gives A8 656 ft, not 295. A new job does not seed A8: it joins a job's Cable Types the first time a Device or a Typical is set to it (`device set --cable A8`, `typical edit --default-cable A8`).
+14. Enhanced CAT 6 ("CAT6E") is A12 (added 2026-12-02): Fox Lane HS (blind test set 8 job 01) runs its cameras on CAT6E and the agent had only A1. A12 is the next A number no Schneider set and no Plot code uses (A2 and A3 stay skipped, A5 and A6 read like CAT 5 and CAT 6). A new job does not seed it: it joins the job the first time a Device or Typical is set to it. Southwire Category 6E CMP-LP (SPEC 13146): 23 AWG solid, 4 pair, tested to 550 MHz, UL 444 CMP.

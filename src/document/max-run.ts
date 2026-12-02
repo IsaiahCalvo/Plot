@@ -90,7 +90,7 @@ function doorLimit(type: Pick<CableType, "description" | "application">): { maxF
 /** The limit in feet, or null when this cable has none. 0 on the type means "no limit". */
 export function cableMaxRunFt(type: Pick<CableType, "description" | "application"> & { readonly maxRunFt?: number }): number | null {
   if (typeof type.maxRunFt === "number" && Number.isFinite(type.maxRunFt)) return type.maxRunFt > 0 ? type.maxRunFt : null;
-  const cat = /^CAT (5e|6|6A)$/.test(gaugeText(type));
+  const cat = /^CAT (5e|6|6A|6E)$/.test(gaugeText(type));
   if (cat && /ethernet|data/i.test(type.application)) return isExtendedReach(type) ? EXTENDED_REACH_MAX_RUN_FT : ETHERNET_MAX_RUN_FT;
   return doorLimit(type)?.maxFt ?? null;
 }
@@ -140,7 +140,7 @@ function withExtender(device: Pick<Device, "fields">, type: Pick<CableType, "des
 
 /** CAT 5e, 6 or 6A carrying data: the cable a PoE extender lengthens. */
 export function isEthernet(type: Pick<CableType, "description" | "application">): boolean {
-  return /^CAT (5e|6|6A)$/.test(gaugeText(type)) && /ethernet|data/i.test(type.application);
+  return /^CAT (5e|6|6A|6E)$/.test(gaugeText(type)) && /ethernet|data/i.test(type.application);
 }
 
 // Homing asks how far an Ethernet run reaches each closet, so a pick past 295 ft can take a nearer closet in the

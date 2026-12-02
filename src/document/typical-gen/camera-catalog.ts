@@ -42,6 +42,11 @@ export const CAMERAS: Record<string, Product> = {
   // IP42, IK08, 0 to 45 °C (Axis datasheet T10180059 M32.2, read 2026-12-01); Ø 101 x 56 mm (B&H listing of the Axis part).
   // Schneider's Galaxy fit-out hangs ten over the servery counters and coffee bar (blind test 7 job 01, SEC-N02 p.27-28).
   "M3085-V": cam("Axis", "M3085-V", "Fixed Dome Network Camera", "axisM3065V", 3.98, 2.2, "miniDome", "PoE Class 2"),
+  // M4216-LV: varifocal 4 MP dome with IR, 3-6 mm, 100° to 45°, 2304 x 1728; 802.3af/at Type 1 Class 3 (5 W typical,
+  // 9.7 W max); IP42, IK08, 0 to 45 °C; Ø 121 x 71 mm, 375 g (Axis datasheet T10170907/EN/M36.2/202609, read 2026-12-02).
+  // Fox Lane HS's security plan E9.02 hangs 21 in its corridors and gym wing (blind test set 8 job 01). Drawn with the
+  // M3065-V's dome art at its own size.
+  "M4216-LV": cam("Axis", "M4216-LV", "Dome Camera", "axisM3065V", 4.76, 2.8, "dome", "PoE Class 3"),
   "M3068-P": cam("Axis", "M3068-P", "Fixed 360 degree Camera", "axisM3068P", 3.98, 1.92, "fisheye", "PoE Class 2"),
   "P3807-PVE": cam("Axis", "P3807-PVE", "180 degree Camera", "axisP3807PVE", 8.15, 8.59, "panoramic", "PoE Class 4", true),
   "P3827-PVE": cam("Axis", "P3827-PVE", "180 degree Camera", "axisP3827PVE", 8.13, 8.7, "panoramic", "PoE Class 4", true),

@@ -147,7 +147,10 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("ac.alarm.expander", "Intrusion", "Alarm expander or wireless hub, install", "board", h(2.5, "ac-head"), `${AC2}!C30 (HEADEND.PIMS_GWE, "Headend install only"), as Mountainside's alarm LaborCalc counts its hubs`),
   r("ac.alarm.bus", "Intrusion", "Alarm bus run (RS-485) to an expander, keypad or siren", "cable run", h(2, "ac-wiring"), `${AC2}!C33 (WIRING.SHIELDED), as Mountainside counts hubs and siren strobes`),
   r("ac.alarm.panel", "Intrusion", "Alarm panel and battery, mount and wire", "panel", h(1.75, "ac-head"), `${AC}!C25 (the closet row a panel's enclosure and supply are priced in)`),
-  r("ac.alarm.setup", "Intrusion", "Alarm set-up, each sensor", "sensor", usd(75), "EDC Access Control Calculator V2.1.3 (OWNCS, 09/16/2026), Labor Database!I76 (CONFIG.PER_DPI, Verkada, $75)"),
+  // The calculator's $75 a monitor point (CONFIG.PER_DPI) as hours of the head-end tech, as fixes 134 gave the Mercury
+  // set-up: $75 / $250 (B40) = 0.3 h a sensor, so it counts in the hour total. Washington Irving's 7 points (blind test set 8
+  // job 02) printed $525 and no hours. An owner's call (rule-evidence-audit.md, "Owner's calls (fixes 140)").
+  r("ac.alarm.setup", "Intrusion", "Alarm set-up, each sensor", "sensor", h(0.3, "ac-head"), "EDC Access Control Calculator V2.1.3 (OWNCS, 09/16/2026), Labor Database!I76 (CONFIG.PER_DPI, Verkada, $75, as hours at B40's $250)"),
   r("ac.training", "Access Control", "Training, half day", "site", h(6, "ac-training"), `${AC}!C35 ($900, B47)`),
   r("ac.setup.verkada.door", "Access Control", "System set-up, Verkada", "door", usd(112.5), `${AC}!B45`),
   r("ac.setup.verkada.sensor", "Access Control", "System set-up, Verkada", "monitor-only door", usd(75), `${AC}!B45`),
@@ -194,8 +197,12 @@ export const LABOR_RATES: readonly LaborRate[] = [
   // The i-PRO calculator's Parts Calculator bills its Labor Calculator's floors on top of CORP PRICE: EDC left the Labor
   // Calculator's inputs at 0 on Drinq Linq, so C24 = MAX(G22, E24) gave $1,400 (E24: fewer than 5 cameras typed there)
   // and C27 = MAX(J22, E27) gave $50 (Parts Calculator J59 and J62, both bought, qty 1).
-  r("ipro.cabling.min", "Video", "Cabling parts and labor, the calculator's minimum", "job", usd(1400), `${IPRO3}!C24 (E24; Parts Calculator!J59)`),
-  r("ipro.pm.min", "Video", "Project management, the calculator's minimum", "job", usd(50), `${IPRO3}!C27 (E27; Parts Calculator!J62)`),
+  // Both floors as hours, the same dollars (fixes 140; Washington Irving, blind test set 8 job 02, left them out of the hour
+  // total): J59 "Prof Services - Cabling Parts & Labor" $1,400 is 8 h of the cabling crew ($175, Plot's fiber and copper
+  // crew); J62 "Project Management" $50 is 0.2 h at the head-end tech's $250, the rate fixes 134 gives access project
+  // management (PM.PER_DOOR $50 = 0.2 h). An owner's call (rule-evidence-audit.md, "Owner's calls (fixes 140)").
+  r("ipro.cabling.min", "Video", "Cabling parts and labor, the calculator's minimum", "job", h(8, "cabling"), `${IPRO3}!C24 (E24; Parts Calculator!J59, $1,400 as hours at the cabling crew's $175)`),
+  r("ipro.pm.min", "Video", "Project management, the calculator's minimum", "job", h(0.2, "ac-head"), `${IPRO3}!C27 (E27; Parts Calculator!J62, $50 as hours at B40's $250)`),
   r("vk.indoor", "Video", "Indoor camera, mount", "camera", h(2, "vk-cable"), `${VK}!O6`),
   r("vk.outdoor", "Video", "Outdoor camera, mount", "camera", h(4, "vk-cable"), `${VK}!O7`),
   // A camera's 0.15 h of data work (N6:N7) is priced 60 % set-up (I6:I7) and 40 % project management (J6:J7); a switch's
