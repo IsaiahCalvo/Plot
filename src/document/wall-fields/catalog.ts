@@ -202,6 +202,11 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // the closet and Plot had no place for it). Always the ISP's, so added by others; drawn at a typical cable/fiber gateway's
   // size (about 10 x 7 x 2 in) since no model is known. Its one drop is the switch uplink.
   ISP: { id: "ISP", kind: "gateway", label: "ISP Router", maker: "", description: "Internet Service Provider Router / Modem", partNumber: "By ISP", size: { h: 10, w: 7, d: 2 }, power: "ISP", drops: 1 },
+  // A modem on two phone (POTS) lines for the security panel's dial-out: the DEP waterfowl building set's SC1-101
+  // riser "POT line with modem", its panel layout's MODEM and note 7 (connect one line to the modem, coil the second in
+  // the cabinet as a spare); blind test 8 job 04. The set names no model, so it lands by others like the ISP's router;
+  // `gear set ... --model` types the one a job's spec names.
+  MODEM: { id: "MODEM", kind: "gateway", label: "Phone Modem", maker: "", description: "Phone Line Modem, 2 POTS Lines (1 Connected, 1 Spare)", partNumber: "By others", size: { h: 6, w: 4.5, d: 1.5 }, drops: 1 },
   // i-PRO's tower recorder (Calvary Old Bridge, 2026-11-03: the i-PRO calculator buys an NVR-SFL-1-20TB-V8). i-PRO's
   // SFL-1 data sheet: tower, 13.4 H x 3.6 W x 11.7 D in, 12 lb, one 260 W fixed supply (2.2 A at 120 VAC at most),
   // 2 x 1 GbE, Windows 11 Pro, one 20 TB drive. It stands on a wall shelf, as the UPS on Shelf does.

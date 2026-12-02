@@ -193,6 +193,13 @@ const ON_DEMAND_CABLES: readonly Seed[] = [
   // "one new GameChanger extended-distance run" free-air to the far wall. Paige 258310333, GameChanger riser (CMR), 22 AWG
   // solid, 4 pair: 2.5 Gbps and 100 W PoE to 656 ft (200 m), 10 Mbps to 850 ft (Paige data sheet).
   ["A9", "22AWG – 4P", "Ethernet, Data (CAT 6), Extended Reach", "Paige", "258310333", "Riser, Indoor"],
+  // The same GameChanger as plenum and as indoor/outdoor plenum, for a spec that names it on long and outside camera runs
+  // (Washington Irving, blind test set 8 job 02: spec 28 00 00 asks for Paige GameChanger on runs past 295 ft and outdoors;
+  // the agent typed both in by hand as A8 and A9). Paige's GameChanger brochure: 258300310 UTP plenum (CMP), white LSFR-PVC;
+  // 258950306 UTP FEP/FEP, indoor/outdoor plenum, blue. Both 22 AWG solid, 4 pair, 2.5 Gbps and 100 W PoE to 656 ft (200 m),
+  // 10 Mbps to 850 ft, as the riser one.
+  ["A10", "22AWG – 4P", "Ethernet, Data (CAT 6), Extended Reach", "Paige", "258300310", "Plenum, Indoor"],
+  ["A11", "22AWG – 4P", "Ethernet, Data (CAT 6), Indoor/Outdoor, Extended Reach", "Paige", "258950306", "Plenum, Indoor/Outdoor"],
   // A bank of turnstile lanes (fixes 110, blind test 6 job 04): Schneider's 550 Madison turnstile diagram (SEC-T01, p73)
   // runs a "Turnstile Control Cable, Push Button Controller, 16C#22" and a "Power Cable for PED (Max 75 feet), Turnstile
   // Power Supply, 3C#12" to each master pedestal. D and F are Schneider's power and discrete wiring letters; no Schneider
@@ -201,7 +208,7 @@ const ON_DEMAND_CABLES: readonly Seed[] = [
   ["F2", "12AWG – 3C", "Turnstile Power Cable (Supply to Master Pedestal, 75 ft at most)", "", ""],
 ];
 
-/** The codes a job takes only when it uses them (A8, A9), as Cable Types. */
+/** The codes a job takes only when it uses them (A8 to A11), as Cable Types. */
 export function onDemandCableTypes(): CableType[] {
   return seeded(ON_DEMAND_CABLES);
 }

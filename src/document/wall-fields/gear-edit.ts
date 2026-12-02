@@ -55,6 +55,11 @@ export function editBox(item: GearItem, edit: SlotEdit | undefined, onWall: bool
   if (edit.model && !fixedBox(item)) {
     const next = swapped(out, edit.model);
     if (next) { out = "partNumber" in edit.model ? { ...next, typed: edit.model } : next; hand.push("model"); }
+  } else if (edit.model && item.kind === "rack" && "partNumber" in edit.model && edit.model.partNumber.trim()) {
+    // His own rack part (gear-actions.ts typedRack): its words, at the size the closet's rack choice gives.
+    const said = edit.model.description?.trim();
+    out = { ...out, partNumber: edit.model.partNumber.trim(), maker: edit.model.maker?.trim() ?? "", ...(said ? { description: said, label: said } : {}), typed: edit.model };
+    hand.push("model");
   }
   if (edit.byOthers !== undefined) { out = { ...out, byOthers: edit.byOthers }; hand.push("byOthers"); }
   if (edit.offset && onWall) { out = { ...out, offset: edit.offset }; hand.push("offset"); }

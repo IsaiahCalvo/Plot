@@ -516,6 +516,11 @@ function stackMap(one: Sheet, other: Sheet): ((point: Point) => Point) | null {
  * stacked plan of the closet's floor shows the closet.
  */
 function legOnClosetFloor(host: Host, sheet: Sheet, riser: Point, end: Closet): number {
+  return closetFloorLeg(host, sheet, riser, end) ?? 0;
+}
+
+/** The leg above, or null when the closet's floor has a plan that shows it but nothing places the riser on it. */
+function closetFloorLeg(host: Host, sheet: Sheet, riser: Point, end: Closet): number | null {
   if (sheet.buildingFloor === end.buildingFloor) return 0;
   const scale = planScaleOf(sheet);
   if (!scale) return 0;
@@ -531,7 +536,10 @@ function legOnClosetFloor(host: Host, sheet: Sheet, riser: Point, end: Closet): 
     const otherScale = planScaleOf(other);
     if (map && spot && otherScale) return square(map(riser), spot, other) / otherScale / 12;
   }
-  for (const other of others) {
+  // A page match needs two pages laid out alike (KAL-612 fixes 131, blind test 8 job 02): the sub-basement and basement
+  // parts cut from one page that holds three plans, or another area's page, do not stack on the ground floor's page.
+  const alike = others.filter((other) => pagesAlike(sheets, sheet, other));
+  for (const other of alike) {
     const map = stackMap(sheet, other);
     const spot = map ? closetPointOn(host, end, other) : null;
     if (map && spot) return square(riser, map(spot), sheet) / scale / 12;
@@ -539,13 +547,53 @@ function legOnClosetFloor(host: Host, sheet: Sheet, riser: Point, end: Closet): 
   // Two pages of one set at one drawing scale, each scaled by its own measured length a few percent apart: the spot on
   // the page still lines up, so measure the leg on the closet's own plan at its own scale (blind test 6 job 01: the roof
   // and level 6 plans, both snapped to 1" = 40'-0", measured 7% apart and never stacked, so C-R-03 lost its level 6 leg).
-  for (const other of others) {
+  for (const other of alike) {
     const map = pageMap(sheet, other);
     const spot = map ? closetPointOn(host, end, other) : null;
     const otherScale = planScaleOf(other);
     if (map && spot && otherScale) return square(map(riser), spot, other) / otherScale / 12;
   }
-  return 0;
+  return others.some((other) => closetPointOn(host, end, other)) ? null : 0;
+}
+
+/** True when another Sheet cuts a part of this Sheet's page that this one leaves out: the page holds several plans. */
+function partOfPage(sheets: readonly Sheet[], sheet: Sheet): boolean {
+  const mine = sheet.viewport.underlay;
+  return !!mine && sheets.some((other) => other.id !== sheet.id && !!other.viewport.underlay && twoDrawingsOfOnePage(mine, other.viewport.underlay));
+}
+
+/** The Sheet's wing, else the "Area B" or "Wing 2" its name gives (a letter, as "Wing 1" may name a floor); blank when neither says. */
+function wingOf(sheet: Sheet): string {
+  const typed = (sheet.wing ?? "").trim().toLowerCase();
+  if (typed) return typed;
+  const named = /\b(area|wing)\s+([a-z])\b/i.exec(sheet.name ?? "");
+  return named ? `${named[1]} ${named[2]}`.toLowerCase() : "";
+}
+
+/** Two Sheets whose pages may line up spot for spot: both whole-page plans or both parts of a page, of one wing. */
+function pagesAlike(sheets: readonly Sheet[], one: Sheet, other: Sheet): boolean {
+  if (partOfPage(sheets, one) !== partOfPage(sheets, other)) return false;
+  const a = wingOf(one);
+  const b = wingOf(other);
+  return !a || !b || a === b;
+}
+
+/** How Plot measures a home run to a closet on another floor: the drawn part, the feet typed off the Page, the riser
+ * and the leg on the closet's floor, each once. closetFloorFt is null when no plan places the riser on the closet's
+ * floor (line the plans up, or type the leg off the Page). Null for a run to a closet on its own floor. */
+export type HomeRunParts = { readonly closet: string; readonly drawnFt: number; readonly beyondFt: number; readonly riserFt: number; readonly closetFloorFt: number | null; readonly totalFt: number };
+
+export function homeRunParts(host: Host, sheet: Sheet, route: Pathway): HomeRunParts | null {
+  const scale = planScaleOf(sheet);
+  const end = route.kind === "homeRun" ? closetOfLabel(host, route.toLabel, sheet) : null;
+  if (!scale || !end || route.points.length < 2) return null;
+  const riserFt = riseFeet(host, sheet, end);
+  if (!riserFt) return null;
+  const beyondFt = beyondFtOf(sheet.pathways ?? [], route);
+  const closetFloorFt = beyondFt ? 0 : closetFloorLeg(host, sheet, route.points.at(-1)!, end);
+  const drawnFt = polylineLengthIn(route.points) / scale / 12;
+  const r = (feet: number) => Math.round(feet * 10) / 10;
+  return { closet: end.name, drawnFt: r(drawnFt), beyondFt, riserFt: r(riserFt), closetFloorFt: closetFloorFt === null ? null : r(closetFloorFt), totalFt: r(drawnFt + beyondFt + riserFt + (closetFloorFt ?? 0)) };
 }
 
 /**

@@ -2219,3 +2219,23 @@ Measured by reading each real design's camera tags onto the corridors Plot walks
 | IMM-DF5 on a new ceiling camera | The bid names IMM-DF5 for "Ceiling Mounted Cameras" (job 04 spec 16852 2.04 A.5). Pelco's C4015 says the DF5 kit is for an existing indoor DF5 enclosure | R53 buys it, as the bid does. Take the row out of R53 if new work never reuses a DF5 enclosure |
 | The 1EP's pendant back box | C4015 sells IMMBB0-EP alone and lists the 1EP as a whole pendant camera (1.7 kg); it does not say in words that the box comes with the camera | Keyed "(included with Camera)", not bought |
 | P3737-PLE and Optera sizes | Neither maker prints the size as text (drawings only) | Drawn at the P3727-PLE's and PNM-9080VQ's sizes |
+
+## KAL-612 fixes 131 (blind test set 8: pathways, runs and head end)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| A home run to another floor's closet | **Drawn part, feet typed off the Page, Plot's riser and the leg on the closet's floor, each once; `pathway list` shows the parts** | Set 8 job 02 gap 4: the first `--beyond` values took in the riser and Plot added it again. A part of a page holding several plans (A110-AB: sub-basement and basement areas) or another area's page no longer stacks by page spot on the ground floor's page; `sheet line-up` measures it. |
+| Pathway by others, `--size none` | **Its conduit leaves labor and the BOM** | Set 8 job 03: the electrician furnishes the conduit; EDC's bid pulls cable only. |
+| RGS conduit, pull boxes | **Material on a pathway; BOM in 10 ft lengths plus 3/4" drops to the Devices; pull box 1.25 h** | Set 8 job 04: SC1-101 note 10 (all cabling in RGS, 3/4" to each device, 1" trunks), SC1-100 notes 5 to 9 (pull boxes 1 to 6). NECA Manual of Labor Units 2019-2020 p.197 (12 x 12 x 4 box, 1.25 h). |
+| Paige GameChanger | **A10 plenum 258300310, A11 indoor/outdoor 258950306, 656 ft** | Paige GameChanger brochure and the 258300310 sheet (2.5 Gbps and 100 W PoE to 656 ft); set 8 job 02 spec. |
+| Existing Mercury panels | **New doors on them take the Mercury set-up and PM rows** | Set 8 job 02 gap 9: 19 doors on two existing LP1502s priced no set-up and no PM. |
+| Hoffman A48H36DLP, MaxFit3F8AP | **Enclosure and supply choices** | Set 8 job 04 specs 17420 and 17430; Altronix data sheet DS_MaxFit3F8AP (eFlow6NB, 6 A, ACM8 and PD8UL, 20.5 x 16.5 x 6.25 in.). |
+
+### Owner's calls (fixes 131)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Who furnishes the phone modem | Set 8 job 04 shows a MODEM in the security panel and note 7 has the contractor furnish two POTS lines, but no sheet names a modem model or says who buys it | `MODEM` lands by others; type the model with `gear set` |
+| A Sheet's area read from its name | Sheet.wing is the real field, but no command sets it yet; set 8 job 02 names its areas only in the Sheet titles ("Area A", "Area B") | A one-letter "Area X" or "Wing X" in the name counts as the wing for stacking; "Wing 1" does not, since it may name a floor |
+| OSDP reader reach (item 8) | HID Signo guide: RS-485 1,640 ft between nodes; Verkada wire guide: power 1,500 ft on 18 AWG. Set 8 job 03 failed a 258 ft OSDP reader on composite L. The merged bughunt-35 test pins "A card reader on 22 AWG stops at 250 ft" for a Mercury reader on L | Not built: waits on the owner, since the merged test pins 250 ft |
+| The telephone backboard and the interposing relay (R1) | Set 8 job 04 SC1-103 shows both; neither names a part | Left open: no catalog part |

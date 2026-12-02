@@ -262,6 +262,10 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("cabling.conduit.125", "Network", "Conduit, 1-1/4 in., run and fit", "foot", h(0.08, "cabling"), `${NECA_RGS} (1-1/4": 8 h a 100 ft)`),
   r("cabling.conduit.15", "Network", "Conduit, 1-1/2 in., run and fit", "foot", h(0.09, "cabling"), `${NECA_RGS} (1-1/2": 9 h a 100 ft)`),
   r("cabling.conduit.2", "Network", "Conduit, 2 in., run and fit", "foot", h(0.11, "cabling"), `${NECA_RGS} (2": 11 h a 100 ft)`),
+  // A pull box on a conduit run (pathway --pull-boxes; NYC DEP Waterfowl, blind test set 8 job 04, pull boxes 1 to 6 on
+  // SC1-100). No EDC calculator has a row; NECA's Manual of Labor Units (2019-2020, p.197) gives a 12 x 12 x 4 NEMA 1
+  // box 1.25 h, as cited on Mike Holt's forum ("Estimating 12 x 12 JB with NECA MLU"). The conduit rows above are NECA's too.
+  r("cabling.pullbox", "Network", "Pull box, 12 x 12 x 4 in., set and fit", "box", h(1.25, "cabling"), "NECA Manual of Labor Units 2019-2020, p.197 (12 x 12 x 4 NEMA 1 box, 1.25 h); no EDC calculator has a pull box row, its only conduit line is EDC Nyquist Calculator, January 2026 update, C4000!E63"),
   r("cabling.rack", "Network", "Rack, supply and install", "rack", h(2, "cabling"), `${COPPER}!A9 (racks x 2), C159 "rack and plywood"`),
 ];
 

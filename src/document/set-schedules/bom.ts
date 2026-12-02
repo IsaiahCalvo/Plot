@@ -70,6 +70,8 @@ import { isLens3, lensDevices } from "../systems/lens-roles.ts";
 import { GEAR, PAGING_BACKUP_IDS, type Equipment } from "../wall-fields/catalog.ts";
 import { isPagingCloset, isShelfUps, shelfUpsPart } from "../wall-fields/shelf-ups.ts";
 import type { BomItem } from "../bom-items.ts";
+import { siteWork } from "../site-work.ts";
+import { DEFAULT_CONDUIT_SIZE, MATERIAL_WORDS } from "../pathways.ts";
 import { blockOf, cableTypeOf, categoryNameOf, typicalOf, type SetColumn, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -2104,7 +2106,7 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
   const models = [...new Set(underHeadEnd.map((device) => boards.get(device.id)!))];
   const headEndWords = underHeadEnd.length ? `Head End buys the ${underHeadEnd.length === 1 ? "" : `${underHeadEnd.length} `}${models.length === 1 ? models[0]! : "Verkada"} ${underHeadEnd.length === 1 ? "controller" : "controllers"}.` : "";
   const totalWords = [leftOutWords(host, riding), headEndWords].filter(Boolean).map((words) => (/[.]$/.test(words) ? words : `${words}.`)).join(" ");
-  const plotGroups = [deviceGroup(host, own.filter((device) => !poles.includes(device) && !boards.has(device.id))), poleGroup(poles), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
+  const plotGroups = [deviceGroup(host, own.filter((device) => !poles.includes(device) && !boards.has(device.id))), poleGroup(poles), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices), pathwayGroup(host), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
   const groups = [...plotGroups, otherGroup(host), otherGroup(host, true)].filter((group) => group.rows.length > 0);
   return {
     title: "Block Count and Bill of Materials",
@@ -2114,6 +2116,30 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
     // "Blocks 8" over rows adding to 7 once the AC12 moved to Head End), so it leaves the count, and the words say where it went.
     ...(own.length > 0 ? { total: ["Total", "", "Blocks", "", "", String(own.length - underHeadEnd.length), headEndWords ? totalWords : leftOutWords(host, riding)] } : {}),
   };
+}
+
+/**
+ * Conduit the job buys: each route that names its material (pathway --material), by material and size, in 10 ft trade
+ * lengths (ANSI C80.1 and C80.3 lengths for RGS and EMT, NEMA TC 2 for PVC), and the pull boxes the routes name. A route
+ * by others buys none. NYC DEP Waterfowl (blind test set 8 job 04): everything in RGS with pull boxes 1 to 6, and the BOM
+ * bought no conduit at all. A route with no material keeps its old reading: no BOM row, as before.
+ */
+const CONDUIT_LENGTH_FT = 10;
+function pathwayGroup(host: SetScheduleHost): SetGroup {
+  const work = siteWork(host as never, host.sections.flatMap((section) => section.sheets), { ownOnly: true });
+  const rows: SetRow[] = [];
+  for (const run of work.conduit) {
+    if (!run.material || run.feet === null || run.feet <= 0) continue;
+    const typed = run.size === "No size" ? DEFAULT_CONDUIT_SIZE : run.size;
+    // A size typed as a bare number ("1", "1 1/4") reads as inches.
+    const size = /^\d+(\s+\d\/\d)?$|^\d\/\d$/.test(typed.trim()) ? `${typed.trim()}"` : typed;
+    const where = `${run.feet.toLocaleString("en-US")} ft${run.dropFeet ? `, ${run.dropFeet.toLocaleString("en-US")} ft of it drops to the Devices` : ""}${run.pathways.length ? `; ${run.pathways.join(", ")}` : ""}`;
+    rows.push({ deviceIds: [], cells: ["Conduit", "Network", `${MATERIAL_WORDS[run.material]} conduit, ${size}, ${CONDUIT_LENGTH_FT} ft length`, "", "", String(Math.ceil(run.feet / CONDUIT_LENGTH_FT)), where] });
+  }
+  const boxes = work.conduit.reduce((sum, run) => sum + (run.pullBoxes ?? 0), 0);
+  const along = work.conduit.flatMap((run) => run.pullBoxAt ?? []);
+  if (boxes > 0) rows.push({ deviceIds: [], cells: ["Pull box", "Network", "Pull box, 12 x 12 x 4 in., with cover", "", "", String(boxes), [...new Set(along)].join(", ")] });
+  return { heading: "Pathways", rows };
 }
 
 /** A cable home on a lock power supply, as the Cable Schedule reads it (cable.ts). */
