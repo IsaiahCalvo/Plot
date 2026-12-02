@@ -7,6 +7,7 @@ import { addBoxActions } from "../document/wall-fields/gear-add.ts";
 import { byActions, closetBoxes, findBox, GearError, hideActions, modelActions, offsetActions, resetActions, standActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
 import { sizeText } from "../document/wall-fields/draw-wall.ts";
 import { makerSize } from "../document/wall-fields/enclosure-fit.ts";
+import { deviceField } from "../document/device.ts";
 import { ArgsError, arg, bool, flag, num, type Args } from "./args.ts";
 import { gearKey, MAX_OPEN_PORTS, TYPED_LIMITS, type TypedModel } from "../document/wall-fields/gear-overrides.ts";
 import { findClosetRef, parsePair } from "./refs.ts";
@@ -261,6 +262,18 @@ export const GEAR_COMMANDS: Command[] = [
           const add = guard(() => addBoxActions(document, gear, shelf.id, undefined, "cli")) as PlotAction[];
           note = recorderSwapNote(document, add.reduce((doc, action) => applyAction({ document: doc, action }), document), gear, arg(args, 0, "the job"));
           return add;
+        }
+        // An alarm panel or expander is a Block on the plan: its Model is the Device's, so --model sets that (blind test set
+        // 8 job 02 rank 10: gear set refused BE-G-01, "a Block on the plan").
+        const alarmBox = row.item.kind === "alarmPanel" && row.item.deviceId ? document.devices.find((device) => device.id === row.item.deviceId) : undefined;
+        if (alarmBox && (typed !== null || model !== undefined)) {
+          // Its size and draw come from its Typical, so only the maker and part number apply; a description is kept off.
+          const sized = flag(args, "size") !== undefined || flag(args, "units") !== undefined || flag(args, "amps") !== undefined;
+          if (by !== undefined || offset !== undefined || open !== undefined || stand !== undefined || sized) throw new ArgsError(`${row.item.tag} is a Block on the plan. Give --model (and --maker) alone; move it on the plan.`);
+          const text = typed !== null ? [typed.maker && !typed.partNumber.toLowerCase().startsWith(typed.maker.toLowerCase()) ? typed.maker : "", typed.partNumber].filter(Boolean).join(" ") : /^plot$/i.test(model!) ? "" : model!.trim();
+          if (deviceField(alarmBox, "model").trim() === text) throw new AgentError(`${row.item.tag} already reads that way. Nothing changed.`);
+          note = text ? `${row.item.tag}'s Model is now "${text}". It is a Block on the plan, so plot device set changes it too.` : `${row.item.tag}'s Model is blank again.`;
+          return [{ type: "editScheduleField", deviceId: alarmBox.id, field: "model", value: text } as PlotAction];
         }
         const actions = guard(() => [
           ...(typed !== null ? modelActions(gear, row, typed, "cli") : model !== undefined ? modelActions(gear, row, /^plot$/i.test(model) ? null : model, "cli") : []),

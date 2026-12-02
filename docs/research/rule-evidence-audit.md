@@ -2159,3 +2159,25 @@ Measured by reading each real design's camera tags onto the corridors Plot walks
 | --- | --- | --- |
 | RS-485 (G1) and 18/2 lock power (F1) between rooms on Schneider's Galaxy jobs | Job 01's gap read "Schneider runs F1 18/2 lock power from the M8 boards and G1 RS-485 between TRs". Schneider's own pages say otherwise: G1 and F1 appear only in the cable legend (SEC-A02-P4 p2; set 6 job 02 SEC-A02-P1 p2, job 03 SEC-A02-P2 p4). F1 is in door type N only ("L1, L2, L3, L4, F1 ... Door with Request to Exit PIR": the PIR's power), and the lock rides L4 (16 or 14 AWG). The risers (SEC-C01-P4 p10, SEC-C01-P1 p8) draw only A1 per TR and the door cables, no cable between TRs; each enclosure has its own NLX network module (SEC-J05, J04 p26) | No new cable between rooms. A door with a PIR REX on its own 18/2 is a door Typical's cable, not a riser cable; left for a later fix |
 | The keypad's own labor row | A row of its own would read cleaner; the merged fixes 113 test pins the keypad on the reader row | Keep the row, change its words |
+
+### KAL-612 fixes 128 (blind test set 8: intrusion and panic)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| A wired panic button on a DSC or Bosch zone | **Types I32 (DSC) and I31 (Bosch): a Potter HUSD-15BL on a zone, N.C. (Red) and COMM (Black) with the panel's EOL at the button; on Block PB or DB it lands on a zone, lists on the Intrusion Zone Schedule ("Door Contacts, Motion Sensors and Panic Buttons") and takes the alarm point rows, "Panic button"** | Set 8 job 03 (spec: one wired panic button at the front desk on the DSC panel) and job 02 (Bosch); Potter data sheet 8880126 Rev B (Form C, supervised loop, colors) |
+| A DB on a wired panic Typical | **A wired sensor: no "No wireless hub" finding; I14 lands on the AX11 input** | Job 02 gap B5 and job 03 gap: DB on I10 or I14 read "pairs with nothing" |
+| DSC and Bosch expanders as zones fill | **When no placed expander has a free zone, the panel takes one more (HSM2108 or B208) in the closet the point's cable runs to, up to the panel's limit (HS2128 15, B9512G 59, B8512G 9); schedule, wall layout, BOM and labor count it** | Set 7 job 02 Yonkers SE-705A p25: ZE#1 to ZE#6 in one enclosure beside the DSC panel ("do not wire any field device to this panel"); job 03 gap: 11 points "No free zone" until two BE Blocks were placed by hand. DSC install guide p6 (15 HSM2108); B208 manual (addresses 01 to 59) |
+| Bosch B Series / G Series | **Types I26 to I31 from Bosch's documents; points numbered address x 10 + 1 to 8 on each B208; `job alarm <job> bosch`** | Job 02 spec extends an existing B9512G with B208s. docs/reference/products/bosch-intrusion.md |
+| Tamper switch on a cabinet door | **Type E5: a GRI TS-20 on the enclosure or rack frame (its back box is the cabinet), on one access panel input (L3), titled "Tamper Switch", "To Tamper Switches" on the riser, each switch an alarm point in labor, not a door** | Job 04 SC1-100 note 1, SC1-101 note 14, SC1-103 note 4: tamper switches on the security panel, both racks and the fiber patch panel, "2#18 shielded" to the Lenel controller; GRI TS-20 manual ("Closed loop, N/O") |
+| gear set on an alarm Block | **`--model` (with `--maker`) sets the Device's Model; the box draws the part a swapped Typical or the Model names (B208, not BE32)** | Job 02 rank 10: `gear set ... BE-G-01` refused, and the gear list kept BE32 after `typical swap-part ... --as "Bosch B208"` |
+
+### Owner's calls (fixes 128)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Where a Bosch motion takes its power | Bosch's on-board points diagram powers detectors from +AUX POWER; a B208 has no AUX output of its own (B208 manual: SDI2 PWR, A, B, COM and 8 points) | From the panel's +AUX POWER and COMMON (D4) |
+| A Bosch siren | Job 02 asks for none; Bosch's QIG gives Outputs A and B, 1 A at 12 VDC, and names no siren model | No Bosch siren Typical: a siren keeps its Typical and lands on Output A |
+| Which panic button | Job 02 and 03 specs name a wired panic button with no model; EDC's other jobs use the LENS LD2 (I10) or a Verkada AX11 input (I14) | Potter HUSD-15BL, dual button and latching, as hold-up buttons at a front desk usually are; any wired N.C. button lands the same |
+| When Plot adds an expander | Yonkers hangs every expander beside the panel; job 03's engineer placed one in each IDF | Only when no placed expander has a free zone; it goes in the closet the point's cable runs to. A placed BE Block always wins |
+| A tamper switch on an access input or an alarm zone | Job 04 lands its tamper switches on the Lenel controller; a DSC or Bosch job could take them on a zone | On an access panel input (E5); an alarm job uses a contact Typical (I23, I30) on a zone |
+| The bus run to an added expander | The real designs draw the Corbus or SDI2 run from the panel to each expander; Plot adds no Device for it | Labor counts the run (bus row); the Cable Schedule and riser do not list it yet. Place a BE Block for a run with its own row |

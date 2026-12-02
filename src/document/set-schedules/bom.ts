@@ -66,6 +66,7 @@ import { defaultDeskStations } from "../desk-station-default.ts";
 import { isVerkadaDesk } from "../desk-station.ts";
 import { LENS_2_HEAD, LENS_3_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
 import { lensPlan } from "../systems/lens-power.ts";
+import { intrusionPlan } from "../systems/intrusion-points.ts";
 import { isLens3, lensDevices } from "../systems/lens-roles.ts";
 import { GEAR, PAGING_BACKUP_IDS, type Equipment } from "../wall-fields/catalog.ts";
 import { isPagingCloset, isShelfUps, shelfUpsPart } from "../wall-fields/shelf-ups.ts";
@@ -216,6 +217,13 @@ function blocksText(host: SetScheduleHost, ids: ReadonlySet<string>): string {
   if (counts.size === 0) return total;
   const last = (key: string): number => (/^(Not on a plan|Site not named)$/.test(key) ? 1 : 0);
   return `${total} (${[...counts.entries()].sort((a, b) => last(a[0]) - last(b[0]) || a[0].localeCompare(b[0], undefined, { numeric: true })).map(([site, count]) => `${site}: ${count}`).join(", ")})`;
+}
+
+/** "1 Block, BE-2-01 (added)": the Blocks row's count, then the tags of expanders Plot adds with no Device (KAL-612 fixes 128). */
+function addedText(host: SetScheduleHost, entry: PartEntry): string {
+  if (!entry.added?.length) return blocksText(host, entry.ids);
+  const tags = `${entry.added.join(", ")} (added)`;
+  return entry.ids.size ? `${blocksText(host, entry.ids)}, ${tags}` : tags;
 }
 
 /** "Bath: 6, Chocowinity: 22", and a site's floor beside it when that site has more than one ("Bath, Floor 2: 3"). */
@@ -888,7 +896,7 @@ function isNyquistPhone(host: SetScheduleHost, device: Device): boolean {
 }
 
 /** owner: the owner hands it over with an owner-furnished Device on a job the owner furnishes (listed, not bought). */
-type PartEntry = { maker: string; part: string; description: string; qty: number; codes: Set<string>; ids: Set<string>; systems: Set<BomSystem>; byOthers: boolean; owner?: boolean; pole: boolean };
+type PartEntry = { maker: string; part: string; description: string; qty: number; codes: Set<string>; ids: Set<string>; systems: Set<BomSystem>; byOthers: boolean; owner?: boolean; pole: boolean; /** Tags of Blocks Plot adds with no Device (an added zone expander), listed after the count. */ added?: string[] };
 
 /** The words an owner-furnished row Plot adds carries: listed, never bought. */
 const OWNER_WORDS = "(owner furnished, install only)";
@@ -1345,6 +1353,20 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       for (const id of served) have.ids.add(id);
     } else parts.set(key, { maker: "Eastern DataComm", part: LENS_EXP.partNumber, description: LENS_EXP.description, qty: addedExp, codes: new Set<string>(), ids: new Set(served), systems: new Set<BomSystem>(["LENS"]), byOthers: false, pole: false });
   }
+  // A zone expander Plot adds as a DSC or Bosch panel's zones fill (no Device on the plan) is bought too: the Intrusion
+  // Zone Schedule and the wall layout list it (KAL-612 fixes 128). A typed line for the same part stands instead.
+  const alarmAdded = host.devices.some((device) => device.blockId === "block-bp" || device.blockId === "block-be") || host.typicals.some((typical) => typical.kind === "alarm") ? intrusionPlan(host as never).added : [];
+  for (const family of ["dsc", "bosch"] as const) {
+    const mine = alarmAdded.filter((one) => one.family === family);
+    const row = family === "dsc" ? { maker: "DSC", part: "HSM2108", description: "8-Zone Expander Module in PC5003C Cabinet" } : { maker: "Bosch", part: "B208", description: "Octo-Input Module on SDI2" };
+    if (!mine.length || typedItems.has(row.part)) continue;
+    const key = `${row.maker.toLowerCase()}\u0000${row.part.toLowerCase()}`;
+    const have = parts.get(key);
+    const tags = mine.map((one) => one.device.name);
+    const own = host.typicals.find((typical) => typical.library?.id === (family === "dsc" ? "lib-alarm-i19" : "lib-alarm-i27"));
+    if (have) { have.qty += mine.length; have.added = [...(have.added ?? []), ...tags]; if (own) have.codes.add(typicalCode(own)); }
+    else parts.set(key, { ...row, qty: mine.length, codes: new Set<string>(own ? [typicalCode(own)] : []), ids: new Set<string>(), systems: new Set<BomSystem>(["Intrusion"]), byOthers: false, pole: false, added: tags });
+  }
   // A Nyquist system controller is bought with the C4000 software bundle its zone count needs: B1 up to 3 zones, B2 up
   // to 9, B3 up to 24 (paging-design.md 4a; V17 note 1). Watchung's 13 zones bought none (gap 10).
   // The controller may be a part row or the head end's own lead (Lavallette V4, hub job 131 gap 3). A bundle typed under
@@ -1384,7 +1406,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     .map((entry): SetRow => ({
       deviceIds: [...entry.ids],
       // A part we buy with no maker or part number says TBD, not a blank (Isaiah, 2026-10-02).
-      cells: [[...entry.codes].sort().join(", "), systemsText(entry.systems), entry.owner ? `${entry.description} ${OWNER_WORDS}` : entry.byOthers ? `${entry.description} (by others)` : `${entry.description}${packed(entry.maker, entry.part, entry.qty).words}`, tbd(entry.maker, entry.byOthers), tbd(entry.part, entry.byOthers), String(entry.byOthers ? entry.qty : packed(entry.maker, entry.part, entry.qty).qty), `${blocksText(host, entry.ids)}${entry.pole && entry.qty < entry.ids.size ? ` on ${entry.qty} pole${entry.qty === 1 ? "" : "s"}` : ""}`],
+      cells: [[...entry.codes].sort().join(", "), systemsText(entry.systems), entry.owner ? `${entry.description} ${OWNER_WORDS}` : entry.byOthers ? `${entry.description} (by others)` : `${entry.description}${packed(entry.maker, entry.part, entry.qty).words}`, tbd(entry.maker, entry.byOthers), tbd(entry.part, entry.byOthers), String(entry.byOthers ? entry.qty : packed(entry.maker, entry.part, entry.qty).qty), `${addedText(host, entry)}${entry.pole && entry.qty < entry.ids.size ? ` on ${entry.qty} pole${entry.qty === 1 ? "" : "s"}` : ""}`],
     }));
   return { heading: "Parts", rows: bySystem(rows, 1) };
 }
