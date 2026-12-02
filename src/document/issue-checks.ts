@@ -48,6 +48,7 @@ import { notesBackingBox } from "./print-notes.ts";
 import { panelAtDoor, panelOffCloset } from "./panel-at-door.ts";
 import { shownPlacement } from "./underlay-clip.ts";
 import { closetSpotOn, closetSpotsOf, closetsOf } from "./links/types.ts";
+import { floorToFloorOf } from "./cable-allowances.ts";
 import { backboneFeet, backboneFeetKnown, backboneOffNts, closetOfLabel, closetPointOn, FLOOR_TO_FLOOR_FT, namesCloset } from "./set-schedules/route-estimate.ts";
 import { closetPlanOf, UPLINK_COPPER_MAX_FT } from "./closet-actions.ts";
 import { closetNameIn, sameBuilding } from "./closets.ts";
@@ -134,7 +135,7 @@ export type SetWarning =
   /** A Cable Type the set uses with no description, application or part number: its Legend row prints only its code (bughunt 33). */
   | { readonly kind: "blankCable"; readonly codes: readonly string[] }
   /** Cables on a Sheet with no home run, closet tag or closet gear to measure from: G04 prints no Length (UI audit 17). */
-  | { readonly kind: "noLength"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly closets: readonly string[]; readonly deviceId: string; readonly noScale?: true; readonly hasPlan?: true; readonly otherFloor?: true; /** Every closet is on this floor's other plan (its drawing numbers): Plot can't measure from one plan to the other. */ readonly otherPlan?: string; /** The closet is on no plan yet: one warning for the job, `number` naming every Sheet. */ readonly noSpot?: true; /** TBD typed in Cable length: one warning for the job. */ readonly asked?: true }
+  | { readonly kind: "noLength"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly closets: readonly string[]; readonly deviceId: string; readonly noScale?: true; readonly hasPlan?: true; readonly otherFloor?: true; /** The job's floor height, feet: what a run climbs for each floor. */ readonly floorFt?: number; /** Every closet is on this floor's other plan (its drawing numbers): Plot can't measure from one plan to the other. */ readonly otherPlan?: string; /** The closet is on no plan yet: one warning for the job, `number` naming every Sheet. */ readonly noSpot?: true; /** TBD typed in Cable length: one warning for the job. */ readonly asked?: true }
   /** A closet marked verify in field: its cables print TBD for length, said once for the closet and not once a Sheet (Rahway). */
   | { readonly kind: "closetToVerify"; readonly closet: string; readonly closetId: string; readonly cables: number }
   /** Cables whose drawn home run ends at another closet than the one they land in, with no plan showing both: G04 counts only the drawn part (UI audit 18). */
@@ -726,7 +727,7 @@ export function noLengths(host: SetScheduleHost, sheets: readonly Sheet[]): SetW
     : [];
   const askedNumbers = [...asked.sheets].map((sheetId) => drawingNumber(sheetId)).sort(byTag);
   if (asked.deviceId) one.push({ kind: "noLength", sheetId: [...asked.sheets][0]!, number: askedNumbers.length > 2 ? `${askedNumbers[0]} to ${askedNumbers.at(-1)}` : askedNumbers.join(" and "), tags: asked.tags.sort(byTag), closets: [], deviceId: asked.deviceId, asked: true });
-  return [...one, ...[...bySheet].map(([sheetId, entry]): SetWarning => ({ kind: "noLength", sheetId, number: drawingNumber(sheetId), tags: entry.tags.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), closets: [...entry.closets], deviceId: entry.deviceId, ...(unscaled(sheetId) ? { noScale: true as const } : {}), ...(sheets.some((sheet) => sheet.id === sheetId && sheet.viewport.underlay) ? { hasPlan: true as const } : {}), ...(away(sheetId, entry.closets) ? { otherFloor: true as const } : {}), ...((other) => (other ? { otherPlan: other } : {}))(otherPlan(sheetId, entry.closets)) }))];
+  return [...one, ...[...bySheet].map(([sheetId, entry]): SetWarning => ({ kind: "noLength", sheetId, number: drawingNumber(sheetId), tags: entry.tags.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), closets: [...entry.closets], deviceId: entry.deviceId, ...(unscaled(sheetId) ? { noScale: true as const } : {}), ...(sheets.some((sheet) => sheet.id === sheetId && sheet.viewport.underlay) ? { hasPlan: true as const } : {}), ...(away(sheetId, entry.closets) ? { otherFloor: true as const, floorFt: floorToFloorOf(host) } : {}), ...((other) => (other ? { otherPlan: other } : {}))(otherPlan(sheetId, entry.closets)) }))];
 }
 
 /**
@@ -966,7 +967,7 @@ export function setWarningText(warning: SetWarning): string {
       if (warning.noSpot) return `${one ? "Cable" : "Cables"} ${listed(warning.tags)} on ${warning.number} ${one ? "prints" : "print"} TBD for length on the Cable Schedule: ${closets} is on no plan yet. When you know where it is, draw a home run to it or place its tag on the plan that shows it, and the lengths fill in.`;
       const head = `${one ? "Cable" : "Cables"} ${listed(warning.tags)} on ${warning.number} ${one ? "prints" : "print"} no length on the Cable Schedule.`;
       if (warning.noScale) return `${head} ${warning.number} has no Drawing Scale, so Plot can't measure ${one ? "it" : "them"}. ${warning.hasPlan ? `Set the scale on ${warning.number}` : `Place a floor plan on ${warning.number} and set its scale`}.`;
-      if (warning.otherFloor) return `${head} ${closets} is on another floor, and ${warning.number} shows no home run to it. Draw a home run to ${many ? "each" : closets} on ${warning.number}, ending where the riser goes down; Plot adds ${FLOOR_TO_FLOOR_FT} ft a floor.`;
+      if (warning.otherFloor) return `${head} ${closets} is on another floor, and ${warning.number} shows no home run to it. Draw a home run to ${many ? "each" : closets} on ${warning.number}, ending where the riser goes down; Plot adds ${warning.floorFt ?? FLOOR_TO_FLOOR_FT} ft a floor.`;
       if (warning.otherPlan) return `${head} ${closets} ${many ? "are" : "is"} on ${warning.otherPlan}, this floor's other plan, and Plot can't measure from one plan to the other. On ${warning.number}, draw a home run to the plan's edge toward ${many ? "each closet" : closets} and give the feet past the edge (pathway add with --beyond), or type the Cable length.`;
       return `${head} ${warning.number} shows no home run and no tag for ${closets}, so Plot has nothing to measure from. Draw a home run to ${many ? "each" : "it"}, or place ${many ? "their tags" : "its tag"} on ${warning.number}.`;
     }

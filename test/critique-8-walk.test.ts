@@ -80,7 +80,7 @@ describe("the eighth review's fixes, in the browser", () => {
   beforeAll(async () => {
     server = await startServer();
     const executablePath = "/opt/pw-browsers/chromium";
-    browser = existsSync(executablePath) ? await chromium.launch({ executablePath }) : await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
+    browser = existsSync(executablePath) ? await chromium.launch({ executablePath }) : await chromium.launch().catch(() => chromium.launch({ channel: "chrome" }));
   }, 90_000);
 
   afterAll(async () => {

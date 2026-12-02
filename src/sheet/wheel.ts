@@ -93,16 +93,49 @@ export function wheelIntent(event: WheelLike, viewHeightPx = 800, regime?: Wheel
 }
 
 /**
+ * A pinch reaches the page as a wheel event with `ctrlKey` set, but no Control
+ * key goes down. A Ctrl + mouse wheel has the key held. A mouse with a fine
+ * wheel (Linux smooth scroll, a free-spin wheel) sends one click as a run of
+ * small ticks, which look like a pinch by size alone, and the pinch rate turned
+ * one click into a 4.5x jump (tester #615). So a held Control key, or Cmd
+ * (a pinch never sets `metaKey`), always means a wheel.
+ */
+let controlHeld = false;
+let controlWatched = false;
+function watchControlKey(): void {
+  if (controlWatched || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+  controlWatched = true;
+  const read = (event: KeyboardEvent): void => {
+    controlHeld = event.ctrlKey || (event.type === "keydown" && event.key === "Control");
+    if (event.type === "keyup" && event.key === "Control") controlHeld = false;
+  };
+  window.addEventListener("keydown", read, true);
+  window.addEventListener("keyup", read, true);
+  window.addEventListener("blur", () => {
+    controlHeld = false;
+  });
+}
+
+/** True when the zoom comes from a held key and a wheel, not from a pinch. */
+export function zoomKeyHeld(event: Pick<WheelLike, "ctrlKey" | "metaKey">, ctrlDown = controlHeld): boolean {
+  return event.metaKey || (event.ctrlKey && ctrlDown);
+}
+
+/**
  * Survey locks the regime for one gesture: the first tick decides trackpad or
  * notch, and the lock lasts until the wheel has been quiet for the settle time.
  */
-export function createWheelRegimeLock(now: () => number = () => performance.now()): (event: WheelLike, viewHeightPx: number) => WheelRegime {
+export function createWheelRegimeLock(
+  now: () => number = () => performance.now(),
+  keyHeld: (event: WheelLike) => boolean = (event) => zoomKeyHeld(event),
+): (event: WheelLike, viewHeightPx: number) => WheelRegime {
+  watchControlKey();
   let regime: WheelRegime | null = null;
   let last = -Infinity;
   return (event, viewHeightPx) => {
     const t = now();
     if (regime === null || t - last > WHEEL_SETTLE_MS) {
-      regime = wheelRegimeOf(event, viewHeightPx);
+      regime = keyHeld(event) ? "notch" : wheelRegimeOf(event, viewHeightPx);
     }
     last = t;
     return regime;

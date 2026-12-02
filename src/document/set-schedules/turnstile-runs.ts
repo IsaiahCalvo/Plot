@@ -59,10 +59,24 @@ export const POWER_MAX_FT = 75;
  * for the controller's 24 VDC plug-in supply (SEC-T01, p73), and Gunnebo feeds each master pedestal from a dedicated
  * mains line it asks the client to bring to it (SpeedStile FP operating manual: "three core, earthed", a breaker and a
  * lockable disconnect upstream). Neither in reach: within the maker's reach of the pedestal, placed in the field.
+ *
+ * One supply feeds two masters ("Turnstile Power Supply 1 (PED 1 and 2)"), so the pair's lanes share one spot: the closet
+ * when both lanes reach it, else the desk when both reach that, else the field (tester report #644: lane 1 at the closet
+ * and lane 2 at the desk named one supply in two rooms).
  */
-function powerRun(own: LaneRun | undefined, desk: { where: string; tag: string; feet: number | null } | null): { end: string; pathway: string; length: string; feet: number | null } {
-  if (own && inReach(own)) return { end: own.closet, pathway: own.pathway, length: own.length, feet: feetOf(own.length) };
-  if (desk && desk.feet !== null && desk.feet <= POWER_MAX_FT) return { end: desk.where, pathway: `Estimate: to the desk at ${desk.tag}`, length: `${desk.feet} ft`, feet: desk.feet };
+type SupplySpot = "closet" | "desk" | "field";
+type DeskReach = { where: string; tag: string; feet: number | null };
+
+function supplySpot(pair: readonly { own: LaneRun | undefined; desk: DeskReach | null }[]): SupplySpot {
+  const closets = new Set(pair.map(({ own }) => own?.closet));
+  if (closets.size === 1 && pair.every(({ own }) => own && inReach(own))) return "closet";
+  if (pair.every(({ desk }) => desk && desk.feet !== null && desk.feet <= POWER_MAX_FT)) return "desk";
+  return "field";
+}
+
+function powerRun(spot: SupplySpot, own: LaneRun | undefined, desk: DeskReach | null): { end: string; pathway: string; length: string; feet: number | null } {
+  if (spot === "closet" && own) return { end: own.closet, pathway: own.pathway, length: own.length, feet: feetOf(own.length) };
+  if (spot === "desk" && desk && desk.feet !== null) return { end: desk.where, pathway: `Estimate: to the desk at ${desk.tag}`, length: `${desk.feet} ft`, feet: desk.feet };
   return { end: `Within ${POWER_MAX_FT} ft of the pedestal, verify in field`, pathway: "", length: "TBD", feet: null };
 }
 
@@ -113,14 +127,17 @@ export function turnstileBank(host: SetScheduleHost, runsOf: (device: Device) =>
     if (lanes.length < 2) continue;
     const desk = deskOf(host, lanes[0]!);
     const deskWhere = desk ? (locationOf(desk, host).split(",")[0] ?? "").trim() || "Desk" : "Desk, verify in field";
+    const reach = lanes.map((lane) => {
+      const deskFeet = desk ? (deviceHomeFeet(host as never, lane, desk)?.feet ?? null) : null;
+      return { own: runsOf(lane)[0], deskFeet, desk: desk ? { where: deskWhere, tag: desk.name, feet: deskFeet } : null };
+    });
     lanes.forEach((lane, i) => {
-      const own = runsOf(lane)[0];
+      const { own, deskFeet } = reach[i]!;
       const number = own?.tag.replace(/^[^-]*-/, "") || lane.name;
       const where = locationOf(lane, host);
       const page = sheetOf(lane);
-      const toDesk = desk ? deviceHomeFeet(host as never, lane, desk) : null;
-      const deskFeet = toDesk?.feet ?? null;
-      const supplyAt = powerRun(own, desk ? { where: deskWhere, tag: desk.name, feet: deskFeet } : null);
+      const first = i - (i % 2);
+      const supplyAt = powerRun(supplySpot(reach.slice(first, first + 2)), own, reach[i]!.desk);
       if (i % 2 === 0) supply += 1;
       const next = lanes[i + 1];
       const locked = { locked: ["tag", "location", "length"] };
