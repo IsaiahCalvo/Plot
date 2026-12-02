@@ -3901,7 +3901,7 @@ button.sc-sync:hover > span {
 }
 
 [data-stencil] .cat.is-collapsing .tile.is-more {
-  animation: cat-more-out var(--motion-collapse) var(--ease-in) both;
+  animation: cat-more-out var(--motion-collapse) var(--ease-out) both;
 }
 
 @keyframes cat-more-in {

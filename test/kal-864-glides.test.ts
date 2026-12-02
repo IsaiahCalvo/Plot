@@ -36,7 +36,7 @@ describe("the dock and the command bar", () => {
   it("fade on the panel time, the old one's copy taking no press", () => {
     const chrome = css("chrome");
     expect(chrome).toContain("animation: dock-swap-in var(--motion-panel) var(--ease-out) both;");
-    expect(chrome).toContain("animation: dock-swap-out var(--motion-panel) var(--ease-in) forwards;");
+    expect(chrome).toContain("animation: dock-swap-out var(--motion-panel) var(--ease-out) forwards;");
     expect(chrome).toMatch(/\.dock-slot > \.is-swap-leaving \*\s*\{\s*pointer-events: none !important;/);
     expect(readFileSync("DESIGN.md", "utf8")).not.toContain("swaps to the command bar with no fade");
   });
@@ -57,7 +57,7 @@ describe("the shared fold", () => {
   it("eases one grid row between 0fr and 1fr with a fade, on the collapse time, and hides what it holds when shut", () => {
     const fold = css("fold");
     expect(fold).toMatch(/\.fold \{[^}]*grid-template-rows: 1fr;[^}]*grid-template-rows var\(--motion-collapse\) var\(--ease-out\)/);
-    expect(fold).toMatch(/\.fold\.is-shut,[^{]*\{[^}]*grid-template-rows: 0fr;[^}]*visibility: hidden;[^}]*var\(--ease-in\)[^}]*visibility 0s var\(--motion-collapse\)/);
+    expect(fold).toMatch(/\.fold\.is-shut,[^{]*\{[^}]*grid-template-rows: 0fr;[^}]*visibility: hidden;[^}]*var\(--ease-out\)[^}]*visibility 0s var\(--motion-collapse\)/);
     expect(fold).not.toMatch(/transition:[^;]*\b(height|max-height|all)\b/);
     expect(css("app")).toMatch(/@import "\.\/fold\.css";\s*@import "\.\/states\.css";/);
   });
@@ -77,7 +77,7 @@ describe("native <details> sections", () => {
     const fold = css("fold");
     const block = fold.slice(fold.indexOf("@supports selector(::details-content)"));
     expect(block).toContain(":is(.p-disclosure, .print-spec, .viewport-card-layer-more)::details-content {");
-    expect(block).toContain("content-visibility var(--motion-collapse) var(--ease-in) allow-discrete;");
+    expect(block).toContain("content-visibility var(--motion-collapse) var(--ease-out) allow-discrete;");
     expect(block).toMatch(/\[open\]::details-content \{[^}]*block-size: auto;[^}]*var\(--ease-out\)/);
     expect(block).not.toMatch(/:is\([^)]*\.sc-/);
     expect(readFileSync("src/shell/scroll-area.ts", "utf8")).toContain('document.addEventListener("toggle"');
@@ -102,5 +102,15 @@ describe("exit times", () => {
     const desk = readFileSync("src/sheet/desk.ts", "utf8");
     expect(desk).not.toContain("180ms cubic-bezier(0.2, 0, 0, 1)");
     expect(desk.match(/transform var\(--motion-panel\) var\(--ease-out\)/g)?.length).toBe(2);
+  });
+});
+
+describe("the suite's curves (KAL-864 review)", () => {
+  it("folds and the dock swap take ease out both ways; only menus, dialogs and toasts leave on ease in", () => {
+    const fold = css("fold");
+    expect(fold).not.toContain("var(--ease-in)");
+    expect(readFileSync("src/shell/fold.ts", "utf8")).not.toContain("--ease-in");
+    expect(css("chrome")).not.toMatch(/dock-swap-out[^;]*var\(--ease-in\)/);
+    expect(css("panels")).toContain("animation: cat-more-out var(--motion-collapse) var(--ease-out) both;");
   });
 });

@@ -24,7 +24,7 @@ export function glideFoldRows(fold: HTMLElement, from: number, to: number, openi
   fold.style.gridTemplateRows = `${from}px`;
   void fold.offsetHeight;
   fold.style.removeProperty("transition");
-  fold.style.transitionTimingFunction = opening ? "var(--ease-out)" : "var(--ease-in)";
+  fold.style.transitionTimingFunction = "var(--ease-out)";
   fold.style.gridTemplateRows = `${to}px`;
   let over = false;
   const end = (): void => {

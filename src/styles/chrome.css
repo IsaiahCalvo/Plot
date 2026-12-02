@@ -776,7 +776,7 @@ button:disabled,
 }
 
 .dock-slot > .is-swap-leaving {
-  animation: dock-swap-out var(--motion-panel) var(--ease-in) forwards;
+  animation: dock-swap-out var(--motion-panel) var(--ease-out) forwards;
 }
 
 .dock-slot > .is-swap-leaving,

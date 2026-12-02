@@ -1,8 +1,8 @@
 /* One fold for every section that opens and shuts in place (KAL-864).
    A fold snapped: the rows vanished in one frame and everything under them
    jumped. Now its one grid row eases between 0fr and 1fr and its words fade,
-   on --motion-collapse: opening on ease out, shutting on ease in (SUITE-RULES
-   Motion).
+   on --motion-collapse, on ease out both ways (SUITE-RULES Motion: only a
+   menu, a dialog and a toast leave on ease in).
    A grid row eases to its content's height with nothing measured; nothing
    animates height. Shut, it is hidden too, so Tab skips what it holds.
 
@@ -26,8 +26,8 @@
   opacity: 0;
   visibility: hidden;
   transition:
-    grid-template-rows var(--motion-collapse) var(--ease-in),
-    opacity var(--motion-collapse) var(--ease-in),
+    grid-template-rows var(--motion-collapse) var(--ease-out),
+    opacity var(--motion-collapse) var(--ease-out),
     visibility 0s var(--motion-collapse);
 }
 
@@ -55,9 +55,9 @@
     overflow: clip;
     overflow-clip-margin: 4px;
     transition:
-      block-size var(--motion-collapse) var(--ease-in),
-      opacity var(--motion-collapse) var(--ease-in),
-      content-visibility var(--motion-collapse) var(--ease-in) allow-discrete;
+      block-size var(--motion-collapse) var(--ease-out),
+      opacity var(--motion-collapse) var(--ease-out),
+      content-visibility var(--motion-collapse) var(--ease-out) allow-discrete;
   }
 
   :is(.p-disclosure, .print-spec, .viewport-card-layer-more)[open]::details-content {
