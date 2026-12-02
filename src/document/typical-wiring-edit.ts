@@ -2,6 +2,8 @@ import type { Conductor, PartSpec, Terminal, TypicalSpec } from "./typical-gen/t
 import { LOCK_HOMES, isLockCable, isLockHome } from "./typical-gen/lock-home.ts";
 import { WALL_MOUNTS, withWallMount } from "./typical-gen/intercom-mount.ts";
 import { labelChanges, relabelWords } from "./part-label-words.ts";
+import { homePartOf } from "./typical-gen/home-part.ts";
+import { withReaderCable } from "./reader-wire-cable.ts";
 import {
   findCable,
   findPart,
@@ -50,7 +52,8 @@ export function applyWiringEdit(spec: TypicalSpec, edit: WiringEdit): TypicalSpe
       const after = findPart(moved, part.id);
       const { text: _old, ...rest } = terminal;
       const next: Terminal = { ...rest, ...named };
-      return withPart(moved, { ...after, terminals: after.terminals.map((t) => (t.name === terminal.name ? next : t)) });
+      const renamed = withPart(moved, { ...after, terminals: after.terminals.map((t) => (t.name === terminal.name ? next : t)) });
+      return withHomeTerminalRenamed(spec, renamed, part.id, [terminal.name, terminalText(terminal)], named.name);
     }
     case "setTerminal": {
       const part = findPart(spec, edit.part);
@@ -80,6 +83,26 @@ export function applyWiringEdit(spec: TypicalSpec, edit: WiringEdit): TypicalSpe
     default:
       return applyCableEdit(spec, edit);
   }
+}
+
+/**
+ * A cable whose home end lands on the renamed part names that landing in its `homeTerminals`, and that name prints on
+ * the detail ("Red: OPEN 1"), the Cable Schedule and the Access Control Point Schedule ("IC(E2)-OPEN 1/COM"). A rename
+ * moves it too, so the old name prints nowhere (Fox Lane MS, blind test set 9 job 01 bug 1: E2 still read OPEN 1 after
+ * the swap's leftover renamed the arm's terminal). The home part is read before the rename, while its names still match.
+ */
+function withHomeTerminalRenamed(before: TypicalSpec, after: TypicalSpec, partId: string, olds: readonly string[], to: string): TypicalSpec {
+  let changed = false;
+  const cables = after.cables.map((cable) => {
+    const map = cable.homeTerminals;
+    const was = before.cables.find((c) => c.id === cable.id);
+    if (!map || !was || homePartOf(before, was)?.id !== partId) return cable;
+    const next = Object.fromEntries(Object.entries(map).map(([color, at]) => [color, olds.includes(at) ? to : at]));
+    if (Object.entries(next).every(([color, at]) => map[color] === at)) return cable;
+    changed = true;
+    return { ...cable, homeTerminals: next };
+  });
+  return changed ? { ...after, cables } : after;
 }
 
 function landed(conductor: Conductor, to: Landing, spec: TypicalSpec): Conductor {
@@ -136,14 +159,15 @@ function applyCableEdit(spec: TypicalSpec, edit: WiringEdit): TypicalSpec {
         if (to) used.add(to.name), moved.set(old.name, to.name);
       }
       const replaced = withOperationWords(withCabinetWords(withPart(spec, next), part, next), part.label, next.label);
-      if (moved.size === 0) return replaced;
+      // The reader's cable follows the wire the new reader lands on (reader-wire-cable.ts).
+      if (moved.size === 0) return withReaderCable(replaced, part, next);
       const end = (at: { part: string; terminal: string }) => (at.part === part.id && moved.has(at.terminal) ? { ...at, terminal: moved.get(at.terminal)! } : at);
-      return {
+      return withReaderCable({
         ...replaced,
         cables: replaced.cables.map((c) => ({ ...c, conductors: c.conductors.map((k) => ({ ...k, to: k.to.map(end), ...(k.resistor?.across && moved.has(k.resistor.across) && k.to[0]?.part === part.id ? { resistor: { ...k.resistor, across: moved.get(k.resistor.across)! } } : {}) })) })),
         ...(replaced.jumpers ? { jumpers: replaced.jumpers.map((j) => ({ ...j, a: end(j.a), b: end(j.b) })) } : {}),
         ...(replaced.avLines ? { avLines: avLinesRenamed(replaced.avLines, part.id, moved) } : {}),
-      };
+      }, part, next);
     }
     case "setWallMount": {
       const part = findPart(spec, edit.part);

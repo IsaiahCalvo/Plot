@@ -19,8 +19,10 @@ const GYM = /\b(gym|gymnasium|locker|field ?house)\b/i;
 /**
  * A multipurpose room may or may not see ball play. EDC's Dover annex layout (job 175) hangs two plain Sapling 16 in
  * clocks in its multipurpose room and buys no guard, so there a guard is a question for the designer, not a must.
+ * Plans write the room as "MPR" too: Baxter ES (blind test set 9 job 02, EDC E401 note 10) guards two clocks in "407
+ * MPR", and the check said nothing there (docs/research/rule-evidence-audit.md: guard or ask, an owner's call).
  */
-const MULTIPURPOSE = /\bmulti-?purpose\b/i;
+const MULTIPURPOSE = /\bmulti-?purpose\b|\bMPR\b|\ball-?purpose\b/i;
 /**
  * A room off the gym is not the gym: "Gym Office 343" sees no ball play, and a guard there failed the set (Brigantine,
  * blind test set 4 job 04 bug 5). The guard is for the room the players use (docs/reference/clock-design.md: gym and
@@ -48,11 +50,13 @@ export function clockChecks(host: SystemHost): SystemFinding[] {
     if (/SMA-3R|rack/i.test(deviceField(m.device, "model"))) out.push(finding(C, "warn", "antenna", `Use the remote antenna on ${m.device.name}: a master in a rack or cabinet needs its antenna outside the metal.`, [m.device]));
   }
   for (const { device, role } of list) {
-    const unguarded = isClockFace(role) && !hasWireGuard(host, device, role) && !/G\b|guard/i.test(`${deviceField(device, "model")} ${device.name}`);
+    // A guarded model ends its number in a capital G (CWG); "analog" in a typed model is no guard (fixes 152).
+    const named = `${deviceField(device, "model")} ${device.name}`;
+    const unguarded = isClockFace(role) && !hasWireGuard(host, device, role) && !/G\b/.test(named) && !/guard/i.test(named);
     if (unguarded && inGym(room(device))) {
-      out.push(finding(C, "fail", "guard", `Put a wire guard on ${device.name} in ${room(device)}: every gym clock needs one (Sapling SAG-1200). Use the CWG Block.`, [device]));
+      out.push(finding(C, "fail", "guard", `Put a wire guard on ${device.name} in ${room(device)}: every gym clock needs one (${guardOf(host, device, role)}). Use the CWG Block.`, [device]));
     } else if (unguarded && MULTIPURPOSE.test(room(device))) {
-      out.push(finding(C, "info", "guard", `${device.name} hangs in ${room(device)}: if the room is used as a gym, put a wire guard on it (Sapling SAG-1200, the CWG Block).`, [device]));
+      out.push(finding(C, "info", "guard", `${device.name} hangs in ${room(device)}: if the room is used as a gym, put a wire guard on it (${guardOf(host, device, role)}, the CWG Block).`, [device]));
     }
     if (role === "cw2" || role === "cp2") {
       const center = parseHeightIn(deviceField(device, "mountHeight"));
@@ -72,6 +76,14 @@ export function clockChecks(host: SystemHost): SystemFinding[] {
   if (brand) out.push(brand);
   if (masters.length) out.push(finding(C, "info", "bells", "Bells run from the paging schedule; clocks and paging share the school's NTP server. A PCM2000 that stays takes one 18/2 relay pair from the master (Type Z8).", masters.map((m) => m.device)));
   return out;
+}
+
+/**
+ * The wire guard that fits the clock's maker: Primex's 100-000345 on a Primex clock (Z14's note; Baxter ES, blind test
+ * set 9 job 02, hangs Primex clocks and the MPR finding named Sapling's guard), else Sapling's SAG-1200.
+ */
+function guardOf(host: SystemHost, device: Device, role: ClockRole): string {
+  return makerOf(host, device, role) === "Primex" ? "Primex 100-000345" : "Sapling SAG-1200";
 }
 
 /** Whose clock a Device is: its Model's maker, else the maker its Typical draws (Primex's Z11 to Z15), else Sapling. */

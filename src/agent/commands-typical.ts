@@ -29,6 +29,7 @@ import { catalogProduct, withProduct } from "../document/typical-gen/presets/cam
 import { read, write, type Command } from "./command-types.ts";
 import { headingMaker, notesAfterTypedSwap, typedDescription, withModelWatts, type OldProduct } from "./typed-swap-words.ts";
 import { drawnReaderWire, hidReader, readerWireMismatch } from "../document/reader-models.ts";
+import { readerCableSteps } from "./reader-cable-steps.ts";
 import { applyWiringEdit } from "../document/typical-wiring-edit.ts";
 import { labelChanges, relabelWords } from "../document/part-label-words.ts";
 import { leftoverWords, unlandedWires, withLabel } from "./swap-leftovers.ts";
@@ -708,7 +709,10 @@ export const TYPICAL_COMMANDS: Command[] = [
           doorOperation: op ? [op.ingress, op.egress, op.fireAlarm] : [],
           notes: notes ?? typical.notes,
         });
-        return Object.keys(patch).length ? [swap, { type: "editTypical", typicalId: typical.id, patch }] : [swap];
+        // A reader moved to the other wire takes that wire's cable: the Typical's default, and each Device riding it.
+        const reader = readerCableSteps(doc, typical, drawn, chosen);
+        const fullPatch = { ...patch, ...(reader.defaultCable ? { defaultCable: reader.defaultCable } : {}) };
+        return [swap, ...(Object.keys(fullPatch).length ? [{ type: "editTypical", typicalId: typical.id, patch: fullPatch } as PlotAction] : []), ...reader.steps];
       });
       return {
         ...result,
