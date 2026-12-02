@@ -1695,6 +1695,27 @@ function packedBoxes(pieces: readonly number[], size: number): number {
   return whole + left.length;
 }
 
+/**
+ * The 1000 ft and 500 ft composite reels that pull each piece whole: the pieces packed into 1000 ft reels as
+ * `packedBoxes` packs them, and the emptiest reel a 500 ft one when what it pulls fits (#683).
+ */
+function packedReels(pieces: readonly number[]): { full: number; half: number } {
+  const used: number[] = [];
+  let full = 0;
+  for (const piece of [...pieces].sort((a, b) => b - a)) {
+    if (piece > BOX_FT) {
+      full += Math.ceil(piece / BOX_FT);
+      continue;
+    }
+    const at = used.findIndex((feet) => BOX_FT - feet >= piece - 1e-9);
+    if (at >= 0) used[at]! += piece;
+    else used.push(piece);
+  }
+  if (used.length === 0) return { full, half: 0 };
+  const half = Math.min(...used) <= HALF_FT + 1e-9 ? 1 : 0;
+  return { full: full + used.length - half, half };
+}
+
 /** "; order 9 boxes of 1000 ft", "; order 300 ft, cut length" (a composite: "; order 1 reel of 1000 ft and 1 of 500 ft") once every run is measured (ClickUp rebuild gap 32). */
 export function boxesText(entry: { runs: number; feet: number; measured: number; legsOpen?: number; pieces?: readonly number[] }, words: string, reel = false): string {
   if (entry.measured !== entry.runs || (entry.legsOpen ?? 0) > 0 || entry.feet <= 0 || FIBER.test(words)) return "";
@@ -1719,8 +1740,12 @@ export function boxesText(entry: { runs: number; feet: number; measured: number;
   if (entry.feet <= CUT_STEP_FT) return `; order ${CUT_STEP_FT} ft, cut length`;
   let full = Math.floor(entry.feet / BOX_FT);
   const left = entry.feet - full * BOX_FT;
-  const half = left > 0 && left <= HALF_FT ? 1 : 0;
+  let half = left > 0 && left <= HALF_FT ? 1 : 0;
   if (left > HALF_FT) full += 1;
+  // Enough reels for the total, and for every pull in one piece: seven 280 ft pulls need 2 reels of 1000 ft
+  // and 1 of 500 ft, not 2 reels, as a 1000 ft reel gives three 280 ft pulls and 160 ft left over (#683).
+  const packed = packedReels(entry.pieces ?? []);
+  if (packed.full * BOX_FT + packed.half * HALF_FT > full * BOX_FT + half * HALF_FT) ({ full, half } = packed);
   const reels = (n: number): string => `${n} reel${n === 1 ? "" : "s"}`;
   if (full === 0) return `; order ${reels(half)} of ${HALF_FT} ft`;
   return `; order ${reels(full)} of ${BOX_FT} ft${half ? ` and 1 of ${HALF_FT} ft` : ""}`;
