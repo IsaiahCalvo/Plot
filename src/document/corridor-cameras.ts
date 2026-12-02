@@ -73,7 +73,8 @@ const nearest = (p: ConePoint, points: readonly ConePoint[]) => points.reduce((b
  * or within a corridor's width (10 ft at the least) past either end of its walk, as a camera where corridors meet does.
  * Of such a camera, each head whose view takes in the corridor's floor FACING_FT or farther away counts. A camera that
  * stands along a corridor counts for the corridor it stands nearest at the least once, as before, and a dual head or
- * more twice, whatever its aim. One camera can count for every corridor its heads look down.
+ * more twice, whatever its aim, unless its heads were aimed one by one: then each counts only where it looks (#656).
+ * One camera can count for every corridor its heads look down.
  */
 export function corridorCounts(corridors: readonly MeasuredCorridor[], placed: readonly PlacedCamera[], spots: readonly CameraSpot[], perFt: number | null, edge: number): CorridorCount[] {
   if (!perFt || corridors.length === 0) return [];
@@ -116,7 +117,10 @@ export function corridorCounts(corridors: readonly MeasuredCorridor[], placed: r
       const facing = rings.filter((ring) => floor.some((p) => dist(p, cam.p) >= far && insideRing(p, ring))).length;
       // A camera hung in the corridor counts once at the least, and a dual head or more twice: it looks both ways down
       // the corridor it hangs in, as the dual head offered under `or` stands for two domes.
-      const least = along && home.get(cam.device.id) === i ? Math.min(2, Math.max(1, rings.length)) : 0;
+      // Heads he aimed one by one (`device view --heads`) count only where they look: two heads set across the corridor
+      // look at its walls (tester report #656).
+      const aimed = (cam.device.view?.headOffsetsDeg?.length ?? 0) > 1;
+      const least = along && home.get(cam.device.id) === i && !aimed ? Math.min(2, Math.max(1, rings.length)) : 0;
       const heads = Math.max(facing, least);
       const hung = along && home.get(cam.device.id) === i;
       return heads > 0 ? [{ device: cam.device, heads, at: cam.p, ...(hung ? { hung } : {}), ...(rings.length <= 1 ? { single: true } : {}) }] : [];
