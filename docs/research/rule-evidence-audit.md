@@ -2518,3 +2518,21 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | Primex wire guard on a gym clock | Primex Accessories sheet: 100-000345 "Sync 18" X 18" Analog Clock Wire Guard (for 12.5" and 16" clock)"; Plot's Bluetooth clock is Primex's 12 in 142-DC110W01 | Z14 (Bluetooth) and Z15 (Wi-Fi) hang behind 100-000345. Whether the 12 in clock takes the same guard is an owner's call |
 | Labor for Bluetooth and Wi-Fi clocks and the bridge | No EDC calculator prices them; Plot's other clocks take the LENS tool's per-item wall install (lens.clock) | The same lens.clock install, one per clock and one per bridge |
 | A zone's home run and its loop share one tag (item 1) | Blind test set 9 job 01 asks for a tag each; merged tests (bughunt-17, bughunt-28, existing-speaker-wire, cli-e2e-2, kal612-fixes-143) pin one zone tag on every speaker of the loop and no clash in `job check` | Not built: waits on the owner's OK |
+
+## KAL-612 fixes 149 (blind test set 9 round 2: sites, radios and alternates)
+
+| Rule | Evidence | Plot's pick |
+| --- | --- | --- |
+| A radio sent to a closet by hand is the near end of its link | Job 04 zone plan FM-E001 puts the east-wall radios in FM TR3 and TR2; FM-E102 feeds the gates over new bridges about 300 ft out; Ubiquiti NS-5AC quick start powers each radio from its own PoE adapter | The radio aimed with it, with no closet of its own or homed in the same building, is the far end: its cable ends at its PoE adapter and its cameras draw at the near radio's closet. Not when the pinned closet is a pole or outdoor box (Paramus, Englewood) |
+| An add alternate's cable | Job 04: no backbone serves only the alternate's cameras (SN-E201 note 2 runs the SN fiber for the base bid) | Add Alternate N Cable lists only the alternate Devices' runs; backbones, pre-amp and elevator drops stay in the base bid |
+| Which bid a Device schedule row is in | Job 04 SN-E302 (camera schedule) and SN-E201 (plan): one General Note, "Base bid: no work required. Additive alternate #1: provide all work as shown on this sheet"; no column, no mark at the tag, nothing on the G001 legend | A Bid column on a Device schedule with an alternate, since Plot's tables hold both bids. Plan tags and the legend stay unmarked |
+| Labor for an alternate | Job 04: the owner prices the alternate apart (the bid form's Add Alternate 1 line) | `labor show` gives the base bid's totals and each alternate's added lines (what its Devices add over the base) |
+| Site words on a building's own-site plans | Job 04 SN-E101, SN-E201 and SN-E302 print one site and address on every Student Nutrition sheet | An own-site Sheet's site or address edit reaches that building's other own-site Sheets that read the same |
+| Old head-end gear in a room that is no closet | Job 02 (Baxter ES) E102 takes the old intercom program rack out of Main Office 101 | `demo add --room` puts the row at that room, with `--sheet` for its Page, floor and building |
+
+### Owner's calls (fixes 149)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A removed camera's tag | RSA's demolition plans (job 04 SN-E101, FM-E201, PU-E101) draw the cameras to remove dashed with no tag, keyed by a sheet note. EDC's River Edge set prints a removed Device's tag alone in its ring (test/bughunt-25.test.ts pins it). Bellmawr's Removed box lists only the old set's tags | A Device marked Remove goes back to its old tag (`--oldTag`) when it has one; one with no old tag keeps its tag, as River Edge. Printing no tag waits for the owner, since it breaks bughunt-25 |
+| A plan note for the alternate | RSA writes the alternate as a General Note on its own plan sheet; Plot's plans mix base and alternate Devices and Plot writes no plan notes of its own | No plan mark; the Bid column and the BOM say it. A designer can add the note as a Keynote |

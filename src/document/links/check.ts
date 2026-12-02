@@ -1,5 +1,6 @@
 import { isVoiceLink } from "../voice-link.ts";
 import { farEndRadio } from "../closet-homes.ts";
+import { acrossLink } from "../riser/riser-wireless.ts";
 import { closetNameIn } from "../closets.ts";
 import { isWork } from "../device-status.ts";
 import { deviceChains } from "../set-schedules/device-chain.ts";
@@ -168,7 +169,10 @@ function checkRuns(host: CheckHost, devices: ReadonlyMap<string, Device>): Model
     if (!reused && device && eq?.closetId) {
       const home = homeClosetOf(host, device);
       const there = closetsOf(host).find((closet) => closet.id === eq.closetId);
-      if (home && there && home.closet.id !== there.id) {
+      // A camera on a far radio reaches the closet the link lands in (blind test set 9 job 04 round 2: the check sent the
+      // gate cameras to TR1 when they ride PTP-1-03's link to TR3).
+      const link = home && there && home.closet.id !== there.id ? acrossLink(host as unknown as Parameters<typeof acrossLink>[0], device) : null;
+      if (home && there && home.closet.id !== there.id && link?.closet.id !== there.id) {
         out.push(finding("Wrong closet", `closet:${run.id}`, `${device.name} belongs to ${closetNameIn(home.closet, closetsOf(host))}, but its cable lands on ${eq.name} in ${closetNameIn(there, closetsOf(host))}.`, at));
       }
     }

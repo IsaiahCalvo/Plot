@@ -3,7 +3,7 @@ import { demoItemsOf } from "../document/demo-items.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { ArgsError, arg, flag, need } from "./args.ts";
 import { read, write, type Command } from "./command-types.ts";
-import { findClosetRef } from "./refs.ts";
+import { findClosetRef, findSheetRef } from "./refs.ts";
 
 /**
  * `plot demo add|list|remove`: old head-end gear that comes off in a closet and has no Block on the plan (demo-items.ts):
@@ -27,16 +27,24 @@ function qtyOf(text: string | undefined): number {
 export const DEMO_COMMANDS: Command[] = [
   {
     name: "demo add",
-    usage: 'plot demo add <job> <closet>|all --description "Analog video recorder" [--model "DVR-16"] [--qty 2]',
+    usage: 'plot demo add <job> [<closet>|all] --description "Analog video recorder" [--room "Main Office 101"] [--sheet B02] [--model "DVR-16"] [--qty 2]',
     summary:
-      "Put old closet gear that has no Block on the Demolition List: an analog recorder, an encoder, a camera power supply. It prints after the Devices, at the closet. all adds it to every room closet. One undo step.",
+      "Put old head-end gear that has no Block on the Demolition List: an analog recorder, an encoder, a camera power supply. It prints after the Devices, at the closet. all adds it to every room closet. --room puts it in a room that is no closet, such as an old rack in the main office, with or without a closet; --sheet names the plan it is on, for its Page, floor and building. One undo step.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const description = need(args, "description", 'what comes off, like --description "Analog video recorder"');
         const model = flag(args, "model") ?? "";
         const qty = qtyOf(flag(args, "qty"));
+        const room = flag(args, "room")?.trim() ?? "";
+        const sheetRef = flag(args, "sheet");
+        const sheet = sheetRef === undefined ? undefined : findSheetRef(doc, sheetRef);
+        if (sheet && sheet.kind !== "plan") throw new ArgsError(`${sheetRef} is not a plan Sheet. Name the plan the gear is on, like B01.`);
+        const there = { ...(room ? { room } : {}), ...(sheet ? { sheetId: sheet.id } : {}) };
+        // An old rack in an office, not a closet (Baxter ES, blind test set 9 job 02: the intercom program rack in Main Office 101).
+        if (args.positional[1] === undefined && room) return [{ type: "addDemoItems", items: [{ closetId: "", description, model, qty, ...there }] }];
+        if (args.positional[1] === undefined) throw new ArgsError('Say where it comes off: a closet, like MDF or "TR1, Warehouse", all, or a room with --room "Main Office 101".');
         const closets = closetsOf(doc, arg(args, 1, 'the closet, like MDF or "TR1, Warehouse", or all'));
-        return [{ type: "addDemoItems", items: closets.map((closet) => ({ closetId: closet.id, description, model, qty })) }];
+        return [{ type: "addDemoItems", items: closets.map((closet) => ({ closetId: closet.id, description, model, qty, ...there })) }];
       }),
   },
   {
@@ -48,8 +56,9 @@ export const DEMO_COMMANDS: Command[] = [
         const closets = doc.closets ?? [];
         return {
           items: demoItemsOf(doc).map((item) => {
-            const closet = closets.find((one) => one.id === item.closetId);
-            return { id: item.id, closet: closet ? closetLabelIn(riserCloset(closet), closets) : "(closet gone)", description: item.description, model: item.model, qty: item.qty };
+            const closet = item.closetId ? closets.find((one) => one.id === item.closetId) : undefined;
+            const where = closet ? closetLabelIn(riserCloset(closet), closets) : item.closetId ? "(closet gone)" : "";
+            return { id: item.id, closet: where, ...(item.room ? { room: item.room } : {}), ...(item.sheetId ? { sheet: item.sheetId } : {}), description: item.description, model: item.model, qty: item.qty };
           }),
         };
       }),
