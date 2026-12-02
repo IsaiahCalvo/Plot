@@ -66,7 +66,8 @@ describe("an amplifier on three or four zones (bug 1)", () => {
 
 describe("one wire for one zone (bug 2)", () => {
   it("gives a speaker added to a zone already on 16/2 the zone's 16/2", async () => {
-    await ok("sheet", "scale", JOB, "B01", "--scale", "1\" = 20'-0\"");
+    // Bogen's chart read as feet x watts = one constant per gauge moves each wire band out (owner OK 2026-12-02): was 1" = 20'-0".
+    await ok("sheet", "scale", JOB, "B01", "--scale", "1\" = 30'-0\"");
     await ok("device", "add", JOB, "--block", "AMP", "--sheet", "B01", "--at", "1.5,1", "--zone", "1 Classrooms");
     await speakers("1 Classrooms", "Classroom 101", "4,4", "8,4", "12,4", "16,4", "20,4", "24,4", "28,4", "32,4", "34,10", "34,16");
     expect((await rows("zones")).find((row) => row.Zone === "1")?.Cable).toBe("U1H");

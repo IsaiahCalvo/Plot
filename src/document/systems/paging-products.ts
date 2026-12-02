@@ -113,13 +113,21 @@ export const BOGEN_LOSS_FEET: Readonly<Record<number, readonly number[]>> = {
   24: [2100, 1000, 700, 350, 210, 105, 50],
 };
 
-/** Longest run Bogen's chart allows for `watts` on `gauge` AWG at `lineV` (70 or 25): the next chart column up. */
+/**
+ * Longest run Bogen's chart allows for `watts` on `gauge` AWG at `lineV` (70 or 25). Each row is feet x watts = one
+ * constant for its gauge (16 AWG: 7,000 x 10 = 2,300 x 30 = 700 x 100 = 70,000; 14 AWG 112,000), as the wire's loss
+ * is: the share of power lost grows with the run and the load together. So a load between two columns reads that
+ * constant over its own watts, from the next column up, never more than the column below allows: 24 W on 18 AWG is
+ * 1,400 x 30 / 24 = 1,750 ft, not the 30 W column's 1,400 (KAL-612 fixes 157). Below the first column the chart's
+ * 5 W feet stand. Whole feet: the Zone Schedule
+ * printed 104.59183673469387 for 391 W on 18 AWG (Specialty Steel gap 7).
+ */
 export function maxRunFt(watts: number, gauge: number, lineV: 70 | 25 = 70): number | null {
   const row = BOGEN_LOSS_FEET[gauge];
   if (!row) return null;
-  const i = BOGEN_LOSS_WATTS.findIndex((w) => watts <= w);
-  // Past the chart's last column the feet fall in step with the watts (half the run for twice the load), in whole feet:
-  // the Zone Schedule printed 104.59183673469387 for 391 W on 18 AWG (Specialty Steel gap 7).
-  const feet = i < 0 ? Math.floor((row.at(-1)! * BOGEN_LOSS_WATTS.at(-1)!) / watts) : row[i]!;
+  const found = BOGEN_LOSS_WATTS.findIndex((w) => watts <= w);
+  const i = found < 0 ? row.length - 1 : found;
+  const constant = row[i]! * BOGEN_LOSS_WATTS[i]!;
+  const feet = i === 0 ? row[0]! : Math.floor(Math.min(row[i - 1]!, constant / watts));
   return lineV === 25 ? Math.floor(feet / 8) : feet;
 }

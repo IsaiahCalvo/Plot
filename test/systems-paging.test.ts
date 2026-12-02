@@ -51,9 +51,11 @@ describe("paging cables and the wire loss chart", () => {
   });
   it("reads Bogen's chart: 10 W on 18 AWG reaches 4,500 ft, 30 W 1,400 ft, a 25 V line an eighth", () => {
     expect(maxRunFt(10, 18)).toBe(4500);
-    expect(maxRunFt(24, 18)).toBe(1400);
-    expect(maxRunFt(96, 18)).toBe(415);
-    expect(maxRunFt(96, 16)).toBe(700);
+    // Bogen's chart is feet x watts = one constant per gauge (18 AWG: 1,400 x 30; 16 AWG: 700 x 100), so a load between
+    // columns reads that constant, not the next column's feet (owner OK 2026-12-02). Were 1400, 415 and 700.
+    expect(maxRunFt(24, 18)).toBe(1750);
+    expect(maxRunFt(96, 18)).toBe(432);
+    expect(maxRunFt(96, 16)).toBe(729);
     expect(maxRunFt(10, 18, 25)).toBe(562);
   });
 });
