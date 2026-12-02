@@ -130,7 +130,8 @@ describe("a hub's drawn home run is its Cable Schedule route (item 3)", () => {
     }
     // South ES drew no route: its hub keeps the estimate to the controller.
     const south = rowsOf(await run("schedule", "show", "NH", "cable")).filter((row) => row.Building === "South ES" && row.From === "GW-1-01");
-    expect(south.map((row) => row.Pathway)).toEqual(["Estimate: to the controller at the door", "Estimate: to the controller at the door"]);
+    // Its AC12 hangs in the IDF, not at a door (New Hanover SOW Rev B: hubs home-run to the AC12; owner OK 2026-12-02).
+    expect(south.map((row) => row.Pathway)).toEqual(["Estimate: no route drawn to the closet", "Estimate: no route drawn to the closet"]);
   }, 120_000);
 });
 

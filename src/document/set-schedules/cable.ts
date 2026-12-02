@@ -579,16 +579,19 @@ function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | nu
   // A first hub out in the corridor runs to its controller's closet, not to a controller at the door (blind test set 5
   // job 02 round 3: PIM-01-05, PIM-02-02 and PIM-02-05 read "to the controller at the door" beside hubs chained "along the
   // drawn route"). Along the route drawn on its plan when both ends sit on it, as the hubs after it measure; else square
-  // across, saying no route reaches it. A plan with no route drawn at all keeps the old words, which
-  // test/kal612-fixes-68.test.ts pins for a hub with no route (docs/research/rule-evidence-audit.md, fixes 76).
+  // across, saying no route reaches it. A plan with no route drawn at all says so too: it once kept "to the controller at
+  // the door" for New Hanover's South ES hub, whose AC12 hangs in the IDF (KAL-612 fixes 158, owner OK 2026-12-02).
+  // A hub that hangs right beside its AC12 (within 10 ft) keeps "to the controller at the door": nothing runs out to a
+  // closet (Berje, hub job 136 gap 1: the WH32 over the IDF Room door, its AC12 a foot away).
+  const beside = !!sheet && !!scale && panel.placement.kind === "placed" && panel.placement.sheetId === sheetId && Math.hypot(panel.placement.xIn - device.placement.xIn, panel.placement.yIn - device.placement.yIn) / scale / 12 <= 10;
   if (inCloset && pathway === TO_THE_DOOR_PANEL && sheet && scale) {
     const routed = routeInchesBetween(sheet, device, panel) ?? (busOnRoute(host, device, sheet) ? routeInchesBetween(sheet, device, panel, true) : null);
     if (routed !== null) {
       const feet = estimateFeet(routed / scale / 12);
       return withAllowance(host, device, { closet, length: `${feet} ft`, feet, pathway: ALONG_THE_ROUTE_TO_CLOSET });
     }
-    if ((sheet.pathways ?? []).some((route) => route.points.length > 1)) pathway = NO_ROUTE_TO_CLOSET;
-  }
+    if ((sheet.pathways ?? []).some((route) => route.points.length > 1) || !beside) pathway = NO_ROUTE_TO_CLOSET;
+  } else if (inCloset && pathway === TO_THE_DOOR_PANEL && !beside) pathway = NO_ROUTE_TO_CLOSET;
   if (!scale) return { closet, length: "", feet: null, pathway };
   // The real spots (a Device's placement is always its real spot, wherever its symbol sits), squared to the building.
   const a = device.placement;

@@ -6,7 +6,7 @@ import type { Table } from "./draw-kit.ts";
 import { rowKeys } from "../tables/spec.ts";
 import { boardName, distributionName, supplyBoardsInUse, verkadaBoxTag } from "./names.ts";
 import { lockText } from "./draw-tables.ts";
-import { HUB_CLOSET_BATTERY, hubClosetBoxes } from "./gateway-supply.ts";
+import { HUB_CLOSET_BATTERY, HUB_CLOSET_PART, hubClosetBoxes } from "./gateway-supply.ts";
 import { ALTRONIX_LOCK_24 } from "./catalog.ts";
 
 /**
@@ -155,7 +155,10 @@ export function hubSupplyBoardRows(builds: readonly PanelBuild[], detail: Detail
   return hubClosetBoxes(builds).map((box) => {
     const hubs = box.feeds.length === 1 ? "1 hub" : `${box.feeds.length} hubs`;
     const note = `Feeds ${hubs}, one on each output. Battery: ${HUB_CLOSET_BATTERY.maker} ${HUB_CLOSET_BATTERY.model}, 12 V ${HUB_CLOSET_BATTERY.ah} Ah`;
-    const board = `${ALTRONIX_LOCK_24.maker} ${ALTRONIX_LOCK_24.board}`;
+    // The kit the BOM buys (AL600ULACMCB): Schneider's board schedules name the AL600ULXB board with the ACM8CB on a row
+    // of its own (Columbia SEC-J07), and the hub supply has no distribution row, so the board name alone left the ACM8CB
+    // out (KAL-612 fixes 158, owner OK 2026-12-02 to change kal612-fixes-82).
+    const board = `${ALTRONIX_LOCK_24.maker} ${HUB_CLOSET_PART}`;
     return { row: [where(box.panel), box.name, box.name.replace(/^Hub Supply/, "Hub Power"), board, detail(box.panel, box.feeds), "12", "No", "SW1 ON (12 VDC)", note], panel: box.panel };
   });
 }

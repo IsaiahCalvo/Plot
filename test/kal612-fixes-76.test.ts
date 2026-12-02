@@ -111,11 +111,13 @@ describe("a shared panel page lists every panel's hub supplies (item 4)", () => 
     await run("panel", "assign", "P", "GW-1-04", "GW-1-05", "--panel", "ACP-1-02");
     const builds = panelJob(openJob(root, "P").document as never).builds;
     expect(builds).toHaveLength(2);
-    const supplies = (table: { rows: readonly (readonly string[])[] }) => table.rows.map((row) => row[0]!).filter((name) => /^Supply at /.test(name));
+    // The PIM hubs past the first share the closet's AL600, one output each (South River ES design p.1, p.2; owner OK 2026-12-02).
+    const supplies = (table: { rows: readonly (readonly string[])[] }) => table.rows.map((row) => row[0]!).filter((name) => /^Hub Supply in /.test(name));
     // Each panel alone: its own hubs past the first.
-    expect(supplies(budgetTable(builds[0]!)).length + supplies(budgetTable(builds[1]!)).length).toBe(3);
+    expect(supplies(budgetTable(builds[0]!)).length + supplies(budgetTable(builds[1]!)).length).toBe(2);
     // The page that stands for both lists all three.
-    expect(supplies(budgetTable(builds[0]!, builds)).sort()).toEqual(["Supply at GW-1-02", "Supply at GW-1-03", "Supply at GW-1-05"]);
+    expect(supplies(budgetTable(builds[0]!, builds)).sort()).toEqual(["Hub Supply in IDF"]);
+    expect(budgetTable(builds[0]!, builds).rows.find((row) => row[0] === "Hub Supply in IDF")?.[2]).toBe("3 hubs");
   }, 120_000);
 });
 

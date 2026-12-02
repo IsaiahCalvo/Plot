@@ -10,6 +10,8 @@ import { onePanel } from "./sample-one-panel.ts";
 import type { PlotDocument } from "../src/document/index.ts";
 import { cableLimitWords, cableMaxRunFt, deviceMaxRun, estimatesOver, OSDP_NODE_MAX_FT } from "../src/document/max-run.ts";
 import type { SetScheduleHost } from "../src/document/set-schedules/table.ts";
+import { panelJob } from "../src/document/panel-layout/index.ts";
+import { supplyBatteryCount } from "../src/document/panel-layout/build.ts";
 
 /**
  * KAL-612 fixes 158: held-back access control and power items, built with the owner's OK of 2026-12-02 to update old
@@ -85,4 +87,21 @@ describe("an A60 door's reader is OSDP on a Mercury panel, though its row names 
     doc = openJob(root, "R1").document as unknown as SetScheduleHost;
     expect(deviceMaxRun(doc, doc.devices[0]!)?.maxFt).toBe(250);
   }, 120_000);
+});
+
+describe("hub and lock supplies (item 2)", () => {
+  it("buys one Maximal33D with four batteries for a 12-lock Mercury panel, not two AL600ULACM", async () => {
+    await run("job", "new", "M16", "--name", "M16");
+    await run("closet", "add", "M16", "--floor", "1", "--name", "MDF", "--room", "Storage");
+    await run("closet", "spot", "M16", "MDF", "--sheet", "B01", "--at", "2,3");
+    await run("device", "add", "M16", "--block", "ACP", "--sheet", "B01", "--at", "2,2", "--location", "Storage");
+    const at = Array.from({ length: 12 }, (_, i) => ["--at", `${3 + (i % 6) * 1.2},${4 + Math.floor(i / 6)}`]).flat();
+    await run("device", "add", "M16", "--block", "CR", "--sheet", "B01", ...at, "--typical", "A1");
+    expect((await line("M16", "Maximal33D"))?.Qty).toBe("1");
+    expect(await line("M16", "AL600ULACM")).toBeUndefined();
+    const build = panelJob(openJob(root, "M16").document as never).builds[0]!;
+    const lock = build.supplies.find((s) => s.role === "lock")!;
+    expect([lock.product.model, lock.product.outputs, lock.product.distribution?.boards]).toEqual(["Maximal33D", 16, 2]);
+    expect(supplyBatteryCount(lock.product)).toBe(4);
+  }, 180_000);
 });

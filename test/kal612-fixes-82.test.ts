@@ -67,7 +67,8 @@ describe("the closet's hub supply shows with the closet's other gear (item 1)", 
     const tables = h01Tables(panelJob(document).builds, () => "M1");
     const supply = tables.find((table) => table.title === "Power Supply Board Schedule")!;
     const hub = supply.rows.find((row) => row[1] === "Hub Supply in MDF");
-    expect(hub).toEqual(["MDF", "Hub Supply in MDF", "Hub Power in MDF", "Altronix AL600ULXB", "M1", "12", "No", "SW1 ON (12 VDC)", "Feeds 4 hubs, one on each output. Battery: Altronix BT126, 12 V 7 Ah"]);
+    // The kit the BOM buys: Schneider names the AL600ULXB board only with the ACM8CB on its own row (Columbia SEC-J07), and this row has none (owner OK 2026-12-02).
+    expect(hub).toEqual(["MDF", "Hub Supply in MDF", "Hub Power in MDF", "Altronix AL600ULACMCB", "M1", "12", "No", "SW1 ON (12 VDC)", "Feeds 4 hubs, one on each output. Battery: Altronix BT126, 12 V 7 Ah"]);
     expect((supply as { cells?: { devices: string[][] } }).cells?.devices).toHaveLength(supply.rows.length);
     const grid = (await run("schedule", "show", "C", "board")).rows as { cells: Row }[];
     expect(grid.filter((row) => Object.values(row.cells).includes("Hub Supply in MDF"))).toHaveLength(1);

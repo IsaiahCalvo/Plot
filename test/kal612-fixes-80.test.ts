@@ -130,10 +130,12 @@ describe("hub supplies: one a closet, on H01 as on the BOM (items 2 and 4)", () 
     expect(closet.map((row) => row[2])).toEqual(["5 hubs", "4 hubs"]);
   }, 240_000);
 
-  it("a lone hub past the first stays on its AL175ULX when the closet's AL600 is full", async () => {
+  it("a lone ninth hub past the first buys a second AL600 when the closet's first is full", async () => {
     // 3 + 3 + 2 hubs past the first fill one AL600's 8 outputs: the lone ninth would need a second supply.
     await hubJob("N", 13, [gw(1, 4), gw(5, 8), gw(9, 11), gw(12, 13)]);
-    expect((await line("N", "AL600ULACMCB"))?.Qty).toBe("1");
-    expect((await line("N", "AL175ULX"))?.Qty).toBe("1");
+    // The ninth buys a second AL600, as 3 + 3 + 3 does: South River ES design p.3 sizes its closet AL600s by amps and buys no AL175ULX for an ENGAGE hub (owner OK 2026-12-02).
+    expect((await line("N", "AL600ULACMCB"))?.Qty).toBe("2");
+    // No AL175ULX beside the closet's AL600s (South River ES calculator; East Rockaway "an individual 12VDC feed" for each GWE; owner OK 2026-12-02).
+    expect(await line("N", "AL175ULX")).toBeUndefined();
   }, 240_000);
 });

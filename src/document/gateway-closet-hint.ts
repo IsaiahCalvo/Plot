@@ -73,7 +73,8 @@ export function gatewayClosets(doc: PlotDocument): { nearer: NearerCloset[]; far
         const lead = landing.door.lead;
         const ids = new Set(landing.door.members.map((member) => member.id));
         const homes = new Set((landing.door.wiring?.cables ?? []).filter((cable) => cable.home).map((cable) => cable.code));
-        const own = runs.filter((run) => ids.has(run.deviceId) && homes.has(run.code));
+        // The bus is the chain: a hub's 12 VDC home run to a hub supply (a PIM's E2 to the closet AL600) is no part of it.
+        const own = runs.filter((run) => ids.has(run.deviceId) && homes.has(run.code) && !/^(Hub Supply in|Supply at) /.test(run.to ?? ""));
         const feet = own.reduce((most, run) => Math.max(most, run.feet ?? 0), 0);
         chain += feet;
         const arm = sides?.get(landing.door) ?? -1;

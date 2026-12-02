@@ -103,7 +103,8 @@ describe("labor, power and parts for hubs (items 4 to 6)", () => {
     const rows = powerBudget(build);
     const hubs = rows.flatMap((row) => row.loads.filter((load) => load.hub));
     expect(hubs).toHaveLength(4);
-    expect(rows.filter((row) => /^Supply at /.test(row.supply))).toHaveLength(3);
+    // The three past the first share the closet's AL600, one output each (South River ES design p.1, p.2; owner OK 2026-12-02).
+    expect(rows.filter((row) => /^Hub Supply in /.test(row.supply))).toHaveLength(1);
   }, 120_000);
 
   it("buys the LE lock, its batteries, fobs, jig and clamps, and one closet supply for its ENGAGE hubs", async () => {
