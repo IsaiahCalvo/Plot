@@ -1043,11 +1043,6 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
   transition: left var(--dur-grow) var(--ease-grow);
 }
 
-/* Fill the canvas and back: the band slides to its new edges (schedule-dock.ts). */
-.schedule-dock.is-easing {
-  transition: height var(--motion-panel) var(--ease-out), left var(--motion-panel) var(--ease-out), right var(--motion-panel) var(--ease-out);
-}
-
 /* Filled to the canvas there is no plan above to share with: no edge to drag, no rule on top. */
 .schedule-dock:has(.schedule-card.is-full) {
   border-top-color: transparent;
@@ -1885,8 +1880,11 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
   border-radius: 1px;
 }
 
+/* It glides from cell to cell by its transform alone. Its size steps with the
+   columns' widths: a size that eased was a layout change on every frame, and
+   a scale would stretch its 2px edge (KAL-864). */
 .sc-grid-move.is-live {
-  transition: transform var(--dur-resize) var(--ease-out), width var(--dur-resize) var(--ease-out), height var(--dur-resize) var(--ease-out);
+  transition: transform var(--dur-resize) var(--ease-out);
 }
 
 .sc-grid-move.is-copy::after {

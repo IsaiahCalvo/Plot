@@ -137,3 +137,15 @@ describe("Fewer cameras with Reduce motion", () => {
     }
   });
 });
+
+describe("the Schedule band and the table's move outline", () => {
+  it("animate no height, left, right or width", () => {
+    const panels = css("panels");
+    expect(panels).not.toContain(".schedule-dock.is-easing");
+    expect(panels).not.toMatch(/transition:[^;]*\b(width|height) var\(--dur-resize\)/);
+    expect(panels).toMatch(/\.sc-grid-move\.is-live \{\s*transition: transform var\(--dur-resize\) var\(--ease-out\);\s*\}/);
+    const dock = readFileSync("src/sheet/schedule-dock.ts", "utf8");
+    expect(dock).toContain("clipPath: `inset(0 ${now.width - was.width}px 0 0)`");
+    expect(dock).not.toContain("is-easing");
+  });
+});

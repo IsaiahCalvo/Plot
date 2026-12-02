@@ -310,6 +310,8 @@ function morphBetween(start: Comment, end: Comment, fresh: DocumentFragment): vo
 
 /** Rows a change may move: the panel slides them to their new places. */
 const SETTLE_ROWS = "[data-flip-key], [data-front-legend-row]";
+/** The panel's own height settle only (measureForSettle); the rows slide on --motion-panel. */
+const SETTLE_MS = 180;
 
 function settleMs(): number {
   if (typeof getComputedStyle !== "function" || typeof document === "undefined") return 200;
@@ -402,9 +404,13 @@ function measureForSettle(panel: HTMLElement): (() => void) | null {
     const settle = (): void => {
       if (!panel.isConnected) return;
       const next = panel.getBoundingClientRect().height;
-      const duration = settleMs();
-      if (duration > 0 && Math.abs(next - height) > 1) {
-        panel.animate([{ height: `${height}px`, overflow: "hidden" }, { height: `${next}px`, overflow: "hidden" }], { duration, easing: settleEase() });
+      // Put back as it was before the token sweep (KAL-864 review): this one eases a height, which
+      // the suite never animates, and no transform can stand in for it. It shows only on the phone's
+      // Properties drawer (on a desk the body fills a full-height panel and keeps its height); there a
+      // translate pushes the drawer over the bottom bar or opens a gap above it, and a scale stretches
+      // its rows. It stays a layout ease until that drawer is reworked.
+      if (Math.abs(next - height) > 1) {
+        panel.animate([{ height: `${height}px`, overflow: "hidden" }, { height: `${next}px`, overflow: "hidden" }], { duration: SETTLE_MS, easing: "ease-out" });
       }
       rows?.();
     };
