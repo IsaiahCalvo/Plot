@@ -451,13 +451,18 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   // wall layout and the Cable Schedule have them: the riser drew neither BE-1-01 nor BE-2-01 and sent IDF-2's zones "To
   // BP-1-01 (IDF-1)", though the schedules land them on BE-2-01 in IDF-2 (blind test set 8 job 03 bug 2; SE-705A, the
   // real set, puts zone expanders in the closets). One in another closet than its panel runs its bus (D3) on to it.
+  // Only the first module in a closet runs its bus on to the panel's closet; the next ones chain from it inside the
+  // closet, as the Cable Schedule lists them (alarm-module-runs.ts). C01 printed "(5) D3 on to MDF" where the schedule
+  // pulls one run (blind test set 9 job 03 round 3, KAL-612 fixes 151 item 3).
+  const busFrom = new Set<string>();
   if (!hidden.has("intrusion")) for (const one of alarmPlan.added) {
     if (!one.closet || !plan.closets.some((closet) => closet.id === one.closet)) continue;
     headEnd.set(one.closet, [...(headEnd.get(one.closet) ?? []), { id: one.device.id, name: one.device.name, codes: "", system: "be" }]);
     const head = (host.devices as readonly Device[]).find((device) => device.name === one.panel);
     const panelHome = head ? deviceHome(host, head)?.closet : undefined;
     const bus = addedBusType(host, one.device);
-    if (!panelHome || panelHome.id === one.closet || !bus) continue;
+    if (!panelHome || panelHome.id === one.closet || !bus || busFrom.has(`${one.panel}\u0000${one.closet}`)) continue;
+    busFrom.add(`${one.panel}\u0000${one.closet}`);
     const from = onward.get(one.closet) ?? new Map<string, { cables: CableItem[]; deviceIds: string[] }>();
     const entry = from.get(panelHome.id) ?? { cables: [], deviceIds: [] };
     from.set(panelHome.id, { cables: addCables(entry.cables, [{ cableTypeId: bus.id, count: 1 }]), deviceIds: entry.deviceIds });

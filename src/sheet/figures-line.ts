@@ -168,6 +168,9 @@ export function lineArt(id: PlanSymbolId, exterior: boolean, model = ""): string
       return boxed("DPC", body);
     case "alarmMotion":
       return `${box(PEN, 4.5, 6, 15, 12.5, body)}${line(PEN, "M4.5 6 L12 18.5 L19.5 6", 1.1)}${letters(PEN, "PIR", 12, 9.4, 3.4, 0.9)}`;
+    case "alarmGlass":
+      // Boxed GB, as an engineer's legend marks a glass break beside the circled MS (Begich MS, Coffman, legend p2).
+      return boxed("GB", body);
     // A cellular booster (job 169 gap 5), after EDC's legend: the amplifier boxed with its code, a ceiling dome as a
     // cross, a low-profile dome as a smaller cross on its round reflector, a wall panel as a triangle off the wall
     // (the heavy bar is the wall it hangs on). One ink, so each kind reads apart by its shape alone.

@@ -39,6 +39,7 @@ import { readersBesideDoors } from "./door-schedule.ts";
 import { deviceField } from "./device.ts";
 import { SPOT_BY_OWNER } from "./set-check.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
+import { alarmModuleRuns } from "./set-schedules/alarm-module-runs.ts";
 import { isLayerHidden, type Layer, isDeviceHidden, statusLayerOf } from "./layers.ts";
 import { geomBox } from "./shapes.ts";
 import { textInkBoxes } from "./text-ink.ts";
@@ -191,6 +192,7 @@ export type SetWarning =
   /** Backbones EDC pulls that nothing measures: two buildings' closets no plan shows together (campus bughunt, Nov 17). */
   | { readonly kind: "fiberNotPlenum"; readonly code: string; readonly from: string; readonly to: string; readonly installation: string; readonly part: string | null }
   | { readonly kind: "backboneNoLength"; readonly lines: readonly { readonly from: string; readonly to: string; readonly oneBuilding?: true }[] }
+  | { readonly kind: "alarmBusNoLength"; readonly runs: readonly { readonly module: string; readonly tag: string; readonly from: string; readonly to: string }[] }
   /**
    * A backbone between floors whose plans do not line up: Plot counts the rise alone, as if the closets stood one above
    * the other (KAL-612 fixes 102, blind test set 6 job 01 bug 2). Each closet's plan, to pin them with `sheet line-up`.
@@ -380,7 +382,7 @@ export function setWarnings(host: Host): SetWarning[] {
     for (const change of since.changes) out.push({ kind: "tagChanged", revision: since.revision, change });
     for (const move of portsMovedSinceIssue(host as never)) out.push({ kind: "portMoved", deviceId: move.deviceId, move });
   }
-  if (host.stencil && host.typicals && host.cableTypes) out.push(...closetsToVerify(host as unknown as SetScheduleHost), ...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
+  if (host.stencil && host.typicals && host.cableTypes) out.push(...closetsToVerify(host as unknown as SetScheduleHost), ...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets), ...alarmBusesNoLength(host as unknown as SetScheduleHost));
   out.push(...copperBackbones(host), ...backbonesNoLength(host), ...backbonesRiseOnly(host), ...fiberNotPlenum(host));
   if (host.cableTypes) out.push(...backboneRouteMisses(host as never).map((miss): SetWarning => ({ kind: "backboneRouteMiss", miss })));
   out.push(...wallsNotSurveyed(host), ...racksFull(host), ...switchesFull(host), ...poeShorts(host), ...enclosuresFull(host), ...nvrsNoModel(host), ...nvrsTooSmall(host), ...smallLockSupplies(host));
@@ -576,6 +578,16 @@ function backbonesNoLength(host: Host): SetWarning[] {
     lines.push({ from: closetNameIn(from, closets), to: closetNameIn(to, closets), ...(sameBuilding(from.building ?? "", to.building ?? "") ? { oneBuilding: true as const } : {}) });
   }
   return lines.length > 0 ? [{ kind: "backboneNoLength", lines }] : [];
+}
+
+/**
+ * The bus run of an alarm module Plot adds in a closet, across to the panel's closet, that no plan measures and no one
+ * typed: the Cable Schedule printed it blank, the Bill of Materials bought it short ("17 runs, 15 measured"), and Issue
+ * said nothing (blind test set 9 job 03 round 3, KAL-612 fixes 151 item 2). One warning for the job.
+ */
+function alarmBusesNoLength(host: SetScheduleHost): SetWarning[] {
+  const runs = alarmModuleRuns(host).filter((run) => run.across && run.feet === null).map((run) => ({ module: run.device.name, tag: run.tag, from: run.across!.closet, to: run.across!.panelCloset }));
+  return runs.length > 0 ? [{ kind: "alarmBusNoLength", runs }] : [];
 }
 
 /** The drawing number of the first plan a closet's own tag stands on (not a riser tag), or null. */
@@ -1086,6 +1098,12 @@ export function setWarningText(warning: SetWarning): string {
       // two spots when one is drawn turned (fixes 106).
       const pin = warning.lines.some((line) => line.oneBuilding) ? " A pin needs a spot both plans show, such as a column or a stair corner. If the two closets' plans share one, pin them together there instead and Plot measures it: plot sheet line-up <job> <sheet> --at x,y --to <sheet> --to-at x,y. Give --at and --to-at twice when one plan is drawn turned." : "";
       return `${which} no length${list}: no plan shows both closets, so the Cable Schedule prints no feet and the Bill of Materials buys none. Type the measured length: plot riser backbone edit <job> --from "${first.from}" --to "${first.to}" --length 400.${pin}`;
+    }
+    case "alarmBusNoLength": {
+      const first = warning.runs[0]!;
+      const which = warning.runs.length === 1 ? `The alarm bus run ${first.tag} from ${first.from} to ${first.to} has` : `${warning.runs.length} alarm bus runs have`;
+      const list = warning.runs.length === 1 ? "" : ` (${warning.runs.slice(0, 4).map((run) => `${run.tag}, ${run.from} to ${run.to}`).join("; ")}${warning.runs.length > 4 ? `; and ${warning.runs.length - 4} more` : ""})`;
+      return `${which} no length${list}: no plan shows both closets, so the Cable Schedule prints no feet and the Bill of Materials buys none. Type the measured length: plot device set <job> ${first.module} --cableLength 250. Or pin the two closets' plans together at a spot they share, and Plot measures it: plot sheet line-up <job> <sheet> --at x,y --to <sheet> --to-at x,y.`;
     }
     case "backboneRiseOnly": {
       const first = warning.lines[0]!;

@@ -26,6 +26,11 @@ export type AlarmModuleRun = {
   readonly pathway: string;
   readonly feet: number | null;
   readonly typical: string;
+  /**
+   * The closet whose run this is, when it is the first module there and runs across to the panel's closet: its length
+   * takes typing (Closet.alarmBusFt), and a blank one is a `job check` warning. Absent for a run inside one closet.
+   */
+  readonly across?: { readonly closetId: string; readonly closet: string; readonly panelCloset: string; readonly typed: boolean };
 };
 
 /** "BE-2-12" as its cable tag reads, by the expander rule BE-xx-yy: "BE-02-12". */
@@ -71,9 +76,13 @@ export function alarmModuleRuns(host: SetScheduleHost): AlarmModuleRun[] {
     const key = `${one.panel}\u0000${closet?.id ?? ""}`;
     const prev = before.get(key);
     before.set(key, one.device.name);
-    const across = !prev && closet && panelCloset && closet.id !== panelCloset.id ? closetLeg(host, closet, panelCloset) ?? fromClosetSpot(host, one.device, closet, panelCloset) : null;
-    const feet = prev || !closet || !panelCloset || closet.id === panelCloset.id ? estimateFeet(0) : across;
-    const pathway = prev ? `Estimate: ${one.bus} bus from ${prev}` : closet && panelCloset && closet.id !== panelCloset.id ? `Estimate: ${one.bus} bus to ${panelCloset.name}` : `Estimate: in the closet with ${one.panel}`;
+    const crosses = !prev && !!closet && !!panelCloset && closet.id !== panelCloset.id;
+    // The length he typed for this closet's bus wins (blind test set 9 job 03 round 3, KAL-612 fixes 151 item 2: IDF 1 and
+    // IDF 2 on their own area plans, the MDF on a third, so no plan measured BE-02-01 or BE-02-06 and nothing took a length).
+    const typed = crosses ? closet!.alarmBusFt ?? null : null;
+    const across = crosses ? typed ?? closetLeg(host, closet!, panelCloset!) ?? fromClosetSpot(host, one.device, closet!, panelCloset!) : null;
+    const feet = crosses ? across : estimateFeet(0);
+    const pathway = prev ? `Estimate: ${one.bus} bus from ${prev}` : crosses ? (typed !== null ? `${one.bus} bus to ${panelCloset!.name}, typed length` : `Estimate: ${one.bus} bus to ${panelCloset!.name}`) : `Estimate: in the closet with ${one.panel}`;
     return {
       device: one.device,
       tag: cableTagOf(one.device.name),
@@ -84,6 +93,7 @@ export function alarmModuleRuns(host: SetScheduleHost): AlarmModuleRun[] {
       pathway,
       feet,
       typical: typical ? typicalCode(typical) : "",
+      ...(crosses ? { across: { closetId: closet!.id, closet: closetText(closet!, closets), panelCloset: closetText(panelCloset!, closets), typed: typed !== null } } : {}),
     };
   });
 }

@@ -7,6 +7,7 @@ import { closetLabelIn, closetPlanOf } from "../document/closets.ts";
 import type { FieldKind } from "../shell/field-kinds.ts";
 import type { BomItemAction } from "../document/bom-items.ts";
 import { BOM_ITEM_ROW, OTHER_ITEMS } from "../document/set-schedules/bom.ts";
+import { ALARM_BUS_ROW } from "../document/set-schedules/cable.ts";
 import { derivedRoomsSerial, withDerivedLocations } from "./derived-rooms.ts";
 import { areaBomTable } from "../document/area-bom.ts";
 import { devicesInAreaFilter } from "./area-filter-state.ts";
@@ -407,7 +408,8 @@ export type GridEditAction =
   | { readonly type: "setHomeCloset"; readonly deviceIds: readonly string[]; readonly closetId: string | null }
   | BomItemAction
   | LaborAction
-  | CellNoteAction;
+  | CellNoteAction
+  | { readonly type: "editCloset"; readonly closetId: string; readonly patch: { readonly alarmBusFt?: number } };
 
 /** Old-style schedule columns that hold a bare number, by column key. */
 const NUMBER_COLUMNS: Readonly<Record<string, FieldKind>> = { mountHeight: "height", recordKbps: "number", fps: "number", recordDays: "number", motion: "percent" };
@@ -494,6 +496,12 @@ function setActionForEdit(view: GridView, edit: GridEdit, edits: readonly GridEd
     case "runLength": {
       const problem = cableLengthProblem(value);
       if (problem) throw new Error(problem);
+      // An added alarm module's run across to the panel's closet keeps its length on its closet (KAL-612 fixes 151).
+      if (target.deviceId.startsWith(ALARM_BUS_ROW)) {
+        if (cableLengthTbd(value)) throw new Error("Type the bus run's length in feet, like 250, or clear it to let Plot measure.");
+        const feet = typedCableFeet(value);
+        return { type: "editCloset", closetId: target.deviceId.slice(ALARM_BUS_ROW.length), patch: feet === null ? { alarmBusFt: undefined } : { alarmBusFt: feet } };
+      }
       // The row's own cable takes it; a row with no run of its own writes the Device's one Cable length.
       return target.runId && !cableLengthTbd(value) ? { type: "setRunLength", runId: target.runId, lengthFt: typedCableFeet(value) } : { type: "editScheduleField", deviceId: target.deviceId, field: "cableLength", value };
     }
@@ -561,6 +569,7 @@ function actionValue(action: GridEditAction): string {
   // A port move is already no change when it would be: always sent.
   if (action.type === "setPanelPort") return "\u0000";
   if (action.type === "setRunLength") return action.lengthFt === null ? "" : `${action.lengthFt} ft`;
+  if (action.type === "editCloset") return action.patch.alarmBusFt === undefined ? "" : `${action.patch.alarmBusFt} ft`;
   if (action.type === "setHomeCloset" || action.type === "setLabor") return "\u0000";
   return action.type === "setDeviceLinkText" ? action.text : action.type === "setRunLabel" ? action.label : action.value;
 }

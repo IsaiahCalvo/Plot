@@ -44,6 +44,7 @@ const FITS: Partial<Record<FigureId, readonly TypicalKind[]>> = {
   siren: ["alarm", "av"],
   alarmContact: ["alarm", "door"],
   alarmMotion: ["alarm", "misc"],
+  alarmGlass: ["alarm", "misc"],
 };
 
 const FIGURE_WORDS: Partial<Record<FigureId, string>> = {
@@ -51,7 +52,7 @@ const FIGURE_WORDS: Partial<Record<FigureId, string>> = {
   button: "a push button", acp: "an access control panel", intercom: "an intercom", switch: "a switch", wap: "a wireless access point",
   speaker: "a speaker", dataOutlet: "a data outlet", keypad: "a keypad", rex: "a request-to-exit sensor",
   hub: "an alarm hub", gateway: "a gateway", airSensor: "an air quality sensor", strobe: "a strobe", clock: "a clock",
-  alarmPanel: "an alarm panel", siren: "a siren strobe", alarmContact: "an alarm door contact", alarmMotion: "an alarm motion sensor",
+  alarmPanel: "an alarm panel", siren: "a siren strobe", alarmContact: "an alarm door contact", alarmMotion: "an alarm motion sensor", alarmGlass: "a glass break detector",
   deskStation: "an intercom desk station", viewingStation: "a video viewing station", lock: "an electronic lock",
 };
 

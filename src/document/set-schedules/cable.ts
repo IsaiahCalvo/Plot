@@ -1269,6 +1269,8 @@ function lockedOf(tag: boolean, location: boolean): { locked?: string[] } {
 export const BACKBONE_HEADING = "Backbones";
 /** The Cable Schedule group of the bus runs to the alarm modules Plot adds. */
 export const ALARM_MODULE_HEADING = "Alarm Modules";
+/** The row key of an added alarm module's run across to the panel's closet: its Length is the closet's alarm bus. */
+export const ALARM_BUS_ROW = "alarm-bus:";
 export const PREAMP_HEADING = "Closet Gear";
 
 /** The Cable Schedule group of each elevator controller's own network cable. */
@@ -1477,7 +1479,8 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
   const modules = alarmModuleRuns(host).map((run): SetRow => ({
     deviceIds: [],
     cells: [run.tag, run.code, cableTypeText(host, run.code), run.device.name, run.location, run.closet, run.to, "", run.pathway, run.feet === null ? "" : `${run.feet} ft`, run.typical, ""],
-    locked: ["tag", "location", "length"],
+    // The run across to the panel's closet takes a typed Length, kept on its closet (KAL-612 fixes 151 item 2).
+    ...(run.across ? { target: `${ALARM_BUS_ROW}${run.across.closetId}`, locked: ["tag", "location"] } : { locked: ["tag", "location", "length"] }),
   }));
   if (modules.length) groups.push({ heading: ALARM_MODULE_HEADING, rows: modules });
   const preamps = preampRows(host);

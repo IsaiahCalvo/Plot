@@ -61,6 +61,8 @@ export const FIGURE_IDS = [
   "siren",
   "alarmContact",
   "alarmMotion",
+  // A glass break detector (KAL-612 fixes 151): engineers' legends draw it apart from the motion sensor.
+  "alarmGlass",
   // Monitoring at a desk (Davion gap 7, Verkada's calculator BOM): the intercom desk station, an iPad on its stand,
   // and the VX52 viewing station behind its monitor.
   "deskStation",

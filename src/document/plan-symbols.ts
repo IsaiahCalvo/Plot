@@ -156,7 +156,7 @@ export const SYMBOL_WORDS: Readonly<Record<PlanSymbolId, string>> = {
   buttonBox: "Button box", lensPanel: "LENS cabinet", sign: "Signboard", clockIp: "IP clock", clockWired: "Wired clock", clockTwo: "Two-sided clock",
   clockGuard: "Gym clock", clockDigital: "Digital clock", clockMaster: "Master clock", repeater: "Clock repeater",
   gateway: "Gateway", airSensor: "Air quality sensor", dataOutlet: "Data outlet",
-  alarmPanel: "Alarm panel", siren: "Siren strobe", alarmContact: "Alarm door contact", alarmMotion: "Alarm motion sensor",
+  alarmPanel: "Alarm panel", siren: "Siren strobe", alarmContact: "Alarm door contact", alarmMotion: "Alarm motion sensor", alarmGlass: "Glass break detector",
   deskStation: "Intercom desk station", viewingStation: "Video viewing station", lock: "Electronic lock",
   handhole: "Ground hand-hole, by GC",
   cameraPole: "Camera pole",
@@ -264,6 +264,18 @@ function modelOf(typical: Typical | null, id: PlanSymbolId): string {
 
 const marksFor = cornerMarks;
 
+/**
+ * An alarm Typical whose detector is a glass break: I34 and I35, a copy of one, or one whose cable rule or part says so
+ * (GB-xx-yy, "Glass Break Detector"). Security legends draw it apart from the motion sensor: a box lettered GB beside
+ * the circled MS (Begich MS E001, Coffman, blind test set 9 job 03 legend p2), or a round detector on its base
+ * (Galaxy office floors, Package 2 Rev 4 p4, blind test set 6 job 03). KAL-612 fixes 151 item 4.
+ */
+export function isGlassBreakTypical(typical: Typical | null | undefined): boolean {
+  if (!typical || typical.kind !== "alarm") return false;
+  if (/^lib-alarm-i3[45]$/.test(typical.library?.id ?? "") || /^GB-/i.test(typical.cableLabelRule.trim())) return true;
+  return (typical.wiring?.parts ?? []).some((part) => /glass ?break/i.test(part.label ?? ""));
+}
+
 /** The symbol one Device draws on the plan and in the Legend. */
 export function deviceSymbol(document: Doc, device: Device, block: Block): SymbolKey {
   const typical = deviceTypical(document, device);
@@ -272,7 +284,9 @@ export function deviceSymbol(document: Doc, device: Device, block: Block): Symbo
   // A booster's amplifier and antennas draw their own symbols, never the clock repeater or the Wi-Fi gateway their
   // figure would (job 169 gap 5: "Clock Repeater" for a wall panel, "Gateway" for the BDA).
   const cell = block.figure === "camera" ? null : cellularKind(document, { blockId: block.id, typical: device.typical } as Device);
-  const refined = cell ? CELLULAR_SYMBOL[cell] : block.figure === "camera" ? cameraSymbol(typical) : refine(block.figure, `${block.name} ${typical?.subtitle ?? ""}`);
+  const narrowed = cell ? CELLULAR_SYMBOL[cell] : block.figure === "camera" ? cameraSymbol(typical) : refine(block.figure, `${block.name} ${typical?.subtitle ?? ""}`);
+  // A glass break on a motion Block draws as a glass break: Plot's own hint put I34's Block on the motion figure.
+  const refined = narrowed === "alarmMotion" && isGlassBreakTypical(typical) ? "alarmGlass" : narrowed;
   // A horn throws sound one way: its own symbol shows which (look pass 2: "horns show no aim").
   const id: PlanSymbolId = refined === "speaker" && isHornDevice(document, device) ? "horn" : refined;
   const sounds = id === "speaker" || id === "horn";

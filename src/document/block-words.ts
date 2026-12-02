@@ -46,6 +46,7 @@ const FIGURE_WORD: Readonly<Record<string, string>> = {
   siren: "Siren strobe",
   alarmContact: "Alarm door contact",
   alarmMotion: "Alarm motion sensor",
+  alarmGlass: "Glass break detector",
   deskStation: "Intercom desk station",
   viewingStation: "Video viewing station",
   lock: "Electronic lock",

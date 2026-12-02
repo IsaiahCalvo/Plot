@@ -111,7 +111,10 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
       return {
         closets: closets.map((item) => {
           if (item.id !== action.closetId) return item;
-          const { verify, assumed, ...next } = { ...item, ...action.patch, ...(name ? { name } : {}) };
+          const { verify, assumed, ...merged } = { ...item, ...action.patch, ...(name ? { name } : {}) };
+          // A cleared alarm bus length leaves no key behind, as a saved file would read it.
+          const { alarmBusFt, ...rest } = merged;
+          const next = alarmBusFt === undefined ? rest : { ...rest, alarmBusFt };
           // "Verify in field" and "assumed" are there or not: switched off, the closet is saved without the key.
           // One rules out the other: a room that is a guess is not unknown (KAL-714).
           const known = "verify" in action.patch && action.patch.verify === true ? "verify" : "assumed" in action.patch && action.patch.assumed === true ? "assumed" : verify === true ? "verify" : assumed === true ? "assumed" : null;

@@ -195,6 +195,11 @@ export function edcArt(id: PlanSymbolId, exterior: boolean, model: string): stri
       return `${box(pen("#d62828", 1.1), 4.5, 8, 15, 8, "#ffffff")}${hatchRect(4.5, 8, 15, 8, 1.3, "#d62828", 0.35)}${letters(pen("#7f0000", 0.9), "A", 12, 12, 4.6, 0.9)}`;
     case "alarmMotion":
       return `${box(pen("#7f0000", 1.2), 4.5, 6, 15, 12.5, exterior ? "#ffffff" : "#ffd6d6")}${line(pen("#d62828", 1.2), "M4.5 6 L12 18.5 L19.5 6 M4.5 13 L12 18.5 L19.5 13")}`;
+    case "alarmGlass":
+      // A glass break detector as a security legend draws it: a round detector with a crack across, on its base
+      // (Galaxy office floors, Package 2 Rev 4 p4), in the alarm's red so it reads apart from the motion box. Always
+      // indoors, so one fill.
+      return `${shape(pen("#7f0000", 1.1), "M9 15.4 L7.4 20 H16.6 L15 15.4 Z", "#ffd6d6")}${ring(pen("#7f0000", 1.2), 12, 10, 6, "#ffd6d6")}${line(pen("#d62828", 1.2), "M6.2 9.4 L9.2 8 L11 10.8 L13.4 8.4 L15.2 11 L17.8 9.8")}`;
     // Monitoring at a desk (Davion gap 7), drawn to the makers' proportions in plan-view elevation.
     case "deskStation":
       // Apple's 11-inch iPad (ACCX-TBL-3), 9.79 x 7.07 in, landscape on its stand: the intercom's yellow screen.

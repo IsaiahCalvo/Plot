@@ -15,6 +15,7 @@ import { isButtonPoint } from "../document/panel-layout/build.ts";
 import type { Typical } from "../document/typicals.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { blockList } from "./describe.ts";
+import { jobAlarmMaker } from "./job-alarm.ts";
 import { findBlockRef, findDeviceRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { typicalCameraStep } from "./commands-device.ts";
@@ -71,17 +72,27 @@ export function libraryMatches(typicals: readonly Typical[], words: readonly str
   });
 }
 
-/** The plan figure a Block for each alarm role draws. */
+/**
+ * The plan figure a Block for each alarm role draws. A glass break's Block stays on alarmMotion (a merged test pins that
+ * hint, kal612-fixes-147); the plan still draws it as a glass break from its Typical (plan-symbols.ts, fixes 151).
+ */
 const ALARM_FIGURE: Readonly<Record<IntrusionRole, string>> = {
   bp: "alarmPanel", be: "alarmPanel", om: "alarmPanel", kp: "keypad", ss: "siren", ms: "alarmMotion", wms: "alarmMotion", gb: "alarmMotion",
   dpc: "alarmContact", wds: "alarmContact", mp: "alarmContact", sp: "alarmContact", pb: "button", db: "button", ks: "button", wh: "hub",
 };
 
-/** The job's alarm panel line, by the library alarm Typicals it holds (after `job alarm bosch|dsc`), else null. */
+/**
+ * The job's alarm panel line: by the library alarm Typicals it holds, else by its pick (`job alarm bosch|dsc`), which
+ * points the BP Block at the maker's panel before any Typical comes in. Else null. Blind test set 9 round 3, jobs 02
+ * and 03 (KAL-612 fixes 151 item 1): `job alarm bosch` then `block find glass` listed Honeywell's M6 first and hinted
+ * `--figure equipment --typical M6`, until a placed Device copied I26 into the job.
+ */
 export function jobAlarmFamily(doc: PlotDocument): "bosch" | "dsc" | null {
   const codes = doc.typicals.map((t) => /^lib-alarm-(i\d+)$/.exec(t.library?.id ?? "")?.[1]?.toUpperCase() ?? "");
   if (codes.includes("I26")) return "bosch";
-  return codes.includes("I18") ? "dsc" : null;
+  if (codes.includes("I18")) return "dsc";
+  const picked = jobAlarmMaker(doc);
+  return picked === "verkada" ? null : picked;
 }
 
 const tokensOf = (text: string): string[] => text.toLowerCase().split(/[\s,/()]+/).filter(Boolean);

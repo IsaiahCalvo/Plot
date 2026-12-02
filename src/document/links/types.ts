@@ -51,6 +51,11 @@ export type Closet = {
    * The riser says "assumed" beside the room and the Pending RFI Log asks to confirm it. Never with `verify`.
    */
   readonly assumed?: true;
+  /**
+   * Feet of the alarm bus from this closet to the alarm panel's closet, as he typed it (KAL-612 fixes 151): the run of
+   * the first alarm module Plot adds here, when no plan shows both closets to measure it (alarm-module-runs.ts).
+   */
+  readonly alarmBusFt?: number;
 };
 
 /** Every tag a closet has on the plans, the first one first. */

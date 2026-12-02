@@ -1,4 +1,5 @@
 import { deviceField, findBlock, oldUnitIsAnalog, plotMadeTag, typedCableFeet, type Device } from "../document/device.ts";
+import { alarmBusSteps } from "./alarm-bus-length.ts";
 import { alternateOf } from "../document/device-alternate.ts";
 import { endOfSale, endOfSaleText, PTZ_HINT } from "../document/end-of-sale.ts";
 import { catalogProduct } from "../document/typical-gen/presets/camera-swap.ts";
@@ -940,6 +941,9 @@ export const DEVICE_COMMANDS: Command[] = [
     usage: `plot device set <job> <device...> [${FIELD_HELP}] [--at x,y]`,
     summary: "Change a Device's facts, Typical or cable: the same edits as the Schedule grid and the Device card. --at x,y moves one placed Device to that spot on its Sheet (Viewport inches), as device move --to does. --typical also prints the Typical on its detail Sheet (like L01) and adds that Sheet when needed; the reply's changes list it.",
     run: (ctx, args) => {
+      // An alarm module Plot adds is no Device: its --cableLength is its closet's bus run (alarm-bus-length.ts).
+      const bus = read(ctx, args, (doc) => alarmBusSteps(doc, args));
+      if (bus) return write(ctx, args, bus, "Alarm bus length");
       // A Sheet named in place of tags stands for its Devices from here on (setRefIds).
       if (args.positional.slice(1).some((ref) => /^[a-z]\d+$/i.test(ref))) args = { ...args, positional: [args.positional[0]!, ...read(ctx, args, (doc) => setRefIds(doc, args).map((id) => doc.devices.find((device) => device.id === id)!.name))] };
       // --at on the spot the Device already holds, with nothing else asked, changes nothing: say so plainly (hub, Hoboken).
