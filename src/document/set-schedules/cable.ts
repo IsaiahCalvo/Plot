@@ -71,6 +71,7 @@ import { typicalCode } from "../typicals.ts";
 import { withOthersSwitchHome } from "../switch-home-detail.ts";
 import { numberedFor } from "../links/pim-number.ts";
 import { speakerHead } from "../links/resolve.ts";
+import { sharedTypicalHead } from "../links/shared-typical-head.ts";
 import { cableParts, cableTag as linkTag, deviceTypical, endText, runsOfDevice as linkRunsOf, wiringCablesOf, type ResolveHost } from "../links/resolve.ts";
 import { jobKeyLessPlotPages } from "../job-key.ts";
 
@@ -157,11 +158,13 @@ export function bubbleCodes(host: SetScheduleHost, device: Device): { code: stri
 }
 
 /** The label rule's tail on the wiring's own label head, as the detail prints it (typical-gen-input.ts). */
-export function labelOf(cable: WiringCable, rule: string, device?: Device): string {
+export function labelOf(cable: WiringCable, rule: string, device?: Device, host?: { readonly devices: readonly Device[] }): string {
   const label = cable.label ?? "";
   const tail = /^[^-]+-(.+)$/.exec(rule.trim())?.[1];
   if (!label || !tail) return label;
-  const head = (device ? speakerHead(device, label.split("-")[0]) : label.split("-")[0]) ?? "";
+  const spoken = device ? speakerHead(device, label.split("-")[0]) : label.split("-")[0];
+  // One Typical on two Blocks: each Block's cables take its own letters (shared-typical-head.ts).
+  const head = (device && host ? sharedTypicalHead(host, device, spoken, `${spoken}-${tail}`) : spoken) ?? "";
   // Schneider's camera drawings carry their own job's building number ("310-Fyy-Czz"):
   // a number is not a kind of cable, so the Typical's rule names it (C-01-14, not 310-01-14).
   if (!/[A-Za-z]/.test(head)) return rule.trim();
@@ -692,7 +695,7 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
       // One leg of a composite cable the Typical lands nowhere (the REX pair of a door with no REX) is pulled
       // with the rest and left spare: the row says so, where it read blank (Somerset CR-D-01-01 L2, look pass 11).
       const spare = parts.length > 1 && !cable && wiring.some((item) => parts.some((part) => part.toUpperCase() === item.code.toUpperCase()));
-      const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule, device) ? cableTag(labelOf(cable, rule, device), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device))) : whole;
+      const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule, device, host) ? cableTag(labelOf(cable, rule, device, host), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device, host))) : whole;
       return {
         ...base,
         ...(readerSwapOnly(device) ? where : atTheDevice(host, device, (cable ?? goes)?.home) ?? inTheDoorBox(device, typical, cable ?? goes) ?? where),
@@ -890,7 +893,7 @@ function insideCoaxRuns(host: SetScheduleHost, device: Device, runs: CableRun[])
   let label = "";
   const inside = coax.map((cable): CableRun => {
     label = cable.label ?? label;
-    const tag = label ? cableTag(labelOf({ ...cable, label }, rule, device), numberedFor(host as unknown as ResolveHost, device, labelOf({ ...cable, label }, rule, device))) : first.tag;
+    const tag = label ? cableTag(labelOf({ ...cable, label }, rule, device, host), numberedFor(host as unknown as ResolveHost, device, labelOf({ ...cable, label }, rule, device, host))) : first.tag;
     const from = names.get(cable.from!) ?? labelOfPart(cable.from!);
     const to = names.get(cable.plugTo!) ?? labelOfPart(cable.plugTo!);
     return { ...first, code: cable.code, composite: "", tag, to, terminations: `${from} to ${to}`, fromWiring: true, length: "", feet: null, pathway: "Inside the booster's Typical: field measure", runId: undefined, part: undefined, tbd: undefined, asked: undefined };
@@ -948,7 +951,7 @@ function cabledRunsNow(host: SetScheduleHost, device: Device): CableRun[] {
     ...(readerSwapOnly(device) ? {} : atTheDevice(host, device, cable.home) ?? inTheDoorBox(device, typical, cable)),
     code: cable.code,
     composite,
-    tag: labelOf(cable, rule, device) ? cableTag(labelOf(cable, rule, device), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device))) : "",
+    tag: labelOf(cable, rule, device, host) ? cableTag(labelOf(cable, rule, device, host), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device, host))) : "",
     to: boxAtTheDoor(typical, cable) || enclosureText(host, device, cable.home),
     terminations: terminationsText(host, device, cable.code, cable),
     fromWiring: true,

@@ -1,3 +1,4 @@
+import { sharedTypicalHead } from "./shared-typical-head.ts";
 import { floorTwo } from "../floor-label.ts";
 import { isSwitchPort } from "../switch-port.ts";
 import { placeholderOrder, replacePlaceholders } from "./label-placeholders.ts";
@@ -353,7 +354,7 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
   const cables = typical ? typicalWiring(typical)?.cables ?? [] : [];
   const rule = own ? labelUnderRule(own, ruleText, cables) : ruleText;
   const tail = /^[^-]+-(.+)$/.exec(rule)?.[1];
-  const head = speakerHead(device, rule.split("-")[0]);
+  const head = sharedTypicalHead(host, device, speakerHead(device, rule.split("-")[0]), rule);
   // A tag he typed (INT-1, EXT-FE-1) names its cables, as EDC's Bellmawr set does (KAL-692, own-tag-cable.ts).
   if (tail && head && cableFollowsTag(device.name, head, tail, [code, ...cables.map((cable) => cable.code)]) && !issuedUnderRule(host, device)) return ownTagCable(host, device, code);
   if (tail && head) {

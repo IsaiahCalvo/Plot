@@ -29,6 +29,10 @@ import { catalogProduct, withProduct } from "../document/typical-gen/presets/cam
 import { read, write, type Command } from "./command-types.ts";
 import { headingMaker, notesAfterTypedSwap, typedDescription, withModelWatts, type OldProduct } from "./typed-swap-words.ts";
 import { drawnReaderWire, hidReader, readerWireMismatch } from "../document/reader-models.ts";
+import { applyWiringEdit } from "../document/typical-wiring-edit.ts";
+import { labelChanges, relabelWords } from "../document/part-label-words.ts";
+import { leftoverWords, unlandedWires, withLabel } from "./swap-leftovers.ts";
+import { keyWords } from "../document/typical-gen-input.ts";
 
 /** A wiring spec from --wiring (file, `-` or JSON), read the way a PLT reads it, and linted. */
 export function wiringArg(args: Args, name = "wiring"): TypicalSpec {
@@ -586,15 +590,20 @@ export const TYPICAL_COMMANDS: Command[] = [
   },
   {
     name: "typical swap-part",
-    usage: "plot typical swap-part <job> <code> <drawn part: key number, part id or model> (--part <library part id or name, or a camera or mount model Plot knows> | --from <library Typical code>[:<part id>] | --as \"<maker> <part number>\")",
-    summary: "Swap one part the wiring draws for a library part (the desk's Use a library part), keeping its place; its keyed row follows, and so does a heading that names the old part's number. --from Q5 takes the matching part (same id, else same kind) from library Typical Q5's wiring, so any library camera can be drawn. --part with a camera or mount model Plot's catalog knows (WV-S8544L, PWM40W) draws that product over the drawn camera or mount, its terminals and place kept. --as \"Carlon E987NJ\" keeps the drawn part's art and terminals and names it as a part the library lacks, so the drawing and its row agree.",
+    usage: "plot typical swap-part <job> <code> <drawn part: key number, part id or model> (--part <library part id or name, or a camera or mount model Plot knows> | --from <library Typical code>[:<part id>] | --as \"<maker> <part number>\") [--part-name \"<what the part is>\"]",
+    summary: "Swap one part the wiring draws for a library part (the desk's Use a library part), keeping its place; its keyed row follows, and so does a heading that names the old part's number. --from Q5 takes the matching part (same id, else same kind) from library Typical Q5's wiring, so any library camera can be drawn. --part with a camera or mount model Plot's catalog knows (WV-S8544L, PWM40W) draws that product over the drawn camera or mount, its terminals and place kept. --as \"Carlon E987NJ\" keeps the drawn part's art and terminals and names it as a part the library lacks, so the drawing and its row agree. --part-name \"Glass Break Detector\" names what the new part is, in the drawing, its row, the heading and the notes. Wires the new part has no terminal for go in the reply as unlanded, and words that may still describe the old part as leftover.",
     run: (ctx, args) => {
       const library = shownLibrary(ctx.root);
       const named = flag(args, "part");
       const from = flag(args, "from");
       const as = flag(args, "as")?.trim();
       if ([named, from, as].filter(Boolean).length !== 1) throw new Error("Say which part to draw: --part <library part id or name>, --from <library Typical code> (Q5, or Q5:CAM), or --as \"<maker> <part number>\" to keep the drawing and name it as another product.");
+      const label = flag(args, "part-name")?.trim();
       let readerWire: string | null = null;
+      let unlanded: string[] = [];
+      let leftover: string | null = null;
+      let keptLabel: string | null = null;
+      const job = arg(args, 0, "the job");
       const result = write(ctx, args, (doc) => {
         const typical = findTypicalRef(doc, arg(args, 1, "the Typical code"));
         const wiring = typicalWiring(typical);
@@ -602,7 +611,11 @@ export const TYPICAL_COMMANDS: Command[] = [
         const drawn = drawnPartOf(wiring, arg(args, 2, "the drawn part: its key number, part id or model"));
         // A product the library lacks (an Assa XMS2, a Carlon box, Aiphone JP): the drawn part keeps its art and terminals
         // under the typed name, so Issue stops saying the drawing still draws the old part (hub jobs 123, 126, 128, 135).
-        const picked = as ? typedAs(typical, wiring, drawn, as) : named ? libraryPartNamed(library.parts ?? [], named, drawn, library.typicals) : libraryTypicalPart(library.typicals, from!, drawn);
+        const found = as ? typedAs(typical, wiring, drawn, as) : named ? libraryPartNamed(library.parts ?? [], named, drawn, library.typicals) : libraryTypicalPart(library.typicals, from!, drawn);
+        const picked = label ? withLabel(found, label) : found;
+        // A typed name says nothing of what kind of part it is: the drawing keeps the old label unless --part-name names it
+        // (blind test set 9, job 02: a Bosch DS1101i glass break still read "Motion Sensor").
+        if (as && !label) keptLabel = `The drawing still calls it ${drawn.label}. If the ${as} is another kind of part, add --part-name "<what it is>".`;
         // Who furnishes it stays the job's word: a swap from B5's maglock brought "(by others)" back onto a part EDC buys (St John's gap 13).
         const { byOthers: _theirs, ...bare } = picked;
         void _theirs;
@@ -642,25 +655,57 @@ export const TYPICAL_COMMANDS: Command[] = [
           return swapped.replace(new RegExp(`\\b(${model})((?: [A-Z][a-z]+)+)`, "g"), (_all, m: string, tail: string) => `${m}${tail.split(" ").filter((word) => !word || !dropped(word)).join(" ")}`);
         };
         // A typed product from another maker: "2N Indoor Touch 2.0 Master Station" read "2N GSC3570" (set 8, job 02).
+        // A library part too: I29's heading read "(Bosch FG-1625)" after a swap to M6's Honeywell glass break (set 9, job 03).
         const newMaker = rowWords(chosen).maker.trim();
-        const retitled = (text: string): string => (as ? headingMaker(renamed(text), old, newMaker, now) : renamed(text));
+        // The old maker's name leaves the heading when no part the Typical still draws or lists is theirs: "Verkada
+        // Vehicle Gate" stayed over a 2N station (set 9, job 01). I29's B208 is still Bosch, so "a Bosch Point" stays.
+        const key = keyNumbers(wiring).get(drawn.id);
+        const others = [...typical.parts.filter((row) => row.key !== key).map((row) => `${row.maker} ${row.description} ${row.partNumber}`), ...wiring.parts.filter((part) => part.id !== drawn.id).map((part) => `${part.productId ?? ""} ${part.keyText ?? ""}`)];
+        const makerGone = !!old.maker && !!newMaker && old.maker.toLowerCase() !== newMaker.toLowerCase() && !others.some((words) => new RegExp(`(^|[^A-Za-z0-9])${old.maker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`, "i").test(words));
+        const makerWord = (text: string): string => (makerGone ? text.replace(new RegExp(`(^|[^A-Za-z0-9])${old.maker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`, "g"), `$1${newMaker}`) : text);
+        // The part's name follows a swap to another kind of part: "Wired Motion Sensor on a Bosch Point" over a glass break.
+        const relabel = (text: string): string => relabelWords(text, drawn.label, chosen.label);
+        const retitled = (text: string): string => relabel(makerWord(headingMaker(renamed(text), old, newMaker, now)));
         const heading = { ...(retitled(typical.title) !== typical.title ? { title: retitled(typical.title) } : {}), ...(retitled(typical.subtitle) !== typical.subtitle ? { subtitle: retitled(typical.subtitle) } : {}) };
         // Notes that name the old model leave with it: a TD33 swapped for a TD53 kept "TD33 install guide p.11, pigtail
         // colors" and "Verkada TD33 on PoE, 11.5 W" (South River trailer, hub job 116 gap 1). With --from, the source
         // Typical's own notes on the new model take their place; renaming in place would print the old guide's pages.
         const swapped = notesAfterSwap(typical.notes, was, now, stem, from ? library.typicals.find((item) => typicalCode(item).toUpperCase() === from.split(":")[0]!.trim().toUpperCase())?.notes ?? [] : []);
         // A typed product brings no notes of its own: the old one's sentences leave with it (set 8, job 02: 2N Access Commander).
-        const key = keyNumbers(wiring).get(drawn.id);
-        const typedNotes = as && !swapped ? notesAfterTypedSwap(typical.notes, old, newMaker, typical.parts.filter((row) => row.key !== key).map((row) => row.maker)) : null;
+        // So does a part from a library Typical whose notes say nothing of it: D2's TD53 notes stayed over A49's 2N (set 9, job 01).
+        const typedNotes = (as || from) && !swapped ? notesAfterTypedSwap(typical.notes, old, newMaker, [...typical.parts.filter((row) => row.key !== key).map((row) => row.maker), ...(makerGone ? [] : [old.maker])]) : null;
         // A model named by its watts (Bogen's AT35A to AT10A) takes its watts in the notes too: "shall not exceed 10 W".
         const fromNotes = typedNotes ?? swapped ?? typical.notes;
         const watted = as ? fromNotes.map((note) => withModelWatts(note, old.model, now)) : fromNotes;
         const kept = watted.some((note, at) => note !== fromNotes[at]) ? watted : typedNotes ?? swapped;
-        const notes = poeNotesAfterSwap(kept ?? typical.notes, drawn.poe, chosen.poe) ?? kept;
+        const powered = poeNotesAfterSwap(kept ?? typical.notes, drawn.poe, chosen.poe) ?? kept;
+        const relabeled = (powered ?? typical.notes).map(relabel);
+        const notes = relabeled.some((note, at) => note !== typical.notes[at]) || relabeled.length !== typical.notes.length ? relabeled : powered;
         const patch = { ...heading, ...(notes ? { notes } : {}) };
+        // What the swap could not carry: wires on terminals the new part lacks, and words that may still describe the old part.
+        const after = applyWiringEdit(wiring, { op: "replacePart", part: drawn.id, with: chosen });
+        unlanded = unlandedWires(after, drawn.id);
+        leftover = leftoverWords({
+          code: typicalCode(typical),
+          job,
+          oldLabel: drawn.label,
+          newLabel: chosen.label,
+          old,
+          makerGone,
+          kindChanged: (drawn.kind !== chosen.kind || !!label) && labelChanges(drawn.label, chosen.label),
+          heading: [heading.title ?? typical.title, heading.subtitle ?? typical.subtitle],
+          operation: after.operation ? [after.operation.heading, ...after.operation.paragraphs] : [],
+          notes: notes ?? typical.notes,
+        });
         return Object.keys(patch).length ? [swap, { type: "editTypical", typicalId: typical.id, patch }] : [swap];
       });
-      return readerWire ? { ...result, readerWire } : result;
+      return {
+        ...result,
+        ...(readerWire ? { readerWire } : {}),
+        ...(unlanded.length ? { unlanded: `${unlanded.join(", ")}: the new part has no terminal by that name. Land each one with plot typical terminal ${job} ${arg(args, 1, "the Typical code")} --edit '{"op":"land",...}', or plot check fails.` } : {}),
+        ...(keptLabel ? { kept: keptLabel } : {}),
+        ...(leftover ? { leftover } : {}),
+      };
     },
   },
   {
@@ -871,5 +916,12 @@ function libraryTypicalPart(typicals: readonly Typical[], ref: string, drawn: Pa
   const parts = typicalWiring(typical)?.parts ?? [];
   const hit = partId ? parts.find((part) => part.id.toUpperCase() === partId.toUpperCase()) : parts.find((part) => part.id === drawn.id) ?? parts.find((part) => part.kind === drawn.kind);
   if (!hit) throw new Error(`Library Typical ${typicalCode(typical)} draws no part like that. It draws: ${parts.map((part) => part.id).join(", ")}. Name one: --from ${typicalCode(typical)}:<id>.`);
+  // The library Typical's own keyed row names the maker and model when the drawn words can't be read for them: A49's
+  // station reads "IP Video Intercom Door Station, 2N IP Verso, ..." and its row "2N ... IP Verso", so D2's row
+  // printed no maker and its heading and notes kept the TD53 (blind test set 9, job 01).
+  const row = typical.parts.find((item) => item.key === keyNumbers(typicalWiring(typical)!).get(hit.id));
+  const words = rowWords(hit);
+  const product = (hit.productId ?? "").trim();
+  if (row && row.partNumber.trim() && !words.partNumber.trim() && row.maker.trim() && product && (hit.keyText ?? "").includes(product) && product.toLowerCase() === `${row.maker.trim()} ${row.partNumber.trim()}`.toLowerCase()) return { ...hit, keyText: keyWords(row), productId: `${row.maker.trim()} ${row.partNumber.trim()}` };
   return hit;
 }

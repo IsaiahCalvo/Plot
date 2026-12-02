@@ -6,6 +6,7 @@ import { jobDoors, type PanelHost } from "../panel-layout/doors.ts";
 import { labelUnderRule, typicalWiring } from "../typical-gen-input.ts";
 import { findTypical, type Typical } from "../typicals.ts";
 import { isPimRule } from "./pim-number.ts";
+import { labelOnSharedTypical } from "./shared-typical-head.ts";
 import { cableFollowsTag } from "./own-tag-cable.ts";
 import type { SetIssue } from "../front-matter.ts";
 import { issuedNumbers } from "../issued-numbers.ts";
@@ -48,7 +49,9 @@ function numberedLabels(host: TagHost, device: Device): { label: string; legend:
   if (!typical) return [];
   const rule = typical.cableLabelRule.trim();
   const cables = typicalWiring(typical)?.cables ?? [];
-  const labels = [...cables.flatMap((cable) => (cable.label?.trim() ? [labelUnderRule(cable.label.trim(), rule, cables)] : [])), ...(rule ? [rule] : [])];
+  // One Typical on two Blocks: each Block's cables carry its own letters (shared-typical-head.ts), so GB-1-01's MS-xx-yy
+  // is GB-xx-yy, its own to number, not a motion sensor's cable drawn on its detail.
+  const labels = [...cables.flatMap((cable) => (cable.label?.trim() ? [labelUnderRule(cable.label.trim(), rule, cables)] : [])), ...(rule ? [rule] : [])].map((label) => labelOnSharedTypical(host, device, label));
   const legend = legendOf(typical);
   const heads = tagHeadsOf(host.devices);
   const own = tagHead(device.name);

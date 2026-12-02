@@ -109,7 +109,16 @@ function rewriteRefs(spec: TypicalSpec, partId: string, from: string, to: string
       .filter((inner) => inner.kind === "jack" || inner.terminals.length >= 2);
     return { ...part, internals };
   });
-  return { ...spec, cables, parts, ...(jumpers ? { jumpers } : {}) };
+  // A paging line names its drops' terminals by name too: a rename left V+ in the line and the drawing failed (KAL-612 fixes 146).
+  const avLines = spec.avLines ? avLinesRenamed(spec.avLines, partId, new Map([[from, to]])) : undefined;
+  return { ...spec, cables, parts, ...(jumpers ? { jumpers } : {}), ...(avLines ? { avLines } : {}) };
+}
+
+/** Each av line end on `partId` with its terminal names moved by `moved` (null drops the landing). */
+export function avLinesRenamed(lines: NonNullable<TypicalSpec["avLines"]>, partId: string, moved: ReadonlyMap<string, string | null>): NonNullable<TypicalSpec["avLines"]> {
+  const end = <E extends { part: string; lands: (string | null)[] }>(at: E): E =>
+    at.part === partId && at.lands.some((land) => land !== null && moved.has(land)) ? { ...at, lands: at.lands.map((land) => (land !== null && moved.has(land) ? moved.get(land)! : land)) } : at;
+  return lines.map((line) => ({ ...line, ...(line.from ? { from: end(line.from) } : {}), drops: line.drops.map(end) }));
 }
 
 /** History's words for one edit: "Rename Data 1 to RS-485 A", "Land Red of L2 on Power +". */
