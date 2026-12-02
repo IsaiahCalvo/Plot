@@ -3,6 +3,7 @@ import { ROOM, landed } from "./lens-kit.ts";
 import { RECEPTACLE } from "./verkada-alarm-parts.ts";
 import { PDL1_W18G, DSC_CONTACT } from "./dsc-alarm-parts.ts";
 import { HUSD15BL } from "./alarm-field-parts.ts";
+import { B444 } from "./alarm-f141-parts.ts";
 import { B208, B942, B9512G, BOSCH_EOL_OHMS, D126, D1640, SDI2, b208With, b9512gWith } from "./bosch-alarm-parts.ts";
 
 /**
@@ -26,20 +27,24 @@ const POINT = ["P1", "P1 COM"];
 
 export const ALARM_I26: TypicalSpec = landed({
   ...base("I26"),
-  context: { kind: "av", ...ROOM, views: [{ mount: "backboard", caption: "Control Panel - Closet Backboard", widthIn: 48, parts: ["BP", "XF", "REC"] }], cableCallout: ["18/2 (E2)", "thru J-hooks or 3/4\" conduit"] },
-  deviceOrder: ["BP", "BATT", "XF", "REC"],
-  parts: [{ ...B9512G, terminals: B9512G.terminals.filter((t) => ["AC1", "AC2", "BAT+", "BAT-"].includes(t.name)) }, D126, D1640, RECEPTACLE],
+  context: { kind: "av", ...ROOM, views: [{ mount: "backboard", caption: "Control Panel - Closet Backboard", widthIn: 48, parts: ["BP", "XF", "REC"] }], cableCallout: ["CAT6 (A1), 18/2 (E2)", "thru J-hooks or 3/4\" conduit"] },
+  deviceOrder: ["BP", "BATT", "CELL", "XF", "REC"],
+  // The on-board Ethernet reports over the owner's LAN and the B444 plug-in LTE communicator is the backup path
+  // (KAL-612 fixes 141; blind test set 9 job 03 gap 6: the riser asks for a network path and a backup path, E401 p12).
+  parts: [{ ...B9512G, terminals: B9512G.terminals.filter((t) => ["ETH", "AC1", "AC2", "BAT+", "BAT-"].includes(t.name)) }, D126, B444, D1640, RECEPTACLE],
   cables: [
+    { id: "A1", code: "A1", label: "BP-xx-yy", home: "To Network Switch (By Others)", plugTo: "BP:ETH", conductors: [] },
     { id: "AC", code: "", home: "To 120 VAC Unswitched Receptacle", conductors: [] },
     { id: "XF", code: "E2", conductors: [wire("Red"), wire("Black")] },
     { id: "BAT", code: "", conductors: [wire("Red"), wire("Black")] },
   ],
   avLines: [
+    { cable: "A1", drops: [{ part: "BP", lands: ["ETH"] }] },
     { cable: "AC", drops: [{ part: "XF", lands: ["Plug"] }] },
     { cable: "XF", from: { part: "XF", lands: ["1", "2"] }, drops: [{ part: "BP", lands: ["AC1", "AC2"] }] },
     { cable: "BAT", from: { part: "BP", lands: ["BAT+", "BAT-"] }, drops: [{ part: "BATT", lands: ["+", "-"] }] },
   ],
-  operation: { heading: "Control Panel", paragraphs: ["The B9512G reads 8 points on its own board and up to 591 more on B208 modules, runs its keypads and modules on SDI2, and reports over its own Ethernet port. The battery carries it through a power outage."] },
+  operation: { heading: "Control Panel", paragraphs: ["The B9512G reads 8 points on its own board and up to 591 more on B208 modules, runs its keypads and modules on SDI2, and reports over its own Ethernet port, with the B444 on LTE when the network is down. The battery carries it through a power outage."] },
   notes: { heading: "Notes:", paragraphs: [
     "1. Mount the B9512G in its B8103 enclosure on the plywood backboard. Plug the D1640 16.5 VAC, 40 VA transformer into an unswitched receptacle and run it to the transformer terminals on 18/2 (E2) (quick installation guide).",
     "2. Connect the D126 battery last, after all other wiring.",
@@ -47,6 +52,7 @@ export const ALARM_I26: TypicalSpec = landed({
     "4. Up to 32 keypads and 59 B208 modules ride its two SDI2 buses. " + SDI2_NOTE,
     "5. Outputs A and B give up to 1 A at 12 VDC each for sirens (quick installation guide step 6).",
     "6. Program the points, outputs and reporting in RPS or at a keypad.",
+    "7. CAT6 (A1) to the on-board Ethernet port. Plug the B444 into the panel's cellular slot and put its antenna on top of the enclosure (B444 data sheet: 40 mA standby, 150 mA in alarm).",
   ] },
 });
 

@@ -1,8 +1,10 @@
 import { VERKADA_ALARM_TYPICALS } from "./typical-gen/presets/verkada-alarm.ts";
 import { DSC_ALARM_TYPICALS } from "./typical-gen/presets/dsc-alarm.ts";
 import { BOSCH_ALARM_TYPICALS } from "./typical-gen/presets/bosch-alarm.ts";
+import { F141_BOSCH_TYPICALS, F141_DSC_TYPICALS } from "./typical-gen/presets/alarm-f141.ts";
 import { systemTypical } from "./typicals-builtin-systems.ts";
 import type { Typical } from "./typicals.ts";
+import type { TypicalSpec } from "./typical-gen/types.ts";
 
 /**
  * EDC's Verkada intrusion alarm Typicals (kind "alarm", family I) in the
@@ -44,6 +46,14 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   I29: "Wired Motion Sensor on a Bosch Point (Bosch ISC-PDL1-W18G)",
   I30: "Door Position Contact on a Bosch Point (GRI 4460A)",
   I31: "Wired Panic Button on a Bosch Point, Under Desk (Potter HUSD-15BL)",
+  // Glass breaks, monitor points, a single-point module and key switches (KAL-612 fixes 141; presets/alarm-f141.ts).
+  I34: "Glass Break Detector on a Bosch Point (Bosch DS1101i)",
+  I35: "Glass Break Detector on a DSC Zone (Bosch DS1101i)",
+  I36: "Fire Alarm or Building Alarm Relay on a Bosch Point",
+  I37: "Fire Alarm or Building Alarm Relay on a DSC Zone",
+  I38: "Single-Point Module at an Existing Device, on the POPIT Bus (Bosch D9127U, B299)",
+  I39: "Arming Key Switch on a Bosch Point (Securitron KP1)",
+  I40: "Arming Key Switch on a DSC Zone (Securitron KP1)",
 };
 
 /**
@@ -56,12 +66,14 @@ const OWN_DEVICE: Readonly<Record<string, readonly string[]>> = { I1: ["BE32-HW"
 /** Parts a Device takes more than one of: I9's two leaves each get a contact (Mountainside gap 6). */
 const PER_DEVICE: Readonly<Record<string, Readonly<Record<string, number>>>> = { I9: { "4460A": 2 } };
 
-const DSC_MAKERS = ["DSC", "Bosch", "GRI", "Potter", "Eastern DataComm"];
-const BOSCH_MAKERS = ["Bosch", "GRI", "Potter", "Eastern DataComm"];
+const DSC_MAKERS = ["DSC", "Bosch", "GRI", "Potter", "Securitron", "Eastern DataComm"];
+const BOSCH_MAKERS = ["Bosch", "GRI", "Potter", "Securitron", "Eastern DataComm"];
+const DSC_SET: readonly TypicalSpec[] = [...DSC_ALARM_TYPICALS, ...F141_DSC_TYPICALS];
+const BOSCH_SET: readonly TypicalSpec[] = [...BOSCH_ALARM_TYPICALS, ...F141_BOSCH_TYPICALS];
 
-export const BUILTIN_INTRUSION: readonly Typical[] = [...VERKADA_ALARM_TYPICALS, ...DSC_ALARM_TYPICALS, ...BOSCH_ALARM_TYPICALS].map((spec) => {
-  const dsc = DSC_ALARM_TYPICALS.includes(spec);
-  const bosch = BOSCH_ALARM_TYPICALS.includes(spec);
+export const BUILTIN_INTRUSION: readonly Typical[] = [...VERKADA_ALARM_TYPICALS, ...DSC_SET, ...BOSCH_SET].map((spec) => {
+  const dsc = DSC_SET.includes(spec);
+  const bosch = BOSCH_SET.includes(spec);
   const typical = systemTypical(spec, "alarm", SUBTITLES[spec.code] ?? "", dsc ? DSC_MAKERS : bosch ? BOSCH_MAKERS : ["Verkada", "GRI", "Eastern DataComm"]);
   const skip = OWN_DEVICE[spec.code] ?? [];
   const qty = PER_DEVICE[spec.code] ?? {};

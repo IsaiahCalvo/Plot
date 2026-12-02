@@ -2397,3 +2397,23 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | Milestone and Avigilon license parts | Each maker sells several license tiers (XProtect Essential+ to Corporate; ACC Core, Standard, Enterprise); the job rarely names the tier | One license a camera, part "per quote", until a typed item names the part |
 | When the Intercom Schedule gets its own page | SE-011 and Rock Center give each system schedule its own section page; the sample school's short intercom schedule rides G with no K sheet (bughunt-11) | Its own K01 page only when K already holds intercom details |
 | VideoXpert term | Pelco sells VXP-1C (1 year of upgrades) and VXP-1C-3Y | VXP-1C-3Y on any term longer than 1 year; VXP-1C on a 1-year term |
+
+### KAL-612 fixes 141 (blind test set 9 jobs 02 and 03: intrusion)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Burglary area | **Added: the `alarmArea` field and an Area column in the Intrusion Zone Schedule, printed once a point has one** | Job 03 answer E401 p12 lists AREA 1A to 2D BURG per point; Bosch's word is area, DSC's is partition |
+| Kept sensors on a new panel | **Added: `new --keep device` on an alarm Device; Qty 0 "(existing, kept)", cable bought unless kept; `existing --keep` refused on alarm Devices** | Job 03 keeps and tests 48 door contacts and rewires each to the new panel from a ceiling intercept (input E101 note 1, answer G001 p1) |
+| Panel power budget | **Added: a `job check` note and B520 (or HSM2300) sets in the BOM when keypads, modules and detectors draw past the panel's own supply** | B9512G quick installation guide: 1.4 A on +AUX POWER and SDI2; B520 data sheet: 2.0 A, 15 mA from SDI2, 8 a panel; HS2128 install guide p3: 700 mA; HSM2300 instructions v1.1: 1 A |
+| Cellular on the panel Typical | **Added: B444 on I26 with a CAT6 run to the panel's Ethernet port (A1); TL880LE on I18** | Job 03 answer E401 p12: the riser asks for a network path and a backup path |
+| Glass break, monitor point, key switch, POPIT | **Added: I34 to I40** | Job 03 and job 02 device lists; DS1101i, D9127, B299 and KP1 documents in docs/reference/products/bosch-intrusion.md |
+| Points in their own closet | **Changed: a point with no free module point in its own closet gets an added module there, not one in another closet** | Set 9 round 1 summary, item 6: in job 03, 39 of 114 points landed on modules in other closets; Yonkers SE-705A p25 hangs each expander beside its own points |
+| Alarm-only closets | **Changed: a power supply, cabinet, communicator or battery added to a closet takes no data drop, so an alarm-only closet gets no patch panel, switch, rack or UPS** | Set 9 round 1 summary, item 7: alarm-only closets got a patch panel, switch, rack and UPS the design does not have |
+
+### Owner's calls (fixes 141)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The B942 keypad's draw in the budget | The B942 data sheet gives a lower standby draw and 300 mA in alarm; Bosch's battery sheet sizes the supply on alarm draw | 300 mA, the alarm draw |
+| Cellular or phone backup on I26 | Job 03's design backs the panel up on an RJ31X phone line; the round summary asks for a cellular communicator when the Typical lacks one, and a phone line is often gone on a replacement | The B444; type the RJ31X when a job keeps its phone line |
+| E6 and E7 | The brief frees them for this round; nothing in jobs 02 and 03 needs them | Left unused |

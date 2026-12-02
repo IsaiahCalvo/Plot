@@ -2,6 +2,7 @@ import type { CableSpec, TypicalSpec } from "../types.ts";
 import { ROOM, landed } from "./lens-kit.ts";
 import { RECEPTACLE } from "./verkada-alarm-parts.ts";
 import { GRI_200_36, HUSD15BL } from "./alarm-field-parts.ts";
+import { TL880LE } from "./alarm-f141-parts.ts";
 import { DSC_BATTERY, DSC_CONTACT, DSC_EOL_OHMS, HS2128, HS2LCD, HSM2108, HSM2204, PDL1_W18G, PTD1640U, SD15W, hs2128With, hsm2108With } from "./dsc-alarm-parts.ts";
 
 /**
@@ -25,8 +26,10 @@ const EOL_NOTE = (lead: string) => `The 5.6 kΩ end-of-line resistor goes in ser
 export const ALARM_I18: TypicalSpec = landed({
   ...base("I18"),
   context: { kind: "av", ...ROOM, views: [{ mount: "backboard", caption: "Alarm Panel - Closet Backboard", widthIn: 48, parts: ["BP", "XF", "REC"] }], cableCallout: ["18/2 (E2)", "thru J-hooks or 3/4\" conduit"] },
-  deviceOrder: ["BP", "BATT", "XF", "REC"],
-  parts: [{ ...HS2128, terminals: HS2128.terminals.filter((t) => ["AC1", "AC2", "BAT+", "BAT-"].includes(t.name)) }, DSC_BATTERY, PTD1640U, RECEPTACLE],
+  deviceOrder: ["BP", "BATT", "CELL", "XF", "REC"],
+  // The HS2128 has no network port of its own: the TL880LE dual-path communicator on its PC-Link reports over LTE and
+  // the Internet (KAL-612 fixes 141; DSC TL880LE/TL880LT data sheet, HS2128 v1.1 and up).
+  parts: [{ ...HS2128, terminals: HS2128.terminals.filter((t) => ["AC1", "AC2", "BAT+", "BAT-"].includes(t.name)) }, DSC_BATTERY, TL880LE, PTD1640U, RECEPTACLE],
   cables: [
     { id: "AC", code: "", home: "To 120 VAC Unswitched Receptacle", conductors: [] },
     { id: "XF", code: "E2", conductors: [wire("Red"), wire("Black")] },
@@ -44,7 +47,8 @@ export const ALARM_I18: TypicalSpec = landed({
     "3. AUX gives 700 mA in all, shared with the PGM outputs and Corbus; keep 100 mA for Corbus (install guide p3). Add an HSM2300 power supply when the modules need more.",
     "4. Up to 15 HSM2108 expanders and 16 keypads ride Corbus (install guide pp6, 9). " + CORBUS_NOTE,
     "5. Bell output: 700 mA at 10.4 to 12.5 VDC. With no siren on it, put a 1 kΩ resistor across BELL+ and BELL− (install guide p5).",
-    "6. Program the zones and outputs, and the communicator the owner picks, at the keypad or with DLS.",
+    "6. Program the zones and outputs, and the communicator, at the keypad or with DLS.",
+    "7. Plug the TL880LE into the panel's PC-Link header and mount it in the cabinet; it reports over LTE and the Internet, 150 mA (TL880LE data sheet).",
   ] },
 });
 

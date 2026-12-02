@@ -52,6 +52,7 @@ export const B9512G: PartSpec = {
   mountRole: "box",
   size: { w: 16, h: 16, d: 3.5 }, mount: { heightIn: 60, ref: "floor" }, slot: "backboard", face: "both", dimension: true,
   terminals: [
+    { name: "ETH", text: "ETHERNET", jack: "rj45", role: "data" },
     { name: "AC1", text: "16.5 VAC", strip: "Class 2 Transformer", role: "power+" },
     { name: "AC2", text: "16.5 VAC", role: "power-" },
     { name: "BAT+", text: "BATTERY +", lead: "Red", role: "power+", blockStart: true },

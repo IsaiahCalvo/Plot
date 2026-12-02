@@ -13,17 +13,24 @@ import type { Typical, TypicalPart } from "./typicals.ts";
  * The cable is said apart, with the same `--reuse-cable` a camera swap uses: its cables become their existing twins.
  * The Device's own Status stays New or Replace: no Phase field (Isaiah, Nov 15).
  */
-export const KEPT_PARTS = ["reader", "lock", "contact", "rex"] as const;
+export const KEPT_PARTS = ["reader", "lock", "contact", "rex", "device"] as const;
 export type KeptPart = (typeof KEPT_PARTS)[number];
+/** What "all" keeps on a door: its own unit and field parts, not "device" (an intrusion sensor's own unit). */
+const DOOR_PARTS = ["reader", "lock", "contact", "rex"] as const satisfies readonly KeptPart[];
 
-/** How each kept part prints. */
-export const KEPT_WORDS: { readonly [Key in KeptPart]: string } = { reader: "Reader", lock: "Lock", contact: "Contact", rex: "REX" };
+/**
+ * How each kept part prints. "Device" is an intrusion sensor kept on a new panel (KAL-612 fixes 141): blind test set 9
+ * job 03's scope tests and keeps 48 door contacts and rewires each to the new panel from a ceiling intercept (input E101
+ * note 1, answer G001 p1); the contact is not bought, its new cable is.
+ */
+export const KEPT_WORDS: { readonly [Key in KeptPart]: string } = { reader: "Reader", lock: "Lock", contact: "Contact", rex: "REX", device: "Device" };
 
 const PART_WORDS: { readonly [Key in KeptPart]: RegExp } = {
   reader: /^(readers?|card readers?|intercoms?)$/,
   lock: /^(locks?|strikes?|maglocks?|exit devices?|hardware|lock hardware)$/,
   contact: /^(contacts?|door contacts?|dps|dpi|door position)$/,
   rex: /^(rex|rexes|request to exit|request-to-exit|exit buttons?|push buttons?|motions?)$/,
+  device: /^(devices?|sensors?|detectors?|units?|glass ?breaks?)$/,
 };
 
 /** One typed word as a kept part, or null when it names none. */
@@ -47,7 +54,7 @@ const ALL = /^(all|everything|all field gear|field gear)$/i;
 export function keptValue(text: string): string {
   const trimmed = text.trim();
   if (!trimmed || CLEAR.test(trimmed)) return "";
-  const parts = ALL.test(trimmed) ? [...KEPT_PARTS] : wordsOf(trimmed).map(partOf);
+  const parts: (KeptPart | null)[] = ALL.test(trimmed) ? [...DOOR_PARTS] : wordsOf(trimmed).map(partOf);
   if (parts.some((part) => part === null)) return "";
   return KEPT_PARTS.filter((part) => parts.includes(part)).map((part) => KEPT_WORDS[part]).join(", ");
 }
@@ -57,7 +64,7 @@ export function keptProblem(text: string): string | null {
   const trimmed = text.trim();
   if (!trimmed || CLEAR.test(trimmed) || ALL.test(trimmed)) return null;
   const bad = wordsOf(trimmed).filter((word) => partOf(word) === null);
-  return bad.length ? `Kept takes reader, lock, contact and REX, split by commas, or all, or none. "${bad[0]}" is none of them.` : null;
+  return bad.length ? `Kept takes reader, lock, contact, REX and device, split by commas, or all, or none. "${bad[0]}" is none of them.` : null;
 }
 
 /** The parts of this door that stay, read off its Kept field. */

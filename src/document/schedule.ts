@@ -333,6 +333,7 @@ function rowOf(document: ScheduleHost, device: Device, hardware?: DoorHardware, 
     oldModel: deviceField(device, "oldModel"),
     spot: deviceField(device, "spot"),
     kept: deviceField(device, "kept"),
+    alarmArea: deviceField(device, "alarmArea"),
     reader: hardware?.reader.join(", ") ?? "",
     contact: hardware?.contact.join(", ") ?? "",
     rex: hardware?.rex.join(", ") ?? "",
@@ -944,6 +945,7 @@ export const FIELD_HEADER: { readonly [Key in DeviceFieldKey]: string } = {
   oldModel: "Old model",
   spot: "Spot",
   kept: "Existing, kept",
+  alarmArea: "Alarm Area",
   link: "Wireless Link",
 };
 
