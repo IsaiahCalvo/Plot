@@ -118,3 +118,16 @@ describe("the riser names P2 and P1 apart (job 02 bug B2)", () => {
     expect(same["annex|-1"]).toBe("Basement");
   });
 });
+
+describe("a Lenel job's Cable Schedule names the LNL-1100 (job 04 bug 3)", () => {
+  it("prints the board the contact lands on, as H01 and the E1 detail do", async () => {
+    await ok("job", "new", "LN", "--name", "LN");
+    await ok("closet", "add", "LN", "--floor", "1", "--room", "111");
+    await ok("device", "add", "LN", "--block", "ACP", "--sheet", "B01", "--at", "20,10");
+    await ok("panel", "set", "LN", "ACP-1-01", "--model", "LNL-X3300");
+    await ok("device", "add", "LN", "--block", "DC", "--sheet", "B01", "--at", "8,8", "--typical", "E1");
+    const schedule = JSON.stringify(await ok("schedule", "show", "LN", "cable"));
+    expect(schedule).toContain("Input Monitor Module (LNL-1100-S3)");
+    expect(schedule).not.toContain("MR16IN");
+  }, 60_000);
+});
