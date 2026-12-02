@@ -2590,6 +2590,7 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | Rule | Evidence | Plot's pick |
 | --- | --- | --- |
 | The File menu's open row and the Open dialog | CONTEXT.md: "Project: one job"; the same menu says New Project, the Open dialog's list is labelled Projects and its empty note says "No Projects yet". The 2026-10-14 choice of "job" was Claude's, open to overrule (docs/spec/v2/typicals-decisions.md) | "Open another Project…" (desk, phone, Search; Search still finds it by "job") and "Open a Project" |
+| `gear set --by` asked for what is already true | Amity round 5's command list: four `gear set ... --by others` stopped the replay once the closet's default became by others (fixes 44 owner's call). No design is at stake: the box reads the same either way | `--by` alone succeeds with `changed: false` and "PDU-1 is already furnished by others. Nothing changed."; a request with other flags that changes nothing still fails, and `--amps` asked again still fails (test/typed-part.test.ts:101 unchanged) |
 
 ### Old tests updated with the owner's OK (2026-12-02)
 
@@ -2598,3 +2599,4 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | test/ui-audit-29.test.ts:59 | `<span>Open another job…</span>` | `<span>Open another Project…</span>` | CONTEXT.md glossary word Project; menu's New Project |
 | test/ui-audit-29.test.ts:61 | `row("Open another job"` | `row("Open another Project"` | Same |
 | test/ui-audit-34.test.ts:47 | `>Open a job</h2>` | `>Open a Project</h2>` | Same |
+| test/gear-overrides.test.ts:195 | `gear set ... PDU-1 --by others` rejects "already reads that way" | succeeds: `{ changed: false, note: "PDU-1 is already furnished by others. Nothing changed." }` | Amity round 5 commands.log (fixes 44 owner's call) |

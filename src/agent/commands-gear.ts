@@ -326,7 +326,19 @@ export const GEAR_COMMANDS: Command[] = [
           return out;
         }, "Change a box in every closet");
       }
-      const result = write(ctx, args, (document) => setBox(document), "Change a box");
+      // A furnisher asked again succeeds with nothing changed, so a command list from before Plot's default moved still
+      // runs (Amity round 5: four `gear set ... --by others` stopped the list once the closet's default became by others).
+      const byAlone = byFlag(args) !== undefined && ["model", "maker", "description", "size", "units", "amps", "offset", "open-ports", "stand"].every((name) => flag(args, name) === undefined);
+      let result: ReturnType<typeof write>;
+      try {
+        result = write(ctx, args, (document) => setBox(document), "Change a box");
+      } catch (error) {
+        if (byAlone && error instanceof AgentError && /already reads that way/.test(error.message)) {
+          const who = byFlag(args) === true ? "furnished by others" : byFlag(args) === false ? "furnished by you" : "on Plot's pick";
+          return { changed: false, note: error.message.replace("already reads that way", `is already ${who}`) };
+        }
+        throw error;
+      }
       return note ? { ...result, note } : result;
     },
   },

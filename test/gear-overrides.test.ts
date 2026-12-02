@@ -191,7 +191,8 @@ describe("plot gear", () => {
       expect(list.find((b) => b.tag === "NVR-1")!.hidden).toBe(true);
       const overrides = (await plot("override", "list", "School", "--page", "G02")).overrides as { words: string }[];
       expect(overrides.length).toBe(5);
-      await expect(plot("gear", "set", "School", "MDF", "PDU-1", "--by", "others")).rejects.toThrow(/already reads that way/);
+      // A furnisher asked again succeeds with nothing changed, so Amity round 5's command list runs on (owner OK 2026-12-02).
+      expect(await plot("gear", "set", "School", "MDF", "PDU-1", "--by", "others")).toMatchObject({ changed: false, note: "PDU-1 is already furnished by others. Nothing changed." });
       await expect(plot("gear", "set", "School", "MDF", "ACP-1-01", "--model", "AC62")).rejects.toThrow(/on the plan/);
       await plot("gear", "hide", "School", "MDF", "FE-2");
       expect((await boxes()).some((b) => b.tag === "FE-2")).toBe(false);
