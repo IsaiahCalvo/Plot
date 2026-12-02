@@ -11,7 +11,7 @@ import { tiesFireAlarm } from "../fire-alarm-tie.ts";
 import { manTrapPartners } from "../set-schedules/man-trap.ts";
 import { panelModelHint } from "./model-hint.ts";
 import { outputWords } from "./names.ts";
-import { buildPanel, familyOfDoors, isMonitorDoor, MR16IN_INPUTS, portText, type PanelBuild } from "./build.ts";
+import { buildPanel, familyOfDoors, isButtonPoint, isMonitorDoor, MR16IN_INPUTS, portText, type PanelBuild } from "./build.ts";
 import { AMAG_ELEV, AMAG_ELEV_CABS, AMAG_OC48, FAMILY_WORDS as FAMILY_WORDS_OF, ISTAR_READERS, MERCURY_ENCLOSURE_BOARDS } from "./catalog.ts";
 import { elevatorClosetPanel, elevatorFloorPart } from "./elevator-boxes.ts";
 import { shareHubClosetSupply, withGatewaySupplies, withHubClosetSupply } from "./gateway-supply.ts";
@@ -116,6 +116,7 @@ const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
  * wrong panel; familyOfDoors would call it Mercury (UI audit 17).
  */
 function namesSystem(door: Parameters<typeof familyOfDoors>[0][number]): boolean {
+  if (isButtonPoint(door)) return false;
   return !(door.wiring?.parts ?? []).some((part) => /\bPIM\d/i.test(part.productId));
 }
 

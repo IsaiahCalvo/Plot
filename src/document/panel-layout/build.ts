@@ -269,8 +269,18 @@ const isOutsideContact = (part: NonNullable<JobDoor["wiring"]>["parts"][number])
 export function isMonitorDoor(door: JobDoor): boolean {
   const spec = door.wiring;
   if (!spec || door.gateway || hasGateway(spec)) return false;
-  const sensed = spec.parts.some((part) => part.kind === "doorContact" || isOutsideContact(part));
-  return sensed && !spec.parts.some((part) => CONTROLLED.has(part.kind)) && (spec.cables.some((cable) => cable.home) || (spec.avLines?.length ?? 0) > 0);
+  const sensed = isButtonPoint(door) || spec.parts.some((part) => part.kind === "doorContact" || isOutsideContact(part));
+  return sensed && !spec.parts.some((part) => CONTROLLED.has(part.kind) && part.kind !== "pushButton") && (spec.cables.some((cable) => cable.home) || (spec.avLines?.length ?? 0) > 0);
+}
+
+/**
+ * A button with no reader, lock or door gear beside it (A57's desk release, A58's lockdown button) only closes a
+ * panel input: Baxter ES E501 "connect to input on door controller". It lands as a monitor point, not on a door port,
+ * and names no maker, so it fits any panel's inputs.
+ */
+export function isButtonPoint(door: Pick<JobDoor, "wiring">): boolean {
+  const parts = door.wiring?.parts ?? [];
+  return parts.some((part) => part.kind === "pushButton") && !parts.some((part) => CONTROLLED.has(part.kind) && part.kind !== "pushButton");
 }
 
 /** The MR16IN's 16 inputs (Mercury MR16IN installation manual: "Inputs 1 to 16"). */

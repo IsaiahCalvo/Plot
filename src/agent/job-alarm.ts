@@ -142,8 +142,8 @@ export const JOB_ALARM_COMMAND: Command = {
       return steps;
     }, `Alarm on ${words[to]}`);
     const note = to === "verkada" ? undefined
-      : to === "dsc" ? "Wireless Verkada parts already on the plan (a WH52 hub, its door and motion sensors) stay Verkada. New panic buttons on the PB or DB Block are wired."
-        : "Wireless Verkada parts already on the plan stay Verkada. New panic buttons on the PB or DB Block are wired. Plot has no Bosch siren: sirens keep their Typical and land on the panel's Output A.";
+      : to === "dsc" ? "Wireless Verkada parts already on the plan (a WH52 hub, its door and motion sensors) stay Verkada. New panic buttons on the PB or DB Block are wired. A PB whose Description says door release or lockdown stays an access button on the access control panel (A57, A58)."
+        : "Wireless Verkada parts already on the plan stay Verkada. New panic buttons on the PB or DB Block are wired. A PB whose Description says door release or lockdown stays an access button on the access control panel (A57, A58). Plot has no Bosch siren: sirens keep their Typical and land on the panel's Output A.";
     return { ...result, alarm: pick, devices: moved, ...(note ? { note } : {}) };
   },
 };
