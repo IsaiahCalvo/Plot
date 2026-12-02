@@ -919,7 +919,8 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   // V100s with no V1000 on the job join the owner's VertX system: EXISTING, as Beaufort's add-on to Verkada is.
   const tieIn = newBoards.length > 0 && newBoards.every(({ item }) => VERTX_SUB.test(item.partNumber));
   head(anyNew && !takeover && !tieIn ? "ac.system.new" : "ac.system.existing", doors);
-  if (takeover) for (const device of boardDevices) if (isReplacement(device)) ctx.removalPriced.add(device.id);
+  // The takeover row takes every old controller out, each Replace ACP on the job (not only those with a new board).
+  if (takeover) for (const device of doc.devices) if (isReplacement(device) && isPanelDevice(doc.stencil, device)) ctx.removalPriced.add(device.id);
   if (takeover) t.notes.push("The new controllers replace an old system, so the head end is priced as a takeover (the calculator's AC System Type: Existing). That line covers taking the old system out.");
   head("ac.closet", closetCount);
   // The supplies of Verkada's hubs past the first, as the BOM buys them (set-schedules/bom.ts hubSupplyPlan). A closet's
@@ -1209,7 +1210,9 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; closetId: string
 }
 
 /** Alarm sensors: each one a monitor-only point, a "Door Type 4 (DPI ONLY)" column on EDC's access calculator. */
-const ALARM_SENSORS: ReadonlySet<IntrusionRole> = new Set(["ms", "dpc", "wds", "wms", "db", "pb"]);
+// gb, mp, ks and sp (glass break, monitor point, key switch, single-point module) are zone roles fixes 141 adds; each is
+// one alarm point on a zone, priced as a sensor. Listed as words so this file stands before that branch merges.
+const ALARM_SENSORS: ReadonlySet<string> = new Set(["ms", "dpc", "wds", "wms", "db", "pb", "gb", "mp", "ks", "sp"]);
 
 const alarmDistance = (feet: number): string | null => {
   const rate = distanceRate(feet);
