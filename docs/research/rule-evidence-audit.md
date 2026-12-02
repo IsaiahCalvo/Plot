@@ -2202,3 +2202,20 @@ Measured by reading each real design's camera tags onto the corridors Plot walks
 | A54's lock on a fire alarm | Job 04's notes say the locks release on a fire alarm; the spec's L9092EU is fail secure (EU: electrically unlocked) | Fail secure: the lock stays locked from outside, and you can always leave from inside. A fail-safe lock is a Typical edit |
 | GSC3570 on the wall or a desk | Job 02 names a "Video Intercom Station" and a "Master Station" with no mounting; the GSC3570 ships with a wall bracket, its desk stand is extra | On the wall, on its bracket |
 | A license for VertX doors | Job 01 ties the V100s to the district's existing server, already licensed | No software license row for a VertX panel |
+
+### KAL-612 fixes 130 (blind test set 8: camera kinds, panoramic views, outdoor labor)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Axis multi-head cameras | **R50 (P3737-PLE, four heads, 99° to 37° each) and R51 (P4705-PLVE, two heads, 107° to 39° each) on a ceiling. Each head draws its own cone and counts as a head in the coverage hints. The P4705-PLVE was a stitched 180° panorama in Plot; it is two aimed heads** | Job 01 E9.02: 7 P3737-PLE over the cafeterias and commons, 4 P4705-PLVE at corridor corners. Axis datasheets T10191133 (P3737-PLE) and T10178523 (P4705-PLVE, "two varifocal camera heads", each panned and tilted on its own) |
+| Pelco Optera 270 | **R52 (IMM12027-1EP on WMVE-SR with IMM-CM on a corner; its IMMBB0-EP back box keyed, not bought) and R53 (IMM12027-1EI in a ceiling or soffit, with IMM-DF5). The lens is one stitched 270° view** | Job 04 spec 16852 2.03 (schedule: 1EI and 1EP, wall corner), 2.04 (270°, WMVE-SR, IMM-DF5); real design SC1-104 detail A (exterior corner mount). Pelco spec sheet C4015 |
+| A view angle the lens cannot draw | **`device view` and `act` keep drawing the lens's own angle and now say why (`angleNote`, `notes`): a fixed panorama, a lens range, or Plot's 90° stand-in for a camera with no lens figures** | Job 04 bug 5: a 270° view drew about 90° with no word (the Pelco camera had no lens figures, so it took the stand-in) |
+| Outdoor cameras named by the room behind them | **A Location naming the building's face, corner, side, wall or facade reads Outdoor; so does an outdoor Typical whose Location names a room only in brackets ("North wall (Gym)")** | Job 02 TY111A/B, TY113A hang the 360 heads on the building faces; Plot priced C-G-30 to 32 ("Building Face, West (Cafeteria)", "Building Corner, Northwest (Gym)") on the indoor row because "cafeteria" and "gym" are room words |
+
+### Owner's calls (fixes 130)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| IMM-DF5 on a new ceiling camera | The bid names IMM-DF5 for "Ceiling Mounted Cameras" (job 04 spec 16852 2.04 A.5). Pelco's C4015 says the DF5 kit is for an existing indoor DF5 enclosure | R53 buys it, as the bid does. Take the row out of R53 if new work never reuses a DF5 enclosure |
+| The 1EP's pendant back box | C4015 sells IMMBB0-EP alone and lists the 1EP as a whole pendant camera (1.7 kg); it does not say in words that the box comes with the camera | Keyed "(included with Camera)", not bought |
+| P3737-PLE and Optera sizes | Neither maker prints the size as text (drawings only) | Drawn at the P3727-PLE's and PNM-9080VQ's sizes |

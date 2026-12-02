@@ -203,7 +203,8 @@ export function cameraSymbol(typical: Typical | null): PlanSymbolId {
     const formSymbol = known ? FORM_SYMBOL[known.form] : undefined;
     if (formSymbol) return formSymbol;
     if (lens?.layout === "fisheye") return "camera360";
-    if (lens?.layout === "panorama") return lens.hfovDeg === 360 ? "camera360" : "camera180";
+    // A 270° panorama (Pelco's Optera 270) reads as the 270 symbol, as a three-head camera does.
+    if (lens?.layout === "panorama") return lens.hfovDeg === 360 ? "camera360" : lens.hfovDeg === 270 ? "camera270" : "camera180";
     if (lens?.layout === "heads") return lens.sensors === 2 ? "cameraDual" : lens.sensors === 3 ? "camera270" : "camera360";
     if (known?.form === "panoramic") return /360/.test(known.what) ? "camera360" : "camera180";
   }

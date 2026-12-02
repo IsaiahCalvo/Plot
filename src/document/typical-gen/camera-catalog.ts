@@ -47,6 +47,12 @@ export const CAMERAS: Record<string, Product> = {
   "P3827-PVE": cam("Axis", "P3827-PVE", "180 degree Camera", "axisP3827PVE", 8.13, 8.7, "panoramic", "PoE Class 4", true),
   "P3727-PLE": cam("Axis", "P3727-PLE", "Fixed Camera", "axisP3727PLE", 10.03, 3.61, "multiSensor", "PoE Class 4", true),
   "P4705-PLVE": cam("Axis", "P4705-PLVE", "Fixed Camera", "axisP4705PLVE", 8.2, 4.98, "dualLens", "PoE Class 3", true),
+  // P3737-PLE: four varifocal 5 MP heads (3.2-8.1 mm, 99° to 37° a head), each moved and turned on its own: 360° on a
+  // ceiling, 270° on a corner; 802.3at Type 2 Class 4 (23.3 W max with IR), IP66/IP67, IK09, 2 kg (Axis datasheet
+  // T10191133 M17.2, read 2026-12-02). The datasheet's size is a drawing whose figures Plot could not read, so it draws at
+  // the P3727-PLE's size and art, the four-head Axis it follows. Fox Lane HS's bid hangs seven over its cafeterias and
+  // commons (blind test 8 job 01, E9.02).
+  "P3737-PLE": cam("Axis", "P3737-PLE", "Panoramic Camera", "axisP3727PLE", 10.03, 3.61, "multiSensor", "PoE Class 4", true),
   "P1445-LE": cam("Axis", "P1445-LE", "Fixed Bullet Network Camera", "axisP1445LEstanding", 10.51, 5.94, "bullet", "PoE Class 3", true),
   "Q8414-LVS": cam("Axis", "Q8414-LVS", "Vandal Resistant Fixed Dome Network Camera", "axisQ8414LVS", 8.56, 8.21, "corner", "PoE Class 3"),
   // M3057-PLVE Mk II: 360 degree fisheye, H 66 x Ø 149 mm, 802.3af/at Type 1 Class 3 (8.0 W typical, 11.9 W max), IP66,
@@ -214,6 +220,14 @@ export const CAMERAS: Record<string, Product> = {
   "12C-H5A-4MH": cam("Avigilon", "12C-H5A-4MH", "4 x 3MP Multisensor Camera", "iproS8544", 11.97, 4.49, "multiSensor", "802.3at, 25.5 W", true),
   "20C-H5A-4MH": cam("Avigilon", "20C-H5A-4MH", "4 x 5MP Multisensor Camera", "iproS8544", 11.97, 4.49, "multiSensor", "802.3at, 25.5 W", true),
   "8.0C-H5A-FE-DO1": cam("Avigilon", "8.0C-H5A-FE-DO1", "8MP Outdoor Fisheye Camera", "iproS4176A", 5.73, 2.44, "fisheye", "802.3af Class 3, 11 W", true),
+  // Pelco Optera 270 (Pelco spec sheet C4015, rev. 8-07-18): four 3 MP imagers (2048 x 1536 each) behind 2.7 mm lenses, one
+  // stitched 270° by 73° view; 802.3at Class 4, 17 W, 23 W with the heater; IK10; E models IP66, NEMA 4X, -40 to 50 °C.
+  // 1EI is the environmental in-ceiling model (1.5 kg), 1EP the environmental pendant (1.7 kg). The sheet's size drawing
+  // has no labels Plot could read, so both draw at the Hanwha PNM-9080VQ's size and art, the nearest four-imager dome Plot
+  // has a drawing of. The DEP Waterfowl bid buys one 1EI and three 1EP for its building corners (blind test 8 job 04, spec
+  // 16852 2.03 and 2.04).
+  "IMM12027-1EI": cam("Pelco", "IMM12027-1EI", "Optera 270 In-Ceiling Camera", "hwPNM9080VQ", 12.4, 4.6, "panoramic", "802.3at Class 4, 23 W with heater", true),
+  "IMM12027-1EP": cam("Pelco", "IMM12027-1EP", "Optera 270 Pendant Camera", "hwPNM9080VQ", 12.4, 4.6, "panoramic", "802.3at Class 4, 23 W with heater", true),
 };
 
 export const MOUNTS: Record<string, Product> = {
@@ -321,6 +335,14 @@ export const MOUNTS: Record<string, Product> = {
   "SBP-300WM1": mnt("Hanwha", "SBP-300WM1", "Wall Mounting Hardware", "hwWallSBP300WM", "arm", 13, 3.6),
   "SBP-300KM": mnt("Hanwha", "SBP-300KM", "Corner Mounting Hardware", "hwCornerSBP300KM", "bracket", 3.4, 9),
   "SBP-167HMW": mnt("Hanwha", "SBP-167HMW", "Hanging Mount", "hwHangSBP167HMW", "pendant", 5.6, 3.6),
+  // Pelco's Optera mounts (spec sheet C4015): IMMBB0-EP, the environmental pendant back box; WMVE-SR, the environmental pendant wall mount; IMM-CM, the outer corner mount
+  // under it; IMM-DF5, the kit that seats the camera in a DF5 ceiling enclosure. No sizes are printed, so each draws at its
+  // Hanwha counterpart's size and art.
+  // IMMBB0-EP: the environmental pendant back box, the 1EP's own housing top; the sheet sells it alone too.
+  "IMMBB0-EP": mnt("Pelco", "IMMBB0-EP", "Pendant Back Box (included with Camera)", "hwCapSBP329HM", "pendant", 8.6, 2.4),
+  "WMVE-SR": mnt("Pelco", "WMVE-SR", "Environmental Pendant Wall Mount", "hwWallSBP300WM", "arm", 13, 3.6),
+  "IMM-CM": mnt("Pelco", "IMM-CM", "Corner Mount", "hwCornerSBP300KM", "bracket", 3.4, 9),
+  "IMM-DF5": mnt("Pelco", "IMM-DF5", "In-Ceiling DF5 Mount Kit", "axisTP3201", "recessed", 8.54, 5.43),
   // Avigilon wall mounts, as each camera's datasheet names them (read 2026-12-01), drawn with i-PRO's arm and shroud art (no
   // drawing read): the H5A dual head hangs on CM-MT-WALL1 by its H5DH-MT-NPTA1 pendant adapter; the H5A multisensor on
   // WLMT-1001 by its H5AMH-AD-PEND1 pendant adapter, which takes a dome cover of its own.

@@ -52,7 +52,11 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "Axis P3807-PVE": panorama(180, 4320, 4),
   "Axis P3827-PVE": panorama(180, 3712, 4),
   "Axis P3727-PLE": panorama(360, 4 * 1920, 4),
-  "Axis P4705-PLVE": panorama(180, 1920, 2),
+  // P4705-PLVE: two varifocal 2 MP heads (3.3-8.1 mm, 107° to 39° each), each panned, tilted and turned on its own, not
+  // one stitched view (Axis datasheet T10178523 M25.2, read 2026-12-02).
+  "Axis P4705-PLVE": heads(2, [107, 39], 1920),
+  // P3737-PLE: four varifocal 5 MP heads, 99° to 37° each at 2592 px (Axis datasheet T10191133 M17.2, read 2026-12-02).
+  "Axis P3737-PLE": heads(4, [99, 37], 2592),
   "Axis P1445-LE": zoom(110, 38, 1920),
   "Axis Q8414-LVS": zoom(105, 49, 1280),
   // M3057-PLVE Mk II: 183 degrees, 2016 x 2016 360 degree overview; P9106-V: 130 degrees, 2016 x 1512 (Axis datasheets, read 2026-11-26).
@@ -182,6 +186,9 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "Avigilon 12C-H5A-4MH": heads(4, [97, 53], 1920),
   "Avigilon 20C-H5A-4MH": heads(4, [106, 58], 2560),
   "Avigilon 8.0C-H5A-FE-DO1": fisheye(180, 2048),
+  // Pelco Optera 270 (spec sheet C4015, rev. 8-07-18): four 2048 px imagers stitched into one 270° view. Every mount of
+  // the 270 shares the optics: in-ceiling (I), surface (S) and pendant (P), indoor or environmental (E).
+  ...Object.fromEntries(["1I", "1EI", "1S", "1ES", "1P", "1EP"].map((mount) => [`Pelco IMM12027-${mount}`, panorama(270, 4 * 2048, 4)])),
 };
 
 /** The lens for a typical part's `productId` ("Axis P3265-LV"), or null when Plot has none. */

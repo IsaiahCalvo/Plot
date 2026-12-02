@@ -5,6 +5,7 @@ import { EDC_MOUNT_CAMERAS, EDC_N19, EDC_N40, EDC_N41, EDC_N42 } from "./typical
 import { EDC_KAL606_CAMERAS, EDC_P9, EDC_Q14 } from "./typical-gen/presets/camera-kal606.ts";
 import { AXIS_CAMERAS } from "./typical-gen/presets/camera-axis.ts";
 import { AVIGILON_CAMERAS, AVIGILON_CEILING_MULTISENSORS } from "./typical-gen/presets/camera-avigilon.ts";
+import { PELCO_CAMERAS } from "./typical-gen/presets/camera-pelco.ts";
 import { LIBRARY_550_CAMERAS } from "./typical-gen/presets/camera-550-library.ts";
 
 /** A mount Typical as the library ships it (its home-run words to the switch), so a Block's Typical is that same one. */
@@ -280,6 +281,16 @@ export const BUILTIN_AVIGILON_CAMERAS: readonly Typical[] = AVIGILON_CAMERAS.map
   const base = cameraTypical(spec);
   const id = `lib-camera-av-${spec.code.toLowerCase()}`;
   return { ...base, id, library: { id, version: 1 }, parts: systemTypical(spec, "camera", "", ["Avigilon", "Ditek"]).parts };
+});
+
+/**
+ * The Pelco Optera 270 cameras (KAL-612 fixes 130; presets/camera-pelco.ts), in the library only, as the Axis ones:
+ * `block find IMM12027-1EP` offers the Typical and the block add line that makes its Block.
+ */
+export const BUILTIN_PELCO_CAMERAS: readonly Typical[] = PELCO_CAMERAS.map((spec) => {
+  const base = cameraTypical(spec);
+  const id = `lib-camera-pe-${spec.code.toLowerCase()}`;
+  return { ...base, id, library: { id, version: 1 }, parts: systemTypical(spec, "camera", "", ["Pelco", "Ditek"]).parts };
 });
 
 /** The 15 MP and 20 MP multisensors on a ceiling (R46, R47; fixes 120), under their own library ids. */
