@@ -153,6 +153,8 @@ function boardRow(board: PlacedBoard, landings: readonly Landing[]): BudgetRow {
 
 function supplyRow(supply: PlacedSupply, build: PanelBuild): BudgetRow {
   let loads: Load[];
+  // A lock supply that powers the boards too (the MaxFit, with no board supply beside it) carries both loads.
+  const both = supply.role === "lock" && supply.product.boardsToo && !build.supplies.some((s) => s.role === "board") && build.supplies.find((s) => s.role === "lock" && s.product.boardsToo) === supply;
   if (supply.role === "lock") {
     loads = build.landings.filter((l) => l.lockOutput?.supply === supply).flatMap((l) => doorLoads(l).filter(onLockSupply));
     // An intercom door's strike on this supply (bughunt 16).
@@ -161,15 +163,21 @@ function supplyRow(supply: PlacedSupply, build: PanelBuild): BudgetRow {
       const landing: Landing = { door: item.door, board: null, port: 0, lockOutput: { supply, output: item.output }, dryLock: true };
       loads.push(...doorLoads(landing).filter(onLockSupply));
     }
+    if (both) loads.push(...boardSideLoads(build, () => true, /^24\b/.test(supply.product.voltageSetting ?? "")));
   } else {
     // A second board supply (DPS2) feeds only its own boards and their doors (build.ts splitBoardPower).
-    const mine = (position: string | undefined): boolean => !supply.feeds || (position !== undefined && supply.feeds.includes(position));
-    const boards = build.boards.filter((b) => mine(b.position)).map((b): Load => ({ door: "", what: `${b.product.model} board (Position ${b.position})`, mA: b.product.selfMa ?? 0, estimate: Boolean(b.product.check), kind: "board" }));
-    // A gateway on a supply of its own draws nothing from the board supply (gateway-supply.ts).
-    const field = build.landings.filter((l) => mine(l.board?.position) && !l.localPower).flatMap((l) => doorLoads(l).filter((load) => !onLockSupply(load)));
-    loads = [...boards.filter((b) => b.mA > 0), ...field];
+    loads = boardSideLoads(build, (position) => !supply.feeds || (position !== undefined && supply.feeds.includes(position)));
   }
   return { supply: supply.tag, product: `${supply.product.maker} ${supply.product.model}`, loads, totalMa: sum(loads), capacityMa: supply.product.amps * 1000 };
+}
+
+/** The boards and what their doors draw from board power, for the boards `mine` takes. */
+function boardSideLoads(build: PanelBuild, mine: (position: string | undefined) => boolean, at24 = false): Load[] {
+  // On a 24 VDC supply a board draws what its maker gives at 24 VDC, where it gives it (LNL-1320-S3: 330 mA, not 550).
+  const boards = build.boards.filter((b) => mine(b.position)).map((b): Load => ({ door: "", what: `${b.product.model} board (Position ${b.position})`, mA: (at24 ? b.product.selfMa24 : undefined) ?? b.product.selfMa ?? 0, estimate: Boolean(b.product.check), kind: "board" }));
+  // A gateway on a supply of its own draws nothing from the board supply (gateway-supply.ts).
+  const field = build.landings.filter((l) => mine(l.board?.position) && !l.localPower).flatMap((l) => doorLoads(l).filter((load) => !onLockSupply(load)));
+  return [...boards.filter((b) => b.mA > 0), ...field];
 }
 
 /**

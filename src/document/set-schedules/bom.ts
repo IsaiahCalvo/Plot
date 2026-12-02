@@ -1669,6 +1669,9 @@ const WALL_BOUGHT = new Set<string>(["rack", "patchPanel", "networkSwitch", "cab
 const WALL_WORDS: Readonly<Record<string, string>> = { rack: "Rack", patchPanel: "Patch Panel", networkSwitch: "Network Switch", cableManager: "Cable Manager", fiberEnclosure: "Fiber Enclosure", pdu: "PDU", ups: "UPS", gateway: "Gateway", lockPower: "Power Supply", nvr: "NVR", kvm: "KVM Switch", console: "LCD Console", workstation: "Workstation" };
 const WALL_SYSTEM: Readonly<Record<string, BomSystem>> = { rack: "Network", patchPanel: "Network", networkSwitch: "Network", cableManager: "Network", fiberEnclosure: "Network", pdu: "Network", ups: "Network", gateway: "Network", lockPower: "Access Control", nvr: "Video", kvm: "Video", console: "Video", workstation: "Video" };
 
+/** Closet boxes an intercom line takes (catalog.ts). */
+const INTERCOM_BOX_IDS: ReadonlySet<string> = new Set(["IXWMA"]);
+
 /**
  * EDC's LENSUPS1500 is the paging head end's UPS (catalog.ts UPSE): EDC's Amity answer lists "UPS (Battery Backups),
  * Quantity 2 - LENSUPS1500" with the Nyquist gear (blind test 04, PAGING Bethany p3), so the one more that `gear add
@@ -1678,6 +1681,9 @@ function wallBoxSystem(box: { readonly kind: string; readonly partNumber: string
   if (isShelfUps(box)) return pagingCloset ? "Paging" : "Network";
   // The analog paging backup set (`closet backup`) is Paging, as the DDU250 and UPS beside it print (blind test 2 job 08 bug 3).
   if (box.id && PAGING_BACKUP_IDS.has(box.id)) return "Paging";
+  // The IXW-MA relay adapter is the IX intercom's, as the Harrison bid's spec p.27 lists "Relay Module - IXW-MA" under the
+  // intercom: its row printed no System, where every other row names one (blind test set 8 job 03 bug 3).
+  if (box.id && INTERCOM_BOX_IDS.has(box.id)) return "Intercom";
   return WALL_SYSTEM[box.kind] ?? "";
 }
 

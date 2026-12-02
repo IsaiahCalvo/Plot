@@ -42,13 +42,14 @@ export function boardRows(builds: readonly PanelBuild[], detail: DetailOf): stri
     return b.boards.map((x) => {
       const p = x.product;
       // With two board supplies, each board names the one that feeds it, and counts its own outputs (bughunt 15).
-      const boardPower = b.supplies.find((s) => s.role === "board" && (!s.feeds || s.feeds.includes(x.position))) ?? b.supplies.find((s) => s.role === "board");
+      // A lock supply that powers the boards too (the MaxFit) feeds them from its fused outputs when no board supply stands beside it.
+      const boardPower = b.supplies.find((s) => s.role === "board" && (!s.feeds || s.feeds.includes(x.position))) ?? b.supplies.find((s) => s.role === "board") ?? b.supplies.find((s) => s.role === "lock" && s.product.boardsToo);
       const key = boardPower?.tag ?? "";
       if (!(b.family === "verkada") && !p.module) outputs.set(key, (outputs.get(key) ?? 0) + 1);
       const output = outputs.get(key) ?? 0;
       const builtIn = b.family === "verkada";
       // An AC12 runs on PoE from its switch port, with no supply of its own to plug in (bughunt 28).
-      const powered = builtIn ? (p.inputWords === "PoE" ? "PoE" : "Built-in supply, 120 VAC") : x.product.module ? boardName(b, b.boards.find((o) => o.position === x.position && !o.product.module)!) : boardPower ? (boardPower.product.distribution ? distributionName(boardPower.tag) : boardPower.tag) : "";
+      const powered = builtIn ? (p.inputWords === "PoE" ? "PoE" : "Built-in supply, 120 VAC") : x.product.module ? boardName(b, b.boards.find((o) => o.position === x.position && !o.product.module)!) : boardPower ? (boardPower.product.distribution && boardPower.role === "board" ? distributionName(boardPower.tag) : boardPower.tag) : "";
       const addr = p.addressSwitches ? addressText(++address, p.addressSwitches) : /M2150-\dDC$/.test(p.model) ? "5 (link center and right pins)" : "N/A";
       // A wireless lock hub on the board's bus is a hub, not a door; its locks are the doors (blind test 5 job 02 round 8:
       // ACP-1-01's notes read "3 doors" for 3 hubs and 4 locks).

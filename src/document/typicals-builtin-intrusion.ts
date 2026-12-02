@@ -37,6 +37,7 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   I24: "Siren Output Module on Corbus (DSC HSM2204, Transformer, Battery)",
   // Wired panic buttons on a zone and Bosch G Series (KAL-612 fixes 128; presets/bosch-alarm.ts, docs/reference/products/bosch-intrusion.md).
   I32: "Wired Panic Button on a DSC Zone, Under Desk (Potter HUSD-15BL)",
+  I33: "Overhead Door Contact on a DSC Zone, Floor Mount (GRI 200-36)",
   I26: "Control Panel Head End (Bosch B9512G, Transformer, Battery)",
   I27: "Octo-Input Module on SDI2 (Bosch B208)",
   I28: "Touch Screen Keypad on SDI2 (Bosch B942)",

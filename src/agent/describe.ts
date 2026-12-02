@@ -251,13 +251,20 @@ export function asPrintedNote(fields: readonly string[]): string | null {
 }
 
 export function typicalList(document: PlotDocument) {
-  return document.typicals.map((typical) => ({
-    typical: typicalCode(typical),
-    id: typical.id,
-    heading: typicalHeading(typical),
-    drawing: typical.drawing.kind,
-    wired: typicalWiring(typical) ? true : false,
-  }));
+  return document.typicals.map((typical) => {
+    // The heading the set prints, when the job's panel changes it: E1 holds "Mercury MR16IN" and prints a Lenel job's
+    // LNL-1100-S3, and the list gave only the first (blind test set 8 job 04 bug 4), as `typical show` gives both.
+    const printed = typicalHeading(typicalAsPrinted(document, typical));
+    const heading = typicalHeading(typical);
+    return {
+      typical: typicalCode(typical),
+      id: typical.id,
+      heading,
+      ...(printed !== heading ? { headingAsPrinted: printed } : {}),
+      drawing: typical.drawing.kind,
+      wired: typicalWiring(typical) ? true : false,
+    };
+  });
 }
 
 export function cableTypeList(document: PlotDocument) {

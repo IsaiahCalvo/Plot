@@ -71,13 +71,13 @@ export function panelNotes(build: PanelBuild, builds: readonly PanelBuild[] = [b
     const shared = builds.length > 1 && buses.size > 0;
     if (shared) {
       const ports = [...buses.values()].map((bus) => (bus[0]!.board ? `board ${bus[0]!.board.position}'s ${bus[0]!.board.product.portWord} ${bus[0]!.port || 1}` : "the controller's Reader 1"));
-      const power = [...buses.values()][0]![0]!.boardPower ?? build.supplies.find((one) => one.role === "board")?.tag.split("-")[0] ?? "the board supply";
+      const power = [...buses.values()][0]![0]!.boardPower ?? (build.supplies.find((one) => one.role === "board") ?? build.supplies.find((one) => one.role === "lock" && one.product.boardsToo))?.tag.split("-")[0] ?? "the board supply";
       notes.push(`On each panel, the wireless lock gateways on ${ports.length > 1 ? `${ports.slice(0, -1).join(", ")} and ${ports.at(-1)}` : ports[0]} share one RS-485 bus ${ports.length > 1 ? "a port" : "there"}, chained in the order the Termination Schedule lists them, each at its own address. Each takes 12 VDC from ${power}. Land the shield at the panel only.`);
     }
     for (const bus of shared ? [] : [...buses.values()].map((list) => [...list].sort((a, b) => a.pimBus! - b.pimBus!))) {
       const at = bus[0]!.board;
       const port = bus[0]!.port || 1;
-      notes.push(`The wireless lock gateways (${bus.map((l) => l.door.name).join(", ")}) share one RS-485 bus on ${at ? `board ${at.position}'s ${at.product.portWord} ${port}` : "the controller's Reader 1"}, chained in that order, each at its own address. Each takes 12 VDC from ${bus[0]!.boardPower ?? build.supplies.find((one) => one.role === "board")?.tag.split("-")[0] ?? "the board supply"}. Land the shield at the panel only.`);
+      notes.push(`The wireless lock gateways (${bus.map((l) => l.door.name).join(", ")}) share one RS-485 bus on ${at ? `board ${at.position}'s ${at.product.portWord} ${port}` : "the controller's Reader 1"}, chained in that order, each at its own address. Each takes 12 VDC from ${bus[0]!.boardPower ?? (build.supplies.find((one) => one.role === "board") ?? build.supplies.find((one) => one.role === "lock" && one.product.boardsToo))?.tag.split("-")[0] ?? "the board supply"}. Land the shield at the panel only.`);
     }
     // A gateway on its own supply (Lock Power "at door", gateway-supply.ts) takes no power from the board supply, nor do
     // the gateways after it (blind test 3 job 02 round 3, bug 1: note 3 fed every gateway from DPS1).

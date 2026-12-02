@@ -27,7 +27,7 @@ const BY_PREFIX: Readonly<Record<string, IntrusionRole>> = { BP: "bp", BE: "be",
 // point) is a zone point like a contact: "pb" (KAL-612 fixes 128; blind test set 8 jobs 02 and 03).
 const BY_CODE: Readonly<Record<string, IntrusionRole>> = {
   I1: "bp", I2: "be", I3: "kp", I4: "ms", I5: "ss", I6: "dpc", I7: "wh", I8: "db", I10: "pb", I11: "wds", I12: "bp", I13: "kp", I14: "pb", I15: "wms",
-  I18: "bp", I19: "be", I20: "kp", I21: "ms", I22: "ss", I23: "dpc", I24: "om", I32: "pb",
+  I18: "bp", I19: "be", I20: "kp", I21: "ms", I22: "ss", I23: "dpc", I24: "om", I32: "pb", I33: "dpc",
   I26: "bp", I27: "be", I28: "kp", I29: "ms", I30: "dpc", I31: "pb",
 };
 
@@ -36,7 +36,7 @@ const BY_CODE: Readonly<Record<string, IntrusionRole>> = {
  * its board and takes up to 15 HSM2108 expanders (8 zones each) and 16 keypads, all on its one Corbus, so no port or
  * chain limit; sirens ride its Bell output (700 mA). Its zones keep no fire alarm tie-in.
  */
-const DSC_CODES = new Set(["I18", "I19", "I20", "I21", "I22", "I23", "I24", "I32"]);
+const DSC_CODES = new Set(["I18", "I19", "I20", "I21", "I22", "I23", "I24", "I32", "I33"]);
 const DSC_WORDS = /\bDSC\b|\bHS2(?:016|032|064|128)\b|\bHSM2108\b|\bHS2LCD\b|PowerSeries/i;
 export const DSC_PANEL_ZONES = 8;
 export const DSC_EXPANDERS_PER_PANEL = 15;

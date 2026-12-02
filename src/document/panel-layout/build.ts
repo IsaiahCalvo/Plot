@@ -807,7 +807,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const handNone = (s: PlacedSupply): boolean => /^none$/i.test(hand?.supplies.get(supplyStem(s.tag, sfx)) ?? "");
   // Every lock on its outputs set for 24 VDC (A44, A45): the 24 V Class 2 model, as EDC sells it (catalog ALTRONIX_LOCK_24).
   const at24 = locksAt24([...dry, ...intercomDry]);
-  const power = (spareKit ? [] : supplies(family, panel.tag, dry.length + intercomDry.length, cabinet, lsp, kit, panel.model)).filter((s) => !handNone(s)).map((s): PlacedSupply => {
+  const planned = (spareKit ? [] : supplies(family, panel.tag, dry.length + intercomDry.length, cabinet, lsp, kit, panel.model)).filter((s) => !handNone(s)).map((s): PlacedSupply => {
     if (at24 && s.product === ALTRONIX_LOCK) s = { ...s, product: ALTRONIX_LOCK_24 };
     const model = hand?.supplies.get(supplyStem(s.tag, sfx));
     const product = model ? supplyByModel(model) : null;
@@ -817,6 +817,10 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     const boxed = s.outside ? { ...product, h: Math.max(product.h, s.product.h), w: Math.max(product.w, s.product.w), d: Math.max(product.d ?? 0, s.product.d ?? 0) || undefined } : product;
     return { ...s, product: boxed, plot: s.product };
   });
+  // A lock supply that powers the boards too (the MaxFit) takes the place of Plot's own board supply: one he picked by
+  // hand, or a kit's own, stays (blind test set 8 job 04 bug 3; Waterfowl SC1-103's one 24 VDC supply for boards and locks).
+  const boardsToo = planned.some((s) => s.role === "lock" && s.product.boardsToo);
+  const power = boardsToo ? planned.filter((s) => s.role !== "board" || s.inKit || !!hand?.supplies.get(supplyStem(s.tag, sfx))) : planned;
   const lockSupplies = power.filter((s) => s.role === "lock");
   const lockSlots = lockSupplies.flatMap((supply) => Array.from({ length: supply.product.outputs }, (_, i) => ({ supply, output: i + 1 })));
   // Lock outputs: a door keeps the output it went out on while it is free (bughunt 38); the rest take the

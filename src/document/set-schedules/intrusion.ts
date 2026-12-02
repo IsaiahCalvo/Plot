@@ -1,6 +1,8 @@
 import { deviceField, type Device } from "../device.ts";
 import { BOSCH_ROLE_WORDS, DSC_ROLE_WORDS, intrusionPoints, INTRUSION_ROLE_WORDS, isWiredHead, isWirelessRole, type IntrusionPoint } from "../systems/intrusion-points.ts";
 import { bubbleCableText, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
+import { deviceTypical } from "../links/resolve.ts";
+import { leadPart } from "./bom.ts";
 
 /**
  * The Intrusion Zone Schedule (Davion, 2026-11-02): one row per Verkada alarm
@@ -27,6 +29,21 @@ const COLUMNS: readonly SetColumn[] = [
 
 /** The Device Tag column: the Block's tag prefix, "DPC", "MS". */
 const TAG: Readonly<Record<IntrusionPoint["role"], string>> = { bp: "BP", be: "BE", kp: "KP", ms: "MS", ss: "SS", dpc: "DPC", wh: "WH", db: "DB", wds: "WDS", wms: "MS", om: "BE", pb: "PB" };
+
+/**
+ * A DSC or Bosch motion sensor, door contact or siren names the part its Typical draws, as the BOM buys it: "Motion Sensor
+ * (Bosch ISC-PDL1-W18G)", where the row printed only "Motion Sensor" beside "Door Contact (GRI 4460A)" (blind test set 8
+ * job 03 bug 5). A contact on an overhead door Typical says so. With no Typical, or no part number, the words stay.
+ */
+function partWords(host: SetScheduleHost, p: IntrusionPoint, words: string): string {
+  if (p.role !== "ms" && p.role !== "dpc" && p.role !== "ss") return words;
+  const typical = deviceTypical(host as never, p.device);
+  const lead = typical ? (typical.wiring ? leadPart(typical) : typical.parts.find((part) => part.key === 1)) : undefined;
+  const part = `${lead?.maker ?? ""} ${lead?.partNumber ?? ""}`.trim();
+  if (!lead || !lead.partNumber.trim() || lead.byOthers) return words;
+  const base = words.replace(/\s*\(.*\)\s*$/, "");
+  return `${p.role === "dpc" && /\boverhead\b/i.test(lead.description) ? `Overhead ${base}` : base} (${part})`;
+}
 
 export function intrusionScheduleDevices(host: SetScheduleHost): Device[] {
   return intrusionPoints(host).map((p) => p.device);
@@ -63,7 +80,7 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
       TAG[p.role],
       // The part, never the Device's own words: a panic button typed "Panic button under the front desk" printed that
       // where every other row names its part (blind test set 8 job 03 bug 4). The words stay on the Device.
-      (familyOf(p) === "bosch" ? BOSCH_ROLE_WORDS[p.role] : dscOf(p) ? DSC_ROLE_WORDS[p.role] : undefined) || INTRUSION_ROLE_WORDS[p.role],
+      familyOf(p) ? partWords(host, p, (familyOf(p) === "bosch" ? BOSCH_ROLE_WORDS[p.role] : DSC_ROLE_WORDS[p.role]) || INTRUSION_ROLE_WORDS[p.role]) : INTRUSION_ROLE_WORDS[p.role],
       locationOf(p.device, host),
       deviceField(p.device, "alarmDelay"),
       landsOn(p, dscOf(p)),

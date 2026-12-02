@@ -132,6 +132,10 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
   // from the box's edge and stopped there, on nothing (River Edge, South Amboy IDF 1, look pass thirteen).
   // A lock supply (power only) takes no network run: the door's data still lands on the patch panel past it.
   let right = { x: heads.every((head) => head.power) && box.info.patchedRight?.length && centers.length > 0 ? pp.x + pp.w : x + box.w, y: ppY };
+  // Where each head-end box stands, for the links between gear (gearLinks); the first box the doors leave from is
+  // never gear tied to another box.
+  const placed = new Map<string, { x: number; y: number; w: number; col: number }>();
+  const firstFeed = heads.findIndex((h) => !h.system && !h.link && !h.alone);
   if (below) {
     // Too narrow for the column beside the stack: the gear stands under the switch, inside the box, each fed off the
     // feed before the patch panel as the direct runs are, its code stacked over the hook.
@@ -141,8 +145,10 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
       const cy = hy + U.headH / 2;
       out.push({ kind: "box", x: u.x(sx), y: u.x(hy), w: u.x(hw), h: u.x(U.headH), widthPt: u.pt(U.boxW), trace });
       out.push(text(u.x(sx + hw / 2), u.x(cy + 1.8), head.name, { size: u.pt(U.textPt), anchor: "middle", trace }));
+      placed.set(head.id, { x: sx, y: hy, w: hw, col: 0 });
+      if (head.link || head.alone) return;
       if (head.rs485) {
-        if (heads.findIndex((h) => !h.system) === index) right = { x: sx + hw, y: cy };
+        if (firstFeed === index) right = { x: sx + hw, y: cy };
         return;
       }
       // Off the patch panel's left side, so the run starts on gear even with no field feed coming in.
@@ -156,8 +162,9 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
       const last = words && words.kind === "text" ? { ...words, x: Math.min(words.x, u.x(x - 1.2)) } : words;
       out.push(hook!, last!);
       if (last && last.kind === "text") codes.slice(0, -1).forEach((one, n) => out.push({ ...last, y: last.y - u.x((codes.length - 1 - n) * U.linePitch), text: `${one},` }));
-      if (!head.system && heads.findIndex((h) => !h.system) === index) right = { x: sx + hw, y: cy };
+      if (!head.system && firstFeed === index) right = { x: sx + hw, y: cy };
     });
+    out.push(...gearLinks(u, heads, placed, trace));
     out.push(...rightSupplyRuns(u, box, centers, right, x, trace));
     return { items: out, anchors: { left: { x: pp.x, y: ppY }, right } };
   }
@@ -179,6 +186,8 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     const cy = hy + U.headH / 2;
     out.push({ kind: "box", x: u.x(hx), y: u.x(hy), w: u.x(hw), h: u.x(U.headH), widthPt: u.pt(U.boxW), trace });
     out.push(text(u.x(hx + hw / 2), u.x(cy + 1.8), head.name, { size: u.pt(U.textPt), anchor: "middle", trace }));
+    placed.set(head.id, { x: hx, y: hy, w: hw, col });
+    if (head.link || head.alone) return;
     if (head.power) {
       // A lock supply: the door's lock power and its contacts leave the feed under it and land on it, their codes
       // by the tick; no run from the patch panel, which carries no data to it (Harrington Park, job 54 gap 4).
@@ -195,7 +204,7 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     }
     // A subpanel on RS-485 alone (riser-model.ts HeadEnd.rs485) takes no run from the patch panel: its doors still land on it.
     if (head.rs485) {
-      if (cols === 1 && heads.findIndex((h) => !h.system) === at) right = { x: hx + hw, y: cy };
+      if (cols === 1 && firstFeed === at) right = { x: hx + hw, y: cy };
       return;
     }
     const tx = hx - (U.headX - U.headTick);
@@ -229,10 +238,37 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     const codes = head.codes || head.patchCode || patch;
     if (codes) out.push(tick(u, tx, cy, false, trace), ...codeLabel(u, tx, cy, codes, "left", trace));
     // Access runs leave from the first ACP; a paging adapter or master clock (bughunt 2) feeds no door.
-    if (!head.system && cols === 1 && heads.findIndex((h) => !h.system) === at) right = { x: hx + hw, y: cy };
+    if (!head.system && cols === 1 && firstFeed === at) right = { x: hx + hw, y: cy };
   });
+  out.push(...gearLinks(u, heads, placed, trace));
   out.push(...rightSupplyRuns(u, box, centers, right, x, trace));
   return { items: out, anchors: { left: { x: stub ? forkX - U.bend / 2 : pp.x, y: ppY }, right } };
+}
+
+/**
+ * The link from a gear box up to the box it ties to, just over it in its column (riser-model.ts linkGear): a modem's
+ * CAT 6 to its panel, the phone lines from the phone board to the modem, storage to its recorder (Waterfowl SC1-101).
+ * A tick and the cable's code, or its words, sit beside the line; storage's own cord has neither. A box that does not
+ * stand right under the one it ties to stays a box alone, so no line crosses other gear.
+ */
+function gearLinks(u: Units, heads: ClosetBox["info"]["headEnd"], placed: ReadonlyMap<string, { x: number; y: number; w: number; col: number }>, trace: RiserTrace): RiserItem[] {
+  const out: RiserItem[] = [];
+  heads.forEach((head, at) => {
+    const me = placed.get(head.id);
+    const to = head.link ? placed.get(head.link.to) : undefined;
+    if (!me || !to || to.col !== me.col || heads[at - 1]?.id !== head.link!.to || to.y >= me.y) return;
+    const cx = me.x + Math.min(me.w, to.w) / 2;
+    const top = to.y + U.headH;
+    out.push(line(u.x(cx), u.x(top), u.x(cx), u.x(me.y), u.pt(U.lineW), trace));
+    const words = head.link!.code ?? head.link!.words;
+    if (!words) return;
+    const cy = (top + me.y) / 2;
+    out.push(tick(u, cx, cy, true, trace));
+    // Words stack one to a line, so "Phone Lines" stays inside the closet's dashed side.
+    const lines = head.link!.code ? [words] : words.split(" ");
+    lines.forEach((one, n) => out.push(text(u.x(cx + U.tickRy + LABEL_GAP), u.x(cy + 1.8 + (n - (lines.length - 1) / 2) * U.linePitch), one, { size: u.pt(U.textPt), bold: !!head.link!.code, trace })));
+  });
+  return out;
 }
 
 /**

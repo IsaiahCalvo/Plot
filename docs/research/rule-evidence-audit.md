@@ -2335,3 +2335,23 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | The smallest readable plan scale | SE-011, Columbia Site O and the engineers' sets print floor plans at 1/16" on 11x17 or larger (1/8" and 3/32" full size). Schneider's Galaxy sets print at 3/64" on 11x17: Fitout Package 2 pp. 6 to 11, core and shell pp. 6 to 53 | A hint under 1/16" on the set's paper, never a fault, so a 3/64" set still issues |
 | A new WV-S2552L Block in every new job | test/device.test.ts and new-project-defaults pin a new job's default Blocks | Library only (N45), as the Axis, Avigilon and Pelco cameras: `block find` makes the Block in one step |
 | Catalog sizes for the Streamvault and Catalyst boxes | Neither maker's page read here gives H x W x D | Plot draws their rack units (2U, 1U) at 19 x 12 in until a data sheet gives the size |
+
+### KAL-612 fixes 137 (blind test set 8 round 3: riser, intrusion and panel words)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Expanders Plot adds on the riser | **Each added expander is drawn in the closet its zones' cable runs to, the zones land on it, and one in another closet than its panel runs its bus (D3) on to the panel's closet** | Job 03: the Intrusion Zone Schedule and wall layout put BE-2-01 in IDF-2, but C01 drew IDF-2's zones "To BP-1-01 (IDF-1)". EDC's Yonkers SE-705A p25 hangs zone expanders in enclosures in the closets |
+| A modem, phone board and storage on the riser | **The modem ties to the panel on A1, the phone board to the modem ("Phone Lines"), storage to the recorder its description names; none hangs off the patch panel** | Job 04 SC1-101 draws the modem inside the security panel with a CAT 6 to the main control board, the POTS lines in from outside, and the recorder beside its storage |
+| Part words in the DSC zone schedule | **Motion sensor, siren and contact rows name the Typical's lead part: "Motion Sensor (Bosch ISC-PDL1-W18G)"** | Job 03 SE-705A schedule names each point's device; fixes 135 named the panic button only. The panic button keeps "Wired Panic Button": kal612-fixes-135 and -128 pin it |
+| An overhead door contact on a DSC zone | **I33: GRI 200-36, floor mount, 2-1/2 in gap, 36 in armored lead to a junction box, 5.6k EOL at the splice (L3)** | George Risk 200/250 series data sheet (floor mount, closed loop, 2-1/2 in gap, 36 in armored cable). The GRI 4532 is a miniature set with a 1/2 in gap, too tight for a coiling door. Job 03's spec names GRI MS180-12 for doors only |
+| The IXW-MA relay's System | **Intercom** | Aiphone IXW-MA is an IX Series relay adapter (catalog) |
+| A MaxFit on a Lenel panel | **The MaxFit's PD8UL powers the boards and the locks, so Plot buys no AL400ULPD8 board supplies; the budget counts each board at 24 VDC (LNL-X3300 250 mA, LNL-1320 330 mA, LNL-1100 220 mA, LNL-1200 450 mA). The Hoffman box's words name no board maker** | Job 04 SC1-103: one "24 VDC Lenel power supply" feeds six Lenel boards and the lock sets through 2.5 A fuses. Altronix MaxFit3F8AP data sheet (PD8UL, fused outputs). LenelS2 LNL-X3300, LNL-1320-S3, LNL-1100-S3, LNL-1200-S3 data sheets (read 2026-12-02) |
+| E1's heading on a Lenel job | **`typical list` gives `headingAsPrinted` with the Lenel input board; the stored heading stays as typed** | Job 04: the printed E1 names LNL-1100-S3, the list showed MR16IN |
+
+### Owner's calls (fixes 137)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Does the telephone backboard take a cable on the riser? | The brief says a backboard takes no cable. Job 04 SC1-101 draws a CAT 6 from the telephone backboard to the network switch | The backboard ties to the modem with "Phone Lines" (the POTS lines the modem needs); with no modem it takes no cable. Neither draws a CAT 6 to the switch |
+| The budget table's "Load at 12 VDC" header on a 24 V MaxFit | beat-schneider-schedules pins the header words; the MaxFit runs at 24 VDC | Header kept; the 24 VDC board draws are used in the sums |
+| The recorder's own run on the riser | Job 04 C01 runs NVR-1 from the patch panel on the closet's A7 code; SC1-101 does not show the recorder's cable | Left as it is; out of this fix's scope |

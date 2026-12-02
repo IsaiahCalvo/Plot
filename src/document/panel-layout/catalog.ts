@@ -59,6 +59,8 @@ export interface Board extends Product {
   readonly wetLockMa?: number;
   /** What the board itself draws, mA at 12 VDC (not readers or locks). */
   readonly selfMa?: number;
+  /** What it draws at 24 VDC, where the maker gives it: a 24 VDC lock and board supply carries this, not selfMa. */
+  readonly selfMa24?: number;
   /** Power the box takes in, watts, when the board has its own supply (Verkada). */
   readonly builtInWatts?: number;
   /** Board sits in its own sealed box; nothing else goes inside. */
@@ -108,6 +110,8 @@ export interface Supply extends Product {
   readonly outputWord: string;
   /** Its amps is what the maker says the full kit draws (iSTAR Ultra SE): the maker sized it, so no 80 percent headroom. */
   readonly fullLoad?: boolean;
+  /** A lock supply that powers the boards too, from fused outputs of its own (the MaxFit's PD8UL): no board supply beside it. */
+  readonly boardsToo?: boolean;
 }
 
 export interface Enclosure extends Product {
@@ -281,21 +285,23 @@ export const MERCURY_MR16OUT: Board = {
  *   plus reader current, one reader, 2 supervised inputs, 2 relays. Reader power is VIN passed through; Plot counts
  *   the 300 mA a Mercury reader port allows.
  * - LNL-1100-S3: the MR16IN (16 inputs, 6 x 8 in); Plot uses the MR16IN data sheet's draw (`check`).
+ * - At 24 VDC (selfMa24), read 2026-12-02: LNL-1320-S3 330 mA plus readers (data sheet 07/08/2024), LNL-1100-S3 220 mA
+ *   nominal and LNL-1200-S3 450 mA nominal (Series 3 data sheets), LNL-X3300 250 mA (one rating, 12 to 24 VDC).
  */
 const lenel = (board: Board, model: string, description: string, orderAs?: string): Board => ({ ...board, maker: "Lenel", model, description, ...(orderAs ? { orderAs } : {}) });
 export const LENEL_X3300: Board = {
   maker: "Lenel", description: "Intelligent System Controller", model: "LNL-X3300", h: 6, w: 5, d: 1,
-  doors: 0, portWord: "Reader", port: [], shared: [], readerMa: 0, selfMa: 250,
+  doors: 0, portWord: "Reader", port: [], shared: [], readerMa: 0, selfMa: 250, selfMa24: 250,
 };
 export const LENEL_X4420: Board = { ...lenel(MERCURY_LP1502, "LNL-X4420", "Intelligent Dual Reader Controller"), selfMa: 550 };
 export const LENEL_X2220: Board = lenel(MERCURY_LP1502, "LNL-X2220", "Intelligent Dual Reader Controller");
-export const LENEL_1320: Board = lenel(MERCURY_MR52, "LNL-1320", "Dual Reader Interface Module", "LNL-1320-S3");
+export const LENEL_1320: Board = { ...lenel(MERCURY_MR52, "LNL-1320", "Dual Reader Interface Module", "LNL-1320-S3"), selfMa24: 330 };
 export const LENEL_1300: Board = {
   maker: "Lenel", description: "Single Reader Interface Module", model: "LNL-1300", orderAs: "LNL-1300-S3", h: 2.75, w: 4.25, d: 1,
   doors: 1, portWord: "Reader", port: MERCURY_PORT, shared: [], readerMa: 300, selfMa: 150,
 };
-export const LENEL_1100: Board = { ...lenel(MERCURY_MR16IN, "LNL-1100", "Input Control Module, 16 Inputs", "LNL-1100-S3"), check: true };
-export const LENEL_1200: Board = lenel(MERCURY_MR16OUT, "LNL-1200", "Output Control Module, 16 Relays", "LNL-1200-S3");
+export const LENEL_1100: Board = { ...lenel(MERCURY_MR16IN, "LNL-1100", "Input Control Module, 16 Inputs", "LNL-1100-S3"), check: true, selfMa24: 220 };
+export const LENEL_1200: Board = { ...lenel(MERCURY_MR16OUT, "LNL-1200", "Output Control Module, 16 Relays", "LNL-1200-S3"), selfMa24: 450 };
 
 /** A Mercury controller, the board that runs the panel (not an MR52 reader module), Lenel's too. */
 export const MERCURY_CONTROLLER = /[LM]P150[12]|LNL-X\d{4}/;
@@ -366,6 +372,9 @@ export const ALTRONIX_MAXFIT3: Supply = {
   amps: 6, outputs: 8, outputAmps: 3.5, outputWord: "Output", inputAmps: 3.5,
   board: "eFlow6NB", voltageSetting: "24 VDC",
   distribution: { model: "ACM8", description: "Access Power Controller, 8 Outputs", fai: true },
+  // Its PD8UL's fused outputs feed the boards, as SC1-103 feeds all six Lenel boards and the locks from one "24 VDC
+  // Lenel power supply" through 2.5 A fuses (blind test set 8 job 04 bug 3: two AL400ULPD8 beside it bought board power twice).
+  boardsToo: true,
 };
 /**
  * FlexPower Gen 2 manual P03-040 p. 22-23: 3.2 A in, 20 A at 12 VDC; FAI on the supply (TB2). M8 manual p. 2: 8 outputs,
@@ -479,11 +488,12 @@ export const LSP_E8M: Enclosure = {
 /**
  * A spec's own NEMA box for the panel: nVent Hoffman A48H36DLP, carbon steel, 48 H x 36 W x 12 D in, NEMA 4/12/13,
  * continuous hinge with clamps (nVent Hoffman listing at Gexpro and Zoro, read 2026-12-02). NYC DEP Waterfowl's spec
- * 17420 asks for it (blind test set 8 job 04, gap 5: panel set refused it). Its A48P36 subpanel takes the Mercury boards
- * in two rows of three, as the E8M2's six 6 x 8 in positions (no door backplate).
+ * 17420 asks for it (blind test set 8 job 04, gap 5: panel set refused it). Its A48P36 subpanel takes the boards in two
+ * rows of three, as the E8M2's six 6 x 8 in positions (no door backplate). Its words name no maker's boards: a Lenel
+ * panel's read "with Mercury Boards" (blind test set 8 job 04 bug 2).
  */
 export const HOFFMAN_A48H36: Enclosure = {
-  maker: "nVent Hoffman", description: "NEMA 4/12 Steel Enclosure, Continuous Hinge, with Mercury Boards on Its Subpanel", model: "A48H36DLP", h: 48, w: 36, d: 12, slots: 6, doorSlots: 0,
+  maker: "nVent Hoffman", description: "NEMA 4/12 Steel Enclosure, Continuous Hinge, with the Controller Boards on Its Subpanel", model: "A48H36DLP", h: 48, w: 36, d: 12, slots: 6, doorSlots: 0,
 };
 export const LENS_CABINET: Enclosure = {
   maker: "EDC", description: "LENS Cabinet (to be confirmed)", model: "LENS", h: 30, w: 24, slots: 4, doorSlots: 0, check: true,

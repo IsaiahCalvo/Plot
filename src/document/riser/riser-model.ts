@@ -7,7 +7,7 @@ import { isPlainFloor } from "../floor-label.ts";
 import { isExisting, isOffJob, isWork, statusOf, type DeviceStatus } from "../device-status.ts";
 import { handRiserGear } from "../hand-gear-feed.ts";
 import { readerDoorOf } from "../door-parts.ts";
-import { expanderInCloset, intrusionPoints } from "../systems/intrusion-points.ts";
+import { expanderInCloset, intrusionPlan } from "../systems/intrusion-points.ts";
 import { gearKeyParts } from "../wall-fields/gear-overrides.ts";
 import { closetGear } from "../wall-fields/gear.ts";
 import { homeBound, homeRunItems } from "../door-ends.ts";
@@ -153,7 +153,7 @@ export function patched(code: string): boolean {
 }
 
 /** `system`: school-system gear (the LENS cabinet, an AMP), drawn where its runs land. */
-export type HeadEnd = { readonly id: string; readonly name: string; readonly codes: string; /** With no cable typed, the one data cable its Cable Schedule row runs (A1): the code on its run from the patch panel. */ readonly patchCode?: string; readonly system?: SystemHead; /** A lock supply: power only, no network run to the patch panel. */ readonly power?: true; /** A subpanel on another closet's controller, over RS-485 only: no network run to the patch panel. */ readonly rs485?: true };
+export type HeadEnd = { readonly id: string; readonly name: string; readonly codes: string; /** With no cable typed, the one data cable its Cable Schedule row runs (A1): the code on its run from the patch panel. */ readonly patchCode?: string; readonly system?: SystemHead; /** A lock supply: power only, no network run to the patch panel. */ readonly power?: true; /** A subpanel on another closet's controller, over RS-485 only: no network run to the patch panel. */ readonly rs485?: true; /** Gear tied to another box in its closet, not to the patch panel: a modem to its panel, the phone board to the modem, storage to its recorder (riser-box.ts draws the link). */ readonly link?: { readonly to: string; readonly code?: string; readonly words?: string }; /** Gear that takes no cable on the riser: a telephone backboard with no modem to feed. */ readonly alone?: true };
 
 export type RiserBuilding = { readonly name: string; readonly floors: readonly number[] };
 /** One kind of cell-linked Device on a building's riser: "To Cameras (Typ. of 3):" "C-1-01, C-1-02, C-1-07". */
@@ -311,7 +311,8 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   // The Verkada alarm's wiring (Mountainside gap 13): an expander out in the building is a field Device on
   // the riser, not closet gear, and only the first on each RS-485 chain runs back to the closet; a zone on
   // an expander out there ends at that expander, so it draws no run to the closet at all.
-  const alarm = new Map((host.devices as readonly Device[]).some((device) => systemHead(host, device) === "bp" || systemHead(host, device) === "be" || isWallAlarmPanel(device)) ? intrusionPoints(host as never).map((p) => [p.device.id, p] as const) : []);
+  const alarmPlan = (host.devices as readonly Device[]).some((device) => systemHead(host, device) === "bp" || systemHead(host, device) === "be" || isWallAlarmPanel(device)) ? intrusionPlan(host as never) : { points: [], added: [] };
+  const alarm = new Map(alarmPlan.points.map((p) => [p.device.id, p] as const));
   const chained = new Set<string>();
   const loops = zoneLoops(host);
   // Wireless locks run no cable, so the riser draws none; the gateway they talk to says how many it serves.
@@ -446,6 +447,22 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   // controller, its strike on the closet's LPS-1) draws that supply, so L4, E1 and E2 land on it, as the Cable
   // Schedule and the wall layout say (Harrington Park, job 54 gap 4: three cables ran into the IDF to nothing).
   for (const [closetId, supplies] of lockSupplies(host, new Set(headEnd.keys()))) headEnd.set(closetId, [...(headEnd.get(closetId) ?? []), ...supplies]);
+  // Expanders Plot adds as a DSC or Bosch panel's zones fill hang in the closet their first zone's cable runs to, as the
+  // wall layout and the Cable Schedule have them: the riser drew neither BE-1-01 nor BE-2-01 and sent IDF-2's zones "To
+  // BP-1-01 (IDF-1)", though the schedules land them on BE-2-01 in IDF-2 (blind test set 8 job 03 bug 2; SE-705A, the
+  // real set, puts zone expanders in the closets). One in another closet than its panel runs its bus (D3) on to it.
+  if (!hidden.has("intrusion")) for (const one of alarmPlan.added) {
+    if (!one.closet || !plan.closets.some((closet) => closet.id === one.closet)) continue;
+    headEnd.set(one.closet, [...(headEnd.get(one.closet) ?? []), { id: one.device.id, name: one.device.name, codes: "", system: "be" }]);
+    const head = (host.devices as readonly Device[]).find((device) => device.name === one.panel);
+    const panelHome = head ? deviceHome(host, head)?.closet : undefined;
+    const bus = addedBusType(host, one.device);
+    if (!panelHome || panelHome.id === one.closet || !bus) continue;
+    const from = onward.get(one.closet) ?? new Map<string, { cables: CableItem[]; deviceIds: string[] }>();
+    const entry = from.get(panelHome.id) ?? { cables: [], deviceIds: [] };
+    from.set(panelHome.id, { cables: addCables(entry.cables, [{ cableTypeId: bus.id, count: 1 }]), deviceIds: entry.deviceIds });
+    onward.set(one.closet, from);
+  }
   // A door's security relay in the closet (A39's ACC-IOX-RELAY) takes its G1 and L4, as the wall layout hangs it: C01
   // showed them leaving the IDF with nothing to land on (blind test 2 round 2, gap 1).
   for (const [closetId, relays] of securityRelays(host)) headEnd.set(closetId, [...(headEnd.get(closetId) ?? []), ...relays]);
@@ -595,7 +612,8 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     // His layouts tied to this closet: their panels join the head-end column, their racks and boxes the stack.
     const hand = handRiserGear(host as Parameters<typeof handRiserGear>[0], closet.id);
     const shown = heads.filter((head) => !drawn.has(head.id));
-    const handHeads = [...hand.panels, ...typedGearHeads(host, closet.id)].filter((panel) => !shown.some((head) => head.name.toLowerCase() === panel.name.toLowerCase())).map((panel): HeadEnd => ({ id: panel.id, name: panel.name, codes: "" }));
+    const handGear: { id: string; name: string; role?: GearRole; of?: string }[] = [...hand.panels, ...typedGearHeads(host, closet.id)];
+    const handHeads = handGear.filter((panel) => !shown.some((head) => head.name.toLowerCase() === panel.name.toLowerCase())).map((panel): HeadEnd & { role?: GearRole; of?: string } => ({ id: panel.id, name: panel.name, codes: "", ...(panel.role ? { role: panel.role } : {}), ...(panel.of ? { of: panel.of } : {}) }));
     const patchedRight = mine.filter((group) => group.side === "right").reduce<CableItem[]>((all, group) => addCables(all, group.deviceIds.flatMap((id) => switchBound(host, id))), []);
     const codeAt = (id: string) => findCableType(host.cableTypes, id)?.code ?? "";
     const fed = addCables(direct.length ? left.filter((item) => patched(codeAt(item.cableTypeId))) : [...left], patchedRight);
@@ -621,7 +639,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const fiberCodes = plotWords && fed.length === 0 && shown.length === 0 && handHeads.length === 0 && !hand.stack.length ? newFiberCodesAt(closet.id) : [];
     const fiberWords = fiberCodes.length ? { ...closet, contents: closet.contents.map((item) => (PATCH_PANEL_ENTRY.test(item) ? `FE (${fiberCodes.join(", ")})` : item)) } : null;
     const kept = fiberWords ?? (panelOnly ? { ...closet, contents: closet.contents.filter((item) => !PATCH_PANEL_ENTRY.test(item)) } : panelWords);
-    return { closet: rack?.closet ?? kept, main: isMainOf(closet), headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id), ...(patchedRight.length ? { patchedRight } : {}), ...(feedCodes.length ? { feedCodes } : {}), ...(rightCodes.length > 1 ? { rightCodes } : {}) };
+    return { closet: rack?.closet ?? kept, main: isMainOf(closet), headEnd: linkGear([...shown, ...handHeads], host.cableTypes), bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id), ...(patchedRight.length ? { patchedRight } : {}), ...(feedCodes.length ? { feedCodes } : {}), ...(rightCodes.length > 1 ? { rightCodes } : {}) };
   });
   function newBackboneAt(closetId: string): boolean {
     return plan.backbones.some((one) => (one.fromClosetId === closetId || one.toClosetId === closetId) && one.cables.length > 0 && !one.existing && !one.wireless);
@@ -867,7 +885,7 @@ function withExistingZones(direct: DirectRun[], mine: readonly { readonly key: s
  * in the security closet (blind test set 8 job 04 rank 9: C01 showed none of them). Plot's own picks he left alone stay
  * off, as before.
  */
-function typedGearHeads(host: RiserHost, closetId: string): { id: string; name: string }[] {
+function typedGearHeads(host: RiserHost, closetId: string): { id: string; name: string; role?: GearRole; of?: string }[] {
   const overrides = (host as { readonly overrides?: Readonly<Record<string, unknown>> }).overrides ?? {};
   const touched = Object.keys(overrides).map(gearKeyParts).some((parts) => parts?.closetKey === closetId && (parts.prop === "box" || parts.prop === "model"));
   if (!touched) return [];
@@ -877,7 +895,60 @@ function typedGearHeads(host: RiserHost, closetId: string): { id: string; name: 
   if (!closet) return [];
   const gear = closetGear(wallHost, closet, closets.length, closets);
   const items = [...gear.wall, ...(gear.rack?.items ?? [])];
-  return items.filter((item) => (item.kind === "nvr" || item.kind === "gateway") && item.tag && (item.added || item.hand?.includes("model"))).map((item) => ({ id: `gear:${closetId}:${item.key}`, name: item.tag }));
+  return items.filter((item) => (item.kind === "nvr" || item.kind === "gateway") && item.tag && (item.added || item.hand?.includes("model"))).map((item) => {
+    const words = `${item.description} ${item.partNumber} ${item.typed?.partNumber ?? ""} ${item.typed?.description ?? ""}`;
+    const role: GearRole | undefined = /\btelephone\s+backboard\b/i.test(words) ? "phoneBoard" : item.kind === "gateway" && /\bmodem\b/i.test(words) ? "modem" : item.kind === "nvr" && /\b(storage|raid\d*|jbod|expansion)\b/i.test(words) ? "storage" : undefined;
+    const of = role === "storage" ? /\b(NVR-[\w-]+)/i.exec(item.typed?.description ?? item.description)?.[1] : undefined;
+    return { id: `gear:${closetId}:${item.key}`, name: item.tag, ...(role ? { role } : {}), ...(of ? { of } : {}) };
+  });
+}
+
+/** What a box he added is to the riser, beyond a box on the patch panel. */
+type GearRole = "phoneBoard" | "modem" | "storage";
+
+/**
+ * Ties a closet's phone board, modem and storage to the box each serves, as the DEP waterfowl set's SC1-101 draws
+ * them: the modem's CAT 6 to the Lenel main control board, the phone lines in to the modem, and the recorder with its
+ * storage. C01 hung all three off the patch panel on the cameras' A7 (blind test set 8 job 04 bug 1). Each linked box
+ * moves to just under the box it ties to, so the link is a short line between the two. A phone board with no modem
+ * here takes no cable at all; a modem with no panel here, or storage with no recorder, keeps its patch panel run.
+ */
+function linkGear(heads: readonly (HeadEnd & { role?: GearRole; of?: string })[], cableTypes: RiserHost["cableTypes"]): HeadEnd[] {
+  const strip = ({ role: _role, of: _of, ...head }: HeadEnd & { role?: GearRole; of?: string }): HeadEnd => head;
+  if (!heads.some((head) => head.role)) return heads.map(strip);
+  const panel = heads.find((head) => !head.role && !head.system && !head.power && /^ACP\b/i.test(head.name)) ?? heads.find((head) => head.system === "bp");
+  const modem = heads.find((head) => head.role === "modem");
+  const recorders = heads.filter((head) => head.id.startsWith("gear:") && !head.role && /^NVR\b/i.test(head.name));
+  // The job's plain CAT 6 code, as SC1-101 runs CAT 6 from the modem to the main control board.
+  const data = cableTypes.find((type) => type.code === "A1")?.code;
+  const linked = heads.map((head): HeadEnd => {
+    if (head.role === "modem" && panel) return { ...strip(head), link: { to: panel.id, ...(data ? { code: data } : {}) } };
+    if (head.role === "phoneBoard") return modem ? { ...strip(head), link: { to: modem.id, words: "Phone Lines" } } : { ...strip(head), alone: true };
+    // Storage that names its recorder ties to that one only; with none named, to the closet's first recorder.
+    const nvr = head.role !== "storage" ? undefined : head.of ? recorders.find((one) => one.name.toLowerCase() === head.of!.toLowerCase()) : recorders[0];
+    if (nvr) return { ...strip(head), link: { to: nvr.id } };
+    return strip(head);
+  });
+  // Each linked box goes just under the box it ties to, in the order they came.
+  const out = linked.filter((head) => !head.link);
+  const waiting = linked.filter((head) => head.link);
+  for (let guard = 0; waiting.length > 0 && guard < 8; guard += 1) {
+    for (const head of [...waiting]) {
+      const at = out.findIndex((one) => one.id === head.link!.to);
+      if (at < 0) continue;
+      let end = at + 1;
+      while (end < out.length && out[end]!.link?.to === head.link!.to) end += 1;
+      out.splice(end, 0, head);
+      waiting.splice(waiting.indexOf(head), 1);
+    }
+  }
+  return [...out, ...waiting];
+}
+
+/** The bus cable an added expander runs to its panel: its Typical's, else the job's D3 (Corbus and SDI2 alike, Types I19 and I27). */
+function addedBusType(host: RiserHost, device: Device): CableType | undefined {
+  const code = deviceTypical(host as never, device)?.wiring?.cables.find((cable) => cable.code)?.code ?? "D3";
+  return host.cableTypes.find((type) => type.code === code);
 }
 
 /**

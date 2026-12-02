@@ -1,7 +1,7 @@
 import type { CableSpec, TypicalSpec } from "../types.ts";
 import { ROOM, landed } from "./lens-kit.ts";
 import { RECEPTACLE } from "./verkada-alarm-parts.ts";
-import { HUSD15BL } from "./alarm-field-parts.ts";
+import { GRI_200_36, HUSD15BL } from "./alarm-field-parts.ts";
 import { DSC_BATTERY, DSC_CONTACT, DSC_EOL_OHMS, HS2128, HS2LCD, HSM2108, HSM2204, PDL1_W18G, PTD1640U, SD15W, hs2128With, hsm2108With } from "./dsc-alarm-parts.ts";
 
 /**
@@ -179,4 +179,26 @@ export const ALARM_I32: TypicalSpec = landed({
   ] },
 });
 
-export const DSC_ALARM_TYPICALS: readonly TypicalSpec[] = [ALARM_I18, ALARM_I19, ALARM_I20, ALARM_I21, ALARM_I22, ALARM_I23, ALARM_I24, ALARM_I32];
+/**
+ * I33: an overhead door contact on a DSC zone (KAL-612 fixes 137; blind test set 8 job 03 gap 3: the coiling garage door
+ * took I23's frame-head 4460A). The GRI 200-36 sits on the floor under the door's bottom edge, its magnet on the door,
+ * 2-1/2 in apart at most; its 36 in armored lead runs to a box on the wall, where the zone's 22/2 lands with the
+ * resistor (GRI 200/250 series data sheet; facts on the part in alarm-field-parts.ts).
+ */
+export const ALARM_I33: TypicalSpec = landed({
+  ...base("I33"),
+  context: { kind: "av", ...ROOM, views: [{ mount: "wall", on: "floor", caption: "Overhead Door at the Floor - Section", widthIn: 36 }], cableCallout: ["22/2 Cable (L3)", "thru J-hooks or 3/4\" conduit"] },
+  deviceOrder: ["BE", "DPC"],
+  parts: [hsm2108With(["Z1", "Z1 COM"], true), GRI_200_36],
+  cables: [{ id: "L3", code: "L3", label: "DPC-xx-yy", conductors: [wire("Red", { resistor: EOL }), wire("Black")] }],
+  avLines: [{ cable: "L3", from: { part: "BE", lands: ["Z1", "Z1 COM"] }, drops: [{ part: "DPC", lands: ["A", "B"] }] }],
+  operation: { heading: "Overhead Door Contact", paragraphs: ["The contact is closed while the door is down. Raising the door opens the zone; a cut or shorted wire reads as trouble."] },
+  notes: { heading: "Notes:", paragraphs: [
+    "1. Fix the switch to the floor under the door's bottom edge, beside the guide on the inside, and the magnet to the door's bottom edge above it, 2-1/2 in apart at most when the door is down (GRI data sheet). Drill the lead anchors with a 1/4 in masonry bit.",
+    "2. Run the 36 in armored lead along the floor and up the wall to a junction box beside the door, out of the door's path.",
+    `3. In the box, splice 22/2 (L3) to the two leads and run it to Zn and COM. ${EOL_NOTE("the Red lead")}`,
+    "4. Program the zone for single end-of-line supervision at the keypad.",
+  ] },
+});
+
+export const DSC_ALARM_TYPICALS: readonly TypicalSpec[] = [ALARM_I18, ALARM_I19, ALARM_I20, ALARM_I21, ALARM_I22, ALARM_I23, ALARM_I24, ALARM_I32, ALARM_I33];

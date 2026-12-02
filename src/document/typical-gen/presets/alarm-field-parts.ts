@@ -40,3 +40,25 @@ export const TS20: PartSpec = {
   ],
   internals: [{ kind: "contactNC", terminals: ["1", "2"] }],
 };
+
+/**
+ * GRI 200-36 industrial overhead door switch set (George Risk 200/250 series data sheet, read 2026-12-02 at alarmax.com
+ * and wiki.gen.uk): floor mount, closed loop (Form A, held closed by the magnet while the door is down), 2-1/2 in gap
+ * (200-36HD 3 in), #22 AWG leads in 36 in of stainless steel armored cable, extruded aluminum housing, magnet, bracket
+ * and mounting hardware included; lead anchors take a 1/4 in masonry bit; 10 W, 200 VDC, 0.5 A. The housing size is not
+ * published: drawn at a common floor-mount switch's 4 x 1.5 in, 0.5 in tall (the sheet's ".500"). A coiling or sectional
+ * overhead door's bottom edge travels too far from its frame for a frame-head contact like the 4460A (blind test set 8
+ * job 03: the coiling garage door took the plain contact; the bid set's SE-705A burglar typicals list an overhead door
+ * contact). The GRI 4532 miniature set gaps only 1/2 in, for light doors on their track.
+ */
+export const GRI_200_36: PartSpec = {
+  id: "DPC", kind: "doorContact", label: "Overhead Door Contact", nameLines: ["Overhead Door Contact, Floor Mount", "(GRI 200-36)"],
+  keyText: "GRI, Industrial Overhead Door Switch Set, Floor Mount, Closed Loop, 2-1/2 in Gap, 36 in Armored Cable, 200-36", productId: "GRI 200-36",
+  size: { w: 4, h: 0.5, d: 1.5 }, mount: { heightIn: 0, ref: "floor" }, slot: "wall", face: "both",
+  boxNote: "Door closed",
+  terminals: [
+    { name: "A", text: "Lead", kind: "plain", role: "relayC", contact: "Door" },
+    { name: "B", text: "Lead", kind: "plain", role: "relayNC", contact: "Door" },
+  ],
+  internals: [{ kind: "contactNC", terminals: ["A", "B"] }],
+};
