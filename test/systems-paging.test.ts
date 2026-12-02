@@ -202,7 +202,7 @@ describe("Saddle River 12 and 13: Legend rows by typed speaker model, amplifiers
     expect(words).toEqual(["Speaker, exterior (A6T)", "Speaker, interior (Control 126WT)", "Speaker, interior (MB8TSLVR)"]);
   });
 
-  it("racks the closet's amplifiers as the BOM buys them: one in the head end's spare space, then two to a cabinet", async () => {
+  it("racks the closet's amplifiers as the BOM buys them: one in the head end's spare space, then on the backboard", async () => {
     const { closetGear } = await import("../src/document/wall-fields/gear.ts");
     const { closetsOf } = await import("../src/document/wall-fields/closets.ts");
     let doc = job([["block-pa", 1], ["block-amp", 3], ["block-spk", 4]]);
@@ -215,7 +215,9 @@ describe("Saddle River 12 and 13: Legend rows by typed speaker model, amplifiers
     const gear = closetGear(doc as never, closets[0]!, closets.length, closets);
     const boxes = gear.wall.filter((g) => g.kind === "pagingHead").map((g) => [g.tag, g.description, g.lands.map((l) => l.tag).join(" ")]);
     expect(boxes).toEqual([
-      ["AMP-1-02", "2 x NQ-A4060-G2 (AMP-1-02, AMP-1-03), in a 10U Wall Cabinet", "SPK-1-03 SPK-1-04"],
+      // EDC's OWNCS p.1 wall-mounts the amplifiers past the head end cabinet on the backboard: no second cabinet (owner OK 2026-12-02).
+      ["AMP-1-02", "NQ-A4060-G2, on the backboard on Bogen's wall mount", "SPK-1-03"],
+      ["AMP-1-03", "NQ-A4060-G2, on the backboard on Bogen's wall mount", "SPK-1-04"],
       ["PA-1-01", "10U Wall Cabinet with the Bogen Nyquist Paging Head End (Type V17), with amplifier AMP-1-01 (NQ-A4060-G2) in its spare space", "SPK-1-01 SPK-1-02"],
     ]);
     expect(gear.rack).toBeNull();

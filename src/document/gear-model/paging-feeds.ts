@@ -107,6 +107,16 @@ export function pairedAmpCabinet(first: Equipment, firstTag: string, second: Equ
 }
 
 /**
+ * A Nyquist amplifier on the closet backboard, on Bogen's own wall mount, beside a head end cabinet that is full (EDC's
+ * OWNCS p.1: "Wall-mount all five amps on the adjoining backboard", "(3) Supplied NQ Wall Mounts"). Bogen 740-00153C
+ * and 740-00152D: 1/2 rack width, 2RU (1RU for the NQ-A2060-G2 and NQ-A2120-G2).
+ */
+export function ampOnBackboard(equipment: Equipment): Equipment {
+  const units = nqAmpUnits(equipment.partNumber);
+  return { ...equipment, id: `NQ-WALL-${equipment.partNumber}`, label: "Amplifier", description: `${equipment.partNumber}, on the backboard on Bogen's wall mount`, size: { h: units * 1.75, w: 9.5, d: 14 } };
+}
+
+/**
  * What feeds a non-Nyquist amplifier its audio: the paging interface its own Typical draws (Specialty Steel's
  * Algo 8301), else Bogen's UTI1 telephone interface, as V10 draws.
  */

@@ -133,7 +133,7 @@ describe("bughunt 19: left from bughunt 18", { timeout: 180000 }, () => {
     expect(lib.some((id) => /n15/i.test(id))).toBe(false);
   });
 
-  it("puts one amplifier in the head end's cabinet and buys one cabinet for two more (Left 3)", async () => {
+  it("puts one amplifier in the head end's cabinet and hangs the rest on the backboard (Left 3)", async () => {
     const JOB = "Paging";
     await ok("job", "new", JOB, "--name", "Paging");
     await ok("closet", "add", JOB, "--floor", "1", "--room", "120");
@@ -146,7 +146,8 @@ describe("bughunt 19: left from bughunt 18", { timeout: 180000 }, () => {
     // The head end's own amplifier is not bought beside the AMPs (hub job 99 gap 1), so its cabinet holds two of them.
     expect(await cabinets()).toBe("1");
     await ok("device", "add", JOB, "--block", "AMP", "--sheet", "B01", "--at", "19.9,7.3", "--location", "MDF", "--zone", "5, 6");
-    expect(await cabinets()).toBe("2");
+    // EDC's OWNCS p.1 wall-mounts the amplifiers past the head end cabinet on the backboard: no second cabinet (owner OK 2026-12-02). Was 2.
+    expect(await cabinets()).toBe("1");
   });
 });
 
