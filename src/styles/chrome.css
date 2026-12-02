@@ -3455,7 +3455,7 @@ label.dock-btn {
    way out (pane-slide.ts), on --motion-panel (KAL-864), under the bar. */
 .is-phone .is-drawer-leaving {
   pointer-events: none;
-  animation: phone-drawer-out var(--motion-panel) var(--ease-in) forwards;
+  animation: phone-drawer-out var(--motion-panel) var(--ease-out) forwards;
 }
 
 @keyframes phone-drawer-in {
