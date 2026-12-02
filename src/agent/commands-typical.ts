@@ -615,7 +615,10 @@ export const TYPICAL_COMMANDS: Command[] = [
         const picked = label ? withLabel(found, label) : found;
         // A typed name says nothing of what kind of part it is: the drawing keeps the old label unless --part-name names it
         // (blind test set 9, job 02: a Bosch DS1101i glass break still read "Motion Sensor").
-        if (as && !label) keptLabel = `The drawing still calls it ${drawn.label}. If the ${as} is another kind of part, add --part-name "<what it is>".`;
+        // Only where one drawing stands for parts of other kinds: an intrusion sensor (a REX motion art over a glass break),
+        // a gate operator, a box of no set kind. A reader, camera or lock named by its model is that kind still.
+        const MANY_KINDS = new Set(["rex", "glassBreak", "doorContact", "pushButton", "doorOperator", "actuator", "other"]);
+        if (as && !label && MANY_KINDS.has(drawn.kind)) keptLabel = `The drawing still calls it ${drawn.label}. If the ${as} is another kind of part, add --part-name "<what it is>".`;
         // Who furnishes it stays the job's word: a swap from B5's maglock brought "(by others)" back onto a part EDC buys (St John's gap 13).
         const { byOthers: _theirs, ...bare } = picked;
         void _theirs;
@@ -855,7 +858,10 @@ function typedAs(typical: Typical, wiring: TypicalSpec, drawn: PartSpec, as: str
   // Station", part "2N IP Verso" (blind test set 6, job 03 bug 1). The row's maker, when the name opens with it, is the maker.
   const rowMaker = row?.maker.trim() ?? "";
   const lead = rowMaker && as.toLowerCase().startsWith(`${rowMaker.toLowerCase()} `) ? rowMaker : "";
-  const [maker, partNumber] = lead ? [lead, as.slice(lead.length).trim()] : at > 0 ? [words.slice(0, at).join(" "), words.slice(at).join(" ")] : ["", as];
+  // A maker whose own name holds a digit opens the typed name: "2N IP Verso" is 2N's IP Verso, not part "2N IP Verso" of
+  // no maker (blind test set 9, job 01: the row lost its maker and the heading kept "Verkada TD53").
+  const digitMaker = !lead && words.length > 1 && /^(2N|3M|3xLOGIC)$/i.test(words[0]!) ? words[0]! : "";
+  const [maker, partNumber] = lead ? [lead, as.slice(lead.length).trim()] : digitMaker ? [digitMaker, words.slice(1).join(" ")] : at > 0 ? [words.slice(0, at).join(" "), words.slice(at).join(" ")] : ["", as];
   const same = row && row.partNumber.trim().toUpperCase() === partNumber.toUpperCase();
   // Another product: the old one's model, its mount words and its maker leave the words (blind test set 8, jobs 02 to 04).
   // A reader Plot knows by its HID number takes that reader's words: "Multi-Technology Mullion Card Reader" stayed on a

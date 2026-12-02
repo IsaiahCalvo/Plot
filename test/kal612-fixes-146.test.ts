@@ -77,6 +77,17 @@ describe("item 1: swap-part carries the new part (jobs 01, 02, 03)", () => {
     expect((await ok("check", "GT", "D2")).pass).toBe(true);
   }, 60_000);
 
+  it("--as \"2N IP Verso\" reads 2N as the maker, so the row and heading leave Verkada (job 01 steps 146 to 150)", async () => {
+    await ok("job", "new", "TN", "--name", "TN");
+    await ok("block", "add", "TN", "--name", "Gate", "--figure", "cardReader", "--category", "Doors", "--prefix", "GT", "--typical", "D2");
+    await ok("typical", "edit", "TN", "D2", "--subtitle", "Vehicle Barrier Gate, Verkada TD53 Video Intercom on a Pedestal");
+    const reply = await ok("typical", "swap-part", "TN", "D2", "IC", "--as", "2N IP Verso");
+    expect(reply.kept).toBeUndefined();
+    const shown = await ok("typical", "show", "TN", "D2");
+    expect(shown.parts[0]).toBe("1. 2N, Video Intercom with Built-in Card Reader, on a gooseneck pedestal (by others), IP Verso");
+    expect(shown.heading).toContain("Vehicle Barrier Gate, 2N IP Verso Video Intercom on a Pedestal");
+  }, 60_000);
+
   it("a renamed terminal moves on the paging line too", async () => {
     await ok("job", "new", "RN", "--name", "RN", "--systems", "Intrusion Detection");
     await ok("typical", "new", "RN", "--kind", "alarm", "--from-library", "I29");
