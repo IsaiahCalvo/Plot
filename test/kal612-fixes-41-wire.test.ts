@@ -27,8 +27,9 @@ const loss = async (): Promise<string> => JSON.stringify(await ok("job", "check"
 describe("Bogen's chart with a 14 AWG row", () => {
   it("allows 1.6 times the 16 AWG feet, and 1/8 of them at 25 V", () => {
     expect(maxRunFt(50, 14)).toBe(2240);
-    expect(maxRunFt(20, 14, 25)).toBe(460);
-    expect(maxRunFt(20, 16, 25)).toBe(287);
+    // Bogen's chart read as feet x watts = one constant per gauge moves each wire band out (owner OK 2026-12-02): were 460 and 287.
+    expect(maxRunFt(20, 14, 25)).toBe(690);
+    expect(maxRunFt(20, 16, 25)).toBe(431);
   });
 });
 
@@ -39,7 +40,8 @@ describe("speaker wire that follows the loss chart", () => {
   });
 
   it("puts a long line on 16/2 and buys it", async () => {
-    await placeAt("1\" = 20'-0\"");
+    // Bogen's chart read as feet x watts = one constant per gauge moves each wire band out (owner OK 2026-12-02): was 1" = 20'-0".
+    await placeAt("1\" = 30'-0\"");
     expect((await rows("zones")).find((row) => row.Zone === "1")?.Cable).toBe("U1H");
     const bom = await rows("bom");
     expect(bom.find((row) => row.Item === "U1H")?.["Part Number"]).toBe("16/2");
@@ -48,23 +50,26 @@ describe("speaker wire that follows the loss chart", () => {
   });
 
   it("puts a longer line on 14/2, adds that Cable Type, and buys it", async () => {
-    await placeAt("1\" = 40'-0\"");
+    // Bogen's chart read as feet x watts = one constant per gauge moves each wire band out (owner OK 2026-12-02): was 1" = 40'-0" and 460 ft.
+    await placeAt("1\" = 60'-0\"");
     const zone = (await rows("zones")).find((row) => row.Zone === "1")!;
     expect(zone.Cable).toBe("U1L");
-    expect(zone["Max Allowed (ft)"]).toBe("460");
+    expect(zone["Max Allowed (ft)"]).toBe("690");
     const bom = await rows("bom");
     expect(bom.find((row) => row.Item === "U1L")).toMatchObject({ "Part Number": "14/2", System: "Paging" });
     expect(await loss()).toBe("");
   });
 
   it("leaves a line too long even for 14/2 on its wire, and says to split the zone", async () => {
-    await placeAt("1\" = 60'-0\"");
+    // Bogen's chart read as feet x watts = one constant per gauge moves each wire band out (owner OK 2026-12-02): was 1" = 60'-0" and 460 ft.
+    await placeAt("1\" = 100'-0\"");
     expect((await rows("zones")).find((row) => row.Zone === "1")?.Cable).toBe("U1");
-    expect(await loss()).toMatch(/Split the zone: even 14\/2 \(U1L\) allows only 460 ft at this load\.$/);
+    expect(await loss()).toMatch(/Split the zone: even 14\/2 \(U1L\) allows only 690 ft at this load\.$/);
   });
 
   it("never steps back down when the line gets shorter", async () => {
-    await placeAt("1\" = 20'-0\"");
+    // Bogen's chart read as feet x watts = one constant per gauge moves each wire band out (owner OK 2026-12-02): was 1" = 20'-0".
+    await placeAt("1\" = 30'-0\"");
     await ok("sheet", "scale", JOB, "B01", "--scale", "1\" = 4'-0\"");
     expect((await rows("zones")).find((row) => row.Zone === "1")?.Cable).toBe("U1H");
   });

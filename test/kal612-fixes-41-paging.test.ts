@@ -59,7 +59,8 @@ describe("the wire loss check on a 25 V line", () => {
   });
 
   it("steps a line whose loaded feet fail 18/2 up to 16/2 by itself, so the check passes", async () => {
-    await ok("sheet", "scale", JOB, "B01", "--scale", "1\" = 20'-0\"");
+    // Bogen's chart read as feet x watts = one constant per gauge moves each wire band out (owner OK 2026-12-02): was 1" = 20'-0".
+    await ok("sheet", "scale", JOB, "B01", "--scale", "1\" = 30'-0\"");
     await ok("device", "add", JOB, "--block", "SPK", "--sheet", "B01", ...ten, "--zone", "1 Classrooms", "--location", "Classroom 101");
     expect((await zoneRow("1")).Cable).toBe("U1H");
     expect(await lossOf()).toBe("");

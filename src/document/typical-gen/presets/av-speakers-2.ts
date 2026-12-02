@@ -131,9 +131,8 @@ export const METAL_BOX_V22: TypicalSpec = {
  * CSD2X2VR - Drop-In Ceiling Speakers" sells both, the same taps (4, 2, 1, 1/2, 1/4 W) and leads; the VR adds the
  * recessed volume control. Fox Lane MS's speaker schedule names the CSD2X2 (blind test set 9 job 01, E5.01), where
  * V20 bought the CSD2X2VRU. EDC's own jobs buy the VR (OWNCS, Eastern Regional HS), so V20 stays the 2x2 default.
- * Not in the library yet: test/systems-paging.test.ts pins the V roster at V36, and a builder may not change a test's
- * expectation. Once the owner lets the roster grow, add it to AV_TYPICALS and let a typed CSD2X2 take it
- * (paging-speaker-default.ts speakerModelCode).
+ * In the library since the owner's OK of 2026-12-02; a typed plain CSD2X2 takes it (paging-speaker-default.ts
+ * speakerModelCode).
  */
 const PLAIN_DROP_IN: PartSpec = {
   ...DROP_IN,

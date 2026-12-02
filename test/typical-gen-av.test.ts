@@ -62,6 +62,10 @@ describe("AV typicals", () => {
       V19: ["Bogen TCSPT1 Terminal Cover"],
       // The CSD2X2's leads splice in its own back can's electrical box.
       V20: ["Speaker Back Can"],
+      // V37 is V20 with the plain CSD2X2 (blind test set 9 job 01; in the library since the owner's OK 2026-12-02).
+      V37: ["Speaker Back Can"],
+      // V38's module sits on the kept speaker back box; its call switch in a wall box.
+      V38: ["Existing Back Box", "Junction Box"],
       // The outdoor A6T/A2T cabinets land in a weatherproof box on the wall.
       V25: ["Weatherproof Box"], V26: ["Weatherproof Box"],
       // Gym sound (2026-11-13): the AC599's line lands under its own covered barrier strip; the sound rack.

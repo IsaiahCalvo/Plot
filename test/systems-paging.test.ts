@@ -31,7 +31,8 @@ const zoneAll = (doc: PlotDocument, prefix: string, zone: string) => doc.devices
 
 describe("paging typicals V11 to V27", () => {
   const added = AV_TYPICALS.filter((t) => Number(t.code.slice(1)) >= 11);
-  it("adds the school paging typicals and the amplifier on its own", () => expect(added.map((t) => t.code)).toEqual(["V11", "V12", "V13", "V14", "V15", "V16", "V17", "V18", "V19", "V20", "V21", "V22", "V23", "V24", "V25", "V26", "V27", "V28", "V29", "V30", "V31", "V32", "V33", "V34", "V35", "V36"]));
+  it("adds the school paging typicals and the amplifier on its own", () => expect(added.map((t) => t.code)).toEqual(["V11", "V12", "V13", "V14", "V15", "V16", "V17", "V18", "V19", "V20", "V21", "V22", "V23", "V24", "V25", "V26", "V27", "V28", "V29", "V30", "V31", "V32", "V33", "V34", "V35", "V36", "V37", "V38", "V39", "V40"]));
+  // V37 to V40: Fox Lane MS E5.01 schedules the plain CSD2X2; Baxter ES E402 notes 3 and 9 want an IP module on the kept speaker box, lone call switches and vandal-resistant ones (blind test set 9, owner OK 2026-12-02).
   it.each(added.map((t) => [t.code, t] as const))("%s passes the circuit checker and draws every conductor", (_, spec) => {
     expect(checkCircuit(spec).problems.filter((p) => !p.excepted).map((p) => p.text)).toEqual([]);
     const t = generateTypical(spec);
@@ -50,9 +51,11 @@ describe("paging cables and the wire loss chart", () => {
   });
   it("reads Bogen's chart: 10 W on 18 AWG reaches 4,500 ft, 30 W 1,400 ft, a 25 V line an eighth", () => {
     expect(maxRunFt(10, 18)).toBe(4500);
-    expect(maxRunFt(24, 18)).toBe(1400);
-    expect(maxRunFt(96, 18)).toBe(415);
-    expect(maxRunFt(96, 16)).toBe(700);
+    // Bogen's chart is feet x watts = one constant per gauge (18 AWG: 1,400 x 30; 16 AWG: 700 x 100), so a load between
+    // columns reads that constant, not the next column's feet (owner OK 2026-12-02). Were 1400, 415 and 700.
+    expect(maxRunFt(24, 18)).toBe(1750);
+    expect(maxRunFt(96, 18)).toBe(432);
+    expect(maxRunFt(96, 16)).toBe(729);
     expect(maxRunFt(10, 18, 25)).toBe(562);
   });
 });
@@ -199,7 +202,7 @@ describe("Saddle River 12 and 13: Legend rows by typed speaker model, amplifiers
     expect(words).toEqual(["Speaker, exterior (A6T)", "Speaker, interior (Control 126WT)", "Speaker, interior (MB8TSLVR)"]);
   });
 
-  it("racks the closet's amplifiers as the BOM buys them: one in the head end's spare space, then two to a cabinet", async () => {
+  it("racks the closet's amplifiers as the BOM buys them: one in the head end's spare space, then on the backboard", async () => {
     const { closetGear } = await import("../src/document/wall-fields/gear.ts");
     const { closetsOf } = await import("../src/document/wall-fields/closets.ts");
     let doc = job([["block-pa", 1], ["block-amp", 3], ["block-spk", 4]]);
@@ -212,7 +215,9 @@ describe("Saddle River 12 and 13: Legend rows by typed speaker model, amplifiers
     const gear = closetGear(doc as never, closets[0]!, closets.length, closets);
     const boxes = gear.wall.filter((g) => g.kind === "pagingHead").map((g) => [g.tag, g.description, g.lands.map((l) => l.tag).join(" ")]);
     expect(boxes).toEqual([
-      ["AMP-1-02", "2 x NQ-A4060-G2 (AMP-1-02, AMP-1-03), in a 10U Wall Cabinet", "SPK-1-03 SPK-1-04"],
+      // EDC's OWNCS p.1 wall-mounts the amplifiers past the head end cabinet on the backboard: no second cabinet (owner OK 2026-12-02).
+      ["AMP-1-02", "NQ-A4060-G2, on the backboard on Bogen's wall mount", "SPK-1-03"],
+      ["AMP-1-03", "NQ-A4060-G2, on the backboard on Bogen's wall mount", "SPK-1-04"],
       ["PA-1-01", "10U Wall Cabinet with the Bogen Nyquist Paging Head End (Type V17), with amplifier AMP-1-01 (NQ-A4060-G2) in its spare space", "SPK-1-01 SPK-1-02"],
     ]);
     expect(gear.rack).toBeNull();

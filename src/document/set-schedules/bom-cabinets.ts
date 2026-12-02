@@ -8,7 +8,10 @@ import type { Typical } from "../typicals.ts";
  * V17 head end's 10U cabinet draws "Space for a Second Amplifier", and so
  * does each V18 amplifier's own 10U cabinet. In one closet the amplifiers
  * (V18) fill the head end's spare space first, then pair up two to a
- * cabinet, so the Bill of Materials buys only the cabinets they fill.
+ * cabinet, so the Bill of Materials buys only the cabinets they fill. In a closet with a head end's cabinet, the
+ * amplifiers past its spare space hang on the backboard on Bogen's own wall mounts, with no second cabinet (EDC's OWNCS
+ * Nyquist PA Option A, p.1: "Wall-mount all five amps on the adjoining backboard with maker heat/ventilation gaps. Keep
+ * SYSCTRL in the SR25UB cabinet", "(3) Supplied NQ Wall Mounts"; blind test set 2 job 08).
  * Amplifiers with no closet each keep their own cabinet, unless the head end
  * has no closet either: then they ride in its cabinet (Schroth School, hub job
  * 99: the head end was on no plan). A head end whose own amplifier the AMP
@@ -55,7 +58,8 @@ export function sharedAmpCabinets(host: Host, devices: readonly Device[], typica
   let saved = 0;
   for (const [closet, count] of amps) {
     const ride = Math.min(count, heads.get(closet) ?? 0);
-    const own = closet ? Math.ceil((count - ride) / PER_AMP_CABINET) : count - ride;
+    const onBackboard = closet !== "" && (heads.get(closet) ?? 0) > 0;
+    const own = onBackboard ? 0 : closet ? Math.ceil((count - ride) / PER_AMP_CABINET) : count - ride;
     saved += count - own;
   }
   return saved;

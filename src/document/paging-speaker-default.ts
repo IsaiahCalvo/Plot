@@ -51,15 +51,15 @@ export function speakerRoomCode(block: { readonly id: string; readonly defaultTy
 
 /**
  * The 2x2 drop-in a speaker's typed Model names: the CSD2X2VR or CSD2X2VRU takes V20, Bogen's 2x2 with volume control,
- * where a typed Model kept the Block's round V11. Bogen's plain CSD2X2 (no volume control) wants its own Typical
- * (DROP_IN_V37 in av-speakers-2.ts), held out of the library until test/systems-paging.test.ts's V roster may grow
- * (blind test set 9 job 01, Fox Lane MS): it keeps the Block's Typical for now. Null for any other Model.
+ * where a typed Model kept the Block's round V11. Bogen's plain CSD2X2 (no volume control) takes V37 (DROP_IN_V37 in
+ * av-speakers-2.ts): Fox Lane MS's speaker schedule names it (blind test set 9 job 01, E5.01). Null for any other Model.
  */
 export function speakerModelCode(block: { readonly id: string; readonly defaultTypicalId?: string }, typicals: readonly Typical[], model: string | undefined): string | null {
   if (block.id !== SPEAKER_BLOCK || !model?.trim()) return null;
   const id = block.defaultTypicalId;
   if (id !== SPEAKER_TYPICAL && !typicals.some((t) => t.id === id && t.library?.id === SPEAKER_TYPICAL)) return null;
-  return /\bCSD-?2X2-?VR/i.test(model) ? "V20" : null;
+  if (/\bCSD-?2X2-?VR/i.test(model)) return "V20";
+  return /\bCSD-?2X2\b/i.test(model) ? "V37" : null;
 }
 
 /**

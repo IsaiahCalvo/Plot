@@ -332,7 +332,8 @@ export function planGateways(doc: PlotDocument, onlySheet?: Sheet, opts: { reado
  */
 function fullHubNote(where: string, product: GatewayProduct, locks: number): string {
   const full = `${where}: this ${product.model} takes ${locks} locks, the most it serves (${product.source}), with no room for a door added later.`;
-  if (product.locks! > 8) return `${full} EDC loads about 4 a PIM (Hillsdale GGW: 71 wireless doors on 19 PIM400s). Run again with --locks 8 to split it.`;
+  // Hillsdale GGW: 71 wireless doors on 19 PIM400s, about 4 a PIM. App words name no customer or job.
+  if (product.locks! > 8) return `${full} Most designs load about 4 locks on a PIM. Run again with --locks 8 to split it.`;
   const fewer = Math.max(1, product.locks! - 1);
   return `${full} Run again with --locks ${fewer} to leave room for one more door on each hub.`;
 }
@@ -432,13 +433,13 @@ function servedFrom(doc: PlotDocument, sheet: Sheet, at: { xIn: number; yIn: num
   return { closet: near.name, ...(panel ? { panel: panel.name } : {}) };
 }
 
-/** Closets that serve gateways and hold no panel: each wants its own, as EDC puts one in every serving closet. */
+/** Closets that serve gateways and hold no panel: each wants its own, as EDC puts one in every serving closet (East Rockaway: five AC12s in five closets). */
 function closetsWithNoPanel(doc: PlotDocument, placed: readonly PlannedGateway[]): string[] {
   const bare = new Map<string, PlannedGateway[]>();
   for (const one of placed) if (one.closet && !one.panel) bare.set(one.closet, [...(bare.get(one.closet) ?? []), one]);
   return [...bare].map(([closet, list]) => {
     const locks = list.reduce((sum, one) => sum + one.locks.length, 0);
-    return `${closet} is the nearest closet to ${count(list.length, "gateway")} (${count(locks, "lock")}) and has no panel. Put an ACP in ${closet} (plot device add <job> --block ACP --sheet ${list[0]!.sheet} --location ${cliWord(closet)} ...), so its gateways run a short bus from there. EDC puts a controller in each closet that serves locks (East Rockaway: five AC12s in five closets).`;
+    return `${closet} is the nearest closet to ${count(list.length, "gateway")} (${count(locks, "lock")}) and has no panel. Put an ACP in ${closet} (plot device add <job> --block ACP --sheet ${list[0]!.sheet} --location ${cliWord(closet)} ...), so its gateways run a short bus from there. A controller in each closet that serves locks keeps each bus short.`;
   });
 }
 

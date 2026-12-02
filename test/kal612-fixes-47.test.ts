@@ -40,7 +40,8 @@ describe("a zone typed with the word Zone", () => {
 
 describe("speaker wire Plot steps up", () => {
   it("stays in step with the speakers' Typical", async () => {
-    await ok("sheet", "scale", JOB, "B01", "--scale", "1\" = 40'-0\"");
+    // Bogen's chart read as feet x watts = one constant per gauge moves each wire band out (owner OK 2026-12-02): was 1" = 40'-0".
+    await ok("sheet", "scale", JOB, "B01", "--scale", "1\" = 60'-0\"");
     await ok("device", "add", JOB, "--block", "SPK", "--sheet", "B01", ...ten, "--zone", "9", "--location", "Classroom 101");
     expect((await rows("zones")).find((row) => row.Zone === "9")?.Cable).toBe("U1L");
     const shown = await ok("schedule", "show", JOB, "cable");

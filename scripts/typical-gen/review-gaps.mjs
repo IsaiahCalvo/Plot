@@ -4,7 +4,7 @@
 // reviewed whole.
 
 /** Review job key to the generator preset's export name in typical-gen/index.ts, or an AV code (V18, landed by av-index.ts). */
-export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18", "lib-v19": "V19", "lib-v20": "V20", "lib-v21": "V21", "lib-v22": "V22", "lib-v23": "V23", "lib-v24": "V24", "lib-v25": "V25", "lib-v26": "V26", "lib-v27": "V27", "lib-v28": "V28", "lib-v29": "V29", "lib-v30": "V30", "lib-v31": "V31", "lib-v32": "V32", "lib-v33": "V33", "lib-v34": "V34", "lib-v35": "V35", "lib-v36": "V36" };
+export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18", "lib-v19": "V19", "lib-v20": "V20", "lib-v21": "V21", "lib-v22": "V22", "lib-v23": "V23", "lib-v24": "V24", "lib-v25": "V25", "lib-v26": "V26", "lib-v27": "V27", "lib-v28": "V28", "lib-v29": "V29", "lib-v30": "V30", "lib-v31": "V31", "lib-v32": "V32", "lib-v33": "V33", "lib-v34": "V34", "lib-v35": "V35", "lib-v36": "V36", "lib-v37": "V37", "lib-v38": "V38", "lib-v39": "V39", "lib-v40": "V40" };
 
 const NO_SCHNEIDER = "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md.";
 
@@ -147,6 +147,34 @@ export const GAP_PLOT_ONLY = [
     name: "lib-v36-var1-strobe",
     title: "Paging Type V36 (Bogen VAR1 strobe on the 70 V loop)",
     changed: "New (job 09 gaps 8 and 9). The VAR1 listens on the 70 V loop; its two form C contacts switch the PRS40C's 12 VDC to a strobe on its box, lens wholly between 80 and 96 in AFF.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v37",
+    name: "lib-v37-plain-drop-in",
+    title: "Paging Type V37 (Bogen CSD2X2 2' x 2' drop-in speaker, no volume control)",
+    changed: "New (blind test set 9 job 01, Fox Lane MS E5.01 names the plain CSD2X2). V20's drawing with the plain CSD2X2 and no volume control note.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v38",
+    name: "lib-v38-ip-module-existing-box",
+    title: "Paging Type V38 (Bogen NQ-GA10P on an existing speaker back box)",
+    changed: "New (blind test set 9 job 02, Baxter ES E402 note 3). The NQ-GA10P on the kept back box drives a new 8 ohm S86 speaker; its CAN block feeds the NQ-E7020 call switch on U2.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v39",
+    name: "lib-v39-call-switch-alone",
+    title: "Paging Type V39 (Bogen NQ-E7020 call switch on its own)",
+    changed: "New (blind test set 9 job 02). The call switch on the CAN bus of a speaker drawn on its own Type.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v40",
+    name: "lib-v40-vandal-call-switch",
+    title: "Paging Type V40 (AtlasIED VPB-1A vandal-resistant call switch)",
+    changed: "New (blind test set 9 job 02, Baxter ES E402 note 9). A dry contact on 18/2 (U3) to the module's analog call switch input.",
     justified: [NO_SCHNEIDER],
   },
 ];

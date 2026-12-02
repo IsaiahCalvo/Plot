@@ -21,7 +21,7 @@ import { closetAccess } from "../gear-model/closet-access.ts";
 import { HUB_SUPPLY_EQUIPMENT } from "../gear-model/access.ts";
 import { relayBoxes } from "../gear-model/relay-boxes.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
-import { pagingPlan, pairedAmpCabinet } from "../gear-model/paging-feeds.ts";
+import { ampOnBackboard, pagingPlan, pairedAmpCabinet } from "../gear-model/paging-feeds.ts";
 import { nqAmpUnits } from "../systems/paging-products.ts";
 import type { HeadEndBox } from "../gear-model/head-ends.ts";
 import { lensWall } from "../gear-model/lens-head.ts";
@@ -461,7 +461,9 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
     headLands.set(cabinetHead.deviceId, [...(headLands.get(cabinetHead.deviceId) ?? []), ...landsOf(riding)]);
     heads.splice(heads.indexOf(cabinetHead), 1, { ...cabinetHead, equipment: pagingCabinetWith({ tag: riding.tag, model: riding.equipment.partNumber, ...(riding.equipment.amps !== undefined ? { amps: riding.equipment.amps } : {}) }) });
   }
-  for (let k = 0; k < pairs.length; k += 2) {
+  // Beside a head end's cabinet, the rest hang on the backboard, each on its own wall mount (EDC's OWNCS p.1; bom-cabinets.ts).
+  if (cabinetHead) for (const a of pairs) wall.push(item(ampOnBackboard(a.equipment), `head:${a.tag}`, a.tag, false, landsOf(a), a.deviceId));
+  for (let k = 0; !cabinetHead && k < pairs.length; k += 2) {
     const [a, b] = [pairs[k]!, pairs[k + 1]];
     if (!b) wall.push(item(a.equipment, `head:${a.tag}`, a.tag, false, landsOf(a), a.deviceId));
     else wall.push(item(pairedAmpCabinet(a.equipment, a.tag, b.equipment, b.tag), `head:${a.tag}`, a.tag, false, [...landsOf(a), ...landsOf(b)], a.deviceId));

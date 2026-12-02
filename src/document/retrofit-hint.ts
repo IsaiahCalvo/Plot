@@ -78,5 +78,6 @@ export function gateHint(doc: PlotDocument): string | null {
   const names = gates.map(refOf);
   const one = names.length === 1;
   const first = /\s/.test(names[0]!) ? `"${names[0]}"` : names[0];
-  return `${names.join(", ")} ${one ? "is a gate" : "are gates"} with all new hardware, but ${others.length} other ${others.length === 1 ? "door is" : "doors are"} not all new. On Ringwood, EDC kept an existing electrified iron gate's hardware. If ${one ? "its" : "their"} lock stays: plot device status <job> ${first} replace --keep lock,contact,rex.`;
+  // Ringwood p.4: EDC kept an existing electrified iron gate's hardware. App words name no customer or job.
+  return `${names.join(", ")} ${one ? "is a gate" : "are gates"} with all new hardware, but ${others.length} other ${others.length === 1 ? "door is" : "doors are"} not all new. An existing electrified gate often keeps its hardware. If ${one ? "its" : "their"} lock stays: plot device status <job> ${first} replace --keep lock,contact,rex.`;
 }

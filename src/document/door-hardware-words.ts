@@ -116,9 +116,10 @@ export function readerMountHint(tags: readonly string[], job?: string): string |
   if (tags.length === 0) return null;
   const shown = tags.length > 6 ? `${tags.slice(0, 6).join(", ")} and ${tags.length - 6} more` : tags.length === 1 ? tags[0]! : `${tags.slice(0, -1).join(", ")} and ${tags.at(-1)}`;
   const one = tags.length === 1;
-  // Several readers get one ready line that sets them all, with the job's own name (Avon ES, set 5 job 04 round 3: the
-  // hint named four readers and gave a command for the first only). One reader keeps the line test/kal612-fixes-75 pins.
-  const set = one || !job ? `plot device set <job> ${tags[0]} --wallType Mullion` : `plot device set "${job}" ${tags.join(" ")} --wallType Mullion`;
+  // A ready line that sets every reader it names, with the job's own name (Avon ES, set 5 job 04 round 3: the hint named
+  // four readers and gave a command for the first only). One reader takes the job's name too: a literal <job> does not
+  // paste (blind test set 9 round 4). With no job named, the line keeps the <job> placeholder.
+  const set = job ? `plot device set "${job}" ${tags.join(" ")} --wallType Mullion` : `plot device set <job> ${tags[0]} --wallType Mullion`;
   const mullion = one || !job ? `A reader on the door's mullion needs none: ${set}.` : `A reader on the door's mullion needs none. To set them all: ${set}.`;
   // The line sets every reader it names to Mullion, so a wall reader pasted with it would lose its backplate (set 1
   // Lopatcong MS round 13 rough spot): say plainly to take wall readers out first. One reader keeps fixes-75's words.

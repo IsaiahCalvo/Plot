@@ -152,7 +152,8 @@ describe("gateway place hangs each gateway by its doors and names its closet and
   it("loads at most the locks he gives with --locks, and notes a PIM at its 16", async () => {
     const doc = locksOnly(pimJob({ gateways: [{ at: [6, 4], locks: 16 }] }));
     expect((await plan(doc, 8)).placed.map((g) => g.locks.length)).toEqual([8, 8]);
-    expect((await plan(doc)).notes.join(" ")).toMatch(/takes 16 locks, the most it serves .* EDC loads about 4 a PIM \(Hillsdale GGW: 71 wireless doors on 19 PIM400s\)\. Run again with --locks 8 to split it\./);
+    // App words name no customer or job (Hillsdale GGW stays in the code comment; owner OK 2026-12-02).
+    expect((await plan(doc)).notes.join(" ")).toMatch(/takes 16 locks, the most it serves .* Most designs load about 4 locks on a PIM\. Run again with --locks 8 to split it\./);
   });
 
   it("names the nearest closet and its panel, and asks for a panel in a closet that has none", async () => {
@@ -165,6 +166,7 @@ describe("gateway place hangs each gateway by its doors and names its closet and
     doc = set(doc, "ACP-1-01", "location", "WC1");
     const result = await plan(locksOnly(doc));
     expect(result.placed.map((g) => [g.closet, g.panel ?? ""])).toEqual([["WC1", "ACP-1-01"], ["WC7", ""]]);
-    expect(result.notes).toContain("WC7 is the nearest closet to 1 gateway (2 locks) and has no panel. Put an ACP in WC7 (plot device add <job> --block ACP --sheet B01 --location WC7 ...), so its gateways run a short bus from there. EDC puts a controller in each closet that serves locks (East Rockaway: five AC12s in five closets).");
+    // App words name no customer or job (East Rockaway stays in the code comment; owner OK 2026-12-02).
+    expect(result.notes).toContain("WC7 is the nearest closet to 1 gateway (2 locks) and has no panel. Put an ACP in WC7 (plot device add <job> --block ACP --sheet B01 --location WC7 ...), so its gateways run a short bus from there. A controller in each closet that serves locks keeps each bus short.");
   });
 });

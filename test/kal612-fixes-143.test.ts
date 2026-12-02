@@ -91,7 +91,8 @@ describe("items 2 and 3: the Typicals held out of the library", () => {
     expect(DROP_IN_V37.parts.map((p) => p.productId)).toContain("Bogen CSD2X2");
     for (const spec of [DROP_IN_V37, IP_RETROFIT_V38, CALL_SWITCH_V39, VANDAL_CALL_SWITCH_V40]) {
       expect(checkCircuit(withLandings(spec)).problems.filter((p) => !p.excepted).map((p) => p.text), spec.code).toEqual([]);
-      expect(AV_TYPICALS.some((t) => t.code === spec.code), spec.code).toBe(false);
+      // In the library now: Fox Lane MS E5.01 (CSD2X2) and Baxter ES E402 notes 3 and 9 (blind test set 9, owner OK 2026-12-02).
+      expect(AV_TYPICALS.some((t) => t.code === spec.code), spec.code).toBe(true);
     }
   });
 });
