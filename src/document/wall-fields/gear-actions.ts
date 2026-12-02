@@ -223,7 +223,7 @@ export function addActions(host: OverrideHost, gear: ClosetGear, text: string, t
   if (name && closetBoxes(gear).some((row) => row.item.tag.toLowerCase() === name.toLowerCase())) throw new GearError(`${gear.closet.name} already has a box ${name}. Pick another tag.`);
   const slot = nextAddSlot(host, gear.closet.key);
   // The ISP's router is always the provider's (hub job 60 gap 5).
-  return [set(gear.closet.key, slot, "box", { id: eq.id, ...(name ? { tag: name } : {}) }, by), ...(eq.id === "ISP" || eq.id === "MODEM" ? [set(gear.closet.key, slot, "byOthers", true, by)] : [])];
+  return [set(gear.closet.key, slot, "box", { id: eq.id, ...(name ? { tag: name } : {}) }, by), ...(eq.id === "ISP" || eq.id === "MODEM" || eq.id === "TBB" ? [set(gear.closet.key, slot, "byOthers", true, by)] : [])];
 }
 
 /** Put Plot's values back for one box, or every box of the closet. */

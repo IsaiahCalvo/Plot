@@ -601,8 +601,11 @@ export function expanderInCloset(device: Device, closet: { readonly name: string
   const where = deviceField(device, "location").trim().toLowerCase();
   if (!where) return true;
   // The closet's name as a word ("MDF", "in IDF 2"), or its room exactly: "Corridor near West Offices" is not the West Office closet.
-  const name = closet.name.trim().toLowerCase();
-  const room = (closet.room ?? "").trim().toLowerCase();
+  // A wall layout's closet prints as "MDF (104F)", its name with its room: the name alone is the word to find, so a
+  // B208 at "MDF (Data 104F)" hangs in the MDF (blind test set 8 job 02 bug B2: it left the MDF's gear list and G02).
+  const printed = /^(.*\S)\s*\(([^()]*)\)$/.exec(closet.name.trim());
+  const name = (printed?.[1] ?? closet.name).trim().toLowerCase();
+  const room = (closet.room ?? printed?.[2] ?? "").trim().toLowerCase();
   const word = name.length > 1 && new RegExp(`(^|[^a-z0-9])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`).test(where);
   return word || (room.length > 0 && (where === room || where.startsWith(`${room},`)));
 }

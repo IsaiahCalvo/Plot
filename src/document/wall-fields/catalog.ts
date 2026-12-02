@@ -207,6 +207,11 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // the cabinet as a spare); blind test 8 job 04. The set names no model, so it lands by others like the ISP's router;
   // `gear set ... --model` types the one a job's spec names.
   MODEM: { id: "MODEM", kind: "gateway", label: "Phone Modem", maker: "", description: "Phone Line Modem, 2 POTS Lines (1 Connected, 1 Spare)", partNumber: "By others", size: { h: 6, w: 4.5, d: 1.5 }, drops: 1 },
+  // The phone company's telephone backboard the modem's POTS lines come in on: the DEP waterfowl building set's SC1-101 riser
+  // draws "TELEPHONE BACKBOARD" beside the network rack, a CAT 6 cable in 3/4" conduit between them (blind test 8 job 04
+  // gap 4: Plot had no item for it). The telco or the electrician furnishes it, so it lands by others, drawn as the common
+  // 4 x 4 ft sheet of 3/4 in. plywood; `gear set --size` changes it.
+  TBB: { id: "TBB", kind: "gateway", label: "Telephone Backboard", maker: "", description: "Telephone Backboard, Phone Company Lines In", partNumber: "By others", size: { h: 48, w: 48, d: 0.75 }, power: "None" },
   // i-PRO's tower recorder (Calvary Old Bridge, 2026-11-03: the i-PRO calculator buys an NVR-SFL-1-20TB-V8). i-PRO's
   // SFL-1 data sheet: tower, 13.4 H x 3.6 W x 11.7 D in, 12 lb, one 260 W fixed supply (2.2 A at 120 VAC at most),
   // 2 x 1 GbE, Windows 11 Pro, one 20 TB drive. It stands on a wall shelf, as the UPS on Shelf does.
@@ -296,7 +301,7 @@ export const PAGING_BACKUP_IDS: ReadonlySet<string> = new Set(["TPU250", "RB1224
 
 /** The boxes he can add to a closet, in catalog order. */
 /** Boxes added only by hand, one by one: an intercom's network relay adapter (Plot fills no box of their kind). */
-const HAND_ONLY_IDS: ReadonlySet<string> = new Set(["IXWMA"]);
+const HAND_ONLY_IDS: ReadonlySet<string> = new Set(["IXWMA", "TBB"]);
 
 export function addableGear(): Equipment[] {
   return Object.values(GEAR).filter((eq) => ADDABLE_KINDS.has(eq.kind) || PAGING_BACKUP_IDS.has(eq.id) || HAND_ONLY_IDS.has(eq.id));

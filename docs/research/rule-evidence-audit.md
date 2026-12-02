@@ -2279,3 +2279,11 @@ Measured by reading each real design's camera tags onto the corridors Plot walks
 | When Plot adds an expander | Yonkers hangs every expander beside the panel; job 03's engineer placed one in each IDF | Only when no placed expander has a free zone; it goes in the closet the point's cable runs to. A placed BE Block always wins |
 | A tamper switch on an access input or an alarm zone | Job 04 lands its tamper switches on the Lenel controller; a DSC or Bosch job could take them on a zone | On an access panel input (E5); an alarm job uses a contact Typical (I23, I30) on a zone |
 | The bus run to an added expander | The real designs draw the Corbus or SDI2 run from the panel to each expander; Plot adds no Device for it | Labor counts the run (bus row); the Cable Schedule and riser do not list it yet. Place a BE Block for a run with its own row |
+
+### Owner's calls (fixes 135)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A PB Block on a DSC or Bosch job | Job 03 placed its panic button on the PB Block, and the guide says I32 sits "on the PB or DB Block"; a PB can also be a door release button at a desk (job 03 SE101 front desk) | After `job alarm dsc` or `bosch`, a new PB is the wired panic (I32, I31). A release button takes `--typical` with its door Typical |
+| The telephone backboard's size | Job 04 SC1-101 draws "TELEPHONE BACKBOARD" with a CAT 6 run to the rack and gives no size | A 4 x 4 ft sheet of 3/4 in. plywood, by others (TBB); `gear set --size` changes it |
+| Which closet gear the riser names | Job 04 SC1-101 draws its NVR, modem and backboard in the closet; Plot's other risers draw only panels, patch panel and switch | Only the recorders, modems and backboards you add or type a model for; Plot's own untouched picks stay off |

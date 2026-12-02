@@ -76,7 +76,7 @@ const TAG_PREFIX: Partial<Record<GearKind, string>> = {
 };
 
 /** The analog paging backup set's boxes (`closet backup`), tagged by what they do: BA-1 the backup amp, TR-1 a zone's transfer relay. */
-const ID_PREFIX: Readonly<Record<string, string>> = { TPU250: "BA", RB1224: "TR", RBSNTTL: "PTT", BC100: "PTB", AL600CB: "PS", VAR1: "VAR", PRS40C: "VPS", IXWMA: "ICR" };
+const ID_PREFIX: Readonly<Record<string, string>> = { TPU250: "BA", RB1224: "TR", RBSNTTL: "PTT", BC100: "PTB", AL600CB: "PS", VAR1: "VAR", PRS40C: "VPS", IXWMA: "ICR", TBB: "TBB" };
 
 /** The next tag of a prefix free among the closet's boxes: FE-2 beside FE-1. */
 function nextTag(prefix: string, taken: ReadonlySet<string>): string {

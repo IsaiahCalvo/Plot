@@ -4,6 +4,7 @@ import { shownLibrary } from "./library.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { libraryIdOf } from "../document/typicals-library.ts";
 import type { Typical } from "../document/typicals.ts";
+import { libraryCopyEdited } from "../document/typical-numbers.ts";
 
 /**
  * `plot job alarm <job> [verkada|dsc|bosch]`: which maker's wired intrusion alarm the job uses (KAL-612 fixes 120, 128).
@@ -50,6 +51,12 @@ function blockCode(doc: PlotDocument, id: string | null | undefined): { maker: M
   return null;
 }
 
+/** A wired panic button Typical's library code (I10, I14, I32, I31), from a job Typical's id or a library id. */
+function panicCode(doc: PlotDocument, id: string): string | null {
+  const lib = doc.typicals.find((typical) => typical.id === id)?.library?.id ?? id;
+  return ["I10", "I14", "I32", "I31"].find((code) => libId(code) === lib) ?? null;
+}
+
 /** The job's maker: Bosch or DSC when a wired alarm Device or the panel Block uses its Typical, else Verkada. */
 export function jobAlarmMaker(doc: PlotDocument): Maker {
   const byId = new Map(doc.typicals.map((typical) => [typical.id, typical]));
@@ -63,7 +70,7 @@ export function jobAlarmMaker(doc: PlotDocument): Maker {
 export const JOB_ALARM_COMMAND: Command = {
   name: "job alarm",
   usage: "plot job alarm <job> [verkada|dsc|bosch] [--dry-run]",
-  summary: "Which maker's wired intrusion alarm the job uses. verkada is Types I1 to I6 and I10 (BP52 panel, BE32 expander, BK22 keypad, BR11 motion, strobe, contact, wired panic button). dsc is Types I18 to I23 and I32 (DSC HS2128 panel, HSM2108 zone expander, HS2LCD keypad, Bosch TriTech motion, siren, contact, wired panic button). bosch is Types I26 to I31 (Bosch B9512G panel, B208 expander, B942 keypad, motion, contact, wired panic button). A pick moves every wired alarm Device and the alarm Blocks to that maker's Typicals, and their cables follow. Wireless parts stay. With no pick it says the job's. One undo step.",
+  summary: "Which maker's wired intrusion alarm the job uses. verkada is Types I1 to I6 and I10 (BP52 panel, BE32 expander, BK22 keypad, BR11 motion, strobe, contact, wired panic button). dsc is Types I18 to I23 and I32 (DSC HS2128 panel, HSM2108 zone expander, HS2LCD keypad, Bosch TriTech motion, siren, contact, wired panic button). bosch is Types I26 to I31 (Bosch B9512G panel, B208 expander, B942 keypad, motion, contact, wired panic button). A pick moves every wired alarm Device and the alarm Blocks to that maker's Typicals, and their cables follow. On dsc or bosch a new PB is the wired panic button too. The old maker's Typicals nothing uses any more leave the job. Wireless parts stay. With no pick it says the job's. One undo step.",
   run: (ctx, args) => {
     const pick = args.positional[1]?.trim().toLowerCase();
     if (pick === undefined) return read(ctx, args, (doc) => ({ alarm: jobAlarmMaker(doc) }));
@@ -84,8 +91,15 @@ export const JOB_ALARM_COMMAND: Command = {
         const now = block ? blockCode(doc, block.defaultTypicalId) : null;
         return block && now && now.index === index && now.maker !== to && blockDefault(to, index) !== null ? block : undefined;
       });
+      // The PB Block is a panic button too (I32 "on the PB or DB Block"): on DSC or Bosch a new PB is the wired panic, as a
+      // new DB is, so it no longer lands with no Typical and no zone (blind test set 8 job 03 bug 3). A PB that already
+      // defaults to another maker's wired panic follows the pick; a Verkada job leaves a plain PB as it is.
+      const pbBlock = doc.stencil.blocks.find((one) => one.id === "block-pb");
+      const pbTo = CODES[to][ROLES.indexOf("pb")]!;
+      const pbNow = pbBlock?.defaultTypicalId ? panicCode(doc, pbBlock.defaultTypicalId) : null;
+      const pbMoves = !!pbBlock && (pbBlock.defaultTypicalId ? !!pbNow && pbNow !== pbTo : to !== "verkada");
       moved = groups.flat().map((device) => device.name);
-      if (moved.length === 0 && blocks.every((block) => !block)) throw new ArgsError(`The alarm on this job is already ${words[to]}. Nothing changed.`);
+      if (moved.length === 0 && blocks.every((block) => !block) && !pbMoves) throw new ArgsError(`The alarm on this job is already ${words[to]}. Nothing changed.`);
       const steps: PlotAction[] = [];
       const copied = new Map<string, string>();
       const idOf = (code: string, needed: boolean): string | null => {
@@ -108,11 +122,26 @@ export const JOB_ALARM_COMMAND: Command = {
         const blockCodeTo = blockDefault(to, index);
         if (block && blockCodeTo) steps.push({ type: "setBlockDefaultTypical", blockId: block.id, typicalId: idOf(blockCodeTo, false) ?? libId(blockCodeTo) });
       });
+      if (pbMoves) steps.push({ type: "setBlockDefaultTypical", blockId: "block-pb", typicalId: idOf(pbTo, false) ?? libId(pbTo) });
+      // The old maker's Typicals the move left with no Device and no Block go: they stayed in the job, and renumber
+      // numbered them first, so the new maker's printed as I4 to I8 (blind test set 8 job 02 bug B3).
+      const movedBlocks = new Set([...blocks.filter(Boolean).map((block) => block!.id), ...(pbMoves ? ["block-pb"] : [])]);
+      const left = new Set([...groups.flat().map((device) => (device.typical as { typicalId: string }).typicalId), ...[...blocks, pbMoves ? pbBlock : undefined].map((block) => block?.defaultTypicalId ?? "")]);
+      const movedIds = new Set(groups.flat().map((device) => device.id));
+      for (const id of left) {
+        const typical = byId.get(id);
+        if (!typical || !wiredCode(typical)) continue;
+        const stillUsed = doc.devices.some((device) => !movedIds.has(device.id) && device.typical?.kind === "ref" && device.typical.typicalId === id)
+          || doc.stencil.blocks.some((block) => !movedBlocks.has(block.id) && block.defaultTypicalId === id);
+        // A Block's swap already drops an untouched library copy it leaves (setBlockDefaultTypical); one he edited or pinned stays there.
+        const prunedBySwap = [...blocks, pbMoves ? pbBlock : undefined].some((block) => block?.defaultTypicalId === id) && !typical.pinned && !!typical.library?.id && !libraryCopyEdited(typical);
+        if (!stillUsed && !prunedBySwap) steps.push({ type: "deleteTypical", typicalId: id });
+      }
       return steps;
     }, `Alarm on ${words[to]}`);
     const note = to === "verkada" ? undefined
-      : to === "dsc" ? "Wireless Verkada parts already on the plan (a WH52 hub, its door and motion sensors) stay Verkada. New panic buttons on the DB Block are wired."
-        : "Wireless Verkada parts already on the plan stay Verkada. New panic buttons on the DB Block are wired. Plot has no Bosch siren: sirens keep their Typical and land on the panel's Output A.";
+      : to === "dsc" ? "Wireless Verkada parts already on the plan (a WH52 hub, its door and motion sensors) stay Verkada. New panic buttons on the PB or DB Block are wired."
+        : "Wireless Verkada parts already on the plan stay Verkada. New panic buttons on the PB or DB Block are wired. Plot has no Bosch siren: sirens keep their Typical and land on the panel's Output A.";
     return { ...result, alarm: pick, devices: moved, ...(note ? { note } : {}) };
   },
 };
