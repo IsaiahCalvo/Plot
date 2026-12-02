@@ -84,11 +84,11 @@ function speakerKindOf(t: Typical): "speaker" | "horn" | null {
 }
 
 /**
- * The plan figure a Block for each alarm role draws. A glass break's Block stays on alarmMotion (a merged test pins that
- * hint, kal612-fixes-147); the plan still draws it as a glass break from its Typical (plan-symbols.ts, fixes 151).
+ * The plan figure a Block for each alarm role draws. A glass break takes its own glass break figure (alarmGlass), as
+ * the plan draws it from its Typical (plan-symbols.ts, fixes 151; blind test set 9 job 02, Baxter ES).
  */
 const ALARM_FIGURE: Readonly<Record<IntrusionRole, string>> = {
-  bp: "alarmPanel", be: "alarmPanel", om: "alarmPanel", kp: "keypad", ss: "siren", ms: "alarmMotion", wms: "alarmMotion", gb: "alarmMotion",
+  bp: "alarmPanel", be: "alarmPanel", om: "alarmPanel", kp: "keypad", ss: "siren", ms: "alarmMotion", wms: "alarmMotion", gb: "alarmGlass",
   dpc: "alarmContact", wds: "alarmContact", mp: "alarmContact", sp: "alarmContact", pb: "button", db: "button", ks: "button", wh: "hub",
 };
 

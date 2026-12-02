@@ -148,7 +148,8 @@ describe("items 6 to 8: area import, block find and labor", { timeout: 300_000 }
     await boschJob("F");
     const glass = await ok("block", "find", "F", "glass");
     expect(glass.library[0].code).toBe("I34");
-    expect(glass.hint).toContain("--figure alarmMotion --category Intrusion --prefix GB --typical I34");
+    // A glass break's Block draws the glass break figure the plan prints for it (fixes 151; blind test set 9 job 02 gap, owner OK 2026-12-02).
+    expect(glass.hint).toContain("--figure alarmGlass --category Intrusion --prefix GB --typical I34");
     const monitor = await ok("block", "find", "F", "monitor point");
     expect(monitor.library[0].code).toBe("I36");
   });
