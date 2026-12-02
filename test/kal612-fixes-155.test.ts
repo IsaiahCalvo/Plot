@@ -6,6 +6,7 @@ import { runCommand } from "../src/agent/commands.ts";
 import { setNightlyForRun } from "../src/document/nightly.ts";
 import { readPlot } from "../src/document/plot-store.ts";
 import { buildRiserModel } from "../src/document/riser/riser-model.ts";
+import { buildDiagramModel, type DiagramNode } from "../src/document/system-page/diagram-model.ts";
 import type { PlotDocument } from "../src/document/model.ts";
 
 /**
@@ -14,6 +15,7 @@ import type { PlotDocument } from "../src/document/model.ts";
  *   on one module beside it, not on four points run back to the closet (E401 note 2, F8ZCPIM).
  * - Item 2: wire guards on alarm sensors in a gym (E001 legend "MS WG", "GB WG"; E203, E204): a part the BOM buys and a
  *   job check question, as the clock check asks about a gym clock.
+ * - Item 3: the riser and the System Diagram name the burglary areas typed on the points (E401 p12 lists AREA 1A to 2D).
  * - Item 4: an alarm-only closet draws no "SW (by others)" on the riser, and glass breaks and monitor points name what
  *   they are, not "To Intrusion" (C01).
  */
@@ -146,5 +148,29 @@ describe("item 4: alarm-only closets and group words on the riser", { timeout: 2
     expect(heads).toContain("To Glass Breaks (Typ. of 2):");
     expect(heads).toContain("To Monitor Point (Typ. of 1):");
     expect(heads.some((head) => head.includes("Intrusion"))).toBe(false);
+  });
+});
+
+describe("item 3: burglary areas on the riser and the System Diagram", { timeout: 240_000 }, () => {
+  it("lists each group's areas, and every area under the panel", async () => {
+    await alarmJob("A", "bosch");
+    await ok("device", "add", "A", "--block", "MS", "--sheet", "B01", "--at", "5,5");
+    await ok("device", "add", "A", "--block", "MS", "--sheet", "B01", "--at", "5.2,5");
+    await ok("device", "add", "A", "--block", "DPC", "--sheet", "B01", "--at", "5.4,5");
+    const plain = buildRiserModel(readPlot(path.join(root, "A", "A.plt")).document as never);
+    expect(plain.groups.some((group) => /Area/.test(group.tags))).toBe(false);
+    await ok("device", "set", "A", "MS-1-01", "--alarmArea", "1B");
+    await ok("device", "set", "A", "MS-1-02", "--alarmArea", "1A");
+    await ok("device", "set", "A", "DPC-1-01", "--alarmArea", "2A");
+    const doc = readPlot(path.join(root, "A", "A.plt")).document as PlotDocument;
+    const riser = buildRiserModel(doc as never);
+    expect(riser.groups.find((group) => group.head.startsWith("To Motion Sensors"))!.tags).toBe("MS-1-01, MS-1-02; Areas 1A, 1B");
+    expect(riser.groups.find((group) => group.head.startsWith("To Door Contact"))!.tags).toBe("DPC-1-01; Area 2A");
+    const diagram = buildDiagramModel(doc as never);
+    const nodes: DiagramNode[] = [];
+    const walk = (list: readonly DiagramNode[]) => list.forEach((one) => { nodes.push(one); walk(one.children); });
+    walk([...diagram.above, ...diagram.below, ...diagram.apart]);
+    expect(nodes.find((one) => /Panel/.test(one.name))!.lines).toContain("Areas 1A, 1B, 2A");
+    expect(nodes.find((one) => /Motion/.test(one.name))!.lines).toContain("Areas 1A, 1B");
   });
 });

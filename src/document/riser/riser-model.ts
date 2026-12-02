@@ -19,6 +19,7 @@ import { fmt } from "../systems/host.ts";
 import { closetPlanOf, DEFAULT_CLOSET_CONTENTS, riserStatusesOf, sameBuilding, type Backbone, type Closet, type ClosetPlan, type RiserSystem } from "../closets.ts";
 import { cellularKind } from "../systems/cellular.ts";
 import { closetSettingOf } from "../closet-network.ts";
+import { alarmAreaWords } from "../alarm-areas.ts";
 import { boosterRun, cellularBranches, donorBranches } from "./riser-cellular.ts";
 import { CELL_GATEWAY, reachIsCell } from "../system-page/diagram-model.ts";
 import { findCableType } from "../cable-types.ts";
@@ -530,7 +531,10 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const branches = doors.length > 0 && bucket.devices.every((device) => panelOutsideCloset(host, device)) ? doorBranchesOf(host, doors) : [];
     // The far radio says which link it is; a camera on a radio says which link it rides.
     const over = bucket.link ? `; ${bucket.link.radio.id === bucket.devices[0]!.id ? "" : "over "}${linkWords(bucket.link)}` : bucket.doorLink ? `; over ${linkWordsOf(bucket.doorLink)}` : "";
-    const tags = `${listed}${serving}${atDoors}${over}`;
+    // Alarm points name the burglary areas they arm with, as the engineer's riser lists AREA 1A to 2D (KAL-612 fixes 155;
+    // blind test set 9 job 03, answer E401 p12). Only when a point has one typed.
+    const areas = bucket.system === "intrusion" ? alarmAreaWords(bucket.devices) : "";
+    const tags = `${listed}${serving}${atDoors}${over}${areas ? `; ${areas}` : ""}`;
     // An exit reader's tick names its reader cable alone: the door's lock, contact and REX cables are its door's. The tick
     // names the cables on the branch, as the home run's count does: a leg that starts in the door's junction box (B5's D1
     // and E1, to the push button and maglock) runs at the door, not on the branch (blind test 01 round 4, bug 4).
