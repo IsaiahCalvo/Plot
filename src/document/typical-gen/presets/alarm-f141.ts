@@ -1,5 +1,6 @@
 import type { CableSpec, TypicalSpec } from "../types.ts";
 import { ROOM, landed } from "./lens-kit.ts";
+import { backBox } from "./av-parts.ts";
 import { BOSCH_EOL_OHMS, b208With, b9512gWith } from "./bosch-alarm-parts.ts";
 import { DSC_EOL_OHMS, hsm2108With } from "./dsc-alarm-parts.ts";
 import { B299_REMOTE, D9127U, DS1101I, KEPT_SENSOR, KP1, MONITORED_RELAY } from "./alarm-f141-parts.ts";
@@ -102,7 +103,8 @@ export const ALARM_I38: TypicalSpec = landed({
   ...base("I38"),
   context: { kind: "av", ...ROOM, ceilingIn: 120, views: [{ mount: "wall", caption: "Above the Ceiling at the Old Device - Elevation", widthIn: 36 }], cableCallout: CALLOUT("22/2 Twisted Pair (G1)") },
   deviceOrder: ["PX", "SP", "DEV"],
-  parts: [B299_REMOTE, D9127U, KEPT_SENSOR],
+  // Note 1: the D9127U goes in an outlet box (D9127 data sheet).
+  parts: [B299_REMOTE, D9127U, KEPT_SENSOR, backBox("BOX", "4\" Square Box", 96)],
   cables: [
     { id: "G1", code: "G1", label: "SP-xx-yy", conductors: [wire("Red"), wire("Black")] },
     { id: "LOOP", code: "", conductors: [wire("Red", { resistor: { ohms: 33000, mode: "series" } }), wire("Black")] },

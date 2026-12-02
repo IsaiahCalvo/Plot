@@ -1,5 +1,5 @@
 import type { PartSpec, TypicalSpec } from "../types.ts";
-import { cat6 } from "./av-parts.ts";
+import { backBox, cat6 } from "./av-parts.ts";
 import { ROOM, landed } from "./lens-kit.ts";
 
 /**
@@ -58,7 +58,8 @@ export const CLOCK_Z11: TypicalSpec = {
 export const CLOCK_Z12: TypicalSpec = landed({
   ...base("Z12"),
   context: { kind: "av", ...ROOM, views: [WALL("Corridor Wall - Elevation")], cableCallout: ["CAT6 Cable (A1)", "thru J-hooks or 3/4\" conduit"] },
-  parts: [BLUETOOTH_BRIDGE],
+  // The CAT6 comes out of a single-gang box behind the bridge (by others), as for any PoE device on a wall.
+  parts: [BLUETOOTH_BRIDGE, backBox("BOX", "Single-Gang Box", 100, { w: 2, h: 4, d: 2.5 })],
   cables: [cat6("A1", "To PoE Switch (By Others)", "CBH-xx-yy", "BRG")],
   avLines: [{ cable: "A1", drops: [{ part: "BRG", lands: ["ETH"] }] }],
   operation: { heading: "Bluetooth Bridge", paragraphs: ["The bridge gets the time from the school's NTP server over the network and sends it to the clocks on a Bluetooth mesh. It reports each clock's status to the clock server."] },
