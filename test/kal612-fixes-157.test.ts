@@ -71,7 +71,7 @@ describe("item 4: amplifiers past the head end cabinet hang on the backboard", (
     await c.ok("closet", "add", JOB, "--floor", "1", "--name", "MDF");
     await c.ok("closet", "spot", JOB, "MDF", "--sheet", "B01", "--at", "1,2");
     await c.ok("device", "add", JOB, "--block", "PA", "--sheet", "B01", "--at", "1,1", "--closet", "MDF");
-    for (const [x, zone] of [["1.5", "1, 2"], ["2", "3, 4"], ["2.5", "5, 6"], ["3", "7, 8"]]) await c.ok("device", "add", JOB, "--block", "AMP", "--sheet", "B01", "--at", `${x},1`, "--zone", zone, "--closet", "MDF");
+    for (const [x, zone] of [["1.5", "1, 2"], ["2", "3, 4"], ["2.5", "5, 6"], ["3", "7, 8"]] as const) await c.ok("device", "add", JOB, "--block", "AMP", "--sheet", "B01", "--at", `${x},1`, "--zone", zone, "--closet", "MDF");
   });
   const cabinets = async (): Promise<string> => {
     const bom = (await cli.ok("schedule", "show", JOB, "bom")) as Schedule;
