@@ -688,7 +688,14 @@ export const TYPICAL_COMMANDS: Command[] = [
         // What the swap could not carry: wires on terminals the new part lacks, and words that may still describe the old part.
         const after = applyWiringEdit(wiring, { op: "replacePart", part: drawn.id, with: chosen });
         unlanded = unlandedWires(after, drawn.id);
+        // A typed product of another maker keeps the old part's terminals, so their names are still the old maker's
+        // ("OPEN 1" on a LiftMaster arm swapped for a DoorKing 1601). The reply lists them, and the words that use them.
+        const otherMaker = !!as && !!newMaker && !!old.maker && newMaker.toLowerCase() !== old.maker.toLowerCase();
+        const terminals = otherMaker ? ownTerminalNames(chosen) : [];
+        const op = typical.operation;
         leftover = leftoverWords({
+          partId: drawn.id,
+          terminals,
           code: typicalCode(typical),
           job,
           oldLabel: drawn.label,
@@ -698,6 +705,7 @@ export const TYPICAL_COMMANDS: Command[] = [
           kindChanged: (drawn.kind !== chosen.kind || !!label) && labelChanges(drawn.label, chosen.label),
           heading: [heading.title ?? typical.title, heading.subtitle ?? typical.subtitle],
           operation: after.operation ? [after.operation.heading, ...after.operation.paragraphs] : [],
+          doorOperation: op ? [op.ingress, op.egress, op.fireAlarm] : [],
           notes: notes ?? typical.notes,
         });
         return Object.keys(patch).length ? [swap, { type: "editTypical", typicalId: typical.id, patch }] : [swap];
@@ -840,10 +848,23 @@ function drawnPartOf(wiring: TypicalSpec, ref: string): PartSpec {
 }
 
 /** The product a drawn part was before a swap: its keyed row's maker and part number, else its own words'. */
+/**
+ * The terminal names a maker gives its own part ("OPEN 1", "EXIT"), not the names every maker uses (COM, NO, +, GND).
+ */
+const PLAIN_TERMINAL = /^(com|common|c|no|nc|gnd|ground|\+|-|v\+|v-|\+?\d+ ?v(dc|ac)?|pwr|power|eth|poe|rj45|ac|dc|shld|shield|drain|in|out)$/i;
+function ownTerminalNames(part: PartSpec): string[] {
+  return [...new Set(part.terminals.map((terminal) => terminal.name.trim()).filter((name) => name && !PLAIN_TERMINAL.test(name)))];
+}
+
 function oldProductOf(typical: Typical, wiring: TypicalSpec, drawn: PartSpec): OldProduct {
   const row = typical.parts.find((item) => item.key === keyNumbers(wiring).get(drawn.id));
   const words = rowWords(drawn);
-  return { maker: row?.maker.trim() || words.maker.trim(), model: row?.partNumber.trim() || words.partNumber.trim() };
+  const found = { maker: row?.maker.trim() || words.maker.trim(), model: row?.partNumber.trim() || words.partNumber.trim() };
+  if (found.maker) return found;
+  // A part by others drawn from one maker's manual names it as an example: D5's arm "Barrier arm operator (by others),
+  // e.g. LiftMaster MegaArm Tower", its terminals and notes LiftMaster's (Fox Lane MS, blind test set 9 job 01 bug 3).
+  const example = /\be\.g\.,?\s+(\S+)\s+(.+)$/i.exec(drawn.productId ?? "");
+  return example ? { maker: example[1]!, model: example[2]!.trim() } : found;
 }
 
 /**

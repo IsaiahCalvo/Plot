@@ -17,6 +17,14 @@ const RADIO_REPEATER_ID = "lib-clock-z6";
 export const BLUETOOTH_CLOCK_ID = "lib-clock-z11";
 export const WIFI_CLOCK_ID = "lib-clock-z13";
 const SAPLING_CLOCK_ID = "lib-clock-z2";
+/**
+ * A gym clock (CWG) whose Model says Bluetooth or Wi-Fi takes Primex's guarded Z14 or Z15, not Sapling's Z3: Baxter ES
+ * (blind test set 9 job 02 bug 1) typed one Primex beside Primex Bluetooth clocks, it stayed on Z3, and check failed
+ * "one clock maker". Z11 by hand dropped the guard.
+ */
+export const BLUETOOTH_GUARD_ID = "lib-clock-z14";
+export const WIFI_GUARD_ID = "lib-clock-z15";
+const SAPLING_GUARD_ID = "lib-clock-z3";
 
 /** True when a repeater is set up to take the time over the network. */
 export function isNetworkRepeater(host: SystemHost, device: Device): boolean {
@@ -25,18 +33,21 @@ export function isNetworkRepeater(host: SystemHost, device: Device): boolean {
   return cable?.kind === "list" && cable.items.some((item) => /^A\d/i.test(findCableType(host.cableTypes, item.cableTypeId)?.code ?? ""));
 }
 
-/** Each library Typical the new Devices (ids in `fresh`) should take, with the Devices that take it. */
+/** Each library Typical the new or retyped Devices (ids in `fresh`) should take, with the Devices that take it. */
 export function newClockTypicalSwaps(host: SystemHost, fresh: ReadonlySet<string>): { libraryId: string; devices: Device[] }[] {
   const digital: Device[] = [];
   const network: Device[] = [];
   const bluetooth: Device[] = [];
   const wifi: Device[] = [];
+  const guardedBt: Device[] = [];
+  const guardedWf: Device[] = [];
   for (const device of host.devices) {
     if (!fresh.has(device.id)) continue;
     const role = clockRole(host, device);
     const typical = typicalOfDevice(host, device);
     if (role === "dw" && !typical) digital.push(device);
     else if ((role === "bt" || role === "wf") && (!typical || typical.library?.id === SAPLING_CLOCK_ID) && wirelessKindOfModel(deviceField(device, "model")) === role) (role === "bt" ? bluetooth : wifi).push(device);
+    else if (role === "cwg" && (!typical || typical.library?.id === SAPLING_GUARD_ID) && wirelessKindOfModel(deviceField(device, "model"))) (wirelessKindOfModel(deviceField(device, "model")) === "bt" ? guardedBt : guardedWf).push(device);
     else if (role === "rpt" && (!typical || typical.library?.id === RADIO_REPEATER_ID) && isNetworkRepeater(host, device)) network.push(device);
   }
   return [
@@ -44,5 +55,7 @@ export function newClockTypicalSwaps(host: SystemHost, fresh: ReadonlySet<string
     ...(network.length ? [{ libraryId: NETWORK_REPEATER_ID, devices: network }] : []),
     ...(bluetooth.length ? [{ libraryId: BLUETOOTH_CLOCK_ID, devices: bluetooth }] : []),
     ...(wifi.length ? [{ libraryId: WIFI_CLOCK_ID, devices: wifi }] : []),
+    ...(guardedBt.length ? [{ libraryId: BLUETOOTH_GUARD_ID, devices: guardedBt }] : []),
+    ...(guardedWf.length ? [{ libraryId: WIFI_GUARD_ID, devices: guardedWf }] : []),
   ];
 }

@@ -462,6 +462,13 @@ function boughtModel(device: Device, row: Typical["parts"][number] | undefined, 
   // the same Typical split into two BOM rows, 3 typed and 5 not (blind test set 7, job 03 round 3 gap 6).
   const maker = (row.maker ?? "").trim();
   if (maker && typed.toLowerCase() === `${maker} ${own}`.toLowerCase()) return "";
+  // The row's maker and words its own description holds, with no part number ("Primex Bluetooth" on Z11's Sync Bluetooth
+  // Analog Clock): it names the row's part, so the row's part number prints, not "Bluetooth" (Baxter ES, blind test set 9
+  // job 02 bug 3).
+  if (maker && typed.toLowerCase().startsWith(`${maker.toLowerCase()} `) && !/\d/.test(typed)) {
+    const described = `${row.description ?? ""}`.toLowerCase();
+    if (typed.slice(maker.length).trim().toLowerCase().split(/[\s,]+/).filter(Boolean).every((word) => described.includes(word))) return "";
+  }
   // A door's typed Model takes its reader only when it names a reader (Cape May's AD64), not the intercom at that door (Somerset's TD53).
   if (kind === "cardReader" && !READER_MODEL.test(typed)) return "";
   // A row number that only runs on past the typed model in the same word (CSD2X2VRU over a typed CSD2X2VR) is another

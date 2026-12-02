@@ -267,7 +267,7 @@ export const LABOR_RATES: readonly LaborRate[] = [
   // A clock is that same $250 as hours of the LENS install crew ($300 an hour, F107), so a company can set its own hours
   // with `labor set --rate lens.clock --hours` (blind test 8 job 01: refused, the rate took dollars only). 5/6 h x $300 is
   // the $250 it was.
-  r("lens.clock", "Clocks", "Wireless clock or clock repeater, hang on the wall", "item", h(5 / 6, "lens-install"), `${LENS_DB}!J94:K94 (LENSINSTALL1, "Drop Ceiling/Sheet Rock Wall (per item)", $250 at ${LENS}!F107's $300 an hour)`),
+  r("lens.clock", "Clocks", "Wireless clock, clock repeater or Bluetooth bridge, hang on the wall", "item", h(5 / 6, "lens-install"), `${LENS_DB}!J94:K94 (LENSINSTALL1, "Drop Ceiling/Sheet Rock Wall (per item)", $250 at ${LENS}!F107's $300 an hour)`),
   // A wall volume control (Bogen AT10A or AT35A): one box on the speaker line, the line in and the speakers out, spliced.
   // No EDC calculator has a row for it; the LENS tool's hour for one device on that line (P92, a ceiling speaker) is the
   // nearest (an owner's call, rule-evidence-audit.md, "Owner's calls (fixes 127)"; blind test 8 job 01).

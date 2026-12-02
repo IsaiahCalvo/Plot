@@ -5,7 +5,7 @@ import { parseHeightIn } from "./clock-heights.ts";
 import { cableCodesOf, finding, fmt, tagList, typicalOfDevice, type SystemFinding, type SystemHost } from "./host.ts";
 import { isNetworkRepeater } from "./clock-new-typicals.ts";
 import { CLOCK_HEIGHTS, CLOCK_REACH_FT } from "./clock-products.ts";
-import { clockDevices, clockProduct, isClockFace, isIpClock, isNetworkSynced, isWireless, type ClockDevice } from "./clock-roles.ts";
+import { clockDevices, clockProduct, hasWireGuard, isClockFace, isIpClock, isNetworkSynced, isWireless, type ClockDevice, type ClockRole } from "./clock-roles.ts";
 
 /**
  * The clock checks (docs/reference/clock-design.md 4e): gym guards, pole
@@ -48,7 +48,7 @@ export function clockChecks(host: SystemHost): SystemFinding[] {
     if (/SMA-3R|rack/i.test(deviceField(m.device, "model"))) out.push(finding(C, "warn", "antenna", `Use the remote antenna on ${m.device.name}: a master in a rack or cabinet needs its antenna outside the metal.`, [m.device]));
   }
   for (const { device, role } of list) {
-    const unguarded = isClockFace(role) && role !== "cwg" && !/G\b|guard/i.test(`${deviceField(device, "model")} ${device.name}`);
+    const unguarded = isClockFace(role) && !hasWireGuard(host, device, role) && !/G\b|guard/i.test(`${deviceField(device, "model")} ${device.name}`);
     if (unguarded && inGym(room(device))) {
       out.push(finding(C, "fail", "guard", `Put a wire guard on ${device.name} in ${room(device)}: every gym clock needs one (Sapling SAG-1200). Use the CWG Block.`, [device]));
     } else if (unguarded && MULTIPURPOSE.test(room(device))) {
@@ -68,10 +68,40 @@ export function clockChecks(host: SystemHost): SystemFinding[] {
   bluetoothBridges(out, list);
   converter(out, list);
   reach(out, host, list);
-  const makers = new Set(list.map((x) => /primex/i.test(deviceField(x.device, "model")) || isNetworkSynced(x.role) || x.role === "cbh" ? "Primex" : /american time/i.test(deviceField(x.device, "model")) ? "American Time" : "Sapling"));
-  if (makers.size > 1) out.push(finding(C, "fail", "brand", `Use one clock maker: ${[...makers].join(" and ")} clocks never hear each other's master.`, list.map((x) => x.device)));
+  const brand = oneMaker(host, list);
+  if (brand) out.push(brand);
   if (masters.length) out.push(finding(C, "info", "bells", "Bells run from the paging schedule; clocks and paging share the school's NTP server. A PCM2000 that stays takes one 18/2 relay pair from the master (Type Z8).", masters.map((m) => m.device)));
   return out;
+}
+
+/** Whose clock a Device is: its Model's maker, else the maker its Typical draws (Primex's Z11 to Z15), else Sapling. */
+function makerOf(host: SystemHost, device: Device, role: ClockRole): string {
+  const model = deviceField(device, "model");
+  if (/primex/i.test(model)) return "Primex";
+  if (/american time/i.test(model)) return "American Time";
+  if (/sapling/i.test(model)) return "Sapling";
+  if (isNetworkSynced(role) || role === "cbh") return "Primex";
+  return typicalOfDevice(host, device)?.parts.some((part) => /primex/i.test(part.maker)) ? "Primex" : "Sapling";
+}
+
+/**
+ * One maker's clocks on a job. The message names the Devices of the maker fewer Devices use, so you know which to change
+ * (Baxter ES, blind test set 9 job 02 bugs 1 and 2: a Primex Bluetooth job kept a Sapling master clock and a gym clock
+ * on Sapling's Z3, and the message named neither). A Primex Bluetooth or Wi-Fi clock takes the time from the bridge or
+ * the Wi-Fi, never from a master clock (Primex Bluetooth FAQ), so a master on such a job goes.
+ */
+function oneMaker(host: SystemHost, list: readonly ClockDevice[]): SystemFinding | null {
+  const by = new Map<string, ClockDevice[]>();
+  for (const one of list) by.set(makerOf(host, one.device, one.role), [...(by.get(makerOf(host, one.device, one.role)) ?? []), one]);
+  if (by.size < 2) return null;
+  const groups = [...by.entries()].sort((a, b) => b[1].length - a[1].length);
+  const [main, mainList] = groups[0]!;
+  const others = groups.slice(1).flatMap(([, devices]) => devices);
+  const named = groups.slice(1).map(([maker, devices]) => `${tagList(devices.map((x) => x.device))} ${devices.length === 1 ? "is" : "are"} ${maker}`).join("; ");
+  const networked = mainList.some((x) => isNetworkSynced(x.role) || x.role === "cbh");
+  const masters = others.filter((x) => x.role === "mc").map((x) => x.device);
+  const dropMaster = networked && masters.length ? ` ${main} Bluetooth and Wi-Fi clocks take no master clock: delete ${tagList(masters)}.` : "";
+  return finding(C, "fail", "brand", `Use one clock maker: ${[...by.keys()].join(" and ")} clocks never hear each other's master. ${named}; the rest are ${main}.${dropMaster}`, others.map((x) => x.device));
 }
 
 /**

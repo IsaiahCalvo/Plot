@@ -2509,3 +2509,12 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
   EDC prices POPIT points lower.
 - A B5512 or B4512 is taken as one B299, as the B8512G. Bosch's B299 guide names the B9512G and B8512G only.
 - An added module's first run between two closets with no backbone length and no shared plan stays blank, not guessed.
+
+## KAL-612 fixes 148 (blind test set 9 round 2: paging, clocks and gates)
+
+| Rule | Evidence | Plot's pick |
+| --- | --- | --- |
+| How far a gate pedestal stands from the barrier arm | Fox Lane MS (set 9 job 01) E9.02: "Distance can not exceed 12' from gate arm". LiftMaster MegaArm manual p.5: controls for users "at least six feet (6') away from any moving part of the gate"; p.15: "Do not allow control devices to be within 10' of gate or operator" | The station-to-arm run (D5's E2) is measured as 12 ft at the gate plus slack and the job's allowances. The 6 ft and 10 ft minimums against the engineer's 12 ft maximum are an owner's call |
+| Primex wire guard on a gym clock | Primex Accessories sheet: 100-000345 "Sync 18" X 18" Analog Clock Wire Guard (for 12.5" and 16" clock)"; Plot's Bluetooth clock is Primex's 12 in 142-DC110W01 | Z14 (Bluetooth) and Z15 (Wi-Fi) hang behind 100-000345. Whether the 12 in clock takes the same guard is an owner's call |
+| Labor for Bluetooth and Wi-Fi clocks and the bridge | No EDC calculator prices them; Plot's other clocks take the LENS tool's per-item wall install (lens.clock) | The same lens.clock install, one per clock and one per bridge |
+| A zone's home run and its loop share one tag (item 1) | Blind test set 9 job 01 asks for a tag each; merged tests (bughunt-17, bughunt-28, existing-speaker-wire, cli-e2e-2, kal612-fixes-143) pin one zone tag on every speaker of the loop and no clash in `job check` | Not built: waits on the owner's OK |

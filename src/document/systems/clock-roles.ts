@@ -22,10 +22,18 @@ const BY_PREFIX: Readonly<Record<string, ClockRole>> = {
   CW: "cw", CWG: "cwg", "CW-2": "cw2", CWD: "cw2", CP: "cp", "CP-2": "cp2", CPD: "cp2", CL: "cl", DW: "dw", MC: "mc", RPT: "rpt", CB: "cb", CBH: "cbh",
 };
 
-const BY_CODE: Readonly<Record<string, ClockRole>> = { Z1: "mc", Z2: "cw", Z3: "cwg", Z4: "cw2", Z5: "cp", Z6: "rpt", Z7: "cl", Z9: "dw", Z10: "rpt", Z11: "bt", Z12: "cbh", Z13: "wf" };
+const BY_CODE: Readonly<Record<string, ClockRole>> = { Z1: "mc", Z2: "cw", Z3: "cwg", Z4: "cw2", Z5: "cp", Z6: "rpt", Z7: "cl", Z9: "dw", Z10: "rpt", Z11: "bt", Z12: "cbh", Z13: "wf", Z14: "bt", Z15: "wf" };
 
 /** The Primex Typicals say what the Device is even on a CW Block: a CW on Z11 is a Bluetooth clock, not a 900 MHz one. */
-const CODE_FIRST: Readonly<Record<string, ClockRole>> = { Z11: "bt", Z12: "cbh", Z13: "wf" };
+const CODE_FIRST: Readonly<Record<string, ClockRole>> = { Z11: "bt", Z12: "cbh", Z13: "wf", Z14: "bt", Z15: "wf" };
+
+/** The clock Typicals drawn behind a wire guard: Sapling's Z3 and Primex's Z14 (Bluetooth) and Z15 (Wi-Fi). */
+const GUARDED_CODES = new Set(["Z3", "Z14", "Z15"]);
+
+/** True when a clock hangs behind a wire guard: a CWG, or a clock on a guarded Typical. */
+export function hasWireGuard(host: Pick<SystemHost, "stencil" | "typicals">, device: Device, role: ClockRole | null): boolean {
+  return role === "cwg" || GUARDED_CODES.has(typicalCodeOf(host, device));
+}
 
 /** A wireless analog clock whose Model says Bluetooth or Wi-Fi (Primex's two lines on one OneVue server). */
 export function wirelessKindOfModel(model: string): "bt" | "wf" | null {

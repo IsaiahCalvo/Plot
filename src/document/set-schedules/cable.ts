@@ -391,6 +391,33 @@ function landingClosetOf(host: SetScheduleHost, device: Device, run: LinkRun | n
 
 /** The Pathway of a cable that never leaves its door. */
 export const AT_THE_DOOR = "Estimate: at the door";
+/** A gate station's control pair to the barrier arm beside its pedestal (atTheGate). */
+export const AT_THE_GATE = "Estimate: at the gate, pedestal to arm";
+/**
+ * How far a gate's pedestal stands from its barrier arm: Fox Lane MS E9.02 (BBS Architects), "Access control device /
+ * video phone for security gate on pedestal installation. Distance can not exceed 12' from gate arm" (D5's own note).
+ */
+const PEDESTAL_TO_ARM_FT = 12;
+
+/**
+ * A gate station's control pair (D5's E2) runs from the pedestal to the barrier arm's operator, which the station's own
+ * Typical draws: within 12 ft at the gate, not home to the closet. Fox Lane MS (blind test set 9 job 01 bug 2) measured
+ * it as the 57 ft A7 home run, and the BOM bought 57 ft of E2. Null for any other cable.
+ */
+function atTheGate(host: SetScheduleHost, device: Device, typical: Typical | null | undefined, cable: WiringCable | undefined): Where | null {
+  if (!cable || !typical?.wiring) return null;
+  const parts = typical.wiring.parts;
+  const operator = cable.homePart ? parts.find((part) => part.id === cable.homePart) : undefined;
+  const armHome = /\b(barrier arm|arm operator)\b/i.test(homeText(cable.home));
+  // Only a barrier arm: D2's slide gate operator keeps its own rule in atTheDevice (bughunt 23).
+  const armPart = operator?.kind === "doorOperator" && /\b(barrier arm|arm operator)\b/i.test(`${operator.label} ${(operator.nameLines ?? []).join(" ")}`);
+  if (!armHome && !armPart) return null;
+  if (operator && operator.kind !== "doorOperator") return null;
+  if (!parts.some((part) => part.kind === "intercom")) return null;
+  const location = deviceField(device, "location").trim();
+  const feet = estimateFeet(PEDESTAL_TO_ARM_FT);
+  return withAllowance(host, device, { closet: location ? `${device.name}, ${location}` : device.name, length: `${feet} ft`, feet, pathway: AT_THE_GATE });
+}
 
 /**
  * A length Plot found by its own rule, with the job's cable allowances (#649): closet slack, Device slack and the drop
@@ -627,7 +654,7 @@ function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Wh
   // A typed length answers the TBD a verify-in-field closet owes: Issue said "4 cables print TBD" beside 200 ft (Beaufort, hub job 111 gap 8).
   const { tbd: _owed, ...known } = where;
   void _owed;
-  return { ...known, ...flag, length: `${typed} ft`, feet: typed, pathway: where.pathway === "Drawn route" || where.pathway === AT_THE_DOOR || where.pathway === TO_THE_DOOR_PANEL || where.pathway === IN_THE_PANEL_CLOSET ? where.pathway : TYPED_LENGTH };
+  return { ...known, ...flag, length: `${typed} ft`, feet: typed, pathway: where.pathway === "Drawn route" || where.pathway === AT_THE_DOOR || where.pathway === AT_THE_GATE || where.pathway === TO_THE_DOOR_PANEL || where.pathway === IN_THE_PANEL_CLOSET ? where.pathway : TYPED_LENGTH };
 }
 
 /**
@@ -759,7 +786,7 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
       const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule, device, host) ? cableTag(labelOf(cable, rule, device, host), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device, host))) : whole;
       return {
         ...base,
-        ...(readerSwapOnly(device) ? where : atTheDevice(host, device, (cable ?? goes)?.home) ?? inTheDoorBox(host, device, typical, cable ?? goes) ?? (cable && !landed ? canLegWhere(device, typical, cable) : null) ?? where),
+        ...(readerSwapOnly(device) ? where : atTheGate(host, device, typical, cable ?? goes) ?? atTheDevice(host, device, (cable ?? goes)?.home) ?? inTheDoorBox(host, device, typical, cable ?? goes) ?? (cable && !landed ? canLegWhere(device, typical, cable) : null) ?? where),
         code,
         composite: parts.length > 1 ? type.code : "",
         tag: partTag,
@@ -1009,7 +1036,7 @@ function cabledRunsNow(host: SetScheduleHost, device: Device): CableRun[] {
   const base = { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: code, ...whereOf(host, device, null) };
   const fromCable = (cable: WiringCable, composite: string): CableRun => ({
     ...base,
-    ...(readerSwapOnly(device) ? {} : atTheDevice(host, device, cable.home) ?? inTheDoorBox(host, device, typical, cable) ?? canLegWhere(device, typical, cable)),
+    ...(readerSwapOnly(device) ? {} : atTheGate(host, device, typical, cable) ?? atTheDevice(host, device, cable.home) ?? inTheDoorBox(host, device, typical, cable) ?? canLegWhere(device, typical, cable)),
     code: cable.code,
     composite,
     tag: labelOf(cable, rule, device, host) ? cableTag(labelOf(cable, rule, device, host), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device, host))) : "",

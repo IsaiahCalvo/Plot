@@ -36,6 +36,10 @@ export function unlandedWires(after: TypicalSpec, partId: string): string[] {
 
 export interface Leftovers {
   readonly code: string;
+  /** The drawn part's id, for the terminal command. */
+  readonly partId?: string;
+  /** Terminal names the typed product kept from the old maker's part ("OPEN 1"). */
+  readonly terminals?: readonly string[];
   readonly job: string;
   readonly oldLabel: string;
   readonly newLabel: string;
@@ -46,6 +50,8 @@ export interface Leftovers {
   readonly kindChanged: boolean;
   readonly heading: readonly string[];
   readonly operation: readonly string[];
+  /** A door Typical's ingress, egress and fire alarm words (typical edit --ingress and the rest). */
+  readonly doorOperation?: readonly string[];
   readonly notes: readonly string[];
 }
 
@@ -56,16 +62,25 @@ export interface Leftovers {
 export function leftoverWords(left: Leftovers): string | null {
   const dropped = droppedLabelWords(left.oldLabel, left.newLabel);
   const maker = left.makerGone && left.old.maker.trim() ? new RegExp(`(^|[^A-Za-z0-9])${left.old.maker.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`, "i") : null;
-  const stale = (text: string): boolean => namesModel(text, left.old.model) || (!!maker && maker.test(text)) || namesAnyWord(text, dropped);
+  const terminals = left.terminals ?? [];
+  const namesTerminal = (text: string): boolean => terminals.some((name) => new RegExp(`(^|[^A-Za-z0-9])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`).test(text));
+  const stale = (text: string): boolean => namesModel(text, left.old.model) || (!!maker && maker.test(text)) || namesAnyWord(text, dropped) || namesTerminal(text);
   const where: string[] = [];
   if (left.heading.some(stale)) where.push("the heading");
   if (left.operation.some(stale)) where.push("the operation words");
+  const doorWords = (left.doorOperation ?? []).some((text) => !!text && stale(text));
+  if (doorWords) where.push("the ingress, egress or fire alarm words");
   // A part of another kind: every note the swap kept was written for the old one.
   const notes = left.notes.flatMap((note, at) => (!/^cable label:/i.test(note.trim()) && (left.kindChanged || stale(note)) ? [at + 1] : []));
   if (notes.length) where.push(notes.length === 1 ? `note ${notes[0]}` : `notes ${notes.join(", ")}`);
-  if (!where.length) return null;
+  // Fox Lane MS (blind test set 9 job 01 bug 3): a LiftMaster arm swapped for a DoorKing 1601 kept "OPEN 1" on its wiring
+  // label and in the ingress words, and the reply listed nothing.
+  const renames = terminals.length && left.partId
+    ? ` The wiring still names the old part's ${terminals.length === 1 ? "terminal" : "terminals"} ${terminals.join(", ")}. Rename ${terminals.length === 1 ? "it" : "each"} to the new part's own with plot typical terminal ${left.job} ${left.code} --edit '{"op":"renameTerminal","part":"${left.partId}","terminal":"${terminals[0]}","label":"<its name on the new part>"}'.`
+    : "";
+  if (!where.length) return renames ? renames.trim() : null;
   const was = [left.old.maker, left.old.model].filter((bit) => bit.trim()).join(" ") || left.oldLabel;
   const list = where.length === 1 ? where[0]! : `${where.slice(0, -1).join(", ")} and ${where[where.length - 1]}`;
   const wiring = left.operation.some(stale) ? ` The operation words are in the wiring: change them with plot spec from and plot typical wiring.` : "";
-  return `${list[0]!.toUpperCase()}${list.slice(1)} may still describe the old ${was}. Read them in plot typical show ${left.job} ${left.code}, then retype what no longer fits with plot typical edit ${left.job} ${left.code} --subtitle "..." --note "..." (one --note for each note to keep).${wiring}`;
+  return `${list[0]!.toUpperCase()}${list.slice(1)} may still describe the old ${was}. Read them in plot typical show ${left.job} ${left.code}, then retype what no longer fits with plot typical edit ${left.job} ${left.code} --subtitle "..." --note "..." (one --note for each note to keep)${doorWords ? `, and --ingress, --egress or --fireAlarm "..."` : ""}.${wiring}${renames}`;
 }

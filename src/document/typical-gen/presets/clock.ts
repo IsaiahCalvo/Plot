@@ -3,7 +3,7 @@ import { backBox, cat6 } from "./av-parts.ts";
 import { PCMCPU } from "./av-nyquist-parts.ts";
 import { CONVERTER, DIGITAL_CLOCK, DOUBLE, GUARD, IP_CLOCK, NETWORK_REPEATER, REPEATER, analogClock, masterWith, wiredClock } from "./clock-parts.ts";
 import { ROOM, cable, landed } from "./lens-kit.ts";
-import { CLOCK_Z11, CLOCK_Z12, CLOCK_Z13 } from "./clock-primex.ts";
+import { CLOCK_Z11, CLOCK_Z12, CLOCK_Z13, CLOCK_Z14, CLOCK_Z15 } from "./clock-primex.ts";
 
 /**
  * EDC's clock typicals, family Z (2026-10-02; docs/reference/clock-design.md
@@ -11,7 +11,8 @@ import { CLOCK_Z11, CLOCK_Z12, CLOCK_Z13 } from "./clock-primex.ts";
  * clock with its guard, Z4 a two-sided corridor clock, Z5 an IP clock, Z6 a
  * wireless repeater, Z7 a 2-wire run, Z8 the bell tie-in to a PCM2000 that stays, Z9 a wireless digital
  * clock on 120 VAC, Z10 a network repeater on CAT6 for a building the master cannot reach; Z11 to Z13 Primex's
- * Bluetooth clock, its PoE bridge and its Wi-Fi clock, for an engineer who asks for those (clock-primex.ts).
+ * Bluetooth clock, its PoE bridge and its Wi-Fi clock, for an engineer who asks for those, and Z14 and Z15 those two
+ * clocks behind Primex's wire guard for a gym (clock-primex.ts).
  */
 
 const LEGEND = ["Cable Label:", "xx-Floor Number", "yy-Device Number"];
@@ -164,4 +165,4 @@ export const CLOCK_Z10: TypicalSpec = landed({
   ] },
 });
 
-export const CLOCK_TYPICALS: readonly TypicalSpec[] = [CLOCK_Z1, CLOCK_Z2, CLOCK_Z3, CLOCK_Z4, CLOCK_Z5, CLOCK_Z6, CLOCK_Z7, CLOCK_Z8, CLOCK_Z9, CLOCK_Z10, CLOCK_Z11, CLOCK_Z12, CLOCK_Z13];
+export const CLOCK_TYPICALS: readonly TypicalSpec[] = [CLOCK_Z1, CLOCK_Z2, CLOCK_Z3, CLOCK_Z4, CLOCK_Z5, CLOCK_Z6, CLOCK_Z7, CLOCK_Z8, CLOCK_Z9, CLOCK_Z10, CLOCK_Z11, CLOCK_Z12, CLOCK_Z13, CLOCK_Z14, CLOCK_Z15];
