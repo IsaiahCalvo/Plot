@@ -285,7 +285,7 @@ function noteView(key: string, mark: ViewMark): void {
   viewRest = { key, mark, timer: window.setTimeout(settleView, VIEW_REST_MS) };
 }
 /** Per Sheet: the paper point in the middle of the view, and the view it was measured in. */
-const viewCenters = new Map<string, { xIn: number; yIn: number; size: string; zoom: number }>();
+const viewCenters = new Map<string, { xIn: number; yIn: number; size: string; zoom: number; rect?: DeskRect; paperLeft?: number; paperTop?: number }>();
 /**
  * The layout (wide, medium, narrow, phone) each Sheet's camera was set in. A
  * zoom he chose on a 1440 desk means nothing on a phone: a camera from another
@@ -1463,7 +1463,7 @@ export function bindDesk(input: {
     const p = paperSlot.getBoundingClientRect();
     const c = visibleCenter();
     const per = camera.zoom * PX_PER_IN;
-    viewCenters.set(sheet.id, { xIn: (d.left + c.x - p.left) / per, yIn: (d.top + c.y - p.top) / per, size: visibleSize(), zoom: camera.zoom });
+    viewCenters.set(sheet.id, { xIn: (d.left + c.x - p.left) / per, yIn: (d.top + c.y - p.top) / per, size: visibleSize(), zoom: camera.zoom, rect: rectNow(), paperLeft: p.left, paperTop: p.top });
   };
   /**
    * The desk changed size under the paper (a panel, a drawer, a new paint of a
@@ -1483,10 +1483,18 @@ export function bindDesk(input: {
     }
     const d = desk.getBoundingClientRect();
     const p = paperSlot.getBoundingClientRect();
-    const c = visibleCenter();
-    const per = camera.zoom * PX_PER_IN;
-    desk.scrollLeft = camera.scrollLeft + (p.left + saved.xIn * per - (d.left + c.x));
-    desk.scrollTop = camera.scrollTop + (p.top + saved.yIn * per - (d.top + c.y));
+    // Only the bottom edge moved (the Schedule band rose, sank or was dragged): the paper holds
+    // still on screen and the band covers or gives back its foot, as at Fit (holdFit). Keeping the
+    // middle threw the plan up or down half the band's height the frame the band landed (KAL-864).
+    if (saved.rect && saved.paperLeft !== undefined && saved.paperTop !== undefined && !isPhoneViewport() && onlyBottomEdge(saved.rect, rectNow())) {
+      desk.scrollLeft = camera.scrollLeft + (p.left - saved.paperLeft);
+      desk.scrollTop = camera.scrollTop + (p.top - saved.paperTop);
+    } else {
+      const c = visibleCenter();
+      const per = camera.zoom * PX_PER_IN;
+      desk.scrollLeft = camera.scrollLeft + (p.left + saved.xIn * per - (d.left + c.x));
+      desk.scrollTop = camera.scrollTop + (p.top + saved.yIn * per - (d.top + c.y));
+    }
     camera = { ...camera, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop, fitted: false };
     rememberCamera(sheet.id, camera);
     publish();
