@@ -4,6 +4,9 @@ import path from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
 import { setNightlyForRun } from "../src/document/nightly.ts";
+import { readPlot } from "../src/document/plot-store.ts";
+import { buildRiserModel } from "../src/document/riser/riser-model.ts";
+import type { PlotDocument } from "../src/document/model.ts";
 
 /**
  * KAL-612 fixes 155 (blind test set 9 job 03, Begich MS intrusion replacement; answer pages E203, E204, E401 p12).
@@ -11,6 +14,8 @@ import { setNightlyForRun } from "../src/document/nightly.ts";
  *   on one module beside it, not on four points run back to the closet (E401 note 2, F8ZCPIM).
  * - Item 2: wire guards on alarm sensors in a gym (E001 legend "MS WG", "GB WG"; E203, E204): a part the BOM buys and a
  *   job check question, as the clock check asks about a gym clock.
+ * - Item 4: an alarm-only closet draws no "SW (by others)" on the riser, and glass breaks and monitor points name what
+ *   they are, not "To Intrusion" (C01).
  */
 
 let root = "";
@@ -117,5 +122,29 @@ describe("item 2: wire guards on alarm sensors", { timeout: 240_000 }, () => {
     await ok("device", "add", "R", "--block", "MS", "--sheet", "B01", "--at", "5,5");
     const reply = await runCommand(root, ["device", "set", "R", "MS-1-01", "--wireGuard", "maybe"]);
     expect(reply.ok).toBe(false);
+  });
+});
+
+describe("item 4: alarm-only closets and group words on the riser", { timeout: 240_000 }, () => {
+  it("drops the switch in a closet that holds only alarm modules, and names glass breaks and monitor points", async () => {
+    await alarmJob("C", "bosch");
+    await ok("closet", "add", "C", "--floor", "1", "--name", "IDF 1", "--backbone", "none");
+    await ok("closet", "spot", "C", "IDF 1", "--sheet", "B01", "--at", "2,2");
+    await ok("block", "add", "C", "--name", "GB", "--figure", "alarmMotion", "--prefix", "GB", "--category", "Intrusion", "--typical", "I34");
+    await ok("block", "add", "C", "--name", "MP", "--figure", "alarmContact", "--prefix", "MP", "--category", "Intrusion", "--typical", "I36");
+    await ok("device", "add", "C", "--block", "GB", "--sheet", "B01", "--at", "2.5,2.5");
+    await ok("device", "add", "C", "--block", "GB", "--sheet", "B01", "--at", "2.6,2.5");
+    await ok("device", "add", "C", "--block", "MP", "--sheet", "B01", "--at", "8.2,8.2");
+    const doc = readPlot(path.join(root, "C", "C.plt")).document as PlotDocument;
+    const model = buildRiserModel(doc as never);
+    const idf = model.closets.find((one) => one.closet.name === "IDF 1")!;
+    const mdf = model.closets.find((one) => one.closet.name === "MDF")!;
+    expect(idf.closet.contents.some((item) => /^SW\b/.test(item))).toBe(false);
+    // The panel's own CAT6 runs to the switch in its closet: the MDF keeps it.
+    expect(mdf.closet.contents.some((item) => /^SW\b/.test(item))).toBe(true);
+    const heads = model.groups.map((group) => group.head);
+    expect(heads).toContain("To Glass Breaks (Typ. of 2):");
+    expect(heads).toContain("To Monitor Point (Typ. of 1):");
+    expect(heads.some((head) => head.includes("Intrusion"))).toBe(false);
   });
 });
