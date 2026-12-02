@@ -9,6 +9,7 @@ import { keyNumbers } from "./typical-gen/parts.ts";
 import type { Typical } from "./typicals.ts";
 import { wattsText } from "./systems/tap-text.ts";
 import { withAmpModelWords } from "./systems/amp-words.ts";
+import { isVolumeControl, pagingZones, tapLineV, zoneKey, zoneLineV } from "./systems/paging-zones.ts";
 
 /**
  * A paging speaker's detail as this job prints it (KAL-737, blind test 05 round 3 gap 2, NWR7):
@@ -85,9 +86,9 @@ export function withPagingSpeakerJob(host: Host, typical: Typical): Typical {
   const swap = !!number && !!lead && number.toUpperCase() !== lead.partNumber.trim().toUpperCase();
   const wiring = typicalWiring(typical);
   const tieIn = wiring && devices.every((device) => tiesIntoExistingPaging(host as never, device)) ? tieInWiring(wiring) : null;
-  const tap = wiring ? jobTap(wiring, devices) : null;
+  const tap = wiring ? jobTap(host, wiring, devices) : null;
   if (!swap && !tieIn && !tap) return typical;
-  const key = `${swap ? number : ""}|${tieIn ? "tie-in" : ""}|${tap ? `${tap.watts}@${tap.lineV}` : ""}`;
+  const key = `${swap ? number : ""}|${tieIn ? "tie-in" : ""}|${tap ? `${tap.watts ?? "own"}@${tap.lineV}` : ""}`;
   const was = memo.get(typical);
   if (was?.key === key) return was.out;
   const parts = swap ? typical.parts.map((part) => (part === lead ? { ...part, partNumber: number!, description: withAmpModelWords(part.description, lead.partNumber.trim(), number!) } : part)) : typical.parts;
@@ -96,10 +97,12 @@ export function withPagingSpeakerJob(host: Host, typical: Typical): Typical {
   const tapped = tap && drawn ? withJobTap(drawn, tap) : drawn;
   const named = swap && tapped ? withLeadModel(tapped, lead!.partNumber.trim(), number!) : tapped;
   // The Typical's own notes print over its wiring's (typical-gen-input.ts), so the tie-in words go on both.
+  const notes = tap ? typical.notes.map((note) => withTapNote(note, tap.lineV)) : typical.notes;
   const out: Typical = {
     ...typical,
     parts,
     ...(named && named !== wiring ? { wiring: named } : {}),
+    ...(notes.some((note, at) => note !== typical.notes[at]) ? { notes } : {}),
     ...(tieIn ? { notes: TIE_IN_NOTES, cableLabelRule: TIE_IN_LABEL_RULE } : {}),
   };
   memo.set(typical, { key, out });
@@ -127,23 +130,40 @@ function withLeadModel(spec: TypicalSpec, was: string, now: string): TypicalSpec
   };
 }
 
-type JobTap = { readonly watts: number; readonly lineV: 70 | 25 };
+/** The tap the job's speakers take: one watts for all, or null when each sample speaker keeps its own watts. */
+type JobTap = { readonly watts: number | null; readonly lineV: 70 | 25 };
+
+/**
+ * V11's note on the line's voltage, at the voltage the zone runs: "Every speaker on the zone uses 70 V taps" printed on
+ * a job whose zones all run at 25 V (blind test 8 job 01, Fox Lane HS: every speaker tapped 1/2, 1 or 2 W at 25 V).
+ */
+const VOLTS_NOTE = /^(\d+\.\s*)Every speaker on the zone uses 70 V taps; never an orange, red or brown \(25 V only\) lead\.$/;
+const withTapNote = (note: string, lineV: 70 | 25): string => (lineV === 25 ? note.replace(VOLTS_NOTE, "$1Every speaker on the zone uses 25 V taps.") : note);
+
+/**
+ * The line voltage a Device runs at: its own Tap ("1 W @ 25 V"), else its amplifier's Zone list ("Classrooms @ 25 V").
+ * A volume control has no tap: its line is its zone's, when the zone's speakers all run at one voltage.
+ */
+function lineVOf(host: Host, device: Device): 70 | 25 | null {
+  const own = tapLineV(device);
+  if (own) return own;
+  if (!isVolumeControl(host as never, device)) return zoneLineV(host as never, device);
+  const key = zoneKey(deviceField(device, "zone"));
+  const zone = key ? pagingZones(host as never).find((one) => one.key === key || one.key.startsWith(`${key}@`)) : undefined;
+  return zone && zone.lineVs.length === 1 ? zone.lineVs[0]! : null;
+}
 
 /** "Tap: 1 W @ 70 V", with any words after it kept: V20's "Tap: 1 W @ 70 V (rotary switch)". */
 const TAP_WORDS = /^Tap:\s*([\d/.]+)\s*W\s*@\s*(70|25)\s*V(\s*\(.*\))?$/i;
 const fraction: Record<string, string> = { "0.5": "1/2", "0.25": "1/4", "0.125": "1/8" };
 const wattWords = (w: number): string => fraction[String(w)] ?? String(Math.round(w * 100) / 100);
-const lineVIn = (text: string): 70 | 25 | null => {
-  const m = /\b(70|25)\s*V\b/i.exec(text);
-  return m ? (Number(m[1]) as 70 | 25) : null;
-};
 
 /**
  * The terminal the line lands on for this tap: the strip terminal that gives these watts ("1W", "1/2W"), or on a
  * speaker that sets its watts on a rotary switch and takes the line on a 70 V or 25 V lead (V20's CSD2X2VRU), the
  * lead for the line's voltage. Null when the speaker has neither.
  */
-const tapTerminalFor = (part: TypicalSpec["parts"][number], tap: JobTap): string | null => {
+const tapTerminalFor = (part: TypicalSpec["parts"][number], tap: { readonly watts: number; readonly lineV: 70 | 25 }): string | null => {
   if (/^(70|25)V$/i.test(part.tapTerminal ?? "")) return part.terminals.find((t) => t.name.toUpperCase() === `${tap.lineV}V`)?.name ?? null;
   return part.terminals.find((t) => /W$/i.test(t.name) && wattsText(t.name) === tap.watts)?.name ?? null;
 };
@@ -154,17 +174,22 @@ const tapTerminalFor = (part: TypicalSpec["parts"][number], tap: JobTap): string
  * K01 set all 24 speakers to 1 W @ 70 V, but V01's third speaker read "Tap: 2 W @ 70 V", the library's example of a
  * mixed loop, and an installer could set a 2 W tap from it. Null when the taps differ or the drawing already agrees.
  */
-function jobTap(spec: TypicalSpec, devices: readonly Device[]): JobTap | null {
-  const lead = spec.parts.find((part) => part.kind === "speaker" && part.role !== "remote" && !part.byOthers);
+function jobTap(host: Host, spec: TypicalSpec, devices: readonly Device[]): JobTap | null {
+  const own = spec.parts.find((part) => part.kind === "speaker" && part.role !== "remote" && !part.byOthers);
+  // A volume control's detail (V9) draws only the speakers after it, as far parts: they run on the control's zone line.
+  const control = !own && devices.every((device) => isVolumeControl(host as never, device));
+  const lead = own ?? (control ? spec.parts.find((part) => part.kind === "speaker" && !part.byOthers && !!part.tapText) : undefined);
   const words = lead?.tapText ? TAP_WORDS.exec(lead.tapText) : null;
   if (!lead || !words) return null;
   const leadWatts = lead.tapWatts ?? wattsText(words[1]!);
   const leadV = Number(words[2]) as 70 | 25;
   if (leadWatts === null) return null;
-  const watts = new Set(devices.map((device) => wattsText(deviceField(device, "tap")) ?? leadWatts));
-  const volts = new Set(devices.map((device) => lineVIn(deviceField(device, "tap")) ?? leadV));
-  if (watts.size !== 1 || volts.size !== 1) return null;
-  const tap: JobTap = { watts: [...watts][0]!, lineV: [...volts][0]! };
+  const volts = new Set(devices.map((device) => lineVOf(host, device) ?? leadV));
+  if (volts.size !== 1) return null;
+  // Taps that differ from zone to zone on one voltage keep each sample speaker's watts and take the voltage (Fox Lane:
+  // 1/2, 1 and 2 W, all at 25 V, printed every sample at 70 V and the line "70 V Zone Output").
+  const watts = own ? new Set(devices.map((device) => wattsText(deviceField(device, "tap")) ?? leadWatts)) : new Set<number>();
+  const tap: JobTap = { watts: watts.size === 1 ? [...watts][0]! : null, lineV: [...volts][0]! };
   return spec.parts.some((part) => retapped(part, tap)) ? tap : null;
 }
 
@@ -172,10 +197,12 @@ function jobTap(spec: TypicalSpec, devices: readonly Device[]): JobTap | null {
 function retapped(part: TypicalSpec["parts"][number], tap: JobTap): TypicalSpec["parts"][number] | null {
   const words = part.kind === "speaker" && part.tapTerminal && part.tapText ? TAP_WORDS.exec(part.tapText) : null;
   if (!words) return null;
-  const terminal = tapTerminalFor(part, tap);
-  const text = `Tap: ${wattWords(tap.watts)} W @ ${tap.lineV} V${words[3] ?? ""}`;
+  const watts = tap.watts ?? part.tapWatts ?? wattsText(words[1]!);
+  if (watts === null) return null;
+  const terminal = tapTerminalFor(part, { watts, lineV: tap.lineV });
+  const text = `Tap: ${wattWords(watts)} W @ ${tap.lineV} V${words[3] ?? ""}`;
   if (!terminal || (terminal === part.tapTerminal && text === part.tapText)) return null;
-  return { ...part, tapTerminal: terminal, tapText: text, ...(part.tapWatts !== undefined ? { tapWatts: tap.watts } : {}) };
+  return { ...part, tapTerminal: terminal, tapText: text, ...(part.tapWatts !== undefined ? { tapWatts: watts } : {}) };
 }
 
 /** Every sample speaker set to the job's tap: its words, the screw the line lands on, and the line's landings. */
@@ -189,9 +216,11 @@ function withJobTap(spec: TypicalSpec, tap: JobTap): TypicalSpec {
   });
   if (moved.size === 0) return spec;
   const land = (partId: string, terminal: string | null) => (terminal && moved.get(partId)?.from === terminal ? moved.get(partId)!.to : terminal);
+  const paragraphs = spec.notes?.paragraphs.map((note) => withTapNote(note, tap.lineV));
   return {
     ...spec,
     parts,
+    ...(spec.notes && paragraphs ? { notes: { ...spec.notes, paragraphs } } : {}),
     ...(spec.avLines ? { avLines: spec.avLines.map((line) => ({ ...line, drops: line.drops.map((drop) => ({ ...drop, lands: drop.lands.map((at) => land(drop.part, at)) })) })) } : {}),
     cables: spec.cables.map((cable) => ({
       ...cable,

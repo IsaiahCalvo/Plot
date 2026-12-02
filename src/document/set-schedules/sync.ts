@@ -90,7 +90,9 @@ function cableIssues(host: SetScheduleHost, device: Device): SyncIssue[] {
   // A CAT run swapped to another CAT cable (A7 outdoor between buildings) is still the Typical's data run (S17-3).
   // So is a speaker line Plot stepped up to a heavier wire (U1 to U1H or U1L, paging-wire-step.ts): the Typical's U1
   // on the zone's gauge, not a second cable (blind test 3, Simon & Schuster bug 2: 71 horns out of step).
-  const family = (code: string): string => (/^Ethernet\b/i.test(cableTypeOf(host, code)?.application ?? "") ? "CAT" : /^U1[HL]?$/i.test(code) ? "U1" : code);
+  // A speaker on the classroom station cable (U5) of a speaker Typical with none is on its speaker line too (links/resolve.ts).
+  const station = (code: string): boolean => /^Classroom Station\b/i.test(cableTypeOf(host, code)?.application ?? "") && !home.has(code.toUpperCase()) && home.has("U1");
+  const family = (code: string): string => (/^Ethernet\b/i.test(cableTypeOf(host, code)?.application ?? "") ? "CAT" : /^U1[HL]?$/i.test(code) || station(code) ? "U1" : code);
   if (typical && wiring.length > 0 && device.cable?.override && device.cable.kind === "list" && !sameCodes(runs.map(family), wiring.map(family))) {
     out.push({ deviceId: device.id, tag: device.name, text: `${device.name}'s bubble says ${codesText(bubble)}, but its Typical ${typicalCode(typical)} runs ${codesText(wiring)}.` });
   }

@@ -44,11 +44,28 @@ export function typedDescription(description: string, old: OldProduct, oldName: 
   const makerChanged = !!old.maker && old.maker.toLowerCase() !== newMaker.toLowerCase();
   const bits = description.split(",").map((bit) => bit.trim()).filter(Boolean);
   const kept = bits.filter((bit) => !namesModel(bit, old.model) && !MOUNT.test(bit) && !(makerChanged && bit.toLowerCase() === old.maker.toLowerCase()));
-  const words = kept.join(", ");
+  const words = otherLine(kept, old.model, typed).join(", ");
   if (VOLTS.test(words) || VOLTS.test(typed)) return words;
   // "Card reader, SE-011 terminal strip (OSDP, +24 VDC)": the bit that gives the volts, alone.
   const volts = oldName.replace(/[()]/g, ",").split(",").map((bit) => bit.trim()).filter((bit) => VOLTS.test(bit) && !namesModel(bit, old.model));
   return [words, ...volts].filter(Boolean).join(", ");
+}
+
+/**
+ * The words left when the typed model is another product line: "IX Series" names the old model's line (an IX-MV7-HB-L),
+ * so on an Aiphone IS-IPMV it goes, and with it the old line's figures and features ("7 in Touchscreen, T-Coil Handset").
+ * The kind of thing, its stand or mount, and its voltage stay (blind test 8 job 04: K3 read "IX Series Video Master
+ * Station, 7 in Touchscreen, T-Coil Handset, Desk Stand, IS-IPMV"). Bits of a model in the same line (IX-DV to IX-DVF) stay.
+ */
+function otherLine(bits: readonly string[], oldModel: string, typed: string): string[] {
+  const line = /^[A-Za-z]+/.exec(oldModel.trim())?.[0];
+  const series = line ? new RegExp(`^${esc(line)} Series\\s+`, "i") : null;
+  const newModel = typed.trim().split(/\s+/).find((word) => /\d|-/.test(word)) ?? typed.trim().split(/\s+/).pop() ?? "";
+  if (!series || !bits.some((bit) => series.test(bit)) || newModel.toUpperCase().startsWith(`${line!.toUpperCase()}-`) || /^[A-Za-z]+/.exec(newModel)?.[0]?.toUpperCase() === line!.toUpperCase()) return [...bits];
+  return bits.flatMap((bit, at) => {
+    if (series.test(bit)) return [bit.replace(series, "")];
+    return at === 0 || VOLTS.test(bit) || /\b(stand|mount(ed)?)\b/i.test(bit) ? [bit] : [];
+  });
 }
 
 /** A heading that names the old maker just before the new model names the new maker: "2N GSC3570" reads "Grandstream GSC3570". */
@@ -74,4 +91,30 @@ export function notesAfterTypedSwap(notes: readonly string[], old: OldProduct, n
     else if (left.length && !/^\d+\.$/.test(left.join(" ").trim())) out.push(left.join(" "));
   }
   return out.length === notes.length && out.every((note, at) => note === notes[at]) ? null : out;
+}
+
+/** "AT35A" as its letter and digit runs: ["AT", "35", "A"]. */
+const runsOf = (model: string): string[] => model.trim().toUpperCase().match(/[A-Z]+|\d+/g) ?? [];
+
+/**
+ * The watts a model number gives, when the old and typed models differ only in that number: Bogen names its
+ * attenuators and amplifiers by their watts (AT10A 10 W, AT35A 35 W, AT100A 100 W; TPU35B, TPU60B, TPU100B). V9's
+ * AT35A swapped to an AT10A kept "35 W Speaker Line Attenuator" and "shall not exceed 35 W" (blind test 8 job 01).
+ * Null when the two models are not one name with another number.
+ */
+export function modelWatts(oldModel: string, newModel: string): { from: string; to: string } | null {
+  const a = runsOf(oldModel);
+  const b = runsOf(newModel);
+  if (a.length < 2 || a.length !== b.length) return null;
+  const differ = a.flatMap((run, at) => (run === b[at] ? [] : [at]));
+  if (differ.length !== 1 || !/^\d+$/.test(a[differ[0]!]!) || !/^\d+$/.test(b[differ[0]!]!)) return null;
+  if (!a.some((run) => /^[A-Z]+$/.test(run))) return null;
+  return { from: String(Number(a[differ[0]!])), to: String(Number(b[differ[0]!])) };
+}
+
+/** Words with the old model's watts ("35 W") as the typed model's ("10 W"); the same words when the models say none. */
+export function withModelWatts(text: string, oldModel: string, newModel: string): string {
+  const watts = modelWatts(oldModel, newModel);
+  if (!watts) return text;
+  return text.replace(new RegExp(`(?<![\\d./])${watts.from}(\\s?W)\\b`, "g"), `${watts.to}$1`);
 }

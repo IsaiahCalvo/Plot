@@ -136,7 +136,9 @@ export function wiringCablesOf(host: ResolveHost, run: CableRun, typical: Typica
     }
     // A zone moved to 16/2 (U1H) because Bogen's wire loss chart says 18/2 is too long still lands on the
     // speaker's line terminals, where the Typical's own 18/2 (U1) does (Saddle River and Kent Place, Nov 9 audit).
-    if (same.length === 0 && isSpeakerLine(cableTypeByCode(host.cableTypes, code) ?? type)) {
+    // So does a speaker run on the job's classroom station cable (West Penn 25357B, U5) on a speaker Typical that has none:
+    // Fox Lane's spec runs every speaker on 25357, and its three speaker Typicals each needed a wiring edit (blind test 8 job 01).
+    if (same.length === 0 && (isSpeakerLine(cableTypeByCode(host.cableTypes, code) ?? type) || isStationLine(cableTypeByCode(host.cableTypes, code) ?? type))) {
       same = wiring.cables.filter((cable) => {
         const other = cableTypeByCode(host.cableTypes, cable.code);
         return other !== undefined && isSpeakerLine(other);
@@ -150,6 +152,11 @@ export function wiringCablesOf(host: ResolveHost, run: CableRun, typical: Typica
 /** A 25 V / 70 V speaker line (U1, U1H): the heavier gauge stands in for the lighter at the speaker. */
 function isSpeakerLine(type: CableType): boolean {
   return /^Speaker Line\b/i.test(type.application);
+}
+
+/** The classroom station cable (U5): a speaker pair and a call switch pair, so it carries a speaker line. */
+export function isStationLine(type: CableType): boolean {
+  return /^Classroom Station\b/i.test(type.application);
 }
 
 /**

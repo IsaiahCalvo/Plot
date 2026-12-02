@@ -1,4 +1,5 @@
 import { isExisting, isWork } from "../device-status.ts";
+import { isAnalogOwnersHead } from "../systems/paging-analog.ts";
 import { deviceField, type Device } from "../device.ts";
 import { deviceBuilding, type HomeHost } from "../closet-homes.ts";
 import { fmt, typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
@@ -242,6 +243,9 @@ export function ampSchedule(host: SetScheduleHost): SetTable {
 
 /** What feeds a non-Nyquist amplifier: the paging interface its own Typical draws ("Algo 8301"), else a paging interface. */
 function ampInputText(host: SetScheduleHost, amp: Device): string {
+  // The owner's analog head end kept is fed as it is today: the Typical's NQ-E7010 is a new Nyquist head end's (Fox Lane,
+  // blind test 8 job 01: every row of the kept Multicom 2000 read "Bogen NQ-E7010").
+  if (isAnalogOwnersHead(host as never, amp)) return "Existing";
   const part = typicalOfDevice(host as never, amp)?.wiring?.parts.find((p) => p.kind === "pagingInterface" && !p.byOthers);
   if (!part && !isWork(amp)) return "Existing";
   return part ? part.productId.replace(/\s*\(.*\)\s*$/, "") : "Paging interface";
@@ -252,7 +256,8 @@ function ampPowerText(host: SetScheduleHost, amp: Device): string {
   // An amplifier says "Wall cabinet UPS" only when its own Typical has one: the IDF amplifier cabinets of Watchung
   // had none, yet read so (gap 10). A head end's amplifier rides the head end cabinet's UPS.
   const parts = typicalOfDevice(host as never, amp)?.wiring?.parts ?? [];
-  if (!parts.length && !isWork(amp)) return "Existing";
+  // Nor does the kept analog head end plug into the new head end cabinet's UPS its Typical draws ("Wall cabinet UPS").
+  if ((!parts.length && !isWork(amp)) || isAnalogOwnersHead(host as never, amp)) return "Existing";
   if (parts.some((p) => p.kind === "ups" && !p.byOthers)) return "Wall cabinet UPS";
   if (parts.some((p) => /power strip/i.test(`${p.label} ${p.keyText ?? ""}`))) return "Rack power strip";
   return "120 VAC";

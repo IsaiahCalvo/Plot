@@ -27,7 +27,7 @@ import { renderTypical } from "./render.ts";
 import { openJob } from "./session.ts";
 import { catalogProduct, withProduct } from "../document/typical-gen/presets/camera-swap.ts";
 import { read, write, type Command } from "./command-types.ts";
-import { headingMaker, notesAfterTypedSwap, typedDescription, type OldProduct } from "./typed-swap-words.ts";
+import { headingMaker, notesAfterTypedSwap, typedDescription, withModelWatts, type OldProduct } from "./typed-swap-words.ts";
 
 /** A wiring spec from --wiring (file, `-` or JSON), read the way a PLT reads it, and linted. */
 export function wiringArg(args: Args, name = "wiring"): TypicalSpec {
@@ -178,7 +178,12 @@ function rowsAfterWiringOnly(typical: Typical, wiring: TypicalSpec, fileWins = f
     const buys = (a: TypicalPart, b: TypicalPart | undefined): boolean => !!b && a.maker === b.maker && a.partNumber === b.partNumber;
     const changed = row.byOthers === own.byOthers ? !buys(row, was) : !same(row, was);
     if (changed || (was && row.description !== was.description)) return row;
-    if (same(own, was)) return row;
+    // Words typed on the row (`typical edit --patch`) that `spec from` wrote beside an unchanged part are his: they stay.
+    // V9's "10 W Speaker Line Attenuator" went back to "35 W" when the file came back for a cable change (blind test 8 job 01).
+    const copied = TYPICAL_FIELDS.get(wiring)?.rows?.find((one) => one.key === row.key);
+    const part = wiring.parts.find((one) => one.id === newIds.get(row.key));
+    const typed = !!copied && !!part && copied.words.trim() === (part.keyText ?? part.label).trim() && copied.description === own.description && own.description !== was?.description;
+    if (same(own, was) && !typed) return row;
     // A count the file changed since the last wiring is the newer word, even on a row typed over (Norwood, hub job 113 gap 6:
     // two contacts on a pair door needed --patch qty 2).
     if ((row.qty ?? 1) !== (was?.qty ?? 1)) {
@@ -642,7 +647,10 @@ export const TYPICAL_COMMANDS: Command[] = [
         // A typed product brings no notes of its own: the old one's sentences leave with it (set 8, job 02: 2N Access Commander).
         const key = keyNumbers(wiring).get(drawn.id);
         const typedNotes = as && !swapped ? notesAfterTypedSwap(typical.notes, old, newMaker, typical.parts.filter((row) => row.key !== key).map((row) => row.maker)) : null;
-        const kept = typedNotes ?? swapped;
+        // A model named by its watts (Bogen's AT35A to AT10A) takes its watts in the notes too: "shall not exceed 10 W".
+        const fromNotes = typedNotes ?? swapped ?? typical.notes;
+        const watted = as ? fromNotes.map((note) => withModelWatts(note, old.model, now)) : fromNotes;
+        const kept = watted.some((note, at) => note !== fromNotes[at]) ? watted : typedNotes ?? swapped;
         const notes = poeNotesAfterSwap(kept ?? typical.notes, drawn.poe, chosen.poe) ?? kept;
         const patch = { ...heading, ...(notes ? { notes } : {}) };
         return Object.keys(patch).length ? [swap, { type: "editTypical", typicalId: typical.id, patch }] : [swap];
@@ -799,7 +807,7 @@ function typedAs(typical: Typical, wiring: TypicalSpec, drawn: PartSpec, as: str
   const [maker, partNumber] = lead ? [lead, as.slice(lead.length).trim()] : at > 0 ? [words.slice(0, at).join(" "), words.slice(at).join(" ")] : ["", as];
   const same = row && row.partNumber.trim().toUpperCase() === partNumber.toUpperCase();
   // Another product: the old one's model, its mount words and its maker leave the words (blind test set 8, jobs 02 to 04).
-  const description = same ? row.description.trim() : typedDescription((row?.description ?? rowWords(drawn).description).trim(), oldProductOf(typical, wiring, drawn), drawn.productId ?? "", maker, as);
+  const description = same ? row.description.trim() : withModelWatts(typedDescription((row?.description ?? rowWords(drawn).description).trim(), oldProductOf(typical, wiring, drawn), drawn.productId ?? "", maker, as), oldProductOf(typical, wiring, drawn).model, partNumber);
   const keyText = [same ? row.maker.trim() || maker : maker, description, partNumber].filter(Boolean).join(", ");
   return { ...drawn, productId: as, keyText, ...namedAs(drawn, description, as) };
 }

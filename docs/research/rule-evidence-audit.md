@@ -2279,3 +2279,22 @@ Measured by reading each real design's camera tags onto the corridors Plot walks
 | When Plot adds an expander | Yonkers hangs every expander beside the panel; job 03's engineer placed one in each IDF | Only when no placed expander has a free zone; it goes in the closet the point's cable runs to. A placed BE Block always wins |
 | A tamper switch on an access input or an alarm zone | Job 04 lands its tamper switches on the Lenel controller; a DSC or Bosch job could take them on a zone | On an access panel input (E5); an alarm job uses a contact Typical (I23, I30) on a zone |
 | The bus run to an added expander | The real designs draw the Corbus or SDI2 run from the panel to each expander; Plot adds no Device for it | Labor counts the run (bus row); the Cable Schedule and riser do not list it yet. Place a BE Block for a run with its own row |
+
+### KAL-612 fixes 133 (blind test set 8: paging words)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Speaker details on a 25 V job whose taps differ by zone | **When every Device on a speaker or volume control Typical runs one voltage, the printed samples, leads and line home take it, each sample keeping its own watts; V11's tap note reads "Every speaker on the zone uses 25 V taps."** | Job 01 (Fox Lane HS) gap 7 and bug 1: every speaker tapped 1/2, 1 or 2 W at 25 V, details printed 70 V; spec 27 51 16.10 sets 25 V taps |
+| A speaker detail on the owner's analog head end kept | **No amplifier or wall cabinet drawn; the line goes "To Existing Head End, 25 V Zone Output"; the existing head end pages each zone on its own line; new cable drops the head-end swap's existing-wire words** | Job 01 E5.01 to E5.03 and spec 3.02 G: the Bogen Multicom 2000 stays, each room's line lands on the 66 blocks by the rack |
+| Amplifier Schedule for that head end | **Input and Power read "Existing"** | Job 01 bug 2: every row read "Bogen NQ-E7010" and "Wall cabinet UPS" |
+| `swap-part --as` to a model named by its watts | **The old model's watts become the new model's in the row and notes (AT35A to AT10A: 35 W to 10 W)** | Bogen names its attenuators and amplifiers by watts (AT10A, AT35A, AT100A; TPU35B, TPU60B, TPU100B); job 01 bug 3 |
+| `swap-part --as` to another product line | **"IX Series" and the old line's figures and features leave; the kind, stand or mount and voltage stay** | Job 04 gap 4: K3's IX-MV7-HB-L swapped to an IS-IPMV kept "IX Series ..., 7 in Touchscreen, T-Coil Handset" |
+| A typed row description and the next wiring write | **Kept when `spec from` wrote it beside an unchanged part** | Job 01 bug 4 |
+| Speakers on the classroom station cable (U5) | **Land on a speaker Typical's speaker line with no wiring edit; the detail prints the job's cable (West Penn 25357B, U5)** | Job 01 bug 7: the spec runs every speaker on West Penn 25357; three Typicals needed hand edits in rounds 1 and 2 |
+
+### Owner's calls (fixes 133)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The volume control's lead on a 25 V line | Bogen's attenuator drawing labels the input lead "70V RED"; the AT series is sold for 25 V and 70 V lines on the same leads | The lead keeps Bogen's "70V RED" words; only the line home and the speakers' taps say 25 V |
+| What a speaker detail draws for an analog head end | The engineer's set draws no head end detail; a tie-in detail already draws the line with no amplifier | No head end drawn, the line's home words name it, as the tie-in detail does |

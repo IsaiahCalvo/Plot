@@ -11,6 +11,8 @@ import { withScheduledLock } from "./lock-scheduled.ts";
 import { withFarRadioHome } from "./radio-far-detail.ts";
 import { withEdcSwitchHome } from "./switch-home-detail.ts";
 import { withPagingSpeakerJob } from "./paging-speaker-detail.ts";
+import { withAnalogHeadEnd } from "./paging-analog-detail.ts";
+import { withSpeakerCable } from "./paging-speaker-cable.ts";
 import { withLiveNotes } from "./typical-note-refs.ts";
 import type { NoteRefHost } from "./note-refs.ts";
 import type { Device, Stencil } from "./device.ts";
@@ -342,7 +344,7 @@ export function typicalsOnDetailSheet(host: Pick<DetailHost, "typicals" | "devic
  * same (NWR7, blind test 05 round 4 gap 3: it listed the zone words a tie-in V01 does not print).
  */
 export function typicalAsPrinted(host: Pick<DetailHost, "typicals" | "devices" | "sections">, typical: Typical): Typical {
-  return withOwnerGearRows(host as never, withFeedingAmps(host, withHeadEndAmps(host, withPagingSpeakerJob(host, withEdcSwitchHome(host, withFarRadioHome(host, withScheduledLock(host, withMonitorBoardWords(host, withGatewayPanelWords(host, withJobWords(host, withLiveNotes(host as unknown as NoteRefHost, withEnclosurePoeNote(host, withDeviceRun(host, withFreeAirCable(host, withBoughtSecurityRelay(host as never, typical)))))))))))))));
+  return withOwnerGearRows(host as never, withFeedingAmps(host, withHeadEndAmps(host, withSpeakerCable(host as never, withAnalogHeadEnd(host as never, withPagingSpeakerJob(host, withEdcSwitchHome(host, withFarRadioHome(host, withScheduledLock(host, withMonitorBoardWords(host, withGatewayPanelWords(host, withJobWords(host, withLiveNotes(host as unknown as NoteRefHost, withEnclosurePoeNote(host, withDeviceRun(host, withFreeAirCable(host, withBoughtSecurityRelay(host as never, typical)))))))))))))))));
 }
 
 /** Columns this detail Sheet is cut into: its kind's column count, or one for a wide Typical's own Sheet. */
