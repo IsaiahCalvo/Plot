@@ -2159,3 +2159,23 @@ Measured by reading each real design's camera tags onto the corridors Plot walks
 | --- | --- | --- |
 | RS-485 (G1) and 18/2 lock power (F1) between rooms on Schneider's Galaxy jobs | Job 01's gap read "Schneider runs F1 18/2 lock power from the M8 boards and G1 RS-485 between TRs". Schneider's own pages say otherwise: G1 and F1 appear only in the cable legend (SEC-A02-P4 p2; set 6 job 02 SEC-A02-P1 p2, job 03 SEC-A02-P2 p4). F1 is in door type N only ("L1, L2, L3, L4, F1 ... Door with Request to Exit PIR": the PIR's power), and the lock rides L4 (16 or 14 AWG). The risers (SEC-C01-P4 p10, SEC-C01-P1 p8) draw only A1 per TR and the door cables, no cable between TRs; each enclosure has its own NLX network module (SEC-J05, J04 p26) | No new cable between rooms. A door with a PIR REX on its own 18/2 is a door Typical's cable, not a riser cable; left for a later fix |
 | The keypad's own labor row | A row of its own would read cleaner; the merged fixes 113 test pins the keypad on the reader row | Keep the row, change its words |
+
+## KAL-612 fixes 131 (blind test set 8: pathways, runs and head end)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| A home run to another floor's closet | **Drawn part, feet typed off the Page, Plot's riser and the leg on the closet's floor, each once; `pathway list` shows the parts** | Set 8 job 02 gap 4: the first `--beyond` values took in the riser and Plot added it again. A part of a page holding several plans (A110-AB: sub-basement and basement areas) or another area's page no longer stacks by page spot on the ground floor's page; `sheet line-up` measures it. |
+| Pathway by others, `--size none` | **Its conduit leaves labor and the BOM** | Set 8 job 03: the electrician furnishes the conduit; EDC's bid pulls cable only. |
+| RGS conduit, pull boxes | **Material on a pathway; BOM in 10 ft lengths plus 3/4" drops to the Devices; pull box 1.25 h** | Set 8 job 04: SC1-101 note 10 (all cabling in RGS, 3/4" to each device, 1" trunks), SC1-100 notes 5 to 9 (pull boxes 1 to 6). NECA Manual of Labor Units 2019-2020 p.197 (12 x 12 x 4 box, 1.25 h). |
+| Paige GameChanger | **A10 plenum 258300310, A11 indoor/outdoor 258950306, 656 ft** | Paige GameChanger brochure and the 258300310 sheet (2.5 Gbps and 100 W PoE to 656 ft); set 8 job 02 spec. |
+| Existing Mercury panels | **New doors on them take the Mercury set-up and PM rows** | Set 8 job 02 gap 9: 19 doors on two existing LP1502s priced no set-up and no PM. |
+| Hoffman A48H36DLP, MaxFit3F8AP | **Enclosure and supply choices** | Set 8 job 04 specs 17420 and 17430; Altronix data sheet DS_MaxFit3F8AP (eFlow6NB, 6 A, ACM8 and PD8UL, 20.5 x 16.5 x 6.25 in.). |
+
+### Owner's calls (fixes 131)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Who furnishes the phone modem | Set 8 job 04 shows a MODEM in the security panel and note 7 has the contractor furnish two POTS lines, but no sheet names a modem model or says who buys it | `MODEM` lands by others; type the model with `gear set` |
+| A Sheet's area read from its name | Sheet.wing is the real field, but no command sets it yet; set 8 job 02 names its areas only in the Sheet titles ("Area A", "Area B") | A one-letter "Area X" or "Wing X" in the name counts as the wing for stacking; "Wing 1" does not, since it may name a floor |
+| OSDP reader reach (item 8) | HID Signo guide: RS-485 1,640 ft between nodes; Verkada wire guide: power 1,500 ft on 18 AWG. Set 8 job 03 failed a 258 ft OSDP reader on composite L. The merged bughunt-35 test pins "A card reader on 22 AWG stops at 250 ft" for a Mercury reader on L | Not built: waits on the owner, since the merged test pins 250 ft |
+| The telephone backboard and the interposing relay (R1) | Set 8 job 04 SC1-103 shows both; neither names a part | Left open: no catalog part |

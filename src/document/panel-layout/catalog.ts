@@ -355,6 +355,18 @@ export const ALTRONIX_BOARD_10A: Supply = {
   distribution: { model: "PD8UL", description: "Power Distribution Board, 8 Fused Outputs", fai: false },
 };
 /**
+ * MaxFit3F8AP (Altronix data sheet DS_MaxFit3F8AP, read 2026-12-02): eFlow6NB supply, 12 or 24 VDC at 6 A, an ACM8 with
+ * eight relay outputs (3.5 A fuses, fire alarm disconnect per output) and a PD8UL with eight fused outputs, in a 20.5 x
+ * 16.5 x 6.25 in. box that holds up to four 12 Ah batteries; 3.5 A at 120 VAC. Spec 17430 of the DEP waterfowl building
+ * set asks for it at 24 VDC with two 12 Ah batteries (blind test 8 job 04, SC1-103 panel layout "24 VDC power supply").
+ */
+export const ALTRONIX_MAXFIT3: Supply = {
+  maker: "Altronix", description: "Lock and Board Power Supply, 24 VDC 6 A, 8 Relay and 8 Fused Outputs, Fire Alarm Disconnect", model: "MaxFit3F8AP", h: 20.5, w: 16.5, d: 6.25,
+  amps: 6, outputs: 8, outputAmps: 3.5, outputWord: "Output", inputAmps: 3.5,
+  board: "eFlow6NB", voltageSetting: "24 VDC",
+  distribution: { model: "ACM8", description: "Access Power Controller, 8 Outputs", fai: true },
+};
+/**
  * FlexPower Gen 2 manual P03-040 p. 22-23: 3.2 A in, 20 A at 12 VDC; FAI on the supply (TB2). M8 manual p. 2: 8 outputs,
  * 3 A an output. Two M8 boards on one FPO250, 16 lock outputs: Schneider's Galaxy enclosures buy "FPO150/250-2M82M8P"
  * and name each lock supply's boards PDB1 and PDB2, both M8 (Package 4, SEC-J04 p. 26; H01 to H08 p. 14 to 21). Each
@@ -462,6 +474,15 @@ export const TROVE2_BOARD_SUPPLY: Supply = {
  */
 export const LSP_E8M: Enclosure = {
   maker: "LifeSafety Power", description: "Unified Enclosure with Mercury Backplate", model: "E8M2", h: 36, w: 30, d: 6.5, slots: 6, doorSlots: 2,
+};
+/**
+ * A spec's own NEMA box for the panel: nVent Hoffman A48H36DLP, carbon steel, 48 H x 36 W x 12 D in, NEMA 4/12/13,
+ * continuous hinge with clamps (nVent Hoffman listing at Gexpro and Zoro, read 2026-12-02). NYC DEP Waterfowl's spec
+ * 17420 asks for it (blind test set 8 job 04, gap 5: panel set refused it). Its A48P36 subpanel takes the Mercury boards
+ * in two rows of three, as the E8M2's six 6 x 8 in positions (no door backplate).
+ */
+export const HOFFMAN_A48H36: Enclosure = {
+  maker: "nVent Hoffman", description: "NEMA 4/12 Steel Enclosure, Continuous Hinge, with Mercury Boards on Its Subpanel", model: "A48H36DLP", h: 48, w: 36, d: 12, slots: 6, doorSlots: 0,
 };
 export const LENS_CABINET: Enclosure = {
   maker: "EDC", description: "LENS Cabinet (to be confirmed)", model: "LENS", h: 30, w: 24, slots: 4, doorSlots: 0, check: true,

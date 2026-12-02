@@ -1,11 +1,12 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { symbolPlacement } from "../document/device.ts";
-import { beyondFtOf, isPathwayKind, pathwayDeviceIds, pathwayFeet, pathwayLabel, planScaleOf, routeLengthIn, PATHWAY_KINDS, type PathwayKind } from "../document/pathways.ts";
+import { beyondFtOf, isPathwayKind, kindTakesByOthers, kindTakesConduit, materialOf, pathwayDeviceIds, pathwayFeet, pathwayLabel, planScaleOf, routeLengthIn, PATHWAY_KINDS, PATHWAY_MATERIALS, type Pathway, type PathwayKind } from "../document/pathways.ts";
 import type { PathwayPatch } from "../document/pathway-actions.ts";
 import { squaredRoute } from "../document/pathway-square.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { HANDHOLE_ADD, insideRunOf, siteWork, siteWorkRows } from "../document/site-work.ts";
 import { conduitNeeds, sameTradeSize } from "../document/conduit-size.ts";
+import { homeRunParts } from "../document/set-schedules/route-estimate.ts";
 import { ArgsError, arg, bool, flag, flags, need, num, parsePairArg, type Args } from "./args.ts";
 import { deviceRefWords, findDeviceOnSheet, findDeviceRef, findPathwayRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -109,13 +110,31 @@ export function pathwayList(document: PlotDocument, sheetId?: string) {
         ...(pathway.labelAt ? { labelAt: [round(pathway.labelAt.xIn), round(pathway.labelAt.yIn)] } : {}),
         ...(pathway.spacingFt ? { spacingFt: pathway.spacingFt } : {}),
         ...(pathway.beyondFt ? { beyondFt: pathway.beyondFt } : {}),
+        ...(pathway.byOthers ? { by: "others" } : {}),
+        ...(pathway.material ? { material: pathway.material } : {}),
+        ...(pathway.pullBoxes ? { pullBoxes: pathway.pullBoxes } : {}),
         points: pathway.points.map((point) => [round(point.xIn), round(point.yIn)]),
         // Existing conduit names the cables that run in it, the same ones its fill counts (pathways.ts existingConduitCables).
         devices: pathwayDeviceIds(sheet.pathways ?? [], pathway).map((id) => tags.get(id) ?? id),
         // Real feet along the route at the plan's scale; null with no scaled plan.
         lengthFt: pathwayFeet(pathway.points, planScaleOf(sheet)),
+        ...riserParts(document, sheet, pathway),
       })),
     );
+}
+
+/**
+ * A home run to a closet on another floor: how Plot measures it, each part once (KAL-612 fixes 131, blind test 8 job 02:
+ * feet typed off the Page that took in the riser counted the floor rise twice). The riser is Plot's own; --beyond is
+ * only the leg past the Page's edge.
+ */
+function riserParts(document: PlotDocument, sheet: Sheet, pathway: Pathway) {
+  const parts = homeRunParts(document, sheet, pathway);
+  if (!parts) return {};
+  const note = parts.closetFloorFt === null
+    ? `Plot can't find where the riser lands on ${parts.closet}'s floor, so it counts no leg there. Line the two plans up with plot sheet line-up, or type that leg with --beyond.`
+    : "Plot adds the riser itself. Give --beyond only the feet past the Page's edge, not the riser.";
+  return { toCloset: parts, note };
 }
 
 /** "1,1 5,1 5,4" (or "1,1;5,1;5,4") as Viewport points. */
@@ -199,7 +218,29 @@ function patchArgs(document: PlotDocument, args: Args, sheetId: string, drawn?: 
   const patch: { -readonly [K in keyof PathwayPatch]: PathwayPatch[K] } = {};
   const kind = kindArg(args);
   if (kind) patch.kind = kind;
-  if (flag(args, "size") !== undefined) patch.size = flag(args, "size");
+  // --size none: no conduit on a home run (Harrison Rec Center, blind test set 8 job 03 bug 3: "none" was kept as a size
+  // and billed as 3/4" conduit).
+  if (flag(args, "size") !== undefined) patch.size = /^\s*(none|no|-)?\s*$/i.test(flag(args, "size")!) ? "" : flag(args, "size");
+  // --by others: the electrician's conduit (blind test set 8 job 03, the EC furnishes conduit); --by edc takes it back.
+  const by = flag(args, "by");
+  if (by !== undefined) {
+    if (/^\s*others\s*$/i.test(by)) patch.byOthers = true;
+    else if (/^\s*(edc|us|plot|none)\s*$/i.test(by)) patch.byOthers = null;
+    else throw new ArgsError(`--by takes others or edc, not "${by}".`);
+  }
+  // --material rgs: the conduit's material, bought by the Bill of Materials (blind test set 8 job 04, all in RGS).
+  const material = flag(args, "material");
+  if (material !== undefined) {
+    if (/^\s*(none|-)?\s*$/i.test(material)) patch.material = null;
+    else if (materialOf(material)) patch.material = materialOf(material)!;
+    else throw new ArgsError(`--material takes ${PATHWAY_MATERIALS.join(", ")} or none, not "${material}".`);
+  }
+  const boxes = flag(args, "pull-boxes");
+  if (boxes !== undefined) {
+    const n = /^\s*(none|-)\s*$/i.test(boxes) ? 0 : Number(boxes);
+    if (!Number.isInteger(n) || n < 0 || n > 999) throw new ArgsError(`--pull-boxes takes a whole number, like 2, or none, not "${boxes}".`);
+    patch.pullBoxes = n === 0 ? null : n;
+  }
   // --to none takes the closet label off the run (Noor-Ul-Iman 3: it printed "TO NONE").
   if (flag(args, "to") !== undefined) patch.toLabel = /^\s*(none|-)?\s*$/i.test(flag(args, "to")!) ? "" : flag(args, "to");
   // --label 12.4,6.1 puts the closet label's middle there by hand; --label auto gives it back to Plot (Rutgers Prep 16).
@@ -311,6 +352,13 @@ function routeStep(args: Args, done: (route: Drawn) => void, where: string | nul
   };
 }
 
+/** --material and --pull-boxes fit a conduit or a home run; --by fits any route but existing conduit. A flag that does nothing is refused. */
+function refuseConduitFlags(args: Args, kind: PathwayKind): void {
+  const conduitOnly = ["material", "pull-boxes"].filter((name) => flag(args, name) !== undefined);
+  if (conduitOnly.length && !kindTakesConduit(kind)) throw new ArgsError(`Only a conduit or a home run takes ${conduitOnly.map((name) => `--${name}`).join(" or ")}.`);
+  if (flag(args, "by") !== undefined && !kindTakesByOthers(kind)) throw new ArgsError("Existing conduit is the owner's: it takes no --by.");
+}
+
 function routeActions(doc: PlotDocument, args: Args, done: (route: Drawn) => void): PlotAction[] {
   const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
   // --joins B04/1: the leg ends on that route and rides it to the closet, with the trunk's kind, size and closet label.
@@ -324,6 +372,7 @@ function routeActions(doc: PlotDocument, args: Args, done: (route: Drawn) => voi
     const homeOnly = ["to", "beyond", "continues"].filter((name) => flag(args, name) !== undefined);
     if (homeOnly.length) throw new ArgsError(`Only a home run takes ${homeOnly.map((name) => `--${name}`).join(" or ")}. Draw it with --kind homeRun to name its closet, or leave ${homeOnly.length === 1 ? "it" : "them"} off.`);
   }
+  refuseConduitFlags(args, kind);
   const patch = patchArgs(doc, args, sheet.id);
   if (!patch.points) throw new ArgsError('Give --points, like "1,1 5,1 5,4"');
   const points = trunk ? joinedRoute(patch.points, trunk.pathway.points) : patch.points;
@@ -333,7 +382,9 @@ function routeActions(doc: PlotDocument, args: Args, done: (route: Drawn) => voi
   // a leg drawn with no --devices took CR-9-05 and C-9-03 off the corridor trunk).
   // Devices named are the Devices served: C-1-04, only passed, was joined to every route on Hoboken B01 (hub, 2026-11-12).
   const deviceIds = patch.deviceIds ?? (trunk ? [] : undefined);
-  const action: PlotAction = { type: "drawPathway", id, sheetId: sheet.id, kind, points, size: patch.size ?? (trunk ? trunk.pathway.size : undefined), toLabel: patch.toLabel ?? trunk?.pathway.toLabel, spacingFt: patch.spacingFt ?? trunk?.pathway.spacingFt, ...(patch.beyondFt ? { beyondFt: patch.beyondFt } : {}), deviceIds };
+  const byOthers = patch.byOthers === undefined ? trunk?.pathway.byOthers : patch.byOthers ?? undefined;
+  const material = patch.material === undefined ? trunk?.pathway.material : patch.material ?? undefined;
+  const action: PlotAction = { type: "drawPathway", id, sheetId: sheet.id, kind, points, size: patch.size ?? (trunk ? trunk.pathway.size : undefined), toLabel: patch.toLabel ?? trunk?.pathway.toLabel, spacingFt: patch.spacingFt ?? trunk?.pathway.spacingFt, ...(patch.beyondFt ? { beyondFt: patch.beyondFt } : {}), ...(byOthers ? { byOthers } : {}), ...(material ? { material } : {}), ...(patch.pullBoxes ? { pullBoxes: patch.pullBoxes } : {}), deviceIds };
   done({ id, sheetId: sheet.id, points, named: deviceIds ?? [], bareLeg: Boolean(trunk) && deviceIds?.length === 0 });
   return deviceIds !== undefined ? [action, { type: "editPathway", sheetId: sheet.id, pathwayId: id, patch: { deviceIds } }, ...(kind === "homeRun" ? offOtherHomeRuns(sheet, id, deviceIds) : [])] : [action];
 }
@@ -422,7 +473,7 @@ export const PATHWAY_COMMANDS: Command[] = [
   },
   {
     name: "pathway add",
-    usage: `plot pathway add <job> --sheet B01 --kind ${KINDS} --points "1,1 5,1 5,4" [--square [deg]] [--size 3/4"] [--to IDF-1] [--spacing 4] [--beyond 150 | --continues B01/2[@x,y]] [--devices C-1-01,C-1-02 [--only]] [--joins B01/1] | plot pathway add <job> --from routes.json`,
+    usage: `plot pathway add <job> --sheet B01 --kind ${KINDS} --points "1,1 5,1 5,4" [--square [deg]] [--size 3/4"|none] [--material rgs|emt|pvc] [--pull-boxes 2] [--by others] [--to IDF-1] [--spacing 4] [--beyond 150 | --continues B01/2[@x,y]] [--devices C-1-01,C-1-02 [--only]] [--joins B01/1] | plot pathway add <job> --from routes.json`,
     summary: "Draw a pathway on a plan Sheet. A home run's last point is its closet end: cable lengths run from each Device to it, so list the points from the far end to the closet. With no --devices, the Devices the route passes join it (existing conduit instead carries the cables of the home runs drawn along it); with --devices the route serves just the Devices named, whatever it passes (--only says the same). --joins B01/1 draws a short leg: give its points from the Device, and it runs straight to the nearest point of that route and on along it to the closet, with that route's kind, size and closet label (no --kind needed) and only the Devices named (none when you name none). --square draws every leg up or across, with an elbow where a leg ran at a slant, so no run cuts a room corner to corner; --square 32 squares it to a building that sits turned 32 degrees on its plan. --from routes.json draws many routes in one undo step: a list of routes, each with the same names as the flags, like [{\"sheet\":\"B01\",\"kind\":\"homeRun\",\"to\":\"MDF\",\"points\":\"1,1 5,1\",\"devices\":\"C-1-01,C-1-02\"}]; a route may join one drawn before it in the list.",
     run: (ctx, args) => {
       const from = flag(args, "from");
@@ -449,13 +500,14 @@ export const PATHWAY_COMMANDS: Command[] = [
   },
   {
     name: "pathway edit",
-    usage: `plot pathway edit <job> <B01/1> [--kind ${KINDS}] [--size 1"] [--to IDF-2|none] [--label x,y|auto] [--spacing 5] [--beyond 150|none | --continues B01/2[@x,y]] [--points "..."] [--square [deg]] [--devices C-1-01,...|none]`,
-    summary: "Change a pathway: its kind, size, closet end (--to none takes the closet label off), where the closet label prints (--label x,y puts the middle of its words there, in Viewport inches like the points; --label auto gives it back to Plot, which keeps it off Devices, Text and the plan's own words), J-hook spacing, feet past a cropped plan (--beyond), or --continues B01/2 for a run that leaves this Sheet and goes on along a home run on another (it joins that route at its first point, or @x,y; the feet from there to its closet count, and the closet label reads MDF (cont. on B01)), route or Devices. --square alone squares the route it has (see pathway add).",
+    usage: `plot pathway edit <job> <B01/1> [--kind ${KINDS}] [--size 1"|none] [--material rgs|emt|pvc|none] [--pull-boxes 2|none] [--by others|edc] [--to IDF-2|none] [--label x,y|auto] [--spacing 5] [--beyond 150|none | --continues B01/2[@x,y]] [--points "..."] [--square [deg]] [--devices C-1-01,...|none]`,
+    summary: "Change a pathway: its kind, size (--size none: a home run in no conduit), conduit material and pull boxes (bought on the Bill of Materials and priced in labor), --by others for the electrician's conduit (the cable measures along it; no conduit is bought or priced), closet end (--to none takes the closet label off), where the closet label prints (--label x,y puts the middle of its words there, in Viewport inches like the points; --label auto gives it back to Plot, which keeps it off Devices, Text and the plan's own words), J-hook spacing, feet past a cropped plan (--beyond), or --continues B01/2 for a run that leaves this Sheet and goes on along a home run on another (it joins that route at its first point, or @x,y; the feet from there to its closet count, and the closet label reads MDF (cont. on B01)), route or Devices. --square alone squares the route it has (see pathway add).",
     run: (ctx, args) =>
       withContinues(ctx, args, write(ctx, args, (doc) => {
         const { sheet, pathway } = findPathwayRef(doc, arg(args, 1, "the pathway, like B01/1"));
         const patch = patchArgs(doc, args, sheet.id, pathway.points);
-        if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --kind, --size, --to, --label, --spacing, --beyond, --points, --square or --devices");
+        refuseConduitFlags(args, kindArg(args) ?? pathway.kind);
+        if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --kind, --size, --by, --material, --pull-boxes, --to, --label, --spacing, --beyond, --points, --square or --devices");
         const homeRun = (patch.kind ?? pathway.kind) === "homeRun";
         return [{ type: "editPathway", sheetId: sheet.id, pathwayId: pathway.id, patch }, ...(homeRun && patch.deviceIds ? offOtherHomeRuns(sheet, pathway.id, patch.deviceIds) : [])];
       })),

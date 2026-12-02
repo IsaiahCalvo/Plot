@@ -922,7 +922,13 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   // AMAG's M2150-AC24/4 input board is no Verkada AC24.
   const verkada = atDoor.length > 0 || newBoards.some(({ item }) => /\bAC\d\d\b/i.test(item.partNumber) && !AMAG_BOARD.test(item.partNumber)) || (newBoards.length === 0 && /verkada/i.test(doorWords));
   const mercury = newBoards.some(({ item }) => isHead(item.partNumber));
-  const brand = verkada ? "verkada" : mercury ? "mercury" : null;
+  // New doors on the owner's existing Mercury panels (an LP1502, Lenel's LNL boards, Avigilon ACM on Mercury) still need
+  // their set-up and project management: the calculator prices them per door on the same rows, as it does a Verkada add-on
+  // (Beaufort, adding to Verkada, is EXISTING on C23 and keeps B45 and B46). Washington Irving (blind test set 8 job 02,
+  // gap 9): 19 doors on two existing LP1502s priced no set-up and no project management.
+  const ownersMercury = !verkada && !mercury && (doors + monitors > 0) && panelJob(doc as unknown as PanelHost).existing.some((one) => one.doors.length > 0 && (MERCURY_HEAD.test(deviceField(one.panel.device, "model")) || MERCURY_SUB.test(deviceField(one.panel.device, "model")) || /\b(mercury|lenel|avigilon)\b/i.test(deviceField(one.panel.device, "model")) || one.added.some((board) => MERCURY_SUB.test(board.model))));
+  const brand = verkada ? "verkada" : mercury || ownersMercury ? "mercury" : null;
+  if (ownersMercury) t.notes.push("The new doors land on the owner's existing Mercury panels, so their set-up and project management take the Mercury rows.");
   // The Mercury rows' words name the boards the job buys: Lenel, AMAG, or Mercury itself (kept as it reads on a Mercury job).
   const families = new Set(newBoards.filter(({ item }) => isHead(item.partNumber) || isSub(item.partNumber)).map(({ item }) => (AMAG_BOARD.test(item.partNumber) ? "AMAG" : LENEL_BOARD.test(item.partNumber) ? "Lenel" : ISTAR_BOARD(item.partNumber) ? ISTAR_FAMILY : "Mercury")));
   if (brand === "mercury" && families.size > 0 && !(families.size === 1 && families.has("Mercury"))) t.family = [...families].sort().join(" or ");
@@ -1645,8 +1651,10 @@ function conduitRate(size: string): string | null {
 function conduitLabor(ctx: Ctx): void {
   const { doc, t } = ctx;
   if (doc.devices.some((device) => isHandhole(doc.stencil, device))) return;
-  const work = siteWork(doc, doc.sections.flatMap((section) => section.sheets));
+  // Conduit another trade puts in (pathway --by others) is none of the job's work (blind test set 8 job 03).
+  const work = siteWork(doc, doc.sections.flatMap((section) => section.sheets), { ownOnly: true });
   for (const row of work.conduit) {
+    if (row.pullBoxes) t.add("cabling.pullbox", row.pullBoxes);
     if (row.feet === null || row.feet <= 0) continue;
     const rate = conduitRate(row.size);
     if (rate) t.add(rate, row.feet);

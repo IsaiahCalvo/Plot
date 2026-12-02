@@ -1,7 +1,7 @@
 import { findBlock, type Device, type Stencil } from "./device.ts";
 import { isWork } from "./device-status.ts";
 import type { Point } from "./geom.ts";
-import { nearestOnPolyline, planScaleOf, type Pathway } from "./pathways.ts";
+import { DEFAULT_CONDUIT_SIZE, nearestOnPolyline, planScaleOf, type Pathway, type PathwayMaterial } from "./pathways.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
 import { conduitNeeds, existingConduitFill, isSiteConduit, sameTradeSize, tradeSizeInches } from "./conduit-size.ts";
 import { closetsOf } from "./links/types.ts";
@@ -25,6 +25,18 @@ export type SiteConduit = {
   readonly feet: number | null;
   /** The pathways, B01/3, so a reader can find each one. */
   readonly pathways: readonly string[];
+  /** RGS, EMT or PVC when the routes name it (pathways.ts PATHWAY_MATERIALS). */
+  readonly material?: PathwayMaterial;
+  /** Pull boxes the routes name, and the routes that name them. */
+  readonly pullBoxes?: number;
+  readonly pullBoxAt?: readonly string[];
+  /** Feet of it that are the drops from each Device to a home run in that material (siteWork), counted in `feet`. */
+  readonly dropFeet?: number;
+};
+
+export type SiteWorkOptions = {
+  /** Leave out conduit another trade puts in (Pathway.byOthers): the job's own work, for labor and the Bill of Materials. */
+  readonly ownOnly?: boolean;
 };
 
 export type SiteWork = {
@@ -90,13 +102,13 @@ function newLengthIn(points: readonly Point[], earlier: readonly (readonly Point
 const sizeOf = (pathway: Pathway): string => pathway.size?.trim() || "No size";
 
 /** The job's hand-holes and conduit, from the placed Devices and the drawn pathways of the given Sheets. */
-export function siteWork(host: Host, sheets: readonly Sheet[]): SiteWork {
+export function siteWork(host: Host, sheets: readonly Sheet[], options: SiteWorkOptions = {}): SiteWork {
   const onSheets = new Set(sheets.map((sheet) => sheet.id));
   const handholes = host.devices
     .filter((device) => device.placement.kind === "placed" && onSheets.has(device.placement.sheetId) && isWork(device) && isHandhole(host.stencil, device))
     .map((device) => device.name)
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  const bySize = new Map<string, { runs: number; feet: number; measured: boolean; pathways: string[] }>();
+  const bySize = new Map<string, { size: string; material?: PathwayMaterial; runs: number; feet: number; drops: number; boxes: number; boxAt?: string[]; measured: boolean; pathways: string[] }>();
   const unmeasured: string[] = [];
   for (const sheet of sheets) {
     const scale = planScaleOf(sheet);
@@ -106,21 +118,42 @@ export function siteWork(host: Host, sheets: readonly Sheet[]): SiteWork {
       // A home run drawn with a trade size runs in conduit too: Hillsdale drew each pole's with --size 2" and had to draw
       // a second, branch conduit beside it before the GC count saw its feet (blind test 2 round 5, job 06 gap 4).
       if (!isSiteConduit(pathway) || pathway.points.length < 2) return;
+      if (options.ownOnly && pathway.byOthers) return;
       const ref = `${drawingNumber(sheet.id)}/${index + 1}`;
       const size = sizeOf(pathway);
-      const entry = bySize.get(size) ?? { runs: 0, feet: 0, measured: false, pathways: [] };
+      const key = `${size}\u0000${pathway.material ?? ""}`;
+      const entry = bySize.get(key) ?? { size, ...(pathway.material ? { material: pathway.material } : {}), runs: 0, feet: 0, drops: 0, boxes: 0, measured: false, pathways: [] };
       entry.runs += 1;
+      entry.boxes += pathway.pullBoxes ?? 0;
+      if (pathway.pullBoxes) entry.boxAt = [...(entry.boxAt ?? []), ref];
       entry.pathways.push(ref);
       if (scale && scale > 0) {
         entry.feet += newLengthIn(pathway.points, earlier) / scale / 12;
         entry.measured = true;
       } else unmeasured.push(ref);
       earlier.push(pathway.points);
-      bySize.set(size, entry);
+      bySize.set(key, entry);
+      // A home run that names its material runs in it all the way: each Device's drop to the run is 3/4" of the same
+      // conduit (NYC DEP Waterfowl, blind test set 8 job 04, SC1-101 note 10: "3/4" to each device", 1" trunks). Conduit
+      // labor counted only the drawn trunks, 192 ft, before.
+      if (pathway.kind === "homeRun" && pathway.material && scale && scale > 0) {
+        const dropKey = `${DEFAULT_CONDUIT_SIZE}\u0000${pathway.material}`;
+        const drop = bySize.get(dropKey) ?? { size: DEFAULT_CONDUIT_SIZE, material: pathway.material, runs: 0, feet: 0, drops: 0, boxes: 0, measured: true, pathways: [] };
+        for (const id of pathway.deviceIds) {
+          const device = host.devices.find((one) => one.id === id);
+          const at = device?.placement;
+          if (!device || at?.kind !== "placed" || at.sheetId !== sheet.id || !isWork(device)) continue;
+          const feet = nearestOnPolyline(pathway.points, { xIn: at.xIn, yIn: at.yIn }).distance / scale / 12;
+          drop.feet += feet;
+          drop.drops += feet;
+          drop.runs += 1;
+        }
+        if (drop.drops > 0 || bySize.has(dropKey)) bySize.set(dropKey, drop);
+      }
     });
   }
   const conduit = [...bySize.entries()]
-    .map(([size, entry]) => ({ size, runs: entry.runs, feet: entry.measured ? Math.ceil(entry.feet - 1e-6) : null, pathways: entry.pathways }))
+    .map(([, entry]) => ({ size: entry.size, runs: entry.runs, feet: entry.measured ? Math.ceil(entry.feet - 1e-6) : null, pathways: entry.pathways, ...(entry.material ? { material: entry.material } : {}), ...(entry.boxes ? { pullBoxes: entry.boxes, pullBoxAt: entry.boxAt ?? [] } : {}), ...(entry.drops > 0 ? { dropFeet: Math.ceil(entry.drops - 1e-6) } : {}) }))
     .sort((a, b) => tradeInches(b.size) - tradeInches(a.size) || a.size.localeCompare(b.size));
   const resize = sheets.flatMap((sheet) => {
     const index = new Map((sheet.pathways ?? []).map((pathway, at) => [pathway.id, { pathway, at }]));
