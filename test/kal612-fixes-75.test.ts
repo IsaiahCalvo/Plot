@@ -101,8 +101,9 @@ describe("item 5: a reader's mount, and a door's side from its own words", () =>
 
   it("names --wallType Mullion when nothing says how a reader mounts", async () => {
     const added = await ok("device", "add", "Doors", "--block", "CR", "--sheet", "B01", "--at", "2,2", "--location", "Office Door", "--typical", "library:A6");
-    expect(added.readerMount).toBe(readerMountHint(["CR-1-01"]));
-    expect(added.readerMount).toContain("plot device set <job> CR-1-01 --wallType Mullion");
+    // The ready line names the job, not a literal <job> that does not paste (blind test set 9 round 4, owner OK 2026-12-02).
+    expect(added.readerMount).toBe(readerMountHint(["CR-1-01"], "Doors"));
+    expect(added.readerMount).toContain('plot device set "Doors" CR-1-01 --wallType Mullion');
     const checked = await ok("job", "check", "Doors");
     expect(checked.checks.readerMount.hint).toMatch(/^CR-1-01: Plot buys a backplate \(ACC-AD-BP\) for the reader/);
   });
