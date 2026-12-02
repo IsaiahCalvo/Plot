@@ -1176,7 +1176,16 @@ function editTitleBlockOn(input: {
   const wide = isSetWideField(field) && !(isSiteField(field) && current.ownSite) ? field : null;
   const was = wide ? current.titleBlock[wide] : "";
   const building = current.building ?? "";
+  // A building with its own site is one site: its other own-site Sheets that read the same follow this one, as
+  // `sheet own-site` carries the whole building (blind test set 9 job 04 round 2: the site typed on B04 left B05).
+  const key = (text: string | undefined): string => (text ?? "").trim().toLowerCase();
+  const ownField = isSiteField(field) && current.ownSite && key(building) ? field : null;
   const follow = (sheet: Sheet): Sheet => {
+    if (ownField && sheet.ownSite && key(sheet.building) === key(building)) {
+      const own = sheet.titleBlock[ownField];
+      if (own !== current.titleBlock[ownField] && own.trim() !== "") return sheet;
+      return { ...sheet, titleBlock: { ...sheet.titleBlock, [ownField]: titleBlock[ownField] }, ...ownSiteBuilding(sheet, true, ownField, titleBlock[ownField]) };
+    }
     if (!wide || (isSiteField(wide) && sheet.ownSite)) return sheet;
     const own = sheet.titleBlock[wide];
     // Only the site and address belong to a building; Systems and the company lines read the same across a

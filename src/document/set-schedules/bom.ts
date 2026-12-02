@@ -1463,7 +1463,11 @@ function addPieces(entry: CableCount, feet: number, count = 1): void {
   entry.pieces = [...(entry.pieces ?? []), ...Array.from({ length: count }, () => feet)];
 }
 
-function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
+/**
+ * `alternate`: an add alternate's own runs only (blind test set 9 job 04 round 2: Add Alternate 1 Cable listed the whole
+ * fiber backbone again). The backbones, pre-amp drops and elevator drops serve the job and stay in the base bid.
+ */
+function cableGroup(host: SetScheduleHost, devices: readonly Device[], alternate = false): SetGroup {
   const ids = new Set(devices.map((device) => device.id));
   const codes = new Map<string, CableCount>();
   const byId = new Map(devices.map((device) => [device.id, device]));
@@ -1537,7 +1541,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
   const backbone = new Map<string, number>();
   const plan = closetPlanOf(host as unknown as ClosetSource);
   // A controller's RS-485 to its subpanels in another closet is bought with the access control (Mountain Lakes HS gap 2).
-  for (const line of [...plan.backbones, ...rs485Links(host as never, plan)]) {
+  for (const line of alternate ? [] : [...plan.backbones, ...rs485Links(host as never, plan)]) {
     // The owner's backbone already in place: nothing to buy (S21-6).
     if (line.existing) continue;
     for (const item of line.cables) {
@@ -1560,7 +1564,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     }
   }
   // The CAT 6 to each NQ-P0100 pre-amp `paging music` buys (cable.ts preampCableRuns), as the Cable Schedule lists it.
-  for (const { run, like } of preampCableRuns(host)) {
+  for (const { run, like } of alternate ? [] : preampCableRuns(host)) {
     if (isUnboughtCable(cableTypeOf(host, run.code))) continue;
     const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
     entry.runs += 1;
@@ -1572,7 +1576,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     codes.set(run.code, entry);
   }
   // Each AMAG elevator controller's network cable, as the Cable Schedule lists it (elevator-runs.ts).
-  for (const run of elevatorDataRuns(host)) {
+  for (const run of alternate ? [] : elevatorDataRuns(host)) {
     // A drop whose Cable Type is by others or existing stays on the Cable Schedule, unbought (tester report #648).
     if (isUnboughtCable(cableTypeOf(host, run.code))) continue;
     const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
@@ -1588,7 +1592,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
   const laneRuns = new Map<string, CableRun[]>();
   for (const run of cableRunsOf(host)) laneRuns.set(run.deviceId, [...(laneRuns.get(run.deviceId) ?? []), run]);
   for (const buy of turnstileBank(host, (device) => laneRuns.get(device.id) ?? []).buys) {
-    if (isUnboughtCable(turnstileCableType(host, buy.code))) continue;
+    if (isUnboughtCable(turnstileCableType(host, buy.code)) || (alternate && !ids.has(buy.laneId))) continue;
     const entry = codes.get(buy.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
     entry.runs += 1;
     entry.ids.add(buy.laneId);
@@ -2210,7 +2214,7 @@ function alternateGroups(host: SetScheduleHost, devices: readonly Device[], ridi
       { ...deviceGroup(host, bought.filter((device) => !riding.has(device.id))), heading: `${words} Blocks` },
       { ...partGroup(host, mine), heading: `${words} Parts` },
       { ...licenseGroup(host, bought), heading: `${words} Licenses` },
-      { ...cableGroup(host, mine), heading: `${words} Cable` },
+      { ...cableGroup(host, mine, true), heading: `${words} Cable` },
     ];
   });
 }

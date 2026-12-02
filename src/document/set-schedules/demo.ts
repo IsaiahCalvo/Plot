@@ -116,22 +116,30 @@ function closetGearRows(host: SetScheduleHost): { deviceIds: string[]; cells: st
   const items = demoItemsOf(host as SetScheduleHost & { readonly demoItems?: readonly DemoItem[] });
   if (items.length === 0) return [];
   const closets = host.closets ?? [];
+  const sheets = host.sections.flatMap((section) => section.sheets);
   return items.flatMap((item) => {
-    const closet = closets.find((one) => one.id === item.closetId);
-    if (!closet) return [];
+    const closet = item.closetId ? closets.find((one) => one.id === item.closetId) : undefined;
+    const sheet = item.sheetId ? sheets.find((one) => one.id === item.sheetId) : undefined;
+    const room = item.room?.trim() ?? "";
+    // A row in a room that is no closet (an office's old rack) takes its spot from the room and its Sheet (job 02, E102).
+    if (!closet && !room) return [];
     const words = [item.description.trim(), item.model.trim()].filter(Boolean).join(", ");
+    const building = closet?.building?.trim() || sheet?.building?.trim() || "";
+    const floor = closet ? closet.buildingFloor : sheet?.buildingFloor;
+    const them = item.qty > 1;
+    const page = closet?.spot && !sheet ? drawingNumber(closet.spot.sheetId) : sheet ? drawingNumber(sheet.id) : "--";
     return [{
       deviceIds: [],
       locked: COLUMNS.map((column) => column.key),
-      ...(closet.building?.trim() ? { building: closet.building.trim() } : {}),
+      ...(building ? { building } : {}),
       cells: [
-        item.qty > 1 ? `(${item.qty})` : "--",
-        floorLabel(closet.buildingFloor),
-        closetLabelIn(riserCloset(closet), closets),
-        "Closet Gear",
+        them ? `(${item.qty})` : "--",
+        floor === undefined ? "--" : floorLabel(floor),
+        room || closetLabelIn(riserCloset(closet!), closets),
+        room && !closet ? "Head-End Gear" : "Closet Gear",
         words,
-        `Disconnect and remove ${item.qty > 1 ? "them" : "it"} from the closet, with ${item.qty > 1 ? "their" : "its"} power and patch cords. Turn ${item.qty > 1 ? "them" : "it"} over to the owner.`,
-        closet.spot ? drawingNumber(closet.spot.sheetId) : "--",
+        `Disconnect and remove ${them ? "them" : "it"} from ${room ? room : "the closet"}, with ${them ? "their" : "its"} power and patch cords. Turn ${them ? "them" : "it"} over to the owner.`,
+        page,
       ],
     }];
   });

@@ -33,9 +33,20 @@ export function laborRows(estimate: LaborEstimate): { rows: string[][]; bold: nu
     }
   }
   bold.push(rows.length);
-  rows.push(["", "Job total", "", "", "", num(estimate.hours), "", "", num(estimate.dollars), "", ""]);
+  const alternates = estimate.alternates ?? [];
+  rows.push(["", alternates.length ? "Base bid total" : "Job total", "", "", "", num(estimate.hours), "", "", num(estimate.dollars), "", ""]);
   rows.push(["", "Man-days, 8 hours each", "", "", "", num(estimate.manDays), "", "", "", "", ""]);
   rows.push(["", "Crew-days, a crew of two", "", "", "", num(estimate.crewDays), "", "", "", "", ""]);
+  // Each add alternate after the base bid, as the Bill of Materials lists it (labor/alternates.ts).
+  for (const alternate of alternates) {
+    bold.push(rows.length);
+    rows.push([alternate.name, "", "", "", "", "", "", "", "", "", ""]);
+    for (const line of alternate.lines) {
+      rows.push([line.system, line.task, num(line.qty), line.per, num(line.hoursEach), num(line.hours), num(line.dollarsPerHour), num(line.dollarsEach), num(line.dollars), line.devices.join(", "), line.source]);
+    }
+    bold.push(rows.length);
+    rows.push(["", `${alternate.name} total`, "", "", "", num(alternate.hours), "", "", num(alternate.dollars), "", ""]);
+  }
   for (const note of estimate.notes) rows.push(["", note, "", "", "", "", "", "", "", "", ""]);
   return { rows, bold };
 }

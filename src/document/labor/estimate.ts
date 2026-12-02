@@ -1,4 +1,5 @@
 import type { PlotDocument } from "../model.ts";
+import { withAlternateLabor, type AlternateLabor } from "./alternates.ts";
 import { namesOtherHead, nyquistAddOn } from "../systems/paging-addon.ts";
 import { amplifierClosets } from "../systems/paging-owner-gear.ts";
 import { deviceField, findBlock, lockPowerValue, poeMasterStation, type Device } from "../device.ts";
@@ -95,6 +96,8 @@ export type LaborEstimate = {
   readonly noRate: readonly NoRateItem[];
   readonly byDevice: readonly DeviceHours[];
   readonly notes: readonly string[];
+  /** Each add alternate's own lines and totals; the fields above are then the base bid (labor/alternates.ts). */
+  readonly alternates?: readonly AlternateLabor[];
 };
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
@@ -1742,7 +1745,9 @@ export function jobCalculators(doc: PlotDocument): LaborCalculatorId[] {
  * (the job's own when none are given).
  */
 export function laborEstimate(doc: PlotDocument, table: LaborTable = laborTable().table, calculators: readonly LaborCalculatorId[] = jobCalculators(doc)): LaborEstimate {
-  return count(doc, table, new Set(calculators)).result();
+  const on = new Set(calculators);
+  // Add alternates are priced on their own lines, after the base bid (labor/alternates.ts).
+  return withAlternateLabor(doc, (one) => count(one, table, on).result(), tagNamer);
 }
 
 function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalculatorId> | null): Tally {

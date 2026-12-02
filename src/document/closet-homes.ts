@@ -495,23 +495,61 @@ function farEnds(host: FarHost): Map<string, Device> {
     const own = device.homeClosetId ? plan.closets.find((closet) => closet.id === device.homeClosetId) : undefined;
     return own ?? placedFloorHome(host, plan, device)?.closet ?? null;
   };
+  const pinnedTo = (device: Device): Closet | undefined => (device.homeClosetId && device.homeClosetId !== NO_HOME_CLOSET ? plan.closets.find((closet) => closet.id === device.homeClosetId) : undefined);
   for (const radio of radios) {
-    if (radio.homeClosetId) continue;
+    // Sent to a closet by hand: a near end. Sent to no closet (`--closet none`): a far end only by its pinned mate below.
+    if (radio.homeClosetId && radio.homeClosetId !== NO_HOME_CLOSET) continue;
+    const noHome = radio.homeClosetId === NO_HOME_CLOSET;
     const at = center(radio)!;
     const aimed = radios.find((other) => other.id !== radio.id && other.id === radio.range?.linkTo);
     const aimedHere = radios.find((other) => other.id !== radio.id && other.range?.linkTo === radio.id);
     const near = radios.filter((other) => other.id !== radio.id && center(other)!.sheetId === at.sheetId).sort((p, q) => Math.hypot(center(p)!.x - at.x, center(p)!.y - at.y) - Math.hypot(center(q)!.x - at.x, center(q)!.y - at.y))[0];
     const mate = aimed ?? aimedHere ?? near;
     if (!mate) continue;
-    const closet = homeOf(radio);
-    if (!closet || homeOf(mate)?.id !== closet.id) continue;
     const there = center(mate)!;
     const sheet = host.sections.flatMap((section) => section.sheets).find((one) => one.id === at.sheetId);
-    const spot = sheet && there.sheetId === at.sheetId ? closetPointOnSheet(host.closets?.find((raw) => raw.id === closet.id), sheet) : null;
-    const far = spot
-      ? Math.hypot(at.x - spot.xIn, at.y - spot.yIn) > Math.hypot(there.x - spot.xIn, there.y - spot.yIn) + 0.01
-      : sameBuilding(closet.building, deviceBuilding(host, mate)) && !sameBuilding(closet.building, deviceBuilding(host, radio));
+    const spotOf = (closet: Closet) => (sheet && there.sheetId === at.sheetId ? closetPointOnSheet(host.closets?.find((raw) => raw.id === closet.id), sheet) : null);
+    const farther = (spot: { xIn: number; yIn: number }) => Math.hypot(at.x - spot.xIn, at.y - spot.yIn) > Math.hypot(there.x - spot.xIn, there.y - spot.yIn) + 0.01;
+    if (pinnedLinkFar(host, radio, mate, aimed === mate || aimedHere === mate, noHome, pinnedTo(mate), homeOf, spotOf, farther)) {
+      ends.set(radio.id, mate);
+      continue;
+    }
+    if (noHome) continue;
+    const closet = homeOf(radio);
+    if (!closet || homeOf(mate)?.id !== closet.id) continue;
+    const spot = spotOf(closet);
+    const far = spot ? farther(spot) : sameBuilding(closet.building, deviceBuilding(host, mate)) && !sameBuilding(closet.building, deviceBuilding(host, radio));
     if (far) ends.set(radio.id, mate);
   }
   return ends;
+}
+
+/**
+ * A link whose near radio he sent to a closet by hand (blind test set 9 job 04: PTP-1-01 to FM TR3 from the zone plan
+ * FM-E001, aimed at the gate radio PTP-1-03 some 300 ft out; the real design FM-E102 puts the gate cameras on new
+ * bridges). The pin says which end is near, so the radio aimed with it is the far end, powered at its own spot, when
+ * it is sent to no closet or would home in the same building. Not when the pinned closet is a pole or outdoor box
+ * (that end has its own switch, as Paramus and Englewood), nor when the closet's spot on the plan sits nearer to it.
+ */
+function pinnedLinkFar(
+  host: FarHost,
+  radio: Device,
+  mate: Device,
+  linked: boolean,
+  noHome: boolean,
+  closet: Closet | undefined,
+  homeOf: (device: Device) => Closet | null,
+  spotOf: (closet: Closet) => { xIn: number; yIn: number } | null,
+  farther: (spot: { xIn: number; yIn: number }) => boolean,
+): boolean {
+  if (!linked || !closet || closet.pole) return false;
+  if (mate.homeClosetId === NO_HOME_CLOSET) return false;
+  const raw = host.closets?.find((one) => one.id === closet.id);
+  if (raw?.kind === "pole" || raw?.kind === "outdoor") return false;
+  if (!noHome) {
+    const own = homeOf(radio);
+    if (own && !sameBuilding(own.building, closet.building)) return false;
+  }
+  const spot = spotOf(closet);
+  return spot ? farther(spot) : true;
 }

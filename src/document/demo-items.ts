@@ -8,8 +8,15 @@
 
 export type DemoItem = {
   readonly id: string;
-  /** The closet it comes out of. */
+  /** The closet it comes out of; "" when it stands in a room that is no closet (`room`). */
   readonly closetId: string;
+  /**
+   * The room it stands in when that is not a closet: Baxter ES's old intercom program rack in Main Office 101 (RSA,
+   * blind test set 9 job 02, E102). With a closet too, the closet gives its floor and building and this its spot.
+   */
+  readonly room?: string;
+  /** The plan Sheet it is on, for its Page, floor and building when no closet gives them. */
+  readonly sheetId?: string;
   /** What it is: "Analog video recorder". */
   readonly description: string;
   /** The old unit's model, when known. */
@@ -51,7 +58,9 @@ export function applyDemoItemAction(items: readonly DemoItem[], action: DemoItem
     if (!Number.isInteger(item.qty) || item.qty < 1) throw new DemoItemError("Qty takes a whole number of 1 or more.");
     const id = nextId(used);
     used.add(id);
-    return { id, closetId: item.closetId, description: item.description.trim(), model: item.model.trim(), qty: item.qty };
+    const room = item.room?.trim() ?? "";
+    if (!item.closetId && !room) throw new DemoItemError("Say where it comes off: a closet, or a room with --room.");
+    return { id, closetId: item.closetId, description: item.description.trim(), model: item.model.trim(), qty: item.qty, ...(room ? { room } : {}), ...(item.sheetId ? { sheetId: item.sheetId } : {}) };
   });
   return added.length ? [...items, ...added] : items;
 }
@@ -65,10 +74,10 @@ export function parseDemoItems(value: unknown): readonly DemoItem[] | undefined 
     const record = raw as Record<string, unknown>;
     const text = (key: string): string => (typeof record[key] === "string" ? (record[key] as string) : "");
     const id = text("id");
-    if (!id || seen.has(id) || !text("closetId") || !text("description").trim()) continue;
+    if (!id || seen.has(id) || !(text("closetId") || text("room").trim()) || !text("description").trim()) continue;
     seen.add(id);
     const qty = typeof record.qty === "number" && Number.isInteger(record.qty) && record.qty >= 1 ? record.qty : 1;
-    out.push({ id, closetId: text("closetId"), description: text("description"), model: text("model"), qty });
+    out.push({ id, closetId: text("closetId"), description: text("description"), model: text("model"), qty, ...(text("room").trim() ? { room: text("room").trim() } : {}), ...(text("sheetId") ? { sheetId: text("sheetId") } : {}) });
   }
   return out.length ? out : undefined;
 }
