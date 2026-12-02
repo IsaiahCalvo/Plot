@@ -133,3 +133,26 @@ describe("items 4 and 5: an add alternate on the Cable Schedule and the BOM (job
     expect(headings.indexOf("Add Alternate 1 Other Items")).toBe(headings.length - 1);
   });
 });
+
+describe("item 6: one note on many Sheets in one step (job 04 gap 4)", () => {
+  const cli = useJob(async (c) => {
+    await c.ok("sheet", "add", JOB, "--section", "B", "--name", "Third Floor", "--floor", "3");
+  });
+  const has = async (sheet: string, words: string) => ((await cli.ok("sheet", "notes", JOB, sheet, "--list")).notes as { text: string }[]).filter((n) => n.text === words).length;
+
+  it("adds the note to the Sheets listed, then to every floor plan with all, never twice", async () => {
+    const words = "Keep the boxes and raceway where a new camera goes at the old spot.";
+    expect((await cli.ok("sheet", "notes", JOB, "B01,B03", "--add", words)).added).toEqual(["B01", "B03"]);
+    expect(await has("B02", words)).toBe(0);
+    const all = await cli.ok("sheet", "notes", JOB, "all", "--add", words);
+    expect(all.added).toEqual(["B02"]);
+    expect(all.already).toEqual(["B01", "B03"]);
+    for (const sheet of ["B01", "B02", "B03"]) expect(await has(sheet, words)).toBe(1);
+    const again = await cli.ok("sheet", "notes", JOB, "all", "--add", words);
+    expect(again.changed).toBe(false);
+  });
+
+  it("takes only --add or --from-library with many Sheets", async () => {
+    expect((await cli.fails("sheet", "notes", JOB, "all", "--delete", "1")).error).toContain("takes only --add or --from-library");
+  });
+});

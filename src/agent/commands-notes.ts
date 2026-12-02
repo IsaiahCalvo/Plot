@@ -1,6 +1,6 @@
 import { headlessNotesSpot } from "./notes-settle-cli.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
-import { drawingNumber, type Sheet } from "../document/sheet.ts";
+import { drawingNumber, holdsDevices, type Sheet } from "../document/sheet.ts";
 import { arg, ArgsError, bool, flag, num, parsePairArg, type Args } from "./args.ts";
 import { findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -15,7 +15,7 @@ import { liveAskWords, liveMadeWords, makeLivePlan, type LiveFind } from "../doc
  */
 
 const r = (n: number): number => Math.round(n * 1000) / 1000;
-const USAGE = 'plot sheet notes <job> --make-live [--dry-run] | plot sheet notes <job> <sheet> [--list | --add "words" | --from-library "Field verify" | --edit 3 [--text "words"] [--number 2] | --delete 3 | --marker 3 --at x,y | --move x,y]';
+const USAGE = 'plot sheet notes <job> --make-live [--dry-run] | plot sheet notes <job> all|B01,B02 --add "words" | --from-library "Field verify" | plot sheet notes <job> <sheet> [--list | --add "words" | --from-library "Field verify" | --edit 3 [--text "words"] [--number 2] | --delete 3 | --marker 3 --at x,y | --move x,y]';
 
 function noteByNumber(sheet: Sheet, n: number | undefined, what: string) {
   if (n === undefined) throw new ArgsError(`Give ${what} the note's number, like 3`);
@@ -80,7 +80,7 @@ export const NOTES_COMMANDS: Command[] = [
     name: "sheet notes",
     usage: USAGE,
     summary:
-      "A plan Sheet's numbered Notes. With no flag, puts the general notes on a Sheet that has none (a new plan Sheet already has them). --list reads them (with what a live reference like {sheet:riser} prints now); --add, --edit and --delete change one by its number; --from-library adds a note from the EDC notes library by name; --marker drops that note's numbered marker on the plan; --move 20.5,1.2 puts the Notes block's top left there, in the Sheet's inches (--list gives the frame's x, y, w and h). Words may hold {sheet:riser}, {sheet:legend}, {sheet:typical:A1}, {sheet:wall:MDF}, {sheet:schedule:cable} (a schedule's first page) or {sheets:L}: they print the page's number as it is when the set prints. --make-live (no Sheet) turns typed page numbers in every note into those references when Plot is sure which page they mean (\"See C01\" where C01 is the riser), and lists the unsure ones with their choices; --dry-run shows it without saving.",
+      "A plan Sheet's numbered Notes. With no flag, puts the general notes on a Sheet that has none (a new plan Sheet already has them). --list reads them (with what a live reference like {sheet:riser} prints now); --add, --edit and --delete change one by its number; --from-library adds a note from the EDC notes library by name; --marker drops that note's numbered marker on the plan; --move 20.5,1.2 puts the Notes block's top left there, in the Sheet's inches (--list gives the frame's x, y, w and h). all (every floor plan Sheet) or a list like B01,B02,B04 in place of the Sheet adds one note to each in one step, with --add or --from-library; a Sheet whose Notes already hold those words is left as it is. Words may hold {sheet:riser}, {sheet:legend}, {sheet:typical:A1}, {sheet:wall:MDF}, {sheet:schedule:cable} (a schedule's first page) or {sheets:L}: they print the page's number as it is when the set prints. --make-live (no Sheet) turns typed page numbers in every note into those references when Plot is sure which page they mean (\"See C01\" where C01 is the riser), and lists the unsure ones with their choices; --dry-run shows it without saving.",
     run: async (ctx, args) => {
       if (bool(args, "make-live")) return makeLive(ctx, args);
       if (bool(args, "list")) {
@@ -94,6 +94,7 @@ export const NOTES_COMMANDS: Command[] = [
         if (!spot || !listed.frame) return listed;
         return { ...listed, frame: { x: r(spot.xIn), y: r(spot.yIn), w: r(spot.widthIn ?? listed.frame.w), h: r(spot.heightIn ?? listed.frame.h) }, placedBy: "Plot, where it finds room when the Sheet prints; --move sets it yourself" };
       }
+      if (isManySheets(args)) return addToMany(ctx, args);
       // Words he adds or edits that hold a reference to nothing print plain words: say so, with what it prints.
       let said: { prints: string; warnings: string[] } | null = null;
       // The numbers are the printed list's, general notes first: the reply gives the words it took the place of, so
@@ -115,12 +116,7 @@ export const NOTES_COMMANDS: Command[] = [
         const del = flag(args, "delete");
         const marker = flag(args, "marker");
         check(doc, add ?? flag(args, "text") ?? (edit !== undefined ? args.positional[2] : undefined));
-        if (add !== undefined) {
-          if (!sheet.notes) return [{ type: "addNotes", sheetId: sheet.id }, { type: "addNoteItem", sheetId: sheet.id, text: add }];
-          // A frame with one empty note takes the words in that note, not a second one.
-          const lone = sheet.notes.notes.length === 1 && !sheet.notes.notes[0]!.text.trim() ? sheet.notes.notes[0]! : null;
-          return [lone ? { type: "editNote", sheetId: sheet.id, noteId: lone.id, text: add } : { type: "addNoteItem", sheetId: sheet.id, text: add }];
-        }
+        if (add !== undefined) return addNoteActions(sheet, add);
         if (edit !== undefined) {
           const note = noteByNumber(sheet, num(args, "edit"), "--edit");
           // The words after the number are the note's new words too: `--edit 2 "words"` (hub, Hoboken).
@@ -160,3 +156,57 @@ export const NOTES_COMMANDS: Command[] = [
     },
   },
 ];
+
+/** The actions that add one note to a Sheet's Notes, making the Notes first when it has none. */
+function addNoteActions(sheet: Sheet, add: string): PlotAction[] {
+  if (!sheet.notes) return [{ type: "addNotes", sheetId: sheet.id }, { type: "addNoteItem", sheetId: sheet.id, text: add }];
+  // A frame with one empty note takes the words in that note, not a second one.
+  const lone = sheet.notes.notes.length === 1 && !sheet.notes.notes[0]!.text.trim() ? sheet.notes.notes[0]! : null;
+  return [lone ? { type: "editNote", sheetId: sheet.id, noteId: lone.id, text: add } : { type: "addNoteItem", sheetId: sheet.id, text: add }];
+}
+
+/** True when the Sheet named is `all` or a list (B01,B02): one note for many Sheets. */
+function isManySheets(args: Args): boolean {
+  const ref = (args.positional[1] ?? "").trim();
+  return /^all$/i.test(ref) || ref.includes(",");
+}
+
+/**
+ * One note on many plan Sheets in one step, as `gear set all` changes a box in every closet: Anchorage typed the same
+ * two notes on four Sheets, eight commands (blind test set 9 job 04 round 4 gap 4). `all` is every floor plan Sheet; a
+ * list names the ones you want. A Sheet whose Notes already hold the words is skipped, so a second run adds nothing.
+ */
+function addToMany(ctx: Parameters<Command["run"]>[0], args: Args) {
+  for (const key of ["edit", "delete", "marker", "move", "list", "text"]) {
+    if (flag(args, key) !== undefined) throw new ArgsError(`all or a list of Sheets takes only --add or --from-library. Use one Sheet for --${key}.`);
+  }
+  const fromLibrary = flag(args, "from-library");
+  const add = fromLibrary !== undefined ? libraryNoteText(ctx, fromLibrary) : flag(args, "add");
+  if (add === undefined || add === "true") throw new ArgsError('Give the note\'s words: --add "words"');
+  const ref = args.positional[1]!.trim();
+  const pick = (doc: PlotDocument): Sheet[] => /^all$/i.test(ref)
+    ? doc.sections.flatMap((section) => section.sheets).filter(holdsDevices)
+    : ref.split(",").map((one) => one.trim()).filter(Boolean).map((one) => findSheetRef(doc, one));
+  const holds = (sheet: Sheet): boolean => !!sheet.notes?.notes.some((note) => note.text.trim() === add.trim());
+  const named = read(ctx, args, (doc) => pick(doc));
+  if (named.length > 0 && named.every(holds)) return { changed: false, already: named.map((sheet) => drawingNumber(sheet.id)), note: "Every Sheet named already has that note. Nothing changed." };
+  const added: string[] = [];
+  const had: string[] = [];
+  let warnings: string[] = [];
+  const result = write(ctx, args, (doc) => {
+    const sheets = pick(doc);
+    if (sheets.length === 0) throw new ArgsError("This job has no floor plan Sheet to add a note to.");
+    if (hasNoteRefs(add)) warnings = resolveNoteText(doc, add).bad.map((token) => badRefWords(doc, token));
+    added.length = 0;
+    had.length = 0;
+    return sheets.flatMap((sheet) => {
+      if (holds(sheet)) {
+        had.push(drawingNumber(sheet.id));
+        return [];
+      }
+      added.push(drawingNumber(sheet.id));
+      return addNoteActions(sheet, add);
+    });
+  }, "Add note");
+  return { ...result, added, ...(had.length ? { already: had } : {}), ...(warnings.length ? { warnings } : {}) };
+}
