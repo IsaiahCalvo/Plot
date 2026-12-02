@@ -8,7 +8,7 @@ import { parseHeightIn } from "../systems/clock-heights.ts";
 import type { Point } from "../geom.ts";
 import { closetSpotOn, closetSpotsOf, closetsOf, closetTagPoint, equipmentOf, type Closet } from "../links/types.ts";
 import { beyondFtOf, nearestOnPolyline, planScaleOf, polylineLengthIn, roundCableFeet, roundingOf, routeLengthIn, SLACK_FT, type Pathway } from "../pathways.ts";
-import { viewportBoxInches, type Sheet } from "../sheet.ts";
+import { drawingNumber, viewportBoxInches, type Sheet } from "../sheet.ts";
 import { normalizeAxisDeg, sheetAxisDeg } from "../trace.ts";
 import { sameUnderlaySource, underlayToViewport, viewportToUnderlay } from "../scale.ts";
 import type { SetScheduleHost } from "./table.ts";
@@ -700,4 +700,60 @@ export function deviceHomeFeet(host: Host, device: Device, home: Device): RouteF
   const b = parseHeightIn(deviceField(home, "mountHeight"));
   const rise = a !== null && b !== null ? Math.abs(a - b) / 12 : 0;
   return { feet: estimateFeet(across + rise), pathway: `Estimate: to ${home.name}`, estimated: true };
+}
+
+/**
+ * The plans to pin with `sheet line-up` so Plot can measure a home run's leg on its closet's floor (KAL-612 fixes 136,
+ * blind test 8 job 02: Washington Irving's sub-basement Area B runs to IDF 1 on the ground floor's Area A plan, and the
+ * area plans, cut from pages of two layouts, never stack). `closetPlan` shows the closet; `via` is the closet floor's
+ * plan of the run's own wing or area, when that is another Sheet: pin the run's plan to it, and it to the closet's plan,
+ * and the pins chain. Null when the leg already measures, or no plan on that floor shows the closet.
+ */
+export function closetFloorLineUp(host: Host, sheet: Sheet, route: Pathway): { readonly closetPlan: Sheet; readonly via?: Sheet } | null {
+  const parts = homeRunParts(host, sheet, route);
+  if (!parts || parts.closetFloorFt !== null) return null;
+  const end = closetOfLabel(host, route.toLabel, sheet);
+  if (!end) return null;
+  const sheets = host.sections.flatMap((section) => section.sheets).filter((other) => other.id !== sheet.id && other.buildingFloor === end.buildingFloor);
+  const closetPlan = sheets.find((other) => closetPointOn(host, end, other));
+  if (!closetPlan) return null;
+  const wing = wingOf(sheet);
+  const via = wing && wingOf(closetPlan) !== wing ? sheets.find((other) => other.viewport.underlay && wingOf(other) === wing) : undefined;
+  return { closetPlan, ...(via ? { via } : {}) };
+}
+
+/** The `sheet line-up` steps closetFloorLineUp names, in words for a note or a hint. Null when none are needed. */
+export function closetFloorLineUpWords(host: Host, sheet: Sheet, route: Pathway, job: string): string | null {
+  const plans = closetFloorLineUp(host, sheet, route);
+  if (!plans) return null;
+  const end = closetOfLabel(host, route.toLabel, sheet);
+  const name = (one: Sheet) => drawingNumber(one.id);
+  const quoted = /\s/.test(job) ? `"${job}"` : job;
+  const step = (from: Sheet, to: Sheet) => `plot sheet line-up ${quoted} ${name(from)} --at x,y --to ${name(to)} --to-at x,y`;
+  const closet = end?.name ?? "the closet";
+  if (!plans.via) return `Pin ${name(sheet)} to ${name(plans.closetPlan)}, ${closet}'s plan, at a spot both show, such as a stair corner: ${step(sheet, plans.closetPlan)}.`;
+  const viaPinned = !!plans.via.lineUp;
+  const second = viaPinned ? "" : `, then ${step(plans.via, plans.closetPlan)}`;
+  const area = wingOf(sheet).replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+  return `Pin ${name(sheet)} to ${name(plans.via)}, the ${area} plan on ${closet}'s floor, at a spot both show, such as a stair corner${viaPinned ? "" : `, and ${name(plans.via)} to ${name(plans.closetPlan)}, ${closet}'s plan, where the two areas meet`}: ${step(sheet, plans.via)}${second}.`;
+}
+
+/**
+ * Home runs to a closet on another floor whose leg on the closet's floor Plot can't place (closetFloorFt null), so their
+ * length counts no leg there: a hint for `job check`, with the line-up step for the first (KAL-612 fixes 136, set 8 job 02).
+ * Null when every such run measures, or carries feet typed off the Page.
+ */
+export function closetFloorLegHint(host: Host, job: string): { readonly runs: string[]; readonly hint: string } | null {
+  const found: { run: string; words: string | null }[] = [];
+  for (const sheet of host.sections.flatMap((section) => section.sheets)) {
+    (sheet.pathways ?? []).forEach((route, index) => {
+      if (homeRunParts(host, sheet, route)?.closetFloorFt !== null) return;
+      found.push({ run: `${drawingNumber(sheet.id)}/${index + 1}`, words: closetFloorLineUpWords(host, sheet, route, job) });
+    });
+  }
+  if (found.length === 0) return null;
+  const runs = found.map((one) => one.run);
+  const lead = found.length === 1 ? `Home run ${runs[0]} counts` : `${found.length} home runs (${runs.join(", ")}) count`;
+  const step = found.find((one) => one.words)?.words;
+  return { runs, hint: `${lead} no feet on the closet's floor: Plot can't find where the riser lands there, so the cable reads short. Line the plans up, or type that leg with plot pathway edit --beyond.${step ? ` ${step}` : ""}` };
 }

@@ -144,6 +144,8 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   // S4556LA the S4556L's 186° fisheye; X66700-Z3S the S66700-Z3's 30x lens.
   "i-PRO WV-S2236LA": zoom(114, 36, 1920),
   "i-PRO WV-S2536LNA": zoom(113, 36, 1920),
+  // Fixes 136: S2552L 2.9-9 mm, 103° to 33° (16:9 and 4:3 alike), 3072 px across (WV-S2552L data sheet R3).
+  "i-PRO WV-S2552L": zoom(103, 33, 3072),
   "i-PRO WV-S4556LA": fisheye(186, 2192),
   "i-PRO WV-X66700-Z3S": zoom(62, 2.5, 3840),
   "i-PRO WV-X15302-Z1L": zoom(62, 6.6, 1920),

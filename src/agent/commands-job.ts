@@ -18,6 +18,8 @@ import { doorHardwareHints, readerMountHint, readerMountUnknown } from "../docum
 import { isWork } from "../document/device-status.ts";
 import { deviceTypical } from "../document/view-cone-resolve.ts";
 import { siteCableHint } from "../document/site-cable-hint.ts";
+import { smallPlanHint } from "../document/plan-paper-hint.ts";
+import { closetFloorLegHint } from "../document/set-schedules/route-estimate.ts";
 import { networkCableHint } from "../document/network-cable-hint.ts";
 import { multisensorHint } from "../document/multisensor-hint.ts";
 import { atDoorHint } from "../document/at-door-hint.ts";
@@ -160,7 +162,9 @@ export const JOB_COMMANDS: Command[] = [
       const revision = out === undefined && from === undefined ? (job.document.issues ?? []).at(-1)?.number.trim() : undefined;
       const kept = revision ? path.join(path.dirname(issued), issuedPdfName(path.basename(job.path), revision)) : undefined;
       if (kept) copyFileSync(issued, kept);
-      return { pdf: full ? issued : path.relative(ctx.root, issued), ...(kept ? { revisionPdf: path.relative(ctx.root, kept) } : {}), pages: pdf.pageCount, paper: printPaperLabel(paper), ...(warnings.length ? { warnings } : {}) };
+      // A plan too small to read on this paper: a hint beside the warnings, never one of them (KAL-612 fixes 136).
+      const small = smallPlanHint(settled, jobArg(args));
+      return { pdf: full ? issued : path.relative(ctx.root, issued), ...(kept ? { revisionPdf: path.relative(ctx.root, kept) } : {}), pages: pdf.pageCount, paper: printPaperLabel(paper), ...(warnings.length ? { warnings } : {}), ...(small ? { paperHint: small.hint } : {}) };
     },
   },
   {
@@ -271,6 +275,10 @@ export const JOB_COMMANDS: Command[] = [
       // Readers nobody said the mount of buy a backplate a mullion reader does not take (Avon ES, set 5 job 04 round 2).
       const readerMount = readerMountHint(settled.devices.filter((device) => isWork(device) && readerMountUnknown(device, deviceTypical(settled, device))).map((device) => device.name), jobArg(args));
       const siteCable = siteCableHint(settled as never);
+      // Plans that print under 1/16" = 1'-0" on the set's paper (set 8 jobs 01 and 02): a hint that names Arch D.
+      const planScale = smallPlanHint(settled, jobArg(args));
+      // Runs to another floor's closet that count no leg on that floor, since its plans do not line up (set 8 job 02).
+      const closetLeg = closetFloorLegHint(settled as never, jobArg(args));
       // His notes put network cable on others while the BOM buys the data cable (blind test 6 job 03 gap 3): a hint.
       const networkCable = networkCableHint(settled as never, jobArg(args));
       // Patch panels bought in closets on the owner's network, where the owner may have them (blind test 6 job 04): a hint.
@@ -335,6 +343,8 @@ export const JOB_COMMANDS: Command[] = [
         ...(readerMount ? { readerMount: { ok: true, hint: readerMount } } : {}),
         // Outdoor and extended-reach CAT 6 on one site, where one cable buys fewer boxes: a hint (Hillsdale calc, 3 boxes of one cable).
         ...(siteCable ? { siteCable: { ok: true, hint: siteCable } } : {}),
+        ...(planScale ? { planScale: { ok: true, plans: planScale.sheets, hint: planScale.hint } } : {}),
+        ...(closetLeg ? { closetFloorLeg: { ok: true, runs: closetLeg.runs, hint: closetLeg.hint } } : {}),
         ...(networkCable ? { networkCable: { ok: true, codes: networkCable.codes, runs: networkCable.runs, hint: networkCable.hint } } : {}),
         ...(ownersPanels ? { ownersPatchPanels: { ok: true, closets: ownersPanels.closets, patchPanels: ownersPanels.patchPanels, hint: ownersPanels.hint } } : {}),
         ...(panelsToOwner ? { panelsToOwner: { ok: true, closets: panelsToOwner.closets, patchPanels: panelsToOwner.patchPanels, hint: panelsToOwner.hint } } : {}),

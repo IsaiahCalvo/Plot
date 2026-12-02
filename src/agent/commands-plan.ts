@@ -11,6 +11,7 @@ import { largestFittingScale, printedScalesIn } from "../document/printed-scale.
 import { printedClaimArg, printedClaimHint } from "./printed-claim.ts";
 import { graphicScaleOf } from "../document/graphic-scale.ts";
 import { pdfBytesMeasure } from "../document/pdf-measure.ts";
+import { smallPlanHint } from "../document/plan-paper-hint.ts";
 import { drawingScaleForSheet, formatPhysicalScale, modernScaleLabel, pageScaleOf, physicalScaleOfLabel, sameUnderlaySource, scaleLabelOnPaper, scaleOfLabel, standardScales, type StandardScale } from "../document/scale.ts";
 import { classifyUnderlay, decodeUnderlayBytes, encodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
 import { planMeasure, underlayInkShare } from "./plan-tone.ts";
@@ -399,7 +400,10 @@ export const PLAN_COMMANDS: Command[] = [
       // The page kept alone is page 1 of 1 in the job; the reply also names it as it is in the file he named (job 01 gap 5:
       // --page 2 said only page 1, so the agent could not tell it got the page it asked for).
       const plan = job && seen.filePage ? { ...job, filePage: seen.filePage.page, filePages: seen.filePage.pages } : job;
-      return { ...result, printed: native === null ? null : formatPhysicalScale(native), plan, ...(look?.markCount ? { customerMarks: look.markCount } : {}), ...(notes ? { note: notes } : {}), ...(warning ? { warning } : {}) };
+      // A plan that prints under 1/16" = 1'-0" on the set's paper gets the step to Arch D (KAL-612 fixes 136, set 8 jobs 01, 02).
+      const placed = docAfter(ctx, args, steps);
+      const small = smallPlanHint(placed, arg(args, 0, "the job"), [findSheetRef(placed, arg(args, 1, "the Sheet")).id]);
+      return { ...result, printed: native === null ? null : formatPhysicalScale(native), plan, ...(look?.markCount ? { customerMarks: look.markCount } : {}), ...(notes ? { note: notes } : {}), ...(warning ? { warning } : {}), ...(small ? { paperHint: small.hint } : {}) };
     },
   },
   {
