@@ -34,7 +34,7 @@ const PEDESTAL_TD53: PartSpec = {
 };
 
 /** The slide gate operator's control board, as the CSL24UL manual p.30 prints it: EXIT and COM. */
-const GATE_OPERATOR: PartSpec = {
+export const GATE_OPERATOR: PartSpec = {
   ...doorOperator("OP", "sliding"),
   label: "Slide Gate Operator",
   productId: "Slide gate operator (by others), e.g. LiftMaster CSL24UL",
@@ -55,7 +55,7 @@ const GATE_OPERATOR: PartSpec = {
 };
 
 /** A7 (outdoor CAT 6) from the closet's PoE switch to the intercom's PoE jack, under the drive. */
-const GATE_A7: CableSpec = { id: "A7", code: "A7", label: "IC-xx-yy", home: "To PoE Switch (By Others)", plugTo: "IC", conductors: [] };
+export const GATE_A7: CableSpec = { id: "A7", code: "A7", label: "IC-xx-yy", home: "To PoE Switch (By Others)", plugTo: "IC", conductors: [] };
 
 /** E1: the intercom's relay 1 NO and COM to the operator's EXIT and COM (CSL24UL manual p.30). */
 const GATE_E1: CableSpec = {

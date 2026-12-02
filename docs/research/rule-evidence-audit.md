@@ -2397,3 +2397,22 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | Milestone and Avigilon license parts | Each maker sells several license tiers (XProtect Essential+ to Corporate; ACC Core, Standard, Enterprise); the job rarely names the tier | One license a camera, part "per quote", until a typed item names the part |
 | When the Intercom Schedule gets its own page | SE-011 and Rock Center give each system schedule its own section page; the sample school's short intercom schedule rides G with no K sheet (bughunt-11) | Its own K01 page only when K already holds intercom details |
 | VideoXpert term | Pelco sells VXP-1C (1 year of upgrades) and VXP-1C-3Y | VXP-1C-3Y on any term longer than 1 year; VXP-1C on a 1-year term |
+
+### Fixes 142 (blind test set 9: buttons, doors and gates)
+
+| Rule | Evidence | Plot's default |
+| --- | --- | --- |
+| A door release button and a lockdown button land on an access control panel input, not on an intrusion zone | Baxter ES E501 device schedule: "Door release pushbutton", connection "Local release ..."; "Lockdown button", connection "Access control system"; one-line note 7 "Lockdown pushbutton, connect to input on door controller, typical of (3)", note 12 "door release pushbutton, typical of (2) at each position" | A57, A58 on one supervised panel input each (E1); no door port, no door license |
+| A PB that says door release or lockdown is an access button, not the panic button fix 135 gives the PB after `job alarm dsc|bosch` | Baxter E501 as above; fix 135's DSC panic (set 8 job 03) said "panic" | Description or hardware words: door release, lockdown; panic, duress or hold-up keeps the panic |
+| A key switch on a controlled door closes a panel input | Baxter E502 details 1 and 3 "Electric key switch on the inside of the building"; E501 "Key switch ... connect to system such that lockdown activation will override local lock state"; E402 to E405 note 5 "new key switch for each set of doors" | A59: maintained key switch, 48 in to the top of its box, E1 to a supervised input; the panel holds the door unlocked and a lockdown overrides it |
+| A 2N gate pedestal is the gate's own controller | Fox Lane E9.02: "EC to wire CAT6 back to gym IDF ... video phone with HID card access and keypad mounted on pedestal ... 2N"; only CAT6 runs to the IDF | D5: 2N IP Verso (9155101C) with 9155086 reader and 9155031 keypad in a 9155023 frame; Relay 1 on E2 to the arm's OPEN 1 and COMMON (LiftMaster MegaArm manual p.9); no panel port |
+| An intercom door takes no panel port when its wired cables all land on parts of its own Typical | D2 and D3 (TD53, TD33) already did, keyed on the Verkada model; Fox Lane bug 1 (a 2N station swapped onto D2 took a V100 port) | The rule reads the wiring, not the maker |
+
+### Owner's calls (fixes 142)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Which button and key switch models to buy | Baxter names none; LENS jobs use the STI Stopper for a lockdown station | Key rows say what to buy (momentary, normally open, labeled; mushroom under a hinged cover; maintained keyed switch) with no part number |
+| The door release button's status light | Baxter's door release connection names a "latch/strike monitor indicator"; the one-line draws one cable per button | One E1 for the contact; no light run |
+| A key switch wired into the lock power instead of a panel input | Baxter's connection point reads "Local electrified lockset", but its note asks that a lockdown override the key | Panel input, so the lockdown wins |
+| The arm's control wire | The MegaArm manual asks 600 V rated, 18 AWG or larger; Plot's E2 is 18/2 | E2 (18/2), with the 600 V rating in the detail's notes |

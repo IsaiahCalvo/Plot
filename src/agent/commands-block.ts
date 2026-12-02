@@ -9,6 +9,7 @@ import { jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf } from "../document/typic
 import { FIGURE_WORDS } from "../sheet/block-search.ts";
 import { arg, ArgsError, flag, need } from "./args.ts";
 import { libraryCopySteps, shownLibrary } from "./library.ts";
+import { isButtonPoint } from "../document/panel-layout/build.ts";
 import type { Typical } from "../document/typicals.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { blockList } from "./describe.ts";
@@ -28,7 +29,11 @@ import type { Step } from "./session.ts";
 /** Library Typicals whose title or key words hold every one of the words: a model number finds its Typical. */
 export function libraryMatches(typicals: readonly Typical[], words: readonly string[]): { code: string; title: string; model: string; figure: string; category: string; prefix: string }[] {
   if (words.length === 0) return [];
-  return typicals.flatMap((t) => {
+  // Several words read as a phrase: a Typical whose heading holds them in order comes first ("door release" finds A57's
+  // desk button before the doors whose key rows say "release"; KAL-612 fixes 142).
+  const phrase = words.length > 1 ? words.join(" ") : "";
+  const ranked = phrase ? [...typicals].sort((a, b) => Number(!headingHas(a, phrase)) - Number(!headingHas(b, phrase))) : typicals;
+  return ranked.flatMap((t) => {
     const text = [t.title, t.subtitle ?? "", ...t.parts.map((row) => `${row.maker} ${row.partNumber} ${row.description}`)].join(" ").toLowerCase();
     if (!words.every((w) => text.includes(w))) return [];
     const camera = t.kind === "camera";
@@ -37,10 +42,14 @@ export function libraryMatches(typicals: readonly Typical[], words: readonly str
     // A door Typical's Block stands where its reader does, tagged as its cables are: T1's turnstile lane takes TS-1-01
     // under its rule TS-xx-yy, not EQ-1-01 (blind test set 6 job 04 gap 4; 550 Madison SEC-T01 tags the lane readers).
     // A tamper switch (E5) is no reader: it stands as a contact (KAL-612 fixes 128).
-    if (t.kind === "door") return [{ code: typicalCode(t), title: t.subtitle || t.title, model, figure: isTamperTypical(t) ? "contact" : "cardReader", category: "Doors", prefix: /^[A-Z]+(?=-)/.exec(t.cableLabelRule.trim())?.[0] ?? "CR" }];
+    // A desk release or lockdown button (A57, A58) stands as a button.
+    const button = isButtonPoint({ wiring: t.wiring ?? undefined } as never);
+    if (t.kind === "door") return [{ code: typicalCode(t), title: t.subtitle || t.title, model, figure: isTamperTypical(t) ? "contact" : button ? "button" : "cardReader", category: button ? "Buttons" : "Doors", prefix: /^[A-Z]+(?=-)/.exec(t.cableLabelRule.trim())?.[0] ?? "CR" }];
     return [{ code: typicalCode(t), title: t.subtitle || t.title, model, figure: camera ? "camera" : "equipment", category: camera ? "Cameras" : "Other", prefix: camera ? "C" : "EQ" }];
   }).slice(0, 5);
 }
+
+const headingHas = (t: Typical, phrase: string): boolean => `${t.title} ${t.subtitle ?? ""}`.toLowerCase().includes(phrase);
 
 /**
  * The Typical `block find`'s hint makes the Block on: a wall detail first, then any that is not a pole or a cellular
@@ -92,7 +101,11 @@ export const BLOCK_COMMANDS: Command[] = [
         // name those Typicals, so a Device takes the one its mount needs (blind test set 6 job 04, fixes 95).
         const others = poleHint || found.length !== 1 ? [] : libraryMatches(shownLibrary(ctx.root).typicals, words).filter((one) => one.model && one.model.toLowerCase() === found[0]!.block.toLowerCase() && one.code !== found[0]!.defaultTypical);
         const otherHint = others.length ? `The ${found[0]!.block} Block takes ${found[0]!.defaultTypical ?? "its own Typical"}. The library also has ${others.map((one) => `${one.code} (${one.title.replace(/^.*?–\s*/, "")})`).join(", ")}: place it with device add --block "${found[0]!.block}" --typical ${others[0]!.code}.` : undefined;
-        if (found.length) return { found, ...(olderModels.length ? { olderModels } : {}), ...(poleHint ? { hint: poleHint } : otherHint ? { hint: otherHint } : {}) };
+        // The LENS lockdown stations (LDS, LDB) are the only lockdown Blocks a job ships: name the access panel's button too
+        // (A58; blind test set 9 job 02, a lockdown button wired to the access control panel).
+        const lensOnly = found.length > 0 && doc.stencil.blocks.filter((b) => hits.has(b.id)).every((b) => /^lens/.test(b.categoryId ?? ""));
+        const lockdownHint = lensOnly && words.some((w) => /^lock-?downs?$/.test(w)) ? `${found.length === 1 ? "This is a LENS Block" : "These are LENS Blocks"}, for a LENS lockdown system. For a lockdown button on an access control panel input, place a PB with --typical A58, or give the PB a Description that says lockdown.` : undefined;
+        if (found.length) return { found, ...(olderModels.length ? { olderModels } : {}), ...(poleHint ? { hint: poleHint } : otherHint ? { hint: otherHint } : lockdownHint ? { hint: lockdownHint } : {}) };
         if (poleHint) return { found, hint: poleHint };
         // A volume control is no Block a new job ships (a test pins the default list): device add makes it (volume-control-block.ts).
         if (asksForVolumeControl(words)) return { found, hint: `No volume control Block yet. device add --block VC makes it on Typical V9 (Bogen's speaker line attenuator) in the same step, or make it first with ${VOLUME_CONTROL_ADD}. Give each one the Zone of the speakers it sets.` };

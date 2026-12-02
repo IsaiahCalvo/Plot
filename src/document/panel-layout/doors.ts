@@ -311,7 +311,20 @@ const roomFor = (panel: JobPanel): number => SEALED.get(panel.model.trim().toUpp
 
 /** A Verkada intercom door (TD53, TD63): the intercom is the door's own controller, so the door is not licensed twice (EDC's ClickUp jobs). */
 export function isIntercomDoor(door: JobDoor): boolean {
-  return (door.wiring?.parts.some((part) => part.kind === "intercom" && /verkada|\bTD[56]\d/i.test(`${part.productId} ${part.keyText ?? ""}`)) ?? false) || isCallOnlyIntercom(door);
+  return (door.wiring?.parts.some((part) => part.kind === "intercom" && /verkada|\bTD[56]\d/i.test(`${part.productId} ${part.keyText ?? ""}`)) ?? false) || isCallOnlyIntercom(door) || isSelfRunIntercom(door);
+}
+
+/**
+ * An intercom that runs its opening by itself, whatever its maker: each wired cable lands on a part of its own
+ * Typical (the gate operator's input), and the rest is its network plug, so nothing runs to a panel. D2 and D5's
+ * gates (blind test set 9 job 01 bug 1: D2 with its TD53 swapped for a 2N IP Verso took a port on a V100, a second
+ * board, and landed EXIT on the reader port, since the rule read the Verkada model and not the wiring).
+ */
+export function isSelfRunIntercom(door: Pick<JobDoor, "wiring">): boolean {
+  const spec = door.wiring;
+  if (!spec || !spec.parts.some((part) => part.kind === "intercom")) return false;
+  const wired = spec.cables.filter((cable) => cable.conductors.length > 0);
+  return wired.length > 0 && wired.every((cable) => !!cable.homePart && spec.parts.some((part) => part.id === cable.homePart));
 }
 
 /** Door hardware that lands on a panel's reader port. */
