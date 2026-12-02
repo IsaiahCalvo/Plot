@@ -2,7 +2,7 @@ import { TEXT, WEIGHT, digitBaseline, pt, textWidth, wrap, type Prim } from "./g
 import { BUBBLE_R, px, py, type DoorView } from "./door-view.ts";
 import { formatHeight, keyNumbers } from "./parts.ts";
 import { placeSymbol } from "./symbols/index.ts";
-import type { TypicalSpec } from "./types.ts";
+import type { DoorContext, TypicalSpec } from "./types.ts";
 import { segmentsCross } from "./check.ts";
 
 /** Notes on the elevations: dimensions, callouts, captions, the key list. Spacing from SE-011 SEC-L01. */
@@ -132,12 +132,22 @@ export function homeRun(spec: TypicalSpec, jbX: number, jbTop: number, xEnd: num
 }
 
 /**
+ * A car lane: a barrier arm, or a vehicle gate. A driver has no door's unsecured and secured sides; the lane is
+ * approached from outside the gate and left from inside it. The words follow the makers' own: LiftMaster's slide gate
+ * manual (CSL24UL p.32) opens the gate "from inside" on the exit loop, and the MegaArm's exit loop raises the arm for a
+ * car leaving (D5's notes). Fox Lane MS (blind test set 9 job 01 bug 4) printed a door's words under D5's barrier arm.
+ */
+export function isVehicleLane(ctx: Pick<DoorContext, "opening" | "vehicle">): boolean {
+  return ctx.opening === "barrier" || ctx.vehicle === true;
+}
+
+/**
  * "Entry (Unsecured Side)" under the view, first baseline 6.53 pt under the
  * floor (SE-011). Isaiah's change: one line each, never "side)" on its own
  * line as SE-011 wraps it; the caption only wraps if it is wider than the view.
  */
 export function viewCaption(v: DoorView): Prim[] {
-  const text = v.face === "entry" ? "Entry (Unsecured Side)" : "Exit (Secured Side)";
+  const text = isVehicleLane(v.ctx) ? (v.face === "entry" ? "Approach (Outside the Gate)" : "Exit (Inside the Gate)") : v.face === "entry" ? "Entry (Unsecured Side)" : "Exit (Secured Side)";
   const cx = px(v, v.totalIn / 2);
   const lines = wrap(text, TEXT.body, v.totalIn * v.scale);
   return lines.map((s, i) => ({ t: "text", x: cx, y: v.floorY + pt(v.ctx.captionDrop ?? 6.53) + i * LINE, s, size: TEXT.body, anchor: "middle", tag: "caption" }) as Prim);

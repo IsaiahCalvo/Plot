@@ -1,6 +1,7 @@
 import { closetLabelIn, riserCloset } from "../document/closets.ts";
 import { demoItemsOf } from "../document/demo-items.ts";
 import type { PlotDocument } from "../document/model.ts";
+import { drawingNumber } from "../document/sheet.ts";
 import { ArgsError, arg, flag, need } from "./args.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { findClosetRef, findSheetRef } from "./refs.ts";
@@ -58,7 +59,7 @@ export const DEMO_COMMANDS: Command[] = [
           items: demoItemsOf(doc).map((item) => {
             const closet = item.closetId ? closets.find((one) => one.id === item.closetId) : undefined;
             const where = closet ? closetLabelIn(riserCloset(closet), closets) : item.closetId ? "(closet gone)" : "";
-            return { id: item.id, closet: where, ...(item.room ? { room: item.room } : {}), ...(item.sheetId ? { sheet: item.sheetId } : {}), description: item.description, model: item.model, qty: item.qty };
+            return { id: item.id, closet: where, ...(item.room ? { room: item.room } : {}), ...(item.sheetId ? { sheet: drawingNumber(item.sheetId) } : {}), description: item.description, model: item.model, qty: item.qty };
           }),
         };
       }),

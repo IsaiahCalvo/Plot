@@ -68,8 +68,19 @@ export function libraryMatches(typicals: readonly Typical[], words: readonly str
     if (t.kind === "door") return { code: typicalCode(t), title: t.subtitle || t.title, model, figure: isTamperTypical(t) ? "contact" : button ? "button" : "cardReader", category: button ? "Buttons" : "Doors", prefix: /^[A-Z]+(?=-)/.exec(t.cableLabelRule.trim())?.[0] ?? "CR" };
     // An alarm Typical's Block is an Intrusion Block on the alarm figure of what it is, tagged by its cable rule (GB-xx-yy).
     if (role) return { code: typicalCode(t), title: t.subtitle || t.title, model, figure: ALARM_FIGURE[role], category: "Intrusion", prefix: /^[A-Z]+(?=-)/.exec(t.cableLabelRule.trim())?.[0] ?? "EQ" };
+    // A speaker or horn Typical's Block is a Paging speaker, tagged as the stock SPK and HRN Blocks are, with its model
+    // ("Bogen CSD2X2VRU"): `block find CSD2X2` listed V20 with no model on an Other EQ Block (blind test set 9 job 01 bug 5).
+    const sounder = speakerKindOf(t);
+    if (sounder) return { code: typicalCode(t), title: t.subtitle || t.title, model: first ? `${first.maker} ${first.partNumber}`.trim() : "", figure: "speaker", category: "Paging", prefix: sounder === "horn" ? "HRN" : "SPK" };
     return { code: typicalCode(t), title: t.subtitle || t.title, model, figure: camera ? "camera" : "equipment", category: camera ? "Cameras" : "Other", prefix: camera ? "C" : "EQ" };
   });
+}
+
+/** "speaker" or "horn" for a paging Typical whose own device (its first drawn part) is one, else null. */
+function speakerKindOf(t: Typical): "speaker" | "horn" | null {
+  if (t.kind !== "av") return null;
+  const kind = t.wiring?.parts[0]?.kind;
+  return kind === "speaker" || kind === "horn" ? kind : null;
 }
 
 /**
@@ -197,6 +208,9 @@ export const BLOCK_COMMANDS: Command[] = [
           // The job has that camera's Block already (the Axis P3245-LV, for N51 on a pendant): place it with the Typical.
           const own = pick.model ? doc.stencil.blocks.find((b) => b.name.trim().toLowerCase() === pick.model.toLowerCase()) : undefined;
           if (own) return { found, library, hint: `The ${own.name} Block takes ${library.filter((one) => one.model === pick.model).map((one) => one.code).join(", ")} too. Place it with device add --block "${own.name}" --typical ${pick.code}.` };
+          // A speaker goes on the job's own speaker Block (SPK, HRN), with that Typical: no second Block for one kind.
+          const sounderBlock = pick.figure === "speaker" ? doc.stencil.blocks.find((b) => b.figure === "speaker" && b.name.trim().toUpperCase() === pick.prefix) : undefined;
+          if (sounderBlock && (same.length || library.length <= 5)) return { found, library, hint: `No Block is named for it, but the library has ${library.map((one) => one.code).join(", ")}. Place it on the ${sounderBlock.name} Block with device add --block ${sounderBlock.name} --typical ${pick.code}.` };
           // A maker's whole line (16 Axis Typicals) has no one Block to make: say to pick one.
           if (!same.length && library.length > 5) return { found, library, hint: `No Block matches, but the library has ${library.length} Typicals that do: ${codeList(library)}. Pick one and make its Block, as plot block add <job> --name "${blockName(pick)}" --figure ${pick.figure} --category ${pick.category} --prefix ${pick.prefix} --typical ${pick.code} does for ${pick.code}, then place it with device add --block "${blockName(pick)}".` };
           return { found, library, hint: `No Block matches, but the EDC library has ${library.map((one) => one.code).join(", ")}. Make its Block with plot block add <job> --name "${name}" --figure ${pick.figure} --category ${pick.category} --prefix ${pick.prefix} --typical ${pick.code}, then place it with device add --block "${name}".` };

@@ -674,6 +674,11 @@ export interface DoorContext {
   opening?: Opening;
   /** Glass lite in each leaf (aluminum storefront), drawn with Schneider's hatch marks. */
   glass?: boolean;
+  /**
+   * A vehicle gate (D2's slide gate). Its views read "Approach (Outside the Gate)" and "Exit (Inside the Gate)", not a
+   * door's sides; a barrier arm lane reads so without it (annotate.ts viewCaption).
+   */
+  vehicle?: boolean;
   /** Door leaf size, from the job's door schedule or the architect. Default 36 x 84 (3'-0" x 7'-0"). */
   widthIn: number;
   heightIn: number;
