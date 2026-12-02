@@ -1415,7 +1415,13 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
 }
 
 /** One Cable Type's count: `legs` are looped speakers riding a zone's line, `legsOpen` those with no length yet. */
-type CableCount = { runs: number; ids: Set<string>; feet: number; measured: number; systems: Set<BomSystem>; legs?: number; legsOpen?: number };
+type CableCount = { runs: number; ids: Set<string>; feet: number; measured: number; systems: Set<BomSystem>; legs?: number; legsOpen?: number; pieces?: number[] };
+
+/** Adds `count` pulls of `feet` each: the total, and each piece, since no run is spliced from two boxes (#665). */
+function addPieces(entry: CableCount, feet: number, count = 1): void {
+  entry.feet += feet * count;
+  entry.pieces = [...(entry.pieces ?? []), ...Array.from({ length: count }, () => feet)];
+}
 
 function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   const ids = new Set(devices.map((device) => device.id));
@@ -1455,7 +1461,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     entry.runs += count;
     entry.systems.add(deviceSystem(host, byId.get(pull.deviceId)!));
     if (all) {
-      entry.feet += Math.max(...parts.map((part) => part.feet));
+      addPieces(entry, Math.max(...parts.map((part) => part.feet)));
       entry.measured += count;
     }
     entry.ids.add(pull.deviceId);
@@ -1477,13 +1483,13 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     // as the paging riser counts it, not a run of its own. Its feet are still bought (Kent Place: "106 runs").
     if (run.feed) {
       entry.legs = (entry.legs ?? 0) + 1;
-      if (run.feet !== null) entry.feet += run.feet;
+      if (run.feet !== null) addPieces(entry, run.feet);
       else entry.legsOpen = (entry.legsOpen ?? 0) + 1;
       continue;
     }
     entry.runs += 1;
     if (run.feet !== null) {
-      entry.feet += run.feet;
+      addPieces(entry, run.feet);
       entry.measured += 1;
     }
   }
@@ -1506,7 +1512,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       // No length typed: the leg Plot measures for the door cables on it, with slack (bughunt 36).
       const feet = backboneCableFeet(host, line, isFiberType(type));
       if (feet !== null) {
-        entry.feet += feet * item.count;
+        addPieces(entry, feet, item.count);
         entry.measured += item.count;
       }
       codes.set(code, entry);
@@ -1520,7 +1526,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     entry.runs += 1;
     entry.systems.add("Paging");
     if (like?.feet !== null && like?.feet !== undefined) {
-      entry.feet += like.feet;
+      addPieces(entry, like.feet);
       entry.measured += 1;
     }
     codes.set(run.code, entry);
@@ -1533,7 +1539,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     entry.runs += 1;
     entry.systems.add("Access Control");
     if (run.feet !== null) {
-      entry.feet += run.feet;
+      addPieces(entry, run.feet);
       entry.measured += 1;
     }
     codes.set(run.code, entry);
@@ -1548,7 +1554,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     entry.ids.add(buy.laneId);
     entry.systems.add("Access Control");
     if (buy.feet !== null) {
-      entry.feet += buy.feet;
+      addPieces(entry, buy.feet);
       entry.measured += 1;
     }
     codes.set(buy.code, entry);
@@ -1565,7 +1571,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       const maker = type ? (type.maker.trim() || (type.partNumber.trim() ? "TBD" : "")) : "";
       const riding = backbone.get(code) ?? 0;
       // The job's waste allowance (KAL-856) goes on what is ordered, not on the feet the runs measure.
-      const order = { ...entry, feet: withWasteFt(host, entry.feet) };
+      const order = { ...entry, feet: withWasteFt(host, entry.feet), pieces: (entry.pieces ?? []).map((feet) => feet * (1 + wasteOf(host) / 100)) };
       const bought = isFiberType(type) ? fiberOrderText(order) : boxesText(order, type ? cableWords(type, " ") : "", Boolean(type && compositeParts(host, type.code)));
       const boxes = bought && wasteOf(host) > 0 ? `${bought}, with ${wasteOf(host)}% extra` : bought;
       return { deviceIds: [...entry.ids], cells: [code, systemsText(entry.systems), what, maker, type ? tbd(part, false) : "", qty, `${runsText(entry, code)}${boxes}${riding ? ` (${riding} on backbones)` : ""}`] };
@@ -1597,20 +1603,42 @@ const FIBER = /fiber|fibre|optic|\bOM\d|\bOS\d|single.?mode|multimode/i;
  */
 const SPOOL = /\b(\d{3,5})\s*(?:ft|')\s*(?:spool|reel)s?\b/i;
 
+/**
+ * The boxes of `size` ft that pull each piece whole, the longest first into the first box it fits (first fit
+ * decreasing). A piece longer than a box takes boxes of its own.
+ */
+function packedBoxes(pieces: readonly number[], size: number): number {
+  const left: number[] = [];
+  let whole = 0;
+  for (const piece of [...pieces].sort((a, b) => b - a)) {
+    if (piece > size) {
+      whole += Math.ceil(piece / size);
+      continue;
+    }
+    const at = left.findIndex((room) => room >= piece - 1e-9);
+    if (at >= 0) left[at]! -= piece;
+    else left.push(size - piece);
+  }
+  return whole + left.length;
+}
+
 /** "; order 9 boxes of 1000 ft", "; order 300 ft, cut length" (a composite: "; order 1 reel of 1000 ft and 1 of 500 ft") once every run is measured (ClickUp rebuild gap 32). */
-export function boxesText(entry: { runs: number; feet: number; measured: number; legsOpen?: number }, words: string, reel = false): string {
+export function boxesText(entry: { runs: number; feet: number; measured: number; legsOpen?: number; pieces?: readonly number[] }, words: string, reel = false): string {
   if (entry.measured !== entry.runs || (entry.legsOpen ?? 0) > 0 || entry.feet <= 0 || FIBER.test(words)) return "";
+  // Enough boxes for the total, and for every run in one piece: seven 280 ft runs fill 3 boxes, not 2, as a box
+  // gives three 280 ft runs and 160 ft left over (#665).
+  const fill = (size: number): number => Math.max(Math.ceil(entry.feet / size), packedBoxes(entry.pieces ?? [], size));
   const spool = reel ? null : SPOOL.exec(words);
   if (spool && Number(spool[1]) > 0) {
     const size = Number(spool[1]);
-    const n = Math.ceil(entry.feet / size);
+    const n = fill(size);
     return `; order ${n} spool${n === 1 ? "" : "s"} of ${size} ft`;
   }
   if (!reel) {
     const cut = Math.ceil(entry.feet / CUT_STEP_FT) * CUT_STEP_FT;
     if (cut <= CUT_MAX_FT) return `; order ${cut} ft, cut length`;
     if (entry.feet <= HALF_FT) return `; order 1 box of ${HALF_FT} ft`;
-    const boxes = Math.ceil(entry.feet / BOX_FT);
+    const boxes = fill(BOX_FT);
     return `; order ${boxes} box${boxes === 1 ? "" : "es"} of ${BOX_FT} ft`;
   }
   // One short composite run is a 100 ft cut, as EDC's calculator buys it ("Composite AC Cable 100'", South River

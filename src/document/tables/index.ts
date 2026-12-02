@@ -8,6 +8,7 @@ import { cableTypesSpec } from "./cable-types.ts";
 import { doorSpec } from "./door.ts";
 import { enclosureSpec } from "./enclosure.ts";
 import { patchingSpec } from "./patching.ts";
+import { PATCHING_TITLE, patchingTableOf } from "../patching.ts";
 import { terminationSpec } from "./termination.ts";
 import { MODEL_SET_KINDS, setTableSpec, type ModelSetKind } from "./set.ts";
 import { tableLines, type TableData, type TableId, type TableSpec } from "./spec.ts";
@@ -103,9 +104,12 @@ const PANEL_SCHEDULE_KINDS = ["enclosure", "board", "termination"] as const;
  * Supply, Termination) that prints on G and H Sheets.
  */
 export function serializeAllSchedulesBook(document: PlotDocument): Uint8Array {
-  const extra = PANEL_SCHEDULE_KINDS
-    .filter((id) => tableData(document, id).rows.length > 0)
-    .map((id) => modelTableTab(document, id));
+  // The Patching Schedule takes its tab once it has a row, the same rows its own export writes (#667).
+  const patching = patchingTableOf(document);
+  const extra = [
+    ...(patching.length > 1 ? [{ sheetName: PATCHING_TITLE, rows: patching }] : []),
+    ...PANEL_SCHEDULE_KINDS.filter((id) => tableData(document, id).rows.length > 0).map((id) => modelTableTab(document, id)),
+  ];
   return serializeSetSchedulesBook(document, extra);
 }
 
