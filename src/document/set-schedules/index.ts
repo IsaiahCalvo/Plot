@@ -1,5 +1,5 @@
 import { withOldTags } from "./old-tags.ts";
-import { withAlternates } from "./alternate-column.ts";
+import { BASE_BID_WORDS, withAlternates } from "./alternate-column.ts";
 import { withBuildings } from "./building-column.ts";
 import type { Device } from "../device.ts";
 import { accessDoors, accessSchedule } from "./access.ts";
@@ -258,7 +258,7 @@ function workOut(host: SetScheduleHost, kind: SetScheduleKind): SetTable {
   if (kind === "bom" || kind === "storage") return tableOf(host, kind);
   // Each Building's rows together, under a Building column, on a job of more than one (KAL-672).
   // Its rows say which bid each run is priced in too, as the Device schedules do (blind test set 9 job 04 round 3).
-  if (kind === "cable") return withBuildings(host, withAlternates(host, tableOf(host, kind)));
+  if (kind === "cable") return withBuildings(host, withAlternates(host, tableOf(host, kind), BASE_BID_WORDS));
   if (kind === "demo") return withBuildings(host, withOldTags(host, tableOf(host, kind)));
   // A Device schedule with an add alternate says which bid each row is priced in (alternate-column.ts).
   return withBuildings(host, withAlternates(host, withOldTags(host, withStatusRows(host, tableOf(host, kind)))));

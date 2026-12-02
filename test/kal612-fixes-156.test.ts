@@ -105,3 +105,21 @@ describe("item 3: block find shows a door Typical's lead device as its model (jo
     expect(reply.hint).toContain('--name "pedestal"');
   });
 });
+
+describe("items 4 and 5: an add alternate on the Cable Schedule and the BOM (job 04 gaps 1 and 2)", () => {
+  const cli = useJob(async (c) => {
+    await c.ok("closet", "add", JOB, "--floor", "1", "--name", "TR1");
+    await c.ok("closet", "add", JOB, "--floor", "1", "--name", "TR2");
+    await c.ok("closet", "spot", JOB, "TR1", "--sheet", "B01", "--at", "1,1");
+    await c.ok("closet", "spot", JOB, "TR2", "--sheet", "B01", "--at", "20,1");
+    await c.ok("riser", "backbone", "edit", JOB, "--from", "TR2", "--cables", "N3");
+    await c.ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "5,5", "--at", "7,5", "--closet", "TR2");
+    await c.ok("device", "set", JOB, "C-1-02", "--alternate", "1");
+  });
+
+  it("item 4: reads Base Bid on the fiber backbone row, which the BOM prices in the base bid", async () => {
+    const rows = allRows((await cli.ok("schedule", "show", JOB, "cable")) as Schedule);
+    expect(rows.filter((r) => r.cells.Cable === "N3").map((r) => `${r.cells.From}: ${r.cells.Bid}`)).toEqual(["TR2: Base Bid"]);
+    expect(rows.filter((r) => r.cells.From?.startsWith("C-")).map((r) => `${r.cells.From}: ${r.cells.Bid}`)).toEqual(["C-1-01: Base Bid", "C-1-02: Add Alternate 1"]);
+  });
+});

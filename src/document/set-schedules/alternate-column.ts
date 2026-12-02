@@ -12,12 +12,17 @@ import type { SetColumn, SetScheduleHost, SetTable } from "./table.ts";
 const BID: SetColumn = { key: "bid", header: "Bid", weight: 1, align: "center" };
 export const BASE_BID_WORDS = "Base Bid";
 
-export function withAlternates(host: Pick<SetScheduleHost, "devices">, table: SetTable): SetTable {
+/**
+ * `deviceless`: what a row tied to no Device reads. On the Cable Schedule that is a closet-to-closet run (a fiber
+ * backbone, an RS-485 link), which the BOM prices in the base bid: Anchorage's 7 N3 backbone rows read blank beside
+ * "Base Bid" and "Add Alternate 1" (blind test set 9 job 04 round 4 gap 1).
+ */
+export function withAlternates(host: Pick<SetScheduleHost, "devices">, table: SetTable, deviceless = ""): SetTable {
   if (!host.devices.some((device) => alternateOf(device) !== null)) return table;
   const byId = new Map<string, Device>(host.devices.map((device) => [device.id, device]));
   const bid = (ids: readonly string[]): string => {
     const numbers = [...new Set(ids.map((id) => byId.get(id)).filter((device): device is Device => device !== undefined).map(alternateOf))];
-    if (numbers.length === 0) return "";
+    if (numbers.length === 0) return ids.length === 0 ? deviceless : "";
     return numbers.sort((a, b) => (a ?? 0) - (b ?? 0)).map((n) => (n === null ? BASE_BID_WORDS : alternateWords(n))).join(", ");
   };
   const words = table.groups.map((group) => group.rows.map((row) => bid(row.deviceIds)));
