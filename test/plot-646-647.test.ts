@@ -4,9 +4,11 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
 import { rawRunAllowanceFt, runAllowanceFt } from "../src/document/cable-allowances.ts";
+import { runsOver } from "../src/document/max-run.ts";
 import { applyAction, parsePlot, type PlotDocument } from "../src/document/model.ts";
 import { deviceRunOn, planScaleOf, roundingOf } from "../src/document/pathways.ts";
 import { cableRunsOf } from "../src/document/set-schedules/cable.ts";
+import { closetPointOn } from "../src/document/set-schedules/route-estimate.ts";
 import { serializeAllSchedulesBook, serializeModelTableXlsx, tableData } from "../src/document/tables/index.ts";
 import { readXlsxSheet } from "../src/document/xlsx.ts";
 import { deviceRunText } from "../src/sheet/cable-length-live.ts";
@@ -94,7 +96,7 @@ describe("#647: fractional slack follows the job's cable rounding", () => {
     expect(runAllowanceFt({ cableRounding: "upTenth", cableAllowances: { deviceSlackFt: 0.1 } }, "")).toBe(0);
     expect(runAllowanceFt({ cableRounding: "upTenth", cableAllowances: { deviceSlackFt: 0.2 } }, "")).toBe(1);
     expect(runAllowanceFt({ cableRounding: "up", cableAllowances: { deviceSlackFt: 0.1 } }, "")).toBe(1);
-    expect(runAllowanceFt({ cableAllowances: { deviceSlackFt: 0.1 } }, "", true)).toBe(0);
+    expect(runAllowanceFt({ cableAllowances: { deviceSlackFt: 0.1 } }, "", true)).toBe(5);
     expect(runAllowanceFt({ cableAllowances: { deviceSlackFt: 0.2 } }, "", true)).toBe(5);
   });
 
@@ -163,5 +165,58 @@ describe("#647: fractional slack follows the job's cable rounding", () => {
     const nearest = applyAction({ document: base, action: { type: "setCableRounding", rounding: "nearest" } });
     const nearestTwo = applyAction({ document: nearest, action: { type: "setCableAllowance", key: "deviceSlackFt", value: 0.2 } });
     expect(feetOf(nearestTwo, "C-1-01")).toBe(131);
+  });
+
+  it("keeps a cross-floor A1 run's unrounded total and CAT 6 max-run warning (271.4 + 14 + 10 + 0.2 = 295.6 -> 296 ft)", async () => {
+    const job = "CrossFloor";
+    await ok("job", "new", job, "--name", job);
+    await ok("sheet", "scale", job, "B01", "--scale", `1" = 20'-0"`);
+    await ok("sheet", "add", job, "--section", "B", "--floor", "2");
+    await ok("sheet", "scale", job, "B02", "--scale", `1" = 20'-0"`);
+    await ok("closet", "add", job, "--floor", "1", "--name", "MDF");
+    await ok("device", "add", job, "--block", "C", "--sheet", "B02", "--at", "2,2");
+    const pre = parsePlot(readFileSync(path.join(root, job, `${job}.plt`), "utf8"));
+    const scale = planScaleOf(pre.sections.flatMap((s) => s.sheets).find((s) => s.id === "B2")!)!;
+    // 271.4 ft home run on Floor 2 to MDF on Floor 1 (+ 14 ft rise).
+    const endX = String(2 + 271.4 * 12 * scale);
+    await ok("pathway", "add", job, "--sheet", "B02", "--kind", "homeRun", "--points", `2,2 ${endX},2`, "--to", "MDF", "--devices", "C-2-01", "--only");
+
+    let doc = parsePlot(readFileSync(path.join(root, job, `${job}.plt`), "utf8"));
+    doc = applyAction({ document: doc, action: { type: "setCableRounding", rounding: "nearest" } });
+    // Before device slack: 271.4 + 14 + 10 = 295.4 -> 295 ft (within 295 ft CAT 6 limit).
+    expect(feetOf(doc, "C-2-01")).toBe(295);
+    expect(runsOver(doc as never)).toHaveLength(0);
+
+    // With 0.2 ft device slack: 271.4 + 14 + 10 + 0.2 = 295.6 -> 296 ft and triggers CAT 6 over-run warning.
+    const over = applyAction({ document: doc, action: { type: "setCableAllowance", key: "deviceSlackFt", value: 0.2 } });
+    expect(feetOf(over, "C-2-01")).toBe(296);
+    expect(runsOver(over as never)).toEqual([expect.objectContaining({ tag: "C-2-01", lengthFt: 296, maxFt: 295, overFt: 1 })]);
+  });
+
+  it("applies fractional slack to an unrounded estimate before the 5 ft round-up rule (120.05 + 10 + 0.1 = 130.15 -> 135 ft)", async () => {
+    const job = "EstFrac";
+    await ok("job", "new", job, "--name", job);
+    await ok("sheet", "scale", job, "B01", "--scale", `1" = 20'-0"`);
+    await ok("closet", "add", job, "--floor", "1", "--name", "MDF");
+    const pre = parsePlot(readFileSync(path.join(root, job, `${job}.plt`), "utf8"));
+    const closet = pre.closets!.find((c) => c.name === "MDF")!;
+    let doc = applyAction({
+      document: pre,
+      action: { type: "placeClosetSpot", closetId: closet.id, sheetId: "B1", at: { xIn: 16, yIn: 2 } },
+    });
+    const sheet = doc.sections.flatMap((s) => s.sheets).find((s) => s.id === "B1")!;
+    const scale = planScaleOf(sheet)!;
+    const spot = closetPointOn(doc as never, doc.closets!.find((c) => c.id === closet.id)!, sheet)!;
+    // Place C-1-01 exactly 120.05 ft horizontally from the MDF tag center, with no drawn route.
+    doc = applyAction({
+      document: doc,
+      action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: spot.xIn - 120.05 * 12 * scale, yIn: spot.yIn },
+    });
+    // Without device slack: 120.05 + 10 = 130.05 (within 0.1 ft tolerance) -> 130 ft.
+    expect(feetOf(doc, "C-1-01")).toBe(130);
+
+    // With 0.1 ft device slack: 120.05 + 10 + 0.1 = 130.15 -> rounds up to 135 ft.
+    const withTenth = applyAction({ document: doc, action: { type: "setCableAllowance", key: "deviceSlackFt", value: 0.1 } });
+    expect(feetOf(withTenth, "C-1-01")).toBe(135);
   });
 });

@@ -100,13 +100,12 @@ export function rawRunAllowanceFt(host: Host, mountHeight: string): number {
 
 /**
  * What a run to a closet gains over Plot's old 10 ft of slack: the closet slack's change, the Device slack and the drop.
- * Zero on a job that sets none. A run measured off a drawn route rounds the job's way, an estimate to 5 ft steps
- * (a tenth of a foot over stays, as estimateFeet does).
+ * Zero on a job that sets none. A run measured off a drawn route rounds the job's way, an estimate to 5 ft steps.
  */
 export function runAllowanceFt(host: Host, mountHeight: string, estimate = false): number {
   const raw = rawRunAllowanceFt(host, mountHeight);
   if (raw === 0) return 0;
-  if (estimate) return Math.ceil((raw - 0.1 - 1e-9) / 5) * 5 || 0;
+  if (estimate) return (raw > 0 ? Math.ceil(raw / 5 - 1e-9) * 5 : -Math.floor(-raw / 5 + 1e-9) * 5) || 0;
   const rounding = roundingOf(host);
   if (rounding === "nearest") return Math.round(raw) || 0;
   return Math.ceil(raw - (rounding === "upTenth" ? 0.1 + 1e-9 : 1e-9)) || 0;
