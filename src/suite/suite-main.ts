@@ -135,10 +135,17 @@ export async function sendShared(listAgain = false): Promise<void> {
       const there = job.share?.suite ? suite.jobs.find((each) => each.id === job.share!.suite!.jobId) : undefined;
       if (there?.revision && there.revision === job.share!.revision) knowSave(there.id, there.revision);
     }
-    const sends = jobsToSend(local, suite.jobs, suite.projects, knownSaves());
+    // The list read up to a minute ago can miss a save another computer sent since: read it again before any send,
+    // so a copy is never sent over a save the old list didn't show (tester report #681, Codex's stale-list case).
+    let sends = jobsToSend(local, suite.jobs, suite.projects, knownSaves());
+    if (sends.length > 0) {
+      await refreshSuite();
+      const fresh = suiteState();
+      sends = fresh.online ? jobsToSend(local, fresh.jobs, fresh.projects, knownSaves()) : [];
+    }
     const failed = await sendJobs(sends);
     for (const send of sends) if (!failed.some((each) => each.path === send.path)) knowSave(send.row.p_id, send.row.p_revision);
-    const behind = jobsBehind(local, suiteState().jobs, suite.projects, knownSaves()).find((each) => !askedBehind.has(`${each.jobId}\n${each.theirs.revision}`));
+    const behind = jobsBehind(local, suiteState().jobs, suiteState().projects, knownSaves()).find((each) => !askedBehind.has(`${each.jobId}\n${each.theirs.revision}`));
     if (behind && !dialog) {
       askedBehind.add(`${behind.jobId}\n${behind.theirs.revision}`);
       setDialog({ kind: "behind", jobId: behind.jobId, name: behind.name, savedAt: behind.theirs.savedAt, busy: false });
