@@ -1,6 +1,6 @@
 import { plainZone } from "../zone-words.ts";
 import { isDcSignalTypical } from "../dc-signal.ts";
-import { deviceField, type Device } from "../device.ts";
+import { deviceField, NO_HOME_CLOSET, type Device } from "../device.ts";
 import { wattsText } from "./tap-text.ts";
 
 export { wattsText };
@@ -28,6 +28,8 @@ export type ZoneSpeaker = {
   readonly device: Device; readonly watts: number; readonly lineV: 70 | 25 | null; readonly ip: boolean; readonly station?: boolean;
   /** Not a speaker but on the zone's line all the same: a voice-activated strobe on the 70 V loop (Specialty Steel gap 8). */
   readonly onLine?: boolean;
+  /** A volume control on the zone: the line comes home from it, and its speakers loop on after it (zoneLine). */
+  readonly attenuator?: true;
 };
 
 /**
@@ -64,7 +66,20 @@ function mainPart(host: SystemHost, device: Device): PartSpec | undefined {
   const typical = typicalOfDevice(host, device);
   // A 24 VDC gate horn on a relay is no paging speaker (Covenant House, hub job 70).
   if (isDcSignalTypical(typical)) return undefined;
+  // A volume control (V9) draws the speakers after it, but the Device is the control, not a speaker (isVolumeControl).
+  if (typical?.wiring?.parts.some(isOwnAttenuator)) return undefined;
   return typical?.wiring?.parts.find((p) => SPEAKER_KINDS.has(p.kind) && p.role !== "remote" && !p.byOthers);
+}
+
+const isOwnAttenuator = (p: PartSpec): boolean => p.kind === "attenuator" && p.role !== "remote" && !p.byOthers;
+
+/**
+ * A wall volume control on a zone (V9, Bogen's AT10A or AT35A): the zone's line runs home from it and its speakers loop
+ * on after it, as Bogen's Speaker Line Attenuator drawing wires it (70V RED in, GREEN out to the speakers). Bogen's
+ * Kent Place plan sets 11 AT10A and the engineer's Fox Lane plans about 17 (blind test 8 job 01, E5.01 to E5.03).
+ */
+export function isVolumeControl(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
+  return !!typicalOfDevice(host, device)?.wiring?.parts.some(isOwnAttenuator);
 }
 
 /**
@@ -334,7 +349,11 @@ export function ampProduct(device: Device, host?: AmpHost): SystemProduct | unde
   // An existing amplifier is the owner's: only a model typed on it names it, never the Block's drawing of a new one
   // (NWR7, blind test 05 gap 2: "Bogen Nyquist (existing)" printed V18's NQ-A4060-G2, 4.00 A on the wall layout).
   const existing = !isWork(device);
-  for (const text of [typed, part && !existing ? `${part.productId} ${part.keyText ?? ""} ${row?.partNumber ?? ""}` : ""]) {
+  // A model typed that names an amplifier Plot has no figures for (a Bogen M300) is that amplifier, not the one its
+  // Typical draws: "Bogen M300" on V18 still read as the NQ-A4060-G2, so the job bought a Nyquist call license and an
+  // amplifier closet shelf for it (blind test 8 job 01). Words with no model in them ("Nyquist amp") keep the part's.
+  const ownModel = !!typed && /\d/.test(typed) && !productNamedIn(typed, isAmpProduct);
+  for (const text of [typed, part && !existing && !ownModel ? `${part.productId} ${part.keyText ?? ""} ${row?.partNumber ?? ""}` : ""]) {
     if (!text) continue;
     const known = productNamedIn(text, isAmpProduct);
     if (known) return known;
@@ -398,10 +417,39 @@ export function ampZoneVolts(device: Device): Map<string, 70 | 25> {
 /** How many 70 V channels an amplifier's Typical draws (V18: two); 0 when its Typical draws none. */
 export function ampChannels(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): number {
   const drawn = drawnChannels(host, device);
+  // The owner's head end runs a line to every zone it lists (ownersHeadEndLines).
+  if (ownersHeadEndLines(host, device) || switchedByOwnersHead(host, device)) return Math.max(drawn, ampZones(device).length);
   // Nor more than the amplifier itself has: Kent Place's AMP-1-05, an NQ-A2120-G2 (one bridged 240 W line) on a
   // two-channel Typical, fed a second zone on the riser that the Amplifier Schedule had no row for (look pass 11).
   const made = drawn > 1 ? modelChannels(host, device) : 0;
   return made ? Math.min(drawn, made) : drawn;
+}
+
+/**
+ * The owner's existing head end, kept, that Plot knows no channels of: a PA marked existing, or an existing amplifier
+ * of no model Plot has figures for. It runs one line to each zone its Zone field lists, as an analog intercom head end
+ * runs one station line to each room: the Fox Lane spec has every room's line labeled by room number on the 66 blocks
+ * beside the rack, and its plans extend the existing Bogen Multicom 2000 to 48 room zones and more (blind test 8 job
+ * 01, spec 27 51 16.10 3.02 G, E5.01 to E5.03). Its Typical drew a new head end's two lines, so 46 of the rooms read
+ * "no 70 V line" and the job got an amplifier it did not need.
+ */
+export function ownersHeadEndLines(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
+  if (isWork(device) || isOffJob(device) || ampZones(device).length === 0) return false;
+  return /^PA$/i.test(seriesPrefix(host, device)) || ampProduct(device, host)?.id === "amp:existing";
+}
+
+/**
+ * A new amplifier of no model Plot has channel figures for ("Bogen M300"), in the closet of the owner's analog head end:
+ * it feeds that head end's room switching, as an analog school intercom's page and program amplifiers feed its station
+ * switching, one port a room, so every zone it lists has a line. Blind test 8 job 01 added a 300 W Bogen amplifier for 12
+ * new zones in the existing Multicom 2000 rack; its two-channel Typical made 10 of them read "no 70 V line".
+ */
+export function switchedByOwnersHead(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
+  // The closet each was typed to (--closet): the amplifier and the head end in the same rack.
+  const closet = device.homeClosetId;
+  if (!closet || closet === NO_HOME_CLOSET || !isWork(device) || ampZones(device).length === 0 || modelChannels(host, device) > 0) return false;
+  const devices = (host as { readonly devices?: readonly Device[] }).devices ?? [];
+  return devices.some((other) => other.id !== device.id && other.homeClosetId === closet && ownersHeadEndLines(host, other));
 }
 
 /** The 70 V lines an amplifier's Typical draws. */
@@ -647,6 +695,10 @@ function zoneLineNow(zone: { readonly speakers: readonly ZoneSpeaker[]; readonly
   // Add-on speakers on a zone whose existing speakers are drawn go on from the existing speaker nearest them, as a
   // cabler extends the old line, not on a new run from the closet (Elmwood Park, hub job 132 gap 4). The existing
   // line is already there and buys nothing, so its order matters only to the drop check.
+  // A volume control on the zone takes the line home: the speakers loop on from it, nearest first (isVolumeControl).
+  const controls = new Set(zone.speakers.filter((s) => s.attenuator).map((s) => s.device));
+  const control = near.filter((d) => controls.has(d)).sort((a, b) => gap(origin, at(a)!) - gap(origin, at(b)!))[0];
+  if (control) return [control, ...walkLine(at(control)!, near.filter((d) => d !== control), at, gap), ...rest];
   const old = near.filter((d) => !isWork(d));
   const fresh = near.filter((d) => isWork(d));
   if (old.length && fresh.length) {
@@ -845,7 +897,13 @@ function pagingZonesNow(host: SystemHost): Zone[] {
     if (isPagingSpeaker(host, device) || isAmplifier(host, device) || carriesAmp(host, device)) continue;
     const text = deviceField(device, "zone").trim();
     const entry = text ? byKey.get(zoneKey(text) + zoneSite(host, device)) : undefined;
-    if (!entry || !cableCodesOf(host, device).some((c) => /^U1/.test(c)) || typicalOfDevice(host, device)?.wiring?.parts.some((p) => p.kind === "pagingInterface" && !p.byOthers)) continue;
+    if (!entry) continue;
+    // A volume control rides the zone's line on whatever speaker cable it takes, and adds no watts of its own.
+    if (isVolumeControl(host, device)) {
+      entry.speakers.push({ device, watts: 0, lineV: tapLineV(device), ip: false, onLine: true, attenuator: true });
+      continue;
+    }
+    if (!cableCodesOf(host, device).some((c) => /^U1/.test(c)) || typicalOfDevice(host, device)?.wiring?.parts.some((p) => p.kind === "pagingInterface" && !p.byOthers)) continue;
     const watts = typicalOfDevice(host, device)?.wiring?.parts.reduce((sum, p) => sum + (p.role !== "remote" && !p.byOthers ? p.tapWatts ?? 0 : 0), 0) ?? 0;
     entry.speakers.push({ device, watts, lineV: null, ip: false, onLine: true });
   }
@@ -865,7 +923,8 @@ function pagingZonesNow(host: SystemHost): Zone[] {
   return [...byKey.entries()].sort((a, b) => a[1].number.localeCompare(b[1].number, undefined, { numeric: true })).map(([key, z]) => {
     const watts = z.speakers.reduce((s, x) => s + x.watts, 0);
     const lineVs = [...new Set(z.speakers.map((s) => s.lineV).filter((v): v is 70 | 25 => v !== null))];
-    const code = z.speakers.flatMap((s) => cableCodesOf(host, s.device)).find((c) => /^U1/.test(c)) ?? "U1";
+    // A zone looped on the station cable (U5, West Penn 25357B: blind test 8 job 01) is judged on that cable's gauge.
+    const code = z.speakers.flatMap((s) => cableCodesOf(host, s.device)).find((c) => /^U1/.test(c)) ?? z.speakers.filter((s) => !s.station && !s.ip).flatMap((s) => cableCodesOf(host, s.device)).find((c) => c === "U5") ?? "U1";
     const gauge = gaugeOf(host, code) ?? 18;
     // A zone of classroom stations only rides its bridges: no amplifier channel feeds it (bughunt 18).
     const amp = z.speakers.every((s) => s.station) ? undefined : amps.get(key);

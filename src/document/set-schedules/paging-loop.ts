@@ -17,7 +17,7 @@ import type { SetScheduleHost } from "./table.ts";
 export type LoopLink = {
   /** The Device the line comes from. */
   readonly prev: Device;
-  /** The amplifier channel the zone rides: "AMP-1-01, Ch 1". */
+  /** The amplifier channel the zone rides: "AMP-1-01, Ch 1"; "" when no amplifier lists the zone (the first run's home). */
   readonly feed: string;
   /** Feet with slack, or null when the two Devices are not on one scaled plan. */
   readonly feet: number | null;
@@ -57,8 +57,10 @@ function loops(host: SetScheduleHost): { links: Map<string, LoopLink>; later: Ma
   const links = new Map<string, LoopLink>();
   const later = new Map<string, number>();
   for (const zone of pagingZones(host as unknown as Parameters<typeof pagingZones>[0])) {
-    if (!zone.amp) continue;
-    const feed = `${zone.amp.device.name}, Ch ${zone.amp.channel}`;
+    // A zone no amplifier channel feeds yet is still one line: its first Device runs home as before and the rest loop on
+    // from it (blind test 8 job 01: 127 home runs, 22,202 ft, where the engineer's spec loops each zone, 10 W at most,
+    // and labels one line a room at the rack). Its feed is that first run's own home (cable.ts looped).
+    const feed = zone.amp ? `${zone.amp.device.name}, Ch ${zone.amp.channel}` : "";
     const volts = zone.lineVs.length === 1 && zone.lineVs[0] === 25 ? 25 : 70;
     lineParts(host, zoneLine(zone)).forEach((part, at) => {
       part.forEach((device, i) => {

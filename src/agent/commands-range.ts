@@ -13,7 +13,7 @@ import { openJob } from "./session.ts";
 import { MAX_UNDERLAY_LEVELS, MAX_UNDERLAY_WEIGHT_PT, isUnderlayTone, underlayDisplayOf, type UnderlayTone } from "../document/underlay-display.ts";
 import { underlayMeasure } from "./plan-tone.ts";
 import { aimOptics, deviceViewCone } from "../document/view-cone-resolve.ts";
-import { DORI_PURPOSES, headHeadingsDeg, isViewPurpose, purposeOf, viewAngleDeg, type DeviceViewPatch } from "../document/view-cone.ts";
+import { DORI_PURPOSES, headHeadingsDeg, isViewPurpose, purposeOf, viewAngleDeg, viewAngleNote, type DeviceViewPatch } from "../document/view-cone.ts";
 
 /**
  * Coverage and Layers from the command line (CLI-E2E): a wireless lock
@@ -84,6 +84,12 @@ function layerList(document: PlotDocument, sheet: Sheet) {
   }));
 }
 
+/** Why the cone's angle is not the typed one, when it is not (`angleNote`). */
+export function angleNote(optics: { lens: Parameters<typeof viewAngleNote>[0]; assumed?: boolean }, view: Parameters<typeof viewAngleNote>[1]): { angleNote?: string } {
+  const note = viewAngleNote(optics.lens, view, optics.assumed === true);
+  return note ? { angleNote: note } : {};
+}
+
 /** A camera's view, as the Device card's View section shows it. */
 function cameraView(document: PlotDocument, ref: string) {
   const device = findDeviceRef(document, ref);
@@ -98,6 +104,7 @@ function cameraView(document: PlotDocument, ref: string) {
     headingDeg: device.view?.headingDeg ?? 0,
     ...(optics.lens.layout === "heads" ? { headsDeg: headHeadingsDeg(optics.lens, device.view).map((d) => Math.round(d * 10) / 10), headsAimed: device.view?.headOffsetsDeg !== undefined } : {}),
     angleDeg: viewAngleDeg(optics.lens, device.view),
+    ...angleNote(optics, device.view),
     purpose: purposeOf(device.view?.purpose).label,
     reachFt: cone ? Math.round(cone.reachM * 3.28084) : null,
     ...(device.view?.reachFt !== undefined ? { stopAtFt: device.view.reachFt } : {}),

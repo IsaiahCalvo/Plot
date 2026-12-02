@@ -1,5 +1,6 @@
 import { VERKADA_ALARM_TYPICALS } from "./typical-gen/presets/verkada-alarm.ts";
 import { DSC_ALARM_TYPICALS } from "./typical-gen/presets/dsc-alarm.ts";
+import { BOSCH_ALARM_TYPICALS } from "./typical-gen/presets/bosch-alarm.ts";
 import { systemTypical } from "./typicals-builtin-systems.ts";
 import type { Typical } from "./typicals.ts";
 
@@ -34,6 +35,14 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   I22: "Siren on the DSC Bell Output (DSC SD-15W)",
   I23: "Door Position Contact on a DSC Zone (GRI 4460A)",
   I24: "Siren Output Module on Corbus (DSC HSM2204, Transformer, Battery)",
+  // Wired panic buttons on a zone and Bosch G Series (KAL-612 fixes 128; presets/bosch-alarm.ts, docs/reference/products/bosch-intrusion.md).
+  I32: "Wired Panic Button on a DSC Zone, Under Desk (Potter HUSD-15BL)",
+  I26: "Control Panel Head End (Bosch B9512G, Transformer, Battery)",
+  I27: "Octo-Input Module on SDI2 (Bosch B208)",
+  I28: "Touch Screen Keypad on SDI2 (Bosch B942)",
+  I29: "Wired Motion Sensor on a Bosch Point (Bosch ISC-PDL1-W18G)",
+  I30: "Door Position Contact on a Bosch Point (GRI 4460A)",
+  I31: "Wired Panic Button on a Bosch Point, Under Desk (Potter HUSD-15BL)",
 };
 
 /**
@@ -46,11 +55,13 @@ const OWN_DEVICE: Readonly<Record<string, readonly string[]>> = { I1: ["BE32-HW"
 /** Parts a Device takes more than one of: I9's two leaves each get a contact (Mountainside gap 6). */
 const PER_DEVICE: Readonly<Record<string, Readonly<Record<string, number>>>> = { I9: { "4460A": 2 } };
 
-const DSC_MAKERS = ["DSC", "Bosch", "GRI", "Eastern DataComm"];
+const DSC_MAKERS = ["DSC", "Bosch", "GRI", "Potter", "Eastern DataComm"];
+const BOSCH_MAKERS = ["Bosch", "GRI", "Potter", "Eastern DataComm"];
 
-export const BUILTIN_INTRUSION: readonly Typical[] = [...VERKADA_ALARM_TYPICALS, ...DSC_ALARM_TYPICALS].map((spec) => {
+export const BUILTIN_INTRUSION: readonly Typical[] = [...VERKADA_ALARM_TYPICALS, ...DSC_ALARM_TYPICALS, ...BOSCH_ALARM_TYPICALS].map((spec) => {
   const dsc = DSC_ALARM_TYPICALS.includes(spec);
-  const typical = systemTypical(spec, "alarm", SUBTITLES[spec.code] ?? "", dsc ? DSC_MAKERS : ["Verkada", "GRI", "Eastern DataComm"]);
+  const bosch = BOSCH_ALARM_TYPICALS.includes(spec);
+  const typical = systemTypical(spec, "alarm", SUBTITLES[spec.code] ?? "", dsc ? DSC_MAKERS : bosch ? BOSCH_MAKERS : ["Verkada", "GRI", "Eastern DataComm"]);
   const skip = OWN_DEVICE[spec.code] ?? [];
   const qty = PER_DEVICE[spec.code] ?? {};
   const parts = typical.parts.filter((part) => !skip.includes(part.partNumber)).map((part) => (qty[part.partNumber] ? { ...part, qty: qty[part.partNumber] } : part));

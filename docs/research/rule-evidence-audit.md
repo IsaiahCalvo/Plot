@@ -2159,3 +2159,123 @@ Measured by reading each real design's camera tags onto the corridors Plot walks
 | --- | --- | --- |
 | RS-485 (G1) and 18/2 lock power (F1) between rooms on Schneider's Galaxy jobs | Job 01's gap read "Schneider runs F1 18/2 lock power from the M8 boards and G1 RS-485 between TRs". Schneider's own pages say otherwise: G1 and F1 appear only in the cable legend (SEC-A02-P4 p2; set 6 job 02 SEC-A02-P1 p2, job 03 SEC-A02-P2 p4). F1 is in door type N only ("L1, L2, L3, L4, F1 ... Door with Request to Exit PIR": the PIR's power), and the lock rides L4 (16 or 14 AWG). The risers (SEC-C01-P4 p10, SEC-C01-P1 p8) draw only A1 per TR and the door cables, no cable between TRs; each enclosure has its own NLX network module (SEC-J05, J04 p26) | No new cable between rooms. A door with a PIR REX on its own 18/2 is a door Typical's cable, not a riser cable; left for a later fix |
 | The keypad's own labor row | A row of its own would read cleaner; the merged fixes 113 test pins the keypad on the reader row | Keep the row, change its words |
+
+### KAL-612 fixes 127 (blind test 8 job 01: an analog head end kept, a Bogen amp added, volume controls, clocks)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Speakers chain on every zone | **A zone no amplifier lists chains its speakers too: one run from the head end (or the zone's volume control) to the first speaker, then speaker to speaker. The Cable Schedule, the BOM's wire and labor follow** | Job 01 round 1 gave all 127 speaker and VC runs their own home run, 22,202 ft of U5 (13,720 ft chained). The loop rule itself is the one zones on an amplifier already took (EDC's V11 and V20 loop from the device before; Bogen's speaker line wiring, library V9) |
+| The owner's head end kept | **A PA marked existing, or an existing amplifier of no model Plot knows, runs one line to each zone it lists: no channels warning, no Nyquist controller hours, no UTI1 beside it** | Job 01 spec 27 51 16.10 3.02 G: field wiring lands on 66 blocks beside the rack, "labeled to indicate final architectural room number"; plans E5.01 to E5.03 extend the existing Bogen Multicom 2000 room by room (48 room zones on PA-1-01 in round 1) |
+| Volume control Block | **`device add --block "volume control"` makes VC on V9 (Bogen speaker line attenuator: 70 V in, speakers out, common); a VC takes its zone's line first and its speakers loop after it; `--model AT10A` buys the AT10A** | Job 01 E5.01 to E5.03: about 17 Bogen AT10A and AT35A in offices, cafeterias, library and gym side, legend "VOLUME CONTROL ATTENUATOR FOR PUBLIC ADDRESS SPEAKER(S)". Kent Place (ClickUp rebuild 08): Bogen's own plan sets 11 AT10A |
+| A volume control's home run words | **"25 V Zone Output" on a 25 V zone, from the zone's line voltage, not the Typical's "70 V Zone Output"** | Job 01 round 1 gap: every VC row read 70 V on 25 V zones (spec J.2 taps at 25 V lines) |
+| A typed amplifier model | **A typed model with a number in it that Plot has no figures for is its own amplifier ("Bogen M300"): no Nyquist parts from the Typical, no NQ-C4000CCLX licence, no LENSNQ2USHELF; a typed maker other than Nyquist (Bogen, Multicom, Quantum, Rauland, Telecenter, Dukane, Valcom) is no Nyquist head end** | Job 01 round 1 typed "Bogen M300" and still bought the Nyquist licence and shelf until `typical swap-part` |
+| A legend with both speaker kinds | **A plan legend listing a 2x2 lay-in speaker and a round ceiling speaker, with no room's ceiling words, keeps every new speaker round (V11) and says to type `--ceilingType "2x2 grid"` per room. A plan whose own room words name a grid, or a legend with the lay-in speaker alone, reads as before** | Job 01 E5.01 schedule box: "RECESSED LAY-IN 2X2 PUBLIC ADDRESS DROP-IN CEILING SPEAKER", "MODEL #CSD2X2" and "RECESSED CEILING MOUNTED PUBLIC ADDRESS SPEAKER"; no ceiling plan in the set. Round 1 made all 118 speakers 2x2; the engineer's answer uses CSD2X2 in suspended ceilings and round recessed speakers elsewhere |
+
+### Owner's calls (fixes 127)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A new amplifier beside the owner's analog head end | An analog school intercom's page and program amplifiers feed its station switching, one port a room, so the amplifier's own outputs are not the zones; a new Nyquist amp's outputs are its zones (Bogen NQ-A manual, fixes 43) | A new amp of no model Plot knows, typed to the closet of the owner's head end, feeds every zone it lists; a Nyquist amp, or one in another closet, keeps its channels |
+| Hours for a volume control | No EDC calculator has a row. The LENS tool gives one device on the speaker line (a ceiling speaker, P92) 1 hour | `lens.volume`, 1 hour of the LENS crew |
+| Hours for an amplifier on an analog job | EDC's Nyquist calculator prices each amp 1 hour set-up and 1 hour install (C4000 E51:F51, "Analog SB/Matrix Mixer/IO Cont/Amps - Per Device"); the LENS tool has no amp row | `nq.amp`, 2 hours, under whichever paging calculator is on |
+| A clock's labor in hours or dollars | The LENS tool prices a wall item $250 (J94:K94); its install crew is $300 an hour (F107) | 5/6 hour of the LENS crew, the same $250, so a company can type its own hours |
+| Speaker kind with both kinds in the legend and no ceiling plan | Five school jobs buy 2x2 drop-ins where the plan names no ceiling (fixes 41); this legend names both, so the plan itself says some rooms are not grid | Keep V11 (round, fits either ceiling) and ask for `--ceilingType` per room |
+
+### KAL-612 fixes 129 (blind test set 8, round 1: intercom, door and panel Typicals)
+
+| Rule | Plot's default | Evidence |
+| --- | --- | --- |
+| Aiphone IX-MV7-HB-L master station | **K3: on its desk stand, on a patch cord from a one-jack outlet beside the desk (as K2), PoE Class 0 4.32 W; a DS Block with that Model takes K3; no Verkada desk station license** | Set 8 job 03 (Harrison Rec Center) security spec item 3 (p.27): "Master Station - IX-MV7-HB-L", "Door Station - IX-DVF", "Relay Module - IXW-MA". Aiphone IX-MV7-HB-L specification (aiphone.com): 802.3af Class 0, 4.32 W, 8-1/16 x 11 x 2-3/16 in, desk stand included |
+| Aiphone IXW-MA relay adapter | **A closet wall box (`gear add ... IXW-MA`, tag ICR), PoE, bought on the BOM; added by hand only** | Job 03 SE300 (IXW-MA on a box with a CAT 6 drop) and SE704 A06 (relay output 1, two conductors to the IDF, program Door Unlock). Aiphone IXW-MA sheet: PoE Class 0 6.48 W, 7-1/2 x 9-5/8 x 13/16 in, 10 relays, 4 inputs |
+| Grandstream GSC3570 and GDS3710 | **K4: the indoor station on its wall bracket, center 48 in AFF; A53: A41's strike door with the GDS3710, its lock relay (NO2, COM2) to a supervised panel input** | Set 8 job 02 (Washington Irving) spec p.2 item 5 ties the existing Grandstream intercom to the access system for door release; TY001 legend. GSC3570 Quick Installation Guide (wall bracket in the box, J1 COM1 NO1 NC1); GDS371x User Manual (J3 NO2 COM2 NC2 lock relay, 30 VDC 2 A) |
+| Lenel intercom door, mortise lock | **A54: Schlage L9092EU-RX through a transfer hinge, HID RPK40 on Wiegand, Aiphone IX-DV output 1 to a panel input** | Set 8 job 04 (DEP Waterfowl) spec 17440 2.08 F, 2.09, 2.14 B (p.62, 65); SC1-100 notes 5 and 18; SC1-104 detail F |
+| Mercury door, electrified crash bar | **A55: A28's Von Duprin QEL with RX through an EPT-10, on a Mercury reader port and an Altronix lock supply** | Job 03 SE500 D01 ("electrified crash bar w/built-in REX switch ... to DGP panel"); SE300 (Mercury head end). Von Duprin Electrical Options (24 VDC, 1.0 A inrush) |
+| Reader alone; command keypad | **A56: an RPK40 with no door hardware (arm, disarm or time clock); I25: Lenel LNL-CK on RS-485, 12 VDC 175 mA** | Job 04 spec 17440 p.54 (arm and disarm reader), p.64 (LNL-CK). Lenel LNL-CK sheet: 2-wire RS-485 to 4000 ft, 6.75 x 5 x 1 in |
+| HID VertX panel | **A V1000 and a V100 for each two doors in an Altronix Trove2V2; a Model naming the V100 alone draws the V100s only, for a V1000 already on site; Altronix lock and board supplies** | Set 8 job 01 (Fox Lane) spec 281500 1.01 A and 1.04 (an R40 and a V100 for each door, tied to an existing server). HID V100 Installation Guide (two doors, or one door in and out; 12-16 VDC, 450 mA with two R40; dry relays 2 A at 30 VDC); V1000 sheet (12-18 VDC, 140 mA); Altronix TV2 (Trove2 backplate for V100 and V1000) |
+
+### Owner's calls (fixes 129)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| One V100 per door, or per two doors | Job 01's spec buys one V100 for each door (281500 1.04). HID's V100 guide says one board runs two sets of door devices | Two doors a V100, as the maker says. `panel board --add V100` buys more by hand |
+| The door station on A54 | Job 04's spec names the Aiphone IS-IPDV (2.14 B, p.65); Aiphone discontinued it with no direct replacement (dealer listing, read 2026-12-01) | Aiphone IX-DV, the IP video door station Plot already carries |
+| A54's lock on a fire alarm | Job 04's notes say the locks release on a fire alarm; the spec's L9092EU is fail secure (EU: electrically unlocked) | Fail secure: the lock stays locked from outside, and you can always leave from inside. A fail-safe lock is a Typical edit |
+| GSC3570 on the wall or a desk | Job 02 names a "Video Intercom Station" and a "Master Station" with no mounting; the GSC3570 ships with a wall bracket, its desk stand is extra | On the wall, on its bracket |
+| A license for VertX doors | Job 01 ties the V100s to the district's existing server, already licensed | No software license row for a VertX panel |
+
+### KAL-612 fixes 130 (blind test set 8: camera kinds, panoramic views, outdoor labor)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Axis multi-head cameras | **R50 (P3737-PLE, four heads, 99° to 37° each) and R51 (P4705-PLVE, two heads, 107° to 39° each) on a ceiling. Each head draws its own cone and counts as a head in the coverage hints. The P4705-PLVE was a stitched 180° panorama in Plot; it is two aimed heads** | Job 01 E9.02: 7 P3737-PLE over the cafeterias and commons, 4 P4705-PLVE at corridor corners. Axis datasheets T10191133 (P3737-PLE) and T10178523 (P4705-PLVE, "two varifocal camera heads", each panned and tilted on its own) |
+| Pelco Optera 270 | **R52 (IMM12027-1EP on WMVE-SR with IMM-CM on a corner; its IMMBB0-EP back box keyed, not bought) and R53 (IMM12027-1EI in a ceiling or soffit, with IMM-DF5). The lens is one stitched 270° view** | Job 04 spec 16852 2.03 (schedule: 1EI and 1EP, wall corner), 2.04 (270°, WMVE-SR, IMM-DF5); real design SC1-104 detail A (exterior corner mount). Pelco spec sheet C4015 |
+| A view angle the lens cannot draw | **`device view` and `act` keep drawing the lens's own angle and now say why (`angleNote`, `notes`): a fixed panorama, a lens range, or Plot's 90° stand-in for a camera with no lens figures** | Job 04 bug 5: a 270° view drew about 90° with no word (the Pelco camera had no lens figures, so it took the stand-in) |
+| Outdoor cameras named by the room behind them | **A Location naming the building's face, corner, side, wall or facade reads Outdoor; so does an outdoor Typical whose Location names a room only in brackets ("North wall (Gym)")** | Job 02 TY111A/B, TY113A hang the 360 heads on the building faces; Plot priced C-G-30 to 32 ("Building Face, West (Cafeteria)", "Building Corner, Northwest (Gym)") on the indoor row because "cafeteria" and "gym" are room words |
+
+### Owner's calls (fixes 130)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| IMM-DF5 on a new ceiling camera | The bid names IMM-DF5 for "Ceiling Mounted Cameras" (job 04 spec 16852 2.04 A.5). Pelco's C4015 says the DF5 kit is for an existing indoor DF5 enclosure | R53 buys it, as the bid does. Take the row out of R53 if new work never reuses a DF5 enclosure |
+| The 1EP's pendant back box | C4015 sells IMMBB0-EP alone and lists the 1EP as a whole pendant camera (1.7 kg); it does not say in words that the box comes with the camera | Keyed "(included with Camera)", not bought |
+| P3737-PLE and Optera sizes | Neither maker prints the size as text (drawings only) | Drawn at the P3727-PLE's and PNM-9080VQ's sizes |
+
+## KAL-612 fixes 131 (blind test set 8: pathways, runs and head end)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| A home run to another floor's closet | **Drawn part, feet typed off the Page, Plot's riser and the leg on the closet's floor, each once; `pathway list` shows the parts** | Set 8 job 02 gap 4: the first `--beyond` values took in the riser and Plot added it again. A part of a page holding several plans (A110-AB: sub-basement and basement areas) or another area's page no longer stacks by page spot on the ground floor's page; `sheet line-up` measures it. |
+| Pathway by others, `--size none` | **Its conduit leaves labor and the BOM** | Set 8 job 03: the electrician furnishes the conduit; EDC's bid pulls cable only. |
+| RGS conduit, pull boxes | **Material on a pathway; BOM in 10 ft lengths plus 3/4" drops to the Devices; pull box 1.25 h** | Set 8 job 04: SC1-101 note 10 (all cabling in RGS, 3/4" to each device, 1" trunks), SC1-100 notes 5 to 9 (pull boxes 1 to 6). NECA Manual of Labor Units 2019-2020 p.197 (12 x 12 x 4 box, 1.25 h). |
+| Paige GameChanger | **A10 plenum 258300310, A11 indoor/outdoor 258950306, 656 ft** | Paige GameChanger brochure and the 258300310 sheet (2.5 Gbps and 100 W PoE to 656 ft); set 8 job 02 spec. |
+| Existing Mercury panels | **New doors on them take the Mercury set-up and PM rows** | Set 8 job 02 gap 9: 19 doors on two existing LP1502s priced no set-up and no PM. |
+| Hoffman A48H36DLP, MaxFit3F8AP | **Enclosure and supply choices** | Set 8 job 04 specs 17420 and 17430; Altronix data sheet DS_MaxFit3F8AP (eFlow6NB, 6 A, ACM8 and PD8UL, 20.5 x 16.5 x 6.25 in.). |
+
+### Owner's calls (fixes 131)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Who furnishes the phone modem | Set 8 job 04 shows a MODEM in the security panel and note 7 has the contractor furnish two POTS lines, but no sheet names a modem model or says who buys it | `MODEM` lands by others; type the model with `gear set` |
+| A Sheet's area read from its name | Sheet.wing is the real field, but no command sets it yet; set 8 job 02 names its areas only in the Sheet titles ("Area A", "Area B") | A one-letter "Area X" or "Wing X" in the name counts as the wing for stacking; "Wing 1" does not, since it may name a floor |
+| OSDP reader reach (item 8) | HID Signo guide: RS-485 1,640 ft between nodes; Verkada wire guide: power 1,500 ft on 18 AWG. Set 8 job 03 failed a 258 ft OSDP reader on composite L. The merged bughunt-35 test pins "A card reader on 22 AWG stops at 250 ft" for a Mercury reader on L | Not built: waits on the owner, since the merged test pins 250 ft |
+| The telephone backboard and the interposing relay (R1) | Set 8 job 04 SC1-103 shows both; neither names a part | Left open: no catalog part |
+
+### KAL-612 fixes 132 (blind test set 8, round 1: bugs)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| A large plan PDF | **Decodes with a check that never recurses: a 6 MB PDF places and draws** | Job 04 A1-101 (6.0 MB, about 8 M base64 characters) placed "ok" and drew blank: V8 threw "Maximum call stack size exceeded" on the old regex |
+| `swap-part --as` words | **The row drops the old model, the old maker and the old mount words ("surface mount"), keeps the old voltage words; a heading names the new maker; note sentences that name the old model, or the old maker when no other row is that maker, go** | Job 04 Q23 to Pelco and A1's reader (Issue then said "No voltage"); job 03 A41 to IX-DVF (Aiphone sells the IX-DV surface mount and the IX-DVF flush mount); job 02 K2 to Grandstream GSC3570 |
+| A Ground Floor cable tag | **CR-D-G-05, as the Device tag prints G; LL, M1 and R likewise** | Job 02 bug B1 printed CR-D-P0.25-05 |
+| Riser floor names from the plans | **"Sub-Basement" reads as its own name; two floors of one building never share a name (both keep Plot's)** | Job 02 B01 "Sub-Basement Plan - Area B" (P2) and "Basement Plan" (P1) both printed "Basement" |
+| A Lenel E1's Cable Schedule To | **Names the board the contacts land on (LNL-1100-S3), as H01 and the E1 detail do** | Job 04 bug 3 |
+| A panel's run on the riser | **A panel with no cable typed takes the one data cable its Cable Schedule row runs (A1), not the closet's most common field code** | Job 04 bug 4: four A7 cameras made C01 label PP to ACP-1-01 "A7" |
+| A cable's words on the parts list | **The use prints once when the typed words already open with it** | Job 03 bug 5: "Fiber Optic Backbone, Fiber Optic Backbone, 12 Strand" |
+
+### Owner's calls (fixes 132)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A new job's paper | The code (model.ts `printPaper: "ansiB"`), `job issue --help`, the 2026-10-02 and 2026-10-04 rulings ("11x17 for the whole set"; "Lay every page out for 11x17 at Schneider's sizes") and EDC's and Schneider's shop drawing sets say 11x17. The engineers' bid sets in set 8 are larger: job 02's TY sheets 30 x 42 in, job 03's SE sheets 42 x 30 in, job 04's SC sheets 34 x 22 in. The plot skill said "Arch D unless the Project picks 11x17" | 11x17 stays; the skill and plot-for-agents.md now say so, and `--paper arch-d` prints the same page scaled up |
+
+### KAL-612 fixes 128 (blind test set 8: intrusion and panic)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| A wired panic button on a DSC or Bosch zone | **Types I32 (DSC) and I31 (Bosch): a Potter HUSD-15BL on a zone, N.C. (Red) and COMM (Black) with the panel's EOL at the button; on Block PB or DB it lands on a zone, lists on the Intrusion Zone Schedule ("Door Contacts, Motion Sensors and Panic Buttons") and takes the alarm point rows, "Panic button"** | Set 8 job 03 (spec: one wired panic button at the front desk on the DSC panel) and job 02 (Bosch); Potter data sheet 8880126 Rev B (Form C, supervised loop, colors) |
+| A DB on a wired panic Typical | **A wired sensor: no "No wireless hub" finding; I14 lands on the AX11 input** | Job 02 gap B5 and job 03 gap: DB on I10 or I14 read "pairs with nothing" |
+| DSC and Bosch expanders as zones fill | **When no placed expander has a free zone, the panel takes one more (HSM2108 or B208) in the closet the point's cable runs to, up to the panel's limit (HS2128 15, B9512G 59, B8512G 9); schedule, wall layout, BOM and labor count it** | Set 7 job 02 Yonkers SE-705A p25: ZE#1 to ZE#6 in one enclosure beside the DSC panel ("do not wire any field device to this panel"); job 03 gap: 11 points "No free zone" until two BE Blocks were placed by hand. DSC install guide p6 (15 HSM2108); B208 manual (addresses 01 to 59) |
+| Bosch B Series / G Series | **Types I26 to I31 from Bosch's documents; points numbered address x 10 + 1 to 8 on each B208; `job alarm <job> bosch`** | Job 02 spec extends an existing B9512G with B208s. docs/reference/products/bosch-intrusion.md |
+| Tamper switch on a cabinet door | **Type E5: a GRI TS-20 on the enclosure or rack frame (its back box is the cabinet), on one access panel input (L3), titled "Tamper Switch", "To Tamper Switches" on the riser, each switch an alarm point in labor, not a door** | Job 04 SC1-100 note 1, SC1-101 note 14, SC1-103 note 4: tamper switches on the security panel, both racks and the fiber patch panel, "2#18 shielded" to the Lenel controller; GRI TS-20 manual ("Closed loop, N/O") |
+| gear set on an alarm Block | **`--model` (with `--maker`) sets the Device's Model; the box draws the part a swapped Typical or the Model names (B208, not BE32)** | Job 02 rank 10: `gear set ... BE-G-01` refused, and the gear list kept BE32 after `typical swap-part ... --as "Bosch B208"` |
+
+### Owner's calls (fixes 128)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Where a Bosch motion takes its power | Bosch's on-board points diagram powers detectors from +AUX POWER; a B208 has no AUX output of its own (B208 manual: SDI2 PWR, A, B, COM and 8 points) | From the panel's +AUX POWER and COMMON (D4) |
+| A Bosch siren | Job 02 asks for none; Bosch's QIG gives Outputs A and B, 1 A at 12 VDC, and names no siren model | No Bosch siren Typical: a siren keeps its Typical and lands on Output A |
+| Which panic button | Job 02 and 03 specs name a wired panic button with no model; EDC's other jobs use the LENS LD2 (I10) or a Verkada AX11 input (I14) | Potter HUSD-15BL, dual button and latching, as hold-up buttons at a front desk usually are; any wired N.C. button lands the same |
+| When Plot adds an expander | Yonkers hangs every expander beside the panel; job 03's engineer placed one in each IDF | Only when no placed expander has a free zone; it goes in the closet the point's cable runs to. A placed BE Block always wins |
+| A tamper switch on an access input or an alarm zone | Job 04 lands its tamper switches on the Lenel controller; a DSC or Bosch job could take them on a zone | On an access panel input (E5); an alarm job uses a contact Typical (I23, I30) on a zone |
+| The bus run to an added expander | The real designs draw the Corbus or SDI2 run from the panel to each expander; Plot adds no Device for it | Labor counts the run (bus row); the Cable Schedule and riser do not list it yet. Place a BE Block for a run with its own row |

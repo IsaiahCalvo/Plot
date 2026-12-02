@@ -1,4 +1,5 @@
 import { wasteOf, withWasteFt } from "../cable-allowances.ts";
+import { cableWords } from "../cable-words.ts";
 import { TURNSTILE_LANE_ROW, turnstileBankRows } from "./bom-turnstile.ts";
 import { CONTROL_CODE, POWER_CODE, turnstileBank, turnstileCableType } from "./turnstile-runs.ts";
 import { elevatorDataRuns } from "./elevator-runs.ts";
@@ -66,10 +67,13 @@ import { defaultDeskStations } from "../desk-station-default.ts";
 import { isVerkadaDesk } from "../desk-station.ts";
 import { LENS_2_HEAD, LENS_3_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
 import { lensPlan } from "../systems/lens-power.ts";
+import { intrusionPlan } from "../systems/intrusion-points.ts";
 import { isLens3, lensDevices } from "../systems/lens-roles.ts";
 import { GEAR, PAGING_BACKUP_IDS, type Equipment } from "../wall-fields/catalog.ts";
 import { isPagingCloset, isShelfUps, shelfUpsPart } from "../wall-fields/shelf-ups.ts";
 import type { BomItem } from "../bom-items.ts";
+import { siteWork } from "../site-work.ts";
+import { DEFAULT_CONDUIT_SIZE, MATERIAL_WORDS } from "../pathways.ts";
 import { blockOf, cableTypeOf, categoryNameOf, typicalOf, type SetColumn, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -216,6 +220,13 @@ function blocksText(host: SetScheduleHost, ids: ReadonlySet<string>): string {
   if (counts.size === 0) return total;
   const last = (key: string): number => (/^(Not on a plan|Site not named)$/.test(key) ? 1 : 0);
   return `${total} (${[...counts.entries()].sort((a, b) => last(a[0]) - last(b[0]) || a[0].localeCompare(b[0], undefined, { numeric: true })).map(([site, count]) => `${site}: ${count}`).join(", ")})`;
+}
+
+/** "1 Block, BE-2-01 (added)": the Blocks row's count, then the tags of expanders Plot adds with no Device (KAL-612 fixes 128). */
+function addedText(host: SetScheduleHost, entry: PartEntry): string {
+  if (!entry.added?.length) return blocksText(host, entry.ids);
+  const tags = `${entry.added.join(", ")} (added)`;
+  return entry.ids.size ? `${blocksText(host, entry.ids)}, ${tags}` : tags;
 }
 
 /** "Bath: 6, Chocowinity: 22", and a site's floor beside it when that site has more than one ("Bath, Floor 2: 3"). */
@@ -888,7 +899,7 @@ function isNyquistPhone(host: SetScheduleHost, device: Device): boolean {
 }
 
 /** owner: the owner hands it over with an owner-furnished Device on a job the owner furnishes (listed, not bought). */
-type PartEntry = { maker: string; part: string; description: string; qty: number; codes: Set<string>; ids: Set<string>; systems: Set<BomSystem>; byOthers: boolean; owner?: boolean; pole: boolean };
+type PartEntry = { maker: string; part: string; description: string; qty: number; codes: Set<string>; ids: Set<string>; systems: Set<BomSystem>; byOthers: boolean; owner?: boolean; pole: boolean; /** Tags of Blocks Plot adds with no Device (an added zone expander), listed after the count. */ added?: string[] };
 
 /** The words an owner-furnished row Plot adds carries: listed, never bought. */
 const OWNER_WORDS = "(owner furnished, install only)";
@@ -1345,6 +1356,20 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       for (const id of served) have.ids.add(id);
     } else parts.set(key, { maker: "Eastern DataComm", part: LENS_EXP.partNumber, description: LENS_EXP.description, qty: addedExp, codes: new Set<string>(), ids: new Set(served), systems: new Set<BomSystem>(["LENS"]), byOthers: false, pole: false });
   }
+  // A zone expander Plot adds as a DSC or Bosch panel's zones fill (no Device on the plan) is bought too: the Intrusion
+  // Zone Schedule and the wall layout list it (KAL-612 fixes 128). A typed line for the same part stands instead.
+  const alarmAdded = host.devices.some((device) => device.blockId === "block-bp" || device.blockId === "block-be") || host.typicals.some((typical) => typical.kind === "alarm") ? intrusionPlan(host as never).added : [];
+  for (const family of ["dsc", "bosch"] as const) {
+    const mine = alarmAdded.filter((one) => one.family === family);
+    const row = family === "dsc" ? { maker: "DSC", part: "HSM2108", description: "8-Zone Expander Module in PC5003C Cabinet" } : { maker: "Bosch", part: "B208", description: "Octo-Input Module on SDI2" };
+    if (!mine.length || typedItems.has(row.part)) continue;
+    const key = `${row.maker.toLowerCase()}\u0000${row.part.toLowerCase()}`;
+    const have = parts.get(key);
+    const tags = mine.map((one) => one.device.name);
+    const own = host.typicals.find((typical) => typical.library?.id === (family === "dsc" ? "lib-alarm-i19" : "lib-alarm-i27"));
+    if (have) { have.qty += mine.length; have.added = [...(have.added ?? []), ...tags]; if (own) have.codes.add(typicalCode(own)); }
+    else parts.set(key, { ...row, qty: mine.length, codes: new Set<string>(own ? [typicalCode(own)] : []), ids: new Set<string>(), systems: new Set<BomSystem>(["Intrusion"]), byOthers: false, pole: false, added: tags });
+  }
   // A Nyquist system controller is bought with the C4000 software bundle its zone count needs: B1 up to 3 zones, B2 up
   // to 9, B3 up to 24 (paging-design.md 4a; V17 note 1). Watchung's 13 zones bought none (gap 10).
   // The controller may be a part row or the head end's own lead (Lavallette V4, hub job 131 gap 3). A bundle typed under
@@ -1384,7 +1409,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     .map((entry): SetRow => ({
       deviceIds: [...entry.ids],
       // A part we buy with no maker or part number says TBD, not a blank (Isaiah, 2026-10-02).
-      cells: [[...entry.codes].sort().join(", "), systemsText(entry.systems), entry.owner ? `${entry.description} ${OWNER_WORDS}` : entry.byOthers ? `${entry.description} (by others)` : `${entry.description}${packed(entry.maker, entry.part, entry.qty).words}`, tbd(entry.maker, entry.byOthers), tbd(entry.part, entry.byOthers), String(entry.byOthers ? entry.qty : packed(entry.maker, entry.part, entry.qty).qty), `${blocksText(host, entry.ids)}${entry.pole && entry.qty < entry.ids.size ? ` on ${entry.qty} pole${entry.qty === 1 ? "" : "s"}` : ""}`],
+      cells: [[...entry.codes].sort().join(", "), systemsText(entry.systems), entry.owner ? `${entry.description} ${OWNER_WORDS}` : entry.byOthers ? `${entry.description} (by others)` : `${entry.description}${packed(entry.maker, entry.part, entry.qty).words}`, tbd(entry.maker, entry.byOthers), tbd(entry.part, entry.byOthers), String(entry.byOthers ? entry.qty : packed(entry.maker, entry.part, entry.qty).qty), `${addedText(host, entry)}${entry.pole && entry.qty < entry.ids.size ? ` on ${entry.qty} pole${entry.qty === 1 ? "" : "s"}` : ""}`],
     }));
   return { heading: "Parts", rows: bySystem(rows, 1) };
 }
@@ -1532,7 +1557,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
     .map(([code, entry]): SetRow => {
       const type = host.cableTypes.find((item) => item.code.toUpperCase() === code.toUpperCase()) ?? ([CONTROL_CODE, POWER_CODE].includes(code) ? turnstileCableType(host, code) ?? undefined : undefined);
-      const what = type ? `${type.application}, ${type.description}` : code === "TBD" ? "Cable not chosen yet" : "Not in this job's Cable Types";
+      const what = type ? cableWords(type) : code === "TBD" ? "Cable not chosen yet" : "Not in this job's Cable Types";
       // Cable is bought by the foot: the Qty is feet once every run is measured.
       const qty = String(entry.runs);
       // No part number: print its gauge and conductors ("22/2 twisted pair, shielded") and leave the maker blank (Isaiah, 2026-10-02).
@@ -1541,7 +1566,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       const riding = backbone.get(code) ?? 0;
       // The job's waste allowance (KAL-856) goes on what is ordered, not on the feet the runs measure.
       const order = { ...entry, feet: withWasteFt(host, entry.feet) };
-      const bought = isFiberType(type) ? fiberOrderText(order) : boxesText(order, type ? `${type.application} ${type.description}` : "", Boolean(type && compositeParts(host, type.code)));
+      const bought = isFiberType(type) ? fiberOrderText(order) : boxesText(order, type ? cableWords(type, " ") : "", Boolean(type && compositeParts(host, type.code)));
       const boxes = bought && wasteOf(host) > 0 ? `${bought}, with ${wasteOf(host)}% extra` : bought;
       return { deviceIds: [...entry.ids], cells: [code, systemsText(entry.systems), what, maker, type ? tbd(part, false) : "", qty, `${runsText(entry, code)}${boxes}${riding ? ` (${riding} on backbones)` : ""}`] };
     });
@@ -2108,7 +2133,7 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
   const models = [...new Set(underHeadEnd.map((device) => boards.get(device.id)!))];
   const headEndWords = underHeadEnd.length ? `Head End buys the ${underHeadEnd.length === 1 ? "" : `${underHeadEnd.length} `}${models.length === 1 ? models[0]! : "Verkada"} ${underHeadEnd.length === 1 ? "controller" : "controllers"}.` : "";
   const totalWords = [leftOutWords(host, riding), headEndWords].filter(Boolean).map((words) => (/[.]$/.test(words) ? words : `${words}.`)).join(" ");
-  const plotGroups = [deviceGroup(host, own.filter((device) => !poles.includes(device) && !boards.has(device.id))), poleGroup(poles), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
+  const plotGroups = [deviceGroup(host, own.filter((device) => !poles.includes(device) && !boards.has(device.id))), poleGroup(poles), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices), pathwayGroup(host), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
   const groups = [...plotGroups, otherGroup(host), otherGroup(host, true)].filter((group) => group.rows.length > 0);
   return {
     title: "Block Count and Bill of Materials",
@@ -2118,6 +2143,30 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
     // "Blocks 8" over rows adding to 7 once the AC12 moved to Head End), so it leaves the count, and the words say where it went.
     ...(own.length > 0 ? { total: ["Total", "", "Blocks", "", "", String(own.length - underHeadEnd.length), headEndWords ? totalWords : leftOutWords(host, riding)] } : {}),
   };
+}
+
+/**
+ * Conduit the job buys: each route that names its material (pathway --material), by material and size, in 10 ft trade
+ * lengths (ANSI C80.1 and C80.3 lengths for RGS and EMT, NEMA TC 2 for PVC), and the pull boxes the routes name. A route
+ * by others buys none. NYC DEP Waterfowl (blind test set 8 job 04): everything in RGS with pull boxes 1 to 6, and the BOM
+ * bought no conduit at all. A route with no material keeps its old reading: no BOM row, as before.
+ */
+const CONDUIT_LENGTH_FT = 10;
+function pathwayGroup(host: SetScheduleHost): SetGroup {
+  const work = siteWork(host as never, host.sections.flatMap((section) => section.sheets), { ownOnly: true });
+  const rows: SetRow[] = [];
+  for (const run of work.conduit) {
+    if (!run.material || run.feet === null || run.feet <= 0) continue;
+    const typed = run.size === "No size" ? DEFAULT_CONDUIT_SIZE : run.size;
+    // A size typed as a bare number ("1", "1 1/4") reads as inches.
+    const size = /^\d+(\s+\d\/\d)?$|^\d\/\d$/.test(typed.trim()) ? `${typed.trim()}"` : typed;
+    const where = `${run.feet.toLocaleString("en-US")} ft${run.dropFeet ? `, ${run.dropFeet.toLocaleString("en-US")} ft of it drops to the Devices` : ""}${run.pathways.length ? `; ${run.pathways.join(", ")}` : ""}`;
+    rows.push({ deviceIds: [], cells: ["Conduit", "Network", `${MATERIAL_WORDS[run.material]} conduit, ${size}, ${CONDUIT_LENGTH_FT} ft length`, "", "", String(Math.ceil(run.feet / CONDUIT_LENGTH_FT)), where] });
+  }
+  const boxes = work.conduit.reduce((sum, run) => sum + (run.pullBoxes ?? 0), 0);
+  const along = work.conduit.flatMap((run) => run.pullBoxAt ?? []);
+  if (boxes > 0) rows.push({ deviceIds: [], cells: ["Pull box", "Network", "Pull box, 12 x 12 x 4 in., with cover", "", "", String(boxes), [...new Set(along)].join(", ")] });
+  return { heading: "Pathways", rows };
 }
 
 /** A cable home on a lock power supply, as the Cable Schedule reads it (cable.ts). */

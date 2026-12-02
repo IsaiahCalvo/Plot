@@ -2,6 +2,8 @@ import { deviceField, findBlock, type Device } from "../device.ts";
 import { finding, seriesPrefix, typicalCodeOf, typicalOfDevice, type SystemFinding, type SystemHost } from "./host.ts";
 import { deviceHome, type HomeHost } from "../closet-homes.ts";
 import { HSM2204_AUX_MA, HSM2204_OUTPUT_MA, HSM2204_OUTPUTS } from "../typical-gen/presets/dsc-alarm-parts.ts";
+import { BOSCH_EXPANDERS, BOSCH_PANEL_POINTS } from "../typical-gen/presets/bosch-alarm-parts.ts";
+import { floorLabel } from "../floor-label.ts";
 
 /**
  * What each Device is in a Verkada wired intrusion alarm (Davion, 2026-11-02),
@@ -18,17 +20,23 @@ import { HSM2204_AUX_MA, HSM2204_OUTPUT_MA, HSM2204_OUTPUTS } from "../typical-g
  * panel's boards on the floor, then any of them. A typed Panel ("BE-1-02")
  * picks the board.
  */
-export type IntrusionRole = "bp" | "be" | "kp" | "ms" | "ss" | "dpc" | "wh" | "db" | "wds" | "wms" | "om";
+export type IntrusionRole = "bp" | "be" | "kp" | "ms" | "ss" | "dpc" | "wh" | "db" | "wds" | "wms" | "om" | "pb";
 
 const BY_PREFIX: Readonly<Record<string, IntrusionRole>> = { BP: "bp", BE: "be", KP: "kp", MS: "ms", SS: "ss", DPC: "dpc", WH: "wh", DB: "db", WDS: "wds" };
-const BY_CODE: Readonly<Record<string, IntrusionRole>> = { I1: "bp", I2: "be", I3: "kp", I4: "ms", I5: "ss", I6: "dpc", I7: "wh", I8: "db", I11: "wds", I12: "bp", I13: "kp", I15: "wms", I18: "bp", I19: "be", I20: "kp", I21: "ms", I22: "ss", I23: "dpc", I24: "om" };
+// A wired panic button (I10 LENS LD2 on a Verkada zone, I14 on a Verkada AX11 input, I32 on a DSC zone, I31 on a Bosch
+// point) is a zone point like a contact: "pb" (KAL-612 fixes 128; blind test set 8 jobs 02 and 03).
+const BY_CODE: Readonly<Record<string, IntrusionRole>> = {
+  I1: "bp", I2: "be", I3: "kp", I4: "ms", I5: "ss", I6: "dpc", I7: "wh", I8: "db", I10: "pb", I11: "wds", I12: "bp", I13: "kp", I14: "pb", I15: "wms",
+  I18: "bp", I19: "be", I20: "kp", I21: "ms", I22: "ss", I23: "dpc", I24: "om", I32: "pb",
+  I26: "bp", I27: "be", I28: "kp", I29: "ms", I30: "dpc", I31: "pb",
+};
 
 /**
  * DSC PowerSeries Neo (Types I18 to I23, KAL-612 fixes 120; docs/reference/products/dsc.md): the HS2128 has 8 zones on
  * its board and takes up to 15 HSM2108 expanders (8 zones each) and 16 keypads, all on its one Corbus, so no port or
  * chain limit; sirens ride its Bell output (700 mA). Its zones keep no fire alarm tie-in.
  */
-const DSC_CODES = new Set(["I18", "I19", "I20", "I21", "I22", "I23", "I24"]);
+const DSC_CODES = new Set(["I18", "I19", "I20", "I21", "I22", "I23", "I24", "I32"]);
 const DSC_WORDS = /\bDSC\b|\bHS2(?:016|032|064|128)\b|\bHSM2108\b|\bHS2LCD\b|PowerSeries/i;
 export const DSC_PANEL_ZONES = 8;
 export const DSC_EXPANDERS_PER_PANEL = 15;
@@ -43,8 +51,36 @@ export function isDscOutputModule(host: Pick<SystemHost, "stencil" | "typicals">
   return typicalLibraryCode(host, device) === "I24" || typicalSays(host, device, /\bHSM2204\b/i);
 }
 
+/**
+ * Bosch G Series (Types I26 to I31, KAL-612 fixes 128; docs/reference/products/bosch-intrusion.md): a B9512G has 8
+ * points on its board and takes up to 59 B208 modules (8 points each, address x 10 + 1 to 8) and 32 keypads on SDI2;
+ * sirens ride its Output A (1 A at 12 VDC). No point is kept for a fire alarm tie-in.
+ */
+const BOSCH_CODES = new Set(["I26", "I27", "I28", "I29", "I30", "I31"]);
+const BOSCH_WORDS = /\bB(?:9512|8512|6512|5512|4512)G?(?:-E)?\b|\bB208\b|\bB942\b/i;
+
+/** A Bosch alarm Device: a Type I26 to I31, or a Model or Typical part naming a Bosch G or B Series panel or module. */
+export function isBoschAlarm(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
+  return BOSCH_CODES.has(typicalLibraryCode(host, device)) || BOSCH_WORDS.test(deviceField(device, "model")) || typicalSays(host, device, BOSCH_WORDS);
+}
+
+/** The wired panel line a head, board or point is on: DSC or Bosch, whose boards Plot adds as zones fill; else null. */
+export function isWiredHead(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): "dsc" | "bosch" | null {
+  // Bosch first: a DSC job's motion is Bosch's ISC-PDL1-W18G, but only Bosch's own panel and modules match these words.
+  if (isBoschAlarm(host, device)) return "bosch";
+  return isDscAlarm(host, device) ? "dsc" : null;
+}
+
+/** B208 modules a Bosch panel takes, by its Model (B208 manual: 59 on a B9512G, 9 on a B8512G). */
+function boschExpanders(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): number {
+  const words = `${deviceField(device, "model")} ${(typicalOfDevice(host, device)?.parts ?? []).map((part) => part.partNumber).join(" ")}`;
+  const model = /\bB(9512|8512|6512|5512|4512)/i.exec(words)?.[1];
+  return BOSCH_EXPANDERS[`B${model ?? "9512"}${model === "9512" || model === "8512" || !model ? "G" : ""}`] ?? 59;
+}
+
 /** A DSC alarm Device: a Type I18 to I23, or a Model or Typical part naming DSC's panel line. */
 export function isDscAlarm(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
+  if (BOSCH_CODES.has(typicalLibraryCode(host, device))) return false;
   return DSC_CODES.has(typicalLibraryCode(host, device)) || DSC_WORDS.test(deviceField(device, "model")) || typicalSays(host, device, DSC_WORDS);
 }
 
@@ -59,12 +95,19 @@ export const INTRUSION_ROLE_WORDS: Readonly<Record<IntrusionRole, string>> = {
   bp: "Alarm Panel (BP52)", be: "Alarm Expander (BE32)", kp: "Keypad (BK22)", ms: "Motion Sensor (BR11)",
   ss: "Siren Strobe (BZ32)", dpc: "Door Contact (GRI 4460A)", wh: "Wireless Hub (WH52)", db: "Wireless Panic Button (BR33)",
   wds: "Wireless Door Sensor (QC11-W)", wms: "Wireless Motion Sensor (QM11-W)", om: "Output Module (DSC HSM2204)",
+  pb: "Wired Panic Button",
 };
 
 /** The same roles in DSC's words (Types I18 to I23). */
 export const DSC_ROLE_WORDS: Readonly<Partial<Record<IntrusionRole, string>>> = {
   bp: "Alarm Panel (DSC HS2128)", be: "Zone Expander (DSC HSM2108)", kp: "Keypad (DSC HS2LCD)", ms: "Motion Sensor",
-  ss: "Siren", dpc: "Door Contact (GRI 4460A)", om: "Output Module (DSC HSM2204)",
+  ss: "Siren", dpc: "Door Contact (GRI 4460A)", om: "Output Module (DSC HSM2204)", pb: "Wired Panic Button",
+};
+
+/** The same roles in Bosch's words (Types I26 to I31). */
+export const BOSCH_ROLE_WORDS: Readonly<Partial<Record<IntrusionRole, string>>> = {
+  bp: "Control Panel (Bosch B9512G)", be: "Octo-Input Module (Bosch B208)", kp: "Keypad (Bosch B942)", ms: "Motion Sensor",
+  ss: "Siren", dpc: "Door Contact (GRI 4460A)", pb: "Wired Panic Button",
 };
 
 /** Battery devices that pair with a VLink hub over the air: no cable, no zone. */
@@ -91,6 +134,7 @@ export function isBp42(host: Pick<SystemHost, "stencil" | "typicals">, device: D
 
 /** Zones on a wired panel's own board: a BP42 10, a BP52 32, a DSC HS2128 8. */
 export function panelZones(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): number {
+  if (isBoschAlarm(host, device)) return BOSCH_PANEL_POINTS;
   if (isDscAlarm(host, device)) return DSC_PANEL_ZONES;
   return isBp42(host, device) ? BP42_ZONES : ZONES_ON.bp;
 }
@@ -123,10 +167,27 @@ export function intrusionRole(host: Pick<SystemHost, "stencil" | "typicals">, de
     const role = BY_PREFIX[seriesPrefix(host, device).toUpperCase()];
     // A motion sensor on the MS Block with a wireless Typical pairs with a hub: it wants no wired zone (job 48 gap 1).
     if (role === "ms" && isWirelessMotion(host, device)) return "wms";
+    // A wired panic Typical on the DB Block takes a zone, not a hub (blind test set 8 job 02 bug B5: I14 on DB read
+    // "No wireless hub").
+    if (role === "db" && isWiredPanic(host, device)) return "pb";
     if (role) return role;
   }
   if (typicalOfDevice(host, device)?.kind !== "alarm") return null;
-  return BY_CODE[typicalCodeOf(host, device)] ?? (DSC_CODES.has(typicalLibraryCode(host, device)) ? BY_CODE[typicalLibraryCode(host, device)] : undefined) ?? (typicalSays(host, device, /QC11-W/i) ? "wds" : isWirelessMotion(host, device) ? "wms" : null);
+  const lib = typicalLibraryCode(host, device);
+  return BY_CODE[typicalCodeOf(host, device)] ?? (DSC_CODES.has(lib) || BOSCH_CODES.has(lib) || lib === "I10" || lib === "I14" ? BY_CODE[lib] : undefined) ?? (typicalSays(host, device, /QC11-W/i) ? "wds" : isWirelessMotion(host, device) ? "wms" : null);
+}
+
+/** A panic Typical with a cable of its own (I10, I14, I32, I31, or a copy of one): wired, so it takes a zone. */
+function isWiredPanic(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
+  const lib = typicalLibraryCode(host, device);
+  if (BY_CODE[lib] === "pb") return true;
+  const typical = typicalOfDevice(host, device);
+  return typical?.kind === "alarm" && !!typical.wiring && typical.wiring.cables.some((cable) => cable.code) && lib !== "I8";
+}
+
+/** A wired panic button on a Verkada AX11 input (Type I14): it lands on the AX11, not a zone. */
+function isAxPanic(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
+  return typicalLibraryCode(host, device) === "I14" || typicalSays(host, device, /\bAX11\b/i);
 }
 
 /** A battery motion sensor: Type I15, a QM11-W on its Typical or Model, or a motion Typical that says wireless and buys no cable. */
@@ -160,7 +221,35 @@ export type IntrusionPoint = {
 const byTag = (a: Device, b: Device) => a.name.localeCompare(b.name, undefined, { numeric: true });
 const byFloorTag = (a: Device, b: Device) => a.buildingFloor - b.buildingFloor || byTag(a, b);
 
-type Board = { device: Device; role: "bp" | "be"; panel: string; first: number; used: number; zones?: number };
+type Board = { device: Device; role: "bp" | "be"; panel: string; first: number; used: number; zones?: number; closet?: string | null };
+
+/** An expander Plot adds as a DSC or Bosch panel's zones fill: a stand-in Device (id "virtual:BE-1-02") in a closet. */
+export type AddedExpander = {
+  readonly device: Device;
+  readonly panel: string;
+  /** The closet it hangs in (closet-homes.ts id): the one its first zone's cable runs to, else the panel's; null with no closet. */
+  readonly closet: string | null;
+  readonly family: "dsc" | "bosch";
+  /** The bus it rides back to the panel: "Corbus" or "SDI2". */
+  readonly bus: string;
+};
+
+export type IntrusionPlan = { readonly points: IntrusionPoint[]; readonly added: readonly AddedExpander[] };
+
+const BUS: Readonly<Record<"dsc" | "bosch", string>> = { dsc: "Corbus", bosch: "SDI2" };
+/** The part an added expander is: its Model, and the library Typical a job copy of it carries. */
+const ADDED_MODEL: Readonly<Record<"dsc" | "bosch", { model: string; lib: string }>> = { dsc: { model: "DSC HSM2108", lib: "lib-alarm-i19" }, bosch: { model: "Bosch B208", lib: "lib-alarm-i27" } };
+
+/** Expanders a DSC or Bosch panel takes. */
+function expanderLimit(host: Pick<SystemHost, "stencil" | "typicals">, head: Device, family: "dsc" | "bosch"): number {
+  return family === "dsc" ? DSC_EXPANDERS_PER_PANEL : boschExpanders(host, head);
+}
+
+/** The first zone number of a panel's nth expander (0-based): DSC numbers on from the panel's own 8; Bosch by address. */
+function expanderFirst(host: Pick<SystemHost, "stencil" | "typicals">, head: Device | undefined, n: number): number {
+  if (head && isBoschAlarm(host, head)) return (n + 1) * 10 + 1;
+  return (head ? panelZones(host, head) : ZONES_ON.bp) + n * ZONES_ON.be + 1;
+}
 
 /** The panel's RS-485 ports in the order expanders take them: 1 and 3 first (Type I1 draws the first chain on 1), then 2 and 4. */
 export const EXPANDER_PORTS = [1, 3, 2, 4] as const;
@@ -177,6 +266,19 @@ export const EXPANDERS_PER_PANEL = EXPANDER_PORTS.length * EXPANDERS_PER_CHAIN;
  * floor, else the first panel.
  */
 export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | "devices">): IntrusionPoint[] {
+  return intrusionPlan(host).points;
+}
+
+/**
+ * The points, and the expanders Plot adds (KAL-612 fixes 128). A zone with no free board on a DSC or Bosch panel gets a
+ * new HSM2108 or B208, as EDC's designers hang zone expanders in the closets as the zones need them (blind test set 7
+ * job 02 SE-705A p25: ZE#1 to ZE#6 in one enclosure beside the HS2128; blind test set 8 job 03: 11 points read "No free
+ * zone" until two BE Blocks were placed by hand). It hangs in the closet the zone's cable runs to, up to the panel's
+ * limit (15 HSM2108s, 59 B208s on a B9512G). A Verkada BP52 keeps its "add a BE32" finding: its expanders sit out in the
+ * building near their zones, where the designer puts them.
+ */
+export function intrusionPlan(host: Pick<SystemHost, "stencil" | "typicals" | "devices">): IntrusionPlan {
+  const added: AddedExpander[] = [];
   const all = host.devices.flatMap((device) => {
     const role = intrusionRole(host, device);
     return role ? [{ device, role }] : [];
@@ -205,12 +307,15 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
     const n = counts.get(panel) ?? 0;
     counts.set(panel, n + 1);
     const head = byName.get(panel);
-    boards.push({ device, role: "be", panel, first: (head ? panelZones(host, head) : ZONES_ON.bp) + n * ZONES_ON.be + 1, used: 0 });
+    boards.push({ device, role: "be", panel, first: expanderFirst(host, head, n), used: 0 });
     const typed = typedBoard(device, panels);
-    if (head && isDscAlarm(host, head)) {
-      // A DSC expander rides the panel's one Corbus, wired back to its RED BLK YEL GRN; 15 at most.
-      const room = n < DSC_EXPANDERS_PER_PANEL;
-      out.push({ device, role: "be", zone: 0, board: panel, input: room ? "Corbus" : "", auto: !typed, panel, from: room ? { device: head, terminal: "Corbus", panel: true } : null });
+    const family = head ? isWiredHead(host, head) : null;
+    if (head && family) {
+      // A DSC expander rides the panel's one Corbus, wired back to its RED BLK YEL GRN; 15 at most. A Bosch B208 rides
+      // SDI2 (PWR A B COM); 59 at most on a B9512G.
+      const room = n < expanderLimit(host, head, family);
+      const bus = BUS[family];
+      out.push({ device, role: "be", zone: 0, board: panel, input: room ? bus : "", auto: !typed, panel, from: room ? { device: head, terminal: bus, panel: true } : null });
       continue;
     }
     const port = n < EXPANDERS_PER_PANEL ? EXPANDER_PORTS[Math.floor(n / EXPANDERS_PER_CHAIN)]! : 0;
@@ -227,7 +332,7 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
   // Zone 1 of each panel is the fire alarm tie-in Type I1 draws (the FACP's common alarm relay): no
   // contact or motion takes it (Mountainside gap 17).
   // A BP32 has no wired zones: contacts and motions find a BE32, or no zone.
-  for (const device of panels) if (!isWirelessPanel(host, device)) boards.push({ device, role: "bp", panel: device.name, first: 1, used: isDscAlarm(host, device) ? 0 : FIRE_ZONES, zones: panelZones(host, device) });
+  for (const device of panels) if (!isWirelessPanel(host, device)) boards.push({ device, role: "bp", panel: device.name, first: 1, used: isWiredHead(host, device) ? 0 : FIRE_ZONES, zones: panelZones(host, device) });
   for (const device of panels) if (isWirelessPanel(host, device)) boardPanelOnly.set(device.name.toUpperCase(), device.name);
   const boardPanel = new Map([...boards.map((b): [string, string] => [b.device.name.toUpperCase(), b.panel]), ...boardPanelOnly]);
   const panelOf = (device: Device): string => {
@@ -253,6 +358,34 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
   const bellMa = new Map<string, number>();
   const field = all.filter((x) => x.role !== "bp" && x.role !== "be" && x.role !== "om").sort((a, b) => byFloorTag(a.device, b.device));
   const closetOf = homeClosets(host);
+  const closetNameOf = (device: Device): string => ("sections" in host ? deviceHome(host as HomeHost, device)?.closet.name ?? "" : "");
+  const taken = new Set(host.devices.map((d) => d.name.toUpperCase()));
+  const pickFamily = (board: Board): "dsc" | "bosch" | null => { const head = byName.get(board.panel); return head ? isWiredHead(host, head) : null; };
+  // A DSC or Bosch panel with no free zone left for a point gets one more expander, in the point's closet.
+  const addExpander = (device: Device, panel: string, home: string | null): Board | undefined => {
+    const head = byName.get(panel);
+    const family = head ? isWiredHead(host, head) : null;
+    if (!head || !family) return undefined;
+    const n = counts.get(panel) ?? 0;
+    if (n >= expanderLimit(host, head, family)) return undefined;
+    counts.set(panel, n + 1);
+    let k = 1;
+    const floor = floorLabel(device.buildingFloor);
+    while (taken.has(`BE-${floor}-${String(k).padStart(2, "0")}`.toUpperCase())) k += 1;
+    const tag = `BE-${floor}-${String(k).padStart(2, "0")}`;
+    taken.add(tag.toUpperCase());
+    const own = host.typicals.find((typical) => typical.library?.id === ADDED_MODEL[family].lib);
+    const closet = home ?? closetOf(head);
+    // It hangs in that closet and runs the bus cable its Typical names, not the cable of the point that filled the panel.
+    const room = closetNameOf(home ? device : head);
+    const fields: Record<string, string> = { model: ADDED_MODEL[family].model, ...(room ? { location: room } : {}) };
+    const stand = { ...device, id: `virtual:${tag}`, name: tag, blockId: "block-be", seriesId: "series-be", description: "", fields, cable: null, typical: own ? { kind: "ref", typicalId: own.id } : null } as Device;
+    const board: Board = { device: stand, role: "be", panel, first: expanderFirst(host, head, n), used: 0, closet };
+    boards.push(board);
+    added.push({ device: stand, panel, closet, family, bus: BUS[family] });
+    out.push({ device: stand, role: "be", zone: 0, board: panel, input: BUS[family], auto: true, panel, from: { device: head, terminal: BUS[family], panel: true } });
+    return board;
+  };
   const busTurn = new Map<string, number>();
   // VLink hubs a wireless sensor pairs with: a WH52, a BP32 panel, a BK22 on PoE (BP32 and BK22 datasheets: 160 sensors each).
   const hubs = all
@@ -298,9 +431,20 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
       out.push({ device, role, zone: 0, board: panel, input: "Bell", auto, panel, from: { device: dscHead, terminal: "BELL", panel: true } });
       continue;
     }
-    if (role === "kp" && dscHead && isDscAlarm(host, dscHead)) {
-      // DSC: a keypad on Corbus, wired back to the panel.
-      out.push({ device, role, zone: 0, board: panel, input: "Corbus", auto: !typedBoard(device, panels), panel, from: { device: dscHead, terminal: "Corbus", panel: true } });
+    if (role === "ss" && dscHead && isBoschAlarm(host, dscHead)) {
+      // Bosch: a siren on the panel's Output A, 1 A at 12 VDC (B9512G quick installation guide step 6).
+      out.push({ device, role, zone: 0, board: panel, input: "Output A", auto: !typedBoard(device, panels), panel, from: { device: dscHead, terminal: "OUTPUT A", panel: true } });
+      continue;
+    }
+    if (role === "kp" && dscHead && isWiredHead(host, dscHead)) {
+      // DSC: a keypad on Corbus; Bosch: on SDI2; wired back to the panel.
+      const bus = BUS[isWiredHead(host, dscHead)!];
+      out.push({ device, role, zone: 0, board: panel, input: bus, auto: !typedBoard(device, panels), panel, from: { device: dscHead, terminal: bus, panel: true } });
+      continue;
+    }
+    if (role === "pb" && isAxPanic(host, device)) {
+      // A panic button on a Verkada AX11 input (Type I14) takes no zone: Command reads it as an AUX input.
+      out.push({ device, role, zone: 0, board: "AX11", input: "Input", auto: false, panel, from: null });
       continue;
     }
     if (role === "kp" || role === "ss") {
@@ -328,21 +472,24 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
     // but its motion sensors took zones on the second floor's expanders in IDF 3 by tag order, runs up to 537 ft
     // (blind test set 7 job 02, risers p9 to p11 put each floor's motion sensors on its own closet's expanders).
     const home = closetOf(device);
-    const inCloset = home ? boards.filter((b) => free(b) && closetOf(b.device) === home) : [];
-    const pick = boards.find((b) => typed && typed.startsWith(b.device.name.toUpperCase()) && free(b))
+    const inCloset = home ? boards.filter((b) => free(b) && (b.closet !== undefined ? b.closet : closetOf(b.device)) === home) : [];
+    let pick = boards.find((b) => typed && typed.startsWith(b.device.name.toUpperCase()) && free(b))
       ?? nearest(inCloset, device)
       ?? inCloset[0]
       ?? nearest(own, device)
       ?? own.find((b) => b.device.buildingFloor === device.buildingFloor)
       ?? own[0];
+    if (!pick) pick = addExpander(device, panel, home);
     if (!pick) {
       out.push({ device, role, zone: 0, board: "", input: "", auto: true, panel, from: null });
       continue;
     }
     pick.used += 1;
-    out.push({ device, role, zone: pick.first + pick.used - 1, board: pick.device.name, input: `Z${pick.used}`, auto: !typed, panel: pick.panel, from: { device: pick.device, terminal: `Z${pick.used}`, panel: pick.role === "bp" } });
+    // Bosch prints a point's number on the board ("1" to "8"); DSC "Z1" to "Z8".
+    const input = pickFamily(pick) === "bosch" ? `P${pick.used}` : `Z${pick.used}`;
+    out.push({ device, role, zone: pick.first + pick.used - 1, board: pick.device.name, input, auto: !typed, panel: pick.panel, from: { device: pick.device, terminal: input, panel: pick.role === "bp" } });
   }
-  return out;
+  return { points: out, added };
 }
 
 /**
@@ -380,16 +527,20 @@ export function alarmChecks(host: Pick<SystemHost, "stencil" | "typicals" | "dev
     const count = points.filter((p) => p.role === "be" && p.panel === panel).length;
     const head = points.find((p) => p.role === "bp" && p.device.name === panel)?.device;
     const dsc = !!head && isDscAlarm(host, head);
+    const bosch = !!head && isBoschAlarm(host, head);
     const text = !panel
       ? `No alarm panel: ${over.map((p) => p.device.name).join(", ")} have no BP52 to chain to. Place a BP52 (Type I1).`
+      : bosch
+        ? `${panel} has ${count} expanders, and this Bosch panel takes ${expanderLimit(host, head!, "bosch")} on SDI2. ${over.map((p) => p.device.name).join(", ")} land on no panel. Add a panel, or type another panel in their Panel field.`
       : dsc
         ? `${panel} has ${count} expanders, and a DSC HS2128 takes ${DSC_EXPANDERS_PER_PANEL} on its Corbus. ${over.map((p) => p.device.name).join(", ")} land on no panel. Add a panel, or type another panel in their Panel field.`
         : `${panel} has ${count} expanders, and a BP52 takes ${EXPANDERS_PER_PANEL} (4 RS-485 ports, ${EXPANDERS_PER_CHAIN} to a chain). ${over.map((p) => p.device.name).join(", ")} land on no chain. Add a panel, or type another panel in their Panel field.`;
     out.push(finding("alarm", "fail", `chains-${panel}`, text, over.map((p) => p.device)));
   }
-  const lost = points.filter((p) => (p.role === "ms" || p.role === "dpc") && !p.board);
+  const lost = points.filter((p) => (p.role === "ms" || p.role === "dpc" || p.role === "pb") && !p.board);
   const dscJob = points.some((p) => p.role === "bp" && isDscAlarm(host, p.device));
-  if (lost.length > 0) out.push(finding("alarm", "fail", "no-zone", `No free zone: ${lost.map((p) => p.device.name).join(", ")} ${lost.length === 1 ? "lands" : "land"} on no alarm board. Add ${dscJob ? "an HSM2108" : "a BE32"} expander near ${lost.length === 1 ? "it" : "them"}.`, lost.map((p) => p.device)));
+  const boschJob = points.some((p) => p.role === "bp" && isBoschAlarm(host, p.device));
+  if (lost.length > 0) out.push(finding("alarm", "fail", "no-zone", `No free zone: ${lost.map((p) => p.device.name).join(", ")} ${lost.length === 1 ? "lands" : "land"} on no alarm board. ${boschJob || dscJob ? "The panel has all the expanders it takes. Add a panel, or type another panel in their Panel field." : `Add a BE32 expander near ${lost.length === 1 ? "it" : "them"}.`}`, lost.map((p) => p.device)));
   // A DSC Bell output gives 700 mA (HS2128 install guide p5): sirens past that need an HSM2204 output module (Type I24,
   // KAL-612 fixes 126). A note, not a fault: the siren is Plot's pick when the set names none.
   for (const head of points.filter((p) => p.role === "bp" && isDscAlarm(host, p.device))) {

@@ -57,6 +57,17 @@ function brivo(code: string, color: string): string | undefined {
   return map[code]?.[color];
 }
 
+/** HID VertX V100 reader port words (catalog VERTX_PORT; V100 Installation Guide, P1 to P6). */
+function vertx(code: string, color: string): string | undefined {
+  const map: Record<string, Record<string, string>> = {
+    L1: { White: "Data 0", Green: "Data 1", Red: "Reader Power", Black: "Ground" },
+    L5: { Red: "Reader Power", Black: "Ground", Green: "Data 0", White: "Data 1", Orange: "Green LED", Brown: "Beeper" },
+    L3: { Red: "Door Monitor +", Black: "Door Monitor -", White: "Door Monitor +", Green: "Door Monitor -" },
+    L2: { White: "REX +", Green: "REX -" },
+  };
+  return map[code]?.[color];
+}
+
 /**
  * iSTAR ACM reader section words (catalog ISTAR_PORT): C•CURE names a door's inputs DSM (door state monitor) and REX.
  * Software House prints no terminal names in its public sheets, so these carry `check` on the board.
@@ -206,6 +217,8 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   // A Brivo door port prints its own words, whatever board a Mercury or Verkada Typical named (hub job 128).
   const onBrivo = board?.product.maker === "Brivo" ? brivo(cable.code, k.color) : undefined;
   if (onBrivo) return `${port} ${onBrivo}`;
+  const onVertx = board?.product.maker === "HID" ? vertx(cable.code, k.color) : undefined;
+  if (onVertx) return `${port} ${onVertx}`;
   const onIstar = board?.product.maker === "Software House" ? istar(cable.code, k.color) : undefined;
   if (onIstar) return `${port} ${onIstar}`;
   const named = cable.homeTerminals?.[k.color];

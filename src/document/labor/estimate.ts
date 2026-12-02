@@ -1,5 +1,5 @@
 import type { PlotDocument } from "../model.ts";
-import { nyquistAddOn } from "../systems/paging-addon.ts";
+import { namesOtherHead, nyquistAddOn } from "../systems/paging-addon.ts";
 import { amplifierClosets } from "../systems/paging-owner-gear.ts";
 import { deviceField, findBlock, lockPowerValue, poeMasterStation, type Device } from "../device.ts";
 import { isOwnerFurnished, isReplacement, isWork, statusOf } from "../device-status.ts";
@@ -36,7 +36,9 @@ import { lensDevices } from "../systems/lens-roles.ts";
 import { clockDevices, isWireless } from "../systems/clock-roles.ts";
 import { ATS_INTEGRATOR_ID, integratorOnlyIds } from "../systems/lens-sign-typicals.ts";
 import { typicalOfDevice } from "../systems/host.ts";
-import { intrusionRole, isDscAlarm, isWirelessRole, type IntrusionRole } from "../systems/intrusion-points.ts";
+import { isAmplifier, isVolumeControl } from "../systems/paging-zones.ts";
+import { intrusionPlan, intrusionRole, isWiredHead, isWirelessRole, type IntrusionRole } from "../systems/intrusion-points.ts";
+import { isTamperTypical } from "../typicals-builtin-plain.ts";
 import { tradeSizeInches } from "../conduit-size.ts";
 import { PAGING_BACKUP_IDS } from "../wall-fields/catalog.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
@@ -121,6 +123,14 @@ function kindTask(rate: LaborRate, kinds: ReadonlyMap<string, number>, qty: numb
   if (rate.id === "ac.alarm.expander" && kinds.has(OUTPUT_MODULE_KIND)) {
     return (kinds.get(OUTPUT_MODULE_KIND) ?? 0) >= qty ? "Alarm output module, install" : "Alarm expander, output module or wireless hub, install";
   }
+  if (rate.id === "ac.alarm.point") {
+    // Panic buttons and tamper switches take the sensor row too (KAL-612 fixes 128): its words name them.
+    const named = [...kinds.entries()].filter(([, n]) => n > 0);
+    const plain = qty - named.reduce((sum, [, n]) => sum + n, 0);
+    const words = [...(plain > 0 ? ["motion sensor", "contact"] : []), ...named.map(([kind]) => kind)];
+    if (plain <= 0 && words.length === 1) return `${words[0]![0]!.toUpperCase()}${words[0]!.slice(1)}, mount`;
+    return rate.task.replace("(motion sensor or contact)", `(${words.length > 1 ? `${words.slice(0, -1).join(", ")} or ${words.at(-1)}` : words[0]})`);
+  }
   if (rate.id === "ac.alarm.bus") {
     const buses = [...kinds.keys()].sort((a, b) => Number(a === BELL_OUTPUT) - Number(b === BELL_OUTPUT) || a.localeCompare(b));
     const bus = buses.every((name) => name !== BELL_OUTPUT);
@@ -128,6 +138,10 @@ function kindTask(rate: LaborRate, kinds: ReadonlyMap<string, number>, qty: numb
   }
   return rate.task;
 }
+
+/** A wired panic button and a tamper switch on the alarm sensor row. */
+const PANIC_KIND = "panic button";
+const TAMPER_KIND = "tamper switch";
 
 /** A DSC HSM2204 output module on the expander row. */
 const OUTPUT_MODULE_KIND = "output module";
@@ -922,7 +936,13 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   // AMAG's M2150-AC24/4 input board is no Verkada AC24.
   const verkada = atDoor.length > 0 || newBoards.some(({ item }) => /\bAC\d\d\b/i.test(item.partNumber) && !AMAG_BOARD.test(item.partNumber)) || (newBoards.length === 0 && /verkada/i.test(doorWords));
   const mercury = newBoards.some(({ item }) => isHead(item.partNumber));
-  const brand = verkada ? "verkada" : mercury ? "mercury" : null;
+  // New doors on the owner's existing Mercury panels (an LP1502, Lenel's LNL boards, Avigilon ACM on Mercury) still need
+  // their set-up and project management: the calculator prices them per door on the same rows, as it does a Verkada add-on
+  // (Beaufort, adding to Verkada, is EXISTING on C23 and keeps B45 and B46). Washington Irving (blind test set 8 job 02,
+  // gap 9): 19 doors on two existing LP1502s priced no set-up and no project management.
+  const ownersMercury = !verkada && !mercury && (doors + monitors > 0) && panelJob(doc as unknown as PanelHost).existing.some((one) => one.doors.length > 0 && (MERCURY_HEAD.test(deviceField(one.panel.device, "model")) || MERCURY_SUB.test(deviceField(one.panel.device, "model")) || /\b(mercury|lenel|avigilon)\b/i.test(deviceField(one.panel.device, "model")) || one.added.some((board) => MERCURY_SUB.test(board.model))));
+  const brand = verkada ? "verkada" : mercury || ownersMercury ? "mercury" : null;
+  if (ownersMercury) t.notes.push("The new doors land on the owner's existing Mercury panels, so their set-up and project management take the Mercury rows.");
   // The Mercury rows' words name the boards the job buys: Lenel, AMAG, or Mercury itself (kept as it reads on a Mercury job).
   const families = new Set(newBoards.filter(({ item }) => isHead(item.partNumber) || isSub(item.partNumber)).map(({ item }) => (AMAG_BOARD.test(item.partNumber) ? "AMAG" : LENEL_BOARD.test(item.partNumber) ? "Lenel" : ISTAR_BOARD(item.partNumber) ? ISTAR_FAMILY : "Mercury")));
   if (brand === "mercury" && families.size > 0 && !(families.size === 1 && families.has("Mercury"))) t.family = [...families].sort().join(" or ");
@@ -1112,7 +1132,7 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[
 }
 
 /** Alarm sensors: each one a monitor-only point, a "Door Type 4 (DPI ONLY)" column on EDC's access calculator. */
-const ALARM_SENSORS: ReadonlySet<IntrusionRole> = new Set(["ms", "dpc", "wds", "wms", "db"]);
+const ALARM_SENSORS: ReadonlySet<IntrusionRole> = new Set(["ms", "dpc", "wds", "wms", "db", "pb"]);
 
 const alarmDistance = (feet: number): string | null => {
   const rate = distanceRate(feet);
@@ -1141,7 +1161,8 @@ function intrusionLabor(ctx: Ctx): void {
     const data = newRunCount(runs, true);
     const bus = newRunCount(runs, false);
     if (ALARM_SENSORS.has(role)) {
-      t.add("ac.alarm.point", 1, tag);
+      if (role === "pb") t.addKind("ac.alarm.point", 1, tag, PANIC_KIND);
+      else t.add("ac.alarm.point", 1, tag);
       if (!isOwnerFurnished(device)) setUp += 1;
       if (isWirelessRole(role)) {
         t.add("ac.alarm.wireless", 1, tag);
@@ -1168,10 +1189,47 @@ function intrusionLabor(ctx: Ctx): void {
     t.add("ac.board.run", data, tag);
     // DSC's keypads and expanders ride Corbus and its sirens the Bell output (HS2128 install guide pp2-3); Verkada's
     // keypads, expanders and strobes ride RS-485 (BP52 install guide pp15-16).
-    if (role !== "bp") t.addKind("ac.alarm.bus", bus, tag, isDscAlarm(doc as never, device) ? (role === "ss" ? BELL_OUTPUT : "Corbus") : "RS-485");
+    if (role !== "bp") t.addKind("ac.alarm.bus", bus, tag, busWord(doc, device, role));
+  }
+  // Expanders Plot adds as zones fill (intrusion-points.ts): each one the expander row and its bus run to the panel.
+  for (const added of intrusionPlan(doc as never).added) {
+    t.add("ac.alarm.expander", 1, added.device.name);
+    t.addKind("ac.alarm.bus", 1, added.device.name, added.bus);
   }
   if (setUp > 0) t.add("ac.alarm.setup", setUp);
   if (unmeasured.length) t.notes.push(`No cable length yet, so alarm wiring distance adds no hours: ${unmeasured.join(", ")}.`);
+}
+
+/** The bus an alarm Device's run rides: DSC's Corbus or Bell output, Bosch's SDI2 or Output A, else Verkada's RS-485. */
+function busWord(doc: PlotDocument, device: Device, role: IntrusionRole): string {
+  const family = isWiredHead(doc as never, device);
+  if (family === "dsc") return role === "ss" ? BELL_OUTPUT : "Corbus";
+  if (family === "bosch") return role === "ss" ? "Output A" : "SDI2";
+  return "RS-485";
+}
+
+/**
+ * A tamper switch on a panel input (library E5) is a monitor point to the calculator, not a door: the alarm sensor rows
+ * (mount 0.25 h, new wiring 2 h, its distance), as EDC prices a monitor-only point (blind test set 8 job 04 gap 8: four
+ * tamper switches priced as doors, 1 h install each on top).
+ */
+function tamperLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[]): void {
+  const { t } = ctx;
+  door.members.forEach((device) => ctx.handled.add(device.id));
+  // Each switch is its own input, even where two sit close enough to read as one door (two racks side by side).
+  for (const device of door.members.filter((one) => isWork(one))) {
+    const tag = ctx.tag(device);
+    t.addKind("ac.alarm.point", 1, tag, TAMPER_KIND);
+    const runs = runsOf(ctx, [device]);
+    if (newRunCount(runs) === 0) continue;
+    t.add("ac.alarm.wire", 1, tag);
+    const feet = runs.filter((run) => !run.existing && !run.byOthers).map((run) => run.feet).filter((value): value is number => value !== null);
+    if (feet.length === 0) unmeasured.push(tag);
+    else {
+      const rate = alarmDistance(Math.max(...feet));
+      if (rate) t.add(rate, 1, tag);
+    }
+  }
 }
 
 /** Gridless gear by its words: the Sentry 2 (GS2-), the Sentry 0 comms kit (GSO-), or the maker's name. */
@@ -1236,13 +1294,21 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
   // amplifier is a device on E51 ("Amps - Per Device"), counted with the other paging Devices below. Eastern Regional
   // priced one controller for the school while Plot counted three standing amps as controllers (blind test 2 job 05, B3).
   const ampBox = (item: GearItem): boolean => Boolean(item.deviceId && byId.has(item.deviceId) && systemHead(doc, byId.get(item.deviceId)!) !== "pa");
-  const heads = boxes.filter((item) => !ampBox(item) && (item.deviceId || !/amplifier|station bridge/i.test(`${item.label} ${item.description}`)));
+  // The owner's head end, kept, is no controller EDC installs or sets up (blind test 8 job 01: an existing analog head end
+  // counted a Nyquist system controller and its training).
+  const owners = (item: GearItem): boolean => Boolean(item.deviceId && byId.has(item.deviceId) && !isWork(byId.get(item.deviceId)!));
+  const heads = boxes.filter((item) => !ampBox(item) && !owners(item) && (item.deviceId || !/amplifier|station bridge/i.test(`${item.label} ${item.description}`)));
   const loose = boxes.filter((item) => !item.deviceId && !heads.includes(item));
   heads.forEach((item) => item.deviceId && ctx.handled.add(item.deviceId));
   const paging = doc.devices.filter((device) => categoryOf(doc, device) === "paging" && isWork(device) && !ctx.handled.has(device.id));
   const wordsBy = new Map(paging.map((device) => [device.id, wordsOf(doc, device, deviceTypical(doc, device))]));
   // A Nyquist head end makes it a Nyquist job: its calculator counts every device on it, analog speakers too (C4000!E51).
-  const nyquist = heads.some((item) => NYQUIST.test(`${item.maker} ${item.partNumber} ${item.description}`)) || [...wordsBy.values()].some((words) => NYQUIST.test(words));
+  // An amplifier typed as another maker's model ("Bogen M300") is no Nyquist device, whatever its Typical's words say.
+  const otherAmp = (id: string): boolean => {
+    const device = byId.get(id);
+    return !!device && isAmplifier(doc as never, device) && namesOtherHead(deviceField(device, "model"));
+  };
+  const nyquist = heads.some((item) => NYQUIST.test(`${item.maker} ${item.partNumber} ${item.description}`)) || [...wordsBy].some(([id, words]) => !otherAmp(id) && NYQUIST.test(words));
   let lensHours = 0;
   let analogWire = 0;
   // An analog speaker on a Nyquist amplifier is no Nyquist device: C4000!E51 counts "Analog SB" (station bridges),
@@ -1263,6 +1329,23 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
     ctx.handled.add(device.id);
     const words = wordsBy.get(device.id) ?? "";
     const own = ctx.runs.get(device.id) ?? [];
+    // A wall volume control is one more box on the speaker line: the LENS crew's hour, its wire in the speakers' hours.
+    if (isVolumeControl(doc as never, device)) {
+      if (nyquist) t.scope = lensScope();
+      t.add("lens.volume", 1, ctx.tag(device));
+      t.scope = null;
+      analogWire += newRunCount(own, false);
+      if (!nyquist) lensHours += t.rate("lens.volume").hours ?? 0;
+      continue;
+    }
+    // An amplifier on an analog job is a device on the Nyquist calculator's E51, under the paging calculator that is on.
+    if (!nyquist && isAmplifier(doc as never, device)) {
+      t.scope = lensScope();
+      t.add("nq.amp", 1, ctx.tag(device));
+      t.scope = null;
+      analogWire += newRunCount(own, false);
+      continue;
+    }
     const analog = newRunCount(ctx.drawn.get(device.id) ?? [], true) === 0 && !NYQUIST.test(`${findBlock(doc.stencil, device.blockId)?.name ?? ""} ${deviceField(device, "model")}`) && mountOf(device, words) !== null;
     if (nyquist && !analog) {
       t.add("nq.device", 1, ctx.tag(device));
@@ -1535,6 +1618,10 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
       gatewayLabor(ctx, door);
       continue;
     }
+    if (door.members.every((device) => isTamperTypical(deviceTypical(doc, device)))) {
+      tamperLabor(ctx, door, unmeasured);
+      continue;
+    }
     const kind = doorLabor(ctx, door, unmeasured, othersLocks);
     homeOf(door, kind);
     t.scope = null;
@@ -1645,8 +1732,10 @@ function conduitRate(size: string): string | null {
 function conduitLabor(ctx: Ctx): void {
   const { doc, t } = ctx;
   if (doc.devices.some((device) => isHandhole(doc.stencil, device))) return;
-  const work = siteWork(doc, doc.sections.flatMap((section) => section.sheets));
+  // Conduit another trade puts in (pathway --by others) is none of the job's work (blind test set 8 job 03).
+  const work = siteWork(doc, doc.sections.flatMap((section) => section.sheets), { ownOnly: true });
   for (const row of work.conduit) {
+    if (row.pullBoxes) t.add("cabling.pullbox", row.pullBoxes);
     if (row.feet === null || row.feet <= 0) continue;
     const rate = conduitRate(row.size);
     if (rate) t.add(rate, row.feet);

@@ -230,7 +230,17 @@ export const LABOR_RATES: readonly LaborRate[] = [
   // within 20 ft (LENSINSTALL4). An owner's call in docs/research/rule-evidence-audit.md (blind test set 4, job 04).
   r("lens.sign", "Emergency Notification", "ATS signboard, hang on the wall", "signboard", usd(250), `${LENS_DB}!J94:K94 (LENSINSTALL1, "Drop Ceiling/Sheet Rock Wall (per item)")`),
   r("lens.integrator", "Emergency Notification", "ATS EverAlert integrator beside the LENS cabinet", "integrator", usd(100), `${LENS_DB}!K97 (LENSINSTALL4, "Installation as assembly, install within 20'")`),
-  r("lens.clock", "Clocks", "Wireless clock or clock repeater, hang on the wall", "item", usd(250), `${LENS_DB}!J94:K94 (LENSINSTALL1, "Drop Ceiling/Sheet Rock Wall (per item)")`),
+  // A clock is that same $250 as hours of the LENS install crew ($300 an hour, F107), so a company can set its own hours
+  // with `labor set --rate lens.clock --hours` (blind test 8 job 01: refused, the rate took dollars only). 5/6 h x $300 is
+  // the $250 it was.
+  r("lens.clock", "Clocks", "Wireless clock or clock repeater, hang on the wall", "item", h(5 / 6, "lens-install"), `${LENS_DB}!J94:K94 (LENSINSTALL1, "Drop Ceiling/Sheet Rock Wall (per item)", $250 at ${LENS}!F107's $300 an hour)`),
+  // A wall volume control (Bogen AT10A or AT35A): one box on the speaker line, the line in and the speakers out, spliced.
+  // No EDC calculator has a row for it; the LENS tool's hour for one device on that line (P92, a ceiling speaker) is the
+  // nearest (an owner's call, rule-evidence-audit.md, "Owner's calls (fixes 127)"; blind test 8 job 01).
+  r("lens.volume", "Paging", "Wall volume control install", "volume control", h(1, "lens-install"), `${LENS}!P92 (one device on the speaker line, as a ceiling speaker)`),
+  // An amplifier on an analog job is a device on the Nyquist calculator's E51, "Analog SB/Matrix Mixer/IO Cont/Amps - Per
+  // Device", 1 hour set-up and 1 hour install, as a Nyquist amp is (blind test 8 job 01: AMP-1-01 under No rate).
+  r("nq.amp", "Paging", "Amplifier, 1 hour set-up and 1 hour install", "amplifier", h(2, "nq-install"), `${NQ}!E51:F51 ("Analog SB/Matrix Mixer/IO Cont/Amps - Per Device")`),
   // Fiber backbones (EDC Fiber Optic Calculator). Its total is ROUNDUP(misc + innerduct + run + connectors + enclosures +
   // test + breakout kits, 0), cell C11; Plot leaves out innerduct, lifts and breakout kits, which it can't see.
   r("fiber.setup", "Network", "Fiber job set-up and misc", "job", h(4, "cabling"), `${FIBER}!C97 (4 + ROUNDUP(runs / 5, 0)); ${FIBER_LINDE}!C94`),
@@ -252,6 +262,10 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("cabling.conduit.125", "Network", "Conduit, 1-1/4 in., run and fit", "foot", h(0.08, "cabling"), `${NECA_RGS} (1-1/4": 8 h a 100 ft)`),
   r("cabling.conduit.15", "Network", "Conduit, 1-1/2 in., run and fit", "foot", h(0.09, "cabling"), `${NECA_RGS} (1-1/2": 9 h a 100 ft)`),
   r("cabling.conduit.2", "Network", "Conduit, 2 in., run and fit", "foot", h(0.11, "cabling"), `${NECA_RGS} (2": 11 h a 100 ft)`),
+  // A pull box on a conduit run (pathway --pull-boxes; NYC DEP Waterfowl, blind test set 8 job 04, pull boxes 1 to 6 on
+  // SC1-100). No EDC calculator has a row; NECA's Manual of Labor Units (2019-2020, p.197) gives a 12 x 12 x 4 NEMA 1
+  // box 1.25 h, as cited on Mike Holt's forum ("Estimating 12 x 12 JB with NECA MLU"). The conduit rows above are NECA's too.
+  r("cabling.pullbox", "Network", "Pull box, 12 x 12 x 4 in., set and fit", "box", h(1.25, "cabling"), "NECA Manual of Labor Units 2019-2020, p.197 (12 x 12 x 4 NEMA 1 box, 1.25 h); no EDC calculator has a pull box row, its only conduit line is EDC Nyquist Calculator, January 2026 update, C4000!E63"),
   r("cabling.rack", "Network", "Rack, supply and install", "rack", h(2, "cabling"), `${COPPER}!A9 (racks x 2), C159 "rack and plywood"`),
 ];
 

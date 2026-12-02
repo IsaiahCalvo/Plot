@@ -1,6 +1,7 @@
 import type { CableSpec, TypicalSpec } from "../types.ts";
 import { ROOM, landed } from "./lens-kit.ts";
 import { RECEPTACLE } from "./verkada-alarm-parts.ts";
+import { HUSD15BL } from "./alarm-field-parts.ts";
 import { DSC_BATTERY, DSC_CONTACT, DSC_EOL_OHMS, HS2128, HS2LCD, HSM2108, HSM2204, PDL1_W18G, PTD1640U, SD15W, hs2128With, hsm2108With } from "./dsc-alarm-parts.ts";
 
 /**
@@ -158,4 +159,24 @@ export const ALARM_I24: TypicalSpec = landed({
   ] },
 });
 
-export const DSC_ALARM_TYPICALS: readonly TypicalSpec[] = [ALARM_I18, ALARM_I19, ALARM_I20, ALARM_I21, ALARM_I22, ALARM_I23, ALARM_I24];
+/**
+ * I32: a wired panic (hold-up) button on its own DSC zone (KAL-612 fixes 128; blind test set 8 job 03 rank 3: Plot's only
+ * wired panic was the LENS LD2 on a Verkada zone). The Potter HUSD-15BL's N.C. contact holds the zone closed through the
+ * 5.6 kΩ resistor; both buttons pressed open it and the switch latches until reset (Potter data sheet 8880126).
+ */
+export const ALARM_I32: TypicalSpec = landed({
+  ...base("I32"),
+  context: { kind: "av", ...ROOM, views: [{ mount: "wall", under: "desk", caption: "Under the Desk or Counter - Section", widthIn: 36 }], cableCallout: ["22/2 Cable (L3)", "thru J-hooks or 3/4\" conduit"] },
+  deviceOrder: ["BE", "PB"],
+  parts: [hsm2108With(["Z1", "Z1 COM"], true), HUSD15BL],
+  cables: [{ id: "L3", code: "L3", label: "PB-xx-yy", conductors: [wire("Red", { resistor: EOL }), wire("Black")] }],
+  avLines: [{ cable: "L3", from: { part: "BE", lands: ["Z1", "Z1 COM"] }, drops: [{ part: "PB", lands: ["NC", "COMM"] }] }],
+  operation: { heading: "Wired Panic Button", paragraphs: ["The button's contact is closed at rest. Pressing both buttons opens the zone, and the panel sends a silent panic alarm whether it is armed or not. The button latches until you reset it with its tool."] },
+  notes: { heading: "Notes:", paragraphs: [
+    "1. Fix the button under the desk or counter top, out of sight, where the seated person's hand reaches it. Confirm each spot with the owner.",
+    `2. 22/2 (L3): Red to N.C. and Zn, Black to COMM and COM. Leave N.O. unused. ${EOL_NOTE("the Red lead")}`,
+    "3. Give each button its own zone, so the call center sees which room called. Program it as a 24-hour silent panic zone at the keypad.",
+  ] },
+});
+
+export const DSC_ALARM_TYPICALS: readonly TypicalSpec[] = [ALARM_I18, ALARM_I19, ALARM_I20, ALARM_I21, ALARM_I22, ALARM_I23, ALARM_I24, ALARM_I32];

@@ -1,4 +1,6 @@
 import { rawRunAllowanceFt } from "../cable-allowances.ts";
+import { withMonitorBoardWords } from "../monitor-board-words.ts";
+import { cableWords } from "../cable-words.ts";
 import { elevatorCabOf, elevatorDataRuns, floorRelayText, floorSelectWhere } from "./elevator-runs.ts";
 import { TURNSTILE_HEADING, turnstileBankCableRows } from "./turnstile-runs.ts";
 import { routeInchesBetween, routeTakesBus } from "../panel-layout/bus-route.ts";
@@ -54,7 +56,7 @@ import { closetText, drawnRunOf, homeClosetOf, panelClosetOf, runClosetOf, homeD
 import { panelAtDoor, panelOffCloset, TO_THE_DOOR_PANEL } from "../panel-at-door.ts";
 import { lensLandings } from "../systems/lens-power.ts";
 import { isHead, isStrobe, lensDevices, lensHeadFor, lensRole } from "../systems/lens-roles.ts";
-import { ampZones, pagingZones, type Zone } from "../systems/paging-zones.ts";
+import { ampZones, pagingZones, tapLineV, zoneKey, type Zone } from "../systems/paging-zones.ts";
 import { tieInSpeakers, TIE_IN_CLOSET, TIE_IN_PATHWAY, TIE_IN_TO } from "../systems/paging-tie-in.ts";
 import { stationPorts } from "./paging.ts";
 import { typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
@@ -170,7 +172,9 @@ type Base = Pick<CableRun, "deviceId" | "device" | "floor" | "typical">;
 
 /** The Typical with its bare switch home marked "(By Others)" where the detail prints it so (switch-home-detail.ts). */
 function switchHomeOf<T extends Typical | null | undefined>(host: SetScheduleHost, typical: T): T {
-  return (typical ? withOthersSwitchHome(host as never, typical) : typical) as T;
+  // A library E1 names the input board its contacts really land on, as H01 and its detail do: a Lenel job's rows read
+  // "Input Monitor Module (MR16IN)" over LNL-1100s (blind test set 8, job 04 bug 3; monitor-board-words.ts).
+  return (typical ? withOthersSwitchHome(host as never, withMonitorBoardWords(host, typical)) : typical) as T;
 }
 
 const PANEL_HOME = /access control panel|controller|\bacp\b|reader interface|door module/i;
@@ -263,6 +267,26 @@ function zoneAmpOf(host: SetScheduleHost, device: Device): Device | null {
   return zoneOfSpeaker(host, device)?.amp?.device ?? null;
 }
 
+/**
+ * "70 V Zone Output" said at the voltage the zone really runs: a 25 V zone's line reads "25 V Zone Output". The library
+ * speakers' home words say 70 V, and a job whose zones run at 25 V (blind test 8 job 01: every speaker tapped "1/2 W @
+ * 25 V") printed 70 V on every row. Words of no known voltage stay as they are.
+ */
+export function withZoneVolts(host: SetScheduleHost, device: Device, words: string): string {
+  if (!/\b(70|25) V Zone Output\b/.test(words)) return words;
+  const volts = zoneVoltsOf(host, device);
+  return volts ? words.replace(/\b(70|25) V Zone Output\b/, `${volts} V Zone Output`) : words;
+}
+
+/** The one voltage a Device's zone runs at (its speakers' taps), else its own Tap's; null when they say none or two. */
+function zoneVoltsOf(host: SetScheduleHost, device: Device): 70 | 25 | null {
+  const own = zoneOfSpeaker(host, device);
+  const key = zoneKey(deviceField(device, "zone"));
+  const zone = own ?? (key ? zonesOf(host).find((z) => z.key === key || z.key.startsWith(`${key}@`)) : undefined);
+  if (zone && new Set(zone.lineVs).size === 1) return zone.lineVs[0]!;
+  return tapLineV(device);
+}
+
 function enclosureText(host: SetScheduleHost, device: Device, home: string | undefined): string {
   // A Verkada alarm zone or bus run ends on its board's zone, or on the expander before it (Mountainside gap 4).
   const hop = alarmHopOf(host, device);
@@ -296,10 +320,10 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
     const fed = zones[Number(channel[1]) - 1];
     if (fed) return zoneTypeWords(host, words.replace(/^Zone \d+/i, `Zone ${fed}`), fed);
   }
-  // An amplifier home: the amplifier in the Device's closet, then the zone words.
+  // An amplifier home: the amplifier in the Device's closet, then the zone words, at the zone's own voltage.
   if (/amplifier/i.test(words)) {
     const amp = amplifierOf(host, device);
-    return amp ? words.replace(/^amplifier\b/i, amp) : words;
+    return withZoneVolts(host, device, amp ? words.replace(/^amplifier\b/i, amp) : words);
   }
   // A subpanel enclosure's RS-485 lands on its controller (Linden, job 173 gap 3).
   const head = !words ? subpanelHead(host, device) : null;
@@ -1054,7 +1078,8 @@ function looped(host: SetScheduleHost, run: CableRun, link: LoopLink | ChainLink
   const chain = link && "kind" in link ? link : undefined;
   const local = chain?.kind === "gateway" ? ownSupplyRun(host, run, chain.code) : null;
   if (local) return local;
-  if (!link || run.part || (chain ? run.code.toUpperCase() !== chain.code.toUpperCase() : !/^U1/.test(run.code))) return run;
+  // A zone's line is speaker wire (U1) or, on an analog intercom's room lines, the station cable (U5, West Penn 25357B).
+  if (!link || run.part || (chain ? run.code.toUpperCase() !== chain.code.toUpperCase() : !/^U1|^U5$/.test(run.code))) return run;
   const linked = run.runId ? linkRunsOf(host, run.deviceId).find((one) => one.id === run.runId) : undefined;
   if (linked && (linked.b.kind !== "open" || linked.lengthFt !== undefined)) return run;
   const where = deviceField(link.prev, "location").trim();
@@ -1071,7 +1096,7 @@ function looped(host: SetScheduleHost, run: CableRun, link: LoopLink | ChainLink
   if (chain?.kind === "bus" && run.to.trim()) return { ...run, feed: { to: link.feed, closet: run.closet }, ...measured };
   // Off a splitter Device the row names the output too, "SPL-1-02 OUTPUT 1" (hub job 174 gap 4).
   const to = chain?.out ? `${link.prev.name} ${chain.out}` : link.prev.name;
-  return { ...run, to, closet: where ? `${link.prev.name}, ${where}` : link.prev.name, feed: { to: link.feed, closet: run.closet }, ...measured };
+  return { ...run, to, closet: where ? `${link.prev.name}, ${where}` : link.prev.name, feed: { to: link.feed || run.to, closet: run.closet }, ...measured };
 }
 
 /** The codes of a Device's Typical cables that carry power only (M18's E2: Red + and Black − at home). */
@@ -1140,7 +1165,7 @@ export function cableTypeText(host: SetScheduleHost, code: string): string {
   const type = cableTypeOf(host, code);
   if (!type) return code === "TBD" ? "Not chosen yet" : "Not in this job's Cable Types";
   // Cable the job reuses says so on every row, so nobody pulls it new (Englewood gap 3).
-  const words = `${type.application}, ${type.description}`;
+  const words = cableWords(type);
   // Not when the Cable Type's own words already say so: Englewood's A1X read "Existing Cable Reused (No New
   // Cable), Existing CAT5e/CAT6 (existing, reused)" (look pass 11).
   const said = /\breused?\b/i.test(words) && /\bexisting\b/i.test(words);

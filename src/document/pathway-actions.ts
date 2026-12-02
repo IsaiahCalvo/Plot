@@ -5,11 +5,14 @@ import {
   devicesNearRoute,
   isPathwayKind,
   kindHasSize,
+  kindTakesByOthers,
+  kindTakesConduit,
   LAYER_PATHWAYS,
   pathwayLayerFor,
   polylineLengthIn,
   type Pathway,
   type PathwayKind,
+  type PathwayMaterial,
 } from "./pathways.ts";
 import { viewportBoxInches, type Sheet, offCanvas, CANVAS_REACH_IN } from "./sheet.ts";
 
@@ -28,6 +31,12 @@ export type PathwayPatch = {
   readonly spacingFt?: number;
   /** A home run's feet past its last point, off the Sheet. Null clears it. */
   readonly beyondFt?: number | null;
+  /** Another trade's conduit: true marks it, null clears it. */
+  readonly byOthers?: true | null;
+  /** RGS, EMT or PVC; null clears it. */
+  readonly material?: PathwayMaterial | null;
+  /** Pull boxes along the route; null or 0 clears them. */
+  readonly pullBoxes?: number | null;
   readonly points?: readonly Point[];
   readonly deviceIds?: readonly string[];
 };
@@ -44,6 +53,9 @@ export type PathwayAction =
       readonly toLabel?: string;
       readonly spacingFt?: number;
       readonly beyondFt?: number;
+      readonly byOthers?: true;
+      readonly material?: PathwayMaterial;
+      readonly pullBoxes?: number;
       /** Devices he clicked while drawing; the ones the route passes are added. */
       readonly deviceIds?: readonly string[];
     }
@@ -106,8 +118,14 @@ function cleanBeyond(value: number | null | undefined): number | undefined {
   return Math.round(value);
 }
 
+function cleanPullBoxes(value: number | null | undefined): number | undefined {
+  if (value === undefined || value === null || value === 0) return undefined;
+  if (!Number.isInteger(value) || value < 0 || value > 999) throw new Error("Type the pull boxes as a whole number from 0 to 999");
+  return value;
+}
+
 /** The Pathway as stored: words trimmed, empty ones left off. */
-function shaped(input: Omit<Pathway, "size" | "toLabel" | "spacingFt" | "beyondFt" | "labelAt"> & { size?: string; toLabel?: string; spacingFt?: number; beyondFt?: number; labelAt?: Point }): Pathway {
+function shaped(input: Omit<Pathway, "size" | "toLabel" | "spacingFt" | "beyondFt" | "labelAt" | "byOthers" | "material" | "pullBoxes"> & { size?: string; toLabel?: string; spacingFt?: number; beyondFt?: number; labelAt?: Point; byOthers?: true; material?: PathwayMaterial; pullBoxes?: number }): Pathway {
   // A home run keeps a trade size typed on it: it runs in that conduit, and the GC count (site-work.ts) adds its feet
   // (Hillsdale drew each pole's home run with --size 2", and the size was dropped; blind test 2 round 5, job 06 gap 3).
   const size = kindHasSize(input.kind) || input.kind === "homeRun" ? cleanText(input.size) : undefined;
@@ -125,6 +143,9 @@ function shaped(input: Omit<Pathway, "size" | "toLabel" | "spacingFt" | "beyondF
     ...(labelAt ? { labelAt } : {}),
     ...(spacingFt ? { spacingFt } : {}),
     ...(input.kind === "homeRun" && input.beyondFt ? { beyondFt: input.beyondFt } : {}),
+    ...(input.byOthers && kindTakesByOthers(input.kind) ? { byOthers: true as const } : {}),
+    ...(input.material && kindTakesConduit(input.kind) ? { material: input.material } : {}),
+    ...(input.pullBoxes && kindTakesConduit(input.kind) ? { pullBoxes: input.pullBoxes } : {}),
     deviceIds: [...new Set(input.deviceIds)],
   };
 }
@@ -155,6 +176,9 @@ export function drawPathwayOn(sheet: Sheet, devices: readonly PlacedLike[], acti
     toLabel: action.toLabel,
     spacingFt: cleanSpacing(action.spacingFt),
     beyondFt: cleanBeyond(action.beyondFt),
+    byOthers: action.byOthers,
+    material: action.material,
+    pullBoxes: cleanPullBoxes(action.pullBoxes),
     deviceIds: [...clicked, ...passed],
   });
   if ((sheet.pathways ?? []).some((item) => item.id === pathway.id)) throw new Error("That pathway is already on this Page");
@@ -182,6 +206,9 @@ export function editPathwayOn(sheet: Sheet, devices: readonly PlacedLike[], acti
     labelAt: patch.labelAt === null ? undefined : patch.labelAt !== undefined ? labelSpot(sheet, patch.labelAt) : current.labelAt,
     spacingFt: patch.spacingFt !== undefined ? cleanSpacing(patch.spacingFt) : current.spacingFt,
     beyondFt: patch.beyondFt !== undefined ? cleanBeyond(patch.beyondFt) : current.beyondFt,
+    byOthers: patch.byOthers !== undefined ? patch.byOthers ?? undefined : current.byOthers,
+    material: patch.material !== undefined ? patch.material ?? undefined : current.material,
+    pullBoxes: patch.pullBoxes !== undefined ? cleanPullBoxes(patch.pullBoxes) : current.pullBoxes,
     deviceIds: patch.deviceIds ? onlyHere(patch.deviceIds, devices, sheet.id) : current.deviceIds,
   });
   return { ...sheet, pathways: (sheet.pathways ?? []).map((item) => (item.id === current.id ? next : item)) };

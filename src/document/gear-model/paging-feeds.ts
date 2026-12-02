@@ -1,5 +1,5 @@
 import { inExistingRack } from "../set-schedules/bom-cabinets.ts";
-import { isWork } from "../device-status.ts";
+import { isExisting, isWork } from "../device-status.ts";
 import { isDcSignalTypical } from "../dc-signal.ts";
 import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
@@ -187,7 +187,10 @@ export function pagingPlan(
     if (amps.includes(amp) || ampKey(amp) !== closet.key) continue;
     amps.push(amp);
   }
-  for (const amp of amps) {
+  // The owner's head end kept in this closet already feeds an amplifier added beside it its audio: no telephone
+  // interface of EDC's (blind test 8 job 01: a UTI1 bought and priced beside an existing analog head end).
+  const ownersHead = host.devices.some((d) => isExisting(d) && systemHead(host, d) === "pa" && ampCloset(host, closets, d)?.key === closet.key);
+  for (const amp of ownersHead ? [] : amps) {
     const input = ampInterface(amp, host as unknown as AmpHost);
     if (input && !boxes.some((b) => b.equipment.id === input.id)) boxes.unshift({ equipment: input, tag: input === PAGING_INTERFACE ? `UTI-${floorLabel(closet.floor)}-01` : freeTag(`PA-${floorLabel(closet.floor)}`, taken), lands: [] });
   }

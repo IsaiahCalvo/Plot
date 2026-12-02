@@ -7,6 +7,7 @@ import { DOOR_AIPHONE_IX_DA_MORTISE } from "./typical-gen/presets/door-aiphone-m
 import { DOOR_GATE_TRIGGER } from "./typical-gen/presets/door-gate-trigger.ts";
 import { DOOR_LOCK_ONLY, DOOR_OPERATOR_LOCK_BY_OTHERS, DOOR_READER_ONLY } from "./typical-gen/presets/door-plain-mercury.ts";
 import { DOOR_LOCAL_ALARM, DOOR_STRIKE_ONLY } from "./typical-gen/presets/door-strike-only.ts";
+import { DOOR_TAMPER_E5 } from "./typical-gen/presets/door-tamper-e5.ts";
 import { DOOR_MAGLOCK_OPERATOR, DOOR_PAIR_MULTIPOINT, DOOR_PAIR_TWO_LOCKS } from "./typical-gen/presets/door-pair-mercury.ts";
 import { ELEVATOR_FLOOR_RELAYS } from "./typical-gen/presets/reader-elevator-relay.ts";
 import { TURNSTILE } from "./typical-gen/presets/turnstile.ts";
@@ -150,4 +151,23 @@ export const BUILTIN_E4 = door("E", 4, "Local Door Alarm, Door Contact, Alarm an
   BOX,
 ], DOOR_LOCAL_ALARM, cables("D2"), "DA-D-xx-yy");
 
-export const BUILTIN_PLAIN_DOORS: readonly Typical[] = [BUILTIN_A46, BUILTIN_A47, BUILTIN_A48, BUILTIN_A49, BUILTIN_B9, BUILTIN_B10, BUILTIN_B11, BUILTIN_B12, BUILTIN_A50, BUILTIN_D4, BUILTIN_G1, BUILTIN_T1, BUILTIN_A51, BUILTIN_E4, BUILTIN_A52];
+/**
+ * E5: a tamper switch on an enclosure or rack door, on a panel input as a monitor point (door-tamper-e5.ts; blind test
+ * set 8 job 04). Its title, riser line and labor read it as a tamper switch, not a door (isTamperTypical).
+ */
+export const BUILTIN_E5: Typical = {
+  ...door("E", 5, "On an Enclosure or Rack Door, Wired to a Panel Input", [row("Tamper Switch, Plunger, Closed Loop, Frame Mount in the Enclosure or Rack", "GRI", "TS-20")], DOOR_TAMPER_E5, cables("L3"), "TS-xx-yy"),
+  title: "Detail",
+  operation: {
+    ingress: "No door: the switch watches the enclosure or rack door.",
+    egress: "Opening the enclosure or rack door opens the switch, and the access control system reports a tamper alarm.",
+    fireAlarm: "A fire alarm changes nothing at this switch.",
+  },
+  notes: ["Cable Label: xx-Floor Number, yy-Device Number.", ...(DOOR_TAMPER_E5.notes?.paragraphs.map((note) => note.replace(/^\d+\.\s*/, "")) ?? [])],
+};
+
+/** A Typical drawn from E5 (a job's copy keeps the library id): a tamper switch, not a door. */
+export const isTamperTypical = (typical: Pick<Typical, "library" | "wiring"> | null | undefined): boolean =>
+  typical?.library?.id === "lib-door-e5" || !!typical?.wiring?.parts.some((part) => part.label === "Tamper Switch");
+
+export const BUILTIN_PLAIN_DOORS: readonly Typical[] = [BUILTIN_A46, BUILTIN_A47, BUILTIN_A48, BUILTIN_A49, BUILTIN_B9, BUILTIN_B10, BUILTIN_B11, BUILTIN_B12, BUILTIN_A50, BUILTIN_D4, BUILTIN_G1, BUILTIN_T1, BUILTIN_A51, BUILTIN_E4, BUILTIN_A52, BUILTIN_E5];

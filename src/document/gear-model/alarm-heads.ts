@@ -1,10 +1,12 @@
 import { deviceField, type Device } from "../device.ts";
 import { isWallAlarmPanel, systemHead, type HomeHost } from "../closet-homes.ts";
 import type { Equipment } from "../wall-fields/catalog.ts";
-import type { Closet, WallFieldHost } from "../wall-fields/closets.ts";
+import { IMPLICIT_CLOSET_KEY, type Closet, type WallFieldHost } from "../wall-fields/closets.ts";
 import { BE32, BP52 } from "../typical-gen/presets/verkada-alarm-parts.ts";
 import type { HeadEndBox } from "./head-ends.ts";
-import { expanderInCloset, isDscAlarm, isDscOutputModule } from "../systems/intrusion-points.ts";
+import { expanderInCloset, intrusionPlan, isBoschAlarm, isDscAlarm, isDscOutputModule } from "../systems/intrusion-points.ts";
+import { typicalOfDevice } from "../systems/host.ts";
+import { B208, B9512G } from "../typical-gen/presets/bosch-alarm-parts.ts";
 import { HS2128, HSM2108, HSM2204 } from "../typical-gen/presets/dsc-alarm-parts.ts";
 
 /**
@@ -48,6 +50,34 @@ export const DSC_OUTPUT_MODULE: Equipment = {
   size: size(HSM2204.size), power: "16.5 VAC plug-in transformer",
 };
 
+/** The Bosch G Series panel in its B8103 enclosure and the B208 module (Types I26, I27; bosch-alarm-parts.ts). */
+export const BOSCH_PANEL: Equipment = {
+  id: "B9512G", kind: "alarmPanel", label: "B9512G", maker: "Bosch",
+  description: "Control Panel in B8103 Enclosure, Battery Inside (Type I26)", partNumber: "B9512G",
+  size: size(B9512G.size), power: "16.5 VAC plug-in transformer",
+};
+export const BOSCH_EXPANDER: Equipment = {
+  id: "B208", kind: "alarmPanel", label: "B208", maker: "Bosch",
+  description: "Octo-Input Module, Powered from SDI2 (Type I27)", partNumber: "B208",
+  size: size(B208.size), power: "From the alarm panel",
+};
+
+/**
+ * An expander as its Model or its Typical names it: a BE whose Typical was swapped to a Bosch B208 (swap-part) or whose
+ * Model says one is that part, never the Verkada BE32 (blind test set 8 job 02 bug B4: the gear list kept the BE32).
+ */
+function expanderEquipment(h: WallFieldHost, d: Device): Equipment {
+  if (isDscOutputModule(h, d)) return DSC_OUTPUT_MODULE;
+  if (isBoschAlarm(h, d)) return BOSCH_EXPANDER;
+  if (isDscAlarm(h, d)) return DSC_EXPANDER;
+  const model = deviceField(d, "model").trim();
+  const part = (typicalOfDevice(h as never, d)?.parts ?? []).find((one) => !one.byOthers && one.partNumber.trim());
+  const typed = model && !/BE32/i.test(model) ? model : part && !/BE32/i.test(part.partNumber) ? `${part.maker ? `${part.maker} ` : ""}${part.partNumber}`.trim() : "";
+  if (!typed) return ALARM_EXPANDER;
+  const { power: _power, ...rest } = ALARM_EXPANDER;
+  return { ...rest, id: typed, label: typed, maker: part && typed.endsWith(part.partNumber) ? part.maker : "", description: part?.description || "Alarm Expander", partNumber: typed, power: "From the alarm panel" };
+}
+
 /**
  * The panel as his Model field names it: a BP32 is not a BP52 with a battery and cellular module inside, so its
  * box carries its own part number and plain words (the wall showed a BP52 the job did not have; hub job 35).
@@ -71,9 +101,13 @@ export function alarmHeads(h: WallFieldHost, closet: Closet): HeadEndBox[] {
   return [
     // A panel whose Location names a room that is not this closet (a BP32 in the lobby, hub job 35) is not on this wall,
     // as an expander out in the building is not. One whose Model names another panel is drawn as that model.
-    ...of("bp").filter((d) => expanderInCloset(d, closet)).map((d) => ({ equipment: isDscAlarm(h, d) ? DSC_PANEL : typedAlarmPanel(d), tag: d.name, deviceId: d.id, lands: [] })),
+    ...of("bp").filter((d) => expanderInCloset(d, closet)).map((d) => ({ equipment: isBoschAlarm(h, d) ? BOSCH_PANEL : isDscAlarm(h, d) ? DSC_PANEL : typedAlarmPanel(d), tag: d.name, deviceId: d.id, lands: [] })),
     // An expander out in the building (its Location names no closet) mounts near its zones, not on this wall.
-    ...of("be").filter((d) => expanderInCloset(d, closet)).map((d) => ({ equipment: isDscOutputModule(h, d) ? DSC_OUTPUT_MODULE : isDscAlarm(h, d) ? DSC_EXPANDER : ALARM_EXPANDER, tag: d.name, deviceId: d.id, lands: [] })),
+    ...of("be").filter((d) => expanderInCloset(d, closet)).map((d) => ({ equipment: expanderEquipment(h, d), tag: d.name, deviceId: d.id, lands: [] })),
+    // Expanders Plot adds as a DSC or Bosch panel's zones fill hang in the closet their first zone's cable runs to.
+    ...(here.some((d) => systemHead(host(h), d) === "bp" || systemHead(host(h), d) === "be") || h.devices.some((d) => systemHead(host(h), d) === "bp")
+      ? intrusionPlan(h as never).added.filter((one) => (one.closet ?? IMPLICIT_CLOSET_KEY) === closet.key).map((one) => ({ equipment: one.family === "bosch" ? BOSCH_EXPANDER : DSC_EXPANDER, tag: one.device.name, lands: [] }))
+      : []),
   ];
 }
 

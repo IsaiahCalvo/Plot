@@ -66,8 +66,45 @@ export type Pathway = {
    * run at "TO MDF" on the crop's edge, and the cable still runs the rest (Hoboken Jackson St, B02: 206 ft typed).
    */
   readonly beyondFt?: number;
+  /**
+   * The conduit is another trade's (the electrician's): the cable still measures along it, but the job buys no conduit and
+   * prices no conduit labor for it. Harrison Rec Center's spec has the EC furnish all conduit (blind test set 8 job 03).
+   */
+  readonly byOthers?: true;
+  /** The conduit's material, RGS, EMT or PVC: the Bill of Materials buys it by material and size (PATHWAY_MATERIALS). */
+  readonly material?: PathwayMaterial;
+  /** Pull boxes along a conduit route: the Bill of Materials buys them and labor prices them. */
+  readonly pullBoxes?: number;
   readonly deviceIds: readonly string[];
 };
+
+/**
+ * Conduit materials a route can name. NYC DEP Waterfowl (blind test set 8 job 04, SC1-101 note 10) runs all cabling in
+ * rigid galvanized steel: 3/4" to each device, 1" trunks, pull boxes 1 to 6 (SC1-100). EMT and PVC are the other two
+ * raceways NEC Chapter 3 names for low voltage work inside and underground (NEC 358, 352).
+ */
+export const PATHWAY_MATERIALS = ["RGS", "EMT", "PVC"] as const;
+export type PathwayMaterial = (typeof PATHWAY_MATERIALS)[number];
+export const MATERIAL_WORDS: Readonly<Record<PathwayMaterial, string>> = { RGS: "Rigid galvanized steel (RGS)", EMT: "Electrical metallic tubing (EMT)", PVC: "Rigid PVC, Schedule 40" };
+
+/** RGS, EMT or PVC from his words ("rigid", "rgs", "emt", "pvc"), else null. */
+export function materialOf(text: string | undefined | null): PathwayMaterial | null {
+  const word = (text ?? "").trim().toLowerCase();
+  if (/^(rgs|grc|rmc|rigid|rigid steel|galvanized rigid|rigid galvanized steel)$/.test(word)) return "RGS";
+  if (/^(emt|thinwall)$/.test(word)) return "EMT";
+  if (/^(pvc|sch ?40|schedule 40)$/.test(word)) return "PVC";
+  return null;
+}
+
+/** Whether a route kind can carry a conduit material and pull boxes: a conduit, or a home run drawn in conduit. */
+export function kindTakesConduit(kind: PathwayKind): boolean {
+  return kind === "conduit" || kind === "homeRun";
+}
+
+/** Whether a route kind can be another trade's: any but the owner's existing conduit, which is no one's new work. */
+export function kindTakesByOthers(kind: PathwayKind): boolean {
+  return kind !== "existingConduit";
+}
 
 export function isPathwayKind(value: unknown): value is PathwayKind {
   return typeof value === "string" && (PATHWAY_KINDS as readonly string[]).includes(value);
@@ -88,18 +125,18 @@ export function spacingOf(pathway: Pick<Pathway, "spacingFt">): number {
 }
 
 /** What the Schedule and the panel call it: Conduit 3/4", Home run to IDF-1. */
-export function pathwayLabel(pathway: Pick<Pathway, "kind" | "size" | "toLabel" | "spacingFt" | "beyondFt">): string {
+export function pathwayLabel(pathway: Pick<Pathway, "kind" | "size" | "toLabel" | "spacingFt" | "beyondFt"> & Partial<Pick<Pathway, "byOthers" | "material">>): string {
   const word = PATHWAY_WORD[pathway.kind];
   if (pathway.kind === "homeRun") {
     const to = pathway.toLabel?.trim();
     const beyond = pathway.beyondFt ? `, ${pathway.beyondFt} ft more off the Page` : "";
-    return `${to ? `${word} to ${to}` : word}${beyond}`;
+    return `${to ? `${word} to ${to}` : word}${beyond}${pathway.byOthers ? ", conduit by others" : ""}`;
   }
   if (pathway.kind === "jHooks") {
     return `${word} every ${spacingOf(pathway)} ft`;
   }
-  const size = pathway.size?.trim();
-  return size ? `${word} ${size}` : word;
+  const size = [pathway.size?.trim(), pathway.material].filter(Boolean).join(" ");
+  return `${size ? `${word} ${size}` : word}${pathway.byOthers ? ", by others" : ""}`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -139,6 +176,9 @@ export function parsePathway(value: unknown): Pathway | null {
     ...(labelAt ? { labelAt } : {}),
     ...(spacing ? { spacingFt: spacing } : {}),
     ...(value.kind === "homeRun" && typeof value.beyondFt === "number" && Number.isFinite(value.beyondFt) && value.beyondFt > 0 ? { beyondFt: value.beyondFt } : {}),
+    ...(kindTakesByOthers(value.kind) && value.byOthers === true ? { byOthers: true as const } : {}),
+    ...(kindTakesConduit(value.kind) && typeof value.material === "string" && materialOf(value.material) ? { material: materialOf(value.material)! } : {}),
+    ...(kindTakesConduit(value.kind) && typeof value.pullBoxes === "number" && Number.isInteger(value.pullBoxes) && value.pullBoxes > 0 && value.pullBoxes <= 999 ? { pullBoxes: value.pullBoxes } : {}),
     deviceIds,
   };
 }
