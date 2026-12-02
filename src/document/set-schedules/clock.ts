@@ -2,7 +2,7 @@ import { deviceField, type Device } from "../device.ts";
 import { isWork } from "../device-status.ts";
 import { formatHeight } from "../typical-gen/parts.ts";
 import { CLOCK_HEIGHTS } from "../systems/clock-products.ts";
-import { clockDevices, clockProduct, CLOCK_ROLE_WORDS, faces, isIpClock, type ClockRole } from "../systems/clock-roles.ts";
+import { clockDevices, clockProduct, CLOCK_ROLE_WORDS, faces, hasWireGuard, isIpClock, type ClockRole } from "../systems/clock-roles.ts";
 import { poeWattsOf } from "../systems/poe-check.ts";
 import { bubbleCableText, byFloorThenTag, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
@@ -55,7 +55,7 @@ export function clockSchedule(host: SetScheduleHost): SetTable {
       deviceIds: [device.id],
       cells: [
         device.name, locationOf(device, host), CLOCK_ROLE_WORDS[role], deviceField(device, "model") || product?.model || "", SIZE[role] ?? "", role === "mc" || role === "rpt" || role === "cb" || role === "cbh" ? "" : String(faces(role)),
-        role === "cw2" || role === "cp2" ? "Pole" : "Wall", height(role, deviceField(device, "mountHeight")), role === "cwg" ? "Y" : role === "mc" || role === "rpt" || role === "cb" || role === "cbh" ? "" : "N",
+        role === "cw2" || role === "cp2" ? "Pole" : "Wall", height(role, deviceField(device, "mountHeight")), hasWireGuard(host as never, device, role) ? "Y" : role === "mc" || role === "rpt" || role === "cb" || role === "cbh" ? "" : "N",
         power(host, device, role), bubbleCableText(host, device) || "None", feeds, typicalText(host, device), sheetOf(device),
       ],
     };

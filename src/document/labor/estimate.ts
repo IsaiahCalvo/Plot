@@ -35,7 +35,7 @@ import type { SetScheduleHost } from "../set-schedules/table.ts";
 import { inOwnersRack } from "../systems/paging-owner-gear.ts";
 import { preampRuns } from "../systems/paging-preamp-runs.ts";
 import { lensDevices } from "../systems/lens-roles.ts";
-import { clockDevices, isWireless } from "../systems/clock-roles.ts";
+import { clockDevices, isNetworkSynced, isWireless } from "../systems/clock-roles.ts";
 import { ATS_INTEGRATOR_ID, integratorOnlyIds } from "../systems/lens-sign-typicals.ts";
 import { typicalOfDevice } from "../systems/host.ts";
 import { isAmplifier, isVolumeControl } from "../systems/paging-zones.ts";
@@ -1578,7 +1578,7 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
 }
 
 /**
- * ATS signboards and their integrator, wireless clocks and clock repeaters: no EDC calculator gives them hours, so each
+ * ATS signboards and their integrator, wireless, Bluetooth and Wi-Fi clocks, clock repeaters and Bluetooth bridges: no EDC calculator gives them hours, so each
  * takes the LENS tool's per-item install for a device on a sheetrock wall, and the integrator its assembly install
  * (rates.ts lens.sign, lens.integrator, lens.clock; an owner's call). Brigantine listed 122 clocks, 13 signs, 2
  * integrators and a repeater under No rate (blind test set 4, job 04).
@@ -1595,7 +1595,9 @@ function schoolSystemsLabor(ctx: Ctx): void {
     if (typicalOfDevice(doc as never, device)?.library?.id === ATS_INTEGRATOR_ID) t.add("lens.integrator", 1, ctx.tag(device));
   }
   for (const { device, role } of clockDevices(doc as never)) {
-    if (!(isWireless(role) || role === "rpt") || !isWork(device) || ctx.handled.has(device.id)) continue;
+    // Primex's Bluetooth and Wi-Fi clocks hang as a 900 MHz one does, and its Bluetooth bridge is one more device on the
+    // wall: the same per-item install (Baxter ES, blind test set 9 job 02: Z11, Z12 and Z13 took no hours).
+    if (!(isWireless(role) || isNetworkSynced(role) || role === "rpt" || role === "cbh") || !isWork(device) || ctx.handled.has(device.id)) continue;
     ctx.handled.add(device.id);
     t.add("lens.clock", 1, ctx.tag(device));
   }

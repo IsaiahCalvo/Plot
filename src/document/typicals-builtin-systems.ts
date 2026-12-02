@@ -43,6 +43,8 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   Z11: "Bluetooth Clock (Primex, Battery)",
   Z12: "Clock Bluetooth Bridge (Primex, PoE)",
   Z13: "Wi-Fi Clock (Primex, Battery)",
+  Z14: "Gym Bluetooth Clock with Wire Guard (Primex, Battery)",
+  Z15: "Gym Wi-Fi Clock with Wire Guard (Primex, Battery)",
 };
 
 /** "Weatherproof Junction Box (by others)": the words without it, and whether it was there. */

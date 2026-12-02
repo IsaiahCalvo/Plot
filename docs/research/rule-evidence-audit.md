@@ -2490,3 +2490,12 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | Schedule import key with a status word | Job 03 (Begich MS) prints existing points as "DPC-1-01 (Existing)"; the owner's list has the bare tag | A bare tag matches its row when only the status word differs; an exact match still wins |
 | View number before a scale note | Job 04 FM-E001 and PU-E001 "ZONE PLAN - FIRST FLOOR 1 1/16"=1'-0"" | A mixed number that is no standard scale, whose fraction is one, reads as the fraction; 1 1/2" stays |
 | Axis P3267-LVE (N47) | Fox Lane MS (set 9 job 01) drawings p.4 "EC to provide and install Axis P3267-LVE camera", p.3 key note 6 at 10 ft above grade; Axis datasheet 487409 | On the Q2 outside wall detail, as N53's P3247-LVE (same housing). Only a wall mount: no set shows another |
+
+## KAL-612 fixes 148 (blind test set 9 round 2: paging, clocks and gates)
+
+| Rule | Evidence | Plot's pick |
+| --- | --- | --- |
+| How far a gate pedestal stands from the barrier arm | Fox Lane MS (set 9 job 01) E9.02: "Distance can not exceed 12' from gate arm". LiftMaster MegaArm manual p.5: controls for users "at least six feet (6') away from any moving part of the gate"; p.15: "Do not allow control devices to be within 10' of gate or operator" | The station-to-arm run (D5's E2) is measured as 12 ft at the gate plus slack and the job's allowances. The 6 ft and 10 ft minimums against the engineer's 12 ft maximum are an owner's call |
+| Primex wire guard on a gym clock | Primex Accessories sheet: 100-000345 "Sync 18" X 18" Analog Clock Wire Guard (for 12.5" and 16" clock)"; Plot's Bluetooth clock is Primex's 12 in 142-DC110W01 | Z14 (Bluetooth) and Z15 (Wi-Fi) hang behind 100-000345. Whether the 12 in clock takes the same guard is an owner's call |
+| Labor for Bluetooth and Wi-Fi clocks and the bridge | No EDC calculator prices them; Plot's other clocks take the LENS tool's per-item wall install (lens.clock) | The same lens.clock install, one per clock and one per bridge |
+| A zone's home run and its loop share one tag (item 1) | Blind test set 9 job 01 asks for a tag each; merged tests (bughunt-17, bughunt-28, existing-speaker-wire, cli-e2e-2, kal612-fixes-143) pin one zone tag on every speaker of the loop and no clash in `job check` | Not built: waits on the owner's OK |

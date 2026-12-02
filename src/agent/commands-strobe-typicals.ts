@@ -58,6 +58,25 @@ export function newClockTypicalStep(root: string, before: () => ReadonlySet<stri
 }
 
 /**
+ * The step `device set --model` ends with: a clock whose new Model says Bluetooth or Wi-Fi takes Primex's Typical, as a
+ * new one does (a CW Z11 or Z13, a gym CWG Z14 or Z15). Baxter ES typed a gym clock Primex after placing it, and it
+ * stayed on Sapling's Z3 (blind test set 9 job 02 bug 1).
+ */
+export function retypedClockTypicalStep(root: string, ids: () => ReadonlySet<string>): Step {
+  return (doc) => {
+    const swaps = newClockTypicalSwaps(doc as never, ids());
+    if (!swaps.length) return [];
+    const moved = new Set(swaps.flatMap((swap) => swap.devices.map((d) => d.id)));
+    // The library clock Typical they leave goes too when no other Device uses it: the CWG's Sapling Z3 stayed on its
+    // own detail Sheet beside the Primex one.
+    const left = new Set(doc.devices.filter((d) => moved.has(d.id)).map((d) => typicalOfDevice(doc as never, d)).filter((t) => !!t?.library?.id.startsWith("lib-clock-")).map((t) => t!.id));
+    const stillUsed = new Set(doc.devices.filter((d) => !moved.has(d.id)).map((d) => typicalOfDevice(doc as never, d)?.id));
+    const drop = [...left].filter((id) => !stillUsed.has(id)).map((typicalId): PlotAction => ({ type: "deleteTypical", typicalId, toLibrary: true }));
+    return [...swaps.flatMap((swap) => libraryTypicalActions(root, doc, swap.libraryId, swap.devices.map((d) => d.id))), ...drop];
+  };
+}
+
+/**
  * The step a batch of new Devices ends on: a library Typical the batch copied in that no Device uses once the steps
  * above moved them off it goes again. A network repeater copied in Z6, its Block's default, then took Z10; Z6 stayed
  * unprinted, so after Renumber the set printed Z1, Z2, Z3 and Z5 (blind test set 4, job 04, round 2 bug 4).

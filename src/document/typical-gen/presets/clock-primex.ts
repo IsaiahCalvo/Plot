@@ -16,6 +16,10 @@ import { ROOM, landed } from "./lens-kit.ts";
  * - Bluetooth analog clock, white plastic, 12 in, battery: 142-DC110W01 (Primex Bluetooth clock collection).
  * - Wi-Fi analog clock, plastic, battery (Primex Wi-Fi clock collection): it joins the school's Wi-Fi and needs no
  *   bridge. Primex's page prints no part number for it.
+ * - Wire guard for a gym clock (KAL-612 fixes 148, Baxter ES bug 1: a CWG typed Primex stayed on Sapling's Z3 and its
+ *   SAG-1200): Primex Accessories sheet (primexinc.com, read 2026-12-02), part 100-000345 "Sync 18" X 18" Analog Clock
+ *   Wire Guard (for 12.5" and 16" clock)", 18 in square, 3 in deep. Z14 and Z15 are Z11 and Z13 behind that guard, as
+ *   Sapling's Z3 is Z2 behind its SAG-1200.
  */
 
 const LEGEND = ["Cable Label:", "xx-Floor Number", "yy-Device Number"];
@@ -32,6 +36,12 @@ export const WIFI_CLOCK: PartSpec = {
   id: "CLK", kind: "other", label: "Wi-Fi Clock, 12.5 in", nameLines: ["Wi-Fi Clock, 12.5 in", "(Primex Sync, Battery)"],
   keyText: "Primex, Sync Wi-Fi Analog Clock, 12.5 in, Plastic Frame, Battery, Wi-Fi Analog Clock", productId: "Primex Wi-Fi Analog Clock",
   size: { w: 12.5, h: 12.5, d: 2 }, mount: { heightIn: 96, ref: "floor" }, slot: "wall", face: "both", dimension: true, terminals: [],
+};
+
+/** Primex 100-000345, drawn over the clock as Sapling's guard is (clock-parts.ts GUARD). */
+export const PRIMEX_GUARD: PartSpec = {
+  id: "GRD", kind: "mountKit", art: "guard", within: "CLK", label: "Wire Guard", keyText: "Primex, Sync Analog Clock Wire Guard, 18 x 18 in, for 12.5 in and 16 in Clocks, 100-000345", productId: "Primex 100-000345",
+  size: { w: 18, h: 18, d: 3 }, mount: { heightIn: 120, ref: "floor" }, slot: "wall", face: "both", terminals: [],
 };
 
 export const BLUETOOTH_BRIDGE: PartSpec = {
@@ -80,5 +90,35 @@ export const CLOCK_Z13: TypicalSpec = {
     "1. The owner's IT gives each clock a Wi-Fi network and opens NTP (UDP 123) and the clock server to it.",
     "2. Check the Wi-Fi signal at each clock before you hang it.",
     "3. Clock shall be mounted {CLK} AFF to center, unless otherwise noted.",
+  ] },
+};
+
+/** A gym clock's view: the clock 10'-0" to center, above the wall padding, as Sapling's Z3 hangs it (clock.ts). */
+const GYM_WALL = { mount: "wall" as const, caption: "Gym Wall - Elevation", widthIn: 60 };
+const GUARD_NOTE = "Every gym, multipurpose and locker room clock gets a wire guard (Primex 100-000345).";
+
+export const CLOCK_Z14: TypicalSpec = {
+  ...base("Z14"),
+  context: { kind: "av", ...ROOM, ceilingIn: 240, views: [GYM_WALL] },
+  parts: [{ ...BLUETOOTH_CLOCK, mount: { heightIn: 120, ref: "floor" } }, PRIMEX_GUARD],
+  cables: [], avLines: [],
+  operation: { heading: "Clock Operation", paragraphs: ["Battery clock behind a steel wire guard: it takes the time from the Bluetooth bridge, clock to clock. No cable."] },
+  notes: { heading: "Notes:", paragraphs: [
+    `1. ${GUARD_NOTE} One Bluetooth bridge (Type Z12) per floor of each building.`,
+    "2. One clock on each main wall the players and bleachers face. Not behind a basketball hoop.",
+    "3. Clock shall be mounted {CLK} AFF to center, above the wall padding, unless otherwise noted.",
+  ] },
+};
+
+export const CLOCK_Z15: TypicalSpec = {
+  ...base("Z15"),
+  context: { kind: "av", ...ROOM, ceilingIn: 240, views: [GYM_WALL] },
+  parts: [{ ...WIFI_CLOCK, mount: { heightIn: 120, ref: "floor" } }, PRIMEX_GUARD],
+  cables: [], avLines: [],
+  operation: { heading: "Clock Operation", paragraphs: ["Battery clock behind a steel wire guard: it joins the school's Wi-Fi and takes the time from the clock server. No bridge and no cable."] },
+  notes: { heading: "Notes:", paragraphs: [
+    `1. ${GUARD_NOTE} Check the Wi-Fi signal at the clock before you hang it.`,
+    "2. One clock on each main wall the players and bleachers face. Not behind a basketball hoop.",
+    "3. Clock shall be mounted {CLK} AFF to center, above the wall padding, unless otherwise noted.",
   ] },
 };

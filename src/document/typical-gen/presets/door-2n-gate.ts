@@ -1,4 +1,5 @@
-import type { CableSpec, PartSpec, TypicalSpec } from "../types.ts";
+import type { CableSpec, DoorContext, PartSpec, TypicalSpec } from "../types.ts";
+import { BARRIER } from "../door-openings.ts";
 import { TWO_N_IP_VERSO } from "./door-2n.ts";
 import { DOOR_VERKADA_GATE, GATE_A7, GATE_OPERATOR } from "./door-verkada-gate.ts";
 
@@ -58,6 +59,8 @@ const BARRIER_OPERATOR: PartSpec = {
   keyText: "Barrier Arm Operator (by others)",
   nameLines: ["Barrier Arm", "Operator"],
   boxCaption: ["Open", "Input"],
+  // Its key bubble on the tower cabinet the elevation draws (door-openings.ts barrier), halfway up.
+  mount: { heightIn: BARRIER.padIn + BARRIER.cabinetIn / 2, ref: "floor" },
   terminals: [
     { name: "OPEN 1", text: "", role: "signal" },
     { name: "COM", text: "", role: "signal" },
@@ -74,8 +77,16 @@ const ARM_E2: CableSpec = {
   ],
 };
 
+/**
+ * A barrier arm lane, not D2's slide gate: the tower cabinet, its arm across the 12 ft lane, and the station's pedestal
+ * (Fox Lane MS, blind test set 9 job 01 gap 11: D5 drew two gate leaves with a grid and no pedestal or arm). Walls of
+ * 30 in each side leave room for the cabinet and the pedestal beyond the curbs.
+ */
+const BARRIER_CTX: DoorContext = { ...(DOOR_VERKADA_GATE.context as DoorContext), opening: "barrier", wallIn: 30, pedestalIn: PEDESTAL_VERSO.mount.heightIn - PEDESTAL_VERSO.size.h / 2, stationIn: { w: PEDESTAL_VERSO.size.w, h: PEDESTAL_VERSO.size.h } };
+
 export const DOOR_2N_GATE: TypicalSpec = {
   ...DOOR_VERKADA_GATE,
+  context: BARRIER_CTX,
   code: "D5",
   title: "Door Type D5 Layout and Wiring",
   parts: [PEDESTAL_VERSO, READER_MODULE, KEYPAD_MODULE, FRAME, PEDESTAL, BARRIER_OPERATOR],

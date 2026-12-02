@@ -67,7 +67,7 @@ import { accessDoors } from "../document/set-schedules/access.ts";
 import { applySteps, openJob } from "./session.ts";
 import { doorLandings, keepLandingsActions } from "./keep-landings.ts";
 import type { Step } from "./session.ts";
-import { dropUnusedNewTypicalsStep, newClockTypicalStep, newSignTypicalStep, newStrobeTypicalStep } from "./commands-strobe-typicals.ts";
+import { dropUnusedNewTypicalsStep, newClockTypicalStep, newSignTypicalStep, newStrobeTypicalStep, retypedClockTypicalStep } from "./commands-strobe-typicals.ts";
 import { holdsDevices, notAFloorPlanMessage } from "../document/sheet.ts";
 import { isWork, statusFromWords } from "../document/device-status.ts";
 import { cameraMounting, cameraView } from "../document/set-schedules/camera.ts";
@@ -945,7 +945,7 @@ export const DEVICE_COMMANDS: Command[] = [
         // A door sent to another closet lands on a panel there, or the reply says why not (closet-panel.ts).
         const closetMove = flag(args, "closet") !== undefined && flag(args, "panel") === undefined ? [closetPanelStep(() => ids, panelWords)] : [];
         const newCamera = flag(args, "typical") !== undefined && flag(args, "model") === undefined ? [typicalCameraStep(() => ids, cleared)] : [];
-        return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), ...actions, ...closetMove, ...newCamera, ...(flag(args, "model") !== undefined ? [stationCableStep(() => new Set(ids))] : [])];
+        return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), ...actions, ...closetMove, ...newCamera, ...(flag(args, "model") !== undefined ? [stationCableStep(() => new Set(ids))] : []), ...(flag(args, "model") !== undefined && flag(args, "typical") === undefined ? [retypedClockTypicalStep(ctx.root, () => new Set(ids))] : [])];
       });
       const job = arg(args, 0, "the job");
       const result = panelWords.moved.length || panelWords.hints.length

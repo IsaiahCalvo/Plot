@@ -1,6 +1,6 @@
 import { WEIGHT, pt, type PathSeg, type Prim } from "./geometry.ts";
 import { placeSymbol } from "./symbols/index.ts";
-import { edges, openingOf, px, py, type DoorView } from "./door-view.ts";
+import { edges, openingOf, px, py, WALL_OFFSET_IN, type DoorView } from "./door-view.ts";
 
 /**
  * The openings other than a plain single door, drawn in the elevation the way
@@ -27,6 +27,7 @@ export function drawOpening(v: DoorView, withLever: boolean, leverIn: number): P
   const out: Prim[] = [{ t: "line", x1: px(v, 0), y1: v.floorY, x2: px(v, v.totalIn), y2: v.floorY, w: WEIGHT.thin, tag: "floor" }];
   const kind = openingOf(v);
   if (kind === "turnstile") return [...out, ...pedestals(v, rect)];
+  if (kind === "barrier") return [...out, ...barrier(v, rect)];
   out.push(rect(v.frameL, 0, v.frameR, top + ctx.frameIn), rect(v.openL, 0, v.openR, top));
   const lever = (leaf: "active" | "inactive") => {
     const { latch, latchSign } = edges(v, leaf);
@@ -172,4 +173,37 @@ function pedestals(v: DoorView, rect: Pen): Prim[] {
     rect(v.openL, 12, v.openL + wing, PEDESTAL_IN + 8),
     rect(v.openR - wing, 12, v.openR, PEDESTAL_IN + 8),
   ];
+}
+
+/**
+ * A barrier arm lane, from the makers' documents (LiftMaster MegaArm Tower manual, read 2026-12-02): p.6 the tower
+ * cabinet 41-1/2 in tall and about 14 in wide, on a pad 6 in above grade; p.3 and p.19 a 12 ft, 3 in tubular aluminum
+ * arm. The arm's hub sits near the cabinet top. The station stands on its own gooseneck pedestal on the approach side
+ * (2N IP Verso; the engineer's E9.02: within 12 ft of the arm), drawn on the entry face only, its post from grade to the
+ * station's foot. Fox Lane MS (blind test set 9 job 01 gap 11) drew two gate leaves with a grid for D5.
+ */
+export const BARRIER = { padIn: 6, padWideIn: 20, cabinetIn: 41.5, cabinetWideIn: 14.25, armIn: 3, armBelowTopIn: 5, postWideIn: 3, plateWideIn: 10, plateIn: 1 } as const;
+
+function barrier(v: DoorView, rect: Pen): Prim[] {
+  const { hinge, latch, latchSign } = edges(v);
+  const out: Prim[] = [];
+  // The operator cabinet beyond the hinge-side curb, as the operator part's own slot puts it (door-view.ts wallHinge).
+  const cab = hinge - latchSign * (v.ctx.frameIn + WALL_OFFSET_IN);
+  const top = BARRIER.padIn + BARRIER.cabinetIn;
+  out.push({ ...rect(cab - BARRIER.padWideIn / 2, 0, cab + BARRIER.padWideIn / 2, BARRIER.padIn), tag: "pad" });
+  out.push({ ...rect(cab - BARRIER.cabinetWideIn / 2, BARRIER.padIn, cab + BARRIER.cabinetWideIn / 2, top), tag: "armOperator" });
+  // The arm, down, from the cabinet's lane side across the lane.
+  const armY = top - BARRIER.armBelowTopIn;
+  const from = cab + latchSign * (BARRIER.cabinetWideIn / 2);
+  out.push({ ...rect(from, armY - BARRIER.armIn / 2, latch, armY + BARRIER.armIn / 2), tag: "arm" });
+  if (v.face === "entry") {
+    // The station's pedestal beyond the latch-side curb (wallLatch), its post up to the station's foot.
+    const post = latch + latchSign * (v.ctx.frameIn + WALL_OFFSET_IN);
+    const foot = Math.max(BARRIER.plateIn + 12, (v.ctx.pedestalIn ?? 36));
+    out.push({ ...rect(post - BARRIER.plateWideIn / 2, 0, post + BARRIER.plateWideIn / 2, BARRIER.plateIn), tag: "pedestalPlate" });
+    out.push({ ...rect(post - BARRIER.postWideIn / 2, BARRIER.plateIn, post + BARRIER.postWideIn / 2, foot), tag: "pedestalPost" });
+    // The station on the post: the Verso's three-module stack, about 4-1/4 x 13-3/4 in (door-2n-gate.ts).
+    if (v.ctx.stationIn) out.push({ ...rect(post - v.ctx.stationIn.w / 2, foot, post + v.ctx.stationIn.w / 2, foot + v.ctx.stationIn.h), tag: "station" });
+  }
+  return out;
 }

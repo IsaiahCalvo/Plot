@@ -662,9 +662,10 @@ export interface Jumper {
  * The opening a door typical shows. `pair`: two leaves meeting at an
  * astragal, the active leaf on `hingeSide`. `slider`: an automatic sliding
  * glass door with its operator header. `gate`: a mesh cage door or gate.
- * `overhead`: an overhead or roll-up door. `turnstile`: a pedestal lane.
+ * `overhead`: an overhead or roll-up door. `turnstile`: a pedestal lane. `barrier`: a vehicle lane closed by a barrier
+ * arm, its operator cabinet on the hinge side and the station's pedestal on the latch side (door-openings.ts).
  */
-export type Opening = "single" | "pair" | "slider" | "gate" | "overhead" | "turnstile";
+export type Opening = "single" | "pair" | "slider" | "gate" | "overhead" | "turnstile" | "barrier";
 
 /** A door opening seen in elevation. Inches. */
 export interface DoorContext {
@@ -731,6 +732,10 @@ export interface DoorContext {
   astragal?: boolean;
   /** No ceiling drawn or labelled (Galaxy D2's overhead door). */
   noCeiling?: boolean;
+  /** A `barrier` lane: the height the station's pedestal post reaches, the station's foot (inches above grade). */
+  pedestalIn?: number;
+  /** A `barrier` lane: the station's outline on its pedestal, inches. */
+  stationIn?: { readonly w: number; readonly h: number };
   /** The junction box on both elevations this far right of the view's middle, points (SE-011 G1: -1.1). */
   jbDx?: number;
 }
