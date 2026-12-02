@@ -26,7 +26,7 @@ import { ROOM, landed } from "./lens-kit.ts";
 const BASE = DOOR_A1_OSDP;
 
 /** HID RPK40: the spec's multiclass reader with keypad, Wiegand, 10 to 28.5 VDC (17440 2.09). */
-export const HID_RPK40_KEY = "Multiclass Card Reader with Keypad, Wiegand, HID RPK40";
+export const HID_RPK40_KEY = "Multiclass Card Reader with Keypad, Wiegand, HID RPK40, 12 VDC";
 const rpk40 = (spec: TypicalSpec): TypicalSpec => ({
   ...spec,
   parts: spec.parts.map((p) => (p.id === "CR" ? { ...p, keyText: HID_RPK40_KEY, productId: "HID RPK40" } : p)),
@@ -133,7 +133,7 @@ export const READER_ONLY_WIEGAND: TypicalSpec = {
  */
 export const LENEL_LNL_CK: PartSpec = {
   id: "KP", kind: "other", label: "Command Keypad", nameLines: ["Command Keypad", "(Lenel LNL-CK)"],
-  keyText: "Lenel, Command Keypad, LCD, RS-485, LNL-CK", productId: "Lenel LNL-CK", drawMa: 175,
+  keyText: "Lenel, Command Keypad, LCD, RS-485, LNL-CK, on 3-Gang Box", productId: "Lenel LNL-CK", drawMa: 175,
   size: { w: 6.75, h: 5, d: 1 }, mount: { heightIn: 45.5, ref: "floor" }, slot: "wall", face: "both", operable: true, dimension: true,
   terminals: [
     { name: "12 VDC IN", pin: "1", lead: "Red", role: "power+" },

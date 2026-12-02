@@ -107,7 +107,8 @@ export function modelActions(gear: ClosetGear, row: BoxRow, text: string | Typed
   // A rack part Plot has no catalog row for (a Hoffman open 4-post frame) keeps Plot's size, from the closet's rack
   // choice, and takes his part number, maker and words (NYC DEP Waterfowl, blind test set 8 job 04: gear set refused
   // E4DR19FM45U, so the set kept the Tripp Lite cabinet).
-  if (item.kind === "rack" && text !== null) return typedRack(gear, row, text, by);
+  // A size asked as a name ("RACK12", "12U") still goes to closet wall --rack, which sizes the rack.
+  if (item.kind === "rack" && text !== null && !(typeof text === "string" && /^(rack\s*-?\s*\d+|\d+\s*u)$/i.test(text.trim()))) return typedRack(gear, row, text, by);
   const refuse = why(item, gear);
   if (refuse) throw new GearError(refuse);
   const reset = (): OverrideAction[] => (item.hand?.includes("model") ? [set(gear.closet.key, item.key, "model", undefined, by)] : []);
