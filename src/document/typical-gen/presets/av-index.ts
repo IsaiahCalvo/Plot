@@ -21,7 +21,7 @@ import { FIELD_SOUND_RACK_V32 } from "./av-field.ts";
  */
 
 /** Fill each conductor's landings from the lines that draw it, so the library and terminal editor see them. */
-function withLandings(spec: TypicalSpec): TypicalSpec {
+export function withLandings(spec: TypicalSpec): TypicalSpec {
   const cables = spec.cables.map((c) => {
     const lines = (spec.avLines ?? []).filter((l) => l.cable === c.id);
     if (!lines.length || !c.conductors.length) return c;

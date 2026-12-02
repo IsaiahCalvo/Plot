@@ -3,6 +3,7 @@ import { isTamperTypical } from "../document/typicals-builtin-plain.ts";
 import { FIGURE_IDS } from "../document/device.ts";
 import { HANDHOLE_ADD } from "../document/site-work.ts";
 import { asksForVolumeControl, VOLUME_CONTROL_ADD } from "./volume-control-block.ts";
+import { asksForClockBridge, CLOCK_BRIDGE_ADD } from "./clock-bridge-block.ts";
 import { CAMERA_POLE_ADD, POLE_PLACE_WORDS } from "../document/set-schedules/bom-poles.ts";
 import { typicalCode } from "../document/typicals.ts";
 import { jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf } from "../document/typical-numbers.ts";
@@ -109,6 +110,7 @@ export const BLOCK_COMMANDS: Command[] = [
         if (poleHint) return { found, hint: poleHint };
         // A volume control is no Block a new job ships (a test pins the default list): device add makes it (volume-control-block.ts).
         if (asksForVolumeControl(words)) return { found, hint: `No volume control Block yet. device add --block VC makes it on Typical V9 (Bogen's speaker line attenuator) in the same step, or make it first with ${VOLUME_CONTROL_ADD}. Give each one the Zone of the speakers it sets.` };
+        if (asksForClockBridge(words)) return { found, hint: `No clock Bluetooth bridge Block yet. device add --block CBH makes it on Typical Z12 (Primex Sync Bluetooth Bridge, PoE) in the same step, or make it first with ${CLOCK_BRIDGE_ADD}. Put one on each floor of each building.` };
         // A camera the library has a Typical for but no Block (the i-PRO U2140LA, blind test 2 job 04): name the Typical
         // and the one command that makes its Block, so the model is not swapped for the nearest one.
         const library = libraryMatches(shownLibrary(ctx.root).typicals, words);

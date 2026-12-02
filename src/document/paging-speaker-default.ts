@@ -50,6 +50,19 @@ export function speakerRoomCode(block: { readonly id: string; readonly defaultTy
 }
 
 /**
+ * The 2x2 drop-in a speaker's typed Model names: the CSD2X2VR or CSD2X2VRU takes V20, Bogen's 2x2 with volume control,
+ * where a typed Model kept the Block's round V11. Bogen's plain CSD2X2 (no volume control) wants its own Typical
+ * (DROP_IN_V37 in av-speakers-2.ts), held out of the library until test/systems-paging.test.ts's V roster may grow
+ * (blind test set 9 job 01, Fox Lane MS): it keeps the Block's Typical for now. Null for any other Model.
+ */
+export function speakerModelCode(block: { readonly id: string; readonly defaultTypicalId?: string }, typicals: readonly Typical[], model: string | undefined): string | null {
+  if (block.id !== SPEAKER_BLOCK || !model?.trim()) return null;
+  const id = block.defaultTypicalId;
+  if (id !== SPEAKER_TYPICAL && !typicals.some((t) => t.id === id && t.library?.id === SPEAKER_TYPICAL)) return null;
+  return /\bCSD-?2X2-?VR/i.test(model) ? "V20" : null;
+}
+
+/**
  * The `ceiling` hint for a batch on a plan whose legend lists both a 2x2 lay-in and a round ceiling speaker but names no
  * room's ceiling: rows with no ceiling stay round (V11). Rows of the same batch that typed a grid ceiling took the 2x2
  * (V20), so the hint counts both: Fox Lane (blind test 8 job 01, round 3 bug 1) typed "2x2 grid" on 59 rows and none on

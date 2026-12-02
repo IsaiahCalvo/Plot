@@ -2069,13 +2069,14 @@ function relocateGroup(host: SetScheduleHost, devices: readonly Device[]): SetGr
   const reused = new Set(devices.filter(reuses));
   for (const device of devices) {
     const block = blockOf(host, device)?.name ?? "";
-    const key = `${block}${reused.has(device) ? "\u0000reuse" : ""}`;
+    const key = `${block}${reused.has(device) ? "\u0000reuse" : ""}${statusOf(device) === "existing" ? "\u0000kept" : ""}`;
     const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), devices: [] };
     bucket.devices.push(device);
     buckets.set(key, bucket);
   }
   const workText = (bucket: { category: string; devices: Device[] }): string => {
     const doors = bucket.devices.every((device) => typicalOf(host, device)?.kind === "door");
+    if (statusOf(bucket.devices[0]!) === "existing") return `Existing ${bucket.category}: move and reconnect its existing lines`;
     if (reused.has(bucket.devices[0]!)) return doors ? "Existing Card Reader: move to the new door and reuse the old cable" : `Existing ${bucket.category}: move and reuse the old cable (pull back or extend)`;
     return doors ? "Existing Card Reader: move to the new door and run new cable" : `Existing ${bucket.category}: move and run new cable`;
   };
@@ -2174,7 +2175,7 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
   const models = [...new Set(underHeadEnd.map((device) => boards.get(device.id)!))];
   const headEndWords = underHeadEnd.length ? `Head End buys the ${underHeadEnd.length === 1 ? "" : `${underHeadEnd.length} `}${models.length === 1 ? models[0]! : "Verkada"} ${underHeadEnd.length === 1 ? "controller" : "controllers"}.` : "";
   const totalWords = [leftOutWords(host, riding), headEndWords].filter(Boolean).map((words) => (/[.]$/.test(words) ? words : `${words}.`)).join(" ");
-  const plotGroups = [deviceGroup(host, own.filter((device) => !poles.includes(device) && !boards.has(device.id))), poleGroup(poles), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices), pathwayGroup(host), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
+  const plotGroups = [deviceGroup(host, own.filter((device) => !poles.includes(device) && !boards.has(device.id))), poleGroup(poles), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, [...moved, ...host.devices.filter((device) => statusOf(device) === "existing" && !!device.relocatedFrom)]), headEndGroup(host), cableGroup(host, devices), pathwayGroup(host), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
   const groups = [...plotGroups, otherGroup(host), otherGroup(host, true)].filter((group) => group.rows.length > 0);
   return {
     title: "Block Count and Bill of Materials",

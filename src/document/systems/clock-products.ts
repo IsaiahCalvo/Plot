@@ -23,6 +23,10 @@ export const CLOCK_PRODUCTS: readonly SystemProduct[] = [
   { id: "scb", system: "clock", maker: "Sapling", model: "SCB-100-000-1A", description: "2-Wire Converter Box, 3 Runs, 5.5 A at ±24 VDC", rating: 5.5, source: "Sapling Converter Box spec V2.4" },
   // EDC's bell controller: the sale names Sapling but no model (Amity paging quote 2025-05-27; bell-controller.ts).
   { id: "lensbellwm", system: "clock", maker: "Sapling", model: "LENSBELLWM", description: "Wall Mount Bell Controller", source: "Amity paging quote 2025-05-27 (\"ASAPLING Wall Mount Bell Controller\"); EDC's Amity PAGING Bethany p3" },
+  // Primex's Bluetooth and Wi-Fi clocks, for a job whose engineer asks for them (clock-primex.ts; blind test set 9 job 02).
+  { id: "pbrg", system: "clock", maker: "Primex", model: "141-000001", description: "Sync Bluetooth Bridge, PoE (802.3af), One per Floor", poeW: 15.4, source: "Primex Specifications: Bluetooth Bridge; Primex Bluetooth FAQ (one bridge per floor, 200-250 clocks)" },
+  { id: "pbt12", system: "clock", maker: "Primex", model: "142-DC110W01", description: "Sync Bluetooth Analog Clock, 12 in, White, Battery", source: "Primex Bluetooth clock collection; Primex Bluetooth FAQ (about 5 year battery)" },
+  { id: "pwf12", system: "clock", maker: "Primex", model: "Wi-Fi Analog Clock", description: "Sync Wi-Fi Analog Clock, 12.5 in, Battery", source: "Primex Wi-Fi clock collection (no part number printed)" },
   { id: "sam12", system: "clock", maker: "Sapling", model: "SAM 12 in (2-Wire)", description: "Wired Analog Clock, 2-Wire Digital", steadyA: 0.05, estimate: "SAM clock draw is not published here; Plot counts 0.05 A until Sapling's calculator gives the real figure", source: "Sapling SAM spec V4.5" },
 ];
 

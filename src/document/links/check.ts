@@ -316,6 +316,9 @@ export function checkModel(host: CheckHost): ModelFinding[] {
     if (run.cord || onTrunk(run)) continue;
     const tag = cableTag(host, run).trim().toUpperCase();
     const owner = run.a.kind === "device" ? devices.get(run.a.deviceId) : undefined;
+    // An existing Device pulls no cable, so its lines print on no schedule and clash with no tag: the owner's head end
+    // kept, with a Zone list, gave 30 lines one tag (Fox Lane MS, blind test set 9 job 01 bug 2).
+    if (owner && !isWork(owner)) continue;
     const building = owner ? tagBuildingOf(owner, host.sections).replace(/\s+/g, " ").toUpperCase() : "";
     if (tag) tags.set(`${building}|${tag}`, [...(tags.get(`${building}|${tag}`) ?? []), run]);
   }
@@ -339,7 +342,8 @@ export function checkModel(host: CheckHost): ModelFinding[] {
     // zone's tag with the amp's own U1 run (Berkeley Heights, hub job 139 gap 2).
     const lineOf = (run: CableRun): string => {
       const code = run.cableTypeId ? findCableType(host.cableTypes, run.cableTypeId)?.code ?? "" : "";
-      return /^U1[HL]?$/i.test(code) ? "U1" : run.cableTypeId ?? "";
+      // The classroom station cable (U5) carries the zone's speaker line too, as resolve.ts lands it (Fox Lane MS).
+      return /^U1[HL]?$|^U5$/i.test(code) ? "U1" : run.cableTypeId ?? "";
     };
     const zoneLine = (run: CableRun): boolean =>
       (reused(run) || (pulled !== undefined && lineOf(run) === lineOf(pulled) && systemLanded(host, run, run.a.kind === "device" ? devices.get(run.a.deviceId) : undefined))) &&

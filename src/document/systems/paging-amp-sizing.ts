@@ -77,7 +77,22 @@ export function packZones(zones: readonly PackZone[], seeds: readonly Seed[] = [
   const need = (zone: PackZone) => (zone.lineV === 70 ? 2 : 1);
   // An amplifier on existing wiring keeps its zones, and takes no new one: Plot can't count its watts, so it can't know
   // what is left on it. It keeps its model for the same reason.
-  const amps: { used: number; zones: PackZone[]; keep?: string }[] = seeds.map((seed) => ({ used: OUTPUTS, zones: [...seed.zones], ...(seed.model ? { keep: seed.model } : {}) }));
+  // It holds only the zones its four outputs carry: a 70 V zone takes a bridged pair, so four 70 V zones need two
+  // amplifiers, as `job check` counts them (blind test set 9 job 02 bug 1: four existing zones on one NQ-A4060-G2, then
+  // the check failed two of them). The zones past its outputs go on another amplifier of the same model, in list order.
+  const amps: { used: number; zones: PackZone[]; keep?: string }[] = seeds.flatMap((seed) => {
+    const out: { used: number; zones: PackZone[]; keep?: string }[] = seed.zones.length ? [] : [{ used: 0, zones: [], ...(seed.model ? { keep: seed.model } : {}) }];
+    let used = OUTPUTS;
+    for (const zone of seed.zones) {
+      if (used + need(zone) > OUTPUTS) {
+        out.push({ used: 0, zones: [], ...(seed.model ? { keep: seed.model } : {}) });
+        used = 0;
+      }
+      used += need(zone);
+      out[out.length - 1]!.zones.push(zone);
+    }
+    return out.map((amp) => ({ ...amp, used: OUTPUTS }));
+  });
   const order = [...zones].sort((a, b) => (b.lineV === 70 ? 2 : 1) - (a.lineV === 70 ? 2 : 1) || b.watts - a.watts);
   for (const zone of order) {
     const amp = amps.find((one) => one.used + need(zone) <= OUTPUTS) ?? (amps.push({ used: 0, zones: [] }), amps[amps.length - 1]!);

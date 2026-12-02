@@ -685,7 +685,8 @@ function zoneLineNow(zone: { readonly speakers: readonly ZoneSpeaker[]; readonly
     return place.kind === "placed" && place.sheetId === sheetId ? place : null;
   };
   const near = all.filter((d) => at(d));
-  const rest = otherSheets(all.filter((d) => !at(d)), placed, zone.entries);
+  const controls = new Set(zone.speakers.filter((s) => s.attenuator).map((s) => s.device));
+  const rest = otherSheets(all.filter((d) => !at(d)), placed, zone.entries, controls);
   if (near.length < 2) return [...near, ...rest];
   const gap = (a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }) => Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn);
   // An amplifier not yet placed on this plan: the line comes up where its closet's riser lands here, not at the first
@@ -696,7 +697,6 @@ function zoneLineNow(zone: { readonly speakers: readonly ZoneSpeaker[]; readonly
   // cabler extends the old line, not on a new run from the closet (Elmwood Park, hub job 132 gap 4). The existing
   // line is already there and buys nothing, so its order matters only to the drop check.
   // A volume control on the zone takes the line home: the speakers loop on from it, nearest first (isVolumeControl).
-  const controls = new Set(zone.speakers.filter((s) => s.attenuator).map((s) => s.device));
   const control = near.filter((d) => controls.has(d)).sort((a, b) => gap(origin, at(a)!) - gap(origin, at(b)!))[0];
   if (control) return [control, ...walkLine(at(control)!, near.filter((d) => d !== control), at, gap), ...rest];
   const old = near.filter((d) => !isWork(d));
@@ -714,7 +714,7 @@ function zoneLineNow(zone: { readonly speakers: readonly ZoneSpeaker[]; readonly
  * next from where the line comes up the riser there, else from its first speaker by tag. They went in tag order, so
  * a hall zone placed out of order jumped 275 and 480 ft between speakers (Berkeley Heights, hub job 139 gap 1).
  */
-function otherSheets(devices: readonly Device[], placed: ReadonlyMap<Device, Device["placement"]>, entries: Entry | undefined): Device[] {
+function otherSheets(devices: readonly Device[], placed: ReadonlyMap<Device, Device["placement"]>, entries: Entry | undefined, controls: ReadonlySet<Device> = new Set()): Device[] {
   const unplaced = devices.filter((d) => placed.get(d)!.kind !== "placed");
   const sheetIds = [...new Set(devices.flatMap((d) => { const place = placed.get(d)!; return place.kind === "placed" ? [place.sheetId] : []; }))];
   const gap = (a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }) => Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn);
@@ -725,7 +725,12 @@ function otherSheets(devices: readonly Device[], placed: ReadonlyMap<Device, Dev
     };
     const group = devices.filter((d) => at(d));
     if (group.length < 2) return group;
-    return walkLine(entries?.(sheetId) ?? at(group[0]!)!, group, at, gap);
+    const origin = entries?.(sheetId) ?? at(group[0]!)!;
+    // A volume control on this floor takes the line first and its speakers loop on from it, as on the amplifier's own
+    // floor. Fox Lane MS's music room (blind test set 9 job 01 bug 3) looped VC-2-01 off its last speaker.
+    const control = group.filter((d) => controls.has(d)).sort((a, b) => gap(origin, at(a)!) - gap(origin, at(b)!))[0];
+    if (control) return [control, ...walkLine(at(control)!, group.filter((d) => d !== control), at, gap)];
+    return walkLine(origin, group, at, gap);
   });
   return [...walked, ...unplaced];
 }
