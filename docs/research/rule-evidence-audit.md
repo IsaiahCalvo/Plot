@@ -2584,3 +2584,15 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
 | The lift rental on an add alternate | EDC's Copper Calculator rents the lift by the job's count of drops that need one (C22:D22: a day to 10, a week to 50). The tester: "the alternate should get the day, or nothing past the base bid's week". An alternate the owner may buy alone needs its own lift; one bought with the base bid shares the base bid's | Each bid by its own count: the base bid's cameras up high set its tier, the alternate's its own (Anchorage: base 10, a day; alternate 2, a day) |
+
+## KAL-612 fixes 158 (held-back access control and power items)
+
+| Rule | Evidence | Plot's rule |
+| --- | --- | --- |
+| OSDP reader reach on a Mercury panel | RSA's Baxter ES set (blind test set 9 job 02, E002 access distances): reader C33-1 runs 352 ft to the new panel in TR1. HID Signo install guide PLT-03704: OSDP bus 4,000 ft, 1,640 ft between nodes (24 AWG); Wiegand 500 ft on 18 AWG, 300 ft on 20 AWG. Mercury LP1502 install manual: RS-485 reader pair 2,000 ft on 24 AWG, reader port 12 to 24 VDC at 300 mA. Plot's L1 carries power on 18 AWG; Verkada's wire guide rates power 1,500 ft on 18 AWG, 600 ft on 22 AWG | A reader drawn on RS-485 on a door with no Verkada part stops where its power pair stops: 1,500 ft on 18 AWG (600 ft on 22 AWG), never past 1,640 ft. "e.g. Verkada AD34" in a reader row is an example, not a Verkada door. Verkada doors and Wiegand readers keep 250 ft on 22 AWG |
+
+### Old tests updated with the owner's OK (2026-12-02)
+
+| Test | Old value | New value | Evidence |
+| --- | --- | --- | --- |
+| test/bughunt-35.test.ts:113 and :134 (both tests now run on a `wiegand()` copy of the Sample School, where L1 reads "Card Reader (Wiegand)") | The Sample School's OSDP reader on L1 (Mercury A1) held to "A card reader on 22 AWG stops at 250 ft" | The same lengths and words, on a Wiegand reader pair; the OSDP reader itself runs to 1,500 ft (test/kal612-fixes-158.test.ts) | Baxter ES E002 (C33-1 at 352 ft); HID Signo guide; Mercury LP1502 manual |

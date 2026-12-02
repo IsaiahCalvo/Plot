@@ -5,7 +5,8 @@ import { rawRunAllowanceFt } from "./cable-allowances.ts";
 import { distance, type Point } from "./geom.ts";
 import { deviceRunOn, nearestOnPolyline, planScaleOf, roundingOf, SLACK_FT, type Pathway } from "./pathways.ts";
 import { bubbleCodes, cableRunsOf, type CableRun } from "./set-schedules/cable.ts";
-import { cableTypeOf, panelFor, type SetScheduleHost } from "./set-schedules/table.ts";
+import { cableTypeOf, panelFor, typicalOf, type SetScheduleHost } from "./set-schedules/table.ts";
+import { drawnReaderWire } from "./reader-models.ts";
 import { statusOf } from "./device-status.ts";
 import { panelAtDoor } from "./panel-at-door.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
@@ -70,10 +71,41 @@ function thinnestAwg(description: string): number | null {
   return gauges.length ? Math.max(...gauges) : null;
 }
 
-/** Which door limit a cable falls under, or null when it is not a door's cable. */
-function doorLimit(type: Pick<CableType, "description" | "application">): { maxFt: number; words: string } | null {
+/**
+ * An OSDP reader on a panel other than Verkada's (KAL-612 fixes 158; blind test set 9 job 02, set 8 job 03). Its data
+ * runs on RS-485, which the reader makers rate far past Wiegand: HID's Signo install guide (PLT-03704) gives OSDP a
+ * 4,000 ft bus and 1,640 ft between nodes on 24 AWG, against Wiegand's 500 ft on 18 AWG and 300 ft on 20 AWG; Mercury's
+ * LP1502 install manual gives the RS-485 reader pair 2,000 ft on 24 AWG (TTL and F/2F readers 500 ft on 18 AWG), with
+ * 12 to 24 VDC and 300 mA a reader port. What is left is the reader's power pair: OSDP cable (L1 and its composite L)
+ * carries the data on a 22 AWG pair and power on 18 AWG (cable-types.ts), and Verkada's wire guide rates powered field
+ * devices 1,500 ft on 18 AWG and 600 ft on 22 AWG. So the reader stops where its power pair stops, never past HID's
+ * 1,640 ft. The engineer's Baxter ES set (RSA, E002 access distances) runs reader C33-1 352 ft to TR1 on a new panel;
+ * Plot's 250 ft failed it. Verkada's readers keep Verkada's own 250 ft on 22 AWG.
+ */
+export const OSDP_NODE_MAX_FT = 1640;
+
+function thickestAwg(description: string): number | null {
+  const gauges = [...description.matchAll(/(\d+)\s*AWG/gi)].map((m) => Number(m[1]));
+  return gauges.length ? Math.min(...gauges) : null;
+}
+
+/** True when the Device's Typical draws an RS-485 (OSDP) reader on a panel that is not Verkada's. */
+function osdpReaderDoor(host: Host, device: Device): boolean {
+  const wiring = typicalOf(host, device)?.wiring;
+  // "OSDP card reader (e.g. HID Signo, Verkada AD34)" names Verkada only as an example: the door is still a Mercury one.
+  if (!wiring || wiring.parts.some((part) => /verkada/i.test((part.productId ?? "").replace(/\(e\.g\.[^)]*\)/gi, "")))) return false;
+  return wiring.parts.some((part) => part.kind === "cardReader" && drawnReaderWire(part) === "osdp");
+}
+
+/** Which door limit a cable falls under, or null when it is not a door's cable. `osdp`: the door is an OSDP reader on a non-Verkada panel. */
+function doorLimit(type: Pick<CableType, "description" | "application">, osdp = false): { maxFt: number; words: string } | null {
   const app = type.application;
   const awg = thinnestAwg(type.description);
+  if (osdp && /card reader/i.test(app) && /\bOSDP\b|RS-?485/i.test(app)) {
+    const power = thickestAwg(type.description) ?? 18;
+    const maxFt = Math.min(OSDP_NODE_MAX_FT, POWER_FT[power] ?? (power > 18 ? 600 : 1500));
+    return { maxFt, words: `An OSDP card reader on ${power} AWG power` };
+  }
   if (/card reader/i.test(app)) {
     const gauge = awg ?? 22;
     const maxFt = READER_FT[gauge] ?? (gauge > 22 ? 250 : 500);
@@ -88,19 +120,19 @@ function doorLimit(type: Pick<CableType, "description" | "application">): { maxF
 }
 
 /** The limit in feet, or null when this cable has none. 0 on the type means "no limit". */
-export function cableMaxRunFt(type: Pick<CableType, "description" | "application"> & { readonly maxRunFt?: number }): number | null {
+export function cableMaxRunFt(type: Pick<CableType, "description" | "application"> & { readonly maxRunFt?: number }, osdp = false): number | null {
   if (typeof type.maxRunFt === "number" && Number.isFinite(type.maxRunFt)) return type.maxRunFt > 0 ? type.maxRunFt : null;
   const cat = /^CAT (5e|6|6A|6E)$/.test(gaugeText(type));
   if (cat && /ethernet|data/i.test(type.application)) return isExtendedReach(type) ? EXTENDED_REACH_MAX_RUN_FT : ETHERNET_MAX_RUN_FT;
-  return doorLimit(type)?.maxFt ?? null;
+  return doorLimit(type, osdp)?.maxFt ?? null;
 }
 
 /** What a warning calls the cable: "CAT 6", "A card reader on 22 AWG", or the gauge or code. */
-export function cableLimitWords(type: Pick<CableType, "code" | "description" | "application"> & { readonly maxRunFt?: number }): string {
+export function cableLimitWords(type: Pick<CableType, "code" | "description" | "application"> & { readonly maxRunFt?: number }, osdp = false): string {
   // A limit he typed is his, not Verkada's: name the cable, not the rule.
   if (typeof type.maxRunFt === "number") return gaugeText(type) || type.code;
   if (isExtendedReach(type) && /^CAT /.test(gaugeText(type))) return `Extended-reach ${gaugeText(type)}`;
-  return doorLimit(type)?.words ?? (gaugeText(type) || type.code);
+  return doorLimit(type, osdp)?.words ?? (gaugeText(type) || type.code);
 }
 
 /** True for a door's own cable, so a warning says to land it on a nearer panel (not a nearer closet). */
@@ -171,11 +203,12 @@ export function deviceMaxRun(host: Host, device: Device): { code: string; words:
   let best: { code: string; words: string; maxFt: number; ethernet?: true } | null = null;
   // Cable already in the walls is no new run to hold to a limit: a takeover door's wiring, a Cable Type marked existing (KAL-699 gap 2).
   if (readerSwapOnly(device)) return null;
+  const osdp = osdpReaderDoor(host, device);
   for (const { code, composite } of bubbleCodes(host, device)) {
     const type = cableTypeOf(host, code);
     if (isExistingCable(type) || (composite && isExistingCable(cableTypeOf(host, composite)))) continue;
-    const maxFt = type ? withExtender(device, type, cableMaxRunFt(type)) : null;
-    if (type && maxFt !== null && (!best || maxFt < best.maxFt)) best = { code, words: hasExtender(device) && isEthernet(type) ? `${cableLimitWords(type)} with a PoE extender midway` : cableLimitWords(type), maxFt, ...(isEthernet(type) && !hasExtender(device) ? { ethernet: true as const } : {}) };
+    const maxFt = type ? withExtender(device, type, cableMaxRunFt(type, osdp)) : null;
+    if (type && maxFt !== null && (!best || maxFt < best.maxFt)) best = { code, words: hasExtender(device) && isEthernet(type) ? `${cableLimitWords(type)} with a PoE extender midway` : cableLimitWords(type, osdp), maxFt, ...(isEthernet(type) && !hasExtender(device) ? { ethernet: true as const } : {}) };
   }
   return best;
 }
@@ -325,11 +358,12 @@ export function estimatesOver(host: Host): EstimateOver[] {
     if (row.feet === null || row.existing || !/^Estimate:/i.test(row.pathway)) return [];
     const type = cableTypeOf(host, row.code);
     const device = host.devices.find((item) => item.id === row.deviceId);
-    const maxFt = type ? withExtender(device ?? {}, type, cableMaxRunFt(type)) : null;
+    const osdp = !!device && osdpReaderDoor(host, device);
+    const maxFt = type ? withExtender(device ?? {}, type, cableMaxRunFt(type, osdp)) : null;
     if (!type || maxFt === null || row.feet <= maxFt || device?.placement.kind !== "placed") return [];
     const farther = fartherCable(host, row.code, row.feet);
     const reach = isEthernet(type) && !hasExtender(device) ? reachCable(host, row.code, row.feet) : null;
-    return [{ deviceId: row.deviceId, tag: row.device, cableTag: row.tag, sheetId: device.placement.sheetId, cableWords: cableLimitWords(type), lengthFt: row.feet, maxFt, ...(isDoorCable(type) ? { door: true as const } : {}), ...(isEthernet(type) && !hasExtender(device) ? { ethernet: true as const } : {}), ...(farther ? { farther } : {}), ...(reach ? { reach } : {}) }];
+    return [{ deviceId: row.deviceId, tag: row.device, cableTag: row.tag, sheetId: device.placement.sheetId, cableWords: cableLimitWords(type, osdp), lengthFt: row.feet, maxFt, ...(isDoorCable(type) ? { door: true as const } : {}), ...(isEthernet(type) && !hasExtender(device) ? { ethernet: true as const } : {}), ...(farther ? { farther } : {}), ...(reach ? { reach } : {}) }];
   });
 }
 
@@ -349,9 +383,10 @@ function reusedOver(host: Host, row: CableRun): EstimateOver[] {
   // The kept cable's own words (L1 reader, L4 lock): its existing twin says "Existing Cable Reused, ...".
   const own = cableTypeOf(host, row.code);
   const type = own && !isExistingCable(own) ? own : cableTypeOf(host, row.code.replace(/X$/i, "")) ?? own;
-  const maxFt = type ? cableMaxRunFt(type) : null;
+  const osdp = osdpReaderDoor(host, device);
+  const maxFt = type ? cableMaxRunFt(type, osdp) : null;
   if (!type || maxFt === null || row.reachFt! <= maxFt) return [];
-  return [{ deviceId: row.deviceId, tag: row.device, cableTag: row.tag, sheetId: device.placement.sheetId, cableWords: cableLimitWords(type), lengthFt: row.reachFt!, maxFt, ...(isDoorCable(type) ? { door: true as const } : {}), reusedTo: panel.name }];
+  return [{ deviceId: row.deviceId, tag: row.device, cableTag: row.tag, sheetId: device.placement.sheetId, cableWords: cableLimitWords(type, osdp), lengthFt: row.reachFt!, maxFt, ...(isDoorCable(type) ? { door: true as const } : {}), reusedTo: panel.name }];
 }
 
 /** "W-01-02 (WAP-1-02) on B01 is about 365 ft by Plot's estimate. CAT 6 stops at 295 ft. ..." */
