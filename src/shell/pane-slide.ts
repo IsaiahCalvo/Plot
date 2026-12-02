@@ -15,7 +15,15 @@ import { reducedMotion } from "./dialog-fade.ts";
 
 const HOST = "[data-left-panel-host]";
 
-type Slide = { host: HTMLElement; pane: HTMLElement | null; animation: Animation };
+/**
+ * Said on the window for the length of a slide: the desk holds its fits
+ * (desk.ts `holdDeskFits`), moving a fitted paper as a picture and fitting it
+ * once at the end. Each frame of the slide was a real fit, about 150 ms a
+ * frame on a big plan, so the slide dropped to a frame or two (KAL-864).
+ */
+const HOLD_FITS_EVENT = "plot:hold-desk-fits";
+
+type Slide = { host: HTMLElement; pane: HTMLElement | null; animation: Animation; riders: Animation[] };
 let current: Slide | null = null;
 
 function duration(): number {
@@ -30,11 +38,41 @@ function easing(): string {
 
 function endSlide(): void {
   if (!current) return;
-  const { host, pane, animation } = current;
+  const { host, pane, animation, riders } = current;
   current = null;
   animation.cancel();
+  riders.forEach((rider) => rider.cancel());
   host.style.removeProperty("display");
   pane?.style.removeProperty("display");
+  window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: false }));
+}
+
+function px(name: string): number {
+  return Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
+}
+
+/**
+ * 768 to 1279 the panel stands over the canvas, and the Sheet tabs and the
+ * toast step out from under it (chrome.css): they leapt the panel's width in
+ * one frame while it was still sliding in (KAL-864). They glide over in step
+ * with it now, by a transform from where they stood.
+ */
+function slideRiders(host: HTMLElement, opening: boolean, width: number, timing: KeyframeAnimationOptions): Animation[] {
+  const stack = host.closest(".desk-stack");
+  if (!stack || !stack.matches(".is-medium, .is-narrow")) return [];
+  // The class has moved them already; how far is what the rules add (chrome.css `.is-left-open`).
+  const shifts: Array<[string, number]> = [
+    [".sheet-tabs", width + px("--sp-2")],
+    [".toast-stack", (width + px("--sp-4")) / 2],
+  ];
+  const riders: Animation[] = [];
+  for (const [selector, shift] of shifts) {
+    const el = stack.querySelector<HTMLElement>(selector);
+    if (!el || !el.getClientRects().length) continue;
+    const from = opening ? -shift : shift;
+    riders.push(el.animate([{ transform: `translateX(${from}px)` }, { transform: "translateX(0)" }], { duration: timing.duration, easing: timing.easing }));
+  }
+  return riders;
 }
 
 function slide(host: HTMLElement, opening: boolean, pane: HTMLElement | null): void {
@@ -54,8 +92,10 @@ function slide(host: HTMLElement, opening: boolean, pane: HTMLElement | null): v
   }
   const shut = { marginLeft: `${-width}px`, clipPath: `inset(0 0 0 ${width}px)` };
   const open = { marginLeft: "0px", clipPath: "inset(0 0 0 0)" };
-  const animation = host.animate(opening ? [shut, open] : [open, shut], { duration: duration(), easing: easing(), fill: opening ? "none" : "forwards" });
-  current = { host, pane: opening ? null : pane, animation };
+  const timing = { duration: duration(), easing: easing() };
+  window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: true }));
+  const animation = host.animate(opening ? [shut, open] : [open, shut], { ...timing, fill: opening ? "none" : "forwards" });
+  current = { host, pane: opening ? null : pane, animation, riders: slideRiders(host, opening, width, timing) };
   animation.finished.then(
     () => {
       if (current?.animation === animation) endSlide();
