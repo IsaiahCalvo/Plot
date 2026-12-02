@@ -29,7 +29,7 @@ export const DEMO_COMMANDS: Command[] = [
     name: "demo add",
     usage: 'plot demo add <job> <closet>|all --description "Analog video recorder" [--model "DVR-16"] [--qty 2]',
     summary:
-      "Put old closet gear that has no Block on the Demolition List: an analog recorder, an encoder, a camera power supply. It prints after the Devices, at the closet, and labor counts it as a head-end removal. all adds it to every room closet. One undo step.",
+      "Put old closet gear that has no Block on the Demolition List: an analog recorder, an encoder, a camera power supply. It prints after the Devices, at the closet. all adds it to every room closet. One undo step.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const description = need(args, "description", 'what comes off, like --description "Analog video recorder"');
