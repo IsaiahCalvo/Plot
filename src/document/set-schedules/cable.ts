@@ -1,4 +1,4 @@
-import { runAllowanceFt } from "../cable-allowances.ts";
+import { rawRunAllowanceFt } from "../cable-allowances.ts";
 import { withMonitorBoardWords } from "../monitor-board-words.ts";
 import { cableWords } from "../cable-words.ts";
 import { elevatorCabOf, elevatorDataRuns, floorRelayText, floorSelectWhere } from "./elevator-runs.ts";
@@ -9,7 +9,7 @@ import { closetSpotsOf, closetsOf, PATCH_SLOT } from "../links/types.ts";
 import { deviceById } from "../device-index.ts";
 import { isDataCode } from "../links/slots.ts";
 import { sharedAnswer } from "./device-reads.ts";
-import { backboneCableFeet, backboneOffNts, backboneRouteOf, closetOfLabel, deviceHomeFeet, estimateFeet, namesCloset, squareAcross } from "./route-estimate.ts";
+import { backboneCableFeet, backboneOffNts, backboneRouteOf, closetOfLabel, deviceHomeFeet, estimateFeet, namesCloset, squareAcross, withJobAllowance } from "./route-estimate.ts";
 import { closetPlanOf, sameBuilding, type ClosetSource } from "../closets.ts";
 import { type PreampRun } from "../systems/paging-preamp-runs.ts";
 import { preampLandings } from "../systems/preamp-ports.ts";
@@ -382,6 +382,21 @@ function landingClosetOf(host: SetScheduleHost, device: Device, run: LinkRun | n
 export const AT_THE_DOOR = "Estimate: at the door";
 
 /**
+ * A length Plot found by its own rule, with the job's cable allowances (#649): closet slack, Device slack and the drop
+ * from the ceiling reach every run, not only the home runs to a closet. An estimate keeps its 5 ft steps.
+ */
+function withAllowance<T extends { readonly length: string; readonly feet: number | null; readonly pathway: string }>(host: SetScheduleHost, device: Device, where: T): T {
+  if (where.feet === null || where.feet === undefined) return where;
+  const feet = withJobAllowance(host, device, where.feet, where.pathway.startsWith("Estimate"));
+  return feet === where.feet ? where : { ...where, feet, length: `${feet} ft` };
+}
+
+/** The job's allowances for a run Plot measures with runRoute, unrounded (KAL-856). */
+function allowanceOf(host: SetScheduleHost, device: Device): number {
+  return rawRunAllowanceFt(host, deviceField(device, "mountHeight"));
+}
+
+/**
  * A cable that ends on the Device itself, at the door: A9's door contact and REX land on the
  * intercom's own inputs ("To Video Intercom"), so they run a few feet at the door, not back to a
  * closet (bughunt 16). Null for any other cable.
@@ -390,7 +405,7 @@ function atTheDevice(host: SetScheduleHost, device: Device, home: string | undef
   // A lock powered at the door (Lock Power: at door): its power run ends at that supply, a few feet away (hub job 138 gap 2).
   if (POWER_HOME.test(homeText(home)) && lockPowerAtDoor(device)) {
     const feet = estimateFeet(0);
-    return { closet: `Lock power supply at ${deviceField(device, "location").trim() || device.name}`, length: `${feet} ft`, feet, pathway: AT_THE_DOOR };
+    return withAllowance(host, device, { closet: `Lock power supply at ${deviceField(device, "location").trim() || device.name}`, length: `${feet} ft`, feet, pathway: AT_THE_DOOR });
   }
   // D2's relay pair runs to the gate operator beside the intercom's pedestal (bughunt 23): at the gate too.
   // A door an intercom runs (A40): its new door contact lands on that intercom's input beside the door, not on a
@@ -401,7 +416,7 @@ function atTheDevice(host: SetScheduleHost, device: Device, home: string | undef
   const location = deviceField(device, "location").trim();
   // A few feet at the door: the slack alone, as an estimate of no length reads (UI audit 16: every cable gets a length).
   const feet = estimateFeet(0);
-  return { closet: location ? `${device.name}, ${location}` : device.name, length: `${feet} ft`, feet, pathway: AT_THE_DOOR };
+  return withAllowance(host, device, { closet: location ? `${device.name}, ${location}` : device.name, length: `${feet} ft`, feet, pathway: AT_THE_DOOR });
 }
 
 /** Each host's alarm points, read once per layout pass. */
@@ -432,7 +447,7 @@ function alarmWhere(host: SetScheduleHost, device: Device, hop: NonNullable<Intr
   // (Davion: BE-1-02's bus run read "BE-1-01" where BE-1-01 hangs in the IDF).
   const headCloset = hop.panel ? null : homeClosetOf(host, head);
   if (hop.panel || (headCloset && expanderInCloset(head, headCloset))) {
-    const route = runRoute(host, device, null, homeClosetOf(host, head));
+    const route = runRoute(host, device, null, homeClosetOf(host, head), allowanceOf(host, device));
     const closet = homeClosetOf(host, head);
     return { closet: closet ? closetText(closet, closetsOf(host)) : "", length: route.length, feet: route.feet, pathway: route.pathway };
   }
@@ -444,7 +459,7 @@ function alarmWhere(host: SetScheduleHost, device: Device, hop: NonNullable<Intr
   const scale = sheet ? planScaleOf(sheet) : null;
   if (a.kind !== "placed" || b.kind !== "placed" || a.sheetId !== b.sheetId || !scale) return { closet, length: "", feet: null, pathway: "" };
   const feet = estimateFeet((sheet ? squareAcross(a, b, sheet) : 0) / scale / 12);
-  return { closet, length: `${feet} ft`, feet, pathway: `Estimate: no route drawn, to ${head.name}` };
+  return withAllowance(host, device, { closet, length: `${feet} ft`, feet, pathway: `Estimate: no route drawn, to ${head.name}` });
 }
 
 /**
@@ -458,11 +473,11 @@ function boxAtTheDoor(typical: Typical | null | undefined, cable: WiringCable | 
 }
 
 /** Where a cable that stays in the door's junction box terminates: at the Device, a few feet of slack. */
-function inTheDoorBox(device: Device, typical: Typical | null | undefined, cable: WiringCable | undefined): Where | null {
+function inTheDoorBox(host: SetScheduleHost, device: Device, typical: Typical | null | undefined, cable: WiringCable | undefined): Where | null {
   if (!boxAtTheDoor(typical, cable)) return null;
   const location = deviceField(device, "location").trim();
   const feet = estimateFeet(0);
-  return { closet: location ? `${device.name}, ${location}` : device.name, length: `${feet} ft`, feet, pathway: AT_THE_DOOR };
+  return withAllowance(host, device, { closet: location ? `${device.name}, ${location}` : device.name, length: `${feet} ft`, feet, pathway: AT_THE_DOOR });
 }
 
 /**
@@ -498,7 +513,7 @@ function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | nu
     const routed = routeInchesBetween(sheet, device, panel) ?? (busOnRoute(host, device, sheet) ? routeInchesBetween(sheet, device, panel, true) : null);
     if (routed !== null) {
       const feet = estimateFeet(routed / scale / 12);
-      return { closet, length: `${feet} ft`, feet, pathway: ALONG_THE_ROUTE_TO_CLOSET };
+      return withAllowance(host, device, { closet, length: `${feet} ft`, feet, pathway: ALONG_THE_ROUTE_TO_CLOSET });
     }
     if ((sheet.pathways ?? []).some((route) => route.points.length > 1)) pathway = NO_ROUTE_TO_CLOSET;
   }
@@ -508,7 +523,7 @@ function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | nu
   const b = panel.placement;
   if (a.kind !== "placed" || b.kind !== "placed") return null;
   const feet = estimateFeet((sheet ? squareAcross(a, b, sheet) : 0) / scale / 12);
-  return { closet, length: `${feet} ft`, feet, pathway };
+  return withAllowance(host, device, { closet, length: `${feet} ft`, feet, pathway });
 }
 
 /** The Pathway of a hub's cable to the controller in the same closet. */
@@ -539,7 +554,7 @@ function drawnHomeToPanel(host: SetScheduleHost, device: Device, run: LinkRun | 
   const sheet = host.sections.flatMap((section) => section.sheets).find((item) => item.id === drawn.sheetId);
   const route = sheet?.pathways?.find((item) => item.id === drawn.pathwayId);
   if (route?.kind !== "homeRun" || closetOfLabel(host as never, route.toLabel, sheet)?.id !== home.id) return null;
-  const measured = runRoute(host, device, run, home);
+  const measured = runRoute(host, device, run, home, allowanceOf(host, device));
   return measured.feet === null ? null : { length: measured.length, feet: measured.feet, pathway: measured.pathway };
 }
 
@@ -613,7 +628,8 @@ function whereMeasured(host: SetScheduleHost, device: Device, run: LinkRun | nul
   const chained = before ? hopWhere(host, device, before) : null;
   if (chained) return chained;
   const closet = landingClosetOf(host, device, run);
-  const route = runRoute(host, device, run, closet);
+  // The job's allowances (KAL-856): slack at each end and the drop from the ceiling, added before rounding so fractional slack follows the job's rounding.
+  const route = runRoute(host, device, run, closet, rawRunAllowanceFt(host, deviceField(device, "mountHeight")));
   // A closet nobody has put on a plan yet (a cabling request that names no closet): the length is to be determined.
   // Only where the plan could measure it: a Sheet with no Drawing Scale has its own warning and stays blank.
   const at = device.placement;
@@ -623,11 +639,7 @@ function whereMeasured(host: SetScheduleHost, device: Device, run: LinkRun | nul
   // A closet marked verify in field owes its lengths wherever the plan stands (Rahway: 28 blank Length cells).
   const verify = !route.length && closet?.verify === true;
   const tbd = verify || (!route.length && closet !== null && closetSpotsOf(closet).length === 0 && plan !== undefined && planScaleOf(plan) !== null && !drawnTo(closet));
-  // The job's allowances (KAL-856): slack at each end and the drop from the ceiling. None set: the same length as before.
-  const extra = route.feet === null || route.feet === undefined ? 0 : runAllowanceFt(host, deviceField(device, "mountHeight"), route.pathway.startsWith("Estimate"));
-  const feet = extra && route.feet !== null && route.feet !== undefined ? Math.max(0, route.feet + extra) : route.feet;
-  const length = extra && feet !== null && feet !== undefined ? `${feet} ft` : route.length;
-  return { closet: closet ? closetText(closet, closetsOf(host)) : "", length, feet, pathway: route.pathway || (verify ? TBD_PATHWAY : ""), ...(tbd ? { tbd: true as const } : {}) };
+  return { closet: closet ? closetText(closet, closetsOf(host)) : "", length: route.length, feet: route.feet, pathway: route.pathway || (verify ? TBD_PATHWAY : ""), ...(tbd ? { tbd: true as const } : {}) };
 }
 
 /** The Pathway of a far-end radio's own cable: to its PoE adapter at its building, not to a closet. */
@@ -642,7 +654,7 @@ function radioAtFarEnd(host: SetScheduleHost, device: Device): Where | null {
   if (!mate) return null;
   const location = deviceField(device, "location").trim();
   const feet = estimateFeet(0);
-  return { closet: `PoE adapter at ${location ? `${device.name}, ${location}` : device.name}`, length: `${feet} ft`, feet, pathway: AT_THE_RADIO };
+  return withAllowance(host, device, { closet: `PoE adapter at ${location ? `${device.name}, ${location}` : device.name}`, length: `${feet} ft`, feet, pathway: AT_THE_RADIO });
 }
 
 /** The rows from model-linking's runs, or null when the links hold none for this Device. */
@@ -695,7 +707,7 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
       const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule, device) ? cableTag(labelOf(cable, rule, device), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device))) : whole;
       return {
         ...base,
-        ...(readerSwapOnly(device) ? where : atTheDevice(host, device, (cable ?? goes)?.home) ?? inTheDoorBox(device, typical, cable ?? goes) ?? where),
+        ...(readerSwapOnly(device) ? where : atTheDevice(host, device, (cable ?? goes)?.home) ?? inTheDoorBox(host, device, typical, cable ?? goes) ?? where),
         code,
         composite: parts.length > 1 ? type.code : "",
         tag: partTag,
@@ -809,10 +821,10 @@ function hopWhere(host: SetScheduleHost, device: Device, head: Device): Where | 
   const routed = sheet ? (routeInchesBetween(sheet, device, head) ?? (busOnRoute(host, device, sheet) ? routeInchesBetween(sheet, device, head, true) : null)) : null;
   if (routed !== null) {
     const feet = estimateFeet(routed / scale / 12);
-    return { closet, length: `${feet} ft`, feet, pathway: `Estimate: along the drawn route, chained from ${head.name}` };
+    return withAllowance(host, device, { closet, length: `${feet} ft`, feet, pathway: `Estimate: along the drawn route, chained from ${head.name}` });
   }
   const feet = estimateFeet((sheet ? squareAcross(a, b, sheet) : 0) / scale / 12);
-  return { closet, length: `${feet} ft`, feet, pathway: `Estimate: no route drawn, chained from ${head.name}` };
+  return withAllowance(host, device, { closet, length: `${feet} ft`, feet, pathway: `Estimate: no route drawn, chained from ${head.name}` });
 }
 
 /**
@@ -903,7 +915,7 @@ function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
   // The far radio's cable ends on its own PoE adapter at the radio (job 151), whatever its Typical's home says.
   if (radioAtFarEnd(host, device)) return runs.map((run) => ({ ...run, to: RADIO_ADAPTER }));
   // A door on a wireless reader link: every cable that would leave the door stops at its Remote Interface (KAL-699 gap 6).
-  return wirelessLinkOf(device) ? runs.map(toRemoteInterface) : runs;
+  return wirelessLinkOf(device) ? runs.map((run) => toRemoteInterface(host, device, run)) : runs;
 }
 
 /**
@@ -926,10 +938,10 @@ function onElevatorController(host: SetScheduleHost, device: Device, runs: Cable
 }
 
 /** A linked door's cable: a few feet at the door to the Remote Interface. One already at the door stays. */
-function toRemoteInterface(run: CableRun): CableRun {
+function toRemoteInterface(host: SetScheduleHost, device: Device, run: CableRun): CableRun {
   if (run.pathway === AT_THE_DOOR || (!run.closet && !run.to)) return run;
   const { tbd: _tbd, asked: _asked, ...rest } = run;
-  return { ...rest, closet: REMOTE_INTERFACE_TO, to: REMOTE_INTERFACE_TO, length: `${estimateFeet(0)} ft`, feet: estimateFeet(0), pathway: AT_THE_DOOR };
+  return withAllowance(host, device, { ...rest, closet: REMOTE_INTERFACE_TO, to: REMOTE_INTERFACE_TO, length: `${estimateFeet(0)} ft`, feet: estimateFeet(0), pathway: AT_THE_DOOR });
 }
 
 /** The To of a far-end radio's cable (the M15 detail says the same: radio-far-detail.ts). */
@@ -945,7 +957,7 @@ function cabledRunsNow(host: SetScheduleHost, device: Device): CableRun[] {
   const base = { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: code, ...whereOf(host, device, null) };
   const fromCable = (cable: WiringCable, composite: string): CableRun => ({
     ...base,
-    ...(readerSwapOnly(device) ? {} : atTheDevice(host, device, cable.home) ?? inTheDoorBox(device, typical, cable)),
+    ...(readerSwapOnly(device) ? {} : atTheDevice(host, device, cable.home) ?? inTheDoorBox(host, device, typical, cable)),
     code: cable.code,
     composite,
     tag: labelOf(cable, rule, device) ? cableTag(labelOf(cable, rule, device), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device))) : "",
@@ -1072,7 +1084,10 @@ function looped(host: SetScheduleHost, run: CableRun, link: LoopLink | ChainLink
   if (linked && (linked.b.kind !== "open" || linked.lengthFt !== undefined)) return run;
   const where = deviceField(link.prev, "location").trim();
   // A gateway leg on no scaled plan still runs from the hub before it, not "to the controller at the door".
-  const measured = link.feet !== null ? { feet: link.feet, length: `${link.feet} ft`, pathway: chain ? chainPathway(chain.kind, link.prev.name, "routed" in link && link.routed === true) : `Estimate: ${"volts" in link ? link.volts : 70} V loop from ${link.prev.name}` } : chain?.kind === "gateway" ? { pathway: chainPathway(chain.kind, link.prev.name) } : {};
+  const leg = link.feet !== null ? { feet: link.feet, length: `${link.feet} ft`, pathway: chain ? chainPathway(chain.kind, link.prev.name, "routed" in link && link.routed === true) : `Estimate: ${"volts" in link ? link.volts : 70} V loop from ${link.prev.name}` } : null;
+  // Each leg is a cable of its own, so it takes the job's allowances as a home run does (#649).
+  const device = leg ? host.devices.find((one) => one.id === run.deviceId) : undefined;
+  const measured = leg ? (device ? withAllowance(host, device, leg) : leg) : chain?.kind === "gateway" ? { pathway: chainPathway(chain.kind, link.prev.name) } : {};
   // A coax leg's first antenna runs from the head end's INSIDE port in the closet: one run of its own, not a leg of
   // another (hub job 169 gap 2), so it keeps its closet and takes no feed.
   if (chain?.port) return { ...run, to: `${link.prev.name} ${chain.port}`, ...measured };
@@ -1123,7 +1138,7 @@ function ownSupplyRun(host: SetScheduleHost, run: CableRun, dataCode: string): C
     return { ...run, to: hubClosetSupplyName(room), closet: room, ...(run.pathway === TO_THE_DOOR_PANEL ? { pathway: "Estimate: home run to the hub supply in the closet" } : {}) };
   }
   const feet = estimateFeet(0);
-  return { ...run, to: gatewaySupplyName(device.name), closet: `${gatewaySupplyName(device.name)}, beside the hub`, length: `${feet} ft`, feet, pathway: "Estimate: at the hub" };
+  return withAllowance(host, device, { ...run, to: gatewaySupplyName(device.name), closet: `${gatewaySupplyName(device.name)}, beside the hub`, length: `${feet} ft`, feet, pathway: "Estimate: at the hub" });
 }
 
 export function cableRunsOf(host: SetScheduleHost): CableRun[] {

@@ -1,3 +1,4 @@
+import { roundingOf } from "./pathways.ts";
 import { parseHeightIn } from "./systems/clock-heights.ts";
 
 /**
@@ -89,14 +90,25 @@ export function ceilingDropFt(host: Host, mountHeight: string): number {
 }
 
 /**
+ * What a run to a closet gains over Plot's old 10 ft of slack, unrounded: the closet slack's change, the Device
+ * slack and the drop. Zero on a job that sets none.
+ */
+export function rawRunAllowanceFt(host: Host, mountHeight: string): number {
+  const raw = closetSlackOf(host) - DEFAULT_CLOSET_SLACK_FT + deviceSlackOf(host) + ceilingDropFt(host, mountHeight);
+  return Math.abs(raw) < 1e-9 ? 0 : raw;
+}
+
+/**
  * What a run to a closet gains over Plot's old 10 ft of slack: the closet slack's change, the Device slack and the drop.
- * Zero on a job that sets none. A run measured off a drawn route rounds it up to the foot, an estimate to 5 ft steps.
+ * Zero on a job that sets none. A run measured off a drawn route rounds the job's way, an estimate to 5 ft steps.
  */
 export function runAllowanceFt(host: Host, mountHeight: string, estimate = false): number {
-  const raw = closetSlackOf(host) - DEFAULT_CLOSET_SLACK_FT + deviceSlackOf(host) + ceilingDropFt(host, mountHeight);
-  if (Math.abs(raw) < 1e-9) return 0;
-  const step = estimate ? 5 : 1;
-  return raw > 0 ? Math.ceil(raw / step - 1e-9) * step : -Math.floor(-raw / step + 1e-9) * step;
+  const raw = rawRunAllowanceFt(host, mountHeight);
+  if (raw === 0) return 0;
+  if (estimate) return (raw > 0 ? Math.ceil(raw / 5 - 1e-9) * 5 : -Math.floor(-raw / 5 + 1e-9) * 5) || 0;
+  const rounding = roundingOf(host);
+  if (rounding === "nearest") return Math.round(raw) || 0;
+  return Math.ceil(raw - (rounding === "upTenth" ? 0.1 + 1e-9 : 1e-9)) || 0;
 }
 
 /** The feet the Bill of Materials orders for `feet` of cable, with the job's waste, to the whole foot. */

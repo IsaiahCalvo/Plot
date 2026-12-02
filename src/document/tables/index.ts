@@ -1,7 +1,7 @@
 import { toTsv } from "../delimited.ts";
 import type { PlotDocument } from "../model.ts";
-import { serializeSetScheduleTsv, serializeSetScheduleXlsx } from "../set-schedules/excel.ts";
-import { writeXlsxSheet } from "../xlsx.ts";
+import { serializeSetScheduleTsv, serializeSetScheduleXlsx, serializeSetSchedulesBook, setScheduleTab } from "../set-schedules/excel.ts";
+import { writeXlsxSheet, type XlsxTab } from "../xlsx.ts";
 import { boardSpec } from "./board.ts";
 import { cameraSpec } from "./camera.ts";
 import { cableTypesSpec } from "./cable-types.ts";
@@ -75,6 +75,15 @@ export function tableTextRows(document: PlotDocument, id: TableId): string[][] {
   return tableLines(tableData(document, id));
 }
 
+/** One table read off the model as an Excel workbook tab. */
+export function modelTableTab(document: PlotDocument, id: TableId): XlsxTab {
+  if (isModelSetKind(id)) return setScheduleTab(document, id);
+  const data = excelData(document, id);
+  // A custom table's merged blocks, a row down for the header (its rows come in no groups).
+  const merges = data.merges?.map((merge) => ({ ...merge, row: merge.row + 1 }));
+  return { sheetName: tableSpec(id).sheetName, rows: tableLines(data), ...tableLook(data), ...(merges?.length ? { merges } : {}) };
+}
+
 /**
  * Export for a table read off the model. A set schedule writes the file it
  * always wrote (set-schedules/excel.ts); the Enclosure and Board schedules
@@ -82,10 +91,22 @@ export function tableTextRows(document: PlotDocument, id: TableId): string[][] {
  */
 export function serializeModelTableXlsx(document: PlotDocument, id: TableId): Uint8Array {
   if (isModelSetKind(id)) return serializeSetScheduleXlsx(document, id);
-  const data = excelData(document, id);
-  // A custom table's merged blocks, a row down for the header (its rows come in no groups).
-  const merges = data.merges?.map((merge) => ({ ...merge, row: merge.row + 1 }));
-  return writeXlsxSheet({ sheetName: tableSpec(id).sheetName, rows: tableLines(data), ...tableLook(data), ...(merges?.length ? { merges } : {}) });
+  return writeXlsxSheet(modelTableTab(document, id));
+}
+
+/** The panel schedules (G and H Sheets) that sit outside the set-schedule list. */
+const PANEL_SCHEDULE_KINDS = ["enclosure", "board", "termination"] as const;
+
+/**
+ * Every schedule the set prints, one tab each, in one Excel workbook: the set
+ * schedules plus each populated panel schedule (Enclosure, Board and Power
+ * Supply, Termination) that prints on G and H Sheets.
+ */
+export function serializeAllSchedulesBook(document: PlotDocument): Uint8Array {
+  const extra = PANEL_SCHEDULE_KINDS
+    .filter((id) => tableData(document, id).rows.length > 0)
+    .map((id) => modelTableTab(document, id));
+  return serializeSetSchedulesBook(document, extra);
 }
 
 export function serializeModelTableTsv(document: PlotDocument, id: TableId): string {

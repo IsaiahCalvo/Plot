@@ -1,7 +1,7 @@
 import { gaugeText, isExistingCable, type CableType } from "./cable-types.ts";
 import { readerSwapOnly } from "./door-takeover.ts";
 import { deviceField, hasExtender, type Device } from "./device.ts";
-import { runAllowanceFt } from "./cable-allowances.ts";
+import { rawRunAllowanceFt } from "./cable-allowances.ts";
 import { distance, type Point } from "./geom.ts";
 import { deviceRunOn, nearestOnPolyline, planScaleOf, roundingOf, SLACK_FT, type Pathway } from "./pathways.ts";
 import { bubbleCodes, cableRunsOf, type CableRun } from "./set-schedules/cable.ts";
@@ -11,7 +11,7 @@ import { panelAtDoor } from "./panel-at-door.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
 import { jobKey, sameJob } from "./job-key.ts";
 import { setRunReach } from "./closet-homes.ts";
-import { estimatedRouteFeet } from "./set-schedules/route-estimate.ts";
+import { ESTIMATE_STEP_FT, estimatedRouteRawFeet } from "./set-schedules/route-estimate.ts";
 import { closetsOf } from "./links/types.ts";
 
 /**
@@ -156,7 +156,13 @@ setRunReach({
   },
   feet: (host, device, closet) => {
     const landing = closetsOf(host as Host).find((item) => item.id === closet.id) ?? null;
-    return landing ? estimatedRouteFeet(host as Host, device, landing)?.feet ?? null : null;
+    // The cable as installed: the route plus the slack and drop the job sets (closet slack, Device slack, ceiling drop)
+    // (#657). TIA-568's 90 m counts every foot of horizontal cable, service loops too. The old padded estimate
+    // always added 10 ft: 30 ft of closet slack took a 280 ft route to 300 ft with no move, and 0 ft still moved 286 ft.
+    // Rounded as the schedule rounds an estimate, to 5 ft steps with its 0.1 ft give, so a job with no settings keeps
+    // its closets: a 285.05 ft route stays at 295 ft, within the limit (Codex on PR 663).
+    const raw = landing ? estimatedRouteRawFeet(host as Host, device, landing) : null;
+    return raw === null ? null : Math.max(ESTIMATE_STEP_FT, Math.ceil((raw + SLACK_FT + rawRunAllowanceFt(host as Host, deviceField(device, "mountHeight")) - 0.1) / ESTIMATE_STEP_FT) * ESTIMATE_STEP_FT);
   },
 });
 
@@ -210,7 +216,7 @@ let overCache: { key: readonly unknown[]; bySheet: Map<Sheet, readonly RunOver[]
 function overOn(host: Host, sheet: Sheet): RunOver[] {
   let printed: Map<string, Map<string, number>> | null = null;
   return host.devices.flatMap((device) => {
-    const run = device.placement.kind === "placed" && device.placement.sheetId === sheet.id ? deviceRunOn(sheet, device, roundingOf(host), runAllowanceFt(host, deviceField(device, "mountHeight"))) : null;
+    const run = device.placement.kind === "placed" && device.placement.sheetId === sheet.id ? deviceRunOn(sheet, device, roundingOf(host), rawRunAllowanceFt(host, deviceField(device, "mountHeight"))) : null;
     if (!run || run.lengthFt === null) return [];
     const limit = deviceMaxRun(host, device);
     if (!limit) return [];

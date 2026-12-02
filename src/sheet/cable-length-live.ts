@@ -1,5 +1,5 @@
 import { deviceField, type Device } from "../document/device.ts";
-import { runAllowanceFt } from "../document/cable-allowances.ts";
+import { rawRunAllowanceFt } from "../document/cable-allowances.ts";
 import type { Point } from "../document/geom.ts";
 import { deviceRunOn, pathwayFeet, planScaleOf, type CableRounding } from "../document/pathways.ts";
 import type { Sheet } from "../document/sheet.ts";
@@ -21,7 +21,7 @@ export function routeLengthText(points: readonly Point[], sheet: Pick<Sheet, "vi
 
 /** A served Device's cable to the closet end, or null when no route serves it. */
 export function deviceRunText(sheet: Sheet, device: Device, rounding: CableRounding = "up", host?: object): string | null {
-  const run = deviceRunOn(sheet, device, rounding, host ? runAllowanceFt(host, deviceField(device, "mountHeight")) : 0);
+  const run = deviceRunOn(sheet, device, rounding, host ? rawRunAllowanceFt(host, deviceField(device, "mountHeight")) : 0);
   if (!run) return null;
   return run.lengthFt === null ? "No scale" : `${run.lengthFt} ft`;
 }

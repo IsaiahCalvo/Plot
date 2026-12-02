@@ -1,4 +1,4 @@
-import { closetSlackOf, DEFAULT_FLOOR_TO_FLOOR_FT, floorToFloorOf } from "../cable-allowances.ts";
+import { ceilingDropFt, ceilingOf, closetSlackOf, DEFAULT_FLOOR_TO_FLOOR_FT, floorToFloorOf, rawRunAllowanceFt, runAllowanceFt } from "../cable-allowances.ts";
 import { floorsApart } from "../floor-label.ts";
 import { pinnedMap } from "../plan-line-up.ts";
 import { hasFloorAreas, sheetAtSpot } from "../floor-areas.ts";
@@ -384,6 +384,17 @@ export function estimateFeet(feet: number): number {
   return Math.max(ESTIMATE_STEP_FT, Math.ceil((feet + SLACK_FT - 0.1) / ESTIMATE_STEP_FT) * ESTIMATE_STEP_FT);
 }
 
+/**
+ * A length Plot found by its own rule (a few feet at the door, a hop to the hub before it, a run to another Device) with
+ * the job's cable allowances (KAL-856, #649): the closet slack's change, the Device slack and the drop from the ceiling,
+ * as every run to a closet gets them. An estimate keeps its 5 ft steps and never reads under 5 ft. Unchanged on a job
+ * that sets none.
+ */
+export function withJobAllowance(host: object, device: Device, feet: number, estimate: boolean): number {
+  const extra = runAllowanceFt(host, deviceField(device, "mountHeight"), estimate);
+  return extra ? Math.max(estimate ? ESTIMATE_STEP_FT : 0, feet + extra) : feet;
+}
+
 /** ", backbone to MDF", or nothing when the cable lands where the route ends. */
 function backboneWords(end: Closet | null, landing: Closet | null): string {
   if (!end || !landing || end.id === landing.id) return "";
@@ -417,7 +428,7 @@ export function drawnRouteFeet(host: Host, device: Device, pathwayId: string, la
   return { feet: total(host, feet + leg), pathway: `${label}${riser}${backboneWords(end, landing)}`, estimated: false };
 }
 
-type Option = { readonly feet: number; readonly words: string };
+type Option = { readonly feet: number; readonly words: string; /** Its backbone leg is a length he typed. */ readonly typed?: true };
 
 type Run = { readonly run: Pathway; readonly end: Closet; readonly off: number };
 
@@ -445,14 +456,18 @@ function along(host: Host, sheet: Sheet, pick: Run | undefined, scale: number, a
 
 /** Square across to the nearest closet the Sheet shows, then on by backbone. */
 function viaNearestCloset(host: Host, sheet: Sheet, scale: number, at: Point, landing: Closet): Option | null {
-  const shown = closetsOf(host)
+  const candidates = closetsOf(host)
     .flatMap((closet) => {
       const spot = closetPointOn(host, closet, sheet, true);
       const leg = spot ? backboneFeet(host, closet, landing) : null;
-      return spot && leg !== null ? [{ closet, feet: square(at, spot, sheet) / scale / 12 + riseFeet(host, sheet, closet) + leg }] : [];
+      return spot && leg !== null ? [{ closet, feet: square(at, spot, sheet) / scale / 12 + riseFeet(host, sheet, closet) + leg, typed: typedBackboneFeet(host, closet, landing) !== null }] : [];
     })
-    .sort((a, b) => a.feet - b.feet)[0];
-  return shown ? { feet: shown.feet, words: `Estimate: no route drawn${backboneWords(shown.closet, landing)}` } : null;
+    .sort((a, b) => a.feet - b.feet);
+  // A backbone length he typed is his measure of the riser between the two closets (#659): the cable goes by way of it,
+  // not by a nearer closet whose riser Plot only guesses (Codex on PR 663: a second floor 2 closet with no backbone
+  // took the camera off the typed 400 ft one).
+  const shown = candidates.find((item) => item.typed) ?? candidates[0];
+  return shown ? { feet: shown.feet, words: `Estimate: no route drawn${backboneWords(shown.closet, landing)}`, ...(shown.typed ? { typed: true as const } : {}) } : null;
 }
 
 /**
@@ -478,6 +493,8 @@ function bestGuess(host: Host, sheet: Sheet, scale: number, at: Point, landing: 
   // floor's TC-F (blind test set 7 job 04, round 4 gap 3; KAL-612 fixes 126).
   const across = viaNearestCloset(host, sheet, scale, at, landing);
   const stacked = viaStack(host, sheet, scale, at, landing);
+  // A typed backbone wins over the stacked plan's straight-line guess: he measured that leg (#659).
+  if (across?.typed) return across;
   return across && stacked ? (stacked.feet < across.feet ? stacked : across) : across ?? stacked;
 }
 
@@ -696,6 +713,20 @@ function viaStack(host: Host, sheet: Sheet, scale: number, at: Point, landing: C
   return null;
 }
 
+/**
+ * The estimate's own feet, before slack and before rounding to 5 ft steps: what the closet pick holds to the 295 ft
+ * limit once it adds the job's slack (closet-homes.ts reachHome, #657). Null as estimatedRouteFeet.
+ */
+export function estimatedRouteRawFeet(host: Host, device: Device, landing: Closet | null): number | null {
+  const at = device.placement;
+  if (at.kind !== "placed" || !landing) return null;
+  const onSheet = sheetById(host, at.sheetId);
+  const sheet = onSheet ? sheetAtSpot(onSheet, at) : undefined;
+  const scale = sheet ? planScaleOf(sheet) : null;
+  if (!sheet || !scale) return null;
+  return bestGuess(host, sheet, scale, { xIn: at.xIn, yIn: at.yIn }, landing)?.feet ?? null;
+}
+
 /** The estimate for a cable with no drawn route, or null when the Sheet shows no closet and no home run. */
 export function estimatedRouteFeet(host: Host, device: Device, landing: Closet | null): RouteFeet | null {
   const at = device.placement;
@@ -707,6 +738,20 @@ export function estimatedRouteFeet(host: Host, device: Device, landing: Closet |
   const point = { xIn: at.xIn, yIn: at.yIn };
   const best = bestGuess(host, sheet, scale, point, landing);
   return best ? { feet: estimateFeet(best.feet), pathway: best.words, estimated: true } : null;
+}
+
+/**
+ * The climb a Device-to-Device estimate adds past this end's ceiling drop, which rides in the job's allowance. With no
+ * ceiling height, the rise between the two mount heights, as before. With one, the cable goes up to the higher of the
+ * ceiling and the two mounts and back down: a camera at 18 ft on a radio at 28 ft under a 12 ft ceiling still climbs
+ * 10 ft (Codex on PR 663), and two Devices at 8 ft under 10 ft each drop 2 ft.
+ */
+function farEndRiseFt(host: Host, a: number | null, b: number | null, homeHeight: string, ownHeight: string): number {
+  const ceiling = ceilingOf(host);
+  if (ceiling === null) return a !== null && b !== null ? Math.abs(a - b) / 12 : 0;
+  if (a === null || b === null || a <= 0 || b <= 0) return ceilingDropFt(host, homeHeight);
+  const top = Math.max(ceiling, a / 12, b / 12);
+  return Math.max(0, top - a / 12 + top - b / 12 - ceilingDropFt(host, ownHeight));
 }
 
 /** Every plan Sheet's floor, so the roof counts one floor over the job's top floor (bughunt 23). */
@@ -729,13 +774,16 @@ export function deviceHomeFeet(host: Host, device: Device, home: Device): RouteF
   if (!sheet || !scale) return null;
   const tag = squash(home.name);
   const drawn = (sheet.pathways ?? []).find((item) => item.kind === "homeRun" && item.points.length > 1 && squash(item.toLabel ?? "") === tag && item.deviceIds.includes(device.id));
-  if (drawn) return { feet: total(host, routeLengthIn(drawn.points, { xIn: at.xIn, yIn: at.yIn }) / scale / 12), pathway: `Home run to ${home.name}`, estimated: false };
+  // The job's allowances ride on it as on a run to a closet (#649), added before rounding.
+  if (drawn) return { feet: Math.max(0, total(host, routeLengthIn(drawn.points, { xIn: at.xIn, yIn: at.yIn }) / scale / 12 + rawRunAllowanceFt(host, deviceField(device, "mountHeight")))), pathway: `Home run to ${home.name}`, estimated: false };
   const center = (p: { xIn: number; yIn: number; widthIn: number; heightIn: number }): Point => ({ xIn: p.xIn + p.widthIn / 2, yIn: p.yIn + p.heightIn / 2 });
   const across = square(center(at), center(there), sheet) / scale / 12;
   const a = parseHeightIn(deviceField(device, "mountHeight"));
   const b = parseHeightIn(deviceField(home, "mountHeight"));
-  const rise = a !== null && b !== null ? Math.abs(a - b) / 12 : 0;
-  return { feet: estimateFeet(across + rise), pathway: `Estimate: to ${home.name}`, estimated: true };
+  // With a ceiling height set the cable goes up and over: this end's drop rides in the job's allowance, the far
+  // end's is added here (#649). With none, the rise between the two mount heights, as before.
+  const rise = farEndRiseFt(host, a, b, deviceField(home, "mountHeight"), deviceField(device, "mountHeight"));
+  return { feet: withJobAllowance(host, device, estimateFeet(across + rise), true), pathway: `Estimate: to ${home.name}`, estimated: true };
 }
 
 /**

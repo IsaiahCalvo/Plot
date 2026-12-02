@@ -1,10 +1,15 @@
 import { deviceHome, typedHomeDevice, type HomeHost } from "../closet-homes.ts";
 import type { Device } from "../device.ts";
+import { sheetAtSpot } from "../floor-areas.ts";
+import type { Point } from "../geom.ts";
 import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { closetsOf, equipmentOf } from "../links/types.ts";
-import { cableLengthText, deviceRuns, roundingOf, type CableRounding, type DeviceRun } from "../pathways.ts";
+import { beyondFtOf, deviceRuns, planScaleOf, roundCableFeet, roundingOf, routeLengthIn, SLACK_FT, type CableRounding, type DeviceRun } from "../pathways.ts";
+import { pinnedMap } from "../plan-line-up.ts";
+import { sameUnderlaySource } from "../scale.ts";
+import type { Sheet } from "../sheet.ts";
 import type { SetScheduleHost } from "./table.ts";
-import { drawnRouteFeet, estimatedRouteFeet } from "./route-estimate.ts";
+import { backboneFeet, closetOfLabel, closetPointOn, drawnRouteFeet, estimatedRouteFeet, riseFeet, squareAcross } from "./route-estimate.ts";
 import { roomRepeatsName, withBuilding } from "../closet-words.ts";
 
 /**
@@ -100,22 +105,142 @@ export type RunRoute = {
   readonly pathway: string;
 };
 
+const near = (a: number, b: number, tolerance: number): boolean => Math.abs(a - b) <= tolerance;
+
+function sheetById(host: SetScheduleHost, id: string): Sheet | null {
+  for (const section of host.sections) {
+    const sheet = section.sheets.find((item) => item.id === id);
+    if (sheet) return sheet;
+  }
+  return null;
+}
+
+function twoDrawingsOfOnePage(a: NonNullable<Sheet["viewport"]["underlay"]>, b: NonNullable<Sheet["viewport"]["underlay"]>): boolean {
+  if (!sameUnderlaySource(a.source, b.source) || a.source.page !== b.source.page || !a.clip || !b.clip) return false;
+  return a.clip.x1 <= b.clip.x0 || b.clip.x1 <= a.clip.x0 || a.clip.y1 <= b.clip.y0 || b.clip.y1 <= a.clip.y0;
+}
+
+function stackMap(one: Sheet, other: Sheet): ((point: Point) => Point) | null {
+  const a = one.viewport.underlay;
+  const b = other.viewport.underlay;
+  const scaleA = planScaleOf(one);
+  const scaleB = planScaleOf(other);
+  if (!a || !b || !scaleA || !scaleB) return null;
+  if ((one.building ?? "").trim().toLowerCase() !== (other.building ?? "").trim().toLowerCase()) return null;
+  if (twoDrawingsOfOnePage(a, b)) return null;
+  const pa = a.placement;
+  const pb = b.placement;
+  if (!near(a.source.width, b.source.width, a.source.width * 0.01) || !near(a.source.height, b.source.height, a.source.height * 0.01)) return null;
+  const realA = pa.widthIn / a.source.width / scaleA;
+  const realB = pb.widthIn / b.source.width / scaleB;
+  if (!near(realA, realB, realA * 0.01)) return null;
+  return (point) => {
+    const u = ((point.xIn - pb.xIn) * b.source.width) / pb.widthIn;
+    const v = ((point.yIn - pb.yIn) * b.source.height) / pb.heightIn;
+    return { xIn: pa.xIn + (u * pa.widthIn) / a.source.width, yIn: pa.yIn + (v * pa.heightIn) / a.source.height };
+  };
+}
+
+function pageMap(one: Sheet, other: Sheet): ((point: Point) => Point) | null {
+  const a = one.viewport.underlay;
+  const b = other.viewport.underlay;
+  const scaleA = planScaleOf(one);
+  const scaleB = planScaleOf(other);
+  if (!a || !b || !scaleA || !scaleB) return null;
+  if ((one.building ?? "").trim().toLowerCase() !== (other.building ?? "").trim().toLowerCase()) return null;
+  if (twoDrawingsOfOnePage(a, b)) return null;
+  if (!near(a.source.width, b.source.width, a.source.width * 0.01) || !near(a.source.height, b.source.height, a.source.height * 0.01)) return null;
+  const realA = a.placement.widthIn / a.source.width / scaleA;
+  const realB = b.placement.widthIn / b.source.width / scaleB;
+  if (!near(realA, realB, realA * 0.1)) return null;
+  const pa = a.placement;
+  const pb = b.placement;
+  return (point) => {
+    const u = ((point.xIn - pa.xIn) * a.source.width) / pa.widthIn;
+    const v = ((point.yIn - pa.yIn) * a.source.height) / pa.heightIn;
+    return { xIn: pb.xIn + (u * pb.widthIn) / b.source.width, yIn: pb.yIn + (v * pb.heightIn) / b.source.height };
+  };
+}
+
+/** Matches route-estimate.ts legOnClosetFloor so cross-floor routes stay unrounded before adding allowances. */
+function legOnClosetFloor(host: SetScheduleHost, sheet: Sheet, riser: Point, end: Closet): number {
+  if (sheet.buildingFloor === end.buildingFloor) return 0;
+  const scale = planScaleOf(sheet);
+  if (!scale) return 0;
+  const sheets = host.sections.flatMap((section) => section.sheets);
+  const others = sheets.filter((other) => other.id !== sheet.id && other.buildingFloor === end.buildingFloor);
+  for (const other of others) {
+    const map = pinnedMap(sheets, sheet, other, pageMap);
+    const spot = map ? closetPointOn(host, end, other) : null;
+    const otherScale = planScaleOf(other);
+    if (map && spot && otherScale) return squareAcross(map(riser), spot, other) / otherScale / 12;
+  }
+  for (const other of others) {
+    const map = stackMap(sheet, other);
+    const spot = map ? closetPointOn(host, end, other) : null;
+    if (map && spot) return squareAcross(riser, map(spot), sheet) / scale / 12;
+  }
+  for (const other of others) {
+    const map = pageMap(sheet, other);
+    const spot = map ? closetPointOn(host, end, other) : null;
+    const otherScale = planScaleOf(other);
+    if (map && spot && otherScale) return squareAcross(map(riser), spot, other) / otherScale / 12;
+  }
+  return 0;
+}
+
+/**
+ * Unrounded feet of a drawn route (without slack), matching route-estimate.ts drawnRouteFeet.
+ * Lets runRoute add fractional allowances before rounding once, without touching route-estimate.ts.
+ */
+function rawDrawnRouteFeet(host: SetScheduleHost, device: Device, pathwayId: string, landing: Closet | null): number | null {
+  const at = device.placement;
+  if (at.kind !== "placed") return null;
+  const onSheet = sheetById(host, at.sheetId);
+  const sheet = onSheet ? sheetAtSpot(onSheet, at) : undefined;
+  const route = sheet?.pathways?.find((item) => item.id === pathwayId);
+  const scale = sheet ? planScaleOf(sheet) : null;
+  if (!sheet || !route || !scale) return null;
+  const end = route.kind === "homeRun" ? closetOfLabel(host, route.toLabel, sheet) : null;
+  const leg = end && landing ? backboneFeet(host, end, landing) : 0;
+  const rise = end ? riseFeet(host, sheet, end) : 0;
+  const beyond = beyondFtOf(sheet.pathways ?? [], route);
+  const below = end && rise && !beyond ? legOnClosetFloor(host, sheet, route.points.at(-1)!, end) : 0;
+  return routeLengthIn(route.points, at) / scale / 12 + rise + below + beyond + (leg ?? 0);
+}
+
 /**
  * One cable's length and route. A length set on its own run wins (model-
  * linking's record); else the drawn route that serves its Device, measured
- * at the plan's scale with slack, plus the backbone leg when its home run
- * ends at another closet than `landing`; else an estimate, which its Pathway
- * says it is (route-estimate.ts, UI audit 16).
+ * at the plan's scale with slack and `extraFt` (unrounded job allowances past
+ * the default 10 ft slack), plus the backbone leg when its home run ends at
+ * another closet than `landing`; else an estimate, which its Pathway says it
+ * is (route-estimate.ts, UI audit 16).
  */
-export function runRoute(host: SetScheduleHost, device: Device, run?: LinkRun | null, landing: Closet | null = null): RunRoute {
+export function runRoute(host: SetScheduleHost, device: Device, run?: LinkRun | null, landing: Closet | null = null, extraFt = 0): RunRoute {
   if (run?.lengthFt !== undefined) {
     const drawn = drawnRunOf(host, device);
     return { feet: run.lengthFt, length: `${run.lengthFt} ft`, pathway: drawn?.label ?? (run.pathway ? "Drawn route" : "") };
   }
   const drawn = drawnRunOf(host, device) ?? closetMateRun(host, device);
   const routed = drawn ? drawnRouteFeet(host, device, drawn.pathwayId, drawn.label, landing) : estimatedRouteFeet(host, device, landing);
-  if (routed) return { feet: routed.feet, length: routed.feet === null ? "" : `${routed.feet} ft`, pathway: routed.pathway };
-  return { feet: drawn?.lengthFt ?? null, length: cableLengthText(drawn), pathway: drawn?.label ?? (run?.pathway ? "Drawn route" : "") };
+  if (routed) {
+    let feet = routed.feet;
+    if (extraFt && feet !== null) {
+      if (routed.estimated) {
+        // Keep the base branch's exact 5 ft step rule for undrawn estimates.
+        const step = extraFt > 0 ? Math.ceil(extraFt / 5 - 1e-9) * 5 : -Math.floor(-extraFt / 5 + 1e-9) * 5;
+        feet = Math.max(0, feet + step);
+      } else {
+        const raw = drawn ? rawDrawnRouteFeet(host, device, drawn.pathwayId, landing) : null;
+        feet = roundCableFeet(raw !== null ? raw + SLACK_FT + extraFt : feet + extraFt, roundingOf(host));
+      }
+    }
+    return { feet, length: feet === null ? "" : `${feet} ft`, pathway: routed.pathway };
+  }
+  const base = drawn?.lengthFt ?? null;
+  const feet = base !== null && extraFt ? roundCableFeet(base + extraFt, roundingOf(host)) : base;
+  return { feet, length: feet === null ? "" : `${feet} ft`, pathway: drawn?.label ?? (run?.pathway ? "Drawn route" : "") };
 }
 
 /**

@@ -1,5 +1,5 @@
 import { deviceField, type Device } from "../document/device.ts";
-import { allowanceWords, runAllowanceFt } from "../document/cable-allowances.ts";
+import { allowanceWords, rawRunAllowanceFt } from "../document/cable-allowances.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import {
   deviceRunOn,
@@ -104,7 +104,7 @@ export function deviceCableSection(document: PlotDocument, device: Device): stri
   if (device.placement.kind !== "placed") return "";
   const sheetId = device.placement.sheetId;
   const sheet = allSheets(document).find((item) => item.id === sheetId);
-  const run = sheet ? deviceRunOn(sheet, device, roundingOf(document), runAllowanceFt(document, deviceField(device, "mountHeight"))) : null;
+  const run = sheet ? deviceRunOn(sheet, device, roundingOf(document), rawRunAllowanceFt(document, deviceField(device, "mountHeight"))) : null;
   if (!sheet || !run) return "";
   const { esc, row, section, stat } = ppKit;
   const over = runsOverOn(document, sheet).find((item) => item.deviceId === device.id);

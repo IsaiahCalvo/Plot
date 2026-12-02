@@ -10,7 +10,7 @@ import { labelOf, type CableRun } from "./cable.ts";
 import { partSpotOf, type PartSpot } from "../part-spots.ts";
 import { allSheets, drawingNumber } from "../sheet.ts";
 import { planScaleOf } from "../pathways.ts";
-import { closetPointOn, estimateFeet, riseFeet, riseWords, squareAcross } from "./route-estimate.ts";
+import { closetPointOn, estimateFeet, riseFeet, riseWords, squareAcross, withJobAllowance } from "./route-estimate.ts";
 import { homeClosetOf } from "./where.ts";
 
 /**
@@ -50,7 +50,8 @@ export function donorSpotFeet(host: SetScheduleHost, device: Device, spot: PartS
   const across = squareAcross({ xIn: spot.xIn, yIn: spot.yIn }, end, sheet) / scale / 12;
   const rise = closet ? riseFeet(host, sheet, closet) : 0;
   const from = spot.tag ? `${spot.tag} on ${drawingNumber(sheet.id)}` : drawingNumber(sheet.id);
-  return { feet: estimateFeet(across + rise), pathway: `Estimate: ${from} to ${to}${closet ? riseWords(sheet, closet, rise, floorToFloorOf(host)) : ""}` };
+  // The job's slack and drop reach the donor run too, as every run to a closet (#649).
+  return { feet: withJobAllowance(host, device, estimateFeet(across + rise), true), pathway: `Estimate: ${from} to ${to}${closet ? riseWords(sheet, closet, rise, floorToFloorOf(host)) : ""}` };
 }
 
 /** A trunk antenna keeps its first coax run, its IN; the others its bubble counts are its tap's THRU and drop. */
