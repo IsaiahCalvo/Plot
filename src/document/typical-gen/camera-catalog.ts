@@ -35,6 +35,11 @@ export const CAMERAS: Record<string, Product> = {
   "P3245-V": cam("Axis", "P3245-V", "Fixed Dome Network Camera", "axisP3245V", 5.86, 4.06, "dome", "PoE Class 3"),
   "P3245-LVE": cam("Axis", "P3245-LVE", "Fixed Camera", "axisP3245LVE", 7.23, 6.14, "dome", "PoE Class 3", true),
   "P3247-LVE": cam("Axis", "P3247-LVE", "Fixed Camera", "axisP3247LVE", 7.24, 6.15, "dome", "PoE Class 3", true),
+  // P3267-LVE: 5 MP outdoor dome with IR, 3-8 mm, 104° to 40°, 2592 x 1944; 802.3af/at Type 1 Class 3 (6.4 W typical,
+  // 12.1 W max); IP66, NEMA 4X, IK10, -40 to 50 °C; Ø 149 x 107 mm without its weathershield, the P3247-LVE's housing
+  // (Axis datasheet 487409, read 2026-12-02). Fox Lane MS's paging and intercom set has the EC put one on an outside wall
+  // and run CAT 6 to the nearest IDF (blind test set 9 job 01, drawings p.3 key note 6 and p.4).
+  "P3267-LVE": cam("Axis", "P3267-LVE", "Fixed Camera", "axisP3247LVE", 7.24, 6.15, "dome", "PoE Class 3", true),
   "M3045-V": cam("Axis", "M3045-V", "Fixed Dome Network Camera", "axisM3045V", 3.98, 2.2, "miniDome", "PoE Class 1"),
   "M3065-V": cam("Axis", "M3065-V", "Fixed Dome Network Camera", "axisM3065V", 3.98, 2.2, "miniDome", "PoE Class 2"),
   "M3075-V": cam("Axis", "M3075-V", "Elevator Camera", "axisM3075V", 3.98, 2.2, "miniDome", "PoE Class 2"),

@@ -1,4 +1,5 @@
 import { wasteOf, withWasteFt } from "../cable-allowances.ts";
+import { alternateOf, alternatesIn, alternateWords } from "../device-alternate.ts";
 import { cableWords } from "../cable-words.ts";
 import { TURNSTILE_LANE_ROW, turnstileBankRows } from "./bom-turnstile.ts";
 import { CONTROL_CODE, POWER_CODE, turnstileBank, turnstileCableType } from "./turnstile-runs.ts";
@@ -2135,7 +2136,8 @@ function leftOutWords(host: SetScheduleHost, riding: ReadonlySet<string>): strin
   const future = rest.filter(isFuture).length;
   const moved = rest.filter((device) => isWork(device) && statusOf(device) === "relocate").length;
   const gc = rest.filter((device) => isWork(device) && isGcHandhole(host, device)).length;
-  const parts = [existing ? `${existing} existing` : "", moved ? `${moved} relocated` : "", future ? `${future} future` : "", gc ? `${gc} hand-hole${gc === 1 ? "" : "s"} by the GC` : ""].filter(Boolean);
+  const alternate = rest.filter((device) => isWork(device) && !isGcHandhole(host, device) && alternateOf(device) !== null).length;
+  const parts = [existing ? `${existing} existing` : "", moved ? `${moved} relocated` : "", future ? `${future} future` : "", gc ? `${gc} hand-hole${gc === 1 ? "" : "s"} by the GC` : "", alternate ? `${alternate} in add alternates, listed below` : ""].filter(Boolean);
   return parts.length ? `New work only. The plans and Legend also show ${parts.join(", ")}` : "";
 }
 
@@ -2166,8 +2168,29 @@ function panelsBoughtAsBoards(host: SetScheduleHost): Map<string, string> {
   return out;
 }
 
+/**
+ * Each add alternate's Devices, listed after the base bid as an engineer's bid set prices them (set 9 job 04, SN-E201:
+ * eight interior cameras "base bid: no work required"): its Blocks, Parts, Licenses and Cable, so the base lines and
+ * the Total count only the base bid. The head end and pathways stay in the base bid.
+ */
+function alternateGroups(host: SetScheduleHost, devices: readonly Device[], riding: ReadonlySet<string>): SetGroup[] {
+  return alternatesIn(devices).flatMap((n) => {
+    const mine = devices.filter((device) => alternateOf(device) === n);
+    const bought = mine.filter((device) => statusOf(device) !== "relocate");
+    const words = alternateWords(n);
+    return [
+      { ...deviceGroup(host, bought.filter((device) => !riding.has(device.id))), heading: `${words} Blocks` },
+      { ...partGroup(host, mine), heading: `${words} Parts` },
+      { ...licenseGroup(host, bought), heading: `${words} Licenses` },
+      { ...cableGroup(host, mine), heading: `${words} Cable` },
+    ];
+  });
+}
+
 export function bomSchedule(host: SetScheduleHost): SetTable {
-  const devices = counted(host);
+  const work = counted(host);
+  // A Device priced as an add alternate leaves the base bid's lines and Total (device-alternate.ts).
+  const devices = work.filter((device) => alternateOf(device) === null);
   const riding = doorHardwareIds(host);
   const moved = devices.filter((device) => statusOf(device) === "relocate");
   const bought = devices.filter((device) => statusOf(device) !== "relocate");
@@ -2179,7 +2202,7 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
   const models = [...new Set(underHeadEnd.map((device) => boards.get(device.id)!))];
   const headEndWords = underHeadEnd.length ? `Head End buys the ${underHeadEnd.length === 1 ? "" : `${underHeadEnd.length} `}${models.length === 1 ? models[0]! : "Verkada"} ${underHeadEnd.length === 1 ? "controller" : "controllers"}.` : "";
   const totalWords = [leftOutWords(host, riding), headEndWords].filter(Boolean).map((words) => (/[.]$/.test(words) ? words : `${words}.`)).join(" ");
-  const plotGroups = [deviceGroup(host, own.filter((device) => !poles.includes(device) && !boards.has(device.id))), poleGroup(poles), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, [...moved, ...host.devices.filter((device) => statusOf(device) === "existing" && !!device.relocatedFrom)]), headEndGroup(host), cableGroup(host, devices), pathwayGroup(host), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
+  const plotGroups = [deviceGroup(host, own.filter((device) => !poles.includes(device) && !boards.has(device.id))), poleGroup(poles), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, [...moved, ...host.devices.filter((device) => statusOf(device) === "existing" && !!device.relocatedFrom)]), headEndGroup(host), cableGroup(host, devices), pathwayGroup(host), ...alternateGroups(host, work, riding), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
   const groups = [...plotGroups, otherGroup(host), otherGroup(host, true)].filter((group) => group.rows.length > 0);
   return {
     title: "Block Count and Bill of Materials",

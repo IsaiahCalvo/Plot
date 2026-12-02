@@ -6,6 +6,7 @@ import { tableData, tableSpec } from "./index.ts";
 import { plural, type TableData, type TableId, type TableSpec } from "./spec.ts";
 import { customCopyKey, isCustomKind } from "./custom.ts";
 import { oldHeadingOf, sameHeading } from "./old-headings.ts";
+import { STATUS_WORDS } from "../device-status.ts";
 
 /**
  * Excel back into a table read off the model (the Cable, Access, AV, LENS,
@@ -83,6 +84,18 @@ function occurrenceKeys(cells: readonly string[]): string[] {
   });
 }
 
+const STATUS_TAIL = new RegExp(
+  `\\s+\\((?:Existing|Future|Replaces Existing|Relocated from [^()]*|${Object.values(STATUS_WORDS)
+    .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|")})\\)$`,
+  "i",
+);
+
+/** "DPC-1-01 (Existing)" as "DPC-1-01": the status word a renovation's schedule adds after a kept Device's name (set-schedules/demo.ts). */
+export function withoutStatusWord(cell: string): string {
+  return cell.trim().replace(STATUS_TAIL, "");
+}
+
 /** The white cells of every row, by its key cell. */
 export function snapshotTable(shown: PlotDocument, id: TableId): Copy {
   const data = tableData(shown, id);
@@ -152,7 +165,21 @@ export function planTableImport(input: {
   const key = keyIndex(spec, data);
   const plotKeys = occurrenceKeys(data.rows.map((row) => row.cells[key] ?? ""));
   const byKey = new Map(plotKeys.flatMap((tag, index) => (tag ? [[fold(tag), index] as const] : [])));
-  const known = new Set(data.rows.map((row) => fold(row.cells[key] ?? "")).filter(Boolean));
+  // A kept Device's row reads "DPC-1-01 (Existing)"; a file typed from the old point schedule names it "DPC-1-01"
+  // (Begich intrusion, set 9 job 03 bug 5). Its bare name matches that row when no other row has it; either way round.
+  const byBare = new Map<string, number | null>();
+  plotKeys.forEach((tag, index) => {
+    const bare = fold(withoutStatusWord(tag));
+    if (!tag || bare === fold(tag)) return;
+    byBare.set(bare, byBare.has(bare) ? null : index);
+  });
+  const lookUp = (fileTag: string): number | undefined => {
+    const exact = byKey.get(fold(fileTag));
+    if (exact !== undefined) return exact;
+    const bare = fold(withoutStatusWord(fileTag));
+    return byKey.get(bare) ?? byBare.get(bare) ?? undefined;
+  };
+  const known = new Set(data.rows.flatMap((row) => [fold(row.cells[key] ?? ""), fold(withoutStatusWord(row.cells[key] ?? ""))]).filter(Boolean));
   const groups = new Set(data.rows.map((row) => fold(row.group ?? "")).filter(Boolean));
   // A Floor or group heading on a row of its own, as the export writes it, is no row.
   const lines = input.rows.slice(headerAt + 1).filter((line) => {
@@ -168,7 +195,7 @@ export function planTableImport(input: {
   let kept = 0;
   lines.forEach((line, lineAt) => {
     const tag = (line[fileKey] ?? "").trim();
-    const hit = byKey.get(fold(fileKeys[lineAt]!));
+    const hit = lookUp(fileKeys[lineAt]!);
     if (hit === undefined) {
       notImported.push({ tag, why: known.has(fold(tag)) ? `This ${spec.matchBy} is on more rows in the file than in Plot. Plot matched the first ones.` : `No row in Plot has this ${spec.matchBy}. Add it on the plan.` });
       return;
@@ -182,6 +209,8 @@ export function planTableImport(input: {
       const excel = (line[at] ?? "").trim();
       const mine = (row.cells[index] ?? "").trim();
       if (column.edit) (fileCopy[rowTag] ??= {})[column.header] = excel;
+      // The key the row matched by, with or without its status word, is no change.
+      if (index === key && excel !== mine && fold(withoutStatusWord(excel)) === fold(withoutStatusWord(mine))) return;
       if (!column.edit || row.locked?.includes(column.key)) {
         if (excel !== mine) kept += 1;
         return;

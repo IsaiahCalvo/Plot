@@ -1,4 +1,5 @@
 import { layerIdForCategory, LAYER_SHAPES } from "./layers.ts";
+import { parseAlternate } from "./device-alternate.ts";
 import { pageScaleOf } from "./scale.ts";
 import { viewportBoxInches, type Sheet, offCanvas } from "./sheet.ts";
 import { parseDeviceCable, parseDeviceTypical, type DeviceCableLink, type DeviceTypicalLink } from "./device-links.ts";
@@ -271,6 +272,8 @@ export type Device = {
   readonly suiteId?: string;
   /** The Wing of the building this Device is in (KAL-584). Kept as read. */
   readonly wing?: string;
+  /** The add alternate the bid prices it in (device-alternate.ts): 1, 2. Absent: the base bid. */
+  readonly alternate?: number;
   /**
    * Parts of its Typical placed on a plan, one spot a part: a booster's donor antennas on the roof, each with its
    * tag (EXT-1) and aim (part-spots.ts, Black Horse Pike gap 8). Absent: no part has a spot.
@@ -1746,6 +1749,7 @@ function parseDevice(value: unknown): Device {
     ...(value.status === "existing" && typeof value.removedTag === "string" && value.removedTag.trim() ? { removedTag: value.removedTag.trim() } : {}),
     ...keptText(value, "suiteId"),
     ...keptText(value, "wing"),
+    ...parseAlternate(value.alternate),
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     ...parsePartSpots(value.partSpots),
   };

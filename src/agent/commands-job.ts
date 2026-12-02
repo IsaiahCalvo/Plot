@@ -467,8 +467,16 @@ export const JOB_COMMANDS: Command[] = [
   {
     name: "sheet own-site",
     usage: "plot sheet own-site <job> <sheet> [--off]",
-    summary: "Give a Sheet its own site and address (one set, several schools). --off takes the set's again.",
-    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setSheetOwnSite", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, own: !bool(args, "off") }]),
+    summary: "Give a Sheet its own site and address (one set, several schools). A Sheet of a building (sheet building) carries every Sheet of that building with it. --off takes the set's again.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const sheet = findSheetRef(doc, arg(args, 1, "the Sheet"));
+        const own = !bool(args, "off");
+        // A building is one site: own-site on B04 left B05, the same building's second floor, on the set's site (set 9 job 04 bug 6).
+        const building = (sheet.building ?? "").trim().toLowerCase();
+        const same = building ? doc.sections.flatMap((section) => section.sheets).filter((one) => one.id !== sheet.id && (one.building ?? "").trim().toLowerCase() === building && Boolean(one.ownSite) !== own) : [];
+        return [sheet, ...same].map((one) => ({ type: "setSheetOwnSite" as const, sheetId: one.id, own }));
+      }),
   },
   {
     name: "sheet set",

@@ -43,6 +43,8 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "Axis P3245-V": zoom(100, 36, 1920),
   "Axis P3245-LVE": zoom(100, 36, 1920),
   "Axis P3247-LVE": zoom(104, 40, 2592),
+  // P3267-LVE: 3-8 mm varifocal, 104° to 40° across, 2592 px (Axis datasheet 487409, read 2026-12-02).
+  "Axis P3267-LVE": zoom(104, 40, 2592),
   "Axis M3045-V": fixed(106, 1920),
   "Axis M3065-V": fixed(102, 1920),
   "Axis M3075-V": fixed(102, 1920),

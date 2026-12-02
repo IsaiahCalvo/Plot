@@ -255,14 +255,20 @@ function nvrTagFor(host: WallFieldHost, closet: Closet, all: readonly Closet[]):
  * The closets that keep a recorder: one per building, not one per closet with a non-Verkada camera. EDC buys
  * one NVR per school, and its IDF cameras record over the backbone (Wildwood, hub job 71: Plot put an NVR in
  * the MDF and the IDF). It goes in the MDF or main closet, else the closet with the most such cameras.
+ *
+ * The main closet is the riser's main one or the closet other closets' backbones run to, the building's head end,
+ * whatever its name: RSA's Anchorage support sites keep the owner's storage in each TR1, where TR2 and TR3 back up
+ * (set 9 job 04, FM-E401 note 5), and Plot put it in the TR with the most drops.
  */
 function recorderClosets(host: WallFieldHost, all: readonly Closet[]): Set<string> {
   const buildings = new Map(linkClosetsOf(host as never).map((item) => [item.id, item.building ?? ""]));
   const best = new Map<string, { key: string; score: number }>();
+  const riser = host.riser;
+  const hubs = new Set([...(riser?.backbones ?? []).map((backbone) => backbone.toClosetId), ...(riser?.mainClosetId ? [riser.mainClosetId] : [])]);
   for (const c of all) {
     const count = c.field.filter((d) => nonVerkadaCamera(host, d)).length;
     if (count === 0) continue;
-    const score = (/\bMDF\b|\bmain\b/i.test(c.name) ? 100000 : 0) + (c.enclosure ? 0 : 10000) + count;
+    const score = (/\bMDF\b|\bmain\b/i.test(c.name) ? 100000 : 0) + (hubs.has(c.key) ? 50000 : 0) + (c.enclosure ? 0 : 10000) + count;
     const building = buildings.get(c.key) ?? "";
     const was = best.get(building);
     if (!was || score > was.score) best.set(building, { key: c.key, score });
@@ -553,7 +559,10 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   // On the owner's network, drops that serve mostly owner-furnished Devices land on the owner's panels, unless he said
   // the panels are EDC's (closet-panels-pick.ts; blind test set 7, job 04).
   const ownerDevicePanels = closet.setting.network === "others" && !cablingJob && closetPanelsPick(host as never, closet.key) !== "edc" && ownerDropsMostly([...cat6, ...cat6a]);
-  const ownersPanels = (closet.setting.rack === "existing" && closet.setting.network === "others" && !cablingJob) || panelWordsTheirs || ownerDevicePanels;
+  // His word that the panels are EDC's (`closet wall --patch-panels edc`) holds in the owner's existing rack too: the spec
+  // can make the contractor buy the panels while the owner keeps the rack and switches (set 9 job 04 bug 4, 27 10 00 2.05).
+  const panelsSaidOurs = closetPanelsPick(host as never, closet.key) === "edc";
+  const ownersPanels = (closet.setting.rack === "existing" && closet.setting.network === "others" && !cablingJob && !panelsSaidOurs) || panelWordsTheirs || ownerDevicePanels;
   // Only the owner-device rule moved them: no pick, no "PP (By Others)" words, not the owner's existing rack.
   const panelsToOwner = ownerDevicePanels && closetPanelsPick(host as never, closet.key) === null && !panelWordsTheirs && closet.setting.rack !== "existing";
   // A closet whose every drop is a camera (the recorder's own drop aside) takes EDC's camera head end (rack-fill.ts).

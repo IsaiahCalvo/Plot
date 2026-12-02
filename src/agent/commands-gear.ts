@@ -248,12 +248,12 @@ export const GEAR_COMMANDS: Command[] = [
   },
   {
     name: "gear set",
-    usage: 'plot gear set <job> <closet> <box> [--model UPS3000|SMT3000RM2U|"typed part"|plot] [--maker Eaton] [--description "UPS 1500VA"] [--size 12x16 | --units 2] [--amps 4.2] [--by others|edc|plot] [--offset 6,-2|plot] [--open-ports 9|plot] [--stand floor|wall]',
-    summary: "Change one box: swap its model (a catalog id or part number, or a part number Plot does not know, drawn as a plain labeled box: --maker and --description name it, --size is width x height in inches on the wall, --units its rack units, --amps its draw at 120 VAC; unset, the size of Plot's pick; on a box already typed these change it without --model again), who furnishes it, or move it on the plywood (inches right, down). --open-ports on a switch gives the ports the site walk found open on it; job check then warns when more cables land there. --stand floor sets a wall rack on the floor, where the scope says so; --stand wall hangs it again. On a rack, --model with a rack part number (EWR-10-17SD) picks that rack size. plot puts Plot's value back.",
+    usage: 'plot gear set <job> <closet>|all <box> [--model UPS3000|SMT3000RM2U|"typed part"|plot] [--maker Eaton] [--description "UPS 1500VA"] [--size 12x16 | --units 2] [--amps 4.2] [--by others|edc|plot] [--offset 6,-2|plot] [--open-ports 9|plot] [--stand floor|wall]',
+    summary: "Change one box: swap its model (a catalog id or part number, or a part number Plot does not know, drawn as a plain labeled box: --maker and --description name it, --size is width x height in inches on the wall, --units its rack units, --amps its draw at 120 VAC; unset, the size of Plot's pick; on a box already typed these change it without --model again), who furnishes it, or move it on the plywood (inches right, down). --open-ports on a switch gives the ports the site walk found open on it; job check then warns when more cables land there. --stand floor sets a wall rack on the floor, where the scope says so; --stand wall hangs it again. all in place of the closet changes that box in every closet that has it, in one step. On a rack, --model with a rack part number (EWR-10-17SD) picks that rack size. plot puts Plot's value back.",
     run: (ctx, args) => {
       let note: string | undefined;
-      const result = write(ctx, args, (document) => {
-        const { gear, row } = boxArgs(document, args);
+      const setBox = (document: PlotDocument, picked?: { gear: ClosetGear; row: BoxRow }): PlotAction[] => {
+        const { gear, row } = picked ?? boxArgs(document, args);
         const model = flag(args, "model");
         const by = byFlag(args);
         const offset = flag(args, "offset");
@@ -296,7 +296,35 @@ export const GEAR_COMMANDS: Command[] = [
         ]);
         if (actions.length === 0) throw new AgentError(`${row.item.tag || row.item.key} already reads that way. Nothing changed.`);
         return actions as PlotAction[];
-      }, "Change a box");
+      };
+      // One box across every closet that has it (`gear set <job> all PP-1 --model ...`): the patch panel model the spec
+      // names, typed once for ten closets (set 9 job 04: 4 commands x 10 closets).
+      if (/^all$/i.test((args.positional[1] ?? "").trim())) {
+        return write(ctx, args, (document) => {
+          const ref = arg(args, 2, "the box: its tag like PP-1, or its slot from plot gear list");
+          const out: PlotAction[] = [];
+          let hits = 0;
+          for (const gear of wallFieldPlan(document).gear) {
+            let row: BoxRow;
+            try {
+              row = findBox(gear, ref);
+            } catch {
+              continue;
+            }
+            hits += 1;
+            try {
+              out.push(...setBox(document, { gear, row }));
+            } catch (error) {
+              if (error instanceof AgentError && /already reads that way/.test(error.message)) continue;
+              throw error;
+            }
+          }
+          if (hits === 0) throw new AgentError(`No closet has a box ${ref}. plot gear list names each closet's boxes.`);
+          if (out.length === 0) throw new AgentError(`${ref} already reads that way in every closet. Nothing changed.`);
+          return out;
+        }, "Change a box in every closet");
+      }
+      const result = write(ctx, args, (document) => setBox(document), "Change a box");
       return note ? { ...result, note } : result;
     },
   },
