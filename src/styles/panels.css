@@ -2283,7 +2283,9 @@ button.sc-sync:hover > span {
 }
 
 /* A menu, popover or rail window's still copy as it leaves (src/shell/leave-fade.ts):
-   leaving is slightly faster on --ease-in, matching the suite Motion table. */
+   it fades and sinks back the way it came, a little faster than it came in
+   (SUITE-RULES Motion): a menu on --motion-menu-exit, a toast on
+   --motion-toast-exit, a window on --motion-dialog-exit, all on ease in. */
 .is-leaving-pop {
   pointer-events: none;
   animation: plot-pop-out var(--motion-menu-exit) var(--ease-in) forwards !important;

@@ -340,12 +340,17 @@ shadow.
   slide apart to open its gap, and it settles, in 200ms (`--motion-drag`). No drop line. Every reorder
   list (Pages, page tabs, Legend, Layers, Abbreviations, Typical and revision rows) moves on
   `src/shell/drag-glide.ts`.
-- Menus, the dock group menu and the context menu fade in and rise 3px in 75ms (`plot-pop-up`).
-  Toasts and select popovers drop 3px (`plot-pop-down`).
+- Menus, the dock group menu and the context menu fade in and rise 8px in 100ms (`plot-pop-up`,
+  `--motion-menu`). Toasts and select popovers drop 8px (`plot-pop-down`).
 - Tooltips wait about 700ms, then swap instantly between neighbors, with no fade.
-- Menus, popovers and the canvas menu fade out as they came in (`src/shell/leave-fade.ts`).
-- Windows over the desk (Legend rows, Cable Types, Abbreviations) and their grey fade in and out in
-  150ms (`--dur-window`).
+- Menus, popovers, the canvas menu, the selection bar and Find fade out as they came in, a little
+  faster, on ease in: 80ms for a menu (`--motion-menu-exit`), 120ms for a toast
+  (`--motion-toast-exit`) (`src/shell/leave-fade.ts`). The copy that fades takes no clicks.
+- A section that folds (a Template group, Layers' Not on this Page, Find's Replace row, a
+  disclosure) eases open and shut in 300ms (`--motion-collapse`) on grid rows with a fade, and
+  what moves under it glides with it (`src/styles/fold.css`).
+- Windows over the desk (Legend rows, Cable Types, Abbreviations) and their grey fade in over 150ms
+  (`--dur-window`) and out over 120ms (`--motion-dialog-exit`).
 - The left panel slides in and out from behind the rail in 160ms (`--dur-grow`), pushing the canvas
   with it, as Finder and Notes slide their sidebars (`src/shell/pane-slide.ts`). Swapping one pane
   for another is instant. The Schedule dock rises from the bottom edge and sinks back the same way.

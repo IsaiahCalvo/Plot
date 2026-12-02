@@ -91,3 +91,16 @@ describe("Find", () => {
     expect(readFileSync("src/sheet/find-ui.ts", "utf8")).toContain('pop.querySelector<HTMLElement>("[data-find-replace-fold]")!.classList.toggle("is-shut", !open);');
   });
 });
+
+describe("exit times", () => {
+  it("leave on the shared exit tokens, on ease in", () => {
+    const panels = css("panels");
+    expect(panels).toContain("animation: plot-pop-out var(--motion-menu-exit) var(--ease-in) forwards !important;");
+    expect(panels).toMatch(/\.toast\.is-leaving-pop,\s*\.toast-stack\.is-leaving-pop \{\s*animation: plot-pop-out var\(--motion-toast-exit\) var\(--ease-in\) forwards !important;/);
+    expect(panels).toContain("animation: plot-overlay-out var(--motion-dialog-exit) var(--ease-in) forwards !important;");
+    expect(css("workflow")).not.toContain("75ms ease-in-out");
+    const desk = readFileSync("src/sheet/desk.ts", "utf8");
+    expect(desk).not.toContain("180ms cubic-bezier(0.2, 0, 0, 1)");
+    expect(desk.match(/transform var\(--motion-panel\) var\(--ease-out\)/g)?.length).toBe(2);
+  });
+});
