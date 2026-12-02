@@ -83,3 +83,11 @@ describe("native <details> sections", () => {
     expect(readFileSync("src/shell/scroll-area.ts", "utf8")).toContain('document.addEventListener("toggle"');
   });
 });
+
+describe("Find", () => {
+  it("fades out as it closes, and folds its Replace row in place", () => {
+    expect(readFileSync("src/shell/leave-fade.ts", "utf8")).toMatch(/const LEAVERS = "[^"]*\.find-pop/);
+    expect(readFileSync("src/sheet/find-replace-ui.ts", "utf8")).toContain('<div class="fold${open ? "" : " is-shut"}" data-find-replace-fold><div class="fold-in"><div class="find-replace" data-find-replace>');
+    expect(readFileSync("src/sheet/find-ui.ts", "utf8")).toContain('pop.querySelector<HTMLElement>("[data-find-replace-fold]")!.classList.toggle("is-shut", !open);');
+  });
+});

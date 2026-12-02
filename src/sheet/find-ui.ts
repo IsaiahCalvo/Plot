@@ -282,7 +282,7 @@ function setReplaceOpen(open: boolean): void {
   said = null;
   if (!pop) return;
   pop.toggleAttribute("data-replace", open);
-  pop.querySelector<HTMLElement>("[data-find-replace]")!.hidden = !open;
+  pop.querySelector<HTMLElement>("[data-find-replace-fold]")!.classList.toggle("is-shut", !open);
   const more = pop.querySelector<HTMLElement>("[data-find-more]");
   more?.setAttribute("aria-expanded", String(open));
   if (more) more.dataset.tip = open ? "Hide Replace" : "Replace";

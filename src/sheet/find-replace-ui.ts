@@ -21,9 +21,9 @@ const WITH_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d
 
 export type ReplaceView = { readonly with: string; readonly matchCase: boolean; readonly wholeWord: boolean };
 
-/** The field and the bar under the Find field. Hidden while Replace is shut. */
+/** The field and the bar under the Find field. Folded away while Replace is shut (fold.css). */
 export function replaceSectionHtml(view: ReplaceView, open: boolean): string {
-  return `<div class="find-replace" data-find-replace ${open ? "" : "hidden"}>
+  return `<div class="fold${open ? "" : " is-shut"}" data-find-replace-fold><div class="fold-in"><div class="find-replace" data-find-replace>
       <div class="find-field find-with-field">${WITH_SVG}
         <input type="text" class="find-input" data-find-with data-kind="text" placeholder="Replace with" aria-label="Replace with" autocomplete="off" spellcheck="false" enterkeyhint="done" value="${escapeHtml(view.with)}" />
       </div>
@@ -34,7 +34,7 @@ export function replaceSectionHtml(view: ReplaceView, open: boolean): string {
         <button type="button" class="p-btn find-act" data-replace-one data-tip="Replace this one and go to the next" data-tip-side="bottom">Replace</button>
         <button type="button" class="p-btn find-act" data-replace-all data-tip="Replace every one you can change" data-tip-key="${keyText("replace-all")}" data-tip-side="bottom">Replace all</button>
       </div>
-    </div>`;
+    </div></div></div>`;
 }
 
 function piecesHtml(pieces: readonly Piece[], tag: "del" | "ins"): string {

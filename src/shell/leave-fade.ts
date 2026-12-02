@@ -14,8 +14,8 @@ import { ghostOf, identity, reducedMotion } from "./dialog-fade.ts";
  */
 
 // Toasts too: one left in a single frame when its time was up (Sonner and Rayon fade theirs out).
-// The selection bar too: it vanished on every pick and every press on the canvas (KAL-864).
-const LEAVERS = ".rw-backdrop, .pp-more-pop, .popover, .canvas-menu, .schedule-dock, .toast, .toast-stack, .selection-bar";
+// The selection bar and Find too: they vanished on every pick and press on the canvas, and on Esc (KAL-864).
+const LEAVERS = ".rw-backdrop, .pp-more-pop, .popover, .canvas-menu, .schedule-dock, .toast, .toast-stack, .selection-bar, .find-pop";
 
 /** Things that rise into place when they first come, and are not menus: the Schedule dock. */
 const RISERS = ".schedule-dock";
