@@ -530,7 +530,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const coaxEdits = [...edits].filter(([key, edit]) => key.startsWith("add#") && edit.box && !edit.hidden && edit.model && "partNumber" in edit.model && COAX_SWITCH_WORDS.test(`${edit.model.partNumber} ${edit.model.description ?? ""}`));
   if (coaxEdits.length === 0) reusedData.push(...coaxData);
   // Network: the drops, and the gear's own.
-  const own = wall.filter((g) => g.drops).map((g) => ({ tag: g.tag, ...(g.deviceId ? { deviceId: g.deviceId } : {}) }));
+  const own = wall.filter((g) => g.drops && !alarmAccessory(g)).map((g) => ({ tag: g.tag, ...(g.deviceId ? { deviceId: g.deviceId } : {}) }));
   const nvrTag = rackNvr ? nvrTagFor(host, closet, all) : undefined;
   const nvrMakers = rackNvr ? recordedMakers(host, closet, all) : [];
   // A recorder he hid takes no patch panel or switch port (Wildwood gap 7: NVR-2 hidden, still on PP-1 and SW-IDF 1).
@@ -760,4 +760,16 @@ function ampInOwnersRack(equipment: Equipment): Equipment {
 /** The Nyquist head end on its rack shelf in the owner's existing rack: EDC buys no MA-EWR-10-17SD there (fixes 30). */
 function headInOwnersRack(equipment: Equipment): Equipment {
   return { ...equipment, label: "Paging Head End", maker: "Bogen", partNumber: "", description: equipment.description.replace(/^10U Wall Cabinet with the (Bogen )?/, "").replace(/(, with amplifier .*)?$/, (tail) => `, on a shelf in the owner's existing rack${tail}`), units: 1, size: { h: 3.5, w: 19, d: 15 } };
+}
+
+/**
+ * A box he added on the alarm panel's catalog entry and typed as a power supply, enclosure, battery or cellular
+ * communicator (Bosch B520, B8103, B444): it is no networked panel, so it takes no data drop. The Begich intrusion
+ * job's closets each took a patch panel, switch and UPS for "BP52 --model B520" and "--model B8103" (blind test set 9
+ * job 03 gap 10).
+ */
+function alarmAccessory(g: GearItem): boolean {
+  if (g.kind !== "alarmPanel" || !g.added || !g.typed) return false;
+  const words = `${g.typed.partNumber} ${g.typed.description ?? ""}`;
+  return !/\bBP\d{2}\b/i.test(g.typed.partNumber) && /\b(power supply|supply module|enclosure|cabinet|communicator|cellular|battery|transformer)\b/i.test(words);
 }

@@ -72,6 +72,36 @@ D1640 size: **not published**; Plot draws 2.5 x 3.5 x 2.5 in. D126 size: Plot dr
   the plunger in. 12 in #22 AWG leads. Box tamper use with a bracket. 0.5 A, 200 VDC, 10 W. Outline 1.81 x 0.87 x
   1.43 in (axes not given). GRI TS-20 product manual.
 
+## Added for fixes 141 (Types I34 to I40, the B444 and the B520)
+
+- Glass break (I34 Bosch, I35 DSC): Bosch DS1101i. 6 to 15 VDC, 23 mA at 12 VDC. Form C reed relay, 125 mA at 28 VDC.
+  NC cover tamper on its own terminals. 25 ft coverage, on the ceiling or the wall opposite or beside the window.
+  0.83 in high, 3.4 in round. Plot lands power on + and −, and the relay's C and NC on the point.
+  https://cdn.commerce.boschsecurity.com/public/documents/DS1101i_Series_Data_sheet_deDE_2636471179.pdf
+- Monitor point (I36, I37): a dry contact another trade owns (fire alarm alarm, trouble, flow or supervisory relay; a
+  boiler, generator or freeze alarm). By others. Plot lands C and NO with the end-of-line resistor across them.
+- Key switch (I39, I40): Securitron KP1. Momentary tubular key, SPDT 7 A, 12/24 VDC bi-color LED (40 mA), stainless
+  plate on a single gang box. Plot leaves the LED off the point.
+  https://cdn11.bigcommerce.com/s-iqhkw55zf5/content/product-attachments/Securitron_KP1_Keyswitch_Catalog.pdf
+- Single-point module (I38): Bosch D9127U POPIT. 0.8 mA. Screw terminals for the data loop and the sensor loop, 33 kΩ
+  at the far end of the sensor loop (under 100 Ω of wire). 3.2 x 1.5 x 0.9 in, fits a standard outlet box.
+  https://cdn.commerce.boschsecurity.com/public/documents/D9127_POPIT_Modules_Data_sheet_enUS_2538276107.pdf
+- POPEX module: Bosch B299 on SDI2 (R Y G B), 35 mA plus its POPITs, six on a B9512G. Address 0 is points 9 to 99,
+  then 100 more points for each module. Plot numbers the POPIT points that way and buys the B299s.
+  https://cdn.commerce.boschsecurity.com/public/documents/B299_InGuide_Installation_Manual_enUS_18582742155.pdf
+- Cellular: Bosch B444 plug-in LTE communicator (Verizon), straight into the B9512G. 40 mA standby, 150 mA in alarm.
+  Magnetic antenna on an 8.2 ft lead. I26 now carries it, and the panel's Ethernet port gets a CAT6 run (A1).
+  https://cdn.commerce.boschsecurity.com/public/documents/B444_V2_Data_sheet_enUS_98682199691.pdf
+  DSC: TL880LE LTE and Internet dual-path communicator on the HS2128's PC-Link, 150 mA, 5.875 x 4.5 in, HS2128 v1.1
+  and up. I18 now carries it. https://cdn.shopify.com/s/files/1/1659/9809/files/TL880LE-TL880LT_ds_lt_en_lr.pdf
+- Panel power: the B9512G's +AUX POWER and SDI2 give 12 VDC at 1.4 A in all (quick installation guide).
+  https://cdn.commerce.boschsecurity.com/public/documents/B9512G_B8512G_Quick_Installation_Guide_enUS_18617903499.pdf
+  A B520 adds 2.0 A of SDI2 and AUX power and draws 15 mA from SDI2. 18 VAC 50 VA TR1850 transformer, one or two 12 V
+  batteries, up to 8 on a B9512G. https://cdn.commerce.boschsecurity.com/public/documents/B520_Datasheet_Data_sheet_enUS_18014403159726987.pdf
+  DSC: the HS2128's AUX gives 700 mA, shared with Corbus and the PGMs (install guide p3). An HSM2300 adds 1 A (DSC
+  power supply and output module instructions v1.1). Plot sums each keypad, module and detector's draw (B942 300 mA,
+  B208 35 mA, motion 25 mA, glass break 23 mA) and buys enough supplies, each with its transformer and battery.
+
 ## What Plot does not have
 
 - No Bosch siren Typical: a siren keeps its Typical and lands on Output A (1 A at 12 VDC, QIG step 6).

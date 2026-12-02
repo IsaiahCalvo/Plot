@@ -62,6 +62,8 @@ import { licenseLines } from "./bom-licenses.ts";
 import { lockModelWords } from "../lock-models.ts";
 import { jobTypeWords } from "../typical-job-words.ts";
 import { doorHasNoLock, readerSwapOnly } from "../door-takeover.ts";
+import { alarmPower } from "../systems/intrusion-power.ts";
+import { AUX_SUPPLY } from "../typical-gen/presets/alarm-f141-parts.ts";
 import { doorPartRole, keepsReader, keepsRow, keptParts, type KeptPart } from "../door-kept.ts";
 import { defaultDeskStations } from "../desk-station-default.ts";
 import { isVerkadaDesk } from "../desk-station.ts";
@@ -659,6 +661,8 @@ function doorHasReader(typical: Typical): boolean {
  * E1 contact doors read "(existing reader, kept)", though neither has a reader.
  */
 function doorKept(typical: Typical | null, named: Typical["parts"][number] | undefined, device: Device): string {
+  // An intrusion sensor kept on the new panel (device status ... new --keep device): listed, not bought (KAL-612 fixes 141).
+  if (typical?.kind === "alarm") return keptParts(device).has("device") ? "device" : "";
   const role = typical?.kind === "door" && named && !doorHasReader(typical) ? doorPartRole(named) : null;
   if (!role || role === "box") return keepsReader(device) ? "reader" : "";
   if (!keepsRow(device, named!)) return "";
@@ -742,7 +746,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       }
       // A spare ACP beside an iSTAR kit with no doors on it buys nothing (panel-layout/build.ts spareKit).
       const spare = panel && spareAcps(host, bucket.devices);
-      let what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : bucket.kept ? `${named} (existing ${bucket.keptWords}, kept)` : named) : byOthers ? `${bucket.category} (by others)` : spare ? `${bucket.category}, spare: no doors land on it, so no kit is bought` : panel ? `${bucket.category}${panelBoardsWords(host, bucket.devices)}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
+      let what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : bucket.kept ? `${named} (existing${bucket.keptWords === "device" ? "" : ` ${bucket.keptWords}`}, kept)` : named) : byOthers ? `${bucket.category} (by others)` : spare ? `${bucket.category}, spare: no doors land on it, so no kit is bought` : panel ? `${bucket.category}${panelBoardsWords(host, bucket.devices)}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
       // A LENS cabinet is bought whole and drawn on its wall layout: it names itself, it is not short a Typical
       // (look passes 6 and 9: CPC and Calvary printed "LENS, no Typical yet" for their expansions).
       const cabinet = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "lensPanel") ? lensCabinet(bucket.block) : null;
@@ -1369,6 +1373,37 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     const own = host.typicals.find((typical) => typical.library?.id === (family === "dsc" ? "lib-alarm-i19" : "lib-alarm-i27"));
     if (have) { have.qty += mine.length; have.added = [...(have.added ?? []), ...tags]; if (own) have.codes.add(typicalCode(own)); }
     else parts.set(key, { ...row, qty: mine.length, codes: new Set<string>(own ? [typicalCode(own)] : []), ids: new Set<string>(), systems: new Set<BomSystem>(["Intrusion"]), byOthers: false, pole: false, added: tags });
+  }
+  // A DSC or Bosch panel whose own supply is too small for its keypads, modules and detectors buys power supply modules,
+  // each with its transformer and battery; single-point modules buy their B299 POPEX modules (KAL-612 fixes 141). A typed
+  // line for the same part stands instead, and supplies he already hung as typed boxes (gear add ... --model B520) count
+  // toward the need, so a job never buys them twice.
+  const powers = alarmAdded.length || host.typicals.some((typical) => typical.kind === "alarm") ? alarmPower(host as never) : [];
+  const hung = new Map<string, number>();
+  if (powers.some((one) => one.supplies > 0)) {
+    for (const g of wallFieldPlan(host as unknown as WallFieldHost).gear) {
+      for (const box of g.wall) {
+        const part = box.partNumber.trim().toUpperCase();
+        if (box.added) hung.set(part, (hung.get(part) ?? 0) + 1);
+      }
+    }
+  }
+  for (const one of powers) {
+    const supply = AUX_SUPPLY[one.family];
+    const placed = Math.min(one.supplies, hung.get(supply.part) ?? 0);
+    hung.set(supply.part, (hung.get(supply.part) ?? 0) - placed);
+    const buy = one.supplies - placed;
+    const rows = [
+      ...(buy ? [{ maker: supply.maker, part: supply.part, description: supply.description, qty: buy }, { maker: supply.maker, part: supply.transformer.part, description: supply.transformer.description, qty: buy }, { maker: supply.maker, part: supply.battery.part, description: supply.battery.description, qty: buy }] : []),
+      ...(one.popex ? [{ maker: "Bosch", part: "B299", description: "POPEX Module on SDI2, for the D9127U Single-Point Modules", qty: one.popex }] : []),
+    ];
+    for (const row of rows) {
+      if (typedItems.has(row.part)) continue;
+      const key = `${row.maker.toLowerCase()}\u0000${row.part.toLowerCase()}`;
+      const have = parts.get(key);
+      if (have) { have.qty += row.qty; have.ids.add(one.panel.id); }
+      else parts.set(key, { maker: row.maker, part: row.part, description: row.description, qty: row.qty, codes: new Set<string>(), ids: new Set([one.panel.id]), systems: new Set<BomSystem>(["Intrusion"]), byOthers: false, pole: false });
+    }
   }
   // A Nyquist system controller is bought with the C4000 software bundle its zone count needs: B1 up to 3 zones, B2 up
   // to 9, B3 up to 24 (paging-design.md 4a; V17 note 1). Watchung's 13 zones bought none (gap 10).

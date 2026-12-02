@@ -1,8 +1,9 @@
 import { deviceField, type Device } from "../device.ts";
-import { BOSCH_ROLE_WORDS, DSC_ROLE_WORDS, intrusionPoints, INTRUSION_ROLE_WORDS, isWiredHead, isWirelessRole, type IntrusionPoint } from "../systems/intrusion-points.ts";
+import { ZONE_ROLES, BOSCH_ROLE_WORDS, DSC_ROLE_WORDS, intrusionPoints, INTRUSION_ROLE_WORDS, isWiredHead, isWirelessRole, type IntrusionPoint } from "../systems/intrusion-points.ts";
 import { bubbleCableText, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 import { deviceTypical } from "../links/resolve.ts";
 import { leadPart } from "./bom.ts";
+import { keptParts } from "../door-kept.ts";
 
 /**
  * The Intrusion Zone Schedule (Davion, 2026-11-02): one row per Verkada alarm
@@ -18,6 +19,9 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "device", header: "Block Tag", weight: 0.75, align: "center" },
   { key: "type", header: "Block Type", weight: 1.5 },
   { key: "location", header: "Location", weight: 1.4, edit: { kind: "field", field: "location" } },
+  // The burglary area (Bosch's word; DSC's partition) each point arms with, as the engineer's point schedule lists it
+  // (blind test set 9 job 03, answer E401 p12: AREA 1A to 2D BURG; KAL-612 fixes 141). Typed per Device.
+  { key: "area", header: "Area", weight: 0.55, edit: { kind: "field", field: "alarmArea" }, align: "center" },
   // Each zone's type as the panel is programmed (Mantua, hub job 60 gap 6): typed per Device, blank on a bus Device.
   { key: "delay", header: "Zone Type", weight: 0.8, edit: { kind: "field", field: "alarmDelay" }, align: "center" },
   { key: "landsOn", header: "Panel/Expander and Input", weight: 1.3, edit: { kind: "field", field: "panel" }, align: "center" },
@@ -28,7 +32,7 @@ const COLUMNS: readonly SetColumn[] = [
 ];
 
 /** The Device Tag column: the Block's tag prefix, "DPC", "MS". */
-const TAG: Readonly<Record<IntrusionPoint["role"], string>> = { bp: "BP", be: "BE", kp: "KP", ms: "MS", ss: "SS", dpc: "DPC", wh: "WH", db: "DB", wds: "WDS", wms: "MS", om: "BE", pb: "PB" };
+const TAG: Readonly<Record<IntrusionPoint["role"], string>> = { bp: "BP", be: "BE", kp: "KP", ms: "MS", ss: "SS", dpc: "DPC", wh: "WH", db: "DB", wds: "WDS", wms: "MS", om: "BE", pb: "PB", gb: "GB", mp: "MP", ks: "KS", sp: "SP" };
 
 /**
  * A DSC or Bosch motion sensor, door contact or siren names the part its Typical draws, as the BOM buys it: "Motion Sensor
@@ -36,13 +40,24 @@ const TAG: Readonly<Record<IntrusionPoint["role"], string>> = { bp: "BP", be: "B
  * job 03 bug 5). A contact on an overhead door Typical says so. With no Typical, or no part number, the words stay.
  */
 function partWords(host: SetScheduleHost, p: IntrusionPoint, words: string): string {
-  if (p.role !== "ms" && p.role !== "dpc" && p.role !== "ss") return words;
+  if (!["ms", "dpc", "ss", "gb", "ks", "sp"].includes(p.role)) return words;
   const typical = deviceTypical(host as never, p.device);
   const lead = typical ? (typical.wiring ? leadPart(typical) : typical.parts.find((part) => part.key === 1)) : undefined;
   const part = `${lead?.maker ?? ""} ${lead?.partNumber ?? ""}`.trim();
   if (!lead || !lead.partNumber.trim() || lead.byOthers) return words;
   const base = words.replace(/\s*\(.*\)\s*$/, "");
   return `${p.role === "dpc" && /\boverhead\b/i.test(lead.description) ? `Overhead ${base}` : base} (${part})`;
+}
+
+/**
+ * What the zones group holds, in the heading. A job with only contacts and motions keeps "Door Contacts and Motion
+ * Sensors", with panic buttons "Door Contacts, Motion Sensors and Panic Buttons", as before; glass breaks, monitor points,
+ * key switches and single-point modules join only when the job has them (KAL-612 fixes 141).
+ */
+function zoneHeading(zones: readonly IntrusionPoint[]): string {
+  const has = (role: IntrusionPoint["role"]) => zones.some((p) => p.role === role);
+  const words = ["Door Contacts", "Motion Sensors", ...(has("gb") ? ["Glass Breaks"] : []), ...(has("pb") ? ["Panic Buttons"] : []), ...(has("ks") ? ["Key Switches"] : []), ...(has("mp") ? ["Monitor Points"] : []), ...(has("sp") ? ["Single-Point Modules"] : [])];
+  return `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 }
 
 export function intrusionScheduleDevices(host: SetScheduleHost): Device[] {
@@ -58,7 +73,7 @@ function landsOn(p: IntrusionPoint, dsc = false): string {
   // A BK22 on its own CAT6 joins the panel over the network, not a port (Type I13).
   if (p.role === "kp" && p.input === "Network") return "Network (PoE)";
   if (isWirelessRole(p.role)) return p.board ? `${p.board}, wireless${p.auto ? " (auto)" : ""}` : "No wireless hub";
-  if (!p.board) return p.role === "ms" || p.role === "dpc" || p.role === "pb" ? "No free zone" : "No panel";
+  if (!p.board) return ZONE_ROLES.has(p.role) ? "No free zone" : "No panel";
   if (!p.input) return `${p.board}, no RS-485 chain free`;
   return `${p.board} ${p.input}${p.auto ? " (auto)" : ""}`;
 }
@@ -80,8 +95,10 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
       TAG[p.role],
       // The part, never the Device's own words: a panic button typed "Panic button under the front desk" printed that
       // where every other row names its part (blind test set 8 job 03 bug 4). The words stay on the Device.
-      familyOf(p) ? partWords(host, p, (familyOf(p) === "bosch" ? BOSCH_ROLE_WORDS[p.role] : DSC_ROLE_WORDS[p.role]) || INTRUSION_ROLE_WORDS[p.role]) : INTRUSION_ROLE_WORDS[p.role],
+      // A sensor kept on the new panel says so, so the installer tests and rewires it instead of hanging a new one.
+      `${familyOf(p) ? partWords(host, p, (familyOf(p) === "bosch" ? BOSCH_ROLE_WORDS[p.role] : DSC_ROLE_WORDS[p.role]) || INTRUSION_ROLE_WORDS[p.role]) : INTRUSION_ROLE_WORDS[p.role]}${keptParts(p.device).has("device") ? ", existing, kept" : ""}`,
       locationOf(p.device, host),
+      deviceField(p.device, "alarmArea"),
       deviceField(p.device, "alarmDelay"),
       landsOn(p, dscOf(p)),
       bubbleCableText(host, p.device),
@@ -90,14 +107,14 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
     ],
   });
   const byPanel = (a: IntrusionPoint, b: IntrusionPoint) => a.panel.localeCompare(b.panel, undefined, { numeric: true });
-  const zones = points.filter((p) => p.role === "ms" || p.role === "dpc" || p.role === "pb").sort((a, b) => byPanel(a, b) || (a.zone || 1e6) - (b.zone || 1e6));
+  const zones = points.filter((p) => ZONE_ROLES.has(p.role)).sort((a, b) => byPanel(a, b) || (a.zone || 1e6) - (b.zone || 1e6));
   const networked = (p: IntrusionPoint) => p.role === "kp" && p.input === "Network";
   const bus = points.filter((p) => (p.role === "be" || p.role === "om" || p.role === "kp" || p.role === "ss") && !networked(p)).sort((a, b) => byPanel(a, b) || portOf(a) - portOf(b));
   const headRows = points.filter((p) => p.role === "bp" || p.role === "wh" || networked(p));
   const wireless = points.filter((p) => isWirelessRole(p.role)).sort((a, b) => a.board.localeCompare(b.board, undefined, { numeric: true }) || (a.role === b.role ? 0 : a.role === "wds" ? -1 : 1));
   const wirelessWords = [wireless.some((p) => p.role === "wds") ? "Door Sensors" : "", wireless.some((p) => p.role === "wms") ? "Motion Sensors" : "", wireless.some((p) => p.role === "db") ? "Panic Buttons" : ""].filter(Boolean).join(wireless.length && new Set(wireless.map((p) => p.role)).size > 2 ? ", " : " and ");
   // Panic buttons on zones join the heading only when the job has one, so a job with none keeps its page as it was.
-  const zoneWords = zones.some((p) => p.role === "pb") ? "Door Contacts, Motion Sensors and Panic Buttons" : "Door Contacts and Motion Sensors";
+  const zoneWords = zoneHeading(zones);
   // Two panels (two schools on one set): each panel's zones and RS-485 Devices under its own heading, as each is wired.
   const panels = [...new Set(points.filter((p) => p.role === "bp").map((p) => p.panel))];
   const split = panels.length > 1;
@@ -119,8 +136,8 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
     { heading: `Wireless Blocks (${wirelessWords || "Panic Buttons"})`, rows: wireless.map(row) },
     { heading: headRows.some(networked) ? "Alarm Panels and Network Blocks" : "Alarm Panels", rows: headRows.map(row) },
   ].filter((g) => g.rows.length > 0);
-  // The Zone Type column prints once a zone has a type typed; a job that types none keeps its page as it was.
-  const at = COLUMNS.findIndex((column) => column.key === "delay");
-  if (points.some((p) => deviceField(p.device, "alarmDelay").trim())) return { title: "Intrusion Zone Schedule", columns: COLUMNS, groups };
-  return { title: "Intrusion Zone Schedule", columns: COLUMNS.filter((_, i) => i !== at), groups: groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, cells: r.cells.filter((_, i) => i !== at) })) })) };
+  // The Area and Zone Type columns print once a Device has one typed; a job that types none keeps its page as it was.
+  const off = new Set([["area", "alarmArea"], ["delay", "alarmDelay"]].filter(([, field]) => !points.some((p) => deviceField(p.device, field as "alarmArea").trim())).map(([key]) => COLUMNS.findIndex((column) => column.key === key)));
+  if (off.size === 0) return { title: "Intrusion Zone Schedule", columns: COLUMNS, groups };
+  return { title: "Intrusion Zone Schedule", columns: COLUMNS.filter((_, i) => !off.has(i)), groups: groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, cells: r.cells.filter((_, i) => !off.has(i)) })) })) };
 }
