@@ -826,5 +826,8 @@ export function expanderInCloset(device: Device, closet: { readonly name: string
   const name = (printed?.[1] ?? closet.name).trim().toLowerCase();
   const room = (closet.room ?? printed?.[2] ?? "").trim().toLowerCase();
   const word = name.length > 1 && new RegExp(`(^|[^a-z0-9])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`).test(where);
-  return word || (room.length > 0 && (where === room || where.startsWith(`${room},`)));
+  // A room number at the end of the Location is that room: "Communications Room 203" is closet room 203, so the panel
+  // there hangs on its wall with the B520 the power check buys for it (KAL-612 fixes 155; blind test set 9 job 03).
+  const numbered = /\d/.test(room) && where.endsWith(` ${room}`);
+  return word || numbered || (room.length > 0 && (where === room || where.startsWith(`${room},`)));
 }

@@ -174,3 +174,40 @@ describe("item 3: burglary areas on the riser and the System Diagram", { timeout
     expect(nodes.find((one) => /Motion/.test(one.name))!.lines).toContain("Areas 1A, 1B");
   });
 });
+
+type Box = { tag: string; kind: string; model: string; why: string };
+async function wallOf(job: string, closet: string): Promise<Box[]> {
+  const listed = (await ok("gear", "list", job, closet)) as { closets: { boxes: Box[] }[] };
+  return listed.closets[0]!.boxes;
+}
+
+describe("item 5: the B520 the power check buys hangs in the panel's closet", { timeout: 240_000 }, () => {
+  it("draws APS-1 beside the panel, prints the panel's Typical on its rows, and names an added enclosure", async () => {
+    await alarmJob("S", "bosch");
+    for (const x of ["7", "6", "5", "4", "3"]) await ok("device", "add", "S", "--block", "KP", "--sheet", "B01", "--at", `${x},7`);
+    const wall = await wallOf("S", "MDF");
+    const supply = wall.find((box) => box.tag === "APS-1");
+    expect(supply?.model).toBe("B520");
+    expect(supply?.why).toMatch(/alarm panel's own supply is short/);
+    // The BOM still buys it once, from the power check, and its rows carry the panel's Typical as their Item.
+    const panelItem = (await bomOf("S", "B9512G"))?.Item;
+    expect(panelItem).toBeTruthy();
+    for (const part of ["B520", "TR1850"]) expect(await bomOf("S", part), part).toMatchObject({ Qty: "1", Item: panelItem, System: "Intrusion" });
+    // A B520 he hangs himself stands for the drawn one: one box, one bought.
+    await ok("gear", "add", "S", "MDF", "BP52", "--model", "B520", "--maker", "Bosch", "--description", "SDI2 Auxiliary Power Supply");
+    expect((await wallOf("S", "MDF")).filter((box) => box.model === "B520")).toHaveLength(1);
+    expect((await rows("S", "bom")).filter((row) => row.cells["Part Number"] === "B520").map((row) => row.cells.Qty)).toEqual(["1"]);
+    // An enclosure he adds reads by what it is in the Item column, under Intrusion, not by its gear tag.
+    await ok("gear", "add", "S", "MDF", "BP52", "--model", "B8103", "--maker", "Bosch", "--description", "Enclosure for the B208 Modules", "--size", "16x16");
+    expect(await bomOf("S", "B8103")).toMatchObject({ Item: "Enclosure", System: "Intrusion" });
+  });
+
+  it("hangs a panel whose Location ends with its closet's room number on that closet's wall", async () => {
+    await ok("job", "new", "R", "--name", "R");
+    await ok("closet", "add", "R", "--floor", "1", "--name", "MDF", "--room", "203");
+    await ok("closet", "spot", "R", "MDF", "--sheet", "B01", "--at", "8,8");
+    await ok("device", "add", "R", "--block", "BP", "--sheet", "B01", "--at", "8.5,8", "--location", "Communications Room 203");
+    await ok("job", "alarm", "R", "bosch");
+    expect((await wallOf("R", "MDF")).some((box) => box.model === "B9512G")).toBe(true);
+  });
+});

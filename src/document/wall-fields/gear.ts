@@ -519,6 +519,12 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
     const kept = applyEdits(wall, edits, hidden, true);
     wall.length = 0;
     wall.push(...kept, ...addedItems(edits, new Set(kept.map((g) => g.tag)), false));
+    // A power supply module he hung himself (gear add ... --model B520) stands for one Plot drew beside the panel, as the
+    // Bill of Materials counts it toward the need (KAL-612 fixes 155).
+    for (const mine of wall.filter((g) => g.added && g.kind === "alarmPanel")) {
+      const drawn = wall.findIndex((g) => !g.added && g.key.startsWith("alarm:APS-") && g.partNumber.trim().toUpperCase() === mine.partNumber.trim().toUpperCase());
+      if (drawn >= 0) wall.splice(drawn, 1);
+    }
   }
   // A recorder he added on the wall (i-PRO's tower NVR on a shelf, Calvary Old Bridge) is this closet's NVR: the rack
   // keeps no second one, and it takes the closet's recorder tag (NVR-1) unless he typed his own.

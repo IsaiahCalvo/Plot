@@ -1430,6 +1430,8 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   }
   for (const one of powers) {
     const supply = AUX_SUPPLY[one.family];
+    const panelTypical = typicalOf(host, one.panel);
+    const panelCode = panelTypical ? typicalCode(panelTypical) : "";
     const placed = Math.min(one.supplies, hung.get(supply.part) ?? 0);
     hung.set(supply.part, (hung.get(supply.part) ?? 0) - placed);
     const buy = one.supplies - placed;
@@ -1442,7 +1444,8 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       const key = `${row.maker.toLowerCase()}\u0000${row.part.toLowerCase()}`;
       const have = parts.get(key);
       if (have) { have.qty += row.qty; have.ids.add(one.panel.id); }
-      else parts.set(key, { maker: row.maker, part: row.part, description: row.description, qty: row.qty, codes: new Set<string>(), ids: new Set([one.panel.id]), systems: new Set<BomSystem>(["Intrusion"]), byOthers: false, pole: false });
+      // Its Item is the panel's Typical, as the panel's own battery row reads (KAL-612 fixes 155: the B520 row printed none).
+      else parts.set(key, { maker: row.maker, part: row.part, description: row.description, qty: row.qty, codes: new Set<string>(panelCode ? [panelCode] : []), ids: new Set([one.panel.id]), systems: new Set<BomSystem>(["Intrusion"]), byOthers: false, pole: false });
     }
   }
   // A Nyquist system controller is bought with the C4000 software bundle its zone count needs: B1 up to 3 zones, B2 up
@@ -1785,8 +1788,10 @@ const EXISTING_ROW = /(?:^|,\s*|\(\s*)existing\b/i;
 const recorderNamed = (box: { readonly kind: string; readonly partNumber: string }): boolean => box.kind === "nvr" && box.partNumber.trim() !== "";
 const OWNERS_NETWORK_GEAR = new Set<string>(["patchPanel", "cableManager", "pdu", "ups"]);
 const WALL_BOUGHT = new Set<string>(["rack", "patchPanel", "networkSwitch", "cableManager", "fiberEnclosure", "pdu", "ups", "gateway", "lockPower"]);
+/** An alarm enclosure or cabinet by its words or part (Bosch B8103, D8103, D8108A, D8109; DSC PC5003C). */
+const ALARM_ENCLOSURE = /\benclosure\b|\bcabinet\b|\b(B8103|D8103|D8108A?|D8109|PC5003C?)\b/i;
 const WALL_WORDS: Readonly<Record<string, string>> = { rack: "Rack", patchPanel: "Patch Panel", networkSwitch: "Network Switch", cableManager: "Cable Manager", fiberEnclosure: "Fiber Enclosure", pdu: "PDU", ups: "UPS", gateway: "Gateway", lockPower: "Power Supply", nvr: "NVR", kvm: "KVM Switch", console: "LCD Console", workstation: "Workstation" };
-const WALL_SYSTEM: Readonly<Record<string, BomSystem>> = { rack: "Network", patchPanel: "Network", networkSwitch: "Network", cableManager: "Network", fiberEnclosure: "Network", pdu: "Network", ups: "Network", gateway: "Network", lockPower: "Access Control", nvr: "Video", kvm: "Video", console: "Video", workstation: "Video" };
+const WALL_SYSTEM: Readonly<Record<string, BomSystem>> = { alarmPanel: "Intrusion", rack: "Network", patchPanel: "Network", networkSwitch: "Network", cableManager: "Network", fiberEnclosure: "Network", pdu: "Network", ups: "Network", gateway: "Network", lockPower: "Access Control", nvr: "Video", kvm: "Video", console: "Video", workstation: "Video" };
 
 /** Closet boxes an intercom line takes (catalog.ts). */
 const INTERCOM_BOX_IDS: ReadonlySet<string> = new Set(["IXWMA"]);
@@ -2076,7 +2081,11 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
       const plus = unnamedOwners ? poePlusIproCameras(host as unknown as WallFieldHost, g.closet) : [];
       const check = plus.length ? `. Each ${plus.join(" and ")} needs a PoE+ port (802.3at): field verify, else add an i-PRO WJ-PU201P` : "";
       const description = unnamedOwners ? `Network Switch, the owner's ${g.ownersNew || box.description === OWNERS_NEW_SWITCH ? "" : "existing "}PoE switch (by others)${check}` : box.byOthers && !NOT_OURS.test(box.description) ? `${box.description} (by others)` : box.description;
-      add(box.tag || (WALL_WORDS[box.kind] ?? "Equipment"), unnamedOwners ? { maker: "", model: "", description } : { maker: box.maker, model: shelfUpsPart(box, pagingCloset), description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, wallBoxSystem(box, pagingCloset), WALL_WORDS[box.kind] ?? (PAGING_BACKUP_IDS.has(box.id) ? box.label : undefined));
+      // An alarm box he added (a B8103 enclosure for the B208s, a panel) reads by what it is in the Item column, not by its
+      // gear tag: three enclosures each tagged AP-1 printed "AP-1" with no System (KAL-612 fixes 155; blind test set 9 job
+      // 03, round 4 gap 6). The tag stays in Where.
+      const alarmItem = box.kind === "alarmPanel" && box.added ? (ALARM_ENCLOSURE.test(`${box.partNumber} ${box.description}`) ? "Enclosure" : "Alarm Panel") : "";
+      add(alarmItem || box.tag || (WALL_WORDS[box.kind] ?? "Equipment"), unnamedOwners ? { maker: "", model: "", description } : { maker: box.maker, model: shelfUpsPart(box, pagingCloset), description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, wallBoxSystem(box, pagingCloset), WALL_WORDS[box.kind] ?? (PAGING_BACKUP_IDS.has(box.id) ? box.label : undefined));
       // A lock supply carries two 12 V batteries in series, as a panel's own Altronix supply does (panel-layout/build.ts).
       // A box typed over as something else (River Edge's ButterflyMX plug-in adapter on PS-1) charges no batteries (Nov 9 audit A-2).
       if (box.kind === "lockPower" && !box.byOthers && chargesBatteries(box.partNumber)) for (let n = 0; n < 2; n += 1) add("Battery", { maker: BATTERY_7AH.maker, model: BATTERY_7AH.model, description: BATTERY_7AH.description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, "Access Control");
