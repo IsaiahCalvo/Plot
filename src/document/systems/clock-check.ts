@@ -5,7 +5,7 @@ import { parseHeightIn } from "./clock-heights.ts";
 import { cableCodesOf, finding, fmt, tagList, typicalOfDevice, type SystemFinding, type SystemHost } from "./host.ts";
 import { isNetworkRepeater } from "./clock-new-typicals.ts";
 import { CLOCK_HEIGHTS, CLOCK_REACH_FT } from "./clock-products.ts";
-import { clockDevices, clockProduct, isClockFace, isIpClock, isWireless, type ClockDevice } from "./clock-roles.ts";
+import { clockDevices, clockProduct, isClockFace, isIpClock, isNetworkSynced, isWireless, type ClockDevice } from "./clock-roles.ts";
 
 /**
  * The clock checks (docs/reference/clock-design.md 4e): gym guards, pole
@@ -65,9 +65,10 @@ export function clockChecks(host: SystemHost): SystemFinding[] {
     if (role === "dw") out.push(finding(C, "info", "power", `${device.name} is a digital clock on 120 VAC: show the outlet behind it (electrician).`, [device]));
   }
   typicalPointers(out, host, list);
+  bluetoothBridges(out, list);
   converter(out, list);
   reach(out, host, list);
-  const makers = new Set(list.map((x) => /primex/i.test(deviceField(x.device, "model")) ? "Primex" : /american time/i.test(deviceField(x.device, "model")) ? "American Time" : "Sapling"));
+  const makers = new Set(list.map((x) => /primex/i.test(deviceField(x.device, "model")) || isNetworkSynced(x.role) || x.role === "cbh" ? "Primex" : /american time/i.test(deviceField(x.device, "model")) ? "American Time" : "Sapling"));
   if (makers.size > 1) out.push(finding(C, "fail", "brand", `Use one clock maker: ${[...makers].join(" and ")} clocks never hear each other's master.`, list.map((x) => x.device)));
   if (masters.length) out.push(finding(C, "info", "bells", "Bells run from the paging schedule; clocks and paging share the school's NTP server. A PCM2000 that stays takes one 18/2 relay pair from the master (Type Z8).", masters.map((m) => m.device)));
   return out;
@@ -93,6 +94,27 @@ function typicalPointers(out: SystemFinding[], host: SystemHost, list: readonly 
   if (digital.length) out.push(finding(C, "warn", "dw-typical", `Set ${tagList(digital)} to Type Z9, the wireless digital clock on 120 VAC: ${digital.length === 1 ? "it has" : "they have"} no Typical.`, digital));
   const network = list.filter((x) => x.role === "rpt" && typicalOfDevice(host, x.device)?.library?.id === "lib-clock-z6" && isNetworkRepeater(host, x.device)).map((x) => x.device);
   if (network.length) out.push(finding(C, "warn", "rpt-typical", `Set ${tagList(network)} to Type Z10, the network repeater: Type Z6 is the radio repeater, with no CAT6 jack.`, network));
+}
+
+/**
+ * Bluetooth clocks take the time from a Primex Sync Bluetooth Bridge, clock to clock: "one Bridge per floor in
+ * multi-level facilities", and one bridge "can cover a network of several hundred clocks (200-250)" (Primex Bluetooth
+ * FAQ). A floor of a building with Bluetooth clocks and no bridge fails; Wi-Fi clocks need no bridge.
+ */
+const CLOCKS_PER_BRIDGE = 250;
+function bluetoothBridges(out: SystemFinding[], list: readonly ClockDevice[]): void {
+  const clocks = list.filter((x) => x.role === "bt").map((x) => x.device);
+  if (!clocks.length) return;
+  const bridges = list.filter((x) => x.role === "cbh").map((x) => x.device);
+  const floorOf = (d: Device) => `${(d.building ?? "").trim().toUpperCase()}\u0000${d.buildingFloor}`;
+  const bridged = new Set(bridges.map(floorOf));
+  const bare = clocks.filter((d) => !bridged.has(floorOf(d)));
+  if (bare.length) {
+    out.push(finding(C, "fail", "bridge", bridges.length
+      ? `Add a Bluetooth bridge (CBH) on the floor of ${tagList(bare)}: Primex puts one on each floor, and its clocks pass the time on to each other about 50 ft apart.`
+      : `Add a Bluetooth bridge (CBH, Type Z12) on each floor: ${tagList(bare)} ${bare.length === 1 ? "takes its" : "take their"} time from one, not from a master clock.`, bare));
+  }
+  if (bridges.length && clocks.length > bridges.length * CLOCKS_PER_BRIDGE) out.push(finding(C, "warn", "bridge-load", `Add a Bluetooth bridge: ${clocks.length} clocks on ${bridges.length} ${bridges.length === 1 ? "bridge" : "bridges"}, and one bridge covers about ${CLOCKS_PER_BRIDGE} clocks (Primex).`, bridges));
 }
 
 function twoDrops(host: SystemHost, device: Device): boolean {

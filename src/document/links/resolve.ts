@@ -220,7 +220,7 @@ function two(value: number): string {
  * speakers carry (ruling 2026-10-03, one 70 V line per zone; decisions audit 5). No zone: the channel's.
  */
 function zoneChannelLabel(device: Device, label: string | undefined): string | undefined {
-  const channel = label ? /^(ZN-yy-)0(\d)$/i.exec(label) : null;
+  const channel = label ? /^(ZN-yy-)(0[1-9]|[1-9]\d)$/i.exec(label) : null;
   if (!channel) return label;
   const zones = plainZoneList(deviceField(device, "zone")).split(/[,;]/).map((z) => z.trim().split(/\s+/)[0] ?? "").filter(Boolean);
   const zone = zones[Number(channel[2]) - 1] ?? "";
@@ -233,10 +233,34 @@ function zoneChannelLabel(device: Device, label: string | undefined): string | u
  * lines do. Specialty Steel's five home runs all read ZN-01-01 (look pass 11).
  */
 function zoneLineLabel(host: ResolveHost, run: CableRun, device: Device, label: string | undefined): string | undefined {
-  if (!label || !/^ZN-yy-zz$/i.test(label) || !isZoneAmp(device) || run.a.kind !== "device") return label;
+  // A head end or amplifier that lists more zones than its detail draws lines ("(30)U1" on V17's two): the lines past the
+  // drawn ones each take their own channel too. Fox Lane MS's head end listed 30 room zones, and 29 lines read ZN-01-02
+  // (blind test set 9 job 01 bug 2).
+  const drawn = label ? /^ZN-yy-(0[1-9])$/i.exec(label) : null;
+  if (!label || !(drawn || /^ZN-yy-zz$/i.test(label)) || !isZoneAmp(device) || run.a.kind !== "device") return label;
   const lines = runsOfDevice(host, run.a.deviceId).filter((one) => one.cableTypeId === run.cableTypeId);
   const at = lines.findIndex((one) => one.id === run.id);
+  if (drawn) return at + 1 > Number(drawn[1]) ? `ZN-yy-${two(at + 1)}` : label;
   return lines.length > 1 && at >= 0 ? `ZN-yy-${two(at + 1)}` : label;
+}
+
+/**
+ * A speaker's line on a zone an amplifier or head end feeds takes the zone's tag, ZN-(amp)-(zone), whatever speaker
+ * Typical it is on: V11's own rule. The 2x2 (V20, V37) and wall (V22) speakers' rule is SPK-xx-yy, so one job's zones
+ * printed two tag styles side by side (Fox Lane MS, blind test set 9 job 01 bug 4: ZN-01-01 on the round speakers,
+ * SPK-01-03 on the 2x2s of the next room). Null for any other cable.
+ */
+function speakerZoneTag(host: ResolveHost, device: Device, head: string | undefined, code: string): string | null {
+  if (!head || !/^(SPK|HRN)$/i.test(head)) return null;
+  const type = cableTypeByCode(host.cableTypes, code);
+  if (!type || !(isSpeakerLine(type) || isStationLine(type))) return null;
+  const zoneWords = plainZoneList(deviceField(device, "zone")).trim();
+  if (!zoneWords) return null;
+  const fedBy = zoneAmp(host.devices, zoneWords);
+  if (!fedBy) return null;
+  const zone = zoneWords.split(/\s+/)[0] ?? "";
+  const zoneNo = zoneNumberWord(zone) ? Number(zone) : fedBy.channel;
+  return `ZN-${two(ampNumber(host.devices, fedBy.amp))}-${two(zoneNo)}`;
 }
 
 /** An AMP, or a head end with its own amplifier (V17) whose Zone field lists zones (paging-zones.ts isAmplifier). */
@@ -323,6 +347,9 @@ export function speakerHead(device: Pick<Device, "name">, head: string | undefin
   const SENSOR_HEADS = /^(VS|ES|AQ|SV|VAPE|ENV|EVS)$/i;
   const own = /^([A-Z]+)-/i.exec(device.name)?.[1];
   if (head && own && SENSOR_HEADS.test(head) && SENSOR_HEADS.test(own)) return own.toUpperCase();
+  // A volume control's line out to its speakers (V9's "SPK-xx-yy") is the control's own cable: it takes the control's
+  // letters, or it printed SPK-01-01 beside speaker SPK-1-01's own run (blind test set 9 job 01 bug 3).
+  if (head && own && SPEAKER_HEADS.test(head) && /^VC$/i.test(own)) return own.toUpperCase();
   return head && own && SPEAKER_HEADS.test(head) && SPEAKER_HEADS.test(own) ? own.toUpperCase() : head;
 }
 
@@ -354,6 +381,8 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
   const rule = own ? labelUnderRule(own, ruleText, cables) : ruleText;
   const tail = /^[^-]+-(.+)$/.exec(rule)?.[1];
   const head = speakerHead(device, rule.split("-")[0]);
+  const zoned = speakerZoneTag(host, device, head, code);
+  if (zoned) return zoned;
   // A tag he typed (INT-1, EXT-FE-1) names its cables, as EDC's Bellmawr set does (KAL-692, own-tag-cable.ts).
   if (tail && head && cableFollowsTag(device.name, head, tail, [code, ...cables.map((cable) => cable.code)]) && !issuedUnderRule(host, device)) return ownTagCable(host, device, code);
   if (tail && head) {

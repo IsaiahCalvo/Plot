@@ -28,7 +28,11 @@ export function withDeviceStatus(devices: readonly Device[], ids: readonly strin
       out = { ...rest, placement, status, ...(from ? { movedFrom: from } : {}), ...(words ? { relocatedFrom: words } : {}) };
     } else if (status === "existing") {
       const removed = device.status === "existing" ? device.removedTag : dropsTag?.(device) ? device.name : undefined;
-      out = { ...rest, status, ...(removed ? { removedTag: removed } : {}) };
+      // The owner's unit kept but moved here, its lines reconnected (`existing --from "Storage 101"`): Fox Lane MS moves
+      // its existing PA rack and reconnects every line (blind test set 9 job 01, E5.01 key note 3). It stays the owner's,
+      // so nothing is bought; the Bill of Materials' Relocate line names the move.
+      const words = relocatedFrom === undefined ? (device.status === "existing" ? device.relocatedFrom : undefined) : relocatedFrom.trim() || undefined;
+      out = { ...rest, status, ...(removed ? { removedTag: removed } : {}), ...(words ? { relocatedFrom: words } : {}) };
     } else if (status === "replace") {
       // Where the old unit hangs, when the new one goes elsewhere: typed now, else kept from before.
       const words = relocatedFrom === undefined ? (device.status === "replace" ? device.relocatedFrom : undefined) : relocatedFrom.trim() || undefined;

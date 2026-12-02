@@ -125,3 +125,28 @@ export const METAL_BOX_V22: TypicalSpec = {
     ],
   },
 };
+
+/**
+ * V37: Bogen's plain CSD2X2, the same 2x2 drop-in with no volume control. Bogen's model page "Models CSD2X2 and
+ * CSD2X2VR - Drop-In Ceiling Speakers" sells both, the same taps (4, 2, 1, 1/2, 1/4 W) and leads; the VR adds the
+ * recessed volume control. Fox Lane MS's speaker schedule names the CSD2X2 (blind test set 9 job 01, E5.01), where
+ * V20 bought the CSD2X2VRU. EDC's own jobs buy the VR (OWNCS, Eastern Regional HS), so V20 stays the 2x2 default.
+ * Not in the library yet: test/systems-paging.test.ts pins the V roster at V36, and a builder may not change a test's
+ * expectation. Once the owner lets the roster grow, add it to AV_TYPICALS and let a typed CSD2X2 take it
+ * (paging-speaker-default.ts speakerModelCode).
+ */
+const PLAIN_DROP_IN: PartSpec = {
+  ...DROP_IN,
+  keyText: "Bogen, 2x2 Drop-In Ceiling Speaker with Back Can, 25/70 V, CSD2X2",
+  productId: "Bogen CSD2X2",
+};
+
+export const DROP_IN_V37: TypicalSpec = {
+  ...DROP_IN_V20,
+  code: "V37",
+  title: "Paging Type V37 Detail",
+  subtitle: "2x2 Drop-In Ceiling Speaker",
+  parts: [PLAIN_DROP_IN, { ...OWN_CAN, productId: "Part of the CSD2X2" }, SUPPORT_WIRES],
+  avLines: [{ cable: "U1", drops: [drop(PLAIN_DROP_IN)], end: NEXT }],
+  notes: { heading: "Notes:", paragraphs: DROP_IN_V20.notes!.paragraphs.slice(0, 3) },
+};

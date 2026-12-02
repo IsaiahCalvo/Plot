@@ -2397,3 +2397,24 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | Milestone and Avigilon license parts | Each maker sells several license tiers (XProtect Essential+ to Corporate; ACC Core, Standard, Enterprise); the job rarely names the tier | One license a camera, part "per quote", until a typed item names the part |
 | When the Intercom Schedule gets its own page | SE-011 and Rock Center give each system schedule its own section page; the sample school's short intercom schedule rides G with no K sheet (bughunt-11) | Its own K01 page only when K already holds intercom details |
 | VideoXpert term | Pelco sells VXP-1C (1 year of upgrades) and VXP-1C-3Y | VXP-1C-3Y on any term longer than 1 year; VXP-1C on a 1-year term |
+
+### KAL-612 fixes 143 (blind test set 9: paging, clocks and intercom)
+
+| Rule | Evidence |
+| --- | --- |
+| Primex Bluetooth clock (Z11), bridge (Z12) and Wi-Fi clock (Z13) | Baxter ES E504: "Clock Bluetooth hub, typ." on a PoE switch, clocks that "utilize Bluetooth infrastructure to synchronize with server", "option to use WiFi clocks, in which case Bluetooth modules will not be required". Primex Sync Bluetooth Bridge 141-000001 spec (802.3af PoE, indoor, 4.7 x 3.7 x 1.3 in); Primex Bluetooth FAQ ("one Bridge per floor in multi-level facilities", 200-250 clocks a bridge, about 50 ft clock to clock, about 5 year battery); Primex clock 142-DC110W01 |
+| Bluetooth clocks need a bridge on their floor, not a master clock | Primex Bluetooth FAQ, above; Wi-Fi clocks join the school's Wi-Fi (Primex Wi-Fi clock page) |
+| V38 (held out of the library): NQ-GA10P and an 8 Ω speaker on the existing back box | Bogen spec sheet 750-00020: "any low-impedance analog speaker", 8 ohm output, 10 W, 802.3af, in-wall or in-ceiling, CAN block "5V CH CL G" for the NQ-E7020, analog call switch input; Bogen S86 is the 8 in cone with no transformer |
+| V39 and V40 (held out of the library): the call switch alone, and a vandal-resistant one | NQ-E7020 (750-00027): decora plate, single gang box, no vandal plate sold; AtlasIED VPB-1A: 11-gauge stainless plate, momentary SPST N.O., 4-1/2 x 2-2/3 x 1-3/8 in |
+| An amplifier on existing wiring holds what its four outputs carry | Bogen NQ-A4060-G2: four channels, a 70 V zone on a bridged pair; Baxter ES's four existing zones on one amp failed Plot's own channel check |
+| An existing head end moved and reconnected stays existing | Fox Lane MS E5.01: the existing PA rack moves and every existing line is reconnected; relocate bought a new Nyquist bundle |
+
+### Owner's calls (fixes 143)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Plain CSD2X2 or the CSD2X2VRU | EDC's own jobs buy the volume-control model (OWNCS, Eastern Regional HS: V20); Fox Lane MS's speaker schedule names the plain CSD2X2 | The 2x2 grid ceiling keeps V20; a typed CSD2X2VR takes V20; the plain CSD2X2 waits for V37, held out of the library until the V roster test may grow |
+| Which maker's Bluetooth and Wi-Fi clocks | Baxter ES names no maker; Primex sells both kinds on one server and publishes the bridge's spec; Sapling sells 900 MHz | Primex, only when the clock's Model or Typical says Bluetooth or Wi-Fi |
+| The NQ-GA10P's size | Bogen and its sellers print none | Drawn about 6 x 6 x 2 in and never dimensioned |
+| Adding V37 to V40 to the library | test/systems-paging.test.ts pins the V list at V36; a builder may not change a test's expectation | Built and circuit-checked (av-speakers-2.ts, av-nyquist-retro.ts), not in the library until the owner says so |
+| Hours for Bluetooth and Wi-Fi clocks and the bridge | Labor counts Sapling wireless clocks and repeaters (lens.clock); labor is another builder's lane | Not counted yet: left open for the labor builder |

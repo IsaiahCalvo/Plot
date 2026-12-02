@@ -96,7 +96,7 @@ export const NQ_WALL_CLOCK: PartSpec = {
   within: "BOX",
 };
 
-const CALL_SWITCH: PartSpec = {
+export const CALL_SWITCH: PartSpec = {
   id: "CS",
   kind: "callSwitch",
   label: "Call Switch",

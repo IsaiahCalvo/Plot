@@ -318,7 +318,9 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
     // The Zone list as paging reads it: quoted names whole, "@ 70 V" off (Linwood, hub job 112 gap 4).
     const zones = ampZones(device);
     const fed = zones[Number(channel[1]) - 1];
-    if (fed) return zoneTypeWords(host, words.replace(/^Zone \d+/i, `Zone ${fed}`), fed);
+    // A zone named for its speakers ("Existing Corridor Speakers") reads that name once, not "... Speakers Speakers"
+    // (blind test set 9 job 02 bug 3).
+    if (fed) return zoneTypeWords(host, /\bspeakers?\s*$/i.test(fed) ? words.replace(/^Zone \d+ Speakers\b/i, `Zone ${fed}`) : words.replace(/^Zone \d+/i, `Zone ${fed}`), fed);
   }
   // An amplifier home: the amplifier in the Device's closet, then the zone words, at the zone's own voltage.
   if (/amplifier/i.test(words)) {
@@ -402,6 +404,40 @@ function atTheDevice(host: SetScheduleHost, device: Device, home: string | undef
   // A few feet at the door: the slack alone, as an estimate of no length reads (UI audit 16: every cable gets a length).
   const feet = estimateFeet(0);
   return { closet: location ? `${device.name}, ${location}` : device.name, length: `${feet} ft`, feet, pathway: AT_THE_DOOR };
+}
+
+/**
+ * A call switch's CAN bus leg inside one Device's Typical (V8, V34, V38): a U2 from the speaker's (or IP module's) CAN
+ * block to the call switch by the door, both parts of the same Device. Bogen's NQ-E7020 manual (740-00075B) daisy-chains
+ * the switch off its speaker's CAN 2.0 block; it is no home run. Baxter ES (blind test set 9 job 02 bug 4) measured 44 of
+ * them to the closet with a blank To, and the BOM bought 5,615 ft of U2. The row ends at its own speaker, in the room.
+ */
+export const CAN_LEG_PATHWAY = "Estimate: in the room, speaker to call switch";
+const CAN_LEG_FT = 20;
+
+function canLegHost(typical: Typical | null | undefined, cable: WiringCable): string | null {
+  if (cable.code.toUpperCase() !== "U2" || homeText(cable.home) || cable.inBox || cable.inRack) return null;
+  const parts = [...new Set(cable.conductors.flatMap((one) => one.to.map((ref) => ref.part)))];
+  if (parts.length < 2) return null;
+  const wiring = typical?.wiring?.parts ?? [];
+  // The speaker's CAN block: CANH on the Nyquist speakers, CH on the NQ-GA10P module (its spec sheet's "5V CH CL G"); never the call switch's own CH.
+  const hostPart = wiring.find((part) => parts.includes(part.id) && part.kind !== "callSwitch" && part.terminals.some((t) => /^(CANH|CH)$/i.test(t.name)));
+  return hostPart ? (hostPart.kind === "speaker" ? "Speaker" : hostPart.label) : null;
+}
+
+/** A call switch drawn alone (V39 on the CAN bus, V40 on a speaker module's call input): its cable runs in the room to the speaker. */
+const toRoomSpeaker = (cable: WiringCable): boolean => /^U[23]$/i.test(cable.code) && /CAN Block|Call Switch Input/i.test(homeText(cable.home));
+
+function canLegWhere(device: Device, typical: Typical | null | undefined, cable: WiringCable): Where | null {
+  if (!canLegHost(typical, cable) && !toRoomSpeaker(cable)) return null;
+  const location = deviceField(device, "location").trim();
+  const feet = estimateFeet(CAN_LEG_FT);
+  return { closet: location ? `${device.name}, ${location}` : device.name, length: `${feet} ft`, feet, pathway: CAN_LEG_PATHWAY };
+}
+
+function canLegTo(device: Device, typical: Typical | null | undefined, cable: WiringCable): string {
+  const what = canLegHost(typical, cable);
+  return what ? `${device.name} ${what}, CAN Block` : "";
 }
 
 /** Each host's alarm points, read once per layout pass. */
@@ -669,6 +705,13 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
   const typical = switchHomeOf(host, deviceTypical(resolve, device));
   return runs.flatMap((run) => {
     const type = run.cableTypeId ? findCableType(host.cableTypes, run.cableTypeId) : impliedDataType(host, device, run);
+    // The n-th zone line of a head end that lists more zones than its detail draws goes to the n-th zone, not to the last
+    // drawn line's (Fox Lane MS, blind test set 9 job 01 bug 2).
+    const line = runs.filter((one) => one.cableTypeId === run.cableTypeId).indexOf(run) + 1;
+    const zoneHome = (cable: WiringCable | undefined): WiringCable | undefined => {
+      const drawn = cable?.home ? /^To Zone (\d+) Speakers\b/i.exec(cable.home) : null;
+      return drawn && line > Number(drawn[1]) ? { ...cable!, home: cable!.home!.replace(/^To Zone \d+/i, `To Zone ${line}`) } : cable;
+    };
     if (!type) return [];
     const parts = cableParts(type, host.cableTypes);
     const wiring = wiringCablesOf(resolve, run, typical) ?? [];
@@ -679,7 +722,7 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
     return parts.map((code): CableRun => {
       // A run's one stand-in cable (resolve.ts: outdoor CAT for CAT, a heavier speaker line) is its wiring cable
       // though the codes differ.
-      const cable = wiring.find((item) => item.code.toUpperCase() === code.toUpperCase()) ?? (parts.length === 1 && wiring.length === 1 ? wiring[0] : undefined);
+      const cable = zoneHome(wiring.find((item) => item.code.toUpperCase() === code.toUpperCase()) ?? (parts.length === 1 && wiring.length === 1 ? wiring[0] : undefined));
       // The Device's one cable set to a type with other conductors (18/4 shielded for a contact's 22/2) still runs
       // where its Typical's one home run goes, so the row keeps its To. Which conductor lands where is not known,
       // so Terminations stays blank and Issue still flags the cable (content check, South Amboy, 2026-11-10).
@@ -695,11 +738,11 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
       const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule, device) ? cableTag(labelOf(cable, rule, device), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device))) : whole;
       return {
         ...base,
-        ...(readerSwapOnly(device) ? where : atTheDevice(host, device, (cable ?? goes)?.home) ?? inTheDoorBox(device, typical, cable ?? goes) ?? where),
+        ...(readerSwapOnly(device) ? where : atTheDevice(host, device, (cable ?? goes)?.home) ?? inTheDoorBox(device, typical, cable ?? goes) ?? (cable && !landed ? canLegWhere(device, typical, cable) : null) ?? where),
         code,
         composite: parts.length > 1 ? type.code : "",
         tag: partTag,
-        to: boxAtTheDoor(typical, cable ?? goes) || (spare ? SPARE_LEG : landed ? onPagingHead(host, device, endText(host, run.b)) : enclosureText(host, device, (cable ?? goes)?.home) || oneEnd),
+        to: boxAtTheDoor(typical, cable ?? goes) || (spare ? SPARE_LEG : landed ? onPagingHead(host, device, endText(host, run.b)) : (cable ? canLegTo(device, typical, cable) : "") || enclosureText(host, device, (cable ?? goes)?.home) || oneEnd),
         terminations: spare ? SPARE_LEG_ENDS : terminationsText(host, device, code, cable),
         fromWiring: !!cable,
         ...(cable?.byOthers ? { byOthers: true as const } : {}),
@@ -945,11 +988,11 @@ function cabledRunsNow(host: SetScheduleHost, device: Device): CableRun[] {
   const base = { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: code, ...whereOf(host, device, null) };
   const fromCable = (cable: WiringCable, composite: string): CableRun => ({
     ...base,
-    ...(readerSwapOnly(device) ? {} : atTheDevice(host, device, cable.home) ?? inTheDoorBox(device, typical, cable)),
+    ...(readerSwapOnly(device) ? {} : atTheDevice(host, device, cable.home) ?? inTheDoorBox(device, typical, cable) ?? canLegWhere(device, typical, cable)),
     code: cable.code,
     composite,
     tag: labelOf(cable, rule, device) ? cableTag(labelOf(cable, rule, device), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device))) : "",
-    to: boxAtTheDoor(typical, cable) || enclosureText(host, device, cable.home),
+    to: boxAtTheDoor(typical, cable) || canLegTo(device, typical, cable) || enclosureText(host, device, cable.home),
     terminations: terminationsText(host, device, cable.code, cable),
     fromWiring: true,
     ...(cable.byOthers ? { byOthers: true as const } : {}),

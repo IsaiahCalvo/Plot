@@ -25,7 +25,7 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "sheet", header: "Page", weight: 0.5, align: "center" },
 ];
 
-const SIZE: Partial<Record<ClockRole, string>> = { cw: "16 in", cwg: "16 in", cw2: "12 in", cp: "12 in", cp2: "12 in", cl: "12 in", dw: "4 in digits" };
+const SIZE: Partial<Record<ClockRole, string>> = { cw: "16 in", cwg: "16 in", cw2: "12 in", cp: "12 in", cp2: "12 in", cl: "12 in", dw: "4 in digits", bt: "12 in", wf: "12.5 in" };
 
 function height(role: ClockRole, typed: string): string {
   if (typed) return typed;
@@ -54,8 +54,8 @@ export function clockSchedule(host: SetScheduleHost): SetTable {
     return {
       deviceIds: [device.id],
       cells: [
-        device.name, locationOf(device, host), CLOCK_ROLE_WORDS[role], deviceField(device, "model") || product?.model || "", SIZE[role] ?? "", role === "mc" || role === "rpt" || role === "cb" ? "" : String(faces(role)),
-        role === "cw2" || role === "cp2" ? "Pole" : "Wall", height(role, deviceField(device, "mountHeight")), role === "cwg" ? "Y" : role === "mc" || role === "rpt" || role === "cb" ? "" : "N",
+        device.name, locationOf(device, host), CLOCK_ROLE_WORDS[role], deviceField(device, "model") || product?.model || "", SIZE[role] ?? "", role === "mc" || role === "rpt" || role === "cb" || role === "cbh" ? "" : String(faces(role)),
+        role === "cw2" || role === "cp2" ? "Pole" : "Wall", height(role, deviceField(device, "mountHeight")), role === "cwg" ? "Y" : role === "mc" || role === "rpt" || role === "cb" || role === "cbh" ? "" : "N",
         power(host, device, role), bubbleCableText(host, device) || "None", feeds, typicalText(host, device), sheetOf(device),
       ],
     };

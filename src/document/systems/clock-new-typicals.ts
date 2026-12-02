@@ -1,6 +1,6 @@
 import { findCableType } from "../cable-types.ts";
 import { deviceField, type Device } from "../device.ts";
-import { clockRole } from "./clock-roles.ts";
+import { clockRole, wirelessKindOfModel } from "./clock-roles.ts";
 import { typicalOfDevice, type SystemHost } from "./host.ts";
 
 /**
@@ -13,6 +13,10 @@ import { typicalOfDevice, type SystemHost } from "./host.ts";
 export const DIGITAL_CLOCK_ID = "lib-clock-z9";
 export const NETWORK_REPEATER_ID = "lib-clock-z10";
 const RADIO_REPEATER_ID = "lib-clock-z6";
+/** Primex's Bluetooth and Wi-Fi clocks (clock-primex.ts): a CW whose Model says so takes one of these, not Sapling's Z2. */
+export const BLUETOOTH_CLOCK_ID = "lib-clock-z11";
+export const WIFI_CLOCK_ID = "lib-clock-z13";
+const SAPLING_CLOCK_ID = "lib-clock-z2";
 
 /** True when a repeater is set up to take the time over the network. */
 export function isNetworkRepeater(host: SystemHost, device: Device): boolean {
@@ -25,15 +29,20 @@ export function isNetworkRepeater(host: SystemHost, device: Device): boolean {
 export function newClockTypicalSwaps(host: SystemHost, fresh: ReadonlySet<string>): { libraryId: string; devices: Device[] }[] {
   const digital: Device[] = [];
   const network: Device[] = [];
+  const bluetooth: Device[] = [];
+  const wifi: Device[] = [];
   for (const device of host.devices) {
     if (!fresh.has(device.id)) continue;
     const role = clockRole(host, device);
     const typical = typicalOfDevice(host, device);
     if (role === "dw" && !typical) digital.push(device);
+    else if ((role === "bt" || role === "wf") && (!typical || typical.library?.id === SAPLING_CLOCK_ID) && wirelessKindOfModel(deviceField(device, "model")) === role) (role === "bt" ? bluetooth : wifi).push(device);
     else if (role === "rpt" && (!typical || typical.library?.id === RADIO_REPEATER_ID) && isNetworkRepeater(host, device)) network.push(device);
   }
   return [
     ...(digital.length ? [{ libraryId: DIGITAL_CLOCK_ID, devices: digital }] : []),
     ...(network.length ? [{ libraryId: NETWORK_REPEATER_ID, devices: network }] : []),
+    ...(bluetooth.length ? [{ libraryId: BLUETOOTH_CLOCK_ID, devices: bluetooth }] : []),
+    ...(wifi.length ? [{ libraryId: WIFI_CLOCK_ID, devices: wifi }] : []),
   ];
 }
