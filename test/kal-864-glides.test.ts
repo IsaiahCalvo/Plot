@@ -1,0 +1,43 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { barKind, crossFades } from "../src/shell/dock-swap.ts";
+import { timeMs } from "../src/shell/motion-time.ts";
+
+/**
+ * Nothing is pushed or shoved in one frame (KAL-864, owner 2026-12-02): the
+ * dock and the command bar cross-fade, and the rest of this file's glides.
+ */
+const css = (name: string): string => readFileSync(`src/styles/${name}.css`, "utf8");
+const like = (classes: string) => ({ matches: (sel: string) => sel.split(",").some((one) => classes.split(" ").includes(one.trim().slice(1))) }) as unknown as Element;
+
+describe("motion times", () => {
+  it("reads a CSS time in milliseconds", () => {
+    expect(timeMs("200ms")).toBe(200);
+    expect(timeMs(" 0.3s")).toBe(300);
+    expect(timeMs("0ms")).toBe(0);
+    expect(timeMs("")).toBe(0);
+    expect(timeMs("auto")).toBe(0);
+  });
+});
+
+describe("the dock and the command bar", () => {
+  it("cross-fade only when one takes the other's place", () => {
+    expect(barKind(like("dock"))).toBe("dock");
+    expect(barKind(like("dock-search-host is-opening"))).toBe("dock");
+    expect(barKind(like("command-stack annot-stack"))).toBe("command");
+    expect(barKind(like("renumber-stack"))).toBeNull();
+    expect(crossFades("dock", "command")).toBe(true);
+    expect(crossFades("command", "dock")).toBe(true);
+    expect(crossFades("command", "command")).toBe(false);
+    expect(crossFades("dock", "dock")).toBe(false);
+    expect(crossFades(null, "command")).toBe(false);
+  });
+
+  it("fade on the panel time, the old one's copy taking no press", () => {
+    const chrome = css("chrome");
+    expect(chrome).toContain("animation: dock-swap-in var(--motion-panel) var(--ease-out) both;");
+    expect(chrome).toContain("animation: dock-swap-out var(--motion-panel) var(--ease-in) forwards;");
+    expect(chrome).toMatch(/\.dock-slot > \.is-swap-leaving \*\s*\{\s*pointer-events: none !important;/);
+    expect(readFileSync("DESIGN.md", "utf8")).not.toContain("swaps to the command bar with no fade");
+  });
+});

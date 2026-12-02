@@ -349,7 +349,9 @@ shadow.
 - The left panel slides in and out from behind the rail in 160ms (`--dur-grow`), pushing the canvas
   with it, as Finder and Notes slide their sidebars (`src/shell/pane-slide.ts`). Swapping one pane
   for another is instant. The Schedule dock rises from the bottom edge and sinks back the same way.
-- The dock swaps to the command bar with no fade.
+- The dock and the command bar cross-fade as one takes the other's place: the new bar fades in and
+  rises 4px while a still copy of the old one fades and sinks 4px, both in 200ms (`--motion-panel`).
+  The copy takes no clicks (`src/shell/dock-swap.ts`).
 - `prefers-reduced-motion` zeroes every duration.
 
 ## Components

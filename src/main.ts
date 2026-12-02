@@ -26,6 +26,7 @@ import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
 import { bindDialogFade } from "./shell/dialog-fade.ts";
 import { bindLeaveFade } from "./shell/leave-fade.ts";
+import { bindDockSwap } from "./shell/dock-swap.ts";
 import { bindPaneSlide } from "./shell/pane-slide.ts";
 import { holdOpenMenus, placeFlyouts } from "./shell/flyouts.ts";
 import { keyText, matchesShortcut } from "./shell/keymap.ts";
@@ -9275,6 +9276,7 @@ onPlanTextRead(() => {
 bindModalTraps();
 bindDialogFade();
 bindLeaveFade();
+bindDockSwap();
 bindPaneSlide();
 bindTypicalsPanel();
 installNotesLibraryPane();

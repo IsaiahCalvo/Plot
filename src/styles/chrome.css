@@ -768,6 +768,41 @@ button:disabled,
   pointer-events: auto;
 }
 
+/* The dock and the command bar cross-fade as one swaps for the other
+   (dock-swap.ts): the new bar fades in and rises 4px; the old one's still
+   copy, held over the spot it left, fades and sinks 4px and takes no press. */
+.dock-slot > .is-swap-entering {
+  animation: dock-swap-in var(--motion-panel) var(--ease-out) both;
+}
+
+.dock-slot > .is-swap-leaving {
+  animation: dock-swap-out var(--motion-panel) var(--ease-in) forwards;
+}
+
+.dock-slot > .is-swap-leaving,
+.dock-slot > .is-swap-leaving * {
+  pointer-events: none !important;
+}
+
+.dock-slot > .is-swap-leaving * {
+  animation: none !important;
+  transition: none !important;
+}
+
+@keyframes dock-swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes dock-swap-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
 /* Place or Replace floor plan, by whether the Sheet has one (tool-bar.ts). */
 .dock-slot[data-has-underlay="true"] .if-no-underlay,
 .dock-slot:not([data-has-underlay="true"]) .if-underlay {
@@ -900,7 +935,7 @@ button:disabled,
 
 /* --- command bar --------------------------------------------------------- */
 
-/* Swapped in for the dock with no animation. 578 wide; its cards stack 10px
+/* Cross-fades with the dock (dock-swap.ts). 578 wide; its cards stack 10px
    apart: arguments above-left, modes above-right, the prompt bar below. */
 .command-stack {
   display: flex;
