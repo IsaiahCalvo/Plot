@@ -41,11 +41,19 @@ describe("item 1: a gate radio whose mate is sent to a closet by hand (job 04 ro
       const camera = riser.groups.find((group: { devices: string[] }) => group.devices.includes("C-1-01"));
       expect(camera.closet).toBe("TR3");
       expect(camera.label).toContain("Wireless Link PTP-1-02 to PTP-1-01");
+      await cli.ok("closet", "land-all", JOB);
       const check = JSON.stringify(await cli.ok("job", "check", JOB));
       expect(check).not.toContain("Wrong closet");
       expect(check).not.toContain("PTP-1-02's cable");
     });
   }
+
+  it("raises no Wrong closet for the gate camera after the gate radio was tried in the closet and taken out", async () => {
+    await cli.ok("device", "set", JOB, "PTP-1-02", "--closet", "TR3");
+    await cli.ok("device", "set", JOB, "C-1-01", "--switch", "PTP-1-02");
+    await cli.ok("device", "set", JOB, "PTP-1-02", "--closet", "none");
+    expect(JSON.stringify(await cli.ok("job", "check", JOB))).not.toContain("Wrong closet");
+  });
 
   it("leaves both radios near ends when both are sent to closets by hand", async () => {
     await cli.ok("device", "set", JOB, "PTP-1-02", "--closet", "TR1");

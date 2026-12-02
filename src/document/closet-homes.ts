@@ -92,7 +92,9 @@ export function typedHomeDevice(host: { readonly devices: readonly Device[]; rea
   // Closet gear (a switch, a panel, the paging head end) and what it feeds stay on the closet: only field gear out on the plan is a home.
   if (!named || isHeadEnd(host, named) || isHeadEnd(host, device)) return null;
   const inCloset = (host.equipment ?? []).some((item) => item.deviceId === named.id && (host.closets ?? []).some((closet) => closet.id === item.closetId));
-  return inCloset ? null : named;
+  // The far radio of a link is out at its gate or building, whatever closet its switch entry still names (blind test
+  // set 9 job 04 round 2: Land all filed PTP-1-03 under TR3, and the gate camera on it read as TR1's).
+  return inCloset && !farEndRadio(host as Parameters<typeof farEndRadio>[0], named) ? null : named;
 }
 
 /** A plan's typed homes by Device, made once per list: each Device's cable asked, and walked the list. */
