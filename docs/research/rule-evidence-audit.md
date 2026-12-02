@@ -2591,6 +2591,7 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | --- | --- | --- |
 | The File menu's open row and the Open dialog | CONTEXT.md: "Project: one job"; the same menu says New Project, the Open dialog's list is labelled Projects and its empty note says "No Projects yet". The 2026-10-14 choice of "job" was Claude's, open to overrule (docs/spec/v2/typicals-decisions.md) | "Open another Project…" (desk, phone, Search; Search still finds it by "job") and "Open a Project" |
 | `gear set --by` asked for what is already true | Amity round 5's command list: four `gear set ... --by others` stopped the replay once the closet's default became by others (fixes 44 owner's call). No design is at stake: the box reads the same either way | `--by` alone succeeds with `changed: false` and "PDU-1 is already furnished by others. Nothing changed."; a request with other flags that changes nothing still fails, and `--amps` asked again still fails (test/typed-part.test.ts:101 unchanged) |
+| `closet wall --rack 6` | EDC's Hillsdale Memorial Park Verkada Calculator 3.7 (Parts Calculator rows 46, 47) buys "ECHOGEAR 6U, 6U Compact Wall Rack"; Echogear's only 6U wall rack is the EGAV-PRE6U600D (fixes 38). Middle Atlantic makes no 6U EWR, so "6" bought an 8U (KAL-627). Isaiah's ruling "takes his 6U" (test/wall-fields.test.ts, 2026-10-02) asks for a 6U | `--rack 6` stores the true 6U pick (6e, EGAV-PRE6U600D); `--rack 8` buys the EWR-8-17SD. A closet saved with the old "6" keeps its EWR-8-17SD; the override list now calls that "8U wall rack" and 6e "6U wall rack" |
 
 ### Old tests updated with the owner's OK (2026-12-02)
 
@@ -2600,3 +2601,6 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | test/ui-audit-29.test.ts:61 | `row("Open another job"` | `row("Open another Project"` | Same |
 | test/ui-audit-34.test.ts:47 | `>Open a job</h2>` | `>Open a Project</h2>` | Same |
 | test/gear-overrides.test.ts:195 | `gear set ... PDU-1 --by others` rejects "already reads that way" | succeeds: `{ changed: false, note: "PDU-1 is already furnished by others. Nothing changed." }` | Amity round 5 commands.log (fixes 44 owner's call) |
+| test/rebuild-gaps-152.test.ts:38 | `/rack holds 8U/` | `/rack holds 6U/` | Hillsdale Verkada Calculator 3.7 row 46 (Echogear 6U) |
+| test/closet-choices.test.ts:88 | `rack: "6"` | `rack: "6e"` | Same |
+| test/fiber-backbone-kal612.test.ts:130 | `["EWR-10-17SD", "EWR-8-17SD"]` | `["EGAV-PRE6U600D", "EWR-10-17SD"]` | Same |
