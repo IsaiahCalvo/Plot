@@ -219,4 +219,31 @@ describe("#647: fractional slack follows the job's cable rounding", () => {
     const withTenth = applyAction({ document: doc, action: { type: "setCableAllowance", key: "deviceSlackFt", value: 0.1 } });
     expect(feetOf(withTenth, "C-1-01")).toBe(135);
   });
+
+  it("keeps the base 5 ft step behavior for undrawn estimates with whole-foot slack (121 + 10 + 2 -> 140 ft)", async () => {
+    const job = "EstWhole";
+    await ok("job", "new", job, "--name", job);
+    await ok("sheet", "scale", job, "B01", "--scale", `1" = 20'-0"`);
+    await ok("closet", "add", job, "--floor", "1", "--name", "MDF");
+    const pre = parsePlot(readFileSync(path.join(root, job, `${job}.plt`), "utf8"));
+    const closet = pre.closets!.find((c) => c.name === "MDF")!;
+    let doc = applyAction({
+      document: pre,
+      action: { type: "placeClosetSpot", closetId: closet.id, sheetId: "B1", at: { xIn: 16, yIn: 2 } },
+    });
+    const sheet = doc.sections.flatMap((s) => s.sheets).find((s) => s.id === "B1")!;
+    const scale = planScaleOf(sheet)!;
+    const spot = closetPointOn(doc as never, doc.closets!.find((c) => c.id === closet.id)!, sheet)!;
+    // Place C-1-01 121 ft horizontally from the MDF tag center, with no drawn route.
+    doc = applyAction({
+      document: doc,
+      action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: spot.xIn - 121 * 12 * scale, yIn: spot.yIn },
+    });
+    // Without device slack: 121 + 10 = 131 -> 135 ft.
+    expect(feetOf(doc, "C-1-01")).toBe(135);
+
+    // With 2 ft device slack: base adds 5 ft step on top -> 140 ft.
+    const withTwo = applyAction({ document: doc, action: { type: "setCableAllowance", key: "deviceSlackFt", value: 2 } });
+    expect(feetOf(withTwo, "C-1-01")).toBe(140);
+  });
 });

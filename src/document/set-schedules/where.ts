@@ -1,17 +1,15 @@
-import { floorToFloorOf } from "../cable-allowances.ts";
 import { deviceHome, typedHomeDevice, type HomeHost } from "../closet-homes.ts";
 import type { Device } from "../device.ts";
 import { sheetAtSpot } from "../floor-areas.ts";
-import { floorsApart } from "../floor-label.ts";
 import type { Point } from "../geom.ts";
 import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { closetsOf, equipmentOf } from "../links/types.ts";
-import { beyondFtOf, deviceRuns, nearestOnPolyline, planScaleOf, roundCableFeet, roundingOf, routeLengthIn, SLACK_FT, type CableRounding, type DeviceRun, type Pathway } from "../pathways.ts";
+import { beyondFtOf, deviceRuns, planScaleOf, roundCableFeet, roundingOf, routeLengthIn, SLACK_FT, type CableRounding, type DeviceRun } from "../pathways.ts";
 import { pinnedMap } from "../plan-line-up.ts";
 import { sameUnderlaySource } from "../scale.ts";
 import type { Sheet } from "../sheet.ts";
 import type { SetScheduleHost } from "./table.ts";
-import { backboneFeet, closetOfLabel, closetPointOn, drawnRouteFeet, estimatedRouteFeet, estimateFeet, riseFeet, squareAcross } from "./route-estimate.ts";
+import { backboneFeet, closetOfLabel, closetPointOn, drawnRouteFeet, estimatedRouteFeet, riseFeet, squareAcross } from "./route-estimate.ts";
 import { roomRepeatsName, withBuilding } from "../closet-words.ts";
 
 /**
@@ -212,71 +210,6 @@ function rawDrawnRouteFeet(host: SetScheduleHost, device: Device, pathwayId: str
 }
 
 /**
- * Unrounded feet of an estimated route (without slack), matching route-estimate.ts estimatedRouteFeet.
- * Lets runRoute add fractional allowances before estimateFeet's single 5 ft round-up step.
- */
-function rawEstimatedRouteFeet(host: SetScheduleHost, device: Device, landing: Closet | null): number | null {
-  const at = device.placement;
-  if (at.kind !== "placed" || !landing) return null;
-  const onSheet = sheetById(host, at.sheetId);
-  const sheet = onSheet ? sheetAtSpot(onSheet, at) : undefined;
-  const scale = sheet ? planScaleOf(sheet) : null;
-  if (!sheet || !scale) return null;
-  const point = { xIn: at.xIn, yIn: at.yIn };
-  const runs = (sheet.pathways ?? [])
-    .filter((item): item is Pathway => item.kind === "homeRun" && item.points.length > 1)
-    .flatMap((run) => {
-      const end = closetOfLabel(host, run.toLabel, sheet);
-      return end ? [{ run, end, off: nearestOnPolyline(run.points, point).distance }] : [];
-    })
-    .sort((a, b) => a.off - b.off);
-  const along = (pick: (typeof runs)[number] | undefined): number | null => {
-    if (!pick) return null;
-    const leg = backboneFeet(host, pick.end, landing);
-    if (leg === null) return null;
-    const rise = riseFeet(host, sheet, pick.end);
-    const beyond = beyondFtOf(sheet.pathways ?? [], pick.run);
-    const below = rise && !beyond ? legOnClosetFloor(host, sheet, pick.run.points.at(-1)!, pick.end) : 0;
-    return routeLengthIn(pick.run.points, point) / scale / 12 + rise + below + leg + beyond;
-  };
-  const own = along(runs.find((item) => item.end.id === landing.id));
-  if (own !== null) return own;
-  const spot = closetPointOn(host, landing, sheet, true);
-  const rise = spot ? riseFeet(host, sheet, landing) : 0;
-  const below = spot && rise ? legOnClosetFloor(host, sheet, spot, landing) : 0;
-  if (spot) return squareAcross(point, spot, sheet) / scale / 12 + rise + below;
-  const anyRun = along(runs[0]);
-  if (anyRun !== null) return anyRun;
-  const viaCloset = closetsOf(host)
-    .flatMap((closet) => {
-      const found = closetPointOn(host, closet, sheet, true);
-      const leg = found ? backboneFeet(host, closet, landing) : null;
-      return found && leg !== null ? [squareAcross(point, found, sheet) / scale / 12 + riseFeet(host, sheet, closet) + leg] : [];
-    })
-    .sort((a, b) => a - b)[0];
-  if (viaCloset !== undefined) return viaCloset;
-  const mine = sheet.viewport.underlay?.placement;
-  if (!mine || (sheet.building ?? "").trim().toLowerCase() !== (landing.building ?? "").trim().toLowerCase()) return null;
-  const sheets = host.sections.flatMap((section) => section.sheets);
-  const sameFloor = sheet.buildingFloor === landing.buildingFloor;
-  const jobFloors = sheets.map((item) => item.buildingFloor);
-  for (const other of sheets) {
-    const theirs = other.viewport.underlay?.placement;
-    const otherScale = planScaleOf(other);
-    if (other.id === sheet.id || !theirs || !otherScale || other.buildingFloor !== landing.buildingFloor) continue;
-    const pinned = pinnedMap(sheets, other, sheet, pageMap);
-    if (sameFloor && !pinned) continue;
-    const map = pinned ?? (other.buildingFloor === sheet.buildingFloor ? null : stackMap(sheet, other));
-    const found = map ? closetPointOn(host, landing, other) : null;
-    if (!map || !found) continue;
-    const mapped = map(found);
-    if (sameFloor) return squareAcross(point, mapped, sheet) / scale / 12;
-    return squareAcross(point, mapped, sheet) / scale / 12 + floorsApart(sheet.buildingFloor, landing.buildingFloor, jobFloors) * floorToFloorOf(host);
-  }
-  return null;
-}
-
-/**
  * One cable's length and route. A length set on its own run wins (model-
  * linking's record); else the drawn route that serves its Device, measured
  * at the plan's scale with slack and `extraFt` (unrounded job allowances past
@@ -295,8 +228,9 @@ export function runRoute(host: SetScheduleHost, device: Device, run?: LinkRun | 
     let feet = routed.feet;
     if (extraFt && feet !== null) {
       if (routed.estimated) {
-        const raw = rawEstimatedRouteFeet(host, device, landing);
-        feet = raw !== null ? estimateFeet(raw + extraFt) : Math.max(0, feet + (extraFt > 0 ? Math.ceil(extraFt / 5 - 1e-9) * 5 : -Math.floor(-extraFt / 5 + 1e-9) * 5));
+        // Keep the base branch's exact 5 ft step rule for undrawn estimates.
+        const step = extraFt > 0 ? Math.ceil(extraFt / 5 - 1e-9) * 5 : -Math.floor(-extraFt / 5 + 1e-9) * 5;
+        feet = Math.max(0, feet + step);
       } else {
         const raw = drawn ? rawDrawnRouteFeet(host, device, drawn.pathwayId, landing) : null;
         feet = roundCableFeet(raw !== null ? raw + SLACK_FT + extraFt : feet + extraFt, roundingOf(host));
