@@ -2584,3 +2584,17 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
 | The lift rental on an add alternate | EDC's Copper Calculator rents the lift by the job's count of drops that need one (C22:D22: a day to 10, a week to 50). The tester: "the alternate should get the day, or nothing past the base bid's week". An alternate the owner may buy alone needs its own lift; one bought with the base bid shares the base bid's | Each bid by its own count: the base bid's cameras up high set its tier, the alternate's its own (Anchorage: base 10, a day; alternate 2, a day) |
+
+## KAL-612 fixes 159 (held-back camera, rack, labor and words items)
+
+| Rule | Evidence | Plot's pick |
+| --- | --- | --- |
+| The File menu's open row and the Open dialog | CONTEXT.md: "Project: one job"; the same menu says New Project, the Open dialog's list is labelled Projects and its empty note says "No Projects yet". The 2026-10-14 choice of "job" was Claude's, open to overrule (docs/spec/v2/typicals-decisions.md) | "Open another Project…" (desk, phone, Search; Search still finds it by "job") and "Open a Project" |
+
+### Old tests updated with the owner's OK (2026-12-02)
+
+| Test (file:line) | Old value | New value | Evidence |
+| --- | --- | --- | --- |
+| test/ui-audit-29.test.ts:59 | `<span>Open another job…</span>` | `<span>Open another Project…</span>` | CONTEXT.md glossary word Project; menu's New Project |
+| test/ui-audit-29.test.ts:61 | `row("Open another job"` | `row("Open another Project"` | Same |
+| test/ui-audit-34.test.ts:47 | `>Open a job</h2>` | `>Open a Project</h2>` | Same |

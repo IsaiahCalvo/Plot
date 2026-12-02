@@ -132,7 +132,7 @@ export function renderPhoneFileDrawerHtml(input: { document: PlotDocument; openF
         <button type="button" class="phone-row" data-show-pane="history">${icon("history", 20)}<span class="phone-row-text"><b>History</b><span>Every step, to go back or forward</span></span></button>
         <button type="button" class="phone-row" data-show-pane="markups">${icon("annotations", 20)}<span class="phone-row-text"><b>Annotations</b><span>Everything drawn on this Page</span></span></button>
         ${row("New Project", "file", "[data-empty-create]", "Start a new job folder")}
-        ${row("Open another job", "folder", "[data-open-another]", "Any job file in the jobs folder")}
+        ${row("Open another Project", "folder", "[data-open-another]", "Any Project in the jobs folder")}
         ${row("About Plot", "info", "[data-open-about]", "Credits and licenses")}
       </div>
     </aside>`;
