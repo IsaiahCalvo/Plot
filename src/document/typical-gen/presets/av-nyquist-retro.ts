@@ -3,8 +3,7 @@ import { AV_LEGEND, RJ45, backBox, cat6 } from "./av-parts.ts";
 import { CALL_SWITCH } from "./av-ip.ts";
 
 /**
- * Not in the library yet: test/systems-paging.test.ts pins the V roster at V36, and a builder may not change a test's
- * expectation. Once the owner lets the roster grow, add V38 to V40 to AV_TYPICALS (av-index.ts).
+ * In the library since the owner's OK of 2026-12-02 (av-index.ts).
  *
  * Nyquist on an old school's speaker boxes (blind test set 9 job 02, Baxter ES: the engineer keeps the classrooms'
  * existing speaker back boxes and puts an IP speaker and its call switch on them; some call switches stand alone, and
@@ -27,10 +26,11 @@ import { CALL_SWITCH } from "./av-ip.ts";
 const GA10P: PartSpec = {
   id: "IPM", kind: "amplifier", label: "IP Speaker Module", nameLines: ["IP Speaker Module", "(Bogen NQ-GA10P, PoE)"],
   keyText: "Bogen Nyquist, 10 W PoE IP Speaker Module, NQ-GA10P", productId: "Bogen NQ-GA10P",
-  size: { w: 6, h: 2, d: 6 }, mount: { heightIn: -4, ref: "ceiling" }, slot: "ceiling", face: "both",
+  // On the back of the kept box, above the ceiling ("device mountable", slotted flanges).
+  size: { w: 6, h: 2, d: 6 }, mount: { heightIn: -10, ref: "ceiling" }, slot: "ceiling", face: "both",
   poe: { class: 0, watts: 15.4 },
-  // RJ45, the 8 ohm speaker output, then the CAN block as the spec sheet prints it ("5V CH CL G"), then the analog call switch input.
-  terminals: [RJ45, { name: "SPK+", role: "signal" }, { name: "SPK-", role: "signal" }, { name: "5V", role: "source+" }, { name: "CH", role: "signal" }, { name: "CL", role: "signal" }, { name: "G", role: "source-" }, { name: "CALL", role: "signal" }, { name: "CALL G", role: "signal" }],
+  // RJ45, the CAN block as the spec sheet prints it ("5V CH CL G"), the 8 ohm speaker output, then the analog call switch input.
+  terminals: [RJ45, { name: "5V", role: "source+" }, { name: "CH", role: "signal" }, { name: "CL", role: "signal" }, { name: "G", role: "source-" }, { name: "SPK+", role: "signal" }, { name: "SPK-", role: "signal" }, { name: "CALL", role: "signal" }, { name: "CALL G", role: "signal" }],
   within: "SBOX",
 };
 
@@ -42,7 +42,8 @@ const S86: PartSpec = {
   within: "SBOX",
 };
 
-const EXISTING_BOX: PartSpec = { ...backBox("SBOX", "Existing Speaker Back Box", 0, { w: 10, h: 4, d: 10 }), mount: { heightIn: -2, ref: "ceiling" }, slot: "ceiling", existing: true };
+// Drawn as the speaker's back can in the ceiling section, as the room's old speaker hung in it.
+const EXISTING_BOX: PartSpec = { ...backBox("SBOX", "Existing Back Box", 0, { w: 10, h: 4, d: 10 }), art: "backCan", mount: { heightIn: -2, ref: "ceiling" }, slot: "ceiling", existing: true };
 const CBOX = backBox("CBOX", "Single Gang Box", 44, { w: 2, h: 3, d: 2.5 });
 
 const CAN_LEG = {
@@ -66,7 +67,7 @@ export const IP_RETROFIT_V38: TypicalSpec = {
   parts: [S86, GA10P, EXISTING_BOX, CALL_SWITCH, CBOX],
   cables: [
     cat6("A1", "To PoE Switch (By Others)", "SPK-xx-yy", "IPM"),
-    { id: "SPKR", code: "", tickText: "Speaker Leads", inBox: true, conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] },
+    { id: "SPKR", code: "", inBox: true, conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] },
     CAN_LEG,
   ],
   avLines: [
@@ -78,7 +79,7 @@ export const IP_RETROFIT_V38: TypicalSpec = {
   notes: {
     heading: "Notes:",
     paragraphs: [
-      "1. Reuse the existing speaker back box. Take out the old speaker and transformer; mount the module on its flanges in the box and the new 8 in speaker and grille on the box.",
+      "1. Reuse the existing speaker back box. Take out the old speaker and transformer; mount the module on its flanges on the back of the box and the new 8 in speaker and grille on the box.",
       "2. Speaker on the module's 8 Ω output: no 70 V line, no tap. Set the speaker's zone in the Nyquist server.",
       "3. Call switch cable U2 from the module's CAN block to the switch: CH to CH and CL to CL on one twisted pair; 5V and G to 5V and GND on another. Termination switch ON at the last call switch.",
       "4. Call switch shall be mounted {CS} AFF to center of device, beside the classroom door, unless otherwise noted.",
@@ -130,7 +131,7 @@ export const VANDAL_CALL_SWITCH_V40: TypicalSpec = {
   notes: {
     heading: "Notes:",
     paragraphs: [
-      "1. 18/2 (U3) from the switch to the analog call switch input of the room's IP speaker module (Bogen NQ-GA10P). Dry contact: no power on the line.",
+      "1. 18/2 (U3) from the switch to the analog call switch input of the room's IP speaker module, NQ-GA10P. Dry contact: no power on the line.",
       "2. 11-gauge stainless steel plate with tamper-proof screws. Use it where a decora call switch would be broken: gym, locker room, corridor.",
       "3. Call switch shall be mounted {CS} AFF to center of device, unless otherwise noted.",
     ],

@@ -125,7 +125,8 @@ describe("items 5 and 7: block find and demo list (job 01 bug 5, job 02 bug 2)",
   it("shows a speaker Typical's model and places it on the SPK Block", async () => {
     const found = await cli.ok("block", "find", JOB, "CSD2X2");
     expect(found.library[0]).toMatchObject({ code: "V20", model: "Bogen CSD2X2VRU", figure: "speaker", category: "Paging", prefix: "SPK" });
-    expect(found.hint).toContain("device add --block SPK --typical V20");
+    // The plain CSD2X2 is V37 now: Fox Lane MS E5.01 schedules the CSD2X2, not the CSD2X2VRU (blind test set 9 job 01, owner OK 2026-12-02).
+    expect(found.hint).toContain("device add --block SPK --typical V37");
     await cli.ok("device", "add", JOB, "--block", "SPK", "--typical", "V20", "--sheet", "B01", "--at", "4,4");
     const placed = ((await cli.ok("device", "list", JOB, "--block", "SPK")) as { device: string; typical: string }[])[0]!;
     expect(placed).toMatchObject({ device: "SPK-1-01", typical: "V20" });

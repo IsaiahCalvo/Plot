@@ -110,6 +110,13 @@ export function ceilingView(view: AvView, ctx: AvContext, parts: PartSpec[], key
       keyed.push({ id: wires.id, x: X(3), y: slabBottom + (canTop - slabBottom) * 0.35, dx: pt(7), dy: -pt(3) });
     }
   }
+  // A speaker module that sits on the back of the can (V38's Bogen NQ-GA10P on a kept back box): drawn on the can's top, keyed.
+  const module = can ? find((p) => p.kind === "amplifier" && p.within === can.id) : undefined;
+  if (module) {
+    const mh = module.size.h * S;
+    out.push(rect(X(-module.size.w / 2), canTop - mh, module.size.w * S, mh, "module", WEIGHT.box));
+    keyed.push({ id: module.id, x: X(module.size.w / 2), y: canTop - mh / 2, dx: pt(8), dy: 0 });
+  }
   const spk = find((p) => p.kind === "speaker");
   if (spk) {
     const gw = spk.size.w;

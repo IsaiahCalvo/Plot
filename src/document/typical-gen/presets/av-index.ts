@@ -9,7 +9,8 @@ import { NQ_HEAD_V17 } from "./av-nyquist-head.ts";
 import { NQ_AMP_V18 } from "./av-nyquist-amp.ts";
 import { PHONE_HEAD_V35, VAR_STROBE_V36 } from "./av-phone-head.ts";
 import { BIDIRECTIONAL_HORN_V19, CABINET_A2T_V26, CABINET_A6T_V25, FOREGROUND_S5T_V27, HIDDEN_SPEAKER_V24, HORN_BZ11_V31, IN_WALL_V23, IP_SPEAKER_V21 } from "./av-library-2.ts";
-import { DROP_IN_V20, METAL_BOX_V22 } from "./av-speakers-2.ts";
+import { DROP_IN_V20, DROP_IN_V37, METAL_BOX_V22 } from "./av-speakers-2.ts";
+import { CALL_SWITCH_V39, IP_RETROFIT_V38, VANDAL_CALL_SWITCH_V40 } from "./av-nyquist-retro.ts";
 import { HUNG_SPEAKER_V28, MIC_PLATE_V29, SOUND_RACK_V30 } from "./av-gym.ts";
 import { FIELD_SOUND_RACK_V32 } from "./av-field.ts";
 
@@ -81,6 +82,12 @@ export const AV_TYPICALS: readonly TypicalSpec[] = [
   // Specialty Steel (hub job 09 gaps 8, 9): the 8301 and TPU600-G2 telephone head end, and the VAR1 strobe on its loop.
   PHONE_HEAD_V35,
   VAR_STROBE_V36,
+  // Blind test set 9 (owner OK 2026-12-02): Fox Lane MS E5.01 schedules the plain CSD2X2 (V37); Baxter ES E402 notes 3
+  // and 9 put an IP module on each kept speaker box (V38), call switches on their own (V39) and vandal-resistant ones (V40).
+  DROP_IN_V37,
+  IP_RETROFIT_V38,
+  CALL_SWITCH_V39,
+  VANDAL_CALL_SWITCH_V40,
 ].map(withLandings);
 
 const byCode = (code: string) => AV_TYPICALS.find((t) => t.code === code)!;
