@@ -261,7 +261,10 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
       continue;
     }
     // A desk station drawn with a Typical of his own still runs the app: one license, unless the Typical keys LIC-TX itself.
-    if (blockOf(host, device)?.figure === "deskStation" && !typical.parts.some((part) => /^LIC-TX-/i.test(part.partNumber.trim()))) add(at(LIC.desk), device, typicalCode(typical), "Intercom");
+    // Not another maker's master station on its own Typical (K3 Aiphone IX-MV7-HB-L, K4 Grandstream GSC3570): it runs
+    // no Verkada app, so it takes no Verkada license (KAL-612 fixes 129).
+    const otherMaster = typical.kind === "intercom" && typical.parts.some((part) => !part.byOthers && /^(Aiphone|Grandstream|2N)$/i.test(part.maker.trim()));
+    if (blockOf(host, device)?.figure === "deskStation" && !otherMaster && !typical.parts.some((part) => /^LIC-TX-/i.test(part.partNumber.trim()))) add(at(LIC.desk), device, typicalCode(typical), "Intercom");
     const code = typicalCode(typical);
     const system = typicalSystem(typical);
     const verkada = typical.parts.filter((part) => isVerkada(part.maker) && !part.byOthers && partQty(part) > 0);
