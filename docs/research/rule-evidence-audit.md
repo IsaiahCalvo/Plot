@@ -2536,3 +2536,19 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | --- | --- | --- |
 | A removed camera's tag | RSA's demolition plans (job 04 SN-E101, FM-E201, PU-E101) draw the cameras to remove dashed with no tag, keyed by a sheet note. EDC's River Edge set prints a removed Device's tag alone in its ring (test/bughunt-25.test.ts pins it). Bellmawr's Removed box lists only the old set's tags | A Device marked Remove goes back to its old tag (`--oldTag`) when it has one; one with no old tag keeps its tag, as River Edge. Printing no tag waits for the owner, since it breaks bughunt-25 |
 | A plan note for the alternate | RSA writes the alternate as a General Note on its own plan sheet; Plot's plans mix base and alternate Devices and Plot writes no plan notes of its own | No plan mark; the Bid column and the BOM say it. A designer can add the note as a Keynote |
+
+## KAL-612 fixes 150 (blind test set 9 round 2: catalog and labor)
+
+| Rule | Evidence | Plot's pick |
+| --- | --- | --- |
+| `block find` by maker or model | Fox Lane MS (set 9 job 01) round 2 bug 4: `block find Axis` listed five Typicals (N2, N50 to N53) and cut N46 and N47; the designer found no M4216-LV Typical | A word that starts a part's maker or part number (or a maker the heading names, "on a Bosch Point") lists every library Typical by it; loose words stop at five. With Blocks found, the reply lists the library's other Typicals by that maker. The Typicals pane's Search reads makers and part numbers |
+| Axis P3737-PLE | Fox Lane MS task-full: one P3737-PLE on the ceiling of the elevator vestibule | Already R50 (fixes 130, Fox Lane HS E9.02), surface ceiling, four heads. No second Typical (N48 stays free); the gap was the search |
+| Lockset door with a key switch (A60) | Baxter ES (set 9 job 02) E501 device schedule: "Electrified lockset", connection point "Door power supply"; "Key switch", connection point "Local electrified lockset", "Connect to system such that lockdown activation will override local lock state", 48 in AFF near the door; perimeter "X2" lockset pairs with a key switch per set of doors. Sets 1 to 8 name no key switch door | A1's lockset door with a maintained key switch on its own E1 to a supervised panel input, as A59 |
+| The key switch's model | Securitron KP1 catalog (read 2026-12-02): KP1 momentary, KP1A alternate action ("maintained or latching"), SPDT 7 A, 12/24 VDC bi-color LED, stainless plate. Plot's I39 buys the KP1 | Securitron KP1A, LED left off |
+
+### Owner's calls (fixes 150)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Key switch with a tubular key or the owner's cylinder | Baxter names no model. A59's row asks for a mortise cylinder keyed to the owner's system; the KP1A takes Securitron's tubular key | A60 buys the KP1A; a job that wants the owner's cylinder types another model on the row |
+| Video labor of 20 h for one camera on the owner's recorder (Baxter round 2, not changed) | 2 h mount, 2 h run, 8 h `ipro.cabling.min` (i-PRO 3.4 Labor Calculator C24 = IF(G22 < E24, E24, G22), E24 = $1,400 under 5 cameras: the calculator's own small-job floor) and 8 h `ipro.vms.add` (one 8 h for each 32 cameras, though fixes 134 wrote it as "a quarter hour a camera"). A quarter hour a camera gives 0.25 h for one camera; merged tests pin 8 h for 3 cameras (kal612-fixes-134-labor "adds the cameras to the existing VMS", kal612-fixes-144-labor item 6) and the full $1,400 for one i-PRO camera (kal612-fixes-38 item 4) | Unchanged until the owner says: `ipro.vms.add` at 0.25 h a camera would make Baxter 12.45 h |

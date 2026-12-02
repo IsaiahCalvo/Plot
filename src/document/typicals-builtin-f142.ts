@@ -2,6 +2,7 @@ import { cableTypeIdFor } from "./cable-types.ts";
 import type { CableSpec } from "./device-links.ts";
 import { DESK_RELEASE_A57, DOOR_QEL_KEY_SWITCH, LOCKDOWN_A58 } from "./typical-gen/presets/access-buttons-f142.ts";
 import { DOOR_2N_GATE } from "./typical-gen/presets/door-2n-gate.ts";
+import { DOOR_LOCKSET_KEY_SWITCH } from "./typical-gen/presets/door-key-switch-f150.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
 import type { Typical, TypicalPart } from "./typicals.ts";
 
@@ -72,6 +73,16 @@ export const BUILTIN_A59 = door("A", 59, "Card Reader Door, Exit Device with Ele
   others("Junction Box"),
 ], DOOR_QEL_KEY_SWITCH, cables("L", "E1"), "CR-D-xx-yy");
 
+/** A60: A1's lockset door with a Securitron KP1A key switch inside on a panel input (Baxter E501; KAL-612 fixes 150). */
+export const BUILTIN_A60 = door("A", 60, "Card Reader Door, Electrified Lockset (Mortise or Cylindrical) with REX Switch, Key Switch Inside", [
+  row("Door Contact", "GRI", "4460A"),
+  row("Card Reader, OSDP"),
+  row("Electrified Lockset, Mortise or Cylindrical, with REX Switch, fail secure, 24 VDC", "", "", { byOthers: true }),
+  others("Electrified Power Transfer Hinge"),
+  row("Tubular Key Switch, Alternate Action (Maintained), SPDT, Bi-Color LED, Stainless Plate", "Securitron", "KP1A"),
+  others("Junction Box"),
+], DOOR_LOCKSET_KEY_SWITCH, cables("L", "E1"), "CR-D-xx-yy");
+
 /** D5: a 2N IP Verso with reader and keypad modules on a pedestal, the gate's own controller (Fox Lane E9.02). */
 export const BUILTIN_D5 = door("D", 5, "2N Vehicle Gate, IP Verso with Card Reader and Keypad on a Pedestal, Barrier Arm Operator", [
   row("IP Video Intercom Main Unit with Camera, Nickel (9155101CB in black)", "2N", "9155101C"),
@@ -82,4 +93,4 @@ export const BUILTIN_D5 = door("D", 5, "2N Vehicle Gate, IP Verso with Card Read
   others("Barrier Arm Operator"),
 ], DOOR_2N_GATE, cables("A7", "E2"), "IC-xx-yy");
 
-export const BUILTIN_F142: readonly Typical[] = [BUILTIN_A57, BUILTIN_A58, BUILTIN_A59, BUILTIN_D5];
+export const BUILTIN_F142: readonly Typical[] = [BUILTIN_A57, BUILTIN_A58, BUILTIN_A59, BUILTIN_A60, BUILTIN_D5];

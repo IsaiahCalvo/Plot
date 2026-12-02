@@ -54,9 +54,19 @@ function listHtml(document: PlotDocument): string {
   }).join("");
 }
 
-/** What a library row answers to in Search: its code, its name and its kind, lower case. */
-function libraryHay(typical: Typical): string {
-  return `${typicalCode(typical)} ${typical.subtitle} ${typical.title} ${TYPICAL_KIND_INFO[typical.kind].label}`.toLowerCase();
+/**
+ * What a library row answers to in Search: its code, its name, its kind, and each part's maker and part number, lower
+ * case. Most of Bogen's speakers and Bosch's doors never say the maker in their names, so a search by maker missed them
+ * (blind test set 9 job 01, round 2: a designer found no Axis M4216-LV Typical).
+ */
+export function libraryHay(typical: Typical): string {
+  const parts = typical.parts.map((row) => `${row.maker} ${row.partNumber}`.trim()).filter(Boolean);
+  return [typicalCode(typical), typical.subtitle, typical.title, TYPICAL_KIND_INFO[typical.kind].label, ...new Set(parts)].join(" ").toLowerCase();
+}
+
+/** The typed words, split where a model number breaks ("p3267-lve" is p3267 and lve), as the haystack splits. */
+export function libraryWords(query: string): string[] {
+  return queryWords(query).flatMap((word) => word.split(/[,()./-]+/)).filter(Boolean);
 }
 
 /** The words under the library's Search field when nothing matches. */
@@ -67,7 +77,7 @@ export function libraryNoneWords(query: string): string {
 function libraryHtml(document: PlotDocument, edit: boolean): string {
   const library = currentLibrary();
   const inJob = new Set(document.typicals.map(libraryIdOf));
-  const words = queryWords(typicalsPaneState.libraryQuery);
+  const words = libraryWords(typicalsPaneState.libraryQuery);
   let shown = 0;
   const rows = [...library.typicals].sort(compareTypicals).map((typical) => {
     const have = inJob.has(libraryIdOf(typical));
@@ -97,7 +107,7 @@ function libraryHtml(document: PlotDocument, edit: boolean): string {
 /** Live filter as you type: no repaint, so the caret stays in the field. */
 export function filterLibraryRows(pane: ParentNode, query: string): void {
   typicalsPaneState.libraryQuery = query;
-  const words = queryWords(query);
+  const words = libraryWords(query);
   let shown = 0;
   pane.querySelectorAll<HTMLElement>("[data-ty-lib-hay]").forEach((row) => {
     const hit = hayMatches(row.dataset.tyLibHay ?? "", words);

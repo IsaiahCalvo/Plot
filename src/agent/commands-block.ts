@@ -29,7 +29,7 @@ import type { Step } from "./session.ts";
  */
 
 /** Library Typicals whose title or key words hold every one of the words: a model number finds its Typical. */
-export function libraryMatches(typicals: readonly Typical[], words: readonly string[], alarm: "bosch" | "dsc" | null = null): { code: string; title: string; model: string; figure: string; category: string; prefix: string }[] {
+export function libraryMatches(typicals: readonly Typical[], words: readonly string[], alarm: "bosch" | "dsc" | null = null, makers: ReadonlySet<string> = makerWords(typicals)): { code: string; title: string; model: string; figure: string; category: string; prefix: string }[] {
   if (words.length === 0) return [];
   // Several words read as a phrase: a Typical whose heading holds them in order comes first ("door release" finds A57's
   // desk button before the doors whose key rows say "release"; KAL-612 fixes 142).
@@ -43,12 +43,19 @@ export function libraryMatches(typicals: readonly Typical[], words: readonly str
     return t.kind === "alarm" && family === alarm ? 0 : t.kind === "alarm" ? 1 : 2;
   };
   const ranked = [...typicals].sort((a, b) => alarmRank(a) - alarmRank(b) || (phrase ? Number(!headingHas(a, phrase)) - Number(!headingHas(b, phrase)) : 0));
-  return ranked.flatMap((t) => {
+  const textOf = (t: Typical): string => {
     // An alarm Typical is found by what it is too: I36 is the Bosch monitor point, though its heading says "Relay"
     // (blind test set 9 job 03: `block find "monitor point"` listed only E1 and E2).
     const role = t.kind === "alarm" ? libraryAlarmRole(typicalCode(t)) : undefined;
-    const text = [t.title, t.subtitle ?? "", role ? INTRUSION_ROLE_WORDS[role] : "", ...t.parts.map((row) => `${row.maker} ${row.partNumber} ${row.description}`)].join(" ").toLowerCase();
-    if (!words.every((w) => text.includes(w))) return [];
+    return [t.title, t.subtitle ?? "", role ? INTRUSION_ROLE_WORDS[role] : "", ...t.parts.map((row) => `${row.maker} ${row.partNumber} ${row.description}`)].join(" ").toLowerCase();
+  };
+  const hits = ranked.filter((t) => words.every((w) => textOf(t).includes(w)));
+  // A maker or a model ("Axis", "P3737") lists every Typical that buys it: five cut Axis's N46 and N47 from
+  // `block find Axis` (blind test set 9 job 01, round 2 bug 4). Loose words still stop at five.
+  const named = hits.filter((t) => namesMakerOrModel(t, words, makers));
+  const shown = named.length ? [...named, ...hits.filter((t) => !named.includes(t)).slice(0, Math.max(0, 5 - named.length))] : hits.slice(0, 5);
+  return shown.map((t) => {
+    const role = t.kind === "alarm" ? libraryAlarmRole(typicalCode(t)) : undefined;
     const camera = t.kind === "camera";
     const first = t.parts.find((row) => row.partNumber.trim());
     const model = camera && first ? `${first.maker} ${first.partNumber}`.trim() : "";
@@ -57,11 +64,11 @@ export function libraryMatches(typicals: readonly Typical[], words: readonly str
     // A tamper switch (E5) is no reader: it stands as a contact (KAL-612 fixes 128).
     // A desk release or lockdown button (A57, A58) stands as a button.
     const button = isButtonPoint({ wiring: t.wiring ?? undefined } as never);
-    if (t.kind === "door") return [{ code: typicalCode(t), title: t.subtitle || t.title, model, figure: isTamperTypical(t) ? "contact" : button ? "button" : "cardReader", category: button ? "Buttons" : "Doors", prefix: /^[A-Z]+(?=-)/.exec(t.cableLabelRule.trim())?.[0] ?? "CR" }];
+    if (t.kind === "door") return { code: typicalCode(t), title: t.subtitle || t.title, model, figure: isTamperTypical(t) ? "contact" : button ? "button" : "cardReader", category: button ? "Buttons" : "Doors", prefix: /^[A-Z]+(?=-)/.exec(t.cableLabelRule.trim())?.[0] ?? "CR" };
     // An alarm Typical's Block is an Intrusion Block on the alarm figure of what it is, tagged by its cable rule (GB-xx-yy).
-    if (role) return [{ code: typicalCode(t), title: t.subtitle || t.title, model, figure: ALARM_FIGURE[role], category: "Intrusion", prefix: /^[A-Z]+(?=-)/.exec(t.cableLabelRule.trim())?.[0] ?? "EQ" }];
-    return [{ code: typicalCode(t), title: t.subtitle || t.title, model, figure: camera ? "camera" : "equipment", category: camera ? "Cameras" : "Other", prefix: camera ? "C" : "EQ" }];
-  }).slice(0, 5);
+    if (role) return { code: typicalCode(t), title: t.subtitle || t.title, model, figure: ALARM_FIGURE[role], category: "Intrusion", prefix: /^[A-Z]+(?=-)/.exec(t.cableLabelRule.trim())?.[0] ?? "EQ" };
+    return { code: typicalCode(t), title: t.subtitle || t.title, model, figure: camera ? "camera" : "equipment", category: camera ? "Cameras" : "Other", prefix: camera ? "C" : "EQ" };
+  });
 }
 
 /** The plan figure a Block for each alarm role draws. */
@@ -76,6 +83,31 @@ export function jobAlarmFamily(doc: PlotDocument): "bosch" | "dsc" | null {
   if (codes.includes("I26")) return "bosch";
   return codes.includes("I18") ? "dsc" : null;
 }
+
+const tokensOf = (text: string): string[] => text.toLowerCase().split(/[\s,/()]+/).filter(Boolean);
+
+/** Every word in the makers' names the Typicals' parts give ("axis", "i-pro", "von", "duprin"). */
+export function makerWords(typicals: readonly Typical[]): Set<string> {
+  return new Set(typicals.flatMap((t) => t.parts.flatMap((row) => tokensOf(row.maker))));
+}
+
+/**
+ * Each word is a maker's name or starts a part number the Typical buys ("axis", "i-pro", "p3267" for P3267-LVE), or is
+ * a maker its heading names: I30 is a contact "on a Bosch Point" and V17 the "Nyquist Paging Head End".
+ */
+export function namesMakerOrModel(t: Typical, words: readonly string[], makers: ReadonlySet<string>): boolean {
+  if (words.length === 0) return false;
+  // A maker is a whole word ("lock" is not Locknetics); a part number may be its start ("p3267" for P3267-LVE).
+  const own = new Set(t.parts.flatMap((row) => tokensOf(row.maker)));
+  const numbers = t.parts.flatMap((row) => tokensOf(row.partNumber));
+  const heading = tokensOf(`${t.title} ${t.subtitle ?? ""}`);
+  return words.every((w) => own.has(w) || numbers.some((token) => token.startsWith(w)) || (makers.has(w) && heading.includes(w)));
+}
+
+/** A long list of codes names the first 12 and counts the rest, which the reply's library lists. */
+const codeList = (list: readonly { code: string }[]): string => (list.length > 12 ? `${list.slice(0, 12).map((one) => one.code).join(", ")} and ${list.length - 12} more, listed under library` : list.map((one) => one.code).join(", "));
+/** A Block name for a library Typical: its camera's model, else its heading up to the first comma ("Card Reader Door"). */
+const blockName = (one: { model: string; title: string }): string => one.model || one.title.replace(/^.*?–\s*/, "").split(",")[0]!.trim();
 
 const headingHas = (t: Typical, phrase: string): boolean => `${t.title} ${t.subtitle ?? ""}`.toLowerCase().includes(phrase);
 
@@ -133,7 +165,11 @@ export const BLOCK_COMMANDS: Command[] = [
         // (A58; blind test set 9 job 02, a lockdown button wired to the access control panel).
         const lensOnly = found.length > 0 && doc.stencil.blocks.filter((b) => hits.has(b.id)).every((b) => /^lens/.test(b.categoryId ?? ""));
         const lockdownHint = lensOnly && words.some((w) => /^lock-?downs?$/.test(w)) ? `${found.length === 1 ? "This is a LENS Block" : "These are LENS Blocks"}, for a LENS lockdown system. For a lockdown button on an access control panel input, place a PB with --typical A58, or give the PB a Description that says lockdown.` : undefined;
-        if (found.length) return { found, ...(olderModels.length ? { olderModels } : {}), ...(poleHint ? { hint: poleHint } : otherHint ? { hint: otherHint } : lockdownHint ? { hint: lockdownHint } : {}) };
+        // A maker or model the job has some Blocks for still names the library's other Typicals by it: the job's Axis
+        // P3267-LVE Block hid the M4216-LV's N46 from `block find Axis` (blind test set 9 job 01, round 2).
+        const more = found.length && !poleHint && !otherHint && !lockdownHint ? moreByMakerOrModel(ctx.root, doc, [...hits], words) : [];
+        const moreHint = more.length ? `The library also has ${codeList(more)} for these words. Make a Block for one, as plot block add <job> --name "${blockName(more[0]!)}" --figure ${more[0]!.figure} --category ${more[0]!.category} --prefix ${more[0]!.prefix} --typical ${more[0]!.code} does for ${more[0]!.code}.` : undefined;
+        if (found.length) return { found, ...(more.length ? { library: more } : {}), ...(olderModels.length ? { olderModels } : {}), ...(poleHint ? { hint: poleHint } : otherHint ? { hint: otherHint } : lockdownHint ? { hint: lockdownHint } : moreHint ? { hint: moreHint } : {}) };
         if (poleHint) return { found, hint: poleHint };
         // A volume control is no Block a new job ships (a test pins the default list): device add makes it (volume-control-block.ts).
         if (asksForVolumeControl(words)) return { found, hint: `No volume control Block yet. device add --block VC makes it on Typical V9 (Bogen's speaker line attenuator) in the same step, or make it first with ${VOLUME_CONTROL_ADD}. Give each one the Zone of the speakers it sets.` };
@@ -150,6 +186,8 @@ export const BLOCK_COMMANDS: Command[] = [
           // The job has that camera's Block already (the Axis P3245-LV, for N51 on a pendant): place it with the Typical.
           const own = pick.model ? doc.stencil.blocks.find((b) => b.name.trim().toLowerCase() === pick.model.toLowerCase()) : undefined;
           if (own) return { found, library, hint: `The ${own.name} Block takes ${library.filter((one) => one.model === pick.model).map((one) => one.code).join(", ")} too. Place it with device add --block "${own.name}" --typical ${pick.code}.` };
+          // A maker's whole line (16 Axis Typicals) has no one Block to make: say to pick one.
+          if (!same.length && library.length > 5) return { found, library, hint: `No Block matches, but the library has ${library.length} Typicals that do: ${codeList(library)}. Pick one and make its Block, as plot block add <job> --name "${blockName(pick)}" --figure ${pick.figure} --category ${pick.category} --prefix ${pick.prefix} --typical ${pick.code} does for ${pick.code}, then place it with device add --block "${blockName(pick)}".` };
           return { found, library, hint: `No Block matches, but the EDC library has ${library.map((one) => one.code).join(", ")}. Make its Block with plot block add <job> --name "${name}" --figure ${pick.figure} --category ${pick.category} --prefix ${pick.prefix} --typical ${pick.code}, then place it with device add --block "${name}".` };
         }
         // The GC's hand-hole is no Block a new job ships (a test pins the default list), but Plot draws it: name the one command.
@@ -244,6 +282,25 @@ function blockTypicalActions(doc: PlotDocument, deviceIds: readonly string[], bl
     }
   }
   return follow.length ? [{ type: "setDeviceTypical", deviceIds: follow, value: "default" } as PlotAction] : [];
+}
+
+/**
+ * Library Typicals that buy the maker or model the words name, past the ones the found Blocks already take (by the
+ * job's copy's library code, or the library id a Block's default still names).
+ */
+function moreByMakerOrModel(root: string, doc: PlotDocument, blockIds: readonly string[], words: readonly string[]): ReturnType<typeof libraryMatches> {
+  const library = shownLibrary(root).typicals;
+  const makers = makerWords(library);
+  const named = library.filter((t) => namesMakerOrModel(t, words, makers));
+  if (!named.length) return [];
+  const taken = new Set<string>();
+  for (const block of doc.stencil.blocks.filter((b) => blockIds.includes(b.id))) {
+    const own = doc.typicals.find((t) => t.id === block.defaultTypicalId);
+    if (own) taken.add(libraryCodeOf(own));
+    const source = library.find((t) => t.id === block.defaultTypicalId);
+    if (source) taken.add(typicalCode(source));
+  }
+  return libraryMatches(named, words, null, makers).filter((one) => !taken.has(one.code));
 }
 
 /**
