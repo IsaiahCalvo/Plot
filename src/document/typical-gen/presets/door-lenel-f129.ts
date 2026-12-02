@@ -3,6 +3,7 @@ import { DOOR_A1_OSDP, junctionBox, withWiegandReader } from "./door-a1.ts";
 import { AIPHONE_IX_DV } from "./door-aiphone.ts";
 import { exitDevice, powerTransfer } from "./hardware-locks.ts";
 import { ROOM, landed } from "./lens-kit.ts";
+import { backBox } from "./av-parts.ts";
 
 /**
  * Door and keypad Typicals for dry-relay panels (Mercury, Lenel) from blind test set 8 (KAL-612 fixes 129).
@@ -133,7 +134,7 @@ export const READER_ONLY_WIEGAND: TypicalSpec = {
  */
 export const LENEL_LNL_CK: PartSpec = {
   id: "KP", kind: "other", label: "Command Keypad", nameLines: ["Command Keypad", "(Lenel LNL-CK)"],
-  keyText: "Lenel, Command Keypad, LCD, RS-485, LNL-CK, on 3-Gang Box", productId: "Lenel LNL-CK", drawMa: 175,
+  keyText: "Lenel, Command Keypad, LCD, RS-485, LNL-CK", productId: "Lenel LNL-CK", drawMa: 175,
   size: { w: 6.75, h: 5, d: 1 }, mount: { heightIn: 45.5, ref: "floor" }, slot: "wall", face: "both", operable: true, dimension: true,
   terminals: [
     { name: "12 VDC IN", pin: "1", lead: "Red", role: "power+" },
@@ -152,7 +153,9 @@ export const KEYPAD_LENEL_I25: TypicalSpec = landed({
   labelLegend: ["Cable Label:", "xx-Floor Number", "yy-Device Number"],
   context: { kind: "av", ...ROOM, views: [{ mount: "wall", caption: "Command Keypad - Wall Elevation", widthIn: 36 }], cableCallout: ["22/1P + 18/2 Cable (L1)", "thru 3/4\" conduit"] },
   deviceOrder: ["KP"],
-  parts: [LENEL_LNL_CK],
+  // The 3-gang box behind it (LNL-CK data sheet: surface or 3-gang box), the electrician's: its own part, so the keypad's
+  // key words and BOM part number stay "LNL-CK" (blind test set 8 job 04 bug 1: the part number read "on 3-Gang Box").
+  parts: [LENEL_LNL_CK, backBox("BOX", "3-Gang Box", 45.5, { w: 5.69, h: 3.75, d: 2.5 })],
   cables: [{
     id: "L1", code: "L1", label: "KP-xx-yy", home: "To Access Control Panel", homeRoles: { Red: "source+", Black: "source-" },
     homeTerminals: { White: "TR+", Green: "TR-", Red: "+12 VDC", Black: "GND" },

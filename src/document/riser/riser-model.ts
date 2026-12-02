@@ -8,6 +8,8 @@ import { isExisting, isOffJob, isWork, statusOf, type DeviceStatus } from "../de
 import { handRiserGear } from "../hand-gear-feed.ts";
 import { readerDoorOf } from "../door-parts.ts";
 import { expanderInCloset, intrusionPoints } from "../systems/intrusion-points.ts";
+import { gearKeyParts } from "../wall-fields/gear-overrides.ts";
+import { closetGear } from "../wall-fields/gear.ts";
 import { homeBound, homeRunItems } from "../door-ends.ts";
 import { deviceTypical } from "../links/resolve.ts";
 import type { CableType } from "../cable-types.ts";
@@ -506,7 +508,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
       building: bucket.building,
       floor: bucket.floor,
       system: bucket.system,
-      side: bucket.system === "access" && !onSwitch ? "right" : "left",
+      side: (bucket.system === "access" && !onSwitch) || (bucket.system === "intrusion" && bucket.devices.every((device) => onAccessPanel(host, device))) ? "right" : "left",
       closetId: bucket.closetId,
       deviceIds: bucket.devices.map((device) => device.id),
       label: `${head} ${tags}`,
@@ -593,7 +595,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     // His layouts tied to this closet: their panels join the head-end column, their racks and boxes the stack.
     const hand = handRiserGear(host as Parameters<typeof handRiserGear>[0], closet.id);
     const shown = heads.filter((head) => !drawn.has(head.id));
-    const handHeads = hand.panels.filter((panel) => !shown.some((head) => head.name.toLowerCase() === panel.name.toLowerCase())).map((panel): HeadEnd => ({ id: panel.id, name: panel.name, codes: "" }));
+    const handHeads = [...hand.panels, ...typedGearHeads(host, closet.id)].filter((panel) => !shown.some((head) => head.name.toLowerCase() === panel.name.toLowerCase())).map((panel): HeadEnd => ({ id: panel.id, name: panel.name, codes: "" }));
     const patchedRight = mine.filter((group) => group.side === "right").reduce<CableItem[]>((all, group) => addCables(all, group.deviceIds.flatMap((id) => switchBound(host, id))), []);
     const codeAt = (id: string) => findCableType(host.cableTypes, id)?.code ?? "";
     const fed = addCables(direct.length ? left.filter((item) => patched(codeAt(item.cableTypeId))) : [...left], patchedRight);
@@ -857,6 +859,38 @@ function withExistingZones(direct: DirectRun[], mine: readonly { readonly key: s
   const more = amps.filter((head) => !(run.heads ?? []).includes(head.id));
   const merged: DirectRun = { ...run, code: `${run.code}, ${words}`, lines: [...run.lines, ...more.map((head) => head.name)], heads: [...(run.heads ?? []), ...more.map((head) => head.id)] };
   return direct.map((one, index) => (index === at ? merged : one));
+}
+
+/**
+ * The recorders, modems and phone boards he put in a closet himself (`gear add`, or a model typed with `gear set`): the
+ * riser's head-end column names them, as the DEP waterfowl set's SC1-101 draws its NVR, modem and telephone backboard
+ * in the security closet (blind test set 8 job 04 rank 9: C01 showed none of them). Plot's own picks he left alone stay
+ * off, as before.
+ */
+function typedGearHeads(host: RiserHost, closetId: string): { id: string; name: string }[] {
+  const overrides = (host as { readonly overrides?: Readonly<Record<string, unknown>> }).overrides ?? {};
+  const touched = Object.keys(overrides).map(gearKeyParts).some((parts) => parts?.closetKey === closetId && (parts.prop === "box" || parts.prop === "model"));
+  if (!touched) return [];
+  const wallHost = host as unknown as WallFieldHost;
+  const closets = wallClosetsOf(wallHost);
+  const closet = closets.find((one) => one.key === closetId);
+  if (!closet) return [];
+  const gear = closetGear(wallHost, closet, closets.length, closets);
+  const items = [...gear.wall, ...(gear.rack?.items ?? [])];
+  return items.filter((item) => (item.kind === "nvr" || item.kind === "gateway") && item.tag && (item.added || item.hand?.includes("model"))).map((item) => ({ id: `gear:${closetId}:${item.key}`, name: item.tag }));
+}
+
+/**
+ * An alarm keypad on the access panel's RS-485 (I25, a Lenel LNL-CK: "Terminate the RS-485 cable from the Lenel command
+ * keypad to the main control board", Waterfowl SC1-100 note 19): its run lands on the ACP with the readers, never the
+ * patch panel (blind test set 8 job 04 bug 2: C01 drew its L1 into PP with the cameras' A7). Its Typical's cable goes
+ * "To Access Control Panel", or its Panel field names an ACP.
+ */
+function onAccessPanel(host: RiserHost, device: Device): boolean {
+  const typical = deviceTypical(host as never, device);
+  if (typical?.wiring?.cables.some((cable) => /access control panel/i.test(cable.home ?? ""))) return true;
+  const panel = deviceField(device, "panel").trim().toLowerCase();
+  return !!panel && (host.devices as readonly Device[]).some((one) => one.name.toLowerCase() === panel && findBlock(host.stencil, one.blockId)?.id === "block-acp");
 }
 
 /**

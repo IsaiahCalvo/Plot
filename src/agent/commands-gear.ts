@@ -284,6 +284,9 @@ export const GEAR_COMMANDS: Command[] = [
         const actions = guard(() => [
           ...(typed !== null ? modelActions(gear, row, typed, "cli") : model !== undefined ? modelActions(gear, row, /^plot$/i.test(model) ? null : model, "cli") : []),
           ...(by !== undefined ? byActions(gear, row, by, "cli") : []),
+          // A phone modem is by others until you type its model (gear add MODEM): a typed model buys it (blind test set 8
+          // job 04 bug 3: it stayed "by others" after gear set --model 5686G).
+          ...(by === undefined && row.item.id === "MODEM" && row.item.byOthers && ((typed !== null && !!typed.partNumber.trim()) || (model !== undefined && !/^plot$/i.test(model))) ? byActions(gear, row, false, "cli") : []),
           // A switch said by EDC or by others is the closet's network choice too, so the riser's "SW (By ...)"
           // follows it (Harrington Park gap 2: the riser kept "SW (by others)" after --by edc).
           ...(by !== undefined && by !== null && row.item.kind === "networkSwitch" ? [{ type: "setClosetSetting", closetKey: gear.closet.key, by: "cli", network: by ? "others" : "edc" } as PlotAction] : []),

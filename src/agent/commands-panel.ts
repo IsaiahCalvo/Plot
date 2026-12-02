@@ -2,7 +2,7 @@ import { applyAction, type PlotAction, type PlotDocument } from "../document/mod
 import { doorLandings, keepLandingsActions, movedDoors } from "./keep-landings.ts";
 import { panelCommandRef, wirelessOnlyPanelHint } from "../document/wireless-panel-hint.ts";
 import { landingWords, panelJob, panelModelHint, powerBudget, familyWordsOf, type ExistingPanel, type PanelBuild } from "../document/panel-layout/index.ts";
-import { sheetBuildingOf } from "../document/panel-layout/doors.ts";
+import { familyOfModel, sheetBuildingOf } from "../document/panel-layout/doors.ts";
 import { panelTypeSheet } from "../document/panel-sheets.ts";
 import { KNOWN_PANEL_MODELS, knownPanelModel } from "../document/panel-layout/model-hint.ts";
 import { typicalSheetOf } from "../document/detail-sheets.ts";
@@ -10,7 +10,7 @@ import { ArgsError, arg, flag, need, type Args } from "./args.ts";
 import { AgentRefError, deviceRefWords, findDeviceRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { homeClosetOf } from "../document/links/index.ts";
-import { NO_HOME_CLOSET } from "../document/device.ts";
+import { deviceField, NO_HOME_CLOSET } from "../document/device.ts";
 import { noLockSupplyWhy } from "./panel-lock-why.ts";
 import { elevatorBoxesOf } from "../document/panel-layout/elevator-boxes.ts";
 import { outputWords } from "../document/panel-layout/names.ts";
@@ -209,6 +209,10 @@ function panelActions(document: PlotDocument, args: Args): PlotAction[] {
   // panel keeps any words: Plot builds nothing for it, and it may be another maker's.
   if (model !== undefined && model !== "true" && !kept && !knownPanelModel(model)) throw new ArgsError(`Plot doesn't know the panel model ${model}. Use ${KNOWN_PANEL_MODELS}.`);
   if (model !== undefined) out.push(setField(id, "model", model === "true" ? "" : model));
+  // Plot names the first closet's controller in a new ACP's Panel field (a Mercury subpanel enclosure). A Model whose
+  // boards cannot run on another panel's RS-485 (VertX, Verkada, AMAG...) ends that, so the field goes with it: a
+  // second V100 panel kept ACP-1-01 there and failed the check (blind test set 8 job 01 bug 5).
+  if (droppedController(document, id, model, args)) out.push(setField(id, "panel", ""));
   // The enclosure (Manchester Phase 3, job 32 gap 7): a Trove 1 kit where Plot drew a Trove 2. Blank or "plot" is Plot's pick.
   const enclosure = flag(args, "enclosure");
   if (enclosure !== undefined) out.push({ type: "setPanelEnclosure", panelId: id, model: enclosure === "true" ? null : enclosure } as PlotAction);
@@ -252,6 +256,16 @@ function panelActions(document: PlotDocument, args: Args): PlotAction[] {
   return out;
 }
 
+/** The controller a new Model drops from this ACP's Panel field (`panel set --model`), when its boards are no subpanels. */
+function droppedController(document: PlotDocument, id: string, model: string | undefined, args: Args): string | null {
+  if (model === undefined || model === "true" || flag(args, "controller") !== undefined) return null;
+  const family = familyOfModel(model);
+  if (!family || family === "mercury" || family === "ipro") return null;
+  const device = document.devices.find((one) => one.id === id);
+  const named = device ? deviceField(device, "panel").trim() : "";
+  return named && document.devices.some((one) => one.id !== id && one.name.toLowerCase() === named.toLowerCase()) ? named : null;
+}
+
 export const PANEL_COMMANDS: Command[] = [
   { name: "panel list", usage: "plot panel list <job>", summary: "Every ACP panel: model, family, Panel Type and its H Sheet, the doors it lands, boards, supplies, and the panel findings.", run: (ctx, args) => read(ctx, args, (doc) => panelList(doc, arg(args, 0, "the job"))) },
   {
@@ -268,10 +282,18 @@ export const PANEL_COMMANDS: Command[] = [
     usage: 'plot panel set <job> <ACP> [--model AC42|AC41|AC12|LP1502|MP1502|MonitorCast|LNL-X3300|LNL-X4420|AMAG|"iSTAR Ultra SE"|LENS|"Brivo ACS6100"|V1000|V100|""] [--room 1-03] [--controller ACP-1-01|none] [--enclosure Trove1|MC-T1MK1F4SMC|...|""] [--battery "<maker> <part> 12V 5Ah"|""] [--batteries N|""] [--elevator-room "EMR 5-08"|""] [--power lifesafety|altronix|""]  |  plot panel set <job> all --power lifesafety|altronix|""',
     summary: "Set what an ACP is (its Model field) or its room. A blank model lets Plot pick from the doors' Typicals. --controller makes it a subpanel enclosure: it holds MR52s (Mercury or i-PRO) that run on that ACP's controller (a new one or an Existing one) over RS-485, and take no network cable. Between two closets the riser draws the RS-485 run; anywhere else the subpanel gets its own G1 run to its controller on the Cable Schedule (its Panel field names the controller; none makes it a full panel again). A model Plot doesn't know is refused, with the ones it knows. Lenel (LNL-X3300, LNL-X4420, LNL-X2220, or Lenel alone) draws Mercury's boards under LenelS2 part numbers: an LNL-X3300 with LNL-1320s (an LNL-1300 for an odd last door, an LNL-1100 for monitor points); a blank Model on a job whose Systems line or notes name Lenel or OnGuard does the same. AMAG draws M2150 boards in an MN-CAB enclosure; the plain door Typicals land on them, and a contact-only door lands on an AC8/4 or AC24/4 input. Software House iSTAR (iSTAR Ultra SE, iSTAR Ultra G2 or iSTAR Ultra) draws a GCM and one ACM a group of eight readers in the maker's kit (USTAR008-SE or USTAR016-SE, 16 readers at most); the BOM buys the kit, not its boards, and the locks take an Altronix lock supply. A subpanel enclosure takes its controller's make (LNL-1320s under a Lenel controller). A Mercury enclosure holds eight reader boards (16 doors): past that, doors fill another ACP in the same closet (its Model blank or a maker alone), which runs on this one's controller. --enclosure picks the box: Mercury takes Trove2M2, T1MK1F4 (Trove1 kit) or E8M2; i-PRO takes MC-T2MK7F8MC, MC-T1MK1F4SMC, MC-T1MK1F4SQMC or E8M2; AMAG takes MN-CAB3A, MN-CAB4A or MN-CAB5; iSTAR takes its 8 or 16 reader kit; Brivo its regular or large chassis (blank is Plot's pick). --battery and --batteries change the panel's own batteries, the ones in its box: the part (volts and amp hours, with maker and part if known) and how many. The BOM and the H Sheet follow; blank puts Plot's back. --elevator-room names the room an AMAG panel's elevator controllers (M2150-ELEV, one for up to four G1 cabs) hang in: a closet's name or room hangs them on that closet's wall; other words (the elevator machine room) give each its own Enclosure Schedule row in that room. Blank hangs them beside the panel again. --power picks whose power supplies a Mercury, Lenel, i-PRO or AMAG panel takes: lifesafety puts the boards and LifeSafety FPO supplies in an E8M2 (an AMAG panel keeps its cabinet and takes an FPO lock supply); altronix keeps Altronix, Plot\'s default. With all in place of the ACP it sets every panel that has no pick of its own. A picked enclosure wins over it; blank goes back to Plot\'s pick.",
     run: (ctx, args) => {
-      const result = write(ctx, args, (doc) => panelActions(doc, args));
+      let dropped: string | null = null;
+      const result = write(ctx, args, (doc) => {
+        const kept = existingPanelRef(doc, arg(args, 1, "the ACP"));
+        if (!kept && !/^all$/i.test(arg(args, 1, "the ACP"))) dropped = droppedController(doc, findPanelRef(doc, arg(args, 1, "the ACP")).panel.device.id, flag(args, "model"), args);
+        return panelActions(doc, args);
+      });
       if (flag(args, "model") === undefined) return result;
       const hint = read(ctx, args, (doc) => (existingPanelRef(doc, arg(args, 1, "the ACP")) ? null : panelModelHint(findPanelRef(doc, arg(args, 1, "the ACP")))));
-      return hint ? { ...result, hints: [hint] } : result;
+      const tag = arg(args, 1, "the ACP");
+      const own = dropped ? `${tag} now has its own controller: ${flag(args, "model")} boards cannot run on ${dropped}'s RS-485, so Plot cleared its Panel field.` : null;
+      const hints = [own, hint].filter((one): one is string => !!one);
+      return hints.length ? { ...result, hints } : result;
     },
   },
   {

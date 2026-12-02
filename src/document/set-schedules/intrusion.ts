@@ -61,7 +61,9 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
       p.zone ? String(p.zone) : "",
       p.device.name,
       TAG[p.role],
-      p.device.description || (familyOf(p) === "bosch" ? BOSCH_ROLE_WORDS[p.role] : dscOf(p) ? DSC_ROLE_WORDS[p.role] : undefined) || INTRUSION_ROLE_WORDS[p.role],
+      // The part, never the Device's own words: a panic button typed "Panic button under the front desk" printed that
+      // where every other row names its part (blind test set 8 job 03 bug 4). The words stay on the Device.
+      (familyOf(p) === "bosch" ? BOSCH_ROLE_WORDS[p.role] : dscOf(p) ? DSC_ROLE_WORDS[p.role] : undefined) || INTRUSION_ROLE_WORDS[p.role],
       locationOf(p.device, host),
       deviceField(p.device, "alarmDelay"),
       landsOn(p, dscOf(p)),

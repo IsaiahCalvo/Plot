@@ -216,7 +216,11 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     // its doors, and a job that names no access software has not said whose license it buys (the demo job's bare ACP).
     // A Lenel panel (its Model, or the job's Systems line or notes, name Lenel or OnGuard) has said whose software it
     // runs: OnGuard, one door license a door (blind test 6 job 02 gap 3: "No OnGuard door license row").
-    const named = build.panel.lenel ? "mercury" : familyOfModel(build.panel.model);
+    // A subpanel enclosure (its Panel field names its controller, no Model of its own) runs on its controller's software:
+    // its doors take the controller's licenses (blind test set 8 job 03 bug 2: three doors on ACP-2-01's MR52s, under
+    // ACP-1-01's LP1502, bought none, so the BOM bought 9 for 12 doors).
+    const head = build.panel.controller ? host.devices.find((device) => device.id === build.panel.controller!.id) : undefined;
+    const named = build.panel.lenel ? "mercury" : familyOfModel(build.panel.model) ?? (head ? familyOfModel(deviceField(head, "model")) : null);
     if ((build.family === "mercury" || build.family === "amag") && (named === "mercury" || named === "amag") && !typedSoftware) {
       const gateways = new Set(build.wireless.map((lock) => lock.gateway.id));
       const leads = [...build.landings.filter((landing) => !landing.input && !gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc" && !landing.door.exitOf).map((landing) => landing.door.lead), ...build.wireless.map((lock) => lock.door.lead)];
