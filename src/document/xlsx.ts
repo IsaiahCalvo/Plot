@@ -35,24 +35,49 @@ export function isPlainNumber(value: string): boolean {
   return /^-?(0|[1-9]\d{0,14})(\.\d{1,6})?$/.test(value) && !/\.\d*0$/.test(value);
 }
 
-/** "85 ft" or "1,250 ft": a length Excel can add up, shown with its unit. */
-const FEET = /^(\d{1,3}(?:,\d{3})+|\d{1,12})(\.\d{1,2})? ft$/;
+/**
+ * "85 ft" or "1,250 ft": a length Excel can add up, shown with its unit. "±85 ft", worked out on a plan marked not to
+ * scale, is a number too, its ± in the cell's format, so SUM still counts it (#666).
+ */
+const FEET = /^(±)?(\d{1,3}(?:,\d{3})+|\d{1,12})(\.\d{1,2})? ft$/;
 
 /**
  * Cell styles, by index in STYLES_XML's cellXfs: plain, bold, feet, bold feet,
- * feet with one decimal, bold feet with one decimal, text, bold text.
+ * feet with one decimal, bold feet with one decimal, text, bold text, then the
+ * same four feet styles with ±.
  */
-function styleOf(bold: boolean, kind: "plain" | "feet" | "feet1" | "text"): number {
-  const base = kind === "feet" ? 2 : kind === "feet1" ? 4 : kind === "text" ? 6 : 0;
+function styleOf(bold: boolean, kind: "plain" | "feet" | "feet1" | "text" | "approx" | "approx1"): number {
+  const base = kind === "feet" ? 2 : kind === "feet1" ? 4 : kind === "text" ? 6 : kind === "approx" ? 8 : kind === "approx1" ? 10 : 0;
   return base + (bold ? 1 : 0);
+}
+
+/**
+ * A figure printed with a thousands comma or with its decimals to the last 0 ("36,640.51", "3.00", "1,560"): a number
+ * Excel adds up, kept looking as printed by a number format (#668). Up to 3 decimals; a leading zero ("01") stays text.
+ */
+const SHOWN_NUMBER = /^(-?)(\d{1,3}(?:,\d{3})+|0|[1-9]\d{0,14})(?:\.(\d{1,3}))?$/;
+
+/** The shown-number formats, in STYLES_XML's order: with a comma 0 to 3 decimals, then without one 1 to 3. */
+const SHOWN_FORMATS: readonly { comma: boolean; decimals: number }[] = [0, 1, 2, 3].map((decimals) => ({ comma: true, decimals })).concat([1, 2, 3].map((decimals) => ({ comma: false, decimals })));
+const SHOWN_FMT_BASE = 168;
+const SHOWN_XF_BASE = 12;
+
+function shownNumber(value: string): { number: number; format: number } | null {
+  if (isPlainNumber(value)) return null;
+  const match = SHOWN_NUMBER.exec(value);
+  if (!match) return null;
+  const comma = match[2]!.includes(",");
+  const decimals = match[3]?.length ?? 0;
+  const format = SHOWN_FORMATS.findIndex((one) => one.comma === comma && one.decimals === decimals);
+  return format < 0 ? null : { number: Number(`${match[1]}${match[2]!.replaceAll(",", "")}${match[3] ? `.${match[3]}` : ""}`), format };
 }
 
 function cellXml(value: string, rowIndex: number, colIndex: number, bold: boolean, text: boolean): string {
   const ref = cellRef(rowIndex, colIndex);
   const feet = rowIndex > 0 && !text ? FEET.exec(value) : null;
   if (feet) {
-    const number = `${feet[1]!.replaceAll(",", "")}${feet[2] ?? ""}`;
-    const s = styleOf(bold, feet[2] ? "feet1" : "feet");
+    const number = `${feet[2]!.replaceAll(",", "")}${feet[3] ?? ""}`;
+    const s = styleOf(bold, feet[1] ? (feet[3] ? "approx1" : "approx") : feet[3] ? "feet1" : "feet");
     return `<c r="${ref}" s="${s}"><v>${Number(number)}</v></c>`;
   }
   const s = styleOf(rowIndex === 0 || bold, text && rowIndex > 0 ? "text" : "plain");
@@ -60,6 +85,8 @@ function cellXml(value: string, rowIndex: number, colIndex: number, bold: boolea
   if (rowIndex > 0 && !text && isPlainNumber(value)) {
     return `<c r="${ref}"${style}><v>${value}</v></c>`;
   }
+  const shown = rowIndex > 0 && !text ? shownNumber(value) : null;
+  if (shown) return `<c r="${ref}" s="${SHOWN_XF_BASE + shown.format * 2 + (bold ? 1 : 0)}"><v>${shown.number}</v></c>`;
   return `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${xmlEscape(value)}</t></is></c>`;
 }
 
@@ -81,12 +108,12 @@ const XF = (numFmt: number, font: number) => `<xf numFmtId="${numFmt}" fontId="$
 
 const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0&quot; ft&quot;"/><numFmt numFmtId="165" formatCode="#,##0.0&quot; ft&quot;"/></numFmts>
+<numFmts count="${4 + SHOWN_FORMATS.length}"><numFmt numFmtId="164" formatCode="#,##0&quot; ft&quot;"/><numFmt numFmtId="165" formatCode="#,##0.0&quot; ft&quot;"/><numFmt numFmtId="166" formatCode="&quot;±&quot;#,##0&quot; ft&quot;"/><numFmt numFmtId="167" formatCode="&quot;±&quot;#,##0.0&quot; ft&quot;"/>${SHOWN_FORMATS.map((one, i) => `<numFmt numFmtId="${SHOWN_FMT_BASE + i}" formatCode="${one.comma ? "#,##0" : "0"}${one.decimals ? `.${"0".repeat(one.decimals)}` : ""}"/>`).join("")}</numFmts>
 <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
 <fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="8">${XF(0, 0)}${XF(0, 1)}${XF(164, 0)}${XF(164, 1)}${XF(165, 0)}${XF(165, 1)}${XF(49, 0)}${XF(49, 1)}</cellXfs>
+<cellXfs count="${12 + SHOWN_FORMATS.length * 2}">${XF(0, 0)}${XF(0, 1)}${XF(164, 0)}${XF(164, 1)}${XF(165, 0)}${XF(165, 1)}${XF(49, 0)}${XF(49, 1)}${XF(166, 0)}${XF(166, 1)}${XF(167, 0)}${XF(167, 1)}${SHOWN_FORMATS.map((_one, i) => `${XF(SHOWN_FMT_BASE + i, 0)}${XF(SHOWN_FMT_BASE + i, 1)}`).join("")}</cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 
