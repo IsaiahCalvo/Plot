@@ -122,4 +122,14 @@ describe("items 4 and 5: an add alternate on the Cable Schedule and the BOM (job
     expect(rows.filter((r) => r.cells.Cable === "N3").map((r) => `${r.cells.From}: ${r.cells.Bid}`)).toEqual(["TR2: Base Bid"]);
     expect(rows.filter((r) => r.cells.From?.startsWith("C-")).map((r) => `${r.cells.From}: ${r.cells.Bid}`)).toEqual(["C-1-01: Base Bid", "C-1-02: Add Alternate 1"]);
   });
+
+  it("item 5: prints the base bid's Other Items ahead of every add alternate", async () => {
+    await cli.ok("bom", "add", JOB, "--description", "Patch cord", "--part", "X", "--qty", "51");
+    await cli.ok("bom", "add", JOB, "--description", "Patch cord", "--part", "X", "--qty", "8", "--alternate", "1");
+    const headings = ((await cli.ok("schedule", "show", JOB, "bom")) as Schedule).groups.map((g) => g.heading ?? "");
+    const base = headings.indexOf("Other Items");
+    expect(base).toBeGreaterThan(-1);
+    expect(headings.slice(base + 1).every((h) => h.startsWith("Add Alternate 1"))).toBe(true);
+    expect(headings.indexOf("Add Alternate 1 Other Items")).toBe(headings.length - 1);
+  });
 });

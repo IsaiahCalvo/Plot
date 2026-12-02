@@ -2302,8 +2302,11 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
   const models = [...new Set(underHeadEnd.map((device) => boards.get(device.id)!))];
   const headEndWords = underHeadEnd.length ? `Head End buys the ${underHeadEnd.length === 1 ? "" : `${underHeadEnd.length} `}${models.length === 1 ? models[0]! : "Verkada"} ${underHeadEnd.length === 1 ? "controller" : "controllers"}.` : "";
   const totalWords = [leftOutWords(host, riding), headEndWords].filter(Boolean).map((words) => (/[.]$/.test(words) ? words : `${words}.`)).join(" ");
-  const plotGroups = [deviceGroup(host, own.filter((device) => !poles.includes(device) && !boards.has(device.id))), poleGroup(poles), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, [...moved, ...host.devices.filter((device) => statusOf(device) === "existing" && !!device.relocatedFrom)]), headEndGroup(host), cableGroup(host, devices), pathwayGroup(host), ...alternateGroups(host, work, riding), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => (row.target?.startsWith(BOM_ITEM_ROW) ? row : { ...row, locked: COUNTED })) }));
-  const groups = [...plotGroups, otherGroup(host), otherGroup(host, true)].filter((group) => group.rows.length > 0);
+  const locked = (list: readonly SetGroup[]): SetGroup[] => list.map((group) => ({ ...group, rows: group.rows.map((row) => (row.target?.startsWith(BOM_ITEM_ROW) ? row : { ...row, locked: COUNTED })) }));
+  const baseGroups = locked([deviceGroup(host, own.filter((device) => !poles.includes(device) && !boards.has(device.id))), poleGroup(poles), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, [...moved, ...host.devices.filter((device) => statusOf(device) === "existing" && !!device.relocatedFrom)]), headEndGroup(host), cableGroup(host, devices), pathwayGroup(host)]);
+  // The base bid's loose items end the base bid, ahead of every add alternate: Anchorage's BOM printed "Add Alternate 1
+  // Other Items" before the base bid's "Other Items" (blind test set 9 job 04 round 4 gap 2).
+  const groups = [...baseGroups, otherGroup(host), ...locked([...alternateGroups(host, work, riding), ...futureGroups(host, riding)]), otherGroup(host, true)].filter((group) => group.rows.length > 0);
   return {
     title: "Block Count and Bill of Materials",
     columns: COLUMNS,
