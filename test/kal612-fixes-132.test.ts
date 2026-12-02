@@ -131,3 +131,56 @@ describe("a Lenel job's Cable Schedule names the LNL-1100 (job 04 bug 3)", () =>
     expect(schedule).not.toContain("MR16IN");
   }, 60_000);
 });
+
+describe("the riser labels the panel's run with its own cable (job 04 bug 4)", () => {
+  it("gives ACP-1-01 its A1, not the cameras' A7", async () => {
+    const { buildRiserModel } = await import("../src/document/riser/riser-model.ts");
+    await ok("job", "new", "RA", "--name", "RA");
+    await ok("closet", "add", "RA", "--floor", "1", "--room", "111");
+    await ok("device", "add", "RA", "--block", "ACP", "--sheet", "B01", "--at", "20,10");
+    for (const at of ["4,4", "6,4", "8,4", "10,4"]) await ok("device", "add", "RA", "--block", "C", "--sheet", "B01", "--at", at, "--cable", "A7");
+    const cable = JSON.stringify(await ok("schedule", "show", "RA", "cable"));
+    expect(cable).toMatch(/"Cable Tag":"ACP-1-01","Cable":"A1"/);
+    const model = buildRiserModel(openJob(root, "RA").document as never);
+    const head = model.closets.flatMap((closet) => closet.headEnd).find((one) => one.name === "ACP-1-01")!;
+    expect(head.codes || head.patchCode).toBe("A1");
+  }, 60_000);
+});
+
+describe("a second library copy takes a code no library Typical uses (job 02 bug B7)", () => {
+  it("skips the library's A50 to A52", async () => {
+    const { builtinTypicalsLibrary } = await import("../src/document/typicals-builtin.ts");
+    const library = builtinTypicalsLibrary().typicals.filter((t) => t.family === "A").map((t) => t.number);
+    await ok("job", "new", "AG", "--name", "AG");
+    await ok("typical", "new", "AG", "--from-library", "A49");
+    await ok("typical", "new", "AG", "--from-library", "A5");
+    await ok("typical", "new", "AG", "--from-library", "A5", "--again");
+    const codes = openJob(root, "AG").document.typicals.filter((t) => t.family === "A").map((t) => t.number);
+    expect(codes.slice(0, 2)).toEqual([49, 5]);
+    const copy = codes[2]!;
+    expect(copy).toBeGreaterThan(49);
+    expect(library).not.toContain(copy);
+  }, 60_000);
+
+  it("leaves the number alone when the next one is free", async () => {
+    const { freeCopyNumber } = await import("../src/agent/commands-typical.ts");
+    const t = (family: string, number: number) => ({ family, number }) as never;
+    expect(freeCopyNumber([t("A", 5)], [t("A", 5), t("A", 7)], t("A", 5))).toBeNull();
+    expect(freeCopyNumber([t("A", 5), t("A", 6)], [t("A", 5), t("A", 7), t("A", 8)], t("A", 5))).toBe(9);
+    expect(freeCopyNumber([t("A", 1)], [t("A", 5)], t("A", 5))).toBeNull();
+  });
+});
+
+describe("the guide and a new job agree on the paper (job 03 bug 4)", () => {
+  it("a new job prints on 11x17, and the agent docs say so", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { createProject } = await import("../src/document/index.ts");
+    expect(createProject({ name: "P" }).printPaper).toBe("ansiB");
+    const guide = readFileSync(path.join(import.meta.dirname, "../docs/agents/plot-for-agents.md"), "utf8");
+    const skill = readFileSync(path.join(import.meta.dirname, "../.claude/skills/plot/SKILL.md"), "utf8");
+    for (const text of [guide, skill]) {
+      expect(text).not.toMatch(/Arch D unless/i);
+      expect(text).toMatch(/11x17, the layout size, for a new Project/);
+    }
+  });
+});
