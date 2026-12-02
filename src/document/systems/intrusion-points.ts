@@ -240,14 +240,15 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
     if (near) return near.panel;
     return panels.find((p) => p.buildingFloor === device.buildingFloor)?.name ?? panels[0]?.name ?? "";
   };
-  // DSC output modules (Type I24): each on its panel's Corbus, a typed panel first, else the nearest.
+  // DSC output modules (Type I24): each on its panel's Corbus, a typed panel first, else the nearest DSC panel.
+  const dscPanels = panels.filter((p) => isDscAlarm(host, p));
   const modules = new Map<string, { device: Device; used: number; outputs: number }[]>();
   for (const { device } of all.filter((x) => x.role === "om").sort((a, b) => byTag(a.device, b.device))) {
     const typed = typedBoard(device, panels);
-    const panel = typed ?? nearestPanel(device, panels) ?? "";
+    const panel = typed ?? nearestPanel(device, dscPanels) ?? "";
     const head = byName.get(panel);
     const dsc = !!head && isDscAlarm(host, head);
-    out.push({ device, role: "om", zone: 0, board: dsc ? panel : "", input: dsc ? "Corbus" : "", auto: !typed, panel, from: dsc ? { device: head, terminal: "Corbus", panel: true } : null });
+    out.push({ device, role: "om", zone: 0, board: dsc ? panel : "", input: dsc ? "Corbus" : "", auto: !typed, panel: dsc ? panel : "", from: dsc ? { device: head, terminal: "Corbus", panel: true } : null });
     if (dsc) modules.set(panel, [...(modules.get(panel) ?? []), { device, used: 0, outputs: 0 }]);
   }
   const bellMa = new Map<string, number>();
@@ -345,6 +346,24 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
   return out;
 }
 
+const pointCache = new WeakMap<readonly Device[], { typicals: unknown; stencil: unknown; sections: unknown; byId: Map<string, IntrusionPoint> }>();
+
+/**
+ * The DSC output module (Type I24) a siren lands on, or null when it lands on the panel's Bell output or is no siren.
+ * Schedules point those rows to the module's detail instead of I22 so the installer wires AUX+ and O1/O2, never BELL+/BELL−.
+ */
+export function sirenOutputModule(host: Pick<SystemHost, "stencil" | "typicals" | "devices"> & { readonly sections?: unknown }, device: Device): Device | null {
+  if (intrusionRole(host, device) !== "ss") return null;
+  if (!host.devices.some((one) => isDscOutputModule(host, one))) return null;
+  let hit = pointCache.get(host.devices);
+  if (!hit || hit.typicals !== host.typicals || hit.stencil !== host.stencil || hit.sections !== host.sections) {
+    hit = { typicals: host.typicals, stencil: host.stencil, sections: host.sections, byId: new Map(intrusionPoints(host).map((p) => [p.device.id, p])) };
+    pointCache.set(host.devices, hit);
+  }
+  const point = hit.byId.get(device.id);
+  return point?.role === "ss" && point.from && !point.from.panel && isDscOutputModule(host, point.from.device) ? point.from.device : null;
+}
+
 /**
  * The closet each Device's cable runs to (closet-homes.ts), by id; null for every Device when the host carries no
  * Sheets (a bare test host), so the zones land as before.
@@ -390,6 +409,16 @@ export function alarmChecks(host: Pick<SystemHost, "stencil" | "typicals" | "dev
   const lost = points.filter((p) => (p.role === "ms" || p.role === "dpc") && !p.board);
   const dscJob = points.some((p) => p.role === "bp" && isDscAlarm(host, p.device));
   if (lost.length > 0) out.push(finding("alarm", "fail", "no-zone", `No free zone: ${lost.map((p) => p.device.name).join(", ")} ${lost.length === 1 ? "lands" : "land"} on no alarm board. Add ${dscJob ? "an HSM2108" : "a BE32"} expander near ${lost.length === 1 ? "it" : "them"}.`, lost.map((p) => p.device)));
+  // A DSC output module (Type I24) rides Corbus on a DSC panel: without one, the BOM buys an HSM2204 the schedule cannot connect.
+  const looseModules = points.filter((p) => p.role === "om" && !p.board);
+  if (looseModules.length > 0) {
+    const names = looseModules.map((p) => p.device.name).join(", ");
+    const one = looseModules.length === 1;
+    const text = dscJob
+      ? `${names} ${one ? "needs" : "need"} a DSC HS2128 panel (Type I18) on Corbus. Point ${one ? "its" : "their"} Panel field at a DSC panel, or change ${one ? "its" : "their"} Typical.`
+      : `No DSC alarm panel: ${names} ${one ? "needs" : "need"} a DSC HS2128 panel (Type I18) on Corbus. Place a DSC panel, or change ${one ? "its" : "their"} Typical.`;
+    out.push(finding("alarm", "fail", "no-dsc-panel", text, looseModules.map((p) => p.device)));
+  }
   // A DSC Bell output gives 700 mA (HS2128 install guide p5): sirens past that need an HSM2204 output module (Type I24,
   // KAL-612 fixes 126). A note, not a fault: the siren is Plot's pick when the set names none.
   for (const head of points.filter((p) => p.role === "bp" && isDscAlarm(host, p.device))) {

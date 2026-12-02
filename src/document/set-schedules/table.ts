@@ -20,6 +20,7 @@ import type { RiserData } from "../closets.ts";
 import { zoneRoomsOf } from "../auto-location.ts";
 import { closetText, homeClosetOf, panelsInCloset } from "./where.ts";
 import { rs485OnRiser, subpanelController } from "../riser/riser-rs485.ts";
+import { sirenOutputModule } from "../systems/intrusion-points.ts";
 
 /**
  * The shared shape of the set's schedules (door hardware and access, camera,
@@ -141,9 +142,15 @@ export function typicalOf(host: SetScheduleHost, device: Device): Typical | null
   return deviceTypical(host, device);
 }
 
+/** The Typical a schedule row points the installer to: a DSC siren landed on an HSM2204 output module points to the module's detail (I24) rather than the main-panel Bell detail (I22). */
+function scheduleTypicalOf(host: SetScheduleHost, device: Device): Typical | null {
+  const module = sirenOutputModule(host, device);
+  return (module ? typicalOf(host, module) : null) ?? typicalOf(host, device);
+}
+
 export function typicalText(host: SetScheduleHost, device: Device): string {
   if (device.typical?.kind === "tbd") return "TBD";
-  const typical = typicalOf(host, device);
+  const typical = scheduleTypicalOf(host, device);
   return typical ? typicalCode(typical) : "";
 }
 
@@ -375,7 +382,7 @@ export function panelFor(host: SetScheduleHost, device: Device): Device | null {
 /** "A1(L01)": the Typical's code and the detail Sheet it prints on, as Schneider writes "A1(SEC-L01)". */
 export function typicalDetailText(host: SetScheduleHost, device: Device): string {
   const code = typicalText(host, device);
-  const typical = typicalOf(host, device);
+  const typical = scheduleTypicalOf(host, device);
   // The detail Sheet comes from how every detail is paged: noted as its answer, not as each Typical's drawing read.
   const sheet = typical ? probe(`detailSheet:${typical.id}`, host, (job) => typicalSheetOf(job, typical.id)) : null;
   return sheet ? `${code}(${sheet})` : code;
