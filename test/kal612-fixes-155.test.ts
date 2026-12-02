@@ -211,3 +211,15 @@ describe("item 5: the B520 the power check buys hangs in the panel's closet", { 
     expect((await wallOf("R", "MDF")).some((box) => box.model === "B9512G")).toBe(true);
   });
 });
+
+describe("item 6: alarm-only labor reads as alarm work", { timeout: 240_000 }, () => {
+  it("words the keypad's type row and the panel's CAT 6 as the alarm's, hours unchanged", async () => {
+    await alarmJob("L", "bosch");
+    await ok("device", "add", "L", "--block", "KP", "--sheet", "B01", "--at", "7,7");
+    const labor = (await ok("labor", "show", "L")) as { lines: { rate: string; task: string; hours: number; system: string }[] };
+    const line = (rate: string) => labor.lines.find((one) => one.rate === rate);
+    expect(line("ac.type.reader")).toMatchObject({ task: "Keypad type: alarm keypad", hours: 0.25, system: "Intrusion" });
+    expect(line("ac.board.run")).toMatchObject({ task: "CAT 6 run to the alarm panel", hours: 1.5, system: "Intrusion" });
+    expect(JSON.stringify(labor.lines)).not.toMatch(/reader or keypad|run to a controller/);
+  });
+});
