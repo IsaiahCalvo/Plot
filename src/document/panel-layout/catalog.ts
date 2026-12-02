@@ -362,6 +362,20 @@ export const ALTRONIX_BOARD_10A: Supply = {
   distribution: { model: "PD8UL", description: "Power Distribution Board, 8 Fused Outputs", fai: false },
 };
 /**
+ * Maximal33D (Altronix Maximal33D data sheet; Maximal Dual series data sheet DS_MaximalDual, read 2026-12-02): two
+ * AL600ULXB supplies, each 12 or 24 VDC at about 5.5 A (11 A at 12 VDC in all), and two ACM8CB boards with sixteen
+ * independently controlled outputs, each on a 2.5 A PTC, fire alarm disconnect selectable per output; 26 x 19 x 6.25 in.
+ * box that holds up to four 12 Ah batteries; 7 A at 115 VAC. One 16-output lock supply for a 16-door enclosure, as the
+ * real sets hang one: Schneider's 550 Madison a Maximal33D on its 16-door panels (an AL600ULACM on 8-door ones), and
+ * Galaxy one LifeSafety FPO250 (16 outputs, two M8) a box (KAL-612 fixes 158).
+ */
+export const ALTRONIX_MAXIMAL33D: Supply = {
+  maker: "Altronix", description: "Lock Power Supply, Dual 12/24 VDC, 16 Fused Relay Outputs, Fire Alarm Disconnect", model: "Maximal33D", h: 26, w: 19, d: 6.25,
+  amps: 11, outputs: 16, outputAmps: 2.5, outputWord: "Output", inputAmps: 7,
+  board: "AL600ULXB", voltageSetting: "SW1 ON (12 VDC), both AL600ULXB",
+  distribution: { model: "ACM8CB", boards: 2, description: "Access Power Controller, 8 Class 2 Outputs", fai: true },
+};
+/**
  * MaxFit3F8AP (Altronix data sheet DS_MaxFit3F8AP, read 2026-12-02): eFlow6NB supply, 12 or 24 VDC at 6 A, an ACM8 with
  * eight relay outputs (3.5 A fuses, fire alarm disconnect per output) and a PD8UL with eight fused outputs, in a 20.5 x
  * 16.5 x 6.25 in. box that holds up to four 12 Ah batteries; 3.5 A at 120 VAC. Spec 17430 of the DEP waterfowl building

@@ -108,6 +108,12 @@ function editWing(document: PlotDocument, patch: Record<string, unknown>): PlotD
   return applyAction({ document, action: { type: "editPathway", sheetId: sheet.id, pathwayId: "path-wing", patch } as PlotAction });
 }
 
+// The reader pair as Wiegand: the Sample School's A1 readers are OSDP on L1, and an OSDP reader on a Mercury panel now
+// runs to 1,500 ft (HID Signo guide PLT-03704; Mercury LP1502 RS-485 2,000 ft; Baxter ES E002 C33-1 at 352 ft; owner OK
+// 2026-12-02). Wiegand keeps 250 ft on 22 AWG (HID Signo guide: Wiegand 300 ft on 20 AWG), so these tests still hold the
+// limit check to G04's lengths.
+const wiegand = (document: PlotDocument): PlotDocument => ({ ...document, cableTypes: document.cableTypes.map((type) => (type.code === "L1" ? { ...type, application: "Card Reader (Wiegand)" } : type)) });
+
 const feetOf = (document: PlotDocument, tag: string): number | null => cableRunsOf(document as unknown as SetScheduleHost).find((row) => row.tag === tag)!.feet;
 
 describe("cable limits read the lengths G04 prints (bughunt 35)", () => {
@@ -117,7 +123,7 @@ describe("cable limits read the lengths G04 prints (bughunt 35)", () => {
 
   it("holds a reader homed to IDF 1 that lands in the MDF to its whole length, backbone and all", () => {
     // A longer home run: CR-1-06 runs about 260 ft to IDF 1, then the backbone on to its panel in the MDF.
-    const document = editWing(sample(), { points: [{ xIn: 4.886, yIn: 12.58 }, { xIn: 16.75, yIn: 12.58 }, { xIn: 16.75, yIn: 3 }, { xIn: 20, yIn: 3 }, { xIn: 20, yIn: 11.628 }, { xIn: 16.75, yIn: 11.628 }] });
+    const document = editWing(wiegand(sample()), { points: [{ xIn: 4.886, yIn: 12.58 }, { xIn: 16.75, yIn: 12.58 }, { xIn: 16.75, yIn: 3 }, { xIn: 20, yIn: 3 }, { xIn: 20, yIn: 11.628 }, { xIn: 16.75, yIn: 11.628 }] });
     const host = document as unknown as SetScheduleHost;
     const sheet = allSheets(document).find((item) => item.pathways?.some((run) => run.id === "path-wing"))!;
     const over = runsOverOn(host, sheet).find((item) => item.tag === "CR-1-06")!;
@@ -130,7 +136,7 @@ describe("cable limits read the lengths G04 prints (bughunt 35)", () => {
   });
 
   it("warns about an estimate along a home run past the limit, not only one with no route", () => {
-    const found = estimatesOver(sample() as unknown as SetScheduleHost).find((item) => item.cableTag === "CR-D-01-02");
+    const found = estimatesOver(wiegand(sample()) as unknown as SetScheduleHost).find((item) => item.cableTag === "CR-D-01-02");
     expect(found?.lengthFt).toBe(270);
     expect(estimateOverText(found!)).toBe("CR-D-01-02 (CR-1-02) on B01 is about 270 ft by Plot's estimate. A card reader on 22 AWG stops at 250 ft. Land CR-1-02 on a panel nearer the door, or draw its route to measure it.");
   });

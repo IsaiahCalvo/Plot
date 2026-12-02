@@ -133,16 +133,17 @@ describe("bughunt 16: left from bughunt 15", { timeout: 180000 }, () => {
     for (const row of boards) expect(row.totalMa).toBeLessThanOrEqual(row.capacityMa * 0.8);
     expect(shown.findings.join(" ")).not.toContain("Over 80 percent");
     // A lock supply of 2.8 A carrying eight 300 mA locks (86 percent): Issue says so, and what to do.
+    // The ten locks now share one 16-output Maximal33D (550 Madison SEC-G02, G04; Galaxy FPO250; owner OK 2026-12-02), so it shrinks to 3.5 A for the same 86 percent.
     const build = panelJob(docOf(MERC) as unknown as PanelHost).builds[0]!;
     const old = build.supplies.find((s) => s.tag === "LPS1-1-01")!;
-    const small = { ...old, product: { ...old.product, amps: 2.8 } };
+    const small = { ...old, product: { ...old.product, amps: 3.5 } };
     const tight = {
       ...build,
       supplies: build.supplies.map((s) => (s === old ? small : s)),
       landings: build.landings.map((l) => (l.lockOutput?.supply === old ? { ...l, lockOutput: { ...l.lockOutput, supply: small } } : l)),
     };
     const words = checkPanel(tight).map((f) => f.text).join("\n");
-    expect(words).toContain("Over 80 percent: LPS1-1-01 (Altronix AL600ULACM) carries 2,400 mA of the 2,800 mA it gives (86 percent). Keep a supply at or under 2,240 mA");
+    expect(words).toContain("Over 80 percent: LPS1-1-01 (Altronix Maximal33D) carries 3,000 mA of the 3,500 mA it gives (86 percent). Keep a supply at or under 2,800 mA");
     expect(words).not.toContain("Over budget");
   });
 

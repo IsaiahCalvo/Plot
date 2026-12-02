@@ -113,7 +113,8 @@ describe("buildings and lots in the plan's own words (item 2)", () => {
 
 describe("the UPS hint's line and G02's UPS box (item 4)", () => {
   it("gives a description that always fits the 60 characters gear set takes", () => {
-    expect(upsWords("MASONRY BUILDING")).toBe("1500 VA UPS, in MASONRY BUILDING, feeds the Enclosure");
+    // Normal case in the app's own sentence (docs/ui/writing-rules.md, the owner's rules of 2026-10-02; owner OK 2026-12-02).
+    expect(upsWords("MASONRY BUILDING")).toBe("1500 VA UPS, in MASONRY BUILDING, feeds the enclosure");
     const long = upsWords("the masonry building beside the electrical cabinet");
     expect(long.length).toBeLessThanOrEqual(60);
     expect(long).toMatch(/^1500 VA UPS in the masonry building/);

@@ -72,19 +72,22 @@ describe("hub supplies (item 1)", () => {
     expect(labor("S", "ac.closet")[0]?.qty).toBe(1);
   }, 120_000);
 
-  it("PIM hubs past the first keep an AL175ULX each, and each takes 1.75 h", async () => {
+  it("PIM hubs past the first share the closet's AL600, and take no hours of their own", async () => {
     await hubJob("M", 3);
-    expect(await qty("M", "AL175ULX")).toBe("2");
-    expect(labor("M", "ac.gateway.supply").reduce((sum, one) => sum + one.qty, 0)).toBe(2);
+    // The two share the closet's AL600, as South River ES feeds its PIMs (design p.1, p.2; owner OK 2026-12-02).
+    expect(await qty("M", "AL175ULX")).toBeUndefined();
+    // Its hours ride on the closet row, as EDC prices its closet AL600s (South River ES C25; owner OK 2026-12-02).
+    expect(labor("M", "ac.gateway.supply").reduce((sum, one) => sum + one.qty, 0)).toBe(0);
   }, 120_000);
 
-  it("a lone hub past the first keeps its AL175ULX by it, and it takes 1.75 h", async () => {
+  it("a lone hub past the first keeps its AL175ULX by it, and it takes no hours", async () => {
     await hubJob("L", 2);
     expect(await qty("L", "AL175ULX")).toBe("1");
     expect(await qty("L", "AL600ULACMCB")).toBeUndefined();
     const lines = labor("L", "ac.gateway.supply");
-    expect(lines.map((one) => [one.qty, one.hoursEach])).toEqual([[1, 1.75]]);
-    expect(lines[0]!.devices).toEqual(["GW-1-02"]);
+    // No hours for a supply by a hub: New Hanover's calculators buy Murrayville's 3 and price none (owner OK 2026-12-02).
+    expect(lines.map((one) => [one.qty, one.hoursEach])).toEqual([]);
+    expect(lines.flatMap((one) => one.devices)).not.toContain("GW-1-02");
   }, 120_000);
 });
 

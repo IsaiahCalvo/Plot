@@ -123,7 +123,8 @@ describe("eight reader boards an enclosure, and a new ACP joins its closet's con
     expect(sub.landings).toHaveLength(4);
     expect(models(JOB, "ACP-1-02")).toHaveLength(8);
     // 16 doors: two AL600ULACM for the locks, one AL1012ULXPD8 for eight boards (not three AL400ULPD8).
-    expect(east.supplies.map((s) => s.product.model)).toEqual(["AL600ULACM", "AL600ULACM", "AL1012ULXPD8"]);
+    // One 16-output lock supply for the 16 locks: 550 Madison hangs a Maximal33D on its 16-door panels, Galaxy one FPO250 a box (owner OK 2026-12-02).
+    expect(east.supplies.map((s) => s.product.model)).toEqual(["Maximal33D", "AL1012ULXPD8"]);
     expect(panelJob(docOf(JOB)).findings.filter((f) => f.kind === "boards")).toEqual([]);
   });
 

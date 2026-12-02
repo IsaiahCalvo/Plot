@@ -1,7 +1,7 @@
 import { TEXT, WEIGHT, pt, type Prim } from "../typical-gen/geometry.ts";
 import { keyAt } from "../typical-gen/av-view-parts.ts";
 import type { ClosetGear, GearItem } from "./gear.ts";
-import { ENCLOSURE_UPS_WORDS } from "./enclosure-power.ts";
+import { isEnclosureUpsDefault } from "./enclosure-power.ts";
 import { regularWidthIn } from "../print-text.ts";
 
 /**
@@ -172,12 +172,12 @@ const UPS_WORDS_IN = 1.7;
 
 /**
  * What a UPS box says under its tag: where it stands. Plot's own words say indoors; once its key words name a place
- * ("1500 VA UPS, in MASONRY BUILDING, feeds the Enclosure"), the box says that place too, so the drawing and key row 5
+ * ("1500 VA UPS, in MASONRY BUILDING, feeds the enclosure"), the box says that place too, so the drawing and key row 5
  * agree (blind test 5 job 01, Red Bank Marine Park, round 4 gap 3: the box kept "Indoors" after the building was set).
  * Two lines at most.
  */
 export function upsPlaceLines(description: string, sizePt: number = TEXT.body): string[] {
-  if (!description.trim() || description === ENCLOSURE_UPS_WORDS) return ["Indoors, feeds the box"];
+  if (!description.trim() || isEnclosureUpsDefault(description)) return ["Indoors, feeds the box"];
   const place = /\b(?:in|inside)\s+([^,]+)/i.exec(description)?.[1]?.trim();
   const fits = (line: string) => regularWidthIn(line, sizePt) <= UPS_WORDS_IN;
   const wrap = (text: string): string[] => {

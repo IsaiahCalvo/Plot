@@ -145,8 +145,9 @@ describe("the hub supply labor says what is bought (item 4)", () => {
     await hubJob("L", [8, 13, 18]);
     const est = await run("labor", "show", "L");
     const line = (est.lines as { rate: string; task: string; qty: number; hoursEach: number }[]).find((one) => one.rate === "ac.gateway.supply");
-    expect(line?.task).toBe("Wireless lock hub power supply, no battery, mount and wire");
-    expect([line?.qty, line?.hoursEach]).toEqual([2, 1.75]);
+    // No line: no EDC job prices a supply by a hub (New Hanover's calculators buy Murrayville's 3 and price none; owner OK 2026-12-02).
+    expect(line?.task).toBeUndefined();
+    expect([line?.qty, line?.hoursEach]).toEqual([undefined, undefined]);
   }, 120_000);
 });
 

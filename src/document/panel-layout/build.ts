@@ -2,7 +2,7 @@ import { lockPowerAtDoor } from "../device.ts";
 import { isLockCable } from "../typical-gen/lock-home.ts";
 import { partsWithRowWords } from "../typical-gen-input.ts";
 import {
-  ALTRONIX_BOARD, ALTRONIX_BOARD_10A, LENEL_1100, LENEL_1300, LENEL_1320, LENEL_X2220, LENEL_X3300, LENEL_X4420, ALTRONIX_LOCK, ALTRONIX_LOCK_24, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_14AH, BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE, BRIVO_DOOR_BOARD, BRIVO_MAIN, BRIVO_PSB, VERTX_V100, VERTX_V1000, ALTRONIX_TROVE_VERTX, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
+  ALTRONIX_BOARD, ALTRONIX_BOARD_10A, ALTRONIX_MAXIMAL33D, LENEL_1100, LENEL_1300, LENEL_1320, LENEL_X2220, LENEL_X3300, LENEL_X4420, ALTRONIX_LOCK, ALTRONIX_LOCK_24, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_14AH, BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE, BRIVO_DOOR_BOARD, BRIVO_MAIN, BRIVO_PSB, VERTX_V100, VERTX_V1000, ALTRONIX_TROVE_VERTX, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
   LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_CONTROLLER, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1501, MERCURY_MP1502, MERCURY_MR16IN, MERCURY_MR52, TROVE1_LOCK_SUPPLY, TROVE1_SUPPLY, TROVE2_BOARD_SUPPLY, TROVE2_LOCK_SUPPLY, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
@@ -518,7 +518,10 @@ function supplies(family: PanelFamily, tag: string, dryLocks: number, cabinet: A
       { tag: `DPS1-${sfx}`, product: TROVE2_BOARD_SUPPLY, role: "board", inKit: true },
     ];
   }
-  return [...locksOf(ALTRONIX_LOCK, 1, true), { tag: `DPS1-${sfx}`, product: ALTRONIX_BOARD, role: "board", outside: true, enclosureTag: `DPS-${sfx}` }];
+  // Nine to sixteen locks take one 16-output supply, not two AL600ULACM: Schneider's 550 Madison hangs a Maximal33D on its
+  // 16-door panels and Galaxy one FPO250 a box (KAL-612 fixes 158, owner OK 2026-12-02 to change kal612-fixes-88).
+  const lockSupply = dryLocks > ALTRONIX_LOCK.outputs && dryLocks <= ALTRONIX_MAXIMAL33D.outputs ? ALTRONIX_MAXIMAL33D : ALTRONIX_LOCK;
+  return [...locksOf(lockSupply, 1, true), { tag: `DPS1-${sfx}`, product: ALTRONIX_BOARD, role: "board", outside: true, enclosureTag: `DPS-${sfx}` }];
 }
 
 /**
@@ -582,6 +585,8 @@ function amagBuild(count: number, monitors = 0): { boards: Board[]; cabinet: Ama
  */
 export function supplyBatteryCount(product: Pick<PlacedSupply["product"], "maker" | "model">): number {
   if (/^AL175/i.test(product.model)) return 0;
+  // Two on each of the Maximal33D's two supplies, as on two AL600ULACM: its box holds four (Altronix data sheet).
+  if (/^Maximal33/i.test(product.model)) return 4;
   return product.maker === "AMAG" ? 1 : 2;
 }
 const supplyPair = (p: PlacedSupply): Battery[] => Array.from({ length: supplyBatteryCount(p.product) }, () => BATTERY_7AH);

@@ -111,7 +111,8 @@ describe("a district of several schools (job 07 bug 4, gaps 1 and 3)", () => {
     const log = async () => (await ok("front", "show", "S")).rfiLog.filter((row: string) => /intercom/.test(row));
     expect(await log()).toEqual([]);
     await ok("sheet", "notes", "S", "B01", "--add", "The district has Verkada intercoms at some main entrances today.");
-    expect(await log()).toEqual(["Which doors at School One already have an intercom: CR-1-01 or CR-1-02? Plot gives each a new reader. If an intercom runs a door, that door needs only a new door contact."]);
+    // The issued RFI speaks for the contractor, not "Plot" (Ringwood, blind test 2 job 07 round 3 bug 1; owner OK 2026-12-02).
+    expect(await log()).toEqual(["Which doors at School One already have an intercom: CR-1-01 or CR-1-02? This set gives each a new reader. If an intercom runs a door, that door needs only a new door contact."]);
     await ok("device", "set", "S", "School One/CR-1-01", "--typical", "A40");
     expect(await log()).toEqual([]);
   }, 60_000);

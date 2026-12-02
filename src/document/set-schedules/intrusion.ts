@@ -43,7 +43,9 @@ const TAG: Readonly<Record<IntrusionPoint["role"], string>> = { bp: "BP", be: "B
  * job 03 bug 5). A contact on an overhead door Typical says so. With no Typical, or no part number, the words stay.
  */
 function partWords(host: SetScheduleHost, p: IntrusionPoint, words: string): string {
-  if (!["ms", "dpc", "ss", "gb", "ks", "sp"].includes(p.role)) return words;
+  // The wired panic button names its part too, "Wired Panic Button (Potter HUSD-15BL)": set 8 job 03's SE-705A names each
+  // point's device (KAL-612 fixes 158, owner OK 2026-12-02 to change kal612-fixes-128 and -135).
+  if (!["ms", "dpc", "ss", "gb", "ks", "sp", "pb"].includes(p.role)) return words;
   const typical = deviceTypical(host as never, p.device);
   const lead = typical ? (typical.wiring ? leadPart(typical) : typical.parts.find((part) => part.key === 1)) : undefined;
   const part = `${lead?.maker ?? ""} ${lead?.partNumber ?? ""}`.trim();

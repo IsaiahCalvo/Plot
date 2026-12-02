@@ -120,7 +120,8 @@ describe("an outdoor enclosure: sizes in gear list (item 2) and where its UPS st
     await ok("sheet", "area", "add", ENC, "B01", "--rect", "21,12,2,2", "--floor", "1", "--name", "Bathroom building");
     const named = (await ok("job", "check", ENC)).checks.enclosureUps.hints[0] as string;
     expect(named).toMatch(/The nearest indoor place on the plan is Bathroom building, about \d+ ft away\./);
-    expect(named).toContain('--description "1500 VA UPS, in Bathroom building, feeds the Enclosure"');
+    // Normal case in the app's own sentence (docs/ui/writing-rules.md, the owner's rules of 2026-10-02; owner OK 2026-12-02).
+    expect(named).toContain('--description "1500 VA UPS, in Bathroom building, feeds the enclosure"');
     await ok("gear", "set", ENC, "Camera Enclosure", "UPS-Camera Enclosure", "--description", "1500 VA UPS, in Bathroom building, feeds the Enclosure");
     expect((await ok("job", "check", ENC)).checks.enclosureUps).toBeUndefined();
   }, 240_000);

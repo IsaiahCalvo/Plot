@@ -79,8 +79,8 @@ export function withGatewaySupplies(build: PanelBuild): PanelBuild {
 export const HUB_CLOSET_PART = "AL600ULACMCB";
 export const hubClosetSupplyName = (room: string): string => `Hub Supply in ${room}`;
 
-/** The Verkada hub kinds that share the closet's hub supply: the ENGAGE hub (see withHubClosetSupply for the PIM). */
-const CLOSET_FED_HUBS = /ACCX-HUB-GWE/i;
+/** The Verkada hub kinds that share the closet's hub supply: the ENGAGE hub and the PIM hub (see withHubClosetSupply). */
+const CLOSET_FED_HUBS = /ACCX-HUB-(GWE|PIM)/i;
 
 /**
  * A Verkada panel's hubs past the first on its bus take 12 VDC from one supply in the panel's closet, each on its own
@@ -88,11 +88,11 @@ const CLOSET_FED_HUBS = /ACCX-HUB-GWE/i;
  * - ENGAGE hubs (ACCX-HUB-GWE): South River ES calculator (blind test set 5 job 02: 4 for 4 closets), East Rockaway
  *   (blind test set 3 job 02: "local AL600 supply in each serving closet; provide each GWE an individual 12VDC feed on
  *   the same 18/4 cable"), Avon (hub job 05).
- * PIM hubs (ACCX-HUB-PIM) are not on it yet. EDC powers them the same way (South River ES design p.1 and p.2, the AD400
- * gateways on "12V + RS-485" from the closet AL600; New Hanover SOW Rev B: "18/2 unshielded (12 V power) cable runs
- * between remote PIMs and the AC12"), but test/kal612-fixes-59.test.ts and kal612-fixes-70.test.ts hold each PIM past
- * the first on its own AL175ULX ("Supply at GW-"), so that change waits for the owner (docs/research/rule-evidence-audit.md,
- * fixes 73). Add the PIM to CLOSET_FED_HUBS then; the BOM, H01, terminations and the Cable Schedule's E2 follow.
+ * - PIM hubs (ACCX-HUB-PIM), the same way (KAL-612 fixes 158, owner OK 2026-12-02 to change kal612-fixes-59, -70 and
+ *   -73, which held each PIM past the first on its own AL175ULX): South River ES design p.1 and p.2, the AD400 gateways
+ *   on "12V + RS-485" from the closet AL600; New Hanover SOW Rev B: "18/2 unshielded (12 V power) cable runs between
+ *   remote PIMs and the AC12". New Hanover's page asks "each additional PIM" its own 12 VDC supply, and one fused
+ *   AL600 output a hub gives each its own feed.
  * A lone hub past the first keeps its own AL175ULX where it hangs (hub job 115 gap 4, bughunt-8). A panel in no closet
  * room, a hub not on a plan, and a kept or owner's hub keep the old way. Marks each landing so fed (Landing.closetHubSupply).
  */
@@ -138,8 +138,11 @@ export const hubClosetSupplies = (mA: number, outputs: number): number => (outpu
 
 /**
  * A lone ENGAGE hub past the first on its panel takes the hub supply in its panel's closet when that closet already has
- * one with room (outputs and amps as Altronix rates them), or when two lone ones in one closet can share one, instead
- * of an AL175ULX by the hub. EDC buys one AL600ULACMCB and battery a closet for all the closet's hubs, and no AL175ULX
+ * one, or when two lone ones in one closet can share one, instead of an AL175ULX by the hub. A ninth hub buys a second
+ * AL600 (one per 8 outputs or 6 A, as Altronix rates the ACM8CB), whatever the panel split: it once kept an AL175ULX when
+ * the first AL600 was full (KAL-612 fixes 158; owner OK 2026-12-02 to change kal612-fixes-80; South River ES sizes its
+ * closet AL600s by amps, "Estimated 2.5/6A Total Draw", design p.3, and buys no AL175ULX for an ENGAGE hub; East
+ * Rockaway asks "an individual 12VDC feed" for each GWE from local AL600s). EDC buys one AL600ULACMCB and battery a closet for all the closet's hubs, and no AL175ULX
  * (South River ES calculator and design p.1 and p.2 closet boxes, blind test set 5 job 02; round 5 gap 5: Plot bought
  * 2 AL175ULX by GW-1-09 and GW-2-13 while each closet's AL600 had about 5 A spare). A closet with no other hub supply
  * keeps the lone hub's AL175ULX where it hangs (hub job 115 gap 4, test/kal612-fixes-73.test.ts).
@@ -158,16 +161,9 @@ export function shareHubClosetSupply(builds: readonly PanelBuild[]): PanelBuild[
       return own.length === 1 && !own[0]!.closetHubSupply ? [{ index, landing: own[0]! }] : [];
     });
     if (lone.length === 0 || fed.length + lone.length < 2) continue;
-    let mA = fed.reduce((sum, l) => sum + hubDrawMa(l), 0);
-    let count = fed.length;
-    // Supplies the closet buys anyway (at least one once two hubs share it); a lone hub joins while they hold it.
-    const bought = Math.max(1, hubClosetSupplies(mA, count));
-    for (const { index, landing } of lone) {
-      if (hubClosetSupplies(mA + hubDrawMa(landing), count + 1) > bought) continue;
-      mA += hubDrawMa(landing);
-      count += 1;
-      out[index] = markClosetFed(out[index]!, [landing]);
-    }
+    // Every lone hub joins, even past a full supply: the closet then buys one more AL600 per 8 hubs or 6 A
+    // (hubClosetSupplies), never an AL175ULX beside the closet's AL600s (KAL-612 fixes 158).
+    for (const { index, landing } of lone) out[index] = markClosetFed(out[index]!, [landing]);
   }
   return out;
 }

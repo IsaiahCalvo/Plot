@@ -251,7 +251,8 @@ describe("item 1 and 2 on a two-floor job (blind test set 8 job 03)", { timeout:
     for (const x of ["3", "4"]) await ok("device", "add", "R", "--block", "DPC", "--sheet", upstairs, "--at", `${x},3`);
     const zones = await rows("R", "intrusion");
     const db = zones.find((row) => row.cells["Point Name"] === "DB-1-01")!.cells;
-    expect(db["Block Type"]).toBe("Wired Panic Button");
+    // Names its part, as the other zone rows do: set 8 job 03 SE-705A names each point's device (owner OK 2026-12-02).
+    expect(db["Block Type"]).toBe("Wired Panic Button (Potter HUSD-15BL)");
     // DB-1-01 sorts before DPC-1-01, so it takes the panel's first zone and DPC-1-08 the added expander's.
     expect(db["Panel/Expander and Input"]).toBe("BP-1-01 Z1 (auto)");
     expect(zones.find((row) => row.cells["Point Name"] === "DPC-1-08")!.cells["Panel/Expander and Input"]).toBe("BE-1-01 Z1 (auto)");

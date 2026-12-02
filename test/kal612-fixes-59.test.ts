@@ -64,17 +64,22 @@ describe("Verkada hub power and cable (gap 1)", () => {
     // The first hub on the bus takes both pairs from the panel; the others chain the data and take power where they hang.
     const powered = cable.filter((row) => /^GW-/.test(row.From ?? "") && row.Cable === "E2");
     expect(powered).toHaveLength(3);
-    const local = powered.filter((row) => /^Supply at GW-/.test(row.To ?? ""));
+    // Each next hub's 12 VDC home-runs to the closet's AL600, one fused output a hub: South River ES design p.1, p.2 (AD400
+    // gateways on "12V + RS-485" from the closet AL600); New Hanover SOW Rev B ("18/2 unshielded (12 V power) cable runs
+    // between remote PIMs and the AC12"). Owner OK 2026-12-02.
+    const local = powered.filter((row) => /^Hub Supply in IDF/.test(row.To ?? ""));
     expect(local).toHaveLength(2);
-    for (const row of local) expect(Number.parseFloat(row.Length ?? "")).toBeLessThan(15);
+    for (const row of local) expect(Number.parseFloat(row.Length ?? "")).toBeGreaterThan(15);
     expect(cable.filter((row) => /^GW-/.test(row.From ?? "") && row.Cable === "L7").map((row) => row.To)).toEqual([expect.stringMatching(/^ACP-1-01/), "GW-1-01", "GW-1-02"]);
     // Two hubs past the first, in two rooms: two supplies, not one shared across rooms.
-    expect((await bom("H")).find((row) => row["Part Number"] === "AL175ULX")?.Qty).toBe("2");
+    // Both now on the closet's AL600, one output each, so no AL175ULX by a hub (South River ES; owner OK 2026-12-02).
+    expect((await bom("H")).find((row) => row["Part Number"] === "AL175ULX")?.Qty).toBeUndefined();
     expect((await bom("H")).some((row) => row["Part Number"] === "L7")).toBe(false);
     expect(JSON.stringify(await run("typical", "show", "H", "M18"))).toMatch(/18\/2|L7/);
     // The riser carries one E2 home, and labor counts one shielded run a hub (the calculator's C33), not one a cable.
     const riser = await run("riser", "show", "H");
-    expect(riser.groups.find((g: { devices: string[] }) => g.devices.includes("GW-1-02"))?.cables).toBe("(3) L7, (1) E2");
+    // Each hub's E2 now home-runs to the closet AL600, one output a hub (South River ES design p.1, p.2; owner OK 2026-12-02).
+    expect(riser.groups.find((g: { devices: string[] }) => g.devices.includes("GW-1-02"))?.cables).toBe("(3) L7, (3) E2");
     const labor = (await run("labor", "show", "H")).lines.find((line: { rate: string }) => line.rate === "ac.wire.shielded");
     expect(labor?.qty).toBe(3);
   }, 120_000);
@@ -82,7 +87,8 @@ describe("Verkada hub power and cable (gap 1)", () => {
   it("hubs in one room still share one supply (Norwood)", async () => {
     await hubJob("H2");
     await run("device", "set", "H2", "GW-1-02", "GW-1-03", "--location", "Room 116");
-    expect((await bom("H2")).find((row) => row["Part Number"] === "AL175ULX")?.Qty).toBe("1");
+    // The one supply they share is the closet's AL600 (South River ES design p.1, p.2; owner OK 2026-12-02).
+    expect((await bom("H2")).find((row) => row["Part Number"] === "AL600ULACMCB")?.Qty).toBe("1");
   }, 120_000);
 });
 

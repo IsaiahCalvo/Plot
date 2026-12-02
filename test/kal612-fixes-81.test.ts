@@ -117,6 +117,7 @@ describe("plan words in the app's own sentence read in sentence case (item 4)", 
   });
 
   it("gives the UPS words G02 and the BOM print", () => {
-    expect(upsWords(planWordsInSentence("MASONRY BUILDING"))).toBe("1500 VA UPS, in the masonry building, feeds the Enclosure");
+    // Normal case in the app's own sentence (docs/ui/writing-rules.md, the owner's rules of 2026-10-02; owner OK 2026-12-02).
+    expect(upsWords(planWordsInSentence("MASONRY BUILDING"))).toBe("1500 VA UPS, in the masonry building, feeds the enclosure");
   });
 });

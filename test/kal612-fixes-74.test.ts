@@ -65,7 +65,8 @@ describe("six pole multisensors on one outdoor enclosure (items 1, 2, 3, 4 and 5
     const all = await boxes(JOB, "Camera Enclosure");
     expect(all.filter((box) => box.kind === "outdoorEnclosure").map((box) => box.model)).toEqual(["ALT-WP5"]);
     expect(all.filter((box) => box.kind === "networkSwitch")).toHaveLength(2);
-    expect(all.find((box) => box.kind === "ups")?.description).toBe("1500 VA UPS, indoors, feeds the Enclosure");
+    // Normal case in the app's own sentence (docs/ui/writing-rules.md, the owner's rules of 2026-10-02; owner OK 2026-12-02).
+    expect(all.find((box) => box.kind === "ups")?.description).toBe("1500 VA UPS, indoors, feeds the enclosure");
     expect((await failing(JOB)).filter((text) => /don't fit/.test(text))).toEqual([]);
   }, 120_000);
 

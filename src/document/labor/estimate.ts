@@ -174,8 +174,6 @@ class Tally {
   private readonly misses = new Map<string, { system: string; item: string; qty: number; devices: string[]; why: string }>();
   /** Lines priced from the job, not the rate: the dollars for the line. */
   private readonly amounts = new Map<string, number>();
-  /** Units of a line that buy their part with no battery (`addBare`), so the line's words leave the battery out. */
-  private readonly bare = new Map<string, number>();
   /** Units of a line by kind (`addKind`), so the line's words name what they are. */
   private readonly kinds = new Map<string, Map<string, number>>();
   readonly notes: string[] = [];
@@ -233,19 +231,6 @@ class Tally {
   }
 
   /**
-   * Count units whose part comes with no battery: the AL175ULX by a wireless lock hub (bom.ts hubSupplyPlan buys it no
-   * battery, as the older tests kal612-fixes-59 and -70 hold). The supply rate's words say "power supply and battery",
-   * true of a closet AL600 or a door's gateway supply, which buy one; blind test set 5 job 02 round 4 bought 11
-   * AL175ULX and no battery under that line.
-   */
-  addBare(id: string, qty: number, tag?: string): void {
-    if (qty <= 0) return;
-    this.add(id, qty, tag);
-    const key = `${this.scope ?? calculatorOfRate(id)}|${id}`;
-    if (this.qty.has(key)) this.bare.set(key, (this.bare.get(key) ?? 0) + qty);
-  }
-
-  /**
    * Count units of a rate as one kind of thing the rate's words don't name alone: a keypad on the reader rows (EDC's
    * calculator counts a keypad as a reader, C5 "Reader type: reader or keypad"), or the bus an alarm run rides
    * ("Corbus", "Bell output"). The line's words then name it (blind test set 7 job 02, round 4 rank 7: a DSC keypad
@@ -261,15 +246,13 @@ class Tally {
     this.kinds.set(key, kinds);
   }
 
-  /** A line's words: the battery left out when none of its units buys one, and named as "where bought" when some do. */
+  /** A line's words: its family's, or the kinds it counts, else the rate's own. */
   private taskOf(rate: LaborRate, key: string, qty: number): string {
     const family = this.family ? familyTask(rate.id, this.family) : null;
     if (family) return family;
     const kinds = this.kinds.get(key);
     if (kinds) return kindTask(rate, kinds, qty);
-    const bare = this.bare.get(key) ?? 0;
-    if (bare === 0 || !/ power supply and battery,/.test(rate.task)) return rate.task;
-    return bare >= qty ? rate.task.replace(/^Wireless lock gateway power supply and battery,/, "Wireless lock hub power supply, no battery,") : rate.task.replace(/ power supply and battery,/, " power supply, and its battery where one is bought,");
+    return rate.task;
   }
 
   /** Hours counted so far on a calculator's lines. */
@@ -940,12 +923,13 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   head("ac.closet", closetCount);
   // The supplies of Verkada's hubs past the first, as the BOM buys them (set-schedules/bom.ts hubSupplyPlan). A closet's
   // AL600ULACMCB rides on that closet's row, as East Rockaway's V2 prices its four AL600 gateway supplies in C25 and
-  // South River ES's in its 4 closets; one in a closet with no controller, and each AL175ULX hung by a hub outside any
-  // closet, takes that row's 1.75 h (ac.gateway.supply; blind test set 5 job 02 round 2: 11 supplies, no hours).
+  // South River ES's in its 4 closets; one in a closet with no controller takes that row's 1.75 h (ac.gateway.supply).
+  // An AL175ULX hung by a hub takes none: no EDC job prices one. New Hanover's calculators (blind test set 4 job 01) buy
+  // Murrayville's 3 hub supplies and price none, with the hub's own 2.5 h and the closet row; South River ES has no
+  // supply by a hub (KAL-612 fixes 158, owner OK 2026-12-02 to change kal612-fixes-73; it took 1.75 h each).
   const counted = new Set([...closets.map((row) => row.closetId), ...intercomClosets]);
   const plan = hubSupplyPlan(doc as unknown as SetScheduleHost, doc.devices.filter((device) => lockPowerValue(deviceField(device, "lockPower")) !== "At door"));
   for (const closet of plan.closets) if (!counted.has(closet.key)) t.add("ac.gateway.supply", closet.qty, ctx.tag(closet.hubs[0]!));
-  for (const room of plan.local.rooms) t.addBare("ac.gateway.supply", room.qty, ctx.tag(room.hubs[0]!));
   for (const { closetId } of closets) {
     const mine = newBoards.filter((row) => row.closet === closetId).map((row) => row.item);
     const heads = mine.filter((item) => MERCURY_HEAD.test(item.partNumber));
