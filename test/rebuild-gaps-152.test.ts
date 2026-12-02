@@ -34,7 +34,8 @@ describe("rebuild gaps 152 to 155", () => {
     await ok("device", "add", "R", "--block", "CD43", ...Array.from({ length: 60 }, (_, k) => ["--at", `${2 + (k % 10)},${3 + Math.floor(k / 10)}`]).flat(), "--sheet", "B01");
     const words = issueWarnings(readPlot(path.join(root, "R", "R.plt")).document as never);
     // The small pick is Middle Atlantic's smallest closed rack, the 8U EWR-8 (KAL-627).
-    expect(words.some((line) => /rack holds 8U/.test(line))).toBe(true);
+    // --rack 6 now buys a true 6U, the Echogear EDC's Hillsdale Verkada calculator 3.7 row 46 buys (owner OK 2026-12-02).
+    expect(words.some((line) => /rack holds 6U/.test(line))).toBe(true);
   }, 90_000);
 
   it("154-1, 154-2: an Aruba AP buys one mount for its ceiling and no Central subscription (EDC's jobs buy none)", async () => {

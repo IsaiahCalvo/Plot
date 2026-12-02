@@ -1959,7 +1959,7 @@ export function ownLaborLine(line: OwnLine, t: { crewRate(id: string): number | 
 /** The crew an own line's hours sell at when it names none: the cabling crew, EDC's field crew for work no calculator prices. */
 export const OWN_DEFAULT_CREW = "cabling";
 
-/** The conduit row for a trade size; a route with no size is Plot's default 3/4". Null past 2". */
+/** The conduit row for a trade size; a route with no size is Plot's default 3/4". Null past 4". */
 function conduitRate(size: string): string | null {
   const inches = tradeSizeInches(size) ?? 0.75;
   if (inches <= 0.75) return "cabling.conduit.075";
@@ -1967,6 +1967,10 @@ function conduitRate(size: string): string | null {
   if (inches <= 1.25) return "cabling.conduit.125";
   if (inches <= 1.5) return "cabling.conduit.15";
   if (inches <= 2) return "cabling.conduit.2";
+  if (inches <= 2.5) return "cabling.conduit.25";
+  if (inches <= 3) return "cabling.conduit.3";
+  if (inches <= 3.5) return "cabling.conduit.35";
+  if (inches <= 4) return "cabling.conduit.4";
   return null;
 }
 
@@ -1986,7 +1990,7 @@ function conduitLabor(ctx: Ctx): void {
     if (row.feet === null || row.feet <= 0) continue;
     const rate = conduitRate(row.size);
     if (rate) t.add(rate, row.feet);
-    else t.miss("Network", `Conduit ${row.size}`, row.pathways[0] ?? "", "Plot has labor units for conduit up to 2 in. only.", row.feet);
+    else t.miss("Network", `Conduit ${row.size}`, row.pathways[0] ?? "", "Plot has labor units for conduit up to 4 in. only.", row.feet);
   }
   if (work.unmeasured.length) t.notes.push(`Conduit on a plan with no scale adds no hours: ${work.unmeasured.join(", ")}.`);
 }

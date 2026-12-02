@@ -221,7 +221,9 @@ export function gapSpots(left: readonly ConePoint[], sampleSqFt: number, perFt: 
 export function gapSpotWords(spot: GapSpot, aimed = true): string {
   const at = `${spot.at.xIn},${spot.at.yIn}${aimed ? `, aimed ${spot.aimDeg}°` : ""}`;
   if (spot.mount.kind === "wall") return `on the wall at ${at}`;
-  if (spot.mount.fromPlan === "lot") return `at "${spot.mount.name}" (the plan's words), on a light pole there or a new pole, at ${at}`;
+  // A lot spot counts as no new pole (newPoles 0), so its words say the light pole too: Red Bank's lighting sheet and
+  // Carteret's design hang lot cameras on the lot's light poles (KAL-612 fixes 159).
+  if (spot.mount.fromPlan === "lot") return `at "${spot.mount.name}" (the plan's words), on a light pole there, at ${at}`;
   if (spot.mount.fromPlan === "pole") return `on the light pole the plan marks "${spot.mount.name}" at ${at}`;
   if (spot.mount.fromPlan === "building") return `on "${spot.mount.name}" (the plan's words) at ${at}`;
   if (spot.mount.kind === "area") return `on ${spot.mount.name} at ${at}`;

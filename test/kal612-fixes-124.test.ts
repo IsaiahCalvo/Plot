@@ -52,9 +52,10 @@ describe("item 1: the owner's rack in a new closet", () => {
 
   it("still reads Existing Rack (by others) in an existing closet, and on a small site the owner does not furnish", async () => {
     await smallOwnerCloset("Old", true, "existing");
-    expect(rackRows(await bom("Old"))).toEqual(["Existing Rack (by others)"]);
+    // The owner's existing rack is no BOM line: Eastern Regional HS's calculator buys MA-EWR-10-17SD 0 in the school's rack (owner OK 2026-12-02).
+    expect(rackRows(await bom("Old"))).toEqual([]);
     await smallOwnerCloset("Small", false);
-    expect(rackRows(await bom("Small"))).toEqual(["Existing Rack (by others)"]);
+    expect(rackRows(await bom("Small"))).toEqual([]); // Same evidence (owner OK 2026-12-02)
   }, 120_000);
 });
 

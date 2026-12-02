@@ -124,7 +124,7 @@ export function renderFileMenuHtml(input: {
         <button type="button" class="menu-item" role="menuitem" data-open-purge ${input.busy ? "disabled" : ""}>${icon("eraser")}<span>Clean up unused items…</span></button>
         <div class="menu-rule"></div>
         <button type="button" class="menu-item" role="menuitem" data-empty-create ${input.busy ? "disabled" : ""}>${icon("file")}<span>New Project…</span></button>
-        <button type="button" class="menu-item" role="menuitem" data-open-another ${input.busy ? "disabled" : ""}>${icon("folder")}<span>Open another job…</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-open-another ${input.busy ? "disabled" : ""}>${icon("folder")}<span>Open another Project…</span></button>
         <div class="menu-rule"></div>
         <button type="button" class="menu-item" role="menuitem" data-open-shortcuts>${icon("keyboard")}<span>Keyboard shortcuts</span><kbd>${keyText("shortcuts")}</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-open-about>${icon("info")}<span>About Plot…</span></button>
@@ -198,7 +198,7 @@ export function renderOpenPlotsDialogHtml(input: {
   return `
     <div class="dialog-backdrop" data-open-dialog>
       <div class="dialog open-dialog" role="dialog" aria-modal="true" aria-labelledby="open-plots-title">
-        <h2 id="open-plots-title">Open a job</h2>
+        <h2 id="open-plots-title">Open a Project</h2>
         ${input.loading && !rows ? landingSkeletonHtml(4) : rows ? `<ul class="landing-list plots${input.canDelete ? " has-delete" : ""}" aria-label="Projects">${rows}</ul>` : `<p class="empty-note">No Projects yet. New Project makes one.</p>`}
         <div class="dialog-actions">
           <button type="button" class="p-btn" data-open-cancel ${input.busy ? "disabled" : ""}>Cancel</button>

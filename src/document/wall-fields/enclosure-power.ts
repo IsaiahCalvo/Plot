@@ -73,6 +73,15 @@ export function takesDinSupply(partNumber: string): boolean {
   return partNumber.trim().toUpperCase() === (GEAR.IE4000?.partNumber ?? "").toUpperCase();
 }
 
+/**
+ * A switch that powers its own PoE ports from 120 VAC, so no Altronix POE360 feeds it: NVT Phybridge's CLEER switches
+ * (NV-CLR-024-10G: built-in AC supply and PoE budget, NVT Phybridge CLEER24 data sheet). The POE360 is a 56 VDC supply for
+ * Altronix's NetWay boards (DS_POE360; Carteret INT p.3 feeds three NetWay boards from three POE360).
+ */
+export function ownsPoeSupply(partNumber: string): boolean {
+  return /^NV-CLR-/i.test(partNumber.trim());
+}
+
 /** The DIN-rail supply for one switch's load (its own draw and its cameras' port watts): 240 W, else 480 W. */
 export function dinSupplyFor(watts: number): Equipment {
   return DIN_SUPPLY(watts <= 240 ? 240 : 480);

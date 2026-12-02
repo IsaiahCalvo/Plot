@@ -444,9 +444,15 @@ export const TYPICAL_COMMANDS: Command[] = [
         const library = shownLibrary(ctx.root);
         const source = library.typicals.find((t) => t.id === from || t.library?.id === from || typicalCode(t).toUpperCase() === from.toUpperCase());
         if (!source) throw new Error(`The library has no Typical "${from}". It has: ${library.typicals.map(typicalCode).join(", ")}`);
+        // A copy patched into another product is no longer this one: a fresh copy comes in beside it (hub job 133 gap 3).
+        const haveIn = (doc: PlotDocument) => doc.typicals.find((t) => libraryIdOf(t) === libraryIdOf(source) && !libraryCopyDrifted(t) && !libraryCopyEdited(t));
+        // A second copy takes a number no library Typical of its family holds, so a library code the job takes later
+        // keeps its own code: an N1 copy as N2 made library N2 (an Axis camera) come in as N3, and `--typical N2` hints
+        // named the copy (KAL-612 fixes 159).
+        const againNumber = (doc: PlotDocument) => Math.max(nextTypicalNumber(doc.typicals, source.family), nextTypicalNumber(library.typicals, source.family));
+        const againLabel = read(ctx, args, (doc) => (haveIn(doc) && bool(args, "again") ? `Add Typical ${source.family}${againNumber(doc)}, a second copy of library ${typicalCode(source)}` : undefined));
         return write(ctx, args, (doc) => {
-          // A copy patched into another product is no longer this one: a fresh copy comes in beside it (hub job 133 gap 3).
-          const have = doc.typicals.find((t) => libraryIdOf(t) === libraryIdOf(source) && !libraryCopyDrifted(t) && !libraryCopyEdited(t));
+          const have = haveIn(doc);
           // --again: a second job Typical from one library code, as two camera kinds on one mount (CM5 and CM7 on Q23's
           // corner mount, blind test set 7 job 03 gap 13), each to be edited apart.
           if (have && !bool(args, "again")) throw new Error(`This job has library Typical ${typicalCode(source)} already, as ${typicalCode(have)}. Edit ${typicalCode(have)} instead. For a second copy to edit apart, add --again.`);
@@ -455,11 +461,13 @@ export const TYPICAL_COMMANDS: Command[] = [
           // needed after (blind test set 7 job 04 round 2, bug 2).
           const id = `typical-${crypto.randomUUID()}`;
           const patch = patchFrom(args, doc);
+          const number = have ? againNumber(doc) : null;
           return [
             { type: "copyLibraryTypical", typical: source, cableTypes: library.cableTypes, id } as PlotAction,
+            ...(number !== null ? [{ type: "setTypicalCode", typicalId: id, family: source.family, number } as PlotAction] : []),
             ...(Object.keys(patch).length ? [{ type: "editTypical", typicalId: id, patch } as PlotAction] : []),
           ];
-        });
+        }, againLabel);
       }
       const kind = need(args, "kind", `one of ${TYPICAL_KINDS.join(", ")}`);
       if (!isTypicalKind(kind)) throw new Error(`A Typical kind is one of ${TYPICAL_KINDS.join(", ")}`);

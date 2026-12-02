@@ -132,7 +132,8 @@ describe("Section G lays itself out and follows the plan", () => {
     ]);
     const sheet3 = doc.sections.find((s) => s.letter === "B")!.sheets[0]!.id;
     doc = drop(doc, sheet3, "block-sw", 30, 15, "MDF 1-01");
-    expect(g(doc).sheets.map((s) => s.titleBlock.drawingTitle)).toEqual(["Schedules", "Wall Layouts and Rack Elevations 1 of 3", "Wall Layouts and Rack Elevations 2 of 3", "Wall Layouts and Rack Elevations 3 of 3"]);
+    // The new MDF's page draws no rack: "Wall Layouts", as Galaxy SEC-G01-P1 titles a rack-less page (owner OK 2026-12-02).
+    expect(g(doc).sheets.map((s) => s.titleBlock.drawingTitle)).toEqual(["Schedules", "Wall Layouts and Rack Elevations 1 of 2", "Wall Layouts", "Wall Layouts and Rack Elevations 2 of 2"]);
     expect(() => act(doc, { type: "deleteSheet", sheetId: "G1", devices: "unplace" })).toThrow();
   });
 

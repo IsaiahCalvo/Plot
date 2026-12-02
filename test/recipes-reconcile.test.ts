@@ -89,7 +89,7 @@ describe("one numbering rule in Section G", () => {
     // His titles stay, and go with their pages.
     expect(sheet(after, "G2")?.titleBlock.drawingTitle).toBe("MDF Wall");
     expect(sheet(after, "G6")?.titleBlock.drawingTitle).toBe("Cable Schedule, All Floors");
-    expect(sheet(after, "G3")?.titleBlock.drawingTitle).toBe("Wall Layouts and Rack Elevations 2 of 4");
+    expect(sheet(after, "G3")?.titleBlock.drawingTitle).toBe("Wall Layouts and Rack Elevations 2 of 3"); // a page with no rack is "Wall Layouts", as Galaxy SEC-G01-P1 (owner OK 2026-12-02)
     const g = section(after, "G");
     expect(g.map((line) => line.split(" ")[0])).toEqual(["G1", "G2", "G3", "G4", "G5", "G6"]);
     expect(g[0]).toBe("G1 enclosure");
@@ -97,7 +97,7 @@ describe("one numbering rule in Section G", () => {
     expect(g[4]).toBe(`G5 wall:${closetId(after, "IDF 3")}`);
     expect(g[5]).toBe("G6 schedule:cable:1");
     expect(sheet(after, "G6")?.generated?.title).toBe("Cable Schedule");
-    expect(sheet(after, "G5")?.name).toBe("Wall Layouts and Rack Elevations 4 of 4");
+    expect(sheet(after, "G5")?.name).toBe("Wall Layouts"); // a page with no rack is "Wall Layouts", as Galaxy SEC-G01-P1 (owner OK 2026-12-02)
     const { pages } = await ok("page", "list", JOB);
     expect(pages.filter((page: { sheet: string }) => page.sheet.startsWith("G")).map((page: { sheet: string; kind: string }) => `${page.sheet} ${page.kind}`)).toEqual([
       "G01 enclosureSchedule",

@@ -56,9 +56,10 @@ export const AVIGILON_CEILING_MULTISENSORS: readonly TypicalSpec[] = [AVIGILON_R
 export const AVIGILON_CAMERAS: readonly TypicalSpec[] = [AVIGILON_N60, AVIGILON_N61, AVIGILON_R40, AVIGILON_R41, AVIGILON_R42, AVIGILON_R43, AVIGILON_R44, AVIGILON_R45, AVIGILON_P30];
 
 /**
- * Rows a Typical should buy that its drawing does not show (not yet bought: the owner rules on keyed extras first): the H5A multisensor is "Camera Only" and takes an adapter and a
- * dome cover (H5A multisensor datasheet: H5AMH-AD-DOME1 outdoor surface adapter, H5AMH-DO-COVR1 clear dome cover; the
- * pendant adapter takes the same cover).
+ * Rows a Typical buys that its drawing does not show, keyed past the drawn parts (KAL-612 fixes 159, owner OK 2026-12-02):
+ * the H5A multisensor is "Camera Only" and takes an adapter and a dome cover (H5A multisensor datasheet: H5AMH-AD-DOME1
+ * outdoor surface adapter, H5AMH-DO-COVR1 clear dome cover; the pendant adapter takes the same cover). R46 and R47 are
+ * the same camera on the same surface ceiling.
  */
 const COVER = { description: "Dome Cover, Clear", maker: "Avigilon", partNumber: "H5AMH-DO-COVR1" };
 const SURFACE = { description: "Outdoor Surface Adapter", maker: "Avigilon", partNumber: "H5AMH-AD-DOME1" };
@@ -67,4 +68,15 @@ export const AVIGILON_EXTRA_ROWS: Readonly<Record<string, readonly (typeof COVER
   R44: [SURFACE, COVER],
   R43: [COVER],
   R45: [COVER],
+  R46: [SURFACE, COVER],
+  R47: [SURFACE, COVER],
 };
+
+/** A Typical's parts with its keyed extra rows (AVIGILON_EXTRA_ROWS) after the drawn ones. */
+export function withAvigilonExtras<T extends { readonly key: number; readonly partNumber: string }>(code: string, parts: readonly T[]): (T | (typeof COVER & { key: number; byOthers: false }))[] {
+  let rows: (T | (typeof COVER & { key: number; byOthers: false }))[] = [...parts];
+  for (const add of AVIGILON_EXTRA_ROWS[code] ?? []) {
+    if (!rows.some((row) => row.partNumber === add.partNumber)) rows = [...rows, { key: Math.max(0, ...rows.map((row) => row.key)) + 1, ...add, byOthers: false }];
+  }
+  return rows;
+}

@@ -37,7 +37,7 @@ describe("rebuild gap 163-5", () => {
     await ok("closet", "add", "G", "--floor", "1", "--name", "MDF");
     await ok("device", "add", "G", "--block", "CD43", "--sheet", "B01", "--at", "5,5", "--at", "6,5");
     const bom = rowsOf(await ok("schedule", "show", "G", "bom"));
-    expect(bom.some((row) => row.Description === "Existing Rack (by others)")).toBe(true);
+    expect(bom.some((row) => row.Description === "Existing Rack (by others)")).toBe(false); // the owner's existing rack is no BOM line: Eastern Regional HS calculator, rack 0 (owner OK 2026-12-02)
     expect(bom.some((row) => /patch panel|VPM-4/i.test(`${row.Description} ${row["Part Number"]}`))).toBe(false);
   }, 90_000);
 });

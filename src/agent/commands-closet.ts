@@ -190,10 +190,12 @@ const NETWORKS: readonly NetworkBy[] = ["edc", "others"];
 /** The --rack word as a choice: "8U" and "8" are the 8U wall rack (saved as "6"), "18-floor" is "18f". */
 function rackWord(text: string | undefined): string | undefined {
   const word = text?.toLowerCase().trim().replace(/u$/, "").replace(/^18u?[- ]?(floor|f|wheels)$/, "18f");
-  return word === "8" ? "6" : word;
+  // 6 buys a true 6U, the Echogear EGAV-PRE6U600D EDC's camera calculator buys ("ECHOGEAR 6U Compact Wall Rack",
+  // Hillsdale Memorial Park, Verkada Calculator 3.7 row 46); 8 buys Middle Atlantic's 8U EWR-8-17SD, which a saved "6" still is.
+  return word === "8" ? "6" : word === "6" ? "6e" : word;
 }
 
-const RACKS: readonly RackChoice[] = ["auto", "3", "4", "6", "10", "12", "18", "18f", "25", "42", "45", "existing", "none"];
+const RACKS: readonly RackChoice[] = ["auto", "3", "4", "6", "6e", "10", "12", "18", "18f", "25", "42", "45", "existing", "none"];
 
 export const CLOSET_COMMANDS: Command[] = [
   { name: "closet list", usage: "plot closet list <job>", summary: "Every closet (MDF, IDF 2): room, floor, building, contents, main, how many Devices run there, and the floor rules.", run: (ctx, args) => read(ctx, args, closetList) },
@@ -267,8 +269,8 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet wall",
-    usage: "plot closet wall <job> <closet> [--wall new|existing] [--network edc|others] [--switches aruba|meraki|eagleeye] [--rack auto|4|6|10|12|18|25|42|45|existing|none] [--plot wall,network,rack,switches|all]  |  plot closet wall <job> <closet>|all --patch-panels others|edc",
-    summary: "For the wall field (Section G): a new plywood wall or an existing one, who furnishes the network gear, who makes the switches (HPE Aruba, Cisco Meraki or Eagle Eye Networks), and the rack (auto: Plot sizes it; 3U or 4U (a VPM-3 or VPM-4 vertical panel mount, for one switch and its patch panel), 8, 10 (Middle Atlantic EWR-10-17SD), 12 or 18U on the wall; 18f, an 18U floor rack on wheels; 25 or 42U floor cabinets; the existing rack, by others; or none: no rack, the switch and the rest hang on the wall). --plot puts Plot's choice back for the ones named. Each choice is a hand change: plot override list shows it. One box: plot gear set. A rack by its part number: plot gear set <job> <closet> RACK-1-01 --model EWR-10-17SD (any catalog rack; EGAV-PRE6U600D is a true 6U). A wall rack set on the floor for now: plot gear set <job> <closet> RACK-1-01 --stand floor. --patch-panels others says the owner has the patch panels in a closet on the owner's network (all: every such closet): the riser prints PP (By Others), and the Bill of Materials buys no patch panel or cable manager there while you still pull the CAT6; edc gives them back to you.",
+    usage: "plot closet wall <job> <closet> [--wall new|existing] [--network edc|others] [--switches aruba|meraki|eagleeye] [--rack auto|4|6|8|10|12|18|25|42|45|existing|none] [--plot wall,network,rack,switches|all]  |  plot closet wall <job> <closet>|all --patch-panels others|edc",
+    summary: "For the wall field (Section G): a new plywood wall or an existing one, who furnishes the network gear, who makes the switches (HPE Aruba, Cisco Meraki or Eagle Eye Networks), and the rack (auto: Plot sizes it; 3U or 4U (a VPM-3 or VPM-4 vertical panel mount, for one switch and its patch panel), 6 (Echogear EGAV-PRE6U600D), 8 (Middle Atlantic EWR-8-17SD), 10 (Middle Atlantic EWR-10-17SD), 12 or 18U on the wall; 18f, an 18U floor rack on wheels; 25 or 42U floor cabinets; the existing rack, by others; or none: no rack, the switch and the rest hang on the wall). --plot puts Plot's choice back for the ones named. Each choice is a hand change: plot override list shows it. One box: plot gear set. A rack by its part number: plot gear set <job> <closet> RACK-1-01 --model EWR-10-17SD (any catalog rack). A wall rack set on the floor for now: plot gear set <job> <closet> RACK-1-01 --stand floor. --patch-panels others says the owner has the patch panels in a closet on the owner's network (all: every such closet): the riser prints PP (By Others), and the Bill of Materials buys no patch panel or cable manager there while you still pull the CAT6; edc gives them back to you.",
     run: (ctx, args) => {
       // The owner's patch panels (closet-patch-panels.ts): one closet, or all of them, in one step.
       const patchPanels = flag(args, "patch-panels");
@@ -290,7 +292,7 @@ export const CLOSET_COMMANDS: Command[] = [
         const back = plot === undefined ? [] : plot === "all" || plot === "true" ? [...CHOICE_PROPS] : plot.split(",").map((one) => one.trim());
         const bad = back.find((one) => !(CHOICE_PROPS as readonly string[]).includes(one));
         if (bad !== undefined) throw new ArgsError(`--plot takes wall, network, rack, switches or all, not "${bad}"`);
-        if (rack !== undefined && !RACKS.includes(rack as RackChoice)) throw new ArgsError(`--rack is auto, 8, 12, 18 (wall racks), 18f (18U floor rack on wheels), 25, 42 (floor cabinets), existing or none, not "${flag(args, "rack")}". Plot also takes 10, the 10U wall rack.`);
+        if (rack !== undefined && !RACKS.includes(rack as RackChoice)) throw new ArgsError(`--rack is auto, 6, 8, 12, 18 (wall racks), 18f (18U floor rack on wheels), 25, 42 (floor cabinets), existing or none, not "${flag(args, "rack")}". Plot also takes 10, the 10U wall rack.`);
         if (switches !== undefined && !SWITCH_MAKERS.includes(switches as SwitchMaker)) throw new ArgsError(`--switches is aruba, meraki or eagleeye, not "${switches}"`);
         if (wall !== undefined && !WALLS.includes(wall as WallKind)) throw new ArgsError(`--wall is new or existing, not "${wall}"`);
         if (network !== undefined && !NETWORKS.includes(network as NetworkBy)) throw new ArgsError(`--network is edc or others, not "${network}"`);
@@ -299,9 +301,9 @@ export const CLOSET_COMMANDS: Command[] = [
         if (back.length > 0 && reset.length === 0 && set.length === 0) throw new ArgsError(`${ref} already uses Plot's choice for ${back.join(", ")}. Nothing changed.`);
         return [...set, ...reset];
       });
-      // The "6" pick buys the 8U EWR-8-17SD (KAL-627): say so, and how to get a true 6U or the 10U EWR the scopes name.
-      if (rackWord(flag(args, "rack")) !== "6" || flag(args, "rack")?.trim().replace(/u$/i, "") !== "6" || bool(args, "dry-run")) return result;
-      return { ...result, notes: ["Middle Atlantic makes no 6U closed wall rack, so Plot buys its smallest, the 8U EWR-8-17SD. For a true 6U, type its part: plot gear set <job> <closet> RACK-1-01 --model EGAV-PRE6U600D. For the 10U EWR-10-17SD: --rack 10."] };
+      // --rack 6 buys the Echogear 6U: say so, and how to get the Middle Atlantic EWR the scopes name.
+      if (rackWord(flag(args, "rack")) !== "6e" || bool(args, "dry-run")) return result;
+      return { ...result, notes: ["Plot buys Echogear's 6U wall rack, the EGAV-PRE6U600D. Middle Atlantic makes no 6U closed wall rack: for its 8U EWR-8-17SD, give --rack 8; for the 10U EWR-10-17SD, --rack 10."] };
     },
   },
   {

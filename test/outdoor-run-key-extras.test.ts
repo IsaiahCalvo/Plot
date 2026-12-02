@@ -80,7 +80,9 @@ describe("parts rows past the drawing's own keys print in its key (YMCA Camp Mas
     // R1 and R5, the pendant multisensors, key the HPEND-1 cap they buy (KAL-622).
     // P8 keys its angle mount and R26 its cap and I-beam adapter (KAL-606).
     expect(library.typicals.filter((t) => typicalGenInput(t)?.keyExtras).map((t) => t.id).sort()).toEqual(
-      ["lib-door-a12", "lib-camera-vk-n16", "lib-camera-vk-n18", "lib-camera-vk-n25", "lib-camera-vk-n7", "lib-camera-vk-q1", "lib-camera-vk-q4", "lib-camera-vk-q5", "lib-camera-vk-q6", "lib-camera-vk-q7", "lib-camera-vk-r1", "lib-camera-vk-r5", "lib-camera-vk-p8", "lib-camera-vk-r26"].sort(),
+      // Q18 keys its SJBOX as Q7 does (Verkada mount matrix, help.verkada.com 10706965), and the Avigilon H5A multisensors key
+      // their dome cover and surface adapter (H5A multisensor datasheet: camera only) (owner OK 2026-12-02).
+      ["lib-door-a12", "lib-camera-vk-n16", "lib-camera-vk-n18", "lib-camera-vk-n25", "lib-camera-vk-n7", "lib-camera-vk-q1", "lib-camera-vk-q4", "lib-camera-vk-q5", "lib-camera-vk-q6", "lib-camera-vk-q7", "lib-camera-vk-q18", "lib-camera-vk-r1", "lib-camera-vk-r5", "lib-camera-vk-p8", "lib-camera-vk-r26", "lib-camera-av-r42", "lib-camera-av-r43", "lib-camera-av-r44", "lib-camera-av-r45", "lib-camera-avc-r46", "lib-camera-avc-r47"].sort(),
     );
     // The ButterflyMX 45-degree mount is on A12's parts and its BOM, but not drawn, so the key lists it.
     const a12 = library.typicals.find((t) => t.id === "lib-door-a12")!;

@@ -172,7 +172,7 @@ describe("the Enclosure Schedule leads Section G's shared Sheet", () => {
 
   it("stacks the short G schedules under it on G01, named for them all", () => {
     const doc = acs();
-    expect(inG(doc)).toEqual(["G1 Schedules", "G2 Wall Layouts and Rack Elevations"]);
+    expect(inG(doc)).toEqual(["G1 Schedules", "G2 Wall Layouts"]); // a page with no rack is "Wall Layouts", as Galaxy SEC-G01-P1 (owner OK 2026-12-02)
     const g1 = sheet(doc, "G1");
     expect(g1.generated).toMatchObject({ recipe: "enclosureSchedule", key: "enclosure" });
     expect(setScheduleRiders(g1)).toEqual(["cable", "bom"]);
@@ -192,14 +192,14 @@ describe("the Enclosure Schedule leads Section G's shared Sheet", () => {
     // The Board Schedule still sits under it, so the Sheet still names them all.
     expect(inG(doc)[0]).toBe("G1 Schedules");
     doc = step(doc, { type: "setScheduleAlone", kind: "board", alone: true });
-    expect(inG(doc)).toEqual(["G1 Enclosure Schedule", "G2 Wall Layouts and Rack Elevations", "G3 Cable Schedule", "G4 Block Count and Bill of Materials"]);
+    expect(inG(doc)).toEqual(["G1 Enclosure Schedule", "G2 Wall Layouts", "G3 Cable Schedule", "G4 Block Count and Bill of Materials"]); // a page with no rack is "Wall Layouts", as Galaxy SEC-G01-P1 (owner OK 2026-12-02)
     expect(setScheduleRiders(sheet(doc, "G1"))).toEqual([]);
   });
 
   it("keeps a recorded revision on the shared Sheet when the schedules split off", () => {
     let doc = step(acs(), issue());
     doc = step(doc, { type: "setScheduleAlone", kind: "bom", alone: true });
-    expect(inG(doc)).toEqual(["G1 Schedules", "G2 Wall Layouts and Rack Elevations", "G3 Block Count and Bill of Materials"]);
+    expect(inG(doc)).toEqual(["G1 Schedules", "G2 Wall Layouts", "G3 Block Count and Bill of Materials"]); // a page with no rack is "Wall Layouts", as Galaxy SEC-G01-P1 (owner OK 2026-12-02)
     expect(doc.issues![0]!.sheetIds.filter((id) => id.startsWith("G"))).toEqual(["G1", "G2", "G3"]);
   });
 });

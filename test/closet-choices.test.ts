@@ -84,7 +84,8 @@ describe("closet choices in the overrides store", () => {
       };
       await plot("closet", "wall", "School", "MDF", "--rack", "6", "--switches", "meraki");
       const list = (await plot("closet", "list", "School")).closets as { name: string; rack: string; switches: string; yourChoices: string[] }[];
-      expect(list.find((c) => c.name === "MDF")).toMatchObject({ rack: "6", switches: "meraki", yourChoices: ["rack", "switches"] });
+      // --rack 6 is the true 6U pick "6e", Hillsdale Verkada calculator 3.7 row 46 (owner OK 2026-12-02).
+      expect(list.find((c) => c.name === "MDF")).toMatchObject({ rack: "6e", switches: "meraki", yourChoices: ["rack", "switches"] });
       const words = ((await plot("override", "list", "School")).overrides as { words: string; by: string }[]).map((one) => `${one.by}: ${one.words}`);
       expect(words.sort()).toEqual(["cli: Rack in MDF (120): 6U wall rack", "cli: Switches in MDF (120): Cisco Meraki MS130"]);
       await plot("closet", "wall", "School", "MDF", "--plot", "rack");

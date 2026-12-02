@@ -127,7 +127,7 @@ describe("a new fiber backbone between two closets, from the command line", () =
     const parts = Object.fromEntries(bom.filter((row) => /^Fiber /.test(row.Item!)).map((row) => [row.Item, row["Part Number"]]));
     expect(parts).toEqual({ "Fiber Enclosure": "5R1UD-S12", "Fiber Connector": "49991-LSC", "Fiber Adapter Panel": "5FUHD-6QC", "Fiber Patch Cord": "5LDCL-M03", "Fiber Test": "Service" });
     const racks = bom.filter((row) => /^RACK/.test(row.Item!)).map((row) => row["Part Number"]).sort();
-    expect(racks).toEqual(["EWR-10-17SD", "EWR-8-17SD"]);
+    expect(racks).toEqual(["EGAV-PRE6U600D", "EWR-10-17SD"]); // --rack 6 buys the true 6U, Hillsdale Verkada calculator 3.7 row 46 (owner OK 2026-12-02)
   });
 
   it("prices the run, the ends, the enclosures, the racks and the test in Plot Nightly", async () => {

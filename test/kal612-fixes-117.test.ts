@@ -105,7 +105,7 @@ describe("item 5: the recorder handed to the owner in the owner's existing close
     expect(before).toEqual({ RACK: "Existing Rack (by others)", SW: "Owner's existing PoE switch, field verify", PDU: "Owner's existing rack PDU, field verify", UPS: "Owner's existing UPS, field verify" });
     await ok("gear", "set", "Rec", "MDF", "NVR-1", "--by", "others");
     expect(words(await gear("Rec", "MDF"))).toEqual(before);
-    expect((await bom("Rec")).map((row) => row.Description).join("\n")).toMatch(/Existing Rack \(by others\)/);
+    expect((await bom("Rec")).map((row) => row.Description).join("\n")).not.toMatch(/Existing Rack \(by others\)/); // the owner's existing rack is no BOM line: Eastern Regional HS calculator, rack 0 (owner OK 2026-12-02)
   }, 120_000);
 });
 
