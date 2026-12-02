@@ -1,4 +1,4 @@
-import { closetSlackOf, DEFAULT_FLOOR_TO_FLOOR_FT, floorToFloorOf } from "../cable-allowances.ts";
+import { ceilingDropFt, ceilingOf, closetSlackOf, DEFAULT_FLOOR_TO_FLOOR_FT, floorToFloorOf, rawRunAllowanceFt, runAllowanceFt } from "../cable-allowances.ts";
 import { floorsApart } from "../floor-label.ts";
 import { pinnedMap } from "../plan-line-up.ts";
 import { hasFloorAreas, sheetAtSpot } from "../floor-areas.ts";
@@ -377,6 +377,17 @@ export function estimateFeet(feet: number): number {
   return Math.max(ESTIMATE_STEP_FT, Math.ceil((feet + SLACK_FT - 0.1) / ESTIMATE_STEP_FT) * ESTIMATE_STEP_FT);
 }
 
+/**
+ * A length Plot found by its own rule (a few feet at the door, a hop to the hub before it, a run to another Device) with
+ * the job's cable allowances (KAL-856, #649): the closet slack's change, the Device slack and the drop from the ceiling,
+ * as every run to a closet gets them. An estimate keeps its 5 ft steps and never reads under 5 ft. Unchanged on a job
+ * that sets none.
+ */
+export function withJobAllowance(host: object, device: Device, feet: number, estimate: boolean): number {
+  const extra = runAllowanceFt(host, deviceField(device, "mountHeight"), estimate);
+  return extra ? Math.max(estimate ? ESTIMATE_STEP_FT : 0, feet + extra) : feet;
+}
+
 /** ", backbone to MDF", or nothing when the cable lands where the route ends. */
 function backboneWords(end: Closet | null, landing: Closet | null): string {
   if (!end || !landing || end.id === landing.id) return "";
@@ -662,11 +673,14 @@ export function deviceHomeFeet(host: Host, device: Device, home: Device): RouteF
   if (!sheet || !scale) return null;
   const tag = squash(home.name);
   const drawn = (sheet.pathways ?? []).find((item) => item.kind === "homeRun" && item.points.length > 1 && squash(item.toLabel ?? "") === tag && item.deviceIds.includes(device.id));
-  if (drawn) return { feet: total(host, routeLengthIn(drawn.points, { xIn: at.xIn, yIn: at.yIn }) / scale / 12), pathway: `Home run to ${home.name}`, estimated: false };
+  // The job's allowances ride on it as on a run to a closet (#649), added before rounding.
+  if (drawn) return { feet: Math.max(0, total(host, routeLengthIn(drawn.points, { xIn: at.xIn, yIn: at.yIn }) / scale / 12 + rawRunAllowanceFt(host, deviceField(device, "mountHeight")))), pathway: `Home run to ${home.name}`, estimated: false };
   const center = (p: { xIn: number; yIn: number; widthIn: number; heightIn: number }): Point => ({ xIn: p.xIn + p.widthIn / 2, yIn: p.yIn + p.heightIn / 2 });
   const across = square(center(at), center(there), sheet) / scale / 12;
   const a = parseHeightIn(deviceField(device, "mountHeight"));
   const b = parseHeightIn(deviceField(home, "mountHeight"));
-  const rise = a !== null && b !== null ? Math.abs(a - b) / 12 : 0;
-  return { feet: estimateFeet(across + rise), pathway: `Estimate: to ${home.name}`, estimated: true };
+  // With a ceiling height set the cable goes up and over: this end's drop rides in the job's allowance, the far
+  // end's is added here (#649). With none, the rise between the two mount heights, as before.
+  const rise = ceilingOf(host) !== null ? ceilingDropFt(host, deviceField(home, "mountHeight")) : a !== null && b !== null ? Math.abs(a - b) / 12 : 0;
+  return { feet: withJobAllowance(host, device, estimateFeet(across + rise), true), pathway: `Estimate: to ${home.name}`, estimated: true };
 }

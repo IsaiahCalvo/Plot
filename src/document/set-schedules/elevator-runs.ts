@@ -1,10 +1,11 @@
-import type { Device } from "../device.ts";
+import { deviceField, type Device } from "../device.ts";
+import { rawRunAllowanceFt } from "../cable-allowances.ts";
 import { closetSpotsOf, closetsOf, type Closet } from "../links/types.ts";
 import { closetNamed, elevatorCabs, type ElevatorBox, type ElevatorCab } from "../panel-layout/elevator-boxes.ts";
 import { panelJob, type PanelBuild, type PanelHost } from "../panel-layout/index.ts";
 import { drawingNumber } from "../sheet.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
-import { estimateFeet } from "./route-estimate.ts";
+import { estimateFeet, withJobAllowance } from "./route-estimate.ts";
 import type { SetScheduleHost } from "./table.ts";
 import { closetText, panelClosetOf, runRoute } from "./where.ts";
 
@@ -52,9 +53,13 @@ export function floorRelayText(cable: Pick<WiringCable, "homeTerminals" | "condu
 export function floorSelectWhere(host: SetScheduleHost, device: Device, cab: ElevatorCab): { closet: string; length: string; feet: number | null; pathway: string; tbd?: true } {
   const closet = elevatorBoxCloset(host, cab.build);
   const where = closet ? closetText(closet, closetsOf(host)) : cab.box.room;
-  if (cab.box.byHand) return { closet: where, length: `${estimateFeet(0)} ft`, feet: estimateFeet(0), pathway: IN_THE_MACHINE_ROOM };
+  // The job's cable allowances reach it too, as they reach the cab's other runs (#649).
+  if (cab.box.byHand) {
+    const feet = withJobAllowance(host, device, estimateFeet(0), true);
+    return { closet: where, length: `${feet} ft`, feet, pathway: IN_THE_MACHINE_ROOM };
+  }
   if (!closet) return { closet: where, length: "", feet: null, pathway: "", tbd: true };
-  const route = runRoute(host, device, null, closet);
+  const route = runRoute(host, device, null, closet, rawRunAllowanceFt(host, deviceField(device, "mountHeight")));
   return { closet: closetText(closet, closetsOf(host)), length: route.length, feet: route.feet, pathway: route.pathway, ...(route.feet === null ? { tbd: true as const } : {}) };
 }
 
