@@ -144,7 +144,7 @@ export const KEY_SWITCH: PartSpec = {
   priority: 8,
 };
 
-const KEY_SWITCH_RUN: CableSpec = {
+export const KEY_SWITCH_RUN: CableSpec = {
   id: "E1", code: "E1", label: "KS-D-xx-yy", home: "To Access Control Panel (Input)",
   conductors: [
     { color: "Red", to: [{ part: "KS", terminal: "NO" }], resistor: { ohms: 1000, mode: "series" } },
