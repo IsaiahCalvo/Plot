@@ -2584,3 +2584,16 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
 | The lift rental on an add alternate | EDC's Copper Calculator rents the lift by the job's count of drops that need one (C22:D22: a day to 10, a week to 50). The tester: "the alternate should get the day, or nothing past the base bid's week". An alternate the owner may buy alone needs its own lift; one bought with the base bid shares the base bid's | Each bid by its own count: the base bid's cameras up high set its tier, the alternate's its own (Anchorage: base 10, a day; alternate 2, a day) |
+
+## KAL-612 fixes 155 (blind test set 9 round 4, item 155: intrusion)
+
+| Rule | Evidence | Plot's rule |
+| --- | --- | --- |
+| Fire alarm relays on an input module | Begich MS (set 9 job 03) E401 p12 note 2: "Provide fire alarm input module F8ZCPIM. Reconnect fire alarm control panel to new security control panel"; the riser draws "Input from fire alarm F8ZCPIM" beside the panel. Bosch's own 8-input module is the B208, DSC's the HSM2108 (makers' manuals) | I41 (B208) and I42 (HSM2108) beside the fire alarm panel: alarm, trouble, waterflow and supervisory on its first four points, one bus run back, no other point on it. I36 and I37 stay for building alarms |
+| Wire guards on alarm sensors | Begich E001 legend: "MS WG, motion sensor - ceiling mounted w/ wireguard" and "GB WG, glass break detector w/ wireguard", in the gym (E203), kitchen and stage (E204). STI makes wire cages for both (STI-9621 wall mount PIR guard; STI-9604 mini flush mount) | `--wireGuard yes` on a motion or glass break: the BOM buys STI-9621 or STI-9604 and the zone schedule says "with wire guard". `job check` warns on a bare sensor in a room named gym, and asks (a note) in a multipurpose room, stage, kitchen, cafeteria, commons or auditorium |
+
+### Owner's calls (fixes 155)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A wire guard on a kitchen or stage sensor: must or ask | Begich guards its kitchen and stage sensors; Plot's clock check asks only, outside the gym, since a multipurpose room may see no ball play (fixes 152) | Ask (a note) outside a gym; a gym sensor warns, as a gym clock fails |

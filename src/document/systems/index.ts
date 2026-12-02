@@ -5,6 +5,7 @@ import { lensChecks } from "./lens-check.ts";
 import { pagingChecks } from "./paging-check.ts";
 import { poeChecks } from "./poe-check.ts";
 import { clockChecks } from "./clock-check.ts";
+import { alarmGuardChecks } from "./alarm-guard-check.ts";
 import { lockDropChecks } from "./lock-drop-check.ts";
 import { gatewayDropChecks } from "./gateway-drop-check.ts";
 
@@ -14,7 +15,7 @@ import { gatewayDropChecks } from "./gateway-drop-check.ts";
  * Never a stop: Issue warns, he decides.
  */
 export function systemChecks(host: SystemHost): SystemFinding[] {
-  return [...lensChecks(host), ...pagingChecks(host), ...clockChecks(host), ...poeChecks(host), ...alarmChecks(host), ...alarmPowerChecks(host), ...lockDropChecks(host), ...gatewayDropChecks(host)];
+  return [...lensChecks(host), ...pagingChecks(host), ...clockChecks(host), ...poeChecks(host), ...alarmChecks(host), ...alarmGuardChecks(host), ...alarmPowerChecks(host), ...lockDropChecks(host), ...gatewayDropChecks(host)];
 }
 
 export const SYSTEM_WORDS = { lens: "LENS", paging: "Paging", clock: "Clocks", alarm: "Intrusion alarm", access: "Access control", poe: "PoE" } as const;

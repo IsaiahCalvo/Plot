@@ -9,6 +9,8 @@ import { setNightlyForRun } from "../src/document/nightly.ts";
  * KAL-612 fixes 155 (blind test set 9 job 03, Begich MS intrusion replacement; answer pages E203, E204, E401 p12).
  * - Item 1: a fire alarm input module Typical (I41 Bosch B208, I42 DSC HSM2108): the fire alarm panel's four relays land
  *   on one module beside it, not on four points run back to the closet (E401 note 2, F8ZCPIM).
+ * - Item 2: wire guards on alarm sensors in a gym (E001 legend "MS WG", "GB WG"; E203, E204): a part the BOM buys and a
+ *   job check question, as the clock check asks about a gym clock.
  */
 
 let root = "";
@@ -23,6 +25,14 @@ type Cells = Record<string, string>;
 async function rows(job: string, table: string): Promise<{ heading: string; cells: Cells }[]> {
   const shown = (await ok("schedule", "show", job, table)) as { groups?: { heading: string; rows: { cells: Cells }[] }[] };
   return (shown.groups ?? []).flatMap((group) => group.rows.map((row) => ({ heading: group.heading, cells: row.cells })));
+}
+const bomOf = async (job: string, part: string): Promise<Cells | undefined> => (await rows(job, "bom")).find((row) => row.cells["Part Number"] === part)?.cells;
+type Finding = { level: string; message: string };
+/** job check's issue lines: a failing line reads "warn", a noted one "info". */
+async function findings(job: string): Promise<Finding[]> {
+  const checked = (await ok("job", "check", job)) as { checks: { issue: { failing?: string[]; noted?: string[] } } };
+  const issue = checked.checks.issue;
+  return [...(issue.failing ?? []).map((message) => ({ level: "warn", message })), ...(issue.noted ?? []).map((message) => ({ level: "info", message }))];
 }
 const zoneOf = async (job: string, name: string): Promise<Cells> => (await rows(job, "intrusion")).find((row) => row.cells["Point Name"] === name)!.cells;
 
@@ -76,5 +86,36 @@ describe("item 1: the fire alarm input module", { timeout: 240_000 }, () => {
     await ok("job", "alarm", "D", "dsc");
     expect((await zoneOf("D", "BE-1-01")).Typical).toMatch(/^I\d+$/);
     expect((await zoneOf("D", "BE-1-01"))["Block Type"]).toContain("Fire Alarm Input Module (DSC HSM2108)");
+  });
+});
+
+describe("item 2: wire guards on alarm sensors", { timeout: 240_000 }, () => {
+  it("warns on a bare gym motion, asks in a multipurpose room, and buys the guard once set", async () => {
+    await alarmJob("G", "bosch");
+    await ok("device", "add", "G", "--block", "MS", "--sheet", "B01", "--at", "5,5", "--location", "Gymnasium C101");
+    await ok("device", "add", "G", "--block", "MS", "--sheet", "B01", "--at", "6,5", "--location", "Multipurpose Room 120");
+    await ok("device", "add", "G", "--block", "MS", "--sheet", "B01", "--at", "7,5", "--location", "Gym Office 102");
+    await ok("device", "add", "G", "--block", "MS", "--sheet", "B01", "--at", "7,6", "--location", "Gymnasium C101", "--typical", "I34");
+    const before = (await findings("G")).filter((f) => /wire guard/.test(f.message));
+    expect(before.find((f) => f.message.includes("MS-1-01"))).toMatchObject({ level: "warn" });
+    expect(before.find((f) => f.message.includes("MS-1-01"))!.message).toContain("STI-9621");
+    expect(before.find((f) => f.message.includes("MS-1-02"))).toMatchObject({ level: "info" });
+    expect(before.some((f) => f.message.includes("MS-1-03"))).toBe(false);
+    expect(before.find((f) => f.message.includes("MS-1-04"))!.message).toContain("STI-9604");
+    expect(await bomOf("G", "STI-9621")).toBeUndefined();
+    await ok("device", "set", "G", "MS-1-01", "--wireGuard", "yes");
+    await ok("device", "set", "G", "MS-1-04", "--wireGuard", "yes");
+    const after = (await findings("G")).filter((f) => /wire guard/.test(f.message));
+    expect(after.some((f) => f.message.includes("MS-1-01") || f.message.includes("MS-1-04"))).toBe(false);
+    expect(await bomOf("G", "STI-9621")).toMatchObject({ Manufacturer: "STI", Qty: "1" });
+    expect(await bomOf("G", "STI-9604")).toMatchObject({ Manufacturer: "STI", Qty: "1" });
+    expect((await zoneOf("G", "MS-1-01"))["Block Type"]).toContain("with wire guard");
+  });
+
+  it("refuses a value that is not yes or blank", async () => {
+    await alarmJob("R", "bosch");
+    await ok("device", "add", "R", "--block", "MS", "--sheet", "B01", "--at", "5,5");
+    const reply = await runCommand(root, ["device", "set", "R", "MS-1-01", "--wireGuard", "maybe"]);
+    expect(reply.ok).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { deviceField, type Device } from "../device.ts";
+import { deviceField, hasWireGuardField, type Device } from "../device.ts";
 import { FIRE_INPUT_POINTS, isPopexModule, ZONE_ROLES, BOSCH_ROLE_WORDS, DSC_ROLE_WORDS, intrusionPoints, INTRUSION_ROLE_WORDS, isWiredHead, isWirelessRole, type IntrusionPoint } from "../systems/intrusion-points.ts";
 import { bubbleCableText, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 import { deviceTypical } from "../links/resolve.ts";
@@ -108,7 +108,7 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
       // The part, never the Device's own words: a panic button typed "Panic button under the front desk" printed that
       // where every other row names its part (blind test set 8 job 03 bug 4). The words stay on the Device.
       // A sensor kept on the new panel says so, so the installer tests and rewires it instead of hanging a new one.
-      `${p.firePoints ? fireWords(p, dscOf(p)) : p.role === "be" && isPopexModule(p.device) ? POPEX_WORDS : familyOf(p) ? partWords(host, p, (familyOf(p) === "bosch" ? BOSCH_ROLE_WORDS[p.role] : DSC_ROLE_WORDS[p.role]) || INTRUSION_ROLE_WORDS[p.role]) : INTRUSION_ROLE_WORDS[p.role]}${keptParts(p.device).has("device") ? ", existing, kept" : ""}`,
+      `${p.firePoints ? fireWords(p, dscOf(p)) : p.role === "be" && isPopexModule(p.device) ? POPEX_WORDS : familyOf(p) ? partWords(host, p, (familyOf(p) === "bosch" ? BOSCH_ROLE_WORDS[p.role] : DSC_ROLE_WORDS[p.role]) || INTRUSION_ROLE_WORDS[p.role]) : INTRUSION_ROLE_WORDS[p.role]}${keptParts(p.device).has("device") ? ", existing, kept" : ""}${hasWireGuardField(p.device) ? ", with wire guard" : ""}`,
       locationOf(p.device, host),
       deviceField(p.device, "alarmArea"),
       deviceField(p.device, "alarmDelay"),

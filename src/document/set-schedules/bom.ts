@@ -16,7 +16,7 @@ import { typicalIsOutdoor } from "../plan-symbols.ts";
 import { coaxOnEcHeadEnd } from "../land-all.ts";
 import { floorText } from "../floor-label.ts";
 import { endOfSale } from "../end-of-sale.ts";
-import { cameraBlockModel, deviceField, hasExtender, lockPowerValue, type Device } from "../device.ts";
+import { cameraBlockModel, deviceField, hasExtender, hasWireGuardField, lockPowerValue, type Device } from "../device.ts";
 import { SURE_FI_KIT, wirelessLinkOf } from "../door-wireless-link.ts";
 import { deviceLeaves } from "../door-leaves.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
@@ -71,7 +71,7 @@ import { defaultDeskStations } from "../desk-station-default.ts";
 import { isVerkadaDesk } from "../desk-station.ts";
 import { LENS_2_HEAD, LENS_3_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
 import { lensPlan } from "../systems/lens-power.ts";
-import { intrusionPlan } from "../systems/intrusion-points.ts";
+import { intrusionPlan, intrusionRole } from "../systems/intrusion-points.ts";
 import { isLens3, lensDevices } from "../systems/lens-roles.ts";
 import { GEAR, PAGING_BACKUP_IDS, type Equipment } from "../wall-fields/catalog.ts";
 import { isPagingCloset, isShelfUps, shelfUpsPart } from "../wall-fields/shelf-ups.ts";
@@ -1295,6 +1295,21 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     };
     add("trendnet\u0000tpe-p521es", "TPE-P521ES", "PoE+ Extender, Gigabit, 1 in 2 out, midway on a run past 295 ft", plus);
     add("trendnet\u0000ti-be200", "TI-BE200", "PoE++ Extender, Gigabit, 802.3bt, IP67, midway on a run past 295 ft", bt);
+  }
+  // A wire guard over each alarm motion sensor or glass break marked for one (KAL-612 fixes 155; blind test set 9 job 03,
+  // answer E001 legend "MS WG" and "GB WG", E203 and E204 in the gym, kitchen and stage). STI's wall mount Damage Stopper
+  // STI-9621 (7 x 5.75 x 4.5 in) holds the ISC-PDL1-W18G (5.25 x 2.75 x 2.25 in); its mini flush mount Steel Web Stopper
+  // STI-9604 (6-13/16 in inside, 2-7/8 in deep) holds the DS1101i (3.4 in round, 0.83 in high). STI product pages, read
+  // 2026-12-02. A typed STI-96 line stands instead.
+  const guarded = devices.filter((device) => isWork(device) && hasWireGuardField(device));
+  if (guarded.length && ![...typedItems].some((item) => /^STI-96/.test(item))) {
+    const roleOf = (device: Device) => intrusionRole(host as never, device);
+    const codesOf = (list: readonly Device[]) => new Set(list.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; }));
+    const add = (key: string, part: string, description: string, list: readonly Device[]) => {
+      if (list.length) parts.set(key, { maker: "STI", part, description, qty: list.length, codes: codesOf(list), ids: new Set(list.map((device) => device.id)), systems: new Set<BomSystem>(list.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+    };
+    add("sti\u0000sti-9621", "STI-9621", "Motion Detector Damage Stopper, Wire Guard, Wall Mount, over a motion sensor", guarded.filter((device) => roleOf(device) === "ms"));
+    add("sti\u0000sti-9604", "STI-9604", "Steel Web Stopper, Wire Guard, Mini Flush Mount, over a glass break detector", guarded.filter((device) => roleOf(device) === "gb"));
   }
   // A door on a wireless reader link buys its kit: Remote Interface at the door, Controller Interface at the panel
   // (Mt Holly, KAL-699 gap 6: three Sure-Fi kits went in by bom add). A typed Sure-Fi line stands instead.

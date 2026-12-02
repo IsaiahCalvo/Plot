@@ -22,14 +22,14 @@ const GYM = /\b(gym|gymnasium|locker|field ?house)\b/i;
  * Plans write the room as "MPR" too: Baxter ES (blind test set 9 job 02, EDC E401 note 10) guards two clocks in "407
  * MPR", and the check said nothing there (docs/research/rule-evidence-audit.md: guard or ask, an owner's call).
  */
-const MULTIPURPOSE = /\bmulti-?purpose\b|\bMPR\b|\ball-?purpose\b/i;
+export const MULTIPURPOSE = /\bmulti-?purpose\b|\bMPR\b|\ball-?purpose\b/i;
 /**
  * A room off the gym is not the gym: "Gym Office 343" sees no ball play, and a guard there failed the set (Brigantine,
  * blind test set 4 job 04 bug 5). The guard is for the room the players use (docs/reference/clock-design.md: gym and
  * multipurpose room, Sapling SAG-1200); an office, store room or toilet named for the gym is not that room.
  */
 const OFF_GYM = /\b(office|offices|storage|store ?room|closet|toilet|restroom|bathroom|vestibule|mechanical|janitor)\b/i;
-const inGym = (where: string): boolean => GYM.test(where) && (!OFF_GYM.test(where) || /\blocker\b/i.test(where));
+export const inGym = (where: string): boolean => GYM.test(where) && (!OFF_GYM.test(where) || /\blocker\b/i.test(where));
 
 export function clockChecks(host: SystemHost): SystemFinding[] {
   const list = clockDevices(host);
