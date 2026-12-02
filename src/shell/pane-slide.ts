@@ -104,12 +104,57 @@ function slide(host: HTMLElement, opening: boolean, pane: HTMLElement | null): v
   );
 }
 
+/** The drawer each phone stop shows (chrome.css `.is-phone[data-phone-open]`). */
+function phoneDrawer(frame: HTMLElement, stop: string): HTMLElement | null {
+  if (stop === "sheets" || stop === "stencil" || stop === "layers") return frame.querySelector<HTMLElement>(HOST);
+  if (stop === "props") return frame.querySelector<HTMLElement>(".region-right-rail");
+  if (stop === "tools") return frame.querySelector<HTMLElement>(".phone-tools");
+  if (stop === "file") return frame.querySelector<HTMLElement>('.phone-drawer[data-phone-drawer="file"]');
+  return null;
+}
+
+/**
+ * On the phone a drawer rises from the bottom bar on --motion-panel
+ * (chrome.css) and, shut, sinks back the same way. It vanished in one frame
+ * (KAL-864). The drawer the paint has just hidden is shown again, inline,
+ * for the slide down, with the pane it held; its place comes from
+ * `.is-drawer-leaving`, as the open drawers' does.
+ */
+function phoneLeave(frame: HTMLElement, was: string, now: string, pane: HTMLElement | null): void {
+  const drawer = phoneDrawer(frame, was);
+  if (!drawer || drawer === phoneDrawer(frame, now) || drawer.classList.contains("is-drawer-leaving")) return;
+  drawer.classList.add("is-drawer-leaving");
+  drawer.style.setProperty("display", "flex", "important");
+  const shownPane = drawer.matches(HOST) ? pane : null;
+  shownPane?.style.setProperty("display", "flex", "important");
+  let over = false;
+  const done = (): void => {
+    if (over) return;
+    over = true;
+    drawer.classList.remove("is-drawer-leaving");
+    drawer.style.removeProperty("display");
+    shownPane?.style.removeProperty("display");
+  };
+  drawer.addEventListener("animationend", function onEnd(event) {
+    if (event.target !== drawer) return;
+    drawer.removeEventListener("animationend", onEnd);
+    done();
+  });
+  // A backstop if the animation never runs (a hidden tab).
+  window.setTimeout(done, 400);
+}
+
 function onMutations(records: MutationRecord[]): void {
   let host: HTMLElement | null = null;
   let opening = false;
   let pane: HTMLElement | null = null;
+  let phone: { frame: HTMLElement; was: string } | null = null;
   for (const record of records) {
     const el = record.target as HTMLElement;
+    if (record.attributeName === "data-phone-open") {
+      if (el.matches("[data-app-frame].is-phone") && !reducedMotion()) phone ??= { frame: el, was: record.oldValue ?? "" };
+      continue;
+    }
     if (el.matches(HOST)) {
       const shownBefore = record.oldValue === null;
       const shownNow = !el.hasAttribute("hidden");
@@ -120,6 +165,10 @@ function onMutations(records: MutationRecord[]): void {
       // The pane that was showing as the panel shut.
       pane = el;
     }
+  }
+  if (phone) {
+    const now = phone.frame.dataset.phoneOpen ?? "";
+    if (phone.was && phone.was !== now) phoneLeave(phone.frame, phone.was, now, pane);
   }
   if (!host) {
     // The panel opened again over a slide out, or a paint drew it anew.
@@ -135,5 +184,5 @@ let bound = false;
 export function bindPaneSlide(): void {
   if (bound || typeof MutationObserver === "undefined") return;
   bound = true;
-  new MutationObserver(onMutations).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["hidden"], attributeOldValue: true });
+  new MutationObserver(onMutations).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["hidden", "data-phone-open"], attributeOldValue: true });
 }
