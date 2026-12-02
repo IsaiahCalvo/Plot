@@ -17,20 +17,25 @@ export function ownersPatchPanelHint(host: WallFieldHost, job = "<job>"): Owners
   const closets: string[] = [];
   let patchPanels = 0;
   let cableManagers = 0;
+  // A patch panel he added (`gear add <closet> PP6`) is bought too, so the count is the Bill of Materials' own: Anchorage
+  // added a second panel in each of 10 closets, and the hint said 10 where the BOM bought 20 (blind test set 9 job 04
+  // round 3). The command marks Plot's panels only, so the words say which ones it leaves.
+  let added = 0;
   for (const g of wallFieldPlan(host).gear) {
     if (g.closet.enclosure || g.closet.setting.network !== "others") continue;
-    const boxes = [...g.wall, ...(g.rack?.items ?? [])].filter((box) => !box.byOthers && !box.added);
+    const boxes = [...g.wall, ...(g.rack?.items ?? [])].filter((box) => !box.byOthers);
     const panels = boxes.filter((box) => box.kind === "patchPanel").length;
     if (panels === 0) continue;
     closets.push(g.closet.name);
     patchPanels += panels;
-    cableManagers += boxes.filter((box) => box.kind === "cableManager").length;
+    added += boxes.filter((box) => box.kind === "patchPanel" && box.added).length;
+    cableManagers += boxes.filter((box) => box.kind === "cableManager" && !box.added).length;
   }
   if (patchPanels === 0) return null;
   const where = closets.length === 1 ? closets[0]! : `${closets.length} closets`;
   const managers = cableManagers ? ` and ${cableManagers} cable manager${cableManagers === 1 ? "" : "s"}` : "";
   const target = closets.length === 1 ? cliWord(closets[0]!) : "all";
-  const hint = `The owner keeps the network in ${where}, but the Bill of Materials buys ${patchPanels} patch panel${patchPanels === 1 ? "" : "s"}${managers} there for your cable. If the owner has the patch panels, mark them the owner's: plot closet wall ${job === "<job>" ? job : cliWord(job)} ${target} --patch-panels others. You still pull the cable.`;
+  const hint = `The owner keeps the network in ${where}, but the Bill of Materials buys ${patchPanels} patch panel${patchPanels === 1 ? "" : "s"}${managers} there for your cable. If the owner has the patch panels, mark them the owner's: plot closet wall ${job === "<job>" ? job : cliWord(job)} ${target} --patch-panels others. You still pull the cable.${added ? ` That leaves the ${added === 1 ? "one" : added} you added with gear add; take ${added === 1 ? "it" : "them"} off with plot gear hide.` : ""}`;
   return { closets, patchPanels, cableManagers, hint };
 }
 

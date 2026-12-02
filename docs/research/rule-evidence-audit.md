@@ -2570,3 +2570,17 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | --- | --- | --- |
 | A wire guard in a multipurpose room: must or ask | Baxter guards both MPR clocks; Dover's multipurpose room has two plain clocks | Ask (a note), as before; a room named gym still must |
 | The existing PA head end's cable "A1,(30)U1" in `device list` (Fox Lane round 3 gap 3) | `device list` prints every Device's own cable list, existing or not (an existing camera reads "A1" and has no schedule row either); the schedules and BOM carry no row for an existing head end | Not changed: hiding it for one kind of Device breaks the one rule `device list` keeps |
+
+## KAL-612 fixes 153 (blind test set 9 round 3, item 153)
+
+| Rule | Evidence | Plot's rule |
+| --- | --- | --- |
+| Marking an add alternate on a plan | RSA Anchorage (set 9 job 04) SN-E201 general note A: "Base bid: no work required. Additive alternate #1: provide all work as shown on this sheet." The symbols carry no mark. No other bid set in sets 1 to 9 marks an alternate on a plan (set 2 job 08's "alternate" is a product alternate, not a bid) | A plan that holds an alternate's Devices gets one bid note; where base bid and alternate share the plan, the note names the alternate's tags. The Cable Schedule takes the Device schedules' Bid column |
+| Owner's switches on the BOM | Anchorage round 2 and 3 BOMs: a closet with no PoE+ camera printed its own "SW-TR1 Warehouse Purchasing" row beside "Network Switch (9)" | One "Network Switch" line for the owner's switches of a kind (existing or new); its PoE+ check names every camera that needs it |
+| A far radio on the riser | Anchorage round 3: each gate radio drew as "To Cameras ... over Wireless Link PTP-1-04 to PTP-1-02" and again as "To Point-to-point radio PTP-1-04; Wireless Link" | A far radio that cameras ride draws once, on their branch; a far radio with nothing on it keeps its own branch (hub job 151) |
+
+### Owner's calls (fixes 153)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The lift rental on an add alternate | EDC's Copper Calculator rents the lift by the job's count of drops that need one (C22:D22: a day to 10, a week to 50). The tester: "the alternate should get the day, or nothing past the base bid's week". An alternate the owner may buy alone needs its own lift; one bought with the base bid shares the base bid's | Each bid by its own count: the base bid's cameras up high set its tier, the alternate's its own (Anchorage: base 10, a day; alternate 2, a day) |

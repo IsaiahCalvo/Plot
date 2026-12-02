@@ -20,6 +20,14 @@ export type AlternateLabor = {
 };
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
+
+/**
+ * A line whose tier is set by a count, priced on each bid from that bid's own Devices: the lift rental (EDC's Copper
+ * Calculator, 1 day up to 10 drops that need a lift, 1 week for 11 to 50). Counting the alternate on top of the base
+ * bid gave Anchorage's base bid (10 cameras up high) the day and its 8-camera alternate the week (blind test set 9
+ * job 04 round 3, item 1).
+ */
+const ownTier = (line: LaborLine): boolean => line.rate.startsWith("cam.lift.");
 const keyOf = (line: LaborLine): string => `${line.calculator}|${line.rate}|${line.system}`;
 
 /** What `more` adds over `base`, line by line: the same rate with a larger count, or a rate the base has none of. */
@@ -51,7 +59,11 @@ export function withAlternateLabor(doc: PlotDocument, count: (doc: PlotDocument)
     const withIt = only(n);
     // A tag reads "Student Nutrition/C-1-12" only while another building holds a C-1-12, so name them in this count's job.
     const name = namer(withIt);
-    const lines = addedLines(base.lines, count(withIt).lines, new Set(withIt.devices.filter((device) => alternateOf(device) === n).map(name)));
+    const mine = new Set(withIt.devices.filter((device) => alternateOf(device) === n).map(name));
+    const added = addedLines(base.lines, count(withIt).lines, mine).filter((line) => !ownTier(line));
+    // A lift is rented per bid: its tier follows the alternate's own cameras up high, never the base bid's plus them.
+    const own = count({ ...doc, devices: doc.devices.filter((device) => alternateOf(device) === n) }).lines.filter(ownTier);
+    const lines = [...added, ...own.map((line) => ({ ...line, devices: line.devices.filter((device) => mine.has(device)) }))];
     return {
       alternate: n,
       name: alternateWords(n),

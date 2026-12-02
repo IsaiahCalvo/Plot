@@ -471,6 +471,18 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   // A door's security relay in the closet (A39's ACC-IOX-RELAY) takes its G1 and L4, as the wall layout hangs it: C01
   // showed them leaving the IDF with nothing to land on (blind test 2 round 2, gap 1).
   for (const [closetId, relays] of securityRelays(host)) headEnd.set(closetId, [...(headEnd.get(closetId) ?? []), ...relays]);
+  // A far radio that cameras ride is drawn once, on their branch: "To Camera C-1-15; over Wireless Link PTP-1-03 to
+  // PTP-1-01" already names it, and its own "To Point-to-point radio PTP-1-03; Wireless Link" branch drew the one link
+  // twice (blind test set 9 job 04 round 3). The radio stays in the riding branch's Devices.
+  const ridersOf = new Map<string, string[]>();
+  for (const [key, bucket] of buckets) {
+    const link = bucket.link;
+    if (!link || !bucket.devices.every((device) => device.id === link.radio.id)) continue;
+    const riding = [...buckets.entries()].find(([other, one]) => other !== key && one.closetId === bucket.closetId && one.link?.radio.id === link.radio.id && one.devices.some((device) => device.id !== link.radio.id));
+    if (!riding) continue;
+    ridersOf.set(riding[0], [...(ridersOf.get(riding[0]) ?? []), ...bucket.devices.map((device) => device.id)]);
+    buckets.delete(key);
+  }
   const groups: RiserGroup[] = [...buckets.entries()].map(([key, bucket]) => {
     const loop = loops.get(bucket.devices[0]!.id);
     // On a 70 V loop one Device runs to the closet and every other one is fed from the one before it. A zone that
@@ -509,7 +521,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const first = bucket.devices[0]!;
     const one = bucket.link || bucket.doorLink ? [] : homeRunItems(host, first, specItems(first.cable), exitIds.has(first.id));
     if (bucket.link || bucket.doorLink) {
-      return { key, building: bucket.building, floor: bucket.floor, system: bucket.system, side: bucket.system === "access" ? "right" : "left", closetId: bucket.closetId, deviceIds: bucket.devices.map((device) => device.id), label: `${head} ${tags}`, head, tags, codeText: LINK_WORDS, missing: false, cables: [], cableText: LINK_WORDS, overrides: bucket.overrides, wireless: true } satisfies RiserGroup;
+      return { key, building: bucket.building, floor: bucket.floor, system: bucket.system, side: bucket.system === "access" ? "right" : "left", closetId: bucket.closetId, deviceIds: [...bucket.devices.map((device) => device.id), ...(ridersOf.get(key) ?? [])], label: `${head} ${tags}`, head, tags, codeText: LINK_WORDS, missing: false, cables: [], cableText: LINK_WORDS, overrides: bucket.overrides, wireless: true } satisfies RiserGroup;
     }
     // An intercom that is its own door controller runs only its CAT 6 home, to the closet's switch: the riser draws it off
     // the network side, not off the ACP (blind test set 4 job 01, gap 8: C01 drew the TD53's A1 as a branch of ACP-1-01;

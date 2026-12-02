@@ -16,7 +16,7 @@ import { isWirelessLock } from "../document/range-resolve.ts";
 import { runsOfDevice } from "../document/links/resolve.ts";
 import { isDataType } from "../document/links/slots.ts";
 import { isSwitchPort } from "../document/switch-port.ts";
-import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { applyAction, type PlotAction, type PlotDocument } from "../document/model.ts";
 import { isPagingSpeaker, speakerTap } from "../document/systems/paging-zones.ts";
 import { isExistingCable, type CableType } from "../document/cable-types.ts";
 import { addedSwitches } from "../document/land-all.ts";
@@ -69,7 +69,11 @@ import { applySteps, openJob } from "./session.ts";
 import { doorLandings, keepLandingsActions } from "./keep-landings.ts";
 import type { Step } from "./session.ts";
 import { dropUnusedNewTypicalsStep, newClockTypicalStep, newSignTypicalStep, newStrobeTypicalStep, retypedClockTypicalStep } from "./commands-strobe-typicals.ts";
-import { holdsDevices, notAFloorPlanMessage } from "../document/sheet.ts";
+import { drawingNumber, holdsDevices, notAFloorPlanMessage, type Sheet } from "../document/sheet.ts";
+import { insideRing } from "../document/camera-area.ts";
+import { BID_NOTE, holdsAlternates } from "../document/alternate-note.ts";
+import { namedAreas } from "../document/sheet-named-areas.ts";
+import { roomRing } from "./room-outline.ts";
 import { isWork, statusFromWords } from "../document/device-status.ts";
 import { cameraMounting, cameraView } from "../document/set-schedules/camera.ts";
 import { bubbleCable } from "../document/set-schedules/table.ts";
@@ -265,7 +269,31 @@ function alternateActions(doc: PlotDocument, ids: readonly string[], args: Args)
   if (Number.isNaN(n)) throw new ArgsError(`--alternate takes the add alternate's number, like 1, or 0 for the base bid, not "${want}".`);
   const devices = doc.devices.filter((device) => ids.includes(device.id));
   if (devices.every((device) => alternateOf(device) === n)) return [];
-  return [{ type: "setDeviceAlternate", deviceIds: [...ids], alternate: n }];
+  const set: PlotAction = { type: "setDeviceAlternate", deviceIds: [...ids], alternate: n };
+  return [set, ...bidNoteActions(doc, applyAction({ document: doc, action: set }), devices)];
+}
+
+/**
+ * Each plan that holds the changed Devices gets the bid note while it holds an add alternate's Devices, and loses it
+ * once it holds none (alternate-note.ts): RSA marks the alternate on its plan by a sheet note (set 9 job 04, SN-E201).
+ */
+function bidNoteActions(before: PlotDocument, after: PlotDocument, changed: readonly Device[]): PlotAction[] {
+  const sheetIds = [...new Set(changed.flatMap((device) => (device.placement.kind === "placed" ? [device.placement.sheetId] : [])))];
+  return sheetIds.flatMap((sheetId): PlotAction[] => {
+    const sheet = before.sections.flatMap((section) => section.sheets).find((one) => one.id === sheetId);
+    if (!sheet) return [];
+    const note = sheet.notes?.notes.find((one) => one.text.trim() === BID_NOTE);
+    const wants = holdsAlternates(after.devices, sheetId);
+    if (wants && !note && sheet.notes) return [{ type: "addNoteItem", sheetId, text: BID_NOTE } as PlotAction];
+    if (wants && !note) {
+      // A plan whose notes were taken off gets a Notes block holding the bid note alone.
+      const add = { type: "addNotes", sheetId } as PlotAction;
+      const first = applyAction({ document: before, action: add }).sections.flatMap((section) => section.sheets).find((one) => one.id === sheetId)?.notes?.notes[0];
+      return first ? [add, { type: "editNote", sheetId, noteId: first.id, text: BID_NOTE } as PlotAction] : [];
+    }
+    if (!wants && note) return [{ type: "deleteNote", sheetId, noteId: note.id } as PlotAction];
+    return [];
+  });
 }
 
 const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --hub GW-1-02 (pins a wireless lock to that gateway or hub, over the nearest one; none goes back to the nearest), --zone (a paging zone; an amplifier lists its channels' zones split by commas, and a zone name that holds a comma goes in quotes), --tap "2 W @ 25 V" (a paging speaker's tap and line voltage: the speaker detail, the AV and Paging Schedule and closet amps follow it; blank takes the Typical's, 1 W @ 70 V), --fireRelease, --surface, --ceilingType (a new SPK in a lay-in grid ceiling, like --ceilingType "2x2 grid", takes V20, EDC's 2x2 drop-in; one whose --location says stair takes V22, the angled wall speaker), --wallType, --exitSupply, --closet "IDF 1"|none (runs to no closet)|floor (back to the floor rule), --tag, --oldTag (its tag on the drawings you rebuilt from, kept for find and printed nowhere), --oldModel "Analog dome" (the unit a Replace Device takes off; an analog or coax one gets new cable, never --reuse-cable), --kept "lock, contact, rex" (what of an access control door stays on a retrofit: reader, lock, contact, REX, all or none; kept parts are not bought; device status --keep sets it with the cable), --spot assumed|unknown (a spot nobody has confirmed: the plan prints a ? by the symbol and the Pending RFI Log lists it; blank or known clears it), --lockModel "HES 9400-630" (this door's lock when it differs from its Typical's; the BOM buys it), --cableLength 85 (a cable length in feet typed by hand, for a Sheet with no scale to measure on; it wins over Plot's own length, blank measures again; TBD when nobody knows the length yet: the Length cell prints TBD and Issue says so once), --extender yes (a PoE extender midway on a long CAT6 run: the run may go 590 ft and the BOM buys a TRENDnet TPE-P521ES), --lockPower "at door" (a supply at the door powers this door's lock, as a TD53 strike on a local supply: Plot gives it no panel lock output and its power run is a few feet at the door; blank goes back to the panel's lock supply), --link sure-fi (a door that reaches its panel over a Sure-Fi wireless reader link: its cables stop at the Sure-Fi Remote Interface at the door, the riser draws it across a wireless link, and the BOM buys one Access Pro kit; blank is wired), --leaves 2 (a pair of doors on a single-door Typical: each Typical row marked one per leaf buys twice; blank is one door), --alarmDelay "Entry/Exit Delay" (an alarm contact or motion's zone type for the Intrusion Zone Schedule: Instant, Entry/Exit Delay, Exit Only, Interior Follower, 24 Hour), --alarmArea "1A" (the burglary area an alarm point arms with, Bosch's area or DSC's partition: the Intrusion Zone Schedule prints an Area column once any Device has one), --reach cable|cell|wifi (how it reaches the network: the owner's LAN, an LTE modem straight to the cloud, or its own Wi-Fi gateway at the Device such as a Verkada GW31-E on a pole, which homes it to no closet and pulls no cable; blank follows the model, and the System Diagram draws a cell Device under a cell cloud and a Wi-Fi Device on a dashed wireless link; a Device that reaches its closet over a point-to-point link already drawn between buildings takes --switch with the radio at its own building, like --switch PTP-1-02: its cable runs to that radio and measures there), --channel24 1 --channel5 36 --channel6 37 --txPower "14 dBm" --antenna "Omni, down" (a Wi-Fi access point's radio plan from a predictive survey: its channel on each band, transmit power and antenna or aim; the Wi-Fi Schedule prints them once any access point has one), --recordKbps 7068 --fps 10 --motion 40 --recordDays 30 (what a recorder camera records at, for the Storage and Bandwidth table; blank takes 10 FPS, 100 %, 30 days and the 4K/5M rate), --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed; a library code the job lacks, like A7, comes in from the EDC library; library:V2 takes the library's V2 even when the job has its own V2), --cable "2xA1", --alternate 1 (prices it in Add Alternate 1, apart from the base bid: the Bill of Materials lists it after the base lines and its schedule row says Add Alternate 1 in a Bid column; 0 puts it back in the base bid), and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
@@ -309,6 +337,7 @@ export function analogCableNote(tags: readonly string[]): string {
  */
 function setRefIds(doc: PlotDocument, args: Args): string[] {
   const ids: string[] = [];
+  let sheetNamed = false;
   for (const ref of deviceRefs(args, doc, (one) => refNames(doc, one))) {
     try {
       ids.push(findDeviceRef(doc, ref).id);
@@ -321,12 +350,38 @@ function setRefIds(doc: PlotDocument, args: Args): string[] {
         throw error;
       }
       const cabled = flag(args, "cableLength") !== undefined ? new Set(cableRunsOf(doc as never).map((run) => run.deviceId)) : null;
-      const on = doc.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id && (!cabled || cabled.has(device.id)));
-      if (on.length === 0) throw new Error(`${ref.toUpperCase()} holds no Device${cabled ? " with a cable" : ""}.`);
+      const ring = withinRing(sheet, args);
+      const on = doc.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id && (!cabled || cabled.has(device.id)) && (!ring || insideRing({ xIn: device.placement.xIn, yIn: device.placement.yIn }, ring)));
+      if (on.length === 0) throw new Error(`${ref.toUpperCase()} holds no Device${cabled ? " with a cable" : ""}${ring ? ` inside ${flag(args, "within")}` : ""}.`);
       ids.push(...on.map((device) => device.id));
+      sheetNamed = true;
     }
   }
+  if (flag(args, "within") !== undefined && !sheetNamed) throw new ArgsError('--within picks Devices on a Sheet. Name the Sheet in place of tags, like plot device set <job> B04 --within "10,2 20,8" --closet TR2.');
   return [...new Set(ids)];
+}
+
+/** A Device's tag, or its id where two buildings share the tag ("C-1-01" in TR1 and TR2's buildings). */
+function uniqueRef(doc: PlotDocument, id: string): string {
+  const name = doc.devices.find((device) => device.id === id)!.name;
+  return doc.devices.filter((device) => device.name.trim().toLowerCase() === name.trim().toLowerCase()).length === 1 ? name : id;
+}
+
+/**
+ * `--within` with a Sheet named in place of tags: only the Devices inside that area. Two corners or an outline in
+ * Viewport inches, or the name of a room or area outlined on the Sheet (a zone or a Sheet area). Anchorage's zone plans
+ * send each telecom room the cameras in its zone, and homing them took 10 commands of typed tags (blind test set 9 job
+ * 04 round 3): `device set <job> B04 --within "TR2 zone" --closet TR2` homes a zone at once.
+ */
+function withinRing(sheet: Sheet, args: Args): { xIn: number; yIn: number }[] | null {
+  const text = flag(args, "within");
+  if (text === undefined) return null;
+  if (!text.trim() || text === "true") throw new ArgsError('--within takes an area: two corners like "10,2 20,8", an outline, or a room named on the Sheet.');
+  if (/^[\d.,\s-]+$/.test(text.trim())) return roomRing(text).map((p) => ({ xIn: p.xIn, yIn: p.yIn }));
+  const want = text.trim().toLowerCase();
+  const hit = namedAreas(sheet).find((one) => one.name.trim().toLowerCase() === want);
+  if (!hit) throw new ArgsError(`${drawingNumber(sheet.id)} has no room or area named "${text.trim()}". Its named areas: ${namedAreas(sheet).map((one) => one.name).join(", ") || "none yet"}. Outline one with plot camera room, or give two corners like "10,2 20,8".`);
+  return hit.ring;
 }
 
 /** A Device whose Typical is a door's: its reader, lock, contact and REX are what --keep names. */
@@ -938,14 +993,16 @@ export const DEVICE_COMMANDS: Command[] = [
   },
   {
     name: "device set",
-    usage: `plot device set <job> <device...> [${FIELD_HELP}] [--at x,y]`,
-    summary: "Change a Device's facts, Typical or cable: the same edits as the Schedule grid and the Device card. --at x,y moves one placed Device to that spot on its Sheet (Viewport inches), as device move --to does. --typical also prints the Typical on its detail Sheet (like L01) and adds that Sheet when needed; the reply's changes list it.",
+    usage: `plot device set <job> <device...> [${FIELD_HELP}] [--at x,y] [--within "x,y x,y"|"room name"]`,
+    summary: "Change a Device's facts, Typical or cable: the same edits as the Schedule grid and the Device card. A Sheet named in place of tags (B04) stands for every Device on it; --within keeps only those inside an area: two corners or an outline in Viewport inches, or a room or zone named on the Sheet, so plot device set <job> B04 --within \"10,2 20,8\" --closet TR2 homes a whole zone to its closet. --at x,y moves one placed Device to that spot on its Sheet (Viewport inches), as device move --to does. --typical also prints the Typical on its detail Sheet (like L01) and adds that Sheet when needed; the reply's changes list it.",
     run: (ctx, args) => {
       // An alarm module Plot adds is no Device: its --cableLength is its closet's bus run (alarm-bus-length.ts).
       const bus = read(ctx, args, (doc) => alarmBusSteps(doc, args));
       if (bus) return write(ctx, args, bus, "Alarm bus length");
       // A Sheet named in place of tags stands for its Devices from here on (setRefIds).
-      if (args.positional.slice(1).some((ref) => /^[a-z]\d+$/i.test(ref))) args = { ...args, positional: [args.positional[0]!, ...read(ctx, args, (doc) => setRefIds(doc, args).map((id) => doc.devices.find((device) => device.id === id)!.name))] };
+      // --within has picked its Devices by then, so it goes with the Sheet.
+      if (args.positional.slice(1).some((ref) => /^[a-z]\d+$/i.test(ref))) args = { ...args, positional: [args.positional[0]!, ...read(ctx, args, (doc) => setRefIds(doc, args).map((id) => uniqueRef(doc, id)))], flags: new Map([...args.flags].filter(([name]) => name !== "within")) };
+      else if (flag(args, "within") !== undefined) throw new ArgsError('--within picks Devices on a Sheet. Name the Sheet in place of tags, like plot device set <job> B04 --within "10,2 20,8" --closet TR2.');
       // --at on the spot the Device already holds, with nothing else asked, changes nothing: say so plainly (hub, Hoboken).
       if (flag(args, "at") !== undefined) {
         const still = read(ctx, args, (doc) => {
