@@ -172,6 +172,9 @@ export const CAMERAS: Record<string, Product> = {
   // X66700-Z3S: the salt-resistant 4K 30x PTZ, Ø167 x 205 mm, 802.3bt Class 6, 37.8 W, the S66700-Z3's body.
   "WV-S2236LA": cam("i-PRO", "WV-S2236LA", "2MP Indoor Dome Camera", "iproS22500", 5.1, 4.04, "dome", "802.3af Class 0, 8.7 W"),
   "WV-S2536LNA": cam("i-PRO", "WV-S2536LNA", "2MP Outdoor Dome Camera", "iproS25500", 6.06, 4.13, "dome", "802.3af Class 0, 9.1 W", true),
+  // KAL-612 fixes 136 (set 8 job 03): S2552L, 5MP vandal resistant outdoor dome, Ø154 x 103 mm on its attachment plate,
+  // 802.3af Class 0, 12.5 W (WV-S2552L US data sheet R3, 2024-07-12), the S25500's body.
+  "WV-S2552L": cam("i-PRO", "WV-S2552L", "5MP Vandal Resistant Outdoor Dome Camera", "iproS25500", 6.06, 4.06, "dome", "802.3af Class 0, 12.5 W", true),
   "WV-S4556LA": cam("i-PRO", "WV-S4556LA", "5MP Outdoor 360 degree Fisheye Camera with AI", "iproS4556", 6.06, 2.37, "fisheye", "802.3af Class 0, 12.5 W", true),
   "WV-X66700-Z3S": cam("i-PRO", "WV-X66700-Z3S", "4K 30x PTZ Camera, Salt Resistant", "vkCP63E", 6.57, 8.07, "ptz", "802.3bt Class 6, 37.8 W", true),
   "WV-X15302-Z1L": cam("i-PRO", "WV-X15302-Z1L", "2MP 10x License Plate Bullet Camera", "iproS15500", 15.87, 6.61, "bullet", "802.3at Class 4, 24.8 W (or 12 VDC)", true),

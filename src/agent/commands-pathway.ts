@@ -6,7 +6,7 @@ import { squaredRoute } from "../document/pathway-square.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { HANDHOLE_ADD, insideRunOf, siteWork, siteWorkRows } from "../document/site-work.ts";
 import { conduitNeeds, sameTradeSize } from "../document/conduit-size.ts";
-import { homeRunParts } from "../document/set-schedules/route-estimate.ts";
+import { closetFloorLineUpWords, homeRunParts } from "../document/set-schedules/route-estimate.ts";
 import { ArgsError, arg, bool, flag, flags, need, num, parsePairArg, type Args } from "./args.ts";
 import { deviceRefWords, findDeviceOnSheet, findDeviceRef, findPathwayRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -94,7 +94,7 @@ function tagSaid(document: PlotDocument, device: PlotDocument["devices"][number]
   }];
 }
 
-export function pathwayList(document: PlotDocument, sheetId?: string) {
+export function pathwayList(document: PlotDocument, sheetId?: string, job = "<job>") {
   const tags = new Map(document.devices.map((device) => [device.id, device.name]));
   return allSheets(document)
     .filter((sheet) => !sheetId || sheet.id === sheetId)
@@ -118,7 +118,7 @@ export function pathwayList(document: PlotDocument, sheetId?: string) {
         devices: pathwayDeviceIds(sheet.pathways ?? [], pathway).map((id) => tags.get(id) ?? id),
         // Real feet along the route at the plan's scale; null with no scaled plan.
         lengthFt: pathwayFeet(pathway.points, planScaleOf(sheet)),
-        ...riserParts(document, sheet, pathway),
+        ...riserParts(document, sheet, pathway, job),
       })),
     );
 }
@@ -128,11 +128,13 @@ export function pathwayList(document: PlotDocument, sheetId?: string) {
  * feet typed off the Page that took in the riser counted the floor rise twice). The riser is Plot's own; --beyond is
  * only the leg past the Page's edge.
  */
-function riserParts(document: PlotDocument, sheet: Sheet, pathway: Pathway) {
+function riserParts(document: PlotDocument, sheet: Sheet, pathway: Pathway, job: string) {
   const parts = homeRunParts(document, sheet, pathway);
   if (!parts) return {};
+  // The plans to pin, by number (KAL-612 fixes 136, set 8 job 02: area plans never stack, and the note named none).
+  const pins = parts.closetFloorFt === null ? closetFloorLineUpWords(document, sheet, pathway, job) : null;
   const note = parts.closetFloorFt === null
-    ? `Plot can't find where the riser lands on ${parts.closet}'s floor, so it counts no leg there. Line the two plans up with plot sheet line-up, or type that leg with --beyond.`
+    ? `Plot can't find where the riser lands on ${parts.closet}'s floor, so it counts no leg there. Line the two plans up with plot sheet line-up, or type that leg with --beyond.${pins ? ` ${pins}` : ""}`
     : "Plot adds the riser itself. Give --beyond only the feet past the Page's edge, not the riser.";
   return { toCloset: parts, note };
 }
@@ -430,7 +432,7 @@ export const PATHWAY_COMMANDS: Command[] = [
     name: "pathway list",
     usage: "plot pathway list <job> [--sheet B01]",
     summary: "Every cable pathway: B01/1, kind, label, points, the Devices it serves, and its length in feet.",
-    run: (ctx, args) => read(ctx, args, (doc) => pathwayList(doc, flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined)),
+    run: (ctx, args) => read(ctx, args, (doc) => pathwayList(doc, flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined, arg(args, 0, "the job"))),
   },
   {
     name: "pathway gc",

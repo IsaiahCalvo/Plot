@@ -283,6 +283,22 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // 4 contact inputs. PoE only, so no 120 VAC row; its one drop is its LAN.
   IXWMA: { id: "IXWMA", kind: "relay", label: "IX Relay Adapter", maker: "Aiphone", description: "IX Series Network Relay Adapter, 10 Relay Outputs, 4 Inputs, PoE", partNumber: "IXW-MA", size: { h: 7.5, w: 9.63, d: 0.81 }, drops: 1 },
   FE2U: rackItem("FE2U", "fiberEnclosure", "Fiber Enclosure", "Belden", "FiberExpress ECX 2RU Fiber Enclosure", "ECX-02U", 2),
+  // The head end a Genetec bid names, so it is picked from the catalog, not typed over other boxes (KAL-612 fixes 136, blind
+  // test set 8 job 03: Harrison's spec 28 00 00 pp. 25 to 27, and SE301's IDF-1 rack: Genetec archiver, Cisco switches,
+  // IP KVM). Streamvault: the spec's own part lines ("SV-2040E-R12-96T-12-410 ... 2U 12-Bay Appliance 96TB Raw RAID 5
+  // ... 2x 1100W PSU"; "SV-2030E-R6S-D480-336 ... 1U 6-Bay ... 2x 600W PSU"); Genetec's reseller pages (CDW, KPS) give the
+  // SV-2040E-R12 as 2U, 12 hot-swap bays, up to 800 cameras at 2480 Mbps. Amps are one supply's watts at 120 VAC, as
+  // NVRSV's are; their size is not published here, so Plot draws their rack units.
+  NVRSV2040: rackItem("NVRSV2040", "nvr", "Streamvault", "Genetec", "Streamvault SV-2040E 2U 12-Bay Archiver, 96 TB Raw, RAID 5, up to 800 Cameras", "SV-2040E-R12-96T-12-410", 2, { amps: 9.2, drops: 1 }),
+  NVRSV2030: rackItem("NVRSV2030", "nvr", "Streamvault", "Genetec", "Streamvault SV-2030E 1U 6-Bay Directory Server", "SV-2030E-R6S-D480-336", 1, { amps: 5, drops: 1 }),
+  // Cisco Catalyst 9300 data sheet (nb-06-cat9300-ser-data-sheet, read 2026-12-02): C9300-24P and C9300-48P ship with
+  // the PWR-C1-715WAC-P; 48 ports of PoE take two 715 W supplies (Table 10), as the spec asks ("dual 715W"). 1RU. Amps
+  // are one 715 W supply at 120 VAC; the size is not read here, so Plot draws 1U.
+  SW48C: rackItem("SW48C", "networkSwitch", "PoE Switch, 48P", "Cisco", "Catalyst 9300 48-Port PoE+ Switch, Dual 715 W AC Supplies", "C9300-48P", 1, { amps: 6 }),
+  SW24C: rackItem("SW24C", "networkSwitch", "PoE Switch, 24P", "Cisco", "Catalyst 9300 24-Port PoE+ Switch, Dual 715 W AC Supplies", "C9300-24P", 1, { amps: 6 }),
+  // Tripp Lite (Eaton) B020-U16-19-IP product page (read 2026-12-02): 16 ports, 19 in LCD console, 1U, 1.73 H x 17 W x
+  // 27.1 D in, 0.8 A at 120 V. The spec's "IP KVM - use Tripp Lite B020-U16-19-IP"; one box is the KVM and its console.
+  KVMIP16: rackItem("KVMIP16", "kvm", "IP KVM Console, 16P", "Tripp Lite", "NetDirector 16-Port 1U Rack-Mount Console IP KVM Switch, 19 in LCD", "B020-U16-19-IP", 1, { size: { h: 1.73, w: 17, d: 27.1 }, amps: 0.8 }),
 };
 
 /** Kinds Plot fills from the job: he can add another of these from the catalog (gear overrides). Panels and controllers come from ACPs on the plan. */
