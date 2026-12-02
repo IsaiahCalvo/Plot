@@ -88,7 +88,8 @@ export function notesAfterTypedSwap(notes: readonly string[], old: OldProduct, n
     const sentences = note.split(/(?<=[A-Za-z0-9)\]]{2}\.)\s+(?=[A-Z])/);
     const left = sentences.filter((sentence) => !stale(sentence));
     if (left.length === sentences.length) out.push(note);
-    else if (left.length && !/^\d+\.$/.test(left.join(" ").trim())) out.push(left.join(" "));
+    // A numbered note whose first sentence goes keeps its number: "Aim it so ..." lost the "1." it stood under (set 9, job 03).
+    else if (left.length && !/^\d+\.$/.test(left.join(" ").trim())) out.push(numbered(note, left.join(" ")));
   }
   return out.length === notes.length && out.every((note, at) => note === notes[at]) ? null : out;
 }
@@ -117,4 +118,10 @@ export function withModelWatts(text: string, oldModel: string, newModel: string)
   const watts = modelWatts(oldModel, newModel);
   if (!watts) return text;
   return text.replace(new RegExp(`(?<![\\d./])${watts.from}(\\s?W)\\b`, "g"), `${watts.to}$1`);
+}
+
+/** `kept` under `note`'s own number ("1. "), when the note had one and `kept` lost it. */
+function numbered(note: string, kept: string): string {
+  const number = /^(\d+\.)\s/.exec(note.trim())?.[1];
+  return number && !/^\d+\./.test(kept.trim()) ? `${number} ${kept.trim()}` : kept;
 }

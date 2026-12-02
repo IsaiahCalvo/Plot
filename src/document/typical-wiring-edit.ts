@@ -1,12 +1,14 @@
 import type { Conductor, PartSpec, Terminal, TypicalSpec } from "./typical-gen/types.ts";
 import { LOCK_HOMES, isLockCable, isLockHome } from "./typical-gen/lock-home.ts";
 import { WALL_MOUNTS, withWallMount } from "./typical-gen/intercom-mount.ts";
+import { labelChanges, relabelWords } from "./part-label-words.ts";
 import {
   findCable,
   findPart,
   findTerminal,
   nameFor,
   rewriteRefs,
+  avLinesRenamed,
   terminalText,
   WiringError,
   wiresOn,
@@ -124,17 +126,23 @@ function applyCableEdit(spec: TypicalSpec, edit: WiringEdit): TypicalSpec {
       const names = new Set(next.terminals.map((t) => t.name));
       const used = new Set<string>();
       const moved = new Map<string, string>();
-      const landed = new Set(spec.cables.flatMap((c) => c.conductors.flatMap((k) => k.to.filter((at) => at.part === part.id).map((at) => at.terminal))));
+      // A paging line's drops land by name too (I29's motion sensor drew + and AL 1 after a swap to a glass break whose
+      // terminals are V+ and C, so check failed "MS has no terminal +": blind test set 9, job 03 bug 2).
+      const onLines = (spec.avLines ?? []).flatMap((line) => [...(line.from ? [line.from] : []), ...line.drops]).filter((at) => at.part === part.id).flatMap((at) => at.lands);
+      const landed = new Set([...spec.cables.flatMap((c) => c.conductors.flatMap((k) => k.to.filter((at) => at.part === part.id).map((at) => at.terminal))), ...onLines.filter((land): land is string => !!land)]);
       for (const old of part.terminals) {
         if (names.has(old.name) || !landed.has(old.name) || !old.role) continue;
         const to = next.terminals.find((t) => t.role === old.role && !used.has(t.name) && !landed.has(t.name));
         if (to) used.add(to.name), moved.set(old.name, to.name);
       }
-      const replaced = withCabinetWords(withPart(spec, next), part, next);
+      const replaced = withOperationWords(withCabinetWords(withPart(spec, next), part, next), part.label, next.label);
       if (moved.size === 0) return replaced;
+      const end = (at: { part: string; terminal: string }) => (at.part === part.id && moved.has(at.terminal) ? { ...at, terminal: moved.get(at.terminal)! } : at);
       return {
         ...replaced,
-        cables: replaced.cables.map((c) => ({ ...c, conductors: c.conductors.map((k) => ({ ...k, to: k.to.map((at) => (at.part === part.id && moved.has(at.terminal) ? { ...at, terminal: moved.get(at.terminal)! } : at)) })) })),
+        cables: replaced.cables.map((c) => ({ ...c, conductors: c.conductors.map((k) => ({ ...k, to: k.to.map(end), ...(k.resistor?.across && moved.has(k.resistor.across) && k.to[0]?.part === part.id ? { resistor: { ...k.resistor, across: moved.get(k.resistor.across)! } } : {}) })) })),
+        ...(replaced.jumpers ? { jumpers: replaced.jumpers.map((j) => ({ ...j, a: end(j.a), b: end(j.b) })) } : {}),
+        ...(replaced.avLines ? { avLines: avLinesRenamed(replaced.avLines, part.id, moved) } : {}),
       };
     }
     case "setWallMount": {
@@ -180,4 +188,16 @@ function withCabinetWords(spec: TypicalSpec, was: PartSpec, now: PartSpec): Typi
     return { ...view, layout };
   });
   return changed ? { ...spec, context: { ...ctx, views } } : spec;
+}
+
+/**
+ * The wiring's operation paragraph names the part it explains by its label ("Motion Sensor" over a swap to a glass
+ * break): the swapped part's new label takes the old one's place there (blind test set 9, job 03).
+ */
+function withOperationWords(spec: TypicalSpec, was: string, now: string): TypicalSpec {
+  const op = spec.operation;
+  if (!op || !labelChanges(was, now)) return spec;
+  const heading = relabelWords(op.heading, was, now);
+  const paragraphs = op.paragraphs.map((line) => relabelWords(line, was, now));
+  return heading === op.heading && paragraphs.every((line, at) => line === op.paragraphs[at]) ? spec : { ...spec, operation: { heading, paragraphs } };
 }

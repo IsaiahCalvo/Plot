@@ -22,6 +22,7 @@ import { applyWiringEdit } from "./typical-wiring-edit.ts";
 import { parseWiring } from "./typical-wiring-parse.ts";
 import type { PartSpec, TypicalSpec } from "./typical-gen/types.ts";
 import { keyNumbers } from "./typical-gen/parts.ts";
+import { wiringUnderRule } from "./cable-rule-labels.ts";
 import {
   emptyOperation,
   nextTypicalNumber,
@@ -168,9 +169,22 @@ function patched(typical: Typical, patch: TypicalPatch): Typical {
     ...(patch.operation ? { operation: { ...typical.operation, ...patch.operation } } : {}),
     ...(patch.notes ? { notes: patch.notes.map((note) => note.trim()).filter(Boolean) } : {}),
     ...(patch.defaultCable ? { defaultCable: patch.defaultCable } : {}),
-    ...(patch.cableLabelRule !== undefined ? { cableLabelRule: patch.cableLabelRule.trim() } : {}),
+    ...(patch.cableLabelRule !== undefined ? { cableLabelRule: patch.cableLabelRule.trim(), ...ruledWiring(typical, patch.cableLabelRule.trim(), patch.drawing) } : {}),
     ...(patch.pinned !== undefined ? { pinned: patch.pinned } : {}),
   };
+}
+
+/** The wiring's cable labels under a new label rule (cable-rule-labels.ts), wherever the Typical keeps its wiring. */
+function ruledWiring(typical: Typical, rule: string, drawing: TypicalPatch["drawing"]): Partial<Pick<Typical, "wiring" | "drawing">> {
+  if (typical.wiring) {
+    const wiring = wiringUnderRule(typical.wiring, typical.cableLabelRule, rule);
+    return wiring === typical.wiring ? {} : { wiring };
+  }
+  const now = drawing ?? typical.drawing;
+  const held = now.kind === "generated" ? (now.spec as TypicalSpec | null) : null;
+  if (!held || !Array.isArray(held.cables)) return {};
+  const spec = wiringUnderRule(held, typical.cableLabelRule, rule);
+  return spec === held ? {} : { drawing: { ...now, spec } as Typical["drawing"] };
 }
 
 function usedBy(host: TypicalHost, typicalId: string): Device[] {
@@ -477,8 +491,11 @@ function partsAfterSwap(typical: Typical, wiring: TypicalSpec, partId: string): 
   const key = keyNumbers(wiring).get(partId);
   const part = wiring.parts.find((item) => item.id === partId);
   if (key === undefined || !part) return typical.parts;
-  const row = { key, ...rowWords(part), byOthers: part.byOthers ?? false };
-  const has = typical.parts.some((item) => item.key === key);
+  // Who furnishes it is the job's word, on the row as much as on the part: a gate operator typed over D2's "Slide Gate
+  // Operator (by others)" became one EDC buys (blind test set 9, job 01 bug 5).
+  const was = typical.parts.find((item) => item.key === key);
+  const row = { key, ...rowWords(part), byOthers: (part.byOthers ?? false) || (was?.byOthers ?? false) };
+  const has = !!was;
   return has ? typical.parts.map((item) => (item.key === key ? row : item)) : [...typical.parts, row].sort((a, b) => a.key - b.key);
 }
 

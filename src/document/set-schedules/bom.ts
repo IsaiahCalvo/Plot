@@ -741,7 +741,11 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       if (bucket.owner && bucket.model && first && ownerWordsModel(bucket.model)) named = withoutMakerModel(named, first);
       else if (bucket.model && own && !bucket.lock) {
         const bare = own.replace(/^WV-/i, "");
-        const swap = (text: string): string => text.replace(new RegExp(`\\b(WV-)?${bare.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "gi"), (hit, wv) => (wv ? bucket.model : bucket.model.replace(/^WV-/i, "")));
+        // A typed model that opens with the row's maker ("2N IP Verso ...") over words that already name the maker ("2N IP
+        // Verso Video Intercom") names it once: the BOM read "2N 2N IP Verso" (blind test set 9, job 01, KAL-612 fixes 146).
+        const maker = (first?.maker ?? "").trim();
+        const lead = maker && bucket.model.toLowerCase().startsWith(`${maker.toLowerCase()} `) ? bucket.model.slice(maker.length + 1) : "";
+        const swap = (text: string): string => text.replace(new RegExp(`\\b(WV-)?${bare.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "gi"), (hit, wv, at: number) => (wv ? bucket.model : lead && text.slice(0, at).toLowerCase().endsWith(`${maker.toLowerCase()} `) ? lead : bucket.model.replace(/^WV-/i, "")));
         named = swap(named);
       }
       // A spare ACP beside an iSTAR kit with no doors on it buys nothing (panel-layout/build.ts spareKit).
