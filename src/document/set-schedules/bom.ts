@@ -2043,6 +2043,11 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
       const ownersCloset = g.closet.setting.network === "others" && (box.byOthers || g.closet.setting.rack === "none");
       if (!box.added && ownersCloset && OWNERS_NETWORK_GEAR.has(box.kind)) continue;
       laidOut.add(g.closet.key);
+      // The owner's existing rack is already on the wall: nobody buys or furnishes it, so it is no line here, as an existing
+      // Device is none. Eastern Regional HS's calculator buys MA-EWR-10-17SD 0 for its head end in the school's own rack, and
+      // New Hanover (hub job 107) and Linwood (112) list none; Battery Parking Garage (blind test set 6 job 01, round 2 bug 6)
+      // printed "Existing Rack (by others)", qty 1, no part. G01 and the rack elevation still draw and name it.
+      if (box.kind === "rack" && box.label === "Existing Rack" && box.byOthers && !box.added && !box.typed && !box.hand?.includes("model")) continue;
       // The owner's switch Plot sized for the closet names no model nobody gave: "CX 6100 48G (by others), JL675A" read
       // as a spec (Greenwich Twp, hub job 150 gap 1; Perth Amboy job 151 gap 2). A model he typed or picked stays.
       const unnamedOwners = box.kind === "networkSwitch" && box.byOthers && g.closet.setting.network === "others" && !box.added && !box.typed && !box.hand?.includes("model");

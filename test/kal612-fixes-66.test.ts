@@ -128,8 +128,9 @@ describe("the owner's rack in an existing closet (item 4)", () => {
     for (const x of [3, 4, 5, 6, 7, 8]) await add("C", "B01", `${x},6`);
     await ok("closet", "land-all", JOB);
     const racks = (await rows("bom")).filter((row) => row.cells.Item === "Rack" || /^RACK/.test(row.cells.Item ?? ""));
-    expect(racks.map((row) => row.cells.Description)).toEqual(["Existing Rack (by others)"]);
-    expect(racks[0]!.cells["Part Number"]).toBe("");
+    // The owner's existing rack is no BOM line: Eastern Regional HS's calculator buys MA-EWR-10-17SD 0 in the school's rack (owner OK 2026-12-02).
+    expect(racks.map((row) => row.cells.Description)).toEqual([]);
+    expect(racks[0]?.cells["Part Number"]).toBe(undefined); // Same evidence (owner OK 2026-12-02)
   });
 });
 
