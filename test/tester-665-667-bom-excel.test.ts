@@ -17,6 +17,7 @@ import { writeXlsxSheet } from "../src/document/xlsx.ts";
  *   gives three 280 ft runs and 160 ft left over, and no run is spliced: it takes 3.
  * - #666: a length worked out on a plan marked not to scale ("±150 ft") went into Excel as text, so SUM skipped it.
  * - #667: Export every schedule to one Excel file left out the Patching Schedule.
+ * - #668 (Grok r4): the Storage table's figures with a thousands comma or a last 0 ("36,640.51", "3.00") went in as text.
  */
 
 const CAT6 = "Ethernet, Data (CAT 6) 23AWG – 4P";
@@ -46,6 +47,19 @@ describe("± lengths add up in Excel (#666)", () => {
     expect(["A2", "A3", "A4", "A5"].map((ref) => sheet[ref]?.t)).toEqual(["n", "n", "n", "n"]);
     expect(["A2", "A3", "A4", "A5"].map((ref) => sheet[ref]?.v)).toEqual([20, 10, 150, 12.5]);
     expect(["A3", "A4", "A5"].map((ref) => sheet[ref]?.w)).toEqual(["±10 ft", "±150 ft", "±12.5 ft"]);
+  });
+});
+
+describe("figures with a comma or a last 0 add up in Excel (#668)", () => {
+  it("writes them as numbers that look as printed, and keeps a leading zero as text", () => {
+    const values = ["36,640.51", "1,560.38", "3.00", "972.00", "975.24", "1,560", "12.5"];
+    const bytes = writeXlsxSheet({ sheetName: "Storage", rows: [["Storage (GB)"], ...values.map((value) => [value]), ["01"]] });
+    const sheet = sheetjs.read(bytes, { type: "array", cellNF: true, cellText: true }).Sheets.Storage!;
+    const refs = values.map((_value, i) => `A${i + 2}`);
+    expect(refs.map((ref) => sheet[ref]?.t)).toEqual(values.map(() => "n"));
+    expect(refs.map((ref) => sheet[ref]?.v)).toEqual([36640.51, 1560.38, 3, 972, 975.24, 1560, 12.5]);
+    expect(refs.map((ref) => sheet[ref]?.w)).toEqual(values);
+    expect(sheet[`A${values.length + 2}`]?.t).toBe("s");
   });
 });
 
