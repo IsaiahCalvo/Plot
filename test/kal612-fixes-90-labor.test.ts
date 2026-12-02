@@ -92,7 +92,8 @@ describe("item 3: lift, conduit, VMS by camera count and crew-days", () => {
     const feet = by["cabling.conduit.1"]!.qty;
     expect(feet).toBeGreaterThan(100);
     expect(by["cabling.conduit.1"]).toMatchObject({ hours: Math.round(feet * 0.07 * 100) / 100, calculator: "cabling" });
-    expect(result.noRate).toContainEqual(expect.objectContaining({ item: 'Conduit 3"', qty: feet }));
+    // 3" conduit takes NECA's rigid steel unit, 20 h a 100 ft (Champion Fiberglass, NECA Labor Units 2022) (owner OK 2026-12-02).
+    expect(by["cabling.conduit.3"]).toMatchObject({ qty: feet, hours: Math.round(feet * 0.2 * 100) / 100, calculator: "cabling" });
   });
 
   it("gives man-days and crew-days for a crew of two", async () => {

@@ -149,7 +149,8 @@ call: whether EDC means these on top of CORP PRICE (rule-evidence-audit.md, fixe
   10 cameras, `cam.lift.week` $950 to 50, `cam.lift.month` $1,800 to 150, `cam.lift.months` $3,000. Verkada keeps `vk.lift`.
 - New conduit counts by size and feet, under the `cabling` calculator: `cabling.conduit.075`, `.1`, `.125`, `.15` and
   `.2` at NECA's rigid steel units, 0.06 to 0.11 h a foot (Champion Fiberglass's NECA Labor Units sheet). A job with the
-  GC's hand-holes, and existing conduit, count none. A size past 2 in. is listed under No rate.
+  GC's hand-holes, and existing conduit, count none. Past 2 in. (fixes 159): `.25`, `.3`, `.35` and `.4` at the same
+  NECA units, 0.15, 0.20, 0.25 and 0.30 h a foot; a size past 4 in. is listed under No rate.
 - `labor show` and the export give `manDays` (hours over 8, rounded, as the Copper and Fiber calculators' "Approx Man
   Days") and `crewDays` (a crew of two).
 

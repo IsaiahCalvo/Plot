@@ -296,6 +296,11 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("cabling.conduit.125", "Network", "Conduit, 1-1/4 in., run and fit", "foot", h(0.08, "cabling"), `${NECA_RGS} (1-1/4": 8 h a 100 ft)`),
   r("cabling.conduit.15", "Network", "Conduit, 1-1/2 in., run and fit", "foot", h(0.09, "cabling"), `${NECA_RGS} (1-1/2": 9 h a 100 ft)`),
   r("cabling.conduit.2", "Network", "Conduit, 2 in., run and fit", "foot", h(0.11, "cabling"), `${NECA_RGS} (2": 11 h a 100 ft)`),
+  // Past 2 in., the same NECA units (KAL-612 fixes 159): 2-1/2" 15, 3" 20, 3-1/2" 25 and 4" 30 man-hours a 100 ft.
+  r("cabling.conduit.25", "Network", "Conduit, 2-1/2 in., run and fit", "foot", h(0.15, "cabling"), `${NECA_RGS} (2-1/2": 15 h a 100 ft)`),
+  r("cabling.conduit.3", "Network", "Conduit, 3 in., run and fit", "foot", h(0.2, "cabling"), `${NECA_RGS} (3": 20 h a 100 ft)`),
+  r("cabling.conduit.35", "Network", "Conduit, 3-1/2 in., run and fit", "foot", h(0.25, "cabling"), `${NECA_RGS} (3-1/2": 25 h a 100 ft)`),
+  r("cabling.conduit.4", "Network", "Conduit, 4 in., run and fit", "foot", h(0.3, "cabling"), `${NECA_RGS} (4": 30 h a 100 ft)`),
   // A pull box on a conduit run (pathway --pull-boxes; NYC DEP Waterfowl, blind test set 8 job 04, pull boxes 1 to 6 on
   // SC1-100). No EDC calculator has a row; NECA's Manual of Labor Units (2019-2020, p.197) gives a 12 x 12 x 4 NEMA 1
   // box 1.25 h, as cited on Mike Holt's forum ("Estimating 12 x 12 JB with NECA MLU"). The conduit rows above are NECA's too.
