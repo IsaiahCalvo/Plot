@@ -2332,9 +2332,11 @@ button.sc-sync:hover > span {
   }
 }
 
+/* A copy's own buttons (the selection bar's) take no press either. */
 .is-leaving-pop * {
   animation: none !important;
   transition: none !important;
+  pointer-events: none !important;
 }
 
 @keyframes plot-pop-out {

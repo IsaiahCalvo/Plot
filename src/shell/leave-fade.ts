@@ -14,7 +14,8 @@ import { ghostOf, identity, reducedMotion } from "./dialog-fade.ts";
  */
 
 // Toasts too: one left in a single frame when its time was up (Sonner and Rayon fade theirs out).
-const LEAVERS = ".rw-backdrop, .pp-more-pop, .popover, .canvas-menu, .schedule-dock, .toast, .toast-stack";
+// The selection bar too: it vanished on every pick and every press on the canvas (KAL-864).
+const LEAVERS = ".rw-backdrop, .pp-more-pop, .popover, .canvas-menu, .schedule-dock, .toast, .toast-stack, .selection-bar";
 
 /** Things that rise into place when they first come, and are not menus: the Schedule dock. */
 const RISERS = ".schedule-dock";
@@ -97,11 +98,19 @@ function onMutations(records: MutationRecord[]): void {
     seen.add(id);
     fadeBeside(el, parent, before);
   };
+  // Hidden when this batch began: shown and hidden again inside one task, it was never on screen.
+  const hiddenBefore = new Set<Element>();
+  const firstSeen = new Set<Element>();
+  for (const record of records) {
+    if (record.type !== "attributes" || firstSeen.has(record.target as Element)) continue;
+    firstSeen.add(record.target as Element);
+    if (record.oldValue !== null) hiddenBefore.add(record.target as Element);
+  }
   for (const record of records) {
     if (record.type === "attributes") {
       const el = record.target as Element;
       // Shown, then hidden: it was on screen.
-      if (record.oldValue !== null || !el.hasAttribute("hidden") || !el.matches(LEAVERS) || el.classList.contains("is-leaving-pop")) continue;
+      if (record.oldValue !== null || hiddenBefore.has(el) || !el.hasAttribute("hidden") || !el.matches(LEAVERS) || el.classList.contains("is-leaving-pop")) continue;
       if (!el.parentNode || el.parentElement?.closest("[hidden]")) continue;
       leave(el, el.parentNode, el.nextSibling);
       continue;

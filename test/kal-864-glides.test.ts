@@ -41,3 +41,14 @@ describe("the dock and the command bar", () => {
     expect(readFileSync("DESIGN.md", "utf8")).not.toContain("swaps to the command bar with no fade");
   });
 });
+
+describe("the selection bar", () => {
+  it("comes in on the menu time from the side of the pick, and leaves as a still copy that takes no press", () => {
+    const edit = css("edit");
+    expect(edit).toContain("animation: sel-bar-in var(--motion-menu) var(--ease-out) both;");
+    expect(edit).toMatch(/\.selection-bar\.is-below \{\s*--sel-bar-from: -8px;/);
+    expect(readFileSync("src/shell/leave-fade.ts", "utf8")).toMatch(/const LEAVERS = "[^"]*\.selection-bar/);
+    expect(css("panels")).toMatch(/\.is-leaving-pop \* \{[^}]*pointer-events: none !important;/);
+    expect(readFileSync("src/sheet/selection-bar.ts", "utf8")).toContain('bar.classList.toggle("is-below", spot.top > box.top);');
+  });
+});

@@ -274,6 +274,21 @@
   white-space: nowrap;
   /* Only its buttons take clicks: a Device or the paper under its words stays clickable. */
   pointer-events: none;
+  /* Menu motion, as the text bar (text-edit-bar.css): in at once from 8px on
+     the side of the pick; a still copy fades out as it goes (leave-fade.ts). */
+  --sel-bar-from: 8px;
+  animation: sel-bar-in var(--motion-menu) var(--ease-out) both;
+}
+
+.selection-bar.is-below {
+  --sel-bar-from: -8px;
+}
+
+@keyframes sel-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--sel-bar-from));
+  }
 }
 
 /* Sheet mode's frame pick says how to get to the Devices (frame-pick.ts): the selection bar's card, words only. */
