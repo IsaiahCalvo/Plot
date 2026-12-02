@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createProject, type PlotAction } from "../src/document/index.ts";
-import { searchCommands } from "../src/shell/command-registry.ts";
+import { chromeState, resetChromeState, setChromeState } from "../src/shell/chrome-state.ts";
+import { runCommand, searchCommands } from "../src/shell/command-registry.ts";
 import { projectWindowHtml } from "../src/shell/project-window.ts";
+import { closeRailLayers } from "../src/shell/rail-more.ts";
 import { panelAction, renderSelectionSectionHtml } from "../src/shell/selection-panel.ts";
 import { settingCommands } from "../src/shell/setting-commands.ts";
 
@@ -407,5 +409,318 @@ describe("#652: Search finds all five cable-allowance settings in Project settin
     for (const item of EXPECTED) {
       expect(html).toContain(`data-allowance-key="${item.key}"`);
     }
+  });
+
+  function mountSearchPhoneHarness(phone: boolean) {
+    const prev = {
+      document: (globalThis as Record<string, unknown>).document,
+      window: (globalThis as Record<string, unknown>).window,
+      CSS: (globalThis as Record<string, unknown>).CSS,
+      requestAnimationFrame: (globalThis as Record<string, unknown>).requestAnimationFrame,
+    };
+
+    resetChromeState();
+    closeRailLayers();
+
+    class SearchNode {
+      readonly tag: string;
+      hidden = false;
+      offsetTop = 0;
+      parentElement: SearchNode | null = null;
+      readonly children: SearchNode[] = [];
+      readonly dataset: Record<string, string | undefined> = {};
+      readonly attrs = new Map<string, string>();
+      readonly classList = new FakeClassList();
+      readonly style = {
+        values: new Map<string, string>(),
+        setProperty(k: string, v: string) {
+          this.values.set(k, v);
+        },
+      };
+
+      constructor(tag: string) {
+        this.tag = tag.toLowerCase();
+      }
+
+      append(...nodes: SearchNode[]): void {
+        for (const n of nodes) {
+          n.parentElement = this;
+          this.children.push(n);
+        }
+      }
+
+      setAttribute(name: string, value: string): void {
+        this.attrs.set(name, value);
+      }
+      getAttribute(name: string): string | null {
+        return this.attrs.get(name) ?? null;
+      }
+      removeAttribute(name: string): void {
+        this.attrs.delete(name);
+      }
+
+      matches(selector: string): boolean {
+        const parts = selector.split(",").map((s) => s.trim());
+        return parts.some((part) => this.matchesSingle(part));
+      }
+
+      private matchesSingle(sel: string): boolean {
+        if (sel.startsWith(":is(") && sel.endsWith(")")) {
+          return this.matches(sel.slice(4, -1));
+        }
+        if (sel === "input" || sel === "input:not([readonly])") return this.tag === "input";
+        if (sel === "select") return this.tag === "select";
+        if (sel === "textarea") return this.tag === "textarea";
+        if (sel === "button") return this.tag === "button";
+        if (sel === "button:not([data-rail-close])") return this.tag === "button" && !this.attrs.has("data-rail-close");
+        if (sel === ".is-phone") return this.classList.contains("is-phone");
+        if (sel === ".region-right-rail") return this.classList.contains("region-right-rail");
+        if (sel === ".props-panel") return this.classList.contains("props-panel");
+        if (sel === ".rw-window") return this.classList.contains("rw-window");
+        if (sel === ".pp-row") return this.classList.contains("pp-row");
+        if (sel === ".pp-sect") return this.classList.contains("pp-sect");
+        if (sel === "[data-app-frame]") return this.attrs.has("data-app-frame");
+        if (sel === "[data-left-panel-host]") return this.attrs.has("data-left-panel-host");
+        if (sel === "[data-project-window]") return this.attrs.has("data-project-window");
+        if (sel === "[data-pc-rounding]") return this.attrs.has("data-pc-rounding");
+        if (sel === "[data-rail-window]") return this.attrs.has("data-rail-window");
+        if (sel === "[data-rail-window-pop]") return this.dataset.railWindowPop !== undefined;
+        if (sel === "[data-rail-more-pop]") return this.dataset.railMorePop !== undefined;
+        if (sel === "[data-rail-more]") return this.dataset.railMore !== undefined;
+        if (sel === "[data-autofocus]") return this.attrs.has("data-autofocus");
+        const popMatch = /^\[data-rail-window-pop="([^"]+)"\]$/.exec(sel);
+        if (popMatch) return this.dataset.railWindowPop === popMatch[1];
+        const allowMatch = /^\[data-allowance-key="([^"]+)"\]$/.exec(sel);
+        if (allowMatch) return this.dataset.allowanceKey === allowMatch[1];
+        const editMatch = /^\[data-pp-edit="([^"]+)"\]$/.exec(sel);
+        if (editMatch) return this.dataset.ppEdit === editMatch[1];
+        return false;
+      }
+
+      closest(selector: string): SearchNode | null {
+        let cur: SearchNode | null = this;
+        while (cur) {
+          if (cur.matches(selector)) return cur;
+          cur = cur.parentElement;
+        }
+        return null;
+      }
+
+      querySelectorAll(selector: string): SearchNode[] {
+        const tokens = selector.trim().split(/\s+/);
+        if (tokens.length === 2) {
+          const [ancestor, descendant] = tokens;
+          if (!ancestor || !descendant) return [];
+          const out: SearchNode[] = [];
+          for (const parent of this.querySelectorAll(ancestor)) {
+            out.push(...parent.querySelectorAll(descendant));
+          }
+          return out;
+        }
+        const out: SearchNode[] = [];
+        const walk = (node: SearchNode): void => {
+          for (const child of node.children) {
+            if (child.matches(selector)) out.push(child);
+            walk(child);
+          }
+        };
+        walk(this);
+        return out;
+      }
+
+      querySelector(selector: string): SearchNode | null {
+        return this.querySelectorAll(selector)[0] ?? null;
+      }
+
+      focus(): void {
+        // Mirror browser behavior: elements inside hidden ancestors or a closed phone right rail cannot take focus.
+        let cur: SearchNode | null = this;
+        while (cur) {
+          if (cur.hidden) return;
+          if (cur.classList.contains("region-right-rail") && frame.classList.contains("is-phone") && frame.dataset.phoneOpen !== "props") {
+            return;
+          }
+          cur = cur.parentElement;
+        }
+        fakeDoc.activeElement = this;
+      }
+    }
+
+    const root = new SearchNode("body");
+    const frame = new SearchNode("div");
+    frame.setAttribute("data-app-frame", "");
+    frame.classList.add(phone ? "is-phone" : "is-wide");
+    frame.dataset.breakpoint = phone ? "phone" : "wide";
+    frame.dataset.phoneOpen = "";
+
+    const leftHost = new SearchNode("div");
+    leftHost.setAttribute("data-left-panel-host", "");
+    leftHost.hidden = true;
+
+    const rightRail = new SearchNode("div");
+    rightRail.classList.add("region-right-rail");
+    const propsPanel = new SearchNode("aside");
+    propsPanel.classList.add("props-panel");
+
+    const sheetRow = new SearchNode("div");
+    sheetRow.classList.add("pp-row");
+    const sheetName = new SearchNode("input");
+    sheetName.dataset.ppEdit = "sheet-name";
+    sheetRow.append(sheetName);
+
+    const projectPop = new SearchNode("div");
+    projectPop.dataset.railWindowPop = "project";
+    projectPop.hidden = true;
+    const projectWin = new SearchNode("div");
+    projectWin.classList.add("rw-window");
+    const projectBody = new SearchNode("div");
+    projectBody.setAttribute("data-project-window", "");
+
+    const projectNameRow = new SearchNode("div");
+    projectNameRow.classList.add("pp-row");
+    const projectName = new SearchNode("input");
+    projectName.dataset.ppEdit = "project-name";
+    projectNameRow.append(projectName);
+
+    const roundingRow = new SearchNode("div");
+    roundingRow.classList.add("pp-row");
+    const rounding = new SearchNode("select");
+    rounding.setAttribute("data-pc-rounding", "");
+    roundingRow.append(rounding);
+
+    projectBody.append(projectNameRow, roundingRow);
+
+    const allowanceInputs = new Map<string, SearchNode>();
+    for (const item of EXPECTED) {
+      const row = new SearchNode("div");
+      row.classList.add("pp-row");
+      const input = new SearchNode("input");
+      input.dataset.allowanceKey = item.key;
+      row.append(input);
+      projectBody.append(row);
+      allowanceInputs.set(item.key, input);
+    }
+
+    projectWin.append(projectBody);
+    projectPop.append(projectWin);
+    propsPanel.append(sheetRow, projectPop);
+    rightRail.append(propsPanel);
+    frame.append(leftHost, rightRail);
+    root.append(frame);
+
+    const rafQueue: (() => void)[] = [];
+    const dispatchedEvents: string[] = [];
+
+    const fakeDoc = {
+      activeElement: null as SearchNode | null,
+      querySelector: (selector: string) => root.querySelector(selector),
+      querySelectorAll: (selector: string) => root.querySelectorAll(selector),
+    };
+    const fakeWin = {
+      innerWidth: phone ? 390 : 1280,
+      innerHeight: phone ? 625 : 800,
+      setTimeout: () => 0,
+      clearTimeout: () => {},
+      dispatchEvent: (event: { type?: string }) => {
+        if (event?.type) dispatchedEvents.push(event.type);
+        return true;
+      },
+    };
+
+    (globalThis as Record<string, unknown>).document = fakeDoc;
+    (globalThis as Record<string, unknown>).window = fakeWin;
+    (globalThis as Record<string, unknown>).CSS = { escape: (s: string) => s };
+    (globalThis as Record<string, unknown>).requestAnimationFrame = (cb: () => void) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    };
+
+    const flushRaf = (): void => {
+      while (rafQueue.length > 0) {
+        rafQueue.shift()!();
+      }
+    };
+
+    const cleanup = (): void => {
+      closeRailLayers();
+      resetChromeState();
+      (globalThis as Record<string, unknown>).document = prev.document;
+      (globalThis as Record<string, unknown>).window = prev.window;
+      (globalThis as Record<string, unknown>).CSS = prev.CSS;
+      (globalThis as Record<string, unknown>).requestAnimationFrame = prev.requestAnimationFrame;
+    };
+
+    return { frame, leftHost, projectPop, projectWin, sheetName, rounding, allowanceInputs, fakeDoc, dispatchedEvents, flushRaf, cleanup };
+  }
+
+  it("opens the Properties drawer and Project settings and focuses each allowance field on phone when the drawer is closed (#652)", () => {
+    const h = mountSearchPhoneHarness(true);
+    activeCleanup = h.cleanup;
+
+    for (const item of EXPECTED) {
+      closeRailLayers();
+      setChromeState({ phoneStop: null });
+      h.frame.dataset.phoneOpen = "";
+      h.fakeDoc.activeElement = null;
+
+      const hit = searchCommands(item.query, 10).find((c) => c.id === item.id);
+      expect(hit, `expected search hit for ${item.query}`).toBeDefined();
+      expect(runCommand(hit!)).toBe(true);
+      h.flushRaf();
+
+      expect(chromeState().phoneStop).toBe("props");
+      expect(h.frame.dataset.phoneOpen).toBe("props");
+      expect(h.projectPop.hidden).toBe(false);
+      expect(h.projectWin.getAttribute("aria-modal")).toBe("true");
+      expect(h.fakeDoc.activeElement).toBe(h.allowanceInputs.get(item.key));
+    }
+    expect(h.dispatchedEvents).toContain("plot:phone-drawer");
+  });
+
+  it("also reveals the Properties drawer on phone for existing Project settings and direct rail spots, and leaves desktop phoneStop untouched", () => {
+    const phone = mountSearchPhoneHarness(true);
+    activeCleanup = phone.cleanup;
+
+    // Simulate Layers drawer open before Search picks an existing Project setting (Cable length rounding).
+    setChromeState({ phoneStop: "layers" });
+    phone.leftHost.hidden = false;
+    phone.frame.dataset.phoneOpen = "layers";
+    const roundingCmd = searchCommands("cable length rounding", 10).find((c) => c.id === "setting:project-rounding");
+    expect(roundingCmd).toBeDefined();
+    expect(runCommand(roundingCmd!)).toBe(true);
+    phone.flushRaf();
+    expect(chromeState().phoneStop).toBe("props");
+    expect(phone.frame.dataset.phoneOpen).toBe("props");
+    expect(phone.leftHost.hidden).toBe(true);
+    expect(phone.projectPop.hidden).toBe(false);
+    expect(phone.fakeDoc.activeElement).toBe(phone.rounding);
+
+    // Direct right-rail spot (Page name) also opens the phone Properties drawer and focuses the input.
+    closeRailLayers();
+    setChromeState({ phoneStop: null });
+    phone.frame.dataset.phoneOpen = "";
+    phone.fakeDoc.activeElement = null;
+    const sheetCmd = searchCommands("page name", 10).find((c) => c.id === "setting:sheet-name");
+    expect(sheetCmd).toBeDefined();
+    expect(runCommand(sheetCmd!)).toBe(true);
+    phone.flushRaf();
+    expect(chromeState().phoneStop).toBe("props");
+    expect(phone.frame.dataset.phoneOpen).toBe("props");
+    expect(phone.fakeDoc.activeElement).toBe(phone.sheetName);
+
+    phone.cleanup();
+    activeCleanup = null;
+
+    // Desktop should open Project settings and focus Ceiling height without setting phoneStop.
+    const desktop = mountSearchPhoneHarness(false);
+    activeCleanup = desktop.cleanup;
+    const ceilingCmd = searchCommands("ceiling height", 10).find((c) => c.id === "setting:project-ceiling-height");
+    expect(ceilingCmd).toBeDefined();
+    expect(runCommand(ceilingCmd!)).toBe(true);
+    desktop.flushRaf();
+    expect(chromeState().phoneStop).toBeNull();
+    expect(desktop.frame.dataset.phoneOpen).toBe("");
+    expect(desktop.projectPop.hidden).toBe(false);
+    expect(desktop.fakeDoc.activeElement).toBe(desktop.allowanceInputs.get("ceilingFt"));
   });
 });

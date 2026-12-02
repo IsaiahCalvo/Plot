@@ -1,6 +1,6 @@
 import type { Command } from "./command-registry.ts";
 import type { IconName } from "./icons.ts";
-import { openMore, openRailWindow } from "./rail-more.ts";
+import { openMore, openRailWindow, revealPhoneProps } from "./rail-more.ts";
 import { setChromeState } from "./chrome-state.ts";
 
 /**
@@ -63,6 +63,7 @@ export function goToSetting(at: string): void {
   const more = node.closest<HTMLElement>("[data-rail-more-pop]")?.dataset.railMorePop;
   if (win) openRailWindow(win);
   else if (more) openMore(more);
+  else revealPhoneProps(node);
   setChromeState({ flyout: null });
   requestAnimationFrame(() => {
     const again = find(at);
