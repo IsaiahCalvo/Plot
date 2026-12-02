@@ -325,7 +325,8 @@ export function feetAlong(path: readonly ConePoint[], perFt: number): ConePoint[
 }
 
 /** A spot where corridors the plan names meet, and how many ways run from it (3 at a T, 4 at a crossing). */
-export type CorridorCrossing = { readonly at: ConePoint; readonly arms: number };
+/** `waysDeg`: the way each arm runs from the spot, degrees clockwise from up, as `device aim --deg` takes them (fixes 125). */
+export type CorridorCrossing = { readonly at: ConePoint; readonly arms: number; readonly waysDeg: readonly number[] };
 
 /** How far from a crossing a corridor's way is read, past its width, in feet. */
 const ARM_FT = 3;
@@ -374,6 +375,7 @@ export function corridorCrossings(runs: readonly CorridorRun[], perFt: number): 
   const found = clusters.flatMap((cluster) => {
     const out = (cluster.width + ARM_FT) * perFt;
     const ways: Dir[] = [];
+    const headings: Dir[] = [];
     for (const { feet } of lines) {
       let k = -1;
       let kd = (cluster.width + 1) * perFt;
@@ -385,16 +387,23 @@ export function corridorCrossings(runs: readonly CorridorRun[], perFt: number): 
           const d = Math.hypot(p.xIn - cluster.at.xIn, p.yIn - cluster.at.yIn);
           if (d < out) continue;
           const way = { x: (p.xIn - cluster.at.xIn) / d, y: (p.yIn - cluster.at.yIn) / d };
-          if (!ways.some((one) => one.x * way.x + one.y * way.y > Math.cos((ARM_SAME_DEG * Math.PI) / 180))) ways.push(way);
+          if (!ways.some((one) => one.x * way.x + one.y * way.y > Math.cos((ARM_SAME_DEG * Math.PI) / 180))) {
+            ways.push(way);
+            // The way's heading follows the corridor's own line a few feet on, not the slant from a spot set off its middle.
+            const q = feet[Math.max(0, Math.min(feet.length - 1, m + step * 6))]!;
+            const run = Math.hypot(q.xIn - p.xIn, q.yIn - p.yIn);
+            headings.push(run > 0 ? { x: (q.xIn - p.xIn) / run, y: (q.yIn - p.yIn) / run } : way);
+          }
           break;
         }
       }
     }
     const at = { xIn: Math.round(cluster.at.xIn * 100) / 100, yIn: Math.round(cluster.at.yIn * 100) / 100 };
-    return ways.length >= 3 ? [{ at, arms: Math.min(4, ways.length), width: cluster.width }] : [];
+    const waysDeg = headings.map((way) => Math.round(((((Math.atan2(way.x, -way.y) * 180) / Math.PI) % 360) + 360) % 360));
+    return ways.length >= 3 ? [{ at, arms: Math.min(4, ways.length), waysDeg, width: cluster.width }] : [];
   });
   // Two readings of one crossing a few feet apart are one crossing: the one with the most ways.
   const kept: (CorridorCrossing & { width: number })[] = [];
   for (const one of found.sort((a, b) => b.arms - a.arms)) if (!kept.some((k) => Math.hypot(k.at.xIn - one.at.xIn, k.at.yIn - one.at.yIn) <= 1.5 * Math.max(k.width, one.width) * perFt)) kept.push(one);
-  return kept.map(({ at, arms }) => ({ at, arms }));
+  return kept.map(({ at, arms, waysDeg }) => ({ at, arms, waysDeg }));
 }

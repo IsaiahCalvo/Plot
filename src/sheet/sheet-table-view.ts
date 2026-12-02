@@ -1,8 +1,4 @@
-import { PATCHING_HEADERS, patchingLinesOf, type PatchingRowView } from "../document/patching.ts";
-import { sortPatchingLines } from "../document/patching-print.ts";
-import { isReadOnlyScheduleKind, scheduleRowsOf, scheduleTitle, type OpenScheduleKind, type ScheduleRowView } from "../document/schedule.ts";
-import { setScheduleOf, tableRows } from "../document/set-schedules/index.ts";
-import { isModelSetKind, tableSpec, tableTextRows } from "../document/tables/index.ts";
+import { sheetTableCells as cellsOf, sheetTableTitle as titleOf } from "../document/sheet-table-cells.ts";
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import type { SheetTable } from "../document/sheet-table.ts";
 import { MIN_SHEET_TABLE_HEIGHT_IN, MIN_SHEET_TABLE_WIDTH_IN } from "../document/sheet-table.ts";
@@ -16,51 +12,6 @@ import type { HandleId } from "./handles.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-}
-
-function cellsOf(kind: OpenScheduleKind, document: PlotDocument): { headers: readonly string[]; rows: readonly (readonly string[])[] } {
-  if (kind === "patching") {
-    // A closet heading is a row of its own, as the set schedules print a group.
-    const blank = PATCHING_HEADERS.slice(1).map(() => "");
-    return {
-      headers: PATCHING_HEADERS,
-      rows: sortPatchingLines(patchingLinesOf(document), document).map((line) => (line.kind === "band" ? [line.heading, ...blank] : patchingCells(line.row))),
-    };
-  }
-  if (isReadOnlyScheduleKind(kind)) {
-    const [headers = [], ...rows] = isModelSetKind(kind) ? tableRows(setScheduleOf(document, kind)) : tableTextRows(document, kind);
-    return { headers, rows };
-  }
-  const rows = scheduleRowsOf(document, kind);
-  return {
-    headers: ["Tag", "Type", "Page", "Description"],
-    rows: rows.map((row) => scheduleCells(row)),
-  };
-}
-
-function scheduleCells(row: ScheduleRowView): readonly string[] {
-  return [row.tag, row.type, row.unplaced ? "Unplaced" : row.sheet, row.description];
-}
-
-function patchingCells(row: PatchingRowView): readonly string[] {
-  return [
-    row.tag,
-    row.description,
-    row.unplaced ? "Unplaced" : row.location,
-    row.switch,
-    row.switchPort,
-    row.patchPanelPort,
-    row.vlan,
-    row.ip,
-    row.subnetMask,
-    row.gateway,
-    row.mac,
-  ];
-}
-
-function titleOf(kind: OpenScheduleKind): string {
-  if (isReadOnlyScheduleKind(kind)) return tableSpec(kind).title;
-  return kind === "patching" ? "Patching Schedule" : scheduleTitle(kind);
 }
 
 export function renderSheetTableHtml(input: {

@@ -123,7 +123,55 @@ export function deviceHome(host: HomeHost, device: Device): DeviceHomeInfo | nul
   const overridden = own ? plan.closets.find((closet) => closet.id === own.closetId) : undefined;
   if (overridden) return { closet: overridden, reason: "override" };
   const home = placedFloorHome(host, plan, device);
-  return landedHome(host, plan, device, home) ?? home;
+  return landedHome(host, plan, device, home) ?? reachHome(host, plan, device, home) ?? home;
+}
+
+/**
+ * How Plot measures a Device's Ethernet run to a closet: its cable's limit in feet (null when no Ethernet limit holds
+ * it) and the run's estimate to that closet (route-estimate.ts). A hook, so homing does not import the cable estimates.
+ */
+export type RunReach = { readonly limit: (host: object, device: Device) => number | null; readonly feet: (host: object, device: Device, closet: Closet) => number | null };
+let runReach: RunReach | null = null;
+let reaching = false;
+
+/** Cable estimates tell homing how far an Ethernet run reaches; kept as a hook (see RunReach). */
+export function setRunReach(reach: RunReach): void {
+  runReach = reach;
+}
+
+/**
+ * A nearer closet in the Device's own Building when the nearest-closet pick is past its Ethernet limit (295 ft): the
+ * riser joins every closet of a building, so a closet a floor away often reaches where the floor's own does not.
+ * St. Joseph High School (blind test set 7 job 04, round 4 gap 3): C-2-100 on the main floor went to TC-F at 515 ft
+ * while TC-D, one floor down, measured 75 ft; the bid set's "CABLE TO TC-D" zone lines run those main floor cameras
+ * down to TC-D, and rounds 3 and 4 sent them there by hand. TIA-568's 90 m permanent link is the limit (max-run.ts).
+ * A pick within the limit, a floor rule, a typed closet or a drawn home run stays as it is. Null when nothing changes.
+ */
+export function reachHome(host: object, plan: ClosetPlan, device: PlacedLike, home: DeviceHomeInfo | null): DeviceHomeInfo | null {
+  if (!runReach || reaching || !home || home.reason !== "nearest" || !device.id || device.placement.kind !== "placed") return null;
+  const whole = ((host as { readonly devices?: readonly Device[] }).devices ?? []).find((item) => item.id === device.id);
+  if (!whole) return null;
+  const sheetId = device.placement.sheetId;
+  const sheet = ((host as Partial<Pick<HomeHost, "sections">>).sections ?? []).flatMap((section) => section.sheets).find((item) => item.id === sheetId);
+  if ((sheet?.pathways ?? []).some((item) => item.kind === "homeRun" && item.deviceIds.includes(whole.id))) return null;
+  reaching = true;
+  try {
+    const limit = runReach.limit(host, whole);
+    if (limit === null) return null;
+    const feet = runReach.feet(host, whole, home.closet);
+    if (feet === null || feet <= limit) return null;
+    const building = (host as Partial<Pick<HomeHost, "sections">>).sections ? deviceBuilding(host as Pick<HomeHost, "sections">, whole) : "";
+    const best = plan.closets
+      .filter((closet) => closet.id !== home.closet.id && !closet.pole && sameBuilding(closet.building, building))
+      .flatMap((closet) => {
+        const far = runReach!.feet(host, whole, closet);
+        return far !== null && far <= limit ? [{ closet, far }] : [];
+      })
+      .sort((a, b) => a.far - b.far)[0];
+    return best ? { closet: best.closet, reason: "nearest" } : null;
+  } finally {
+    reaching = false;
+  }
 }
 
 /** The closet a door lands in: the closet of the panel its port is on, told by the panel layouts (panel-layout/index.ts). */

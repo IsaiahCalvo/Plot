@@ -1,7 +1,7 @@
 import { backboneRouteLabels } from "./set-schedules/cable.ts";
 import { planLayersKey } from "./plan-layers.ts";
 import { runsLeavingFloor } from "./pathway-floors.ts";
-import { drawCustomTableSheet, drawSetScheduleSheet } from "./print-set-schedule.ts";
+import { drawCustomTableSheet, drawPlacedSheetTable, drawSetScheduleSheet } from "./print-set-schedule.ts";
 import { EDC_COMPANY } from "./template.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
 import { isCustomTableSheet, type CustomHost } from "./tables/custom.ts";
@@ -20,7 +20,8 @@ import {
   allSheets,
   type Sheet,
 } from "./sheet.ts";
-import { LAYER_CUSTOMER_MARKS, LAYER_PLAN_LEGEND, defaultLayers, isLayerHidden } from "./layers.ts";
+import { LAYER_CUSTOMER_MARKS, LAYER_PLAN_LEGEND, LAYER_SCHEDULE_TABLE, defaultLayers, isLayerHidden } from "./layers.ts";
+import type { PlotDocument } from "./model.ts";
 import { sheetBookmarkTitle } from "./pdf-layers.ts";
 import { sheetAsPrinted } from "./layer-print.ts";
 import { fadeOf, layerFades } from "./layer-fade.ts";
@@ -612,6 +613,11 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
         drawFrontItems(page, planBox.items, view);
       });
     }
+  }
+  // A schedule put on the Page (Put on sheet) prints where the desk shows it, over the plan and
+  // its boxes, unless its Layer is off. A schedule page draws its own table (#641).
+  if (sheet.sheetTable && !isSetScheduleSheet(sheet) && !isLayerHidden(sheet.layerStates, LAYER_SCHEDULE_TABLE)) {
+    page.inLayer(LAYER_SCHEDULE_TABLE, () => drawPlacedSheetTable(page, document as unknown as PlotDocument, sheet));
   }
   return { page: page.build(), use };
 }

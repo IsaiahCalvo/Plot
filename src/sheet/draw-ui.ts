@@ -801,7 +801,7 @@ function screenFloor(zoom: number, screenPx: number): number {
  */
 const INK_ZOOM = 1;
 
-function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number): string {
+function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number, inkVar = false): string {
   const dash = stroke.dash.map((item) => item * px).join(" ");
   // A line draws at its own paper weight, held to 1 screen px so a hairline
   // still shows. Picking it turns it blue but keeps its width: a thicker
@@ -809,7 +809,10 @@ function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number): string {
   const width = Math.max(stroke.weightIn * px, screenFloor(zoom, 1));
   const alpha = stroke.opacity !== undefined && stroke.opacity < 1 ? ` stroke-opacity="${stroke.opacity}"` : "";
   // A Highlighter's ink multiplies over the plan, so the plan's lines stay dark under it.
-  const blend = stroke.blend === "multiply" ? ` style="mix-blend-mode:multiply"` : "";
+  // `--ink-w` lets draw.css hold the line to 1 screen px at any zoom (tester #636: a 0.015 in
+  // Rectangle all but vanished at Fit page) with no rebuild when the zoom comes to rest.
+  const styles = [inkVar ? `--ink-w:${width}px` : "", stroke.blend === "multiply" ? "mix-blend-mode:multiply" : ""].filter(Boolean).join(";");
+  const blend = styles ? ` style="${styles}"` : "";
   return `fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ""}${alpha}${blend}`;
 }
 
@@ -874,7 +877,7 @@ function letteredSvg(layout: LetterLayout, attrs: string, color: string, px: num
 
 export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 1, withHandles = selected): string {
   const geom = shape.geom;
-  const attrs = `${strokeAttrs(shape.stroke, px, INK_ZOOM)} class="shape-stroke" data-paper-weight="${shape.stroke.weightIn}"`;
+  const attrs = `${strokeAttrs(shape.stroke, px, INK_ZOOM, true)} class="shape-stroke" data-paper-weight="${shape.stroke.weightIn}"`;
   const fillHit = isClosedGeom(geom) ? `fill="transparent"` : `fill="none"`;
   const hit = `${fillHit} stroke="transparent" stroke-width="${hitStrokeUnits(zoom, shape.stroke.weightIn)}" stroke-linecap="round" stroke-linejoin="round"`;
   let visible = "";

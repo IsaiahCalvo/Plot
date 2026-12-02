@@ -180,6 +180,14 @@
   display: contents;
 }
 
+/* A window has room to wrap a long field name: "Extra for wa…" cut off the
+   last Cable lengths row at 1280 (tester #642). The rail keeps its one line. */
+.rw-window .pp-label {
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: var(--lh-sm);
+}
+
 /* --- a button that opens a window --------------------------------------- */
 
 .pp-window-btn {

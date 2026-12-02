@@ -220,7 +220,7 @@ function closetLegFeet(host: Host, from: Closet, to: Closet, known: boolean | "m
   const sameBuilding = (from.building ?? "").trim().toLowerCase() === (to.building ?? "").trim().toLowerCase();
   // Plans he lined up with `sheet line-up`, each at its own scale: across, plus the rise when the floors differ.
   const pinned = sameBuilding ? pinnedFeet(host, from, to) : null;
-  if (pinned !== null) return pinned + (from.buildingFloor === to.buildingFloor ? 0 : floorsApart(from.buildingFloor, to.buildingFloor, jobFloors(host)) * FLOOR_TO_FLOOR_FT);
+  if (pinned !== null) return pinned + (from.buildingFloor === to.buildingFloor ? 0 : floorsApart(from.buildingFloor, to.buildingFloor, jobFloors(host)) * floorToFloorOf(host));
   if (!sameBuilding || from.buildingFloor === to.buildingFloor) return null;
   const across = stackedFeet(host, from, to);
   if (across === null && known) return null;
@@ -464,7 +464,14 @@ function bestGuess(host: Host, sheet: Sheet, scale: number, at: Point, landing: 
   // the level 6 enclosure by its stair riser tag measured the roof run and 14 ft, not the run from the stair to IDF 13).
   const below = spot && rise ? legOnClosetFloor(host, sheet, spot, landing) : 0;
   if (spot) return { feet: square(at, spot, sheet) / scale / 12 + rise + below, words: `Estimate: no route drawn${riseWords(sheet, landing, rise, floorToFloorOf(host))}` };
-  return along(host, sheet, runs[0], scale, at, landing) ?? viaNearestCloset(host, sheet, scale, at, landing) ?? viaStack(host, sheet, scale, at, landing);
+  const run = along(host, sheet, runs[0], scale, at, landing);
+  if (run) return run;
+  // Across to another closet and on by backbone, or straight down the riser to the landing closet on the stacked plan:
+  // the shorter. A camera sent one floor down to TC-D measured 75 ft by the riser and over 400 ft by way of its own
+  // floor's TC-F (blind test set 7 job 04, round 4 gap 3; KAL-612 fixes 126).
+  const across = viaNearestCloset(host, sheet, scale, at, landing);
+  const stacked = viaStack(host, sheet, scale, at, landing);
+  return across && stacked ? (stacked.feet < across.feet ? stacked : across) : across ?? stacked;
 }
 
 const near = (a: number, b: number, tolerance: number): boolean => Math.abs(a - b) <= tolerance;

@@ -11,6 +11,8 @@ import { DORI_PURPOSES, purposeOf, type ViewPurpose } from "../document/view-con
 import { namedAreas } from "../document/sheet-named-areas.ts";
 import { uncoveredPlaces, type MustSeePlace } from "../document/camera-must-see.ts";
 import { indoorDome, indoorFisheye } from "../document/camera-indoor-pick.ts";
+import { fisheyeSwaps, type FisheyeSwap } from "../document/camera-fisheye-swap.ts";
+import { cameraHangsOutdoor } from "../document/camera-counts.ts";
 import { isCamera } from "../document/set-schedules/camera.ts";
 import { garageSheet, roomKind } from "../document/camera-room-rules.ts";
 import { floorVisitors, type FloorVisitors } from "../document/camera-floor-visitors.ts";
@@ -169,12 +171,16 @@ function boundaryRow(found: PlanBoundary, job: string, sheet: string, perFt: num
 const MUST_SEE_MOST = 25;
 
 /** The stairs, elevator lobbies and ways in on the Sheet that no camera covers, with the dome to put there. Null for none. */
-function mustSeeRow(host: Parameters<typeof cameraSpots>[0], sheet: Sheet, ownSpots: ReturnType<typeof cameraSpots>, words: Parameters<typeof uncoveredPlaces>[3], job: string, visitors: FloorVisitors, garage = false) {
+function mustSeeRow(host: Parameters<typeof cameraSpots>[0], sheet: Sheet, ownSpots: ReturnType<typeof cameraSpots>, words: Parameters<typeof uncoveredPlaces>[3], job: string, visitors: FloorVisitors, garage = false, swaps: readonly FisheyeSwap[] = []) {
   // The floor's other Sheets lend their cameras: a lined-up Sheet's at their spot here, the rest by Location (fixes 118).
   const cameras = [...host.devices.filter((device) => isCamera(host as never, device)), ...visitors.cameras];
   const spots = [...ownSpots, ...visitors.spots];
   const places = uncoveredPlaces(sheet, cameras, spots, paperInPerFt(sheet) ? words : [], visitors.floor);
-  if (places.length === 0) return null;
+  // A job that hangs a fisheye inside is offered it in place of the dome in each vestibule and foyer (fixes 125).
+  const fisheye = garage ? null : indoorFisheye(host);
+  const swapWords = swaps.length ? ` In a vestibule or foyer, a fisheye (${fisheye}) on the ceiling sees the whole room: ${swaps.length === 1 ? `swap ${swaps[0]!.tag} in ${swaps[0]!.place} to it` : `swap the ${swaps.length} domes under fisheyeSwaps to it, the first ${swaps[0]!.tag} in ${swaps[0]!.place}`}, with plot device block.` : "";
+  const swapRow = swaps.length ? { fisheyeSwaps: swaps.map((one) => ({ place: one.place, at: `${one.at.xIn},${one.at.yIn}`, tag: one.tag, camera: fisheye! })) } : {};
+  if (places.length === 0) return swaps.length ? { ...swapRow, hint: `${swapWords.trim()} A hint only.` } : null;
   // The job's own dome, else any dome: the library's spare models are outdoor ones (camera-plan.ts LIBRARY).
   // Indoors, the dome the job hangs inside, not its outdoor one (camera-indoor-pick.ts, fixes 122); a garage keeps its first.
   const domes = cameraKinds(host as never, "observe", null).filter((one) => !allRound(one) && one.onJob);
@@ -182,7 +188,6 @@ function mustSeeRow(host: Parameters<typeof cameraSpots>[0], sheet: Sheet, ownSp
   const domeName = inside ?? domes[0]?.product;
   const camera = domeName ?? "a dome";
   // A job that hangs a fisheye inside is offered it at stairs and ways in: the school bid hangs 30 there and in small rooms (fixes 122).
-  const fisheye = garage ? null : indoorFisheye(host);
   const fisheyeFits = (place: MustSeePlace) => fisheye !== null && (place.kind === "stair" || place.kind === "entrance");
   const aim = (place: MustSeePlace): string | null => (place.turn ? `plot device aim "${job}" ${place.turn.tag} --deg ${place.turn.deg}` : null);
   const row = (place: MustSeePlace) => ({ place: place.name, kind: place.kind, at: `${place.at.xIn},${place.at.yIn}`, camera: domeName ?? "dome", ...(fisheyeFits(place) ? { or: { camera: fisheye! } } : {}), from: place.from === "area" ? "a room or area you named" : "the plan's words", ...(place.turn ? { faces: `${place.turn.tag}, ${place.turn.ft} ft away, faces away from it`, aim: aim(place)! } : {}) });
@@ -194,7 +199,8 @@ function mustSeeRow(host: Parameters<typeof cameraSpots>[0], sheet: Sheet, ownSp
   const turnWords = turned?.turn ? ` ${turned.turn.tag} stands ${turned.turn.ft} ft from ${turned.name} but faces away: if it is that place's camera, turn it with ${aim(turned)}.` : "";
   return {
     places: places.slice(0, MUST_SEE_MOST).map(row),
-    hint: `Each elevator lobby, ramp and way in gets a camera, and often each stair too: ${none}. The first is ${first.name}, at ${first.at.xIn},${first.at.yIn}. Put ${camera} at each with plot device add --at.${fisheyeWords}${turnWords} Corridors, open decks and big rooms take more: measure each with --area. A hint only.`,
+    ...swapRow,
+    hint: `Each elevator lobby, ramp and way in gets a camera, and often each stair too: ${none}. The first is ${first.name}, at ${first.at.xIn},${first.at.yIn}. Put ${camera} at each with plot device add --at.${fisheyeWords}${turnWords}${swapWords} Corridors, open decks and big rooms take more: measure each with --area. A hint only.`,
   };
 }
 
@@ -249,9 +255,12 @@ export const CAMERA_COVERAGE_COMMANDS: Command[] = [
           // The cameras on the floor's other Sheets (camera-floor-visitors.ts): a lined-up Sheet's stand here at their spot.
           const sheets = allSheets(doc as never);
           const visitors = floorVisitors(sheets, sheet, host.devices.filter((device) => isCamera(host as never, device)), (other) => cameraSpots(host, other, picked ? () => picked : undefined));
-          const must = outdoor ? null : mustSeeRow(host, sheet, spots, placeWords, job, visitors, garage);
+          // A job that hangs a fisheye inside is offered it in place of the dome in each vestibule and foyer (fixes 125).
+          const swaps = !outdoor && !garage && indoorFisheye(host) ? fisheyeSwaps(sheet, host.devices.filter((device) => isCamera(host as never, device)), spots, placeWords, (device) => cameraHangsOutdoor(host as never, device)) : [];
+          const must = outdoor ? null : mustSeeRow(host, sheet, spots, placeWords, job, visitors, garage, swaps);
           // Rooms that take a count by their size: corridors, studios, rack rooms, lockers, a garage's decks (camera-room-rules.ts).
-          const rooms = outdoor && !garage ? null : roomsRow(host, sheet, spots, placeWords, job, garage, { visitors, corridors });
+          // A dome offered a fisheye in its vestibule is not offered a dual head too.
+          const rooms = outdoor && !garage ? null : roomsRow(host, sheet, spots, placeWords, job, garage, { visitors, corridors, notDomes: new Set(swaps.map((one) => one.tag)) });
           return { sheet: number, ...(picked ? { level: purposeOf(picked).label } : {}), cameras: spots.map(row), ...(view ? { model: view } : {}), ...(spots.length ? {} : { note: "No camera here with a lens Plot knows, or the plan has no scale." }), ...offer, ...(must ? { mustSee: must } : {}), ...(rooms ? { rooms } : {}) };
         }
         let picked2: { ring: Ring; name?: string };

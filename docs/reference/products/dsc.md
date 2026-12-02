@@ -10,6 +10,7 @@ job with `plot job alarm <job> dsc`. Each fact below names its source and page.
 - DSC HS2LCD Installation Guide v1.3 (29010298R001).
 - Bosch ISC-PDL1-W18G Professional Series TriTech data sheet, p3.
 - DSC SD-15W (SD-15WULF) siren listing at alarmgrid.com.
+- DSC Power Supply/Four High-Current Output Modules installation instructions v1.1 (HSM2300, HSM2204); HSM2204 page at dsc.com.
 
 ## HS2128 panel (Type I18)
 
@@ -50,8 +51,20 @@ job with `plot job alarm <job> dsc`. Each fact below names its source and page.
 
 - 15 W dual tone, 12 VDC, up to 404 mA, 90 dB at 3 m, 4.3 x 4.3 x 2.2 in. Red lead warble, black lead power.
   alarmgrid.com SD-15WULF listing.
-- Plot puts sirens on the panel's Bell output and adds a note (not a fault) when they draw past 700 mA. Past that, an HSM2204 output
-  module or an HSM2300 power supply takes the rest.
+- Plot puts sirens on the panel's Bell output while they fit in 700 mA, then on the outputs of the panel's HSM2204 modules
+  (Type I24). With no module room left it adds a note (not a fault) that says how many HSM2204 modules to add.
+
+## HSM2204 output module (Type I24)
+
+- DSC "Installation Instructions, Power Supply/Four High-Current Output Modules" v1.1 (HSM2300 and HSM2204), and the HSM2204
+  product page on dsc.com.
+- Rides Corbus (RED BLK YEL GRN); draws 40 mA. Its own 16.5 VAC 40 VA transformer (PTD1640U) and a 12 VDC 4, 7 or 14 Ah battery.
+- AUX+ 10.8 to 12.5 VDC, "not to exceed 1000 mA". Product page: "rated at 500mA @ 12vDC per PGM", up to 1 A in all.
+- Each output switches its load's negative to O1 to O4; the positive goes on AUX+. O1 is "supervised in the same manner as the
+  Bell Output": a 1000 Ω EOLR-1 when it drives a siren or has no load. Not for fire alarm signals.
+- Cabinets it fits: PC500C, CMC-1, PC4050CAR, PC4050CR, Power UC1, PC5003C. Plot draws the PC5003C.
+- With 404 mA sirens: one siren an output, two a module (808 mA of 1,000 mA). Plot draws O1 and O2.
+- The HSM2300 is the same board with no outputs (1 A more AUX only); Plot does not draw it.
 
 ## Door contact (Type I23)
 
