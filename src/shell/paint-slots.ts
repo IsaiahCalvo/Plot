@@ -310,7 +310,18 @@ function morphBetween(start: Comment, end: Comment, fresh: DocumentFragment): vo
 
 /** Rows a change may move: the panel slides them to their new places. */
 const SETTLE_ROWS = "[data-flip-key], [data-front-legend-row]";
-const SETTLE_MS = 180;
+
+function settleMs(): number {
+  if (typeof getComputedStyle !== "function" || typeof document === "undefined") return 200;
+  const raw = getComputedStyle(document.documentElement).getPropertyValue("--motion-panel").trim();
+  const ms = raw.endsWith("ms") ? parseFloat(raw) : parseFloat(raw) * 1000;
+  return Number.isFinite(ms) ? ms : 200;
+}
+
+function settleEase(): string {
+  if (typeof getComputedStyle !== "function" || typeof document === "undefined") return "cubic-bezier(0.33, 1, 0.68, 1)";
+  return getComputedStyle(document.documentElement).getPropertyValue("--ease-out").trim() || "cubic-bezier(0.33, 1, 0.68, 1)";
+}
 
 function rowKey(el: Element): string | null {
   return el.getAttribute("data-flip-key") ?? el.getAttribute("data-front-legend-row");
@@ -368,7 +379,8 @@ export function captureRowMoves(root: ParentNode | null, again: () => ParentNode
         if (ctm?.a) dx /= ctm.a;
       }
       const from = dx ? `translate(${dx}px, ${dy}px)` : `translateY(${dy}px)`;
-      row.animate([{ transform: from }, { transform: dx ? "translate(0, 0)" : "translateY(0)" }], { duration: SETTLE_MS, easing: "ease-out" });
+      const duration = settleMs();
+      if (duration > 0) row.animate([{ transform: from }, { transform: dx ? "translate(0, 0)" : "translateY(0)" }], { duration, easing: settleEase() });
     }
   };
 }
@@ -390,8 +402,9 @@ function measureForSettle(panel: HTMLElement): (() => void) | null {
     const settle = (): void => {
       if (!panel.isConnected) return;
       const next = panel.getBoundingClientRect().height;
-      if (Math.abs(next - height) > 1) {
-        panel.animate([{ height: `${height}px`, overflow: "hidden" }, { height: `${next}px`, overflow: "hidden" }], { duration: SETTLE_MS, easing: "ease-out" });
+      const duration = settleMs();
+      if (duration > 0 && Math.abs(next - height) > 1) {
+        panel.animate([{ height: `${height}px`, overflow: "hidden" }, { height: `${next}px`, overflow: "hidden" }], { duration, easing: settleEase() });
       }
       rows?.();
     };

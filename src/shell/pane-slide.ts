@@ -21,11 +21,11 @@ let current: Slide | null = null;
 function duration(): number {
   const raw = getComputedStyle(document.documentElement).getPropertyValue("--dur-grow").trim();
   const ms = raw.endsWith("ms") ? parseFloat(raw) : parseFloat(raw) * 1000;
-  return Number.isFinite(ms) ? ms : 160;
+  return Number.isFinite(ms) ? ms : 200;
 }
 
 function easing(): string {
-  return getComputedStyle(document.documentElement).getPropertyValue("--ease-grow").trim() || "ease-out";
+  return getComputedStyle(document.documentElement).getPropertyValue("--ease-grow").trim() || "cubic-bezier(0.33, 1, 0.68, 1)";
 }
 
 function endSlide(): void {

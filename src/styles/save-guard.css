@@ -52,7 +52,13 @@
 }
 
 .save-banner.is-pulse {
-  animation: save-banner-pulse 600ms ease-out;
+  animation: save-banner-pulse 600ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .save-banner.is-pulse {
+    animation: none;
+  }
 }
 
 @keyframes save-banner-pulse {

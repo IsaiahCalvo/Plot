@@ -205,7 +205,7 @@ body.is-renumbering .kit-rotate {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--motion-state) cubic-bezier(0.33, 1, 0.68, 1), border-color var(--motion-state) cubic-bezier(0.33, 1, 0.68, 1);
+  transition: background-color var(--motion-state) var(--ease-out), border-color var(--motion-state) var(--ease-out);
 }
 
 .page-card:hover {
@@ -965,7 +965,7 @@ body.is-layer-picking [data-dock-slot] > :not(.layer-pick-stack) {
   box-shadow: var(--shadow-float);
   color: var(--ink);
   font: var(--menu-font);
-  animation: canvas-menu-in 75ms ease-in-out;
+  animation: canvas-menu-in var(--motion-menu) var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1064,7 +1064,7 @@ body.is-layer-picking [data-dock-slot] > :not(.layer-pick-stack) {
   box-shadow: var(--shadow-float);
   color: var(--ink);
   font: 400 12px/16px var(--font-ui);
-  animation: canvas-menu-in 75ms ease-in-out;
+  animation: canvas-menu-in var(--motion-menu) var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {

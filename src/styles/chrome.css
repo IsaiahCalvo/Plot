@@ -3319,7 +3319,7 @@ svg {
   border-color: color-mix(in srgb, var(--warn) 35%, transparent);
   background: var(--warn-wash);
   color: var(--warn);
-  animation: field-tip-in 120ms ease-out;
+  animation: field-tip-in var(--motion-menu) var(--ease-out);
 }
 
 /* Why a value was refused on Enter or Tab: two lines at most, never wider than the panel. */

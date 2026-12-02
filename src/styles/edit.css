@@ -90,7 +90,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   /* Survey's menu entrance: 100ms ease-out. */
-  animation: canvas-menu-in 100ms var(--ease-out);
+  animation: canvas-menu-in var(--motion-menu) var(--ease-out);
 }
 
 @keyframes canvas-menu-in {

@@ -21,9 +21,8 @@
   white-space: nowrap;
   /* Menu motion: in at 100ms, sliding 8px from the side it opens on (toward the box), out at 80ms. */
   --teb-from: 8px;
-  /* Fallbacks until the suite motion names land in tokens.css (KAL-819). */
-  --teb-in: var(--motion-menu, 100ms);
-  --teb-out: var(--motion-menu-exit, 80ms);
+  --teb-in: var(--motion-menu);
+  --teb-out: var(--motion-menu-exit);
   animation: teb-in var(--teb-in) var(--ease-out) both;
 }
 
@@ -33,7 +32,7 @@
 
 .text-edit-bar.is-leaving {
   pointer-events: none;
-  animation: teb-out var(--teb-out) var(--ease-in, cubic-bezier(0.32, 0, 0.67, 0)) both;
+  animation: teb-out var(--teb-out) var(--ease-in) both;
 }
 
 .text-edit-bar[hidden] {

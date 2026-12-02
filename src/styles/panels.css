@@ -903,7 +903,7 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background var(--motion-state) cubic-bezier(0.33, 1, 0.68, 1);
+  transition: background-color var(--motion-state) var(--ease-out);
 }
 
 .layer-fold:hover {
@@ -921,7 +921,7 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
 
 .layer-fold svg {
   transform: rotate(-90deg);
-  transition: transform var(--motion-state) cubic-bezier(0.33, 1, 0.68, 1);
+  transition: transform var(--motion-state) var(--ease-out);
 }
 
 .layer-fold[aria-expanded="true"] svg {
@@ -1049,7 +1049,7 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
 
 /* Fill the canvas and back: the band slides to its new edges (schedule-dock.ts). */
 .schedule-dock.is-easing {
-  transition: height 200ms var(--ease), left 200ms var(--ease), right 200ms var(--ease);
+  transition: height var(--motion-panel) var(--ease-out), left var(--motion-panel) var(--ease-out), right var(--motion-panel) var(--ease-out);
 }
 
 /* Filled to the canvas there is no plan above to share with: no edge to drag, no rule on top. */
@@ -1176,7 +1176,7 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
 .sc-print-label {
   margin: 0;
   padding: var(--sp-1) var(--sp-2);
-  color: var(--ink-2, var(--ink));
+  color: var(--ink);
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
 }
 
@@ -1890,7 +1890,7 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
 }
 
 .sc-grid-move.is-live {
-  transition: transform 70ms ease-out, width 70ms ease-out, height 70ms ease-out;
+  transition: transform var(--dur-resize) var(--ease-out), width var(--dur-resize) var(--ease-out), height var(--dur-resize) var(--ease-out);
 }
 
 .sc-grid-move.is-copy::after {
@@ -2287,14 +2287,19 @@ button.sc-sync:hover > span {
 }
 
 /* A menu, popover or rail window's still copy as it leaves (src/shell/leave-fade.ts):
-   it fades and sinks back the 3px it rose, in the time it came in. */
+   leaving is slightly faster on --ease-in, matching the suite Motion table. */
 .is-leaving-pop {
   pointer-events: none;
-  animation: plot-pop-out var(--dur-fade) var(--ease) forwards !important;
+  animation: plot-pop-out var(--motion-menu-exit) var(--ease-in) forwards !important;
+}
+
+.toast.is-leaving-pop,
+.toast-stack.is-leaving-pop {
+  animation: plot-pop-out var(--motion-toast-exit) var(--ease-in) forwards !important;
 }
 
 .rw-backdrop.is-leaving-pop {
-  animation: plot-overlay-out var(--dur-window) var(--ease) forwards !important;
+  animation: plot-overlay-out var(--motion-dialog-exit) var(--ease-in) forwards !important;
 }
 
 /* The Schedule dock rises from the bottom edge as it comes and sinks back as it goes. */

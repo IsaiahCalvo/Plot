@@ -108,7 +108,7 @@
 }
 
 .p-btn.is-icon > svg {
-  transition: transform 100ms var(--ease-out);
+  transition: transform var(--motion-state) var(--ease-out);
 }
 
 .p-btn.is-icon:not(:disabled):hover:not(:active) > svg {
