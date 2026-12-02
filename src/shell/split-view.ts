@@ -15,6 +15,9 @@ import { icon, type IconName } from "./icons.ts";
 import { camera, cameraApi, showStatus } from "./contracts.ts";
 import { registerCommand } from "./command-registry.ts";
 import { focusDeskForKeys } from "./tab-start.ts";
+import { reducedMotion } from "./dialog-fade.ts";
+import { easeOut } from "./edge-ease.ts";
+import { motionMs } from "./motion-time.ts";
 import { handOffPress, pressRoute } from "./press-handoff.ts";
 import { keyText, matchesShortcut } from "./keymap.ts";
 import { WHOLE_SET_CHOICES, beforeWholeSetShows, endWholeSet, setWholeSet, wholeSetOnFor, wholeSetState } from "./whole-set.ts";
@@ -312,7 +315,66 @@ function workArea(): DOMRect | null {
   return new DOMRect(r.left - insets.left, r.top - insets.top, r.width + insets.left + insets.right, r.height + insets.top + insets.bottom);
 }
 
-function applyInsets(next: typeof insets): void {
+type Insets = typeof insets;
+const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+
+/**
+ * Entering and leaving a split, the desk eases between the whole work area
+ * and its pane on --motion-panel, the insets written once a frame as a
+ * divider drag writes them, with the desk's fits held; the other panes fade
+ * in, or out. The desk halved or grew back in one frame and the panes popped
+ * (KAL-864). A paint mid-glide that asks for other insets moves its end.
+ */
+let insetGlide: { to: Insets; readonly from: Insets; readonly start: number; readonly ms: number; frame: number; readonly done: (() => void) | null } | null = null;
+/** The panes are fading out; they go when the desk is back to the whole area. */
+let leaving = false;
+
+function glideInsets(to: Insets, done: (() => void) | null = null): boolean {
+  const ms = reducedMotion() ? 0 : motionMs("--motion-panel");
+  if (ms <= 0 || typeof requestAnimationFrame !== "function") return false;
+  endInsetGlide();
+  holdDeskFits(true);
+  const glide = { to, from: { ...insets }, start: performance.now(), ms, frame: 0, done };
+  insetGlide = glide;
+  const tick = (now: number): void => {
+    if (insetGlide !== glide) return;
+    const t = Math.min(1, (now - glide.start) / glide.ms);
+    const k = easeOut(t);
+    const at = (side: keyof Insets): number => Math.round(glide.from[side] + (glide.to[side] - glide.from[side]) * k);
+    setInsets({ top: at("top"), right: at("right"), bottom: at("bottom"), left: at("left") });
+    if (t >= 1) endInsetGlide();
+    else glide.frame = requestAnimationFrame(tick);
+  };
+  glide.frame = requestAnimationFrame(tick);
+  return true;
+}
+
+function endInsetGlide(): void {
+  const glide = insetGlide;
+  if (!glide) return;
+  insetGlide = null;
+  cancelAnimationFrame(glide.frame);
+  setInsets(glide.to);
+  holdDeskFits(false);
+  glide.done?.();
+  syncSplitView();
+}
+
+function fadeHost(el: HTMLElement, show: boolean): Animation | null {
+  if (typeof el.animate !== "function") return null;
+  const easing = getComputedStyle(document.documentElement).getPropertyValue("--ease-out").trim() || "cubic-bezier(0.33, 1, 0.68, 1)";
+  return el.animate(show ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], { duration: motionMs("--motion-panel"), easing, fill: show ? "none" : "forwards" });
+}
+
+function applyInsets(next: Insets): void {
+  if (insetGlide) {
+    insetGlide.to = next;
+    return;
+  }
+  setInsets(next);
+}
+
+function setInsets(next: Insets): void {
   const on = next.top + next.right + next.bottom + next.left > 0;
   const html = document.documentElement;
   html.classList.toggle("has-split", on);
@@ -349,6 +411,29 @@ function placeDesk(area: DOMRect | null = workArea()): void {
 }
 
 function hide(): void {
+  if (leaving) return;
+  const r = root;
+  const inset = insets.top + insets.right + insets.bottom + insets.left > 0;
+  if (r && !r.hidden && inset && !insetGlide) {
+    leaving = true;
+    const fade = fadeHost(r, false);
+    const gliding = glideInsets(NO_INSETS, () => {
+      leaving = false;
+      fade?.cancel();
+      r.inert = false;
+      hideNow();
+    });
+    if (gliding) {
+      r.inert = true;
+      return;
+    }
+    leaving = false;
+    fade?.cancel();
+  }
+  hideNow();
+}
+
+function hideNow(): void {
   if (root) root.hidden = true;
   views.forEach(destroyView);
   views = [];
@@ -471,7 +556,7 @@ function watchRegion(): void {
   if (!region || region === observedRegion || typeof ResizeObserver !== "function") return;
   regionObserver?.disconnect();
   regionObserver = new ResizeObserver(() => {
-    if (!dragging) syncSplitView();
+    if (!dragging && !insetGlide) syncSplitView();
   });
   regionObserver.observe(region);
   observedRegion = region;
@@ -507,11 +592,16 @@ function doSync(force: boolean): void {
     hide();
     return;
   }
+  // Back into a split while the last one fades out: that one goes at once.
+  if (leaving) endInsetGlide();
   ensureRoot();
+  const entering = root!.hidden || builtMode === null;
   root!.hidden = false;
   const rebuilt = builtMode !== layout.mode;
   if (rebuilt) buildGrid(layout.mode);
   watchRegion();
+  // From the whole work area: the desk glides into its pane (place() sets where the glide ends).
+  if (entering && !insetGlide && insets.top + insets.right + insets.bottom + insets.left === 0 && glideInsets(NO_INSETS)) fadeHost(root!, true);
   place();
   paintPanes(document, force || rebuilt);
 }
