@@ -220,6 +220,12 @@ The tool's own signboard row, LENSSIGN2, carries no install, and no EDC clock ca
 call (rule-evidence-audit.md, fixes 61). The rows count under the LENS calculator. A master clock and a converter box
 take no rate.
 
+Fixes 127 (blind test 8 job 01): `lens.clock` is now 5/6 hour of the LENS crew, the same $250 at F107's $300 an hour,
+so `labor set --rate lens.clock --hours` works. A wall volume control (Bogen AT10A or AT35A) takes `lens.volume`, 1 hour
+of the LENS crew (the tool's hour for one device on the speaker line, P92), and a new amplifier on an analog job takes
+`nq.amp`, 2 hours (Nyquist calculator E51:F51, 1 hour set-up and 1 hour install an amp). The owner's head end kept takes
+no controller hours. All three are owner's calls (rule-evidence-audit.md, fixes 127).
+
 ## Intrusion, lock-only doors and owner-furnished work (fixes 113, blind test set 7)
 
 - Intrusion (system Intrusion, `ac.alarm.*`, under the access calculator): EDC prices an alarm on its access LaborCalc.

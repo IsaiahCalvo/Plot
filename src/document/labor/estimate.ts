@@ -1,5 +1,5 @@
 import type { PlotDocument } from "../model.ts";
-import { nyquistAddOn } from "../systems/paging-addon.ts";
+import { namesOtherHead, nyquistAddOn } from "../systems/paging-addon.ts";
 import { amplifierClosets } from "../systems/paging-owner-gear.ts";
 import { deviceField, findBlock, lockPowerValue, poeMasterStation, type Device } from "../device.ts";
 import { isOwnerFurnished, isReplacement, isWork, statusOf } from "../device-status.ts";
@@ -36,6 +36,7 @@ import { lensDevices } from "../systems/lens-roles.ts";
 import { clockDevices, isWireless } from "../systems/clock-roles.ts";
 import { ATS_INTEGRATOR_ID, integratorOnlyIds } from "../systems/lens-sign-typicals.ts";
 import { typicalOfDevice } from "../systems/host.ts";
+import { isAmplifier, isVolumeControl } from "../systems/paging-zones.ts";
 import { intrusionRole, isDscAlarm, isWirelessRole, type IntrusionRole } from "../systems/intrusion-points.ts";
 import { tradeSizeInches } from "../conduit-size.ts";
 import { PAGING_BACKUP_IDS } from "../wall-fields/catalog.ts";
@@ -1236,13 +1237,21 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
   // amplifier is a device on E51 ("Amps - Per Device"), counted with the other paging Devices below. Eastern Regional
   // priced one controller for the school while Plot counted three standing amps as controllers (blind test 2 job 05, B3).
   const ampBox = (item: GearItem): boolean => Boolean(item.deviceId && byId.has(item.deviceId) && systemHead(doc, byId.get(item.deviceId)!) !== "pa");
-  const heads = boxes.filter((item) => !ampBox(item) && (item.deviceId || !/amplifier|station bridge/i.test(`${item.label} ${item.description}`)));
+  // The owner's head end, kept, is no controller EDC installs or sets up (blind test 8 job 01: an existing analog head end
+  // counted a Nyquist system controller and its training).
+  const owners = (item: GearItem): boolean => Boolean(item.deviceId && byId.has(item.deviceId) && !isWork(byId.get(item.deviceId)!));
+  const heads = boxes.filter((item) => !ampBox(item) && !owners(item) && (item.deviceId || !/amplifier|station bridge/i.test(`${item.label} ${item.description}`)));
   const loose = boxes.filter((item) => !item.deviceId && !heads.includes(item));
   heads.forEach((item) => item.deviceId && ctx.handled.add(item.deviceId));
   const paging = doc.devices.filter((device) => categoryOf(doc, device) === "paging" && isWork(device) && !ctx.handled.has(device.id));
   const wordsBy = new Map(paging.map((device) => [device.id, wordsOf(doc, device, deviceTypical(doc, device))]));
   // A Nyquist head end makes it a Nyquist job: its calculator counts every device on it, analog speakers too (C4000!E51).
-  const nyquist = heads.some((item) => NYQUIST.test(`${item.maker} ${item.partNumber} ${item.description}`)) || [...wordsBy.values()].some((words) => NYQUIST.test(words));
+  // An amplifier typed as another maker's model ("Bogen M300") is no Nyquist device, whatever its Typical's words say.
+  const otherAmp = (id: string): boolean => {
+    const device = byId.get(id);
+    return !!device && isAmplifier(doc as never, device) && namesOtherHead(deviceField(device, "model"));
+  };
+  const nyquist = heads.some((item) => NYQUIST.test(`${item.maker} ${item.partNumber} ${item.description}`)) || [...wordsBy].some(([id, words]) => !otherAmp(id) && NYQUIST.test(words));
   let lensHours = 0;
   let analogWire = 0;
   // An analog speaker on a Nyquist amplifier is no Nyquist device: C4000!E51 counts "Analog SB" (station bridges),
@@ -1263,6 +1272,23 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
     ctx.handled.add(device.id);
     const words = wordsBy.get(device.id) ?? "";
     const own = ctx.runs.get(device.id) ?? [];
+    // A wall volume control is one more box on the speaker line: the LENS crew's hour, its wire in the speakers' hours.
+    if (isVolumeControl(doc as never, device)) {
+      if (nyquist) t.scope = lensScope();
+      t.add("lens.volume", 1, ctx.tag(device));
+      t.scope = null;
+      analogWire += newRunCount(own, false);
+      if (!nyquist) lensHours += t.rate("lens.volume").hours ?? 0;
+      continue;
+    }
+    // An amplifier on an analog job is a device on the Nyquist calculator's E51, under the paging calculator that is on.
+    if (!nyquist && isAmplifier(doc as never, device)) {
+      t.scope = lensScope();
+      t.add("nq.amp", 1, ctx.tag(device));
+      t.scope = null;
+      analogWire += newRunCount(own, false);
+      continue;
+    }
     const analog = newRunCount(ctx.drawn.get(device.id) ?? [], true) === 0 && !NYQUIST.test(`${findBlock(doc.stencil, device.blockId)?.name ?? ""} ${deviceField(device, "model")}`) && mountOf(device, words) !== null;
     if (nyquist && !analog) {
       t.add("nq.device", 1, ctx.tag(device));
