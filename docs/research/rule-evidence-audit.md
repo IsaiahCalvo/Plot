@@ -2180,3 +2180,25 @@ Measured by reading each real design's camera tags onto the corridors Plot walks
 | Hours for an amplifier on an analog job | EDC's Nyquist calculator prices each amp 1 hour set-up and 1 hour install (C4000 E51:F51, "Analog SB/Matrix Mixer/IO Cont/Amps - Per Device"); the LENS tool has no amp row | `nq.amp`, 2 hours, under whichever paging calculator is on |
 | A clock's labor in hours or dollars | The LENS tool prices a wall item $250 (J94:K94); its install crew is $300 an hour (F107) | 5/6 hour of the LENS crew, the same $250, so a company can type its own hours |
 | Speaker kind with both kinds in the legend and no ceiling plan | Five school jobs buy 2x2 drop-ins where the plan names no ceiling (fixes 41); this legend names both, so the plan itself says some rooms are not grid | Keep V11 (round, fits either ceiling) and ask for `--ceilingType` per room |
+
+### KAL-612 fixes 129 (blind test set 8, round 1: intercom, door and panel Typicals)
+
+| Rule | Plot's default | Evidence |
+| --- | --- | --- |
+| Aiphone IX-MV7-HB-L master station | **K3: on its desk stand, on a patch cord from a one-jack outlet beside the desk (as K2), PoE Class 0 4.32 W; a DS Block with that Model takes K3; no Verkada desk station license** | Set 8 job 03 (Harrison Rec Center) security spec item 3 (p.27): "Master Station - IX-MV7-HB-L", "Door Station - IX-DVF", "Relay Module - IXW-MA". Aiphone IX-MV7-HB-L specification (aiphone.com): 802.3af Class 0, 4.32 W, 8-1/16 x 11 x 2-3/16 in, desk stand included |
+| Aiphone IXW-MA relay adapter | **A closet wall box (`gear add ... IXW-MA`, tag ICR), PoE, bought on the BOM; added by hand only** | Job 03 SE300 (IXW-MA on a box with a CAT 6 drop) and SE704 A06 (relay output 1, two conductors to the IDF, program Door Unlock). Aiphone IXW-MA sheet: PoE Class 0 6.48 W, 7-1/2 x 9-5/8 x 13/16 in, 10 relays, 4 inputs |
+| Grandstream GSC3570 and GDS3710 | **K4: the indoor station on its wall bracket, center 48 in AFF; A53: A41's strike door with the GDS3710, its lock relay (NO2, COM2) to a supervised panel input** | Set 8 job 02 (Washington Irving) spec p.2 item 5 ties the existing Grandstream intercom to the access system for door release; TY001 legend. GSC3570 Quick Installation Guide (wall bracket in the box, J1 COM1 NO1 NC1); GDS371x User Manual (J3 NO2 COM2 NC2 lock relay, 30 VDC 2 A) |
+| Lenel intercom door, mortise lock | **A54: Schlage L9092EU-RX through a transfer hinge, HID RPK40 on Wiegand, Aiphone IX-DV output 1 to a panel input** | Set 8 job 04 (DEP Waterfowl) spec 17440 2.08 F, 2.09, 2.14 B (p.62, 65); SC1-100 notes 5 and 18; SC1-104 detail F |
+| Mercury door, electrified crash bar | **A55: A28's Von Duprin QEL with RX through an EPT-10, on a Mercury reader port and an Altronix lock supply** | Job 03 SE500 D01 ("electrified crash bar w/built-in REX switch ... to DGP panel"); SE300 (Mercury head end). Von Duprin Electrical Options (24 VDC, 1.0 A inrush) |
+| Reader alone; command keypad | **A56: an RPK40 with no door hardware (arm, disarm or time clock); I25: Lenel LNL-CK on RS-485, 12 VDC 175 mA** | Job 04 spec 17440 p.54 (arm and disarm reader), p.64 (LNL-CK). Lenel LNL-CK sheet: 2-wire RS-485 to 4000 ft, 6.75 x 5 x 1 in |
+| HID VertX panel | **A V1000 and a V100 for each two doors in an Altronix Trove2V2; a Model naming the V100 alone draws the V100s only, for a V1000 already on site; Altronix lock and board supplies** | Set 8 job 01 (Fox Lane) spec 281500 1.01 A and 1.04 (an R40 and a V100 for each door, tied to an existing server). HID V100 Installation Guide (two doors, or one door in and out; 12-16 VDC, 450 mA with two R40; dry relays 2 A at 30 VDC); V1000 sheet (12-18 VDC, 140 mA); Altronix TV2 (Trove2 backplate for V100 and V1000) |
+
+### Owner's calls (fixes 129)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| One V100 per door, or per two doors | Job 01's spec buys one V100 for each door (281500 1.04). HID's V100 guide says one board runs two sets of door devices | Two doors a V100, as the maker says. `panel board --add V100` buys more by hand |
+| The door station on A54 | Job 04's spec names the Aiphone IS-IPDV (2.14 B, p.65); Aiphone discontinued it with no direct replacement (dealer listing, read 2026-12-01) | Aiphone IX-DV, the IP video door station Plot already carries |
+| A54's lock on a fire alarm | Job 04's notes say the locks release on a fire alarm; the spec's L9092EU is fail secure (EU: electrically unlocked) | Fail secure: the lock stays locked from outside, and you can always leave from inside. A fail-safe lock is a Typical edit |
+| GSC3570 on the wall or a desk | Job 02 names a "Video Intercom Station" and a "Master Station" with no mounting; the GSC3570 ships with a wall bracket, its desk stand is extra | On the wall, on its bracket |
+| A license for VertX doors | Job 01 ties the V100s to the district's existing server, already licensed | No software license row for a VertX panel |

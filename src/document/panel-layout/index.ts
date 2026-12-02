@@ -136,10 +136,11 @@ function boardFamily(family: string): string {
  */
 function fitsBoards(doorFamily: string, panelFamily: string): boolean {
   // An iSTAR ACM section takes the same reader, contact, REX and lock relay cables (terminals.ts istar): one system too.
-  return boardFamily(doorFamily) === boardFamily(panelFamily) || (doorFamily === "mercury" && (panelFamily === "amag" || panelFamily === "istar"));
+  // So does an HID VertX V100: Wiegand reader port, door monitor and REX inputs, dry strike relay (terminals.ts vertx).
+  return boardFamily(doorFamily) === boardFamily(panelFamily) || (doorFamily === "mercury" && (panelFamily === "amag" || panelFamily === "istar" || panelFamily === "vertx"));
 }
 
-const SYSTEM_WORDS: Record<string, string> ={ verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS", brivo: "Brivo", istar: "Software House iSTAR" };
+const SYSTEM_WORDS: Record<string, string> ={ verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS", brivo: "Brivo", istar: "Software House iSTAR", vertx: "HID VertX" };
 
 function typeLetter(index: number): string {
   return index < 26 ? LETTERS[index]! : `${LETTERS[Math.floor(index / 26) - 1]}${LETTERS[index % 26]}`;

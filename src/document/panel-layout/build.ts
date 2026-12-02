@@ -2,7 +2,7 @@ import { lockPowerAtDoor } from "../device.ts";
 import { isLockCable } from "../typical-gen/lock-home.ts";
 import { partsWithRowWords } from "../typical-gen-input.ts";
 import {
-  ALTRONIX_BOARD, ALTRONIX_BOARD_10A, LENEL_1100, LENEL_1300, LENEL_1320, LENEL_X2220, LENEL_X3300, LENEL_X4420, ALTRONIX_LOCK, ALTRONIX_LOCK_24, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_14AH, BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE, BRIVO_DOOR_BOARD, BRIVO_MAIN, BRIVO_PSB, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
+  ALTRONIX_BOARD, ALTRONIX_BOARD_10A, LENEL_1100, LENEL_1300, LENEL_1320, LENEL_X2220, LENEL_X3300, LENEL_X4420, ALTRONIX_LOCK, ALTRONIX_LOCK_24, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_14AH, BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE, BRIVO_DOOR_BOARD, BRIVO_MAIN, BRIVO_PSB, VERTX_V100, VERTX_V1000, ALTRONIX_TROVE_VERTX, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
   LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_CONTROLLER, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1501, MERCURY_MP1502, MERCURY_MR16IN, MERCURY_MR52, TROVE1_LOCK_SUPPLY, TROVE1_SUPPLY, TROVE2_BOARD_SUPPLY, TROVE2_LOCK_SUPPLY, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
@@ -200,9 +200,9 @@ export interface PanelBuild {
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 /** How many doors past its own a panel is sized for, at most, to keep the boards its doors went out on. */
 const MAX_GROW = 64;
-const FAMILY_NAME: Record<PanelFamily, string> = { verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS", brivo: "Brivo", istar: "Software House iSTAR" };
+const FAMILY_NAME: Record<PanelFamily, string> = { verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS", brivo: "Brivo", istar: "Software House iSTAR", vertx: "HID VertX" };
 /** "a Mercury", "an AMAG": the article the family name takes when read aloud. */
-const aFamily = (family: PanelFamily): string => `${family === "amag" ? "an" : "a"} ${FAMILY_NAME[family]}`;
+const aFamily = (family: PanelFamily): string => `${family === "amag" || family === "vertx" ? "an" : "a"} ${FAMILY_NAME[family]}`;
 
 /** Verkada when any door's typical is wired for a Verkada controller, AMAG for an AMAG one, else Mercury. */
 export function familyOfDoors(doors: readonly JobDoor[]): PanelFamily {
@@ -329,6 +329,17 @@ export const LP1501_WORDS = /(^|[^-\w])(MC-)?[LM]P[\s-]?1501\b/i;
 /** Brivo ACS6100: the main board's two readers, then a door board for each two more (catalog.ts BRIVO_MAIN). */
 function brivoBoards(count: number): Board[] {
   return [BRIVO_MAIN, ...Array.from({ length: Math.ceil(Math.max(0, count - BRIVO_MAIN.doors) / BRIVO_DOOR_BOARD.doors) }, () => BRIVO_DOOR_BOARD)];
+}
+
+/**
+ * HID VertX: a V100 for each two doors (its two reader ports), behind a V1000 controller. A Model that names the V100
+ * alone ("V100", "HID V100") runs the V100s on RS-485 to a V1000 already on site, as blind test 8 job 01's spec buys
+ * an R40 and a V100 for each door and ties them to the district's existing system (281500 1.01 A, 1.04).
+ */
+export const VERTX_V100_ONLY = /\bV[\s-]?100\b/i;
+function vertxBoards(count: number, model: string): Board[] {
+  const head = VERTX_V100_ONLY.test(model) && !/\bV[\s-]?1000\b/i.test(model) ? [] : [VERTX_V1000];
+  return [...head, ...Array.from({ length: Math.max(1, Math.ceil(count / VERTX_V100.doors)) }, () => VERTX_V100)];
 }
 
 /** The iSTAR his Model names: the G2 SE, the Ultra (not SE, no supply in its box), else the Ultra SE (its Pro Mode too). */
@@ -728,13 +739,13 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     const inputs = Array.from({ length: Math.ceil(monitors.length / MR16IN_INPUTS) }, () => (family === "ipro" ? IPRO_MR16IN : lenel ? LENEL_1100 : MERCURY_MR16IN));
     const subBoards = sub ? (lenel ? lenelReaderBoards(count) : Array.from({ length: Math.ceil(Math.max(0, count) / MERCURY_MR52.doors) }, () => (family === "ipro" ? IPRO_MR52 : MERCURY_MR52))) : null;
     const heads = lenel ? lenelBoards(count, panel.model, chains) : null;
-    const boardsFor = family === "verkada" ? null : family === "brivo" ? brivoBoards(count) : family === "istar" ? [...istarBoards(count, panel.model), ...istarPointBoards(monitors.map((door) => door.wiring))] : amag ? amag.boards : subBoards ? [...subBoards, ...inputs] : heads ? [...heads, ...inputs] : access ? [...mercuryBoards(family, count, panel.model, chains), ...inputs] : [];
+    const boardsFor = family === "verkada" ? null : family === "brivo" ? brivoBoards(count) : family === "vertx" ? vertxBoards(count, panel.model) : family === "istar" ? [...istarBoards(count, panel.model), ...istarPointBoards(monitors.map((door) => door.wiring))] : amag ? amag.boards : subBoards ? [...subBoards, ...inputs] : heads ? [...heads, ...inputs] : access ? [...mercuryBoards(family, count, panel.model, chains), ...inputs] : [];
     // An i-PRO gateway panel with up to four wired locks and two boards fits the 4-door Trove1 kit, whose ACM4
     // has four lock outputs: EDC's Manchester Phase 3 estimate buys a Trove 1 for the MP1501, one MR52, three
     // gateways and one strike door; Plot drew a Trove 2 (hub, 2026-11-12).
     const fewLocks = family === "ipro" && mercuryBus && !lsp && locks > 0 && locks <= TROVE1_LOCK_SUPPLY.outputs;
     const kit = handEnclosure ? isTrove1Kit(handEnclosure) : (wirelessOnly || fewLocks) && !!boardsFor && boardsFor.length <= ALTRONIX_TROVE1_KIT.slots;
-    const enclosure = handEnclosure ?? (family === "verkada" ? null : family === "istar" ? istarEnclosure((boardsFor ?? []).filter((b) => !b.box), panel.model) : family === "brivo" ? ((boardsFor?.length ?? 1) <= BRIVO_CHASSIS.slots ? BRIVO_CHASSIS : BRIVO_CHASSIS_LARGE) : amag ? amag.cabinet : kit ? (family === "ipro" ? (boardsFor!.length > 1 || fewLocks ? IPRO_TROVE1_KIT_4 : IPRO_TROVE1_KIT) : ALTRONIX_TROVE1_KIT) : lsp ? LSP_E8M : family === "ipro" ? IPRO_TROVE2_KIT : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE);
+    const enclosure = handEnclosure ?? (family === "verkada" ? null : family === "istar" ? istarEnclosure((boardsFor ?? []).filter((b) => !b.box), panel.model) : family === "brivo" ? ((boardsFor?.length ?? 1) <= BRIVO_CHASSIS.slots ? BRIVO_CHASSIS : BRIVO_CHASSIS_LARGE) : amag ? amag.cabinet : kit ? (family === "ipro" ? (boardsFor!.length > 1 || fewLocks ? IPRO_TROVE1_KIT_4 : IPRO_TROVE1_KIT) : ALTRONIX_TROVE1_KIT) : lsp ? LSP_E8M : family === "ipro" ? IPRO_TROVE2_KIT : family === "lens" ? LENS_CABINET : family === "vertx" ? ALTRONIX_TROVE_VERTX : ALTRONIX_TROVE);
     const chosen = family === "verkada" ? verkadaBoards(panel.model, count, intercoms.length, pims) : { boards: boardsFor ?? [], fixed: false };
     return { amag, enclosure, chosen, kit };
   };
