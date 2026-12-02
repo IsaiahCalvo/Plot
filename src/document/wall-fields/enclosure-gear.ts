@@ -13,7 +13,7 @@ import { addedBoxes } from "./gear-overrides.ts";
 import { closetSwitchList } from "../outdoor-switches.ts";
 import { defaultHardenedSwitch } from "./hardened-switch.ts";
 import { runsOf, type LinkLists } from "../links/types.ts";
-import { DIN_SWITCH_OWN_W, dinSupplyFor, enclosureUps, hardenedSwitchPorts, portWatts, POE360, suppliesFor, takesDinSupply, upsFor } from "./enclosure-power.ts";
+import { DIN_SWITCH_OWN_W, dinSupplyFor, enclosureUps, hardenedSwitchPorts, ownsPoeSupply, portWatts, POE360, suppliesFor, takesDinSupply, upsFor } from "./enclosure-power.ts";
 import { allSheets } from "../sheet.ts";
 import { closetSpotOn, closetTagPoint } from "../links/types.ts";
 import { paperInPerFt } from "../range-resolve.ts";
@@ -193,10 +193,13 @@ function outdoorBoxes(host: WallFieldHost, closet: Closet, cables: readonly { de
   // by their cameras' port watts, as before (enclosure-power.ts).
   // His `gear set` on a switch slot lands later (applyEdits), so read the part each slot will print.
   const din = out.filter((g) => g.kind === "networkSwitch" && takesDinSupply(pickedPart(host, closet.key, g.key, g).partNumber));
-  const onDin = new Set(din.flatMap((g) => g.lands.map((land) => land.deviceId)));
-  const shared = out.length > din.length ? cables.filter((cable) => !onDin.has(cable.device.id)) : [];
+  // A switch with its own AC PoE supply (a Phybridge CLEER) takes no POE360 for its cameras (KAL-612 fixes 159).
+  const own = out.filter((g) => g.kind === "networkSwitch" && ownsPoeSupply(pickedPart(host, closet.key, g.key, g).partNumber));
+  const onDin = new Set([...din, ...own].flatMap((g) => g.lands.map((land) => land.deviceId)));
+  const fed = out.length > din.length + own.length;
+  const shared = fed ? cables.filter((cable) => !onDin.has(cable.device.id)) : [];
   const watts = shared.reduce((sum, cable) => sum + portWatts(host, cable.device), 0);
-  const supplies = out.length > din.length ? suppliesFor(watts) : 0;
+  const supplies = fed ? suppliesFor(watts) : 0;
   const tagOf = (k: number) => (k === 0 ? `PS-${short}` : `PS-${short}-${k + 1}`);
   const slotOf = (k: number) => (k === 0 ? "supply" : `supply:${k + 1}`);
   for (let k = 0; k < supplies; k += 1) out.push(item(POE360, slotOf(k), tagOf(k)));

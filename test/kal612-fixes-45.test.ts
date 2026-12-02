@@ -89,10 +89,12 @@ describe("an outdoor IDF away from its pole cameras (items 1 and 2)", () => {
   it("buys POE360 supplies for the port budget and EDC's UPS past four drops", async () => {
     const all = await boxes(JOB, "IDF");
     // 30 bullets at 802.3at (30 W): 900 W, three POE360 at 3 A each: 9 A, one 1500 VA UPS.
-    expect(all.filter((box) => box.kind === "dcSupply").map((box) => box.model)).toEqual(["ALT-POE360", "ALT-POE360", "ALT-POE360"]);
+    // The switches are the typed Phybridge NV-CLR-024-10G (test above), which power their ports from 120 VAC: no POE360,
+    // a 56 VDC supply for NetWay boards (DS_POE360; NVT Phybridge CLEER24 data sheet) (owner OK 2026-12-02).
+    expect(all.filter((box) => box.kind === "dcSupply").map((box) => box.model)).toEqual([]);
     expect(all.filter((box) => box.kind === "ups").map((box) => box.model)).toEqual(["LENSUPS1500a"]);
     const rows = await bom(JOB);
-    expect(rows.find((row) => row["Part Number"] === "ALT-POE360")?.Qty).toBe("3");
+    expect(rows.find((row) => row["Part Number"] === "ALT-POE360")?.Qty).toBe(undefined); // Same evidence (owner OK 2026-12-02)
     expect(rows.find((row) => row["Part Number"] === "LENSUPS1500a")?.Qty).toBe("1");
   }, 120_000);
 
