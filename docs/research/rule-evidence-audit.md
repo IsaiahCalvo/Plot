@@ -2584,3 +2584,45 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
 | The lift rental on an add alternate | EDC's Copper Calculator rents the lift by the job's count of drops that need one (C22:D22: a day to 10, a week to 50). The tester: "the alternate should get the day, or nothing past the base bid's week". An alternate the owner may buy alone needs its own lift; one bought with the base bid shares the base bid's | Each bid by its own count: the base bid's cameras up high set its tier, the alternate's its own (Anchorage: base 10, a day; alternate 2, a day) |
+
+## KAL-612 fixes 157 (blind test set 9: the held-back paging, intrusion and wording items)
+
+| Rule | Evidence | Plot's rule |
+| --- | --- | --- |
+| The plain CSD2X2 and the Nyquist retrofit Types | Fox Lane MS (set 9 job 01) E5.01 speaker schedule names the CSD2X2; Baxter ES (set 9 job 02) E402 note 3 ("provide new paging speaker, IP module and wireless clock at existing location") and note 9 (vandal-resistant call switch). Makers: Bogen CSD2X2/CSD2X2VR model page, NQ-GA10P (750-00020), NQ-E7020 (750-00027), AtlasIED VPB-1A | V37 to V40 are in the library. A speaker typed CSD2X2 takes V37; one typed CSD2X2VR(U) keeps V20 |
+| Reading Bogen's wire loss chart between columns | Bogen's chart (cablcht.pdf): each gauge's row is feet x watts = one constant (16 AWG: 7,000 x 10 = 2,300 x 30 = 1,400 x 50 = 700 x 100 = 70,000; 18 AWG about 41,500 to 45,000); the 14 AWG row from Biamp's table at 1.6 times is 112,000 | A load between two columns reads the next column's constant over its own watts, held to the column below (24 W on 18 AWG: 1,750 ft, was 1,400). Below 5 W the 5 W feet stand |
+| Paging amplifiers past the head end cabinet | EDC's OWNCS Nyquist PA Option A (set 2 job 08) p.1: "Wall-mount all five amps on the adjoining backboard with maker heat/ventilation gaps. Keep SYSCTRL in the SR25UB cabinet"; parts list "(3) Supplied NQ Wall Mounts", "(1) PA Wall Backboard". Brigantine (set 4 job 04): 2 amps on shelves in the head end's wall rack; Simon and Schuster (set 3 job 03): amps in the existing MDF rack. No EDC design buys a second cabinet for amps | In a closet with a head end cabinet, one amplifier rides its spare space and the rest hang on the backboard on Bogen's wall mount; no second cabinet is bought or drawn. An amplifier in a closet with no head end keeps its 10U cabinet (no design shows otherwise) |
+| Words that name a customer or job | The rule: app words never name a customer, a job or a school | The iron gate hint, the full PIM note and the closet with no panel note give the rule in plain words; the jobs stay in code comments |
+| The glass break's Block figure in `block find` | Plot draws a glass break with its own GB symbol (fixes 151); the hint still handed out the motion figure | `--figure alarmGlass` |
+| The readerMount hint's ready line | Set 9 round 4: one reader printed `plot device set <job> ...`, which does not paste | The line names the job, as it does for several readers |
+
+### Owner's calls (fixes 157)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A zone's home run and its loop sharing one cable tag (ZN-01-11 twice) | For a tag each: the set 9 job 01 tester; Plot's own plan note says to label both ends of each cable with its tag, so a shared tag names several cables. For one tag a zone: the 2026-10-03 entry in docs/spec/v2/typicals-decisions.md ("1, 2" is two lines, ZN to zone 1 and ZN to zone 2, on the cable schedule and the labels); EDC labels "zone wires" (Simon and Schuster, set 3 job 03; the 2026 warehouse design in docs/reference/paging-design.md). No EDC or engineer's set shows a tag for each leg of a loop | Not changed: the evidence splits and no real design shows per-leg tags. bughunt-17, bughunt-28, existing-speaker-wire, cli-e2e-2 and kal612-fixes-143 keep their pins |
+| V18's own detail beside a full head end cabinet | OWNCS wall-mounts the extra amps; V18's detail still draws its 10U wall cabinet, as the AMP Block's 2026-10-03 entry says | The wall layout and BOM follow OWNCS; V18's detail is unchanged |
+| The labor calculator's source names (East Rockaway in labor/rates.ts) | They cite EDC's own calculator in Plot Nightly, not a hint | Left as they are |
+
+### Old tests updated with the owner's OK (2026-12-02)
+
+Fixes 157 changed these merged tests. Each changed line carries a comment with its evidence and "owner OK 2026-12-02".
+
+| Test (file:line) | Old | New | Evidence |
+| --- | --- | --- | --- |
+| test/systems-paging.test.ts:34 | V roster ends at V36 | V37 to V40 added | Fox Lane MS E5.01 (CSD2X2); Baxter ES E402 notes 3 and 9 |
+| test/kal612-fixes-143.test.ts:95 | V37 to V40 not in AV_TYPICALS | in AV_TYPICALS | as above |
+| test/kal612-fixes-152.test.ts:129 | `block find CSD2X2` hint `--typical V20` | `--typical V37` | Fox Lane MS E5.01 schedules the plain CSD2X2 |
+| test/systems-paging.test.ts:56-58 | maxRunFt 24 W/18 AWG 1400, 96 W/18 415, 96 W/16 700 | 1750, 432, 729 | Bogen's chart: feet x watts = one constant per gauge |
+| test/kal612-fixes-41-wire.test.ts:31-32 | 20 W at 25 V: 14 AWG 460, 16 AWG 287 | 690, 431 | as above |
+| test/kal612-fixes-41-wire.test.ts:44, 54, 57, 65, 67, 72 | scales 20, 40, 60 ft; 460 ft | scales 30, 60, 100 ft; 690 ft (each test keeps its wire band: 16/2, 14/2, split) | as above |
+| test/kal612-fixes-41-paging.test.ts:63, test/kal612-fixes-43-paging.test.ts:70 | scale 1" = 20'-0" | 1" = 30'-0" (still the 16/2 band) | as above |
+| test/kal612-fixes-47.test.ts:44 | scale 1" = 40'-0" | 1" = 60'-0" (still the 14/2 band) | as above |
+| test/systems-paging.test.ts:219-220 | AMP-1-02 and AMP-1-03 paired "in a 10U Wall Cabinet" | each "on the backboard on Bogen's wall mount" | EDC's OWNCS Nyquist PA Option A p.1 |
+| test/bughunt-19.test.ts:150 | a third AMP buys a second cabinet ("2") | "1" | as above |
+| test/kal612-fixes-50.test.ts:156, 170 | notes named Hillsdale GGW and East Rockaway | the rule in plain words | app words never name a customer or job |
+| test/kal612-fixes-36-typicals.test.ts:34 | hint named Ringwood | "An existing electrified gate often keeps its hardware." | as above |
+| test/kal612-fixes-147.test.ts:152 | glass break hint `--figure alarmMotion` | `--figure alarmGlass` | Plot's own GB plan symbol (fixes 151); set 9 job 02 gap |
+| test/kal612-fixes-75.test.ts:105-106 | one reader's line `plot device set <job> ...` | `plot device set "Doors" ...` | set 9 round 4: a literal `<job>` does not paste |
+
+test/typical-gen-av.test.ts gained rows for V37 and V38 in its box-label table; no old row changed.
