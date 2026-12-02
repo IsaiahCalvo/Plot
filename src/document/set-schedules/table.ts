@@ -1,7 +1,7 @@
 import type { CellMerge } from "../tables/custom-merges.ts";
 import type { BomItemField } from "../bom-items.ts";
 import { isWork } from "../device-status.ts";
-import { floorText as floorWords } from "../floor-label.ts";
+import { floorLabel, floorText as floorWords, isPlainFloor } from "../floor-label.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import type { LinkLists } from "../links/types.ts";
@@ -277,15 +277,17 @@ export function cableTag(rule: string, device: Pick<Device, "buildingFloor" | "s
   if (runs.length === 0) return rule;
   let out = rule;
   const last = runs[runs.length - 1]!;
-  const swap = (run: RegExpMatchArray, value: number): void => {
+  const swap = (run: RegExpMatchArray, value: number, floor = false): void => {
     const at = run.index ?? 0;
-    // A floor below grade prints P1, never "-1" (bughunt 18).
-    const text = value < 0 ? `P${-value}` : pad(value, run[0].length);
+    // A floor below grade prints P1, never "-1" (bughunt 18). A floor that is not a plain one prints as its tag
+    // does: the Ground Floor "G", never "P0.25" (blind test set 8, job 02 bug B1: CR-D-P0.25-05), the Lower Level
+    // "LL", a mezzanine "M1", the roof "R".
+    const text = floor && !isPlainFloor(value) ? floorLabel(value) : value < 0 ? `P${-value}` : pad(value, run[0].length);
     out = out.slice(0, at) + text + out.slice(at + run[0].length);
   };
   // Right to left, so each swap keeps the earlier runs where they were.
   swap(last, device.sequence);
-  if (runs.length > 1) swap(runs[0]!, device.buildingFloor);
+  if (runs.length > 1) swap(runs[0]!, device.buildingFloor, true);
   return out;
 }
 

@@ -31,7 +31,8 @@ import { gatewayProductOf, hasGateway, isGatewaySpec, isWirelessDoor, jobGateway
 import { isIntercomDoor, jobDoors } from "../panel-layout/doors.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import { isLockCable } from "../typical-gen/lock-home.ts";
-import { panelFor, type SetScheduleHost } from "../set-schedules/table.ts";
+import { bubbleCable, panelFor, type SetScheduleHost } from "../set-schedules/table.ts";
+import { isDataCode } from "../links/slots.ts";
 import { panelClosetOf } from "../set-schedules/where.ts";
 import { ownSupplyCodes } from "../set-schedules/cable.ts";
 import { rs485Links, rs485OnRiser, subpanelController } from "./riser-rs485.ts";
@@ -149,7 +150,7 @@ export function patched(code: string): boolean {
 }
 
 /** `system`: school-system gear (the LENS cabinet, an AMP), drawn where its runs land. */
-export type HeadEnd = { readonly id: string; readonly name: string; readonly codes: string; readonly system?: SystemHead; /** A lock supply: power only, no network run to the patch panel. */ readonly power?: true; /** A subpanel on another closet's controller, over RS-485 only: no network run to the patch panel. */ readonly rs485?: true };
+export type HeadEnd = { readonly id: string; readonly name: string; readonly codes: string; /** With no cable typed, the one data cable its Cable Schedule row runs (A1): the code on its run from the patch panel. */ readonly patchCode?: string; readonly system?: SystemHead; /** A lock supply: power only, no network run to the patch panel. */ readonly power?: true; /** A subpanel on another closet's controller, over RS-485 only: no network run to the patch panel. */ readonly rs485?: true };
 
 export type RiserBuilding = { readonly name: string; readonly floors: readonly number[] };
 /** One kind of cell-linked Device on a building's riser: "To Cameras (Typ. of 3):" "C-1-01, C-1-02, C-1-07". */
@@ -218,6 +219,14 @@ function doorBranchesOf(host: RiserHost, doors: readonly Device[]): DoorBranch[]
 }
 
 /** "A1", "L,D1", "(2) A1": one Device's codes, as the tick on its branch says them. */
+/** The one data cable a head end with no cable typed runs to the switch, as its Cable Schedule row reads; else "". */
+function ownDataCode(host: RiserHost, device: Device): string {
+  const spec = bubbleCable(host as unknown as SetScheduleHost, device);
+  if (spec.kind !== "list" || spec.items.length !== 1) return "";
+  const code = findCableType(host.cableTypes, spec.items[0]!.cableTypeId)?.code ?? "";
+  return isDataCode(code) ? code : "";
+}
+
 export function codesText(items: readonly CableItem[], types: RiserHost["cableTypes"]): string {
   return items.map((item) => `${item.count > 1 ? `(${item.count}) ` : ""}${findCableType(types, item.cableTypeId)?.code ?? "?"}`).join(",");
 }
@@ -345,7 +354,11 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
       // An MR52 subpanel on a controller in another closet talks to it on RS-485 alone: the riser ran a patch panel
       // line with patch cords to it (OWNCS IDF 312, blind test 2 round 5 job 09 bug B1).
       const subOnly = !system && !codes && (() => { const head = subpanelController(host, device); return !!head && rs485OnRiser(host, device, head); })();
-      headEnd.set(home.closet.id, [...(headEnd.get(home.closet.id) ?? []), { id: device.id, name: device.name, codes, ...(system ? { system } : {}), ...(subOnly ? { rs485: true as const } : {}) }]);
+      // A panel with no cable typed still runs its own network cable, as its Cable Schedule row says (A1): the run
+      // from the patch panel took the closet's most common field code, A7 from four outdoor cameras (blind test set 8,
+      // job 04 bug 4).
+      const own = codes || subOnly ? "" : ownDataCode(host, device);
+      headEnd.set(home.closet.id, [...(headEnd.get(home.closet.id) ?? []), { id: device.id, name: device.name, codes, ...(own ? { patchCode: own } : {}), ...(system ? { system } : {}), ...(subOnly ? { rs485: true as const } : {}) }]);
       // An alarm board whose RS-485 bus comes from a board in another closet: that cable goes on to that closet
       // (Davion: BE-1-01 in the IDF to the panel in IDF 2; the wall layouts and the Cable Schedule had it, the riser none).
       const bus = alarm.get(device.id)?.from;

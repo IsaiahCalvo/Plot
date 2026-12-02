@@ -2239,3 +2239,21 @@ Measured by reading each real design's camera tags onto the corridors Plot walks
 | A Sheet's area read from its name | Sheet.wing is the real field, but no command sets it yet; set 8 job 02 names its areas only in the Sheet titles ("Area A", "Area B") | A one-letter "Area X" or "Wing X" in the name counts as the wing for stacking; "Wing 1" does not, since it may name a floor |
 | OSDP reader reach (item 8) | HID Signo guide: RS-485 1,640 ft between nodes; Verkada wire guide: power 1,500 ft on 18 AWG. Set 8 job 03 failed a 258 ft OSDP reader on composite L. The merged bughunt-35 test pins "A card reader on 22 AWG stops at 250 ft" for a Mercury reader on L | Not built: waits on the owner, since the merged test pins 250 ft |
 | The telephone backboard and the interposing relay (R1) | Set 8 job 04 SC1-103 shows both; neither names a part | Left open: no catalog part |
+
+### KAL-612 fixes 132 (blind test set 8, round 1: bugs)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| A large plan PDF | **Decodes with a check that never recurses: a 6 MB PDF places and draws** | Job 04 A1-101 (6.0 MB, about 8 M base64 characters) placed "ok" and drew blank: V8 threw "Maximum call stack size exceeded" on the old regex |
+| `swap-part --as` words | **The row drops the old model, the old maker and the old mount words ("surface mount"), keeps the old voltage words; a heading names the new maker; note sentences that name the old model, or the old maker when no other row is that maker, go** | Job 04 Q23 to Pelco and A1's reader (Issue then said "No voltage"); job 03 A41 to IX-DVF (Aiphone sells the IX-DV surface mount and the IX-DVF flush mount); job 02 K2 to Grandstream GSC3570 |
+| A Ground Floor cable tag | **CR-D-G-05, as the Device tag prints G; LL, M1 and R likewise** | Job 02 bug B1 printed CR-D-P0.25-05 |
+| Riser floor names from the plans | **"Sub-Basement" reads as its own name; two floors of one building never share a name (both keep Plot's)** | Job 02 B01 "Sub-Basement Plan - Area B" (P2) and "Basement Plan" (P1) both printed "Basement" |
+| A Lenel E1's Cable Schedule To | **Names the board the contacts land on (LNL-1100-S3), as H01 and the E1 detail do** | Job 04 bug 3 |
+| A panel's run on the riser | **A panel with no cable typed takes the one data cable its Cable Schedule row runs (A1), not the closet's most common field code** | Job 04 bug 4: four A7 cameras made C01 label PP to ACP-1-01 "A7" |
+| A cable's words on the parts list | **The use prints once when the typed words already open with it** | Job 03 bug 5: "Fiber Optic Backbone, Fiber Optic Backbone, 12 Strand" |
+
+### Owner's calls (fixes 132)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A new job's paper | The code (model.ts `printPaper: "ansiB"`), `job issue --help`, the 2026-10-02 and 2026-10-04 rulings ("11x17 for the whole set"; "Lay every page out for 11x17 at Schneider's sizes") and EDC's and Schneider's shop drawing sets say 11x17. The engineers' bid sets in set 8 are larger: job 02's TY sheets 30 x 42 in, job 03's SE sheets 42 x 30 in, job 04's SC sheets 34 x 22 in. The plot skill said "Arch D unless the Project picks 11x17" | 11x17 stays; the skill and plot-for-agents.md now say so, and `--paper arch-d` prints the same page scaled up |

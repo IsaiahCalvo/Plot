@@ -1,4 +1,6 @@
 import { runAllowanceFt } from "../cable-allowances.ts";
+import { withMonitorBoardWords } from "../monitor-board-words.ts";
+import { cableWords } from "../cable-words.ts";
 import { elevatorCabOf, elevatorDataRuns, floorRelayText, floorSelectWhere } from "./elevator-runs.ts";
 import { TURNSTILE_HEADING, turnstileBankCableRows } from "./turnstile-runs.ts";
 import { routeInchesBetween, routeTakesBus } from "../panel-layout/bus-route.ts";
@@ -170,7 +172,9 @@ type Base = Pick<CableRun, "deviceId" | "device" | "floor" | "typical">;
 
 /** The Typical with its bare switch home marked "(By Others)" where the detail prints it so (switch-home-detail.ts). */
 function switchHomeOf<T extends Typical | null | undefined>(host: SetScheduleHost, typical: T): T {
-  return (typical ? withOthersSwitchHome(host as never, typical) : typical) as T;
+  // A library E1 names the input board its contacts really land on, as H01 and its detail do: a Lenel job's rows read
+  // "Input Monitor Module (MR16IN)" over LNL-1100s (blind test set 8, job 04 bug 3; monitor-board-words.ts).
+  return (typical ? withOthersSwitchHome(host as never, withMonitorBoardWords(host, typical)) : typical) as T;
 }
 
 const PANEL_HOME = /access control panel|controller|\bacp\b|reader interface|door module/i;
@@ -1146,7 +1150,7 @@ export function cableTypeText(host: SetScheduleHost, code: string): string {
   const type = cableTypeOf(host, code);
   if (!type) return code === "TBD" ? "Not chosen yet" : "Not in this job's Cable Types";
   // Cable the job reuses says so on every row, so nobody pulls it new (Englewood gap 3).
-  const words = `${type.application}, ${type.description}`;
+  const words = cableWords(type);
   // Not when the Cable Type's own words already say so: Englewood's A1X read "Existing Cable Reused (No New
   // Cable), Existing CAT5e/CAT6 (existing, reused)" (look pass 11).
   const said = /\breused?\b/i.test(words) && /\bexisting\b/i.test(words);
