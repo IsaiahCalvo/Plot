@@ -118,15 +118,17 @@ export const EXISTING_WALLS_TITLE = "Closet Equipment, Existing Conditions";
  * owner's rack off and the page draws only the plywood, trough, enclosures and supplies. Schneider titles those pages
  * "Security Wallfield Layouts", no rack on them (Project Galaxy SE-006 Package 1, drawing list SEC-G01-P1 and
  * SEC-G02-P1; blind test set 6 job 02 round 3 gap 5: G02 and G03 kept "Wall Layouts and Rack Elevations").
- * A rack-less page on Plot's default network words keeps WALL_FIELD_TITLE: the merged Section G tests pin it
- * (wall-fields, shared-schedule-sheets, recipes-reconcile), so that wider change is the owner's call.
+ * Any page of walls that draws no rack takes it too (KAL-612 fixes 159, owner OK 2026-12-02): Drinq Linq's camera closet
+ * hangs its switch on the wall by a shelf recorder, and G01 still read "Wall Layouts and Rack Elevations" (blind test
+ * set 2 job 04 round 4 gap 3). A page of pole or outdoor enclosures alone keeps WALL_FIELD_TITLE.
  */
 export const WALLS_ONLY_TITLE = "Wall Layouts";
 
 /** Each wall page's title: pages of one title count among themselves (drawn with a rack, walls only, unsurveyed closets). */
 function wallTitles(groups: readonly (readonly WallEntry[])[], host: WallFieldHost): string[] {
   const ownersOnly = (group: readonly WallEntry[]): boolean => group.every((entry) => entry.kind === "wall" && ownersNetworkOffWall(host, entry.gear));
-  const words = groups.map((group) => (group.every((entry) => entry.kind === "existing") ? EXISTING_WALLS_TITLE : ownersOnly(group) ? WALLS_ONLY_TITLE : WALL_FIELD_TITLE));
+  const noRack = (group: readonly WallEntry[]): boolean => group.some((entry) => entry.kind === "wall") && !group.some((entry) => entry.kind === "rack");
+  const words = groups.map((group) => (group.every((entry) => entry.kind === "existing") ? EXISTING_WALLS_TITLE : ownersOnly(group) || noRack(group) ? WALLS_ONLY_TITLE : WALL_FIELD_TITLE));
   const total = (which: string): number => words.filter((one) => one === which).length;
   const at = new Map<string, number>();
   return words.map((which) => {
