@@ -71,3 +71,15 @@ describe("the shared fold", () => {
     expect(readFileSync("src/sheet/stencil.ts", "utf8")).toContain('<div class="fold cat-body"><div class="fold-in">');
   });
 });
+
+describe("native <details> sections", () => {
+  it("ease their content open and shut where the browser can, and stay plain elsewhere", () => {
+    const fold = css("fold");
+    const block = fold.slice(fold.indexOf("@supports selector(::details-content)"));
+    expect(block).toContain(":is(.p-disclosure, .print-spec, .viewport-card-layer-more)::details-content {");
+    expect(block).toContain("content-visibility var(--motion-collapse) var(--ease-in) allow-discrete;");
+    expect(block).toMatch(/\[open\]::details-content \{[^}]*block-size: auto;[^}]*var\(--ease-out\)/);
+    expect(block).not.toMatch(/:is\([^)]*\.sc-/);
+    expect(readFileSync("src/shell/scroll-area.ts", "utf8")).toContain('document.addEventListener("toggle"');
+  });
+});

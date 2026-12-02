@@ -37,3 +37,32 @@
   overflow: clip;
   overflow-clip-margin: 4px;
 }
+
+/* Native <details>: the same fold and timing. A <details> holds many children,
+   so one grid row cannot carry them; where the browser can ease its content
+   box from 0 to its own height (Chromium 131+: ::details-content and
+   interpolate-size) it does that. Elsewhere it opens and shuts at once, as
+   before. Menus that open over the page (.sc-more, .sc-print, the Viewport
+   card's Layers list) are not folds. */
+@supports selector(::details-content) {
+  :is(.p-disclosure, .print-spec, .viewport-card-layer-more) {
+    interpolate-size: allow-keywords;
+  }
+
+  :is(.p-disclosure, .print-spec, .viewport-card-layer-more)::details-content {
+    block-size: 0;
+    opacity: 0;
+    overflow: clip;
+    overflow-clip-margin: 4px;
+    transition:
+      block-size var(--motion-collapse) var(--ease-in),
+      opacity var(--motion-collapse) var(--ease-in),
+      content-visibility var(--motion-collapse) var(--ease-in) allow-discrete;
+  }
+
+  :is(.p-disclosure, .print-spec, .viewport-card-layer-more)[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+    transition-timing-function: var(--ease-out);
+  }
+}
