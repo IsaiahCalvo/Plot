@@ -150,8 +150,13 @@ function planNumbers(input: {
     let pool: number[];
     if (all.length === stays.length || (moved.size > 0 && all.length === group.length)) pool = group.map((_, index) => index + 1);
     else {
+      // The Devices that stay share their own numbers in pick order, and a mover takes the next free one: a camera
+      // moved here never takes C-2-01 from the camera that had it, whatever order they were picked in (#687).
       const next = nextSequence(input.devices.filter((device) => !moved.has(device.id)), first.seriesId, floor, series, undefined, building);
-      pool = [...stays.map((device) => device.sequence), ...movers.map((_, index) => next + index)].sort((a, b) => a - b);
+      const own = stays.map((device) => device.sequence).sort((a, b) => a - b);
+      let stay = 0;
+      let mover = 0;
+      pool = group.map((device) => (movers.includes(device) ? next + mover++ : own[stay++]!));
     }
     group.forEach((device, index) => {
       const sequence = pool[index]!;
