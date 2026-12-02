@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { barKind, crossFades } from "../src/shell/dock-swap.ts";
+import { glideMore } from "../src/sheet/stencil.ts";
 import { timeMs } from "../src/shell/motion-time.ts";
 
 /**
@@ -112,5 +113,27 @@ describe("the suite's curves (KAL-864 review)", () => {
     expect(readFileSync("src/shell/fold.ts", "utf8")).not.toContain("--ease-in");
     expect(css("chrome")).not.toMatch(/dock-swap-out[^;]*var\(--ease-in\)/);
     expect(css("panels")).toContain("animation: cat-more-out var(--motion-collapse) var(--ease-out) both;");
+  });
+});
+
+describe("Fewer cameras with Reduce motion", () => {
+  it("ends with the extra tiles out of the layout, not left in it at opacity 0", () => {
+    const saved = { window: globalThis.window, HTMLElement: globalThis.HTMLElement };
+    Object.assign(globalThis, { window: { matchMedia: () => ({ matches: true }) }, HTMLElement: class {} });
+    try {
+      const classes = (start: string[]) => {
+        const set = new Set(start);
+        return { add: (c: string) => set.add(c), remove: (...cs: string[]) => cs.forEach((c) => set.delete(c)), toggle: (c: string, on: boolean) => (on ? set.add(c) : set.delete(c)), contains: (c: string) => set.has(c), set };
+      };
+      const body = { parentElement: null, firstElementChild: null, style: {} };
+      const list = classes(["cat", "has-more", "is-expanded"]);
+      const cat = { classList: list, querySelector: (sel: string) => (sel === ":scope > .cat-body" ? body : null), querySelectorAll: () => [] } as unknown as Element;
+      glideMore(cat, false);
+      expect([...list.set]).toEqual(["cat", "has-more"]);
+      glideMore(cat, true);
+      expect([...list.set].sort()).toEqual(["cat", "has-more", "is-expanded"]);
+    } finally {
+      Object.assign(globalThis, saved);
+    }
   });
 });

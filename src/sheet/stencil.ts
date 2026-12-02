@@ -478,7 +478,7 @@ function syncMore(cat: Element, expanded: boolean): void {
  * the extra tiles fade in, or fade out before they go, instead of the groups
  * under it jumping (KAL-864).
  */
-function glideMore(cat: Element, open: boolean): void {
+export function glideMore(cat: Element, open: boolean): void {
   const body = cat.querySelector<HTMLElement>(":scope > .cat-body");
   if (!body || (!open && foldTopScrolledAway(body))) return syncMore(cat, open);
   const from = foldShownHeight(body);
@@ -486,8 +486,10 @@ function glideMore(cat: Element, open: boolean): void {
   syncMore(cat, open);
   const to = foldContentHeight(body);
   const motion = open ? "is-revealing" : "is-collapsing";
-  glideFoldRows(body, from, to, open, () => cat.classList.remove(motion));
+  // Set before the glide: with Reduce motion it ends at once, inside the call, and must take the
+  // class off again. Set after, it stayed, and "Fewer" left the extra tiles in the layout unseen.
   cat.classList.add(motion);
+  glideFoldRows(body, from, to, open, () => cat.classList.remove(motion));
 }
 
 let rowsObserver: ResizeObserver | null = null;
