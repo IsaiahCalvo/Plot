@@ -4,6 +4,8 @@ import path from "node:path";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
+import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
+import { nextTypicalNumber } from "../src/document/typicals.ts";
 import { aimTurns } from "../src/agent/device-aim.ts";
 import { openJob } from "../src/agent/session.ts";
 import { parseArgs } from "../src/agent/args.ts";
@@ -238,7 +240,8 @@ describe("the camera detail's cable label and a second library copy (item 7)", (
     await run("typical", "new", "T", "--from-library", "N1");
     expect(await fails("typical", "new", "T", "--from-library", "N1")).toMatch(/--again/);
     const again = await run("typical", "new", "T", "--from-library", "N1", "--again");
-    expect(again.changes.added).toEqual(["Typical N2"]);
+    // The copy takes a number past every library N code: library N2 is an Axis camera, so N2 sent `--typical N2` to the copy (owner OK 2026-12-02).
+    expect(again.changes.added).toEqual([`Typical N${nextTypicalNumber(builtinTypicalsLibrary().typicals, "N")}`]);
   }, 120_000);
 });
 
