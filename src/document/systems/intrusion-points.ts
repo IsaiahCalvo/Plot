@@ -31,7 +31,9 @@ export type IntrusionRole = "bp" | "be" | "kp" | "ms" | "ss" | "dpc" | "wh" | "d
  */
 export const ZONE_ROLES: ReadonlySet<IntrusionRole> = new Set(["ms", "dpc", "pb", "gb", "mp", "ks", "sp"]);
 /** Library codes whose role wins over the Block's tag prefix: a glass break on an MS Block is still a glass break. */
-const OWN_ROLE: Readonly<Record<string, IntrusionRole>> = { I34: "gb", I35: "gb", I36: "mp", I37: "mp", I38: "sp", I39: "ks", I40: "ks" };
+// A fire alarm input module (I41 Bosch B208, I42 DSC HSM2108; KAL-612 fixes 155) is a module on the bus, its points held by
+// the fire alarm panel's relays.
+const OWN_ROLE: Readonly<Record<string, IntrusionRole>> = { I34: "gb", I35: "gb", I36: "mp", I37: "mp", I38: "sp", I39: "ks", I40: "ks", I41: "be", I42: "be" };
 
 const BY_PREFIX: Readonly<Record<string, IntrusionRole>> = { BP: "bp", BE: "be", KP: "kp", MS: "ms", SS: "ss", DPC: "dpc", WH: "wh", DB: "db", WDS: "wds", GB: "gb", MP: "mp", KS: "ks", SP: "sp" };
 // A wired panic button (I10 LENS LD2 on a Verkada zone, I14 on a Verkada AX11 input, I32 on a DSC zone, I31 on a Bosch
@@ -48,7 +50,7 @@ const BY_CODE: Readonly<Record<string, IntrusionRole>> = {
  * its board and takes up to 15 HSM2108 expanders (8 zones each) and 16 keypads, all on its one Corbus, so no port or
  * chain limit; sirens ride its Bell output (700 mA). Its zones keep no fire alarm tie-in.
  */
-const DSC_CODES = new Set(["I18", "I19", "I20", "I21", "I22", "I23", "I24", "I32", "I33", "I35", "I37", "I40"]);
+const DSC_CODES = new Set(["I18", "I19", "I20", "I21", "I22", "I23", "I24", "I32", "I33", "I35", "I37", "I40", "I42"]);
 const DSC_WORDS = /\bDSC\b|\bHS2(?:016|032|064|128)\b|\bHSM2108\b|\bHS2LCD\b|PowerSeries/i;
 export const DSC_PANEL_ZONES = 8;
 export const DSC_EXPANDERS_PER_PANEL = 15;
@@ -68,7 +70,7 @@ export function isDscOutputModule(host: Pick<SystemHost, "stencil" | "typicals">
  * points on its board and takes up to 59 B208 modules (8 points each, address x 10 + 1 to 8) and 32 keypads on SDI2;
  * sirens ride its Output A (1 A at 12 VDC). No point is kept for a fire alarm tie-in.
  */
-const BOSCH_CODES = new Set(["I26", "I27", "I28", "I29", "I30", "I31", "I34", "I36", "I38", "I39"]);
+const BOSCH_CODES = new Set(["I26", "I27", "I28", "I29", "I30", "I31", "I34", "I36", "I38", "I39", "I41"]);
 const BOSCH_WORDS = /\bB(?:9512|8512|6512|5512|4512)G?(?:-E)?\b|\bB208\b|\bB942\b/i;
 
 /** A Bosch alarm Device: a Type I26 to I31, or a Model or Typical part naming a Bosch G or B Series panel or module. */
@@ -101,6 +103,20 @@ function typicalLibraryCode(host: Pick<SystemHost, "stencil" | "typicals">, devi
   const typical = typicalOfDevice(host, device);
   const lib = /^lib-alarm-(i\d+)$/.exec(typical?.library?.id ?? "");
   return lib ? lib[1]!.toUpperCase() : typicalCodeOf(host, device);
+}
+
+/** The fire alarm panel's relays the input module's first points hold: alarm, trouble, waterflow, supervisory (I41, I42). */
+export const FIRE_INPUT_POINTS = 4;
+
+/**
+ * A fire alarm input module (I41, I42; KAL-612 fixes 155): a module beside the fire alarm panel whose points hold that
+ * panel's relays, so no other point lands on it (blind test set 9 job 03, answer E401 p12 note 2: "Provide fire alarm
+ * input module").
+ */
+export function isFireInputModule(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
+  if (typicalOfDevice(host, device)?.kind !== "alarm") return false;
+  const code = typicalLibraryCode(host, device);
+  return code === "I41" || code === "I42";
 }
 
 /** The role a library alarm Typical gives its Device, by its library code (I36: a monitor point). */
@@ -244,6 +260,8 @@ export type IntrusionPoint = {
    * the panel's port. Null for a panel, a hub, or a point that landed nowhere.
    */
   readonly from: { readonly device: Device; readonly terminal: string; readonly panel: boolean } | null;
+  /** A fire alarm input module's first point number: its first four points hold the fire alarm panel's relays. */
+  readonly firePoints?: number;
 };
 
 const byTag = (a: Device, b: Device) => a.name.localeCompare(b.name, undefined, { numeric: true });
@@ -351,7 +369,10 @@ export function intrusionPlan(host: Pick<SystemHost, "stencil" | "typicals" | "d
     const n = counts.get(panel) ?? 0;
     counts.set(panel, n + 1);
     const head = byName.get(panel);
-    boards.push({ device, role: "be", panel, first: expanderFirst(host, head, n), used: 0 });
+    // A fire alarm input module's points are the fire alarm panel's: it takes an address, but no other point lands on it.
+    const fire = isFireInputModule(host, device);
+    const first = expanderFirst(host, head, n);
+    boards.push({ device, role: "be", panel, first, used: fire ? ZONES_ON.be : 0 });
     const typed = typedBoard(device, panels);
     const family = head ? isWiredHead(host, head) : null;
     if (head && family) {
@@ -359,7 +380,7 @@ export function intrusionPlan(host: Pick<SystemHost, "stencil" | "typicals" | "d
       // SDI2 (PWR A B COM); 59 at most on a B9512G.
       const room = n < expanderLimit(host, head, family);
       const bus = BUS[family];
-      out.push({ device, role: "be", zone: 0, board: panel, input: room ? bus : "", auto: !typed, panel, from: room ? { device: head, terminal: bus, panel: true } : null });
+      out.push({ device, role: "be", zone: 0, board: panel, input: room ? bus : "", auto: !typed, panel, from: room ? { device: head, terminal: bus, panel: true } : null, ...(fire && room ? { firePoints: first } : {}) });
       continue;
     }
     const port = n < EXPANDERS_PER_PANEL ? EXPANDER_PORTS[Math.floor(n / EXPANDERS_PER_CHAIN)]! : 0;

@@ -2,6 +2,7 @@ import { VERKADA_ALARM_TYPICALS } from "./typical-gen/presets/verkada-alarm.ts";
 import { DSC_ALARM_TYPICALS } from "./typical-gen/presets/dsc-alarm.ts";
 import { BOSCH_ALARM_TYPICALS } from "./typical-gen/presets/bosch-alarm.ts";
 import { F141_BOSCH_TYPICALS, F141_DSC_TYPICALS } from "./typical-gen/presets/alarm-f141.ts";
+import { F155_BOSCH_TYPICALS, F155_DSC_TYPICALS } from "./typical-gen/presets/alarm-f155.ts";
 import { systemTypical } from "./typicals-builtin-systems.ts";
 import type { Typical } from "./typicals.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
@@ -54,6 +55,9 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   I38: "Single-Point Module at an Existing Device, on the POPIT Bus (Bosch D9127U, B299)",
   I39: "Arming Key Switch on a Bosch Point (Securitron KP1)",
   I40: "Arming Key Switch on a DSC Zone (Securitron KP1)",
+  // The fire alarm panel's relays on one input module beside it (KAL-612 fixes 155; presets/alarm-f155.ts).
+  I41: "Fire Alarm Input Module on SDI2, at the Fire Alarm Panel (Bosch B208)",
+  I42: "Fire Alarm Input Module on Corbus, at the Fire Alarm Panel (DSC HSM2108)",
 };
 
 /**
@@ -68,8 +72,8 @@ const PER_DEVICE: Readonly<Record<string, Readonly<Record<string, number>>>> = {
 
 const DSC_MAKERS = ["DSC", "Bosch", "GRI", "Potter", "Securitron", "Eastern DataComm"];
 const BOSCH_MAKERS = ["Bosch", "GRI", "Potter", "Securitron", "Eastern DataComm"];
-const DSC_SET: readonly TypicalSpec[] = [...DSC_ALARM_TYPICALS, ...F141_DSC_TYPICALS];
-const BOSCH_SET: readonly TypicalSpec[] = [...BOSCH_ALARM_TYPICALS, ...F141_BOSCH_TYPICALS];
+const DSC_SET: readonly TypicalSpec[] = [...DSC_ALARM_TYPICALS, ...F141_DSC_TYPICALS, ...F155_DSC_TYPICALS];
+const BOSCH_SET: readonly TypicalSpec[] = [...BOSCH_ALARM_TYPICALS, ...F141_BOSCH_TYPICALS, ...F155_BOSCH_TYPICALS];
 
 export const BUILTIN_INTRUSION: readonly Typical[] = [...VERKADA_ALARM_TYPICALS, ...DSC_SET, ...BOSCH_SET].map((spec) => {
   const dsc = DSC_SET.includes(spec);

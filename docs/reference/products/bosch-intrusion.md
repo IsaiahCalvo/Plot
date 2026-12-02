@@ -106,6 +106,16 @@ D1640 size: **not published**; Plot draws 2.5 x 3.5 x 2.5 in. D126 size: Plot dr
   power supply and output module instructions v1.1). Plot sums each keypad, module and detector's draw (B942 300 mA,
   B208 35 mA, motion 25 mA, glass break 23 mA) and buys enough supplies, each with its transformer and battery.
 
+## Added for fixes 155 (Types I41 and I42)
+
+- Fire alarm input module (I41 Bosch, I42 DSC). Blind test set 9 job 03's engineer lands the fire alarm panel's alarm,
+  trouble, waterflow and supervisory relays on one input module (answer E401 p12 note 2: "Provide fire alarm input module
+  F8ZCPIM. Reconnect fire alarm control panel to new security control panel"). Plot's pick for that module is the
+  maker's own 8-input module mounted beside the fire alarm panel: a B208 on SDI2 (B208 manual: 8 supervised points,
+  addresses 01 to 59, points address x 10 + 1 to 8, SDI2 up to 1,000 ft of 18 or 22 AWG), or an HSM2108 on Corbus
+  (HSM2108 manual). The four relays take its first four points, each with the end-of-line resistor at the relay; Plot
+  lands no other point on it. One D3 bus run goes back to the panel.
+
 ## What Plot does not have
 
 - No Bosch siren Typical: a siren keeps its Typical and lands on Output A (1 A at 12 VDC, QIG step 6).

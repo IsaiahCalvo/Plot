@@ -20,14 +20,15 @@ type Maker = "verkada" | "dsc" | "bosch";
 const MAKERS = ["verkada", "dsc", "bosch"] as const;
 // Glass breaks, monitor points and key switches move between DSC and Bosch too (KAL-612 fixes 141); Verkada has no wired
 // Typical for them, so on a verkada pick they stay. No built-in Block carries them.
-const ROLES = ["bp", "be", "kp", "ms", "ss", "dpc", "pb", "gb", "mp", "ks"] as const;
+// The fire alarm input module ("fai", KAL-612 fixes 155) moves too; no built-in Block carries it.
+const ROLES = ["bp", "be", "kp", "ms", "ss", "dpc", "pb", "gb", "mp", "ks", "fai"] as const;
 const CODES: Readonly<Record<Maker, readonly (string | null)[]>> = {
-  verkada: ["I1", "I2", "I3", "I4", "I5", "I6", "I10", null, null, null],
-  dsc: ["I18", "I19", "I20", "I21", "I22", "I23", "I32", "I35", "I37", "I40"],
-  bosch: ["I26", "I27", "I28", "I29", null, "I30", "I31", "I34", "I36", "I39"],
+  verkada: ["I1", "I2", "I3", "I4", "I5", "I6", "I10", null, null, null, null],
+  dsc: ["I18", "I19", "I20", "I21", "I22", "I23", "I32", "I35", "I37", "I40", "I42"],
+  bosch: ["I26", "I27", "I28", "I29", null, "I30", "I31", "I34", "I36", "I39", "I41"],
 };
 /** The Block each role's default sits on; the wired panic's is DB, whose Verkada default is the wireless I8. */
-const BLOCK_OF: Readonly<Record<(typeof ROLES)[number], string>> = { bp: "block-bp", be: "block-be", kp: "block-kp", ms: "block-ms", ss: "block-ss", dpc: "block-dpc", pb: "block-db", gb: "block-gb", mp: "block-mp", ks: "block-ks" };
+const BLOCK_OF: Readonly<Record<(typeof ROLES)[number], string>> = { bp: "block-bp", be: "block-be", kp: "block-kp", ms: "block-ms", ss: "block-ss", dpc: "block-dpc", pb: "block-db", gb: "block-gb", mp: "block-mp", ks: "block-ks", fai: "" };
 const blockDefault = (maker: Maker, index: number): string | null => (ROLES[index] === "pb" && maker === "verkada" ? "I8" : CODES[maker][index] ?? null);
 const libId = (code: string): string => `lib-alarm-${code.toLowerCase()}`;
 /** The library code a job Typical came from, when it is one of the two makers' wired alarm Typicals. */
