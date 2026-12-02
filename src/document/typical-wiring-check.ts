@@ -29,7 +29,7 @@ const COUNT = ["No", "One", "Two", "Three", "Four", "Five"];
 
 export function wiringWarnings(spec: TypicalSpec, onlyPart?: string): WiringWarning[] {
   const out: WiringWarning[] = [];
-  const seen = new Map<string, string[]>();
+  const seen = new Map<string, { cable: string; who: string }[]>();
   for (const cable of spec.cables) {
     if (cable.plugTo) continue;
     cable.conductors.forEach((conductor, index) => {
@@ -46,17 +46,21 @@ export function wiringWarnings(spec: TypicalSpec, onlyPart?: string): WiringWarn
           continue;
         }
         const key = `${ref.part}\u0000${ref.terminal}`;
-        seen.set(key, [...(seen.get(key) ?? []), who]);
+        seen.set(key, [...(seen.get(key) ?? []), { cable: cable.id, who }]);
       }
     });
   }
   for (const [key, wires] of seen) {
     if (wires.length < 2) continue;
     const [part, terminal] = key.split("\u0000") as [string, string];
+    const term = spec.parts.find((p) => p.id === part)?.terminals.find((t) => t.name === terminal);
     // A pigtail lead is spliced, not screwed down: a volume control's black COM lead takes the line in and the
     // speaker out under one wire nut, as Bogen wires its attenuators (Kent Place gap 6: library V9 failed its check).
-    if (spec.parts.find((p) => p.id === part)?.terminals.find((t) => t.name === terminal)?.lead) continue;
-    out.push({ kind: "twice", text: `${COUNT[wires.length] ?? wires.length} wires on one terminal: ${refWords(spec, { part, terminal })} has ${wires.slice(0, -1).join(", ")} and ${wires[wires.length - 1]}.`, part, terminal });
+    if (term?.lead) continue;
+    // A shared DC supply screw (e.g. an HSM2204's single AUX+ feeding two siren cables, DSC Fig. 2-7) legitimately
+    // lands one conductor per separate cable; two conductors from the same cable on one screw is still a fault.
+    if ((term?.role === "source+" || term?.role === "source-") && new Set(wires.map((w) => w.cable)).size === wires.length) continue;
+    out.push({ kind: "twice", text: `${COUNT[wires.length] ?? wires.length} wires on one terminal: ${refWords(spec, { part, terminal })} has ${wires.slice(0, -1).map((w) => w.who).join(", ")} and ${wires[wires.length - 1]!.who}.`, part, terminal });
   }
   if (!onlyPart) return out;
   // For one part: its own doubled terminals, and the cables that land on it (or that land nowhere yet).

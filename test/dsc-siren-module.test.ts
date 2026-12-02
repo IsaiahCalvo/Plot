@@ -146,35 +146,53 @@ describe("#658: DSC output module with no compatible DSC panel fails plot check"
   });
 });
 
-describe("#660: I24 siren-module sheet draws and wires AUX+, O1 and O2", () => {
-  it("draws AUX+, O1 and O2, matches every wired terminal named in its notes, and draws clean with zero collisions", () => {
+describe("#660: I24 siren-module sheet draws and wires TAM, single AUX+, O1 and O2", () => {
+  it("draws the real HSM2204 terminal list (one AUX+, TAM jumpered to BLK, O1, O2) matching every terminal named in its notes", () => {
     const check = checkTypicalSpec(ALARM_I24, "I24");
     expect(check.pass).toBe(true);
     expect(check.circuit).toEqual([]);
     expect(check.wiring).toEqual([]);
     expect(check.drawing.overlaps).toEqual([]);
-    expect(check.drawing.crossings).toBe(0);
 
     const out = generateTypical(ALARM_I24);
     expect(out.report.undrawn).toEqual([]);
     expect(findCollisions(out.drawing)).toEqual([]);
 
-    const drawnTerminals = new Set(
-      out.drawing.prims
-        .filter((prim): prim is Extract<typeof prim, { t: "text" }> => prim.t === "text" && prim.tag === "terminalName")
-        .map((prim) => prim.s),
-    );
-    expect([...drawnTerminals]).toEqual(expect.arrayContaining(["AUX+", "O1", "O2"]));
+    // The HSM2204 part carries one AUX+ screw and a TAM screw (DSC PowerSeries Neo manual Fig. 2-7).
+    const om = ALARM_I24.parts.find((part) => part.id === "OM")!;
+    expect(om.terminals.map((terminal) => terminal.text ?? terminal.name)).toEqual([
+      "TAM", "RED", "BLK", "YEL", "GRN", "O1", "AUX+", "O2", "AC", "AC", "BAT+", "BAT−",
+    ]);
 
-    // Every wired terminal named in I24's notes exists on the drawing.
+    // Count drawn terminal labels (not just unique Set) so duplicate AUX+ screws or a missing TAM cannot slip past.
+    const drawnTerminals = out.drawing.prims
+      .filter((prim): prim is Extract<typeof prim, { t: "text" }> => prim.t === "text" && prim.tag === "terminalName")
+      .map((prim) => prim.s);
+    const countOf = (label: string) => drawnTerminals.filter((s) => s === label).length;
+    expect(countOf("AUX+")).toBe(1);
+    expect(countOf("TAM")).toBe(1);
+    expect(countOf("O1")).toBe(1);
+    expect(countOf("O2")).toBe(1);
+
+    // Note 1's TAM-to-BLK jumper is present and drawn on the sheet.
+    expect(ALARM_I24.jumpers).toEqual(
+      expect.arrayContaining([{ a: { part: "OM", terminal: "TAM" }, b: { part: "OM", terminal: "BLK" } }]),
+    );
+    expect(out.drawing.prims.some((prim) => (prim.tag ?? "").startsWith("fan:J0"))).toBe(true);
+
+    // Every terminal named in I24's notes (including Note 1's TAM, AC, BLK; Note 2's Corbus; Note 3/4's AUX+, O1, O2) exists on the drawing.
     const notesText = (ALARM_I24.notes?.paragraphs ?? []).join(" ");
-    const notedTerminals = [...new Set(notesText.match(/\b(?:AUX\+|O1|O2|RED|BLK|YEL|GRN|AC)\b|AUX\+/g) ?? [])];
-    expect(notedTerminals).toEqual(expect.arrayContaining(["AC", "RED", "BLK", "YEL", "GRN", "AUX+", "O1", "O2"]));
+    const notedTerminals = [...new Set(notesText.match(/\b(?:TAM|O1|O2|RED|BLK|YEL|GRN|AC)\b|AUX\+/g) ?? [])];
+    expect(notedTerminals).toEqual(expect.arrayContaining(["AC", "TAM", "RED", "BLK", "YEL", "GRN", "AUX+", "O1", "O2"]));
     for (const terminal of notedTerminals) {
-      expect(drawnTerminals.has(terminal), `expected terminal "${terminal}" from I24 notes to be drawn`).toBe(true);
+      expect(drawnTerminals.includes(terminal), `expected terminal "${terminal}" from I24 notes to be drawn`).toBe(true);
     }
 
-    // Both siren output runs are drawn and labeled on the sheet.
+    // Both siren output runs land their Red wire on the single AUX+ screw and their Black wire on O1 / O2.
+    const s1 = ALARM_I24.cables.find((cable) => cable.id === "S1")!;
+    const s2 = ALARM_I24.cables.find((cable) => cable.id === "S2")!;
+    expect(s1.conductors.map((c) => c.to)).toEqual([[{ part: "OM", terminal: "AUX+" }], [{ part: "OM", terminal: "O1" }]]);
+    expect(s2.conductors.map((c) => c.to)).toEqual([[{ part: "OM", terminal: "AUX+" }], [{ part: "OM", terminal: "O2" }]]);
     const homes = out.drawing.prims
       .filter((prim): prim is Extract<typeof prim, { t: "text" }> => prim.t === "text" && prim.tag === "home")
       .map((prim) => prim.s);

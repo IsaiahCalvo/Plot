@@ -1,5 +1,5 @@
 import type { CableSpec, TypicalSpec } from "../types.ts";
-import { ROOM, landed } from "./lens-kit.ts";
+import { ROOM, jump, landed } from "./lens-kit.ts";
 import { RECEPTACLE } from "./verkada-alarm-parts.ts";
 import { HUSD15BL } from "./alarm-field-parts.ts";
 import { DSC_BATTERY, DSC_CONTACT, DSC_EOL_OHMS, HS2128, HS2LCD, HSM2108, HSM2204, PDL1_W18G, PTD1640U, SD15W, hs2128With, hsm2108With } from "./dsc-alarm-parts.ts";
@@ -151,8 +151,9 @@ export const ALARM_I24: TypicalSpec = landed({
     { cable: "XF", from: { part: "XF", lands: ["1", "2"] }, drops: [{ part: "OM", lands: ["AC1", "AC2"] }] },
     { cable: "BAT", from: { part: "OM", lands: ["BAT+", "BAT-"] }, drops: [{ part: "BATT", lands: ["+", "-"] }] },
     { cable: "S1", from: { part: "OM", lands: ["AUX+", "O1"] }, drops: [] },
-    { cable: "S2", from: { part: "OM", lands: ["AUX+ 2", "O2"] }, drops: [] },
+    { cable: "S2", from: { part: "OM", lands: ["AUX+", "O2"] }, drops: [] },
   ],
+  jumpers: [jump("OM", "TAM", "OM", "BLK")],
   operation: { heading: "Output Module", paragraphs: ["The HSM2204 gives the panel four more outputs and 1 A more power for sirens. It runs on Corbus, and its own transformer and battery power the sirens on it."] },
   notes: { heading: "Notes:", paragraphs: [
     "1. Mount the HSM2204 in its own cabinet. Plug the 16.5 VAC, 40 VA transformer into an unswitched receptacle, and run it to AC on 18/2 (E2). Jumper TAM to BLK when you use no tamper switch.",
