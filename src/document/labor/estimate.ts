@@ -36,7 +36,7 @@ import { lensDevices } from "../systems/lens-roles.ts";
 import { clockDevices, isWireless } from "../systems/clock-roles.ts";
 import { ATS_INTEGRATOR_ID, integratorOnlyIds } from "../systems/lens-sign-typicals.ts";
 import { typicalOfDevice } from "../systems/host.ts";
-import { intrusionRole, isWirelessRole, type IntrusionRole } from "../systems/intrusion-points.ts";
+import { intrusionRole, isDscAlarm, isWirelessRole, type IntrusionRole } from "../systems/intrusion-points.ts";
 import { tradeSizeInches } from "../conduit-size.ts";
 import { PAGING_BACKUP_IDS } from "../wall-fields/catalog.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
@@ -99,10 +99,45 @@ const TROVE_DOORS: Readonly<Record<string, number>> = { "ac.board.mercury0": 2, 
  */
 function familyTask(rateId: string, family: string): string | null {
   const doors = TROVE_DOORS[rateId];
-  if (doors !== undefined) return `Controller, ${family}, up to ${doors} doors`;
+  // An iSTAR kit is sold by its readers (USTAR008-SE "8 Readers", USTAR016-SE "16 Readers"; catalog.ts ISTAR_SE_*), and
+  // its ACM's eight ports are what boardDoors counts, so the row names readers (blind test set 7 job 02, round 4 rank 7).
+  if (doors !== undefined) return `Controller, ${family}, up to ${doors} ${family === ISTAR_FAMILY ? "readers" : "doors"}`;
   if (rateId.startsWith("ac.setup.mercury.")) return `System set-up, ${family}`;
   return null;
 }
+/** A keypad on a reader row, as the job counts it. */
+export const KEYPAD_KIND = "keypad";
+
+/**
+ * A line's words from the kinds of its units: the reader rows read "Keypad" when every unit is a keypad and "Reader or
+ * keypad" when some are; the alarm bus row names the buses its runs ride ("Corbus", "Bell output", "RS-485").
+ */
+function kindTask(rate: LaborRate, kinds: ReadonlyMap<string, number>, qty: number): string {
+  if (/^ac\.reader\./.test(rate.id)) {
+    const keypads = kinds.get(KEYPAD_KIND) ?? 0;
+    if (keypads === 0) return rate.task;
+    return rate.task.replace(/^Reader,/, keypads >= qty ? "Keypad," : "Reader or keypad,");
+  }
+  if (rate.id === "ac.alarm.expander" && kinds.has(OUTPUT_MODULE_KIND)) {
+    return (kinds.get(OUTPUT_MODULE_KIND) ?? 0) >= qty ? "Alarm output module, install" : "Alarm expander, output module or wireless hub, install";
+  }
+  if (rate.id === "ac.alarm.bus") {
+    const buses = [...kinds.keys()].sort((a, b) => Number(a === BELL_OUTPUT) - Number(b === BELL_OUTPUT) || a.localeCompare(b));
+    const bus = buses.every((name) => name !== BELL_OUTPUT);
+    return `Alarm ${bus ? "bus run" : "run"} (${buses.join(" or ")}) to an expander, keypad or siren`;
+  }
+  return rate.task;
+}
+
+/** A DSC HSM2204 output module on the expander row. */
+const OUTPUT_MODULE_KIND = "output module";
+
+/** A DSC siren's run: the panel's Bell output, no bus (HS2128 install guide p3). */
+const BELL_OUTPUT = "Bell output";
+
+/** The panel family iSTAR boards' rows name. */
+const ISTAR_FAMILY = "Software House iSTAR";
+
 /** A crew is two: EDC's Verkada calculator bills "Gridless Install Labor (2 Man 1 Day)" (Carteret, Parts Calculator J62). */
 export const CREW_SIZE = 2;
 
@@ -115,6 +150,8 @@ class Tally {
   private readonly amounts = new Map<string, number>();
   /** Units of a line that buy their part with no battery (`addBare`), so the line's words leave the battery out. */
   private readonly bare = new Map<string, number>();
+  /** Units of a line by kind (`addKind`), so the line's words name what they are. */
+  private readonly kinds = new Map<string, Map<string, number>>();
   readonly notes: string[] = [];
   /** The calculators the job's items called on, on or off. */
   readonly used = new Set<LaborCalculatorId>();
@@ -172,10 +209,28 @@ class Tally {
     if (this.qty.has(key)) this.bare.set(key, (this.bare.get(key) ?? 0) + qty);
   }
 
+  /**
+   * Count units of a rate as one kind of thing the rate's words don't name alone: a keypad on the reader rows (EDC's
+   * calculator counts a keypad as a reader, C5 "Reader type: reader or keypad"), or the bus an alarm run rides
+   * ("Corbus", "Bell output"). The line's words then name it (blind test set 7 job 02, round 4 rank 7: a DSC keypad
+   * on "Reader, new" and DSC's Corbus called RS-485).
+   */
+  addKind(id: string, qty: number, tag: string, kind: string): void {
+    if (qty <= 0) return;
+    this.add(id, qty, tag);
+    const key = `${this.scope ?? calculatorOfRate(id)}|${id}`;
+    if (!this.qty.has(key)) return;
+    const kinds = this.kinds.get(key) ?? new Map<string, number>();
+    kinds.set(kind, (kinds.get(kind) ?? 0) + qty);
+    this.kinds.set(key, kinds);
+  }
+
   /** A line's words: the battery left out when none of its units buys one, and named as "where bought" when some do. */
   private taskOf(rate: LaborRate, key: string, qty: number): string {
     const family = this.family ? familyTask(rate.id, this.family) : null;
     if (family) return family;
+    const kinds = this.kinds.get(key);
+    if (kinds) return kindTask(rate, kinds, qty);
     const bare = this.bare.get(key) ?? 0;
     if (bare === 0 || !/ power supply and battery,/.test(rate.task)) return rate.task;
     return bare >= qty ? rate.task.replace(/^Wireless lock gateway power supply and battery,/, "Wireless lock hub power supply, no battery,") : rate.task.replace(/ power supply and battery,/, " power supply, and its battery where one is bought,");
@@ -869,10 +924,11 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   const mercury = newBoards.some(({ item }) => isHead(item.partNumber));
   const brand = verkada ? "verkada" : mercury ? "mercury" : null;
   // The Mercury rows' words name the boards the job buys: Lenel, AMAG, or Mercury itself (kept as it reads on a Mercury job).
-  const families = new Set(newBoards.filter(({ item }) => isHead(item.partNumber) || isSub(item.partNumber)).map(({ item }) => (AMAG_BOARD.test(item.partNumber) ? "AMAG" : LENEL_BOARD.test(item.partNumber) ? "Lenel" : "Mercury")));
+  const families = new Set(newBoards.filter(({ item }) => isHead(item.partNumber) || isSub(item.partNumber)).map(({ item }) => (AMAG_BOARD.test(item.partNumber) ? "AMAG" : LENEL_BOARD.test(item.partNumber) ? "Lenel" : ISTAR_BOARD(item.partNumber) ? ISTAR_FAMILY : "Mercury")));
   if (brand === "mercury" && families.size > 0 && !(families.size === 1 && families.has("Mercury"))) t.family = [...families].sort().join(" or ");
   elevatorControllers(ctx, panels);
   if (newBoards.some(({ item }) => LENEL_BOARD.test(item.partNumber))) t.notes.push("Lenel LNL boards are Mercury boards under Lenel part numbers, so they take the Mercury rows.");
+  if (newBoards.some(({ item }) => ISTAR_BOARD(item.partNumber))) t.notes.push("No calculator prices iSTAR, so each kit takes the Mercury row its readers fill, and its set-up the Mercury set-up.");
   if (newBoards.some(({ item }) => AMAG_BOARD.test(item.partNumber))) t.notes.push("No calculator prices AMAG, so its boards take the Mercury rows by the doors each enclosure runs, and its set-up the Mercury set-up.");
   if (!brand) {
     t.notes.push("System set-up and project management have no rate: Plot finds no Verkada or Mercury controller to price them by.");
@@ -1102,13 +1158,17 @@ function intrusionLabor(ctx: Ctx): void {
       continue;
     }
     if (role === "bp") t.add("ac.alarm.panel", 1, tag);
+    // An HSM2204 output module mounts and wires as an expander does, in its own cabinet on Corbus (fixes 126).
+    if (role === "om") t.addKind("ac.alarm.expander", 1, tag, OUTPUT_MODULE_KIND);
     if (role === "be" || role === "wh") t.add("ac.alarm.expander", 1, tag);
     if (role === "kp") {
-      t.add(statusOf(device) === "replace" ? "ac.reader.upgrade" : "ac.reader.new", 1, tag);
+      t.addKind(statusOf(device) === "replace" ? "ac.reader.upgrade" : "ac.reader.new", 1, tag, KEYPAD_KIND);
       t.add("ac.type.reader", 1, tag);
     }
     t.add("ac.board.run", data, tag);
-    if (role !== "bp") t.add("ac.alarm.bus", bus, tag);
+    // DSC's keypads and expanders ride Corbus and its sirens the Bell output (HS2128 install guide pp2-3); Verkada's
+    // keypads, expanders and strobes ride RS-485 (BP52 install guide pp15-16).
+    if (role !== "bp") t.addKind("ac.alarm.bus", bus, tag, isDscAlarm(doc as never, device) ? (role === "ss" ? BELL_OUTPUT : "Corbus") : "RS-485");
   }
   if (setUp > 0) t.add("ac.alarm.setup", setUp);
   if (unmeasured.length) t.notes.push(`No cable length yet, so alarm wiring distance adds no hours: ${unmeasured.join(", ")}.`);

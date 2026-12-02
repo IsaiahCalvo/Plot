@@ -29,6 +29,16 @@ export const FACING_FT = 10;
 export const CORRIDOR_STUB_FT = 30;
 
 /**
+ * How far, wall to wall, a stretch shorter than CORRIDOR_STUB_FT may stand from another named corridor and still be its
+ * side stub, in feet (KAL-612 set 7 fixes 125). The real designs leave such side stretches to the cameras of the corridor
+ * beside them: job 03's 19 ft HALLWAY on T105B (B06) stands 21 ft from CORR. and 28 ft from its crossing camera, job 04's
+ * 29 ft stretch on T106A (B01) 4 ft from its corridor, and job 01's 25 and 15 ft stretches by the level 10 kitchen (p.7)
+ * 26 and 27 ft from theirs; none carries a camera. The short stretches that do carry one stand 47 ft (job 04 T107A, a CM9)
+ * and 72 ft (job 03 T101, a CM1) from any other named corridor: corridors of their own.
+ */
+export const STUB_NEAR_FT = 30;
+
+/**
  * How far past half a measured corridor's width a camera may stand and still hang in it, in feet: a camera on the
  * corridor's wall, as job 04's C-1-52 hangs 4.8 ft off the line of the 7.1 ft wide Hallway C181 (B01).
  */
@@ -44,10 +54,15 @@ export type CorridorCount = {
   /** Heads that look down it, all told. */
   readonly heads: number;
   /** The cameras counted, each once, with the heads each gives. */
-  readonly cameras: readonly { readonly device: Device; readonly heads: number }[];
+  readonly cameras: readonly CountedCamera[];
   /** A stub of another corridor: no count of its own. */
   readonly stub?: boolean;
+  /** Its own stretch, a point each foot or so: where a dual head would hang (corridor-dual-heads.ts). */
+  readonly line?: readonly ConePoint[];
 };
+
+/** A camera a corridor counted: `hung` when it hangs in this corridor (the one it stands nearest), `single` for one head. */
+export type CountedCamera = { readonly device: Device; readonly heads: number; readonly at?: ConePoint; readonly hung?: boolean; readonly single?: boolean };
 
 const dist = (a: ConePoint, b: ConePoint) => Math.hypot(a.xIn - b.xIn, a.yIn - b.yIn);
 const nearest = (p: ConePoint, points: readonly ConePoint[]) => points.reduce((best, q) => Math.min(best, dist(p, q)), Infinity);
@@ -85,7 +100,8 @@ export function corridorCounts(corridors: readonly MeasuredCorridor[], placed: r
     const width = one.run.widthFt;
     const size = { sqFt: Math.round(part.lengthFt * width), longFt: part.lengthFt };
     // A short stretch that opens off another named corridor is that corridor's stub.
-    const opensOff = own.some((other, j) => other && j !== i && part.points.some((p) => nearest(p, other.points) <= ((width + corridors[j]!.run.widthFt) / 2 + 2) * perFt));
+    // One that stands within STUB_NEAR_FT of another named corridor is that corridor's side stub (fixes 125).
+    const opensOff = own.some((other, j) => other && j !== i && part.points.some((p) => nearest(p, other.points) <= ((width + corridors[j]!.run.widthFt) / 2 + STUB_NEAR_FT) * perFt));
     if (part.lengthFt < CORRIDOR_STUB_FT && opensOff) return { at: one.at, size, heads: 0, cameras: [], stub: true };
     const reach = reachOf(i);
     const ends = [paths[i]![0], paths[i]![paths[i]!.length - 1]].filter((p): p is ConePoint => !!p);
@@ -102,9 +118,10 @@ export function corridorCounts(corridors: readonly MeasuredCorridor[], placed: r
       // the corridor it hangs in, as the dual head offered under `or` stands for two domes.
       const least = along && home.get(cam.device.id) === i ? Math.min(2, Math.max(1, rings.length)) : 0;
       const heads = Math.max(facing, least);
-      return heads > 0 ? [{ device: cam.device, heads }] : [];
+      const hung = along && home.get(cam.device.id) === i;
+      return heads > 0 ? [{ device: cam.device, heads, at: cam.p, ...(hung ? { hung } : {}), ...(rings.length <= 1 ? { single: true } : {}) }] : [];
     });
-    return { at: one.at, size, heads: cameras.reduce((sum, cam) => sum + cam.heads, 0), cameras };
+    return { at: one.at, size, heads: cameras.reduce((sum, cam) => sum + cam.heads, 0), cameras, line: part.points };
   });
 }
 
@@ -125,4 +142,4 @@ function acrossPoints(points: readonly ConePoint[], widthIn: number): ConePoint[
 }
 
 /** A counted camera as a row names it: its tag, and its heads when it gives more than one. */
-export const countedTag = (cam: { readonly device: Device; readonly heads: number }): string => (cam.heads > 1 ? `${cam.device.name} (${cam.heads} heads)` : cam.device.name);
+export const countedTag = (cam: Pick<CountedCamera, "device" | "heads">): string => (cam.heads > 1 ? `${cam.device.name} (${cam.heads} heads)` : cam.device.name);

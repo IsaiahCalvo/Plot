@@ -148,3 +148,32 @@ export const SD15W: PartSpec = {
 
 /** The door contact on a DSC zone: GRI's 4460A, as Type I6. */
 export const DSC_CONTACT: PartSpec = GRI_4460A;
+
+/**
+ * HSM2204 power supply and four high-current output module on Corbus, in its own PC5003C cabinet (KAL-612 fixes 126;
+ * blind test set 7 job 02 round 4, rank 10: Plot's note asked for one and Plot had no part). DSC's "Installation
+ * Instructions, Power Supply/Four High-Current Output Modules" v1.1 (HSM2300 and HSM2204): 16.5 VAC 40 VA transformer
+ * (PTD1640U), 40 mA board draw, AUX+ 10.8 to 12.5 VDC "not to exceed 1000 mA", a 12 VDC 4, 7 or 14 Ah battery, the
+ * PC5003C among its cabinets; each output switches its load's negative to O1 to O4, the positive on AUX; O1 is
+ * "supervised in the same manner as the Bell Output" and takes a 1000 Ω EOLR-1 with a siren or no load. DSC's product
+ * page: "rated at 500mA @ 12vDC per PGM", "up to 1 Amp @ 12 VDC" in all.
+ */
+export const HSM2204_AUX_MA = 1000;
+export const HSM2204_OUTPUT_MA = 500;
+export const HSM2204_OUTPUTS = 4;
+export const HSM2204: PartSpec = {
+  id: "OM", kind: "powerSupply", label: "Output Module", nameLines: ["Output Module, 4 High-Current Outputs", "(DSC HSM2204)"],
+  keyText: "DSC, PowerSeries Neo Power Supply and 4 High-Current Output Module in PC5003C Cabinet, HSM2204", productId: "DSC HSM2204", drawMa: 40,
+  mountRole: "box",
+  size: { w: 11.73, h: 9.76, d: 2.99 }, mount: { heightIn: 60, ref: "floor" }, slot: "backboard", face: "both", dimension: true,
+  terminals: [
+    ...corbus("Corbus", false, true),
+    { name: "AC1", text: "AC", strip: "16.5 VAC", role: "power+", blockStart: true },
+    { name: "AC2", text: "AC", role: "power-" },
+    { name: "BAT+", text: "BAT+", lead: "Red", role: "power+", blockStart: true },
+    { name: "BAT-", text: "BAT−", lead: "Black", role: "power-" },
+    { name: "AUX+", text: "AUX+", role: "source+", blockStart: true },
+    { name: "O1", text: "O1", role: "source-" },
+    { name: "O2", text: "O2", role: "source-" },
+  ],
+};

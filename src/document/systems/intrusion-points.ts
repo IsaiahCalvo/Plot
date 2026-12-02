@@ -1,6 +1,7 @@
 import { deviceField, findBlock, type Device } from "../device.ts";
 import { finding, seriesPrefix, typicalCodeOf, typicalOfDevice, type SystemFinding, type SystemHost } from "./host.ts";
 import { deviceHome, type HomeHost } from "../closet-homes.ts";
+import { HSM2204_AUX_MA, HSM2204_OUTPUT_MA, HSM2204_OUTPUTS } from "../typical-gen/presets/dsc-alarm-parts.ts";
 
 /**
  * What each Device is in a Verkada wired intrusion alarm (Davion, 2026-11-02),
@@ -17,21 +18,30 @@ import { deviceHome, type HomeHost } from "../closet-homes.ts";
  * panel's boards on the floor, then any of them. A typed Panel ("BE-1-02")
  * picks the board.
  */
-export type IntrusionRole = "bp" | "be" | "kp" | "ms" | "ss" | "dpc" | "wh" | "db" | "wds" | "wms";
+export type IntrusionRole = "bp" | "be" | "kp" | "ms" | "ss" | "dpc" | "wh" | "db" | "wds" | "wms" | "om";
 
 const BY_PREFIX: Readonly<Record<string, IntrusionRole>> = { BP: "bp", BE: "be", KP: "kp", MS: "ms", SS: "ss", DPC: "dpc", WH: "wh", DB: "db", WDS: "wds" };
-const BY_CODE: Readonly<Record<string, IntrusionRole>> = { I1: "bp", I2: "be", I3: "kp", I4: "ms", I5: "ss", I6: "dpc", I7: "wh", I8: "db", I11: "wds", I12: "bp", I13: "kp", I15: "wms", I18: "bp", I19: "be", I20: "kp", I21: "ms", I22: "ss", I23: "dpc" };
+const BY_CODE: Readonly<Record<string, IntrusionRole>> = { I1: "bp", I2: "be", I3: "kp", I4: "ms", I5: "ss", I6: "dpc", I7: "wh", I8: "db", I11: "wds", I12: "bp", I13: "kp", I15: "wms", I18: "bp", I19: "be", I20: "kp", I21: "ms", I22: "ss", I23: "dpc", I24: "om" };
 
 /**
  * DSC PowerSeries Neo (Types I18 to I23, KAL-612 fixes 120; docs/reference/products/dsc.md): the HS2128 has 8 zones on
  * its board and takes up to 15 HSM2108 expanders (8 zones each) and 16 keypads, all on its one Corbus, so no port or
  * chain limit; sirens ride its Bell output (700 mA). Its zones keep no fire alarm tie-in.
  */
-const DSC_CODES = new Set(["I18", "I19", "I20", "I21", "I22", "I23"]);
+const DSC_CODES = new Set(["I18", "I19", "I20", "I21", "I22", "I23", "I24"]);
 const DSC_WORDS = /\bDSC\b|\bHS2(?:016|032|064|128)\b|\bHSM2108\b|\bHS2LCD\b|PowerSeries/i;
 export const DSC_PANEL_ZONES = 8;
 export const DSC_EXPANDERS_PER_PANEL = 15;
 export const DSC_BELL_MA = 700;
+
+/**
+ * A DSC HSM2204 output module (Type I24, or a Typical buying an HSM2204): it rides Corbus and runs sirens past the
+ * Bell output's 700 mA. Read before the Block's tag, so it may sit on the BE Block beside the zone expanders.
+ */
+export function isDscOutputModule(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
+  if (typicalOfDevice(host, device)?.kind !== "alarm") return false;
+  return typicalLibraryCode(host, device) === "I24" || typicalSays(host, device, /\bHSM2204\b/i);
+}
 
 /** A DSC alarm Device: a Type I18 to I23, or a Model or Typical part naming DSC's panel line. */
 export function isDscAlarm(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
@@ -48,13 +58,13 @@ function typicalLibraryCode(host: Pick<SystemHost, "stencil" | "typicals">, devi
 export const INTRUSION_ROLE_WORDS: Readonly<Record<IntrusionRole, string>> = {
   bp: "Alarm Panel (BP52)", be: "Alarm Expander (BE32)", kp: "Keypad (BK22)", ms: "Motion Sensor (BR11)",
   ss: "Siren Strobe (BZ32)", dpc: "Door Contact (GRI 4460A)", wh: "Wireless Hub (WH52)", db: "Wireless Panic Button (BR33)",
-  wds: "Wireless Door Sensor (QC11-W)", wms: "Wireless Motion Sensor (QM11-W)",
+  wds: "Wireless Door Sensor (QC11-W)", wms: "Wireless Motion Sensor (QM11-W)", om: "Output Module (DSC HSM2204)",
 };
 
 /** The same roles in DSC's words (Types I18 to I23). */
 export const DSC_ROLE_WORDS: Readonly<Partial<Record<IntrusionRole, string>>> = {
   bp: "Alarm Panel (DSC HS2128)", be: "Zone Expander (DSC HSM2108)", kp: "Keypad (DSC HS2LCD)", ms: "Motion Sensor",
-  ss: "Siren", dpc: "Door Contact (GRI 4460A)",
+  ss: "Siren", dpc: "Door Contact (GRI 4460A)", om: "Output Module (DSC HSM2204)",
 };
 
 /** Battery devices that pair with a VLink hub over the air: no cable, no zone. */
@@ -107,6 +117,7 @@ export const SENSORS_PER_HUB = 160;
 export const EXPANDERS_PER_CHAIN = 4;
 
 export function intrusionRole(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): IntrusionRole | null {
+  if (isDscOutputModule(host, device)) return "om";
   const category = findBlock(host.stencil, device.blockId)?.categoryId ?? "";
   if (category === "intrusion" || category === "intrusion-ip") {
     const role = BY_PREFIX[seriesPrefix(host, device).toUpperCase()];
@@ -229,7 +240,18 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
     if (near) return near.panel;
     return panels.find((p) => p.buildingFloor === device.buildingFloor)?.name ?? panels[0]?.name ?? "";
   };
-  const field = all.filter((x) => x.role !== "bp" && x.role !== "be").sort((a, b) => byFloorTag(a.device, b.device));
+  // DSC output modules (Type I24): each on its panel's Corbus, a typed panel first, else the nearest.
+  const modules = new Map<string, { device: Device; used: number; outputs: number }[]>();
+  for (const { device } of all.filter((x) => x.role === "om").sort((a, b) => byTag(a.device, b.device))) {
+    const typed = typedBoard(device, panels);
+    const panel = typed ?? nearestPanel(device, panels) ?? "";
+    const head = byName.get(panel);
+    const dsc = !!head && isDscAlarm(host, head);
+    out.push({ device, role: "om", zone: 0, board: dsc ? panel : "", input: dsc ? "Corbus" : "", auto: !typed, panel, from: dsc ? { device: head, terminal: "Corbus", panel: true } : null });
+    if (dsc) modules.set(panel, [...(modules.get(panel) ?? []), { device, used: 0, outputs: 0 }]);
+  }
+  const bellMa = new Map<string, number>();
+  const field = all.filter((x) => x.role !== "bp" && x.role !== "be" && x.role !== "om").sort((a, b) => byFloorTag(a.device, b.device));
   const closetOf = homeClosets(host);
   const busTurn = new Map<string, number>();
   // VLink hubs a wireless sensor pairs with: a WH52, a BP32 panel, a BK22 on PoE (BP32 and BK22 datasheets: 160 sensors each).
@@ -255,10 +277,30 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
     }
     const panel = panelOf(device);
     const dscHead = byName.get(panel);
-    if ((role === "kp" || role === "ss") && dscHead && isDscAlarm(host, dscHead)) {
-      // DSC: a keypad on Corbus, a siren on the Bell output, each wired back to the panel.
-      const terminal = role === "kp" ? "Corbus" : "Bell";
-      out.push({ device, role, zone: 0, board: panel, input: terminal, auto: !typedBoard(device, panels), panel, from: { device: dscHead, terminal: role === "kp" ? "Corbus" : "BELL", panel: true } });
+    if (role === "ss" && dscHead && isDscAlarm(host, dscHead)) {
+      // DSC: a siren on the Bell output while it has room (700 mA; the first siren always), then on an output of one of
+      // the panel's HSM2204 modules (500 mA an output, 1,000 mA a module), else on the Bell output past its load, which
+      // alarmChecks notes (HS2128 install guide p5; HSM2204 instructions v1.1).
+      const ma = sirenMa(host, device);
+      const onBell = bellMa.get(panel) ?? 0;
+      const module = onBell > 0 && onBell + ma > DSC_BELL_MA && ma <= HSM2204_OUTPUT_MA
+        ? (modules.get(panel) ?? []).find((m) => m.outputs < HSM2204_OUTPUTS && m.used + ma <= HSM2204_AUX_MA)
+        : undefined;
+      const auto = !typedBoard(device, panels);
+      if (module) {
+        module.used += ma;
+        module.outputs += 1;
+        const terminal = `O${module.outputs}`;
+        out.push({ device, role, zone: 0, board: module.device.name, input: terminal, auto, panel, from: { device: module.device, terminal, panel: false } });
+        continue;
+      }
+      bellMa.set(panel, onBell + ma);
+      out.push({ device, role, zone: 0, board: panel, input: "Bell", auto, panel, from: { device: dscHead, terminal: "BELL", panel: true } });
+      continue;
+    }
+    if (role === "kp" && dscHead && isDscAlarm(host, dscHead)) {
+      // DSC: a keypad on Corbus, wired back to the panel.
+      out.push({ device, role, zone: 0, board: panel, input: "Corbus", auto: !typedBoard(device, panels), panel, from: { device: dscHead, terminal: "Corbus", panel: true } });
       continue;
     }
     if (role === "kp" || role === "ss") {
@@ -348,12 +390,19 @@ export function alarmChecks(host: Pick<SystemHost, "stencil" | "typicals" | "dev
   const lost = points.filter((p) => (p.role === "ms" || p.role === "dpc") && !p.board);
   const dscJob = points.some((p) => p.role === "bp" && isDscAlarm(host, p.device));
   if (lost.length > 0) out.push(finding("alarm", "fail", "no-zone", `No free zone: ${lost.map((p) => p.device.name).join(", ")} ${lost.length === 1 ? "lands" : "land"} on no alarm board. Add ${dscJob ? "an HSM2108" : "a BE32"} expander near ${lost.length === 1 ? "it" : "them"}.`, lost.map((p) => p.device)));
-  // A DSC Bell output gives 700 mA (HS2128 install guide p5): sirens past that need an HSM2204 output module or an
-  // HSM2300 supply. A note, not a fault: the siren is Plot's pick when the set names none, and Plot draws neither yet.
+  // A DSC Bell output gives 700 mA (HS2128 install guide p5): sirens past that need an HSM2204 output module (Type I24,
+  // KAL-612 fixes 126). A note, not a fault: the siren is Plot's pick when the set names none.
   for (const head of points.filter((p) => p.role === "bp" && isDscAlarm(host, p.device))) {
     const sirens = points.filter((p) => p.role === "ss" && p.panel === head.device.name && p.input === "Bell");
     const ma = sirens.reduce((sum, p) => sum + sirenMa(host, p.device), 0);
-    if (ma > DSC_BELL_MA) out.push(finding("alarm", "info", `bell-${head.device.name}`, `${head.device.name}'s Bell output gives ${DSC_BELL_MA} mA, and its ${sirens.length} sirens draw ${ma} mA. Put the rest on an HSM2204 output module or an HSM2300 power supply.`, sirens.map((p) => p.device)));
+    if (ma <= DSC_BELL_MA) continue;
+    // What the Bell output carries, the sirens past it two to a module (HSM2204: 1,000 mA, 500 mA an output).
+    let fit = 0;
+    for (let sum = 0; fit < sirens.length && (fit === 0 || sum + sirenMa(host, sirens[fit]!.device) <= DSC_BELL_MA); fit += 1) sum += sirenMa(host, sirens[fit]!.device);
+    const each = Math.max(1, Math.min(HSM2204_OUTPUTS, Math.floor(HSM2204_AUX_MA / Math.max(1, ...sirens.map((p) => sirenMa(host, p.device))))));
+    const more = Math.ceil((sirens.length - fit) / each);
+    const add = more === 1 ? "an HSM2204 output module (Type I24) on its Corbus" : `${more} HSM2204 output modules (Type I24) on its Corbus`;
+    out.push(finding("alarm", "info", `bell-${head.device.name}`, `${head.device.name}'s Bell output gives ${DSC_BELL_MA} mA, and its ${sirens.length} sirens draw ${ma} mA. Add ${add}: ${more === 1 ? "it runs" : "each runs"} ${each} more siren${each === 1 ? "" : "s"}, and Plot moves the rest onto ${more === 1 ? "it" : "them"}.`, sirens.map((p) => p.device)));
   }
   const unpaired = points.filter((p) => isWirelessRole(p.role) && !p.board);
   if (unpaired.length > 0) out.push(finding("alarm", "fail", "no-hub", `No wireless hub: ${unpaired.map((p) => p.device.name).join(", ")} ${unpaired.length === 1 ? "pairs" : "pair"} with nothing. Place a WH52 (Type I7) within 300 ft.`, unpaired.map((p) => p.device)));

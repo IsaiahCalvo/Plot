@@ -122,3 +122,28 @@ export function indoorFisheye(host: Host): string | null {
   const pool = [...new Set([...hung, ...jobIndoorTypicals(host).values()])].filter((product) => isFisheye(product) && score(product) < 2);
   return pool.sort((a, b) => score(a) - score(b))[0] ?? null;
 }
+
+/** A wide view camera's lens: one fixed lens this wide or wider, in degrees across (Axis M3085-V: 102°, datasheet T10180059). */
+export const WIDE_VIEW_DEG = 100;
+
+/**
+ * The wide view camera to offer over a servery's counters and at a coffee bar (KAL-612 set 7 fixes 125): a camera of the
+ * job's, other than its room dome, with one fixed lens WIDE_VIEW_DEG or wider, that it hangs inside or holds on an indoor
+ * Typical. Schneider's Galaxy level 10 (blind test 7 job 01, SEC-B02E p.7, schedule p.27 to p.28) hangs 8 M3085-V over
+ * Servery North's counters and 2 over the coffee bar, beside its P3245-LV domes (a varifocal lens, so never a wide view
+ * here). Null for none: the dome stays the camera named.
+ */
+export function indoorWideView(host: Host, dome: string): string | null {
+  const score = indoorScorer(host);
+  const wide = (product: string) => {
+    const lens = lensForModel(product);
+    return lens?.layout === "single" && typeof lens.hfovDeg === "number" && lens.hfovDeg >= WIDE_VIEW_DEG;
+  };
+  const hung = host.devices.flatMap((device) => {
+    if (device.placement.kind !== "placed" || !isWork(device)) return [];
+    const optics = aimOptics(host, device);
+    return optics.kind === "lens" && !optics.assumed ? [optics.product] : [];
+  });
+  const pool = [...new Set([...hung, ...jobIndoorTypicals(host).values()])].filter((product) => modelKey(product) !== modelKey(dome) && wide(product) && score(product) < 2);
+  return pool.sort((a, b) => score(a) - score(b))[0] ?? null;
+}

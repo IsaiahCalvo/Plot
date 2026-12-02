@@ -1,7 +1,7 @@
 import type { CableSpec, TypicalSpec } from "../types.ts";
 import { ROOM, landed } from "./lens-kit.ts";
 import { RECEPTACLE } from "./verkada-alarm-parts.ts";
-import { DSC_BATTERY, DSC_CONTACT, DSC_EOL_OHMS, HS2128, HS2LCD, HSM2108, PDL1_W18G, PTD1640U, SD15W, hs2128With, hsm2108With } from "./dsc-alarm-parts.ts";
+import { DSC_BATTERY, DSC_CONTACT, DSC_EOL_OHMS, HS2128, HS2LCD, HSM2108, HSM2204, PDL1_W18G, PTD1640U, SD15W, hs2128With, hsm2108With } from "./dsc-alarm-parts.ts";
 
 /**
  * DSC PowerSeries Neo wired intrusion alarm (family I, kind "alarm"), the panel line an engineer's school set names
@@ -125,4 +125,37 @@ export const ALARM_I23: TypicalSpec = landed({
   ] },
 });
 
-export const DSC_ALARM_TYPICALS: readonly TypicalSpec[] = [ALARM_I18, ALARM_I19, ALARM_I20, ALARM_I21, ALARM_I22, ALARM_I23];
+/**
+ * I24: the HSM2204 output module on Corbus, with its own transformer and battery, for sirens past the panel's 700 mA
+ * Bell output (KAL-612 fixes 126; DSC's HSM2300/HSM2204 installation instructions v1.1 and the HSM2204 product page,
+ * facts on the part in dsc-alarm-parts.ts). Each output takes 500 mA and the module 1,000 mA in all, so two 404 mA
+ * sirens a module, one an output (O1 and O2).
+ */
+export const ALARM_I24: TypicalSpec = landed({
+  ...base("I24"),
+  context: { kind: "av", ...ROOM, views: [{ mount: "backboard", caption: "Output Module - Closet Backboard", widthIn: 48, parts: ["OM", "XF", "REC"] }], cableCallout: ["18/4 (D3)", "thru J-hooks or 3/4\" conduit"] },
+  deviceOrder: ["BP", "OM", "BATT", "XF", "REC"],
+  parts: [hs2128With(CORBUS, true), { ...HSM2204, terminals: HSM2204.terminals.filter((t) => [...CORBUS, "AC1", "AC2", "BAT+", "BAT-"].includes(t.name)) }, DSC_BATTERY, PTD1640U, RECEPTACLE],
+  cables: [
+    corbusCable("BE-xx-yy"),
+    { id: "AC", code: "", home: "To 120 VAC Unswitched Receptacle", conductors: [] },
+    { id: "XF", code: "E2", conductors: [wire("Red"), wire("Black")] },
+    { id: "BAT", code: "", conductors: [wire("Red"), wire("Black")] },
+  ],
+  avLines: [
+    { cable: "D3", from: { part: "BP", lands: CORBUS }, drops: [{ part: "OM", lands: CORBUS }] },
+    { cable: "AC", drops: [{ part: "XF", lands: ["Plug"] }] },
+    { cable: "XF", from: { part: "XF", lands: ["1", "2"] }, drops: [{ part: "OM", lands: ["AC1", "AC2"] }] },
+    { cable: "BAT", from: { part: "OM", lands: ["BAT+", "BAT-"] }, drops: [{ part: "BATT", lands: ["+", "-"] }] },
+  ],
+  operation: { heading: "Output Module", paragraphs: ["The HSM2204 gives the panel four more outputs and 1 A more power for sirens. It runs on Corbus, and its own transformer and battery power the sirens on it."] },
+  notes: { heading: "Notes:", paragraphs: [
+    "1. Mount the HSM2204 in its own cabinet. Plug the 16.5 VAC, 40 VA transformer into an unswitched receptacle, and run it to AC on 18/2 (E2). Jumper TAM to BLK when you use no tamper switch.",
+    `2. ${CORBUS_NOTE}`,
+    "3. Each output takes 500 mA, and AUX+ gives 1,000 mA in all: one 15 W siren an output, two a module. Wire the siren's + to AUX+ and its − to O1 or O2.",
+    "4. O1 is supervised like the Bell output: put a 1 kΩ resistor (EOLR-1) across it when it drives a siren or has nothing on it.",
+    "5. Connect the 12 VDC battery last. Program each output as a bell output at the keypad when you enroll the module. The HSM2204 is not for fire alarm signals.",
+  ] },
+});
+
+export const DSC_ALARM_TYPICALS: readonly TypicalSpec[] = [ALARM_I18, ALARM_I19, ALARM_I20, ALARM_I21, ALARM_I22, ALARM_I23, ALARM_I24];
