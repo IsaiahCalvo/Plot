@@ -67,7 +67,8 @@ describe("item 2: a camera closet's head end is what EDC's camera calculators bu
     const list = await boxes();
     expect(list.map((b) => b.kind).sort()).toEqual(["networkSwitch", "rack", "ups"]);
     expect(list.find((b) => b.kind === "rack")).toMatchObject({ model: "EGAV-PRE6U600D" });
-    expect(list.find((b) => b.kind === "ups")).toMatchObject({ model: "LENSUPS1500", where: "wall", why: "Backs up the rack" });
+    // gear list names the part the BOM buys: Hillsdale Verkada calculator 3.7 row 42 LENSUPS1500a (owner OK 2026-12-02).
+    expect(list.find((b) => b.kind === "ups")).toMatchObject({ model: "LENSUPS1500a", where: "wall", why: "Backs up the rack" });
   }, 60_000);
 
   it("lists the camera closet's UPS under Network as LENSUPS1500a, as the camera calculators write it (job 04 bug 1)", async () => {

@@ -1,4 +1,5 @@
 import { applyAction, type PlotAction, type PlotDocument } from "../document/model.ts";
+import { isPagingCloset, shelfUpsPart } from "../document/wall-fields/shelf-ups.ts";
 import { addableGear, findGear, GEAR, rackBoxFor, standInFor, standInWords, swapsFor, type Equipment } from "../document/wall-fields/catalog.ts";
 import { closetKeyOf } from "../document/wall-fields/closets.ts";
 import { wallFieldPlan } from "../document/wall-fields/columns.ts";
@@ -109,10 +110,12 @@ function sizeOf(g: GearItem): { size?: string } {
   return maker ? { size: sizeText({ ...g, size: maker }) } : {};
 }
 
-function boxView(row: BoxRow, gear: ClosetGear, hubs: ReadonlySet<string> = new Set()) {
+function boxView(row: BoxRow, gear: ClosetGear, hubs: ReadonlySet<string> = new Set(), pagingCloset = true) {
   const g = row.item;
   return {
-    slot: g.key, tag: g.tag, where: row.where, ...(row.hidden ? { hidden: true } : {}), kind: g.kind, maker: g.maker, model: g.partNumber, description: g.description,
+    // The shelf UPS under the part G01 and the Bill of Materials print (shelf-ups.ts): LENSUPS1500a outside a paging
+    // closet (Drinq Linq, blind test set 2 job 04 round 4 gap 2: gear list said LENSUPS1500, the BOM LENSUPS1500a).
+    slot: g.key, tag: g.tag, where: row.where, ...(row.hidden ? { hidden: true } : {}), kind: g.kind, maker: g.maker, model: shelfUpsPart(g, pagingCloset), description: g.description,
     ...sizeOf(g), ...(g.rackU ? { rackU: `${g.rackU.at}${g.rackU.units > 1 ? `-${g.rackU.at + g.rackU.units - 1}` : ""}` } : {}),
     amps: g.amps ?? g.power ?? null, by: g.byOthers ? "others" : "edc", why: whyChosen(g, gear, hubs),
     ...(g.offset ? { offset: g.offset } : {}), ...(g.openPorts !== undefined ? { openPorts: g.openPorts } : {}), ...(g.hand?.length ? { yourChanges: g.hand, plotPick: g.plot ? [g.plot.maker, g.plot.partNumber].filter(Boolean).join(" ") || g.plot.description : null } : {}),
@@ -127,7 +130,7 @@ function listView(document: PlotDocument, ref: string | undefined) {
   const short = gap ? recorderShortfallText(gap) : null;
   const holds = new Set(gap?.recorders.map((one) => one.closet) ?? []);
   const hubs = hubIds(document);
-  return { closets: all.map((gear) => ({ closet: gear.closet.name, key: gear.closet.key, boxes: closetBoxes(gear).map((row) => boxView(row, gear, hubs)), warnings: short && holds.has(gear.closet.name) ? [...gear.warnings, short] : gear.warnings })) };
+  return { closets: all.map((gear) => ({ closet: gear.closet.name, key: gear.closet.key, boxes: closetBoxes(gear).map((row) => boxView(row, gear, hubs, isPagingCloset(document as never, gear))), warnings: short && holds.has(gear.closet.name) ? [...gear.warnings, short] : gear.warnings })) };
 }
 
 /** The box a command names, in the named closet. */

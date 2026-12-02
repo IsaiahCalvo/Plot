@@ -37,7 +37,8 @@ describe("item 10: a shelf NVR takes no rack kit or rack UPS (job 04 gap 2)", ()
     await ok("gear", "set", JOB, "MDF", "NVR-1", "--model", "NVR-SFL-1-20TB-V8");
     const list = await boxes();
     expect(list.filter((b) => ["rack", "cableManager", "pdu"].includes(b.kind))).toEqual([]);
-    expect(list.find((b) => b.kind === "ups")).toMatchObject({ tag: "UPS-1", model: "LENSUPS1500", where: "wall" });
+    // gear list names the part G01 and the BOM print: Drinq Linq's i-PRO calculator 3.4 Bill of Materials C13 buys LENSUPS1500a (owner OK 2026-12-02).
+    expect(list.find((b) => b.kind === "ups")).toMatchObject({ tag: "UPS-1", model: "LENSUPS1500a", where: "wall" });
     expect(list.find((b) => b.kind === "networkSwitch")?.where).toBe("wall");
     expect(list.find((b) => b.kind === "nvr")).toMatchObject({ model: "NVR-SFL-1-20TB-V8", where: "wall" });
   }, 60_000);
@@ -52,6 +53,7 @@ describe("item 10: a shelf NVR takes no rack kit or rack UPS (job 04 gap 2)", ()
     const list = await boxes();
     expect(list.some((b) => b.kind === "rack")).toBe(true);
     expect(list.find((b) => b.kind === "ups")?.model).not.toBe("LENSUPS1500");
+    expect(list.find((b) => b.kind === "ups")?.model).not.toBe("LENSUPS1500a");
   }, 60_000);
 });
 
