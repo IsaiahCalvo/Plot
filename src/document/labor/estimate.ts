@@ -35,6 +35,7 @@ import { bomSchedule, hubSupplyPlan } from "../set-schedules/bom.ts";
 import type { SetScheduleHost } from "../set-schedules/table.ts";
 import { inOwnersRack } from "../systems/paging-owner-gear.ts";
 import { preampRuns } from "../systems/paging-preamp-runs.ts";
+import { alarmModuleRuns } from "../set-schedules/alarm-module-runs.ts";
 import { lensDevices } from "../systems/lens-roles.ts";
 import { clockDevices, isNetworkSynced, isWireless } from "../systems/clock-roles.ts";
 import { ATS_INTEGRATOR_ID, integratorOnlyIds } from "../systems/lens-sign-typicals.ts";
@@ -1310,10 +1311,24 @@ function intrusionLabor(ctx: Ctx): void {
     if (role !== "bp") t.addKind("ac.alarm.bus", bus, tag, busWord(doc, device, role));
   }
   // Expanders Plot adds as zones fill (intrusion-points.ts): each one the expander row and its bus run to the panel.
+  // A Bosch B208 or B299 in a closet with the panel, or with a module before it, plugs in with the SDI2 interconnect
+  // cable that comes in its box (B208 installation manual 3.3: "Interconnect cable (P/N: F01U079745) (included)", and
+  // modules may be joined in series; B299 installation guide 3.3, the same cable): no run for the wiring crew, so no
+  // WIRING.SHIELDED hours. The access calculator counts its shielded runs the same way: one trunk for a closet of sub
+  // boards with no host (OWNCS B33 = 1, IDF 312), none for the sub board beside the host in the MDF. The first module in
+  // another closet keeps its run. Begich and Baxter (blind test set 9 jobs 03 and 02) priced 12 and 9 such 10 ft legs at
+  // 2 h each (KAL-612 fixes 154). DSC's HSM2108 has no such cable (Corbus terminals) and keeps its leg.
+  const legs = new Map(alarmModuleRuns(doc as unknown as SetScheduleHost).map((run) => [run.device.name, run.inCloset]));
+  let plugged = 0;
   for (const added of intrusionPlan(doc as never).added) {
     t.add("ac.alarm.expander", 1, added.device.name);
+    if (added.family === "bosch" && legs.get(added.device.name)) {
+      plugged += 1;
+      continue;
+    }
     t.addKind("ac.alarm.bus", 1, added.device.name, added.bus);
   }
+  if (plugged > 0) t.notes.push(`${plugged} alarm module${plugged === 1 ? " shares" : "s share"} a closet with the panel or another module and ${plugged === 1 ? "plugs" : "plug"} in with the cable in ${plugged === 1 ? "its" : "their"} box, so ${plugged === 1 ? "its" : "their"} bus adds no hours.`);
   if (setUp > 0) t.add("ac.alarm.setup", setUp);
   if (keptCount > 0) t.notes.push(`${keptCount} kept alarm sensor${keptCount === 1 ? " is" : "s are"} reconnected to the new panel and tested, with ${keptCount === 1 ? "its" : "their"} old wire reused. A new cable to one adds the new wiring hours.`);
   if (unmeasured.length) t.notes.push(`No cable length yet, so alarm wiring distance adds no hours: ${unmeasured.join(", ")}.`);

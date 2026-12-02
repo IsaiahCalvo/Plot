@@ -259,6 +259,22 @@ no controller hours. All three are owner's calls (rule-evidence-audit.md, fixes 
   1.5 h) and one training half day a site (`ac.alarm.training`, C35). `labor set --training` sets the half days for
   every system that trains.
 
+## Bus legs inside a closet (fixes 154, blind test set 9 round 3)
+
+- A Bosch B208 or B299 that Plot adds in the panel's closet, or that chains on from a module before it in one closet,
+  takes no bus run hours (`ac.alarm.bus`). Each comes with its SDI2 interconnect cable, and modules join in series
+  (B208 installation manual 3.3, "Interconnect cable (P/N: F01U079745) (included)"; B299 installation guide 3.3). The
+  access calculator counts shielded runs the same way: one trunk for a closet of sub boards with no host (OWNCS B33 = 1,
+  IDF 312), none beside the host. The first module in another closet keeps its 2 h run, and a keypad its run out on the
+  plan. The Cable Schedule still lists every leg. Begich (job 03) went from 17 bus runs to 5 (532 h to 508 h); Baxter
+  (job 02) from 12 to 3 (880 h to 862 h).
+- A DSC HSM2108 keeps its Corbus leg: it has no such cable (terminals only), and test/kal612-fixes-128 pins it.
+- Checked and left, each right by its source: the sensor rows (V1.3 H6, H8, H9 and OneKey C9 add new wiring and distance
+  as a door column does), the 2.5 h expander row, set-up a sensor (CONFIG.PER_DPI), the Nyquist device and run rows
+  (head-end amps' runs are counted as OWNCS counted them), clock hanging, and demolition (an owner's call, fixes 144).
+  Baxter's kept sensors take new wiring because the job draws them new cable (`--keep device`, not their wire): an input
+  call. The rest of the gap to the scorers' sense is design and inputs, not a double count.
+
 ## No rate
 
 Anything else EDC installs (WAPs, wired and IP clocks, data outlets, speaker wire runs, a door operator) is listed
