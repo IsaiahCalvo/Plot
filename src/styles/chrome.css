@@ -3158,7 +3158,16 @@ label.dock-btn {
   overflow: hidden;
 }
 
-/* A running command's cards stand 48px taller than the dock; so does the gap. */
+/* A running command's cards stand 48px taller than the dock; so does the gap.
+   The foot moves up and back down with the dock and command bar's cross-fade
+   (dock-swap.ts), on the same time; it snapped 48px in one frame (KAL-864).
+   This one edge eases its own place: a transform would stretch the panel's
+   rows, and a clip would cut off its shadow. Nothing else moves with it. */
+.is-medium .left-panel,
+.is-narrow .left-panel {
+  transition: bottom var(--motion-panel) var(--ease-out);
+}
+
 .is-medium:has([data-slot-shows="command"]) .left-panel,
 .is-narrow:has([data-slot-shows="command"]) .left-panel {
   bottom: calc(var(--dock-gap) + var(--h-bar) * 2 + 10px + var(--sp-2));
