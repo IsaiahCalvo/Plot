@@ -2397,3 +2397,15 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | Milestone and Avigilon license parts | Each maker sells several license tiers (XProtect Essential+ to Corporate; ACC Core, Standard, Enterprise); the job rarely names the tier | One license a camera, part "per quote", until a typed item names the part |
 | When the Intercom Schedule gets its own page | SE-011 and Rock Center give each system schedule its own section page; the sample school's short intercom schedule rides G with no K sheet (bughunt-11) | Its own K01 page only when K already holds intercom details |
 | VideoXpert term | Pelco sells VXP-1C (1 year of upgrades) and VXP-1C-3Y | VXP-1C-3Y on any term longer than 1 year; VXP-1C on a 1-year term |
+
+## KAL-612 fixes 145 (blind test set 9: replacement jobs, cameras and sites)
+
+| Rule | Evidence | Plot's pick |
+| --- | --- | --- |
+| Add alternates on the BOM | RSA Anchorage support sites (set 9 job 04) prices Student Nutrition's eight interior cameras as an add alternate; SN-E201 reads "base bid: no work required" | A Device marked `--alternate N` stays on the plans; the BOM lists it after the base bid under "Add Alternate N". Labor split by alternate left open |
+| Old closet gear on the Demolition List | Job 04 FM-E201, SN-E101 and PU-E201 notes take the analog recorders, encoders, power supplies and fiber housings out of each TR1 | One row per item at its closet, after the Devices, "Disconnect and remove ... Turn it over to the owner." |
+| Where the recorder or owner's storage goes | Job 04 FM-E401 note 5 keeps the owner's storage in each TR1, where TR2 and TR3 back up; Wildwood (hub job 71) one NVR in the MDF | The MDF or the riser's main closet (the one backbones run to) before the closet with the most cameras |
+| Patch panels in the owner's existing rack | Job 04 spec 27 10 00 2.05 makes the patch panels the contractor's; the owner keeps the rack and switches | `--patch-panels edc` holds in an existing owner rack |
+| Schedule import key with a status word | Job 03 (Begich MS) prints existing points as "DPC-1-01 (Existing)"; the owner's list has the bare tag | A bare tag matches its row when only the status word differs; an exact match still wins |
+| View number before a scale note | Job 04 FM-E001 and PU-E001 "ZONE PLAN - FIRST FLOOR 1 1/16"=1'-0"" | A mixed number that is no standard scale, whose fraction is one, reads as the fraction; 1 1/2" stays |
+| Axis P3267-LVE (N47) | Fox Lane MS (set 9 job 01) drawings p.4 "EC to provide and install Axis P3267-LVE camera", p.3 key note 6 at 10 ft above grade; Axis datasheet 487409 | On the Q2 outside wall detail, as N53's P3247-LVE (same housing). Only a wall mount: no set shows another |

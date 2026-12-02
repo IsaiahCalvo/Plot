@@ -1,4 +1,4 @@
-import { deviceHome, typedHomeDevice, type HomeHost } from "../closet-homes.ts";
+import { deviceHome, isHeadEnd, typedHomeDevice, type HomeHost } from "../closet-homes.ts";
 import type { Device } from "../device.ts";
 import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { closetsOf, equipmentOf } from "../links/types.ts";
@@ -152,7 +152,14 @@ export function switchOf(host: SetScheduleHost, device: Device): { board: string
   const typed = device.patch.switch.trim();
   if (typed) return { board: typed, port: device.patch.switchPort.trim() };
   const closet = homeClosetOf(host, device);
-  const switches = closet ? equipmentOf(host).filter((item) => item.kind === "switch" && item.closetId === closet.id && item.name) : [];
+  // A switch name typed on a camera that names a radio out on the plan (`--switch PTP-1-03`) is that camera's own
+  // landing, not the closet's switch: every other camera in the closet printed "To PTP-1-03" (set 9 job 04 bug 1).
+  const fieldGear = (item: { readonly typed?: true; readonly deviceId?: string }): boolean => {
+    if (!item.typed || !item.deviceId) return false;
+    const gear = host.devices.find((one) => one.id === item.deviceId);
+    return !!gear && !isHeadEnd(host, gear);
+  };
+  const switches = closet ? equipmentOf(host).filter((item) => item.kind === "switch" && item.closetId === closet.id && item.name && !fieldGear(item)) : [];
   // A switch that is a Device's own (the paging head end's, PA-1-01) is not the closet's: beside it the closet's
   // one switch is still the one. Kent Place's three panels in the MDF read no To end at all (look pass 11, Nov 10).
   const own = switches.filter((item) => !item.deviceId);

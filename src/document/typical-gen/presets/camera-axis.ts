@@ -38,6 +38,10 @@ export const AXIS_N51: TypicalSpec = {
 // Outdoor domes on a wall, in Rock Center's Q2 (P3265-LVE) with its Ditek surge protector, as N9 hangs i-PRO's.
 export const AXIS_N52 = swapDevices(RC_Q2, "N52", "Axis P3245-LVE Outdoor Dome – Exterior Wall", { CAM: "P3245-LVE" });
 export const AXIS_N53 = swapDevices(RC_Q2, "N53", "Axis P3247-LVE Outdoor Dome – Exterior Wall", { CAM: "P3247-LVE" });
+// N47: the P3267-LVE on an outside wall, in the same Q2 detail as N53 (KAL-612 fixes 145). Fox Lane MS's paging and
+// intercom set puts one on an outside wall, 10 ft above grade, on CAT 6 to the nearest IDF (blind test set 9 job 01,
+// drawings p.3 key note 6 and p.4). Its bracket takes a wall or a junction box (Axis datasheet 487409).
+export const AXIS_N47 = swapDevices(RC_Q2, "N47", "Axis P3267-LVE Outdoor Dome – Exterior Wall", { CAM: "P3267-LVE" });
 // The small M3045-V dome on the ceiling, in Columbia's N2, as N7 hangs Verkada's mini dome.
 export const AXIS_N54 = swapDevices(COL_N2, "N54", "Axis M3045-V Mini Dome – Surface Ceiling", { CAM: "M3045-V" });
 // N55: the M3085-V wide view mini dome on the ceiling, in Columbia's N2, as N54 hangs the M3045-V. Schneider's Galaxy
@@ -78,4 +82,4 @@ export const AXIS_R50 = swapDevices(RC_R1, "R50", "Axis P3737-PLE Four-Lens – 
 export const AXIS_R51 = swapDevices(RC_R1, "R51", "Axis P4705-PLVE Two-Lens – Surface Ceiling", { CAM: "P4705-PLVE" });
 
 /** The Axis camera Typicals in Plot's library. */
-export const AXIS_CAMERAS: readonly TypicalSpec[] = [AXIS_N50, AXIS_N51, AXIS_N52, AXIS_N53, AXIS_N54, AXIS_N55, AXIS_N46, AXIS_P20, AXIS_Q20, AXIS_O5, AXIS_R50, AXIS_R51];
+export const AXIS_CAMERAS: readonly TypicalSpec[] = [AXIS_N50, AXIS_N51, AXIS_N52, AXIS_N53, AXIS_N47, AXIS_N54, AXIS_N55, AXIS_N46, AXIS_P20, AXIS_Q20, AXIS_O5, AXIS_R50, AXIS_R51];

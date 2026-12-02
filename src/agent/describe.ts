@@ -157,6 +157,8 @@ export function deviceList(document: PlotDocument, sheetId?: string, blockIds?: 
       patch: Object.fromEntries(Object.entries(device.patch).filter(([, value]) => value)),
       // The closet its cable runs home to, and why: its own (override), its floor's rule, or the nearest.
       ...homeOf(document, device),
+      // Priced in an add alternate, apart from the base bid (device-alternate.ts).
+      ...(device.alternate ? { alternate: device.alternate } : {}),
     }));
 }
 

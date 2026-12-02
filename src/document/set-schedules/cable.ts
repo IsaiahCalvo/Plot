@@ -50,7 +50,8 @@ import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { panelJob, type Landing, type PanelBuild, type PanelHost } from "../panel-layout/index.ts";
 import { exitReaderCableCodes } from "../exit-readers.ts";
 import { intercomSupplyTerminals, panelTerminal } from "../panel-layout/terminals.ts";
-import { pagingHeadFor, type LandHost } from "../land-all.ts";
+import { newSwitchName, pagingHeadFor, type LandHost } from "../land-all.ts";
+import { closetSwitchByOthers, type NetworkHost } from "../closet-network.ts";
 import { headSwitchOf } from "../systems/paging-head-switch.ts";
 import { closetText, drawnRunOf, homeClosetOf, panelClosetOf, runClosetOf, homeDeviceOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
 import { panelAtDoor, panelOffCloset, TO_THE_DOOR_PANEL } from "../panel-at-door.ts";
@@ -333,6 +334,10 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
   if (/switch|poe/i.test(words) || (!words && blockOf(host, device)?.figure === "acp")) {
     const found = switchOf(host, device);
     if (found) return switchText(found);
+    // An outdoor enclosure's hardened switch is EDC's even when the building closets' network is the owner's (gear list
+    // buys the NetWay): its cameras end on that switch, not on "PoE Switch (By Others)" (set 9 job 04 bug 3).
+    const box = /switch/i.test(words) ? homeClosetOf(host, device) : null;
+    if (box?.kind === "outdoor" && !closetSwitchByOthers(host as unknown as NetworkHost, box.id)) return newSwitchName(box, host.closets ?? []);
     // An amplifier out in an IDF patches to that closet's switch, not to the head end's across the building
     // (Watchung gap 5; land-all.ts pagingHeadFor).
     // So does a panel's own network cable in a closet where Plot knows no switch, or more than one: it still ends

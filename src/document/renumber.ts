@@ -1,4 +1,5 @@
 import { isBuildingFloor } from "./floor-label.ts";
+import { drawingNumber } from "./sheet.ts";
 import { deviceTagBuilding, devicesOfSeriesOnFloor, formatDeviceName, nextSequence, requireSeries, withTagBuildings, type Device, type Series, type SheetBuildings, type Stencil } from "./device.ts";
 
 /**
@@ -187,12 +188,20 @@ export function renumberDevicesOn(input: {
   });
   // A tag is used once per building (job 150 gap 3); a Device with no building clashes with every building.
   const names = new Map<string, string>();
-  const anywhere = new Set(next.filter((device) => !deviceTagBuilding(device)).map((device) => device.name));
+  const homeless = next.filter((device) => !deviceTagBuilding(device));
+  const anywhere = new Set(homeless.map((device) => device.name));
   for (const device of next) {
     const building = deviceTagBuilding(device);
     const key = `${building}\u0000${device.name}`;
     const other = names.get(key);
-    if (other !== undefined || (building && anywhere.has(device.name))) throw new Error(`${device.name} would be used twice. Rename it in the Schedule first`);
+    if (other === undefined && building && anywhere.has(device.name)) {
+      // The clash is a Device on a Sheet with no building (a site plan), whose tag counts in every building: say which
+      // and how to fix it (set 9 job 04 bug 5, the gate cameras' C-1-15 on the site plan stopped Student Nutrition's renumber).
+      const there = homeless.find((one) => one.name === device.name)!;
+      const sheet = there.placement.kind === "placed" ? drawingNumber(there.placement.sheetId) : "";
+      throw new Error(`${device.name} would be used twice. The ${device.name} on ${sheet || "a Sheet"} has no building, so its tag counts in every building. Give ${sheet || "that Sheet"} a building (plot sheet building), or renumber that one first`);
+    }
+    if (other !== undefined) throw new Error(`${device.name} would be used twice. Rename it in the Schedule first`);
     names.set(key, device.id);
   }
   return next;

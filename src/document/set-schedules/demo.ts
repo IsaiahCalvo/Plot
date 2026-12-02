@@ -4,6 +4,9 @@ import type { Device } from "../device.ts";
 import { blockPlainName } from "../block-words.ts";
 import { isHeadEnd } from "../closet-homes.ts";
 import { isExisting, isFuture, isRemoved, isReplacement, isWork, STATUS_WORDS } from "../device-status.ts";
+import { demoItemsOf, type DemoItem } from "../demo-items.ts";
+import { closetLabelIn, riserCloset } from "../closets.ts";
+import { drawingNumber } from "../sheet.ts";
 import { blockOf, categoryNameOf, locationOf, sheetOf, typicalOf, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -102,7 +105,36 @@ export function demoSchedule(host: SetScheduleHost): SetTable {
       sheetOf(device),
     ],
   }));
-  return { title: "Demolition List", columns: COLUMNS, groups: [{ heading: "", rows }] };
+  return { title: "Demolition List", columns: COLUMNS, groups: [{ heading: "", rows: [...rows, ...closetGearRows(host)] }] };
+}
+
+/**
+ * Old head-end gear typed for a closet (`plot demo add`, demo-items.ts): one row each, after the Devices, at the closet.
+ * It has no Block, so its name cell reads its count and nothing on it takes typing.
+ */
+function closetGearRows(host: SetScheduleHost): { deviceIds: string[]; cells: string[]; locked: string[]; building?: string }[] {
+  const items = demoItemsOf(host as SetScheduleHost & { readonly demoItems?: readonly DemoItem[] });
+  if (items.length === 0) return [];
+  const closets = host.closets ?? [];
+  return items.flatMap((item) => {
+    const closet = closets.find((one) => one.id === item.closetId);
+    if (!closet) return [];
+    const words = [item.description.trim(), item.model.trim()].filter(Boolean).join(", ");
+    return [{
+      deviceIds: [],
+      locked: COLUMNS.map((column) => column.key),
+      ...(closet.building?.trim() ? { building: closet.building.trim() } : {}),
+      cells: [
+        item.qty > 1 ? `(${item.qty})` : "--",
+        floorLabel(closet.buildingFloor),
+        closetLabelIn(riserCloset(closet), closets),
+        "Closet Gear",
+        words,
+        `Disconnect and remove ${item.qty > 1 ? "them" : "it"} from the closet, with ${item.qty > 1 ? "their" : "its"} power and patch cords. Turn ${item.qty > 1 ? "them" : "it"} over to the owner.`,
+        closet.spot ? drawingNumber(closet.spot.sheetId) : "--",
+      ],
+    }];
+  });
 }
 
 /**

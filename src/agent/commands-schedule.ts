@@ -23,6 +23,7 @@ import { AgentRefError } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { SCHEDULE_EXCEL_COMMANDS } from "./commands-schedule-excel.ts";
 import { BOM_COMMANDS } from "./commands-bom.ts";
+import { DEMO_COMMANDS } from "./commands-demo.ts";
 import { PAGING_COMMANDS } from "./commands-paging.ts";
 import { PATCHING_PRINT_COLUMNS } from "../document/patching-print.ts";
 import { CABLE_ROUNDING_WORDS, roundingOf, type CableRounding } from "../document/pathways.ts";
@@ -451,6 +452,7 @@ export const SCHEDULE_COMMANDS: Command[] = [
   },
   ...SCHEDULE_EXCEL_COMMANDS,
   ...BOM_COMMANDS,
+  ...DEMO_COMMANDS,
   ...PAGING_COMMANDS,
 ];
 

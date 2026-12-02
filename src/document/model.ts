@@ -349,6 +349,8 @@ import { frontOf } from "./front-matter.ts";
 import { openSchedules, scheduleAloneOn, scheduleInSetOn, tableViewOn, withBoardPages, withPatchingHost } from "./schedule-actions.ts";
 import { boardRideOf, PANEL_SECTION } from "./panel-sheets.ts";
 import { applyBomItemAction, BomItemError, isBomItemAction, parseBomItems, type BomItem, type BomItemAction } from "./bom-items.ts";
+import { withAlternate } from "./device-alternate.ts";
+import { applyDemoItemAction, DemoItemError, isDemoItemAction, parseDemoItems, type DemoItem, type DemoItemAction } from "./demo-items.ts";
 import { applyLaborAction, LaborError, parseJobLabor, type JobLabor, type LaborAction } from "./labor/job.ts";
 import { isPurgeAction, purgeOn, PurgeError, type PurgeAction } from "./purge.ts";
 import { applyCellNoteAction, isCellNoteAction, parseCellNotes, shiftCustomNotes, type CellNote, type CellNoteAction } from "./cell-notes.ts";
@@ -620,6 +622,8 @@ export type PlotDocument = {
   readonly tableViews?: TableViews;
   /** Loose items he typed onto the Bill of Materials (bom-items.ts). Absent: none. */
   readonly bomItems?: readonly BomItem[];
+  /** Old head-end gear that comes off in a closet with no Block on the plan (demo-items.ts). Absent: none. */
+  readonly demoItems?: readonly DemoItem[];
   /** Plot Nightly: the job's labor calculators and its own rates (labor/job.ts). Absent: the company table and default calculators. */
   readonly labor?: JobLabor;
   /** Excel-style notes on schedule cells: never printed or exported (cell-notes.ts). */
@@ -654,6 +658,7 @@ export type PlotAction =
   | CustomTableAction
   /** Loose items on the Bill of Materials (bom-items.ts). */
   | BomItemAction
+  | DemoItemAction
   /** Plot Nightly: the job's labor calculators and rates (labor/job.ts). */
   | LaborAction
   /** PURGE: take out what nothing in the job uses (purge.ts). */
@@ -846,6 +851,7 @@ export type PlotAction =
   /** The pin a new Device of this Block starts with. Null puts it back to Plot's default for the symbol. */
   | { readonly type: "setBlockPin"; readonly blockId: string; readonly pin: DevicePin | null }
   /** Renovation status (device-status.ts). Relocate keeps today's spot as the old one; `to` moves the Device to its new spot. */
+  | { readonly type: "setDeviceAlternate"; readonly deviceIds: readonly string[]; readonly alternate: number | null }
   | { readonly type: "setDeviceStatus"; readonly deviceIds: readonly string[]; readonly status: DeviceStatus; readonly to?: { readonly xIn: number; readonly yIn: number }; readonly from?: string }
   /**
    * Move a Device's symbol off its real spot, or back (`Device.symbolAt`): `by` moves the symbol from where it is,
@@ -2965,7 +2971,7 @@ function withCellNotes(document: PlotDocument, notes: readonly CellNote[]): Plot
  * (set-schedules/sheets.ts).
  */
 function setSchedulesInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && (after.sections === before.sections || onlyDrawingShapesDiffer(before.sections, after.sections)) && after.cableRuns === before.cableRuns && after.equipment === before.equipment && sameButPlaces(after.overrides, before.overrides) && after.bomItems === before.bomItems)) return after;
+  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && (after.sections === before.sections || onlyDrawingShapesDiffer(before.sections, after.sections)) && after.cableRuns === before.cableRuns && after.equipment === before.equipment && sameButPlaces(after.overrides, before.overrides) && after.bomItems === before.bomItems && after.demoItems === before.demoItems)) return after;
   return ridingAhead(after, () => {
     const sections = withSetScheduleSheets(after);
     return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
@@ -3248,6 +3254,16 @@ function applyActionCore(input: {
       return { ...rest, ...(labor ? { labor } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
     } catch (error) {
       throw new PlotDocumentError(error instanceof LaborError ? error.message : "Plot can't change the labor");
+    }
+  }
+  if (isDemoItemAction(action)) {
+    try {
+      const items = applyDemoItemAction(document.demoItems ?? [], action);
+      if (items === (document.demoItems ?? [])) return document;
+      const { demoItems: _was, ...rest } = document;
+      return { ...rest, ...(items.length > 0 ? { demoItems: items } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof DemoItemError ? error.message : "Plot can't change the Demolition List");
     }
   }
   if (isBomItemAction(action)) {
@@ -3990,6 +4006,10 @@ function applyActionCore(input: {
       return withDevices(document, applyPartSpot(document, action.deviceId, action.partId, action.spot), input.now);
     case "aimRadios":
       return withDevices(document, aimRadioPair(document.devices, action.deviceId, action.targetId), input.now);
+    case "setDeviceAlternate": {
+      const next = withAlternate(document.devices, action.deviceIds, action.alternate);
+      return next === document.devices ? document : withDevices(document, next, input.now);
+    }
     case "setDeviceStatus": {
       if (!isDeviceStatus(action.status)) throw new PlotDocumentError("A Block's status is New, Existing to remain, Existing to relocate or Remove");
       // A relocated Device's new spot is on its own plan, like any drop (bughunt 15: --to 999,999 put it off the page).
@@ -5201,6 +5221,7 @@ export function parsePlotValue(input: unknown, asLockCopy = false): PlotDocument
     ...(raw.notesLive === true ? { notesLive: true as const } : {}),
     ...((sets) => (sets.length > 0 ? { layerSets: sets } : {}))(parseLayerSets(raw.layerSets)),
     ...((items) => (items ? { bomItems: items } : {}))(parseBomItems(raw.bomItems)),
+    ...((items) => (items ? { demoItems: items } : {}))(parseDemoItems(raw.demoItems)),
     ...((labor) => (labor ? { labor } : {}))(parseJobLabor(raw.labor)),
     ...((notes) => (notes ? { cellNotes: notes } : {}))(parseCellNotes(raw.cellNotes)),
     // A PLT from before the counter seeds it from its highest tag; a saved one is never lowered.

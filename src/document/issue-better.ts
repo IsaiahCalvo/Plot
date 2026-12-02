@@ -39,8 +39,11 @@ type TitleSheet = Pick<Sheet, "ownSite" | "building">;
 export function titleLinePools<T extends TitleSheet>(sheets: readonly T[], field: string): T[][] {
   const site = field === "site" || field === "address";
   if (!site) return [[...sheets]];
-  const pool = sheets.filter((sheet) => !sheet.ownSite);
   const key = (sheet: T) => (sheet.building ?? "").trim().toLowerCase();
+  // A building with an own-site Sheet has its own site on every Sheet of it: own-site on B03 and not on B02, both
+  // Facilities Maintenance, still warned that B02's site differs from the set's (set 9 job 04 bug 6).
+  const ownBuildings = new Set(sheets.filter((sheet) => sheet.ownSite).map(key).filter(Boolean));
+  const pool = sheets.filter((sheet) => !sheet.ownSite && !ownBuildings.has(key(sheet)));
   const buildings = new Set(pool.map(key).filter(Boolean));
   if (buildings.size < 2) return [pool];
   const groups = new Map<string, T[]>();

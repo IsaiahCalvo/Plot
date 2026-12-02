@@ -80,7 +80,7 @@ export function serializeSetScheduleXlsx(host: SetScheduleHost, kind: SetSchedul
 export function serializeSetSchedulesBook(host: SetScheduleHost, extra: readonly XlsxTab[] = []): Uint8Array {
   // The Demolition List gets its tab only on a job that removes something.
   // The Wi-Fi Schedule takes a tab once an access point has a radio plan, as its Sheet does.
-  const kinds = SET_SCHEDULE_KINDS.filter((kind) => (kind !== "demo" || host.devices.some((device) => device.status === "remove")) && (kind !== "wifi" || wifiDevices(host).length > 0));
+  const kinds = SET_SCHEDULE_KINDS.filter((kind) => (kind !== "demo" || host.devices.some((device) => device.status === "remove") || ((host as { demoItems?: readonly unknown[] }).demoItems ?? []).length > 0) && (kind !== "wifi" || wifiDevices(host).length > 0));
   return writeXlsxBook([...kinds.map((kind) => setScheduleTab(host, kind)), ...extra]);
 }
 

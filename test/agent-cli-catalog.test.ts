@@ -181,6 +181,11 @@ const ALL = [
   "setSheetLineUp",
   // The scale a plan's PDF says it is, fixed without placing the plan again (KAL-612 fixes 115): plot sheet scale --printed.
   "setUnderlayPrinted",
+  // Old closet gear with no Block on the Demolition List (KAL-612 fixes 145): plot demo add, plot demo remove.
+  "addDemoItems",
+  "deleteDemoItems",
+  // A Device priced as an add alternate (KAL-612 fixes 145): plot device set --alternate.
+  "setDeviceAlternate",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

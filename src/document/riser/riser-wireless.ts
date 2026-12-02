@@ -10,8 +10,8 @@ import { isRadioDevice } from "../radio-words.ts";
  * Link: PTP-1-01 to PTP-1-02", where it drew the school's IDF and the pole as two islands. Schneider and
  * the makers' own diagrams draw a radio hop as a dashed run between the two ends.
  *
- * A radio's mate is the nearest other radio on its own plan Sheet homed to a different closet. A radio
- * with no such mate draws nothing.
+ * A radio's mate is the radio it is aimed at (or that is aimed at it), else the nearest other radio on its own plan
+ * Sheet homed to a different closet that is aimed at no other. A radio with no such mate draws nothing.
  */
 
 export const WIRELESS_ID = "wireless:";
@@ -32,10 +32,17 @@ export function wirelessLinks(host: HomeHost, plan: ClosetPlan): Backbone[] {
     return home ? [{ device, closetId: home.closet.id, sheetId: device.placement.sheetId, x: device.placement.xIn, y: device.placement.yIn }] : [];
   });
   const links = new Map<string, { a: string; b: string; tags: [string, string][] }>();
+  const devices = host.devices as readonly Device[];
   for (const radio of radios) {
-    const mate = radios
-      .filter((other) => other.sheetId === radio.sheetId && other.closetId !== radio.closetId)
-      .sort((p, q) => Math.hypot(p.x - radio.x, p.y - radio.y) - Math.hypot(q.x - radio.x, q.y - radio.y))[0];
+    // A radio aimed at another (`device range --aim`), or aimed at, pairs with that one alone: the nearest radio was the
+    // other building radio on the same wall, so the riser paired the two building radios (set 9 job 04 bug 2).
+    const partner = devices.find((other) => other.id !== radio.device.id && (other.id === radio.device.range?.linkTo || other.range?.linkTo === radio.device.id));
+    const aimed = partner ? radios.find((other) => other.device.id === partner.id && other.closetId !== radio.closetId) : undefined;
+    const mate = partner
+      ? aimed
+      : radios
+          .filter((other) => other.sheetId === radio.sheetId && other.closetId !== radio.closetId && !devices.some((one) => one.id !== other.device.id && (one.id === other.device.range?.linkTo || one.range?.linkTo === other.device.id)))
+          .sort((p, q) => Math.hypot(p.x - radio.x, p.y - radio.y) - Math.hypot(q.x - radio.x, q.y - radio.y))[0];
     if (!mate) continue;
     // One link per pair of closets, from the closet listed first (the main closet's side reads as the sender).
     const [from, to] = plan.closets.findIndex((c) => c.id === radio.closetId) <= plan.closets.findIndex((c) => c.id === mate.closetId) ? [radio, mate] : [mate, radio];

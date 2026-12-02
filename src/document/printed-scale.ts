@@ -27,6 +27,23 @@ function inchesOf(text: string): number {
   return total;
 }
 
+/** The paper inches architects print a scale at: 1/16" to 3" (scale.ts's standard list). */
+const ARCH_INCHES = new Set(standardScales().map((scale) => Math.round(inchesOf(scale.label.split('"')[0]!) * 1e6)));
+const isArchInches = (inches: number): boolean => ARCH_INCHES.has(Math.round(inches * 1e6));
+
+/**
+ * A scale note's paper inches. A view title's number sits just before its scale ("ZONE PLAN - FIRST FLOOR 1
+ * 1/16"=1'-0"", RSA's FM-E001 and PU-E001, set 9 job 04): a whole digit and a fraction that make no standard scale
+ * together, where the fraction alone is one, read as the fraction. 1 1/2" = 1'-0" is a standard scale and stays.
+ */
+function archInches(text: string): number {
+  const whole = inchesOf(text);
+  const parts = text.trim().split(/\s+/);
+  if (parts.length < 2 || isArchInches(whole)) return whole;
+  const fraction = inchesOf(parts[parts.length - 1]!);
+  return isArchInches(fraction) ? fraction : whole;
+}
+
 /**
  * Paper inches per real inch for each scale note in the text, most common
  * first. A plan sheet often notes a detail's scale too; the plan's scale is
@@ -42,7 +59,7 @@ export function printedScalesIn(text: string): number[] {
   };
   const flat = text.replace(/\s+/g, " ");
   for (const match of flat.matchAll(ARCH)) {
-    const paperIn = inchesOf(match[1]!);
+    const paperIn = archInches(match[1]!);
     // 1" = 1'-0" and bigger are details; a floor plan is never over 3" = 1'-0".
     if (paperIn > 0 && paperIn <= 3) add(paperIn / 12, match.index ?? 0);
   }
