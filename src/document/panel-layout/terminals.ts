@@ -203,6 +203,42 @@ function istarPointTerminal(spec: TypicalSpec, landing: Landing, k: Conductor): 
   return `${tag} (${point.board.position}) Input ${point.port} ${role.second ? "(2nd)" : "(1st)"}`;
 }
 
+/**
+ * Inputs on each board that serves doors, from the makers' sheets: Mercury LP1502 (PLT-05244), MR52 (PLT-05248) and
+ * MP1502 (data sheet) have 8, the LP1501 and MP1501 2 (catalog.ts), the HID VertX V100 a Door Monitor and a REX per
+ * reader, 4 in all (V100 Installation Guide). A door takes two (contact and REX), so a 2-door Mercury board keeps
+ * IN5 to IN8 spare.
+ */
+const BOARD_INPUTS: Readonly<Record<string, number>> = { LP1502: 8, MR52: 8, MP1502: 8, LP1501: 2, MP1501: 2, V100: 4 };
+
+/** True for an intercom station's door release run to a panel input (A41, A49, A50: E1 "To Access Control Panel (Input)"). */
+function isIntercomRelease(spec: TypicalSpec, cable: CableSpec): boolean {
+  if (!/\(Input\)/.test(cable.home ?? "")) return false;
+  return cable.conductors.some((k) => k.to.some((t) => spec.parts.find((p) => p.id === t.part)?.kind === "intercom"));
+}
+
+/**
+ * Where an intercom's door release lands on its door's board. The 2N and Aiphone door stations close "a supervised
+ * input on the panel" (EDC OWNCS SEC-K01 p.8: "MR52 supervised input"; Schneider Galaxy K3 E1 "To Access Control
+ * Panel"), so it takes the first input past the doors' own: door n on a 2-door Mercury board takes IN(4+n), each wire
+ * its own screw as the door inputs print. A board whose inputs the doors use up (a V100, an LP1501) ties the release
+ * to the door's REX input, as Fox Lane MS's engineer draws it on the existing panel ("tie in relay to the REX inputs
+ * for each door", 2 Door Access Control Diagram, detail 8); its two 2N doors on V100s printed a blank Terminations
+ * cell (blind test set 9 job 01 round 4 bug 2). Undefined for a board Plot has no input count for.
+ */
+function releaseInput(board: { readonly maker: string; readonly model: string; readonly doors?: number }, port: number, portWords: string, color: string): string | undefined {
+  const model = board.model.replace(/^MC-/, "");
+  const inputs = BOARD_INPUTS[model];
+  if (inputs === undefined) return undefined;
+  const doors = board.doors ?? 1;
+  const input = 2 * doors + port;
+  if (input <= inputs) return `IN${input} ${/red|white/i.test(color) ? "(1st)" : "(2nd)"}`;
+  // The REX pair's own words: White is the + (or 1st) screw, Green the other.
+  const rexColor = /red|white/i.test(color) ? "White" : "Green";
+  const rex = board.maker === "HID" ? vertx("L2", rexColor) : mercury("L2", rexColor, port);
+  return rex ? `${portWords} ${rex} (shared with the REX)` : undefined;
+}
+
 export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableSpec, k: Conductor): string | null {
   if (k.spare) return null;
   const board = landing.board;
@@ -214,6 +250,11 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   // On a Verkada controller's AUX input: the signal on IN, the return on the GND beside it (hub job 138 gap 1).
   if (landing.input && board?.product.maker === "Verkada") return /red|white/i.test(k.color) ? port : `GND (${port})`;
   if (landing.input && board) return `${port} ${/red|white/i.test(k.color) ? "(1st)" : "(2nd)"}`;
+  // An intercom's door release (E1) lands on the board's first spare input, else beside the door's REX.
+  if (board && isIntercomRelease(spec, cable)) {
+    const release = releaseInput(board.product, landing.port, port, k.color);
+    if (release !== undefined) return release;
+  }
   // A Brivo door port prints its own words, whatever board a Mercury or Verkada Typical named (hub job 128).
   const onBrivo = board?.product.maker === "Brivo" ? brivo(cable.code, k.color) : undefined;
   if (onBrivo) return `${port} ${onBrivo}`;

@@ -2584,3 +2584,16 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
 | The lift rental on an add alternate | EDC's Copper Calculator rents the lift by the job's count of drops that need one (C22:D22: a day to 10, a week to 50). The tester: "the alternate should get the day, or nothing past the base bid's week". An alternate the owner may buy alone needs its own lift; one bought with the base bid shares the base bid's | Each bid by its own count: the base bid's cameras up high set its tier, the alternate's its own (Anchorage: base 10, a day; alternate 2, a day) |
+
+## KAL-612 fixes 156 (blind test set 9 round 4, small bugs)
+
+| Rule | Evidence | Plot's rule |
+| --- | --- | --- |
+| A clock moved onto the CWG Block | Clock tags name the kind, a G for the wire guard (docs/reference/clock-design.md 4a); Primex's guarded clocks are Z14 and Z15 (Z14's note, Primex 100-000345). Baxter ES round 4 moved CW-1-08 onto CWG and fixed the tag and Typical by hand | `device block` gives a clock the new Block's tag, and a plain clock on CWG the guarded twin of its Typical (Z2 to Z3, Z11 to Z14, Z13 to Z15) |
+| Where an intercom's door release lands on the panel | EDC OWNCS (set 2 job 09) SEC-K01 p.8: "IX-DV contact ... MR52 supervised input". Fox Lane MS (set 9 job 01) 2 Door Access Control Diagram, detail 8: "Existing door control panel. Tie in relay to the REX inputs for each door" | The first spare input on the door's board (IN5, IN6 on a 2-door Mercury board); on a board with none (V100, LP1501) the door's REX input, marked "shared with the REX" |
+
+### Owner's calls (fixes 156)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A release on a board that has a spare input: spare input or REX? | OWNCS lands it on an MR52 input; Fox Lane ties it to the REX inputs, on an existing panel whose inputs are not shown | The spare input where the board has one (the A41, A49 and A50 notes say "a supervised input on the panel"); the REX only where none is left |

@@ -56,3 +56,39 @@ describe("item 1: a Sapling clock moved onto the CWG Block", () => {
     expect(words(await cli.ok("job", "check", JOB))).not.toMatch(/Put a wire guard on/);
   });
 });
+
+type Row = { cells: Record<string, string> };
+type Schedule = { groups: { heading?: string; rows: Row[] }[] };
+const allRows = (s: Schedule): Row[] => s.groups.flatMap((g) => g.rows);
+
+/** A closet, a panel of the given model and two intercom doors of the given Typical on it. */
+const intercomDoors = (model: string, typical: string) => useJob(async (c) => {
+  await c.ok("closet", "add", JOB, "--floor", "1", "--name", "IDF 1");
+  await c.ok("closet", "spot", JOB, "IDF 1", "--sheet", "B01", "--at", "1,1");
+  await c.ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "2,2", "--closet", "IDF 1");
+  await c.ok("panel", "set", JOB, "ACP-1-01", "--model", model);
+  await c.ok("block", "add", JOB, "--name", "2N Door", "--figure", "cardReader", "--category", "Doors", "--prefix", "CR", "--typical", typical);
+  await c.ok("device", "add", JOB, "--block", "2N Door", "--sheet", "B01", "--at", "10,10", "--at", "12,10", "--closet", "IDF 1", "--panel", "ACP-1-01");
+});
+const releaseCells = async (cli: ReturnType<typeof useJob>) =>
+  allRows((await cli.ok("schedule", "show", JOB, "cable")) as Schedule).filter((r) => r.cells.Cable === "E1").map((r) => `${r.cells.From}: ${r.cells.Terminations}`);
+
+describe("item 2: an intercom door's release run names its panel terminals (job 01 bug 2)", () => {
+  const v100 = intercomDoors("V100", "A49");
+  it("ties the 2N release to each door's REX input on a V100, which has no spare input", async () => {
+    expect(await releaseCells(v100)).toEqual([
+      "CR-1-01: Red: Reader 1 REX + (shared with the REX), Black: Reader 1 REX - (shared with the REX)",
+      "CR-1-02: Red: Reader 2 REX + (shared with the REX), Black: Reader 2 REX - (shared with the REX)",
+    ]);
+  });
+});
+
+describe("item 2: on a 2-door Mercury board the release takes a spare input", () => {
+  const mercury = intercomDoors("LP1502", "A41");
+  it("lands door 1 on IN5 and door 2 on IN6, past the doors' own IN1 to IN4", async () => {
+    expect(await releaseCells(mercury)).toEqual([
+      "CR-1-01: Red: IN5 (1st), Black: IN5 (2nd)",
+      "CR-1-02: Red: IN6 (1st), Black: IN6 (2nd)",
+    ]);
+  });
+});
