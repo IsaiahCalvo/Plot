@@ -126,7 +126,7 @@ function kindTask(rate: LaborRate, kinds: ReadonlyMap<string, number>, qty: numb
     // Panic buttons and tamper switches take the sensor row too (KAL-612 fixes 128): its words name them.
     const named = [...kinds.entries()].filter(([, n]) => n > 0);
     const plain = qty - named.reduce((sum, [, n]) => sum + n, 0);
-    const words = [...(plain > 0 ? ["motion sensor or contact"] : []), ...named.map(([kind]) => kind)];
+    const words = [...(plain > 0 ? ["motion sensor", "contact"] : []), ...named.map(([kind]) => kind)];
     if (plain <= 0 && words.length === 1) return `${words[0]![0]!.toUpperCase()}${words[0]!.slice(1)}, mount`;
     return rate.task.replace("(motion sensor or contact)", `(${words.length > 1 ? `${words.slice(0, -1).join(", ")} or ${words.at(-1)}` : words[0]})`);
   }

@@ -236,3 +236,31 @@ describe("item 5: gear set on an alarm expander Block", { timeout: 240_000 }, ()
     expect(after.closets[0]!.boxes.find((box) => box.tag === "BE-1-01")).toMatchObject({ maker: "Bosch", model: "B208" });
   });
 });
+
+describe("item 1 and 2 on a two-floor job (blind test set 8 job 03)", { timeout: 240_000 }, () => {
+  it("makes a new DB a wired panic on DSC, names it in the sensor row and hangs an added expander in each floor's closet", async () => {
+    await alarmJob("R", "dsc");
+    const sheet = (await ok("sheet", "add", "R", "--section", "B", "--name", "Second Floor Plan", "--floor", "2")) as { sheet?: string; id?: string };
+    const upstairs = sheet.sheet ?? sheet.id ?? "B02";
+    await ok("closet", "add", "R", "--floor", "2", "--name", "IDF-2");
+    await ok("closet", "spot", "R", "IDF-2", "--sheet", upstairs, "--at", "8,8");
+    // 15 contacts and the panic button fill the panel and one expander on floor 1; Plot adds a second only as zones run
+    // out, and hangs it in the closet the next point's cable runs to.
+    await contacts("R", 15);
+    await ok("device", "add", "R", "--block", "DB", "--sheet", "B01", "--at", "4,9");
+    for (const x of ["3", "4"]) await ok("device", "add", "R", "--block", "DPC", "--sheet", upstairs, "--at", `${x},3`);
+    const zones = await rows("R", "intrusion");
+    const db = zones.find((row) => row.cells["Point Name"] === "DB-1-01")!.cells;
+    expect(db["Block Type"]).toBe("Wired Panic Button");
+    // DB-1-01 sorts before DPC-1-01, so it takes the panel's first zone and DPC-1-08 the added expander's.
+    expect(db["Panel/Expander and Input"]).toBe("BP-1-01 Z1 (auto)");
+    expect(zones.find((row) => row.cells["Point Name"] === "DPC-1-08")!.cells["Panel/Expander and Input"]).toBe("BE-1-01 Z1 (auto)");
+    const added = zones.filter((row) => row.cells["Block Tag"] === "BE").map((row) => [row.cells["Point Name"], row.cells.Location]);
+    expect(added).toEqual([["BE-1-01", expect.stringContaining("MDF")], ["BE-2-01", expect.stringContaining("IDF-2")]]);
+    expect(zones.filter((row) => (row.cells["Panel/Expander and Input"] ?? "").startsWith("BE-2-01 Z")).map((row) => row.cells["Point Name"])).toEqual(["DPC-2-01", "DPC-2-02"]);
+    expect(JSON.stringify(await ok("gear", "list", "R", "IDF-2"))).toContain("BE-2-01");
+    const labor = (await ok("labor", "show", "R")) as { lines: Line[] };
+    expect(labor.lines.find((line) => line.rate === "ac.alarm.point")!.task).toBe("Alarm sensor (motion sensor, contact or panic button), mount");
+    expect(JSON.stringify(await ok("job", "check", "R"))).not.toMatch(/No wireless hub|No free zone/);
+  });
+});
