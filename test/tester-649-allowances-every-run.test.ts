@@ -7,6 +7,7 @@ import { applyAction, type PlotDocument } from "../src/document/index.ts";
 import { parsePlot } from "../src/document/model.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { AT_THE_RADIO, cableRunsOf } from "../src/document/set-schedules/cable.ts";
+import { deviceHomeFeet } from "../src/document/set-schedules/route-estimate.ts";
 import { turnstileBank } from "../src/document/set-schedules/turnstile-runs.ts";
 import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 import { typicalCode } from "../src/document/typicals.ts";
@@ -63,6 +64,26 @@ describe("a chained gateway's leg takes the job's settings", () => {
     expect(legOf(withSettings(high, { ceilingFt: 12 })).feet).toBe(165);
     expect(legOf(withSettings(high, { ceilingFt: 12, deviceSlackFt: 1 })).length).toBe("165 ft");
     expect(legOf(withSettings(high, { ceilingFt: 12, deviceSlackFt: 3 })).length).toBe("170 ft");
+  });
+});
+
+describe("a run from one Device to another climbs to the higher of the ceiling and the two mounts", () => {
+  const mounted = (cam: string, radio: string): PlotDocument => {
+    let doc = gatewayJob();
+    for (const [tag, value] of [["GW-1-01", radio], ["GW-1-02", cam]] as const) doc = applyAction({ document: doc, action: { type: "editScheduleField", deviceId: doc.devices.find((d) => d.name === tag)!.id, field: "mountHeight" as never, value } });
+    return doc;
+  };
+  const feet = (doc: PlotDocument) => deviceHomeFeet(doc as never, doc.devices.find((d) => d.name === "GW-1-02")!, doc.devices.find((d) => d.name === "GW-1-01")!)!.feet;
+
+  it("keeps the 10 ft climb from 18 ft to 28 ft under a 12 ft ceiling (Codex on PR 663)", () => {
+    const doc = mounted("18 ft", "28 ft");
+    expect(feet(withSettings(doc, { ceilingFt: 12 }))).toBe(feet(doc));
+  });
+
+  it("adds the drop at both ends of two Devices at 8 ft under a 10 ft ceiling", () => {
+    const doc = mounted("8 ft", "8 ft");
+    // 2 ft down at each end: 4 ft, one 5 ft step.
+    expect(feet(withSettings(doc, { ceilingFt: 10 }))).toBe(feet(doc)! + 5);
   });
 });
 

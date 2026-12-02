@@ -75,6 +75,14 @@ describe("the closet pick holds the cable as installed to 295 ft (#657)", { time
     await ok("schedule", "allowances", "Z", "--closet-slack", "0");
     expect(await closetOf("Z", "C-2-01")).toBe("TC-F");
   });
+
+  it("keeps a 285 ft route with no settings on its floor's closet at 295 ft, as before", async () => {
+    // Codex on PR 663: 285.05 ft of route and 10 ft of slack print 295 ft, within the limit; the unrounded 295.05 moved it.
+    await twoFloors("P");
+    await ok("device", "add", "P", "--block", "C", "--sheet", "B01", "--at", "21.505,13", "--location", "Hall");
+    expect(await closetOf("P", "C-2-01")).toBe("TC-F");
+    expect((await cable("P")).find((row) => row.From === "C-2-01")?.Length).toBe("295 ft");
+  });
 });
 
 describe("a typed backbone length beats the stacked plan's guess (#659)", { timeout: 240_000 }, () => {
@@ -86,6 +94,19 @@ describe("a typed backbone length beats the stacked plan's guess (#659)", { time
     expect(guessed?.Pathway).toMatch(/down 1 floor to TC-D/);
     await ok("riser", "backbone", "edit", "T", "--from", "TC-F", "--to", "TC-D", "--length", "400");
     const row = (await cable("T")).find((one) => one.From === "C-2-01");
+    expect(row?.Pathway).toBe("Estimate: no route drawn, backbone to TC-D");
+    expect(Number((row?.Length ?? "").replace(/[^0-9.]/g, ""))).toBeGreaterThan(400);
+  });
+
+  it("keeps the typed backbone when a nearer closet on the floor has none", async () => {
+    // Codex on PR 663: TC-X on floor 2 with no backbone took the camera back to the floor-rule guess, 355 ft.
+    await twoFloors("X");
+    await ok("closet", "floor-rule", "X", "--floor", "2", "--closet", "TC-D");
+    await ok("device", "add", "X", "--block", "C", "--sheet", "B01", "--at", "5,4", "--location", "Hall");
+    await ok("riser", "backbone", "edit", "X", "--from", "TC-F", "--to", "TC-D", "--length", "400");
+    await ok("closet", "add", "X", "--floor", "2", "--name", "TC-X", "--backbone", "none");
+    await ok("closet", "spot", "X", "TC-X", "--sheet", "B01", "--at", "10,7");
+    const row = (await cable("X")).find((one) => one.From === "C-2-01");
     expect(row?.Pathway).toBe("Estimate: no route drawn, backbone to TC-D");
     expect(Number((row?.Length ?? "").replace(/[^0-9.]/g, ""))).toBeGreaterThan(400);
   });
