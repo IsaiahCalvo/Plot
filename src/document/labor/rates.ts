@@ -130,6 +130,10 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("ac.intercom.run", "Access Control", "CAT 6A run to an intercom or master station", "cable run", h(1.5, "ac-wiring"), `${AC2}!C34 (WIRING.CAT6_CTRL)`),
   r("ac.intercom.mount", "Access Control", "Intercom master station, mount", "job", h(2, "ac-head"), `${AC2}!M28 (into B37)`),
   r("ac.intercom.setup", "Access Control", "Intercom, set up and test", "job", h(2, "ac-head"), `${AC2}!M29 (priced at B40 in B45)`),
+  // M29's 2 h set up OWNCS's two stations, the IX-MV7-W master and one IX-DV door station (B34: 2 CAT 6A runs), so each
+  // station past those two takes 1 h more: each is its own IP address, call list and door release in the maker's set-up
+  // tool. Harrison's 4 door stations and a master (blind test set 8 job 03) took the one 2 h. Owner's call (fixes 134).
+  r("ac.intercom.station", "Access Control", "Intercom, set up and test each station past the first two", "station", h(1, "ac-head"), `${AC2}!M29 (2 h for OWNCS's master and one door station, 1 h a station)`),
   r("ac.elevator.setup", "Access Control", "Elevator, set up and test", "elevator", h(8, "ac-head"), `${AC2}!M27 (priced at B40 in B45)`),
   // Intrusion alarms, on the access calculator's rows as EDC prices them (AC_DPI above; owner's call,
   // rule-evidence-audit.md, fixes 113). Blind test set 7 job 02 listed 64 motion sensors, 9 sirens, a keypad, the panel
@@ -148,11 +152,17 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("ac.setup.verkada.door", "Access Control", "System set-up, Verkada", "door", usd(112.5), `${AC}!B45`),
   r("ac.setup.verkada.sensor", "Access Control", "System set-up, Verkada", "monitor-only door", usd(75), `${AC}!B45`),
   r("ac.setup.verkada.job", "Access Control", "System set-up, Verkada", "job", usd(375), `${AC}!B45`),
-  r("ac.setup.mercury.door", "Access Control", "System set-up, Mercury", "door", usd(300), `${AC}!B45 (i-Pro)`),
-  r("ac.setup.mercury.sensor", "Access Control", "System set-up, Mercury", "monitor-only door", usd(100), `${AC}!B45 (i-Pro)`),
-  r("ac.setup.mercury.job", "Access Control", "System set-up, Mercury", "job", usd(1200), `${AC}!B45 (i-Pro)`),
+  // The calculator's i-Pro set-up and project management (every non-Verkada system: Mercury, Lenel, AMAG, HID) are
+  // dollars (Labor Database CONFIG.PER_DOOR $300, CONFIG.PER_DPI $100, CONFIG.BASE $1,200, PM.PER_DOOR $50). V2.1.3's B45
+  // prices its other set-up work as hours at the head-end tech's B40 ("+(M27+M29)*B40"), so Plot gives these the same
+  // dollars as hours of that crew: $300 / $250 = 1.2 h a door, 0.4 h a monitor-only door, 4.8 h a job, 0.2 h of project
+  // management a door. Washington Irving and Waterfowl (blind test set 8 jobs 02 and 04) left them out of the hour total.
+  // An owner's call in docs/research/rule-evidence-audit.md ("Owner's calls (fixes 134)"). Verkada stays in dollars.
+  r("ac.setup.mercury.door", "Access Control", "System set-up, Mercury", "door", h(1.2, "ac-head"), `${AC2}!B45 (Labor Database CONFIG.PER_DOOR, i-Pro, $300, as hours at B40's $250)`),
+  r("ac.setup.mercury.sensor", "Access Control", "System set-up, Mercury", "monitor-only door", h(0.4, "ac-head"), `${AC2}!B45 (Labor Database CONFIG.PER_DPI, i-Pro, $100, as hours at B40's $250)`),
+  r("ac.setup.mercury.job", "Access Control", "System set-up, Mercury", "job", h(4.8, "ac-head"), `${AC2}!B45 (Labor Database CONFIG.BASE, i-Pro, $1,200, as hours at B40's $250)`),
   r("ac.pm.verkada", "Access Control", "Project management, engineering and documents", "door", usd(40), `${AC}!B46`),
-  r("ac.pm.mercury", "Access Control", "Project management, engineering and documents", "door", usd(50), `${AC}!B46 (i-Pro)`),
+  r("ac.pm.mercury", "Access Control", "Project management, engineering and documents", "door", h(0.2, "ac-head"), `${AC2}!B46 (Labor Database PM.PER_DOOR, i-Pro, $50, as hours at B40's $250)`),
   // Cameras: i-PRO from the CORP PRICE sheet EDC priced Drinq Linq with; Verkada from its Labor Calculator.
   r("ipro.indoor", "Video", "Indoor camera, mount and focus", "camera", h(1, "ipro"), `${IPRO}!C3`),
   r("ipro.outdoor", "Video", "Outdoor camera, mount and focus", "camera", h(2, "ipro"), `${IPRO}!C4`),
@@ -169,6 +179,11 @@ export const LABOR_RATES: readonly LaborRate[] = [
   // each 32 cameras or part, so a 125-camera garage is not set up in a day (blind test set 6 job 01; owner's call,
   // rule-evidence-audit.md, "VMS set-up by camera count").
   r("ipro.vms", "Video", "Set up the VMS", "32 cameras", h(8, "ipro"), `${IPRO}!C7`),
+  // New cameras on the owner's existing recorder (an NVR by others that says existing, or an existing NVR Device) still
+  // have to be added to that VMS: named, streams and recording set, a quarter hour a camera, the same 8 h for each 32 as
+  // the set-up row. Washington Irving's 89 cameras on the district's Avigilon ACC (blind test set 8 job 02) took none.
+  // Owner's call (fixes 134). A new recorder another trade buys keeps no hours (fixes 113).
+  r("ipro.vms.add", "Video", "Add the new cameras to the existing VMS", "32 cameras", h(8, "ipro"), `${IPRO}!C7 (the VMS set-up row, for each 32 cameras)`),
   // A pendant (hung on a pipe from the deck, a beam or a light grid) and a pole camera go up on a lift or tall ladder
   // like an outdoor one, so CORP PRICE's outdoor row prices them: EDC's Kuhl calculator (3.9) puts its pendant-cap
   // four-sensors on the Outdoor row (C7), and Carteret's pole cameras are outdoor rows too (owner's call,

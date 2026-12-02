@@ -732,8 +732,19 @@ const ISTAR_HEAD = /^GCM$/i;
 const ISTAR_SUB = /\bUSTAR-ACM(-SE)?\b|\bGSTAR-ACM(-SE)?\b/i;
 const ISTAR_IO = /^[IR]\/8$/i;
 const ISTAR_BOARD = (part: string): boolean => ISTAR_HEAD.test(part) || ISTAR_SUB.test(part) || ISTAR_IO.test(part);
-const isHead = (part: string): boolean => MERCURY_HEAD.test(part) || AMAG_HEAD.test(part) || ISTAR_HEAD.test(part);
-const isSub = (part: string): boolean => (MERCURY_SUB.test(part) && !MERCURY_IO.test(part)) || AMAG_SUB.test(part) || ISTAR_SUB.test(part);
+/**
+ * HID VertX (catalog.ts VERTX_*): the V1000 networked controller has no reader port, each V100 runs two readers on its
+ * RS-485. No EDC calculator prices VertX, so its boards take the Trove rows by the doors each enclosure runs and its
+ * set-up the calculator's i-Pro (non-Verkada) rows, as AMAG's and iSTAR's do. A job of V100s alone ties them into the
+ * owner's V1000, the calculator's AC System Type EXISTING. Fox Lane (blind test set 8 job 01) listed 4 V100s under No
+ * rate. Owner's call, rule-evidence-audit.md ("Owner's calls (fixes 134)").
+ */
+const VERTX_HEAD = /\bV-?1000\b/i;
+const VERTX_SUB = /\bV-?100\b/i;
+const VERTX_BOARD = (part: string): boolean => VERTX_HEAD.test(part) || VERTX_SUB.test(part);
+const VERTX_FAMILY = "HID VertX";
+const isHead = (part: string): boolean => MERCURY_HEAD.test(part) || AMAG_HEAD.test(part) || ISTAR_HEAD.test(part) || VERTX_HEAD.test(part);
+const isSub = (part: string): boolean => (MERCURY_SUB.test(part) && !MERCURY_IO.test(part)) || AMAG_SUB.test(part) || ISTAR_SUB.test(part) || VERTX_SUB.test(part);
 
 /**
  * Doors one board runs, for the Trove rows ("2 Door", "4 Door", "8 Door", "16 Door Trove", V2.1.3 B26 to B29): an
@@ -743,7 +754,7 @@ const isSub = (part: string): boolean => (MERCURY_SUB.test(part) && !MERCURY_IO.
 function boardDoors(part: string): number {
   const amag = /\bM2150-?(\d)D(B?C)\b/i.exec(part);
   if (amag) return Number(amag[1]);
-  if (/\bLNL-?X3300\b|\bM2150-?DBU\b/i.test(part) || ISTAR_HEAD.test(part)) return 0;
+  if (/\bLNL-?X3300\b|\bM2150-?DBU\b/i.test(part) || ISTAR_HEAD.test(part) || VERTX_HEAD.test(part)) return 0;
   if (ISTAR_SUB.test(part)) return 8;
   if (/\b[LEM]P-?1501\b|\bMR-?5[01]\b|\bLNL-?1300\b/i.test(part)) return 1;
   return isHead(part) || isSub(part) ? 2 : 0;
@@ -857,7 +868,9 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   // new AC12 replacing LenelS2 (Bradley Creek 4 doors, 1 h; Murrayville 12 doors, 3 h). It is the line that prices the
   // old system's removal; the calculator has no other.
   const takeover = anyNew && boardDevices.some((device) => isReplacement(device));
-  head(anyNew && !takeover ? "ac.system.new" : "ac.system.existing", doors);
+  // V100s with no V1000 on the job join the owner's VertX system: EXISTING, as Beaufort's add-on to Verkada is.
+  const tieIn = newBoards.length > 0 && newBoards.every(({ item }) => VERTX_SUB.test(item.partNumber));
+  head(anyNew && !takeover && !tieIn ? "ac.system.new" : "ac.system.existing", doors);
   if (takeover) t.notes.push("The new controllers replace an old system, so the head end is priced as a takeover (the calculator's AC System Type: Existing). That line covers taking the old system out.");
   head("ac.closet", closetCount);
   // The supplies of Verkada's hubs past the first, as the BOM buys them (set-schedules/bom.ts hubSupplyPlan). A closet's
@@ -885,7 +898,7 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
     // MERCURY_ENCLOSURE_BOARDS), and an AMAG closet has no tier of its own: each enclosure then takes the Trove row its
     // doors fill, the calculator's rows by doors, a second Trove past 16. Galaxy C2 and C1 (blind test set 6 job 02):
     // an LNL-X4420 with 7 LNL-1320s and two subpanels of 8 and 4 boards in C1E.TR; 550 Madison's LP1502 with 8 MR52s.
-    if (mine.some((item) => AMAG_BOARD.test(item.partNumber) || ISTAR_BOARD(item.partNumber)) || (tier === null && (heads.length > 0 || subs > 0))) {
+    if (mine.some((item) => AMAG_BOARD.test(item.partNumber) || ISTAR_BOARD(item.partNumber) || VERTX_BOARD(item.partNumber)) || (tier === null && (heads.length > 0 || subs > 0))) {
       troves(t, mine);
       for (const item of mine) {
         if (MERCURY_IO.test(item.partNumber) || AMAG_IO.test(item.partNumber) || AMAG_OUTPUT.test(item.partNumber) || ISTAR_IO.test(item.partNumber)) t.add("ac.board.io", 1, item.tag);
@@ -935,7 +948,7 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   if (anyNew) head("ac.training", Math.max(1, sites));
   // AMAG's M2150-AC24/4 input board is no Verkada AC24.
   const verkada = atDoor.length > 0 || newBoards.some(({ item }) => /\bAC\d\d\b/i.test(item.partNumber) && !AMAG_BOARD.test(item.partNumber)) || (newBoards.length === 0 && /verkada/i.test(doorWords));
-  const mercury = newBoards.some(({ item }) => isHead(item.partNumber));
+  const mercury = newBoards.some(({ item }) => isHead(item.partNumber) || VERTX_BOARD(item.partNumber));
   // New doors on the owner's existing Mercury panels (an LP1502, Lenel's LNL boards, Avigilon ACM on Mercury) still need
   // their set-up and project management: the calculator prices them per door on the same rows, as it does a Verkada add-on
   // (Beaufort, adding to Verkada, is EXISTING on C23 and keeps B45 and B46). Washington Irving (blind test set 8 job 02,
@@ -944,11 +957,13 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   const brand = verkada ? "verkada" : mercury || ownersMercury ? "mercury" : null;
   if (ownersMercury) t.notes.push("The new doors land on the owner's existing Mercury panels, so their set-up and project management take the Mercury rows.");
   // The Mercury rows' words name the boards the job buys: Lenel, AMAG, or Mercury itself (kept as it reads on a Mercury job).
-  const families = new Set(newBoards.filter(({ item }) => isHead(item.partNumber) || isSub(item.partNumber)).map(({ item }) => (AMAG_BOARD.test(item.partNumber) ? "AMAG" : LENEL_BOARD.test(item.partNumber) ? "Lenel" : ISTAR_BOARD(item.partNumber) ? ISTAR_FAMILY : "Mercury")));
+  const families = new Set(newBoards.filter(({ item }) => isHead(item.partNumber) || isSub(item.partNumber)).map(({ item }) => (AMAG_BOARD.test(item.partNumber) ? "AMAG" : LENEL_BOARD.test(item.partNumber) ? "Lenel" : ISTAR_BOARD(item.partNumber) ? ISTAR_FAMILY : VERTX_BOARD(item.partNumber) ? VERTX_FAMILY : "Mercury")));
   if (brand === "mercury" && families.size > 0 && !(families.size === 1 && families.has("Mercury"))) t.family = [...families].sort().join(" or ");
   elevatorControllers(ctx, panels);
   if (newBoards.some(({ item }) => LENEL_BOARD.test(item.partNumber))) t.notes.push("Lenel LNL boards are Mercury boards under Lenel part numbers, so they take the Mercury rows.");
   if (newBoards.some(({ item }) => ISTAR_BOARD(item.partNumber))) t.notes.push("No calculator prices iSTAR, so each kit takes the Mercury row its readers fill, and its set-up the Mercury set-up.");
+  if (newBoards.some(({ item }) => VERTX_BOARD(item.partNumber))) t.notes.push("No calculator prices HID VertX, so its boards take the Mercury rows by the doors each enclosure runs, and its set-up the Mercury set-up.");
+  if (tieIn) t.notes.push("The V100 boards join the owner's VertX controller, so the head end is priced as an add-on to that system.");
   if (newBoards.some(({ item }) => AMAG_BOARD.test(item.partNumber))) t.notes.push("No calculator prices AMAG, so its boards take the Mercury rows by the doors each enclosure runs, and its set-up the Mercury set-up.");
   if (!brand) {
     t.notes.push("System set-up and project management have no rate: Plot finds no Verkada or Mercury controller to price them by.");
@@ -962,7 +977,8 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   head(`ac.setup.${brand}.sensor`, setMonitors);
   if (setDoors + setMonitors > 0) head(`ac.setup.${brand}.job`, 1);
   head(`ac.pm.${brand}`, doors);
-  t.notes.push("System set-up and project management are in dollars, as EDC's calculator has them, with no hours.");
+  if (brand === "verkada") t.notes.push("System set-up and project management are in dollars, as EDC's calculator has them, with no hours.");
+  else t.notes.push("System set-up and project management are EDC's calculator dollars as hours of the head-end tech, so they count in the hour total.");
   if (owned.reader + owned.monitor > 0) t.notes.push(`The owner furnishes ${owned.reader + owned.monitor} door${owned.reader + owned.monitor === 1 ? "" : "s"}. They take install hours only: their system set-up is the owner's.`);
 }
 
@@ -1122,7 +1138,15 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[
   t.scope = head;
   const vmsCameras = othersRecord ? 0 : Math.min(setUp, recorded);
   if (vmsCameras > 0) t.add("ipro.vms", Math.ceil(vmsCameras / 32));
-  if (recorded > 0 && othersRecord) t.notes.push("Every recorder is by others, so the VMS set-up is theirs and adds no hours.");
+  // A recorder that is the owner's own, already there (by others and its words say existing, or an existing NVR
+  // Device), still takes the new cameras: they are added to its VMS (rates.ts ipro.vms.add; blind test set 8 job 02).
+  const existingRecorder = (item: GearItem): boolean => (item.byOthers && /\bexisting\b/i.test(`${item.partNumber} ${item.description} ${item.label}`)) || (!!item.deviceId && byId.has(item.deviceId) && statusOf(byId.get(item.deviceId)!) === "existing");
+  const ownersVms = othersRecord && recorders.some(existingRecorder);
+  const added = ownersVms ? Math.min(setUp, recorded) : 0;
+  if (added > 0) {
+    t.add("ipro.vms.add", Math.ceil(added / 32));
+    t.notes.push("The new cameras record on the owner's existing recorder, so Plot counts adding them to its VMS (8 hours for each 32 cameras), not setting up the VMS.");
+  } else if (recorded > 0 && othersRecord) t.notes.push("Every recorder is by others, so the VMS set-up is theirs and adds no hours.");
   if (ownerCameras > 0) t.notes.push(`The owner furnishes ${ownerCameras} camera${ownerCameras === 1 ? "" : "s"}. They take install hours only: their set-up is the owner's.`);
   if (high > 0) t.add(liftRate(high), 1);
   t.scope = null;
@@ -1198,6 +1222,27 @@ function intrusionLabor(ctx: Ctx): void {
   }
   if (setUp > 0) t.add("ac.alarm.setup", setUp);
   if (unmeasured.length) t.notes.push(`No cable length yet, so alarm wiring distance adds no hours: ${unmeasured.join(", ")}.`);
+}
+
+/** A command keypad on an access controller's RS-485, by its words: Lenel's LNL-CK (library I25). */
+const COMMAND_KEYPAD = /\bLNL-?CK\b|\bcommand keypad\b/i;
+
+/**
+ * A command keypad that arms the alarm from the access controller (Lenel LNL-CK, library I25) is a keypad to EDC's
+ * calculator, as an alarm panel's keypad is: the reader rows (new 1.25 h, keypad 0.25 h) and its RS-485 run the alarm
+ * bus row (2 h). Waterfowl (blind test set 8 job 04) listed it under No rate.
+ */
+function commandKeypadLabor(ctx: Ctx): void {
+  const { doc, t } = ctx;
+  for (const device of doc.devices) {
+    if (!isWork(device) || ctx.handled.has(device.id) || !COMMAND_KEYPAD.test(wordsOf(doc, device, deviceTypical(doc, device)))) continue;
+    if (categoryOf(doc, device) === "intercoms" || isStation(doc, device)) continue;
+    ctx.handled.add(device.id);
+    const tag = ctx.tag(device);
+    t.addKind(statusOf(device) === "replace" ? "ac.reader.upgrade" : "ac.reader.new", 1, tag, KEYPAD_KIND);
+    t.add("ac.type.reader", 1, tag);
+    t.addKind("ac.alarm.bus", newRunCount(ctx.runs.get(device.id) ?? []), tag, "RS-485");
+  }
 }
 
 /** The bus an alarm Device's run rides: DSC's Corbus or Bell output, Bosch's SDI2 or Output A, else Verkada's RS-485. */
@@ -1680,9 +1725,16 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   const tabletOnly = ownIntercoms(ctx).length > 0 && stations.every((device) => newRunCount(ctx.drawn.get(device.id) ?? []) === 0);
   if (stations.length > 0 && !tabletOnly) {
     t.add("ac.intercom.mount", 1);
-    if (!stations.every((device) => isOwnerFurnished(device))) t.add("ac.intercom.setup", 1);
+    if (!stations.every((device) => isOwnerFurnished(device))) {
+      t.add("ac.intercom.setup", 1);
+      // M29's 2 h covers a master and one door station; each station past those two takes its own hour (rates.ts).
+      const doorStations = doc.devices.filter((device) => isWork(device) && !isOwnerFurnished(device) && !stations.includes(device) && (categoryOf(doc, device) === "intercoms" || (deviceTypical(doc, device)?.wiring?.parts ?? []).some((part) => part.kind === "intercom" && !part.existing && !part.byOthers)));
+      const setUp = [...stations.filter((device) => !isOwnerFurnished(device)), ...doorStations];
+      for (const device of setUp.slice(2)) t.add("ac.intercom.station", 1, ctx.tag(device));
+    }
   }
   intrusionLabor(ctx);
+  commandKeypadLabor(ctx);
   videoLabor(ctx, items);
   for (const device of doc.devices) {
     if (categoryOf(doc, device) !== "radios" || !isWork(device) || ctx.handled.has(device.id)) continue;

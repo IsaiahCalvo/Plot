@@ -55,8 +55,8 @@ Head end (B37 = C23:C32, B38 = C30 + C33 + C34):
 | C26 to C29 (i-Pro) | Mercury 1501/1502 alone 1.5, with 1 sub 3, up to 3 subs 4.5, up to 7 subs 6.5 | LP15xx boards and their MR sub boards in the closet |
 | C34 | 1.5 a CAT 6 run to a controller, at the wiring rate (B43 = B38 x B18) | Each new controller's own data runs |
 | C35, B47 | 6 hours a half day of training, $900 | One, when the system is new (Beaufort, adding to a system, sold none) |
-| B45 | Verkada: $112.50 a door, $75 a monitor-only door, $375 a job. i-Pro: $300, $100, $1,200 | Dollars only, as the calculator has them |
-| B46 | Verkada $40 a door, i-Pro $50 | Dollars only |
+| B45 | Verkada: $112.50 a door, $75 a monitor-only door, $375 a job. i-Pro: $300, $100, $1,200 | Verkada: dollars only, as the calculator has them. i-Pro (Mercury, Lenel, AMAG, iSTAR, VertX): the same dollars as hours at B40's $250, 1.2 h, 0.4 h and 4.8 h (fixes 134) |
+| B46 | Verkada $40 a door, i-Pro $50 | Verkada dollars only; i-Pro 0.2 h a door at B40 (fixes 134) |
 
 Crews (fixes 37): door $300 (B17), wiring $180 (B18), head end $250 (B40), from V2.1.3's Labor Database (RATE.DOOR_TECH,
 RATE.WIRING, RATE.HEADEND). Beaufort's quote tool (06/15/2026) has the same. OneKey's V1.4 (07/01/25) had $175, $150 and
@@ -77,7 +77,7 @@ The hours above are the same in V2.1.3. It adds these, each one row of `rates.ts
 | C33 WIRING.SHIELDED | 2 a run | A closet of Mercury sub boards with no host of its own: one RS-485 trunk to the host's closet (OWNCS B33 = 1, IDF 312) |
 | C27 to C29, i-Pro | 3, 4.5, 6.5 | Such a closet is its own enclosure, at the tier its sub count reaches (OWNCS: B27 for MDF's MP1502 with one MR52, B28 for IDF 312's three) |
 | C34 WIRING.CAT6_CTRL ("Cat6A field runs for intercom") | 1.5 a run | Each new data run of a desk or master station |
-| M28, M29 | 2 mount, 2 set-up and test (head-end crew) | Once a job with a desk or master station (OWNCS: IX-MV7-W in Main Office 102) |
+| M28, M29 | 2 mount, 2 set-up and test (head-end crew) | Once a job with a desk or master station (OWNCS: IX-MV7-W in Main Office 102). Each station past a master and one door station adds 1 h (`ac.intercom.station`, fixes 134) |
 
 A Mercury panel hangs as one enclosure, so its boards (MP1502 or LP1502 host, MR52, MR16) are read from the panel list;
 before fixes 37 a Mercury job counted no controller, closet or set-up hours. Wireless locks (fixes 46, blind test 3 job 02, from EDC's
