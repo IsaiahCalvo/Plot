@@ -369,7 +369,7 @@ plot device add "Oak Ridge" --block GW --sheet B01 --at 20.5,10.3
 plot device add "Oak Ridge" --block CR --sheet B01 --at 23.3,8.9 --typical C1         # a wireless lock
 plot device range "Oak Ridge" GW-1-01 --reach 200     # the maker's reach; no flags shows coverage, its own gaps (gaps) and the Sheet's other gaps (sheetGaps)
 plot gateway place "Oak Ridge" --dry-run              # where the locks need gateways, each at a door by its locks, with its closet and panel; without --dry-run it places them
-plot gateway place "Oak Ridge" --locks 8 --dry-run    # at most 8 locks a gateway (EDC loads about 4 a PIM; a PIM at its 16 gets a note)
+plot gateway place "Oak Ridge" --locks 8 --dry-run    # at most 8 locks a gateway (most designs load about 4 locks on a PIM; a PIM at its 16 gets a note)
 plot device set "Oak Ridge" CR-1-07 --hub GW-1-02      # pin a wireless lock to that hub over the nearest one; --hub none goes back to the nearest
 plot block add "Oak Ridge" --name PTP --figure equipment --category Network --typical M9
 plot device add "Oak Ridge" --block PTP --sheet B01 --at 27.3,5.3

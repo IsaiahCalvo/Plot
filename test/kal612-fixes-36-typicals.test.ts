@@ -30,7 +30,8 @@ describe("a gate bought new on a retrofit (job 07 gap 4)", () => {
     await ok("device", "status", "G", "CR-1-01", "CR-1-02", "replace", "--keep", "lock,contact,rex");
     expect((await ok("job", "check", "G")).checks.gateHardware).toEqual({
       ok: true,
-      hint: "CR-1-03 is a gate with all new hardware, but 2 other doors are not all new. On Ringwood, EDC kept an existing electrified iron gate's hardware. If its lock stays: plot device status <job> CR-1-03 replace --keep lock,contact,rex.",
+      // App words name no customer or job (Ringwood p.4 stays in the code comment; owner OK 2026-12-02).
+      hint: "CR-1-03 is a gate with all new hardware, but 2 other doors are not all new. An existing electrified gate often keeps its hardware. If its lock stays: plot device status <job> CR-1-03 replace --keep lock,contact,rex.",
     });
     expect((await bom("G")).map((row) => row["Part Number"])).toContain("EPT-2");
     await ok("device", "status", "G", "CR-1-03", "replace", "--keep", "lock,contact,rex");
