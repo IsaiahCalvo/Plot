@@ -4,7 +4,7 @@ import { EDC_N12, EDC_N13, EDC_Q3, EDC_Q16, EDC_Q17, EDC_S1, EDC_S2, EDC_S3, EDC
 import { EDC_MOUNT_CAMERAS, EDC_N19, EDC_N40, EDC_N41, EDC_N42 } from "./typical-gen/presets/camera-mounts.ts";
 import { EDC_KAL606_CAMERAS, EDC_P9, EDC_Q14 } from "./typical-gen/presets/camera-kal606.ts";
 import { AXIS_CAMERAS } from "./typical-gen/presets/camera-axis.ts";
-import { AVIGILON_CAMERAS, AVIGILON_CEILING_MULTISENSORS } from "./typical-gen/presets/camera-avigilon.ts";
+import { AVIGILON_CAMERAS, AVIGILON_CEILING_MULTISENSORS, withAvigilonExtras } from "./typical-gen/presets/camera-avigilon.ts";
 import { PELCO_CAMERAS } from "./typical-gen/presets/camera-pelco.ts";
 import { LIBRARY_550_CAMERAS } from "./typical-gen/presets/camera-550-library.ts";
 
@@ -77,8 +77,9 @@ const EDC_MOUNT_ROWS: Readonly<Record<string, { readonly add?: typeof SJBOX_ROW 
   Q5: { add: SJBOX_ROW, noDitek: true },
   Q6: { add: SJBOX_ROW, noDitek: true },
   Q7: { add: SJBOX_ROW, noDitek: true },
-  // Q18 buys its SJBOX too on EDC jobs, but outdoor-run-key-extras pins the list of keyed extras; waiting on the owner (KAL-612 set 4).
-  Q18: { noDitek: true },
+  // Q18, the CB63-TE on the wall, stands on the SJBOX as Q7's CB62-TE does: Verkada's mount matrix (help.verkada.com
+  // 10706965) pairs the bullet with ACC-MNT-SJBOX-1 (KAL-612 fixes 159, owner OK 2026-12-02).
+  Q18: { add: SJBOX_ROW, noDitek: true },
   N16: { add: SJBOX_ROW },
   N18: { add: SJBOX_ROW },
   N25: { add: SJBOX_ROW },
@@ -273,14 +274,13 @@ export const BUILTIN_AXIS_CAMERAS: readonly Typical[] = AXIS_CAMERAS.map((spec) 
 /**
  * The Avigilon cameras an engineer's school bid names (KAL-612 blind test 7, fixes 111; presets/camera-avigilon.ts), in
  * the library only, as the Axis ones: `block find 4.0C-H6A-D1` offers the Typical and the block add line that makes its
- * Block. Each buys the parts its drawing shows. The H5A multisensor's dome cover (and, on a ceiling, its surface
- * adapter) is not drawn, and outdoor-run-key-extras pins the list of keyed extras, so it waits on the owner as Q18's
- * SJBOX does (rows in AVIGILON_EXTRA_ROWS, presets/camera-avigilon.ts).
+ * Block. Each buys the parts its drawing shows, and the H5A multisensor its dome cover and, on a ceiling, its surface
+ * adapter, keyed past the drawing (AVIGILON_EXTRA_ROWS, presets/camera-avigilon.ts).
  */
 export const BUILTIN_AVIGILON_CAMERAS: readonly Typical[] = AVIGILON_CAMERAS.map((spec) => {
   const base = cameraTypical(spec);
   const id = `lib-camera-av-${spec.code.toLowerCase()}`;
-  return { ...base, id, library: { id, version: 1 }, parts: systemTypical(spec, "camera", "", ["Avigilon", "Ditek"]).parts };
+  return { ...base, id, library: { id, version: 1 }, parts: withAvigilonExtras(spec.code, systemTypical(spec, "camera", "", ["Avigilon", "Ditek"]).parts) };
 });
 
 /**
@@ -297,7 +297,7 @@ export const BUILTIN_PELCO_CAMERAS: readonly Typical[] = PELCO_CAMERAS.map((spec
 export const BUILTIN_AVIGILON_CEILING_CAMERAS: readonly Typical[] = AVIGILON_CEILING_MULTISENSORS.map((spec) => {
   const base = cameraTypical(spec);
   const id = `lib-camera-avc-${spec.code.toLowerCase()}`;
-  return { ...base, id, library: { id, version: 1 }, parts: systemTypical(spec, "camera", "", ["Avigilon", "Ditek"]).parts };
+  return { ...base, id, library: { id, version: 1 }, parts: withAvigilonExtras(spec.code, systemTypical(spec, "camera", "", ["Avigilon", "Ditek"]).parts) };
 });
 
 const PART_NUMBER = /^[A-Za-z0-9][A-Za-z0-9-]*\d[A-Za-z0-9-]*$/;

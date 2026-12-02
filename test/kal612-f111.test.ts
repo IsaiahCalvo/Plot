@@ -61,7 +61,7 @@ describe("Avigilon cameras (St. Joseph CM1 to CM9)", () => {
     await run("block", "add", "Av", "--name", "Avigilon 15.0C-H5A-3MH", "--figure", "camera", "--category", "Cameras", "--prefix", "C", "--typical", "R43");
     await run("device", "add", "Av", "--block", "Avigilon 15.0C-H5A-3MH");
     const parts = rowsOf(await run("schedule", "show", "Av", "bom")).filter((row) => row.Manufacturer === "Avigilon").map((row) => row["Part Number"]);
-    expect(parts.sort()).toEqual(["15.0C-H5A-3MH", "H5AMH-AD-PEND1", "WLMT-1001"]);
+    expect(parts.sort()).toEqual(["15.0C-H5A-3MH", "H5AMH-AD-PEND1", "H5AMH-DO-COVR1", "WLMT-1001"]); // the H5A is camera only: its dome cover, H5A multisensor datasheet (owner OK 2026-12-02)
     const view = await run("device", "view", "Av", "C-1-01");
     expect(view.angleDeg).toBe(106);
     expect(view.headsDeg).toEqual([0, 120, 240]);
