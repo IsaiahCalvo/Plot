@@ -1,6 +1,9 @@
 import { sameBuilding } from "./closets.ts";
 import { closetsOf, type Closet } from "./links/types.ts";
 import type { Sheet } from "./sheet.ts";
+import type { HomeHost } from "./closet-homes.ts";
+import { homeRunCloset } from "./home-run-closet.ts";
+import { DEFAULT_CLOSET } from "./pathways.ts";
 
 /**
  * A closet's new name carries its words on the plans with it (UI audit 20,
@@ -63,6 +66,39 @@ export function renameClosetWords<H extends Host>(before: Host, after: H, closet
       const next = renameOnSheet(sheet, was, now);
       if (next !== sheet) hit = true;
       return next;
+    });
+    if (!hit) return section;
+    touched = true;
+    return { ...section, sheets };
+  });
+  return touched ? { ...after, sections } : after;
+}
+
+/**
+ * The job's first closet takes over the stock "IDF-1" its home runs were drawn with (tester report #678): a home run drawn
+ * before any closet exists gets the stock name (home-run-closet.ts), and once the main closet is added as MDF the Cable
+ * Schedule ended the cable at MDF while its Pathway still said "Home run to IDF-1", and the plan still read TO IDF-1. In the
+ * same step as the add, so one undo puts the words back. A first closet that is itself called IDF-1 leaves them as they are.
+ */
+export function retargetStockRuns<H extends Host & HomeHost>(before: Host, after: H): H {
+  if (closetsOf(before).length > 0 || closetsOf(after).length === 0) return after;
+  const stock = squash(DEFAULT_CLOSET);
+  if (closetsOf(after).some((closet) => squash(closet.name) === stock)) return after;
+  let touched = false;
+  const sections = after.sections.map((section) => {
+    let hit = false;
+    const sheets = section.sheets.map((sheet) => {
+      let changed = false;
+      const pathways = (sheet.pathways ?? []).map((run) => {
+        if (run.kind !== "homeRun" || squash(run.toLabel ?? "") !== stock) return run;
+        const toLabel = homeRunCloset(after, run.deviceIds);
+        if (squash(toLabel) === stock) return run;
+        changed = true;
+        return { ...run, toLabel };
+      });
+      if (!changed) return sheet;
+      hit = true;
+      return { ...sheet, pathways };
     });
     if (!hit) return section;
     touched = true;

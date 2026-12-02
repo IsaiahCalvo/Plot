@@ -8,7 +8,7 @@
 import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { jobIdFor, type SuiteLink } from "../document/suite-link.ts";
 import { downloadJobFile, onSuiteChange, refreshSuite, removeJob, sendJobs, signIn, signOut, startSuite, suiteState, uploadJobFile } from "./suite-account.ts";
-import { canEdit, filesToUpload, folderFor, jobsElsewhere, jobsToSend, jobsToTakeOut, sharedInName, type LocalJob } from "./suite-jobs.ts";
+import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, sharedInName, type LocalJob } from "./suite-jobs.ts";
 import { elsewhereHtml, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type SuiteDialog } from "./suite-landing.ts";
 
 type Hooks = {
@@ -94,6 +94,33 @@ export function suiteDialogNow(): string {
   return suiteDialogHtml(dialog, suiteState().projects);
 }
 
+/**
+ * The save of each shared job this computer last knew Survey to hold (suite-jobs.ts `KnownSaves`), kept in this
+ * browser so a copy that fell behind another computer's save is never sent over it (tester report #681).
+ */
+const KNOWN_KEY = "plot.suite.knownSaves";
+function knownSaves(): Map<string, string> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KNOWN_KEY) ?? "{}") as Record<string, unknown>;
+    return new Map(Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+  } catch {
+    return new Map();
+  }
+}
+function knowSave(jobId: string, revision: string | null): void {
+  if (!revision) return;
+  const known = knownSaves();
+  if (known.get(jobId) === revision) return;
+  known.set(jobId, revision);
+  try {
+    localStorage.setItem(KNOWN_KEY, JSON.stringify(Object.fromEntries(known)));
+  } catch {
+    // Storage off: the check falls back to comparing save times.
+  }
+}
+/** Each newer save asked about once a session, not again every minute. */
+const askedBehind = new Set<string>();
+
 /** Send the shared jobs Survey's list is missing or holds an older save of. */
 export async function sendShared(listAgain = false): Promise<void> {
   const suite = suiteState();
@@ -103,7 +130,26 @@ export async function sendShared(listAgain = false): Promise<void> {
     const plots = listAgain ? await listQuietly() : hooks.plots();
     const local = plots as readonly LocalJob[];
     for (const jobId of jobsToTakeOut(local, suite.jobs, suite.projects)) await removeJob(jobId);
-    const failed = await sendJobs(jobsToSend(local, suite.jobs, suite.projects));
+    // A save Survey already holds is one this copy grew from.
+    for (const job of local) {
+      const there = job.share?.suite ? suite.jobs.find((each) => each.id === job.share!.suite!.jobId) : undefined;
+      if (there?.revision && there.revision === job.share!.revision) knowSave(there.id, there.revision);
+    }
+    // The list read up to a minute ago can miss a save another computer sent since: read it again before any send,
+    // so a copy is never sent over a save the old list didn't show (tester report #681, Codex's stale-list case).
+    let sends = jobsToSend(local, suite.jobs, suite.projects, knownSaves());
+    if (sends.length > 0) {
+      await refreshSuite();
+      const fresh = suiteState();
+      sends = fresh.online ? jobsToSend(local, fresh.jobs, fresh.projects, knownSaves()) : [];
+    }
+    const failed = await sendJobs(sends);
+    for (const send of sends) if (!failed.some((each) => each.path === send.path)) knowSave(send.row.p_id, send.row.p_revision);
+    const behind = jobsBehind(local, suiteState().jobs, suiteState().projects, knownSaves()).find((each) => !askedBehind.has(`${each.jobId}\n${each.theirs.revision}`));
+    if (behind && !dialog) {
+      askedBehind.add(`${behind.jobId}\n${behind.theirs.revision}`);
+      setDialog({ kind: "behind", jobId: behind.jobId, name: behind.name, savedAt: behind.theirs.savedAt, busy: false });
+    }
     // Each failure is said once, not again every minute.
     const fresh = failed.filter((each) => !told.has(`${each.path}\n${each.problem}`));
     for (const each of fresh) told.add(`${each.path}\n${each.problem}`);
@@ -175,6 +221,7 @@ async function copyHere(jobId: string): Promise<void> {
         const body = (await reply.json().catch(() => ({}))) as { error?: string };
         return hooks.status(body.error ?? `Plot couldn't save ${job.name} on this computer.`, "error");
       }
+      knowSave(jobId, job.revision);
       await hooks.refreshPlots();
       return hooks.status(`${job.name} is on this computer now, in the ${folder} folder.`, "ok");
     }
@@ -240,6 +287,20 @@ export function bindSuiteLanding(root: ParentNode): void {
     createChoice = (event.target as HTMLSelectElement).value;
   });
   root.querySelector("[data-suite-cancel]")?.addEventListener("click", () => setDialog(null));
+  root.querySelector("[data-suite-copy-theirs]")?.addEventListener("click", () => {
+    if (dialog?.kind !== "behind") return;
+    const { jobId } = dialog;
+    setDialog(null);
+    void copyHere(jobId);
+  });
+  root.querySelector("[data-suite-send-mine]")?.addEventListener("click", () => {
+    if (dialog?.kind !== "behind") return;
+    // He chose his over theirs: their save is the one his now follows, so the next send goes.
+    const theirs = suiteState().jobs.find((each) => each.id === (dialog as { jobId: string }).jobId);
+    knowSave(theirs?.id ?? "", theirs?.revision ?? null);
+    setDialog(null);
+    void sendShared(true);
+  });
   root.querySelector("[data-suite-dialog]")?.addEventListener("click", (event) => {
     if (event.target instanceof HTMLElement && event.target.dataset.suiteDialog !== undefined && !dialog?.busy) setDialog(null);
   });

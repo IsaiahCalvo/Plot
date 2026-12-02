@@ -69,23 +69,18 @@ export function canEdit(project: SuiteProject | undefined): boolean {
  * computer is back online, or sent twice, is still one row. Two files that
  * hold the same job (a "my copy" save) send only the newer one.
  */
-export function jobsToSend(local: readonly LocalJob[], remote: readonly SuiteJob[], projects: readonly SuiteProject[]): JobToSend[] {
+export function jobsToSend(local: readonly LocalJob[], remote: readonly SuiteJob[], projects: readonly SuiteProject[], known: KnownSaves = new Map()): JobToSend[] {
   const byId = new Map(remote.map((job) => [job.id, job]));
   const editable = new Set(projects.filter(canEdit).map((project) => project.id));
-  const newest = new Map<string, LocalJob>();
-  for (const job of local) {
-    const suite = job.share?.suite;
-    if (!suite) continue;
-    const kept = newest.get(suite.jobId);
-    if (!kept || (job.modifiedAt ?? "") > (kept.modifiedAt ?? "")) newest.set(suite.jobId, job);
-  }
   const out: JobToSend[] = [];
-  for (const [jobId, job] of newest) {
+  for (const [jobId, job] of newestShared(local)) {
     const share = job.share!;
     const suite = share.suite!;
     if (!editable.has(suite.projectId)) continue;
     const there = byId.get(jobId);
     if (there && there.projectId === suite.projectId && there.revision === share.revision) continue;
+    // Another computer's newer save is never written over: the designer picks (jobsBehind).
+    if (there && movedOn(there, job, known)) continue;
     out.push({
       path: job.path,
       row: {
@@ -99,6 +94,53 @@ export function jobsToSend(local: readonly LocalJob[], remote: readonly SuiteJob
         p_saved_at: job.modifiedAt ?? null,
       },
     });
+  }
+  return out;
+}
+
+/**
+ * The save of each shared job this computer last knew Survey to hold, by job id: the one it sent, the one it
+ * copied here, or the one it found already there. Kept on this computer (suite-main.ts).
+ */
+export type KnownSaves = ReadonlyMap<string, string>;
+
+/** Two files that hold the same job (a "my copy" save): the newer one speaks for it. */
+function newestShared(local: readonly LocalJob[]): Map<string, LocalJob> {
+  const newest = new Map<string, LocalJob>();
+  for (const job of local) {
+    const suite = job.share?.suite;
+    if (!suite) continue;
+    const kept = newest.get(suite.jobId);
+    if (!kept || (job.modifiedAt ?? "") > (kept.modifiedAt ?? "")) newest.set(suite.jobId, job);
+  }
+  return newest;
+}
+
+/**
+ * True when Survey's save of the job is not one this computer's copy grew from (tester report #681): another computer
+ * sent a save since this one last sent or copied it. Sending would put this copy over that save with no word, so it
+ * waits for the designer. With no save known here (a copy from before this check), a listed save newer than this
+ * file counts as moved on: an older file never goes over a newer save.
+ */
+function movedOn(there: SuiteJob, job: LocalJob, known: KnownSaves): boolean {
+  const suite = job.share?.suite;
+  if (!suite || !there.revision || there.projectId !== suite.projectId || there.revision === job.share!.revision) return false;
+  const seen = known.get(suite.jobId);
+  if (seen !== undefined) return there.revision !== seen;
+  return !!there.savedAt && !!job.modifiedAt && there.savedAt > job.modifiedAt;
+}
+
+/** A shared job this computer holds a different save of than the one another computer sent since. */
+export type BehindJob = { readonly path: string; readonly jobId: string; readonly name: string; readonly theirs: SuiteJob };
+
+export function jobsBehind(local: readonly LocalJob[], remote: readonly SuiteJob[], projects: readonly SuiteProject[], known: KnownSaves): BehindJob[] {
+  const byId = new Map(remote.map((job) => [job.id, job]));
+  const editable = new Set(projects.filter(canEdit).map((project) => project.id));
+  const out: BehindJob[] = [];
+  for (const [jobId, job] of newestShared(local)) {
+    const there = byId.get(jobId);
+    if (!there || !editable.has(job.share!.suite!.projectId) || !movedOn(there, job, known)) continue;
+    out.push({ path: job.path, jobId, name: (job.projectName ?? job.name.replace(/\.plt$/i, "")).trim() || job.name, theirs: there });
   }
   return out;
 }

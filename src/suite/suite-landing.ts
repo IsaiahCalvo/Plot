@@ -11,7 +11,9 @@ import type { SuiteState } from "./suite-account.ts";
 
 export type SuiteDialog =
   | { kind: "sign-in"; email: string; error: string; busy: boolean }
-  | { kind: "share"; path: string; name: string; choice: string; error: string; busy: boolean };
+  | { kind: "share"; path: string; name: string; choice: string; error: string; busy: boolean }
+  /** Tester report #681: another computer sent a newer save of a shared job this computer changed too. */
+  | { kind: "behind"; jobId: string; name: string; savedAt: string | null; busy: boolean };
 
 function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -66,7 +68,26 @@ function shortWhen(iso: string): string {
 /** The sign-in or Share dialog, or nothing. */
 export function suiteDialogHtml(dialog: SuiteDialog | null, projects: readonly SuiteProject[]): string {
   if (!dialog) return "";
+  if (dialog.kind === "behind") return behindHtml(dialog);
   return dialog.kind === "sign-in" ? signInHtml(dialog) : shareHtml(dialog, projects);
+}
+
+function behindHtml(dialog: Extract<SuiteDialog, { kind: "behind" }>): string {
+  const off = dialog.busy ? "disabled" : "";
+  const at = dialog.savedAt ? shortWhen(dialog.savedAt) : "";
+  const when = at ? ` (saved ${esc(at)})` : "";
+  return `
+    <div class="dialog-backdrop" data-suite-dialog>
+      <div class="dialog suite-dialog" role="dialog" aria-modal="true" aria-labelledby="suite-behind-title">
+        <h2 id="suite-behind-title">${esc(dialog.name)} changed on another computer</h2>
+        <p class="dialog-sub">Someone sent a newer save${when} since this computer last had it, and you changed it here too. Plot didn't send your save over theirs. Your changes stay in your file on this computer.</p>
+        <div class="dialog-actions">
+          <button type="button" class="p-btn" data-suite-cancel ${off}>Not now</button>
+          <button type="button" class="p-btn" data-suite-send-mine ${off}>Send mine over theirs</button>
+          <button type="button" class="p-btn is-primary" data-suite-copy-theirs ${off}>Copy theirs here</button>
+        </div>
+      </div>
+    </div>`;
 }
 
 function signInHtml(dialog: Extract<SuiteDialog, { kind: "sign-in" }>): string {

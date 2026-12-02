@@ -300,7 +300,7 @@ import { tagIsAway } from "./closet-tag-floor.ts";
 import { closetSpotsOf, closetsOf, closetTagPoint, equipmentOf, sameBuildingName } from "./links/types.ts";
 import { withAmpZoneLines } from "./systems/paging-zones.ts";
 import { closetLeaderIds, closetSpotPt, closetSpotSize, closetSpotsInStep, closetSpotText, riserSpotText, drawClosetSpot, holdLeaderTips, withoutShape } from "./closet-spot.ts";
-import { renameClosetWords } from "./closet-rename.ts";
+import { renameClosetWords, retargetStockRuns } from "./closet-rename.ts";
 import {
   applyTypicalAction,
   isTypicalAction,
@@ -3169,6 +3169,7 @@ function applyActionCore(input: {
       const merged = { ...document, ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
       // The Inside words and the closet card's "by others" are one setting (closet-network.ts).
       const synced = action.type === "editCloset" && action.patch.contents !== undefined ? syncSettingToContents(merged, action.closetId) : merged;
+      if (action.type === "addCloset") return retargetStockRuns(document, synced);
       return action.type === "editCloset" ? renameClosetWords(document, renameClosetSwitch(document, synced, action.closetId), action.closetId) : synced;
     } catch (error) {
       throw new PlotDocumentError(error instanceof LinkError || error instanceof ClosetError ? error.message : "That link edit could not be made");

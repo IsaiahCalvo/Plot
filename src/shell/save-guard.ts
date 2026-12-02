@@ -443,9 +443,25 @@ let following = false;
  * back. With his own edits pending, the save's revision check still stops
  * and asks him, as for any other window.
  */
+/**
+ * Words typed in a box and not yet put in the job (a panel field commits on Enter or on leaving it; a title block
+ * field when it loses the caret). Tester report #680: profile B followed A's saved Job no. while B was still typing
+ * its own, then wrote its own over it as a plain later edit, so A's edit was lost and neither tab said so. While he
+ * types, the tab leaves the file alone; once the words go in, the save meets the newer file and asks, as any stale save does.
+ */
+const atFocus = new WeakMap<Element, string>();
+const typedText = (el: HTMLElement): string => (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value : (el.textContent ?? ""));
+const NOT_TYPED = new Set(["button", "checkbox", "radio", "range", "color", "file", "submit", "reset"]);
+export function typingNotSaved(active: Element | null = document.activeElement): boolean {
+  if (!(active instanceof HTMLElement)) return false;
+  if (active instanceof HTMLInputElement ? NOT_TYPED.has(active.type) : !(active instanceof HTMLTextAreaElement || active.isContentEditable)) return false;
+  const was = active.dataset.ppWas ?? active.dataset.was ?? atFocus.get(active);
+  return was !== undefined && typedText(active) !== was;
+}
+
 async function followOutsideEdits(): Promise<void> {
   if (following || !deps?.follow || !openPath || mode !== "editor" || document.hidden) return;
-  if (saveState.get() !== "saved" || pendingWrites > 0) return;
+  if (saveState.get() !== "saved" || pendingWrites > 0 || typingNotSaved()) return;
   following = true;
   try {
     const path = openPath;
@@ -454,7 +470,7 @@ async function followOutsideEdits(): Promise<void> {
     const opened = await post("/api/plots/open", { path });
     if (opened.status !== 200 || typeof opened.body.revision !== "string") return;
     // He may have started an edit while the file was read: his edit wins, the save check asks.
-    if (path !== openPath || mode !== "editor" || saveState.get() !== "saved" || pendingWrites > 0) return;
+    if (path !== openPath || mode !== "editor" || saveState.get() !== "saved" || pendingWrites > 0 || typingNotSaved()) return;
     revision = opened.body.revision;
     const label = head.label ?? "Changed outside this tab";
     const theirs = parsePlotValue(opened.body.document);
@@ -512,6 +528,9 @@ export function configureSaveGuard(next: Deps): void {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) void followOutsideEdits(); });
   window.addEventListener("focus", () => void followOutsideEdits());
   saveState.onChange(paintSaveState);
+  document.addEventListener("focusin", (event) => {
+    if (event.target instanceof HTMLElement) atFocus.set(event.target, typedText(event.target));
+  }, true);
   jobLock.onLost(async () => {
     await deps?.flush();
     mode = "readonly";
