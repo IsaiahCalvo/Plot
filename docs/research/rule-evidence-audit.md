@@ -2598,6 +2598,7 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | Q18 (CB63-TE on a wall) and its square junction box | Verkada's mount matrix (help.verkada.com 10706965) pairs the bullet with ACC-MNT-SJBOX-1; Q7 (CB62-TE, the same mount) already buys and keys it (hub jobs 119 to 121); the Kuhl CB63-TE hangs on a wall | Q18 buys ACC-MNT-SJBOX-1, keyed past the drawing as row 3; its Ditek stays unbought, as Q7's |
 | Avigilon H5A multisensor's dome cover and adapter (R42 to R47) | H5A multisensor datasheet: the camera is sold "camera only"; H5AMH-DO-COVR1 clear dome cover and H5AMH-AD-DOME1 outdoor surface adapter sold apart; the pendant adapter (R43, R45) takes the same cover | Each buys and keys H5AMH-DO-COVR1; the surface ceiling ones (R42, R44, R46, R47) also H5AMH-AD-DOME1. R46 and R47 are the same cameras on the same ceiling, so they follow R42 and R44 |
 | POE360 beside a switch with its own AC supply | Altronix DS_POE360: a 56 VDC, 360 W supply for the NetWay boards; Carteret INT p.3 feeds three NetWay boards from three POE360. An NVT Phybridge CLEER (NV-CLR-024-10G) takes 120 VAC and powers its own PoE ports (CLEER24 data sheet), so nothing in the box would take the POE360's 56 VDC | An outdoor enclosure buys no POE360 for the cameras on a Phybridge CLEER switch (`ownsPoeSupply`), as a DIN-rail switch takes none; the UPS still counts the cameras' port watts at 120 VAC |
+| A lot spot's words | Fixes 78 counts a parking lot spot as no new pole (newPoles 0); Red Bank's lighting sheet and Carteret's design hang lot cameras on the lot's light poles. The words still said "on a light pole there or a new pole", against the count beside them | "at \"HMA PARKING LOT\" (the plan's words), on a light pole there, at ..." |
 
 ### Old tests updated with the owner's OK (2026-12-02)
 
@@ -2628,3 +2629,4 @@ Blind test set 8 round 2, Plot Nightly labor. No EDC calculator gives hours for 
 | test/kal612-f111.test.ts:64 | `["15.0C-H5A-3MH", "H5AMH-AD-PEND1", "WLMT-1001"]` | adds `"H5AMH-DO-COVR1"` | H5A multisensor datasheet |
 | test/kal612-fixes-45.test.ts:94 | three `ALT-POE360` boxes (with the typed NV-CLR-024-10G switches) | `[]` | Altronix DS_POE360 (NetWay supply); NVT Phybridge CLEER24 (120 VAC, own PoE) |
 | test/kal612-fixes-45.test.ts:97 | BOM `ALT-POE360` Qty `"3"` | no row (`undefined`) | Same |
+| test/kal612-fixes-78.test.ts:103 | `on a light pole there or a new pole, at` | `on a light pole there, at` | Carteret (light pole cameras); Red Bank lighting sheet |

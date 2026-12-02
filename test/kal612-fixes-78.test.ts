@@ -99,7 +99,8 @@ describe("buildings and lots in the plan's own words (item 2)", () => {
     expect(gapSpotWords(spot!)).toMatch(/^on "MASONRY BUILDING" \(the plan's words\) at 14,[\d.]+, aimed 2\d\d°$/);
     const lots = planPlaces([{ text: "HMA PARKING LOT", x0: 14, y0: 10, x1: 15, y1: 10.3 }], ["lot"]);
     const [onLot] = gapSpots(grid(10, 10, 3, 3), 25, 0.1, dome, [], lots);
-    expect(gapSpotWords(onLot!)).toMatch(/^at "HMA PARKING LOT" \(the plan's words\), on a light pole there or a new pole, at /);
+    // A lot spot counts no new pole, so the words say none: Carteret and Red Bank hang lot cameras on light poles (owner OK 2026-12-02).
+    expect(gapSpotWords(onLot!)).toMatch(/^at "HMA PARKING LOT" \(the plan's words\), on a light pole there, at /);
     expect(planPlaces([{ text: "HMA PARKING LOT", x0: 14, y0: 10, x1: 15, y1: 10.3 }], ["building"])).toEqual([]);
   });
 
