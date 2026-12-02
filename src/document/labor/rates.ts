@@ -8,7 +8,7 @@
 
 export const LABOR_RATES_FILE = "plot-labor-rates.json";
 
-export type LaborSystem = "Access Control" | "Intrusion" | "Video" | "Paging" | "Radios" | "Emergency Notification" | "Clocks" | "Network";
+export type LaborSystem = "Access Control" | "Intrusion" | "Video" | "Paging" | "Radios" | "Emergency Notification" | "Clocks" | "Network" | "Demolition";
 
 /** Who does the work, and what an hour of it sells for. */
 export type LaborCrew = { readonly id: string; readonly name: string; readonly dollarsPerHour: number; readonly source: string };
@@ -151,6 +151,18 @@ export const LABOR_RATES: readonly LaborRate[] = [
   // set-up: $75 / $250 (B40) = 0.3 h a sensor, so it counts in the hour total. Washington Irving's 7 points (blind test set 8
   // job 02) printed $525 and no hours. An owner's call (rule-evidence-audit.md, "Owner's calls (fixes 140)").
   r("ac.alarm.setup", "Intrusion", "Alarm set-up, each sensor", "sensor", h(0.3, "ac-head"), "EDC Access Control Calculator V2.1.3 (OWNCS, 09/16/2026), Labor Database!I76 (CONFIG.PER_DPI, Verkada, $75, as hours at B40's $250)"),
+  // A kept alarm sensor tied to the new panel: the calculator's DPI ONLY column set EXISTING (H3, 0 h), MONITOR ONLY (H6,
+  // 0.25 h) and REUSE WIRING (H8, 0 h), as EDC's Mt. Holly Brainerd calculator sets its kept doors (LaborCalc B3 EXISTING,
+  // B8 REUSE WIRING). Its point is still set up (CONFIG.PER_DPI counts every DPI point, K2 = H2). A new cable to it takes the
+  // new wiring rows as any sensor's. Begich's 48 kept door contacts (blind test set 9 job 03) and Baxter's kept sensors
+  // (job 02, priced as new) took no or full hours (KAL-612 fixes 144).
+  r("ac.alarm.keep", "Intrusion", "Kept alarm sensor, reconnect to the new panel and test", "sensor", h(0.25, "ac-door"), `${AC_DPI}!H6 (Door Type 4, DPI ONLY: EXISTING, MONITOR ONLY, REUSE WIRING; EDC Access Control Calculator (Mt. Holly Brainerd), LaborCalc B3 and B8)`),
+  // The calculator's B45 adds its base set-up once a job (CONFIG.BASE, Verkada $375) on top of each point's; an alarm-only
+  // job priced on it keeps that base. As hours at B40's $250, the way ac.alarm.setup takes the Verkada $75 a point.
+  r("ac.alarm.setup.job", "Intrusion", "Alarm panel set-up and programming", "job", h(1.5, "ac-head"), "EDC Access Control Calculator V2.1.3 (OWNCS, 09/16/2026), Labor Calculator!B45 (Labor Database CONFIG.BASE, Verkada, $375, as hours at B40's $250)"),
+  // The same half day a site (C35) when the job has an alarm and no access head end to train on: one calculator, one
+  // training row (Begich, blind test set 9 job 03: none). `labor set --training` sets the half days.
+  r("ac.alarm.training", "Intrusion", "Training, half day", "site", h(6, "ac-training"), `${AC}!C35 ($900, B47), the access calculator's training row an alarm job is priced on`),
   r("ac.training", "Access Control", "Training, half day", "site", h(6, "ac-training"), `${AC}!C35 ($900, B47)`),
   r("ac.setup.verkada.door", "Access Control", "System set-up, Verkada", "door", usd(112.5), `${AC}!B45`),
   r("ac.setup.verkada.sensor", "Access Control", "System set-up, Verkada", "monitor-only door", usd(75), `${AC}!B45`),
@@ -289,6 +301,16 @@ export const LABOR_RATES: readonly LaborRate[] = [
   // box 1.25 h, as cited on Mike Holt's forum ("Estimating 12 x 12 JB with NECA MLU"). The conduit rows above are NECA's too.
   r("cabling.pullbox", "Network", "Pull box, 12 x 12 x 4 in., set and fit", "box", h(1.25, "cabling"), "NECA Manual of Labor Units 2019-2020, p.197 (12 x 12 x 4 NEMA 1 box, 1.25 h); no EDC calculator has a pull box row, its only conduit line is EDC Nyquist Calculator, January 2026 update, C4000!E63"),
   r("cabling.rack", "Network", "Rack, supply and install", "rack", h(2, "cabling"), `${COPPER}!A9 (racks x 2), C159 "rack and plywood"`),
+  // Demolition: each Device on the Demolition List (Remove, or the old unit a Replace takes out) that no calculator row
+  // already prices. EDC's calculators have no removal row (rule-evidence-audit.md, "Removing the old access system"). EDC's
+  // own Trenton McKnight book prices "WAP removal & reinstall" at 4 days for 57 WAPs (Bill of Materials D29, =175*8*4, at
+  // the cabling crew's $175): 0.56 h to take one down and put it back. Estimators start demolition at half the install
+  // labor and 0.5 h a device or fixture (Mike Holt forum, "Labor units for demolition"); half of CORP PRICE's indoor camera
+  // (C3, 1 h) is 0.5 h. A head-end box (panel, recorder, amplifier, supply) is half its install row: CORP PRICE's NVR rack
+  // and mount (C6, 2 h) gives 1 h. Owner's call (rule-evidence-audit.md, "Owner's calls (fixes 144)"; blind test set 9
+  // jobs 01, 03 and 04 priced no demolition).
+  r("demo.device", "Demolition", "Take out an old device and make its cable safe", "device", h(0.5, "cabling"), `Half of ${IPRO}!C3 (1 h); Mike Holt forum, "Labor units for demolition" (0.5 h a device, half the install); EDC Copper Calculator book (Trenton McKnight, 5-29-2026), Bill of Materials!D29 ("WAP removal & reinstall", 32 h for 57 WAPs)`),
+  r("demo.headend", "Demolition", "Take out an old head-end box (panel, recorder, amplifier or supply)", "box", h(1, "cabling"), `Half of ${IPRO}!C6 ("NVR – Rack & Mount", 2 h)`),
 ];
 
 /** What a company's `plot-labor-rates.json` may hold: new hours or dollars by rate id, new dollars an hour by crew id. */

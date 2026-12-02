@@ -1,7 +1,7 @@
 import type { PlotDocument } from "../model.ts";
 import type { TableData, TableRow, TableSpec } from "../tables/spec.ts";
 import { calculatorName } from "./calculators.ts";
-import { laborEstimate, tagNamer } from "./estimate.ts";
+import { OWN_CALCULATOR, laborEstimate, tagNamer } from "./estimate.ts";
 import { calculatorCrew, calculatorRate, jobLaborTable } from "./job.ts";
 import { LABOR_RATES } from "./rates.ts";
 
@@ -42,6 +42,17 @@ function laborData(doc: PlotDocument): TableData {
   const label = tagNamer(doc);
   const idOf = new Map(doc.devices.map((device) => [label(device), device.id]));
   const rows: TableRow[] = estimate.lines.map((line) => {
+    // A line the designer added (`labor line`) is changed with that command, not in the grid.
+    if (line.calculator === OWN_CALCULATOR) {
+      return {
+        key: line.rate,
+        refs: [],
+        group: line.system,
+        cells: [line.task, hours(line.qty), line.per, line.hoursEach === null ? "" : hours(line.hoursEach), line.hours === null ? "" : hours(line.hours), line.dollarsPerHour === null ? "" : money(line.dollarsPerHour), line.dollarsEach === null ? "" : money(line.dollarsEach), money(line.dollars), "", line.source],
+        locked: ["hoursEach", "rate", "dollarsEach"],
+      };
+    }
+    const calculator = line.calculator;
     const shipped = LABOR_RATES.find((rate) => rate.id === line.rate);
     const inHours = line.hoursEach !== null;
     const changed: string[] = [];
@@ -49,11 +60,11 @@ function laborData(doc: PlotDocument): TableData {
     if (!inHours && line.dollarsEach !== calculatorRate(line.rate)) changed.push("dollarsEach");
     if (inHours && shipped?.crew && line.dollarsPerHour !== calculatorCrew(shipped.crew)) changed.push("rate");
     return {
-      key: `${line.calculator}|${line.rate}`,
+      key: `${calculator}|${line.rate}`,
       refs: line.devices.flatMap((tag) => (idOf.has(tag) ? [idOf.get(tag)!] : [])),
       group: line.system,
       target: `${LABOR_ROW}${line.rate}`,
-      cells: [line.task, hours(line.qty), line.per, inHours ? hours(line.hoursEach!) : "", line.hours === null ? "" : hours(line.hours), line.dollarsPerHour === null ? "" : money(line.dollarsPerHour), line.dollarsEach === null ? "" : money(line.dollarsEach), money(line.dollars), line.devices.join(", "), calculatorName(line.calculator)],
+      cells: [line.task, hours(line.qty), line.per, inHours ? hours(line.hoursEach!) : "", line.hours === null ? "" : hours(line.hours), line.dollarsPerHour === null ? "" : money(line.dollarsPerHour), line.dollarsEach === null ? "" : money(line.dollarsEach), money(line.dollars), line.devices.join(", "), calculatorName(calculator)],
       locked: inHours ? ["dollarsEach"] : ["hoursEach", "rate"],
       ...(changed.length ? { overridden: changed } : {}),
     };

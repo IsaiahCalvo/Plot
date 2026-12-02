@@ -245,6 +245,20 @@ no controller hours. All three are owner's calls (rule-evidence-audit.md, fixes 
   camera, alarm). Project management, the head end and training stay. Job 02's spec: "programming ... is by others".
 - Conduit past 2 in. still has no rate: a merged test pins it. NECA's GRC units for it are in rule-evidence-audit.md.
 
+## Your own lines, demolition, kept sensors and training (fixes 144, blind test set 9)
+
+- `labor line` adds a line no Device stands for (a rack move, a trench, a lift): hours at a crew's rate (the cabling
+  crew's unless named) or flat dollars, times a quantity. It prints and exports with the other lines.
+- Demolition (`demo.device` 0.5 h, `demo.headend` 1 h, cabling crew) counts each Device on the Demolition List that no
+  calculator row prices; a replaced reader or keypad (C4 UPGRADE) and a takeover controller (C23 EXISTING) already take
+  the old one off. No EDC calculator has a removal row; the hours are an owner's call (rule-evidence-audit.md, fixes 144).
+- A kept alarm sensor on a new panel takes `ac.alarm.keep` (0.25 h: the DPI ONLY column set EXISTING, MONITOR ONLY,
+  REUSE WIRING, as Mt. Holly Brainerd's LaborCalc B3 and B8 price kept doors) and its point's set-up; new wiring only
+  for a new cable.
+- An alarm job with no access set-up or training takes the base set-up once (`ac.alarm.setup.job`, CONFIG.BASE $375 as
+  1.5 h) and one training half day a site (`ac.alarm.training`, C35). `labor set --training` sets the half days for
+  every system that trains.
+
 ## No rate
 
 Anything else EDC installs (WAPs, wired and IP clocks, data outlets, speaker wire runs, a door operator) is listed
