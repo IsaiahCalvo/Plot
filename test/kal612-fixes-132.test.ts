@@ -1,0 +1,100 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { runCommand } from "../src/agent/commands.ts";
+import { openJob } from "../src/agent/session.ts";
+import { drawnPartClashes } from "../src/document/drawn-part-checks.ts";
+import { headingMaker, notesAfterTypedSwap, typedDescription } from "../src/agent/typed-swap-words.ts";
+
+/**
+ * Blind test set 8 round 1 (KAL-612 fixes 132), bugs from
+ * /mnt/project-files/blind-test-8/{02-washington-irving-security,03-harrison-rec-center-security,04-dep-waterfowl-building-security}/plot-result/gaps.md.
+ */
+
+let root = "";
+beforeAll(() => {
+  root = mkdtempSync(path.join(tmpdir(), "f132-"));
+});
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+const ok = async (...argv: string[]): Promise<any> => {
+  const reply = (await runCommand(root, argv)) as any;
+  if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
+  return reply.result;
+};
+
+describe("swap-part --as names only the typed product (jobs 02, 03, 04)", () => {
+  it("drops the old model from the words: Q23 to a Pelco (job 04 bug 2)", async () => {
+    await ok("job", "new", "SW", "--name", "SW");
+    await ok("typical", "new", "SW", "--from-library", "Q23");
+    await ok("typical", "swap-part", "SW", "Q23", "1", "--as", "Pelco IMM12027-1EP");
+    const shown = await ok("typical", "show", "SW", "Q23");
+    expect(shown.parts[0]).toBe("1. Pelco, Multi-Sensor Fixed Dome Network Camera, IMM12027-1EP");
+  }, 60_000);
+
+  it("drops the old station's model and mount from the row, heading and notes: A41 to an IX-DVF (job 03 bug 2)", async () => {
+    await ok("typical", "new", "SW", "--from-library", "A41");
+    await ok("typical", "swap-part", "SW", "A41", "5", "--as", "Aiphone IX-DVF");
+    const shown = await ok("typical", "show", "SW", "A41");
+    expect(shown.parts[4]).toBe("5. Aiphone, IX Series Video Door Station, IX-DVF");
+    expect(shown.heading).toContain("Aiphone IX-DVF Door Station");
+    expect(JSON.stringify(shown.notes)).not.toMatch(/IX-DV\b(?!F)/);
+    expect(shown.notes).toContain("Keep the call button within ADA reach.");
+    // The maker is the same, so its own tool stays.
+    expect(shown.notes.some((note: string) => note.includes("Aiphone IX Support Tool"))).toBe(true);
+  }, 60_000);
+
+  it("names the new maker in the heading and drops the old maker's notes: K2 to a Grandstream (job 02 bug B3)", async () => {
+    await ok("typical", "new", "SW", "--from-library", "K2");
+    await ok("typical", "swap-part", "SW", "K2", "1", "--as", "Grandstream GSC3570");
+    const shown = await ok("typical", "show", "SW", "K2");
+    expect(shown.heading).toContain("Grandstream GSC3570 Master Station");
+    expect(shown.heading).not.toContain("2N");
+    expect(shown.parts[0]).toBe("1. Grandstream, Video Master Station, 7 in Touchscreen, Desk Stand, GSC3570");
+    expect(JSON.stringify(shown.notes)).not.toContain("2N");
+    expect(shown.notes).toContain("The station runs on PoE (802.3af).");
+  }, 60_000);
+
+  it("keeps the reader's voltage words, so Issue does not ask for a voltage (job 04 bug 2)", async () => {
+    await ok("job", "new", "SV", "--name", "SV");
+    await ok("typical", "new", "SV", "--from-library", "A1");
+    await ok("device", "add", "SV", "--block", "CR", "--sheet", "B01", "--at", "8,8", "--typical", "A1");
+    await ok("typical", "swap-part", "SV", "A1", "2", "--as", "HID RPK40");
+    const shown = await ok("typical", "show", "SV", "A1");
+    expect(shown.parts[1]).toBe("2. HID, Card Reader, +24 VDC, RPK40");
+    expect(JSON.stringify(await ok("job", "check", "SV"))).not.toContain("No voltage");
+    expect(drawnPartClashes(openJob(root, "SV").document as never)).toEqual([]);
+  }, 60_000);
+
+  it("keeps words that name no old product", () => {
+    const old = { maker: "Hanwha", model: "PNM-9080VQ" };
+    expect(typedDescription("PNM-9080VQ, Multi-Sensor Camera, flush mount", old, "Hanwha PNM-9080VQ", "Pelco", "Pelco X1")).toBe("Multi-Sensor Camera");
+    expect(typedDescription("Door Contact, 1 in", { maker: "GRI", model: "4460A" }, "GRI 4460A", "GRI", "GRI 4532-A")).toBe("Door Contact, 1 in");
+    expect(headingMaker("2N Indoor Touch Master", { maker: "2N", model: "Indoor Touch" }, "Grandstream", "Indoor Touch")).toBe("Grandstream Indoor Touch Master");
+    expect(notesAfterTypedSwap(["1. Mount it at 48 in."], old, "Pelco", [])).toBeNull();
+    expect(notesAfterTypedSwap(["Hanwha PNM-9080VQ guide, page 14. Aim it down."], old, "Pelco", [])).toEqual(["Aim it down."]);
+    // Another row is still Hanwha: its maker's words stay.
+    expect(notesAfterTypedSwap(["Use Hanwha Wisenet WAVE."], old, "Pelco", ["Hanwha"])).toBeNull();
+  });
+});
+
+describe("a Ground Floor cable tag prints G (job 02 bug B1)", () => {
+  it("prints each floor as its Device tag does", async () => {
+    const { cableTag } = await import("../src/document/set-schedules/table.ts");
+    expect(cableTag("CR-D-xx-yy", { buildingFloor: -0.25, sequence: 5 })).toBe("CR-D-G-05");
+    expect(cableTag("CR-D-xx-yy", { buildingFloor: -0.5, sequence: 5 })).toBe("CR-D-LL-05");
+    expect(cableTag("CR-D-xx-yy", { buildingFloor: 1.5, sequence: 5 })).toBe("CR-D-M1-05");
+    expect(cableTag("CR-D-xx-yy", { buildingFloor: -1, sequence: 5 })).toBe("CR-D-P1-05");
+    expect(cableTag("CR-D-xx-yy", { buildingFloor: 2, sequence: 5 })).toBe("CR-D-02-05");
+    expect(cableTag("C-yy", { buildingFloor: -0.25, sequence: 7 })).toBe("C-07");
+  });
+
+  it("prints CR-D-G-01 in the Cable Schedule for a reader door on floor G", async () => {
+    await ok("job", "new", "GF", "--name", "GF");
+    await ok("sheet", "add", "GF", "--section", "B", "--floor", "G");
+    await ok("device", "add", "GF", "--block", "CR", "--sheet", "B02", "--at", "8,8");
+    const schedule = JSON.stringify(await ok("schedule", "show", "GF", "cable"));
+    expect(schedule).toContain("CR-D-G-01");
+    expect(schedule).not.toContain("P0.25");
+  }, 60_000);
+});
