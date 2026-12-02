@@ -50,6 +50,19 @@ export function speakerRoomCode(block: { readonly id: string; readonly defaultTy
 }
 
 /**
+ * The `ceiling` hint for a batch on a plan whose legend lists both a 2x2 lay-in and a round ceiling speaker but names no
+ * room's ceiling: rows with no ceiling stay round (V11). Rows of the same batch that typed a grid ceiling took the 2x2
+ * (V20), so the hint counts both: Fox Lane (blind test 8 job 01, round 3 bug 1) typed "2x2 grid" on 59 rows and none on
+ * 59, and the hint said only "the speakers stay round".
+ */
+export function bothSpeakersHint(gridTyped: number, stayRound: number): string {
+  if (gridTyped === 0) return "The plan lists both a 2x2 lay-in speaker and a round ceiling speaker, but no room's ceiling, so the speakers stay round. Type --ceilingType \"2x2 grid\" for each room with a grid.";
+  const got = gridTyped === 1 ? "1 speaker you typed a grid ceiling for gets" : `${gridTyped} speakers you typed a grid ceiling for get`;
+  const rest = stayRound === 1 ? "the other one stays" : `the other ${stayRound} stay`;
+  return `${got} the 2x2 drop-in. The plan lists both a 2x2 lay-in speaker and a round ceiling speaker, but no room's ceiling, so ${rest} round. Type --ceilingType "2x2 grid" for each of those rooms with a grid.`;
+}
+
+/**
  * The horn a new HRN takes on an open industrial floor: V19, Bogen's BDT30A two-way horn on its 30 W tap, where the
  * Block's V3 is the SPT15A one-way horn (Fort Lee hangs it outside, OWNCS on the gym walls). EDC hangs BDT30As at 30 W
  * over the racks in Simon & Schuster's warehouses (blind test 3 job 03, design p.1: "70V dual directional 30W Horns")

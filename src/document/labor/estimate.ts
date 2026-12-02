@@ -324,6 +324,13 @@ class Tally {
 }
 
 /** New cable runs a Device brings, a composite (L1 to L4) counted once, cable that stays or others pull left out. */
+/** "61 home runs and 66 speaker-to-speaker legs"; "3 runs" when every run goes home. */
+export function wireRunWords(home: number, legs: number): string {
+  const runs = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  if (legs === 0) return runs(home, "run");
+  return `${runs(home, "home run")} and ${runs(legs, "speaker-to-speaker leg")}`;
+}
+
 function newRunCount(runs: readonly CableRun[], data?: boolean): number {
   const keys = new Set<string>();
   runs.forEach((run, at) => {
@@ -1356,6 +1363,14 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
   const nyquist = heads.some((item) => NYQUIST.test(`${item.maker} ${item.partNumber} ${item.description}`)) || [...wordsBy].some(([id, words]) => !otherAmp(id) && NYQUIST.test(words));
   let lensHours = 0;
   let analogWire = 0;
+  // Speaker wire runs that end at the next speaker or volume control on the loop, not at the head end or closet. The note
+  // named every leg a run: Fox Lane's 61 home runs and 66 speaker-to-speaker legs read "127 runs" (blind test 8 job 01, round 3 bug 4).
+  const loopTags = new Set(paging.filter((device) => findBlock(doc.stencil, device.blockId)?.figure === "speaker" || isVolumeControl(doc as never, device)).map((device) => device.name));
+  let analogLegs = 0;
+  const wireRuns = (runs: readonly CableRun[]): number => {
+    analogLegs += newRunCount(runs.filter((run) => loopTags.has(run.to.split(",")[0]!.trim())), false);
+    return newRunCount(runs, false);
+  };
   // An analog speaker on a Nyquist amplifier is no Nyquist device: C4000!E51 counts "Analog SB" (station bridges),
   // matrix mixers, I/O controllers and amps, and its own line says "additional speakers not included" (E56). EDC priced
   // OWNCS's 85 analog speakers in its LENS PAGING 1.6 tool (rows 133 to 138, labor on row 130), so they take the LENS
@@ -1379,7 +1394,7 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
       if (nyquist) t.scope = lensScope();
       t.add("lens.volume", 1, ctx.tag(device));
       t.scope = null;
-      analogWire += newRunCount(own, false);
+      analogWire += wireRuns(own);
       if (!nyquist) lensHours += t.rate("lens.volume").hours ?? 0;
       continue;
     }
@@ -1388,7 +1403,7 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
       t.scope = lensScope();
       t.add("nq.amp", 1, ctx.tag(device));
       t.scope = null;
-      analogWire += newRunCount(own, false);
+      analogWire += wireRuns(own);
       continue;
     }
     const analog = newRunCount(ctx.drawn.get(device.id) ?? [], true) === 0 && !NYQUIST.test(`${findBlock(doc.stencil, device.blockId)?.name ?? ""} ${deviceField(device, "model")}`) && mountOf(device, words) !== null;
@@ -1396,7 +1411,7 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
       t.add("nq.device", 1, ctx.tag(device));
       t.add("nq.run", newRunCount(own, true), ctx.tag(device));
       // An amplifier's zone run is speaker wire too: in the speakers' hours, below.
-      analogWire += newRunCount(own, false);
+      analogWire += wireRuns(own);
       continue;
     }
     const mount = mountOf(device, words);
@@ -1409,10 +1424,10 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
     t.scope = null;
     // The LENS tool buys a speaker's wire as parts only (LENSCC5, "Wiring Parts for Paging speakers/horns"): pulling
     // it is in the speaker's own hour.
-    analogWire += newRunCount(own, false);
+    analogWire += wireRuns(own);
     if (!nyquist) lensHours += t.rate(mount).hours ?? 0;
   }
-  if (analogWire > 0) t.notes.push(`Each speaker wire run is in the speakers' install hours, as EDC's LENS Paging Calculator counts it (it buys the wire as parts only): ${analogWire} run${analogWire === 1 ? "" : "s"}.`);
+  if (analogWire > 0) t.notes.push(`Each speaker wire run is in the speakers' install hours, as EDC's LENS Paging Calculator counts it (it buys the wire as parts only): ${wireRunWords(analogWire - analogLegs, analogLegs)}.`);
   if (lensHours > 0) {
     const day = t.rate("lens.days").hours ?? 1;
     const extra = Math.ceil(lensHours / 8 - 1e-9) * 8 - lensHours;
