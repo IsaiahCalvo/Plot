@@ -85,7 +85,7 @@ export const LABOR_COMMANDS: Command[] = [
   },
   {
     name: "labor calculators",
-    usage: "plot labor calculators <job> [--use access,intercom,verkada,ipro,video,nyquist,lens,cabling] [--default]",
+    usage: "plot labor calculators <job> [--use access,intercom,verkada,ipro,video,nyquist,lens,cabling,demolition] [--default]",
     summary: "Plot Nightly. Which EDC calculators the job's labor comes from. Until you pick, Plot turns on the ones the job's Devices use and the ones its Systems name. --use picks them (comma list); --default goes back to Plot's pick. An item whose calculator is off shows under noRate.",
     run: (ctx, args) => {
       const use = flag(args, "use");
@@ -99,12 +99,19 @@ export const LABOR_COMMANDS: Command[] = [
   },
   {
     name: "labor set",
-    usage: "plot labor set <job> [--rate ipro.indoor] [--hours 1.5] [--dollars 120] [--crew ipro] [--perHour 160] [--clear]",
-    summary: "Plot Nightly. Change one rate or crew for this job only: --rate with --hours (or --dollars for a dollars-only line), or --crew with --perHour (dollars an hour). --clear puts it back to the company table's. plot labor rates lists the ids.",
+    usage: "plot labor set <job> [--rate ipro.indoor] [--hours 1.5] [--dollars 120] [--crew ipro] [--perHour 160] [--training 2] [--clear]",
+    summary: "Plot Nightly. Change one rate or crew for this job only: --rate with --hours (or --dollars for a dollars-only line), or --crew with --perHour (dollars an hour). --training sets the training half days for each system that trains, when a spec asks for more than the half day a site (0 drops training). --clear puts it back to the company table's (with --training alone, back to a half day a site). plot labor rates lists the ids.",
     run: (ctx, args) => {
       const rate = flag(args, "rate");
       const crew = flag(args, "crew");
-      if (!rate && !crew) throw new ArgsError("Name a --rate or a --crew to change.");
+      const training = flag(args, "training");
+      if (training !== undefined && !rate && !crew) {
+        if (bool(args, "clear")) return write(ctx, args, [{ type: "setLabor", trainingHalfDays: null }], "Change the training");
+        const days = num(args, "training");
+        if (days === undefined || days < 0) throw new ArgsError("Give --training the half days as a number of 0 or more.");
+        return write(ctx, args, [{ type: "setLabor", trainingHalfDays: days }], "Change the training");
+      }
+      if (!rate && !crew) throw new ArgsError("Name a --rate, a --crew or --training to change.");
       const clear = bool(args, "clear");
       const hours = num(args, "hours");
       const dollars = num(args, "dollars");
@@ -114,6 +121,61 @@ export const LABOR_COMMANDS: Command[] = [
       const rates = rate ? { [rate]: clear ? null : { ...(hours !== undefined ? { hours } : {}), ...(dollars !== undefined ? { dollars } : {}) } } : undefined;
       const crews = crew ? { [crew]: clear ? null : perHour! } : undefined;
       return write(ctx, args, [{ type: "setLabor", ...(rates ? { rates } : {}), ...(crews ? { crews } : {}) }], "Change the labor");
+    },
+  },
+  {
+    name: "labor line",
+    usage: "plot labor line <job> [--task \"Move the PA rack and reconnect it\"] [--hours 8 | --dollars 950] [--qty 1] [--per job] [--system Paging] [--crew lens-install | --perHour 175] [--note \"...\"] [--id 2] [--remove]",
+    summary: "Plot Nightly. Add your own labor line for work no Device stands for (a rack move, a trench and hand-holes, a lift rental): --task with --hours (sold at --crew's or --perHour's rate, else the cabling crew's) or flat --dollars, times --qty. It prints and exports with the other lines under --system (Other work if none). --id changes that line (give only what changes); --id with --remove takes it off. With no --task or --id, it lists your lines.",
+    run: (ctx, args) => {
+      const id = flag(args, "id");
+      const task = flag(args, "task");
+      const keys = ["hours", "dollars", "qty", "per", "system", "crew", "perHour", "note"] as const;
+      const given = keys.filter((key) => flag(args, key) !== undefined);
+      if (!id && task === undefined) {
+        if (given.length || bool(args, "remove")) throw new ArgsError("Give the line a --task, or name one to change with --id.");
+        return read(ctx, args, (doc) => ({ lines: doc.labor?.lines ?? [] }));
+      }
+      if (task !== undefined && !task.trim()) throw new ArgsError("Give the line a --task in words.");
+      if (bool(args, "remove")) {
+        if (!id) throw new ArgsError("Name the line to take off with --id.");
+        return write(ctx, args, [{ type: "setLabor", lines: { [id]: null } }], "Remove a labor line");
+      }
+      const doc = openJob(ctx.root, arg(args, 0, JOB)).document;
+      const was = id ? doc.labor?.lines?.find((line) => line.id === id) : undefined;
+      if (id && !was) throw new ArgsError(`No labor line is "${id}". plot labor line <job> lists them.`);
+      const used = new Set((doc.labor?.lines ?? []).map((line) => line.id));
+      let next = 1;
+      while (used.has(String(next))) next += 1;
+      const amount = (key: string) => {
+        const value = num(args, key);
+        if (value !== undefined && value < 0) throw new ArgsError(`--${key} takes a number of 0 or more.`);
+        return value;
+      };
+      const hours = amount("hours");
+      const dollars = amount("dollars");
+      if (hours !== undefined && dollars !== undefined) throw new ArgsError("Give the line --hours or --dollars, not both.");
+      const base: Record<string, unknown> = { ...(was ?? {}) };
+      if (hours !== undefined) delete base.dollars;
+      if (dollars !== undefined) {
+        delete base.hours;
+        delete base.crew;
+        delete base.perHour;
+      }
+      if (flag(args, "crew") !== undefined) delete base.perHour;
+      if (flag(args, "perHour") !== undefined) delete base.crew;
+      const line = {
+        ...base,
+        id: id ?? String(next),
+        ...(task !== undefined ? { task } : {}),
+        ...(hours !== undefined ? { hours } : {}),
+        ...(dollars !== undefined ? { dollars } : {}),
+        ...(amount("qty") !== undefined ? { qty: amount("qty") } : {}),
+        ...(amount("perHour") !== undefined ? { perHour: amount("perHour") } : {}),
+        ...Object.fromEntries((["per", "system", "crew", "note"] as const).flatMap((key) => (flag(args, key) !== undefined ? [[key, flag(args, key)]] : []))),
+      };
+      if ((line as { hours?: number }).hours === undefined && (line as { dollars?: number }).dollars === undefined) throw new ArgsError("Give the line --hours or --dollars.");
+      return write(ctx, args, [{ type: "setLabor", lines: { [line.id]: line as never } }], id ? "Change a labor line" : "Add a labor line");
     },
   },
   {

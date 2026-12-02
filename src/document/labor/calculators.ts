@@ -18,6 +18,9 @@ export const LABOR_CALCULATORS = [
   { id: "lens", name: "LENS Paging Calculator", words: /\blens\b/i },
   // EDC's Fiber Optic Calculator, with its book's Copper Calculator for racks (Trenton McKnight, 2026).
   { id: "cabling", name: "Fiber Optic Calculator", words: /\b(fiber|fibre|backbone|cabling)\b/i },
+  // No EDC calculator prices taking old gear out (rule-evidence-audit.md, "Owner's calls (fixes 144)"), so demolition is
+  // its own entry, on by default once the job has a Demolition List, and a job can turn it off.
+  { id: "demolition", name: "Demolition (no EDC calculator)", words: /\bdemolition\b/i },
 ] as const;
 
 export type LaborCalculatorId = (typeof LABOR_CALCULATORS)[number]["id"];
@@ -41,6 +44,7 @@ export function calculatorOfRate(rateId: string): LaborCalculatorId {
   if (rateId.startsWith("nq.")) return "nyquist";
   if (rateId.startsWith("lens.")) return "lens";
   if (rateId.startsWith("fiber.") || rateId.startsWith("cabling.")) return "cabling";
+  if (rateId.startsWith("demo.")) return "demolition";
   return "access";
 }
 

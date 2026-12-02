@@ -4,7 +4,7 @@ import { amplifierClosets } from "../systems/paging-owner-gear.ts";
 import { deviceField, findBlock, lockPowerValue, poeMasterStation, type Device } from "../device.ts";
 import { isOwnerFurnished, isReplacement, isWork, statusOf } from "../device-status.ts";
 import { sitesSeparate } from "../site-split.ts";
-import { deviceSite } from "../closet-homes.ts";
+import { deviceSite, isHeadEnd } from "../closet-homes.ts";
 import { keptParts } from "../door-kept.ts";
 import { deviceLeaves } from "../door-leaves.ts";
 import { doorRoleOf } from "../door-schedule.ts";
@@ -27,6 +27,8 @@ import { closetPlanOf } from "../closets.ts";
 import { isHandhole, siteWork } from "../site-work.ts";
 import { isDataCode } from "../links/slots.ts";
 import { wallFieldPlan } from "../wall-fields/columns.ts";
+import { closetSettingOf, closetSwitchByOthers } from "../closet-network.ts";
+import { demoDevices } from "../set-schedules/demo.ts";
 import type { GearItem } from "../wall-fields/gear.ts";
 import { bomSchedule, hubSupplyPlan } from "../set-schedules/bom.ts";
 import type { SetScheduleHost } from "../set-schedules/table.ts";
@@ -44,6 +46,7 @@ import { PAGING_BACKUP_IDS } from "../wall-fields/catalog.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
 import type { Typical } from "../typicals.ts";
 import { LABOR_RATES, laborTable, type LaborRate, type LaborTable } from "./rates.ts";
+import type { OwnLine } from "./job.ts";
 import { CALCULATOR_IDS, calculatorName, calculatorOfRate, defaultCalculators, systemsWords, type LaborCalculatorId } from "./calculators.ts";
 
 /**
@@ -67,10 +70,15 @@ export type LaborLine = {
   readonly devices: readonly string[];
   readonly rate: string;
   readonly source: string;
-  /** The EDC calculator the line comes from. */
-  readonly calculator: LaborCalculatorId;
+  /** The EDC calculator the line comes from, or "own" for a line the designer added (`labor line`). */
+  readonly calculator: LaborCalculatorId | typeof OWN_CALCULATOR;
   readonly crew: string | null;
 };
+
+/** A designer's own line stands on no calculator. */
+export const OWN_CALCULATOR = "own";
+/** The rate id an own line carries: "own:<id>". */
+export const OWN_RATE = "own:";
 
 export type NoRateItem = { readonly system: string; readonly item: string; readonly qty: number; readonly devices: readonly string[]; readonly why: string };
 export type DeviceHours = { readonly device: string; readonly system: string; readonly hours: number };
@@ -279,6 +287,29 @@ class Tally {
     return (rate.hours ?? 0) * (this.table.crews.find((item) => item.id === rate.crew)?.dollarsPerHour ?? 0);
   }
 
+  /** Whether a rate has units on any calculator's line so far. */
+  has(id: string): boolean {
+    for (const key of this.qty.keys()) if (key.endsWith(`|${id}`)) return true;
+    return false;
+  }
+
+  /** Sets the units on every line of a rate already counted (0 drops the line): the job's own training half days. */
+  setQty(id: string, qty: number): void {
+    for (const [key, line] of this.qty) {
+      if (!key.endsWith(`|${id}`)) continue;
+      if (qty <= 0) this.qty.delete(key);
+      else line.qty = qty;
+    }
+  }
+
+  /** The designer's own lines, priced from the job's labor (`labor line`). */
+  readonly own: LaborLine[] = [];
+
+  /** A crew's dollars an hour at this job's table. */
+  crewRate(id: string): number | null {
+    return this.table.crews.find((item) => item.id === id)?.dollarsPerHour ?? null;
+  }
+
   miss(system: string, item: string, tag: string, why: string, qty = 1): void {
     const key = `${system}\u0000${item}\u0000${why}`;
     const row = this.misses.get(key) ?? { system, item, qty: 0, devices: [], why };
@@ -303,6 +334,7 @@ class Tally {
         calculator, crew: rate.crew ?? null,
       }];
     });
+    lines.push(...this.own);
     const systems = [...new Set(lines.map((line) => line.system))].map((system) => {
       const mine = lines.filter((line) => line.system === system);
       return { system, hours: round2(mine.reduce((sum, line) => sum + (line.hours ?? 0), 0)), dollars: round2(mine.reduce((sum, line) => sum + line.dollars, 0)) };
@@ -487,6 +519,11 @@ type Ctx = {
   vkCabling: number;
   /** Second leaves of strike pairs counted as door rows, for the head end's door count (blind test set 4 job 02). */
   strikeLeaves: number;
+  /**
+   * Replaced Devices whose taking out a calculator row already prices: a reader or keypad on "Reader, upgrade" (C4), a
+   * controller on the takeover row (C23 EXISTING). Demolition leaves them out.
+   */
+  readonly removalPriced: Set<string>;
 };
 
 /**
@@ -598,6 +635,7 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
     return null;
   }
   const readerRate = kept.has("reader") ? "ac.reader.keep" : status === "replace" ? "ac.reader.upgrade" : "ac.reader.new";
+  if (readerRate === "ac.reader.upgrade") for (const device of door.members) if (isReplacement(device)) ctx.removalPriced.add(device.id);
   if (door.exit) {
     // A door's second (exit) reader: the reader rows alone; the door's own row has the rest.
     t.add(readerRate, 1, tag);
@@ -801,10 +839,13 @@ const MASTER_PART = /\b(master|desk)\s+station\b/i;
 function isStation(doc: PlotDocument, device: Device): boolean {
   const category = categoryOf(doc, device);
   if (category === "desk-stations") return true;
-  if (category === "cameras" || category === "intercoms") return false;
-  if (poeMasterStation(deviceField(device, "model"))) return true;
+  if (category === "cameras") return false;
   const typical = deviceTypical(doc, device);
   const parts = typical?.wiring ? partsWithRowWords(typical) : [];
+  // A master station on a Block of Category Intercoms (Fox Lane's "2N Master" on K2, blind test set 9 job 01) is a master
+  // by its Typical: a master station part and no door station, reader or door part. It was priced as a door station.
+  if (category === "intercoms" && parts.some((part) => part.kind === "intercom" && !part.existing)) return false;
+  if (category !== "intercoms" && poeMasterStation(deviceField(device, "model"))) return true;
   if (parts.some((part) => DOOR_PART_KINDS.has(part.kind) || part.kind === "cardReader" || part.kind === "turnstile")) return false;
   return parts.some((part) => !part.existing && !part.byOthers && MASTER_PART.test(`${part.label} ${part.productId}`));
 }
@@ -878,6 +919,8 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   // V100s with no V1000 on the job join the owner's VertX system: EXISTING, as Beaufort's add-on to Verkada is.
   const tieIn = newBoards.length > 0 && newBoards.every(({ item }) => VERTX_SUB.test(item.partNumber));
   head(anyNew && !takeover && !tieIn ? "ac.system.new" : "ac.system.existing", doors);
+  // The takeover row takes every old controller out, each Replace ACP on the job (not only those with a new board).
+  if (takeover) for (const device of doc.devices) if (isReplacement(device) && isPanelDevice(doc.stencil, device)) ctx.removalPriced.add(device.id);
   if (takeover) t.notes.push("The new controllers replace an old system, so the head end is priced as a takeover (the calculator's AC System Type: Existing). That line covers taking the old system out.");
   head("ac.closet", closetCount);
   // The supplies of Verkada's hubs past the first, as the BOM buys them (set-schedules/bom.ts hubSupplyPlan). A closet's
@@ -1067,7 +1110,7 @@ const liftRate = (cameras: number): string => (cameras > 150 ? "cam.lift.months"
  * VMS as i-PRO's do (blind test set 6: 60, 90 and 101 Axis cameras had no hours). Then the recorders, switches, VMS
  * set-up (one for each 32 cameras) and a lift for cameras up high; Verkada keeps its own lift line.
  */
-function videoLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[] }[]): void {
+function videoLabor(ctx: Ctx, items: readonly { closet: string; closetId: string; items: GearItem[] }[]): void {
   const { doc, t } = ctx;
   const count = { ipro: 0, vk: 0, video: 0 };
   const parking = parkingJob(doc);
@@ -1108,6 +1151,10 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[
   // (blind test set 7 job 01, bug 3). An owner-furnished recorder is installed, not set up.
   const byId = new Map(doc.devices.map((device) => [device.id, device]));
   const recorders = items.flatMap(({ items: boxes }) => boxes.filter((item) => item.kind === "nvr"));
+  // A recorder by others in a closet whose rack and network are the owner's own (`closet wall --rack existing --network
+  // others`) is the owner's recorder, already there: Fox Lane's district Milestone server in IDF 1 (blind test set 9 job
+  // 01) dropped the new cameras' VMS hours with it. A new recorder another trade buys sits in a rack Plot sizes.
+  const ownersCloset = new Set(items.filter(({ closetId }) => closetSettingOf(doc as never, closetId)?.rack === "existing" && closetSwitchByOthers(doc as never, closetId)).flatMap(({ items: boxes }) => boxes.filter((item) => item.kind === "nvr")));
   const othersRecord = recorders.length > 0 && recorders.every((item) => item.byOthers || (!!item.deviceId && byId.has(item.deviceId) && isOwnerFurnished(byId.get(item.deviceId)!)));
   const recorded = count.ipro + count.video;
   const head: "ipro" | "video" = count.ipro >= count.video ? "ipro" : "video";
@@ -1147,7 +1194,7 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[
   if (vmsCameras > 0) t.add("ipro.vms", Math.ceil(vmsCameras / 32));
   // A recorder that is the owner's own, already there (by others and its words say existing, or an existing NVR
   // Device), still takes the new cameras: they are added to its VMS (rates.ts ipro.vms.add; blind test set 8 job 02).
-  const existingRecorder = (item: GearItem): boolean => (item.byOthers && /\bexisting\b/i.test(`${item.partNumber} ${item.description} ${item.label}`)) || (!!item.deviceId && byId.has(item.deviceId) && statusOf(byId.get(item.deviceId)!) === "existing");
+  const existingRecorder = (item: GearItem): boolean => (item.byOthers && (ownersCloset.has(item) || /\bexisting\b/i.test(`${item.partNumber} ${item.description} ${item.label}`))) || (!!item.deviceId && byId.has(item.deviceId) && statusOf(byId.get(item.deviceId)!) === "existing");
   const ownersVms = othersRecord && recorders.some(existingRecorder);
   const added = ownersVms ? Math.min(setUp, recorded) : 0;
   if (added > 0) {
@@ -1163,7 +1210,9 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[
 }
 
 /** Alarm sensors: each one a monitor-only point, a "Door Type 4 (DPI ONLY)" column on EDC's access calculator. */
-const ALARM_SENSORS: ReadonlySet<IntrusionRole> = new Set(["ms", "dpc", "wds", "wms", "db", "pb"]);
+// gb, mp, ks and sp (glass break, monitor point, key switch, single-point module) are zone roles fixes 141 adds; each is
+// one alarm point on a zone, priced as a sensor. Listed as words so this file stands before that branch merges.
+const ALARM_SENSORS: ReadonlySet<string> = new Set(["ms", "dpc", "wds", "wms", "db", "pb", "gb", "mp", "ks", "sp"]);
 
 const alarmDistance = (feet: number): string | null => {
   const rate = distanceRate(feet);
@@ -1181,9 +1230,11 @@ const alarmDistance = (feet: number): string | null => {
 function intrusionLabor(ctx: Ctx): void {
   const { doc, t } = ctx;
   let setUp = 0;
+  let keptCount = 0;
   const unmeasured: string[] = [];
+  const kept = keptSensors(doc);
   for (const device of doc.devices) {
-    if (!isWork(device) || ctx.handled.has(device.id)) continue;
+    if ((!isWork(device) && !kept.has(device.id)) || ctx.handled.has(device.id)) continue;
     const role = intrusionRole(doc as never, device);
     if (!role) continue;
     ctx.handled.add(device.id);
@@ -1191,6 +1242,22 @@ function intrusionLabor(ctx: Ctx): void {
     const runs = ctx.runs.get(device.id) ?? [];
     const data = newRunCount(runs, true);
     const bus = newRunCount(runs, false);
+    if (kept.has(device.id)) {
+      // Kept and tied to the new panel: reconnected, tested and set up, its old wire reused (rates.ts ac.alarm.keep).
+      // A new cable to it (from a ceiling intercept, say) is new wiring all the same.
+      keptCount += 1;
+      t.add("ac.alarm.keep", 1, tag);
+      setUp += 1;
+      if (data + bus === 0) continue;
+      t.add("ac.alarm.wire", 1, tag);
+      const feet = runs.filter((run) => !run.existing && !run.byOthers).map((run) => run.feet).filter((value): value is number => value !== null);
+      if (feet.length === 0) unmeasured.push(tag);
+      else {
+        const rate = alarmDistance(Math.max(...feet));
+        if (rate) t.add(rate, 1, tag);
+      }
+      continue;
+    }
     if (ALARM_SENSORS.has(role)) {
       if (role === "pb") t.addKind("ac.alarm.point", 1, tag, PANIC_KIND);
       else t.add("ac.alarm.point", 1, tag);
@@ -1214,6 +1281,7 @@ function intrusionLabor(ctx: Ctx): void {
     if (role === "om") t.addKind("ac.alarm.expander", 1, tag, OUTPUT_MODULE_KIND);
     if (role === "be" || role === "wh") t.add("ac.alarm.expander", 1, tag);
     if (role === "kp") {
+      if (statusOf(device) === "replace") ctx.removalPriced.add(device.id);
       t.addKind(statusOf(device) === "replace" ? "ac.reader.upgrade" : "ac.reader.new", 1, tag, KEYPAD_KIND);
       t.add("ac.type.reader", 1, tag);
     }
@@ -1228,7 +1296,36 @@ function intrusionLabor(ctx: Ctx): void {
     t.addKind("ac.alarm.bus", 1, added.device.name, added.bus);
   }
   if (setUp > 0) t.add("ac.alarm.setup", setUp);
+  if (keptCount > 0) t.notes.push(`${keptCount} kept alarm sensor${keptCount === 1 ? " is" : "s are"} reconnected to the new panel and tested, with ${keptCount === 1 ? "its" : "their"} old wire reused. A new cable to one adds the new wiring hours.`);
   if (unmeasured.length) t.notes.push(`No cable length yet, so alarm wiring distance adds no hours: ${unmeasured.join(", ")}.`);
+  // An alarm job trains and sets the panel up once, on the same calculator as access: when no access head end counted
+  // its training or base set-up, the alarm does (rates.ts ac.alarm.training, ac.alarm.setup.job).
+  const panels = doc.devices.filter((device) => isWork(device) && !isOwnerFurnished(device) && intrusionRole(doc as never, device) === "bp");
+  if (panels.length === 0) return;
+  if (!t.has("ac.setup.mercury.job") && !t.has("ac.setup.verkada.job")) t.add("ac.alarm.setup.job", 1);
+  const sites = sitesSeparate(doc as never) ? new Set(panels.map((device) => deviceSite(doc as never, device).toUpperCase()).filter(Boolean)).size : 1;
+  if (!t.has("ac.training")) t.add("ac.alarm.training", Math.max(1, sites));
+}
+
+/**
+ * Alarm sensors kept and tied to the new panel: status Existing (or a worked one whose kept parts say so) on a point of a
+ * panel the job puts in, new or replaced. Begich's 48 existing door contacts land on the new B9512G (blind test set 9 job
+ * 03, input E101 note 1: "connect existing devices"); an existing sensor on an existing panel is no work.
+ */
+function keptSensors(doc: PlotDocument): ReadonlySet<string> {
+  const out = new Set<string>();
+  const sensors = doc.devices.filter((device) => {
+    const role = intrusionRole(doc as never, device);
+    return !!role && ALARM_SENSORS.has(role) && (statusOf(device) === "existing" || (isWork(device) && keptParts(device).size > 0));
+  });
+  if (sensors.length === 0) return out;
+  const panels = new Map(doc.devices.filter((device) => intrusionRole(doc as never, device) === "bp").map((device) => [device.name, device]));
+  const points = new Map(intrusionPlan(doc as never).points.map((point) => [point.device.id, point]));
+  for (const device of sensors) {
+    const panel = panels.get(points.get(device.id)?.panel ?? "");
+    if (panel && isWork(panel)) out.add(device.id);
+  }
+  return out;
 }
 
 /** A command keypad on an access controller's RS-485, by its words: Lenel's LNL-CK (library I25). */
@@ -1246,6 +1343,7 @@ function commandKeypadLabor(ctx: Ctx): void {
     if (categoryOf(doc, device) === "intercoms" || isStation(doc, device)) continue;
     ctx.handled.add(device.id);
     const tag = ctx.tag(device);
+    if (statusOf(device) === "replace") ctx.removalPriced.add(device.id);
     t.addKind(statusOf(device) === "replace" ? "ac.reader.upgrade" : "ac.reader.new", 1, tag, KEYPAD_KIND);
     t.add("ac.type.reader", 1, tag);
     t.addKind("ac.alarm.bus", newRunCount(ctx.runs.get(device.id) ?? []), tag, "RS-485");
@@ -1656,7 +1754,7 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
     drawn.set(run.deviceId, [...(drawn.get(run.deviceId) ?? []), run]);
     runs.set(run.deviceId, [...(runs.get(run.deviceId) ?? []), pulledByOthers(run, others) ? { ...run, byOthers: true as const } : run]);
   }
-  const ctx: Ctx = { doc, t, runs, drawn, handled: new Set(), tag: tagNamer(doc), vkCabling: 0, strikeLeaves: 0 };
+  const ctx: Ctx = { doc, t, runs, drawn, handled: new Set(), tag: tagNamer(doc), vkCabling: 0, strikeLeaves: 0, removalPriced: new Set() };
   const items = closetItems(doc);
 
   // Doors first: a door's reader, intercom, contact and REX are one door to the calculator.
@@ -1718,10 +1816,11 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   }
   // An intercom on no door still takes the reader rows, as the calculator's INTERCOM reader type.
   for (const device of doc.devices) {
-    if (categoryOf(doc, device) !== "intercoms" || !isWork(device) || ctx.handled.has(device.id)) continue;
+    if (categoryOf(doc, device) !== "intercoms" || !isWork(device) || ctx.handled.has(device.id) || isStation(doc, device)) continue;
     ctx.handled.add(device.id);
     t.scope = "intercom";
     t.add(keptParts(device).has("reader") ? "ac.reader.keep" : statusOf(device) === "replace" ? "ac.reader.upgrade" : "ac.reader.new", 1, ctx.tag(device));
+    if (statusOf(device) === "replace") ctx.removalPriced.add(device.id);
     t.add("ac.type.intercom", 1, ctx.tag(device));
     t.scope = null;
   }
@@ -1761,6 +1860,9 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   schoolSystemsLabor(ctx);
   fiberLabor(ctx);
   conduitLabor(ctx);
+  demolitionLabor(ctx);
+  trainingDays(doc, t);
+  ownLines(doc, t);
 
   // Everything else EDC installs: no calculator covers it, so it shows as a hole, never a guess.
   const gearDevices = new Set(items.flatMap(({ items: boxes }) => boxes.flatMap((item) => (item.deviceId ? [item.deviceId] : []))));
@@ -1778,6 +1880,62 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   }
   return t;
 }
+
+/** Head-end gear typed onto the Demolition List with no Device (an old recorder, encoder or supply in a closet). */
+type DemoItemLike = { readonly description?: string; readonly model?: string; readonly qty?: number };
+
+/**
+ * Taking old gear out (rates.ts demo.device, demo.headend): each Device on the Demolition List, a Remove or the old unit
+ * a Replace takes off, that no calculator row already prices, and each head-end item typed onto that list. Fox Lane,
+ * Begich and the Anchorage sites (blind test set 9 jobs 01, 03, 04) priced none of it.
+ */
+function demolitionLabor(ctx: Ctx): void {
+  const { doc, t } = ctx;
+  let count = 0;
+  for (const device of demoDevices(doc as never)) {
+    if (ctx.removalPriced.has(device.id) || NOT_WORK_CATEGORIES.has(categoryOf(doc, device))) continue;
+    t.add(isHeadEnd(doc as never, device) || isPanelDevice(doc.stencil, device) ? "demo.headend" : "demo.device", 1, ctx.tag(device));
+    count += 1;
+  }
+  // Rows typed straight onto the Demolition List, by closet (`demo add`), read loosely so a job without them opens as before.
+  const typed = ((doc as { demoItems?: readonly DemoItemLike[] }).demoItems ?? []).filter((item) => item && typeof item === "object");
+  for (const item of typed) {
+    const qty = typeof item.qty === "number" && Number.isFinite(item.qty) && item.qty > 0 ? item.qty : 1;
+    t.add("demo.headend", qty, `${item.description ?? ""} ${item.model ?? ""}`.trim() || "Demolition List");
+    count += qty;
+  }
+  if (count > 0 && t.isOn("demolition")) t.notes.push("Demolition counts each item on the Demolition List that no calculator row prices: an old reader or keypad on its upgrade row and old controllers on the takeover row are already priced.");
+}
+
+/** Training half days the job sets (`labor set --training`): each system's training line takes that many. */
+const TRAINING_RATES = ["ac.training", "ac.alarm.training", "nq.training", "vk.training"] as const;
+function trainingDays(doc: PlotDocument, t: Tally): void {
+  const days = doc.labor?.trainingHalfDays;
+  if (days === undefined) return;
+  const counted = TRAINING_RATES.filter((id) => t.has(id));
+  if (counted.length === 0) return;
+  for (const id of counted) t.setQty(id, days);
+  t.notes.push(days === 0 ? "You set no training, so no training line counts." : `You set ${days} training half day${days === 1 ? "" : "s"} for each system that trains.`);
+}
+
+/** The designer's own lines (`labor line`): hours at a crew's dollars an hour, or flat dollars, times the quantity. */
+function ownLines(doc: PlotDocument, t: Tally): void {
+  for (const line of doc.labor?.lines ?? []) t.own.push(ownLaborLine(line, t));
+}
+
+/** One own line as the estimate prints it. Hours sell at its crew's rate (the job's own), else `perHour`, else the cabling crew's. */
+export function ownLaborLine(line: OwnLine, t: { crewRate(id: string): number | null }): LaborLine {
+  const perHour = line.hours !== undefined ? (line.perHour ?? t.crewRate(line.crew ?? OWN_DEFAULT_CREW) ?? 0) : null;
+  const hours = line.hours !== undefined ? round2(line.hours * line.qty) : null;
+  const dollars = line.hours !== undefined ? round2((hours ?? 0) * (perHour ?? 0)) : round2((line.dollars ?? 0) * line.qty);
+  return {
+    system: line.system, task: line.task, per: line.per, qty: line.qty, hoursEach: line.hours ?? null, hours, dollarsPerHour: perHour, dollarsEach: line.dollars ?? null,
+    dollars, devices: [], rate: `${OWN_RATE}${line.id}`, source: line.note ? `Your own line: ${line.note}` : "Your own line", calculator: OWN_CALCULATOR, crew: line.hours !== undefined && line.perHour === undefined ? (line.crew ?? OWN_DEFAULT_CREW) : null,
+  };
+}
+
+/** The crew an own line's hours sell at when it names none: the cabling crew, EDC's field crew for work no calculator prices. */
+export const OWN_DEFAULT_CREW = "cabling";
 
 /** The conduit row for a trade size; a route with no size is Plot's default 3/4". Null past 2". */
 function conduitRate(size: string): string | null {
