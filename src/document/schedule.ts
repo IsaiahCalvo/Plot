@@ -839,22 +839,48 @@ export function editScheduleFieldOn(input: {
  * Schedule show the new name, because they are the same Device. The Tag is
  * Excel's identity, so it cannot be blank or used by another Device.
  */
+/**
+ * Rename several Devices in one batch (e.g. swapping two tags in one field return, #673),
+ * validating uniqueness against the FINAL tag set rather than intermediate states.
+ */
+export function renameDevicesOn(
+  devices: readonly Device[],
+  changes: readonly { readonly deviceId: string; readonly value: string }[],
+  sections?: ScheduleHost["sections"],
+): Device[] {
+  if (changes.length === 0) return [...devices];
+  const byId = new Map(devices.map((item) => [item.id, item]));
+  const wanted = new Map<string, string>();
+  for (const change of changes) {
+    if (!byId.has(change.deviceId)) {
+      throw new Error("That Block is not in this Project");
+    }
+    const tag = normalizeTag(change.value);
+    if (tag.length === 0) {
+      throw new Error("Type a Tag");
+    }
+    wanted.set(change.deviceId, tag);
+  }
+  const next = devices.map((item) => {
+    const tag = wanted.get(item.id);
+    return tag !== undefined ? { ...item, name: tag } : item;
+  });
+  const nextById = new Map(next.map((item) => [item.id, item]));
+  for (const [deviceId, tag] of wanted) {
+    const before = byId.get(deviceId)!;
+    if (tag === before.name) continue;
+    const after = nextById.get(deviceId)!;
+    const taken = tagTakenBy(next, after, tag, sections);
+    if (taken) {
+      const building = tagBuildingOf(taken, sections);
+      throw new Error(building ? `${taken.name} is already a tag in ${building}. Pick another tag.` : `${taken.name} is already a Block in this Project`);
+    }
+  }
+  return next;
+}
+
 function renameDeviceOn(devices: readonly Device[], device: Device, value: string, sections?: ScheduleHost["sections"]): Device[] {
-  const tag = normalizeTag(value);
-  if (tag.length === 0) {
-    throw new Error("Type a Tag");
-  }
-  if (tag === device.name) {
-    return [...devices];
-  }
-  // C-1-01 and c-1-01 read as one tag to the installer, to Find and to plot (bughunt 5). A tag need only be unique
-  // in its Building: EDC's Bellmawr set restarts INT-1 and EXT-1 in each school (blind test 02, KAL-672).
-  const taken = tagTakenBy(devices, device, tag, sections);
-  if (taken) {
-    const building = tagBuildingOf(taken, sections);
-    throw new Error(building ? `${taken.name} is already a tag in ${building}. Pick another tag.` : `${taken.name} is already a Block in this Project`);
-  }
-  return devices.map((item) => (item.id === device.id ? { ...item, name: tag } : item));
+  return renameDevicesOn(devices, [{ deviceId: device.id, value }], sections);
 }
 
 /** A column by its heading; an old file's heading reads as its new one ("Sheet" is the Page column). */

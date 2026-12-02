@@ -4,7 +4,7 @@ import { deviceSuiteId } from "./device.ts";
 import { blockForItem, categoryForLibrary } from "./field-changes.ts";
 import { pageTurn, quarterTurn, shownSpot, walkPageKey } from "./walk-page.ts";
 import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
-import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
+import { applyActionsInOneSync, previewAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { underlayToViewport } from "./scale.ts";
 import { allSheets, drawingNumber, type Sheet } from "./sheet.ts";
 import { encodeUnderlayBytes } from "./underlay.ts";
@@ -25,7 +25,16 @@ type Fraction = { readonly x: number; readonly y: number };
 type Source = { readonly app?: string; readonly nativeId?: string };
 export type WalkPage = { readonly pageId?: string; readonly file?: string; readonly pageIndex?: number; readonly widthPt?: number; readonly heightPt?: number; readonly title?: string; readonly name?: string; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly source?: Source };
 export type WalkItem = { readonly suiteId?: string; readonly tag?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string }; readonly pageId?: string; readonly position?: Fraction; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly location?: string; readonly mediaIds?: readonly string[]; readonly source?: Source };
-export type WalkPackage = { readonly format?: string; readonly version?: number; readonly sourceApp?: string; readonly job?: { readonly name?: string }; readonly pages?: readonly WalkPage[]; readonly items?: readonly WalkItem[]; readonly annotations?: readonly unknown[]; readonly media?: readonly unknown[]; readonly notes?: readonly unknown[] };
+export type WalkMedia = {
+  readonly mediaId?: string;
+  readonly id?: string;
+  readonly kind?: string;
+  readonly file?: string;
+  readonly capturedAt?: string;
+  readonly suiteId?: string;
+  readonly source?: Source;
+};
+export type WalkPackage = { readonly format?: string; readonly version?: number; readonly sourceApp?: string; readonly job?: { readonly name?: string }; readonly pages?: readonly WalkPage[]; readonly items?: readonly WalkItem[]; readonly annotations?: readonly unknown[]; readonly media?: readonly WalkMedia[]; readonly notes?: readonly unknown[] };
 export type WalkFile = { readonly pkg: WalkPackage; readonly files: Readonly<Record<string, Uint8Array>> };
 
 export type WalkPlan = {
@@ -45,6 +54,8 @@ export type WalkPlan = {
   readonly notes: readonly string[];
   /** The steps, as one undo step. */
   readonly actions: readonly PlotAction[];
+  /** The settled preview document after `actions`, so callers don't replay `actions` just to inspect unmeasured underlays. */
+  readonly after?: PlotDocument;
 };
 
 export type WalkUnmatched = { readonly category: string; readonly count: number; readonly tags: readonly string[]; readonly choices: readonly { readonly blockId: string; readonly name: string }[]; readonly blockId?: string; readonly block?: string };
@@ -117,9 +128,10 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   // What Walkthru itself says about the file (a picture page, a drawing it couldn't read) comes first.
   const notes: string[] = (walk.pkg.notes ?? []).map(clean).filter(Boolean);
   const turns = new Map<string, number>();
-  let work = document;
-  const step = (action: PlotAction) => {
-    work = applyAction({ document: work, action });
+  // Plan page actions using `previewAction` (core only, no full syncStep per step, #672), then settle once at the end.
+  let draft = document;
+  const pageStep = (action: PlotAction) => {
+    draft = previewAction({ document: draft, action });
     actions.push(action);
   };
   const initialSheetIds = new Set(allSheets(document).map((sheet) => sheet.id));
@@ -131,7 +143,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     const label = clean(page.pageId) || `Page ${index + 1}`;
     const title = clean(page.title) || clean(page.name);
     const key = walkPageKey(page);
-    const had = key ? allSheets(work).find((sheet) => sheet.suitePage === key) : undefined;
+    const had = key ? allSheets(draft).find((sheet) => sheet.suitePage === key) : undefined;
     const pageIndex = Number.isInteger(page.pageIndex) ? page.pageIndex! : 0;
     if (had) {
       sheetOfPage.set(clean(page.pageId), had);
@@ -169,7 +181,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
       }
       if (!used.has(floor)) used.set(floor, floorWords);
     }
-    const before = new Set(allSheets(work).map((sheet) => sheet.id));
+    const before = new Set(allSheets(draft).map((sheet) => sheet.id));
     // No title: the floor's plan title, "Second Floor Plan", or the walk's own floor words when Plot can't parse them (#530) or reassigned a below-grade collision (#562).
     const fallbackTitle = floor !== null && !floorReassigned
       ? floorPlanTitle(floor)
@@ -185,24 +197,30 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     const sheetName = title
       ? (keepFloorWords ? `${title} — ${floorWords}` : title)
       : fallbackTitle;
-    step({ type: "createSheet", section: "B", name: sheetName, buildingFloor: floor ?? 1 });
-    const made = allSheets(work).find((sheet) => !before.has(sheet.id))!;
+    pageStep({ type: "createSheet", section: "B", name: sheetName, buildingFloor: floor ?? 1 });
+    const made = allSheets(draft).find((sheet) => !before.has(sheet.id))!;
     planSheetIds.add(made.id);
-    if (clean(page.building)) step({ type: "setSheetBuilding", sheetId: made.id, building: clean(page.building) });
-    step({ type: "placeUnderlay", sheetId: made.id, fileName: fileName(page, label), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(read.bytes), page: 1, pageCount: 1, sourceWidth: read.width, sourceHeight: read.height, measured: false });
-    step({ type: "setSuiteFields", sheetId: made.id, ...(key ? { suitePage: key } : {}), ...(clean(page.wing) ? { wing: clean(page.wing) } : {}) });
-    const sheet = allSheets(work).find((one) => one.id === made.id)!;
+    if (clean(page.building)) pageStep({ type: "setSheetBuilding", sheetId: made.id, building: clean(page.building) });
+    pageStep({ type: "placeUnderlay", sheetId: made.id, fileName: fileName(page, label), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(read.bytes), page: 1, pageCount: 1, sourceWidth: read.width, sourceHeight: read.height, measured: false });
+    pageStep({ type: "setSuiteFields", sheetId: made.id, ...(key ? { suitePage: key } : {}), ...(clean(page.wing) ? { wing: clean(page.wing) } : {}) });
+    const sheet = allSheets(draft).find((one) => one.id === made.id)!;
     sheetOfPage.set(clean(page.pageId), sheet);
     pages.push({ page: label, sheet: drawingNumber(sheet.id), title: sheet.name, isNew: true });
   }
-  const placed = placeItems(document, walk, sheetOfPage, turns, picks, step, notes);
+  const placed = placeItems(document, walk, sheetOfPage, turns, picks, notes);
+  if (placed.drops.length > 0) {
+    // Batch all device drops into one dropDevice action so syncStep runs once instead of once per device (#672).
+    const [first, ...more] = placed.drops;
+    actions.push({ type: "dropDevice", ...first!, ...(more.length ? { more } : {}) });
+  }
+  const work = actions.length > 0 ? applyActionsInOneSync(document, actions) : document;
   const annotations = (walk.pkg.annotations ?? []).length;
   if (annotations) notes.push(`${annotations} Walkthru ${annotations === 1 ? "mark stays" : "marks stay"} in Walkthru: Plot doesn't bring marks in yet.`);
-  const media = (walk.pkg.items ?? []).reduce((sum, item) => sum + (item.mediaIds?.length ?? 0), 0);
-  if (media) notes.push(`${media} ${media === 1 ? "photo or note stays" : "photos and notes stay"} in Walkthru.`);
+  collectMediaNotes(walk, notes);
   // The Tags the job ends with: one taken or blank took Plot's next Tag.
+  const deviceBySuite = new Map(work.devices.map((d) => [deviceSuiteId(d), d]));
   const devices = placed.list.map((one) => {
-    const device = work.devices.find((d) => deviceSuiteId(d) === one.suiteId);
+    const device = deviceBySuite.get(one.suiteId);
     const tag = device?.name ?? one.asked;
     if (!one.asked) notes.push(`A ${one.block} on ${one.sheet} had no Tag, so it is ${tag}.`);
     else if (tag !== one.asked) notes.push(`${one.asked} is taken in this job, so that ${one.block} is ${tag}.`);
@@ -226,11 +244,87 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     alreadyHere: { count: placed.alreadyHere.length, tags: placed.alreadyHere.filter(Boolean) },
     notes: [...notes, ...placed.notes],
     actions,
+    after: work,
   };
 }
 
+/**
+ * Inspect media records and their archive files (#675): count present attachments that stay in Walkthru,
+ * name any missing archive files, and report orphan media records that no item references.
+ */
+function collectMediaNotes(walk: WalkFile, notes: string[]): void {
+  const records = (walk.pkg.media ?? []).filter((rec): rec is WalkMedia => Boolean(rec && typeof rec === "object"));
+  const recordById = new Map<string, WalkMedia>();
+  for (const rec of records) {
+    const id = clean(rec.mediaId) || clean(rec.id);
+    if (id && !recordById.has(id)) recordById.set(id, rec);
+  }
+  const referencedBy = new Map<string, string[]>();
+  for (const item of walk.pkg.items ?? []) {
+    const who = clean(item.tag) || clean(item.suiteId) || "a device";
+    for (const rawId of item.mediaIds ?? []) {
+      const id = clean(rawId);
+      if (!id) continue;
+      const list = referencedBy.get(id);
+      if (list) list.push(who);
+      else referencedBy.set(id, [who]);
+    }
+  }
+  const hasFile = (filePath: string): boolean => Object.prototype.hasOwnProperty.call(walk.files, filePath);
+  let presentCount = 0;
+  const missingFiles: string[] = [];
+  const missingRecords: string[] = [];
+  const orphanRecords: string[] = [];
+  for (const [id, owners] of referencedBy) {
+    const rec = recordById.get(id);
+    if (!rec) {
+      missingRecords.push(`${id} (${owners[0]})`);
+      continue;
+    }
+    const filePath = clean(rec.file);
+    if (filePath) {
+      if (hasFile(filePath)) presentCount += 1;
+      else missingFiles.push(`${filePath} (${owners[0]})`);
+    } else {
+      presentCount += 1;
+    }
+  }
+  for (const rec of records) {
+    const id = clean(rec.mediaId) || clean(rec.id);
+    if (id && referencedBy.has(id)) continue;
+    const filePath = clean(rec.file);
+    const label = id && filePath ? `${id} (${filePath})` : id || filePath || "unnamed media";
+    orphanRecords.push(label);
+    if (filePath && !hasFile(filePath)) {
+      missingFiles.push(`${filePath} (${id || "orphan"})`);
+    }
+  }
+  if (presentCount > 0) {
+    notes.push(`${presentCount} ${presentCount === 1 ? "photo or note stays" : "photos and notes stay"} in Walkthru.`);
+  }
+  if (missingFiles.length > 0) {
+    notes.push(`${missingFiles.length} ${missingFiles.length === 1 ? "media file is" : "media files are"} missing from this archive: ${missingFiles.join(", ")}.`);
+  }
+  if (missingRecords.length > 0) {
+    notes.push(`${missingRecords.length} ${missingRecords.length === 1 ? "media reference has" : "media references have"} no media record in this archive: ${missingRecords.join(", ")}.`);
+  }
+  if (orphanRecords.length > 0) {
+    notes.push(`${orphanRecords.length} orphan ${orphanRecords.length === 1 ? "media record is" : "media records are"} not linked to any item: ${orphanRecords.join(", ")}.`);
+  }
+}
+
+type WalkDrop = {
+  readonly sheetId: string;
+  readonly blockId: string;
+  readonly xIn: number;
+  readonly yIn: number;
+  readonly tag?: string;
+  readonly suiteId: string;
+  readonly wing?: string;
+  readonly location?: string;
+};
 type Unmatched = { category: string; tags: string[]; choices: { blockId: string; name: string }[]; blockId?: string; block?: string };
-type Placed = { list: { suiteId: string; asked: string; block: string; sheet: string }[]; notInJob: Map<string, Unmatched>; alreadyHere: string[]; notes: string[] };
+type Placed = { list: { suiteId: string; asked: string; block: string; sheet: string }[]; drops: WalkDrop[]; notInJob: Map<string, Unmatched>; alreadyHere: string[]; notes: string[] };
 
 /** The words an item's Category goes by in the review: "Cameras", or "Cameras, PTZ" with a Type. */
 export const walkCategoryWords = (item: WalkItem): string => [clean(item.library?.categoryName), clean(item.library?.typeName)].filter(Boolean).join(", ") || "No Category";
@@ -265,9 +359,9 @@ function distinctWalkSuiteId(raw: string, item: WalkItem, used: Set<string>): st
   return candidate;
 }
 
-/** Each item as a dropDevice on its page's Sheet, then its Wing and Location. */
-function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, turns: ReadonlyMap<string, number>, picks: WalkPicks, step: (action: PlotAction) => void, notes: string[]): Placed {
-  const out: Placed = { list: [], notInJob: new Map(), alreadyHere: [], notes: [] };
+/** Collect each item as a batched dropDevice entry with its Wing and Location. */
+function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, turns: ReadonlyMap<string, number>, picks: WalkPicks, notes: string[]): Placed {
+  const out: Placed = { list: [], drops: [], notInJob: new Map(), alreadyHere: [], notes: [] };
   // The shared ids ALREADY in the job before this import, with the Tag each goes by here.
   const existing = new Map(document.devices.map((device) => [deviceSuiteId(device), device.name]));
   const usedInFile = new Set<string>();
@@ -298,13 +392,21 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
     const spot = shownSpot(item.position, turns.get(clean(item.pageId)) ?? 0);
     const at = underlayToViewport({ u: spot.x, v: spot.y }, plan.placement);
     const free = tag && !taken.has(tag.toLowerCase());
-    step({ type: "dropDevice", sheetId: sheet.id, blockId: block.id, xIn: at.xIn, yIn: at.yIn, ...(free ? { tag } : {}), suiteId });
     if (free) taken.add(tag.toLowerCase());
     const wing = clean(item.wing);
     const location = clean(item.location);
     // A Device follows its Sheet's Wing; it keeps its own only when the walk says another.
     const ownWing = wing && wing !== clean(sheet.wing) ? wing : "";
-    if (ownWing || location) step({ type: "setSuiteFields", suiteId, ...(ownWing ? { wing: ownWing } : {}), ...(location ? { location } : {}) });
+    out.drops.push({
+      sheetId: sheet.id,
+      blockId: block.id,
+      xIn: at.xIn,
+      yIn: at.yIn,
+      ...(free ? { tag } : {}),
+      suiteId,
+      ...(ownWing ? { wing: ownWing } : {}),
+      ...(location ? { location } : {}),
+    });
     const page = pageOf.get(clean(item.pageId));
     const where = (key: "building" | "floor") => clean(item[key]) && clean(page?.[key]) && clean(item[key]) !== clean(page?.[key]) ? clean(item[key]) : "";
     for (const key of ["building", "floor"] as const) {

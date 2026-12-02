@@ -194,6 +194,8 @@ function carriedFields(device: Device): Partial<Device> {
     ...(device.pin ? { pin: { ...device.pin } } : {}),
     // An existing or demolished Device copies as one; a relocated one's old spot is its own, so its copy is New.
     ...(device.status && device.status !== "relocate" ? { status: device.status } : {}),
+    // Suite rule (docs/suite/SUITE-RULES.md, "One device, one shared id"): every copy keeps its shared id, as Duplicate Page does.
+    ...(device.suiteId ? { suiteId: device.suiteId } : {}),
   };
 }
 

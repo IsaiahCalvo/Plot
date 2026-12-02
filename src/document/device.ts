@@ -1444,6 +1444,91 @@ export function dropDeviceOn(input: {
   return [...input.devices, device];
 }
 
+export type DeviceDropSpec = {
+  readonly sheet: Sheet;
+  readonly blockId: string;
+  readonly xIn: number;
+  readonly yIn: number;
+  readonly tag?: string;
+  readonly suiteId?: string;
+  readonly wing?: string;
+  readonly location?: string;
+};
+
+/**
+ * Drop one or many Devices in a single pass (#672, #674), setting each optional shared id, Wing, Location and Tag
+ * without copying the Device array per drop or triggering full document sync between devices.
+ */
+export function dropDevicesOn(input: {
+  stencil: Stencil;
+  devices: readonly Device[];
+  drops: readonly DeviceDropSpec[];
+  symbolSizeIn?: number;
+}): Device[] {
+  const out = [...input.devices];
+  const tagKey = (name: string): string => name.trim().replace(/\s+/g, " ").toUpperCase();
+  const allTags = new Set<string>();
+  const looseTags = new Set<string>();
+  const tagsByBuilding = new Map<string, Set<string>>();
+  const recordTag = (name: string, building: string): void => {
+    const k = tagKey(name);
+    if (!k) return;
+    allTags.add(k);
+    if (!building) {
+      looseTags.add(k);
+    } else {
+      let set = tagsByBuilding.get(building);
+      if (!set) {
+        set = new Set();
+        tagsByBuilding.set(building, set);
+      }
+      set.add(k);
+    }
+  };
+  const isTagTaken = (name: string, building: string): boolean => {
+    const k = tagKey(name);
+    if (!k) return true;
+    if (!building) return allTags.has(k);
+    return looseTags.has(k) || Boolean(tagsByBuilding.get(building)?.has(k));
+  };
+  for (const existing of out) {
+    recordTag(existing.name, deviceTagBuilding(existing));
+  }
+  for (const drop of input.drops) {
+    const block = requireBlock(input.stencil, drop.blockId);
+    const point = requireViewportPoint(drop.sheet, drop.xIn, drop.yIn);
+    const size = dropSizeInches(block, drop.sheet, input.symbolSizeIn);
+    let device = namedDevice({
+      stencil: input.stencil,
+      devices: out,
+      block,
+      buildingFloor: drop.sheet.buildingFloor,
+      placement: {
+        kind: "placed",
+        sheetId: drop.sheet.id,
+        xIn: point.xIn,
+        yIn: point.yIn,
+        widthIn: size.widthIn,
+        heightIn: size.heightIn,
+      },
+    });
+    const suiteId = suiteText(drop.suiteId);
+    if (suiteId) device = { ...device, suiteId };
+    const wing = suiteText(drop.wing);
+    if (wing) device = { ...device, wing };
+    const location = drop.location?.trim();
+    if (location) device = withDeviceField(device, "location", location);
+    const wantedTag = drop.tag?.trim();
+    const building = deviceTagBuilding(device);
+    if (wantedTag && wantedTag !== device.name && !isTagTaken(wantedTag, building)) {
+      device = { ...device, name: wantedTag };
+    }
+    out.push(device);
+    recordTag(device.name, building);
+  }
+  return out;
+}
+
 export function createUnplacedDeviceOn(input: {
   stencil: Stencil;
   devices: readonly Device[];

@@ -5,7 +5,7 @@ import { LAYER_FIELD_MARKS } from "./layers.ts";
 import type { PlotAction, PlotDocument } from "./model.ts";
 import { locationOf } from "./set-schedules/table.ts";
 import { defaultHeads, type Shape } from "./shapes.ts";
-import { allSheets, drawingNumber, type Sheet } from "./sheet.ts";
+import { allSheets, drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { paperToPlan, planToPaper, sheetViewports } from "./viewports.ts";
 import { underlayToViewport, viewportToUnderlay } from "./scale.ts";
 import { shownSpot, walkPageKey } from "./walk-page.ts";
@@ -34,15 +34,27 @@ export type KvjobMarkup = {
   readonly createdAt?: string;
 };
 type InPage = { readonly pageId?: string; readonly widthPt?: number; readonly heightPt?: number; readonly source?: { readonly app?: string; readonly nativeId?: string } };
-type InItem = { readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string } };
+type InItem = { readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly wing?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string } };
 export type FieldPackage = { readonly format?: string; readonly sourceApp?: string; readonly pages?: readonly InPage[]; readonly items?: readonly InItem[]; readonly annotations?: readonly unknown[] };
 
+export type FieldCandidate = { readonly deviceId: string; readonly tag: string; readonly sheet: string };
+export type FieldChoice = {
+  readonly pickKey: string;
+  readonly suiteId: string;
+  readonly label: string;
+  readonly candidates: readonly FieldCandidate[];
+  readonly pickedDeviceId?: string;
+};
+/** Chosen Device id (or Tag) for each ambiguous field item, keyed by `pickKey` (or `suiteId`). */
+export type FieldPicks = Readonly<Record<string, string>>;
+
 export type FieldSuggestion = { readonly n: number; readonly words: string; readonly tag?: string; readonly sheet?: string } & (
-  | { readonly kind: "move"; readonly deviceId: string; readonly sheetId: string; readonly dxIn: number; readonly dyIn: number }
+  | { readonly kind: "move"; readonly deviceId: string; readonly sheetId: string; readonly dxIn: number; readonly dyIn: number; readonly fromSheetId?: string; readonly at?: { readonly xIn: number; readonly yIn: number } }
   | { readonly kind: "tag"; readonly deviceId: string; readonly newTag: string }
   | { readonly kind: "location"; readonly deviceId: string; readonly newLocation: string }
-  | { readonly kind: "new"; readonly sheetId: string; readonly at: { xIn: number; yIn: number }; readonly blockId: string | null; readonly newTag: string; readonly suiteId?: string }
+  | { readonly kind: "new"; readonly sheetId: string; readonly at: { xIn: number; yIn: number }; readonly blockId: string | null; readonly newTag: string; readonly suiteId?: string; readonly location?: string; readonly wing?: string }
   | { readonly kind: "redline"; readonly sheetId: string; readonly shape: Shape }
+  | { readonly kind: "ambiguous"; readonly pickKey: string; readonly suiteId: string; readonly candidates: readonly FieldCandidate[] }
 );
 
 type Unnumbered = FieldSuggestion extends infer T ? (T extends unknown ? Omit<T, "n"> : never) : never;
@@ -245,27 +257,104 @@ export function fieldSummaryLine(suggestions: number, notes: readonly string[]):
  * What the field changed, as numbered suggestions. Nothing is written. `turns` is each Walkthru page's /Rotate by
  * page id (walkPageTurns), so a walk's spots read as its import placed them; a page left out is 0.
  */
-export function fieldSuggestions(document: PlotDocument, pkg: FieldPackage, turns: ReadonlyMap<string, number> = new Map()): { suggestions: FieldSuggestion[]; notes: string[] } {
+export function fieldSuggestions(
+  document: PlotDocument,
+  pkg: FieldPackage,
+  turns: ReadonlyMap<string, number> = new Map(),
+  picks: FieldPicks = {},
+): { suggestions: FieldSuggestion[]; notes: string[]; choices: FieldChoice[] } {
   const sheets = allSheets(document);
   const pages = new Map((pkg.pages ?? []).map((page) => [clean(page.pageId), page]));
-  const bySuite = new Map(document.devices.map((device) => [deviceSuiteId(device), device]));
+  // Keep every Device that shares a suite id so a copied Page never hides the original (#669).
+  const bySuite = new Map<string, Device[]>();
+  for (const device of document.devices) {
+    const key = deviceSuiteId(device);
+    const list = bySuite.get(key);
+    if (list) list.push(device);
+    else bySuite.set(key, [device]);
+  }
   const out: FieldSuggestion[] = [];
   const notes: string[] = [];
+  const choices: FieldChoice[] = [];
   const push = (s: Unnumbered) => out.push({ ...s, n: out.length + 1 } as FieldSuggestion);
   for (const item of pkg.items ?? []) {
     const page = pages.get(clean(item.pageId));
     const where = page ? onSheet(sheets, page, pkg.sourceApp, turns) : undefined;
     const sheet = where?.sheet;
-    const device = item.suiteId ? bySuite.get(item.suiteId) : undefined;
+    const suiteId = clean(item.suiteId);
+    const matches = suiteId ? (bySuite.get(suiteId) ?? []) : [];
     const newTag = clean(item.tag);
-    if (!device) {
-      if (!sheet || !page || !isFraction(item.position)) { notes.push(`${newTag || "A Device"} is on no page of this job, so it is left out.`); continue; }
+    if (matches.length === 0) {
+      if (!where || !isFraction(item.position)) {
+        notes.push(`${newTag || "A Device"} is on no page of this job, so it is left out.`);
+        continue;
+      }
+      const { sheet } = where;
       const typeName = clean(item.library?.typeName);
       const block = blockForItem(document, item);
-      push({ kind: "new", sheetId: sheet.id, at: where!.toPlan(item.position), blockId: block?.id ?? null, newTag, ...(clean(item.suiteId) ? { suiteId: clean(item.suiteId) } : {}), tag: newTag, sheet: drawingNumber(sheet.id), words: block ? `Add ${newTag || "a Device"} (${block.name}) the field found on ${drawingNumber(sheet.id)}` : `The field found ${newTag || "a Device"} (${[clean(item.library?.categoryName), typeName].filter(Boolean).join(", ") || "no Category"}) on ${drawingNumber(sheet.id)}. No Block in this job matches it, so add it by hand` });
+      const location = clean(item.location);
+      const wing = clean(item.wing);
+      const ownWing = wing && wing !== clean(sheet.wing) ? wing : "";
+      push({
+        kind: "new",
+        sheetId: sheet.id,
+        at: where.toPlan(item.position),
+        blockId: block?.id ?? null,
+        newTag,
+        ...(suiteId ? { suiteId } : {}),
+        ...(location ? { location } : {}),
+        ...(ownWing ? { wing: ownWing } : {}),
+        tag: newTag,
+        sheet: drawingNumber(sheet.id),
+        words: block
+          ? `Add ${newTag || "a Device"} (${block.name}) the field found on ${drawingNumber(sheet.id)}`
+          : `The field found ${newTag || "a Device"} (${[clean(item.library?.categoryName), typeName].filter(Boolean).join(", ") || "no Category"}) on ${drawingNumber(sheet.id)}. No Block in this job matches it, so add it by hand`,
+      });
       continue;
     }
-    moveOf(device, where, item, push);
+    let device: Device | undefined;
+    if (matches.length === 1) {
+      device = matches[0];
+    } else {
+      // Narrow duplicate shared ids by the sheet the field file names; if still ambiguous, ask (#669).
+      const onNamedSheet = sheet ? matches.filter((one) => one.placement.kind === "placed" && one.placement.sheetId === sheet.id) : [];
+      if (onNamedSheet.length === 1) {
+        device = onNamedSheet[0];
+      } else {
+        const pool = onNamedSheet.length > 1 ? onNamedSheet : matches;
+        const pickKey = sheet ? `${suiteId}@${sheet.id}` : suiteId;
+        const candidates: FieldCandidate[] = pool.map((one) => ({
+          deviceId: one.id,
+          tag: one.name,
+          sheet: one.placement.kind === "placed" ? drawingNumber(one.placement.sheetId) : "Unplaced",
+        }));
+        const picked = clean(picks[pickKey]) || clean(picks[suiteId]);
+        const chosen = picked ? pool.find((one) => one.id === picked || one.name === picked) : undefined;
+        choices.push({
+          pickKey,
+          suiteId,
+          label: `${newTag || "Field item"}${sheet ? ` on ${drawingNumber(sheet.id)}` : ""}`,
+          candidates,
+          ...(chosen ? { pickedDeviceId: chosen.id } : {}),
+        });
+        if (!chosen) {
+          const names = candidates.map((c) => `${c.tag} on ${c.sheet}`).join(", ");
+          push({
+            kind: "ambiguous",
+            pickKey,
+            suiteId,
+            candidates,
+            ...(newTag ? { tag: newTag } : {}),
+            ...(sheet ? { sheet: drawingNumber(sheet.id) } : {}),
+            words: `More than one Block matches ${newTag || "this field item"} (${names}). Pick which one to update`,
+          });
+          continue;
+        }
+        device = chosen;
+      }
+    }
+    if (!device) continue;
+    moveOf(device, where, item, push, notes, fromWalkthru(pkg.sourceApp));
     if (newTag && newTag !== device.name) push({ kind: "tag", deviceId: device.id, newTag, tag: device.name, words: `Retag ${device.name} as ${newTag}` });
     const newLocation = clean(item.location);
     const was = clean(locationOf(device, document as never));
@@ -285,7 +374,7 @@ export function fieldSuggestions(document: PlotDocument, pkg: FieldPackage, turn
     const who = clean(mark.author);
     push({ kind: "redline", sheetId: sheet.id, shape, sheet: drawingNumber(sheet.id), words: `Red line on ${drawingNumber(sheet.id)}: ${mark.shape}${clean(mark.text) ? ` "${clean(mark.text)}"` : ""}${who ? ` by ${who}` : ""}` });
   }
-  return { suggestions: out, notes };
+  return { suggestions: out, notes, choices };
 }
 
 /** A short stable key for a markup: its page, shape, points and words. */
@@ -296,11 +385,43 @@ function markKey(mark: KvjobMarkup): string {
   return h.toString(36);
 }
 
-function moveOf(device: Device, where: OnSheet | undefined, item: InItem, push: (s: Unnumbered) => void): void {
+function moveOf(
+  device: Device,
+  where: OnSheet | undefined,
+  item: InItem,
+  push: (s: Unnumbered) => void,
+  notes: string[],
+  walkthru: boolean,
+): void {
   const at = device.placement;
-  if (at.kind !== "placed" || !where || !isFraction(item.position)) return;
+  if (at.kind !== "placed" || !isFraction(item.position)) return;
+  if (!where) {
+    const namedPage = clean(item.pageId);
+    if (!walkthru && namedPage) notes.push(`${device.name} moved to ${namedPage}, which is not in this job, so move it by hand.`);
+    return;
+  }
   const sheet = where.sheet;
-  if (sheet.id !== at.sheetId) return;
+  if (sheet.id !== at.sheetId) {
+    if (walkthru) return;
+    // Offer a cross-sheet move when the target is a plan Page, or flag it for manual handling (#670).
+    if (!holdsDevices(sheet)) {
+      notes.push(`${device.name} moved to ${drawingNumber(sheet.id)} in the field, which is not a floor plan, so move it by hand.`);
+      return;
+    }
+    push({
+      kind: "move",
+      deviceId: device.id,
+      sheetId: sheet.id,
+      fromSheetId: at.sheetId,
+      at: where.toPlan(item.position),
+      dxIn: 0,
+      dyIn: 0,
+      tag: device.name,
+      sheet: drawingNumber(sheet.id),
+      words: `Move ${device.name} from ${drawingNumber(at.sheetId)} to ${drawingNumber(sheet.id)}, where the field put it`,
+    });
+    return;
+  }
   const vp = sheetViewports(sheet)[0]!;
   const to = where.toPlan(item.position);
   const a = planToPaper(vp, { xIn: at.xIn, yIn: at.yIn });
@@ -319,17 +440,49 @@ function moveOf(device: Device, where: OnSheet | undefined, item: InItem, push: 
 
 /** The desk actions that accept these suggestions, as one undo step. */
 export function acceptActions(document: PlotDocument, accepted: readonly FieldSuggestion[]): PlotAction[] {
-  const actions: PlotAction[] = [];
+  const moves: PlotAction[] = [];
+  const tagChanges: { readonly deviceId: string; readonly value: string }[] = [];
+  const locations: PlotAction[] = [];
+  const adds: PlotAction[] = [];
   const marks = new Map<string, Shape[]>();
   for (const s of accepted) {
-    if (s.kind === "move") actions.push({ type: "moveDevices", sheetId: s.sheetId, deviceIds: [s.deviceId], dxIn: s.dxIn, dyIn: s.dyIn });
-    else if (s.kind === "tag") actions.push({ type: "editScheduleField", deviceId: s.deviceId, field: "tag", value: s.newTag });
-    else if (s.kind === "location") actions.push({ type: "editScheduleField", deviceId: s.deviceId, field: "location", value: s.newLocation });
-    else if (s.kind === "new") {
+    if (s.kind === "ambiguous") {
+      throw new Error(`${s.words}.`);
+    } else if (s.kind === "move") {
+      if (s.fromSheetId && s.at) {
+        moves.push({ type: "moveDevicesToSheet", sheetId: s.sheetId, deviceIds: [s.deviceId], at: s.at });
+      } else {
+        moves.push({ type: "moveDevices", sheetId: s.sheetId, deviceIds: [s.deviceId], dxIn: s.dxIn, dyIn: s.dyIn });
+      }
+    } else if (s.kind === "tag") {
+      tagChanges.push({ deviceId: s.deviceId, value: s.newTag });
+    } else if (s.kind === "location") {
+      locations.push({ type: "editScheduleField", deviceId: s.deviceId, field: "location", value: s.newLocation });
+    } else if (s.kind === "new") {
       if (!s.blockId) throw new Error(`${s.words}.`);
-      actions.push({ type: "dropDevice", sheetId: s.sheetId, blockId: s.blockId, xIn: s.at.xIn, yIn: s.at.yIn, ...(s.newTag ? { tag: s.newTag } : {}), ...(s.suiteId ? { suiteId: s.suiteId } : {}) });
-    } else marks.set(s.sheetId, [...(marks.get(s.sheetId) ?? []), s.shape]);
+      adds.push({
+        type: "dropDevice",
+        sheetId: s.sheetId,
+        blockId: s.blockId,
+        xIn: s.at.xIn,
+        yIn: s.at.yIn,
+        ...(s.newTag ? { tag: s.newTag } : {}),
+        ...(s.suiteId ? { suiteId: s.suiteId } : {}),
+        ...(s.location ? { location: s.location } : {}),
+        ...(s.wing ? { wing: s.wing } : {}),
+      });
+    } else {
+      marks.set(s.sheetId, [...(marks.get(s.sheetId) ?? []), s.shape]);
+    }
   }
+  const actions: PlotAction[] = [...moves];
+  if (tagChanges.length === 1) {
+    actions.push({ type: "editScheduleField", deviceId: tagChanges[0]!.deviceId, field: "tag", value: tagChanges[0]!.value });
+  } else if (tagChanges.length > 1) {
+    // Apply accepted tag changes as one batch so two Devices can swap tags when the final set is unique (#673).
+    actions.push({ type: "editScheduleField", deviceId: tagChanges[0]!.deviceId, field: "tag", value: tagChanges[0]!.value, batch: tagChanges });
+  }
+  actions.push(...locations, ...adds);
   for (const [sheetId, shapes] of marks) {
     const taken = new Set(allSheets(document).find((sheet) => sheet.id === sheetId)?.shapes.map((shape) => shape.id) ?? []);
     let k = 0;
