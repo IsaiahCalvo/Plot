@@ -703,10 +703,6 @@ span.cat-fold {
   flex: 1 1 auto;
 }
 
-[data-stencil] .cat.is-folded .tiles {
-  display: none;
-}
-
 [data-stencil] .cat.is-folded .pp-chev {
   transform: rotate(-90deg);
 }
@@ -3891,9 +3887,31 @@ button.sc-sync:hover > span {
   font-weight: var(--weight-medium);
 }
 
-/* A long group (13 cameras) shows six tiles, then "More cameras (7)" (ruling 2026-10-03). */
-[data-stencil] .cat.has-more:not(.is-expanded) .tile.is-more {
+/* A long group (13 cameras) shows six tiles, then "More cameras (7)" (ruling 2026-10-03).
+   The group's height glides (stencil.ts glideMore): the extra tiles fade in as
+   it opens, and fade out before they go as it shuts. */
+[data-stencil] .cat.has-more:not(.is-expanded):not(.is-collapsing) .tile.is-more {
   display: none;
+}
+
+[data-stencil] .cat.is-revealing .tile.is-more {
+  animation: cat-more-in var(--motion-collapse) var(--ease-out) both;
+}
+
+[data-stencil] .cat.is-collapsing .tile.is-more {
+  animation: cat-more-out var(--motion-collapse) var(--ease-in) both;
+}
+
+@keyframes cat-more-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes cat-more-out {
+  to {
+    opacity: 0;
+  }
 }
 [data-stencil] .cat-more {
   display: block;
@@ -3908,9 +3926,6 @@ button.sc-sync:hover > span {
 }
 [data-stencil] .cat-more:hover {
   text-decoration: underline;
-}
-[data-stencil] .cat.is-folded .cat-more {
-  display: none;
 }
 /* At this width every camera fits in whole rows, so there is nothing to fold (bughunt 6). */
 [data-stencil] .cat-more.is-short {

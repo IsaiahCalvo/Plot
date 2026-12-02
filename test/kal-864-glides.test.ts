@@ -52,3 +52,22 @@ describe("the selection bar", () => {
     expect(readFileSync("src/sheet/selection-bar.ts", "utf8")).toContain('bar.classList.toggle("is-below", spot.top > box.top);');
   });
 });
+
+describe("the shared fold", () => {
+  it("eases one grid row between 0fr and 1fr with a fade, on the collapse time, and hides what it holds when shut", () => {
+    const fold = css("fold");
+    expect(fold).toMatch(/\.fold \{[^}]*grid-template-rows: 1fr;[^}]*grid-template-rows var\(--motion-collapse\) var\(--ease-out\)/);
+    expect(fold).toMatch(/\.fold\.is-shut,[^{]*\{[^}]*grid-template-rows: 0fr;[^}]*visibility: hidden;[^}]*var\(--ease-in\)[^}]*visibility 0s var\(--motion-collapse\)/);
+    expect(fold).not.toMatch(/transition:[^;]*\b(height|max-height|all)\b/);
+    expect(css("app")).toMatch(/@import "\.\/fold\.css";\s*@import "\.\/states\.css";/);
+  });
+
+  it("folds a Template group and its More list in place, never by display none", () => {
+    const panels = css("panels");
+    expect(panels).not.toMatch(/\.cat\.is-folded \.tiles \{\s*display: none;/);
+    expect(panels).not.toMatch(/\.cat\.is-folded \.cat-more \{\s*display: none;/);
+    expect(panels).toContain("[data-stencil] .cat.has-more:not(.is-expanded):not(.is-collapsing) .tile.is-more {");
+    expect(css("fold")).toContain("[data-stencil] .cat.is-folded > .fold {");
+    expect(readFileSync("src/sheet/stencil.ts", "utf8")).toContain('<div class="fold cat-body"><div class="fold-in">');
+  });
+});

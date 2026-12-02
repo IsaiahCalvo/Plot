@@ -16,6 +16,7 @@
  * its own bar as outside.
  */
 import { HOLD_MS, RAIL, offsetFromThumbDrag, scrollbarPlan, type AxisPlan } from "../sheet/scrollbars.ts";
+import { motionMs } from "./motion-time.ts";
 
 type Axis = "horizontal" | "vertical";
 type Rail = { rail: HTMLElement; thumb: HTMLElement; plan: AxisPlan };
@@ -35,6 +36,10 @@ export function bindScrollAreas(): void {
   if (bound || typeof document === "undefined") return;
   bound = true;
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+  // A <details> folding near the foot of a scrolled panel pulls the scroll back as it shuts (fold.css).
+  document.addEventListener("toggle", (event) => {
+    if (event.target instanceof HTMLDetailsElement) muteFoldScroll(event.target, motionMs("--motion-collapse"));
+  }, { capture: true });
 }
 
 /** Panels a repaint handed their old scroll (keep-scroll.ts): that scroll is not his, so it shows no bar. */
@@ -45,9 +50,26 @@ export function muteNextScroll(el: Element): void {
   muted.add(el);
 }
 
+/** Until when each scroller's scroll is Plot's own fold, not his (`muteFoldScroll`). */
+const foldingUntil = new WeakMap<Element, number>();
+
+/**
+ * Plot folds a section open or shut inside `el`. A fold near the foot of a
+ * scrolled panel pulls its scroll back a little each frame as it shuts; for
+ * `ms` that scroll paints no bar, on `el` or any panel round it (jump hunt
+ * 2026-12-02, finding 19: the bar flashed for 700ms after a fold).
+ */
+export function muteFoldScroll(el: Element, ms: number): void {
+  if (ms <= 0 || typeof performance === "undefined") return;
+  const until = performance.now() + ms + 50;
+  for (let at: Element | null = el; at; at = at.parentElement) foldingUntil.set(at, until);
+  if (document.scrollingElement) foldingUntil.set(document.scrollingElement, until);
+}
+
 function onScroll(event: Event): void {
   const target = event.target === document ? document.scrollingElement : event.target;
   if (target instanceof Element && muted.delete(target)) return;
+  if (target instanceof Element && (foldingUntil.get(target) ?? 0) > performance.now()) return;
   if (!(target instanceof HTMLElement) || target.matches(OWN)) return;
   showScrollArea(target);
 }

@@ -1,0 +1,39 @@
+/* One fold for every section that opens and shuts in place (KAL-864).
+   A fold snapped: the rows vanished in one frame and everything under them
+   jumped. Now its one grid row eases between 0fr and 1fr and its words fade,
+   on --motion-collapse: opening on ease out, shutting on ease in (SUITE-RULES
+   Motion).
+   A grid row eases to its content's height with nothing measured; nothing
+   animates height. Shut, it is hidden too, so Tab skips what it holds.
+
+   <div class="fold [is-shut]"><div class="fold-in">…</div></div>
+
+   The Template groups fold by their own class (stencil.ts). */
+
+.fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows var(--motion-collapse) var(--ease-out),
+    opacity var(--motion-collapse) var(--ease-out),
+    visibility 0s;
+}
+
+.fold.is-shut,
+[data-stencil] .cat.is-folded > .fold {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--motion-collapse) var(--ease-in),
+    opacity var(--motion-collapse) var(--ease-in),
+    visibility 0s var(--motion-collapse);
+}
+
+/* The clip keeps a 4px margin, so a 2px focus ring at the edge still shows. */
+.fold > .fold-in {
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
