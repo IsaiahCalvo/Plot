@@ -147,7 +147,7 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
       }
       // Off the patch panel's left side, so the run starts on gear even with no field feed coming in.
       out.push(roundedPath([[u.x(pp.x), u.x(ppY)], [u.x(forkX), u.x(ppY)], [u.x(forkX), u.x(cy)], [u.x(sx), u.x(cy)]], u.x(U.bend / 2), lw, trace));
-      const codes = (head.codes || patch).split(",").filter(Boolean);
+      const codes = (head.codes || head.patchCode || patch).split(",").filter(Boolean);
       if (!codes.length) return;
       const tx = forkX + (sx - forkX) * 0.55;
       out.push(tick(u, tx, cy, false, trace));
@@ -205,7 +205,7 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
       const run: [number, number][] = [[pp.x + pp.w, ppY], [lane0, ppY], [lane0, busY], [lane, busY], [lane, cy], [hx, cy]];
       out.push(roundedPath(run.map(([px, py]) => [u.x(px), u.x(py)] as [number, number]), u.x(U.bend), lw, trace));
       // A tick marks a cable's code; with no code set it would say nothing (Hillsdale's panels on the owner's switch).
-      const codes = head.codes || patch;
+      const codes = head.codes || head.patchCode || patch;
       if (codes) out.push(tick(u, tx, cy, false, trace), ...codeLabel(u, tx, cy, codes, "left", trace));
       // Access runs leave the box from the last column's top panel, so they cross no other column.
       if (!head.system && col === cols - 1 && index === 0) right = { x: hx + hw, y: cy };
@@ -213,7 +213,7 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     }
     // Gear alone in its closet with no cable on it yet (Hazlet's amplifier with no speakers) is its box alone:
     // a run would start in the air and say nothing.
-    if (centers.length === 0 && !(head.codes || patch)) return;
+    if (centers.length === 0 && !(head.codes || head.patchCode || patch)) return;
     // Gear nearly level with the patch panel takes a straight run off its side: the two bends a few u apart drew
     // a jog in the line (Avon's SW to ACP-2-02, look pass ten).
     const level = index > 0 && Math.abs(cy - ppY) < U.bend * 2 && cy > pp.y + 1 && cy < pp.y + pp.h - 1;
@@ -226,7 +226,7 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     out.push(roundedPath(run.map(([px, py]) => [u.x(px), u.x(py)] as [number, number]), u.x(U.bend), lw, trace));
     // Every tick says its cable: the gear's own code, else the patch panel's field code (C01's "A1" to the NVR).
     // With neither there is no tick: a bare tick says nothing (Hillsdale's panels on the owner's switch, Nov 10).
-    const codes = head.codes || patch;
+    const codes = head.codes || head.patchCode || patch;
     if (codes) out.push(tick(u, tx, cy, false, trace), ...codeLabel(u, tx, cy, codes, "left", trace));
     // Access runs leave from the first ACP; a paging adapter or master clock (bughunt 2) feeds no door.
     if (!head.system && cols === 1 && heads.findIndex((h) => !h.system) === at) right = { x: hx + hw, y: cy };

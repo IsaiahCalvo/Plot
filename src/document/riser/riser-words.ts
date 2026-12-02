@@ -122,6 +122,8 @@ export function floorKey(building: string, floor: number): string {
 const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
 const NAMED: readonly [RegExp, string][] = [
   [/\bsub[- ]?cellar\b/i, "Sub Cellar"],
+  // "Sub-Basement Plan" read "Basement" at the hyphen, so P2 and P1 both printed "Basement" (blind test set 8, job 02 bug B2).
+  [/\bsub[- ]?basement\b/i, "Sub-Basement"],
   [/\bcellar\b/i, "Cellar"],
   [/\bbasement\b/i, "Basement"],
   [/\bground\b/i, "Ground Floor"],
@@ -158,6 +160,11 @@ export function planFloorNames(sheets: readonly { readonly name: string; readonl
   }
   const out: Record<string, string> = {};
   for (const [key, names] of found) if (names.size === 1 && !names.has(plain.get(key)!)) out[key] = [...names][0]!;
+  // Two floors of one building never share a name: where the plans' words would give two floors one name, both keep Plot's.
+  const building = (key: string): string => key.slice(0, key.lastIndexOf("|"));
+  const taken = new Map<string, number>();
+  for (const [key, name] of Object.entries(out)) taken.set(`${building(key)}|${name}`, (taken.get(`${building(key)}|${name}`) ?? 0) + 1);
+  for (const [key, name] of Object.entries(out)) if ((taken.get(`${building(key)}|${name}`) ?? 0) > 1) delete out[key];
   return out;
 }
 

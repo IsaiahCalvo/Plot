@@ -1,6 +1,8 @@
 import { endOfSale, endOfSaleText } from "../document/end-of-sale.ts";
+import { isTamperTypical } from "../document/typicals-builtin-plain.ts";
 import { FIGURE_IDS } from "../document/device.ts";
 import { HANDHOLE_ADD } from "../document/site-work.ts";
+import { asksForVolumeControl, VOLUME_CONTROL_ADD } from "./volume-control-block.ts";
 import { CAMERA_POLE_ADD, POLE_PLACE_WORDS } from "../document/set-schedules/bom-poles.ts";
 import { typicalCode } from "../document/typicals.ts";
 import { jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf } from "../document/typical-numbers.ts";
@@ -34,7 +36,8 @@ export function libraryMatches(typicals: readonly Typical[], words: readonly str
     const model = camera && first ? `${first.maker} ${first.partNumber}`.trim() : "";
     // A door Typical's Block stands where its reader does, tagged as its cables are: T1's turnstile lane takes TS-1-01
     // under its rule TS-xx-yy, not EQ-1-01 (blind test set 6 job 04 gap 4; 550 Madison SEC-T01 tags the lane readers).
-    if (t.kind === "door") return [{ code: typicalCode(t), title: t.subtitle || t.title, model, figure: "cardReader", category: "Doors", prefix: /^[A-Z]+(?=-)/.exec(t.cableLabelRule.trim())?.[0] ?? "CR" }];
+    // A tamper switch (E5) is no reader: it stands as a contact (KAL-612 fixes 128).
+    if (t.kind === "door") return [{ code: typicalCode(t), title: t.subtitle || t.title, model, figure: isTamperTypical(t) ? "contact" : "cardReader", category: "Doors", prefix: /^[A-Z]+(?=-)/.exec(t.cableLabelRule.trim())?.[0] ?? "CR" }];
     return [{ code: typicalCode(t), title: t.subtitle || t.title, model, figure: camera ? "camera" : "equipment", category: camera ? "Cameras" : "Other", prefix: camera ? "C" : "EQ" }];
   }).slice(0, 5);
 }
@@ -91,6 +94,8 @@ export const BLOCK_COMMANDS: Command[] = [
         const otherHint = others.length ? `The ${found[0]!.block} Block takes ${found[0]!.defaultTypical ?? "its own Typical"}. The library also has ${others.map((one) => `${one.code} (${one.title.replace(/^.*?–\s*/, "")})`).join(", ")}: place it with device add --block "${found[0]!.block}" --typical ${others[0]!.code}.` : undefined;
         if (found.length) return { found, ...(olderModels.length ? { olderModels } : {}), ...(poleHint ? { hint: poleHint } : otherHint ? { hint: otherHint } : {}) };
         if (poleHint) return { found, hint: poleHint };
+        // A volume control is no Block a new job ships (a test pins the default list): device add makes it (volume-control-block.ts).
+        if (asksForVolumeControl(words)) return { found, hint: `No volume control Block yet. device add --block VC makes it on Typical V9 (Bogen's speaker line attenuator) in the same step, or make it first with ${VOLUME_CONTROL_ADD}. Give each one the Zone of the speakers it sets.` };
         // A camera the library has a Typical for but no Block (the i-PRO U2140LA, blind test 2 job 04): name the Typical
         // and the one command that makes its Block, so the model is not swapped for the nearest one.
         const library = libraryMatches(shownLibrary(ctx.root).typicals, words);

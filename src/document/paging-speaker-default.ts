@@ -159,6 +159,27 @@ export function planCeiling(lines: readonly string[]): "lay-in" | "hard" | "both
   return layIn && hard ? "both" : layIn ? "lay-in" : hard ? "hard" : null;
 }
 
+const SPEAKER_LINE = /\bSPEAKER|\bSPKR\b|\bCSD2X2/i;
+const LAY_IN_SPEAKER = /\bLAY-?IN\b|\b2'?\s*X\s*2'?|\bDROP-?IN\b|\bTILE\b|\bCSD2X2/i;
+
+/**
+ * True when a plan's legend lists both a lay-in (2x2 drop-in) speaker and a round ceiling speaker, each on its own line:
+ * the plan says the job holds both kinds, so its "lay-in" names one speaker, not every room's ceiling. Blind test 8 job
+ * 01 (E5.01 schedule box: "RECESSED LAY-IN 2X2 PUBLIC ADDRESS DROP-IN CEILING SPEAKER" and "RECESSED CEILING MOUNTED
+ * PUBLIC ADDRESS SPEAKER"; no ceiling plan) turned all 118 speakers into 2x2 drop-ins; the engineer's answer uses CSD2X2
+ * in suspended ceilings and round recessed speakers elsewhere.
+ */
+export function planListsBothSpeakers(lines: readonly string[]): boolean {
+  const speakers = lines.filter((line) => SPEAKER_LINE.test(line));
+  return speakers.some((line) => LAY_IN_SPEAKER.test(line)) && speakers.some((line) => /\bCEILING\b/i.test(line) && !LAY_IN_SPEAKER.test(line));
+}
+
+/** The ceiling the plan's own words name, leaving out its speaker legend lines when they list both kinds of speaker. */
+export function planRoomCeiling(lines: readonly string[]): { plan: "lay-in" | "hard" | "both" | null; bothSpeakers: boolean } {
+  const bothSpeakers = planListsBothSpeakers(lines);
+  return { plan: planCeiling(bothSpeakers ? lines.filter((line) => !SPEAKER_LINE.test(line)) : lines), bothSpeakers };
+}
+
 const SCHOOL_WORDS = /\b(school|academy|elementary|charter|board of education|BOE|[EMH]S)\b/;
 
 /** A school job, by the words of its name, site and title blocks ("Our World Neighborhood Charter School"). */

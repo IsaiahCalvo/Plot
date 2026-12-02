@@ -3,7 +3,9 @@ import { endOfSale, endOfSaleText, PTZ_HINT } from "../document/end-of-sale.ts";
 import { catalogProduct } from "../document/typical-gen/presets/camera-swap.ts";
 import { keptCableKeeps, keptParts, keptProblem, keptValue } from "../document/door-kept.ts";
 import { aimOptics, deviceTypical, typicalCamera } from "../document/view-cone-resolve.ts";
+import { viewAngleNote } from "../document/view-cone.ts";
 import { pairDoorTwinCode } from "../document/pair-door-twin.ts";
+import { masterStationTwinCode } from "../document/master-station-typical.ts";
 import { lockFamilyHint } from "../document/wireless-lock-family.ts";
 import { doorHardwareHints, readerMountHint, readerMountUnknown, doorHardwareText, noRexTwinCode } from "../document/door-hardware-words.ts";
 import { gatewayProductOf, isGatewaySpec, lockLineOf } from "../document/panel-layout/wireless.ts";
@@ -69,6 +71,7 @@ import { isWork, statusFromWords } from "../document/device-status.ts";
 import { cameraMounting, cameraView } from "../document/set-schedules/camera.ts";
 import { bubbleCable } from "../document/set-schedules/table.ts";
 import { isNightly } from "../document/nightly.ts";
+import { VOLUME_CONTROL_MADE, volumeControlBlockSteps, volumeControlRows } from "./volume-control-block.ts";
 
 /** The floor plan a Device goes on; any other Sheet is refused in plain words before any change (bughunt 9). */
 /** Each Device a delete renumbered, old tag to new, in the new tags' order (blind test set 3, job 03 bug 3). */
@@ -481,7 +484,7 @@ export function addOneSteps(root: string, given: Args): Step[] {
       // A Verkada reader or intercom on a pair of doors with crash bars takes the strike pair (A44, A45; blind test set 4 job 02).
       // A reader door whose exit device or kept hardware lets people out takes A8, no REX (blind test set 5 job 04, Avon ES).
       const pairWords = { leaves: flag(args, "leaves"), text: ["description", "hardware", "location", "door"].map((key) => flag(args, key) ?? "").join(" ") };
-      const twin = named && flag(args, "typical") === undefined ? indoorTwinCode(doc.typicals, named, location) ?? poleTwinCode(doc.typicals, named, location) ?? wallTwinCode(doc.typicals, named, location, false) ?? pairDoorTwinCode(doc.typicals, named, pairWords) ?? noRexTwinCode(doc.typicals, named.defaultTypicalId, doorHardwareText({ hardware: flag(args, "hardware"), description: flag(args, "description"), location }), flag(args, "kept") ?? "") ?? room(named) : null;
+      const twin = named && flag(args, "typical") === undefined ? indoorTwinCode(doc.typicals, named, location) ?? poleTwinCode(doc.typicals, named, location) ?? wallTwinCode(doc.typicals, named, location, false) ?? pairDoorTwinCode(doc.typicals, named, pairWords) ?? noRexTwinCode(doc.typicals, named.defaultTypicalId, doorHardwareText({ hardware: flag(args, "hardware"), description: flag(args, "description"), location }), flag(args, "kept") ?? "") ?? masterStationTwinCode(named, flag(args, "model")) ?? room(named) : null;
       if (twin) {
         const flags = new Map(args.flags);
         flags.set("typical", [`library:${twin}`]);
@@ -560,7 +563,13 @@ async function withPlanCeilings(doc: PlotDocument, rows: Args[]): Promise<{ rows
   const next = rows.map((row) => {
     const id = wants(row);
     if (id === null || !plans.has(id)) return row;
-    const plan = plans.get(id)!;
+    const { plan, bothSpeakers } = plans.get(id)!;
+    // A legend listing both a 2x2 lay-in and a round ceiling speaker, with no ceiling words for the rooms, can't pick each
+    // room's kind: the speakers stay round (V11), which fits either ceiling (planListsBothSpeakers).
+    if (bothSpeakers && plan === null) {
+      said.add("The plan lists both a 2x2 lay-in speaker and a round ceiling speaker, but no room's ceiling, so the speakers stay round. Type --ceilingType \"2x2 grid\" for each room with a grid.");
+      return row;
+    }
     const ceiling = defaultCeiling(plan, school);
     if (plan === "hard" || plan === "both") said.add("The plan names a hard ceiling, so the speakers stay round. Type --ceilingType \"2x2 grid\" for a room with a grid.");
     // A stair keeps its own speaker (V22); the plan's ceiling picks the Typical only, and types no Ceiling type he did not give.
@@ -735,7 +744,10 @@ export const DEVICE_COMMANDS: Command[] = [
       // A multisensor dropped on a building the plan names takes its outdoor wall mount (camera-wall-rows.ts).
       const { ceiling } = planned;
       // A pole multi-sensor dropped over a covered deck you outlined hangs from the slab (camera-deck-rows.ts).
-      const rows = withDeckPendants(opened, await withPlanBuildingWalls(opened, planned.rows));
+      const placed = withDeckPendants(opened, await withPlanBuildingWalls(opened, planned.rows));
+      // A volume control dropped on a job with no VC Block makes it on V9 first (volume-control-block.ts).
+      const vc = volumeControlRows(opened, placed);
+      const rows = vc.rows;
       const from = flag(args, "from");
       // In a list, a refusal names its row: "Row 12 of devices.csv: There is no Block ...".
       const named = (steps: Step[], i: number): Step[] => from === undefined ? steps : steps.map((step): Step => typeof step !== "function" ? step : (doc) => {
@@ -754,7 +766,7 @@ export const DEVICE_COMMANDS: Command[] = [
       const keep: Step[] = [(doc) => ((landed = doorLandings(doc)), (had = new Set(doc.devices.map((d) => d.id))), (typed = new Set(doc.devices.filter((d) => deviceField(d, "panel").trim()).map((d) => d.id))), (first = doc), [])];
       const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
       const fresh = (doc: PlotDocument) => new Set(doc.devices.filter((device) => !had.has(device.id)).map((device) => device.id));
-      const steps = [...keep, ...withStrobeTypicals(ctx.root, rows.flatMap((row, i) => named(addOneSteps(ctx.root, row), i))), keepDoorsStep(() => landed, () => had, () => first), stationCableStep(fresh), subpanelStep(fresh, () => typed, (lead) => {
+      const steps = [...keep, ...(vc.makes ? volumeControlBlockSteps(ctx.root) : []), ...withStrobeTypicals(ctx.root, rows.flatMap((row, i) => named(addOneSteps(ctx.root, row), i))), keepDoorsStep(() => landed, () => had, () => first), stationCableStep(fresh), subpanelStep(fresh, () => typed, (lead) => {
         const was = first?.devices.find((d) => d.id === lead.id);
         return first && was ? homeClosetOf(first, was)?.closet.id : undefined;
       })];
@@ -799,7 +811,7 @@ export const DEVICE_COMMANDS: Command[] = [
       const readerMount = readerMountHint(doc.devices.filter((device) => !had.has(device.id) && isWork(device) && readerMountUnknown(device, deviceTypical(doc, device))).map((device) => device.name), arg(args, 0, "the job"));
       // New AD-400 cylindrical locks that read like LE mortise on ENGAGE hubs: a hint, never a change (fixes 79).
       const lockFamily = lockFamilyHint(doc as never, arg(args, 0, "the job"), new Set(doc.devices.filter((device) => !had.has(device.id)).map((device) => device.id)));
-      const out = { ...result, ...(readerMount ? { readerMount } : {}), ...(lockFamily ? { lockFamily } : {}), ...(doubled.length ? { hints: doubled } : {}), ...(doorHardware.length ? { doorHardware } : {}), ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}), ...(subpanels.length ? { subpanels } : {}), ...(ceiling ? { ceiling } : {}), ...(noTypical ? { noTypical } : {}) };
+      const out = { ...result, ...(readerMount ? { readerMount } : {}), ...(lockFamily ? { lockFamily } : {}), ...(doubled.length ? { hints: doubled } : {}), ...(doorHardware.length ? { doorHardware } : {}), ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}), ...(subpanels.length ? { subpanels } : {}), ...(ceiling ? { ceiling } : {}), ...(noTypical ? { noTypical } : {}), ...(vc.makes ? { volumeControl: VOLUME_CONTROL_MADE } : {}) };
       if (doorTags.notOnPlan.length || doorTags.twice.length || doorTags.roomNumberOnly.length) Object.assign(out, { ...(doorTags.notOnPlan.length ? { notOnPlan: doorTags.notOnPlan, notOnPlanNote: `The plan does not print ${listWords(doorTags.notOnPlan)}, so ${doorTags.notOnPlan.length === 1 ? "that door gets" : "those doors get"} no Device. Give each spot with --at x,y.` } : {}), ...(doorTags.twice.length ? { printedTwice: doorTags.twice } : {}), ...(doorTags.roomNumberOnly.length ? { roomNumberOnly: doorTags.roomNumberOnly, roomNumberOnlyNote: roomNumberOnlyNote(doorTags.roomNumberOnly) } : {}) });
       if (bool(args, "dry-run")) return out;
       // A new ACP takes the doors nearest it: five doors changed panel and the reply said nothing (hub, Manchester Phase 3).
@@ -1169,7 +1181,18 @@ export const DEVICE_COMMANDS: Command[] = [
         // Labor is a Plot Nightly feature (docs/suite/plot-nightly.md).
         if (action.type === "setLabor" && !isNightly()) throw new Error(`plot act takes "setLabor" only in Plot Nightly: add --nightly or set PLOT_NIGHTLY=1.`);
       }
-      return write(ctx, args, list);
+      const result = write(ctx, args, list);
+      // A view angle the lens cannot draw is said, not dropped (blind test 8 job 04 bug 5).
+      const viewed = list.filter((action): action is Extract<PlotAction, { type: "setDeviceView" }> => action.type === "setDeviceView" && typeof action.view?.zoomDeg === "number");
+      if (viewed.length === 0 || bool(args, "dry-run")) return result;
+      const doc = openJob(ctx.root, arg(args, 0, "the job")).document;
+      const notes = viewed.flatMap((action) => {
+        const device = doc.devices.find((item) => item.id === action.deviceId);
+        const optics = device ? aimOptics(doc, device) : null;
+        const note = device && optics?.kind === "lens" ? viewAngleNote(optics.lens, device.view, optics.assumed === true) : null;
+        return note && device ? [`${device.name}: ${note}`] : [];
+      });
+      return notes.length ? { ...result, notes } : result;
     },
   },
   {

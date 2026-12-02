@@ -202,6 +202,11 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // the closet and Plot had no place for it). Always the ISP's, so added by others; drawn at a typical cable/fiber gateway's
   // size (about 10 x 7 x 2 in) since no model is known. Its one drop is the switch uplink.
   ISP: { id: "ISP", kind: "gateway", label: "ISP Router", maker: "", description: "Internet Service Provider Router / Modem", partNumber: "By ISP", size: { h: 10, w: 7, d: 2 }, power: "ISP", drops: 1 },
+  // A modem on two phone (POTS) lines for the security panel's dial-out: the DEP waterfowl building set's SC1-101
+  // riser "POT line with modem", its panel layout's MODEM and note 7 (connect one line to the modem, coil the second in
+  // the cabinet as a spare); blind test 8 job 04. The set names no model, so it lands by others like the ISP's router;
+  // `gear set ... --model` types the one a job's spec names.
+  MODEM: { id: "MODEM", kind: "gateway", label: "Phone Modem", maker: "", description: "Phone Line Modem, 2 POTS Lines (1 Connected, 1 Spare)", partNumber: "By others", size: { h: 6, w: 4.5, d: 1.5 }, drops: 1 },
   // i-PRO's tower recorder (Calvary Old Bridge, 2026-11-03: the i-PRO calculator buys an NVR-SFL-1-20TB-V8). i-PRO's
   // SFL-1 data sheet: tower, 13.4 H x 3.6 W x 11.7 D in, 12 lb, one 260 W fixed supply (2.2 A at 120 VAC at most),
   // 2 x 1 GbE, Windows 11 Pro, one 20 TB drive. It stands on a wall shelf, as the UPS on Shelf does.
@@ -270,6 +275,13 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // Client"). Genetec Streamvault SVW-300E T1 tower: Security Center installed, up to 8 monitors, 6.1 W x 13.8 H x 10.8 D in,
   // 260 W supply (Streamvault SVW-300E data sheet). Configuration per Genetec's quote.
   WSSV: { id: "WSSV", kind: "workstation", label: "Workstation", maker: "Genetec", description: "Streamvault SVW-300E Security Workstation, Tower (configuration per Genetec quote)", partNumber: "SVW-300E", size: { h: 13.8, w: 6.1, d: 10.8 }, amps: 2.2, drops: 1 },
+  // Aiphone IXW-MA network relay adapter for an IX intercom, on a 3- or 4-gang box in the closet: the Harrison Rec
+  // Center bid buys "Relay Module - IXW-MA" (spec p.27) and SE300 hangs "Aiphone IP relay module P/N: IXW-MA, to be
+  // mounted on a JB" beside the panels with a CAT-6 drop; SE704 A06 lands relay output 1 on a 2-conductor cable to the
+  // access panel (blind test set 8 job 03). IXW-MA Specification (aiphone.com, read 2026-12-01): PoE 802.3af Class 0,
+  // 6.48 W; 7-1/2 H x 9-5/8 W x 13/16 D in; 10 relay outputs (1 to 4 Form C, 5 to 10 Form A, 24 V AC/DC 500 mA);
+  // 4 contact inputs. PoE only, so no 120 VAC row; its one drop is its LAN.
+  IXWMA: { id: "IXWMA", kind: "relay", label: "IX Relay Adapter", maker: "Aiphone", description: "IX Series Network Relay Adapter, 10 Relay Outputs, 4 Inputs, PoE", partNumber: "IXW-MA", size: { h: 7.5, w: 9.63, d: 0.81 }, drops: 1 },
   FE2U: rackItem("FE2U", "fiberEnclosure", "Fiber Enclosure", "Belden", "FiberExpress ECX 2RU Fiber Enclosure", "ECX-02U", 2),
 };
 
@@ -283,8 +295,11 @@ const ADDABLE_KINDS: ReadonlySet<GearKind> = new Set<GearKind>(["fiberEnclosure"
 export const PAGING_BACKUP_IDS: ReadonlySet<string> = new Set(["TPU250", "RB1224", "RBSNTTL", "BC100", "AL600CB", "VAR1", "PRS40C"]);
 
 /** The boxes he can add to a closet, in catalog order. */
+/** Boxes added only by hand, one by one: an intercom's network relay adapter (Plot fills no box of their kind). */
+const HAND_ONLY_IDS: ReadonlySet<string> = new Set(["IXWMA"]);
+
 export function addableGear(): Equipment[] {
-  return Object.values(GEAR).filter((eq) => ADDABLE_KINDS.has(eq.kind) || PAGING_BACKUP_IDS.has(eq.id));
+  return Object.values(GEAR).filter((eq) => ADDABLE_KINDS.has(eq.kind) || PAGING_BACKUP_IDS.has(eq.id) || HAND_ONLY_IDS.has(eq.id));
 }
 
 /**
@@ -294,7 +309,7 @@ export function addableGear(): Equipment[] {
  */
 export function swapsFor(box: Pick<Equipment, "kind" | "units">): Equipment[] {
   // The backup set's boxes are added by `closet backup`, never swapped in: a TPU250 is no Nyquist head end.
-  return box.kind === "rack" ? [] : Object.values(GEAR).filter((eq) => fitsAs(eq, box) && !PAGING_BACKUP_IDS.has(eq.id));
+  return box.kind === "rack" ? [] : Object.values(GEAR).filter((eq) => fitsAs(eq, box) && !PAGING_BACKUP_IDS.has(eq.id) && !HAND_ONLY_IDS.has(eq.id));
 }
 
 /** The same kind of box, mounted the same way (rack units or none). */

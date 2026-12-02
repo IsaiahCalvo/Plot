@@ -30,10 +30,18 @@ function isPagingHead(host: Host, device: Device): boolean {
 export function ownersNyquistHead(host: Host): Device | undefined {
   return host.devices.find((device) => {
     if (!isExisting(device) || !isPagingHead(host, device)) return false;
+    const words = `${deviceField(device, "model")} ${device.description}`;
+    if (NYQUIST_WORDS.test(words)) return true;
+    // A model typed that names another head end ("Bogen Multicom 2000") is not Nyquist, whatever Block drew it: Fox Lane's
+    // existing analog head end on V17 bought a C4000 call license and counted a controller set-up (blind test 8 job 01).
+    if (namesOtherHead(deviceField(device, "model"))) return false;
     const typical = typicalOfDevice(host as SystemHost, device);
-    return typical?.library?.id === "lib-av-v17" || NYQUIST_WORDS.test(`${deviceField(device, "model")} ${device.description}`);
+    return typical?.library?.id === "lib-av-v17";
   });
 }
+
+/** A typed model that names a head end or amplifier of another maker than Nyquist ("Bogen M300", "Multicom 2000"). */
+export const namesOtherHead = (model: string): boolean => !NYQUIST_WORDS.test(model) && !/\bNQ-/i.test(model) && (/\d/.test(model) || /\b(multicom|quantum|rauland|telecenter|dukane|valcom)\b/i.test(model));
 
 /** The new Nyquist amplifiers (NQ-A models) a job adds. */
 export function newNyquistAmps(host: Host): Device[] {

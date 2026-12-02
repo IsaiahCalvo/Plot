@@ -120,7 +120,8 @@ export function conduitSizeFor(cables: number): string {
 
 /** A pathway that is site conduit: a conduit, or a home run drawn with a trade size (it runs in conduit). */
 export function isSiteConduit(pathway: Pick<Pathway, "kind" | "size">): boolean {
-  return pathway.kind === "conduit" || (pathway.kind === "homeRun" && !!pathway.size?.trim());
+  // "none" saved by an older `pathway edit --size none` is no conduit (blind test set 8 job 03 bug 3).
+  return pathway.kind === "conduit" || (pathway.kind === "homeRun" && !!pathway.size?.trim() && !/^(none|no|-)$/i.test(pathway.size.trim()));
 }
 
 /** How close two routes run, in paper inches, to be one trench (site-work.ts). */

@@ -104,6 +104,11 @@ export function modelActions(gear: ClosetGear, row: BoxRow, text: string | Typed
       return [{ type: "setOverride", key: choiceKey(gear.closet.key, "rack"), value: choice === "auto" ? undefined : choice, by }];
     }
   }
+  // A rack part Plot has no catalog row for (a Hoffman open 4-post frame) keeps Plot's size, from the closet's rack
+  // choice, and takes his part number, maker and words (NYC DEP Waterfowl, blind test set 8 job 04: gear set refused
+  // E4DR19FM45U, so the set kept the Tripp Lite cabinet).
+  // A size asked as a name ("RACK12", "12U") still goes to closet wall --rack, which sizes the rack.
+  if (item.kind === "rack" && text !== null && !(typeof text === "string" && /^(rack\s*-?\s*\d+|\d+\s*u)$/i.test(text.trim()))) return typedRack(gear, row, text, by);
   const refuse = why(item, gear);
   if (refuse) throw new GearError(refuse);
   const reset = (): OverrideAction[] => (item.hand?.includes("model") ? [set(gear.closet.key, item.key, "model", undefined, by)] : []);
@@ -141,6 +146,24 @@ export function modelActions(gear: ClosetGear, row: BoxRow, text: string | Typed
   const pick: ModelPick = eq ? { id: eq.id } : { partNumber: typed };
   if (eq && eq.id === plotId && !item.added) return reset();
   if (item.hand?.includes("model") && (eq ? item.id === eq.id : item.partNumber === typed)) return [];
+  return [set(gear.closet.key, item.key, "model", pick, by)];
+}
+
+/** His own rack part on a rack: words only. Its size stays the closet's rack choice (closet wall --rack). */
+function typedRack(gear: ClosetGear, row: BoxRow, text: string | TypedModel, by: OverrideBy): OverrideAction[] {
+  const { item } = row;
+  const typed: TypedModel = typeof text === "string" ? { partNumber: text } : text;
+  if (typed.units !== undefined || typed.widthIn !== undefined || typed.heightIn !== undefined) throw new GearError(`${boxName(item)} takes its size from ${gear.closet.name}'s rack choice: plot closet wall <job> "${gear.closet.name}" --rack 42. Give the part number, maker and words here.`);
+  const part = typed.partNumber.trim();
+  if (!part) throw new GearError("Type the part number. It can't be blank.");
+  if (part.length > TYPED_LIMITS.part) throw new GearError(`Keep the part number to ${TYPED_LIMITS.part} characters or fewer.`);
+  const maker = typed.maker?.trim() ?? "";
+  if (maker.length > TYPED_LIMITS.maker) throw new GearError(`Keep the maker to ${TYPED_LIMITS.maker} characters or fewer.`);
+  const description = typed.description?.trim() ?? "";
+  if (description.length > TYPED_LIMITS.description) throw new GearError(`Keep the description to ${TYPED_LIMITS.description} characters or fewer.`);
+  const pick: TypedModel = { partNumber: part, ...(maker ? { maker } : {}), ...(description ? { description } : {}) };
+  const now = item.hand?.includes("model") ? item.typed : undefined;
+  if (now && JSON.stringify(now) === JSON.stringify(pick)) return [];
   return [set(gear.closet.key, item.key, "model", pick, by)];
 }
 
@@ -200,7 +223,7 @@ export function addActions(host: OverrideHost, gear: ClosetGear, text: string, t
   if (name && closetBoxes(gear).some((row) => row.item.tag.toLowerCase() === name.toLowerCase())) throw new GearError(`${gear.closet.name} already has a box ${name}. Pick another tag.`);
   const slot = nextAddSlot(host, gear.closet.key);
   // The ISP's router is always the provider's (hub job 60 gap 5).
-  return [set(gear.closet.key, slot, "box", { id: eq.id, ...(name ? { tag: name } : {}) }, by), ...(eq.id === "ISP" ? [set(gear.closet.key, slot, "byOthers", true, by)] : [])];
+  return [set(gear.closet.key, slot, "box", { id: eq.id, ...(name ? { tag: name } : {}) }, by), ...(eq.id === "ISP" || eq.id === "MODEM" ? [set(gear.closet.key, slot, "byOthers", true, by)] : [])];
 }
 
 /** Put Plot's values back for one box, or every box of the closet. */

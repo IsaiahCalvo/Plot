@@ -7,6 +7,7 @@ import { addBoxActions } from "../document/wall-fields/gear-add.ts";
 import { byActions, closetBoxes, findBox, GearError, hideActions, modelActions, offsetActions, resetActions, standActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
 import { sizeText } from "../document/wall-fields/draw-wall.ts";
 import { makerSize } from "../document/wall-fields/enclosure-fit.ts";
+import { deviceField } from "../document/device.ts";
 import { ArgsError, arg, bool, flag, num, type Args } from "./args.ts";
 import { gearKey, MAX_OPEN_PORTS, TYPED_LIMITS, type TypedModel } from "../document/wall-fields/gear-overrides.ts";
 import { findClosetRef, parsePair } from "./refs.ts";
@@ -178,7 +179,7 @@ function openPortsFlag(args: Args, row: BoxRow): number | null | undefined {
 }
 
 /** --maker, --description, --size WxH and --units with a typed --model: a part number Plot does not know. */
-function typedFlags(args: Args, model: string | undefined, typedNow?: TypedModel, own?: { readonly partNumber: string; readonly maker: string }): TypedModel | null {
+function typedFlags(args: Args, model: string | undefined, typedNow?: TypedModel, own?: { readonly partNumber: string; readonly maker: string }, byOthers = false): TypedModel | null {
   const maker = flag(args, "maker");
   const description = flag(args, "description");
   const size = flag(args, "size");
@@ -197,7 +198,13 @@ function typedFlags(args: Args, model: string | undefined, typedNow?: TypedModel
     const words = typedFlags(args, own.partNumber.trim());
     return words && { ...(own.maker ? { maker: own.maker } : {}), ...words };
   }
-  if (model === undefined && wordsOnly) throw new ArgsError('This box has no part number yet, so give --model with its part number too, like --model NETWAY5BTQ --description "Hardened 802.3bt PoE Switch". Run plot gear catalog for the parts Plot knows.');
+  // A box another party furnishes needs no part number to be named: "Existing Avigilon NVR at the high school" (blind
+  // test set 8 job 02, gap 10: gear set refused --by others with words alone, so the NVR could only be hidden).
+  if (model === undefined && wordsOnly && byOthers && description?.trim()) {
+    const words = typedFlags(args, /\bexisting\b/i.test(description) ? "Existing" : "By others");
+    return words && { ...(own?.maker ? { maker: own.maker } : {}), ...words };
+  }
+  if (model === undefined && wordsOnly) throw new ArgsError('This box has no part number yet, so give --model with its part number too, like --model NETWAY5BTQ --description "Hardened 802.3bt PoE Switch". Run plot gear catalog for the parts Plot knows. For a box someone else furnishes, give --by others with --description alone.');
   if (model === undefined || /^plot$/i.test(model)) throw new ArgsError("--maker, --description, --size, --units and --amps describe a part you type. This box is a catalog part, so give --model with the part number too (its own, to keep it).");
   const wh = size === undefined ? null : /^\s*([\d.]+)\s*x\s*([\d.]+)\s*$/i.exec(size);
   if (size !== undefined && !wh) throw new ArgsError(`--size is width x height in inches, like 12x16, not "${size}"`);
@@ -251,7 +258,7 @@ export const GEAR_COMMANDS: Command[] = [
         const by = byFlag(args);
         const offset = flag(args, "offset");
         const typedNow = row.item.hand?.includes("model") ? row.item.typed : undefined;
-        const typed = typedFlags(args, model, typedNow, row.item);
+        const typed = typedFlags(args, model, typedNow, row.item, by === true || (by === undefined && row.item.byOthers === true));
         const open = openPortsFlag(args, row);
         const stand = standFlag(args);
         if (model === undefined && typed === null && by === undefined && offset === undefined && open === undefined && stand === undefined) throw new ArgsError("Say what to change: --model, --by, --offset, --open-ports, --stand, or a typed part's --maker, --description, --size, --units or --amps");
@@ -261,6 +268,18 @@ export const GEAR_COMMANDS: Command[] = [
           const add = guard(() => addBoxActions(document, gear, shelf.id, undefined, "cli")) as PlotAction[];
           note = recorderSwapNote(document, add.reduce((doc, action) => applyAction({ document: doc, action }), document), gear, arg(args, 0, "the job"));
           return add;
+        }
+        // An alarm panel or expander is a Block on the plan: its Model is the Device's, so --model sets that (blind test set
+        // 8 job 02 rank 10: gear set refused BE-G-01, "a Block on the plan").
+        const alarmBox = row.item.kind === "alarmPanel" && row.item.deviceId ? document.devices.find((device) => device.id === row.item.deviceId) : undefined;
+        if (alarmBox && (typed !== null || model !== undefined)) {
+          // Its size and draw come from its Typical, so only the maker and part number apply; a description is kept off.
+          const sized = flag(args, "size") !== undefined || flag(args, "units") !== undefined || flag(args, "amps") !== undefined;
+          if (by !== undefined || offset !== undefined || open !== undefined || stand !== undefined || sized) throw new ArgsError(`${row.item.tag} is a Block on the plan. Give --model (and --maker) alone; move it on the plan.`);
+          const text = typed !== null ? [typed.maker && !typed.partNumber.toLowerCase().startsWith(typed.maker.toLowerCase()) ? typed.maker : "", typed.partNumber].filter(Boolean).join(" ") : /^plot$/i.test(model!) ? "" : model!.trim();
+          if (deviceField(alarmBox, "model").trim() === text) throw new AgentError(`${row.item.tag} already reads that way. Nothing changed.`);
+          note = text ? `${row.item.tag}'s Model is now "${text}". It is a Block on the plan, so plot device set changes it too.` : `${row.item.tag}'s Model is blank again.`;
+          return [{ type: "editScheduleField", deviceId: alarmBox.id, field: "model", value: text } as PlotAction];
         }
         const actions = guard(() => [
           ...(typed !== null ? modelActions(gear, row, typed, "cli") : model !== undefined ? modelActions(gear, row, /^plot$/i.test(model) ? null : model, "cli") : []),

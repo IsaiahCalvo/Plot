@@ -55,6 +55,11 @@ export function editBox(item: GearItem, edit: SlotEdit | undefined, onWall: bool
   if (edit.model && !fixedBox(item)) {
     const next = swapped(out, edit.model);
     if (next) { out = "partNumber" in edit.model ? { ...next, typed: edit.model } : next; hand.push("model"); }
+  } else if (edit.model && item.kind === "rack" && "partNumber" in edit.model && edit.model.partNumber.trim()) {
+    // His own rack part (gear-actions.ts typedRack): its words, at the size the closet's rack choice gives.
+    const said = edit.model.description?.trim();
+    out = { ...out, partNumber: edit.model.partNumber.trim(), maker: edit.model.maker?.trim() ?? "", ...(said ? { description: said, label: said } : {}), typed: edit.model };
+    hand.push("model");
   }
   if (edit.byOthers !== undefined) { out = { ...out, byOthers: edit.byOthers }; hand.push("byOthers"); }
   if (edit.offset && onWall) { out = { ...out, offset: edit.offset }; hand.push("offset"); }
@@ -71,7 +76,7 @@ const TAG_PREFIX: Partial<Record<GearKind, string>> = {
 };
 
 /** The analog paging backup set's boxes (`closet backup`), tagged by what they do: BA-1 the backup amp, TR-1 a zone's transfer relay. */
-const ID_PREFIX: Readonly<Record<string, string>> = { TPU250: "BA", RB1224: "TR", RBSNTTL: "PTT", BC100: "PTB", AL600CB: "PS", VAR1: "VAR", PRS40C: "VPS" };
+const ID_PREFIX: Readonly<Record<string, string>> = { TPU250: "BA", RB1224: "TR", RBSNTTL: "PTT", BC100: "PTB", AL600CB: "PS", VAR1: "VAR", PRS40C: "VPS", IXWMA: "ICR" };
 
 /** The next tag of a prefix free among the closet's boxes: FE-2 beside FE-1. */
 function nextTag(prefix: string, taken: ReadonlySet<string>): string {

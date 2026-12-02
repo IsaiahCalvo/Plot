@@ -27,6 +27,7 @@ import { renderTypical } from "./render.ts";
 import { openJob } from "./session.ts";
 import { catalogProduct, withProduct } from "../document/typical-gen/presets/camera-swap.ts";
 import { read, write, type Command } from "./command-types.ts";
+import { headingMaker, notesAfterTypedSwap, typedDescription, type OldProduct } from "./typed-swap-words.ts";
 
 /** A wiring spec from --wiring (file, `-` or JSON), read the way a PLT reads it, and linted. */
 export function wiringArg(args: Args, name = "wiring"): TypicalSpec {
@@ -602,7 +603,10 @@ export const TYPICAL_COMMANDS: Command[] = [
         const swap = { type: "editTypicalWiring", typicalId: typical.id, edit: { op: "replacePart", part: drawn.id, with: chosen } } as PlotAction;
         // A heading that names the part swapped out names the new one: N16 still read "Verkada CD43-E Outdoor Dome"
         // over a CD53-E (hub, Hoboken, 2026-11-12). A heading that does not name it is his words and stays.
-        const was = rowWords(drawn).partNumber.trim();
+        // "Aiphone IX-DV" has no digit, so the drawn words read no model: the keyed row's part number is the old model
+        // (set 8, job 03: A41's heading kept "IX-DV" over an IX-DVF).
+        const old = oldProductOf(typical, wiring, drawn);
+        const was = rowWords(drawn).partNumber.trim() || old.model;
         const now = rowWords(chosen).partNumber.trim();
         // The heading often names the model without its order suffix: "Verkada BP52" over a BP52-HW swapped for a BP42-HW
         // (Midland Park, hub job 110 gap 3). Only the bare stem: "CB62-TE" in a heading over a CB62-E row is another model
@@ -627,12 +631,19 @@ export const TYPICAL_COMMANDS: Command[] = [
           const model = [now, stem(now)].map((bit) => bit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
           return swapped.replace(new RegExp(`\\b(${model})((?: [A-Z][a-z]+)+)`, "g"), (_all, m: string, tail: string) => `${m}${tail.split(" ").filter((word) => !word || !dropped(word)).join(" ")}`);
         };
-        const heading = { ...(renamed(typical.title) !== typical.title ? { title: renamed(typical.title) } : {}), ...(renamed(typical.subtitle) !== typical.subtitle ? { subtitle: renamed(typical.subtitle) } : {}) };
+        // A typed product from another maker: "2N Indoor Touch 2.0 Master Station" read "2N GSC3570" (set 8, job 02).
+        const newMaker = rowWords(chosen).maker.trim();
+        const retitled = (text: string): string => (as ? headingMaker(renamed(text), old, newMaker, now) : renamed(text));
+        const heading = { ...(retitled(typical.title) !== typical.title ? { title: retitled(typical.title) } : {}), ...(retitled(typical.subtitle) !== typical.subtitle ? { subtitle: retitled(typical.subtitle) } : {}) };
         // Notes that name the old model leave with it: a TD33 swapped for a TD53 kept "TD33 install guide p.11, pigtail
         // colors" and "Verkada TD33 on PoE, 11.5 W" (South River trailer, hub job 116 gap 1). With --from, the source
         // Typical's own notes on the new model take their place; renaming in place would print the old guide's pages.
         const swapped = notesAfterSwap(typical.notes, was, now, stem, from ? library.typicals.find((item) => typicalCode(item).toUpperCase() === from.split(":")[0]!.trim().toUpperCase())?.notes ?? [] : []);
-        const notes = poeNotesAfterSwap(swapped ?? typical.notes, drawn.poe, chosen.poe) ?? swapped;
+        // A typed product brings no notes of its own: the old one's sentences leave with it (set 8, job 02: 2N Access Commander).
+        const key = keyNumbers(wiring).get(drawn.id);
+        const typedNotes = as && !swapped ? notesAfterTypedSwap(typical.notes, old, newMaker, typical.parts.filter((row) => row.key !== key).map((row) => row.maker)) : null;
+        const kept = typedNotes ?? swapped;
+        const notes = poeNotesAfterSwap(kept ?? typical.notes, drawn.poe, chosen.poe) ?? kept;
         const patch = { ...heading, ...(notes ? { notes } : {}) };
         return Object.keys(patch).length ? [swap, { type: "editTypical", typicalId: typical.id, patch }] : [swap];
       });
@@ -766,6 +777,13 @@ function drawnPartOf(wiring: TypicalSpec, ref: string): PartSpec {
   return hit;
 }
 
+/** The product a drawn part was before a swap: its keyed row's maker and part number, else its own words'. */
+function oldProductOf(typical: Typical, wiring: TypicalSpec, drawn: PartSpec): OldProduct {
+  const row = typical.parts.find((item) => item.key === keyNumbers(wiring).get(drawn.id));
+  const words = rowWords(drawn);
+  return { maker: row?.maker.trim() || words.maker.trim(), model: row?.partNumber.trim() || words.partNumber.trim() };
+}
+
 /**
  * The drawn part named as a product the library lacks: "Carlon E987NJ" is maker Carlon, part E987NJ. Its row's own
  * words stay when the row already names that part (he typed it there first); else the drawn part's words, renamed.
@@ -780,7 +798,8 @@ function typedAs(typical: Typical, wiring: TypicalSpec, drawn: PartSpec, as: str
   const lead = rowMaker && as.toLowerCase().startsWith(`${rowMaker.toLowerCase()} `) ? rowMaker : "";
   const [maker, partNumber] = lead ? [lead, as.slice(lead.length).trim()] : at > 0 ? [words.slice(0, at).join(" "), words.slice(at).join(" ")] : ["", as];
   const same = row && row.partNumber.trim().toUpperCase() === partNumber.toUpperCase();
-  const description = same ? row.description.trim() : rowWords(drawn).description.trim();
+  // Another product: the old one's model, its mount words and its maker leave the words (blind test set 8, jobs 02 to 04).
+  const description = same ? row.description.trim() : typedDescription((row?.description ?? rowWords(drawn).description).trim(), oldProductOf(typical, wiring, drawn), drawn.productId ?? "", maker, as);
   const keyText = [same ? row.maker.trim() || maker : maker, description, partNumber].filter(Boolean).join(", ");
   return { ...drawn, productId: as, keyText, ...namedAs(drawn, description, as) };
 }
