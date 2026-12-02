@@ -63,5 +63,15 @@ export const AXIS_O5 = swapDevices(COL_O1, "O5", "Axis P9106-V Elevator Corner C
   S2: "EC-Link+ Adapter (in the kit)",
 });
 
+/**
+ * R50 and R51: the Axis multi-head cameras on a ceiling (KAL-612 fixes 130; blind test 8 job 01: Fox Lane HS's security
+ * plan E9.02 hangs seven P3737-PLE four-lens cameras over its cafeterias and commons and four P4705-PLVE two-lens cameras
+ * at corridor corners, and Plot offered only single-lens Axis Typicals). Both sit on Rock Center's R1, Schneider's
+ * P4705-PLVE on a ceiling: each datasheet's mounting bracket takes a ceiling junction box (T10191133, T10178523). The lens
+ * figures (camera-lens.ts) draw one cone a head.
+ */
+export const AXIS_R50 = swapDevices(RC_R1, "R50", "Axis P3737-PLE Four-Lens – Surface Ceiling", { CAM: "P3737-PLE" });
+export const AXIS_R51 = swapDevices(RC_R1, "R51", "Axis P4705-PLVE Two-Lens – Surface Ceiling", { CAM: "P4705-PLVE" });
+
 /** The Axis camera Typicals in Plot's library. */
-export const AXIS_CAMERAS: readonly TypicalSpec[] = [AXIS_N50, AXIS_N51, AXIS_N52, AXIS_N53, AXIS_N54, AXIS_N55, AXIS_P20, AXIS_Q20, AXIS_O5];
+export const AXIS_CAMERAS: readonly TypicalSpec[] = [AXIS_N50, AXIS_N51, AXIS_N52, AXIS_N53, AXIS_N54, AXIS_N55, AXIS_P20, AXIS_Q20, AXIS_O5, AXIS_R50, AXIS_R51];

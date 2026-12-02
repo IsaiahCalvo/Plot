@@ -44,6 +44,7 @@ Cross-cutting: `ada-and-heights.md` (ADA 307/308/309 limits, NFPA 72 strobes, de
 | dsc.md | HS2128, PTD1640U, HSM2108, HS2LCD, Bosch ISC-PDL1-W18G, SD-15W (Types I18 to I23) |
 | i-pro.md | 7 cameras |
 | hanwha-vision.md | 1 camera |
+| pelco.md | Optera 270 (in-ceiling, pendant) and its mounts (Types R52, R53) |
 | brivo.md | 8 (panels, boards, readers, door station) |
 | bogen.md | 7 |
 | algo.md | 5 |

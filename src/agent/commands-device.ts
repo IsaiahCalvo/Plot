@@ -3,6 +3,7 @@ import { endOfSale, endOfSaleText, PTZ_HINT } from "../document/end-of-sale.ts";
 import { catalogProduct } from "../document/typical-gen/presets/camera-swap.ts";
 import { keptCableKeeps, keptParts, keptProblem, keptValue } from "../document/door-kept.ts";
 import { aimOptics, deviceTypical, typicalCamera } from "../document/view-cone-resolve.ts";
+import { viewAngleNote } from "../document/view-cone.ts";
 import { pairDoorTwinCode } from "../document/pair-door-twin.ts";
 import { lockFamilyHint } from "../document/wireless-lock-family.ts";
 import { doorHardwareHints, readerMountHint, readerMountUnknown, doorHardwareText, noRexTwinCode } from "../document/door-hardware-words.ts";
@@ -1169,7 +1170,18 @@ export const DEVICE_COMMANDS: Command[] = [
         // Labor is a Plot Nightly feature (docs/suite/plot-nightly.md).
         if (action.type === "setLabor" && !isNightly()) throw new Error(`plot act takes "setLabor" only in Plot Nightly: add --nightly or set PLOT_NIGHTLY=1.`);
       }
-      return write(ctx, args, list);
+      const result = write(ctx, args, list);
+      // A view angle the lens cannot draw is said, not dropped (blind test 8 job 04 bug 5).
+      const viewed = list.filter((action): action is Extract<PlotAction, { type: "setDeviceView" }> => action.type === "setDeviceView" && typeof action.view?.zoomDeg === "number");
+      if (viewed.length === 0 || bool(args, "dry-run")) return result;
+      const doc = openJob(ctx.root, arg(args, 0, "the job")).document;
+      const notes = viewed.flatMap((action) => {
+        const device = doc.devices.find((item) => item.id === action.deviceId);
+        const optics = device ? aimOptics(doc, device) : null;
+        const note = device && optics?.kind === "lens" ? viewAngleNote(optics.lens, device.view, optics.assumed === true) : null;
+        return note && device ? [`${device.name}: ${note}`] : [];
+      });
+      return notes.length ? { ...result, notes } : result;
     },
   },
   {

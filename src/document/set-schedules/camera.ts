@@ -6,8 +6,13 @@ import type { Device } from "../device.ts";
 import { deviceField } from "../device.ts";
 import { bareMountFeet } from "../systems/clock-heights.ts";
 
-/** Location words for a spot out in the weather, under a roof or not: a portico, canopy, soffit, exterior wall. */
-const OUT_IN_THE_WEATHER = /\b(portico|canopy|overhang|soffit|exterior|outdoors?|outside|parking|light pole|pole)\b/i;
+/**
+ * Location words for a spot out in the weather, under a roof or not: a portico, canopy, soffit, exterior wall, or the
+ * building's own face or corner. "Building Face, West (Cafeteria)" and "Building Corner, Northwest (Gym)" name the outside
+ * wall by the room behind it: the security consultant's TY111A/B and TY113A hang those 360 heads on the building faces
+ * (blind test 8 job 02 bug B6: three of them priced as indoor cameras, the room word winning).
+ */
+const OUT_IN_THE_WEATHER = /\b(portico|canopy|overhang|soffit|exterior|outdoors?|outside|parking|light pole|pole|fa[cç]ade|building (?:face|faces|corner|corners|side|sides|wall|walls|perimeter))\b/i;
 /**
  * A Location that names a room or says inside: the camera is indoors whatever its model is rated for. EDC hangs
  * outdoor-rated domes inside too: Del Campo's WV-S25500-V3LN went on eight warehouse trusses and five outside walls
@@ -20,6 +25,9 @@ export const INDOORS = /\b(inside|interior|indoors?|warehouse|office|hall(way)?|
 /** In/Out: the Location first (weather words, then room words), else the Typical's own kind. */
 export function inOutWord(location: string, typicalOutdoor: boolean): "Outdoor" | "Indoor" {
   if (OUT_IN_THE_WEATHER.test(location)) return "Outdoor";
+  // An outdoor Typical whose Location names a room only in brackets ("North wall (Gym)") hangs outside that room: the
+  // brackets say where on the building, so the Typical's mount wins (blind test 8 job 02 bug B6).
+  if (typicalOutdoor && /\(.*\)/.test(location) && !INDOORS.test(location.replace(/\([^)]*\)/g, " "))) return "Outdoor";
   if (INDOORS.test(location)) return "Indoor";
   return typicalOutdoor ? "Outdoor" : "Indoor";
 }

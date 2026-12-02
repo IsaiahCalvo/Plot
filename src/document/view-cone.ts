@@ -162,3 +162,21 @@ export function viewAngleDeg(lens: CameraLens, view: DeviceView | undefined): nu
   return Math.min(wide, Math.max(tele, want));
 }
 
+
+/**
+ * Why the drawn angle is not the one he typed, in plain words, or null when it is (blind test 8 job 04 bug 5: a 270°
+ * view drew about 90° and the reply said nothing). `assumed`: the lens is Plot's stand-in for a camera it has no figures for.
+ */
+export function viewAngleNote(lens: CameraLens, view: DeviceView | undefined, assumed = false): string | null {
+  const want = view?.zoomDeg;
+  if (want === undefined) return null;
+  const drawn = viewAngleDeg(lens, view);
+  if (Math.abs(drawn - want) < 0.5) return null;
+  const n = (deg: number) => `${Math.round(deg * 10) / 10}°`;
+  if (assumed) return `Plot has no lens figures for this camera, so it draws a ${n(drawn)} stand-in, not the ${n(want)} you typed. Set the camera's Model to one Plot knows, or give it a Typical with that camera, and its own view draws.`;
+  const { wide, tele } = lensRange(lens);
+  if (lens.layout === "panorama" || lens.layout === "fisheye") return `This camera sees a fixed ${n(wide)}, so Plot draws ${n(wide)}, not the ${n(want)} you typed.`;
+  const each = lens.layout === "heads" ? " a head" : "";
+  const more = lens.layout === "heads" && want > wide ? " To cover more, aim its heads apart with --heads or --outward." : "";
+  return `This lens sees ${n(tele)} to ${n(wide)}${each}, so Plot draws ${n(drawn)}, not the ${n(want)} you typed.${more}`;
+}
