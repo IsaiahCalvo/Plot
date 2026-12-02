@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { JOB, useJob } from "./agent-cli-kit.ts";
+
+/**
+ * KAL-612 fixes 156 (blind test set 9 round 4, small bugs):
+ * - item 1: a clock moved onto the CWG Block takes the guarded Typical and the CWG tag (job 02 Baxter ES bug 1).
+ */
+
+const words = (value: unknown): string => JSON.stringify(value);
+type Listed = { device: string; block: string; typical: string };
+const byTag = (list: Listed[], tag: string) => list.find((d) => d.device === tag);
+
+describe("item 1: a clock moved onto the CWG Block (job 02 bug 1)", () => {
+  const cli = useJob(async (c) => {
+    await c.ok("device", "add", JOB, "--block", "CW", "--sheet", "B01", "--at", "8,8", "--at", "10,8", "--model", "Primex Bluetooth", "--location", "407 MPR");
+    await c.ok("device", "add", JOB, "--block", "CWG", "--sheet", "B01", "--at", "14,8", "--location", "Gym 120", "--model", "Primex Bluetooth");
+  });
+
+  it("lands a Primex Bluetooth clock on Z14 with the next CWG tag, as a CWG placed fresh does", async () => {
+    const before = (await cli.ok("device", "list", JOB)) as Listed[];
+    expect(byTag(before, "CW-1-01")?.typical).toBe("Z11");
+    expect(byTag(before, "CWG-1-01")?.typical).toBe("Z14");
+    const reply = await cli.ok("device", "block", JOB, "CW-1-01", "--block", "CWG");
+    const after = (await cli.ok("device", "list", JOB)) as Listed[];
+    expect(byTag(after, "CW-1-01")).toBeUndefined();
+    expect(byTag(after, "CWG-1-02")).toMatchObject({ block: "CWG", typical: "Z14" });
+    // The CWG already there and the other CW keep their tags.
+    expect(byTag(after, "CWG-1-01")?.typical).toBe("Z14");
+    expect(byTag(after, "CW-1-02")?.typical).toBe("Z11");
+    expect(reply.clocks).toEqual(["CW-1-01 is now CWG-1-02 and takes Z14, the wire guard clock's Typical."]);
+    expect(reply.kept).toBeUndefined();
+    expect(words(await cli.ok("job", "check", JOB))).not.toMatch(/CWG-1-02[^"]*wire guard/);
+  });
+
+  it("moves a CWG still on Z11 to Z14 when you type its Model", async () => {
+    // A CWG placed with Z11 by hand dropped the guard; typing the Model now gives it back.
+    await cli.ok("device", "add", JOB, "--block", "CWG", "--sheet", "B01", "--at", "16,8", "--location", "Gym 120", "--typical", "Z11");
+    await cli.ok("device", "set", JOB, "CWG-1-02", "--typical", "Z11");
+    expect(byTag((await cli.ok("device", "list", JOB)) as Listed[], "CWG-1-02")?.typical).toBe("Z11");
+    await cli.ok("device", "set", JOB, "CWG-1-02", "--model", "Primex Bluetooth");
+    expect(byTag((await cli.ok("device", "list", JOB)) as Listed[], "CWG-1-02")?.typical).toBe("Z14");
+  });
+});
+
+describe("item 1: a Sapling clock moved onto the CWG Block", () => {
+  const cli = useJob(async (c) => {
+    await c.ok("device", "add", JOB, "--block", "CW", "--sheet", "B01", "--at", "8,8", "--location", "Gym 120");
+    await c.ok("device", "add", JOB, "--block", "CWG", "--sheet", "B01", "--at", "14,8", "--location", "Gym 120");
+  });
+
+  it("takes Z3 and the CWG tag", async () => {
+    const reply = await cli.ok("device", "block", JOB, "CW-1-01", "--block", "CWG");
+    const after = (await cli.ok("device", "list", JOB)) as Listed[];
+    expect(byTag(after, "CWG-1-02")).toMatchObject({ block: "CWG", typical: "Z3" });
+    expect(reply.clocks).toEqual(["CW-1-01 is now CWG-1-02 and takes Z3, the wire guard clock's Typical."]);
+    expect(words(await cli.ok("job", "check", JOB))).not.toMatch(/Put a wire guard on/);
+  });
+});

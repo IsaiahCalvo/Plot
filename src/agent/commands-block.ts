@@ -19,6 +19,9 @@ import { jobAlarmMaker } from "./job-alarm.ts";
 import { findBlockRef, findDeviceRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { typicalCameraStep } from "./commands-device.ts";
+import { retypedClockTypicalStep } from "./commands-strobe-typicals.ts";
+import { clockRole, GUARDED_CODES } from "../document/systems/clock-roles.ts";
+import { typicalCodeOf } from "../document/systems/host.ts";
 import { typicalCamera } from "../document/view-cone-resolve.ts";
 import type { Step } from "./session.ts";
 
@@ -265,22 +268,68 @@ export const BLOCK_COMMANDS: Command[] = [
   {
     name: "device block",
     usage: "plot device block <job> <tag>[,<tag>...] --block <block>",
-    summary: "Move placed Devices to another Block. They keep their tags and places and take the new Block's default Typical, unless you gave them another; a camera Model typed for the old camera gives way. The reply names what was kept. One undo step.",
+    summary: "Move placed Devices to another Block. They keep their tags and places and take the new Block's default Typical, unless you gave them another; a camera Model typed for the old camera gives way. A clock takes the new Block's tag and, on the wire guard Block (CWG), the guarded Typical, as a new one does. The reply names what was kept. One undo step.",
     run: (ctx, args) => {
       const kept: string[] = [];
       const cleared: { tag: string; was: string; now: string }[] = [];
+      const clocks: string[] = [];
+      const typed = new Set<string>();
       let deviceIds: string[] = [];
+      let was = new Map<string, ClockSnap>();
       const written = write(ctx, args, (doc) => {
         const tags = arg(args, 1, "the Device tags, like ACP-1-01").split(",").map((tag) => tag.trim()).filter(Boolean);
         deviceIds = tags.map((tag) => findDeviceRef(doc, tag).id);
+        was = deviceSnapshot(doc, deviceIds);
         const target = findBlockRef(doc, need(args, "block", "the Block to move them to"));
-        return [(now) => [{ type: "setDeviceBlock", deviceIds, blockId: target.id }, ...blockTypicalActions(now, deviceIds, target.id, arg(args, 0, "the job"), kept)], typicalCameraStep(() => deviceIds, cleared)] satisfies Step[];
+        return [
+          (now) => [{ type: "setDeviceBlock", deviceIds, blockId: target.id }, ...blockTypicalActions(now, deviceIds, target.id, arg(args, 0, "the job"), kept)],
+          typicalCameraStep(() => deviceIds, cleared),
+          retypedClockTypicalStep(ctx.root, () => new Set(deviceIds)),
+          (now) => clockTagActions(now, deviceIds, target.seriesId),
+          (now) => (clockMoveLines(was, deviceSnapshot(now, deviceIds), clocks, typed), []),
+        ] satisfies Step[];
       });
       const models = [...new Map(cleared.map((one) => [one.tag, one] as const)).values()].map((one) => `${one.tag} takes its Typical's camera, ${one.now}, in place of the Model ${one.was}. To keep ${one.was}, type it again with plot device set --model.`);
-      return { ...written, ...(kept.length ? { kept } : {}), ...(models.length ? { models } : {}) };
+      // A clock the guard step moved to its guarded Typical no longer "keeps" the old one.
+      const stillKept = kept.filter((line) => ![...typed].some((tag) => line.startsWith(`${tag} keeps`)));
+      return { ...written, ...(stillKept.length ? { kept: stillKept } : {}), ...(models.length ? { models } : {}), ...(clocks.length ? { clocks } : {}) };
     },
   },
 ];
+
+/** Each clock's tag and Typical code, to say afterwards what `device block` changed. */
+type ClockSnap = { name: string; typical: string; guarded: boolean };
+function deviceSnapshot(doc: PlotDocument, deviceIds: readonly string[]): Map<string, ClockSnap> {
+  return new Map(deviceIds.flatMap((id) => {
+    const device = doc.devices.find((one) => one.id === id);
+    if (!device || !clockRole(doc as never, device)) return [];
+    const own = device.typical?.kind === "ref" ? doc.typicals.find((t) => t.id === (device.typical as { typicalId: string }).typicalId) : undefined;
+    return [[id, { name: device.name, typical: own ? typicalCode(own) : "", guarded: GUARDED_CODES.has(typicalCodeOf(doc as never, device)) }] as const];
+  }));
+}
+
+/**
+ * A clock moved to another clock Block takes that Block's tag: a clock's tag letters say what it is (CW, CWG with its
+ * wire guard, CP; docs/reference/clock-design.md 4a), so CW-1-08 moved onto CWG printed as a plain clock (Baxter ES,
+ * blind test set 9 job 02 round 4 bug 1, fixed by hand with device renumber --block CWG). It takes the next free number.
+ */
+function clockTagActions(doc: PlotDocument, deviceIds: readonly string[], seriesId: string): PlotAction[] {
+  const move = doc.devices.filter((device) => deviceIds.includes(device.id) && device.seriesId !== seriesId && clockRole(doc as never, device) !== null).map((device) => device.id);
+  return move.length ? [{ type: "renumberDevices", deviceIds: move, toSeries: seriesId }] : [];
+}
+
+/** The reply's lines for clocks whose tag or Typical changed, and the tags whose Typical the guard step set. */
+function clockMoveLines(was: ReadonlyMap<string, ClockSnap>, now: ReadonlyMap<string, ClockSnap>, out: string[], typed: Set<string>): void {
+  out.length = 0;
+  typed.clear();
+  for (const [id, before] of was) {
+    const after = now.get(id);
+    if (!after || (after.name === before.name && after.typical === before.typical)) continue;
+    const parts = [after.name !== before.name ? `is now ${after.name}` : "", after.typical !== before.typical ? `takes ${after.typical}${after.guarded ? ", the wire guard clock's Typical" : ""}` : ""].filter(Boolean);
+    if (after.typical !== before.typical) typed.add(before.name);
+    out.push(`${before.name} ${parts.join(" and ")}.`);
+  }
+}
 
 /**
  * A Device moved to another Block takes that Block's default Typical when the one it holds is the old Block's default:

@@ -28,7 +28,7 @@ const BY_CODE: Readonly<Record<string, ClockRole>> = { Z1: "mc", Z2: "cw", Z3: "
 const CODE_FIRST: Readonly<Record<string, ClockRole>> = { Z11: "bt", Z12: "cbh", Z13: "wf", Z14: "bt", Z15: "wf" };
 
 /** The clock Typicals drawn behind a wire guard: Sapling's Z3 and Primex's Z14 (Bluetooth) and Z15 (Wi-Fi). */
-const GUARDED_CODES = new Set(["Z3", "Z14", "Z15"]);
+export const GUARDED_CODES: ReadonlySet<string> = new Set(["Z3", "Z14", "Z15"]);
 
 /** True when a clock hangs behind a wire guard: a CWG, or a clock on a guarded Typical. */
 export function hasWireGuard(host: Pick<SystemHost, "stencil" | "typicals">, device: Device, role: ClockRole | null): boolean {
