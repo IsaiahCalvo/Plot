@@ -498,7 +498,8 @@ export function intrusionPlan(host: Pick<SystemHost, "stencil" | "typicals" | "d
   const modules = new Map<string, { device: Device; used: number; outputs: number }[]>();
   for (const { device } of all.filter((x) => x.role === "om").sort((a, b) => byTag(a.device, b.device))) {
     const typed = typedBoard(device, panels);
-    const panel = typed ?? nearestPanel(device, dscPanels) ?? "";
+    // A relay output module takes the nearest panel of any line; a DSC output module only a DSC panel.
+    const panel = typed ?? nearestPanel(device, isRelayOutputModule(host, device) ? panels : dscPanels) ?? "";
     const head = byName.get(panel);
     // A relay output module to the building controls (I53, I54) rides its own maker's bus: B308 on SDI2, RM3008 on the
     // burg bus. It drives no siren. With no bus it names no panel, so the missing-panel check (#658) still reads it.

@@ -116,9 +116,8 @@ export function sequencerRun(lock: boolean): CableSpec {
   };
 }
 
-export const SEQ_EXCEPTIONS = [
-  { key: "exposed:PBN", why: "The entry button only asks the sequencer, which fires the operator only while the panel holds its enable input closed, so shorting the button's wires opens no locked door." },
-];
+// The entry button lands on the sequencer, never on the panel or a lock, so the circuit checker finds no exposed
+// release on it and these Typicals need no exception for it.
 
 export const HELD_OPEN_NOTE = "Held Open Alarm: Set a held open time for this door in the panel. When the door stays open past it, the panel sounds the card reader's beeper at the door. Set the operator's hold open time shorter than the panel's.";
 export const SEQUENCER_NOTE = "ADO Sequencer: Camden CX-33 in the junction box on the secure side, powered from the operator's 12/24 VDC accessory output (105 mA, 320 mA at most). Entry button to IN1 and COM 1, exit button to IN2 and COM 2. Relay 1 NO and C to the operator's activate input. Never put voltage on the activate input.";
@@ -140,7 +139,7 @@ export const DOOR_OPERATOR_OPENING: TypicalSpec = {
   cables: [sequencerRun(false)],
   jumpers: SEQ_JUMPERS,
   deviceOrder: ["PBN", "PBX", "SEQ", "OP"],
-  circuitExceptions: SEQ_EXCEPTIONS,
+  circuitExceptions: [],
   notes: {
     heading: "Door Operation",
     paragraphs: [
@@ -160,7 +159,7 @@ const WITH_OPERATOR = {
   parts: [...A59.parts.filter((part) => part.id !== "JB"), OPERATOR_WITH_AUX, ...SEQ_BUTTONS, ADO_SEQUENCER, a59("JB")],
   cables: [...A59.cables, sequencerRun(true)],
   jumpers: [...(A59.jumpers ?? []), ...SEQ_JUMPERS],
-  circuitExceptions: [...(A59.circuitExceptions ?? []), ...SEQ_EXCEPTIONS],
+  circuitExceptions: [...(A59.circuitExceptions ?? [])],
 };
 const OPERATOR_DOOR_NOTES = [
   "Sequence: Program the panel to close the sequencer's enable (D1 Red and Black) while the door is unlocked: a valid card read, the key switch, or the unlock schedule. On an exit press the sequencer closes relay 2 (D1 White and Green) to a panel input set to unlock the door, then fires the operator.",

@@ -2885,3 +2885,9 @@ test/typical-gen-av.test.ts gained rows for V37 and V38 in its box-label table; 
 | Hours for a kept speaker moved onto a new amplifier | No EDC paging calculator has a reconnect row (LENS PAGING 1.6 prices new speakers only; Nyquist E51 is per amp). EDC's access calculator prices an old point kept on its wire and landed on a new head end at 0.25 h (DPI ONLY, EXISTING, REUSE WIRING). Ravenwood ES keeps 44 speakers and horns on new NQ-A4060-G2 amps | 0.25 h a kept speaker on the LENS crew (`lens.keep`) |
 | Hours for a door operator or a vestibule sequencer the job furnishes | No EDC calculator row; no maker's install guide found states install time (LCN 4600 guide; Locksmith Ledger's LCN 6400 and low energy operator write-ups; searched 2026-12-03). Anchorage's tester typed 8 h an operator and 3 h a sequencer, with no source | No hours: each is listed under No rate with its doors, and the hint says to add a `labor line`. An operator by others keeps only the door's own wiring rows |
 | Exterior from an outside wall on the plan | Plot has no outside-wall line: traced Walls carry no inside or outside, and most jobs trace none | Read from the door's place words only; an outside-wall test waits for a building outline |
+
+### Old tests updated with the owner's OK (2026-12-02), merge 53
+
+| Test | Old value | New value | Evidence |
+| --- | --- | --- | --- |
+| test/device.test.ts:94 | default Stencil list ends paging at `"PA"` | adds `"PH"` after `"PA"` | Fix 164 ships the paging desk mic Block: set 10 job 03's real design buys a Bogen NQ-ZPMS-G2 desk paging station, and the agent doc names `device add --block PH` |

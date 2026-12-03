@@ -92,6 +92,8 @@ describe("default Stencil", () => {
       "IPS",
       "AMP",
       "PA",
+      // The paging desk mic Block (Bogen NQ-ZPMS-G2, blind test set 10 job 03; KAL-612 fix 164); owner OK 2026-12-02.
+      "PH",
       "LENS IP",
       "LENS-2",
       "LENS-3",
