@@ -113,6 +113,9 @@ import {
   type PrintScope,
   type Underlay,
 } from "./document/model.ts";
+import { installWebMcp } from "./agent/webmcp.ts";
+import { browserToolExecutor } from "./agent/browser-tools.ts";
+import { currentLibrary, loadLibrary } from "./sheet/typicals-library-client.ts";
 import { kvjobZip } from "./document/kvjob.ts";
 import { acceptActions, fieldSuggestions, readFieldPackage, type FieldSuggestion } from "./document/field-changes.ts";
 import { walkPageTurns } from "./document/walk-page.ts";
@@ -196,7 +199,7 @@ import { isWall } from "./document/wall-actions.ts";
 import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawer } from "./shell/bind-chrome.ts";
 import { chromeState, openLeftPanel, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
-import { commandById, registerCommand, registerFinder, runCommand } from "./shell/command-registry.ts";
+import { allCommands, commandById, registerCommand, registerFinder, runCommand } from "./shell/command-registry.ts";
 import { findItemCommands, hiddenDeviceWords } from "./shell/find-commands.ts";
 import { closetsOf } from "./document/links/types.ts";
 import { liveLayersOf } from "./sheet/live-viewport.ts";
@@ -3532,9 +3535,9 @@ function afterPaint(): Promise<void> {
   });
 }
 
-async function persistOpen(okPrefix: string): Promise<PlotResponse | null> {
+async function persistOpen(okPrefix: string, waitForCommit = false): Promise<PlotResponse | null> {
   const release = holdSaving();
-  const run = persistChain.then(afterPaint).then(() => writeOpen(okPrefix)).finally(release);
+  const run = persistChain.then(afterPaint).then(() => writeOpen(okPrefix, waitForCommit)).finally(release);
   persistChain = run.then(
     () => undefined,
     () => undefined,
@@ -3713,7 +3716,7 @@ onViewportViewMoved(() => {
   }, 800);
 });
 
-async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
+async function writeOpen(okPrefix: string, waitForCommit = false): Promise<PlotResponse | null> {
   if (!state.document || !state.openPath) {
     return null;
   }
@@ -3727,6 +3730,7 @@ async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
     jobFolder: state.jobFolder,
     fileName: fileNameFromRelativePath(pathAtSave),
     document: documentAtSave,
+    ...(waitForCommit ? { waitForCommit } : {}),
   });
   if (!saved) {
     return null;
@@ -4785,23 +4789,34 @@ function downloadBytes(bytes: Uint8Array, fileName: string, type: string): void 
  * The job as the suite's job file (KAL-617): the set as it issues, a page a PDF, and each Device with a Category where
  * it sits, for a Survey Project to open. The same paper Issue prints: blank Locations filled with their rooms.
  */
-async function exportKvjob(): Promise<void> {
-  if (!state.document) return;
+async function downloadKvjob(document: PlotDocument) {
+  const base = (state.openPath ? fileNameFromRelativePath(state.openPath) : document.project.name)
+    .replace(/\.plt$/i, "").replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
+  await sayIssueStep("Reading the plans…");
+  const rooms = await roomsForBlankLocations(document).catch(() => []);
+  const printed = withLockedCopies(withRoomsFilled(document, rooms), (copy) => withRoomsFilled(copy, rooms));
+  await Promise.all([vendorArtReady(), loadArt()]);
+  const pdf = await renderIssuePdf(printed, { kind: "all" }, (done, total) => sayIssueStep(done < total ? `Page ${done + 1} of ${total}…` : "Packing the job file…"));
+  const { bytes, package: pkg } = await kvjobZip(printed, pdf);
+  const file = `${base}.kvjob`;
+  downloadBytes(bytes, file, "application/zip");
+  return { file, items: pkg.items.length, pages: pkg.pages.length, annotations: pkg.annotations.length };
+}
+
+async function exportKvjob(document = state.document, reportError = false) {
+  if (!document || state.busy) {
+    if (reportError) throw new Error("Plot is busy or has no open project.");
+    return;
+  }
   try {
     state.busy = true;
     render();
-    await sayIssueStep("Reading the plans…");
-    const rooms = await roomsForBlankLocations(state.document).catch(() => []);
-    const printed = withLockedCopies(withRoomsFilled(state.document, rooms), (copy) => withRoomsFilled(copy, rooms));
-    await Promise.all([vendorArtReady(), loadArt()]);
-    const pdf = await renderIssuePdf(printed, { kind: "all" }, (done, total) => sayIssueStep(done < total ? `Page ${done + 1} of ${total}…` : "Packing the job file…"));
-    const { bytes, package: pkg } = await kvjobZip(printed, pdf);
-    const base = (state.openPath ? fileNameFromRelativePath(state.openPath) : state.document.project.name).replace(/\.plt$/i, "").replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
-    const file = `${base}.kvjob`;
-    downloadBytes(bytes, file, "application/zip");
-    setStatus(`Exported ${file}: ${pkg.items.length} Device${pkg.items.length === 1 ? "" : "s"} on ${pkg.pages.length} page${pkg.pages.length === 1 ? "" : "s"}. Open it in a Survey Project.`);
+    const { file, items, pages, annotations } = await downloadKvjob(document);
+    setStatus(`Exported ${file}: ${items} Device${items === 1 ? "" : "s"} on ${pages} page${pages === 1 ? "" : "s"}. Open it in a Survey Project.`);
+    return { file, items, pages, annotations };
   } catch (error) {
     setStatus(error instanceof Error ? error.message : String(error), "error");
+    if (reportError) throw error;
   } finally {
     state.busy = false;
     render();
@@ -9326,4 +9341,48 @@ installTabStart();
 installFieldRest();
 installRevisionList();
 installManage();
+const removeWebMcp = installWebMcp(browserToolExecutor({
+  document: () => state.document,
+  library: async () => { await loadLibrary(); return currentLibrary(); },
+  commands: () => allCommands().map(({ id, label, key, alias, aliases, enabled }) => ({
+    id, label, key, alias, aliases, args: [], enabled: enabled?.() ?? true,
+  })),
+  actions: async () => (await import("virtual:plot-actions")).default,
+  ...(import.meta.env.DEV && !(globalThis as { plotSuiteOff?: boolean }).plotSuiteOff ? {
+    cliCommands: async () => (await api<{ commands: unknown[] }>("/api/agent/commands?all=1")).commands,
+    runCli: async (argv: readonly string[]) => {
+      const reply = await api<{ result: unknown }>("/api/agent/run", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ argv }),
+      });
+      return reply.result;
+    },
+  } : {}),
+  run: (id) => {
+    const command = commandById(id);
+    if (!command) throw new Error(`Plot has no desk command "${id}".`);
+    if (!runCommand(command)) throw new Error(`${command.label} is unavailable right now.`);
+    return { command: id, started: true };
+  },
+  commit: async (before, after, label) => {
+    if (!state.openPath || state.document !== before || state.busy || gestureLive || blocksEdits()) {
+      throw new Error("The project changed, is busy, or cannot be edited. Read the project and try again.");
+    }
+    closeFieldSession();
+    state.document = after;
+    const sheetId = state.selectedSheetId ? sheetIdAfter(before, after, state.selectedSheetId) : null;
+    state.selectedSheetId = sheetId ?? sheetToOpen(after);
+    syncSelectedSheet();
+    syncSelectedDevice();
+    history.checkpoint({ document: after, label, pickBefore: before.selection });
+    const saved = persistOpen("Saved", true);
+    render();
+    if (!await saved) throw new Error("Plot applied the edit in the tab, but could not save it.");
+  },
+  withRooms: async (document) => withRoomsFilled(document, await roomsForBlankLocations(document).catch(() => [])),
+  exportJob: (document) => exportKvjob(document, true),
+  measureWalk: (document) => unmeasuredPlanSteps(document, measureOfUnderlay).catch(() => []),
+  nightly: isNightly,
+}));
+import.meta.hot?.dispose(removeWebMcp);
+
 void boot();

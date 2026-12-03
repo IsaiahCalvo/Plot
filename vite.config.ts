@@ -1,8 +1,9 @@
 import { defineConfig } from "vitest/config";
 import { plotLocalApi } from "./src/node/local-api.ts";
+import { browserActionCatalog } from "./src/agent/actions-catalog.ts";
 
 export default defineConfig({
-  plugins: [plotLocalApi()],
+  plugins: [plotLocalApi(), browserActionCatalog()],
   server: {
     host: "127.0.0.1",
     port: 5173,

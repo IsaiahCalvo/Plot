@@ -1,4 +1,4 @@
-// npm run site:build: the live test site in dist-site/, ready to publish as a
+// npm run site:build: the hosted Plot app in dist-site/, ready to publish as a
 // multi-file static page. index.html plus assets/ and seed/, all relative.
 //  1. draw the made-up school plans (make-school-plan.mjs) into a temp folder
 //  2. vite build with vite.site.config.ts (site.html -> dist-site/)

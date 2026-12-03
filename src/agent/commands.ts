@@ -135,6 +135,7 @@ export function helpText(topic?: string, nightly: boolean = isNightly()): string
     "",
     ...lines,
     "",
+    "Start the stdio MCP server: plot mcp [--file <path>]",
     "Guide: docs/agents/plot-for-agents.md",
   ].join("\n");
 }

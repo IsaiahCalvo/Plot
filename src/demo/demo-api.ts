@@ -489,9 +489,9 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     persist({ ...store, [path]: document });
     writeRevs({ ...readRevs(), [path]: revision });
     noteLastOpen(path);
-    if (failed.has("jobs")) {
-      // The last write did not fit: this save waits for its own write and says how it went,
-      // so the app's Not saved banner and its retries take over from ours.
+    if (b.waitForCommit === true || failed.has("jobs")) {
+      // An agent may reload as soon as the save replies. Wait for IndexedDB to commit.
+      // After a failed write, wait so the desk can report the retry's result too.
       writeStore();
       await big.settled();
       if (failed.has("jobs")) {

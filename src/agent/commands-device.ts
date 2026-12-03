@@ -270,7 +270,10 @@ export function jobTypicalCode(document: Pick<PlotDocument, "typicals">, text: s
     const taken = document.typicals.some((t) => t.family === source.family && t.number === source.number);
     return taken ? `${source.family}${nextTypicalNumber(document.typicals, source.family)}` : typicalCode(source);
   }
-  const want = text.trim().toUpperCase();
+  const ref = text.trim();
+  const byId = findTypical(document.typicals, ref);
+  if (byId) return typicalCode(byId);
+  const want = ref.toUpperCase();
   if (!want || document.typicals.some((t) => typicalCode(t).toUpperCase() === want)) return text;
   const hit = document.typicals.find((t) => libraryCodeOf(t).toUpperCase() === want && !libraryCopyDrifted(t));
   return hit ? typicalCode(hit) : text;
