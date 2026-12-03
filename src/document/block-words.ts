@@ -60,7 +60,6 @@ const SERIES_WORD: Readonly<Record<string, string>> = {
   HRN: "Horn",
   IPS: "IP speaker",
   PA: "Paging adapter",
-  PH: "Paging microphone",
   // LENS: two strobes share one figure, so each reads by its job.
   "ST-E": "Exterior strobe",
   "ST-I": "Interior strobe",
@@ -95,8 +94,19 @@ const SERIES_WORD: Readonly<Record<string, string>> = {
  * One name per Block. A Block named by its tag prefix reads as its job or its
  * figure; a Block with a real name ("Chair") keeps it.
  */
+/**
+ * A Series word that holds only on Plot's own figure for it: Plot's PH Block is the desk paging mic on the equipment
+ * figure (KAL-612 fixes 164), while a PH a job made itself on the desk station figure (Amity, blind test set 1 job 04,
+ * a LENS desk station) still reads "Intercom desk station".
+ */
+const SERIES_FIGURE_WORD: Readonly<Record<string, { readonly figure: string; readonly word: string }>> = {
+  PH: { figure: "equipment", word: "Paging microphone" },
+};
+
 export function blockWord(block: Pick<Block, "name" | "figure">, seriesName: string): string {
   if (block.name !== seriesName) return block.name;
+  const own = SERIES_FIGURE_WORD[seriesName];
+  if (own && own.figure === block.figure) return own.word;
   return SERIES_WORD[seriesName] ?? FIGURE_WORD[block.figure] ?? block.name;
 }
 
