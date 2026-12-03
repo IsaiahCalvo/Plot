@@ -1220,8 +1220,8 @@ export const DEVICE_COMMANDS: Command[] = [
   },
   {
     name: "device aim",
-    usage: "plot device aim <job> <device...> --deg 90 | --at x,y | --away x,y | --along",
-    summary: "Turn Devices' symbols to aim them, degrees clockwise from up (0 up, 90 right, 180 down, 270 left), one undo step. A horn's mouth and sound arcs point that way, as a camera's lens and view cone do; the tag stays level. --at x,y aims each at one spot, --away x,y each away from it (give the building's middle and wall cameras face out), --along each at the next one named and the last back at the one before (a corridor's cameras in order).",
+    usage: "plot device aim <job> <device...> --deg 90 | --deg 135,225,290 | --at x,y | --away x,y | --along",
+    summary: "Turn Devices' symbols to aim them, degrees clockwise from up (0 up, 90 right, 180 down, 270 left), one undo step. --deg takes one angle for all, or one per Device in the order named (--deg 135,225,290 for three). A horn's mouth and sound arcs point that way, as a camera's lens and view cone do; the tag stays level. --at x,y aims each at one spot, --away x,y each away from it (give the building's middle and wall cameras face out), --along each at the next one named and the last back at the one before (a corridor's cameras in order).",
     run: (ctx, args) => {
       let aimed: { tag: string; deg: number }[] = [];
       const result = write(ctx, args, (doc) => {
@@ -1236,7 +1236,7 @@ export const DEVICE_COMMANDS: Command[] = [
         const rotations = [...byTurn].map(([turn, ids]): PlotAction => ({ type: "setDeviceRotation", deviceIds: ids, rotationDeg: turn }));
         const cones = devices.flatMap((device, i): PlotAction[] => (aimOptics(doc, device).kind !== "none" ? [{ type: "setDeviceView", deviceId: device.id, view: { headingDeg: turns[i]! } }] : []));
         return [...rotations, ...cones];
-      }, flag(args, "deg") === undefined ? "Aim Devices" : undefined);
+      }, flag(args, "deg") === undefined || String(flag(args, "deg")).includes(",") ? "Aim Devices" : undefined);
       // Every way to aim lists each tag and its degrees, --deg too (blind test set 7 job 03 round 2, bug 4).
       return { ...result, aimed };
     },

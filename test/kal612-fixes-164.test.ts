@@ -63,3 +63,21 @@ describe("a desk paging mic on a new job", () => {
     expect(found.found.map((one: any) => one.block)).toEqual(["PH"]);
   });
 });
+
+describe("device aim with one angle per camera", () => {
+  // Job 01: five exterior cameras, each facing its own way, took five `device aim` commands.
+  it("aims each Device at its own angle in one step, in the order named", async () => {
+    await ok("job", "new", "Aim", "--name", "Aim");
+    for (const x of [4, 8, 12]) await ok("device", "add", "Aim", "--block", "i-PRO WV-S25500-V3LN", "--sheet", "B01", "--at", `${x},5`);
+    const said = await ok("device", "aim", "Aim", "C-1-01", "C-1-02", "C-1-03", "--deg", "135,225,-90");
+    expect(said.aimed).toEqual([{ tag: "C-1-01", deg: 135 }, { tag: "C-1-02", deg: 225 }, { tag: "C-1-03", deg: 270 }]);
+    expect(said.label).toBe("Aim Devices");
+    const rows = (await ok("schedule", "show", "Aim", "camera")).groups.flatMap((group: any) => group.rows.map((row: any) => row.cells.Heading));
+    expect(rows).toEqual(["135°", "225°", "270°"]);
+  });
+
+  it("refuses a list that does not match the Devices named", async () => {
+    expect(await refused("device", "aim", "Aim", "C-1-01", "C-1-02", "--deg", "10,20,30")).toMatch(/3 angles for 2 Devices/);
+    expect(await refused("device", "aim", "Aim", "C-1-01", "C-1-02", "--deg", "10,")).toMatch(/one per Device/);
+  });
+});
