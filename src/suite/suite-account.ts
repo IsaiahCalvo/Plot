@@ -8,6 +8,7 @@
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { readSuiteJob, readSuiteProject, type JobToSend, type SuiteJob, type SuiteProject } from "./suite-jobs.ts";
+import { inviteMailWords, newInviteRow, newInviteToken, readProjectInvite, type ProjectInvite, type ProjectInviteRole } from "./suite-invites.ts";
 
 const SURVEY_URL = "https://cvamwtpsuvxvjdnotbeg.supabase.co";
 const SURVEY_KEY = "sb_publishable_TbwXDm3ybv24oQMBMxlUfQ_kcJ_Byrx";
@@ -135,6 +136,74 @@ export async function removeJob(jobId: string): Promise<string | null> {
   if (error) return error.message;
   await refreshSuite();
   return null;
+}
+
+/** The live person invites to a Project (owners only: Survey's row rules hide the rest). */
+export async function listProjectInvites(projectId: string): Promise<{ invites: ProjectInvite[] } | { problem: string }> {
+  const { data, error } = await suite().from("project_invites").select("id,target_email,role,intended_role,expires_at,accepted_at,revoked_at,created_at").eq("project_id", projectId).is("revoked_at", null).order("created_at", { ascending: true });
+  if (error) return { problem: /fetch|network/i.test(error.message) ? "Offline. Invites show when Plot is back online." : "The invites didn't load. Try again." };
+  return { invites: (data as Record<string, unknown>[]).flatMap((row) => readProjectInvite(row) ?? []) };
+}
+
+export type InviteAnswer = { readonly invite: ProjectInvite | null; readonly emailed: boolean; readonly note: string };
+
+/**
+ * Invite someone to a Project, and have Survey email them a Plot invite. A saved invite whose email
+ * didn't go out still counts: the answer says so and Resend tries again.
+ */
+export async function inviteToProject(input: { projectId: string; projectName: string; email: string; role: ProjectInviteRole }): Promise<InviteAnswer | { problem: string }> {
+  const { data: who } = await suite().auth.getUser();
+  if (!who.user) return { problem: "Sign in again to invite people." };
+  const row = newInviteRow({ projectId: input.projectId, email: input.email, role: input.role, userId: who.user.id, token: newInviteToken() });
+  const { data, error } = await suite().from("project_invites").insert(row).select("id,token,target_email,role,intended_role,expires_at,accepted_at,revoked_at").single();
+  if (error || !data) {
+    return { problem: /row-level security|permission/i.test(error?.message ?? "") ? "Only the Project's owner can invite people." : "The invite didn't save. Try again." };
+  }
+  const invite = readProjectInvite(data as Record<string, unknown>);
+  const mail = await emailInvite(String((data as { token: string }).token), input.projectName, inviterName(who.user));
+  return { invite, emailed: mail.sent, note: mail.sent ? `Invite emailed to ${row.target_email}.` : mail.words };
+}
+
+/** Send an invite again: Survey gives it seven more days and a fresh email. */
+export async function resendProjectInvite(inviteId: string, projectName: string): Promise<{ note: string; emailed: boolean } | { problem: string }> {
+  const refreshed = await suite().rpc("rotate_invite_email_delivery", { p_kind: "project", p_invite_id: inviteId });
+  if (refreshed.error) return { problem: "The invite couldn't be sent again. It may have been used or cancelled." };
+  const { data, error } = await suite().from("project_invites").select("token,target_email").eq("id", inviteId).single();
+  if (error || !data) return { problem: "The invite couldn't be sent again. Try again." };
+  const { data: who } = await suite().auth.getUser();
+  const mail = await emailInvite(String((data as { token: string }).token), projectName, who.user ? inviterName(who.user) : "");
+  return mail.sent ? { emailed: true, note: `Sent again to ${(data as { target_email: string }).target_email}.` } : { emailed: false, note: mail.words };
+}
+
+/** Cancel an invite that hasn't been accepted: its link stops working. */
+export async function cancelProjectInvite(inviteId: string): Promise<string | null> {
+  const { data, error } = await suite().rpc("kal31_revoke_project_invite", { invite_id: inviteId });
+  if (error || !data) return "The invite couldn't be cancelled. It may have been accepted already.";
+  return null;
+}
+
+function inviterName(user: { email?: string; user_metadata?: Record<string, unknown> }): string {
+  const name = user.user_metadata?.full_name ?? user.user_metadata?.display_name;
+  return typeof name === "string" && name.trim() ? name.trim() : (user.email ?? "");
+}
+
+async function emailInvite(token: string, projectName: string, inviterEmail: string): Promise<{ sent: true } | { sent: false; words: string }> {
+  try {
+    const { data, error } = await suite().functions.invoke("send-invite-email", {
+      body: { token, app: "plot", displayName: projectName, inviterName: inviterEmail || "A Plot user" },
+    });
+    if (!error && (data as { sent?: unknown } | null)?.sent === true) return { sent: true };
+    const context = (error as { context?: Response } | null)?.context;
+    let reason = "";
+    try {
+      reason = String(((await context?.clone().json()) as { error?: unknown } | undefined)?.error ?? "");
+    } catch {
+      reason = "";
+    }
+    return { sent: false, words: inviteMailWords(Number(context?.status) || 0, reason || (error ? "" : "Survey didn't confirm it.")) };
+  } catch {
+    return { sent: false, words: inviteMailWords(0, "") };
+  }
 }
 
 /** What Plot's file store said about one job file (KAL-581). */
