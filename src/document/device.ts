@@ -868,7 +868,7 @@ export function defaultStencil(): Stencil {
       // Data outlets land on a patch panel, not a switch port, so they are not IP Devices.
       defaultCategory({ id: "data", name: "Data outlets", ip: false, seriesIds: ["series-do"] }),
       defaultCategory({ id: "furniture", name: "Furniture", ip: false, seriesIds: ["series-fn"] }),
-      defaultCategory({ id: "paging", name: "Paging", ip: false, seriesIds: ["series-spk", "series-hrn", "series-ips", "series-amp", "series-pa"] }),
+      defaultCategory({ id: "paging", name: "Paging", ip: false, seriesIds: ["series-spk", "series-hrn", "series-ips", "series-amp", "series-pa", "series-ph"] }),
       // LENS lockdown, EDC's tags (docs/reference/lens-design.md 0.10). LENS IP is the default head end;
       // its PoE lockdown buttons and the head end are IP Devices (Patching rows), the wired parts are not.
       defaultCategory({ id: "lens-ip", name: "LENS IP", ip: true, seriesIds: ["series-ldb", "series-lens"] }),
@@ -908,6 +908,7 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-spk", "SPK"),
       defaultSeries("series-hrn", "HRN"),
       defaultSeries("series-ips", "IPS"),
+      defaultSeries("series-ph", "PH"),
       defaultSeries("series-amp", "AMP"),
       defaultSeries("series-pa", "PA"),
       defaultSeries("series-ldb", "LDB"),
@@ -987,6 +988,8 @@ export function defaultStencil(): Stencil {
       defaultBlock({ id: "block-ips", name: "IPS", categoryId: "paging", seriesId: "series-ips", figure: "speaker" }),
       defaultBlock({ id: "block-amp", name: "AMP", categoryId: "paging", seriesId: "series-amp", figure: "equipment" }),
       defaultBlock({ id: "block-pa", name: "PA", categoryId: "paging", seriesId: "series-pa", figure: "equipment" }),
+      // The office's desk paging mic, a Nyquist NQ-ZPMS-G2 on V41 (KAL-612 set 10 job 03; EDC's OWNCS design, blind test set 2 job 08 p.7).
+      defaultBlock({ id: "block-ph", name: "PH", categoryId: "paging", seriesId: "series-ph", figure: "equipment" }),
       defaultBlock({ id: "block-lens-ip", name: "LENS IP", categoryId: "lens-ip", seriesId: "series-lens", figure: "lensPanel" }),
       defaultBlock({ id: "block-lens-2", name: "LENS-2", categoryId: "lens", seriesId: "series-lens", figure: "lensPanel" }),
       // LENS-3 (KAL-670, Amity Orange, blind test 04): EDC's LENSBASE3A, the LENS-2 board with the wireless base station, and the
@@ -1813,6 +1816,7 @@ const LATER_BLOCK_TYPICALS: Readonly<Record<string, string>> = {
   "block-wh": "lib-alarm-i7", "block-db": "lib-alarm-i8", "block-wds": "lib-alarm-i11",
   "block-gw": "lib-misc-m16",
   "block-ptp": "lib-misc-m15",
+  "block-ph": "lib-av-v41",
   "block-c-fisheye": "lib-camera-p9",
   "block-c-bullet": "lib-camera-q14",
 };

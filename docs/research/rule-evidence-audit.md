@@ -2751,3 +2751,17 @@ test/typical-gen-av.test.ts gained rows for V37 and V38 in its box-label table; 
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
 | A wire guard on a kitchen or stage sensor: must or ask | Begich guards its kitchen and stage sensors; Plot's clock check asks only, outside the gym, since a multipurpose room may see no ball play (fixes 152) | Ask (a note) outside a gym; a gym sensor warns, as a gym clock fails |
+
+## KAL-612 fixes 164 (blind test set 10, item 164: cameras, paging and owner gear)
+
+| Rule | Evidence | Plot's rule |
+| --- | --- | --- |
+| A short schedule says where it prints | Set 10 job 01: the Camera Schedule printed on G01 under the Enclosure Schedule (its PDF page 9), but `schedule sheets <job> camera-grid` replied `changed: false` with no word, so the tester read it as never printing | A put-in that changes nothing names the Sheet and what shares it, and points at `--own-sheet` |
+| The desk paging mic is a Block with its Typical | EDC's OWNCS design puts one NQ-ZPMS-G2 gooseneck in the main office on a CAT 6 home run, no admin phone (set 2 job 08, Nyquist PA p.6 and p.7, M-1-02); Bogen's NQ-ZPMS-G2 information sheet (one RJ45, PoE or PoE+, desk stand); set 10 job 03 placed one | A new job ships a PH Block (Paging microphone) on V41: the mic on its desk stand, a data outlet under the desk, one A1 home run |
+
+### Old tests updated with the owner's OK (2026-12-02)
+
+| Test (file:line) | Old | New | Evidence |
+| --- | --- | --- | --- |
+| test/systems-paging.test.ts:34 | V roster ends at V40 | V41 added | OWNCS Nyquist PA p.7 (set 2 job 08); Bogen NQ-ZPMS-G2 information sheet |
+| test/new-project-defaults.test.ts:58 | no PH Block among a new job's Blocks | `PH: "lib-av-v41"` | as above |

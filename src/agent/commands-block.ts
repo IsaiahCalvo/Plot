@@ -9,6 +9,7 @@ import { typicalCode } from "../document/typicals.ts";
 import { INTRUSION_ROLE_WORDS, libraryAlarmFamily, libraryAlarmRole, type IntrusionRole } from "../document/systems/intrusion-points.ts";
 import { jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf } from "../document/typical-numbers.ts";
 import { FIGURE_WORDS } from "../sheet/block-search.ts";
+import { blockWord } from "../document/block-words.ts";
 import { arg, ArgsError, flag, need } from "./args.ts";
 import { libraryCopySteps, shownLibrary } from "./library.ts";
 import { isButtonPoint } from "../document/panel-layout/build.ts";
@@ -189,7 +190,7 @@ export const BLOCK_COMMANDS: Command[] = [
         const hits = new Set(
           doc.stencil.blocks
             .filter((b) => {
-              const text = [b.name, series.get(b.seriesId) ?? "", b.categoryId ? (categories.get(b.categoryId) ?? "") : "", b.figure, FIGURE_WORDS[b.figure] ?? "", ...typicalModelWords(doc, b.defaultTypicalId)].join(" ").toLowerCase();
+              const text = [b.name, series.get(b.seriesId) ?? "", b.categoryId ? (categories.get(b.categoryId) ?? "") : "", b.figure, FIGURE_WORDS[b.figure] ?? "", blockWord(b, series.get(b.seriesId) ?? ""), ...typicalModelWords(doc, b.defaultTypicalId)].join(" ").toLowerCase();
               return words.every((w) => new RegExp(`(^|[^a-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(text));
             })
             .map((b) => b.id),

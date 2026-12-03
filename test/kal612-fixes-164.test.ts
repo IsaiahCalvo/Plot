@@ -43,3 +43,23 @@ describe("a short Camera Schedule says where it prints", () => {
     expect(listed.sheets).toEqual(["G01"]);
   });
 });
+
+describe("a desk paging mic on a new job", () => {
+  // Job 03: `device add <job> --block PH --model NQ-ZPMS-G2`, as the agent guide gives it, was refused on a new job
+  // ("There is no Block PH"), and a hand-made PH Block had no Typical, so Issue failed it five ways.
+  it("places a PH Block on V41 with its CAT 6 home run", async () => {
+    await ok("job", "new", "Mic", "--name", "Mic");
+    await ok("device", "add", "Mic", "--block", "PH", "--model", "NQ-ZPMS-G2", "--sheet", "B01", "--at", "5,5");
+    const [mic] = await ok("device", "list", "Mic");
+    expect(mic.device).toBe("PH-1-01");
+    expect(mic.typical).toBe("V41");
+    expect(mic.cable).toBe("A1");
+    const shown = await ok("typical", "show", "Mic", "V41");
+    expect(shown.parts.join(" ")).toMatch(/NQ-ZPMS-G2/);
+  });
+
+  it("is found by its plain words", async () => {
+    const found = await ok("block", "find", "Mic", "paging microphone");
+    expect(found.found.map((one: any) => one.block)).toEqual(["PH"]);
+  });
+});

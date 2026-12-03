@@ -60,6 +60,7 @@ const SERIES_WORD: Readonly<Record<string, string>> = {
   HRN: "Horn",
   IPS: "IP speaker",
   PA: "Paging adapter",
+  PH: "Paging microphone",
   // LENS: two strobes share one figure, so each reads by its job.
   "ST-E": "Exterior strobe",
   "ST-I": "Interior strobe",
