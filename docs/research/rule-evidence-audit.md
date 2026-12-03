@@ -2710,6 +2710,8 @@ test/typical-gen-av.test.ts gained rows for V37 and V38 in its box-label table; 
 | test/rebuild-gaps-152.test.ts:38 | `/rack holds 8U/` | `/rack holds 6U/` | Hillsdale Verkada Calculator 3.7 row 46 (Echogear 6U) |
 | test/closet-choices.test.ts:88 | `rack: "6"` | `rack: "6e"` | Same |
 | test/fiber-backbone-kal612.test.ts:130 | `["EWR-10-17SD", "EWR-8-17SD"]` | `["EGAV-PRE6U600D", "EWR-10-17SD"]` | Same |
+| test/gear-overrides.test.ts:206 | `/--rack is auto, 8, 12, 18 .../` | `/--rack is auto, 6, 8, 12, 18 .../` | Same (merge 52: the true 6U joins the --rack list) |
+| test/kal612-fixes-146.test.ts:35-60, 108-116 | the `--again` copy is "I30", "I31", "I32" | the copy's code read from the reply (`changes.added`) | Same as kal612-fixes-115:244: a copy takes a code past every library I code (merge 52) |
 | test/kal612-fixes-66.test.ts:132 | `["Existing Rack (by others)"]` | `[]` | Eastern Regional HS calculator (rack 0 in the school's rack); Battery Parking Garage round 2 bug 6 |
 | test/kal612-fixes-66.test.ts:133 | `racks[0]!.cells["Part Number"]` is `""` | `racks[0]?.cells["Part Number"]` is `undefined` (no row) | Same |
 | test/rebuild-gaps-162.test.ts:40 | `Existing Rack (by others)` row `true` | `false` | Same |

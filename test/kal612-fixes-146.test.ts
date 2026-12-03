@@ -32,32 +32,34 @@ describe("item 1: swap-part carries the new part (jobs 01, 02, 03)", () => {
   it("a glass break from M6 over I29's motion sensor lands its lines on its own terminals, so check passes (job 03 bug 2)", async () => {
     await ok("job", "new", "GB", "--name", "GB", "--systems", "Intrusion Detection");
     await ok("typical", "new", "GB", "--kind", "alarm", "--from-library", "I29");
-    await ok("typical", "new", "GB", "--kind", "alarm", "--from-library", "I29", "--again");
-    const reply = await ok("typical", "swap-part", "GB", "I30", "MS", "--from", "M6:GB");
-    expect((await ok("check", "GB", "I30")).pass).toBe(true);
-    const spec = await ok("spec", "from", "GB", "I30");
+    // The copy takes the next code past every library I code, so read it from the reply (fix 159, owner OK 2026-12-02).
+    const c1 = String((await ok("typical", "new", "GB", "--kind", "alarm", "--from-library", "I29", "--again")).changes.added[0]).replace("Typical ", "");
+    const reply = await ok("typical", "swap-part", "GB", c1, "MS", "--from", "M6:GB");
+    expect((await ok("check", "GB", c1)).pass).toBe(true);
+    const spec = await ok("spec", "from", "GB", c1);
     expect(spec.avLines[0].drops[0].lands).toEqual(["V+", "V-", "C", "NC"]);
     // The heading and the operation words name the glass break and its maker; the B208 point stays Bosch.
     expect(spec.subtitle).toBe("Wired Glass Break Detector on a Bosch Point (Honeywell FG-1625)");
     expect(spec.operation.heading).toBe("Glass Break Detector");
     // The notes were written for the motion sensor: the reply says so, and names where to change them.
     expect(reply.leftover).toMatch(/^The operation words and notes 1, 2, 3, 4 may still describe the old Bosch ISC-PDL1-W18G\./);
-    expect(reply.leftover).toContain("plot typical edit GB I30");
+    expect(reply.leftover).toContain(`plot typical edit GB ${c1}`);
     expect(reply.unlanded).toBeUndefined();
   }, 60_000);
 
   it("--as keeps the drawn label and says so; --part-name names the new kind of part (job 02 bug 6)", async () => {
-    await ok("typical", "new", "GB", "--kind", "alarm", "--from-library", "I29", "--again");
-    const kept = await ok("typical", "swap-part", "GB", "I31", "1", "--as", "Bosch DS1101i");
+    // The copy takes the next code past every library I code, so read it from the reply (fix 159, owner OK 2026-12-02).
+    const c2 = String((await ok("typical", "new", "GB", "--kind", "alarm", "--from-library", "I29", "--again")).changes.added[0]).replace("Typical ", "");
+    const kept = await ok("typical", "swap-part", "GB", c2, "1", "--as", "Bosch DS1101i");
     expect(kept.kept).toBe('The drawing still calls it Motion Sensor. If the Bosch DS1101i is another kind of part, add --part-name "<what it is>".');
-    await ok("typical", "new", "GB", "--kind", "alarm", "--from-library", "I29", "--again");
-    const named = await ok("typical", "swap-part", "GB", "I32", "1", "--as", "Bosch DS1101i", "--part-name", "Glass Break Detector");
+    const c3 = String((await ok("typical", "new", "GB", "--kind", "alarm", "--from-library", "I29", "--again")).changes.added[0]).replace("Typical ", "");
+    const named = await ok("typical", "swap-part", "GB", c3, "1", "--as", "Bosch DS1101i", "--part-name", "Glass Break Detector");
     expect(named.kept).toBeUndefined();
     expect(named.label).toBe("Use Glass Break Detector for Motion Sensor, then 1 more edit");
-    const shown = await ok("typical", "show", "GB", "I32");
+    const shown = await ok("typical", "show", "GB", c3);
     expect(shown.parts[0]).toBe("1. Bosch, Glass Break Detector, DS1101i");
-    expect(shown.heading).toBe("Intrusion Type I32 Detail: Wired Glass Break Detector on a Bosch Point (Bosch DS1101i)");
-    const spec = await ok("spec", "from", "GB", "I32");
+    expect(shown.heading).toBe(`Intrusion Type ${c3} Detail: Wired Glass Break Detector on a Bosch Point (Bosch DS1101i)`);
+    const spec = await ok("spec", "from", "GB", c3);
     const part = spec.parts.find((one: any) => one.id === "MS");
     expect(part.label).toBe("Glass Break Detector");
     expect(part.nameLines).toEqual(["Glass Break Detector", "(Bosch DS1101i)"]);
@@ -105,12 +107,13 @@ describe("items 2 and 3: cable tags (jobs 01, 02, 03)", () => {
     await ok("closet", "add", "CR", "--floor", "1", "--name", "MDF");
     await ok("device", "add", "CR", "--block", "BP", "--sheet", "B01", "--at", "2,2");
     await ok("device", "add", "CR", "--block", "MS", "--sheet", "B01", "--at", "5,5");
-    await ok("typical", "new", "CR", "--kind", "alarm", "--from-library", "I29", "--again", "--cable-rule", "GB-xx-yy");
-    await ok("block", "add", "CR", "--name", "GB", "--figure", "alarmMotion", "--prefix", "GB", "--category", "Intrusion", "--typical", "I30");
+    // The copy takes the next code past every library I code, so read it from the reply (fix 159, owner OK 2026-12-02).
+    const c4 = String((await ok("typical", "new", "CR", "--kind", "alarm", "--from-library", "I29", "--again", "--cable-rule", "GB-xx-yy")).changes.added[0]).replace("Typical ", "");
+    await ok("block", "add", "CR", "--name", "GB", "--figure", "alarmMotion", "--prefix", "GB", "--category", "Intrusion", "--typical", c4);
     await ok("device", "add", "CR", "--block", "GB", "--sheet", "B01", "--at", "5,6");
-    expect((await ok("spec", "from", "CR", "I30")).cables[0].label).toBe("GB-xx-yy");
+    expect((await ok("spec", "from", "CR", c4)).cables[0].label).toBe("GB-xx-yy");
     expect(await tags("CR")).toMatchObject({ "MS-1-01": "MS-01-01", "GB-1-01": "GB-01-01" });
-    await ok("typical", "edit", "CR", "I30", "--cable-rule", "DT-xx-yy");
+    await ok("typical", "edit", "CR", c4, "--cable-rule", "DT-xx-yy");
     expect((await tags("CR"))["GB-1-01"]).toBe("DT-01-01");
   }, 90_000);
 
