@@ -40,8 +40,11 @@ function archInches(text: string): number {
   const whole = inchesOf(text);
   const parts = text.trim().split(/\s+/);
   if (parts.length < 2 || isArchInches(whole)) return whole;
-  const fraction = inchesOf(parts[parts.length - 1]!);
-  return isArchInches(fraction) ? fraction : whole;
+  const last = parts[parts.length - 1]!;
+  const fraction = inchesOf(last);
+  // A key plan's 1/32" = 1'-0" is smaller than the standard list goes: after a view number it is still the fraction
+  // alone ("1  1/32" = 1'-0"" on RSA's WRR-E001, blind test set 10 job 02 page 4, read as 1" = 0'-11 5/8").
+  return isArchInches(fraction) || /^1\/(32|64)$/.test(last) ? fraction : whole;
 }
 
 /**

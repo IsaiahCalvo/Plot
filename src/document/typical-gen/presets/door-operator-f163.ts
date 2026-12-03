@@ -1,6 +1,6 @@
 import type { CableSpec, PartSpec, TypicalSpec } from "../types.ts";
 import { OPERATOR_PARTS } from "./door-plain-mercury.ts";
-import { DOOR_QEL_KEY_SWITCH } from "./access-buttons-f142.ts";
+import { DOOR_QEL_KEY_SWITCH, HELD_OPEN_DOOR_NOTE } from "./access-buttons-f142.ts";
 import { AIPHONE_IX_DA, STATION_POE, STATION_RELEASE } from "./door-aiphone-operator.ts";
 import { DOOR_PAIR_TWO_LOCKS } from "./door-pair-mercury.ts";
 
@@ -106,7 +106,11 @@ export function sequencerRun(lock: boolean): CableSpec {
   return {
     id: "SQ", code: "D1", label: "SEQ-D-xx-yy",
     home: lock ? "To Access Control Panel (Output and Input)" : "To Access Control Panel (Output)",
-    homeTerminals: lock ? { Red: "Output NO", Black: "Output C", White: "Input", Green: "Input GND" } : { Red: "NO", Black: "C" },
+    // The relay pair on the board's NO and C, the screws a Mercury, Lenel or AMAG port names (A48's DO, D6). The return
+    // pair takes a spare panel input, which the board numbers itself, as A59's key switch run does: the old "Output NO",
+    // "Input" names are on no Mercury board, so the panel check and job check failed every A61 and A62 on one (blind
+    // test set 10 jobs 02 and 03, round 2, bug 1).
+    homeTerminals: { Red: "NO", Black: "C" },
     conductors: [
       { color: "Red", to: [{ part: "SEQ", terminal: "IN3" }] },
       { color: "Black", to: [{ part: "SEQ", terminal: "COM 3" }] },
@@ -119,7 +123,8 @@ export function sequencerRun(lock: boolean): CableSpec {
 // The entry button lands on the sequencer, never on the panel or a lock, so the circuit checker finds no exposed
 // release on it and these Typicals need no exception for it.
 
-export const HELD_OPEN_NOTE = "Held Open Alarm: Set a held open time for this door in the panel. When the door stays open past it, the panel sounds the card reader's beeper at the door. Set the operator's hold open time shorter than the panel's.";
+// A door with no operator takes the plain held open note (job 01 round 2 bug 3: A63 named an operator it lacks).
+export const HELD_OPEN_NOTE = `${HELD_OPEN_DOOR_NOTE} Set the operator's hold open time shorter than the panel's.`;
 export const SEQUENCER_NOTE = "ADO Sequencer: Camden CX-33 in the junction box on the secure side, powered from the operator's 12/24 VDC accessory output (105 mA, 320 mA at most). Entry button to IN1 and COM 1, exit button to IN2 and COM 2. Relay 1 NO and C to the operator's activate input. Never put voltage on the activate input.";
 
 const A59 = DOOR_QEL_KEY_SWITCH;
@@ -250,7 +255,7 @@ export const DOOR_PAIR_STATION: TypicalSpec = {
       b9Out!,
       b9Fire!,
       ...b9Rest,
-      HELD_OPEN_NOTE,
+      HELD_OPEN_DOOR_NOTE,
       ...STATION_NOTES,
     ],
   },

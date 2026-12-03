@@ -7,6 +7,7 @@ import { tbdTypicals, tbdTypicalText, tbdWarnings, tbdWarningText } from "../doc
 import { modelProblems } from "../document/links/document.ts";
 import { setWarnings, setWarningText, type SetWarning } from "../document/issue-checks.ts";
 import { panelJob } from "../document/panel-layout/index.ts";
+import { panelCommandRef } from "../document/wireless-panel-hint.ts";
 import { typicalGaps, typicalGapText } from "../document/typical-numbers.ts";
 import { preampPortClashes } from "../document/systems/preamp-ports.ts";
 
@@ -57,7 +58,14 @@ export function issueFindings(document: PlotDocument): IssueFinding[] {
   for (const text of preampPortClashes(document as never)) fault(text);
   for (const item of setWarnings(document)) (owedSetWarning(item) ? owed : fault)(setWarningText(item));
   // A finding that belongs to no panel yet (a wireless lock with no gateway) has no name to lead with (Daybright, hub job 143 gap 4).
-  for (const item of panelJob(document).findings) fault(item.panel ? `${item.panel}: ${item.text}` : item.text);
+  // Two buildings that each have an ACP-1-01 lead with the building, as the commands take it (blind test set 10 job 02
+  // round 2 bug 2: "ACP-1-01:" twice, with no word of which school).
+  const panels = panelJob(document);
+  for (const item of panels.findings) {
+    const build = item.panelId ? panels.builds.find((one) => one.panel.device.id === item.panelId) : undefined;
+    const name = build ? panelCommandRef(document, panels.builds, build) : item.panel;
+    fault(name ? `${name}: ${item.text}` : item.text);
+  }
   // A line typed under Other Items for what Plot now buys itself (double-buy.ts; blind test 6 job 04 round 5).
   for (const text of doubleBuyWarnings(document as never)) fault(text);
   for (const gap of typicalGaps(document.typicals)) fault(`${typicalGapText(gap)} Run plot typical renumber to do it.`);

@@ -28,7 +28,7 @@ const changedCodes = (before: readonly Typical[], after: readonly Typical[]): st
 export const JOB_OPERATORS_COMMAND: Command = {
   name: "job operators",
   usage: "plot job operators <job> [contractor|others] [--dry-run]",
-  summary: "Who furnishes the door operators and push to open buttons on the whole job. contractor buys them on every door Typical: an LCN 4642 operator and Camden CM-45/4 push plates, on the Bill of Materials, with no \"(by others)\". A library Typical you add later comes in the same way. others puts back each Typical's own (by others). With no pick it says the job's. One undo step.",
+  summary: "Who furnishes the door operators and push to open buttons on the whole job. contractor buys them on every door Typical: an LCN 4642 operator and Camden CM-45/4 push plates, on the Bill of Materials, with no \"(by others)\". A library Typical you add later comes in the same way. others puts back each Typical's own (by others). An operator that stays on one door is device status <job> <door> new --keep operator: that door buys no operator. With no pick it says the job's. One undo step.",
   run: (ctx, args) => {
     const pick = args.positional[1]?.trim().toLowerCase();
     if (pick === undefined) {

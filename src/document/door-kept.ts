@@ -13,7 +13,7 @@ import type { Typical, TypicalPart } from "./typicals.ts";
  * The cable is said apart, with the same `--reuse-cable` a camera swap uses: its cables become their existing twins.
  * The Device's own Status stays New or Replace: no Phase field (Isaiah, Nov 15).
  */
-export const KEPT_PARTS = ["reader", "lock", "contact", "rex", "device"] as const;
+export const KEPT_PARTS = ["reader", "lock", "contact", "rex", "operator", "device"] as const;
 export type KeptPart = (typeof KEPT_PARTS)[number];
 /** What "all" keeps on a door: its own unit and field parts, not "device" (an intrusion sensor's own unit). */
 const DOOR_PARTS = ["reader", "lock", "contact", "rex"] as const satisfies readonly KeptPart[];
@@ -22,14 +22,21 @@ const DOOR_PARTS = ["reader", "lock", "contact", "rex"] as const satisfies reado
  * How each kept part prints. "Device" is an intrusion sensor kept on a new panel (KAL-612 fixes 141): blind test set 9
  * job 03's scope tests and keeps 48 door contacts and rewires each to the new panel from a ceiling intercept (input E101
  * note 1, answer G001 p1); the contact is not bought, its new cable is.
+ *
+ * "Operator" is a door's automatic operator that stays while its access work is new (KAL-612 fixes 166): blind test set
+ * 10 job 02 (ASD multi-site access control, G001 Door Hardware Schedule) buys two new operators at Begich 101-A and keeps
+ * five (Romig R147 x2, West A126 x2, C101), and J134-1 gives an existing LCN 4600 operator new actuators. `job operators
+ * contractor` buys the operator on every door; `--keep operator` leaves a kept one unbought on its door, its push
+ * buttons still bought. "All" keeps a door's reader, lock, contact and REX, not its operator.
  */
-export const KEPT_WORDS: { readonly [Key in KeptPart]: string } = { reader: "Reader", lock: "Lock", contact: "Contact", rex: "REX", device: "Device" };
+export const KEPT_WORDS: { readonly [Key in KeptPart]: string } = { reader: "Reader", lock: "Lock", contact: "Contact", rex: "REX", operator: "Operator", device: "Device" };
 
 const PART_WORDS: { readonly [Key in KeptPart]: RegExp } = {
   reader: /^(readers?|card readers?|intercoms?)$/,
   lock: /^(locks?|strikes?|maglocks?|exit devices?|hardware|lock hardware)$/,
   contact: /^(contacts?|door contacts?|dps|dpi|door position)$/,
   rex: /^(rex|rexes|request to exit|request-to-exit|exit buttons?|push buttons?|motions?)$/,
+  operator: /^((automatic )?(door )?operators?|ados?)$/,
   device: /^(devices?|sensors?|detectors?|units?|glass ?breaks?)$/,
 };
 
@@ -64,7 +71,7 @@ export function keptProblem(text: string): string | null {
   const trimmed = text.trim();
   if (!trimmed || CLEAR.test(trimmed) || ALL.test(trimmed)) return null;
   const bad = wordsOf(trimmed).filter((word) => partOf(word) === null);
-  return bad.length ? `Kept takes reader, lock, contact, REX and device, split by commas, or all, or none. "${bad[0]}" is none of them.` : null;
+  return bad.length ? `Kept takes reader, lock, contact, REX, operator and device, split by commas, or all, or none. "${bad[0]}" is none of them.` : null;
 }
 
 /** The parts of this door that stay, read off its Kept field. */
@@ -84,6 +91,7 @@ export function doorPartRole(part: Pick<TypicalPart, "description" | "partNumber
   // "Door Position Switch, lock option DPS" is a contact.
   const head = part.description.split(/,|\(|\bwith\b/i)[0]!.trim();
   if (/\b(junction box|back ?box|j-?box)\b/i.test(head)) return "box";
+  if (/\b(door operator|ADO)\b/i.test(head)) return "operator";
   if (/\b(request[- ]to[- ]exit|REX|push button|exit button|motion sensor)\b/i.test(head)) return "rex";
   if (/\b(contact|door position|position switch|position sensor|DPS|DPI)\b/i.test(head)) return "contact";
   if (/\b(lock|maglock|strike|exit device|panic|latch|mullion|power transfer|transfer hinge|electrified hinge|door loop|exit trim)\b/i.test(head) || /^EPT-\d/i.test(part.partNumber.trim())) return "lock";
@@ -110,7 +118,8 @@ export function keepsRow(device: Pick<Device, "fields">, part: Pick<TypicalPart,
  * E1 contacts, each counted in "Junction Box (by others)").
  */
 function boxKept(kept: ReadonlySet<KeptPart>, typical: Pick<Typical, "parts">): boolean {
-  const roles = new Set(typical.parts.map(doorPartRole).filter((role): role is Exclude<KeptPart, "reader"> => role !== null && role !== "box"));
+  // The operator hangs on the frame, not in the box: a kept operator neither keeps nor frees the box.
+  const roles = new Set(typical.parts.map(doorPartRole).filter((role): role is Exclude<KeptPart, "reader"> => role !== null && role !== "box" && role !== "operator"));
   return roles.size > 0 && [...roles].every((role) => kept.has(role));
 }
 
@@ -126,6 +135,7 @@ function wiringPartRole(kind: string): KeptPart | null {
   if (kind === "doorContact") return "contact";
   if (kind === "rex" || kind === "pushButton") return "rex";
   if (kind === "lock" || kind === "strike" || kind === "maglock" || kind === "exitDevice" || kind === "powerTransfer") return "lock";
+  if (kind === "doorOperator") return "operator";
   return null;
 }
 

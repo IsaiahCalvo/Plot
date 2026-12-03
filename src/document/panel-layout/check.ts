@@ -25,6 +25,8 @@ import { gatewayModel, gatewayProductOf, hasPim, MERCURY_ADDRESSES, MERCURY_GATE
 
 export interface PanelFinding {
   readonly panel: string;
+  /** The ACP Device the finding is about: two buildings can each have an ACP-1-01 (blind test set 10 job 02 round 2 bug 2). */
+  readonly panelId?: string;
   readonly door?: string;
   /** The Device Issue's Show me picks on the plan. */
   readonly deviceId?: string;

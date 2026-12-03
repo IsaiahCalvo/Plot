@@ -309,7 +309,7 @@ export function panelJob(watched: PanelHost): PanelJob {
     const fix = home.length > 0
       ? `Type ${home.length === 1 ? home[0] : `${home.slice(0, -1).join(", ")} or ${home[home.length - 1]}`} in its Panel field to land it in ${here}.`
       : `${here} has no panel. Drop an ACP on one of its plans, and its doors land on it.`;
-    return [{ panel: panel.tag, door: door.name, kind: "landing", text: `Other building: ${door.lead.name} is in ${here}, but it lands on ${panel.tag} in ${there}. Its door cables would run between buildings. ${fix}` }];
+    return [{ panel: panel.tag, panelId: panel.device.id, door: door.name, kind: "landing", text: `Other building: ${door.lead.name} is in ${here}, but it lands on ${panel.tag} in ${there}. Its door cables would run between buildings. ${fix}` }];
   });
   // One panel runs one system: Mercury doors on a Verkada panel (or the other way) get no wiring that
   // works. Deleting the second floor's Verkada panel sent seven Verkada doors onto the Mercury panel, which
@@ -321,12 +321,12 @@ export function panelJob(watched: PanelHost): PanelJob {
     const odd = oddDoors.map((door) => door.name);
     const first = familyOfDoors([oddDoors[0]!]);
     const names = odd.length <= 3 ? odd.join(", ") : `${odd.slice(0, 2).join(", ")} and ${odd.length - 2} more`;
-    return [{ panel: build.panel.tag, kind: "boards", text: `Two systems: ${build.panel.tag} is ${build.family === "amag" ? "an" : "a"} ${SYSTEM_WORDS[build.family]} panel, and ${odd.length === 1 ? `door ${names} uses a` : `${odd.length} of its doors (${names}) use`} ${SYSTEM_WORDS[first]} Typical${odd.length === 1 ? "" : "s"}. Give ${odd.length === 1 ? "it a panel of its own" : "them a panel of their own"}, or ${build.family === "amag" ? "an" : "a"} ${SYSTEM_WORDS[build.family]} Typical.` }];
+    return [{ panel: build.panel.tag, panelId: build.panel.device.id, kind: "boards", text: `Two systems: ${build.panel.tag} is ${build.family === "amag" ? "an" : "a"} ${SYSTEM_WORDS[build.family]} panel, and ${odd.length === 1 ? `door ${names} uses a` : `${odd.length} of its doors (${names}) use`} ${SYSTEM_WORDS[first]} Typical${odd.length === 1 ? "" : "s"}. Give ${odd.length === 1 ? "it a panel of its own" : "them a panel of their own"}, or ${build.family === "amag" ? "an" : "a"} ${SYSTEM_WORDS[build.family]} Typical.` }];
   });
   // A man-trap pair no panel had two free ports for: the halves cannot interlock across panels (bughunt 20, Left 3).
   const split: PanelFinding[] = splits.flatMap(([a, b]) => {
     const home = landed.get(a.id) ?? landed.get(b.id);
-    return [{ panel: home?.tag ?? "", door: a.name, deviceId: a.lead.id, kind: "port", text: `Man trap split: doors ${a.name} and ${b.name} must share a panel, and no panel has two free ports. Free a port on ${home?.tag ?? "a panel"}, or add a controller.` }];
+    return [{ panel: home?.tag ?? "", ...(home ? { panelId: home.device.id } : {}), door: a.name, deviceId: a.lead.id, kind: "port", text: `Man trap split: doors ${a.name} and ${b.name} must share a panel, and no panel has two free ports. Free a port on ${home?.tag ?? "a panel"}, or add a controller.` }];
   });
   // A man-trap door with no partner on its panel (a hand pick, a third A10): its interlock lands nowhere.
   // I01's Notes said so, but Issue did not (bughunt 20). Pairs no panel had room for say so above.
@@ -335,25 +335,25 @@ export function panelJob(watched: PanelHost): PanelJob {
   const partners = manTrapPartners(traps.map((door) => ({ key: door.id, group: landed.get(door.id)!.tag, door: door.name })));
   const lonely: PanelFinding[] = traps.filter((door) => partners.get(door.id) === null && !inSplit.has(door.id)).map((door) => {
     const tag = landed.get(door.id)!.tag;
-    return { panel: tag, door: door.name, deviceId: door.lead.id, kind: "landing", text: `Man trap alone: door ${door.name} is the only man-trap door (Type A10) on ${tag}, so no door interlocks it. Land the other vestibule door on ${tag} too, or give ${door.name} another Type.` };
+    return { panel: tag, panelId: landed.get(door.id)!.device.id, door: door.name, deviceId: door.lead.id, kind: "landing", text: `Man trap alone: door ${door.name} is the only man-trap door (Type A10) on ${tag}, so no door interlocks it. Land the other vestibule door on ${tag} too, or give ${door.name} another Type.` };
   });
   // A Model Plot doesn't know ("AC99"): the card says what Plot draws instead, and now Issue does too (bughunt 20).
   const unknownModels: PanelFinding[] = builds.flatMap((build) => {
     const hint = panelModelHint(build);
-    return hint ? [{ panel: build.panel.tag, deviceId: build.panel.device.id, kind: "boards" as const, text: `Model unknown: ${hint} Fix ${build.panel.tag}'s Model, or clear it to let Plot pick.` }] : [];
+    return hint ? [{ panel: build.panel.tag, panelId: build.panel.device.id, deviceId: build.panel.device.id, kind: "boards" as const, text: `Model unknown: ${hint} Fix ${build.panel.tag}'s Model, or clear it to let Plot pick.` }] : [];
   });
   // A Verkada controller typed in that nothing lands on: the Device Count counts it, the Head End buys none (Daybright,
   // hub job 143 gap 2: Office B's ACP was typed AC12 only for a TD53 door's lock power). Say what to do.
   const idle: PanelFinding[] = builds.flatMap((build) => {
     const model = deviceField(build.panel.device, "model").trim();
     if (build.family !== "verkada" || !model || build.landings.length > 0 || build.wireless.length > 0) return [];
-    return [{ panel: build.panel.tag, deviceId: build.panel.device.id, kind: "boards" as const, text: `Nothing lands on this ${model} (${build.panel.tag}): no door, input or gateway is on it, so the Head End buys no controller. Clear its Model (panel set --model "") to keep a lock power supply only, or land doors on it.` }];
+    return [{ panel: build.panel.tag, panelId: build.panel.device.id, deviceId: build.panel.device.id, kind: "boards" as const, text: `Nothing lands on this ${model} (${build.panel.tag}): no door, input or gateway is on it, so the Head End buys no controller. Clear its Model (panel set --model "") to keep a lock power supply only, or land doors on it.` }];
   });
   // Integration: the landed cable (model-linking) wins; a Panel field that disagrees with it is a finding.
   const torn: PanelFinding[] = doors.flatMap((door) => {
     const panel = landed.get(door.id);
     if (!door.panelText || !door.landedOnId || !panel || panel.device.id !== door.landedOnId || panel.tag.toLowerCase() === door.panelText.toLowerCase().split("/").pop()!.trim()) return [];
-    return [{ panel: panel.tag, door: door.name, kind: "landing", text: `Two panels: ${door.lead.name}'s Panel field says ${door.panelText}, but its cable lands on ${panel.tag}. Plot uses ${panel.tag}. Fix the field or land the cable again.` }];
+    return [{ panel: panel.tag, panelId: panel.device.id, door: door.name, kind: "landing", text: `Two panels: ${door.lead.name}'s Panel field says ${door.panelText}, but its cable lands on ${panel.tag}. Plot uses ${panel.tag}. Fix the field or land the cable again.` }];
   });
   // The circuit checks are the slow part, and only Issue and the right panel read them:
   // run them on first read, so a plain edit that only re-titles the H Sheets stays fast.
@@ -380,7 +380,7 @@ export function panelJob(watched: PanelHost): PanelJob {
     if (extra.length === 0) return [];
     const cabs = builds.filter((one) => (one.panel.room.trim().toLowerCase() || one.panel.device.id) === room).flatMap((one) => one.elevatorTags ?? []);
     const boards = extra.length === 1 ? `an ${AMAG_OC48.model} board` : `${extra.length} ${AMAG_OC48.model} boards`;
-    return [{ panel: build.panel.tag, deviceId: build.panel.device.id, kind: "boards" as const, text: `Floor relays bought twice: you added ${boards} to ${build.panel.tag}, and Plot now buys the AMAG M2150-ELEV elevator controller (${cabs.join(", ")}) for the cabs' floor relays. If ${extra.length === 1 ? "it was" : "they were"} for the cabs, clear ${extra.length === 1 ? "it" : "them"}: plot override clear <job> ${panelAddedKey(build.panel.device.id)}` }];
+    return [{ panel: build.panel.tag, panelId: build.panel.device.id, deviceId: build.panel.device.id, kind: "boards" as const, text: `Floor relays bought twice: you added ${boards} to ${build.panel.tag}, and Plot now buys the AMAG M2150-ELEV elevator controller (${cabs.join(", ")}) for the cabs' floor relays. If ${extra.length === 1 ? "it was" : "they were"} for the cabs, clear ${extra.length === 1 ? "it" : "them"}: plot override clear <job> ${panelAddedKey(build.panel.device.id)}` }];
   });
   let findings: readonly PanelFinding[] | null = null;
   const job: PanelJob = {
@@ -394,7 +394,7 @@ export function panelJob(watched: PanelHost): PanelJob {
       return gateway && ownControllers.includes(gateway) ? [{ door, gateway }] : [];
     }),
     get findings() {
-      findings ??= [...lost, ...alone, ...split, ...lonely, ...unknownModels, ...idle, ...torn, ...away, ...mixed, ...twice, ...builds.flatMap((build) => checkPanel(build, builds))];
+      findings ??= [...lost, ...alone, ...split, ...lonely, ...unknownModels, ...idle, ...torn, ...away, ...mixed, ...twice, ...builds.flatMap((build) => checkPanel(build, builds).map((finding) => ({ ...finding, panelId: build.panel.device.id })))];
       return findings;
     },
   };
