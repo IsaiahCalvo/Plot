@@ -1,5 +1,5 @@
 import { unzipSync, strFromU8 } from "fflate";
-import { deviceSuiteId, findBlock, type Block, type Device } from "./device.ts";
+import { deviceSuiteId, type Block, type Category, type Device } from "./device.ts";
 import { pageFraction, paperFromFraction } from "./kvjob.ts";
 import { LAYER_FIELD_MARKS } from "./layers.ts";
 import type { PlotAction, PlotDocument } from "./model.ts";
@@ -136,10 +136,37 @@ export function markupShape(sheet: Sheet, page: InPage, mark: KvjobMarkup, id: s
   }
 }
 
+// The suite uses singular names for these built-in Categories. Plot's stencil uses plurals.
+const suiteCategoryNames = [
+  ["camera", "cameras"],
+  ["door", "doors"],
+  ["intercom", "intercoms"],
+] as const;
+
+/** Find the Category by library id, exact name, or a known suite name. */
+export function categoryForLibrary(document: PlotDocument, lib: { readonly categoryEntryId?: string; readonly categoryName?: string }): Category | undefined {
+  const categories = document.stencil.categories;
+  const id = clean(lib.categoryEntryId);
+  const name = clean(lib.categoryName);
+  const byId = id ? categories.find((one) => one.libraryEntryId === id) : undefined;
+  if (byId || !name) return byId;
+
+  const exact = categories.find((one) => one.name.trim() === name);
+  if (exact) return exact;
+
+  const pair = suiteCategoryNames.find(([singular, plural]) => name.toLowerCase() === singular || name.toLowerCase() === plural);
+  if (!pair) return undefined;
+  const [singular, plural] = pair;
+  const matches = categories.filter((one) => {
+    const candidate = one.name.trim().toLowerCase();
+    return candidate === singular || candidate === plural;
+  });
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 /**
- * The Block a found Device takes, by plain rules (SUITE-RULES: library id first, else exact names): the Block whose
- * library id is the item's Category Type id; else the Block named the Category Type, inside the Category (by its id,
- * else its name); else, with no Category Type, the Category's one Block when it has only one. Else none.
+ * Find the Block by Category Type library id, then by the exact Type name within the resolved Category.
+ * If the item has no Type, use the Category's only Block when it has one.
  */
 export function blockForItem(document: PlotDocument, item: InItem): Block | undefined {
   const lib = item.library ?? {};
@@ -149,8 +176,7 @@ export function blockForItem(document: PlotDocument, item: InItem): Block | unde
   if (byId) return byId;
   const catId = clean(lib.categoryEntryId);
   const catName = clean(lib.categoryName);
-  const category = (catId ? document.stencil.categories.find((one) => one.libraryEntryId === catId) : undefined)
-    ?? (catName ? document.stencil.categories.find((one) => one.name.trim() === catName) : undefined);
+  const category = categoryForLibrary(document, lib);
   if ((catId || catName) && !category) return undefined;
   const inCategory = category ? blocks.filter((one) => one.categoryId === category.id) : blocks;
   const typeName = clean(lib.typeName);

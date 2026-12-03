@@ -22,7 +22,8 @@ Only `package.json` is needed; `pages/*.pdf` may be left out.
   - `library { categoryName, typeName, categoryEntryId?, typeEntryId? }`. A found Device takes
     the Block whose library id is `typeEntryId`; else the Block named `typeName` in the Category
     (by `categoryEntryId`, else `categoryName`); else, with no `typeName`, the Category's one
-    Block when it has only one. Else the designer adds it by hand.
+    Block when it has only one. Else the designer adds it by hand. Plot checks the exact Category name first, then recognizes
+    Camera/Cameras, Door/Doors and Intercom/Intercoms when there is one match.
 - `annotations[]`: red lines, each a markup:
 
 ```json

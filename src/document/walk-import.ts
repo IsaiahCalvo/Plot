@@ -1,7 +1,7 @@
 import { strFromU8, unzipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
 import { deviceSuiteId } from "./device.ts";
-import { blockForItem } from "./field-changes.ts";
+import { blockForItem, categoryForLibrary } from "./field-changes.ts";
 import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
 import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { underlayToViewport } from "./scale.ts";
@@ -15,10 +15,9 @@ import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
  * plan Sheet with that PDF under it; each item becomes a Device at its spot, keeping its shared id, Tag, Wing and
  * Location.
  *
- * Plain rules only (SUITE-RULES): an item's Block is found by library id, else exact names (`blockForItem`), never a
- * guess. One Plot has no Block for is listed under "Not in this job" and left out. One whose shared id a Device in
- * the job already has is skipped ("already here"), so a second import adds nothing. A page Plot made a Sheet for
- * before is found again by `Sheet.suitePage`.
+ * Plot looks up the Block by library id, then by name (`blockForItem`). It knows the suite's names for Cameras,
+ * Doors and Intercoms. Unmatched items are listed under "Not in this job". Plot uses the shared id to skip Devices
+ * it already has, and `Sheet.suitePage` to reuse Sheets from an earlier import.
  */
 
 type Fraction = { readonly x: number; readonly y: number };
@@ -267,9 +266,7 @@ export const walkCategoryWords = (item: WalkItem): string => [clean(item.library
 
 /** The Blocks a user may pick for an item: its Category's, when Plot has that Category, else every Block in a Category. */
 function choicesFor(document: PlotDocument, item: WalkItem): { blockId: string; name: string }[] {
-  const id = clean(item.library?.categoryEntryId);
-  const name = clean(item.library?.categoryName);
-  const category = (id ? document.stencil.categories.find((one) => one.libraryEntryId === id) : undefined) ?? (name ? document.stencil.categories.find((one) => one.name.trim() === name) : undefined);
+  const category = categoryForLibrary(document, item.library ?? {});
   const blocks = document.stencil.blocks.filter((block) => (category ? block.categoryId === category.id : !!block.categoryId));
   return blocks.map((block) => ({ blockId: block.id, name: block.name })).sort((a, b) => a.name.localeCompare(b.name));
 }
