@@ -70,6 +70,13 @@ const OWN_DEVICE: Readonly<Record<string, readonly string[]>> = { I1: ["BE32-HW"
 /** Parts a Device takes more than one of: I9's two leaves each get a contact (Mountainside gap 6). */
 const PER_DEVICE: Readonly<Record<string, Readonly<Record<string, number>>>> = { I9: { "4460A": 2 } };
 
+/**
+ * A door contact on a pair of doors (`device set --leaves 2`) is one on each leaf, in series on the same point: the
+ * engineer daisy chains double door contacts to one point (blind test set 10 job 04, answer E202 note 9 and E401 note 9;
+ * KAL-612 fixes 162 item 3). The row buys one a leaf; the point stays one.
+ */
+const PER_LEAF: Readonly<Record<string, readonly string[]>> = { I6: ["4460A"], I16: ["BR13-HW"], I23: ["4460A"], I30: ["4460A"] };
+
 const DSC_MAKERS = ["DSC", "Bosch", "GRI", "Potter", "Securitron", "Eastern DataComm"];
 const BOSCH_MAKERS = ["Bosch", "GRI", "Potter", "Securitron", "Eastern DataComm"];
 const DSC_SET: readonly TypicalSpec[] = [...DSC_ALARM_TYPICALS, ...F141_DSC_TYPICALS, ...F155_DSC_TYPICALS];
@@ -81,6 +88,10 @@ export const BUILTIN_INTRUSION: readonly Typical[] = [...VERKADA_ALARM_TYPICALS,
   const typical = systemTypical(spec, "alarm", SUBTITLES[spec.code] ?? "", dsc ? DSC_MAKERS : bosch ? BOSCH_MAKERS : ["Verkada", "GRI", "Eastern DataComm"]);
   const skip = OWN_DEVICE[spec.code] ?? [];
   const qty = PER_DEVICE[spec.code] ?? {};
-  const parts = typical.parts.filter((part) => !skip.includes(part.partNumber)).map((part) => (qty[part.partNumber] ? { ...part, qty: qty[part.partNumber] } : part));
-  return skip.length || Object.keys(qty).length ? { ...typical, parts } : typical;
+  const leaf = PER_LEAF[spec.code] ?? [];
+  const parts = typical.parts
+    .filter((part) => !skip.includes(part.partNumber))
+    .map((part) => (qty[part.partNumber] ? { ...part, qty: qty[part.partNumber] } : part))
+    .map((part) => (leaf.includes(part.partNumber) ? { ...part, perLeaf: true as const } : part));
+  return skip.length || Object.keys(qty).length || leaf.length ? { ...typical, parts } : typical;
 });

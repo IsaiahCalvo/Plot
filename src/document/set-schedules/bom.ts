@@ -811,10 +811,12 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       if (sold) what = `${what}, EDC ${sold.edcPart}`;
       // A kept reader is listed, not bought: its row buys none (blind test set 4 job 01, gap 4: 15 kept AD-400 wireless
       // locks printed "Qty 15" beside "(existing reader, kept)", and a buyer read that as a purchase).
-      const qty = bucket.kept ? "0" : String(packed(maker, part, bucket.devices.length * Math.max(1, first?.qty ?? 1)).qty);
+      // An alarm contact on a pair of doors buys one a leaf (KAL-612 fixes 162 item 3): its row is marked one per leaf.
+      const leaves = typical?.kind === "alarm" && first?.perLeaf ? bucket.devices.reduce((sum, device) => sum + deviceLeaves(device, typical), 0) : bucket.devices.length;
+      const qty = bucket.kept ? "0" : String(packed(maker, part, leaves * Math.max(1, first?.qty ?? 1)).qty);
       return {
         deviceIds: bucket.devices.map((device) => device.id),
-        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${what}${bucket.kept ? "" : packed(maker, part, bucket.devices.length * Math.max(1, first?.qty ?? 1)).words}`, typical ? tbd(maker, !!bucket.owner && !maker) : bucket.model ? maker : "", typical ? tbd(part, !!bucket.owner && !part) : bucket.model ? part : "", qty, floorsText(bucket.devices, host)],
+        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${what}${bucket.kept ? "" : packed(maker, part, leaves * Math.max(1, first?.qty ?? 1)).words}`, typical ? tbd(maker, !!bucket.owner && !maker) : bucket.model ? maker : "", typical ? tbd(part, !!bucket.owner && !part) : bucket.model ? part : "", qty, floorsText(bucket.devices, host)],
       };
     })
     // An owner-furnished Device with no Typical (a master station placed as a desk station) is listed, not bought: its row

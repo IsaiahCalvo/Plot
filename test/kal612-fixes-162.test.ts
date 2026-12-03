@@ -130,3 +130,21 @@ describe("item 4: the zone schedule names what each POPIT serves", { timeout: 24
     expect(bought.reduce((sum, row) => sum + Number(row.cells.Qty), 0)).toBe(2);
   });
 });
+
+describe("item 3: a pair of doors' contacts share one point", { timeout: 240_000 }, () => {
+  it("buys a contact for each leaf on one point, and one POPIT for an old pair", async () => {
+    await boschJob("D");
+    await many("D", "DPC", ["7,7", "7.4,7"]);
+    await ok("device", "set", "D", "DPC-1-01", "--leaves", "2");
+    const contacts = (await rows("D", "bom")).filter((row) => row.cells["Part Number"] === "4460A");
+    expect(contacts.reduce((sum, row) => sum + Number(row.cells.Qty), 0)).toBe(3);
+    const points = (await rows("D", "intrusion")).filter((row) => row.cells["Block Tag"] === "DPC");
+    expect(points).toHaveLength(2);
+    await many("D", "DPC", ["6,6"], "--typical", "I38");
+    await ok("device", "set", "D", "DPC-1-03", "--leaves", "2");
+    await ok("device", "status", "D", "DPC-1-03", "new", "--keep", "device");
+    const popit = (await rows("D", "intrusion")).find((row) => row.cells["Point Name"] === "DPC-1-03")!.cells;
+    expect(popit["Block Type"]).toBe("Single-Point Module (Bosch D9127U) at the existing double door contacts");
+    expect((await bomOf("D", "D9127U"))?.Qty).toBe("1");
+  });
+});
