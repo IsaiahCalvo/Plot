@@ -1,6 +1,7 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { strToU8, zipSync } from "fflate";
 import { afterAll, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
 import { deviceField, deviceSuiteId } from "../src/document/device.ts";
@@ -8,7 +9,7 @@ import { clipOf } from "../src/document/edit-arrange.ts";
 import { picksOn } from "../src/document/edit-shared.ts";
 import { fieldSuggestions, readFieldPackage } from "../src/document/field-changes.ts";
 import { applyAction, type PlotAction } from "../src/document/model.ts";
-import { readPlot } from "../src/document/plot-store.ts";
+import { readPlot, writePlot } from "../src/document/plot-store.ts";
 import { allSheets, drawingNumber, findSheet } from "../src/document/sheet.ts";
 import { planWalkImport, readWalkFile } from "../src/document/walk-import.ts";
 import { canAccept, renderFieldReviewHtml } from "../src/sheet/field-review.ts";
@@ -99,6 +100,53 @@ describe("field changes and kvjob import issues (#669-#675)", () => {
       const resolved = fieldSuggestions(pastedDoc, pkg, undefined, { [ambiguous.suggestions[0]!.pickKey]: origBefore.id });
       expect(resolved.suggestions.map((s) => s.kind)).toEqual(["move", "tag", "location"]);
     }
+  });
+
+  it("#669: --accept all applies valid suggestions with an ambiguous match and reports only unmatched new devices", async () => {
+    const job = "J669-accept-all";
+    await setupBaseline(job);
+    const jobFile = path.join(root, job, job + ".plt");
+    const { document, revision } = readPlot(jobFile);
+    const sheet = findSheet(document, "B2")!;
+    const camera = document.devices.find((d) => d.suiteId === "qa-suite-1")!;
+    const clip = clipOf(picksOn(sheet, document.devices, [{ kind: "device", id: camera.id }]));
+    const pasted = applyAction({
+      document,
+      action: { type: "editVerb", sheetId: sheet.id, edit: { verb: "paste", clip, dxIn: 1, dyIn: 0 } },
+    });
+    writePlot({ document: pasted, path: jobFile, baseRevision: revision });
+
+    const pkg = readFieldPackage(readFileSync(fixture("field-match-only.kvjob")));
+    const fieldFile = path.join(root, "field-mixed.kvjob");
+    const mixed = {
+      ...pkg,
+      annotations: [],
+      items: [
+        ...pkg.items!,
+        {
+          suiteId: "qa-new-unmatched",
+          tag: "X-QA-NEW",
+          pageId: "B02",
+          position: { x: 0.5, y: 0.5 },
+          library: { categoryName: "Unknown device" },
+        },
+      ],
+    };
+    writeFileSync(fieldFile, zipSync({ "package.json": strToU8(JSON.stringify(mixed)) }));
+
+    const listed = await ok("job", "field-changes", job, fieldFile);
+    const [ambiguous, matched, unmatched] = listed.suggestions;
+    expect(listed.suggestions.map((s: any) => s.kind)).toEqual(["ambiguous", "new", "new"]);
+    expect(unmatched.words).toContain("No Block in this job matches it");
+
+    const result = await ok("job", "field-changes", job, fieldFile, "--accept", "all");
+    expect(result.accepted).toEqual([matched]);
+    expect(result.skipped).toEqual([unmatched]);
+    expect(result.note).toBe("Skipped 1 found Device with no Block: add it by hand.");
+    expect(loadDoc(job).devices.find((d) => d.suiteId === "qa-new-matched")?.name).toBe("CR-QA-NEW");
+
+    const remaining = await ok("job", "field-changes", job, fieldFile);
+    expect(remaining.suggestions).toEqual([ambiguous, { ...unmatched, n: 2 }]);
   });
 
   it("#670: offers and applies a cross-sheet move instead of reporting no change", async () => {

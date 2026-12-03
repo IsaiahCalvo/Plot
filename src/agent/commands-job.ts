@@ -232,8 +232,8 @@ export const JOB_COMMANDS: Command[] = [
         if (!hit) throw new ArgsError(`There is no suggestion ${one.trim()}. This file has ${listed.suggestions.length}.`);
         return hit;
       });
-      const canAccept = (s: (typeof picked)[number]) => s.kind !== "new" || s.blockId !== null;
-      const skipped = takeAll ? picked.filter((s) => !canAccept(s)) : [];
+      const canAccept = (s: (typeof picked)[number]) => s.kind !== "ambiguous" && (s.kind !== "new" || s.blockId !== null);
+      const skipped = takeAll ? picked.filter((s) => s.kind === "new" && s.blockId === null) : [];
       const wanted = takeAll ? picked.filter(canAccept) : picked;
       if (wanted.length === 0) {
         if (skipped.length) return { changed: false, skipped: view(skipped), note: fieldSkipNote(skipped, 0) };
