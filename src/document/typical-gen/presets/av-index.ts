@@ -13,6 +13,7 @@ import { DROP_IN_V20, DROP_IN_V37, METAL_BOX_V22 } from "./av-speakers-2.ts";
 import { CALL_SWITCH_V39, IP_RETROFIT_V38, VANDAL_CALL_SWITCH_V40 } from "./av-nyquist-retro.ts";
 import { HUNG_SPEAKER_V28, MIC_PLATE_V29, SOUND_RACK_V30 } from "./av-gym.ts";
 import { FIELD_SOUND_RACK_V32 } from "./av-field.ts";
+import { DESK_MIC_V41 } from "./av-desk-mic.ts";
 
 /**
  * The AV / paging typicals, family V (voice and paging), in code order. No
@@ -88,6 +89,8 @@ export const AV_TYPICALS: readonly TypicalSpec[] = [
   IP_RETROFIT_V38,
   CALL_SWITCH_V39,
   VANDAL_CALL_SWITCH_V40,
+  // The office's desk paging mic (KAL-612 set 10 job 03; EDC's OWNCS design, blind test set 2 job 08 Nyquist PA p.7).
+  DESK_MIC_V41,
 ].map(withLandings);
 
 const byCode = (code: string) => AV_TYPICALS.find((t) => t.code === code)!;

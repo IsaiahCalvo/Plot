@@ -927,7 +927,7 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   // one closet a school (C25 = 1) with no Trove at all.
   const closetCount = new Set([...closets.map((row) => row.closetId), ...intercomClosets]).size;
   for (const { boards } of closets) boards.forEach((item) => item.deviceId && ctx.handled.add(item.deviceId));
-  const work = (item: GearItem): boolean => !item.byOthers && (!item.deviceId || (byId.has(item.deviceId) ? isWork(byId.get(item.deviceId)!) : true));
+  const work = (item: GearItem): boolean => (!item.byOthers || item.ownerFurnished === true) && (!item.deviceId || (byId.has(item.deviceId) ? isWork(byId.get(item.deviceId)!) : true));
   const newBoards = closets.flatMap(({ closetId, boards }) => boards.filter(work).map((item) => ({ closet: closetId, item })));
   // A Verkada controller at its door (`panel at-door`) hangs in no closet, but it is the calculator's controller all
   // the same: C26, 1 h an AC12, and C34 for a new CAT 6 to it (Ringwood, blind test 2 round 4 job 07 bug 3: no hours).
@@ -1187,9 +1187,13 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; closetId: string
   const main: CameraSet = recorded >= count.vk ? head : "vk";
   const any = recorded + count.vk > 0;
   let vkSwitches = 0;
+  // A box the owner furnishes and you install (`gear set ... --by owner`) takes its row as your own does: no EDC
+  // calculator has a row to install a switch or recorder apart from setting it up (owner's call, KAL-612 fixes 164).
+  const ownersToInstall: string[] = [];
   for (const { items: boxes } of items) {
     for (const item of boxes) {
-      if (item.byOthers) continue;
+      if (item.byOthers && !item.ownerFurnished) continue;
+      if (item.ownerFurnished && ((item.kind === "networkSwitch" && any) || ((item.kind === "nvr" || HEAD_END_BOXES.has(item.kind)) && recorded > 0))) ownersToInstall.push(item.tag || item.label);
       if (item.kind === "nvr") {
         t.scope = head;
         if (recorded > 0) t.add("ipro.nvr", 1, item.tag);
@@ -1227,6 +1231,7 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; closetId: string
     t.add("ipro.vms.add", Math.ceil(added / 32));
     t.notes.push("The new cameras record on the owner's existing recorder, so Plot counts adding them to its VMS (8 hours for each 32 cameras), not setting up the VMS.");
   } else if (recorded > 0 && othersRecord) t.notes.push("Every recorder is by others, so the VMS set-up is theirs and adds no hours.");
+  if (ownersToInstall.length) t.notes.push(`The owner furnishes ${ownersToInstall.length > 1 ? `${ownersToInstall.slice(0, -1).join(", ")} and ${ownersToInstall[ownersToInstall.length - 1]}` : ownersToInstall[0]} and you install ${ownersToInstall.length === 1 ? "it" : "them"}, so ${ownersToInstall.length === 1 ? "it takes" : "they take"} the same hours as your own. The BOM lists ${ownersToInstall.length === 1 ? "it" : "them"} unbought.`);
   if (ownerCameras > 0) t.notes.push(`The owner furnishes ${ownerCameras} camera${ownerCameras === 1 ? "" : "s"}. They take install hours only: their set-up is the owner's.`);
   if (high > 0) t.add(liftRate(high), 1);
   t.scope = null;
@@ -1495,7 +1500,7 @@ const INDOOR_HORN_ROOM = /\b(gym|gymnasium|cafeteria|cafe|auditorium|multi-?purp
 function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[] }[]): void {
   const { doc, t } = ctx;
   const byId = new Map(doc.devices.map((device) => [device.id, device]));
-  const boxes = items.flatMap(({ items: all }) => all.filter((item) => item.kind === "pagingHead" && !item.byOthers));
+  const boxes = items.flatMap(({ items: all }) => all.filter((item) => item.kind === "pagingHead" && (!item.byOthers || item.ownerFurnished === true)));
   // Amplifiers hang as paging wall boxes too, but only the PA head end is the system controller (C4000!E50). An
   // amplifier is a device on E51 ("Amps - Per Device"), counted with the other paging Devices below. Eastern Regional
   // priced one controller for the school while Plot counted three standing amps as controllers (blind test 2 job 05, B3).

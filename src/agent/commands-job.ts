@@ -3,6 +3,7 @@ import { JOB_LOCKS_COMMAND } from "./job-locks.ts";
 import { JOB_OPERATORS_COMMAND } from "./job-operators.ts";
 import { JOB_ALARM_COMMAND } from "./job-alarm.ts";
 import { JOB_FURNISH_COMMAND } from "./job-furnish.ts";
+import { JOB_RECORDER_COMMAND } from "./job-recorder.ts";
 import { ownersPatchPanelHint, panelsToOwnerHint } from "../document/owners-patch-panel-hint.ts";
 import path from "node:path";
 import { gatewayClosetHint } from "../document/gateway-closet-hint.ts";
@@ -528,6 +529,7 @@ export const JOB_COMMANDS: Command[] = [
   JOB_OPERATORS_COMMAND,
   JOB_ALARM_COMMAND,
   JOB_FURNISH_COMMAND,
+  JOB_RECORDER_COMMAND,
   {
     name: "job purge",
     usage: "plot job purge <job> [--dry-run] [--all]",

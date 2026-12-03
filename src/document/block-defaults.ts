@@ -48,6 +48,8 @@ export const EDC_BLOCK_DEFAULTS: Readonly<Record<string, string>> = {
   "block-ips": "lib-av-v21",
   // An amplifier on its own (2026-10-03): the NQ-A4060-G2 in a wall cabinet.
   "block-amp": "lib-av-v18",
+  // The desk paging mic (KAL-612 set 10 job 03): the Nyquist NQ-ZPMS-G2 on its data outlet.
+  "block-ph": "lib-av-v41",
   // Clocks (2026-10-02): Sapling wireless by default.
   "block-cw": "lib-clock-z2",
   "block-cwg": "lib-clock-z3",

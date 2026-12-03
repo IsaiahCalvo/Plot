@@ -1,5 +1,5 @@
 import { deviceBuilding } from "../closet-homes.ts";
-import { isWork } from "../device-status.ts";
+import { isExisting, isWork } from "../device-status.ts";
 import { deviceField, type Device } from "../device.ts";
 import { isHornDevice } from "../plan-symbols.ts";
 import { seriesPrefix, type SystemHost } from "./host.ts";
@@ -79,7 +79,11 @@ export function exteriorHornHints(host: SystemHost): ExteriorHornHint[] {
   if (!schoolJob(host) || !jobHasOwnPagingHead(host as never)) return [];
   const placed = host.devices.filter((device) => isWork(device) && device.placement.kind === "placed");
   const paging = placed.filter((device) => isPagingSpeaker(host, device));
-  const horns = placed.filter((device) => isHorn(host, device) && outsideHorn(device));
+  // A horn kept where it hangs (existing, not removed or a later phase's) still pages the outside: 11 kept horns on
+  // Exterior Locations read "none hang outside" (KAL-612 set 10 job 03, an occupied school's remodel whose front and
+  // rear exterior paging zones the job recorded with `paging outdoor --horns 11`).
+  const standing = host.devices.filter((device) => (isWork(device) || isExisting(device)) && device.placement.kind === "placed");
+  const horns = standing.filter((device) => isHorn(host, device) && outsideHorn(device));
   const byBuilding = new Map<string, Device[]>();
   for (const device of paging) byBuilding.set(deviceBuilding(host as never, device), [...(byBuilding.get(deviceBuilding(host as never, device)) ?? []), device]);
   const out: ExteriorHornHint[] = [];

@@ -325,7 +325,7 @@ function existingLists(gear: ClosetGear): boolean {
 export function fitName(g: GearItem): string {
   // A plug-in supply with no published size (a relay's 12 VDC brick) prints no 0"x0"x0".
   const size = g.size.h > 0 || g.size.w > 0 ? sizeText(g) : "";
-  return `${[g.tag, g.partNumber, size].filter(Boolean).join(", ")}${g.byOthers ? " (by others)" : ""}`;
+  return `${[g.tag, g.partNumber, size].filter(Boolean).join(", ")}${g.ownerFurnished ? " (owner furnished)" : g.byOthers ? " (by others)" : ""}`;
 }
 
 /** What a box that is already on the wall says for its power (gear-model: the existing PA, an existing ACP). */

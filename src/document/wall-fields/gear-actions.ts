@@ -185,14 +185,20 @@ export function standActions(gear: ClosetGear, row: BoxRow, value: "floor" | "wa
   return stands ? [set(gear.closet.key, item.key, "stand", undefined, by)] : [];
 }
 
-/** Mark a box by others (true) or by EDC (false); null puts Plot's back. */
-export function byActions(gear: ClosetGear, row: BoxRow, value: boolean | null, by: OverrideBy = "desk"): OverrideAction[] {
+/**
+ * Mark a box by others (true), yours (false), or the owner's to furnish and yours to install ("owner"); null puts
+ * Plot's back. Any choice but "owner" takes the owner's off.
+ */
+export function byActions(gear: ClosetGear, row: BoxRow, value: boolean | "owner" | null, by: OverrideBy = "desk"): OverrideAction[] {
   const { item } = row;
+  if (value === "owner") return item.ownerFurnished ? [] : [set(gear.closet.key, item.key, "ownerFurnished", true, by)];
+  const unOwn = item.hand?.includes("ownerFurnished") ? [set(gear.closet.key, item.key, "ownerFurnished", undefined, by)] : [];
   const plot = item.plot?.byOthers ?? item.byOthers;
   const drop = value === null || (value === plot && !item.added) || (item.added && value === false);
-  if (drop) return item.hand?.includes("byOthers") ? [set(gear.closet.key, item.key, "byOthers", undefined, by)] : [];
-  if (item.hand?.includes("byOthers") && item.byOthers === value) return [];
-  return [set(gear.closet.key, item.key, "byOthers", value, by)];
+  if (drop) return [...unOwn, ...(item.hand?.includes("byOthers") ? [set(gear.closet.key, item.key, "byOthers", undefined, by)] : [])];
+  // An owner-furnished box reads byOthers whatever its byOthers edit says, so only a box without it is "already" so.
+  if (item.hand?.includes("byOthers") && !item.ownerFurnished && item.byOthers === value) return unOwn;
+  return [...unOwn, set(gear.closet.key, item.key, "byOthers", value, by)];
 }
 
 /** Hide one of Plot's boxes, or show it again; hiding a box he added takes it out. */

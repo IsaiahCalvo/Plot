@@ -62,6 +62,7 @@ export function editBox(item: GearItem, edit: SlotEdit | undefined, onWall: bool
     hand.push("model");
   }
   if (edit.byOthers !== undefined) { out = { ...out, byOthers: edit.byOthers }; hand.push("byOthers"); }
+  if (edit.ownerFurnished) { out = { ...out, byOthers: true, ownerFurnished: true }; hand.push("ownerFurnished"); }
   if (edit.offset && onWall) { out = { ...out, offset: edit.offset }; hand.push("offset"); }
   if (edit.openPorts !== undefined && item.kind === "networkSwitch") { out = { ...out, openPorts: edit.openPorts }; hand.push("openPorts"); }
   if (edit.stand === "floor" && item.kind === "rack") { out = { ...out, stand: "floor" }; hand.push("stand"); }

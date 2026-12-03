@@ -43,6 +43,8 @@ export type RackInput = {
    * recorder (Greenwich 150, Replace cameras) keeps it the owner's.
    */
   readonly nvrOurs?: boolean;
+  /** The job says the owner records the cameras (`job recorder owner`): the recorder is the owner's, new cameras or not. */
+  readonly nvrTheirs?: boolean;
   /** The recorder's tag, unique in the set (NVR-2 in the second closet that needs one); missing is NVR-1. */
   readonly nvrTag?: string;
   /** The makers of the cameras the recorder records ("Avigilon"), so its words name them; none leaves the words plain. */
@@ -214,7 +216,7 @@ export function rackFor(input: RackInput): RackOut | null {
   });
   if (left.length) top.push(manager("hcmx"), ...left);
   left = [];
-  if (input.nvr) top.push(make(input.eagleEye ? GEAR.NVREE! : recorderFor(input.nvrMakers ?? []), "nvr", input.nvrTag ?? "NVR-1", others && !input.nvrOurs));
+  if (input.nvr) top.push(make(input.eagleEye ? GEAR.NVREE! : recorderFor(input.nvrMakers ?? []), "nvr", input.nvrTag ?? "NVR-1", input.nvrTheirs === true || (others && !input.nvrOurs)));
   let bottom = switches.length && !small && !cameraHead ? [make(owners(GEAR.PDU!, "pdu"), "pdu", "PDU-1", others), make(owners(GEAR.UPS!, "ups"), "ups", "UPS-1", others)] : [];
   const edits = input.edits;
   if (edits && edits.size > 0) {
@@ -324,6 +326,6 @@ export function unnamedOwners(eq: Equipment, existing = true): Equipment {
 function rackEdited(edits: ReadonlyMap<string, SlotEdit> | undefined): boolean {
   if (!edits || edits.size === 0) return false;
   const onWall = new Set(addedBoxes(edits).filter(({ eq }) => eq.units === undefined).map(({ slot }) => slot));
-  const handedOver = (edit: SlotEdit): boolean => edit.byOthers === true && Object.keys(edit).every((prop) => prop === "byOthers");
+  const handedOver = (edit: SlotEdit): boolean => (edit.byOthers === true || edit.ownerFurnished === true) && Object.keys(edit).every((prop) => prop === "byOthers" || prop === "ownerFurnished");
   return [...edits].some(([slot, edit]) => !onWall.has(slot) && !handedOver(edit));
 }

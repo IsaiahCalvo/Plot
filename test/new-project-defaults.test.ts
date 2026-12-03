@@ -55,6 +55,8 @@ describe("a new Project", () => {
       HRN: "lib-av-v3", IPS: "lib-av-v21",
       // An amplifier on its own (2026-10-03).
       AMP: "lib-av-v18",
+      // The office's desk paging mic, Bogen NQ-ZPMS-G2 on V41 (EDC OWNCS Nyquist PA p.7, blind test set 2 job 08; set 10 job 03; owner OK 2026-12-02).
+      PH: "lib-av-v41",
       "Data outlet": "lib-net-j1", CW: "lib-clock-z2", CWG: "lib-clock-z3", CWD: "lib-clock-z4", CP: "lib-clock-z5", MC: "lib-clock-z1", RPT: "lib-clock-z6", CL: "lib-clock-z7",
       // The Verkada intrusion alarm (Davion, 2026-11-02).
       BP: "lib-alarm-i1", BE: "lib-alarm-i2", KP: "lib-alarm-i3", MS: "lib-alarm-i4", SS: "lib-alarm-i5", DPC: "lib-alarm-i6", WH: "lib-alarm-i7", DB: "lib-alarm-i8", WDS: "lib-alarm-i11",
