@@ -48,7 +48,7 @@ export function typedDescription(description: string, old: OldProduct, oldName: 
   if (VOLTS.test(words) || VOLTS.test(typed)) return words;
   // "Card reader, SE-011 terminal strip (OSDP, +24 VDC)": the bit that gives the volts, alone.
   const volts = oldName.replace(/[()]/g, ",").split(",").map((bit) => bit.trim()).filter((bit) => VOLTS.test(bit) && !namesModel(bit, old.model));
-  return [words, ...volts].filter(Boolean).join(", ");
+  return [words, ...new Set(volts)].filter(Boolean).join(", ");
 }
 
 /**

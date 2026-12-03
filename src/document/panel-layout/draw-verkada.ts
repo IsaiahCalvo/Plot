@@ -31,7 +31,12 @@ export function supplyBox(ink: Ink, key: Key, build: PanelBuild, supply: PanelBu
   // The supply's tag heads the box, so its distribution board reads "PDB1: ACM8" under it: the whole
   // "LPS1-1-01-PDB1:" ran past both sides of the box, and balloon 8 sat on "PD8UL" (bughunt 15).
   const pdb = sp.distribution ? distributionName(supply.tag).slice(supply.tag.length + 1) : "";
-  const words = [supply.tag, sp.board ?? sp.model, ...(sp.distribution ? [`${pdb}: ${sp.distribution.model}`] : [])];
+  // A unit with two supply boards and two distribution boards inside (a Maximal33D: two AL600ULXB, two ACM8CB) reads as
+  // the unit the Components list and the BOM buy, with both boards' names: "AL600ULXB, PDB1: ACM8CB" named only its
+  // parts (blind test set 10, job 01 bug 2). A kit whose board is in its own name (FPO250-M8) keeps its board's.
+  const dual = sp.distribution && (sp.distribution.boards ?? 1) > 1 && !!sp.board && !sp.model.includes(sp.board);
+  const pdbs = dual ? Array.from({ length: sp.distribution!.boards! }, (_, at) => distributionName(supply.tag, at + 1).slice(supply.tag.length + 1)).join(", ") : pdb;
+  const words = [supply.tag, dual ? sp.model : sp.board ?? sp.model, ...(sp.distribution ? [`${pdbs}: ${sp.distribution.model}`] : [])];
   // Four lines on a short supply ran up over the board's top edge: they start inside it then.
   const lines = words.flatMap((s) => wrap(s, PT.part, Math.max(0.3, w * 0.7 - 0.1), { font: FACE })).length;
   const fits = (PT.part / 72) * 1.2 * lines + 0.08 <= h * 0.3;
@@ -39,11 +44,16 @@ export function supplyBox(ink: Ink, key: Key, build: PanelBuild, supply: PanelBu
   // The balloon goes under the words, never on them (UI audit 6: on a short
   // supply four lines ran into it, "PD8UL" under balloon 8), and the board's
   // box grows to hold it, short of the battery space.
+  // Words that run past the board's usual 60 % take room from the battery space, so the balloon still sits under them:
+  // a short AL1012ULXPD8 box wrapped "PD8UL" under balloon 8 (blind test set 10, job 01 bug 3).
   const r = (PT.body / 72) * 0.85;
-  const by = Math.min(Math.max(y + h * 0.4, under + r + 0.03), y + h * 0.6 - r - 0.02);
-  ink.rect(x + w * 0.15, y + h * 0.08, w * 0.7, Math.max(h * 0.4, Math.min(by + r + 0.04, y + h * 0.6) - (y + h * 0.08)), W.box);
+  const room = Math.max(y + h * 0.6, Math.min(under + 2 * r + 0.07, y + h * 0.75));
+  const by = Math.min(Math.max(y + h * 0.4, under + r + 0.03), room - r - 0.02);
+  const boardBottom = Math.max(y + h * 0.48, Math.min(by + r + 0.04, room));
+  ink.rect(x + w * 0.15, y + h * 0.08, w * 0.7, boardBottom - (y + h * 0.08), W.box);
   ink.balloon(x + w / 2, by, key.of(sp));
-  const bz = { x: x + w * 0.08, y: y + h * 0.62, w: w * 0.84, h: h * 0.3 };
+  const bzTop = Math.max(y + h * 0.62, boardBottom + 0.02);
+  const bz = { x: x + w * 0.08, y: bzTop, w: w * 0.84, h: Math.min(h * 0.3, y + h * 0.95 - bzTop) };
   ink.hatch(bz.x, bz.y, bz.w, bz.h);
   ink.rect(bz.x, bz.y, bz.w, bz.h, W.thin);
   ink.balloon(bz.x + bz.w / 2, bz.y + bz.h / 2, key.of((build.batteries.slice(build.batteryHand?.own ?? 0).find((b) => b.model === "BT126") ?? build.batteries.slice(build.batteryHand?.own ?? 0).find((b) => b.maker !== "Verkada")) ?? { maker: "", description: "Battery", model: "" }, " (two)"));

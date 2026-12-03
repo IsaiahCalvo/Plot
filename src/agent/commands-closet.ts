@@ -1,6 +1,7 @@
 import { drawingNumber, viewportBoxInches } from "../document/sheet.ts";
 import { applyAction, type PlotAction, type PlotDocument } from "../document/model.ts";
 import { closetNameIn, closetPlanOf } from "../document/closets.ts";
+import { isMainCloset } from "../document/site-split.ts";
 import { NO_HOME_CLOSET } from "../document/device.ts";
 import { closetNetworkBy } from "../document/closet-network.ts";
 import { deviceBuilding, deviceHome, type HomeHost } from "../document/closet-homes.ts";
@@ -103,7 +104,7 @@ export function closetList(document: PlotDocument) {
       floor: closet.buildingFloor,
       building: closet.building ?? "",
       contents: plan.closets.find((item) => item.id === closet.id)?.contents ?? [],
-      main: plan.mainId === closet.id,
+      main: isMainCloset(document, plan, { id: closet.id, building: plan.closets.find((item) => item.id === closet.id)?.building ?? closet.building ?? "" }),
       devices: homed.get(closet.id) ?? 0,
       wall: closetChoiceOf(document, closet.id)?.wall ?? "new",
       rack: closetChoiceOf(document, closet.id)?.rack ?? "auto",

@@ -613,7 +613,8 @@ export function addOneSteps(root: string, given: Args): Step[] {
     },
     (next) => {
       const made = next.devices.find((d) => !before.has(d.id));
-      return made ? [...fieldActions(next, made.id, args), ...homeClosetActions(next, [made.id], args)] : [];
+      // --alternate prices it in an add alternate, as on device set: a row's "alternate" was dropped (blind test set 10, job 02 bug 1).
+      return made ? [...fieldActions(next, made.id, args), ...homeClosetActions(next, [made.id], args), ...alternateActions(next, [made.id], args)] : [];
     },
     // A PoE station on no Typical (a Nyquist gooseneck mic on a hand-made PH Block) runs one CAT 6 home unless he typed a cable.
     (next) => {

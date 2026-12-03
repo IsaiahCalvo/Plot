@@ -1,4 +1,4 @@
-import type { RiserData } from "./closets.ts";
+import { sameBuilding, type RiserData } from "./closets.ts";
 
 /**
  * Whether a job's Buildings are separate sites, each with its own network, or one campus (KAL-672).
@@ -56,4 +56,15 @@ export function sitesSeparate(host: SiteHost): boolean {
     }
   }
   return true;
+}
+
+/**
+ * Whether a closet is a main closet: the job's main one, or, when each Building is its own site, its Building's first
+ * closet. The riser and `closet list` both ask this, so they agree (blind test set 10, job 02 bug 4: closet list said
+ * main false for the second and third schools' first closets while the riser drew them as each site's main).
+ */
+export function isMainCloset(host: SiteHost, plan: { readonly mainId: string | null | undefined; readonly closets: readonly { readonly id: string; readonly building: string }[] }, closet: { readonly id: string; readonly building: string }): boolean {
+  if (closet.id === plan.mainId) return true;
+  if (!sitesSeparate(host)) return false;
+  return plan.closets.find((one) => sameBuilding(one.building, closet.building))?.id === closet.id;
 }

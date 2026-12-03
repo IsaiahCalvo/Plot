@@ -66,7 +66,12 @@ export function batterySets(build: PanelBuild): BatterySet[] | null {
       if (model === "AC41" || model === "AC42" || model === "AC43" || model === "AC62") sets.push({ supplies: [`${model} (Position ${board.position})`], batteries: take(1) });
     }
   }
-  for (const supply of loose) sets.push({ supplies: [supply.tag], batteries: take(supply.product.maker === "AMAG" ? 1 : 2) });
+  // Each loose supply takes the batteries the build buys it (build.ts supplyBatteryCount): four on a Maximal33D, none on
+  // an AL175ULX. A Maximal33D taking two left two over and the table read "Not worked out" (blind test set 10, job 01).
+  for (const supply of loose) {
+    const n = supplyBatteryCount(supply.product);
+    if (n > 0) sets.push({ supplies: [supply.tag], batteries: take(n) });
+  }
   const given = sets.reduce((sum, set) => sum + set.batteries.length, 0);
   if (left.length > 0 || given !== build.batteries.length || sets.some((set) => set.batteries.length === 0)) return null;
   return sets;

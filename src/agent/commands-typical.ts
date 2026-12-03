@@ -904,7 +904,10 @@ function typedAs(typical: Typical, wiring: TypicalSpec, drawn: PartSpec, as: str
   const drawnWire = drawnReaderWire(drawn);
   // Only a Signo's words come in: an iCLASS SE reader (RPK40) keeps the row's own words, as fixes 132 set them.
   const knownWords = known && !known.wire ? [known.words, drawnWire === "osdp" ? "OSDP" : drawnWire === "wiegand" ? "Wiegand" : ""].filter(Boolean).join(", ") : undefined;
-  const description = same ? row.description.trim() : withModelWatts(typedDescription((knownWords ?? row?.description ?? rowWords(drawn).description).trim(), oldProductOf(typical, wiring, drawn), drawn.productId ?? "", maker, as), oldProductOf(typical, wiring, drawn).model, partNumber);
+  // The old product's voltage words come from its row too: a reader swapped a second time ("HID 20KNKS" to "HID 20NKS")
+  // has only the first swap's number for its product id, and "+24 VDC" sat in that row (blind test set 10, job 01 bug 1).
+  const oldWords = [drawn.productId ?? "", row?.description ?? ""].filter(Boolean).join(", ");
+  const description = same ? row.description.trim() : withModelWatts(typedDescription((knownWords ?? row?.description ?? rowWords(drawn).description).trim(), oldProductOf(typical, wiring, drawn), oldWords, maker, as), oldProductOf(typical, wiring, drawn).model, partNumber);
   const keyText = [same ? row.maker.trim() || maker : maker, description, partNumber].filter(Boolean).join(", ");
   return { ...drawn, productId: as, keyText, ...namedAs(drawn, description, as) };
 }
