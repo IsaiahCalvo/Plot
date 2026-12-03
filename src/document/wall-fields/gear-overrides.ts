@@ -14,8 +14,8 @@ import type { GearItem } from "./gear.ts";
  * Schedule all read the same result, and they survive every redraw.
  */
 
-export type GearProp = "model" | "byOthers" | "hidden" | "offset" | "box" | "openPorts" | "stand";
-export const GEAR_PROPS: readonly GearProp[] = ["model", "byOthers", "hidden", "offset", "box", "openPorts", "stand"];
+export type GearProp = "model" | "byOthers" | "ownerFurnished" | "hidden" | "offset" | "box" | "openPorts" | "stand";
+export const GEAR_PROPS: readonly GearProp[] = ["model", "byOthers", "ownerFurnished", "hidden", "offset", "box", "openPorts", "stand"];
 /** Most open ports he can give an owner's switch: a 96-port chassis. */
 export const MAX_OPEN_PORTS = 96;
 
@@ -46,6 +46,8 @@ export type WallOffset = { readonly dxIn: number; readonly dyIn: number };
 export type SlotEdit = {
   readonly model?: ModelPick;
   readonly byOthers?: boolean;
+  /** The owner furnishes it and you install it (`gear set ... --by owner`): not bought, still installed. */
+  readonly ownerFurnished?: true;
   readonly hidden?: boolean;
   readonly offset?: WallOffset;
   readonly box?: AddedBox;
@@ -91,6 +93,7 @@ export function isAddedBox(value: unknown): value is AddedBox {
 export function gearValueOk(prop: string, value: unknown): boolean {
   if (prop === "model") return isModelPick(value);
   if (prop === "byOthers") return typeof value === "boolean";
+  if (prop === "ownerFurnished") return value === true;
   if (prop === "hidden") return value === true;
   if (prop === "offset") return isWallOffset(value);
   if (prop === "box") return isAddedBox(value);

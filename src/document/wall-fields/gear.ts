@@ -124,6 +124,11 @@ export type GearItem = Equipment & {
   readonly typed?: TypedModel;
   /** A wall rack he set on the floor, where the scope says so (gear-overrides.ts). */
   readonly stand?: "floor";
+  /**
+   * The owner furnishes it and you install it (`gear set ... --by owner`): byOthers too, so nothing buys it, but labor
+   * still counts its install (set 10 job 03: "PoE switch (ASD furnished, contractor installs)").
+   */
+  readonly ownerFurnished?: true;
   /** A box he added from the catalog. */
   readonly added?: true;
   /** The switch a DIN-rail supply powers, by tag: each Cisco IE 4000 takes its own (enclosure-power.ts). */
@@ -313,7 +318,7 @@ export function edcRecorderClosets(host: WallFieldHost): Set<string> {
     const said = jobOwnerRecords(host as never) ? nvr?.byOthers === false : nvr?.byOthers !== true;
     if (nvr?.model && !nvr.hidden && said) return true;
     // A recorder he added himself with its model (`gear add MDF NVRRL`, a shelf NVR on the wall).
-    return [...edits.values()].some((edit) => edit.box && !edit.hidden && edit.byOthers !== true && GEAR[edit.box.id]?.kind === "nvr" && (GEAR[edit.box.id]!.partNumber.trim() || edit.model));
+    return [...edits.values()].some((edit) => edit.box && !edit.hidden && edit.byOthers !== true && !edit.ownerFurnished && GEAR[edit.box.id]?.kind === "nvr" && (GEAR[edit.box.id]!.partNumber.trim() || edit.model));
   }).map((c) => c.key));
 }
 

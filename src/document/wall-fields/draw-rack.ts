@@ -21,7 +21,7 @@ const PART_KIND: Partial<Record<GearKind, PartKind>> = {
 function partOf(g: GearItem): PartSpec {
   const label = g.kind === "cableManager" ? g.label : g.tag ? `${g.tag}, ${g.label}` : g.label;
   return {
-    id: g.key, kind: PART_KIND[g.kind] ?? "other", label: g.byOthers ? `${label} (by others)` : label,
+    id: g.key, kind: PART_KIND[g.kind] ?? "other", label: g.ownerFurnished ? `${label} (owner furnished)` : g.byOthers ? `${label} (by others)` : label,
     productId: [g.maker, g.partNumber].filter(Boolean).join(" "), size: { w: g.size.w, h: g.size.h, d: g.size.d },
     mount: { heightIn: 0, ref: "floor" }, slot: "backboard", face: "both", terminals: [],
     ...(g.rackU ? { rackU: g.rackU } : {}), ...(g.amps !== undefined ? { amps: g.amps } : {}), ...(g.art ? { art: g.art } : {}),

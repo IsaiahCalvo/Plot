@@ -1776,7 +1776,7 @@ function runsText(entry: { runs: number; feet: number; measured: number; legs?: 
  * enclosure, boards, supplies and batteries, and every switch or panel the
  * closets hold that no plan Device stands for. Counted across the job.
  */
-const NOT_OURS = /by others|\(existing\)/i;
+const NOT_OURS = /by others|owner furnished|\(existing\)/i;
 /**
  * A key row whose words say the part stays ("Door Contact, existing, reused after test", "Existing REX",
  * "Lock (existing)"), though it was not marked existing: nothing to buy. Morehead City PD (hub job 87 gap 2) listed
@@ -2085,7 +2085,10 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
       }
       const plus = unnamedOwners ? poePlusIproCameras(host as unknown as WallFieldHost, g.closet) : [];
       const check = plus.length ? `. Each ${plus.join(" and ")} needs a PoE+ port (802.3at): field verify, else add an i-PRO WJ-PU201P` : "";
-      const description = unnamedOwners ? `Network Switch, the owner's ${g.ownersNew || box.description === OWNERS_NEW_SWITCH ? "" : "existing "}PoE switch (by others)${check}` : box.byOthers && !NOT_OURS.test(box.description) ? `${box.description} (by others)` : box.description;
+      const plainWords = unnamedOwners ? `Network Switch, the owner's ${g.ownersNew || box.ownerFurnished || box.description === OWNERS_NEW_SWITCH ? "" : "existing "}PoE switch (by others)${check}` : box.byOthers && !NOT_OURS.test(box.description) ? `${box.description} (by others)` : box.description;
+      // The owner furnishes it and you install it (`gear set ... --by owner`): listed, not bought, in words that name no
+      // company (set 10 job 03, E504: "PoE switch (ASD furnished, contractor installs)").
+      const description = box.ownerFurnished ? `${plainWords.replace(/\s*\(by others\)/i, "")} (owner furnished, contractor installs)` : plainWords;
       // An alarm box he added (a B8103 enclosure for the B208s, a panel) reads by what it is in the Item column, not by its
       // gear tag: three enclosures each tagged AP-1 printed "AP-1" with no System (KAL-612 fixes 155; blind test set 9 job
       // 03, round 4 gap 6). The tag stays in Where.

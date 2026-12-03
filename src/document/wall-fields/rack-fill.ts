@@ -326,6 +326,6 @@ export function unnamedOwners(eq: Equipment, existing = true): Equipment {
 function rackEdited(edits: ReadonlyMap<string, SlotEdit> | undefined): boolean {
   if (!edits || edits.size === 0) return false;
   const onWall = new Set(addedBoxes(edits).filter(({ eq }) => eq.units === undefined).map(({ slot }) => slot));
-  const handedOver = (edit: SlotEdit): boolean => edit.byOthers === true && Object.keys(edit).every((prop) => prop === "byOthers");
+  const handedOver = (edit: SlotEdit): boolean => (edit.byOthers === true || edit.ownerFurnished === true) && Object.keys(edit).every((prop) => prop === "byOthers" || prop === "ownerFurnished");
   return [...edits].some(([slot, edit]) => !onWall.has(slot) && !handedOver(edit));
 }
