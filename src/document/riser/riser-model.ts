@@ -47,6 +47,7 @@ import { acrossLink, linkWords, wirelessLinks, type LinkHome } from "./riser-wir
 import { closetsOf as wallClosetsOf, homeRunsOf, type WallFieldHost } from "../wall-fields/closets.ts";
 import { closetAccess } from "../gear-model/closet-access.ts";
 import { relayBoxes } from "../gear-model/relay-boxes.ts";
+import { panelSideBoxes } from "../gear-model/alarm-heads.ts";
 import { panelOffCloset, panelOutsideCloset } from "../panel-at-door.ts";
 import { closetChoicesOf } from "../wall-fields/closet-choices.ts";
 import { linkWordsOf, wirelessLinkOf, type WirelessLink } from "../door-wireless-link.ts";
@@ -485,6 +486,13 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     from.set(panelHome.id, { cables: addCables(entry.cables, [{ cableTypeId: bus.id, count: 1 }]), deviceIds: entry.deviceIds });
     onward.set(one.closet, from);
   }
+  // The B299s a Bosch panel's POPITs land on beside it, and the supplies the power check buys for it, hang in the panel's
+  // closet with it, as the wall layout has them: C01 drew the panel and its B208s only (blind test set 10 job 04 gap 9;
+  // KAL-612 fixes 162 item 7). They sit in the column under the panel; their bus and power stay inside the closet.
+  if (!hidden.has("intrusion")) for (const box of panelSideBoxes(host as unknown as WallFieldHost)) {
+    const closetId = [...headEnd].find(([, heads]) => heads.some((head) => head.id === box.panelId))?.[0];
+    if (closetId) headEnd.set(closetId, [...headEnd.get(closetId)!, { id: box.key, name: box.tag, codes: "", system: "be" }]);
+  }
   // A door's security relay in the closet (A39's ACC-IOX-RELAY) takes its G1 and L4, as the wall layout hangs it: C01
   // showed them leaving the IDF with nothing to land on (blind test 2 round 2, gap 1).
   for (const [closetId, relays] of securityRelays(host)) headEnd.set(closetId, [...(headEnd.get(closetId) ?? []), ...relays]);
@@ -649,8 +657,8 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     // His layouts tied to this closet: their panels join the head-end column, their racks and boxes the stack.
     const hand = handRiserGear(host as Parameters<typeof handRiserGear>[0], closet.id);
     const shown = heads.filter((head) => !drawn.has(head.id));
-    const handGear: { id: string; name: string; role?: GearRole; of?: string }[] = [...hand.panels, ...typedGearHeads(host, closet.id)];
-    const handHeads = handGear.filter((panel) => !shown.some((head) => head.name.toLowerCase() === panel.name.toLowerCase())).map((panel): HeadEnd & { role?: GearRole; of?: string } => ({ id: panel.id, name: panel.name, codes: "", ...(panel.role ? { role: panel.role } : {}), ...(panel.of ? { of: panel.of } : {}) }));
+    const handGear: { id: string; name: string; role?: GearRole; of?: string; system?: "be" }[] = [...hand.panels, ...typedGearHeads(host, closet.id)];
+    const handHeads = handGear.filter((panel) => !shown.some((head) => head.name.toLowerCase() === panel.name.toLowerCase())).map((panel): HeadEnd & { role?: GearRole; of?: string } => ({ id: panel.id, name: panel.name, codes: "", ...(panel.role ? { role: panel.role } : {}), ...(panel.of ? { of: panel.of } : {}), ...(panel.system ? { system: panel.system, alone: true as const } : {}) }));
     const patchedRight = mine.filter((group) => group.side === "right").reduce<CableItem[]>((all, group) => addCables(all, group.deviceIds.flatMap((id) => switchBound(host, id))), []);
     const codeAt = (id: string) => findCableType(host.cableTypes, id)?.code ?? "";
     const fed = addCables(direct.length ? left.filter((item) => patched(codeAt(item.cableTypeId))) : [...left], patchedRight);
@@ -678,7 +686,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     // A closet that holds only alarm boards and points (B208s, B299s, zone expanders) puts nothing on the network: Plot's
     // own "SW (By Others)" and "PP (C6)" go, words he typed or a closet card choice stay (KAL-612 fixes 155; blind test set
     // 9 job 03: C01 drew "SW (by others)" in IDF 1 and IDF 2, where every cable lands on an alarm module).
-    const alarmOnly = plotWords && !left.some((item) => patched(codeAt(item.cableTypeId))) && patchedRight.length === 0 && mine.length > 0 && mine.every((group) => group.system === "intrusion") && !hand.stack.length && !handHeads.length
+    const alarmOnly = plotWords && !left.some((item) => patched(codeAt(item.cableTypeId))) && patchedRight.length === 0 && mine.length > 0 && mine.every((group) => group.system === "intrusion") && !hand.stack.length && handHeads.every((head) => head.system === "be")
       && heads.every((head) => !patched(head.patchCode ?? "") && !head.codes.split(/[,\s]+/).some((code) => patched(code.replace(/^\(\d+\)/, ""))))
       && !newBackboneAt(closet.id) && !closetSettingOf(host as never, closet.id)?.network;
     const kept = alarmOnly ? { ...closet, contents: closet.contents.filter((item) => !PATCH_PANEL_ENTRY.test(item) && !SWITCH_ENTRY.test(item)) }
@@ -929,7 +937,7 @@ function withExistingZones(direct: DirectRun[], mine: readonly { readonly key: s
  * in the security closet (blind test set 8 job 04 rank 9: C01 showed none of them). Plot's own picks he left alone stay
  * off, as before.
  */
-function typedGearHeads(host: RiserHost, closetId: string): { id: string; name: string; role?: GearRole; of?: string }[] {
+function typedGearHeads(host: RiserHost, closetId: string): { id: string; name: string; role?: GearRole; of?: string; system?: "be" }[] {
   const overrides = (host as { readonly overrides?: Readonly<Record<string, unknown>> }).overrides ?? {};
   const touched = Object.keys(overrides).map(gearKeyParts).some((parts) => parts?.closetKey === closetId && (parts.prop === "box" || parts.prop === "model"));
   if (!touched) return [];
@@ -939,10 +947,15 @@ function typedGearHeads(host: RiserHost, closetId: string): { id: string; name: 
   if (!closet) return [];
   const gear = closetGear(wallHost, closet, closets.length, closets);
   const items = [...gear.wall, ...(gear.rack?.items ?? [])];
-  return items.filter((item) => (item.kind === "nvr" || item.kind === "gateway") && item.tag && (item.added || item.hand?.includes("model"))).map((item) => {
+  // An alarm output or relay module he added as gear (a B308 for the building controls) is a box in the column too (blind
+  // test set 10 job 04 gap 9: `gear add ... --model B308` bought it, and C01 left it out; KAL-612 fixes 162 item 7).
+  const outputBox = (item: (typeof items)[number]) => item.kind === "alarmPanel" && /\b(output|relay)\b|\bB308\b|\bRM3008\b|\bHSM2204\b/i.test(`${item.description} ${item.partNumber} ${item.typed?.partNumber ?? ""} ${item.typed?.description ?? ""}`);
+  return items.filter((item) => (item.kind === "nvr" || item.kind === "gateway" || outputBox(item)) && item.tag && (item.added || item.hand?.includes("model"))).map((item) => {
     const words = `${item.description} ${item.partNumber} ${item.typed?.partNumber ?? ""} ${item.typed?.description ?? ""}`;
     const role: GearRole | undefined = /\btelephone\s+backboard\b/i.test(words) ? "phoneBoard" : item.kind === "gateway" && /\bmodem\b/i.test(words) ? "modem" : item.kind === "nvr" && /\b(storage|raid\d*|jbod|expansion)\b/i.test(words) ? "storage" : undefined;
     const of = role === "storage" ? /\b(NVR-[\w-]+)/i.exec(item.typed?.description ?? item.description)?.[1] : undefined;
+    // An alarm output module rides the panel's bus, not the network: no patch cord to the switch.
+    if (outputBox(item)) return { id: `gear:${closetId}:${item.key}`, name: item.tag, system: "be" as const };
     return { id: `gear:${closetId}:${item.key}`, name: item.tag, ...(role ? { role } : {}), ...(of ? { of } : {}) };
   });
 }

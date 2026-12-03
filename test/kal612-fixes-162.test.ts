@@ -185,3 +185,22 @@ describe("item 2: a POPIT on a new powered glass break or motion", { timeout: 30
     expect(legs("G1")[0]!.cells.Pathway ?? "").not.toMatch(/POPIT data loop/);
   });
 });
+
+describe("item 7: the riser draws the B299s, the B520 and an output module", { timeout: 300_000 }, () => {
+  it("puts the panel's B299 and APS-1 in its closet on the riser and the wall, and an output module he adds", async () => {
+    await boschJob("R");
+    await many("R", "DPC", ["7,7", "7.4,7"], "--typical", "I38");
+    for (const x of ["7", "6", "5", "4", "3"]) await ok("device", "add", "R", "--block", "KP", "--sheet", "B01", "--at", `${x},6`);
+    await ok("gear", "add", "R", "MDF", "BP52", "--model", "B308", "--maker", "Bosch", "--description", "Octo-Output Module, Relays to the Building Controls");
+    // A box shows in the closet's column, or as a line of the run its cables land on.
+    const mdf = buildRiserModel(docOf("R") as never).closets.find((one) => one.closet.name === "MDF")!;
+    const names = [...mdf.headEnd.map((head) => head.name), ...(mdf.direct ?? []).flatMap((run) => run.lines)];
+    expect(names).toEqual(expect.arrayContaining(["BP-1-01", "B299", "APS-1"]));
+    // The B308 he added, by its gear tag (AP-1, an alarm panel box).
+    expect(mdf.headEnd.map((head) => head.name)).toContain("AP-1");
+    const wall = (await ok("gear", "list", "R", "MDF")) as { closets: { boxes: { tag?: string; model?: string }[] }[] };
+    expect(wall.closets[0]!.boxes.filter((box) => box.model === "B299").map((box) => box.tag)).toEqual(["B299"]);
+    // The BOM still buys one B299, from the POPITs, not one more for the wall's box.
+    expect((await bomOf("R", "B299"))?.Qty).toBe("1");
+  });
+});
