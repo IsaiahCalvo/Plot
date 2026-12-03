@@ -1248,6 +1248,15 @@ function intrusionLabor(ctx: Ctx): void {
   let keptCount = 0;
   const unmeasured: string[] = [];
   const kept = keptSensors(doc);
+  // A single-point module past the first on its B299's data loop is spliced on from the one before it (KAL-612 fixes 162
+  // item 1): its leg takes the distance row, not a sensor's new home run (2 h). Ptarmigan priced 42 POPITs as 42 home
+  // runs, about 80 h more than the job needs (blind test set 10 job 04, score row 13: 339.7 h where 180 to 220 h fits).
+  const spliced = new Set([...(intrusionPlan(doc as never).popitLinks ?? [])].filter(([, link]) => link.prev).map(([id]) => id));
+  let splices = 0;
+  const wire = (device: Device, tag: string): void => {
+    if (spliced.has(device.id)) splices += 1;
+    else t.add("ac.alarm.wire", 1, tag);
+  };
   for (const device of doc.devices) {
     if ((!isWork(device) && !kept.has(device.id)) || ctx.handled.has(device.id)) continue;
     const role = intrusionRole(doc as never, device);
@@ -1264,7 +1273,7 @@ function intrusionLabor(ctx: Ctx): void {
       t.add("ac.alarm.keep", 1, tag);
       setUp += 1;
       if (data + bus === 0) continue;
-      t.add("ac.alarm.wire", 1, tag);
+      wire(device, tag);
       const feet = runs.filter((run) => !run.existing && !run.byOthers).map((run) => run.feet).filter((value): value is number => value !== null);
       if (feet.length === 0) unmeasured.push(tag);
       else {
@@ -1282,7 +1291,7 @@ function intrusionLabor(ctx: Ctx): void {
         continue;
       }
       if (data + bus === 0) continue;
-      t.add("ac.alarm.wire", 1, tag);
+      wire(device, tag);
       const feet = runs.filter((run) => !run.existing && !run.byOthers).map((run) => run.feet).filter((value): value is number => value !== null);
       if (feet.length === 0) unmeasured.push(tag);
       else {
@@ -1329,6 +1338,7 @@ function intrusionLabor(ctx: Ctx): void {
     t.addKind("ac.alarm.bus", 1, added.device.name, added.bus);
   }
   if (plugged > 0) t.notes.push(`${plugged} alarm module${plugged === 1 ? " shares" : "s share"} a closet with the panel or another module and ${plugged === 1 ? "plugs" : "plug"} in with the cable in ${plugged === 1 ? "its" : "their"} box, so ${plugged === 1 ? "its" : "their"} bus adds no hours.`);
+  if (splices > 0) t.notes.push(`${splices} single-point module${splices === 1 ? " is" : "s are"} spliced onto the data loop from the one before, so ${splices === 1 ? "it takes" : "they take"} only ${splices === 1 ? "its" : "their"} leg's distance hours, not new wiring.`);
   if (setUp > 0) t.add("ac.alarm.setup", setUp);
   if (keptCount > 0) t.notes.push(`${keptCount} kept alarm sensor${keptCount === 1 ? " is" : "s are"} reconnected to the new panel and tested, with ${keptCount === 1 ? "its" : "their"} old wire reused. A new cable to one adds the new wiring hours.`);
   if (unmeasured.length) t.notes.push(`No cable length yet, so alarm wiring distance adds no hours: ${unmeasured.join(", ")}.`);

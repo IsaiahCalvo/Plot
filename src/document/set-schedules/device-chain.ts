@@ -16,6 +16,7 @@ import { panelJob } from "../panel-layout/index.ts";
 import type { PanelHost } from "../panel-layout/doors.ts";
 import { cableCodesOf } from "../systems/host.ts";
 import { coaxLegs, coaxLinks, insidePorts } from "./coax-legs.ts";
+import { intrusionPlan } from "../systems/intrusion-points.ts";
 
 /**
  * Cable that passes from Device to Device instead of one home run each, as a 70 V speaker line does (paging-loop.ts):
@@ -23,12 +24,14 @@ import { coaxLegs, coaxLinks, insidePorts } from "./coax-legs.ts";
  *   (Northern Valley, hub job 106 gaps 1-2: 87 home runs and 87 "Not landed" warnings; Mantua, job 117 gap 3);
  * - an alarm panel's RS-485 bus (D3), from the panel through its expanders and keypads (Midland Park, job 110 gap 5);
  * - a panel's wireless lock gateways, one RS-485 line hub to hub ("GWE-1 -> 2 -> 3 -> 4"), not a home run each
- *   (Somers Point, hub job 148 gap 1: 53 home runs, 9,760 ft, where EDC's calculator buys 5,500 ft).
+ *   (Somers Point, hub job 148 gap 1: 53 home runs, 9,760 ft, where EDC's calculator buys 5,500 ft);
+ * - a Bosch B299's POPIT data loop, single-point module to module, as intrusion-points.ts orders it (blind test set 10
+ *   job 04, answer E401: one multi-drop bus "TO ADDITIONAL DEVICES"; KAL-612 fixes 162 item 1).
  * The first Device on a chain runs home to the head as before; each next one runs from the one before it.
  * A booster's trunk runs in legs, one per INSIDE port, each from the head end itself (coax-legs.ts, hub job 169 gap 2).
  */
 
-export type ChainKind = "coax" | "bus" | "gateway";
+export type ChainKind = "coax" | "bus" | "gateway" | "popit";
 
 export type ChainLink = {
   readonly prev: Device;
@@ -159,8 +162,23 @@ const shared = sharedAnswer((host: SetScheduleHost): Chains => {
       links.set(device.id, { prev: line[i]!, feed: build.panel.tag, feet: routed ?? loopLegFeet(host as never, line[i]!, device), code, kind: "gateway", ...(routed !== null ? { routed: true as const } : {}) });
     });
   }
+  // Each B299's POPITs, one after the other on its data loop: the plan already ordered them and counted the B299s by it.
+  for (const [id, link] of intrusionPlan(host as never).popitLinks ?? []) {
+    if (!link.prev || links.has(id)) continue;
+    const device = host.devices.find((one) => one.id === id);
+    const code = device ? popitLoopCode(host, device) : "";
+    if (!device || !code) continue;
+    members.add(id).add(link.prev.id);
+    links.set(id, { prev: link.prev, feed: `${link.board} POPIT bus`, feet: link.feet, code, kind: "popit" });
+  }
   return { links, members, heads, antennas };
 }, jobKeyLessPlotPages);
+
+/** The cable a POPIT's data loop is: the first coded cable its Typical draws (I38's G1). */
+function popitLoopCode(host: SetScheduleHost, device: Device): string {
+  const typical = device.typical?.kind === "ref" ? findTypical(host.typicals, device.typical.typicalId) : undefined;
+  return typical?.wiring?.cables.find((cable) => cable.code)?.code ?? "";
+}
 
 export function deviceChains(host: SetScheduleHost): Chains {
   return shared(host);
@@ -175,5 +193,6 @@ export function chainNoun(code: string): string {
 /** The Pathway words for a chained leg. */
 export function chainPathway(kind: ChainKind, from: string, routed = false): string {
   if (kind === "gateway" && routed) return `Estimate: along the drawn route, chained from ${from}`;
+  if (kind === "popit") return `Estimate: POPIT data loop from ${from}`;
   return kind === "coax" ? `Estimate: coax trunk from ${from}` : kind === "gateway" ? `Estimate: no route drawn, chained from ${from}` : `Estimate: RS-485 bus from ${from}`;
 }

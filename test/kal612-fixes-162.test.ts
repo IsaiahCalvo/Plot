@@ -88,3 +88,30 @@ describe("item 6: a module Plot adds prints its closet's Page", { timeout: 240_0
     expect((await rows("P", "intrusion")).find((row) => row.cells["Point Name"] === "MS-1-01")!.cells.Page).toBe("B01");
   });
 });
+
+describe("item 1: POPITs ride their B299's data loop", { timeout: 300_000 }, () => {
+  it("chains a row of POPITs on one loop, buys one B299, and prices only the first as a new run", async () => {
+    await boschJob("C");
+    const spots = Array.from({ length: 10 }, (_, i) => `${(3 + i * 0.4).toFixed(1)},7`);
+    await many("C", "DPC", spots, "--typical", "I38");
+    const cable = (await rows("C", "cable")).filter((row) => row.cells.Cable === "G1");
+    expect(cable).toHaveLength(10);
+    // One run goes back to the closet; each other POPIT's loop comes from the one before it.
+    const home = cable.filter((row) => !/^Estimate: POPIT data loop from DPC-1-\d+$/.test(row.cells.Pathway ?? ""));
+    expect(home).toHaveLength(1);
+    expect(home[0]!.cells.From).toBe("DPC-1-10");
+    const feet = cable.reduce((sum, row) => sum + Number.parseInt(row.cells.Length ?? "0", 10), 0);
+    // Square across, each leg is 0.4 in at 60 ft an inch (24 ft); ten home runs measured about 2,000 ft.
+    expect(feet).toBeLessThan(800);
+    expect((await bomOf("C", "B299"))?.Qty).toBe("1");
+    expect(Object.values((await bomOf("C", "82761")) ?? {}).join(" | ")).toMatch(/\b1 run looped through 10 Blocks/);
+    // Points stay in the first B299's range, numbered in tag order.
+    const zones = (await rows("C", "intrusion")).filter((row) => row.cells["Block Tag"] === "SP").map((row) => [row.cells["Point Name"], row.cells.Zone]);
+    expect(zones.map(([, zone]) => Number(zone)).every((zone) => zone >= 9 && zone <= 99)).toBe(true);
+    expect(zones[0]).toEqual(["DPC-1-01", "9"]);
+    // Labor: the first POPIT's run is new wiring; the nine spliced on take only their leg's distance.
+    const labor = (await ok("labor", "show", "C")) as { lines: { rate: string; qty: number }[]; notes: string[] };
+    expect(labor.lines.find((line) => line.rate === "ac.alarm.wire")?.qty).toBe(1);
+    expect(labor.notes.join(" ")).toContain("9 single-point modules are spliced onto the data loop from the one before");
+  });
+});

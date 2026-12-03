@@ -91,7 +91,8 @@ D1640 size: **not published**; Plot draws 2.5 x 3.5 x 2.5 in. D126 size: Plot dr
   N x 10 + 1 to 8 (B9512G manual, p258), so POPIT numbers skip those. All data loops on one B299 combined: 1,800 ft at
   22 AWG, 2,890 ft at 20, 4,600 ft at 18, 7,320 ft at 16, 11,650 ft at 14 (guide 3.4). SDI2 to the B299: 200 ft at
   22 AWG, 500 ft at 18. Plot hangs a B299 in each closet POPIT loops run to, splits a closet's loops over more B299s past
-  the limit, and buys the B299s.
+  the limit, and buys the B299s. The POPITs ride the loop one after the other, nearest first (fixes 162), as the
+  engineer's riser draws single point modules on one multi-drop bus (Ptarmigan E401 A1, "TO ADDITIONAL DEVICES").
   https://cdn.commerce.boschsecurity.com/public/documents/B299_InGuide_Installation_Manual_enUS_18582742155.pdf
 - Cellular: Bosch B444 plug-in LTE communicator (Verizon), straight into the B9512G. 40 mA standby, 150 mA in alarm.
   Magnetic antenna on an 8.2 ft lead. I26 now carries it, and the panel's Ethernet port gets a CAT6 run (A1).

@@ -2759,6 +2759,14 @@ test/typical-gen-av.test.ts gained rows for V37 and V38 in its box-label table; 
 | A by-others relay is by others | Ptarmigan ES (set 10 job 04) E401 A1: the boiler, generator, fuel oil, phase loss and freeze relays are existing, reconnected through single point modules. Round 1 printed them "owner furnished, EDC installs" | A Typical whose key row is by others (I36, I37) prints "(by others)" on the Bill of Materials; an owner-furnished Device prints "(owner furnished, contractor installs)" |
 | App words name no contractor | Plot is sold to any contractor (owner's rule). SJPS bid set (set 7 jobs 03 and 04): "procured by owner ... require labor of install and configuration only", no company named | The owner status reads "Owner furnished, contractor installs" on the desk, the Legend, the CLI and the BOM |
 
+| POPITs ride one data loop | Ptarmigan E401 A1: five "1PT" modules on one line "TO ADDITIONAL DEVICES"; cable 1 "multi-drop RS-485 communications cable"; E202 note 9 "connect single point zone module to the BSLC bus". Begich (set 9 job 03) E401 p12 the same. B299 guide 3.4 counts "all data expansion loops combined" (1,800 ft at 22 AWG) and 2.1 gives each B299 its points (address 0: 9 to 99) | Each closet's POPITs chain nearest first from the B299; one nearer the closet than the chain's end starts its own loop. B299s are counted by the loops' combined length and free point numbers; points number in tag order. The Cable Schedule runs each POPIT's leg from the one before ("Estimate: POPIT data loop from DPC-1-02") |
+
+### Owner's calls (fixes 162)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Labor for a POPIT spliced onto the loop | EDC's access calculator prices a monitor-only point's new wiring at 2 h (DPI ONLY: NEW WIRING) and its distance at 0.5 to 2 h; it has no row for a module on a bus. Ptarmigan round 1 priced 42 POPITs as home runs (339.7 h); the scorer judged 180 to 220 h by sense | The first POPIT on each loop takes the 2 h new wiring row and its distance; each one spliced on takes only its leg's distance row. Its mount, reconnect and set-up rows stay. Ptarmigan comes to about 225 h |
+
 ### Old tests updated with the owner's OK (2026-12-02)
 
 | Test | Old value | New value | Evidence |
