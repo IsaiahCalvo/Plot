@@ -160,3 +160,33 @@ describe("item 3: NAPCO batteries name a part, sized from NAPCO's standby chart"
     expect(await bomOf("B", "BT126")).toMatchObject({ Qty: "4" });
   });
 });
+
+describe("item 4: a NAPCO panel with a cellular communicator", { timeout: 300_000 }, () => {
+  it("copies I57 with no circuit or wiring findings", async () => {
+    await ok("job", "new", "L", "--name", "L");
+    const made = await ok("typical", "new", "L", "--from-library", "I57");
+    const job = (await ok("check", "L", made.code ?? made.typical ?? "I57")) as { results?: { circuit: unknown[]; wiring: unknown[] }[] };
+    for (const one of job.results ?? []) {
+      expect(one.circuit).toEqual([]);
+      expect(one.wiring).toEqual([]);
+    }
+  });
+
+  it("buys the StarLink on I57, keeps I57 on job alarm napco, lists it in block find, and moves it on bosch", async () => {
+    await napcoJob("S");
+    await ok("device", "set", "S", "BP-1-01", "--typical", "I57");
+    const sl = await bomOf("S", "SLE-LTEV-CB");
+    expect(sl).toMatchObject({ Manufacturer: "NAPCO", Qty: "1" });
+    expect(await bomOf("S", "GEMC-BURG256KT")).toMatchObject({ Qty: "1" });
+    expect((await ok("job", "alarm", "S")).alarm).toBe("napco");
+    for (const word of ["napco", "starlink"]) {
+      const found = (await ok("block", "find", "S", word)) as { library?: { code: string }[]; found?: { defaultTypical?: string }[] };
+      expect([...(found.library ?? []).map((one) => one.code), ...(found.found ?? []).map((one) => one.defaultTypical)], word).toContain("I57");
+    }
+    await many("S", "DPC", ["3,7"]);
+    expect((await zoneOf("S", "DPC-1-01"))["Panel/Expander and Input"]).toBe("BP-1-01 BSLC 1 (auto)");
+    await ok("job", "alarm", "S", "bosch");
+    expect(await bomOf("S", "SLE-LTEV-CB")).toBeUndefined();
+    expect(await bomOf("S", "B9512G")).toMatchObject({ Qty: "1" });
+  });
+});

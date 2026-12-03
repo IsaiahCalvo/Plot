@@ -34,6 +34,17 @@ E401 p12; set 10 job 03 E505; set 10 job 04 E401).
 | Burg bus wire | 750 ft of 22 AWG, 1,000 ft of 18 AWG | vol. 3 |
 | Added supply | GEMC-12V2APS-R, 16.5 V 50 VA transformer supplied, two 12 V 7 Ah batteries, 1.75 A (owner's call, see rule-evidence-audit.md) | A593B |
 
+## Cellular communicator (Type I57)
+
+| Fact | Value | Source |
+|---|---|---|
+| StarLink | works with GEMC panels; captures the panel's dialer; 4 wires: 12 V and ground from the panel, panel tip and ring; 11-15 VDC, 71 mA, 200 mA peak; 5-3/8 x 7-7/8 x 1-7/8 in | StarLink intrusion LTE data sheet A737 |
+| Model | SLE-LTEV-CB, Verizon LTE, mercantile (commercial burglary), metal enclosure; SLE-LTEA for AT&T | A737 |
+
+Ravenwood (set 10 job 03) E505 draws a cellular communicator, note 9; Ptarmigan and Begich keep the dialer on the phone
+line, so I43 stays the default panel and I57 is picked when the set shows one.
+https://napcosecurity.com/media/pdfs/A737-StarLink-Instrusion-LTE-LR.pdf
+
 ## BSLC loop and single-point modules (Types I46 to I51)
 
 | Fact | Value | Source |

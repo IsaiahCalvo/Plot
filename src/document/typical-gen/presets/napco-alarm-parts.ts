@@ -64,6 +64,9 @@ export const GEMC_PANEL: PartSpec = {
     { name: "BAT+", text: "BATTERY +", lead: "Red", role: "power+", blockStart: true },
     { name: "BAT-", text: "BATTERY −", lead: "Black", role: "power-" },
     { name: "LINE1", text: "TELCO LINE 1", jack: "rj11", role: "data", blockStart: true },
+    // The same line's tip and ring, wired to a StarLink communicator's panel terminals (I57; StarLink data sheet A737).
+    { name: "TIP", text: "TELCO TIP", strip: "Telephone Line", role: "data", blockStart: true },
+    { name: "RING", text: "TELCO RING", role: "data" },
     { name: "AUX+", text: "AUX +12 V", role: "source+", blockStart: true },
     { name: "AUX-", text: "AUX −", role: "source-" },
     { name: "SLC+", text: "SLC OUT +", strip: "BSLC Module", role: "data", blockStart: true },

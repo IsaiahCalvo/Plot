@@ -4,6 +4,7 @@ import { BOSCH_ALARM_TYPICALS } from "./typical-gen/presets/bosch-alarm.ts";
 import { F141_BOSCH_TYPICALS, F141_DSC_TYPICALS } from "./typical-gen/presets/alarm-f141.ts";
 import { F155_BOSCH_TYPICALS, F155_DSC_TYPICALS } from "./typical-gen/presets/alarm-f155.ts";
 import { ALARM_I53, ALARM_I54 } from "./typical-gen/presets/alarm-relay-outputs.ts";
+import { ALARM_I57 } from "./typical-gen/presets/napco-cellular.ts";
 import { NAPCO_HEAD_TYPICALS } from "./typical-gen/presets/napco-alarm.ts";
 import { NAPCO_POINT_TYPICALS } from "./typical-gen/presets/napco-alarm-points.ts";
 import { F162_BOSCH_TYPICALS } from "./typical-gen/presets/alarm-f162.ts";
@@ -78,6 +79,8 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   // A new powered detector on its own single-point module (KAL-612 fixes 162; presets/alarm-f162.ts). I43 to I54 are fix 161's.
   I55: "Glass Break Detector on a Single-Point Module (Bosch DS1101i, D9127U)",
   I56: "Wired Motion Sensor on a Single-Point Module (Bosch ISC-PDL1-W18G, D9127U)",
+  // The NAPCO panel with a cellular communicator, when the set shows one (KAL-612 fixes 167; presets/napco-cellular.ts).
+  I57: "Control Panel Head End with Cellular (NAPCO GEMC-BURG256KT, StarLink SLE-LTEV-CB, Network Module, Batteries)",
 };
 
 /**
@@ -100,7 +103,7 @@ const PER_LEAF: Readonly<Record<string, readonly string[]>> = { I6: ["4460A"], I
 const DSC_MAKERS = ["DSC", "Bosch", "GRI", "Potter", "Securitron", "Eastern DataComm"];
 const BOSCH_MAKERS = ["Bosch", "GRI", "Potter", "Securitron", "Eastern DataComm"];
 const NAPCO_MAKERS = ["NAPCO", "Bosch", "GRI", "Potter", "Securitron", "Altronix", "Eastern DataComm"];
-const NAPCO_SET: readonly TypicalSpec[] = [...NAPCO_HEAD_TYPICALS, ...NAPCO_POINT_TYPICALS, ALARM_I54];
+const NAPCO_SET: readonly TypicalSpec[] = [...NAPCO_HEAD_TYPICALS, ...NAPCO_POINT_TYPICALS, ALARM_I54, ALARM_I57];
 const DSC_SET: readonly TypicalSpec[] = [...DSC_ALARM_TYPICALS, ...F141_DSC_TYPICALS, ...F155_DSC_TYPICALS];
 const BOSCH_SET: readonly TypicalSpec[] = [...BOSCH_ALARM_TYPICALS, ...F141_BOSCH_TYPICALS, ...F155_BOSCH_TYPICALS, ALARM_I53, ...F162_BOSCH_TYPICALS];
 

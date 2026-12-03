@@ -111,7 +111,7 @@ export function isBoschAlarm(host: Pick<SystemHost, "stencil" | "typicals">, dev
  * points ride single-point modules on its BSLC loops (126 a GEMC-BSLC, two a panel, 255 zones in all), its keypads and
  * GEMC-EZM8 expanders (31) its burg bus. Blind test set 10 jobs 03 and 04, set 9 job 03.
  */
-const NAPCO_CODES = new Set(["I43", "I44", "I45", "I46", "I47", "I48", "I49", "I50", "I51", "I52", "I54"]);
+const NAPCO_CODES = new Set(["I43", "I44", "I45", "I46", "I47", "I48", "I49", "I50", "I51", "I52", "I54", "I57"]);
 /** The NAPCO points that carry their own single-point module (GEMC-BSLC-1PT) on the BSLC loop. */
 const NAPCO_SLC_CODES = new Set(["I46", "I47", "I48", "I49", "I50", "I51"]);
 const NAPCO_WORDS = /\bGEMC-|\bNAPCO\b|\bGemini\b/i;
