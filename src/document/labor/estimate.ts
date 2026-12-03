@@ -165,6 +165,7 @@ function kindTask(rate: LaborRate, kinds: ReadonlyMap<string, number>, qty: numb
 
 /** A wired panic button and a tamper switch on the alarm sensor row. */
 const PANIC_KIND = "panic button";
+const SLC_MODULE_KIND = "single-point module";
 const TAMPER_KIND = "tamper switch";
 
 /** An alarm panel's keypad on the reader type row, and an alarm panel's or module's own CAT 6 on the controller run row. */
@@ -1281,7 +1282,14 @@ function intrusionLabor(ctx: Ctx): void {
   // A single-point module past the first on its B299's data loop is spliced on from the one before it (KAL-612 fixes 162
   // item 1): its leg takes the distance row, not a sensor's new home run (2 h). Ptarmigan priced 42 POPITs as 42 home
   // runs, about 80 h more than the job needs (blind test set 10 job 04, score row 13: 339.7 h where 180 to 220 h fits).
-  const spliced = new Set([...(intrusionPlan(doc as never).popitLinks ?? [])].filter(([, link]) => link.prev).map(([id]) => id));
+  const loops = intrusionPlan(doc as never).popitLinks ?? new Map();
+  const spliced = new Set([...loops].filter(([, link]) => link.prev).map(([id]) => id));
+  // A NAPCO point's GEMC-BSLC-1PT mounts in the nearest ceiling as its own part, a sensor's mount (0.25 h), whether the
+  // detector is new or kept (KAL-612 fixes 167 item 1; Ptarmigan E201 note 1: "install new single point zone module in
+  // nearest accessible ceiling and reconnect door contact"). Ravenwood priced its 79 modules at no hours.
+  const module = (device: Device, tag: string): void => {
+    if (loops.get(device.id)?.bus === "BSLC") t.addKind("ac.alarm.point", 1, tag, SLC_MODULE_KIND);
+  };
   let splices = 0;
   const wire = (device: Device, tag: string): void => {
     if (spliced.has(device.id)) splices += 1;
@@ -1301,6 +1309,7 @@ function intrusionLabor(ctx: Ctx): void {
       // A new cable to it (from a ceiling intercept, say) is new wiring all the same.
       keptCount += 1;
       t.add("ac.alarm.keep", 1, tag);
+      module(device, tag);
       setUp += 1;
       if (data + bus === 0) continue;
       wire(device, tag);
@@ -1315,6 +1324,7 @@ function intrusionLabor(ctx: Ctx): void {
     if (ALARM_SENSORS.has(role)) {
       if (role === "pb") t.addKind("ac.alarm.point", 1, tag, PANIC_KIND);
       else t.add("ac.alarm.point", 1, tag);
+      module(device, tag);
       if (!isOwnerFurnished(device)) setUp += 1;
       if (isWirelessRole(role)) {
         t.add("ac.alarm.wireless", 1, tag);

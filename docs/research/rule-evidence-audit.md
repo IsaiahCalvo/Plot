@@ -2891,3 +2891,16 @@ test/typical-gen-av.test.ts gained rows for V37 and V38 in its box-label table; 
 | Test | Old value | New value | Evidence |
 | --- | --- | --- | --- |
 | test/device.test.ts:94 | default Stencil list ends paging at `"PA"` | adds `"PH"` after `"PA"` | Fix 164 ships the paging desk mic Block: set 10 job 03's real design buys a Bogen NQ-ZPMS-G2 desk paging station, and the agent doc names `device add --block PH` |
+
+## KAL-612 fixes 167 (blind test set 10 round 2, item 167: NAPCO and intrusion)
+
+| Rule | Evidence | Plot's rule |
+| --- | --- | --- |
+| NAPCO single-point modules share the BSLC loop | Ptarmigan ES (set 10 job 04) E401 A1: six "1PT" on one line "TO ADDITIONAL DEVICES" from the panel's SLC OUT, cable 1 "multi-drop RS-485 communications cable"; E201 and E202 notes 1 and 9 "connect single point zone module to the BSLC bus"; E401 notes 4 and 5. Begich (set 9 job 03) E401 p12 the same. NAPCO tech FAQ 460: burglary SLC lengths are "per loop home run" (22 AWG: 126 devices at 250 ft, 84 at 500 ft, 42 at 750 ft; 18 AWG 625, 1,250, 2,000 ft; 16 and 14 AWG 1,000, 2,000, 3,000 ft). Round 2 measured 72 home runs, 17,265 ft | A NAPCO panel's GEMC-BSLC-1PT points chain nearest first from the panel, one run per closet and cable (a detector's 22/4 apart from a contact's 22/2); a module nearer the closet than the run's end starts a new run. Zones still number in tag order. The Cable Schedule runs each leg from the one before ("Estimate: BSLC loop from DPC-1-02"), the riser counts runs, labor prices legs by distance (fix 162's rule). `job check` notes a run past FAQ 460's length. Ptarmigan: G1 9,280 to 2,085 ft, D4 7,985 to 1,560 ft, labor 236 to 129 h with the tester's 1 h trim |
+| A NAPCO single-point module is a mount | Ptarmigan E201 and E202 note 1: "install new single point zone module in nearest accessible ceiling and reconnect door contact to module". Ravenwood round 2 gap 10: the 79 modules add no hours | Each NAPCO BSLC point adds one "single-point module" mount on the sensor mount row (0.25 h), kept or new |
+
+### Owner's calls (fixes 167)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| BSLC loop wire size | The engineers call the bus an "RS-485 communications cable" with no size (Ptarmigan E401 cable 1); Plot's NAPCO contacts use G1, 22 AWG. NAPCO FAQ 460 allows a 22 AWG run only 500 ft with 43 to 84 modules on the loop, which a school's runs pass (Ptarmigan: 1,195 ft) | Keep 22 AWG (G1, D4) and note the long run in `job check` (not a fault), naming the 18 AWG length. The owner may pick 18 AWG as the NAPCO loop default |

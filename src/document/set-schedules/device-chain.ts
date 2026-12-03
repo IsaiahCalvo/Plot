@@ -26,12 +26,13 @@ import { intrusionPlan } from "../systems/intrusion-points.ts";
  * - a panel's wireless lock gateways, one RS-485 line hub to hub ("GWE-1 -> 2 -> 3 -> 4"), not a home run each
  *   (Somers Point, hub job 148 gap 1: 53 home runs, 9,760 ft, where EDC's calculator buys 5,500 ft);
  * - a Bosch B299's POPIT data loop, single-point module to module, as intrusion-points.ts orders it (blind test set 10
- *   job 04, answer E401: one multi-drop bus "TO ADDITIONAL DEVICES"; KAL-612 fixes 162 item 1).
+ *   job 04, answer E401: one multi-drop bus "TO ADDITIONAL DEVICES"; KAL-612 fixes 162 item 1), and a NAPCO panel's
+ *   BSLC loop the same way, GEMC-BSLC-1PT to module (KAL-612 fixes 167 item 1).
  * The first Device on a chain runs home to the head as before; each next one runs from the one before it.
  * A booster's trunk runs in legs, one per INSIDE port, each from the head end itself (coax-legs.ts, hub job 169 gap 2).
  */
 
-export type ChainKind = "coax" | "bus" | "gateway" | "popit";
+export type ChainKind = "coax" | "bus" | "gateway" | "popit" | "bslc";
 
 export type ChainLink = {
   readonly prev: Device;
@@ -169,7 +170,9 @@ const shared = sharedAnswer((host: SetScheduleHost): Chains => {
     const code = device ? popitLoopCode(host, device) : "";
     if (!device || !code) continue;
     members.add(id).add(link.prev.id);
-    links.set(id, { prev: link.prev, feed: `${link.board} POPIT bus`, feet: link.feet, code, kind: "popit" });
+    // A NAPCO GEMC-BSLC-1PT rides its panel's BSLC loop the same way (KAL-612 fixes 167 item 1).
+    const bslc = link.bus === "BSLC";
+    links.set(id, { prev: link.prev, feed: `${link.board} ${bslc ? "BSLC" : "POPIT bus"}`, feet: link.feet, code, kind: bslc ? "bslc" : "popit" });
   }
   return { links, members, heads, antennas };
 }, jobKeyLessPlotPages);
@@ -194,5 +197,6 @@ export function chainNoun(code: string): string {
 export function chainPathway(kind: ChainKind, from: string, routed = false): string {
   if (kind === "gateway" && routed) return `Estimate: along the drawn route, chained from ${from}`;
   if (kind === "popit") return `Estimate: POPIT data loop from ${from}`;
+  if (kind === "bslc") return `Estimate: BSLC loop from ${from}`;
   return kind === "coax" ? `Estimate: coax trunk from ${from}` : kind === "gateway" ? `Estimate: no route drawn, chained from ${from}` : `Estimate: RS-485 bus from ${from}`;
 }

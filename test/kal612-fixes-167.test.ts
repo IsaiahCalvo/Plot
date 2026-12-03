@@ -1,0 +1,120 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { runCommand } from "../src/agent/commands.ts";
+import { setNightlyForRun } from "../src/document/nightly.ts";
+import { readPlot } from "../src/document/plot-store.ts";
+import { buildRiserModel } from "../src/document/riser/riser-model.ts";
+import type { PlotDocument } from "../src/document/model.ts";
+import { napcoSlcRunFt } from "../src/document/systems/intrusion-points.ts";
+
+/**
+ * KAL-612 fixes 167 (blind test set 10 jobs 03 Ravenwood and 04 Ptarmigan; NAPCO Gemini C-Series).
+ * - Item 1: a NAPCO panel's single-point modules ride its BSLC loop one after the other, not a home run each (Ptarmigan
+ *   E401 A1: "TO ADDITIONAL DEVICES"; NAPCO tech FAQ 460 for the run lengths).
+ * - Item 2: a kept point on a NAPCO job buys its single-point module (Ravenwood E505 note 7).
+ * - Item 3: NAPCO batteries name a part and are sized from NAPCO's standby chart.
+ * - Item 4: a NAPCO cellular communicator (Ravenwood E505 note 9).
+ * - Items 5 to 8: words (pairs, bus plan note, --leaves on a contact, relay module tag, block find names).
+ */
+
+let root = "";
+
+async function ok(...argv: string[]): Promise<any> {
+  const reply = await runCommand(root, argv);
+  if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
+  return reply.result;
+}
+
+type Cells = Record<string, string>;
+async function rows(job: string, table: string): Promise<{ heading: string; cells: Cells }[]> {
+  const shown = (await ok("schedule", "show", job, table)) as { groups?: { heading: string; rows: { cells: Cells }[] }[] };
+  return (shown.groups ?? []).flatMap((group) => group.rows.map((row) => ({ heading: group.heading, cells: row.cells })));
+}
+const bomOf = async (job: string, part: string): Promise<Cells | undefined> => (await rows(job, "bom")).find((row) => row.cells["Part Number"] === part)?.cells;
+const zoneOf = async (job: string, name: string): Promise<Cells> => (await rows(job, "intrusion")).find((row) => row.cells["Point Name"] === name)!.cells;
+const docOf = (job: string): PlotDocument => readPlot(path.join(root, job, `${job}.plt`)).document as PlotDocument;
+
+beforeAll(() => void setNightlyForRun(true));
+afterAll(() => void setNightlyForRun(null));
+beforeEach(() => {
+  root = mkdtempSync(path.join(tmpdir(), "plot-f167-"));
+});
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+/** A NAPCO panel in the MDF on a scaled plan (1 in on the Sheet is 60 ft). */
+async function napcoJob(job: string): Promise<void> {
+  await ok("job", "new", job, "--name", job);
+  await ok("closet", "add", job, "--floor", "1", "--name", "MDF");
+  await ok("closet", "spot", job, "MDF", "--sheet", "B01", "--at", "8,8");
+  await ok("device", "add", job, "--block", "BP", "--sheet", "B01", "--at", "8.5,8", "--location", "MDF");
+  await ok("job", "alarm", job, "napco");
+  await ok("sheet", "plan", job, "B01", "--file", path.resolve("scripts/demo/demo-floor-plan.pdf"), "--printed", `1" = 20'-0"`, "--scale", `1" = 60'-0"`);
+}
+/** Devices of a Block at the spots given, in one command. */
+async function many(job: string, block: string, spots: string[], ...more: string[]): Promise<void> {
+  await ok("device", "add", job, "--block", block, "--sheet", "B01", ...spots.flatMap((at) => ["--at", at]), "--location", "Rm 1", ...more);
+}
+
+describe("item 1: NAPCO single-point modules ride the BSLC loop", { timeout: 300_000 }, () => {
+  it("chains a row of contacts on one run, counts one run on the riser, and prices the spliced ones by their leg", async () => {
+    await napcoJob("C");
+    const spots = Array.from({ length: 10 }, (_, i) => `${(3 + i * 0.4).toFixed(1)},7`);
+    await many("C", "DPC", spots);
+    const cable = (await rows("C", "cable")).filter((row) => row.cells.Cable === "G1");
+    expect(cable).toHaveLength(10);
+    // One run goes back to the panel; each other module's loop comes from the one before it.
+    const home = cable.filter((row) => !/^Estimate: BSLC loop from DPC-1-\d+$/.test(row.cells.Pathway ?? ""));
+    expect(home).toHaveLength(1);
+    expect(home[0]!.cells.To).toBe("BP-1-01 BSLC");
+    const feet = cable.reduce((sum, row) => sum + Number.parseInt(row.cells.Length ?? "0", 10), 0);
+    // Square across, each leg is 0.4 in at 60 ft an inch (24 ft); ten home runs measured about 2,000 ft.
+    expect(feet).toBeLessThan(800);
+    // Zones still number in tag order on BSLC 1, and each point still buys its module.
+    expect(await zoneOf("C", "DPC-1-01")).toMatchObject({ Zone: "1", "Panel/Expander and Input": "BP-1-01 BSLC 1 (auto)" });
+    expect((await bomOf("C", "GEMC-BSLC-1PT"))?.Qty).toBe("10");
+    // The riser brings the one run into the closet, not ten.
+    const mdf = buildRiserModel(docOf("C") as never).closets.find((one) => one.closet.name === "MDF")!;
+    const codes = (mdf.direct ?? []).map((run) => run.code).join(" ");
+    expect(codes).toMatch(/G1/);
+    expect(codes).not.toMatch(/\(\d{2}\) G1/);
+    // Labor: the first module's run is new wiring, the nine spliced on take their leg; each module is a mount.
+    const labor = (await ok("labor", "show", "C")) as { lines: { rate: string; qty: number; task?: string }[]; notes: string[] };
+    expect(labor.lines.find((line) => line.rate === "ac.alarm.wire")?.qty).toBe(1);
+    expect(labor.lines.find((line) => line.rate === "ac.alarm.point")?.qty).toBe(20);
+    expect(labor.notes.join(" ")).toContain("9 single-point modules are spliced onto the data loop from the one before");
+  });
+
+  it("keeps a detector's 22/4 on its own run, and a kept contact's module is a mount too", async () => {
+    await napcoJob("D");
+    await many("D", "DPC", ["3,7", "3.4,7", "3.8,7"]);
+    await many("D", "MS", ["3,6", "3.4,6"]);
+    await ok("device", "status", "D", "DPC-1-01", "existing");
+    const cable = await rows("D", "cable");
+    const d4 = cable.filter((row) => row.cells.Cable === "D4");
+    expect(d4).toHaveLength(2);
+    expect(d4.filter((row) => row.cells.To === "BP-1-01 BSLC")).toHaveLength(1);
+    // A detector's run never comes off a contact's 22/2.
+    expect(d4.every((row) => !/DPC-/.test(row.cells.To ?? ""))).toBe(true);
+    const labor = (await ok("labor", "show", "D")) as { lines: { rate: string; qty: number }[] };
+    // 4 new sensors mount, plus 5 modules (the kept contact's included).
+    expect(labor.lines.find((line) => line.rate === "ac.alarm.point")?.qty).toBe(9);
+  });
+
+  it("notes a BSLC run longer than NAPCO's chart, and reads the chart by wire size and modules", async () => {
+    expect(napcoSlcRunFt(22, 10)).toBe(750);
+    expect(napcoSlcRunFt(22, 72)).toBe(500);
+    expect(napcoSlcRunFt(22, 100)).toBe(250);
+    expect(napcoSlcRunFt(18, 72)).toBe(1250);
+    expect(napcoSlcRunFt(16, 30)).toBe(3000);
+    await napcoJob("L");
+    // Contacts far across the plan: one run of about 17 legs of 0.8 in (48 ft) plus its home run, past 750 ft.
+    const spots = Array.from({ length: 18 }, (_, i) => `${(0.5 + (i % 9) * 0.8).toFixed(1)},${i < 9 ? 1 : 1.8}`);
+    await many("L", "DPC", spots);
+    const check = (await ok("job", "check", "L")) as { checks: { issue: { noted?: string[]; failing?: string[] } } };
+    const noted = (check.checks.issue.noted ?? []).join(" ");
+    expect(noted).toMatch(/BP-1-01 BSLC 1 has 18 single-point modules, and (one run is|\d runs are) longer than NAPCO allows: [\d,]+ ft where 22 AWG takes 750 ft a run\. On 18 AWG it takes 2,000 ft\./);
+    expect((check.checks.issue.failing ?? []).join(" ")).not.toMatch(/BSLC/);
+  });
+});

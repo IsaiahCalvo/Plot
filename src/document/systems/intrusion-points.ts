@@ -360,14 +360,35 @@ export type PopexModule = {
  * Where a single-point module's data loop runs from (KAL-612 fixes 162 item 1): the POPIT before it on its B299's loop,
  * or null for the first on a loop, which runs back to the B299 in the closet. Its feet are that leg, or its home run.
  */
-export type PopitLink = { readonly prev: Device | null; readonly feet: number | null; readonly board: string };
+export type PopitLink = {
+  readonly prev: Device | null;
+  readonly feet: number | null;
+  readonly board: string;
+  /** "BSLC" for a NAPCO GEMC-BSLC-1PT on its panel's BSLC loop; absent for a Bosch POPIT on its B299's POPIT bus. */
+  readonly bus?: "BSLC";
+};
+
+/**
+ * One NAPCO GEMC-BSLC loop (KAL-612 fixes 167 item 1): its single-point modules and each run that leaves the panel's
+ * closet, with its legs added up, and the most NAPCO allows on one run for that many modules on that wire size.
+ */
+export type SlcLoop = {
+  readonly panel: string;
+  readonly loop: number;
+  readonly modules: number;
+  readonly awg: number;
+  readonly limitFt: number;
+  readonly runs: readonly { readonly feet: number; readonly points: readonly Device[] }[];
+};
 
 export type IntrusionPlan = {
   readonly points: IntrusionPoint[];
   readonly added: readonly AddedExpander[];
   readonly popexes?: readonly PopexModule[];
-  /** Each POPIT's place on its B299's data loop, by Device id. */
+  /** Each POPIT's (or NAPCO single-point module's) place on its loop, by Device id. */
   readonly popitLinks?: ReadonlyMap<string, PopitLink>;
+  /** Each NAPCO panel's BSLC loops. */
+  readonly slcLoops?: readonly SlcLoop[];
 };
 
 type WiredFamily = "dsc" | "bosch" | "napco";
@@ -549,6 +570,7 @@ export function intrusionPlan(host: Pick<SystemHost, "stencil" | "typicals" | "d
   const slcPoints = new Map<string, Device[]>();
   const popits = new Map<string, Device[]>();
   const popitLinks = new Map<string, PopitLink>();
+  const slcLoops: SlcLoop[] = [];
   // VLink hubs a wireless sensor pairs with: a WH52, a BP32 panel, a BK22 on PoE (BP32 and BK22 datasheets: 160 sensors each).
   const hubs = all
     .filter((x) => x.role === "wh" || (x.role === "bp" && (isWirelessPanel(host, x.device) || isBp42(host, x.device))) || (x.role === "kp" && isPoeKeypad(host, x.device)))
@@ -699,14 +721,18 @@ export function intrusionPlan(host: Pick<SystemHost, "stencil" | "typicals" | "d
       for (let k = 1; k < 4; k += 1) take();
       if (first !== null) out[fire.at] = { ...out[fire.at]!, firePoints: first };
     }
+    const onLoop = new Map<number, Device[]>();
     (slcPoints.get(panel) ?? []).forEach((device, i) => {
       const zone = i < NAPCO_SLC_POINTS * NAPCO_SLC_MODULES ? take() : null;
       if (zone === null) {
         out.push({ device, role: intrusionRole(host, device)!, zone: 0, board: "", input: "", auto: true, panel, from: null });
         return;
       }
-      out.push({ device, role: intrusionRole(host, device)!, zone, board: head.name, input: `BSLC ${i < NAPCO_SLC_POINTS ? 1 : 2}`, auto: !typedBoard(device, panels), panel, from: { device: head, terminal: "BSLC", panel: true } });
+      const loop = i < NAPCO_SLC_POINTS ? 1 : 2;
+      onLoop.set(loop, [...(onLoop.get(loop) ?? []), device]);
+      out.push({ device, role: intrusionRole(host, device)!, zone, board: head.name, input: `BSLC ${loop}`, auto: !typedBoard(device, panels), panel, from: { device: head, terminal: "BSLC", panel: true } });
     });
+    for (const [loop, members] of onLoop) slcLoops.push(chainSlcLoop(host, head, loop, members, closetOf, popitLinks));
   }
   for (const [panel, list] of popits) {
     const head = byName.get(panel)!;
@@ -799,7 +825,52 @@ export function intrusionPlan(host: Pick<SystemHost, "stencil" | "typicals" | "d
     }
     for (const b of placed) popexes.push({ panel, device: b.device, closet: b.closet, feet: b.feet, limitFt: limit, points: b.members, measured: !b.unmeasured });
   }
-  return { points: out, added, popexes, popitLinks };
+  return { points: out, added, popexes, popitLinks, slcLoops };
+}
+
+/**
+ * NAPCO's most on one BSLC run, by wire size and modules on the loop (NAPCO tech FAQ 460, "Burglary SLC": 22 AWG 126
+ * devices at 250 ft, 84 at 500 ft, 42 at 750 ft; 18 AWG 625, 1,250 and 2,000 ft; 16 or 14 AWG 1,000, 2,000 and 3,000 ft).
+ */
+export const NAPCO_SLC_RUN_FT: Readonly<Record<number, readonly [number, number, number]>> = { 22: [750, 500, 250], 18: [2000, 1250, 625], 16: [3000, 2000, 1000], 14: [3000, 2000, 1000] };
+
+/** The most feet one BSLC run takes with this many modules on its loop, on this wire size (22 AWG when it names none). */
+export function napcoSlcRunFt(awg: number, modules: number): number {
+  const row = NAPCO_SLC_RUN_FT[awg] ?? NAPCO_SLC_RUN_FT[awg > 22 ? 22 : 18]!;
+  return modules <= 42 ? row[0] : modules <= 84 ? row[1] : row[2];
+}
+
+/**
+ * One NAPCO BSLC loop's single-point modules, chained (KAL-612 fixes 167 item 1). The engineer's riser draws every
+ * GEMC-BSLC-1PT on one multi-drop BSLC pair, module to module, "TO ADDITIONAL DEVICES" (blind test set 10 job 04, answer
+ * E401 A1, notes 4 and 5; set 9 job 03, E401 p12), not a home run each: Ptarmigan ran 72 home runs, 17,265 ft. The
+ * modules ride the loop nearest first, as Bosch's POPITs do; a module nearer the closet than to the last one starts
+ * another run from the panel's SLC OUT, which NAPCO allows ("per loop home run", FAQ 460). A detector's 22/4 (I46, I48)
+ * carries its 12 V with the loop, so it keeps to its own run, apart from a contact's 22/2 (I47, I49 to I51).
+ */
+function chainSlcLoop(host: Pick<SystemHost, "stencil" | "typicals">, head: Device, loop: number, members: readonly Device[], closetOf: (device: Device) => string | null, links: Map<string, PopitLink>): SlcLoop {
+  const feetOf = popitFeetOf(host);
+  const groups = new Map<string, Device[]>();
+  for (const device of members) {
+    const code = typicalOfDevice(host, device)?.wiring?.cables.find((cable) => cable.code)?.code ?? "";
+    const key = `${closetOf(device) ?? closetOf(head) ?? ""}|${code}`;
+    groups.set(key, [...(groups.get(key) ?? []), device]);
+  }
+  const runs: { feet: number; points: Device[] }[] = [];
+  // The thinnest wire on the loop sets its length (a higher AWG number is a thinner wire).
+  let awg = 0;
+  for (const group of groups.values()) {
+    awg = Math.max(awg, loopAwg(host, group[0]!));
+    let run: { feet: number; points: Device[] } | undefined;
+    for (const step of popitChain(host, group, feetOf)) {
+      if (!step.prev || !run) runs.push((run = { feet: 0, points: [] }));
+      run.feet += step.feet ?? 0;
+      run.points.push(step.device);
+      links.set(step.device.id, { prev: step.prev, feet: step.feet, board: head.name, bus: "BSLC" });
+    }
+  }
+  awg ||= 22;
+  return { panel: head.name, loop, modules: members.length, awg, limitFt: napcoSlcRunFt(awg, members.length), runs };
 }
 
 type Popex = { device: Device | null; closet: string | null; free: number[]; feet: number; members: Device[]; unmeasured?: boolean };
@@ -834,12 +905,16 @@ export const POPIT_LOOP_FT: Readonly<Record<number, number>> = { 22: 1800, 20: 2
 
 /** The loop limit for a POPIT's data loop cable: its Cable Type's wire size, 22 AWG when it names none. */
 export function popitLoopLimitFt(host: object, device: Device): number {
+  return POPIT_LOOP_FT[loopAwg(host, device)] ?? POPIT_LOOP_FT[22]!;
+}
+
+/** The wire size of a single-point module's loop cable: its first coded cable's Cable Type, 22 AWG when it names none. */
+function loopAwg(host: object, device: Device): number {
   const cables = typicalOfDevice(host as Pick<SystemHost, "stencil" | "typicals">, device)?.wiring?.cables ?? [];
   const code = cables.find((cable) => cable.code)?.code ?? "G1";
   const types = (host as { cableTypes?: readonly { code: string; description?: string; name?: string }[] }).cableTypes ?? [];
   const type = types.find((one) => one.code.trim().toUpperCase() === code.toUpperCase());
-  const awg = Number(/(\d{2})\s*AWG/i.exec(`${type?.name ?? ""} ${type?.description ?? ""}`)?.[1] ?? 22);
-  return POPIT_LOOP_FT[awg] ?? POPIT_LOOP_FT[22]!;
+  return Number(/(\d{2})\s*AWG/i.exec(`${type?.name ?? ""} ${type?.description ?? ""}`)?.[1] ?? 22);
 }
 
 /**
@@ -980,6 +1055,15 @@ export function alarmChecks(host: Pick<SystemHost, "stencil" | "typicals" | "dev
     const where = first.device ? deviceField(first.device, "location") || "One closet" : `${first.panel}'s closet`;
     const feet = list.reduce((sum, one) => sum + one.feet, 0);
     out.push(finding("alarm", "info", `popit-split-${first.panel}-${first.closet ?? ""}`, `${where}'s POPIT data loops run ${ft(feet)}, more than one B299 takes (${ft(first.limitFt)} in all). Plot adds ${list.length} B299s there and splits the loops between them.`, list.flatMap((one) => one.points)));
+  }
+  // A NAPCO BSLC run stays within NAPCO's length for its wire size and the modules on its loop (tech FAQ 460): 22 AWG
+  // takes 750 ft with up to 42 modules, 500 ft with 84, 250 ft with 126 (KAL-612 fixes 167 item 1).
+  for (const loop of plan.slcLoops ?? []) {
+    const long = loop.runs.filter((run) => run.feet > loop.limitFt);
+    if (long.length === 0) continue;
+    const worst = Math.max(...long.map((run) => run.feet));
+    const heavier = loop.awg > 18 ? ` On 18 AWG it takes ${ft(napcoSlcRunFt(18, loop.modules))}.` : "";
+    out.push(finding("alarm", "info", `slc-run-${loop.panel}-${loop.loop}`, `${loop.panel} BSLC ${loop.loop} has ${loop.modules} single-point modules, and ${long.length === 1 ? "one run is" : `${long.length} runs are`} longer than NAPCO allows: ${ft(worst)} where ${loop.awg} AWG takes ${ft(loop.limitFt)} a run.${heavier} Use heavier loop cable, or start more runs from the panel.`, long.flatMap((run) => run.points)));
   }
   if (lost.length > 0) out.push(finding("alarm", "fail", "no-zone", `No free zone: ${lost.map((p) => p.device.name).join(", ")} ${lost.length === 1 ? "lands" : "land"} on no alarm board. ${boschJob || dscJob ? "The panel has all the expanders it takes. Add a panel, or type another panel in their Panel field." : `Add a BE32 expander near ${lost.length === 1 ? "it" : "them"}.`}`, lost.map((p) => p.device)));
   // A DSC output module (Type I24) rides Corbus on a DSC panel: without one, the BOM buys an HSM2204 the schedule cannot connect.
