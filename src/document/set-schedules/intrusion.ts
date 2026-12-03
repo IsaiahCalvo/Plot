@@ -155,7 +155,9 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
     cells: [
       p.zone ? String(p.zone) : "",
       p.device.name,
-      TAG[p.role],
+      // An output module prints its own Block's tag prefix: a relay module on the RO Block that `block find "relay output"`
+      // names printed "BE" (KAL-612 fixes 167 item 7; blind test set 10 job 04 round 2 gap 6). On the BE Block it stays BE.
+      p.role === "om" ? seriesPrefix(host, p.device).toUpperCase() || TAG.om : TAG[p.role],
       // The part, never the Device's own words: a panic button typed "Panic button under the front desk" printed that
       // where every other row names its part (blind test set 8 job 03 bug 4). The words stay on the Device.
       // A sensor kept on the new panel says so, so the installer tests and rewires it instead of hanging a new one.

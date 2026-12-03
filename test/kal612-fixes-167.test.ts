@@ -211,3 +211,30 @@ describe("item 5: a pair says two contacts, and a BSLC plan's note runs the loop
     expect(first.prints ?? first.text).toMatch(/^Home run each cable/);
   });
 });
+
+describe("items 6 to 8: words", { timeout: 300_000 }, () => {
+  it("answers --leaves 2 on an alarm contact with alarm words, not a lock", async () => {
+    await napcoJob("W");
+    const added = (await ok("device", "add", "W", "--block", "DPC", "--sheet", "B01", "--at", "5,5", "--typical", "I47", "--leaves", "2")) as { leaves?: string[] };
+    expect(added.leaves).toEqual([expect.stringMatching(/^DPC-1-01 is a pair of doors on I\d+, which draws one door\. Plot buys a door contact for each leaf and wires the two in series on one zone, so the pair is one point\.$/)]);
+    expect(added.leaves!.join(" ")).not.toMatch(/lock|power transfer|B9|A63/);
+  });
+
+  it("prints a relay output module's own Block tag on the zone schedule", async () => {
+    await napcoJob("R");
+    await ok("block", "add", "R", "--name", "relay output", "--figure", "alarmPanel", "--category", "Intrusion", "--prefix", "RO", "--typical", "I54");
+    await ok("device", "add", "R", "--block", "relay output", "--sheet", "B01", "--at", "3,3", "--location", "Mechanical 120");
+    expect((await zoneOf("R", "RO-1-01"))["Block Tag"]).toBe("RO");
+    // On the BE Block, as the agent doc places it, it stays BE.
+    await ok("device", "add", "R", "--block", "BE", "--sheet", "B01", "--at", "3,4", "--typical", "I54", "--location", "Mechanical 121");
+    expect((await zoneOf("R", "BE-1-01"))["Block Tag"]).toBe("BE");
+  });
+
+  it("closes the bracket of a Block name block find suggests", async () => {
+    await ok("job", "new", "F", "--name", "F");
+    await ok("job", "alarm", "F", "napco");
+    await ok("device", "add", "F", "--block", "KP", "--sheet", "B01", "--at", "3,3");
+    const found = (await ok("block", "find", "F", "napco")) as { hint?: string };
+    expect(found.hint ?? "").toContain(`--name "Control Panel Head End (NAPCO GEMC-BURG256KT)"`);
+  });
+});

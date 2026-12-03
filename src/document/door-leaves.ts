@@ -16,6 +16,8 @@ export function deviceLeaves(device: Pick<Device, "fields">, typical: Typical | 
 
 /** The door contact (door position switch) row words. */
 const CONTACT_ROW = /\b(door contact|door position)\b/i;
+/** A row of door hardware a pair Typical puts on each leaf: a lock, strike, exit device or power transfer. */
+const LOCK_ROW = /\b(lock|strike|maglock|exit device|power transfer)\b/i;
 
 /** True when the Device's own Leaves field makes a pair of a Typical that draws one door and marks no row per leaf. */
 function pairOnSingleDoor(device: Pick<Device, "fields">, typical: Typical | undefined): boolean {
@@ -43,6 +45,12 @@ export function pairLeavesHint(device: Pick<Device, "fields" | "name">, typical:
   if (!pairOnSingleDoor(device, typical)) return null;
   const code = `${typical!.family}${typical!.number}`;
   if (typical!.parts.some((row) => CONTACT_ROW.test(row.description) && !row.byOthers)) {
+    // An alarm door contact has no lock: its pair is two contacts in series on one zone (KAL-612 fixes 167 item 6; the
+    // reply named a lock, a power transfer, B9 and A63 on I47, blind test set 10 job 04 round 2 gap 6). Ptarmigan E401
+    // note 9: "door contacts installed on double doors shall be daisy chained together".
+    if (typical!.kind === "alarm" || !typical!.parts.some((row) => LOCK_ROW.test(row.description))) {
+      return `${device.name} is a pair of doors on ${code}, which draws one door. Plot buys a door contact for each leaf and wires the two in series on one zone, so the pair is one point.`;
+    }
     return `${device.name} is a pair of doors on ${code}, which draws one door. Plot buys a door contact for each leaf, and one lock and power transfer on the active leaf. For a lock on each leaf, pick a pair Typical, like B9, or A63 with a door station.`;
   }
   return `Plot can't make ${device.name} a pair on ${code}: no row of ${code} goes on each leaf. Pick a pair Typical, like B9, or mark each row that goes on each leaf with typical edit --patch (perLeaf true).`;

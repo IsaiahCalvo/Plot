@@ -156,7 +156,17 @@ export function namesMakerOrModel(t: Typical, words: readonly string[], makers: 
 /** A long list of codes names the first 12 and counts the rest, which the reply's library lists. */
 const codeList = (list: readonly { code: string }[]): string => (list.length > 12 ? `${list.slice(0, 12).map((one) => one.code).join(", ")} and ${list.length - 12} more, listed under library` : list.map((one) => one.code).join(", "));
 /** A Block name for a library Typical: its camera's model, else its heading up to the first comma ("Card Reader Door"). */
-const blockName = (one: { model: string; title: string }): string => one.model || one.title.replace(/^.*?–\s*/, "").split(",")[0]!.trim();
+/**
+ * The Block name a hint suggests: the model, else the title up to its first comma. A comma inside the brackets keeps the
+ * bracket closed: "Control Panel Head End (NAPCO GEMC-BURG256KT, Network Module, ...)" names "Control Panel Head End
+ * (NAPCO GEMC-BURG256KT)", not one with its closing bracket cut off (KAL-612 fixes 167 item 8).
+ */
+const blockName = (one: { model: string; title: string }): string => {
+  if (one.model) return one.model;
+  const cut = one.title.replace(/^.*?–\s*/, "").split(",")[0]!.trim();
+  const open = (cut.match(/\(/g) ?? []).length - (cut.match(/\)/g) ?? []).length;
+  return open > 0 ? `${cut}${")".repeat(open)}` : cut;
+};
 
 const headingHas = (t: Typical, phrase: string): boolean => `${t.title} ${t.subtitle ?? ""}`.toLowerCase().includes(phrase);
 
