@@ -51,7 +51,7 @@ import { jobTemplatesRoute } from "../document/job-template-api.ts";
 import { JOB_TEMPLATES_FOLDER } from "../document/job-template.ts";
 import { jobTemplatesStore } from "./job-templates-store.ts";
 import { emptyNotesLibrary, NOTES_LIBRARY_FILE, parseNotesLibrary, type NotesLibrary } from "../document/notes-library.ts";
-import { COMMANDS, runCommand } from "../agent/commands.ts";
+import { COMMANDS, commandsFor, runCommand } from "../agent/commands.ts";
 import { lastStepFor } from "../agent/journal.ts";
 import { readRevision } from "../document/plot-store.ts";
 import { parseSuiteLink } from "../document/suite-link.ts";
@@ -209,8 +209,14 @@ export function plotLocalApi(): Plugin {
           }
 
           // The agent command layer (docs/agents/plot-for-agents.md): the same commands as the `plot` CLI.
-          if (req.method === "GET" && url === "/api/agent/commands") {
-            sendJson(res, 200, { commands: COMMANDS.map(({ name, usage, summary }) => ({ name, usage, summary })) });
+          if (req.method === "GET" && (url === "/api/agent/commands" || url === "/api/agent/commands?all=1")) {
+            const all = url.endsWith("?all=1");
+            const standard = new Set(COMMANDS);
+            const commands = (all ? commandsFor(true) : COMMANDS).map((command) => ({
+              name: command.name, usage: command.usage, summary: command.summary,
+              ...(all ? { nightly: !standard.has(command) } : {}),
+            }));
+            sendJson(res, 200, { commands });
             return;
           }
 

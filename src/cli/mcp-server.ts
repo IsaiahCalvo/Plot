@@ -1,0 +1,207 @@
+import { Buffer } from "node:buffer";
+import path from "node:path";
+import type { Readable, Writable } from "node:stream";
+import { commandsFor, findCommand, runCommand, usageFlags, type CommandReply } from "../agent/commands.ts";
+import { callPlotTool, plotTools, record, requireNoStdin } from "../agent/mcp-tools.ts";
+
+type ServerOptions = {
+  root: string;
+  file?: string;
+  remote?: (argv: readonly string[]) => Promise<CommandReply>;
+};
+
+const tools = plotTools("stdio");
+const protocols = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const maxMessageBytes = 64 * 1024 * 1024;
+type Id = string | number | null;
+type Response = { jsonrpc: "2.0"; id: Id } & (
+  { result: unknown } | { error: { code: number; message: string } }
+);
+
+const toolCommands = {
+  plot_list_typicals: "typical list",
+  plot_get_typical: "typical show",
+  plot_create_typical: "typical new",
+  plot_update_typical: "typical edit",
+  plot_delete_typical: "typical delete",
+  plot_place_typical: "device add",
+  plot_get_project: "job show",
+  plot_list_sheets: "sheet list",
+  plot_list_devices: "device list",
+  plot_list_symbols: "block list",
+  plot_export_kvjob: "job export-kvjob",
+  plot_import_kvjob: "job import-kvjob",
+  plot_apply_field_changes: "job field-changes",
+};
+
+function argvFor(name: string, args: Record<string, unknown>, local: boolean): string[] {
+  const command = Object.entries(toolCommands).find(([tool]) => tool === name)?.[1];
+  if (!command) throw new Error(`Plot has no command for "${name}".`);
+  const argv = (name === "plot_update_typical" && args.wiring ? "typical wiring" : command).split(" ");
+  const flag = (key: string, value: unknown): void => {
+    if (value === undefined || value === false) return;
+    argv.push(`--${key}=${typeof value === "object" ? JSON.stringify(value) : String(value)}`);
+  };
+  const typical = typeof args.typical === "string" ? args.typical : undefined;
+  const pkg = typeof args.packagePath === "string" ? args.packagePath : undefined;
+  if (pkg) argv.push(local ? path.resolve(pkg) : pkg);
+  if (typical && name !== "plot_place_typical") argv.push(typical);
+  if (name === "plot_get_typical") argv.push("--wiring-spec=true");
+  for (const key of ["kind", "family", "title", "subtitle", "ingress", "egress", "fireAlarm", "sheet", "out", "accept"]) flag(key, args[key]);
+  if (typeof args.block === "string") flag("block", args.block);
+  flag("from-library", args.fromLibrary);
+  flag("cable-rule", args.cableRule);
+  flag("default-cable", args.defaultCable);
+  flag("dry-run", args.dryRun);
+  if (Array.isArray(args.notes)) {
+    const notes = args.notes.length ? args.notes : [""];
+    notes.forEach((note) => flag("note", note));
+  }
+  if (record(args.blocks)) Object.entries(args.blocks).forEach(([category, block]) => flag("block", `${category}=${block}`));
+  if (record(args.picks)) Object.entries(args.picks).forEach(([id, tag]) => flag("pick", `${id}=${tag}`));
+  if (name === "plot_place_typical") {
+    flag("typical", typical);
+    flag("at", `${args.x},${args.y}`);
+  }
+  flag("wiring", args.wiring);
+  return argv;
+}
+
+function checkedFile(value: string): string {
+  if (!/\.plt$/i.test(value)) throw new Error("Give a path ending in .plt.");
+  return path.resolve(value);
+}
+
+function commandTarget(root: string, file: string): string {
+  const relative = path.relative(root, file);
+  return relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative) ? path.dirname(file) : root;
+}
+
+function cliJobCommand(usage: string, command: string): boolean {
+  const argumentsText = usage.slice(`plot ${command} `.length);
+  return argumentsText.startsWith("<job>") || argumentsText.startsWith("[<job>]");
+}
+
+async function execute(options: ServerOptions, name: string, args: Record<string, unknown>): Promise<unknown> {
+  if (name === "plot_list_commands") {
+    const standard = new Set(commandsFor(false));
+    return commandsFor(true).map((command) => ({
+      name: command.name, usage: command.usage, summary: command.summary, flags: [...usageFlags(command)],
+      nightly: !standard.has(command),
+    }));
+  }
+
+  const file = typeof args.file === "string" ? checkedFile(args.file) : args.job ? undefined : options.file;
+  const remote = file ? undefined : options.remote;
+  const job = file ?? (typeof args.job === "string" ? args.job : undefined);
+  const root = file ? commandTarget(options.root, file) : options.root;
+  const run = async (words: string[], needsJob: boolean): Promise<unknown> => {
+    requireNoStdin(words);
+    const nightly = words.includes("--nightly");
+    words = words.filter((word) => word !== "--nightly");
+    const found = findCommand(words, true);
+    if (found && job && cliJobCommand(found.command.usage, found.command.name)) {
+      words = [...words.slice(0, found.command.name.split(" ").length), job, ...words.slice(found.command.name.split(" ").length)];
+    } else if (needsJob) {
+      throw new Error("Give a .plt with --file or file, or name a job.");
+    }
+    if (nightly) words.push("--nightly");
+    const reply = await (remote ? remote(words) : runCommand(root, words));
+    if (!reply.ok) throw new Error([reply.error, reply.detail, reply.usage].filter(Boolean).join("\n"));
+    return reply.result;
+  };
+
+  if (name === "plot_run_command" && Array.isArray(args.argv) && args.argv.every((word) => typeof word === "string")) {
+    return run(args.argv, false);
+  }
+  const argv = argvFor(name, args, !remote);
+  return run(argv, true);
+}
+
+/** Newline is MCP's stdio framing. Also accept LSP-style byte-counted messages. */
+async function* frames(input: Readable) {
+  let bytes = Buffer.alloc(0);
+  let length: number | undefined;
+  const separator = Buffer.from("\r\n\r\n");
+  for await (const chunk of input) {
+    bytes = Buffer.concat([bytes, Buffer.from(chunk)]);
+    while (bytes.length) {
+      if (length !== undefined) {
+        if (bytes.length < length) break;
+        const body = bytes.subarray(0, length);
+        bytes = bytes.subarray(length);
+        length = undefined;
+        yield { body, framed: true };
+        continue;
+      }
+      const newline = bytes.indexOf(10);
+      if (newline < 0) break;
+      const first = bytes.subarray(0, newline).toString("utf8");
+      if (/^Content-[\w-]+:/i.test(first)) {
+        const end = bytes.indexOf(separator);
+        if (end < 0) break;
+        const headers = bytes.subarray(0, end).toString("ascii");
+        const value = /^Content-Length:[ \t]*(\d+)[ \t]*\r?$/im.exec(headers)?.[1];
+        const size = Number(value);
+        if (!Number.isSafeInteger(size) || size < 1 || size > maxMessageBytes) throw new Error("Invalid Content-Length.");
+        length = size;
+        bytes = bytes.subarray(end + separator.length);
+      } else {
+        const body = bytes.subarray(0, newline);
+        bytes = bytes.subarray(newline + 1);
+        if (body.length > maxMessageBytes) throw new Error("MCP message is too large.");
+        if (first.trim()) yield { body, framed: false };
+      }
+    }
+    if (bytes.length > maxMessageBytes) throw new Error("MCP message is too large.");
+  }
+  if (length !== undefined) throw new Error("Incomplete Content-Length message.");
+  if (bytes.toString("utf8").trim()) yield { body: bytes, framed: false };
+}
+
+const ok = (id: Id, result: unknown): Response => ({ jsonrpc: "2.0", id, result });
+const fail = (id: Id, code: number, message: string): Response => ({ jsonrpc: "2.0", id, error: { code, message } });
+
+async function dispatch(body: Buffer, options: ServerOptions): Promise<Response | undefined> {
+  let request: unknown;
+  try {
+    request = JSON.parse(body.toString("utf8"));
+  } catch {
+    return fail(null, -32700, "Parse error");
+  }
+  if (!record(request) || request.jsonrpc !== "2.0" || typeof request.method !== "string") return fail(null, -32600, "Invalid Request");
+  if (!Object.hasOwn(request, "id")) return;
+  const { id, method, params } = request;
+  if (id !== null && typeof id !== "string" && typeof id !== "number") return fail(null, -32600, "Invalid Request");
+
+  switch (method) {
+    case "initialize": {
+      if (!record(params) || typeof params.protocolVersion !== "string") return fail(id, -32602, "Give a protocolVersion.");
+      return ok(id, {
+        protocolVersion: protocols.includes(params.protocolVersion) ? params.protocolVersion : protocols[0],
+        capabilities: { tools: {} },
+        serverInfo: { name: "plot", version: "0.1.0" },
+      });
+    }
+    case "notifications/initialized": return fail(id, -32600, "Send notifications without an id.");
+    case "ping": return ok(id, {});
+    case "tools/list": return ok(id, { tools });
+    case "tools/call": {
+      if (!record(params) || typeof params.name !== "string") return fail(id, -32602, "Give a tool name.");
+      return ok(id, await callPlotTool(tools, params.name, params.arguments, (name, args) => execute(options, name, args)));
+    }
+    default: return fail(id, -32601, "Method not found");
+  }
+}
+
+export async function serveMcp(input: Readable, output: Writable, options: ServerOptions): Promise<void> {
+  const config = { ...options, file: options.file ? checkedFile(options.file) : undefined };
+  // Process in order so retries and back-to-back edits see the last saved revision.
+  for await (const { body, framed } of frames(input)) {
+    const response = await dispatch(body, config);
+    if (response === undefined) continue;
+    const json = JSON.stringify(response);
+    const message = framed ? `Content-Length: ${Buffer.byteLength(json)}\r\n\r\n${json}` : `${json}\n`;
+    await new Promise<void>((resolve, reject) => output.write(message, (error) => error ? reject(error) : resolve()));
+  }
+}

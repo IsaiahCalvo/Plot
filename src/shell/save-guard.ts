@@ -20,7 +20,7 @@ import { hideBanner, pulseBanner, showBanner } from "./save-banner.ts";
 import { lastClashAt, mergeOutsideEdit } from "../document/merge-outside.ts";
 import { NO_BACKUP_ADVICE, UPDATE_ADVICE, newerVersionIn } from "../document/file-errors.ts";
 
-export type SaveInput = { jobFolder: string; fileName: string; document: PlotDocument };
+export type SaveInput = { jobFolder: string; fileName: string; document: PlotDocument; waitForCommit?: boolean };
 export type SaveReply = { path: string; revision: string; document?: PlotDocument; /** Words the desk shows instead of its own after this save. */ notice?: string; /** The job's Excel held edits, so the save left it. */ excelKept?: boolean };
 
 const EXCEL_KEPT_WORDS = "Your job Excel has edits Plot lacks. Apply them now, or later from the Patching Schedule.";

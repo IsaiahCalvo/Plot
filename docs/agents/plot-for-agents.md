@@ -12,6 +12,57 @@ How an AI agent works on Plot jobs: what a job holds, the `plot` command line, a
 - `--dry-run` on any write shows the change without saving (`undo` and `redo` too). Commands that write files outside one undo step (`job new`, `job rename`, `job issue`, `sheet print`, `part save`, the renders) refuse it. `--label "words"` names the step.
 - **A flag a command does not take is refused**, never ignored: the error lists the flags it takes. `plot <command> --help` prints its usage; the usage names every flag.
 
+## Use Plot from an MCP client
+
+### In the browser with WebMCP
+
+Open a project in Plot. A browser with WebMCP can find the `plot_*` tools through `navigator.modelContext` or `document.modelContext`. In Chromium's early preview, use version 146 or later and enable `chrome://flags/#enable-webmcp-testing`. [Chrome's WebMCP guide](https://developer.chrome.com/docs/modern-web-guidance/guides/webmcp/webmcp)
+
+Start with `plot_list_commands`, `plot_get_project`, `plot_list_sheets` and `plot_list_symbols`. To run a desk command, send `{ "command": "<id>" }` to `plot_run_command`. Use `{ "command": "actions" }` to find every document action. To apply several as one undo step, send `{ "command": "act", "actions": [...], "label": "Update plan" }`. Add `"dryRun": true` to preview. In a local Plot tab served by `npm run dev`, `plot_run_command` also accepts CLI `argv` with the job argument where the command needs one. The hosted app runs desk commands and document actions on the open project. CLI commands that work with local files run through `plot mcp` or the local Plot server.
+
+To turn off WebMCP on this site, run `localStorage.setItem("plot.webmcp", "off")` in the tab's console and reload. To turn it back on, run `localStorage.removeItem("plot.webmcp")` and reload.
+
+### Local stdio with `plot mcp`
+
+Install the usual Plot dependencies with `npm ci` and use Node 22.18 or later. Run `plot mcp --file /absolute/path/Job.plt` if `plot` is on your PATH. From a checkout, the same command is `node /absolute/path/to/Plot/bin/plot.mjs mcp --file /absolute/path/Job.plt`. Your client starts the process. No hosted MCP server or extra MCP package is needed.
+
+Use this JSON in Antigravity's `mcp_config.json`, Claude Code's project `.mcp.json`, or Cursor's `.cursor/mcp.json`. For the Grok Build app, add the same entry through its MCP settings or local `mcp.json`.
+
+```json
+{
+  "mcpServers": {
+    "plot": {
+      "command": "node",
+      "args": ["/absolute/path/to/Plot/bin/plot.mjs", "mcp", "--file", "/absolute/path/Job.plt"]
+    }
+  }
+}
+```
+
+For Codex or the Grok Build CLI, add this to `~/.codex/config.toml` or `~/.grok/config.toml`, respectively.
+
+```toml
+[mcp_servers.plot]
+command = "node"
+args = ["/absolute/path/to/Plot/bin/plot.mjs", "mcp", "--file", "/absolute/path/Job.plt"]
+```
+
+See the client guides for file locations and setup. [Antigravity](https://antigravity.google/docs/mcp) · [Claude Code](https://code.claude.com/docs/en/mcp) · [Codex](https://developers.openai.com/codex/mcp) · [Grok Build app](https://grok.com/help/customization/mcp) · [Grok Build CLI](https://docs.grok.com/build/features/mcp-servers) · [Cursor](https://cursor.com/docs/mcp)
+
+A tool call can use `file` to pick another local `.plt`. To work through the running Plot server, start `npm run dev`, remove `--file` and its path from the launch arguments, then set `PLOT_URL=http://127.0.0.1:5173` in the MCP server's environment. Pass `job` on tool calls, for example `{ "job": "Maple School" }`. With neither `PLOT_URL` nor a file, jobs resolve under `PLOT_JOBS_ROOT` or `--root`, just as in the CLI. The live app reads saved changes from the file.
+
+With `plot_run_command`, send an array of separate words. Omit the job argument when `--file`, `file` or `job` already supplies it. If you pass none of those, give the job in `argv` as you would in the CLI. For example, `{ "argv": ["sheet", "add", "--section", "B", "--dry-run"] }` previews a new sheet in the default file. Use inline JSON or a file path for command input.
+
+The Typical tools list, read, create, update, delete and place Typicals. Use `typical` for a code or id, and `fromLibrary` when creating a copy. `plot_get_typical` returns `wiringSpec` when the Typical has wiring. You can edit that object and pass it as `wiring` to `plot_update_typical`, or pass it with `kind` to `plot_create_typical`. `plot_place_typical` takes a sheet, block and an `x`/`y` point in viewport inches.
+
+### Pass a `.kvjob` between Plot, Survey and Walkthru
+
+1. **Walkthru to Plot.** Export the walk in Walkthru. Call `plot_import_kvjob` with `{ "packagePath": "/jobs/Walk.kvjob", "dryRun": true }`. If Plot needs a Block for a Category, add `"blocks": { "Cameras": "Verkada CD43" }` using the Category name returned by Plot. Call again with `dryRun` omitted to add the Sheets and Devices.
+2. **Plot to Survey.** Call `plot_export_kvjob` with `{ "out": "/jobs/For Survey.kvjob" }`, or omit `out` to write beside the PLT. Open the export in a Survey Project. In the browser, `plot_export_kvjob` downloads the file.
+3. **Field changes back to Plot.** Export changes from Survey or Walkthru. Call `plot_apply_field_changes` with `{ "packagePath": "/jobs/Field Return.kvjob" }` to see the numbered suggestions. To apply two of them in one undo step, call again with `"accept": "1,3"`. If a shared Device id has several matches, pass `"picks": { "shared-id": "C-1-01" }` with the Tag you chose from the preview.
+
+In WebMCP, use `packageBase64` with the Base64 bytes of the `.kvjob` in place of `packagePath`. When stdio uses `PLOT_URL`, package paths point to files on the machine running Plot's local server.
+
 ## The model in one screen
 
 Full glossary: `CONTEXT.md`. What an agent needs:

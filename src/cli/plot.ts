@@ -26,6 +26,23 @@ async function main(): Promise<void> {
   const rootFlag = at >= 0 ? argv[at + 1] : undefined;
   const words = at >= 0 ? [...argv.slice(0, at), ...argv.slice(at + 2)] : argv;
   const url = process.env.PLOT_URL?.trim();
+  if (words[0] === "mcp") {
+    const args = words.slice(1);
+    if (args.length === 1 && args[0] === "--help") {
+      process.stdout.write("Usage: plot mcp [--file <path>] [--root <folder>]\nWith PLOT_URL, name a job in each tool call. --file opens the PLT directly.\n");
+      return;
+    }
+    if (args.length !== 0 && (args.length !== 2 || args[0] !== "--file" || !args[1] || args[1].startsWith("--"))) {
+      throw new Error("Usage: plot mcp [--file <path>] [--root <folder>]");
+    }
+    const { serveMcp } = await import("./mcp-server.ts");
+    await serveMcp(process.stdin, process.stdout, {
+      root: rootFlag ?? resolveJobsRoot(),
+      file: args[1],
+      remote: url && !rootFlag ? (argv) => viaApi(url, argv) : undefined,
+    });
+    return;
+  }
   let reply: CommandReply;
   if (url && !rootFlag) {
     reply = await viaApi(url, words).catch((error: unknown) => ({ ok: false as const, error: `Plot is not answering at ${url}: ${error instanceof Error ? error.message : String(error)}. Start it with npm run dev, or unset PLOT_URL.` }));
@@ -47,4 +64,7 @@ process.stdout.on("error", (error: NodeJS.ErrnoException) => {
   throw error;
 });
 
-await main();
+await main().catch((error: unknown) => {
+  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+  process.exitCode = 1;
+});

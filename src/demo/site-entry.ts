@@ -1,4 +1,4 @@
-// Live test site entry (npm run site:build): the whole app in the browser,
+// Hosted Plot entry (npm run site:build): the whole app in the browser,
 // jobs kept in this browser, two made-up sample schools seeded on the first
 // visit. The samples sit beside the page as seed/*.json, so the app's own
 // scripts stay the same size and the samples load only when they are needed.
@@ -68,7 +68,7 @@ async function startApp(): Promise<void> {
     open: { jobFolder: "Sample School", openPath: SAMPLES[0][0], selectedSheetId: "B1" },
     keyPrefix: PREFIX,
     seedEdition: SEED_EDITION,
-    jobsRoot: "Test site (saved in this browser only)",
+    jobsRoot: "This browser",
   });
   // The hosted demo has no job files on disk to share: no Survey sign-in here (KAL-580).
   (globalThis as { plotSuiteOff?: boolean }).plotSuiteOff = true;

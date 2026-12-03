@@ -1,6 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
+import { browserActionCatalog } from "./src/agent/actions-catalog.ts";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const ART_NOW = path.join(ROOT, "src/document/typical-gen/art-now.ts");
@@ -24,12 +25,12 @@ function artAfterFirstScreen(): Plugin {
   };
 }
 
-// The live test site: the whole app as static files with relative paths, no
+// The hosted Plot app: static files with relative paths, no
 // local server. src/demo/demo-api.ts answers the app's `/api/*` calls in the
 // browser; scripts/demo/build-site.mjs runs this and finishes dist-site/.
 export default defineConfig({
   base: "./",
-  plugins: [artAfterFirstScreen()],
+  plugins: [artAfterFirstScreen(), browserActionCatalog()],
   build: {
     outDir: "dist-site",
     emptyOutDir: true,

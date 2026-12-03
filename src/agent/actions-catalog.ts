@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Plugin } from "vite";
 import { historyLabel } from "../document/history.ts";
 import type { PlotAction } from "../document/model.ts";
 
@@ -129,4 +130,14 @@ export function actionCatalog(): ActionEntry[] {
   }
   cached = [...seen.values()].sort((a, b) => a.type.localeCompare(b.type));
   return cached;
+}
+
+/** Give the browser the same action list without bundling the Node file reader. */
+export function browserActionCatalog(): Plugin {
+  const id = "virtual:plot-actions";
+  return {
+    name: "plot-actions",
+    resolveId: (source) => source === id ? `\0${id}` : null,
+    load: (source) => source === `\0${id}` ? `export default ${JSON.stringify(actionCatalog())}` : null,
+  };
 }
