@@ -1400,6 +1400,7 @@ function busWord(doc: PlotDocument, device: Device, role: IntrusionRole): string
   const family = isWiredHead(doc as never, device);
   if (family === "dsc") return role === "ss" ? BELL_OUTPUT : "Corbus";
   if (family === "bosch") return role === "ss" ? "Output A" : "SDI2";
+  if (family === "napco") return role === "ss" ? "RM3008 relay" : "Burg bus";
   return "RS-485";
 }
 

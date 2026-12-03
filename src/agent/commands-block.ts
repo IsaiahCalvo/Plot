@@ -51,7 +51,7 @@ export function shownMatches(rows: readonly LibraryMatch[]): Omit<LibraryMatch, 
   return rows.map(({ leadModel, ...row }) => ({ ...row, model: row.model || leadModel || "" }));
 }
 
-export function libraryMatches(typicals: readonly Typical[], words: readonly string[], alarm: "bosch" | "dsc" | null = null, makers: ReadonlySet<string> = makerWords(typicals)): LibraryMatch[] {
+export function libraryMatches(typicals: readonly Typical[], words: readonly string[], alarm: "bosch" | "dsc" | "napco" | null = null, makers: ReadonlySet<string> = makerWords(typicals)): LibraryMatch[] {
   if (words.length === 0) return [];
   // Several words read as a phrase: a Typical whose heading holds them in order comes first ("door release" finds A57's
   // desk button before the doors whose key rows say "release"; KAL-612 fixes 142).
@@ -119,8 +119,10 @@ const ALARM_FIGURE: Readonly<Record<IntrusionRole, string>> = {
  * and 03 (KAL-612 fixes 151 item 1): `job alarm bosch` then `block find glass` listed Honeywell's M6 first and hinted
  * `--figure equipment --typical M6`, until a placed Device copied I26 into the job.
  */
-export function jobAlarmFamily(doc: PlotDocument): "bosch" | "dsc" | null {
+export function jobAlarmFamily(doc: PlotDocument): "bosch" | "dsc" | "napco" | null {
   const codes = doc.typicals.map((t) => /^lib-alarm-(i\d+)$/.exec(t.library?.id ?? "")?.[1]?.toUpperCase() ?? "");
+  // NAPCO's panel (I43, KAL-612 fixes 161) first: its points buy Bosch's motion and glass break.
+  if (codes.includes("I43")) return "napco";
   if (codes.includes("I26")) return "bosch";
   if (codes.includes("I18")) return "dsc";
   const picked = jobAlarmMaker(doc);

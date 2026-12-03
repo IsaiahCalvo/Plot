@@ -112,7 +112,11 @@ export const TL880LE: PartSpec = {
 };
 
 /** What each auxiliary power supply adds, and what it is bought with (B520 data sheet; HSM2300 instructions v1.1). */
-export const AUX_SUPPLY: Readonly<Record<"bosch" | "dsc", { readonly maker: string; readonly part: string; readonly description: string; readonly ma: number; readonly draw: number; readonly transformer: { readonly part: string; readonly description: string }; readonly battery: { readonly part: string; readonly description: string } }>> = {
+// NAPCO's GEMC-12V2APS-R (KAL-612 fixes 161; GEMC commercial spec A593B): a 12 VDC supply for the burg bus, remote
+// supervised, "powered by supplied 16.5V, 50VA plug-in transformer", two 12 V 7 Ah batteries; NAPCO lists "12V regulated 2A
+// or 1.75A" versions, so Plot counts 1.75 A. Its transformer comes in its box (null: no row of its own).
+export const AUX_SUPPLY: Readonly<Record<"bosch" | "dsc" | "napco", { readonly maker: string; readonly part: string; readonly description: string; readonly ma: number; readonly draw: number; readonly transformer: { readonly part: string; readonly description: string } | null; readonly battery: { readonly part: string; readonly description: string } | null }>> = {
   bosch: { maker: "Bosch", part: "B520", description: "Auxiliary Power Supply Module on SDI2, 2 A, in B8103 Enclosure", ma: 2000, draw: 15, transformer: { part: "TR1850", description: "Plug-In Transformer, 18 VAC 50 VA, for the B520" }, battery: { part: "D126", description: "Battery, 12 VDC 7 Ah, Sealed Lead-Acid, for the B520" } },
+  napco: { maker: "NAPCO", part: "GEMC-12V2APS-R", description: "Burg Bus Power Supply, 12 VDC 1.75 A, Remote Supervised, Transformer Included, Two 12 V 7 Ah Batteries", ma: 1750, draw: 0, transformer: null, battery: null },
   dsc: { maker: "DSC", part: "HSM2300", description: "Power Supply Module on Corbus, 1 A, in PC5003C Cabinet", ma: 1000, draw: 35, transformer: { part: "PTD1640U", description: "Plug-In Transformer, 16.5 VAC 40 VA, for the HSM2300" }, battery: { part: "BD7-12", description: "Battery, 12 VDC 7 Ah, Sealed Lead-Acid, for the HSM2300" } },
 };

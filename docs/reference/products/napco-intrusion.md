@@ -1,0 +1,55 @@
+# NAPCO Gemini C-Series (wired intrusion alarm)
+
+Plot's Types I43 to I52 (src/document/typical-gen/presets/napco-alarm-parts.ts, napco-alarm.ts, napco-alarm-points.ts).
+Pick them for a whole job with `plot job alarm <job> napco`. Each fact names its source. Added for KAL-612 fixes 161:
+the engineers drew a NAPCO Gemini C-Series panel on every intrusion job in blind test sets 9 and 10 (set 9 job 03
+E401 p12; set 10 job 03 E505; set 10 job 04 E401).
+
+## Sources
+
+- GEMC-255 data sheet WI1886. "WI1886" below.
+  https://parcelsfolder.portlandmaine.gov/Files/063/063%20%20H004/Building/2016-02803-%20Fire%20Alarm%20System/2.%20Documents/GEMC-255_WI1886.03_DATA.pdf
+- Gemini C-Series commercial specification A593B. https://napcosecurity.com/media/pdfs/A593B_GEMCCommercialSpec.pdf
+- GEMC-BSLC installation instructions WI1648, GEMC-BSLC-1PT instructions WI1718 (NAPCO tech library, tags gemc_bslc and
+  gemc_bslc_1pt). https://tech.napcosecurity.com/techlibrary/tagresults/tag/gemc_bslc_1pt
+- GEMC-BK1 spec sheet. https://firealarm.com/wp-content/uploads/2023/01/GEMC-BK1_specsheet.pdf
+- Gemini C-Series installation instructions, volume 3 (RM3008, EZM8, burg bus wire runs).
+  https://manualshive.com/en/manual/napco/gemini-c-series/3288042
+- NAPCO tech FAQ 850 (no arming PGM on the GEMC; use a GEMC-RM3008). https://tech.napcosecurity.com/faq/details/id/850
+
+## GEMC-BURG256KT panel kit (Type I43)
+
+| Fact | Value | Source |
+|---|---|---|
+| Zones | 255 in all; 7 burglary areas; 15 keypads | WI1886 |
+| Dialer | built-in dual-line communicator, two RJ-45 TELCO jacks (to the RJ31X) | WI1886 |
+| Network | GEMC-NL-MOD on the panel's RJ-25 serial jack | WI1886 |
+| Aux power | 12 V aux 750 mA and remote bus 750 mA, 1.4 A combined standby | WI1886 |
+| Supply | GEMC-PS24V4A, 24 V 4 A, on 120 VAC, a dedicated 15 A branch circuit | WI1886, A593B |
+| Enclosure | GEMC-HSKIT1416, 14.25 x 16 x 6 in | WI1886 |
+| Burg bus | isolated 4-wire bus for keypads, up to 31 GEMC-EZM8 and 11 GEMC-RM3008 | A593B |
+| Burg bus wire | 750 ft of 22 AWG, 1,000 ft of 18 AWG | vol. 3 |
+| Added supply | GEMC-12V2APS-R, 16.5 V 50 VA transformer supplied, two 12 V 7 Ah batteries, 1.75 A (owner's call, see rule-evidence-audit.md) | A593B |
+
+## BSLC loop and single-point modules (Types I46 to I51)
+
+| Fact | Value | Source |
+|---|---|---|
+| GEMC-BSLC | one class B SLC OUT loop, 126 points a module, two modules a panel | WI1648, A593B |
+| Loop wire | 22 AWG up to 750 ft at 42 devices | WI1648 |
+| GEMC-BSLC-1PT terminals | 1 zone input, 2 ground, 3 and 4 the SLC loop (not polarized) | WI1718 |
+| End-of-line resistor | 2.2 kΩ on the module's zone | WI1718 Fig. 4, BK1 spec sheet |
+| Draw | 2 mA from the loop (the BSLC module's supply, not the 12 V aux) | WI1718 |
+| Zone lead | under 300 Ω; each module has its own factory ID | WI1718 |
+
+The real designs put each non-addressable device on its own single-point zone module on the BSLC bus (set 10 job 04
+E401 notes 4 and 5; set 10 job 03 E505 note 7). The motion and glass break detectors take 12 V from the panel's aux too.
+
+## Keypads, expanders, fire input
+
+| Part | Fact | Source |
+|---|---|---|
+| GEMC-BK1 keypad (I45) | 110 mA (120 mA with its 4-zone EZM), 5-7/8 x 4-3/8 x 1 in, 22 AWG 1,000 ft divided by the keypads | BK1 spec sheet |
+| GEMC-EZM8 expander (I44) | 8 zones, 60 mA, on the burg bus | vol. 3 |
+| GEMC-F8ZCPIM, GEMC-FK1 (I52) | fire alarm input module and fire keypad, shown on every NAPCO design read | set 10 job 04 E401 note 1 |
+| GEMC-RM3008 relay module (I54) | 8 relays, 22 mA + 12 mA a relay, contacts 2 A at 30 V; armed and alarm to the building controls | vol. 3, FAQ 850; set 10 job 04 E401 note 6 |

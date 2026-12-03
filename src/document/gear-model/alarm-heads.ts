@@ -4,7 +4,8 @@ import type { Equipment } from "../wall-fields/catalog.ts";
 import { IMPLICIT_CLOSET_KEY, type Closet, type WallFieldHost } from "../wall-fields/closets.ts";
 import { BE32, BP52 } from "../typical-gen/presets/verkada-alarm-parts.ts";
 import type { HeadEndBox } from "./head-ends.ts";
-import { expanderInCloset, intrusionPlan, isBoschAlarm, isDscAlarm, isDscOutputModule } from "../systems/intrusion-points.ts";
+import { expanderInCloset, intrusionPlan, isBoschAlarm, isDscAlarm, isDscOutputModule, isNapcoAlarm } from "../systems/intrusion-points.ts";
+import { GEMC_EZM8, GEMC_PANEL } from "../typical-gen/presets/napco-alarm-parts.ts";
 import { typicalOfDevice } from "../systems/host.ts";
 import { B208, B9512G } from "../typical-gen/presets/bosch-alarm-parts.ts";
 import { B299_REMOTE } from "../typical-gen/presets/alarm-f141-parts.ts";
@@ -65,6 +66,18 @@ export const BOSCH_EXPANDER: Equipment = {
   size: size(B208.size), power: "From the alarm panel",
 };
 
+/** The NAPCO Gemini C-Series panel kit and its GEMC-EZM8 (Types I43, I44; napco-alarm-parts.ts; KAL-612 fixes 161). */
+export const NAPCO_PANEL: Equipment = {
+  id: "GEMC-BURG256KT", kind: "alarmPanel", label: "GEMC", maker: "NAPCO",
+  description: "Burglary Control Panel Kit, 255 Zones, Built-In Dialer, Batteries Inside (Type I43)", partNumber: "GEMC-BURG256KT",
+  size: size(GEMC_PANEL.size), power: "120 VAC circuit, by the electrical contractor",
+};
+export const NAPCO_EXPANDER: Equipment = {
+  id: "GEMC-EZM8", kind: "alarmPanel", label: "EZM8", maker: "NAPCO",
+  description: "8-Zone Expansion Module, Powered from the Burg Bus (Type I44)", partNumber: "GEMC-EZM8",
+  size: size(GEMC_EZM8.size), power: "From the alarm panel",
+};
+
 /** The Bosch B299 POPEX module Plot adds in a closet for the POPITs whose loops run there (I38's B299, 4 x 3 x 1 in). */
 export const BOSCH_POPEX: Equipment = {
   id: "B299", kind: "alarmPanel", label: "B299", maker: "Bosch",
@@ -78,6 +91,7 @@ export const BOSCH_POPEX: Equipment = {
  */
 function expanderEquipment(h: WallFieldHost, d: Device): Equipment {
   if (isDscOutputModule(h, d)) return DSC_OUTPUT_MODULE;
+  if (isNapcoAlarm(h, d)) return NAPCO_EXPANDER;
   if (isBoschAlarm(h, d)) return BOSCH_EXPANDER;
   if (isDscAlarm(h, d)) return DSC_EXPANDER;
   const model = deviceField(d, "model").trim();
@@ -105,12 +119,12 @@ function typedAlarmPanel(device: Device): Equipment {
  * drawn beside that panel: the BOM bought one the wall layout never showed (KAL-612 fixes 155; blind test set 9 job 03,
  * round 4 gap 5). B520 data sheet: the module mounts in a B8103 enclosure, with its own transformer and battery.
  */
-function auxSupplyBox(family: "bosch" | "dsc"): Equipment {
+function auxSupplyBox(family: "bosch" | "dsc" | "napco"): Equipment {
   const supply = AUX_SUPPLY[family];
   return {
     id: supply.part, kind: "alarmPanel", label: supply.part, maker: supply.maker,
     description: `${supply.description}, Battery Inside`, partNumber: supply.part,
-    size: size(family === "bosch" ? B9512G.size : HSM2108.size), power: `${supply.transformer.part} plug-in transformer`,
+    size: size(family === "bosch" ? B9512G.size : HSM2108.size), power: supply.transformer ? `${supply.transformer.part} plug-in transformer` : "16.5 VAC plug-in transformer",
   };
 }
 
@@ -134,14 +148,14 @@ export function alarmHeads(h: WallFieldHost, closet: Closet): HeadEndBox[] {
   return [
     // A panel whose Location names a room that is not this closet (a BP32 in the lobby, hub job 35) is not on this wall,
     // as an expander out in the building is not. One whose Model names another panel is drawn as that model.
-    ...panels.map((d) => ({ equipment: isBoschAlarm(h, d) ? BOSCH_PANEL : isDscAlarm(h, d) ? DSC_PANEL : typedAlarmPanel(d), tag: d.name, deviceId: d.id, lands: [] })),
+    ...panels.map((d) => ({ equipment: isNapcoAlarm(h, d) ? NAPCO_PANEL : isBoschAlarm(h, d) ? BOSCH_PANEL : isDscAlarm(h, d) ? DSC_PANEL : typedAlarmPanel(d), tag: d.name, deviceId: d.id, lands: [] })),
     // The supplies the power check buys hang beside their panel. The BOM buys them from the check, not from this box.
     ...(panels.length ? auxSupplies(h).filter((one) => panelIds.has(one.panelId)).map((one) => ({ equipment: one.equipment, tag: one.tag, lands: [] })) : []),
     // An expander out in the building (its Location names no closet) mounts near its zones, not on this wall.
     ...of("be").filter((d) => expanderInCloset(d, closet)).map((d) => ({ equipment: expanderEquipment(h, d), tag: d.name, deviceId: d.id, lands: [] })),
     // Expanders Plot adds as a DSC or Bosch panel's zones fill hang in the closet their first zone's cable runs to.
     ...(here.some((d) => systemHead(host(h), d) === "bp" || systemHead(host(h), d) === "be") || h.devices.some((d) => systemHead(host(h), d) === "bp")
-      ? intrusionPlan(h as never).added.filter((one) => (one.closet ?? IMPLICIT_CLOSET_KEY) === closet.key).map((one) => ({ equipment: one.popex ? BOSCH_POPEX : one.family === "bosch" ? BOSCH_EXPANDER : DSC_EXPANDER, tag: one.device.name, lands: [] }))
+      ? intrusionPlan(h as never).added.filter((one) => (one.closet ?? IMPLICIT_CLOSET_KEY) === closet.key).map((one) => ({ equipment: one.popex ? BOSCH_POPEX : one.family === "bosch" ? BOSCH_EXPANDER : one.family === "napco" ? NAPCO_EXPANDER : DSC_EXPANDER, tag: one.device.name, lands: [] }))
       : []),
   ];
 }
