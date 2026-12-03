@@ -133,3 +133,30 @@ describe("the owner records the cameras", () => {
   });
 });
 
+describe("kept outdoor horns and a desk-top height", () => {
+  // Job 03: 11 horns kept on Exterior Locations and `paging outdoor --horns 11`, yet job check said none hang outside;
+  // and `device set PH-1-01 --mountHeight Desk` was refused.
+  const hint = async (job: string) => JSON.stringify(await ok("job", "check", job)).match(/The job records \d+ outdoor horns?[^"]*/)?.[0] ?? null;
+  it("counts kept horns outside toward the recorded count", async () => {
+    await ok("job", "new", "Horns", "--name", "Elm Elementary School");
+    await ok("device", "add", "Horns", "--block", "PA", "--sheet", "B01", "--at", "2,2");
+    for (const x of [4, 6, 8, 10]) await ok("device", "add", "Horns", "--block", "SPK", "--sheet", "B01", "--at", `${x},4`, "--location", `Classroom ${x}`);
+    for (const x of [4, 8, 12]) await ok("device", "add", "Horns", "--block", "HRN", "--sheet", "B01", "--at", `${x},9`, "--location", `Exterior, north of Classroom 10${x}`);
+    await ok("paging", "outdoor", "Horns", "--horns", "3");
+    expect(await hint("Horns")).toBeNull();
+    await ok("device", "status", "Horns", "HRN-1-01", "HRN-1-02", "HRN-1-03", "existing");
+    expect(await hint("Horns")).toBeNull();
+    // A horn coming off is not outside any more.
+    await ok("device", "status", "Horns", "HRN-1-03", "remove");
+    expect(await hint("Horns")).toMatch(/records 3 outdoor horns .* 2 hang outside/);
+  });
+
+  it("takes a desk or counter top as a Mount Height, and still refuses words it can't read", async () => {
+    await ok("device", "add", "Horns", "--block", "PH", "--sheet", "B01", "--at", "14,4");
+    for (const words of ["Desk", "Desk top", "On desk", "Under desk", "Counter top"]) {
+      await ok("device", "set", "Horns", "PH-1-01", "--mountHeight", words);
+      expect((await ok("device", "list", "Horns", "--block", "PH"))[0].fields.mountHeight).toBe(words);
+    }
+    expect(await refused("device", "set", "Horns", "PH-1-01", "--mountHeight", "Deskish")).toMatch(/can't read "Deskish"/);
+  });
+});

@@ -44,9 +44,11 @@ export const MOUNT_HEIGHT_VERIFY = /^(field verify|verify in field)$/i;
 /**
  * A place in words, not a height: "Above ceiling, 10 ft coil" (Mt Vernon gap 10, a future-use outlet's coil),
  * "In ceiling", "On roof". The cell prints the words; reach and cable length use the Typical's height, as with
- * "Field verify". Made by Claude; Isaiah may overrule.
+ * "Field verify". Made by Claude; Isaiah may overrule. A desk or counter top too ("Desk", "Desk top", "On counter",
+ * "Under desk"): a desk paging mic or master station stands on the furniture, and its height is the furniture's
+ * (KAL-612 set 10 job 03: "Desk" was refused for the office's paging mic).
  */
-export const MOUNT_HEIGHT_PLACE = /^(?:(?:above|below|under|in|at|on)\s+(?:the\s+|finished\s+)?(?:ceiling|roof|floor|slab|plenum|grade|pole|wall)|(?:ceiling|roof|plenum)(?:\s+mount(?:ed)?)?)\b/i;
+export const MOUNT_HEIGHT_PLACE = /^(?:(?:above|below|under|in|at|on)\s+(?:the\s+|finished\s+|a\s+)?(?:ceiling|roof|floor|slab|plenum|grade|pole|wall|desk|counter|table)|(?:ceiling|roof|plenum)(?:\s+mount(?:ed)?)?|(?:desk|counter|table)(?:[\s-]?top)?(?:\s+mount(?:ed)?)?)\b/i;
 
 export function mountHeightProblem(text: string): string | null {
   const t = text.trim();
