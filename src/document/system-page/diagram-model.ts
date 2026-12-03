@@ -1,4 +1,5 @@
 import { fireAlarmSetting, tiesFireAlarm } from "../fire-alarm-tie.ts";
+import { intrusionRole, isFireInputModule } from "../systems/intrusion-points.ts";
 import { alarmAreaWords } from "../alarm-areas.ts";
 import { isBellController } from "../systems/bell-controller.ts";
 import { readerSwapOnly } from "../door-takeover.ts";
@@ -268,7 +269,23 @@ function productOf(fact: Fact, host: DiagramHost): string {
   return (/\d/.test(first) || /\b[A-Z]{2,}\b/.test(first)) && !/\b(others|typ|poe|vdc|vac|awg|cat\s?\d\w*|conductors?|cable)\b/i.test(first) ? first : "";
 }
 
+/**
+ * Alarm Devices the System Diagram names by their role, as the riser does ("To Monitor Points", "To Fire Alarm Input
+ * Modules"): a building alarm monitor point is no door contact, and the input module beside the fire alarm panel is no
+ * alarm panel (blind test set 9 job 03 round 5 bug 2: "Alarm Door Contacts: Bosch D9127U (27) and 8 more").
+ */
+function alarmRoleNames(fact: Fact, host: DiagramHost): Names | null {
+  if (fact.system !== "intrusion") return null;
+  const role = intrusionRole(host as never, fact.device);
+  if (role === "be" && isFireInputModule(host as never, fact.device)) return ["Fire Alarm Input Module", "Fire Alarm Input Modules"];
+  if (role === "mp") return ["Alarm Monitor Point", "Alarm Monitor Points"];
+  if (role === "ks") return ["Arming Key Switch", "Arming Key Switches"];
+  return null;
+}
+
 function namesOf(fact: Fact, host: DiagramHost): Names {
+  const role = alarmRoleNames(fact, host);
+  if (role) return role;
   // EDC's bell controller sits where a master clock would (bell-controller.ts).
   if (fact.head === "mc" && isBellController(fact.device) && !deviceTypical(host, fact.device)) return ["Bell Controller", "Bell Controllers"];
   if (fact.head) return HEAD_NAMES[fact.head];

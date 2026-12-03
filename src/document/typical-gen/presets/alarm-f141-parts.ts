@@ -39,7 +39,7 @@ export const DS1101I: PartSpec = {
  */
 export const MONITORED_RELAY: PartSpec = {
   id: "MP", kind: "other", label: "Monitored Relay", nameLines: ["Monitored Dry Contact (by others)", "Fire Alarm or Building Control Relay"],
-  keyText: "Dry Relay Contact, Normally Open, by Others", productId: "Monitored relay", byOthers: true,
+  keyText: "Dry Relay Contact, Normally Open", productId: "Monitored relay", byOthers: true,
   size: { w: 4, h: 4, d: 2 }, mount: { heightIn: 60, ref: "floor" }, slot: "backboard", face: "both",
   terminals: [
     { name: "C", text: "C", role: "relayC", contact: "Alarm" },
