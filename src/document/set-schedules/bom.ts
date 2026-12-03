@@ -695,7 +695,7 @@ function drawsKeptSensor(typical: Typical): boolean {
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   // A switch in a pole or outdoor enclosure is bought as that enclosure's switch, under Head End (bughunt 14).
   const inEnclosure = new Set(enclosureGearOf(host).flatMap((g) => g.wall.flatMap((item) => (item.deviceId ? [item.deviceId] : []))));
-  const buckets = new Map<string, { block: string; category: string; typical: Typical | null; model: string; owner: boolean; kept?: boolean; keptWords?: string; lock?: boolean; boardMaker?: string; devices: Device[] }>();
+  const buckets = new Map<string, { block: string; category: string; typical: Typical | null; model: string; owner: boolean; others?: boolean; kept?: boolean; keptWords?: string; lock?: boolean; boardMaker?: string; devices: Device[] }>();
   for (const device of devices) {
     const typical = typicalOf(host, device);
     const block = blockOf(host, device)?.name ?? "";
@@ -730,12 +730,16 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     const ownerTyped = typical && !lead && typical.kind !== "door" && isOwnerFurnished(device) ? typedModel(device) : "";
     const model = lens3Head ? LENS_3_HEAD.partNumber : lockModel || (typical ? boughtModel(device, lead?.row, lead?.kind) || ownerTyped : panelBoard ?? typedModel(device));
     const owner = isOwnerFurnished(device) || (!lockModel && Boolean(lead?.row.byOthers ?? named?.byOthers));
+    // A unit whose key row another trade or the owner already has (a fire alarm or building alarm relay, I36) is by others,
+    // not "owner furnished, contractor installs": the owner furnishes nothing new and the row reads as the part itself
+    // says (blind test set 10 job 04 gap 10: six existing building alarm relays read "owner furnished, EDC installs").
+    const others = owner && !isOwnerFurnished(device);
     // A door that keeps its own reader on a controller swap: listed, not bought (KAL-693; Norwood, hub job 113 gap 4).
     // A door with no reader keeps what its row names: its contact, or its strike and contact (doorKept below).
     const keptWords = owner ? "" : doorKept(typical, named, device);
     const kept = Boolean(keptWords);
-    const key = `${block}\u0000${typical?.id ?? ""}\u0000${model.toLowerCase()}\u0000${owner}\u0000${keptWords}`;
-    const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, owner, kept, keptWords, lock: !!lockModel, devices: [], ...(panelBoard && firstBoard?.maker ? { boardMaker: firstBoard.maker } : {}) };
+    const key = `${block}\u0000${typical?.id ?? ""}\u0000${model.toLowerCase()}\u0000${owner}\u0000${others}\u0000${keptWords}`;
+    const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, owner, others, kept, keptWords, lock: !!lockModel, devices: [], ...(panelBoard && firstBoard?.maker ? { boardMaker: firstBoard.maker } : {}) };
     bucket.devices.push(device);
     buckets.set(key, bucket);
   }
@@ -770,7 +774,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       }
       // A spare ACP beside an iSTAR kit with no doors on it buys nothing (panel-layout/build.ts spareKit).
       const spare = panel && spareAcps(host, bucket.devices);
-      let what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : bucket.kept ? `${named} (existing${bucket.keptWords === "device" ? "" : ` ${bucket.keptWords}`}, kept)` : named) : byOthers ? `${bucket.category} (by others)` : spare ? `${bucket.category}, spare: no doors land on it, so no kit is bought` : panel ? `${bucket.category}${panelBoardsWords(host, bucket.devices)}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
+      let what = typical ? (bucket.owner ? `${named} ${bucket.others ? "(by others)" : "(owner furnished, contractor installs)"}` : bucket.kept ? `${named} (existing${bucket.keptWords === "device" ? "" : ` ${bucket.keptWords}`}, kept)` : named) : byOthers ? `${bucket.category} (by others)` : spare ? `${bucket.category}, spare: no doors land on it, so no kit is bought` : panel ? `${bucket.category}${panelBoardsWords(host, bucket.devices)}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
       // A LENS cabinet is bought whole and drawn on its wall layout: it names itself, it is not short a Typical
       // (look passes 6 and 9: CPC and Calvary printed "LENS, no Typical yet" for their expansions).
       const cabinet = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "lensPanel") ? lensCabinet(bucket.block) : null;

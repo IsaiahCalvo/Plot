@@ -48,9 +48,11 @@ describe("items 1 and 2: owner-furnished words", () => {
     const rows = await bom("Own");
     const sensor = rows.find((row) => row.Item === "I4")!;
     expect(sensor).toMatchObject({ Manufacturer: "", "Part Number": "Owner-furnished motion sensor", Qty: "2" });
-    expect(sensor.Description).toBe("I4 Wired Motion Sensor on an Alarm Zone (owner furnished, EDC installs)");
+    // App words name no company: an engineer's set says "procured by owner ... install" (blind test set 7 jobs 03-04, SJPS bid set); owner OK 2026-12-02.
+    expect(sensor.Description).toBe("I4 Wired Motion Sensor on an Alarm Zone (owner furnished, contractor installs)");
     // The panel's heading keeps its own words, not the maker's model.
-    expect(rows.find((row) => row.Item === "I1")?.Description).toBe("I1 Alarm Panel Head End (Battery, Cellular, Expander Bus, Fire Alarm Tie-In) (owner furnished, EDC installs)");
+    // App words name no company: an engineer's set says "procured by owner ... install" (blind test set 7 jobs 03-04, SJPS bid set); owner OK 2026-12-02.
+    expect(rows.find((row) => row.Item === "I1")?.Description).toBe("I1 Alarm Panel Head End (Battery, Cellular, Expander Bus, Fire Alarm Tie-In) (owner furnished, contractor installs)");
     expect(rows.map((row) => `${row.Description} ${row.Manufacturer} ${row["Part Number"]}`).join("\n")).not.toMatch(/Verkada|BR11|BP52/);
     expect(rows.find((row) => /^Network Switch/.test(row.Description ?? ""))?.Description).toBe("Network Switch, the owner's PoE switch (by others)");
   }, 120_000);

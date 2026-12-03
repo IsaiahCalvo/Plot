@@ -2751,3 +2751,18 @@ test/typical-gen-av.test.ts gained rows for V37 and V38 in its box-label table; 
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
 | A wire guard on a kitchen or stage sensor: must or ask | Begich guards its kitchen and stage sensors; Plot's clock check asks only, outside the gym, since a multipurpose room may see no ball play (fixes 152) | Ask (a note) outside a gym; a gym sensor warns, as a gym clock fails |
+
+## KAL-612 fixes 162 (blind test set 10 round 1, item 162: intrusion points and bus)
+
+| Rule | Evidence | Plot's rule |
+| --- | --- | --- |
+| A by-others relay is by others | Ptarmigan ES (set 10 job 04) E401 A1: the boiler, generator, fuel oil, phase loss and freeze relays are existing, reconnected through single point modules. Round 1 printed them "owner furnished, EDC installs" | A Typical whose key row is by others (I36, I37) prints "(by others)" on the Bill of Materials; an owner-furnished Device prints "(owner furnished, contractor installs)" |
+| App words name no contractor | Plot is sold to any contractor (owner's rule). SJPS bid set (set 7 jobs 03 and 04): "procured by owner ... require labor of install and configuration only", no company named | The owner status reads "Owner furnished, contractor installs" on the desk, the Legend, the CLI and the BOM |
+
+### Old tests updated with the owner's OK (2026-12-02)
+
+| Test | Old value | New value | Evidence |
+| --- | --- | --- | --- |
+| test/device-status.test.ts:123 | `(owner furnished, EDC installs)` | `(owner furnished, contractor installs)` | SJPS bid set (set 7 jobs 03-04) names no company for owner-procured gear; Plot is sold to any contractor |
+| test/kal612-fixes-117.test.ts:52 | `I4 ... (owner furnished, EDC installs)` | `I4 ... (owner furnished, contractor installs)` | Same |
+| test/kal612-fixes-117.test.ts:55 | `I1 ... (owner furnished, EDC installs)` | `I1 ... (owner furnished, contractor installs)` | Same |

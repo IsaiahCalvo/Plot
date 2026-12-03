@@ -1,0 +1,73 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { runCommand } from "../src/agent/commands.ts";
+import { setNightlyForRun } from "../src/document/nightly.ts";
+import { readPlot } from "../src/document/plot-store.ts";
+import { buildRiserModel } from "../src/document/riser/riser-model.ts";
+import type { PlotDocument } from "../src/document/model.ts";
+
+/**
+ * KAL-612 fixes 162 (blind test set 10 job 04, Ptarmigan ES intrusion replacement; answer E201, E202, E401).
+ * - Item 1: single-point modules (POPITs) ride their B299's data loop one after the other, not a home run each.
+ * - Item 2: a POPIT on a new powered glass break or motion sensor.
+ * - Item 3: the two contacts of a pair of doors share one point.
+ * - Item 4: the zone schedule names what sits on each POPIT and calls the new module new.
+ * - Item 5: a by-others relay prints "(by others)", and no app words name a contractor.
+ * - Item 6: a module Plot adds in a closet prints that closet's Page.
+ * - Item 7: the riser draws the B299s, the B520 and any output module.
+ */
+
+let root = "";
+
+async function ok(...argv: string[]): Promise<any> {
+  const reply = await runCommand(root, argv);
+  if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
+  return reply.result;
+}
+
+type Cells = Record<string, string>;
+async function rows(job: string, table: string): Promise<{ heading: string; cells: Cells }[]> {
+  const shown = (await ok("schedule", "show", job, table)) as { groups?: { heading: string; rows: { cells: Cells }[] }[] };
+  return (shown.groups ?? []).flatMap((group) => group.rows.map((row) => ({ heading: group.heading, cells: row.cells })));
+}
+const bomOf = async (job: string, part: string): Promise<Cells | undefined> => (await rows(job, "bom")).find((row) => row.cells["Part Number"] === part)?.cells;
+const docOf = (job: string): PlotDocument => readPlot(path.join(root, job, `${job}.plt`)).document as PlotDocument;
+
+beforeAll(() => void setNightlyForRun(true));
+afterAll(() => void setNightlyForRun(null));
+beforeEach(() => {
+  root = mkdtempSync(path.join(tmpdir(), "plot-f162-"));
+});
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+/** A Bosch panel in the MDF on a scaled plan (1 in on the Sheet is 60 ft). */
+async function boschJob(job: string): Promise<void> {
+  await ok("job", "new", job, "--name", job);
+  await ok("closet", "add", job, "--floor", "1", "--name", "MDF");
+  await ok("closet", "spot", job, "MDF", "--sheet", "B01", "--at", "8,8");
+  await ok("device", "add", job, "--block", "BP", "--sheet", "B01", "--at", "8.5,8", "--location", "MDF");
+  await ok("job", "alarm", job, "bosch");
+  await ok("sheet", "plan", job, "B01", "--file", path.resolve("scripts/demo/demo-floor-plan.pdf"), "--printed", `1" = 20'-0"`, "--scale", `1" = 60'-0"`);
+  await ok("block", "add", job, "--name", "MP", "--figure", "alarmContact", "--category", "Intrusion", "--prefix", "MP", "--typical", "I36");
+  await ok("block", "add", job, "--name", "GB", "--figure", "alarmGlass", "--category", "Intrusion", "--prefix", "GB", "--typical", "I34");
+}
+/** Devices of a Block at the spots given, in one command. */
+async function many(job: string, block: string, spots: string[], ...more: string[]): Promise<void> {
+  await ok("device", "add", job, "--block", block, "--sheet", "B01", ...spots.flatMap((at) => ["--at", at]), "--location", "Rm 1", ...more);
+}
+
+describe("item 5: by-others relays and words that name no contractor", { timeout: 240_000 }, () => {
+  it("prints a building alarm relay as by others, and an owner's unit as the contractor's to install", async () => {
+    await boschJob("W");
+    await many("W", "MP", ["7,7", "7.2,7"], "--typical", "I36");
+    const relay = (await rows("W", "bom")).find((row) => row.cells.Item === "I36")!.cells;
+    expect(relay.Description).toBe("I36 Fire Alarm or Building Alarm Relay on a Bosch Point (by others)");
+    await many("W", "MS", ["6,6"]);
+    await ok("device", "status", "W", "MS-1-01", "owner");
+    const motion = (await rows("W", "bom")).find((row) => /Motion/.test(row.cells.Description ?? ""))!.cells;
+    expect(motion.Description).toMatch(/\(owner furnished, contractor installs\)$/);
+    expect(JSON.stringify(await ok("schedule", "show", "W", "bom"))).not.toMatch(/\bEDC\b/);
+  });
+});

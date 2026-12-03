@@ -1101,7 +1101,7 @@ export const DEVICE_COMMANDS: Command[] = [
       const result = write(ctx, args, (doc) => {
         const words = args.positional.slice(1);
         const status = words.length > 0 ? statusFromWords(words[words.length - 1]!) : null;
-        if (!status) throw new Error("Say the status last: new, existing, relocate, remove, future or owner (owner furnished, EDC installs). Like: plot device status job C-1-01 C-1-02 existing");
+        if (!status) throw new Error("Say the status last: new, existing, relocate, remove, future or owner (owner furnished, contractor installs). Like: plot device status job C-1-01 C-1-02 existing");
         const refs = deviceRefWords(doc, words.slice(0, -1), (one) => refNames(doc, one));
         if (refs.length === 0) throw new Error("Name at least one Device by its tag, like C-1-01");
         const ids = [...new Set(refs.flatMap((ref) => statusRefIds(doc, ref)))];
