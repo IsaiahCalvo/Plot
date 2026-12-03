@@ -2751,3 +2751,9 @@ test/typical-gen-av.test.ts gained rows for V37 and V38 in its box-label table; 
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
 | A wire guard on a kitchen or stage sensor: must or ask | Begich guards its kitchen and stage sensors; Plot's clock check asks only, outside the gym, since a multipurpose room may see no ball play (fixes 152) | Ask (a note) outside a gym; a gym sensor warns, as a gym clock fails |
+
+## KAL-612 fixes 163 (blind test set 10 round 1, item 163: doors and openings)
+
+| Rule | Evidence | Plot's rule |
+| --- | --- | --- |
+| A Mercury door Typical names its reader | Set 10 job 02 (round 1): 21 readers printed TBD on A48, A52 and A59 doors, whose row read only "Card Reader, OSDP". EDC buys the Schlage MT11 on its Mercury doors: OCVTS Jackson A33 (hub job 168), the Linden garage calculator (A38), the library's A49 | A47, A48, A50, A52, A55, A59, A60 and B9 to B12 buy a Schlage MT11 (Multi-Technology Mullion Card Reader, OSDP). `typical swap-part` still changes it per job |

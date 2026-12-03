@@ -5,6 +5,7 @@ import { DOOR_2N_GATE } from "./typical-gen/presets/door-2n-gate.ts";
 import { DOOR_LOCKSET_KEY_SWITCH } from "./typical-gen/presets/door-key-switch-f150.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
 import type { Typical, TypicalPart } from "./typicals.ts";
+import { MERCURY_READER_ROW } from "./typicals-builtin-plain.ts";
 
 /**
  * Buttons, a key switch door and a 2N gate from blind test set 9 (KAL-612 fixes 142). Sources are on each wiring
@@ -66,7 +67,7 @@ export const BUILTIN_A58 = door("A", 58, "Lockdown Button on an Access Control P
 /** A59: A55's exit device door with a key switch inside on a panel input (Baxter E502 details 1 and 3). */
 export const BUILTIN_A59 = door("A", 59, "Card Reader Door, Exit Device with Electric Latch Retraction (QEL) and RX Switch, EPT-10, Key Switch Inside", [
   row("Door Contact", "GRI", "4460A"),
-  row("Card Reader, OSDP"),
+  MERCURY_READER_ROW,
   row("Exit Device with Quiet Electric Latch Retraction (QEL) and RX Switch, 24 VDC", "Von Duprin", "QEL98/99", { byOthers: true }),
   row("Electric Power Transfer, 10 Wires", "Von Duprin", "EPT-10"),
   row("Key Switch, maintained, normally open contact, mortise cylinder keyed to the owner's system, single gang stainless plate"),
@@ -76,7 +77,7 @@ export const BUILTIN_A59 = door("A", 59, "Card Reader Door, Exit Device with Ele
 /** A60: A1's lockset door with a Securitron KP1A key switch inside on a panel input (Baxter E501; KAL-612 fixes 150). */
 export const BUILTIN_A60 = door("A", 60, "Card Reader Door, Electrified Lockset (Mortise or Cylindrical) with REX Switch, Key Switch Inside", [
   row("Door Contact", "GRI", "4460A"),
-  row("Card Reader, OSDP"),
+  MERCURY_READER_ROW,
   row("Electrified Lockset, Mortise or Cylindrical, with REX Switch, fail secure, 24 VDC", "", "", { byOthers: true }),
   others("Electrified Power Transfer Hinge"),
   row("Tubular Key Switch, Alternate Action (Maintained), SPDT, Bi-Color LED, Stainless Plate", "Securitron", "KP1A"),

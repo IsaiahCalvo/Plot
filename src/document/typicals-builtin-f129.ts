@@ -6,6 +6,7 @@ import type { TypicalSpec } from "./typical-gen/types.ts";
 import { networkTypical } from "./typicals-builtin-network.ts";
 import { systemTypical } from "./typicals-builtin-systems.ts";
 import type { Typical, TypicalPart } from "./typicals.ts";
+import { MERCURY_READER_ROW } from "./typicals-builtin-plain.ts";
 
 /**
  * Intercom, door and keypad Typicals from blind test set 8 (KAL-612 fixes 129). Sources are on each wiring preset
@@ -72,7 +73,7 @@ export const BUILTIN_A54 = door(54, "Card Reader Door, Electrified Mortise Lock 
 /** A55: Mercury door with a Von Duprin QEL exit device through an EPT-10, as Verkada's A28 (Harrison SE500 D01). */
 export const BUILTIN_A55 = door(55, "Card Reader Door, Exit Device with Electric Latch Retraction (QEL) and RX Switch, EPT-10, Lock Power Supply", [
   CONTACT,
-  row("Card Reader, OSDP"),
+  MERCURY_READER_ROW,
   row("Exit Device with Quiet Electric Latch Retraction (QEL) and RX Switch, 24 VDC", "Von Duprin", "QEL98/99", { byOthers: true }),
   row("Electric Power Transfer, 10 Wires", "Von Duprin", "EPT-10"),
   BOX,
