@@ -1,5 +1,5 @@
 import type { CableSpec, TypicalSpec } from "../types.ts";
-import { ROOM, landed } from "./lens-kit.ts";
+import { ROOM, jump, landed } from "./lens-kit.ts";
 import { RECEPTACLE } from "./verkada-alarm-parts.ts";
 import { GRI_200_36, HUSD15BL } from "./alarm-field-parts.ts";
 import { TL880LE } from "./alarm-f141-parts.ts";
@@ -140,19 +140,24 @@ export const ALARM_I24: TypicalSpec = landed({
   ...base("I24"),
   context: { kind: "av", ...ROOM, views: [{ mount: "backboard", caption: "Output Module - Closet Backboard", widthIn: 48, parts: ["OM", "XF", "REC"] }], cableCallout: ["18/4 (D3)", "thru J-hooks or 3/4\" conduit"] },
   deviceOrder: ["BP", "OM", "BATT", "XF", "REC"],
-  parts: [hs2128With(CORBUS, true), { ...HSM2204, terminals: HSM2204.terminals.filter((t) => [...CORBUS, "AC1", "AC2", "BAT+", "BAT-"].includes(t.name)) }, DSC_BATTERY, PTD1640U, RECEPTACLE],
+  parts: [hs2128With(CORBUS, true), HSM2204, DSC_BATTERY, PTD1640U, RECEPTACLE],
   cables: [
     corbusCable("BE-xx-yy"),
     { id: "AC", code: "", home: "To 120 VAC Unswitched Receptacle", conductors: [] },
     { id: "XF", code: "E2", conductors: [wire("Red"), wire("Black")] },
     { id: "BAT", code: "", conductors: [wire("Red"), wire("Black")] },
+    { id: "S1", code: "E2", label: "SS-xx-yy", from: "OM", home: "To Siren 1 (O1)", conductors: [wire("Red"), wire("Black")] },
+    { id: "S2", code: "E2", label: "SS-xx-yy", from: "OM", home: "To Siren 2 (O2)", conductors: [wire("Red"), wire("Black")] },
   ],
   avLines: [
     { cable: "D3", from: { part: "BP", lands: CORBUS }, drops: [{ part: "OM", lands: CORBUS }] },
     { cable: "AC", drops: [{ part: "XF", lands: ["Plug"] }] },
     { cable: "XF", from: { part: "XF", lands: ["1", "2"] }, drops: [{ part: "OM", lands: ["AC1", "AC2"] }] },
     { cable: "BAT", from: { part: "OM", lands: ["BAT+", "BAT-"] }, drops: [{ part: "BATT", lands: ["+", "-"] }] },
+    { cable: "S1", from: { part: "OM", lands: ["AUX+", "O1"] }, drops: [] },
+    { cable: "S2", from: { part: "OM", lands: ["AUX+", "O2"] }, drops: [] },
   ],
+  jumpers: [jump("OM", "TAM", "OM", "BLK")],
   operation: { heading: "Output Module", paragraphs: ["The HSM2204 gives the panel four more outputs and 1 A more power for sirens. It runs on Corbus, and its own transformer and battery power the sirens on it."] },
   notes: { heading: "Notes:", paragraphs: [
     "1. Mount the HSM2204 in its own cabinet. Plug the 16.5 VAC, 40 VA transformer into an unswitched receptacle, and run it to AC on 18/2 (E2). Jumper TAM to BLK when you use no tamper switch.",

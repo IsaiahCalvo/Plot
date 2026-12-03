@@ -167,13 +167,14 @@ export const HSM2204: PartSpec = {
   mountRole: "box",
   size: { w: 11.73, h: 9.76, d: 2.99 }, mount: { heightIn: 60, ref: "floor" }, slot: "backboard", face: "both", dimension: true,
   terminals: [
-    ...corbus("Corbus", false, true),
+    { name: "TAM", text: "TAM", role: "signal" },
+    ...corbus("Corbus", false),
+    { name: "O1", text: "O1", strip: "Outputs", role: "source-", blockStart: true },
+    { name: "AUX+", text: "AUX+", role: "source+" },
+    { name: "O2", text: "O2", role: "source-" },
     { name: "AC1", text: "AC", strip: "16.5 VAC", role: "power+", blockStart: true },
     { name: "AC2", text: "AC", role: "power-" },
     { name: "BAT+", text: "BAT+", lead: "Red", role: "power+", blockStart: true },
     { name: "BAT-", text: "BAT−", lead: "Black", role: "power-" },
-    { name: "AUX+", text: "AUX+", role: "source+", blockStart: true },
-    { name: "O1", text: "O1", role: "source-" },
-    { name: "O2", text: "O2", role: "source-" },
   ],
 };
