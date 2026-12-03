@@ -11,7 +11,8 @@ import { deviceById } from "../device-index.ts";
 import { isDataCode } from "../links/slots.ts";
 import { sharedAnswer } from "./device-reads.ts";
 import { backboneCableFeet, backboneOffNts, backboneRouteOf, closetOfLabel, deviceHomeFeet, estimateFeet, namesCloset, squareAcross, withJobAllowance } from "./route-estimate.ts";
-import { closetPlanOf, sameBuilding, type ClosetSource } from "../closets.ts";
+import { closetPlanOf, hasTwin, sameBuilding, type ClosetSource } from "../closets.ts";
+import { withBuilding } from "../closet-words.ts";
 import { type PreampRun } from "../systems/paging-preamp-runs.ts";
 import { preampLandings } from "../systems/preamp-ports.ts";
 import { drawingNumber, type Sheet } from "../sheet.ts";
@@ -1358,6 +1359,7 @@ function backboneLines(host: SetScheduleHost): { row: SetRow; drawn: { sheet: Sh
   const closets = closetsOf(host);
   const riser = host.sections.flatMap((section) => section.sheets).find((sheet) => sheet.kind === "riser" && sheet.inSet !== false);
   const rows: { row: SetRow; drawn: { sheet: Sheet; route: Pathway } | null }[] = [];
+  const campus = closets.some((closet) => hasTwin(closet, closets));
   // A controller's RS-485 to its subpanels in another closet is pulled too (Mountain Lakes HS gap 2).
   for (const line of [...plan.backbones, ...rs485Links(host as never, plan)]) {
     const from = plan.closets.find((closet) => closet.id === line.fromClosetId);
@@ -1369,7 +1371,10 @@ function backboneLines(host: SetScheduleHost): { row: SetRow; drawn: { sheet: Sh
     const drawnWords = drawn ? `${PATHWAY_WORD[drawn.route.kind]}, ${drawingNumber(drawn.sheet.id)}/${(drawn.sheet.pathways ?? []).indexOf(drawn.route) + 1}` : null;
     // On a campus each school has its IDF 1 and MDF: the row names the closet as its Location does ("IDF 1, Burke
     // Elementary School") and prints its Building, and a length measured on an NTS plan is "±" as a camera's is (Bellmawr, round 5).
-    const name = (closet: typeof from) => (closetText({ ...closet, room: "" }, closets));
+    // Once any closet's name needs its building, every backbone end names its own, so the column reads evenly: the one
+    // TR4 read "TR4" beside "TR2, Warehouse Purchasing" (Anchorage, blind test set 9 job 04, rounds 4 and 5).
+    const even = (closet: typeof from, text: string): string => (campus ? withBuilding(text, closet.building ?? "") : text);
+    const name = (closet: typeof from) => even(closet, closetText({ ...closet, room: "" }, closets));
     const building = (from.building || to.building).trim();
     for (const item of line.cables) {
       const type = host.cableTypes.find((one) => one.id === item.cableTypeId);
@@ -1385,8 +1390,8 @@ function backboneLines(host: SetScheduleHost): { row: SetRow; drawn: { sheet: Sh
           code,
           `${cableTypeText(host, type.code)}${line.existing && !isExistingCable(type) ? " (existing, by others)" : ""}`,
           name(from),
-          closetText(from, closets),
-          closetText(to, closets),
+          even(from, closetText(from, closets)),
+          even(to, closetText(to, closets)),
           name(to),
           "",
           line.rs485 ? `${rs485Words(line)}${feet === null ? "" : ", estimate"}` : line.lengthFt ? "Backbone" : drawnWords ?? (feet === null ? "Backbone" : "Backbone, estimate"),

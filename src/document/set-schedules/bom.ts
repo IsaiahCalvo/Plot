@@ -2269,7 +2269,9 @@ function leftOutWords(host: SetScheduleHost, riding: ReadonlySet<string>): strin
   const moved = rest.filter((device) => isWork(device) && statusOf(device) === "relocate").length;
   const gc = rest.filter((device) => isWork(device) && isGcHandhole(host, device)).length;
   const alternate = rest.filter((device) => isWork(device) && !isGcHandhole(host, device) && alternateOf(device) !== null).length;
-  const parts = [existing ? `${existing} existing` : "", moved ? `${moved} relocated` : "", future ? `${future} future` : "", gc ? `${gc} hand-hole${gc === 1 ? "" : "s"} by the GC` : "", alternate ? `${alternate} in add alternates, listed below` : ""].filter(Boolean);
+  // The Total row prints last, under the add alternates' groups (tables/spec.ts), so it points up to them: Anchorage's
+  // Total read "listed below" over Add Alternate 1 groups printed above it (blind test set 9 job 04, rounds 4 and 5).
+  const parts = [existing ? `${existing} existing` : "", moved ? `${moved} relocated` : "", future ? `${future} future` : "", gc ? `${gc} hand-hole${gc === 1 ? "" : "s"} by the GC` : "", alternate ? `${alternate} in add alternates, listed above` : ""].filter(Boolean);
   return parts.length ? `New work only. The plans and Legend also show ${parts.join(", ")}` : "";
 }
 
