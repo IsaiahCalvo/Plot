@@ -32,6 +32,21 @@ export function jobOwnerFurnishes(host: OverrideHost): boolean {
   return (typeof saved === "object" && saved !== null ? saved.value : saved) === "owner";
 }
 
+/**
+ * The owner records the cameras (`plot job recorder <job> owner`): the recorder each closet gets for its cameras is the
+ * owner's, drawn "(By Others)" and not bought, whatever camera is new. Plot buys the recorder for new cameras that are
+ * not Verkada (wall-fields/rack-fill.ts `nvrOurs`), as EDC's own i-PRO and Hanwha jobs do; a job whose cameras record
+ * on the owner's system had to hand each recorder over with `gear set ... --by others` (KAL-612 set 10 job 01: the
+ * scope says the City records the cameras on its own system). A closet's own `gear set NVR-1 --by edc` still wins.
+ */
+export const JOB_RECORDER_KEY = "job/recorder/furnish/choice";
+
+/** True when the job says the owner records the cameras. */
+export function jobOwnerRecords(host: OverrideHost): boolean {
+  const saved = host.overrides?.[JOB_RECORDER_KEY] as { readonly value?: unknown } | string | undefined;
+  return (typeof saved === "object" && saved !== null ? saved.value : saved) === "owner";
+}
+
 /** Boxes, conduit, wire and rough-in: what the contractor furnishes on an install-only job (Yonkers spec 1.01 b.1). */
 const INSTALL_ROW = /\b(junction|back|pull|gang|outlet|device|floor|wall|ceiling|surface|electrical)[\s-]?box(es)?\b|\b(single|double|two|1|2)[\s-]?gang\b|\bbox\b.*\b(conduit|stub)\b|\b(conduit|raceway|stub[\s-]?up|EMT|wire ?mold|wiremold|cable|wire|fastener|anchor|plywood|backboard|bushing|mud ring|plaster ring|faceplate|jack|patch cord)\b/i;
 /** Door hardware rows: whose they are is the Typical's, or `job locks`'. */

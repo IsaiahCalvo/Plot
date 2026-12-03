@@ -103,3 +103,33 @@ describe("an i-PRO outdoor dome on an outside corner", () => {
     expect(codes.slice(0, 3)).toEqual(expect.arrayContaining(["N62", "R11", "R16"]));
   });
 });
+
+describe("the owner records the cameras", () => {
+  // Job 01: the City records the cameras on its own system, but Plot bought a recorder for the new i-PRO cameras until
+  // it was handed over by hand with `gear set ... NVR-1 --by others`.
+  const nvr = async (job: string) => (await ok("gear", "list", job, "MDF")).closets[0].boxes.find((box: any) => box.kind === "nvr");
+  it("draws each recorder as the owner's, asks no model, and a closet's own pick still wins", async () => {
+    await ok("job", "new", "Rec", "--name", "Rec");
+    for (const x of [4, 8]) await ok("device", "add", "Rec", "--block", "i-PRO WV-S25500-V3LN", "--sheet", "B01", "--at", `${x},5`);
+    await ok("closet", "add", "Rec", "--floor", "1", "--room", "101");
+    await ok("closet", "spot", "Rec", "MDF", "--sheet", "B01", "--at", "20,8");
+    expect((await nvr("Rec")).by).toBe("edc");
+    expect(JSON.stringify(await ok("job", "check", "Rec"))).toMatch(/NVR-1 in MDF \(101\) records new cameras/);
+    const set = await ok("job", "recorder", "Rec", "owner");
+    expect(set.label).toBe("Owner records the cameras");
+    expect((await ok("job", "recorder", "Rec")).recorder).toBe("owner");
+    expect((await nvr("Rec")).by).toBe("others");
+    expect(JSON.stringify(await ok("job", "check", "Rec"))).not.toMatch(/NVR-1 in MDF/);
+    expect(await refused("job", "recorder", "Rec", "owner")).toMatch(/already records/);
+    await ok("gear", "set", "Rec", "MDF", "NVR-1", "--by", "edc");
+    expect((await nvr("Rec")).by).toBe("edc");
+  });
+
+  it("puts Plot's way back with contractor", async () => {
+    await ok("gear", "set", "Rec", "MDF", "NVR-1", "--by", "plot");
+    await ok("job", "recorder", "Rec", "contractor");
+    expect((await nvr("Rec")).by).toBe("edc");
+    expect(await refused("job", "recorder", "Rec", "nobody")).toMatch(/owner or the contractor/);
+  });
+});
+
