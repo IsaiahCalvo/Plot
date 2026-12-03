@@ -115,3 +115,18 @@ describe("item 1: POPITs ride their B299's data loop", { timeout: 300_000 }, () 
     expect(labor.notes.join(" ")).toContain("9 single-point modules are spliced onto the data loop from the one before");
   });
 });
+
+describe("item 4: the zone schedule names what each POPIT serves", { timeout: 240_000 }, () => {
+  it("calls the module new and names the old door contact or glass break it reads", async () => {
+    await boschJob("Z");
+    await many("Z", "DPC", ["7,7"], "--typical", "I38");
+    await many("Z", "GB", ["7.4,7"], "--typical", "I38");
+    await ok("device", "status", "Z", "DPC-1-01", "GB-1-01", "new", "--keep", "device");
+    const type = async (name: string) => (await rows("Z", "intrusion")).find((row) => row.cells["Point Name"] === name)!.cells["Block Type"];
+    expect(await type("DPC-1-01")).toBe("Single-Point Module (Bosch D9127U) at the existing door contact");
+    expect(await type("GB-1-01")).toBe("Single-Point Module (Bosch D9127U) at the existing glass break");
+    // The module is still bought: it is new, only the contact stays.
+    const bought = (await rows("Z", "bom")).filter((row) => row.cells["Part Number"] === "D9127U");
+    expect(bought.reduce((sum, row) => sum + Number(row.cells.Qty), 0)).toBe(2);
+  });
+});

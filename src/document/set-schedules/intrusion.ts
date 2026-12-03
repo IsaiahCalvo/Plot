@@ -6,6 +6,8 @@ import { leadPart } from "./bom.ts";
 import { keptParts } from "../door-kept.ts";
 import { closetsOf, closetSpotsOf } from "../links/types.ts";
 import { drawingNumber } from "../sheet.ts";
+import { seriesPrefix } from "../systems/host.ts";
+import { deviceLeaves } from "../door-leaves.ts";
 
 /**
  * The Intrusion Zone Schedule (Davion, 2026-11-02): one row per Verkada alarm
@@ -54,6 +56,24 @@ function partWords(host: SetScheduleHost, p: IntrusionPoint, words: string): str
   if (!lead || !lead.partNumber.trim() || lead.byOthers) return words;
   const base = words.replace(/\s*\(.*\)\s*$/, "");
   return `${p.role === "dpc" && /\boverhead\b/i.test(lead.description) ? `Overhead ${base}` : base} (${part})`;
+}
+
+/** What an old device on a POPIT is, by its Block's tag prefix. */
+const KEPT_WORDS: Readonly<Record<string, string>> = { DPC: "door contact", DC: "door contact", GB: "glass break", MS: "motion sensor", MP: "relay", PB: "panic button" };
+
+/**
+ * A single-point module says what sits on its sensor loop, and the module itself is new (KAL-612 fixes 162 item 4): the
+ * row read "Single-Point Module (Bosch D9127U), existing, kept" beside a BOM that bought 42 new D9127Us, and never said
+ * "door contact" (blind test set 10 job 04 gap 10; answer E401 A4 names each point "1PT - DC"). A pair of doors reads
+ * "double door contacts" (E202 note 9). A POPIT at a new detector names that detector.
+ */
+function popitWords(host: SetScheduleHost, p: IntrusionPoint, words: string): string {
+  const typical = deviceTypical(host as never, p.device);
+  const fresh = typical?.parts.find((part) => !part.byOthers && !part.existing && /glass break|motion/i.test(part.description));
+  if (fresh) return `${words} at a new ${/glass break/i.test(fresh.description) ? "glass break" : "motion sensor"} (${`${fresh.maker} ${fresh.partNumber}`.trim()})`;
+  const what = KEPT_WORDS[seriesPrefix(host, p.device).toUpperCase()] ?? "device";
+  if (what === "door contact" && deviceLeaves(p.device, typical ?? undefined) === 2) return `${words} at the existing double door contacts`;
+  return `${words} at the existing ${what}`;
 }
 
 /**
@@ -126,7 +146,7 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
       // The part, never the Device's own words: a panic button typed "Panic button under the front desk" printed that
       // where every other row names its part (blind test set 8 job 03 bug 4). The words stay on the Device.
       // A sensor kept on the new panel says so, so the installer tests and rewires it instead of hanging a new one.
-      `${p.firePoints ? fireWords(p, dscOf(p)) : p.role === "be" && isPopexModule(p.device) ? POPEX_WORDS : familyOf(p) ? partWords(host, p, (familyOf(p) === "bosch" ? BOSCH_ROLE_WORDS[p.role] : DSC_ROLE_WORDS[p.role]) || INTRUSION_ROLE_WORDS[p.role]) : INTRUSION_ROLE_WORDS[p.role]}${keptParts(p.device).has("device") ? ", existing, kept" : ""}${hasWireGuardField(p.device) ? ", with wire guard" : ""}`,
+      `${p.firePoints ? fireWords(p, dscOf(p)) : p.role === "be" && isPopexModule(p.device) ? POPEX_WORDS : p.role === "sp" ? popitWords(host, p, partWords(host, p, BOSCH_ROLE_WORDS.sp!)) : familyOf(p) ? partWords(host, p, (familyOf(p) === "bosch" ? BOSCH_ROLE_WORDS[p.role] : DSC_ROLE_WORDS[p.role]) || INTRUSION_ROLE_WORDS[p.role]) : INTRUSION_ROLE_WORDS[p.role]}${keptParts(p.device).has("device") && p.role !== "sp" ? ", existing, kept" : ""}${hasWireGuardField(p.device) ? ", with wire guard" : ""}`,
       locationOf(p.device, host),
       deviceField(p.device, "alarmArea"),
       deviceField(p.device, "alarmDelay"),
