@@ -331,7 +331,8 @@ import { historyHtml, syncSnapMenu } from "./shell/zoom-control.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords } from "./shell/load-failure.ts";
 import { bindShareButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, resetCreateShare, landingRows, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
-import { suiteState } from "./suite/suite-account.ts";
+import { suiteRpc, suiteState } from "./suite/suite-account.ts";
+import { installClientErrorReporter } from "./suite/client-errors.ts";
 import { installHeadMenus, setAccountSource } from "./shell/head-menus.ts";
 import { installSettingsWindow, openSettings } from "./shell/settings-window.ts";
 
@@ -8488,6 +8489,7 @@ function installHeaderAccount(): void {
 async function bootSteps(): Promise<void> {
   watchDragCursor();
   void loadVendorArt(() => render());
+  if (!(globalThis as { plotSuiteOff?: boolean }).plotSuiteOff) installClientErrorReporter(suiteRpc);
   startSuiteLanding({
     paint: () => render(),
     plots: () => state.plots,

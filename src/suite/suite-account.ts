@@ -40,6 +40,10 @@ function suite(): SupabaseClient {
   return client;
 }
 
+export async function suiteRpc(name: string, args: Record<string, unknown>): Promise<unknown> {
+  return suite().rpc(name, args);
+}
+
 function set(patch: Partial<SuiteState>): void {
   state = { ...state, ...patch };
   for (const listener of listeners) listener(state);

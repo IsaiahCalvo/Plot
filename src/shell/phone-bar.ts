@@ -4,7 +4,7 @@ import { otherFileName } from "./open-file-name.ts";
 import { drawingNumber, type Sheet } from "../document/sheet.ts";
 import type { DeskTool } from "../sheet/draw-ui.ts";
 import { chromeState, type PhoneStop } from "./chrome-state.ts";
-import { SAVE_WORD, saveDotClass, saveState } from "./contracts.ts";
+import { saveDotClass, saveState, saveWord } from "./contracts.ts";
 import { icon, type IconName } from "./icons.ts";
 import { TOOL_FACTS } from "./tool-labels.ts";
 import { activeToolSet } from "../document/tool-settings.ts";
@@ -66,7 +66,7 @@ export function renderPhoneChipHtml(sheet: Sheet | null): string {
   const label = sheet ? `${pageName} · Pages` : "Pages";
   return `<button type="button" class="phone-chip" data-phone-stop="sheets" aria-label="${escapeAttr(label)}">
     <b class="num">${escapeAttr(pageName)}</b>${icon("chev", 12)}
-    ${slot("chip-save", `<span class="save-dot ${saveDotClass(value)}" aria-hidden="true"></span><span class="phone-chip-save">${SAVE_WORD[value]}</span>`)}
+    ${slot("chip-save", `<span class="save-dot ${saveDotClass(value)}" aria-hidden="true"></span><span class="phone-chip-save">${saveWord(value)}</span>`)}
   </button>`;
 }
 

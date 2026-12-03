@@ -13,7 +13,7 @@
 import "../styles/save-guard.css";
 import { parsePlotValue, type PlotDocument } from "../document/model.ts";
 import { jsonBody } from "../document/save-body.ts";
-import { SAVE_WORD, saveDotClass, saveState } from "./contracts.ts";
+import { saveDotClass, saveState, saveWord } from "./contracts.ts";
 import { renderSaveStateHtml, saveDetailsShown, setSaveDetailsOpen } from "./title-bar.ts";
 import { jobLock } from "./job-lock.ts";
 import { hideBanner, pulseBanner, showBanner } from "./save-banner.ts";
@@ -419,7 +419,7 @@ function paintSaveState(): void {
   }
   if (hadFocus) document.querySelector<HTMLElement>("[data-save-chip]")?.focus({ preventScroll: true });
   for (const el of document.querySelectorAll(".phone-chip-save")) {
-    el.textContent = SAVE_WORD[value];
+    el.textContent = saveWord(value);
     const dot = el.previousElementSibling;
     if (dot?.classList.contains("save-dot")) dot.className = `save-dot ${saveDotClass(value)}`;
   }
@@ -522,7 +522,9 @@ async function rebaseOnOutside(mine: PlotDocument): Promise<PlotDocument | null>
 }
 
 export function configureSaveGuard(next: Deps): void {
+  const configured = deps !== null;
   deps = next;
+  if (configured) return;
   window.setInterval(() => void followOutsideEdits(), OUTSIDE_POLL_MS);
   // Back on this tab after a spell in another window: look at once, not at the next tick.
   document.addEventListener("visibilitychange", () => { if (!document.hidden) void followOutsideEdits(); });
@@ -552,7 +554,11 @@ export function configureSaveGuard(next: Deps): void {
   window.addEventListener("pageshow", (event) => {
     if (event.persisted && openPath) opened(openPath, revision);
   });
-  window.addEventListener("online", () => retryNow());
+  window.addEventListener("offline", paintSaveState);
+  window.addEventListener("online", () => {
+    paintSaveState();
+    retryNow();
+  });
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest("[data-save-close]")) {
