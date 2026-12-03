@@ -1,3 +1,4 @@
+import { parseAlternate } from "../device-alternate.ts";
 import { isCalculatorId, type LaborCalculatorId } from "./calculators.ts";
 import { LABOR_CREWS, LABOR_RATES, laborTable, type LaborTable } from "./rates.ts";
 
@@ -26,6 +27,8 @@ export type OwnLine = {
   readonly crew?: string;
   readonly perHour?: number;
   readonly note?: string;
+  /** The add alternate it prices in (`labor line --alternate 1`); absent, the base bid. */
+  readonly alternate?: number;
 };
 
 export type JobLabor = {
@@ -89,6 +92,7 @@ export function cleanOwnLine(raw: unknown): OwnLine | undefined {
     ...(hours !== undefined && crew && LABOR_CREWS.some((item) => item.id === crew) ? { crew } : {}),
     ...(hours !== undefined && isAmount(value.perHour) ? { perHour: value.perHour } : {}),
     ...(note ? { note } : {}),
+    ...parseAlternate(value.alternate),
   };
 }
 

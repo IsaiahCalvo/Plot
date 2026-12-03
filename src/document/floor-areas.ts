@@ -1,6 +1,7 @@
 import { isBuildingFloor } from "./floor-label.ts";
 import { buildingKey, deviceTagBuilding, formatDeviceName, nextSequence, requireSeries, type Device, type Stencil } from "./device.ts";
 import { enlargedCrop } from "./enlarged-plans.ts";
+import { printedScalesIn } from "./printed-scale.ts";
 import type { Sheet } from "./sheet.ts";
 
 /**
@@ -27,7 +28,24 @@ export type FloorArea = {
   readonly name?: string;
   /** The added view (enlarged-plans.ts id) whose shown part this area is. */
   readonly viewId?: string;
+  /**
+   * A detail drawn at its own scale on the page, as printed under it ("1/8" = 1'-0""): cables in it measure at that
+   * scale, not the page's (KAL-612 fixes 165). Anchorage's enlarged plans print detail 5 at 1/8" on a 1/4" page (blind
+   * test set 10 job 02, the engineer's enlarged vestibule plans), as a drawing's viewports each keep their own scale.
+   */
+  readonly scale?: string;
+  /**
+   * Where this detail sits on the building's plan: a spot in it and the same spot on another plan Sheet (the reference
+   * plan), in Viewport inches on each. A cable from a vestibule detail to a telecom room shown on the reference plan, or
+   * in another detail pinned to it, measures across that plan (fixes 165; Anchorage, where no route reached a closet).
+   */
+  readonly pin?: DetailPin;
 };
+
+export type DetailPin = { readonly sheetId: string; readonly atXIn: number; readonly atYIn: number; readonly toXIn: number; readonly toYIn: number };
+
+/** A detail is an area with its own scale or pin: the page between two details is no building, so nothing measures across it. */
+export const isDetail = (area: FloorArea | undefined): boolean => Boolean(area && (area.scale || area.pin));
 
 type Box = { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number };
 
@@ -81,7 +99,10 @@ export function floorAreasField(value: unknown): { floorAreas?: readonly FloorAr
     if (typeof item.id !== "string" || !item.id || !nums.every((n) => typeof n === "number" && Number.isFinite(n)) || !isBuildingFloor(item.buildingFloor)) continue;
     if ((item.widthIn as number) <= 0 || (item.heightIn as number) <= 0) continue;
     const text = (key: string): { [k: string]: string } => (typeof item[key] === "string" && (item[key] as string).trim() ? { [key]: (item[key] as string).trim() } : {});
-    out.push({ id: item.id, xIn: item.xIn as number, yIn: item.yIn as number, widthIn: item.widthIn as number, heightIn: item.heightIn as number, buildingFloor: item.buildingFloor, ...text("building"), ...text("name"), ...text("viewId") });
+    const pin = item.pin as Record<string, unknown> | undefined;
+    const pinOk = pin && typeof pin === "object" && typeof pin.sheetId === "string" && pin.sheetId && [pin.atXIn, pin.atYIn, pin.toXIn, pin.toYIn].every((n) => typeof n === "number" && Number.isFinite(n));
+    const pinField = pinOk ? { pin: { sheetId: pin!.sheetId as string, atXIn: pin!.atXIn as number, atYIn: pin!.atYIn as number, toXIn: pin!.toXIn as number, toYIn: pin!.toYIn as number } } : {};
+    out.push({ id: item.id, xIn: item.xIn as number, yIn: item.yIn as number, widthIn: item.widthIn as number, heightIn: item.heightIn as number, buildingFloor: item.buildingFloor, ...text("building"), ...text("name"), ...text("viewId"), ...text("scale"), ...pinField });
   }
   return out.length > 0 ? { floorAreas: out } : {};
 }
@@ -137,5 +158,43 @@ export function settleFloorAreas<T extends AreaDoc>(before: AreaDoc, after: T): 
 export function sheetAtSpot(sheet: Sheet, p: { readonly xIn: number; readonly yIn: number }): Sheet {
   if (!hasFloorAreas(sheet)) return sheet;
   const here = floorAt(sheet, p);
-  return { ...sheet, buildingFloor: here.buildingFloor, ...(here.building ? { building: here.building } : {}) };
+  const at = { ...sheet, buildingFloor: here.buildingFloor, ...(here.building ? { building: here.building } : {}) };
+  const area = floorAreaAt(sheet, p);
+  if (!isDetail(area)) return at;
+  // A detail's own scale stands in for the page's, so every length measured in it reads at the detail's scale.
+  const detailed: Sheet & { detailAreaId?: string } = { ...withDetailScale(at, area!), detailAreaId: area!.id };
+  return detailed;
+}
+
+/** The detail area a Sheet from `sheetAtSpot` stands for, or undefined for a plain Sheet or a part with no detail. */
+export function detailOf(sheet: Sheet): string | undefined {
+  return (sheet as { detailAreaId?: string }).detailAreaId;
+}
+
+/** The detail at a spot on a whole Sheet (an area with a scale or pin), or undefined. */
+export function detailAt(sheet: Sheet, p: { readonly xIn: number; readonly yIn: number }): FloorArea | undefined {
+  const area = hasFloorAreas(sheet) ? floorAreaAt(sheet, p) : undefined;
+  return isDetail(area) ? area : undefined;
+}
+
+/**
+ * A detail's scale, in the plan's own paper inches per real inch: the page's scale times the detail's printed scale over
+ * the page's printed scale (1/8" on a 1/4" page reads at half the page's). Null when the page has no scale or no printed
+ * scale, or the words read as no scale.
+ */
+export function detailScale(sheet: Sheet, area: Pick<FloorArea, "scale">): number | null {
+  const underlay = sheet.viewport.underlay;
+  const page = underlay?.pageScales.find((one) => one.page === underlay.source.page)?.paperInPerWorldIn;
+  const printed = underlay?.source.printed;
+  const own = area.scale ? printedScalesIn(area.scale)[0] : undefined;
+  if (!page || !(page > 0) || !printed || !(printed > 0) || !own) return null;
+  return (page * own) / printed;
+}
+
+function withDetailScale(sheet: Sheet, area: FloorArea): Sheet {
+  const underlay = sheet.viewport.underlay;
+  const scale = area.scale ? detailScale(sheet, area) : null;
+  if (!underlay || !scale) return sheet;
+  const pageScales = underlay.pageScales.map((one) => (one.page === underlay.source.page ? { ...one, label: area.scale!, paperInPerWorldIn: scale } : one));
+  return { ...sheet, viewport: { ...sheet.viewport, underlay: { ...underlay, pageScales } } };
 }

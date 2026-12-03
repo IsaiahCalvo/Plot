@@ -41,7 +41,7 @@ import { lensDevices } from "../systems/lens-roles.ts";
 import { clockDevices, isNetworkSynced, isWireless } from "../systems/clock-roles.ts";
 import { ATS_INTEGRATOR_ID, integratorOnlyIds } from "../systems/lens-sign-typicals.ts";
 import { typicalOfDevice } from "../systems/host.ts";
-import { isAmplifier, isVolumeControl } from "../systems/paging-zones.ts";
+import { isAmplifier, isVolumeControl, zoneFeeds } from "../systems/paging-zones.ts";
 import { intrusionPlan, intrusionRole, isWiredHead, isWirelessRole, type IntrusionRole } from "../systems/intrusion-points.ts";
 import { isTamperTypical } from "../typicals-builtin-plain.ts";
 import { tradeSizeInches } from "../conduit-size.ts";
@@ -432,7 +432,19 @@ function wordsOf(doc: PlotDocument, device: Device, typical: Typical | null): st
 // A vestibule's inner door at an entrance stays inside (Lopatcong MS CR-1-04, "Main Entrance Vestibule, Inner Door").
 const EXTERIOR = /\b(exterior|outside|outdoor)\b/i;
 const HARDWARE_OUTSIDE = /\b(exterior|outdoor)\b(?!\s+trim)/i;
+// A door's place makes it an outside door when its words say where it opens, not "exterior" alone (Worcester's South
+// Division fire station, blind test set 10 job 01, door schedule TY-600: 121a.1 "Vestibule", the public entry's outer
+// pair, 100.9 "Apparatus Bay", the crew's side entry, and T-1.2 "Roof" all open to the outside, yet counted interior
+// until "exterior" was typed into their Locations): an entry door as an entrance, a vestibule's outer door or pair, and a
+// door onto the roof.
+const OUTER_DOOR = /\bouter\s+(?:doors?|pairs?|leaf|leaves|vestibule)\b|\bvestibule\b[^;]*\bouter\b/i;
+const ROOF_DOOR = /\broof\s+(?:doors?|hatch|access)\b|(?:^|[,;]\s*)roof\b(?!\s+(?:stair|level|top))/i;
 const outsideDoor = (words: string) => EXTERIOR.test(words) || (/\bentrance\b/i.test(words) && !/\b(inner|interior|inside)\b/i.test(words));
+/** The place words alone (Location, Door, Description), never a Typical's title: "keyless entry" is no doorway. */
+const outsidePlace = (words: string) => {
+  const entry = words.replace(/\b(?:keyless|card|keypad|pin|code|badge)\s+entry\b/gi, "");
+  return (/\bentry\b/i.test(entry) && !/\b(inner|interior|inside)\b/i.test(entry)) || OUTER_DOOR.test(words) || ROOF_DOOR.test(words);
+};
 
 /** The calculator's lock row for a lock part on the door's Typical; null for a door operator or turnstile. */
 export function lockRateOf(part: Pick<PartSpec, "kind" | "label" | "productId" | "keyText">): string | null {
@@ -699,7 +711,8 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   // Hardware words count only for "exterior" or "outdoor": "entrance" there is a lockset's function and "outside trim" an
   // exit device's lever, on inside doors as often as not.
   const hardware = door.members.map((device) => deviceField(device, "hardware")).join(" ");
-  const outside = outsideDoor(`${words} ${door.door}`) || HARDWARE_OUTSIDE.test(hardware) || typicals.some((typical) => typicalIsOutdoor(typical));
+  const place = door.members.map((device) => [deviceField(device, "location"), deviceField(device, "door"), device.description].join("; ")).join("; ");
+  const outside = outsideDoor(`${words} ${door.door}`) || outsidePlace(`${place}; ${door.door}`) || HARDWARE_OUTSIDE.test(hardware) || typicals.some((typical) => typicalIsOutdoor(typical));
   const doorLocks = typicals.flatMap((typical) => (typical.wiring ? partsWithRowWords(typical) : [])).filter((part) => LOCK_KINDS.has(part.kind) && !part.existing);
   // V2.1.3's MARKED EXIT DOOR (0.75 h): EDC's OWNCS doors with electrified exit devices are all marked exits.
   const marked = doorLocks.some((part) => part.kind === "exitDevice" || /exit device|panic|crash bar/i.test(part.label)) || MARKED_EXIT.test(words);
@@ -715,7 +728,8 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   t.add(!hasReader && !wireless && !locked ? "ac.side.monitor" : wireless ? "ac.side.interior" : marked ? "ac.side.marked" : outside ? "ac.side.exterior" : "ac.side.interior", 1, tag);
   let secondLeaves = 0;
   if (!kept.has("lock")) {
-    const locks = typicals.flatMap((typical) => (typical.wiring ? partsWithRowWords(typical) : [])).filter((part) => LOCK_KINDS.has(part.kind) && !part.existing);
+    // A door operator or sequencer is no lock: it is listed on its own under No rate (operatorHoles).
+    const locks = typicals.flatMap((typical) => (typical.wiring ? partsWithRowWords(typical) : [])).filter((part) => LOCK_KINDS.has(part.kind) && !part.existing && !OPERATOR_PART.test(`${part.label} ${part.productId}`));
     // A lock typed on the door (`--lockModel`) is the one EDC buys and hangs, even where the Typical draws its lock
     // by others (A39's strike); the BOM buys it the same way (bom.ts byLockModel).
     const typed = door.members.map((device) => deviceField(device, "lockModel").trim()).find(Boolean) ?? "";
@@ -1590,6 +1604,18 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
     analogWire += wireRuns(own);
     if (!nyquist) lensHours += t.rate(mount).hours ?? 0;
   }
+  // Kept speakers whose zone a new amplifier now feeds (rates.ts lens.keep): their line is landed again and tested.
+  const feeds = zoneFeeds(doc as never);
+  for (const device of doc.devices) {
+    if (ctx.handled.has(device.id) || statusOf(device) !== "existing" || findBlock(doc.stencil, device.blockId)?.figure !== "speaker") continue;
+    const amp = feeds.get(device.id);
+    if (!amp || !isWork(amp)) continue;
+    ctx.handled.add(device.id);
+    if (nyquist) t.scope = lensScope();
+    t.add("lens.keep", 1, ctx.tag(device));
+    t.scope = null;
+    if (!nyquist) lensHours += t.rate("lens.keep").hours ?? 0;
+  }
   if (analogWire > 0) t.notes.push(`Each speaker wire run is in the speakers' install hours, as EDC's LENS Paging Calculator counts it (it buys the wire as parts only): ${wireRunWords(analogWire - analogLegs, analogLegs)}.`);
   if (lensHours > 0) {
     const day = t.rate("lens.days").hours ?? 1;
@@ -1907,15 +1933,26 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   // station (OWNCS's IX-MV7-W) keeps both.
   const tabletOnly = ownIntercoms(ctx).length > 0 && stations.every((device) => newRunCount(ctx.drawn.get(device.id) ?? []) === 0);
   if (stations.length > 0 && !tabletOnly) {
-    t.add("ac.intercom.mount", 1);
-    if (!stations.every((device) => isOwnerFurnished(device))) {
+    // Once a site, not once a job: EDC prices each school on its own calculator, M28 and M29 once on each (Beaufort's WHS
+    // and CMS quote tools, one a school). Anchorage's three schools each have master stations (blind test set 10 job 02,
+    // the engineer's T001 one-line: 6 masters at 3 schools), and one mount and one set-up for the job left two out.
+    const doorStations = doc.devices.filter((device) => isWork(device) && !isOwnerFurnished(device) && !stations.includes(device) && (categoryOf(doc, device) === "intercoms" || (deviceTypical(doc, device)?.wiring?.parts ?? []).some((part) => part.kind === "intercom" && !part.existing && !part.byOthers)));
+    const separate = sitesSeparate(doc as never);
+    const siteOf = (device: Device): string => (separate ? deviceSite(doc as never, device).toUpperCase() : "");
+    for (const site of [...new Set(stations.map(siteOf))]) {
+      const here = stations.filter((device) => siteOf(device) === site);
+      t.add("ac.intercom.mount", 1);
+      if (here.every((device) => isOwnerFurnished(device))) continue;
       t.add("ac.intercom.setup", 1);
       // M29's 2 h covers a master and one door station; each station past those two takes its own hour (rates.ts).
-      const doorStations = doc.devices.filter((device) => isWork(device) && !isOwnerFurnished(device) && !stations.includes(device) && (categoryOf(doc, device) === "intercoms" || (deviceTypical(doc, device)?.wiring?.parts ?? []).some((part) => part.kind === "intercom" && !part.existing && !part.byOthers)));
-      const setUp = [...stations.filter((device) => !isOwnerFurnished(device)), ...doorStations];
+      const setUp = [...here.filter((device) => !isOwnerFurnished(device)), ...doorStations.filter((device) => siteOf(device) === site)];
       for (const device of setUp.slice(2)) t.add("ac.intercom.station", 1, ctx.tag(device));
     }
+    // A door station at a site with no master station of its own answers another site's: it still takes its hour.
+    const answered = new Set(stations.map(siteOf));
+    for (const device of doorStations) if (!answered.has(siteOf(device))) t.add("ac.intercom.station", 1, ctx.tag(device));
   }
+  operatorHoles(ctx);
   intrusionLabor(ctx);
   commandKeypadLabor(ctx);
   videoLabor(ctx, items);
@@ -1950,8 +1987,42 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   return t;
 }
 
+const OPERATOR_PART = /\b(?:door|gate|barrier arm)?\s*operators?\b|\bsequencer\b/i;
+
+/**
+ * A door operator or vestibule sequencer the job furnishes (its Typical row not by others, not existing): EDC's access
+ * calculators have no row for either, and no maker's sheet found gives install hours (LCN 4600 install guide, Locksmith
+ * Ledger's LCN 6400 and low energy operator install write-ups; searched 2026-12-03), so each is listed under No rate with its doors, never guessed. Anchorage's three schools
+ * replace operators and add sequencers (blind test set 10 job 02, ITB 2026-804 G001 door hardware schedule), which
+ * took typed labor lines. Operators by others keep only the door's own wiring.
+ */
+function operatorHoles(ctx: Ctx): void {
+  const { doc, t } = ctx;
+  for (const device of doc.devices) {
+    if (!isWork(device) || isOwnerFurnished(device)) continue;
+    for (const row of deviceTypical(doc, device)?.parts ?? []) {
+      if (row.byOthers || row.existing || !OPERATOR_PART.test(row.description)) continue;
+      const sequencer = /\bsequencer\b/i.test(row.description);
+      const item = sequencer ? "Vestibule sequencer" : "Door operator";
+      t.miss("Access Control", item, ctx.tag(device), `No EDC calculator or maker's sheet gives install hours for a ${sequencer ? "sequencer" : "door operator"}. Add your own with labor line.`, (row.qty ?? 1) * (row.perLeaf ? deviceLeaves(device, deviceTypical(doc, device) ?? undefined) : 1));
+    }
+  }
+}
+
 /** Head-end gear typed onto the Demolition List with no Device (an old recorder, encoder or supply in a closet). */
-type DemoItemLike = { readonly description?: string; readonly model?: string; readonly qty?: number };
+type DemoItemLike = { readonly description?: string; readonly model?: string; readonly qty?: number; readonly closetId?: string; readonly room?: string };
+
+const HEAD_END_WORDS = /\b(rack|cabinet|enclosure|recorder|dvr|nvr|encoder|decoder|amplifiers?|amps?|mixer|console|head[- ]?end|panel|controller|equipment|power supply|supply|supplies|(?:network|poe|ethernet|data) switch(?:es)?|ups|housing|patch|server|program|transformer|battery|batteries|charger)\b/i;
+
+/**
+ * A row typed in a room that is no closet (`demo add --room`) for a field device, not head-end gear: Ravenwood's 36 old
+ * intercom phones in the classrooms (blind test set 10 job 03, the engineer's E101 to E105 demolition plans) took 36 h as
+ * head-end boxes. Each is one device off the wall, the Device row's half hour. A rack or supply in a room (Baxter's intercom
+ * program rack in Main Office 101) stays a head-end box.
+ */
+function roomDevice(item: DemoItemLike): boolean {
+  return !(item.closetId ?? "").trim() && !!(item.room ?? "").trim() && !HEAD_END_WORDS.test(`${item.description ?? ""} ${item.model ?? ""}`);
+}
 
 /**
  * Taking old gear out (rates.ts demo.device, demo.headend): each Device on the Demolition List, a Remove or the old unit
@@ -1970,7 +2041,8 @@ function demolitionLabor(ctx: Ctx): void {
   const typed = ((doc as { demoItems?: readonly DemoItemLike[] }).demoItems ?? []).filter((item) => item && typeof item === "object");
   for (const item of typed) {
     const qty = typeof item.qty === "number" && Number.isFinite(item.qty) && item.qty > 0 ? item.qty : 1;
-    t.add("demo.headend", qty, `${item.description ?? ""} ${item.model ?? ""}`.trim() || "Demolition List");
+    const words = `${item.description ?? ""} ${item.model ?? ""}`.trim();
+    t.add(roomDevice(item) ? "demo.device" : "demo.headend", qty, words || "Demolition List");
     count += qty;
   }
   if (count > 0 && t.isOn("demolition")) t.notes.push("Demolition counts each item on the Demolition List that no calculator row prices: an old reader or keypad on its upgrade row and old controllers on the takeover row are already priced.");

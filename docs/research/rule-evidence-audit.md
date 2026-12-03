@@ -2864,3 +2864,24 @@ test/typical-gen-av.test.ts gained rows for V37 and V38 in its box-label table; 
 | --- | --- | --- | --- |
 | test/systems-paging.test.ts:34 | V roster ends at V40 | V41 added | OWNCS Nyquist PA p.7 (set 2 job 08); Bogen NQ-ZPMS-G2 information sheet |
 | test/new-project-defaults.test.ts:58 | no PH Block among a new job's Blocks | `PH: "lib-av-v41"` | as above |
+
+## KAL-612 fixes 165 (blind test set 10, item 165: labor and measuring)
+
+| Rule | Evidence | Plot's rule |
+| --- | --- | --- |
+| Intercom mount and set-up once a site | EDC prices each school on its own quote tool: Beaufort's WHS and CMS calculators each carry M28 and M29 once. Anchorage (set 10 job 02, the engineer's one-line) has master stations at three schools; Plot priced one mount and one set-up | On a job whose sites are separate, `ac.intercom.mount` and `ac.intercom.setup` count once a site that has a master station; the hour a station past two counts within each site |
+| Own labor line in an alternate | Anchorage ITB 2026-804, Add Alternate 2: a new pair of gym doors with no Device; `labor line` had no `--alternate` | `labor line --alternate N` prices the line in that alternate |
+| Tier change in an alternate | Anchorage Add Alternate 1 (job 02 gaps, bug 3): "Controller, Mercury 1501 or 1502, qty -1, -1.5 h" beside the MR52 tier | The two fold into one line for the step between the tiers, which names the tier it replaces |
+| Exterior door from its place | Worcester South Division fire station (set 10 job 01), door schedule TY-600: 121a.1 Vestibule (the outer pair), 100.9 Apparatus Bay (crew side door), T-1.2 Roof. All open outside; Plot counted them interior until "exterior" was typed | An entry door that is not inner, a vestibule's outer door or pair, and a roof door count exterior (C6 EXTERIOR) |
+| Room items on the Demolition List | Ravenwood ES (set 10 job 03), demolition plans E101 to E105: 36 classroom intercom phones typed with `demo add --room`, priced as 36 head-end boxes (36 h) | A room row with no head-end words takes `demo.device` (0.5 h); a rack or other head-end gear in a room stays `demo.headend` |
+| A detail measures at its own scale | Anchorage (set 10 job 02), the engineer's enlarged plans: one page holds details 1 to 9, detail 5 (Vestibule 101-A) printed at 1/8" = 1'-0" on a 1/4" page; drawings' viewports each keep their own scale. Plot had added views with their own scale (`viewport add --scale`) and floor areas for a page of several floors, but a placed PDF page read at one scale | `sheet area add/set --scale` gives a detail its printed scale; estimates and drawn home runs in it read at page scale times detail over page printed scale |
+| No measuring across the page between details | Anchorage job 02: Plot measured vestibule doors 50 to 150 ft straight across the page to comm rooms in other details (gaps.md); the paper between details is no building | A closet in another detail, or outside the details, is not reached across the page; the length stays blank until pinned, drawn or typed |
+| A route from a vestibule to its telecom room | Anchorage job 02: no route could run from a vestibule detail to its comm room, so every length was typed (175 ft). `sheet line-up` pins whole Sheets, not one detail | `sheet area set --pin x,y --ref B01 --to X,Y` lays the detail onto the floor plan; the cable measures across that plan to the closet's tag there or in another pinned detail ("across B01"). Plans with no details measure as before (set 1 and set 5 replays unchanged) |
+
+### Owner's calls (fixes 165)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Hours for a kept speaker moved onto a new amplifier | No EDC paging calculator has a reconnect row (LENS PAGING 1.6 prices new speakers only; Nyquist E51 is per amp). EDC's access calculator prices an old point kept on its wire and landed on a new head end at 0.25 h (DPI ONLY, EXISTING, REUSE WIRING). Ravenwood ES keeps 44 speakers and horns on new NQ-A4060-G2 amps | 0.25 h a kept speaker on the LENS crew (`lens.keep`) |
+| Hours for a door operator or a vestibule sequencer the job furnishes | No EDC calculator row; no maker's install guide found states install time (LCN 4600 guide; Locksmith Ledger's LCN 6400 and low energy operator write-ups; searched 2026-12-03). Anchorage's tester typed 8 h an operator and 3 h a sequencer, with no source | No hours: each is listed under No rate with its doors, and the hint says to add a `labor line`. An operator by others keeps only the door's own wiring rows |
+| Exterior from an outside wall on the plan | Plot has no outside-wall line: traced Walls carry no inside or outside, and most jobs trace none | Read from the door's place words only; an outside-wall test waits for a building outline |

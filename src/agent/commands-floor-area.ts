@@ -1,5 +1,6 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
-import { areaBox, floorAreaAt, floorAreasOf, type FloorArea } from "../document/floor-areas.ts";
+import { areaBox, detailScale, floorAreaAt, floorAreasOf, type DetailPin, type FloorArea } from "../document/floor-areas.ts";
+import { printedScalesIn } from "../document/printed-scale.ts";
 import { floorLabel } from "../document/floor-label.ts";
 import { allSheets, drawingNumber, type Sheet } from "../document/sheet.ts";
 import { ArgsError, arg, flag, floorFlag, need, type Args } from "./args.ts";
@@ -24,6 +25,8 @@ function describeArea(document: PlotDocument, sheet: Sheet, area: FloorArea, ind
     ...(area.name ? { name: area.name } : {}),
     rect: [round(box.xIn), round(box.yIn), round(box.widthIn), round(box.heightIn)],
     ...(area.viewId ? { view: area.viewId } : {}),
+    ...(area.scale ? { scale: area.scale } : {}),
+    ...(area.pin ? { pin: { at: [round(area.pin.atXIn), round(area.pin.atYIn)], ref: drawingNumber(area.pin.sheetId), to: [round(area.pin.toXIn), round(area.pin.toYIn)] } } : {}),
     // The Devices it holds, with the tags they carry now.
     devices: document.devices.filter((d) => d.placement.kind === "placed" && d.placement.sheetId === sheet.id && floorAreaAt(sheet, d.placement)?.id === area.id).map((d) => d.name),
   };
@@ -56,6 +59,38 @@ function textPatch(args: Args, key: "building" | "name", limit: number): { [k: s
   const text = value === "true" ? "" : value.trim().replace(/\s+/g, " ");
   if (text.length > limit) throw new ArgsError(`--${key} is ${limit} letters at most`);
   return { [key]: text || undefined };
+}
+
+/**
+ * --scale: the detail's printed scale ("1/8\" = 1'-0\""), "none" takes it off. Checked against the page: the page must
+ * have its own printed scale (sheet plan --printed), or nothing can tell how the detail differs.
+ */
+function scalePatch(sheet: Sheet, args: Args): { scale?: string } {
+  const value = flag(args, "scale");
+  if (value === undefined) return {};
+  const text = value.trim();
+  if (!text || text.toLowerCase() === "none") return { scale: undefined };
+  if (!printedScalesIn(text)[0]) throw new ArgsError(`Plot can't read "${text}" as a scale. Type it as the drawing prints it, like 1/8" = 1'-0" or 1" = 20'-0".`);
+  if (detailScale(sheet, { scale: text }) === null) throw new ArgsError(`${drawingNumber(sheet.id)} has no printed scale, so Plot can't tell how this detail's scale differs. Place its plan with sheet plan --printed first.`);
+  return { scale: text };
+}
+
+/** --pin x,y --ref B01 --to X,Y: a spot in this detail and the same spot on the reference plan; --pin none takes it off. */
+function pinPatch(document: PlotDocument, sheet: Sheet, args: Args): { pin?: DetailPin } {
+  const value = flag(args, "pin");
+  if (value === undefined) return {};
+  if (value.trim().toLowerCase() === "none") return { pin: undefined };
+  const point = (name: string, text: string): [number, number] => {
+    const parts = text.split(/[,\s]+/).filter(Boolean).map(Number);
+    if (parts.length !== 2 || parts.some((n) => !Number.isFinite(n))) throw new ArgsError(`--${name} takes two numbers, x,y in Viewport inches, like 4,6`);
+    return parts as [number, number];
+  };
+  const [atXIn, atYIn] = point("pin", value);
+  const other = findSheetRef(document, need(args, "ref", "the reference plan Sheet the detail sits on, like B01"));
+  if (other.id === sheet.id) throw new ArgsError("--ref names another plan Sheet, the one that shows this detail's place in the building.");
+  if (other.kind !== "plan") throw new ArgsError(`${drawingNumber(other.id)} is not a plan Sheet.`);
+  const [toXIn, toYIn] = point("to", need(args, "to", "the same spot on the reference plan, x,y in Viewport inches"));
+  return { pin: { sheetId: other.id, atXIn, atYIn, toXIn, toYIn } };
 }
 
 function clean(area: FloorArea & { [k: string]: unknown }): FloorArea {
@@ -93,6 +128,8 @@ export function viewFloorStep(sheet: Sheet, viewId: string, args: Args): PlotAct
 
 const FLOOR_WORDS = "A Device in it takes that floor and Building: its tag (a tag Plot made gets the new floor; a typed tag stays), its cable tag, its closet, the schedules and the Legend follow. Outside every area a Device takes the Sheet's floor.";
 
+const DETAIL_WORDS = "For a page of details at their own scales: --scale gives the detail's printed scale, so cables in it measure at that scale, and --pin x,y --ref B01 --to X,Y ties a spot in it to the same spot on the reference plan, so a cable from it measures across that plan to a closet shown there or in another detail pinned to it. The page between two details is never measured across.";
+
 export const FLOOR_AREA_COMMANDS: Command[] = [
   {
     name: "sheet area list",
@@ -102,29 +139,30 @@ export const FLOOR_AREA_COMMANDS: Command[] = [
   },
   {
     name: "sheet area add",
-    usage: 'plot sheet area add <job> <sheet> --rect x,y,w,h --floor P1 [--building "Annex"] [--name "Basement Floor Plan"]',
-    summary: `Mark part of a plan Sheet as another floor, for a page that holds several floor plans (one Sheet per source page). --rect is in Viewport inches, like a Device's spot. ${FLOOR_WORDS}`,
+    usage: 'plot sheet area add <job> <sheet> --rect x,y,w,h --floor P1 [--building "Annex"] [--name "Basement Floor Plan"] [--scale "1/8\" = 1\'-0\""] [--pin x,y --ref B01 --to X,Y]',
+    summary: `Mark part of a plan Sheet as another floor, for a page that holds several floor plans (one Sheet per source page). --rect is in Viewport inches, like a Device's spot. ${FLOOR_WORDS} ${DETAIL_WORDS}`,
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const sheet = planSheet(doc, args);
-        const floor = floorFlag(args);
-        if (floor === undefined) throw new ArgsError("Give --floor: the floor this part of the plan shows, like 2 or P1");
-        const area = clean({ id: crypto.randomUUID(), ...rectArg(args), buildingFloor: floor, ...textPatch(args, "building", 40), ...textPatch(args, "name", 80) });
+        const detail = { ...scalePatch(sheet, args), ...pinPatch(doc, sheet, args) };
+        const floor = floorFlag(args) ?? (Object.keys(detail).length ? sheet.buildingFloor : undefined);
+        if (floor === undefined) throw new ArgsError("Give --floor: the floor this part of the plan shows, like 2 or P1. A detail at its own scale (--scale or --pin) takes the Sheet's floor.");
+        const area = clean({ id: crypto.randomUUID(), ...rectArg(args), buildingFloor: floor, ...textPatch(args, "building", 40), ...textPatch(args, "name", 80), ...detail });
         return [areasStep(sheet, [...floorAreasOf(sheet), area])];
       }, "Add a floor area"),
   },
   {
     name: "sheet area set",
-    usage: 'plot sheet area set <job> <sheet> --area 2 [--rect x,y,w,h] [--floor 2] [--building "Annex"|""] [--name ...]',
-    summary: `Change a floor area: its box, floor, Building ("" for the Sheet's) or name. ${FLOOR_WORDS}`,
+    usage: 'plot sheet area set <job> <sheet> --area 2 [--rect x,y,w,h] [--floor 2] [--building "Annex"|""] [--name ...] [--scale "1/8\" = 1\'-0\""|none] [--pin x,y --ref B01 --to X,Y|--pin none]',
+    summary: `Change a floor area: its box, floor, Building ("" for the Sheet's), name, scale or pin. ${FLOOR_WORDS} ${DETAIL_WORDS}`,
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const sheet = planSheet(doc, args);
         const at = areaIndex(sheet, args);
         const areas = floorAreasOf(sheet);
         const was = areas[at]!;
-        const patch = { ...(flag(args, "rect") !== undefined ? rectArg(args) : {}), ...(floorFlag(args) !== undefined ? { buildingFloor: floorFlag(args)! } : {}), ...textPatch(args, "building", 40), ...textPatch(args, "name", 80) };
-        if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --rect, --floor, --building or --name");
+        const patch = { ...(flag(args, "rect") !== undefined ? rectArg(args) : {}), ...(floorFlag(args) !== undefined ? { buildingFloor: floorFlag(args)! } : {}), ...textPatch(args, "building", 40), ...textPatch(args, "name", 80), ...scalePatch(sheet, args), ...pinPatch(doc, sheet, args) };
+        if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --rect, --floor, --building, --name, --scale or --pin");
         // A new box unties the area from its view.
         const next = clean({ ...was, ...patch, ...(patch.xIn !== undefined ? { viewId: undefined } : {}) });
         return [areasStep(sheet, areas.map((area, i) => (i === at ? next : area)))];

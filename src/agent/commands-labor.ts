@@ -125,12 +125,12 @@ export const LABOR_COMMANDS: Command[] = [
   },
   {
     name: "labor line",
-    usage: "plot labor line <job> [--task \"Move the PA rack and reconnect it\"] [--hours 8 | --dollars 950] [--qty 1] [--per job] [--system Paging] [--crew lens-install | --perHour 175] [--note \"...\"] [--id 2] [--remove]",
-    summary: "Plot Nightly. Add your own labor line for work no Device stands for (a rack move, a trench and hand-holes, a lift rental): --task with --hours (sold at --crew's or --perHour's rate, else the cabling crew's) or flat --dollars, times --qty. It prints and exports with the other lines under --system (Other work if none). --id changes that line (give only what changes); --id with --remove takes it off. With no --task or --id, it lists your lines.",
+    usage: "plot labor line <job> [--task \"Move the PA rack and reconnect it\"] [--hours 8 | --dollars 950] [--qty 1] [--per job] [--system Paging] [--crew lens-install | --perHour 175] [--note \"...\"] [--alternate 1] [--id 2] [--remove]",
+    summary: "Plot Nightly. Add your own labor line for work no Device stands for (a rack move, a trench and hand-holes, a lift rental): --task with --hours (sold at --crew's or --perHour's rate, else the cabling crew's) or flat --dollars, times --qty. It prints and exports with the other lines under --system (Other work if none). --alternate 1 prices it in Add Alternate 1 (0 puts it back in the base bid). --id changes that line (give only what changes); --id with --remove takes it off. With no --task or --id, it lists your lines.",
     run: (ctx, args) => {
       const id = flag(args, "id");
       const task = flag(args, "task");
-      const keys = ["hours", "dollars", "qty", "per", "system", "crew", "perHour", "note"] as const;
+      const keys = ["hours", "dollars", "qty", "per", "system", "crew", "perHour", "note", "alternate"] as const;
       const given = keys.filter((key) => flag(args, key) !== undefined);
       if (!id && task === undefined) {
         if (given.length || bool(args, "remove")) throw new ArgsError("Give the line a --task, or name one to change with --id.");
@@ -163,6 +163,9 @@ export const LABOR_COMMANDS: Command[] = [
         delete base.perHour;
       }
       if (flag(args, "crew") !== undefined) delete base.perHour;
+      const alternate = num(args, "alternate");
+      if (alternate !== undefined && (!Number.isInteger(alternate) || alternate < 0 || alternate > 99)) throw new ArgsError("--alternate takes a whole number from 1 to 99, or 0 for the base bid.");
+      if (alternate === 0) delete base.alternate;
       if (flag(args, "perHour") !== undefined) delete base.crew;
       const line = {
         ...base,
@@ -172,6 +175,7 @@ export const LABOR_COMMANDS: Command[] = [
         ...(dollars !== undefined ? { dollars } : {}),
         ...(amount("qty") !== undefined ? { qty: amount("qty") } : {}),
         ...(amount("perHour") !== undefined ? { perHour: amount("perHour") } : {}),
+        ...(alternate ? { alternate } : {}),
         ...Object.fromEntries((["per", "system", "crew", "note"] as const).flatMap((key) => (flag(args, key) !== undefined ? [[key, flag(args, key)]] : []))),
       };
       if ((line as { hours?: number }).hours === undefined && (line as { dollars?: number }).dollars === undefined) throw new ArgsError("Give the line --hours or --dollars.");
