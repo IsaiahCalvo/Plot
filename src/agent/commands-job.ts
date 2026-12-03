@@ -29,7 +29,7 @@ import { tieInHint } from "../document/systems/paging-tie-in.ts";
 import { readdirSync, statSync } from "node:fs";
 import { listPlotsInJobFolder } from "../document/files.ts";
 import { inspectPlot, renamePlot } from "../document/plot-store.ts";
-import { applyAction } from "../document/model.ts";
+import { applyAction, applyActionsInOneSync } from "../document/model.ts";
 import { defaultPurgePicks, purgeList } from "../document/purge.ts";
 import { clearJournal } from "./journal.ts";
 import { issuePlot, inspectIssuePdf } from "../document/index.ts";
@@ -201,17 +201,29 @@ export const JOB_COMMANDS: Command[] = [
   },
   {
     name: "job field-changes",
-    usage: "plot job field-changes <job> <file.kvjob> [--accept all|1,3,4]",
-    summary: "Read what the field changed in Survey from the job file Survey sends back: Devices moved, retagged or with a new Location, Devices the field found, and red lines. Each is a numbered suggestion and nothing changes. --accept takes the ones named, or all that can be accepted, in one undo step: a red line lands on the Field marks Layer. A found Device with no matching Block is listed under skipped, so you add it by hand. Devices match by their shared id only; a found Device takes the Block named exactly as its Category Type.",
+    usage: "plot job field-changes <job> <file.kvjob> [--pick <suiteId>=<Tag>]... [--accept all|1,3,4]",
+    summary: "Read what the field changed in Survey from the job file Survey sends back: Devices moved, retagged or with a new Location, Devices the field found, and red lines. Each is a numbered suggestion and nothing changes. --accept takes the ones named (or all that can be accepted) in one undo step: a red line lands on the Field marks Layer. Devices match by their shared id plus the named sheet; when still ambiguous, the candidates are listed and --pick chooses which Device to update. A found Device with no matching Block is listed under skipped, so you add it by hand. A found Device takes the Block named exactly as its Category Type.",
     run: async (ctx, args) => {
       const ref = arg(args, 1, "the job file Survey sent back (.kvjob)");
       const file = path.isAbsolute(ref) ? ref : resolveUnderRoot(ctx.root, ref);
       const bytes = new Uint8Array(readFileSync(file));
       const pkg = readFieldPackage(bytes);
       const accept = flag(args, "accept");
+      const picks: Record<string, string> = {};
+      for (const pair of flags(args, "pick")) {
+        const at = pair.lastIndexOf("=");
+        if (at <= 0) throw new ArgsError(`--pick wants a shared id and a Block Tag, as "qa-suite-1=C-1-01", not "${pair}".`);
+        picks[pair.slice(0, at).trim()] = pair.slice(at + 1).trim();
+      }
       // Read against the job as it exports, with the room names its plans fill in, so a Location Plot sent is no change.
-      const listed = fieldSuggestions(await withPlanRoomsCli(openJob(ctx.root, jobArg(args)).document), pkg, await walkPageTurns(bytes));
-      const view = (list: typeof listed.suggestions) => list.map((s) => ({ n: s.n, kind: s.kind, words: s.words }));
+      const listed = fieldSuggestions(await withPlanRoomsCli(openJob(ctx.root, jobArg(args)).document), pkg, await walkPageTurns(bytes), picks);
+      const view = (list: typeof listed.suggestions) =>
+        list.map((s) => ({
+          n: s.n,
+          kind: s.kind,
+          words: s.words,
+          ...(s.kind === "ambiguous" ? { suiteId: s.suiteId, candidates: s.candidates } : {}),
+        }));
       if (accept === undefined) return { from: pkg.sourceApp ?? "unknown", suggestions: view(listed.suggestions), ...(listed.notes.length ? { notes: listed.notes } : {}), next: listed.suggestions.length ? "Accept with --accept all, or name them: --accept 1,3" : fieldSummaryLine(0, listed.notes) };
       const takeAll = accept.trim().toLowerCase() === "all";
       const picked = takeAll ? listed.suggestions : accept.split(",").map((one) => {
@@ -220,16 +232,16 @@ export const JOB_COMMANDS: Command[] = [
         if (!hit) throw new ArgsError(`There is no suggestion ${one.trim()}. This file has ${listed.suggestions.length}.`);
         return hit;
       });
-      const canAccept = (s: (typeof picked)[number]) => s.kind !== "new" || s.blockId !== null;
-      const skipped = takeAll ? picked.filter((s) => !canAccept(s)) : [];
+      const canAccept = (s: (typeof picked)[number]) => s.kind !== "ambiguous" && (s.kind !== "new" || s.blockId !== null);
+      const skipped = takeAll ? picked.filter((s) => s.kind === "new" && s.blockId === null) : [];
       const wanted = takeAll ? picked.filter(canAccept) : picked;
       if (wanted.length === 0) {
         if (skipped.length) return { changed: false, skipped: view(skipped), note: fieldSkipNote(skipped, 0) };
         return { changed: false, note: fieldSummaryLine(0, listed.notes) };
       }
-      const flags = new Map(args.flags);
-      if (!flags.has("label")) flags.set("label", [`Accept ${wanted.length} field ${wanted.length === 1 ? "change" : "changes"}`]);
-      const result = write(ctx, { ...args, flags }, (doc) => acceptActions(doc, wanted));
+      const flagsMap = new Map(args.flags);
+      if (!flagsMap.has("label")) flagsMap.set("label", [`Accept ${wanted.length} field ${wanted.length === 1 ? "change" : "changes"}`]);
+      const result = write(ctx, { ...args, flags: flagsMap }, (doc) => acceptActions(doc, wanted));
       return { ...result, accepted: view(wanted), ...(skipped.length ? { skipped: view(skipped), note: fieldSkipNote(skipped, wanted.length) } : {}) };
     },
   },
@@ -273,9 +285,15 @@ export const JOB_COMMANDS: Command[] = [
         ...(plan.notes.length ? { notes: plan.notes } : {}),
       };
       if (plan.actions.length === 0) return { ...summary, changed: false, note: "Nothing to add: the job already has this walk." };
-      const afterWalk = plan.actions.reduce((current, action) => applyAction({ document: current, action }), document);
+      const afterWalk = plan.after ?? applyActionsInOneSync(document, plan.actions);
       const displaySteps = await unmeasuredPlanSteps(afterWalk, underlayMeasure).catch(() => []);
-      const result = write(ctx, args, [...plan.actions, ...displaySteps], `Import walk${walk.pkg.job?.name ? ` ${walk.pkg.job.name}` : ""}`);
+      const result = write(
+        ctx,
+        args,
+        [...plan.actions, ...displaySteps],
+        `Import walk${walk.pkg.job?.name ? ` ${walk.pkg.job.name}` : ""}`,
+        { holdPages: true },
+      );
       return { ...result, ...summary };
     },
   },

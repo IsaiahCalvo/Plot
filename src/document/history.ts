@@ -1,6 +1,6 @@
 import { typicalCode } from "./typicals.ts";
 import { closetSpotOn, closetSpotsOf, closetTagPoint } from "./links/types.ts";
-import { applyAction, type PlotAction, type PlotDocument, type PlotSelection } from "./model.ts";
+import { applyAction, applyActionsInOneSync, type PlotAction, type PlotDocument, type PlotSelection } from "./model.ts";
 import { MANAGE_ACTION_LABELS } from "./manage-actions.ts";
 import { PATHWAY_ACTION_LABELS } from "./pathway-actions.ts";
 import { ENLARGED_PLAN_ACTION_LABELS } from "./enlarged-plan-actions.ts";
@@ -214,10 +214,15 @@ export function applyBatchWithHistory(input: {
   label: string;
   policy?: CheckpointPolicy;
   now?: Date;
+  holdPages?: boolean;
 }): PlotDocument {
   let next = input.document;
-  for (const action of input.actions) {
-    next = applyAction({ document: next, action, now: input.now });
+  if (input.holdPages && input.actions.length > 1) {
+    next = applyActionsInOneSync(input.document, input.actions, input.now);
+  } else {
+    for (const action of input.actions) {
+      next = applyAction({ document: next, action, now: input.now });
+    }
   }
   input.history.checkpoint({ document: next, label: input.label, policy: input.policy, pickBefore: input.document.selection });
   return next;
@@ -642,6 +647,9 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
     return typical ? `${label} ${typical.family}${typical.number}` : label;
   }
   if (action.type === "editScheduleField" || action.type === "editPatchingField") {
+    if (action.type === "editScheduleField" && action.field === "tag" && action.batch && action.batch.length > 1) {
+      return `Retag ${action.batch.length} Blocks`;
+    }
     const device = before.devices.find((item) => item.id === action.deviceId);
     const word = PATCH_FIELD_WORD[action.field] ?? action.field.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().replace(/^./, (first) => first.toUpperCase());
     return device ? `Edit ${device.name}: ${word}` : label;

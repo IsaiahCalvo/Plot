@@ -86,6 +86,7 @@ import { putCoverPicture } from "./shell/front-picture-panel.ts";
 import {
   applyAction,
   applyActionHoldingPages,
+  applyActionsInOneSync,
   settleDragPages,
   previewAction,
   PatchingClashError,
@@ -4834,9 +4835,25 @@ async function importFieldChanges(): Promise<void> {
     const turns = await walkPageTurns(bytes);
     const rooms = await roomsForBlankLocations(state.document).catch(() => []);
     if (!state.document) return;
-    const { suggestions, notes } = fieldSuggestions(withRoomsFilled(state.document, rooms), pkg, turns);
+    const base = withRoomsFilled(state.document, rooms);
     const source = pkg.sourceApp === "survey" ? "Survey" : pkg.sourceApp === "walkthru" ? "Walkthru" : pkg.sourceApp === "plot" ? "Plot" : file.name;
-    openFieldReview({ suggestions, notes, source, onAccept: (picked) => void acceptFieldChanges(picked) });
+    const picks: Record<string, string> = {};
+    const show = (): void => {
+      const { suggestions, notes, choices } = fieldSuggestions(base, pkg, turns, picks);
+      openFieldReview({
+        suggestions,
+        notes,
+        choices,
+        source,
+        onAccept: (picked) => void acceptFieldChanges(picked),
+        onPick: (pickKey, deviceId) => {
+          if (deviceId) picks[pickKey] = deviceId;
+          else delete picks[pickKey];
+          show();
+        },
+      });
+    };
+    show();
   } catch (error) {
     setStatus(error instanceof Error ? error.message : String(error), "error");
   }
@@ -4850,8 +4867,11 @@ async function acceptFieldChanges(picked: readonly FieldSuggestion[]): Promise<v
     // Show what changed: the first Sheet a taken change lands on.
     const sheetOf = (s: FieldSuggestion): string | undefined => {
       if ("sheetId" in s) return s.sheetId;
-      const at = state.document?.devices.find((d) => d.id === s.deviceId)?.placement;
-      return at?.kind === "placed" ? at.sheetId : undefined;
+      if ("deviceId" in s) {
+        const at = state.document?.devices.find((d) => d.id === s.deviceId)?.placement;
+        return at?.kind === "placed" ? at.sheetId : undefined;
+      }
+      return undefined;
     };
     const firstSheet = picked.map(sheetOf).find(Boolean);
     if (firstSheet && firstSheet !== state.selectedSheetId) turnToSheet(firstSheet);
@@ -4926,10 +4946,10 @@ async function landWalk(plan: WalkPlan, source: string): Promise<void> {
     const label = `Import walk ${source}`;
     // Imported .kvjob PDFs arrive unmeasured (`measured: false`); measure their Contrast/tone right away so gray
     // line drawings land readable on first paint and stay settled after reload (#595).
-    const afterWalk = plan.actions.reduce((current, action) => applyAction({ document: current, action }), state.document);
+    const afterWalk = plan.after ?? applyActionsInOneSync(state.document, plan.actions);
     const displaySteps = await unmeasuredPlanSteps(afterWalk, measureOfUnderlay).catch(() => []);
     if (!state.document || blocksEdits()) return;
-    state.document = applyBatchWithHistory({ history, document: state.document, actions: [...plan.actions, ...displaySteps], label });
+    state.document = applyBatchWithHistory({ history, document: state.document, actions: [...plan.actions, ...displaySteps], label, holdPages: true });
     // Show what came in: the first Sheet the walk added.
     const first = allSheets(state.document).find((sheet) => drawingNumber(sheet.id) === plan.pages.find((page) => page.isNew)?.sheet);
     if (first && first.id !== state.selectedSheetId) turnToSheet(first.id);

@@ -102,7 +102,7 @@ import { normalizeClean, type ScanClean } from "./scan-clean.ts";
 import {
   createUnplacedDeviceOn,
   deleteDeviceOn,
-  dropDeviceOn,
+  dropDevicesOn,
   moveDevicesOn,
   emptyDeviceCatalog,
   isDeviceDeleteMode,
@@ -249,6 +249,7 @@ import { cloneSheetForDuplicate, devicesAfterDuplicate, relinkDuplicatedDevices 
 import {
   applyScheduleExcelOn,
   editScheduleFieldOn,
+  renameDevicesOn,
   scheduleTypeBlock,
   emptyScheduleCopies,
   isOpenScheduleKind,
@@ -799,8 +800,30 @@ export type PlotAction =
    */
   | { readonly type: "setDrawingScale"; readonly sheetId: string; readonly label: string | null }
   /** `ownTypical`: the drop names its own Typical next, so the Block's library default stays out of the job (bughunt 19). */
-  /** `tag` and `suiteId`: a Device the field found (KAL-619) keeps the Tag and shared id Survey gave it. */
-  | { readonly type: "dropDevice"; readonly sheetId: string; readonly blockId: string; readonly xIn: number; readonly yIn: number; readonly ownTypical?: boolean; readonly tag?: string; readonly suiteId?: string }
+  /** `tag`, `suiteId`, `location`, `wing`: a Device from Walkthru or Survey keeps its suite fields (#674); `more` batches bulk drops (#672). */
+  | {
+      readonly type: "dropDevice";
+      readonly sheetId: string;
+      readonly blockId: string;
+      readonly xIn: number;
+      readonly yIn: number;
+      readonly ownTypical?: boolean;
+      readonly tag?: string;
+      readonly suiteId?: string;
+      readonly location?: string;
+      readonly wing?: string;
+      readonly more?: readonly {
+        readonly sheetId: string;
+        readonly blockId: string;
+        readonly xIn: number;
+        readonly yIn: number;
+        readonly ownTypical?: boolean;
+        readonly tag?: string;
+        readonly suiteId?: string;
+        readonly location?: string;
+        readonly wing?: string;
+      }[];
+    }
   | { readonly type: "createUnplacedDevice"; readonly blockId: string; readonly buildingFloor?: number; readonly ownTypical?: boolean }
   /** Take placed Devices off their plans and back to the Schedule: a spot the owner designates later (Daybright gap 4). */
   | { readonly type: "unplaceDevices"; readonly deviceIds: readonly string[] }
@@ -967,7 +990,14 @@ export type PlotAction =
       readonly blocks?: Readonly<Record<string, string>>;
       readonly rooms?: AutoRooms;
     }
-  | { readonly type: "editScheduleField"; readonly deviceId: string; readonly field: ScheduleField | "tag"; readonly value: string }
+  | {
+      readonly type: "editScheduleField";
+      readonly deviceId: string;
+      readonly field: ScheduleField | "tag";
+      readonly value: string;
+      /** Batch of tag renames validated against the final tag set, so two Devices can swap tags in one step (#673). */
+      readonly batch?: readonly { readonly deviceId: string; readonly value: string }[];
+    }
   /** Swap the Block (the camera or door model) of many Devices in one step: a pick, or every one in the job. */
   | { readonly type: "setDevicesBlock"; readonly deviceIds: readonly string[]; readonly value: string }
   /** One schedule field on many Devices, one undo step: the Zone or Tap of ten picked speakers. */
@@ -2276,31 +2306,6 @@ function setSheetBuildingFloorOn(input: {
   };
 }
 
-function dropDeviceActionOn(input: {
-  document: PlotDocument;
-  sheetId: string;
-  blockId: string;
-  xIn: number;
-  yIn: number;
-  now?: Date;
-}): PlotDocument {
-  const sheet = requireSheet(input.document, input.sheetId);
-  // Only a floor plan (bughunt 9, left item 1): a Device dropped on the cover, the legend or a riser is on no plan.
-  if (!holdsDevices(sheet)) throw new PlotDocumentError(notAFloorPlanMessage(input.document, sheet, "Place"));
-  const devices = wrapDeviceError(() =>
-    dropDeviceOn({
-      stencil: input.document.stencil,
-      devices: input.document.devices,
-      sheet,
-      blockId: input.blockId,
-      xIn: input.xIn,
-      yIn: input.yIn,
-      symbolSizeIn: projectSymbolSizeIn(input.document),
-    }),
-  );
-  return withDevices(input.document, devices, input.now);
-}
-
 function createUnplacedDeviceActionOn(input: {
   document: PlotDocument;
   blockId: string;
@@ -2435,15 +2440,43 @@ export function withTagScope<T>(document: Pick<PlotDocument, "tagCounters" | "se
   return withTagCounters(document.tagCounters, () => withTagBuildings(sheetBuildingsOf(document.sections), work));
 }
 
+function holdTouchedForAction(before: PlotDocument, core: PlotDocument, action: PlotAction): PlotDocument {
+  if (core === before) return core;
+  if (action.type === "dropDevice" && action.more?.length) {
+    const sheetIds = new Set<string>([action.sheetId]);
+    for (const item of action.more) sheetIds.add(item.sheetId);
+    let next = core;
+    for (const sheetId of sheetIds) next = holdTouched(before, next, sheetId, "each");
+    return next;
+  }
+  const mode = holdModeFor(action);
+  return mode ? holdTouched(before, core, mode.sheetId, mode.mode) : core;
+}
+
 /** Every edit, then associative Dimensions follow whatever they are tied to. */
 export function applyAction(input: { document: PlotDocument; action: PlotAction; now?: Date }): PlotDocument {
   const edited = withTagScope(input.document, () => applyActionCore(input));
   // A Device on a part of the plan that shows another floor takes that floor (floor-areas.ts, KAL-717).
   const core = edited === input.document ? edited : withTagScope(edited, () => settleFloorAreas(input.document, edited));
-  const mode = holdModeFor(input.action);
-  const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
+  const held = holdTouchedForAction(input.document, core, input.action);
   // Outlines set By layer take their Layer's color, weight and dash after every step (layer-style.ts).
   return syncStep(input.document, syncByLayer(notesOffPlanInStep(input.document, held, input.action)), input.action);
+}
+
+/**
+ * Run a batch of independent core actions (e.g. walk import planning, #672) and run `syncStep` once at the end
+ * rather than after every individual action.
+ */
+export function applyActionsInOneSync(document: PlotDocument, actions: readonly PlotAction[], now?: Date): PlotDocument {
+  if (actions.length === 0) return document;
+  let held = document;
+  for (const action of actions) {
+    const edited = withTagScope(held, () => applyActionCore({ document: held, action, now }));
+    const core = edited === held ? edited : withTagScope(edited, () => settleFloorAreas(held, edited));
+    const afterHold = holdTouchedForAction(held, core, action);
+    held = syncByLayer(notesOffPlanInStep(held, afterHold, action));
+  }
+  return syncStep(document, held, actions[actions.length - 1]!);
 }
 
 /** A plan placed again, cropped, sized or moved under a hand-set Notes block gives the block back to Plot (notes-off-plan.ts). */
@@ -2462,8 +2495,7 @@ function notesOffPlanInStep(before: PlotDocument, after: PlotDocument, action: P
  */
 export function previewAction(input: { document: PlotDocument; action: PlotAction; now?: Date }): PlotDocument {
   const core = syncByLayer(withTagScope(input.document, () => applyActionCore(input)));
-  const mode = holdModeFor(input.action);
-  return mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
+  return holdTouchedForAction(input.document, core, input.action);
 }
 
 /** Everything that follows an edit in the same step, from the document before it to the edit's own result. */
@@ -2599,7 +2631,16 @@ export function settleDragPages(after: PlotDocument, from?: PlotDocument): PlotD
       const sections = lay(next);
       if (sections !== next.sections) next = { ...next, sections: sections as PlotDocument["sections"] };
     }
-    const drawn = next === after ? after : syncStep(after, next, { type: "clearSelection" });
+    let drawn = after;
+    if (next !== after) {
+      // `settleHeldPages` right below lays out schedules and wall layouts once; skip laying them out a first time here.
+      pagesHeld += 1;
+      try {
+        drawn = syncStep(after, next, { type: "clearSelection" });
+      } finally {
+        pagesHeld -= 1;
+      }
+    }
     settled = settleHeldPages(drawn);
   } finally {
     issuesWait -= 1;
@@ -2616,7 +2657,14 @@ export function settleHeldPages(after: PlotDocument): PlotDocument {
   const walledOnce = withWallFieldSheets(laid);
   const walled = walledOnce === laid.sections ? walledOnce : withSetScheduleSheets({ ...laid, sections: walledOnce as PlotDocument["sections"] });
   const sections = walled === laid.sections ? scheduled : walled;
-  return sections === after.sections ? after : syncStep(after, { ...after, sections: sections as PlotDocument["sections"] }, { type: "clearSelection" });
+  if (sections === after.sections) return after;
+  // Schedules and wall layouts are already laid out above; hold them so `syncStep` doesn't lay them out again.
+  pagesHeld += 1;
+  try {
+    return syncStep(after, { ...after, sections: sections as PlotDocument["sections"] }, { type: "clearSelection" });
+  } finally {
+    pagesHeld -= 1;
+  }
 }
 
 let pagesHeld = 0;
@@ -3476,31 +3524,44 @@ function applyActionCore(input: {
         now: input.now,
       });
     case "dropDevice": {
-      const placed = withDroppedStrobeMatched(document, dropDeviceActionOn({
-        document: action.ownTypical ? document : readyBlockDefault(document, action.blockId),
-        sheetId: action.sheetId,
-        blockId: action.blockId,
-        xIn: action.xIn,
-        yIn: action.yIn,
-        now: input.now,
-      }));
+      const items = action.more?.length ? [action, ...action.more] : [action];
+      let ready = document;
+      const readiedBlocks = new Set<string>();
+      for (const item of items) {
+        if (!item.ownTypical && !readiedBlocks.has(item.blockId)) {
+          readiedBlocks.add(item.blockId);
+          ready = readyBlockDefault(ready, item.blockId);
+        }
+      }
+      const sheetsById = new Map(allSheets(ready).map((sheet) => [sheet.id, sheet]));
+      const drops = items.map((item) => {
+        const sheet = sheetsById.get(item.sheetId);
+        if (!sheet) throw new PlotDocumentError(`Page ${item.sheetId} is not in this Project`);
+        if (!holdsDevices(sheet)) throw new PlotDocumentError(notAFloorPlanMessage(ready, sheet, "Place"));
+        return {
+          sheet,
+          blockId: item.blockId,
+          xIn: item.xIn,
+          yIn: item.yIn,
+          tag: item.tag,
+          suiteId: item.suiteId,
+          wing: item.wing,
+          location: item.location,
+        };
+      });
+      const devices = wrapDeviceError(() =>
+        dropDevicesOn({
+          stencil: ready.stencil,
+          devices: ready.devices,
+          drops,
+          symbolSizeIn: projectSymbolSizeIn(ready),
+        }),
+      );
+      const placed = withDroppedStrobeMatched(document, withDevices(ready, devices, input.now));
       // A speaker dropped on its Block's Typical buys EDC's (paging-speaker-default.ts); one on a Typical of his own keeps none.
       // On a job the owner furnishes (owner-furnish.ts), a new Device comes in owner furnished.
-      const dropped = withOwnerFurnishedDrops(document, action.ownTypical ? placed : withDroppedSpeakerModel(document, placed));
-      const tag = action.tag?.trim();
-      const suiteId = action.suiteId?.trim();
-      if (!tag && !suiteId) return dropped;
-      const before = new Set(document.devices.map((device) => device.id));
-      const added = dropped.devices.find((device) => !before.has(device.id));
-      if (!added) return dropped;
-      const kept = suiteId ? { ...dropped, devices: dropped.devices.map((device) => (device.id === added.id ? { ...device, suiteId } : device)) } : dropped;
-      if (!tag || tag === added.name) return kept;
-      try {
-        return applyActionCore({ document: kept, action: { type: "editScheduleField", deviceId: added.id, field: "tag", value: tag }, now: input.now });
-      } catch {
-        // A Tag the job already uses: the Device keeps the next free one, and the checker names the clash to fix.
-        return kept;
-      }
+      const allOwnTypical = items.every((item) => item.ownTypical === true);
+      return withOwnerFurnishedDrops(document, allOwnTypical ? placed : withDroppedSpeakerModel(document, placed));
     }
     case "unplaceDevices": {
       const ids = new Set(action.deviceIds);
@@ -4534,6 +4595,10 @@ function applyActionCore(input: {
       }
     }
     case "editScheduleField": {
+      if (action.field === "tag" && action.batch?.length) {
+        const devices = wrapDeviceError(() => renameDevicesOn(document.devices, action.batch!, document.sections));
+        return withDevices(document, devices, input.now);
+      }
       // A Device changed to another Block brings that Block's library Typical into the job, as a drop does (mark-up
       // day walk, 2026-11-09: a CD53 changed to a CD63 was left with no Typical, no cable and six blank schedule facts).
       const typed = action.field === "type" ? scheduleTypeBlock(document, action.deviceId, action.value) : undefined;

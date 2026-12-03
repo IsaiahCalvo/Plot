@@ -1,4 +1,4 @@
-import { fieldSummaryLine, type FieldSuggestion } from "../document/field-changes.ts";
+import { fieldSummaryLine, type FieldChoice, type FieldSuggestion } from "../document/field-changes.ts";
 
 /**
  * Field changes from Survey (KAL-619): each suggestion the job file brings back, ticked, for the designer to accept
@@ -12,7 +12,7 @@ function escapeHtml(value: string): string {
 
 const CLOSE_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
 
-const GROUPS: readonly { readonly kind: FieldSuggestion["kind"]; readonly title: string }[] = [
+const GROUPS: readonly { readonly kind: Exclude<FieldSuggestion["kind"], "ambiguous">; readonly title: string }[] = [
   { kind: "move", title: "Moved" },
   { kind: "tag", title: "Retagged" },
   { kind: "location", title: "New Location" },
@@ -20,12 +20,48 @@ const GROUPS: readonly { readonly kind: FieldSuggestion["kind"]; readonly title:
   { kind: "redline", title: "Red lines" },
 ];
 
-/** A found Device with no Block of its name can't be accepted here: it stays listed, unticked. */
+/** A found Device with no Block of its name, or an ambiguous shared id, can't be accepted here: it stays listed, unticked. */
 export function canAccept(s: FieldSuggestion): boolean {
+  if (s.kind === "ambiguous") return false;
   return s.kind !== "new" || s.blockId !== null;
 }
 
-export function renderFieldReviewHtml(input: { suggestions: readonly FieldSuggestion[]; notes: readonly string[]; source: string }): string {
+function choiceGroup(suggestions: readonly FieldSuggestion[], choices?: readonly FieldChoice[]): string {
+  const list: readonly FieldChoice[] = choices && choices.length > 0
+    ? choices
+    : suggestions
+        .filter((s): s is Extract<FieldSuggestion, { kind: "ambiguous" }> => s.kind === "ambiguous")
+        .map((s) => ({
+          pickKey: s.pickKey,
+          suiteId: s.suiteId,
+          label: `${s.tag || "Field item"}${s.sheet ? ` on ${s.sheet}` : ""}`,
+          candidates: s.candidates,
+        }));
+  if (list.length === 0) return "";
+  const unresolved = list.filter((c) => !c.pickedDeviceId).length;
+  const hint = unresolved > 0
+    ? `<p class="wr-hint">More than one Block shares this id. Pick which one gets the field changes, or leave it out.</p>`
+    : `<p class="wr-hint">Pick a different Block or Leave out to change your choice.</p>`;
+  const rows = list.map((choice, index) => {
+    const options = [
+      `<option value="">Leave out</option>`,
+      ...choice.candidates.map(
+        (cand) =>
+          `<option value="${escapeHtml(cand.deviceId)}"${cand.deviceId === choice.pickedDeviceId ? " selected" : ""}>${escapeHtml(cand.tag)} (${escapeHtml(cand.sheet)})</option>`,
+      ),
+    ];
+    return `<li class="wr-li wr-pick"><label class="ir-why" for="fr-pick-device-${index}">${escapeHtml(choice.label)}</label><select id="fr-pick-device-${index}" class="p-input ir-pick" data-fr-pick-device="${escapeHtml(choice.pickKey)}" aria-label="Block for ${escapeHtml(choice.label)}">${options.join("")}</select></li>`;
+  });
+  return `
+    <section class="ir-group">
+      <h3>Choose which Block <span class="num">${list.length}</span></h3>
+      ${hint}
+      <ul class="ir-rows">${rows.join("")}</ul>
+    </section>`;
+}
+
+export function renderFieldReviewHtml(input: { suggestions: readonly FieldSuggestion[]; notes: readonly string[]; choices?: readonly FieldChoice[]; source: string }): string {
+  const pickers = choiceGroup(input.suggestions, input.choices);
   const groups = GROUPS.map((group) => {
     const rows = input.suggestions.filter((s) => s.kind === group.kind);
     if (rows.length === 0) return "";
@@ -51,7 +87,7 @@ export function renderFieldReviewHtml(input: { suggestions: readonly FieldSugges
           <button type="button" class="p-btn is-icon dialog-x" data-fr-close aria-label="Close">${CLOSE_SVG}</button>
         </div>
         <p class="dialog-sub">${sub}</p>
-        <div class="ir-list">${groups}${notes}</div>
+        <div class="ir-list">${pickers}${groups}${notes}</div>
         <div class="dialog-actions">
           <button type="button" class="secondary" data-fr-close>${count ? "Not now" : "Close"}</button>
           ${count ? `<button type="button" data-fr-accept>Accept ${count}</button>` : ""}
@@ -67,20 +103,34 @@ export function closeFieldReview(): void {
   mounted = null;
 }
 
-/** Show the review. `onAccept` gets the ticked suggestions. */
-export function openFieldReview(input: { suggestions: readonly FieldSuggestion[]; notes: readonly string[]; source: string; onAccept: (picked: FieldSuggestion[]) => void }): void {
+/** Show the review. `onAccept` gets the ticked suggestions; `onPick` resolves an ambiguous shared id. */
+export function openFieldReview(input: {
+  suggestions: readonly FieldSuggestion[];
+  notes: readonly string[];
+  choices?: readonly FieldChoice[];
+  source: string;
+  onAccept: (picked: FieldSuggestion[]) => void;
+  onPick?: (pickKey: string, deviceId: string) => void;
+}): void {
+  const scroll = mounted?.querySelector(".ir-list")?.scrollTop ?? 0;
   closeFieldReview();
   const host = document.createElement("div");
   host.innerHTML = renderFieldReviewHtml(input);
   const root = host.firstElementChild as HTMLElement;
   document.body.append(root);
   mounted = root;
+  const listEl = root.querySelector<HTMLElement>(".ir-list");
+  if (listEl) listEl.scrollTop = scroll;
+  root.querySelectorAll<HTMLSelectElement>("[data-fr-pick-device]").forEach((select) =>
+    select.addEventListener("change", () => input.onPick?.(select.dataset.frPickDevice ?? "", select.value)),
+  );
   const picked = (): FieldSuggestion[] => {
     const on = new Set([...root.querySelectorAll<HTMLInputElement>("[data-fr-pick]")].filter((box) => box.checked).map((box) => Number(box.dataset.frPick)));
     return input.suggestions.filter((s) => on.has(s.n));
   };
   const accept = root.querySelector<HTMLButtonElement>("[data-fr-accept]");
-  root.addEventListener("change", () => {
+  root.addEventListener("change", (event) => {
+    if ((event.target as HTMLElement | null)?.matches("[data-fr-pick-device]")) return;
     if (!accept) return;
     const n = picked().length;
     accept.disabled = n === 0;

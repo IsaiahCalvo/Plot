@@ -20,10 +20,20 @@ export type Command = {
 };
 
 /** Open the job named by the first positional, apply the steps as one undo step, and report it. */
-export function write(ctx: Ctx, args: Args, steps: Step[] | ((document: PlotDocument) => Step[]), label?: string): StepResult {
+export function write(
+  ctx: Ctx,
+  args: Args,
+  steps: Step[] | ((document: PlotDocument) => Step[]),
+  label?: string,
+  options?: { holdPages?: boolean },
+): StepResult {
   const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
   const list = typeof steps === "function" ? steps(job.document) : steps;
-  const { document: _document, ...result } = applySteps(job, list, { label: flag(args, "label") ?? label, dryRun: bool(args, "dry-run") });
+  const { document: _document, ...result } = applySteps(job, list, {
+    label: flag(args, "label") ?? label,
+    dryRun: bool(args, "dry-run"),
+    ...(options?.holdPages ? { holdPages: true } : {}),
+  });
   return result;
 }
 
