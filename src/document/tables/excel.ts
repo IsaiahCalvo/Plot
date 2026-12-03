@@ -87,7 +87,8 @@ function occurrenceKeys(cells: readonly string[]): string[] {
 }
 
 const STATUS_TAIL = new RegExp(
-  `\\s+\\((?:Existing|Future|Replaces Existing|Relocated from [^()]*|${Object.values(STATUS_WORDS)
+  // "Owner furnished, EDC installs": the owner's words in workbooks written before fix 160 still read as a status.
+  `\\s+\\((?:Existing|Future|Replaces Existing|Relocated from [^()]*|Owner furnished, EDC installs|${Object.values(STATUS_WORDS)
     .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
     .join("|")})\\)$`,
   "i",

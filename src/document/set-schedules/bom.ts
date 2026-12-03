@@ -66,6 +66,7 @@ import { jobTypeWords } from "../typical-job-words.ts";
 import { doorHasNoLock, readerSwapOnly } from "../door-takeover.ts";
 import { alarmPower } from "../systems/intrusion-power.ts";
 import { AUX_SUPPLY } from "../typical-gen/presets/alarm-f141-parts.ts";
+import { isCallSwitchRow, replacedCallSwitchSpeakers } from "../call-switch-pair.ts";
 import { doorPartRole, keepsReader, keepsRow, keptParts, type KeptPart } from "../door-kept.ts";
 import { defaultDeskStations } from "../desk-station-default.ts";
 import { isVerkadaDesk } from "../desk-station.ts";
@@ -770,7 +771,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       }
       // A spare ACP beside an iSTAR kit with no doors on it buys nothing (panel-layout/build.ts spareKit).
       const spare = panel && spareAcps(host, bucket.devices);
-      let what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : bucket.kept ? `${named} (existing${bucket.keptWords === "device" ? "" : ` ${bucket.keptWords}`}, kept)` : named) : byOthers ? `${bucket.category} (by others)` : spare ? `${bucket.category}, spare: no doors land on it, so no kit is bought` : panel ? `${bucket.category}${panelBoardsWords(host, bucket.devices)}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
+      let what = typical ? (bucket.owner ? `${named} (owner furnished, contractor installs)` : bucket.kept ? `${named} (existing${bucket.keptWords === "device" ? "" : ` ${bucket.keptWords}`}, kept)` : named) : byOthers ? `${bucket.category} (by others)` : spare ? `${bucket.category}, spare: no doors land on it, so no kit is bought` : panel ? `${bucket.category}${panelBoardsWords(host, bucket.devices)}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
       // A LENS cabinet is bought whole and drawn on its wall layout: it names itself, it is not short a Typical
       // (look passes 6 and 9: CPC and Calvary printed "LENS, no Typical yet" for their expansions).
       const cabinet = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "lensPanel") ? lensCabinet(bucket.block) : null;
@@ -876,6 +877,9 @@ function boughtFor(host: SetScheduleHost, part: TypicalPart, device: Device): bo
   if (readerSwapOnly(device) && !/license/i.test(part.description)) return false;
   // A door's lock, contact or REX said existing and kept (device status ... --keep) is not bought (KAL-693, Lopatcong MS).
   if (keepsRow(device, part, typicalOf(host, device))) return false;
+  // A vandal-resistant call switch drawn alone in the room (V40) stands in for the speaker's own decora switch (V38's
+  // NQ-E7020): the room buys one switch (blind test set 9 job 02 round 5 bug 1; call-switch-pair.ts).
+  if (replacedCallSwitchSpeakers(host as never).has(device.id) && isCallSwitchRow(typicalOf(host, device), part)) return false;
   // A door with no lock buys no lock, transfer or release relay (Paterson, hub job 164 gap 2).
   if (doorHasNoLock(device) && (DOOR_HARDWARE_ROW.test(`${part.description} ${part.partNumber}`) || /\brelay\b|ACC-IOX-RELAY/i.test(`${part.description} ${part.partNumber}`))) return false;
   if (/\bby others\b|\blocksmith\b|\bowner\b/i.test(deviceField(device, "hardware")) && DOOR_HARDWARE_ROW.test(`${part.description} ${part.partNumber}`)) return false;
@@ -2290,7 +2294,9 @@ function leftOutWords(host: SetScheduleHost, riding: ReadonlySet<string>): strin
   const moved = rest.filter((device) => isWork(device) && statusOf(device) === "relocate").length;
   const gc = rest.filter((device) => isWork(device) && isGcHandhole(host, device)).length;
   const alternate = rest.filter((device) => isWork(device) && !isGcHandhole(host, device) && alternateOf(device) !== null).length;
-  const parts = [existing ? `${existing} existing` : "", moved ? `${moved} relocated` : "", future ? `${future} future` : "", gc ? `${gc} hand-hole${gc === 1 ? "" : "s"} by the GC` : "", alternate ? `${alternate} in add alternates, listed below` : ""].filter(Boolean);
+  // The Total row prints last, under the add alternates' groups (tables/spec.ts), so it points up to them: Anchorage's
+  // Total read "listed below" over Add Alternate 1 groups printed above it (blind test set 9 job 04, rounds 4 and 5).
+  const parts = [existing ? `${existing} existing` : "", moved ? `${moved} relocated` : "", future ? `${future} future` : "", gc ? `${gc} hand-hole${gc === 1 ? "" : "s"} by the GC` : "", alternate ? `${alternate} in add alternates, listed above` : ""].filter(Boolean);
   return parts.length ? `New work only. The plans and Legend also show ${parts.join(", ")}` : "";
 }
 

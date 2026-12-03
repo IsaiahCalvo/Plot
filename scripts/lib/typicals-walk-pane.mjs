@@ -100,7 +100,7 @@ export async function checkPartsPinLibrary(ctx, page) {
   await page.waitForTimeout(300);
   await page.click("[data-ty-save-library]");
   await page.waitForTimeout(800);
-  await page.click('summary:has-text("EDC library")');
+  await page.click('summary:has-text("Library (")');
   await page.waitForTimeout(300);
   const library = await page.evaluate(() => [...document.querySelectorAll(".ty-lib-row .ty-code")].map((node) => node.textContent));
   ctx.report("library-saved-back", library.includes("A2"), { library });

@@ -172,7 +172,7 @@ export function typicalByCode(doc: PlotDocument, want: string) {
   const code = want.replace(LIBRARY_CODE, "").trim().toUpperCase();
   // A renumbered job's N2 is still found by its library code, N14 (ruling 2026-10-03; bughunt 5).
   const typical = doc.typicals.find((t) => typicalCode(t).toUpperCase() === code) ?? doc.typicals.find((t) => libraryCodeOf(t).toUpperCase() === code);
-  if (!typical) throw new ArgsError(`There is no Typical ${want} in this job or the EDC library. The job has: ${doc.typicals.map(typicalCode).join(", ") || "none"}. See plot library list.`);
+  if (!typical) throw new ArgsError(`There is no Typical ${want} in this job or the library. The job has: ${doc.typicals.map(typicalCode).join(", ") || "none"}. See plot library list.`);
   return typical;
 }
 
@@ -234,7 +234,7 @@ export const BLOCK_COMMANDS: Command[] = [
           if (sounderBlock && (same.length || library.length <= 5)) return { found, library: shownMatches(library), hint: `No Block is named for it, but the library has ${library.map((one) => one.code).join(", ")}. Place it on the ${sounderBlock.name} Block with device add --block ${sounderBlock.name} --typical ${pick.code}.` };
           // A maker's whole line (16 Axis Typicals) has no one Block to make: say to pick one.
           if (!same.length && library.length > 5) return { found, library: shownMatches(library), hint: `No Block matches, but the library has ${library.length} Typicals that do: ${codeList(library)}. Pick one and make its Block, as plot block add <job> --name "${blockName(pick)}" --figure ${pick.figure} --category ${pick.category} --prefix ${pick.prefix} --typical ${pick.code} does for ${pick.code}, then place it with device add --block "${blockName(pick)}".` };
-          return { found, library: shownMatches(library), hint: `No Block matches, but the EDC library has ${library.map((one) => one.code).join(", ")}. Make its Block with plot block add <job> --name "${name}" --figure ${pick.figure} --category ${pick.category} --prefix ${pick.prefix} --typical ${pick.code}, then place it with device add --block "${name}".` };
+          return { found, library: shownMatches(library), hint: `No Block matches, but the library has ${library.map((one) => one.code).join(", ")}. Make its Block with plot block add <job> --name "${name}" --figure ${pick.figure} --category ${pick.category} --prefix ${pick.prefix} --typical ${pick.code}, then place it with device add --block "${name}".` };
         }
         // The GC's hand-hole is no Block a new job ships (a test pins the default list), but Plot draws it: name the one command.
         if (words.every((w) => FIGURE_WORDS.handhole.includes(w))) return { found, hint: `No Block matches. Make the GC's hand-hole Block with ${HANDHOLE_ADD}, then place one at each pole with device add --block "Hand-hole (by GC)".` };
@@ -244,7 +244,7 @@ export const BLOCK_COMMANDS: Command[] = [
   {
     name: "block add",
     usage: `plot block add <job> --name PA --figure ${FIGURE_IDS.join("|")} [--prefix PA] [--category Paging] [--typical V11]`,
-    summary: "Add a Block for a device kind the job has none for. Its tag prefix (default: the name) numbers its Devices, like PA-1-01. --typical is the Typical its Devices take; a library code the job lacks (M4) comes in from the EDC library.",
+    summary: "Add a Block for a device kind the job has none for. Its tag prefix (default: the name) numbers its Devices, like PA-1-01. --typical is the Typical its Devices take; a library code the job lacks (M4) comes in from the library.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const want = flag(args, "typical");

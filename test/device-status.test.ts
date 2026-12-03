@@ -119,7 +119,8 @@ describe("device status", { timeout: 120000 }, () => {
     expect(patchingRowsOf(docOf()).map((r) => r.tag)).toEqual(["C-1-03"]);
     const shown = (await ok("schedule", "show", JOB, "bom")) as { groups: { heading: string; rows: { cells: Record<string, string> }[] }[] };
     const devices = shown.groups.find((g) => g.heading === "Blocks")!;
-    expect(devices.rows.map((r) => r.cells.Description)).toEqual([expect.stringMatching(/\(owner furnished, EDC installs\)$/)]);
+    // fix 160 item 1: app words name no contractor (blind test 9 job 03 gaps.md item 4; rules: Plot is sold to any contractor), owner OK 2026-12-02
+    expect(devices.rows.map((r) => r.cells.Description)).toEqual([expect.stringMatching(/\(owner furnished, contractor installs\)$/)]);
     expect(shown.groups.find((g) => g.heading === "Parts")?.rows.some((r) => r.cells["Part Number"] === devices.rows[0]!.cells["Part Number"]) ?? false).toBe(false);
   });
 

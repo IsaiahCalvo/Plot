@@ -84,7 +84,7 @@ export const STATUS_WORDS: { readonly [Key in DeviceStatus]: string } = {
   relocate: "Existing to relocate",
   remove: "Remove",
   future: "Future (Phase 2)",
-  owner: "Owner furnished, EDC installs",
+  owner: "Owner furnished, contractor installs",
   replace: "Replace existing",
 };
 
@@ -106,7 +106,7 @@ export const STATUS_LEGEND: { readonly [Key in DeviceStatus]: string } = {
   relocate: "Existing to relocate: dashed at the old spot, solid at the new",
   remove: "Existing to remove",
   future: "Future (Phase 2): shown for reference, not in this contract",
-  owner: "Owner furnished, EDC installs",
+  owner: "Owner furnished, contractor installs",
   replace: "Replace: new device in place of an existing one, which comes off",
 };
 

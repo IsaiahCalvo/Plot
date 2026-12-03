@@ -91,7 +91,8 @@ describe("the Revision Log and the Pending RFI Log", () => {
   it("add a Pending RFI Log with SE-011's three columns and blank rows to write in", () => {
     expect(words).toContain("Pending RFI Log");
     expect(words.join(" ")).toMatch(/GC RFI.*Number/);
-    expect(words.join(" ")).toMatch(/EDC RFI.*Number/);
+    // fix 160 item 1: the contractor's column names no contractor (blind test 9 job 03 gaps.md item 4), owner OK 2026-12-02
+    expect(words.join(" ")).toMatch(/Contractor RFI.*Number/);
     expect(words).toContain("RFI Description");
     expect(RFI_ROWS).toBeGreaterThanOrEqual(2);
   });

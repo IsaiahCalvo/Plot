@@ -73,7 +73,8 @@ describe("library Typicals by code", () => {
     const block = await ok("block", "add", JOB, "--name", "GW", "--figure", "gateway", "--typical", "M4");
     expect(block.changes.added).toContain("Typical M4");
     expect((await ok("block", "list", JOB)).find((b: { block: string }) => b.block === "GW").defaultTypical).toBe("M4");
-    expect((await fails("block", "typical", JOB, "IC", "--typical", "Q99")).error).toContain("no Typical Q99 in this job or the EDC library");
+    // fix 160 item 1: app words name no contractor (blind test 9 job 03 gaps.md item 4; rules: Plot is sold to any contractor), owner OK 2026-12-02
+    expect((await fails("block", "typical", JOB, "IC", "--typical", "Q99")).error).toContain("no Typical Q99 in this job or the library");
   });
 
   it("finds Blocks by whole words: lock is not clock", async () => {

@@ -8034,7 +8034,7 @@ async function createAndSave(): Promise<void> {
   }
   // An empty field says what to type, not that something "is required".
   if (state.jobFolder.trim() === "") {
-    state.jobError = "Type the job folder's name, for example Woodland Park Library.";
+    state.jobError = "Type the job folder's name, for example Main Street Library.";
     render();
     document.querySelector<HTMLInputElement>("#job-folder")?.focus();
     return;

@@ -76,7 +76,8 @@ describe("a door read both ways has one set of hardware", () => {
 });
 
 describe("an NVR with no model yet", () => {
-  const WARNING = "NVR-1 in MDF records new cameras, so EDC supplies it, but it has no model yet. Pick its model: the Storage and Bandwidth table gives the storage it needs.";
+  // fix 160 item 1: app words name no contractor (blind test 9 job 03 gaps.md item 4), owner OK 2026-12-02
+  const WARNING = "NVR-1 in MDF records new cameras, so you supply it, but it has no model yet. Pick its model: the Storage and Bandwidth table gives the storage it needs.";
 
   it("is in job issue and fails job check, until it has a model", async () => {
     const ok = await job("N");

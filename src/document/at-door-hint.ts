@@ -30,5 +30,5 @@ export function atDoorHint(doc: PlotDocument): string | null {
   const hit = jobTexts(doc).map((text) => IP_READER_WORDS.exec(text ?? "")?.[0]).find(Boolean);
   if (!hit && keptCable.length === 0) return null;
   const why = hit ? `The job names "${hit}", an IP reader on its own cable at each door` : `${keptCable.map((device) => device.name).slice(0, 4).join(", ")}${keptCable.length > 4 ? " and more" : ""} ${keptCable.length === 1 ? "keeps its" : "keep their"} old cable`;
-  return `${why}, but ${doors.length === 1 ? "its door runs" : `${doors.length} doors run`} home to a closet panel. EDC puts a Verkada AC12 at each such door, on the old drop. To do that: plot panel at-door <job> <doors|all> --reuse-cable.`;
+  return `${why}, but ${doors.length === 1 ? "its door runs" : `${doors.length} doors run`} home to a closet panel. Put a Verkada AC12 at each such door, on the old drop: plot panel at-door <job> <doors|all> --reuse-cable.`;
 }

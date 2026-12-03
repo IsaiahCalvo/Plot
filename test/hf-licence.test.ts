@@ -54,7 +54,8 @@ describe("a new closet's backbone follows its wall, and Plot says which rule pic
     await inJob(async (ok) => {
       await ok("closet", "add", "R", "--floor", "1", "--name", "MDF");
       const add = await ok("closet", "add", "R", "--floor", "2", "--name", "IDF 2");
-      expect(add.notes.join(" ")).toMatch(/IDF 2 is a new closet in MDF's building, so EDC pulls one new CAT6 \(A1\) to MDF\. Change it: plot closet edit <job> "IDF 2" --backbone/);
+      // fix 160 item 1: app words name no contractor (blind test 9 job 03 gaps.md item 4), owner OK 2026-12-02
+      expect(add.notes.join(" ")).toMatch(/IDF 2 is a new closet in MDF's building, so you pull one new CAT6 \(A1\) to MDF\. Change it: plot closet edit <job> "IDF 2" --backbone/);
       expect((await backbones(ok))[0]!.existing).toBeUndefined();
       // Alpine gap 2, Manchester phase 3 gap 16: the closet was already there, on the school's network.
       await ok("closet", "wall", "R", "IDF 2", "--wall", "existing");
@@ -96,7 +97,8 @@ describe("a new closet's backbone follows its wall, and Plot says which rule pic
       expect(JSON.stringify(await ok("job", "issue", "R"))).not.toMatch(/IDF 2 is a new closet/);
       const check = await ok("job", "check", "R");
       expect(check.checks.backbones.ok).toBe(true);
-      expect(check.checks.backbones.picked).toEqual(["IDF 2 is a new closet in MDF's building, so EDC pulls one new CAT6 (A1) to MDF"]);
+      // fix 160 item 1: app words name no contractor (blind test 9 job 03 gaps.md item 4), owner OK 2026-12-02
+      expect(check.checks.backbones.picked).toEqual(["IDF 2 is a new closet in MDF's building, so you pull one new CAT6 (A1) to MDF"]);
       await ok("closet", "edit", "R", "IDF 2", "--backbone", "new");
       expect((await ok("job", "check", "R")).checks.backbones.picked).toBeUndefined();
     });

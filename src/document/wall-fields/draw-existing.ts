@@ -82,7 +82,7 @@ export function existingWallPrims(photo: WallPhoto, items: readonly GearItem[], 
   const misfit = fit.misfit.map((id) => byId.get(id)!).filter(Boolean);
   const legend: [string, boolean][] = [
     ["Hatched (E): existing equipment to remain.", false],
-    ...(fit.placed.length ? [["Solid: EDC's equipment, in the space shown. Verify on site.", false] as [string, boolean]] : []),
+    ...(fit.placed.length ? [["Solid: new equipment, in the space shown. Verify on site.", false] as [string, boolean]] : []),
     ...(misfit.length ? [[`Does not fit on this wall: ${misfit.map((g) => g.tag || g.label).join(", ")}.`, true], ["Mount it on another wall, in another room or above the ceiling.", true]] as [string, boolean][] : []),
   ];
   legend.forEach(([line, warn], k) => out.push({ t: "text", x: x0, y: bottom + pt(10) + k * pt(9), s: line, size: TEXT.body, bold: warn, tag: warn ? "misfitWords" : "existingLegend" }));

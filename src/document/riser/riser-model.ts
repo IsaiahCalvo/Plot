@@ -10,6 +10,7 @@ import { readerDoorOf } from "../door-parts.ts";
 import { expanderInCloset, intrusionPlan, intrusionRole, isFireInputModule, type IntrusionRole } from "../systems/intrusion-points.ts";
 import { gearKeyParts } from "../wall-fields/gear-overrides.ts";
 import { closetGear } from "../wall-fields/gear.ts";
+import { isLoneCallSwitch } from "../call-switch-pair.ts";
 import { homeBound, homeRunItems } from "../door-ends.ts";
 import { deviceTypical } from "../links/resolve.ts";
 import type { CableType } from "../cable-types.ts";
@@ -415,6 +416,9 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     addFloor(building, floor);
     // A wireless Device (a wireless clock, a radio lock) runs no cable to the closet: the riser leaves it off, as Schneider's does.
     if (device.cable?.kind === "none") continue;
+    // A call switch drawn alone (V39, V40) is cabled to its room speaker, in the room: no run to the closet
+    // (blind test set 9 job 02 round 5 bug 1; call-switch-pair.ts).
+    if (isLoneCallSwitch(deviceTypical(host as never, device))) continue;
     const from = alarm.get(device.id)?.from;
     if (from && !from.panel && !expanderInCloset(from.device, home.closet)) {
       if (!fieldExpander) continue;

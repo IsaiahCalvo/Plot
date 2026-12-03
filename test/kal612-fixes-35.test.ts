@@ -182,7 +182,8 @@ describe("item 3: a pole camera's cable adds the climb, the trench and the loop 
 describe("item 4: the pole bugs from job 06", () => {
   it("runs fiber (N1) from a pole enclosure, even in the same Building as the MDF (bug 1)", async () => {
     const added = await ok("closet", "add", LOT, "--floor", "1", "--name", "ENC-1", "--room", "Pole P1", "--kind", "pole");
-    expect(JSON.stringify(added)).toMatch(/ENC-1 is a pole enclosure out on the site, so EDC pulls new 6-strand OM3 fiber \(N1\)/);
+    // fix 160 item 1: app words name no contractor (blind test 9 job 03 gaps.md item 4), owner OK 2026-12-02
+    expect(JSON.stringify(added)).toMatch(/ENC-1 is a pole enclosure out on the site, so you pull new 6-strand OM3 fiber \(N1\)/);
     const riser = JSON.stringify(await ok("riser", "show", LOT));
     expect(riser).toMatch(/"backbone":"ENC-1 to MDF"[^}]*"cables":"N1"/);
   }, 60_000);

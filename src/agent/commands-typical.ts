@@ -419,7 +419,7 @@ export const TYPICAL_COMMANDS: Command[] = [
   {
     name: "typical show",
     usage: "plot typical show <job> <code|library:code>",
-    summary: "One Typical: parts, operation, notes, Devices using it, and its wiring (terminals with roles, landings). library:A39 shows the EDC library's A39, so you can read it before it comes into the job; a code the job lacks shows the library's too.",
+    summary: "One Typical: parts, operation, notes, Devices using it, and its wiring (terminals with roles, landings). library:A39 shows the library's A39, so you can read it before it comes into the job; a code the job lacks shows the library's too.",
     run: (ctx, args) => read(ctx, args, (doc) => {
       const ref = arg(args, 1, "the Typical code, like A1");
       // library:A39 reads the library's A39 when the job has no copy yet (blind test 2 round 2, OneKey finding 14):
@@ -430,14 +430,14 @@ export const TYPICAL_COMMANDS: Command[] = [
         const want = ref.replace(LIBRARY_CODE, "").trim().toUpperCase();
         const source = shownLibrary(ctx.root).typicals.find((typical) => typicalCode(typical).toUpperCase() === want);
         if (!source) throw error;
-        return { ...typicalView(doc, source), fromLibrary: `${want} is the EDC library's. It is not in this job yet: device set --typical library:${want} brings it in.` };
+        return { ...typicalView(doc, source), fromLibrary: `${want} is the library's. It is not in this job yet: device set --typical library:${want} brings it in.` };
       }
     }),
   },
   {
     name: "typical new",
     usage: `plot typical new <job> --kind ${TYPICAL_KINDS.join("|")} [--family A] [--wiring spec.json | --from-library <code or id> [--again]] [--title --subtitle --ingress --egress --fireAlarm --note --cable-rule --default-cable] [--force: take wiring that fails its lint]`,
-    summary: "Add a Typical: blank, drawn from a wiring spec, or copied from the EDC library. The next free number in the family. --from-library with --again adds a second copy of a library Typical the job has already, under the next free code, to edit apart (two camera kinds on one mount). With no --family: the wiring code's letter, else the lock's family (a maglock door is B). plot spec presets gives each wiring's kind: a ceiling PoE sensor (context sensor) is --kind misc.",
+    summary: "Add a Typical: blank, drawn from a wiring spec, or copied from the library. The next free number in the family. --from-library with --again adds a second copy of a library Typical the job has already, under the next free code, to edit apart (two camera kinds on one mount). With no --family: the wiring code's letter, else the lock's family (a maglock door is B). plot spec presets gives each wiring's kind: a ceiling PoE sensor (context sensor) is --kind misc.",
     run: (ctx, args) => {
       const from = flag(args, "from-library");
       if (from) {
@@ -772,7 +772,7 @@ export const TYPICAL_COMMANDS: Command[] = [
   {
     name: "typical save-to-library",
     usage: "plot typical save-to-library <job> <code> [--replace] [--dry-run]",
-    summary: "Save the job's Typical back to the EDC library, one version up, so other jobs can copy it. It will not take the code of a different shipped library Typical unless you pass --replace. --dry-run writes nothing.",
+    summary: "Save the job's Typical back to the library, one version up, so other jobs can copy it. It will not take the code of a different shipped library Typical unless you pass --replace. --dry-run writes nothing.",
     run: (ctx, args) => {
       const job = openJob(ctx.root, arg(args, 0, "the job"));
       const typical = findTypicalRef(job.document, arg(args, 1, "the Typical code"));

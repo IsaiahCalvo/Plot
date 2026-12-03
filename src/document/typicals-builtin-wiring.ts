@@ -105,7 +105,7 @@ export const BUILTIN_A3: Typical = {
   family: "A",
   number: 3,
   title: "Layout and Wiring",
-  subtitle: "Card Reader Door, OSDP Reader (A1 with EDC's reader)",
+  subtitle: "Card Reader Door, OSDP Reader (A1 with this reader)",
   drawing: { kind: "generated", generator: "typical-gen", spec: null },
   parts: [
     { ...part(1, "Door Contact"), maker: "GRI", partNumber: "4460A" },

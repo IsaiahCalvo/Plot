@@ -73,7 +73,8 @@ describe("the rail's Typical list offers the library's Typicals for the kind", (
     expect(codes).not.toContain("N2");
     expect(codes).not.toContain("A1");
     const html = deviceLinksSection(school, byTag(school, "C-1-21"));
-    expect(html).toMatch(/<optgroup label="From the EDC library \(adds it to this job\)">.*N13/s);
+    // fix 160 item 1: app words name no contractor (blind test 9 job 03 gaps.md item 4), owner OK 2026-12-02
+    expect(html).toMatch(/<optgroup label="From the library \(adds it to this job\)">.*N13/s);
   });
 
   it("adds a library pick to the job and sets it on every picked Device, one step", () => {

@@ -1,4 +1,5 @@
 import type { PlotDocument } from "../model.ts";
+import { callSwitchPairs } from "../call-switch-pair.ts";
 import { withAlternateLabor, type AlternateLabor } from "./alternates.ts";
 import { namesOtherHead, nyquistAddOn } from "../systems/paging-addon.ts";
 import { amplifierClosets } from "../systems/paging-owner-gear.ts";
@@ -271,6 +272,16 @@ class Tally {
     return rate.task;
   }
 
+  /**
+   * A line's unit: a keypad line counts keypads, not readers. Begich (blind test set 9 job 03, round 5 gap 1): "Keypad,
+   * upgrade" still read per "reader" on an alarm-only school.
+   */
+  private perOf(rate: LaborRate, key: string, qty: number): string {
+    const kinds = this.kinds.get(key);
+    if (!kinds || rate.per !== "reader" || (this.family && familyTask(rate.id, this.family))) return rate.per;
+    return (kinds.get(KEYPAD_KIND) ?? 0) >= qty || (kinds.get(ALARM_KEYPAD_KIND) ?? 0) >= qty ? "keypad" : rate.per;
+  }
+
   /** Hours counted so far on a calculator's lines. */
   hoursSoFar(calculator: LaborCalculatorId): number {
     let sum = 0;
@@ -343,7 +354,7 @@ class Tally {
       const dollars = amount ?? (rate.hours !== undefined ? (hours ?? 0) * (perHour ?? 0) : (rate.dollars ?? 0) * counted.qty);
       const claim = this.claimed.get(`${calculator}|${rate.id}`);
       return [{
-        system: claim && claim.qty >= counted.qty ? claim.system : rate.system, task: this.taskOf(rate, `${calculator}|${rate.id}`, counted.qty), per: rate.per, qty: round2(counted.qty), hoursEach: rate.hours !== undefined ? round2(rate.hours) : null, hours,
+        system: claim && claim.qty >= counted.qty ? claim.system : rate.system, task: this.taskOf(rate, `${calculator}|${rate.id}`, counted.qty), per: this.perOf(rate, `${calculator}|${rate.id}`, counted.qty), qty: round2(counted.qty), hoursEach: rate.hours !== undefined ? round2(rate.hours) : null, hours,
         dollarsPerHour: perHour, dollarsEach: amount ?? rate.dollars ?? null, dollars: round2(dollars), devices: counted.devices, rate: rate.id, source: rate.source,
         calculator, crew: rate.crew ?? null,
       }];
@@ -1517,8 +1528,12 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
     }
     return /wall|baffle|angled/i.test(words) ? "lens.wall" : /ceiling|drop-?in|2x2|recessed/i.test(words) ? "lens.ceiling" : null;
   };
+  // A call switch drawn alone by its room speaker (V40 by a V38) stands in for that speaker's own switch, which the
+  // speaker's device hours already cover (C4000!E51 counts per device; blind test set 9 job 02 round 5 bug 1).
+  const pairedSwitches = callSwitchPairs(doc as never);
   for (const device of paging) {
     ctx.handled.add(device.id);
+    if (pairedSwitches.has(device.id)) continue;
     const words = wordsBy.get(device.id) ?? "";
     const own = ctx.runs.get(device.id) ?? [];
     // A wall volume control is one more box on the speaker line: the LENS crew's hour, its wire in the speakers' hours.

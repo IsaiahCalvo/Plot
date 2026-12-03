@@ -37,7 +37,7 @@ export type RackInput = {
   readonly firstSwitchName?: string;
   readonly nvr: boolean;
   /**
-   * The recorder records a new camera, so EDC supplies it even on the owner's network: every new i-PRO, Hanwha or
+   * The recorder records a new camera, so you supply it even on the owner's network: every new i-PRO, Hanwha or
    * Eagle Eye system EDC sold bought its recorder (Del Campo, North Plainfield DPW 102, OneKey Highland 133, Calvary 18,
    * Covenant House 70, Lake Drive 73, Lake Parsippany FD 80, OneKey Omega 85, Brandywine 160). A swap onto the owner's
    * recorder (Greenwich 150, Replace cameras) keeps it the owner's.

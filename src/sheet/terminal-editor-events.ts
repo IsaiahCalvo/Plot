@@ -247,7 +247,7 @@ function saveAs(): void {
   void savePartToLibraryFile(name, target.part)
     .then(() => {
       state.savingAs = false;
-      state.status = `Saved to the EDC library as ${name}. Any Typical can use it now.`;
+      state.status = `Saved to the library as ${name}. Any Typical can use it now.`;
       state.focus = { key: "save-as" };
       scheduleRender();
     })

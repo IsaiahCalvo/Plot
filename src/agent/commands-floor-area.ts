@@ -103,7 +103,7 @@ export const FLOOR_AREA_COMMANDS: Command[] = [
   {
     name: "sheet area add",
     usage: 'plot sheet area add <job> <sheet> --rect x,y,w,h --floor P1 [--building "Annex"] [--name "Basement Floor Plan"]',
-    summary: `Mark part of a plan Sheet as another floor, for a page that holds several floor plans (EDC keeps one Sheet per source page). --rect is in Viewport inches, like a Device's spot. ${FLOOR_WORDS}`,
+    summary: `Mark part of a plan Sheet as another floor, for a page that holds several floor plans (one Sheet per source page). --rect is in Viewport inches, like a Device's spot. ${FLOOR_WORDS}`,
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const sheet = planSheet(doc, args);

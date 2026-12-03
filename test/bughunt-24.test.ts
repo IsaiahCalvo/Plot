@@ -64,7 +64,8 @@ describe("bughunt 24: bughunt 23's left list", () => {
     // Only the door Typicals an intercom runs: not A1 or A6.
     expect(codes).not.toContain("A1");
     expect(codes).not.toContain("A6");
-    expect(deviceLinksSection(doc, ic)).toMatch(/<optgroup label="From the EDC library \(adds it to this job\)">.*A9 .*D2 /s);
+    // fix 160 item 1: app words name no contractor (blind test 9 job 03 gaps.md item 4), owner OK 2026-12-02
+    expect(deviceLinksSection(doc, ic)).toMatch(/<optgroup label="From the library \(adds it to this job\)">.*A9 .*D2 /s);
     // A camera, or a pick of an intercom and a camera, gets no door Typicals.
     expect(allIntercoms(doc, [ic, cam])).toBe(false);
     expect(deviceLinksSection(doc, cam)).not.toContain("A9 ");

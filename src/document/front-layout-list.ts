@@ -230,8 +230,8 @@ function revisionLog(out: FrontItem[], list: DrawingList, at: { x: number; y: nu
 
 const rfiColumns = (w: number) => [
   { label: "GC RFI Number", w: w * 0.18, align: "middle" as const },
-  // SE-011 heads this "SE RFI Number": Schneider Electric's own initials. On an Eastern DataComm set it is EDC's.
-  { label: "EDC RFI Number", w: w * 0.18, align: "middle" as const },
+  // SE-011 heads this "SE RFI Number": Schneider Electric's own initials. Plot is sold to any contractor, so it says Contractor.
+  { label: "Contractor RFI Number", w: w * 0.18, align: "middle" as const },
   { label: "RFI Description", w: w * 0.64 },
 ];
 

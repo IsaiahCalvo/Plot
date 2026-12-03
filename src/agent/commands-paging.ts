@@ -97,7 +97,7 @@ export const PAGING_COMMANDS: Command[] = [
   {
     name: "paging colors",
     usage: "plot paging colors <job> on|off",
-    summary: "Show each paging zone in its own color on the plans, as EDC's zone diagrams do: each speaker prints on a pale disc of its zone's color, and the Paging Zone Schedule names each zone's color. off takes the colors away. One undo step.",
+    summary: "Show each paging zone in its own color on the plans, as zone diagrams do: each speaker prints on a pale disc of its zone's color, and the Paging Zone Schedule names each zone's color. off takes the colors away. One undo step.",
     run: (ctx, args) => {
       const word = (args.positional[1] ?? "on").trim().toLowerCase();
       if (!["on", "off"].includes(word)) throw new ArgsError(`Say on or off, not "${word}".`);
@@ -108,7 +108,7 @@ export const PAGING_COMMANDS: Command[] = [
   },
   {
     name: "paging outdoor",
-    usage: 'plot paging outdoor <job> [--building "Bethany Campus"] [--horns 0 | --clear]',
+    usage: 'plot paging outdoor <job> [--building "North Campus"] [--horns 0 | --clear]',
     summary: "Record how many outdoor horns a building gets, from the paging survey or the sale's PA diagram: 0 when the owner wants none. job check's outside horn hint then follows the count: quiet at 0, and with a count it asks only while fewer horns hang outside. With no --building the count holds for every building. --clear takes the count off. With no --horns, lists the counts.",
     run: (ctx, args) => {
       const building = (flag(args, "building") ?? "").trim();
@@ -133,7 +133,7 @@ export const PAGING_COMMANDS: Command[] = [
   {
     name: "paging music",
     usage: 'plot paging music <job> --closet "MDF" [--qty 1]',
-    summary: "Add a Bluetooth music input in a closet, as EDC sells one: a W29-US Bluetooth adapter into a Bogen NQ-P0100 matrix mixer pre-amp, which brings the music onto the Nyquist network for the zones you pick in the controller. A job with a new Nyquist head end (Type V17) uses that head end's own NQ-P0100, so it adds the adapter only. Both go on the Bill of Materials under Other Items. One undo step.",
+    summary: "Add a Bluetooth music input in a closet: a W29-US Bluetooth adapter into a Bogen NQ-P0100 matrix mixer pre-amp, which brings the music onto the Nyquist network for the zones you pick in the controller. A job with a new Nyquist head end (Type V17) uses that head end's own NQ-P0100, so it adds the adapter only. Both go on the Bill of Materials under Other Items. One undo step.",
     run: (ctx, args) => {
       const ref = need(args, "closet", 'the closet the music input goes in, like --closet "MDF"');
       const qty = flag(args, "qty") ?? "1";

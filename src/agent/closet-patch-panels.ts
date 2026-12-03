@@ -30,7 +30,7 @@ export function patchPanelActions(doc: PlotDocument, ref: string, value: string)
     if (closet.kind === "pole" || closet.kind === "outdoor") continue;
     // Only on the owner's network: with EDC's switches, EDC lands its own cable on its own panels.
     if (who === "others" && closetNetworkBy(doc as never, closet.id) !== "others") {
-      if (closets.length === 1) throw new ArgsError(`${closet.name}'s network is EDC's, so its patch panels are EDC's too. If the owner keeps the network there, run: plot closet wall <job> "${closet.name}" --network others`);
+      if (closets.length === 1) throw new ArgsError(`${closet.name}'s network is yours, so its patch panels are yours too. If the owner keeps the network there, run: plot closet wall <job> "${closet.name}" --network others`);
       continue;
     }
     // The pick is kept too: a closet whose drops serve mostly owner-furnished Devices lands on the owner's panels until
@@ -44,6 +44,6 @@ export function patchPanelActions(doc: PlotDocument, ref: string, value: string)
     if (next.length === now.length && next.every((entry, i) => entry === now[i])) continue;
     out.push({ type: "editCloset", closetId: closet.id, patch: { contents: next } } as PlotAction);
   }
-  if (out.length === 0) throw new ArgsError(who === "others" ? "Those patch panels are already the owner's. Nothing changed." : "Those patch panels are already EDC's. Nothing changed.");
+  if (out.length === 0) throw new ArgsError(who === "others" ? "Those patch panels are already the owner's. Nothing changed." : "Those patch panels are already yours. Nothing changed.");
   return out;
 }

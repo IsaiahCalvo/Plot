@@ -201,7 +201,7 @@ export const LIBRARY_COMMANDS: Command[] = [
   {
     name: "library list",
     usage: "plot library list",
-    summary: "The EDC library: built-in and saved Typicals, parts and Cable Types.",
+    summary: "The library: built-in and saved Typicals, parts and Cable Types.",
     run: (ctx) => {
       const library = shownLibrary(ctx.root);
       return {
@@ -237,7 +237,7 @@ export const LIBRARY_COMMANDS: Command[] = [
   {
     name: "part save",
     usage: 'plot part save <part.json> --name "Altronix AL400ULACM" [--force: save a part that fails part check]',
-    summary: "Save a part to the EDC library (as Save part to library does) after it passes part check.",
+    summary: "Save a part to the library (as Save part to library does) after it passes part check.",
     run: (ctx, args) => {
       const part = partFile(args);
       const problems = lintPart(part).errors;

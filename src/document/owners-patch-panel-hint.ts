@@ -1,6 +1,20 @@
 import { cliWord } from "./cli-word.ts";
 import { wallFieldPlan } from "./wall-fields/columns.ts";
 import type { WallFieldHost } from "./wall-fields/closets.ts";
+import { hasTwin } from "./closets.ts";
+import { withBuilding } from "./closet-words.ts";
+import { closetsOf } from "./links/types.ts";
+
+/**
+ * A closet's name in a hint's list: once any closet's name needs its building, every one names its own, so the list
+ * reads evenly. Anchorage's one TR4 read "TR4 (101C)" beside "TR2 (122), Warehouse Purchasing" (blind test set 9 job 04,
+ * rounds 4 and 5).
+ */
+function evenName(host: WallFieldHost, closet: { readonly key: string; readonly name: string }): string {
+  const all = closetsOf(host as never);
+  if (!all.some((one) => hasTwin(one, all))) return closet.name;
+  return withBuilding(closet.name, all.find((one) => one.id === closet.key)?.building ?? "");
+}
 
 /**
  * `job check`'s hint for patch panels bought in closets on the owner's network. Patch panels follow the cable (fix 101):
@@ -26,7 +40,7 @@ export function ownersPatchPanelHint(host: WallFieldHost, job = "<job>"): Owners
     const boxes = [...g.wall, ...(g.rack?.items ?? [])].filter((box) => !box.byOthers);
     const panels = boxes.filter((box) => box.kind === "patchPanel").length;
     if (panels === 0) continue;
-    closets.push(g.closet.name);
+    closets.push(evenName(host, g.closet));
     patchPanels += panels;
     added += boxes.filter((box) => box.kind === "patchPanel" && box.added).length;
     cableManagers += boxes.filter((box) => box.kind === "cableManager" && !box.added).length;
@@ -57,7 +71,7 @@ export function panelsToOwnerHint(host: WallFieldHost, job = "<job>"): PanelsToO
     if (g.closet.enclosure || !g.panelsToOwner) continue;
     const panels = [...g.wall, ...(g.rack?.items ?? [])].filter((box) => box.kind === "patchPanel" && box.byOthers && !box.added).length;
     if (panels === 0) continue;
-    closets.push(g.closet.name);
+    closets.push(evenName(host, g.closet));
     patchPanels += panels;
   }
   if (patchPanels === 0) return null;

@@ -123,7 +123,7 @@ export const RISER_COMMANDS: Command[] = [
   {
     name: "riser backbone edit",
     usage: 'plot riser backbone edit <job> --from "IDF 1" [--to MDF] [--number 2] [--cables "N1, (2)A4"] [--new-to "IDF 2"] [--length 120|none] [--existing on|off]',
-    summary: "Change a backbone's cables, the closet it runs to, or its length in feet (for two closets no plan shows together; the Cable Schedule adds it to the door cables that ride it). --length none clears it. --existing on marks the owner's cable already in place: the riser draws it and says Existing (By Others), the Bill of Materials buys none; off makes it EDC's again.",
+    summary: "Change a backbone's cables, the closet it runs to, or its length in feet (for two closets no plan shows together; the Cable Schedule adds it to the door cables that ride it). --length none clears it. --existing on marks the owner's cable already in place: the riser draws it and says Existing (By Others), the Bill of Materials buys none; off makes it yours again.",
     run: (ctx, args) => {
       let id = "";
       const result = write(ctx, args, (doc) => {

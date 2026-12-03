@@ -34,12 +34,14 @@ function fireRelay(id: string, word: string, first: boolean): PartSpec {
     ...MONITORED_RELAY,
     id,
     label: `${word} Relay`,
-    nameLines: [`Fire Alarm Panel ${word} Relay`, "(by others)"],
-    keyText: `Fire Alarm Panel ${word} Relay, Normally Open, by Others`,
+    // The drawing adds "(by others)" to a part by others: a second line of it printed it twice.
+    nameLines: [`Fire Alarm Panel ${word} Relay`],
+    keyText: `Fire Alarm Panel ${word} Relay, Normally Open`,
     productId: `Fire alarm ${word.toLowerCase()} relay`,
     size: { w: 3, h: 2, d: 1 },
-    // Only the first relay is keyed: the four are one row "by others" on the parts list.
-    ...(first ? {} : { keyed: false }),
+    // Only the first relay is keyed: the four are one row "by others" on the parts list, four of them, as note 2
+    // lands four (blind test set 9 job 03 round 5 bug 1: the row read one relay, "by Others (by others)").
+    ...(first ? { keyText: `Fire Alarm Panel Relays (${FIRE_RELAYS.map((r) => r.word).join(", ")}), Normally Open`, qty: FIRE_RELAYS.length } : { keyed: false }),
     terminals: [
       { name: "C", text: "C", role: "relayC", contact: word },
       { name: "NO", text: "NO", role: "relayNO", contact: word, blockStart: true },
@@ -55,6 +57,24 @@ const FIRE_BOSCH_MODULE: PartSpec = {
   label: "Fire Alarm Input Module",
   nameLines: ["Fire Alarm Input Module", "(Bosch B208, at the Fire Alarm Panel)"],
   terminals: [...B208.terminals, ...boschPoint(3), ...boschPoint(4)],
+};
+
+/**
+ * The B208's own enclosure and its tamper switch, as I41's note 1 asks (blind test set 9 job 03 round 5 gap 2; Begich
+ * E401 p12 draws the F8ZCPIM in its own box). B208 Installation Manual (9007203929316619): "Mount the module into the
+ * enclosure's 3-hole mounting pattern"; the ICP-EZTS tamper switch (P/N F01U009269) supports "one module in an enclosure"
+ * and plugs onto the module's tamper switch connector. B11 data sheet (9007209941296011): "B11 Steel enclosure, small,
+ * white", 10.9 x 10.2 x 3.3 in, houses "many Bosch control panels and modules", takes an ICP-EZTS.
+ */
+const FIRE_BOSCH_BOX: PartSpec = {
+  id: "ENC", kind: "mountKit", role: "enclosure", label: "Enclosure", nameLines: ["Steel Enclosure, Small", "(Bosch B11)"],
+  keyText: "Bosch, Steel Enclosure, Small, White, for the Input Module, B11", productId: "Bosch B11",
+  size: { w: 10.9, h: 10.2, d: 3.3 }, mount: { heightIn: 60, ref: "floor" }, slot: "backboard", face: "both", terminals: [],
+};
+const FIRE_BOSCH_TAMPER: PartSpec = {
+  id: "TMP", kind: "other", label: "Tamper Switch", nameLines: ["Enclosure Tamper Switch", "(Bosch ICP-EZTS)"],
+  keyText: "Bosch, Enclosure Tamper Switch, on the Module's Tamper Connector, ICP-EZTS", productId: "Bosch ICP-EZTS",
+  size: { w: 1.5, h: 1, d: 1 }, mount: { heightIn: 60, ref: "floor" }, slot: "backboard", face: "both", terminals: [],
 };
 
 const FIRE_DSC_MODULE: PartSpec = {
@@ -74,9 +94,9 @@ const relayParts = FIRE_RELAYS.map((relay, i) => fireRelay(relay.id, relay.word,
 
 export const ALARM_I41: TypicalSpec = landed({
   ...base("I41"),
-  context: { kind: "av", ...ROOM, views: [{ mount: "backboard", caption: "Input Module Beside the Fire Alarm Panel - Wall Elevation", widthIn: 48, parts: ["BE", ...FIRE_RELAYS.map((r) => r.id)] }], cableCallout: ["18/4 (D3)", "thru J-hooks or 3/4\" conduit"] },
+  context: { kind: "av", ...ROOM, views: [{ mount: "backboard", caption: "Input Module Beside the Fire Alarm Panel - Wall Elevation", widthIn: 48, parts: ["ENC", ...FIRE_RELAYS.map((r) => r.id)] }], cableCallout: ["18/4 (D3)", "thru J-hooks or 3/4\" conduit"] },
   deviceOrder: ["BP", "BE", ...FIRE_RELAYS.map((r) => r.id)],
-  parts: [b9512gWith(BOSCH_BUS, true), FIRE_BOSCH_MODULE, ...relayParts],
+  parts: [b9512gWith(BOSCH_BUS, true), FIRE_BOSCH_MODULE, ...relayParts, FIRE_BOSCH_BOX, FIRE_BOSCH_TAMPER],
   cables: [busCable(["Red", "Yellow", "Green", "Black"]), ...FIRE_RELAYS.map((r) => relayLead(`L${r.id}`, BOSCH_EOL_OHMS))],
   avLines: [
     { cable: "D3", from: { part: "BP", lands: BOSCH_BUS }, drops: [{ part: "BE", lands: BOSCH_BUS }] },
@@ -84,7 +104,7 @@ export const ALARM_I41: TypicalSpec = landed({
   ],
   operation: { heading: "Fire Alarm Input Module", paragraphs: ["The fire alarm panel closes one relay for each condition. The module beside it reports each one on its own point over SDI2, and the burglary panel sends it to the central station whether it is armed or not."] },
   notes: { heading: "Notes:", paragraphs: [
-    "1. Mount the B208 in its own enclosure beside the fire alarm panel, with an ICP-EZTS tamper switch (B208 manual).",
+    "1. Mount the B208 in its own B11 enclosure beside the fire alarm panel, with an ICP-EZTS tamper switch plugged onto the module's tamper connector (B208 manual).",
     NOTE_RELAYS("point", "1 kΩ"),
     "3. SDI2 on 18/4 (D3), unshielded, back to the panel: Red to PWR (R), Yellow to A (Y), Green to B (G), Black to COM (B). Keep it within 1,000 ft of wire of the panel (B208 manual).",
     "4. Set a unique address, 01 to 59 on a B9512G: its points are the address x 10 + 1 to 4. Program each as a 24-hour fire supervisory point that reports whether the system is armed or not.",
