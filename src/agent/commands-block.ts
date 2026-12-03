@@ -23,7 +23,7 @@ import { typicalCameraStep } from "./commands-device.ts";
 import { retypedClockTypicalStep } from "./commands-strobe-typicals.ts";
 import { clockRole, GUARDED_CODES } from "../document/systems/clock-roles.ts";
 import { typicalCodeOf } from "../document/systems/host.ts";
-import { typicalCamera } from "../document/view-cone-resolve.ts";
+import { deviceTypical, typicalCamera } from "../document/view-cone-resolve.ts";
 import type { Step } from "./session.ts";
 
 /**
@@ -52,7 +52,7 @@ export function shownMatches(rows: readonly LibraryMatch[]): Omit<LibraryMatch, 
   return rows.map(({ leadModel, ...row }) => ({ ...row, model: row.model || leadModel || "" }));
 }
 
-export function libraryMatches(typicals: readonly Typical[], words: readonly string[], alarm: "bosch" | "dsc" | null = null, makers: ReadonlySet<string> = makerWords(typicals)): LibraryMatch[] {
+export function libraryMatches(typicals: readonly Typical[], words: readonly string[], alarm: "bosch" | "dsc" | null = null, makers: ReadonlySet<string> = makerWords(typicals), cameraMakers: ReadonlySet<string> = new Set()): LibraryMatch[] {
   if (words.length === 0) return [];
   // Several words read as a phrase: a Typical whose heading holds them in order comes first ("door release" finds A57's
   // desk button before the doors whose key rows say "release"; KAL-612 fixes 142).
@@ -65,7 +65,10 @@ export function libraryMatches(typicals: readonly Typical[], words: readonly str
     const family = libraryAlarmFamily(typicalCode(t));
     return t.kind === "alarm" && family === alarm ? 0 : t.kind === "alarm" ? 1 : 2;
   };
-  const ranked = [...typicals].sort((a, b) => alarmRank(a) - alarmRank(b) || (phrase ? Number(!headingHas(a, phrase)) - Number(!headingHas(b, phrase)) : 0));
+  // On a job whose cameras are one maker's, that maker's camera Typicals come first: `block find corner` on an i-PRO job
+  // listed five Verkada corners and cut the i-PRO ones (KAL-612 set 10 job 01).
+  const cameraRank = (t: Typical): number => (cameraMakers.size === 0 || t.kind !== "camera" ? 0 : cameraMakers.has((t.parts.find((row) => row.partNumber.trim())?.maker ?? "").trim().toLowerCase()) ? 0 : 1);
+  const ranked = [...typicals].sort((a, b) => alarmRank(a) - alarmRank(b) || cameraRank(a) - cameraRank(b) || (phrase ? Number(!headingHas(a, phrase)) - Number(!headingHas(b, phrase)) : 0));
   const textOf = (t: Typical): string => {
     // An alarm Typical is found by what it is too: I36 is the Bosch monitor point, though its heading says "Relay"
     // (blind test set 9 job 03: `block find "monitor point"` listed only E1 and E2).
@@ -220,7 +223,7 @@ export const BLOCK_COMMANDS: Command[] = [
         if (asksForClockBridge(words)) return { found, hint: `No clock Bluetooth bridge Block yet. device add --block CBH makes it on Typical Z12 (Primex Sync Bluetooth Bridge, PoE) in the same step, or make it first with ${CLOCK_BRIDGE_ADD}. Put one on each floor of each building.` };
         // A camera the library has a Typical for but no Block (the i-PRO U2140LA, blind test 2 job 04): name the Typical
         // and the one command that makes its Block, so the model is not swapped for the nearest one.
-        const library = libraryMatches(shownLibrary(ctx.root).typicals, words, jobAlarmFamily(doc));
+        const library = libraryMatches(shownLibrary(ctx.root).typicals, words, jobAlarmFamily(doc), undefined, jobCameraMakers(doc));
         if (library.length) {
           // A library camera named by its exact model wins ("P3245-LV" is the N50, not the P3245-LVE's N52).
           const asked = words.join(" ");
@@ -401,6 +404,17 @@ function moreByMakerOrModel(root: string, doc: PlotDocument, blockIds: readonly 
  * R41 (Avigilon 10.0C-H5DH-DO1-IR) was "No Block matches", and the hint made a second Block for the same camera (blind
  * test set 7, job 04 round 3 bug 4; job 03 gap 8). The Typical's camera, else its first keyed row, with its maker.
  */
+/** The makers of the cameras the job has placed, lowercase, read off each camera Typical's first part. */
+function jobCameraMakers(doc: PlotDocument): Set<string> {
+  const makers = new Set<string>();
+  for (const device of doc.devices) {
+    const typical = deviceTypical(doc, device);
+    const maker = typical?.kind === "camera" ? typical.parts.find((row) => row.partNumber.trim())?.maker.trim().toLowerCase() : undefined;
+    if (maker) makers.add(maker);
+  }
+  return makers;
+}
+
 function typicalModelWords(doc: PlotDocument, typicalId: string | null | undefined): string[] {
   const typical = typicalId ? doc.typicals.find((one) => one.id === typicalId) : undefined;
   if (!typical) return [];

@@ -81,3 +81,25 @@ describe("device aim with one angle per camera", () => {
     expect(await refused("device", "aim", "Aim", "C-1-01", "C-1-02", "--deg", "10,")).toMatch(/one per Device/);
   });
 });
+
+describe("an i-PRO outdoor dome on an outside corner", () => {
+  // Job 01: the engineer hangs five exterior cameras on corner mounting plates (TY-501 detail 6, TY-600); Plot had a
+  // corner Typical only for Verkada and the i-PRO multi-sensors, and `block find corner` listed only Verkada's.
+  it("puts the S25500 on the QWL500 wall bracket over the QCN500 corner bracket, and buys no attachment plate", async () => {
+    await ok("job", "new", "Corner", "--name", "Corner");
+    await ok("device", "add", "Corner", "--block", "i-PRO WV-S25500-V3LN", "--typical", "N62", "--sheet", "B01", "--at", "5,5");
+    const shown = await ok("typical", "show", "Corner", "N62");
+    expect(shown.heading).toBe("Camera Type N62 Detail: i-PRO Outdoor Dome – Corner");
+    expect(shown.parts).toEqual(expect.arrayContaining([expect.stringMatching(/WV-S25500-V3LN/), expect.stringMatching(/WV-QWL500-W/), expect.stringMatching(/WV-QCN500-W/), expect.stringMatching(/Attachment Plate \(included with Camera\)/)]));
+    const bom = await ok("schedule", "show", "Corner", "bom");
+    const words = JSON.stringify(bom.groups);
+    expect(words).toMatch(/WV-QCN500-W/);
+    expect(words).not.toMatch(/Attachment Plate/);
+  });
+
+  it("lists the job's own camera maker's corner Typicals first", async () => {
+    const found = await ok("block", "find", "Corner", "corner");
+    const codes = found.library.map((one: any) => one.code);
+    expect(codes.slice(0, 3)).toEqual(expect.arrayContaining(["N62", "R11", "R16"]));
+  });
+});
