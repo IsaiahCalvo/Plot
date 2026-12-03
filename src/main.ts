@@ -1445,6 +1445,11 @@ function toastWorthy(message: string, kind: "ok" | "error"): boolean {
   if (/^(Hid|Showed|Locked|Unlocked) .+ on \S+$/.test(message)) {
     return false;
   }
+  // A floor word typed into a Floor field is kept under a short code: say so, or "Mezzanine"
+  // silently turns into M1 in the box (#567, #688). It starts with "Saved", which is quiet below.
+  if (/^Saved ".+" as floor code \S+$/.test(message)) {
+    return true;
+  }
   if (/^(Drew|Placed|Moved|Pasted|Updated|Saved|Erased|Carved|Trimmed|Resized|Rotated|Scaled|Mirrored|Picked|Nothing in that pick|Grouped|Ungrouped|Nudged|Duplicated|Dropped|Aligned|Deleted \d+ Shapes?|Deleted the (pick|Shape)|Changed|Edited)\b/.test(message)) {
     return false;
   }
