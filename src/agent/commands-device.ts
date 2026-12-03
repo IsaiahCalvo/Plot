@@ -9,6 +9,7 @@ import { viewAngleNote } from "../document/view-cone.ts";
 import { pairDoorTwinCode } from "../document/pair-door-twin.ts";
 import { masterStationTwinCode } from "../document/master-station-typical.ts";
 import { accessButtonTwinCode } from "../document/access-button-typical.ts";
+import { readerModelTwinCode, typedReaderWireHint } from "../document/reader-model-twin.ts";
 import { lockFamilyHint } from "../document/wireless-lock-family.ts";
 import { doorHardwareHints, readerMountHint, readerMountUnknown, doorHardwareText, noRexTwinCode } from "../document/door-hardware-words.ts";
 import { gatewayProductOf, isGatewaySpec, lockLineOf } from "../document/panel-layout/wireless.ts";
@@ -590,7 +591,7 @@ export function addOneSteps(root: string, given: Args): Step[] {
       // A Verkada reader or intercom on a pair of doors with crash bars takes the strike pair (A44, A45; blind test set 4 job 02).
       // A reader door whose exit device or kept hardware lets people out takes A8, no REX (blind test set 5 job 04, Avon ES).
       const pairWords = { leaves: flag(args, "leaves"), text: ["description", "hardware", "location", "door"].map((key) => flag(args, key) ?? "").join(" ") };
-      const twin = named && flag(args, "typical") === undefined ? indoorTwinCode(doc.typicals, named, location) ?? poleTwinCode(doc.typicals, named, location) ?? wallTwinCode(doc.typicals, named, location, false) ?? pairDoorTwinCode(doc.typicals, named, pairWords) ?? noRexTwinCode(doc.typicals, named.defaultTypicalId, doorHardwareText({ hardware: flag(args, "hardware"), description: flag(args, "description"), location }), flag(args, "kept") ?? "") ?? masterStationTwinCode(named, flag(args, "model")) ?? speakerModelCode(named, doc.typicals, flag(args, "model")) ?? accessButtonTwinCode(named, ["description", "hardware"].map((key) => flag(args, key) ?? "").join(" ")) ?? room(named) : null;
+      const twin = named && flag(args, "typical") === undefined ? indoorTwinCode(doc.typicals, named, location) ?? poleTwinCode(doc.typicals, named, location) ?? wallTwinCode(doc.typicals, named, location, false) ?? pairDoorTwinCode(doc.typicals, named, pairWords) ?? noRexTwinCode(doc.typicals, named.defaultTypicalId, doorHardwareText({ hardware: flag(args, "hardware"), description: flag(args, "description"), location }), flag(args, "kept") ?? "") ?? masterStationTwinCode(named, flag(args, "model")) ?? speakerModelCode(named, doc.typicals, flag(args, "model")) ?? readerModelTwinCode(named, doc.typicals, flag(args, "model")) ?? accessButtonTwinCode(named, ["description", "hardware"].map((key) => flag(args, key) ?? "").join(" ")) ?? room(named) : null;
       if (twin) {
         const flags = new Map(args.flags);
         flags.set("typical", [`library:${twin}`]);
@@ -925,9 +926,15 @@ export const DEVICE_COMMANDS: Command[] = [
       // A door whose hardware words and Typical disagree says so, with the change to make (door-hardware-words.ts).
       const doorHardware = doc.devices.filter((device) => !had.has(device.id)).flatMap((device) => doorHardwareHints(device, deviceTypical(doc, device)));
       const readerMount = readerMountHint(doc.devices.filter((device) => !had.has(device.id) && isWork(device) && readerMountUnknown(device, deviceTypical(doc, device))).map((device) => device.name), arg(args, 0, "the job"));
+      // A reader typed with a model whose wire its door Typical does not land says so (fix 160, Fox Lane's HID R40).
+      const readerWire = doc.devices.filter((device) => !had.has(device.id) && deviceField(device, "model").trim()).flatMap((device) => {
+        const typical = deviceTypical(doc, device);
+        const hint = typical ? typedReaderWireHint(device.name, typicalCode(typical), typical, deviceField(device, "model")) : null;
+        return hint ? [hint] : [];
+      });
       // New AD-400 cylindrical locks that read like LE mortise on ENGAGE hubs: a hint, never a change (fixes 79).
       const lockFamily = lockFamilyHint(doc as never, arg(args, 0, "the job"), new Set(doc.devices.filter((device) => !had.has(device.id)).map((device) => device.id)));
-      const out = { ...result, ...(readerMount ? { readerMount } : {}), ...(lockFamily ? { lockFamily } : {}), ...(doubled.length ? { hints: doubled } : {}), ...(doorHardware.length ? { doorHardware } : {}), ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}), ...(subpanels.length ? { subpanels } : {}), ...(ceiling ? { ceiling } : {}), ...(noTypical ? { noTypical } : {}), ...(vc.makes ? { volumeControl: VOLUME_CONTROL_MADE } : {}), ...(cbh.makes ? { clockBridge: CLOCK_BRIDGE_MADE } : {}) };
+      const out = { ...result, ...(readerMount ? { readerMount } : {}), ...(readerWire.length ? { readerWire } : {}), ...(lockFamily ? { lockFamily } : {}), ...(doubled.length ? { hints: doubled } : {}), ...(doorHardware.length ? { doorHardware } : {}), ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}), ...(subpanels.length ? { subpanels } : {}), ...(ceiling ? { ceiling } : {}), ...(noTypical ? { noTypical } : {}), ...(vc.makes ? { volumeControl: VOLUME_CONTROL_MADE } : {}), ...(cbh.makes ? { clockBridge: CLOCK_BRIDGE_MADE } : {}) };
       if (doorTags.notOnPlan.length || doorTags.twice.length || doorTags.roomNumberOnly.length) Object.assign(out, { ...(doorTags.notOnPlan.length ? { notOnPlan: doorTags.notOnPlan, notOnPlanNote: `The plan does not print ${listWords(doorTags.notOnPlan)}, so ${doorTags.notOnPlan.length === 1 ? "that door gets" : "those doors get"} no Device. Give each spot with --at x,y.` } : {}), ...(doorTags.twice.length ? { printedTwice: doorTags.twice } : {}), ...(doorTags.roomNumberOnly.length ? { roomNumberOnly: doorTags.roomNumberOnly, roomNumberOnlyNote: roomNumberOnlyNote(doorTags.roomNumberOnly) } : {}) });
       if (bool(args, "dry-run")) return out;
       // A new ACP takes the doors nearest it: five doors changed panel and the reply said nothing (hub, Manchester Phase 3).

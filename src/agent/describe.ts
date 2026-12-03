@@ -4,6 +4,7 @@ import { shownPlacement } from "../document/underlay-clip.ts";
 import type { Underlay } from "../document/underlay.ts";
 import { floorLabel } from "../document/floor-label.ts";
 import { cableSpecText, typicalSlotText } from "../document/device-links.ts";
+import { isWork, STATUS_WORDS, statusOf } from "../document/device-status.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { NO_HOME_CLOSET, type Device } from "../document/device.ts";
 import { deviceHome, type HomeHost, type HomeReason } from "../document/closet-homes.ts";
@@ -152,7 +153,9 @@ export function deviceList(document: PlotDocument, sheetId?: string, blockIds?: 
       ...(device.movedFrom ? { movedFrom: [round(device.movedFrom.xIn), round(device.movedFrom.yIn)] } : {}),
       ...(device.relocatedFrom ? { relocatedFrom: device.relocatedFrom } : {}),
       typical: typicalSlotText(device.typical, document.typicals) || null,
-      cable: cableSpecText(device.cable, document.cableTypes) || null,
+      // A Device that is not work (existing, removed, future) runs no new cable, as the Cable Schedule and BOM say: Fox Lane's
+      // existing head end listed "A1,(30)U1" from its kept cable spec (blind test set 9 job 01, rounds 2 to 5).
+      ...listedCable(document, device),
       fields: device.fields ?? {},
       patch: Object.fromEntries(Object.entries(device.patch).filter(([, value]) => value)),
       // The closet its cable runs home to, and why: its own (override), its floor's rule, or the nearest.
@@ -160,6 +163,12 @@ export function deviceList(document: PlotDocument, sheetId?: string, blockIds?: 
       // Priced in an add alternate, apart from the base bid (device-alternate.ts).
       ...(device.alternate ? { alternate: device.alternate } : {}),
     }));
+}
+
+function listedCable(document: PlotDocument, device: Device): { cable: string | null; cableNote?: string } {
+  const text = cableSpecText(device.cable, document.cableTypes) || null;
+  if (!text || isWork(device)) return { cable: text };
+  return { cable: null, cableNote: `${STATUS_WORDS[statusOf(device)]}: it runs no new cable, so the Cable Schedule and BOM list none.` };
 }
 
 function homeOf(document: PlotDocument, device: Device): { closet?: string; closetWhy?: HomeReason } {
