@@ -520,6 +520,23 @@ body.is-renumbering .kit-rotate {
   font-size: var(--text-sm);
 }
 
+
+.wr-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+[data-wr-import][aria-busy="true"] {
+  cursor: progress;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wr-progress .save-spin {
+    animation: none;
+  }
+}
+
 /* --- Duplicate Sheet: floor, title, and what comes along --------------- */
 
 .dup-form {

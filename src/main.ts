@@ -86,7 +86,6 @@ import { putCoverPicture } from "./shell/front-picture-panel.ts";
 import {
   applyAction,
   applyActionHoldingPages,
-  applyActionsInOneSync,
   settleDragPages,
   previewAction,
   PatchingClashError,
@@ -122,7 +121,7 @@ import { walkPageTurns } from "./document/walk-page.ts";
 import { openFieldReview } from "./sheet/field-review.ts";
 import { packPdf } from "./document/pdf-pack.ts";
 import { openWalkReview } from "./sheet/walk-review.ts";
-import { planWalkImport, readWalkFile, type WalkPlan } from "./document/walk-import.ts";
+import { planWalkImport, readWalkFile, settleWalkImport, type WalkPlan } from "./document/walk-import.ts";
 import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, sheetsForIssue as issuedSheetsInScope, warmIssueReads } from "./document/print.ts";
 import { attachedPageCount } from "./document/print-attachments.ts";
 import { plotBusy, printDraftNow } from "./shell/print-draft-slot.ts";
@@ -243,7 +242,7 @@ import { openImportReview, reviewBlockOptions } from "./sheet/import-review.ts";
 import { hasPreviewChanges, importPreviewOf, openImportPreview } from "./sheet/import-preview.ts";
 import { installFind } from "./sheet/find-ui.ts";
 import type { FindHit } from "./sheet/find-search.ts";
-import { installDeviceCard, isPhone, showNoteCard, withoutPhoneSchedule } from "./sheet/device-card.ts";
+import { dismissDeviceCard, installDeviceCard, isPhone, showNoteCard, withoutPhoneSchedule } from "./sheet/device-card.ts";
 import { installPatchingJump, revealDevice } from "./sheet/schedule-link.ts";
 import { focusScheduleGrid, linkScheduleRow } from "./sheet/schedule-grid.ts";
 import { copyPickOn, zoomToSelection } from "./sheet/edit-clipboard.ts";
@@ -3399,6 +3398,10 @@ function bind(): void {
           // way, and so does the Stencil laid over the plan at 1024 (review 8:
           // it kept the plan's left third under it while placing).
           closePhoneDrawer();
+          if (isPhone()) {
+            dismissDeviceCard();
+            dropPlanPick();
+          }
           closeOverlaidLeftPanel();
         }
         setStatus(blockId ? "Click the plan to drop it. Each click drops the next tag. Esc stops." : "");
@@ -4403,8 +4406,10 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
     });
     const created = state.document.devices[state.document.devices.length - 1];
     // Visio's stamp, Rayon's Loop: a clicked tile stays armed until Esc (audit 7).
-    if (!(state.pendingBlockId === blockId && placeMode.repeat === "loop")) state.pendingBlockId = null;
-    if (created) {
+    const keepPlacing = state.pendingBlockId === blockId && placeMode.repeat === "loop";
+    if (!keepPlacing) state.pendingBlockId = null;
+    // On the phone, picking a Device opens its card over the placement controls.
+    if (created && !(keepPlacing && isPhone())) {
       state.document = applyTracked({
         document: state.document,
         action: { type: "selectItems", sheetId: state.selectedSheetId, items: [{ kind: "device", id: created.id }] },
@@ -4904,34 +4909,40 @@ async function acceptFieldChanges(picked: readonly FieldSuggestion[]): Promise<v
  * adds, what Plot can't match and what is already here; Import lands it all in one undo step.
  */
 async function importWalk(): Promise<void> {
-  if (!state.document || blocksEdits()) return;
+  if (!state.document || state.busy || blocksEdits()) return;
   const file = await pickJobFile();
-  if (!file || !state.document) return;
+  if (!file || !state.document || state.busy || blocksEdits()) return;
   try {
+    closeFieldSession();
+    settleLatePages();
+    const before = state.document;
+    const path = state.openPath;
     const walk = readWalkFile(new Uint8Array(await file.arrayBuffer()));
     const source = walk.pkg.job?.name?.trim() || "Walkthru";
-    // A Block picked for a Category Plot can't match by itself plans the walk again with it. Picks from the last
-    // import come back, so the next file from the same walk doesn't reset Camera to Leave out (Plot #540). A pick
-    // whose Block this job doesn't have is ignored by the plan.
+    // A Block picked for a Category Plot can't match by itself plans the walk again with it.
+    // Picks from the last import come back (#540). A Block this job doesn't have is ignored.
     const picks: Record<string, string> = readWalkPicks();
+    let cancelled = false;
     const show = async (): Promise<void> => {
-      if (!state.document) return;
-      const plan = await planWalkImport(state.document, walk, picks);
+      const plan = await planWalkImport(before, walk, picks);
+      if (cancelled || path !== state.openPath) return;
       openWalkReview({
         plan,
         source,
-        onImport: () => void landWalk(plan, source),
-        onPick: (category, blockId) => {
+        onImport: () => landWalk(plan, source, before, path),
+        onClose: () => { cancelled = true; },
+        onPick: async (category, blockId) => {
           if (blockId) picks[category] = blockId;
           else delete picks[category];
           saveWalkPicks(picks);
-          void show();
+          await show();
         },
+        onError: (error) => sayNow(error instanceof Error ? error.message : String(error), "error"),
       });
     };
     await show();
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : String(error), "error");
+    sayNow(error instanceof Error ? error.message : String(error), "error");
   }
 }
 
@@ -4955,22 +4966,32 @@ function saveWalkPicks(picks: Record<string, string>): void {
   }
 }
 
-async function landWalk(plan: WalkPlan, source: string): Promise<void> {
-  if (!state.document || blocksEdits()) return;
+async function landWalk(plan: WalkPlan, source: string, before: PlotDocument, path: string | null): Promise<void> {
+  if (state.busy || blocksEdits()) return;
+  const checkJob = (): void => {
+    if (state.document !== before || state.openPath !== path || blocksEdits()) {
+      throw new Error("The Project changed while the walk was open. Review the walk again to import it.");
+    }
+  };
+  state.busy = true;
+  plotBusy.set(true);
   try {
-    const label = `Import walk ${source}`;
-    // Imported .kvjob PDFs arrive unmeasured (`measured: false`); measure their Contrast/tone right away so gray
-    // line drawings land readable on first paint and stay settled after reload (#595).
-    const afterWalk = plan.after ?? applyActionsInOneSync(state.document, plan.actions);
-    const displaySteps = await unmeasuredPlanSteps(afterWalk, measureOfUnderlay).catch(() => []);
-    if (!state.document || blocksEdits()) return;
-    state.document = applyBatchWithHistory({ history, document: state.document, actions: [...plan.actions, ...displaySteps], label, holdPages: true });
-    // Show what came in: the first Sheet the walk added.
-    const first = allSheets(state.document).find((sheet) => drawingNumber(sheet.id) === plan.pages.find((page) => page.isNew)?.sheet);
+    // Let the review paint its spinner before measuring the imported PDFs.
+    await afterPaint();
+    checkJob();
+    const after = await settleWalkImport(before, plan, async (underlay) => {
+      await afterPaint();
+      return measureOfUnderlay(underlay);
+    });
+    checkJob();
+    state.document = after;
+    history.checkpoint({ document: after, label: `Import walk ${source}`, pickBefore: before.selection });
+    const newSheet = plan.pages.find((page) => page.isNew)?.sheet;
+    const first = allSheets(after).find((sheet) => drawingNumber(sheet.id) === newSheet);
     if (first && first.id !== state.selectedSheetId) turnToSheet(first.id);
     render();
-    await persistOpen("Saved the walk");
-    // Say what came in: a walk of plans alone brings no devices.
+    if (!await persistOpen("Saved the walk")) return;
+    // A walk of plans alone brings no devices.
     const sheets = plan.pages.filter((page) => page.isNew).length;
     const extra = plan.addedSheets?.length ?? 0;
     const parts = [
@@ -4981,8 +5002,10 @@ async function landWalk(plan: WalkPlan, source: string): Promise<void> {
     setStatus(`Imported ${parts.join(" and ") || "nothing new"} from ${source}. Ctrl+Z takes it back.`, "ok");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : String(error), "error");
+  } finally {
+    state.busy = false;
+    render();
   }
-  render();
 }
 
 /** Every schedule the set prints, one tab each, in one Excel file (KAL-856): "550 Madison Schedules.xlsx". Nothing is kept in the job. */

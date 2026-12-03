@@ -174,7 +174,7 @@ export type TitleUnprintable = TitleOverflow & { readonly letters: readonly stri
  * Title block fields with letters the PDF fonts lack (✓, 日本語): the screen
  * shows them, the paper prints "?". The Issue dialog lists them (BUGHUNT-3).
  */
-export function titleBlockUnprintable(sheets: readonly Sheet[]): TitleUnprintable[] {
+export function titleBlockUnprintable(sheets: readonly Sheet[], unprintable = pdfUnprintable): TitleUnprintable[] {
   const out: TitleUnprintable[] = [];
   for (const sheet of sheets) {
     const tb = sheet.titleBlock;
@@ -187,7 +187,7 @@ export function titleBlockUnprintable(sheets: readonly Sheet[]): TitleUnprintabl
       drawingScale: titleBlockScaleLabel(sheet),
     };
     for (const field of Object.keys(values) as FitField[]) {
-      const letters = pdfUnprintable(values[field]);
+      const letters = unprintable(values[field]);
       if (letters.length > 0) out.push({ sheetId: sheet.id, sheetNumber: drawingNumber(sheet.id), field, label: FIT_LABELS[field], letters });
     }
   }

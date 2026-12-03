@@ -1,5 +1,7 @@
 import type { PlotDocument, PatchingTableStyle, PrintScope } from "../document/model.ts";
 import { issuedSheets, setPaper } from "../document/print.ts";
+import { deviceField } from "../document/device.ts";
+import { issuePdfUnprintable } from "../document/pdf-write.ts";
 import { authoredSheets, drawingNumber, isInSet } from "../document/sheet.ts";
 import { attachmentsOf, frontOf } from "../document/front-matter.ts";
 import { titleBlockOverflows, titleBlockUnprintable, type TitleOverflow, type TitleUnprintable } from "../document/title-block-fit.ts";
@@ -114,6 +116,7 @@ export type PrintPrompt = Partial<RecordFields> & {
   readonly overflows?: readonly TitleOverflow[];
   /** Title block fields with letters the PDF fonts lack, which print as "?" (BUGHUNT-3). */
   readonly unprintable?: readonly TitleUnprintable[];
+  readonly unprintableDevices?: readonly { label: string; letters: readonly string[] }[];
   /** Network cells the Patching Sheets would print wrong (review 8). */
   readonly network?: readonly NetworkWarning[];
   /** Every Device whose Typical or Cable is still TBD (typicals decisions). */
@@ -146,7 +149,8 @@ export type PrintPrompt = Partial<RecordFields> & {
 
 export function printPromptFrom(document: PlotDocument): PrintPrompt {
   const style = document.patchingTableStyle;
-  const count = issuedSheets(document).length;
+  const sheets = issuedSheets(document);
+  const count = sheets.length;
   return {
     kind: "all",
     from: "1",
@@ -162,7 +166,11 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     // Starts on the set's paper, the Project panel's Paper pick.
     paper: setPaper(document),
     overflows: titleBlockOverflows(issuedSheets(document)),
-    unprintable: titleBlockUnprintable(issuedSheets(document)),
+    unprintable: titleBlockUnprintable(sheets, issuePdfUnprintable),
+    unprintableDevices: document.devices.flatMap((device) => {
+      const letters = issuePdfUnprintable(`${device.name} ${deviceField(device, "location")}`);
+      return letters.length ? [{ label: device.name, letters }] : [];
+    }),
     network: networkWarnings(document),
     tbd: tbdWarnings(document),
     tbdTypicals: tbdTypicals(document),
@@ -209,13 +217,13 @@ function overflowHtml(prompt: PrintPrompt): string {
 }
 
 /** One row per field and letters: the Project name on every Sheet is one row, not six. */
-export function unprintableHtml(prompt: Pick<PrintPrompt, "unprintable">): string {
+export function unprintableHtml(prompt: Pick<PrintPrompt, "unprintable" | "unprintableDevices">): string {
   const groups = new Map<string, TitleUnprintable[]>();
   for (const item of prompt.unprintable ?? []) {
     const key = `${item.field} ${item.letters.join("")}`;
     groups.set(key, [...(groups.get(key) ?? []), item]);
   }
-  if (groups.size === 0) return "";
+  if (groups.size === 0 && !prompt.unprintableDevices?.length) return "";
   const rows = [...groups.values()]
     .map((items) => {
       const first = items[0]!;
@@ -224,7 +232,9 @@ export function unprintableHtml(prompt: Pick<PrintPrompt, "unprintable">): strin
       return `<li><span>${escapeAttr(where)}: ${escapeAttr(first.letters.join(" "))} ${verb} as ?.</span> <button type="button" class="p-link" data-print-show="${escapeAttr(first.sheetId)}" data-print-field="${first.field}">Show me</button></li>`;
     })
     .join("");
-  return `<div class="print-warn" role="alert" data-print-unprintable><p class="p-group">Letters the PDF can't print</p><ul>${rows}</ul></div>`;
+  const devices = (prompt.unprintableDevices ?? []).map(({ label, letters }) =>
+    `<li><span>${escapeAttr(label)}: ${escapeAttr(letters.join(" "))} ${letters.length === 1 ? "prints" : "print"} as ? in the tag or location.</span></li>`).join("");
+  return `<div class="print-warn" role="alert" data-print-unprintable><p class="p-group">Letters the PDF can't print</p><ul>${rows}${devices}</ul></div>`;
 }
 
 function networkHtml(prompt: PrintPrompt): string {

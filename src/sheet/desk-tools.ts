@@ -1,3 +1,4 @@
+import { isPhone } from "./device-card.ts";
 import { offCanvas } from "../document/sheet.ts";
 import { isDiagramPage } from "../document/diagram-page.ts";
 import { clickTaken, midActive, overrideRefuses, spendSnapOverride, throughFrom, throughMid } from "./snap-override.ts";
@@ -817,11 +818,42 @@ export function bindUnderlay(input: {
       input.onTrimAt?.(point.xIn, point.yIn, input.zoom());
       return;
     }
+    // A finger is not a mouse: on touch, a tap picks the nearest Device within
+    // 22 px (a 44 px target), however small the Device is drawn.
+    // It picks on release, so a finger that lands near a Device can still pan.
+    // A finger on a Marker's own glyph means the Marker: it opens its note
+    // (workflow audit 9), even with a Device close by.
+    const onMarker = event.target instanceof Element && event.target.closest("[data-marker-id]") !== null;
+    const phoneStamp = Boolean(input.pendingBlockId && isPhone() && !calibrate.session);
+    const touchPick = !input.pendingBlockId && (input.tool ?? "select") === "select" && isTouchPress(event);
+    const tapped = !input.pendingMarkerNoteId && !onMarker && !hasTouchMoveArmed() && (phoneStamp || touchPick)
+      ? nearestDeviceMark(event.clientX, event.clientY, phoneStamp ? 12 : 22)
+      : null;
+    if (tapped?.dataset.deviceId) {
+      const id = tapped.dataset.deviceId;
+      const start = { x: event.clientX, y: event.clientY, at: performance.now(), pointerId: event.pointerId };
+      // A second finger makes it a pinch, and a pinch picks nothing (feel audit 15).
+      let pinched = false;
+      const onOther = (other: PointerEvent): void => {
+        if (other.pointerId !== start.pointerId) pinched = true;
+      };
+      const finish = (up: PointerEvent): void => {
+        if (up.pointerId !== start.pointerId) return;
+        window.removeEventListener("pointerup", finish, true);
+        window.removeEventListener("pointercancel", finish, true);
+        window.removeEventListener("pointerdown", onOther, true);
+        if (up.type === "pointerup" && !pinched && Math.hypot(up.clientX - start.x, up.clientY - start.y) < 10 && performance.now() - start.at < 600) {
+          if (!phoneStamp && input.focus !== "viewport") pickFrameNotDevice();
+          else input.onSelectItems?.([{ kind: "device", id }]);
+        }
+      };
+      window.addEventListener("pointerdown", onOther, true);
+      window.addEventListener("pointerup", finish, true);
+      window.addEventListener("pointercancel", finish, true);
+      return;
+    }
     if (input.pendingBlockId && input.onDropDevice && !calibrate.session) {
-      // Review 8: a click that lands on a Device already there still drops the
-      // next one, as Visio's stamp and Rayon's Loop do. It used to pick that
-      // Device and end placing, so the rest of a loop of clicks picked instead
-      // of dropping and five cameras were lost without a word.
+      // Desktop stamps can stack. A phone's tap on a Device was handled above.
       const point = viewportInchesFromClient(
         viewport,
         input.zoom(),
@@ -839,34 +871,6 @@ export function bindUnderlay(input: {
       event.preventDefault();
       event.stopPropagation();
       input.onDropMarker(input.pendingMarkerNoteId, point.xIn, point.yIn, input.pendingMarkerPuff === true);
-      return;
-    }
-    // A finger is not a mouse: on touch, a tap picks the nearest Device within
-    // 22 px (a 44 px target), however small the Device is drawn.
-    // It picks on release, so a finger that lands near a Device can still pan.
-    // A finger on a Marker's own glyph means the Marker: it opens its note
-    // (workflow audit 9), even with a Device close by.
-    const onMarker = event.target instanceof Element && event.target.closest("[data-marker-id]") !== null;
-    const tapped = !onMarker && !hasTouchMoveArmed() && (input.tool ?? "select") === "select" && isTouchPress(event) ? nearestDeviceMark(event.clientX, event.clientY, 22) : null;
-    if (tapped?.dataset.deviceId) {
-      const id = tapped.dataset.deviceId;
-      const start = { x: event.clientX, y: event.clientY, at: performance.now(), pointerId: event.pointerId };
-      // A second finger makes it a pinch, and a pinch picks nothing (feel audit 15).
-      let pinched = false;
-      const onOther = (other: PointerEvent): void => {
-        if (other.pointerId !== start.pointerId) pinched = true;
-      };
-      const onUp = (up: PointerEvent): void => {
-        if (up.pointerId !== start.pointerId) return;
-        window.removeEventListener("pointerup", onUp, true);
-        window.removeEventListener("pointerdown", onOther, true);
-        if (!pinched && Math.hypot(up.clientX - start.x, up.clientY - start.y) < 10 && performance.now() - start.at < 600) {
-          if (input.focus !== "viewport") pickFrameNotDevice();
-          else input.onSelectItems?.([{ kind: "device", id }]);
-        }
-      };
-      window.addEventListener("pointerdown", onOther, true);
-      window.addEventListener("pointerup", onUp, true);
       return;
     }
     const markerHit = event.target instanceof Element ? event.target.closest("[data-marker-id]") : null;

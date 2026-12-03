@@ -108,67 +108,53 @@ function workAreaRect(): { left: number; right: number } | undefined {
   return { left: rect.left - left, right: rect.right + right };
 }
 
-let bandGlide: Animation | null = null;
-let bandTarget: { height: string; left: string; right: string } | null = null;
+type BandBox = { height: string; left: string; right: string };
+let bandGlide: { dock: HTMLElement; animation: Animation; from: DOMRect; to: DOMRect } | null = null;
+let bandTarget: BandBox | null = null;
 
-/**
- * Fill the canvas and back: the band glides from the box it had to its new
- * one on --motion-panel (KAL-864). It eased its height, left and right, a
- * layout change on every frame. Now its new box is set at once and it is
- * moved and cut by a transform and a clip from where it stood. Growing, it
- * starts at its old top left, cut to its old width, and slides up and out;
- * shrinking, it keeps its old size for the glide and takes the new one at the
- * end, so no empty strip ever shows under it. Its bottom stays on the window's
- * edge throughout.
- */
-function glideBand(dock: HTMLElement, was: DOMRect): void {
+function visibleBand(dock: HTMLElement): DOMRect {
+  if (bandGlide?.dock !== dock) return dock.getBoundingClientRect();
+  const { animation, from, to } = bandGlide;
+  const t = animation.effect?.getComputedTiming().progress ?? 0;
+  const at = (start: number, end: number): number => start + (end - start) * t;
+  return new DOMRect(at(from.left, to.left), at(from.top, to.top), at(from.width, to.width), at(from.height, to.height));
+}
+
+function stopBandGlide(): void {
+  if (!bandGlide) return;
+  bandGlide.animation.cancel();
+  bandGlide.dock.classList.remove("is-fill-gliding");
+  bandGlide = null;
+}
+
+/** Move all three edges in one glide. The larger box holds the grid while the clip reveals it. */
+function glideBand(dock: HTMLElement, was: DOMRect, box: BandBox): void {
   const now = dock.getBoundingClientRect();
   const ms = motionMs("--motion-panel");
-  if (ms <= 0 || typeof dock.animate !== "function" || now.width <= 0 || (Math.abs(now.top - was.top) < 1 && Math.abs(now.left - was.left) < 1 && Math.abs(now.width - was.width) < 1)) return;
-  const grows = now.height >= was.height && now.width >= was.width;
-  const ease = getComputedStyle(document.documentElement).getPropertyValue("--ease-out").trim() || "cubic-bezier(0.33, 1, 0.68, 1)";
-  const dx = was.left - now.left;
-  const dy = was.top - now.top;
-  if (grows) {
-    bandGlide = dock.animate(
-      [
-        { transform: `translate(${dx}px, ${dy}px)`, clipPath: `inset(0 ${now.width - was.width}px 0 0)` },
-        { transform: "translate(0, 0)", clipPath: "inset(0 0 0 0)" },
-      ],
-      { duration: ms, easing: ease },
-    );
-    const glide = bandGlide;
-    glide.finished.then(
-      () => {
-        if (bandGlide === glide) bandGlide = null;
-      },
-      () => undefined,
-    );
+  if (ms <= 0 || typeof dock.animate !== "function" || now.width <= 0 ||
+      (Math.abs(now.top - was.top) < 1 && Math.abs(now.left - was.left) < 1 && Math.abs(now.width - was.width) < 1)) {
+    dock.classList.remove("is-fill-gliding");
     return;
   }
-  // Shrinking: back to the old box for the glide, the new one at the end.
-  const keep = { height: dock.style.height, left: dock.style.left, right: dock.style.right };
-  dock.style.height = `${was.height}px`;
-  dock.style.left = `${was.left}px`;
-  dock.style.right = `${Math.max(0, window.innerWidth - was.right)}px`;
-  const glide = dock.animate(
-    [
-      { transform: "translate(0, 0)", clipPath: "inset(0 0 0 0)" },
-      { transform: `translate(${-dx}px, ${-dy}px)`, clipPath: `inset(0 ${Math.max(0, was.width - now.width)}px 0 0)` },
-    ],
-    { duration: ms, easing: ease, fill: "forwards" },
-  );
-  bandGlide = glide;
-  const land = (): void => {
-    if (bandGlide === glide) bandGlide = null;
-    dock.style.height = keep.height;
-    dock.style.left = keep.left;
-    dock.style.right = keep.right;
-    glide.cancel();
-  };
-  glide.finished.then(land, () => {
-    // Cancelled by a newer glide or sync: the newer one set its own box.
+  const width = Math.max(was.width, now.width);
+  const height = Math.max(was.height, now.height);
+  dock.style.height = `${height}px`;
+  dock.style.right = `${window.innerWidth - now.left - width}px`;
+  const base = dock.getBoundingClientRect();
+  const keyframe = (rect: DOMRect): Keyframe => ({
+    transform: `translate(${rect.left - base.left}px, ${rect.top - base.top}px)`,
+    clipPath: `inset(0 ${width - rect.width}px ${height - rect.height}px 0)`,
   });
+  const easing = getComputedStyle(document.documentElement).getPropertyValue("--ease-out").trim() || "cubic-bezier(0.33, 1, 0.68, 1)";
+  const animation = dock.animate([keyframe(was), keyframe(now)], { duration: ms, easing, fill: "both" });
+  bandGlide = { dock, animation, from: was, to: now };
+  void animation.finished.then(() => {
+    if (bandGlide?.animation !== animation) return;
+    Object.assign(dock.style, box);
+    // Commit the final box before re-enabling the left panel's CSS transition.
+    dock.getBoundingClientRect();
+    stopBandGlide();
+  }, () => undefined);
 }
 
 /** Line the dock up with the canvas and size it; also used on every resize. `ease` slides it to its new place (Fill the canvas and back). */
@@ -178,6 +164,7 @@ export function syncScheduleDock(options: { ease?: boolean } = {}): void {
   if (!dock) return;
   const edge = dock.querySelector<HTMLElement>("[data-schedule-dock-edge]");
   if (isPhoneWidth()) {
+    stopBandGlide();
     dock.style.removeProperty("height");
     dock.style.removeProperty("left");
     dock.style.removeProperty("right");
@@ -201,16 +188,18 @@ export function syncScheduleDock(options: { ease?: boolean } = {}): void {
   });
   const box = { height: `${full ? area : height}px`, left: `${span.left}px`, right: `${span.right}px` };
   // A sync mid-glide that asks for the box it is gliding to (a paint) leaves the glide be.
-  const same = bandGlide !== null && bandTarget !== null && bandTarget.height === box.height && bandTarget.left === box.left && bandTarget.right === box.right;
+  const same = bandGlide?.dock === dock && bandTarget !== null && bandTarget.height === box.height && bandTarget.left === box.left && bandTarget.right === box.right;
   if (!same || options.ease) {
-    const was = options.ease && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? dock.getBoundingClientRect() : null;
-    bandGlide?.cancel();
-    bandGlide = null;
-    dock.style.height = box.height;
-    dock.style.left = box.left;
-    dock.style.right = box.right;
+    const was = options.ease && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? visibleBand(dock) : null;
+    stopBandGlide();
+    dock.classList.toggle("is-fill-gliding", options.ease === true);
+    Object.assign(dock.style, box);
     bandTarget = box;
-    if (was) glideBand(dock, was);
+    if (was) glideBand(dock, was, box);
+    else if (options.ease) {
+      dock.getBoundingClientRect();
+      dock.classList.remove("is-fill-gliding");
+    }
   }
   if (edge) {
     edge.setAttribute("aria-valuemin", String(DOCK_MIN));

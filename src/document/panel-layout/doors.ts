@@ -246,10 +246,23 @@ export function jobDoors(host: PanelHost): JobDoor[] {
   }
   const leads = all.filter((device) => !into.has(device.id));
   const book = doorNameBook(host.stencil, leads.filter((device) => !exits.has(device.id)), issuedNumbers(host as { issues?: readonly SetIssue[] }), host.typicals, sheetBuildingOf(host));
+  const membersByLead = new Map<string, Device[]>();
+  for (const device of host.devices) {
+    const id = device.id;
+    if (exits.has(id)) continue;
+    // A joined intercom can name a different lead from the nearby hardware group.
+    const targets = new Set([attached.get(id)?.id, into.get(id)?.id]);
+    for (const target of targets) {
+      if (!target || target === id) continue;
+      const members = membersByLead.get(target);
+      if (members) members.push(device);
+      else membersByLead.set(target, [device]);
+    }
+  }
   const doors = leads
     .filter((lead) => !exits.has(lead.id))
     .map((lead) => {
-      const members = [lead, ...host.devices.filter((device) => (attached.get(device.id)?.id === lead.id || into.get(device.id)?.id === lead.id) && device.id !== lead.id && !exits.has(device.id))];
+      const members = [lead, ...(membersByLead.get(lead.id) ?? [])];
       const typical = doorTypical(host, members);
       const panelText = members.map((device) => deviceField(device, "panel").trim()).find(Boolean) ?? "";
       const given = deviceField(lead, "door").trim() || hardware.get(lead.id)?.name?.trim() || "";
