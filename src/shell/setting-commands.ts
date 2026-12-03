@@ -1,6 +1,6 @@
 import type { Command } from "./command-registry.ts";
 import type { IconName } from "./icons.ts";
-import { openMore, openRailWindow } from "./rail-more.ts";
+import { openMore, openRailWindow, revealPhoneProps } from "./rail-more.ts";
 import { setChromeState } from "./chrome-state.ts";
 
 /**
@@ -21,6 +21,11 @@ const SPOTS: readonly Spot[] = [
   { id: "project-paper", label: "Paper size", icon: "print", at: "[data-pp-paper]", words: "11x17 arch d sheet page size project settings" },
   { id: "project-licenses", label: "Verkada license term", icon: "ruler", at: "[data-project-window] [data-pc-license-years]", words: "licenses years 1 3 5 10 term bill of materials bom project settings" },
   { id: "project-rounding", label: "Cable length rounding", icon: "ruler", at: "[data-project-window] [data-pc-rounding]", words: "cable lengths round slack project settings" },
+  { id: "project-closet-slack", label: "Closet slack", icon: "ruler", at: '[data-project-window] [data-allowance-key="closetSlackFt"]', words: "cable lengths allowance slack mdf idf telecom project settings" },
+  { id: "project-device-slack", label: "Device slack", icon: "ruler", at: '[data-project-window] [data-allowance-key="deviceSlackFt"]', words: "cable lengths allowance slack block loop project settings" },
+  { id: "project-ceiling-height", label: "Ceiling height", icon: "ruler", at: '[data-project-window] [data-allowance-key="ceilingFt"]', words: "cable lengths allowance drop mount height project settings" },
+  { id: "project-floor-height", label: "Floor height", icon: "ruler", at: '[data-project-window] [data-allowance-key="floorToFloorFt"]', words: "cable lengths allowance floor to floor riser climb project settings" },
+  { id: "project-cable-waste", label: "Extra for waste", icon: "ruler", at: '[data-project-window] [data-allowance-key="wastePct"]', words: "cable lengths allowance waste percent bom order project settings" },
   { id: "sheet-name", label: "Page name", icon: "sheet", at: '[data-pp-edit="sheet-name"]', words: "drawing title page sheet rename" },
   { id: "sheet-floor", label: "Floor", icon: "sheet", at: '[data-pp-edit="sheet-floor"]', words: "building level storey floor" },
   { id: "sheet-building", label: "Building of this plan", icon: "sheet", at: '[data-pp-edit="sheet-building"]', words: "building annex wing campus" },
@@ -58,6 +63,7 @@ export function goToSetting(at: string): void {
   const more = node.closest<HTMLElement>("[data-rail-more-pop]")?.dataset.railMorePop;
   if (win) openRailWindow(win);
   else if (more) openMore(more);
+  else revealPhoneProps(node);
   setChromeState({ flyout: null });
   requestAnimationFrame(() => {
     const again = find(at);

@@ -1,5 +1,5 @@
 import { ALLOWANCE_KEYS, ALLOWANCE_LABELS, ALLOWANCE_LIMITS } from "../document/cable-allowances.ts";
-import { REASON_MS, sayAtField } from "./field-guard.ts";
+import { hideFieldTip, REASON_MS, sayAtField } from "./field-guard.ts";
 import { polylineLength } from "../document/polyline-arcs.ts";
 import { planScaleOf } from "../document/pathways.ts";
 import { DASH_PRESETS, dashKeyOf, dashOfKey } from "../document/dash-presets.ts";
@@ -1050,7 +1050,11 @@ const MODAL = '[aria-modal="true"]';
 function stayInWindow(field: PanelField): boolean {
   const name = field.dataset.ppEdit;
   if (!field.closest(MODAL) && !(name && !field.isConnected)) return false;
-  const again = field.isConnected ? field : document.querySelector<PanelField>(`${MODAL} [data-pp-edit="${CSS.escape(name ?? "")}"]`);
+  const key = field.dataset.allowanceKey;
+  const selector = key
+    ? `${MODAL} [data-pp-edit="${CSS.escape(name ?? "")}"][data-allowance-key="${CSS.escape(key)}"]`
+    : `${MODAL} [data-pp-edit="${CSS.escape(name ?? "")}"]`;
+  const again = field.isConnected ? field : document.querySelector<PanelField>(selector);
   if (!again || !again.closest(MODAL)) return false;
   again.focus({ preventScroll: true });
   again.select();
@@ -1089,19 +1093,21 @@ function refuse(field: PanelField, why: string): void {
     while (next && !next.matches(".pp-row")) next = next.nextElementSibling;
     return next;
   });
-  const clear = (): void => {
+  const clear = (hideTip = true): void => {
     if (refusals.get(field) !== clear) return;
     refusals.delete(field);
     window.clearTimeout(timer);
-    field.removeEventListener("input", clear);
+    field.removeEventListener("input", onInput);
     field.classList.remove("is-invalid");
     field.removeAttribute("aria-invalid");
     field.removeAttribute("aria-describedby");
     note.remove();
+    if (hideTip) hideFieldTip();
   };
+  const onInput = (): void => clear(false);
   refusals.set(field, clear);
-  field.addEventListener("input", clear, { once: true });
-  const timer = window.setTimeout(clear, REASON_MS);
+  field.addEventListener("input", onInput, { once: true });
+  const timer = window.setTimeout(() => clear(false), REASON_MS);
 }
 
 /** Each refused field's way to clear its red ring and note. */
@@ -1179,7 +1185,12 @@ const waits = new WeakSet<HTMLElement>();
 
 function commitField(field: PanelField, byKey: boolean): "sent" | "refused" | "same" {
   const send = panelAction.peek();
-  if (!send || field.dataset.ppSent === field.value) return "same";
+  if (!send) return "same";
+  if (field.dataset.ppSent === field.value) {
+    // Confirming the restored valid value (e.g. pressing Enter on blank after a refusal) clears the refusal state and tip (#650).
+    refusals.get(field)?.();
+    return "same";
+  }
   field.dataset.ppSent = field.value;
   const action = actionFor(field);
   if (typeof action === "string") {
@@ -1199,6 +1210,7 @@ function commitField(field: PanelField, byKey: boolean): "sent" | "refused" | "s
     field.dataset.ppSent = field.value;
     return "refused";
   }
+  refusals.get(field)?.();
   return "sent";
 }
 
@@ -1386,9 +1398,9 @@ function actionFor(field: PanelField): Edit | string | null {
       if (!key) return null;
       const text = field.value.trim().replace(/\s*(ft|feet|'|%)$/i, "");
       const { min, max } = ALLOWANCE_LIMITS[key];
-      if (!text) return { action: { type: "setCableAllowance", key, value: null }, done: `${ALLOWANCE_LABELS[key]} is back to Plot's` };
+      if (!text) return { action: { type: "setCableAllowance", key, value: null }, done: `${ALLOWANCE_LABELS[key]} is back to Plot's default` };
       const value = Number(text);
-      if (!Number.isFinite(value) || value < min || value > max) return `Type a number from ${min} to ${max}, or leave it blank for Plot's`;
+      if (!Number.isFinite(value) || value < min || value > max) return `Type a number from ${min} to ${max}, or leave it blank for Plot's default`;
       return { action: { type: "setCableAllowance", key, value }, done: `${ALLOWANCE_LABELS[key]} set to ${num(value)}${key === "wastePct" ? "%" : " ft"}` };
     }
     case "project-name": {

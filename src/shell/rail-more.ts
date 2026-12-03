@@ -1,4 +1,5 @@
 import { armed } from "./armed.ts";
+import { chromeState, setChromeState } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
 import { cancelRowDrag } from "./legend-row-drag.ts";
 
@@ -132,10 +133,38 @@ function pin(pop: HTMLElement, win: HTMLElement): void {
   pop.style.setProperty("--rw-top", `${open.windowTop}px`);
 }
 
+/**
+ * On a phone the right rail (Properties, Project settings, More popovers) is
+ * hidden until the Properties drawer is open (`phoneStop: "props"`). Opening a
+ * rail window or jumping to a rail field from Search reveals that drawer so
+ * the window or field can show and take focus.
+ */
+export function revealPhoneProps(node?: Element | null): void {
+  if (typeof document === "undefined") return;
+  const frame =
+    node?.closest<HTMLElement>("[data-app-frame]") ??
+    document.querySelector<HTMLElement>("[data-app-frame]");
+  if (!frame || (!frame.classList.contains("is-phone") && frame.dataset.breakpoint !== "phone")) return;
+  if (node && !node.closest(".region-right-rail, .props-panel")) return;
+  const changed = chromeState().phoneStop !== "props";
+  if (changed) {
+    setChromeState({ phoneStop: "props" });
+  }
+  frame.dataset.phoneOpen = "props";
+  const host = frame.querySelector<HTMLElement>("[data-left-panel-host]");
+  if (host) host.hidden = true;
+  if (changed && typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+    window.dispatchEvent(new CustomEvent("plot:phone-drawer"));
+  }
+}
+
 /** Opens a window by key (the Menu's "Project settings", the find box). */
 export function openRailWindow(key: string): void {
   open.window = key;
   open.more = null;
+  if (typeof document !== "undefined") {
+    revealPhoneProps(document.querySelector<HTMLElement>(`[data-rail-window-pop="${CSS.escape(key)}"]`));
+  }
   sync();
   requestAnimationFrame(() => {
     const pop = document.querySelector<HTMLElement>(`[data-rail-window-pop="${CSS.escape(key)}"]`);
@@ -147,6 +176,7 @@ export function openRailWindow(key: string): void {
 export function openMore(key: string): boolean {
   const button = document.querySelector<HTMLElement>(`[data-rail-more="${CSS.escape(key)}"]`);
   if (!button) return false;
+  revealPhoneProps(button);
   placeFrom(button);
   open.more = key;
   sync();
