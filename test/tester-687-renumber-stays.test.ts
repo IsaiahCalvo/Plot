@@ -32,4 +32,18 @@ describe("Renumber after a move to another floor (#687)", () => {
     await ok("device", "renumber", JOB, "C-2-03", "C-1-02", "C-2-01");
     expect(doc().devices.map((d) => d.name)).toEqual(["C-1-01", "C-2-04", "C-2-03", "C-2-02", "C-2-01"]);
   });
+
+  it("numbers the whole floor in pick order when one camera moved there", async () => {
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "6,3", "--at", "8,3");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B02", "--at", "6,3", "--at", "8,3", "--at", "10,3", "--at", "12,3");
+    // C-2-04 still holds its tag after leaving floor 2, outside the new 01–03 run.
+    await ok("device", "delete", JOB, "C-2-03", "--gap");
+    await ok("device", "move", JOB, "C-2-04", "--sheet", "B01");
+    await ok("device", "move", JOB, "C-1-02", "--sheet", "B02");
+    expect(doc().devices[1]).toMatchObject({ name: "C-1-02", buildingFloor: 1, placement: { sheetId: "B2" } });
+
+    await ok("device", "renumber", JOB, "C-1-02", "C-2-02", "C-2-01");
+
+    expect(doc().devices.map((d) => [d.name, d.buildingFloor])).toEqual([["C-1-01", 1], ["C-2-01", 2], ["C-2-03", 2], ["C-2-02", 2], ["C-2-04", 2]]);
+  });
 });
