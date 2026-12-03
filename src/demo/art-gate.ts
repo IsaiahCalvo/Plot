@@ -7,8 +7,8 @@
  */
 const STYLE = `
 .art-gate { position: fixed; inset: 0; z-index: 2147483646; cursor: progress; }
-.art-gate-note { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); padding: 7px 14px; border-radius: 999px;
-  background: #fff; border: 1px solid #d5dbe3; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12); font: 13px/1.4 system-ui, sans-serif; color: #1c2430; }
+.art-gate-note { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); padding: 7px 14px; border-radius: var(--r-thumb);
+  background: var(--chrome); border: 1px solid var(--hairline-strong); box-shadow: var(--shadow-float); font: 13px/1.4 var(--font-ui); color: var(--ink); }
 `;
 
 const BLOCKED = ["keydown", "keyup", "keypress"] as const;

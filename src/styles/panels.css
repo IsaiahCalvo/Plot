@@ -703,10 +703,6 @@ span.cat-fold {
   flex: 1 1 auto;
 }
 
-[data-stencil] .cat.is-folded .tiles {
-  display: none;
-}
-
 [data-stencil] .cat.is-folded .pp-chev {
   transform: rotate(-90deg);
 }
@@ -903,7 +899,7 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background var(--motion-state) cubic-bezier(0.33, 1, 0.68, 1);
+  transition: background-color var(--motion-state) var(--ease-out);
 }
 
 .layer-fold:hover {
@@ -921,7 +917,7 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
 
 .layer-fold svg {
   transform: rotate(-90deg);
-  transition: transform var(--motion-state) cubic-bezier(0.33, 1, 0.68, 1);
+  transition: transform var(--motion-state) var(--ease-out);
 }
 
 .layer-fold[aria-expanded="true"] svg {
@@ -1045,11 +1041,6 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
   pointer-events: auto;
   /* Its left edge moves with the left panel's slide (pane-slide.ts), not ahead of it. */
   transition: left var(--dur-grow) var(--ease-grow);
-}
-
-/* Fill the canvas and back: the band slides to its new edges (schedule-dock.ts). */
-.schedule-dock.is-easing {
-  transition: height 200ms var(--ease), left 200ms var(--ease), right 200ms var(--ease);
 }
 
 /* Filled to the canvas there is no plan above to share with: no edge to drag, no rule on top. */
@@ -1176,7 +1167,7 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
 .sc-print-label {
   margin: 0;
   padding: var(--sp-1) var(--sp-2);
-  color: var(--ink-2, var(--ink));
+  color: var(--ink);
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
 }
 
@@ -1889,8 +1880,11 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
   border-radius: 1px;
 }
 
+/* It glides from cell to cell by its transform alone. Its size steps with the
+   columns' widths: a size that eased was a layout change on every frame, and
+   a scale would stretch its 2px edge (KAL-864). */
 .sc-grid-move.is-live {
-  transition: transform 70ms ease-out, width 70ms ease-out, height 70ms ease-out;
+  transition: transform var(--dur-resize) var(--ease-out);
 }
 
 .sc-grid-move.is-copy::after {
@@ -2287,14 +2281,21 @@ button.sc-sync:hover > span {
 }
 
 /* A menu, popover or rail window's still copy as it leaves (src/shell/leave-fade.ts):
-   it fades and sinks back the 3px it rose, in the time it came in. */
+   it fades and sinks back the way it came, a little faster than it came in
+   (SUITE-RULES Motion): a menu on --motion-menu-exit, a toast on
+   --motion-toast-exit, a window on --motion-dialog-exit, all on ease in. */
 .is-leaving-pop {
   pointer-events: none;
-  animation: plot-pop-out var(--dur-fade) var(--ease) forwards !important;
+  animation: plot-pop-out var(--motion-menu-exit) var(--ease-in) forwards !important;
+}
+
+.toast.is-leaving-pop,
+.toast-stack.is-leaving-pop {
+  animation: plot-pop-out var(--motion-toast-exit) var(--ease-in) forwards !important;
 }
 
 .rw-backdrop.is-leaving-pop {
-  animation: plot-overlay-out var(--dur-window) var(--ease) forwards !important;
+  animation: plot-overlay-out var(--motion-dialog-exit) var(--ease-in) forwards !important;
 }
 
 /* The Schedule dock rises from the bottom edge as it comes and sinks back as it goes. */
@@ -2327,9 +2328,11 @@ button.sc-sync:hover > span {
   }
 }
 
+/* A copy's own buttons (the selection bar's) take no press either. */
 .is-leaving-pop * {
   animation: none !important;
   transition: none !important;
+  pointer-events: none !important;
 }
 
 @keyframes plot-pop-out {
@@ -3884,9 +3887,31 @@ button.sc-sync:hover > span {
   font-weight: var(--weight-medium);
 }
 
-/* A long group (13 cameras) shows six tiles, then "More cameras (7)" (ruling 2026-10-03). */
-[data-stencil] .cat.has-more:not(.is-expanded) .tile.is-more {
+/* A long group (13 cameras) shows six tiles, then "More cameras (7)" (ruling 2026-10-03).
+   The group's height glides (stencil.ts glideMore): the extra tiles fade in as
+   it opens, and fade out before they go as it shuts. */
+[data-stencil] .cat.has-more:not(.is-expanded):not(.is-collapsing) .tile.is-more {
   display: none;
+}
+
+[data-stencil] .cat.is-revealing .tile.is-more {
+  animation: cat-more-in var(--motion-collapse) var(--ease-out) both;
+}
+
+[data-stencil] .cat.is-collapsing .tile.is-more {
+  animation: cat-more-out var(--motion-collapse) var(--ease-out) both;
+}
+
+@keyframes cat-more-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes cat-more-out {
+  to {
+    opacity: 0;
+  }
 }
 [data-stencil] .cat-more {
   display: block;
@@ -3901,9 +3926,6 @@ button.sc-sync:hover > span {
 }
 [data-stencil] .cat-more:hover {
   text-decoration: underline;
-}
-[data-stencil] .cat.is-folded .cat-more {
-  display: none;
 }
 /* At this width every camera fits in whole rows, so there is nothing to fold (bughunt 6). */
 [data-stencil] .cat-more.is-short {

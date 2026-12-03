@@ -224,7 +224,7 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
 .sheet-add-hint {
   margin: 0;
   padding: 0 var(--sp-2);
-  color: var(--ink-2, var(--ink));
+  color: var(--ink);
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
 }
 

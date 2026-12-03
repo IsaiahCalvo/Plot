@@ -443,6 +443,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
     --dur-slow: 0ms;
     --dur-resize: 0ms;
     --dur-window: 0ms;
+    --dur-scroll-track: 0ms;
     --motion-state: 0ms;
     --motion-menu: 0ms;
     --motion-menu-exit: 0ms;

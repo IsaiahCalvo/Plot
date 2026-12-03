@@ -15,6 +15,9 @@ import { blockHaystack, hayMatches, queryWords, searchHost } from "./block-searc
 import { chromeState } from "../shell/chrome-state.ts";
 import { paneCloseHtml } from "../shell/pane-close.ts";
 import { slot } from "../shell/paint-slots.ts";
+import { foldContentHeight, foldShownHeight, foldTopScrolledAway, glideFoldRows } from "../shell/fold.ts";
+import { motionMs } from "../shell/motion-time.ts";
+import { muteFoldScroll } from "../shell/scroll-area.ts";
 import { armTopHit, paintLibraryHits } from "./stencil-search.ts";
 import { renderEquipmentStencilHtml } from "./hand-gear-stencil.ts";
 import { bindEquipmentStencil } from "./hand-gear-stencil-bind.ts";
@@ -173,8 +176,10 @@ function categoryHtml(document: PlotDocument, category: Category, pendingBlockId
           <svg class="pp-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg><span>${escapeAttr(category.name)}</span>
         </button>${ip}<span class="cat-count num">${stencilQuery.trim() ? hits : blocks.length}</span>
       </h3>
-      <div class="tiles" data-category-tiles="${escapeAttr(category.id)}">${blocks.map((block) => blockHtml(document, block, pendingBlockId, !matches(document, block, category), !!top && !top.has(block.id), ranked?.indexOf(block.id))).join("")}</div>
-      ${more}
+      <div class="fold cat-body"><div class="fold-in">
+        <div class="tiles" data-category-tiles="${escapeAttr(category.id)}">${blocks.map((block) => blockHtml(document, block, pendingBlockId, !matches(document, block, category), !!top && !top.has(block.id), ranked?.indexOf(block.id))).join("")}</div>
+        ${more}
+      </div></div>
     </div>`;
 }
 
@@ -368,6 +373,7 @@ export function bindStencil(input: {
       } else {
         foldedCategories.delete(id);
       }
+      muteFoldScroll(cat, motionMs("--motion-collapse"));
       cat.classList.toggle("is-folded", fold);
       button.setAttribute("aria-expanded", String(!fold));
     });
@@ -381,7 +387,7 @@ export function bindStencil(input: {
       const open = !expandedCategories.has(id);
       if (open) expandedCategories.add(id);
       else expandedCategories.delete(id);
-      syncMore(cat, open);
+      glideMore(cat, open);
     });
   });
 
@@ -465,6 +471,25 @@ function syncMore(cat: Element, expanded: boolean): void {
   button.setAttribute("aria-expanded", String(expanded));
   const name = cat.querySelector(".cat-fold span")?.textContent ?? "";
   button.textContent = moreWords(name, cat.querySelectorAll(".tile.is-more").length, expanded);
+}
+
+/**
+ * "More cameras" and "Fewer cameras" glide the group's height (fold.ts) while
+ * the extra tiles fade in, or fade out before they go, instead of the groups
+ * under it jumping (KAL-864).
+ */
+export function glideMore(cat: Element, open: boolean): void {
+  const body = cat.querySelector<HTMLElement>(":scope > .cat-body");
+  if (!body || (!open && foldTopScrolledAway(body))) return syncMore(cat, open);
+  const from = foldShownHeight(body);
+  cat.classList.remove("is-revealing", "is-collapsing");
+  syncMore(cat, open);
+  const to = foldContentHeight(body);
+  const motion = open ? "is-revealing" : "is-collapsing";
+  // Set before the glide: with Reduce motion it ends at once, inside the call, and must take the
+  // class off again. Set after, it stayed, and "Fewer" left the extra tiles in the layout unseen.
+  cat.classList.add(motion);
+  glideFoldRows(body, from, to, open, () => cat.classList.remove(motion));
 }
 
 let rowsObserver: ResizeObserver | null = null;

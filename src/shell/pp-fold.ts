@@ -11,7 +11,7 @@ const running = new WeakMap<HTMLElement, Animation>();
 function growMs(): number {
   const raw = getComputedStyle(document.documentElement).getPropertyValue("--dur-grow").trim();
   const ms = raw.endsWith("ms") ? parseFloat(raw) : parseFloat(raw) * 1000;
-  return Number.isFinite(ms) ? ms : 160;
+  return Number.isFinite(ms) ? ms : 200;
 }
 
 /** Fold `sect` (a `.pp-sect`) shut or open, and set its class. */
@@ -30,7 +30,7 @@ export function foldSection(sect: HTMLElement, open: boolean): void {
   const gap = parseFloat(getComputedStyle(sect).rowGap) || 0;
   const shut = { height: "0px", marginTop: `${-gap}px`, opacity: 0, overflow: "hidden" };
   const shown = { height: `${height}px`, marginTop: "0px", opacity: 1, overflow: "hidden" };
-  const easing = getComputedStyle(document.documentElement).getPropertyValue("--ease-grow").trim() || "ease-out";
+  const easing = getComputedStyle(document.documentElement).getPropertyValue("--ease-grow").trim() || "cubic-bezier(0.33, 1, 0.68, 1)";
   const animation = body.animate(open ? [shut, shown] : [shown, shut], { duration: ms, easing, fill: "forwards" });
   running.set(sect, animation);
   animation.finished.then(

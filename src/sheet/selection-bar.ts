@@ -275,6 +275,7 @@ function placeBar(bar: HTMLElement, where: Where): void {
     ? unobstructedBarSpot(preferred, view, [...where.protectedBoxes, ...blocks], w, h, GAP)
     : preferred;
   if (!spot) { bar.hidden = true; return; }
+  bar.classList.toggle("is-below", spot.top > box.top);
   bar.style.left = `${spot.left - room.left}px`;
   bar.style.top = `${spot.top - room.top}px`;
 }

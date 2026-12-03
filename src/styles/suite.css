@@ -58,7 +58,7 @@
   background: transparent;
   color: var(--ink-muted);
   cursor: pointer;
-  transition: background var(--motion-state) var(--ease-state, ease-out);
+  transition: background-color var(--motion-state) var(--ease-out);
 }
 
 #app .landing-share:hover {
@@ -112,7 +112,7 @@
   background: transparent;
   color: var(--ink-muted);
   cursor: pointer;
-  transition: background var(--motion-state) var(--ease-state, ease-out), color var(--motion-state) var(--ease-state, ease-out);
+  transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
 }
 
 #app .landing-delete:hover {

@@ -46,7 +46,7 @@
   box-sizing: border-box;
   border-radius: var(--scroll-rail);
   background: transparent;
-  transition: background var(--dur-scroll-track) ease-out;
+  transition: background-color var(--dur-scroll-track) var(--ease-out);
   touch-action: none;
   pointer-events: auto;
   user-select: none;

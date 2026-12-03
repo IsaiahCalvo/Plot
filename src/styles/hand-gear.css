@@ -284,7 +284,7 @@
 }
 
 .popover.hand-card {
-  transition: opacity 120ms ease;
+  transition: opacity var(--motion-menu) var(--ease-out);
 }
 
 .is-hand-tag-editing .popover.hand-card {

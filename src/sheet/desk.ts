@@ -1531,7 +1531,7 @@ export function bindDesk(input: {
     slot.style.transformOrigin = "0 0";
     slot.style.transform = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`;
     easeFrame = requestAnimationFrame(() => {
-      slot.style.transition = "transform 180ms cubic-bezier(0.2, 0, 0, 1)";
+      slot.style.transition = "transform var(--motion-panel) var(--ease-out)";
       slot.style.transform = "";
       const done = (): void => {
         slot.style.transition = "";
@@ -2319,10 +2319,10 @@ export function bindDesk(input: {
     // come back with the Viewport (see workCams). The plan glides between the two.
     const swapTo = (cam: ViewportCam): void => {
       if (worldEl) {
-        worldEl.style.transition = "transform 180ms cubic-bezier(0.2, 0, 0, 1)";
+        worldEl.style.transition = "transform var(--motion-panel) var(--ease-out)";
         window.setTimeout(() => {
           if (worldEl) worldEl.style.transition = "";
-        }, 200);
+        }, 260);
       }
       vpCam = cam;
       applyViewportWorld();
