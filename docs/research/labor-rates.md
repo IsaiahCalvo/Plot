@@ -279,7 +279,17 @@ no controller hours. All three are owner's calls (rule-evidence-audit.md, fixes 
 ## No rate
 
 Anything else EDC installs (WAPs, wired and IP clocks, data outlets, speaker wire runs, a door operator) is listed
-under `noRate` with its count and Devices, never given hours.
+under `noRate` with its count and Devices, never given hours. A door operator or vestibule sequencer on a door Typical, when the job furnishes it, is
+listed there too, by its doors (fixes 165); it is never priced as the door's lock.
+
+## Fixes 165 (blind test set 10)
+
+- M28 and M29 (intercom mount, set-up) count once a site when the riser's sites are separate: EDC runs one calculator a
+  school (Beaufort's WHS and CMS). Anchorage's three schools: 2 h and 2 h each, 12 h where Plot had 8.
+- `lens.keep`, 0.25 h of the LENS crew, for each kept speaker whose zone a new amplifier lists: an owner's call from the
+  access calculator's kept-point row (rule-evidence-audit.md, fixes 165). Ravenwood ES: 44 speakers and horns, 11 h.
+- A Demolition List row typed in a room with no head-end words takes `demo.device`: Ravenwood's 36 phones, 18 h, not 36.
+- An add alternate that moves a controller up a tier prints the step between the tiers on one line.
 
 ## Proof: jobs 02 and 04 rebuilt from their plot-result PLT (2026-11-23)
 

@@ -272,6 +272,12 @@ export const LABOR_RATES: readonly LaborRate[] = [
   // No EDC calculator has a row for it; the LENS tool's hour for one device on that line (P92, a ceiling speaker) is the
   // nearest (an owner's call, rule-evidence-audit.md, "Owner's calls (fixes 127)"; blind test 8 job 01).
   r("lens.volume", "Paging", "Wall volume control install", "volume control", h(1, "lens-install"), `${LENS}!P92 (one device on the speaker line, as a ceiling speaker)`),
+  // A speaker that stays on its old wire while its zone moves to a new amplifier: the zone line lands on the new amp and
+  // each speaker on it is tested. No paging calculator has a row for it; EDC's own row for an old point kept on its wire
+  // and landed on a new head end is the access calculator's DPI ONLY, EXISTING, REUSE WIRING column, 0.25 h a point
+  // (ac.alarm.keep). Ravenwood ES kept 33 speakers on new NQ-A4060-G2 amps (blind test set 10 job 03; its E102 note C
+  // reuses the gym and MPR speakers) with no hours. An owner's call (rule-evidence-audit.md, fixes 165).
+  r("lens.keep", "Paging", "Kept speaker, its zone moved to a new amplifier: reconnect and test", "speaker", h(0.25, "lens-install"), `${AC_DPI}!H6 (Door Type 4, DPI ONLY: EXISTING, REUSE WIRING), as ac.alarm.keep; no paging calculator has a reconnect row`),
   // An amplifier on an analog job is a device on the Nyquist calculator's E51, "Analog SB/Matrix Mixer/IO Cont/Amps - Per
   // Device", 1 hour set-up and 1 hour install, as a Nyquist amp is (blind test 8 job 01: AMP-1-01 under No rate).
   r("nq.amp", "Paging", "Amplifier, 1 hour set-up and 1 hour install", "amplifier", h(2, "nq-install"), `${NQ}!E51:F51 ("Analog SB/Matrix Mixer/IO Cont/Amps - Per Device")`),
