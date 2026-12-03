@@ -91,7 +91,8 @@ describe("item 3: block find's hint makes a camera Block on its wall detail (job
   it("names Q18, the CB63-TE's wall detail, not the pole detail Q3 listed first", async () => {
     const found = await ok("block", "find", JOB, "CB63-TE");
     expect(found.library.map((one: { code: string }) => one.code)).toEqual(["Q3", "Q10", "Q18"]);
-    expect(found.hint).toBe('No Block matches, but the EDC library has Q3, Q10, Q18. Make its Block with plot block add <job> --name "Verkada CB63-TE" --figure camera --category Cameras --prefix C --typical Q18, then place it with device add --block "Verkada CB63-TE".');
+    // fix 160 item 1: app words name no contractor (blind test 9 job 03 gaps.md item 4; rules: Plot is sold to any contractor), owner OK 2026-12-02
+    expect(found.hint).toBe('No Block matches, but the library has Q3, Q10, Q18. Make its Block with plot block add <job> --name "Verkada CB63-TE" --figure camera --category Cameras --prefix C --typical Q18, then place it with device add --block "Verkada CB63-TE".');
   }, 60_000);
 
   it("falls back past pole and cellular details, then to the first", () => {

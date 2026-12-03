@@ -48,8 +48,8 @@ export function notesLibraryHtml(sheet: Sheet, pickedNoteId: string | null): str
     : `<p class="nl-hint">Pick a keynote to save it to the library.</p>`;
   return `
     <div class="nl-lib" data-notes-library data-sheet-id="${esc(sheet.id)}">
-      <p class="nl-lib-head">EDC keynotes library</p>
-      <div class="nl-lib-row"><span class="pp-select nl-lib-pick"><select data-nl-lib-pick aria-label="A keynote from the EDC library">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span><button type="button" class="p-btn" data-nl-lib-add>Add</button><button type="button" class="p-btn" data-nl-lib-remove title="${removable ? REMOVE_TIP : KEEP_TIP}" ${removable ? "" : "disabled"}>Remove</button></div>
+      <p class="nl-lib-head">Keynotes library</p>
+      <div class="nl-lib-row"><span class="pp-select nl-lib-pick"><select data-nl-lib-pick aria-label="A keynote from the library">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span><button type="button" class="p-btn" data-nl-lib-add>Add</button><button type="button" class="p-btn" data-nl-lib-remove title="${removable ? REMOVE_TIP : KEEP_TIP}" ${removable ? "" : "disabled"}>Remove</button></div>
       ${save}
     </div>`;
 }
@@ -86,7 +86,7 @@ async function onClick(event: MouseEvent): Promise<void> {
     if (!note) return;
     try {
       await saveNoteToLibrary(name, note.text);
-      say(`Saved "${name.trim()}" to the EDC keynotes library`);
+      say(`Saved "${name.trim()}" to the keynotes library`);
     } catch (error) {
       say(error instanceof Error ? error.message : "Plot can't save the keynotes library", "error");
     }

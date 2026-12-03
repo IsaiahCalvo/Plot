@@ -218,7 +218,7 @@ export function newTypicalDialogHtml(): string {
           <h2 id="tn-title">New Typical</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-tn-cancel aria-label="Close">${icon("x", 16)}</button>
         </div>
-        <p class="dialog-sub">Pick what the device has, type it, or drop a cut sheet, old detail or Visio file. Plot finds the closest Typical in the EDC library and draws it.</p>
+        <p class="dialog-sub">Pick what the device has, type it, or drop a cut sheet, old detail or Visio file. Plot finds the closest Typical in the library and draws it.</p>
         <div class="tn-top">
           <label class="tn-search">${icon("search", 14)}<span class="sr-only">What the device has</span><input type="text" data-kind="text" data-tn-text placeholder="Verkada reader, strike, no REX" autocomplete="off" spellcheck="false" value="${esc(state.text)}" /></label>
           <label class="p-btn tn-file-btn">${icon("image", 14)}Choose a file<input type="file" data-tn-file accept=".pdf,.vsdx,.vsdm,.docx,.xlsx,.xlsm,.txt,.csv,.png,.jpg,.jpeg" aria-label="Read a cut sheet, old detail, Visio or Word file" /></label>

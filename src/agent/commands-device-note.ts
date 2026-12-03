@@ -64,7 +64,7 @@ export const DEVICE_NOTE_COMMANDS: readonly Command[] = [
     name: "device note",
     usage: "plot device note <job> <device...> --text \"Remount to Wall not Ceiling\" [--at x,y] [--color d32f2f]",
     summary:
-      "Put a note on the plan for one or more Devices on one Sheet, as EDC writes them on its camera plans: a box with the words, in red unless --color says, and an arrow from the box to each Device. --at puts the box's middle there (Viewport inches); with none it sits above the Devices. One undo step. The box and arrows are Annotations: move, edit or delete them with shape move, shape text and shape delete. Words for the schedules still go in --description.",
+      "Put a note on the plan for one or more Devices on one Sheet: a box with the words, in red unless --color says, and an arrow from the box to each Device. --at puts the box's middle there (Viewport inches); with none it sits above the Devices. One undo step. The box and arrows are Annotations: move, edit or delete them with shape move, shape text and shape delete. Words for the schedules still go in --description.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const refs = args.positional.slice(1);

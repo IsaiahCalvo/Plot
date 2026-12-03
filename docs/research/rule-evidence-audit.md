@@ -2751,3 +2751,23 @@ test/typical-gen-av.test.ts gained rows for V37 and V38 in its box-label table; 
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
 | A wire guard on a kitchen or stage sensor: must or ask | Begich guards its kitchen and stage sensors; Plot's clock check asks only, outside the gym, since a multipurpose room may see no ball play (fixes 152) | Ask (a note) outside a gym; a gym sensor warns, as a gym clock fails |
+
+## KAL-612 fix 160 (blind test set 9 round 5, the last bugs)
+
+1. App words name no contractor. Begich (job 03) round 5 gaps.md item 4: I5's title read "owner furnished, EDC installs" and `block find` said "the EDC library has I41, I42". Plot is sold to any contractor (builder rules), so the owner status reads "Owner furnished, contractor installs", the industry's OFCI (Owner Furnished, Contractor Installed). Hints, refusals, help, printed notes (the network rack note, the closet wall key, the Pending RFI Log's "Contractor RFI Number" where Schneider SE-011 prints its own "SE RFI Number") and desk labels ("Library", "Keynotes library") drop "EDC". Left as is: maker names on EDC's own LENS parts, the `--edc-visio` reader and the color symbol set (both read that contractor's own files), Nightly labor (EDC-only), and the riser's "SW (By EDC)" a job saved from the closet card's By EDC choice (stored in the job; a rename needs a data change).
+
+### Old tests updated with the owner's OK (2026-12-02)
+
+| Test (file:line) | Old value | New value | Evidence |
+| --- | --- | --- | --- |
+| test/agent-cli-e2e.test.ts:77 | `or the EDC library` | `or the library` | Begich round 5 gaps.md item 4; Plot is sold to any contractor |
+| test/decisions-audit-3.test.ts:83 | `or the EDC library` | `or the library` | Same |
+| test/kal612-fixes-64.test.ts:95 | `but the EDC library has Q3` | `but the library has Q3` | Same |
+| test/device-status.test.ts:123 | `(owner furnished, EDC installs)` | `(owner furnished, contractor installs)` | Same; OFCI |
+| test/kal612-fixes-117.test.ts:52, 55 | `(owner furnished, EDC installs)` | `(owner furnished, contractor installs)` | Same; OFCI |
+| test/rail-followup.test.ts:77 | `From the EDC library (adds it to this job)` | `From the library (adds it to this job)` | Same |
+| test/bughunt-24.test.ts:68 | `From the EDC library (adds it to this job)` | `From the library (adds it to this job)` | Same |
+| test/kal612-fixes-41-paging.test.ts:118 | `EDC puts one in each stair, toilet, small office and closet, so a page is heard there.` | `A page is heard only where a speaker is, so put one in each stair, toilet, small office and closet.` | Same |
+| test/kal612-fixes-35.test.ts:186, test/hf-licence.test.ts:58, 101 | `so EDC pulls` | `so you pull` | Same |
+| test/kal-677-nvr-by-edc.test.ts:30, test/kal691-round2-bugs.test.ts:80, test/rebuild-gaps-135.test.ts:114 | `so EDC supplies it` | `so you supply it` | Same |
+| test/audit-ui-3.test.ts:95 | `/EDC RFI.*Number/` | `/Contractor RFI.*Number/` | Same; Schneider SE-011 heads it with its own initials ("SE RFI Number") |

@@ -189,5 +189,5 @@ export async function pagingRoomsHint(doc: PlotDocument): Promise<string | null>
     bySheet.set(one.sheet, rooms);
   }
   const list = [...bySheet].map(([sheet, rooms]) => `${sheet}: ${[...rooms].map(([room, n]) => (n > 1 ? `${room} (${n})` : room)).join(", ")}`).join("; ");
-  return `No speaker in these rooms named on the plan: ${list}. EDC puts one in each stair, toilet, small office and closet, so a page is heard there. Add one, or leave it out where the owner does not want one.${extra ? ` ${extra}` : ""}`;
+  return `No speaker in these rooms named on the plan: ${list}. A page is heard only where a speaker is, so put one in each stair, toilet, small office and closet. Add one, or leave it out where the owner does not want one.${extra ? ` ${extra}` : ""}`;
 }

@@ -44,6 +44,6 @@ export function libraryCopySteps(root: string, document: PlotDocument, code: str
   const library = shownLibrary(root);
   const source = library.typicals.find((t) => typicalCode(t).toUpperCase() === want);
   // A code in neither: say so in plain words, not the desk action's "not in this Project" (decisions audit 3).
-  if (!source) throw new ArgsError(`There is no Typical ${code!.trim()} in this job or the EDC library. The job has: ${document.typicals.map(typicalCode).join(", ") || "none"}. See plot library list.`);
+  if (!source) throw new ArgsError(`There is no Typical ${code!.trim()} in this job or the library. The job has: ${document.typicals.map(typicalCode).join(", ") || "none"}. See plot library list.`);
   return [{ type: "copyLibraryTypical", typical: source, cableTypes: library.cableTypes }];
 }

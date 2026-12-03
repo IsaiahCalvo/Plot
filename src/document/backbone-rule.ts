@@ -10,7 +10,7 @@ import type { Overrides } from "./overrides.ts";
  *   the owner's cable. Plot draws it Existing (By Others) and buys none. Hillsdale gap 14, St Leo's gap 3, Hardyston,
  *   Trenton CHS, Watchung (6 owner backbones), Varisco gap 6, Alpine gap 2 and Manchester phase 3 gap 16 (both had a
  *   new CAT6 invented and removed by hand).
- * - The wall is new plywood: a new closet EDC builds, so EDC pulls the uplink. One CAT6 (A1) in one building, 6-strand
+ * - The wall is new plywood: a new closet EDC builds, so you pull the uplink. One CAT6 (A1) in one building, 6-strand
  *   OM3 fiber (N1) between buildings (Isaiah, 2026-10-02). Davion IDF 3, Kent Place IDF FH, Rocket, Mountain Lakes HS,
  *   Spectrum 360, YMCA Camp Mason.
  * - Separate schools on one job (`riser sites separate`): no backbone between buildings (Hazlet gap 3, Mountainside 9,
@@ -38,9 +38,9 @@ export function backboneRuleWords(host: BackboneRuleHost, backbone: Pick<Backbon
   const to = host.closets?.find((closet) => closet.id === backbone.toClosetId);
   if (!from || !to) return null;
   if (backbone.existing) return `${from.name}'s wall is existing, so it is already on the owner's network: the backbone to ${to.name} is theirs, Existing (By Others), and nothing is bought`;
-  if (from.kind === "pole") return `${from.name} is a pole enclosure out on the site, so EDC pulls new 6-strand OM3 fiber (N1) to ${to.name}, into the pole switch's SFP port`;
-  if (sameBuilding(from.building ?? "", to.building ?? "")) return `${from.name} is a new closet in ${to.name}'s building, so EDC pulls one new CAT6 (A1) to ${to.name}`;
-  return `${from.name} is a new closet in another building from ${to.name}, so EDC pulls new 6-strand OM3 fiber (N1) to ${to.name}`;
+  if (from.kind === "pole") return `${from.name} is a pole enclosure out on the site, so you pull new 6-strand OM3 fiber (N1) to ${to.name}, into the pole switch's SFP port`;
+  if (sameBuilding(from.building ?? "", to.building ?? "")) return `${from.name} is a new closet in ${to.name}'s building, so you pull one new CAT6 (A1) to ${to.name}`;
+  return `${from.name} is a new closet in another building from ${to.name}, so you pull new 6-strand OM3 fiber (N1) to ${to.name}`;
 }
 
 /** How to change Plot's pick, said after the rule. */

@@ -79,7 +79,8 @@ describe("a Typical code in neither the job nor the library (fix 4)", () => {
 
   it("says so in plain words instead of the desk action's error", () => {
     const doc = newProjectDocument({ name: "Codes" });
-    expect(() => libraryCopySteps(root, doc, "N6")).toThrow("There is no Typical N6 in this job or the EDC library");
+    // fix 160 item 1: app words name no contractor (blind test 9 job 03 gaps.md item 4; rules: Plot is sold to any contractor), owner OK 2026-12-02
+    expect(() => libraryCopySteps(root, doc, "N6")).toThrow("There is no Typical N6 in this job or the library");
     expect(libraryCopySteps(root, doc, "A7")).toHaveLength(1);
     expect(libraryCopySteps(root, doc, "none")).toEqual([]);
   });

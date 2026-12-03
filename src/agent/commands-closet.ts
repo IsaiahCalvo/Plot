@@ -231,7 +231,7 @@ export const CLOSET_COMMANDS: Command[] = [
   {
     name: "closet edit",
     usage: 'plot closet edit <job> <closet> [--name "IDF 3"] [--room 3-02] [--floor 3] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6)"] [--verify on|off] [--place known|assumed|unknown] [--backbone none|existing|new]',
-    summary: "Change a closet's name, room, floor, building, kind (a room, a pole enclosure or an outdoor enclosure) or what the riser prints inside it. A new --building moves the closet to that building on the riser, and a backbone still on Plot's pick follows the uplink rule again (fiber between buildings, CAT6 in one). --place assumed marks a room that is a guess, as EDC's \"Assumption Per Seo\": the riser says assumed and the Pending RFI Log asks to confirm it; --place unknown is --verify on, and the Log asks for the room; --place known clears both.",
+    summary: "Change a closet's name, room, floor, building, kind (a room, a pole enclosure or an outdoor enclosure) or what the riser prints inside it. A new --building moves the closet to that building on the riser, and a backbone still on Plot's pick follows the uplink rule again (fiber between buildings, CAT6 in one). --place assumed marks a room that is a guess,: the riser says assumed and the Pending RFI Log asks to confirm it; --place unknown is --verify on, and the Log asks for the room; --place known clears both.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const closet = findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"'));
@@ -309,7 +309,7 @@ export const CLOSET_COMMANDS: Command[] = [
   {
     name: "closet photo",
     usage: 'plot closet photo <job> <closet> [--file /full/path/wall.jpg] [--scale ax,ay,bx,by,inches] [--area x,y,w,h | --area all] [--box "Electrical panel LP-1:x,y,w,h"]... [--clear-boxes] | --remove',
-    summary: "An existing closet wall traced from a photo taken square on (KAL-499). --file sets the photo. --scale: two points on it, photo pixels, and the inches between them on the wall (48 for a plywood sheet's width). --area: the part of the wall EDC may use, pixels (all: the whole photo). --box: a panel already on the wall, name then pixels; give it again for each. --clear-boxes drops the boxes first. Once it has a scale, the closet's existing-conditions page draws the wall to scale, the boxes hatched (E) and EDC's boxes where they fit, and names any that do not. The closet's wall must be existing: plot closet wall <job> <closet> --wall existing.",
+    summary: "An existing closet wall traced from a photo taken square on (KAL-499). --file sets the photo. --scale: two points on it, photo pixels, and the inches between them on the wall (48 for a plywood sheet's width). --area: the part of the wall you may use, pixels (all: the whole photo). --box: a panel already on the wall, name then pixels; give it again for each. --clear-boxes drops the boxes first. Once it has a scale, the closet's existing-conditions page draws the wall to scale, the boxes hatched (E) and the new boxes where they fit, and names any that do not. The closet's wall must be existing: plot closet wall <job> <closet> --wall existing.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const ref = arg(args, 1, "the closet");
@@ -452,7 +452,7 @@ export const CLOSET_COMMANDS: Command[] = [
   {
     name: "closet amps",
     usage: "plot closet amps <job> [<closet>] [--per-area]",
-    summary: "Size the Nyquist amplifiers in each closet, read only: each 70 V or 25 V zone that homes there with its watts and the channel that feeds it now, the amplifiers there now, and the NQ-A G2 amplifiers the zones take by Bogen's rule (at 70 V a zone takes one bridged channel, at 25 V one single channel, and a channel carries 80% of its watts at most). A zone sits in the closet most of its speakers home to. commands lists the device set and device add lines that make the closet match; run them yourself. IP speakers and classroom stations ride no amplifier and are left out. With --per-area, it follows EDC's area layout instead: the same packing, and each closet's first amplifier is at least an NQ-A4120-G2.",
+    summary: "Size the Nyquist amplifiers in each closet, read only: each 70 V or 25 V zone that homes there with its watts and the channel that feeds it now, the amplifiers there now, and the NQ-A G2 amplifiers the zones take by Bogen's rule (at 70 V a zone takes one bridged channel, at 25 V one single channel, and a channel carries 80% of its watts at most). A zone sits in the closet most of its speakers home to. commands lists the device set and device add lines that make the closet match; run them yourself. IP speakers and classroom stations ride no amplifier and are left out. With --per-area, it follows an area layout instead: the same packing, and each closet's first amplifier is at least an NQ-A4120-G2.",
     run: (ctx, args) => read(ctx, args, (doc) => {
       const ref = args.positional[1];
       const only = ref === undefined ? undefined : closetNameIn(findClosetRef(doc, ref), doc.closets ?? []);

@@ -228,7 +228,7 @@ export function coverageShowHtml(document: PlotDocument, sheet: Sheet): string {
     cameras > 0 ? box(LAYER_DORI, "DORI bands", null, conesOff ? "Turn Camera views on first. The bands split each view cone." : "Splits each view cone into Identify, Recognize and Observe distances, darker toward the camera (IEC 62676-4). It prints while it shows.", conesOff) : "",
     gear > 0 ? box(LAYER_COVERAGE, "Gateway reach", gear, "Each wireless gateway's reach circle, from the product's data sheet. It prints while it shows.") : "",
     box(LAYER_PLAN_LEGEND, "Legend", null, "A legend on this plan: each symbol on it and how many. The Legend page lists the whole set either way. It prints while it shows."),
-    cameras > 0 ? box(LAYER_CAMERA_COUNTS, "Camera counts", null, "A box on this plan that counts its cameras by kind, as EDC's sets print it. It prints while it shows.") : "",
+    cameras > 0 ? box(LAYER_CAMERA_COUNTS, "Camera counts", null, "A box on this plan that counts its cameras by kind, as shop drawings print it. It prints while it shows.") : "",
   ].join("");
   return ppKit.row("Show", `<div class="pc-checks" role="group" aria-label="What this plan shows">${boxes}</div>`);
 }

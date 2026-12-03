@@ -44,7 +44,7 @@ function typicalRow(document: PlotDocument, typical: Typical): string {
 
 function listHtml(document: PlotDocument): string {
   if (document.typicals.length === 0) {
-    return `<p class="empty-line">No Typicals in this job yet. Add one from the EDC library below, or pick a kind and click Add.</p>`;
+    return `<p class="empty-line">No Typicals in this job yet. Add one from the library below, or pick a kind and click Add.</p>`;
   }
   return TYPICAL_KINDS.map((kind) => {
     const rows = document.typicals.filter((typical) => typical.kind === kind).sort(compareTypicals);
@@ -93,9 +93,9 @@ function libraryHtml(document: PlotDocument, edit: boolean): string {
   });
   const query = typicalsPaneState.libraryQuery;
   return `<details class="ty-section p-disclosure" data-ty-fold="library" ${typicalsPaneState.libraryOpen ? "open" : ""}>
-      <summary>EDC library (${library.typicals.length})</summary>
+      <summary>Library (${library.typicals.length})</summary>
       <div class="ty-lib">
-        <label class="p-search ty-lib-search">${icon("search", 14)}<span class="sr-only">Search the EDC library</span>
+        <label class="p-search ty-lib-search">${icon("search", 14)}<span class="sr-only">Search the library</span>
           <input type="search" data-ty-lib-search placeholder="Search by code or name" value="${esc(query)}" autocomplete="off" spellcheck="false" />
         </label>
         ${rows.join("")}

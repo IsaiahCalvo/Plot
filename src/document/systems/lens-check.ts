@@ -31,7 +31,7 @@ export function lensChecks(host: SystemHost): SystemFinding[] {
   const power = lensPlan(list);
   autoExpNote(out, power);
   if (power.orphans.length) out.push(finding(L, "fail", "no-supply", `Add a LENS head end: ${tagList(power.orphans)} ${power.orphans.length === 1 ? "has" : "have"} no supply to land on.`, power.orphans));
-  if (power.chained.length) out.push(finding(L, "fail", "daisy", `Give ${tagList(power.chained)} ${power.chained.length === 1 ? "its own home run" : "their own home runs"}: EDC never daisy-chains strobes. Set Panel to a head end or expansion.`, power.chained));
+  if (power.chained.length) out.push(finding(L, "fail", "daisy", `Give ${tagList(power.chained)} ${power.chained.length === 1 ? "its own home run" : "their own home runs"}: never daisy-chain strobes. Set Panel to a head end or expansion.`, power.chained));
   if (power.unknown.length) out.push(finding(L, "warn", "panel", `Check the Panel on ${tagList(power.unknown)}: it names no LENS head end or expansion, so Plot lands ${power.unknown.length === 1 ? "it" : "them"} where there is room.`, power.unknown));
   for (const load of power.loads) supplyChecks(out, load, power);
   strobeTypicals(out, host, power);

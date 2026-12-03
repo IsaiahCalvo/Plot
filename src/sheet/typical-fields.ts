@@ -72,7 +72,7 @@ function typicalSelectHtml(document: PlotDocument, attrs: string, selected: stri
   const own = all.filter(fits).map(option).join("");
   const otherKinds = others.length === 0 ? "" : `<optgroup label="Other Typicals in this job">${others.map(option).join("")}</optgroup>`;
   const library = libraryChoices(document, kinds, allIntercoms(document, devices));
-  const fromLibrary = library.length === 0 ? "" : `<optgroup label="From the EDC library (adds it to this job)">${library.map((typical) => option({ value: `${LIBRARY_VALUE}${libraryIdOf(typical)}`, label: typicalLabel(typical), on: false })).join("")}</optgroup>`;
+  const fromLibrary = library.length === 0 ? "" : `<optgroup label="From the library (adds it to this job)">${library.map((typical) => option({ value: `${LIBRARY_VALUE}${libraryIdOf(typical)}`, label: typicalLabel(typical), on: false })).join("")}</optgroup>`;
   const mixed = selected === "" ? `<option value="" selected disabled>Mixed</option>` : "";
   return `<span class="pp-select"><select ${attrs} aria-label="Typical">${mixed}${own}${fromLibrary}${otherKinds}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>`;
 }

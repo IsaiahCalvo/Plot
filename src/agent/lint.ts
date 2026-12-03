@@ -145,7 +145,7 @@ export function lintSpec(spec: TypicalSpec): Lint {
     const rows = new Set(scene.items.flatMap((item) => (item[0] === "t" && item[8]?.bind?.[0].startsWith("key:") ? [item[8].bind[0].slice(4)] : [])));
     const keyed = keyNumbers(spec);
     const off = [...rows].filter((id) => ids.has(id) && !keyed.has(id) && !spec.parts.find((p) => p.id === id)?.keyAs);
-    if (off.length) out.push(`this drawing is a fixed one (${spec.scene}) whose key list keys ${off.join(", ")}: "keyed": false there leaves the page and the parts list at odds. Keep it keyed, and mark the row by others or existing if EDC does not buy it`);
+    if (off.length) out.push(`this drawing is a fixed one (${spec.scene}) whose key list keys ${off.join(", ")}: "keyed": false there leaves the page and the parts list at odds. Keep it keyed, and mark the row by others or existing if you do not buy it`);
   }
   // A part copied from a library spec that marked it unkeyed (V13's existing amplifier) has no row, so the BOM buys
   // none and a leadPart naming it falls back to key 1, all without a word (Kuhl, hub job 114 gap 1).
@@ -156,7 +156,7 @@ export function lintSpec(spec: TypicalSpec): Lint {
   const BOUGHT_KINDS = new Set(["amplifier", "pagingInterface", "camera", "cardReader", "intercom", "networkSwitch", "speaker", "horn", "ups", "powerSupply", "controller"]);
   for (const part of spec.parts ?? []) {
     if (part.keyed !== false || part.byOthers || part.existing || !BOUGHT_KINDS.has(part.kind) || part.id === spec.leadPart) continue;
-    advice.push(`${part.id} (${part.productId ?? part.label}) is "keyed": false and not by others or existing, so the Bill of Materials buys none. Drop "keyed": false if EDC buys it`);
+    advice.push(`${part.id} (${part.productId ?? part.label}) is "keyed": false and not by others or existing, so the Bill of Materials buys none. Drop "keyed": false if you buy it`);
   }
   advice.push(...pictureAdvice(spec));
   for (const cable of spec.cables ?? []) {

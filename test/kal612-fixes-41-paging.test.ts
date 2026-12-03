@@ -114,7 +114,8 @@ describe("rooms with no speaker (job check hint)", () => {
     expect(missed).not.toContain("LOBBY");
     // A big open office is a room a designer covers anyway: the hint is for the small ones.
     expect(missed).not.toContain("OPEN OFFICE");
-    expect(await pagingRoomsHint(far)).toMatch(/^No speaker in these rooms named on the plan: B01: .*Office 102.*\. EDC puts one in each stair, toilet, small office and closet, so a page is heard there\. Add one, or leave it out where the owner does not want one\.$/);
+    // fix 160 item 1: app words name no contractor (blind test 9 job 03 gaps.md item 4), owner OK 2026-12-02
+    expect(await pagingRoomsHint(far)).toMatch(/^No speaker in these rooms named on the plan: B01: .*Office 102.*\. A page is heard only where a speaker is, so put one in each stair, toilet, small office and closet\. Add one, or leave it out where the owner does not want one\.$/);
     const covered = withSpeakerAt(far, office.xIn, office.yIn + 0.05);
     const left = (await roomsWithNoSpeaker(covered)).map((one) => one.room.toUpperCase());
     expect(left).not.toContain("OFFICE 102");

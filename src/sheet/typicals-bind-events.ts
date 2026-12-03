@@ -189,7 +189,7 @@ function onEditorClick(hit: (selector: string) => HTMLElement | null, typicalId:
   if (hit("[data-ty-save-library]")) {
     const doc = typicalsDocument();
     void saveToLibrary(typical, doc?.cableTypes ?? [])
-      .then(() => say(`${typical.family}${typical.number} saved to the EDC library`))
+      .then(() => say(`${typical.family}${typical.number} saved to the library`))
       .catch((error: unknown) => say(error instanceof Error ? error.message : "Plot can't save the library"));
     return;
   }

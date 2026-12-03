@@ -672,7 +672,7 @@ export function unnamedNvr(gear: ClosetGear): GearItem | undefined {
 
 /** The warning gear list, job issue and job check all give for it (KAL-677, blind test round 2 bug 5). */
 export function unnamedNvrText(tag: string, closetName: string): string {
-  return `${tag} in ${closetName} records new cameras, so EDC supplies it, but it has no model yet. Pick its model: the Storage and Bandwidth table gives the storage it needs.`;
+  return `${tag} in ${closetName} records new cameras, so you supply it, but it has no model yet. Pick its model: the Storage and Bandwidth table gives the storage it needs.`;
 }
 
 /** A switch that powers 802.3bt (PoE++) cameras on its own ports, by its words or a model known to. */

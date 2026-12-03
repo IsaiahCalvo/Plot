@@ -129,7 +129,7 @@ const LAYER_HINTS: { readonly [layerId: string]: string } = {
   [LAYER_CUSTOMER_MARKS]: "The marks someone drew on the plan's PDF, like dots, clouds and comments. They show and print in their own colors over the plan.",
   [LAYER_FIELD_MARKS]: "The red lines the field drew in Survey, brought back with Import field changes. Hide them to print the clean set.",
   [LAYER_PLAN_MARKS]: "The symbols, tags and notes an old set drew over its floor plan picture. Turn it off to keep only the plan. A plan drawn all in lines is left as it is.",
-  [LAYER_CAMERA_COUNTS]: "A box on the plan that counts this page's cameras by kind, and the existing ones above them, as EDC's sets print it. It prints while it shows.",
+  [LAYER_CAMERA_COUNTS]: "A box on the plan that counts this page's cameras by kind, and the existing ones above them, as shop drawings print it. It prints while it shows.",
   [LAYER_REMOVED_TAGS]: "A Removed box on the plan with the old tag of each camera you set to Existing here. It prints while it shows.",
   [LAYER_SCHEDULE_TABLE]: "Hides a schedule table you placed on a plan page. A schedule page always prints its table. To leave that page out, turn off In the set.",
 };
