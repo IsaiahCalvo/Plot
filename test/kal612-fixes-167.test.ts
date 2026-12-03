@@ -118,3 +118,32 @@ describe("item 1: NAPCO single-point modules ride the BSLC loop", { timeout: 300
     expect((check.checks.issue.failing ?? []).join(" ")).not.toMatch(/BSLC/);
   });
 });
+
+describe("item 2: a kept point on a NAPCO panel buys its single-point module", { timeout: 300_000 }, () => {
+  it("buys a GEMC-BSLC-1PT for each existing point on the BSLC loop, prices its mount, and runs it no cable", async () => {
+    await napcoJob("K");
+    await many("K", "DPC", ["3,7", "3.4,7"]);
+    await many("K", "MS", ["3,6"]);
+    await ok("device", "status", "K", "DPC-1-01", "DPC-1-02", "MS-1-01", "existing");
+    expect((await zoneOf("K", "DPC-1-01 (Existing)"))["Panel/Expander and Input"]).toBe("BP-1-01 BSLC 1 (auto)");
+    expect(await bomOf("K", "GEMC-BSLC-1PT")).toMatchObject({ Manufacturer: "NAPCO", Qty: "3" });
+    // The kept contacts and motion are not bought.
+    expect(await bomOf("K", "4460A")).toBeUndefined();
+    expect((await rows("K", "cable")).filter((row) => /^(G1|D4)$/.test(row.cells.Cable ?? ""))).toHaveLength(0);
+    const labor = (await ok("labor", "show", "K")) as { lines: { rate: string; qty: number }[] };
+    expect(labor.lines.find((line) => line.rate === "ac.alarm.keep")?.qty).toBe(3);
+    expect(labor.lines.find((line) => line.rate === "ac.alarm.point")?.qty).toBe(3);
+    // A new point beside them chains from the panel on its own, not from an existing one.
+    await many("K", "DPC", ["3.8,7"]);
+    const g1 = (await rows("K", "cable")).filter((row) => row.cells.Cable === "G1");
+    expect(g1.map((row) => row.cells.To)).toEqual(["BP-1-01 BSLC"]);
+    expect(await bomOf("K", "GEMC-BSLC-1PT")).toMatchObject({ Qty: "4" });
+  });
+
+  it("buys no module for an existing point on an existing panel", async () => {
+    await napcoJob("E");
+    await many("E", "DPC", ["3,7"]);
+    await ok("device", "status", "E", "DPC-1-01", "BP-1-01", "existing");
+    expect(await bomOf("E", "GEMC-BSLC-1PT")).toBeUndefined();
+  });
+});

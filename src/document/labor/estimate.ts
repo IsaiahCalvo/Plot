@@ -1282,13 +1282,14 @@ function intrusionLabor(ctx: Ctx): void {
   // A single-point module past the first on its B299's data loop is spliced on from the one before it (KAL-612 fixes 162
   // item 1): its leg takes the distance row, not a sensor's new home run (2 h). Ptarmigan priced 42 POPITs as 42 home
   // runs, about 80 h more than the job needs (blind test set 10 job 04, score row 13: 339.7 h where 180 to 220 h fits).
-  const loops = intrusionPlan(doc as never).popitLinks ?? new Map();
-  const spliced = new Set([...loops].filter(([, link]) => link.prev).map(([id]) => id));
+  const plan = intrusionPlan(doc as never);
+  const spliced = new Set([...(plan.popitLinks ?? [])].filter(([, link]) => link.prev).map(([id]) => id));
+  const onSlc = new Set(plan.points.filter((point) => /^BSLC \d/.test(point.input)).map((point) => point.device.id));
   // A NAPCO point's GEMC-BSLC-1PT mounts in the nearest ceiling as its own part, a sensor's mount (0.25 h), whether the
   // detector is new or kept (KAL-612 fixes 167 item 1; Ptarmigan E201 note 1: "install new single point zone module in
   // nearest accessible ceiling and reconnect door contact"). Ravenwood priced its 79 modules at no hours.
   const module = (device: Device, tag: string): void => {
-    if (loops.get(device.id)?.bus === "BSLC") t.addKind("ac.alarm.point", 1, tag, SLC_MODULE_KIND);
+    if (onSlc.has(device.id)) t.addKind("ac.alarm.point", 1, tag, SLC_MODULE_KIND);
   };
   let splices = 0;
   const wire = (device: Device, tag: string): void => {

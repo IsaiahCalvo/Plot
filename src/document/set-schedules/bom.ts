@@ -72,7 +72,7 @@ import { defaultDeskStations } from "../desk-station-default.ts";
 import { isVerkadaDesk } from "../desk-station.ts";
 import { LENS_2_HEAD, LENS_3_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
 import { lensPlan } from "../systems/lens-power.ts";
-import { intrusionPlan, intrusionRole } from "../systems/intrusion-points.ts";
+import { keptSlcPoints, intrusionPlan, intrusionRole } from "../systems/intrusion-points.ts";
 import { isLens3, lensDevices } from "../systems/lens-roles.ts";
 import { GEAR, PAGING_BACKUP_IDS, type Equipment } from "../wall-fields/catalog.ts";
 import { isPagingCloset, isShelfUps, shelfUpsPart } from "../wall-fields/shelf-ups.ts";
@@ -1460,6 +1460,16 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       // Its Item is the panel's Typical, as the panel's own battery row reads (KAL-612 fixes 155: the B520 row printed none).
       else parts.set(key, { maker: row.maker, part: row.part, description: row.description, qty: row.qty, codes: new Set<string>(panelCode ? [panelCode] : []), ids: new Set([one.panel.id]), systems: new Set<BomSystem>(["Intrusion"]), byOthers: false, pole: false });
     }
+  }
+  // A NAPCO point left existing on the new panel's BSLC loop still needs its GEMC-BSLC-1PT (KAL-612 fixes 167 item 2;
+  // intrusion-points.ts keptSlcPoints). A typed line for the part stands instead.
+  const keptSlc = powers.some((one) => one.family === "napco") ? keptSlcPoints(host as never) : [];
+  if (keptSlc.length && !typedItems.has("GEMC-BSLC-1PT")) {
+    const key = "napco\u0000gemc-bslc-1pt";
+    const have = parts.get(key);
+    const codes = new Set(keptSlc.map((device) => typicalOf(host, device)).flatMap((typical) => (typical ? [typicalCode(typical)] : [])));
+    if (have) { have.qty += keptSlc.length; for (const device of keptSlc) have.ids.add(device.id); for (const code of codes) have.codes.add(code); }
+    else parts.set(key, { maker: "NAPCO", part: "GEMC-BSLC-1PT", description: "Gemini C-Series Addressable SLC Single-Point Input Module", qty: keptSlc.length, codes, ids: new Set(keptSlc.map((device) => device.id)), systems: new Set<BomSystem>(["Intrusion"]), byOthers: false, pole: false });
   }
   // A Nyquist system controller is bought with the C4000 software bundle its zone count needs: B1 up to 3 zones, B2 up
   // to 9, B3 up to 24 (paging-design.md 4a; V17 note 1). Watchung's 13 zones bought none (gap 10).

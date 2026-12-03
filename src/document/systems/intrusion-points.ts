@@ -9,6 +9,7 @@ import { BOSCH_EXPANDERS, BOSCH_PANEL_POINTS } from "../typical-gen/presets/bosc
 import { floorLabel } from "../floor-label.ts";
 import { NAPCO_EXPANDERS, NAPCO_PANEL_ZONES, NAPCO_SLC_MODULES, NAPCO_SLC_POINTS } from "../typical-gen/presets/napco-alarm-parts.ts";
 import { loopLegFeet } from "./paging-zones.ts";
+import { isExisting, isWork } from "../device-status.ts";
 
 /**
  * What each Device is in a Verkada wired intrusion alarm (Davion, 2026-11-02),
@@ -732,7 +733,8 @@ export function intrusionPlan(host: Pick<SystemHost, "stencil" | "typicals" | "d
       onLoop.set(loop, [...(onLoop.get(loop) ?? []), device]);
       out.push({ device, role: intrusionRole(host, device)!, zone, board: head.name, input: `BSLC ${loop}`, auto: !typedBoard(device, panels), panel, from: { device: head, terminal: "BSLC", panel: true } });
     });
-    for (const [loop, members] of onLoop) slcLoops.push(chainSlcLoop(host, head, loop, members, closetOf, popitLinks));
+    // Only new work runs new cable: a point left existing keeps its old wire, so it is no leg of the loop.
+    for (const [loop, members] of onLoop) slcLoops.push(chainSlcLoop(host, head, loop, members.filter(isWork), closetOf, popitLinks));
   }
   for (const [panel, list] of popits) {
     const head = byName.get(panel)!;
@@ -1010,6 +1012,17 @@ function hop(before: Device | undefined, panel: Device, port: number): Intrusion
 function nearestPanel(device: Device, panels: readonly Device[]): string | null {
   const boards = panels.map((p): Board => ({ device: p, role: "bp", panel: p.name, first: 1, used: 0 }));
   return nearest(boards, device)?.panel ?? panels.find((p) => p.buildingFloor === device.buildingFloor)?.name ?? panels[0]?.name ?? null;
+}
+
+/**
+ * A NAPCO point left existing on a new panel's BSLC loop: it keeps its old detector or contact and wire, but the panel
+ * reads it only through a new GEMC-BSLC-1PT (KAL-612 fixes 167 item 2). Ravenwood ES (set 10 job 03) E505 note 7:
+ * "provide single-point module for door contacts and connect to SLC"; Ptarmigan ES (set 10 job 04) E401 note 5: "each
+ * non-addressable device shall be connected to a single point zone module". Ravenwood's 79 kept points bought none.
+ */
+export function keptSlcPoints(host: Pick<SystemHost, "stencil" | "typicals" | "devices">, plan: IntrusionPlan = intrusionPlan(host)): Device[] {
+  const panels = new Map(host.devices.filter((device) => intrusionRole(host, device) === "bp").map((device) => [device.name, device]));
+  return plan.points.filter((p) => /^BSLC \d/.test(p.input) && !isWork(p.device) && isExisting(p.device) && isWork(panels.get(p.panel) ?? { status: "existing" })).map((p) => p.device);
 }
 
 /** What is wrong with the job's alarm panels: more expanders than a panel's chains take, zones with no free board. */
