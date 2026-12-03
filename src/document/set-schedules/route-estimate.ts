@@ -1,7 +1,7 @@
 import { ceilingDropFt, ceilingOf, closetSlackOf, DEFAULT_FLOOR_TO_FLOOR_FT, floorToFloorOf, rawRunAllowanceFt, runAllowanceFt } from "../cable-allowances.ts";
 import { floorsApart } from "../floor-label.ts";
 import { pinnedMap } from "../plan-line-up.ts";
-import { hasFloorAreas, sheetAtSpot } from "../floor-areas.ts";
+import { detailAt, detailOf, detailScale, floorAreasOf, hasFloorAreas, sheetAtSpot } from "../floor-areas.ts";
 import { closetPlanOf } from "../closets.ts";
 import { deviceField, type Device } from "../device.ts";
 import { parseHeightIn } from "../systems/clock-heights.ts";
@@ -92,6 +92,16 @@ function sheetById(host: Host, id: string): Sheet | null {
 
 /** Where the closet sits on this Sheet, Viewport inches, or null when the Sheet does not show it. */
 export function closetPointOn(host: Host, closet: Closet, sheet: Sheet, floorOnly = false): Point | null {
+  const point = closetPointAnywhereOn(host, closet, sheet, floorOnly);
+  // A detail drawn at its own spot on the page is its own part of the building: a closet in another detail, or on the
+  // page outside the details, is not across the paper from it (fixes 165; Anchorage's enlarged plans measured vestibule
+  // doors 50 to 150 ft straight across the page to comm rooms in unrelated details, blind test set 10 job 02).
+  if (!point || !floorOnly || !hasFloorAreas(sheet)) return point;
+  const whole = sheetById(host, sheet.id) ?? sheet;
+  return detailAt(whole, point)?.id === detailOf(sheet) ? point : null;
+}
+
+function closetPointAnywhereOn(host: Host, closet: Closet, sheet: Sheet, floorOnly: boolean): Point | null {
   const tag = floorOnly && hasFloorAreas(sheet) ? tagOnFloor(closet, sheet, sheetById(host, sheet.id) ?? sheet) : undefined;
   if (tag) return tag;
   // Every tag here is on another floor's part: find the closet the other ways, never by those tags.
@@ -128,8 +138,8 @@ function tagOnFloor(closet: Closet, sheet: Sheet, whole: Sheet): Point | null | 
     .filter((spot) => spot.sheetId === sheet.id)
     .flatMap((spot) => { const at = closetTagPoint(sheet.shapes.find((item) => item.id === spot.shapeId)); return at ? [at] : []; });
   if (points.length === 0) return undefined;
-  const key = (one: Pick<Sheet, "buildingFloor" | "building">) => `${one.buildingFloor}|${(one.building ?? "").trim().toLowerCase()}`;
-  // Read each tag's floor off the Sheet as stored: `sheet` already carries the Device's floor.
+  const key = (one: Sheet) => `${one.buildingFloor}|${(one.building ?? "").trim().toLowerCase()}|${detailOf(one) ?? ""}`;
+  // Read each tag's floor off the Sheet as stored: `sheet` already carries the Device's floor (and its detail).
   return points.find((point) => key(sheetAtSpot(whole, point)) === key(sheet)) ?? null;
 }
 
@@ -486,6 +496,8 @@ function bestGuess(host: Host, sheet: Sheet, scale: number, at: Point, landing: 
   // the level 6 enclosure by its stair riser tag measured the roof run and 14 ft, not the run from the stair to IDF 13).
   const below = spot && rise ? legOnClosetFloor(host, sheet, spot, landing) : 0;
   if (spot) return { feet: square(at, spot, sheet) / scale / 12 + rise + below, words: `Estimate: no route drawn${riseWords(sheet, landing, rise, floorToFloorOf(host))}` };
+  const pinned = viaDetailPin(host, sheet, scale, at, landing);
+  if (pinned) return pinned;
   const run = along(host, sheet, runs[0], scale, at, landing);
   if (run) return run;
   // Across to another closet and on by backbone, or straight down the riser to the landing closet on the stacked plan:
@@ -496,6 +508,63 @@ function bestGuess(host: Host, sheet: Sheet, scale: number, at: Point, landing: 
   // A typed backbone wins over the stacked plan's straight-line guess: he measured that leg (#659).
   if (across?.typed) return across;
   return across && stacked ? (stacked.feet < across.feet ? stacked : across) : across ?? stacked;
+}
+
+/**
+ * Across the reference plan a detail is pinned to (`sheet area set --pin`): the Device's spot laid onto that plan from
+ * its detail's pin, at the two scales, and the closet's spot there, either on the plan itself or in another detail pinned
+ * to it. A vestibule detail on an enlarged-plan page reaches its telecom room this way (fixes 165; Anchorage, blind test
+ * set 10 job 02: no route could run from a vestibule to its comm room, so every length was typed). Null when the Device's
+ * detail has no pin and its Sheet is no reference plan, or the closet shows on neither.
+ */
+function viaDetailPin(host: Host, sheet: Sheet, scale: number, at: Point, landing: Closet): Option | null {
+  const whole = sheetById(host, sheet.id);
+  if (!whole) return null;
+  const mine = detailOf(sheet) ? floorAreasOf(whole).find((area) => area.id === detailOf(sheet)) : undefined;
+  const reference = mine?.pin ? sheetById(host, mine.pin.sheetId) : mine ? null : whole;
+  const refScale = reference ? planScaleOf(reference) : null;
+  if (!reference || !refScale) return null;
+  const onRef = mine?.pin ? fromPin(mine.pin, at, scale, refScale) : at;
+  // On the Device's own plan the closet's spot was already tried; only a detail pinned to it can add one.
+  const spot = closetOnReference(host, landing, reference, refScale, mine?.id, Boolean(mine?.pin));
+  if (!spot) return null;
+  const rise = riseFeet(host, reference, landing);
+  return { feet: square(onRef, spot, reference) / refScale / 12 + rise, words: `Estimate: no route drawn${mine?.pin ? `, across ${drawingNumber(reference.id)}` : ""}${riseWords(reference, landing, rise, floorToFloorOf(host))}` };
+}
+
+/** A spot in a pinned detail laid onto its reference plan: the offset from the pin, in real inches, at the plan's scale. */
+function fromPin(pin: { readonly atXIn: number; readonly atYIn: number; readonly toXIn: number; readonly toYIn: number }, p: Point, from: number, to: number): Point {
+  const k = to / from;
+  return { xIn: pin.toXIn + (p.xIn - pin.atXIn) * k, yIn: pin.toYIn + (p.yIn - pin.atYIn) * k };
+}
+
+/**
+ * The closet on a reference plan: its own tag there, else its tag in a detail on any Sheet pinned to that plan (not
+ * `skip`), else the plan's other guesses (a run's end, its equipment, a cut). A tag he placed beats a guess.
+ */
+function closetOnReference(host: Host, closet: Closet, reference: Sheet, refScale: number, skip: string | undefined, onPlan: boolean): Point | null {
+  const tag = onPlan ? closetSpotOn(closet, reference.id) : undefined;
+  const own = tag ? closetTagPoint(reference.shapes.find((item) => item.id === tag.shapeId)) : null;
+  if (own) return own;
+  return closetInPinnedDetail(host, closet, reference, refScale, skip) ?? (onPlan ? closetPointOn(host, closet, reference, true) : null);
+}
+
+function closetInPinnedDetail(host: Host, closet: Closet, reference: Sheet, refScale: number, skip: string | undefined): Point | null {
+  for (const section of host.sections) {
+    for (const other of section.sheets) {
+      for (const area of floorAreasOf(other)) {
+        if (area.id === skip || area.pin?.sheetId !== reference.id) continue;
+        const otherScale = area.scale ? detailScale(other, area) : planScaleOf(other);
+        if (!otherScale) continue;
+        for (const spot of closetSpotsOf(closet)) {
+          if (spot.sheetId !== other.id) continue;
+          const point = closetTagPoint(other.shapes.find((item) => item.id === spot.shapeId));
+          if (point && detailAt(other, point)?.id === area.id) return fromPin(area.pin, point, otherScale, refScale);
+        }
+      }
+    }
+  }
+  return null;
 }
 
 const near = (a: number, b: number, tolerance: number): boolean => Math.abs(a - b) <= tolerance;

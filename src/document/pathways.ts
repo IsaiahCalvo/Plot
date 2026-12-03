@@ -1,6 +1,7 @@
 import { distance, projectOnSegment, type Point } from "./geom.ts";
 import { LAYER_HOME_RUNS, LAYER_PATHWAYS } from "./layers.ts";
 import { pageScaleOf, scaleOfLabel } from "./scale.ts";
+import { printedScalesIn } from "./printed-scale.ts";
 import type { Sheet } from "./sheet.ts";
 
 /**
@@ -335,6 +336,26 @@ export function devicesNearRoute(points: readonly Point[], devices: readonly Pla
   });
 }
 
+/**
+ * The scale of a detail drawn at its own scale where a Device sits (a floor area with `scale`, floor-areas.ts): the page's
+ * scale times the detail's printed scale over the page's printed scale. Undefined outside such a detail, so the plan's
+ * scale holds (KAL-612 fixes 165).
+ */
+function detailScaleAt(sheet: SheetLike, p: Point): number | undefined {
+  const areas = (sheet as { floorAreas?: readonly { xIn: number; yIn: number; widthIn: number; heightIn: number; scale?: string; viewId?: string }[] }).floorAreas ?? [];
+  let best: (typeof areas)[number] | undefined;
+  for (const area of areas) {
+    if (area.viewId || p.xIn < area.xIn || p.yIn < area.yIn || p.xIn > area.xIn + area.widthIn || p.yIn > area.yIn + area.heightIn) continue;
+    if (!best || area.widthIn * area.heightIn < best.widthIn * best.heightIn) best = area;
+  }
+  const underlay = sheet.viewport.underlay;
+  if (!best?.scale || !underlay) return undefined;
+  const page = pageScaleOf(underlay)?.paperInPerWorldIn;
+  const printed = underlay.source.printed;
+  const own = printedScalesIn(best.scale)[0];
+  return page && printed && own ? (page * own) / printed : undefined;
+}
+
 /** The plan's scale, paper inches per real inch, or null when it has none. */
 export function planScaleOf(sheet: Pick<Sheet, "viewport">): number | null {
   const underlay = sheet.viewport.underlay;
@@ -427,7 +448,7 @@ export function deviceRunOn(sheet: SheetLike, device: PlacedLike, rounding: Cabl
   const serving = all.filter((pathway) => pathwayDeviceIds(all, pathway).includes(device.id));
   if (serving.length === 0) return null;
   const route = serving.find((pathway) => pathway.kind === "homeRun") ?? serving[0]!;
-  const scale = planScaleOf(sheet);
+  const scale = detailScaleAt(sheet, at) ?? planScaleOf(sheet);
   // The feet typed for the part off the Sheet, as paper inches at this plan's scale, so they round with the rest.
   const beyondIn = scale ? beyondFtOf(sheet.pathways ?? [], route) * 12 * scale : 0;
   const lengthFt = cableFeet(routeLengthIn(route.points, at) + (route.kind === "homeRun" ? trunkBeyondIn(sheet.pathways ?? [], route) : 0) + beyondIn, scale, SLACK_FT + extraFt, rounding);
