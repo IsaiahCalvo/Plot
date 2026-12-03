@@ -6,17 +6,20 @@ import type { WallFieldHost } from "./wall-fields/closets.ts";
 
 /**
  * Who furnishes a closet's switch, rack, UPS and PDU: one setting (ruling
- * 2026-10-03). The closet card's "By EDC / By others" choice and the riser's
- * "SW (By Others)" words in the closet's Inside field are the same thing.
+ * 2026-10-03). The closet card's "By you / By others" choice and the riser's
+ * "SW (By Others)" or "SW (By Contractor)" words in the closet's Inside field
+ * are the same thing. Plot is sold to any contractor, so the words name none;
+ * an old job's "SW (By EDC)" still reads as the contractor's and prints as
+ * "SW (By Contractor)" (KAL-612 fix 168, as fix 160 did for the other words).
  * Setting one rewrites the other, and G02, the riser, the Patching Schedule,
  * the parts list and Land all read `closetNetworkBy`.
  *
  * Read order: the choice made in the closet card (the overrides store,
  * `wall/<closet>/choice/network`),
  * else the riser's SW words, else Schneider's default "SW (By Others)".
- * Inside words with no SW entry at all mean EDC's, as G02 always drew.
- * A closet Plot finds from the plan (no closets of its own) has no riser
- * words, so it is EDC's until he says otherwise.
+ * Inside words with no SW entry at all mean the contractor's, as G02 always
+ * drew. A closet Plot finds from the plan (no closets of its own) has no riser
+ * words, so it is the contractor's until he says otherwise.
  *
  * Plot's "SW (By Others)" gives way in a closet whose recorder EDC supplies
  * for new non-Verkada cameras: that camera system is EDC's own network
@@ -28,16 +31,35 @@ export const DEFAULT_SWITCH_ENTRY = "SW (By Others)";
 
 const SW = /^\s*SW\b/i;
 
-/** "SW (By Others)" -> others, "SW" or "SW (By EDC)" -> edc, no SW entry -> null. */
+/**
+ * The riser words for a switch the owner furnishes and you install (`gear set <closet> SW-1 --by owner`), as the
+ * BOM's "(owner furnished, contractor installs)". Set 10 job 03 (Ravenwood ES) E504: "PoE switch (ASD furnished,
+ * contractor installs)"; round 2 bug B3: C01 still drew "SW (by others)" after `--by owner`.
+ */
+export const OWNER_SWITCH_ENTRY = "SW (Owner furnished, contractor installs)";
+
+/** "SW (By Others)" or the owner's -> others, "SW", "SW (By Contractor)" or an old "SW (By EDC)" -> edc, no SW entry -> null. */
 export function switchByOfContents(contents: readonly string[] | undefined): NetworkBy | null {
   const entry = (contents ?? []).find((item) => SW.test(item));
   if (entry === undefined) return null;
-  return /by\s+others/i.test(entry) ? "others" : "edc";
+  // An owner-furnished box reads by others everywhere else (gear-actions.ts): off the contractor's purchase.
+  return /by\s+others|owner\s+furnished/i.test(entry) ? "others" : "edc";
 }
 
-/** The riser words for a switch: "SW (By Others)" or "SW (By EDC)". */
+/** The riser words for a switch: "SW (By Others)" or "SW (By Contractor)". */
 export function switchEntry(by: NetworkBy): string {
-  return by === "others" ? DEFAULT_SWITCH_ENTRY : "SW (By EDC)";
+  return by === "others" ? DEFAULT_SWITCH_ENTRY : "SW (By Contractor)";
+}
+
+/** An old job's "SW (By EDC)" in the riser words reads "SW (By Contractor)": app words name no contractor. */
+function withoutCompanyName(contents: readonly string[]): readonly string[] {
+  return contents.some((item) => SW.test(item) && /\bby\s+edc\b/i.test(item)) ? contents.map((item) => (SW.test(item) && /\bby\s+edc\b/i.test(item) ? switchEntry("edc") : item)) : contents;
+}
+
+/** True when he set a switch in this closet owner furnished (`gear set ... --by owner`): rack switches sw1, sw2 and an enclosure's. */
+function ownerSwitch(host: NetworkHost, closetId: string): boolean {
+  const prefix = `wall/${keyOf(closetId)}/`;
+  return Object.entries(overridesOf(host)).some(([key, entry]) => key.startsWith(prefix) && /^(?:sw\d+|switch(?::\d+)?)\/ownerFurnished$/.test(key.slice(prefix.length)) && entry?.value === true);
 }
 
 /** The Inside words with the switch entry set to `by`; added at the end when there is none. Same list back when it already agrees. */
@@ -112,10 +134,13 @@ setRecorderNetwork((host, closetKey) => recorderClosets(host).has(closetKey));
 
 /** The Inside words as the riser prints them: the switch entry follows the closet card's choice. */
 export function closetContentsOf(host: NetworkHost, closet: Pick<LinkCloset, "id" | "contents">, fallback: readonly string[]): readonly string[] {
-  const contents = closet.contents ?? fallback;
+  const contents = withoutCompanyName(closet.contents ?? fallback);
   const chosen = closetSettingOf(host, closet.id)?.network;
-  if (chosen) return withSwitchBy(contents, chosen);
-  return switchByOfContents(contents) === "others" && recorderClosets(host).has(closet.id) ? withSwitchBy(contents, "edc") : contents;
+  const base = chosen ? withSwitchBy(contents, chosen) : switchByOfContents(contents) === "others" && recorderClosets(host).has(closet.id) ? withSwitchBy(contents, "edc") : contents;
+  // The switch's own owner-furnished mark wins over the closet's choice: it names that one box (set 10 job 03 bug B3).
+  if (!ownerSwitch(host, closet.id)) return base;
+  const at = base.findIndex((item) => SW.test(item));
+  return at < 0 ? [...base, OWNER_SWITCH_ENTRY] : base.map((item, index) => (index === at ? OWNER_SWITCH_ENTRY : item));
 }
 
 /** A closet id any case and spacing, as the wall fields key closets (closetKeyOf). */

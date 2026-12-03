@@ -116,7 +116,7 @@ describe("item 6: job check names patch panels Plot gave to the owner", () => {
     await ownerJob("Hint");
     const checks = (await ok("job", "check", "Hint")).checks;
     expect(checks.panelsToOwner).toMatchObject({ ok: true, closets: ["MDF"], patchPanels: 1 });
-    expect(checks.panelsToOwner.hint).toBe("Most new data drops in MDF serve owner-furnished Devices, so Plot gives its patch panel to the owner, and the Bill of Materials buys none. If you pull and land those drops on your own patch panels, buy them again: plot closet wall Hint MDF --patch-panels edc.");
+    expect(checks.panelsToOwner.hint).toBe("Most new data drops in MDF serve owner-furnished Devices, so Plot gives its patch panel to the owner, and the Bill of Materials buys none. If you pull and land those drops on your own patch panels, buy them again: plot closet wall Hint MDF --patch-panels contractor."); // Plot is sold to any contractor (fix 160; KAL-612 fix 168, set 1 replay typed --by edc); owner OK 2026-12-02.
     await ok("closet", "wall", "Hint", "MDF", "--patch-panels", "edc");
     expect((await ok("job", "check", "Hint")).checks.panelsToOwner).toBeUndefined();
   }, 180_000);

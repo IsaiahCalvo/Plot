@@ -32,7 +32,8 @@ describe("one setting says who furnishes a closet's switch", () => {
     expect(switchByOfContents(["PP (C6)", "SW (By Others)"])).toBe("others");
     expect(switchByOfContents(["PP (C6)", "SW"])).toBe("edc");
     expect(switchByOfContents(["PP (C6)"])).toBeNull();
-    expect(withSwitchBy(["PP (C6)", "SW (By Others)"], "edc")).toEqual(["PP (C6)", "SW (By EDC)"]);
+    // Plot is sold to any contractor (fix 160; KAL-612 fix 168, set 1 replay typed --by edc); owner OK 2026-12-02.
+    expect(withSwitchBy(["PP (C6)", "SW (By Others)"], "edc")).toEqual(["PP (C6)", "SW (By Contractor)"]);
     expect(withSwitchBy(["PP (C6)"], "others")).toEqual(["PP (C6)", "SW (By Others)"]);
   });
 
@@ -52,10 +53,12 @@ describe("one setting says who furnishes a closet's switch", () => {
     doc = act(doc, landAllPlans(doc)[0]!.action as PlotAction);
     const id = mdf(doc).id;
     doc = act(doc, { type: "setClosetSetting", closetKey: id, network: "edc" } as PlotAction);
-    expect(mdf(doc).contents).toEqual(["PP (C6)", "SW (By EDC)"]);
-    expect(closetPlanOf(doc).closets[0]!.contents).toEqual(["PP (C6)", "SW (By EDC)"]);
+    // Plot is sold to any contractor (fix 160; KAL-612 fix 168, set 1 replay typed --by edc); owner OK 2026-12-02.
+    expect(mdf(doc).contents).toEqual(["PP (C6)", "SW (By Contractor)"]);
+    expect(closetPlanOf(doc).closets[0]!.contents).toEqual(["PP (C6)", "SW (By Contractor)"]);
     const { insideWords } = await import("../src/sheet/closets-pane.ts");
-    expect(insideWords(mdf(doc).contents!)).toBe("The riser shows: Patch panel on C6 cable; Switch by EDC.");
+    // Plot is sold to any contractor (fix 160; KAL-612 fix 168, set 1 replay typed --by edc); owner OK 2026-12-02.
+    expect(insideWords(mdf(doc).contents!)).toBe("The riser shows: Patch panel on C6 cable; Switch by contractor.");
     expect(g02Others(doc)).toBe(false);
     expect(bomSwitch(doc)).toMatch(/Switch$/);
     expect(bomSwitch(doc)).not.toMatch(/by others/);
@@ -71,11 +74,12 @@ describe("one setting says who furnishes a closet's switch", () => {
     expect(g02Others(doc)).toBe(true);
   });
 
-  it("an old job whose card said By EDC prints SW (By EDC) on its riser", () => {
+  it("an old job whose card said By EDC prints SW (By Contractor) on its riser", () => {
     let doc = job();
     const id = mdf(doc).id;
     doc = parsePlot(JSON.stringify({ ...JSON.parse(serializePlot(doc)), closetSettings: [{ key: id, network: "edc" }] }));
-    expect(closetPlanOf(doc).closets[0]!.contents).toEqual(["PP (C6)", "SW (By EDC)"]);
+    // Plot is sold to any contractor (fix 160; KAL-612 fix 168, set 1 replay typed --by edc); owner OK 2026-12-02.
+    expect(closetPlanOf(doc).closets[0]!.contents).toEqual(["PP (C6)", "SW (By Contractor)"]);
     expect(g02Others(doc)).toBe(false);
   });
 

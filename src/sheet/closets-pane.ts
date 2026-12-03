@@ -116,7 +116,7 @@ function backboneRows(document: PlotDocument, closet: Closet, edit: boolean): st
         <span class="clo-bb-to">Feet</span>
         ${input(`bb-${backbone.id}-length`, backbone.lengthFt ? String(backbone.lengthFt) : "", `${closet.name} backbone length in feet, when no plan shows both closets`, `data-cl-bb="${esc(backbone.id)}" data-cl-bb-field="length" placeholder="From the plans" inputmode="decimal" title="Length in feet. Type it when no plan shows both closets, so the Cable Schedule can count it."`, edit)}
         <span class="clo-bb-to clo-bb-by">By</span>
-        <span class="pp-select"><select data-cl-bb="${esc(backbone.id)}" data-cl-bb-field="existing" data-cl-key="bb-${esc(backbone.id)}-existing" aria-label="${esc(`${closet.name} backbone: new or the owner's existing cable`)}" ${edit ? "" : "disabled"}><option value="new"${backbone.existing ? "" : " selected"}>New, EDC</option><option value="existing"${backbone.existing ? " selected" : ""}>Existing (By Others)</option></select>${CARET}</span>
+        <span class="pp-select"><select data-cl-bb="${esc(backbone.id)}" data-cl-bb-field="existing" data-cl-key="bb-${esc(backbone.id)}-existing" aria-label="${esc(`${closet.name} backbone: new or the owner's existing cable`)}" ${edit ? "" : "disabled"}><option value="new"${backbone.existing ? "" : " selected"}>New, by you</option><option value="existing"${backbone.existing ? " selected" : ""}>Existing (By Others)</option></select>${CARET}</span>
       </div>`;
   });
   const add = others.length > 0 ? `<button type="button" class="p-btn is-ghost clo-bb-add" data-cl-bb-add="${esc(closet.id)}" ${edit ? "" : "disabled"}>${icon("plus", 14)}Add backbone</button>` : "";
@@ -162,6 +162,9 @@ export function insideWords(contents: readonly string[]): string {
     const note = (m[2] ?? "").trim();
     if (!note) return what;
     if (/^by others$/i.test(note)) return `${what} by others`;
+    // An old job's "SW (By EDC)" prints "SW (By Contractor)" on the riser (closet-network.ts), so it reads the same here.
+    if (/^by\s+(?:edc|contractor)$/i.test(note)) return `${what} by contractor`;
+    if (/^owner furnished/i.test(note)) return `${what}: the owner furnishes it and you install it`;
     const by = /^by\s+(.+)$/i.exec(note);
     if (by) return `${what} by ${by[1]}`;
     return what === "Patch panel" ? `Patch panel on ${note} cable` : `${what}, ${note}`;

@@ -29,7 +29,8 @@ describe("plot closet", () => {
     const edit = await ok("closet", "edit", JOB, "IDF 1", "--name", "IDF 2", "--room", "2-20", "--contents", "PP (C6),SW (By EDC)");
     expect(edit.changes.changed).toContain("Closet IDF 1 (now Closet IDF 2)");
     const idf = (await ok("closet", "list", JOB)).closets[1];
-    expect(idf).toMatchObject({ closet: "IDF 2", room: "2-20", contents: ["PP (C6)", "SW (By EDC)"] });
+    // Plot is sold to any contractor (fix 160; KAL-612 fix 168, set 1 replay typed --by edc); owner OK 2026-12-02.
+    expect(idf).toMatchObject({ closet: "IDF 2", room: "2-20", contents: ["PP (C6)", "SW (By Contractor)"] });
     const gone = await ok("closet", "delete", JOB, "IDF 2");
     expect(gone.changes.removed).toContain("Closet IDF 2");
   });

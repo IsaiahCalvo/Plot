@@ -11,7 +11,7 @@ import { isOwnerFurnished } from "./device-status.ts";
  * licenses) terminates in each tech closet on an "existing patch panel by owner" (T405, p.33), and Yonkers' spec
  * (job 02, 1.01 b) has the contractor "punch down the devices to the patch panel / control panel designated". So a
  * closet on the owner's network whose new data drops serve mostly owner-furnished Devices lands them on the owner's
- * panels: no patch panel or cable manager bought there. `closet wall <job> <closet> --patch-panels edc` buys them again;
+ * panels: no patch panel or cable manager bought there. `closet wall <job> <closet> --patch-panels contractor` buys them again;
  * `--patch-panels others` marks them the owner's in any closet on the owner's network.
  */
 

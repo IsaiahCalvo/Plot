@@ -181,7 +181,7 @@ export function bindEquipment(card: HTMLElement, doc: () => PlotDocument | null,
   }));
   card.querySelectorAll<HTMLInputElement>("[data-ce-by]").forEach((box) => box.addEventListener("change", () => {
     const key = box.dataset.ceBy!;
-    act((gear) => byActions(gear, row(gear, key), box.checked) as PlotAction[], "Change a box", box.checked ? "Marked by others" : "Marked by EDC");
+    act((gear) => byActions(gear, row(gear, key), box.checked) as PlotAction[], "Change a box", box.checked ? "Marked by others" : "Marked as yours");
   }));
   card.querySelectorAll<HTMLInputElement>("[data-ce-move]").forEach((input) => input.addEventListener("change", () => {
     const key = input.dataset.ceMove!;

@@ -188,6 +188,8 @@ function backboneText(document: PlotDocument, closetId: string): string | undefi
   return mine.map((item) => backboneRuleWords(document, item) ?? `${item.existing ? "Existing (By Others)" : "New"}, your choice`).join("; ");
 }
 const NETWORKS: readonly NetworkBy[] = ["edc", "others"];
+/** --network contractor is yours; edc, the word older scripts use, still works (KAL-612 fix 168: Plot is sold to any contractor). */
+const networkWord = (text: string | undefined): string | undefined => (text?.trim().toLowerCase() === "contractor" ? "edc" : text);
 /** The --rack word as a choice: "8U" and "8" are the 8U wall rack (saved as "6"), "18-floor" is "18f". */
 function rackWord(text: string | undefined): string | undefined {
   const word = text?.toLowerCase().trim().replace(/u$/, "").replace(/^18u?[- ]?(floor|f|wheels)$/, "18f");
@@ -270,8 +272,8 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet wall",
-    usage: "plot closet wall <job> <closet> [--wall new|existing] [--network edc|others] [--switches aruba|meraki|eagleeye] [--rack auto|4|6|8|10|12|18|25|42|45|existing|none] [--plot wall,network,rack,switches|all]  |  plot closet wall <job> <closet>|all --patch-panels others|edc",
-    summary: "For the wall field (Section G): a new plywood wall or an existing one, who furnishes the network gear, who makes the switches (HPE Aruba, Cisco Meraki or Eagle Eye Networks), and the rack (auto: Plot sizes it; 3U or 4U (a VPM-3 or VPM-4 vertical panel mount, for one switch and its patch panel), 6 (Echogear EGAV-PRE6U600D), 8 (Middle Atlantic EWR-8-17SD), 10 (Middle Atlantic EWR-10-17SD), 12 or 18U on the wall; 18f, an 18U floor rack on wheels; 25 or 42U floor cabinets; the existing rack, by others; or none: no rack, the switch and the rest hang on the wall). --plot puts Plot's choice back for the ones named. Each choice is a hand change: plot override list shows it. One box: plot gear set. A rack by its part number: plot gear set <job> <closet> RACK-1-01 --model EWR-10-17SD (any catalog rack). A wall rack set on the floor for now: plot gear set <job> <closet> RACK-1-01 --stand floor. --patch-panels others says the owner has the patch panels in a closet on the owner's network (all: every such closet): the riser prints PP (By Others), and the Bill of Materials buys no patch panel or cable manager there while you still pull the CAT6; edc gives them back to you.",
+    usage: "plot closet wall <job> <closet> [--wall new|existing] [--network contractor|others] [--switches aruba|meraki|eagleeye] [--rack auto|4|6|8|10|12|18|25|42|45|existing|none] [--plot wall,network,rack,switches|all]  |  plot closet wall <job> <closet>|all --patch-panels others|contractor",
+    summary: "For the wall field (Section G): a new plywood wall or an existing one, who furnishes the network gear, who makes the switches (HPE Aruba, Cisco Meraki or Eagle Eye Networks), and the rack (auto: Plot sizes it; 3U or 4U (a VPM-3 or VPM-4 vertical panel mount, for one switch and its patch panel), 6 (Echogear EGAV-PRE6U600D), 8 (Middle Atlantic EWR-8-17SD), 10 (Middle Atlantic EWR-10-17SD), 12 or 18U on the wall; 18f, an 18U floor rack on wheels; 25 or 42U floor cabinets; the existing rack, by others; or none: no rack, the switch and the rest hang on the wall). --plot puts Plot's choice back for the ones named. Each choice is a hand change: plot override list shows it. One box: plot gear set. A rack by its part number: plot gear set <job> <closet> RACK-1-01 --model EWR-10-17SD (any catalog rack). A wall rack set on the floor for now: plot gear set <job> <closet> RACK-1-01 --stand floor. --patch-panels others says the owner has the patch panels in a closet on the owner's network (all: every such closet): the riser prints PP (By Others), and the Bill of Materials buys no patch panel or cable manager there while you still pull the CAT6; contractor gives them back to you.",
     run: (ctx, args) => {
       // The owner's patch panels (closet-patch-panels.ts): one closet, or all of them, in one step.
       const patchPanels = flag(args, "patch-panels");
@@ -284,19 +286,19 @@ export const CLOSET_COMMANDS: Command[] = [
         // With no closets yet, the wall fields key a closet by its room words.
         const closetKey = (doc.closets ?? []).length ? findClosetRef(doc, ref).id : ref;
         const wall = flag(args, "wall");
-        const network = flag(args, "network");
+        const network = networkWord(flag(args, "network"));
         const switches = flag(args, "switches")?.toLowerCase();
         // "8" is the small EWR-8 wall rack, kept as "6" in saved jobs; "18f" (or 18-floor) is the 18U floor rack on wheels.
         const rack = rackWord(flag(args, "rack"));
         const plot = flag(args, "plot")?.toLowerCase();
-        if (wall === undefined && network === undefined && switches === undefined && rack === undefined && plot === undefined) throw new ArgsError("Say what to change: --wall new|existing, --network edc|others, --switches aruba|meraki|eagleeye, --rack auto|8|10|12|18|18f|25|42|45|existing|none, or --plot wall,network,rack,switches|all");
+        if (wall === undefined && network === undefined && switches === undefined && rack === undefined && plot === undefined) throw new ArgsError("Say what to change: --wall new|existing, --network contractor|others, --switches aruba|meraki|eagleeye, --rack auto|8|10|12|18|18f|25|42|45|existing|none, or --plot wall,network,rack,switches|all");
         const back = plot === undefined ? [] : plot === "all" || plot === "true" ? [...CHOICE_PROPS] : plot.split(",").map((one) => one.trim());
         const bad = back.find((one) => !(CHOICE_PROPS as readonly string[]).includes(one));
         if (bad !== undefined) throw new ArgsError(`--plot takes wall, network, rack, switches or all, not "${bad}"`);
         if (rack !== undefined && !RACKS.includes(rack as RackChoice)) throw new ArgsError(`--rack is auto, 6, 8, 12, 18 (wall racks), 18f (18U floor rack on wheels), 25, 42 (floor cabinets), existing or none, not "${flag(args, "rack")}". Plot also takes 10, the 10U wall rack.`);
         if (switches !== undefined && !SWITCH_MAKERS.includes(switches as SwitchMaker)) throw new ArgsError(`--switches is aruba, meraki or eagleeye, not "${switches}"`);
         if (wall !== undefined && !WALLS.includes(wall as WallKind)) throw new ArgsError(`--wall is new or existing, not "${wall}"`);
-        if (network !== undefined && !NETWORKS.includes(network as NetworkBy)) throw new ArgsError(`--network is edc or others, not "${network}"`);
+        if (network !== undefined && !NETWORKS.includes(network as NetworkBy)) throw new ArgsError(`--network is contractor or others, not "${network}"`);
         const set: PlotAction[] = wall === undefined && network === undefined && switches === undefined && rack === undefined ? [] : [{ type: "setClosetSetting", closetKey, by: "cli", ...(wall ? { wall: wall as WallKind } : {}), ...(network ? { network: network as NetworkBy, typed: true as const } : {}), ...(switches ? { switchMaker: switches as SwitchMaker } : {}), ...(rack ? { rack: rack as RackChoice } : {}) }];
         const reset = back.flatMap((prop) => choiceResetActions(doc, closetKey, prop as ChoiceProp)) as PlotAction[];
         if (back.length > 0 && reset.length === 0 && set.length === 0) throw new ArgsError(`${ref} already uses Plot's choice for ${back.join(", ")}. Nothing changed.`);

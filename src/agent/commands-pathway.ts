@@ -223,12 +223,12 @@ function patchArgs(document: PlotDocument, args: Args, sheetId: string, drawn?: 
   // --size none: no conduit on a home run (Harrison Rec Center, blind test set 8 job 03 bug 3: "none" was kept as a size
   // and billed as 3/4" conduit).
   if (flag(args, "size") !== undefined) patch.size = /^\s*(none|no|-)?\s*$/i.test(flag(args, "size")!) ? "" : flag(args, "size");
-  // --by others: the electrician's conduit (blind test set 8 job 03, the EC furnishes conduit); --by edc takes it back.
+  // --by others: the electrician's conduit (blind test set 8 job 03, the EC furnishes conduit); --by contractor (or the older edc) takes it back.
   const by = flag(args, "by");
   if (by !== undefined) {
     if (/^\s*others\s*$/i.test(by)) patch.byOthers = true;
-    else if (/^\s*(edc|us|plot|none)\s*$/i.test(by)) patch.byOthers = null;
-    else throw new ArgsError(`--by takes others or edc, not "${by}".`);
+    else if (/^\s*(contractor|edc|us|plot|none)\s*$/i.test(by)) patch.byOthers = null;
+    else throw new ArgsError(`--by takes others or contractor, not "${by}".`);
   }
   // --material rgs: the conduit's material, bought by the Bill of Materials (blind test set 8 job 04, all in RGS).
   const material = flag(args, "material");
@@ -502,7 +502,7 @@ export const PATHWAY_COMMANDS: Command[] = [
   },
   {
     name: "pathway edit",
-    usage: `plot pathway edit <job> <B01/1> [--kind ${KINDS}] [--size 1"|none] [--material rgs|emt|pvc|none] [--pull-boxes 2|none] [--by others|edc] [--to IDF-2|none] [--label x,y|auto] [--spacing 5] [--beyond 150|none | --continues B01/2[@x,y]] [--points "..."] [--square [deg]] [--devices C-1-01,...|none]`,
+    usage: `plot pathway edit <job> <B01/1> [--kind ${KINDS}] [--size 1"|none] [--material rgs|emt|pvc|none] [--pull-boxes 2|none] [--by others|contractor] [--to IDF-2|none] [--label x,y|auto] [--spacing 5] [--beyond 150|none | --continues B01/2[@x,y]] [--points "..."] [--square [deg]] [--devices C-1-01,...|none]`,
     summary: "Change a pathway: its kind, size (--size none: a home run in no conduit), conduit material and pull boxes (bought on the Bill of Materials), --by others for the electrician's conduit (the cable measures along it; no conduit is bought or priced), closet end (--to none takes the closet label off), where the closet label prints (--label x,y puts the middle of its words there, in Viewport inches like the points; --label auto gives it back to Plot, which keeps it off Devices, Text and the plan's own words), J-hook spacing, feet past a cropped plan (--beyond), or --continues B01/2 for a run that leaves this Sheet and goes on along a home run on another (it joins that route at its first point, or @x,y; the feet from there to its closet count, and the closet label reads MDF (cont. on B01)), route or Devices. --square alone squares the route it has (see pathway add).",
     run: (ctx, args) =>
       withContinues(ctx, args, write(ctx, args, (doc) => {

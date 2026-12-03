@@ -1,5 +1,5 @@
 import type { PanelBuild } from "./build.ts";
-import { boardShows, FACE, Ink, PT, W } from "./draw-kit.ts";
+import { boardShows, FACE, Ink, PT, W, widthOf } from "./draw-kit.ts";
 import { wrap } from "../typical-gen/geometry.ts";
 import type { Key } from "./draw-key.ts";
 import { boardName, distributionName, verkadaBoxTag } from "./names.ts";
@@ -37,10 +37,15 @@ export function supplyBox(ink: Ink, key: Key, build: PanelBuild, supply: PanelBu
   const dual = sp.distribution && (sp.distribution.boards ?? 1) > 1 && !!sp.board && !sp.model.includes(sp.board);
   const pdbs = dual ? Array.from({ length: sp.distribution!.boards! }, (_, at) => distributionName(supply.tag, at + 1).slice(supply.tag.length + 1)).join(", ") : pdb;
   const words = [supply.tag, dual ? sp.model : sp.board ?? sp.model, ...(sp.distribution ? [`${pdbs}: ${sp.distribution.model}`] : [])];
+  // A word wider than the board's box (a model number does not wrap) sets the words smaller, down to 5 pt, so it stays
+  // inside: on a narrow AL1012ULXPD8 box "AL1012ULXB" ran past both sides (blind test set 10 job 01, round 2 bug 1).
+  const inside = Math.max(0.3, w * 0.7 - 0.1);
+  const widest = Math.max(...words.flatMap((s) => s.split(/\s+/)).map((one) => widthOf(one, PT.part)));
+  const size = widest > inside ? Math.max(5, (PT.part * inside) / widest) : PT.part;
   // Four lines on a short supply ran up over the board's top edge: they start inside it then.
-  const lines = words.flatMap((s) => wrap(s, PT.part, Math.max(0.3, w * 0.7 - 0.1), { font: FACE })).length;
-  const fits = (PT.part / 72) * 1.2 * lines + 0.08 <= h * 0.3;
-  const under = fits ? ink.boxWords(x + w * 0.15, y + h * 0.08, w * 0.7, h * 0.3, words, PT.part) : ink.wordsUnder(x + w * 0.15, y + h * 0.08 + 0.05, w * 0.7, words, PT.part);
+  const lines = words.flatMap((s) => wrap(s, size, inside, { font: FACE })).length;
+  const fits = (size / 72) * 1.2 * lines + 0.08 <= h * 0.3;
+  const under = fits ? ink.boxWords(x + w * 0.15, y + h * 0.08, w * 0.7, h * 0.3, words, size) : ink.wordsUnder(x + w * 0.15, y + h * 0.08 + 0.05, w * 0.7, words, size);
   // The balloon goes under the words, never on them (UI audit 6: on a short
   // supply four lines ran into it, "PD8UL" under balloon 8), and the board's
   // box grows to hold it, short of the battery space.
@@ -56,7 +61,22 @@ export function supplyBox(ink: Ink, key: Key, build: PanelBuild, supply: PanelBu
   const bz = { x: x + w * 0.08, y: bzTop, w: w * 0.84, h: Math.min(h * 0.3, y + h * 0.95 - bzTop) };
   ink.hatch(bz.x, bz.y, bz.w, bz.h);
   ink.rect(bz.x, bz.y, bz.w, bz.h, W.thin);
-  ink.balloon(bz.x + bz.w / 2, bz.y + bz.h / 2, key.of((build.batteries.slice(build.batteryHand?.own ?? 0).find((b) => b.model === "BT126") ?? build.batteries.slice(build.batteryHand?.own ?? 0).find((b) => b.maker !== "Verkada")) ?? { maker: "", description: "Battery", model: "" }, " (two)"));
+  ink.balloon(bz.x + bz.w / 2, bz.y + bz.h / 2, supplyBatteryKey(key, build));
+}
+
+const COUNT_WORDS = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+
+/**
+ * The supplies' battery in the Components key, with how many the panel's supplies hold in all: H01 said "(two)" while
+ * its own Battery Standby table listed four on the Maximal33D and two on the AL1012ULXPD8 (blind test set 10 job 01,
+ * round 2 bug 4). The count is the build's own batteries of that model (build.ts), as the table and the BOM read them.
+ */
+function supplyBatteryKey(key: Key, build: PanelBuild): number {
+  const loose = build.batteries.slice(build.batteryHand?.own ?? 0);
+  const battery = loose.find((b) => b.model === "BT126") ?? loose.find((b) => b.maker !== "Verkada");
+  if (!battery) return key.of({ maker: "", description: "Battery", model: "" }, " (two)");
+  const n = loose.filter((b) => b.model === battery.model && b.maker === battery.maker).length;
+  return key.of(battery, ` (${COUNT_WORDS[n] ?? String(n)})`);
 }
 
 export function drawVerkada(ink: Ink, build: PanelBuild, key: Key, zone: { x: number; y: number; w: number; h: number }): number {

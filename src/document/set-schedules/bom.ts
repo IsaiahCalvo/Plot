@@ -864,9 +864,12 @@ function sVariantMounts(part: TypicalPart, users: readonly Device[]): (readonly 
  * An i-PRO camera on a building corner hangs its wall mount on i-PRO's corner mount: System Surveyor buys a WV-QCN500-W
  * per corner multi-sensor and a WV-QCN500S-W for the S PTZ (Randolph, hub job 159 gap 3). Type "corner" in the Device's
  * Surface or Location and the row is bought for it, when its Typical hangs on an i-PRO wall mount (WV-QWLnnn).
+ * A corner Typical that buys its own corner mount (N62, R11) is bought it once, not again from its words: set 10 job 01
+ * (round 2 bug 2) bought 8 WV-QCN500-W for 4 N62 cameras whose Location said "corner"; O01 draws one a camera.
  */
 function cornerMounts(typical: Typical, users: readonly Device[]): (readonly [TypicalPart, readonly Device[]])[] {
   if (!typical.parts.some((row) => /^WV-QWL\d{3}S?-W$/i.test(row.partNumber.trim()))) return [];
+  if (typical.parts.some((row) => /^WV-QCN\d{3}S?-W$/i.test(row.partNumber.trim()))) return [];
   const corner = users.filter((device) => /\bcorner\b/i.test(`${deviceField(device, "surface")} ${deviceField(device, "location")}`));
   const sModel = (device: Device): boolean => /^WV-X\w+-Z\d+S$/i.test(deviceField(device, "model").trim());
   const row = (partNumber: string): TypicalPart => ({ key: 0, description: "Corner Mount Adapter", maker: "i-PRO", partNumber, byOthers: false });

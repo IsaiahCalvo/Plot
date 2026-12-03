@@ -79,7 +79,12 @@ export function libraryMatches(typicals: readonly Typical[], words: readonly str
   // A maker or a model ("Axis", "P3737") lists every Typical that buys it: five cut Axis's N46 and N47 from
   // `block find Axis` (blind test set 9 job 01, round 2 bug 4). Loose words still stop at five.
   const named = hits.filter((t) => namesMakerOrModel(t, words, makers));
-  const shown = named.length ? [...named, ...hits.filter((t) => !named.includes(t)).slice(0, Math.max(0, 5 - named.length))] : hits.slice(0, 5);
+  // A job with no camera placed yet has no maker to rank by: loose words that match several makers' cameras list up to
+  // 12, so no maker is cut. `block find corner` on a new job listed Verkada's five corners and no i-PRO N62 until a
+  // camera was placed (KAL-612 set 10 job 01, round 2 gaps).
+  const cameraLine = (t: Typical): string => (t.kind === "camera" ? (t.parts.find((row) => row.partNumber.trim())?.maker ?? "").trim().toLowerCase() : "");
+  const loose = cameraMakers.size === 0 && new Set(hits.map(cameraLine).filter(Boolean)).size > 1 ? 12 : 5;
+  const shown = named.length ? [...named, ...hits.filter((t) => !named.includes(t)).slice(0, Math.max(0, 5 - named.length))] : hits.slice(0, loose);
   return shown.map((t) => {
     const role = t.kind === "alarm" ? libraryAlarmRole(typicalCode(t)) : undefined;
     const camera = t.kind === "camera";

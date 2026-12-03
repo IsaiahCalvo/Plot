@@ -6,6 +6,7 @@ import { GX_N17 } from "./camera-galaxy.ts";
 import { swapDevices } from "./camera-swap.ts";
 import { EDC_POLE_PTZ_LPR } from "./camera-pole-ptz-lpr.ts";
 import { KEY_STEP, onP3Wall, P3_CORNER } from "./camera-p3-wall.ts";
+import { p3SurgeColumn, withSurgeInBox } from "./camera-surge-box.ts";
 import { EDC_MOUNT_CAMERAS, EDC_N19, EDC_N40, EDC_N41, EDC_N42 } from "./camera-mounts.ts";
 
 /**
@@ -198,21 +199,25 @@ export const EDC_R11 = onP3Wall(
  * Verkada and the i-PRO multi-sensors). i-PRO's parts: the WV-QWL500-W wall bracket takes the WV-S25xx outdoor domes on
  * their own attachment plate (WV-QWL500-W operating instructions PGQX2359YAC6, "Outdoor dome: WV-S25xx series"), and the
  * WV-QCN500-W corner bracket takes the QWL500 with the camera on it (WV-QCN500 operating instructions PGQX2393WAC1,
- * method B). Laid out as R11; the attachment plate comes with the camera, so its row buys nothing.
+ * method B). Laid out as R11; the attachment plate comes with the camera, so its row buys nothing. Its surge protector,
+ * key 6, sits in the junction box by the camera, as N9's does (camera-surge-box.ts, KAL-612 fix 168).
  */
 const N62_SPEC = swapDevices(P3_CORNER, "N62", "i-PRO Outdoor Dome – Corner", { CAM: "WV-S25500-V3LN", MK2: "WV-QWL500-W", MK3: "WV-QCN500-W" }, { MK1: "i-PRO, Attachment Plate (included with Camera)" });
-export const EDC_N62 = onP3Wall(
-  { ...N62_SPEC, parts: N62_SPEC.parts.map((part) => (part.id === "MK1" ? { ...part, productId: "" } : part)) },
+const N62_SURGE = p3SurgeColumn(3, "6");
+const N62_WALL = onP3Wall(
+  withSurgeInBox({ ...N62_SPEC, parts: N62_SPEC.parts.map((part) => (part.id === "MK1" ? { ...part, productId: "", label: "Attachment Plate" } : part)) }, "JB", 3),
   ["MK3", "MK2", "MK1", "CAM"],
   [
-    { items: [91, 92, 93, 94], by: [0, KEY_STEP] },
+    { items: [91, 92, 93, 94], by: [0, 2 * KEY_STEP] },
     { items: [57, 58], by: [-0.4845, -0.315] },
     { items: [81, 82], by: [-0.4845, -0.132] },
     { items: [83, 84], by: [-0.606, -0.05] },
+    ...N62_SURGE.moves,
   ],
   [1.5547, 0.972, 0.258, 0.6015],
-  { sceneCopy: [{ items: [88, 89, 90], by: [0, KEY_STEP], text: { 90: "5" }, bind: { 89: "key:MK3" } }, { items: [83, 84], by: [0.3, -0.05], text: { 84: "5" } }] },
+  { sceneCopy: [{ items: [88, 89, 90], by: [0, KEY_STEP], text: { 90: "5" }, bind: { 89: "key:MK3" } }, { items: [83, 84], by: [0.3, -0.05], text: { 84: "5" } }, { items: [88, 89, 90], by: [0, 2 * KEY_STEP], text: { 90: "6" }, bind: { 89: "key:SP" } }, ...N62_SURGE.sceneCopy] },
 );
+export const EDC_N62: TypicalSpec = { ...N62_WALL, scenePaths: { ...N62_WALL.scenePaths, ...N62_SURGE.scenePaths } };
 /**
  * Wildwood (hub job 71): EDC's calculator buys the S8544L on a corner as the QSR503 shroud bracket on a PWM40W wall
  * mount over a PACA4W corner adapter, laid out as R11; and the S25500-F3L dome on the PWM485W kit, laid out as R10

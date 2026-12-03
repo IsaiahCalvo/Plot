@@ -70,7 +70,7 @@ function wallBoxRows(hit: SVGElement, at: { x: number; y: number }): Row[] | nul
     }));
   }
   if (!fixed) {
-    rows.push(item("box-by", box.byOthers ? "Mark by EDC" : "Mark by others", () =>
+    rows.push(item("box-by", box.byOthers ? "Mark as yours" : "Mark by others", () =>
       runGear(() => byActions(gear, row, !box.byOthers), "Change a box", "")));
   }
   if (moved) {
@@ -192,8 +192,8 @@ function handBoxRows(hit: SVGElement): Row[] | null {
   return [
     ...align,
     item("hand-tag", "Edit the tag", () => editTagInPlace(pick), { key: keyText("edit-text") }),
-    item("hand-by", box.byOthers ? "Mark by EDC" : "Mark by others", () =>
-      runHand([{ type: "editHandBox", sheetId, box: boxId, byOthers: !box.byOthers }], "Change who furnishes a box", box.byOthers ? `${name} is furnished by EDC` : `${name} is furnished by others`)),
+    item("hand-by", box.byOthers ? "Mark as yours" : "Mark by others", () =>
+      runHand([{ type: "editHandBox", sheetId, box: boxId, byOthers: !box.byOthers }], "Change who furnishes a box", box.byOthers ? `You furnish ${name}` : `${name} is furnished by others`)),
     rule,
     item("hand-cut", "Cut", () => { keep(); copyPicked(true); }, { key: keyText("cut") }),
     item("hand-copy", "Copy", () => { keep(); copyPicked(false); }, { key: keyText("copy") }),

@@ -2891,3 +2891,36 @@ test/typical-gen-av.test.ts gained rows for V37 and V38 in its box-label table; 
 | Test | Old value | New value | Evidence |
 | --- | --- | --- | --- |
 | test/device.test.ts:94 | default Stencil list ends paging at `"PA"` | adds `"PH"` after `"PA"` | Fix 164 ships the paging desk mic Block: set 10 job 03's real design buys a Bogen NQ-ZPMS-G2 desk paging station, and the agent doc names `device add --block PH` |
+
+## KAL-612 fix 168 (blind test set 10 round 2, item 168: cameras, closets, words)
+
+| Rule | Evidence | Plot's rule |
+| --- | --- | --- |
+| The i-PRO corner dome's surge protector | Set 10 job 01 (Worcester South Division fire station) round 2 gaps: N62 (corner) bought no surge protector while N9 (the same WV-S25500-V3LN on a wall) bought and drew a Ditek DTK-MRJPOES. i-PRO's WV-S25 outdoor dome Installation Guide (PGQX2433YAC6, "Protection from lightning"): "When cables are used outdoors ... install a lightning arrestor close to the camera, and make the length of the network cable between the camera and lightning arrestor as short as possible"; i-PRO knowledge base "Countermeasure for lightning surge": "A surge protector and a wiring box need to be installed close to the camera body" | N62 buys a DTK-MRJPOES (key 6) in its junction box, between the outlet and the camera, grounded, with note 3; its home run reads "To PoE Network Switch". Its wiring calls MK1 the attachment plate, as its part list does |
+| One corner bracket a corner camera | Job 01 round 2 bug 2: 8 WV-QCN500-W for 4 N62 cameras; O01 draws one a camera. The "corner" words rule (hub job 159, System Surveyor) bought a second one on top of N62's own row | A Typical that buys its own WV-QCN corner mount (N62, R11) takes none more from a Device's corner words |
+| `block find` on a job with no camera yet | Job 01 round 2: `block find corner` listed Verkada's R8, R13, R14, R23, N5 only; N62 showed only for "i-PRO corner" | With no camera placed, loose words that match more than one maker's cameras list up to 12 Typicals (corner: 11, five makers) |
+| H01's board supply box words | Job 01 round 2 bug 1: "AL1012ULXB" ran past both sides of the DPS box and balloon 8 sat on "PD8UL" | A model word wider than the board's box sets the box's words smaller, down to 5 pt (job check's floor is 4.5), so they wrap inside it and the balloon goes under them |
+| H01's battery count | Job 01 round 2 bug 4: Components said "BT126 (two)"; the page's Battery Standby table lists 4 on the Maximal33D and 2 on the AL1012ULXPD8 | The Components row counts the build's batteries of that model: "(six)" |
+| The owner's switch on the riser | Set 10 job 03 (Ravenwood ES) E504: "PoE switch (ASD furnished, contractor installs)"; round 2 bug B3: after `gear set --by owner` the BOM said "owner furnished, contractor installs" but C01 drew "SW (by others)" | A switch set owner furnished prints "SW (Owner furnished, contractor installs)" in its closet's riser words, on two lines under SW |
+| Furnish words name no company | Plot is sold to any contractor (builder rules; fix 160, rows above). Set 1 job 04 (Amity) replay: `gear set` usage still offered `--by edc`; the closet card read "By EDC", the riser "SW (By EDC)" | `gear set --by contractor`, `closet wall --network contractor`, `--patch-panels contractor` and `pathway --by contractor`; `edc` is still taken from older scripts and logs, and the stored value stays `edc`, so old job files read as before. The riser prints "SW (By Contractor)", an old job's "SW (By EDC)" included; the closet card and its words say "By you"; menus "Mark as yours" |
+
+### Owner's calls (fix 168)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A surge protector at every outdoor i-PRO dome | For: i-PRO's install guide and knowledge base (above); N9 already buys one. Against: Del Campo (blind 03) EDC's i-PRO calculator buys none for its exterior domes (row "The outdoor wall mount (N9)" above) | N62 buys one, as N9 and i-PRO's documents do. `typical edit --patch` takes it off a job that wants none |
+| Riser word for the contractor's own switch | Schneider marks only what others furnish ("SW (By Others)"); an unmarked "SW" reads the same in Plot | "SW (By Contractor)", the word the BOM's "owner furnished, contractor installs" uses, so the riser says whose it is either way |
+| `gear list`'s `by` value | It reports `edc` for yours; twelve merged tests read that value as data | Left as the stored value `edc`; the words around it say "you" |
+
+### Old tests updated with the owner's OK (2026-12-02)
+
+| Test (file:line) | Old value | New value | Evidence |
+| --- | --- | --- | --- |
+| test/first-use-2.test.ts:36, 57, 58, 82 | `SW (By EDC)` | `SW (By Contractor)` | Plot is sold to any contractor (fix 160's rows); set 1 job 04 replay typed `--by edc` |
+| test/first-use-2.test.ts:61 | `Switch by EDC.` | `Switch by contractor.` | Same |
+| test/closet-choices.test.ts:34 | `SW (By EDC)` | `SW (By Contractor)` | Same |
+| test/closet-choices.test.ts:62, test/gear-overrides.test.ts:101 | `...: by EDC` | `...: by you` | Same; writing rules: speak to the reader as "you" |
+| test/kal708-edc-network.test.ts:37 | `SW (By EDC)` | `SW (By Contractor)` | Same |
+| test/agent-cli-closets.test.ts:33 | `SW (By EDC)` (typed by the user) | `SW (By Contractor)` (printed) | Same; old words read, new words print |
+| test/kal612-fixes-164-gear.test.ts:80 | `--by is others, owner, edc or plot` | `--by is others, owner, contractor or plot` | Same |
+| test/kal612-fixes-117.test.ts:119 | `--patch-panels edc.` | `--patch-panels contractor.` | Same |

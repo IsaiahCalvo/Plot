@@ -79,6 +79,6 @@ export function panelsToOwnerHint(host: WallFieldHost, job = "<job>"): PanelsToO
   const where = one ? closets[0]! : `${closets.length} closets`;
   const target = one ? cliWord(closets[0]!) : "all";
   const panels = patchPanels === 1 ? "patch panel" : `${patchPanels} patch panels`;
-  const hint = `Most new data drops in ${where} serve owner-furnished Devices, so Plot gives ${one ? "its" : "their"} ${panels} to the owner, and the Bill of Materials buys none. If you pull and land those drops on your own patch panels, buy them again: plot closet wall ${job === "<job>" ? job : cliWord(job)} ${target} --patch-panels edc.`;
+  const hint = `Most new data drops in ${where} serve owner-furnished Devices, so Plot gives ${one ? "its" : "their"} ${panels} to the owner, and the Bill of Materials buys none. If you pull and land those drops on your own patch panels, buy them again: plot closet wall ${job === "<job>" ? job : cliWord(job)} ${target} --patch-panels contractor.`;
   return { closets, patchPanels, hint };
 }

@@ -30,7 +30,8 @@ describe("closet choices in the overrides store", () => {
   it("keeps each choice under wall/<closet>/choice/<prop>, and Plot's own choice drops it", () => {
     const doc = run(school, CHOICES);
     expect(Object.keys(doc.overrides ?? {}).sort()).toEqual([choiceKey("closet-idf1", "wall"), choiceKey("closet-mdf", "network"), choiceKey("closet-mdf", "rack"), choiceKey("closet-mdf", "switches")]);
-    expect(closetPlanOf(doc).closets.find((c) => c.id === "closet-mdf")!.contents).toContain("SW (By EDC)");
+    // Plot is sold to any contractor (fix 160; KAL-612 fix 168, set 1 replay typed --by edc); owner OK 2026-12-02.
+    expect(closetPlanOf(doc).closets.find((c) => c.id === "closet-mdf")!.contents).toContain("SW (By Contractor)");
     const back = run(doc, [{ type: "setClosetSetting", closetKey: "closet-mdf", network: "others", rack: "auto", switchMaker: "aruba" }, { type: "setClosetSetting", closetKey: "closet-idf1", wall: "new" }]);
     expect(back.overrides).toBeUndefined();
     expect(back.closets).toEqual(school.closets);
@@ -57,7 +58,8 @@ describe("closet choices in the overrides store", () => {
     expect(rows.every((row) => row.used)).toBe(true);
     expect(overridesOnSheet(doc, sheet(doc, "G2")).map((row) => row.words).sort()).toEqual([
       "Rack in MDF (120): 18U wall rack",
-      "Rack, switches, UPS and PDU in MDF (120): by EDC",
+      // Plot is sold to any contractor (fix 160; KAL-612 fix 168, set 1 replay typed --by edc); owner OK 2026-12-02.
+      "Rack, switches, UPS and PDU in MDF (120): by you",
       "Switches in MDF (120): Cisco Meraki MS130",
     ]);
     expect(rows.find((row) => row.key === choiceKey("closet-idf1", "wall"))!.words).toBe("Wall in IDF 1 (110): existing wall, field verify");

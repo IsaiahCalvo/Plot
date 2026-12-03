@@ -97,7 +97,8 @@ describe("wall layout gear overrides", { timeout: 60000 }, () => {
       "Added FE-2 in MDF (120): Leviton 5R1UD-S12",
       "By others: PDU-1 in MDF (120)",
       "Changed UPS-1 in MDF (120) to APC SMT3000RM2U",
-      "Rack, switches, UPS and PDU in MDF (120): by EDC",
+      // Plot is sold to any contractor (fix 160; KAL-612 fix 168, set 1 replay typed --by edc); owner OK 2026-12-02.
+      "Rack, switches, UPS and PDU in MDF (120): by you",
     ]);
     expect(overridesOnSheet(doc, sheet(doc, "G3"))).toEqual([]);
     expect(overrideRows(doc).every((row) => row.used)).toBe(true);
