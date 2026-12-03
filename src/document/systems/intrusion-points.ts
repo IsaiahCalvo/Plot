@@ -34,7 +34,7 @@ export const ZONE_ROLES: ReadonlySet<IntrusionRole> = new Set(["ms", "dpc", "pb"
 /** Library codes whose role wins over the Block's tag prefix: a glass break on an MS Block is still a glass break. */
 // A fire alarm input module (I41 Bosch B208, I42 DSC HSM2108; KAL-612 fixes 155) is a module on the bus, its points held by
 // the fire alarm panel's relays.
-const OWN_ROLE: Readonly<Record<string, IntrusionRole>> = { I34: "gb", I35: "gb", I36: "mp", I37: "mp", I38: "sp", I39: "ks", I40: "ks", I41: "be", I42: "be" };
+const OWN_ROLE: Readonly<Record<string, IntrusionRole>> = { I34: "gb", I35: "gb", I36: "mp", I37: "mp", I38: "sp", I39: "ks", I40: "ks", I41: "be", I42: "be", I55: "sp", I56: "sp" };
 
 const BY_PREFIX: Readonly<Record<string, IntrusionRole>> = { BP: "bp", BE: "be", KP: "kp", MS: "ms", SS: "ss", DPC: "dpc", WH: "wh", DB: "db", WDS: "wds", GB: "gb", MP: "mp", KS: "ks", SP: "sp" };
 // A wired panic button (I10 LENS LD2 on a Verkada zone, I14 on a Verkada AX11 input, I32 on a DSC zone, I31 on a Bosch
@@ -71,7 +71,7 @@ export function isDscOutputModule(host: Pick<SystemHost, "stencil" | "typicals">
  * points on its board and takes up to 59 B208 modules (8 points each, address x 10 + 1 to 8) and 32 keypads on SDI2;
  * sirens ride its Output A (1 A at 12 VDC). No point is kept for a fire alarm tie-in.
  */
-const BOSCH_CODES = new Set(["I26", "I27", "I28", "I29", "I30", "I31", "I34", "I36", "I38", "I39", "I41"]);
+const BOSCH_CODES = new Set(["I26", "I27", "I28", "I29", "I30", "I31", "I34", "I36", "I38", "I39", "I41", "I55", "I56"]);
 const BOSCH_WORDS = /\bB(?:9512|8512|6512|5512|4512)G?(?:-E)?\b|\bB208\b|\bB942\b/i;
 
 /** A Bosch alarm Device: a Type I26 to I31, or a Model or Typical part naming a Bosch G or B Series panel or module. */
@@ -629,15 +629,21 @@ export function intrusionPlan(host: Pick<SystemHost, "stencil" | "typicals" | "d
     // loops combined (B299 installation guide 3.4: 1,800 ft of 22 AWG). Past that the loop starts again on another B299
     // in the closet, six on a B9512G (addresses 0 to 5, B299 guide 2.1); with none left a POPIT takes any B299 with a
     // number free.
-    const homes = new Map<string | null, Device[]>();
+    // A loop keeps to one cable: a new powered detector's 22/4 (I55, I56) carries its power with the data, so a 22/2 loop
+    // to an old device's POPIT (I38) is not spliced onto it. Both still share the closet's B299s.
+    const homes = new Map<string, { home: string | null; members: Device[] }>();
     for (const device of list) {
       const home = closetOf(device) ?? closetOf(head);
-      homes.set(home, [...(homes.get(home) ?? []), device]);
+      const code = typicalOfDevice(host, device)?.wiring?.cables.find((cable) => cable.code)?.code ?? "";
+      const key = `${home ?? ""}|${code}`;
+      const group = homes.get(key) ?? { home, members: [] };
+      group.members.push(device);
+      homes.set(key, group);
     }
     // A B299 with a number left for one more POPIT.
     const room = (b: Popex) => b.members.length < b.free.length;
     const links = new Map<string, { prev: Device | null; feet: number | null }>();
-    for (const [home, members] of homes) {
+    for (const { home, members } of homes.values()) {
       let box: Popex | undefined;
       for (const step of popitChain(host, members, feetOf)) {
         const device = step.device;

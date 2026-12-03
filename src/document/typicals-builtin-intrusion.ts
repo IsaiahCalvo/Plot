@@ -3,6 +3,7 @@ import { DSC_ALARM_TYPICALS } from "./typical-gen/presets/dsc-alarm.ts";
 import { BOSCH_ALARM_TYPICALS } from "./typical-gen/presets/bosch-alarm.ts";
 import { F141_BOSCH_TYPICALS, F141_DSC_TYPICALS } from "./typical-gen/presets/alarm-f141.ts";
 import { F155_BOSCH_TYPICALS, F155_DSC_TYPICALS } from "./typical-gen/presets/alarm-f155.ts";
+import { F162_BOSCH_TYPICALS } from "./typical-gen/presets/alarm-f162.ts";
 import { systemTypical } from "./typicals-builtin-systems.ts";
 import type { Typical } from "./typicals.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
@@ -58,6 +59,9 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   // The fire alarm panel's relays on one input module beside it (KAL-612 fixes 155; presets/alarm-f155.ts).
   I41: "Fire Alarm Input Module on SDI2, at the Fire Alarm Panel (Bosch B208)",
   I42: "Fire Alarm Input Module on Corbus, at the Fire Alarm Panel (DSC HSM2108)",
+  // A new powered detector on its own single-point module (KAL-612 fixes 162; presets/alarm-f162.ts). I43 to I54 are fix 161's.
+  I55: "Glass Break Detector on a Single-Point Module (Bosch DS1101i, D9127U)",
+  I56: "Wired Motion Sensor on a Single-Point Module (Bosch ISC-PDL1-W18G, D9127U)",
 };
 
 /**
@@ -72,7 +76,7 @@ const PER_DEVICE: Readonly<Record<string, Readonly<Record<string, number>>>> = {
 
 /**
  * A door contact on a pair of doors (`device set --leaves 2`) is one on each leaf, in series on the same point: the
- * engineer daisy chains double door contacts to one point (blind test set 10 job 04, answer E202 note 9 and E401 note 9;
+ * engineer daisy chains double door contacts to one point (blind test set 10 job 04, answer E201 general note 5 and E401 note 9;
  * KAL-612 fixes 162 item 3). The row buys one a leaf; the point stays one.
  */
 const PER_LEAF: Readonly<Record<string, readonly string[]>> = { I6: ["4460A"], I16: ["BR13-HW"], I23: ["4460A"], I30: ["4460A"] };
@@ -80,7 +84,7 @@ const PER_LEAF: Readonly<Record<string, readonly string[]>> = { I6: ["4460A"], I
 const DSC_MAKERS = ["DSC", "Bosch", "GRI", "Potter", "Securitron", "Eastern DataComm"];
 const BOSCH_MAKERS = ["Bosch", "GRI", "Potter", "Securitron", "Eastern DataComm"];
 const DSC_SET: readonly TypicalSpec[] = [...DSC_ALARM_TYPICALS, ...F141_DSC_TYPICALS, ...F155_DSC_TYPICALS];
-const BOSCH_SET: readonly TypicalSpec[] = [...BOSCH_ALARM_TYPICALS, ...F141_BOSCH_TYPICALS, ...F155_BOSCH_TYPICALS];
+const BOSCH_SET: readonly TypicalSpec[] = [...BOSCH_ALARM_TYPICALS, ...F141_BOSCH_TYPICALS, ...F155_BOSCH_TYPICALS, ...F162_BOSCH_TYPICALS];
 
 export const BUILTIN_INTRUSION: readonly Typical[] = [...VERKADA_ALARM_TYPICALS, ...DSC_SET, ...BOSCH_SET].map((spec) => {
   const dsc = DSC_SET.includes(spec);

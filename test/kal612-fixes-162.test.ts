@@ -148,3 +148,40 @@ describe("item 3: a pair of doors' contacts share one point", { timeout: 240_000
     expect((await bomOf("D", "D9127U"))?.Qty).toBe("1");
   });
 });
+
+describe("item 2: a POPIT on a new powered glass break or motion", { timeout: 300_000 }, () => {
+  it("copies I55 and I56 with no circuit or wiring findings", async () => {
+    await ok("job", "new", "T", "--name", "T");
+    for (const code of ["I55", "I56"]) {
+      const made = await ok("typical", "new", "T", "--from-library", code);
+      const job = (await ok("check", "T", made.code ?? made.typical ?? code)) as { results?: { circuit: unknown[]; wiring: unknown[] }[] } & { circuit?: unknown[]; wiring?: unknown[] };
+      for (const one of job.results ?? [job]) {
+        expect(one.circuit ?? []).toEqual([]);
+        expect(one.wiring ?? []).toEqual([]);
+      }
+    }
+  });
+
+  it("buys the module and the detector, names the new detector, and chains its 22/4 apart from an old device's loop", async () => {
+    await boschJob("N");
+    await many("N", "GB", ["7,7", "7.4,7", "7.8,7"], "--typical", "I55");
+    await many("N", "MS", ["7,6.6"], "--typical", "I56");
+    await many("N", "DPC", ["7.2,6.6"], "--typical", "I38");
+    await ok("device", "status", "N", "DPC-1-01", "new", "--keep", "device");
+    const type = async (name: string) => (await rows("N", "intrusion")).find((row) => row.cells["Point Name"] === name)!.cells["Block Type"];
+    expect(await type("GB-1-01")).toBe("Single-Point Module (Bosch D9127U) at a new glass break (Bosch DS1101i)");
+    expect(await type("MS-1-01")).toBe("Single-Point Module (Bosch D9127U) at a new motion sensor (Bosch ISC-PDL1-W18G)");
+    expect(await type("DPC-1-01")).toBe("Single-Point Module (Bosch D9127U) at the existing door contact");
+    const sum = async (part: string) => (await rows("N", "bom")).filter((row) => row.cells["Part Number"] === part).reduce((n, row) => n + Number(row.cells.Qty), 0);
+    expect(await sum("D9127U")).toBe(5);
+    expect(await sum("DS1101i")).toBe(3);
+    expect(await sum("B299")).toBe(1);
+    // The glass breaks and the motion share one 22/4 loop, one run home; the old contact's 22/2 loop runs home on its own.
+    const cable = await rows("N", "cable");
+    const legs = (code: string) => cable.filter((row) => row.cells.Cable === code);
+    expect(legs("D4")).toHaveLength(4);
+    expect(legs("D4").filter((row) => !/^Estimate: POPIT data loop from /.test(row.cells.Pathway ?? ""))).toHaveLength(1);
+    expect(legs("G1")).toHaveLength(1);
+    expect(legs("G1")[0]!.cells.Pathway ?? "").not.toMatch(/POPIT data loop/);
+  });
+});

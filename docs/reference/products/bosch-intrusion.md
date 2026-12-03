@@ -93,6 +93,10 @@ D1640 size: **not published**; Plot draws 2.5 x 3.5 x 2.5 in. D126 size: Plot dr
   22 AWG, 500 ft at 18. Plot hangs a B299 in each closet POPIT loops run to, splits a closet's loops over more B299s past
   the limit, and buys the B299s. The POPITs ride the loop one after the other, nearest first (fixes 162), as the
   engineer's riser draws single point modules on one multi-drop bus (Ptarmigan E401 A1, "TO ADDITIONAL DEVICES").
+  A new powered glass break (I55, DS1101i) or motion sensor (I56, ISC-PDL1-W18G) on its own D9127U (fixes 162), as
+  Ptarmigan E201 notes 4 and 6 put every non-addressable device on a single point zone module: one 22/4 (D4) runs the
+  loop, Green and White the data, Red and Black the panel's +AUX POWER to the detector (the POPIT powers nothing). A D4
+  loop and an old device's 22/2 (G1) loop keep apart but share the closet's B299s.
   https://cdn.commerce.boschsecurity.com/public/documents/B299_InGuide_Installation_Manual_enUS_18582742155.pdf
 - Cellular: Bosch B444 plug-in LTE communicator (Verizon), straight into the B9512G. 40 mA standby, 150 mA in alarm.
   Magnetic antenna on an 8.2 ft lead. I26 now carries it, and the panel's Ethernet port gets a CAT6 run (A1).
