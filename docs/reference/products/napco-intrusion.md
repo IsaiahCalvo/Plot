@@ -16,6 +16,7 @@ E401 p12; set 10 job 03 E505; set 10 job 04 E401).
 - Gemini C-Series installation instructions, volume 3 (RM3008, EZM8, burg bus wire runs).
   https://manualshive.com/en/manual/napco/gemini-c-series/3288042
 - NAPCO tech FAQ 850 (no arming PGM on the GEMC; use a GEMC-RM3008). https://tech.napcosecurity.com/faq/details/id/850
+- GEMC-NAC extender installation instructions (maximum available standby current chart, enclosure battery room). https://s3.amazonaws.com/sdepot.com/lit/NAP001/GEMCNAC7S_IM.pdf
 - NAPCO tech FAQ 460 (Gemini C-Series wire runs: keypad bus, fire SLC, burglary SLC). https://tech.napcosecurity.com/index.php/faq/details/id/460
 
 ## GEMC-BURG256KT panel kit (Type I43)
@@ -28,6 +29,7 @@ E401 p12; set 10 job 03 E505; set 10 job 04 E401).
 | Aux power | 12 V aux 750 mA and remote bus 750 mA, 1.4 A combined standby | WI1886 |
 | Supply | GEMC-PS24V4A, 24 V 4 A, on 120 VAC, a dedicated 15 A branch circuit | WI1886, A593B |
 | Enclosure | GEMC-HSKIT1416, 14.25 x 16 x 6 in | WI1886 |
+| Batteries | 12 V 7, 7.5 or 8 Ah sealed lead acid or gel in pairs, no NAPCO part (Plot buys the Altronix BT126); two 12 V 7 Ah carry 254 mA of 24 V standby for 24 hours, four 505 mA (10% de-rating); the kit enclosure holds two pairs | GEMC-PS24V4A-R data sheet; GEMC-NAC installation instructions (standby chart); A593B |
 | Burg bus | isolated 4-wire bus for keypads, up to 31 GEMC-EZM8 and 11 GEMC-RM3008 | A593B |
 | Burg bus wire | 750 ft of 22 AWG, 1,000 ft of 18 AWG | vol. 3 |
 | Added supply | GEMC-12V2APS-R, 16.5 V 50 VA transformer supplied, two 12 V 7 Ah batteries, 1.75 A (owner's call, see rule-evidence-audit.md) | A593B |

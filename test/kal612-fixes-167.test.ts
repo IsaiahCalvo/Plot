@@ -147,3 +147,16 @@ describe("item 2: a kept point on a NAPCO panel buys its single-point module", {
     expect(await bomOf("E", "GEMC-BSLC-1PT")).toBeUndefined();
   });
 });
+
+describe("item 3: NAPCO batteries name a part, sized from NAPCO's standby chart", { timeout: 300_000 }, () => {
+  it("buys two Altronix BT126 for a small panel and four once its standby load passes 254 mA", async () => {
+    await napcoJob("B");
+    await many("B", "DPC", ["3,7"]);
+    expect(await bomOf("B", "BT126")).toMatchObject({ Manufacturer: "Altronix", Qty: "2" });
+    expect((await rows("B", "bom")).some((row) => row.cells["Part Number"] === "TBD" && /Battery/.test(row.cells.Description ?? ""))).toBe(false);
+    // Twelve motion sensors (25 mA each) and two keypads (110 mA each): 520 mA, past two batteries' 254 mA.
+    await many("B", "MS", Array.from({ length: 12 }, (_, i) => `${(2 + i * 0.3).toFixed(1)},5`));
+    await many("B", "KP", ["7,6", "7.5,6"]);
+    expect(await bomOf("B", "BT126")).toMatchObject({ Qty: "4" });
+  });
+});

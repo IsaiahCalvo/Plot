@@ -1451,6 +1451,9 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       ...(one.popex ? [{ maker: "Bosch", part: "B299", description: "POPEX Module on SDI2, for the D9127U Single-Point Modules", qty: one.popex }] : []),
       // A NAPCO panel with more than 126 points on its BSLC takes a second GEMC-BSLC module (WI1648; KAL-612 fixes 161).
       ...(one.bslc ? [{ maker: "NAPCO", part: "GEMC-BSLC", description: "Gemini C-Series Burglary SLC Module, Second Loop, in the Panel", qty: one.bslc }] : []),
+      // A NAPCO panel whose standby load passes what two batteries carry for 24 hours takes a second pair; its Typical
+      // buys the first (KAL-612 fixes 167 item 3; NAPCO_BATTERY_SETS).
+      ...((one.batteries ?? 0) > 2 && panelOwnsBatteries(host, one.panel) ? [{ maker: "Altronix", part: "BT126", description: "Battery, 12 VDC 7 Ah, Sealed Lead-Acid, 2 in Series for 24 VDC", qty: one.batteries! - 2 }] : []),
     ];
     for (const row of rows) {
       if (typedItems.has(row.part)) continue;
@@ -2444,4 +2447,10 @@ function needsDoorSupply(host: SetScheduleHost, device: Device): boolean {
   const mine = items.map((item) => host.cableTypes.find((type) => type.id === item.cableTypeId)).filter((type): type is NonNullable<typeof type> => !!type);
   const power = mine.filter((type) => codes.has(type.code.toUpperCase()) || (/X$/i.test(type.code) && codes.has(type.code.slice(0, -1).toUpperCase())));
   return power.length === 0 || power.some((type) => !isExistingCable(type));
+}
+
+
+/** The panel's Typical buys its batteries as the Altronix BT126 (I43), so a second pair adds to that row. */
+function panelOwnsBatteries(host: SetScheduleHost, panel: Device): boolean {
+  return isWork(panel) && (typicalOf(host, panel)?.parts ?? []).some((part) => part.partNumber.trim().toUpperCase() === "BT126" && !part.byOthers && !part.existing);
 }

@@ -99,7 +99,7 @@ const PER_LEAF: Readonly<Record<string, readonly string[]>> = { I6: ["4460A"], I
 
 const DSC_MAKERS = ["DSC", "Bosch", "GRI", "Potter", "Securitron", "Eastern DataComm"];
 const BOSCH_MAKERS = ["Bosch", "GRI", "Potter", "Securitron", "Eastern DataComm"];
-const NAPCO_MAKERS = ["NAPCO", "Bosch", "GRI", "Potter", "Securitron", "Eastern DataComm"];
+const NAPCO_MAKERS = ["NAPCO", "Bosch", "GRI", "Potter", "Securitron", "Altronix", "Eastern DataComm"];
 const NAPCO_SET: readonly TypicalSpec[] = [...NAPCO_HEAD_TYPICALS, ...NAPCO_POINT_TYPICALS, ALARM_I54];
 const DSC_SET: readonly TypicalSpec[] = [...DSC_ALARM_TYPICALS, ...F141_DSC_TYPICALS, ...F155_DSC_TYPICALS];
 const BOSCH_SET: readonly TypicalSpec[] = [...BOSCH_ALARM_TYPICALS, ...F141_BOSCH_TYPICALS, ...F155_BOSCH_TYPICALS, ALARM_I53, ...F162_BOSCH_TYPICALS];
