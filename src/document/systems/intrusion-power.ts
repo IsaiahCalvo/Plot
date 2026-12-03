@@ -14,15 +14,18 @@ import { AUX_SUPPLY } from "../typical-gen/presets/alarm-f141-parts.ts";
  * HSM2108 30, HS2LCD 105); parts drawn in the closet as the far end do not count twice. Sirens ride the panel's own
  * outputs (Output A, the Bell output) and are left out, as are wireless parts.
  */
-export const PANEL_AUX_MA: Readonly<Record<"bosch" | "dsc", number>> = { bosch: 1400, dsc: 700 };
+// NAPCO GEMC-255: aux and remote bus 1.4 A combined standby (data sheet WI1886; KAL-612 fixes 161).
+export const PANEL_AUX_MA: Readonly<Record<Family, number>> = { bosch: 1400, dsc: 700, napco: 1400 };
 /** B520 modules a B9512G takes (B520 data sheet: "Up to 8 modules"). */
-const SUPPLIES_PER_PANEL: Readonly<Record<"bosch" | "dsc", number>> = { bosch: 8, dsc: 4 };
+// NAPCO lists no limit for its burg bus supplies; Plot allows 4, as DSC (owner's call, rule-evidence-audit.md fixes 161).
+const SUPPLIES_PER_PANEL: Readonly<Record<Family, number>> = { bosch: 8, dsc: 4, napco: 4 };
 /** An added module with no Typical in the job yet: what its data sheet says it draws. */
-const ADDED_MA: Readonly<Record<"bosch" | "dsc", number>> = { bosch: 35, dsc: 30 };
+const ADDED_MA: Readonly<Record<Family, number>> = { bosch: 35, dsc: 30, napco: 60 };
+type Family = "bosch" | "dsc" | "napco";
 
 export type AlarmPower = {
   readonly panel: Device;
-  readonly family: "bosch" | "dsc";
+  readonly family: Family;
   readonly capacityMa: number;
   readonly drawMa: number;
   /** Power supply modules the panel needs past its own supply (B520 or HSM2300), at most the panel's limit. */
@@ -31,12 +34,14 @@ export type AlarmPower = {
   readonly short: boolean;
   /** B299 POPEX modules its single-point modules need. */
   readonly popex: number;
+  /** A NAPCO panel's GEMC-BSLC modules past the one in its kit: one more past 126 points on its loops (WI1648). */
+  readonly bslc?: number;
 };
 
 type Host = Pick<SystemHost, "stencil" | "typicals" | "devices">;
 
 /** What one Device draws from its panel's supply, from its Typical's own parts. */
-function drawOf(host: Host, device: Device, family: "bosch" | "dsc", added: boolean): number {
+function drawOf(host: Host, device: Device, family: Family, added: boolean): number {
   const typical = typicalOfDevice(host, device);
   const parts = typical?.wiring?.parts ?? [];
   const own = parts.filter((part) => part.role !== "remote" && (part.drawMa ?? 0) > 0).reduce((sum, part) => sum + (part.drawMa ?? 0), 0);
@@ -58,7 +63,9 @@ export function alarmPower(host: Host, plan: IntrusionPlan = intrusionPlan(host)
     const limit = SUPPLIES_PER_PANEL[family];
     // Every B299 its POPITs need, beside the panel or added in another closet (intrusion-points.ts).
     const popex = family === "bosch" ? (plan.popexes ?? []).filter((one) => one.panel === head.device.name).length : 0;
-    return [{ panel: head.device, family, capacityMa, drawMa, supplies: Math.min(supplies, limit), short: supplies > limit, popex }];
+    // A NAPCO panel's points on BSLC loop 2 need a second GEMC-BSLC module in the panel.
+    const bslc = family === "napco" && plan.points.some((p) => p.panel === head.device.name && p.input === "BSLC 2") ? 1 : 0;
+    return [{ panel: head.device, family, capacityMa, drawMa, supplies: Math.min(supplies, limit), short: supplies > limit, popex, ...(bslc ? { bslc } : {}) }];
   });
 }
 
@@ -69,8 +76,8 @@ export function alarmPowerChecks(host: Host): SystemFinding[] {
   return alarmPower(host).flatMap((one): SystemFinding[] => {
     if (one.supplies === 0 && !one.short) return [];
     const supply = AUX_SUPPLY[one.family];
-    const output = one.family === "bosch" ? "+AUX POWER" : "AUX output";
-    const buys = `${one.supplies} ${supply.part} power supply module${one.supplies === 1 ? "" : "s"} (${supply.ma / 1000} A each, with ${one.supplies === 1 ? "its" : "their"} transformer and battery)`;
+    const output = one.family === "bosch" ? "+AUX POWER" : one.family === "napco" ? "aux and burg bus power" : "AUX output";
+    const buys = `${one.supplies} ${supply.part} power supply module${one.supplies === 1 ? "" : "s"} (${supply.ma / 1000} A each, with ${one.supplies === 1 ? "its" : "their"} transformer and ${one.family === "napco" ? "batteries" : "battery"})`;
     if (one.short) return [finding("alarm", "fail", `power-${one.panel.name}`, `${one.panel.name}'s ${output} gives ${mA(one.capacityMa)}, and its keypads, modules and detectors draw ${mA(one.drawMa)}. Even ${buys} is not enough. Add a panel, or type another panel in some Devices' Panel field.`, [one.panel])];
     return [finding("alarm", "info", `power-${one.panel.name}`, `${one.panel.name}'s ${output} gives ${mA(one.capacityMa)}, and its keypads, modules and detectors draw ${mA(one.drawMa)}. The Bill of Materials buys ${buys} for the rest.`, [one.panel])];
   });

@@ -1402,15 +1402,15 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   // A zone expander Plot adds as a DSC or Bosch panel's zones fill (no Device on the plan) is bought too: the Intrusion
   // Zone Schedule and the wall layout list it (KAL-612 fixes 128). A typed line for the same part stands instead.
   const alarmAdded = host.devices.some((device) => device.blockId === "block-bp" || device.blockId === "block-be") || host.typicals.some((typical) => typical.kind === "alarm") ? intrusionPlan(host as never).added : [];
-  for (const family of ["dsc", "bosch"] as const) {
+  for (const family of ["dsc", "bosch", "napco"] as const) {
     // An added B299 (for POPITs) is bought on its own row below, never as a B208.
     const mine = alarmAdded.filter((one) => one.family === family && !one.popex);
-    const row = family === "dsc" ? { maker: "DSC", part: "HSM2108", description: "8-Zone Expander Module in PC5003C Cabinet" } : { maker: "Bosch", part: "B208", description: "Octo-Input Module on SDI2" };
+    const row = family === "dsc" ? { maker: "DSC", part: "HSM2108", description: "8-Zone Expander Module in PC5003C Cabinet" } : family === "napco" ? { maker: "NAPCO", part: "GEMC-EZM8", description: "Gemini C-Series 8-Zone Expansion Module" } : { maker: "Bosch", part: "B208", description: "Octo-Input Module on SDI2" };
     if (!mine.length || typedItems.has(row.part)) continue;
     const key = `${row.maker.toLowerCase()}\u0000${row.part.toLowerCase()}`;
     const have = parts.get(key);
     const tags = mine.map((one) => one.device.name);
-    const own = host.typicals.find((typical) => typical.library?.id === (family === "dsc" ? "lib-alarm-i19" : "lib-alarm-i27"));
+    const own = host.typicals.find((typical) => typical.library?.id === (family === "dsc" ? "lib-alarm-i19" : family === "napco" ? "lib-alarm-i44" : "lib-alarm-i27"));
     if (have) { have.qty += mine.length; have.added = [...(have.added ?? []), ...tags]; if (own) have.codes.add(typicalCode(own)); }
     else parts.set(key, { ...row, qty: mine.length, codes: new Set<string>(own ? [typicalCode(own)] : []), ids: new Set<string>(), systems: new Set<BomSystem>(["Intrusion"]), byOthers: false, pole: false, added: tags });
   }
@@ -1436,8 +1436,10 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     hung.set(supply.part, (hung.get(supply.part) ?? 0) - placed);
     const buy = one.supplies - placed;
     const rows = [
-      ...(buy ? [{ maker: supply.maker, part: supply.part, description: supply.description, qty: buy }, { maker: supply.maker, part: supply.transformer.part, description: supply.transformer.description, qty: buy }, { maker: supply.maker, part: supply.battery.part, description: supply.battery.description, qty: buy }] : []),
+      ...(buy ? [{ maker: supply.maker, part: supply.part, description: supply.description, qty: buy }, ...[supply.transformer, supply.battery].flatMap((one) => (one ? [{ maker: supply.maker, part: one.part, description: one.description, qty: buy }] : []))] : []),
       ...(one.popex ? [{ maker: "Bosch", part: "B299", description: "POPEX Module on SDI2, for the D9127U Single-Point Modules", qty: one.popex }] : []),
+      // A NAPCO panel with more than 126 points on its BSLC takes a second GEMC-BSLC module (WI1648; KAL-612 fixes 161).
+      ...(one.bslc ? [{ maker: "NAPCO", part: "GEMC-BSLC", description: "Gemini C-Series Burglary SLC Module, Second Loop, in the Panel", qty: one.bslc }] : []),
     ];
     for (const row of rows) {
       if (typedItems.has(row.part)) continue;

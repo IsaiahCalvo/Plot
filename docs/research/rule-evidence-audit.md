@@ -2751,3 +2751,22 @@ test/typical-gen-av.test.ts gained rows for V37 and V38 in its box-label table; 
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
 | A wire guard on a kitchen or stage sensor: must or ask | Begich guards its kitchen and stage sensors; Plot's clock check asks only, outside the gym, since a multipurpose room may see no ball play (fixes 152) | Ask (a note) outside a gym; a gym sensor warns, as a gym clock fails |
+
+## KAL-612 fixes 161 (blind test set 10: the NAPCO Gemini line)
+
+| Rule | Evidence | Plot's rule |
+| --- | --- | --- |
+| A NAPCO panel beside Bosch and DSC | Set 10 job 04 (Ptarmigan) E401 notes 1 to 8: GEMC-BURG256KT, GEMC-NL-MOD on CAT6, GEMC-BK1 keypads, GEMC-FK1, F8ZCPIM, RM3008 to the DDC; set 10 job 03 (Ravenwood) E505: NAPCO GEMC on two CAT6 LAN drops, burg bus keypads, single-point modules; set 9 job 03 (Begich) E401 p12: the same parts. GEMC-255 data sheet WI1886 and spec A593B (docs/reference/products/napco-intrusion.md) | `job alarm napco` moves the job to I43 to I52: GEMC-BURG256KT with its NL-MOD, dialer and batteries, GEMC-EZM8 and GEMC-BK1 on the burg bus, GEMC-F8ZCPIM with GEMC-FK1 |
+| Every point on its own single-point module | Ptarmigan E401 notes 4 and 5: "each non-addressable device shall be connected to a single point zone module which shall then be connected to the BSLC bus"; Ravenwood E505 note 7. GEMC-BSLC-1PT WI1718: terminals 1 zone, 2 ground, 3 and 4 the loop, 2.2 kΩ EOL | Each I46 to I51 point buys a GEMC-BSLC-1PT and takes the next free zone on BSLC 1 (126 points), then BSLC 2 (the BOM buys a GEMC-BSLC); none past 255 |
+| Loop cable and powered points | Ptarmigan cable schedule: cables 1 and 2 "multi-drop RS-485 communications cable - 1 pair"; Ravenwood cable 1 "multi-drop communications/power cable"; the motion and glass break need 12 V (Bosch data sheets) | Contacts, panic buttons, key switches and monitor relays take 22/1P (G1); motions and glass breaks 22/4 (D4), loop pair plus aux |
+| Fire input on four zones | Ptarmigan E401 note 1 and Begich E401 p12 note 2 (F8ZCPIM); fixes 155 put the fire relays on a module's first four points | I52 takes zones 1 to 4 before any BSLC point |
+
+### Owner's calls (fixes 161)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Rating of the added NAPCO supply | A593B lists the GEMC-12V2APS-R as "2A or 1.75A" | 1.75 A, the lower figure |
+| How many added supplies a NAPCO panel takes | No NAPCO document read gives a limit; Bosch's limit in Plot is 4 B520s | 4, as Bosch |
+| Burg bus wire colors | NAPCO names the bus terminals by number (error E23-00 checks 11 and 12), no colors | RED and BLK for power, GRN and YEL for data, as Plot draws the Bosch and DSC buses |
+| Zone order on the BSLC | The designs number zones on the schedule, not by rule; NAPCO programs each module's factory ID to any zone | Fire input first, then points in floor and tag order |
+| BSLC as a chained loop | Ptarmigan and Ravenwood call it "multi-drop"; Plot measures alarm points as home runs (the loop chaining work is fixes 162's, for the Bosch POPIT bus) | Each BSLC point is its own run to the panel; the 750 ft loop limit is not checked yet |

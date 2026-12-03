@@ -1,5 +1,5 @@
 import { deviceField, hasWireGuardField, type Device } from "../device.ts";
-import { FIRE_INPUT_POINTS, isPopexModule, ZONE_ROLES, BOSCH_ROLE_WORDS, DSC_ROLE_WORDS, intrusionPoints, INTRUSION_ROLE_WORDS, isWiredHead, isWirelessRole, type IntrusionPoint } from "../systems/intrusion-points.ts";
+import { FIRE_INPUT_POINTS, isPopexModule, ZONE_ROLES, BOSCH_ROLE_WORDS, DSC_ROLE_WORDS, NAPCO_ROLE_WORDS, intrusionPoints, INTRUSION_ROLE_WORDS, isWiredHead, isWirelessRole, type IntrusionPoint } from "../systems/intrusion-points.ts";
 import { bubbleCableText, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 import { deviceTypical } from "../links/resolve.ts";
 import { leadPart } from "./bom.ts";
@@ -69,8 +69,10 @@ function zoneHeading(zones: readonly IntrusionPoint[]): string {
  * A fire alarm input module names the relays its first four points hold (I41, I42; KAL-612 fixes 155), so the installer
  * programs them: "Fire Alarm Input Module (Bosch B208): Alarm, Trouble, Waterflow, Supervisory on points 11 to 14".
  */
-function fireWords(p: IntrusionPoint, dsc: boolean): string {
+function fireWords(p: IntrusionPoint, dsc: boolean, napco = false): string {
   const first = p.firePoints ?? 0;
+  // NAPCO's F8ZCPIM plugs into the panel (I52; KAL-612 fixes 161).
+  if (napco) return `Fire Alarm Input Module (NAPCO GEMC-F8ZCPIM): Alarm, Trouble, Waterflow, Supervisory on zones ${first} to ${first + FIRE_INPUT_POINTS - 1}`;
   return `Fire Alarm Input Module (${dsc ? "DSC HSM2108" : "Bosch B208"}): Alarm, Trouble, Waterflow, Supervisory on ${dsc ? "zones" : "points"} ${first} to ${first + FIRE_INPUT_POINTS - 1}`;
 }
 
@@ -78,9 +80,10 @@ export function intrusionScheduleDevices(host: SetScheduleHost): Device[] {
   return intrusionPoints(host).map((p) => p.device);
 }
 
-function landsOn(p: IntrusionPoint, dsc = false): string {
-  // A DSC HS2128 reaches the network only through the communicator the owner picks.
-  if (p.role === "bp") return dsc ? "Communicator" : "Network (WAN)";
+function landsOn(p: IntrusionPoint, dsc = false, napco = false): string {
+  // A DSC HS2128 reaches the network only through the communicator the owner picks; a NAPCO GEMC through its network
+  // module, with its own dialer on the phone line as the backup path.
+  if (p.role === "bp") return dsc ? "Communicator" : napco ? "Network (WAN) and Phone Line" : "Network (WAN)";
   // A panic button on a Verkada AX11 input (Type I14).
   if (p.role === "pb" && p.board === "AX11") return "AX11 input";
   if (p.role === "wh") return "Network";
@@ -110,11 +113,11 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
       // The part, never the Device's own words: a panic button typed "Panic button under the front desk" printed that
       // where every other row names its part (blind test set 8 job 03 bug 4). The words stay on the Device.
       // A sensor kept on the new panel says so, so the installer tests and rewires it instead of hanging a new one.
-      `${p.firePoints ? fireWords(p, dscOf(p)) : p.role === "be" && isPopexModule(p.device) ? POPEX_WORDS : familyOf(p) ? partWords(host, p, (familyOf(p) === "bosch" ? BOSCH_ROLE_WORDS[p.role] : DSC_ROLE_WORDS[p.role]) || INTRUSION_ROLE_WORDS[p.role]) : INTRUSION_ROLE_WORDS[p.role]}${keptParts(p.device).has("device") ? ", existing, kept" : ""}${hasWireGuardField(p.device) ? ", with wire guard" : ""}`,
+      `${p.firePoints ? fireWords(p, dscOf(p), familyOf(p) === "napco") : p.role === "be" && isPopexModule(p.device) ? POPEX_WORDS : familyOf(p) ? partWords(host, p, (familyOf(p) === "bosch" ? BOSCH_ROLE_WORDS[p.role] : familyOf(p) === "napco" ? NAPCO_ROLE_WORDS[p.role] : DSC_ROLE_WORDS[p.role]) || INTRUSION_ROLE_WORDS[p.role]) : INTRUSION_ROLE_WORDS[p.role]}${keptParts(p.device).has("device") ? ", existing, kept" : ""}${hasWireGuardField(p.device) ? ", with wire guard" : ""}`,
       locationOf(p.device, host),
       deviceField(p.device, "alarmArea"),
       deviceField(p.device, "alarmDelay"),
-      landsOn(p, dscOf(p)),
+      landsOn(p, dscOf(p), familyOf(p) === "napco"),
       bubbleCableText(host, p.device),
       typicalText(host, p.device),
       sheetOf(p.device),
@@ -138,6 +141,7 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
     const mine = points.filter((p) => p.role === "bp" && (!split || p.panel === panel));
     const modules = points.some((p) => p.role === "om" && (!split || p.panel === panel));
     if (mine.length > 0 && mine.every((p) => familyOf(p) === "bosch")) return "SDI2 and Output Blocks (Expanders, Keypads and Sirens)";
+    if (mine.length > 0 && mine.every((p) => familyOf(p) === "napco")) return "Burg Bus Blocks (Expanders, Keypads and Fire Alarm Input)";
     return mine.length > 0 && mine.every(dscOf) ? `Corbus and Bell Blocks (Expanders, ${modules ? "Output Modules, " : ""}Keypads and Sirens)` : "RS-485 Blocks (Expanders, Keypads and Siren Strobes)";
   };
   const groups = [

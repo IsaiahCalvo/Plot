@@ -7,6 +7,7 @@ import { deviceHome, type HomeHost } from "../closet-homes.ts";
 import { HSM2204_AUX_MA, HSM2204_OUTPUT_MA, HSM2204_OUTPUTS } from "../typical-gen/presets/dsc-alarm-parts.ts";
 import { BOSCH_EXPANDERS, BOSCH_PANEL_POINTS } from "../typical-gen/presets/bosch-alarm-parts.ts";
 import { floorLabel } from "../floor-label.ts";
+import { NAPCO_EXPANDERS, NAPCO_PANEL_ZONES, NAPCO_SLC_MODULES, NAPCO_SLC_POINTS } from "../typical-gen/presets/napco-alarm-parts.ts";
 
 /**
  * What each Device is in a Verkada wired intrusion alarm (Davion, 2026-11-02),
@@ -33,7 +34,11 @@ export const ZONE_ROLES: ReadonlySet<IntrusionRole> = new Set(["ms", "dpc", "pb"
 /** Library codes whose role wins over the Block's tag prefix: a glass break on an MS Block is still a glass break. */
 // A fire alarm input module (I41 Bosch B208, I42 DSC HSM2108; KAL-612 fixes 155) is a module on the bus, its points held by
 // the fire alarm panel's relays.
-const OWN_ROLE: Readonly<Record<string, IntrusionRole>> = { I34: "gb", I35: "gb", I36: "mp", I37: "mp", I38: "sp", I39: "ks", I40: "ks", I41: "be", I42: "be" };
+// NAPCO's points (I46 to I51, KAL-612 fixes 161) each ride a single-point module on the BSLC loop; I52 is its fire alarm input.
+const OWN_ROLE: Readonly<Record<string, IntrusionRole>> = {
+  I34: "gb", I35: "gb", I36: "mp", I37: "mp", I38: "sp", I39: "ks", I40: "ks", I41: "be", I42: "be",
+  I46: "ms", I47: "dpc", I48: "gb", I49: "mp", I50: "pb", I51: "ks", I52: "be",
+};
 
 const BY_PREFIX: Readonly<Record<string, IntrusionRole>> = { BP: "bp", BE: "be", KP: "kp", MS: "ms", SS: "ss", DPC: "dpc", WH: "wh", DB: "db", WDS: "wds", GB: "gb", MP: "mp", KS: "ks", SP: "sp" };
 // A wired panic button (I10 LENS LD2 on a Verkada zone, I14 on a Verkada AX11 input, I32 on a DSC zone, I31 on a Bosch
@@ -42,6 +47,7 @@ const BY_CODE: Readonly<Record<string, IntrusionRole>> = {
   I1: "bp", I2: "be", I3: "kp", I4: "ms", I5: "ss", I6: "dpc", I7: "wh", I8: "db", I10: "pb", I11: "wds", I12: "bp", I13: "kp", I14: "pb", I15: "wms",
   I18: "bp", I19: "be", I20: "kp", I21: "ms", I22: "ss", I23: "dpc", I24: "om", I32: "pb", I33: "dpc",
   I26: "bp", I27: "be", I28: "kp", I29: "ms", I30: "dpc", I31: "pb",
+  I43: "bp", I44: "be", I45: "kp",
   ...OWN_ROLE,
 };
 
@@ -78,8 +84,30 @@ export function isBoschAlarm(host: Pick<SystemHost, "stencil" | "typicals">, dev
   return BOSCH_CODES.has(typicalLibraryCode(host, device)) || BOSCH_WORDS.test(deviceField(device, "model")) || typicalSays(host, device, BOSCH_WORDS);
 }
 
-/** The wired panel line a head, board or point is on: DSC or Bosch, whose boards Plot adds as zones fill; else null. */
-export function isWiredHead(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): "dsc" | "bosch" | null {
+/**
+ * NAPCO Gemini C-Series (Types I43 to I52, KAL-612 fixes 161; docs/reference/products/napco-intrusion.md): a GEMC panel's
+ * points ride single-point modules on its BSLC loops (126 a GEMC-BSLC, two a panel, 255 zones in all), its keypads and
+ * GEMC-EZM8 expanders (31) its burg bus. Blind test set 10 jobs 03 and 04, set 9 job 03.
+ */
+const NAPCO_CODES = new Set(["I43", "I44", "I45", "I46", "I47", "I48", "I49", "I50", "I51", "I52"]);
+/** The NAPCO points that carry their own single-point module (GEMC-BSLC-1PT) on the BSLC loop. */
+const NAPCO_SLC_CODES = new Set(["I46", "I47", "I48", "I49", "I50", "I51"]);
+const NAPCO_WORDS = /\bGEMC-|\bNAPCO\b|\bGemini\b/i;
+
+/** A NAPCO alarm Device: a Type I43 to I52, or a Model or Typical part naming a NAPCO Gemini panel or module. */
+export function isNapcoAlarm(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
+  return NAPCO_CODES.has(typicalLibraryCode(host, device)) || NAPCO_WORDS.test(deviceField(device, "model")) || typicalSays(host, device, NAPCO_WORDS);
+}
+
+/** A NAPCO point on its own single-point module (I46 to I51): it takes a zone on the panel's BSLC loop, not a board's. */
+function isNapcoSlcPoint(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
+  return NAPCO_SLC_CODES.has(typicalLibraryCode(host, device)) || typicalSays(host, device, /\bGEMC-BSLC-1PT\b/i);
+}
+
+/** The wired panel line a head, board or point is on: DSC, Bosch or NAPCO, whose boards Plot adds as zones fill; else null. */
+export function isWiredHead(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): "dsc" | "bosch" | "napco" | null {
+  // NAPCO first: its motion and glass break are Bosch's parts, but only its own panel and modules match these words.
+  if (isNapcoAlarm(host, device)) return "napco";
   // Bosch first: a DSC job's motion is Bosch's ISC-PDL1-W18G, but only Bosch's own panel and modules match these words.
   if (isBoschAlarm(host, device)) return "bosch";
   return isDscAlarm(host, device) ? "dsc" : null;
@@ -94,7 +122,7 @@ function boschExpanders(host: Pick<SystemHost, "stencil" | "typicals">, device: 
 
 /** A DSC alarm Device: a Type I18 to I23, or a Model or Typical part naming DSC's panel line. */
 export function isDscAlarm(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
-  if (BOSCH_CODES.has(typicalLibraryCode(host, device))) return false;
+  if (BOSCH_CODES.has(typicalLibraryCode(host, device)) || NAPCO_CODES.has(typicalLibraryCode(host, device))) return false;
   return DSC_CODES.has(typicalLibraryCode(host, device)) || DSC_WORDS.test(deviceField(device, "model")) || typicalSays(host, device, DSC_WORDS);
 }
 
@@ -116,7 +144,8 @@ export const FIRE_INPUT_POINTS = 4;
 export function isFireInputModule(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
   if (typicalOfDevice(host, device)?.kind !== "alarm") return false;
   const code = typicalLibraryCode(host, device);
-  return code === "I41" || code === "I42";
+  // I52: NAPCO's F8ZCPIM plugs into the panel itself (blind test set 10 job 04, E401 note 1).
+  return code === "I41" || code === "I42" || code === "I52";
 }
 
 /** The role a library alarm Typical gives its Device, by its library code (I36: a monitor point). */
@@ -125,9 +154,9 @@ export function libraryAlarmRole(code: string): IntrusionRole | undefined {
 }
 
 /** The panel line a library alarm Typical belongs to, by its code: Bosch (I26 to I31, I34...), DSC (I18 to I24...), else null. */
-export function libraryAlarmFamily(code: string): "bosch" | "dsc" | null {
+export function libraryAlarmFamily(code: string): "bosch" | "dsc" | "napco" | null {
   const key = code.trim().toUpperCase();
-  return BOSCH_CODES.has(key) ? "bosch" : DSC_CODES.has(key) ? "dsc" : null;
+  return BOSCH_CODES.has(key) ? "bosch" : DSC_CODES.has(key) ? "dsc" : NAPCO_CODES.has(key) ? "napco" : null;
 }
 
 export const INTRUSION_ROLE_WORDS: Readonly<Record<IntrusionRole, string>> = {
@@ -150,6 +179,13 @@ export const BOSCH_ROLE_WORDS: Readonly<Partial<Record<IntrusionRole, string>>> 
   bp: "Control Panel (Bosch B9512G)", be: "Octo-Input Module (Bosch B208)", kp: "Keypad (Bosch B942)", ms: "Motion Sensor",
   ss: "Siren", dpc: "Door Contact (GRI 4460A)", pb: "Wired Panic Button",
   gb: "Glass Break Detector", mp: "Monitor Point (Fire Alarm or Building Alarm)", ks: "Arming Key Switch", sp: "Single-Point Module (Bosch D9127U)",
+};
+
+/** The same roles in NAPCO's words (Types I43 to I52). */
+export const NAPCO_ROLE_WORDS: Readonly<Partial<Record<IntrusionRole, string>>> = {
+  bp: "Control Panel (NAPCO GEMC-BURG256KT)", be: "Zone Expander (NAPCO GEMC-EZM8)", kp: "Keypad (NAPCO GEMC-BK1)", ms: "Motion Sensor",
+  ss: "Siren", dpc: "Door Contact (GRI 4460A)", pb: "Wired Panic Button",
+  gb: "Glass Break Detector", mp: "Monitor Point (Fire Alarm or Building Alarm)", ks: "Arming Key Switch",
 };
 
 /** Battery devices that pair with a VLink hub over the air: no cable, no zone. */
@@ -176,6 +212,8 @@ export function isBp42(host: Pick<SystemHost, "stencil" | "typicals">, device: D
 
 /** Zones on a wired panel's own board: a BP42 10, a BP52 32, a DSC HS2128 8. */
 export function panelZones(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): number {
+  // A NAPCO GEMC board has no burglary zones of its own: they come on its BSLC loops, keypads and EZM8s.
+  if (isNapcoAlarm(host, device)) return 0;
   if (isBoschAlarm(host, device)) return BOSCH_PANEL_POINTS;
   if (isDscAlarm(host, device)) return DSC_PANEL_ZONES;
   return isBp42(host, device) ? BP42_ZONES : ZONES_ON.bp;
@@ -275,8 +313,8 @@ export type AddedExpander = {
   readonly panel: string;
   /** The closet it hangs in (closet-homes.ts id): the one its first zone's cable runs to, else the panel's; null with no closet. */
   readonly closet: string | null;
-  readonly family: "dsc" | "bosch";
-  /** The bus it rides back to the panel: "Corbus" or "SDI2". */
+  readonly family: "dsc" | "bosch" | "napco";
+  /** The bus it rides back to the panel: "Corbus", "SDI2" or NAPCO's "Burg bus". */
   readonly bus: string;
   /** A Bosch B299 POPEX module for single-point modules (POPITs), not a B208. */
   readonly popex?: true;
@@ -297,13 +335,14 @@ export type PopexModule = {
 
 export type IntrusionPlan = { readonly points: IntrusionPoint[]; readonly added: readonly AddedExpander[]; readonly popexes?: readonly PopexModule[] };
 
-const BUS: Readonly<Record<"dsc" | "bosch", string>> = { dsc: "Corbus", bosch: "SDI2" };
+type WiredFamily = "dsc" | "bosch" | "napco";
+const BUS: Readonly<Record<WiredFamily, string>> = { dsc: "Corbus", bosch: "SDI2", napco: "Burg bus" };
 /** The part an added expander is: its Model, and the library Typical a job copy of it carries. */
-const ADDED_MODEL: Readonly<Record<"dsc" | "bosch", { model: string; lib: string }>> = { dsc: { model: "DSC HSM2108", lib: "lib-alarm-i19" }, bosch: { model: "Bosch B208", lib: "lib-alarm-i27" } };
+const ADDED_MODEL: Readonly<Record<WiredFamily, { model: string; lib: string }>> = { dsc: { model: "DSC HSM2108", lib: "lib-alarm-i19" }, bosch: { model: "Bosch B208", lib: "lib-alarm-i27" }, napco: { model: "NAPCO GEMC-EZM8", lib: "lib-alarm-i44" } };
 
 /** Expanders a DSC or Bosch panel takes. */
-function expanderLimit(host: Pick<SystemHost, "stencil" | "typicals">, head: Device, family: "dsc" | "bosch"): number {
-  return family === "dsc" ? DSC_EXPANDERS_PER_PANEL : boschExpanders(host, head);
+function expanderLimit(host: Pick<SystemHost, "stencil" | "typicals">, head: Device, family: WiredFamily): number {
+  return family === "dsc" ? DSC_EXPANDERS_PER_PANEL : family === "napco" ? NAPCO_EXPANDERS : boschExpanders(host, head);
 }
 
 /** The first zone number of a panel's nth expander (0-based): DSC numbers on from the panel's own 8; Bosch by address. */
@@ -364,8 +403,17 @@ export function intrusionPlan(host: Pick<SystemHost, "stencil" | "typicals" | "d
   };
   const counts = new Map<string, number>();
   const boardPanelOnly = new Map<string, string>();
+  // NAPCO's fire alarm input (I52) plugs into its panel: no burg bus address. Its four zones are numbered with the
+  // BSLC points, below.
+  const napcoFire: { device: Device; panel: string; at: number }[] = [];
   for (const device of expanders) {
     const panel = expanderPanel.get(device.id) ?? "";
+    const fireHead = byName.get(panel);
+    if (fireHead && isNapcoAlarm(host, fireHead) && isFireInputModule(host, device)) {
+      napcoFire.push({ device, panel, at: out.length });
+      out.push({ device, role: "be", zone: 0, board: panel, input: "F8ZCPIM", auto: !typedBoard(device, panels), panel, from: { device: fireHead, terminal: "F8ZCPIM", panel: true } });
+      continue;
+    }
     const n = counts.get(panel) ?? 0;
     counts.set(panel, n + 1);
     const head = byName.get(panel);
@@ -426,7 +474,7 @@ export function intrusionPlan(host: Pick<SystemHost, "stencil" | "typicals" | "d
   const closetNameOf = (device: Device): string => ("sections" in host ? deviceHome(host as HomeHost, device)?.closet.name ?? "" : "");
   const closetFloorOf = (device: Device): number | null => ("sections" in host ? deviceHome(host as HomeHost, device)?.closet.buildingFloor ?? null : null);
   const taken = new Set(host.devices.map((d) => d.name.toUpperCase()));
-  const pickFamily = (board: Board): "dsc" | "bosch" | null => { const head = byName.get(board.panel); return head ? isWiredHead(host, head) : null; };
+  const pickFamily = (board: Board): WiredFamily | null => { const head = byName.get(board.panel); return head ? isWiredHead(host, head) : null; };
   // A DSC or Bosch panel with no free zone left for a point gets one more expander, in the point's closet.
   const addExpander = (device: Device, panel: string, home: string | null): Board | undefined => {
     const head = byName.get(panel);
@@ -457,6 +505,7 @@ export function intrusionPlan(host: Pick<SystemHost, "stencil" | "typicals" | "d
     return board;
   };
   const busTurn = new Map<string, number>();
+  const slcPoints = new Map<string, Device[]>();
   const popits = new Map<string, Device[]>();
   // VLink hubs a wireless sensor pairs with: a WH52, a BP32 panel, a BK22 on PoE (BP32 and BK22 datasheets: 160 sensors each).
   const hubs = all
@@ -505,6 +554,17 @@ export function intrusionPlan(host: Pick<SystemHost, "stencil" | "typicals" | "d
     if (role === "ss" && dscHead && isBoschAlarm(host, dscHead)) {
       // Bosch: a siren on the panel's Output A, 1 A at 12 VDC (B9512G quick installation guide step 6).
       out.push({ device, role, zone: 0, board: panel, input: "Output A", auto: !typedBoard(device, panels), panel, from: { device: dscHead, terminal: "OUTPUT A", panel: true } });
+      continue;
+    }
+    if (role === "ss" && dscHead && isNapcoAlarm(host, dscHead)) {
+      // NAPCO: a GEMC panel has no burglary bell output of its own; a siren switches on a GEMC-RM3008 relay (NAPCO tech
+      // note 850: arming and other outputs need a relay module).
+      out.push({ device, role, zone: 0, board: panel, input: "RM3008 relay", auto: !typedBoard(device, panels), panel, from: null });
+      continue;
+    }
+    if (ZONE_ROLES.has(role) && dscHead && isNapcoAlarm(host, dscHead) && isNapcoSlcPoint(host, device)) {
+      // A NAPCO point on its own single-point module rides the panel's BSLC loop, numbered below once every EZM8 is known.
+      slcPoints.set(panel, [...(slcPoints.get(panel) ?? []), device]);
       continue;
     }
     if (role === "kp" && dscHead && isWiredHead(host, dscHead)) {
@@ -577,6 +637,34 @@ export function intrusionPlan(host: Pick<SystemHost, "stencil" | "typicals" | "d
     // Bosch prints a point's number on the board ("1" to "8"); DSC "Z1" to "Z8".
     const input = pickFamily(pick) === "bosch" ? `P${pick.used}` : `Z${pick.used}`;
     out.push({ device, role, zone: pick.first + pick.used - 1, board: pick.device.name, input, auto: !typed, panel: pick.panel, from: { device: pick.device, terminal: input, panel: pick.role === "bp" } });
+  }
+  // NAPCO BSLC points: each takes the next zone number its panel's EZM8s do not hold, on loop 1 for the first 126 and
+  // loop 2 (a second GEMC-BSLC) after that, 255 zones in all (GEMC-BSLC WI1648; GEMC-255 data sheet WI1886).
+  const napcoPanels = new Set([...slcPoints.keys(), ...napcoFire.map((one) => one.panel)]);
+  for (const panel of napcoPanels) {
+    const head = byName.get(panel)!;
+    const held = new Set<number>();
+    for (const b of boards) if (b.panel === panel && b.role === "be") for (let k = 0; k < ZONES_ON.be; k += 1) held.add(b.first + k);
+    let next = 1;
+    const take = (): number | null => {
+      while (held.has(next)) next += 1;
+      if (next > NAPCO_PANEL_ZONES) return null;
+      held.add(next);
+      return next;
+    };
+    for (const fire of napcoFire.filter((one) => one.panel === panel)) {
+      const first = take();
+      for (let k = 1; k < 4; k += 1) take();
+      if (first !== null) out[fire.at] = { ...out[fire.at]!, firePoints: first };
+    }
+    (slcPoints.get(panel) ?? []).forEach((device, i) => {
+      const zone = i < NAPCO_SLC_POINTS * NAPCO_SLC_MODULES ? take() : null;
+      if (zone === null) {
+        out.push({ device, role: intrusionRole(host, device)!, zone: 0, board: "", input: "", auto: true, panel, from: null });
+        return;
+      }
+      out.push({ device, role: intrusionRole(host, device)!, zone, board: head.name, input: `BSLC ${i < NAPCO_SLC_POINTS ? 1 : 2}`, auto: !typedBoard(device, panels), panel, from: { device: head, terminal: "BSLC", panel: true } });
+    });
   }
   for (const [panel, list] of popits) {
     const head = byName.get(panel)!;
@@ -739,7 +827,7 @@ export function alarmChecks(host: Pick<SystemHost, "stencil" | "typicals" | "dev
   }
   const lost = points.filter((p) => ZONE_ROLES.has(p.role) && !p.board);
   const dscJob = points.some((p) => p.role === "bp" && isDscAlarm(host, p.device));
-  const boschJob = points.some((p) => p.role === "bp" && isBoschAlarm(host, p.device));
+  const boschJob = points.some((p) => p.role === "bp" && (isBoschAlarm(host, p.device) || isNapcoAlarm(host, p.device)));
   // A B299's POPIT data loops all together stay within the B299 guide's length for their wire size (3.4: 1,800 ft of
   // 22 AWG). Plot splits a closet's loops over more B299s; past six B299s a panel has none left, so say so (blind test set
   // 9 job 03: 27 loops, 4,610 ft, on one B299, and job check said nothing).
