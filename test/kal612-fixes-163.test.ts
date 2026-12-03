@@ -116,3 +116,18 @@ describe("job operators (item 1)", () => {
     expect((await run("typical", "show", "OP", "D6")).parts[0]).toBe("1. Automatic Door Operator (by others)");
   }, 240_000);
 });
+
+describe("--leaves 2 on a single-door Typical (item 2, job 02 gap 3)", () => {
+  it("buys a contact on each leaf and says so; on a Typical with no contact it says Plot can't", async () => {
+    await run("job", "new", "LV", "--name", "LV");
+    const added = await run("device", "add", "LV", "--block", "CR", "--sheet", "B01", "--at", "3,3", "--typical", "A59", "--leaves", "2");
+    expect(added.leaves).toEqual([expect.stringMatching(/^CR-1-01 is a pair of doors on A59.*door contact for each leaf, and one lock and power transfer/)]);
+    const bom = await cells("LV", "bom");
+    expect(bom.find((row) => row["Part Number"] === "4460A")?.Qty).toBe("2");
+    expect(bom.find((row) => row["Part Number"] === "EPT-10")?.Qty).toBe("1");
+    const none = await run("device", "add", "LV", "--block", "CR", "--sheet", "B01", "--at", "5,3", "--typical", "D6", "--leaves", "2");
+    expect(none.leaves).toEqual([expect.stringMatching(/^Plot can't make CR-1-02 a pair on D6/)]);
+    const set = await run("device", "set", "LV", "CR-1-01", "--leaves", "2");
+    expect(set.leaves).toHaveLength(1);
+  }, 240_000);
+});
