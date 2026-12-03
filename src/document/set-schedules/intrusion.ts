@@ -77,6 +77,16 @@ function popitWords(host: SetScheduleHost, p: IntrusionPoint, words: string): st
 }
 
 /**
+ * A door contact on a pair of doors says it is two contacts on one zone, one on each leaf, in series (KAL-612 fixes 167
+ * item 5): the row read like one contact (blind test set 10 job 04 round 2 gap 6). Ptarmigan E201 and E202 note 1:
+ * "double door contacts shall be daisy chained together and connected to (1) single point zone module"; E401 note 9.
+ */
+function pairWords(host: SetScheduleHost, p: IntrusionPoint): string {
+  if (p.role !== "dpc") return "";
+  return deviceLeaves(p.device, deviceTypical(host as never, p.device) ?? undefined) === 2 ? ", 2 in series, one on each leaf" : "";
+}
+
+/**
  * What the zones group holds, in the heading. A job with only contacts and motions keeps "Door Contacts and Motion
  * Sensors", with panic buttons "Door Contacts, Motion Sensors and Panic Buttons", as before; glass breaks, monitor points,
  * key switches and single-point modules join only when the job has them (KAL-612 fixes 141).
@@ -149,7 +159,7 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
       // The part, never the Device's own words: a panic button typed "Panic button under the front desk" printed that
       // where every other row names its part (blind test set 8 job 03 bug 4). The words stay on the Device.
       // A sensor kept on the new panel says so, so the installer tests and rewires it instead of hanging a new one.
-      `${p.firePoints ? fireWords(p, dscOf(p), familyOf(p) === "napco") : p.role === "be" && isPopexModule(p.device) ? POPEX_WORDS : p.role === "sp" ? popitWords(host, p, partWords(host, p, BOSCH_ROLE_WORDS.sp!)) : familyOf(p) ? partWords(host, p, (familyOf(p) === "bosch" ? BOSCH_ROLE_WORDS[p.role] : familyOf(p) === "napco" ? NAPCO_ROLE_WORDS[p.role] : DSC_ROLE_WORDS[p.role]) || INTRUSION_ROLE_WORDS[p.role]) : INTRUSION_ROLE_WORDS[p.role]}${keptParts(p.device).has("device") && p.role !== "sp" ? ", existing, kept" : ""}${hasWireGuardField(p.device) ? ", with wire guard" : ""}`,
+      `${p.firePoints ? fireWords(p, dscOf(p), familyOf(p) === "napco") : p.role === "be" && isPopexModule(p.device) ? POPEX_WORDS : p.role === "sp" ? popitWords(host, p, partWords(host, p, BOSCH_ROLE_WORDS.sp!)) : familyOf(p) ? partWords(host, p, (familyOf(p) === "bosch" ? BOSCH_ROLE_WORDS[p.role] : familyOf(p) === "napco" ? NAPCO_ROLE_WORDS[p.role] : DSC_ROLE_WORDS[p.role]) || INTRUSION_ROLE_WORDS[p.role]) : INTRUSION_ROLE_WORDS[p.role]}${pairWords(host, p)}${keptParts(p.device).has("device") && p.role !== "sp" ? ", existing, kept" : ""}${hasWireGuardField(p.device) ? ", with wire guard" : ""}`,
       locationOf(p.device, host),
       deviceField(p.device, "alarmArea"),
       deviceField(p.device, "alarmDelay"),

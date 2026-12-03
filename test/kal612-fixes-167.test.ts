@@ -190,3 +190,24 @@ describe("item 4: a NAPCO panel with a cellular communicator", { timeout: 300_00
     expect(await bomOf("S", "B9512G")).toMatchObject({ Qty: "1" });
   });
 });
+
+describe("item 5: a pair says two contacts, and a BSLC plan's note runs the loop", { timeout: 300_000 }, () => {
+  it("says a pair is 2 contacts in series on one zone, and prints the loop note on the plan", async () => {
+    await napcoJob("P");
+    await many("P", "DPC", ["3,7", "3.4,7"]);
+    await ok("device", "set", "P", "DPC-1-01", "--leaves", "2");
+    expect((await zoneOf("P", "DPC-1-01"))["Block Type"]).toBe("Door Contact (GRI 4460A), 2 in series, one on each leaf");
+    expect((await zoneOf("P", "DPC-1-02"))["Block Type"]).toBe("Door Contact (GRI 4460A)");
+    const notes = (await ok("sheet", "notes", "P", "B01", "--list")) as { notes: { text: string; prints?: string }[] };
+    const first = notes.notes.find((note) => /^Home run each cable/.test(note.text))!;
+    expect(first.prints).toMatch(/^Run each single-point module's cable from the one before it on the BSLC loop/);
+  });
+
+  it("keeps the home run note on a plan with no BSLC loop", async () => {
+    await napcoJob("H");
+    await many("H", "KP", ["3,7"]);
+    const notes = (await ok("sheet", "notes", "H", "B01", "--list")) as { notes: { text: string; prints?: string }[] };
+    const first = notes.notes.find((note) => /^Home run each cable/.test(note.text))!;
+    expect(first.prints ?? first.text).toMatch(/^Home run each cable/);
+  });
+});
