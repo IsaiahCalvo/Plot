@@ -17,8 +17,10 @@
  * and their power, and the Bill of Materials, which lists it apart under
  * "Future (Phase 2)" (Somerset rebuild, gap 7-4).
  *
- * Owner furnished, EDC installs (OFCI): the owner has the unit on hand and EDC
- * mounts, cables and programs it. It is EDC's work like New (cable, the riser,
+ * Owner furnished, contractor installs (OFCI): the owner has the unit on hand and
+ * the contractor mounts, cables and programs it. The words name no company: Plot is sold to any contractor, and an
+ * engineer's set says it the same way (blind test set 7 jobs 03 and 04, SJPS bid set: "procured by owner ... require
+ * labor of install and configuration only"; KAL-612 fixes 162 item 5). It is EDC's work like New (cable, the riser,
  * patching, power, its Typical's mounts and parts), prints solid with "OF",
  * and the Bill of Materials lists it without buying the unit (Paramus gap 4).
  *
@@ -130,6 +132,6 @@ export function statusFromWords(text: string): DeviceStatus | null {
   if (/^(remove|removed|demo|demolish|demolition|x|existing to remove)$/.test(t)) return "remove";
   if (/^(future|fut|f|later|phase ?[2-9]|p[2-9]|future \(phase ?[2-9]\))$/.test(t)) return "future";
   if (/^(replace|replaced|replacement|rp|swap|replace existing)$/.test(t)) return "replace";
-  if (/^(owner|of|ofci|by owner|owner furnished|owner furnished,? edc installs|owner-furnished)$/.test(t)) return "owner";
+  if (/^(owner|of|ofci|by owner|owner furnished|owner furnished,? (?:edc|contractor) installs|owner-furnished)$/.test(t)) return "owner";
   return null;
 }

@@ -2802,3 +2802,28 @@ test/typical-gen-av.test.ts gained rows for V37 and V38 in its box-label table; 
 | Zone order on the BSLC | The designs number zones on the schedule, not by rule; NAPCO programs each module's factory ID to any zone | Fire input first, then points in floor and tag order |
 | BSLC as a chained loop | Ptarmigan and Ravenwood call it "multi-drop"; Plot measures alarm points as home runs (the loop chaining work is fixes 162's, for the Bosch POPIT bus) | Each BSLC point is its own run to the panel; the 750 ft loop limit is not checked yet |
 | Relay output cable | Ptarmigan names cable 4 "interconnect cable" with no conductor count; three outputs at C and N.O. take six conductors | 18/6 (C1), the catalog's 6-conductor cable |
+
+## KAL-612 fixes 162 (blind test set 10 round 1, item 162: intrusion points and bus)
+
+| Rule | Evidence | Plot's rule |
+| --- | --- | --- |
+| A by-others relay is by others | Ptarmigan ES (set 10 job 04) E401 A1: the boiler, generator, fuel oil, phase loss and freeze relays are existing, reconnected through single point modules. Round 1 printed them "owner furnished, EDC installs" | A Typical whose key row is by others (I36, I37) prints "(by others)" on the Bill of Materials; an owner-furnished Device prints "(owner furnished, contractor installs)" |
+| App words name no contractor | Plot is sold to any contractor (owner's rule). SJPS bid set (set 7 jobs 03 and 04): "procured by owner ... require labor of install and configuration only", no company named | The owner status reads "Owner furnished, contractor installs" on the desk, the Legend, the CLI and the BOM |
+| POPITs ride one data loop | Ptarmigan E401 A1: five "1PT" modules on one line "TO ADDITIONAL DEVICES"; cable 1 "multi-drop RS-485 communications cable"; E202 note 9 "connect single point zone module to the BSLC bus". Begich (set 9 job 03) E401 p12 the same. B299 guide 3.4 counts "all data expansion loops combined" (1,800 ft at 22 AWG) and 2.1 gives each B299 its points (address 0: 9 to 99) | Each closet's POPITs chain nearest first from the B299; one nearer the closet than the chain's end starts its own loop. B299s are counted by the loops' combined length and free point numbers; points number in tag order. The Cable Schedule runs each POPIT's leg from the one before ("Estimate: POPIT data loop from DPC-1-02") |
+| The riser draws the alarm modules | Ptarmigan E401 (a NAPCO design) draws the relay output module (RM3008, note 6) beside the panel with its line to the DDC panel, and the single point modules on the panel's bus. Round 1 C01 (Bosch) left out the B299s, the B520 and the B308 the BOM bought (gap 9) | A panel's B299s in its own closet and the B520s the power check buys show in that closet on the riser and its wall; an output or relay module added as gear shows on the riser, off the network |
+| A new powered detector gets its own POPIT | Ptarmigan E201 note 6: "all new non-addressable security devices shall each be connected to an addressable single point zone module ... located as close as possible to the device"; E401 A1 draws "1PT" at the glass break and the motion. D9127 data sheet: the POPIT powers nothing; DS1101i 23 mA, ISC-PDL1-W18G 25 mA at 12 VDC | I55 (DS1101i) and I56 (ISC-PDL1-W18G) on a D9127U in a 4" box by the detector, one 22/4 (D4) for the data loop and the panel's +AUX POWER. Codes I43 to I54 are fix 161's |
+| A pair of doors' contacts share one point | Ptarmigan E201 general note 5: every device is its own point "with the exception of door contacts installed on double doors"; E201 and E202 plan notes: "double door contacts shall be daisy chained together and connected to (1) single point zone module"; E401 note 9 the same | A door contact set to 2 leaves buys a contact (4460A, BR13-HW) for each leaf on one point; an old pair on a POPIT takes one D9127U and its zone row says "double door contacts" |
+
+### Owner's calls (fixes 162)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Labor for a POPIT spliced onto the loop | EDC's access calculator prices a monitor-only point's new wiring at 2 h (DPI ONLY: NEW WIRING) and its distance at 0.5 to 2 h; it has no row for a module on a bus. Ptarmigan round 1 priced 42 POPITs as home runs (339.7 h); the scorer judged 180 to 220 h by sense | The first POPIT on each loop takes the 2 h new wiring row and its distance; each one spliced on takes only its leg's distance row. Its mount, reconnect and set-up rows stay. Ptarmigan comes to about 225 h |
+
+### Old tests updated with the owner's OK (2026-12-02)
+
+| Test | Old value | New value | Evidence |
+| --- | --- | --- | --- |
+| test/device-status.test.ts:123 | `(owner furnished, EDC installs)` | `(owner furnished, contractor installs)` | SJPS bid set (set 7 jobs 03-04) names no company for owner-procured gear; Plot is sold to any contractor |
+| test/kal612-fixes-117.test.ts:52 | `I4 ... (owner furnished, EDC installs)` | `I4 ... (owner furnished, contractor installs)` | Same |
+| test/kal612-fixes-117.test.ts:55 | `I1 ... (owner furnished, EDC installs)` | `I1 ... (owner furnished, contractor installs)` | Same |

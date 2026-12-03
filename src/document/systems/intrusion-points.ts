@@ -8,6 +8,7 @@ import { HSM2204_AUX_MA, HSM2204_OUTPUT_MA, HSM2204_OUTPUTS } from "../typical-g
 import { BOSCH_EXPANDERS, BOSCH_PANEL_POINTS } from "../typical-gen/presets/bosch-alarm-parts.ts";
 import { floorLabel } from "../floor-label.ts";
 import { NAPCO_EXPANDERS, NAPCO_PANEL_ZONES, NAPCO_SLC_MODULES, NAPCO_SLC_POINTS } from "../typical-gen/presets/napco-alarm-parts.ts";
+import { loopLegFeet } from "./paging-zones.ts";
 
 /**
  * What each Device is in a Verkada wired intrusion alarm (Davion, 2026-11-02),
@@ -38,6 +39,8 @@ export const ZONE_ROLES: ReadonlySet<IntrusionRole> = new Set(["ms", "dpc", "pb"
 const OWN_ROLE: Readonly<Record<string, IntrusionRole>> = {
   I34: "gb", I35: "gb", I36: "mp", I37: "mp", I38: "sp", I39: "ks", I40: "ks", I41: "be", I42: "be",
   I46: "ms", I47: "dpc", I48: "gb", I49: "mp", I50: "pb", I51: "ks", I52: "be",
+  // A new powered detector on its own single-point module (KAL-612 fixes 162).
+  I55: "sp", I56: "sp",
 };
 
 const BY_PREFIX: Readonly<Record<string, IntrusionRole>> = { BP: "bp", BE: "be", KP: "kp", MS: "ms", SS: "ss", DPC: "dpc", WH: "wh", DB: "db", WDS: "wds", GB: "gb", MP: "mp", KS: "ks", SP: "sp" };
@@ -94,7 +97,7 @@ export function isRelayOutputModule(host: Pick<SystemHost, "stencil" | "typicals
  * points on its board and takes up to 59 B208 modules (8 points each, address x 10 + 1 to 8) and 32 keypads on SDI2;
  * sirens ride its Output A (1 A at 12 VDC). No point is kept for a fire alarm tie-in.
  */
-const BOSCH_CODES = new Set(["I26", "I27", "I28", "I29", "I30", "I31", "I34", "I36", "I38", "I39", "I41", "I53"]);
+const BOSCH_CODES = new Set(["I26", "I27", "I28", "I29", "I30", "I31", "I34", "I36", "I38", "I39", "I41", "I53", "I55", "I56"]);
 const BOSCH_WORDS = /\bB(?:9512|8512|6512|5512|4512)G?(?:-E)?\b|\bB208\b|\bB942\b/i;
 
 /** A Bosch alarm Device: a Type I26 to I31, or a Model or Typical part naming a Bosch G or B Series panel or module. */
@@ -353,7 +356,19 @@ export type PopexModule = {
   readonly measured: boolean;
 };
 
-export type IntrusionPlan = { readonly points: IntrusionPoint[]; readonly added: readonly AddedExpander[]; readonly popexes?: readonly PopexModule[] };
+/**
+ * Where a single-point module's data loop runs from (KAL-612 fixes 162 item 1): the POPIT before it on its B299's loop,
+ * or null for the first on a loop, which runs back to the B299 in the closet. Its feet are that leg, or its home run.
+ */
+export type PopitLink = { readonly prev: Device | null; readonly feet: number | null; readonly board: string };
+
+export type IntrusionPlan = {
+  readonly points: IntrusionPoint[];
+  readonly added: readonly AddedExpander[];
+  readonly popexes?: readonly PopexModule[];
+  /** Each POPIT's place on its B299's data loop, by Device id. */
+  readonly popitLinks?: ReadonlyMap<string, PopitLink>;
+};
 
 type WiredFamily = "dsc" | "bosch" | "napco";
 const BUS: Readonly<Record<WiredFamily, string>> = { dsc: "Corbus", bosch: "SDI2", napco: "Burg bus" };
@@ -532,6 +547,7 @@ export function intrusionPlan(host: Pick<SystemHost, "stencil" | "typicals" | "d
   const busTurn = new Map<string, number>();
   const slcPoints = new Map<string, Device[]>();
   const popits = new Map<string, Device[]>();
+  const popitLinks = new Map<string, PopitLink>();
   // VLink hubs a wireless sensor pairs with: a WH52, a BP32 panel, a BK22 on PoE (BP32 and BK22 datasheets: 160 sensors each).
   const hubs = all
     .filter((x) => x.role === "wh" || (x.role === "bp" && (isWirelessPanel(host, x.device) || isBp42(host, x.device))) || (x.role === "kp" && isPoeKeypad(host, x.device)))
@@ -720,35 +736,72 @@ export function intrusionPlan(host: Pick<SystemHost, "stencil" | "typicals" | "d
     const limit = popitLoopLimitFt(host, list[0]!);
     const placed: Popex[] = [];
     let address = 0;
-    // A B299 hangs in the closet its POPITs' loops run to, as I38's operation says ("the B299 in the closet"), and takes
-    // POPITs while it has a free number and its loops stay inside the B299's length for all its loops combined (B299
-    // installation guide 3.4: 1,800 ft of 22 AWG). Past that a closet takes another B299, six on a B9512G (addresses 0
-    // to 5, B299 guide 2.1); with none left a POPIT takes any B299 with a number free.
+    // A B299 hangs in the closet its POPITs' loops run to, as I38's operation says ("the B299 in the closet"). Its POPITs
+    // ride its data loop one after the other, nearest first, as the engineer's riser draws the single point modules on one
+    // multi-drop bus "TO ADDITIONAL DEVICES" (blind test set 10 job 04, answer E401 A1; set 9 job 03, E401 p12), not a
+    // home run each: 42 POPITs ran 42 home runs and 10,190 ft, so Plot bought 6 B299s where one does (KAL-612 fixes 162
+    // item 1). A B299 takes POPITs while it has a free number and its loops stay inside the B299's length for all its
+    // loops combined (B299 installation guide 3.4: 1,800 ft of 22 AWG). Past that the loop starts again on another B299
+    // in the closet, six on a B9512G (addresses 0 to 5, B299 guide 2.1); with none left a POPIT takes any B299 with a
+    // number free.
+    // A loop keeps to one cable: a new powered detector's 22/4 (I55, I56) carries its power with the data, so a 22/2 loop
+    // to an old device's POPIT (I38) is not spliced onto it. Both still share the closet's B299s.
+    const homes = new Map<string, { home: string | null; members: Device[] }>();
     for (const device of list) {
       const home = closetOf(device) ?? closetOf(head);
-      const feet = feetOf(device) ?? 0;
-      let box = placed.find((b) => b.closet === home && b.free.length > 0 && b.feet + feet <= limit);
-      while (!box && address < popexLimit(host, head)) {
-        const next = placePopex(device, home, address);
-        address += 1;
-        if (next) placed.push((box = next));
-      }
-      box ??= placed.find((b) => b.closet === home && b.free.length > 0) ?? placed.find((b) => b.free.length > 0);
-      if (!box) {
-        out.push({ device, role: "sp", zone: 0, board: "", input: "", auto: true, panel, from: null });
-        continue;
-      }
-      box.feet += feet;
-      box.members.push(device);
-      const on = box.device ?? head;
-      out.push({ device, role: "sp", zone: box.free.shift()!, board: on.name, input: "POPIT bus", auto: !typedBoard(device, panels), panel, from: { device: on, terminal: "POPIT bus", panel: !box.device } });
+      const code = typicalOfDevice(host, device)?.wiring?.cables.find((cable) => cable.code)?.code ?? "";
+      const key = `${home ?? ""}|${code}`;
+      const group = homes.get(key) ?? { home, members: [] };
+      group.members.push(device);
+      homes.set(key, group);
     }
-    for (const b of placed) popexes.push({ panel, device: b.device, closet: b.closet, feet: b.feet, limitFt: limit, points: b.members, measured: b.members.every((d) => feetOf(d) !== null) });
+    // A B299 with a number left for one more POPIT.
+    const room = (b: Popex) => b.members.length < b.free.length;
+    const links = new Map<string, { prev: Device | null; feet: number | null }>();
+    for (const { home, members } of homes.values()) {
+      let box: Popex | undefined;
+      for (const step of popitChain(host, members, feetOf)) {
+        const device = step.device;
+        const own = feetOf(device);
+        let prev = step.prev;
+        let feet = step.feet;
+        if (!box || !prev || !room(box) || box.feet + (feet ?? 0) > limit) {
+          // The first POPIT on a loop: its data loop runs back to the B299 in the closet.
+          prev = null;
+          feet = own;
+          box = placed.find((b) => b.closet === home && room(b) && b.feet + (feet ?? 0) <= limit);
+          while (!box && address < popexLimit(host, head)) {
+            const next = placePopex(device, home, address);
+            address += 1;
+            if (next) placed.push((box = next));
+          }
+          box ??= placed.find((b) => b.closet === home && room(b)) ?? placed.find(room);
+        }
+        if (!box) {
+          out.push({ device, role: "sp", zone: 0, board: "", input: "", auto: true, panel, from: null });
+          popitLinks.set(device.id, { prev: null, feet: own, board: "" });
+          continue;
+        }
+        box.feet += feet ?? 0;
+        box.members.push(device);
+        if (feet === null) box.unmeasured = true;
+        links.set(device.id, { prev, feet });
+      }
+    }
+    // Each B299's points are numbered in tag order, whatever order its loop passes them in.
+    for (const box of placed) {
+      const on = box.device ?? head;
+      [...box.members].sort(byTag).forEach((device, i) => {
+        out.push({ device, role: "sp", zone: box.free[i]!, board: on.name, input: "POPIT bus", auto: !typedBoard(device, panels), panel, from: { device: on, terminal: "POPIT bus", panel: !box.device } });
+        popitLinks.set(device.id, { ...links.get(device.id)!, board: on.name });
+      });
+    }
+    for (const b of placed) popexes.push({ panel, device: b.device, closet: b.closet, feet: b.feet, limitFt: limit, points: b.members, measured: !b.unmeasured });
   }
-  return { points: out, added, popexes };
+  return { points: out, added, popexes, popitLinks };
 }
 
-type Popex = { device: Device | null; closet: string | null; free: number[]; feet: number; members: Device[] };
+type Popex = { device: Device | null; closet: string | null; free: number[]; feet: number; members: Device[]; unmeasured?: boolean };
 
 /** B299 POPEX modules a B9512G takes: addresses 0 to 5 (B299 installation guide 2.1). */
 export const POPEX_PER_PANEL = 6;
@@ -820,6 +873,43 @@ export function sirenOutputModule(host: Pick<SystemHost, "stencil" | "typicals" 
   }
   const point = hit.byId.get(device.id);
   return point?.role === "ss" && point.from && !point.from.panel && isDscOutputModule(host, point.from.device) ? point.from.device : null;
+}
+
+/**
+ * A closet's POPITs in the order their data loop passes them (KAL-612 fixes 162 item 1): the one nearest the closet
+ * first, then each time the nearest one left on the same plan, as paging chains its speakers. A POPIT nearer the closet
+ * than to the loop's last one starts a loop of its own from the B299 (the B299 guide counts "all data expansion loops
+ * combined", 3.4), as does one on another plan or with nothing to measure on. A typed length is that POPIT's leg.
+ */
+function popitChain(host: object, members: readonly Device[], feetOf: (device: Device) => number | null): { device: Device; prev: Device | null; feet: number | null }[] {
+  const left = [...members].sort(byTag);
+  const out: { device: Device; prev: Device | null; feet: number | null }[] = [];
+  const home = new Map(left.map((device) => [device.id, feetOf(device)] as const));
+  const typed = (device: Device) => typedCableFeet(deviceField(device, "cableLength"));
+  const leg = (from: Device, to: Device): number | null => ("sections" in host ? loopLegFeet(host as never, from, to) : null);
+  let at: Device | null = null;
+  while (left.length > 0) {
+    let pick = -1;
+    let best = Infinity;
+    if (at) {
+      for (let i = 0; i < left.length; i += 1) {
+        const feet = leg(at, left[i]!);
+        if (feet !== null && feet < best && feet <= (home.get(left[i]!.id) ?? Infinity)) [pick, best] = [i, feet];
+      }
+    }
+    if (pick >= 0) {
+      const device = left.splice(pick, 1)[0]!;
+      out.push({ device, prev: at, feet: typed(device) ?? best });
+      at = device;
+      continue;
+    }
+    let start = 0;
+    for (let i = 1; i < left.length; i += 1) if ((home.get(left[i]!.id) ?? Infinity) < (home.get(left[start]!.id) ?? Infinity)) start = i;
+    const device = left.splice(start, 1)[0]!;
+    out.push({ device, prev: null, feet: home.get(device.id) ?? null });
+    at = device;
+  }
+  return out;
 }
 
 /**

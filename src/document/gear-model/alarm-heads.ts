@@ -135,6 +135,28 @@ function auxSupplies(h: WallFieldHost): { panelId: string; equipment: Equipment;
   return alarmPower(h as never).flatMap((one) => Array.from({ length: one.supplies }, () => ({ panelId: one.panel.id, equipment: auxSupplyBox(one.family), tag: `APS-${(n += 1)}` })));
 }
 
+/**
+ * The boxes that hang beside each alarm panel in its closet with no Device of their own: the B299s its POPITs land on
+ * there (on its SDI2, B299 guide) and the supplies the power check buys. The wall layout and the riser both draw them:
+ * C01 left out the B299s and the B520 the BOM bought (blind test set 10 job 04 gap 9; KAL-612 fixes 162 item 7).
+ */
+export function panelSideBoxes(h: WallFieldHost): { panelId: string; equipment: Equipment; tag: string; key: string }[] {
+  if (!h.devices.some((d) => systemHead(host(h), d) === "bp")) return [];
+  const popexes = (intrusionPlan(h as never).popexes ?? []).filter((one) => !one.device);
+  const byPanel = new Map<string, number>();
+  for (const one of popexes) byPanel.set(one.panel, (byPanel.get(one.panel) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  const popex = popexes.flatMap((one) => {
+    const panel = h.devices.find((d) => d.name === one.panel);
+    if (!panel) return [];
+    const n = (seen.get(one.panel) ?? 0) + 1;
+    seen.set(one.panel, n);
+    const tag = byPanel.get(one.panel)! > 1 ? `B299-${n}` : "B299";
+    return [{ panelId: panel.id, equipment: BOSCH_POPEX, tag, key: `popex:${panel.id}:${n}` }];
+  });
+  return [...auxSupplies(h).map((one) => ({ ...one, key: `aps:${one.tag}` })), ...popex];
+}
+
 const host = (h: WallFieldHost) => h as unknown as HomeHost;
 
 /** The alarm panels, then the expanders, homed to this closet, in tag order. */
@@ -150,7 +172,8 @@ export function alarmHeads(h: WallFieldHost, closet: Closet): HeadEndBox[] {
     // as an expander out in the building is not. One whose Model names another panel is drawn as that model.
     ...panels.map((d) => ({ equipment: isNapcoAlarm(h, d) ? NAPCO_PANEL : isBoschAlarm(h, d) ? BOSCH_PANEL : isDscAlarm(h, d) ? DSC_PANEL : typedAlarmPanel(d), tag: d.name, deviceId: d.id, lands: [] })),
     // The supplies the power check buys hang beside their panel. The BOM buys them from the check, not from this box.
-    ...(panels.length ? auxSupplies(h).filter((one) => panelIds.has(one.panelId)).map((one) => ({ equipment: one.equipment, tag: one.tag, lands: [] })) : []),
+    // So do the B299s its POPITs land on in this closet.
+    ...(panels.length ? panelSideBoxes(h).filter((one) => panelIds.has(one.panelId)).map((one) => ({ equipment: one.equipment, tag: one.tag, lands: [] })) : []),
     // An expander out in the building (its Location names no closet) mounts near its zones, not on this wall.
     ...of("be").filter((d) => expanderInCloset(d, closet)).map((d) => ({ equipment: expanderEquipment(h, d), tag: d.name, deviceId: d.id, lands: [] })),
     // Expanders Plot adds as a DSC or Bosch panel's zones fill hang in the closet their first zone's cable runs to.

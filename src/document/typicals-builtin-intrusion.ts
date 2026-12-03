@@ -6,6 +6,7 @@ import { F155_BOSCH_TYPICALS, F155_DSC_TYPICALS } from "./typical-gen/presets/al
 import { ALARM_I53, ALARM_I54 } from "./typical-gen/presets/alarm-relay-outputs.ts";
 import { NAPCO_HEAD_TYPICALS } from "./typical-gen/presets/napco-alarm.ts";
 import { NAPCO_POINT_TYPICALS } from "./typical-gen/presets/napco-alarm-points.ts";
+import { F162_BOSCH_TYPICALS } from "./typical-gen/presets/alarm-f162.ts";
 import { systemTypical } from "./typicals-builtin-systems.ts";
 import type { Typical } from "./typicals.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
@@ -74,6 +75,9 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   I52: "Fire Alarm Input Module in the NAPCO Panel, with Fire Keypad (GEMC-F8ZCPIM, GEMC-FK1)",
   I53: "Relay Output Module to the Building Controls (DDC): Armed and Alarm Relays (Bosch B308 on SDI2)",
   I54: "Relay Output Module to the Building Controls (DDC): Armed and Alarm Relays (NAPCO GEMC-RM3008 on the Burg Bus)",
+  // A new powered detector on its own single-point module (KAL-612 fixes 162; presets/alarm-f162.ts). I43 to I54 are fix 161's.
+  I55: "Glass Break Detector on a Single-Point Module (Bosch DS1101i, D9127U)",
+  I56: "Wired Motion Sensor on a Single-Point Module (Bosch ISC-PDL1-W18G, D9127U)",
 };
 
 /**
@@ -86,12 +90,19 @@ const OWN_DEVICE: Readonly<Record<string, readonly string[]>> = { I1: ["BE32-HW"
 /** Parts a Device takes more than one of: I9's two leaves each get a contact (Mountainside gap 6). */
 const PER_DEVICE: Readonly<Record<string, Readonly<Record<string, number>>>> = { I9: { "4460A": 2 } };
 
+/**
+ * A door contact on a pair of doors (`device set --leaves 2`) is one on each leaf, in series on the same point: the
+ * engineer daisy chains double door contacts to one point (blind test set 10 job 04, answer E201 general note 5 and E401 note 9;
+ * KAL-612 fixes 162 item 3). The row buys one a leaf; the point stays one.
+ */
+const PER_LEAF: Readonly<Record<string, readonly string[]>> = { I6: ["4460A"], I16: ["BR13-HW"], I23: ["4460A"], I30: ["4460A"] };
+
 const DSC_MAKERS = ["DSC", "Bosch", "GRI", "Potter", "Securitron", "Eastern DataComm"];
 const BOSCH_MAKERS = ["Bosch", "GRI", "Potter", "Securitron", "Eastern DataComm"];
 const NAPCO_MAKERS = ["NAPCO", "Bosch", "GRI", "Potter", "Securitron", "Eastern DataComm"];
 const NAPCO_SET: readonly TypicalSpec[] = [...NAPCO_HEAD_TYPICALS, ...NAPCO_POINT_TYPICALS, ALARM_I54];
 const DSC_SET: readonly TypicalSpec[] = [...DSC_ALARM_TYPICALS, ...F141_DSC_TYPICALS, ...F155_DSC_TYPICALS];
-const BOSCH_SET: readonly TypicalSpec[] = [...BOSCH_ALARM_TYPICALS, ...F141_BOSCH_TYPICALS, ...F155_BOSCH_TYPICALS, ALARM_I53];
+const BOSCH_SET: readonly TypicalSpec[] = [...BOSCH_ALARM_TYPICALS, ...F141_BOSCH_TYPICALS, ...F155_BOSCH_TYPICALS, ALARM_I53, ...F162_BOSCH_TYPICALS];
 
 export const BUILTIN_INTRUSION: readonly Typical[] = [...VERKADA_ALARM_TYPICALS, ...DSC_SET, ...BOSCH_SET, ...NAPCO_SET].map((spec) => {
   const dsc = DSC_SET.includes(spec);
@@ -100,6 +111,10 @@ export const BUILTIN_INTRUSION: readonly Typical[] = [...VERKADA_ALARM_TYPICALS,
   const typical = systemTypical(spec, "alarm", SUBTITLES[spec.code] ?? "", dsc ? DSC_MAKERS : bosch ? BOSCH_MAKERS : napco ? NAPCO_MAKERS : ["Verkada", "GRI", "Eastern DataComm"]);
   const skip = OWN_DEVICE[spec.code] ?? [];
   const qty = PER_DEVICE[spec.code] ?? {};
-  const parts = typical.parts.filter((part) => !skip.includes(part.partNumber)).map((part) => (qty[part.partNumber] ? { ...part, qty: qty[part.partNumber] } : part));
-  return skip.length || Object.keys(qty).length ? { ...typical, parts } : typical;
+  const leaf = PER_LEAF[spec.code] ?? [];
+  const parts = typical.parts
+    .filter((part) => !skip.includes(part.partNumber))
+    .map((part) => (qty[part.partNumber] ? { ...part, qty: qty[part.partNumber] } : part))
+    .map((part) => (leaf.includes(part.partNumber) ? { ...part, perLeaf: true as const } : part));
+  return skip.length || Object.keys(qty).length || leaf.length ? { ...typical, parts } : typical;
 });
