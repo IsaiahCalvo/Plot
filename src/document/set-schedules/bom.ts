@@ -66,6 +66,7 @@ import { jobTypeWords } from "../typical-job-words.ts";
 import { doorHasNoLock, readerSwapOnly } from "../door-takeover.ts";
 import { alarmPower } from "../systems/intrusion-power.ts";
 import { AUX_SUPPLY } from "../typical-gen/presets/alarm-f141-parts.ts";
+import { isCallSwitchRow, replacedCallSwitchSpeakers } from "../call-switch-pair.ts";
 import { doorPartRole, keepsReader, keepsRow, keptParts, type KeptPart } from "../door-kept.ts";
 import { defaultDeskStations } from "../desk-station-default.ts";
 import { isVerkadaDesk } from "../desk-station.ts";
@@ -876,6 +877,9 @@ function boughtFor(host: SetScheduleHost, part: TypicalPart, device: Device): bo
   if (readerSwapOnly(device) && !/license/i.test(part.description)) return false;
   // A door's lock, contact or REX said existing and kept (device status ... --keep) is not bought (KAL-693, Lopatcong MS).
   if (keepsRow(device, part, typicalOf(host, device))) return false;
+  // A vandal-resistant call switch drawn alone in the room (V40) stands in for the speaker's own decora switch (V38's
+  // NQ-E7020): the room buys one switch (blind test set 9 job 02 round 5 bug 1; call-switch-pair.ts).
+  if (replacedCallSwitchSpeakers(host as never).has(device.id) && isCallSwitchRow(typicalOf(host, device), part)) return false;
   // A door with no lock buys no lock, transfer or release relay (Paterson, hub job 164 gap 2).
   if (doorHasNoLock(device) && (DOOR_HARDWARE_ROW.test(`${part.description} ${part.partNumber}`) || /\brelay\b|ACC-IOX-RELAY/i.test(`${part.description} ${part.partNumber}`))) return false;
   if (/\bby others\b|\blocksmith\b|\bowner\b/i.test(deviceField(device, "hardware")) && DOOR_HARDWARE_ROW.test(`${part.description} ${part.partNumber}`)) return false;

@@ -230,6 +230,9 @@ function refine(figure: FigureId, words: string): PlanSymbolId {
   if (figure === "cardReader" && /keypad|pin ?pad/i.test(words)) return "keypad";
   if ((figure === "equipment" || figure === "wap") && /\bPIM|panel interface/i.test(words)) return "pim";
   if (figure === "speaker" || figure === "equipment") {
+    // A call switch drawn alone on the speaker Block (V39, V40) is a momentary push button (AtlasIED VPB-1A, Bogen
+    // NQ-E7020), not a speaker (blind test set 9 job 02 round 5 bug 1).
+    if (/\bcall switch\b/i.test(words) && !/speaker|horn/i.test(words.replace(/^\S+\s/, ""))) return "button";
     if (/clock/i.test(words)) return "clock";
     if (/strobe|beacon/i.test(words) && !/speaker|horn/i.test(words)) return "strobe";
   }

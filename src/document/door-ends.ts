@@ -3,6 +3,7 @@ import type { CableItem } from "./device-links.ts";
 import { lockPowerAtDoor, type Device } from "./device.ts";
 import { findTypical, type Typical } from "./typicals.ts";
 import { exitReaderCableCodes } from "./exit-readers.ts";
+import { runsInTheRoom } from "./call-switch-pair.ts";
 
 /**
  * Cables that end on the Device itself, at the door: A9's door contact and REX land on the
@@ -17,6 +18,8 @@ export function endsAtTheDoor(host: { readonly typicals: readonly Typical[]; rea
   // A lock powered at the door (Lock Power: at door) ends its power and trigger runs on that supply, as the Cable
   // Schedule says (Beaufort, blind test 2 job 01 bug B2: C01 drew L4, E1 and E2 as home runs from the IDF).
   const atDoor = lockPowerAtDoor(device);
+  // A call switch leg stays in its room (call-switch-pair.ts): no run of it to a closet either.
+  if (named.length > 0 && named.every((cable) => runsInTheRoom(typical, cable))) return true;
   return named.length > 0 && named.every((cable) => /^\s*(to\s+)?((video\s+)?intercom|(slide\s+)?gate\s+operator)\b/i.test(cable.home ?? "") || (atDoor && DOOR_SUPPLY_HOME.test(cable.home ?? "")));
 }
 

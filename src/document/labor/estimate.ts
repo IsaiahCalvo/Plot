@@ -1,4 +1,5 @@
 import type { PlotDocument } from "../model.ts";
+import { callSwitchPairs } from "../call-switch-pair.ts";
 import { withAlternateLabor, type AlternateLabor } from "./alternates.ts";
 import { namesOtherHead, nyquistAddOn } from "../systems/paging-addon.ts";
 import { amplifierClosets } from "../systems/paging-owner-gear.ts";
@@ -1517,8 +1518,12 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
     }
     return /wall|baffle|angled/i.test(words) ? "lens.wall" : /ceiling|drop-?in|2x2|recessed/i.test(words) ? "lens.ceiling" : null;
   };
+  // A call switch drawn alone by its room speaker (V40 by a V38) stands in for that speaker's own switch, which the
+  // speaker's device hours already cover (C4000!E51 counts per device; blind test set 9 job 02 round 5 bug 1).
+  const pairedSwitches = callSwitchPairs(doc as never);
   for (const device of paging) {
     ctx.handled.add(device.id);
+    if (pairedSwitches.has(device.id)) continue;
     const words = wordsBy.get(device.id) ?? "";
     const own = ctx.runs.get(device.id) ?? [];
     // A wall volume control is one more box on the speaker line: the LENS crew's hour, its wire in the speakers' hours.

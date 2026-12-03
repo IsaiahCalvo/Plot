@@ -74,6 +74,7 @@ import { withOthersSwitchHome } from "../switch-home-detail.ts";
 import { numberedFor } from "../links/pim-number.ts";
 import { speakerHead } from "../links/resolve.ts";
 import { sharedTypicalHead } from "../links/shared-typical-head.ts";
+import { callSwitchPairs, replacedCallSwitchSpeakers, toRoomSpeaker } from "../call-switch-pair.ts";
 import { cableParts, cableTag as linkTag, deviceTypical, endText, runsOfDevice as linkRunsOf, wiringCablesOf, type ResolveHost } from "../links/resolve.ts";
 import { jobKeyLessPlotPages } from "../job-key.ts";
 
@@ -476,19 +477,24 @@ function canLegHost(typical: Typical | null | undefined, cable: WiringCable): st
   return hostPart ? (hostPart.kind === "speaker" ? "Speaker" : hostPart.label) : null;
 }
 
-/** A call switch drawn alone (V39 on the CAN bus, V40 on a speaker module's call input): its cable runs in the room to the speaker. */
-const toRoomSpeaker = (cable: WiringCable): boolean => /^U[23]$/i.test(cable.code) && /CAN Block|Call Switch Input/i.test(homeText(cable.home));
 
-function canLegWhere(device: Device, typical: Typical | null | undefined, cable: WiringCable): Where | null {
+function canLegWhere(host: SetScheduleHost, device: Device, typical: Typical | null | undefined, cable: WiringCable): Where | null {
   if (!canLegHost(typical, cable) && !toRoomSpeaker(cable)) return null;
-  const location = deviceField(device, "location").trim();
+  // A call switch drawn alone ends at its room speaker (call-switch-pair.ts).
+  const end = (!canLegHost(typical, cable) && callSwitchPairs(host as never).get(device.id)?.speaker) || device;
+  const location = deviceField(end, "location").trim();
   const feet = estimateFeet(CAN_LEG_FT);
-  return { closet: location ? `${device.name}, ${location}` : device.name, length: `${feet} ft`, feet, pathway: CAN_LEG_PATHWAY };
+  return { closet: location ? `${end.name}, ${location}` : end.name, length: `${feet} ft`, feet, pathway: CAN_LEG_PATHWAY };
 }
 
-function canLegTo(device: Device, typical: Typical | null | undefined, cable: WiringCable): string {
+function canLegTo(host: SetScheduleHost, device: Device, typical: Typical | null | undefined, cable: WiringCable): string {
   const what = canLegHost(typical, cable);
-  return what ? `${device.name} ${what}, CAN Block` : "";
+  if (what) return `${device.name} ${what}, CAN Block`;
+  // A call switch drawn alone lands on its room speaker's call input or CAN block, never the closet switch its
+  // "Call Switch Input" words would match (blind test set 9 job 02 round 5 bug 1; call-switch-pair.ts).
+  if (!toRoomSpeaker(cable)) return "";
+  const pair = callSwitchPairs(host as never).get(device.id);
+  return pair ? `${pair.speaker.name} ${pair.landing}` : homeText(cable.home);
 }
 
 /** Each host's alarm points, read once per layout pass. */
@@ -789,11 +795,11 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
       const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule, device, host) ? cableTag(labelOf(cable, rule, device, host), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device, host))) : whole;
       return {
         ...base,
-        ...(readerSwapOnly(device) ? where : atTheGate(host, device, typical, cable ?? goes) ?? atTheDevice(host, device, (cable ?? goes)?.home) ?? inTheDoorBox(host, device, typical, cable ?? goes) ?? (cable && !landed ? canLegWhere(device, typical, cable) : null) ?? where),
+        ...(readerSwapOnly(device) ? where : atTheGate(host, device, typical, cable ?? goes) ?? atTheDevice(host, device, (cable ?? goes)?.home) ?? inTheDoorBox(host, device, typical, cable ?? goes) ?? (cable && !landed ? canLegWhere(host, device, typical, cable) : null) ?? where),
         code,
         composite: parts.length > 1 ? type.code : "",
         tag: partTag,
-        to: boxAtTheDoor(typical, cable ?? goes) || (spare ? SPARE_LEG : landed ? onPagingHead(host, device, endText(host, run.b)) : (cable ? canLegTo(device, typical, cable) : "") || enclosureText(host, device, (cable ?? goes)?.home) || oneEnd),
+        to: boxAtTheDoor(typical, cable ?? goes) || (spare ? SPARE_LEG : landed ? onPagingHead(host, device, endText(host, run.b)) : (cable ? canLegTo(host, device, typical, cable) : "") || enclosureText(host, device, (cable ?? goes)?.home) || oneEnd),
         terminations: spare ? SPARE_LEG_ENDS : terminationsText(host, device, code, cable),
         fromWiring: !!cable,
         ...(cable?.byOthers ? { byOthers: true as const } : {}),
@@ -993,7 +999,9 @@ function insideCoaxRuns(host: SetScheduleHost, device: Device, runs: CableRun[])
 }
 
 function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
-  const runs = onElevatorController(host, device, cabledRunsNow(host, device));
+  const all = onElevatorController(host, device, cabledRunsNow(host, device));
+  // A speaker whose own call switch an analog one in the room stands in for (V40 by a V38) pulls no CAN leg to it.
+  const runs = replacedCallSwitchSpeakers(host as never).has(device.id) ? all.filter((run) => !(run.pathway === CAN_LEG_PATHWAY && /^U2$/i.test(run.code))) : all;
   // The far radio's cable ends on its own PoE adapter at the radio (job 151), whatever its Typical's home says.
   if (radioAtFarEnd(host, device)) return runs.map((run) => ({ ...run, to: RADIO_ADAPTER }));
   // A door on a wireless reader link: every cable that would leave the door stops at its Remote Interface (KAL-699 gap 6).
@@ -1039,11 +1047,11 @@ function cabledRunsNow(host: SetScheduleHost, device: Device): CableRun[] {
   const base = { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: code, ...whereOf(host, device, null) };
   const fromCable = (cable: WiringCable, composite: string): CableRun => ({
     ...base,
-    ...(readerSwapOnly(device) ? {} : atTheGate(host, device, typical, cable) ?? atTheDevice(host, device, cable.home) ?? inTheDoorBox(host, device, typical, cable) ?? canLegWhere(device, typical, cable)),
+    ...(readerSwapOnly(device) ? {} : atTheGate(host, device, typical, cable) ?? atTheDevice(host, device, cable.home) ?? inTheDoorBox(host, device, typical, cable) ?? canLegWhere(host, device, typical, cable)),
     code: cable.code,
     composite,
     tag: labelOf(cable, rule, device, host) ? cableTag(labelOf(cable, rule, device, host), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device, host))) : "",
-    to: boxAtTheDoor(typical, cable) || canLegTo(device, typical, cable) || enclosureText(host, device, cable.home),
+    to: boxAtTheDoor(typical, cable) || canLegTo(host, device, typical, cable) || enclosureText(host, device, cable.home),
     terminations: terminationsText(host, device, cable.code, cable),
     fromWiring: true,
     ...(cable.byOthers ? { byOthers: true as const } : {}),
