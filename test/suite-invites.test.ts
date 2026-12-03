@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { LandingPlot } from "../src/sheet/chrome-ui.ts";
+import * as account from "../src/suite/suite-account.ts";
 import { inviteMailWords, inviteStatus, isEmail, newInviteRow, newInviteToken, readProjectInvite } from "../src/suite/suite-invites.ts";
 import { suiteDialogHtml, type InvitePart } from "../src/suite/suite-landing.ts";
+import { bindSuiteLanding, openShareFor, startSuiteLanding, suiteDialogNow } from "../src/suite/suite-main.ts";
 
 /**
  * Share > Invite people: a shared job lives in a Survey Project, so inviting
@@ -17,6 +20,24 @@ const row = {
   accepted_at: null,
   revoked_at: null,
 };
+
+const mail = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock("@supabase/supabase-js", () => ({
+  createClient: () => ({
+    auth: { getUser: async () => ({ data: { user: { id: "owner", email: "owner@example.com" } } }) },
+    from: () => ({
+      insert: () => ({
+        select: () => ({ single: async () => ({ data: { ...row, token: "test-token" }, error: null }) }),
+      }),
+    }),
+    functions: mail,
+  }),
+}));
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe("Plot project invites", () => {
   it("reads a live invite and its state", () => {
@@ -63,6 +84,21 @@ describe("Plot project invites", () => {
     expect(inviteMailWords(429, "")).toContain("Too many");
     expect(inviteMailWords(0, "")).toContain("The invite is saved");
     expect(inviteStatus(readProjectInvite(row, NOW)!)).toBe("Invited, not accepted yet");
+  });
+
+  it.each([
+    { reply: { sent: true }, emailed: false },
+    { reply: { sent: true, app: "survey" }, emailed: false },
+    { reply: { sent: true, app: "plot" }, emailed: true },
+  ])("reports Plot delivery only when Survey confirms it ($reply)", async ({ reply, emailed }) => {
+    mail.invoke.mockResolvedValueOnce({ data: reply, error: null });
+    const answer = await account.inviteToProject({ projectId: "p1", projectName: "Lobby", email: row.target_email, role: "editor" });
+    expect(mail.invoke).toHaveBeenLastCalledWith("send-invite-email", { body: { token: "test-token", app: "plot", displayName: "Lobby", inviterName: "owner@example.com" } });
+    expect(answer).toMatchObject({
+      invite: { id: row.id },
+      emailed,
+      note: emailed ? "Invite emailed to friend@example.com." : "The invite is saved. Survey didn't confirm that it sent a Plot email.",
+    });
   });
 });
 
@@ -114,5 +150,51 @@ describe("Share dialog's Invite people", () => {
     expect(shown).toContain('value="half@typ"');
     expect(shown).toMatch(/<option value="editor" selected>/);
     expect(shown).toContain('role="alert">Enter a full email address.');
+  });
+
+  it("keeps a cancelled invite out when an older resend list arrives last", async () => {
+    const invite = readProjectInvite(row, NOW)!;
+    let resolveStale!: (answer: { invites: typeof invite[] }) => void;
+    const stale = new Promise<{ invites: typeof invite[] }>((resolve) => { resolveStale = resolve; });
+    const list = vi.spyOn(account, "listProjectInvites")
+      .mockResolvedValueOnce({ invites: [invite] })
+      .mockReturnValueOnce(stale);
+    vi.spyOn(account, "resendProjectInvite").mockResolvedValue({ emailed: true, note: "Sent again." });
+    const cancel = vi.spyOn(account, "cancelProjectInvite").mockResolvedValue(null);
+    vi.spyOn(account, "onSuiteChange").mockReturnValue(() => undefined);
+    vi.spyOn(account, "startSuite").mockResolvedValue(undefined);
+    vi.spyOn(account, "suiteState").mockReturnValue({
+      ready: true, email: "owner@example.com", projects: [{ id: "p1", name: "Lobby", role: "owner" }], jobs: [], online: true, problem: "",
+    });
+    vi.stubGlobal("window", { addEventListener: () => undefined, setInterval: () => 0 });
+    vi.stubGlobal("document", { activeElement: null, addEventListener: () => undefined, querySelector: () => null });
+    const plot: LandingPlot = {
+      path: "/jobs/a.plt", name: "A",
+      share: { projectId: "local-job", sheets: 1, devices: 0, revision: "r1", suite: { jobId: "j1", projectId: "p1", projectName: "Lobby" } },
+    };
+    startSuiteLanding({ paint: () => undefined, plots: () => [plot], refreshPlots: async () => undefined, status: () => undefined, jobOpen: () => false });
+    await openShareFor(plot);
+    expect(suiteDialogNow()).toContain('data-invite-row="i1"');
+
+    const resendButton = Object.assign(new EventTarget(), { dataset: { inviteResend: "i1" } });
+    const cancelButton = Object.assign(new EventTarget(), { dataset: { inviteCancel: "i1" } });
+    const root = {
+      querySelector: () => null,
+      querySelectorAll: (selector: string) => {
+        if (selector === "[data-invite-resend]") return [resendButton];
+        if (selector === "[data-invite-cancel]") return [cancelButton];
+        return [];
+      },
+    } as unknown as ParentNode;
+    bindSuiteLanding(root);
+    resendButton.dispatchEvent(new Event("click"));
+    await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+    cancelButton.dispatchEvent(new Event("click"));
+    await vi.waitFor(() => expect(suiteDialogNow()).toContain("Invite to friend@example.com cancelled."));
+    expect(cancel).toHaveBeenCalledWith("i1");
+
+    resolveStale({ invites: [invite] });
+    await stale;
+    expect(suiteDialogNow()).not.toContain('data-invite-row="i1"');
   });
 });

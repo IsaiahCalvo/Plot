@@ -148,8 +148,8 @@ export async function listProjectInvites(projectId: string): Promise<{ invites: 
 export type InviteAnswer = { readonly invite: ProjectInvite | null; readonly emailed: boolean; readonly note: string };
 
 /**
- * Invite someone to a Project, and have Survey email them a Plot invite. A saved invite whose email
- * didn't go out still counts: the answer says so and Resend tries again.
+ * Invite someone to a Project, and have Survey email them a Plot invite.
+ * The invite is kept if Survey can't confirm the email.
  */
 export async function inviteToProject(input: { projectId: string; projectName: string; email: string; role: ProjectInviteRole }): Promise<InviteAnswer | { problem: string }> {
   const { data: who } = await suite().auth.getUser();
@@ -192,7 +192,12 @@ async function emailInvite(token: string, projectName: string, inviterEmail: str
     const { data, error } = await suite().functions.invoke("send-invite-email", {
       body: { token, app: "plot", displayName: projectName, inviterName: inviterEmail || "A Plot user" },
     });
-    if (!error && (data as { sent?: unknown } | null)?.sent === true) return { sent: true };
+    const reply = data as { sent?: unknown; app?: unknown } | null;
+    if (!error && reply?.sent === true) {
+      // Older Survey versions return sent:true even for a Survey-branded email.
+      if (reply.app === "plot") return { sent: true };
+      return { sent: false, words: "The invite is saved. Survey didn't confirm that it sent a Plot email." };
+    }
     const context = (error as { context?: Response } | null)?.context;
     let reason = "";
     try {

@@ -23,6 +23,7 @@ type Hooks = {
 
 let hooks: Hooks | null = null;
 let dialog: SuiteDialog | null = null;
+let inviteListRequest = 0;
 let sending = false;
 const told = new Set<string>();
 /** KAL-581: when each job's file last went online, and why uploads stopped this session. */
@@ -242,6 +243,7 @@ async function listQuietly(): Promise<readonly LandingPlot[]> {
 }
 
 function setDialog(next: SuiteDialog | null): void {
+  if (dialog?.kind === "share" && (next?.kind !== "share" || next.invites !== dialog.invites)) inviteListRequest++;
   dialog = next;
   hooks?.paint();
   if (next?.kind === "sign-in") document.querySelector<HTMLInputElement>(next.email ? "#suite-password" : "#suite-email")?.focus();
@@ -302,8 +304,10 @@ function setInvites(patch: Partial<InvitePart>, projectId: string, focusEmail = 
 }
 
 async function loadInvites(projectId: string): Promise<void> {
+  const request = ++inviteListRequest;
   const answer = await listProjectInvites(projectId);
-  if ("problem" in answer) return setInvites({ list: [], error: answer.problem }, projectId, false);
+  if (request !== inviteListRequest || dialog?.kind !== "share" || !dialog.invites) return;
+  if ("problem" in answer) return setInvites({ list: dialog.invites.list ?? [], error: dialog.invites.error || answer.problem }, projectId, false);
   setInvites({ list: answer.invites }, projectId, false);
 }
 
@@ -318,31 +322,43 @@ async function submitInvite(): Promise<void> {
   if ((part.list ?? []).some((each) => each.email === email && each.state !== "expired")) {
     return setInvites({ email: typed, role, note: "", error: `${email} is already invited. Press Resend to email them again.` }, part.projectId);
   }
+  const request = inviteListRequest;
   setInvites({ email: typed, role, busy: true, note: "", error: "" }, part.projectId);
   const answer = await inviteToProject({ projectId: part.projectId, projectName: part.projectName, email, role });
+  if (request !== inviteListRequest) return;
   if ("problem" in answer) return setInvites({ busy: false, error: answer.problem }, part.projectId);
-  const list = answer.invite ? [...(dialog?.kind === "share" ? dialog.invites?.list ?? [] : []), answer.invite] : (part.list ?? []);
+  const current = dialog.invites.list ?? [];
+  const added = answer.invite;
+  const list = added ? [...current.filter((each) => each.id !== added.id), added] : current;
   setInvites(answer.emailed ? { busy: false, email: "", list, note: answer.note } : { busy: false, email: "", list, error: answer.note }, part.projectId);
+  await loadInvites(part.projectId);
 }
 
 async function resendInvite(inviteId: string): Promise<void> {
   if (dialog?.kind !== "share" || !dialog.invites || dialog.invites.busy) return;
   const part = dialog.invites;
+  const request = inviteListRequest;
   setInvites({ busy: true, note: "", error: "" }, part.projectId);
   const answer = await resendProjectInvite(inviteId, part.projectName);
+  if (request !== inviteListRequest) return;
   if ("problem" in answer) return setInvites({ busy: false, error: answer.problem }, part.projectId);
   setInvites(answer.emailed ? { busy: false, note: answer.note } : { busy: false, error: answer.note }, part.projectId, false);
-  void loadInvites(part.projectId);
+  await loadInvites(part.projectId);
 }
 
 async function cancelInvite(inviteId: string): Promise<void> {
   if (dialog?.kind !== "share" || !dialog.invites || dialog.invites.busy) return;
   const part = dialog.invites;
-  const gone = (part.list ?? []).find((each) => each.id === inviteId);
+  const request = inviteListRequest;
   setInvites({ busy: true, note: "", error: "" }, part.projectId);
   const problem = await cancelProjectInvite(inviteId);
+  if (request !== inviteListRequest) return;
   if (problem) return setInvites({ busy: false, error: problem }, part.projectId);
-  setInvites({ busy: false, list: (part.list ?? []).filter((each) => each.id !== inviteId), note: gone ? `Invite to ${gone.email} cancelled. Its link no longer works.` : "Invite cancelled." }, part.projectId);
+  // A read started before the cancellation may still include the revoked invite.
+  inviteListRequest++;
+  const list = dialog.invites.list ?? [];
+  const gone = list.find((each) => each.id === inviteId);
+  setInvites({ busy: false, list: list.filter((each) => each.id !== inviteId), note: gone ? `Invite to ${gone.email} cancelled. Its link no longer works.` : "Invite cancelled." }, part.projectId);
 }
 
 /** Bind the bar's buttons, the rows' Share buttons and the open dialog. */
