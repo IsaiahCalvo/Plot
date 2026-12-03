@@ -4,6 +4,8 @@ import { bubbleCableText, locationOf, sheetOf, typicalText, type SetColumn, type
 import { deviceTypical } from "../links/resolve.ts";
 import { leadPart } from "./bom.ts";
 import { keptParts } from "../door-kept.ts";
+import { closetsOf, closetSpotsOf } from "../links/types.ts";
+import { drawingNumber } from "../sheet.ts";
 
 /**
  * The Intrusion Zone Schedule (Davion, 2026-11-02): one row per Verkada alarm
@@ -74,6 +76,20 @@ function fireWords(p: IntrusionPoint, dsc: boolean): string {
   return `Fire Alarm Input Module (${dsc ? "DSC HSM2108" : "Bosch B208"}): Alarm, Trouble, Waterflow, Supervisory on ${dsc ? "zones" : "points"} ${first} to ${first + FIRE_INPUT_POINTS - 1}`;
 }
 
+/**
+ * The Page a module Plot adds prints: the plan its closet's spot is on, as the module hangs there. It printed the Page of
+ * the first point that filled the panel (blind test set 10 job 04 gap 10: two B208s in Electrical 161, whose spot is on
+ * B02, printed B01; KAL-612 fixes 162 item 6). A closet with no spot keeps that Page.
+ */
+function pageOf(host: SetScheduleHost, device: Device): string {
+  if (!device.id.startsWith("virtual:") || !device.homeClosetId) return sheetOf(device);
+  const closet = closetsOf(host as never).find((one) => one.id === device.homeClosetId);
+  const plans = host.sections.flatMap((section) => section.sheets).filter((sheet) => sheet.kind === "plan");
+  const spots = closet ? closetSpotsOf(closet).filter((spot) => plans.some((sheet) => sheet.id === spot.sheetId)) : [];
+  const floor = spots.find((spot) => plans.find((sheet) => sheet.id === spot.sheetId)?.buildingFloor === closet?.buildingFloor) ?? spots[0];
+  return floor ? drawingNumber(floor.sheetId) : sheetOf(device);
+}
+
 export function intrusionScheduleDevices(host: SetScheduleHost): Device[] {
   return intrusionPoints(host).map((p) => p.device);
 }
@@ -117,7 +133,7 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
       landsOn(p, dscOf(p)),
       bubbleCableText(host, p.device),
       typicalText(host, p.device),
-      sheetOf(p.device),
+      pageOf(host, p.device),
     ],
   });
   const byPanel = (a: IntrusionPoint, b: IntrusionPoint) => a.panel.localeCompare(b.panel, undefined, { numeric: true });

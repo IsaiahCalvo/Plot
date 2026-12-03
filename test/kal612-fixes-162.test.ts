@@ -71,3 +71,20 @@ describe("item 5: by-others relays and words that name no contractor", { timeout
     expect(JSON.stringify(await ok("schedule", "show", "W", "bom"))).not.toMatch(/\bEDC\b/);
   });
 });
+
+describe("item 6: a module Plot adds prints its closet's Page", { timeout: 240_000 }, () => {
+  it("prints B02 for a B208 in a closet whose spot is on B02, though the points that filled it are on B01", async () => {
+    await ok("job", "new", "P", "--name", "P");
+    await ok("sheet", "add", "P", "--section", "B", "--name", "East", "--floor", "1");
+    await ok("closet", "add", "P", "--floor", "1", "--name", "ELEC");
+    await ok("closet", "spot", "P", "ELEC", "--sheet", "B02", "--at", "8,8");
+    await ok("device", "add", "P", "--block", "BP", "--sheet", "B02", "--at", "8.5,8", "--location", "ELEC");
+    await ok("job", "alarm", "P", "bosch");
+    await many("P", "MS", ["2,2", "2.5,2", "3,2", "3.5,2", "4,2", "4.5,2", "5,2", "5.5,2", "6,2", "6.5,2"]);
+    const added = (await rows("P", "intrusion")).filter((row) => row.cells["Block Type"] === "Octo-Input Module (Bosch B208)");
+    expect(added.length).toBeGreaterThan(0);
+    expect(added.map((row) => row.cells.Page)).toEqual(added.map(() => "B02"));
+    // The motions themselves keep their own Page.
+    expect((await rows("P", "intrusion")).find((row) => row.cells["Point Name"] === "MS-1-01")!.cells.Page).toBe("B01");
+  });
+});
