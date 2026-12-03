@@ -1446,6 +1446,11 @@ function toastWorthy(message: string, kind: "ok" | "error"): boolean {
   if (/^(Hid|Showed|Locked|Unlocked) .+ on \S+$/.test(message)) {
     return false;
   }
+  // A floor word typed into a Floor field is kept under a short code: say so, or "Mezzanine"
+  // silently turns into M1 in the box (#567, #688). It starts with "Saved", which is quiet below.
+  if (/^Saved ".+" as floor code \S+$/.test(message)) {
+    return true;
+  }
   if (/^(Drew|Placed|Moved|Pasted|Updated|Saved|Erased|Carved|Trimmed|Resized|Rotated|Scaled|Mirrored|Picked|Nothing in that pick|Grouped|Ungrouped|Nudged|Duplicated|Dropped|Aligned|Deleted \d+ Shapes?|Deleted the (pick|Shape)|Changed|Edited)\b/.test(message)) {
     return false;
   }
@@ -2536,6 +2541,12 @@ function closeDeletePrompt(): void {
  * toast and 29 ms to open the prompt on a plan of 79 Devices (paint audit, 2026-11-10). False
  * when it cannot (no paint to patch, a whole paint owed, a mode the patch does not cover).
  */
+/** Shows a status word at once: the toast alone when the desk can patch it, else a whole paint. */
+function sayNow(words: string, kind: "ok" | "error" = "ok"): void {
+  setStatus(words, kind);
+  if (!paintSlotOnly("toast", renderToastHtml(noteFromToastHtml(toastHtmlNow())))) render();
+}
+
 function paintSlotOnly(name: string, html: string): boolean {
   const app = document.querySelector<HTMLElement>("#app");
   if (!app || !lastPaint || !state.document || nudgePaintOwed || (pagesLate && selectedSheet()?.kind !== "plan")) return false;
@@ -8494,7 +8505,9 @@ async function bootSteps(): Promise<void> {
     paint: () => render(),
     plots: () => state.plots,
     refreshPlots: () => refreshAllPlots({ quiet: true }),
-    status: (words, kind) => setStatus(words, kind),
+    // Paint the words now (#690): on the Projects page nothing else repaints, so a failed
+    // Copy to this computer said nothing and Sign out left the old error up.
+    status: (words, kind) => sayNow(words, kind),
     jobOpen: () => state.document !== null,
   });
   installHeaderAccount();
@@ -8935,10 +8948,7 @@ function provideSlots(): void {
         return false;
       }
     },
-    say: (text, tone) => {
-      setStatus(text, tone === "error" ? "error" : "ok");
-      if (!paintSlotOnly("toast", renderToastHtml(noteFromToastHtml(toastHtmlNow())))) render();
-    },
+    say: (text, tone) => sayNow(text, tone === "error" ? "error" : "ok"),
   });
   bindEditKeys();
   bindCanvasMenu();

@@ -95,7 +95,7 @@ export function sheetFloorsOf(sections: readonly { readonly sheets: readonly { r
 }
 
 /**
- * The floor a picked Device numbers on: its Sheet's floor when it sits on a plan Sheet of another floor (Move
+ * The floor a Device numbers on: its Sheet's floor when it sits on a plan Sheet of another floor (Move
  * to Sheet keeps the tag, bughunt 9), else its own.
  */
 function floorOf(device: Device, sheetFloors: SheetFloors | undefined): number {
@@ -122,8 +122,9 @@ function planNumbers(input: {
   moved?: ReadonlySet<string>;
 }): Map<string, { sequence: number; name: string; buildingFloor: number }> {
   const byId = new Map(input.devices.map((device) => [device.id, device]));
+  const picked = new Set(input.deviceIds);
   const groups = new Map<string, Device[]>();
-  for (const id of new Set(input.deviceIds)) {
+  for (const id of picked) {
     const device = byId.get(id);
     if (!device) throw new Error("That Block is not in this Project");
     // Each building takes its numbers on its own (job 150 gap 3): Broad St's C-1 run starts at 01 too.
@@ -141,17 +142,25 @@ function planNumbers(input: {
       continue;
     }
     const building = deviceTagBuilding(first);
-    const all = devicesOfSeriesOnFloor(input.devices, first.seriesId, floor, building).filter((device) => !building || deviceTagBuilding(device) === building);
-    // A Device coming from another floor holds no number on this one: it takes the next free one.
-    // A Device that just joined this Series holds no number in it either.
+    const all = input.devices.filter((device) => device.seriesId === series.id && floorOf(device, input.sheetFloors) === floor && (!building || deviceTagBuilding(device) === building));
+    // Devices that left this floor still hold their old tags until picked for renumbering.
+    const unpickedTags = new Set(devicesOfSeriesOnFloor(input.devices, series.id, floor, building)
+      .filter((device) => !picked.has(device.id) && (!building || deviceTagBuilding(device) === building))
+      .map((device) => device.name));
     const moved = input.moved ?? new Set<string>();
     const movers = group.filter((device) => device.buildingFloor !== floor || moved.has(device.id));
     const stays = group.filter((device) => device.buildingFloor === floor && !moved.has(device.id));
     let pool: number[];
-    if (all.length === stays.length || (moved.size > 0 && all.length === group.length)) pool = group.map((_, index) => index + 1);
-    else {
+    if (all.length === group.length && !group.some((_, index) => unpickedTags.has(formatDeviceName(series, floor, index + 1)))) {
+      pool = group.map((_, index) => index + 1);
+    } else {
+      // The Devices that stay share their own numbers in pick order, and a mover takes the next free one: a camera
+      // moved here never takes C-2-01 from the camera that had it, whatever order they were picked in (#687).
       const next = nextSequence(input.devices.filter((device) => !moved.has(device.id)), first.seriesId, floor, series, undefined, building);
-      pool = [...stays.map((device) => device.sequence), ...movers.map((_, index) => next + index)].sort((a, b) => a - b);
+      const own = stays.map((device) => device.sequence).sort((a, b) => a - b);
+      let stay = 0;
+      let mover = 0;
+      pool = group.map((device) => (movers.includes(device) ? next + mover++ : own[stay++]!));
     }
     group.forEach((device, index) => {
       const sequence = pool[index]!;
