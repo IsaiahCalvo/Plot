@@ -1,0 +1,72 @@
+import { strFromU8, unzipSync } from "fflate";
+import { PDFDocument } from "pdf-lib";
+
+/**
+ * How Plot reads a Walkthru page (docs/spec/kvjob-walk.md). `plot job import-kvjob` and `plot job field-changes`
+ * both use these, so a walk read back finds the Sheets and spots its import made (GitHub #534).
+ */
+
+type Fraction = { readonly x: number; readonly y: number };
+type PageRef = { readonly pageId?: string; readonly file?: string; readonly pageIndex?: number; readonly source?: { readonly nativeId?: string } };
+
+const clean = (value: unknown): string => (typeof value === "string" ? value.trim() : typeof value === "number" && Number.isFinite(value) ? String(value) : "");
+
+/** The key a Sheet keeps for the walk page it was made from (`Sheet.suitePage`): "walkthru:" and the page's own id. */
+export function walkPageKey(page: PageRef): string | undefined {
+  const id = clean(page.source?.nativeId) || clean(page.pageId);
+  return id ? `walkthru:${id}` : undefined;
+}
+
+/**
+ * A spot Walkthru measured on the upright page (before its /Rotate turn, docs/spec/kvjob-walk.md), as a fraction
+ * of the page as it shows, which is the frame Plot places the plan in. `turn` is the page's /Rotate, clockwise.
+ */
+export function shownSpot(p: Fraction, turn: number): Fraction {
+  switch (turn) {
+    case 90: return { x: 1 - p.y, y: p.x };
+    case 180: return { x: 1 - p.x, y: 1 - p.y };
+    case 270: return { x: p.y, y: 1 - p.x };
+    default: return p;
+  }
+}
+
+export const quarterTurn = (angle: number): number => ((Math.round(angle / 90) * 90) % 360 + 360) % 360;
+
+/** The page's /Rotate (0, 90, 180 or 270), or 0 when Plot can't read it. */
+export async function pageTurn(bytes: Uint8Array | undefined, index: number): Promise<number> {
+  if (!bytes) return 0;
+  try {
+    const pdf = await PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true });
+    return index >= 0 && index < pdf.getPageCount() ? quarterTurn(pdf.getPage(index).getRotation().angle) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Each Walkthru page's turn, by page id, read from the page PDFs in the job file as the import reads them. A page
+ * whose PDF the file leaves out is 0, as on import. Empty for a file not from Walkthru.
+ */
+export async function walkPageTurns(bytes: Uint8Array): Promise<Map<string, number>> {
+  const turns = new Map<string, number>();
+  let files: Record<string, Uint8Array>;
+  try {
+    files = unzipSync(bytes);
+  } catch {
+    return turns;
+  }
+  const raw = files["package.json"];
+  if (!raw) return turns;
+  let pkg: { sourceApp?: string; pages?: readonly (PageRef & { source?: { app?: string } })[] };
+  try {
+    pkg = JSON.parse(strFromU8(raw));
+  } catch {
+    return turns;
+  }
+  for (const page of pkg.pages ?? []) {
+    if ((page.source?.app ?? pkg.sourceApp) !== "walkthru") continue;
+    const index = Number.isInteger(page.pageIndex) ? page.pageIndex! : 0;
+    turns.set(clean(page.pageId), await pageTurn(files[clean(page.file)], index));
+  }
+  return turns;
+}

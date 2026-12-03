@@ -2,6 +2,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
 import { deviceSuiteId } from "./device.ts";
 import { blockForItem, categoryForLibrary } from "./field-changes.ts";
+import { pageTurn, quarterTurn, shownSpot, walkPageKey } from "./walk-page.ts";
 import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
 import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { underlayToViewport } from "./scale.ts";
@@ -77,37 +78,7 @@ export function readWalkFile(bytes: Uint8Array): WalkFile {
   return { pkg, files };
 }
 
-/** The key a Sheet keeps for the walk page it was made from. */
-export function walkPageKey(page: WalkPage): string | undefined {
-  const id = clean(page.source?.nativeId) || clean(page.pageId);
-  return id ? `walkthru:${id}` : undefined;
-}
-
-/**
- * A spot Walkthru measured on the upright page (before its /Rotate turn, docs/spec/kvjob-walk.md), as a fraction
- * of the page as it shows, which is the frame Plot places the plan in. `turn` is the page's /Rotate, clockwise.
- */
-export function shownSpot(p: Fraction, turn: number): Fraction {
-  switch (turn) {
-    case 90: return { x: 1 - p.y, y: p.x };
-    case 180: return { x: 1 - p.x, y: 1 - p.y };
-    case 270: return { x: p.y, y: 1 - p.x };
-    default: return p;
-  }
-}
-
-const quarterTurn = (angle: number): number => ((Math.round(angle / 90) * 90) % 360 + 360) % 360;
-
-/** The page's /Rotate (0, 90, 180 or 270), or 0 when Plot can't read it. */
-async function pageTurn(bytes: Uint8Array | undefined, index: number): Promise<number> {
-  if (!bytes) return 0;
-  try {
-    const pdf = await PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true });
-    return index >= 0 && index < pdf.getPageCount() ? quarterTurn(pdf.getPage(index).getRotation().angle) : 0;
-  } catch {
-    return 0;
-  }
-}
+export { shownSpot, walkPageKey } from "./walk-page.ts";
 
 /** The page's PDF as one page of its own, with its size as it shows (after /Rotate, as pdf.js reads it). */
 async function onePagePdf(bytes: Uint8Array, index: number): Promise<{ bytes: Uint8Array; width: number; height: number; turn: number } | string> {

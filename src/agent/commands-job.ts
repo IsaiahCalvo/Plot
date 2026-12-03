@@ -55,6 +55,7 @@ import { settleNotesForIssue } from "./notes-settle-cli.ts";
 import { kvjobZip } from "../document/kvjob.ts";
 import { acceptActions, fieldSuggestions, fieldSummaryLine, readFieldPackage } from "../document/field-changes.ts";
 import { planWalkImport, readWalkFile, walkCategoryWords } from "../document/walk-import.ts";
+import { walkPageTurns } from "../document/walk-page.ts";
 import { withPlanRoomsCli } from "./plan-rooms-cli.ts";
 import { read, write, type Command, type Ctx } from "./command-types.ts";
 import { libraryCopySteps } from "./library.ts";
@@ -205,10 +206,11 @@ export const JOB_COMMANDS: Command[] = [
     run: async (ctx, args) => {
       const ref = arg(args, 1, "the job file Survey sent back (.kvjob)");
       const file = path.isAbsolute(ref) ? ref : resolveUnderRoot(ctx.root, ref);
-      const pkg = readFieldPackage(new Uint8Array(readFileSync(file)));
+      const bytes = new Uint8Array(readFileSync(file));
+      const pkg = readFieldPackage(bytes);
       const accept = flag(args, "accept");
       // Read against the job as it exports, with the room names its plans fill in, so a Location Plot sent is no change.
-      const listed = fieldSuggestions(await withPlanRoomsCli(openJob(ctx.root, jobArg(args)).document), pkg);
+      const listed = fieldSuggestions(await withPlanRoomsCli(openJob(ctx.root, jobArg(args)).document), pkg, await walkPageTurns(bytes));
       const view = (list: typeof listed.suggestions) => list.map((s) => ({ n: s.n, kind: s.kind, words: s.words }));
       if (accept === undefined) return { from: pkg.sourceApp ?? "unknown", suggestions: view(listed.suggestions), ...(listed.notes.length ? { notes: listed.notes } : {}), next: listed.suggestions.length ? "Accept with --accept all, or name them: --accept 1,3" : fieldSummaryLine(0, listed.notes) };
       const takeAll = accept.trim().toLowerCase() === "all";

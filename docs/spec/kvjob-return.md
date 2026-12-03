@@ -11,7 +11,13 @@ Only `package.json` is needed; `pages/*.pdf` may be left out.
 
 - `pages[]`: keep Plot's `pageId` (the drawing number, B01) and `source` (`app: "plot"`,
   `nativeId` = Plot's Sheet id) for each page Plot sent. Plot finds the Sheet by `source.nativeId`
-  first, else by `pageId`. `widthPt` and `heightPt` as sent.
+  first, else by `pageId`, else by a Sheet whose `suitePage` names the page (a Survey send-back
+  that kept a Walkthru page's `source` and P01, #619). `widthPt` and `heightPt` as sent.
+- A file Walkthru wrote itself (`sourceApp: "walkthru"`, a walk read back) is read as the import
+  read it (GitHub #534). Each page is found only by the Sheet `plot job import-kvjob` made from it:
+  `Sheet.suitePage` is `walkthru:` plus its `source.nativeId` (else its `pageId`), and its P01 is
+  never read as a drawing number. Its spots are on the plan, upright, turned by the page PDF's
+  `/Rotate` when the file carries it.
 - `items[]`: one per Survey Marker with a Category.
   - `suiteId`: the shared id Plot sent. Never rewrite it. A Marker the field added has its own
     new shared id (its own id), as SUITE-RULES says.
