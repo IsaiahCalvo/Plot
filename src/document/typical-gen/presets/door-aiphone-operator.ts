@@ -42,10 +42,10 @@ export const AIPHONE_IX_DA: PartSpec = {
   ],
 };
 
-const STATION_POE: CableSpec = { id: "A1", code: "A1", label: "IC-xx-yy", home: "To PoE Switch", plugTo: "IC", conductors: [] };
+export const STATION_POE: CableSpec = { id: "A1", code: "A1", label: "IC-xx-yy", home: "To PoE Switch", plugTo: "IC", conductors: [] };
 
 /** E1: the door release N/O and COM to a supervised panel input, end-of-line resistors at the station (as A41). */
-const STATION_RELEASE: CableSpec = {
+export const STATION_RELEASE: CableSpec = {
   id: "ICR", code: "E1", label: "IC-D-xx-yy", home: "To Access Control Panel (Input)",
   conductors: [
     { color: "Red", to: [{ part: "IC", terminal: "N/O" }], resistor: { ohms: 1000, mode: "series" } },
