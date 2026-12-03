@@ -105,9 +105,12 @@ function signInHtml(dialog: Extract<SuiteDialog, { kind: "sign-in" }>): string {
             <input id="suite-password" type="password" autocomplete="current-password" ${off} ${dialog.error ? `aria-invalid="true" aria-describedby="suite-sign-in-error"` : ""} />
             ${dialog.error ? `<span class="field-error" id="suite-sign-in-error" role="alert">${esc(dialog.error)}</span>` : ""}
           </label>
-          <div class="dialog-actions">
-            <button type="button" class="p-btn" data-suite-cancel ${off}>Cancel</button>
-            <button type="submit" class="p-btn is-primary" ${off}>${dialog.busy ? "Signing in…" : "Sign in"}</button>
+          <div class="dialog-foot suite-sign-in-foot">
+            <div class="dialog-actions">
+              <button type="button" class="p-btn" data-suite-cancel ${off}>Cancel</button>
+              <button type="submit" class="p-btn is-primary" ${off}>${dialog.busy ? "Signing in…" : "Sign in"}</button>
+            </div>
+            <p class="field-hint"><a href="https://kalvoe.com/privacy" target="_blank" rel="noreferrer">Privacy</a> · <a href="https://kalvoe.com/terms" target="_blank" rel="noreferrer">Terms</a></p>
           </div>
         </form>
       </div>

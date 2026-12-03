@@ -134,12 +134,16 @@ export const SAVE_WORD: Record<SaveState, string> = {
   readonly: "Read-only",
 };
 
+export function saveWord(value: SaveState, online = globalThis.navigator?.onLine): string {
+  return value === "saved" && online === false ? "Offline" : SAVE_WORD[value];
+}
+
 /**
  * The dot beside the word, Survey's colours: green up to date, amber saving
- * (or read-only: nothing lost, take care), red not saved.
+ * (or offline or read-only), red not saved.
  */
-export function saveDotClass(value: SaveState): string {
-  if (value === "saved") return "is-saved";
+export function saveDotClass(value: SaveState, online = globalThis.navigator?.onLine): string {
+  if (value === "saved" && online !== false) return "is-saved";
   return value === "failed" || value === "conflict" ? "is-failed" : "is-unsaved";
 }
 
