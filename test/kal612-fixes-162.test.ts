@@ -105,6 +105,11 @@ describe("item 1: POPITs ride their B299's data loop", { timeout: 300_000 }, () 
     expect(feet).toBeLessThan(800);
     expect((await bomOf("C", "B299"))?.Qty).toBe("1");
     expect(Object.values((await bomOf("C", "82761")) ?? {}).join(" | ")).toMatch(/\b1 run looped through 10 Blocks/);
+    // The riser brings the one loop into the closet, not ten home runs.
+    const mdf = buildRiserModel(docOf("C") as never).closets.find((one) => one.closet.name === "MDF")!;
+    const codes = (mdf.direct ?? []).map((run) => run.code).join(" ");
+    expect(codes).toMatch(/G1/);
+    expect(codes).not.toMatch(/\(\d{2}\) G1/);
     // Points stay in the first B299's range, numbered in tag order.
     const zones = (await rows("C", "intrusion")).filter((row) => row.cells["Block Tag"] === "SP").map((row) => [row.cells["Point Name"], row.cells.Zone]);
     expect(zones.map(([, zone]) => Number(zone)).every((zone) => zone >= 9 && zone <= 99)).toBe(true);

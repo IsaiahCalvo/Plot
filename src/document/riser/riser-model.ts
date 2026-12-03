@@ -331,6 +331,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   // an expander out there ends at that expander, so it draws no run to the closet at all.
   const alarmPlan = (host.devices as readonly Device[]).some((device) => systemHead(host, device) === "bp" || systemHead(host, device) === "be" || isWallAlarmPanel(device)) ? intrusionPlan(host as never) : { points: [], added: [] };
   const alarm = new Map(alarmPlan.points.map((p) => [p.device.id, p] as const));
+  const popitLinks = "popitLinks" in alarmPlan ? alarmPlan.popitLinks : undefined;
   const chained = new Set<string>();
   const loops = zoneLoops(host);
   // Wireless locks run no cable, so the riser draws none; the gateway they talk to says how many it serves.
@@ -421,6 +422,9 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
       if (!fieldExpander) continue;
       chained.add(device.id);
     }
+    // A POPIT spliced onto the data loop from the one before it runs no cable into the closet: only each loop's first
+    // does, as the Cable Schedule lists them (KAL-612 fixes 162 item 1: C01 drew "(42) G1" for 4 loops).
+    if (popitLinks?.get(device.id)?.prev) chained.add(device.id);
     // A contact or REX on a reader door rides the door's composite cable: the reader's group counts it (door-parts.ts).
     if (readerDoorOf(host, device) || offRiserDoors.has(device.id)) continue;
     // A door on a controller at the door runs its cables a few feet to it, none to the closet: the controller's
