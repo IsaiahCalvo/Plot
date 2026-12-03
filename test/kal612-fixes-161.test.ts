@@ -139,3 +139,40 @@ describe("item 1: the NAPCO Gemini line", { timeout: 300_000 }, () => {
     expect(wall.closets[0]!.boxes.find((box) => box.tag === "BP-1-01")?.model).toBe("GEMC-BURG256KT");
   });
 });
+
+describe("item 2: relay outputs to the building controls", { timeout: 300_000 }, () => {
+  it("copies I53 and I54 with no circuit or wiring findings", async () => {
+    await cleanTypicals(["I53", "I54"]);
+  });
+
+  it("lands a Bosch B308 on SDI2, takes no point, and runs C1 to the controls", async () => {
+    await alarmJob("D", "bosch");
+    await ok("device", "add", "D", "--block", "BE", "--sheet", "B01", "--at", "3,3", "--typical", "I53", "--location", "Mechanical 120");
+    await ok("device", "add", "D", "--block", "DPC", "--sheet", "B01", "--at", "4,4");
+    expect(await zoneOf("D", "BE-1-01")).toMatchObject({
+      "Block Type": "Relay Output Module (Bosch B308) to the Building Controls: 1 Armed, 2 Alarm, 3 Spare",
+      "Panel/Expander and Input": "BP-1-01 SDI2 (auto)",
+      Cable: expect.stringContaining("C1"),
+    });
+    expect((await zoneOf("D", "DPC-1-01"))["Panel/Expander and Input"]).toBe("BP-1-01 P1 (auto)");
+    expect(await bomOf("D", "B308")).toMatchObject({ Manufacturer: "Bosch", Qty: "1" });
+    expect(await bomOf("D", "B208")).toBeUndefined();
+    const riser = buildRiserModel(readPlot(path.join(root, "D", "D.plt")).document as never);
+    expect(riser.groups.map((group) => group.head)).toContain("To DDC Relay Output (Typ. of 1):");
+    const found = (await ok("block", "find", "D", "relay output")) as { library?: { code: string }[] };
+    expect(found.library?.[0]?.code).toBe("I53");
+  });
+
+  it("moves to the NAPCO GEMC-RM3008 on the burg bus with job alarm napco", async () => {
+    await alarmJob("R", "bosch");
+    await ok("device", "add", "R", "--block", "BE", "--sheet", "B01", "--at", "3,3", "--typical", "I53", "--location", "Mechanical 120");
+    await ok("job", "alarm", "R", "napco");
+    expect(await zoneOf("R", "BE-1-01")).toMatchObject({
+      "Block Type": "Relay Output Module (NAPCO GEMC-RM3008) to the Building Controls: 1 Armed, 2 Alarm, 3 Spare",
+      "Panel/Expander and Input": "BP-1-01 Burg bus (auto)",
+    });
+    expect(await bomOf("R", "GEMC-RM3008")).toMatchObject({ Manufacturer: "NAPCO", Qty: "1" });
+    const found = (await ok("block", "find", "R", "DDC")) as { library?: { code: string }[] };
+    expect(found.library?.[0]?.code).toBe("I54");
+  });
+});

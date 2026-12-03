@@ -47,7 +47,7 @@ const BY_CODE: Readonly<Record<string, IntrusionRole>> = {
   I1: "bp", I2: "be", I3: "kp", I4: "ms", I5: "ss", I6: "dpc", I7: "wh", I8: "db", I10: "pb", I11: "wds", I12: "bp", I13: "kp", I14: "pb", I15: "wms",
   I18: "bp", I19: "be", I20: "kp", I21: "ms", I22: "ss", I23: "dpc", I24: "om", I32: "pb", I33: "dpc",
   I26: "bp", I27: "be", I28: "kp", I29: "ms", I30: "dpc", I31: "pb",
-  I43: "bp", I44: "be", I45: "kp",
+  I43: "bp", I44: "be", I45: "kp", I53: "om", I54: "om",
   ...OWN_ROLE,
 };
 
@@ -72,11 +72,29 @@ export function isDscOutputModule(host: Pick<SystemHost, "stencil" | "typicals">
 }
 
 /**
+ * A relay output module that reports the alarm to the building controls (KAL-612 fixes 161): Type I53 (Bosch B308 on
+ * SDI2) or I54 (NAPCO GEMC-RM3008 on the burg bus), or a Typical buying one. It rides the panel's bus as an output
+ * module ("om") and takes no zone; its Block stands at the building controls (DDC) panel.
+ */
+/** The relay module's library code, or its Typical's words when it is no library copy: tells a B308 from an RM3008. */
+function relayWord(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): string {
+  const code = typicalLibraryCode(host, device);
+  if (code === "I53" || code === "I54") return code;
+  return typicalSays(host, device, /\bB308\b/i) ? "B308" : typicalSays(host, device, /\bRM3008\b/i) ? "RM3008" : "";
+}
+
+export function isRelayOutputModule(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
+  if (typicalOfDevice(host, device)?.kind !== "alarm") return false;
+  const code = typicalLibraryCode(host, device);
+  return code === "I53" || code === "I54" || typicalSays(host, device, /\bB308\b|\bRM3008\b/i);
+}
+
+/**
  * Bosch G Series (Types I26 to I31, KAL-612 fixes 128; docs/reference/products/bosch-intrusion.md): a B9512G has 8
  * points on its board and takes up to 59 B208 modules (8 points each, address x 10 + 1 to 8) and 32 keypads on SDI2;
  * sirens ride its Output A (1 A at 12 VDC). No point is kept for a fire alarm tie-in.
  */
-const BOSCH_CODES = new Set(["I26", "I27", "I28", "I29", "I30", "I31", "I34", "I36", "I38", "I39", "I41"]);
+const BOSCH_CODES = new Set(["I26", "I27", "I28", "I29", "I30", "I31", "I34", "I36", "I38", "I39", "I41", "I53"]);
 const BOSCH_WORDS = /\bB(?:9512|8512|6512|5512|4512)G?(?:-E)?\b|\bB208\b|\bB942\b/i;
 
 /** A Bosch alarm Device: a Type I26 to I31, or a Model or Typical part naming a Bosch G or B Series panel or module. */
@@ -89,7 +107,7 @@ export function isBoschAlarm(host: Pick<SystemHost, "stencil" | "typicals">, dev
  * points ride single-point modules on its BSLC loops (126 a GEMC-BSLC, two a panel, 255 zones in all), its keypads and
  * GEMC-EZM8 expanders (31) its burg bus. Blind test set 10 jobs 03 and 04, set 9 job 03.
  */
-const NAPCO_CODES = new Set(["I43", "I44", "I45", "I46", "I47", "I48", "I49", "I50", "I51", "I52"]);
+const NAPCO_CODES = new Set(["I43", "I44", "I45", "I46", "I47", "I48", "I49", "I50", "I51", "I52", "I54"]);
 /** The NAPCO points that carry their own single-point module (GEMC-BSLC-1PT) on the BSLC loop. */
 const NAPCO_SLC_CODES = new Set(["I46", "I47", "I48", "I49", "I50", "I51"]);
 const NAPCO_WORDS = /\bGEMC-|\bNAPCO\b|\bGemini\b/i;
@@ -179,6 +197,7 @@ export const BOSCH_ROLE_WORDS: Readonly<Partial<Record<IntrusionRole, string>>> 
   bp: "Control Panel (Bosch B9512G)", be: "Octo-Input Module (Bosch B208)", kp: "Keypad (Bosch B942)", ms: "Motion Sensor",
   ss: "Siren", dpc: "Door Contact (GRI 4460A)", pb: "Wired Panic Button",
   gb: "Glass Break Detector", mp: "Monitor Point (Fire Alarm or Building Alarm)", ks: "Arming Key Switch", sp: "Single-Point Module (Bosch D9127U)",
+  om: "Relay Output Module (Bosch B308) to the Building Controls: 1 Armed, 2 Alarm, 3 Spare",
 };
 
 /** The same roles in NAPCO's words (Types I43 to I52). */
@@ -186,6 +205,7 @@ export const NAPCO_ROLE_WORDS: Readonly<Partial<Record<IntrusionRole, string>>> 
   bp: "Control Panel (NAPCO GEMC-BURG256KT)", be: "Zone Expander (NAPCO GEMC-EZM8)", kp: "Keypad (NAPCO GEMC-BK1)", ms: "Motion Sensor",
   ss: "Siren", dpc: "Door Contact (GRI 4460A)", pb: "Wired Panic Button",
   gb: "Glass Break Detector", mp: "Monitor Point (Fire Alarm or Building Alarm)", ks: "Arming Key Switch",
+  om: "Relay Output Module (NAPCO GEMC-RM3008) to the Building Controls: 1 Armed, 2 Alarm, 3 Spare",
 };
 
 /** Battery devices that pair with a VLink hub over the air: no cable, no zone. */
@@ -241,7 +261,7 @@ export const SENSORS_PER_HUB = 160;
 export const EXPANDERS_PER_CHAIN = 4;
 
 export function intrusionRole(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): IntrusionRole | null {
-  if (isDscOutputModule(host, device)) return "om";
+  if (isDscOutputModule(host, device) || isRelayOutputModule(host, device)) return "om";
   const own = typicalOfDevice(host, device)?.kind === "alarm" ? OWN_ROLE[typicalLibraryCode(host, device)] : undefined;
   if (own) return own;
   const category = findBlock(host.stencil, device.blockId)?.categoryId ?? "";
@@ -464,9 +484,13 @@ export function intrusionPlan(host: Pick<SystemHost, "stencil" | "typicals" | "d
     const typed = typedBoard(device, panels);
     const panel = typed ?? nearestPanel(device, panels) ?? "";
     const head = byName.get(panel);
-    const dsc = !!head && isDscAlarm(host, head);
-    out.push({ device, role: "om", zone: 0, board: dsc ? panel : "", input: dsc ? "Corbus" : "", auto: !typed, panel, from: dsc ? { device: head, terminal: "Corbus", panel: true } : null });
-    if (dsc) modules.set(panel, [...(modules.get(panel) ?? []), { device, used: 0, outputs: 0 }]);
+    // A relay output module to the building controls (I53, I54) rides its own maker's bus: B308 on SDI2, RM3008 on the
+    // burg bus. It drives no siren.
+    const relay = isRelayOutputModule(host, device);
+    const family = head ? isWiredHead(host, head) : null;
+    const bus = relay ? (family === "bosch" && /B308|I53/.test(relayWord(host, device)) ? "SDI2" : family === "napco" && /RM3008|I54/.test(relayWord(host, device)) ? "Burg bus" : "") : head && isDscAlarm(host, head) ? "Corbus" : "";
+    out.push({ device, role: "om", zone: 0, board: bus ? panel : "", input: bus, auto: !typed, panel, from: bus && head ? { device: head, terminal: bus, panel: true } : null });
+    if (bus === "Corbus") modules.set(panel, [...(modules.get(panel) ?? []), { device, used: 0, outputs: 0 }]);
   }
   const bellMa = new Map<string, number>();
   const field = all.filter((x) => x.role !== "bp" && x.role !== "be" && x.role !== "om").sort((a, b) => byFloorTag(a.device, b.device));

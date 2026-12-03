@@ -7,7 +7,7 @@ import { isPlainFloor } from "../floor-label.ts";
 import { isExisting, isOffJob, isWork, statusOf, type DeviceStatus } from "../device-status.ts";
 import { handRiserGear } from "../hand-gear-feed.ts";
 import { readerDoorOf } from "../door-parts.ts";
-import { expanderInCloset, intrusionPlan, intrusionRole, isFireInputModule, type IntrusionRole } from "../systems/intrusion-points.ts";
+import { expanderInCloset, intrusionPlan, intrusionRole, isFireInputModule, isRelayOutputModule, type IntrusionRole } from "../systems/intrusion-points.ts";
 import { gearKeyParts } from "../wall-fields/gear-overrides.ts";
 import { closetGear } from "../wall-fields/gear.ts";
 import { homeBound, homeRunItems } from "../door-ends.ts";
@@ -215,6 +215,9 @@ function alarmGroupWord(host: RiserHost, device: Device): string | null {
   const role = intrusionRole(host as never, device);
   if (!role) return null;
   if (role === "be" && isFireInputModule(host as never, device)) return "Fire Alarm Input Modules";
+  // A relay module to the building controls stands at the DDC panel (KAL-612 fixes 161; set 10 job 04 E401 riser:
+  // "Output to DDC System").
+  if (role === "om" && isRelayOutputModule(host as never, device)) return "DDC Relay Outputs";
   return ALARM_GROUP[role] ?? null;
 }
 

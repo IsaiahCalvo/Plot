@@ -3,6 +3,7 @@ import { DSC_ALARM_TYPICALS } from "./typical-gen/presets/dsc-alarm.ts";
 import { BOSCH_ALARM_TYPICALS } from "./typical-gen/presets/bosch-alarm.ts";
 import { F141_BOSCH_TYPICALS, F141_DSC_TYPICALS } from "./typical-gen/presets/alarm-f141.ts";
 import { F155_BOSCH_TYPICALS, F155_DSC_TYPICALS } from "./typical-gen/presets/alarm-f155.ts";
+import { ALARM_I53, ALARM_I54 } from "./typical-gen/presets/alarm-relay-outputs.ts";
 import { NAPCO_HEAD_TYPICALS } from "./typical-gen/presets/napco-alarm.ts";
 import { NAPCO_POINT_TYPICALS } from "./typical-gen/presets/napco-alarm-points.ts";
 import { systemTypical } from "./typicals-builtin-systems.ts";
@@ -71,6 +72,8 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   I50: "Wired Panic Button on a NAPCO Single-Point Module, Under Desk (Potter HUSD-15BL)",
   I51: "Arming Key Switch on a NAPCO Single-Point Module (Securitron KP1)",
   I52: "Fire Alarm Input Module in the NAPCO Panel, with Fire Keypad (GEMC-F8ZCPIM, GEMC-FK1)",
+  I53: "Relay Output Module to the Building Controls (DDC): Armed and Alarm Relays (Bosch B308 on SDI2)",
+  I54: "Relay Output Module to the Building Controls (DDC): Armed and Alarm Relays (NAPCO GEMC-RM3008 on the Burg Bus)",
 };
 
 /**
@@ -86,9 +89,9 @@ const PER_DEVICE: Readonly<Record<string, Readonly<Record<string, number>>>> = {
 const DSC_MAKERS = ["DSC", "Bosch", "GRI", "Potter", "Securitron", "Eastern DataComm"];
 const BOSCH_MAKERS = ["Bosch", "GRI", "Potter", "Securitron", "Eastern DataComm"];
 const NAPCO_MAKERS = ["NAPCO", "Bosch", "GRI", "Potter", "Securitron", "Eastern DataComm"];
-const NAPCO_SET: readonly TypicalSpec[] = [...NAPCO_HEAD_TYPICALS, ...NAPCO_POINT_TYPICALS];
+const NAPCO_SET: readonly TypicalSpec[] = [...NAPCO_HEAD_TYPICALS, ...NAPCO_POINT_TYPICALS, ALARM_I54];
 const DSC_SET: readonly TypicalSpec[] = [...DSC_ALARM_TYPICALS, ...F141_DSC_TYPICALS, ...F155_DSC_TYPICALS];
-const BOSCH_SET: readonly TypicalSpec[] = [...BOSCH_ALARM_TYPICALS, ...F141_BOSCH_TYPICALS, ...F155_BOSCH_TYPICALS];
+const BOSCH_SET: readonly TypicalSpec[] = [...BOSCH_ALARM_TYPICALS, ...F141_BOSCH_TYPICALS, ...F155_BOSCH_TYPICALS, ALARM_I53];
 
 export const BUILTIN_INTRUSION: readonly Typical[] = [...VERKADA_ALARM_TYPICALS, ...DSC_SET, ...BOSCH_SET, ...NAPCO_SET].map((spec) => {
   const dsc = DSC_SET.includes(spec);

@@ -44,8 +44,8 @@ Cross-cutting: `ada-and-heights.md` (ADA 307/308/309 limits, NFPA 72 strobes, de
 | verkada-video.md | 13 cameras, 4 sensors, horn, panic button |
 | verkada-alarms.md | BP52, BE32, BK22, BR11, BZ32, GRI 4460A (Types I1 to I6) |
 | dsc.md | HS2128, PTD1640U, HSM2108, HS2LCD, Bosch ISC-PDL1-W18G, SD-15W (Types I18 to I23) |
-| bosch-intrusion.md | B9512G, D1640, D126, B208, B942, Potter HUSD-15BL, GRI TS-20 (Types I26 to I32, E5) |
-| napco-intrusion.md | GEMC-BURG256KT, GEMC-NL-MOD, GEMC-BSLC, GEMC-BSLC-1PT, GEMC-BK1, GEMC-EZM8, GEMC-F8ZCPIM (Types I43 to I52) |
+| bosch-intrusion.md | B9512G, D1640, D126, B208, B942, B308, Potter HUSD-15BL, GRI TS-20 (Types I26 to I32, I53, E5) |
+| napco-intrusion.md | GEMC-BURG256KT, GEMC-NL-MOD, GEMC-BSLC, GEMC-BSLC-1PT, GEMC-BK1, GEMC-EZM8, GEMC-F8ZCPIM, GEMC-RM3008 (Types I43 to I52, I54) |
 | i-pro.md | 7 cameras |
 | hanwha-vision.md | 1 camera |
 | pelco.md | Optera 270 (in-ceiling, pendant) and its mounts (Types R52, R53) |

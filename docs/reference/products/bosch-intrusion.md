@@ -125,3 +125,15 @@ D1640 size: **not published**; Plot draws 2.5 x 3.5 x 2.5 in. D126 size: Plot dr
 
 - No Bosch siren Typical: a siren keeps its Typical and lands on Output A (1 A at 12 VDC, QIG step 6).
 - No Bosch stencil art: the parts are drawn from their published sizes.
+
+## B308 octo-output module (Type I53, added for KAL-612 fixes 161)
+
+| Fact | Value | Source |
+|---|---|---|
+| Relays | 8 Form C, 1.0 A at 5 to 24 VDC | B308 data sheet |
+| Bus | SDI2: PWR, A, B, COM; up to 59 on a B9512G | B308 data sheet |
+| Draw | 22 mA, plus 16 mA a relay; 150 mA with all on | B308 data sheet |
+| Size and mounting | 2.9 x 5.0 x 0.6 in, in the panel's enclosure or a D203 | B308 data sheet |
+| Wire | SDI2 up to 400 ft of 22 AWG, 1,000 ft of 18 AWG | B308 data sheet |
+
+Source: Bosch B308 data sheet. https://cdn.shopify.com/s/files/1/0253/7553/9281/files/B308-Datasheet.pdf

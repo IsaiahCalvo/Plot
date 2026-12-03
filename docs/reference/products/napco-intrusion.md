@@ -52,4 +52,4 @@ E401 notes 4 and 5; set 10 job 03 E505 note 7). The motion and glass break detec
 | GEMC-BK1 keypad (I45) | 110 mA (120 mA with its 4-zone EZM), 5-7/8 x 4-3/8 x 1 in, 22 AWG 1,000 ft divided by the keypads | BK1 spec sheet |
 | GEMC-EZM8 expander (I44) | 8 zones, 60 mA, on the burg bus | vol. 3 |
 | GEMC-F8ZCPIM, GEMC-FK1 (I52) | fire alarm input module and fire keypad, shown on every NAPCO design read | set 10 job 04 E401 note 1 |
-| GEMC-RM3008 relay module | 8 relays, 22 mA + 12 mA a relay, contacts 2 A at 30 V | vol. 3, FAQ 850 |
+| GEMC-RM3008 relay module (I54) | 8 relays, 22 mA + 12 mA a relay, contacts 2 A at 30 V; armed and alarm to the building controls | vol. 3, FAQ 850; set 10 job 04 E401 note 6 |
