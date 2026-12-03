@@ -24,11 +24,12 @@ let hooks: Hooks | null = null;
 let dialog: SuiteDialog | null = null;
 let sending = false;
 const told = new Set<string>();
-/** KAL-581: when each job's file last went online, and why uploads stopped this session. */
-const uploadedAt = new Map<string, number>();
+/** KAL-581: when each job can next upload, and why uploads stopped this session. */
+const nextUploadAt = new Map<string, number>();
 const noUpload = new Set<string>();
 let uploadsOff = false;
 const UPLOAD_EVERY_MS = 5 * 60_000;
+const UPLOAD_RETRY_MS = 15_000;
 /** Jobs being copied to this computer, so a second click waits. */
 const copying = new Set<string>();
 
@@ -160,22 +161,26 @@ export async function sendShared(listAgain = false): Promise<void> {
   }
 }
 
-/** Put each shared job's newest save online (at most every five minutes a job), so others can open it. */
+/** Put each shared job's newest save online. Failed uploads can retry sooner than successful ones. */
 async function uploadFiles(local: readonly LocalJob[]): Promise<void> {
   const suite = suiteState();
   for (const file of filesToUpload(local, suite.jobs, suite.projects)) {
-    if (uploadsOff || noUpload.has(file.jobId) || Date.now() - (uploadedAt.get(file.jobId) ?? 0) < UPLOAD_EVERY_MS) continue;
+    if (uploadsOff || noUpload.has(file.jobId) || Date.now() < (nextUploadAt.get(file.jobId) ?? 0)) continue;
     const text = await readRaw(file.path);
     if (text === null) continue;
-    uploadedAt.set(file.jobId, Date.now());
     const answer = await uploadJobFile(file.jobId, file.revision, text);
-    if (answer.stored) continue;
+    if (answer.stored) {
+      nextUploadAt.set(file.jobId, Date.now() + UPLOAD_EVERY_MS);
+      continue;
+    }
     if (answer.stop) {
       // "Full" and "not set up" hold for every job; the rest for this one.
       if (/used up|isn't set up/.test(answer.problem)) uploadsOff = true;
       else noUpload.add(file.jobId);
       // Not set up is no news to the designer: the job works as it always did.
       if (/isn't set up/.test(answer.problem)) continue;
+    } else {
+      nextUploadAt.set(file.jobId, Date.now() + UPLOAD_RETRY_MS);
     }
     const said = `${file.path}\n${answer.problem}`;
     if (!told.has(said)) {
