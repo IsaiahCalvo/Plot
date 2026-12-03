@@ -18,7 +18,7 @@ import { floorText } from "../floor-label.ts";
 import { endOfSale } from "../end-of-sale.ts";
 import { cameraBlockModel, deviceField, hasExtender, hasWireGuardField, lockPowerValue, type Device } from "../device.ts";
 import { SURE_FI_KIT, wirelessLinkOf } from "../door-wireless-link.ts";
-import { deviceLeaves } from "../door-leaves.ts";
+import { deviceLeaves, rowLeaves } from "../door-leaves.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
 import { contractorBox, jobOwnerFurnishes, ownerHoldsPart } from "../owner-furnish.ts";
 import { OWNERS_NEW_SWITCH } from "../wall-fields/rack-fill.ts";
@@ -1071,7 +1071,8 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
         const at = owner ? `owner\u0000${key}` : key;
         const entry = parts.get(at) ?? { maker: part.maker, part: part.partNumber, description: words.replace(/\s*\(by others\)\s*$/i, ""), qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(), byOthers: byOthers || owner, ...(owner ? { owner: true } : {}), pole: poleBoxes.has(part.key) };
         // A row on each leaf buys twice on a pair of doors (Whippany Actuation, job 95 gap 2; Mountainside, job 17 gap 15).
-        entry.qty += part.perLeaf ? list.reduce((sum, device) => sum + each * deviceLeaves(device, typical), 0) : list.length * each;
+        // A pair typed on a single-door Typical buys its door contact on each leaf (door-leaves.ts rowLeaves; fixes 163).
+        entry.qty += list.reduce((sum, device) => sum + each * rowLeaves(part, device, typical), 0);
         entry.codes.add(typicalCode(typical));
         for (const device of list) entry.systems.add(deviceSystem(host, device));
         list.forEach((device) => entry.ids.add(device.id));

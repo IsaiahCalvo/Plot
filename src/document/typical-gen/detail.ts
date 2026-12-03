@@ -270,6 +270,10 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
     const nat = spec.layout?.notesAt;
     notesY = nat ? pt(nat[1]) + titleDrop : ey + elev.floorY + pt(26.52);
     notesX = nat ? pt(nat[0]) : pt(34.02);
+    // A long key list (an operator door's nine or ten rows) pushes the notes down rather than printing over them. The
+    // short heading may stand beside the list's last row; the first paragraph starts about 10 pt under the heading.
+    const keysBottom = at ? 0 : ey + elev.ceilingY + pt(21.37) + keys.height;
+    if (keysBottom > notesY + pt(7)) notesY = keysBottom - pt(7);
   } else if (spec.context.kind === "av") {
     // AV (V family): views side by side, centred; keys and notes under them, left aligned.
     const av = avViews(spec, spec.context, heights.aff);

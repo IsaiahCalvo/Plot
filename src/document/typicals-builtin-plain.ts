@@ -50,7 +50,11 @@ function door(family: string, number: number, subtitle: string, rows: Row[], wir
 }
 
 const CONTACT = row("Door Contact", "GRI", "4460A");
-const READER = row("Card Reader, OSDP");
+// The OSDP reader on a dry-relay panel door: Schlage's MT11, as EDC buys it on its Mercury doors (A33 OCVTS Jackson,
+// hub job 168; A38 Linden garage calculator; A49). "Card Reader, OSDP" with no model printed TBD on the BOM's lead row of
+// every Mercury door (blind test set 10 job 02: A48, A52 and A59 doors, 21 readers TBD). Swap it with typical swap-part.
+export const MERCURY_READER_ROW: Row = row("Multi-Technology Mullion Card Reader, OSDP", "Schlage", "MT11");
+const READER = MERCURY_READER_ROW;
 const MORTISE = others("Electrified Mortise Lock with REX Switch");
 const HINGE = others("Electrified Power Transfer Hinge");
 const BOX = others("Junction Box");

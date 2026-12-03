@@ -68,7 +68,7 @@ export const LETTER_GAP = 0.08;
  * boards stack in one column at their own sizes, an LP1501 over an MR16IN, shrunk alike only when they
  * would run past `column.h`.
  */
-function slots(ink: Ink, key: Key, build: PanelBuild, boards: readonly PlacedBoard[], x: number, y: number, s: number, column?: { readonly w: number; readonly h: number }): void {
+function slots(ink: Ink, key: Key, build: PanelBuild, boards: readonly PlacedBoard[], x: number, y: number, s: number, column?: { readonly w: number; readonly h: number }, fitH?: number): void {
   if (column && boards.length > 1) {
     const sizes = boards.map((b) => ({ w: Math.min(b.product.w || SLOT.w, column.w), h: Math.min(b.product.h || SLOT.h, SLOT.h) }));
     const need = sizes.reduce((sum, one) => sum + one.h, 0) + SLOT.gap * (boards.length - 1);
@@ -82,13 +82,18 @@ function slots(ink: Ink, key: Key, build: PanelBuild, boards: readonly PlacedBoa
     });
     return;
   }
+  // Two columns; rows past the room given (`fitH`, inches) draw shorter so they stay inside: the seventh board on a
+  // Trove2's door drew past its frame (blind test set 10, job 01 bug 4).
+  const rows = Math.ceil(boards.length / 2);
+  const k = fitH === undefined ? 1 : Math.min(1, (fitH - SLOT.gap * (rows - 1)) / (rows * SLOT.h));
+  const size = k < 1 ? { w: SLOT.w, h: SLOT.h * k } : undefined;
   boards.forEach((b, i) => {
     const col = i % 2;
     const row = Math.floor(i / 2);
     const bx = x + col * (SLOT.w + SLOT.gap) * s;
-    const by = y + row * (SLOT.h + SLOT.gap) * s;
-    boardBox(ink, key, b, boardName(build, b), bx, by, s);
-    ink.hit(bx, by, SLOT.w * s, SLOT.h * s, `device:${build.panel.device.id}`, `Board ${b.position} on ${build.panel.tag}`, boardShows(build, b));
+    const by = y + row * (SLOT.h * k + SLOT.gap) * s;
+    boardBox(ink, key, b, boardName(build, b), bx, by, s, size);
+    ink.hit(bx, by, SLOT.w * s, SLOT.h * k * s, `device:${build.panel.device.id}`, `Board ${b.position} on ${build.panel.tag}`, boardShows(build, b));
   });
 }
 
@@ -180,7 +185,7 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
     ink.text(x + (enc.w * s) / 2, zone.y + 0.25, "Door", PT.head, { anchor: "middle", italic: true });
     ink.rect(x, y, enc.w * s, enc.h * s, W.frame);
     ink.rect(x + 2 * s, y + 2 * s, (enc.w - 4) * s, (enc.h - 4) * s, W.thin);
-    slots(ink, key, build, door, x + (enc.w / 2 - SLOT.w - SLOT.gap / 2) * s, y + 3 * s, s);
+    slots(ink, key, build, door, x + (enc.w / 2 - SLOT.w - SLOT.gap / 2) * s, y + 3 * s, s, undefined, enc.h - 6);
     ink.balloon(x + 0.18, y + enc.h * s - 0.18, encKey, PT.small);
     x += enc.w * s + gap;
   }

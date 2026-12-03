@@ -1,4 +1,5 @@
 import { jobLocksByOthers, locksByOthersTypical } from "./lock-others.ts";
+import { jobOperatorsByContractor, operatorsByContractorTypical } from "./operator-furnish.ts";
 import { cableTypeByCode, cableTypeIdFor, parseCableTypes, type CableType } from "./cable-types.ts";
 import type { CableSpec } from "./device-links.ts";
 import { parseTypicals } from "./typicals-parse.ts";
@@ -100,7 +101,9 @@ export function copyLibraryTypical(
     library: { id: libraryIdOf(source), version: source.library?.version ?? 1 },
   };
   // A job whose locks are all by the door supplier takes each new door Typical's lock hardware by others too (lock-others.ts).
-  return { typical: jobLocksByOthers(job) ? locksByOthersTypical(typical) : typical, cableTypes: carried.cableTypes };
+  // A job whose contractor furnishes the door operators and buttons buys them on each new door Typical (operator-furnish.ts).
+  const locked = jobLocksByOthers(job) ? locksByOthersTypical(typical) : typical;
+  return { typical: jobOperatorsByContractor(job) ? operatorsByContractorTypical(locked) : locked, cableTypes: carried.cableTypes };
 }
 
 /**
