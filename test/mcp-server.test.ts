@@ -71,7 +71,7 @@ describe("plot mcp", () => {
     expect(replies[0].result).toMatchObject({ protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "plot" } });
     expect(replies[1].result).toEqual({});
     const tools = replies[2].result.tools;
-    expect(tools).toHaveLength(15);
+    expect(tools).toHaveLength(18);
     expect(tools.find(({ name }: { name: string }) => name === "plot_place_typical")).toMatchObject({
       inputSchema: { type: "object", required: ["typical", "sheet", "block", "x", "y"] },
       annotations: { readOnlyHint: false, idempotentHint: false, destructiveHint: false },

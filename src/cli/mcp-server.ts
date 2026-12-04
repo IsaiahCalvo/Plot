@@ -4,7 +4,10 @@ import type { Readable, Writable } from "node:stream";
 import { commandsFor, findCommand, runCommand, usageFlags, type CommandReply } from "../agent/commands.ts";
 import { callPlotTool, plotTools, record, requireNoStdin } from "../agent/mcp-tools.ts";
 
+import { cloudJobTool } from "./cloud-jobs.ts";
+
 type ServerOptions = {
+  token?: string;
   root: string;
   file?: string;
   remote?: (argv: readonly string[]) => Promise<CommandReply>;
@@ -85,6 +88,7 @@ function cliJobCommand(usage: string, command: string): boolean {
 }
 
 async function execute(options: ServerOptions, name: string, args: Record<string, unknown>): Promise<unknown> {
+  if (name.startsWith("plot_cloud_")) return cloudJobTool(name, args, options.root, options.token);
   if (name === "plot_list_commands") {
     const standard = new Set(commandsFor(false));
     return commandsFor(true).map((command) => ({

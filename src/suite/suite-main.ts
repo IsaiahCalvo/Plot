@@ -5,6 +5,7 @@
  * again, say something) and calls in at three points: the landing's HTML, its
  * binding, and each fresh job list. Everything else about Survey lives here.
  */
+import { bindTurnstile, siteKey, turnstileResponse } from "./turnstile.ts";
 import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { jobIdFor, type SuiteLink } from "../document/suite-link.ts";
 import { cancelProjectInvite, downloadJobFile, inviteToProject, listProjectInvites, onSuiteChange, refreshSuite, removeJob, resendProjectInvite, sendJobs, signIn, signOut, startSuite, suiteState, uploadJobFile } from "./suite-account.ts";
@@ -405,9 +406,10 @@ export function bindSuiteLanding(root: ParentNode): void {
       setDialog(null);
     }
   });
+  void bindTurnstile(root.querySelector<HTMLElement>("[data-suite-captcha]"));
   root.querySelector("#suite-sign-in-form")?.addEventListener("submit", (event) => {
     event.preventDefault();
-    void submitSignIn();
+    void submitSignIn(event.currentTarget as HTMLFormElement);
   });
   root.querySelector("#suite-share-form")?.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -444,12 +446,18 @@ export function bindShareButtons(root: ParentNode): void {
   });
 }
 
-async function submitSignIn(): Promise<void> {
+async function submitSignIn(form: HTMLFormElement): Promise<void> {
   if (dialog?.kind !== "sign-in" || dialog.busy) return;
   const email = document.querySelector<HTMLInputElement>("#suite-email")?.value ?? "";
   const password = document.querySelector<HTMLInputElement>("#suite-password")?.value ?? "";
+  const captchaToken = turnstileResponse();
+  if (siteKey && !captchaToken) {
+    const status = form.querySelector("[data-suite-captcha-status]");
+    if (status) status.textContent = "Complete the sign-in check first.";
+    return;
+  }
   setDialog({ ...dialog, email, busy: true, error: "" });
-  const problem = await signIn(email, password);
+  const problem = await signIn(email, password, captchaToken);
   if (problem) {
     setDialog({ kind: "sign-in", email, busy: false, error: problem });
     return;
