@@ -1252,7 +1252,7 @@ export function nextSequence(
 }
 
 /** The next number of a Series that runs across the whole job: past every Device of it, on any floor or Building. */
-function nextAcrossJob(devices: readonly Device[], series: Series, counters: TagCounters | undefined): number {
+export function nextAcrossJob(devices: readonly Device[], series: Series, counters: TagCounters | undefined): number {
   const used = devices.filter((device) => device.seriesId === series.id).map((device) => device.sequence);
   for (const device of devices) {
     const named = sequenceInName(device.name, series, device.buildingFloor);

@@ -368,7 +368,7 @@ function choicesFor(document: PlotDocument, item: WalkItem): { blockId: string; 
  * skipped the second item even in an empty job. Keeping the first id and giving a duplicate a deterministic
  * id preserves both items on their pages and still recognizes both as already here on a second import.
  */
-function distinctWalkSuiteId(raw: string, item: WalkItem, used: Set<string>): string {
+export function distinctWalkSuiteId(raw: string, item: Pick<WalkItem, "source" | "pageId">, used: Set<string>): string {
   if (!raw) return "";
   if (!used.has(raw)) {
     used.add(raw);

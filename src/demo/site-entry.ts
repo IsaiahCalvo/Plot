@@ -4,11 +4,11 @@
 // scripts stay the same size and the samples load only when they are needed.
 import "../styles/app.css";
 import "./demo.css";
-import { installDemoApi, storedSeedEdition } from "./demo-api.ts";
+import { installDemoApi, storedSeedEdition, writeStore, settleDemoWrites } from "./demo-api.ts";
 import { loadArt } from "../document/typical-gen/art.ts";
 import { holdUntilArt } from "./art-gate.ts";
 import { listenForArrivals, showReceivePage } from "./move-receive.ts";
-import { showSendPage } from "./move-send.ts";
+import { downloadJobs, showSendPage } from "./move-send.ts";
 import { moveRoute, showMoveBanner } from "./move-ui.ts";
 
 const PREFIX = "plot.site";
@@ -70,8 +70,18 @@ async function startApp(): Promise<void> {
     seedEdition: SEED_EDITION,
     jobsRoot: "This browser",
   });
-  // The hosted demo has no job files on disk to share: no Survey sign-in here (KAL-580).
-  (globalThis as { plotSuiteOff?: boolean }).plotSuiteOff = true;
+  if (import.meta.env.VITE_PLOT_SUITE_OFF === "1") {
+    (globalThis as { plotSuiteOff?: boolean }).plotSuiteOff = true;
+  }
+  document.documentElement.dataset.plotHosted = "";
+  document.addEventListener("click", async (event) => {
+    if (!(event.target instanceof Element) || !event.target.closest("[data-download-browser-jobs]")) return;
+    const status = document.querySelector<HTMLElement>("[data-download-browser-jobs-status]");
+    if (!status) return;
+    writeStore();
+    await settleDemoWrites();
+    await downloadJobs(status, false);
+  });
   await import("../main.ts");
 
   // The drawing art comes after the app's own scripts, so the job shows first (typical-gen/art.ts).

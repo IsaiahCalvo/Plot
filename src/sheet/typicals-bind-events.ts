@@ -160,7 +160,7 @@ function onEditorClick(hit: (selector: string) => HTMLElement | null, typicalId:
   }
   const add = hit("[data-ty-part-add]");
   if (add) {
-    const refused = send({ type: "editTypical", typicalId, patch: { parts: [...typical.parts, { key: typical.parts.length + 1, description: "", maker: "", partNumber: "", byOthers: false }] } }, "Part added");
+    const refused = send({ type: "editTypical", typicalId, patch: { parts: [...typical.parts, { key: Math.max(0, ...typical.parts.map((part) => part.key)) + 1, description: "", maker: "", partNumber: "", byOthers: false }] } }, "Part added");
     if (refused) say(refused);
     requestAnimationFrame(() => focusKey(`part-${typical.parts.length}-description`));
     return;

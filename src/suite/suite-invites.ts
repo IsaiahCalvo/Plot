@@ -71,8 +71,8 @@ export function inviteStatus(invite: ProjectInvite): string {
 }
 
 /** Why Survey's mailer said no, in Plot's words. */
-export function inviteMailWords(status: number, error: string): string {
+export function inviteMailWords(status: number, _error: string): string {
   if (status === 403) return "Survey emails invites only from a Pro plan. The invite is saved: upgrade in Survey, then press Resend.";
   if (status === 429) return "Too many invites this hour. The invite is saved; press Resend later.";
-  return error ? `The invite is saved, but the email didn't go out: ${error}` : "The invite is saved, but the email didn't go out. Press Resend.";
+  return "The invite is saved, but the email didn't go out. Press Resend.";
 }

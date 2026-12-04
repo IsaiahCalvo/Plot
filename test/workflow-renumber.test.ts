@@ -38,6 +38,18 @@ describe("Renumber (audit 7, Visio's Number Shapes)", () => {
     expect(flipped.devices.find((device) => device.id === c2!.id)!.sequence).toBe(2);
   });
 
+  it("gives movers fresh across-job numbers after the existing run", () => {
+    let document = cameras([[1, 1], [2, 1], [3, 1]]);
+    const [mover, stay, unpicked] = document.devices;
+    document = applyAction({ document, action: { type: "renumberDevices", across: "job", deviceIds: [mover!.id, stay!.id, unpicked!.id] } });
+    const plan = renumberPlan({
+      stencil: document.stencil, devices: document.devices,
+      deviceIds: [mover!.id, stay!.id], moved: new Set([mover!.id]),
+    });
+    expect(plan.get(mover!.id)?.sequence).toBe(4);
+    expect(plan.get(stay!.id)?.sequence).toBe(2);
+  });
+
   it("hands a part of a Series back its own numbers, so the rest keep theirs", () => {
     const document = cameras([[1, 1], [2, 1], [3, 1], [4, 1]]);
     const [, b, c, d] = document.devices;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, type PlotAction, type PlotDocument } from "../src/document/model.ts";
+import { applyAction, parsePlot, serializePlot, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { bomSchedule } from "../src/document/set-schedules/bom.ts";
 
@@ -70,4 +70,17 @@ describe("Bill of Materials typed Model on paging and readers (Nov 9 audit: Kent
     const intercom = model(base, 0, "TD53");
     expect([...rows(intercom, "Blocks"), ...rows(intercom, "Parts")].map((cells) => cells[4])).not.toContain("TD53");
   });
+});
+
+it("keeps the third Typical part keyed to the drawing after deleting the second", () => {
+  let doc = newProjectDocument({ name: "Door" });
+  const typical = doc.typicals.find((one) => one.id === "a2")!;
+  const part = typical.parts[0]!;
+  const lock = { ...part, key: 3, description: "Lock", maker: "Lock maker", partNumber: "Lock model" };
+  doc = act(doc, { type: "editTypical", typicalId: typical.id, patch: { parts: [{ ...part, key: 1 }, { ...part, key: 2 }, lock] } });
+  const before = doc.typicals.find((one) => one.id === typical.id)!;
+  doc = act(doc, { type: "editTypical", typicalId: typical.id, patch: { parts: before.parts.filter((row) => row.key !== 2) } });
+  const saved = parsePlot(serializePlot(doc)).typicals.find((one) => one.id === typical.id)!;
+  expect(saved.parts.map((row) => row.key)).toEqual([1, 3]);
+  expect(saved.parts[1]).toMatchObject(lock);
 });

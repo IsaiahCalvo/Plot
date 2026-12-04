@@ -78,7 +78,9 @@ export function renderFieldReviewHtml(input: { suggestions: readonly FieldSugges
       <ul class="ir-rows">${input.notes.map((note) => `<li class="fr-li"><span class="ir-why">${escapeHtml(note)}</span></li>`).join("")}</ul>
     </section>`;
   const count = input.suggestions.filter(canAccept).length;
-  const sub = fieldSummaryLine(input.suggestions.length, input.notes);
+  const pending = input.suggestions.length - count;
+  const sub = pending === 0 ? fieldSummaryLine(count, input.notes)
+    : `${count} ready to accept. ${pending} need a choice or must be added by hand.`;
   return `
     <div class="dialog-backdrop" data-field-review>
       <div class="dialog import-review" role="dialog" aria-modal="true" aria-labelledby="field-review-title">

@@ -395,6 +395,7 @@ export function renderLandingDeskHtml(
             <span class="landing-brand"><span class="landing-product">Plot</span></span>
             <span class="landing-actions">
               ${input.account?.barHtml ?? ""}
+              ${typeof document !== "undefined" && "plotHosted" in document.documentElement.dataset ? `<button type="button" class="p-btn is-ghost" data-download-browser-jobs>Download my jobs as a file</button><span role="status" data-download-browser-jobs-status></span>` : ""}
               <button type="button" class="p-btn" data-empty-open>${icon("folder", 16)}Open…</button>
               <button type="button" class="p-btn is-primary" data-empty-create>${icon("plus", 16)}New Project</button>
             </span>

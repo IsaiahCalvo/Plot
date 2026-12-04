@@ -1,6 +1,6 @@
 import { isBuildingFloor } from "./floor-label.ts";
 import { drawingNumber } from "./sheet.ts";
-import { deviceTagBuilding, devicesOfSeriesOnFloor, formatDeviceName, nextSequence, requireSeries, withTagBuildings, type Device, type Series, type SheetBuildings, type Stencil } from "./device.ts";
+import { deviceTagBuilding, devicesOfSeriesOnFloor, formatDeviceName, nextAcrossJob, nextSequence, requireSeries, withTagBuildings, type Device, type Series, type SheetBuildings, type Stencil } from "./device.ts";
 
 /**
  * Visio's Number Shapes, for Plot's tags: pick Devices, choose an order, and
@@ -138,7 +138,7 @@ function planNumbers(input: {
     const floor = floorOf(first, input.sheetFloors);
     const series = requireSeries(input.stencil, first.seriesId);
     if (series.acrossJob) {
-      jobRun(input.devices, series, group, input.sheetFloors).forEach((value, id) => plan.set(id, value));
+      jobRun(input.devices, series, group, input.sheetFloors, input.moved).forEach((value, id) => plan.set(id, value));
       continue;
     }
     const building = deviceTagBuilding(first);
@@ -171,9 +171,16 @@ function planNumbers(input: {
 }
 
 /** A Series across the job: the pick takes 1, 2, 3 … when it holds the whole Series, else the numbers it holds. */
-function jobRun(devices: readonly Device[], series: Series, group: readonly Device[], sheetFloors: SheetFloors | undefined): Map<string, { sequence: number; name: string; buildingFloor: number }> {
+function jobRun(devices: readonly Device[], series: Series, group: readonly Device[], sheetFloors: SheetFloors | undefined, moved?: ReadonlySet<string>): Map<string, { sequence: number; name: string; buildingFloor: number }> {
   const all = devices.filter((device) => device.seriesId === series.id);
-  const pool = all.length === group.length ? group.map((_, index) => index + 1) : group.map((device) => device.sequence).sort((a, b) => a - b);
+  const stays = group.filter((device) => !moved?.has(device.id));
+  const own = stays.map((device) => device.sequence).sort((a, b) => a - b);
+  const hasMovers = stays.length < group.length;
+  let next = hasMovers ? nextAcrossJob(devices.filter((device) => !moved?.has(device.id)), series, undefined) : 0;
+  let stay = 0;
+  const pool = !hasMovers && all.length === group.length
+    ? group.map((_, index) => index + 1)
+    : group.map((device) => moved?.has(device.id) ? next++ : own[stay++]!);
   const out = new Map<string, { sequence: number; name: string; buildingFloor: number }>();
   group.forEach((device, index) => {
     const floor = floorOf(device, sheetFloors);

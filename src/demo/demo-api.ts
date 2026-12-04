@@ -9,7 +9,8 @@ import { APPEARANCE_KEY } from "../shell/appearance.ts";
 import { notesLibraryRoute, type NotesLibraryStore } from "../document/notes-library-api.ts";
 import { jobTemplatesRoute, JobTemplateError, type JobTemplateStore } from "../document/job-template-api.ts";
 import { emptyNotesLibrary, NotesLibraryError, parseNotesLibrary } from "../document/notes-library.ts";
-import { parsePlotValue, type PlotDocument } from "../document/model.ts";
+import { parseSuiteLink } from "../document/suite-link.ts";
+import { parsePlotValue, serializePlot, type PlotDocument } from "../document/model.ts";
 import { collectReferencedBlobIds, extractBlobsFromJson, packDeduplicatedJson, unpackDeduplicatedJson } from "../document/blob-dedupe.ts";
 import { renderDraftPdf, renderIssuePdf, type PrintScope } from "../document/print.ts";
 import { inspectIssuePdf } from "../document/pdf-write.ts";
@@ -180,6 +181,10 @@ function pruneOrphanBlobs(): void {
   if (!big.hasBlobPool || !big.pruneBlobs) return;
   const live = collectReferencedBlobIds(big.getItem(STORE_KEY), big.getItem(BACKUPS_KEY));
   big.pruneBlobs(live);
+}
+
+export async function settleDemoWrites(): Promise<void> {
+  await big.settled();
 }
 
 export function writeStore(): void {
@@ -397,14 +402,14 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   // Plot Nightly's company labor rates, kept in this browser.
   if (method === "GET" && url === "/api/labor-rates") {
     try {
-      return json(200, { rates: JSON.parse(localStorage.getItem("plot.demo.labor-rates.v1") ?? "{}") as unknown });
+      return json(200, { rates: JSON.parse(localStorage.getItem(key("labor-rates.v1")) ?? "{}") as unknown });
     } catch {
       return json(200, { rates: {} });
     }
   }
   if (method === "POST" && url === "/api/labor-rates") {
     try {
-      localStorage.setItem("plot.demo.labor-rates.v1", JSON.stringify((await body(init)).rates ?? {}));
+      localStorage.setItem(key("labor-rates.v1"), JSON.stringify((await body(init)).rates ?? {}));
     } catch {
       return json(400, { error: "This browser keeps no storage, so Plot can't save the company rates" });
     }
@@ -438,8 +443,42 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     return json(200, { library });
   }
   if (method === "GET" && url === "/api/plots") {
-    const plots = Object.keys(store).sort().map((p) => ({ name: p.split("/")[1], path: p, jobFolder: p.split("/")[0] }));
+    const revs = readRevs();
+    const plots = Object.keys(store).sort().map((path) => {
+      const document = store[path]!;
+      const [jobFolder, name] = path.split("/");
+      return {
+        name, path, jobFolder, projectName: document.project.name,
+        share: {
+          projectId: document.project.id,
+          suite: document.project.suite ?? null,
+          sheets: document.sections.reduce((count, section) => count + section.sheets.length, 0),
+          devices: document.devices.length,
+          revision: revs[path] ?? "seed",
+        },
+      };
+    });
     return json(200, { plots, canDelete: true });
+  }
+  if (method === "POST" && (url === "/api/plots/raw" || url === "/api/plots/share")) {
+    const input = await body(init);
+    if (typeof input.path !== "string" || !/\.plt$/i.test(input.path)) return json(400, { error: "Plot needs a PLT file." });
+    const path = input.path;
+    const document = load()[path];
+    if (!document) return json(404, { error: "That job is not saved in this browser." });
+    if (url.endsWith("/raw")) {
+      return new Response(serializePlot(document), { headers: { "Content-Type": "application/octet-stream" } });
+    }
+    const suite = input.link === null ? null : parseSuiteLink(input.link);
+    if (input.link !== null && !suite) return json(400, { error: "That Project link is damaged. Pick the Project again." });
+    const { suite: _old, ...project } = document.project;
+    const revision = nextRev();
+    persist({ ...load(), [path]: { ...document, project: suite ? { ...project, suite } : project } });
+    writeRevs({ ...readRevs(), [path]: revision });
+    writeStore();
+    await big.settled();
+    if (failed.has("jobs")) return json(507, { error: NO_ROOM });
+    return json(200, { path, revision, suite });
   }
   const jobPlots = /^\/api\/jobs\/([^/]+)\/plots$/.exec(url);
   if (method === "GET" && jobPlots) {
@@ -515,7 +554,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     const document = parsePlotValue(b.document);
     const to = `${from.split("/")[0]}/${fileNameFor(String(b.name))}`;
     const revs = readRevs();
-    if (!store[from]) return json(409, { error: `${from.split("/")[1]} is no longer in this demo.`, code: "missing" });
+    if (!store[from]) return json(409, { error: `${from.split("/")[1]} is not in this browser.`, code: "missing" });
     if (typeof b.baseRevision === "string" && (revs[from] ?? "seed") !== b.baseRevision) return json(409, { error: "This job changed in another window since this one last saved.", code: "stale" });
     if (to !== from && store[to]) return json(409, { error: `${to.split("/")[1]} already exists in this job folder. Pick another name.`, code: "exists" });
     const next = { ...store, [to]: document };
@@ -552,12 +591,12 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     void showIssuedPdf(bytes, name);
     return json(200, { path: `${name} (shown on screen)`, pageCount: inspection.pageCount, mediaBoxes: inspection.mediaBoxes });
   }
-  if (url.startsWith("/api/plots/patching-xlsx")) return json(404, { error: "The test site keeps no job Excel file. Use Import Excel instead." });
+  if (url.startsWith("/api/plots/patching-xlsx")) return json(404, { error: "The job Excel file needs the Plot app on your computer. Use Import Excel instead." });
   // The makers' art is licensed for EDC's drawings only, so the browser build carries none: racks show plain faces.
   if (method === "GET" && url === "/api/vendor-art") return json(200, { dir: null, bundles: [], errors: [] });
   if (method === "GET" && url.startsWith("/api/agent/revision")) return json(200, { revision: null, label: null });
   // Maps go through the local app on his computer (src/node/map-api.ts); this site has none.
-  if (url.startsWith("/api/map/")) return json(503, { error: "Maps need the Plot app on your computer. This test site can't reach map services." });
+  if (url.startsWith("/api/map/")) return json(503, { error: "Maps need the Plot app on your computer." });
   return json(404, { error: "Plot can't find that" });
 }
 
@@ -688,9 +727,9 @@ export async function installDemoApi(next: DemoOptions): Promise<void> {
   catchPdfDownloads();
   const real = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.pathname + input.search : input.url;
-    const path = url.replace(/^https?:\/\/[^/]+/, "");
-    if (path.startsWith("/api/")) {
+    const url = new URL(typeof input === "string" || input instanceof URL ? input : input.url, window.location.href);
+    const path = url.pathname + url.search;
+    if (url.origin === window.location.origin && path.startsWith("/api/")) {
       try {
         return await handle(path, init);
       } catch (error) {

@@ -1,5 +1,5 @@
 /**
- * KAL-580: sign in to Plot with a Survey account, and reach Survey's job list.
+ * KAL-580: sign in to Plot with a Kal Voe account, and reach Survey's job list.
  *
  * Plot talks to Survey's database straight from the page, with Survey's public
  * key: the row rules there decide what a person may see and change. The
@@ -76,10 +76,10 @@ export async function startSuite(): Promise<void> {
 
 /** Plain words for what Survey's sign-in said. */
 export function signInWords(message: string): string {
-  if (/invalid login credentials/i.test(message)) return "That email and password don't match a Survey account.";
+  if (/invalid login credentials/i.test(message)) return "That email and password don't match a Kal Voe account.";
   if (/email not confirmed/i.test(message)) return "Confirm your email first. Survey sent you a link.";
   if (/fetch|network/i.test(message)) return "Plot can't reach Survey. Check the internet connection and try again.";
-  return message;
+  return "Plot couldn’t sign you in. Try again.";
 }
 
 export async function signIn(email: string, password: string): Promise<string | null> {
@@ -118,7 +118,7 @@ export async function refreshSuite(): Promise<void> {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error);
-    set({ online: false, problem: /fetch|network/i.test(message) ? "Offline. Shared jobs send when Plot is back online." : `Survey's job list didn't load: ${message}` });
+    set({ online: false, problem: /fetch|network/i.test(message) ? "Offline. Shared jobs send when Plot is back online." : "The shared job list didn't load. Try again." });
   }
 }
 
@@ -127,7 +127,7 @@ export async function sendJobs(jobs: readonly JobToSend[]): Promise<{ path: stri
   const failed: { path: string; problem: string }[] = [];
   for (const job of jobs) {
     const { error } = await suite().rpc("plot_save_job", job.row);
-    if (error) failed.push({ path: job.path, problem: /row-level security|permission/i.test(error.message) ? "You can't change jobs in that Project. Ask its owner to make you an editor." : error.message });
+    if (error) failed.push({ path: job.path, problem: /row-level security|permission/i.test(error.message) ? "You can't change jobs in that Project. Ask its owner to make you an editor." : "Plot couldn’t share that job. Try again." });
   }
   // Only a send that landed changes the list; read it again then, never after failures alone.
   if (failed.length < jobs.length) await refreshSuite();
@@ -137,7 +137,7 @@ export async function sendJobs(jobs: readonly JobToSend[]): Promise<{ path: stri
 /** Take a job out of its Project in Survey's list. The file stays on the computer. */
 export async function removeJob(jobId: string): Promise<string | null> {
   const { error } = await suite().rpc("plot_remove_job", { p_id: jobId });
-  if (error) return error.message;
+  if (error) return "Plot couldn’t remove the shared job. Try again.";
   await refreshSuite();
   return null;
 }
@@ -220,6 +220,7 @@ export type FileAnswer = { readonly stored: true; readonly bytes?: number } | { 
 
 /** Plain words for why a job file isn't in Plot's file store; `stop` means don't try again this session. */
 export function fileWords(reason: string): { problem: string; stop: boolean } {
+  if (reason === "not_signed_in") return { problem: "Sign in again.", stop: true };
   if (reason === "full") return { problem: "Plot's online file space for this month is used up, so the file stays on this computer.", stop: true };
   if (reason === "off") return { problem: "Plot's online file store isn't set up yet, so the file stays on this computer.", stop: true };
   if (reason === "too_big") return { problem: "The job file is over 200 MB, too big to keep online.", stop: true };
@@ -228,13 +229,23 @@ export function fileWords(reason: string): { problem: string; stop: boolean } {
 }
 
 async function fileCall(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const reply = await invokeFileCall(body);
+  if (reply.reason === "not_signed_in" || reply.error === "not_signed_in") {
+    await signOut().catch(() => undefined);
+    set({ problem: "Sign in again." });
+    return { ...reply, reason: "not_signed_in" };
+  }
+  return reply;
+}
+
+async function invokeFileCall(body: Record<string, unknown>): Promise<Record<string, unknown>> {
   const { data, error } = await suite().functions.invoke("plot-job-file", { body });
   if (error) {
     const reply = (error as { context?: Response }).context;
     const parsed = reply ? ((await reply.json().catch(() => ({}))) as Record<string, unknown>) : {};
     if (typeof parsed.error === "string") return { stored: false, reason: parsed.error, error: parsed.error };
     // No such function yet (Survey not deployed): the same as not set up.
-    return { stored: false, reason: reply?.status === 404 ? "off" : "unavailable" };
+    return { stored: false, reason: reply?.status === 401 ? "not_signed_in" : reply?.status === 404 ? "off" : "unavailable" };
   }
   return (data ?? {}) as Record<string, unknown>;
 }
@@ -242,6 +253,7 @@ async function fileCall(body: Record<string, unknown>): Promise<Record<string, u
 /** Put one shared job's file in Plot's file store, so others can open it. */
 export async function uploadJobFile(jobId: string, revision: string, text: string): Promise<FileAnswer> {
   try {
+    // R2 signs Content-Length. Keep the PUT body a Uint8Array of this exact size.
     const bytes = new TextEncoder().encode(text);
     const link = await fileCall({ op: "upload", jobId, revision, bytes: bytes.byteLength });
     if (link.stored !== true || typeof link.url !== "string") return { stored: false, ...fileWords(String(link.reason ?? "unavailable")) };

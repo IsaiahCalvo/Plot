@@ -1,3 +1,4 @@
+import { fieldSuggestions } from "../src/document/field-changes.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -263,6 +264,18 @@ describe("plot job import-kvjob: a walk from Walkthru", () => {
     expect(onP1.suiteId).not.toBe(onP2.suiteId);
     expect(onP1.wing).toBe("East");
     expect(deviceField(onP1, "location")).toBe("Main Entry");
+
+    const unchanged = fieldSuggestions(after, pkg).suggestions;
+    expect(unchanged.filter((s) => s.kind === "move" || s.kind === "location" || s.kind === "new")).toEqual([]);
+    const returned = {
+      ...pkg,
+      sourceApp: "survey",
+      items: pkg.items.map((item) => ({ ...item, position: { x: item.position.x + 0.05, y: item.position.y } })),
+    };
+    const walkMoves = fieldSuggestions(after, { ...returned, sourceApp: "walkthru" }).suggestions.filter((s) => s.kind === "move");
+    const surveyMoves = fieldSuggestions(after, returned).suggestions.filter((s) => s.kind === "move");
+    expect(walkMoves.map((s) => s.deviceId)).toEqual([onP2.id, onP1.id]);
+    expect(surveyMoves).toEqual(walkMoves);
 
     // Re-importing the exact same .kvjob recognizes both devices as already here and adds nothing.
     const again = await ok("job", "import-kvjob", "DUP", file);
