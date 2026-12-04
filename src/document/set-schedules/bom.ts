@@ -2373,7 +2373,10 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
   const underHeadEnd = own.filter((device) => boards.has(device.id));
   const models = [...new Set(underHeadEnd.map((device) => boards.get(device.id)!))];
   const headEndWords = underHeadEnd.length ? `Head End buys the ${underHeadEnd.length === 1 ? "" : `${underHeadEnd.length} `}${models.length === 1 ? models[0]! : "Verkada"} ${underHeadEnd.length === 1 ? "controller" : "controllers"}.` : "";
-  const totalWords = [leftOutWords(host, riding), headEndWords].filter(Boolean).map((words) => (/[.]$/.test(words) ? words : `${words}.`)).join(" ");
+  const plotted = host.devices.filter((device) => device.placement.kind === "placed" && blockOf(host, device)?.categoryId !== "furniture");
+  const plottedHeadEnd = plotted.filter((device) => blockOf(host, device)?.figure === "acp" || boards.has(device.id)).length;
+  const plottedWords = plotted.length ? `Plotted: ${plotted.length - plottedHeadEnd} field devices + ${plottedHeadEnd} head-end controller${plottedHeadEnd === 1 ? "" : "s"} = ${plotted.length} devices.` : "";
+  const totalWords = [leftOutWords(host, riding), headEndWords, plottedWords].filter(Boolean).map((words) => (/[.]$/.test(words) ? words : `${words}.`)).join(" ");
   const locked = (list: readonly SetGroup[]): SetGroup[] => list.map((group) => ({ ...group, rows: group.rows.map((row) => (row.target?.startsWith(BOM_ITEM_ROW) ? row : { ...row, locked: COUNTED })) }));
   const baseGroups = locked([deviceGroup(host, own.filter((device) => !poles.includes(device) && !boards.has(device.id))), poleGroup(poles), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, [...moved, ...host.devices.filter((device) => statusOf(device) === "existing" && !!device.relocatedFrom)]), headEndGroup(host), cableGroup(host, devices), pathwayGroup(host)]);
   // The base bid's loose items end the base bid, ahead of every add alternate: Anchorage's BOM printed "Add Alternate 1
@@ -2385,7 +2388,7 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
     groups,
     // The Blocks count adds up the Blocks rows: a panel Head End buys has no row there (set 1 Lopatcong MS round 13: Total
     // "Blocks 8" over rows adding to 7 once the AC12 moved to Head End), so it leaves the count, and the words say where it went.
-    ...(own.length > 0 ? { total: ["Total", "", "Blocks", "", "", String(own.length - underHeadEnd.length), headEndWords ? totalWords : leftOutWords(host, riding)] } : {}),
+    ...(own.length > 0 ? { total: ["Total", "", "Blocks", "", "", String(own.length - underHeadEnd.length), totalWords] } : {}),
   };
 }
 

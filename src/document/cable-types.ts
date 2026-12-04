@@ -179,6 +179,11 @@ export function cableTypeIdFor(code: string): string {
  * or Typical set to one brings it in (withCablesNamed).
  */
 const ON_DEMAND_CABLES: readonly Seed[] = [
+  ["A13", "23AWG – 4P, Shielded", "Ethernet / HDBaseT (CAT 6A)", "", ""],
+  ["J4", "RG59/U, 75 Ω", "Ethernet over Coax (BNC)", "", ""],
+  ["J5", "RG6/U, 75 Ω", "Ethernet over Coax (BNC)", "", ""],
+  ["N4", "6 Strand, OM4 Multimode, Armored", "Fiber Optic Backbone", "", "", "Indoor / Outdoor"],
+  ["U1L", "14AWG – 2C", "Speaker Line, 25 V / 70 V, Longest Run", "", ""],
   // A long outdoor run with no pole switch (Hillsdale Memorial Park, blind test set 2 job 06): EDC's Verkada calculator
   // 3.7 buys 3 x 1000 ft Paige 258320804, "22-4P OSP SOL BC GAMECHANGER MDPE DIRECT BURIAL FLOODED", and its drawing
   // runs every pole camera home to one switch on "3000' Gamechanger Direct Burial Cat6". Paige's data sheet: 22 AWG

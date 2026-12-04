@@ -32,7 +32,7 @@ export function inOutWord(location: string, typicalOutdoor: boolean): "Outdoor" 
   return typicalOutdoor ? "Outdoor" : "Indoor";
 }
 import { lensRange } from "../typical-gen/camera-lens.ts";
-import { DEFAULT_HEADING_DEG, headHeadingsDeg, purposeOf, viewAngleDeg } from "../view-cone.ts";
+import { DEFAULT_HEADING_DEG, headHeadingsDeg, normalizeHeading, purposeOf, viewAngleDeg } from "../view-cone.ts";
 import { floorReachM } from "../view-cone-geometry.ts";
 import { cameraOptics } from "../view-cone-resolve.ts";
 import { bubbleCableText, byFloorThenTag, categoryIdOf, homeRuns, homeText, locationOf, sheetOf, typicalOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
@@ -139,9 +139,11 @@ export function cameraView(host: SetScheduleHost, device: Device): { model: stri
   const optics = cameraOptics(host, device);
   const typed = deviceField(device, "model");
   const mountTyped = mountHeightWords(deviceField(device, "mountHeight"));
+  const aim = device.view?.headingDeg ?? device.rotationDeg;
+  const heading = aim === undefined ? "" : `${normalizeHeading(Math.round(aim))}°`;
   if (optics.kind !== "lens") {
     const model = optics.kind === "noLens" ? optics.product : typed;
-    return { model, lens: optics.kind === "noLens" ? "No lens figures" : "", angle: "", heading: "", purpose: "", reach: "", mount: mountTyped };
+    return { model, lens: optics.kind === "noLens" ? "No lens figures" : "", angle: "", heading, purpose: "", reach: "", mount: mountTyped };
   }
   const { wide, tele } = lensRange(optics.lens);
   const lens = optics.lens.layout === "fisheye" ? "360° fisheye" : wide === tele ? `${num(wide)}°` : `${num(tele)}° to ${num(wide)}°`;
@@ -156,8 +158,8 @@ export function cameraView(host: SetScheduleHost, device: Device): { model: stri
     angle: optics.lens.layout === "fisheye" ? "" : `${num(angle)}°`,
     // Heads he aimed one by one print each heading, in head order (YMCA Camp Mason 6).
     heading: device.view?.headOffsetsDeg && optics.lens.layout === "heads"
-      ? headHeadingsDeg(optics.lens, device.view).map((d) => `${num(Math.round(d))}°`).join(", ")
-      : `${num(device.view?.headingDeg ?? DEFAULT_HEADING_DEG)}°`,
+      ? headHeadingsDeg(optics.lens, { ...device.view, headingDeg: aim }).map((d) => `${normalizeHeading(Math.round(d))}°`).join(", ")
+      : heading || `${DEFAULT_HEADING_DEG}°`,
     purpose: purpose.label,
     reach: reachM > 0 ? `${Math.round(reachM * FT_PER_M)} ft` : "Too high",
     mount,

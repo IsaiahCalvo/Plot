@@ -99,7 +99,7 @@ export type TerminalKind = "screw" | "spring" | "plain";
 export const TERMINAL_KINDS: readonly TerminalKind[] = ["screw", "spring", "plain"];
 
 /** Every jack a terminal can be (Terminal.jack). */
-export const JACK_KINDS = ["rj45", "rj11", "barrel", "xlr", "3.5mm", "n", "hdmi", "cord"] as const;
+export const JACK_KINDS = ["rj45", "rj11", "barrel", "xlr", "3.5mm", "n", "bnc", "lc", "hdmi", "cord"] as const;
 export type JackKind = (typeof JACK_KINDS)[number];
 
 export interface Terminal {

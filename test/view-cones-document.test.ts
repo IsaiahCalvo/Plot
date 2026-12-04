@@ -15,8 +15,8 @@ const sheetOf = (document: PlotDocument, id: string) => allSheets(document).find
 const camera = (document: PlotDocument, name: string) => document.devices.find((device) => device.name === name)!;
 
 /** A page that only counts what it was asked to paint. */
-function countingPage(): { page: PdfPageBuilder; rings: number; alphas: number[]; clips: number[][] } {
-  const out = { rings: 0, alphas: [] as number[], clips: [] as number[][] };
+function countingPage(): { page: PdfPageBuilder; rings: number; alphas: number[]; clips: number[][]; lines: number[][] } {
+  const out = { rings: 0, alphas: [] as number[], clips: [] as number[][], lines: [] as number[][] };
   const page = {
     save: () => page,
     restore: () => page,
@@ -24,6 +24,7 @@ function countingPage(): { page: PdfPageBuilder; rings: number; alphas: number[]
     fillRgb: () => page,
     strokeRgb: () => page,
     lineWidthIn: () => page,
+    lineIn: (...line: number[]) => (out.lines.push(line), page),
     ringsIn: () => ((out.rings += 1), page),
     rectIn: (x: number, y: number, w: number, h: number, mode: string) => (mode === "W n" && out.clips.push([x, y, w, h, out.rings]), page),
     // Each Plot Layer is a PDF layer since 5465c59 (Layers 2): the cones paint inside theirs.
@@ -64,6 +65,7 @@ describe("view cones in a job", () => {
     const off = countingPage();
     drawViewCones(off.page, document, sheetOf(document, "B1"));
     expect(off.rings).toBe(0);
+    expect(off.lines).toEqual([]);
     document = applyAction({ document, action: { type: "setSheetLayerHidden", sheetId: "B1", layerId: LAYER_VIEW_CONES, hidden: false } });
     expect(isLayerHidden(sheetOf(document, "B1").layerStates, LAYER_VIEW_CONES)).toBe(false);
     const on = countingPage();
@@ -71,6 +73,7 @@ describe("view cones in a job", () => {
     // An edge for each of the four cones, and one fill for each color among them: cones of one color fill once,
     // so the fills do not stack where they overlap (view-cone-flat.ts, hub look pass 22).
     expect(on.rings).toBeGreaterThanOrEqual(5);
+    expect(on.lines.length).toBeGreaterThanOrEqual(3);
     // One tone since the DORI tones, each the plain 0.1 while the bands are off
     // (0.2 buried room names on dense camera plans, Nov 10).
     expect(new Set(on.alphas)).toEqual(new Set([0.1]));
