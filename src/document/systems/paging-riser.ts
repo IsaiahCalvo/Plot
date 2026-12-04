@@ -1,3 +1,5 @@
+import { fireAlarmInterfaceNote } from "./paging-backup.ts";
+import { pagingPlanOf } from "../paging-plan.ts";
 import { floorText } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
 import { systemHead } from "../closet-homes.ts";
@@ -139,12 +141,18 @@ export function pagingRiser(host: SystemHost): SystemRiser {
     boxes.push({ id: "net", col: 2, text: closetSw ? (/network/i.test(closetSw) ? closetSw : `${net}: ${closetSw}`) : `${net} (by others)` });
     links.push({ from: hasSwitch ? "switch" : "head", to: "net", label: "A1 uplink" });
   }
+  const fire = pagingPlanOf(host).fireAlarmInterface;
+  if (fire) {
+    boxes.push({ id: "fire-alarm", col: 2, text: `Fire alarm relay ${fire.relayId}${fire.sheetRef ? `, see ${fire.sheetRef}` : ""}` });
+    links.push({ from: "fire-alarm", to: "head", label: [fire.contactState, fire.supervision].filter(Boolean).join(", ") });
+  }
   return {
     title: "Paging Riser",
     columns: ["Zones and Stations", `Head End (${closet?.name ?? "MDF"})`, "Phone, LENS, Bells"],
     boxes,
     links,
     notes: [
+      ...(fire ? [fireAlarmInterfaceNote(fire)] : []),
       nyquist || amps.some((a) => (ampProduct(a, host)?.channels ?? 1) > 1)
         ? "Each 70 V zone rides one bridged amplifier channel at 80% or less. 18/2 (U1) by default; 16/2 (U1H) where Bogen's wire loss chart asks for it."
         : "Each 70 V zone rides one amplifier channel at 80% or less, looped speaker to speaker. 18/2 (U1) by default; 16/2 (U1H) where Bogen's wire loss chart asks for it.",

@@ -183,6 +183,39 @@ function patchChanged(before: Device | undefined, after: Device): boolean {
   return a.switch !== b.switch || a.switchPort !== b.switchPort || a.patchPanelPort !== b.patchPanelPort;
 }
 
+/** Reserve every explicit landing before filling blank panel ports. */
+function assignPanelPorts(lists: Lists): void {
+  const reserved = new Map<string, Set<number>>();
+  for (const run of lists.cableRuns) {
+    for (const end of [run.a, run.b]) {
+      if (end.kind !== "port" || !/^\d+$/.test(end.port.trim())) continue;
+      const ports = reserved.get(end.equipmentId) ?? new Set<number>();
+      ports.add(Number(end.port));
+      reserved.set(end.equipmentId, ports);
+    }
+  }
+  const panels = new Map(lists.equipment.filter((item) => item.kind === "patchPanel").map((item) => [item.id, item]));
+  const getPort = (end: RunEnd): RunEnd => {
+    if (end.kind !== "port" || end.port.trim()) return end;
+    const panel = panels.get(end.equipmentId);
+    if (!panel) return end;
+    const ports = reserved.get(panel.id) ?? new Set<number>();
+    let next = 1;
+    while (ports.has(next)) next++;
+    if (panel.portCount && next > panel.portCount) return end;
+    ports.add(next);
+    reserved.set(panel.id, ports);
+    return { ...end, port: String(next) };
+  };
+  for (const index of lists.cableRuns.keys()) {
+    const run = lists.cableRuns[index]!;
+    if (run.cord) continue;
+    const a = getPort(run.a);
+    const b = getPort(run.b);
+    if (a !== run.a || b !== run.b) lists.cableRuns[index] = { ...run, a, b };
+  }
+}
+
 /**
  * Patch text he typed since `before` lands on the runs; then every Device's
  * text is written back from the runs. Text that already says the same
@@ -197,6 +230,7 @@ export function syncPatch(
   const edited = host.devices.filter((device) => patchChanged(was.get(device.id), device));
   const ids = edited.length > 0 ? patchRuns(host) : new Map<string, CableRun>();
   for (const device of edited) landFromText(lists, host, device, ids.get(device.id)?.id);
+  assignPanelPorts(lists);
   pruneTyped(lists);
   const view = { ...host, ...lists };
   const runs = patchRuns(view);

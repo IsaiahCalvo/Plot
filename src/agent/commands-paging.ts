@@ -1,3 +1,4 @@
+import { parseFireAlarmInterface } from "../document/systems/paging-backup.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { deviceBuilding } from "../document/closet-homes.ts";
 import { isWork } from "../document/device-status.ts";
@@ -67,6 +68,23 @@ function newHeadWithPreamp(doc: PlotDocument): boolean {
 }
 
 export const PAGING_COMMANDS: Command[] = [
+  {
+    name: "paging fire-alarm",
+    usage: "plot paging fire-alarm <job> [--relay ID --contact NO|NC --supervision TEXT --priority TEXT --cause TEXT --effect TEXT --sheet PAGE | --clear]",
+    summary: "Read or set the fire alarm relay and its cause and effect on the paging riser.",
+    run: (ctx, args) => {
+      const relayId = flag(args, "relay");
+      const clear = bool(args, "clear");
+      if (!relayId && !clear) return read(ctx, args, (doc) => planOf(doc).fireAlarmInterface ?? null);
+      const contactState = flag(args, "contact")?.toUpperCase();
+      const fireAlarmInterface = clear ? undefined : parseFireAlarmInterface({
+        relayId, contactState, supervision: flag(args, "supervision"), priority: flag(args, "priority"),
+        cause: flag(args, "cause"), effect: flag(args, "effect"), sheetRef: flag(args, "sheet"),
+      });
+      if (!clear && !fireAlarmInterface) throw new ArgsError("Give --relay and --contact NO or NC");
+      return write(ctx, args, (doc) => [setPagingPlanAction({ ...planOf(doc), fireAlarmInterface })], "Set paging fire alarm interface");
+    },
+  },
   {
     name: "paging group",
     usage: 'plot paging group <job> [--name "Page All Pavilion" --zones 7,8 | --zones all [--building Pavilion]] [--remove]',

@@ -13,7 +13,7 @@ import { findGear } from "../wall-fields/catalog.ts";
 import { tiesIntoExistingPaging } from "./paging-tie-in.ts";
 import { amplifierClosets } from "./paging-owner-gear.ts";
 import { nyquistAddOn, ownersNyquistHead } from "./paging-addon.ts";
-import { ampChannels, ampProduct, ampZones, drawnChannels, deviceTapWatts, isAmplifier, isCommandSpeaker, isPagingSpeaker, isStationSpeaker, jobZoneCount, offeredTaps, pagingZones, speakerTap, tapWords, type Zone } from "./paging-zones.ts";
+import { ampChannels, ampProduct, ampZones, drawnChannels, deviceTapWatts, isAmplifier, isCommandSpeaker, isPagingSpeaker, isStationSpeaker, jobZoneCount, offeredTaps, pagingZones, speakerTap, tapWords, type Zone, zoneTapVoltageWarnings } from "./paging-zones.ts";
 
 /**
  * The paging checks (docs/reference/paging-design.md 5f): amplifier load,
@@ -111,6 +111,7 @@ function loopFeet(host: SystemHost, z: Zone): LoopFeet | null {
 
 function zoneChecks(out: SystemFinding[], z: Zone, line: LoopFeet | null): void {
   const devices = z.speakers.map((s) => s.device);
+  for (const warning of zoneTapVoltageWarnings(z)) out.push(finding(P, "fail", "tap-voltage", warning, devices));
   if (z.lineVs.length > 1) out.push(finding(P, "fail", "volts", `Use one line voltage on ${zoneWords(z)}: it mixes 70 V and 25 V taps. Set every speaker's tap for the zone's line.`, devices));
   // A tap near the amplifier loses less than one at the far end: the chart puts every watt at the end, so the line is
   // judged on its loaded feet (OWNCS p.6 works its 25 V trees this way). Every 25 V zone failed on its full length.

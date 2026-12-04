@@ -262,7 +262,8 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     const bus = stub.backbones.filter((backbone) => backbone.rs485);
     const busCount = bus.length > 0 && cables.length === 0 ? bus.map(rs485Count).join(", ") : "";
     const cableWords = `${cables.length > 0 ? `${cableCountText(cables, input.cableTypes)}${existing ? `, ${EXISTING_WORDS}` : ""}` : busCount || (existing ? EXISTING_WORDS : "Cable not set")}${bus.length > 0 ? `, ${bus.map(rs485Words).join("; ")}` : ""}`;
-    const words = `${cableWords}${to && alone ? ` to ${[...new Set(to)].join(", ")}` : ""}${copper && !existing ? ", port by owner IT" : ""}${onward ? `; ${onward}` : ""}`;
+    const ports = [...new Set(stub.backbones.map((run) => run.fromClosetId === closetId ? run.fromPort : run.toPort).filter(Boolean))];
+    const words = `${cableWords}${ports.length ? `, ${ports.join(", ")}` : ""}${to && alone ? ` to ${[...new Set(to)].join(", ")}` : ""}${copper && !existing && !ports.length ? ", port by owner IT" : ""}${onward ? `; ${onward}` : ""}`;
     const tx = box.x + box.w + LANE_GAP / 2;
     // One tick per run, at its far end from the main closet (the IDF), as Schneider ticks each run once.
     const sends = stub.backbones.some((backbone) => backbone.fromClosetId === closetId);

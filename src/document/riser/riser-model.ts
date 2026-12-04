@@ -1,3 +1,4 @@
+import { mediaChainLegs, type MediaChainLeg } from "../typical-gen/media-chain.ts";
 import { isLens3 } from "../systems/lens-roles.ts";
 import { isFiberType } from "../set-schedules/fiber-backbone.ts";
 import { isVoiceLink } from "../voice-link.ts";
@@ -176,6 +177,7 @@ export type RiserModel = {
   readonly closets: readonly RiserClosetInfo[];
   readonly groups: readonly RiserGroup[];
   readonly backbones: readonly Backbone[];
+  readonly mediaChains?: readonly { readonly deviceId: string; readonly tag: string; readonly legs: readonly MediaChainLeg[] }[];
   /** Devices that reach the cloud by cell and land in no closet (West Milford park's pole cameras on GC31-E gateways). */
   readonly cellular?: readonly RiserCellular[];
   readonly hidden: readonly RiserSystem[];
@@ -755,7 +757,13 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   const working = (host.devices as readonly Device[]).filter((device) => !isOffJob(device));
   const sound = working.some((device) => MIC_INPUT.test(`${device.name} ${device.description ?? ""} ${deviceField(device, "model")}`)) && !working.some((device) => isStationSpeaker(host, device));
   const cellular = cellularGroups(host, plan, hidden, buildings);
-  return { buildings, closets, groups, backbones: [...plan.backbones, ...wirelessLinks(host, plan), ...(hidden.has("access") ? [] : rs485Links(host, plan))], ...(cellular.length ? { cellular } : {}), hidden: [...hidden], ...(Object.keys(named).length ? { floorNames: named } : {}), ...(sound ? { sound: true } : {}) };
+  const mediaChains = (host.devices as readonly Device[]).flatMap((device) => {
+    const system = deviceSystem(host, device);
+    if (!shownStatus.has(statusOf(device)) || (system && hidden.has(system))) return [];
+    const legs = mediaChainLegs(deviceTypical(host, device)?.wiring);
+    return legs.length ? [{ deviceId: device.id, tag: device.name, legs }] : [];
+  });
+  return { buildings, closets, groups, ...(mediaChains.length ? { mediaChains } : {}), backbones: [...plan.backbones, ...wirelessLinks(host, plan), ...(hidden.has("access") ? [] : rs485Links(host, plan))], ...(cellular.length ? { cellular } : {}), hidden: [...hidden], ...(Object.keys(named).length ? { floorNames: named } : {}), ...(sound ? { sound: true } : {}) };
 }
 
 /**

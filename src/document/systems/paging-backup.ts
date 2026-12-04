@@ -15,6 +15,33 @@ import { closetAmps } from "./paging-amp-sizing.ts";
  * The DDU250 backup mic stays on the parts list beside a placed Nyquist phone once a TPU250 hangs in a closet (bom.ts).
  */
 
+export type FireAlarmInterface = {
+  readonly relayId: string;
+  readonly contactState: "NO" | "NC";
+  readonly supervision: string;
+  readonly priority: string;
+  readonly cause: string;
+  readonly effect: string;
+  readonly sheetRef?: string;
+};
+
+export function parseFireAlarmInterface(raw: unknown): FireAlarmInterface | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const fields = raw as Record<string, unknown>;
+  const words = (key: string) => typeof fields[key] === "string" ? fields[key].trim() : "";
+  const relayId = words("relayId");
+  const contactState = fields.contactState;
+  if (!relayId || (contactState !== "NO" && contactState !== "NC")) return undefined;
+  const sheetRef = words("sheetRef");
+  return { relayId, contactState, supervision: words("supervision"), priority: words("priority"),
+    cause: words("cause"), effect: words("effect"), ...(sheetRef ? { sheetRef } : {}) };
+}
+
+export function fireAlarmInterfaceNote(fire: FireAlarmInterface): string {
+  return [`Fire alarm relay ${fire.relayId} (${fire.contactState})`, fire.supervision, fire.priority,
+    [fire.cause, fire.effect].filter(Boolean).join(" → "), fire.sheetRef ? `See ${fire.sheetRef}` : ""].filter(Boolean).join(". ");
+}
+
 export type BackupLine = { readonly id: string; readonly qty: number; readonly why: string };
 
 const TPU_WATTS = 200;

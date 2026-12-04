@@ -1,3 +1,4 @@
+import type { CableConnector } from "./types.ts";
 import { TEXT, WEIGHT, pt, wrap, type Box, type Prim } from "./geometry.ts";
 import { PLUG, jack, plug } from "./symbols.ts";
 import type { PartSpec } from "./types.ts";
@@ -91,7 +92,7 @@ export function drawBox(p: PartSpec, kind: BoxKind, b: Box, last = true): { prim
 }
 
 /** A connector at a box: RJ45 plug (SE-011), a BNC (barrel with a slash, Rock Center O1), a duplex LC fiber plug, or nothing. */
-export function connector(x: number, cy: number, facingDown: boolean, kind: "rj45" | "bnc" | "lc" | "none"): Prim[] {
+export function connector(x: number, cy: number, facingDown: boolean, kind: CableConnector): Prim[] {
   if (kind === "none") return [];
   if (kind === "rj45") return plug(x, cy, facingDown);
   const w = pt(9);
@@ -102,6 +103,12 @@ export function connector(x: number, cy: number, facingDown: boolean, kind: "rj4
       { t: "rect", x: x - w / 2, y: cy - h / 2, w, h, sw: WEIGHT.thin, fill: "#fff", tag: "lc" },
       { t: "line", x1: x - w / 6, y1: cy - h / 2, x2: x - w / 6, y2: cy + h / 2, w: WEIGHT.thin, tag: "lc" },
       { t: "line", x1: x + w / 6, y1: cy - h / 2, x2: x + w / 6, y2: cy + h / 2, w: WEIGHT.thin, tag: "lc" },
+    ];
+  }
+  if (kind !== "bnc") {
+    return [
+      { t: "rect", x: x - w / 2, y: cy - h / 2, w, h, sw: WEIGHT.thin, fill: "#fff", tag: kind },
+      { t: "text", x: x + w, y: cy + h / 4, s: kind.toUpperCase(), size: TEXT.body, tag: kind },
     ];
   }
   return [

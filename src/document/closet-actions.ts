@@ -29,8 +29,8 @@ import type { Sheet } from "./sheet.ts";
  */
 export type ClosetAction =
   | { readonly type: "setMainCloset"; readonly closetId: string }
-  | { readonly type: "addBackbone"; readonly fromClosetId: string; readonly toClosetId: string; readonly cables?: readonly CableItem[]; readonly id?: string; readonly existing?: boolean }
-  | { readonly type: "editBackbone"; readonly backboneId: string; readonly fromClosetId?: string; readonly toClosetId?: string; readonly cables?: readonly CableItem[]; readonly lengthFt?: number | null; readonly existing?: boolean }
+  | { readonly type: "addBackbone"; readonly fromClosetId: string; readonly toClosetId: string; readonly cables?: readonly CableItem[]; readonly id?: string; readonly fromPort?: string; readonly toPort?: string; readonly existing?: boolean }
+  | { readonly type: "editBackbone"; readonly backboneId: string; readonly fromClosetId?: string; readonly toClosetId?: string; readonly cables?: readonly CableItem[]; readonly lengthFt?: number | null; readonly fromPort?: string; readonly toPort?: string; readonly existing?: boolean }
   | { readonly type: "deleteBackbone"; readonly backboneId: string }
   | { readonly type: "setRiserSystems"; readonly hidden: readonly RiserSystem[] }
   /** The Device statuses the riser shows (closets.ts RISER_STATUS_DEFAULT when he has not picked). */

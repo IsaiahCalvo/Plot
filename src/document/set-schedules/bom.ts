@@ -27,7 +27,7 @@ import { needsPoePlusPlus, poePlusIproCameras } from "../wall-fields/poe-injecto
 import { AMP_CLOSET_UPS, POE_PLUS_PLUS_SWITCH, ROUTER_BOX, type GearItem } from "../wall-fields/gear.ts";
 import { compareTypicals, partQty, typicalCode, type Typical, type TypicalPart } from "../typicals.ts";
 import { libraryCodeOf } from "../typical-numbers.ts";
-import { cableRunsOf, compositeParts, ownZoneLine, preampCableRuns, type CableRun } from "./cable.ts";
+import { cableRunsOf, compositeParts, MEDIA_CHAIN_PATHWAY, ownZoneLine, preampCableRuns, type CableRun } from "./cable.ts";
 import { edcSoldAs, productNamedIn, systemProduct, type SystemProduct } from "../systems/products.ts";
 import { allIpPaging, headEndAmpUnused, isAmpProduct, jobZoneCount, pagingZones } from "../systems/paging-zones.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
@@ -41,7 +41,8 @@ import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import { batteryBoxes, type PanelBuild } from "../panel-layout/build.ts";
 import { BATTERY_12AH, BATTERY_7AH, IPRO_BT1212, LSP_M8, type Product } from "../panel-layout/catalog.ts";
 import { supplyBoardsInUse } from "../panel-layout/names.ts";
-import { closetsOf, equipmentOf } from "../links/types.ts";
+import { rfInventory } from "../links/rf.ts";
+import { closetsOf, equipmentOf, runsOf } from "../links/types.ts";
 import { homeClosetOf, type HomeClosetDoc } from "../links/closets.ts";
 import { closetSwitchByOthers, type NetworkHost } from "../closet-network.ts";
 import { wallFieldPlan } from "../wall-fields/columns.ts";
@@ -1563,7 +1564,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[], alternate
     codes.set(pull.code, entry);
   }
   for (const run of cableRunsOf(host)) {
-    if (!ids.has(run.deviceId) || !run.code || (run.composite && !asParts(run.composite)) || run.byOthers || ownZoneLine(host, run)) continue;
+    if (run.pathway === MEDIA_CHAIN_PATHWAY || !ids.has(run.deviceId) || !run.code || (run.composite && !asParts(run.composite)) || run.byOthers || ownZoneLine(host, run)) continue;
     // Existing cable the job reuses, or cable another trade furnishes, is not bought (Englewood gap 3, Hillsdale gap 12).
     if (isUnboughtCable(cableTypeOf(host, run.code)) || (run.composite && isUnboughtCable(cableTypeOf(host, run.composite)))) continue;
     // A takeover door reuses its wiring to the old panel's closet (Pinelands, hub job 161 gap 1).
@@ -1825,11 +1826,11 @@ const EXISTING_ROW = /(?:^|,\s*|\(\s*)existing\b/i;
 /** The closet's NVR once it names a model (gear set ... --model): Plot's own stand-in has none, so buys nothing (job 70 gap 8). */
 const recorderNamed = (box: { readonly kind: string; readonly partNumber: string }): boolean => box.kind === "nvr" && box.partNumber.trim() !== "";
 const OWNERS_NETWORK_GEAR = new Set<string>(["patchPanel", "cableManager", "pdu", "ups"]);
-const WALL_BOUGHT = new Set<string>(["rack", "patchPanel", "networkSwitch", "cableManager", "fiberEnclosure", "pdu", "ups", "gateway", "lockPower"]);
+const WALL_BOUGHT = new Set<string>(["rack", "patchPanel", "networkSwitch", "cableManager", "fiberEnclosure", "pdu", "ups", "gateway", "lockPower", "avRackGear", "bdaRackGear"]);
 /** An alarm enclosure or cabinet by its words or part (Bosch B8103, D8103, D8108A, D8109; DSC PC5003C). */
 const ALARM_ENCLOSURE = /\benclosure\b|\bcabinet\b|\b(B8103|D8103|D8108A?|D8109|PC5003C?)\b/i;
-const WALL_WORDS: Readonly<Record<string, string>> = { rack: "Rack", patchPanel: "Patch Panel", networkSwitch: "Network Switch", cableManager: "Cable Manager", fiberEnclosure: "Fiber Enclosure", pdu: "PDU", ups: "UPS", gateway: "Gateway", lockPower: "Power Supply", nvr: "NVR", kvm: "KVM Switch", console: "LCD Console", workstation: "Workstation" };
-const WALL_SYSTEM: Readonly<Record<string, BomSystem>> = { alarmPanel: "Intrusion", rack: "Network", patchPanel: "Network", networkSwitch: "Network", cableManager: "Network", fiberEnclosure: "Network", pdu: "Network", ups: "Network", gateway: "Network", lockPower: "Access Control", nvr: "Video", kvm: "Video", console: "Video", workstation: "Video" };
+const WALL_WORDS: Readonly<Record<string, string>> = { avRackGear: "AV Rack Gear", bdaRackGear: "RF Rack Gear", rack: "Rack", patchPanel: "Patch Panel", networkSwitch: "Network Switch", cableManager: "Cable Manager", fiberEnclosure: "Fiber Enclosure", pdu: "PDU", ups: "UPS", gateway: "Gateway", lockPower: "Power Supply", nvr: "NVR", kvm: "KVM Switch", console: "LCD Console", workstation: "Workstation" };
+const WALL_SYSTEM: Readonly<Record<string, BomSystem>> = { avRackGear: "AV", bdaRackGear: "Cellular", alarmPanel: "Intrusion", rack: "Network", patchPanel: "Network", networkSwitch: "Network", cableManager: "Network", fiberEnclosure: "Network", pdu: "Network", ups: "Network", gateway: "Network", lockPower: "Access Control", nvr: "Video", kvm: "Video", console: "Video", workstation: "Video" };
 
 /** Closet boxes an intercom line takes (catalog.ts). */
 const INTERCOM_BOX_IDS: ReadonlySet<string> = new Set(["IXWMA"]);
@@ -2141,17 +2142,42 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
   // connectors a strand (one at each end) and adapter panels for its strands at each end (Trenton McKnight, job 172 gap 6:
   // EDC's calc buys 48 LC for two 12-strand backbones; Linde Alpha, job 109 gap 1: enclosures with nothing in them).
   // Then a duplex patch cord at each end to the switch, and a certification test of every strand (fiber-parts.ts).
+  const typedCordQty = new Map<string, number>();
+  for (const item of looseItems(host)) {
+    if (item.option || item.alternate || !item.partNumber.trim()) continue;
+    const key = item.partNumber.trim().toUpperCase();
+    typedCordQty.set(key, (typedCordQty.get(key) ?? 0) + item.qty);
+  }
   for (const fiber of newFiberBackbones(host)) {
     for (const part of fiberEndParts(fiber)) {
-      for (let n = 0; n < part.qty; n += 1) add(part.item, { maker: part.maker, model: part.model, description: part.description }, fiber.where, undefined, "Network");
+      let qty = part.qty;
+      if (part.item === "Fiber Patch Cord") {
+        const typed = typedCordQty.get(part.model) ?? 0;
+        const covered = Math.min(qty, typed);
+        qty -= covered;
+        typedCordQty.set(part.model, typed - covered);
+      }
+      for (let n = 0; n < qty; n += 1) add(part.item, { maker: part.maker, model: part.model, description: part.description }, fiber.where, undefined, "Network");
     }
   }
   const words: Record<string, string> = { switch: "Network Switch", patchPanel: "Patch Panel", power: "Power Supply", amplifier: "Amplifier", other: "Equipment" };
   // A closet's switch follows the closet's one "by others" setting (closet-network.ts), as G02 and the riser do.
   const othersOf = (record: { kind: string; closetId: string | null; byOthers?: boolean }): boolean =>
     record.kind === "switch" && record.closetId ? closetSwitchByOthers(host as NetworkHost, record.closetId) : !!record.byOthers;
+  const rf = rfInventory(runsOf(host));
+  for (const run of rf.runs) {
+    const type = host.cableTypes.find((cable) => cable.id === run.cableTypeId);
+    if (!type || isExistingCable(type)) continue;
+    add("RF Cable", { maker: "", model: type.code, description: cableWords(type) }, run.label ?? run.id);
+  }
   for (const record of equipmentOf(host)) {
     if (record.deviceId || record.kind === "panel" || record.typed) continue;
+    const passive = rf.passive.get(record.id);
+    if (passive) {
+      const item = passive === "coupler" ? "RF Coupler" : "RF Splitter";
+      add(item, { maker: record.maker ?? "", model: record.model ?? "", description: `${item}${record.byOthers ? " (by others)" : ""}` }, record.name);
+      continue;
+    }
     if (record.kind === "switch" && record.closetId && enclosureClosets.has(record.closetId)) continue;
     // A closet with a wall layout lists its gear from the layout, above.
     if (record.closetId && laidOut.has(record.closetId) && record.kind !== "amplifier") continue;

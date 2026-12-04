@@ -68,6 +68,8 @@ export type Backbone = {
   readonly id: string;
   readonly fromClosetId: string;
   readonly toClosetId: string;
+  readonly fromPort?: string;
+  readonly toPort?: string;
   readonly cables: readonly CableItem[];
   /** Feet between the two closets as he typed it, when no plan shows both (bughunt 17). The Cable Schedule adds it to door cables that ride this backbone. */
   readonly lengthFt?: number;

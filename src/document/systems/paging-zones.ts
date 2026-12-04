@@ -414,6 +414,30 @@ export function ampZoneVolts(device: Device): Map<string, 70 | 25> {
   return new Map(zoneEntries(device).flatMap((entry) => (entry.volts ? [[zoneKey(entry.name), entry.volts] as const] : [])));
 }
 
+export function zoneOutputVoltage(zone: Zone): 25 | 70 | null {
+  const name = [zone.number, zone.name].filter(Boolean).join(" ");
+  const amp = zone.amp;
+  if (!amp) return null;
+  const typed = ampZoneVolts(amp.device).get(zoneKey(name));
+  if (typed) return typed;
+  const reference = new Set(zone.speakers.flatMap(({ device, ip, station, lineV }) =>
+    !ip && !station && lineV !== null && tapLineV(device) === null ? [lineV] : []));
+  if (reference.size === 1) return [...reference][0]!;
+  if (amp.product?.unbridged && amp.bridged !== undefined) return amp.bridged ? 70 : 25;
+  return null;
+}
+
+export function zoneTapVoltageWarnings(zone: Zone): string[] {
+  const output = zoneOutputVoltage(zone);
+  if (output === null) return [];
+  return zone.speakers.flatMap(({ device, ip, station }) => {
+    const tap = tapLineV(device);
+    return !ip && !station && tap !== null && tap !== output
+      ? [`${device.name}: ${tap} V tap conflicts with ${output} V amplifier output`]
+      : [];
+  });
+}
+
 /** How many 70 V channels an amplifier's Typical draws (V18: two); 0 when its Typical draws none. */
 export function ampChannels(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): number {
   const drawn = drawnChannels(host, device);
@@ -534,8 +558,7 @@ export function ampZoneLineVs(host: Pick<SystemHost, "stencil" | "typicals" | "d
   }
   return ampZones(device).map((name) => {
     const seen = found.get(zoneKey(name) + site);
-    if (seen?.size === 1) return [...seen][0]!;
-    return typed.get(zoneKey(name)) ?? null;
+    return typed.get(zoneKey(name)) ?? (seen?.size === 1 ? [...seen][0]! : null);
   });
 }
 

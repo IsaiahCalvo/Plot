@@ -20,6 +20,8 @@ export function applyBackboneAction<H extends ClosetHost>(host: H, action: Backb
         fromClosetId: action.fromClosetId,
         toClosetId: action.toClosetId,
         cables,
+        ...(action.fromPort?.trim() ? { fromPort: action.fromPort.trim() } : {}),
+        ...(action.toPort?.trim() ? { toPort: action.toPort.trim() } : {}),
         ...(action.existing ? { existing: true as const } : {}),
       };
       return { ...host, riser: { ...host.riser, backbones: [...plan.backbones, backbone] } };
@@ -36,12 +38,14 @@ export function applyBackboneAction<H extends ClosetHost>(host: H, action: Backb
       // A typed length: feet, 1 to 5,000; null clears it (bughunt 17).
       if (typeof action.lengthFt === "number" && !(Number.isFinite(action.lengthFt) && action.lengthFt > 0 && action.lengthFt <= 5000)) throw new ClosetError("Type the backbone's length in feet, from 1 to 5,000");
       // Any change of his makes the backbone his: it no longer follows Plot's rule (backbone-rule.ts).
-      const { lengthFt: _was, existing: _existing, pick: _pick, ...rest } = old;
+      const { lengthFt: _was, existing: _existing, pick: _pick, fromPort: oldFromPort, toPort: oldToPort, ...rest } = old;
       const existing = action.existing ?? old.existing === true;
       // A backbone sent to another closet drops the old length: it measured the old run.
       const moved = fromClosetId !== old.fromClosetId || toClosetId !== old.toClosetId;
       const lengthFt = action.lengthFt === undefined ? (moved ? undefined : old.lengthFt) : action.lengthFt ?? undefined;
-      const backbone: Backbone = { ...rest, fromClosetId, toClosetId, cables, ...(lengthFt ? { lengthFt: Math.round(lengthFt * 10) / 10 } : {}), ...(existing ? { existing: true as const } : {}) };
+      const fromPort = action.fromPort?.trim() ?? (fromClosetId === old.fromClosetId ? oldFromPort : undefined);
+      const toPort = action.toPort?.trim() ?? (toClosetId === old.toClosetId ? oldToPort : undefined);
+      const backbone: Backbone = { ...rest, ...(fromPort ? { fromPort } : {}), ...(toPort ? { toPort } : {}), fromClosetId, toClosetId, cables, ...(lengthFt ? { lengthFt: Math.round(lengthFt * 10) / 10 } : {}), ...(existing ? { existing: true as const } : {}) };
       return { ...host, riser: { ...host.riser, backbones: plan.backbones.map((item) => (item.id === old.id ? backbone : item)) } };
     }
     case "deleteBackbone":

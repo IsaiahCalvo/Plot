@@ -1,3 +1,5 @@
+import { parseFireAlarmInterface, type FireAlarmInterface } from "./systems/paging-backup.ts";
+
 /**
  * A job's paging plan past its wired zones: the zone groups the Nyquist controller pages as one, and whether the plans
  * show each zone in its own color.
@@ -20,6 +22,7 @@ export type PagingGroup = {
 };
 
 export type PagingPlan = {
+  readonly fireAlarmInterface?: FireAlarmInterface;
   readonly groups?: readonly PagingGroup[];
   /** Each zone's speakers print on a pale disc of the zone's color, and the Zone Schedule names the color. */
   readonly zoneColors?: true;
@@ -51,7 +54,7 @@ export function setPagingPlanAction(plan: PagingPlan): { readonly type: "setOver
 /** A saved plan, or null when there is nothing in it. Bad rows are dropped, never the job. */
 export function parsePagingPlan(raw: unknown): PagingPlan | null {
   if (!raw || typeof raw !== "object") return null;
-  const value = raw as { groups?: unknown; zoneColors?: unknown; highRooms?: unknown; outdoorHorns?: unknown };
+  const value = raw as { groups?: unknown; zoneColors?: unknown; highRooms?: unknown; outdoorHorns?: unknown; fireAlarmInterface?: unknown };
   const groups = Array.isArray(value.groups)
     ? value.groups.flatMap((one): PagingGroup[] => {
       if (!one || typeof one !== "object") return [];
@@ -64,7 +67,7 @@ export function parsePagingPlan(raw: unknown): PagingPlan | null {
   const outdoorHorns = value.outdoorHorns && typeof value.outdoorHorns === "object"
     ? Object.fromEntries(Object.entries(value.outdoorHorns as Record<string, unknown>).filter(([, n]) => typeof n === "number" && Number.isInteger(n) && n >= 0).map(([building, n]) => [building.trim(), n as number]))
     : {};
-  return cleanPlan({ ...(groups.length ? { groups } : {}), ...(value.zoneColors === true ? { zoneColors: true as const } : {}), highRooms, outdoorHorns });
+  return cleanPlan({ ...(groups.length ? { groups } : {}), ...(value.zoneColors === true ? { zoneColors: true as const } : {}), highRooms, outdoorHorns, fireAlarmInterface: parseFireAlarmInterface(value.fireAlarmInterface) });
 }
 
 /** The plan with empty parts left out; null when nothing is left. */
@@ -72,7 +75,9 @@ export function cleanPlan(plan: PagingPlan): PagingPlan | null {
   const groups = (plan.groups ?? []).filter((group) => group.name.trim() && group.zones.length);
   const highRooms = [...new Set(plan.highRooms ?? [])];
   const outdoor = Object.entries(plan.outdoorHorns ?? {});
+  const fireAlarmInterface = parseFireAlarmInterface(plan.fireAlarmInterface);
   const out: PagingPlan = {
+    ...(fireAlarmInterface ? { fireAlarmInterface } : {}),
     ...(groups.length ? { groups } : {}),
     ...(plan.zoneColors ? { zoneColors: true as const } : {}),
     ...(highRooms.length ? { highRooms } : {}),

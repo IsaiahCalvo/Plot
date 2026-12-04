@@ -83,22 +83,24 @@ export function chainWiring(spec: TypicalSpec): WiringOut {
   }
   const first = laid[0]!;
   // A power home run (connector "none", Q10's 120VAC into the PoE injector) runs straight into the box, no plug.
-  const plugIn = first.kind !== "outlet" && home.connector !== "none";
+  const homeConnector = home.endConnector ?? home.connector ?? "rj45";
+  const plugIn = first.kind !== "outlet" && homeConnector !== "none";
   const homeEnd = plugIn ? first.box.y - pt(4.5) - PLUG.h : first.box.y;
   pen.seg(home.id, 0, cableTop, 0, homeEnd, WEIGHT.cable);
-  if (plugIn) pen.prims.push(...connector(0, homeEnd + PLUG.h / 2, true, home.connector ?? "rj45"));
+  if (plugIn) pen.prims.push(...connector(0, homeEnd + PLUG.h / 2, true, homeConnector));
   pen.prims.push(...cableTick(0, firstTop + SE.tagTop, home.code));
   // Links between boxes: plug under the upper box, cable, plug over the lower box, code tag.
   for (let i = 1; i < laid.length; i++) {
     const a = laid[i - 1]!;
     const b = laid[i]!;
     const c = b.feed!;
-    const kind = c.connector ?? "rj45";
+    const start = c.startConnector ?? c.connector ?? "rj45";
+    const end = c.endConnector ?? c.connector ?? "rj45";
     const top = a.box.y + a.box.h + (hasBottomJack(a.kind) ? pt(4.5) : 0);
-    const low = b.box.y - pt(4.5) - (kind === "none" ? 0 : PLUG.h);
-    if (kind !== "none") pen.prims.push(...connector(0, top + PLUG.h / 2, false, kind));
-    pen.seg(c.id, 0, top + (kind === "none" ? 0 : PLUG.h), 0, kind === "none" ? b.box.y : low, WEIGHT.cable);
-    if (kind !== "none") pen.prims.push(...connector(0, low + PLUG.h / 2, true, kind));
+    const low = b.box.y - pt(4.5) - (end === "none" ? 0 : PLUG.h);
+    if (start !== "none") pen.prims.push(...connector(0, top + PLUG.h / 2, false, start));
+    pen.seg(c.id, 0, top + (start === "none" ? 0 : PLUG.h), 0, end === "none" ? b.box.y : low, WEIGHT.cable);
+    if (end !== "none") pen.prims.push(...connector(0, low + PLUG.h / 2, true, end));
     pen.prims.push(...cableTick(0, b.box.y - pt(42.75), c.tickText ?? c.code));
   }
   let bottom = 0;

@@ -20,6 +20,7 @@ export type SystemHost = {
   readonly cableTypes: readonly CableType[];
   readonly sections?: readonly { readonly sheets: readonly Sheet[] }[];
   readonly cableRuns?: readonly CableRun[];
+  readonly overrides?: Readonly<Record<string, { readonly value: unknown }>>;
 };
 
 /** fail: the set is wrong; warn: check it; info: a fact the sheet should say. */

@@ -1,3 +1,4 @@
+import { mediaChainLegs } from "../typical-gen/media-chain.ts";
 import { rawRunAllowanceFt } from "../cable-allowances.ts";
 import { withMonitorBoardWords } from "../monitor-board-words.ts";
 import { cableWords } from "../cable-words.ts";
@@ -999,8 +1000,26 @@ function insideCoaxRuns(host: SetScheduleHost, device: Device, runs: CableRun[])
   return [...runs.slice(0, at), ...inside, ...runs.slice(at + 1).filter((run) => !BOOSTER_COAX.test(run.code))];
 }
 
+/** Explicit converter legs belong to the Typical, even when there is no separate plan cable for them. */
+export const MEDIA_CHAIN_PATHWAY = "Media converter chain";
+
+function converterRuns(host: SetScheduleHost, device: Device, runs: CableRun[]): CableRun[] {
+  const endpoint = (label: string, connector?: string) => connector && connector !== "none" ? `${label} (${connector.toUpperCase()})` : label;
+  const lines = mediaChainLegs(typicalOf(host, device)?.wiring).map((leg): CableRun => {
+    const from = endpoint(leg.from, leg.startConnector);
+    const to = endpoint(leg.to, leg.endConnector);
+    return {
+      deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: typicalText(host, device),
+      code: leg.code, composite: "", tag: `${device.name}-${leg.id}`, to,
+      terminations: `${from} to ${to}`, fromWiring: true, closet: "", length: "", feet: null,
+      pathway: MEDIA_CHAIN_PATHWAY, ...(leg.byOthers ? { byOthers: true } : {}),
+    };
+  });
+  return [...runs, ...lines];
+}
+
 function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
-  const all = onElevatorController(host, device, cabledRunsNow(host, device));
+  const all = onElevatorController(host, device, converterRuns(host, device, cabledRunsNow(host, device)));
   // A speaker whose own call switch an analog one in the room stands in for (V40 by a V38) pulls no CAN leg to it.
   const runs = replacedCallSwitchSpeakers(host as never).has(device.id) ? all.filter((run) => !(run.pathway === CAN_LEG_PATHWAY && /^U2$/i.test(run.code))) : all;
   // The far radio's cable ends on its own PoE adapter at the radio (job 151), whatever its Typical's home says.
@@ -1389,10 +1408,10 @@ function backboneLines(host: SetScheduleHost): { row: SetRow; drawn: { sheet: Sh
           `BB-${String(rows.length + 1).padStart(2, "0")}`,
           code,
           `${cableTypeText(host, type.code)}${line.existing && !isExistingCable(type) ? " (existing, by others)" : ""}`,
-          name(from),
+          [name(from), line.fromPort].filter(Boolean).join(" / "),
           even(from, closetText(from, closets)),
           even(to, closetText(to, closets)),
-          name(to),
+          [name(to), line.toPort].filter(Boolean).join(" / "),
           "",
           line.rs485 ? `${rs485Words(line)}${feet === null ? "" : ", estimate"}` : line.lengthFt ? "Backbone" : drawnWords ?? (feet === null ? "Backbone" : "Backbone, estimate"),
           length,

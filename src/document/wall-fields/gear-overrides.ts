@@ -31,6 +31,9 @@ export type TypedModel = {
   readonly description?: string;
   readonly widthIn?: number;
   readonly heightIn?: number;
+  readonly depthIn?: number;
+  readonly front?: string;
+  readonly rear?: string;
   readonly units?: number;
   /** Its draw at 120 VAC from the maker's sheet, for the closet's power tables. */
   readonly amps?: number;
@@ -74,7 +77,7 @@ export function isModelPick(value: unknown): value is ModelPick {
   const inches = (one: unknown) => one === undefined || (typeof one === "number" && Number.isFinite(one) && one >= TYPED_LIMITS.minIn && one <= TYPED_LIMITS.maxIn);
   const units = v.units === undefined || (typeof v.units === "number" && Number.isInteger(v.units) && v.units >= 1 && v.units <= TYPED_LIMITS.maxUnits);
   const amps = v.amps === undefined || (typeof v.amps === "number" && Number.isFinite(v.amps) && v.amps >= 0 && v.amps <= TYPED_LIMITS.maxAmps);
-  return words(v.maker, TYPED_LIMITS.maker) && words(v.description, TYPED_LIMITS.description) && inches(v.widthIn) && inches(v.heightIn) && units && amps;
+  return words(v.maker, TYPED_LIMITS.maker) && words(v.description, TYPED_LIMITS.description) && inches(v.widthIn) && inches(v.heightIn) && inches(v.depthIn) && words(v.front, 120) && words(v.rear, 120) && units && amps;
 }
 
 export function isWallOffset(value: unknown): value is WallOffset {

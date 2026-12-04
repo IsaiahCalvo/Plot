@@ -6,7 +6,7 @@ import { JOB, useJob } from "./agent-cli-kit.ts";
 /**
  * Hub job 154 gap 3 (Escher SRO): a predictive Wi-Fi survey tags each access point with its channels (1 / 36) and a
  * power per radio, and Plot had nowhere to keep them. A WAP now takes its radio plan (`--channel24 --channel5
- * --channel6 --txPower --antenna`), and the Wi-Fi Schedule prints it, once any access point has one.
+ * --channel6 --txPower --antenna`), and the Wi-Fi Schedule prints it when present.
  */
 
 const { ok, root } = useJob(async (cli) => {
@@ -17,10 +17,10 @@ const show = async () => ok("schedule", "show", JOB, "wifi");
 const rows = async (): Promise<Record<string, string>[]> => (await show()).groups.flatMap((group: { rows: { cells: Record<string, string> }[] }) => group.rows.map((row) => row.cells));
 
 describe("the Wi-Fi Schedule carries a survey's radio plan (hub job 154 gap 3)", () => {
-  it("prints nothing for access points with no radio plan", async () => {
+  it("lists access points with no radio plan", async () => {
     const table = await show();
-    expect(await rows()).toEqual([]);
-    expect(table.sheets).toEqual([]);
+    expect(await rows()).toMatchObject([{ Tag: "WAP-1-01", Location: "Lobby", "5 GHz Channel": "" }, { Tag: "WAP-1-02" }]);
+    expect(table.sheets).toHaveLength(1);
   });
 
   it("takes channels, power and antenna on the Device and prints a row for every access point", async () => {
@@ -30,7 +30,7 @@ describe("the Wi-Fi Schedule carries a survey's radio plan (hub job 154 gap 3)",
     expect(table.title).toBe("Wi-Fi Schedule");
     expect(table.section).toBe("G");
     expect(table.sheets.length).toBe(1);
-    expect(table.columns).toEqual(["Tag", "Location", "Model", "Ceiling Type", "2.4 GHz Channel", "5 GHz Channel", "Transmit Power", "Antenna", "Switch", "Typical", "Page"]);
+    expect(table.columns).toEqual(["Tag", "Location", "Model", "Ceiling Type", "2.4 GHz Channel", "5 GHz Channel", "Transmit Power", "Antenna", "Switch", "PoE", "Uplink", "Typical", "Page"]);
     const [one, two] = await rows();
     expect(one).toMatchObject({ Tag: "WAP-1-01", Location: "Lobby", "2.4 GHz Channel": "1", "5 GHz Channel": "36", "Transmit Power": "12 dBm", Antenna: "Omni, down", Typical: "W1", Page: "B01" });
     // The model comes from the Typical's access point until one is typed.
