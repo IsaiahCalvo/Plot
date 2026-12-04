@@ -1,0 +1,67 @@
+(function () {
+  var shown = false;
+  var LOAD = /dynamically imported module|Importing a module script failed|Failed to load module script|Unable to preload|Setting up fake worker failed|Loading chunk|ChunkLoadError/i;
+  function started() { return Boolean(document.querySelector("#app .app")); }
+  function reloadButton() {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Reload";
+    button.onclick = function () { location.reload(); };
+    return button;
+  }
+  function line(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = text;
+    return node;
+  }
+  function show(kind, detail) {
+    if (shown) return;
+    var app = document.getElementById("app");
+    if (!app) return;
+    shown = true;
+    if (started()) {
+      var banner = line("div", "load-banner", "");
+      banner.setAttribute("role", "alert");
+      banner.setAttribute("data-load-failure", "banner");
+      banner.append(line("span", "", "Part of Plot didn't load, so that step stopped. Reload the page to try again. Your jobs stay saved in this browser."), reloadButton());
+      document.body.append(banner);
+      return;
+    }
+    var note = line("div", "boot-note", "");
+    note.setAttribute("role", "alert");
+    note.setAttribute("data-load-failure", kind);
+    if (kind === "error") {
+      note.append(line("h1", "", "Plot stopped while it was starting"), line("p", "", "Reload the page to try again. Your jobs stay saved in this browser."));
+    } else {
+      note.append(line("h1", "", "Plot didn't load"), line("p", "", "A file it needs is missing, or the connection dropped. Reload the page to try again. If you see this again, the site is missing a file."));
+    }
+    if (detail) note.append(line("p", "boot-file", detail));
+    note.append(reloadButton());
+    app.replaceChildren(note);
+  }
+  function fileOf(url) {
+    var at = String(url || "").split("?")[0].split("/");
+    return at.slice(-2).join("/");
+  }
+  window.addEventListener("error", function (event) {
+    var target = event.target;
+    if (target && target !== window && (target.tagName === "SCRIPT" || (target.tagName === "LINK" && /stylesheet|modulepreload/.test(target.rel)))) {
+      // Once the app runs, a step that catches the failure says so itself.
+      if (!started()) show("load", "Missing: " + fileOf(target.src || target.href));
+    } else if ((event.error || event.message) && !/ResizeObserver/.test(String(event.message))) {
+      var message = String((event.error && event.error.message) || event.message || "");
+      if (LOAD.test(message)) show("load", message);
+      else if (!started()) show("error", message);
+    }
+  }, true);
+  window.addEventListener("unhandledrejection", function (event) {
+    var message = String((event.reason && event.reason.message) || event.reason || "");
+    if (LOAD.test(message)) show("load", message);
+    else if (!started()) show("error", message);
+  });
+  window.addEventListener("vite:preloadError", function (event) {
+    if (!started()) show("load", String((event.payload && event.payload.message) || ""));
+  });
+  window.__plotLoadFailure = show;
+})();

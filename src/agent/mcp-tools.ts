@@ -101,7 +101,13 @@ export function plotTools(mode: "browser" | "stdio") {
     ? { packagePath: text("Path to a .kvjob. Relative paths resolve on the machine running plot mcp. With PLOT_URL, the server must be able to read that absolute path.") }
     : { packageBase64: text("Base64 of the .kvjob ZIP file."), pickFile: boolean("Ask the user to choose a .kvjob file. Also opens when base64 is omitted.") };
   const packageRequired = stdio ? ["packagePath"] : [];
+  const cloudFile = object({ jobId: text("Cloud job ID from plot_cloud_list_jobs."), file: text("Local .plt path.") }, ["jobId", "file"]);
   return [
+    ...(stdio ? [
+      tool("cloud_list_jobs", "List Plot jobs shared with this Kal Voe account.", object({})),
+      tool("cloud_pull_job", "Download a shared Plot job to a new local .plt file.", cloudFile, ADD),
+      tool("cloud_push_job", "Replace a shared Plot job’s cloud file with a local .plt.", cloudFile, EDIT),
+    ] : []),
     tool("list_commands", "List available Plot commands and how to call them.", object({})),
     tool("run_command", "Run a Plot command. Discover names and arguments with plot_list_commands.", stdio
       ? jobInput({ argv: array(words("One CLI argument. Omit the leading plot word."), 1) }, ["argv"])

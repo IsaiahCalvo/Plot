@@ -1,3 +1,4 @@
+import { siteKey } from "./turnstile.ts";
 /**
  * KAL-580: the Projects page's sign-in and sharing, in HTML.
  *
@@ -122,6 +123,7 @@ function signInHtml(dialog: Extract<SuiteDialog, { kind: "sign-in" }>): string {
             <input id="suite-password" type="password" autocomplete="current-password" ${off} ${dialog.error ? `aria-invalid="true" aria-describedby="suite-sign-in-error"` : ""} />
             ${dialog.error ? `<span class="field-error" id="suite-sign-in-error" role="alert">${esc(dialog.error)}</span>` : ""}
           </label>
+          ${siteKey && !dialog.busy ? '<div data-suite-captcha></div><div data-suite-captcha-status role="status"></div>' : ""}
           <div class="dialog-foot suite-sign-in-foot">
             <div class="dialog-actions">
               <button type="button" class="p-btn" data-suite-cancel ${off}>Cancel</button>

@@ -6,12 +6,12 @@
  * session is kept in this browser, so Plot stays signed in offline and across
  * restarts. Signing out leaves every job file on the computer as it is.
  */
+import { signInCredentials } from "./turnstile.ts";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { readSuiteJob, readSuiteProject, type JobToSend, type SuiteJob, type SuiteProject } from "./suite-jobs.ts";
 import { inviteMailWords, newInviteRow, newInviteToken, readProjectInvite, type ProjectInvite, type ProjectInviteRole } from "./suite-invites.ts";
 
-const SURVEY_URL = "https://cvamwtpsuvxvjdnotbeg.supabase.co";
-const SURVEY_KEY = "sb_publishable_TbwXDm3ybv24oQMBMxlUfQ_kcJ_Byrx";
+import { SURVEY_URL, SURVEY_KEY } from "./suite-config.ts";
 
 export type SuiteState = {
   /** False until the saved session has been read. */
@@ -82,10 +82,10 @@ export function signInWords(message: string): string {
   return "Plot couldn’t sign you in. Try again.";
 }
 
-export async function signIn(email: string, password: string): Promise<string | null> {
+export async function signIn(email: string, password: string, captchaToken?: string): Promise<string | null> {
   if (!email.trim() || !password) return "Type your email and password.";
   try {
-    const { data, error } = await suite().auth.signInWithPassword({ email: email.trim(), password });
+    const { data, error } = await suite().auth.signInWithPassword(signInCredentials(email, password, captchaToken));
     if (error) return signInWords(error.message);
     set({ email: data.user?.email ?? email.trim() });
     await refreshSuite();

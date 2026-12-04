@@ -27,19 +27,27 @@ async function main(): Promise<void> {
   const words = at >= 0 ? [...argv.slice(0, at), ...argv.slice(at + 2)] : argv;
   const url = process.env.PLOT_URL?.trim();
   if (words[0] === "mcp") {
-    const args = words.length === 2 && words[1]?.startsWith("--file=")
-      ? ["--file", words[1].slice("--file=".length)] : words.slice(1);
-    if (args.length === 1 && args[0] === "--help") {
-      process.stdout.write("Usage: plot mcp [--file <path>] [--root <folder>]\nWith PLOT_URL, name a job in each tool call. --file opens the PLT directly.\n");
+    const usage = "Usage: plot mcp [--file <path>] [--root <folder>] [--token <token>]";
+    if (words.length === 2 && words[1] === "--help") {
+      process.stdout.write(`${usage}\nUse KALVOE_AGENT_TOKEN for cloud tools. With PLOT_URL, name a job in each tool call.\n`);
       return;
     }
-    if (args.length !== 0 && (args.length !== 2 || args[0] !== "--file" || !args[1] || args[1].startsWith("--"))) {
-      throw new Error("Usage: plot mcp [--file <path>] [--root <folder>]");
+    const flags = new Map<string, string>();
+    for (let index = 1; index < words.length; index++) {
+      const arg = words[index] ?? "";
+      const equals = arg.indexOf("=");
+      const flag = equals < 0 ? arg : arg.slice(0, equals);
+      const value = equals < 0 ? words[++index] : arg.slice(equals + 1);
+      if (!["--file", "--token"].includes(flag) || flags.has(flag) || !value || value.startsWith("--")) {
+        throw new Error(usage);
+      }
+      flags.set(flag, value);
     }
     const { serveMcp } = await import("./mcp-server.ts");
     await serveMcp(process.stdin, process.stdout, {
       root: rootFlag ?? resolveJobsRoot(),
-      file: args[1],
+      file: flags.get("--file"),
+      token: flags.get("--token") ?? process.env.KALVOE_AGENT_TOKEN,
       remote: url && !rootFlag ? (argv) => viaApi(url, argv) : undefined,
     });
     return;
