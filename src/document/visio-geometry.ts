@@ -9,14 +9,17 @@ export function cell(node: XmlNode | undefined, name: string): string | undefine
   return node.children.find((entry) => entry.name === "Cell" && entry.attrs.N === name)?.attrs.V
     ?? child(node, name)?.text.trim();
 }
+const bounded = (value: number) => Number.isFinite(value) && Math.abs(value) <= 1e6;
+const MAX_PATH_POINTS = 10_000;
+
 export function inches(node: XmlNode | undefined, name: string, fallback = 0): number {
   const raw = cell(node, name);
   const number = raw ? Number(raw) : NaN;
-  return Number.isFinite(number) && Math.abs(number) <= 1e6 ? number : fallback;
+  return bounded(number) ? number : fallback;
 }
 type Ink = { points: Point[]; stroke: string | null; fill: string | null; weight: number };
 type Label = { at: Point; text: string; angle: number };
-type Picture = { at: Point; width: number; height: number; angle: number; bytes: Uint8Array };
+type Picture = { at: Point; width: number; height: number; basisX: Point; basisY: Point; bytes: Uint8Array };
 const color = (value: string | undefined, fallback: string) => /^#[0-9a-f]{6}$/i.test(value ?? "") ? value! : value === "0" ? "#000000" : value === "1" ? "#ffffff" : fallback;
 
 function arc(start: Point, end: Point, through: Point, angle = 0, ratio = 1): Point[] {
@@ -46,6 +49,10 @@ function arc(start: Point, end: Point, through: Point, angle = 0, ratio = 1): Po
 function paths(section: XmlNode, width: number, height: number): Point[][] {
   const result: Point[][] = [];
   let points: Point[] = [];
+  const append = (...next: Point[]) => {
+    if (points.length + next.length > MAX_PATH_POINTS) throw new Error("A Visio path exceeds 10,000 points.");
+    points.push(...next);
+  };
   const flush = () => { if (points.length > 1) result.push(points); points = []; };
   for (const row of section.children) {
     if (row.attrs.Del === "1") continue;
@@ -54,7 +61,7 @@ function paths(section: XmlNode, width: number, height: number): Point[][] {
     const start = points.at(-1);
     if (kind === "MoveTo" || kind === "RelMoveTo") {
       flush();
-      points.push(kind === "RelMoveTo" ? { x: end.x * width, y: end.y * height } : end);
+      append(kind === "RelMoveTo" ? { x: end.x * width, y: end.y * height } : end);
     } else if (kind === "Ellipse") {
       flush();
       const a = inches(row, "A") - end.x, b = inches(row, "B") - end.y;
@@ -66,20 +73,22 @@ function paths(section: XmlNode, width: number, height: number): Point[][] {
     } else if (kind === "ArcTo" && start) {
       const dx = end.x - start.x, dy = end.y - start.y, length = Math.hypot(dx, dy) || 1;
       const height = inches(row, "A");
-      points.push(...arc(start, end, { x: (start.x + end.x) / 2 - dy * height / length, y: (start.y + end.y) / 2 + dx * height / length }));
+      append(...arc(start, end, { x: (start.x + end.x) / 2 - dy * height / length, y: (start.y + end.y) / 2 + dx * height / length }));
     } else if (kind === "EllipticalArcTo" && start) {
-      points.push(...arc(start, end, { x: inches(row, "A"), y: inches(row, "B") }, inches(row, "C"), inches(row, "D", 1)));
+      append(...arc(start, end, { x: inches(row, "A"), y: inches(row, "B") }, inches(row, "C"), inches(row, "D", 1)));
     } else if (kind === "LineTo" || kind === "PolylineTo" || kind === "NURBSTo") {
       const formula = row.children.find((entry) => entry.attrs.N === "A")?.attrs.F ?? cell(row, "A");
       if (kind === "PolylineTo" && /^POLYLINE\(/i.test(formula ?? "")) {
-        const [xType, yType, ...coords] = formula!.slice(9, -1).split(",").map(Number);
+        const [xType, yType, ...coords] = formula!.slice(9, -1).split(",", MAX_PATH_POINTS * 2 + 3).map(Number);
+        if (coords.length > MAX_PATH_POINTS * 2) throw new Error("A Visio path exceeds 10,000 points.");
         for (let i = 0; i + 1 < coords.length; i += 2) {
+          if (!bounded(coords[i]!) || !bounded(coords[i + 1]!)) continue;
           const x = coords[i]! * (xType === 0 ? width : 1), y = coords[i + 1]! * (yType === 0 ? height : 1);
-          if (Number.isFinite(x) && Number.isFinite(y)) points.push({ x, y });
+          if (bounded(x) && bounded(y)) append({ x, y });
         }
       }
-      points.push(end);
-    } else if (kind === "RelLineTo") points.push({ x: end.x * width, y: end.y * height });
+      append(end);
+    } else if (kind === "RelLineTo") append({ x: end.x * width, y: end.y * height });
   }
   flush();
   return result;
@@ -136,7 +145,14 @@ export function visioGeometry(part: VisioPart, masters: readonly VisioPart[] = [
     }
     const imageRef = child(child(shape, "ForeignData") ?? shape, "Rel")?.attrs["r:id"];
     const bytes = imageRef && part.image(imageRef);
-    if (bytes) pictures.push({ at, width, height, angle: rotation, bytes });
+    if (bytes) {
+      const up = map(0, 1);
+      pictures.push({
+        at, width, height, bytes,
+        basisX: { x: right.x - at.x, y: right.y - at.y },
+        basisY: { x: up.x - at.x, y: up.y - at.y },
+      });
+    }
     const baseShapes = base ? children(child(base, "Shapes") ?? base, "Shape") : [];
     const ownShapes = children(child(shape, "Shapes") ?? shape, "Shape");
     if (ownShapes.length) for (const nested of ownShapes) walk(nested, map, baseShapes.find((entry) => entry.attrs.ID === nested.attrs.MasterShape), depth + 1);

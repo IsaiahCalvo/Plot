@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runCommand } from "../src/agent/commands.ts";
 import { strToU8, zipSync } from "fflate";
-import { PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from "pdf-lib";
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from "pdf-lib";
 import { expect, it } from "vitest";
 import { applyAction, createProject, parsePlot, renderIssuePdf, serializePlot } from "../src/document/index.ts";
 import { encodeUnderlayBytes } from "../src/document/underlay.ts";
-import { readVisio } from "../src/document/visio-read.ts";
+import { readVisio, readVisioXml } from "../src/document/visio-read.ts";
 import { visioPagePdf } from "../src/document/visio-page-import.ts";
 import { readVisioStencil } from "../src/document/visio-stencil-import.ts";
 
@@ -114,4 +114,48 @@ it("imports all selected pages through the CLI in one job edit", async () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+function inlinePage(shapes: string, image?: Uint8Array) {
+  return {
+    id: "1", name: "Test",
+    settings: readVisioXml(strToU8(`<PageSheet>${cell("PageWidth", 12)}${cell("PageHeight", 8)}</PageSheet>`)),
+    contents: readVisioXml(strToU8(element("PageContents", `<Shapes>${shapes}</Shapes>`))),
+    image: () => image,
+  };
+}
+
+async function pageOperators(bytes: Uint8Array) {
+  const pdf = await PDFDocument.load(bytes);
+  const contents = pdf.getPage(0).node.lookup(PDFName.of("Contents"), PDFArray);
+  return new TextDecoder().decode(decodePDFRawStream(contents.lookup(0) as PDFRawStream).decode());
+}
+
+it("drops out-of-range PolylineTo points while keeping valid points and the end", async () => {
+  const part = inlinePage(`<Shape><Section N="Geometry">${cell("NoFill", 1)}
+    ${row("MoveTo", 0, 0)}
+    <Row T="PolylineTo">${cell("X", 3)}${cell("Y", 4)}<Cell N="A" F="POLYLINE(1,1,1e308,1,2,3)"/></Row>
+    </Section></Shape>`);
+  const commands = await pageOperators((await visioPagePdf(part)).bytes);
+  expect(commands).toMatch(/0 0 m\s+144 216 l\s+216 288 l/);
+  expect(commands).not.toMatch(/Infinity|NaN|e\+308/);
+  const excessive = "1,1,".repeat(10_001) + "1,1";
+  const oversized = inlinePage(`<Shape><Section N="Geometry"><Row T="PolylineTo">
+    <Cell N="A" F="POLYLINE(1,1,${excessive})"/></Row></Section></Shape>`);
+  await expect(visioPagePdf(oversized)).rejects.toThrow(/10,000 points/);
+});
+
+it("uses the mirrored shape transform for a bitmap and caps JPEG pixels", async () => {
+  const png = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGxoAAAAASUVORK5CYII=", "base64"));
+  const shape = (flipX: number, flipY: number) => `<Shape>${cell("Width", 3)}${cell("Height", 2)}
+    ${cell("PinX", 4)}${cell("PinY", 5)}${cell("LocPinX", 1)}${cell("LocPinY", 0.5)}
+    ${cell("FlipX", flipX)}${cell("FlipY", flipY)}
+    <ForeignData><Rel r:id="rId1"/></ForeignData></Shape>`;
+  const commandsX = await pageOperators((await visioPagePdf(inlinePage(shape(1, 0), png))).bytes);
+  expect(commandsX).toMatch(/-1 0 0 1 360 324 cm[\s\S]*216 0 0 144 0 0 cm[\s\S]* Do/);
+  const commandsY = await pageOperators((await visioPagePdf(inlinePage(shape(0, 1), png))).bytes);
+  expect(commandsY).toMatch(/1 0 0 -1 216 396 cm[\s\S]*216 0 0 144 0 0 cm[\s\S]* Do/);
+  // A JPEG frame header that declares 5,000 × 5,000 pixels.
+  const jpeg = Uint8Array.of(0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0x13, 0x88, 0x13, 0x88, 3);
+  await expect(visioPagePdf(inlinePage(shape(1, 0), jpeg))).rejects.toThrow(/16 million pixels/);
 });

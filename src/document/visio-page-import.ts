@@ -1,5 +1,5 @@
 import {
-  PDFDocument, StandardFonts, closePath, degrees, fill, fillAndStroke, lineTo, moveTo,
+  PDFDocument, StandardFonts, closePath, concatTransformationMatrix, degrees, fill, fillAndStroke, lineTo, moveTo,
   popGraphicsState, pushGraphicsState, rgb, setFillingColor, setLineWidth, setStrokingColor, stroke,
 } from "pdf-lib";
 import { inches, visioGeometry } from "./visio-geometry.ts";
@@ -24,20 +24,23 @@ export async function visioPagePdf(part: VisioPart, masters: readonly VisioPart[
   const { ink, labels, pictures } = visioGeometry(part, masters);
   for (const path of ink) {
     if (!path.fill && !path.stroke) continue;
-    const [start, ...rest] = path.points;
-    if (!start) continue;
+    const [start, ...rest] = path.points.map(({ x, y }) => ({ x: x * 72, y: y * 72 }));
+    const weight = path.weight * 72;
+    if (!start || !Number.isFinite(weight) || ![start, ...rest].every(({ x, y }) => Number.isFinite(x) && Number.isFinite(y))) continue;
     page.pushOperators(pushGraphicsState());
     if (path.fill) page.pushOperators(setFillingColor(color(path.fill)));
-    if (path.stroke) page.pushOperators(setStrokingColor(color(path.stroke)), setLineWidth(path.weight * 72));
-    page.pushOperators(moveTo(start.x * 72, start.y * 72));
-    for (const point of rest) page.pushOperators(lineTo(point.x * 72, point.y * 72));
+    if (path.stroke) page.pushOperators(setStrokingColor(color(path.stroke)), setLineWidth(weight));
+    page.pushOperators(moveTo(start.x, start.y));
+    for (const point of rest) page.pushOperators(lineTo(point.x, point.y));
     if (path.fill) page.pushOperators(closePath());
     page.pushOperators(path.fill ? (path.stroke ? fillAndStroke() : fill()) : stroke(), popGraphicsState());
   }
-  for (const { at, width, height, angle, bytes } of pictures) {
+  for (const { at, width, height, basisX, basisY, bytes } of pictures) {
     const png = bytes[0] === 0x89 && bytes[1] === 0x50;
     const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8;
-    if (!(width > 0 && height > 0) || (!png && !jpeg)) continue;
+    const matrix = [basisX.x, basisX.y, basisY.x, basisY.y, at.x * 72, at.y * 72] as const;
+    const w = width * 72, h = height * 72;
+    if (!(w > 0 && h > 0) || (!png && !jpeg) || ![...matrix, w, h].every(Number.isFinite)) continue;
     if (png) {
       const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
       if (header.byteLength < 24 || header.getUint32(12) !== 0x49484452) {
@@ -47,8 +50,12 @@ export async function visioPagePdf(part: VisioPart, masters: readonly VisioPart[
         throw new Error("A Visio page image exceeds 16 million pixels.");
       }
     }
-    const image = png ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes);
-    page.drawImage(image, { x: at.x * 72, y: at.y * 72, width: width * 72, height: height * 72, rotate: degrees(angle * 180 / Math.PI) });
+    const image = png ? await pdf.embedPng(bytes) : await pdf.embedJpg(Uint8Array.from(bytes));
+    // JPEG embedding reads its dimensions without decoding pixels. Check before drawing it.
+    if (image.width * image.height > 16_000_000) throw new Error("A Visio page image exceeds 16 million pixels.");
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(...matrix));
+    page.drawImage(image, { x: 0, y: 0, width: w, height: h });
+    page.pushOperators(popGraphicsState());
   }
   const supported = new Set(font.getCharacterSet());
   for (const { at, text, angle } of labels) {
@@ -56,11 +63,11 @@ export async function visioPagePdf(part: VisioPart, masters: readonly VisioPart[
       const safe = [...line].map((character) => supported.has(character.codePointAt(0)!) ? character : "?").join("");
       const size = 9;
       const offset = font.widthOfTextAtSize(safe, size) / 2, down = size * (i + 0.35);
-      page.drawText(safe, {
-        x: at.x * 72 - offset * Math.cos(angle) + down * Math.sin(angle),
-        y: at.y * 72 - offset * Math.sin(angle) - down * Math.cos(angle),
-        font, size, rotate: degrees(angle * 180 / Math.PI),
-      });
+      const x = at.x * 72 - offset * Math.cos(angle) + down * Math.sin(angle);
+      const y = at.y * 72 - offset * Math.sin(angle) - down * Math.cos(angle);
+      const rotation = angle * 180 / Math.PI;
+      if (![x, y, rotation].every(Number.isFinite)) return;
+      page.drawText(safe, { x, y, font, size, rotate: degrees(rotation) });
     });
   }
   return { bytes: await pdf.save(), width: width * 72, height: height * 72 };
