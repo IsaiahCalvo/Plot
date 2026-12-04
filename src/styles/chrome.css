@@ -2831,6 +2831,14 @@ label.dock-btn {
   box-shadow: var(--shadow-float);
 }
 
+/* Smaller desks keep the status controls with the header so they clear the dock. */
+.is-props-idle:is(.is-medium, .is-narrow) .bottom-strip {
+  position: static;
+  width: auto;
+  border: 0;
+  box-shadow: none;
+}
+
 /* Folded, the panel's header floats at the canvas's top right; the tabs stop
    12 px short of it, as they do of the open panel. */
 .is-props-idle .sheet-tabs {
