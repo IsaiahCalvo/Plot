@@ -161,6 +161,7 @@ const ALL = [
   "setFireAlarmTieIn",
   // Red lines the field drew in Survey, accepted onto the Field marks Layer (KAL-619): plot job field-changes --accept.
   "addFieldMarks",
+  "updateFieldMark",
   "keepJobItemData",
   // Find and replace words across the job (AutoCAD's FIND with Replace, KAL-749): plot text replace.
   "replaceText",

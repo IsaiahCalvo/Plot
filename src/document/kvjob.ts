@@ -171,7 +171,7 @@ function mediaExportPath(id: string, file: string | undefined): string {
   return `media/item-${encoded}${ext}`;
 }
 
-function markupGeometry(geom: Shape["geom"]): { shape: KvjobMarkup["shape"]; points: readonly { xIn: number; yIn: number }[]; text?: string } | undefined {
+export function markupGeometry(geom: Shape["geom"]): { shape: KvjobMarkup["shape"]; points: readonly { xIn: number; yIn: number }[]; text?: string } | undefined {
   switch (geom.kind) {
     case "line":
     case "arrow":

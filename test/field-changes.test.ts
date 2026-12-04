@@ -241,20 +241,38 @@ it("round-trips accepted Survey evidence and editable redlines through a second 
   const points = [{ x: 0.3, y: 0.3 }, { x: 0.35, y: 0.4 }];
   const line = { kind: "markup", id: "field-mark-shared", shape: "line", pageId: "B01", points, color: "#ff0000" };
   const otherLine = { ...line, pageId: "B02" };
-  const send = (pkg: object) => {
+  const send = (pkg: object, accept = true) => {
     writeFileSync(path.join(root, "TwoHop", "return.kvjob"), zipSync({
       "package.json": strToU8(JSON.stringify({ ...pkg, sourceApp: "survey" })),
     }));
-    return ok("job", "field-changes", "TwoHop", "TwoHop/return.kvjob", "--accept", "all");
+    return ok("job", "field-changes", "TwoHop", "TwoHop/return.kvjob", ...(accept ? ["--accept", "all"] : []));
   };
   await send({ ...first, items: [{ ...first.items[0], ...evidence }], annotations: [line, line, otherLine] });
   const second = await manifest();
   expect(second.items[0]).toMatchObject(evidence);
   expect(second.annotations.filter((mark: { kind?: string }) => mark.kind === "markup")).toEqual([line, otherLine]);
   expect((await send(second)).changed).toBe(false);
+  const jitter = { ...line, points: [{ x: points[0]!.x + 0.00005, y: points[0]!.y }, points[1]!] };
+  expect((await send({ ...second, annotations: [jitter, otherLine] }, false)).suggestions).toEqual([]);
+
+  const edited = { ...line, shape: "text", text: "Reroute conduit", points: [points[0]], color: "#123456" };
+  const edit = { ...second, annotations: [edited, otherLine] };
+  expect((await send(edit, false)).suggestions).toMatchObject([{ kind: "redline-update" }]);
+  await send(edit);
+  expect((await manifest()).annotations).toEqual([edited, otherLine]);
+  expect((await send(edit, false)).suggestions).toEqual([]);
+
+  const omitted = { ...second, annotations: [otherLine] };
+  expect((await send(omitted, false)).suggestions).toEqual([]);
+  const deletion = { ...omitted, inspectedMarkups: [{ pageId: line.pageId, id: line.id }] };
+  expect((await send(deletion, false)).suggestions).toMatchObject([{ kind: "redline-remove", words: "Delete red line on B01" }]);
+  await send(deletion);
+  expect((await manifest()).annotations).toEqual([otherLine]);
+  expect((await send(deletion, false)).suggestions).toEqual([]);
+
   const after = readPlot(path.join(root, "TwoHop", "TwoHop.plt")).document;
   expect(after.devices[0]?.description).toBe("North entry\n\nBlocked conduit\n\nChecklist: 2 of 3");
-  expect(allSheets(after).flatMap((sheet) => sheet.shapes).filter((shape) => shape.layerId === LAYER_FIELD_MARKS)).toHaveLength(2);
+  expect(allSheets(after).flatMap((sheet) => sheet.shapes).filter((shape) => shape.layerId === LAYER_FIELD_MARKS)).toHaveLength(1);
 }, 120_000);
 
 it.each(["field-changes", "import-kvjob"])("names the jobs root when %s rejects a relative package path", async (command) => {

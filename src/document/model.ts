@@ -961,6 +961,7 @@ export type PlotAction =
   | { readonly type: "setCloudRevision"; readonly sheetId: string; readonly shapeId: string; readonly revision: string }
   /** `look`: its weight, and for one line its turn, typeface and lean (text-look.ts). */
   /** Red lines the field drew in Survey, accepted from Import field changes (field-changes.ts): whole Shapes on the Field marks Layer. */
+  | { readonly type: "updateFieldMark"; readonly sheetId: string; readonly shape: Shape }
   | { readonly type: "addFieldMarks"; readonly sheetId: string; readonly shapes: readonly Shape[] }
   | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number; readonly align?: "left" | "center"; readonly look?: TextLook }
   | { readonly type: "drawCallout"; readonly sheetId: string; readonly tip: DrawPoint; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number }
@@ -3731,6 +3732,15 @@ function applyActionCore(input: {
     case "placeImportedShapes": {
       const placed = wrapDrawError(() => placeImportedShapesOn({ sheet: requireSheet(document, action.sheetId), groups: document.groups, action }));
       return { ...updateSheet(document, action.sheetId, placed.sheet, input.now), groups: placed.groups, selection: placed.selection };
+    }
+    case "updateFieldMark": {
+      const current = requireSheet(document, action.sheetId);
+      const [replacement] = parseShapes([action.shape]);
+      const existing = current.shapes.find((shape) => shape.id === replacement?.id);
+      if (!replacement || !existing || existing.layerId !== replacement.layerId) throw new PlotDocumentError("That field mark is not on this Page.");
+      wrapSelectError(() => assertUnlocked({ sheet: current, layers: document.layers, layerId: existing.layerId, verb: "edit" }));
+      const shapes = current.shapes.map((shape) => shape.id === replacement.id ? replacement : shape);
+      return updateSheet(document, action.sheetId, { ...current, shapes }, input.now);
     }
     case "addFieldMarks": {
       const current = requireSheet(document, action.sheetId);
