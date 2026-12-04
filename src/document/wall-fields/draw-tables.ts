@@ -18,7 +18,9 @@ export function keyLine(g: GearItem): string {
   // the owner's switch is full on the set, not only in job check (blind test set 4, job 03 round 3 gap 9; EDC's Kuhl
   // page calls out "9 open ports" on its switch photo).
   const open = g.kind === "networkSwitch" && g.openPorts !== undefined ? `${g.openPorts} open port${g.openPorts === 1 ? "" : "s"} at the site walk` : "";
-  const words = [g.maker, g.description, g.partNumber, open].filter(Boolean).join(", ");
+  const mount = g.rackU ? `U${g.rackU.at} · ${g.rackU.units}U · ${g.size.d} in. deep` : "";
+  const rear = g.rear ? `Rear: ${g.rear}` : "";
+  const words = [g.maker, g.description, g.partNumber, mount, rear, open].filter(Boolean).join(", ");
   // The existing rack's description already ends "(by others)"; say it once (River Edge gap 9).
   return words + (g.byOthers && !/\(by others\)\s*$/i.test(words) ? " (by others)" : "");
 }

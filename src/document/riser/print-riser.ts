@@ -47,7 +47,10 @@ export function drawRiserSheet(page: PdfPageBuilder, document: RiserHost, sheet:
   // The Viewport's frame crops the riser, as it does on the desk: a closet or label he dragged past it
   // must not print over the title block. (print.ts crops every page; this keeps a riser drawn alone cropped too.)
   page.save().rectIn(view.x, view.y, view.w, view.h, "W n");
-  for (const item of riserItemsForSheet(document, sheet)) {
+  const items = riserItemsForSheet(document, sheet);
+  const flag = (item: RiserItem): boolean => item.kind === "text" && item.trace?.kind === "backbone" && !item.trace.under;
+  // Draw flags last so a route painted later cannot cut through their backing.
+  for (const item of [...items.filter((item) => !flag(item)), ...items.filter(flag)]) {
     if (item.kind === "line") {
       page.save();
       if (item.dash) page.dashIn(item.dash);
@@ -83,6 +86,10 @@ export function drawRiserSheet(page: PdfPageBuilder, document: RiserHost, sheet:
       const runs = textRuns(item);
       const width = runsWidth(runs, item.bold);
       let left = item.anchor === "middle" ? item.x - width / 2 : item.anchor === "end" ? item.x - width : item.x;
+      if (flag(item) && width > 0) {
+        const pad = item.sizePt / 360;
+        page.fillRgb("#ffffff").rectIn(x(left - pad), y(item.y - item.sizePt / 90 - pad), width + 2 * pad, item.sizePt / 72 + 2 * pad, "f");
+      }
       const font: PdfFont = item.bold ? "F2" : item.italic ? "F5" : "F1";
       for (const run of runs) {
         page.textIn({ xIn: x(left), yIn: y(item.y) - run.rise / 72, text: run.text, sizePt: run.sizePt, font, color: INK });

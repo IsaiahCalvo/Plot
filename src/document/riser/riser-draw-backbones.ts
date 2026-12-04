@@ -325,7 +325,10 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     const [up, down] = pa.y <= pb.y ? [pa, pb] : [pb, pa];
     const under = up.y + up.h + U.closetLabel + U.linePitch * (1 + extra) + 2;
     if ((pa.moved || pb.moved) && down.y - under >= 6) {
-      const mid = (under + down.y) / 2;
+      const clear = down.y - under;
+      const lastTwin = Math.max(0, ...ends.map((id) => outerTwin.get(id) ?? 0));
+      const step = Math.min(2.5, clear / (lastTwin + 2));
+      const mid = (under + down.y) / 2 + (twin - lastTwin / 2) * step;
       const [ux, dx] = [laneOf(up.col, twin).x, laneOf(down.col, twin).x];
       out.push(line(u.x(ux), u.x(up.y + up.h - 8 - twin * TWIN_STEP), u.x(ux), u.x(mid), u.pt(U.lineW), trace));
       if (Math.abs(ux - dx) > 0.01) out.push(line(u.x(Math.min(ux, dx)), u.x(mid), u.x(Math.max(ux, dx)), u.x(mid), u.pt(U.lineW), trace));
