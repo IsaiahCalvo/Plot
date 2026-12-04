@@ -132,3 +132,91 @@ export const BUILTIN_AV_ROOM = systemTypical(landed({
   cables: [...room.cables, ...audio.map(({ id, code, label }) => ({ id, code, label, conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] }))],
   avLines: [...room.avLines!, ...audio.map(({ id, from, to }) => ({ cable: id, from, drops: [to] }))],
 }), "av", room.title, ["Atlona", "QSC", "Shure", "Bogen"]);
+
+const poeSwitch = equipment("SW", "IDF PoE Switch", [port("ETH", "PoE", "rj45")]);
+const bond = equipment("BOND", "Building Grounding System", [{ name: "GND", role: "ground" }]);
+const ditek = (model: string) => equipment("SP", "DITEK PoE Surge Protector", [
+  port("IN", "IN", "rj45"), port("OUT", "OUT", "rj45"), { name: "GND", role: "ground" },
+], `DITEK, PoE Surge Protector, ${model}`);
+
+function wired(spec: TypicalSpec, runs: readonly {
+  id: string; code: string; from: string; to: string;
+  source: string[]; target: string[]; colors: string[]; label?: string; tickText?: string;
+}[]) {
+  return landed({
+    ...spec,
+    cables: [...spec.cables, ...runs.map(({ id, code, label, tickText, colors }) => ({
+      id, code, label, tickText, conductors: colors.map((color) => ({ color, to: [] })),
+    }))],
+    avLines: [...spec.avLines!, ...runs.map((run) => ({
+      cable: run.id, from: { part: run.from, lands: run.source }, drops: [{ part: run.to, lands: run.target }],
+    }))],
+  });
+}
+const groundRun = {
+  id: "BOND", code: "", tickText: "14 AWG Cu min.", from: "SP", to: "BOND",
+  source: ["GND"], target: ["GND"], colors: ["Green"],
+};
+
+const lprIr = wired(detail("Q19", "LPR Camera with Separate IR Illuminator", [
+  poeSwitch, ditek("DTK-MRJPOE"),
+  equipment("CAM", "LPR Camera", [port("ETH", "PoE In", "rj45")]),
+  equipment("PS", "Listed IR Power Supply", [{ name: "+", role: "source+" }, { name: "-", role: "source-" }]),
+  equipment("IR", "External IR Illuminator", [{ name: "+", role: "power+" }, { name: "-", role: "power-" }]),
+  bond,
+], [["A13", "SW:ETH", "SP:IN", true], ["A13", "SP:OUT", "CAM:ETH"]], [
+  "Land the incoming PoE cable on DITEK IN and the camera patch cable on OUT. Mount the DTK-MRJPOE in a weatherproof enclosure.",
+  "Bond GND to the building grounding system with at least 14 AWG copper. Follow DITEK's grounding and protected-side cable length instructions.",
+  "Use a separate listed DC supply matched to the illuminator voltage and load. Check voltage drop and aim the illuminator at the capture zone after dark.",
+]), [groundRun, { id: "IRPOWER", code: "E2", label: "MC-xx-yy-IR", from: "PS", to: "IR", source: ["+", "-"], target: ["+", "-"], colors: ["Red", "Black"] }]);
+
+const horn = wired(detail("V93", "Exterior Nyquist IP Paging Horn", [
+  poeSwitch, ditek("DTK-MRJPOEX"),
+  equipment("HORN", "Outdoor IP Horn", [port("ETH", "PoE / LAN", "rj45")], "Bogen, Nyquist Outdoor IP Horn, NQ-IPHRN01"),
+  bond,
+], [["A13", "SW:ETH", "SP:IN", true], ["A13", "SP:OUT", "HORN:ETH"]], [
+  "Mount the horn with its supplied bracket. Aim it at the coverage area and seal the Ethernet entry per Bogen's instructions.",
+  "Connect the incoming Ethernet run to surge IN and the horn patch lead to OUT. Bond the outdoor protector with at least 14 AWG copper.",
+  "Check the PoE budget, enroll the horn in Nyquist, and test paging in its assigned zone.",
+]), [groundRun]);
+
+const override = wired(detail("V94", "70 V Paging Zone with Fire Alarm Priority Override", [
+  equipment("RELAY", "Fire Alarm Interface Relay", [{ name: "COM", role: "relayC" }, { name: "NO", role: "relayNO" }]),
+  equipment("CTRL", "Paging Priority Controller", [{ name: "GPI", role: "signal" }, { name: "COM", role: "signal" }, ...pair("OUT+", "OUT-", "audioOut")]),
+  equipment("AMP", "70 V Zone Amplifier", [...pair("IN+", "IN-", "audioIn"), ...pair("70V", "COM", "audioOut")]),
+  equipment("SPK", "70 V Speaker Zone", pair("70V", "COM", "audioIn"), "Bogen, 70 V Ceiling Speaker, S86T725PG8WBR"),
+], [], [
+  "Have the fire alarm contractor provide the approved isolated dry contact. Use COM and NO for the active-on-closure interface shown.",
+  "On alarm, use the priority input to inhibit routine paging and select the approved override state. Confirm alarm and reset behavior with both trades.",
+  "Land the speaker pair on 70 V and COM and verify the total tap load. This detail serves the paging zone only. Fire alarm notification stays on the approved life safety system.",
+]), [
+  { id: "OVERRIDE", code: "E2", label: "MC-xx-yy-FA", from: "RELAY", to: "CTRL", source: ["NO", "COM"], target: ["GPI", "COM"], colors: ["Red", "Black"] },
+  { id: "LINE", code: "U4", from: "CTRL", to: "AMP", source: ["OUT+", "OUT-"], target: ["IN+", "IN-"], colors: ["Red", "Black"] },
+  { id: "ZONE", code: "U1H", label: "MC-xx-yy-ZONE", from: "AMP", to: "SPK", source: ["70V", "COM"], target: ["70V", "COM"], colors: ["Red", "Black"] },
+]);
+
+const rackDisplay = wired(detail("V95", "Room Display over HDBaseT from Rack AV Switcher", [
+  equipment("SW", "Rack AV Switcher", [port("HDMI", "HDMI Out", "hdmi"), ...pair("OUT+", "OUT-", "audioOut")]),
+  equipment("TX", "HDBaseT Transmitter", [port("HDMI", "HDMI IN", "hdmi"), port("HDBT", "HDBaseT OUT", "rj45")], "Atlona, HDBaseT Extender Kit, AT-OME-EX-KIT"),
+  { ...equipment("RX", "HDBaseT Receiver", [port("HDBT", "HDBaseT IN", "rj45"), port("HDMI", "HDMI OUT", "hdmi"), port("DC", "DC 48V", "cord")]), keyed: false },
+  equipment("DISPLAY", "Room Display", [port("HDMI", "HDMI In", "hdmi"), port("AC", "AC", "cord")]),
+  equipment("DSP", "Rack Audio DSP", pair("IN+", "IN-", "audioIn")),
+], [
+  ["K2", "SW:HDMI", "TX:HDMI"], ["A13", "TX:HDBT", "RX:HDBT", true],
+  ["K2", "RX:HDMI", "DISPLAY:HDMI"], ["", "", "RX:DC"], ["", "", "DISPLAY:AC"],
+], [
+  "Connect the rack switcher's HDMI output to the transmitter and the receiver's HDMI output to the display.",
+  "Run dedicated shielded Cat6A between HDBaseT ports. Power the receiver with the kit supply. Check the link length and video format limits before installation.",
+  "Connect the switcher's balanced audio output to the rack DSP. Check lip sync with the display.",
+]), [{ id: "AUDIO", code: "U4", from: "SW", to: "DSP", source: ["OUT+", "OUT-"], target: ["IN+", "IN-"], colors: ["Red", "Black"] }]);
+
+export const BUILTIN_FOLLOWUP_DETAILS = ([
+  [lprIr, "camera", "CAM"], [horn, "av", "HORN"], [override, "av", "SPK"], [rackDisplay, "av", "TX"],
+] as const).map(([spec, kind, leadPart]) => {
+  const typical = systemTypical({ ...spec, leadPart }, kind, spec.title, ["DITEK", "Bogen", "Atlona"]);
+  const counts = new Map<string, number>();
+  for (const cable of spec.cables) {
+    if (cable.label && cable.code) counts.set(cable.code, (counts.get(cable.code) ?? 0) + 1);
+  }
+  return { ...typical, defaultCable: { kind: "list" as const, items: [...counts].map(([code, count]) => ({ cableTypeId: cableTypeIdFor(code), count })) } };
+});

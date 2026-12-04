@@ -9,7 +9,7 @@ import { LAYER_FIELD_MARKS } from "../src/document/layers.ts";
 import { renderFieldReviewHtml } from "../src/sheet/field-review.ts";
 import { blockForItem, markupShape } from "../src/document/field-changes.ts";
 import { deviceSuiteId } from "../src/document/device.ts";
-import { allSheets } from "../src/document/sheet.ts";
+import { allSheets, drawingNumber } from "../src/document/sheet.ts";
 
 /** KAL-619: Survey's field changes come back to Plot as suggestions the designer accepts. */
 const root = mkdtempSync(path.join(tmpdir(), "plot-field-"));
@@ -241,20 +241,55 @@ it("round-trips accepted Survey evidence and editable redlines through a second 
   const points = [{ x: 0.3, y: 0.3 }, { x: 0.35, y: 0.4 }];
   const line = { kind: "markup", id: "field-mark-shared", shape: "line", pageId: "B01", points, color: "#ff0000" };
   const otherLine = { ...line, pageId: "B02" };
-  const send = (pkg: object) => {
+  const send = (pkg: object, accept = true) => {
     writeFileSync(path.join(root, "TwoHop", "return.kvjob"), zipSync({
       "package.json": strToU8(JSON.stringify({ ...pkg, sourceApp: "survey" })),
     }));
-    return ok("job", "field-changes", "TwoHop", "TwoHop/return.kvjob", "--accept", "all");
+    return ok("job", "field-changes", "TwoHop", "TwoHop/return.kvjob", ...(accept ? ["--accept", "all"] : []));
   };
   await send({ ...first, items: [{ ...first.items[0], ...evidence }], annotations: [line, line, otherLine] });
   const second = await manifest();
   expect(second.items[0]).toMatchObject(evidence);
   expect(second.annotations.filter((mark: { kind?: string }) => mark.kind === "markup")).toEqual([line, otherLine]);
   expect((await send(second)).changed).toBe(false);
+  const jitter = { ...line, points: [{ x: points[0]!.x + 0.00005, y: points[0]!.y }, points[1]!] };
+  expect((await send({ ...second, annotations: [jitter, otherLine] }, false)).suggestions).toEqual([]);
+
+  const edited = { ...line, shape: "text", text: "Reroute conduit", points: [points[0]], color: "#123456" };
+  const edit = { ...second, annotations: [edited, otherLine] };
+  expect((await send(edit, false)).suggestions).toMatchObject([{ kind: "redline-update" }]);
+  await send(edit);
+  expect((await manifest()).annotations).toEqual([edited, otherLine]);
+  expect((await send(edit, false)).suggestions).toEqual([]);
+
+  const readMark = () => allSheets(readPlot(path.join(root, "TwoHop", "TwoHop.plt")).document).find((sheet) => drawingNumber(sheet.id) === line.pageId)!
+    .shapes.find((shape) => shape.id === line.id)!.geom;
+  const longer = { ...edited, text: "Reroute conduit across the corridor and enter the next room" };
+  await send({ ...second, annotations: [longer, otherLine] });
+  expect(readMark()).toMatchObject({ kind: "text", text: longer.text, widthIn: longer.text.length * 0.12 });
+
+  const bent = { ...edited, shape: "callout", points: [points[0], { x: 0.33, y: 0.36 }, points[1]] };
+  await send({ ...second, annotations: [bent, otherLine] });
+  expect(readMark()).toHaveProperty("knee");
+  const straight = { ...bent, text: longer.text, points };
+  await send({ ...second, annotations: [straight, otherLine] });
+  expect(readMark()).toMatchObject({ kind: "callout", text: longer.text, widthIn: longer.text.length * 0.12 });
+  expect(readMark()).not.toHaveProperty("knee");
+
+  const omitted = { ...second, annotations: [otherLine] };
+  expect((await send(omitted, false)).suggestions).toEqual([]);
+  const deletion = { ...omitted, inspectedMarkups: [{ pageId: line.pageId, id: line.id }] };
+  expect((await send(deletion, false)).suggestions).toMatchObject([{ kind: "redline-remove", words: "Delete red line on B01" }]);
+  const fallback = { ...deletion, pages: second.pages.map((page: { pageId: string }) =>
+    page.pageId === line.pageId ? { ...page, source: undefined } : page) };
+  expect((await send(fallback, false)).suggestions).toMatchObject([{ kind: "redline-remove", words: "Delete red line on B01" }]);
+  await send(fallback);
+  expect((await manifest()).annotations).toEqual([otherLine]);
+  expect((await send(deletion, false)).suggestions).toEqual([]);
+
   const after = readPlot(path.join(root, "TwoHop", "TwoHop.plt")).document;
   expect(after.devices[0]?.description).toBe("North entry\n\nBlocked conduit\n\nChecklist: 2 of 3");
-  expect(allSheets(after).flatMap((sheet) => sheet.shapes).filter((shape) => shape.layerId === LAYER_FIELD_MARKS)).toHaveLength(2);
+  expect(allSheets(after).flatMap((sheet) => sheet.shapes).filter((shape) => shape.layerId === LAYER_FIELD_MARKS)).toHaveLength(1);
 }, 120_000);
 
 it.each(["field-changes", "import-kvjob"])("names the jobs root when %s rejects a relative package path", async (command) => {

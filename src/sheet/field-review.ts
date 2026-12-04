@@ -19,6 +19,8 @@ const GROUPS: readonly { readonly kind: Exclude<FieldSuggestion["kind"], "ambigu
   { kind: "description", title: "Field notes and descriptions" },
   { kind: "new", title: "Found in the field" },
   { kind: "redline", title: "Red lines" },
+  { kind: "redline-update", title: "Red line edits" },
+  { kind: "redline-remove", title: "Red line deletions" },
 ];
 
 /** A found Device with no Block of its name, or an ambiguous shared id, can't be accepted here: it stays listed, unticked. */

@@ -1,7 +1,7 @@
 import { strFromU8 } from "fflate";
 import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
 import { deviceSuiteId, type Block, type Category, type Device, type FieldEvidence } from "./device.ts";
-import { pageFraction, paperFromFraction } from "./kvjob.ts";
+import { markupGeometry, pageFraction, paperFromFraction } from "./kvjob.ts";
 import { LAYER_FIELD_MARKS } from "./layers.ts";
 import type { PlotAction, PlotDocument } from "./model.ts";
 import { PT_PER_IN } from "./pdf-write.ts";
@@ -38,7 +38,11 @@ export type KvjobMarkup = {
 };
 type InPage = { readonly pageId?: string; readonly widthPt?: number; readonly heightPt?: number; readonly source?: { readonly app?: string; readonly nativeId?: string } };
 type InItem = { readonly source?: { readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly notes?: string; readonly description?: string; readonly checklist?: FieldEvidence["checklist"]; readonly checklistSummary?: string; readonly wing?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string } };
-export type FieldPackage = { readonly format?: string; readonly sourceApp?: string; readonly pages?: readonly InPage[]; readonly items?: readonly InItem[]; readonly annotations?: readonly unknown[] };
+export type FieldPackage = { readonly format?: string; readonly sourceApp?: string; readonly pages?: readonly InPage[]; readonly items?: readonly InItem[]; readonly annotations?: readonly unknown[];
+  readonly job?: { readonly suiteJobId?: string };
+  /** Survey must list only the original marks it successfully hydrated and inspected. */
+  readonly inspectedMarkups?: readonly { readonly pageId: string; readonly id: string }[];
+};
 
 export type FieldCandidate = { readonly deviceId: string; readonly tag: string; readonly sheet: string };
 export type FieldChoice = {
@@ -58,6 +62,8 @@ export type FieldSuggestion = { readonly n: number; readonly words: string; read
   | { readonly kind: "location"; readonly deviceId: string; readonly newLocation: string }
   | { readonly kind: "new"; readonly sheetId: string; readonly at: { xIn: number; yIn: number }; readonly blockId: string | null; readonly newTag: string; readonly suiteId?: string; readonly location?: string; readonly wing?: string; readonly evidence?: FieldEvidence; readonly description?: string }
   | { readonly kind: "redline"; readonly sheetId: string; readonly shape: Shape }
+  | { readonly kind: "redline-update"; readonly sheetId: string; readonly shape: Shape }
+  | { readonly kind: "redline-remove"; readonly sheetId: string; readonly shapeId: string }
   | { readonly kind: "ambiguous"; readonly pickKey: string; readonly suiteId: string; readonly candidates: readonly FieldCandidate[] }
 );
 
@@ -407,6 +413,7 @@ export function fieldSuggestions(
     const was = clean(locationOf(device, document as never));
     if (newLocation && newLocation !== was) push({ kind: "location", deviceId: device.id, newLocation, tag: device.name, words: `${device.name}'s Location: "${was || "blank"}" to "${newLocation}"` });
   }
+  const presentMarks = new Set<string>();
   const seenMarks = new Set<string>();
   for (const raw of pkg.annotations ?? []) {
     const mark = raw as KvjobMarkup;
@@ -414,18 +421,62 @@ export function fieldSuggestions(
     const page = pages.get(clean(mark.pageId));
     const where = page ? onSheet(sheets, page, pkg.sourceApp, turns) : undefined;
     const sheet = where?.sheet;
-    // Its id comes from the mark itself, so a red line already accepted is not suggested again.
-    const id = fieldMarkId(mark);
-    if (sheet?.shapes.some((one) => one.id === id)) continue;
+    const existing = sheet?.shapes.find((one) => one.layerId === LAYER_FIELD_MARKS && (one.id === clean(mark.id) || one.id === fieldMarkId(mark)));
+    const id = existing?.id ?? fieldMarkId(mark);
+    const key = JSON.stringify([sheet?.id, id]);
     const shape = where && page ? markupShape(where.sheet, page, mark, id, where.toPlan) : null;
+    const presentKey = JSON.stringify([clean(mark.pageId), clean(mark.id)]);
+    presentMarks.add(presentKey);
     if (!sheet || !shape) { notes.push(`A ${mark.shape ?? "mark"} on ${clean(mark.pageId) || "no page"} can't be drawn in Plot, so it is left out.`); continue; }
-    const key = JSON.stringify([sheet.id, id]);
     if (seenMarks.has(key)) continue;
     seenMarks.add(key);
+    if (existing) {
+      if (pkg.sourceApp !== "survey" || !clean(mark.id)) continue;
+      const geometry = markupGeometry(existing.geom);
+      if (!geometry) continue;
+      const normalized = (point: Fraction) => ({ xIn: point.x, yIn: point.y });
+      const before = markupShape(sheet, page!, { ...mark, ...geometry, points: geometry.points.map(where!.toPage), color: existing.stroke.color }, id, normalized);
+      const after = markupShape(sheet, page!, mark, id, normalized);
+      if (before && after && before.stroke.color.toLowerCase() === after.stroke.color.toLowerCase() && sameMarkup(before.geom, after.geom)) continue;
+      let geom = shape.geom;
+      if (geom.kind === "text" && existing.geom.kind === "text") {
+        geom = { ...existing.geom, origin: geom.origin, text: geom.text, widthIn: geom.widthIn, heightIn: geom.heightIn };
+      } else if (geom.kind === "callout" && existing.geom.kind === "callout") {
+        const { knee: _previousKnee, ...previous } = existing.geom;
+        geom = { ...previous, ...geom };
+      }
+      const updated = { ...existing, geom, stroke: { ...existing.stroke, color: shape.stroke.color } };
+      push({ kind: "redline-update", sheetId: sheet.id, shape: updated, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: ${mark.shape}` });
+      continue;
+    }
     const who = clean(mark.author);
     push({ kind: "redline", sheetId: sheet.id, shape, sheet: drawingNumber(sheet.id), words: `Red line on ${drawingNumber(sheet.id)}: ${mark.shape}${clean(mark.text) ? ` "${clean(mark.text)}"` : ""}${who ? ` by ${who}` : ""}` });
   }
+  if (pkg.sourceApp === "survey" && pkg.job?.suiteJobId === document.project.id && Array.isArray(pkg.annotations) && Array.isArray(pkg.inspectedMarkups)) {
+    for (const inspected of pkg.inspectedMarkups) {
+      const pageId = clean(inspected?.pageId);
+      const id = clean(inspected?.id);
+      if (!pageId || !id || presentMarks.has(JSON.stringify([pageId, id]))) continue;
+      const page = pages.get(pageId);
+      const sheet = page ? sheetOfPage(sheets, page, pkg.sourceApp) : undefined;
+      if (!sheet?.shapes.some((shape) => shape.id === id && shape.layerId === LAYER_FIELD_MARKS)) continue;
+      const key = JSON.stringify([sheet.id, id]);
+      if (seenMarks.has(key)) continue;
+      seenMarks.add(key);
+      push({ kind: "redline-remove", sheetId: sheet.id, shapeId: id, sheet: drawingNumber(sheet.id), words: `Delete red line on ${drawingNumber(sheet.id)}` });
+    }
+  }
   return { suggestions: out, notes, choices };
+}
+
+/** Compare only properties that survive the package, in normalized page units. */
+function sameMarkup(before: unknown, after: unknown): boolean {
+  if (before === after) return true;
+  if (typeof before === "number" && typeof after === "number") return Math.abs(before - after) <= 1e-4;
+  if (!before || !after || typeof before !== "object" || typeof after !== "object") return false;
+  const entries = Object.entries(before);
+  const other = after as Record<string, unknown>;
+  return entries.length === Object.keys(other).length && entries.every(([key, value]) => sameMarkup(value, other[key]));
 }
 
 export function fieldMarkId(mark: KvjobMarkup): string {
@@ -547,6 +598,10 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
       if (s.suiteId && s.evidence) adds.push({
         type: "keepJobItemData", key: s.suiteId, bySuite: true, evidence: s.evidence, description: s.description,
       });
+    } else if (s.kind === "redline-update") {
+      fieldEdits.push({ type: "updateFieldMark", sheetId: s.sheetId, shape: s.shape });
+    } else if (s.kind === "redline-remove") {
+      fieldEdits.push({ type: "deleteShapes", sheetId: s.sheetId, shapeIds: [s.shapeId] });
     } else {
       marks.set(s.sheetId, [...(marks.get(s.sheetId) ?? []), s.shape]);
     }

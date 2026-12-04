@@ -355,6 +355,7 @@ const LABELS: Record<string, string | null> = {
   drawCircle: "Draw Circle",
   drawPolygon: "Draw Polygon",
   drawCloud: "Draw Cloud",
+  updateFieldMark: "Accept field red line edit",
   addFieldMarks: "Accept field red lines",
   placeImportedShapes: "Import SVG",
   drawPen: "Draw Pen",
