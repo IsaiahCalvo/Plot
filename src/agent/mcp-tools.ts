@@ -101,7 +101,7 @@ export function plotTools(mode: "browser" | "stdio") {
     ? { packagePath: text("Path to a .kvjob. Relative paths resolve on the machine running plot mcp. With PLOT_URL, the server must be able to read that absolute path.") }
     : { packageBase64: text("Base64 of the .kvjob ZIP file."), pickFile: boolean("Ask the user to choose a .kvjob file. Also opens when base64 is omitted.") };
   const packageRequired = stdio ? ["packagePath"] : [];
-  const cloudFile = object({ jobId: text("Cloud job ID from plot_cloud_list_jobs."), file: text("Local .plt path.") }, ["jobId", "file"]);
+  const cloudFile = object({ jobId: text("Cloud job ID from plot_cloud_list_jobs."), file: text("Local .plt path inside the Plot jobs root. Relative paths start in that folder.") }, ["jobId", "file"]);
   return [
     ...(stdio ? [
       tool("cloud_list_jobs", "List Plot jobs shared with this Kal Voe account.", object({})),

@@ -88,7 +88,7 @@ function cliJobCommand(usage: string, command: string): boolean {
 }
 
 async function execute(options: ServerOptions, name: string, args: Record<string, unknown>): Promise<unknown> {
-  if (name.startsWith("plot_cloud_")) return cloudJobTool(name, args, options.token);
+  if (name.startsWith("plot_cloud_")) return cloudJobTool(name, args, options.root, options.token);
   if (name === "plot_list_commands") {
     const standard = new Set(commandsFor(false));
     return commandsFor(true).map((command) => ({

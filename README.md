@@ -56,8 +56,9 @@ challenge in the password sign-in dialog. The site key must allow
 Set `KALVOE_AGENT_TOKEN` in the MCP server environment, or start
 `plot mcp --token <token>`. Use `plot_cloud_list_jobs` to get a job ID,
 `plot_cloud_pull_job` to write a new local `.plt`, and the usual CAD
-tools with that local file path. `plot_cloud_push_job` replaces the selected
-cloud job's file. Coordinate edits before pushing. Survey's file commit uses
+tools with that local file path. Cloud file paths must stay inside the Plot
+jobs root. Relative paths start in that folder. `plot_cloud_push_job` replaces
+the selected cloud job's file. Coordinate edits before pushing. Survey's file commit uses
 the latest completed upload and does not change the job metadata revision.
 
 A Supabase user access JWT works with Survey's existing Plot API. A scoped
