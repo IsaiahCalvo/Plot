@@ -27,7 +27,8 @@ async function main(): Promise<void> {
   const words = at >= 0 ? [...argv.slice(0, at), ...argv.slice(at + 2)] : argv;
   const url = process.env.PLOT_URL?.trim();
   if (words[0] === "mcp") {
-    const args = words.slice(1);
+    const args = words.length === 2 && words[1]?.startsWith("--file=")
+      ? ["--file", words[1].slice("--file=".length)] : words.slice(1);
     if (args.length === 1 && args[0] === "--help") {
       process.stdout.write("Usage: plot mcp [--file <path>] [--root <folder>]\nWith PLOT_URL, name a job in each tool call. --file opens the PLT directly.\n");
       return;

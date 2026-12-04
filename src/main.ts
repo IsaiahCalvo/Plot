@@ -4408,8 +4408,8 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
     // Visio's stamp, Rayon's Loop: a clicked tile stays armed until Esc (audit 7).
     const keepPlacing = state.pendingBlockId === blockId && placeMode.repeat === "loop";
     if (!keepPlacing) state.pendingBlockId = null;
-    // On the phone, picking a Device opens its card over the placement controls.
-    if (created && !(keepPlacing && isPhone())) {
+    // Placement on a phone keeps the sheet clear for the next tap.
+    if (created && !isPhone()) {
       state.document = applyTracked({
         document: state.document,
         action: { type: "selectItems", sheetId: state.selectedSheetId, items: [{ kind: "device", id: created.id }] },
@@ -6813,6 +6813,7 @@ async function selectItems(items: readonly PickItem[]): Promise<void> {
   const before = state.document;
   const status = state.status;
   const placing = state.pendingBlockId;
+  if (placing && isPhone() && items.some((item) => item.kind === "device")) return;
   state.pendingBlockId = null;
   // One Device or Shape keeps the "2 of 3 here" note a stack click just wrote (stack-pick.ts).
   if (!(items.length === 1 && (items[0]!.kind === "device" || items[0]!.kind === "shape"))) {
@@ -9365,6 +9366,7 @@ installFieldRest();
 installRevisionList();
 installManage();
 const removeWebMcp = installWebMcp(browserToolExecutor({
+  pickJobFile,
   document: () => state.document,
   library: async () => { await loadLibrary(); return currentLibrary(); },
   commands: () => allCommands().map(({ id, label, key, alias, aliases, enabled }) => ({

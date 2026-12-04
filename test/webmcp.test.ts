@@ -19,7 +19,7 @@ function modelContext() {
   };
 }
 
-function desk() {
+function desk(pickJobFile?: () => Promise<File | null>) {
   let document = newProjectDocument({ name: "WebMCP School" });
   const context = modelContext();
   const run = vi.fn((id: string) => ({ id }));
@@ -28,6 +28,7 @@ function desk() {
   const exportJob = vi.fn(() => Promise.resolve({ file: "WebMCP School.kvjob" }));
   installWebMcp(browserToolExecutor({
     document: () => document,
+    ...(pickJobFile ? { pickJobFile } : {}),
     library: async () => builtinTypicalsLibrary(),
     commands: () => [{ id: "undo" }],
     actions: async () => actionCatalog(),
@@ -92,7 +93,7 @@ describe("Browser WebMCP", () => {
     expect(() => installWebMcp(vi.fn(), {})()).not.toThrow();
   });
 
-  it("removes registration through AbortSignal and clears a rejected installation", async () => {
+  it("keeps successful tools after a rejection and removes them through AbortSignal", async () => {
     const registered = new Map<string, BrowserTool>();
     let ready: Promise<unknown> | undefined;
     const context = {
@@ -103,8 +104,18 @@ describe("Browser WebMCP", () => {
       },
       waitForToolsUntil(promise: Promise<unknown>) { ready = promise; },
     };
-    installWebMcp(vi.fn(), { navigator: { modelContext: context } });
-    await ready;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const stop = installWebMcp(() => "active", { navigator: { modelContext: context } });
+    try {
+      await ready;
+      expect(registered.size).toBe(14);
+      expect(registered.has("plot_delete_typical")).toBe(false);
+      expect((await registered.get("plot_get_project")!.execute()).content[0]?.text).toBe("active");
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("plot_delete_typical"), expect.any(Error));
+    } finally {
+      stop();
+      warn.mockRestore();
+    }
     expect(registered.size).toBe(0);
   });
 
@@ -170,8 +181,33 @@ describe("Browser WebMCP", () => {
     expect(commit).toHaveBeenCalledTimes(5);
   });
 
+  it("copies a library Typical on first placement and reuses it on the next", async () => {
+    const { result, commit } = desk();
+    const placement = { typical: "library:A1", sheet: "B01", block: "CR", x: 5, y: 6 };
+    await result("plot_place_typical", placement);
+    await result("plot_place_typical", { ...placement, x: 7 });
+    const after = commit.mock.lastCall![1];
+    expect(after.typicals).toHaveLength(1);
+    expect(after.devices).toHaveLength(2);
+  });
+
+  it("pins and unpins Typicals and accepts lint failures only when forced", async () => {
+    const { call, result, commit } = desk();
+    const { wiringSpec } = await result("plot_get_typical", { typical: "library:A1" }) as {
+      wiringSpec: { cables: { conductors: { to: { part: string; terminal: string }[] }[] }[] };
+    };
+    wiringSpec.cables[0]!.conductors[0]!.to.push({ part: "missing-part", terminal: "P1" });
+    const input = { kind: "door", pin: true, wiring: wiringSpec };
+    expect((await call("plot_create_typical", input)).isError).toBe(true);
+    const created = await result("plot_create_typical", { ...input, force: true }) as { typical: { id: string } };
+    expect(commit.mock.lastCall![1].typicals[0]?.pinned).toBe(true);
+    await result("plot_update_typical", { typical: created.typical.id, wiring: wiringSpec, force: true, pin: false });
+    expect(commit.mock.lastCall![1].typicals[0]?.pinned).toBeFalsy();
+  });
+
   it("imports Walkthru once and previews or applies a Survey return", async () => {
-    const { result, exportJob } = desk();
+    const pickJobFile = vi.fn<() => Promise<File | null>>();
+    const { result, exportJob } = desk(pickJobFile);
     const pdf = await PDFDocument.create();
     pdf.addPage([1224, 792]);
     const page = { pageId: "P1", file: "pages/plan.pdf", widthPt: 1224, heightPt: 792, title: "West plan" };
@@ -181,14 +217,16 @@ describe("Browser WebMCP", () => {
       ...files,
     })).toString("base64");
     const packageBase64 = pack("walkthru", [item], [page], { [page.file]: await pdf.save() });
-    expect(await result("plot_import_kvjob", { packageBase64, dryRun: true })).toMatchObject({ devices: 1, dryRun: true });
+    pickJobFile.mockResolvedValueOnce(new File([Buffer.from(packageBase64, "base64")], "walk.kvjob"));
+    expect(await result("plot_import_kvjob", { pickFile: true, dryRun: true })).toMatchObject({ devices: 1, dryRun: true });
     expect(await result("plot_get_project")).toMatchObject({ devices: 0 });
     expect(await result("plot_import_kvjob", { packageBase64 })).toMatchObject({ devices: 1, changed: true });
     expect(await result("plot_import_kvjob", { packageBase64 })).toMatchObject({ devices: 0, changed: false, alreadyHere: { count: 1 } });
     await result("plot_export_kvjob");
     expect(exportJob).toHaveBeenCalledTimes(1);
     const returned = pack("survey", [{ ...item, pageId: "B02", position: undefined, location: "Gym" }], [{ ...page, pageId: "B02" }]);
-    expect(await result("plot_apply_field_changes", { packageBase64: returned })).toMatchObject({ suggestions: [expect.objectContaining({ kind: "location", n: 1 })] });
+    pickJobFile.mockResolvedValueOnce(new File([Buffer.from(returned, "base64")], "return.kvjob"));
+    expect(await result("plot_apply_field_changes")).toMatchObject({ suggestions: [expect.objectContaining({ kind: "location", n: 1 })] });
     expect(await result("plot_apply_field_changes", { packageBase64: returned, accept: "1" })).toMatchObject({ changed: true });
     expect(await result("plot_list_devices")).toEqual([expect.objectContaining({ fields: expect.objectContaining({ location: "Gym" }) })]);
   });

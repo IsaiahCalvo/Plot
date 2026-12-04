@@ -54,7 +54,7 @@ async function armCamera(page) {
 }
 
 for (const [width, height] of [[360, 800], [390, 844], [430, 932]]) {
-  test(`phone Loop leaves Done usable and a tap on the drop selects it (#697, ${width}×${height})`, async () => {
+  test(`phone placement keeps Done usable and keeps details closed (#697, ${width}×${height})`, async () => {
     const page = await phonePage(width, height);
     try {
       const marks = page.locator(".device-layer .device-mark[data-device-id]");
@@ -73,14 +73,25 @@ for (const [width, height] of [[360, 800], [390, 844], [430, 932]]) {
       await once.tap({ trial: true });
       const newId = (await marks.evaluateAll((items) => items.map((item) => item.dataset.deviceId))).find((id) => !old.includes(id));
       assert.ok(newId);
-      await page.locator(`.device-mark[data-device-id="${newId}"]`).tap();
-      await page.locator(`[data-device-card="${newId}"]`).waitFor();
-      assert.equal(await marks.count(), old.length + 1);
-      assert.equal(await done.count(), 0);
-
-      await armCamera(page);
+      const mark = page.locator(`.device-mark[data-device-id="${newId}"]`);
+      for (const mode of [loop, once]) {
+        await mode.tap();
+        for (const control of [once, loop, done]) assert.ok((await control.boundingBox()).height >= 44);
+        await mark.tap();
+        assert.equal(await page.locator("[data-device-card]").count(), 0);
+        assert.equal(await marks.count(), old.length + 1);
+        await done.tap({ trial: true });
+      }
       await done.tap();
       await done.waitFor({ state: "detached" });
+
+      await mark.tap();
+      if (!(await page.locator("[data-device-card]").count())) await mark.tap();
+      const card = page.locator(`[data-device-card="${newId}"]`);
+      await card.waitFor();
+      assert.ok(await card.locator("[data-dc-close]").evaluate((element) => element === document.activeElement));
+      await card.locator('[data-dc-field="description"]').press("Escape");
+      await card.waitFor({ state: "detached" });
       assert.equal(await marks.count(), old.length + 1);
     } finally {
       await page.close();

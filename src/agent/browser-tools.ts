@@ -3,7 +3,7 @@ import { parseCableText } from "../document/device-links.ts";
 import { acceptActions, fieldSuggestions, readFieldPackage } from "../document/field-changes.ts";
 import { applyAction, applyActionsInOneSync, type PlotAction, type PlotDocument } from "../document/model.ts";
 import type { TypicalPatch } from "../document/typical-actions.ts";
-import { libraryCopyDrifted, libraryCopyEdited } from "../document/typical-numbers.ts";
+import { jobCopyOfLibrary, libraryCopyDrifted, libraryCopyEdited, LIBRARY_CODE } from "../document/typical-numbers.ts";
 import { typicalWiring } from "../document/typical-gen-input.ts";
 import { isTypicalKind, TYPICAL_KIND_INFO, typicalCode } from "../document/typicals.ts";
 import { libraryIdOf, type TypicalsLibrary } from "../document/typicals-library.ts";
@@ -16,6 +16,7 @@ import { carriedParts, isNameNotHeadingWord, readAgentWiring, replaceWiringSteps
 
 type BrowserHost = {
   document: () => PlotDocument | null;
+  pickJobFile?: () => Promise<File | null>;
   library: () => Promise<TypicalsLibrary>;
   commands: () => readonly unknown[];
   actions: () => Promise<readonly { type: string }[]>;
@@ -29,13 +30,19 @@ type BrowserHost = {
   nightly: () => boolean;
 };
 
-function packageBytes(input: unknown): Uint8Array {
-  if (typeof input !== "string") throw new Error("Give the .kvjob as packageBase64.");
-  return Uint8Array.from(atob(input), (character) => character.charCodeAt(0));
+async function packageBytes(host: BrowserHost, args: Record<string, unknown>): Promise<Uint8Array> {
+  if (typeof args.packageBase64 === "string" && args.pickFile !== true) {
+    return Uint8Array.from(atob(args.packageBase64), (character) => character.charCodeAt(0));
+  }
+  if (!host.pickJobFile) throw new Error("Give the .kvjob as packageBase64.");
+  const file = await host.pickJobFile();
+  if (!file) throw new Error("No .kvjob file selected.");
+  return new Uint8Array(await file.arrayBuffer());
 }
 
 function typicalMetadata(doc: PlotDocument, args: Record<string, unknown>): { patch: TypicalPatch; cables: PlotAction[] } {
   const patch: TypicalPatch = {};
+  if (typeof args.pin === "boolean") patch.pinned = args.pin;
   if (typeof args.title === "string") patch.title = args.title.replace(/^.*?\bType\s+[A-Z]+\d+[A-Z]?\s*:?\s*/i, "") || args.title;
   if (typeof args.subtitle === "string") patch.subtitle = args.subtitle;
   else if (patch.title && isNameNotHeadingWord(patch.title)) {
@@ -121,7 +128,7 @@ export function browserToolExecutor(host: BrowserHost) {
         } else {
           if (typeof args.kind !== "string" || !isTypicalKind(args.kind)) throw new Error("Give a Typical kind.");
           const kind = args.kind;
-          const wiring = args.wiring === undefined ? null : readAgentWiring(args.wiring);
+          const wiring = args.wiring === undefined ? null : readAgentWiring(args.wiring, args.force === true);
           const family = typeof args.family === "string" ? args.family : wiringFamily(kind, wiring) ?? TYPICAL_KIND_INFO[kind].families[0]!;
           const fromWiring: TypicalPatch = wiring ? {
             parts: carriedParts(wiring),
@@ -147,7 +154,7 @@ export function browserToolExecutor(host: BrowserHost) {
         let note: string | undefined;
         if (record(args.wiring)) {
           const source = typical.library ? (await host.library()).typicals.find((item) => libraryIdOf(item) === libraryIdOf(typical)) : undefined;
-          const plan = replaceWiringSteps(doc, typical, readAgentWiring(args.wiring), { source });
+          const plan = replaceWiringSteps(doc, typical, readAgentWiring(args.wiring, args.force === true), { source });
           actions.push(...plan.steps);
           note = plan.note;
         }
@@ -159,11 +166,21 @@ export function browserToolExecutor(host: BrowserHost) {
         return mutate([{ type: "deleteTypical", typicalId: typical.id }], `Delete Typical ${typicalCode(typical)}`);
       }
       case "plot_place_typical": {
-        const typical = findTypicalRef(doc, typicalRef);
         if (typeof args.sheet !== "string" || typeof args.block !== "string" || typeof args.x !== "number" || typeof args.y !== "number") throw new Error("Give a Sheet, Block and placement coordinates.");
         const sheet = findSheetRef(doc, args.sheet);
         const block = findBlockRef(doc, args.block);
-        const placed = applyAction({ document: doc, action: {
+        let project = doc;
+        let ref = typicalRef.trim();
+        if (LIBRARY_CODE.test(ref) && !jobCopyOfLibrary(doc.typicals, ref)) {
+          const library = await host.library();
+          const want = ref.replace(LIBRARY_CODE, "").trim().toUpperCase();
+          const source = library.typicals.find((item) => typicalCode(item).toUpperCase() === want);
+          if (!source) throw new Error(`The library has no Typical "${want}".`);
+          ref = `typical-${crypto.randomUUID()}`;
+          project = applyAction({ document: doc, action: { type: "copyLibraryTypical", typical: source, cableTypes: library.cableTypes, id: ref } });
+        }
+        const typical = findTypicalRef(project, ref);
+        const placed = applyAction({ document: project, action: {
           type: "dropDevice", ownTypical: true, sheetId: sheet.id, blockId: block.id, xIn: args.x, yIn: args.y,
         } });
         const ids = new Set(doc.devices.map((device) => device.id));
@@ -174,7 +191,7 @@ export function browserToolExecutor(host: BrowserHost) {
       }
       case "plot_export_kvjob": return host.exportJob(doc);
       case "plot_import_kvjob": {
-        const walk = readWalkFile(packageBytes(args.packageBase64));
+        const walk = readWalkFile(await packageBytes(host, args));
         const categories = new Set((walk.pkg.items ?? []).map(walkCategoryWords));
         const picks = Object.fromEntries(Object.entries(record(args.blocks) ? args.blocks : {}).map(([category, ref]) => {
           if (typeof ref !== "string") throw new Error("Each Category needs a Block name.");
@@ -189,7 +206,7 @@ export function browserToolExecutor(host: BrowserHost) {
         return { ...(await finish(next, "Import walk")), pages: plan.pages, devices: plan.devices.length, notInJob: plan.notInJob, alreadyHere: plan.alreadyHere, notes: plan.notes };
       }
       case "plot_apply_field_changes": {
-        const bytes = packageBytes(args.packageBase64);
+        const bytes = await packageBytes(host, args);
         const pkg = readFieldPackage(bytes);
         const picks = record(args.picks) ? args.picks as Record<string, string> : {};
         const { suggestions, notes } = fieldSuggestions(await host.withRooms(doc), pkg, await walkPageTurns(bytes), picks);

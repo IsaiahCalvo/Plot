@@ -161,10 +161,12 @@ function paint(): void {
   const host = window.document.createElement("div");
   host.innerHTML = html;
   const next = host.firstElementChild as HTMLElement;
+  const focusClose = mounted?.dataset.deviceCard !== next.dataset.deviceCard || !mounted || mounted.contains(window.document.activeElement);
   if (mounted) mounted.replaceWith(next);
   else window.document.body.append(next);
   mounted = next;
   bindCard(next);
+  if (focusClose) next.querySelector<HTMLButtonElement>("[data-dc-close]")?.focus();
   if (showing.kind === "device") {
     const id = showing.id;
     const mark = window.document.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(id)}"]`);
@@ -261,12 +263,20 @@ function bindCard(card: HTMLElement): void {
     const id = card.dataset.deviceCard;
     if (id) armPhoneMove([{ kind: "device", id }]);
   });
-  card.querySelector("[data-dc-close]")?.addEventListener("click", () => {
+  const close = () => {
+    if (card.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     const restore = cardScrolled;
     dismissed = keyOf(selectionStore.get());
     showing = null;
     unmount();
     if (restore) window.dispatchEvent(new CustomEvent("plot:device-card-closed"));
+  };
+  card.querySelector("[data-dc-close]")?.addEventListener("click", close);
+  card.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
   });
   card.querySelector<HTMLSelectElement>('[data-dc-link="typical"]')?.addEventListener("change", (event) => {
     const edit = linkSelectAction(event.currentTarget as HTMLSelectElement);

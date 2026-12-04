@@ -170,7 +170,7 @@ export const TYPICAL_COMMANDS: Command[] = [
   },
   {
     name: "typical new",
-    usage: `plot typical new <job> --kind ${TYPICAL_KINDS.join("|")} [--family A] [--wiring spec.json | --from-library <code or id> [--again]] [--title --subtitle --ingress --egress --fireAlarm --note --cable-rule --default-cable] [--force: take wiring that fails its lint]`,
+    usage: `plot typical new <job> --kind ${TYPICAL_KINDS.join("|")} [--family A] [--wiring spec.json | --from-library <code or id> [--again]] [--title --subtitle --ingress --egress --fireAlarm --note --cable-rule --default-cable --pin true|false] [--force: take wiring that fails its lint]`,
     summary: "Add a Typical: blank, drawn from a wiring spec, or copied from the library. The next free number in the family. --from-library with --again adds a second copy of a library Typical the job has already, under the next free code, to edit apart (two camera kinds on one mount). With no --family: the wiring code's letter, else the lock's family (a maglock door is B). plot spec presets gives each wiring's kind: a ceiling PoE sensor (context sensor) is --kind misc.",
     run: (ctx, args) => {
       const from = flag(args, "from-library");
@@ -251,7 +251,7 @@ export const TYPICAL_COMMANDS: Command[] = [
   },
   {
     name: "typical wiring",
-    usage: "plot typical wiring <job> <code> --wiring spec.json [--keep-parts | --file-parts: take the file's parts over rows typed on the Typical] [--file-notes: take the file's notes over notes edited on the Typical] [--force: take wiring that fails its lint] [--title --subtitle --ingress --egress --fireAlarm --note --cable-rule --default-cable]",
+    usage: "plot typical wiring <job> <code> --wiring spec.json [--keep-parts | --file-parts: take the file's parts over rows typed on the Typical] [--file-notes: take the file's notes over notes edited on the Typical] [--force: take wiring that fails its lint] [--title --subtitle --ingress --egress --fireAlarm --note --cable-rule --default-cable --pin true|false]",
     summary: "Replace a Typical's whole wiring (parts, terminals, cables, landings). Its keyed parts list follows unless --keep-parts. The file's notes replace the Typical's when it has any, unless the Typical's notes were edited since its last wiring: those stay (--file-notes takes the file's).",
     run: (ctx, args) => {
       const wiring = wiringArg(args);
