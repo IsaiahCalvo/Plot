@@ -73,6 +73,11 @@ export function isBelowGrade(floor: number): boolean {
   return floor < 0 && !isGroundFloor(floor);
 }
 
+/** The Floor a Sheet shows and shares with other apps. */
+export function sheetFloorLabel(sheet: { readonly buildingFloor: number; readonly importedFloorLabel?: string }): string {
+  return sheet.importedFloorLabel ?? floorLabel(sheet.buildingFloor);
+}
+
 /** The floor as it prints in a tag and a table: "2", "P1" below grade, "M1" a mezzanine, "R" the roof. */
 export function floorLabel(floor: number): string {
   if (isRoof(floor)) return "R";

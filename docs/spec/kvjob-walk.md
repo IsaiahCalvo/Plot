@@ -20,8 +20,10 @@ optional `media/*` and `library.json`. Plot reads `package.json` and the page PD
   - `widthPt`, `heightPt`: the page upright, before its turn. Plot sizes the plan from the PDF
     itself, as the page shows (after `/Rotate`).
   - `title` (or `name`): the Sheet's title. Absent, the floor's plan title ("Second Floor Plan").
-  - `building`, `wing`, `floor`: the Sheet's. `floor` reads as Plot's floors do (2, P1, LL, G,
-    M1, R); one Plot can't read makes floor 1 and says so.
+  - `building`, `wing`, `floor`: the Sheet's. Plot reads floor codes such as 2, P1, LL, G,
+    M1 and R. It keeps names such as “Cellar” and “Penthouse” in the Sheet's Floor field
+    and in later exports. If Plot can't read the name as a code, it uses floor 1 for tags
+    and schedules and says so in the review. Set a code in Page Floor to replace the label.
   - `source { app: "walkthru", nativeId }`: Walkthru's page id. Plot keeps
     `walkthru:<nativeId>` on the Sheet (`Sheet.suitePage`; `pageId` when there is no
     `nativeId`), so a second import finds the Sheet and makes no new one.

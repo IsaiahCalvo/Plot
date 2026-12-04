@@ -1,8 +1,8 @@
 import { strToU8, zipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
 import { deviceSuiteId, findBlock, findCategory, type Device } from "./device.ts";
-import { floorAt } from "./floor-areas.ts";
-import { floorLabel } from "./floor-label.ts";
+import { floorAreaAt } from "./floor-areas.ts";
+import { floorLabel, sheetFloorLabel } from "./floor-label.ts";
 import type { PlotDocument } from "./model.ts";
 import { ARCH_D_HEIGHT_IN, ARCH_D_WIDTH_IN, PT_PER_IN } from "./pdf-write.ts";
 import { bookmarkTitles } from "./set-check.ts";
@@ -96,7 +96,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
   const pages: KvjobPage[] = printed.map((page, index) => {
     const sheet = sheetOfPage.get(index);
     const pageId = sheet ? drawingNumber(sheet.id) : `P${index + 1}`;
-    const floor = sheet?.kind === "plan" || sheet?.viewport.underlay ? floorLabel(sheet.buildingFloor) : undefined;
+    const floor = sheet?.kind === "plan" || sheet?.viewport.underlay ? sheetFloorLabel(sheet) : undefined;
     return {
       // One page a file: its index is in its own file (KAL-558), 0.
       pageId, file: `pages/${pageId}.pdf`, pageIndex: 0, widthPt: page.widthPt, heightPt: page.heightPt,
@@ -135,8 +135,8 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
 
 function itemOf(document: PlotDocument, device: Device, sheet: Sheet, pageId: string, position: { x: number; y: number }, categoryName: string, typeName: string, categoryEntryId?: string, typeEntryId?: string): KvjobItem {
   const at = device.placement.kind === "placed" ? device.placement : null;
-  const where = at ? floorAt(sheet, at) : { buildingFloor: sheet.buildingFloor, building: sheet.building };
-  const building = text(where.building ?? sheet.building);
+  const area = at ? floorAreaAt(sheet, at) : undefined;
+  const building = text(area?.building) ?? text(sheet.building);
   const wing = text(device.wing ?? sheet.wing);
   const location = text(locationOf(device, document as never));
   return {
@@ -148,7 +148,7 @@ function itemOf(document: PlotDocument, device: Device, sheet: Sheet, pageId: st
     ...(device.rotationDeg ? { rotationDeg: device.rotationDeg } : {}),
     ...(building ? { building } : {}),
     ...(wing ? { wing } : {}),
-    floor: floorLabel(where.buildingFloor),
+    floor: area ? floorLabel(area.buildingFloor) : sheetFloorLabel(sheet),
     ...(location ? { location } : {}),
     mediaIds: [],
     source: { app: "plot", nativeId: device.id, version: 1 },

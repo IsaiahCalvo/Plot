@@ -91,6 +91,8 @@ export type Sheet = {
   readonly titleBlock: TitleBlock;
   readonly viewport: Viewport;
   readonly buildingFloor: number;
+  /** The floor wording from a Walkthru page, kept alongside Plot's numeric floor. */
+  readonly importedFloorLabel?: string;
   /** The building on a campus job ("Gym"). Absent on a one-building job. */
   readonly building?: string;
   /**

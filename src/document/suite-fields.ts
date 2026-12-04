@@ -11,13 +11,14 @@ import type { PlotDocument } from "./model.ts";
  */
 export type SuiteFieldsAction = {
   readonly type: "setSuiteFields";
-  /** A Sheet: its Wing and `suitePage`. */
+  /** A Sheet: its Wing, imported Floor wording and `suitePage`. */
   readonly sheetId?: string;
   /** A Device, by its shared id (`deviceSuiteId`): its Wing and Location. */
   readonly suiteId?: string;
   readonly wing?: string;
   /** The page of another app this Sheet came from, "walkthru:<page id>" (`Sheet.suitePage`). */
   readonly suitePage?: string;
+  readonly importedFloorLabel?: string;
   readonly location?: string;
 };
 
@@ -46,7 +47,12 @@ export function setSuiteFieldsOn(
       project: stamp,
       sections: document.sections.map((section) => ({
         ...section,
-        sheets: section.sheets.map((sheet) => (sheet.id === action.sheetId ? withText(withText(sheet, "wing", action.wing), "suitePage", action.suitePage) : sheet)),
+        sheets: section.sheets.map((sheet) => {
+          if (sheet.id !== action.sheetId) return sheet;
+          const winged = withText(sheet, "wing", action.wing);
+          const linked = withText(winged, "suitePage", action.suitePage);
+          return withText(linked, "importedFloorLabel", action.importedFloorLabel);
+        }),
       })),
     };
   }
