@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { parseCableRun } from "../src/document/links/parse.ts";
 import { inspectIssuePdf } from "../src/document/pdf-write.ts";
 import { renderIssuePdf } from "../src/document/print.ts";
 import { drawMediaChainPage } from "../src/document/riser/riser-draw-media.ts";
@@ -10,11 +11,12 @@ import { checkTyped } from "../src/document/wall-fields/gear-actions.ts";
 import { keyLine } from "../src/document/wall-fields/draw-tables.ts";
 import { rackPrims } from "../src/document/wall-fields/draw-rack.ts";
 import type { Prim } from "../src/document/typical-gen/geometry.ts";
+import { BUILTIN_N1, builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 import { ROCK_CENTER_CAMERAS } from "../src/document/typical-gen/index.ts";
 import { closetsOf } from "../src/document/wall-fields/closets.ts";
 import { closetGear } from "../src/document/wall-fields/gear.ts";
 import { gearKey } from "../src/document/wall-fields/gear-overrides.ts";
-import { act, copyLib, drop, schoolJob } from "./wall-fields-job.ts";
+import { act, drop, schoolJob } from "./wall-fields-job.ts";
 
 describe("shop drawing layout", () => {
   it("keeps legacy racks front-only and draws saved rear descriptions at the assigned units", () => {
@@ -63,11 +65,15 @@ describe("shop drawing layout", () => {
 
   it("issues wall layouts and schedules from a dense job", async () => {
     let job = schoolJob({ doors: 22, cameras: 110, aps: 6, floor2Cameras: 16 });
-    job = { ...job, schedulesOff: [] };
     job = drop(job, "B1", "block-amp", 8, 4);
     job = drop(job, "B1", "block-spk", 10, 4);
+    job = act(job, { type: "addCloset", closet: { id: "idf-1", name: "IDF 1", room: "1-05", buildingFloor: 1 } });
+    job = act(job, { type: "addCloset", closet: { id: "idf-2", name: "IDF 2", room: "2-05", buildingFloor: 2 } });
+    const fiber = job.cableTypes.find((type) => type.code === "N3")!;
+    job = act(job, { type: "addBackbone", fromClosetId: "idf-2", toClosetId: "idf-1",
+      cables: [{ cableTypeId: fiber.id, count: 1 }], fromPort: "IDF LC 01", toPort: "MDF SFP 02" });
     const closets = closetsOf(job);
-    const closet = closets[0]!;
+    const closet = closets.find((closet) => closet.key === "idf-1")!;
     const gear = closetGear(job, closet, closets.length);
     const item = gear.rack!.items.find((item) => item.kind === "pdu") ?? gear.rack!.items[0]!;
     job = act(job, { type: "setOverride", key: gearKey(closet.key, item.key, "model"), by: "desk",
@@ -76,17 +82,31 @@ describe("shop drawing layout", () => {
     const local = camera.cables.find((cable) => cable.from && cable.plugTo)!;
     const wiring = { ...camera, cables: camera.cables.map((cable) => cable === local
       ? { ...cable, startConnector: "lc" as const, endConnector: "rj45" as const } : cable) };
-    const copied = copyLib(job, "O1");
-    job = act(copied.doc, { type: "setTypicalWiring", typicalId: copied.id, wiring });
+    const typicalId = "media-test-camera";
+    job = act(job, { type: "copyLibraryTypical", typical: BUILTIN_N1, cableTypes: builtinTypicalsLibrary().cableTypes, id: typicalId });
+    job = act(job, { type: "setTypicalWiring", typicalId, wiring });
     const cameraDevice = job.devices.find((device) => device.blockId === "block-c")!;
-    job = act(job, { type: "setDeviceTypical", deviceIds: [cameraDevice.id], value: { kind: "ref", typicalId: copied.id } });
+    job = act(job, { type: "setDeviceTypical", deviceIds: [cameraDevice.id], value: { kind: "ref", typicalId } });
+    const coax = job.cableTypes.find((type) => type.code === "J2")!;
+    const rfPort = (id: string, role: string) => ({ kind: "port", equipmentId: id, port: role, rf: { role, band: "700 MHz" } });
+    job = {
+      ...job,
+      schedulesOff: [],
+      equipment: [...(job.equipment ?? []), { id: "rf-head", kind: "other", name: "BDA-1", model: "BDA-1", closetId: null },
+        { id: "rf-antenna", kind: "other", name: "ANT-1", model: "ANT-1", closetId: null }],
+      cableRuns: [...(job.cableRuns ?? []), parseCableRun({
+        id: "rf-feed", cableTypeId: coax.id, a: rfPort("rf-head", "out"), b: rfPort("rf-antenna", "in"), rfLossDb: 1.25,
+      })!],
+    };
     const bytes = await renderIssuePdf({ ...job, sections: withSetScheduleSheets(job) });
+    if (process.env.PLOT_SHOP_DRAWING_PDF) writeFileSync(process.env.PLOT_SHOP_DRAWING_PDF, bytes);
     const pages = inspectIssuePdf(bytes).text.join("\n");
     expect(pages).toContain("Wall Layout");
     expect(pages).toContain("Camera Schedule");
     expect(pages).toContain("- Rear");
     expect(pages).toContain("Rear service ports");
     expect(pages).toContain("Media Converter Chain Riser");
-    if (process.env.PLOT_SHOP_DRAWING_PDF) writeFileSync(process.env.PLOT_SHOP_DRAWING_PDF, bytes);
-  });
+    expect(pages).toContain("MDF SFP 02");
+    expect(pages).toContain("RF / Cellular / DAS Schedule");
+  }, 45000);
 });
