@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { plotTools } from "../src/agent/mcp-tools.ts";
 import { renderAboutDialogHtml } from "../src/shell/about.ts";
 import { NO_LOCAL_APP } from "../src/shell/map-fetch.ts";
+import { focusDeskForKeys } from "../src/shell/tab-start.ts";
 
 it("publishes placement guidance and the fields needed for wiring", () => {
   for (const mode of ["stdio", "browser"] as const) {
@@ -35,5 +36,22 @@ it("sizes phone controls to 44px and puts the place bar above the drawer", () =>
   for (const selector of [".phone-chip", ".phone-pane-tabs .seg-item", ".scale-btn"]) {
     const rule = css.slice(css.indexOf(".is-phone " + selector + " {"));
     expect(rule.slice(0, rule.indexOf("}"))).toContain("height: 44px");
+  }
+});
+
+it("keeps key focus inside an open device sheet during a desk repaint", () => {
+  const focus = vi.fn();
+  const desk = { focus, dataset: {} } as unknown as HTMLElement;
+  const closest = vi.fn().mockReturnValue({});
+  vi.stubGlobal("document", { activeElement: { closest } });
+  try {
+    focusDeskForKeys(desk);
+    expect(closest).toHaveBeenCalledWith("[data-device-card]");
+    expect(focus).not.toHaveBeenCalled();
+    closest.mockReturnValue(null);
+    focusDeskForKeys(desk);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  } finally {
+    vi.unstubAllGlobals();
   }
 });
