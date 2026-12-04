@@ -494,14 +494,23 @@ button:disabled,
   background: var(--chrome);
 }
 
-/* 48 tall, padding 0 8, gap 6: name, saved state, the one blue button. */
+/* Give the project name its own line above the action group. */
 .props-head {
+  display: grid;
+  gap: var(--sp-1);
+  flex: 0 0 auto;
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: var(--bd-hairline);
+}
+
+.props-head-actions {
   display: flex;
   align-items: center;
-  gap: var(--sp-15);
-  flex: 0 0 auto;
-  height: 48px;
-  padding: 0 var(--sp-2);
+  gap: var(--sp-2);
+}
+
+.props-head-actions > .save-state {
+  margin-right: auto;
 }
 
 .project-name {
@@ -615,7 +624,6 @@ button:disabled,
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  border-top: var(--bd-hairline);
 }
 
 /* --- bottom-right strip --------------------------------------------------- */
@@ -2158,16 +2166,17 @@ label.dock-btn {
 
 .landing-list {
   display: grid;
-  gap: 2px;
-  margin: var(--sp-1) 0 0;
+  gap: var(--sp-1);
+  margin: var(--sp-2) 0 0;
   padding: 0;
   list-style: none;
 }
 
 #app .landing-row {
   width: 100%;
-  height: 36px;
+  min-height: 44px;
   border: 0;
+  border-bottom: var(--bd-hairline);
   border-radius: var(--r-control);
   background: transparent;
   color: var(--ink);
@@ -2767,15 +2776,14 @@ label.dock-btn {
   grid-template-columns: var(--w-rail-strip) 0 minmax(0, 1fr) var(--w-right-rail);
 }
 
-/* Under 1280 the chevron folds the properties panel to its header and its
+/* The chevron folds the properties panel to its header and its
    undo and zoom strip, a card over the canvas's corner, so the Sheet gets the
    width. It stays folded or open as he left it; a pick does not change it. */
 .props-expand {
   display: none;
 }
 
-#app .is-medium .props-expand,
-#app .is-narrow .props-expand {
+#app .desk-stack:not(.is-phone) .props-expand {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -2789,8 +2797,12 @@ label.dock-btn {
   transform: rotate(180deg);
 }
 
-#app .desk-stack.is-props-idle {
+#app .desk-stack.is-props-idle:not(.is-wide) {
   grid-template-columns: var(--w-rail-strip) 0 minmax(0, 1fr) 0;
+}
+
+#app .desk-stack.is-wide.is-props-idle {
+  grid-template-columns: var(--w-rail-strip) auto minmax(0, 1fr) 0;
 }
 
 .is-props-idle .region-right-rail {
@@ -2801,11 +2813,22 @@ label.dock-btn {
   border: var(--bd-hairline);
   border-radius: var(--r-side);
   box-shadow: var(--shadow-float);
-  overflow: hidden;
 }
 
 .is-props-idle .props-panel {
   height: auto;
+  border-radius: inherit;
+}
+
+.is-props-idle .bottom-strip {
+  position: fixed;
+  right: var(--sp-2);
+  bottom: var(--dock-gap);
+  width: var(--w-right-rail);
+  background: var(--chrome);
+  border: var(--bd-hairline);
+  border-radius: var(--r-side);
+  box-shadow: var(--shadow-float);
 }
 
 /* Folded, the panel's header floats at the canvas's top right; the tabs stop
@@ -3111,7 +3134,9 @@ label.dock-btn {
 
 #app .is-phone[data-phone-open="layers"] .left-panel .phone-pane-tabs,
 #app .is-phone[data-phone-open="props"] .props-panel .phone-pane-tabs {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
   flex: 0 0 auto;
   margin: var(--sp-1) var(--sp-25) var(--sp-2);
 }

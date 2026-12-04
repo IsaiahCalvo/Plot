@@ -81,7 +81,7 @@ function railHtml(fileHtml: string, menuOpen: boolean): string {
 export function phonePaneTabsHtml(): string {
   const stop = chromeState().phoneStop;
   const pane = chromeState().leftPanel;
-  const tabs: readonly [string, string][] = [["props", "Properties"], ["layers", "Layers"], ["notes", "Keynotes"], ["schedules", "Schedules"], ["links", "Links"]];
+  const tabs: readonly [string, string][] = [["props", "Properties"], ["layers", "Layers"], ["notes", "Keynotes"], ["schedules", "Schedules"], ["typicals", "Typicals"], ["closets", "Closets"], ["links", "Links"]];
   return `<div class="phone-pane-tabs seg" role="tablist" aria-label="Show">${tabs
     .map(([id, label]) => {
       const on = id === "props" ? stop === "props" : stop === "layers" && pane === id;

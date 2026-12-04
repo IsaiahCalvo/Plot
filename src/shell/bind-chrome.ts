@@ -807,7 +807,7 @@ function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftSh
   void leftShown;
   const bottom = breakpoint === "phone" ? phoneDrawerHeight(frame) : 84;
   // The strip under the Sheet tabs (Viewport, Title block) ends 26 px lower than Fit sheet's top margin.
-  const down = breakpoint === "phone" ? 0 : 26;
+  const down = breakpoint === "phone" ? 0 : idle ? 48 : 26;
   const reading = `${left},${right},${bottom},${idle ? 1 : 0},${down}`;
   // Written only on a change: the frame is above every Device, and a custom
   // property written on it restyles all of them (critique 5, finding 3).
@@ -841,7 +841,7 @@ function readPropsFolded(): boolean {
 }
 
 function propsIdle(breakpoint: BreakpointName): boolean {
-  return propsFolded && (breakpoint === "medium" || breakpoint === "narrow");
+  return propsFolded && breakpoint !== "phone";
 }
 
 if (typeof document !== "undefined") {
