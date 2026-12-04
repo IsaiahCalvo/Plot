@@ -1,3 +1,4 @@
+import { customSymbolSvg } from "../document/custom-symbol.ts";
 import type { Block, Device, PlotDocument } from "../document/model.ts";
 import { headEndStacks, stackLabelPt } from "../document/head-end-stack.ts";
 import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "../document/underlay-display.ts";
@@ -96,10 +97,10 @@ function markBody(device: Placed, block: Block | undefined, pxPerIn: number, doc
   const height = device.placement.heightIn * pxPerIn;
   const turnStyle = turn ? `style="transform:rotate(${turn}deg)"` : "";
   // Over a Color or Photo Underlay the glyph sits on its white casing (figure-casing.ts).
-  const casing = drawn && cased ? figureCasingSvg(drawn.key, drawn.style, turn, device.placement.widthIn, device.placement.heightIn, DEVICE_PLATE_PAD_IN, turnStyle) : "";
+  const casing = drawn && cased && !block?.customArt ? figureCasingSvg(drawn.key, drawn.style, turn, device.placement.widthIn, device.placement.heightIn, DEVICE_PLATE_PAD_IN, turnStyle) : "";
   const body: Body = {
     attrs: `data-device-id="${escapeAttr(device.id)}" data-block-id="${escapeAttr(device.blockId)}" data-width-in="${device.placement.widthIn}" data-height-in="${device.placement.heightIn}" aria-label="${escapeAttr(deviceMarkName(device, block, block ? tileWords(document, block).name : undefined))}"${statusAttr(device)}`,
-    inner: `${casing}${drawn ? figureSvg(drawn.key, turnStyle, drawn.style, turn) : ""}${label.html}${spotMarksHtml(device, pxPerIn)}${spotMarkHtml(device)}${device.status ? statusMarksHtml(device, pxPerIn, drawn ? figureSvg(drawn.key, turn ? `style="transform:rotate(${turn}deg)"` : "", drawn.style, turn) : "") : ""}${stack ? `<span class="device-stack-label" aria-hidden="true" style="font-size:${(stackLabelPt(tagSizePt(document.tagSizePt)) / 72) * pxPerIn}px">${escapeAttr(stack)}</span>` : ""}`,
+    inner: `${casing}${block?.customArt ? customSymbolSvg(block.customArt, turnStyle) : drawn ? figureSvg(drawn.key, turnStyle, drawn.style, turn) : ""}${label.html}${spotMarksHtml(device, pxPerIn)}${spotMarkHtml(device)}${device.status ? statusMarksHtml(device, pxPerIn, drawn ? figureSvg(drawn.key, turn ? `style="transform:rotate(${turn}deg)"` : "", drawn.style, turn) : "") : ""}${stack ? `<span class="device-stack-label" aria-hidden="true" style="font-size:${(stackLabelPt(tagSizePt(document.tagSizePt)) / 72) * pxPerIn}px">${escapeAttr(stack)}</span>` : ""}`,
     size: `--w:${width}px;--h:${height}px${fadeCss(fade)}${tagOwn < 1 ? `;--tag-fade:${tagOwn}` : ""}`,
   };
   const p = device.placement;

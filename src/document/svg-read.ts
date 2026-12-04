@@ -57,7 +57,7 @@ type Ctx = { readonly m: Matrix; readonly style: SvgStyle; readonly opacity: num
 const SKIP = new Set(["defs", "symbol", "clipPath", "mask", "pattern", "marker", "linearGradient", "radialGradient", "filter", "metadata", "title", "desc", "style", "script", "foreignObject", "font", "font-face", "cursor", "view"]);
 
 /** Read an SVG file's text. Throws plain words when it is not an SVG. */
-export function readSvg(source: string): SvgDrawing {
+export function readSvg(source: string, name?: string): SvgDrawing {
   if (!/<svg[\s>]/i.test(source)) throw new Error("It is not an SVG drawing.");
   let root: XmlNode;
   try {
@@ -79,7 +79,14 @@ export function readSvg(source: string): SvgDrawing {
   const height = lengthPx(root.attrs.height) ?? box?.[3] ?? 150;
   const m = box ? viewBoxMatrix(box, width, height, root.attrs.preserveAspectRatio) : IDENTITY;
   const style = styleOf(root, { fill: "#000000" }, rules);
-  reader.children(root, { m: multiply(m, parseTransform(root.attrs.transform)), style, opacity: opacityOf(style.opacity), depth: 0 });
+  const ctx = { m: multiply(m, parseTransform(root.attrs.transform)), style, opacity: opacityOf(style.opacity), depth: 0 };
+  if (name !== undefined) {
+    const node = byId.get(name);
+    if (!node || (node.name !== "symbol" && node.name !== "g")) throw new Error(`No SVG block named ${name}.`);
+    reader.children({ ...root, children: [{ ...node, name: "g" }] }, ctx);
+  } else {
+    reader.children(root, ctx);
+  }
   return { items: reader.items, width, height, skipped: reader.skipped };
 }
 

@@ -7,7 +7,10 @@ import { FIGURE_IDS, type Block, type Category, type FigureId, type Series, type
  * and made when it does not. The figure is one Plot draws (FIGURE_IDS).
  */
 
+import { parseCustomArt, type CustomArt } from "./custom-symbol.ts";
+
 export type AddBlockInput = {
+  readonly customArt?: CustomArt;
   /** The Block's name in the Blocks list, like "PA". */
   readonly name: string;
   readonly figure: string;
@@ -55,7 +58,7 @@ export function addBlockToStencil(stencil: Stencil, input: AddBlockInput): { ste
   // A labeled box (equipment, switch, panel, booster) prints its tag prefix in the box: a new "Vape sensor"
   // drew the Amplifier's AMP on its tile and on the plan (real-user audit, Nov 17).
   const labeled = (["equipment", "switch", "alarmPanel", "booster"] as const).includes(input.figure as "equipment") && /^[A-Z]{2,4}$/.test(prefix);
-  const block: Block = { id: freeId(`block-${slug(name)}`, stencil.blocks), name, categoryId, seriesId: seriesItem.id, ip: null, defaultWidthIn: 12, defaultHeightIn: 12, figure: input.figure, ...(labeled ? { symbol: prefix } : {}) };
+  const block: Block = { id: freeId(`block-${slug(name)}`, stencil.blocks), name, categoryId, seriesId: seriesItem.id, ip: null, defaultWidthIn: 12, defaultHeightIn: 12, figure: input.figure, ...(input.customArt ? { customArt: parseCustomArt(input.customArt) } : {}), ...(labeled ? { symbol: prefix } : {}) };
   return { stencil: { categories, series, blocks: [...stencil.blocks, block] }, block };
 }
 

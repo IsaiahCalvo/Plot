@@ -4,6 +4,7 @@ import type { FrontItem } from "./front-layout-kit.ts";
 import { isFrontSheet } from "./front-sheets.ts";
 import { imageFromBytes, PT_PER_IN, ARCH_D_HEIGHT_IN, type PdfPageBuilder } from "./pdf-write.ts";
 import { decodeUnderlayBytes } from "./underlay.ts";
+import { drawCustomSymbol } from "./custom-symbol.ts";
 import { figureOperators } from "./print-figures.ts";
 import { logoOperators } from "./print-logo.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
@@ -44,6 +45,10 @@ export function drawFrontItems(page: PdfPageBuilder, items: readonly FrontItem[]
         page.strokeRgb(INK).lineWidthIn(item.weight).ringsIn([item.points.map((point) => ({ xIn: view.x + point.x, yIn: view.y + point.y }))], "s");
         break;
       case "figure":
+        if (item.customArt) {
+          drawCustomSymbol(page, item.customArt, view.x + item.cx, view.y + item.cy, item.size, item.size);
+          break;
+        }
         // Marked one item, so Detach groups a symbol's strokes (recipes/ops-marks.ts); viewers ignore the mark.
         page.raw(`/PlotItem BMC\n${figureOperators(item.figure, view.x + item.cx, view.y + item.cy, item.size, item.size, "own", 0, item.style, item.look ?? {})}\nEMC`);
         break;

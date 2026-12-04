@@ -13,6 +13,7 @@ import {
   type TypicalSlot,
 } from "./device-links.ts";
 import { BLOCK_SYMBOL, FIGURE_IDS, defaultStencil, type Block, type Device, type FigureId, type Stencil } from "./device.ts";
+import type { CustomArt } from "./custom-symbol.ts";
 import { addBlockToStencil } from "./block-add.ts";
 import { copyLibraryTypical } from "./typicals-library.ts";
 import { pendingLibraryTypical } from "./block-defaults.ts";
@@ -86,7 +87,7 @@ export type TypicalAction =
   | { readonly type: "setDeviceLinkText"; readonly deviceId: string; readonly field: "typical" | "cable"; readonly text: string }
   | { readonly type: "setBlockDefaultTypical"; readonly blockId: string; readonly typicalId: string | null }
   /** A new Block for a device kind the Stencil lacks (block-add.ts): name, figure, tag prefix, Category. */
-  | { readonly type: "addBlock"; readonly name: string; readonly figure: string; readonly prefix?: string; readonly category?: string; readonly typicalId?: string }
+  | { readonly type: "addBlock"; readonly customArt?: CustomArt; readonly name: string; readonly figure: string; readonly prefix?: string; readonly category?: string; readonly typicalId?: string }
   /** Rename a Block, or give it the words its box prints on the plan (null: back to the name's). */
   | { readonly type: "editBlock"; readonly blockId: string; readonly name?: string; readonly symbol?: string | null; readonly figure?: string; readonly category?: string }
   /** Take an unused Block out of the job's Blocks. */
@@ -423,7 +424,7 @@ function applyDeviceCore(host: TypicalHost, action: TypicalAction): Partial<Typi
       // gateways of jobs 79 and 80) gives way to the one asked for, so an older script's `block add --name GW` still works.
       const wanted = action.name.trim().toLowerCase();
       const builtin = new Set(defaultStencil().blocks.map((block) => block.id));
-      const spare = host.stencil.blocks.find((block) => block.name.toLowerCase() === wanted && builtin.has(block.id) && !host.devices.some((device) => device.blockId === block.id));
+      const spare = !action.customArt && host.stencil.blocks.find((block) => block.name.toLowerCase() === wanted && builtin.has(block.id) && !host.devices.some((device) => device.blockId === block.id));
       const stencil = spare ? { ...host.stencil, blocks: host.stencil.blocks.filter((block) => block.id !== spare.id) } : host.stencil;
       try {
         made = addBlockToStencil(stencil, action);

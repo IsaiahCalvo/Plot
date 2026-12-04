@@ -1,3 +1,4 @@
+import { customSymbolSvg } from "../document/custom-symbol.ts";
 import { blockWord } from "../document/block-words.ts";
 import { categoryOfBlock, isIpBlock, unplacedDevices } from "../document/device.ts";
 import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "../document/underlay-display.ts";
@@ -239,7 +240,7 @@ function blockHtml(document: PlotDocument, block: Block, pendingBlockId: string 
   const about = `${words.name} (${words.series}${category ? `, ${category.name}` : ""}${ip ? ", IP" : ""}). Drag onto the Viewport, or right-click to add an Unplaced Block`;
   return `
     <button type="button" class="tile${extra ? " is-more" : ""}" draggable="true" data-block-id="${escapeAttr(block.id)}" data-block-name="${escapeAttr(block.name)}" aria-pressed="${pending}"${rank !== undefined && rank >= 0 ? ` data-rank="${rank}"` : ""} aria-label="${escapeAttr(words.name)}" title="${escapeAttr(about)}" data-search="${escapeAttr(blockHaystack(document, block, words.name))}" ${hidden ? "hidden" : ""}>
-      <span class="tile-fig">${figureSvg(blockFigureKey(block))}</span>
+      <span class="tile-fig">${(block.customArt ? customSymbolSvg(block.customArt) : figureSvg(blockFigureKey(block)))}</span>
       <span class="tile-name">${escapeAttr(words.name)}</span>
       <span class="tile-series">${escapeAttr(words.series)}</span>
     </button>`;
@@ -288,7 +289,7 @@ export { renderDeviceLayerHtml } from "./device-layer.ts";
 export function renderDeviceGhostHtml(block: Block, name = block.name): string {
   return `
     <div class="device-ghost" data-device-ghost>
-      ${figureSvg(blockFigureKey(block))}
+      ${(block.customArt ? customSymbolSvg(block.customArt) : figureSvg(blockFigureKey(block)))}
       <span class="device-label">${escapeAttr(name)}</span>
     </div>`;
 }

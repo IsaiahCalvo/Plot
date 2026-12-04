@@ -1,3 +1,4 @@
+import { customSymbolSvg } from "../document/custom-symbol.ts";
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import { artGeneration } from "../document/typical-gen/art.ts";
 import { frontItems } from "../document/front-layout.ts";
@@ -45,7 +46,8 @@ export function frontItemSvg(item: FrontItem): string {
       // The slide's key goes on a group around the symbol: Chrome does not move a
       // nested <svg> by a transform, so the symbols sat still while their names
       // slid, then jumped home at the end (paint-slots.ts captureRowMoves).
-      const symbol = figureSvg(item.figure, `x="${r(item.cx - half)}" y="${r(item.cy - half)}" width="${r(item.size)}" height="${r(item.size)}"`, item.style);
+      const attrs = `x="${r(item.cx - half)}" y="${r(item.cy - half)}" width="${r(item.size)}" height="${r(item.size)}"`;
+      const symbol = item.customArt ? customSymbolSvg(item.customArt, attrs) : figureSvg(item.figure, attrs, item.style);
       // A status look, as the plan draws that Device (draw.css).
       const look = item.look ? ` class="fs-look${item.look.dashed ? " is-dashed" : ""}"` : "";
       return item.flip || look ? `<g${flipAttr(item.flip)}${look}>${symbol}</g>` : symbol;

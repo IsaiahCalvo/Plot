@@ -1,3 +1,4 @@
+import { artFromShapes } from "../document/custom-symbol.ts";
 import { underlayDisplayOf } from "../document/underlay-display.ts";
 import { canFill, cleanFillStyle, fillOf, fillWord, type FillStyleInput } from "../document/fill-style.ts";
 import { DEFAULT_REGION_FILL } from "../document/hatch-fill.ts";
@@ -8,7 +9,7 @@ import { allSheets, drawingNumber, type Sheet } from "../document/sheet.ts";
 import type { Shape } from "../document/shapes.ts";
 import type { TextLook } from "../document/text-look.ts";
 import { boldWidthIn, regularWidthIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PT } from "../document/print-text.ts";
-import { arg, ArgsError, flag, num, parsePairArg, words, type Args } from "./args.ts";
+import { arg, ArgsError, flag, need, num, parsePairArg, words, type Args } from "./args.ts";
 import { canvasPt, pt11Of } from "../document/paper-tokens.ts";
 import { MIN_TEXT_PT } from "../document/set-check.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -290,6 +291,19 @@ async function pictureFile(given: string | undefined): Promise<{ mimeType: strin
 }
 
 export const SHAPE_COMMANDS: Command[] = [
+  {
+    name: "block from-shapes",
+    usage: "plot block from-shapes <job> --sheet <B01> --shapes <id...> --name <name> --category <cat>",
+    summary: "Copy drawn shapes on a sheet into a reusable block. Pass IDs separated by spaces or commas.",
+    run: (ctx, args) => write(ctx, args, (doc) => {
+      const sheet = findSheetRef(doc, need(args, "sheet", "a sheet name"));
+      const ids = new Set([...(args.flags.get("shapes") ?? []), ...args.positional.slice(1)].flatMap((id) => id.split(/[ ,]+/)).filter(Boolean));
+      if (!ids.size) throw new ArgsError("Give --shapes with the shape IDs.");
+      const shapes = sheet.shapes.filter((shape) => ids.has(shape.id));
+      if (shapes.length !== ids.size) throw new ArgsError("At least one shape ID is missing from that sheet.");
+      return [{ type: "addBlock", name: need(args, "name", "a block name"), category: need(args, "category", "a stencil category"), figure: "equipment", prefix: "EQ", customArt: artFromShapes(shapes) }];
+    }, "Create block from shapes"),
+  },
   {
     name: "shape list",
     usage: "plot shape list <job> <sheet>",
