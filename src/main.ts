@@ -1,3 +1,4 @@
+import { imageBlock, importBlockFile } from "./shell/custom-block-import.ts";
 import { frontOf } from "./document/front-matter.ts";
 import { isNightly } from "./document/nightly.ts";
 import { companyLabor, jobEstimate } from "./document/labor/table.ts";
@@ -3997,6 +3998,27 @@ async function editForRecord(value: boolean): Promise<void> {
   render();
 }
 
+document.addEventListener("change", (event) => {
+  const field = event.target;
+  if (!(field instanceof HTMLInputElement) || !field.dataset.customBlockFile) return;
+  const file = field.files?.[0];
+  field.value = "";
+  const before = state.document;
+  if (!file || !before || blocksEdits()) return;
+  void (async () => {
+    try {
+      const actions = field.dataset.customBlockFile === "image"
+        ? [await imageBlock(file, file.name.replace(/\.[^.]+$/, "") || "Image")]
+        : await importBlockFile(file);
+      if (state.document !== before || blocksEdits()) throw new Error("The job changed. Pick the file again.");
+      runSheetEdit(actions, "Import custom blocks", `Imported ${actions.length} ${actions.length === 1 ? "block" : "blocks"}`);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not import blocks.", "error");
+      render();
+    }
+  })();
+});
+
 let fileImportActive = false;
 
 async function placeUnderlay(file: File): Promise<void> {
@@ -4038,6 +4060,27 @@ async function placeUnderlay(file: File): Promise<void> {
       });
       render();
       return;
+    }
+    if (route === "visio-stencil") {
+      const actions = await importBlockFile(file);
+      checkTarget();
+      runSheetEdit(actions, "Import Visio stencil", `Imported ${actions.length} blocks`);
+      return;
+    }
+    if (route === "visio-plan") {
+      const { readVisio } = await import("./document/visio-read.ts");
+      const { visioPagePdf } = await import("./document/visio-page-import.ts");
+      const { pages, masters } = readVisio(new Uint8Array(await file.arrayBuffer()), file.name);
+      if (!pages.length) throw new Error("The Visio drawing has no pages.");
+      const { PDFDocument } = await import("pdf-lib");
+      const pdf = await PDFDocument.create();
+      for (const page of pages) {
+        const converted = await visioPagePdf(page, masters);
+        const source = await PDFDocument.load(converted.bytes);
+        const [copy] = await pdf.copyPages(source, [0]);
+        pdf.addPage(copy!);
+      }
+      file = new File([new Uint8Array(await pdf.save())], `${file.name}.pdf`, { type: "application/pdf" });
     }
     if (route === "image") file = await normalizePlanImage(file);
     checkTarget();

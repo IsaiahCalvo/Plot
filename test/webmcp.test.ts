@@ -58,7 +58,11 @@ describe("Browser WebMCP", () => {
     const execute = vi.fn(async (name, args) => ({ name, args }));
     const stop = installWebMcp(execute, env);
     expect(installWebMcp(execute, env)).toBe(stop);
-    expect([...modern.tools.keys()]).toEqual(plotTools("stdio").map(({ name }) => name));
+    expect([...modern.tools.keys()]).toEqual(plotTools("browser").map(({ name }) => name));
+    for (const name of ["import_visio_stencil", "import_visio_plan", "import_cad_blocks", "create_shape_block",
+      "block_from_shapes", "block_from_image", "import_tabular"]) {
+      expect(modern.tools.has(`plot_${name}`)).toBe(true);
+    }
     expect(legacy.registerTool).not.toHaveBeenCalled();
     expect(modern.tools.get("plot_get_project")).toMatchObject({
       inputSchema: { type: "object", additionalProperties: false },
@@ -86,7 +90,7 @@ describe("Browser WebMCP", () => {
     expect(legacy.tools.size).toBe(0);
     storage.getItem.mockImplementation(() => { throw new Error("Blocked"); });
     installWebMcp(vi.fn(), env);
-    expect(legacy.tools.size).toBe(15);
+    expect(legacy.tools.size).toBe(22);
     storage.getItem.mockReturnValue("off");
     installWebMcp(vi.fn(), env);
     expect(legacy.tools.size).toBe(0);
@@ -108,7 +112,7 @@ describe("Browser WebMCP", () => {
     const stop = installWebMcp(() => "active", { navigator: { modelContext: context } });
     try {
       await ready;
-      expect(registered.size).toBe(14);
+      expect(registered.size).toBe(21);
       expect(registered.has("plot_delete_typical")).toBe(false);
       expect((await registered.get("plot_get_project")!.execute()).content[0]?.text).toBe("active");
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("plot_delete_typical"), expect.any(Error));
@@ -138,7 +142,7 @@ describe("Browser WebMCP", () => {
     const stop = installWebMcp(async () => "new registration", env);
     finish();
     await ready;
-    expect(legacy.tools.size).toBe(15);
+    expect(legacy.tools.size).toBe(22);
     expect((await legacy.tools.get("plot_get_project")!.execute()).content[0]?.text).toBe("new registration");
     stop();
     expect(legacy.tools.size).toBe(0);

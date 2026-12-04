@@ -100,6 +100,15 @@ export function plotTools(mode: "browser" | "stdio") {
   const packageInput: Record<string, Schema> = stdio
     ? { packagePath: text("Path to a .kvjob. Relative paths must stay inside the Plot jobs root. With PLOT_URL, the server must be able to read the file.") }
     : { packageBase64: text("Base64 of the .kvjob ZIP file."), pickFile: boolean("Ask the user to choose a .kvjob file. Also opens when base64 is omitted.") };
+  const source: Record<string, Schema> = stdio
+    ? { sourcePath: text("Source file path readable by the Plot server.") }
+    : { fileName: text("Source file name with extension."), fileBase64: text("Base64 of the source file bytes.") };
+  const sourceRequired = Object.keys(source);
+  const category = text("Category for the new blocks.");
+  const name = text("Name for the new block.");
+  const dryRun = boolean("Preview without saving.");
+  const importInput = (properties: Record<string, Schema>, required: readonly string[] = []) =>
+    jobInput({ ...source, dryRun, ...properties }, [...sourceRequired, ...required]);
   const packageRequired = stdio ? ["packagePath"] : [];
   const cloudFile = object({ jobId: text("Cloud job ID from plot_cloud_list_jobs."), file: text("Local .plt path inside the Plot jobs root. Relative paths start in that folder.") }, ["jobId", "file"]);
   return [
@@ -108,6 +117,29 @@ export function plotTools(mode: "browser" | "stdio") {
       tool("cloud_pull_job", "Download a shared Plot job to a new local .plt file.", cloudFile, ADD),
       tool("cloud_push_job", "Replace a shared Plot job’s cloud file with a local .plt.", cloudFile, EDIT),
     ] : []),
+    tool("import_visio_stencil", "Import .vssx or .vsx masters and ports as reusable blocks.", importInput({
+      masters: array(text("Exact master name")), category,
+    }), ADD),
+    tool("import_visio_plan", "Place a .vsdx page as a vector floor plan.", importInput({
+      sheet, page: { type: "integer", description: "Page number starting at 1. Defaults to 1." },
+    }, stdio ? [] : ["sheet"]), EDIT),
+    tool("import_cad_blocks", "Extract reusable blocks from DXF, DWG, or SVG.", importInput({
+      blocks: array(text("Exact CAD block name")), category,
+    }), ADD),
+    tool("create_shape_block", "Make a reusable block from vector primitives on a 24 by 24 grid.", jobInput({
+      name, category, dryRun, primitives: array(wiringObject({
+        kind: text("path, line, rect, circle, arc, polyline, polygon, or text"),
+      }, ["kind"]), 1),
+      ports: array(object({ id: text("Port ID"), label: text("Port label"), x: number("Grid X"), y: number("Grid Y") }, ["id", "x", "y"])),
+    }, ["name", "category", "primitives"]), ADD),
+    tool("block_from_shapes", "Copy drawn shapes on a sheet into a reusable block.", jobInput({
+      sheet, name, category, dryRun, shapeIds: array(text("Shape ID"), 1),
+    }, ["sheet", "shapeIds", "name", "category"]), ADD),
+    tool("block_from_image", "Normalize an image and save it as a reusable block.", importInput({ name, category }, ["name", "category"]), ADD),
+    tool("import_tabular", "Import Excel, CSV, or TSV rows into devices, a table, or the bill of materials.", importInput({
+      destination: { type: "string", enum: ["devices", "table", "bom"] },
+      section: text("Target section letter. Defaults to G."), title: text("Title for the import."),
+    }, ["destination"]), ADD),
     tool("list_commands", "List available Plot commands and how to call them.", object({})),
     tool("run_command", "Run a Plot command. Discover names and arguments with plot_list_commands.", stdio
       ? jobInput({ argv: array(words("One CLI argument. Omit the leading plot word."), 1) }, ["argv"])

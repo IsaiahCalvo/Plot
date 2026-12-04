@@ -1,3 +1,4 @@
+import { BLOCK_FILE_ACCEPT, BLOCK_IMAGE_ACCEPT } from "../shell/custom-block-import.ts";
 import { customSymbolSvg } from "../document/custom-symbol.ts";
 import { blockWord } from "../document/block-words.ts";
 import { categoryOfBlock, isIpBlock, unplacedDevices } from "../document/device.ts";
@@ -105,6 +106,10 @@ export function renderStencilHtml(input: {
         <label class="search p-search">${icon("search", 14)}<span class="sr-only">Search Blocks</span>
           <input type="search" data-stencil-search placeholder="Search Blocks" value="${escapeAttr(stencilQuery)}" autocomplete="off" spellcheck="false" />
         </label>
+      </div>
+      <div class="block-import-controls">
+        <label class="menu-item">Import Stencil / CAD Blocks<input class="sr-file" aria-label="Import Stencil / CAD Blocks" type="file" data-custom-block-file="art" accept="${BLOCK_FILE_ACCEPT}" /></label>
+        <label class="menu-item">Upload Image as Custom Block<input class="sr-file" aria-label="Upload Image as Custom Block" type="file" data-custom-block-file="image" accept="${BLOCK_IMAGE_ACCEPT}" /></label>
       </div>
       <div class="rail-scroll" data-stencil-body>${cats}${soloHtml}${nothing}<section class="lib-hits" data-lib-hits hidden></section>${newBlockButtonHtml(true)}</div>
       <section class="rail-foot" data-unplaced-well>

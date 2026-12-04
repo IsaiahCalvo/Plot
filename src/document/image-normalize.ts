@@ -355,8 +355,23 @@ async function defaultDecoder(blob: Blob, format: ImageFormat): Promise<Blob> {
   try {
     return await browserPng(blob);
   } catch (error) {
-    if (format !== "bmp" && format !== "tiff") throw error;
+    if (format !== "bmp" && format !== "tiff" && format !== "heic") throw error;
     const bytes = new Uint8Array(await blob.arrayBuffer());
+    if (format === "heic") {
+      const { default: decode } = await import("heic-decode");
+      const { width, height, data } = await decode({ buffer: bytes });
+      checkSize(width, height);
+      if (data.length !== width * height * 4) throw new Error("HEIC image data is incomplete.");
+      const pixels = new Uint8Array(width * height * 3);
+      for (let source = 0, target = 0; source < data.length; source += 4, target += 3) {
+        const alpha = data[source + 3]! / 255;
+        for (let channel = 0; channel < 3; channel++) {
+          pixels[target + channel] = Math.round(data[source + channel]! * alpha + 255 * (1 - alpha));
+        }
+      }
+      const raster = encodeScanPng({ width, height, channels: 3, pixels });
+      return new Blob([new Uint8Array(raster)], { type: "image/png" });
+    }
     const raster = format === "bmp" ? decodeBmp(bytes) : decodeTiff(bytes);
     return new Blob([new Uint8Array(encodeScanPng(raster))], { type: "image/png" });
   }

@@ -1,3 +1,5 @@
+import { vectorArt } from "./custom-symbol.ts";
+import type { PlotAction } from "./model.ts";
 import { visioGeometry, type Point } from "./visio-geometry.ts";
 import { readVisio, type VisioPart } from "./visio-read.ts";
 
@@ -44,4 +46,38 @@ export function visioStencilArt(part: VisioPart): VisioStencilArt | null {
     labels: labels.map((label) => ({ ...label, at: normalize(label.at), angle: -label.angle })),
     ports: ports.map(normalize),
   };
+}
+
+/** Turn stencil geometry and connection points into job blocks. */
+export function visioStencilBlocks(
+  bytes: Uint8Array, fileName: string, picks: readonly string[] = [], category = "Imported Visio",
+): PlotAction[] {
+  const masters = readVisioStencil(bytes, fileName);
+  const selected = picks.length ? [...new Set(picks)].map((name) => {
+    const master = masters.find((entry) => entry.name === name);
+    if (!master?.art) throw new Error(`No drawable Visio master named "${name}".`);
+    return master;
+  }) : masters.filter((master) => master.art);
+  if (!selected.length) throw new Error("The stencil has no drawable masters.");
+  return selected.map(({ name, art }) => {
+    const { width, height, paths, labels, ports } = art!;
+    const x = (value: number) => value * 22 + (24 - width * 22) / 2;
+    const y = (value: number) => value * 22 + (24 - height * 22) / 2;
+    const primitives = [
+      ...paths.map((path) => ({
+        kind: "path",
+        d: path.points.map((point, index) => `${index ? "L" : "M"} ${x(point.x)} ${y(point.y)}`).join(" ") + (path.fill ? " Z" : ""),
+        stroke: path.stroke, fill: path.fill, weight: Math.max(0.001, Math.min(48, path.weight * 22)),
+      })),
+      ...labels.filter((label) => label.text).map((label) => ({
+        kind: "text", x: x(label.at.x), y: y(label.at.y), text: label.text, size: 2,
+        angle: label.angle * 180 / Math.PI,
+      })),
+    ];
+    const fit = (value: number) => Math.min(24, Math.max(0, value));
+    const customArt = vectorArt(primitives, ports.map((port, i) => ({
+      id: `P${i + 1}`, x: fit(x(port.x)), y: fit(y(port.y)),
+    })));
+    return { type: "addBlock", name, category, figure: "equipment", prefix: "EQ", customArt };
+  });
 }

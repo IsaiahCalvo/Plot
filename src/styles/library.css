@@ -325,3 +325,21 @@
   background: var(--accent-wash);
   color: var(--accent);
 }
+
+.block-import-controls {
+  display: grid;
+  padding: 0 8px 6px;
+}
+
+[data-stencil-view="libraries"] .block-import-controls {
+  display: none;
+}
+
+.block-import-controls label {
+  cursor: pointer;
+}
+
+.block-import-controls label:focus-within {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}

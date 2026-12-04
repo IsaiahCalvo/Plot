@@ -29,6 +29,7 @@ export type SelectionBarFacts = {
    * copies land in view.
    */
   readonly onPlan?: boolean;
+  readonly canSaveBlock?: boolean;
   /**
    * A riser group runs over two plan Sheets but a pick is on one: how many of
    * its Devices are left out, and on which Sheets ("B02").
@@ -38,7 +39,7 @@ export type SelectionBarFacts = {
   readonly opening?: true;
 };
 
-export type SelectionBarAction = "move-sheet" | "duplicate" | "closet" | "typical" | "status" | "delete";
+export type SelectionBarAction = "save-block" | "move-sheet" | "duplicate" | "closet" | "typical" | "status" | "delete";
 
 /** What the bar says is picked: "C101", "Line", "3 Devices", "2 Shapes", "4 items". */
 export function selectionWord(facts: SelectionBarFacts): string {
@@ -60,6 +61,7 @@ export function selectionBarButtons(facts: SelectionBarFacts): Button[] {
   if (facts.devices > 0) out.push({ id: "typical", label: "Typical", icon: "typical", menu: true });
   // New, existing, relocate or remove, for every picked Device at once (device-status.ts).
   if (facts.devices > 0) out.push({ id: "status", label: "Status", icon: "hammer", menu: true });
+  if (facts.canSaveBlock) out.push({ id: "save-block", label: "Save Selection as Custom Block", icon: "typical" });
   out.push({ id: "delete", label: "Delete", icon: "trash", key: keyText("delete") });
   return out;
 }
