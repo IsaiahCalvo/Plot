@@ -231,6 +231,7 @@ it("previews and saves Survey evidence on the matching device", async () => {
 it("round-trips accepted Survey evidence and editable redlines through a second package", async () => {
   await ok("job", "new", "TwoHop", "--name", "TwoHop");
   await ok("device", "add", "TwoHop", "--block", "block-c", "--sheet", "B01", "--at", "5,5");
+  await ok("sheet", "add", "TwoHop", "--section", "B", "--name", "Second Floor", "--floor", "2");
   const manifest = async () => {
     const { kvjob } = await ok("job", "export-kvjob", "TwoHop");
     return JSON.parse(strFromU8(unzipSync(readFileSync(path.join(root, kvjob)))["package.json"]!));
@@ -238,22 +239,22 @@ it("round-trips accepted Survey evidence and editable redlines through a second 
   const first = await manifest();
   const evidence = { description: "North entry", notes: "Blocked conduit", checklist: { summary: "2 of 3", checked: ["power", "cable"] } };
   const points = [{ x: 0.3, y: 0.3 }, { x: 0.35, y: 0.4 }];
-  const line = { kind: "markup", shape: "line", pageId: first.items[0].pageId, points, color: "#ff0000" };
+  const line = { kind: "markup", id: "field-mark-shared", shape: "line", pageId: "B01", points, color: "#ff0000" };
+  const otherLine = { ...line, pageId: "B02" };
   const send = (pkg: object) => {
     writeFileSync(path.join(root, "TwoHop", "return.kvjob"), zipSync({
       "package.json": strToU8(JSON.stringify({ ...pkg, sourceApp: "survey" })),
     }));
     return ok("job", "field-changes", "TwoHop", "TwoHop/return.kvjob", "--accept", "all");
   };
-  await send({ ...first, items: [{ ...first.items[0], ...evidence }], annotations: [line, line] });
+  await send({ ...first, items: [{ ...first.items[0], ...evidence }], annotations: [line, line, otherLine] });
   const second = await manifest();
   expect(second.items[0]).toMatchObject(evidence);
-  expect(second.annotations).toContainEqual({ ...line, id: expect.stringMatching(/^field-mark-/) });
-  expect(second.annotations.filter((mark: { kind?: string }) => mark.kind === "markup")).toHaveLength(1);
+  expect(second.annotations.filter((mark: { kind?: string }) => mark.kind === "markup")).toEqual([line, otherLine]);
   expect((await send(second)).changed).toBe(false);
   const after = readPlot(path.join(root, "TwoHop", "TwoHop.plt")).document;
   expect(after.devices[0]?.description).toBe("North entry\n\nBlocked conduit\n\nChecklist: 2 of 3");
-  expect(allSheets(after).flatMap((sheet) => sheet.shapes).filter((shape) => shape.layerId === LAYER_FIELD_MARKS)).toHaveLength(1);
+  expect(allSheets(after).flatMap((sheet) => sheet.shapes).filter((shape) => shape.layerId === LAYER_FIELD_MARKS)).toHaveLength(2);
 }, 120_000);
 
 it.each(["field-changes", "import-kvjob"])("names the jobs root when %s rejects a relative package path", async (command) => {

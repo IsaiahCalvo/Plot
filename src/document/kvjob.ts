@@ -1,6 +1,6 @@
 import { strToU8, zipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
-import { deviceSuiteId, findBlock, findCategory, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
+import { deviceSuiteId, isJobMediaPath, findBlock, findCategory, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
 import type { KvjobMarkup } from "./field-changes.ts";
 import { LAYER_FIELD_MARKS } from "./layers.ts";
 import type { Shape } from "./shapes.ts";
@@ -150,7 +150,12 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
   const exportedDevices = new Set(items.map((item) => item.source.nativeId));
   for (const device of document.devices) {
     if (!exportedDevices.has(device.id)) continue;
-    for (const { bytesBase64, ...entry } of device.jobAttachments ?? []) media.set(entry.mediaId, { ...entry, suiteId: deviceSuiteId(device) });
+    for (const { bytesBase64, file, ...entry } of device.jobAttachments ?? []) {
+      media.set(entry.mediaId, {
+        ...entry, suiteId: deviceSuiteId(device),
+        ...(bytesBase64 !== undefined ? { file: mediaExportPath(entry.mediaId, file) } : {}),
+      });
+    }
   }
   const address = sheets.map((sheet) => text(sheet.titleBlock.address)).find(Boolean);
   return {
@@ -158,6 +163,12 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
     job: { suiteJobId: document.project.id, name: document.project.name, ...(address ? { address } : {}), source: { app: "plot", nativeId: document.project.id } },
     pages, items, annotations, media: [...media.values()],
   };
+}
+
+function mediaExportPath(id: string, file: string | undefined): string {
+  const encoded = Array.from(strToU8(id), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const ext = isJobMediaPath(file) ? file.match(/\.[a-z0-9]+$/i)?.[0] ?? "" : "";
+  return `media/item-${encoded}${ext}`;
 }
 
 function markupGeometry(geom: Shape["geom"]): { shape: KvjobMarkup["shape"]; points: readonly { xIn: number; yIn: number }[]; text?: string } | undefined {
@@ -228,12 +239,14 @@ export async function kvjobZip(document: PlotDocument, setPdf: Uint8Array, expor
     one.addPage(copied!);
     files[page.file] = [await one.save(), { level: 1 }];
   }
-  const mediaPaths = new Map(pkg.media.map((entry) => [entry.mediaId, entry.file]));
+  const media = new Map(pkg.media.map((entry) => [entry.mediaId, entry]));
+  const exportedDevices = new Set(pkg.items.map((item) => item.source.nativeId));
   for (const device of document.devices) {
+    if (!exportedDevices.has(device.id)) continue;
     for (const entry of device.jobAttachments ?? []) {
-      const path = mediaPaths.get(entry.mediaId);
-      if (path && path === entry.file && path.startsWith("media/") && entry.bytesBase64 !== undefined) {
-        files[path] = [decodeUnderlayBytes(entry.bytesBase64), { level: 1 }];
+      const record = media.get(entry.mediaId);
+      if (record?.file && record.suiteId === deviceSuiteId(device) && entry.bytesBase64 !== undefined) {
+        files[record.file] = [decodeUnderlayBytes(entry.bytesBase64), { level: 1 }];
       }
     }
   }

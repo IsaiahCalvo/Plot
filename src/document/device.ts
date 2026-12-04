@@ -179,6 +179,10 @@ export type FieldEvidence = {
   readonly checklist?: string | (Readonly<Record<string, unknown>> & { readonly summary?: string });
   readonly checklistSummary?: string;
 };
+export function isJobMediaPath(path: unknown): path is string {
+  return typeof path === "string" && /^media\/[A-Za-z0-9][A-Za-z0-9._-]*(?![\s\S])/.test(path) && !path.includes("..");
+}
+
 export type JobAttachment = {
   readonly mediaId: string;
   readonly kind?: string;
@@ -1857,7 +1861,7 @@ function parseDevice(value: unknown): Device {
     ...withSymbolAt(parsePlacement(value.placement), value),
     description: typeof value.description === "string" ? value.description : "",
     ...(isRecord(value.fieldEvidence) ? { fieldEvidence: value.fieldEvidence as FieldEvidence } : {}),
-    ...(Array.isArray(value.jobAttachments) ? { jobAttachments: value.jobAttachments.filter((entry): entry is JobAttachment => isRecord(entry) && typeof entry.mediaId === "string") } : {}),
+    ...(Array.isArray(value.jobAttachments) ? { jobAttachments: value.jobAttachments.filter((entry): entry is JobAttachment => isRecord(entry) && typeof entry.mediaId === "string" && (entry.file === undefined || isJobMediaPath(entry.file))) } : {}),
     patch: parseDevicePatch(value.patch),
     cable: parseDeviceCable(value.cable),
     typical: parseDeviceTypical(value.typical),

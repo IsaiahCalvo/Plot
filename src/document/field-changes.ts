@@ -416,11 +416,12 @@ export function fieldSuggestions(
     const sheet = where?.sheet;
     // Its id comes from the mark itself, so a red line already accepted is not suggested again.
     const id = fieldMarkId(mark);
-    if (seenMarks.has(id)) continue;
-    seenMarks.add(id);
     if (sheet?.shapes.some((one) => one.id === id)) continue;
     const shape = where && page ? markupShape(where.sheet, page, mark, id, where.toPlan) : null;
     if (!sheet || !shape) { notes.push(`A ${mark.shape ?? "mark"} on ${clean(mark.pageId) || "no page"} can't be drawn in Plot, so it is left out.`); continue; }
+    const key = JSON.stringify([sheet.id, id]);
+    if (seenMarks.has(key)) continue;
+    seenMarks.add(key);
     const who = clean(mark.author);
     push({ kind: "redline", sheetId: sheet.id, shape, sheet: drawingNumber(sheet.id), words: `Red line on ${drawingNumber(sheet.id)}: ${mark.shape}${clean(mark.text) ? ` "${clean(mark.text)}"` : ""}${who ? ` by ${who}` : ""}` });
   }

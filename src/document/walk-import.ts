@@ -1,7 +1,7 @@
 import { strFromU8 } from "fflate";
 import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
 import { PDFDocument } from "pdf-lib";
-import { deviceSuiteId, type JobAttachment } from "./device.ts";
+import { deviceSuiteId, isJobMediaPath, type JobAttachment } from "./device.ts";
 import { blockForItem, categoryForLibrary, fieldMarkId, markupShape, type KvjobMarkup } from "./field-changes.ts";
 import { distinctWalkSuiteId, pageTurn, quarterTurn, shownSpot, walkPageKey } from "./walk-page.ts";
 import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
@@ -346,7 +346,11 @@ function collectMedia(walk: WalkFile, notes: string[]): Map<string, JobAttachmen
       missingRecords.push(`${id} (${owners[0]})`);
       continue;
     }
-    const filePath = clean(rec.file);
+    const filePath = rec.file;
+    if (filePath !== undefined && !isJobMediaPath(filePath)) {
+      notes.push(`Media ${id} has an unsafe file path, so Plot left it out.`);
+      continue;
+    }
     if (filePath && !hasFile(filePath)) {
       missingFiles.push(`${filePath} (${owners[0]})`);
       continue;
@@ -356,10 +360,9 @@ function collectMedia(walk: WalkFile, notes: string[]): Map<string, JobAttachmen
       notes.push(`${filePath} is empty, so Plot left it out.`);
       continue;
     }
-    const file = filePath ? `media/${encodeURIComponent(id)}${filePath.match(/\.[a-z0-9]+$/i)?.[0] ?? ""}` : undefined;
     attachments.set(id, {
       mediaId: id, kind: rec.kind, capturedAt: rec.capturedAt, caption: rec.caption, source: rec.source,
-      ...(file && bytes ? { file, bytesBase64: encodeUnderlayBytes(bytes) } : {}),
+      ...(filePath && bytes ? { file: filePath, bytesBase64: encodeUnderlayBytes(bytes) } : {}),
     });
   }
   for (const rec of records) {
@@ -368,7 +371,9 @@ function collectMedia(walk: WalkFile, notes: string[]): Map<string, JobAttachmen
     const filePath = clean(rec.file);
     const label = id && filePath ? `${id} (${filePath})` : id || filePath || "unnamed media";
     orphanRecords.push(label);
-    if (filePath && !hasFile(filePath)) {
+    if (rec.file !== undefined && !isJobMediaPath(rec.file)) {
+      notes.push(`Media ${id || "record"} has an unsafe file path, so Plot left it out.`);
+    } else if (filePath && !hasFile(filePath)) {
       missingFiles.push(`${filePath} (${id || "orphan"})`);
     }
   }
