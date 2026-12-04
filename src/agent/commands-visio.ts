@@ -29,12 +29,12 @@ export const VISIO_COMMANDS: readonly Command[] = [
   },
   {
     name: "visio import-stencil",
-    usage: "plot visio import-stencil <job> <file.vssx|file.vsx> [--master <name>...] [--category <cat>]",
+    usage: "plot visio import-stencil <job> <file.vssx|file.vsx> [--master <name|id>...] [--category <cat>]",
     summary: "Copy Visio stencil masters and their ports into reusable job blocks.",
     run: (ctx, args) => {
       const file = resolve(ctx.root, arg(args, 1, "the Visio stencil"));
-      return write(ctx, args, visioStencilBlocks(readFileSync(file), file, flags(args, "master"),
-        words(args, "category", "a stencil category")), "Import Visio stencil");
+      return write(ctx, args, (doc) => visioStencilBlocks(readFileSync(file), file, flags(args, "master"),
+        words(args, "category", "a stencil category"), doc.stencil.blocks.map((block) => block.name)), "Import Visio stencil");
     },
   },
   {

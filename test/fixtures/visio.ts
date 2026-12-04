@@ -14,7 +14,7 @@ const artwork = `<Shapes><Shape ID="1">${cell("Width", 3)}${cell("Height", 2)}
 <Section N="Connection">${row("Connection", 3, 1)}</Section>
 <Text>Room <cp IX="0"/>101</Text></Shape></Shapes>`;
 
-export function fixture(kind: "masters" | "pages") {
+export function fixture(kind: "masters" | "pages", duplicateMasterNames = false) {
   const master = kind === "masters";
   const item = master ? "Master" : "Page";
   const contents = master ? "MasterContents" : "PageContents";
@@ -27,7 +27,7 @@ export function fixture(kind: "masters" | "pages") {
     "_rels/.rels": relationships(link("rId1", "document", "visio/document.xml")),
     "visio/document.xml": element("VisioDocument", ""),
     "visio/_rels/document.xml.rels": relationships(link("rId1", kind, `${kind}/${kind}.xml`)),
-    [`visio/${kind}/${kind}.xml`]: element(item + "s", entries.map((n) => `<${item} ID="${n}" Name="${item} ${n}">${settings}<Rel r:id="rId${n}"/></${item}>`).join("")),
+    [`visio/${kind}/${kind}.xml`]: element(item + "s", entries.map((n) => `<${item} ID="${n}" Name="${item} ${master && duplicateMasterNames ? 1 : n}">${settings}<Rel r:id="rId${n}"/></${item}>`).join("")),
     [`visio/${kind}/_rels/${kind}.xml.rels`]: relationships(entries.map((n) => link(`rId${n}`, stem, `./${stem}${n}.xml`)).join("")),
   };
   for (const n of entries) parts[`visio/${kind}/${stem}${n}.xml`] = element(contents, artwork);

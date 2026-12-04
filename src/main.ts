@@ -4009,7 +4009,7 @@ document.addEventListener("change", (event) => {
     try {
       const actions = field.dataset.customBlockFile === "image"
         ? [await imageBlock(file, file.name.replace(/\.[^.]+$/, "") || "Image")]
-        : await importBlockFile(file);
+        : await importBlockFile(file, [], undefined, before.stencil.blocks.map((block) => block.name));
       if (state.document !== before || blocksEdits()) throw new Error("The job changed. Pick the file again.");
       runSheetEdit(actions, "Import custom blocks", `Imported ${actions.length} ${actions.length === 1 ? "block" : "blocks"}`);
     } catch (error) {
@@ -4062,7 +4062,7 @@ async function placeUnderlay(file: File): Promise<void> {
       return;
     }
     if (route === "visio-stencil") {
-      const actions = await importBlockFile(file);
+      const actions = await importBlockFile(file, [], undefined, documentAtStart.stencil.blocks.map((block) => block.name));
       checkTarget();
       runSheetEdit(actions, "Import Visio stencil", `Imported ${actions.length} blocks`);
       return;

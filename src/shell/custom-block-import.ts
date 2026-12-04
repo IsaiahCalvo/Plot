@@ -10,10 +10,10 @@ export function customBlock(name: string, customArt: CustomArt, category = "Cust
   return { type: "addBlock", name, category, figure: "equipment", prefix: "EQ", customArt };
 }
 
-export async function importBlockFile(file: File, picks: readonly string[] = [], category?: string): Promise<PlotAction[]> {
+export async function importBlockFile(file: File, picks: readonly string[] = [], category?: string, existingNames: readonly string[] = []): Promise<PlotAction[]> {
   if (!file.size || file.size > 64 * 1024 * 1024) throw new Error("Choose a nonempty block file under 64 MB.");
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (/\.(vssx|vsx)$/i.test(file.name)) return visioStencilBlocks(bytes, file.name, picks, category);
+  if (/\.(vssx|vsx)$/i.test(file.name)) return visioStencilBlocks(bytes, file.name, picks, category, existingNames);
   const { cadBlocks } = await import("../document/cad-block-import.ts");
   const source = await cadBlocks(file.name, bytes);
   const names = picks.length ? [...new Set(picks)] : source.names;

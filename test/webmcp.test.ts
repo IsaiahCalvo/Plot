@@ -235,3 +235,11 @@ describe("Browser WebMCP", () => {
     expect(await result("plot_list_devices")).toEqual([expect.objectContaining({ fields: expect.objectContaining({ location: "Gym" }) })]);
   });
 });
+
+it("reports no change for a browser tabular dry-run", async () => {
+  const { result, commit } = desk();
+  const source = { fileName: "parts.csv", fileBase64: btoa("Part Number,Description,Qty\nCD53,Speaker,3"), destination: "bom" };
+  expect(await result("plot_import_tabular", { ...source, dryRun: true })).toMatchObject({ changed: false, dryRun: true });
+  expect(commit).not.toHaveBeenCalled();
+  expect(await result("plot_import_tabular", source)).toMatchObject({ changed: true });
+});
