@@ -4,7 +4,7 @@ import { parseCableRun } from "../src/document/links/parse.ts";
 import { inspectIssuePdf } from "../src/document/pdf-write.ts";
 import { renderIssuePdf } from "../src/document/print.ts";
 import { drawMediaChainPage } from "../src/document/riser/riser-draw-media.ts";
-import { layoutSchedule, schedulePageItems } from "../src/document/set-schedules/layout.ts";
+import { layoutSchedule, PAGE_PAD_IN, schedulePageItems } from "../src/document/set-schedules/layout.ts";
 import { withSetScheduleSheets } from "../src/document/set-schedules/sheets.ts";
 import { GEAR } from "../src/document/wall-fields/catalog.ts";
 import { checkTyped } from "../src/document/wall-fields/gear-actions.ts";
@@ -43,13 +43,33 @@ describe("shop drawing layout", () => {
       title: "Equipment",
       columns: [{ key: "sku", header: "Model", weight: 1 }, { key: "note", header: "Notes", weight: 2 }],
       groups: [{ heading, rows: Array.from({ length: 14 }, () => ({ deviceIds: [], cells: [sku, "Mount at rack"] })) }, { heading: "Other", rows: [] }],
-    }, { w: 5, h: 4 });
+    }, { w: 5, h: 6 });
     expect(layout.pages.length).toBeGreaterThan(1);
     expect(layout.pages[0]!.lines[0]!.cells[0]!.join(" ")).toEqual(heading);
     for (const [index, page] of layout.pages.entries()) {
       expect(schedulePageItems(layout, index).some((item) => item.kind === "text" && item.text === "Model")).toBe(true);
       for (const row of page.lines.filter((line) => line.kind === "row")) expect(row.cells[0]!.join("")).toEqual(sku);
     }
+  });
+
+  it("keeps an oversized section heading with its first row on a tight sheet", () => {
+    const row = { deviceIds: [], cells: ["Model 1"] };
+    const box = { w: 5, h: 4 };
+    const layout = layoutSchedule({
+      title: "Equipment",
+      columns: [{ key: "model", header: "Model", weight: 1 }],
+      groups: [
+        { heading: "First section", rows: [row] },
+        { heading: "A long equipment section heading ".repeat(200).trim(), rows: [row] },
+      ],
+    }, box);
+    const room = box.h - layout.top - PAGE_PAD_IN - layout.header.h;
+    expect(layout.pages).toHaveLength(2);
+    for (const page of layout.pages) {
+      expect(page.lines.map((line) => line.kind)).toEqual(["band", "row"]);
+      expect(page.lines.reduce((height, line) => height + line.h, 0)).toBeLessThanOrEqual(room);
+    }
+    expect(layout.pages[1]!.lines[0]!.cells[0]!.at(-1)).toMatch(/…$/);
   });
 
   it("keeps media flags inside the frame with one row per baseline", () => {

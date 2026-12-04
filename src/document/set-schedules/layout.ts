@@ -167,7 +167,7 @@ function linesOf(table: SetTable, widths: readonly number[], typePt: number, lin
   const flat = table.merges?.length ? table.groups.flatMap((group) => group.rows.map((row) => row.cells)) : [];
   const rowLine: number[] = [];
   for (const group of table.groups) {
-    if (group.heading && table.groups.length > 1) out.push(lineOf("band", [group.heading], widths, typePt, lineIn));
+    if (group.heading && group.rows.length > 0 && table.groups.length > 1) out.push(lineOf("band", [group.heading], widths, typePt, lineIn));
     let previous: readonly string[] | null = null;
     for (const row of group.rows) {
       const block = blockMerge(table, flat, rowLine.length);
@@ -366,18 +366,34 @@ export function layoutSchedule(table: SetTable, box: { readonly w: number; reado
     const out: SchedulePage[] = [];
     let page: Line[] = [];
     let used = 0;
-    for (const [index, line] of all.entries()) {
-      // A group heading keeps with its first row, as Word's "Keep with next" keeps a heading with its
-      // paragraph: never a heading alone at the foot of a page (Davion G06 left "Other Items" there).
-      const next = line.kind === "band" ? all[index + 1] : undefined;
-      const fits = roomOf(out.length);
-      if (page.length > 0 && (used + line.h > fits || (next && used + line.h + next.h > fits))) {
+    const tableWidth = widths.reduce((sum, width) => sum + width, 0) - LEFT_INSET * 2;
+    for (let index = 0; index < all.length; index += 1) {
+      const line = all[index]!;
+      const row = line.kind === "band" ? all[++index]! : line;
+      let band = line.kind === "band" ? line : undefined;
+      if (band) {
+        const maxLines = Math.floor((room - row.h - CELL_PAD_Y * 2) / pitch);
+        // An unusually tall row can use the whole page on its own.
+        if (maxLines < 1) band = undefined;
+        else if (band.cells[0]!.length > maxLines) {
+          const kept = band.cells[0]!.slice(0, maxLines);
+          let last = kept[maxLines - 1]!.trimEnd();
+          while (last && widthIn(last + "…", typePt, true) > tableWidth) last = last.slice(0, -1).trimEnd();
+          kept[maxLines - 1] = widthIn("…", typePt, true) <= tableWidth ? last + "…" : "";
+          band = { ...band, cells: [kept], h: kept.length * pitch + CELL_PAD_Y * 2 };
+        }
+      }
+      if (page.length > 0 && used + row.h + (band?.h ?? 0) > roomOf(out.length)) {
         out.push({ lines: page });
-        // A merged run carries on onto the next page with its words shown again.
         page = [];
         used = 0;
       }
-      const shown = page.length === 0 && line.merged.some(Boolean) ? lineOf(line.kind, carried(line), widths, typePt, pitch, [], line.span ? { span: line.span } : {}) : line;
+      if (band) {
+        page.push(band);
+        used += band.h;
+      }
+      // A merged run carries on onto the next page with its words shown again.
+      const shown = page.length === 0 && row.merged.some(Boolean) ? lineOf(row.kind, carried(row), widths, typePt, pitch, [], row.span ? { span: row.span } : {}) : row;
       page.push(shown);
       used += shown.h;
     }

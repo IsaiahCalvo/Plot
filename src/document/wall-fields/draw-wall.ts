@@ -8,7 +8,7 @@ import type { ClosetGear, GearItem } from "./gear.ts";
  * plywood 0.25, enclosures and trough 0.72, conduit 0.5. The G Sheet prints them at these
  * weights whatever scale the wall takes (wall-fields/layout.ts `printedWeights`).
  */
-export const WALL_WEIGHT = { plywood: 0.5, enclosure: 0.72, trough: 0.72, conduit: 0.5, thin: 0.25 } as const;
+export const WALL_WEIGHT = { plywood: 0.25, enclosure: 0.72, trough: 0.72, conduit: 0.5, thin: 0.25 } as const;
 
 /**
  * A wall layout the way Schneider draws one (RCH SEC-G02, 550 Madison

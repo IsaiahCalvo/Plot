@@ -88,7 +88,7 @@ export function drawRiserSheet(page: PdfPageBuilder, document: RiserHost, sheet:
       let left = item.anchor === "middle" ? item.x - width / 2 : item.anchor === "end" ? item.x - width : item.x;
       if (flag(item) && width > 0) {
         const pad = item.sizePt / 360;
-        page.fillRgb("#ffffff").rectIn(x(left - pad), y(item.y - item.sizePt / 90), width + 2 * pad, item.sizePt / 72, "f");
+        page.fillRgb("#ffffff").rectIn(x(left - pad), y(item.y - item.sizePt / 90 - pad), width + 2 * pad, item.sizePt / 72 + 2 * pad, "f");
       }
       const font: PdfFont = item.bold ? "F2" : item.italic ? "F5" : "F1";
       for (const run of runs) {
