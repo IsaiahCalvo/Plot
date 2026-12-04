@@ -1,5 +1,5 @@
 import type { CableConnector } from "./types.ts";
-import { TEXT, WEIGHT, pt, wrap, type Box, type Prim } from "./geometry.ts";
+import { TEXT, WEIGHT, pt, textWidth, wrap, type Box, type Prim } from "./geometry.ts";
 import { PLUG, jack, plug } from "./symbols.ts";
 import type { PartSpec } from "./types.ts";
 
@@ -53,14 +53,20 @@ export function drawBox(p: PartSpec, kind: BoxKind, b: Box, last = true): { prim
     lines.forEach((l, i) => out.push({ t: "text", x: cx, y: b.y + b.h + pt(7.51) + i * pt(7.2), s: l, size: TEXT.name, anchor: "middle", tag: "deviceName" }));
     bottom = b.y + b.h + pt(7.51) + (lines.length - 1) * pt(7.2) + pt(2);
   };
+  const port = (label: string | undefined, y: number) => {
+    if (!label) return;
+    const width = textWidth(label, TEXT.body);
+    const size = TEXT.body * Math.min(1, (b.w - pt(6)) / width);
+    out.push({ t: "text", x: cx, y, s: label, size, anchor: "middle", tag: "portName" });
+  };
   if (kind === "outlet") {
     out.push(jack(cx, b.y + pt(58.5)));
     sideways(p.label);
   } else if (kind === "surge") {
     const [top, bot] = portWords(p);
     out.push(jack(cx, b.y + pt(16)), jack(cx, b.y + b.h - pt(16)));
-    if (top) out.push({ t: "text", x: cx, y: b.y + pt(33), s: top, size: TEXT.body, anchor: "middle", tag: "portName" });
-    if (bot) out.push({ t: "text", x: cx, y: b.y + b.h - pt(28.5), s: bot, size: TEXT.body, anchor: "middle", tag: "portName" });
+    port(top, b.y + pt(33));
+    port(bot, b.y + b.h - pt(28.5));
     // Ground lug: Schneider's circle with an X.
     const gx = b.x + b.w - pt(9);
     const gy = b.y + pt(16);
@@ -73,13 +79,13 @@ export function drawBox(p: PartSpec, kind: BoxKind, b: Box, last = true): { prim
     // Schneider's own converters (550 Madison E1, Columbia O1): "M/C" in the box, the port word under it.
     out.push({ t: "text", x: cx, y: b.y + pt(24), s: "M/C", size: TEXT.name, anchor: "middle", tag: "boxWord" });
     const [top] = portWords(p);
-    if (top) out.push({ t: "text", x: cx, y: b.y + pt(33), s: top, size: TEXT.body, anchor: "middle", tag: "portName" });
+    port(top, b.y + pt(33));
     below(p.label);
   } else if (kind === "converter") {
     // A converter with its name spelled out: no "M/C" word, each port named at its plug (top in, bottom out).
     const [top, bot] = portWords(p);
-    if (top) out.push({ t: "text", x: cx, y: b.y + pt(9), s: top, size: TEXT.body, anchor: "middle", tag: "portName" });
-    if (bot) out.push({ t: "text", x: cx, y: b.y + b.h - pt(4), s: bot, size: TEXT.body, anchor: "middle", tag: "portName" });
+    port(top, b.y + pt(9));
+    port(bot, b.y + b.h - pt(4));
     below(p.label);
   } else if (kind === "unit") {
     out.push(jack(cx, b.y + pt(13.5)));

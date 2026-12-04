@@ -1,3 +1,5 @@
+import { deviceDetailArt } from "./figures-device-details.ts";
+
 import type { PlanSymbolId } from "../document/plan-symbols.ts";
 import { arcPath, at, box, dot, f, hatchCircle, hatchRect, letters, line, ring, shape, waves, type Pen } from "./figures-kit.ts";
 import { CAMERA_LENSES } from "../document/typical-gen/camera-lens.ts";
@@ -120,6 +122,9 @@ function panArrow(): string {
 }
 
 export function edcArt(id: PlanSymbolId, exterior: boolean, model: string): string | null {
+  const detail = deviceDetailArt(id, exterior ? "#ffffff" : id.startsWith("camera") ? edcCameraColor(model, exterior) : "#b7dcff");
+  if (detail) return detail;
+
   switch (id) {
     case "camera":
       if (/varifocal/i.test(model)) return `${shape(BLACK, "M12 17.5 L5.5 4.5 H18.5 Z", "#ffffff")}${hatchRect(5.5, 4.5, 13, 13, 1.6, OUTSIDE)}${ring(BLACK, 12, 17.5, 2.8, "#ffffff")}`;
