@@ -202,11 +202,6 @@ export function markupShape(sheet: Sheet, page: InPage, mark: KvjobMarkup, id: s
           widthIn: Math.max(1, words.length * 0.12), heightIn: 0.3, text: words },
       } : null;
     }
-    case "callout": {
-      const text = clean(mark.text);
-      if (!text || (pts.length !== 2 && pts.length !== 3)) return null;
-      return { ...base, geom: { kind: "callout", tip: pts[0]!, knee: pts.length === 3 ? pts[1] : undefined, origin: pts.at(-1)!, text, widthIn: Math.max(1, text.length * 0.12), heightIn: 0.3 } };
-    }
     case "text": {
       const words = clean(mark.text);
       return pts.length >= 1 && words ? { ...base, geom: { kind: "text", origin: pts[0]!, widthIn: Math.max(1, words.length * 0.12), heightIn: 0.3, text: words, align: "left" } } as Shape : null;
@@ -445,9 +440,10 @@ export function fieldSuggestions(
       if (before && after && before.stroke.color.toLowerCase() === after.stroke.color.toLowerCase() && sameMarkup(before.geom, after.geom)) continue;
       let geom = shape.geom;
       if (geom.kind === "text" && existing.geom.kind === "text") {
-        geom = { ...existing.geom, origin: geom.origin, text: geom.text };
+        geom = { ...existing.geom, origin: geom.origin, text: geom.text, widthIn: geom.widthIn, heightIn: geom.heightIn };
       } else if (geom.kind === "callout" && existing.geom.kind === "callout") {
-        geom = { ...existing.geom, origin: geom.origin, text: geom.text, tip: geom.tip, knee: geom.knee };
+        const { knee: _previousKnee, ...previous } = existing.geom;
+        geom = { ...previous, ...geom };
       }
       const updated = { ...existing, geom, stroke: { ...existing.stroke, color: shape.stroke.color } };
       push({ kind: "redline-update", sheetId: sheet.id, shape: updated, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: ${mark.shape}` });
@@ -462,7 +458,7 @@ export function fieldSuggestions(
       const id = clean(inspected?.id);
       if (!pageId || !id || presentMarks.has(JSON.stringify([pageId, id]))) continue;
       const page = pages.get(pageId);
-      const sheet = page?.source?.app === "plot" ? sheets.find((one) => one.id === page.source?.nativeId) : undefined;
+      const sheet = page ? sheetOfPage(sheets, page, pkg.sourceApp) : undefined;
       if (!sheet?.shapes.some((shape) => shape.id === id && shape.layerId === LAYER_FIELD_MARKS)) continue;
       const key = JSON.stringify([sheet.id, id]);
       if (seenMarks.has(key)) continue;

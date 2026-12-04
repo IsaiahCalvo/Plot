@@ -9,7 +9,7 @@ import { LAYER_FIELD_MARKS } from "../src/document/layers.ts";
 import { renderFieldReviewHtml } from "../src/sheet/field-review.ts";
 import { blockForItem, markupShape } from "../src/document/field-changes.ts";
 import { deviceSuiteId } from "../src/document/device.ts";
-import { allSheets } from "../src/document/sheet.ts";
+import { allSheets, drawingNumber } from "../src/document/sheet.ts";
 
 /** KAL-619: Survey's field changes come back to Plot as suggestions the designer accepts. */
 const root = mkdtempSync(path.join(tmpdir(), "plot-field-"));
@@ -262,11 +262,28 @@ it("round-trips accepted Survey evidence and editable redlines through a second 
   expect((await manifest()).annotations).toEqual([edited, otherLine]);
   expect((await send(edit, false)).suggestions).toEqual([]);
 
+  const readMark = () => allSheets(readPlot(path.join(root, "TwoHop", "TwoHop.plt")).document).find((sheet) => drawingNumber(sheet.id) === line.pageId)!
+    .shapes.find((shape) => shape.id === line.id)!.geom;
+  const longer = { ...edited, text: "Reroute conduit across the corridor and enter the next room" };
+  await send({ ...second, annotations: [longer, otherLine] });
+  expect(readMark()).toMatchObject({ kind: "text", text: longer.text, widthIn: longer.text.length * 0.12 });
+
+  const bent = { ...edited, shape: "callout", points: [points[0], { x: 0.33, y: 0.36 }, points[1]] };
+  await send({ ...second, annotations: [bent, otherLine] });
+  expect(readMark()).toHaveProperty("knee");
+  const straight = { ...bent, text: longer.text, points };
+  await send({ ...second, annotations: [straight, otherLine] });
+  expect(readMark()).toMatchObject({ kind: "callout", text: longer.text, widthIn: longer.text.length * 0.12 });
+  expect(readMark()).not.toHaveProperty("knee");
+
   const omitted = { ...second, annotations: [otherLine] };
   expect((await send(omitted, false)).suggestions).toEqual([]);
   const deletion = { ...omitted, inspectedMarkups: [{ pageId: line.pageId, id: line.id }] };
   expect((await send(deletion, false)).suggestions).toMatchObject([{ kind: "redline-remove", words: "Delete red line on B01" }]);
-  await send(deletion);
+  const fallback = { ...deletion, pages: second.pages.map((page: { pageId: string }) =>
+    page.pageId === line.pageId ? { ...page, source: undefined } : page) };
+  expect((await send(fallback, false)).suggestions).toMatchObject([{ kind: "redline-remove", words: "Delete red line on B01" }]);
+  await send(fallback);
   expect((await manifest()).annotations).toEqual([otherLine]);
   expect((await send(deletion, false)).suggestions).toEqual([]);
 
