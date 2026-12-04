@@ -117,7 +117,7 @@ export async function readSnapshot(opts?: MoveStorage): Promise<Snapshot> {
   if (store) {
     for (let i = 0; i < store.length; i += 1) {
       const key = store.key(i);
-      if (!key || !key.startsWith(OWN_PREFIX)) continue;
+      if (!key || !key.startsWith(OWN_PREFIX) || key.startsWith("plot.suite.auth")) continue;
       const value = store.getItem(key);
       if (value !== null) local[key] = value;
     }

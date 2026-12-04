@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, encodeUnderlayBytes, findSheet } from "../src/document/index.ts";
-import { orderByPosition, renumberPlan } from "../src/document/renumber.ts";
+import { orderByPosition, renumberDevicesOn, renumberPlan } from "../src/document/renumber.ts";
 import { makePng } from "./underlay-fixtures.ts";
 
 function cameras(spots: readonly [number, number][]) {
@@ -36,6 +36,18 @@ describe("Renumber (audit 7, Visio's Number Shapes)", () => {
     const flipped = applyAction({ document, action: { type: "renumberDevices", deviceIds: [c3!.id, c2!.id] } });
     expect(flipped.devices.find((device) => device.id === c3!.id)!.name).toBe("C-1-01");
     expect(flipped.devices.find((device) => device.id === c2!.id)!.sequence).toBe(2);
+  });
+
+  it("gives movers fresh across-job numbers after the existing run", () => {
+    let document = cameras([[1, 1], [2, 1], [3, 1]]);
+    const [mover, stay, unpicked] = document.devices;
+    document = applyAction({ document, action: { type: "renumberDevices", across: "job", deviceIds: [mover!.id, stay!.id, unpicked!.id] } });
+    const devices = renumberDevicesOn({
+      stencil: document.stencil, devices: document.devices,
+      deviceIds: [mover!.id, stay!.id], moved: new Set([mover!.id]),
+    });
+    expect(devices.find((one) => one.id === mover!.id)?.sequence).toBe(4);
+    expect(devices.find((one) => one.id === stay!.id)?.sequence).toBe(2);
   });
 
   it("hands a part of a Series back its own numbers, so the rest keep theirs", () => {

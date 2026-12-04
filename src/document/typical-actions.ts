@@ -158,7 +158,7 @@ function patched(typical: Typical, patch: TypicalPatch): Typical {
   const parts = patch.parts?.map((part, index) => {
     const { qty: _qty, ...row } = part;
     // A count of one is no count: the row keeps qty only for 2 or more (Camden gap 4).
-    return { ...row, key: index + 1, description: part.description.trim(), ...(partQty(part) !== 1 ? { qty: partQty(part) } : {}) };
+    return { ...row, key: row.key > 0 ? row.key : index + 1, description: part.description.trim(), ...(partQty(part) !== 1 ? { qty: partQty(part) } : {}) };
   });
   return {
     ...typical,

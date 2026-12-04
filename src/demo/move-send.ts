@@ -12,7 +12,7 @@ import { readSnapshot } from "./move-read.ts";
 import { button, dateStamp, el, messageType, page, say, type MoveMessage } from "./move-ui.ts";
 
 /** Save this browser's jobs as a file. */
-async function downloadJobs(status: HTMLElement): Promise<void> {
+export async function downloadJobs(status: HTMLElement, moving = true): Promise<void> {
   try {
     const snapshot = await readSnapshot();
     const blob = new Blob([JSON.stringify(snapshot)], {
@@ -26,7 +26,7 @@ async function downloadJobs(status: HTMLElement): Promise<void> {
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    say(status, "Saved your jobs as a file. At Plot's new address, choose that file to bring them in.", "good");
+    say(status, moving ? "Saved your jobs as a file. At Plot's new address, choose that file to bring them in." : "Downloaded your jobs as a file.", "good");
   } catch (error) {
     say(status, `Couldn't save the file: ${error instanceof Error ? error.message : String(error)}`, "bad");
   }

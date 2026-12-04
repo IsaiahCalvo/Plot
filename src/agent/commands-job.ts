@@ -222,7 +222,7 @@ export const JOB_COMMANDS: Command[] = [
           n: s.n,
           kind: s.kind,
           words: s.words,
-          ...(s.kind === "ambiguous" ? { suiteId: s.suiteId, candidates: s.candidates } : {}),
+          ...(s.kind === "ambiguous" ? { suiteId: s.suiteId, pickKey: s.pickKey, candidates: s.candidates } : {}),
         }));
       if (accept === undefined) return { from: pkg.sourceApp ?? "unknown", suggestions: view(listed.suggestions), ...(listed.notes.length ? { notes: listed.notes } : {}), next: listed.suggestions.length ? "Accept with --accept all, or name them: --accept 1,3" : fieldSummaryLine(0, listed.notes) };
       const takeAll = accept.trim().toLowerCase() === "all";
@@ -236,6 +236,8 @@ export const JOB_COMMANDS: Command[] = [
       const skipped = takeAll ? picked.filter((s) => s.kind === "new" && s.blockId === null) : [];
       const wanted = takeAll ? picked.filter(canAccept) : picked;
       if (wanted.length === 0) {
+        const ambiguous = picked.filter((s) => s.kind === "ambiguous");
+        if (ambiguous.length) return { changed: false, suggestions: view(ambiguous), ...(skipped.length ? { skipped: view(skipped) } : {}), note: "Use --pick with a pickKey and a Block Tag to resolve these items." };
         if (skipped.length) return { changed: false, skipped: view(skipped), note: fieldSkipNote(skipped, 0) };
         return { changed: false, note: fieldSummaryLine(0, listed.notes) };
       }

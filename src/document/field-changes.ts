@@ -9,7 +9,7 @@ import { defaultHeads, type Shape } from "./shapes.ts";
 import { allSheets, drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { paperToPlan, planToPaper, sheetViewports } from "./viewports.ts";
 import { underlayToViewport, viewportToUnderlay } from "./scale.ts";
-import { shownSpot, walkPageKey } from "./walk-page.ts";
+import { distinctWalkSuiteId, shownSpot, walkPageKey } from "./walk-page.ts";
 
 /**
  * Field changes back from Survey (KAL-619, suite spec: "Plot owns each device's Tag and spot. Field changes come back
@@ -35,7 +35,7 @@ export type KvjobMarkup = {
   readonly createdAt?: string;
 };
 type InPage = { readonly pageId?: string; readonly widthPt?: number; readonly heightPt?: number; readonly source?: { readonly app?: string; readonly nativeId?: string } };
-type InItem = { readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly wing?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string } };
+type InItem = { readonly source?: { readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly wing?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string } };
 export type FieldPackage = { readonly format?: string; readonly sourceApp?: string; readonly pages?: readonly InPage[]; readonly items?: readonly InItem[]; readonly annotations?: readonly unknown[] };
 
 export type FieldCandidate = { readonly deviceId: string; readonly tag: string; readonly sheet: string };
@@ -99,8 +99,8 @@ function suitePageKeys(page: InPage): string[] {
   return keys;
 }
 
-/** A file Walkthru itself wrote (a walk read back): its pages and spots are Walkthru's, as on import. */
-const fromWalkthru = (sourceApp: string | undefined): boolean => sourceApp === "walkthru";
+/** Walkthru pages keep their own spot frame when Survey returns them. */
+const fromWalkthru = (page: InPage | undefined, sourceApp: string | undefined): boolean => (page?.source?.app ?? sourceApp) === "walkthru";
 
 /**
  * The Sheet a page of the file is. In a file Walkthru wrote (GitHub #534), a page is only the Sheet an import made
@@ -108,7 +108,7 @@ const fromWalkthru = (sourceApp: string | undefined): boolean => sourceApp === "
  * else the drawing number (B01), else a Sheet whose `suitePage` names the page (a Survey send-back of a walk, #619).
  */
 function sheetOfPage(sheets: readonly Sheet[], page: InPage, sourceApp: string | undefined): Sheet | undefined {
-  if (fromWalkthru(sourceApp)) {
+  if (fromWalkthru(page, sourceApp)) {
     const key = walkPageKey(page);
     return key ? sheets.find((sheet) => sheet.suitePage === key) : undefined;
   }
@@ -135,12 +135,11 @@ function onSheet(sheets: readonly Sheet[], page: InPage, sourceApp: string | und
   if (!sheet) return undefined;
   const widthPt = Number(page.widthPt) || 0;
   const heightPt = Number(page.heightPt) || 0;
-  if (!fromWalkthru(sourceApp)) {
+  const plan = sheet.viewport.underlay;
+  if (!fromWalkthru(page, sourceApp) || !plan) {
     const vp = sheetViewports(sheet)[0]!;
     return { sheet, widthPt, heightPt, toPlan: (at) => planAt(sheet, page, at), toPage: (at) => pageFraction(planToPaper(vp, at), widthPt, heightPt) };
   }
-  const plan = sheet.viewport.underlay;
-  if (!plan) return undefined;
   const turn = turns.get(clean(page.pageId)) ?? 0;
   return {
     sheet, widthPt, heightPt,
@@ -279,11 +278,14 @@ export function fieldSuggestions(
   const notes: string[] = [];
   const choices: FieldChoice[] = [];
   const push = (s: Unnumbered) => out.push({ ...s, n: out.length + 1 } as FieldSuggestion);
+  const usedWalkIds = new Set<string>();
   for (const item of pkg.items ?? []) {
     const page = pages.get(clean(item.pageId));
     const where = page ? onSheet(sheets, page, pkg.sourceApp, turns) : undefined;
     const sheet = where?.sheet;
-    const suiteId = clean(item.suiteId);
+    const walkthru = fromWalkthru(page, pkg.sourceApp);
+    const rawId = clean(item.suiteId);
+    const suiteId = walkthru ? distinctWalkSuiteId(rawId, item, usedWalkIds) : rawId;
     const matches = suiteId ? (bySuite.get(suiteId) ?? []) : [];
     const newTag = clean(item.tag);
     if (matches.length === 0) {
@@ -356,7 +358,7 @@ export function fieldSuggestions(
       }
     }
     if (!device) continue;
-    moveOf(device, where, item, push, notes, pkg.sourceApp);
+    moveOf(device, where, item, push, notes, walkthru, pkg.sourceApp);
     if (newTag && newTag !== device.name) push({ kind: "tag", deviceId: device.id, newTag, tag: device.name, words: `Retag ${device.name} as ${newTag}` });
     const newLocation = clean(item.location);
     const was = clean(locationOf(device, document as never));
@@ -393,9 +395,9 @@ function moveOf(
   item: InItem,
   push: (s: Unnumbered) => void,
   notes: string[],
+  walkthru: boolean,
   sourceApp: string | undefined,
 ): void {
-  const walkthru = fromWalkthru(sourceApp);
   const at = device.placement;
   if (at.kind !== "placed" || !isFraction(item.position)) return;
   if (!where) {

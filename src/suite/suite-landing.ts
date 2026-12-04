@@ -42,13 +42,13 @@ export function suiteBarHtml(suite: SuiteState): string {
   if (!suite.email) {
     return `<button type="button" class="p-btn is-ghost" data-suite-sign-in>${icon("user", 16)}Sign in</button>`;
   }
-  return `<span class="landing-account" data-tip="Signed in to your Survey account">${icon("user", 16)}<span class="landing-account-email">${esc(suite.email)}</span></span>
+  return `<span class="landing-account" data-tip="Signed in to your Kal Voe account">${icon("user", 16)}<span class="landing-account-email">${esc(suite.email)}</span></span>
               <button type="button" class="p-btn is-ghost" data-suite-sign-out>Sign out</button>`;
 }
 
 /** One line under the title when the shared list could not be read. */
 export function suiteNoteHtml(suite: SuiteState): string {
-  return suite.email && suite.problem ? `<p class="landing-note" data-kind="warn" role="status">${esc(suite.problem)}</p>` : "";
+  return suite.problem ? `<p class="landing-note" data-kind="warn" role="status">${esc(suite.problem)}</p>` : "";
 }
 
 /** The jobs shared with you that live on another computer. */
@@ -113,7 +113,7 @@ function signInHtml(dialog: Extract<SuiteDialog, { kind: "sign-in" }>): string {
     <div class="dialog-backdrop" data-suite-dialog>
       <div class="dialog suite-dialog" role="dialog" aria-modal="true" aria-labelledby="suite-sign-in-title">
         <h2 id="suite-sign-in-title">Sign in</h2>
-        <p class="dialog-sub">Use your Survey account. Signed in, you can share jobs in your Survey Projects. Jobs on this computer open either way.</p>
+        <p class="dialog-sub">Use your Kal Voe account. Signed in, you can share jobs in your Survey Projects. Jobs on this computer open either way.</p>
         <form id="suite-sign-in-form">
           <label>Email
             <input id="suite-email" type="email" data-kind="text" autocomplete="username" value="${esc(dialog.email)}" ${off} />
@@ -127,7 +127,7 @@ function signInHtml(dialog: Extract<SuiteDialog, { kind: "sign-in" }>): string {
               <button type="button" class="p-btn" data-suite-cancel ${off}>Cancel</button>
               <button type="submit" class="p-btn is-primary" ${off}>${dialog.busy ? "Signing in…" : "Sign in"}</button>
             </div>
-            <p class="field-hint"><a href="https://kalvoe.com/privacy" target="_blank" rel="noreferrer">Privacy</a> · <a href="https://kalvoe.com/terms" target="_blank" rel="noreferrer">Terms</a></p>
+            <p class="field-hint"><a href="https://kalvoe.com/privacy" target="_blank" rel="noreferrer">Privacy</a> · <a href="https://kalvoe.com/terms" target="_blank" rel="noreferrer">Terms</a> · <a href="https://kalvoe.com/docs/plot" target="_blank" rel="noreferrer">Docs</a></p>
           </div>
         </form>
       </div>

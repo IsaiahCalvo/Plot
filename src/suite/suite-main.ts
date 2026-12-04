@@ -80,7 +80,7 @@ export function landingAccount(): { barHtml: string; noteHtml: string; afterHtml
   if (!hooks) return { barHtml: "", noteHtml: "", afterHtml: "" };
   const suite = suiteState();
   const local = (hooks?.plots() ?? []) as readonly LocalJob[];
-  if (!suite.email) return { barHtml: suiteBarHtml(suite), noteHtml: "", afterHtml: "" };
+  if (!suite.email) return { barHtml: suiteBarHtml(suite), noteHtml: suiteNoteHtml(suite), afterHtml: "" };
   return {
     barHtml: suiteBarHtml(suite),
     noteHtml: suiteNoteHtml(suite),
@@ -174,6 +174,10 @@ async function uploadFiles(local: readonly LocalJob[]): Promise<void> {
     if (answer.stored) {
       nextUploadAt.set(file.jobId, Date.now() + UPLOAD_EVERY_MS);
       continue;
+    }
+    if (!suiteState().email) {
+      hooks?.status(answer.problem, "error");
+      return;
     }
     if (answer.stop) {
       // "Full" and "not set up" hold for every job; the rest for this one.

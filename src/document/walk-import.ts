@@ -2,7 +2,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
 import { deviceSuiteId } from "./device.ts";
 import { blockForItem, categoryForLibrary } from "./field-changes.ts";
-import { pageTurn, quarterTurn, shownSpot, walkPageKey } from "./walk-page.ts";
+import { distinctWalkSuiteId, pageTurn, quarterTurn, shownSpot, walkPageKey } from "./walk-page.ts";
 import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
 import { applyActionsInOneSync, previewAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { underlayToViewport } from "./scale.ts";
@@ -91,7 +91,7 @@ export function readWalkFile(bytes: Uint8Array): WalkFile {
   return { pkg, files };
 }
 
-export { shownSpot, walkPageKey } from "./walk-page.ts";
+export { distinctWalkSuiteId, shownSpot, walkPageKey } from "./walk-page.ts";
 
 /** The page's PDF as one page of its own, with its size as it shows (after /Rotate, as pdf.js reads it). */
 async function onePagePdf(bytes: Uint8Array, index: number): Promise<{ bytes: Uint8Array; width: number; height: number; turn: number } | string> {
@@ -360,29 +360,6 @@ function choicesFor(document: PlotDocument, item: WalkItem): { blockId: string; 
   const category = categoryForLibrary(document, item.library ?? {});
   const blocks = document.stencil.blocks.filter((block) => (category ? block.categoryId === category.id : !!block.categoryId));
   return blocks.map((block) => ({ blockId: block.id, name: block.name })).sort((a, b) => a.name.localeCompare(b.name));
-}
-
-/**
- * Assign a unique shared id within this walk file. Walkthru's Duplicate page used to copy a Node with the
- * same `suiteId` and a new `nativeId` (#578): checking `alreadyHere` against earlier items in the same file
- * skipped the second item even in an empty job. Keeping the first id and giving a duplicate a deterministic
- * id preserves both items on their pages and still recognizes both as already here on a second import.
- */
-function distinctWalkSuiteId(raw: string, item: WalkItem, used: Set<string>): string {
-  if (!raw) return "";
-  if (!used.has(raw)) {
-    used.add(raw);
-    return raw;
-  }
-  const hint = clean(item.source?.nativeId) || clean(item.pageId);
-  let candidate = hint ? `${raw}:${hint}` : `${raw}:2`;
-  let n = 2;
-  while (used.has(candidate)) {
-    n += 1;
-    candidate = hint ? `${raw}:${hint}:${n}` : `${raw}:${n}`;
-  }
-  used.add(candidate);
-  return candidate;
 }
 
 /** Collect each item as a batched dropDevice entry with its Wing and Location. */
