@@ -105,7 +105,7 @@ function percent(opacity: number): string {
   return `${Math.round(opacity * 100)}%`;
 }
 
-function underlayParts(sheet: Sheet): { everyday: string; file: string } | null {
+function underlayParts(sheet: Sheet): { everyday: string; contrast: string; file: string } | null {
   const underlay = sheet.viewport.underlay;
   if (!underlay) {
     return null;
@@ -135,9 +135,9 @@ function underlayParts(sheet: Sheet): { everyday: string; file: string } | null 
   return {
     everyday: `
     ${ppKit.row("Display", `<div class="seg pp-seg" role="group" aria-label="Underlay display">${tones}</div>`)}
-    ${contrast}
     ${ppKit.row("Opacity", slider)}
     ${planLayersRowHtml(sheet)}`,
+    contrast,
     file,
   };
 }
@@ -149,7 +149,7 @@ function underlayParts(sheet: Sheet): { everyday: string; file: string } | null 
  */
 export function underlaySectionHtml(sheet: Sheet): string {
   const parts = underlayParts(sheet);
-  return parts ? ppKit.section("underlay", "Underlay", parts.everyday) : "";
+  return parts ? ppKit.section("underlay", "Underlay", parts.everyday + parts.contrast) : "";
 }
 
 /** The Underlay's two everyday rows, for the page rail's own section. */
@@ -174,6 +174,7 @@ export function underlayMoreHtml(sheet: Sheet): string {
     ${ppKit.row("Lock", planLockButton(sheet, off))}
     ${ppKit.row("Crop", cropButtons(sheet, off))}
     ${underlayDisplayOf(sheet.viewport.underlay).tone === "faded" ? ppKit.row("Contrast", `<button type="button" class="pp-btn pp-btn-inline" data-underlay-levels-auto title="Measure the plan's own line tone again, over the part that shows, and set Contrast from it" ${off}>Set from plan</button>`) : ""}
+    ${parts.contrast}
     ${weightRow(sheet, off)}
     ${scanRow(sheet, off)}
     ${eraseRows(sheet, off)}

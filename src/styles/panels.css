@@ -36,8 +36,8 @@
 .pp-sect {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-15);
-  padding: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-3);
+  gap: var(--sp-2);
+  padding: var(--sp-3);
   border-bottom: var(--bd-hairline);
 }
 
@@ -89,8 +89,7 @@
 .pp-body {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-15);
-  padding-left: var(--sp-2);
+  gap: var(--sp-2);
 }
 
 .pp-row {
@@ -2017,8 +2016,9 @@ html[data-status-off~="sum"] .sc-stat[data-stat="sum"] {
   min-height: 56px;
   margin: 0;
   padding: var(--sp-25) var(--sp-25) var(--sp-25) var(--sp-3);
-  border: 1px solid var(--fill);
-  border-radius: var(--r-card);
+  border: 1px solid transparent;
+  border-bottom: var(--bd-hairline);
+  border-radius: var(--r-control);
   background: var(--panel);
   color: var(--ink);
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
@@ -2265,9 +2265,9 @@ button.sc-sync:hover > span {
   place-items: center;
   padding: var(--sp-4);
   background: var(--overlay);
-  /* Survey's scrim (DialogCard DIALOG_OVERLAY_STYLE) blurs what is under it. */
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  /* Keep the work behind the dialog legible through the scrim. */
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
   animation: plot-overlay-in var(--motion-dialog) var(--ease-out);
 }
 
@@ -2641,6 +2641,13 @@ button.sc-sync:hover > span {
   display: flex;
   flex-direction: column;
   gap: var(--sp-15);
+}
+
+.print-paper-value {
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The one line under Paper when he picks 11x17 (riser decision 11). */
@@ -3950,9 +3957,7 @@ button.sc-sync:hover > span {
   background: var(--chrome);
 }
 
-/* Whole set greys the From, to row instead of taking it away, as Acrobat's
-   Print dialog keeps its Pages box: the row coming and going moved the whole
-   centered dialog up and down. */
+/* Keep the range row in place as the page choice changes. */
 .print-dialog .print-range .p-input:disabled {
   border-color: transparent;
   color: var(--ink-faint);

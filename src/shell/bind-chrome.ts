@@ -14,7 +14,7 @@ import {
 import { applyZoomChoice, refreshZoomReadout } from "./zoom-control.ts";
 import { refreshStatusStrip } from "./status-strip.ts";
 import { placeFlyouts } from "./flyouts.ts";
-import { openPaneList } from "./left-panel.ts";
+import { openPaneList, phoneLayerPane } from "./left-panel.ts";
 import { focusDeskForKeys } from "./tab-start.ts";
 import { untilHeActs } from "./keep-keys.ts";
 import { LIST_ROWS } from "./own-keys.ts";
@@ -402,7 +402,7 @@ function openPhoneStop(stop: PhoneStop | undefined): void {
     if (picked) {
       setChromeState({ phoneStop: "props" });
     } else {
-      setChromeState({ phoneStop: "layers", leftPanel: pane === "notes" || pane === "schedules" ? pane : "layers" });
+      setChromeState({ phoneStop: "layers", leftPanel: phoneLayerPane(pane) });
     }
   } else {
     setChromeState({ phoneStop: stop });
@@ -807,7 +807,8 @@ function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftSh
   void leftShown;
   const bottom = breakpoint === "phone" ? phoneDrawerHeight(frame) : 84;
   // The strip under the Sheet tabs (Viewport, Title block) ends 26 px lower than Fit sheet's top margin.
-  const down = breakpoint === "phone" ? 0 : 26;
+  const foldedInset = breakpoint === "wide" ? 48 : 88;
+  const down = breakpoint === "phone" ? 0 : idle ? foldedInset : 26;
   const reading = `${left},${right},${bottom},${idle ? 1 : 0},${down}`;
   // Written only on a change: the frame is above every Device, and a custom
   // property written on it restyles all of them (critique 5, finding 3).
@@ -841,7 +842,7 @@ function readPropsFolded(): boolean {
 }
 
 function propsIdle(breakpoint: BreakpointName): boolean {
-  return propsFolded && (breakpoint === "medium" || breakpoint === "narrow");
+  return propsFolded && breakpoint !== "phone";
 }
 
 if (typeof document !== "undefined") {

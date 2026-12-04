@@ -17,11 +17,9 @@
 .clo-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  border: 1px solid var(--hairline-mid);
-  border-radius: 6px;
-  background: var(--panel);
+  gap: var(--sp-2);
+  padding: var(--sp-3) 0;
+  border-bottom: var(--bd-hairline);
 }
 
 .clo-row {

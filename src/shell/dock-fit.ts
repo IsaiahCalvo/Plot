@@ -1,9 +1,6 @@
 /**
- * Rayon's dock is as wide as its groups. When the canvas between the panels is
- * narrower than that (a small window, or a wide left panel such as Libraries),
- * each group folds to its lead face plus caret menu, the same fold `.is-narrow`
- * gives the 768–1023 frame. This measures the real space rather than the window,
- * so the dock never runs past its own edge.
+ * The desktop dock shows one lead tool per group. The caret opens the rest.
+ * Measure the canvas so the groups can wrap if a split pane has too little room.
  *
  * It measures only when the dock or one of its groups changes size, or a paint
  * hands it a new dock. It used to measure after every DOM change anywhere in
@@ -30,7 +27,8 @@ function fitDock(): void {
   // of tools stood on a fifth of the Sheet that was left (second-path walk, 2026-11-10).
   const room = document.querySelector<HTMLElement>(".region-desk");
   const short = room !== null && room.clientHeight > 0 && room.clientHeight < SHORT_DESK_PX;
-  if (short || dock.scrollWidth > dock.clientWidth + 1) {
+  const desktop = dock.closest("[data-app-frame]:not(.is-phone)") !== null;
+  if (desktop || short || dock.scrollWidth > dock.clientWidth + 1) {
     dock.classList.add("is-fold");
     // Narrower still (a split pane): the folded groups go onto a second row, never cut off.
     if (dock.scrollWidth > dock.clientWidth + 1) dock.classList.add("is-wrap");
