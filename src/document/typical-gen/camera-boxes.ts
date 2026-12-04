@@ -56,7 +56,7 @@ export function drawBox(p: PartSpec, kind: BoxKind, b: Box, last = true): { prim
   const port = (label: string | undefined, y: number) => {
     if (!label) return;
     const width = textWidth(label, TEXT.body);
-    const size = TEXT.body * Math.min(1, (b.w - pt(6)) / width);
+    const size = Math.max(4, TEXT.body * Math.min(1, (b.w - pt(6)) / width));
     out.push({ t: "text", x: cx, y, s: label, size, anchor: "middle", tag: "portName" });
   };
   if (kind === "outlet") {

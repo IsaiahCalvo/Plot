@@ -197,11 +197,11 @@ export const IP_CEILING_CALL_V34: TypicalSpec = {
   notes: {
     heading: "Notes:",
     paragraphs: [
-      "1. Set the speaker's zone and its call switch in the Nyquist server. No 70 V line and no tap.",
+      "1. Connect the Ethernet RJ45 jack to an IEEE 802.3af PoE switch or injector. Set the paging zone and call switch in Nyquist.",
       "2. Hang the back can from structure on its own support wires (by others), independent of the ceiling.",
-      "3. Standalone speaker shown. If using the 25 V or 70 V auxiliary output, match all taps to the selected voltage and keep their total at or below 4 W.",
-      "3. Call switch cable U2 from the speaker's CAN block down the wall to the switch: CANH to CH and CANL to CL on one twisted pair; 5V and GND on another. 24 AWG solid copper. Termination switch ON at the last call switch on the bus.",
-      "4. Call switch shall be mounted {CS} AFF to center of device, beside the classroom door, unless otherwise noted.",
+      "3. If using the 25 V or 70 V auxiliary output, match all taps to the selected voltage and keep their total at or below 4 W.",
+      "4. Call switch cable U2 from the speaker's CAN block down the wall to the switch: CANH to CH and CANL to CL on one twisted pair; 5V and GND on another. 24 AWG solid copper. Termination switch ON at the last call switch on the bus.",
+      "5. Call switch shall be mounted {CS} AFF to center of device, beside the classroom door, unless otherwise noted.",
     ],
   },
 };

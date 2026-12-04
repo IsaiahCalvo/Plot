@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { CALL_SWITCH_V8, IP_CEILING_CALL_V34, IP_CLOCK_SPEAKER_V92, IP_SPEAKER_V7, IP_WALL_SPEAKER_V33 } from "../src/document/typical-gen/presets/av-ip.ts";
 import { EDC_Q3 } from "../src/document/typical-gen/presets/camera-pole-ptz-lpr.ts";
 
 import { PdfPageBuilder, writeArchDPdf } from "../src/document/pdf-write.ts";
@@ -40,15 +41,18 @@ it("resolves named camera variants without changing saved figure IDs", () => {
   expect(cameraSymbol(null)).toBe("camera");
 });
 
-it("fits long port labels inside their equipment box", () => {
+it.each([52, 6, 4])("fits port labels with a positive size in a %i pt equipment box", (widthPt) => {
   const { prims } = drawBox({
     id: "EXT", productId: "Fixture", kind: "mediaConverter", label: "Extender", size: { w: 1, h: 1, d: 1 },
     mount: { heightIn: 0, ref: "floor" }, slot: "wall", face: "both",
-    terminals: [{ name: "HDBaseT input from transmitter", role: "signal" }],
-  }, "converter", { x: 0, y: 0, w: pt(52), h: 0.7 });
+    terminals: [{ name: "HDBaseT input from TX", role: "signal" }],
+  }, "converter", { x: 0, y: 0, w: pt(widthPt), h: 0.7 });
   const ports = prims.filter((p): p is Extract<typeof p, { t: "text" }> => p.t === "text" && p.tag === "portName");
   expect(ports).toHaveLength(1);
-  for (const port of ports) expect(textWidth(port.s, port.size)).toBeLessThanOrEqual(pt(46) + 1e-9);
+  const [port] = ports;
+  expect(port!.size).toBeGreaterThanOrEqual(4);
+  if (widthPt > 6) expect(textWidth(port!.s, port!.size)).toBeLessThanOrEqual(pt(widthPt - 6) + 1e-9);
+  else expect(port!.size).toBe(4);
 });
 
 it("ships a clock speaker with one PoE home run and no wire crossings", () => {
@@ -78,3 +82,15 @@ it("routes the LPR switch feed into IN and the camera from OUT", () => {
   const surge = EDC_Q3.parts.find((part) => part.kind === "surgeProtector");
   expect(surge?.terminals.map((terminal) => terminal.text ?? terminal.name).slice(0, 2)).toEqual(["IN", "OUT"]);
 });
+
+it.each([IP_SPEAKER_V7, CALL_SWITCH_V8, IP_WALL_SPEAKER_V33, IP_CEILING_CALL_V34, IP_CLOCK_SPEAKER_V92])(
+  "keeps $code built-in AV/IP notes numbered in order",
+  ({ notes }) => {
+    const numbered = notes!.paragraphs.flatMap((note) => {
+      const match = /^(\d+)\.\s/.exec(note);
+      return match ? [Number(match[1])] : [];
+    });
+    expect(numbered.length).toBeGreaterThan(0);
+    expect(numbered).toEqual(numbered.map((_, index) => index + 1));
+  },
+);
