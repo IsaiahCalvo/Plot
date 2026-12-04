@@ -177,7 +177,7 @@ export type RiserModel = {
   readonly closets: readonly RiserClosetInfo[];
   readonly groups: readonly RiserGroup[];
   readonly backbones: readonly Backbone[];
-  readonly mediaChains?: readonly { readonly deviceId: string; readonly legs: readonly MediaChainLeg[] }[];
+  readonly mediaChains?: readonly { readonly deviceId: string; readonly tag: string; readonly legs: readonly MediaChainLeg[] }[];
   /** Devices that reach the cloud by cell and land in no closet (West Milford park's pole cameras on GC31-E gateways). */
   readonly cellular?: readonly RiserCellular[];
   readonly hidden: readonly RiserSystem[];
@@ -758,9 +758,10 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   const sound = working.some((device) => MIC_INPUT.test(`${device.name} ${device.description ?? ""} ${deviceField(device, "model")}`)) && !working.some((device) => isStationSpeaker(host, device));
   const cellular = cellularGroups(host, plan, hidden, buildings);
   const mediaChains = (host.devices as readonly Device[]).flatMap((device) => {
-    if (!shownStatus.has(statusOf(device))) return [];
+    const system = deviceSystem(host, device);
+    if (!shownStatus.has(statusOf(device)) || (system && hidden.has(system))) return [];
     const legs = mediaChainLegs(deviceTypical(host, device)?.wiring);
-    return legs.length ? [{ deviceId: device.id, legs }] : [];
+    return legs.length ? [{ deviceId: device.id, tag: device.name, legs }] : [];
   });
   return { buildings, closets, groups, ...(mediaChains.length ? { mediaChains } : {}), backbones: [...plan.backbones, ...wirelessLinks(host, plan), ...(hidden.has("access") ? [] : rs485Links(host, plan))], ...(cellular.length ? { cellular } : {}), hidden: [...hidden], ...(Object.keys(named).length ? { floorNames: named } : {}), ...(sound ? { sound: true } : {}) };
 }

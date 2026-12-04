@@ -12,6 +12,7 @@ import type { RiserModel } from "./riser-model.ts";
  */
 
 export type RiserPage =
+  | { readonly kind: "media"; readonly title: string; readonly lines: readonly string[]; readonly zoom?: undefined }
   | { readonly kind: "campus"; readonly title: string; /** Drawn this much bigger than Schneider's sizes, so a few buildings fill the Sheet. */ readonly zoom?: number }
   | {
       readonly kind: "building";

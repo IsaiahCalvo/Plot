@@ -1001,6 +1001,8 @@ function insideCoaxRuns(host: SetScheduleHost, device: Device, runs: CableRun[])
 }
 
 /** Explicit converter legs belong to the Typical, even when there is no separate plan cable for them. */
+export const MEDIA_CHAIN_PATHWAY = "Media converter chain";
+
 function converterRuns(host: SetScheduleHost, device: Device, runs: CableRun[]): CableRun[] {
   const endpoint = (label: string, connector?: string) => connector && connector !== "none" ? `${label} (${connector.toUpperCase()})` : label;
   const lines = mediaChainLegs(typicalOf(host, device)?.wiring).map((leg): CableRun => {
@@ -1010,7 +1012,7 @@ function converterRuns(host: SetScheduleHost, device: Device, runs: CableRun[]):
       deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: typicalText(host, device),
       code: leg.code, composite: "", tag: `${device.name}-${leg.id}`, to,
       terminations: `${from} to ${to}`, fromWiring: true, closet: "", length: "", feet: null,
-      pathway: "Media converter chain", ...(leg.byOthers ? { byOthers: true } : {}),
+      pathway: MEDIA_CHAIN_PATHWAY, ...(leg.byOthers ? { byOthers: true } : {}),
     };
   });
   return [...runs, ...lines];

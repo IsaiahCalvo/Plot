@@ -416,7 +416,15 @@ export function ampZoneVolts(device: Device): Map<string, 70 | 25> {
 
 export function zoneOutputVoltage(zone: Zone): 25 | 70 | null {
   const name = [zone.number, zone.name].filter(Boolean).join(" ");
-  return zone.amp ? ampZoneVolts(zone.amp.device).get(zoneKey(name)) ?? null : null;
+  const amp = zone.amp;
+  if (!amp) return null;
+  const typed = ampZoneVolts(amp.device).get(zoneKey(name));
+  if (typed) return typed;
+  const reference = new Set(zone.speakers.flatMap(({ device, ip, station, lineV }) =>
+    !ip && !station && lineV !== null && tapLineV(device) === null ? [lineV] : []));
+  if (reference.size === 1) return [...reference][0]!;
+  if (amp.product?.unbridged && amp.bridged !== undefined) return amp.bridged ? 70 : 25;
+  return null;
 }
 
 export function zoneTapVoltageWarnings(zone: Zone): string[] {

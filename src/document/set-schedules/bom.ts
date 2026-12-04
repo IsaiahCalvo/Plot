@@ -27,7 +27,7 @@ import { needsPoePlusPlus, poePlusIproCameras } from "../wall-fields/poe-injecto
 import { AMP_CLOSET_UPS, POE_PLUS_PLUS_SWITCH, ROUTER_BOX, type GearItem } from "../wall-fields/gear.ts";
 import { compareTypicals, partQty, typicalCode, type Typical, type TypicalPart } from "../typicals.ts";
 import { libraryCodeOf } from "../typical-numbers.ts";
-import { cableRunsOf, compositeParts, ownZoneLine, preampCableRuns, type CableRun } from "./cable.ts";
+import { cableRunsOf, compositeParts, MEDIA_CHAIN_PATHWAY, ownZoneLine, preampCableRuns, type CableRun } from "./cable.ts";
 import { edcSoldAs, productNamedIn, systemProduct, type SystemProduct } from "../systems/products.ts";
 import { allIpPaging, headEndAmpUnused, isAmpProduct, jobZoneCount, pagingZones } from "../systems/paging-zones.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
@@ -1564,7 +1564,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[], alternate
     codes.set(pull.code, entry);
   }
   for (const run of cableRunsOf(host)) {
-    if (!ids.has(run.deviceId) || !run.code || (run.composite && !asParts(run.composite)) || run.byOthers || ownZoneLine(host, run)) continue;
+    if (run.pathway === MEDIA_CHAIN_PATHWAY || !ids.has(run.deviceId) || !run.code || (run.composite && !asParts(run.composite)) || run.byOthers || ownZoneLine(host, run)) continue;
     // Existing cable the job reuses, or cable another trade furnishes, is not bought (Englewood gap 3, Hillsdale gap 12).
     if (isUnboughtCable(cableTypeOf(host, run.code)) || (run.composite && isUnboughtCable(cableTypeOf(host, run.composite)))) continue;
     // A takeover door reuses its wiring to the old panel's closet (Pinelands, hub job 161 gap 1).
@@ -1830,7 +1830,7 @@ const WALL_BOUGHT = new Set<string>(["rack", "patchPanel", "networkSwitch", "cab
 /** An alarm enclosure or cabinet by its words or part (Bosch B8103, D8103, D8108A, D8109; DSC PC5003C). */
 const ALARM_ENCLOSURE = /\benclosure\b|\bcabinet\b|\b(B8103|D8103|D8108A?|D8109|PC5003C?)\b/i;
 const WALL_WORDS: Readonly<Record<string, string>> = { avRackGear: "AV Rack Gear", bdaRackGear: "RF Rack Gear", rack: "Rack", patchPanel: "Patch Panel", networkSwitch: "Network Switch", cableManager: "Cable Manager", fiberEnclosure: "Fiber Enclosure", pdu: "PDU", ups: "UPS", gateway: "Gateway", lockPower: "Power Supply", nvr: "NVR", kvm: "KVM Switch", console: "LCD Console", workstation: "Workstation" };
-const WALL_SYSTEM: Readonly<Record<string, BomSystem>> = { alarmPanel: "Intrusion", rack: "Network", patchPanel: "Network", networkSwitch: "Network", cableManager: "Network", fiberEnclosure: "Network", pdu: "Network", ups: "Network", gateway: "Network", lockPower: "Access Control", nvr: "Video", kvm: "Video", console: "Video", workstation: "Video" };
+const WALL_SYSTEM: Readonly<Record<string, BomSystem>> = { avRackGear: "AV", bdaRackGear: "Cellular", alarmPanel: "Intrusion", rack: "Network", patchPanel: "Network", networkSwitch: "Network", cableManager: "Network", fiberEnclosure: "Network", pdu: "Network", ups: "Network", gateway: "Network", lockPower: "Access Control", nvr: "Video", kvm: "Video", console: "Video", workstation: "Video" };
 
 /** Closet boxes an intercom line takes (catalog.ts). */
 const INTERCOM_BOX_IDS: ReadonlySet<string> = new Set(["IXWMA"]);

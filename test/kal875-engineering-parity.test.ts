@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { inspectIssuePdf } from "../src/document/pdf-write.ts";
 import { readPlot } from "../src/document/plot-store.ts";
 import { setScheduleOf } from "../src/document/set-schedules/index.ts";
-import { renderIssuePdf } from "../src/document/index.ts";
+import { applyAction, renderIssuePdf } from "../src/document/index.ts";
 import { describe, expect, it } from "vitest";
 import { parseCableRun } from "../src/document/links/parse.ts";
 import { rfBranches } from "../src/document/links/rf.ts";
@@ -63,12 +63,16 @@ describe("issued schedules and rack gear", () => {
   it("adds a DSP and AV control processor in a closet without telecom drops", async () => {
     await cli.ok("gear", "add", JOB, "MDF", "DSP", "--model", "DSP-X", "--units", "2", "--amps", "1");
     await cli.ok("gear", "add", JOB, "MDF", "AVCTRL", "--model", "CTRL-X", "--units", "1");
+    await cli.ok("gear", "add", JOB, "MDF", "BDA", "--model", "BDA-X", "--units", "1");
     const gear = JSON.stringify(await cli.ok("gear", "list", JOB));
     expect(gear).toContain("DSP-X");
     expect(gear).toContain("CTRL-X");
     const bom = JSON.stringify(await cli.ok("schedule", "show", JOB, "bom"));
     expect(bom).toContain("DSP-X");
     expect(bom).toContain("CTRL-X");
+    const rows = setScheduleOf(readPlot(path.join(cli.root(), FILE)).document, "bom").groups.flatMap(({ rows }) => rows);
+    expect(rows.find(({ cells }) => cells.includes("DSP-X"))?.cells).toContain("AV");
+    expect(rows.find(({ cells }) => cells.includes("BDA-X"))?.cells).toContain("Cellular");
   });
 });
 
@@ -136,4 +140,38 @@ it("draws mixed connector legs and falls back to the saved single connector", as
   expect(mediaChainLegs(mixed).find(({ id }) => id === local.id)).toMatchObject({ startConnector: "lc", endConnector: "bnc" });
   expect(chainWiring(mixed).prims.some((prim) => prim.tag === "lc")).toBe(true);
   expect(chainWiring(mixed).prims.some((prim) => prim.tag === "bnc")).toBe(true);
+});
+
+it.each([["A1", /box/i], ["N3", /cut length/i]])("keeps measured %s purchasing intact and issues converter legs", async (code, orderText) => {
+  await cli.ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "6,4", "--cable", code, "--cableLength", "450");
+  const saved = readPlot(path.join(cli.root(), FILE)).document;
+  const { ROCK_CENTER_CAMERAS } = await import("../src/document/typical-gen/index.ts");
+  const legacy = ROCK_CENTER_CAMERAS.find((item) => item.code === "O1")!;
+  const local = legacy.cables.find(({ from, plugTo }) => from && plugTo)!;
+  const wiring = { ...legacy, cables: legacy.cables.map((cable) => cable === local ? { ...cable, code } : cable.home && !cable.from && cable.plugTo ? { ...cable, code } : cable) };
+  const apply = (document: typeof saved, spec: typeof wiring) => applyAction({
+    document, action: { type: "setTypicalWiring", typicalId: document.typicals.find((typical) => typical.kind === "camera")!.id, wiring: spec },
+  });
+  const baseline = apply(saved, wiring);
+  const job = apply(baseline, { ...wiring, cables: wiring.cables.map((cable) => cable.id === local.id
+    ? { ...cable, startConnector: "lc", endConnector: "rj45" } : cable) });
+  const row = (doc: typeof job) => setScheduleOf(doc, "bom").groups.find(({ heading }) => heading === "Cables")?.rows.find(({ cells }) => cells[0] === code)?.cells;
+  expect(row(baseline)?.[5]).toBe("1");
+  expect(row(baseline)?.[6]).toMatch(orderText);
+  expect(row(job)).toEqual(row(baseline));
+  expect(JSON.stringify(setScheduleOf(job, "cable"))).toContain("Media converter chain");
+  const pages = inspectIssuePdf(await renderIssuePdf(job)).text;
+  const riser = pages.find((page) => page.includes("Media Converter Chain Riser"));
+  expect(riser).toContain("Ethernet-over-Coax Extender / LC");
+  expect(riser).toContain("Main unit / RJ45");
+  expect(riser).toContain(code);
+});
+
+it("reports 25 V tap on an inferred bridged 70 V channel", async () => {
+  await cli.ok("device", "add", JOB, "--block", "AMP", "--sheet", "B01", "--at", "8,4", "--zone", "1 Hall");
+  await cli.ok("device", "add", JOB, "--block", "SPK", "--sheet", "B01", "--at", "10,4", "--zone", "1 Hall", "--tap", "1 W @ 25 V");
+  const warning = "25 V tap conflicts with 70 V amplifier output";
+  for (const schedule of ["amps", "zones"]) {
+    expect(JSON.stringify(await cli.ok("schedule", "show", JOB, schedule))).toContain(warning);
+  }
 });

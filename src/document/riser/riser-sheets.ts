@@ -1,3 +1,4 @@
+import { mediaChainPages, drawMediaChainPage } from "./riser-draw-media.ts";
 import { drawSource } from "../recipes/page-state.ts";
 import type { CableType } from "../cable-types.ts";
 import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "../sheet.ts";
@@ -58,7 +59,8 @@ function layRiserOut(host: RiserHost): { model: RiserModel; pages: RiserPage[] }
   // Closets he dragged to another place on their floor (Visio: drag a list member to reorder it).
   const orders = riserClosetOrders(host);
   const model = Object.keys(orders).length === 0 ? worded : { ...worded, closets: worded.closets.map((info) => (info.closet.id in orders ? { ...info, order: orders[info.closet.id] } : info)) };
-  return { model, pages: wantsRiser(host) ? riserPages(model, unitsFor(VIEW.w, VIEW.h), { publicSafety: publicSafetyJob(host) }) : [] };
+  const pages = wantsRiser(host) ? riserPages(model, unitsFor(VIEW.w, VIEW.h), { publicSafety: publicSafetyJob(host) }) : [];
+  return { model, pages: [...pages, ...mediaChainPages(model, host.cableTypes, VIEW)] };
 }
 
 /** The riser's pages by what they show: "riser:1" is its first page. */
@@ -206,9 +208,9 @@ export function riserItemsForSheet(host: RiserHost & { readonly cableTypes: read
   const box = viewportBoxInches(sheet);
   const page = pages[pageIndex];
   const input = { model, pages, pageIndex, numbers, cableTypes: host.cableTypes, u: unitsFor(box.w, box.h, page?.zoom ?? 1), offsets: riserLabelOffsets(host), closetOffsets: riserClosetPlaces(host) };
-  const items = !page ? [] : page.kind === "campus" ? drawCampusPage(input) : drawBuildingPage(input);
+  const items = !page ? [] : page.kind === "media" ? drawMediaChainPage(page) : page.kind === "campus" ? drawCampusPage(input) : drawBuildingPage(input);
   const fire = pagingPlanOf(host).fireAlarmInterface;
-  if (page && pageIndex === 0 && fire && !model.hidden.includes("paging")) {
+  if (page && page.kind !== "media" && pageIndex === 0 && fire && !model.hidden.includes("paging")) {
     const size = 8;
     const lines = fireAlarmInterfaceNote(fire).split(/\s+/).reduce<string[]>((rows, word) => {
       const last = rows.at(-1) ?? "";
