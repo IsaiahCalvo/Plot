@@ -1,3 +1,5 @@
+import { artFromShapes } from "../document/custom-symbol.ts";
+import { customBlock } from "../shell/custom-block-import.ts";
 import { NO_HOME_CLOSET } from "../document/device.ts";
 import { closetLabel, closetLabelIn, closetPlanOf } from "../document/closets.ts";
 import type { PickItem, PlotAction } from "../document/model.ts";
@@ -81,6 +83,7 @@ function factsOf(want: Want): SelectionBarFacts {
     hasClosets: closetPlanOf(d.document).closets.length > 0,
     readOnly: saveState.get() === "readonly" || panelAction.peek() === null,
     onPlan: want.mode === "plan",
+    canSaveBlock: want.mode === "plan" && !opening && pick.every((item) => item.kind === "shape"),
     ...(elsewhere ? { elsewhere } : {}),
     ...(opening ? { opening: true as const } : {}),
   };
@@ -400,6 +403,17 @@ function act(id: SelectionBarAction, button: HTMLElement): void {
     const door = focusedOpening();
     if (door && pick.length === 1 && pick[0]!.id === door.wallId) deleteOpening(door);
     else document.querySelector<HTMLElement>("[data-delete-selected]")?.click();
+  }
+  else if (id === "save-block") {
+    const ids = new Set(pick.filter((item) => item.kind === "shape").map((item) => item.id));
+    const shapes = d.sheet.shapes.filter((shape) => ids.has(shape.id));
+    const name = window.prompt("Custom block name")?.trim();
+    if (!name) return;
+    try {
+      run(customBlock(name, artFromShapes(shapes)), `Saved ${name} as a custom block`);
+    } catch (error) {
+      say(error instanceof Error ? error.message : "Could not save the selection.", "error");
+    }
   }
   else if (id === "move-sheet") menu(moveToSheetRows(pick, want.fromSheetId));
   else if (id === "closet") menu(closetRows(d, deviceIdsOf(pick)));

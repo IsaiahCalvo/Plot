@@ -11,39 +11,7 @@ import { readVisio, readVisioXml } from "../src/document/visio-read.ts";
 import { visioPagePdf } from "../src/document/visio-page-import.ts";
 import { readVisioStencil } from "../src/document/visio-stencil-import.ts";
 
-const visio = "http://schemas.microsoft.com/office/visio/2012/main";
-const rels = "http://schemas.openxmlformats.org/package/2006/relationships";
-const office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-const type = "http://schemas.microsoft.com/visio/2010/relationships";
-const link = (id: string, kind: string, target: string) => `<Relationship Id="${id}" Type="${type}/${kind}" Target="${target}"/>`;
-const relationships = (body: string) => `<Relationships xmlns="${rels}">${body}</Relationships>`;
-const element = (name: string, body: string) => `<${name} xmlns="${visio}" xmlns:r="${office}">${body}</${name}>`;
-const cell = (name: string, value: number) => `<Cell N="${name}" V="${value}"/>`;
-const row = (kind: string, x: number, y: number) => `<Row T="${kind}">${cell("X", x)}${cell("Y", y)}</Row>`;
-const artwork = `<Shapes><Shape ID="1">${cell("Width", 3)}${cell("Height", 2)}
-<Section N="Geometry">${cell("NoFill", 1)}${row("MoveTo", 0, 0)}${row("LineTo", 3, 0)}${row("LineTo", 3, 2)}</Section>
-<Section N="Connection">${row("Connection", 3, 1)}</Section>
-<Text>Room <cp IX="0"/>101</Text></Shape></Shapes>`;
-
-function fixture(kind: "masters" | "pages") {
-  const master = kind === "masters";
-  const item = master ? "Master" : "Page";
-  const contents = master ? "MasterContents" : "PageContents";
-  const stem = item.toLowerCase();
-  const entries = [1, 2];
-  const settings = master ? "" : `<PageSheet>${cell("PageWidth", 12)}${cell("PageHeight", 8)}</PageSheet>`;
-  const contentTypes = '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/></Types>';
-  const parts: Record<string, string> = {
-    "[Content_Types].xml": contentTypes,
-    "_rels/.rels": relationships(link("rId1", "document", "visio/document.xml")),
-    "visio/document.xml": element("VisioDocument", ""),
-    "visio/_rels/document.xml.rels": relationships(link("rId1", kind, `${kind}/${kind}.xml`)),
-    [`visio/${kind}/${kind}.xml`]: element(item + "s", entries.map((n) => `<${item} ID="${n}" Name="${item} ${n}">${settings}<Rel r:id="rId${n}"/></${item}>`).join("")),
-    [`visio/${kind}/_rels/${kind}.xml.rels`]: relationships(entries.map((n) => link(`rId${n}`, stem, `./${stem}${n}.xml`)).join("")),
-  };
-  for (const n of entries) parts[`visio/${kind}/${stem}${n}.xml`] = element(contents, artwork);
-  return zipSync(Object.fromEntries(Object.entries(parts).map(([name, xml]) => [name, strToU8(xml)])));
-}
+import { cell, element, fixture, row } from "./fixtures/visio.ts";
 
 it("extracts distinct OpenXML stencil masters with normalized paths, labels and ports", () => {
   const masters = readVisioStencil(fixture("masters"), "symbols.vssx");
@@ -127,8 +95,10 @@ function inlinePage(shapes: string, image?: Uint8Array) {
 
 async function pageOperators(bytes: Uint8Array) {
   const pdf = await PDFDocument.load(bytes);
-  const contents = pdf.getPage(0).node.lookup(PDFName.of("Contents"), PDFArray);
-  return new TextDecoder().decode(decodePDFRawStream(contents.lookup(0) as PDFRawStream).decode());
+  const contents = pdf.getPage(0).node.Contents();
+  const streams = contents instanceof PDFArray ? contents.asArray().map((ref) => pdf.context.lookup(ref)) : [contents];
+  return streams.filter((stream): stream is PDFRawStream => stream instanceof PDFRawStream)
+    .map((stream) => new TextDecoder().decode(decodePDFRawStream(stream).decode())).join("\n");
 }
 
 it("drops out-of-range PolylineTo points while keeping valid points and the end", async () => {
@@ -159,3 +129,41 @@ it("uses the mirrored shape transform for a bitmap and caps JPEG pixels", async 
   const jpeg = Uint8Array.of(0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0x13, 0x88, 0x13, 0x88, 3);
   await expect(visioPagePdf(inlinePage(shape(1, 0), jpeg))).rejects.toThrow(/16 million pixels/);
 });
+
+it("imports a stencil block through the CLI and keeps its art in the issue and job package", async () => {
+  const root = mkdtempSync(join(tmpdir(), "plot-stencil-test-"));
+  const run = async (...args: string[]) => {
+    const reply = await runCommand(root, args);
+    if (!reply.ok) throw new Error(`${args.join(" ")}: ${reply.error} ${reply.detail ?? ""}`);
+    return reply;
+  };
+  try {
+    const bytes = fixture("masters");
+    writeFileSync(join(root, "symbols.vssx"), bytes);
+    const { fileRoute } = await import("../src/shell/file-import.ts");
+    expect(await fileRoute(new File([new Uint8Array(bytes)], "symbols.vssx"))).toBe("visio-stencil");
+    expect(await fileRoute(new File([new Uint8Array(fixture("pages"))], "plans.vsdx"))).toBe("visio-plan");
+    await run("job", "new", "Import", "--name", "Visio Test");
+    await run("visio", "import-stencil", "Import", "symbols.vssx", "--master", "Master 1", "--category", "Sensors");
+    await run("device", "add", "Import", "--block", "Master 1", "--sheet", "B01", "--at", "5,5");
+    const { readPlot } = await import("../src/document/plot-store.ts");
+    const document = readPlot(join(root, "Import/Visio Test.plt")).document;
+    const art = document.stencil.blocks.find((block) => block.name === "Master 1")?.customArt;
+    expect(art).toMatchObject({ kind: "vector", ports: [{ id: "P1", x: 23, y: 12 }] });
+    expect(document.stencil.blocks.some((block) => block.name === "Master 2")).toBe(false);
+    await run("job", "issue", "Import", "--out", join(root, "issue.pdf"));
+    const { readFileSync } = await import("node:fs");
+    expect((await PDFDocument.load(readFileSync(join(root, "issue.pdf")))).getPageCount()).toBeGreaterThan(1);
+    for (const sheet of ["B01", "A02"]) {
+      const pdf = join(root, `${sheet}.pdf`);
+      await run("page", "render", "Import", sheet, "--pdf", pdf);
+      expect(await pageOperators(readFileSync(pdf))).toMatch(/Room 101|526F6F6D20313031/);
+    }
+    const pack = await run("job", "export-kvjob", "Import");
+    await run("job", "new", "Other", "--name", "Other");
+    await run("block", "import-kvjob", "Other", join(root, (pack as { result: { kvjob: string } }).result.kvjob));
+    expect(readPlot(join(root, "Other/Other.plt")).document.stencil.blocks.find((block) => block.name === "Master 1")?.customArt).toEqual(art);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 60_000);

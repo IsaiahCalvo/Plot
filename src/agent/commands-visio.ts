@@ -5,8 +5,8 @@ import { allSheets } from "../document/sheet.ts";
 import { encodeUnderlayBytes } from "../document/underlay.ts";
 import { visioPagePdf, visioPageSize } from "../document/visio-page-import.ts";
 import { readVisio } from "../document/visio-read.ts";
-import { visioStencilArt } from "../document/visio-stencil-import.ts";
-import { arg, ArgsError, words } from "./args.ts";
+import { visioStencilArt, visioStencilBlocks } from "../document/visio-stencil-import.ts";
+import { arg, ArgsError, flags, words } from "./args.ts";
 import { write, type Command } from "./command-types.ts";
 import { findSheetRef } from "./refs.ts";
 
@@ -25,6 +25,16 @@ export const VISIO_COMMANDS: readonly Command[] = [
         }),
         pages: pages.map((page, index) => ({ page: index + 1, name: page.name, ...visioPageSize(page) })),
       };
+    },
+  },
+  {
+    name: "visio import-stencil",
+    usage: "plot visio import-stencil <job> <file.vssx|file.vsx> [--master <name>...] [--category <cat>]",
+    summary: "Copy Visio stencil masters and their ports into reusable job blocks.",
+    run: (ctx, args) => {
+      const file = resolve(ctx.root, arg(args, 1, "the Visio stencil"));
+      return write(ctx, args, visioStencilBlocks(readFileSync(file), file, flags(args, "master"),
+        words(args, "category", "a stencil category")), "Import Visio stencil");
     },
   },
   {

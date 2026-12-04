@@ -1,3 +1,8 @@
+import { artFromShapes, createVectorArt } from "../document/custom-symbol.ts";
+import { applyTabularSteps, importDestination, inspectTabular, planTabularImport, readTabularRows } from "../document/csv-import.ts";
+import { encodeUnderlayBytes } from "../document/underlay.ts";
+import { readVisio } from "../document/visio-read.ts";
+import { customBlock, imageBlock, importBlockFile } from "../shell/custom-block-import.ts";
 import { onDemandMissing, withCablesNamed } from "../document/cable-types.ts";
 import { parseCableText } from "../document/device-links.ts";
 import { acceptActions, fieldSuggestions, readFieldPackage } from "../document/field-changes.ts";
@@ -62,6 +67,14 @@ function typicalMetadata(doc: PlotDocument, args: Record<string, unknown>): { pa
   return { patch, cables: onDemandMissing(doc.cableTypes, cable ?? "").map((cableType) => ({ type: "addCableType", cableType })) };
 }
 
+function importFile(args: Record<string, unknown>, maxBytes = 64 * 1024 * 1024): File {
+  if (typeof args.fileName !== "string" || typeof args.fileBase64 !== "string") throw new Error("Give fileName and fileBase64.");
+  if (args.fileBase64.length > 4 * Math.ceil(maxBytes / 3)) throw new Error("The source file is too large.");
+  const bytes = Uint8Array.from(atob(args.fileBase64), (character) => character.charCodeAt(0));
+  if (!bytes.length || bytes.length > maxBytes) throw new Error("The source file is empty or too large.");
+  return new File([bytes], args.fileName);
+}
+
 export function browserToolExecutor(host: BrowserHost) {
   return async (name: string, args: Record<string, unknown>): Promise<unknown> => {
     const command = typeof args.command === "string" ? args.command : "";
@@ -91,7 +104,55 @@ export function browserToolExecutor(host: BrowserHost) {
     };
     const mutate = (actions: readonly PlotAction[], label: string) => finish(applyActionsInOneSync(doc, actions), label);
 
+    const category = typeof args.category === "string" ? args.category : undefined;
+    const blockName = typeof args.name === "string" ? args.name.trim() : "";
+    const names = (value: unknown) => Array.isArray(value) ? value.map(String) : [];
     switch (name) {
+      case "plot_import_visio_stencil":
+      case "plot_import_cad_blocks": {
+        const file = importFile(args);
+        const stencil = /\.(vssx|vsx)$/i.test(file.name);
+        if (stencil !== (name === "plot_import_visio_stencil")) throw new Error("The file extension does not match this import tool.");
+        const actions = await importBlockFile(file, names(stencil ? args.masters : args.blocks), category);
+        return { ...await mutate(actions, "Import custom blocks"), imported: actions.length };
+      }
+      case "plot_import_visio_plan": {
+        const sheet = findSheetRef(doc, String(args.sheet ?? ""));
+        if (sheet.kind !== "plan") throw new Error("Choose a floor plan sheet.");
+        const file = importFile(args);
+        if (!/\.vsdx$/i.test(file.name)) throw new Error("Choose a .vsdx drawing.");
+        const { pages, masters } = readVisio(new Uint8Array(await file.arrayBuffer()), file.name);
+        const page = pages[Number(args.page ?? 1) - 1];
+        if (!page) throw new Error(`Choose a page from 1 to ${pages.length}.`);
+        const { visioPagePdf } = await import("../document/visio-page-import.ts");
+        const converted = await visioPagePdf(page, masters);
+        return mutate([{
+          type: "placeUnderlay", sheetId: sheet.id, fileName: `${file.name} - ${page.name}.pdf`,
+          mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(converted.bytes),
+          sourceWidth: converted.width, sourceHeight: converted.height, page: 1, pageCount: 1,
+        }], "Import Visio plan");
+      }
+      case "plot_create_shape_block":
+        return mutate([customBlock(blockName, createVectorArt(args.primitives, args.ports), category)], "Create shape block");
+      case "plot_block_from_shapes": {
+        const sheet = findSheetRef(doc, String(args.sheet ?? ""));
+        const ids = new Set(names(args.shapeIds));
+        const shapes = sheet.shapes.filter((shape) => ids.has(shape.id));
+        if (!shapes.length || shapes.length !== ids.size) throw new Error("Choose shape IDs from that sheet.");
+        return mutate([customBlock(blockName, artFromShapes(shapes), category)], "Create block from shapes");
+      }
+      case "plot_block_from_image":
+        return mutate([await imageBlock(importFile(args, 40 * 1024 * 1024), blockName, category)], "Create image block");
+      case "plot_import_tabular": {
+        const file = importFile(args, 20 * 1024 * 1024);
+        const data = inspectTabular(await readTabularRows(file.name, new Uint8Array(await file.arrayBuffer())));
+        const title = String(args.title ?? file.name.replace(/\.[^.]+$/, ""));
+        const { actions, ...preview } = planTabularImport({
+          document: doc, data, mapping: data.mapping, title, section: String(args.section ?? "G").toUpperCase(),
+          destination: importDestination(String(args.destination)),
+        });
+        return { ...await finish(applyTabularSteps(doc, actions), `Import ${title}`), ...preview, mapping: data.mapping };
+      }
       case "plot_get_project": return jobSummary(doc);
       case "plot_list_sheets": return sheetList(doc);
       case "plot_list_symbols": return blockList(doc);

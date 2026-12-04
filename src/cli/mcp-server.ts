@@ -22,6 +22,13 @@ type Response = { jsonrpc: "2.0"; id: Id } & (
 );
 
 const toolCommands = {
+  plot_import_visio_stencil: "visio import-stencil",
+  plot_import_visio_plan: "visio import-plan",
+  plot_import_cad_blocks: "block import-cad",
+  plot_create_shape_block: "block create-shape",
+  plot_block_from_shapes: "block from-shapes",
+  plot_block_from_image: "block from-image",
+  plot_import_tabular: "schedule import-data",
   plot_list_typicals: "typical list",
   plot_get_typical: "typical show",
   plot_create_typical: "typical new",
@@ -45,6 +52,16 @@ function argvFor(name: string, args: Record<string, unknown>): string[] {
     if (value === undefined || value === false) return;
     argv.push(`--${key}=${typeof value === "object" ? JSON.stringify(value) : String(value)}`);
   };
+  if (typeof args.sourcePath === "string") {
+    const source = path.resolve(args.sourcePath);
+    if (name === "plot_import_tabular") flag("file", source);
+    else argv.push(source);
+  }
+  for (const key of ["name", "category", "primitives", "ports", "page", "section"]) flag(key, args[key]);
+  flag("into", args.destination);
+  if (Array.isArray(args.masters)) args.masters.forEach((master) => flag("master", master));
+  if (Array.isArray(args.blocks)) args.blocks.forEach((block) => flag("block", block));
+  if (Array.isArray(args.shapeIds)) flag("shapes", args.shapeIds.join(","));
   const typical = typeof args.typical === "string" ? args.typical : undefined;
   const pkg = typeof args.packagePath === "string" ? args.packagePath : undefined;
   if (pkg) argv.push(path.resolve(pkg));
