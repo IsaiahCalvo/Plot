@@ -8,24 +8,39 @@ import { readXlsxSheet } from "./xlsx.ts";
 export const TABULAR_EXTENSIONS = ["xlsx", "xls", "csv", "tsv"] as const;
 const WORKBOOK = /\.(xlsx|xls|ods)$/i;
 
+export const MAX_TABULAR_ROWS = 50_000;
+export const MAX_TABULAR_COLS = 200;
+
+function checkTabularSize(rows: number, columns: number): void {
+  if (columns > MAX_TABULAR_COLS) throw new Error("Use a spreadsheet with at most 200 columns.");
+  if (rows > MAX_TABULAR_ROWS + 1) throw new Error("Use a spreadsheet with at most 50,000 data rows and one header row.");
+}
+
 export function parseScheduleCsv(text: string): string[][] {
-  const bare = text.replace(/^\uFEFF/, "");
+  const bare = text.replace(/^\uFEFF/, "").replace(/(?:\r\n|[\r\n])$/, "");
+  if (!bare) return [];
   const candidates = [",", "\t", ";"].map((delimiter) => {
-    const sample = Papa.parse<string[]>(bare, { delimiter, preview: 1, skipEmptyLines: "greedy" });
+    const sample = Papa.parse<string[]>(bare, { delimiter, preview: 1, skipEmptyLines: "greedy", fastMode: false });
     return { delimiter, width: sample.errors.length ? 0 : sample.data[0]?.length ?? 0 };
   });
   candidates.sort((a, b) => b.width - a.width);
-  const parsed = Papa.parse<string[]>(bare, { delimiter: candidates[0]!.delimiter });
-  const error = parsed.errors.find((item) => item.type === "Quotes");
-  if (error) throw new Error(`Check the quotes on record ${(error.row ?? 0) + 1} and try again.`);
-  const rows = parsed.data;
-  if (rows.at(-1)?.length === 1 && rows.at(-1)?.[0] === "" && /[\r\n]$/.test(bare)) rows.pop();
+  const rows: string[][] = [];
+  Papa.parse<string[]>(bare, {
+    delimiter: candidates[0]!.delimiter,
+    fastMode: false,
+    step({ data, errors }) {
+      const error = errors.find((item) => item.type === "Quotes");
+      if (error) throw new Error(`Check the quotes on record ${rows.length + 1} and try again.`);
+      checkTabularSize(rows.length + 1, data.length);
+      rows.push(data);
+    },
+  });
   return rows;
 }
 
 export async function readTabularRows(name: string, bytes: Uint8Array): Promise<string[][]> {
   if (bytes.length > 20 * 1024 * 1024) throw new Error("Use a spreadsheet under 20 MB.");
-  return WORKBOOK.test(name) ? readXlsxSheet(bytes) : parseScheduleCsv(new TextDecoder().decode(bytes));
+  return WORKBOOK.test(name) ? readXlsxSheet(bytes, checkTabularSize) : parseScheduleCsv(new TextDecoder().decode(bytes));
 }
 
 export const COLUMN_ALIASES = {
@@ -58,6 +73,8 @@ export function inferColumnMapping(headers: readonly string[]): ColumnMapping {
 }
 
 export function inspectTabular(rows: string[][]) {
+  checkTabularSize(rows.length, 0);
+  for (const row of rows) checkTabularSize(0, row.length);
   const headerAt = rows.findIndex((row) => row.some((cell) => cell.trim()));
   if (headerAt < 0) throw new Error("The file has no column headers.");
   const headers = [...rows[headerAt]!];

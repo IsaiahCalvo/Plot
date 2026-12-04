@@ -173,6 +173,166 @@ function decodeTiff(bytes: Uint8Array): Raster {
   return { width, height, channels, pixels };
 }
 
+function checkGifSize(bytes: Uint8Array, view: DataView, invalid: () => never): void {
+  if (bytes.length < 13) invalid();
+  checkSize(view.getUint16(6, true), view.getUint16(8, true));
+  const paletteBytes = (flags: number) => flags & 0x80 ? 3 * (2 << (flags & 7)) : 0;
+  // Frame dimensions are separate from the logical screen dimensions.
+  let at = 13 + paletteBytes(bytes[10]!);
+  while (at < bytes.length) {
+    const tag = bytes[at++]!;
+    if (tag === 0x3b) return;
+    if (tag === 0x2c) {
+      if (at + 9 > bytes.length) invalid();
+      checkSize(view.getUint16(at + 4, true), view.getUint16(at + 6, true));
+      at += 10 + paletteBytes(bytes[at + 8]!); // Descriptor, palette, and LZW code size.
+    } else if (tag === 0x21) {
+      at++; // Extension label.
+    } else {
+      invalid();
+    }
+    while (at < bytes.length && bytes[at] !== 0) at += 1 + bytes[at]!;
+    if (at >= bytes.length) invalid();
+    at++;
+  }
+  invalid();
+}
+
+function checkWebpSize(bytes: Uint8Array, view: DataView, invalid: () => never): void {
+  const end = view.getUint32(4, true) + 8;
+  if (end < 20 || end > bytes.length) invalid();
+  const little24 = (at: number) => bytes[at]! + bytes[at + 1]! * 256 + bytes[at + 2]! * 65536;
+  let found = false;
+  const chunks = (start: number, limit: number, inFrame = false): void => {
+    let at = start;
+    for (; at + 8 <= limit;) {
+      const kind = ascii(bytes, at, at + 4);
+      const size = view.getUint32(at + 4, true);
+      const data = at + 8;
+      const next = data + size + (size % 2);
+      if (next > limit) invalid();
+      if (kind === "VP8X" || kind === "ANMF") {
+        const frame = kind === "ANMF";
+        if (size < (frame ? 16 : 10) || inFrame) invalid();
+        const dimensions = data + (frame ? 6 : 4);
+        checkSize(little24(dimensions) + 1, little24(dimensions + 3) + 1);
+        if (frame) chunks(data + 16, data + size, true);
+        found = true;
+      } else if (kind === "VP8L") {
+        if (size < 5 || bytes[data] !== 0x2f) invalid();
+        const bits = view.getUint32(data + 1, true);
+        checkSize((bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1);
+        found = true;
+      } else if (kind === "VP8 ") {
+        if (size < 10 || (bytes[data]! & 1) || bytes[data + 3] !== 0x9d || bytes[data + 4] !== 1 || bytes[data + 5] !== 0x2a) invalid();
+        checkSize(view.getUint16(data + 6, true) & 0x3fff, view.getUint16(data + 8, true) & 0x3fff);
+        found = true;
+      }
+      at = next;
+    }
+    if (at !== limit) invalid();
+  };
+  chunks(12, end);
+  if (!found) invalid();
+}
+
+function checkBmffSize(bytes: Uint8Array, view: DataView, invalid: () => never): void {
+  type Box = { kind: string; data: number; end: number };
+  function* boxes(start: number, limit: number): Generator<Box> {
+    for (let at = start; at < limit;) {
+      if (limit - at < 8) invalid();
+      const size = view.getUint32(at);
+      const end = size === 0 ? limit : at + size;
+      if (size === 1 || end < at + 8 || end > limit) invalid();
+      yield { kind: ascii(bytes, at + 4, at + 8), data: at + 8, end };
+      at = end;
+    }
+  }
+
+  let meta: Box | undefined;
+  for (const box of boxes(0, bytes.length)) {
+    if (box.kind === "moov") invalid(); // A timed image sequence does not use the item's dimensions.
+    if (box.kind === "meta") {
+      if (meta) invalid();
+      meta = box;
+    }
+  }
+  if (!meta || meta.end - meta.data < 4) return invalid();
+  let primary: number | undefined;
+  let properties: Box | undefined;
+  for (const box of boxes(meta.data + 4, meta.end)) {
+    if (box.kind === "pitm") {
+      const version = bytes[box.data];
+      if (primary !== undefined || (version !== 0 && version !== 1) || box.end - box.data < (version === 0 ? 6 : 8)) invalid();
+      primary = version === 0 ? view.getUint16(box.data + 4) : view.getUint32(box.data + 4);
+    }
+    if (box.kind === "iprp") {
+      if (properties) invalid();
+      properties = box;
+    }
+  }
+  if (primary === undefined || !properties) return invalid();
+
+  const extents = new Set<number>();
+  const associations: Box[] = [];
+  let hasContainer = false;
+  for (const box of boxes(properties.data, properties.end)) {
+    if (box.kind === "ipma") associations.push(box);
+    if (box.kind !== "ipco") continue;
+    if (hasContainer) invalid();
+    hasContainer = true;
+    let index = 0;
+    for (const property of boxes(box.data, box.end)) {
+      index++;
+      if (property.kind !== "ispe") continue;
+      if (property.end - property.data !== 12 || view.getUint32(property.data) !== 0) invalid();
+      checkSize(view.getUint32(property.data + 4), view.getUint32(property.data + 8));
+      extents.add(index);
+    }
+  }
+  let primaryHasSize = false;
+  for (const box of associations) {
+    if (box.end - box.data < 8) invalid();
+    const version = bytes[box.data];
+    if (version !== 0 && version !== 1) invalid();
+    const wide = (bytes[box.data + 3]! & 1) !== 0;
+    const idBytes = version === 0 ? 2 : 4;
+    let at = box.data + 8;
+    const count = view.getUint32(box.data + 4);
+    for (let entry = 0; entry < count; entry++) {
+      if (at + idBytes + 1 > box.end) invalid();
+      const id = version === 0 ? view.getUint16(at) : view.getUint32(at);
+      at += idBytes;
+      const length = bytes[at++]!;
+      if (at + length * (wide ? 2 : 1) > box.end) invalid();
+      for (let property = 0; property < length; property++) {
+        const index = wide ? view.getUint16(at) & 0x7fff : bytes[at]! & 0x7f;
+        at += wide ? 2 : 1;
+        if (id === primary && extents.has(index)) primaryHasSize = true;
+      }
+    }
+    if (at !== box.end) invalid();
+  }
+  if (!primaryHasSize) invalid();
+}
+
+function checkBeforeDecode(bytes: Uint8Array, format: ImageFormat): void {
+  const invalid = (): never => {
+    throw new Error(`Plot could not verify the ${format.toUpperCase()} image size. Export it as PNG or PDF and try again.`);
+  };
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (format === "gif") {
+    checkGifSize(bytes, view, invalid);
+  } else if (format === "webp") {
+    if (bytes.length < 20) invalid();
+    checkWebpSize(bytes, view, invalid);
+  } else if (format === "heic" || format === "avif") {
+    checkBmffSize(bytes, view, invalid);
+  } else if (format === "tiff" && (bytes[2] === 43 || bytes[3] === 43)) {
+    throw new Error("Plot does not support BigTIFF. Export it as PNG or PDF and try again.");
+  }
+}
+
 export type ImageDecoder = (blob: Blob, format: ImageFormat) => Promise<Blob>;
 
 async function browserPng(blob: Blob): Promise<Blob> {
@@ -213,6 +373,7 @@ export async function normalizePlanImage(file: File, decode: ImageDecoder = defa
     checkNativeSize(bytes, format);
     return new File([bytes], file.name.replace(/(?:\.[^.]+)?$/, format === "jpeg" ? ".jpg" : ".png"), { type: `image/${format}` });
   }
+  checkBeforeDecode(bytes, format);
   let png: Blob;
   try {
     png = await decode(new Blob([bytes], { type: `image/${format}` }), format);

@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { write, utils } from "xlsx";
-import { applyTabularSteps, inspectTabular, parseScheduleCsv, planTabularImport, readTabularRows } from "../src/document/csv-import.ts";
+import { MAX_TABULAR_COLS, MAX_TABULAR_ROWS, applyTabularSteps, inspectTabular, parseScheduleCsv, planTabularImport, readTabularRows } from "../src/document/csv-import.ts";
 import { detectImageFormat, normalizePlanImage } from "../src/document/image-normalize.ts";
 import { createProject } from "../src/document/model.ts";
 import { encodeScanPng } from "../src/document/scan-clean.ts";
@@ -41,6 +41,54 @@ function tiff() {
 
 const utf8 = (value: string) => new TextEncoder().encode(value);
 
+function webpHeader(kind: "VP8 " | "VP8L" | "VP8X", width: number, height: number) {
+  const bytes = new Uint8Array(kind === "VP8L" ? 26 : 30);
+  const view = new DataView(bytes.buffer);
+  bytes.set(utf8(`RIFF\0\0\0\0WEBP${kind}`));
+  view.setUint32(4, bytes.length - 8, true);
+  view.setUint32(16, kind === "VP8L" ? 5 : 10, true);
+  if (kind === "VP8 ") {
+    bytes.set([0x9d, 1, 0x2a], 23);
+    view.setUint16(26, width, true);
+    view.setUint16(28, height, true);
+  } else if (kind === "VP8L") {
+    bytes[20] = 0x2f;
+    view.setUint32(21, ((height - 1) << 14) | (width - 1), true);
+  } else {
+    view.setUint16(24, width - 1, true);
+    view.setUint16(27, height - 1, true);
+  }
+  return bytes;
+}
+
+function isoBox(kind: string, ...parts: Uint8Array[]) {
+  const bytes = new Uint8Array(8 + parts.reduce((sum, part) => sum + part.length, 0));
+  new DataView(bytes.buffer).setUint32(0, bytes.length);
+  bytes.set(utf8(kind), 4);
+  let at = 8;
+  for (const part of parts) {
+    bytes.set(part, at);
+    at += part.length;
+  }
+  return bytes;
+}
+
+function isoImage(brand: string, width: number, primaryProperty: number) {
+  const ftyp = isoBox("ftyp", utf8(brand), new Uint8Array(4));
+  const extent = new Uint8Array(12);
+  const view = new DataView(extent.buffer);
+  view.setUint32(4, width);
+  view.setUint32(8, 1);
+  const primary = isoBox("pitm", Uint8Array.of(0, 0, 0, 0, 0, 1));
+  const association = isoBox("ipma", Uint8Array.of(0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, primaryProperty));
+  const properties = isoBox("iprp", isoBox("ipco", isoBox("ispe", extent)), association);
+  const meta = isoBox("meta", new Uint8Array(4), primary, properties);
+  const bytes = new Uint8Array(ftyp.length + meta.length);
+  bytes.set(ftyp);
+  bytes.set(meta, ftyp.length);
+  return bytes;
+}
+
 describe("plan images", () => {
   it("detects byte signatures and preserves native image types", async () => {
     const jpeg = Uint8Array.of(255, 216, 255, 192, 0, 8, 8, 0, 1, 0, 1, 1, 255, 217);
@@ -64,10 +112,46 @@ describe("plan images", () => {
   });
 
   it("normalizes WebP with an available codec and reports a missing codec", async () => {
-    const webp = new File([utf8("RIFFxxxxWEBP")], "plan.webp");
+    const webp = new File([webpHeader("VP8L", 1, 1)], "plan.webp");
     expect(detectImageFormat(new Uint8Array(await webp.arrayBuffer()))).toBe("webp");
     expect((await normalizePlanImage(webp, async () => new Blob([new Uint8Array(pixel())]))).type).toBe("image/png");
     await expect(normalizePlanImage(webp)).rejects.toThrow(/export it as PNG or PDF/);
+  });
+
+  it("rejects oversized GIF screen and frame dimensions before decoding", async () => {
+    const decode = vi.fn();
+    const gif = new Uint8Array(23);
+    gif.set(utf8("GIF89a"));
+    const view = new DataView(gif.buffer);
+    view.setUint16(6, 20_000, true);
+    view.setUint16(8, 1, true);
+    await expect(normalizePlanImage(new File([gif], "plan.gif"), decode)).rejects.toThrow(/16,384/);
+    view.setUint16(6, 1, true);
+    gif[13] = 0x2c;
+    view.setUint16(18, 20_000, true);
+    view.setUint16(20, 1, true);
+    await expect(normalizePlanImage(new File([gif], "plan.gif"), decode)).rejects.toThrow(/16,384/);
+    expect(decode).not.toHaveBeenCalled();
+  });
+
+  it.each(["VP8 ", "VP8L", "VP8X"] as const)("rejects oversized %s WebP headers before decoding", async (kind) => {
+    const decode = vi.fn();
+    await expect(normalizePlanImage(new File([webpHeader(kind, 10_000, 10_000)], "plan.webp"), decode)).rejects.toThrow(/48 megapixels/);
+    expect(decode).not.toHaveBeenCalled();
+  });
+
+  it.each(["avif", "heic"])("checks the %s primary size before decoding", async (brand) => {
+    const decode = vi.fn(async () => new Blob([new Uint8Array(pixel())]));
+    await expect(normalizePlanImage(new File([isoImage(brand, 20_000, 1)], `plan.${brand}`), decode)).rejects.toThrow(/16,384/);
+    await expect(normalizePlanImage(new File([isoImage(brand, 1, 0)], `plan.${brand}`), decode)).rejects.toThrow(/could not verify/);
+    expect(decode).not.toHaveBeenCalled();
+    await expect(normalizePlanImage(new File([isoImage(brand, 1, 1)], `plan.${brand}`), decode)).resolves.toMatchObject({ type: "image/png" });
+  });
+
+  it("reports unsupported BigTIFF before decoding", async () => {
+    const decode = vi.fn();
+    await expect(normalizePlanImage(new File([Uint8Array.of(73, 73, 43, 0)], "plan.tif"), decode)).rejects.toThrow(/BigTIFF/);
+    expect(decode).not.toHaveBeenCalled();
   });
 
   it("rejects oversized PNG dimensions before decoding", async () => {
@@ -85,6 +169,21 @@ describe("schedule import", () => {
     expect(parseScheduleCsv('Tag\tNotes\nC1\t"room, door"')).toEqual([["Tag", "Notes"], ["C1", "room, door"]]);
     expect(parseScheduleCsv('Tag,Notes\nC1,"tab\t and comma,"')).toEqual([["Tag", "Notes"], ["C1", "tab\t and comma,"]]);
     expect(() => parseScheduleCsv('Tag,Notes\nC1,"open')).toThrow(/quotes/);
+  });
+
+  it("caps delimited rows and columns while parsing, including columns below the header", () => {
+    expect(parseScheduleCsv(`Tag\n${"C1\n".repeat(MAX_TABULAR_ROWS)}`)).toHaveLength(MAX_TABULAR_ROWS + 1);
+    expect(() => parseScheduleCsv(`Tag\n${"C1\n".repeat(MAX_TABULAR_ROWS + 1)}`)).toThrow(/50,000 data rows/);
+    expect(() => parseScheduleCsv(`Tag\tType\n${"C1\t".repeat(MAX_TABULAR_COLS)}C1`)).toThrow(/200 columns/);
+    expect(() => inspectTabular([["Tag"], Array<string>(MAX_TABULAR_COLS + 1).fill("")])).toThrow(/200 columns/);
+  });
+
+  it("checks workbook dimensions before expanding sparse cells", async () => {
+    const sheet = utils.aoa_to_sheet([["Tag"]]);
+    sheet["!ref"] = utils.encode_range({ s: { r: 0, c: 0 }, e: { r: MAX_TABULAR_ROWS + 1, c: 0 } });
+    const book = utils.book_new(sheet, "Devices");
+    const bytes = new Uint8Array(write(book, { type: "array", bookType: "xlsx" }));
+    await expect(readTabularRows("oversize.xlsx", bytes)).rejects.toThrow(/50,000 data rows/);
   });
 
   it.each(["csv", "xls", "xlsx"] as const)("imports %s through the same plan into devices, tables and the BOM", async (type) => {
