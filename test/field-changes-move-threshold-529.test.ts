@@ -16,7 +16,7 @@ describe("Survey field move threshold (#529)", () => {
     });
     const sent = kvjobPackage(document, [{ title: "B01 Plan", widthPt, heightPt }], "2026-11-25T12:00:00Z");
     const item = sent.items[0]!;
-    const round = (n: number) => Number(n.toFixed(5));
+    const round = (n: number) => Number(n.toFixed(8));
     const returned = (points: number, rounded = true): FieldPackage => {
       const fraction = item.position[axis] + points / (axis === "x" ? widthPt : heightPt);
       return { ...sent, sourceApp: "survey", items: [{ ...item, position: { ...item.position, [axis]: rounded ? round(fraction) : fraction } }] };

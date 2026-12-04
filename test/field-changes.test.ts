@@ -237,7 +237,11 @@ it("round-trips accepted Survey evidence and editable redlines through a second 
     return JSON.parse(strFromU8(unzipSync(readFileSync(path.join(root, kvjob)))["package.json"]!));
   };
   const first = await manifest();
-  const evidence = { description: "North entry", notes: "Blocked conduit", checklist: { summary: "2 of 3", checked: ["power", "cable"] } };
+  const checklistAnswers = Array.from({ length: 25 }, (_, index) => ({
+    id: `question-${index}`, label: `Question ${index}`, selection: [false, 0, "Complete"][index % 3]!,
+  }));
+  const evidence = { description: "North entry", notes: "Blocked conduit", checklist: { summary: "2 of 3", checked: ["power", "cable"] }, checklistAnswers };
+  const position = { x: 0.11234567, y: 0.71234567 };
   const points = [{ x: 0.3, y: 0.3 }, { x: 0.35, y: 0.4 }];
   const line = { kind: "markup", id: "field-mark-shared", shape: "line", pageId: "B01", points, color: "#ff0000" };
   const otherLine = { ...line, pageId: "B02" };
@@ -247,9 +251,11 @@ it("round-trips accepted Survey evidence and editable redlines through a second 
     }));
     return ok("job", "field-changes", "TwoHop", "TwoHop/return.kvjob", ...(accept ? ["--accept", "all"] : []));
   };
-  await send({ ...first, items: [{ ...first.items[0], ...evidence }], annotations: [line, line, otherLine] });
+  await send({ ...first, items: [{ ...first.items[0], ...evidence, position }], annotations: [line, line, otherLine] });
   const second = await manifest();
   expect(second.items[0]).toMatchObject(evidence);
+  expect(second.items[0].checklistAnswers).toEqual(checklistAnswers);
+  expect(second.items[0].position).toEqual(position);
   expect(second.annotations.filter((mark: { kind?: string }) => mark.kind === "markup")).toEqual([line, otherLine]);
   expect((await send(second)).changed).toBe(false);
   const jitter = { ...line, points: [{ x: points[0]!.x + 0.00005, y: points[0]!.y }, points[1]!] };
