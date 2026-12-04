@@ -1,8 +1,8 @@
 import { strFromU8 } from "fflate";
 import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
 import { PDFDocument } from "pdf-lib";
-import { deviceSuiteId, isJobMediaPath, type JobAttachment } from "./device.ts";
-import { blockForItem, categoryForLibrary, fieldMarkId, markupShape, type KvjobMarkup } from "./field-changes.ts";
+import { deviceSuiteId, isJobMediaPath, type FieldEvidence, type JobAttachment } from "./device.ts";
+import { blockForItem, categoryForLibrary, fieldMarkId, markupShape, surveyEvidence, type KvjobMarkup } from "./field-changes.ts";
 import { distinctWalkSuiteId, pageTurn, quarterTurn, shownSpot, walkPageKey } from "./walk-page.ts";
 import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
 import { applyActionsInOneSync, previewAction, type PlotAction, type PlotDocument } from "./model.ts";
@@ -27,7 +27,7 @@ import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
 type Fraction = { readonly x: number; readonly y: number };
 type Source = { readonly app?: string; readonly nativeId?: string; readonly version?: number };
 export type WalkPage = { readonly pageId?: string; readonly file?: string; readonly pageIndex?: number; readonly widthPt?: number; readonly heightPt?: number; readonly title?: string; readonly name?: string; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly source?: Source };
-export type WalkItem = { readonly suiteId?: string; readonly tag?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string }; readonly pageId?: string; readonly position?: Fraction; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly location?: string; readonly mediaIds?: readonly string[]; readonly source?: Source };
+export type WalkItem = FieldEvidence & { readonly suiteId?: string; readonly tag?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string }; readonly pageId?: string; readonly position?: Fraction; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly location?: string; readonly mediaIds?: readonly string[]; readonly source?: Source };
 export type WalkMedia = {
   readonly mediaId?: string;
   readonly id?: string;
@@ -246,9 +246,9 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   }
   for (const [sheetId, shapes] of marks) actions.push({ type: "addFieldMarks", sheetId, shapes });
   const attachments = collectMedia(walk, notes);
-  for (const { suiteId, attachments: entries } of placed.media) {
+  for (const { suiteId, attachments: entries, evidence, description } of placed.itemData) {
     const found = entries.flatMap((id) => attachments.get(id) ?? []);
-    if (found.length) actions.push({ type: "keepJobItemData", key: suiteId, bySuite: true, attachments: found });
+    if (found.length || evidence) actions.push({ type: "keepJobItemData", key: suiteId, bySuite: true, ...(found.length ? { attachments: found } : {}), evidence, description });
   }
   const work = actions.length > 0 ? applyActionsInOneSync(document, actions) : document;
   // The Tags the job ends with: one taken or blank took Plot's next Tag.
@@ -400,7 +400,7 @@ type WalkDrop = {
   readonly location?: string;
 };
 type Unmatched = { category: string; tags: string[]; choices: { blockId: string; name: string }[]; blockId?: string; block?: string };
-type Placed = { media: { suiteId: string; attachments: readonly string[] }[]; list: { suiteId: string; asked: string; block: string; sheet: string }[]; drops: WalkDrop[]; notInJob: Map<string, Unmatched>; alreadyHere: string[]; notes: string[] };
+type Placed = { itemData: { suiteId: string; attachments: readonly string[]; evidence?: FieldEvidence; description?: string }[]; list: { suiteId: string; asked: string; block: string; sheet: string }[]; drops: WalkDrop[]; notInJob: Map<string, Unmatched>; alreadyHere: string[]; notes: string[] };
 
 /** The words an item's Category goes by in the review: "Cameras", or "Cameras, PTZ" with a Type. */
 export const walkCategoryWords = (item: WalkItem): string => [clean(item.library?.categoryName), clean(item.library?.typeName)].filter(Boolean).join(", ") || "No Category";
@@ -414,7 +414,7 @@ function choicesFor(document: PlotDocument, item: WalkItem): { blockId: string; 
 
 /** Collect each item as a batched dropDevice entry with its Wing and Location. */
 function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, turns: ReadonlyMap<string, number>, picks: WalkPicks, notes: string[]): Placed {
-  const out: Placed = { media: [], list: [], drops: [], notInJob: new Map(), alreadyHere: [], notes: [] };
+  const out: Placed = { itemData: [], list: [], drops: [], notInJob: new Map(), alreadyHere: [], notes: [] };
   // The shared ids ALREADY in the job before this import, with the Tag each goes by here.
   const existing = new Map(document.devices.map((device) => [deviceSuiteId(device), device.name]));
   const usedInFile = new Set<string>();
@@ -430,7 +430,7 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
         const device = document.devices.find((one) => deviceSuiteId(one) === suiteId);
         const kept = new Set(device?.jobAttachments?.map((entry) => entry.mediaId));
         const missing = item.mediaIds.map(clean).filter((id) => !kept.has(id));
-        if (missing.length) out.media.push({ suiteId, attachments: missing });
+        if (missing.length) out.itemData.push({ suiteId, attachments: missing });
       }
       continue;
     }
@@ -474,7 +474,15 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
     for (const key of ["building", "floor"] as const) {
       if (where(key)) out.notes.push(`${name} says ${key} ${where(key)}, but its page says ${clean(page?.[key])}. Plot keeps the page's.`);
     }
-    if (item.mediaIds?.length) out.media.push({ suiteId, attachments: item.mediaIds.map(clean) });
+    const { structured, newDescription } = surveyEvidence(item);
+    const hasEvidence = Boolean(newDescription || structured.checklist);
+    if (hasEvidence || item.mediaIds?.length) {
+      out.itemData.push({
+        suiteId,
+        attachments: (item.mediaIds ?? []).map(clean),
+        ...(hasEvidence ? { evidence: structured, description: newDescription } : {}),
+      });
+    }
     out.list.push({ suiteId, asked: tag, block: block.name, sheet: drawingNumber(sheet.id) });
   }
   return out;
