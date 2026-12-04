@@ -8,7 +8,7 @@ import type { ClosetGear, GearItem } from "./gear.ts";
  * plywood 0.25, enclosures and trough 0.72, conduit 0.5. The G Sheet prints them at these
  * weights whatever scale the wall takes (wall-fields/layout.ts `printedWeights`).
  */
-export const WALL_WEIGHT = { plywood: 0.25, enclosure: 0.72, trough: 0.72, conduit: 0.5, thin: 0.25 } as const;
+export const WALL_WEIGHT = { plywood: 0.5, enclosure: 0.72, trough: 0.72, conduit: 0.5, thin: 0.25 } as const;
 
 /**
  * A wall layout the way Schneider draws one (RCH SEC-G02, 550 Madison
@@ -221,7 +221,7 @@ export function wallPrims(gear: ClosetGear, keyOf: (g: GearItem) => number | und
   for (let s = 0; s < sheets; s += 1) out.push(rect(x0 + s * PLY_W * R, y0, PLY_W * R, PLY_H * R, "plywood", WALL_WEIGHT.plywood, "#f2f2f2"));
   // Each sheet names itself in its lower left corner, as SE-011 SEC-G02 labels its plywood,
   // so no words sit across the seam between two sheets.
-  for (let s = 0; s < sheets; s += 1) out.push({ t: "text", x: x0 + s * PLY_W * R + pt(4), y: y0 + PLY_H * R - pt(4), s: "Fire-Rated Plywood, 8'x4' (HxW) (by others)", size: TEXT.body, italic: true, tag: "plywoodLabel" });
+  for (let s = 0; s < sheets; s += 1) out.push({ t: "text", x: x0 + s * PLY_W * R + pt(4), y: y0 + PLY_H * R - pt(4), s: "3/4\" Fire-Rated Plywood, 8' x 4' (HxW), by others", size: TEXT.body, italic: true, tag: "plywoodLabel" });
   // The trough and the incoming home runs.
   const ty = y0 + MARGIN * R;
   out.push(rect(x0 + MARGIN * R, ty, plyW - 2 * MARGIN * R, TROUGH * R, "trough", WALL_WEIGHT.trough, "#ffffff"));
@@ -243,7 +243,13 @@ export function wallPrims(gear: ClosetGear, keyOf: (g: GearItem) => number | und
   const by = y0 + (PLY_H - 10) * R;
   const box = (bx: number, words: string, tag: string) => [rect(bx, by, 4 * R, 4 * R, tag, WEIGHT.thin), { t: "text" as const, x: bx + 6 * R, y: by + 2 * R + pt(1.8), s: words, size: TEXT.body, tag }];
   out.push(...box(x0 + MARGIN * R, "20A Dedicated Quad Receptacle (by EC)", "receptacle"));
-  if (gear.wall.some(hardWired)) out.push({ t: "text", x: x0 + MARGIN * R, y: by + 7 * R, s: "J: 120 VAC junction box, fed in 3/4\" EMT from a dedicated 20 A circuit (by EC)", size: TEXT.body, tag: "jboxNote" });
+  const busX = x0 + plyW - pt(48);
+  out.push(rect(busX, by, pt(39), pt(4), "groundingBusbar", WEIGHT.thin, "#ffffff"));
+  for (let offset = 4; offset < 39; offset += 5) {
+    out.push({ t: "circle", cx: busX + pt(offset), cy: by + pt(2), r: pt(0.7), sw: WEIGHT.thin, tag: "groundingLug" });
+  }
+  out.push({ t: "text", x: busX + pt(19.5), y: by - pt(2), s: "TMGB / TGB (verify location)", size: TEXT.body, anchor: "middle", tag: "groundingLabel" });
+  if (gear.wall.some(hardWired)) out.push({ t: "text", x: x0, y: floorY + pt(18), s: "J: 120 VAC junction box, fed in 3/4\" EMT from a dedicated 20 A circuit (by EC)", size: TEXT.body, tag: "jboxNote" });
   // Battery wireless locks have no lock power for a fire alarm to drop: a wireless-only Trove1 kit takes no tie-in.
   if (!gear.noFireTie && gear.wall.some((g) => (g.kind === "controller" || g.kind === "lockPower" || g.kind === "unified") && !/T1MK1F4/.test(g.partNumber))) out.push(...box(x0 + MARGIN * R, "Fire Alarm Tie-In (by others)", "fireTie").map((p) => ({ ...p, y: (p as { y: number }).y - 6 * R })));
   // Floor, the plywood's height above it.

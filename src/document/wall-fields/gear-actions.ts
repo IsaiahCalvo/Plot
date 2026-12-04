@@ -73,6 +73,19 @@ export function checkTyped(item: GearItem, typed: TypedModel): TypedModel {
   if (description.length > TYPED_LIMITS.description) throw new GearError(`Keep the description to ${TYPED_LIMITS.description} characters or fewer.`);
   if (typed.amps !== undefined && (!Number.isFinite(typed.amps) || typed.amps < 0 || typed.amps > TYPED_LIMITS.maxAmps)) throw new GearError(`Give its draw from 0 to ${TYPED_LIMITS.maxAmps} A.`);
   const out: { -readonly [K in keyof TypedModel]: TypedModel[K] } = { partNumber: part, ...(maker ? { maker } : {}), ...(description ? { description } : {}), ...(typed.amps !== undefined ? { amps: typed.amps } : {}) };
+  for (const side of ["front", "rear"] as const) {
+    const words = typed[side]?.trim();
+    if (!words) continue;
+    if (words.length > 120) throw new GearError("Keep the front and rear descriptions to 120 characters or fewer.");
+    out[side] = words;
+  }
+  if (typed.depthIn !== undefined) {
+    const depth = typed.depthIn;
+    if (!Number.isFinite(depth) || depth < TYPED_LIMITS.minIn || depth > TYPED_LIMITS.maxIn) {
+      throw new GearError(`Give a depth from ${TYPED_LIMITS.minIn} to ${TYPED_LIMITS.maxIn} in.`);
+    }
+    out.depthIn = depth;
+  }
   if (inRackUnits(item)) {
     if (typed.widthIn !== undefined || typed.heightIn !== undefined) throw new GearError(`${boxName(item)} sits in the rack, so give its size in rack units, not inches.`);
     if (typed.units !== undefined) {
@@ -120,7 +133,7 @@ export function modelActions(gear: ClosetGear, row: BoxRow, text: string | Typed
     if ((gear.closet.setting.rack === "none" || gear.shelf) && row.where === "wall") delete (base as { units?: number }).units;
     const pick = checkTyped(base, text);
     const known = findGear(pick.partNumber);
-    if (known && fitsAs(known, item) && !pick.maker && !pick.description && pick.amps === undefined && pick.units === undefined && pick.widthIn === undefined && pick.heightIn === undefined) return modelActions(gear, row, pick.partNumber, by);
+    if (known && fitsAs(known, item) && !pick.maker && !pick.description && pick.amps === undefined && pick.units === undefined && pick.widthIn === undefined && pick.heightIn === undefined && pick.depthIn === undefined && !pick.front && !pick.rear) return modelActions(gear, row, pick.partNumber, by);
     const now = item.hand?.includes("model") ? item.typed : undefined;
     if (now && JSON.stringify(now) === JSON.stringify(pick)) return [];
     return [set(gear.closet.key, item.key, "model", pick, by)];

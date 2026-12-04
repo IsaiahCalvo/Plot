@@ -40,7 +40,9 @@ const LINE_PITCH = 1.15;
 export const TABLE_RULE_IN = sheetIn(LINE.tableRule);
 /** Where a left-set word starts: the rule's inside edge, then Schneider's padding. */
 const LEFT_INSET = CELL_PAD_X + TABLE_RULE_IN / 2;
-export const HEADER_FILL = "#e9e9e9";
+export const HEADER_FILL = "#b9c5d1";
+const ROW_FILL = "#f6f8fa";
+const TOTAL_FILL = "#e4eaf0";
 export const BAND_FILL = "#f4f4f4";
 
 /** Fewer columns read larger: Schneider's 8.24 pt (G, H schedules) to 13 columns, then 6.74 pt (his I schedules, the floor), on 11x17. In canvas points. */
@@ -57,7 +59,7 @@ export function wrapCell(text: string, maxIn: number, sizePt: number, bold = fal
   const key = `${bold ? 1 : 0}|${sizePt}|${maxIn}|${text}`;
   const hit = wrapCache.get(key);
   if (hit) return [...hit];
-  const lines = wrapCellNow(text, maxIn, sizePt, bold);
+  const lines = text.split(/\r\n?|\n/).flatMap((line) => wrapCellNow(line, maxIn, sizePt, bold));
   if (wrapCache.size >= WRAP_CACHE_MAX) wrapCache.clear();
   wrapCache.set(key, lines);
   return [...lines];
@@ -124,6 +126,7 @@ export type ScheduleLayout = {
   readonly title: string;
   /** Columns whose short codes sit centered (Point Name, Floor, Cable, Typical). */
   readonly centered: readonly boolean[];
+  readonly rightAligned?: readonly boolean[];
 };
 
 /** Columns that print one item per line: "CR(L1)-Reader 1 / DC(L3)-…" stacks as SE-011 stacks it. */
@@ -143,7 +146,7 @@ function lineOf(kind: Line["kind"], cells: readonly string[], widths: readonly n
   const fit = (text: string, index: number): string[] => wrapCell(text, spanWidth(widths, index, span) - LEFT_INSET * 2, typePt, bold);
   const wrapped =
     kind === "band"
-      ? [[cells[0] ?? ""]]
+      ? [wrapCell(cells[0] ?? "", widths.reduce((sum, width) => sum + width, 0) - LEFT_INSET * 2, typePt, true)]
       : cells.map((cell, index) => (merged[index] || span?.[index] === 0 ? [""] : kind === "row" && stackedNow[index] ? cell.split(" / ").flatMap((part) => fit(part, index)) : fit(cell, index)));
   // A block merged down several rows spreads its words over them: it does not stretch its first row (linesOf).
   const count = Math.max(1, ...wrapped.map((cell, index) => (tall?.[index] ? 1 : cell.length)));
@@ -398,7 +401,7 @@ export function layoutSchedule(table: SetTable, box: { readonly w: number; reado
     }
   }
   stackedNow = [];
-  return { typePt, lineIn: pitch, widths, header, pages, top, title: table.title, centered };
+  return { typePt, lineIn: pitch, widths, header, pages, top, title: table.title, centered, rightAligned: table.columns.map((col) => /^(qty|length|loss)$/.test(col.key)) };
 }
 
 /** Items moved down the Sheet by `dy`: a schedule that shares a Sheet sits under the one above it. */
@@ -435,7 +438,10 @@ export function schedulePageItems(layout: ScheduleLayout, pageIndex: number, tit
         // The words that print sit where they would with no mark; the mark trails them on the desk.
         const tail = line.kind === "row" ? SCREEN_TAIL.exec(text)?.[0] ?? "" : "";
         const plain = tail ? text.slice(0, -tail.length) : text;
-        const x = middle ? left + Math.max(LEFT_INSET, (spanWidth(layout.widths, col, line.span) - widthIn(plain, layout.typePt, bold)) / 2) : left + LEFT_INSET;
+        const free = spanWidth(layout.widths, col, line.span) - widthIn(plain, layout.typePt, bold);
+        const numeric = line.kind !== "band" && line !== layout.header && layout.rightAligned?.[col];
+        const inset = numeric ? free - LEFT_INSET : middle ? free / 2 : LEFT_INSET;
+        const x = left + Math.max(LEFT_INSET, inset);
         items.push({ kind: "text", x, y: top + CELL_PAD_Y + shift + layout.lineIn * (at + 0.78), text: plain, sizePt: layout.typePt, bold, ...(tail ? { screenTail: tail } : {}) });
       });
     });
@@ -447,11 +453,17 @@ export function schedulePageItems(layout: ScheduleLayout, pageIndex: number, tit
   y += layout.header.h;
   items.push({ kind: "rule", x1: x0, y1: y, x2: right, y2: y, heavy: true });
   const columnBreaks: { y0: number; y1: number; band: boolean; span?: readonly number[] }[] = [{ y0: layout.top, y1: y, band: false }];
+  let stripe = false;
   for (const line of page.lines) {
     if (line.kind === "band") {
       items.push({ kind: "fill", x: x0, y, w: right - x0, h: line.h, color: BAND_FILL });
-      items.push({ kind: "text", x: x0 + LEFT_INSET, y: y + CELL_PAD_Y + layout.lineIn * 0.78, text: line.cells[0]?.[0] ?? "", sizePt: layout.typePt, bold: true });
+      words(line, y);
+      stripe = false;
     } else {
+      if (stripe || line.kind === "total") {
+        items.push({ kind: "fill", x: x0, y, w: right - x0, h: line.h, color: line.kind === "total" ? TOTAL_FILL : ROW_FILL });
+      }
+      stripe = !stripe;
       // A merged cell keeps its top open, so the run reads as one cell.
       lefts.forEach((left, col) => {
         if (!line.merged[col]) items.push({ kind: "rule", x1: left, y1: y, x2: left + (layout.widths[col] ?? 0), y2: y });
@@ -467,5 +479,5 @@ export function schedulePageItems(layout: ScheduleLayout, pageIndex: number, tit
     const edges = run.band ? [x0, right] : [...lefts.filter((_, col) => run.span?.[col] !== 0), right];
     for (const x of edges) items.push({ kind: "rule", x1: x, y1: run.y0, x2: x, y2: run.y1, heavy: x === x0 || x === right });
   }
-  return items;
+  return [...items.filter((item) => item.kind === "fill"), ...items.filter((item) => item.kind !== "fill")];
 }
