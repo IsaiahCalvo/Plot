@@ -169,8 +169,9 @@ function paint(): void {
   if (focusClose) {
     // Finish the opening tap before focusing so its default action cannot move focus back to the desk.
     window.requestAnimationFrame(() => {
-      if (mounted === next && !next.contains(window.document.activeElement)) {
-        next.querySelector<HTMLButtonElement>("[data-dc-close]")?.focus({ preventScroll: true });
+      const card = mounted;
+      if (card && card.dataset.deviceCard === next.dataset.deviceCard && !card.contains(window.document.activeElement)) {
+        card.querySelector<HTMLButtonElement>("[data-dc-close]")?.focus({ preventScroll: true });
       }
     });
   }
