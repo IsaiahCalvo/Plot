@@ -20,7 +20,11 @@ import { rowsFor } from "./sheet/context-menu.ts";
 import { currentItems } from "./sheet/edit-command.ts";
 import { canMoveToSheet, moveToSheetRows } from "./sheet/move-to-sheet-ui.ts";
 import { newProjectDocument } from "./document/new-project.ts";
-import { importSvg, isSvgFileName } from "./sheet/svg-import-ui.ts";
+import { importSvg } from "./sheet/svg-import-ui.ts";
+import { fileRoute } from "./shell/file-import.ts";
+import { normalizePlanImage } from "./document/image-normalize.ts";
+import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, type ImportStep } from "./document/csv-import.ts";
+import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateStartHtml, pickedJobTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
@@ -3993,28 +3997,60 @@ async function editForRecord(value: boolean): Promise<void> {
   render();
 }
 
+let fileImportActive = false;
+
 async function placeUnderlay(file: File): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
-    return;
-  }
-  if (file.size === 0) {
-    setStatus("That file is empty", "error");
-    render();
-    return;
-  }
-  // An SVG becomes Annotations you can edit, not a floor plan (Rayon's Import SVG; sheet/svg-import-ui.ts).
-  if (isSvgFileName(file.name, file.type)) {
-    const said = await importSvg(file);
-    if (said) setStatus(said.words, said.tone ?? "ok");
-    render();
-    return;
-  }
-  // A file dropped on the cover is its site picture: the cover has no floor plan to place.
-  if (findSheet(state.document, state.selectedSheetId)?.kind === "cover") {
-    await putCoverPicture(file);
-    return;
-  }
+  if (!state.document || !state.selectedSheetId || fileImportActive || blocksEdits()) return;
+  const sheetIdAtStart = state.selectedSheetId;
+  const documentAtStart = state.document;
+  const checkTarget = () => {
+    if (state.document !== documentAtStart || state.selectedSheetId !== sheetIdAtStart || blocksEdits()) {
+      throw new Error("The job or sheet changed. Pick the file again.");
+    }
+  };
+  fileImportActive = true;
   try {
+    if (!file.size) throw new Error("That file is empty.");
+    const route = await fileRoute(file);
+    checkTarget();
+    if (route === "table") {
+      if (file.size > 20 * 1024 * 1024) throw new Error("Use a spreadsheet under 20 MB.");
+      const data = inspectTabular(await readTabularRows(file.name, new Uint8Array(await file.arrayBuffer())));
+      checkTarget();
+      const title = file.name.replace(/\.[^.]+$/, "");
+      const section = documentAtStart.sections.find((item) => item.letter === "G")
+        ?? documentAtStart.sections.find((item) => item.sheets.some((sheet) => sheet.id === sheetIdAtStart));
+      if (!section) throw new Error("Add a section before importing data.");
+      let actions: ImportStep[] = [];
+      await showTabularImport(file.name, data, (options) => {
+        const plan = planTabularImport({ document: documentAtStart, title, section: section.letter, data, ...options });
+        actions = plan.actions;
+        return plan;
+      }, async () => {
+        checkTarget();
+        closeFieldSession();
+        const next = applyTabularSteps(documentAtStart, actions);
+        if (next !== documentAtStart) {
+          history.checkpoint({ document: next, label: `Import ${title}`, pickBefore: documentAtStart.selection });
+          state.document = next;
+        }
+        await persistOpen("Imported data");
+      });
+      render();
+      return;
+    }
+    if (route === "image") file = await normalizePlanImage(file);
+    checkTarget();
+    if (route === "image" && file.type === "image/svg+xml") {
+      const said = await importSvg(file);
+      if (said) setStatus(said.words, said.tone ?? "ok");
+      render();
+      return;
+    }
+    if (findSheet(documentAtStart, sheetIdAtStart)?.kind === "cover") {
+      await putCoverPicture(file);
+      return;
+    }
     // A DXF or DWG goes on as a PDF of its lines (sheet/dxf-plan.ts); everything after treats it as a PDF plan.
     let dxfNote = "";
     if (isDxfFile(file) || isDwgFile(file)) {
@@ -4022,6 +4058,7 @@ async function placeUnderlay(file: File): Promise<void> {
       render();
       ({ file, note: dxfNote } = await openDxfPlan(file));
     }
+    checkTarget();
     const before = findSheet(state.document, state.selectedSheetId);
     // A many-page PDF asks which page; a page of another size asks about the scale (audit 6).
     const source = await prepareUnderlay(file, before?.viewport.underlay ?? null, before ? viewportBoxInches(before) : undefined, state.document?.printPaper === "ansiB" ? "half" : "arch-d");
@@ -4040,6 +4077,7 @@ async function placeUnderlay(file: File): Promise<void> {
     if (!state.document || !state.selectedSheetId) {
       return;
     }
+    checkTarget();
     const paper = before ? { ...before.template.paper } : null;
     const titleBlock = before?.titleBlock;
     state.document = applyTracked({
@@ -4111,6 +4149,8 @@ async function placeUnderlay(file: File): Promise<void> {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Plot can't place that Underlay";
     setStatus(message, "error");
+  } finally {
+    fileImportActive = false;
   }
   render();
 }

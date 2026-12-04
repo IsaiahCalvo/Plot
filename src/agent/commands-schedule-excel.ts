@@ -1,3 +1,4 @@
+import { importDestination, inspectTabular, planTabularImport, readTabularRows } from "../document/csv-import.ts";
 import { sameHeading } from "../document/tables/old-headings.ts";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -172,7 +173,27 @@ export async function scheduleExport(ctx: Ctx, args: Args) {
   return { file: out, rows: tableData(doc, id).rows.length, copyKept: step.changed, revision: step.revision };
 }
 
+async function scheduleImportData(ctx: Ctx, args: Args) {
+  const job = openJob(ctx.root, arg(args, 0, "the job"));
+  const file = path.resolve(need(args, "file", "an Excel, CSV, or TSV file"));
+  const data = inspectTabular(await readTabularRows(file, readFileSync(file)));
+  const destination = importDestination(need(args, "into", "devices, table, or bom"));
+  const title = flag(args, "title") ?? path.basename(file, path.extname(file));
+  const section = (flag(args, "section") ?? "G").toUpperCase();
+  const { actions, ...preview } = planTabularImport({ document: job.document, data, mapping: data.mapping, destination, title, section });
+  const detail = { headers: data.headers, mapping: data.mapping, rows: data.records.length, ...preview };
+  if (bool(args, "dry-run") || !actions.length) return { job: job.relative, changed: false, ...detail };
+  const { document: _document, ...step } = applySteps(job, actions, { label: `Import ${title}`, holdPages: true });
+  return { ...step, ...detail };
+}
+
 export const SCHEDULE_EXCEL_COMMANDS: Command[] = [
+  {
+    name: "schedule import-data",
+    usage: "plot schedule import-data <job> --file rows.xlsx --into devices|table|bom [--section G] [--title Title] [--dry-run]",
+    summary: "Import a workbook, CSV, or TSV with detected columns. Use --dry-run to see the mapping and row warnings before saving.",
+    run: scheduleImportData,
+  },
   {
     name: "schedule set",
     usage: 'plot schedule set <job> <schedule> --row C-1-01 --col Location --value "Corridor 104" | --reset',

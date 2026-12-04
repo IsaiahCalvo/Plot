@@ -254,12 +254,15 @@ function cellText(cell: CellObject | undefined): string {
   return cell.w ?? String(cell.v ?? "");
 }
 
-function rowsOf(utils: SheetJs["utils"], sheet: WorkSheet): string[][] {
+type WorkbookRangeCheck = (rows: number, columns: number) => void;
+
+function rowsOf(utils: SheetJs["utils"], sheet: WorkSheet, checkRange?: WorkbookRangeCheck): string[][] {
   const ref = sheet["!ref"];
   if (!ref) {
     return [];
   }
   const range = utils.decode_range(ref);
+  checkRange?.(range.e.r - range.s.r + 1, range.e.c + 1);
   const rows: string[][] = [];
   for (let r = range.s.r; r <= range.e.r; r += 1) {
     const cells: string[] = [];
@@ -293,16 +296,17 @@ function fromHeader(rows: string[][]): string[][] {
  * table is skipped. A `.csv` or `.tsv` file is read as text by Papa, so a
  * port "01" stays "01".
  */
-export async function readXlsxSheet(bytes: Uint8Array): Promise<string[][]> {
+export async function readXlsxSheet(bytes: Uint8Array, checkRange?: WorkbookRangeCheck): Promise<string[][]> {
   if (!isWorkbookBytes(bytes)) {
+    if (checkRange) throw new Error("Plot could not read this workbook. Save it as XLSX, CSV or TSV and try again.");
     return fromHeader(parseDelimited(strFromU8(bytes)));
   }
   // Loaded on the first import only: SheetJS is ~400 kB, and most sessions never read a workbook.
-  return readXlsxSheetWith(await import("xlsx"), bytes);
+  return readXlsxSheetWith(await import("xlsx"), bytes, checkRange);
 }
 
 /** readXlsxSheet with SheetJS already loaded: the server reads the job's Excel before it writes over it. */
-export function readXlsxSheetWith(sheetjs: SheetJs, bytes: Uint8Array): string[][] {
+export function readXlsxSheetWith(sheetjs: SheetJs, bytes: Uint8Array, checkRange?: WorkbookRangeCheck): string[][] {
   if (!isWorkbookBytes(bytes)) {
     return fromHeader(parseDelimited(strFromU8(bytes)));
   }
@@ -314,7 +318,7 @@ export function readXlsxSheetWith(sheetjs: SheetJs, bytes: Uint8Array): string[]
   }
   const hidden = new Set((book.Workbook?.Sheets ?? []).filter((sheet) => sheet.Hidden).map((sheet) => sheet.name));
   const visible = book.SheetNames.filter((name) => !hidden.has(name));
-  const tables = visible.map((name) => rowsOf(sheetjs.utils, book.Sheets[name]!));
+  const tables = visible.map((name) => rowsOf(sheetjs.utils, book.Sheets[name]!, checkRange));
   const withTag = tables.findIndex((rows) => rows.slice(0, HEADER_SEARCH_ROWS).some(isTagHeader));
   const at = withTag >= 0 ? withTag : 0;
   const all = tables[at] ?? [];

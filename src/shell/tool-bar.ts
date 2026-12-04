@@ -1,3 +1,4 @@
+import { FILE_ACCEPT } from "./file-import.ts";
 import type { DeskTool } from "../sheet/draw-ui.ts";
 import type { ArcConstruction, CircleConstruction } from "../document/shapes.ts";
 import { chromeState, type FlyoutName } from "./chrome-state.ts";
@@ -24,8 +25,7 @@ export { paintCommandPrompt } from "./command-bar.ts";
  * Undo, Redo, Snap and zoom live in the bottom-right strip, not here.
  */
 
-const FILE_ACCEPT =
-  ".pdf,.dxf,.dwg,image/png,image/jpeg,image/jpg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp,.svg,image/svg+xml";
+
 
 /** One control in the dock: a tool it arms, or a verb it forwards to. */
 type Entry =
@@ -36,7 +36,7 @@ type Entry =
 type Group = { id: FlyoutName; title: string; faces: readonly Entry[]; menu: readonly Entry[] };
 
 const t = (tool: DeskTool): Entry => ({ kind: "tool", tool });
-const floorPlan: Entry = { kind: "file", label: "Place floor plan", icon: "image" };
+const floorPlan: Entry = { kind: "file", label: "Import plan or data", icon: "image" };
 const block: Entry = { kind: "verb", label: "Block", icon: "block", key: keyText("panel-stencil"), attrs: "data-focus-stencil" };
 const notesFrame: Entry = { kind: "verb", label: "Keynotes frame", icon: "notes", key: "N", attrs: `data-forward="[data-add-notes]"` };
 const marker: Entry = { kind: "verb", label: "Keynote", icon: "marker", key: MARKER_KEY, attrs: `data-forward="[data-place-marker]"` };
@@ -78,7 +78,7 @@ function menuRowHtml(entry: Entry, armed: DeskTool): string {
     // Both words, shown by the dock slot's `data-has-underlay`: the dock is then
     // the same markup on a plan Sheet and on a schedule, so a Sheet switch keeps
     // its 480 nodes instead of building them again (8 ms a switch, 2026-10-21).
-    return `<label class="menu-item" role="menuitem">${icon(entry.icon)}<span><span class="if-underlay">Replace floor plan…</span><span class="if-no-underlay">Place floor plan…</span></span><input type="file" class="sr-file" data-underlay-file accept="${FILE_ACCEPT}" /></label>`;
+    return `<label class="menu-item" role="menuitem">${icon(entry.icon)}<span>Import plan or data…</span><input type="file" class="sr-file" data-underlay-file accept="${FILE_ACCEPT}" /></label>`;
   }
   return `<button type="button" class="menu-item" role="menuitem" data-face ${entry.attrs}>${icon(entry.icon)}<span>${entry.label}</span>${entry.key ? `<kbd>${typedHint(entry.key)}</kbd>` : ""}</button>`;
 }
