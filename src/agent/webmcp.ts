@@ -87,7 +87,11 @@ export function installWebMcp(execute: Execute, environment: Environment = globa
       return callPlotTool(tools, definition.name, input, execute);
     },
   }))).then((results) => {
-    if (results.some((result) => result.status === "rejected")) dispose();
+    results.forEach((result, index) => {
+      if (result.status === "rejected" && !controller.signal.aborted) {
+        console.warn(`Plot could not register ${tools[index]?.name}.`, result.reason);
+      }
+    });
   });
   installations.set(context, { dispose });
   const wait = retiring.get(context);

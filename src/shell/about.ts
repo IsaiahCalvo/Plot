@@ -53,6 +53,7 @@ export function renderAboutDialogHtml(): string {
           <button type="button" class="p-btn is-icon dialog-x" data-about-close aria-label="Close">${icon("x", 14)}</button>
         </div>
         <p class="about-lead">Shop drawings for low-voltage contractors. Plot uses these free parts, with thanks.</p>
+        <p><a href="https://kalvoe.com/privacy" target="_blank" rel="noopener noreferrer">Privacy</a> · <a href="https://kalvoe.com/terms" target="_blank" rel="noopener noreferrer">Terms</a> · <a href="https://kalvoe.com/docs/plot" target="_blank" rel="noopener noreferrer">Docs</a></p>
         <ul class="about-credits">${rows}</ul>
       </div>
     </div>`;

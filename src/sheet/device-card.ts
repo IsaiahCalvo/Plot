@@ -4,6 +4,7 @@ import type { PlotSelection } from "../document/notes.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { deviceField, findBlock, isIpDevice, type Device } from "../document/device.ts";
 import { breakpointFor } from "../shell/layout.ts";
+import { morphInner } from "../shell/paint-slots.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import { blockLabel, tileWords } from "./stencil.ts";
 import { armTool, selection as selectionStore } from "../shell/contracts.ts";
@@ -120,6 +121,7 @@ type Wiring = {
 
 let wiring: Wiring | null = null;
 let mounted: HTMLElement | null = null;
+let mountedKey = "";
 /** What the card shows: a Device id, or a note by Sheet and id. */
 let showing: { kind: "device"; id: string } | { kind: "note"; sheetId: string; noteId: string } | null = null;
 let dismissed = "";
@@ -134,6 +136,7 @@ function keyOf(selection: PlotSelection | null): string {
 function unmount(): void {
   mounted?.remove();
   mounted = null;
+  mountedKey = "";
   cardScrolled = false;
 }
 
@@ -161,10 +164,25 @@ function paint(): void {
   const host = window.document.createElement("div");
   host.innerHTML = html;
   const next = host.firstElementChild as HTMLElement;
+  const key = showing.kind === "device"
+    ? JSON.stringify(["device", showing.id])
+    : JSON.stringify(["note", showing.sheetId, showing.noteId]);
+  if (mounted && mountedKey === key) {
+    // Keep the controls in place: a blur can save while the next tap is still in progress.
+    morphInner(mounted, next.innerHTML);
+    return;
+  }
   if (mounted) mounted.replaceWith(next);
   else window.document.body.append(next);
   mounted = next;
+  mountedKey = key;
   bindCard(next);
+  // Finish the opening tap before focusing so its default action cannot move focus back to the desk.
+  window.requestAnimationFrame(() => {
+    if (mounted === next && !next.contains(window.document.activeElement)) {
+      next.querySelector<HTMLButtonElement>("[data-dc-close]")?.focus({ preventScroll: true });
+    }
+  });
   if (showing.kind === "device") {
     const id = showing.id;
     const mark = window.document.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(id)}"]`);
@@ -261,12 +279,20 @@ function bindCard(card: HTMLElement): void {
     const id = card.dataset.deviceCard;
     if (id) armPhoneMove([{ kind: "device", id }]);
   });
-  card.querySelector("[data-dc-close]")?.addEventListener("click", () => {
+  const close = () => {
+    if (card.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     const restore = cardScrolled;
     dismissed = keyOf(selectionStore.get());
     showing = null;
     unmount();
     if (restore) window.dispatchEvent(new CustomEvent("plot:device-card-closed"));
+  };
+  card.querySelector("[data-dc-close]")?.addEventListener("click", close);
+  card.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
   });
   card.querySelector<HTMLSelectElement>('[data-dc-link="typical"]')?.addEventListener("change", (event) => {
     const edit = linkSelectAction(event.currentTarget as HTMLSelectElement);

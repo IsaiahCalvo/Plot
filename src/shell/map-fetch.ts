@@ -8,7 +8,7 @@ import type { Footprint, MapSource } from "../document/map-sources.ts";
  * fails with NO_LOCAL_APP.
  */
 
-export const NO_LOCAL_APP = "Maps need the Plot app on your computer. This test site can't reach map services.";
+export const NO_LOCAL_APP = "Maps need the Plot app on your computer.";
 const OFFLINE = "Plot can't reach the map service. Check your internet connection, then try again.";
 
 /** Fetches JSON from the local map door, turning every failure into one plain sentence. */

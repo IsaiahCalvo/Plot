@@ -2954,6 +2954,7 @@ label.dock-btn {
 }
 
 .is-phone .region-tool-bar {
+  z-index: calc(var(--z-drawer) + 2);
   max-width: calc(100% - var(--sp-4));
   margin-bottom: var(--sp-2);
 }
@@ -2982,6 +2983,14 @@ label.dock-btn {
   row-gap: var(--sp-2);
 }
 
+#app .is-phone [data-place-stack] :is(.command-card, .command-bar) {
+  height: auto;
+}
+
+#app .is-phone [data-place-stack] :is([data-place-repeat], .command-done) {
+  min-height: 44px;
+}
+
 .is-phone .command-modes .seg-item {
   white-space: nowrap;
 }
@@ -2994,7 +3003,7 @@ label.dock-btn {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-15);
-  height: 40px;
+  height: 44px;
   padding: 0 var(--sp-3);
   border: 0;
   border-radius: var(--r-menu);
@@ -3113,7 +3122,7 @@ label.dock-btn {
 }
 
 #app .is-phone .phone-pane-tabs .seg-item {
-  height: 36px;
+  height: 44px;
 }
 
 /* In the Layers drawer the tabs name the pane, so its own header steps aside. */
@@ -3150,11 +3159,11 @@ label.dock-btn {
 
 #app .is-phone .strip-btn,
 #app .is-phone .scale-btn {
-  height: 40px;
+  height: 44px;
 }
 
 #app .is-phone .strip-btn {
-  width: 40px;
+  width: 44px;
 }
 
 .is-phone .phone-tiles {

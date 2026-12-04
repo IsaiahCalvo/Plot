@@ -34,7 +34,7 @@ const toolCommands = {
   plot_apply_field_changes: "job field-changes",
 };
 
-function argvFor(name: string, args: Record<string, unknown>, local: boolean): string[] {
+function argvFor(name: string, args: Record<string, unknown>): string[] {
   const command = Object.entries(toolCommands).find(([tool]) => tool === name)?.[1];
   if (!command) throw new Error(`Plot has no command for "${name}".`);
   const argv = (name === "plot_update_typical" && args.wiring ? "typical wiring" : command).split(" ");
@@ -44,7 +44,7 @@ function argvFor(name: string, args: Record<string, unknown>, local: boolean): s
   };
   const typical = typeof args.typical === "string" ? args.typical : undefined;
   const pkg = typeof args.packagePath === "string" ? args.packagePath : undefined;
-  if (pkg) argv.push(local ? path.resolve(pkg) : pkg);
+  if (pkg) argv.push(path.resolve(pkg));
   if (typical && name !== "plot_place_typical") argv.push(typical);
   if (name === "plot_get_typical") argv.push("--wiring-spec=true");
   for (const key of ["kind", "family", "title", "subtitle", "ingress", "egress", "fireAlarm", "sheet", "out", "accept"]) flag(key, args[key]);
@@ -63,6 +63,8 @@ function argvFor(name: string, args: Record<string, unknown>, local: boolean): s
     flag("typical", typical);
     flag("at", `${args.x},${args.y}`);
   }
+  if (typeof args.pin === "boolean") argv.push(`--pin=${args.pin}`);
+  if (args.force === true && (name === "plot_create_typical" || args.wiring)) argv.push("--force");
   flag("wiring", args.wiring);
   return argv;
 }
@@ -94,14 +96,20 @@ async function execute(options: ServerOptions, name: string, args: Record<string
   const file = typeof args.file === "string" ? checkedFile(args.file) : args.job ? undefined : options.file;
   const remote = file ? undefined : options.remote;
   const job = file ?? (typeof args.job === "string" ? args.job : undefined);
-  const root = file ? commandTarget(options.root, file) : options.root;
+
   const run = async (words: string[], needsJob: boolean): Promise<unknown> => {
     requireNoStdin(words);
     const nightly = words.includes("--nightly");
     words = words.filter((word) => word !== "--nightly");
+    let root = options.root;
     const found = findCommand(words, true);
     if (found && job && cliJobCommand(found.command.usage, found.command.name)) {
-      words = [...words.slice(0, found.command.name.split(" ").length), job, ...words.slice(found.command.name.split(" ").length)];
+      const slot = found.command.name.split(" ").length;
+      const value = words[slot];
+      if (needsJob || !value || value.startsWith("-")) {
+        if (file) root = commandTarget(options.root, file);
+        words = [...words.slice(0, slot), job, ...words.slice(value === "" && !needsJob ? slot + 1 : slot)];
+      }
     } else if (needsJob) {
       throw new Error("Give a .plt with --file or file, or name a job.");
     }
@@ -114,12 +122,14 @@ async function execute(options: ServerOptions, name: string, args: Record<string
   if (name === "plot_run_command" && Array.isArray(args.argv) && args.argv.every((word) => typeof word === "string")) {
     return run(args.argv, false);
   }
-  const argv = argvFor(name, args, !remote);
+  const argv = argvFor(name, args);
   return run(argv, true);
 }
 
+type Frame = { body: Buffer; framed: boolean } | { error: string; framed: true };
+
 /** Newline is MCP's stdio framing. Also accept LSP-style byte-counted messages. */
-async function* frames(input: Readable) {
+async function* frames(input: Readable): AsyncGenerator<Frame> {
   let bytes = Buffer.alloc(0);
   let length: number | undefined;
   const separator = Buffer.from("\r\n\r\n");
@@ -143,9 +153,12 @@ async function* frames(input: Readable) {
         const headers = bytes.subarray(0, end).toString("ascii");
         const value = /^Content-Length:[ \t]*(\d+)[ \t]*\r?$/im.exec(headers)?.[1];
         const size = Number(value);
-        if (!Number.isSafeInteger(size) || size < 1 || size > maxMessageBytes) throw new Error("Invalid Content-Length.");
-        length = size;
         bytes = bytes.subarray(end + separator.length);
+        if (!Number.isSafeInteger(size) || size < 1 || size > maxMessageBytes || headers.match(/^Content-Length:/gim)?.length !== 1) {
+          yield { error: "Invalid Content-Length.", framed: true };
+          continue;
+        }
+        length = size;
       } else {
         const body = bytes.subarray(0, newline);
         bytes = bytes.subarray(newline + 1);
@@ -155,7 +168,10 @@ async function* frames(input: Readable) {
     }
     if (bytes.length > maxMessageBytes) throw new Error("MCP message is too large.");
   }
-  if (length !== undefined) throw new Error("Incomplete Content-Length message.");
+  if (length !== undefined) {
+    yield { error: "Incomplete Content-Length message.", framed: true };
+    return;
+  }
   if (bytes.toString("utf8").trim()) yield { body: bytes, framed: false };
 }
 
@@ -197,11 +213,11 @@ async function dispatch(body: Buffer, options: ServerOptions): Promise<Response 
 export async function serveMcp(input: Readable, output: Writable, options: ServerOptions): Promise<void> {
   const config = { ...options, file: options.file ? checkedFile(options.file) : undefined };
   // Process in order so retries and back-to-back edits see the last saved revision.
-  for await (const { body, framed } of frames(input)) {
-    const response = await dispatch(body, config);
+  for await (const frame of frames(input)) {
+    const response = "body" in frame ? await dispatch(frame.body, config) : fail(null, -32700, frame.error);
     if (response === undefined) continue;
     const json = JSON.stringify(response);
-    const message = framed ? `Content-Length: ${Buffer.byteLength(json)}\r\n\r\n${json}` : `${json}\n`;
+    const message = frame.framed ? `Content-Length: ${Buffer.byteLength(json)}\r\n\r\n${json}` : `${json}\n`;
     await new Promise<void>((resolve, reject) => output.write(message, (error) => error ? reject(error) : resolve()));
   }
 }

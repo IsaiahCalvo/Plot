@@ -1,3 +1,4 @@
+import { TERMINAL_ROLES } from "../document/typical-gen/types.ts";
 import { TYPICAL_KINDS } from "../document/typicals.ts";
 
 type Schema = {
@@ -27,6 +28,8 @@ const sheet = text("Drawing number such as B01, or its sheet id.");
 const block = text("Block name or id. Use plot_list_symbols to look one up.");
 const coordinate = (axis: string) => number(`${axis} in viewport inches from the top left.`);
 const metadata = {
+  pin: boolean("Keep the Typical on a detail sheet even when no Device uses it."),
+  force: boolean("Accept wiring that fails lint."),
   title: words("Words after the Typical code."),
   subtitle: words("Heading below the title."),
   ingress: words("Ingress operation."),
@@ -39,7 +42,7 @@ const metadata = {
 const wiringObject = (properties: Record<string, Schema>, required: readonly string[] = []): Schema => ({
   ...object(properties, required), additionalProperties: true,
 });
-const terminal = wiringObject({ name: text("Terminal name, unique on the part.") }, ["name"]);
+const terminal = wiringObject({ name: text("Terminal name, unique on the part."), role: { ...text("Terminal role."), enum: TERMINAL_ROLES } }, ["name"]);
 const landing = object({ part: text("Part id."), terminal: text("Terminal name on that part.") }, ["part", "terminal"]);
 const conductor = wiringObject({
   color: text("Conductor color."),
@@ -59,6 +62,10 @@ const wiring: Schema = {
       kind: text("Plot part type, such as cardReader, doorContact, or camera."),
       label: text("Part label."),
       productId: words("Catalog product id."),
+      size: object({ w: number("Width in inches."), h: number("Height in inches."), d: number("Depth in inches.") }, ["w", "h", "d"]),
+      mount: object({ heightIn: number("Mounting height in inches."), ref: { ...text("Height reference."), enum: ["floor", "frameTop", "ceiling"] } }, ["heightIn", "ref"]),
+      slot: text("Elevation slot, such as wallLatch, frameHead, ceiling, or wall."),
+      face: { ...text("Door face."), enum: ["entry", "exit", "both"] },
       terminals: array(terminal),
     }, ["id", "kind", "label", "terminals"])),
     cables: array(wiringObject({
@@ -91,9 +98,9 @@ export function plotTools(mode: "browser" | "stdio") {
   const jobInput = (properties: Record<string, Schema> = {}, required: readonly string[] = []) =>
     object({ ...target, ...properties }, required);
   const packageInput: Record<string, Schema> = stdio
-    ? { packagePath: text("Path to a .kvjob on the machine that runs the command.") }
-    : { packageBase64: text("Base64 of the .kvjob ZIP file.") };
-  const packageRequired = Object.keys(packageInput);
+    ? { packagePath: text("Path to a .kvjob. Relative paths resolve on the machine running plot mcp. With PLOT_URL, the server must be able to read that absolute path.") }
+    : { packageBase64: text("Base64 of the .kvjob ZIP file."), pickFile: boolean("Ask the user to choose a .kvjob file. Also opens when base64 is omitted.") };
+  const packageRequired = stdio ? ["packagePath"] : [];
   return [
     tool("list_commands", "List available Plot commands and how to call them.", object({})),
     tool("run_command", "Run a Plot command. Discover names and arguments with plot_list_commands.", stdio
@@ -117,7 +124,7 @@ export function plotTools(mode: "browser" | "stdio") {
       typical, ...metadata, wiring,
     }, ["typical"]), EDIT),
     tool("delete_typical", "Delete an unused Typical.", jobInput({ typical }, ["typical"]), EDIT),
-    tool("place_typical", "Place a Device of a Block and assign it this Typical.", jobInput({
+    tool("place_typical", "Place a Device on a Section B plan sheet, such as B01, and assign this Typical. Use library:A1 to bring in a library Typical. Plot generates Section L or O detail sheets when a Device uses the Typical or it is pinned.", jobInput({
       typical, sheet, block, x: coordinate("X"), y: coordinate("Y"),
     }, ["typical", "sheet", "block", "x", "y"]), ADD),
     tool("get_project", "Read the project summary.", jobInput()),

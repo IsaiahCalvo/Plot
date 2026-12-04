@@ -93,8 +93,47 @@ describe("plot mcp", () => {
       Buffer.from(line({ jsonrpc: "2.0", id: 3, result: {} })),
     ]);
     expect(await exchange(input)).toEqual(expected);
-    await expect(exchange(["Content-Length: 20\r\n\r\n{}"])).rejects.toThrow("Incomplete Content-Length");
+    expect(await exchange(["Content-Length: 20\r\n\r\n{}"])).toEqual(
+      framed({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Incomplete Content-Length message." } }),
+    );
   });
+
+  it("reports malformed lengths and continues with the next frame", async () => {
+    for (const length of ["oops", "-1", "0", "999999999999999999", "1\r\nContent-Length: 2"]) {
+      const next = framed(request(1, "ping"));
+      expect(await exchange([`Content-Length: ${length}\r\n\r\n`, next])).toEqual(Buffer.concat([
+        framed({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Invalid Content-Length." } }),
+        framed({ jsonrpc: "2.0", id: 1, result: {} }),
+      ]));
+    }
+  });
+
+  it("keeps explicit job slots and fills omitted or empty slots for a bound file", async () => {
+    const bound = await fixture("Bound", "Bound School");
+    await fixture("Other", "Other School");
+    const replies = await lines([
+      call(1, "plot_run_command", { argv: ["job", "show"] }),
+      call(2, "plot_run_command", { argv: ["job", "show", "Other"] }),
+      call(3, "plot_run_command", { argv: ["job", "show", ""] }),
+      call(4, "plot_run_command", { argv: ["typical", "new", "--kind", "door", "--pin", "true"] }),
+      call(5, "plot_run_command", { argv: ["typical", "edit", "Bound", "A1", "--pin", "false"] }),
+      call(6, "plot_create_typical", { kind: "door", pin: true, force: true }),
+      call(7, "plot_update_typical", { typical: "A2", pin: false }),
+    ], bound);
+    expect(replies.slice(0, 3).map((reply) => value(reply))).toMatchObject([
+      { project: "Bound School" }, { project: "Other School" }, { project: "Bound School" },
+    ]);
+    value(replies[3]);
+    for (const reply of replies.slice(4)) value(reply);
+  });
+
+  it("accepts an equals-sign file argument", async () => {
+    const bound = await fixture("Bound", "Bound School");
+    const child = promisify(execFile)(process.execPath, [cli, "mcp", `--file=${bound}`, "--root", root], { timeout: 25000 });
+    child.child.stdin!.end(line(call(1, "plot_get_project")));
+    const { stdout } = await child;
+    expect(value(JSON.parse(stdout))).toMatchObject({ project: "Bound School" });
+  }, 30_000);
 
   it("acts on the selected PLT, supports individual overrides and leaves rejected writes out", async () => {
     file = await fixture("First", "First School");
@@ -219,7 +258,7 @@ describe("plot mcp", () => {
       expect(value(replies[1])).toMatchObject({ project: "Local School" });
       expect(seen).toEqual([
         { method: "POST", url: "/api/agent/run", body: { argv: ["job", "show", "Live"] } },
-        { method: "POST", url: "/api/agent/run", body: { argv: ["job", "field-changes", "Live", "return.kvjob", "--pick=shared-id=C-1-01"] } },
+        { method: "POST", url: "/api/agent/run", body: { argv: ["job", "field-changes", "Live", path.resolve("return.kvjob"), "--pick=shared-id=C-1-01"] } },
       ]);
     } finally {
       await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
