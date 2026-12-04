@@ -24,6 +24,11 @@ describe("construction release media details", () => {
     }
   });
 
+  it.each([["M92", "cable-n3"], ["M93", "cable-n1"], ["M94", "cable-n4"]])("%s counts only the fiber backbone as a field run", (code, cableTypeId) => {
+    const typical = BUILTIN_MEDIA.find((item) => item.wiring?.code === code)!;
+    expect(typical.defaultCable).toEqual({ kind: "list", items: [{ cableTypeId, count: 1 }] });
+  });
+
   it("provides distinct legend codes for each cable choice", () => {
     const codes = [...defaultCableTypes(), ...onDemandCableTypes()].map((cable) => cable.code);
     expect(new Set(codes).size).toBe(codes.length);
@@ -94,4 +99,10 @@ it("keeps the existing cellular, access and wired panic details in the library",
   expect(detail("M12").wiring?.cables.map((cable) => cable.code)).toContain("A1");
   expect(detail("I31").defaultCable).toEqual({ kind: "list", items: [{ cableTypeId: "cable-l3", count: 1 }] });
   expect(detail("I31").parts.some((part) => part.partNumber === "HUSD-15BL")).toBe(true);
+});
+
+it("uses singular BOM labels for one plotted field device", () => {
+  const doc = placedJob();
+  expect(bomSchedule({ ...doc, devices: [doc.devices[0]!] }).total?.[6])
+    .toContain("1 field device + 0 head-end controllers = 1 device.");
 });

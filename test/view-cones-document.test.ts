@@ -1,3 +1,4 @@
+import { along } from "../src/document/range-geometry.ts";
 import { coneClipBox } from "../src/document/view-cone-colors.ts";
 import { viewportBoxInches } from "../src/document/sheet.ts";
 import { readFileSync } from "node:fs";
@@ -5,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { applyAction } from "../src/document/index.ts";
 import { isLayerHidden, LAYER_VIEW_CONES } from "../src/document/layers.ts";
 import { parsePlot, type PlotDocument } from "../src/document/model.ts";
-import type { PdfPageBuilder } from "../src/document/pdf-write.ts";
+import { PdfPageBuilder } from "../src/document/pdf-write.ts";
 import { drawViewCones } from "../src/document/print-view-cones.ts";
 import { allSheets } from "../src/document/sheet.ts";
 import { cameraOptics, deviceViewCone } from "../src/document/view-cone-resolve.ts";
@@ -85,6 +86,28 @@ describe("view cones in a job", () => {
     expect(clip.x).toBeGreaterThanOrEqual(0);
     expect(clip.x + clip.w).toBeLessThanOrEqual(view.w + 1e-9);
     expect(clip.y + clip.h).toBeLessThanOrEqual(view.h + 1e-9);
+  });
+
+  it.each([0, 90, 180])("prints the aim shaft at %i degrees in PDF coordinates", (headingDeg) => {
+    const document = demo();
+    const aimed = { ...camera(document, "C-1-01"), view: { headingDeg } };
+    const onlyCamera = { ...document, devices: [aimed] };
+    const withCones = applyAction({
+      document: onlyCamera,
+      action: { type: "setSheetLayerHidden", sheetId: "B1", layerId: LAYER_VIEW_CONES, hidden: false },
+    });
+    const page = new PdfPageBuilder();
+    drawViewCones(page, withCones, sheetOf(withCones, "B1"));
+    const strokes = [...page.build().operators.matchAll(/^(-?[\d.]+) (-?[\d.]+) m (-?[\d.]+) (-?[\d.]+) l S$/gm)];
+    expect(strokes).toHaveLength(3);
+    const [x0, y0, x1, y1] = strokes[0]!.slice(1).map(Number);
+    const dx = x1! - x0!;
+    const dy = y1! - y0!;
+    const length = Math.hypot(dx, dy);
+    expect(length).toBeGreaterThan(0);
+    const expected = along(headingDeg);
+    expect(dx / length).toBeCloseTo(expected.dx);
+    expect(dy / length).toBeCloseTo(-expected.dy);
   });
 
   it("cuts cones at a photo's edge, and at the frame alone over a Faded line drawing", () => {

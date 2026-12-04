@@ -62,9 +62,9 @@ function fiber(code: string, cable: "N1" | "N3" | "N4", medium: string, sfp: str
     equipment("LAN", "Remote Network Device", [port("ETH", "LAN", "rj45")]),
     { ...equipment("SFP", "Duplex LC SFP", [], `TP-Link, Duplex LC SFP, ${sfp}`), qty: 2 },
   ], [
-    ["A4", "SW:ETH", "BASE:ETH", true], [cable, "BASE:OPT", "LIUA:IN"],
+    ["A4", "SW:ETH", "BASE:ETH"], [cable, "BASE:OPT", "LIUA:IN"],
     [cable, "LIUA:OUT", "LIUB:IN", true], [cable, "LIUB:OUT", "REMOTE:OPT"],
-    ["A4", "REMOTE:ETH", "LAN:ETH", true], ["", "", "BASE:AC"], ["", "", "REMOTE:AC"],
+    ["A4", "REMOTE:ETH", "LAN:ETH"], ["", "", "BASE:AC"], ["", "", "REMOTE:AC"],
   ], [
     "Fit one matching SFP at each converter. Fit matching LC adapter plates and terminate the backbone at both LIUs. Install duplex LC patch cords matched to the backbone fiber.",
     "Confirm transmit-to-receive polarity and test the installed fiber against the approved loss budget.",

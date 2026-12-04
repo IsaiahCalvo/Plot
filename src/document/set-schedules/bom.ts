@@ -2375,7 +2375,8 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
   const headEndWords = underHeadEnd.length ? `Head End buys the ${underHeadEnd.length === 1 ? "" : `${underHeadEnd.length} `}${models.length === 1 ? models[0]! : "Verkada"} ${underHeadEnd.length === 1 ? "controller" : "controllers"}.` : "";
   const plotted = host.devices.filter((device) => device.placement.kind === "placed" && blockOf(host, device)?.categoryId !== "furniture");
   const plottedHeadEnd = plotted.filter((device) => blockOf(host, device)?.figure === "acp" || boards.has(device.id)).length;
-  const plottedWords = plotted.length ? `Plotted: ${plotted.length - plottedHeadEnd} field devices + ${plottedHeadEnd} head-end controller${plottedHeadEnd === 1 ? "" : "s"} = ${plotted.length} devices.` : "";
+  const plottedField = plotted.length - plottedHeadEnd;
+  const plottedWords = plotted.length ? `Plotted: ${plottedField} field device${plottedField === 1 ? "" : "s"} + ${plottedHeadEnd} head-end controller${plottedHeadEnd === 1 ? "" : "s"} = ${plotted.length} device${plotted.length === 1 ? "" : "s"}.` : "";
   const totalWords = [leftOutWords(host, riding), headEndWords, plottedWords].filter(Boolean).map((words) => (/[.]$/.test(words) ? words : `${words}.`)).join(" ");
   const locked = (list: readonly SetGroup[]): SetGroup[] => list.map((group) => ({ ...group, rows: group.rows.map((row) => (row.target?.startsWith(BOM_ITEM_ROW) ? row : { ...row, locked: COUNTED })) }));
   const baseGroups = locked([deviceGroup(host, own.filter((device) => !poles.includes(device) && !boards.has(device.id))), poleGroup(poles), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, [...moved, ...host.devices.filter((device) => statusOf(device) === "existing" && !!device.relocatedFrom)]), headEndGroup(host), cableGroup(host, devices), pathwayGroup(host)]);
