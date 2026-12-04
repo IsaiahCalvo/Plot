@@ -16,6 +16,7 @@ const GROUPS: readonly { readonly kind: Exclude<FieldSuggestion["kind"], "ambigu
   { kind: "move", title: "Moved" },
   { kind: "tag", title: "Retagged" },
   { kind: "location", title: "New Location" },
+  { kind: "description", title: "Field notes and descriptions" },
   { kind: "new", title: "Found in the field" },
   { kind: "redline", title: "Red lines" },
 ];

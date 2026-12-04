@@ -1,4 +1,5 @@
-import { strFromU8, unzipSync } from "fflate";
+import { strFromU8 } from "fflate";
+import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
 import { PDFDocument } from "pdf-lib";
 import { deviceSuiteId } from "./device.ts";
 import { blockForItem, categoryForLibrary } from "./field-changes.ts";
@@ -71,8 +72,9 @@ const isFraction = (p: unknown): p is Fraction => !!p && Number.isFinite((p as F
 export function readWalkFile(bytes: Uint8Array): WalkFile {
   let files: Record<string, Uint8Array>;
   try {
-    files = unzipSync(bytes);
-  } catch {
+    files = safeUnzip(bytes);
+  } catch (error) {
+    if (error instanceof ArchiveLimitError) throw error;
     throw new Error("This is not a job file. Pick a .kvjob file Walkthru made.");
   }
   const raw = files["package.json"];

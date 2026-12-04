@@ -1,4 +1,5 @@
-import { strFromU8, unzipSync } from "fflate";
+import { strFromU8 } from "fflate";
+import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
 
 /**
  * The words inside an Office file he drops on the New Typical window: a Visio
@@ -33,8 +34,9 @@ function decode(xml: string): string {
 export function officeWords(bytes: Uint8Array): string {
   let files: Record<string, Uint8Array>;
   try {
-    files = unzipSync(bytes, { filter: (file) => holdsWords(file.name) });
-  } catch {
+    files = safeUnzip(bytes, holdsWords);
+  } catch (error) {
+    if (error instanceof ArchiveLimitError) throw error;
     return "";
   }
   return Object.keys(files)
