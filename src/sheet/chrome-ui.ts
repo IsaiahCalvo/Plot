@@ -1,3 +1,4 @@
+import { FILE_ACCEPT } from "../shell/file-import.ts";
 import type { PlotDocument, Section } from "../document/model.ts";
 import { allSheets } from "../document/sheet.ts";
 import { PLOT_NAME_MAX } from "../document/names.ts";
@@ -221,15 +222,15 @@ export function renderEmptyDeskActionsHtml(_kind: "project"): string {
 
 /** §10 — the line inside an empty Viewport. */
 export const EMPTY_VIEWPORT_COPY =
-  "Drop a floor-plan PDF, DXF or picture here, or pick one.";
+  "Drop a floor plan or data file here, or pick one.";
 
 export function renderViewportEmptyHtml(): string {
   return `
     <div class="viewport-empty" data-viewport-empty>
       <div class="viewport-empty-card">
         <p>${EMPTY_VIEWPORT_COPY}</p>
-        <label class="p-btn is-primary viewport-file-btn">Place floor plan
-          <input type="file" class="sr-file" data-underlay-file accept=".pdf,.dxf,.dwg,image/png,image/jpeg,image/jpg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp,.svg,image/svg+xml" />
+        <label class="p-btn is-primary viewport-file-btn">Import plan or data
+          <input type="file" class="sr-file" data-underlay-file accept="${FILE_ACCEPT}" />
         </label>
       </div>
     </div>`;

@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+import { write, utils } from "xlsx";
+import { applyTabularSteps, inspectTabular, parseScheduleCsv, planTabularImport, readTabularRows } from "../src/document/csv-import.ts";
+import { detectImageFormat, normalizePlanImage } from "../src/document/image-normalize.ts";
+import { createProject } from "../src/document/model.ts";
+import { encodeScanPng } from "../src/document/scan-clean.ts";
+import { customTablesOf } from "../src/document/tables/custom.ts";
+import { FILE_ACCEPT, fileRoute } from "../src/shell/file-import.ts";
+
+const pixel = () => encodeScanPng({ width: 1, height: 1, channels: 3, pixels: Uint8Array.of(255, 0, 0) });
+const bmp = () => {
+  const bytes = new Uint8Array(58);
+  const view = new DataView(bytes.buffer);
+  bytes.set([66, 77]);
+  view.setUint32(10, 54, true);
+  view.setUint32(14, 40, true);
+  view.setUint32(18, 1, true);
+  view.setUint32(22, 1, true);
+  view.setUint16(26, 1, true);
+  view.setUint16(28, 24, true);
+  bytes.set([0, 0, 255], 54);
+  return bytes;
+};
+
+function tiff() {
+  const fields = [[256, 1], [257, 1], [258, 8], [259, 1], [262, 1], [273, 98], [279, 1]];
+  const bytes = new Uint8Array(99);
+  const view = new DataView(bytes.buffer);
+  bytes.set([73, 73, 42, 0, 8]);
+  view.setUint16(8, fields.length, true);
+  fields.forEach(([tag, value], index) => {
+    const offset = 10 + index * 12;
+    view.setUint16(offset, tag!, true);
+    view.setUint16(offset + 2, 3, true);
+    view.setUint32(offset + 4, 1, true);
+    view.setUint16(offset + 8, value!, true);
+  });
+  bytes[98] = 50;
+  return bytes;
+}
+
+const utf8 = (value: string) => new TextEncoder().encode(value);
+
+describe("plan images", () => {
+  it("detects byte signatures and preserves native image types", async () => {
+    const jpeg = Uint8Array.of(255, 216, 255, 192, 0, 8, 8, 0, 1, 0, 1, 1, 255, 217);
+    for (const [bytes, type] of [[pixel(), "image/png"], [jpeg, "image/jpeg"], [utf8('<!-- Plan --><svg xmlns="http://www.w3.org/2000/svg"/>'), "image/svg+xml"]] as const) {
+      const original = new File([new Uint8Array(bytes)], "plan.dat", { type: "application/pdf" });
+      const normalized = await normalizePlanImage(original);
+      expect(normalized.type).toBe(type);
+      expect(new Uint8Array(await normalized.arrayBuffer())).toEqual(bytes);
+    }
+    expect(detectImageFormat(utf8("GIF89a"))).toBe("gif");
+    expect(detectImageFormat(utf8("\0\0\0\x18ftypheic\0\0\0\0mif1"))).toBe("heic");
+    expect(detectImageFormat(utf8("\0\0\0\x18ftypmif1\0\0\0\0avif"))).toBe("avif");
+  });
+
+  it("decodes BMP and TIFF without browser APIs", async () => {
+    for (const bytes of [bmp(), tiff()]) {
+      const file = await normalizePlanImage(new File([bytes], "plan.raw"));
+      expect(file.name).toBe("plan.png");
+      expect(detectImageFormat(new Uint8Array(await file.arrayBuffer()))).toBe("png");
+    }
+  });
+
+  it("normalizes WebP with an available codec and reports a missing codec", async () => {
+    const webp = new File([utf8("RIFFxxxxWEBP")], "plan.webp");
+    expect(detectImageFormat(new Uint8Array(await webp.arrayBuffer()))).toBe("webp");
+    expect((await normalizePlanImage(webp, async () => new Blob([new Uint8Array(pixel())]))).type).toBe("image/png");
+    await expect(normalizePlanImage(webp)).rejects.toThrow(/export it as PNG or PDF/);
+  });
+
+  it("rejects oversized PNG dimensions before decoding", async () => {
+    const bytes = new Uint8Array(pixel());
+    new DataView(bytes.buffer).setUint32(16, 20000);
+    await expect(normalizePlanImage(new File([bytes], "plan.png"))).rejects.toThrow(/16,384/);
+  });
+});
+
+describe("schedule import", () => {
+  it("reads quotes, embedded line breaks, BOM, semicolons and tabs", () => {
+    expect(parseScheduleCsv('\uFEFFTag;Notes\r\nC1;"North; wing\r\n""Gate"""\r\n')).toEqual([
+      ["Tag", "Notes"], ["C1", 'North; wing\r\n"Gate"'],
+    ]);
+    expect(parseScheduleCsv('Tag\tNotes\nC1\t"room, door"')).toEqual([["Tag", "Notes"], ["C1", "room, door"]]);
+    expect(parseScheduleCsv('Tag,Notes\nC1,"tab\t and comma,"')).toEqual([["Tag", "Notes"], ["C1", "tab\t and comma,"]]);
+    expect(() => parseScheduleCsv('Tag,Notes\nC1,"open')).toThrow(/quotes/);
+  });
+
+  it.each(["csv", "xls", "xlsx"] as const)("imports %s through the same plan into devices, tables and the BOM", async (type) => {
+    const rows = [["Tag", "Category", "Part", "Room", "Qty"], ["C-1-01", "block-c", "CD53", "103", "3"]];
+    const book = utils.book_new(utils.aoa_to_sheet(rows), "Devices");
+    const bytes = type === "csv" ? utf8(rows.join("\n")) : new Uint8Array(write(book, { type: "array", bookType: type }));
+    const data = inspectTabular(await readTabularRows(`schedule.${type}`, bytes));
+    const document = createProject({ name: "Import job" });
+    const plan = (destination: "devices" | "table" | "bom") => planTabularImport({ document, data, mapping: data.mapping, destination, title: "Imported", section: "G" });
+    expect(document.devices).toHaveLength(0);
+    const devices = plan("devices");
+    expect(devices.imported).toBe(1);
+    expect(applyTabularSteps(document, devices.actions).devices[0]).toMatchObject({ name: "C-1-01", placement: { kind: "unplaced" } });
+    const table = applyTabularSteps(document, plan("table").actions);
+    expect(customTablesOf(table)[0]?.table.rows).toEqual([rows[1]]);
+    const bom = applyTabularSteps(document, plan("bom").actions);
+    expect(bom.bomItems?.[0]).toMatchObject({ partNumber: "CD53", qty: 3 });
+  });
+});
+
+it("routes the common picker and drop formats without relying on MIME", async () => {
+  for (const name of ["rows.xlsx", "rows.xls", "rows.csv", "rows.tsv"]) {
+    expect(FILE_ACCEPT).toContain(`.${name.split(".")[1]}`);
+    expect(await fileRoute(new File(["x"], name, { type: "image/png" }))).toBe("table");
+  }
+  for (const name of ["plan.PDF", "plan.dxf", "plan.dwg"]) {
+    expect(await fileRoute(new File(["x"], name))).toBe("plan");
+  }
+  expect(await fileRoute(new File([new Uint8Array(pixel())], "plan.unknown"))).toBe("image");
+  await expect(fileRoute(new File(["x"], "plan.unknown", { type: "image/png" }))).rejects.toThrow(/Choose/);
+});

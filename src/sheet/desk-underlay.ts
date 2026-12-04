@@ -181,9 +181,8 @@ export function bindUnderlayFiles(root: ParentNode, onPlaceUnderlay: ((file: Fil
       if (!picked || !onPlaceUnderlay) {
         return;
       }
-      void picked.arrayBuffer().then((buffer) => {
-        onPlaceUnderlay(new File([buffer], picked.name, { type: picked.type, lastModified: picked.lastModified }));
-      });
+      field.value = "";
+      onPlaceUnderlay(picked);
     });
   });
 }
