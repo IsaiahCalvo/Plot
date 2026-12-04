@@ -22,7 +22,8 @@ export type GearKind =
   // A door's security relay in the closet (gear-model/relay-boxes.ts).
   | "relay"
   // A head end's KVM switch, its rack LCD console and a video client workstation (KAL-612 set 6 fixes 95).
-  | "kvm" | "console" | "workstation";
+  | "kvm" | "console" | "workstation"
+  | "avRackGear" | "bdaRackGear";
 
 export type Equipment = {
   readonly id: string;
@@ -44,6 +45,8 @@ export type Equipment = {
   readonly doors?: number;
   /** Vendor look for the rack bar (net-rack.ts). */
   readonly art?: string;
+  readonly front?: string;
+  readonly rear?: string;
   /** Network drops it needs itself. */
   readonly drops?: number;
   /** A UPS's output rating, VA, from the maker's sheet. Its load at 120 VAC stays under VA / 120 amps. */
@@ -58,6 +61,12 @@ const rackItem = (id: string, kind: GearKind, label: string, maker: string, desc
 });
 
 export const GEAR: Readonly<Record<string, Equipment>> = {
+  DSP: rackItem("DSP", "avRackGear", "DSP", "", "Digital signal processor", "", 1),
+  AVCTRL: rackItem("AVCTRL", "avRackGear", "AV Control", "", "AV control processor", "", 1),
+  AVAMP: rackItem("AVAMP", "avRackGear", "AV Amplifier", "", "AV amplifier", "", 1),
+  BDA: rackItem("BDA", "bdaRackGear", "BDA", "", "BDA / ERRCS head end", "", 1),
+  OPTMASTER: rackItem("OPTMASTER", "bdaRackGear", "Optical Master", "", "RF-over-fiber optical master", "", 1),
+  OPTREMOTE: rackItem("OPTREMOTE", "bdaRackGear", "Optical Remote", "", "RF-over-fiber optical remote", "", 1),
   // Access gear is Section H's own products (panel-layout/catalog.ts): one record, two views.
   AC12: boardEquipment(VERKADA_AC12),
   AC41: boardEquipment(VERKADA_AC41),
@@ -313,7 +322,7 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
 };
 
 /** Kinds Plot fills from the job: he can add another of these from the catalog (gear overrides). Panels and controllers come from ACPs on the plan. */
-const ADDABLE_KINDS: ReadonlySet<GearKind> = new Set<GearKind>(["fiberEnclosure", "patchPanel", "networkSwitch", "cableManager", "pdu", "ups", "nvr", "gateway", "alarmPanel", "lockPower", "kvm", "console", "workstation"]);
+const ADDABLE_KINDS: ReadonlySet<GearKind> = new Set<GearKind>(["fiberEnclosure", "patchPanel", "networkSwitch", "cableManager", "pdu", "ups", "nvr", "gateway", "alarmPanel", "lockPower", "kvm", "console", "workstation", "avRackGear", "bdaRackGear"]);
 
 /**
  * The analog paging backup set (`closet backup`): its boxes are added by hand too, though Plot fills no box of their

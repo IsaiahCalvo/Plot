@@ -23,7 +23,7 @@ import { isEthernet } from "../max-run.ts";
  * none; the card says the tap total instead.
  */
 
-const AV_PARTS: readonly PartKind[] = ["speaker", "horn", "strobe", "siren", "attenuator", "callSwitch", "amplifier", "pagingInterface", "intercom"];
+const AV_PARTS: readonly PartKind[] = ["speaker", "horn", "strobe", "siren", "attenuator", "callSwitch", "amplifier", "pagingInterface", "intercom", "display", "microphone", "dsp", "av_control", "mediaConverter"];
 
 /** SE-011 SEC-K01's intercom columns, left to right, then the paging tap, the cable tag and IP. */
 const COLUMNS: readonly SetColumn[] = [

@@ -88,7 +88,7 @@ export type ScheduleKind = (typeof SCHEDULE_KINDS)[number];
  * through Excel; the set schedules (set-schedules/) and the Enclosure and
  * Board schedules (G01, H01) are read off the model and only export.
  */
-export const OPEN_SCHEDULE_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "storage", "demo", "wifi", "enclosure", "board", "termination", "cableTypes"] as const;
+export const OPEN_SCHEDULE_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "storage", "demo", "wifi", "rf", "enclosure", "board", "termination", "cableTypes"] as const;
 /** A table he makes himself (tables/custom.ts): "custom:t1". */
 export type CustomTableKind = `custom:${string}`;
 /** Plot Nightly's labor table (labor/table.ts): opens only with Nightly on, never prints. */
@@ -243,7 +243,7 @@ export function isOpenScheduleKind(value: unknown): value is OpenScheduleKind {
 }
 
 /** The tables Plot builds from the model alone: only white cells take typing, no Excel import. */
-export const READ_ONLY_SCHEDULE_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "storage", "demo", "wifi", "enclosure", "board", "termination", "cableTypes"] as const;
+export const READ_ONLY_SCHEDULE_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "storage", "demo", "wifi", "rf", "enclosure", "board", "termination", "cableTypes"] as const;
 /** A custom table rides the same path as a table read off the model: its cells are all white. */
 export type ReadOnlyScheduleKind = (typeof READ_ONLY_SCHEDULE_KINDS)[number] | CustomTableKind | NightlyScheduleKind;
 
@@ -332,6 +332,7 @@ function rowOf(document: ScheduleHost, device: Device, hardware?: DoorHardware, 
     channel6: deviceField(device, "channel6"),
     txPower: deviceField(device, "txPower"),
     antenna: deviceField(device, "antenna"),
+    uplink: deviceField(device, "uplink"),
     oldModel: deviceField(device, "oldModel"),
     spot: deviceField(device, "spot"),
     kept: deviceField(device, "kept"),
@@ -971,6 +972,7 @@ export const FIELD_HEADER: { readonly [Key in DeviceFieldKey]: string } = {
   channel6: "6 GHz Channel",
   txPower: "Transmit Power",
   antenna: "Antenna",
+  uplink: "Uplink",
   oldModel: "Old model",
   spot: "Spot",
   kept: "Existing, kept",

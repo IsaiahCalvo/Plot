@@ -195,9 +195,12 @@ function typedFlags(args: Args, model: string | undefined, typedNow?: TypedModel
   const maker = flag(args, "maker");
   const description = flag(args, "description");
   const size = flag(args, "size");
+  const depthIn = num(args, "depth");
+  const front = flag(args, "front");
+  const rear = flag(args, "rear");
   const units = num(args, "units");
   const amps = num(args, "amps");
-  if (maker === undefined && description === undefined && size === undefined && units === undefined && amps === undefined) return null;
+  if (maker === undefined && description === undefined && size === undefined && units === undefined && amps === undefined && depthIn === undefined && front === undefined && rear === undefined) return null;
   // A box already typed keeps its part number: --description or --amps alone changes only that.
   if (model === undefined && typedNow) {
     const change = typedFlags(args, typedNow.partNumber);
@@ -221,7 +224,7 @@ function typedFlags(args: Args, model: string | undefined, typedNow?: TypedModel
   const wh = size === undefined ? null : /^\s*([\d.]+)\s*x\s*([\d.]+)\s*$/i.exec(size);
   if (size !== undefined && !wh) throw new ArgsError(`--size is width x height in inches, like 12x16, not "${size}"`);
   if (amps !== undefined && (!(amps >= 0) || amps > TYPED_LIMITS.maxAmps)) throw new ArgsError(`--amps is the box's draw at 120 VAC, 0 to ${TYPED_LIMITS.maxAmps}, not "${amps}"`);
-  return { partNumber: model, ...(maker !== undefined ? { maker } : {}), ...(description !== undefined ? { description } : {}), ...(wh ? { widthIn: Number(wh[1]), heightIn: Number(wh[2]) } : {}), ...(units !== undefined ? { units } : {}), ...(amps !== undefined ? { amps } : {}) };
+  return { partNumber: model, ...(depthIn !== undefined ? { depthIn } : {}), ...(front !== undefined ? { front } : {}), ...(rear !== undefined ? { rear } : {}), ...(maker !== undefined ? { maker } : {}), ...(description !== undefined ? { description } : {}), ...(wh ? { widthIn: Number(wh[1]), heightIn: Number(wh[2]) } : {}), ...(units !== undefined ? { units } : {}), ...(amps !== undefined ? { amps } : {}) };
 }
 
 /**
@@ -354,7 +357,7 @@ export const GEAR_COMMANDS: Command[] = [
   },
   {
     name: "gear add",
-    usage: 'plot gear add <job> <closet>|all <catalog id or part number> [--tag FE-2] [--model "typed part" --maker --description --units|--size --amps]',
+    usage: 'plot gear add <job> <closet>|all <catalog id or part number> [--tag FE-2] [--rack 12|18|42] [--model "typed part" --maker --description --units|--size --amps --depth --front --rear]',
     summary: "Add a box from the catalog (plot gear catalog), or a switch part the catalog doesn't know (GSM4212UX goes in as SW24 typed GSM4212UX): rack gear goes in the closet's rack, the rest on the wall. It takes the next free tag unless you give one. With --model (and --maker, --description, --units or --size, --amps) the new box is that typed part in one step: a second JL684B goes in as SW24 --model JL684B. all in place of the closet adds the box to every closet's wall layout (not an outdoor box) in one step.",
     run: (ctx, args) => {
       let note: string | undefined;
@@ -366,14 +369,23 @@ export const GEAR_COMMANDS: Command[] = [
         // A part typed with --units goes in the rack (Rocket, job 146 gap 4: UXG-Lite --model UDM-Pro --units 1 was refused).
         const racked = num(args, "units") !== undefined ? rackBoxFor(stand ? stand.id : part) : undefined;
         const what = racked ? racked.id : stand ? stand.id : part;
-        const add = guard(() => addBoxActions(document, gear, what, tag, "cli")) as PlotAction[];
+        const kind = findGear(what)?.kind;
+        const rackChoice = flag(args, "rack");
+        if (rackChoice !== undefined && rackChoice !== "12" && rackChoice !== "18" && rackChoice !== "42") throw new ArgsError("Choose --rack 12, 18, or 42");
+        const needsRack = kind === "avRackGear" || kind === "bdaRackGear";
+        const rack: PlotAction[] = rackChoice || (needsRack && !gear.rack)
+          ? [{ type: "setClosetSetting", closetKey: gear.closet.key, rack: rackChoice ?? "12", by: "cli" }]
+          : [];
+        const mounted = rack.reduce((doc, action) => applyAction({ document: doc, action }), document);
+        const target = rack.length ? gearByKey(mounted, gear.closet.key) ?? gear : gear;
+        const add = [...rack, ...guard(() => addBoxActions(mounted, target, what, tag, "cli"))] as PlotAction[];
         const model = flag(args, "model") ?? (stand ? part : undefined);
         if (model === undefined) return add;
         // Typed in the same step (Covenant House gap 7: a second JL684B went in as SW24 and was retyped after).
         const after = add.reduce((doc, action) => applyAction({ document: doc, action }), document);
         // By key: three buildings may each have a TR1.
         const now = gearByKey(after, gear.closet.key) ?? gearOfCloset(after, gear.closet.name);
-        const had = new Set(closetBoxes(gear).map((row) => row.item.key));
+        const had = new Set(closetBoxes(target).map((row) => row.item.key));
         const made = closetBoxes(now).find((row) => !had.has(row.item.key) && !row.hidden);
         if (!made) return add;
         const typed = typedFlags(args, model);

@@ -7,7 +7,7 @@ import { blockOf, byFloorThenTag, locationOf, sheetOf, typicalOf, typicalText, t
  * drawings. Survey tools (Ekahau, Hamina, the Aruba survey on job 154) tag each AP on the map with its channels and
  * list power per radio; Plot keeps them on the Device (`device set W-1-01 --channel24 1 --channel5 36`).
  *
- * It prints only once an access point carries a radio plan: a job with no survey keeps the set it had.
+ * Radio plan fields stay blank until the survey data is available.
  */
 
 const PLAN_FIELDS = ["channel24", "channel5", "channel6", "txPower", "antenna"] as const;
@@ -24,11 +24,10 @@ export function hasRadioPlan(device: Device): boolean {
 }
 
 export function wifiDevices(host: SetScheduleHost): Device[] {
-  const points = host.devices.filter((device) => isAccessPoint(host, device));
-  return points.some(hasRadioPlan) ? points : [];
+  return host.devices.filter((device) => isAccessPoint(host, device));
 }
 
-const field = (key: string, header: string, weight: number, name: (typeof PLAN_FIELDS)[number] | "tag" | "location" | "model" | "ceilingType"): SetColumn => ({ key, header, weight, edit: { kind: "field", field: name }, align: "center" });
+const field = (key: string, header: string, weight: number, name: (typeof PLAN_FIELDS)[number] | "tag" | "location" | "model" | "ceilingType" | "uplink"): SetColumn => ({ key, header, weight, edit: { kind: "field", field: name }, align: "center" });
 
 function columns(six: boolean): SetColumn[] {
   return [
@@ -42,6 +41,8 @@ function columns(six: boolean): SetColumn[] {
     field("power", "Transmit Power", 0.8, "txPower"),
     field("antenna", "Antenna", 0.9, "antenna"),
     { key: "switch", header: "Switch", weight: 0.9, align: "center" },
+    { key: "poe", header: "PoE", weight: 0.9, align: "center" },
+    field("uplink", "Uplink", 0.9, "uplink"),
     { key: "typical", header: "Typical", weight: 0.5, edit: { kind: "link", field: "typical" }, align: "center" },
     { key: "sheet", header: "Page", weight: 0.5, align: "center" },
   ];
@@ -61,12 +62,14 @@ export function wifiSchedule(host: SetScheduleHost): SetTable {
   const rows = list.map((device) => {
     const sw = device.patch.switch.trim();
     const port = device.patch.switchPort.trim();
+    const poe = typicalOf(host, device)?.wiring?.parts.find((part) => part.kind === "accessPoint")?.poe;
     return {
       deviceIds: [device.id],
       cells: [
         device.name, locationOf(device, host), modelOf(host, device), deviceField(device, "ceilingType"),
         deviceField(device, "channel24"), deviceField(device, "channel5"), ...(six ? [deviceField(device, "channel6")] : []),
         deviceField(device, "txPower"), deviceField(device, "antenna"), sw && port ? `${sw} port ${port}` : sw,
+        poe ? `Class ${poe.class} / ${poe.watts} W` : "", deviceField(device, "uplink"),
         typicalText(host, device), sheetOf(device),
       ],
     };

@@ -1,3 +1,4 @@
+import { rfDevices, rfSchedule } from "./rf.ts";
 import { withOldTags } from "./old-tags.ts";
 import { BASE_BID_WORDS, withAlternates } from "./alternate-column.ts";
 import { withBuildings } from "./building-column.ts";
@@ -32,7 +33,7 @@ export { cameraSchedule, cameraDevices, cameraView, cameraMounting } from "./cam
  * K intercom and paging, plus the cable schedule and the bill of materials
  * in G with Schneider's other tables.
  */
-export const SET_SCHEDULE_KINDS = ["access", "camera", "storage", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "demo", "wifi"] as const;
+export const SET_SCHEDULE_KINDS = ["access", "camera", "storage", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "demo", "wifi", "rf"] as const;
 export type SetScheduleKind = (typeof SET_SCHEDULE_KINDS)[number];
 
 export type SetScheduleInfo = {
@@ -60,6 +61,7 @@ export const SET_SCHEDULE_INFO: { readonly [Kind in SetScheduleKind]: SetSchedul
   intrusion: { title: "Intrusion Zone Schedule", section: "S", unit: "point" },
   demo: { title: "Demolition List", section: "G", unit: "Block to remove" },
   // A predictive survey's radio plan per access point (Escher SRO, hub job 154 gap 3), with the network schedules in G.
+  rf: { title: "RF / Cellular / DAS Schedule", section: "G", unit: "RF device" },
   wifi: { title: "Wi-Fi Schedule", section: "G", unit: "access point" },
 };
 
@@ -294,6 +296,8 @@ function tableOf(host: SetScheduleHost, kind: SetScheduleKind): SetTable {
       return demoSchedule(host);
     case "wifi":
       return wifiSchedule(host);
+    case "rf":
+      return rfSchedule(host);
   }
 }
 
@@ -335,5 +339,7 @@ function devicesOf(host: SetScheduleHost, kind: SetScheduleKind): Device[] {
       return demoDevices(host);
     case "wifi":
       return wifiDevices(host);
+    case "rf":
+      return rfDevices(host);
   }
 }

@@ -1,6 +1,8 @@
 import { isBuildingFloor } from "../floor-label.ts";
 import {
   EQUIPMENT_KINDS,
+  RF_PORT_ROLES,
+  type RfPort,
   LinkError,
   type CableRun,
   type Closet,
@@ -80,10 +82,27 @@ export function parseEquipment(raw: Record<string, unknown>): Equipment {
   };
 }
 
+function lossDb(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+function parseRfPort(value: unknown): RfPort | undefined {
+  if (!isRecord(value)) return undefined;
+  const role = RF_PORT_ROLES.find((one) => one === value.role);
+  if (!role) return undefined;
+  const split = lossDb(value.splitRatio);
+  return { role, band: text(value.band) || undefined, load: text(value.load) || undefined,
+    throughLossDb: lossDb(value.throughLossDb), coupledLossDb: lossDb(value.coupledLossDb),
+    splitRatio: split && split <= 1 ? split : undefined };
+}
+
 export function parseRunEnd(value: unknown): RunEnd {
   if (!isRecord(value)) return { kind: "open" };
   if (value.kind === "device" && typeof value.deviceId === "string") return { kind: "device", deviceId: value.deviceId };
-  if (value.kind === "port" && typeof value.equipmentId === "string") return { kind: "port", equipmentId: value.equipmentId, port: text(value.port) };
+  if (value.kind === "port" && typeof value.equipmentId === "string") {
+    const rf = parseRfPort(value.rf);
+    return { kind: "port", equipmentId: value.equipmentId, port: text(value.port), ...(rf ? { rf } : {}) };
+  }
   if (value.kind === "equipment" && typeof value.equipmentId === "string") {
     return { kind: "equipment", equipmentId: value.equipmentId, ...(typeof value.terminal === "string" && value.terminal ? { terminal: value.terminal } : {}) };
   }
@@ -104,6 +123,7 @@ function parsePathway(value: unknown): Pathway | undefined {
 
 export function parseCableRun(raw: Record<string, unknown>): CableRun {
   const pathway = parsePathway(raw.pathway);
+  const rfLossDb = lossDb(raw.rfLossDb);
   const lengthFt = typeof raw.lengthFt === "number" && Number.isFinite(raw.lengthFt) && raw.lengthFt >= 0 ? raw.lengthFt : undefined;
   return {
     id: id(raw.id, "cable"),
@@ -115,6 +135,7 @@ export function parseCableRun(raw: Record<string, unknown>): CableRun {
     ...(raw.typed === true ? { typed: true as const } : {}),
     ...(typeof raw.label === "string" && raw.label.trim() ? { label: raw.label.trim() } : {}),
     ...(pathway ? { pathway } : {}),
+    ...(rfLossDb !== undefined ? { rfLossDb } : {}),
     ...(lengthFt !== undefined ? { lengthFt } : {}),
   };
 }

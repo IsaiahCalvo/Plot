@@ -59,6 +59,7 @@ const SECTION_TITLES: { readonly [Kind in SetScheduleKind]: string } = {
   lens: "LENS Schedules",
   intrusion: "Intrusion Alarm",
   demo: "Schedules",
+  rf: "Schedules",
   wifi: "Schedules",
 };
 
@@ -165,10 +166,11 @@ function setSchedulesInSetNow(host: ScheduleSheetHost & { readonly sections: rea
   const closets = (host as { closets?: readonly unknown[] }).closets ?? [];
   const backbone = host.devices.length === 0 && closets.length > 1;
   if (host.devices.length === 0 && !backbone) {
+    if (!isScheduleOff(host, "rf") && rowCount(tableOf(table, "rf")) > 0) on.add("rf");
     for (const kind of onSheets) if (!isScheduleOff(host, kind)) on.add(kind);
     return on;
   }
-  for (const kind of backbone ? (["cable", "bom"] as const) : SET_SCHEDULE_KINDS) {
+  for (const kind of backbone ? (["cable", "bom", "rf"] as const) : SET_SCHEDULE_KINDS) {
     if (isScheduleOff(host, kind)) continue;
     // Storage and Bandwidth is his to put in (Schedules pane, or plot schedule sheets <job> storage): only a recorder job prints one.
     if (kind === "storage" && !onSheets.has(kind)) continue;

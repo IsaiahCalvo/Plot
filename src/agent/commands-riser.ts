@@ -108,7 +108,7 @@ export const RISER_COMMANDS: Command[] = [
   },
   {
     name: "riser backbone add",
-    usage: 'plot riser backbone add <job> --from "IDF 1" --to MDF [--cables "N1, (2)A4"] [--existing on]',
+    usage: 'plot riser backbone add <job> --from "IDF 1" --to MDF [--cables "N1, (2)A4"] [--existing on] [--from-port LABEL] [--to-port LABEL]',
     summary: "Add a backbone between two closets. With no --cables it is one CAT6 (A1) in a building and 6-strand OM3 fiber (N1) between buildings. --existing on: the owner's cable is already there (the riser says Existing (By Others), the Bill of Materials buys none).",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
@@ -117,12 +117,12 @@ export const RISER_COMMANDS: Command[] = [
         if (from === to) throw new ArgsError("A backbone runs between two different closets");
         const cables = cablesArg(doc, args);
         const existing = existingArg(args);
-        return [{ type: "addBackbone", fromClosetId: from, toClosetId: to, ...(cables ? { cables } : {}), ...(existing ? { existing } : {}) }];
+        return [{ type: "addBackbone", fromClosetId: from, toClosetId: to, ...(cables ? { cables } : {}), fromPort: flag(args, "from-port"), toPort: flag(args, "to-port"), ...(existing ? { existing } : {}) }];
       }),
   },
   {
     name: "riser backbone edit",
-    usage: 'plot riser backbone edit <job> --from "IDF 1" [--to MDF] [--number 2] [--cables "N1, (2)A4"] [--new-to "IDF 2"] [--length 120|none] [--existing on|off]',
+    usage: 'plot riser backbone edit <job> --from "IDF 1" [--to MDF] [--number 2] [--cables "N1, (2)A4"] [--new-to "IDF 2"] [--length 120|none] [--existing on|off] [--from-port LABEL] [--to-port LABEL]',
     summary: "Change a backbone's cables, the closet it runs to, or its length in feet (for two closets no plan shows together; the Cable Schedule adds it to the door cables that ride it). --length none clears it. --existing on marks the owner's cable already in place: the riser draws it and says Existing (By Others), the Bill of Materials buys none; off makes it yours again.",
     run: (ctx, args) => {
       let id = "";
@@ -133,9 +133,11 @@ export const RISER_COMMANDS: Command[] = [
         const newTo = flag(args, "new-to");
         const lengthText = flag(args, "length");
         const existing = existingArg(args);
-        if (cables === undefined && newTo === undefined && lengthText === undefined && existing === undefined) throw new ArgsError("Say what to change: --cables, --new-to, --length or --existing");
+        const fromPort = flag(args, "from-port");
+        const toPort = flag(args, "to-port");
+        if (fromPort === undefined && toPort === undefined && cables === undefined && newTo === undefined && lengthText === undefined && existing === undefined) throw new ArgsError("Say what to change: --cables, --new-to, --length, --existing, --from-port or --to-port");
         const lengthFt = lengthText === undefined ? undefined : backboneLengthArg(lengthText);
-        const action: PlotAction = { type: "editBackbone", backboneId: backbone.id, ...(cables ? { cables } : {}), ...(newTo ? { toClosetId: findClosetRef(doc, newTo).id } : {}), ...(lengthFt !== undefined ? { lengthFt } : {}), ...(existing !== undefined ? { existing } : {}) };
+        const action: PlotAction = { type: "editBackbone", backboneId: backbone.id, fromPort, toPort, ...(cables ? { cables } : {}), ...(newTo ? { toClosetId: findClosetRef(doc, newTo).id } : {}), ...(lengthFt !== undefined ? { lengthFt } : {}), ...(existing !== undefined ? { existing } : {}) };
         return [action];
       });
       if (bool(args, "dry-run")) return result;

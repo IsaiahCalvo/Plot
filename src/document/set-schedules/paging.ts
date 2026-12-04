@@ -3,7 +3,7 @@ import { isAnalogOwnersHead } from "../systems/paging-analog.ts";
 import { deviceField, type Device } from "../device.ts";
 import { deviceBuilding, type HomeHost } from "../closet-homes.ts";
 import { fmt, typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
-import { ampChannelPlan, ampOutputPlan, ampZones, ampProduct, isAmplifier, isPagingSpeaker, isUnnamedZone, pagingZones, speakerTap, UNNAMED_ZONE_WORDS, unnamedZoneNumber, zoneLine, type Zone } from "../systems/paging-zones.ts";
+import { ampChannelPlan, ampOutputPlan, ampZones, ampProduct, isAmplifier, isPagingSpeaker, isUnnamedZone, pagingZones, speakerTap, UNNAMED_ZONE_WORDS, unnamedZoneNumber, zoneLine, zoneOutputVoltage, zoneTapVoltageWarnings, type Zone } from "../systems/paging-zones.ts";
 import { cableRunsOf } from "./cable.ts";
 import { pagingPlanOf } from "../paging-plan.ts";
 import { coloredName, groupRows } from "./paging-groups-rows.ts";
@@ -151,7 +151,7 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
       deviceIds: z.speakers.map((s) => s.device.id),
       cells: [
         z.number, coloredName(plan, all, z), ip ? "IP speakers" : "Paging", z.amp ? `${z.amp.device.name}, Ch ${z.amp.channel}` : "",
-        ipOnly ? "" : z.lineVs.map((v) => `${v} V`).join(", "), String(z.speakers.filter((x) => !x.onLine).length), ipOnly ? "" : fmt(z.watts), rating ? String(rating) : "",
+        ipOnly ? "" : [...z.lineVs.map((v) => `${v} V`), ...zoneTapVoltageWarnings(z)].join("; "), String(z.speakers.filter((x) => !x.onLine).length), ipOnly ? "" : fmt(z.watts), rating ? String(rating) : "",
         rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", ipOnly ? own : z.code, longest === null ? "" : String(longest), ipOnly || ip || loaded === null ? "" : String(loaded), ipOnly || z.maxFt === null ? "" : String(z.maxFt), "Yes",
       ],
     };
@@ -230,10 +230,12 @@ export function ampSchedule(host: SetScheduleHost): SetTable {
       // "Spare" (Linwood, hub job 112 gap 3: a head end swap printed every channel Spare).
       // A bare number ("1, 2") is a zone still to be drawn: it stays Spare.
       const named = z || zoneAt === null ? undefined : ampZones(amp)[zoneAt];
+      const warnings = z ? zoneTapVoltageWarnings(z) : [];
+      const voltage = (z && zoneOutputVoltage(z)) ?? (z?.lineVs.length === 1 ? z.lineVs[0] : 70);
       const listed = named && !/^\d+$/.test(named.trim()) ? named : undefined;
       return {
         deviceIds: [amp.id],
-        cells: [amp.name, deviceField(amp, "model") || product?.model || "", `${mode}${z?.lineVs.length === 1 ? z.lineVs[0] : 70} V`, String(channel), rating ? String(rating) : "",
+        cells: [amp.name, deviceField(amp, "model") || product?.model || "", [`${mode}${voltage} V`, ...warnings].join("; "), String(channel), rating ? String(rating) : "",
           z ? [z.number, z.name].filter(Boolean).join(" ") : listed ?? "Spare", z ? fmt(z.watts) : listed ? "Existing" : "", z && rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", nyquist || /^NQ-/.test(product?.model ?? "") ? "Nyquist network" : ampInputText(host, amp), ampPowerText(host, amp)],
       };
     });

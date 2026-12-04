@@ -69,6 +69,10 @@ export type PartKind =
   | "callSwitch"
   | "amplifier"
   | "pagingInterface"
+  | "display"
+  | "microphone"
+  | "dsp"
+  | "av_control"
   // Camera typicals (chain wiring): parts between the home run and the camera.
   | "surgeProtector"
   | "mediaConverter"
@@ -423,6 +427,8 @@ export interface Conductor {
   hingeColor?: string;
 }
 
+export type CableConnector = "rj45" | "bnc" | "lc" | "sc" | "f" | "n" | "sma" | "none";
+
 export interface CableSpec {
   id: string;
   /** Cable type code from the legend, e.g. "L1", "A1". */
@@ -508,7 +514,9 @@ export interface CableSpec {
   /** The most PoE watts the home end's switch port gives (802.3af 15.4, at 30, bt 60 or 90). Plot checks the PoE parts behind it. */
   homePoeW?: number;
   /** Chain wiring: the plug drawn at each end. Default RJ45; BNC for coax; LC (duplex fiber) into a media converter's SFP; none for a wire. */
-  connector?: "rj45" | "bnc" | "lc" | "none";
+  connector?: CableConnector;
+  startConnector?: CableConnector;
+  endConnector?: CableConnector;
   /** AV wiring: a cord that stays inside its rack (to the rack power strip): its words sit inside the rack, not at the top. */
   inRack?: boolean;
   conductors: Conductor[];

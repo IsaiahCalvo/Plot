@@ -5,7 +5,9 @@ import { EDC_ARCH_D_TEMPLATE } from "../template.ts";
 import { drawCampusPage } from "./riser-campus.ts";
 import { drawBuildingPage } from "./riser-draw.ts";
 import { unitsFor } from "./riser-geom.ts";
-import type { RiserItem } from "./riser-items.ts";
+import { text, textWidth, type RiserItem } from "./riser-items.ts";
+import { pagingPlanOf } from "../paging-plan.ts";
+import { fireAlarmInterfaceNote } from "../systems/paging-backup.ts";
 import { buildRiserModel, wantsRiser, type RiserHost, type RiserModel } from "./riser-model.ts";
 import { riserPages, type RiserPage } from "./riser-pages.ts";
 import { refreshPage, type PageWant } from "../recipes/generated.ts";
@@ -205,6 +207,19 @@ export function riserItemsForSheet(host: RiserHost & { readonly cableTypes: read
   const page = pages[pageIndex];
   const input = { model, pages, pageIndex, numbers, cableTypes: host.cableTypes, u: unitsFor(box.w, box.h, page?.zoom ?? 1), offsets: riserLabelOffsets(host), closetOffsets: riserClosetPlaces(host) };
   const items = !page ? [] : page.kind === "campus" ? drawCampusPage(input) : drawBuildingPage(input);
+  const fire = pagingPlanOf(host).fireAlarmInterface;
+  if (page && pageIndex === 0 && fire && !model.hidden.includes("paging")) {
+    const size = 8;
+    const lines = fireAlarmInterfaceNote(fire).split(/\s+/).reduce<string[]>((rows, word) => {
+      const last = rows.at(-1) ?? "";
+      const combined = last ? `${last} ${word}` : word;
+      if (last && textWidth(combined, size) > box.w - 1) rows.push(word);
+      else if (rows.length) rows[rows.length - 1] = combined;
+      else rows.push(word);
+      return rows;
+    }, []);
+    lines.forEach((line, index) => items.push(text(0.5, box.h - 0.25 - (lines.length - 1 - index) * 0.15, line, { size })));
+  }
   cache.set(sheet, { key, items });
   return items;
 }

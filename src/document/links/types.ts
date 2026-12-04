@@ -96,10 +96,21 @@ export type Equipment = {
   readonly typed?: true;
 };
 
+export const RF_PORT_ROLES = ["in", "out", "thru", "coupled", "antenna"] as const;
+export type RfPort = {
+  readonly role: (typeof RF_PORT_ROLES)[number];
+  readonly band?: string;
+  readonly throughLossDb?: number;
+  readonly coupledLossDb?: number;
+  /** Fraction of input power on this output, between zero and one. */
+  readonly splitRatio?: number;
+  readonly load?: string;
+};
+
 export type RunEnd =
   | { readonly kind: "open" }
   | { readonly kind: "device"; readonly deviceId: string }
-  | { readonly kind: "port"; readonly equipmentId: string; readonly port: string }
+  | { readonly kind: "port"; readonly equipmentId: string; readonly port: string; readonly rf?: RfPort }
   | { readonly kind: "equipment"; readonly equipmentId: string; readonly terminal?: string };
 
 export type PathwayLeg = {
@@ -126,6 +137,7 @@ export type CableRun = {
   readonly label?: string;
   readonly pathway?: Pathway;
   readonly lengthFt?: number;
+  readonly rfLossDb?: number;
 };
 
 /** Risers add the building: a rule with no building is for the one-building job. */
