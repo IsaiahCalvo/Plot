@@ -1043,6 +1043,10 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
   transition: left var(--dur-grow) var(--ease-grow);
 }
 
+.schedule-dock.is-fill-gliding {
+  transition: none;
+}
+
 /* Filled to the canvas there is no plan above to share with: no edge to drag, no rule on top. */
 .schedule-dock:has(.schedule-card.is-full) {
   border-top-color: transparent;

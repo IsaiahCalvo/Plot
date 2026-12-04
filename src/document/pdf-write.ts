@@ -1,8 +1,9 @@
 import { unpackedObjectText } from "./pdf-pack.ts";
 import { unzlibSync, zlibSync } from "fflate";
-import { PDFDocument, PDFName, type PDFPage } from "pdf-lib";
+import { PDFDocument, PDFHexString, PDFName, type PDFPage } from "pdf-lib";
 import { haloWidthPt } from "./halo.ts";
 import { embedPaperFonts } from "./pdf-paper-fonts.ts";
+import { missingPdfGlyphs, unicodeTextOperator, writeUnicodeText } from "./pdf-unicode.ts";
 import { fadeOf, type LayerFades } from "./layer-fade.ts";
 import { writeSheetLinks } from "./pdf-links.ts";
 import { layerResourceName, writeOptionalContent, writeSheetNavigation, type IssueLayerName, type IssuePageMeta } from "./pdf-layers.ts";
@@ -120,15 +121,31 @@ export function pdfEscape(text: string, font: string = "F1"): string {
     .replace(/[^\x20-\x7E]/g, "?");
 }
 
+const PAGE_FONT_TEXT = /[^\x20-\x7E\u00A0-\u00FF\u03A9\u2126\u03BC\u2264\u2265\u2026\u2018\u2019\u2013\u2014\u2212\u201C\u201D\u201E\t\n\v\f\r\u2028\u2029]/u;
+
+function needsUnicodeFont(text: string): boolean {
+  return PAGE_FONT_TEXT.test(text);
+}
+
+/** The letters that neither the page fonts nor the Unicode faces can draw. */
+export function issuePdfUnprintable(text: string): string[] {
+  return missingPdfGlyphs(text, needsUnicodeFont);
+}
+
+function showText(text: string, font: string, size: number): string {
+  return needsUnicodeFont(text)
+    ? unicodeTextOperator(font, n(size), text)
+    : `(${pdfEscape(text, font)}) Tj`;
+}
+
 /**
  * The letters in `text` that `pdfEscape` turns into "?": anything past
  * WinAnsi (✓, 日本語, emoji). Each once, in the order typed.
  */
 export function pdfUnprintable(text: string): string[] {
-  const kept = /[\x20-\x7E\u00A0-\u00FF\u03A9\u2126\u03BC\u2264\u2265\u2026\u2018\u2019\u2013\u2014\u2212\u201C\u201D\u201E\t\n\v\f\r\u2028\u2029]/u;
   const seen: string[] = [];
   for (const ch of text) {
-    if (!kept.test(ch) && !seen.includes(ch)) seen.push(ch);
+    if (needsUnicodeFont(ch) && !seen.includes(ch)) seen.push(ch);
   }
   return seen;
 }
@@ -414,7 +431,7 @@ export class PdfPageBuilder {
       `/${font} ${n(input.sizePt)} Tf`,
       `${n(scale)} Tz`,
       input.angleDeg ? turnedTextMatrix(input.angleDeg, pt.x, pt.y) : `${n(pt.x)} ${n(pt.y)} Td`,
-      `(${pdfEscape(input.text, font)}) Tj`,
+      showText(input.text, font, input.sizePt),
       "ET",
     );
     if (heavy) this.chunks.push("Q");
@@ -444,7 +461,7 @@ export class PdfPageBuilder {
       "100 Tz",
       `${n(input.charSpacingPt ?? 0)} Tc`,
       `${n(pt.x)} ${n(pt.y)} Td`,
-      `(${pdfEscape(input.text)}) Tj`,
+      showText(input.text, font, input.sizePt),
       "0 Tc",
     ];
     const body = run(input.font ?? "F1");
@@ -498,7 +515,7 @@ export class PdfPageBuilder {
       `/${font} ${n(input.sizePt)} Tf`,
       `${n(scale)} Tz`,
       "0 0 Td",
-      `(${pdfEscape(input.text, font)}) Tj`,
+      showText(input.text, font, input.sizePt),
       "ET",
       "Q",
     );
@@ -874,8 +891,9 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[], meta: Issu
     const refs = embedded.get(face)!;
     fonts.set(PDFName.of(name), name === "H1" || name === "H2" ? refs.halo : refs.ink);
   }
+  const operators = await writeUnicodeText(doc, fonts, pages.map((page) => page.operators), needsUnicodeFont, pdfEscape);
   const marked: { page: PDFPage; layers?: readonly string[] }[] = [];
-  for (const content of pages) {
+  for (const [index, content] of pages.entries()) {
     const page = doc.addPage([ARCH_D_WIDTH_PT, ARCH_D_HEIGHT_PT]);
     marked.push({ page, ...(content.layers ? { layers: content.layers } : {}) });
     const resources = context.obj({ Font: fonts });
@@ -904,12 +922,12 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[], meta: Issu
       resources.set(PDFName.of("ExtGState"), states);
     }
     page.node.set(PDFName.of("Resources"), resources);
-    page.node.set(PDFName.of("Contents"), context.register(context.stream(ascii(content.operators), {})));
+    page.node.set(PDFName.of("Contents"), context.register(context.stream(ascii(operators[index]!), {})));
   }
   writeOptionalContent(doc, marked, meta.layers ?? []);
   if (meta.pages) writeSheetNavigation(doc, meta.pages);
   // Text that names another Sheet opens it (pdf-links.ts). Nothing is drawn.
-  if (meta.pages) writeSheetLinks(doc, pages.map((page) => page.operators), meta.pages.map((page) => page.label), meta.codes);
+  if (meta.pages) writeSheetLinks(doc, operators, meta.pages.map((page) => page.label), meta.codes);
   return doc.save({ useObjectStreams: false, addDefaultPage: false });
 }
 
@@ -935,8 +953,12 @@ function pdfObjects(text: string): Map<number, string> {
 
 function tjStrings(source: string): string[] {
   const strings: string[] = [];
-  const tj = /\((?:\\.|[^\\)])*\)\s*Tj/g;
+  const tj = /\/Span << \/ActualText <([\dA-F]+)> >> BDC[\s\S]*?\bEMC|\((?:\\.|[^\\)])*\)\s*Tj/g;
   for (const match of source.matchAll(tj)) {
+    if (match[1]) {
+      strings.push(PDFHexString.of(match[1]).decodeText());
+      continue;
+    }
     const raw = match[0].slice(1, match[0].lastIndexOf(")"));
     strings.push(raw.replaceAll("\\(", "(").replaceAll("\\)", ")").replaceAll("\\\\", "\\"));
   }

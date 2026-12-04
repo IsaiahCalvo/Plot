@@ -7,7 +7,9 @@ import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } fr
 import { applyActionsInOneSync, previewAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { underlayToViewport } from "./scale.ts";
 import { allSheets, drawingNumber, type Sheet } from "./sheet.ts";
-import { encodeUnderlayBytes } from "./underlay.ts";
+import { encodeUnderlayBytes, type Underlay } from "./underlay.ts";
+import { unmeasuredPlanSteps } from "./underlay-settle.ts";
+import type { PlanMeasure } from "./underlay-display.ts";
 import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
 
 /**
@@ -246,6 +248,21 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     actions,
     after: work,
   };
+}
+
+/**
+ * Commit the exact result the review showed. Measuring the plans only changes
+ * display settings, so it needn't run device placement and schedule layout again.
+ */
+export async function settleWalkImport(
+  before: PlotDocument,
+  plan: WalkPlan,
+  measure: (underlay: Underlay) => Promise<PlanMeasure | null | undefined>,
+): Promise<PlotDocument> {
+  let after = plan.after ?? applyActionsInOneSync(before, plan.actions);
+  const steps = await unmeasuredPlanSteps(after, measure);
+  for (const action of steps) after = previewAction({ document: after, action });
+  return after;
 }
 
 /**

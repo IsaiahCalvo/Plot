@@ -108,27 +108,35 @@ export function doorGroups(loose: readonly Device[], sheets: readonly Sheet[], r
     }
   }
   // Then hardware that sits together: one link of reach joins a cluster.
-  const free = loose.filter((device) => !key.has(device.id) && places.get(device.id));
-  for (const device of free) {
-    if (key.has(device.id)) continue;
-    const at = places.get(device.id)!;
-    const reach = reachOn(sheetById.get(at.sheetId));
-    const cluster = [device];
-    const inCluster = new Set([device.id]);
-    for (let i = 0; i < cluster.length; i += 1) {
-      const from = places.get(cluster[i]!.id)!;
-      for (const other of free) {
-        if (inCluster.has(other.id) || key.has(other.id)) continue;
-        const there = places.get(other.id)!;
-        if (there.sheetId === from.sheetId && dist(from.p, there.p) <= reach) {
-          cluster.push(other);
-          inCluster.add(other.id);
+  const freeBySheet = new Map<string, { device: Device; id: string; point: Point }[]>();
+  for (const device of loose) {
+    const id = device.id;
+    const at = places.get(id);
+    if (!at || key.has(id)) continue;
+    const entry = { device, id, point: at.p };
+    const free = freeBySheet.get(at.sheetId);
+    if (free) free.push(entry);
+    else freeBySheet.set(at.sheetId, [entry]);
+  }
+  for (const [sheetId, free] of freeBySheet) {
+    const reach = reachOn(sheetById.get(sheetId));
+    for (const device of free) {
+      if (key.has(device.id)) continue;
+      const cluster = [device];
+      const inCluster = new Set([device.id]);
+      for (const from of cluster) {
+        for (const other of free) {
+          if (inCluster.has(other.id) || key.has(other.id)) continue;
+          if (dist(from.point, other.point) <= reach) {
+            cluster.push(other);
+            inCluster.add(other.id);
+          }
         }
       }
+      if (cluster.length > 1) for (const member of cluster) key.set(member.id, `near:${device.id}`);
     }
-    if (cluster.length > 1) cluster.forEach((member) => key.set(member.id, `near:${device.id}`));
+    if (roleOf) pairDoors(free.filter(({ id }) => !key.has(id)).map(({ device }) => device), places, sheetById, roleOf, key);
   }
-  if (roleOf) pairDoors(free.filter((device) => !key.has(device.id)), places, sheetById, roleOf, key);
   const groups = new Map<string, Device[]>();
   for (const device of loose) {
     const k = key.get(device.id);

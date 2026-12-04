@@ -344,6 +344,15 @@ export function showDeviceCard(deviceId: string): void {
   paint();
 }
 
+/** Placement, a drawer or a drag needs the space the card covers. */
+export function dismissDeviceCard(): void {
+  if (!showing) return;
+  (document.activeElement as HTMLElement | null)?.blur?.();
+  dismissed = keyOf(selectionStore.get());
+  showing = null;
+  unmount();
+}
+
 export function installDeviceCard(input: Wiring): void {
   const first = wiring === null;
   wiring = input;
@@ -352,14 +361,7 @@ export function installDeviceCard(input: Wiring): void {
   window.addEventListener("resize", () => {
     if (!isPhone()) unmount();
   });
-  const stepAside = (): void => {
-    if (!showing) return;
-    (document.activeElement as HTMLElement | null)?.blur?.();
-    dismissed = keyOf(selectionStore.get());
-    showing = null;
-    unmount();
-  };
   // A bottom-bar drawer or live Device drag takes the card's place, as Close would.
-  window.addEventListener("plot:phone-drawer", stepAside);
-  window.addEventListener("plot:device-drag-start", stepAside);
+  window.addEventListener("plot:phone-drawer", dismissDeviceCard);
+  window.addEventListener("plot:device-drag-start", dismissDeviceCard);
 }

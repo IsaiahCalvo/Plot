@@ -98,8 +98,15 @@ export function closeWalkReview(): void {
   mounted = null;
 }
 
-/** Show the review. `onImport` runs when you press Import; `onPick` when you pick a Block for a Category. */
-export function openWalkReview(input: { plan: WalkPlan; source: string; onImport: () => void; onPick?: (category: string, blockId: string) => void }): void {
+/** Show the review. A pick rebuilds its plan before Import can use it. */
+export function openWalkReview(input: {
+  plan: WalkPlan;
+  source: string;
+  onImport: () => Promise<void>;
+  onPick?: (category: string, blockId: string) => Promise<void>;
+  onClose: () => void;
+  onError: (error: unknown) => void;
+}): void {
   const scroll = mounted?.querySelector(".ir-list")?.scrollTop ?? 0;
   closeWalkReview();
   const host = document.createElement("div");
@@ -109,20 +116,49 @@ export function openWalkReview(input: { plan: WalkPlan; source: string; onImport
   mounted = root;
   const list = root.querySelector<HTMLElement>(".ir-list");
   if (list) list.scrollTop = scroll;
-  root.querySelectorAll<HTMLSelectElement>("[data-wr-pick]").forEach((select) => select.addEventListener("change", () => input.onPick?.(select.dataset.wrPick ?? "", select.value)));
   const go = root.querySelector<HTMLButtonElement>("[data-wr-import]");
-  go?.addEventListener("click", () => {
+  const selects = root.querySelectorAll<HTMLSelectElement>("[data-wr-pick]");
+  const dismiss = (): void => {
+    if (mounted !== root || go?.getAttribute("aria-busy") === "true") return;
     closeWalkReview();
-    input.onImport();
+    input.onClose();
+  };
+  selects.forEach((select) => select.addEventListener("change", () => {
+    if (!input.onPick) return;
+    if (go) go.disabled = true;
+    selects.forEach((field) => { field.disabled = true; });
+    void input.onPick(select.dataset.wrPick ?? "", select.value).catch((error) => {
+      if (mounted !== root) return;
+      dismiss();
+      input.onError(error);
+    });
+  }));
+  go?.addEventListener("click", () => {
+    if (go?.getAttribute("aria-busy") === "true") return;
+    go.setAttribute("aria-busy", "true");
+    root.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("button, select").forEach((field) => { field.disabled = true; });
+    const progress = document.createElement("span");
+    progress.className = "wr-progress";
+    progress.setAttribute("role", "status");
+    progress.tabIndex = -1;
+    progress.innerHTML = '<span class="save-spin" aria-hidden="true"></span><span></span>';
+    progress.lastElementChild!.textContent = input.plan.devices.length
+      ? `Importing ${plural(input.plan.devices.length, "device", "devices")}…`
+      : "Importing Sheets…";
+    go.before(progress);
+    progress.focus({ preventScroll: true });
+    void input.onImport().catch(input.onError).finally(() => {
+      if (mounted === root) closeWalkReview();
+    });
   });
-  root.querySelectorAll("[data-wr-close]").forEach((button) => button.addEventListener("click", closeWalkReview));
+  root.querySelectorAll("[data-wr-close]").forEach((button) => button.addEventListener("click", dismiss));
   root.addEventListener("click", (event) => {
-    if (event.target === root) closeWalkReview();
+    if (event.target === root) dismiss();
   });
   root.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       event.stopPropagation();
-      closeWalkReview();
+      dismiss();
     }
   });
   (go ?? root.querySelector<HTMLElement>("[data-wr-close]"))?.focus();
