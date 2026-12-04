@@ -4,6 +4,7 @@ import type { PlotSelection } from "../document/notes.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { deviceField, findBlock, isIpDevice, type Device } from "../document/device.ts";
 import { breakpointFor } from "../shell/layout.ts";
+import { morphInner } from "../shell/paint-slots.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import { blockLabel, tileWords } from "./stencil.ts";
 import { armTool, selection as selectionStore } from "../shell/contracts.ts";
@@ -120,6 +121,7 @@ type Wiring = {
 
 let wiring: Wiring | null = null;
 let mounted: HTMLElement | null = null;
+let mountedKey = "";
 /** What the card shows: a Device id, or a note by Sheet and id. */
 let showing: { kind: "device"; id: string } | { kind: "note"; sheetId: string; noteId: string } | null = null;
 let dismissed = "";
@@ -134,6 +136,7 @@ function keyOf(selection: PlotSelection | null): string {
 function unmount(): void {
   mounted?.remove();
   mounted = null;
+  mountedKey = "";
   cardScrolled = false;
 }
 
@@ -161,20 +164,25 @@ function paint(): void {
   const host = window.document.createElement("div");
   host.innerHTML = html;
   const next = host.firstElementChild as HTMLElement;
-  const focusClose = mounted?.dataset.deviceCard !== next.dataset.deviceCard || !mounted || mounted.contains(window.document.activeElement);
+  const key = showing.kind === "device"
+    ? JSON.stringify(["device", showing.id])
+    : JSON.stringify(["note", showing.sheetId, showing.noteId]);
+  if (mounted && mountedKey === key) {
+    // Keep the controls in place: a blur can save while the next tap is still in progress.
+    morphInner(mounted, next.innerHTML);
+    return;
+  }
   if (mounted) mounted.replaceWith(next);
   else window.document.body.append(next);
   mounted = next;
+  mountedKey = key;
   bindCard(next);
-  if (focusClose) {
-    // Finish the opening tap before focusing so its default action cannot move focus back to the desk.
-    window.requestAnimationFrame(() => {
-      const card = mounted;
-      if (card && card.dataset.deviceCard === next.dataset.deviceCard && !card.contains(window.document.activeElement)) {
-        card.querySelector<HTMLButtonElement>("[data-dc-close]")?.focus({ preventScroll: true });
-      }
-    });
-  }
+  // Finish the opening tap before focusing so its default action cannot move focus back to the desk.
+  window.requestAnimationFrame(() => {
+    if (mounted === next && !next.contains(window.document.activeElement)) {
+      next.querySelector<HTMLButtonElement>("[data-dc-close]")?.focus({ preventScroll: true });
+    }
+  });
   if (showing.kind === "device") {
     const id = showing.id;
     const mark = window.document.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(id)}"]`);

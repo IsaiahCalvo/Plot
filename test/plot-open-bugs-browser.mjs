@@ -90,7 +90,20 @@ for (const [width, height] of [[360, 800], [390, 844], [430, 932]]) {
       const card = page.locator(`[data-device-card="${newId}"]`);
       await card.waitFor();
       await page.waitForFunction(() => document.activeElement?.matches("[data-dc-close]"));
-      await card.locator('[data-dc-field="description"]').press("Escape");
+      const description = card.locator('[data-dc-field="description"]');
+      const location = card.locator('[data-dc-field="location"]');
+      await description.fill("Updated on site");
+      // Let the opening tap shield expire before exercising the save redraw.
+      await page.waitForTimeout(450);
+      const locationNode = await location.elementHandle();
+      await locationNode.evaluate((field) => field.addEventListener("click", () => {
+        field.auditTapped = true;
+      }, { once: true }));
+      await location.tap();
+      await page.waitForFunction((field) => field === document.activeElement && field.auditTapped === true, locationNode);
+      await page.waitForFunction(() => document.querySelector('[data-dc-field="description"]')?.defaultValue === "Updated on site");
+      assert.ok(await locationNode.evaluate((field) => field === document.activeElement));
+      await description.press("Escape");
       await card.waitFor({ state: "detached" });
       assert.equal(await marks.count(), old.length + 1);
     } finally {
