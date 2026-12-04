@@ -1,7 +1,7 @@
 import { TEXT, WEIGHT, pt, type Box, type Prim } from "./geometry.ts";
 import { SE } from "./se011.ts";
 import { PLUG, TERMINAL_R, dashedBox, dot, plug, resistor } from "./symbols.ts";
-import { drawBox } from "./camera-boxes.ts";
+import { connector, drawBox } from "./camera-boxes.ts";
 import type { Pen } from "./wiring.ts";
 import type { CableSpec, PartSpec, Terminal } from "./types.ts";
 
@@ -20,7 +20,7 @@ const PLAIN_PLUG_W: Record<string, number> = { rj11: pt(10), xlr: pt(9), "3.5mm"
 
 /** Plug of a cord at a jack: RJ45 as SE-011 draws it, a narrower RJ11, or a plain box (barrel, XLR, 3.5 mm, N). */
 export function cordPlug(kind: Terminal["jack"], x: number, cy: number, facingDown: boolean): Prim[] {
-  if (kind === "rj45") return plug(x, cy, facingDown);
+  if (kind === "rj45" || kind === "bnc" || kind === "lc") return connector(x, cy, facingDown, kind);
   if (kind === "cord" || !kind) return [];
   const w = PLAIN_PLUG_W[kind] ?? pt(6);
   const h = PLUG.h;

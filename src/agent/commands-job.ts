@@ -1,3 +1,5 @@
+import { printedTagOverlaps } from "../document/print-devices.ts";
+import { planTextNow } from "../document/plan-text-read.ts";
 import { lockSplitHint } from "../document/lock-others.ts";
 import { JOB_LOCKS_COMMAND } from "./job-locks.ts";
 import { JOB_OPERATORS_COMMAND } from "./job-operators.ts";
@@ -36,7 +38,7 @@ import { issuePlot, inspectIssuePdf } from "../document/index.ts";
 import { plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { PlotAction, SectionLetter } from "../document/model.ts";
-import { allSheets, drawingNumber, isInSet, SET_WIDE_TITLE_FIELDS, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "../document/sheet.ts";
+import { allSheets, drawingNumber, holdsDevices, isInSet, SET_WIDE_TITLE_FIELDS, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "../document/sheet.ts";
 import { systemDiagramSteps } from "../document/system-diagram-steps.ts";
 import { arg, ArgsError, bool, flag, flags, need, num, floorFlag, parsePairArg, words, type Args } from "./args.ts";
 import { printPaperLabel, readPrintPaper } from "../document/print-paper.ts";
@@ -318,6 +320,8 @@ export const JOB_COMMANDS: Command[] = [
       const siteCable = siteCableHint(settled as never);
       // Plans that print under 1/16" = 1'-0" on the set's paper (set 8 jobs 01 and 02): a hint that names Arch D.
       const planScale = smallPlanHint(settled, jobArg(args));
+      const tagCollisions = allSheets(settled).flatMap((sheet) =>
+        sheet.elevation || !holdsDevices(sheet) || !isInSet(sheet) ? [] : printedTagOverlaps(settled, sheet, planTextNow(sheet)).map((tags) => ({ sheet: sheet.id, tags })));
       // Runs to another floor's closet that count no leg on that floor, since its plans do not line up (set 8 job 02).
       const closetLeg = closetFloorLegHint(settled as never, jobArg(args));
       // His notes put network cable on others while the BOM buys the data cable (blind test 6 job 03 gap 3): a hint.
@@ -384,6 +388,7 @@ export const JOB_COMMANDS: Command[] = [
         ...(readerMount ? { readerMount: { ok: true, hint: readerMount } } : {}),
         // Outdoor and extended-reach CAT 6 on one site, where one cable buys fewer boxes: a hint (Hillsdale calc, 3 boxes of one cable).
         ...(siteCable ? { siteCable: { ok: true, hint: siteCable } } : {}),
+        ...(tagCollisions.length ? { tagCollisions: { ok: true, count: tagCollisions.length, overlaps: bool(args, "all") ? tagCollisions : tagCollisions.slice(0, 20), hint: "Move overlapping device tags apart before issue." } } : {}),
         ...(planScale ? { planScale: { ok: true, plans: planScale.sheets, hint: planScale.hint } } : {}),
         ...(closetLeg ? { closetFloorLeg: { ok: true, runs: closetLeg.runs, hint: closetLeg.hint } } : {}),
         ...(networkCable ? { networkCable: { ok: true, codes: networkCable.codes, runs: networkCable.runs, hint: networkCable.hint } } : {}),

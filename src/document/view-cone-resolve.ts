@@ -274,7 +274,10 @@ export function deviceViewCone(document: Doc, sheet: Sheet, device: Device): Vie
   const optics = aimOptics(document, device);
   if (optics.kind !== "lens") return null;
   // A stand-in lens draws only once he aims it: an old camera nobody aimed shows no cone.
-  if (optics.assumed && device.view === undefined) return null;
+  const aim = device.view?.headingDeg === undefined && device.rotationDeg !== undefined
+    ? { ...device.view, headingDeg: device.rotationDeg }
+    : device.view;
+  if (optics.assumed && aim === undefined) return null;
   const walls = planWalls(sheet);
   // A picture plan with no known scale still shows where each camera looks: its cone at a nominal 1/8" = 1'-0",
   // drawn short as on a plan with no Walls (Boogie Bakery, hub job 62: an NTS plan printed no camera views).
@@ -282,7 +285,7 @@ export function deviceViewCone(document: Doc, sheet: Sheet, device: Device): Vie
   const nominal = scale === null && !!sheet.viewport.underlay;
   return viewCone({
     lens: optics.lens,
-    view: device.view,
+    view: aim,
     heightM: optics.heightM,
     paperInPerWorldIn: nominal ? NOMINAL_CONE_SCALE : scale,
     apex: { xIn: device.placement.xIn, yIn: device.placement.yIn },

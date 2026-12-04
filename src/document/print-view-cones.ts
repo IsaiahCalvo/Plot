@@ -1,3 +1,4 @@
+import { along } from "./range-geometry.ts";
 import polygonClipping, { type Polygon } from "polygon-clipping";
 import type { Device, Stencil } from "./device.ts";
 import { isLayerHidden, layerColor, LAYER_DORI, LAYER_VIEW_CONES, type Layer, isDeviceHidden } from "./layers.ts";
@@ -65,11 +66,19 @@ export function drawViewCones(page: PdfPageBuilder, document: ConeDocument, shee
   // On this Sheet's side of its match lines (view-cone-match-cut.ts).
   const cut = matchLineCut(sheet, planText, document.devices);
   const kept = (rings: readonly (readonly { xIn: number; yIn: number }[])[]) => (cut ? cut(rings) : rings);
+  const arrows: { x: number; y: number; dx: number; dy: number; length: number }[] = [];
   for (const device of document.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) continue;
     if (isDeviceHidden(sheet.layerStates, device)) continue;
     const cone = deviceViewCone(document, sheet, device);
     if (!cone) continue;
+    if (cone.polygons.length === 1 && cone.angleDeg < 360) {
+      const { dx, dy } = along(cone.headingDeg);
+      const p = device.placement;
+      const reach = Math.hypot(cone.tip.xIn - p.xIn, cone.tip.yIn - p.yIn);
+      const length = Math.min(reach, Math.max(p.widthIn, p.heightIn) / 2 + 0.14);
+      if (length > 0.1) arrows.push({ x: view.x + p.xIn, y: view.y + p.yIn, dx, dy, length });
+    }
     const onPaper = (rings: readonly (readonly { xIn: number; yIn: number }[])[]) => outline(kept(rings).map((ring) => ring.map((pt) => ({ xIn: view.x + pt.xIn, yIn: view.y + pt.yIn }))));
     // With the DORI bands on, every zone prints at its purpose's own tone, as on the desk and in the Legend's key.
     const tones = cone.bands && cone.purpose ? doriAlphas(cone.purpose, cone.bands.map((band) => band.purpose)) : null;
@@ -98,6 +107,16 @@ export function drawViewCones(page: PdfPageBuilder, document: ConeDocument, shee
     for (const cone of cones) {
       page.save().strokeRgb(tint(cone.color, EDGE_TINT)).lineWidthIn(0.009).ringsIn(cone.rings, "s");
       page.restore();
+    }
+    for (const { x, y, dx, dy, length } of arrows) {
+      const tx = x + length * dx;
+      const ty = y + length * dy;
+      const bx = tx - 0.05 * dx;
+      const by = ty - 0.05 * dy;
+      page.strokeRgb("#202020").lineWidthIn(0.012)
+        .lineIn(x, y, tx, ty)
+        .lineIn(bx - 0.025 * dy, by + 0.025 * dx, tx, ty)
+        .lineIn(tx, ty, bx + 0.025 * dy, by - 0.025 * dx);
     }
     page.restore();
   });

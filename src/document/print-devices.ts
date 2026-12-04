@@ -739,6 +739,38 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: rea
   return tags;
 }
 
+/** Pairs whose printed tag boxes share space on a plan. */
+export function printedTagOverlaps(document: TagDocument, sheet: Sheet, planText?: readonly PlanTextBox[]): [string, string][] {
+  if (isLayerHidden(sheet.layerStates, LAYER_TAGS)) return [];
+  const tags = paperTagsFor(document, sheet, planText);
+  const boxes = shownDevices(document, sheet).flatMap((device) => {
+    const tag = tags.get(device.id);
+    if (!tag) return [];
+    const { xIn, yIn } = device.placement;
+    return [{
+      name: device.name,
+      diameter: tag.bubbleIn,
+      left: xIn + tag.box.left, right: xIn + tag.box.right,
+      top: yIn + tag.box.top, bottom: yIn + tag.box.bottom,
+    }];
+  }).sort((a, b) => a.left - b.left);
+  const pairs: [string, string][] = [];
+  for (const [index, a] of boxes.entries()) {
+    for (let next = index + 1; next < boxes.length; next++) {
+      const b = boxes[next]!;
+      if (b.left >= a.right) break;
+      if (a.top >= b.bottom || b.top >= a.bottom) continue;
+      if (a.diameter && b.diameter) {
+        const dx = (a.left + a.right - b.left - b.right) / 2;
+        const dy = (a.top + a.bottom - b.top - b.bottom) / 2;
+        if (Math.hypot(dx, dy) >= (a.diameter + b.diameter) / 2 - 0.002) continue;
+      }
+      pairs.push([a.name, b.name]);
+    }
+  }
+  return pairs;
+}
+
 /** A Device's marks on its PDF layer, faded by its Category's and status Layers' opacity (layer-fade.ts). */
 export function inDeviceLayer(page: PdfPageBuilder, device: Device, paint: () => void): void {
   page.inLayer(deviceInkLayer(device), paint, { fade: deviceFade(page.layerFades, device) });
@@ -757,9 +789,11 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
   const stacks = headEndStacks(document, every);
   const folded = new Set(stacks.flatMap((stack) => stack.rest.map((device) => device.id)));
   const devices = folded.size > 0 ? every.filter((device) => !folded.has(device.id)) : every;
-  if (planNeedsCasing(sheet, true)) {
-    // `.device-layer.is-cased`: a white casing round each glyph over a Color Underlay, hugging its ink.
-    for (const device of devices) {
+  const caseUnderlay = planNeedsCasing(sheet, true);
+  const aims = coneAims(document, sheet);
+  // Keep the symbol outline clear where it crosses a cone or colored underlay.
+  for (const device of devices) {
+    if (caseUnderlay || aims.has(device.id)) {
       const drawn = drawnSymbol(document, device);
       const p = device.placement;
       if (drawn) inDeviceLayer(page, device, () => page.raw(figureOperators(drawn.key, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, "own", drawn.turnDeg, drawn.style, {}, DEVICE_PLATE_PAD_IN)));
@@ -798,7 +832,7 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
   // From every Device, so a stack's lead is seen with its stack and prints no bubble of its own.
   const tagged = taggedDevices(document, every);
   const bubbleIn = sheetBubbleIn(document, tagged);
-  const tags = printedTags(tagged, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), [...wordsToKeepClear(sheet, planText, document.devices), ...planLegendBox(document, sheet), ...bareSymbols(devices, tagged), ...stackLabelBoxes(document, every)], symbolHostOf(document), ownBubblesIn(document, tagged, bubbleIn));
+  const tags = printedTags(tagged, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, aims, [...wordsToKeepClear(sheet, planText, document.devices), ...planLegendBox(document, sheet), ...bareSymbols(devices, tagged), ...stackLabelBoxes(document, every)], symbolHostOf(document), ownBubblesIn(document, tagged, bubbleIn));
   drawLeaders(page, tags, view.x, view.y, bubbleIn ? BUBBLE_STROKE_IN : LEADER_STROKE_IN);
   if (bubbleIn) {
     const wordPt = sheetBubbleWordPt(document, tagged, bubbleIn);

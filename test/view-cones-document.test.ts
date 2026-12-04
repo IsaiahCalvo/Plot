@@ -1,3 +1,4 @@
+import { along } from "../src/document/range-geometry.ts";
 import { coneClipBox } from "../src/document/view-cone-colors.ts";
 import { viewportBoxInches } from "../src/document/sheet.ts";
 import { readFileSync } from "node:fs";
@@ -5,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { applyAction } from "../src/document/index.ts";
 import { isLayerHidden, LAYER_VIEW_CONES } from "../src/document/layers.ts";
 import { parsePlot, type PlotDocument } from "../src/document/model.ts";
-import type { PdfPageBuilder } from "../src/document/pdf-write.ts";
+import { PdfPageBuilder } from "../src/document/pdf-write.ts";
 import { drawViewCones } from "../src/document/print-view-cones.ts";
 import { allSheets } from "../src/document/sheet.ts";
 import { cameraOptics, deviceViewCone } from "../src/document/view-cone-resolve.ts";
@@ -15,8 +16,8 @@ const sheetOf = (document: PlotDocument, id: string) => allSheets(document).find
 const camera = (document: PlotDocument, name: string) => document.devices.find((device) => device.name === name)!;
 
 /** A page that only counts what it was asked to paint. */
-function countingPage(): { page: PdfPageBuilder; rings: number; alphas: number[]; clips: number[][] } {
-  const out = { rings: 0, alphas: [] as number[], clips: [] as number[][] };
+function countingPage(): { page: PdfPageBuilder; rings: number; alphas: number[]; clips: number[][]; lines: number[][] } {
+  const out = { rings: 0, alphas: [] as number[], clips: [] as number[][], lines: [] as number[][] };
   const page = {
     save: () => page,
     restore: () => page,
@@ -24,6 +25,7 @@ function countingPage(): { page: PdfPageBuilder; rings: number; alphas: number[]
     fillRgb: () => page,
     strokeRgb: () => page,
     lineWidthIn: () => page,
+    lineIn: (...line: number[]) => (out.lines.push(line), page),
     ringsIn: () => ((out.rings += 1), page),
     rectIn: (x: number, y: number, w: number, h: number, mode: string) => (mode === "W n" && out.clips.push([x, y, w, h, out.rings]), page),
     // Each Plot Layer is a PDF layer since 5465c59 (Layers 2): the cones paint inside theirs.
@@ -64,6 +66,7 @@ describe("view cones in a job", () => {
     const off = countingPage();
     drawViewCones(off.page, document, sheetOf(document, "B1"));
     expect(off.rings).toBe(0);
+    expect(off.lines).toEqual([]);
     document = applyAction({ document, action: { type: "setSheetLayerHidden", sheetId: "B1", layerId: LAYER_VIEW_CONES, hidden: false } });
     expect(isLayerHidden(sheetOf(document, "B1").layerStates, LAYER_VIEW_CONES)).toBe(false);
     const on = countingPage();
@@ -71,6 +74,7 @@ describe("view cones in a job", () => {
     // An edge for each of the four cones, and one fill for each color among them: cones of one color fill once,
     // so the fills do not stack where they overlap (view-cone-flat.ts, hub look pass 22).
     expect(on.rings).toBeGreaterThanOrEqual(5);
+    expect(on.lines.length).toBeGreaterThanOrEqual(3);
     // One tone since the DORI tones, each the plain 0.1 while the bands are off
     // (0.2 buried room names on dense camera plans, Nov 10).
     expect(new Set(on.alphas)).toEqual(new Set([0.1]));
@@ -82,6 +86,28 @@ describe("view cones in a job", () => {
     expect(clip.x).toBeGreaterThanOrEqual(0);
     expect(clip.x + clip.w).toBeLessThanOrEqual(view.w + 1e-9);
     expect(clip.y + clip.h).toBeLessThanOrEqual(view.h + 1e-9);
+  });
+
+  it.each([0, 90, 180])("prints the aim shaft at %i degrees in PDF coordinates", (headingDeg) => {
+    const document = demo();
+    const aimed = { ...camera(document, "C-1-01"), view: { headingDeg } };
+    const onlyCamera = { ...document, devices: [aimed] };
+    const withCones = applyAction({
+      document: onlyCamera,
+      action: { type: "setSheetLayerHidden", sheetId: "B1", layerId: LAYER_VIEW_CONES, hidden: false },
+    });
+    const page = new PdfPageBuilder();
+    drawViewCones(page, withCones, sheetOf(withCones, "B1"));
+    const strokes = [...page.build().operators.matchAll(/^(-?[\d.]+) (-?[\d.]+) m (-?[\d.]+) (-?[\d.]+) l S$/gm)];
+    expect(strokes).toHaveLength(3);
+    const [x0, y0, x1, y1] = strokes[0]!.slice(1).map(Number);
+    const dx = x1! - x0!;
+    const dy = y1! - y0!;
+    const length = Math.hypot(dx, dy);
+    expect(length).toBeGreaterThan(0);
+    const expected = along(headingDeg);
+    expect(dx / length).toBeCloseTo(expected.dx);
+    expect(dy / length).toBeCloseTo(-expected.dy);
   });
 
   it("cuts cones at a photo's edge, and at the frame alone over a Faded line drawing", () => {

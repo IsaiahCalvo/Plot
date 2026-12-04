@@ -1,3 +1,5 @@
+import { landed } from "./typical-gen/presets/lens-kit.ts";
+import { HEAD_END_V10 } from "./typical-gen/presets/av-head-end.ts";
 import { cableTypeIdFor } from "./cable-types.ts";
 import { keyedQtyField, keyNumbers } from "./typical-gen/parts.ts";
 import { AV_TYPICALS } from "./typical-gen/presets/av-index.ts";
@@ -49,3 +51,28 @@ function avTypical(spec: TypicalSpec): Typical {
 }
 
 export const BUILTIN_AV: readonly Typical[] = AV_TYPICALS.map(avTypical);
+
+/** Interface to the fire alarm contractor's relay on the amplifier's music-mute input. */
+export const BUILTIN_PAGING_MUTE = avTypical(landed({
+  ...HEAD_END_V10,
+  code: "V91",
+  title: "Paging Type V91 Detail",
+  subtitle: "70 V Paging with Fire Alarm Music Mute",
+  leadPart: "UTI1",
+  cables: [
+    ...HEAD_END_V10.cables,
+    { id: "FA-MUTE", code: "U3", label: "FA-yy-zz", home: "From Fire Alarm N.O. Dry Contact (By Others)", conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] },
+  ],
+  avLines: [
+    ...HEAD_END_V10.avLines!,
+    { cable: "FA-MUTE", drops: [{ part: "AMP", lands: ["MUSIC MUTE 1", "MUSIC MUTE 2"] }] },
+  ],
+  notes: {
+    heading: "Notes:",
+    paragraphs: [
+      ...HEAD_END_V10.notes!.paragraphs,
+      "Coordinate the isolated dry contact with the fire alarm contractor. Closing the contact mutes background music only. Keep emergency voice evacuation on its separate listed system.",
+      "Test music mute and reset with the fire alarm contractor during commissioning.",
+    ],
+  },
+}));
