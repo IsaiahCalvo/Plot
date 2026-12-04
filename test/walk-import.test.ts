@@ -1,13 +1,17 @@
 import { fieldSuggestions } from "../src/document/field-changes.ts";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { strToU8, zipSync } from "fflate";
+import { strToU8, strFromU8, unzipSync, zipSync } from "fflate";
 import { PDFDocument, degrees } from "pdf-lib";
 import { afterAll, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
 import { readPlot } from "../src/document/plot-store.ts";
 import { allSheets, drawingNumber } from "../src/document/sheet.ts";
+import { kvjobZip } from "../src/document/kvjob.ts";
+import { parsePlotValue } from "../src/document/model.ts";
+import { renderIssuePdf } from "../src/document/print.ts";
+import { LAYER_FIELD_MARKS } from "../src/document/layers.ts";
 import { deviceField } from "../src/document/device.ts";
 import { readWalkFile, shownSpot } from "../src/document/walk-import.ts";
 import { renderWalkReviewHtml } from "../src/sheet/walk-review.ts";
@@ -39,7 +43,7 @@ async function walkFile(): Promise<string> {
       { pageId: "P2", file: "pages/set.pdf", pageIndex: 1, widthPt: 1224, heightPt: 792, floor: "2", source: src("page-b") },
     ],
     items: [
-      item("sd-1", "C-1-01", "P1", 0.25, 0.5, { categoryName: "Cameras", typeName: "Verkada CD43" }, { location: "Lobby", wing: "East", mediaIds: ["m1"] }),
+      item("sd-1", "C-1-01", "P1", 0.25, 0.5, { categoryName: "Cameras", typeName: "Verkada CD43" }, { location: "Lobby", wing: "East", mediaIds: ["m1", "traversal", "page"] }),
       item("sd-2", "CR-1-01", "P1", 0.75, 0.5, { categoryName: "Doors", typeName: "CR" }, { wing: "North" }),
       item("sd-3", "", "P1", 0.5, 0.25, { categoryName: "Cameras", typeName: "Verkada CD53" }),
       item("sd-4", "C-1-01", "P2", 0.5, 0.5, { categoryName: "Cameras", typeName: "Verkada CD43" }),
@@ -47,13 +51,52 @@ async function walkFile(): Promise<string> {
       item("sd-6", "FA-1", "P1", 0.1, 0.1, { categoryName: "Fire alarm", typeName: "Pull station" }),
       item("sd-7", "FA-2", "P2", 0.1, 0.9, { categoryName: "Fire alarm", typeName: "Pull station" }),
     ],
-    annotations: [{ kind: "markup", shape: "pen", pageId: "P1", points: [{ x: 0.1, y: 0.1 }, { x: 0.2, y: 0.2 }] }],
-    media: [],
+    annotations: [
+      { id: "pin-1", kind: "pin", pageId: "P1", position: { x: 0.2, y: 0.2 } },
+      { id: "note-1", kind: "note", pageId: "P1", position: { x: 0.3, y: 0.3 }, text: "Check ceiling" },
+      { id: "callout-1", kind: "callout", pageId: "P1", points: [{ x: 0.4, y: 0.4 }, { x: 0.45, y: 0.45 }], text: "Door" },
+      { id: "line-1", kind: "line", pageId: "P1", points: [{ x: 0.1, y: 0.1 }, { x: 0.2, y: 0.2 }] },
+      { kind: "unsupported", pageId: "P1" },
+    ],
+    media: [
+      { mediaId: "m1", kind: "photo", file: "media/m1.jpg" },
+      { mediaId: "traversal", file: "media/../package.json" },
+      { mediaId: "page", file: "pages/first.pdf" },
+    ],
   };
   const file = path.join(root, "walk.kvjob");
-  writeFileSync(file, zipSync({ "package.json": strToU8(JSON.stringify(pkg)), "pages/first.pdf": await pdf(1), "pages/set.pdf": await pdf(2) }));
+  writeFileSync(file, zipSync({ "package.json": strToU8(JSON.stringify(pkg)), "media/m1.jpg": new Uint8Array([0, 1, 255]), "media/../package.json": strToU8("invalid media"), "pages/first.pdf": await pdf(1), "pages/set.pdf": await pdf(2) }));
   return file;
 }
+
+it("drops unsafe paths on PLT load and generates independent ZIP paths on export", async () => {
+  await ok("job", "new", "MediaPaths", "--name", "MediaPaths");
+  await ok("device", "add", "MediaPaths", "--block", "block-c", "--sheet", "B01", "--at", "5,5");
+  const original = readPlot(path.join(root, "MediaPaths", "MediaPaths.plt")).document;
+  const device = original.devices[0]!;
+  const unsafe = {
+    ...original,
+    devices: [{
+      ...device,
+      jobAttachments: [
+        { mediaId: "../package.json", file: "media/../package.json", bytesBase64: "AQI=" },
+        { mediaId: "pages/plan.pdf", file: "pages/plan.pdf", bytesBase64: "AwQ=" },
+      ],
+    }],
+  };
+  expect(parsePlotValue(unsafe).devices[0]?.jobAttachments).toEqual([]);
+  const { bytes, package: manifest } = await kvjobZip(unsafe, await renderIssuePdf(original, { kind: "all" }));
+  const files = unzipSync(bytes);
+  expect(files["media/../package.json"]).toBeUndefined();
+  expect(files["pages/plan.pdf"]).toBeUndefined();
+  expect(JSON.parse(strFromU8(files["package.json"]!)).format).toBe("kalvoe.job");
+  expect(manifest.media.map((entry) => entry.file)).toEqual([
+    "media/item-2e2e2f7061636b6167652e6a736f6e",
+    "media/item-70616765732f706c616e2e706466",
+  ]);
+  expect(files[manifest.media[0]!.file!]).toEqual(new Uint8Array([1, 2]));
+  expect(files[manifest.media[1]!.file!]).toEqual(new Uint8Array([3, 4]));
+}, 60_000);
 
 describe("plot job import-kvjob: a walk from Walkthru", () => {
   it("lists what it would do on a dry run, then brings the pages and Devices in, once", async () => {
@@ -70,7 +113,11 @@ describe("plot job import-kvjob: a walk from Walkthru", () => {
     expect(dry.alreadyHere).toEqual({ count: 0, tags: [] });
     expect(dry.notes.join(" ")).toMatch(/had no Tag/);
     expect(dry.notes.join(" ")).toMatch(/C-1-01 is taken in this job/);
-    expect(dry.notes.join(" ")).toMatch(/1 Walkthru mark stays in Walkthru/);
+    expect(dry.notes.join(" ")).toMatch(/mark has no supported shape or page/);
+    expect(dry.notes.filter((note: string) => note.includes("unsafe file path"))).toEqual([
+      "Media traversal has an unsafe file path, so Plot left it out.",
+      "Media page has an unsafe file path, so Plot left it out.",
+    ]);
     expect(doc().devices).toHaveLength(0);
 
     const done = await ok("job", "import-kvjob", "W", file);
@@ -88,6 +135,15 @@ describe("plot job import-kvjob: a walk from Walkthru", () => {
     expect(bySuite("sd-1").name).toBe("C-1-01");
     expect(deviceField(bySuite("sd-1"), "location")).toBe("Lobby");
     expect(bySuite("sd-1").wing).toBe("East");
+    expect(b02.shapes.filter((shape) => shape.layerId === LAYER_FIELD_MARKS).map((shape) => shape.id).sort())
+      .toEqual(["field-mark-callout-1", "field-mark-line-1", "field-mark-note-1", "field-mark-pin-1"]);
+    expect(b02.shapes.find((shape) => shape.id === "field-mark-callout-1")?.geom.kind).toBe("callout");
+    const { kvjob } = await ok("job", "export-kvjob", "W");
+    const exported = unzipSync(readFileSync(path.join(root, kvjob)));
+    const manifest = JSON.parse(strFromU8(exported["package.json"]!));
+    expect(manifest.items.find((entry: { suiteId: string }) => entry.suiteId === "sd-1").mediaIds).toEqual(["m1"]);
+    expect(manifest.media).toEqual([{ mediaId: "m1", kind: "photo", file: "media/item-6d31.jpg", suiteId: "sd-1" }]);
+    expect(exported["media/item-6d31.jpg"]).toEqual(new Uint8Array([0, 1, 255]));
     expect(bySuite("sd-2").wing).toBeUndefined();
     expect(bySuite("sd-4").name).not.toBe("C-1-01");
     expect(bySuite("sd-3").name).toMatch(/^C-1-/);
@@ -104,7 +160,7 @@ describe("plot job import-kvjob: a walk from Walkthru", () => {
     expect(again.pages.every((p: any) => p.already)).toBe(true);
     expect(allSheets(doc()).length).toBe(allSheets(after).length);
     expect(doc().devices).toHaveLength(5);
-  });
+  }, 60_000);
 
   it("refuses a file that is not a Walkthru walk, with a plain reason", async () => {
     expect(() => readWalkFile(zipSync({ "package.json": strToU8(JSON.stringify({ format: "kalvoe.job", sourceApp: "survey" })) }))).toThrow(/comes from Survey, not Walkthru/);

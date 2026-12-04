@@ -290,8 +290,7 @@ describe("field changes and kvjob import issues (#669-#675)", () => {
     );
     const mediaNotes = (mediaDry.notes as string[]).join("\n");
     expect(mediaNotes).toContain("media/stair-missing.png");
-    expect(mediaNotes).toMatch(/2 photos and notes stay in Walkthru/);
-    expect(mediaNotes).not.toMatch(/3 photos and notes stay in Walkthru/);
+    expect(mediaNotes).not.toMatch(/stay in Walkthru/);
 
     const missingDry = await ok(
       "job",

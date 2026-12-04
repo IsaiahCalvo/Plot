@@ -1,8 +1,8 @@
 import { strFromU8 } from "fflate";
 import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
 import { PDFDocument } from "pdf-lib";
-import { deviceSuiteId } from "./device.ts";
-import { blockForItem, categoryForLibrary } from "./field-changes.ts";
+import { deviceSuiteId, isJobMediaPath, type JobAttachment } from "./device.ts";
+import { blockForItem, categoryForLibrary, fieldMarkId, markupShape, type KvjobMarkup } from "./field-changes.ts";
 import { distinctWalkSuiteId, pageTurn, quarterTurn, shownSpot, walkPageKey } from "./walk-page.ts";
 import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
 import { applyActionsInOneSync, previewAction, type PlotAction, type PlotDocument } from "./model.ts";
@@ -25,7 +25,7 @@ import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
  */
 
 type Fraction = { readonly x: number; readonly y: number };
-type Source = { readonly app?: string; readonly nativeId?: string };
+type Source = { readonly app?: string; readonly nativeId?: string; readonly version?: number };
 export type WalkPage = { readonly pageId?: string; readonly file?: string; readonly pageIndex?: number; readonly widthPt?: number; readonly heightPt?: number; readonly title?: string; readonly name?: string; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly source?: Source };
 export type WalkItem = { readonly suiteId?: string; readonly tag?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string }; readonly pageId?: string; readonly position?: Fraction; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly location?: string; readonly mediaIds?: readonly string[]; readonly source?: Source };
 export type WalkMedia = {
@@ -34,6 +34,7 @@ export type WalkMedia = {
   readonly kind?: string;
   readonly file?: string;
   readonly capturedAt?: string;
+  readonly caption?: string;
   readonly suiteId?: string;
   readonly source?: Source;
 };
@@ -226,10 +227,30 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     const [first, ...more] = placed.drops;
     actions.push({ type: "dropDevice", ...first!, ...(more.length ? { more } : {}) });
   }
+  const marks = new Map<string, NonNullable<ReturnType<typeof markupShape>>[]>();
+  for (const raw of walk.pkg.annotations ?? []) {
+    const mark = walkMarkup(raw);
+    const sheet = mark && sheetOfPage.get(mark.pageId);
+    const plan = sheet && sheet.viewport.underlay;
+    const shape = mark && sheet && plan && markupShape(sheet, {}, mark, fieldMarkId(mark), (point) => {
+      const spot = shownSpot(point, turns.get(mark.pageId) ?? 0);
+      return underlayToViewport({ u: spot.x, v: spot.y }, plan.placement);
+    });
+    if (!sheet || !shape) {
+      notes.push("A Walkthru mark has no supported shape or page, so Plot left it out.");
+      continue;
+    }
+    const existing = marks.get(sheet.id) ?? [];
+    if (sheet.shapes.some((entry) => entry.id === shape.id) || existing.some((entry) => entry.id === shape.id)) continue;
+    marks.set(sheet.id, [...existing, shape]);
+  }
+  for (const [sheetId, shapes] of marks) actions.push({ type: "addFieldMarks", sheetId, shapes });
+  const attachments = collectMedia(walk, notes);
+  for (const { suiteId, attachments: entries } of placed.media) {
+    const found = entries.flatMap((id) => attachments.get(id) ?? []);
+    if (found.length) actions.push({ type: "keepJobItemData", key: suiteId, bySuite: true, attachments: found });
+  }
   const work = actions.length > 0 ? applyActionsInOneSync(document, actions) : document;
-  const annotations = (walk.pkg.annotations ?? []).length;
-  if (annotations) notes.push(`${annotations} Walkthru ${annotations === 1 ? "mark stays" : "marks stay"} in Walkthru: Plot doesn't bring marks in yet.`);
-  collectMediaNotes(walk, notes);
   // The Tags the job ends with: one taken or blank took Plot's next Tag.
   const deviceBySuite = new Map(work.devices.map((d) => [deviceSuiteId(d), d]));
   const devices = placed.list.map((one) => {
@@ -277,10 +298,26 @@ export async function settleWalkImport(
 }
 
 /**
- * Inspect media records and their archive files (#675): count present attachments that stay in Walkthru,
- * name any missing archive files, and report orphan media records that no item references.
+ * Turn Walkthru marks into the same page geometry as Survey marks.
  */
-function collectMediaNotes(walk: WalkFile, notes: string[]): void {
+function walkMarkup(raw: unknown): KvjobMarkup | undefined {
+  if (!raw || typeof raw !== "object") return;
+  const mark = raw as Partial<KvjobMarkup> & { position?: Fraction; source?: Source; label?: string; type?: string };
+  const kind = mark.shape ?? mark.type ?? mark.kind;
+  const point = mark.points?.[0] ?? mark.position;
+  const id = clean(mark.id) || clean(mark.source?.nativeId) || undefined;
+  const pageId = clean(mark.pageId);
+  if (kind === "callout" && (mark.points?.length ?? 0) >= 2) {
+    return { kind: "markup", shape: "callout", id, pageId, points: mark.points!, text: clean(mark.text) || clean(mark.label), color: mark.color };
+  }
+  if (kind === "pin" || kind === "note" || kind === "callout") {
+    return { kind: "markup", shape: "text", id, pageId, points: point ? [point] : [], text: clean(mark.text) || clean(mark.label) || (kind === "pin" ? "Pin" : ""), color: mark.color };
+  }
+  return { ...mark, kind: "markup", shape: kind as KvjobMarkup["shape"], id, pageId, points: mark.points ?? (point ? [point] : []) };
+}
+
+function collectMedia(walk: WalkFile, notes: string[]): Map<string, JobAttachment> {
+  const attachments = new Map<string, JobAttachment>();
   const records = (walk.pkg.media ?? []).filter((rec): rec is WalkMedia => Boolean(rec && typeof rec === "object"));
   const recordById = new Map<string, WalkMedia>();
   for (const rec of records) {
@@ -299,7 +336,7 @@ function collectMediaNotes(walk: WalkFile, notes: string[]): void {
     }
   }
   const hasFile = (filePath: string): boolean => Object.prototype.hasOwnProperty.call(walk.files, filePath);
-  let presentCount = 0;
+
   const missingFiles: string[] = [];
   const missingRecords: string[] = [];
   const orphanRecords: string[] = [];
@@ -309,13 +346,24 @@ function collectMediaNotes(walk: WalkFile, notes: string[]): void {
       missingRecords.push(`${id} (${owners[0]})`);
       continue;
     }
-    const filePath = clean(rec.file);
-    if (filePath) {
-      if (hasFile(filePath)) presentCount += 1;
-      else missingFiles.push(`${filePath} (${owners[0]})`);
-    } else {
-      presentCount += 1;
+    const filePath = rec.file;
+    if (filePath !== undefined && !isJobMediaPath(filePath)) {
+      notes.push(`Media ${id} has an unsafe file path, so Plot left it out.`);
+      continue;
     }
+    if (filePath && !hasFile(filePath)) {
+      missingFiles.push(`${filePath} (${owners[0]})`);
+      continue;
+    }
+    const bytes = filePath ? walk.files[filePath] : undefined;
+    if (bytes?.length === 0) {
+      notes.push(`${filePath} is empty, so Plot left it out.`);
+      continue;
+    }
+    attachments.set(id, {
+      mediaId: id, kind: rec.kind, capturedAt: rec.capturedAt, caption: rec.caption, source: rec.source,
+      ...(filePath && bytes ? { file: filePath, bytesBase64: encodeUnderlayBytes(bytes) } : {}),
+    });
   }
   for (const rec of records) {
     const id = clean(rec.mediaId) || clean(rec.id);
@@ -323,12 +371,11 @@ function collectMediaNotes(walk: WalkFile, notes: string[]): void {
     const filePath = clean(rec.file);
     const label = id && filePath ? `${id} (${filePath})` : id || filePath || "unnamed media";
     orphanRecords.push(label);
-    if (filePath && !hasFile(filePath)) {
+    if (rec.file !== undefined && !isJobMediaPath(rec.file)) {
+      notes.push(`Media ${id || "record"} has an unsafe file path, so Plot left it out.`);
+    } else if (filePath && !hasFile(filePath)) {
       missingFiles.push(`${filePath} (${id || "orphan"})`);
     }
-  }
-  if (presentCount > 0) {
-    notes.push(`${presentCount} ${presentCount === 1 ? "photo or note stays" : "photos and notes stay"} in Walkthru.`);
   }
   if (missingFiles.length > 0) {
     notes.push(`${missingFiles.length} ${missingFiles.length === 1 ? "media file is" : "media files are"} missing from this archive: ${missingFiles.join(", ")}.`);
@@ -339,6 +386,7 @@ function collectMediaNotes(walk: WalkFile, notes: string[]): void {
   if (orphanRecords.length > 0) {
     notes.push(`${orphanRecords.length} orphan ${orphanRecords.length === 1 ? "media record is" : "media records are"} not linked to any item: ${orphanRecords.join(", ")}.`);
   }
+  return attachments;
 }
 
 type WalkDrop = {
@@ -352,7 +400,7 @@ type WalkDrop = {
   readonly location?: string;
 };
 type Unmatched = { category: string; tags: string[]; choices: { blockId: string; name: string }[]; blockId?: string; block?: string };
-type Placed = { list: { suiteId: string; asked: string; block: string; sheet: string }[]; drops: WalkDrop[]; notInJob: Map<string, Unmatched>; alreadyHere: string[]; notes: string[] };
+type Placed = { media: { suiteId: string; attachments: readonly string[] }[]; list: { suiteId: string; asked: string; block: string; sheet: string }[]; drops: WalkDrop[]; notInJob: Map<string, Unmatched>; alreadyHere: string[]; notes: string[] };
 
 /** The words an item's Category goes by in the review: "Cameras", or "Cameras, PTZ" with a Type. */
 export const walkCategoryWords = (item: WalkItem): string => [clean(item.library?.categoryName), clean(item.library?.typeName)].filter(Boolean).join(", ") || "No Category";
@@ -366,7 +414,7 @@ function choicesFor(document: PlotDocument, item: WalkItem): { blockId: string; 
 
 /** Collect each item as a batched dropDevice entry with its Wing and Location. */
 function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, turns: ReadonlyMap<string, number>, picks: WalkPicks, notes: string[]): Placed {
-  const out: Placed = { list: [], drops: [], notInJob: new Map(), alreadyHere: [], notes: [] };
+  const out: Placed = { media: [], list: [], drops: [], notInJob: new Map(), alreadyHere: [], notes: [] };
   // The shared ids ALREADY in the job before this import, with the Tag each goes by here.
   const existing = new Map(document.devices.map((device) => [deviceSuiteId(device), device.name]));
   const usedInFile = new Set<string>();
@@ -376,7 +424,16 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
     const tag = clean(item.tag);
     const suiteId = distinctWalkSuiteId(clean(item.suiteId), item, usedInFile);
     const name = tag || "A device";
-    if (suiteId && existing.has(suiteId)) { out.alreadyHere.push(existing.get(suiteId) ?? tag); continue; }
+    if (suiteId && existing.has(suiteId)) {
+      out.alreadyHere.push(existing.get(suiteId) ?? tag);
+      if (item.mediaIds?.length) {
+        const device = document.devices.find((one) => deviceSuiteId(one) === suiteId);
+        const kept = new Set(device?.jobAttachments?.map((entry) => entry.mediaId));
+        const missing = item.mediaIds.map(clean).filter((id) => !kept.has(id));
+        if (missing.length) out.media.push({ suiteId, attachments: missing });
+      }
+      continue;
+    }
     let block = blockForItem(document, item);
     if (!block) {
       // No plain match: the Block the user picked for this Category, else it is left out and listed.
@@ -417,6 +474,7 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
     for (const key of ["building", "floor"] as const) {
       if (where(key)) out.notes.push(`${name} says ${key} ${where(key)}, but its page says ${clean(page?.[key])}. Plot keeps the page's.`);
     }
+    if (item.mediaIds?.length) out.media.push({ suiteId, attachments: item.mediaIds.map(clean) });
     out.list.push({ suiteId, asked: tag, block: block.name, sheet: drawingNumber(sheet.id) });
   }
   return out;

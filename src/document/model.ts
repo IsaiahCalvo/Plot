@@ -121,6 +121,9 @@ import {
   withTagBuildings,
   sheetBuildingsOf,
   type Device,
+  type FieldEvidence,
+  type JobAttachment,
+  deviceSuiteId,
   type DeviceDeleteMode,
   type Stencil,
   type TagCounters,
@@ -998,6 +1001,7 @@ export type PlotAction =
       /** Batch of tag renames validated against the final tag set, so two Devices can swap tags in one step (#673). */
       readonly batch?: readonly { readonly deviceId: string; readonly value: string }[];
     }
+  | { readonly type: "keepJobItemData"; readonly key: string; readonly bySuite?: boolean; readonly evidence?: FieldEvidence; readonly description?: string; readonly attachments?: readonly JobAttachment[] }
   /** Swap the Block (the camera or door model) of many Devices in one step: a pick, or every one in the job. */
   | { readonly type: "setDevicesBlock"; readonly deviceIds: readonly string[]; readonly value: string }
   /** One schedule field on many Devices, one undo step: the Zone or Tap of ten picked speakers. */
@@ -4598,6 +4602,17 @@ function applyActionCore(input: {
         }
         throw new PlotDocumentError(error instanceof Error ? error.message : "Excel can't update that Schedule");
       }
+    }
+    case "keepJobItemData": {
+      const devices = document.devices.map((device) => {
+        if ((action.bySuite ? deviceSuiteId(device) : device.id) !== action.key) return device;
+        return {
+          ...device,
+          ...(action.evidence ? { fieldEvidence: action.evidence, description: action.description ?? device.description } : {}),
+          ...(action.attachments ? { jobAttachments: [...new Map([...(device.jobAttachments ?? []), ...action.attachments].map((entry) => [entry.mediaId, entry])).values()] } : {}),
+        };
+      });
+      return withDevices(document, devices, input.now);
     }
     case "editScheduleField": {
       if (action.field === "tag" && action.batch?.length) {
