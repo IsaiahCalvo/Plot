@@ -22,8 +22,8 @@ const bmp = () => {
   return bytes;
 };
 
-function tiff() {
-  const fields = [[256, 1], [257, 1], [258, 8], [259, 1], [262, 1], [273, 98], [279, 1]];
+function tiff(compression = 1) {
+  const fields = [[256, 1], [257, 1], [258, 8], [259, compression], [262, 1], [273, 98], [279, 1]];
   const bytes = new Uint8Array(99);
   const view = new DataView(bytes.buffer);
   bytes.set([73, 73, 42, 0, 8]);
@@ -214,4 +214,9 @@ it("routes the common picker and drop formats without relying on MIME", async ()
   }
   expect(await fileRoute(new File([new Uint8Array(pixel())], "plan.unknown"))).toBe("image");
   await expect(fileRoute(new File(["x"], "plan.unknown", { type: "image/png" }))).rejects.toThrow(/Choose/);
+});
+
+it("lists supported TIFF compressions when JPEG compression cannot be decoded", async () => {
+  await expect(normalizePlanImage(new File([tiff(7)], "plan.tiff")))
+    .rejects.toThrow(/uncompressed, PackBits, and Deflate\/Zip/);
 });

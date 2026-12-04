@@ -118,7 +118,7 @@ export function plotTools(mode: "browser" | "stdio") {
       tool("cloud_push_job", "Replace a shared Plot job’s cloud file with a local .plt.", cloudFile, EDIT),
     ] : []),
     tool("import_visio_stencil", "Import .vssx or .vsx masters and ports as reusable blocks.", importInput({
-      masters: array(text("Exact master name")), category,
+      masters: array(text("Exact master name or ID")), category,
     }), ADD),
     tool("import_visio_plan", "Place a .vsdx page as a vector floor plan.", importInput({
       sheet, page: { type: "integer", description: "Page number starting at 1. Defaults to 1." },

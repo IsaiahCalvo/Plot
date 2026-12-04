@@ -9,7 +9,7 @@ import { applyAction, createProject, parsePlot, renderIssuePdf, serializePlot } 
 import { encodeUnderlayBytes } from "../src/document/underlay.ts";
 import { readVisio, readVisioXml } from "../src/document/visio-read.ts";
 import { visioPagePdf } from "../src/document/visio-page-import.ts";
-import { readVisioStencil } from "../src/document/visio-stencil-import.ts";
+import { readVisioStencil, visioStencilBlocks } from "../src/document/visio-stencil-import.ts";
 
 import { cell, element, fixture, row } from "./fixtures/visio.ts";
 
@@ -167,3 +167,14 @@ it("imports a stencil block through the CLI and keeps its art in the issue and j
     rmSync(root, { recursive: true, force: true });
   }
 }, 60_000);
+
+it("imports duplicate master names and selects a master by ID", () => {
+  const bytes = fixture("masters", true);
+  const file = "symbols.vssx";
+  expect(readVisioStencil(bytes, file).map(({ name }) => name)).toEqual(["Master 1", "Master 1"]);
+  expect(visioStencilBlocks(bytes, file)).toMatchObject([{ name: "Master 1" }, { name: "Master 1 (2)" }]);
+  expect(visioStencilBlocks(bytes, file, [], undefined, ["master 1"])).toMatchObject([
+    { name: "Master 1 (2)" }, { name: "Master 1 (3)" },
+  ]);
+  expect(visioStencilBlocks(bytes, file, ["2"])).toMatchObject([{ name: "Master 1" }]);
+});

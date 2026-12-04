@@ -51,15 +51,22 @@ export function visioStencilArt(part: VisioPart): VisioStencilArt | null {
 /** Turn stencil geometry and connection points into job blocks. */
 export function visioStencilBlocks(
   bytes: Uint8Array, fileName: string, picks: readonly string[] = [], category = "Imported Visio",
+  existingNames: readonly string[] = [],
 ): PlotAction[] {
   const masters = readVisioStencil(bytes, fileName);
   const selected = picks.length ? [...new Set(picks)].map((name) => {
-    const master = masters.find((entry) => entry.name === name);
-    if (!master?.art) throw new Error(`No drawable Visio master named "${name}".`);
+    const master = masters.find((entry) => entry.name === name)
+      ?? masters.find((entry) => entry.id === name);
+    if (!master?.art) throw new Error(`No drawable Visio master matching "${name}".`);
     return master;
   }) : masters.filter((master) => master.art);
   if (!selected.length) throw new Error("The stencil has no drawable masters.");
-  return selected.map(({ name, art }) => {
+  const taken = new Set(existingNames.map((name) => name.toLowerCase()));
+  return [...new Set(selected)].map(({ name: displayName, art }) => {
+    const base = displayName.trim();
+    let name = base;
+    for (let suffix = 2; taken.has(name.toLowerCase()); suffix++) name = `${base} (${suffix})`;
+    taken.add(name.toLowerCase());
     const { width, height, paths, labels, ports } = art!;
     const x = (value: number) => value * 22 + (24 - width * 22) / 2;
     const y = (value: number) => value * 22 + (24 - height * 22) / 2;

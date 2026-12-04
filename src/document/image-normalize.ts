@@ -85,6 +85,8 @@ function decodeBmp(bytes: Uint8Array): Raster {
   return { width, height, channels: 3, pixels };
 }
 
+class UnsupportedTiffCompression extends Error {}
+
 function unpackTiffStrip(strip: Uint8Array, compression: number, length: number): Uint8Array {
   if (compression === 1) return strip;
   if (compression === 8 || compression === 32946) return unzlibSync(strip, { out: new Uint8Array(length + 1) });
@@ -138,12 +140,17 @@ function decodeTiff(bytes: Uint8Array): Raster {
   const photo = first(262, -1);
   const bits = values(258);
   const compression = first(259, 1);
+  if (![1, 8, 32946, 32773].includes(compression)) {
+    throw new UnsupportedTiffCompression(
+      "Plot supports uncompressed, PackBits, and Deflate/Zip TIFF images. Export this TIFF as PNG or PDF.",
+    );
+  }
   const predictor = first(317, 1);
   const offsets = values(273);
   const sizes = values(279);
   const rowsPerStrip = first(278, height);
   if ((channels !== 1 && channels !== 3) || photo < 0 || photo > 2 || (channels === 3) !== (photo === 2)
-      || ![1, 8, 32946, 32773].includes(compression) || ![1, 2].includes(predictor)
+      || ![1, 2].includes(predictor)
       || first(284, 1) !== 1 || first(274, 1) !== 1
       || bits.length !== channels || bits.some((bit) => bit !== 8)
       || rowsPerStrip === 0 || offsets.length !== Math.ceil(height / rowsPerStrip) || sizes.length !== offsets.length) {
@@ -392,7 +399,8 @@ export async function normalizePlanImage(file: File, decode: ImageDecoder = defa
   let png: Blob;
   try {
     png = await decode(new Blob([bytes], { type: `image/${format}` }), format);
-  } catch {
+  } catch (error) {
+    if (error instanceof UnsupportedTiffCompression) throw error;
     throw new Error(`This device could not open the ${format.toUpperCase()} image. Open it in Preview or another image app and export it as PNG or PDF.`);
   }
   if (png.size > PLAN_IMAGE_MAX_BYTES) throw new Error("The converted image exceeds 40 MB. Resize it and try again.");

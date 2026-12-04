@@ -113,7 +113,8 @@ export function browserToolExecutor(host: BrowserHost) {
         const file = importFile(args);
         const stencil = /\.(vssx|vsx)$/i.test(file.name);
         if (stencil !== (name === "plot_import_visio_stencil")) throw new Error("The file extension does not match this import tool.");
-        const actions = await importBlockFile(file, names(stencil ? args.masters : args.blocks), category);
+        const actions = await importBlockFile(file, names(stencil ? args.masters : args.blocks), category,
+          doc.stencil.blocks.map((block) => block.name));
         return { ...await mutate(actions, "Import custom blocks"), imported: actions.length };
       }
       case "plot_import_visio_plan": {
@@ -151,7 +152,9 @@ export function browserToolExecutor(host: BrowserHost) {
           document: doc, data, mapping: data.mapping, title, section: String(args.section ?? "G").toUpperCase(),
           destination: importDestination(String(args.destination)),
         });
-        return { ...await finish(applyTabularSteps(doc, actions), `Import ${title}`), ...preview, mapping: data.mapping };
+        const status = args.dryRun ? { changed: false, dryRun: true }
+          : await finish(applyTabularSteps(doc, actions), `Import ${title}`);
+        return { ...status, ...preview, mapping: data.mapping };
       }
       case "plot_get_project": return jobSummary(doc);
       case "plot_list_sheets": return sheetList(doc);
