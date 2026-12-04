@@ -243,7 +243,7 @@ export function wallPrims(gear: ClosetGear, keyOf: (g: GearItem) => number | und
   const by = y0 + (PLY_H - 10) * R;
   const box = (bx: number, words: string, tag: string) => [rect(bx, by, 4 * R, 4 * R, tag, WEIGHT.thin), { t: "text" as const, x: bx + 6 * R, y: by + 2 * R + pt(1.8), s: words, size: TEXT.body, tag }];
   out.push(...box(x0 + MARGIN * R, "20A Dedicated Quad Receptacle (by EC)", "receptacle"));
-  const busX = x0 + plyW - pt(48);
+  const busX = x0 + plyW - pt(56);
   out.push(rect(busX, by, pt(39), pt(4), "groundingBusbar", WEIGHT.thin, "#ffffff"));
   for (let offset = 4; offset < 39; offset += 5) {
     out.push({ t: "circle", cx: busX + pt(offset), cy: by + pt(2), r: pt(0.7), sw: WEIGHT.thin, tag: "groundingLug" });

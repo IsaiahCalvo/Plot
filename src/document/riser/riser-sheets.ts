@@ -208,7 +208,7 @@ export function riserItemsForSheet(host: RiserHost & { readonly cableTypes: read
   const box = viewportBoxInches(sheet);
   const page = pages[pageIndex];
   const input = { model, pages, pageIndex, numbers, cableTypes: host.cableTypes, u: unitsFor(box.w, box.h, page?.zoom ?? 1), offsets: riserLabelOffsets(host), closetOffsets: riserClosetPlaces(host) };
-  const items = !page ? [] : page.kind === "media" ? drawMediaChainPage(page) : page.kind === "campus" ? drawCampusPage(input) : drawBuildingPage(input);
+  const items = !page ? [] : page.kind === "media" ? drawMediaChainPage(page, box.w) : page.kind === "campus" ? drawCampusPage(input) : drawBuildingPage(input);
   const fire = pagingPlanOf(host).fireAlarmInterface;
   if (page && page.kind !== "media" && pageIndex === 0 && fire && !model.hidden.includes("paging")) {
     const size = 8;

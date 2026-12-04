@@ -60,7 +60,7 @@ describe("shop drawing layout", () => {
     const words = items.filter((item) => item.kind === "text");
     expect(words).toHaveLength(3);
     for (const word of words) expect(word.y).toBeLessThan(frame.y + frame.h);
-    expect(words[2]!.y - words[1]!.y).toBeCloseTo(0.28);
+    expect(words[2]!.y - words[1]!.y).toBeCloseTo(0.38);
   });
 
   it("issues wall layouts and schedules from a dense job", async () => {
