@@ -14,7 +14,7 @@ import {
 import { applyZoomChoice, refreshZoomReadout } from "./zoom-control.ts";
 import { refreshStatusStrip } from "./status-strip.ts";
 import { placeFlyouts } from "./flyouts.ts";
-import { openPaneList } from "./left-panel.ts";
+import { openPaneList, phoneLayerPane } from "./left-panel.ts";
 import { focusDeskForKeys } from "./tab-start.ts";
 import { untilHeActs } from "./keep-keys.ts";
 import { LIST_ROWS } from "./own-keys.ts";
@@ -402,7 +402,7 @@ function openPhoneStop(stop: PhoneStop | undefined): void {
     if (picked) {
       setChromeState({ phoneStop: "props" });
     } else {
-      setChromeState({ phoneStop: "layers", leftPanel: pane === "notes" || pane === "schedules" ? pane : "layers" });
+      setChromeState({ phoneStop: "layers", leftPanel: phoneLayerPane(pane) });
     }
   } else {
     setChromeState({ phoneStop: stop });

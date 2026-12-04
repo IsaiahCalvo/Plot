@@ -509,10 +509,10 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
               <div class="p-seg" role="radiogroup" aria-labelledby="print-pages-label">${seg("all", "Whole set")}${seg("range", "Page range")}</div>
             </div>
             ${paperHtml(prompt)}
-            <div class="p-row print-range" ${range ? "" : "hidden"}><span class="p-label">From, to</span>
+            <div class="p-row print-range"><span class="p-label">From, to</span>
               <span class="pp-pair">
-                <input class="p-input" data-print-from type="text" data-kind="whole" data-min="1" data-step="1" inputmode="numeric" aria-label="From page" value="${escapeAttr(range ? prompt.from : "1")}" ${range ? disabled : "disabled"} />
-                <input class="p-input" data-print-to type="text" data-kind="whole" data-min="1" data-step="1" inputmode="numeric" aria-label="To page" value="${escapeAttr(range ? prompt.to : String(prompt.pageCount))}" ${range ? disabled : "disabled"} />
+                <input class="p-input" data-print-from type="text" data-kind="whole" data-min="1" data-step="1" inputmode="numeric" aria-label="From page" value="${escapeAttr(range ? prompt.from : "1")}" ${!range || busy ? "disabled" : ""} />
+                <input class="p-input" data-print-to type="text" data-kind="whole" data-min="1" data-step="1" inputmode="numeric" aria-label="To page" value="${escapeAttr(range ? prompt.to : String(prompt.pageCount))}" ${!range || busy ? "disabled" : ""} />
               </span>
             </div>
           </div>

@@ -28,7 +28,7 @@ import { promptHtml } from "../src/shell/command-bar.ts";
 import { searchCommands } from "../src/shell/command-registry.ts";
 import { renderCanvasReadoutHtml, noteFromToastHtml, renderToastHtml } from "../src/shell/status-strip.ts";
 import { renderContextRailHtml, renderPropsHeaderHtml } from "../src/shell/context-rail.ts";
-import { renderLeftSideHtml } from "../src/shell/left-panel.ts";
+import { phoneLayerPane, renderLeftSideHtml } from "../src/shell/left-panel.ts";
 import { renderPhoneBottomBarHtml, renderPhoneFileDrawerHtml, renderPhoneToolsHtml } from "../src/shell/phone-bar.ts";
 import { renderZoomControlHtml } from "../src/shell/zoom-control.ts";
 import { chromeState, resetChromeState, setChromeState, toggleLeftPanel } from "../src/shell/chrome-state.ts";
@@ -380,6 +380,18 @@ describe("the rail and the panels", () => {
 });
 
 describe("the phone", () => {
+  it.each(["typicals", "closets", "notes", "schedules", "links", "layers"] as const)(
+    "reopens the Layers drawer on %s", (pane) => {
+      expect(phoneLayerPane(pane)).toBe(pane);
+    },
+  );
+
+  it("opens Layers after closing another drawer", () => {
+    expect(phoneLayerPane("sheets")).toBe("layers");
+    expect(phoneLayerPane("stencil")).toBe("layers");
+    expect(phoneLayerPane(null)).toBe("layers");
+  });
+
   it("has five permanent stops and none of them is More", () => {
     resetChromeState();
     const html = renderPhoneBottomBarHtml();
@@ -529,6 +541,17 @@ describe("File and the dialogs", () => {
     expect(renderScheduleHtml({ document: job, kind: "camera", selectedDeviceId: null })).toContain(
       "No camera Blocks yet. Drag a Block onto the Page, or paste rows from Excel.",
     );
+  });
+
+  it("keeps the Issue range row in place when switching page choices", () => {
+    const prompt = printPromptFrom(jobWithSheet());
+    const wholeSet = renderPrintDialogHtml({ ...prompt, kind: "all" });
+    const pageRange = renderPrintDialogHtml({ ...prompt, kind: "range" });
+    for (const html of [wholeSet, pageRange]) {
+      expect(html).toContain('<div class="p-row print-range">');
+    }
+    expect(wholeSet).toMatch(/data-print-from[^>]*disabled/);
+    expect(pageRange).not.toMatch(/data-print-from[^>]*disabled/);
   });
 
   it("names the Issue dialog Issue and keeps table style behind Advanced", () => {

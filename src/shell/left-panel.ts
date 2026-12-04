@@ -77,11 +77,24 @@ function railHtml(fileHtml: string, menuOpen: boolean): string {
     </nav>`;
 }
 
-/** On the phone the Layers drawer holds five panes; these tabs pick one. */
+const PHONE_LAYER_TABS: readonly (readonly [LeftPane, string])[] = [
+  ["layers", "Layers"],
+  ["notes", "Keynotes"],
+  ["schedules", "Schedules"],
+  ["typicals", "Typicals"],
+  ["closets", "Closets"],
+  ["links", "Links"],
+];
+
+export function phoneLayerPane(pane: LeftPane | null): LeftPane {
+  return pane !== null && PHONE_LAYER_TABS.some(([id]) => id === pane) ? pane : "layers";
+}
+
+/** Pick Properties or a pane in the Layers drawer. */
 export function phonePaneTabsHtml(): string {
   const stop = chromeState().phoneStop;
   const pane = chromeState().leftPanel;
-  const tabs: readonly [string, string][] = [["props", "Properties"], ["layers", "Layers"], ["notes", "Keynotes"], ["schedules", "Schedules"], ["typicals", "Typicals"], ["closets", "Closets"], ["links", "Links"]];
+  const tabs = [["props", "Properties"], ...PHONE_LAYER_TABS] as const;
   return `<div class="phone-pane-tabs seg" role="tablist" aria-label="Show">${tabs
     .map(([id, label]) => {
       const on = id === "props" ? stop === "props" : stop === "layers" && pane === id;

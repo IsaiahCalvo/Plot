@@ -2643,6 +2643,13 @@ button.sc-sync:hover > span {
   gap: var(--sp-15);
 }
 
+.print-paper-value {
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
 /* The one line under Paper when he picks 11x17 (riser decision 11). */
 .print-paper-note {
   margin: 0;
@@ -3950,9 +3957,7 @@ button.sc-sync:hover > span {
   background: var(--chrome);
 }
 
-/* Whole set greys the From, to row instead of taking it away, as Acrobat's
-   Print dialog keeps its Pages box: the row coming and going moved the whole
-   centered dialog up and down. */
+/* Keep the range row in place as the page choice changes. */
 .print-dialog .print-range .p-input:disabled {
   border-color: transparent;
   color: var(--ink-faint);
