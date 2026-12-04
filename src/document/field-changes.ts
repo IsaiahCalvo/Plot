@@ -1,4 +1,5 @@
-import { unzipSync, strFromU8 } from "fflate";
+import { strFromU8 } from "fflate";
+import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
 import { deviceSuiteId, type Block, type Category, type Device } from "./device.ts";
 import { pageFraction, paperFromFraction } from "./kvjob.ts";
 import { LAYER_FIELD_MARKS } from "./layers.ts";
@@ -35,7 +36,7 @@ export type KvjobMarkup = {
   readonly createdAt?: string;
 };
 type InPage = { readonly pageId?: string; readonly widthPt?: number; readonly heightPt?: number; readonly source?: { readonly app?: string; readonly nativeId?: string } };
-type InItem = { readonly source?: { readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly wing?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string } };
+type InItem = { readonly source?: { readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly notes?: string; readonly description?: string; readonly checklist?: string | { readonly summary?: string }; readonly checklistSummary?: string; readonly wing?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string } };
 export type FieldPackage = { readonly format?: string; readonly sourceApp?: string; readonly pages?: readonly InPage[]; readonly items?: readonly InItem[]; readonly annotations?: readonly unknown[] };
 
 export type FieldCandidate = { readonly deviceId: string; readonly tag: string; readonly sheet: string };
@@ -52,6 +53,7 @@ export type FieldPicks = Readonly<Record<string, string>>;
 export type FieldSuggestion = { readonly n: number; readonly words: string; readonly tag?: string; readonly sheet?: string } & (
   | { readonly kind: "move"; readonly deviceId: string; readonly sheetId: string; readonly dxIn: number; readonly dyIn: number; readonly fromSheetId?: string; readonly at?: { readonly xIn: number; readonly yIn: number } }
   | { readonly kind: "tag"; readonly deviceId: string; readonly newTag: string }
+  | { readonly kind: "description"; readonly deviceId: string; readonly newDescription: string }
   | { readonly kind: "location"; readonly deviceId: string; readonly newLocation: string }
   | { readonly kind: "new"; readonly sheetId: string; readonly at: { xIn: number; yIn: number }; readonly blockId: string | null; readonly newTag: string; readonly suiteId?: string; readonly location?: string; readonly wing?: string }
   | { readonly kind: "redline"; readonly sheetId: string; readonly shape: Shape }
@@ -70,8 +72,9 @@ const FIELD_RED = "#d32f2f";
 export function readFieldPackage(bytes: Uint8Array): FieldPackage {
   let files: Record<string, Uint8Array>;
   try {
-    files = unzipSync(bytes);
-  } catch {
+    files = safeUnzip(bytes);
+  } catch (error) {
+    if (error instanceof ArchiveLimitError) throw error;
     throw new Error("This is not a job file. Pick a .kvjob file made by Survey, Walkthru or Plot.");
   }
   const raw = files["package.json"];
@@ -360,6 +363,21 @@ export function fieldSuggestions(
     if (!device) continue;
     moveOf(device, where, item, push, notes, walkthru, pkg.sourceApp);
     if (newTag && newTag !== device.name) push({ kind: "tag", deviceId: device.id, newTag, tag: device.name, words: `Retag ${device.name} as ${newTag}` });
+    if (pkg.sourceApp === "survey") {
+      const description = clean(item.description);
+      const checklist = clean(item.checklistSummary) || clean(typeof item.checklist === "string" ? item.checklist : item.checklist?.summary);
+      const evidence = [clean(item.notes), checklist ? `Checklist: ${checklist}` : ""].filter(Boolean);
+      let newDescription = description || device.description;
+      for (const entry of evidence) {
+        if (!`\n\n${newDescription}\n\n`.includes(`\n\n${entry}\n\n`)) {
+          newDescription = [newDescription, entry].filter(Boolean).join("\n\n");
+        }
+      }
+      if (newDescription !== device.description) {
+        push({ kind: "description", deviceId: device.id, newDescription, tag: device.name,
+          words: `${device.name}'s field notes and description: "${device.description || "blank"}" to "${newDescription}"` });
+      }
+    }
     const newLocation = clean(item.location);
     const was = clean(locationOf(device, document as never));
     if (newLocation && newLocation !== was) push({ kind: "location", deviceId: device.id, newLocation, tag: device.name, words: `${device.name}'s Location: "${was || "blank"}" to "${newLocation}"` });
@@ -459,7 +477,7 @@ function moveOf(
 export function acceptActions(document: PlotDocument, accepted: readonly FieldSuggestion[]): PlotAction[] {
   const moves: PlotAction[] = [];
   const tagChanges: { readonly deviceId: string; readonly value: string }[] = [];
-  const locations: PlotAction[] = [];
+  const fieldEdits: PlotAction[] = [];
   const adds: PlotAction[] = [];
   const marks = new Map<string, Shape[]>();
   for (const s of accepted) {
@@ -474,7 +492,9 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
     } else if (s.kind === "tag") {
       tagChanges.push({ deviceId: s.deviceId, value: s.newTag });
     } else if (s.kind === "location") {
-      locations.push({ type: "editScheduleField", deviceId: s.deviceId, field: "location", value: s.newLocation });
+      fieldEdits.push({ type: "editScheduleField", deviceId: s.deviceId, field: "location", value: s.newLocation });
+    } else if (s.kind === "description") {
+      fieldEdits.push({ type: "editScheduleField", deviceId: s.deviceId, field: "description", value: s.newDescription });
     } else if (s.kind === "new") {
       if (!s.blockId) throw new Error(`${s.words}.`);
       adds.push({
@@ -499,7 +519,7 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
     // Apply accepted tag changes as one batch so two Devices can swap tags when the final set is unique (#673).
     actions.push({ type: "editScheduleField", deviceId: tagChanges[0]!.deviceId, field: "tag", value: tagChanges[0]!.value, batch: tagChanges });
   }
-  actions.push(...locations, ...adds);
+  actions.push(...fieldEdits, ...adds);
   for (const [sheetId, shapes] of marks) {
     const taken = new Set(allSheets(document).find((sheet) => sheet.id === sheetId)?.shapes.map((shape) => shape.id) ?? []);
     let k = 0;

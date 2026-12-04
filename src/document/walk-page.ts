@@ -1,4 +1,5 @@
-import { strFromU8, unzipSync } from "fflate";
+import { strFromU8 } from "fflate";
+import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
 import { PDFDocument } from "pdf-lib";
 
 /**
@@ -51,8 +52,9 @@ export async function walkPageTurns(bytes: Uint8Array): Promise<Map<string, numb
   const turns = new Map<string, number>();
   let files: Record<string, Uint8Array>;
   try {
-    files = unzipSync(bytes);
-  } catch {
+    files = safeUnzip(bytes);
+  } catch (error) {
+    if (error instanceof ArchiveLimitError) throw error;
     return turns;
   }
   const raw = files["package.json"];

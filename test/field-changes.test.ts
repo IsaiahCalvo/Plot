@@ -8,6 +8,7 @@ import { readPlot } from "../src/document/plot-store.ts";
 import { LAYER_FIELD_MARKS } from "../src/document/layers.ts";
 import { renderFieldReviewHtml } from "../src/sheet/field-review.ts";
 import { blockForItem, markupShape } from "../src/document/field-changes.ts";
+import { deviceSuiteId } from "../src/document/device.ts";
 import { allSheets } from "../src/document/sheet.ts";
 
 /** KAL-619: Survey's field changes come back to Plot as suggestions the designer accepts. */
@@ -197,4 +198,39 @@ describe("the desk's Field changes window", () => {
     expect(allOut).toContain("all 2 items are on pages it doesn't have");
     expect(allOut).toContain("Import the walk into this job first");
   });
+});
+
+it("previews and saves Survey evidence on the matching device", async () => {
+  await ok("job", "new", "Evidence", "--name", "Evidence");
+  await ok("device", "add", "Evidence", "--block", "block-c", "--sheet", "B01", "--at", "5,5");
+  const plot = path.join(root, "Evidence", "Evidence.plt");
+  const getDevice = () => readPlot(plot).document.devices[0]!;
+  const device = getDevice();
+  const suiteId = deviceSuiteId(device);
+  const packagePath = "Evidence/return.kvjob";
+  const save = (fields: Record<string, unknown>) => {
+    writeFileSync(path.join(root, packagePath), zipSync({
+      "package.json": strToU8(JSON.stringify({
+        format: "kalvoe.job", sourceApp: "survey", items: [{ suiteId, ...fields }],
+      })),
+    }));
+  };
+  save({ description: "North entry", notes: "Conduit is blocked", checklist: { summary: "2 of 3 complete" } });
+  const preview = await ok("job", "field-changes", "Evidence", packagePath);
+  expect(preview.suggestions).toHaveLength(1);
+  expect(JSON.stringify(preview)).toContain("2 of 3 complete");
+  expect(getDevice().description).toBe("");
+  await ok("job", "field-changes", "Evidence", packagePath, "--accept", "all");
+  expect(getDevice().description).toBe("North entry\n\nConduit is blocked\n\nChecklist: 2 of 3 complete");
+  expect((await ok("job", "field-changes", "Evidence", packagePath)).suggestions).toHaveLength(0);
+  save({ description: " ", notes: "", checklistSummary: " " });
+  expect((await ok("job", "field-changes", "Evidence", packagePath)).suggestions).toHaveLength(0);
+  expect(getDevice().description).toContain("North entry");
+});
+
+it.each(["field-changes", "import-kvjob"])("names the jobs root when %s rejects a relative package path", async (command) => {
+  const result = await runCommand(root, ["job", command, "Evidence", "../return.kvjob"]);
+  expect(result.ok).toBe(false);
+  expect(JSON.stringify(result)).toContain(root);
+  expect(JSON.stringify(result)).toContain("Copy or save");
 });

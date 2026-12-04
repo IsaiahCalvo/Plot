@@ -98,7 +98,7 @@ export function plotTools(mode: "browser" | "stdio") {
   const jobInput = (properties: Record<string, Schema> = {}, required: readonly string[] = []) =>
     object({ ...target, ...properties }, required);
   const packageInput: Record<string, Schema> = stdio
-    ? { packagePath: text("Path to a .kvjob. Relative paths resolve on the machine running plot mcp. With PLOT_URL, the server must be able to read that absolute path.") }
+    ? { packagePath: text("Path to a .kvjob. Relative paths must stay inside the Plot jobs root. With PLOT_URL, the server must be able to read the file.") }
     : { packageBase64: text("Base64 of the .kvjob ZIP file."), pickFile: boolean("Ask the user to choose a .kvjob file. Also opens when base64 is omitted.") };
   const packageRequired = stdio ? ["packagePath"] : [];
   const cloudFile = object({ jobId: text("Cloud job ID from plot_cloud_list_jobs."), file: text("Local .plt path inside the Plot jobs root. Relative paths start in that folder.") }, ["jobId", "file"]);
