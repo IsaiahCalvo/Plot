@@ -30,6 +30,11 @@ async function pdf(count: number): Promise<Uint8Array> {
   return made.save();
 }
 
+const walkEvidence = {
+  notes: "Confirm cable route",
+  description: "Lobby camera",
+  checklist: { summary: "Mount verified", mountVerified: true },
+};
 const src = (nativeId: string) => ({ app: "walkthru", nativeId });
 const item = (suiteId: string, tag: string, pageId: string, x: number, y: number, library: Record<string, string>, more: Record<string, unknown> = {}) => ({ suiteId, tag, library, pageId, position: { x, y }, mediaIds: [], source: src(`node-${suiteId}`), ...more });
 
@@ -43,8 +48,8 @@ async function walkFile(): Promise<string> {
       { pageId: "P2", file: "pages/set.pdf", pageIndex: 1, widthPt: 1224, heightPt: 792, floor: "2", source: src("page-b") },
     ],
     items: [
-      item("sd-1", "C-1-01", "P1", 0.25, 0.5, { categoryName: "Cameras", typeName: "Verkada CD43" }, { location: "Lobby", wing: "East", mediaIds: ["m1", "traversal", "page"] }),
-      item("sd-2", "CR-1-01", "P1", 0.75, 0.5, { categoryName: "Doors", typeName: "CR" }, { wing: "North" }),
+      item("sd-1", "C-1-01", "P1", 0.25, 0.5, { categoryName: "Cameras", typeName: "Verkada CD43" }, { ...walkEvidence, location: "Lobby", wing: "East", mediaIds: ["m1", "traversal", "page"] }),
+      item("sd-2", "CR-1-01", "P1", 0.75, 0.5, { categoryName: "Doors", typeName: "CR" }, { wing: "North", notes: "Check door swing" }),
       item("sd-3", "", "P1", 0.5, 0.25, { categoryName: "Cameras", typeName: "Verkada CD53" }),
       item("sd-4", "C-1-01", "P2", 0.5, 0.5, { categoryName: "Cameras", typeName: "Verkada CD43" }),
       item("sd-5", "WAP-2-01", "P2", 0.2, 0.2, { categoryName: "WAPs" }),
@@ -134,6 +139,9 @@ describe("plot job import-kvjob: a walk from Walkthru", () => {
     const bySuite = (id: string) => after.devices.find((d) => d.suiteId === id)!;
     expect(bySuite("sd-1").name).toBe("C-1-01");
     expect(deviceField(bySuite("sd-1"), "location")).toBe("Lobby");
+    expect(bySuite("sd-1").fieldEvidence).toEqual(walkEvidence);
+    expect(bySuite("sd-1").description).toBe("Lobby camera\n\nConfirm cable route\n\nChecklist: Mount verified");
+    expect(bySuite("sd-2").description).toBe("Check door swing");
     expect(bySuite("sd-1").wing).toBe("East");
     expect(b02.shapes.filter((shape) => shape.layerId === LAYER_FIELD_MARKS).map((shape) => shape.id).sort())
       .toEqual(["field-mark-callout-1", "field-mark-line-1", "field-mark-note-1", "field-mark-pin-1"]);
@@ -141,7 +149,11 @@ describe("plot job import-kvjob: a walk from Walkthru", () => {
     const { kvjob } = await ok("job", "export-kvjob", "W");
     const exported = unzipSync(readFileSync(path.join(root, kvjob)));
     const manifest = JSON.parse(strFromU8(exported["package.json"]!));
-    expect(manifest.items.find((entry: { suiteId: string }) => entry.suiteId === "sd-1").mediaIds).toEqual(["m1"]);
+    const exportedCamera = manifest.items.find((entry: { suiteId: string }) => entry.suiteId === "sd-1");
+    expect(exportedCamera).toMatchObject({ ...walkEvidence, mediaIds: ["m1"] });
+    const exportedDoor = manifest.items.find((entry: { suiteId: string }) => entry.suiteId === "sd-2");
+    expect(exportedDoor.notes).toBe("Check door swing");
+    expect(exportedDoor).not.toHaveProperty("description");
     expect(manifest.media).toEqual([{ mediaId: "m1", kind: "photo", file: "media/item-6d31.jpg", suiteId: "sd-1" }]);
     expect(exported["media/item-6d31.jpg"]).toEqual(new Uint8Array([0, 1, 255]));
     expect(bySuite("sd-2").wing).toBeUndefined();

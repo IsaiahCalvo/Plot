@@ -259,7 +259,7 @@ export function blockForItem(document: PlotDocument, item: InItem): Block | unde
   return category && inCategory.length === 1 ? inCategory[0] : undefined;
 }
 
-function surveyEvidence(item: InItem, device?: Device): { structured: FieldEvidence; newDescription: string } {
+export function surveyEvidence(item: FieldEvidence, device?: Device): { structured: FieldEvidence; newDescription: string } {
   const prior = device?.fieldEvidence;
   const checklistValue = typeof item.checklist === "string" ? clean(item.checklist) || undefined : item.checklist;
   const summary = clean(item.checklistSummary);
