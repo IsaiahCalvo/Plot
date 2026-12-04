@@ -1,13 +1,16 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PDFDocument, PDFName, decodePDFRawStream, PDFRawStream, PDFArray } from "pdf-lib";
 import sharp from "sharp";
 import bmp from "bmp-js";
+import decodeHeic from "heic-decode";
 import { cadBlocks } from "../src/document/cad-block-import.ts";
 import { customSymbolSvg, parseCustomArt, SYMBOL_IMAGE_LIMIT } from "../src/document/custom-symbol.ts";
 import { readPlot } from "../src/document/plot-store.ts";
 import { FILE, JOB, useJob } from "./agent-cli-kit.ts";
+
+vi.mock("heic-decode", () => ({ default: vi.fn() }));
 
 const cli = useJob();
 const put = (file: string, data: string | Uint8Array): string => {
@@ -106,6 +109,27 @@ describe("custom block art", () => {
     expect(() => parseCustomArt({ ...art, width: 7 })).toThrow();
   });
 
+  it.each([
+    [40_000_001, 1, "invalid dimensions or too many pixels"],
+    [1.5, 2, "invalid dimensions or too many pixels"],
+    [3, 2, "incomplete pixel data"],
+  ])("rejects invalid decoded HEIC data (%s × %s) before saving", async (width, height, message) => {
+    const png = await sharp({ create: { width: 2, height: 2, channels: 3, background: "#bb2233" } }).png().toBuffer();
+    const metadata = await sharp(png).metadata();
+    const metadataSpy = vi.spyOn(sharp.prototype, "metadata").mockResolvedValueOnce({ ...metadata, format: "heif", compression: "hevc" });
+    const decode = vi.mocked(decodeHeic).mockResolvedValueOnce({ width, height, data: new Uint8ClampedArray(16) });
+    const before = cli.revision();
+    try {
+      const result = await cli.fails("block", "from-image", JOB, put("picture.heic", png), "--name", "HEIC", "--category", "Custom");
+      expect(decode).toHaveBeenCalledOnce();
+      expect(result.error).toContain(message);
+      expect(cli.revision()).toBe(before);
+    } finally {
+      metadataSpy.mockRestore();
+      decode.mockReset();
+    }
+  });
+
   it("normalizes an uploaded picture, prints image XObjects, and rejects invalid image art", async () => {
     const bytes = await sharp({ create: { width: 1400, height: 600, channels: 3, background: "#fac421" } }).webp().toBuffer();
     const file = put("picture.webp", bytes);
@@ -119,6 +143,7 @@ describe("custom block art", () => {
       expect(output.images).toMatch(/\/Im\d+ \d+ 0 R/);
     }
     expect(() => parseCustomArt({ kind: "image", width: 1, height: 1, dataUri: "data:image/svg+xml;base64,AAAA" })).toThrow();
+    expect(() => parseCustomArt({ kind: "image", width: 1, height: 1, dataUri: "javascript:void(0)" })).toThrow();
     expect(() => parseCustomArt({ kind: "image", width: 1, height: 1, dataUri: "data:image/png;base64," + Buffer.alloc(SYMBOL_IMAGE_LIMIT + 1).toString("base64") })).toThrow();
     const before = cli.revision();
     await cli.fails("block", "from-image", JOB, put("bad.png", "<html>"), "--name", "Bad", "--category", "Custom");

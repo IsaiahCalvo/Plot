@@ -230,7 +230,14 @@ async function imageArt(file: string): Promise<CustomArt> {
       if (!width || !height || width * height > limitInputPixels) throw new ArgsError("That image has too many pixels.");
       const { default: decode } = await import("heic-decode");
       const decoded = await decode({ buffer: bytes });
-      image = sharp(Buffer.from(decoded.data), { raw: { width: decoded.width, height: decoded.height, channels: 4 } });
+      const pixels = decoded.width * decoded.height;
+      if (!Number.isInteger(decoded.width) || !Number.isInteger(decoded.height) ||
+          decoded.width <= 0 || decoded.height <= 0 || pixels > limitInputPixels) {
+        throw new ArgsError("The decoded HEIC has invalid dimensions or too many pixels.");
+      }
+      if (decoded.data.byteLength < pixels * 4) throw new ArgsError("The decoded HEIC has incomplete pixel data.");
+      const rgba = Buffer.from(decoded.data.buffer, decoded.data.byteOffset, pixels * 4);
+      image = sharp(rgba, { raw: { width: decoded.width, height: decoded.height, channels: 4 }, limitInputPixels });
     }
   }
   const { data, info } = await image.rotate().resize({ width: SYMBOL_IMAGE_PIXELS, height: SYMBOL_IMAGE_PIXELS, fit: "inside", withoutEnlargement: true }).flatten({ background: "#ffffff" }).jpeg({ quality: 92 }).toBuffer({ resolveWithObject: true });

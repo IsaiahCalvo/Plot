@@ -94,7 +94,7 @@ export function parseCustomArt(value: unknown): CustomArt {
   const width = number(art.width, 1, SYMBOL_IMAGE_PIXELS);
   const height = number(art.height, 1, SYMBOL_IMAGE_PIXELS);
   const input = imageBytes(dataUri);
-  const header = new DataView(input.bytes.buffer);
+  const header = new DataView(input.bytes.buffer, input.bytes.byteOffset, input.bytes.byteLength);
   if (input.mimeType === "image/png" && (header.byteLength < 33 || header.getUint32(0) !== 0x89504e47 ||
       header.getUint32(4) !== 0x0d0a1a0a || header.getUint32(12) !== 0x49484452 ||
       header.getUint32(16) !== width || header.getUint32(20) !== height)) return bad();
