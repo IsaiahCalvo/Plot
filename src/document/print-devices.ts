@@ -11,6 +11,7 @@ import type { FrontHost } from "./front-data.ts";
 import { allSheets, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { deviceFade, tagFade } from "./layer-fade.ts";
+import { blockArt, drawCustomSymbol } from "./custom-symbol.ts";
 import { figureOperators, screened } from "./print-figures.ts";
 import { isFuture } from "./device-status.ts";
 import { drawMovedFrom, drawSpotLeader, drawSpotMark, drawStatusMark, lookOf } from "./print-device-status.ts";
@@ -796,7 +797,7 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
     if (caseUnderlay || aims.has(device.id)) {
       const drawn = drawnSymbol(document, device);
       const p = device.placement;
-      if (drawn) inDeviceLayer(page, device, () => page.raw(figureOperators(drawn.key, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, "own", drawn.turnDeg, drawn.style, {}, DEVICE_PLATE_PAD_IN)));
+      if (drawn && !blockArt(document.stencil, device.blockId)) inDeviceLayer(page, device, () => page.raw(figureOperators(drawn.key, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, "own", drawn.turnDeg, drawn.style, {}, DEVICE_PLATE_PAD_IN)));
     }
   }
   // Each paging speaker on a pale disc of its zone's color, under its symbol, when the job shows zone colors (print-zone-colors.ts).
@@ -814,7 +815,10 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
   for (const device of devices) {
     const drawn = drawnSymbol(document, device);
     const p = device.placement;
-    if (drawn) {
+    const art = blockArt(document.stencil, device.blockId);
+    if (art) {
+      inDeviceLayer(page, device, () => drawCustomSymbol(page, art, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, drawn?.turnDeg));
+    } else if (drawn) {
       // Color by default (EDC draws on colored aerials); black only when the job asks (Isaiah, 2026-10-02).
       inDeviceLayer(page, device, () => page.raw(figureOperators(drawn.key, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, document.blackSymbols ? "black" : "own", drawn.turnDeg, drawn.style, lookOf(device))));
     }

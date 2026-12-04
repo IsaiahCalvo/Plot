@@ -158,7 +158,7 @@ function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: nu
     bottom = Math.max(bottom, y);
     // A row's key, so the desk slides it to its new place when he moves it (Isaiah, 2026-10-20).
     const flip = `legend:${row.blockId}:${row.figure}${row.status ? `:${row.status}` : ""}`;
-    out.push({ kind: "figure", figure: row.figure, style: row.style ?? style, cx: left + 0.35, cy: mid, size, flip: `${flip}:symbol`, ...(row.look ? { look: row.look } : {}) });
+    out.push({ kind: "figure", figure: row.figure, ...(row.customArt ? { customArt: row.customArt } : {}), style: row.style ?? style, cx: left + 0.35, cy: mid, size, flip: `${flip}:symbol`, ...(row.look ? { look: row.look } : {}) });
     // The name only: the codes live in Abbreviations, as on every Schneider Legend.
     out.push({ ...(text(left + 0.95, mid + (body / 72) * 0.35, fitName(row.name, right - left - 0.95 - qtyW, body), body) as Extract<FrontItem, { kind: "text" }>), flip: `${flip}:name` });
     if (split) buildings.forEach((one, k) => {

@@ -105,7 +105,7 @@ export function planLegend(host: FrontHost, sheet: Sheet): PlanLegend | null {
   ];
   rows.forEach((row, index) => {
     const mid = y + headH + index * ROW + ROW / 2;
-    items.push({ kind: "figure", figure: row.figure, style: row.style ?? legend.style, cx: x + PAD + SYMBOL / 2, cy: mid, size: SYMBOL, ...(row.look ? { look: row.look } : {}) });
+    items.push({ kind: "figure", figure: row.figure, ...(row.customArt ? { customArt: row.customArt } : {}), style: row.style ?? legend.style, cx: x + PAD + SYMBOL / 2, cy: mid, size: SYMBOL, ...(row.look ? { look: row.look } : {}) });
     items.push(text(x + nameX, mid + base, names[index]!, BODY_PT));
     items.push(text(x + w - PAD, mid + base, String(row.placed), BODY_PT, false, "end"));
   });

@@ -66,7 +66,7 @@ function blockNamesOf(tables: readonly { code: number; value: string }[]): Map<s
   return out;
 }
 
-type Block = { readonly base: { x: number; y: number }; readonly records: readonly DxfRecord[] };
+type Block = { readonly name: string; readonly base: { x: number; y: number }; readonly records: readonly DxfRecord[] };
 
 function blocksOf(section: readonly { code: number; value: string }[]): Map<string, Block> {
   const out = new Map<string, Block>();
@@ -81,7 +81,7 @@ function blocksOf(section: readonly { code: number; value: string }[]): Map<stri
     const t = new Tags(record.tags);
     let j = i + 1;
     while (j < records.length && records[j]!.type !== "ENDBLK") j += 1;
-    out.set(t.str(2).trim().toUpperCase(), { base: { x: t.num(10), y: t.num(20) }, records: records.slice(i + 1, j) });
+    out.set(t.str(2).trim().toUpperCase(), { name: t.str(2).trim(), base: { x: t.num(10), y: t.num(20) }, records: records.slice(i + 1, j) });
     i = j + 1;
   }
   return out;
@@ -92,13 +92,17 @@ type Ctx = { readonly m: Affine; readonly inherit: string | null; readonly depth
 
 class Walker {
   readonly out: Out = { paths: [], texts: [], pieces: 0, inserts: 0, capped: false, paper: 0 };
-  constructor(
-    private readonly layers: Map<string, Layer>,
-    private readonly blocks: Map<string, Block>,
-    private readonly maxPieces: number,
-    /** Block names by their BLOCK_RECORD handle, for a multileader's block. */
-    private readonly blockNames: ReadonlyMap<string, string> = new Map(),
-  ) {}
+  private readonly layers: Map<string, Layer>;
+  private readonly blocks: Map<string, Block>;
+  private readonly maxPieces: number;
+  private readonly blockNames: ReadonlyMap<string, string>;
+
+  constructor(layers: Map<string, Layer>, blocks: Map<string, Block>, maxPieces: number, blockNames: ReadonlyMap<string, string>) {
+    this.layers = layers;
+    this.blocks = blocks;
+    this.maxPieces = maxPieces;
+    this.blockNames = blockNames;
+  }
 
   /** The layer an entity draws on: one on layer 0 inside a block takes its reference's. */
   private layerOf(t: Tags, ctx: Ctx): string {
@@ -242,4 +246,25 @@ export function readDxf(bytes: Uint8Array, options: { maxPieces?: number } = {})
   const order = [...table.values()].map((layer) => layer.name);
   const layers = [...order.filter((name) => drawn.has(name)), ...[...drawn].filter((name) => !order.includes(name))];
   return { paths, texts, units, extents, pieces, capped: walker.out.capped, farOff, layers };
+}
+
+/** Read named definitions without requiring an ENTITIES section or an INSERT on the plan. */
+export function readDxfBlocks(bytes: Uint8Array) {
+  const sections = dxfSections(readDxfTags(bytes));
+  const blocks = blocksOf(sections.get("BLOCKS") ?? []);
+  const tables = sections.get("TABLES") ?? [];
+  const layers = layersOf(tables);
+  const names = blockNamesOf(tables);
+  return {
+    names: [...blocks.values()].map((b) => b.name).filter(Boolean),
+    drawing(name: string) {
+      const key = name.toUpperCase();
+      const block = blocks.get(key);
+      if (!block) throw new Error(`No CAD block named ${name}.`);
+      const walker = new Walker(layers, blocks, 30_000, names);
+      walker.walk(block.records, { m: IDENTITY, inherit: null, depth: 1, active: new Set([key]) });
+      if (walker.out.capped) throw new Error(`CAD block ${name} has too many drawing parts.`);
+      return walker.out;
+    },
+  };
 }

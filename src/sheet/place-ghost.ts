@@ -1,3 +1,4 @@
+import { customSymbolSvg } from "../document/custom-symbol.ts";
 import { dropSizeInches, findBlock } from "../document/device.ts";
 import type { PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
@@ -31,7 +32,7 @@ export function paintPlaceGhost(input: { viewport: HTMLElement; document: PlotDo
     ghost.setAttribute("aria-hidden", "true");
     ghost.style.setProperty("--w", `${size.widthIn * PX_PER_IN}px`);
     ghost.style.setProperty("--h", `${size.heightIn * PX_PER_IN}px`);
-    ghost.innerHTML = figureSvg(blockFigureKey(block));
+    ghost.innerHTML = (block.customArt ? customSymbolSvg(block.customArt) : figureSvg(blockFigureKey(block)));
     layer.append(ghost);
   }
   ghost.style.left = `${input.xIn * PX_PER_IN}px`;

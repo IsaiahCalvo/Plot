@@ -1,3 +1,9 @@
+import { safeUnzip } from "../document/safe-unzip.ts";
+import { readFileSync, statSync } from "node:fs";
+import { extname } from "node:path";
+import { cadBlocks } from "../document/cad-block-import.ts";
+import { artFromSvg, createVectorArt, parseCustomArt, SYMBOL_IMAGE_LIMIT, SYMBOL_IMAGE_PIXELS, type CustomArt } from "../document/custom-symbol.ts";
+import { flags, readJson, words } from "./args.ts";
 import { endOfSale, endOfSaleText } from "../document/end-of-sale.ts";
 import { isTamperTypical } from "../document/typicals-builtin-plain.ts";
 import { FIGURE_IDS } from "../document/device.ts";
@@ -182,7 +188,128 @@ export function typicalByCode(doc: PlotDocument, want: string) {
   return typical;
 }
 
+function artBlock(name: string, customArt: CustomArt, category: string): PlotAction {
+  return { type: "addBlock", name, category, customArt, figure: "equipment", prefix: "EQ" };
+}
+
+function fileBytes(file: string, limit: number): Buffer {
+  if (statSync(file).size > limit) throw new ArgsError("That file is too large.");
+  const bytes = readFileSync(file);
+  if (bytes.length > limit) throw new ArgsError("That file is too large.");
+  return bytes;
+}
+
+async function imageArt(file: string): Promise<CustomArt> {
+  const bytes = fileBytes(file, 20 * 1024 * 1024);
+  if (extname(file).toLowerCase() === ".svg") return artFromSvg(bytes.toString("utf8"));
+  const { default: sharp } = await import("sharp");
+  const limitInputPixels = 40_000_000;
+  let image = sharp(bytes, { limitInputPixels });
+  if (bytes.subarray(0, 2).toString() === "BM") {
+    if (bytes.length < 54) throw new ArgsError("That BMP is damaged.");
+    const width = bytes.readInt32LE(18);
+    const height = Math.abs(bytes.readInt32LE(22));
+    const depth = bytes.readUInt16LE(28);
+    const stride = Math.ceil(width * depth / 32) * 4;
+    if (bytes.readUInt32LE(14) !== 40 || bytes.readUInt32LE(30) !== 0 || ![24, 32].includes(depth) ||
+        width < 1 || height < 1 || width * height > limitInputPixels || bytes.readUInt32LE(10) !== 54 ||
+        bytes.length < 54 + stride * height) throw new ArgsError("Give an uncompressed 24-bit or 32-bit BMP.");
+    const { default: bmp } = await import("bmp-js");
+    const decoded = bmp.decode(bytes);
+    const rgb = Buffer.alloc(width * height * 3);
+    for (let src = 0, dst = 0; src < decoded.data.length; src += 4, dst += 3) {
+      rgb[dst] = decoded.data[src + 3]!;
+      rgb[dst + 1] = decoded.data[src + 2]!;
+      rgb[dst + 2] = decoded.data[src + 1]!;
+    }
+    image = sharp(rgb, { raw: { width, height, channels: 3 } });
+  } else {
+    const { format, width, height, compression } = await image.metadata();
+    if (!format || !["png", "jpeg", "webp", "gif", "tiff", "heif"].includes(format)) throw new ArgsError("Give a supported image file.");
+    if (format === "heif" && compression === "hevc") {
+      if (!width || !height || width * height > limitInputPixels) throw new ArgsError("That image has too many pixels.");
+      const { default: decode } = await import("heic-decode");
+      const decoded = await decode({ buffer: bytes });
+      const pixels = decoded.width * decoded.height;
+      if (!Number.isInteger(decoded.width) || !Number.isInteger(decoded.height) ||
+          decoded.width <= 0 || decoded.height <= 0 || pixels > limitInputPixels) {
+        throw new ArgsError("The decoded HEIC has invalid dimensions or too many pixels.");
+      }
+      if (decoded.data.byteLength < pixels * 4) throw new ArgsError("The decoded HEIC has incomplete pixel data.");
+      const rgba = Buffer.from(decoded.data.buffer, decoded.data.byteOffset, pixels * 4);
+      image = sharp(rgba, { raw: { width: decoded.width, height: decoded.height, channels: 4 }, limitInputPixels });
+    }
+  }
+  const { data, info } = await image.rotate().resize({ width: SYMBOL_IMAGE_PIXELS, height: SYMBOL_IMAGE_PIXELS, fit: "inside", withoutEnlargement: true }).flatten({ background: "#ffffff" }).jpeg({ quality: 92 }).toBuffer({ resolveWithObject: true });
+  if (data.length > SYMBOL_IMAGE_LIMIT) throw new ArgsError("The symbol image exceeds 2 MiB.");
+  return parseCustomArt({ kind: "image", dataUri: `data:image/jpeg;base64,${data.toString("base64")}`, width: info.width, height: info.height });
+}
+
+const CAD_FILE_LIMIT = 64 * 1024 * 1024;
+
 export const BLOCK_COMMANDS: Command[] = [
+  {
+    name: "block list-cad",
+    usage: "plot block list-cad <file.dxf|file.dwg|file.svg>",
+    summary: "List named blocks in a CAD or SVG file.",
+    run: async (_ctx, args) => {
+      const file = arg(args, 0, "a CAD file");
+      return { blocks: (await cadBlocks(file, fileBytes(file, CAD_FILE_LIMIT))).names };
+    },
+  },
+  {
+    name: "block import-cad",
+    usage: "plot block import-cad <job> <file.dxf|file.dwg|file.svg> [--block <name>...] [--category <cat>]",
+    summary: "Import named CAD blocks into the job stencil. Give --block to pick specific names, including internal blocks.",
+    run: async (ctx, args) => {
+      const file = arg(args, 1, "a CAD file");
+      const source = await cadBlocks(file, fileBytes(file, CAD_FILE_LIMIT));
+      const picks = flags(args, "block");
+      const names = picks.length ? picks : source.names;
+      if (!names.length) throw new ArgsError("The file has no named blocks.");
+      const category = words(args, "category", "a stencil category") ?? "Imported CAD";
+      return write(ctx, args, names.map((name) => artBlock(name, source.art(name), category)), "Import CAD blocks");
+    },
+  },
+  {
+    name: "block import-kvjob",
+    usage: "plot block import-kvjob <job> <file.kvjob> [--category <cat>]",
+    summary: "Import the reusable custom blocks from a Plot job package.",
+    run: (ctx, args) => {
+      const file = arg(args, 1, "a Plot job package");
+      const files = safeUnzip(fileBytes(file, 150 * 1024 * 1024), (name) => name === "plot/custom-blocks.json");
+      const data = files["plot/custom-blocks.json"];
+      if (!data) throw new ArgsError("The job package has no custom blocks.");
+      const blocks: unknown = JSON.parse(new TextDecoder().decode(data));
+      if (!Array.isArray(blocks) || blocks.length > 500) throw new ArgsError("The custom block library is invalid or too large.");
+      const category = words(args, "category", "a stencil category");
+      const actions = blocks.map((block: unknown) => {
+        if (!block || typeof block !== "object" || !("name" in block) || typeof block.name !== "string" ||
+            !("category" in block) || typeof block.category !== "string" || !("customArt" in block)) throw new ArgsError("A custom block is invalid.");
+        return artBlock(block.name, parseCustomArt(block.customArt), category ?? block.category);
+      });
+      return write(ctx, args, actions, "Import custom blocks");
+    },
+  },
+  {
+    name: "block create-shape",
+    usage: "plot block create-shape <job> --name <name> --category <cat> --primitives '<json>' [--ports '<json>']",
+    summary: "Create a block from 24 by 24 vector art. Each JSON primitive has a kind (path, line, rect, circle, arc, polyline, polygon or text). Arc and path take SVG d, and text takes x, y, size and text. Ports take id, label, x and y.",
+    run: (ctx, args) => {
+      const ports = words(args, "ports", "JSON ports");
+      const art = createVectorArt(readJson(need(args, "primitives", "JSON primitives"), "Primitives"), ports ? readJson(ports, "Ports") : undefined);
+      return write(ctx, args, [artBlock(need(args, "name", "a block name"), art, need(args, "category", "a stencil category"))], "Create shape block");
+    },
+  },
+  {
+    name: "block from-image",
+    usage: "plot block from-image <job> <image-file> --name <name> --category <cat>",
+    summary: "Save an image as a reusable block.",
+    run: async (ctx, args) => {
+      const art = await imageArt(arg(args, 1, "an image file"));
+      return write(ctx, args, [artBlock(need(args, "name", "a block name"), art, need(args, "category", "a stencil category"))], "Create image block");
+    },
+  },
   {
     name: "block find",
     usage: 'plot block find <job> "paging adapter"',

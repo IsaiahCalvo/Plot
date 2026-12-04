@@ -250,6 +250,12 @@ export async function kvjobZip(document: PlotDocument, setPdf: Uint8Array, expor
       }
     }
   }
+  const customBlocks = document.stencil.blocks.flatMap((block) => block.customArt ? [{
+    name: block.name,
+    category: findCategory(document.stencil, block.categoryId ?? "")?.name ?? "Custom",
+    customArt: block.customArt,
+  }] : []);
+  if (customBlocks.length) files["plot/custom-blocks.json"] = [strToU8(JSON.stringify(customBlocks)), { level: 6 }];
   files["package.json"] = [strToU8(JSON.stringify(pkg, null, 1)), { level: 6 }];
   files["library.json"] = [strToU8(JSON.stringify(kvjobLibrary(pkg.items), null, 1)), { level: 6 }];
   return { bytes: zipSync(files), package: pkg };

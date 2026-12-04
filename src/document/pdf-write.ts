@@ -351,7 +351,7 @@ export class PdfPageBuilder {
   pathIn(
     start: PathPointIn,
     segments: readonly PathSegmentIn[],
-    mode: "S" | "s" | "f" | "b" | "B" | "W n",
+    mode: "S" | "s" | "f" | "b" | "B" | "W n" | "h" | "",
   ): this {
     const p = (pt: PathPointIn): string => {
       const out = pageToPdf(pt.xIn, pt.yIn);
@@ -652,7 +652,7 @@ function readPngChunks(bytes: Uint8Array): { type: string; data: Uint8Array }[] 
   return chunks;
 }
 
-export function decodePngRgb(bytes: Uint8Array): { width: number; height: number; rgb: Uint8Array } | null {
+export function decodePngRgb(bytes: Uint8Array, bounded = false): { width: number; height: number; rgb: Uint8Array } | null {
   if (!pngSignature(bytes)) {
     return null;
   }
@@ -678,17 +678,18 @@ export function decodePngRgb(bytes: Uint8Array): { width: number; height: number
     return null;
   }
   const compressed = concat(chunks.filter((chunk) => chunk.type === "IDAT").map((chunk) => chunk.data));
+  // Bytes per pixel for the filters (at least one), and bytes per row (a palette packs pixels below 8 bits).
+  const channels = colorType === 6 ? 4 : colorType === 2 ? 3 : colorType === 4 ? 2 : 1;
+  const bpp = palette ? 1 : channels;
+  const stride = palette ? Math.ceil((width * bitDepth!) / 8) : width * channels;
+  const expected = (stride + 1) * height;
   let inflated: Uint8Array;
   try {
-    inflated = unzlibSync(compressed);
+    inflated = bounded ? unzlibSync(compressed, { out: new Uint8Array(expected + 1) }) : unzlibSync(compressed);
   } catch {
     return null;
   }
-  const channels = colorType === 6 ? 4 : colorType === 2 ? 3 : colorType === 4 ? 2 : 1;
-  // Bytes per pixel for the filters (at least one), and bytes per row (a palette packs pixels below 8 bits).
-  const bpp = palette ? 1 : channels;
-  const stride = palette ? Math.ceil((width * bitDepth!) / 8) : width * channels;
-  if (inflated.length < (stride + 1) * height) {
+  if (bounded ? inflated.length !== expected : inflated.length < expected) {
     return null;
   }
   const recon = new Uint8Array(stride * height);
@@ -746,7 +747,7 @@ export function decodePngRgb(bytes: Uint8Array): { width: number; height: number
   return { width, height, rgb };
 }
 
-export function imageFromBytes(input: { mimeType: string; bytes: Uint8Array }): {
+export function imageFromBytes(input: { mimeType: string; bytes: Uint8Array; boundedPng?: true }): {
   width: number;
   height: number;
   bytes: Uint8Array;
@@ -783,7 +784,7 @@ export function imageFromBytes(input: { mimeType: string; bytes: Uint8Array }): 
     const colorSpace: ImageColorSpace = components === 1 ? "DeviceGray" : components === 4 ? "DeviceCMYK" : "DeviceRGB";
     return { width, height, bytes: input.bytes, filter: "DCTDecode", colorSpace };
   }
-  const png = decodePngRgb(input.bytes);
+  const png = decodePngRgb(input.bytes, input.boundedPng);
   if (!png) {
     return null;
   }

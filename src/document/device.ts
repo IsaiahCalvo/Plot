@@ -12,6 +12,8 @@ import { productNamedIn } from "./systems/products.ts";
 
 
 /** Device.homeClosetId for a Device he sent to no closet: no home run, no closet's wall layout (River Edge gap 6). */
+import { parseCustomArt, type CustomArt } from "./custom-symbol.ts";
+
 export const NO_HOME_CLOSET = "none";
 export const DEVICE_DELETE_MODES = ["resequence", "gap"] as const;
 export type DeviceDeleteMode = (typeof DEVICE_DELETE_MODES)[number];
@@ -106,6 +108,7 @@ export type Category = {
 };
 
 export type Block = {
+  readonly customArt?: CustomArt;
   readonly id: string;
   readonly name: string;
   readonly categoryId: string | null;
@@ -1820,6 +1823,7 @@ function parseBlock(value: unknown): Block {
     defaultWidthIn: width,
     defaultHeightIn: height,
     figure: parseFigure(value.figure),
+    ...(value.customArt !== undefined ? { customArt: parseCustomArt(value.customArt) } : {}),
     ...(typeof value.defaultTypicalId === "string" && value.defaultTypicalId ? { defaultTypicalId: value.defaultTypicalId } : {}),
     ...withParsedPin(value.pin),
     ...(typeof value.symbol === "string" && BLOCK_SYMBOL.test(value.symbol) ? { symbol: value.symbol } : {}),

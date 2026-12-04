@@ -137,6 +137,7 @@ export function coverFacts(host: FrontHost): CoverFacts {
 }
 
 export type LegendSymbol = {
+  readonly customArt?: import("./custom-symbol.ts").CustomArt;
   readonly blockId: string;
   readonly figure: SymbolKey;
   /** The set this row draws in: the Block's own choice, else the job's. */
@@ -255,7 +256,7 @@ export function legendRows(host: FrontHost): LegendSymbol[] {
     const name = series === "PA" && paHeadEnds(host) ? "Paging head end" : cell ? titleWords(cell) : blockPlainName(block, series);
     const words = legendRowWords(host, block.id);
     const order = legendRowOrder(host, block.id);
-    return { blockId: block.id, figure: block.figure, code, name: words ?? name, plotName: name, reworded: words !== undefined, ...(order !== undefined ? { order } : {}), hidden: !shown, placed };
+    return { ...(block.customArt ? { customArt: block.customArt } : {}), blockId: block.id, figure: block.figure, code, name: words ?? name, plotName: name, reworded: words !== undefined, ...(order !== undefined ? { order } : {}), hidden: !shown, placed };
   });
   // His order first (a sort key per moved row), else the Stencil's.
   return sortLegendRows(host, rows, (id) => index.get(id) ?? 0);
@@ -368,6 +369,7 @@ function symbolRowsOf(host: FrontHost, merge: boolean, onlySheet?: string): Symb
     }
     // Plot's words for one printed row. One plain kind keeps the Block's own name, unless that is only a bare code ("ST"): then the symbol says what it is.
     const plotNamed = (key: string): string => {
+      if (row.customArt) return row.plotName;
       const parts = parseSymbolKey(figureOf(key));
       // "Exterior Strobe" already says it is outside: not "Strobe, exterior" beside "Interior Strobe".
       // A camera always says its kind, side and model, as Schneider names a symbol by what it is: "Fixed camera,
@@ -425,7 +427,7 @@ function sameSymbolOnce(rows: readonly LegendSymbol[]): LegendSymbol[] {
   for (const row of rows) {
     // A row with nothing counted that says what a counted row says is that row: a camera Block shown by hand beside
     // the Block the one camera is on printed two "Fixed camera, exterior (CR63-E)" lines, one with no Qty (look pass 6).
-    const twin = out.findIndex((kept) => kept.name === row.name && (kept.figure === row.figure || kept.placed === 0 || row.placed === 0));
+    const twin = row.customArt ? -1 : out.findIndex((kept) => !kept.customArt && kept.name === row.name && (kept.figure === row.figure || kept.placed === 0 || row.placed === 0));
     if (twin < 0) {
       // Rows of one symbol sit together, under the first of them: "Fixed camera, interior (CD53)" then "(CM42)",
       // though their Blocks lie apart in the Stencil. A row he moved himself stays where he put it.
