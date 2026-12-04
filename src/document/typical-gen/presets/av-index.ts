@@ -1,7 +1,7 @@
 import type { TypicalSpec } from "../types.ts";
 import { HORN_V3, SPEAKER_V1, SPEAKER_V2 } from "./av-speakers.ts";
 import { SIREN_V4, SPEAKER_STROBE_V6, STROBE_V5 } from "./av-alerts.ts";
-import { CALL_SWITCH_V8, IP_CEILING_CALL_V34, IP_SPEAKER_V7, IP_WALL_SPEAKER_V33 } from "./av-ip.ts";
+import { CALL_SWITCH_V8, IP_CEILING_CALL_V34, IP_CLOCK_SPEAKER_V92, IP_SPEAKER_V7, IP_WALL_SPEAKER_V33 } from "./av-ip.ts";
 import { ATTENUATOR_V9, HEAD_END_V10 } from "./av-head.ts";
 import { LENS_NYQUIST_V15, NQ_ZONE_V11, STATION_V14 } from "./av-nyquist.ts";
 import { ALGO_PCM_V12, ALGO_ZONES_V13, LENS2_PCM_V16 } from "./av-legacy.ts";
@@ -80,6 +80,7 @@ export const AV_TYPICALS: readonly TypicalSpec[] = [
   // Newmark (hub job 142 gap 2): the Nyquist wall speaker with no call switch, and the ceiling speaker with one.
   IP_WALL_SPEAKER_V33,
   IP_CEILING_CALL_V34,
+  IP_CLOCK_SPEAKER_V92,
   // Specialty Steel (hub job 09 gaps 8, 9): the 8301 and TPU600-G2 telephone head end, and the VAR1 strobe on its loop.
   PHONE_HEAD_V35,
   VAR_STROBE_V36,

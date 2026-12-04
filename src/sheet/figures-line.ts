@@ -1,3 +1,5 @@
+import { deviceDetailArt } from "./figures-device-details.ts";
+
 import type { PlanSymbolId } from "../document/plan-symbols.ts";
 import { arcPath, at, box, dot, f, letters, line, ring, shape, waves, type Pen } from "./figures-kit.ts";
 
@@ -74,6 +76,9 @@ function ringed(word: string, body: string): string {
 
 export function lineArt(id: PlanSymbolId, exterior: boolean, model = ""): string | null {
   const body = exterior ? LINE_OPEN : LINE_FILL;
+  const detail = deviceDetailArt(id, body);
+  if (detail) return detail;
+
   switch (id) {
     case "camera":
       return cameraBody(body, 10);

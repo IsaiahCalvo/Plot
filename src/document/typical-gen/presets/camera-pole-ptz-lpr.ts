@@ -50,7 +50,7 @@ const NETWAY_BOX = { id: "NW", label: "Altronix NetWaySP4BTWPX, Outdoor Enclosur
 
 /** Surge protector in the pole box, its ground, and the patch cable down to the camera (Columbia O2's chain). */
 const surgeToCamera = (rank: number, within = "JB"): Step[] => [
-  { kind: "surge", label: "Surge Protector", within, feed: "Patch Cable (by Others)", key: DITEK, ports: ["OUT", "IN"], ground: GROUND, rank },
+  { kind: "surge", label: "Surge Protector", within, feed: "Patch Cable (by Others)", key: DITEK, ports: ["IN", "OUT"], ground: GROUND, rank },
   { kind: "camera", feed: "Outdoor Patch Cable (3' Length Minimum, by Others)" },
 ];
 

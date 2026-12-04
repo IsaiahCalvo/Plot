@@ -50,8 +50,9 @@ export const IP_SPEAKER_V7: TypicalSpec = {
   notes: {
     heading: "Notes:",
     paragraphs: [
-      "1. Set the speaker's zone in the Nyquist server. No 70 V line and no tap.",
+      "1. Connect the Ethernet RJ45 jack to an IEEE 802.3af PoE switch or injector. Set the paging zone in Nyquist.",
       "2. Hang the back can from structure on its own support wires (by others), independent of the ceiling.",
+      "3. Standalone speaker shown. If using the 25 V or 70 V auxiliary output, match all taps to the selected voltage and keep their total at or below 4 W.",
     ],
   },
 };
@@ -165,7 +166,7 @@ export const IP_WALL_SPEAKER_V33: TypicalSpec = {
   notes: {
     heading: "Notes:",
     paragraphs: [
-      "1. Set the speaker's zone in the Nyquist server. No 70 V line and no tap.",
+      "1. Connect the Ethernet RJ45 jack to an IEEE 802.3af PoE switch or injector. Set the paging zone in Nyquist.",
       "2. Speaker shall be mounted {SPK} AFF to center of device, unless otherwise noted.",
     ],
   },
@@ -196,10 +197,29 @@ export const IP_CEILING_CALL_V34: TypicalSpec = {
   notes: {
     heading: "Notes:",
     paragraphs: [
-      "1. Set the speaker's zone and its call switch in the Nyquist server. No 70 V line and no tap.",
+      "1. Connect the Ethernet RJ45 jack to an IEEE 802.3af PoE switch or injector. Set the paging zone and call switch in Nyquist.",
       "2. Hang the back can from structure on its own support wires (by others), independent of the ceiling.",
-      "3. Call switch cable U2 from the speaker's CAN block down the wall to the switch: CANH to CH and CANL to CL on one twisted pair; 5V and GND on another. 24 AWG solid copper. Termination switch ON at the last call switch on the bus.",
-      "4. Call switch shall be mounted {CS} AFF to center of device, beside the classroom door, unless otherwise noted.",
+      "3. If using the 25 V or 70 V auxiliary output, match all taps to the selected voltage and keep their total at or below 4 W.",
+      "4. Call switch cable U2 from the speaker's CAN block down the wall to the switch: CANH to CH and CANL to CL on one twisted pair; 5V and GND on another. 24 AWG solid copper. Termination switch ON at the last call switch on the bus.",
+      "5. Call switch shall be mounted {CS} AFF to center of device, beside the classroom door, unless otherwise noted.",
+    ],
+  },
+};
+
+// Bogen NQ-S1810WBC Installation & Use Guide: Ethernet carries network data and PoE.
+export const IP_CLOCK_SPEAKER_V92: TypicalSpec = {
+  ...IP_WALL_SPEAKER_V33,
+  code: "V92",
+  title: "Paging Type V92 Detail",
+  subtitle: "Nyquist IP Speaker with Clock and Flasher",
+  parts: [NQ_WALL_CLOCK, backBox("BOX", "Wall Outlet Box", 96)],
+  cables: [cat6("A1", "To 802.3af PoE Switch (By Others)", "SPK-xx-yy", "SPK")],
+  notes: {
+    heading: "Notes:",
+    paragraphs: [
+      "1. Connect the Ethernet RJ45 jack to an IEEE 802.3af Class 3 PoE port. Budget 15.4 W at the switch.",
+      "2. Set the device clock, paging zone and flasher behavior in Nyquist.",
+      "3. Mount the speaker at {SPK} AFF to its center unless the plan calls for another height.",
     ],
   },
 };

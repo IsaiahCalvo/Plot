@@ -20,7 +20,22 @@ export const CAMERA_SYMBOLS = ["cameraBullet", "cameraPtz", "cameraDual", "camer
  * sounding part is a horn), and a cellular booster's amplifier and its three antennas (job 169 gap 5).
  */
 export const WORD_SYMBOLS = ["wirelessLock", "pim", "horn", "booster", "antennaDome", "antennaLowProfile", "antennaPanel"] as const;
-export const PLAN_SYMBOL_IDS = [...FIGURE_IDS, ...CAMERA_SYMBOLS, ...WORD_SYMBOLS] as const;
+export const DETAIL_CAMERA_WORDS = {
+  cameraDome: "Fixed dome camera", cameraMiniDome: "Mini-dome camera", cameraIrBullet: "IR bullet camera",
+  cameraFisheye180: "180° fisheye camera", cameraFisheye360: "360° fisheye camera",
+  cameraTriple: "Three-head multisensor camera", cameraQuad: "Four-head multisensor camera",
+  cameraLpr: "License plate recognition camera", cameraCorner: "Corner camera", cameraDoorStation: "Video door station",
+} as const;
+export const DETAIL_SPEAKER_WORDS = {
+  speakerCeiling: "Ceiling speaker", speakerWall: "Wall-mount speaker", speakerCorridor: "Bi-directional corridor speaker",
+  speakerPendant: "Pendant speaker", speakerColumn: "Column speaker", speakerClock: "IP speaker / clock intercom",
+  speakerIp: "IP PoE speaker", speakerSub: "Subwoofer", speakerBeacon: "Visual strobe / beacon",
+} as const;
+type DetailCamera = keyof typeof DETAIL_CAMERA_WORDS;
+type DetailSpeaker = keyof typeof DETAIL_SPEAKER_WORDS;
+const DETAIL_CAMERAS = Object.keys(DETAIL_CAMERA_WORDS) as DetailCamera[];
+const DETAIL_SPEAKERS = Object.keys(DETAIL_SPEAKER_WORDS) as DetailSpeaker[];
+export const PLAN_SYMBOL_IDS = [...FIGURE_IDS, ...CAMERA_SYMBOLS, ...WORD_SYMBOLS, ...DETAIL_CAMERAS, ...DETAIL_SPEAKERS] as const;
 export type PlanSymbolId = (typeof PLAN_SYMBOL_IDS)[number];
 
 /** The plan symbol of each cellular kind (systems/cellular.ts). */
@@ -53,7 +68,7 @@ export function symbolStyleOf(document: { readonly lineSymbols?: true; readonly 
 }
 
 /** Symbols that draw filled inside and outlined outside. Furniture, doors and head-end boxes do not. */
-const TWO_FILL = new Set<PlanSymbolId>(["camera", ...CAMERA_SYMBOLS, "cardReader", "keypad", "contact", "rex", "motion", "alarmMotion", "alarmContact", "siren", "button", "lockdown", "intercom", "strobe", "speaker", "horn", "clock", "hub", "wap", "airSensor", "wirelessLock", "lock"]);
+const TWO_FILL = new Set<PlanSymbolId>(["camera", ...CAMERA_SYMBOLS, ...DETAIL_CAMERAS, ...DETAIL_SPEAKERS, "cardReader", "keypad", "contact", "rex", "motion", "alarmMotion", "alarmContact", "siren", "button", "lockdown", "intercom", "strobe", "speaker", "horn", "clock", "hub", "wap", "airSensor", "wirelessLock", "lock"]);
 
 export function hasExterior(id: PlanSymbolId): boolean {
   return TWO_FILL.has(id);
@@ -148,6 +163,7 @@ const BOXED = new Set<PlanSymbolId>(["equipment", "switch", "alarmPanel", "boost
 
 /** The Legend's words for each symbol. */
 export const SYMBOL_WORDS: Readonly<Record<PlanSymbolId, string>> = {
+  ...DETAIL_CAMERA_WORDS, ...DETAIL_SPEAKER_WORDS,
   camera: "Fixed camera", cameraBullet: "Bullet camera", horn: "Horn", wirelessLock: "Wireless lock", pim: "Wireless panel interface", cameraPtz: "PTZ camera", cameraDual: "Dual-head camera", camera180: "180° multisensor camera",
   camera270: "270° multisensor camera", camera360: "360° camera", cardReader: "Card reader", door: "Door", contact: "Door contact",
   motion: "Motion sensor", button: "Push button", acp: "Access control panel", intercom: "Intercom", switch: "Network switch",
@@ -194,9 +210,34 @@ function productForm(product: string): { form: CameraForm; what: string } | null
 }
 
 /** The camera kind from its product (catalog form, lens), else the Typical's words. */
-export function cameraSymbol(typical: Typical | null): PlanSymbolId {
+function cameraDetail(words: string): DetailCamera | undefined {
+  if (/\b(lpr|anpr)\b|license[- ]plate/i.test(words)) return "cameraLpr";
+  if (/video intercom|door station/i.test(words)) return "cameraDoorStation";
+  if (/anti[- ]ligature|corner (camera|wedge)/i.test(words)) return "cameraCorner";
+  if (/mini[- ]?dome/i.test(words)) return "cameraMiniDome";
+  if (/fish[- ]?eye/i.test(words)) return /180/.test(words) ? "cameraFisheye180" : "cameraFisheye360";
+  if (/(?:3|three)[- ]head/i.test(words)) return "cameraTriple";
+  if (/(?:4|four)[- ]head|\bCH63-E\b/i.test(words)) return "cameraQuad";
+  if (/\bir\b/i.test(words) && /bullet/i.test(words)) return "cameraIrBullet";
+  if (/fixed[- ]dome/i.test(words)) return "cameraDome";
+}
+
+function speakerDetail(words: string): DetailSpeaker | undefined {
+  if (/\bNQ-S1810WBC\b/i.test(words) || (/clock/i.test(words) && /speaker|intercom/i.test(words))) return "speakerClock";
+  if (/subwoofer/i.test(words)) return "speakerSub";
+  if (/bi[- ]?directional|corridor speaker/i.test(words)) return "speakerCorridor";
+  if (/pendant/i.test(words)) return "speakerPendant";
+  if (/line[- ]array|column speaker/i.test(words)) return "speakerColumn";
+  if (/wall[- ]mount|wall baffle|box speaker/i.test(words)) return "speakerWall";
+  if (/ceiling speaker/i.test(words)) return "speakerCeiling";
+  if (/\b(ip|poe)\b/i.test(words) && /speaker/i.test(words)) return "speakerIp";
+}
+
+export function cameraSymbol(typical: Typical | null, blockName = ""): PlanSymbolId {
   const camera = typical ? typicalCamera(typical) : null;
-  const words = `${typical?.title ?? ""} ${typical?.subtitle ?? ""}`;
+  const words = `${blockName} ${typical?.title ?? ""} ${typical?.subtitle ?? ""}`;
+  const detail = cameraDetail(words);
+  if (detail) return detail;
   if (camera) {
     const lens = lensForProduct(camera.product);
     const known = productForm(camera.product);
@@ -256,7 +297,7 @@ function modelOf(typical: Typical | null, id: PlanSymbolId): string {
   // The model, not the order SKU: "CR63-512E-HW" (512 GB on board) is a CR63-E, as the lens table reads it.
   if (camera) { const product = modelOfStorageSku(camera.product); return product.split(" ").slice(1).join(" ") || product; }
   const kinds: Partial<Record<PlanSymbolId, readonly string[]>> = { cardReader: ["cardReader"], keypad: ["cardReader"], speaker: ["speaker", "horn"], horn: ["speaker", "horn"], airSensor: ["other"] };
-  const want = kinds[id];
+  const want = id.startsWith("speaker") ? kinds.speaker : kinds[id];
   const part = want ? typical.wiring?.parts.find((item) => want.includes(item.kind)) : undefined;
   const product = part?.productId ?? "";
   // A product that is a description names no model: the Legend printed
@@ -287,12 +328,14 @@ export function deviceSymbol(document: Doc, device: Device, block: Block): Symbo
   // A booster's amplifier and antennas draw their own symbols, never the clock repeater or the Wi-Fi gateway their
   // figure would (job 169 gap 5: "Clock Repeater" for a wall panel, "Gateway" for the BDA).
   const cell = block.figure === "camera" ? null : cellularKind(document, { blockId: block.id, typical: device.typical } as Device);
-  const narrowed = cell ? CELLULAR_SYMBOL[cell] : block.figure === "camera" ? cameraSymbol(typical) : refine(block.figure, `${block.name} ${typical?.subtitle ?? ""}`);
+  const narrowed = cell ? CELLULAR_SYMBOL[cell] : block.figure === "camera" ? cameraSymbol(typical, block.name) : block.figure === "intercom" && /video intercom|door station/i.test(said) ? "cameraDoorStation" : refine(block.figure, `${block.name} ${typical?.subtitle ?? ""}`);
   // A glass break on a motion Block draws as a glass break: Plot's own hint put I34's Block on the motion figure.
   const refined = narrowed === "alarmMotion" && isGlassBreakTypical(typical) ? "alarmGlass" : narrowed;
   // A horn throws sound one way: its own symbol shows which (look pass 2: "horns show no aim").
-  const id: PlanSymbolId = refined === "speaker" && isHornDevice(document, device) ? "horn" : refined;
-  const sounds = id === "speaker" || id === "horn";
+  const id: PlanSymbolId = block.figure === "speaker"
+    ? (isHornDevice(document, device) || /paging horn/i.test(said) ? "horn" : speakerDetail(said) ?? refined)
+    : block.figure === "strobe" && /beacon/i.test(said) ? "speakerBeacon" : refined;
+  const sounds = id === "speaker" || id === "horn" || (id.startsWith("speaker") && id !== "speakerBeacon");
   // A head-end box prints its Block's code in the EDC set ("AMP", "IDF").
   // His own symbol words win (River Edge gap 3: "Existing ACP" printed AMP).
   const named = block.symbol ?? (/^[A-Z]{2,4}$/.test(block.name.trim()) ? block.name.trim() : "");
