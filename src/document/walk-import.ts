@@ -159,10 +159,10 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     if (typeof read === "string") { notes.push(`${label} is left out: ${read}.`); continue; }
     turns.set(clean(page.pageId), read.turn);
     const floorWords = clean(page.floor);
-    let floor = floorWords ? parseFloor(floorWords) : null;
+    let floor = parseFloor(page.floor);
     let floorReassigned = false;
     if (floorWords && floor === null) {
-      notes.push(`${label} says floor "${floorWords}", which Plot can't read, so its Sheet is floor 1. Change it with Sheet floor.`);
+      notes.push(`${label} says "${floorWords}", which Plot can't read as a floor code. Plot keeps the label and uses floor 1 for tags and schedules. Set a code in Page Floor.`);
     } else if (floor !== null && floor < 0 && isPlainFloor(floor)) {
       // Two distinct below-grade names in the same building (e.g. "Basement" and "Cellar")
       // both parse to P1 (-1); place the second on the next free P-level so they stay separate (#562).
@@ -204,7 +204,16 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     planSheetIds.add(made.id);
     if (clean(page.building)) pageStep({ type: "setSheetBuilding", sheetId: made.id, building: clean(page.building) });
     pageStep({ type: "placeUnderlay", sheetId: made.id, fileName: fileName(page, label), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(read.bytes), page: 1, pageCount: 1, sourceWidth: read.width, sourceHeight: read.height, measured: false });
-    pageStep({ type: "setSuiteFields", sheetId: made.id, ...(key ? { suitePage: key } : {}), ...(clean(page.wing) ? { wing: clean(page.wing) } : {}) });
+    const importedFloorLabel = typeof page.floor === "string" && floorWords
+      && (floor === null || (/[a-z]/i.test(floorWords) && floorWords.toLowerCase() !== floorCode.toLowerCase()))
+      ? floorWords : undefined;
+    pageStep({
+      type: "setSuiteFields",
+      sheetId: made.id,
+      ...(key ? { suitePage: key } : {}),
+      ...(clean(page.wing) ? { wing: clean(page.wing) } : {}),
+      ...(importedFloorLabel ? { importedFloorLabel } : {}),
+    });
     const sheet = allSheets(draft).find((one) => one.id === made.id)!;
     sheetOfPage.set(clean(page.pageId), sheet);
     pages.push({ page: label, sheet: drawingNumber(sheet.id), title: sheet.name, isNew: true });

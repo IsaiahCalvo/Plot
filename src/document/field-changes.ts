@@ -3,6 +3,7 @@ import { deviceSuiteId, type Block, type Category, type Device } from "./device.
 import { pageFraction, paperFromFraction } from "./kvjob.ts";
 import { LAYER_FIELD_MARKS } from "./layers.ts";
 import type { PlotAction, PlotDocument } from "./model.ts";
+import { PT_PER_IN } from "./pdf-write.ts";
 import { locationOf } from "./set-schedules/table.ts";
 import { defaultHeads, type Shape } from "./shapes.ts";
 import { allSheets, drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
@@ -61,7 +62,8 @@ type Unnumbered = FieldSuggestion extends infer T ? (T extends unknown ? Omit<T,
 
 /** Matches Survey's MOVE_PT (1 PDF pt on the exported page): anything at or under this is the same spot (#529). */
 const SAME_SPOT_PT = 1;
-const SAME_SPOT_FALLBACK_IN = SAME_SPOT_PT / 72;
+const SAME_SPOT_FALLBACK_IN = SAME_SPOT_PT / PT_PER_IN;
+const SURVEY_SPOT_DECIMALS = 5;
 const FIELD_RED = "#d32f2f";
 
 /** Read a `.kvjob` file's package. */
@@ -354,7 +356,7 @@ export function fieldSuggestions(
       }
     }
     if (!device) continue;
-    moveOf(device, where, item, push, notes, fromWalkthru(pkg.sourceApp));
+    moveOf(device, where, item, push, notes, pkg.sourceApp);
     if (newTag && newTag !== device.name) push({ kind: "tag", deviceId: device.id, newTag, tag: device.name, words: `Retag ${device.name} as ${newTag}` });
     const newLocation = clean(item.location);
     const was = clean(locationOf(device, document as never));
@@ -391,8 +393,9 @@ function moveOf(
   item: InItem,
   push: (s: Unnumbered) => void,
   notes: string[],
-  walkthru: boolean,
+  sourceApp: string | undefined,
 ): void {
+  const walkthru = fromWalkthru(sourceApp);
   const at = device.placement;
   if (at.kind !== "placed" || !isFraction(item.position)) return;
   if (!where) {
@@ -430,8 +433,20 @@ function moveOf(
   const { widthPt, heightPt } = where;
   if (widthPt > 0 && heightPt > 0) {
     const from = where.toPage({ xIn: at.xIn, yIn: at.yIn });
-    const movedPt = Math.hypot((item.position.x - from.x) * widthPt, (item.position.y - from.y) * heightPt);
-    if (movedPt <= SAME_SPOT_PT) return;
+    const { x, y } = item.position;
+    const dxPt = Math.abs(x - from.x) * widthPt;
+    const dyPt = Math.abs(y - from.y) * heightPt;
+    const movedPt = Math.hypot(dxPt, dyPt);
+    if (movedPt === 0) return;
+    const floatErrorPt = Number.EPSILON * Math.max(widthPt, heightPt);
+    if (movedPt <= SAME_SPOT_PT + floatErrorPt) {
+      // Survey rejects moves up to 1 pt before rounding the returned fractions.
+      // Keep a rounded change when the original move could have cleared 1 pt.
+      const rounded = x === Number(x.toFixed(SURVEY_SPOT_DECIMALS)) && y === Number(y.toFixed(SURVEY_SPOT_DECIMALS));
+      const halfStep = 0.5 * 10 ** -SURVEY_SPOT_DECIMALS;
+      const maxMovePt = Math.hypot(dxPt + halfStep * widthPt, dyPt + halfStep * heightPt);
+      if (sourceApp !== "survey" || !rounded || maxMovePt <= SAME_SPOT_PT + floatErrorPt) return;
+    }
   } else if (paperIn <= SAME_SPOT_FALLBACK_IN) {
     return;
   }

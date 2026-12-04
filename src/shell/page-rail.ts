@@ -2,7 +2,7 @@ import { frontOf } from "../document/front-matter.ts";
 import type { PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { scaleHint, titleBlockScaleLabel } from "../document/sheet.ts";
-import { floorLabel } from "../document/floor-label.ts";
+import { sheetFloorLabel } from "../document/floor-label.ts";
 import { isGeneratedPage } from "../document/page-sources.ts";
 import { deskFocus } from "./contracts.ts";
 import { icon } from "./icons.ts";
@@ -87,7 +87,7 @@ function sheetRows(document: PlotDocument, sheet: Sheet): string {
   const { row, input, esc } = ppKit;
   const who = `data-sheet-id="${esc(sheet.id)}"`;
   const name = row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Page name", data: who }));
-  const floor = isGeneratedPage(document, sheet) ? "" : row("Floor", input({ edit: "sheet-floor", kind: "floor", value: floorLabel(sheet.buildingFloor), label: "Floor", data: who }));
+  const floor = isGeneratedPage(document, sheet) ? "" : row("Floor", input({ edit: "sheet-floor", kind: "floor", value: sheetFloorLabel(sheet), label: "Floor", data: who }));
   const scale = sheet.kind === "plan" || sheet.viewport.underlay ? scaleRow(document, sheet) : "";
   return `${name}${floor}${buildingRow(document, sheet)}${wingRow(document, sheet)}${scale}`;
 }

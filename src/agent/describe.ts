@@ -2,7 +2,7 @@ import { othersRowWords } from "../document/lock-others.ts";
 import { keyWords } from "../document/typical-gen-input.ts";
 import { shownPlacement } from "../document/underlay-clip.ts";
 import type { Underlay } from "../document/underlay.ts";
-import { floorLabel } from "../document/floor-label.ts";
+import { floorLabel, sheetFloorLabel } from "../document/floor-label.ts";
 import { cableSpecText, typicalSlotText } from "../document/device-links.ts";
 import { isWork, STATUS_WORDS, statusOf } from "../document/device-status.ts";
 import type { PlotDocument } from "../document/model.ts";
@@ -50,7 +50,7 @@ export function sheetList(document: PlotDocument) {
       inSet: isAuthoredSheetKind(sheet.kind) && sheet.inSet !== false,
       buildingFloor: sheet.buildingFloor,
       // As the desk prints it: "2", "P1", "M1" (a mezzanine), "R" (the roof).
-      floor: floorLabel(sheet.buildingFloor),
+      floor: sheetFloorLabel(sheet),
       devices: document.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id).length,
       shapes: sheet.shapes.length,
       underlay: sheet.viewport.underlay ? true : false,

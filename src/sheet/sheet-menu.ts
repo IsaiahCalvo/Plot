@@ -1,6 +1,6 @@
 import { canDetach } from "../document/recipes/detach.ts";
 import { nextFreeSheetId } from "../document/sheet-actions.ts";
-import { floorChangeMessage, floorLabel, floorText, parseFloor } from "../document/floor-label.ts";
+import { floorChangeMessage, floorText, parseFloor, sheetFloorLabel } from "../document/floor-label.ts";
 import type { SectionLetter } from "../document/model.ts";
 import { isPatchingSheet } from "../document/patching.ts";
 import { isGeneratedPage } from "../document/page-sources.ts";
@@ -101,7 +101,7 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
   // leaves Floor off it, and so does this menu (UI audit 31).
   const floorField = isGeneratedPage(doc, sheet)
     ? ""
-    : `<label class="menu-field"><span>Floor</span><input data-sheet-floor data-kind="floor" type="text" spellcheck="false" autocomplete="off" title="1 and up, or P1 below grade" value="${floorLabel(sheet.buildingFloor)}" ${patching ? "disabled" : ""} /></label>`;
+    : `<label class="menu-field"><span>Floor</span><input data-sheet-floor data-kind="floor" type="text" spellcheck="false" autocomplete="off" title="1 and up, or P1 below grade" value="${esc(sheetFloorLabel(sheet))}" ${patching ? "disabled" : ""} /></label>`;
   const menu = document.createElement("div");
   menu.className = "popover sheet-menu";
   menu.dataset.sheetMenu = input.sheetId;
@@ -138,7 +138,7 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
   });
   floor?.addEventListener("change", () => {
     const value = parseFloor(floor.value);
-    if (value === null || value === sheet.buildingFloor) return;
+    if (value === null || (value === sheet.buildingFloor && !sheet.importedFloorLabel)) return;
     host.run(
       [{ type: "setSheetBuildingFloor", sheetId: sheet.id, buildingFloor: value }],
       "Change floor",

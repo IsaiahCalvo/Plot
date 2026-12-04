@@ -2285,8 +2285,13 @@ function setSheetBuildingFloorOn(input: {
   const was = requireSheet(input.document, input.sheetId);
   const buildingFloor = wrapDeviceError(() => requireBuildingFloor(input.buildingFloor));
   const areas = input.floorAreas === undefined ? was.floorAreas : input.floorAreas.map((area) => ({ ...area, buildingFloor: wrapDeviceError(() => requireBuildingFloor(area.buildingFloor)) }));
-  const { floorAreas: _old, ...bare } = was;
-  const current: Sheet = areas && areas.length > 0 ? { ...bare, floorAreas: areas } : bare;
+  const { floorAreas: _old, importedFloorLabel, ...bare } = was;
+  const keepLabel = importedFloorLabel && input.floorAreas !== undefined && buildingFloor === was.buildingFloor;
+  const current: Sheet = {
+    ...bare,
+    ...(keepLabel ? { importedFloorLabel } : {}),
+    ...(areas?.length ? { floorAreas: areas } : {}),
+  };
   // A Sheet with floor areas: each Device takes the floor of its spot after the step (settleFloorAreas), and a typed tag stays.
   if (hasFloorAreas(current) || hasFloorAreas(was)) {
     if (current.kind !== "plan") throw new PlotDocumentError("Only a plan Page can show several floors.");
@@ -5127,6 +5132,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     ...keptText(value, "wing"),
     ...keptText(value, "suitePage"),
+    ...keptText(value, "importedFloorLabel"),
     ...floorAreasField(value.floorAreas),
     ...(value.ownSite === true ? { ownSite: true as const } : {}),
     ...(value.notToScale === true ? { notToScale: true as const } : {}),
