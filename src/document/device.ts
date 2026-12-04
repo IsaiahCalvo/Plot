@@ -173,6 +173,22 @@ export type DevicePatch = {
   readonly mac: string;
 };
 
+export type FieldEvidence = {
+  readonly description?: string;
+  readonly notes?: string;
+  readonly checklist?: string | (Readonly<Record<string, unknown>> & { readonly summary?: string });
+  readonly checklistSummary?: string;
+};
+export type JobAttachment = {
+  readonly mediaId: string;
+  readonly kind?: string;
+  readonly file?: string;
+  readonly capturedAt?: string;
+  readonly caption?: string;
+  readonly source?: { readonly app?: string; readonly nativeId?: string; readonly version?: number };
+  readonly bytesBase64?: string;
+};
+
 export type Device = {
   readonly id: string;
   readonly blockId: string;
@@ -188,6 +204,8 @@ export type Device = {
   readonly layerId: string;
   readonly placement: DevicePlacement;
   readonly description: string;
+  readonly fieldEvidence?: FieldEvidence;
+  readonly jobAttachments?: readonly JobAttachment[];
   readonly patch: DevicePatch;
   /** Bottom-left of the split bubble. Null follows the Typical's default (blank when there is none). */
   readonly cable: DeviceCableLink | null;
@@ -1838,6 +1856,8 @@ function parseDevice(value: unknown): Device {
     layerId: typeof value.layerId === "string" ? value.layerId : LAYER_SHAPES,
     ...withSymbolAt(parsePlacement(value.placement), value),
     description: typeof value.description === "string" ? value.description : "",
+    ...(isRecord(value.fieldEvidence) ? { fieldEvidence: value.fieldEvidence as FieldEvidence } : {}),
+    ...(Array.isArray(value.jobAttachments) ? { jobAttachments: value.jobAttachments.filter((entry): entry is JobAttachment => isRecord(entry) && typeof entry.mediaId === "string") } : {}),
     patch: parseDevicePatch(value.patch),
     cable: parseDeviceCable(value.cable),
     typical: parseDeviceTypical(value.typical),

@@ -1,6 +1,6 @@
 import { strFromU8 } from "fflate";
 import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
-import { deviceSuiteId, type Block, type Category, type Device } from "./device.ts";
+import { deviceSuiteId, type Block, type Category, type Device, type FieldEvidence } from "./device.ts";
 import { pageFraction, paperFromFraction } from "./kvjob.ts";
 import { LAYER_FIELD_MARKS } from "./layers.ts";
 import type { PlotAction, PlotDocument } from "./model.ts";
@@ -27,7 +27,8 @@ import { distinctWalkSuiteId, shownSpot, walkPageKey } from "./walk-page.ts";
 type Fraction = { readonly x: number; readonly y: number };
 export type KvjobMarkup = {
   readonly kind: "markup";
-  readonly shape: "line" | "arrow" | "polyline" | "polygon" | "pen" | "rectangle" | "ellipse" | "cloud" | "text";
+  readonly id?: string;
+  readonly shape: "line" | "arrow" | "polyline" | "polygon" | "pen" | "rectangle" | "ellipse" | "cloud" | "text" | "callout";
   readonly pageId: string;
   readonly points: readonly Fraction[];
   readonly text?: string;
@@ -36,7 +37,7 @@ export type KvjobMarkup = {
   readonly createdAt?: string;
 };
 type InPage = { readonly pageId?: string; readonly widthPt?: number; readonly heightPt?: number; readonly source?: { readonly app?: string; readonly nativeId?: string } };
-type InItem = { readonly source?: { readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly notes?: string; readonly description?: string; readonly checklist?: string | { readonly summary?: string }; readonly checklistSummary?: string; readonly wing?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string } };
+type InItem = { readonly source?: { readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly notes?: string; readonly description?: string; readonly checklist?: FieldEvidence["checklist"]; readonly checklistSummary?: string; readonly wing?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string } };
 export type FieldPackage = { readonly format?: string; readonly sourceApp?: string; readonly pages?: readonly InPage[]; readonly items?: readonly InItem[]; readonly annotations?: readonly unknown[] };
 
 export type FieldCandidate = { readonly deviceId: string; readonly tag: string; readonly sheet: string };
@@ -53,9 +54,9 @@ export type FieldPicks = Readonly<Record<string, string>>;
 export type FieldSuggestion = { readonly n: number; readonly words: string; readonly tag?: string; readonly sheet?: string } & (
   | { readonly kind: "move"; readonly deviceId: string; readonly sheetId: string; readonly dxIn: number; readonly dyIn: number; readonly fromSheetId?: string; readonly at?: { readonly xIn: number; readonly yIn: number } }
   | { readonly kind: "tag"; readonly deviceId: string; readonly newTag: string }
-  | { readonly kind: "description"; readonly deviceId: string; readonly newDescription: string }
+  | { readonly kind: "description"; readonly deviceId: string; readonly newDescription: string; readonly evidence?: FieldEvidence }
   | { readonly kind: "location"; readonly deviceId: string; readonly newLocation: string }
-  | { readonly kind: "new"; readonly sheetId: string; readonly at: { xIn: number; yIn: number }; readonly blockId: string | null; readonly newTag: string; readonly suiteId?: string; readonly location?: string; readonly wing?: string }
+  | { readonly kind: "new"; readonly sheetId: string; readonly at: { xIn: number; yIn: number }; readonly blockId: string | null; readonly newTag: string; readonly suiteId?: string; readonly location?: string; readonly wing?: string; readonly evidence?: FieldEvidence; readonly description?: string }
   | { readonly kind: "redline"; readonly sheetId: string; readonly shape: Shape }
   | { readonly kind: "ambiguous"; readonly pickKey: string; readonly suiteId: string; readonly candidates: readonly FieldCandidate[] }
 );
@@ -160,7 +161,7 @@ function planAt(sheet: Sheet, page: InPage, at: Fraction): { xIn: number; yIn: n
 
 /** A red line as a Plot Shape on the Field marks Layer, in its Sheet's plan inches. Null for one Plot can't draw. */
 export function markupShape(sheet: Sheet, page: InPage, mark: KvjobMarkup, id: string, toPlan: ToPlan = (p) => planAt(sheet, page, p)): Shape | null {
-  const pts = (mark.points ?? []).filter(isFraction).map(toPlan);
+  const pts = Array.isArray(mark.points) ? mark.points.filter(isFraction).map(toPlan) : [];
   const color = /^#?[0-9a-f]{6}$/i.test(clean(mark.color)) ? `#${clean(mark.color).replace("#", "")}` : FIELD_RED;
   const stroke = { weightIn: 0.02, dash: [], color };
   const base = { id, layerId: LAYER_FIELD_MARKS, stroke };
@@ -187,6 +188,14 @@ export function markupShape(sheet: Sheet, page: InPage, mark: KvjobMarkup, id: s
     }
     case "cloud":
       return pts.length >= 2 ? { ...base, geom: { kind: "cloud", ...box() } } : null;
+    case "callout": {
+      const words = clean(mark.text);
+      return pts.length >= 2 && words ? {
+        ...base,
+        geom: { kind: "callout", tip: pts[0]!, origin: pts.at(-1)!, ...(pts.length >= 3 ? { knee: pts[1]! } : {}),
+          widthIn: Math.max(1, words.length * 0.12), heightIn: 0.3, text: words },
+      } : null;
+    }
     case "text": {
       const words = clean(mark.text);
       return pts.length >= 1 && words ? { ...base, geom: { kind: "text", origin: pts[0]!, widthIn: Math.max(1, words.length * 0.12), heightIn: 0.3, text: words, align: "left" } } as Shape : null;
@@ -242,6 +251,28 @@ export function blockForItem(document: PlotDocument, item: InItem): Block | unde
   const typeName = clean(lib.typeName);
   if (typeName) return inCategory.find((one) => one.name.trim() === typeName);
   return category && inCategory.length === 1 ? inCategory[0] : undefined;
+}
+
+function surveyEvidence(item: InItem, device?: Device): { structured: FieldEvidence; newDescription: string } {
+  const prior = device?.fieldEvidence;
+  const checklistValue = typeof item.checklist === "string" ? clean(item.checklist) || undefined : item.checklist;
+  const summary = clean(item.checklistSummary);
+  const structured: FieldEvidence = {
+    description: clean(item.description) || (prior ? prior.description : device?.description),
+    notes: clean(item.notes) || prior?.notes,
+    checklist: checklistValue ?? (summary || prior?.checklist),
+    checklistSummary: summary || (checklistValue === undefined ? prior?.checklistSummary : undefined),
+  };
+  const description = clean(structured.description);
+  const checklist = clean(structured.checklistSummary) || clean(typeof structured.checklist === "string" ? structured.checklist : structured.checklist?.summary);
+  const evidence = [clean(structured.notes), checklist ? `Checklist: ${checklist}` : ""].filter(Boolean);
+  let newDescription = description;
+  for (const entry of evidence) {
+    if (!`\n\n${newDescription}\n\n`.includes(`\n\n${entry}\n\n`)) {
+      newDescription = [newDescription, entry].filter(Boolean).join("\n\n");
+    }
+  }
+  return { structured, newDescription };
 }
 
 /**
@@ -302,6 +333,7 @@ export function fieldSuggestions(
       const location = clean(item.location);
       const wing = clean(item.wing);
       const ownWing = wing && wing !== clean(sheet.wing) ? wing : "";
+      const survey = pkg.sourceApp === "survey" ? surveyEvidence(item) : undefined;
       push({
         kind: "new",
         sheetId: sheet.id,
@@ -309,6 +341,7 @@ export function fieldSuggestions(
         blockId: block?.id ?? null,
         newTag,
         ...(suiteId ? { suiteId } : {}),
+        ...(survey && (survey.newDescription || survey.structured.checklist) ? { evidence: survey.structured, description: survey.newDescription } : {}),
         ...(location ? { location } : {}),
         ...(ownWing ? { wing: ownWing } : {}),
         tag: newTag,
@@ -364,17 +397,9 @@ export function fieldSuggestions(
     moveOf(device, where, item, push, notes, walkthru, pkg.sourceApp);
     if (newTag && newTag !== device.name) push({ kind: "tag", deviceId: device.id, newTag, tag: device.name, words: `Retag ${device.name} as ${newTag}` });
     if (pkg.sourceApp === "survey") {
-      const description = clean(item.description);
-      const checklist = clean(item.checklistSummary) || clean(typeof item.checklist === "string" ? item.checklist : item.checklist?.summary);
-      const evidence = [clean(item.notes), checklist ? `Checklist: ${checklist}` : ""].filter(Boolean);
-      let newDescription = description || device.description;
-      for (const entry of evidence) {
-        if (!`\n\n${newDescription}\n\n`.includes(`\n\n${entry}\n\n`)) {
-          newDescription = [newDescription, entry].filter(Boolean).join("\n\n");
-        }
-      }
-      if (newDescription !== device.description) {
-        push({ kind: "description", deviceId: device.id, newDescription, tag: device.name,
+      const { structured, newDescription } = surveyEvidence(item, device);
+      if ((clean(item.description) || clean(item.notes) || item.checklist || clean(item.checklistSummary)) && (newDescription !== device.description || JSON.stringify(structured) !== JSON.stringify(device.fieldEvidence))) {
+        push({ kind: "description", deviceId: device.id, newDescription, evidence: structured, tag: device.name,
           words: `${device.name}'s field notes and description: "${device.description || "blank"}" to "${newDescription}"` });
       }
     }
@@ -382,6 +407,7 @@ export function fieldSuggestions(
     const was = clean(locationOf(device, document as never));
     if (newLocation && newLocation !== was) push({ kind: "location", deviceId: device.id, newLocation, tag: device.name, words: `${device.name}'s Location: "${was || "blank"}" to "${newLocation}"` });
   }
+  const seenMarks = new Set<string>();
   for (const raw of pkg.annotations ?? []) {
     const mark = raw as KvjobMarkup;
     if (mark?.kind !== "markup") continue;
@@ -389,7 +415,9 @@ export function fieldSuggestions(
     const where = page ? onSheet(sheets, page, pkg.sourceApp, turns) : undefined;
     const sheet = where?.sheet;
     // Its id comes from the mark itself, so a red line already accepted is not suggested again.
-    const id = `field-mark-${markKey(mark)}`;
+    const id = fieldMarkId(mark);
+    if (seenMarks.has(id)) continue;
+    seenMarks.add(id);
     if (sheet?.shapes.some((one) => one.id === id)) continue;
     const shape = where && page ? markupShape(where.sheet, page, mark, id, where.toPlan) : null;
     if (!sheet || !shape) { notes.push(`A ${mark.shape ?? "mark"} on ${clean(mark.pageId) || "no page"} can't be drawn in Plot, so it is left out.`); continue; }
@@ -399,9 +427,14 @@ export function fieldSuggestions(
   return { suggestions: out, notes, choices };
 }
 
+export function fieldMarkId(mark: KvjobMarkup): string {
+  const id = clean(mark.id);
+  return id.startsWith("field-mark-") ? id : `field-mark-${id || markKey(mark)}`;
+}
+
 /** A short stable key for a markup: its page, shape, points and words. */
 function markKey(mark: KvjobMarkup): string {
-  const text = JSON.stringify([mark.pageId, mark.shape, (mark.points ?? []).map((p) => [Number(p.x).toFixed(5), Number(p.y).toFixed(5)]), mark.text ?? ""]);
+  const text = JSON.stringify([mark.pageId, mark.shape, (Array.isArray(mark.points) ? mark.points.filter(isFraction) : []).map((p) => [Number(p.x).toFixed(5), Number(p.y).toFixed(5)]), mark.text ?? ""]);
   let h = 2166136261;
   for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
   return h.toString(36);
@@ -494,7 +527,9 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
     } else if (s.kind === "location") {
       fieldEdits.push({ type: "editScheduleField", deviceId: s.deviceId, field: "location", value: s.newLocation });
     } else if (s.kind === "description") {
-      fieldEdits.push({ type: "editScheduleField", deviceId: s.deviceId, field: "description", value: s.newDescription });
+      fieldEdits.push(s.evidence
+        ? { type: "keepJobItemData", key: s.deviceId, evidence: s.evidence, description: s.newDescription }
+        : { type: "editScheduleField", deviceId: s.deviceId, field: "description", value: s.newDescription });
     } else if (s.kind === "new") {
       if (!s.blockId) throw new Error(`${s.words}.`);
       adds.push({
@@ -507,6 +542,9 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
         ...(s.suiteId ? { suiteId: s.suiteId } : {}),
         ...(s.location ? { location: s.location } : {}),
         ...(s.wing ? { wing: s.wing } : {}),
+      });
+      if (s.suiteId && s.evidence) adds.push({
+        type: "keepJobItemData", key: s.suiteId, bySuite: true, evidence: s.evidence, description: s.description,
       });
     } else {
       marks.set(s.sheetId, [...(marks.get(s.sheetId) ?? []), s.shape]);
@@ -522,9 +560,12 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
   actions.push(...fieldEdits, ...adds);
   for (const [sheetId, shapes] of marks) {
     const taken = new Set(allSheets(document).find((sheet) => sheet.id === sheetId)?.shapes.map((shape) => shape.id) ?? []);
-    let k = 0;
-    const fresh = shapes.map((shape) => { let id = shape.id; while (taken.has(id)) id = `field-mark-${Date.now().toString(36)}-${(k += 1)}`; taken.add(id); return { ...shape, id }; });
-    actions.push({ type: "addFieldMarks", sheetId, shapes: fresh });
+    const fresh = shapes.filter((shape) => {
+      if (taken.has(shape.id)) return false;
+      taken.add(shape.id);
+      return true;
+    });
+    if (fresh.length) actions.push({ type: "addFieldMarks", sheetId, shapes: fresh });
   }
   return actions;
 }
