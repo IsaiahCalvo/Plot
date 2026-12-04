@@ -61,7 +61,7 @@ export function pageFraction(paper: { readonly xIn: number; readonly yIn: number
   const scale = Math.min(widthPt / w, heightPt / h);
   const tx = (widthPt - w * scale) / 2;
   const ty = (heightPt - h * scale) / 2;
-  const clamp = (n: number) => Math.min(1, Math.max(0, Number(n.toFixed(5))));
+  const clamp = (n: number) => Number.isFinite(n) ? Math.min(1, Math.max(0, Number(n.toFixed(8)))) : 0;
   return { x: clamp((tx + paper.xIn * PT_PER_IN * scale) / widthPt), y: clamp((ty + paper.yIn * PT_PER_IN * scale) / heightPt) };
 }
 

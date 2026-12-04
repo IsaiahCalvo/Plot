@@ -173,12 +173,41 @@ export type DevicePatch = {
   readonly mac: string;
 };
 
+export type ChecklistAnswer = {
+  readonly id: string;
+  readonly label: string;
+  readonly selection: string | number | boolean;
+};
+
+export function parseChecklistAnswers(value: unknown): readonly ChecklistAnswer[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const answers: ChecklistAnswer[] = [];
+  for (const entry of value) {
+    if (!isRecord(entry)) continue;
+    const { id, label, selection } = entry;
+    if (typeof id !== "string" || typeof label !== "string") continue;
+    if (typeof selection !== "boolean" &&
+      !(typeof selection === "number" && Number.isFinite(selection)) &&
+      !(typeof selection === "string" && selection !== "")) continue;
+    answers.push({ id, label: label.slice(0, 1000), selection: typeof selection === "string" ? selection.slice(0, 1000) : selection });
+    if (answers.length === 200) break;
+  }
+  return answers.length ? answers : undefined;
+}
+
 export type FieldEvidence = {
+  readonly checklistAnswers?: readonly ChecklistAnswer[];
   readonly description?: string;
   readonly notes?: string;
   readonly checklist?: string | (Readonly<Record<string, unknown>> & { readonly summary?: string });
   readonly checklistSummary?: string;
 };
+function parseFieldEvidence(value: Record<string, unknown>): FieldEvidence {
+  const { checklistAnswers, ...evidence } = value;
+  const answers = parseChecklistAnswers(checklistAnswers);
+  return { ...evidence, ...(answers ? { checklistAnswers: answers } : {}) };
+}
+
 export function isJobMediaPath(path: unknown): path is string {
   return typeof path === "string" && /^media\/[A-Za-z0-9][A-Za-z0-9._-]*(?![\s\S])/.test(path) && !path.includes("..");
 }
@@ -1860,7 +1889,7 @@ function parseDevice(value: unknown): Device {
     layerId: typeof value.layerId === "string" ? value.layerId : LAYER_SHAPES,
     ...withSymbolAt(parsePlacement(value.placement), value),
     description: typeof value.description === "string" ? value.description : "",
-    ...(isRecord(value.fieldEvidence) ? { fieldEvidence: value.fieldEvidence as FieldEvidence } : {}),
+    ...(isRecord(value.fieldEvidence) ? { fieldEvidence: parseFieldEvidence(value.fieldEvidence) } : {}),
     ...(Array.isArray(value.jobAttachments) ? { jobAttachments: value.jobAttachments.filter((entry): entry is JobAttachment => isRecord(entry) && typeof entry.mediaId === "string" && (entry.file === undefined || isJobMediaPath(entry.file))) } : {}),
     patch: parseDevicePatch(value.patch),
     cable: parseDeviceCable(value.cable),

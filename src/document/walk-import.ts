@@ -2,7 +2,7 @@ import { strFromU8 } from "fflate";
 import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
 import { PDFDocument } from "pdf-lib";
 import { deviceSuiteId, isJobMediaPath, type FieldEvidence, type JobAttachment } from "./device.ts";
-import { blockForItem, categoryForLibrary, fieldMarkId, markupShape, surveyEvidence, type KvjobMarkup } from "./field-changes.ts";
+import { blockForItem, categoryForLibrary, fieldMarkId, markupShape, surveyEvidence, type IncomingFieldEvidence, type KvjobMarkup } from "./field-changes.ts";
 import { distinctWalkSuiteId, pageTurn, quarterTurn, shownSpot, walkPageKey } from "./walk-page.ts";
 import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
 import { applyActionsInOneSync, previewAction, type PlotAction, type PlotDocument } from "./model.ts";
@@ -27,7 +27,7 @@ import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
 type Fraction = { readonly x: number; readonly y: number };
 type Source = { readonly app?: string; readonly nativeId?: string; readonly version?: number };
 export type WalkPage = { readonly pageId?: string; readonly file?: string; readonly pageIndex?: number; readonly widthPt?: number; readonly heightPt?: number; readonly title?: string; readonly name?: string; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly source?: Source };
-export type WalkItem = FieldEvidence & { readonly suiteId?: string; readonly tag?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string }; readonly pageId?: string; readonly position?: Fraction; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly location?: string; readonly mediaIds?: readonly string[]; readonly source?: Source };
+export type WalkItem = IncomingFieldEvidence & { readonly suiteId?: string; readonly tag?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string }; readonly pageId?: string; readonly position?: Fraction; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly location?: string; readonly mediaIds?: readonly string[]; readonly source?: Source };
 export type WalkMedia = {
   readonly mediaId?: string;
   readonly id?: string;
@@ -475,7 +475,7 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
       if (where(key)) out.notes.push(`${name} says ${key} ${where(key)}, but its page says ${clean(page?.[key])}. Plot keeps the page's.`);
     }
     const { structured, newDescription } = surveyEvidence(item);
-    const hasEvidence = Boolean(newDescription || structured.checklist);
+    const hasEvidence = Boolean(newDescription || structured.checklist || structured.checklistAnswers);
     if (hasEvidence || item.mediaIds?.length) {
       out.itemData.push({
         suiteId,

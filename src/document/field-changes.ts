@@ -1,6 +1,6 @@
 import { strFromU8 } from "fflate";
 import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
-import { deviceSuiteId, type Block, type Category, type Device, type FieldEvidence } from "./device.ts";
+import { deviceSuiteId, parseChecklistAnswers, type Block, type Category, type Device, type FieldEvidence } from "./device.ts";
 import { markupGeometry, pageFraction, paperFromFraction } from "./kvjob.ts";
 import { LAYER_FIELD_MARKS } from "./layers.ts";
 import type { PlotAction, PlotDocument } from "./model.ts";
@@ -37,7 +37,7 @@ export type KvjobMarkup = {
   readonly createdAt?: string;
 };
 type InPage = { readonly pageId?: string; readonly widthPt?: number; readonly heightPt?: number; readonly source?: { readonly app?: string; readonly nativeId?: string } };
-type InItem = { readonly source?: { readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly notes?: string; readonly description?: string; readonly checklist?: FieldEvidence["checklist"]; readonly checklistSummary?: string; readonly wing?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string } };
+type InItem = IncomingFieldEvidence & { readonly source?: { readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly wing?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string } };
 export type FieldPackage = { readonly format?: string; readonly sourceApp?: string; readonly pages?: readonly InPage[]; readonly items?: readonly InItem[]; readonly annotations?: readonly unknown[];
   readonly job?: { readonly suiteJobId?: string };
   /** Survey must list only the original marks it successfully hydrated and inspected. */
@@ -259,15 +259,27 @@ export function blockForItem(document: PlotDocument, item: InItem): Block | unde
   return category && inCategory.length === 1 ? inCategory[0] : undefined;
 }
 
-export function surveyEvidence(item: FieldEvidence, device?: Device): { structured: FieldEvidence; newDescription: string } {
+export type IncomingFieldEvidence = Omit<FieldEvidence, "notes"> & {
+  readonly notes?: string | readonly (string | { readonly text?: string })[];
+};
+
+function evidenceNotes(value: IncomingFieldEvidence["notes"]): string {
+  if (!Array.isArray(value)) return clean(value);
+  return value.map((note: unknown) => clean(
+    note && typeof note === "object" && "text" in note ? note.text : note,
+  )).filter(Boolean).join("\n");
+}
+
+export function surveyEvidence(item: IncomingFieldEvidence, device?: Device): { structured: FieldEvidence; newDescription: string } {
   const prior = device?.fieldEvidence;
   const checklistValue = typeof item.checklist === "string" ? clean(item.checklist) || undefined : item.checklist;
   const summary = clean(item.checklistSummary);
   const structured: FieldEvidence = {
     description: clean(item.description) || (prior ? prior.description : device?.description),
-    notes: clean(item.notes) || prior?.notes,
+    notes: evidenceNotes(item.notes) || prior?.notes,
     checklist: checklistValue ?? (summary || prior?.checklist),
     checklistSummary: summary || (checklistValue === undefined ? prior?.checklistSummary : undefined),
+    checklistAnswers: parseChecklistAnswers(item.checklistAnswers) ?? prior?.checklistAnswers,
   };
   const description = clean(structured.description);
   const checklist = clean(structured.checklistSummary) || clean(typeof structured.checklist === "string" ? structured.checklist : structured.checklist?.summary);
@@ -347,7 +359,7 @@ export function fieldSuggestions(
         blockId: block?.id ?? null,
         newTag,
         ...(suiteId ? { suiteId } : {}),
-        ...(survey && (survey.newDescription || survey.structured.checklist) ? { evidence: survey.structured, description: survey.newDescription } : {}),
+        ...(survey && (survey.newDescription || survey.structured.checklist || survey.structured.checklistAnswers) ? { evidence: survey.structured, description: survey.newDescription } : {}),
         ...(location ? { location } : {}),
         ...(ownWing ? { wing: ownWing } : {}),
         tag: newTag,
@@ -404,7 +416,7 @@ export function fieldSuggestions(
     if (newTag && newTag !== device.name) push({ kind: "tag", deviceId: device.id, newTag, tag: device.name, words: `Retag ${device.name} as ${newTag}` });
     if (pkg.sourceApp === "survey") {
       const { structured, newDescription } = surveyEvidence(item, device);
-      if ((clean(item.description) || clean(item.notes) || item.checklist || clean(item.checklistSummary)) && (newDescription !== device.description || JSON.stringify(structured) !== JSON.stringify(device.fieldEvidence))) {
+      if ((clean(item.description) || evidenceNotes(item.notes) || item.checklist || clean(item.checklistSummary) || parseChecklistAnswers(item.checklistAnswers)) && (newDescription !== device.description || JSON.stringify(structured) !== JSON.stringify(device.fieldEvidence))) {
         push({ kind: "description", deviceId: device.id, newDescription, evidence: structured, tag: device.name,
           words: `${device.name}'s field notes and description: "${device.description || "blank"}" to "${newDescription}"` });
       }

@@ -31,7 +31,7 @@ async function pdf(count: number): Promise<Uint8Array> {
 }
 
 const walkEvidence = {
-  notes: "Confirm cable route",
+  notes: "Audio note 1\nAudio note 2",
   description: "Lobby camera",
   checklist: { summary: "Mount verified", mountVerified: true },
 };
@@ -48,7 +48,7 @@ async function walkFile(): Promise<string> {
       { pageId: "P2", file: "pages/set.pdf", pageIndex: 1, widthPt: 1224, heightPt: 792, floor: "2", source: src("page-b") },
     ],
     items: [
-      item("sd-1", "C-1-01", "P1", 0.25, 0.5, { categoryName: "Cameras", typeName: "Verkada CD43" }, { ...walkEvidence, location: "Lobby", wing: "East", mediaIds: ["m1", "traversal", "page"] }),
+      item("sd-1", "C-1-01", "P1", 0.25, 0.5, { categoryName: "Cameras", typeName: "Verkada CD43" }, { ...walkEvidence, notes: ["Audio note 1", "Audio note 2"], location: "Lobby", wing: "East", mediaIds: ["m1", "traversal", "page"] }),
       item("sd-2", "CR-1-01", "P1", 0.75, 0.5, { categoryName: "Doors", typeName: "CR" }, { wing: "North", notes: "Check door swing" }),
       item("sd-3", "", "P1", 0.5, 0.25, { categoryName: "Cameras", typeName: "Verkada CD53" }),
       item("sd-4", "C-1-01", "P2", 0.5, 0.5, { categoryName: "Cameras", typeName: "Verkada CD43" }),
@@ -140,7 +140,7 @@ describe("plot job import-kvjob: a walk from Walkthru", () => {
     expect(bySuite("sd-1").name).toBe("C-1-01");
     expect(deviceField(bySuite("sd-1"), "location")).toBe("Lobby");
     expect(bySuite("sd-1").fieldEvidence).toEqual(walkEvidence);
-    expect(bySuite("sd-1").description).toBe("Lobby camera\n\nConfirm cable route\n\nChecklist: Mount verified");
+    expect(bySuite("sd-1").description).toBe("Lobby camera\n\nAudio note 1\nAudio note 2\n\nChecklist: Mount verified");
     expect(bySuite("sd-2").description).toBe("Check door swing");
     expect(bySuite("sd-1").wing).toBe("East");
     expect(b02.shapes.filter((shape) => shape.layerId === LAYER_FIELD_MARKS).map((shape) => shape.id).sort())
