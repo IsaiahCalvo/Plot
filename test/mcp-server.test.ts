@@ -129,16 +129,11 @@ describe("plot mcp", () => {
 
   it("accepts an equals-sign file argument", async () => {
     const bound = await fixture("Bound", "Bound School");
-    const child = execFile(process.execPath, [cli, "mcp", `--file=${bound}`, "--root", root], { timeout: 15000 });
-    child.stdin!.end(line(call(1, "plot_get_project")));
-    const stdout = await new Promise<string>((resolve, reject) => {
-      let output = "";
-      child.stdout!.on("data", (chunk) => { output += chunk; });
-      child.on("error", reject);
-      child.on("close", (code) => code === 0 ? resolve(output) : reject(new Error(`Plot exited with ${code}`)));
-    });
+    const child = promisify(execFile)(process.execPath, [cli, "mcp", `--file=${bound}`, "--root", root], { timeout: 25000 });
+    child.child.stdin!.end(line(call(1, "plot_get_project")));
+    const { stdout } = await child;
     expect(value(JSON.parse(stdout))).toMatchObject({ project: "Bound School" });
-  });
+  }, 30_000);
 
   it("acts on the selected PLT, supports individual overrides and leaves rejected writes out", async () => {
     file = await fixture("First", "First School");

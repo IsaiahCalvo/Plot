@@ -89,7 +89,7 @@ for (const [width, height] of [[360, 800], [390, 844], [430, 932]]) {
       if (!(await page.locator("[data-device-card]").count())) await mark.tap();
       const card = page.locator(`[data-device-card="${newId}"]`);
       await card.waitFor();
-      assert.ok(await card.locator("[data-dc-close]").evaluate((element) => element === document.activeElement));
+      await page.waitForFunction(() => document.activeElement?.matches("[data-dc-close]"));
       await card.locator('[data-dc-field="description"]').press("Escape");
       await card.waitFor({ state: "detached" });
       assert.equal(await marks.count(), old.length + 1);

@@ -166,7 +166,14 @@ function paint(): void {
   else window.document.body.append(next);
   mounted = next;
   bindCard(next);
-  if (focusClose) next.querySelector<HTMLButtonElement>("[data-dc-close]")?.focus();
+  if (focusClose) {
+    // Finish the opening tap before focusing so its default action cannot move focus back to the desk.
+    window.requestAnimationFrame(() => {
+      if (mounted === next && !next.contains(window.document.activeElement)) {
+        next.querySelector<HTMLButtonElement>("[data-dc-close]")?.focus({ preventScroll: true });
+      }
+    });
+  }
   if (showing.kind === "device") {
     const id = showing.id;
     const mark = window.document.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(id)}"]`);
