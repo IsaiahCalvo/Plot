@@ -1,4 +1,3 @@
-import { distinctWalkSuiteId } from "./walk-import.ts";
 import { unzipSync, strFromU8 } from "fflate";
 import { deviceSuiteId, type Block, type Category, type Device } from "./device.ts";
 import { pageFraction, paperFromFraction } from "./kvjob.ts";
@@ -10,7 +9,7 @@ import { defaultHeads, type Shape } from "./shapes.ts";
 import { allSheets, drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { paperToPlan, planToPaper, sheetViewports } from "./viewports.ts";
 import { underlayToViewport, viewportToUnderlay } from "./scale.ts";
-import { shownSpot, walkPageKey } from "./walk-page.ts";
+import { distinctWalkSuiteId, shownSpot, walkPageKey } from "./walk-page.ts";
 
 /**
  * Field changes back from Survey (KAL-619, suite spec: "Plot owns each device's Tag and spot. Field changes come back

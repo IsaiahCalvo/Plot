@@ -73,8 +73,9 @@ describe("Bill of Materials typed Model on paging and readers (Nov 9 audit: Kent
 });
 
 it("keeps the third Typical part keyed to the drawing after deleting the second", () => {
-  let doc = newProjectDocument({ name: "Door" });
-  const typical = doc.typicals.find((one) => one.id === "a2")!;
+  let doc = act(newProjectDocument({ name: "Door" }), drop("block-vk-cd63", 3));
+  const link = doc.devices[0]!.typical;
+  const typical = doc.typicals.find((one) => link?.kind === "ref" && one.id === link.typicalId)!;
   const part = typical.parts[0]!;
   const lock = { ...part, key: 3, description: "Lock", maker: "Lock maker", partNumber: "Lock model" };
   doc = act(doc, { type: "editTypical", typicalId: typical.id, patch: { parts: [{ ...part, key: 1 }, { ...part, key: 2 }, lock] } });

@@ -70,3 +70,26 @@ export async function walkPageTurns(bytes: Uint8Array): Promise<Map<string, numb
   }
   return turns;
 }
+
+/**
+ * Assign a unique shared id within this walk file. Walkthru's Duplicate page used to copy a Node with the
+ * same `suiteId` and a new `nativeId` (#578): checking `alreadyHere` against earlier items in the same file
+ * skipped the second item even in an empty job. Keeping the first id and giving a duplicate a deterministic
+ * id preserves both items on their pages and still recognizes both as already here on a second import.
+ */
+export function distinctWalkSuiteId(raw: string, item: { readonly pageId?: string; readonly source?: { readonly nativeId?: string } }, used: Set<string>): string {
+  if (!raw) return "";
+  if (!used.has(raw)) {
+    used.add(raw);
+    return raw;
+  }
+  const hint = clean(item.source?.nativeId) || clean(item.pageId);
+  let candidate = hint ? `${raw}:${hint}` : `${raw}:2`;
+  let n = 2;
+  while (used.has(candidate)) {
+    n += 1;
+    candidate = hint ? `${raw}:${hint}:${n}` : `${raw}:${n}`;
+  }
+  used.add(candidate);
+  return candidate;
+}
