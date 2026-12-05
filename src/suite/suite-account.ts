@@ -45,6 +45,11 @@ export async function suiteRpc(name: string, args: Record<string, unknown>): Pro
   return suite().rpc(name, args);
 }
 
+export async function suiteSession() {
+  const { data, error } = await suite().auth.getSession();
+  return error ? null : data.session;
+}
+
 function set(patch: Partial<SuiteState>): void {
   state = { ...state, ...patch };
   for (const listener of listeners) listener(state);

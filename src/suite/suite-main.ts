@@ -77,15 +77,19 @@ export function startSuiteLanding(input: Hooks): void {
 }
 
 /** The landing's account parts, for renderLandingDeskHtml. */
-export function landingAccount(): { barHtml: string; noteHtml: string; afterHtml: string; rows?: LandingSuite } {
-  if (!hooks) return { barHtml: "", noteHtml: "", afterHtml: "" };
+export function landingAccount(projectId: string | null = null): {
+  barHtml: string; noteHtml: string; afterHtml: string; projects: ReturnType<typeof suiteState>["projects"]; rows?: LandingSuite;
+} {
+  if (!hooks) return { barHtml: "", noteHtml: "", afterHtml: "", projects: [] };
   const suite = suiteState();
   const local = (hooks?.plots() ?? []) as readonly LocalJob[];
-  if (!suite.email) return { barHtml: suiteBarHtml(suite), noteHtml: suiteNoteHtml(suite), afterHtml: "" };
+  if (!suite.email) return { barHtml: suiteBarHtml(suite), noteHtml: suiteNoteHtml(suite), afterHtml: "", projects: [] };
+  const elsewhere = jobsElsewhere(local, suite.jobs, suite.projects);
   return {
     barHtml: suiteBarHtml(suite),
     noteHtml: suiteNoteHtml(suite),
-    afterHtml: elsewhereHtml(jobsElsewhere(local, suite.jobs, suite.projects)),
+    afterHtml: elsewhereHtml(projectId ? elsewhere.filter((job) => job.projectId === projectId) : elsewhere),
+    projects: suite.projects,
     rows: { sharedIn: (plot) => sharedInName(plot as LocalJob, suite.projects) },
   };
 }
@@ -518,7 +522,9 @@ export function createShareLink(project: { readonly id: string }): SuiteLink | n
   return picked && canEdit(picked) ? { jobId: jobIdFor(project), projectId: picked.id, projectName: picked.name } : null;
 }
 
-/** Each New Project starts unshared. */
-export function resetCreateShare(): void {
-  createChoice = "";
+/** A new document starts in its Home project when the account can edit it. */
+export function resetCreateShare(projectId: string | null): void {
+  const { email, projects } = suiteState();
+  const project = email ? projects.find((entry) => entry.id === projectId && canEdit(entry)) : undefined;
+  createChoice = project?.id ?? "";
 }

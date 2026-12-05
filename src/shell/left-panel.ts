@@ -69,6 +69,7 @@ function railHtml(fileHtml: string, menuOpen: boolean): string {
         <button type="button" class="rail-btn" data-toggle-chrome="file" data-rail-file aria-haspopup="menu" aria-expanded="${menuOpen}" ${tipAttrs("Menu", null, "right")}>${icon("menu", 18)}</button>
         ${fileHtml}
       </div>
+      <button type="button" class="rail-btn" data-return-home aria-label="Home" ${tipAttrs("Home", null, "right")}>${icon("home", 18)}</button>
       <span class="rail-sep" aria-hidden="true"></span>
       ${groups}
       <div class="rail-foot">
