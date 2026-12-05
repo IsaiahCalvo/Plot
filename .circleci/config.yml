@@ -27,6 +27,8 @@ jobs:
           command: |
             set -euo pipefail
             [[ "$VERIFY_PR" =~ ^[1-9][0-9]*$ && "$VERIFY_SHA" =~ ^[0-9a-f]{40}$ ]]
+            # Read the verifier from the pipeline branch so older PRs can use it.
+            git show HEAD:scripts/verify-pr.sh > "$HOME/.plot-ci-verify-pr.sh"
             git fetch --no-tags --depth=2 origin "refs/pull/$VERIFY_PR/merge"
             [[ "$(git rev-parse FETCH_HEAD)" == "$VERIFY_SHA" ]]
             git checkout --detach FETCH_HEAD
@@ -37,9 +39,9 @@ jobs:
           name: Build and test Plot
           command: |
             if [[ "$VERIFY_FULL" == true ]]; then
-              bash scripts/verify-pr.sh full
+              bash "$HOME/.plot-ci-verify-pr.sh" full
             else
-              bash scripts/verify-pr.sh quick
+              bash "$HOME/.plot-ci-verify-pr.sh" quick
             fi
 
 workflows:
