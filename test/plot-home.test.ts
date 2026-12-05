@@ -1,8 +1,16 @@
 import { expect, it } from "vitest";
 import { renderLandingDeskHtml } from "../src/sheet/chrome-ui.ts";
 import { homeProjectId, homeProjectMessage } from "../src/shell/home.ts";
+import { renderPhoneFileDrawerHtml } from "../src/shell/phone-bar.ts";
+import { createProject } from "../src/document/index.ts";
 
 const project = { id: "00000000-0000-4000-8000-000000000123", name: "School & Field" };
+
+it("puts Home in the phone File menu", () => {
+  const html = renderPhoneFileDrawerHtml({ document: createProject({ name: "School" }) });
+  expect(html).toContain('data-forward="[data-return-home]"');
+  expect(html).toContain("<b>Home</b>");
+});
 
 it("accepts a shared project link by ID and rejects unrelated file names", () => {
   expect(homeProjectId(`?project=${project.id}`)).toBe(project.id);
