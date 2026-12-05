@@ -387,6 +387,8 @@ export function renderLandingDeskHtml(
     selectedProject?: { id: string; name: string };
     projectMessage?: string | null;
     projectReadOnly?: boolean;
+    walkToReview?: boolean;
+    loadingWalk?: boolean;
     canDelete?: boolean;
     /** KAL-580: the bar's sign-in part, a note, the jobs shared from other computers, and the rows' shared names. */
     account?: { barHtml: string; noteHtml: string; afterHtml: string; projects?: readonly { id: string; name: string }[]; rows?: LandingSuite };
@@ -431,6 +433,7 @@ export function renderLandingDeskHtml(
             ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}
             ${input.account?.noteHtml ?? ""}
             ${input.projectReadOnly ? '<p class="landing-empty-note">You can view this project. Ask an editor to add documents.</p>' : ""}
+            ${input.walkToReview ? `<p class="landing-note"><button type="button" class="p-btn is-primary" data-review-walk ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? "Loading walkthrough…" : "Review walkthrough from Walkthru"}</button></p>` : ""}
             ${input.projectMessage ? `<p class="landing-empty-note" role="status">${escapeAttr(input.projectMessage)}</p>`
               : isList ? `${groups}${list()}${input.account?.afterHtml ?? ""}`
               : destination === "templates" ? homeTemplatesHtml()

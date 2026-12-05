@@ -55,7 +55,7 @@ function pickGroup(plan: WalkPlan): string {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string }): string {
+export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; newDocumentIn?: string }): string {
   const { plan } = input;
   const fresh = plan.pages.filter((page) => page.isNew);
   const added = plan.addedSheets ?? [];
@@ -72,8 +72,10 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string }):
     ? `${summaryParts[0]} and ${summaryParts[1]}`
     : `${summaryParts.slice(0, -1).join(", ")}, and ${summaryParts.at(-1)}`;
   const sub = can
-    ? `Adds ${joined}. Nothing changes until you import. Ctrl+Z takes it all back.`
-    : "Nothing to add: this job already has this walk.";
+    ? input.newDocumentIn
+      ? `Creates a document in ${input.newDocumentIn} with ${joined}.`
+      : `Adds ${joined}. Nothing changes until you import. Ctrl+Z takes it all back.`
+    : input.newDocumentIn ? "Plot couldn't find any pages or devices it could bring in." : "Nothing to add: this job already has this walk.";
   return `
     <div class="dialog-backdrop" data-walk-review>
       <div class="dialog import-review" role="dialog" aria-modal="true" aria-labelledby="walk-review-title">
@@ -81,7 +83,7 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string }):
           <h2 id="walk-review-title">Import a walk from ${escapeHtml(input.source)}</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-wr-close aria-label="Close">${CLOSE_SVG}</button>
         </div>
-        <p class="dialog-sub">${sub}</p>
+        <p class="dialog-sub">${escapeHtml(sub)}</p>
         <div class="ir-list">${group("Pages", plan.pages.length, pages)}${group("Other Sheets added", added.length, extraSheets)}${group("Devices", plan.devices.length, blocks)}${pickGroup(plan)}${group("Already here", plan.alreadyHere.count, here)}${group("Notes", plan.notes.length, plan.notes)}</div>
         <div class="dialog-actions">
           <button type="button" class="secondary" data-wr-close>${can ? "Not now" : "Close"}</button>
@@ -102,6 +104,7 @@ export function closeWalkReview(): void {
 export function openWalkReview(input: {
   plan: WalkPlan;
   source: string;
+  newDocumentIn?: string;
   onImport: () => Promise<void>;
   onPick?: (category: string, blockId: string) => Promise<void>;
   onClose: () => void;

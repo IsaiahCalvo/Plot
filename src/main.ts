@@ -127,7 +127,7 @@ import { walkPageTurns } from "./document/walk-page.ts";
 import { openFieldReview } from "./sheet/field-review.ts";
 import { packPdf } from "./document/pdf-pack.ts";
 import { openWalkReview } from "./sheet/walk-review.ts";
-import { planWalkImport, readWalkFile, settleWalkImport, type WalkPlan } from "./document/walk-import.ts";
+import { planWalkImport, readWalkFile, settleWalkImport, type WalkFile, type WalkPlan } from "./document/walk-import.ts";
 import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, sheetsForIssue as issuedSheetsInScope, warmIssueReads } from "./document/print.ts";
 import { attachedPageCount } from "./document/print-attachments.ts";
 import { plotBusy, printDraftNow } from "./shell/print-draft-slot.ts";
@@ -342,8 +342,9 @@ import { historyHtml, syncSnapMenu } from "./shell/zoom-control.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords } from "./shell/load-failure.ts";
 import { bindShareButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, resetCreateShare, landingRows, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
-import { suiteRpc, suiteState } from "./suite/suite-account.ts";
+import { refreshSuite, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
+import { fetchWalkTransfer, readWalkTransfer, walkTransferJobId, walkTransferNames, type WalkTransfer } from "./suite/walk-transfer.ts";
 import { installClientErrorReporter } from "./suite/client-errors.ts";
 import { installHeadMenus, setAccountSource } from "./shell/head-menus.ts";
 import { installSettingsWindow, openSettings } from "./shell/settings-window.ts";
@@ -1109,6 +1110,8 @@ const history = createHistory({ openSheet: () => state.selectedSheetId });
 const landingView: { sort: LandingSort; query: string; destination: HomeDestination; projectId: string | null } = {
   sort: "saved", query: "", destination: "projects", projectId: homeProjectId(window.location.search),
 };
+let pendingWalk = readWalkTransfer(window.location.search);
+let loadingWalk = false;
 
 function landingScope() {
   const account = landingAccount(landingView.projectId);
@@ -1120,7 +1123,11 @@ function landingScope() {
   });
   const listTitle = landingView.destination === "documents" || selectedProject ? "Documents" as const : "Projects" as const;
   const projectMessage = landingView.projectId && !selectedProject ? homeProjectMessage(suiteState()) : null;
-  return { account, selectedProject, plots, listTitle, projectMessage, projectReadOnly: Boolean(selectedProject && !canEditSuiteProject(selectedProject)) };
+  return {
+    account, selectedProject, plots, listTitle, projectMessage, loadingWalk,
+    projectReadOnly: Boolean(selectedProject && !canEditSuiteProject(selectedProject)),
+    walkToReview: Boolean(state.plotsListed && pendingWalk && selectedProject?.id === pendingWalk.projectId && canEditSuiteProject(selectedProject) && suiteState().online),
+  };
 }
 
 function bindOpenRows(root: ParentNode): void {
@@ -1198,7 +1205,9 @@ function bindHome(): void {
     const view = target?.closest<HTMLButtonElement>("[data-home-view]");
     const project = target?.closest<HTMLButtonElement>("[data-home-project]");
     const template = target?.closest<HTMLButtonElement>("[data-home-template]")?.dataset.homeTemplate;
-    if (template) {
+    if (target?.closest("[data-review-walk]")) {
+      void reviewWalkTransfer();
+    } else if (template) {
       openCreateDialog(template);
     } else if (target?.closest("[data-home-retry-templates]")) {
       void refreshJobTemplates();
@@ -1209,6 +1218,10 @@ function bindHome(): void {
       const url = new URL(window.location.href);
       if (landingView.projectId) url.searchParams.set("project", landingView.projectId);
       else url.searchParams.delete("project");
+      if (pendingWalk?.projectId !== landingView.projectId) {
+        pendingWalk = null;
+        url.searchParams.delete("walk");
+      }
       window.history.replaceState(null, "", url);
       render();
       document.querySelector<HTMLElement>(".landing-title")?.focus({ preventScroll: true });
@@ -5088,32 +5101,142 @@ async function importWalk(): Promise<void> {
     const before = state.document;
     const path = state.openPath;
     const walk = readWalkFile(new Uint8Array(await file.arrayBuffer()));
-    const source = walk.pkg.job?.name?.trim() || "Walkthru";
-    // A Block picked for a Category Plot can't match by itself plans the walk again with it.
-    // Picks from the last import come back (#540). A Block this job doesn't have is ignored.
-    const picks: Record<string, string> = readWalkPicks();
-    let cancelled = false;
-    const show = async (): Promise<void> => {
-      const plan = await planWalkImport(before, walk, picks);
-      if (cancelled || path !== state.openPath) return;
-      openWalkReview({
-        plan,
-        source,
-        onImport: () => landWalk(plan, source, before, path),
-        onClose: () => { cancelled = true; },
-        onPick: async (category, blockId) => {
-          if (blockId) picks[category] = blockId;
-          else delete picks[category];
-          saveWalkPicks(picks);
-          await show();
-        },
-        onError: (error) => sayNow(error instanceof Error ? error.message : String(error), "error"),
-      });
-    };
-    await show();
+    await reviewWalk(before, walk, () => path === state.openPath,
+      (plan, source) => landWalk(plan, source, before, path));
   } catch (error) {
     sayNow(error instanceof Error ? error.message : String(error), "error");
   }
+}
+
+async function reviewWalk(
+  before: PlotDocument, walk: WalkFile, isCurrent: () => boolean,
+  accept: (plan: WalkPlan, source: string) => Promise<void>,
+  transferOptions: { warnings?: readonly string[]; newDocumentIn?: string; onNoChanges?: () => void } = {},
+): Promise<void> {
+  const source = walk.pkg.job?.name?.trim() || "Walkthru";
+  const picks = readWalkPicks();
+  let cancelled = false;
+  const show = async (): Promise<void> => {
+    const plan = await planWalkImport(before, walk, picks);
+    if (cancelled || !isCurrent()) return;
+    const warnings = transferOptions.warnings ?? [];
+    openWalkReview({
+      plan: warnings.length ? { ...plan, notes: [...warnings, ...plan.notes] } : plan,
+      source,
+      newDocumentIn: transferOptions.newDocumentIn,
+      onImport: () => accept(plan, source),
+      onClose: () => {
+        cancelled = true;
+        if (!plan.actions.length) transferOptions.onNoChanges?.();
+      },
+      onPick: async (category, blockId) => {
+        if (blockId) picks[category] = blockId;
+        else delete picks[category];
+        saveWalkPicks(picks);
+        await show();
+      },
+      onError: (error) => sayNow(error instanceof Error ? error.message : String(error), "error"),
+    });
+  };
+  await show();
+}
+
+function finishWalkTransfer(): void {
+  pendingWalk = null;
+  const url = new URL(window.location.href);
+  url.searchParams.delete("walk");
+  window.history.replaceState(window.history.state, "", url);
+}
+
+async function reviewWalkTransfer(): Promise<void> {
+  const transfer = pendingWalk;
+  if (!transfer || loadingWalk || state.busy || state.document) return;
+  const project = suiteState().projects.find((entry) => entry.id === transfer.projectId);
+  if (!project || !canEditSuiteProject(project)) return;
+  loadingWalk = true;
+  render();
+  try {
+    const session = await suiteSession();
+    if (!session) throw new Error("Sign in to Plot again to open this walkthrough.");
+    const jobId = await walkTransferJobId(transfer);
+    const { match, remote } = await findWalkTransferJob(transfer, jobId);
+    if (!match && remote) {
+      throw new Error("This walkthrough already has a Plot document. Copy it to this device from the project, then retry.");
+    }
+    const { bytes, warnings } = await fetchWalkTransfer(transfer, session.access_token);
+    const walk = readWalkFile(bytes);
+    if (pendingWalk !== transfer || state.document) return;
+    if (match) {
+      await openExisting(match.path);
+      const before = state.document as PlotDocument | null;
+      if (!before || state.openPath !== match.path || blocksEdits()) return;
+      if (before.project.suite?.jobId !== jobId || before.project.suite.projectId !== transfer.projectId) {
+        throw new Error("This document moved to a different project. Open the project again.");
+      }
+      const isCurrent = () => state.document === before && state.openPath === match.path;
+      await reviewWalk(before, walk, isCurrent, async (plan, source) => {
+        await checkWalkTransferEditor(transfer, session.user.id);
+        await landWalk(plan, source, before, match.path);
+        if (saveState.get() === "saved") finishWalkTransfer();
+      }, { warnings, onNoChanges: finishWalkTransfer });
+      return;
+    }
+
+    const { title, folder } = walkTransferNames(walk.pkg.job?.name, jobId);
+    const made = newProjectDocument({ name: title });
+    const before = { ...made, project: { ...made.project, suite: { jobId, projectId: project.id, projectName: project.name } } };
+    const isCurrent = () => pendingWalk === transfer && !state.document;
+    await reviewWalk(before, walk, isCurrent, async (plan) => {
+      state.busy = true;
+      try {
+        const document = await settleWalkImport(before, plan, measureOfUnderlay);
+        await checkWalkTransferEditor(transfer, session.user.id);
+        const existing = await findWalkTransferJob(transfer, jobId);
+        if (existing.match || existing.remote) {
+          await refreshAllPlots({ quiet: true });
+          throw new Error("A Plot document for this walk was saved while the review was open. Review the walkthrough again.");
+        }
+        if (!isCurrent()) throw new Error("The project changed. Review the walkthrough again.");
+        const saved = await api<PlotResponse>("/api/plots/save", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jobFolder: folder, document, create: true, waitForCommit: true }),
+        });
+        finishWalkTransfer();
+        state.busy = false;
+        await openExisting(saved.path);
+        await refreshAllPlots({ quiet: true });
+        sayNow(`Imported ${title} into ${project.name}.`);
+      } finally {
+        state.busy = false;
+        render();
+      }
+    }, { warnings, newDocumentIn: project.name });
+  } catch (error) {
+    sayNow(error instanceof Error ? error.message : String(error), "error");
+  } finally {
+    loadingWalk = false;
+    render();
+  }
+}
+
+async function findWalkTransferJob(transfer: WalkTransfer, jobId: string) {
+  const [listed] = await Promise.all([api<PlotsResponse>("/api/plots"), refreshSuite()]);
+  if (!suiteState().online) throw new Error("Plot couldn't check for an existing document. Try again when you're back online.");
+  const match = listed.plots.find((plot) => plot.share?.suite?.jobId === jobId);
+  const remote = suiteState().jobs.find((job) => job.id === jobId);
+  if ((match && match.share?.suite?.projectId !== transfer.projectId) ||
+      (remote && remote.projectId !== transfer.projectId)) {
+    throw new Error("The Plot document for this walk was moved to a different project. Open it there.");
+  }
+  return { match, remote };
+}
+
+async function checkWalkTransferEditor(transfer: WalkTransfer, userId: string): Promise<void> {
+  const session = await suiteSession();
+  if (session?.user.id !== userId) throw new Error("Sign in to the same Plot account, then try again.");
+  const access = await suiteRpc("user_can_access_project", { proj_id: transfer.projectId, required_role: "editor" }) as { data?: unknown };
+  if (access.data !== true) throw new Error("Plot couldn't confirm that you can edit this project. Try again.");
 }
 
 const WALK_PICKS_KEY = "plot.walkPicks.v1";
