@@ -1,0 +1,11 @@
+Plot issue #529: is the fix on Plot Nightly?
+Checked Dec 5 2026, about 12:30–12:40 PM ET.
+
+Plot Nightly (latest production deployment of the Plot project): 8f44aae2be305ffde75fdee617d400356decc322
+Fix: PR #700, commit c856f7f9c6d762e1cfacbf707ddeca1aa9c72e00, merged Dec 3 7:11 PM ET
+
+GitHub compare base=fix head=deployed: status=behind, ahead_by=0, behind_by=49
+GitHub compare base=deployed head=fix: status=ahead, ahead_by=49, behind_by=0
+
+Reading: the fix commit is 49 commits AFTER the deployed commit and the deployed commit has nothing the fix lacks.
+So the fix commit is not an ancestor of the deployed commit: the fix is not on Plot Nightly yet.
