@@ -38,9 +38,9 @@ async function call<T>(url: string, body?: unknown): Promise<T> {
 }
 
 /** New Project opens on Blank with nothing picked. */
-export function resetJobTemplateStart(): void {
-  start.tab = "blank";
-  start.picked = null;
+export function resetJobTemplateStart(name?: string): void {
+  start.tab = name ? "template" : "blank";
+  start.picked = name ?? null;
 }
 
 /** The template New Project starts from, or null for a blank job. */
@@ -62,7 +62,22 @@ export async function refreshJobTemplates(): Promise<void> {
   if (!start.picked && start.rows.length > 0) start.picked = start.rows[0]!.name;
   const list = document.querySelector<HTMLElement>("[data-job-template-list]");
   if (list) list.outerHTML = listHtml();
+  const home = document.querySelector<HTMLElement>("[data-home-templates]");
+  if (home) home.outerHTML = homeTemplatesHtml();
   syncTabCount();
+}
+
+export function homeTemplatesHtml(): string {
+  const rows = !start.loaded ? '<p role="status">Loading Templates…</p>'
+    : start.failed ? `<p role="alert">${escapeHtml(start.failed)}</p><button type="button" class="p-btn" data-home-retry-templates>Try again</button>`
+      : start.rows.length === 0 ? '<p class="landing-empty-note">No templates yet. Open a project and choose Save as job template in its menu.</p>'
+        : `<ul class="landing-list home-templates-list" aria-label="Job Templates">
+            ${start.rows.map((row) => `<li>
+              <span><strong>${escapeHtml(row.name)}</strong><small>${row.pages} ${row.pages === 1 ? "page" : "pages"}</small></span>
+              <button type="button" class="p-btn" data-home-template="${escapeHtml(row.name)}" aria-label="Use template ${escapeHtml(row.name)}">Use template</button>
+            </li>`).join("")}
+          </ul>`;
+  return `<div data-home-templates>${rows}</div>`;
 }
 
 function syncTabCount(): void {

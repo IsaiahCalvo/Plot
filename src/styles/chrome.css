@@ -3432,3 +3432,92 @@ svg {
 .tile-menu .menu-item.is-danger:not(:disabled) {
   color: var(--error-text);
 }
+
+/* Plot Home uses the suite's side navigation with Plot's own colors. */
+.landing-layout {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  min-height: calc(100% - 48px);
+}
+.landing-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: var(--sp-3) var(--sp-2);
+  border-right: var(--bd-hairline);
+}
+.landing-nav .p-btn {
+  justify-content: flex-start;
+  min-width: 0;
+}
+.landing-nav [aria-current="page"] {
+  color: var(--ink);
+  background: var(--hover-ground);
+  font-weight: var(--weight-strong);
+}
+.landing-layout > .landing-body {
+  min-width: 0;
+}
+.home-back {
+  margin-bottom: var(--sp-2);
+}
+.home-section {
+  margin-bottom: var(--sp-4);
+}
+.home-library,
+.home-templates-list {
+  list-style: none;
+  padding: 0;
+  margin: var(--sp-2) 0 0;
+}
+.home-library {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--sp-2);
+  align-items: start;
+}
+.home-library > li,
+.home-templates-list > li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  border: var(--bd-hairline);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.home-templates-list > li {
+  justify-content: space-between;
+}
+.home-library small,
+.home-templates-list small {
+  display: block;
+  color: var(--ink-muted);
+}
+.home-library details {
+  width: 100%;
+}
+.home-library summary {
+  cursor: pointer;
+}
+.home-library-icon {
+  flex: 0 0 26px;
+  width: 26px;
+}
+.home-library-icon svg {
+  display: block;
+  width: 100%;
+}
+@media (max-width: 700px) {
+  .landing-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .landing-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: var(--bd-hairline);
+  }
+}

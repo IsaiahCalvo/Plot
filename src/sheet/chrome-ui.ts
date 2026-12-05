@@ -8,6 +8,8 @@ import { noteFromToastHtml } from "../shell/status-strip.ts";
 import { keyText } from "../shell/keymap.ts";
 import { nightlyRowHtml } from "../shell/nightly.ts";
 import { landingSkeletonHtml } from "../shell/skeleton.ts";
+import { homeBlocksHtml, homeNavHtml, homeTitle, homeTypicalsHtml, sharedProjectsHtml, type HomeDestination } from "../shell/home.ts";
+import { homeTemplatesHtml } from "../shell/job-templates.ts";
 
 /**
  * What is left of version 1's chrome: the File menu, the two file dialogs, the
@@ -124,6 +126,7 @@ export function renderFileMenuHtml(input: {
         <button type="button" class="menu-item" role="menuitem" data-import-walk ${input.busy ? "disabled" : ""}>${icon("file")}<span>Import a walk (.kvjob)…</span></button>
         <button type="button" class="menu-item" role="menuitem" data-open-purge ${input.busy ? "disabled" : ""}>${icon("eraser")}<span>Clean up unused items…</span></button>
         <div class="menu-rule"></div>
+        <button type="button" class="menu-item" role="menuitem" data-return-home ${input.busy ? "disabled" : ""}>${icon("home")}<span>Home</span></button>
         <button type="button" class="menu-item" role="menuitem" data-empty-create ${input.busy ? "disabled" : ""}>${icon("file")}<span>New Project…</span></button>
         <button type="button" class="menu-item" role="menuitem" data-open-another ${input.busy ? "disabled" : ""}>${icon("folder")}<span>Open another Project…</span></button>
         <div class="menu-rule"></div>
@@ -320,13 +323,14 @@ function matchingPlots(plots: readonly LandingPlot[], query: string): LandingPlo
 }
 
 /** The table under the Projects page's head: its column names and rows, or why none show. */
-export function renderLandingResultsHtml(plots: readonly LandingPlot[], view: { sort: LandingSort; query: string }, suite?: LandingSuite, canDelete = false): string {
+export function renderLandingResultsHtml(plots: readonly LandingPlot[], view: { sort: LandingSort; query: string; listTitle?: "Projects" | "Documents" }, suite?: LandingSuite, canDelete = false): string {
+  const title = view.listTitle ?? "Projects";
   const shown = sortedPlots(matchingPlots(plots, view.query), view.sort);
   if (shown.length === 0) {
     return `
         <div class="landing-empty">
-          <p class="landing-empty-title">No Projects match “${escapeAttr(view.query.trim())}”</p>
-          <p class="landing-empty-note">Search looks in each Project's name and job folder.</p>
+          <p class="landing-empty-title">No ${title} match “${escapeAttr(view.query.trim())}”</p>
+          <p class="landing-empty-note">Search looks in the name and job folder.</p>
         </div>`;
   }
   // Each row hides a folder named as its Project; when every row does, the
@@ -334,15 +338,15 @@ export function renderLandingResultsHtml(plots: readonly LandingPlot[], view: { 
   const anyFolder = shown.some((plot) => plot.jobFolder && plot.jobFolder.toLowerCase() !== plot.name.replace(/\.plt$/i, "").toLowerCase());
   return `
         <div class="landing-cols${suite ? " is-signed-in" : ""}${canDelete ? " has-delete" : ""}" aria-hidden="true"><span>Name</span><span>${anyFolder ? "Job folder" : ""}</span><span>Saved</span></div>
-        <ul class="landing-list${suite ? " is-signed-in" : ""}${canDelete ? " has-delete" : ""}" aria-label="Projects">${shown.map((plot) => landingRowHtml(plot, false, suite, canDelete)).join("")}
+        <ul class="landing-list${suite ? " is-signed-in" : ""}${canDelete ? " has-delete" : ""}" aria-label="${title}">${shown.map((plot) => landingRowHtml(plot, false, suite, canDelete)).join("")}
         </ul>`;
 }
 
-function landingListHtml(plots: readonly LandingPlot[], view: { sort: LandingSort; query: string }, suite?: LandingSuite, canDelete = false): string {
+function landingListHtml(plots: readonly LandingPlot[], view: { sort: LandingSort; query: string; listTitle?: "Projects" | "Documents" }, suite?: LandingSuite, canDelete = false): string {
   if (plots.length === 0) {
     return `
         <div class="landing-empty">
-          <p class="landing-empty-title">No Projects yet</p>
+          <p class="landing-empty-title">No ${view.listTitle === "Documents" ? "Documents" : "Projects"} yet</p>
           <p class="landing-empty-note">Start with New Project, or Open a saved Project (.plt).</p>
           <p class="landing-empty-actions">
             <button type="button" class="p-btn is-primary" data-landing-start="create">${icon("plus", 16)}New Project</button>
@@ -354,14 +358,14 @@ function landingListHtml(plots: readonly LandingPlot[], view: { sort: LandingSor
 }
 
 /** Search and the sort pick, in the page's head as on Rayon's home. */
-function landingToolsHtml(view: { sort: LandingSort; query: string }): string {
+function landingToolsHtml(view: { sort: LandingSort; query: string; listTitle: string }): string {
   const option = (value: LandingSort, label: string) => `<option value="${value}"${view.sort === value ? " selected" : ""}>${label}</option>`;
   return `
               <span class="landing-tools">
-                <label class="p-search landing-search">${icon("search", 14)}<span class="sr-only">Search Projects</span>
+                <label class="p-search landing-search">${icon("search", 14)}<span class="sr-only">Search ${view.listTitle}</span>
                   <input type="search" data-landing-search placeholder="Search" value="${escapeAttr(view.query)}" autocomplete="off" spellcheck="false" />
                 </label>
-                <span class="pp-select landing-sort">${icon("sort", 14)}<select data-landing-sort aria-label="Sort Projects">${option("saved", "Last saved")}${option("name", "Name")}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
+                <span class="pp-select landing-sort">${icon("sort", 14)}<select data-landing-sort aria-label="Sort ${view.listTitle}">${option("saved", "Last saved")}${option("name", "Name")}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
               </span>`;
 }
 
@@ -378,15 +382,28 @@ export function renderLandingDeskHtml(
     loading?: boolean;
     sort?: LandingSort;
     query?: string;
+    destination?: HomeDestination;
+    selectedProject?: { id: string; name: string };
+    projectUnavailable?: boolean;
     canDelete?: boolean;
     /** KAL-580: the bar's sign-in part, a note, the jobs shared from other computers, and the rows' shared names. */
-    account?: { barHtml: string; noteHtml: string; afterHtml: string; rows?: LandingSuite };
+    account?: { barHtml: string; noteHtml: string; afterHtml: string; projects?: readonly { id: string; name: string }[]; rows?: LandingSuite };
   } = {},
 ): string {
   const note = noteFromToastHtml(input.toast);
   const plots = input.plots ?? [];
-  const view = { sort: input.sort ?? "saved", query: input.query ?? "" };
-  const count = plots.length === 1 ? "1 Project" : `${plots.length} Projects`;
+  const destination = input.destination ?? "projects";
+  const isList = destination === "projects" || destination === "documents";
+  const listTitle = destination === "documents" || input.selectedProject ? "Documents" as const : "Projects" as const;
+  const view = { sort: input.sort ?? "saved", query: input.query ?? "", listTitle };
+  const count = `${plots.length} ${plots.length === 1 ? listTitle.slice(0, -1) : listTitle}`;
+  const groups = destination === "projects" && !input.selectedProject
+    ? sharedProjectsHtml(input.account?.projects ?? []) : "";
+  const list = () => input.loading && plots.length === 0
+    ? landingSkeletonHtml()
+    : plots.length === 0 && (input.selectedProject || groups || input.account?.afterHtml)
+      ? (input.selectedProject && !input.account?.afterHtml ? '<p class="landing-empty-note">No Plot documents in this project yet.</p>' : "")
+      : landingListHtml(plots, view, input.account?.rows, input.canDelete);
   return `
     <div class="desk-stack is-landing">
       ${renderIconSpriteHtml()}
@@ -401,16 +418,22 @@ export function renderLandingDeskHtml(
               <button type="button" class="p-btn is-primary" data-empty-create>${icon("plus", 16)}New Project</button>
             </span>
           </header>
+          <div class="landing-layout">
+          ${homeNavHtml(destination)}
           <main class="landing-body">
+            ${input.selectedProject || input.projectUnavailable ? '<button type="button" class="p-btn is-ghost home-back" data-home-view="projects">All projects</button>' : ""}
             <div class="landing-head">
-              <h1 class="landing-title">Projects</h1>
-              <span class="landing-count num">${plots.length > 0 ? count : ""}</span>${plots.length > 0 ? landingToolsHtml(view) : ""}
+              <h1 class="landing-title" tabindex="-1">${escapeAttr(input.selectedProject?.name ?? homeTitle(destination))}</h1>
+              ${isList && !input.projectUnavailable && plots.length > 0 ? `<span class="landing-count num">${count}</span>${landingToolsHtml(view)}` : ""}
             </div>
             ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}
             ${input.account?.noteHtml ?? ""}
-            ${input.loading && plots.length === 0 ? landingSkeletonHtml() : landingListHtml(plots, view, input.account?.rows, input.canDelete)}
-            ${input.account?.afterHtml ?? ""}
+            ${input.projectUnavailable ? '<p class="landing-empty-note">Sign in with an account that can open this shared project.</p>'
+              : isList ? `${groups}${list()}${input.account?.afterHtml ?? ""}`
+              : destination === "templates" ? homeTemplatesHtml()
+                : destination === "blocks" ? homeBlocksHtml() : `<div data-home-typicals>${homeTypicalsHtml()}</div>`}
           </main>
+          </div>
         </div>
       </div>
     </div>`;

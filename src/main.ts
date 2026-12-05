@@ -27,6 +27,7 @@ import { normalizePlanImage } from "./document/image-normalize.ts";
 import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, type ImportStep } from "./document/csv-import.ts";
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateStartHtml, pickedJobTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
+import { homeProjectId, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
 import { bindDialogFade } from "./shell/dialog-fade.ts";
@@ -53,7 +54,7 @@ import { selectionSheetId } from "./document/select.ts";
 import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
 import { reachOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
 import { jsonBody } from "./document/save-body.ts";
-import { blocksEdits, configureSaveGuard, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError } from "./shell/save-guard.ts";
+import { blocksEdits, closed as guardClosed, configureSaveGuard, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError } from "./shell/save-guard.ts";
 import {
   applyBatchWithHistory,
   createHistory,
@@ -1104,7 +1105,21 @@ setClosetStepsLate(() => pagesLate);
 const history = createHistory({ openSheet: () => state.selectedSheetId });
 
 /** The Projects page's search and order (UI audit 25); Open lists in the same order. */
-const landingView: { sort: LandingSort; query: string } = { sort: "saved", query: "" };
+const landingView: { sort: LandingSort; query: string; destination: HomeDestination; projectId: string | null } = {
+  sort: "saved", query: "", destination: "projects", projectId: homeProjectId(window.location.search),
+};
+
+function landingScope() {
+  const account = landingAccount(landingView.projectId);
+  const selectedProject = account.projects.find((project) => project.id === landingView.projectId);
+  const visibleIds = new Set(account.projects.map((project) => project.id));
+  const plots = landingView.destination === "documents" ? state.plots : state.plots.filter((plot) => {
+    const projectId = plot.share?.suite?.projectId;
+    return selectedProject ? projectId === selectedProject.id : !projectId || !visibleIds.has(projectId);
+  });
+  const listTitle = landingView.destination === "documents" || selectedProject ? "Documents" as const : "Projects" as const;
+  return { account, selectedProject, plots, listTitle, projectUnavailable: Boolean(landingView.projectId && !selectedProject) };
+}
 
 function bindOpenRows(root: ParentNode): void {
   root.querySelectorAll<HTMLButtonElement>("[data-open-path]").forEach((button) => {
@@ -1160,7 +1175,8 @@ function bindLandingTools(): void {
   const results = document.querySelector<HTMLElement>("[data-landing-results]");
   if (!results) return;
   const redraw = (): void => {
-    results.innerHTML = renderLandingResultsHtml(state.plots, landingView, landingRows(), state.canDeletePlots);
+    const { plots, listTitle } = landingScope();
+    results.innerHTML = renderLandingResultsHtml(plots, { ...landingView, listTitle }, landingRows(), state.canDeletePlots);
     bindOpenRows(results);
     bindShareButtons(results);
   };
@@ -1172,6 +1188,70 @@ function bindLandingTools(): void {
     landingView.sort = (event.target as HTMLSelectElement).value === "name" ? "name" : "saved";
     redraw();
   });
+}
+
+function bindHome(): void {
+  document.querySelector("[data-empty-desk] .landing-layout")?.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const view = target?.closest<HTMLButtonElement>("[data-home-view]");
+    const project = target?.closest<HTMLButtonElement>("[data-home-project]");
+    const template = target?.closest<HTMLButtonElement>("[data-home-template]")?.dataset.homeTemplate;
+    if (template) {
+      openCreateDialog(template);
+    } else if (target?.closest("[data-home-retry-templates]")) {
+      void refreshJobTemplates();
+    } else if (view || project) {
+      landingView.destination = (view?.dataset.homeView ?? "projects") as HomeDestination;
+      landingView.projectId = project?.dataset.homeProject ?? null;
+      landingView.query = "";
+      const url = new URL(window.location.href);
+      if (landingView.projectId) url.searchParams.set("project", landingView.projectId);
+      else url.searchParams.delete("project");
+      window.history.replaceState(null, "", url);
+      render();
+      document.querySelector<HTMLElement>(".landing-title")?.focus({ preventScroll: true });
+      if (landingView.destination === "templates") void refreshJobTemplates();
+      if (landingView.destination === "typicals") {
+        void loadLibrary().then(() => {
+          const list = document.querySelector<HTMLElement>("[data-home-typicals]");
+          if (list) list.innerHTML = homeTypicalsHtml();
+        });
+      }
+    }
+  });
+  document.querySelectorAll("[data-return-home]").forEach((button) => {
+    button.addEventListener("click", () => void returnToHome());
+  });
+}
+
+async function returnToHome(): Promise<void> {
+  if (!state.document || state.busy) return;
+  state.busy = true;
+  try {
+    await flushPendingFieldSave();
+    await persistChain;
+    const saved = saveState.get();
+    if (saved !== "saved" && saved !== "readonly") {
+      setStatus("Resolve the save notice before going Home.", "error");
+      return;
+    }
+    guardClosed();
+    forgetJobViews();
+    state.document = null;
+    state.openPath = null;
+    state.selectedSheetId = null;
+    state.selectedDeviceId = null;
+    state.fileDialog = null;
+    state.jobFolder = "";
+    state.projectName = "";
+    closeChromeMenus();
+    closePhoneDrawer();
+    writeSession();
+    setStatus("");
+  } finally {
+    state.busy = false;
+    render();
+  }
 }
 
 /**
@@ -2625,7 +2705,7 @@ function appHtml(): string {
         fileHtml,
         toast,
       })
-    : renderLandingDeskHtml({ toast, plots: state.plots, loading: !state.plotsListed, ...landingView, canDelete: state.canDeletePlots, account: landingAccount() });
+    : renderLandingDeskHtml({ toast, loading: !state.plotsListed, ...landingView, ...landingScope(), canDelete: state.canDeletePlots });
   const createDialog =
     state.fileDialog === "create"
       ? renderCreateProjectDialogHtml({
@@ -2990,6 +3070,7 @@ function bind(): void {
   bindPrintSlot(document);
   bindOpenRows(document);
   bindLandingTools();
+  bindHome();
   bindSuiteLanding(document);
   bindSheetButtons(document);
   document.querySelector("[data-rename-sheet]")?.addEventListener("click", () => {
@@ -8503,7 +8584,7 @@ let nameFollowsFolder = true;
 /** The open job's folder and name while the Create dialog is up. */
 let createStash: { jobFolder: string; projectName: string } | null = null;
 
-function openCreateDialog(): void {
+function openCreateDialog(template?: string): void {
   // A new Project starts a new job folder. Filling in the open job's folder and
   // name made the first Create fail with "already exists" (bughunt 4).
   // The open job's folder and name are put back on Cancel: saves go to state.jobFolder.
@@ -8514,7 +8595,7 @@ function openCreateDialog(): void {
   }
   nameFollowsFolder = state.projectName.trim() === "" || state.projectName === state.jobFolder;
   resetCreateShare();
-  resetJobTemplateStart();
+  resetJobTemplateStart(template);
   bindJobTemplates();
   void refreshJobTemplates();
   closeChromeMenus();
@@ -8686,7 +8767,7 @@ async function bootSteps(): Promise<void> {
     });
     // A link to a PLT that was renamed or moved says so, not just lands on the list (bughunt 16).
     const goneWords = missingPlotWords(requested, state.plots.map((plot) => plot.path));
-    if (target) {
+    if (target && !landingView.projectId) {
       await openExisting(target);
       if (goneWords) setStatus(goneWords, "error");
       return;
