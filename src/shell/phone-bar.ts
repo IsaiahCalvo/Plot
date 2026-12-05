@@ -122,6 +122,7 @@ export function renderPhoneFileDrawerHtml(input: { document: PlotDocument; openF
         <button type="button" class="icon-btn" data-phone-stop="file" aria-label="Close File">${icon("x", 14)}</button>
       </div>
       <div class="phone-drawer-body">
+        ${row("Home", "home", "[data-return-home]", "Back to your projects and documents")}
         ${row("Issue a PDF", "print", "#print-set", "The whole set, ready to hand over")}
         ${row("Export for Survey (.kvjob)", "fileDown", "[data-export-kvjob]", "Download the job file for Survey")}
         ${row("Save now", "save", "#save-plot", "Saves the job file now")}
