@@ -5205,6 +5205,9 @@ async function reviewWalkTransfer(): Promise<void> {
         finishWalkTransfer();
         state.busy = false;
         await openExisting(saved.path);
+        const firstImported = plan.pages.find((page) => page.isNew)?.sheet;
+        const sheet = firstImported && state.document ? allSheets(state.document).find((page) => drawingNumber(page.id) === firstImported) : null;
+        if (sheet) turnToSheet(sheet.id);
         await refreshAllPlots({ quiet: true });
         sayNow(`Imported ${title} into ${project.name}.`);
       } finally {
