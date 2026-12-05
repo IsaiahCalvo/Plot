@@ -27,7 +27,7 @@ import { normalizePlanImage } from "./document/image-normalize.ts";
 import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, type ImportStep } from "./document/csv-import.ts";
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateStartHtml, pickedJobTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
-import { homeProjectId, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
+import { homeProjectId, homeProjectMessage, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
 import { bindDialogFade } from "./shell/dialog-fade.ts";
@@ -343,6 +343,7 @@ import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings }
 import { plainLoadWords } from "./shell/load-failure.ts";
 import { bindShareButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, resetCreateShare, landingRows, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
 import { suiteRpc, suiteState } from "./suite/suite-account.ts";
+import { canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
 import { installClientErrorReporter } from "./suite/client-errors.ts";
 import { installHeadMenus, setAccountSource } from "./shell/head-menus.ts";
 import { installSettingsWindow, openSettings } from "./shell/settings-window.ts";
@@ -1118,7 +1119,8 @@ function landingScope() {
     return selectedProject ? projectId === selectedProject.id : !projectId || !visibleIds.has(projectId);
   });
   const listTitle = landingView.destination === "documents" || selectedProject ? "Documents" as const : "Projects" as const;
-  return { account, selectedProject, plots, listTitle, projectUnavailable: Boolean(landingView.projectId && !selectedProject) };
+  const projectMessage = landingView.projectId && !selectedProject ? homeProjectMessage(suiteState()) : null;
+  return { account, selectedProject, plots, listTitle, projectMessage, projectReadOnly: Boolean(selectedProject && !canEditSuiteProject(selectedProject)) };
 }
 
 function bindOpenRows(root: ParentNode): void {
@@ -1353,6 +1355,9 @@ function writeSession(): void {
       selectedSheetId: state.selectedSheetId,
     }),
   );
+  if (landingView.projectId && window.history.state?.projectDocument !== state.openPath) {
+    window.history.replaceState({ projectDocument: state.openPath }, "");
+  }
 }
 
 async function api<T extends object>(url: string, init?: RequestInit): Promise<T> {
@@ -2709,6 +2714,7 @@ function appHtml(): string {
   const createDialog =
     state.fileDialog === "create"
       ? renderCreateProjectDialogHtml({
+          title: !state.document && landingView.projectId ? "New Document" : undefined,
           jobFolder: state.jobFolder,
           projectName: state.projectName,
           jobFolders: state.jobFolders,
@@ -8594,7 +8600,7 @@ function openCreateDialog(template?: string): void {
     state.projectName = "";
   }
   nameFollowsFolder = state.projectName.trim() === "" || state.projectName === state.jobFolder;
-  resetCreateShare();
+  resetCreateShare(!state.document && landingView.destination === "projects" ? landingView.projectId : null);
   resetJobTemplateStart(template);
   bindJobTemplates();
   void refreshJobTemplates();
@@ -8759,6 +8765,7 @@ async function bootSteps(): Promise<void> {
       url.searchParams.delete("plot");
       window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
     }
+    const resumeProjectDocument = saved.openPath && window.history.state?.projectDocument === saved.openPath;
     const target = plotPathForBoot({
       dev: import.meta.env.DEV,
       requested,
@@ -8767,7 +8774,7 @@ async function bootSteps(): Promise<void> {
     });
     // A link to a PLT that was renamed or moved says so, not just lands on the list (bughunt 16).
     const goneWords = missingPlotWords(requested, state.plots.map((plot) => plot.path));
-    if (target && !landingView.projectId) {
+    if (target && (!landingView.projectId || (resumeProjectDocument && target === saved.openPath))) {
       await openExisting(target);
       if (goneWords) setStatus(goneWords, "error");
       return;

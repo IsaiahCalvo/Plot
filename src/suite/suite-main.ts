@@ -522,7 +522,9 @@ export function createShareLink(project: { readonly id: string }): SuiteLink | n
   return picked && canEdit(picked) ? { jobId: jobIdFor(project), projectId: picked.id, projectName: picked.name } : null;
 }
 
-/** Each New Project starts unshared. */
-export function resetCreateShare(): void {
-  createChoice = "";
+/** A new document starts in its Home project when the account can edit it. */
+export function resetCreateShare(projectId: string | null): void {
+  const { email, projects } = suiteState();
+  const project = email ? projects.find((entry) => entry.id === projectId && canEdit(entry)) : undefined;
+  createChoice = project?.id ?? "";
 }

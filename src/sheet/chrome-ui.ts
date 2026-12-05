@@ -140,6 +140,7 @@ export function renderFileMenuHtml(input: {
 }
 
 export function renderCreateProjectDialogHtml(input: {
+  title?: string;
   jobFolder: string;
   projectName: string;
   jobFolders: readonly string[];
@@ -158,7 +159,7 @@ export function renderCreateProjectDialogHtml(input: {
   return `
     <div class="dialog-backdrop" data-create-dialog>
       <div class="dialog create-dialog" role="dialog" aria-modal="true" aria-labelledby="create-project-title">
-        <h2 id="create-project-title">New Project</h2>
+        <h2 id="create-project-title">${escapeAttr(input.title ?? "New Project")}</h2>
         ${input.startHtml ?? ""}
         <form id="create-form">
           <label>Job folder
@@ -384,7 +385,8 @@ export function renderLandingDeskHtml(
     query?: string;
     destination?: HomeDestination;
     selectedProject?: { id: string; name: string };
-    projectUnavailable?: boolean;
+    projectMessage?: string | null;
+    projectReadOnly?: boolean;
     canDelete?: boolean;
     /** KAL-580: the bar's sign-in part, a note, the jobs shared from other computers, and the rows' shared names. */
     account?: { barHtml: string; noteHtml: string; afterHtml: string; projects?: readonly { id: string; name: string }[]; rows?: LandingSuite };
@@ -415,20 +417,21 @@ export function renderLandingDeskHtml(
               ${input.account?.barHtml ?? ""}
               ${typeof document !== "undefined" && "plotHosted" in document.documentElement.dataset ? `<button type="button" class="p-btn is-ghost" data-download-browser-jobs>Download my jobs as a file</button><span role="status" data-download-browser-jobs-status></span>` : ""}
               <button type="button" class="p-btn" data-empty-open>${icon("folder", 16)}Open…</button>
-              <button type="button" class="p-btn is-primary" data-empty-create>${icon("plus", 16)}New Project</button>
+              ${input.projectMessage || input.projectReadOnly ? "" : `<button type="button" class="p-btn is-primary" data-empty-create>${icon("plus", 16)}${input.selectedProject ? "New Document" : "New Project"}</button>`}
             </span>
           </header>
           <div class="landing-layout">
           ${homeNavHtml(destination)}
           <main class="landing-body">
-            ${input.selectedProject || input.projectUnavailable ? '<button type="button" class="p-btn is-ghost home-back" data-home-view="projects">All projects</button>' : ""}
+            ${input.selectedProject || input.projectMessage ? '<button type="button" class="p-btn is-ghost home-back" data-home-view="projects">All projects</button>' : ""}
             <div class="landing-head">
               <h1 class="landing-title" tabindex="-1">${escapeAttr(input.selectedProject?.name ?? homeTitle(destination))}</h1>
-              ${isList && !input.projectUnavailable && plots.length > 0 ? `<span class="landing-count num">${count}</span>${landingToolsHtml(view)}` : ""}
+              ${isList && !input.projectMessage && plots.length > 0 ? `<span class="landing-count num">${count}</span>${landingToolsHtml(view)}` : ""}
             </div>
             ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}
             ${input.account?.noteHtml ?? ""}
-            ${input.projectUnavailable ? '<p class="landing-empty-note">Sign in with an account that can open this shared project.</p>'
+            ${input.projectReadOnly ? '<p class="landing-empty-note">You can view this project. Ask an editor to add documents.</p>' : ""}
+            ${input.projectMessage ? `<p class="landing-empty-note" role="status">${escapeAttr(input.projectMessage)}</p>`
               : isList ? `${groups}${list()}${input.account?.afterHtml ?? ""}`
               : destination === "templates" ? homeTemplatesHtml()
                 : destination === "blocks" ? homeBlocksHtml() : `<div data-home-typicals>${homeTypicalsHtml()}</div>`}

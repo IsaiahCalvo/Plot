@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { renderLandingDeskHtml } from "../src/sheet/chrome-ui.ts";
-import { homeProjectId } from "../src/shell/home.ts";
+import { homeProjectId, homeProjectMessage } from "../src/shell/home.ts";
 
 const project = { id: "00000000-0000-4000-8000-000000000123", name: "School & Field" };
 
@@ -29,4 +29,19 @@ it("shows project files as Documents inside the selected shared project", () => 
   expect(html).toContain("School &amp; Field");
   expect(html).toContain('aria-label="Documents"');
   expect(html).toContain('data-open-path="School/Riser.plt"');
+  expect(html).toContain("New Document");
+});
+
+it("shows why a shared project cannot be opened", () => {
+  const account = { ready: true, email: "qa@example.invalid", online: false, problem: "" };
+  expect(homeProjectMessage(account)).toContain("Loading");
+  expect(homeProjectMessage({ ...account, email: null })).toContain("Sign in");
+  expect(homeProjectMessage({ ...account, problem: "Offline" })).toContain("couldn't load");
+  expect(homeProjectMessage({ ...account, online: true })).toContain("doesn't have access");
+});
+
+it("keeps document creation out of a read-only project", () => {
+  const html = renderLandingDeskHtml({ selectedProject: project, projectReadOnly: true });
+  expect(html).toContain("Ask an editor to add documents.");
+  expect(html).not.toContain("data-empty-create");
 });

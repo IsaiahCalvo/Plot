@@ -21,6 +21,13 @@ export function homeProjectId(search: string): string | null {
   return isUuid(id) ? id.toLowerCase() : null;
 }
 
+export function homeProjectMessage(account: { ready: boolean; email: string | null; online: boolean; problem: string }): string {
+  if (!account.ready || (account.email && !account.online && !account.problem)) return "Loading shared project…";
+  if (!account.email) return "Sign in to open this shared project.";
+  if (!account.online) return "Plot couldn't load this shared project.";
+  return "This account doesn't have access to this shared project.";
+}
+
 export function homeTitle(id: HomeDestination): string {
   return destinations.find(([key]) => key === id)?.[1] ?? "Projects";
 }
