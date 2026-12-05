@@ -15,7 +15,8 @@ jobs:
   verify_plot:
     docker:
       - image: node:22-bookworm
-    resource_class: small
+    # Plot's build exceeded the 2 GB Small runner. Medium is on the Free plan.
+    resource_class: medium
     environment:
       VERIFY_PR: "<< pipeline.parameters.pr_number >>"
       VERIFY_SHA: "<< pipeline.parameters.merge_sha >>"
