@@ -451,6 +451,11 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
     const plan = sheet?.viewport.underlay;
     if (!sheet || !plan) { notes.push(`${name} is on ${clean(item.pageId) || "no page"}, which this import has no plan for, so it is left out.`); continue; }
     if (!isFraction(item.position)) { notes.push(`${name} has no spot on its page, so it is left out.`); continue; }
+    const { x, y } = item.position;
+    if (x < 0 || x > 1 || y < 0 || y > 1) {
+      notes.push(`${name} is outside its plan, so Plot left it out.`);
+      continue;
+    }
     const spot = shownSpot(item.position, turns.get(clean(item.pageId)) ?? 0);
     const at = underlayToViewport({ u: spot.x, v: spot.y }, plan.placement);
     const free = tag && !taken.has(tag.toLowerCase());

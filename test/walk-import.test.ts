@@ -104,6 +104,22 @@ it("drops unsafe paths on PLT load and generates independent ZIP paths on export
 }, 60_000);
 
 describe("plot job import-kvjob: a walk from Walkthru", () => {
+  it("keeps the valid pages and devices when one node is outside its plan", async () => {
+    await ok("job", "new", "Outside", "--name", "Outside");
+    const files = unzipSync(readFileSync(await walkFile()));
+    const manifest = JSON.parse(strFromU8(files["package.json"]!));
+    manifest.items[0].position = { x: -5, y: 99 };
+    files["package.json"] = strToU8(JSON.stringify(manifest));
+    const file = path.join(root, "outside.kvjob");
+    writeFileSync(file, zipSync(files));
+
+    const result = await ok("job", "import-kvjob", "Outside", file, "--dry-run");
+    expect(result.pages).toHaveLength(2);
+    expect(result.devices).toBe(4);
+    expect(result.notes).toContain("C-1-01 is outside its plan, so Plot left it out.");
+    expect(readPlot(path.join(root, "Outside", "Outside.plt")).document.devices).toHaveLength(0);
+  });
+
   it("lists what it would do on a dry run, then brings the pages and Devices in, once", async () => {
     await ok("job", "new", "W", "--name", "W");
     const file = await walkFile();
