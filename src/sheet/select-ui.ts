@@ -218,7 +218,9 @@ export function markPrehighlight(root: ParentNode, items: readonly PickItem[] | 
         ? `[data-shape-layer] [data-shape-id="${CSS.escape(item.id)}"], [data-wipeout-layer] [data-shape-id="${CSS.escape(item.id)}"], [data-text-shape="${CSS.escape(item.id)}"]`
         : item.kind === "device"
           ? `.device-mark[data-device-id="${CSS.escape(item.id)}"]`
-          : "";
+          : item.kind === "pathway"
+            ? `[data-pathway-layer] [data-pathway="${CSS.escape(item.id)}"]`
+            : "";
     if (selector) {
       root.querySelectorAll(selector).forEach((node) => node.classList.add("is-prehover"));
     }
@@ -245,7 +247,7 @@ export function renderOverflowDeskToolsHtml(input: {
 }): string {
   return `
       <button type="button" class="${input.tool === "erase" ? "" : "secondary"}" data-desk-tool="erase" aria-pressed="${input.tool === "erase" ? "true" : "false"}" title="Erase (E)">Erase</button>
-      <button type="button" class="${input.tool === "trim" ? "" : "secondary"}" data-desk-tool="trim" aria-pressed="${input.tool === "trim" ? "true" : "false"}" title="Trim (T)">Trim</button>
+      <button type="button" class="${input.tool === "trim" ? "" : "secondary"}" data-desk-tool="trim" aria-pressed="${input.tool === "trim" ? "true" : "false"}" title="Trim (X)">Trim</button>
       <button type="button" class="secondary" data-group-pick ${input.selectedLabel ? "" : "disabled"}>Group</button>
       <button type="button" class="secondary" data-ungroup-pick ${input.grouped ? "" : "disabled"}>Ungroup</button>
       ${input.selectedLabel ? `<p class="selected-device">${escapeAttr(input.selectedLabel)}</p>` : ""}`;

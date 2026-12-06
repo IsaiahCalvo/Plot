@@ -1223,7 +1223,7 @@ export function bindDrawGestures(input: {
 
   const onKeyDown = (event: KeyboardEvent): void => {
     // Esc in the command line or a text editor belongs to that field, not the draw.
-    if (event.key !== "Escape" || isTextEntryTarget(event.target)) {
+    if (event.key !== "Escape" || isTextEntryTarget(event.target) || ownsKeys(event.target)) {
       return;
     }
     // Spec 4.1 -- Esc cancels what is in flight first, and releases the tool on

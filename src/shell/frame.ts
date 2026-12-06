@@ -3,7 +3,7 @@ import { breakpointFor, renderFrameHtml } from "./layout.ts";
 import { renderIconSpriteHtml } from "./icons.ts";
 import { renderSheetTabsHtml } from "./title-bar.ts";
 import { modeStripSlotHtml } from "../sheet/edit-mode.ts";
-import { renderToolBarHtml } from "./tool-bar.ts";
+import { renderOpacityPill, renderToolBarHtml } from "./tool-bar.ts";
 import { renderContextRailHtml } from "./context-rail.ts";
 import { renderLeftSideHtml } from "./left-panel.ts";
 import { noteFromToastHtml, renderCanvasReadoutHtml, renderToastHtml } from "./status-strip.ts";
@@ -66,6 +66,7 @@ export function renderAppFrameHtml(input: DeskRenderInput & { stencilHtml?: stri
     })}`,
     "canvas-top": `${renderSheetTabsHtml({ document: input.document, selectedSheetId: sheet?.id ?? null, busy, modeStripHtml: modeStripSlotHtml(input.focus) })}
       ${renderPhoneChipHtml(sheet)}
+      ${slot("opacity-pill", renderOpacityPill(input.document, sheet, tool))}
       ${slot("toast", renderToastHtml(noteFromToastHtml(input.toast)))}
       ${slot("readout", renderCanvasReadoutHtml())}`,
     desk: renderDeskRegionHtml(input),

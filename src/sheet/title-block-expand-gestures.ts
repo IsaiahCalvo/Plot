@@ -405,7 +405,7 @@ export function bindCardCamera(host: HTMLElement): CardCamera {
     key(event) {
       if (!(event.ctrlKey || event.metaKey)) return false;
       if (matchesShortcut(event, "fit-sheet")) api.apply("fit-sheet");
-      else if (matchesShortcut(event, "zoom-actual")) api.apply("actual");
+      else if (matchesShortcut(event, "fit-width")) api.apply("fit-width");
       else if (matchesShortcut(event, "zoom-in")) api.step(1);
       else if (matchesShortcut(event, "zoom-out")) api.step(-1);
       else return false;

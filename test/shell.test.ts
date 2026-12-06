@@ -80,8 +80,8 @@ describe("a slot", () => {
 });
 
 describe("the zoom contract", () => {
-  it("offers Fit sheet, Fit width and 100% before the fixed steps", () => {
-    expect(ZOOM_CHOICES.slice(0, 3)).toEqual(["fit-sheet", "fit-width", "actual"]);
+  it("groups the three fit actions before 100% and the fixed steps", () => {
+    expect(ZOOM_CHOICES.slice(0, 4)).toEqual(["fit-sheet", "fit-width", "fit-height", "actual"]);
   });
 
   it("holds the spec's range", () => {

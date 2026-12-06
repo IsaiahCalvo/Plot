@@ -1,15 +1,17 @@
+import { alphaBarHtml, bindAlphaDrag, paintAlphaBar } from "./color-popover-parts.ts";
+import { floatBeside } from "./float.ts";
 import { REASON_MS, sayAtField } from "./field-guard.ts";
 import { cleanFillStyle, FILL_GRAY, FILL_PRESETS, HATCH_COLOR, WALL_SOLID_GRAY, type FillStyle, type FillStyleInput } from "../document/fill-style.ts";
 import { hatchPattern } from "../document/hatch.ts";
 import { keepWallFill, wallDraft } from "../sheet/wall-focus.ts";
-import { repaintApp } from "./contracts.ts";
-import type { ShapeStyleEdit } from "../document/fill-style-actions.ts";
+import { paintAnnotationStyles, repaintApp } from "./contracts.ts";
+import { withShapeStyle, type ShapeStyleEdit } from "../document/fill-style-actions.ts";
 import { isPaintTool, paintForTool, withToolPaint, type PaintTool } from "../document/tool-settings.ts";
 import { defaultStroke } from "../document/shapes.ts";
 import { byLayerAfterEdit, layerLine, strokeFromLayer } from "../document/layer-style.ts";
 import { cleanLetters } from "../document/letter-line.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
-import { openColorPopover } from "./color-popover.ts";
+import { closeColorPopover, openColorPopover } from "./color-popover.ts";
 import { LAYER_CHOICE, OUTLINE_DASHES } from "./fill-style-panel.ts";
 import { layerColor, LAYER_SHAPES } from "../document/layers.ts";
 import { editDesk } from "../sheet/edit-command.ts";
@@ -156,14 +158,158 @@ function showRefusal(field: HTMLElement, why: string | void): void {
   const timer = window.setTimeout(clear, REASON_MS);
 }
 
+function opacityEdit(which: "line" | "fill" | "both", value: number, filled = false): ShapeStyleEdit {
+  return {
+    ...(which !== "fill" ? { stroke: { opacity: value } } : {}),
+    ...(which === "fill" || which === "both" && filled ? { fill: { opacity: value } } : {}),
+  };
+}
+
+function previewOpacity(from: HTMLElement, style: (value: number) => ShapeStyleEdit) {
+  const sheetId = editDesk()?.sheet.id;
+  const ids = (from.dataset.fsIds ?? "").split(",").filter(Boolean);
+  const draft = "[data-draw-overlay]";
+  let previewed = false;
+  let frame = 0;
+  let pending: number | null = null;
+  const paint = (value: number | null): void => {
+    const desk = editDesk();
+    if (!desk || desk.sheet.id !== sheetId || !desk.desk.isConnected) return;
+    if (!ids.length) {
+      const overlay = desk.desk.querySelector<SVGElement>(draft);
+      if (value === null) overlay?.style.removeProperty("opacity");
+      else overlay?.style.setProperty("opacity", String(value));
+      return;
+    }
+    if (value === null && !previewed) return;
+    try {
+      const sheet = value === null ? desk.sheet : withShapeStyle(desk.sheet, ids, style(value));
+      paintAnnotationStyles.peek()?.(sheet, desk.document.selection, desk.desk);
+      previewed = value !== null;
+    } catch {
+      // The committed edit reports the same validation error through the popover.
+    }
+  };
+  const stopFrame = (): void => {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+  };
+  const preview = (value: number | null): void => {
+    if (value === null) {
+      stopFrame();
+      paint(null);
+      return;
+    }
+    pending = value;
+    if (!frame) frame = requestAnimationFrame(() => {
+      frame = 0;
+      paint(pending);
+    });
+  };
+  const commit = (apply: () => string | void): string | void => {
+    stopFrame();
+    const overlay = !ids.length ? editDesk()?.desk.querySelector<SVGElement>(draft) : null;
+    const refused = apply();
+    if (typeof refused !== "string") overlay?.style.removeProperty("opacity");
+    return refused;
+  };
+  return { preview, commit };
+}
+
+let closeOpacity: (() => void) | null = null;
+
+function openOpacity(anchor: HTMLButtonElement): void {
+  const wasOpen = anchor.getAttribute("aria-expanded") === "true";
+  closeOpacity?.();
+  closeColorPopover();
+  if (wasOpen) return;
+  const root = document.createElement("div");
+  root.className = "fs-pop opacity-pop";
+  root.setAttribute("role", "dialog");
+  root.setAttribute("aria-label", "Opacity");
+  const color = "#0062e6";
+  let value = Number(anchor.dataset.fsOpacity || 100) / 100;
+  let mixed = anchor.dataset.fsOpacity === "";
+  const filled = anchor.hasAttribute("data-opacity-fill");
+  const style = (next: number) => opacityEdit("both", next, filled);
+  const opacity = previewOpacity(anchor, style);
+  root.innerHTML = `<div class="opacity-pop-head"><span>Opacity</span><output></output></div>${alphaBarHtml(color, value)}<p class="fs-pop-error" role="alert" hidden></p>`;
+  const bar = root.querySelector<HTMLElement>(".cp-alpha")!;
+  const readout = root.querySelector("output")!;
+  const error = root.querySelector<HTMLElement>(".fs-pop-error")!;
+  const show = (next: number | null): void => {
+    const shown = next ?? value;
+    readout.value = next === null && mixed ? "Mixed" : `${Math.round(shown * 100)}%`;
+    paintAlphaBar(bar, color, shown);
+    if (next === null && mixed) bar.setAttribute("aria-valuetext", "Mixed opacity");
+  };
+  show(null);
+  document.body.append(root);
+  anchor.setAttribute("aria-expanded", "true");
+  let stop = floatBeside(root, anchor, { placement: "bottom-start", gap: 6 });
+  const cancel = bindAlphaDrag({
+    bar,
+    current: () => value,
+    preview: (next) => { opacity.preview(next); show(next); },
+    commit: (next) => {
+      const refused = opacity.commit(() => applyStyleEdit(anchor, style(next), true));
+      if (typeof refused === "string") {
+        error.hidden = false;
+        error.textContent = refused;
+        return false;
+      }
+      error.hidden = true;
+      value = next;
+      mixed = false;
+      const fresh = document.querySelector<HTMLButtonElement>("[data-opacity-pill]");
+      if (fresh && fresh !== anchor) {
+        stop();
+        anchor = fresh;
+        anchor.setAttribute("aria-expanded", "true");
+        stop = floatBeside(root, anchor, { placement: "bottom-start", gap: 6 });
+      }
+      show(null);
+    },
+  });
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    close(true);
+  };
+  const onDown = (event: PointerEvent): void => {
+    if (!root.contains(event.target as Node) && !anchor.contains(event.target as Node)) close(false);
+  };
+  function close(focus: boolean): void {
+    cancel();
+    stop();
+    root.remove();
+    document.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("pointerdown", onDown, true);
+    anchor.setAttribute("aria-expanded", "false");
+    if (focus) document.querySelector<HTMLElement>("[data-opacity-pill]")?.focus();
+    closeOpacity = null;
+  }
+  closeOpacity = () => close(false);
+  document.addEventListener("keydown", onKey, true);
+  document.addEventListener("pointerdown", onDown, true);
+  bar.focus();
+}
+
 function onClick(event: MouseEvent): void {
   const from = event.target instanceof Element ? event.target : null;
+  const pill = from?.closest<HTMLButtonElement>("[data-opacity-pill]");
+  if (pill) {
+    openOpacity(pill);
+    return;
+  }
   const swatch = from?.closest<HTMLButtonElement>("[data-fs-swatch]:not(:disabled)");
   if (swatch) {
     const which = swatch.dataset.fsSwatch === "line" ? "line" : "fill";
     const pct = swatch.dataset.fsOpacity ?? "100";
     // The same swatch after the panel draws itself anew: its row's kind and target.
     const key = ["data-fs-swatch", "data-fs-ids", "data-fs-tool"].map((name) => (swatch.hasAttribute(name) ? `[${name}="${CSS.escape(swatch.getAttribute(name)!)}"]` : "")).join("");
+    const opacity = previewOpacity(swatch, (value) => opacityEdit(which, value));
     openColorPopover({
       anchor: swatch,
       label: which === "line" ? "Outline color" : "Fill color",
@@ -171,6 +317,8 @@ function onClick(event: MouseEvent): void {
       opacity: pct === "" ? null : Math.min(100, Math.max(0, Number(pct) || 0)) / 100,
       findAnchor: () => document.querySelector<HTMLElement>(key),
       ...(which === "line" ? { byLayer: { on: swatch.hasAttribute("data-fs-by-layer"), color: swatchLayerColor(swatch), pick: () => applyStyleEdit(swatch, { stroke: { byLayer: { color: true } } }, true) } } : {}),
+      onPreviewOpacity: opacity.preview,
+      onPickOpacity: (value) => opacity.commit(() => applyStyleEdit(swatch, opacityEdit(which, value), true)),
       onPick: (hex, opacity) => {
         // Opacity rides along only when it moved, so a plain color pick reads "Fill: Solid blue".
         const alpha = opacity !== undefined && Math.round(opacity * 100) !== Number(swatch.dataset.fsOpacity ?? 100) ? { opacity } : {};

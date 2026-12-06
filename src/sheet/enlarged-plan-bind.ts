@@ -1,9 +1,11 @@
 import type { EnlargedPlanOp } from "../document/enlarged-plan-actions.ts";
 import { clampFrame, ENLARGED_MIN_IN, enlargedBounds } from "../document/enlarged-plans.ts";
+import type { PlotDocument } from "../document/model.ts";
+import { previewViewDevices } from "./view-tags.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { closetLabelIn, riserCloset } from "../document/closets.ts";
 import type { Closet } from "../document/links/types.ts";
-import { findViewport, frameSnapAt, paperToPlan, sheetViewports, snapFrame, type PaperRect } from "../document/viewports.ts";
+import { findViewport, frameSnapAt, paperToPlan, sheetViewports, snapFrame, viewportCrop, type PaperRect } from "../document/viewports.ts";
 import { repaintApp } from "../shell/contracts.ts";
 import { createSlot, type Slot } from "../shell/store.ts";
 import { PX_PER_IN } from "./camera.ts";
@@ -73,7 +75,7 @@ function placeFrame(frame: HTMLElement, box: PaperRect): void {
   frame.style.height = `${box.heightIn * PX_PER_IN}px`;
 }
 
-function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet; closets: readonly Closet[] }): void {
+function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet; document: () => PlotDocument | undefined; closets: readonly Closet[] }): void {
   const { frame, paper, sheet } = input;
   const id = frame.dataset.enlargedPlan ?? "";
   const vp = findViewport(sheet, id);
@@ -82,6 +84,40 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
   let drag: Drag | null = null;
   let box: PaperRect = { ...vp.frame };
   if (panningId === id) frame.classList.add("is-panning");
+  const picture = frame.querySelector<HTMLElement>(".enlarged-plan-view");
+  const world = picture?.querySelector<HTMLElement>(".enlarged-plan-world");
+  const cropLayer = picture?.querySelector<HTMLElement>("[data-enlarged-crop]");
+  const tags = frame.querySelector<HTMLElement>(".enlarged-plan-devices");
+  const originalCrop = viewportCrop(vp);
+  let draftFrame = 0;
+  let draft = vp;
+  const paintDraft = (): void => {
+    draftFrame = 0;
+    if (!frame.isConnected) return;
+    const crop = viewportCrop(draft);
+    const width = crop.widthIn * draft.k * PX_PER_IN;
+    const height = crop.heightIn * draft.k * PX_PER_IN;
+    if (picture) {
+      picture.style.left = `${(draft.frame.widthIn * PX_PER_IN - width) / 2}px`;
+      picture.style.top = `${(draft.frame.heightIn * PX_PER_IN - height) / 2}px`;
+      picture.style.width = `${width}px`;
+      picture.style.height = `${height}px`;
+    }
+    if (world) world.style.transform = `scale(${vp.k}) translate(${-crop.xIn * PX_PER_IN}px, ${-crop.yIn * PX_PER_IN}px)`;
+    if (cropLayer) {
+      // Keep the cached plan image at its own resolution while the crop changes.
+      cropLayer.style.inset = "0 auto auto 0";
+      cropLayer.style.width = `${originalCrop.widthIn * vp.k * PX_PER_IN}px`;
+      cropLayer.style.height = `${originalCrop.heightIn * vp.k * PX_PER_IN}px`;
+      cropLayer.style.translate = `${(originalCrop.xIn - crop.xIn) * vp.k * PX_PER_IN}px ${(originalCrop.yIn - crop.yIn) * vp.k * PX_PER_IN}px`;
+    }
+    const job = input.document();
+    if (tags && job) previewViewDevices(tags, job, sheet, draft, PX_PER_IN);
+  };
+  const showDraft = (next: typeof vp): void => {
+    draft = next;
+    if (!draftFrame) draftFrame = requestAnimationFrame(paintDraft);
+  };
   frame.addEventListener("pointerdown", (event) => {
     const target = event.target as HTMLElement | null;
     if (event.button !== 0 || target?.closest("[data-enlarged-card]")) return;
@@ -102,9 +138,9 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
     drag.moved = true;
     const at = paperInchesFromClient(paper, sheet, event.clientX, event.clientY);
     if (drag.kind === "pan") {
-      const dx = (at.xIn - drag.at.xIn) * PX_PER_IN;
-      const dy = (at.yIn - drag.at.yIn) * PX_PER_IN;
-      for (const layer of frame.querySelectorAll<HTMLElement>(".enlarged-plan-clip, .enlarged-plan-devices")) layer.style.translate = `${dx}px ${dy}px`;
+      const from = paperToPlan(vp, drag.at);
+      const to = paperToPlan(vp, at);
+      showDraft({ ...vp, center: { xIn: vp.center.xIn - (to.xIn - from.xIn), yIn: vp.center.yIn - (to.yIn - from.yIn) } });
       frame.dataset.live = JSON.stringify(at);
       return;
     }
@@ -119,6 +155,7 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
     const clamped = clampFrame(sheet, snapped.frame);
     showGuides(paper, snapped.guides);
     placeFrame(frame, clamped);
+    showDraft({ ...vp, frame: clamped });
     if (drag.kind === "resize") showKitSize(frame, clamped);
     frame.dataset.live = JSON.stringify(clamped);
   });
@@ -132,7 +169,7 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
     showKitSize(frame, null);
     showGuides(paper, []);
     placeFrame(frame, box);
-    for (const layer of frame.querySelectorAll<HTMLElement>(".enlarged-plan-clip, .enlarged-plan-devices")) layer.style.translate = "";
+    showDraft(vp);
     delete frame.dataset.live;
   };
   const finish = (event: PointerEvent): void => {
@@ -154,6 +191,8 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
       else repaint();
       return;
     }
+    if (draftFrame) cancelAnimationFrame(draftFrame);
+    paintDraft();
     pickEnlargedPlan(id);
     if (was.kind === "pan") {
       // The plan point under the press is now under the release: slide the view's middle by that much.
@@ -167,7 +206,16 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
     apply({ op: "frame", id, ...box }, was.kind === "move" ? "Moved the view" : "Resized the view");
   };
   frame.addEventListener("pointerup", finish);
-  frame.addEventListener("pointercancel", finish);
+  frame.addEventListener("pointercancel", () => {
+    if (!drag) return;
+    drag = null;
+    window.removeEventListener("keydown", onDragEsc, true);
+    showKitSize(frame, null);
+    showGuides(paper, []);
+    placeFrame(frame, box);
+    showDraft(vp);
+    delete frame.dataset.live;
+  });
   bindCard(frame, id, input.closets);
   bindShapeHandles(frame, paper, sheet, vp);
   const card = frame.querySelector<HTMLElement>("[data-enlarged-card]");
@@ -256,10 +304,10 @@ if (typeof window !== "undefined") {
 }
 
 /** Wires every added view on the desk; a press anywhere else on the paper lets go of the picked one. */
-export function bindEnlargedPlans(input: { root: ParentNode; paper: HTMLElement; sheet: Sheet; closets: readonly Closet[] }): void {
+export function bindEnlargedPlans(input: { root: ParentNode; paper: HTMLElement; sheet: Sheet; document: () => PlotDocument | undefined; closets: readonly Closet[] }): void {
   if (panningId && !findViewport(input.sheet, panningId)) panningId = null;
   for (const frame of input.root.querySelectorAll<HTMLElement>("[data-enlarged-plan]")) {
-    bindFrame({ frame, paper: input.paper, sheet: input.sheet, closets: input.closets });
+    bindFrame({ frame, paper: input.paper, sheet: input.sheet, document: input.document, closets: input.closets });
   }
   if (!pickedEnlargedPlan()) return;
   const letGo = (event: PointerEvent): void => {

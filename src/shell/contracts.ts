@@ -1,5 +1,5 @@
 import type { HistoryEntry } from "../document/history.ts";
-import type { PlotDocument } from "../document/model.ts";
+import type { PlotDocument, Sheet } from "../document/model.ts";
 import type { PlotSelection } from "../document/notes.ts";
 import type { PickItem } from "../document/select.ts";
 import type { HeadStyle } from "../document/shapes.ts";
@@ -43,6 +43,9 @@ export const MODE_WORD: Record<DeskFocus, string> = {
 
 export const selection: Store<PlotSelection | null> = createStore<PlotSelection | null>(null);
 
+/** Paint annotation styles in place during a drag without changing the document. */
+export const paintAnnotationStyles = createSlot<(sheet: Sheet, selection: PlotSelection, root: ParentNode) => void>("paintAnnotationStyles");
+
 /** W1's right rail calls this when he edits a property or clicks a row. */
 export const selectItems: Slot<(items: readonly PickItem[]) => void> = createSlot("selectItems");
 
@@ -62,10 +65,10 @@ export const setArrowheads: Slot<(shapeId: string, start: HeadChoice, end: HeadC
 // W2 owns the camera. W1's zoom stepper, W3's screen-pixel thresholds and W4's
 // zero-shift acceptance all read it, and none of them touch `desk.ts`. §7.5.
 
-export type ZoomChoice = "fit-sheet" | "fit-width" | "actual" | number;
+export type ZoomChoice = "fit-sheet" | "fit-width" | "fit-height" | "actual" | number;
 
 /** §7.5 — the readout menu, in the order it lists them. */
-export const ZOOM_CHOICES: readonly ZoomChoice[] = ["fit-sheet", "fit-width", "actual", 0.5, 0.75, 1.5, 2, 4];
+export const ZOOM_CHOICES: readonly ZoomChoice[] = ["fit-sheet", "fit-width", "fit-height", "actual", 0.5, 0.75, 1.5, 2, 4];
 
 /** §7.5 — range and step, Survey's (docs/research/handles-rotate-anchor.md section 7): 4000% at 72 to the inch is 3000% at Plot's 96, and Ctrl + and Ctrl - step by 1.25 (viewerShared.js TOOLBAR_ZOOM_STEP_FACTOR). */
 export const ZOOM_MIN = 0.04;

@@ -25,7 +25,7 @@ type Spec = {
 };
 
 export const KEYMAP = {
-  "command-line": { label: "Search every action", keys: ["$mod+k"] },
+  "command-line": { label: "Search actions, Blocks and Typicals", keys: ["$mod+k"] },
   undo: { label: "Undo", keys: ["$mod+z"] },
   redo: { label: "Redo", keys: ["$mod+y", "$mod+Shift+z"] },
   save: { label: "Save now", keys: ["$mod+s"] },
@@ -43,7 +43,7 @@ export const KEYMAP = {
   // Only while typing in a Text box or Callout on the plan (text-edit-bar.ts).
   "text-bold": { label: "Bold", keys: ["$mod+b"] },
   "fit-sheet": { label: "Fit page", keys: ["$mod+0"], also: ["$mod+Digit0", "$mod+Numpad0"] },
-  "zoom-actual": { label: "Zoom to 100%", keys: ["$mod+1"], also: ["$mod+Digit1", "$mod+Numpad1"] },
+  "fit-width": { label: "Fit width", keys: ["$mod+1"], also: ["$mod+Digit1", "$mod+Numpad1"] },
   "zoom-in": { label: "Zoom in", keys: ["$mod+Equal"], also: ["$mod+Shift+Equal", "$mod+NumpadAdd"] },
   "zoom-out": { label: "Zoom out", keys: ["$mod+Minus"], also: ["$mod+Shift+Minus", "$mod+NumpadSubtract"] },
   "zoom-selection": { label: "Zoom to selection", keys: ["Shift+z"] },

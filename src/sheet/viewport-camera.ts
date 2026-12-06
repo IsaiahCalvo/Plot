@@ -187,3 +187,14 @@ export function arrowToPlanAxis(dx: number, dy: number, turnDeg = liveTurn): { d
   if (Math.abs(t.dx) >= Math.abs(t.dy)) return { dx: Math.sign(t.dx) * len, dy: 0 };
   return { dx: 0, dy: Math.sign(t.dy) * len };
 }
+
+/** The measured bounds of the plan ink and furniture in client pixels. */
+export function unionClientBounds(nodes: Iterable<Element>): { left: number; top: number; right: number; bottom: number } | null {
+  let box: { left: number; top: number; right: number; bottom: number } | null = null;
+  for (const node of nodes) {
+    const rect = node.getBoundingClientRect();
+    if (!rect.width && !rect.height || getComputedStyle(node).visibility === "hidden") continue;
+    box = box ? { left: Math.min(box.left, rect.left), top: Math.min(box.top, rect.top), right: Math.max(box.right, rect.right), bottom: Math.max(box.bottom, rect.bottom) } : rect;
+  }
+  return box;
+}

@@ -143,6 +143,30 @@ export function bindPathwayEditing(input: {
     end();
   };
 
+  const routeAt = (event: PointerEvent, point: Point): Pathway | null => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest("[data-device-id], .handle, [data-cone-handle], [data-text-shape], .notes-frame, .marker")) return null;
+    const sheet = input.sheet;
+    const route = pathwayUnderPointer(sheet, point, input.zoom());
+    if (!route) return null;
+    const shapes = sheet.shapes.filter((shape) => !isLayerHidden(sheet.layerStates, shape.layerId));
+    return topShapeUnderPointer({ shapes, point, zoom: input.zoom() }) ? null : route;
+  };
+  let hovered: Element | null = null;
+  const hover = (next: Element | null): void => {
+    if (next === hovered) return;
+    hovered?.classList.remove("is-route-hover");
+    next?.classList.add("is-route-hover");
+    hovered = next;
+  };
+  input.viewport.addEventListener("pointermove", (event) => {
+    const route = event.pointerType !== "touch" && !event.buttons && !live && (input.press?.() ?? "all") === "all"
+      ? routeAt(event, input.pointFrom(event))
+      : null;
+    hover(route ? input.viewport.querySelector(`[data-pathway="${CSS.escape(route.id)}"]`) : null);
+  });
+  input.viewport.addEventListener("pointerleave", () => hover(null));
+
   input.viewport.addEventListener(
     "pointerdown",
     (event) => {
@@ -166,13 +190,10 @@ export function bindPathwayEditing(input: {
         return;
       }
       if (owner === "grips") return;
-      // A Device, a grip or a handle of something else keeps its own press.
-      if (target?.closest("[data-device-id], .handle, [data-cone-handle], [data-text-shape], .notes-frame, .marker")) return;
+      hover(null);
       const point = input.pointFrom(event);
-      const pathway = pathwayUnderPointer(sheet, point, input.zoom());
+      const pathway = routeAt(event, point);
       if (!pathway) return;
-      const shapes = sheet.shapes.filter((shape) => !isLayerHidden(sheet.layerStates, shape.layerId));
-      if (topShapeUnderPointer({ shapes, point, zoom: input.zoom() })) return;
       const item: PickItem = { kind: "pathway", id: pathway.id };
       const now = selectionItems(input.document.selection);
       input.onSelectItems?.(event.shiftKey ? togglePick(now, item) : [item]);

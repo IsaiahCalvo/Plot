@@ -23,7 +23,11 @@ export function viewJob(document: PlotDocument, sheet: Sheet, vp: PlotViewport):
   let byView = memo.get(document);
   if (!byView) memo.set(document, (byView = new Map()));
   const key = `${sheet.id}|${vp.id}`;
-  const kept = byView.get(key);
+  return buildViewJob(document, sheet, vp, byView, key);
+}
+
+function buildViewJob(document: PlotDocument, sheet: Sheet, vp: PlotViewport, cache?: Map<string, ViewJob>, key = ""): ViewJob {
+  const kept = cache?.get(key);
   if (kept && kept.sheet.id === sheet.id) return kept;
   const seen = { ...sheetSeenBy(sheet, vp), shapes: [], pathways: [] } as Sheet;
   const job: ViewJob = {
@@ -34,13 +38,16 @@ export function viewJob(document: PlotDocument, sheet: Sheet, vp: PlotViewport):
       sections: document.sections.map((section) => (section.sheets.some((item) => item.id === sheet.id) ? { ...section, sheets: section.sheets.map((item) => (item.id === sheet.id ? seen : item)) } : section)),
     },
   };
-  byView.set(key, job);
+  cache?.set(key, job);
   return job;
 }
 
 /** The view's Devices as a still layer, set at the main Viewport's corner so their paper spots line up; the frame clips them. */
 export function viewDevicesHtml(document: PlotDocument, sheet: Sheet, vp: PlotViewport, px: number): string {
-  const job = viewJob(document, sheet, vp);
+  return viewDeviceMarkup(viewJob(document, sheet, vp), sheet, vp, px);
+}
+
+function viewDeviceMarkup(job: ViewJob, sheet: Sheet, vp: PlotViewport, px: number): string {
   if (job.document.devices.length === 0) return "";
   const view = viewportBoxInches(sheet);
   const layer = renderDeviceLayerHtml({ document: job.document, sheetId: sheet.id, selectedDeviceId: null, pxPerIn: px, still: true })
@@ -60,4 +67,13 @@ export function layoutViewTags(root: ParentNode, document: PlotDocument, sheet: 
     const job = viewJob(document, sheet, vp);
     layoutDeviceTags(holder, paperTagsFor(job.document, job.sheet));
   }
+}
+
+
+export function previewViewDevices(container: HTMLElement, document: PlotDocument, sheet: Sheet, vp: PlotViewport, px: number): void {
+  const job = buildViewJob(document, sheet, vp);
+  container.innerHTML = viewDeviceMarkup(job, sheet, vp, px);
+  const holder = container.querySelector<HTMLElement>("[data-view-tags]");
+  if (!holder) return;
+  layoutDeviceTags(holder, paperTagsFor(job.document, job.sheet), false, undefined, true);
 }
