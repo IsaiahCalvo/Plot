@@ -73,7 +73,7 @@ export async function startSuite(): Promise<void> {
       const email = session?.user.email ?? null;
       if (email !== state.email) set(email ? { email } : { email: null, projects: [], jobs: [], online: false, problem: "" });
     });
-    if (data.session) await refreshSuite();
+    if (data.session) void refreshSuite();
   } catch {
     set({ ready: true });
   }
@@ -95,6 +95,23 @@ export async function signIn(email: string, password: string, captchaToken?: str
     set({ email: data.user?.email ?? email.trim() });
     await refreshSuite();
     return null;
+  } catch (error) {
+    return signInWords(error instanceof Error ? error.message : String(error));
+  }
+}
+
+export type OAuthProvider = "google" | "azure";
+
+export async function signInWithProvider(provider: OAuthProvider): Promise<string | null> {
+  try {
+    const { error } = await suite().auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo: window.location.origin + "/",
+        ...(provider === "azure" ? { scopes: "email" } : {}),
+      },
+    });
+    return error ? signInWords(error.message) : null;
   } catch (error) {
     return signInWords(error instanceof Error ? error.message : String(error));
   }

@@ -134,8 +134,14 @@ export const SAVE_WORD: Record<SaveState, string> = {
   readonly: "Read-only",
 };
 
+let hostedSaveWord: () => string | undefined = () => undefined;
+
+export function setHostedSaveWord(source: () => string | undefined): void {
+  hostedSaveWord = source;
+}
+
 export function saveWord(value: SaveState, online = globalThis.navigator?.onLine): string {
-  return value === "saved" && online === false ? "Offline" : SAVE_WORD[value];
+  return (value === "saved" && hostedSaveWord()) || (value === "saved" && online === false ? "Offline" : SAVE_WORD[value]);
 }
 
 /**

@@ -499,7 +499,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
     <div class="dialog-backdrop" data-print-dialog data-page-count="${prompt.pageCount}" data-page-numbers="${escapeAttr((prompt.numbers ?? []).join(" "))}" data-lockable-at="${(prompt.lockableAt ?? []).map((on) => (on ? "1" : "0")).join("")}">
       <div class="dialog print-dialog" role="dialog" aria-modal="true" aria-labelledby="print-set-title" tabindex="-1">
         <div class="dialog-head">
-          <h2 id="print-set-title">Issue</h2>
+          <h2 id="print-set-title">Issue Revision</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-print-cancel aria-label="Close" ${disabled}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
         <p class="dialog-sub">One PDF of this Project's Pages, all on one paper size.</p>

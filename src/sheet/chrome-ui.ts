@@ -8,7 +8,7 @@ import { noteFromToastHtml } from "../shell/status-strip.ts";
 import { keyText } from "../shell/keymap.ts";
 import { nightlyRowHtml } from "../shell/nightly.ts";
 import { landingSkeletonHtml } from "../shell/skeleton.ts";
-import { homeBlocksHtml, homeNavHtml, homeTitle, homeTypicalsHtml, sharedProjectsHtml, type HomeDestination } from "../shell/home.ts";
+import { homeBlocksHtml, homeNavHtml, homeTitle, homeTypicalsHtml, projectsHtml, type HomeProject, type HomeDestination } from "../shell/home.ts";
 import { homeTemplatesHtml } from "../shell/job-templates.ts";
 
 /**
@@ -121,7 +121,7 @@ export function renderFileMenuHtml(input: {
         <div class="menu-rule"></div>
         <button type="button" class="menu-item" role="menuitem" id="save-plot" ${input.busy ? "disabled" : ""}>${icon("save")}<span>Save now</span><kbd>${keyText("save")}</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-add-sheet="B" ${input.busy ? "disabled" : ""}>${icon("plus")}<span>Add a Page</span></button>
-        <button type="button" class="menu-item" role="menuitem" data-export-kvjob ${input.busy ? "disabled" : ""}>${icon("file")}<span>Export for Survey (.kvjob)</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-open-export aria-haspopup="dialog" ${input.busy ? "disabled" : ""}>${icon("fileDown")}<span>Export…</span></button>
         <button type="button" class="menu-item" role="menuitem" data-import-field-changes ${input.busy ? "disabled" : ""}>${icon("file")}<span>Import field changes…</span></button>
         <button type="button" class="menu-item" role="menuitem" data-import-walk ${input.busy ? "disabled" : ""}>${icon("file")}<span>Import a walk (.kvjob)…</span></button>
         <button type="button" class="menu-item" role="menuitem" data-open-purge ${input.busy ? "disabled" : ""}>${icon("eraser")}<span>Clean up unused items…</span></button>
@@ -143,6 +143,8 @@ export function renderCreateProjectDialogHtml(input: {
   title?: string;
   jobFolder: string;
   projectName: string;
+  hosted?: boolean;
+  site?: string;
   jobFolders: readonly string[];
   jobError: string;
   nameError: string;
@@ -160,25 +162,26 @@ export function renderCreateProjectDialogHtml(input: {
     <div class="dialog-backdrop" data-create-dialog>
       <div class="dialog create-dialog" role="dialog" aria-modal="true" aria-labelledby="create-project-title">
         <h2 id="create-project-title">${escapeAttr(input.title ?? "New Project")}</h2>
-        ${input.startHtml ?? ""}
         <form id="create-form">
-          <label>Job folder
+          ${input.hosted ? "" : `<label>Job folder
             <span class="field-pick"><input id="job-folder" data-kind="file-name" list="job-folders" maxlength="${PLOT_NAME_MAX}" value="${escapeAttr(input.jobFolder)}" autocomplete="off" placeholder="Like Main Street Library" ${input.jobError ? `aria-invalid="true" aria-describedby="job-folder-error"` : ""} /><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
             ${input.jobError ? `<span class="field-error" id="job-folder-error" role="alert">${escapeAttr(input.jobError)}</span>` : ""}
           </label>
-          <datalist id="job-folders">${jobOptions}</datalist>
+          <datalist id="job-folders">${jobOptions}</datalist>`}
           <label>Project name
-            <input id="project-name" data-kind="file-name" maxlength="${PLOT_NAME_MAX}" value="${escapeAttr(input.projectName)}" placeholder="Same as the job folder" autocomplete="off" ${input.nameError ? `aria-invalid="true" aria-describedby="project-name-error"` : ""} />
+            <input id="project-name" data-kind="file-name" maxlength="${PLOT_NAME_MAX}" value="${escapeAttr(input.projectName)}" placeholder="${input.hosted ? "Like Main Street Library" : "Same as the job folder"}" autocomplete="off" ${input.nameError ? `aria-invalid="true" aria-describedby="project-name-error"` : ""} />
             ${input.nameError ? `<span class="field-error" id="project-name-error" role="alert">${escapeAttr(input.nameError)}</span>` : ""}
           </label>
-          <label>Systems
+          ${input.hosted ? `<label>Site (optional)
+            <input id="project-site" data-kind="name" value="${escapeAttr(input.site ?? "")}" autocomplete="off" />
+          </label>${input.startHtml ?? ""}` : `${input.startHtml ?? ""}<label>Systems
             <input id="systems-description" data-kind="name" value="${escapeAttr(input.systemsDescription ?? "")}" placeholder="Like Access Control and Video Surveillance" autocomplete="off" />
             <span class="field-hint">Prints in every title block. You can change it later.</span>
           </label>
           <label>Job number (optional)
             <input id="job-number" data-kind="name" value="${escapeAttr(input.jobNumber ?? "")}" placeholder="Like 24-117" autocomplete="off" />
             <span class="field-hint">Prints only when you type one.</span>
-          </label>${input.shareHtml ?? ""}
+          </label>`}${input.shareHtml ?? ""}
           <div class="dialog-actions">
             <button type="button" class="p-btn" data-create-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
             <button type="submit" class="p-btn is-primary" id="create" ${input.busy ? "disabled" : ""}>Create</button>
@@ -249,6 +252,8 @@ export type LandingPlot = {
   /** Why the file will not open; absent or null when it opens. */
   damage?: string | null;
   projectName?: string | null;
+  projectLabel?: string;
+  remote?: { id: string; available: boolean };
   /** Its id, where it is shared and its size, for Survey's job list (KAL-580). */
   share?: PlotShareFacts;
 };
@@ -271,11 +276,21 @@ export type LandingSuite = {
 
 /** One Project row: its name, the job folder it lives in, when it was saved; a press opens it. */
 function landingRowHtml(plot: LandingPlot, current = false, suite?: LandingSuite, canDelete = false): string {
-  const name = plot.name.replace(/\.plt$/i, "");
-  const where = plot.jobFolder ? `${plot.jobFolder} · ${plot.name}` : plot.name;
+  const name = plot.projectName || plot.name.replace(/\.plt$/i, "");
+  if (plot.remote) {
+    return `<li class="landing-elsewhere-row" data-elsewhere-job="${escapeAttr(plot.remote.id)}">
+      <span class="landing-row-ic">${icon("file", 16)}</span>
+      <span class="landing-row-title">${escapeAttr(name)}</span>
+      <span class="landing-row-meta"><span class="landing-row-job">${escapeAttr(plot.projectLabel ?? "")}</span><span class="landing-row-when num">${escapeAttr(savedWhen(plot.modifiedAt))}</span></span>
+      <span class="landing-elsewhere-go">${plot.remote.available
+        ? `<button type="button" class="p-btn is-ghost landing-copy" aria-label="Copy ${escapeAttr(name)} to this device" data-suite-copy="${escapeAttr(plot.remote.id)}">${icon("fileDown", 16)}Copy to this device</button>`
+        : "File pending"}</span>
+    </li>`;
+  }
+  const where = plot.projectLabel ? `${plot.projectLabel} · ${name}` : name;
   const damaged = Boolean(plot.damage);
   // A folder named as its Project says nothing new: at phone width the Saved time takes its line.
-  const sameFolder = (plot.jobFolder ?? "").toLowerCase() === name.toLowerCase();
+  const sameFolder = !plot.projectLabel && (plot.jobFolder ?? "").toLowerCase() === name.toLowerCase();
   const tip = damaged ? String(plot.damage) : where;
   const sharedIn = suite && !damaged ? suite.sharedIn(plot) : "";
   const badge = damaged
@@ -297,7 +312,7 @@ function landingRowHtml(plot: LandingPlot, current = false, suite?: LandingSuite
             <button type="button" class="landing-row${damaged ? " is-damaged" : ""}" data-open-path="${escapeAttr(plot.path)}" aria-label="Open ${escapeAttr(where)}${damaged ? `. ${escapeAttr(tip)}` : ""}" aria-current="${current ? "true" : "false"}" data-tip="${escapeAttr(tip)}">
               <span class="landing-row-ic">${icon(damaged ? "warn" : "file", 16)}</span>
               <span class="landing-row-name"><span class="landing-row-title">${escapeAttr(name)}</span>${badge}</span>
-              <span class="landing-row-meta"><span class="landing-row-job${sameFolder ? " is-same" : ""}">${escapeAttr(plot.jobFolder ?? "")}</span><span class="landing-row-when num">${escapeAttr(savedWhen(plot.modifiedAt))}</span></span>
+              <span class="landing-row-meta"><span class="landing-row-job${sameFolder ? " is-same" : ""}">${escapeAttr(plot.projectLabel ?? plot.jobFolder ?? "")}</span><span class="landing-row-when num">${escapeAttr(savedWhen(plot.modifiedAt))}</span></span>
               <span class="landing-row-go">${icon("enter", 14)}</span>
             </button>${share}${remove}
           </li>`;
@@ -308,7 +323,7 @@ export type LandingSort = "saved" | "name";
 
 function sortedPlots(plots: readonly LandingPlot[], sort: LandingSort = "saved"): LandingPlot[] {
   // By the name the row shows, without .plt, so "School" comes before "School Annex" (UI audit 34).
-  const shown = (plot: LandingPlot) => plot.name.replace(/\.plt$/i, "");
+  const shown = (plot: LandingPlot) => plot.projectName || plot.name.replace(/\.plt$/i, "");
   const byName = (a: LandingPlot, b: LandingPlot) => shown(a).localeCompare(shown(b)) || (a.jobFolder ?? "").localeCompare(b.jobFolder ?? "");
   const savedAt = (plot: LandingPlot) => (plot.modifiedAt ? Date.parse(plot.modifiedAt) || 0 : 0);
   return [...plots].sort(sort === "name" ? byName : (a, b) => savedAt(b) - savedAt(a) || byName(a, b));
@@ -318,7 +333,7 @@ function sortedPlots(plots: readonly LandingPlot[], sort: LandingSort = "saved")
 function matchingPlots(plots: readonly LandingPlot[], query: string): LandingPlot[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return plots.filter((plot) => {
-    const text = `${plot.name.replace(/\.plt$/i, "")} ${plot.jobFolder ?? ""}`.toLowerCase();
+    const text = `${plot.projectName || plot.name.replace(/\.plt$/i, "")} ${plot.projectLabel ?? plot.jobFolder ?? ""}`.toLowerCase();
     return words.every((word) => text.includes(word));
   });
 }
@@ -331,14 +346,14 @@ export function renderLandingResultsHtml(plots: readonly LandingPlot[], view: { 
     return `
         <div class="landing-empty">
           <p class="landing-empty-title">No ${title} match “${escapeAttr(view.query.trim())}”</p>
-          <p class="landing-empty-note">Search looks in the name and job folder.</p>
+          <p class="landing-empty-note">Search looks in the document and project names.</p>
         </div>`;
   }
   // Each row hides a folder named as its Project; when every row does, the
   // column's head goes too, so no heading stands over a blank column (KAL-798).
   const anyFolder = shown.some((plot) => plot.jobFolder && plot.jobFolder.toLowerCase() !== plot.name.replace(/\.plt$/i, "").toLowerCase());
   return `
-        <div class="landing-cols${suite ? " is-signed-in" : ""}${canDelete ? " has-delete" : ""}" aria-hidden="true"><span>Name</span><span>${anyFolder ? "Job folder" : ""}</span><span>Saved</span></div>
+        <div class="landing-cols${suite ? " is-signed-in" : ""}${canDelete ? " has-delete" : ""}" aria-hidden="true"><span>Name</span><span>${title === "Documents" ? "Project" : anyFolder ? "Job folder" : ""}</span><span>Saved</span></div>
         <ul class="landing-list${suite ? " is-signed-in" : ""}${canDelete ? " has-delete" : ""}" aria-label="${title}">${shown.map((plot) => landingRowHtml(plot, false, suite, canDelete)).join("")}
         </ul>`;
 }
@@ -348,7 +363,7 @@ function landingListHtml(plots: readonly LandingPlot[], view: { sort: LandingSor
     return `
         <div class="landing-empty">
           <p class="landing-empty-title">No ${view.listTitle === "Documents" ? "Documents" : "Projects"} yet</p>
-          <p class="landing-empty-note">Start with New Project, or Open a saved Project (.plt).</p>
+          <p class="landing-empty-note">Start with New Project, or open a saved project.</p>
           <p class="landing-empty-actions">
             <button type="button" class="p-btn is-primary" data-landing-start="create">${icon("plus", 16)}New Project</button>
             <button type="button" class="p-btn" data-landing-start="open">${icon("folder", 16)}Open…</button>
@@ -384,6 +399,7 @@ export function renderLandingDeskHtml(
     sort?: LandingSort;
     query?: string;
     destination?: HomeDestination;
+    projects?: readonly HomeProject[];
     selectedProject?: { id: string; name: string };
     projectMessage?: string | null;
     projectReadOnly?: boolean;
@@ -401,8 +417,9 @@ export function renderLandingDeskHtml(
   const listTitle = destination === "documents" || input.selectedProject ? "Documents" as const : "Projects" as const;
   const view = { sort: input.sort ?? "saved", query: input.query ?? "", listTitle };
   const count = `${plots.length} ${plots.length === 1 ? listTitle.slice(0, -1) : listTitle}`;
-  const groups = destination === "projects" && !input.selectedProject
-    ? sharedProjectsHtml(input.account?.projects ?? []) : "";
+  const projectIndex = destination === "projects" && !input.selectedProject;
+  const projects = input.projects ?? [];
+  const groups = projectIndex && projects.length ? projectsHtml(projects) : "";
   const list = () => input.loading && plots.length === 0
     ? landingSkeletonHtml()
     : plots.length === 0 && (input.selectedProject || groups || input.account?.afterHtml)
@@ -428,14 +445,14 @@ export function renderLandingDeskHtml(
             ${input.selectedProject || input.projectMessage ? '<button type="button" class="p-btn is-ghost home-back" data-home-view="projects">All projects</button>' : ""}
             <div class="landing-head">
               <h1 class="landing-title" tabindex="-1">${escapeAttr(input.selectedProject?.name ?? homeTitle(destination))}</h1>
-              ${isList && !input.projectMessage && plots.length > 0 ? `<span class="landing-count num">${count}</span>${landingToolsHtml(view)}` : ""}
+              ${isList && !projectIndex && !input.projectMessage && plots.length > 0 ? `<span class="landing-count num">${count}</span>${landingToolsHtml(view)}` : ""}
             </div>
             ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}
             ${input.account?.noteHtml ?? ""}
             ${input.projectReadOnly ? '<p class="landing-empty-note">You can view this project. Ask an editor to add documents.</p>' : ""}
             ${input.walkToReview ? `<p class="landing-note"><button type="button" class="p-btn is-primary" data-review-walk ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? "Loading walkthrough…" : "Review walkthrough from Walkthru"}</button></p>` : ""}
             ${input.projectMessage ? `<p class="landing-empty-note" role="status">${escapeAttr(input.projectMessage)}</p>`
-              : isList ? `${groups}${list()}${input.account?.afterHtml ?? ""}`
+              : isList ? `${groups || list()}${projectIndex ? "" : input.account?.afterHtml ?? ""}`
               : destination === "templates" ? homeTemplatesHtml()
                 : destination === "blocks" ? homeBlocksHtml() : `<div data-home-typicals>${homeTypicalsHtml()}</div>`}
           </main>

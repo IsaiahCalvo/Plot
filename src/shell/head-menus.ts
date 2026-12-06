@@ -6,8 +6,8 @@ import { tipAttrs } from "./tooltip.ts";
  * them (docs/suite/SUITE-RULES.md "Where things sit"), and where Rayon keeps
  * them in this same header:
  *
- * - **Share**, left of Issue: share this job in a Survey Project, then the
- *   exports. The exports stay in the File menu too, so nothing moved away.
+ * - **Share**, left of Issue: share this job in a Survey Project.
+ * - **Export** opens the same format picker as File on desktop and phone.
  * - **Your picture**, at the right end: Sign in or who is signed in, Settings,
  *   Sign out.
  *
@@ -24,7 +24,8 @@ export type HeadItem = { readonly id: string; readonly label: string; readonly i
 
 export type HeadActions = {
   share: () => void;
-  exportKvjob: () => void;
+  export: (format: ExportFormat) => void;
+  canExportCad: () => boolean;
   signIn: () => void;
   signOut: () => void;
   settings: () => void;
@@ -52,12 +53,12 @@ export function openHeadMenu(): HeadMenu | null {
   return open;
 }
 
-/** Share first, then the exports, as Survey's Share menu has them. */
+/** Share the open drawing in a Survey project. */
 export function shareMenuItems(view: AccountView): HeadItem[] {
   const share: HeadItem[] = view.available
-    ? [{ id: "share", label: view.email ? "Share in a Survey Project…" : "Sign in to share…", icon: "share" }, "rule"]
+    ? [{ id: "share", label: view.email ? "Share in a Survey Project…" : "Sign in to share…", icon: "share" }]
     : [];
-  return [...share, { id: "export-kvjob", label: "Export for Survey (.kvjob)", icon: "file" }];
+  return share;
 }
 
 export function accountMenuItems(view: AccountView): HeadItem[] {
@@ -78,12 +79,13 @@ function popHtml(key: HeadMenu, label: string, inner: string): string {
 }
 
 /** The Share button and its menu: an icon-only 28px chrome button. */
-export function headShareHtml(view: AccountView = accountView()): string {
+export function headShareHtml(view: AccountView = accountView(), busy = false): string {
   const shown = open === "share";
-  return `<div class="head-menu">
-        <button type="button" class="icon-btn head-share" data-head-menu="share" aria-haspopup="menu" aria-expanded="${shown}" aria-controls="head-menu-share" aria-label="Share or export" ${tipAttrs("Share or export", null, "bottom")}>${icon("share")}</button>
-        ${popHtml("share", "Share or export", itemsHtml(shareMenuItems(view)))}
-      </div>`;
+  return `${view.available ? `<div class="head-menu">
+        <button type="button" class="icon-btn head-share" data-head-menu="share" aria-haspopup="menu" aria-expanded="${shown}" aria-controls="head-menu-share" aria-label="Share" ${tipAttrs("Share", null, "bottom")}>${icon("share")}</button>
+        ${popHtml("share", "Share", itemsHtml(shareMenuItems(view)))}
+      </div>` : ""}
+    <button type="button" class="p-btn head-export" data-open-export aria-haspopup="dialog" ${busy ? "disabled" : ""} ${tipAttrs("Export", null, "bottom")}>${icon("fileDown", 16)}<span>Export</span></button>`;
 }
 
 /** The first letter of the email, or nothing (the person glyph shows). */
@@ -142,10 +144,16 @@ export function installHeadMenus(actions: HeadActions): void {
   const marks = globalThis as unknown as Record<string, boolean>;
   if (typeof document === "undefined" || marks.__plotHeadMenus) return;
   marks.__plotHeadMenus = true;
-  const run: Record<string, () => void> = { share: actions.share, "export-kvjob": actions.exportKvjob, "sign-in": actions.signIn, "sign-out": actions.signOut, settings: actions.settings };
+  const run: Record<string, () => void> = { share: actions.share, "sign-in": actions.signIn, "sign-out": actions.signOut, settings: actions.settings };
   document.addEventListener("click", (event) => {
     const from = event.target instanceof Element ? event.target : null;
     if (!from) return;
+    const trigger = from.closest<HTMLElement>("[data-open-export]");
+    if (trigger) {
+      closeHeadMenu();
+      openExportMenu(actions, trigger);
+      return;
+    }
     const button = from.closest<HTMLElement>("[data-head-menu]");
     if (button) return void toggle(button);
     const item = from.closest<HTMLElement>("[data-head-pop] [data-head-item]");
@@ -164,4 +172,43 @@ export function installHeadMenus(actions: HeadActions): void {
     closeHeadMenu();
     document.querySelector<HTMLElement>(`[data-head-menu="${was}"]`)?.focus({ preventScroll: true });
   }, true);
+}
+
+const exportItems = [
+  ["pdf", "PDF", "file"],
+  ["pptx", "PowerPoint (.pptx)", "sheet"],
+  ["xlsx", "Excel Schedules (.xlsx)", "sheet"],
+  ["dxf", "CAD (.dxf)", "ruler"],
+  ["survey", "Send to Survey", "share"],
+  ["backup", "Save backup", "save"],
+] as const satisfies readonly (readonly [string, string, IconName])[];
+
+export type ExportFormat = (typeof exportItems)[number][0];
+
+export function exportMenuHtml(canExportCad: boolean): string {
+  return `<dialog class="dialog export-menu" aria-labelledby="export-menu-title">
+    <div class="export-menu-head"><h2 id="export-menu-title">Export</h2><form method="dialog"><button class="p-btn is-icon" aria-label="Close Export">${icon("x", 16)}</button></form></div>
+    ${exportItems.map(([id, label, glyph]) => `${id === "survey" ? '<div class="menu-rule"></div>' : ""}
+      <button type="button" class="menu-item" data-export-format="${id}" ${id === "dxf" && !canExportCad ? 'disabled title="Open a drawing to export CAD"' : ""}>${icon(glyph, 16)}<span>${label}</span></button>`).join("")}
+  </dialog>`;
+}
+
+function openExportMenu(actions: HeadActions, trigger: HTMLElement): void {
+  if (document.querySelector(".export-menu")) return;
+  const template = document.createElement("template");
+  template.innerHTML = exportMenuHtml(actions.canExportCad());
+  const menu = template.content.firstElementChild as HTMLDialogElement;
+  document.body.append(menu);
+  menu.addEventListener("close", () => {
+    menu.remove();
+    trigger.focus();
+  }, { once: true });
+  menu.addEventListener("click", (event) => {
+    const item = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-export-format]") : null;
+    if (!item || item.disabled) return;
+    menu.close();
+    menu.remove();
+    actions.export(item.dataset.exportFormat as ExportFormat);
+  });
+  menu.showModal();
 }

@@ -36,33 +36,51 @@ const PICTURE_PPI = 200;
 const PICTURE_MAX_PX = 6000;
 
 /** The picture's size in pixels and the scale that draws a page of `pageW` by `pageH` points at it. */
-export function pictureSize(part: PagePart, pageW: number, pageH: number): { width: number; height: number; scale: number } {
+export function pictureSize(part: PagePart, pageW: number, pageH: number, maxPixels = PICTURE_MAX_PX): { width: number; height: number; scale: number } {
   const wPt = (part.x1 - part.x0) * pageW;
   const hPt = (part.y1 - part.y0) * pageH;
-  const scale = Math.min(PICTURE_PPI / 72, PICTURE_MAX_PX / Math.max(wPt, hPt, 1));
+  const scale = Math.min(PICTURE_PPI / 72, maxPixels / Math.max(wPt, hPt, 1));
   return { width: Math.max(1, Math.round(wPt * scale)), height: Math.max(1, Math.round(hPt * scale)), scale };
 }
 
-async function pictureOf(bytes: Uint8Array, part: PagePart): Promise<Blob> {
-  const [{ pdfjs }, { pdfRenderOptions }] = await Promise.all([import("./pdfjs.ts"), import("./underlay-raster.ts")]);
-  const pdf = await pdfjs.getDocument({ data: bytes, disableAutoFetch: true, disableStream: true }).promise;
+export async function openPicturePdf(bytes: Uint8Array) {
+  const { pdfjs } = await import("./pdfjs.ts");
+  return pdfjs.getDocument({ data: bytes, disableAutoFetch: true, disableStream: true }).promise;
+}
+
+export async function pdfPagePicture(
+  page: Awaited<ReturnType<Awaited<ReturnType<typeof openPicturePdf>>["getPage"]>>,
+  part: PagePart = { x0: 0, y0: 0, x1: 1, y1: 1 },
+  maxPixels = PICTURE_MAX_PX,
+): Promise<{ blob: Blob; width: number; height: number }> {
+  const { pdfRenderOptions } = await import("./underlay-raster.ts");
+  const base = page.getViewport({ scale: 1 });
+  const size = pictureSize(part, base.width, base.height, maxPixels);
+  const viewport = page.getViewport({ scale: size.scale, offsetX: -part.x0 * base.width * size.scale, offsetY: -part.y0 * base.height * size.scale });
+  const canvas = document.createElement("canvas");
+  canvas.width = size.width;
+  canvas.height = size.height;
   try {
-    const page = await pdf.getPage(1);
-    const base = page.getViewport({ scale: 1 });
-    const size = pictureSize(part, base.width, base.height);
-    const viewport = page.getViewport({ scale: size.scale, offsetX: -part.x0 * base.width * size.scale, offsetY: -part.y0 * base.height * size.scale });
-    const canvas = document.createElement("canvas");
-    canvas.width = size.width;
-    canvas.height = size.height;
     const context = canvas.getContext("2d", { alpha: false });
     if (!context) throw new Error("Plot can't draw the picture");
-    // The paper is white on the clipboard whatever the app's mode: it is the Page.
     context.fillStyle = "#fff";
     context.fillRect(0, 0, size.width, size.height);
     await page.render({ canvasContext: context, canvas, viewport, ...pdfRenderOptions() }).promise;
-    return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Plot can't make the picture"))), "image/png"));
+    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Plot can't make the picture")), "image/png"));
+    return { blob, width: size.width, height: size.height };
   } finally {
-    void pdf.destroy();
+    canvas.width = 0;
+    canvas.height = 0;
+    page.cleanup();
+  }
+}
+
+async function pictureOf(bytes: Uint8Array, part: PagePart): Promise<Blob> {
+  const pdf = await openPicturePdf(bytes);
+  try {
+    return (await pdfPagePicture(await pdf.getPage(1), part)).blob;
+  } finally {
+    await pdf.destroy();
   }
 }
 

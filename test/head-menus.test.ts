@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createProject } from "../src/document/index.ts";
 import { renderPropsHeaderHtml } from "../src/shell/context-rail.ts";
-import { accountMenuItems, avatarLetter, headAccountHtml, headShareHtml, setAccountSource, shareMenuItems, type HeadItem } from "../src/shell/head-menus.ts";
+import { accountMenuItems, avatarLetter, exportMenuHtml, headAccountHtml, headShareHtml, setAccountSource, shareMenuItems, type HeadItem } from "../src/shell/head-menus.ts";
 import { iconNames } from "../src/shell/icons.ts";
 
 // The header's Share and account menus (docs/suite/SUITE-RULES.md "Where things sit"): Share with
@@ -16,23 +16,28 @@ const labels = (items: readonly HeadItem[]): string[] => items.map((item) => (it
 afterEach(() => setAccountSource(() => DEMO));
 
 describe("the Share menu", () => {
-  it("leads with Share, then a line, then the File menu's export", () => {
-    expect(labels(shareMenuItems(IN))).toEqual(["Share in a Survey Project…", "—", "Export for Survey (.kvjob)"]);
+  it("offers the shared project action", () => {
+    expect(labels(shareMenuItems(IN))).toEqual(["Share in a Survey Project…"]);
   });
 
   it("offers Sign in when nobody is signed in", () => {
-    expect(labels(shareMenuItems(OUT))).toEqual(["Sign in to share…", "—", "Export for Survey (.kvjob)"]);
+    expect(labels(shareMenuItems(OUT))).toEqual(["Sign in to share…"]);
   });
 
-  it("keeps only the export where Plot can't reach Survey (the hosted demo)", () => {
-    expect(labels(shareMenuItems(DEMO))).toEqual(["Export for Survey (.kvjob)"]);
+  it("keeps Export available without a Suite account", () => {
+    expect(labels(shareMenuItems(DEMO))).toEqual([]);
+    expect(headShareHtml(DEMO)).toContain("data-open-export");
+    const menu = exportMenuHtml(false);
+    for (const label of ["PDF", "PowerPoint (.pptx)", "Excel Schedules (.xlsx)", "CAD (.dxf)", "Send to Survey", "Save backup"]) {
+      expect(menu).toContain(`>${label}</span>`);
+    }
   });
 
-  it("is one icon-only button with Lucide share-2 and the tip Share or export", () => {
+  it("is one icon-only button with Lucide share-2 and a separate Export button", () => {
     const html = headShareHtml(IN);
     expect(iconNames()).toContain("share");
     expect(html).toContain('href="#ic-share"');
-    expect(html).toContain('data-tip="Share or export"');
+    expect(html).toContain('data-tip="Share"');
     expect(html).toMatch(/aria-haspopup="menu" aria-expanded="false" aria-controls="head-menu-share"/);
     expect(html).toMatch(/id="head-menu-share" role="menu"[^>]*hidden/);
   });

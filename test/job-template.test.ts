@@ -91,7 +91,7 @@ describe("jobTemplatesRoute", () => {
     expect(saved?.status).toBe(200);
     expect(store.rows.get("Library Start")?.devices).toEqual([]);
     const listed = await call(store, "/api/job-templates");
-    expect(listed?.body.templates).toEqual([{ name: "Library Start", pages: allSheets(siteJob()).length, savedAt: NOW.toISOString() }]);
+    expect(listed?.body.templates).toEqual([{ name: "Library Start", pages: allSheets(siteJob()).length, savedAt: NOW.toISOString(), category: "Access Control" }]);
     const opened = await call(store, "/api/job-templates/open", { name: "Library Start" });
     expect((opened?.body.document as PlotDocument).project.name).toBe("Library Start");
     await call(store, "/api/job-templates/remove", { name: "Library Start" });

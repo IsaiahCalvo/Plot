@@ -1,0 +1,113 @@
+import { readFileSync } from "node:fs";
+import { strFromU8, unzipSync } from "fflate";
+import { afterEach, expect, it, vi } from "vitest";
+import { newProjectDocument, withProjectSite } from "../src/document/new-project.ts";
+import { jobFromTemplate } from "../src/document/job-template.ts";
+import { powerPointArchive } from "../src/document/pptx-export.ts";
+import { renderCreateProjectDialogHtml, renderLandingDeskHtml } from "../src/sheet/chrome-ui.ts";
+import { homeBlocksHtml, homeProjects, homeTypicalsHtml, libraryEntryMatches, LOCAL_DRAWINGS } from "../src/shell/home.ts";
+import { saveOAuthIntent, takeOAuthIntent } from "../src/suite/oauth-intent.ts";
+import { suiteDialogHtml } from "../src/suite/suite-landing.ts";
+import { signInWithProvider } from "../src/suite/suite-account.ts";
+
+const auth = vi.hoisted(() => ({ signInWithOAuth: vi.fn() }));
+vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth }) }));
+afterEach(() => vi.unstubAllGlobals());
+
+it("offers both OAuth buttons and asks Google and Azure to return to Plot's root", async () => {
+  vi.stubGlobal("window", { location: { origin: "https://plot.example" } });
+  const html = suiteDialogHtml({ kind: "sign-in", email: "", error: "", busy: false }, []);
+  expect(html).toMatch(/data-suite-oauth="google"[\s\S]*Continue with Google/);
+  expect(html).toMatch(/data-suite-oauth="azure"[\s\S]*Continue with Microsoft/);
+  expect(html.indexOf("Continue with Microsoft")).toBeLessThan(html.indexOf("suite-sign-in-form"));
+  expect(suiteDialogHtml({ kind: "sign-in", email: "", error: "", busy: true, provider: "azure" }, [])).toContain("Opening Microsoft");
+  auth.signInWithOAuth.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: { message: "network" } });
+  await expect(signInWithProvider("google")).resolves.toBeNull();
+  await expect(signInWithProvider("azure")).resolves.toContain("internet");
+  expect(auth.signInWithOAuth).toHaveBeenNthCalledWith(1, { provider: "google", options: { redirectTo: "https://plot.example/" } });
+  expect(auth.signInWithOAuth).toHaveBeenNthCalledWith(2, { provider: "azure", options: { redirectTo: "https://plot.example/", scopes: "email" } });
+});
+
+it("restores only pending navigation once after a same-tab redirect", () => {
+  const entries = new Map<string, string>();
+  const storage: Storage = {
+    get length() { return entries.size; },
+    clear: () => entries.clear(),
+    getItem: (key) => entries.get(key) ?? null,
+    key: (index) => [...entries.keys()][index] ?? null,
+    removeItem: (key) => { entries.delete(key); },
+    setItem: (key, value) => { entries.set(key, value); },
+  };
+  saveOAuthIntent(storage, "?project=one&walk=two&plot=folder%2Ffile.plt&extra=discard");
+  const callback = new URL("https://plot.example/");
+  expect(takeOAuthIntent(storage, callback)).toBe(true);
+  expect(Object.fromEntries(callback.searchParams)).toEqual({ project: "one", walk: "two", plot: "folder/file.plt" });
+  expect(takeOAuthIntent(storage, callback)).toBe(false);
+});
+
+it("uses a simple hosted form and gives blank and template projects distinct IDs and a Site", () => {
+  const html = renderCreateProjectDialogHtml({ hosted: true, jobFolder: "", projectName: "", jobFolders: [], jobError: "", nameError: "", busy: false });
+  expect(html).toContain("Project name");
+  expect(html).toContain("Site (optional)");
+  expect(html).not.toMatch(/datalist|Job folder|\.plt|Job number/);
+  const blank = newProjectDocument({ name: "School", site: "Main campus" });
+  const fromTemplate = withProjectSite(jobFromTemplate(blank, { name: "School" }), "Annex");
+  expect(blank.project.id).toMatch(/^[0-9a-f-]{36}$/);
+  expect(blank.project.id).not.toBe(fromTemplate.project.id);
+  for (const [doc, site] of [[blank, "Main campus"], [fromTemplate, "Annex"]] as const) {
+    expect(doc.sections.flatMap((section) => section.sheets).map((sheet) => sheet.titleBlock.site)).toEqual(Array(4).fill(site));
+  }
+});
+
+it("lists projects by stable group and shows drawings with a Project column", () => {
+  const first = crypto.randomUUID();
+  const second = crypto.randomUUID();
+  const result = homeProjects([
+    { name: `${first}.plt`, path: `${first}/1.plt`, jobFolder: first, projectName: "School" },
+    { name: `${second}.plt`, path: `${second}/2.plt`, jobFolder: second, projectName: "School" },
+    { name: "Older drawing.plt", path: "Old/Older drawing.plt", jobFolder: "Old" },
+  ], []);
+  expect(result.projects.map((project) => [project.id, project.count])).toEqual([[`local:${first}`, 1], [`local:${second}`, 1], [LOCAL_DRAWINGS, 1]]);
+  const projects = renderLandingDeskHtml({ projects: result.projects });
+  expect(projects).toContain("1 document");
+  expect(projects).not.toContain("data-open-path");
+  const documents = renderLandingDeskHtml({ destination: "documents", plots: result.documents });
+  expect(documents).toContain("<span>Project</span>");
+  expect(documents).toContain("Local drawings");
+  expect(documents).toContain("data-open-path");
+});
+
+it("has library search, category filters, and a detail panel outside the Typical grid flow", () => {
+  for (const html of [homeBlocksHtml(), homeTypicalsHtml()]) {
+    expect(html).toContain("data-library-search");
+    expect(html).toContain("data-library-category");
+    expect(html).toContain("data-library-entry");
+  }
+  expect(libraryEntryMatches({ category: "camera", search: "axis p3267-lve outdoor dome" }, "camera", ["p3267", "dome"])).toBe(true);
+  expect(libraryEntryMatches({ category: "camera", search: "axis p3267-lve outdoor dome" }, "door", ["axis"])).toBe(false);
+  expect(libraryEntryMatches({ category: "camera", search: "axis p3267-lve outdoor dome" }, "", ["indoor"])).toBe(false);
+  const html = homeTypicalsHtml();
+  expect(html).toContain("home-typical-preview");
+  expect(html).toContain('aria-haspopup="dialog" aria-expanded="false"');
+  expect(html).toContain('<dialog class="home-typical-details"');
+  expect(html).not.toContain("<summary");
+  const css = readFileSync("src/styles/chrome.css", "utf8");
+  expect(css).toContain("rotate(180deg)");
+  expect(css).toMatch(/prefers-reduced-motion: reduce[^}]+home-typical-chevron \{ transition: none/);
+});
+
+it("packs each drawing with an escaped caption, layout, relationships, and PNG media", () => {
+  const png = new Uint8Array(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMB/axzKX0AAAAASUVORK5CYII=", "base64"));
+  const files = unzipSync(powerPointArchive([
+    { number: "A01", title: "Cover & notes", width: 1200, height: 900, png },
+    { number: "B01", title: "Floor <1>", width: 900, height: 1200, png },
+  ]));
+  const xml = (path: string) => strFromU8(files[path]!);
+  expect(xml("[Content_Types].xml")).toContain('PartName="/ppt/slides/slide2.xml"');
+  expect(xml("ppt/presentation.xml").match(/<p:sldId /g)).toHaveLength(2);
+  expect(xml("ppt/slides/slide1.xml")).toContain("A01 · Cover &amp; notes");
+  expect(xml("ppt/slides/slide2.xml")).toContain("B01 · Floor &lt;1&gt;");
+  expect(xml("ppt/slides/_rels/slide2.xml.rels")).toContain("../media/sheet2.png");
+  expect(files["ppt/media/sheet1.png"]).toEqual(png);
+  expect(files["ppt/media/sheet2.png"]).toEqual(png);
+});

@@ -20,14 +20,14 @@ import { openMenuAt } from "./sheet/context-menu-bind.ts";
 import { rowsFor } from "./sheet/context-menu.ts";
 import { currentItems } from "./sheet/edit-command.ts";
 import { canMoveToSheet, moveToSheetRows } from "./sheet/move-to-sheet-ui.ts";
-import { newProjectDocument } from "./document/new-project.ts";
+import { newProjectDocument, withProjectSite } from "./document/new-project.ts";
 import { importSvg } from "./sheet/svg-import-ui.ts";
 import { fileRoute } from "./shell/file-import.ts";
 import { normalizePlanImage } from "./document/image-normalize.ts";
 import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, type ImportStep } from "./document/csv-import.ts";
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateStartHtml, pickedJobTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
-import { homeProjectId, homeProjectMessage, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
+import { bindHomeLibrary, homeProjects, localGroupFolder, homeProjectId, homeProjectMessage, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
 import { bindDialogFade } from "./shell/dialog-fade.ts";
@@ -54,7 +54,7 @@ import { selectionSheetId } from "./document/select.ts";
 import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
 import { reachOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
 import { jsonBody } from "./document/save-body.ts";
-import { blocksEdits, closed as guardClosed, configureSaveGuard, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError } from "./shell/save-guard.ts";
+import { openedRevision, blocksEdits, closed as guardClosed, configureSaveGuard, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError } from "./shell/save-guard.ts";
 import {
   applyBatchWithHistory,
   createHistory,
@@ -81,6 +81,7 @@ import {
   pickVerb,
   setPlainScale,
   saveState,
+  setHostedSaveWord,
   selection,
   selectItems as selectItemsSlot,
   setArrowheads,
@@ -129,6 +130,9 @@ import { packPdf } from "./document/pdf-pack.ts";
 import { openWalkReview } from "./sheet/walk-review.ts";
 import { planWalkImport, readWalkFile, settleWalkImport, type WalkFile, type WalkPlan } from "./document/walk-import.ts";
 import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, sheetsForIssue as issuedSheetsInScope, warmIssueReads } from "./document/print.ts";
+import { powerPointFromPdf } from "./document/pptx-export.ts";
+import { dxfOffered, exportPageDxf } from "./sheet/dxf-export.ts";
+import { serializePlot } from "./document/model.ts";
 import { attachedPageCount } from "./document/print-attachments.ts";
 import { plotBusy, printDraftNow } from "./shell/print-draft-slot.ts";
 import { canLock, isLocked, withLockedCopies } from "./document/recipes/page-state.ts";
@@ -341,12 +345,13 @@ import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt } from "./document/text-size.ts";
 import { historyHtml, syncSnapMenu } from "./shell/zoom-control.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords } from "./shell/load-failure.ts";
-import { bindShareButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, resetCreateShare, landingRows, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
+import { takeOAuthIntent } from "./suite/oauth-intent.ts";
+import { showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, resetCreateShare, landingRows, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
 import { refreshSuite, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
-import { canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
+import { plotFileKey, canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
 import { fetchWalkTransfer, readWalkTransfer, walkTransferJobId, walkTransferNames, type WalkTransfer } from "./suite/walk-transfer.ts";
 import { installClientErrorReporter } from "./suite/client-errors.ts";
-import { installHeadMenus, setAccountSource } from "./shell/head-menus.ts";
+import { installHeadMenus, setAccountSource, type ExportFormat } from "./shell/head-menus.ts";
 import { installSettingsWindow, openSettings } from "./shell/settings-window.ts";
 
 type JobsRootResponse = { jobsRoot: string };
@@ -1115,18 +1120,16 @@ let loadingWalk = false;
 
 function landingScope() {
   const account = landingAccount(landingView.projectId);
-  const selectedProject = account.projects.find((project) => project.id === landingView.projectId);
-  const visibleIds = new Set(account.projects.map((project) => project.id));
-  const plots = landingView.destination === "documents" ? state.plots : state.plots.filter((plot) => {
-    const projectId = plot.share?.suite?.projectId;
-    return selectedProject ? projectId === selectedProject.id : !projectId || !visibleIds.has(projectId);
-  });
+  const selectedShared = account.projects.find((project) => project.id === landingView.projectId);
+  const { projects, documents } = homeProjects(state.plots, account.projects, account.elsewhere);
+  const selectedProject = projects.find((project) => project.id === landingView.projectId);
+  const plots = landingView.destination === "documents" ? documents : documents.filter((plot) => plot.homeProjectId === landingView.projectId);
   const listTitle = landingView.destination === "documents" || selectedProject ? "Documents" as const : "Projects" as const;
   const projectMessage = landingView.projectId && !selectedProject ? homeProjectMessage(suiteState()) : null;
   return {
-    account, selectedProject, plots, listTitle, projectMessage, loadingWalk,
-    projectReadOnly: Boolean(selectedProject && !canEditSuiteProject(selectedProject)),
-    walkToReview: Boolean(state.plotsListed && pendingWalk && selectedProject?.id === pendingWalk.projectId && canEditSuiteProject(selectedProject) && suiteState().online),
+    account: { ...account, afterHtml: "" }, projects, selectedProject, plots, listTitle, projectMessage, loadingWalk,
+    projectReadOnly: Boolean(selectedShared && !canEditSuiteProject(selectedShared)),
+    walkToReview: Boolean(state.plotsListed && pendingWalk && selectedShared?.id === pendingWalk.projectId && canEditSuiteProject(selectedShared) && suiteState().online),
   };
 }
 
@@ -1188,6 +1191,7 @@ function bindLandingTools(): void {
     results.innerHTML = renderLandingResultsHtml(plots, { ...landingView, listTitle }, landingRows(), state.canDeletePlots);
     bindOpenRows(results);
     bindShareButtons(results);
+    bindCopyButtons(results);
   };
   document.querySelector<HTMLInputElement>("[data-landing-search]")?.addEventListener("input", (event) => {
     landingView.query = (event.target as HTMLInputElement).value;
@@ -1225,11 +1229,17 @@ function bindHome(): void {
       window.history.replaceState(null, "", url);
       render();
       document.querySelector<HTMLElement>(".landing-title")?.focus({ preventScroll: true });
-      if (landingView.destination === "templates") void refreshJobTemplates();
+      if (landingView.destination === "templates") {
+        bindJobTemplates();
+        void refreshJobTemplates();
+      }
       if (landingView.destination === "typicals") {
         void loadLibrary().then(() => {
           const list = document.querySelector<HTMLElement>("[data-home-typicals]");
-          if (list) list.innerHTML = homeTypicalsHtml();
+          if (list) {
+            list.innerHTML = homeTypicalsHtml();
+            bindHomeLibrary(list);
+          }
         });
       }
     }
@@ -1257,7 +1267,7 @@ async function returnToHome(): Promise<void> {
     state.selectedSheetId = null;
     state.selectedDeviceId = null;
     state.fileDialog = null;
-    state.jobFolder = "";
+    if (!hostedPlot()) state.jobFolder = "";
     state.projectName = "";
     closeChromeMenus();
     closePhoneDrawer();
@@ -2731,19 +2741,21 @@ function appHtml(): string {
           jobFolder: state.jobFolder,
           projectName: state.projectName,
           jobFolders: state.jobFolders,
+          hosted: hostedPlot(),
+          site: createExtras.site,
           jobError: state.jobError,
           nameError: state.nameError,
           busy: state.busy,
           systemsDescription: createExtras.systemsDescription,
           jobNumber: createExtras.jobNumber,
           shareHtml: createShareHtml(),
-          startHtml: jobTemplateStartHtml(),
+          startHtml: jobTemplateStartHtml(hostedPlot()),
         })
       : "";
   const openDialog =
     state.fileDialog === "open"
       ? renderOpenPlotsDialogHtml({
-          plots: state.plots,
+          plots: hostedPlot() ? homeProjects(state.plots, suiteState().projects).documents : state.plots,
           loading: !state.plotsListed,
           openPath: state.openPath,
           busy: state.busy,
@@ -3023,6 +3035,9 @@ function bind(): void {
       nameFollowsFolder = projectName.value === "";
     });
   }
+  document.querySelector<HTMLInputElement>("#project-site")?.addEventListener("input", (event) => {
+    createExtras.site = (event.target as HTMLInputElement).value;
+  });
   if (rename instanceof HTMLInputElement) {
     rename.addEventListener("input", () => {
       state.renameName = rename.value;
@@ -3079,7 +3094,6 @@ function bind(): void {
     event.stopPropagation();
     saveNow();
   });
-  document.querySelector("[data-export-kvjob]")?.addEventListener("click", () => void exportKvjob());
   document.querySelector("[data-import-field-changes]")?.addEventListener("click", () => void importFieldChanges());
   document.querySelector("[data-import-walk]")?.addEventListener("click", () => void importWalk());
   document.querySelector("#print-set")?.addEventListener("click", () => {
@@ -3090,6 +3104,7 @@ function bind(): void {
   bindOpenRows(document);
   bindLandingTools();
   bindHome();
+  bindHomeLibrary(document);
   bindSuiteLanding(document);
   bindSheetButtons(document);
   document.querySelector("[data-rename-sheet]")?.addEventListener("click", () => {
@@ -3838,7 +3853,7 @@ async function writeOpen(okPrefix: string, waitForCommit = false): Promise<PlotR
     jobFolder: state.jobFolder,
     fileName: fileNameFromRelativePath(pathAtSave),
     document: documentAtSave,
-    ...(waitForCommit ? { waitForCommit } : {}),
+    ...(waitForCommit || hostedPlot() ? { waitForCommit: true } : {}),
   });
   if (!saved) {
     return null;
@@ -3850,6 +3865,7 @@ async function writeOpen(okPrefix: string, waitForCommit = false): Promise<PlotR
   state.document = reply.document;
   state.openPath = saved.path;
   jobExcelEdits = saved.excelKept === true;
+  if (hostedPlot() && state.document.project.suite) void sendShared(true);
   writeSession();
   // An active visible toast (an action step or explanatory hint) stays through background save: "Saved" shows in the Saved dot already.
   if (!saved.notice && okPrefix === "Saved" && (toastAction || (state.status && toastWorthy(state.status, state.statusKind)))) return reply;
@@ -3866,7 +3882,7 @@ function openPrintPrompt(): void {
     return;
   }
   // The hint names the file Issue writes: the open PLT's name, else the Project's (bughunt 31).
-  const fileStem = (state.openPath ? fileNameFromRelativePath(state.openPath) : state.document.project.name).replace(/\.(plt|pdf)$/i, "").trim();
+  const fileStem = (!hostedPlot() && state.openPath ? fileNameFromRelativePath(state.openPath) : state.document.project.name).replace(/\.(plt|pdf)$/i, "").trim();
   state.printPrompt = { ...printPromptFrom(state.document), ...(fileStem ? { fileStem } : {}) };
   // On a phone the File drawer it came from would stay open behind it, its edge at the dialog's side (UI audit 39).
   closePhoneDrawer();
@@ -3931,7 +3947,7 @@ async function confirmPrint(): Promise<void> {
     const extra = scope.kind === "all" ? attachedPageCount(state.document.front?.attachments) : 0;
     const issuedWords = (pages: number): string => `${sheetCountOnPaper(pages - extra, prompt.paper)}${extra > 0 ? ` and ${extra} attached page${extra === 1 ? "" : "s"}` : ""}`;
     const revision = prompt.record ? (prompt.revNumber ?? "").trim() || null : null;
-    const fileName = issuedPdfName(state.openPath ? fileNameFromRelativePath(state.openPath) : state.document.project.name, revision);
+    const fileName = issuedPdfName(!hostedPlot() && state.openPath ? fileNameFromRelativePath(state.openPath) : state.document.project.name, revision);
     downloadBytes(bytes, fileName, "application/pdf");
     // "Lock the pages that went out" (slice 13): each keeps the drawing that just printed.
     if (prompt.lockOut) {
@@ -4977,8 +4993,56 @@ function downloadBytes(bytes: Uint8Array, fileName: string, type: string): void 
  * The job as the suite's job file (KAL-617): the set as it issues, a page a PDF, and each Device with a Category where
  * it sits, for a Survey Project to open. The same paper Issue prints: blank Locations filled with their rooms.
  */
+async function exportProject(format: ExportFormat): Promise<void> {
+  if (!state.document || state.busy) return;
+  closeChromeMenus();
+  closePhoneDrawer();
+  settleLatePages();
+  const current = state.document;
+  if (format === "survey") return void exportKvjob(current);
+  if (format === "xlsx") return exportAllSchedulesXlsx();
+  if (format === "dxf") {
+    render();
+    if (state.selectedSheetId) exportPageDxf(state.selectedSheetId);
+    return;
+  }
+  const stem = current.project.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
+  const file = `${stem}.${format === "backup" ? "plt" : format}`;
+  state.busy = true;
+  render();
+  try {
+    if (format === "backup") {
+      downloadBytes(new TextEncoder().encode(serializePlot(current)), file, "application/json");
+      setStatus("Saved a backup.");
+      return;
+    }
+    await sayIssueStep("Reading the plans…");
+    const rooms = await roomsForBlankLocations(current).catch(() => []);
+    const printed = withLockedCopies(withRoomsFilled(current, rooms), (copy) => withRoomsFilled(copy, rooms));
+    await Promise.all([vendorArtReady(), loadArt()]);
+    const scope = { kind: "all" } as const;
+    const pdf = await renderIssuePdf(printed, scope, (done, total) => sayIssueStep(done < total ? `Drawing sheet ${done + 1} of ${total}…` : "Preparing the export…"));
+    if (format === "pdf") {
+      downloadBytes(await packPdf(pdf), file, "application/pdf");
+    } else {
+      const titles = issuedSheetsInScope(printed, scope).map((sheet) => ({
+        number: drawingNumber(sheet.id),
+        title: sheet.titleBlock.drawingTitle || sheet.name,
+      }));
+      const bytes = await powerPointFromPdf(pdf, titles, (page, total) => sayIssueStep(`Creating slide ${page} of ${total}…`));
+      downloadBytes(bytes, file, "application/vnd.openxmlformats-officedocument.presentationml.presentation");
+    }
+    setStatus(`Exported ${file}`);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot couldn’t export the project.", "error");
+  } finally {
+    state.busy = false;
+    render();
+  }
+}
+
 async function downloadKvjob(document: PlotDocument) {
-  const base = (state.openPath ? fileNameFromRelativePath(state.openPath) : document.project.name)
+  const base = (!hostedPlot() && state.openPath ? fileNameFromRelativePath(state.openPath) : document.project.name)
     .replace(/\.plt$/i, "").replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
   await sayIssueStep("Reading the plans…");
   const rooms = await roomsForBlankLocations(document).catch(() => []);
@@ -8394,18 +8458,20 @@ async function createAndSave(): Promise<void> {
   if (state.busy) {
     return;
   }
-  state.jobFolder = withoutPltExtension(readField("job-folder"));
+  const hosted = hostedPlot();
+  if (!hosted) state.jobFolder = withoutPltExtension(readField("job-folder"));
+  createExtras.site = readField("project-site");
   state.projectName = withoutPltExtension(readField("project-name"));
   createExtras.systemsDescription = readField("systems-description");
   createExtras.jobNumber = readField("job-number");
   state.jobError = "";
   state.nameError = "";
   // A name alone is enough: the job folder takes the Project's name (first-job walk, 2026-11-09).
-  if (state.jobFolder.trim() === "" && state.projectName.trim() !== "") {
+  if (!hosted && state.jobFolder.trim() === "" && state.projectName.trim() !== "") {
     state.jobFolder = state.projectName.trim();
   }
   // An empty field says what to type, not that something "is required".
-  if (state.jobFolder.trim() === "") {
+  if (!hosted && state.jobFolder.trim() === "") {
     state.jobError = "Type the job folder's name, for example Main Street Library.";
     render();
     document.querySelector<HTMLInputElement>("#job-folder")?.focus();
@@ -8413,18 +8479,18 @@ async function createAndSave(): Promise<void> {
   }
   // A blank Project name follows the job folder.
   const followsFolder = nameFollowsFolder || state.projectName.trim() === "";
-  if (state.projectName.trim() === "") {
+  if (!hosted && state.projectName.trim() === "") {
     state.projectName = state.jobFolder;
   }
   if (state.projectName.trim() === "") {
-    state.nameError = "Type a name for this Project. It becomes the .plt file's name.";
+    state.nameError = "Type a name for this project.";
     render();
     document.querySelector<HTMLInputElement>("#project-name")?.focus();
     return;
   }
   // Both fields are checked before Plot says anything, so one try shows every fix (UI audit 15).
   try {
-    validateJobFolderName(state.jobFolder);
+    if (!hosted) validateJobFolderName(state.jobFolder);
   } catch (error) {
     state.jobError = error instanceof Error ? error.message : "Plot can't use that job folder name";
   }
@@ -8454,18 +8520,24 @@ async function createAndSave(): Promise<void> {
     // Drawing List) and EDC's default Typicals: new-project.ts, as `plot job new`.
     // A picked job template gives the job its Pages, Template and Layers (src/shell/job-templates.ts).
     const fromTemplate = pickedJobTemplate();
-    const made = fromTemplate
+    const draft = fromTemplate
       ? await jobFromPickedTemplate(fromTemplate, { name: state.projectName, systemsDescription: createExtras.systemsDescription, jobNumber: createExtras.jobNumber })
       : newProjectDocument({ name: state.projectName, systemsDescription: createExtras.systemsDescription, jobNumber: createExtras.jobNumber });
     // Picked in "Share in": the job is in that Survey Project from its first save (KAL-580).
+    const made = withProjectSite(draft, createExtras.site);
     const suite = createShareLink(made.project);
     const document = suite ? { ...made, project: { ...made.project, suite } } : made;
     const saved = await api<PlotResponse>("/api/plots/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jobFolder: state.jobFolder, document }),
+      body: JSON.stringify({
+        jobFolder: hosted ? (!state.document ? localGroupFolder(landingView.projectId) : null) ?? made.project.id : state.jobFolder,
+        document,
+        ...(hosted ? { fileName: `${made.project.id}.plt`, create: true, waitForCommit: true } : {}),
+      }),
     });
     state.document = saved.document;
+    if (hosted) state.jobFolder = saved.path.split("/")[0] ?? "";
     history.reset(saved.document);
     forgetJobViews();
     state.openPath = saved.path;
@@ -8484,8 +8556,9 @@ async function createAndSave(): Promise<void> {
     createStash = null;
     createExtras.systemsDescription = "";
     createExtras.jobNumber = "";
+    createExtras.site = "";
     state.fileDialog = null;
-    setStatus(state.selectedSheetId ? `Created ${saved.document.project.name} · place the floor plan on ${drawingNumber(state.selectedSheetId)}` : "Saved");
+    setStatus(hosted ? (suite ? "Syncing" : "Saved on this device") : state.selectedSheetId ? `Created ${saved.document.project.name} · place the floor plan on ${drawingNumber(state.selectedSheetId)}` : "Saved");
     // The job is made and on screen: it is his now. The job lists below are
     // only bookkeeping; held busy through them, Add Sheet and Rename did
     // nothing for a second or more, and the busy flag's end repainted the
@@ -8541,7 +8614,10 @@ async function renameAndSave(name?: string): Promise<void> {
       }),
     );
     // The file takes the Project's name, with its Excel sidecar and backups.
-    const saved = await guardedRename({ path: state.openPath, name: state.renameName, document: next });
+    const stable = hostedPlot() && fileNameFromRelativePath(state.openPath) === `${next.project.id}.plt`;
+    const saved = stable
+      ? await guardedSave({ jobFolder: state.jobFolder, fileName: fileNameFromRelativePath(state.openPath), document: next, waitForCommit: true })
+      : await guardedRename({ path: state.openPath, name: state.renameName, document: next });
     if (!saved?.document) {
       return;
     }
@@ -8555,7 +8631,7 @@ async function renameAndSave(name?: string): Promise<void> {
     renamedHere = true;
     jobExcelEdits = saved.excelKept === true;
     writeSession();
-    const renamed = `Renamed to ${saved.document.project.name} · the file is now ${fileNameFromRelativePath(saved.path)}`;
+    const renamed = `Renamed to ${saved.document.project.name}`;
     setStatus(saved.notice ? `${renamed}. ${saved.notice}` : renamed, "ok", null, saved.notice ? { label: "Apply", run: () => void applyJobPatchingExcel() } : null);
     await refreshAllPlots({ quiet: true });
   } catch (error) {
@@ -8709,7 +8785,11 @@ async function refreshJobs(): Promise<void> {
 }
 
 /** The Create dialog's Systems and Job number, kept across a repaint (an error under a field). */
-const createExtras = { systemsDescription: "", jobNumber: "" };
+const createExtras = { systemsDescription: "", jobNumber: "", site: "" };
+
+function hostedPlot(): boolean {
+  return "plotHosted" in document.documentElement.dataset;
+}
 
 /** True until he types a Project name of his own in the Create dialog. */
 let nameFollowsFolder = true;
@@ -8727,6 +8807,7 @@ function openCreateDialog(template?: string): void {
   }
   nameFollowsFolder = state.projectName.trim() === "" || state.projectName === state.jobFolder;
   resetCreateShare(!state.document && landingView.destination === "projects" ? landingView.projectId : null);
+  createExtras.site = "";
   resetJobTemplateStart(template);
   bindJobTemplates();
   void refreshJobTemplates();
@@ -8736,7 +8817,7 @@ function openCreateDialog(template?: string): void {
   state.jobError = "";
   state.nameError = "";
   render();
-  document.querySelector<HTMLInputElement>("#job-folder")?.focus();
+  document.querySelector<HTMLInputElement>(hostedPlot() ? "#project-name" : "#job-folder")?.focus();
 }
 
 async function openPlotsDialog(): Promise<void> {
@@ -8780,8 +8861,8 @@ async function refreshAllPlots(input?: { quiet?: boolean }): Promise<void> {
     if (!input?.quiet) {
       setStatus(
         listed.plots.length === 0
-          ? "No PLTs yet"
-          : `${listed.plots.length} PLT${listed.plots.length === 1 ? "" : "s"}`,
+          ? "No documents yet"
+          : `${listed.plots.length} document${listed.plots.length === 1 ? "" : "s"}`,
       );
     }
   } catch (error) {
@@ -8835,16 +8916,22 @@ async function boot(): Promise<void> {
  * and the File menu already have.
  */
 function installHeaderAccount(): void {
+  setHostedSaveWord(() => {
+    if (!hostedPlot() || !state.document) return undefined;
+    const link = state.document.project.suite;
+    if (!link) return "Saved on this device";
+    const revision = openedRevision();
+    return revision && suiteState().jobs.some((job) => job.id === link.jobId && job.revision === revision && job.fileKey === plotFileKey(link.jobId, revision))
+      ? "Synced" : "Syncing";
+  });
   setAccountSource(() => ({ available: suiteAvailable(), email: suiteState().email }));
   installHeadMenus({
     share: () => {
       if (!state.document || !state.openPath) return;
       void openShareFor({ path: state.openPath, name: state.document.project.name });
     },
-    exportKvjob: () => {
-      const command = commandById("export-kvjob");
-      if (command && (!command.enabled || command.enabled())) command.run();
-    },
+    export: (format) => void exportProject(format),
+    canExportCad: () => Boolean(state.selectedSheetId && dxfOffered(state.selectedSheetId)),
     signIn: () => openSignIn(),
     signOut: () => signOutNow(),
     settings: () => openSettings(),
@@ -8861,7 +8948,9 @@ async function bootSteps(): Promise<void> {
   watchDragCursor();
   void loadVendorArt(() => render());
   if (!(globalThis as { plotSuiteOff?: boolean }).plotSuiteOff) installClientErrorReporter(suiteRpc);
-  startSuiteLanding({
+  const callback = new URL(window.location.href);
+  const oauthError = new URLSearchParams(callback.hash.slice(1)).has("error") || callback.searchParams.has("error");
+  const suiteReady = startSuiteLanding({
     paint: () => render(),
     plots: () => state.plots,
     refreshPlots: () => refreshAllPlots({ quiet: true }),
@@ -8870,6 +8959,22 @@ async function bootSteps(): Promise<void> {
     status: (words, kind) => sayNow(words, kind),
     jobOpen: () => state.document !== null,
   });
+  if (callback.hash.includes("access_token=") || oauthError || callback.searchParams.has("code")) await suiteReady;
+  if (suiteState().email || oauthError) {
+    try {
+      const url = new URL(window.location.href);
+      if (takeOAuthIntent(window.sessionStorage, url)) {
+        if (oauthError) {
+          for (const key of ["error", "error_code", "error_description"]) url.searchParams.delete(key);
+          url.hash = "";
+          showOAuthReturnError();
+        }
+        window.history.replaceState(window.history.state, "", url);
+        landingView.projectId = homeProjectId(url.search);
+        pendingWalk = readWalkTransfer(url.search);
+      }
+    } catch { /* The tab may restrict browser storage. */ }
+  }
   installHeaderAccount();
   // The test site fetches the drawing art after its first screen (typical-gen/art.ts): paint again when it lands.
   if (!artReady()) void loadArt().then(() => render(), () => undefined);
@@ -8899,8 +9004,9 @@ async function bootSteps(): Promise<void> {
       plots: state.plots.map((plot) => plot.path),
     });
     // A link to a PLT that was renamed or moved says so, not just lands on the list (bughunt 16).
-    const goneWords = missingPlotWords(requested, state.plots.map((plot) => plot.path));
-    if (target && (!landingView.projectId || (resumeProjectDocument && target === saved.openPath))) {
+    const gone = missingPlotWords(requested, state.plots.map((plot) => plot.path));
+    const goneWords = gone && hostedPlot() ? "This drawing is no longer in this browser. Choose a drawing from Home." : gone;
+    if (target && (requested === target || !landingView.projectId || (resumeProjectDocument && target === saved.openPath))) {
       await openExisting(target);
       if (goneWords) setStatus(goneWords, "error");
       return;
@@ -9020,7 +9126,7 @@ function provideSlots(): void {
   });
   registerCommand({
     id: "export-kvjob",
-    label: "Export for Survey (.kvjob)",
+    label: "Send to Survey",
     icon: "file",
     words: "survey kvjob suite send hand off field job file export",
     run: () => void exportKvjob(),

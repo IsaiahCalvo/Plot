@@ -236,6 +236,10 @@ function conflict(code: string, why: string): null {
 }
 
 /** The desk's one way to write the open job. Null when nothing was written. */
+export function openedRevision(): string | null {
+  return revision;
+}
+
 export async function guardedSave(input: SaveInput, rebased = 0): Promise<SaveReply | null> {
   await claiming;
   if (mode === "readonly") {
@@ -271,7 +275,7 @@ export async function guardedSave(input: SaveInput, rebased = 0): Promise<SaveRe
   // His typed edits in the job's Excel stay until he applies them: the desk says so once a session (bughunt 8).
   const notice = reply.body.patchingExcelKept === true && !excelKeptTold ? EXCEL_KEPT_WORDS : undefined;
   if (notice) excelKeptTold = true;
-  return { path: String(reply.body.path), revision: String(reply.body.revision), excelKept: reply.body.patchingExcelKept === true, ...(notice ? { notice } : {}) };
+  return { path: String(reply.body.path), revision: String(reply.body.revision), document: input.document, excelKept: reply.body.patchingExcelKept === true, ...(notice ? { notice } : {}) };
 }
 
 /** Rename the job file with the Project (critique 5, finding 9). Throws with a plain reason. */

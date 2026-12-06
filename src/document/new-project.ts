@@ -13,7 +13,7 @@ import { applyAction, createProject, type PlotDocument } from "./model.ts";
  * The Systems Description goes on every Sheet's title block; the job number
  * prints only when typed (decision 7).
  */
-export function newProjectDocument(input: { name: string; now?: Date; systemsDescription?: string; jobNumber?: string }): PlotDocument {
+export function newProjectDocument(input: { name: string; now?: Date; systemsDescription?: string; jobNumber?: string; site?: string }): PlotDocument {
   const blank = createProject(input);
   const seeded: PlotDocument = { ...blank, stencil: withEdcBlockDefaults(blank.stencil) };
   const front = applyAction({ document: seeded, action: { type: "createFrontSheets" }, now: input.now });
@@ -22,5 +22,17 @@ export function newProjectDocument(input: { name: string; now?: Date; systemsDes
   if (systems) doc = applyAction({ document: doc, action: { type: "editTitleBlockField", sheetId: "B1", edit: { field: "systemsDescription", value: systems } }, now: input.now });
   const jobNumber = input.jobNumber?.trim() ?? "";
   if (jobNumber) doc = { ...doc, front: { ...frontOf(doc), jobNumber } };
-  return doc;
+  return withProjectSite(doc, input.site);
+}
+
+export function withProjectSite(doc: PlotDocument, site?: string): PlotDocument {
+  const value = site?.trim();
+  if (!value) return doc;
+  return {
+    ...doc,
+    sections: doc.sections.map((section) => ({
+      ...section,
+      sheets: section.sheets.map((sheet) => ({ ...sheet, titleBlock: { ...sheet.titleBlock, site: value } })),
+    })),
+  };
 }

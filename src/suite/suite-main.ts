@@ -5,10 +5,11 @@
  * again, say something) and calls in at three points: the landing's HTML, its
  * binding, and each fresh job list. Everything else about Survey lives here.
  */
+import { clearOAuthIntent, saveOAuthIntent } from "./oauth-intent.ts";
 import { bindTurnstile, siteKey, turnstileResponse } from "./turnstile.ts";
 import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { jobIdFor, type SuiteLink } from "../document/suite-link.ts";
-import { cancelProjectInvite, downloadJobFile, inviteToProject, listProjectInvites, onSuiteChange, refreshSuite, removeJob, resendProjectInvite, sendJobs, signIn, signOut, startSuite, suiteState, uploadJobFile } from "./suite-account.ts";
+import { cancelProjectInvite, downloadJobFile, inviteToProject, listProjectInvites, onSuiteChange, refreshSuite, removeJob, resendProjectInvite, sendJobs, signIn, signInWithProvider, type OAuthProvider, signOut, startSuite, suiteState, uploadJobFile } from "./suite-account.ts";
 import { isEmail, normalizeEmail, type ProjectInviteRole } from "./suite-invites.ts";
 import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, sharedInName, type LocalJob } from "./suite-jobs.ts";
 import { elsewhereHtml, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type InvitePart, type SuiteDialog } from "./suite-landing.ts";
@@ -44,14 +45,14 @@ function suiteOff(): boolean {
   return (globalThis as { plotSuiteOff?: boolean }).plotSuiteOff === true;
 }
 
-export function startSuiteLanding(input: Hooks): void {
+export async function startSuiteLanding(input: Hooks): Promise<void> {
   if (suiteOff()) return;
   hooks = input;
   let was = "";
   let shown = "";
   onSuiteChange((next) => {
     // An open job paints too when who is signed in changes: its header's account button and Settings show it.
-    const who = `${next.ready}|${next.email ?? ""}`;
+    const who = `${next.ready}|${next.email ?? ""}|${next.jobs.map((job) => job.fileKey).join("|")}`;
     if (!input.jobOpen() || who !== shown) input.paint();
     shown = who;
     // Send when Plot comes online or someone signs in, not on every fresh list.
@@ -73,12 +74,12 @@ export function startSuiteLanding(input: Hooks): void {
       if (!document.hidden && Date.now() - lastPeriodicSyncAt >= 60_000) runPeriodicSync();
     });
   }
-  void startSuite();
+  await startSuite();
 }
 
 /** The landing's account parts, for renderLandingDeskHtml. */
 export function landingAccount(projectId: string | null = null): {
-  barHtml: string; noteHtml: string; afterHtml: string; projects: ReturnType<typeof suiteState>["projects"]; rows?: LandingSuite;
+  barHtml: string; noteHtml: string; afterHtml: string; projects: ReturnType<typeof suiteState>["projects"]; elsewhere?: ReturnType<typeof jobsElsewhere>; rows?: LandingSuite;
 } {
   if (!hooks) return { barHtml: "", noteHtml: "", afterHtml: "", projects: [] };
   const suite = suiteState();
@@ -89,6 +90,7 @@ export function landingAccount(projectId: string | null = null): {
     barHtml: suiteBarHtml(suite),
     noteHtml: suiteNoteHtml(suite),
     afterHtml: elsewhereHtml(projectId ? elsewhere.filter((job) => job.projectId === projectId) : elsewhere),
+    elsewhere,
     projects: suite.projects,
     rows: { sharedIn: (plot) => sharedInName(plot as LocalJob, suite.projects) },
   };
@@ -380,9 +382,7 @@ export function bindSuiteLanding(root: ParentNode): void {
   root.querySelector("[data-suite-sign-in]")?.addEventListener("click", () => openSignIn());
   root.querySelector("[data-suite-sign-out]")?.addEventListener("click", () => signOutNow());
   bindShareButtons(root);
-  root.querySelectorAll<HTMLButtonElement>("[data-suite-copy]").forEach((button) => {
-    button.addEventListener("click", () => void copyHere(button.dataset.suiteCopy ?? ""));
-  });
+  bindCopyButtons(root);
   root.querySelector<HTMLSelectElement>("#create-share")?.addEventListener("change", (event) => {
     createChoice = (event.target as HTMLSelectElement).value;
   });
@@ -409,6 +409,9 @@ export function bindSuiteLanding(root: ParentNode): void {
       event.stopPropagation();
       setDialog(null);
     }
+  });
+  root.querySelectorAll<HTMLButtonElement>("[data-suite-oauth]").forEach((button) => {
+    button.addEventListener("click", () => void submitOAuth(button.dataset.suiteOauth === "azure" ? "azure" : "google"));
   });
   void bindTurnstile(root.querySelector<HTMLElement>("[data-suite-captcha]"));
   root.querySelector("#suite-sign-in-form")?.addEventListener("submit", (event) => {
@@ -439,6 +442,12 @@ export function bindSuiteLanding(root: ParentNode): void {
 }
 
 /** The rows' Share buttons, bound again when search or sort redraws the rows. */
+export function bindCopyButtons(root: ParentNode): void {
+  root.querySelectorAll<HTMLButtonElement>("[data-suite-copy]").forEach((button) => {
+    button.addEventListener("click", () => void copyHere(button.dataset.suiteCopy ?? ""));
+  });
+}
+
 export function bindShareButtons(root: ParentNode): void {
   root.querySelectorAll<HTMLButtonElement>("[data-suite-share]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -448,6 +457,26 @@ export function bindShareButtons(root: ParentNode): void {
       openShareDialog(plot.path, name, plot.share?.suite?.projectId ?? "");
     });
   });
+}
+
+async function submitOAuth(provider: OAuthProvider): Promise<void> {
+  if (dialog?.kind !== "sign-in" || dialog.busy) return;
+  const email = document.querySelector<HTMLInputElement>("#suite-email")?.value ?? dialog.email;
+  setDialog({ ...dialog, email, busy: true, error: "", provider });
+  try {
+    saveOAuthIntent(window.sessionStorage, window.location.search);
+    const problem = await signInWithProvider(provider);
+    if (problem) {
+      clearOAuthIntent(window.sessionStorage);
+      setDialog({ kind: "sign-in", email, busy: false, error: problem });
+    }
+  } catch {
+    setDialog({ kind: "sign-in", email, busy: false, error: "Plot couldn’t prepare sign-in. Check that this tab can use browser storage." });
+  }
+}
+
+export function showOAuthReturnError(): void {
+  setDialog({ kind: "sign-in", email: "", busy: false, error: "Sign-in didn’t finish. Please try again." });
 }
 
 async function submitSignIn(form: HTMLFormElement): Promise<void> {
