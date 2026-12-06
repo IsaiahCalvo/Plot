@@ -61,6 +61,6 @@ describe("the File menu", () => {
     expect(html).toContain('data-rail-window="settings"');
     expect(html).toContain("<span>Settings…</span>");
     // The export stays in the File menu too, so nothing he knows moved away.
-    expect(html).toContain("data-export-kvjob");
+    expect(html).toContain("data-open-export");
   });
 });
