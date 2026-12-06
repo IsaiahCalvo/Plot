@@ -123,15 +123,19 @@ export function bindAlphaDrag(input: {
   bar: HTMLElement;
   current: () => number;
   preview: (opacity: number | null) => void;
-  commit: (opacity: number) => void;
+  commit: (opacity: number) => boolean | void;
 }): () => void {
   const { bar } = input;
   let pointer: number | null = null;
-  const cancel = (): void => {
+  const release = (): void => {
     if (pointer === null) return;
     const id = pointer;
     pointer = null;
     if (bar.hasPointerCapture(id)) bar.releasePointerCapture(id);
+  };
+  const cancel = (): void => {
+    if (pointer === null) return;
+    release();
     input.preview(null);
   };
   bar.addEventListener("pointerdown", (event) => {
@@ -147,12 +151,19 @@ export function bindAlphaDrag(input: {
   bar.addEventListener("pointerup", (event) => {
     if (pointer !== event.pointerId) return;
     const next = alphaAt(bar, event.clientX);
-    cancel();
-    input.commit(next);
+    release();
+    if (input.commit(next) === false) input.preview(null);
   });
-  bar.addEventListener("pointercancel", cancel);
-  bar.addEventListener("lostpointercapture", cancel);
+  const cancelPointer = (event: PointerEvent): void => {
+    if (pointer === event.pointerId) cancel();
+  };
+  bar.addEventListener("pointercancel", cancelPointer);
+  bar.addEventListener("lostpointercapture", cancelPointer);
   bar.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      cancel();
+      return;
+    }
     const next = alphaKey(event.key, input.current(), event.shiftKey || event.key.startsWith("Page"));
     if (next === null) return;
     event.preventDefault();

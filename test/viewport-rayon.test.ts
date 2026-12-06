@@ -63,7 +63,7 @@ describe("Viewport framing", () => {
 });
 
 describe("canvas tools", () => {
-  it("offers opacity for an armed paint tool and previews a captured drag before one commit", () => {
+  it("offers opacity for an armed paint tool and keeps the drag preview through commit unless canceled", () => {
     const document = job();
     expect(renderOpacityPill(document, findSheet(document, "B1")!, "rectangle")).toContain("data-opacity-pill");
     expect(renderOpacityPill(document, findSheet(document, "B1")!, "select")).toBe("");
@@ -72,7 +72,10 @@ describe("canvas tools", () => {
       focus() {},
       setPointerCapture() { captured = true; },
       hasPointerCapture() { return captured; },
-      releasePointerCapture() { captured = false; },
+      releasePointerCapture() {
+        captured = false;
+        bar.dispatchEvent(Object.assign(new Event("lostpointercapture"), { pointerId: 3 }));
+      },
       getBoundingClientRect() { return { left: 0, width: 100 }; },
     });
     const preview = vi.fn();
@@ -85,9 +88,19 @@ describe("canvas tools", () => {
     expect(commit).not.toHaveBeenCalled();
     send("pointerup", 42);
     expect(commit.mock.calls).toEqual([[0.42]]);
+    expect(preview.mock.calls).toEqual([[0.85], [0.54]]);
+    expect(captured).toBe(false);
     send("pointerdown", 24);
+    bar.dispatchEvent(Object.assign(new Event("keydown"), { key: "Escape" }));
+    expect(preview.mock.calls.slice(-2)).toEqual([[0.24], [null]]);
+    expect(captured).toBe(false);
+    send("pointerdown", 36);
+    send("pointercancel", 36);
+    expect(preview.mock.calls.slice(-2)).toEqual([[0.36], [null]]);
+    expect(captured).toBe(false);
+    send("pointerdown", 48);
     cancel();
-    expect(preview).toHaveBeenLastCalledWith(null);
+    expect(preview.mock.calls.slice(-2)).toEqual([[0.48], [null]]);
     expect(commit).toHaveBeenCalledTimes(1);
   });
 
