@@ -107,7 +107,7 @@ describe("the frame's header pieces", () => {
     const right = rightPanel();
     expect(right).toContain(">Desk Job<");
     expect(right).toContain('id="print-set"');
-    expect(right).toContain(">Issue<");
+    expect(right).toContain(">Issue Revision<");
     expect(right.match(/p-btn is-primary/g) ?? []).toHaveLength(1);
     // The header has no More menu; the rail's own More row (rail-more.ts) sits at the body's foot.
     expect(renderPropsHeaderHtml({ document: jobWithSheet(), busy: false })).not.toContain(">More<");
@@ -520,7 +520,7 @@ describe("File and the dialogs", () => {
     const html = renderViewportEmptyHtml();
     expect(html).toContain("data-viewport-empty");
     expect(html).toContain(EMPTY_VIEWPORT_COPY);
-    expect(html).toContain("Place floor plan");
+    expect(html).toContain("Import plan or data");
     expect(html).toContain('data-underlay-file');
     expect(html).toContain('type="file"');
   });
@@ -556,9 +556,9 @@ describe("File and the dialogs", () => {
     expect(pageRange).not.toMatch(/data-print-from[^>]*disabled/);
   });
 
-  it("names the Issue dialog Issue and keeps table style behind Advanced", () => {
+  it("names the dialog Issue Revision and keeps table style behind Advanced", () => {
     const html = renderPrintDialogHtml(printPromptFrom(createProject({ name: "Issue Job" })));
-    expect(html).toContain('id="print-set-title">Issue<');
+    expect(html).toContain('id="print-set-title">Issue Revision<');
     expect(html).toContain("<summary>Advanced</summary>");
     expect(html.indexOf("print-body")).toBeLessThan(html.indexOf("print-advanced"));
   });

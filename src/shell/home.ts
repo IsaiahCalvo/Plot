@@ -5,7 +5,7 @@ import type { LandingPlot } from "../sheet/chrome-ui.ts";
 import { generatedColumn } from "../document/typical-drawing.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { libraryHay, libraryWords } from "../sheet/typicals-pane.ts";
-import { compareTypicals, TYPICAL_KIND_INFO, typicalCode } from "../document/typicals.ts";
+import { compareTypicals, TYPICAL_KIND_INFO, typicalCode, type Typical } from "../document/typicals.ts";
 import { blockFigureKey, figureSvg } from "../sheet/figures.ts";
 import { currentLibrary } from "../sheet/typicals-library-client.ts";
 import { icon } from "./icons.ts";
@@ -124,8 +124,45 @@ export function libraryEntryMatches(entry: { category: string; search: string },
   return (!category || entry.category === category) && words.every((word) => entry.search.includes(word));
 }
 
+let previewObserver: IntersectionObserver | undefined;
+
+function typicalPreview(typical: Typical): string {
+  if (typical.drawing.kind === "image") {
+    const { mimeType, bytesBase64 } = typical.drawing;
+    return `<img src="data:${mimeType};base64,${esc(bytesBase64)}" alt="" decoding="async" />`;
+  }
+  const drawing = generatedColumn(typical);
+  return drawing?.ok
+    ? `<svg viewBox="0 0 ${drawing.column.box.w} ${drawing.column.box.h}" aria-hidden="true">${generatedColumnSvg({ x: 0, y: 0, scale: 1, column: drawing.column, typicalId: typical.id })}</svg>`
+    : icon("sheet", 32);
+}
+
+function bindTypicalPreviews(section: ParentNode): void {
+  const previews = section.querySelectorAll<HTMLElement>("[data-typical-preview]");
+  if (!previews.length) return;
+  const byId = new Map(currentLibrary().typicals.map((typical) => [typical.id, typical]));
+  const draw = (node: HTMLElement): void => {
+    const typical = byId.get(node.dataset.typicalPreview ?? "");
+    if (typical && node.isConnected) node.innerHTML = typicalPreview(typical);
+  };
+  if (typeof IntersectionObserver === "undefined") {
+    previews.forEach(draw);
+    return;
+  }
+  previewObserver = new IntersectionObserver((entries, observer) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      observer.unobserve(entry.target);
+      if (entry.target instanceof HTMLElement) draw(entry.target);
+    }
+  }, { rootMargin: "160px" });
+  previews.forEach((node) => previewObserver?.observe(node));
+}
+
 export function bindHomeLibrary(root: ParentNode): void {
+  previewObserver?.disconnect();
   for (const section of root.querySelectorAll<HTMLElement>("[data-home-library]")) {
+    bindTypicalPreviews(section);
     const search = section.querySelector<HTMLInputElement>("[data-library-search]");
     const filters = section.querySelectorAll<HTMLButtonElement>("[data-library-category]");
     let category = "";
@@ -183,13 +220,9 @@ export function homeTypicalsHtml(): string {
     const discipline = TYPICAL_KIND_INFO[typical.kind].label;
     const title = typical.subtitle || typical.title || discipline;
     const code = typicalCode(typical);
-    const drawing = generatedColumn(typical);
-    const preview = drawing?.ok
-      ? `<svg viewBox="0 0 ${drawing.column.box.w} ${drawing.column.box.h}" aria-hidden="true">${generatedColumnSvg({ x: 0, y: 0, scale: 1, column: drawing.column, typicalId: typical.id })}</svg>`
-      : icon("sheet", 32);
     return `<li class="home-typical" data-library-entry="${esc(typical.kind)}" data-library-search="${esc(libraryHay(typical))}">
       <button type="button" class="home-typical-open" data-typical-open aria-haspopup="dialog" aria-expanded="false" aria-controls="home-typical-${index}">
-        <span class="home-typical-preview">${preview}</span>
+        <span class="home-typical-preview" data-typical-preview="${esc(typical.id)}">${icon("sheet", 32)}</span>
         <span><strong>${esc(title)}</strong><small>${esc(code)} · ${esc(discipline)}</small></span>
         <span class="home-typical-chevron">${icon("chev", 16)}</span>
       </button>

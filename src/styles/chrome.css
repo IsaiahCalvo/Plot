@@ -3549,11 +3549,11 @@ svg {
   height: 110px;
   padding: 6px;
   overflow: hidden;
-  background: white;
-  color: #252525;
+  background: var(--paper);
+  color: var(--paper-ink);
   border-radius: 4px;
 }
-.home-typical-preview > svg { height: 100%; width: 100%; }
+.home-typical-preview > :is(svg, img) { height: 100%; width: 100%; object-fit: contain; }
 .home-typical-chevron { transition: transform 160ms ease; }
 .home-typical-open[aria-expanded="true"] .home-typical-chevron { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) {
@@ -3568,9 +3568,9 @@ svg {
   max-height: 100%;
   padding: 24px;
   border: 0;
-  box-shadow: 0 0 28px #0003;
+  box-shadow: var(--shadow-dialog);
 }
-.home-typical-details::backdrop { background: #0004; }
+.home-typical-details::backdrop { background: var(--overlay); }
 .home-typical-details form { display: flex; justify-content: end; }
 .home-typical-details li { margin-block: 6px; }
 
@@ -3579,7 +3579,7 @@ svg {
   margin: auto;
   width: min(340px, calc(100% - 24px));
 }
-.export-menu::backdrop { background: #0005; }
+.export-menu::backdrop { background: var(--overlay); }
 .export-menu-head {
   display: flex;
   align-items: center;
