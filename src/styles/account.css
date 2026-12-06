@@ -227,3 +227,35 @@
   border-right: 0;
   border-bottom: var(--bd-hairline);
 }
+
+/* The build Plot runs, under the section list (Grok, Dec 6: testers had no way to tell which build a page served). */
+.settings-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-right: var(--bd-hairline);
+}
+
+.settings-side .settings-nav {
+  flex: 1 1 auto;
+  border-right: 0;
+}
+
+.settings-build-line {
+  margin: 0;
+  padding: var(--sp-2);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.is-phone .settings-side {
+  border-right: 0;
+}
+
+/* The commit, in the mono face so it reads character by character. */
+.settings-build {
+  font-family: var(--font-mono);
+  letter-spacing: var(--tracking-mono);
+  color: var(--ink-body);
+  user-select: all;
+}

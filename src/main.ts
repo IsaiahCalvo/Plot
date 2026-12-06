@@ -350,6 +350,7 @@ import { fetchWalkTransfer, readWalkTransfer, walkTransferJobId, walkTransferNam
 import { installClientErrorReporter } from "./suite/client-errors.ts";
 import { installHeadMenus, setAccountSource } from "./shell/head-menus.ts";
 import { installSettingsWindow, openSettings } from "./shell/settings-window.ts";
+import { markPlotBuild } from "./shell/build-id.ts";
 
 type JobsRootResponse = { jobsRoot: string };
 type JobsResponse = { jobFolders: string[] };
@@ -8848,6 +8849,7 @@ function installHeaderAccount(): void {
     signOut: () => signOutNow(),
     settings: () => openSettings(),
   });
+  markPlotBuild();
   installSettingsWindow({
     signIn: () => openSignIn(),
     signOut: () => signOutNow(),

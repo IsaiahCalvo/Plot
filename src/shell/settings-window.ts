@@ -1,4 +1,5 @@
 import { appearanceChoicesHtml } from "./appearance.ts";
+import { plotBuild } from "./build-id.ts";
 import { accountView, avatarLetter, type AccountView } from "./head-menus.ts";
 import { icon, type IconName } from "./icons.ts";
 import { closeRailLayers, openRailWindow, railWindowHtml } from "./rail-more.ts";
@@ -105,7 +106,8 @@ export function settingsWindowHtml(): string {
   const panes = sections
     .map((one) => `<section class="settings-pane" role="tabpanel" id="settings-pane-${one.id}" aria-labelledby="settings-tab-${one.id}" data-settings-pane="${one.id}" ${one.id === shownSection ? "" : "hidden"}>${paneHtml(one.id)}</section>`)
     .join("");
-  const body = `<div class="settings-win" data-settings-window><div class="settings-nav" role="tablist" aria-orientation="vertical" aria-label="Settings sections">${tabs}</div><div class="settings-panes">${panes}</div></div>`;
+  const build = `<p class="settings-build-line">Build <code class="settings-build" data-plot-build-id>${esc(plotBuild())}</code></p>`;
+  const body = `<div class="settings-win" data-settings-window><div class="settings-side"><div class="settings-nav" role="tablist" aria-orientation="vertical" aria-label="Settings sections">${tabs}</div>${build}</div><div class="settings-panes">${panes}</div></div>`;
   return railWindowHtml(SETTINGS_WINDOW, "Settings", body);
 }
 

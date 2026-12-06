@@ -41,7 +41,7 @@ async function blankGlyphs(bytes: Uint8Array): Promise<string[]> {
     for (let gid = 1; gid < font.numGlyphs; gid++) {
       let commands = 0;
       try {
-        commands = font.getGlyph(gid).path.commands.length;
+        commands = (font.getGlyph(gid).path as unknown as { commands: readonly unknown[] }).commands.length;
       } catch {
         commands = 0;
       }
