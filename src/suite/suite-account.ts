@@ -100,6 +100,23 @@ export async function signIn(email: string, password: string, captchaToken?: str
   }
 }
 
+export type OAuthProvider = "google" | "azure";
+
+export async function signInWithProvider(provider: OAuthProvider): Promise<string | null> {
+  try {
+    const { error } = await suite().auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo: window.location.origin + "/",
+        ...(provider === "azure" ? { scopes: "email" } : {}),
+      },
+    });
+    return error ? signInWords(error.message) : null;
+  } catch (error) {
+    return signInWords(error instanceof Error ? error.message : String(error));
+  }
+}
+
 export async function signOut(): Promise<void> {
   try {
     await suite().auth.signOut({ scope: "local" });

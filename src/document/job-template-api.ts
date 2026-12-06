@@ -16,7 +16,7 @@ import { allSheets } from "./sheet.ts";
  * Null: not a job template call.
  */
 
-export type JobTemplateRow = { readonly name: string; readonly pages: number; readonly savedAt: string };
+export type JobTemplateRow = { readonly name: string; readonly pages: number; readonly savedAt: string; readonly category?: string };
 
 export type JobTemplateStore = {
   list(): readonly { readonly name: string; readonly document: PlotDocument | null; readonly savedAt: string }[];
@@ -46,7 +46,12 @@ export class JobTemplateError extends Error {
 export function templateRows(store: JobTemplateStore): JobTemplateRow[] {
   return store
     .list()
-    .flatMap((row) => (row.document ? [{ name: row.name, pages: allSheets(row.document).length, savedAt: row.savedAt }] : []))
+    .flatMap((row) => {
+      if (!row.document) return [];
+      const sheets = allSheets(row.document);
+      const category = sheets.find((sheet) => sheet.titleBlock.systemsDescription.trim())?.titleBlock.systemsDescription.trim();
+      return [{ name: row.name, pages: sheets.length, savedAt: row.savedAt, ...(category ? { category } : {}) }];
+    })
     .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
 }
 

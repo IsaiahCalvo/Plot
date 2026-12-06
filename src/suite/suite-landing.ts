@@ -12,7 +12,7 @@ import { inviteStatus, type ProjectInvite, type ProjectInviteRole } from "./suit
 import type { SuiteState } from "./suite-account.ts";
 
 export type SuiteDialog =
-  | { kind: "sign-in"; email: string; error: string; busy: boolean }
+  | { kind: "sign-in"; email: string; error: string; busy: boolean; provider?: "google" | "azure" }
   | { kind: "share"; path: string; name: string; choice: string; error: string; busy: boolean; invites?: InvitePart }
   /** Tester report #681: another computer sent a newer save of a shared job this computer changed too. */
   | { kind: "behind"; jobId: string; name: string; savedAt: string | null; busy: boolean };
@@ -115,19 +115,29 @@ function signInHtml(dialog: Extract<SuiteDialog, { kind: "sign-in" }>): string {
       <div class="dialog suite-dialog" role="dialog" aria-modal="true" aria-labelledby="suite-sign-in-title">
         <h2 id="suite-sign-in-title">Sign in</h2>
         <p class="dialog-sub">Use your Kal Voe account. Signed in, you can share jobs in your Survey Projects. Jobs on this computer open either way.</p>
+        <div class="suite-oauth" aria-busy="${Boolean(dialog.provider)}">
+          <button type="button" class="p-btn" data-suite-oauth="google" ${off}>
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.24 5.48-4.76 7.18l7.73 6C44.41 38.03 46.98 31.83 46.98 24.55Z"/><path fill="#FBBC05" d="M10.53 28.59a14.4 14.4 0 0 1 0-9.18l-7.98-6.19a24 24 0 0 0 0 21.56Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg>
+            ${dialog.provider === "google" ? "Opening Google…" : "Continue with Google"}
+          </button>
+          <button type="button" class="p-btn" data-suite-oauth="azure" ${off}>
+            <svg viewBox="0 0 21 21" aria-hidden="true"><path fill="#f25022" d="M0 0h10v10H0z"/><path fill="#7fba00" d="M11 0h10v10H11z"/><path fill="#00a4ef" d="M0 11h10v10H0z"/><path fill="#ffb900" d="M11 11h10v10H11z"/></svg>
+            ${dialog.provider === "azure" ? "Opening Microsoft…" : "Continue with Microsoft"}
+          </button>
+        </div>
+        ${dialog.error ? `<p class="field-error" id="suite-sign-in-error" role="alert">${esc(dialog.error)}</p>` : ""}
         <form id="suite-sign-in-form">
           <label>Email
             <input id="suite-email" type="email" data-kind="text" autocomplete="username" value="${esc(dialog.email)}" ${off} />
           </label>
           <label>Password
             <input id="suite-password" type="password" autocomplete="current-password" ${off} ${dialog.error ? `aria-invalid="true" aria-describedby="suite-sign-in-error"` : ""} />
-            ${dialog.error ? `<span class="field-error" id="suite-sign-in-error" role="alert">${esc(dialog.error)}</span>` : ""}
           </label>
           ${siteKey && !dialog.busy ? '<div data-suite-captcha></div><div data-suite-captcha-status role="status"></div>' : ""}
           <div class="dialog-foot suite-sign-in-foot">
             <div class="dialog-actions">
               <button type="button" class="p-btn" data-suite-cancel ${off}>Cancel</button>
-              <button type="submit" class="p-btn is-primary" ${off}>${dialog.busy ? "Signing in…" : "Sign in"}</button>
+              <button type="submit" class="p-btn is-primary" ${off}>${dialog.busy && !dialog.provider ? "Signing in…" : "Sign in"}</button>
             </div>
             <p class="field-hint"><a href="https://kalvoe.com/privacy" target="_blank" rel="noreferrer">Privacy</a> · <a href="https://kalvoe.com/terms" target="_blank" rel="noreferrer">Terms</a> · <a href="https://kalvoe.com/docs/plot" target="_blank" rel="noreferrer">Docs</a></p>
           </div>

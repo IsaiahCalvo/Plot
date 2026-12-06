@@ -38,6 +38,8 @@ export async function openJob(page, baseUrl) {
   await gotoApp(page, baseUrl);
   await page.evaluate(() => sessionStorage.clear());
   await reloadApp(page);
+  const documents = page.locator('[data-home-view="documents"]');
+  if (await documents.isVisible()) await documents.click();
   await page.click("[data-open-path]");
   await page.waitForSelector("[data-desk='sheet']");
   await page.waitForTimeout(400);

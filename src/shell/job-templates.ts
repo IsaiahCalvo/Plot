@@ -2,6 +2,7 @@ import type { JobTemplateRow } from "../document/job-template-api.ts";
 import { jobFromTemplate } from "../document/job-template.ts";
 import { parsePlotValue, type PlotDocument } from "../document/model.ts";
 import { openSaveJobTemplate } from "./job-template-save.ts";
+import { icon } from "./icons.ts";
 import { skeletonBlockHtml, skeletonHtml, skeletonWidth } from "./skeleton.ts";
 
 function escapeHtml(value: string): string {
@@ -59,25 +60,34 @@ export async function refreshJobTemplates(): Promise<void> {
   }
   start.loaded = true;
   if (start.picked && !start.rows.some((row) => row.name === start.picked)) start.picked = null;
-  if (!start.picked && start.rows.length > 0) start.picked = start.rows[0]!.name;
+  if (start.tab === "template" && !start.picked && start.rows.length > 0) start.picked = start.rows[0]!.name;
   const list = document.querySelector<HTMLElement>("[data-job-template-list]");
   if (list) list.outerHTML = listHtml();
   const home = document.querySelector<HTMLElement>("[data-home-templates]");
   if (home) home.outerHTML = homeTemplatesHtml();
+  const select = document.querySelector<HTMLSelectElement>("[data-create-template]");
+  if (select) select.innerHTML = templateOptions();
   syncTabCount();
 }
 
+const templateCategory = (row: JobTemplateRow): string => row.category ?? "General";
+
 export function homeTemplatesHtml(): string {
+  const categories = [...new Set(start.rows.map(templateCategory))].sort((a, b) => a.localeCompare(b));
   const rows = !start.loaded ? '<p role="status">Loading Templates…</p>'
     : start.failed ? `<p role="alert">${escapeHtml(start.failed)}</p><button type="button" class="p-btn" data-home-retry-templates>Try again</button>`
       : start.rows.length === 0 ? '<p class="landing-empty-note">No templates yet. Open a project and choose Save as job template in its menu.</p>'
         : `<ul class="landing-list home-templates-list" aria-label="Job Templates">
-            ${start.rows.map((row) => `<li>
-              <span><strong>${escapeHtml(row.name)}</strong><small>${row.pages} ${row.pages === 1 ? "page" : "pages"}</small></span>
+            ${start.rows.map((row) => `<li data-home-template-name="${escapeHtml(row.name.toLowerCase())}" data-home-template-category="${escapeHtml(templateCategory(row))}">
+              <span class="home-template-preview">${icon("sheet", 24)}</span><span><strong>${escapeHtml(row.name)}</strong><small>${row.pages} ${row.pages === 1 ? "page" : "pages"} · ${escapeHtml(templateCategory(row))}</small></span>
               <button type="button" class="p-btn" data-home-template="${escapeHtml(row.name)}" aria-label="Use template ${escapeHtml(row.name)}">Use template</button>
             </li>`).join("")}
           </ul>`;
-  return `<div data-home-templates>${rows}</div>`;
+  return `<div data-home-templates>
+    ${start.loaded && start.rows.length ? `<div class="home-library-tools"><label class="p-search">${icon("search", 14)}<span class="sr-only">Search Templates</span><input type="search" data-home-template-search placeholder="Search templates" /></label>
+      <div class="home-library-filters" role="group" aria-label="Filter Templates">${["", ...categories].map((category) => `<button type="button" class="p-btn is-ghost" data-template-filter="${escapeHtml(category)}" aria-pressed="${!category}">${escapeHtml(category || "All")}</button>`).join("")}</div></div>` : ""}
+    ${rows}<p data-home-template-empty hidden role="status">No matching templates.</p>
+  </div>`;
 }
 
 function syncTabCount(): void {
@@ -115,7 +125,14 @@ function listHtml(): string {
 }
 
 /** The two tabs at the top of New Project, and the list under Job templates. */
-export function jobTemplateStartHtml(): string {
+function templateOptions(): string {
+  return '<option value="">Blank</option>' + start.rows.map((row) =>
+    `<option value="${escapeHtml(row.name)}"${pickedJobTemplate() === row.name ? " selected" : ""}>${escapeHtml(row.name)}</option>`,
+  ).join("");
+}
+
+export function jobTemplateStartHtml(hosted = false): string {
+  if (hosted) return `<label>Template (optional)<select data-create-template>${templateOptions()}</select></label>`;
   const tab = (id: StartTab, label: string, extra = ""): string =>
     `<button type="button" class="stencil-tab" role="tab" id="start-tab-${id}" data-start-tab="${id}" aria-selected="${start.tab === id}" ${id === "template" ? `aria-controls="start-panel-template"` : ""}>${label}${extra}</button>`;
   return `
@@ -155,10 +172,40 @@ export function bindJobTemplates(): void {
       showTab(tab.dataset.startTab === "template" ? "template" : "blank");
       return;
     }
+    const category = target?.closest<HTMLButtonElement>("[data-template-filter]");
+    if (category) {
+      const home = category.closest("[data-home-templates]");
+      home?.querySelectorAll("[data-template-filter]").forEach((button) => button.setAttribute("aria-pressed", String(button === category)));
+      filterHomeTemplates(home);
+      return;
+    }
     if (target?.closest("[data-save-job-template]")) openSaveJobTemplate(() => (start.loaded = false));
   });
+  document.addEventListener("input", (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || !input.matches("[data-home-template-search]")) return;
+    filterHomeTemplates(input.closest("[data-home-templates]"));
+  });
   document.addEventListener("change", (event) => {
+    if (event.target instanceof HTMLSelectElement && event.target.matches("[data-create-template]")) {
+      resetJobTemplateStart(event.target.value || undefined);
+      return;
+    }
     const input = event.target instanceof HTMLInputElement ? event.target : null;
     if (input?.name === "job-template" && input.checked) start.picked = input.value;
   });
+}
+
+function filterHomeTemplates(home: Element | null): void {
+  const query = home?.querySelector<HTMLInputElement>("[data-home-template-search]")?.value ?? "";
+  const category = home?.querySelector<HTMLElement>('[data-template-filter][aria-pressed="true"]')?.dataset.templateFilter;
+  const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  let found = false;
+  home?.querySelectorAll<HTMLElement>("[data-home-template-name]").forEach((row) => {
+    row.hidden = Boolean(category && row.dataset.homeTemplateCategory !== category)
+      || !words.every((word) => row.dataset.homeTemplateName?.includes(word));
+    found ||= !row.hidden;
+  });
+  const empty = home?.querySelector<HTMLElement>("[data-home-template-empty]");
+  if (empty) empty.hidden = found;
 }

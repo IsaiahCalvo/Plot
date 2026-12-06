@@ -20,8 +20,8 @@ it("accepts a shared project link by ID and rejects unrelated file names", () =>
 
 it("keeps the five Home destinations and opens shared projects by their IDs", () => {
   const html = renderLandingDeskHtml({ account: {
-    barHtml: "", noteHtml: "", afterHtml: "", projects: [project],
-  } });
+    barHtml: "", noteHtml: "", afterHtml: "",
+  }, projects: [{ ...project, count: 1 }] });
   for (const view of ["projects", "documents", "templates", "blocks", "typicals"]) {
     expect(html).toContain(`data-home-view="${view}"`);
   }

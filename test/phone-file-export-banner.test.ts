@@ -10,17 +10,16 @@ function tokenNumber(css: string, name: string): number {
 }
 
 describe("phone File sheet export and read-only banner layering (#625, #626)", () => {
-  it("exposes Export for Survey (.kvjob) as a 52px phone row with plain-English copy (#625)", () => {
+  it("exposes the unified Export menu in a touch-sized phone row (#625)", () => {
     const doc = applyAction({
       document: createProject({ name: "Alpine Learning" }),
       action: { type: "createSheet", section: "B", buildingFloor: 1 },
     });
     const html = renderPhoneFileDrawerHtml({ document: doc });
-    expect(html).toContain('class="phone-row" data-forward="[data-export-kvjob]"');
-    expect(html).toContain("<b>Export for Survey (.kvjob)</b>");
-    expect(html).toContain("<span>Download the job file for Survey</span>");
+    expect(html).toContain('class="phone-row" data-open-export aria-haspopup="dialog"');
+    expect(html).toContain("<b>Export</b>");
     // Export appears ahead of New Project so it is immediately reachable at 390px without scrolling.
-    expect(html.indexOf("[data-export-kvjob]")).toBeLessThan(html.indexOf("[data-empty-create]"));
+    expect(html.indexOf("data-open-export")).toBeLessThan(html.indexOf("[data-empty-create]"));
     const chrome = readFileSync("src/styles/chrome.css", "utf8");
     const rowMinHeight = chrome.match(/\.phone-row\s*\{[^}]*min-height:\s*(\d+)px;/);
     expect(rowMinHeight).not.toBeNull();

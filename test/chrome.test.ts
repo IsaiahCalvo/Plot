@@ -107,7 +107,7 @@ describe("the frame's header pieces", () => {
     const right = rightPanel();
     expect(right).toContain(">Desk Job<");
     expect(right).toContain('id="print-set"');
-    expect(right).toContain(">Issue<");
+    expect(right).toContain(">Issue Revision<");
     expect(right.match(/p-btn is-primary/g) ?? []).toHaveLength(1);
     // The header has no More menu; the rail's own More row (rail-more.ts) sits at the body's foot.
     expect(renderPropsHeaderHtml({ document: jobWithSheet(), busy: false })).not.toContain(">More<");
@@ -405,8 +405,8 @@ describe("the phone", () => {
     const html = renderPhoneFileDrawerHtml({ document: jobWithSheet() });
     expect(html).toContain('data-phone-drawer="file"');
     expect(html).toContain('data-forward="#print-set"');
-    expect(html).toContain('data-forward="[data-export-kvjob]"');
-    expect(html).toContain("Export for Survey (.kvjob)");
+    expect(html).toContain('data-open-export aria-haspopup="dialog"');
+    expect(html).toContain("<b>Export</b>");
     expect(html).toContain('data-forward="[data-import-walk]"');
     expect(html).toContain('data-forward="[data-import-field-changes]"');
     expect(html).toContain('data-forward="#save-plot"');
@@ -478,16 +478,18 @@ describe("File and the dialogs", () => {
     expect(html).not.toContain('id="create-form"');
   });
 
-  it("lands on New Project, Open, and recent jobs, with no chrome around an empty desk", () => {
+  it("shows New Project, Open, and drawings on Documents with no editor chrome", () => {
     const html = renderLandingDeskHtml({
-      plots: [{ name: "Security.plt", path: "Adelphi/Security.plt", jobFolder: "Adelphi" }],
+      destination: "documents",
+      plots: [{ name: "Security.plt", path: "Adelphi/Security.plt", jobFolder: "Adelphi", projectLabel: "Adelphi" }],
     });
     expect(html).toContain('data-desk="empty"');
     expect(html).toContain("data-empty-create");
     expect(html).toContain("data-empty-open");
     expect(html).toContain(">New Project<");
     expect(html).toContain(">Open…<");
-    expect(html).toContain("Adelphi · Security.plt");
+    expect(html).toContain("Adelphi · Security");
+    expect(html).toContain("<span>Project</span>");
     expect(html).toContain('data-open-path="Adelphi/Security.plt"');
     expect(html).not.toContain("data-desk-hud");
     expect(html).not.toContain('class="sheet-tools"');
@@ -501,7 +503,7 @@ describe("File and the dialogs", () => {
       { name: "Brick Church.plt", path: "Brick Church/Brick Church.plt", jobFolder: "Brick Church" },
     ];
     const order = (html: string) => [...html.matchAll(/data-open-path="([^"]+)"/g)].map((m) => m[1]);
-    const page = renderLandingDeskHtml({ plots });
+    const page = renderLandingDeskHtml({ destination: "documents", plots });
     expect(page).toContain("data-landing-search");
     expect(page).toContain('<option value="saved" selected>Last saved</option>');
     expect(order(page)).toEqual(["Oak Ridge/Oak Ridge.plt", "Adelphi/Security.plt", "Brick Church/Brick Church.plt"]);
@@ -518,7 +520,7 @@ describe("File and the dialogs", () => {
     const html = renderViewportEmptyHtml();
     expect(html).toContain("data-viewport-empty");
     expect(html).toContain(EMPTY_VIEWPORT_COPY);
-    expect(html).toContain("Place floor plan");
+    expect(html).toContain("Import plan or data");
     expect(html).toContain('data-underlay-file');
     expect(html).toContain('type="file"');
   });
@@ -554,9 +556,9 @@ describe("File and the dialogs", () => {
     expect(pageRange).not.toMatch(/data-print-from[^>]*disabled/);
   });
 
-  it("names the Issue dialog Issue and keeps table style behind Advanced", () => {
+  it("names the dialog Issue Revision and keeps table style behind Advanced", () => {
     const html = renderPrintDialogHtml(printPromptFrom(createProject({ name: "Issue Job" })));
-    expect(html).toContain('id="print-set-title">Issue<');
+    expect(html).toContain('id="print-set-title">Issue Revision<');
     expect(html).toContain("<summary>Advanced</summary>");
     expect(html.indexOf("print-body")).toBeLessThan(html.indexOf("print-advanced"));
   });
