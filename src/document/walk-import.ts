@@ -7,7 +7,7 @@ import { distinctWalkSuiteId, pageTurn, quarterTurn, shownSpot, walkPageKey } fr
 import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
 import { applyActionsInOneSync, previewAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { underlayToViewport } from "./scale.ts";
-import { allSheets, drawingNumber, type Sheet } from "./sheet.ts";
+import { allSheets, drawingNumber, offCanvas, type Sheet } from "./sheet.ts";
 import { encodeUnderlayBytes, type Underlay } from "./underlay.ts";
 import { unmeasuredPlanSteps } from "./underlay-settle.ts";
 import type { PlanMeasure } from "./underlay-display.ts";
@@ -453,6 +453,9 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
     if (!isFraction(item.position)) { notes.push(`${name} has no spot on its page, so it is left out.`); continue; }
     const spot = shownSpot(item.position, turns.get(clean(item.pageId)) ?? 0);
     const at = underlayToViewport({ u: spot.x, v: spot.y }, plan.placement);
+    // A spot far off the plan (a damaged or hand-edited file) can't be dropped: leave just that Node out and say so in
+    // the review. It used to stop the whole import with "Drop the Block in the Viewport" (#723).
+    if (offCanvas(sheet, at.xIn, at.yIn)) { notes.push(`${name} is outside its plan, so Plot left it out.`); continue; }
     const free = tag && !taken.has(tag.toLowerCase());
     if (free) taken.add(tag.toLowerCase());
     const wing = clean(item.wing);
