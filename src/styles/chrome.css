@@ -3554,6 +3554,8 @@ svg {
   border-radius: 4px;
 }
 .home-typical-preview > :is(svg, img) { height: 100%; width: 100%; object-fit: contain; }
+.home-typical-open .home-typical-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
+.home-typical-discipline { background: var(--fill); border-radius: var(--r-control); padding-inline: var(--sp-1); }
 .home-typical-chevron { transition: transform 160ms ease; }
 .home-typical-open[aria-expanded="true"] .home-typical-chevron { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) {

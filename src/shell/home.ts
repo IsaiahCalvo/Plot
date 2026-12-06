@@ -222,9 +222,9 @@ export function homeTypicalsHtml(): string {
     const code = typicalCode(typical);
     return `<li class="home-typical" data-library-entry="${esc(typical.kind)}" data-library-search="${esc(libraryHay(typical))}">
       <button type="button" class="home-typical-open" data-typical-open aria-haspopup="dialog" aria-expanded="false" aria-controls="home-typical-${index}">
-        <span class="home-typical-preview" data-typical-preview="${esc(typical.id)}">${icon("sheet", 32)}</span>
-        <span><strong>${esc(title)}</strong><small>${esc(code)} · ${esc(discipline)}</small></span>
+        <span><strong>${esc(title)}</strong><small class="home-typical-meta"><span>${esc(code)}</span><span class="home-typical-discipline">${esc(discipline)}</span></small></span>
         <span class="home-typical-chevron">${icon("chev", 16)}</span>
+        <span class="home-typical-preview" data-typical-preview="${esc(typical.id)}">${icon("sheet", 32)}</span>
       </button>
       <dialog class="home-typical-details" id="home-typical-${index}" aria-labelledby="home-typical-title-${index}">
         <form method="dialog"><button class="p-btn" autofocus>Close</button></form>
