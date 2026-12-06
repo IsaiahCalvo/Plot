@@ -25,15 +25,15 @@ describe("Renumber after a move to another floor (#687)", () => {
     expect(doc().devices.map((d) => [d.name, d.buildingFloor])).toEqual([["C-1-01", 1], ["C-2-03", 2], ["C-2-01", 2], ["C-2-02", 2]]);
   });
 
-  it("still lets the cameras that stay trade numbers in pick order", async () => {
+  it("keeps every staying camera's tag, whatever the pick order", async () => {
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "6,3", "--at", "8,3");
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B02", "--at", "6,3", "--at", "8,3", "--at", "10,3");
     await ok("device", "move", JOB, "C-1-02", "--sheet", "B02");
     await ok("device", "renumber", JOB, "C-2-03", "C-1-02", "C-2-01");
-    expect(doc().devices.map((d) => d.name)).toEqual(["C-1-01", "C-2-04", "C-2-03", "C-2-02", "C-2-01"]);
+    expect(doc().devices.map((d) => d.name)).toEqual(["C-1-01", "C-2-04", "C-2-01", "C-2-02", "C-2-03"]);
   });
 
-  it("numbers the whole floor in pick order when one camera moved there", async () => {
+  it("keeps the floor's tags when the pick holds the whole floor and one camera moved there", async () => {
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "6,3", "--at", "8,3");
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B02", "--at", "6,3", "--at", "8,3", "--at", "10,3", "--at", "12,3");
     // C-2-04 still holds its tag after leaving floor 2, outside the new 01–03 run.
@@ -44,6 +44,17 @@ describe("Renumber after a move to another floor (#687)", () => {
 
     await ok("device", "renumber", JOB, "C-1-02", "C-2-02", "C-2-01");
 
-    expect(doc().devices.map((d) => [d.name, d.buildingFloor])).toEqual([["C-1-01", 1], ["C-2-01", 2], ["C-2-03", 2], ["C-2-02", 2], ["C-2-04", 2]]);
+    // Grok's Dec 6 retest: the moved camera took C-2-01 and pushed the others up. It takes the next free tag instead.
+    expect(doc().devices.map((d) => [d.name, d.buildingFloor])).toEqual([["C-1-01", 1], ["C-2-05", 2], ["C-2-01", 2], ["C-2-02", 2], ["C-2-04", 2]]);
+  });
+
+  it("puts the floor in a new order on the next Renumber, once nothing has moved", async () => {
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "6,3", "--at", "8,3");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B02", "--at", "6,3", "--at", "8,3");
+    await ok("device", "move", JOB, "C-1-02", "--sheet", "B02");
+    await ok("device", "renumber", JOB, "C-1-02", "C-2-01", "C-2-02");
+    expect(doc().devices.map((d) => d.name)).toEqual(["C-1-01", "C-2-03", "C-2-01", "C-2-02"]);
+    await ok("device", "renumber", JOB, "C-2-03", "C-2-01", "C-2-02");
+    expect(doc().devices.map((d) => d.name)).toEqual(["C-1-01", "C-2-01", "C-2-02", "C-2-03"]);
   });
 });

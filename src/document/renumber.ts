@@ -151,16 +151,18 @@ function planNumbers(input: {
     const movers = group.filter((device) => device.buildingFloor !== floor || moved.has(device.id));
     const stays = group.filter((device) => device.buildingFloor === floor && !moved.has(device.id));
     let pool: number[];
-    if (all.length === group.length && !group.some((_, index) => unpickedTags.has(formatDeviceName(series, floor, index + 1)))) {
+    if (movers.length > 0) {
+      // A Device moved here from another floor takes the next free tag, and every Device that stays keeps its own,
+      // even when the pick holds the whole floor (#687, Grok's Dec 6 retest: the moved camera took C-3-01 and pushed
+      // the others up). Renumber again once nothing has moved to put the floor in a new order.
+      let next = nextSequence(input.devices.filter((device) => !moved.has(device.id)), first.seriesId, floor, series, undefined, building);
+      pool = group.map((device) => (movers.includes(device) ? next++ : device.sequence));
+    } else if (all.length === group.length && !group.some((_, index) => unpickedTags.has(formatDeviceName(series, floor, index + 1)))) {
       pool = group.map((_, index) => index + 1);
     } else {
-      // The Devices that stay share their own numbers in pick order, and a mover takes the next free one: a camera
-      // moved here never takes C-2-01 from the camera that had it, whatever order they were picked in (#687).
-      const next = nextSequence(input.devices.filter((device) => !moved.has(device.id)), first.seriesId, floor, series, undefined, building);
+      // Part of a floor: the picked Devices share the numbers they hold, in pick order.
       const own = stays.map((device) => device.sequence).sort((a, b) => a - b);
-      let stay = 0;
-      let mover = 0;
-      pool = group.map((device) => (movers.includes(device) ? next + mover++ : own[stay++]!));
+      pool = group.map((_, index) => own[index]!);
     }
     group.forEach((device, index) => {
       const sequence = pool[index]!;
