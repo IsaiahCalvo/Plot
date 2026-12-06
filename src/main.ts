@@ -8958,6 +8958,7 @@ async function bootSteps(): Promise<void> {
     // Copy to this computer said nothing and Sign out left the old error up.
     status: (words, kind) => sayNow(words, kind),
     jobOpen: () => state.document !== null,
+    openPath: () => state.openPath,
   });
   if (callback.hash.includes("access_token=") || oauthError || callback.searchParams.has("code")) await suiteReady;
   if (suiteState().email || oauthError) {

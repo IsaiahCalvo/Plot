@@ -21,6 +21,7 @@ type Hooks = {
   status: (words: string, kind?: "ok" | "error") => void;
   /** True while a job is open: the landing isn't on screen, so it needn't paint. */
   jobOpen: () => boolean;
+  openPath?: () => string | null;
 };
 
 let hooks: Hooks | null = null;
@@ -464,7 +465,7 @@ async function submitOAuth(provider: OAuthProvider): Promise<void> {
   const email = document.querySelector<HTMLInputElement>("#suite-email")?.value ?? dialog.email;
   setDialog({ ...dialog, email, busy: true, error: "", provider });
   try {
-    saveOAuthIntent(window.sessionStorage, window.location.search);
+    saveOAuthIntent(window.sessionStorage, window.location.search, hooks?.openPath?.());
     const problem = await signInWithProvider(provider);
     if (problem) {
       clearOAuthIntent(window.sessionStorage);

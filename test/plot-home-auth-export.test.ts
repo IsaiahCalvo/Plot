@@ -43,6 +43,10 @@ it("restores only pending navigation once after a same-tab redirect", () => {
   expect(takeOAuthIntent(storage, callback)).toBe(true);
   expect(Object.fromEntries(callback.searchParams)).toEqual({ project: "one", walk: "two", plot: "folder/file.plt" });
   expect(takeOAuthIntent(storage, callback)).toBe(false);
+  saveOAuthIntent(storage, "?project=one", "folder/current.plt");
+  const fromEditor = new URL("https://plot.example/");
+  expect(takeOAuthIntent(storage, fromEditor)).toBe(true);
+  expect(fromEditor.searchParams.get("plot")).toBe("folder/current.plt");
 });
 
 it("uses a simple hosted form and gives blank and template projects distinct IDs and a Site", () => {

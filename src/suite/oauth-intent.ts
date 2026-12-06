@@ -1,8 +1,9 @@
 const KEY = "plot.oauth-intent";
 const PARAMS = ["project", "walk", "plot"] as const;
 
-export function saveOAuthIntent(storage: Storage, search: string): void {
+export function saveOAuthIntent(storage: Storage, search: string, openPath?: string | null): void {
   const current = new URLSearchParams(search);
+  if (openPath && !current.has("plot")) current.set("plot", openPath);
   const intent = new URLSearchParams();
   for (const key of PARAMS) {
     const value = current.get(key);
