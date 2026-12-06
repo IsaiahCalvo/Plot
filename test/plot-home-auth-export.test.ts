@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { strFromU8, unzipSync } from "fflate";
+import { SaxesParser } from "saxes";
 import { afterEach, expect, it, vi } from "vitest";
 import { newProjectDocument, withProjectSite } from "../src/document/new-project.ts";
 import { jobFromTemplate } from "../src/document/job-template.ts";
@@ -107,6 +108,20 @@ it("packs each drawing with an escaped caption, layout, relationships, and PNG m
     { number: "B01", title: "Floor <1>", width: 900, height: 1200, png },
   ]));
   const xml = (path: string) => strFromU8(files[path]!);
+  for (const path of Object.keys(files)) {
+    if (path.endsWith(".xml") || path.endsWith(".rels")) {
+      expect(() => new SaxesParser({ xmlns: true }).write(xml(path)).close(), path).not.toThrow();
+    }
+  }
+  const groupTransform = '<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
+  for (const path of [
+    "ppt/slides/slide1.xml",
+    "ppt/slides/slide2.xml",
+    "ppt/slideMasters/slideMaster1.xml",
+    "ppt/slideLayouts/slideLayout1.xml",
+  ]) {
+    expect(xml(path), path).toContain(groupTransform);
+  }
   expect(xml("[Content_Types].xml")).toContain('PartName="/ppt/slides/slide2.xml"');
   expect(xml("ppt/presentation.xml").match(/<p:sldId /g)).toHaveLength(2);
   expect(xml("ppt/slides/slide1.xml")).toContain("A01 · Cover &amp; notes");

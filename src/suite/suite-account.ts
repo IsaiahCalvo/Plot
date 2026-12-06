@@ -73,7 +73,7 @@ export async function startSuite(): Promise<void> {
       const email = session?.user.email ?? null;
       if (email !== state.email) set(email ? { email } : { email: null, projects: [], jobs: [], online: false, problem: "" });
     });
-    if (data.session) void refreshSuite();
+    if (data.session) await refreshSuite();
   } catch {
     set({ ready: true });
   }
