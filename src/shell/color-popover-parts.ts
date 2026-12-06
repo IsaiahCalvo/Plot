@@ -117,3 +117,48 @@ export function viewSwitchHtml(view: ColorView): string {
     `<button type="button" role="tab" class="cp-view-tab" data-cp-view="${id}" aria-selected="${view === id}" aria-label="${label}" title="${label}">${icon(glyph, 12)}</button>`;
   return `<div class="cp-views" role="tablist" aria-label="Color view">${tab("grid", "Preset colors", "layoutGrid")}${tab("spectrum", "Color spectrum", "sparkle")}</div>`;
 }
+
+/** One captured drag previews any number of values and commits once. */
+export function bindAlphaDrag(input: {
+  bar: HTMLElement;
+  current: () => number;
+  preview: (opacity: number | null) => void;
+  commit: (opacity: number) => void;
+}): () => void {
+  const { bar } = input;
+  let pointer: number | null = null;
+  const cancel = (): void => {
+    if (pointer === null) return;
+    const id = pointer;
+    pointer = null;
+    if (bar.hasPointerCapture(id)) bar.releasePointerCapture(id);
+    input.preview(null);
+  };
+  bar.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || pointer !== null) return;
+    bar.focus({ preventScroll: true });
+    bar.setPointerCapture(event.pointerId);
+    pointer = event.pointerId;
+    input.preview(alphaAt(bar, event.clientX));
+  });
+  bar.addEventListener("pointermove", (event) => {
+    if (pointer === event.pointerId) input.preview(alphaAt(bar, event.clientX));
+  });
+  bar.addEventListener("pointerup", (event) => {
+    if (pointer !== event.pointerId) return;
+    const next = alphaAt(bar, event.clientX);
+    cancel();
+    input.commit(next);
+  });
+  bar.addEventListener("pointercancel", cancel);
+  bar.addEventListener("lostpointercapture", cancel);
+  bar.addEventListener("keydown", (event) => {
+    const next = alphaKey(event.key, input.current(), event.shiftKey || event.key.startsWith("Page"));
+    if (next === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    cancel();
+    input.commit(next);
+  });
+  return cancel;
+}

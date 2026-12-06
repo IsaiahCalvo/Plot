@@ -1,3 +1,4 @@
+import { typicalCode } from "../document/typicals.ts";
 import { categoryOfBlock, type Block, type FigureId } from "../document/device.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { LIBRARY_SYMBOLS, type LibrarySymbol } from "../library/catalog.ts";
@@ -156,5 +157,24 @@ export function searchAll(input: {
 export const searchHost = {
   document: null as PlotDocument | null,
   shownName: (block: Block): string => block.name,
-  pickBlock: null as ((blockId: string) => void) | null,
+  pickBlock: null as ((blockId: string, typicalId?: string) => void) | null,
 };
+
+export type InsertHit = Pick<SearchHit, "id" | "name" | "detail"> & { kind: SearchHit["kind"] | "typical" };
+
+export function quickInsertHits(job: PlotDocument, query: string, shownName: (block: Block) => string, blocksOnly = false): InsertHit[] {
+  const words = queryWords(query);
+  const blocks = searchAll({ document: job, query, shownName });
+  if (blocksOnly) {
+    return words.length ? blocks.filter((hit) => hit.kind === "block").slice(0, 5)
+      : job.stencil.blocks.slice(0, 5).map((block) => ({ kind: "block", id: block.id, name: shownName(block), detail: block.seriesId }));
+  }
+  if (!words.length) return [];
+  const typicals = job.typicals.flatMap((typical): InsertHit[] => {
+    const code = typicalCode(typical);
+    const name = typical.subtitle || typical.title;
+    const haystack = [code, name, typical.title, typical.kind, ...typical.parts.flatMap((part) => Object.values(part).filter((value) => typeof value === "string"))].join(" ").toLowerCase();
+    return hayMatches(haystack, words) ? [{ kind: "typical", id: typical.id, name, detail: code }] : [];
+  });
+  return [...typicals.slice(0, 2), ...blocks.filter((hit) => hit.kind === "block"), ...typicals.slice(2), ...blocks.filter((hit) => hit.kind === "symbol")].slice(0, 5);
+}

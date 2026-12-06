@@ -1,7 +1,7 @@
 import "../styles/fill-style.css";
 import "../styles/color-picker.css";
 import { FILL_PRESETS, normalizeHex, parseHexAlpha } from "../document/fill-style.ts";
-import { alphaAt, alphaBarHtml, alphaKey, bottomRowHtml, gridColors, paintAlphaBar, parsePercent, pickFromScreen, viewSwitchHtml, type ColorView } from "./color-popover-parts.ts";
+import { alphaBarHtml, bindAlphaDrag, bottomRowHtml, gridColors, paintAlphaBar, parsePercent, pickFromScreen, viewSwitchHtml, type ColorView } from "./color-popover-parts.ts";
 import { floatBeside } from "./float.ts";
 import { installSwatchKeys, markSwatch, swatchGroupHtml, type Swatch } from "./swatch-picker.ts";
 
@@ -28,6 +28,8 @@ export type ColorPick = {
   /** Commit: a string back means Plot refused it, and says why. */
   readonly onPick: (hex: string, opacity?: number) => string | void;
   /** The anchor again after the panel draws itself anew, so the popover stays beside it. */
+  readonly onPreviewOpacity?: (opacity: number | null) => void;
+  readonly onPickOpacity?: (opacity: number) => string | void;
   readonly findAnchor?: () => HTMLElement | null;
   /** AutoCAD's ByLayer as the first choice: the outline takes its Layer's color (layer-style.ts). */
   readonly byLayer?: { readonly on: boolean; readonly color: string; readonly pick: () => string | void };
@@ -174,7 +176,7 @@ export function openColorPopover(pick: ColorPick): void {
       say("Type an opacity from 0 to 100.", pctField ?? undefined);
       return false;
     }
-    return commit(color, value, pctField ?? undefined);
+    return commitOpacity(value);
   };
 
   root.addEventListener("click", (event) => {
@@ -213,28 +215,28 @@ export function openColorPopover(pick: ColorPick): void {
   // The square and the hue bar move with the arrow keys too: each key is a change.
   picker?.addEventListener("keyup", release);
 
-  let sliding = false;
-  bar?.addEventListener("pointerdown", (event) => {
-    sliding = true;
-    bar.setPointerCapture(event.pointerId);
-    alpha = alphaAt(bar, event.clientX);
-    show(bar);
-  });
-  bar?.addEventListener("pointermove", (event) => {
-    if (!sliding) return;
-    alpha = alphaAt(bar, event.clientX);
-    show(bar);
-  });
-  bar?.addEventListener("pointerup", () => {
-    if (!sliding) return;
-    sliding = false;
-    commit(color, alpha, bar);
-  });
-  bar?.addEventListener("keydown", (event) => {
-    const next = alphaKey(event.key, alpha, event.shiftKey || event.key === "PageUp" || event.key === "PageDown");
-    if (next === null) return;
-    event.preventDefault();
-    commit(color, next, bar);
+  const commitOpacity = (next: number): boolean => {
+    if (!pick.onPickOpacity) return commit(color, next, bar ?? undefined);
+    const refused = pick.onPickOpacity(next);
+    if (typeof refused === "string") {
+      say(refused);
+      return false;
+    }
+    alpha = next;
+    clear();
+    show();
+    reanchor();
+    return true;
+  };
+  const cancelAlpha = bar && bindAlphaDrag({
+    bar,
+    current: () => alpha,
+    preview: (next) => {
+      pick.onPreviewOpacity?.(next);
+      paintAlphaBar(bar, color, next ?? alpha);
+      if (pctField) pctField.value = String(Math.round((next ?? alpha) * 100));
+    },
+    commit: commitOpacity,
   });
   hexField.addEventListener("keydown", (event) => {
     if (event.key !== "Enter") return;
@@ -266,6 +268,7 @@ export function openColorPopover(pick: ColorPick): void {
 
   function close(): void {
     if (!open || open.root !== root) return;
+    cancelAlpha?.();
     release();
     stop();
     window.removeEventListener("pointerup", release);

@@ -1,3 +1,9 @@
+import { fillOf } from "../document/fill-style.ts";
+import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
+import { selectionItems } from "../document/select.ts";
+import { isPaintTool, paintForTool } from "../document/tool-settings.ts";
+import type { PlotDocument, Sheet } from "../document/model.ts";
+import { toolSettings } from "../sheet/tool-settings-client.ts";
 import { FILE_ACCEPT } from "./file-import.ts";
 import type { DeskTool } from "../sheet/draw-ui.ts";
 import type { ArcConstruction, CircleConstruction } from "../document/shapes.ts";
@@ -186,4 +192,19 @@ export function renderToolBarHtml(input: {
       ${slot("dock", body)}
     </div>
     ${proxyActionsHtml(input.hasUnderlay)}`;
+}
+
+export function renderOpacityPill(document: PlotDocument | undefined, sheet: Sheet | null, tool: DeskTool): string {
+  if (!document || !sheet) return "";
+  const ids = new Set(selectionItems(document.selection).filter((item) => item.kind === "shape").map((item) => item.id));
+  const shapes = sheet.shapes.filter((shape) => ids.has(shape.id) && !isLayerLocked(sheet.layerStates, shape.layerId) && !isLayerHidden(sheet.layerStates, shape.layerId));
+  const armed = isPaintTool(tool) ? paintForTool(toolSettings(), tool) : null;
+  if (!armed && !shapes.length) return "";
+  const fills = armed ? [armed.fill] : shapes.map(fillOf);
+  const fillValues = fills.flatMap((fill) => fill && fill.kind !== "none" ? [fill.opacity ?? 1] : []);
+  const values = [...(armed ? [armed.stroke.opacity ?? 1] : shapes.map((shape) => shape.stroke.opacity ?? 1)), ...fillValues];
+  const percents = new Set(values.map((opacity) => Math.round(opacity * 100)));
+  const percent = percents.size === 1 ? [...percents][0] : undefined;
+  const targets = armed ? `data-fs-tool="${tool}"` : `data-fs-ids="${shapes.map((shape) => shape.id).join(",")}"`;
+  return `<button type="button" class="opacity-pill" data-opacity-pill ${targets} ${fillValues.length ? "data-opacity-fill" : ""} data-fs-opacity="${percent ?? ""}" aria-haspopup="dialog" aria-expanded="false">Opacity <span>${percent === undefined ? "Mixed" : percent + "%"}</span></button>`;
 }

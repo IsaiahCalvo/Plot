@@ -1,3 +1,5 @@
+import { paintAnnotationStyles } from "./shell/contracts.ts";
+import { installFillStyleListeners } from "./shell/fill-style-bind.ts";
 import { imageBlock, importBlockFile } from "./shell/custom-block-import.ts";
 import { frontOf } from "./document/front-matter.ts";
 import { isNightly } from "./document/nightly.ts";
@@ -1898,7 +1900,10 @@ function markNotesSettling(): void {
   frame.classList.toggle("is-settling", wait);
 }
 
+let quickInsertTypical: { blockId: string; typicalId: string } | null = null;
+
 function render(): void {
+  if (quickInsertTypical?.blockId !== state.pendingBlockId) quickInsertTypical = null;
   paintSerial += 1;
   // Print this draft greys out while Plot is busy, as Issue does (UI audit 40).
   plotBusy.set(state.busy);
@@ -3492,7 +3497,8 @@ function bind(): void {
         return state.pendingBlockId;
       },
       getZoom: () => (state.selectedSheetId ? cameraFor(state.selectedSheetId).zoom : 1),
-      onPickBlock: (blockId) => {
+      onPickBlock: (blockId, typicalId) => {
+        quickInsertTypical = blockId && typicalId ? { blockId, typicalId } : null;
         state.pendingBlockId = blockId;
         state.tool = "select";
         state.pendingMarkerNoteId = null;
@@ -3792,16 +3798,6 @@ onPlanViewLeft((sheetId, cam) => {
     setStatus(error instanceof Error ? error.message : "Plot can't keep that view", "error");
   }
   render();
-  // Symbols were drawn at the zoom he left; they settle to their printed size rather than snap to it.
-  const layer = document.querySelector<HTMLElement>(`[data-desk='sheet'][data-sheet-id="${CSS.escape(sheetId)}"] [data-device-layer]`);
-  if (layer && Math.abs(cam.zoom - 1) > 0.02) {
-    layer.style.setProperty("--settle-from", String(cam.zoom));
-    layer.classList.add("is-paper-settle");
-    window.setTimeout(() => {
-      layer.classList.remove("is-paper-settle");
-      layer.style.removeProperty("--settle-from");
-    }, 240);
-  }
 });
 
 /** The view lock the Viewport strip offers: only on a floor plan, whose view is what prints. */
@@ -4582,10 +4578,11 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
   }
   try {
     const before = state.document.devices.length;
+    const typicalId = state.pendingBlockId === blockId && quickInsertTypical?.blockId === blockId ? quickInsertTypical.typicalId : undefined;
     pagesNews = null;
     state.document = applyTracked({
       document: state.document,
-      action: { type: "dropDevice", sheetId: state.selectedSheetId, blockId, xIn, yIn },
+      action: { type: "dropDevice", sheetId: state.selectedSheetId, blockId, xIn, yIn, ...(typicalId ? { typicalId } : {}) },
     });
     const created = state.document.devices[state.document.devices.length - 1];
     // Visio's stamp, Rayon's Loop: a clicked tile stays armed until Esc (audit 7).
@@ -8152,6 +8149,8 @@ function bindNotesList(): void {
 }
 
 function bindGlobalKeys(): void {
+  paintAnnotationStyles.provide(repaintShapeLayers);
+  installFillStyleListeners();
   installChoiceKeys();
   bindNotesList();
   // Leaving a title block field ends its one undo step.
@@ -8311,9 +8310,9 @@ function bindGlobalKeys(): void {
     if (isTextEntryTarget(event.target)) {
       return;
     }
-    if (matchesShortcut(event, "zoom-actual")) {
+    if (matchesShortcut(event, "fit-width")) {
       event.preventDefault();
-      cameraApi.peek()?.apply("actual");
+      cameraApi.peek()?.apply("fit-width");
       return;
     }
     if (matchesShortcut(event, "command-line")) {

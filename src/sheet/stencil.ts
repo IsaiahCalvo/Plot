@@ -304,7 +304,7 @@ export function bindStencil(input: {
   document: PlotDocument;
   pendingBlockId: string | null;
   getZoom: () => number;
-  onPickBlock: (blockId: string | null) => void;
+  onPickBlock: (blockId: string | null, typicalId?: string) => void;
   onDropDevice: (blockId: string, xIn: number, yIn: number) => void;
   onDropRejected: (message: string) => void;
   onCreateUnplaced: (blockId: string) => void;
@@ -327,7 +327,7 @@ export function bindStencil(input: {
 
   searchHost.document = input.document;
   searchHost.shownName = (block) => tileWords(input.document, block).name;
-  searchHost.pickBlock = (blockId) => input.onPickBlock(blockId);
+  searchHost.pickBlock = (blockId, typicalId) => input.onPickBlock(blockId, typicalId);
   // One query for Blocks and Libraries: both boxes show it (audit 12).
   const boxes = [...stencil.querySelectorAll<HTMLInputElement>("[data-stencil-search], [data-library-search]")];
   const setQuery = (value: string): void => {

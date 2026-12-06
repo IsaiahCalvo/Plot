@@ -3,7 +3,7 @@ import { icon } from "./icons.ts";
 import { commandById, exactShortName, runCommand, searchCommands, type Command } from "./command-registry.ts";
 import { activeTool, paintsSoFar, repaintApp } from "./contracts.ts";
 import { recentCommandIds, rememberCommand, RECENT_SHOWN, stepRecent } from "./command-history.ts";
-import { searchAll, searchHost, type SearchHit } from "../sheet/block-search.ts";
+import { quickInsertHits, searchHost, type InsertHit } from "../sheet/block-search.ts";
 import { armSymbol } from "../sheet/library-place.ts";
 
 /**
@@ -22,42 +22,46 @@ import { armSymbol } from "../sheet/library-place.ts";
 
 type Tab = "actions" | "blocks";
 let tab: Tab = "actions";
+let typicalToPlace: string | null = null;
 
 function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-/** Rayon's Blocks tab: the Stencil's Blocks and the Libraries, one search, five rows. */
-function blockHits(query: string): SearchHit[] {
-  const document = searchHost.document;
-  return document ? searchAll({ document, query, shownName: searchHost.shownName, limit: 5 }) : [];
+function insertHits(query: string): InsertHit[] {
+  const job = searchHost.document;
+  return job ? quickInsertHits(job, query, searchHost.shownName, typicalToPlace !== null) : [];
 }
 
-function blockRowsHtml(query: string, active: number): string {
-  const hits = blockHits(query);
-  if (hits.length === 0) {
-    // The hint lives in the field's placeholder; nothing floats over an empty strip.
-    return query.trim() ? `<p class="cl-empty">No Block or library symbol by that name</p>` : "";
-  }
-  return hits
-    .map((hit, index) => {
-      const on = index === Math.min(active, hits.length - 1);
-      return `<button type="button" class="cl-row" role="option" data-block-hit="${hit.kind}:${escapeHtml(hit.id)}" aria-selected="${on}">${icon("block")}<span class="cl-label">${escapeHtml(hit.name)}</span>${on ? `<span class="cl-enter" aria-hidden="true">${icon("enter", 14)}</span>` : ""}<kbd>${escapeHtml(hit.detail)}</kbd></button>`;
-    })
-    .join("");
+function insertRow(hit: InsertHit, on: boolean): string {
+  const badge = hit.kind === "typical" ? "Typical" : hit.kind === "block" ? "Block" : "Library";
+  return `<button type="button" class="cl-row" role="option" data-block-hit="${hit.kind}:${escapeHtml(hit.id)}" aria-selected="${on}">${icon("block")}<span class="cl-label">${escapeHtml(hit.name)}</span>${on ? `<span class="cl-enter" aria-hidden="true">${icon("enter", 14)}</span>` : ""}<kbd>${escapeHtml([badge, hit.detail].filter(Boolean).join(" · "))}</kbd></button>`;
 }
 
-/** Arm a Block (it drops the next tag on each click) or a library symbol. */
 function armHit(value: string): void {
   const [kind, id] = value.split(/:(.*)/s);
-  closeCommandLine();
   if (!id) return;
-  if (kind === "block") {
-    armSymbol(null);
-    searchHost.pickBlock?.(id);
-  } else {
-    armSymbol(id);
+  let blockId = id;
+  let typicalId = typicalToPlace ?? undefined;
+  if (kind === "typical") {
+    typicalId = id;
+    const block = searchHost.document?.stencil.blocks.find((entry) => entry.defaultTypicalId === id);
+    if (!block) {
+      typicalToPlace = id;
+      tab = "blocks";
+      setChromeState({ commandLine: { open: true, query: "", active: 0 } });
+      repaint();
+      return;
+    }
+    blockId = block.id;
   }
+  closeCommandLine();
+  if (kind === "symbol") armSymbol(id);
+  else {
+    armSymbol(null);
+    searchHost.pickBlock?.(blockId, typicalId);
+  }
+  document.querySelector<HTMLElement>('[data-desk="sheet"]')?.focus({ preventScroll: true });
 }
 
 function commandRowHtml(command: Command, on: boolean): string {
@@ -89,23 +93,27 @@ function recentRowsHtml(active: number): string {
   return `<p class="menu-group cl-group" role="presentation">Recent</p>${rows.join("")}`;
 }
 
+function results(query: string): (Command | InsertHit)[] {
+  if (tab === "blocks" || typicalToPlace) return insertHits(query);
+  if (!query.trim()) return recentCommands();
+  return [...searchCommands(query), ...insertHits(query)];
+}
+
 function rowsHtml(query: string, active: number): string {
-  if (tab === "blocks") {
-    return blockRowsHtml(query, active);
-  }
-  if (!query.trim()) return recentRowsHtml(active);
-  const hits = searchCommands(query);
-  if (hits.length === 0) {
-    return `<p class="cl-empty">No action by that name</p>`;
-  }
-  return hits.map((command, index) => commandRowHtml(command, index === Math.min(active, hits.length - 1))).join("");
+  if (tab === "actions" && !typicalToPlace && !query.trim()) return recentRowsHtml(active);
+  const hits = results(query);
+  if (!hits.length) return query.trim() ? `<p class="cl-empty">No results</p>` : "";
+  return hits.map((hit, index) => {
+    const on = index === Math.min(active, hits.length - 1);
+    return "kind" in hit ? insertRow(hit, on) : commandRowHtml(hit, on);
+  }).join("");
 }
 
 export function renderCommandLineHtml(): string {
   const line = chromeState().commandLine;
   // The hint is the field's placeholder (Isaiah, 2026-10-06), so it goes away
   // as he types and there is no second line above the strip.
-  const hint = tab === "blocks" ? "Type a Block: camera, PTZ, REX, desk" : "Type an action: line, issue, trim, fit";
+  const hint = typicalToPlace ? "Choose a Block for this Typical" : tab === "blocks" ? "Search Blocks and Typicals" : "Search actions, Blocks and Typicals";
   // One row on the dock's top edge (Isaiah, 2026-10-06): the switch, then the
   // field. The matches float above it and grow upward.
   return `<div class="command-line" data-command-line role="dialog" aria-label="Command line">
@@ -205,11 +213,13 @@ export function setCommandLineRepaint(fn: () => void): void {
 
 export function openCommandLine(seed = ""): void {
   tab = "actions";
+  typicalToPlace = null;
   setChromeState({ commandLine: { open: true, query: seed, active: 0 }, flyout: null });
   repaint();
 }
 
 export function closeCommandLine(): void {
+  typicalToPlace = null;
   setChromeState({ commandLine: { open: false, query: "", active: 0 } });
   repaint();
 }
@@ -224,17 +234,11 @@ function refreshRows(root: ParentNode = document): void {
 
 function runActive(): void {
   const line = chromeState().commandLine;
-  if (tab === "blocks") {
-    const hits = blockHits(line.query);
-    const hit = hits[Math.min(line.active, hits.length - 1)];
-    if (hit) armHit(`${hit.kind}:${hit.id}`);
-    return;
-  }
-  const hits = line.query.trim() ? searchCommands(line.query) : recentCommands();
-  const command = hits[Math.min(line.active, hits.length - 1)];
-  if (command) {
-    runPicked(command);
-  }
+  const hits = results(line.query);
+  const hit = hits[Math.min(line.active, hits.length - 1)];
+  if (!hit) return;
+  if ("kind" in hit) armHit(`${hit.kind}:${hit.id}`);
+  else runPicked(hit);
 }
 
 function runPicked(command: Command): void {
@@ -277,7 +281,7 @@ function onKey(event: KeyboardEvent): void {
   }
   const line = chromeState().commandLine;
   const recent = tab === "actions" && !line.query.trim();
-  const count = tab === "blocks" ? blockHits(line.query).length : recent ? recentCommands().length : searchCommands(line.query).length;
+  const count = results(line.query).length;
   if (recent && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
     event.preventDefault();
     setChromeState({ commandLine: { ...line, active: stepRecent(line.active, event.key, count) } });

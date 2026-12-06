@@ -811,6 +811,7 @@ export type PlotAction =
       readonly xIn: number;
       readonly yIn: number;
       readonly ownTypical?: boolean;
+      readonly typicalId?: string;
       readonly tag?: string;
       readonly suiteId?: string;
       readonly location?: string;
@@ -821,6 +822,7 @@ export type PlotAction =
         readonly xIn: number;
         readonly yIn: number;
         readonly ownTypical?: boolean;
+      readonly typicalId?: string;
         readonly tag?: string;
         readonly suiteId?: string;
         readonly location?: string;
@@ -1553,11 +1555,10 @@ function resizePlanOn(document: PlotDocument, sheetId: string, by: { k?: number;
  * plan under a locked Layer did not move relative to it. Cable lengths do not change: the plan's
  * scale grows by the same amount as every distance on it.
  */
-function setPlanViewOn(document: PlotDocument, sheetId: string, view: { zoom: number; xIn: number; yIn: number }, now?: Date): PlotDocument {
-  const current = requireSheet(document, sheetId);
+export function projectPlanView(document: PlotDocument, current: Sheet, view: { zoom: number; xIn: number; yIn: number }) {
   const { zoom: k, xIn, yIn } = view;
   if (![k, xIn, yIn].every(Number.isFinite) || !(k > 0)) throw new PlotDocumentError("The Viewport's view needs a zoom over 0 and a real spot.");
-  if (Math.abs(k - 1) < 1e-9 && Math.abs(xIn) < 1e-9 && Math.abs(yIn) < 1e-9) return document;
+  if (Math.abs(k - 1) < 1e-9 && Math.abs(xIn) < 1e-9 && Math.abs(yIn) < 1e-9) return { sheet: current, devices: document.devices };
   const free: Sheet = { ...current, layerStates: [] };
   const origin = { xIn: 0, yIn: 0 };
   const scaled = Math.abs(k - 1) < 1e-9 ? { sheet: free, devices: [...document.devices] } : scalePlanContents({ sheet: free, devices: document.devices, k, pivot: origin });
@@ -1582,7 +1583,14 @@ function setPlanViewOn(document: PlotDocument, sheetId: string, view: { zoom: nu
   }
   const resized: Sheet = { ...scaled.sheet, viewport };
   const moved = Math.abs(xIn) < 1e-9 && Math.abs(yIn) < 1e-9 ? { sheet: resized, devices: scaled.devices } : movePlanContents({ sheet: resized, devices: scaled.devices, dxIn: xIn, dyIn: yIn });
-  return withDevices(updateSheet(document, sheetId, { ...moved.sheet, layerStates: current.layerStates }, now), moved.devices, now);
+  return { sheet: { ...moved.sheet, layerStates: current.layerStates }, devices: moved.devices };
+}
+
+function setPlanViewOn(document: PlotDocument, sheetId: string, view: { zoom: number; xIn: number; yIn: number }, now?: Date): PlotDocument {
+  const current = requireSheet(document, sheetId);
+  const projected = projectPlanView(document, current, view);
+  if (projected.sheet === current) return document;
+  return withDevices(updateSheet(document, sheetId, projected.sheet, now), projected.devices, now);
 }
 
 function turnPlanOn(document: PlotDocument, sheetId: string, deg: 90 | -90, bytesBase64: string, now?: Date): PlotDocument {
@@ -3538,7 +3546,8 @@ function applyActionCore(input: {
       let ready = document;
       const readiedBlocks = new Set<string>();
       for (const item of items) {
-        if (!item.ownTypical && !readiedBlocks.has(item.blockId)) {
+        if (item.typicalId && !document.typicals.some((typical) => typical.id === item.typicalId)) throw new PlotDocumentError("That Typical is not in this Project");
+        if (!item.ownTypical && !item.typicalId && !readiedBlocks.has(item.blockId)) {
           readiedBlocks.add(item.blockId);
           ready = readyBlockDefault(ready, item.blockId);
         }
@@ -3567,10 +3576,14 @@ function applyActionCore(input: {
           symbolSizeIn: projectSymbolSizeIn(ready),
         }),
       );
-      const placed = withDroppedStrobeMatched(document, withDevices(ready, devices, input.now));
+      const linked = devices.map((device, index): Device => {
+        const typicalId = items[index - ready.devices.length]?.typicalId;
+        return typicalId ? { ...device, typical: { kind: "ref", typicalId, override: true } } : device;
+      });
+      const placed = withDroppedStrobeMatched(document, withDevices(ready, linked, input.now));
       // A speaker dropped on its Block's Typical buys EDC's (paging-speaker-default.ts); one on a Typical of his own keeps none.
       // On a job the owner furnishes (owner-furnish.ts), a new Device comes in owner furnished.
-      const allOwnTypical = items.every((item) => item.ownTypical === true);
+      const allOwnTypical = items.every((item) => item.ownTypical === true || item.typicalId !== undefined);
       return withOwnerFurnishedDrops(document, allOwnTypical ? placed : withDroppedSpeakerModel(document, placed));
     }
     case "unplaceDevices": {

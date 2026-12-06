@@ -25,12 +25,13 @@ import { POLAR_SNAP_LABELS, POLAR_STEPS } from "../document/tool-settings.ts";
 const CHOICE_LABEL: Readonly<Record<string, string>> = {
   "fit-sheet": "Fit page",
   "fit-width": "Fit width",
+  "fit-height": "Fit height",
   actual: "100%",
 };
 
 const CHOICE_KEY: Readonly<Record<string, string>> = {
   "fit-sheet": keyText("fit-sheet"),
-  actual: keyText("zoom-actual"),
+  "fit-width": keyText("fit-width"),
 };
 
 export function choiceLabel(choice: ZoomChoice): string {
@@ -183,10 +184,10 @@ function plainScaleHtml(current: string | null): string {
  */
 export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?: boolean; plainScale?: { readonly current: string | null } } = {}): string {
   const open = chromeState().flyout === "zoom";
-  const rows = ZOOM_CHOICES.map((choice) => {
+  const rows = (choices: readonly ZoomChoice[]) => choices.map((choice) => {
     const key = typeof choice === "string" ? CHOICE_KEY[choice] : undefined;
     const value = typeof choice === "number" ? String(choice) : choice;
-    return `<button type="button" class="menu-item" role="menuitem" data-zoom-choice="${value}"><span>${choice === "actual" ? "Zoom to 100%" : typeof choice === "number" ? `Zoom to ${choiceLabel(choice)}` : choiceLabel(choice)}</span>${key ? `<kbd>${key}</kbd>` : ""}</button>`;
+    return `<button type="button" class="menu-item" role="menuitem" data-zoom-choice="${value}"><span${choice === "fit-sheet" ? " data-fit-label" : ""}>${choice === "actual" ? "Zoom to 100%" : typeof choice === "number" ? `Zoom to ${choiceLabel(choice)}` : choice === "fit-sheet" && inViewport() ? "Fit plan" : choiceLabel(choice)}</span>${key ? `<kbd>${key}</kbd>` : ""}</button>`;
   }).join("");
   const scale = input.scaleLabel && input.scaleLabel !== "None" ? input.scaleLabel : "No scale";
   return `
@@ -195,6 +196,8 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
         ${slot("scale", `<span class="scale-word" data-scale-word>${escapeHtml(scale.replace(" = ", "\u2009=\u2009"))}</span>`)}${slot("zoom", `<span class="scale-zoom-in" data-zoom-in ${inViewport() ? "" : "hidden"}>View</span><span class="scale-zoom num" data-zoom-value>${zoomPercent()}</span>`)}${icon("caret", 12)}
       </button>
       <div class="popover flyout strip-menu zoom-menu" role="menu" aria-label="Zoom" ${open ? "" : "hidden"}>
+        <p class="menu-group">Fit</p>
+        ${rows(ZOOM_CHOICES.slice(0, 3))}
         <p class="menu-group">Zoom</p>
         <button type="button" class="menu-item" role="menuitem" data-zoom-step="1"><span>Zoom in</span><kbd>${keyText("zoom-in")}</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-zoom-step="-1"><span>Zoom out</span><kbd>${keyText("zoom-out")}</kbd></button>
@@ -202,7 +205,7 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
         <button type="button" class="menu-item" role="menuitem" data-zoom-extents><span>Zoom extents</span><kbd>${ZOOM_EXTENTS_ALIAS} ↵</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-zoom-window><span>Zoom window</span><kbd>${ZOOM_WINDOW_ALIAS} ↵</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-zoom-previous><span>Zoom previous</span><kbd>${ZOOM_PREVIOUS_ALIAS} ↵</kbd></button>
-        ${rows}
+        ${rows(ZOOM_CHOICES.slice(3))}
         <div class="menu-rule"></div>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-minimap-toggle aria-checked="${minimapOn()}">${icon("check", 14)}<span>Minimap</span><kbd>${keyText("minimap")}</kbd></button>
         <div class="menu-rule"></div>
@@ -238,6 +241,9 @@ export function refreshZoomReadout(root: ParentNode = document): void {
   const inView = inViewport();
   root.querySelectorAll<HTMLElement>("[data-zoom-in]").forEach((word) => {
     if (word.hidden === inView) word.hidden = !inView;
+  });
+  root.querySelectorAll<HTMLElement>("[data-fit-label]").forEach((label) => {
+    label.textContent = inView ? "Fit plan" : "Fit page";
   });
   root.querySelectorAll<HTMLElement>("[data-zoom-value]").forEach((value) => {
     value.textContent = zoomPercent();

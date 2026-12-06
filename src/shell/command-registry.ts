@@ -232,8 +232,9 @@ export function allCommands(): Command[] {
     panel("history", "History", "history"),
     // Keeps the old "zoom:Fit sheet" id; "sheet" still finds it.
     { ...zoom("Fit page", () => cameraApi.peek()?.apply("fit-sheet"), keyText("fit-sheet")), id: "zoom:Fit sheet", words: "zoom view sheet" },
-    zoom("Fit width", () => cameraApi.peek()?.apply("fit-width")),
-    zoom("Zoom to 100%", () => cameraApi.peek()?.apply("actual"), keyText("zoom-actual")),
+    zoom("Fit width", () => cameraApi.peek()?.apply("fit-width"), keyText("fit-width")),
+    zoom("Fit height", () => cameraApi.peek()?.apply("fit-height")),
+    zoom("Zoom to 100%", () => cameraApi.peek()?.apply("actual")),
     zoom("Zoom in", () => cameraApi.peek()?.step(1), keyText("zoom-in")),
     zoom("Zoom out", () => cameraApi.peek()?.step(-1), keyText("zoom-out")),
     // AutoCAD's ZOOM Extents (Z, E): "Zooms to display the maximum extents of all objects."

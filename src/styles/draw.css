@@ -2018,3 +2018,58 @@ html.is-copy-drag * {
 .desk:not([data-focus="viewport"]) .device-mark * {
   cursor: default;
 }
+
+.viewport-world .device-mark {
+  scale: var(--paper-mark-scale, 1);
+  translate: var(--paper-anchor, 0 0);
+}
+
+.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover,
+.device-mark.is-prehover {
+  outline: 1px solid var(--accent);
+  box-shadow: 0 0 0 2px white;
+}
+
+.desk[data-focus="viewport"][data-tool="select"] .pathway.is-route-hover,
+.pathway.is-prehover {
+  --pathway: var(--accent) !important;
+}
+
+.opacity-pill {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--hairline-mid);
+  border-radius: 20px;
+  padding: 5px 10px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.opacity-pill:hover,
+.opacity-pill[aria-expanded="true"] {
+  background: var(--fill);
+}
+
+.opacity-pill span,
+.opacity-pop output {
+  font-variant-numeric: tabular-nums;
+}
+
+.opacity-pop {
+  min-width: 180px;
+  padding: 12px;
+}
+
+.opacity-pop-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+}
