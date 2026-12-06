@@ -3541,6 +3541,7 @@ svg {
   border-radius: inherit;
   cursor: pointer;
 }
+.home-typical-open:hover { background: var(--fill); }
 .home-typical-open:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .home-typical-preview {
   grid-column: 1 / -1;
