@@ -35,3 +35,22 @@ describe("A row over another drawn camera", () => {
     expect(drawnPartText({ typical: "B1", key: 2, row: "Schlage M420P", drawn: "Securitron M62" })).toContain("--part <library part>");
   });
 });
+
+describe("Issue box at a short window (#721)", () => {
+  it("counts the things to check at the top, hints the page range and spells out the date", async () => {
+    const { dateWords } = await import("../src/sheet/print-issue-record.ts");
+    let doc = applyAction({ document: createProject({ name: "Issue" }), action: { type: "createSheet", section: "B" } });
+    doc = applyAction({ document: doc, action: { type: "dropDevice", sheetId: "B1", blockId: "block-wap", xIn: 8, yIn: 4 } });
+    doc = applyAction({ document: doc, action: { type: "setDeviceLinkText", deviceId: doc.devices[0]!.id, field: "typical", text: "TBD" } });
+    const html = renderPrintDialogHtml({ ...printPromptFrom(doc), revNumber: "1", revDate: "12/06/26", record: true } as never);
+    const jump = html.indexOf("data-print-jump-to-checks");
+    expect(jump).toBeGreaterThan(0);
+    expect(jump).toBeLessThan(html.indexOf("data-print-checks"));
+    expect(html).toMatch(/\d+ things? to check before you issue/);
+    expect(html).toContain("Pick Page range to choose pages.");
+    expect(html).toContain("Dec 6, 2026");
+    expect(renderPrintDialogHtml({ ...printPromptFrom(doc), kind: "range", from: "1", to: "1" } as never)).not.toContain("Pick Page range");
+    expect(dateWords("02/30/26")).toBe("");
+    expect(dateWords("1/5/2027")).toBe("Jan 5, 2027");
+  });
+});

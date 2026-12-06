@@ -2413,11 +2413,13 @@ button.sc-sync:hover > span {
   min-width: 0;
 }
 
-/* Survey's dialog × (hub-icon-btn): 24px, no plate, the glyph brightens. */
+/* Survey's dialog × (hub-icon-btn): it looks 24px, no plate, the glyph brightens. The button itself is a 44px
+   target (#721, Grok: 24px is too small to hit); the negative margin keeps the head and the glyph where they were. */
 .dialog-backdrop .dialog-x.p-btn {
-  width: 24px;
-  height: 24px;
-  min-height: 24px;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: -10px;
   background: transparent;
   color: var(--ink-muted);
 }
@@ -3887,7 +3889,8 @@ button.sc-sync:hover > span {
 
 /* Issue's two side notes read alike: the revision's file name and what a lock does. */
 .print-record .p-note,
-.print-lock-out .p-note {
+.print-lock-out .p-note,
+.print-body .print-range-hint {
   margin: var(--sp-1) 0 0;
   color: var(--ink-faint);
 }
@@ -4279,4 +4282,31 @@ button.sc-sync:hover > span {
 .print-checks > .print-check .p-btn {
   background: var(--panel);
   box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+/* #721: the From, to row greys out for the whole set; the line under it says how to use it. */
+.print-body .print-range-hint {
+  margin-top: calc(-1 * var(--sp-1));
+}
+
+/* #721: the warnings sit low in the box, so a line at the top counts them and scrolls to them. Ink words with an
+   underline, as Survey's toast action, not accent. */
+.print-checks-jump {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.print-checks-jump .p-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-body);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.print-checks-jump .p-link:hover {
+  color: var(--ink);
 }

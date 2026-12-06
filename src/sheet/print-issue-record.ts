@@ -94,12 +94,29 @@ function autoDescription(number: string): string {
   return `Revision ${number}`;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * "12/06/26" spelled out as "Dec 6, 2026" beside the Date field: the title block prints MM/DD/YY, as EDC's sheets do,
+ * and the words say which day that is (#721). Anything else reads as nothing.
+ */
+export function dateWords(typed: string): string {
+  const match = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})\s*$/.exec(typed);
+  if (!match) return "";
+  const month = Number(match[1]);
+  const day = Number(match[2]);
+  const year = match[3]!.length === 2 ? 2000 + Number(match[3]) : Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return "";
+  return `${MONTHS[month - 1]} ${day}, ${year}`;
+}
+
 export function recordHtml(fields: RecordFields, disabled: string, pastClouds?: readonly PastClouds[], fileStem = "Job", newClouds?: NewClouds): string {
   const auto = fields.revNumber.trim() !== "" && fields.revDescription === autoDescription(fields.revNumber.trim());
   const rows = FIELDS.map(
     (field) => `
       <label class="p-row"><span class="p-label">${field.label}</span>
-        <span class="p-field"><input class="p-input" data-kind="${field.key === "revDate" ? "date" : field.key === "revNumber" ? "code" : "name"}" ${field.attr}${field.key === "revDescription" && auto ? " data-print-rev-auto" : ""} type="text" spellcheck="false" autocomplete="off" value="${esc(fields[field.key])}" placeholder="${esc(field.placeholder)}" aria-label="${esc(field.label)}" ${disabled} /></span>
+        <span class="p-field${field.key === "revDate" ? " has-unit" : ""}"><input class="p-input" data-kind="${field.key === "revDate" ? "date" : field.key === "revNumber" ? "code" : "name"}" ${field.attr}${field.key === "revDescription" && auto ? " data-print-rev-auto" : ""} type="text" spellcheck="false" autocomplete="off" value="${esc(fields[field.key])}" placeholder="${esc(field.placeholder)}" aria-label="${esc(field.label)}" ${disabled} />${field.key === "revDate" ? `<span class="pp-unit" data-print-rev-date-words>${esc(dateWords(fields.revDate))}</span>` : ""}</span>
       </label>`,
   ).join("");
   return `
@@ -138,6 +155,11 @@ export function bindRecordToggle(root: ParentNode): void {
   const description = root.querySelector<HTMLInputElement>("[data-print-rev-description]");
   // Once he types a Description of his own, it stays as he typed it.
   description?.addEventListener("input", () => description.removeAttribute("data-print-rev-auto"));
+  const dateField = root.querySelector<HTMLInputElement>("[data-print-rev-date]");
+  const dateShown = root.querySelector<HTMLElement>("[data-print-rev-date-words]");
+  dateField?.addEventListener("input", () => {
+    if (dateShown) dateShown.textContent = dateWords(dateField.value);
+  });
   root.querySelector<HTMLInputElement>("[data-print-rev-number]")?.addEventListener("input", (event) => {
     const typed = (event.target as HTMLInputElement).value.trim();
     if (hint) hint.textContent = typed || "0";

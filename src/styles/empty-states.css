@@ -1,8 +1,10 @@
 /* A panel's "nothing here yet" line, as Survey draws it everywhere
    (styles.css .spaces-list__empty, MarkLibraryPanel.css, searchTextPanel.css):
    one centred line of caption grey, 13px / 1.4, with room round it. Loaded
-   after chrome.css and panels.css so it is the one look. */
+   after chrome.css and panels.css so it is the one look. The Blocks search's
+   "Nothing matches" (.stencil-none) is one too, centred over "+ New Block" (#722). */
 .empty-line,
+.stencil-none,
 .pp-empty,
 .sl-empty,
 .nl-empty,
