@@ -1,0 +1,934 @@
+{
+  "browser": [
+    {
+      "name": "plot_import_visio_stencil",
+      "description": "Import .vssx or .vsx masters and ports as reusable blocks.",
+      "required": [
+        "fileName",
+        "fileBase64"
+      ],
+      "properties": [
+        "fileName",
+        "fileBase64",
+        "dryRun",
+        "masters",
+        "category"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_import_visio_plan",
+      "description": "Place a .vsdx page as a vector floor plan.",
+      "required": [
+        "fileName",
+        "fileBase64",
+        "sheet"
+      ],
+      "properties": [
+        "fileName",
+        "fileBase64",
+        "dryRun",
+        "sheet",
+        "page"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": true
+      }
+    },
+    {
+      "name": "plot_import_cad_blocks",
+      "description": "Extract reusable blocks from DXF, DWG, or SVG.",
+      "required": [
+        "fileName",
+        "fileBase64"
+      ],
+      "properties": [
+        "fileName",
+        "fileBase64",
+        "dryRun",
+        "blocks",
+        "category"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_create_shape_block",
+      "description": "Make a reusable block from vector primitives on a 24 by 24 grid.",
+      "required": [
+        "name",
+        "category",
+        "primitives"
+      ],
+      "properties": [
+        "name",
+        "category",
+        "dryRun",
+        "primitives",
+        "ports"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_block_from_shapes",
+      "description": "Copy drawn shapes on a sheet into a reusable block.",
+      "required": [
+        "sheet",
+        "shapeIds",
+        "name",
+        "category"
+      ],
+      "properties": [
+        "sheet",
+        "name",
+        "category",
+        "dryRun",
+        "shapeIds"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_block_from_image",
+      "description": "Normalize an image and save it as a reusable block.",
+      "required": [
+        "fileName",
+        "fileBase64",
+        "name",
+        "category"
+      ],
+      "properties": [
+        "fileName",
+        "fileBase64",
+        "dryRun",
+        "name",
+        "category"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_import_tabular",
+      "description": "Import Excel, CSV, or TSV rows into devices, a table, or the bill of materials.",
+      "required": [
+        "fileName",
+        "fileBase64",
+        "destination"
+      ],
+      "properties": [
+        "fileName",
+        "fileBase64",
+        "dryRun",
+        "destination",
+        "section",
+        "title"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_list_commands",
+      "description": "List available Plot commands and how to call them.",
+      "required": [],
+      "properties": [],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_run_command",
+      "description": "Run a Plot command. Discover names and arguments with plot_list_commands.",
+      "required": [],
+      "properties": [
+        "argv",
+        "command",
+        "actions",
+        "label",
+        "dryRun"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "command"
+          ]
+        },
+        {
+          "required": [
+            "argv"
+          ]
+        }
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": true
+      }
+    },
+    {
+      "name": "plot_list_typicals",
+      "description": "List the Typicals in the project.",
+      "required": [],
+      "properties": [],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_get_typical",
+      "description": "Read a Typical's parts, operation, notes and wiring.",
+      "required": [
+        "typical"
+      ],
+      "properties": [
+        "typical"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_create_typical",
+      "description": "Add a blank Typical, a library copy, or a Typical drawn from a wiring spec.",
+      "required": [],
+      "properties": [
+        "kind",
+        "family",
+        "fromLibrary",
+        "wiring",
+        "pin",
+        "force",
+        "title",
+        "subtitle",
+        "ingress",
+        "egress",
+        "fireAlarm",
+        "notes",
+        "cableRule",
+        "defaultCable"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "required": [
+            "fromLibrary"
+          ]
+        }
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_update_typical",
+      "description": "Change a job Typical's fields or replace its wiring.",
+      "required": [
+        "typical"
+      ],
+      "properties": [
+        "typical",
+        "pin",
+        "force",
+        "title",
+        "subtitle",
+        "ingress",
+        "egress",
+        "fireAlarm",
+        "notes",
+        "cableRule",
+        "defaultCable",
+        "wiring"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": true
+      }
+    },
+    {
+      "name": "plot_delete_typical",
+      "description": "Delete an unused Typical.",
+      "required": [
+        "typical"
+      ],
+      "properties": [
+        "typical"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": true
+      }
+    },
+    {
+      "name": "plot_place_typical",
+      "description": "Place a Device on a Section B plan sheet, such as B01, and assign this Typical. Use library:A1 to bring in a library Typical. Plot generates Section L or O detail sheets when a Device uses the Typical or it is pinned.",
+      "required": [
+        "typical",
+        "sheet",
+        "block",
+        "x",
+        "y"
+      ],
+      "properties": [
+        "typical",
+        "sheet",
+        "block",
+        "x",
+        "y"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_get_project",
+      "description": "Read the project summary.",
+      "required": [],
+      "properties": [],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_list_sheets",
+      "description": "List Sheets and their drawing numbers.",
+      "required": [],
+      "properties": [],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_list_devices",
+      "description": "List Devices, optionally filtered by Sheet or Block.",
+      "required": [],
+      "properties": [
+        "sheet",
+        "block"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_list_symbols",
+      "description": "List Blocks from the project's stencil.",
+      "required": [],
+      "properties": [],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_export_kvjob",
+      "description": "Download the open project as a .kvjob for Survey.",
+      "required": [],
+      "properties": [],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_import_kvjob",
+      "description": "Import a Walkthru .kvjob as plan Sheets and Devices.",
+      "required": [],
+      "properties": [
+        "packageBase64",
+        "pickFile",
+        "blocks",
+        "dryRun"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_apply_field_changes",
+      "description": "Preview or accept changes from a returned Survey or Walkthru .kvjob.",
+      "required": [],
+      "properties": [
+        "packageBase64",
+        "pickFile",
+        "accept",
+        "picks",
+        "dryRun"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": true
+      }
+    }
+  ],
+  "stdio": [
+    {
+      "name": "plot_cloud_list_jobs",
+      "description": "List Plot jobs shared with this Kal Voe account.",
+      "required": [],
+      "properties": [],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_cloud_pull_job",
+      "description": "Download a shared Plot job to a new local .plt file.",
+      "required": [
+        "jobId",
+        "file"
+      ],
+      "properties": [
+        "jobId",
+        "file"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_cloud_push_job",
+      "description": "Replace a shared Plot job’s cloud file with a local .plt.",
+      "required": [
+        "jobId",
+        "file"
+      ],
+      "properties": [
+        "jobId",
+        "file"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": true
+      }
+    },
+    {
+      "name": "plot_import_visio_stencil",
+      "description": "Import .vssx or .vsx masters and ports as reusable blocks.",
+      "required": [
+        "sourcePath"
+      ],
+      "properties": [
+        "file",
+        "job",
+        "sourcePath",
+        "dryRun",
+        "masters",
+        "category"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_import_visio_plan",
+      "description": "Place a .vsdx page as a vector floor plan.",
+      "required": [
+        "sourcePath"
+      ],
+      "properties": [
+        "file",
+        "job",
+        "sourcePath",
+        "dryRun",
+        "sheet",
+        "page"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": true
+      }
+    },
+    {
+      "name": "plot_import_cad_blocks",
+      "description": "Extract reusable blocks from DXF, DWG, or SVG.",
+      "required": [
+        "sourcePath"
+      ],
+      "properties": [
+        "file",
+        "job",
+        "sourcePath",
+        "dryRun",
+        "blocks",
+        "category"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_create_shape_block",
+      "description": "Make a reusable block from vector primitives on a 24 by 24 grid.",
+      "required": [
+        "name",
+        "category",
+        "primitives"
+      ],
+      "properties": [
+        "file",
+        "job",
+        "name",
+        "category",
+        "dryRun",
+        "primitives",
+        "ports"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_block_from_shapes",
+      "description": "Copy drawn shapes on a sheet into a reusable block.",
+      "required": [
+        "sheet",
+        "shapeIds",
+        "name",
+        "category"
+      ],
+      "properties": [
+        "file",
+        "job",
+        "sheet",
+        "name",
+        "category",
+        "dryRun",
+        "shapeIds"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_block_from_image",
+      "description": "Normalize an image and save it as a reusable block.",
+      "required": [
+        "sourcePath",
+        "name",
+        "category"
+      ],
+      "properties": [
+        "file",
+        "job",
+        "sourcePath",
+        "dryRun",
+        "name",
+        "category"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_import_tabular",
+      "description": "Import Excel, CSV, or TSV rows into devices, a table, or the bill of materials.",
+      "required": [
+        "sourcePath",
+        "destination"
+      ],
+      "properties": [
+        "file",
+        "job",
+        "sourcePath",
+        "dryRun",
+        "destination",
+        "section",
+        "title"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_list_commands",
+      "description": "List available Plot commands and how to call them.",
+      "required": [],
+      "properties": [],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_run_command",
+      "description": "Run a Plot command. Discover names and arguments with plot_list_commands.",
+      "required": [
+        "argv"
+      ],
+      "properties": [
+        "file",
+        "job",
+        "argv"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": true
+      }
+    },
+    {
+      "name": "plot_list_typicals",
+      "description": "List the Typicals in the project.",
+      "required": [],
+      "properties": [
+        "file",
+        "job"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_get_typical",
+      "description": "Read a Typical's parts, operation, notes and wiring.",
+      "required": [
+        "typical"
+      ],
+      "properties": [
+        "file",
+        "job",
+        "typical"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_create_typical",
+      "description": "Add a blank Typical, a library copy, or a Typical drawn from a wiring spec.",
+      "required": [],
+      "properties": [
+        "file",
+        "job",
+        "kind",
+        "family",
+        "fromLibrary",
+        "wiring",
+        "pin",
+        "force",
+        "title",
+        "subtitle",
+        "ingress",
+        "egress",
+        "fireAlarm",
+        "notes",
+        "cableRule",
+        "defaultCable"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "required": [
+            "fromLibrary"
+          ]
+        }
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_update_typical",
+      "description": "Change a job Typical's fields or replace its wiring.",
+      "required": [
+        "typical"
+      ],
+      "properties": [
+        "file",
+        "job",
+        "typical",
+        "pin",
+        "force",
+        "title",
+        "subtitle",
+        "ingress",
+        "egress",
+        "fireAlarm",
+        "notes",
+        "cableRule",
+        "defaultCable",
+        "wiring"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": true
+      }
+    },
+    {
+      "name": "plot_delete_typical",
+      "description": "Delete an unused Typical.",
+      "required": [
+        "typical"
+      ],
+      "properties": [
+        "file",
+        "job",
+        "typical"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": true
+      }
+    },
+    {
+      "name": "plot_place_typical",
+      "description": "Place a Device on a Section B plan sheet, such as B01, and assign this Typical. Use library:A1 to bring in a library Typical. Plot generates Section L or O detail sheets when a Device uses the Typical or it is pinned.",
+      "required": [
+        "typical",
+        "sheet",
+        "block",
+        "x",
+        "y"
+      ],
+      "properties": [
+        "file",
+        "job",
+        "typical",
+        "sheet",
+        "block",
+        "x",
+        "y"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_get_project",
+      "description": "Read the project summary.",
+      "required": [],
+      "properties": [
+        "file",
+        "job"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_list_sheets",
+      "description": "List Sheets and their drawing numbers.",
+      "required": [],
+      "properties": [
+        "file",
+        "job"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_list_devices",
+      "description": "List Devices, optionally filtered by Sheet or Block.",
+      "required": [],
+      "properties": [
+        "file",
+        "job",
+        "sheet",
+        "block"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_list_symbols",
+      "description": "List Blocks from the project's stencil.",
+      "required": [],
+      "properties": [
+        "file",
+        "job"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_export_kvjob",
+      "description": "Write a .kvjob for Survey.",
+      "required": [],
+      "properties": [
+        "file",
+        "job",
+        "out"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": true
+      }
+    },
+    {
+      "name": "plot_import_kvjob",
+      "description": "Import a Walkthru .kvjob as plan Sheets and Devices.",
+      "required": [
+        "packagePath"
+      ],
+      "properties": [
+        "file",
+        "job",
+        "packagePath",
+        "blocks",
+        "dryRun"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plot_apply_field_changes",
+      "description": "Preview or accept changes from a returned Survey or Walkthru .kvjob.",
+      "required": [
+        "packagePath"
+      ],
+      "properties": [
+        "file",
+        "job",
+        "packagePath",
+        "accept",
+        "picks",
+        "dryRun"
+      ],
+      "anyOf": [],
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "destructiveHint": true
+      }
+    }
+  ]
+}
