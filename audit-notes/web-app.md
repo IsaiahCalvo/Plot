@@ -292,6 +292,16 @@ Plot in-session undo: pen 8→9→8 (226 ms), line 8→9→8 (228 ms), rectangle
 
 Tick-2 evidence: `https://github.com/IsaiahCalvo/Plot/blob/fff3a71745a1065974c0f4e918d38ec855fb82cb/evidence/audit-web-app/pass6/`
 
+### Watch tick 3 (Patching Apply + phone 430 File)
+
+Nightly still `59c57b9`. Closed none of #749–#796.
+
+Changed the job Excel Description to “Lobby camera — site note” and IP to 10.1.1.9. Patching then showed green **Matches the plan.** and orange **Your job Excel has edits Plot lacks** plus **Apply Excel edits** at once. Grid Description and IP still blank. Apply 1268 ms filled both and toasted “Imported from Excel. Updated 1 Block.” Filed [#799](https://github.com/IsaiahCalvo/Plot/issues/799). Not a refile of #794.
+
+Phone 430×932 File: Rename sits under the tab bar. Comment on [#754](https://github.com/IsaiahCalvo/Plot/issues/754). Same as 390.
+
+Tick-3 evidence: `https://github.com/IsaiahCalvo/Plot/blob/9365b7a6e7f0815bb8c01e2a4a391ddc800cb1af/evidence/audit-web-app/pass6/`
+
 ## Not covered yet (later passes)
 
 - Patching Apply when Excel disagrees
