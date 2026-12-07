@@ -1,3 +1,4 @@
+import { microsoftAccountRow } from "../shell/onedrive-modal.ts";
 /**
  * KAL-580: the Projects page's sign-in and sharing, wired to the page.
  *
@@ -279,8 +280,8 @@ export function openSignIn(): void {
 }
 
 /** Manage the sign-in methods on the current Kal Voe account. */
-export function openConnectedAccounts(): void {
-  if (!suiteState().email || document.querySelector("[data-connected-accounts]")) return;
+export function openConnectedAccounts(microsoftError = ""): void {
+  if (document.querySelector("[data-connected-accounts]")) return;
   const panel = document.createElement("dialog");
   panel.className = "dialog";
   panel.dataset.connectedAccounts = "";
@@ -288,9 +289,11 @@ export function openConnectedAccounts(): void {
   panel.innerHTML = '<h2>Connected Accounts</h2><p role="status"></p><div></div><form method="dialog"><button type="submit" class="p-btn">Done</button></form>';
   const status = panel.querySelector("p")!;
   const rows = panel.querySelector("div")!;
+  rows.after(microsoftAccountRow(microsoftError));
   panel.addEventListener("close", () => panel.remove(), { once: true });
   document.body.append(panel);
   panel.showModal();
+  if (!suiteState().email) return;
 
   const show = async (): Promise<void> => {
     rows.replaceChildren();
@@ -440,7 +443,7 @@ async function cancelInvite(inviteId: string): Promise<void> {
 /** Bind the bar's buttons, the rows' Share buttons and the open dialog. */
 export function bindSuiteLanding(root: ParentNode): void {
   root.querySelector("[data-suite-sign-in]")?.addEventListener("click", () => openSignIn());
-  root.querySelector("[data-suite-connected]")?.addEventListener("click", openConnectedAccounts);
+  root.querySelector("[data-suite-connected]")?.addEventListener("click", () => openConnectedAccounts());
   root.querySelector("[data-suite-sign-out]")?.addEventListener("click", () => signOutNow());
   bindShareButtons(root);
   bindCopyButtons(root);

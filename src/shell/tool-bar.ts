@@ -1,3 +1,4 @@
+import { importMicrosoftLabel } from "./onedrive-modal.ts";
 import { barsShowHtml, barsSizeDockHtml } from "./bottom-bars.ts";
 import { fillOf } from "../document/fill-style.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
@@ -85,7 +86,8 @@ function menuRowHtml(entry: Entry, armed: DeskTool): string {
     // Both words, shown by the dock slot's `data-has-underlay`: the dock is then
     // the same markup on a plan Sheet and on a schedule, so a Sheet switch keeps
     // its 480 nodes instead of building them again (8 ms a switch, 2026-10-21).
-    return `<label class="menu-item" role="menuitem">${icon(entry.icon)}<span>Import plan or data…</span><input type="file" class="sr-file" data-underlay-file accept="${FILE_ACCEPT}" /></label>`;
+    return `<label class="menu-item" role="menuitem">${icon(entry.icon)}<span>Import plan or data…</span><input type="file" class="sr-file" data-underlay-file accept="${FILE_ACCEPT}" /></label>
+      <button type="button" class="menu-item" role="menuitem" data-microsoft-import="import">${icon(entry.icon)}<span>${importMicrosoftLabel}</span></button>`;
   }
   return `<button type="button" class="menu-item" role="menuitem" data-face ${entry.attrs}>${icon(entry.icon)}<span>${entry.label}</span>${entry.key ? `<kbd>${typedHint(entry.key)}</kbd>` : ""}</button>`;
 }

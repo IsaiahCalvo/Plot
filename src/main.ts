@@ -1,3 +1,6 @@
+import { cloudFormats, openOneDriveModal, type CloudFormat } from "./shell/onedrive-modal.ts";
+import { finishMicrosoftSignIn } from "./suite/microsoft-drive.ts";
+import { pageDxf } from "./document/dxf-page.ts";
 import { isUuid } from "./document/suite-link.ts";
 import { paintAnnotationStyles } from "./shell/contracts.ts";
 import { installFillStyleListeners } from "./shell/fill-style-bind.ts";
@@ -174,7 +177,7 @@ import { noteFromToastHtml, removeToastNoteElement, renderToastHtml, TAG_ONLY_MO
 import { outlineSelectors } from "./document/where-shown.ts";
 import { sheetToShowStep } from "./shell/step-sheet.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
-import { validateJobFolderName, validatePlotName, withoutPltExtension } from "./document/names.ts";
+import { PLOT_NAME_MAX, validateJobFolderName, validatePlotName, withoutPltExtension } from "./document/names.ts";
 import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
 import { viewportWorldToLocal } from "./sheet/viewport-camera.ts";
 import { cameraFor, bindDesk, enterTracking, forgetDeskViews, mainViewportViews, onPlanViewLeft, onViewportViewMoved, viewCommits, seedViewportViews, viewportCamFor, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive, repaintPickFrame } from "./sheet/desk.ts";
@@ -5128,12 +5131,78 @@ function downloadBytes(bytes: Uint8Array, fileName: string, type: string): void 
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/**
- * The job as the suite's job file (KAL-617): the set as it issues, a page a PDF, and each Device with a Category where
- * it sits, for a Survey Project to open. The same paper Issue prints: blank Locations filled with their rooms.
- */
+/** Use the issued set for both local and Microsoft PDF and PowerPoint exports. */
+async function makePrintExport(current: PlotDocument, format: "pdf" | "pptx"): Promise<Uint8Array> {
+  await sayIssueStep("Reading the plans…");
+  const rooms = await roomsForBlankLocations(current).catch(() => []);
+  const printed = withLockedCopies(withRoomsFilled(current, rooms), (copy) => withRoomsFilled(copy, rooms));
+  await Promise.all([vendorArtReady(), loadArt()]);
+  const scope = { kind: "all" } as const;
+  const pdf = await renderIssuePdf(printed, scope, (done, total) => sayIssueStep(done < total ? `Drawing sheet ${done + 1} of ${total}…` : "Preparing the export…"));
+  if (format === "pdf") return packPdf(pdf);
+  const titles = issuedSheetsInScope(printed, scope).map((sheet) => ({
+    number: drawingNumber(sheet.id),
+    title: sheet.titleBlock.drawingTitle || sheet.name,
+  }));
+  return powerPointFromPdf(pdf, titles, (page, total) => sayIssueStep(`Creating slide ${page} of ${total}…`));
+}
+
+async function scheduleExportBytes(current: PlotDocument): Promise<Uint8Array> {
+  const rooms = await planRoomsOf(current);
+  return serializeAllSchedulesBook(withAutoLocations(current, autoRoomsFor(current, rooms)));
+}
+
+function saveToMicrosoft(error?: string): void {
+  if (!state.document || state.busy) return;
+  const path = state.openPath;
+  const sheet = state.selectedSheetId;
+  closeChromeMenus();
+  closePhoneDrawer();
+  openOneDriveModal({
+    mode: "save", plotPath: path, name: state.document.project.name, cad: Boolean(sheet && dxfOffered(sheet)), error,
+    make: async (format: CloudFormat) => {
+      settleLatePages();
+      const current = state.document;
+      if (!current || path !== state.openPath) throw new Error("The open project changed. Open Export again.");
+      let bytes: Uint8Array;
+      if (format === "dxf") {
+        if (!sheet) throw new Error("Open a drawing to export CAD.");
+        bytes = new TextEncoder().encode(pageDxf(current, sheet).text);
+      } else if (format === "xlsx") {
+        bytes = await scheduleExportBytes(current);
+      } else {
+        bytes = await makePrintExport(current, format);
+      }
+      return new Blob([new Uint8Array(bytes)], { type: cloudFormats[format][1] });
+    },
+  });
+}
+
+let microsoftNewPlan: File | null = null;
+
+function importFromMicrosoft(mode: "home" | "import", error?: string): void {
+  if (state.busy || (mode === "import" && (!state.document || !state.selectedSheetId || blocksEdits()))) return;
+  const path = state.openPath;
+  const sheet = state.selectedSheetId;
+  closeChromeMenus();
+  closePhoneDrawer();
+  openOneDriveModal({
+    mode, error, plotPath: mode === "import" ? path : null,
+    onImport: (file) => {
+      if (mode === "home") {
+        const title = file.name.replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]/g, " ").trim();
+        openCreateDialog(undefined, title, file);
+      } else if (path === state.openPath && sheet === state.selectedSheetId) {
+        // Let the closed picker release focus before Plot opens an import dialog.
+        setTimeout(() => void placeUnderlay(file), 0);
+      } else sayNow("The open project or page changed. Pick the file again.", "error");
+    },
+  });
+}
+
 async function exportProject(format: ExportFormat): Promise<void> {
   if (!state.document || state.busy) return;
+  if (format === "microsoft") return saveToMicrosoft();
   closeChromeMenus();
   closePhoneDrawer();
   settleLatePages();
@@ -5156,22 +5225,7 @@ async function exportProject(format: ExportFormat): Promise<void> {
       setStatus("Saved a backup.");
       return;
     }
-    await sayIssueStep("Reading the plans…");
-    const rooms = await roomsForBlankLocations(current).catch(() => []);
-    const printed = withLockedCopies(withRoomsFilled(current, rooms), (copy) => withRoomsFilled(copy, rooms));
-    await Promise.all([vendorArtReady(), loadArt()]);
-    const scope = { kind: "all" } as const;
-    const pdf = await renderIssuePdf(printed, scope, (done, total) => sayIssueStep(done < total ? `Drawing sheet ${done + 1} of ${total}…` : "Preparing the export…"));
-    if (format === "pdf") {
-      downloadBytes(await packPdf(pdf), file, "application/pdf");
-    } else {
-      const titles = issuedSheetsInScope(printed, scope).map((sheet) => ({
-        number: drawingNumber(sheet.id),
-        title: sheet.titleBlock.drawingTitle || sheet.name,
-      }));
-      const bytes = await powerPointFromPdf(pdf, titles, (page, total) => sayIssueStep(`Creating slide ${page} of ${total}…`));
-      downloadBytes(bytes, file, "application/vnd.openxmlformats-officedocument.presentationml.presentation");
-    }
+    downloadBytes(await makePrintExport(current, format), file, cloudFormats[format][1]);
     setStatus(`Exported ${file}`);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot couldn’t export the project.", "error");
@@ -5615,11 +5669,10 @@ async function landWalk(plan: WalkPlan, source: string, before: PlotDocument, pa
 async function exportAllSchedulesXlsx(): Promise<void> {
   if (!state.document) return;
   try {
-    const rooms = await planRoomsOf(state.document);
-    const shown = withAutoLocations(state.document, autoRoomsFor(state.document, rooms));
-    const safe = state.document.project.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
+    const current = state.document;
+    const safe = current.project.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
     const file = `${safe} Schedules.xlsx`;
-    downloadBytes(serializeAllSchedulesBook(shown), file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    downloadBytes(await scheduleExportBytes(current), file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     setStatus(`Exported ${file}`);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't export the schedules", "error");
@@ -8817,6 +8870,9 @@ async function createAndSave(): Promise<void> {
     state.busy = false;
     render();
     landKeysOnJob(true);
+    const plan = microsoftNewPlan;
+    microsoftNewPlan = null;
+    if (plan) await placeUnderlay(plan);
     await refreshJobs();
     await refreshAllPlots({ quiet: true });
   } catch (error) {
@@ -9047,7 +9103,8 @@ let nameFollowsFolder = true;
 /** The open job's folder and name while the Create dialog is up. */
 let createStash: { jobFolder: string; projectName: string } | null = null;
 
-function openCreateDialog(template?: string): void {
+function openCreateDialog(template?: string, title?: string, plan: File | null = null): void {
+  microsoftNewPlan = plan;
   // A new Project starts a new job folder. Filling in the open job's folder and
   // name made the first Create fail with "already exists" (bughunt 4).
   // The open job's folder and name are put back on Cancel: saves go to state.jobFolder.
@@ -9055,6 +9112,10 @@ function openCreateDialog(template?: string): void {
     createStash = { jobFolder: state.jobFolder, projectName: state.projectName };
     state.jobFolder = "";
     state.projectName = "";
+  }
+  if (title) {
+    state.projectName = title.slice(0, PLOT_NAME_MAX);
+    if (!hostedPlot()) state.jobFolder = state.projectName;
   }
   nameFollowsFolder = state.projectName.trim() === "" || state.projectName === state.jobFolder;
   resetCreateShare(!state.document && landingView.destination === "projects" ? landingView.projectId : null);
@@ -9079,6 +9140,7 @@ async function openPlotsDialog(): Promise<void> {
 }
 
 function closeFileDialog(): void {
+  microsoftNewPlan = null;
   if (!state.fileDialog) {
     return;
   }
@@ -9155,7 +9217,19 @@ function escapeAttr(value: string): string {
  */
 async function boot(): Promise<void> {
   try {
+    const microsoft = await finishMicrosoftSignIn();
+    const microsoftPlot = microsoft && new URLSearchParams(window.location.search).get("plot");
+    if (microsoft) {
+      landingView.projectId = homeProjectId(window.location.search);
+      pendingWalk = readWalkTransfer(window.location.search);
+      pendingTransfer = readSuiteTransfer(window.location.search);
+    }
     await bootSteps();
+    if (microsoft?.mode === "account") openConnectedAccounts(microsoft.error);
+    else if (microsoft?.mode === "home") importFromMicrosoft("home", microsoft.error);
+    else if (microsoft?.mode === "import" && microsoftPlot === state.openPath && state.document) importFromMicrosoft("import", microsoft.error);
+    else if (microsoft?.mode === "save" && microsoftPlot === state.openPath && state.document) saveToMicrosoft(microsoft.error);
+    else if (microsoft) sayNow(microsoft.error ?? "Microsoft is connected. Open your project to continue.", microsoft.error ? "error" : "ok");
   } finally {
     document.documentElement.dataset.booted = "true";
   }
@@ -9185,7 +9259,7 @@ function installHeaderAccount(): void {
     canExportCad: () => Boolean(state.selectedSheetId && dxfOffered(state.selectedSheetId)),
     signIn: () => openSignIn(),
     signOut: () => signOutNow(),
-    connectedAccounts: openConnectedAccounts,
+    connectedAccounts: () => openConnectedAccounts(),
     settings: () => openSettings(),
   });
   markPlotBuild();
@@ -10077,5 +10151,12 @@ const removeWebMcp = installWebMcp(browserToolExecutor({
   nightly: isNightly,
 }));
 import.meta.hot?.dispose(removeWebMcp);
+
+document.addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  const entry = target?.closest<HTMLElement>("[data-microsoft-import]");
+  if (entry) importFromMicrosoft(entry.dataset.microsoftImport === "home" ? "home" : "import");
+  else if (target?.closest("[data-microsoft-save]")) saveToMicrosoft();
+});
 
 void boot();
