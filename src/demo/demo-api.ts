@@ -448,7 +448,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
       const document = store[path]!;
       const [jobFolder, name] = path.split("/");
       return {
-        name, path, jobFolder, projectName: document.project.name,
+        name, path, jobFolder, projectName: document.project.name, modifiedAt: document.project.updatedAt,
         share: {
           projectId: document.project.id,
           suite: document.project.suite ?? null,
@@ -534,6 +534,12 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
       writeStore();
       await big.settled();
       if (failed.has("jobs")) {
+        if (b.create === true && readRevs()[path] === revision) {
+          const { [path]: _unsaved, ...remaining } = load();
+          const { [path]: _revision, ...remainingRevs } = readRevs();
+          persist(remaining);
+          writeRevs(remainingRevs);
+        }
         appTold = true;
         showSaveTrouble();
         return json(507, { error: `${NO_ROOM} Delete jobs you no longer need, or free up space on this computer` });

@@ -4283,6 +4283,14 @@ button.sc-sync:hover > span {
   box-shadow: inset 0 0 0 1px var(--hairline-strong);
 }
 
+.suite-oauth {
+  display: grid;
+  gap: 8px;
+  margin-block: 12px;
+}
+.suite-oauth .p-btn { justify-content: center; min-height: 38px; gap: 10px; }
+.suite-oauth svg { width: 18px; height: 18px; }
+
 /* #721: the From, to row greys out for the whole set; the line under it says how to use it, in the side notes' grey. */
 .print-body .print-range-hint {
   margin: calc(-1 * var(--sp-1)) 0 0;

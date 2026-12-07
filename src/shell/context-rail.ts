@@ -43,7 +43,7 @@ export type RailInput = {
 export function renderPropsHeaderHtml(input: { document: PlotDocument; busy: boolean; openFile?: string | null }): string {
   const name = input.document.project.name;
   const file = otherFileName(name, input.openFile);
-  const tip = input.openFile ? `${name} · open file ${input.openFile} · click for the Project settings` : `${name} · click for the Project settings`;
+  const tip = file ? `${name} · open file ${file} · click for the Project settings` : `${name} · click for the Project settings`;
   // Nothing to Issue until there is a Sheet.
   const empty = allSheets(input.document).length === 0;
   return `
@@ -52,8 +52,8 @@ export function renderPropsHeaderHtml(input: { document: PlotDocument; busy: boo
       <div class="props-head-actions">
         ${renderSaveStateHtml()}
         <button type="button" class="props-expand" data-props-expand aria-expanded="true" aria-label="Show or fold the properties" data-tip="Properties" data-tip-side="bottom"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-        ${slot("head-share", headShareHtml())}
-        <button type="button" class="p-btn is-primary" id="print-set" ${input.busy || empty ? "disabled" : ""} data-tip="${empty ? "Add a Page to Issue" : "Issue a PDF of this set"}" data-tip-key="${keyText("issue")}" data-tip-side="bottom">Issue</button>
+        ${slot("head-share", headShareHtml(undefined, input.busy))}
+        <button type="button" class="p-btn is-primary" id="print-set" ${input.busy || empty ? "disabled" : ""} data-tip="${empty ? "Add a Page to Issue" : "Issue a PDF of this set"}" data-tip-key="${keyText("issue")}" data-tip-side="bottom">Issue Revision</button>
         ${slot("head-account", headAccountHtml())}
       </div>
     </header>`;
