@@ -3925,7 +3925,7 @@ svg {
   border-radius: 8px;
   padding: 8px;
 }
-.home-profile-menu { bottom: 100%; left: 0; }
+.home-profile-menu { bottom: 0; left: calc(100% + 8px); }
 .home-profile-menu a { padding: 6px 8px; }
 .home-phone-archive { display: none; }
 .home-import { width: min(620px, calc(100vw - 28px)); max-height: 88dvh; overflow-y: auto; }
