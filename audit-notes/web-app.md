@@ -310,6 +310,14 @@ Sheet switch B01→G01 457 ms, G01→L01 464 ms, L01→B01 436 ms. G01 and L01 s
 
 Tick-4 evidence: `https://github.com/IsaiahCalvo/Plot/blob/c6656285967147b72ffd4df832b8c35301be68e4/evidence/audit-web-app/pass6/`
 
+### Watch tick 5 (front Pages, Snap, hatch, F2)
+
+Nightly still `59c57b9`. Closed none.
+
+F3 Snap `aria-pressed=true`. Hatch filled a rectangle and entered Viewport — comment on [#781](https://github.com/IsaiahCalvo/Plot/issues/781). F2 edited the B01 tab name, not Project settings — comment on [#784](https://github.com/IsaiahCalvo/Plot/issues/784). Add front Pages (Cover / Legend / Drawing List) is not on the Page card or More about this Page; did not reach the Project window this tick.
+
+Tick-5 evidence: `https://github.com/IsaiahCalvo/Plot/blob/f2c259c0f26fbabb4e7ff7424692bb673681a062/evidence/audit-web-app/pass6/`
+
 ## Not covered yet (later passes)
 
 - Patching Apply when Excel disagrees
