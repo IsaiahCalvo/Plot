@@ -29,8 +29,9 @@ import { fileRoute } from "./shell/file-import.ts";
 import { normalizePlanImage } from "./document/image-normalize.ts";
 import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, type ImportStep } from "./document/csv-import.ts";
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
-import { bindJobTemplates, jobFromPickedTemplate, jobTemplateStartHtml, pickedJobTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
-import { bindHomeLibrary, homeProjects, localGroupFolder, homeProjectId, homeProjectMessage, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
+import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTemplateStartHtml, pickedJobTemplate, pickHomeTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
+import { bindHomeLibrary, homeProjects, localGroupFolder, homeProjectId, homeProjectMessage, homeTypicalsHtml, sortedHomeProjects, type HomeDestination, type HomeProject } from "./shell/home.ts";
+import { fillHomePreviews, homePagePicture } from "./shell/home-preview.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
 import { bindDialogFade } from "./shell/dialog-fade.ts";
@@ -132,7 +133,7 @@ import { openFieldReview } from "./sheet/field-review.ts";
 import { packPdf } from "./document/pdf-pack.ts";
 import { openWalkReview } from "./sheet/walk-review.ts";
 import { planWalkImport, readWalkFile, settleWalkImport, type WalkFile, type WalkPlan } from "./document/walk-import.ts";
-import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, sheetsForIssue as issuedSheetsInScope, warmIssueReads } from "./document/print.ts";
+import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, renderPreviewPdf, sheetsForIssue as issuedSheetsInScope, warmIssueReads } from "./document/print.ts";
 import { powerPointFromPdf } from "./document/pptx-export.ts";
 import { dxfOffered, exportPageDxf } from "./sheet/dxf-export.ts";
 import { serializePlot } from "./document/model.ts";
@@ -198,7 +199,7 @@ import type { TagDropPreview } from "./sheet/device-drag.ts";
 import { loadPlanText, planTextNow, planTextPending } from "./document/plan-text-read.ts";
 import type { PlanTextBox } from "./document/plan-text.ts";
 import { clearFoundWords, markFoundWords } from "./sheet/find-mark.ts";
-import { copyPictureNow, copyViewPicture, pagePdfForPicture } from "./sheet/copy-picture.ts";
+import { copyPictureNow, copyViewPicture, openPicturePdf, pagePdfForPicture, pdfPagePicture } from "./sheet/copy-picture.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
 import { closeTab, forgetTab, noteOpenJob, openTabs, renderTopBarHtml } from "./shell/open-tabs.ts";
@@ -1118,9 +1119,12 @@ setClosetStepsLate(() => pagesLate);
 const history = createHistory({ openSheet: () => state.selectedSheetId });
 
 /** The Projects page's search and order (UI audit 25); Open lists in the same order. */
-const landingView: { sort: LandingSort; query: string; destination: HomeDestination; projectId: string | null } = {
-  sort: "saved", query: "", destination: "projects", projectId: homeProjectId(window.location.search),
+const landingView: { sort: LandingSort; query: string; destination: HomeDestination; projectId: string | null; picked: string | null; previewClosed: boolean } = {
+  sort: "saved", query: "", destination: homeProjectId(window.location.search) ? "projects" : "documents", projectId: homeProjectId(window.location.search),
+  picked: null, previewClosed: false,
 };
+/** The Project New Document makes its job in; null for New Project (KAL-907: both buttons show on Projects). */
+let createIn: string | null = null;
 let pendingWalk = readWalkTransfer(window.location.search);
 let loadingWalk = false;
 let pendingTransfer = readSuiteTransfer(window.location.search);
@@ -1140,16 +1144,23 @@ function loadHomeAssets(projectId: string): void {
   });
 }
 
+/** The Project on screen: the one picked, else on Projects the newest one, as Survey opens its first. */
+function shownProjectId(projects: readonly HomeProject[]): string | null {
+  if (landingView.projectId || landingView.destination !== "projects") return landingView.projectId;
+  return sortedHomeProjects(projects)[0]?.id ?? null;
+}
+
 function landingScope() {
   const account = landingAccount(landingView.projectId);
-  const selectedShared = account.projects.find((project) => project.id === landingView.projectId);
   const { projects, documents } = homeProjects(state.plots, account.projects, account.elsewhere);
-  const selectedProject = projects.find((project) => project.id === landingView.projectId);
-  const plots = landingView.destination === "documents" ? documents : documents.filter((plot) => plot.homeProjectId === landingView.projectId);
+  const projectId = shownProjectId(projects);
+  const selectedShared = account.projects.find((project) => project.id === projectId);
+  const selectedProject = projects.find((project) => project.id === projectId);
+  const plots = landingView.destination === "documents" ? documents : documents.filter((plot) => plot.homeProjectId === projectId);
   const listTitle = landingView.destination === "documents" || selectedProject ? "Documents" as const : "Projects" as const;
   const projectMessage = landingView.projectId && !selectedProject ? homeProjectMessage(suiteState()) : null;
   return {
-    account: { ...account, afterHtml: "" }, projects, selectedProject, plots, listTitle, projectMessage, loadingWalk,
+    account: { ...account, afterHtml: "" }, projects, selectedProject, plots, listTitle, projectMessage, loadingWalk, openPath: state.openPath,
     crossAppAssets: selectedShared && projectAssets?.key === `${suiteState().email}:${selectedShared.id}` ? projectAssets.rows : [],
     transferToReview: Boolean(state.plotsListed && pendingTransfer && selectedShared?.id === pendingTransfer.projectId && canEditSuiteProject(selectedShared) && suiteState().online),
     projectReadOnly: Boolean(selectedShared && !canEditSuiteProject(selectedShared)),
@@ -1180,6 +1191,127 @@ function bindOpenRows(root: ParentNode): void {
   });
 }
 
+/** A finger, a pen or a phone-width window opens a row at once, as Survey's phone layout does: there is no pane there. */
+function opensOnTap(event: MouseEvent): boolean {
+  const pointer = (event as PointerEvent).pointerType;
+  return pointer === "touch" || pointer === "pen" || window.matchMedia?.("(max-width: 767px)").matches === true;
+}
+
+/** Pick a Document's row: the Preview pane shows it (KAL-907). Focus stays on the row through the repaint. */
+function pickHomeDocument(path: string): void {
+  landingView.picked = path;
+  landingView.previewClosed = false;
+  render();
+  document.querySelector<HTMLElement>(`[data-home-pick="${CSS.escape(path)}"]`)?.focus({ preventScroll: true });
+}
+
+function closeHomeMenus(except?: Element | null): void {
+  document.querySelectorAll<HTMLElement>(".home-menu:not([hidden])").forEach((menu) => {
+    if (menu === except) return;
+    menu.hidden = true;
+    menu.parentElement?.querySelector("[data-home-menu]")?.setAttribute("aria-expanded", "false");
+  });
+}
+
+/**
+ * Home's rows, built as Survey's: a click picks, a double-click or Enter
+ * opens, and the ⋯ button opens the row's menu (Open, Share…, Delete).
+ */
+function bindHomeRows(root: ParentNode): void {
+  root.querySelectorAll<HTMLButtonElement>("[data-home-pick]").forEach((button) => {
+    const path = button.dataset.homePick ?? "";
+    button.addEventListener("click", (event) => {
+      if (!path || state.busy) return;
+      if (opensOnTap(event) || landingView.destination === "projects" && event.detail > 1) {
+        void openExisting(path);
+        return;
+      }
+      if (event.detail > 1) return;
+      if (landingView.destination === "projects") {
+        landingView.picked = path;
+        root.querySelectorAll<HTMLButtonElement>("[data-home-pick]").forEach((each) => {
+          each.setAttribute("aria-pressed", String(each === button));
+          each.closest(".home-row")?.classList.toggle("is-picked", each === button);
+        });
+        return;
+      }
+      if (landingView.picked !== path || landingView.previewClosed) pickHomeDocument(path);
+    });
+    button.addEventListener("dblclick", () => {
+      if (path && !state.busy) void openExisting(path);
+    });
+    button.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || !path) return;
+      event.preventDefault();
+      void openExisting(path);
+    });
+  });
+  root.querySelectorAll<HTMLButtonElement>("[data-home-menu]").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const menu = button.parentElement?.querySelector<HTMLElement>(".home-menu");
+      if (!menu) return;
+      closeHomeMenus(menu);
+      const open = menu.hidden;
+      menu.hidden = !open;
+      button.setAttribute("aria-expanded", String(open));
+      if (open) {
+        // Opens down, or up when the row sits near the window's foot (Survey's row menu does the same).
+        const box = button.getBoundingClientRect();
+        menu.classList.toggle("opens-up", box.bottom + menu.offsetHeight + 8 > window.innerHeight);
+        menu.querySelector<HTMLElement>("[role='menuitem']")?.focus();
+      }
+    });
+  });
+  root.querySelectorAll<HTMLElement>(".home-menu").forEach((menu) => {
+    menu.addEventListener("click", () => closeHomeMenus());
+    menu.addEventListener("keydown", (event) => {
+      const items = [...menu.querySelectorAll<HTMLElement>("[role='menuitem']")];
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeHomeMenus();
+        menu.parentElement?.querySelector<HTMLElement>("[data-home-menu]")?.focus();
+      } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        items[(at + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+      }
+    });
+  });
+  root.querySelectorAll<HTMLButtonElement>("[data-home-open-picked]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const path = button.dataset.homeOpenPicked;
+      if (path) void openExisting(path);
+    });
+  });
+  root.querySelectorAll<HTMLButtonElement>("[data-home-preview-close]").forEach((button) => {
+    button.addEventListener("click", () => {
+      landingView.previewClosed = true;
+      render();
+    });
+  });
+  root.querySelectorAll<HTMLButtonElement>("[data-landing-sort-key]").forEach((button) => {
+    button.addEventListener("click", () => {
+      landingView.sort = button.dataset.landingSortKey === "name" ? "name" : "saved";
+      redrawLandingRows();
+    });
+  });
+}
+
+let homeMenuWatch = false;
+/** Once: a press outside an open row menu, or Escape, closes it. */
+function watchHomeMenus(): void {
+  if (homeMenuWatch) return;
+  homeMenuWatch = true;
+  document.addEventListener("pointerdown", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target?.closest(".home-menu, [data-home-menu]")) closeHomeMenus();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeHomeMenus();
+  });
+}
+
 async function deleteStoredPlot(filePath: string, name: string): Promise<void> {
   if (state.busy) return;
   state.busy = true;
@@ -1207,24 +1339,23 @@ async function deleteStoredPlot(filePath: string, name: string): Promise<void> {
   }
 }
 
-/** Search and the sort pick redraw the rows only, so the field keeps the cursor. */
-function bindLandingTools(): void {
+/** Search and the column sorts redraw the rows only, so the field keeps the cursor and the pane stays. */
+function redrawLandingRows(): void {
   const results = document.querySelector<HTMLElement>("[data-landing-results]");
   if (!results) return;
-  const redraw = (): void => {
-    const { plots, listTitle } = landingScope();
-    results.innerHTML = renderLandingResultsHtml(plots, { ...landingView, listTitle }, landingRows(), state.canDeletePlots);
-    bindOpenRows(results);
-    bindShareButtons(results);
-    bindCopyButtons(results);
-  };
+  const { plots, listTitle } = landingScope();
+  const picked = document.querySelector<HTMLElement>("[data-home-preview] [data-home-open-picked]")?.dataset.homeOpenPicked ?? landingView.picked;
+  results.innerHTML = renderLandingResultsHtml(plots, { ...landingView, listTitle, picked, openPath: state.openPath }, landingRows(), state.canDeletePlots);
+  bindOpenRows(results);
+  bindHomeRows(results);
+  bindShareButtons(results);
+  bindCopyButtons(results);
+}
+
+function bindLandingTools(): void {
   document.querySelector<HTMLInputElement>("[data-landing-search]")?.addEventListener("input", (event) => {
     landingView.query = (event.target as HTMLInputElement).value;
-    redraw();
-  });
-  document.querySelector<HTMLSelectElement>("[data-landing-sort]")?.addEventListener("change", (event) => {
-    landingView.sort = (event.target as HTMLSelectElement).value === "name" ? "name" : "saved";
-    redraw();
+    redrawLandingRows();
   });
 }
 
@@ -1269,12 +1400,16 @@ function bindHome(): void {
       void reviewWalkTransfer();
     } else if (template) {
       openCreateDialog(template);
+    } else if (target?.closest("[data-home-template-pick]")) {
+      pickHomeTemplate(target.closest<HTMLElement>("[data-home-template-pick]")?.dataset.homeTemplatePick ?? null);
     } else if (target?.closest("[data-home-retry-templates]")) {
       void refreshJobTemplates();
     } else if (view || project) {
       landingView.destination = (view?.dataset.homeView ?? "projects") as HomeDestination;
       landingView.projectId = project?.dataset.homeProject ?? null;
       landingView.query = "";
+      landingView.picked = null;
+      landingView.previewClosed = false;
       const url = new URL(window.location.href);
       url.searchParams.delete("job");
       if (landingView.projectId) url.searchParams.set("project", landingView.projectId);
@@ -2880,11 +3015,11 @@ function appHtml(): string {
         fileHtml,
         toast,
       })
-    : `${openTabs().length ? renderTopBarHtml({ active: null }) : ""}${renderLandingDeskHtml({ toast, loading: !state.plotsListed, ...landingView, ...landingScope(), canDelete: state.canDeletePlots })}`;
+    : `${openTabs().length ? renderTopBarHtml({ active: null }) : ""}${renderLandingDeskHtml({ toast, loading: !state.plotsListed, ...landingView, ...landingScope(), canDelete: state.canDeletePlots, picked: landingView.destination === "templates" ? undefined : landingView.picked })}`;
   const createDialog =
     state.fileDialog === "create"
       ? renderCreateProjectDialogHtml({
-          title: !state.document && landingView.projectId ? "New Document" : undefined,
+          title: !state.document && createIn ? "New Document" : undefined,
           jobFolder: state.jobFolder,
           projectName: state.projectName,
           jobFolders: state.jobFolders,
@@ -3196,9 +3331,9 @@ function bind(): void {
     event.preventDefault();
     void createAndSave();
   });
-  document.querySelector("[data-empty-create]")?.addEventListener("click", () => {
-    openCreateDialog();
-  });
+  document.querySelectorAll<HTMLElement>("[data-empty-create]").forEach((button) => button.addEventListener("click", () => {
+    openCreateDialog(undefined, button.dataset.homeCreateIn ?? null);
+  }));
   document.querySelector("[data-empty-open]")?.addEventListener("click", () => {
     void openPlotsDialog();
   });
@@ -3249,9 +3384,12 @@ function bind(): void {
   });
   bindPrintSlot(document);
   bindOpenRows(document);
+  bindHomeRows(document);
+  watchHomeMenus();
   bindLandingTools();
   bindHome();
   bindHomeLibrary(document);
+  if (!state.document) fillHomePreviews(document);
   bindSuiteLanding(document);
   bindSheetButtons(document);
   document.querySelector("[data-rename-sheet]")?.addEventListener("click", () => {
@@ -8782,7 +8920,7 @@ async function createAndSave(): Promise<void> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        jobFolder: hosted ? (!state.document ? localGroupFolder(landingView.projectId) : null) ?? made.project.id : state.jobFolder,
+        jobFolder: hosted ? (!state.document ? localGroupFolder(createIn) : null) ?? made.project.id : state.jobFolder,
         document,
         ...(hosted ? { fileName: `${made.project.id}.plt`, create: true, waitForCommit: true } : {}),
       }),
@@ -9047,7 +9185,8 @@ let nameFollowsFolder = true;
 /** The open job's folder and name while the Create dialog is up. */
 let createStash: { jobFolder: string; projectName: string } | null = null;
 
-function openCreateDialog(template?: string): void {
+function openCreateDialog(template?: string, inProject: string | null = null): void {
+  createIn = state.document ? null : inProject;
   // A new Project starts a new job folder. Filling in the open job's folder and
   // name made the first Create fail with "already exists" (bughunt 4).
   // The open job's folder and name are put back on Cancel: saves go to state.jobFolder.
@@ -9057,7 +9196,7 @@ function openCreateDialog(template?: string): void {
     state.projectName = "";
   }
   nameFollowsFolder = state.projectName.trim() === "" || state.projectName === state.jobFolder;
-  resetCreateShare(!state.document && landingView.destination === "projects" ? landingView.projectId : null);
+  resetCreateShare(createIn);
   createExtras.site = "";
   resetJobTemplateStart(template);
   bindJobTemplates();
@@ -9613,6 +9752,22 @@ function provideSlots(): void {
   });
   printDraftNow.provide((sheetId) => {
     void printDraft(sheetId);
+  });
+  // Home's Preview pane (KAL-907): the job's (or job template's) first floor plan as it prints, small.
+  homePagePicture.provide(async (source) => {
+    const doc = source.kind === "plot"
+      ? (await api<PlotResponse>("/api/plots/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: source.path }) })).document
+      : await jobTemplateDocument(source.name);
+    const sheets = allSheets(doc);
+    const sheet = sheets.find((each) => each.id.startsWith("B")) ?? sheets[0];
+    if (!sheet) throw new Error("This job has no Pages");
+    await Promise.all([vendorArtReady(), loadArt()]);
+    const pdf = await openPicturePdf(await renderPreviewPdf(doc, sheet.id));
+    try {
+      return (await pdfPagePicture(await pdf.getPage(1), undefined, 1100)).blob;
+    } finally {
+      await pdf.destroy();
+    }
   });
   pagePdfForPicture.provide(async (sheetId) => {
     if (!state.document) throw new Error("No job is open");

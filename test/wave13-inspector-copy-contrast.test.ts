@@ -8,7 +8,7 @@ import { renderPhoneChipHtml } from "../src/shell/phone-bar.ts";
 describe("#599: consistent Project wording on empty Projects screen and page chip accessible name", () => {
   it("uses Project consistently on the empty Projects screen and Open dialog without mixing jobs/job folder", () => {
     const landing = renderLandingDeskHtml({ plots: [] });
-    expect(landing).toContain("No Projects yet");
+    expect(landing).toContain("No Documents yet");
     expect(landing).toContain("Start with New Project, or open a saved project.");
     expect(landing).not.toMatch(/jobs? folder/i);
 
