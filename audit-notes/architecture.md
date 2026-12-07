@@ -396,9 +396,12 @@ Ranked effort vs win (`lazy-rank.json`): (1) stop preloading print+pdfjs (−3.5
 
 ### 7. Re-check #789, #797, #798, #808, #809
 
-Nightly moved at **16:14:02 UTC**: `59c57b9b1` → `67739a4e4` (KAL-911 Microsoft 365 import/export, PR #815). `schedule-grid.ts` unchanged. `src/main.ts` gained OneDrive modal + `finishMicrosoftSignIn()` on boot; paint/schedule path not edited. `model.ts` and `package.json` unchanged.
+Nightly moved twice:
 
-Re-ran 8 Door Schedule loops on a local build of `67739a4e4`: **+38,246 nodes / +1,142 listeners / +1 extra full paint**. Attached 3,738→3,739. Leak not gone. Index chunk 881,831 → 884,117 B (+2.3 KB). CSP `connect-src` now lists Microsoft Graph / OneDrive hosts.
+1. **16:14 UTC** `59c57b9b1` → `67739a4e4` (KAL-911 Microsoft 365, PR #815). `schedule-grid.ts` unchanged. Index +2.3 KB. 8 Door Schedule loops: +38,246 nodes / +1,142 listeners / +1 extra full paint.
+2. **16:34 UTC** `67739a4e4` → `338688eb1` (Fix Grok audit regressions, PR #816). **`park()` / `prepareScheduleGrid` removed**; close calls `destroy()`. `jspreadsheet.destroy` still `false`. 20 loops: **+50,707 nodes / +2,947 listeners / +6 full paints**. First open cheaper (loop-1 +752 nodes). Loop 10→20 still grows. Flatten sketch still needed.
+
+`model.ts` unchanged (#809). `npm audit` still 2 high / 2 moderate after `jsuites` became a direct dep (#808).
 
 Comments on #789, #797, #798, #808, #809.
 
