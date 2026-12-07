@@ -240,7 +240,7 @@ First poll (2026-12-07 04:57Z): tip moved to `59c57b9` **KAL-908 Plot layout: Cm
 | [#784](https://github.com/IsaiahCalvo/Plot/issues/784) | Ctrl+0/2/+ work after a dock click; Space still Finish, not Repeat |
 | [#786](https://github.com/IsaiahCalvo/Plot/issues/786) | 43 of 59 unlabeled; new Toolbar size + Properties strip |
 
-Cmd+0 claim of PR #780 holds locally. No audit issue closed. Patching Schedule lists in the left pane (1 IP Block) — apply/print not walked this hour.
+Cmd+0 claim of PR #780 holds locally. Watch ended 07:58Z. No further Nightly commits. No #749–#786 closed. Idle probe: Patching Schedule split grid, “Matches the plan,” Import/Export .xlsx; Apply is hidden while Excel agrees. No new issue.
 
 ## Not covered yet (later passes)
 
