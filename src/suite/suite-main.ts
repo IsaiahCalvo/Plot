@@ -9,7 +9,7 @@ import { clearOAuthIntent, saveOAuthIntent } from "./oauth-intent.ts";
 import { bindTurnstile, siteKey, turnstileResponse } from "./turnstile.ts";
 import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { jobIdFor, type SuiteLink } from "../document/suite-link.ts";
-import { cancelProjectInvite, downloadJobFile, inviteToProject, listProjectInvites, onSuiteChange, refreshSuite, removeJob, resendProjectInvite, sendJobs, signIn, signInWithProvider, type OAuthProvider, signOut, startSuite, suiteState, uploadJobFile } from "./suite-account.ts";
+import { getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, cancelProjectInvite, downloadJobFile, inviteToProject, listProjectInvites, onSuiteChange, refreshSuite, removeJob, resendProjectInvite, sendJobs, signIn, signInWithProvider, type OAuthProvider, signOut, startSuite, suiteState, uploadJobFile } from "./suite-account.ts";
 import { isEmail, normalizeEmail, type ProjectInviteRole } from "./suite-invites.ts";
 import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, sharedInName, type LocalJob } from "./suite-jobs.ts";
 import { elsewhereHtml, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type InvitePart, type SuiteDialog } from "./suite-landing.ts";
@@ -278,6 +278,65 @@ export function openSignIn(): void {
   setDialog({ kind: "sign-in", email: "", error: "", busy: false });
 }
 
+/** Manage the sign-in methods on the current Kal Voe account. */
+export function openConnectedAccounts(): void {
+  if (!suiteState().email || document.querySelector("[data-connected-accounts]")) return;
+  const panel = document.createElement("dialog");
+  panel.className = "dialog";
+  panel.dataset.connectedAccounts = "";
+  panel.setAttribute("aria-label", "Connected Accounts");
+  panel.innerHTML = '<h2>Connected Accounts</h2><p role="status"></p><div></div><form method="dialog"><button type="submit" class="p-btn">Done</button></form>';
+  const status = panel.querySelector("p")!;
+  const rows = panel.querySelector("div")!;
+  panel.addEventListener("close", () => panel.remove(), { once: true });
+  document.body.append(panel);
+  panel.showModal();
+
+  const show = async (): Promise<void> => {
+    rows.replaceChildren();
+    status.textContent = "Loading sign-in methods…";
+    try {
+      const identities = await getLinkedIdentities();
+      status.textContent = "";
+      for (const [provider, name] of [["google", "Google"], ["azure", "Microsoft"]] as const) {
+        const linked = identities.filter((entry) => entry.provider === provider);
+        for (const identity of linked.length ? linked : [null]) {
+          const row = document.createElement("p");
+          const email = identity?.identity_data?.email ?? identity?.identity_data?.preferred_username;
+          row.append(typeof email === "string" ? `${name} · ${email} ` : `${name} `);
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "p-btn";
+          button.textContent = identity ? "Unlink" : `Link ${name}`;
+          button.disabled = Boolean(identity && identities.length <= 1);
+          button.addEventListener("click", async () => {
+            const buttons = [...rows.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+            buttons.forEach((entry) => { entry.disabled = true; });
+            try {
+              if (identity) {
+                await unlinkIdentityAccount(identity);
+                await show();
+              } else {
+                saveOAuthIntent(window.sessionStorage, window.location.search, hooks?.openPath?.());
+                await linkOAuthProvider(provider);
+              }
+            } catch {
+              if (!identity) clearOAuthIntent(window.sessionStorage);
+              status.textContent = identity ? "The sign-in method stayed linked. Try again." : `Plot couldn't link ${name}. Try again.`;
+              buttons.forEach((entry) => { entry.disabled = false; });
+            }
+          });
+          row.append(button);
+          rows.append(row);
+        }
+      }
+    } catch {
+      status.textContent = "Plot couldn't load your sign-in methods. Close this window and try again.";
+    }
+  };
+  void show();
+}
+
 /** Sign out. The job files stay on this computer. */
 export function signOutNow(): void {
   void signOut().then(() => hooks?.status("Signed out. Your job files stay on this computer.", "ok"));
@@ -381,6 +440,7 @@ async function cancelInvite(inviteId: string): Promise<void> {
 /** Bind the bar's buttons, the rows' Share buttons and the open dialog. */
 export function bindSuiteLanding(root: ParentNode): void {
   root.querySelector("[data-suite-sign-in]")?.addEventListener("click", () => openSignIn());
+  root.querySelector("[data-suite-connected]")?.addEventListener("click", openConnectedAccounts);
   root.querySelector("[data-suite-sign-out]")?.addEventListener("click", () => signOutNow());
   bindShareButtons(root);
   bindCopyButtons(root);

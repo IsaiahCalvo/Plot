@@ -1,3 +1,4 @@
+import { isUuid } from "./document/suite-link.ts";
 import { paintAnnotationStyles } from "./shell/contracts.ts";
 import { installFillStyleListeners } from "./shell/fill-style-bind.ts";
 import { imageBlock, importBlockFile } from "./shell/custom-block-import.ts";
@@ -348,9 +349,10 @@ import { historyHtml, syncSnapMenu } from "./shell/zoom-control.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords } from "./shell/load-failure.ts";
 import { takeOAuthIntent } from "./suite/oauth-intent.ts";
-import { showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, resetCreateShare, landingRows, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
+import { showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, resetCreateShare, landingRows, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
 import { refreshSuite, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
+import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transferUrl, listProjectCrossAppAssets, type CrossAppAsset, type TransferTarget } from "./suite/suite-transfer.ts";
 import { fetchWalkTransfer, readWalkTransfer, walkTransferJobId, walkTransferNames, type WalkTransfer } from "./suite/walk-transfer.ts";
 import { installClientErrorReporter } from "./suite/client-errors.ts";
 import { installHeadMenus, setAccountSource, type ExportFormat } from "./shell/head-menus.ts";
@@ -1120,6 +1122,22 @@ const landingView: { sort: LandingSort; query: string; destination: HomeDestinat
 };
 let pendingWalk = readWalkTransfer(window.location.search);
 let loadingWalk = false;
+let pendingTransfer = readSuiteTransfer(window.location.search);
+let attemptedTransfer = "";
+let resolvingSharedJob = false;
+let projectAssets: { key: string; rows: CrossAppAsset[] } | null = null;
+
+function loadHomeAssets(projectId: string): void {
+  const key = `${suiteState().email}:${projectId}`;
+  if (projectAssets?.key === key) return;
+  const request = { key, rows: [] as CrossAppAsset[] };
+  projectAssets = request;
+  void listProjectCrossAppAssets(projectId).then((rows) => {
+    if (projectAssets !== request) return;
+    request.rows = rows;
+    if (!state.document && landingView.projectId === projectId) render();
+  });
+}
 
 function landingScope() {
   const account = landingAccount(landingView.projectId);
@@ -1131,6 +1149,8 @@ function landingScope() {
   const projectMessage = landingView.projectId && !selectedProject ? homeProjectMessage(suiteState()) : null;
   return {
     account: { ...account, afterHtml: "" }, projects, selectedProject, plots, listTitle, projectMessage, loadingWalk,
+    crossAppAssets: selectedShared && projectAssets?.key === `${suiteState().email}:${selectedShared.id}` ? projectAssets.rows : [],
+    transferToReview: Boolean(state.plotsListed && pendingTransfer && selectedShared?.id === pendingTransfer.projectId && canEditSuiteProject(selectedShared) && suiteState().online),
     projectReadOnly: Boolean(selectedShared && !canEditSuiteProject(selectedShared)),
     walkToReview: Boolean(state.plotsListed && pendingWalk && selectedShared?.id === pendingWalk.projectId && canEditSuiteProject(selectedShared) && suiteState().online),
   };
@@ -1206,13 +1226,44 @@ function bindLandingTools(): void {
   });
 }
 
+async function openLinkedSharedJob(): Promise<void> {
+  if (resolvingSharedJob || state.document || state.busy || !state.plotsListed || !suiteState().online || pendingTransfer || pendingWalk) return;
+  const url = new URL(window.location.href);
+  const jobId = url.searchParams.get("job");
+  const projectId = landingView.projectId;
+  if (!isUuid(jobId) || !projectId || !suiteState().projects.some((project) => project.id === projectId)) return;
+  resolvingSharedJob = true;
+  try {
+    url.searchParams.delete("job");
+    window.history.replaceState(window.history.state, "", url);
+    const drawing = state.plots.find((plot) => plot.share?.suite?.jobId === jobId && plot.share.suite.projectId === projectId);
+    if (drawing) {
+      await openExisting(drawing.path);
+      return;
+    }
+    const remote = suiteState().jobs.find((job) => job.id === jobId && job.projectId === projectId);
+    sayNow(remote ? "Copy the shared drawing to this device, then open it." : "This drawing is unavailable in this project.", remote ? "ok" : "error");
+  } finally {
+    resolvingSharedJob = false;
+  }
+}
+
 function bindHome(): void {
+  if (new URLSearchParams(window.location.search).has("job")) queueMicrotask(() => void openLinkedSharedJob());
+  const scope = landingScope();
+  if (scope.selectedProject && suiteState().online && suiteState().projects.some((project) => project.id === scope.selectedProject?.id)) {
+    loadHomeAssets(scope.selectedProject.id);
+  }
+  if (scope.transferToReview && pendingTransfer && attemptedTransfer !== pendingTransfer.transferId) {
+    attemptedTransfer = pendingTransfer.transferId;
+    queueMicrotask(() => void reviewWalkTransfer());
+  }
   document.querySelector("[data-empty-desk] .landing-layout")?.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     const view = target?.closest<HTMLButtonElement>("[data-home-view]");
     const project = target?.closest<HTMLButtonElement>("[data-home-project]");
     const template = target?.closest<HTMLButtonElement>("[data-home-template]")?.dataset.homeTemplate;
-    if (target?.closest("[data-review-walk]")) {
+    if (target?.closest("[data-review-walk], [data-review-suite-transfer]")) {
       void reviewWalkTransfer();
     } else if (template) {
       openCreateDialog(template);
@@ -1223,11 +1274,16 @@ function bindHome(): void {
       landingView.projectId = project?.dataset.homeProject ?? null;
       landingView.query = "";
       const url = new URL(window.location.href);
+      url.searchParams.delete("job");
       if (landingView.projectId) url.searchParams.set("project", landingView.projectId);
       else url.searchParams.delete("project");
       if (pendingWalk?.projectId !== landingView.projectId) {
         pendingWalk = null;
         url.searchParams.delete("walk");
+      }
+      if (pendingTransfer?.projectId !== landingView.projectId) {
+        pendingTransfer = null;
+        url.searchParams.delete("transfer");
       }
       window.history.replaceState(null, "", url);
       render();
@@ -4997,7 +5053,8 @@ async function exportProject(format: ExportFormat): Promise<void> {
   closePhoneDrawer();
   settleLatePages();
   const current = state.document;
-  if (format === "survey") return void exportKvjob(current);
+  if (format === "kvjob") return void exportKvjob(current);
+  if (format === "survey" || format === "walkthru") return sendToSuite(current, format);
   if (format === "xlsx") return exportAllSchedulesXlsx();
   if (format === "dxf") {
     render();
@@ -5039,7 +5096,7 @@ async function exportProject(format: ExportFormat): Promise<void> {
   }
 }
 
-async function downloadKvjob(document: PlotDocument) {
+async function packKvjob(document: PlotDocument) {
   const base = (!hostedPlot() && state.openPath ? fileNameFromRelativePath(state.openPath) : document.project.name)
     .replace(/\.plt$/i, "").replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
   await sayIssueStep("Reading the plans…");
@@ -5049,8 +5106,7 @@ async function downloadKvjob(document: PlotDocument) {
   const pdf = await renderIssuePdf(printed, { kind: "all" }, (done, total) => sayIssueStep(done < total ? `Page ${done + 1} of ${total}…` : "Packing the job file…"));
   const { bytes, package: pkg } = await kvjobZip(printed, pdf);
   const file = `${base}.kvjob`;
-  downloadBytes(bytes, file, "application/zip");
-  return { file, items: pkg.items.length, pages: pkg.pages.length, annotations: pkg.annotations.length };
+  return { bytes, file, items: pkg.items.length, pages: pkg.pages.length, annotations: pkg.annotations.length };
 }
 
 async function exportKvjob(document = state.document, reportError = false) {
@@ -5061,7 +5117,8 @@ async function exportKvjob(document = state.document, reportError = false) {
   try {
     state.busy = true;
     render();
-    const { file, items, pages, annotations } = await downloadKvjob(document);
+    const { bytes, file, items, pages, annotations } = await packKvjob(document);
+    downloadBytes(bytes, file, "application/zip");
     setStatus(`Exported ${file}: ${items} Device${items === 1 ? "" : "s"} on ${pages} page${pages === 1 ? "" : "s"}. Open it in a Survey Project.`);
     return { file, items, pages, annotations };
   } catch (error) {
@@ -5071,6 +5128,55 @@ async function exportKvjob(document = state.document, reportError = false) {
     state.busy = false;
     render();
   }
+}
+
+async function sendToSuite(job: PlotDocument, target: TransferTarget): Promise<void> {
+  const name = target === "survey" ? "Survey" : "Walkthru";
+  if (!suiteState().email) {
+    sayNow(`Sign in to send to ${name}, or download the Survey package from Export.`, "error");
+    openSignIn();
+    return;
+  }
+  const linked = suiteState().projects.find((project) => project.id === job.project.suite?.projectId);
+  const projects = suiteState().projects.filter(canEditSuiteProject);
+  const projectId = canEditSuiteProject(linked) ? linked!.id : await chooseTransferProject(projects, name);
+  if (!projectId || state.document !== job || state.busy) return;
+  state.busy = true;
+  render();
+  try {
+    const { bytes, file } = await packKvjob(job);
+    await flushPendingFieldSave();
+    await persistChain;
+    if (saveState.get() === "failed" || saveState.get() === "conflict") throw new Error("Save this document before sending it.");
+    const transfer = await uploadSuiteTransfer(projectId, target, file, Uint8Array.from(bytes), job.project.suite?.jobId ?? job.project.id);
+    window.location.assign(transferUrl(target, transfer));
+  } catch (error) {
+    sayNow(error instanceof Error ? error.message : String(error), "error");
+  } finally {
+    state.busy = false;
+    render();
+  }
+}
+
+function chooseTransferProject(projects: readonly { id: string; name: string }[], app: string): Promise<string | null> {
+  if (!projects.length) {
+    sayNow("You need a Kal Voe project you can edit. Open Export to download the package.", "error");
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve) => {
+    const dialog = document.createElement("dialog");
+    dialog.className = "dialog";
+    dialog.setAttribute("aria-label", `Send to ${app}`);
+    dialog.innerHTML = '<form method="dialog"><label>Kal Voe Project <select required></select></label><button class="p-btn" value="cancel" formnovalidate>Cancel</button><button class="p-btn is-primary" value="send">Send</button></form>';
+    const select = dialog.querySelector("select")!;
+    for (const project of projects) select.add(new Option(project.name, project.id));
+    dialog.addEventListener("close", () => {
+      resolve(dialog.returnValue === "send" ? select.value : null);
+      dialog.remove();
+    }, { once: true });
+    document.body.append(dialog);
+    dialog.showModal();
+  });
 }
 
 /** Pick the job file Survey sent back. */
@@ -5096,35 +5202,56 @@ async function importFieldChanges(): Promise<void> {
   if (!file || !state.document) return;
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const pkg = readFieldPackage(bytes);
-    const turns = await walkPageTurns(bytes);
-    const rooms = await roomsForBlankLocations(state.document).catch(() => []);
-    if (!state.document) return;
-    const base = withRoomsFilled(state.document, rooms);
-    const source = pkg.sourceApp === "survey" ? "Survey" : pkg.sourceApp === "walkthru" ? "Walkthru" : pkg.sourceApp === "plot" ? "Plot" : file.name;
-    const picks: Record<string, string> = {};
-    const show = (): void => {
-      const { suggestions, notes, choices } = fieldSuggestions(base, pkg, turns, picks);
-      openFieldReview({
-        suggestions,
-        notes,
-        choices,
-        source,
-        onAccept: (picked) => void acceptFieldChanges(picked),
-        onPick: (pickKey, deviceId) => {
-          if (deviceId) picks[pickKey] = deviceId;
-          else delete picks[pickKey];
-          show();
-        },
-      });
-    };
-    show();
+    await reviewFieldPackage(bytes, file.name);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : String(error), "error");
   }
 }
 
-async function acceptFieldChanges(picked: readonly FieldSuggestion[]): Promise<void> {
+async function reviewFieldPackage(bytes: Uint8Array, fileName: string, transfer?: {
+  beforeSave: () => Promise<void>; onSaved: () => void;
+}): Promise<void> {
+  const pkg = readFieldPackage(bytes);
+  const current = state.document;
+  const path = state.openPath;
+  if (!current || blocksEdits()) return;
+  const [turns, rooms] = await Promise.all([walkPageTurns(bytes), roomsForBlankLocations(current).catch(() => [])]);
+  if (state.document !== current || state.openPath !== path) return;
+  const base = withRoomsFilled(current, rooms);
+  const source = pkg.sourceApp === "survey" ? "Survey" : pkg.sourceApp === "walkthru" ? "Walkthru" : pkg.sourceApp === "plot" ? "Plot" : fileName;
+  const picks: Record<string, string> = {};
+  const show = (): void => {
+    const { suggestions, notes, choices } = fieldSuggestions(base, pkg, turns, picks);
+    openFieldReview({
+      suggestions,
+      notes,
+      choices,
+      source,
+      onAccept: async (picked) => {
+        try {
+          await transfer?.beforeSave();
+          if (state.document !== current || state.openPath !== path) return;
+          if (await acceptFieldChanges(picked, Boolean(transfer))) transfer?.onSaved();
+        } catch (error) {
+          sayNow(error instanceof Error ? error.message : String(error), "error");
+        }
+      },
+      onPick: (pickKey, deviceId) => {
+        if (deviceId) picks[pickKey] = deviceId;
+        else delete picks[pickKey];
+        show();
+      },
+    });
+  };
+  if (transfer && fieldSuggestions(base, pkg, turns, picks).suggestions.length === 0) {
+    transfer.onSaved();
+    sayNow("This Plot document already has the Survey changes.");
+    return;
+  }
+  show();
+}
+
+async function acceptFieldChanges(picked: readonly FieldSuggestion[], waitForCommit = false): Promise<boolean | undefined> {
   if (!state.document || blocksEdits()) return;
   try {
     const label = `Accept ${picked.length} field ${picked.length === 1 ? "change" : "changes"}`;
@@ -5141,12 +5268,15 @@ async function acceptFieldChanges(picked: readonly FieldSuggestion[]): Promise<v
     const firstSheet = picked.map(sheetOf).find(Boolean);
     if (firstSheet && firstSheet !== state.selectedSheetId) turnToSheet(firstSheet);
     render();
-    await persistOpen("Saved field changes");
+    await persistOpen("Saved field changes", waitForCommit);
     setStatus(`${label.replace("Accept", "Accepted")}. Ctrl+Z takes them back.`, "ok");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : String(error), "error");
+    render();
+    return false;
   }
   render();
+  return saveState.get() === "saved";
 }
 
 /**
@@ -5175,7 +5305,8 @@ async function reviewWalk(
   accept: (plan: WalkPlan, source: string) => Promise<void>,
   transferOptions: { warnings?: readonly string[]; newDocumentIn?: string; onNoChanges?: () => void } = {},
 ): Promise<void> {
-  const source = walk.pkg.job?.name?.trim() || "Walkthru";
+  const survey = walk.pkg.sourceApp === "survey";
+  const source = walk.pkg.job?.name?.trim() || (survey ? "Survey" : "Walkthru");
   const picks = readWalkPicks();
   let cancelled = false;
   const show = async (): Promise<void> => {
@@ -5185,6 +5316,7 @@ async function reviewWalk(
     openWalkReview({
       plan: warnings.length ? { ...plan, notes: [...warnings, ...plan.notes] } : plan,
       source,
+      survey,
       newDocumentIn: transferOptions.newDocumentIn,
       onImport: () => accept(plan, source),
       onClose: () => {
@@ -5204,14 +5336,20 @@ async function reviewWalk(
 }
 
 function finishWalkTransfer(): void {
+  const direct = pendingTransfer;
   pendingWalk = null;
+  pendingTransfer = null;
   const url = new URL(window.location.href);
   url.searchParams.delete("walk");
+  url.searchParams.delete("transfer");
+  if (direct && url.searchParams.get("project") === direct.projectId) url.searchParams.delete("project");
   window.history.replaceState(window.history.state, "", url);
 }
 
 async function reviewWalkTransfer(): Promise<void> {
-  const transfer = pendingWalk;
+  const direct = pendingTransfer;
+  const transfer = direct ? { projectId: direct.projectId, walkId: direct.transferId } : pendingWalk;
+  const staysPending = () => direct ? pendingTransfer === direct : pendingWalk === transfer;
   if (!transfer || loadingWalk || state.busy || state.document) return;
   const project = suiteState().projects.find((entry) => entry.id === transfer.projectId);
   if (!project || !canEditSuiteProject(project)) return;
@@ -5220,14 +5358,33 @@ async function reviewWalkTransfer(): Promise<void> {
   try {
     const session = await suiteSession();
     if (!session) throw new Error("Sign in to Plot again to open this walkthrough.");
-    const jobId = await walkTransferJobId(transfer);
-    const { match, remote } = await findWalkTransferJob(transfer, jobId);
+    const downloaded = direct ? await downloadSuiteTransfer(direct) : null;
+    const fieldPackage = downloaded?.sourceApp === "survey" ? readFieldPackage(downloaded.bytes) : null;
+    if (fieldPackage && fieldPackage.sourceApp !== "survey") throw new Error("The transfer does not contain a Survey package.");
+    const returnJobId = fieldPackage?.job?.source?.app === "plot" ? fieldPackage.job.suiteJobId : undefined;
+    const sourceId = downloaded?.sourceId ?? (fieldPackage?.job?.source?.app === "survey" ? fieldPackage.job.suiteJobId : undefined);
+    const source = sourceId ? { ...transfer, walkId: sourceId } : transfer;
+    const jobId = returnJobId || await walkTransferJobId(source);
+    const { match, remote } = await findWalkTransferJob(transfer, jobId, Boolean(returnJobId));
     if (!match && remote) {
       throw new Error("This walkthrough already has a Plot document. Copy it to this device from the project, then retry.");
     }
-    const { bytes, warnings } = await fetchWalkTransfer(transfer, session.access_token);
-    const walk = readWalkFile(bytes);
-    if (pendingWalk !== transfer || state.document) return;
+    if (returnJobId) {
+      if (!match || !downloaded) throw new Error("Copy the original Plot document to this device before importing the Survey changes.");
+      if (!staysPending() || state.document) return;
+      await checkWalkTransferEditor(transfer, session.user.id);
+      await openExisting(match.path);
+      if (state.openPath === match.path) {
+        await reviewFieldPackage(downloaded.bytes, "Survey", {
+          beforeSave: () => checkWalkTransferEditor(transfer, session.user.id),
+          onSaved: finishWalkTransfer,
+        });
+      }
+      return;
+    }
+    const { bytes, warnings } = downloaded ? { bytes: downloaded.bytes, warnings: [] } : await fetchWalkTransfer(transfer, session.access_token);
+    const walk = readWalkFile(bytes, downloaded?.sourceApp);
+    if (!staysPending() || state.document) return;
     if (match) {
       await openExisting(match.path);
       const before = state.document as PlotDocument | null;
@@ -5247,7 +5404,7 @@ async function reviewWalkTransfer(): Promise<void> {
     const { title, folder } = walkTransferNames(walk.pkg.job?.name, jobId);
     const made = newProjectDocument({ name: title });
     const before = { ...made, project: { ...made.project, suite: { jobId, projectId: project.id, projectName: project.name } } };
-    const isCurrent = () => pendingWalk === transfer && !state.document;
+    const isCurrent = () => staysPending() && !state.document;
     await reviewWalk(before, walk, isCurrent, async (plan) => {
       state.busy = true;
       try {
@@ -5285,12 +5442,15 @@ async function reviewWalkTransfer(): Promise<void> {
   }
 }
 
-async function findWalkTransferJob(transfer: WalkTransfer, jobId: string) {
+async function findWalkTransferJob(transfer: WalkTransfer, jobId: string, matchPlotId = false) {
   const [listed] = await Promise.all([api<PlotsResponse>("/api/plots"), refreshSuite()]);
   if (!suiteState().online) throw new Error("Plot couldn't check for an existing document. Try again when you're back online.");
-  const match = listed.plots.find((plot) => plot.share?.suite?.jobId === jobId);
+  const matches = listed.plots.filter((plot) => plot.share?.suite?.jobId === jobId ||
+    (matchPlotId && plot.share?.projectId === jobId));
+  if (matches.length > 1) throw new Error("More than one local document matches this package.");
+  const match = matches[0];
   const remote = suiteState().jobs.find((job) => job.id === jobId);
-  if ((match && match.share?.suite?.projectId !== transfer.projectId) ||
+  if ((match?.share?.suite && match.share.suite.projectId !== transfer.projectId) ||
       (remote && remote.projectId !== transfer.projectId)) {
     throw new Error("The Plot document for this walk was moved to a different project. Open it there.");
   }
@@ -8934,6 +9094,7 @@ function installHeaderAccount(): void {
     canExportCad: () => Boolean(state.selectedSheetId && dxfOffered(state.selectedSheetId)),
     signIn: () => openSignIn(),
     signOut: () => signOutNow(),
+    connectedAccounts: openConnectedAccounts,
     settings: () => openSettings(),
   });
   markPlotBuild();
@@ -8974,6 +9135,7 @@ async function bootSteps(): Promise<void> {
         window.history.replaceState(window.history.state, "", url);
         landingView.projectId = homeProjectId(url.search);
         pendingWalk = readWalkTransfer(url.search);
+        pendingTransfer = readSuiteTransfer(url.search);
       }
     } catch { /* The tab may restrict browser storage. */ }
   }
@@ -9008,7 +9170,7 @@ async function bootSteps(): Promise<void> {
     // A link to a PLT that was renamed or moved says so, not just lands on the list (bughunt 16).
     const gone = missingPlotWords(requested, state.plots.map((plot) => plot.path));
     const goneWords = gone && hostedPlot() ? "This drawing is no longer in this browser. Choose a drawing from Home." : gone;
-    if (target && (requested === target || !landingView.projectId || (resumeProjectDocument && target === saved.openPath))) {
+    if (!pendingTransfer && target && (requested === target || !landingView.projectId || (resumeProjectDocument && target === saved.openPath))) {
       await openExisting(target);
       if (goneWords) setStatus(goneWords, "error");
       return;
@@ -9128,12 +9290,21 @@ function provideSlots(): void {
   });
   registerCommand({
     id: "export-kvjob",
-    label: "Send to Survey",
+    label: "Download Survey package (.kvjob)",
     icon: "file",
-    words: "survey kvjob suite send hand off field job file export",
+    words: "survey kvjob suite field job file export",
     run: () => void exportKvjob(),
     enabled: () => Boolean(state.document && !state.busy),
   });
+  for (const [target, name] of [["survey", "Survey"], ["walkthru", "Walkthru"]] as const) {
+    registerCommand({
+      id: `send-to-${target}`,
+      label: `Send to ${name}`,
+      icon: "share",
+      run: () => void exportProject(target),
+      enabled: () => Boolean(state.document && !state.busy),
+    });
+  }
   registerCommand({
     id: "import-field-changes",
     label: "Import field changes from Survey (.kvjob)",

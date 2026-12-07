@@ -1,7 +1,7 @@
 import { isUuid } from "../document/suite-link.ts";
 import { folderFor } from "./suite-jobs.ts";
 
-const WALKTHRU_ORIGIN = "https://walkthu-nightly.vercel.app";
+import { WALKTHRU_ORIGIN } from "./suite-config.ts";
 const MAX_DOWNLOAD_BYTES = 155 * 1024 * 1024;
 
 export type WalkTransfer = { projectId: string; walkId: string };

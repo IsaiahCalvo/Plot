@@ -13,9 +13,9 @@ type PageRef = { readonly pageId?: string; readonly file?: string; readonly page
 const clean = (value: unknown): string => (typeof value === "string" ? value.trim() : typeof value === "number" && Number.isFinite(value) ? String(value) : "");
 
 /** The key a Sheet keeps for the walk page it was made from (`Sheet.suitePage`): "walkthru:" and the page's own id. */
-export function walkPageKey(page: PageRef): string | undefined {
+export function walkPageKey(page: PageRef, app = "walkthru"): string | undefined {
   const id = clean(page.source?.nativeId) || clean(page.pageId);
-  return id ? `walkthru:${id}` : undefined;
+  return id ? `${app}:${id}` : undefined;
 }
 
 /**

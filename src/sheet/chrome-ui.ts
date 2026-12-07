@@ -8,7 +8,8 @@ import { noteFromToastHtml } from "../shell/status-strip.ts";
 import { keyText } from "../shell/keymap.ts";
 import { nightlyRowHtml } from "../shell/nightly.ts";
 import { landingSkeletonHtml } from "../shell/skeleton.ts";
-import { homeBlocksHtml, homeNavHtml, homeTitle, homeTypicalsHtml, projectsHtml, type HomeProject, type HomeDestination } from "../shell/home.ts";
+import type { CrossAppAsset } from "../suite/suite-transfer.ts";
+import { homeCrossAppAssetsHtml, homeBlocksHtml, homeNavHtml, homeTitle, homeTypicalsHtml, projectsHtml, type HomeProject, type HomeDestination } from "../shell/home.ts";
 import { homeTemplatesHtml } from "../shell/job-templates.ts";
 
 /**
@@ -404,6 +405,8 @@ export function renderLandingDeskHtml(
     projectMessage?: string | null;
     projectReadOnly?: boolean;
     walkToReview?: boolean;
+    transferToReview?: boolean;
+    crossAppAssets?: readonly CrossAppAsset[];
     loadingWalk?: boolean;
     canDelete?: boolean;
     /** KAL-580: the bar's sign-in part, a note, the jobs shared from other computers, and the rows' shared names. */
@@ -451,8 +454,9 @@ export function renderLandingDeskHtml(
             ${input.account?.noteHtml ?? ""}
             ${input.projectReadOnly ? '<p class="landing-empty-note">You can view this project. Ask an editor to add documents.</p>' : ""}
             ${input.walkToReview ? `<p class="landing-note"><button type="button" class="p-btn is-primary" data-review-walk ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? "Loading walkthrough…" : "Review walkthrough from Walkthru"}</button></p>` : ""}
+            ${input.transferToReview ? `<p class="landing-note"><button type="button" class="p-btn is-primary" data-review-suite-transfer ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? "Loading package…" : "Review transfer"}</button></p>` : ""}
             ${input.projectMessage ? `<p class="landing-empty-note" role="status">${escapeAttr(input.projectMessage)}</p>`
-              : isList ? `${groups || list()}${projectIndex ? "" : input.account?.afterHtml ?? ""}`
+              : isList ? `${groups || list()}${projectIndex ? "" : input.account?.afterHtml ?? ""}${input.selectedProject ? homeCrossAppAssetsHtml(input.selectedProject.id, input.crossAppAssets ?? [], Boolean(input.projectReadOnly)) : ""}`
               : destination === "templates" ? homeTemplatesHtml()
                 : destination === "blocks" ? homeBlocksHtml() : `<div data-home-typicals>${homeTypicalsHtml()}</div>`}
           </main>

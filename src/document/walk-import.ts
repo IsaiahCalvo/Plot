@@ -70,7 +70,7 @@ const clean = (value: unknown): string => (typeof value === "string" ? value.tri
 const isFraction = (p: unknown): p is Fraction => !!p && Number.isFinite((p as Fraction).x) && Number.isFinite((p as Fraction).y);
 
 /** Read a Walkthru `.kvjob`: its package and its files. */
-export function readWalkFile(bytes: Uint8Array): WalkFile {
+export function readWalkFile(bytes: Uint8Array, sourceApp: "walkthru" | "survey" = "walkthru"): WalkFile {
   let files: Record<string, Uint8Array>;
   try {
     files = safeUnzip(bytes);
@@ -87,7 +87,7 @@ export function readWalkFile(bytes: Uint8Array): WalkFile {
     throw new Error("This job file is damaged: Plot can't read its package.json.");
   }
   if (pkg?.format !== "kalvoe.job") throw new Error("This is not a Kal Voe job file.");
-  if (pkg.sourceApp !== "walkthru") {
+  if (pkg.sourceApp !== sourceApp) {
     const from = pkg.sourceApp === "survey" ? "Survey" : pkg.sourceApp === "plot" ? "Plot" : "another app";
     throw new Error(`This job file comes from ${from}, not Walkthru.${pkg.sourceApp === "survey" ? " Use Import field changes for it." : ""}`);
   }
@@ -147,7 +147,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   for (const [index, page] of (walk.pkg.pages ?? []).entries()) {
     const label = clean(page.pageId) || `Page ${index + 1}`;
     const title = clean(page.title) || clean(page.name);
-    const key = walkPageKey(page);
+    const key = walkPageKey(page, walk.pkg.sourceApp === "survey" ? "survey" : "walkthru");
     const had = key ? allSheets(draft).find((sheet) => sheet.suitePage === key) : undefined;
     const pageIndex = Number.isInteger(page.pageIndex) ? page.pageIndex! : 0;
     if (had) {
@@ -228,7 +228,15 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     actions.push({ type: "dropDevice", ...first!, ...(more.length ? { more } : {}) });
   }
   const marks = new Map<string, NonNullable<ReturnType<typeof markupShape>>[]>();
-  for (const raw of walk.pkg.annotations ?? []) {
+  const survey = walk.pkg.sourceApp === "survey";
+  const surveyPins = survey ? (walk.pkg.items ?? []).flatMap((item) => {
+    const id = clean(item.suiteId);
+    if (!id || !isFraction(item.position) || placed.list.some((entry) => entry.suiteId === id) ||
+        draft.devices.some((device) => deviceSuiteId(device) === id)) return [];
+    return [{ kind: "pin", id: `survey-marker:${id}`, pageId: item.pageId, position: item.position,
+      label: clean(item.tag) || "Survey marker" }];
+  }) : [];
+  for (const raw of [...walk.pkg.annotations ?? [], ...surveyPins]) {
     const mark = walkMarkup(raw);
     const sheet = mark && sheetOfPage.get(mark.pageId);
     const plan = sheet && sheet.viewport.underlay;
@@ -237,7 +245,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
       return underlayToViewport({ u: spot.x, v: spot.y }, plan.placement);
     });
     if (!sheet || !shape) {
-      notes.push("A Walkthru mark has no supported shape or page, so Plot left it out.");
+      notes.push(`A ${survey ? "Survey" : "Walkthru"} mark has no supported shape or page, so Plot left it out.`);
       continue;
     }
     const existing = marks.get(sheet.id) ?? [];
