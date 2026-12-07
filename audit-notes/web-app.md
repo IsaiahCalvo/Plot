@@ -318,6 +318,10 @@ F3 Snap `aria-pressed=true`. Hatch filled a rectangle and entered Viewport — c
 
 Tick-5 evidence: `https://github.com/IsaiahCalvo/Plot/blob/f2c259c0f26fbabb4e7ff7424692bb673681a062/evidence/audit-web-app/pass6/`
 
+### Watch 2 close (10:59Z)
+
+Wall 07:59–10:59Z. Nightly stayed `59c57b9`. Closed none of #749–#801 (no new commit, no before/after proof). New issues this watch: #791–#796, #799, #801. Comments on #749, #754, #781, #784, #786, #792.
+
 ## Not covered yet (later passes)
 
 - Patching Apply when Excel disagrees
