@@ -280,6 +280,20 @@ PR #816 removed `park()` / idle `prepareScheduleGrid`. 20 Door Schedule loops: �
 
 PR #817 Microsoft 365 workbook sync / Visio / Teams. schedule-grid and model.ts unchanged. 20 Door Schedule loops: Δ nodes +26,457 / Δ listeners +1,504 / +3 full paints. Loop-1 +752. Loop 10→20 35,612→35,637. lastWhy bindKey `"door"`. Index 667,435 B; preload graph +261 KB. npm audit still 2 high (vite, source-map-js) / 2 moderate (vitest, @vitest/mocker).
 
+### Pass 8 parse inner (`parse-break-giant.json`, `parse-riders-giant.json`, `enclosure-rowcount-giant.json`, `giant-open-break.json`)
+
+Lock-copy parse 2,028.1 ms. withSetScheduleSheets 19,476.8 ms (av/cableRunsOf 19,440.6). withWallFieldSheets 68,498 ms (enclosureRiders 67,318.2). guestSchedules 64,593.7 ms. enclosureScheduleRows 32,869.8 ms / 1,809 rows, second call 32,478.9 (no cache). enclosureScheduleRowCount 1,237.7 ms / 1,809. setScheduleLayout av 1.9 ms. cable 160.7 ms / 73 pages. bom 274.7 ms / 6 pages. closetGear 12 closets 1,128.6 ms. door tableData 305.5 ms, gridViewOf 3.7 ms, 1,189 rows.
+
+Desk open Giant (4173): load 437 ms, `/api/plots/open` 99,336 ms / 5,833,091 B, viewportWait 126,539 ms, wall 126,976 ms. scheduleView door. 268 tabs, 8 full paints. vendor-art 19,690,022 B / 580 ms.
+
+### Pass 8 pan/zoom cleaned (`pan-zoom-clean-cpu1.json`, `pan-zoom-clean-cpu6.json`, `pan-zoom-sketch-cpu1.json`, `pan-zoom-sketch-cpu6.json`)
+
+Long-task array cleared after idle. Nightly `index-Bkt3EGX5.js` 1×: 0 long tasks. 6×: 1 long task 182 ms. Local sketch (skip kit cull, skip selection-bar on camera, memoize tabs) 1×: 0; 6×: 1 × 190 ms.
+
+### Incremental save sketch (`incremental-save-sketch.md`)
+
+Version 2 stays. layoutStamp to skip withSet/withWall on re-open. No version 3.
+
 ## GitHub issues already covering Japanese PDF drawing
 
 - [#694](https://github.com/IsaiahCalvo/Plot/issues/694) closed: blank Japanese/emoji in Issue PDF (Noto subsetter). Tests `test/issue-pdf-unicode-694.test.ts` pass on this branch.

@@ -1,0 +1,102 @@
+{
+  "label": "sketch-cpu1",
+  "base": "http://127.0.0.1:4181",
+  "job": "Big Hospital/Big Hospital.plt",
+  "cpu": 1,
+  "openMs": 2740,
+  "gestureWallMs": 1350,
+  "longTasks": 0,
+  "longTaskMs": 0,
+  "maxLongTaskMs": 0,
+  "under50": true,
+  "long": [],
+  "top": [
+    {
+      "name": "(anon) @ index-CZhJuyEp.js:571",
+      "samples": 6241
+    },
+    {
+      "name": "(idle) @ :-1",
+      "samples": 1719
+    },
+    {
+      "name": "querySelector @ :-1",
+      "samples": 174
+    },
+    {
+      "name": "clearTimeout @ :-1",
+      "samples": 95
+    },
+    {
+      "name": "tT @ index-CZhJuyEp.js:108",
+      "samples": 86
+    },
+    {
+      "name": "tz @ fill-style-bind-CDRecf_y.js:190",
+      "samples": 38
+    },
+    {
+      "name": "getAttribute @ :-1",
+      "samples": 29
+    },
+    {
+      "name": "querySelectorAll @ :-1",
+      "samples": 15
+    },
+    {
+      "name": "closest @ :-1",
+      "samples": 12
+    },
+    {
+      "name": "ce @ context-menu-bind-BZBTyGi7.js:695",
+      "samples": 9
+    },
+    {
+      "name": "(anon) @ context-menu-bind-BZBTyGi7.js:73",
+      "samples": 9
+    },
+    {
+      "name": "r.addEventListener.capture @ context-menu-bind-BZBTyGi7.js:695",
+      "samples": 8
+    },
+    {
+      "name": "Tx @ index-CZhJuyEp.js:33",
+      "samples": 6
+    },
+    {
+      "name": "bQ @ fill-style-bind-CDRecf_y.js:993",
+      "samples": 5
+    },
+    {
+      "name": "setTimeout @ :-1",
+      "samples": 5
+    },
+    {
+      "name": "G_ @ index-CZhJuyEp.js:15",
+      "samples": 5
+    },
+    {
+      "name": "dt @ context-menu-bind-BZBTyGi7.js:695",
+      "samples": 5
+    },
+    {
+      "name": "(anon) @ fill-style-bind-CDRecf_y.js:190",
+      "samples": 4
+    },
+    {
+      "name": "getBoundingClientRect @ :-1",
+      "samples": 4
+    },
+    {
+      "name": "(anon) @ fill-style-bind-CDRecf_y.js:128",
+      "samples": 4
+    }
+  ],
+  "sampleCount": 8556,
+  "tabs": 60,
+  "paints": {
+    "full": 8,
+    "patch": 0
+  },
+  "nodes": 4940
+}

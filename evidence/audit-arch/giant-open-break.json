@@ -1,0 +1,71 @@
+{
+  "base": "http://127.0.0.1:4173",
+  "loadMs": 437,
+  "viewportWaitMs": 126539,
+  "wallMs": 126976,
+  "marks": [
+    {
+      "n": "fetch /api/tool-settings",
+      "ms": 44.70000000298023,
+      "bytes": 140,
+      "status": 200
+    },
+    {
+      "n": "fetch /api/typicals-library",
+      "ms": 28.100000001490116,
+      "bytes": 112,
+      "status": 200
+    },
+    {
+      "n": "fetch /api/notes-library",
+      "ms": 27.700000002980232,
+      "bytes": 79,
+      "status": 200
+    },
+    {
+      "n": "fetch /api/jobs-root",
+      "ms": 537.5,
+      "bytes": 35,
+      "status": 200
+    },
+    {
+      "n": "fetch /api/jobs",
+      "ms": 6.600000001490116,
+      "bytes": 78,
+      "status": 200
+    },
+    {
+      "n": "fetch /api/plots",
+      "ms": 13.200000002980232,
+      "bytes": 1306,
+      "status": 200
+    },
+    {
+      "n": "fetch /api/vendor-art",
+      "ms": 580.2000000029802,
+      "bytes": 19690022,
+      "status": 200
+    },
+    {
+      "n": "fetch /api/plots/open",
+      "ms": 99336,
+      "bytes": 5833091,
+      "status": 200
+    }
+  ],
+  "paints": {
+    "full": 8,
+    "patch": 2
+  },
+  "why": [
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "mode [null,\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B1\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]"
+  ],
+  "tabs": 268,
+  "devices": 0,
+  "nodes": 26926
+}

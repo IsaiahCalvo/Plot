@@ -1,0 +1,107 @@
+{
+  "label": "clean-cpu6-nightly",
+  "base": "http://127.0.0.1:4175",
+  "job": "Big Hospital/Big Hospital.plt",
+  "cpu": 6,
+  "openMs": 8653,
+  "gestureWallMs": 2384,
+  "longTasks": 1,
+  "longTaskMs": 182,
+  "maxLongTaskMs": 182,
+  "under50": false,
+  "long": [
+    {
+      "dur": 182,
+      "start": 15643.1
+    }
+  ],
+  "top": [
+    {
+      "name": "(anon) @ index-Bkt3EGX5.js:33",
+      "samples": 3230
+    },
+    {
+      "name": "(idle) @ :-1",
+      "samples": 525
+    },
+    {
+      "name": "_2e @ fill-style-bind-5mRfSsso.js:995",
+      "samples": 308
+    },
+    {
+      "name": "(anon) @ fill-style-bind-5mRfSsso.js:190",
+      "samples": 296
+    },
+    {
+      "name": "toggle @ :-1",
+      "samples": 176
+    },
+    {
+      "name": "(anon) @ context-menu-bind-BMfP9kVc.js:664",
+      "samples": 79
+    },
+    {
+      "name": "get clientWidth @ :-1",
+      "samples": 77
+    },
+    {
+      "name": "querySelector @ :-1",
+      "samples": 54
+    },
+    {
+      "name": "et @ context-menu-bind-BMfP9kVc.js:664",
+      "samples": 49
+    },
+    {
+      "name": "querySelectorAll @ :-1",
+      "samples": 32
+    },
+    {
+      "name": "O @ context-menu-bind-BMfP9kVc.js:664",
+      "samples": 19
+    },
+    {
+      "name": "ez @ fill-style-bind-5mRfSsso.js:190",
+      "samples": 19
+    },
+    {
+      "name": "set @ copy-picture-BK6A8jat.js:1",
+      "samples": 18
+    },
+    {
+      "name": "i @ fill-style-bind-5mRfSsso.js:241",
+      "samples": 13
+    },
+    {
+      "name": "closest @ :-1",
+      "samples": 13
+    },
+    {
+      "name": "clearTimeout @ :-1",
+      "samples": 11
+    },
+    {
+      "name": "requestAnimationFrame @ :-1",
+      "samples": 11
+    },
+    {
+      "name": "onOut @ context-menu-bind-BMfP9kVc.js:39",
+      "samples": 10
+    },
+    {
+      "name": "o @ fill-style-bind-5mRfSsso.js:241",
+      "samples": 10
+    },
+    {
+      "name": "(anon) @ index-Bkt3EGX5.js:576",
+      "samples": 8
+    }
+  ],
+  "sampleCount": 5139,
+  "tabs": 60,
+  "paints": {
+    "full": 8,
+    "patch": 0
+  },
+  "nodes": 4897
+}

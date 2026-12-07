@@ -1,0 +1,88 @@
+{
+  "off": true,
+  "parsePlotMs": 88212.9,
+  "devices": 5000,
+  "sheets": 268,
+  "marks": [
+    {
+      "n": "withWallFieldSheets",
+      "ms": 67544.8
+    },
+    {
+      "n": "withSetScheduleSheets",
+      "ms": 20200.4
+    },
+    {
+      "n": "withRiserSheets",
+      "ms": 186.2
+    },
+    {
+      "n": "stampPageKeys",
+      "ms": 81.1
+    },
+    {
+      "n": "withDiagramSheets",
+      "ms": 80
+    },
+    {
+      "n": "buildParsedObject",
+      "ms": 33.7
+    },
+    {
+      "n": "withDetailSheets",
+      "ms": 19.4
+    },
+    {
+      "n": "withSharedFiles",
+      "ms": 14.9
+    }
+  ],
+  "kinds": [
+    {
+      "kind": "av",
+      "ms": 20164.3,
+      "watched": false
+    },
+    {
+      "kind": "intrusion",
+      "ms": 7.9,
+      "watched": false
+    },
+    {
+      "kind": "zones",
+      "ms": 6.8,
+      "watched": false
+    },
+    {
+      "kind": "lens",
+      "ms": 5.6,
+      "watched": false
+    },
+    {
+      "kind": "clocks",
+      "ms": 4.8,
+      "watched": false
+    },
+    {
+      "kind": "stations",
+      "ms": 4,
+      "watched": false
+    },
+    {
+      "kind": "rf",
+      "ms": 3.9,
+      "watched": false
+    },
+    {
+      "kind": "amps",
+      "ms": 1.9,
+      "watched": false
+    },
+    {
+      "kind": "demo",
+      "ms": 0.4,
+      "watched": false
+    }
+  ],
+  "kindsSum": 20199.6
+}

@@ -1,0 +1,182 @@
+{
+  "path": "/tmp/plot-scale-jobs/Giant Hospital/Giant Hospital.plt",
+  "lockMs": 2028.1,
+  "lockMarks": [
+    {
+      "n": "withDetailSheets",
+      "ms": 1514
+    },
+    {
+      "n": "withRiserSheets",
+      "ms": 233.5
+    },
+    {
+      "n": "withDiagramSheets",
+      "ms": 87.5
+    },
+    {
+      "n": "stampPageKeys",
+      "ms": 84.1
+    },
+    {
+      "n": "buildParsedObject",
+      "ms": 41.5
+    },
+    {
+      "n": "parseDeviceCatalog",
+      "ms": 17.5
+    },
+    {
+      "n": "withSharedFiles",
+      "ms": 12.3
+    },
+    {
+      "n": "linksStep",
+      "ms": 9.1
+    },
+    {
+      "n": "parseSections",
+      "ms": 6.9
+    },
+    {
+      "n": "syncDeviceCables",
+      "ms": 3.3
+    }
+  ],
+  "withSetScheduleSheetsMs": 19476.8,
+  "withWallFieldSheetsMs": 68498,
+  "wallFieldPlanSecondCallMs": 1.2,
+  "wallFieldWantsSecondCallMs": 0.1,
+  "cableRunsOfSecondCallMs": 0.3,
+  "runs": 4479,
+  "closets": 12,
+  "wallEntries": 24,
+  "wallWants": 13,
+  "gear": {
+    "n": 12,
+    "ms": 1128.6431790000024,
+    "field": 1986
+  },
+  "wall": [
+    {
+      "n": "closetsOf",
+      "ms": 21.7,
+      "count": 12
+    },
+    {
+      "n": "gearMap",
+      "ms": 1128.7,
+      "count": 12
+    },
+    {
+      "n": "wallRideWant",
+      "ms": 0.2
+    },
+    {
+      "n": "wallRideYIn",
+      "ms": 0
+    },
+    {
+      "n": "wallPagesOf",
+      "ms": 1156.9
+    },
+    {
+      "n": "hasSchedule",
+      "ms": 0
+    },
+    {
+      "n": "wallTitles",
+      "ms": 0.1
+    },
+    {
+      "n": "enclosureRiders",
+      "ms": 67318.2
+    },
+    {
+      "n": "boardRideOf",
+      "ms": 21.4
+    },
+    {
+      "n": "patchingHostKey",
+      "ms": 0.2
+    },
+    {
+      "n": "wallRide",
+      "ms": 0.1
+    },
+    {
+      "n": "wallFieldWants",
+      "ms": 68497.1
+    }
+  ],
+  "kinds": [
+    {
+      "kind": "av",
+      "ms": 19440.6,
+      "watched": false
+    },
+    {
+      "kind": "intrusion",
+      "ms": 8.1,
+      "watched": false
+    },
+    {
+      "kind": "zones",
+      "ms": 7.2,
+      "watched": false
+    },
+    {
+      "kind": "clocks",
+      "ms": 5.1,
+      "watched": false
+    },
+    {
+      "kind": "lens",
+      "ms": 4.5,
+      "watched": false
+    },
+    {
+      "kind": "stations",
+      "ms": 4,
+      "watched": false
+    },
+    {
+      "kind": "rf",
+      "ms": 3.9,
+      "watched": false
+    },
+    {
+      "kind": "amps",
+      "ms": 1.9,
+      "watched": false
+    },
+    {
+      "kind": "demo",
+      "ms": 0.5,
+      "watched": false
+    }
+  ],
+  "av": [
+    {
+      "n": "cableRunsOf",
+      "ms": 19433
+    },
+    {
+      "n": "avRows",
+      "ms": 19435.6
+    }
+  ],
+  "layout": [],
+  "door": {
+    "tableMs": 305.5,
+    "viewMs": 3.7,
+    "rows": 1189,
+    "cols": 14,
+    "cells": 16646,
+    "viewRows": 1189,
+    "viewCols": 14,
+    "viewCells": 1189
+  },
+  "sheetsAfter": 268,
+  "devices": 5000
+}
