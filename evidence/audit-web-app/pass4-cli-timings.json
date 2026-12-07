@@ -1,0 +1,52 @@
+[
+  {
+    "name": "job-new",
+    "ms": 700,
+    "slow": false,
+    "jank": false,
+    "ok": true
+  },
+  {
+    "name": "place-plan-pdf-fit",
+    "ms": 972,
+    "slow": false,
+    "jank": false,
+    "ok": true
+  },
+  {
+    "name": "place-plan-png-fit",
+    "ms": 914,
+    "slow": false,
+    "jank": false,
+    "ok": true
+  },
+  {
+    "name": "crop-plan-auto",
+    "ms": 827,
+    "slow": false,
+    "jank": false,
+    "ok": false,
+    "error": "The drawing fills B01's page: there are no margins to trim."
+  },
+  {
+    "name": "rotate-plan-90",
+    "ms": 1321,
+    "slow": true,
+    "jank": false,
+    "ok": true
+  },
+  {
+    "name": "rotate-plan-minus-90",
+    "ms": 793,
+    "slow": false,
+    "jank": false,
+    "ok": true
+  },
+  {
+    "name": "scale-from-to",
+    "ms": 757,
+    "slow": false,
+    "jank": false,
+    "ok": true
+  }
+]

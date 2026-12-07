@@ -1,0 +1,80 @@
+[
+  {
+    "name": "open-job:Audit Plan",
+    "ms": 4497,
+    "slow": true,
+    "jank": true
+  },
+  {
+    "name": "ui-place-png",
+    "ms": 1518,
+    "slow": true,
+    "jank": false
+  },
+  {
+    "name": "ui-crop-two-corners",
+    "ms": 1000,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "ui-calibrate-scale",
+    "ms": 2672,
+    "slow": true,
+    "jank": true
+  },
+  {
+    "name": "ui-rotate-context",
+    "ms": 3203,
+    "slow": true,
+    "jank": true
+  },
+  {
+    "name": "draw-rectangle",
+    "ms": 880,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "draw-pen",
+    "ms": 729,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "zoom-fit",
+    "ms": 1567,
+    "slow": true,
+    "jank": false
+  },
+  {
+    "name": "wheel-no-ctrl-8",
+    "ms": 685,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "ctrl-wheel-zoom-in",
+    "ms": 864,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "ctrl-wheel-to-max",
+    "ms": 1624,
+    "slow": true,
+    "jank": false
+  },
+  {
+    "name": "open-job:Audit Math",
+    "ms": 4251,
+    "slow": true,
+    "jank": true
+  },
+  {
+    "name": "ui-import-messy-camera",
+    "ms": 1957,
+    "slow": true,
+    "jank": false
+  }
+]

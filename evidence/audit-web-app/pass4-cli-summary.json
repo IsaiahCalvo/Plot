@@ -1,0 +1,328 @@
+{
+  "imports": [
+    {
+      "label": "camera title+merged, Block Name on row 3",
+      "schedule": "camera-grid",
+      "file": "camera-title-merged.xlsx",
+      "ms": 769,
+      "ok": false,
+      "error": "Plot can't find a Tag column. Keep the header row with the rows.",
+      "result": null
+    },
+    {
+      "label": "camera wrong headers Cam ID/Room",
+      "schedule": "camera-grid",
+      "file": "camera-wrong-headers.xlsx",
+      "ms": 762,
+      "ok": false,
+      "error": "Plot can't find a Tag column. Keep the header row with the rows.",
+      "result": null
+    },
+    {
+      "label": "camera extra cols, good header",
+      "schedule": "camera-grid",
+      "file": "camera-extra-cols.xlsx",
+      "ms": 797,
+      "ok": true,
+      "error": null,
+      "result": {
+        "job": "Audit Math/Audit Math.plt",
+        "label": "Import schedule rows",
+        "changed": true,
+        "revision": "143dbdb80f9ee49f",
+        "changes": {
+          "added": [],
+          "removed": [],
+          "changed": [
+            "Device C-1-01",
+            "Device C-1-02",
+            "Device C-1-03"
+          ]
+        },
+        "dryRun": true,
+        "message": "Imported from Excel. Updated 3 Blocks.",
+        "updated": [
+          "C-1-01",
+          "C-1-02",
+          "C-1-03"
+        ],
+        "added": []
+      }
+    },
+    {
+      "label": "cable title+merged, Cable Tag on row 2",
+      "schedule": "cable",
+      "file": "cable-title-merged.xlsx",
+      "ms": 801,
+      "ok": true,
+      "error": null,
+      "result": {
+        "job": "Audit Math/Audit Math.plt",
+        "label": "Import 0 cells into Cable Schedule",
+        "changed": false,
+        "revision": "143dbdb80f9ee49f",
+        "changes": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "dryRun": true,
+        "message": "Imported from Excel. Nothing changed. This schedule has no columns named \"Foreman\", \"Pull date\", so Plot skipped them.",
+        "changedRows": [],
+        "cells": 0
+      }
+    },
+    {
+      "label": "cable wrong headers Cable ID",
+      "schedule": "cable",
+      "file": "cable-wrong-headers.xlsx",
+      "ms": 767,
+      "ok": false,
+      "error": "Plot can't find the Cable Tag column. Keep the header row the export wrote.",
+      "result": null
+    },
+    {
+      "label": "bom title then Item",
+      "schedule": "bom",
+      "file": "bom-title.xlsx",
+      "ms": 837,
+      "ok": true,
+      "error": null,
+      "result": {
+        "job": "Audit Math/Audit Math.plt",
+        "label": "Import 0 cells into Block Count and Bill of Materials",
+        "changed": false,
+        "revision": "143dbdb80f9ee49f",
+        "changes": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "dryRun": true,
+        "message": "Imported from Excel. Nothing changed. Plot could not match 2 rows: Blocks, Parts. This schedule has no columns named \"Supplier\", \"Lead weeks\", so Plot skipped them.",
+        "changedRows": [],
+        "cells": 0,
+        "notImported": [
+          {
+            "tag": "Blocks",
+            "why": "No row in Plot has this Item. Add it on the plan."
+          },
+          {
+            "tag": "Parts",
+            "why": "No row in Plot has this Item. Add it on the plan."
+          }
+        ]
+      }
+    },
+    {
+      "label": "LIVE camera extra cols",
+      "ok": true,
+      "result": {
+        "job": "Audit Math/Audit Math.plt",
+        "label": "Import schedule rows",
+        "changed": true,
+        "revision": "91ed71d4f9ba3b57",
+        "changes": {
+          "added": [],
+          "removed": [],
+          "changed": [
+            "Device C-1-01",
+            "Device C-1-02",
+            "Device C-1-03"
+          ]
+        },
+        "message": "Imported from Excel. Updated 3 Blocks.",
+        "updated": [
+          "C-1-01",
+          "C-1-02",
+          "C-1-03"
+        ],
+        "added": []
+      },
+      "ms": 830
+    }
+  ],
+  "timings": [
+    {
+      "name": "job-new",
+      "ms": 700,
+      "slow": false,
+      "jank": false,
+      "ok": true
+    },
+    {
+      "name": "place-plan-pdf-fit",
+      "ms": 972,
+      "slow": false,
+      "jank": false,
+      "ok": true
+    },
+    {
+      "name": "place-plan-png-fit",
+      "ms": 914,
+      "slow": false,
+      "jank": false,
+      "ok": true
+    },
+    {
+      "name": "crop-plan-auto",
+      "ms": 827,
+      "slow": false,
+      "jank": false,
+      "ok": false,
+      "error": "The drawing fills B01's page: there are no margins to trim."
+    },
+    {
+      "name": "rotate-plan-90",
+      "ms": 1321,
+      "slow": true,
+      "jank": false,
+      "ok": true
+    },
+    {
+      "name": "rotate-plan-minus-90",
+      "ms": 793,
+      "slow": false,
+      "jank": false,
+      "ok": true
+    },
+    {
+      "name": "scale-from-to",
+      "ms": 757,
+      "slow": false,
+      "jank": false,
+      "ok": true
+    }
+  ],
+  "placePdf": {
+    "ok": true,
+    "command": "sheet plan",
+    "result": {
+      "job": "Audit Plan/Audit Plan.plt",
+      "label": "Place floor plan demo-floor-plan.pdf",
+      "changed": true,
+      "revision": "ac6d2688cca22cf6",
+      "changes": {
+        "added": [],
+        "removed": [],
+        "changed": [
+          "Sheet B01"
+        ]
+      },
+      "printed": "1/4\" = 1'-0\"",
+      "plan": {
+        "file": "demo-floor-plan.pdf",
+        "page": 1,
+        "pages": 1,
+        "box": {
+          "x": 0.1,
+          "y": 0,
+          "w": 32.073,
+          "h": 22.909
+        },
+        "pointIn": 0.010606,
+        "drawingScale": null
+      }
+    }
+  },
+  "placePng": {
+    "ok": true,
+    "command": "sheet plan",
+    "result": {
+      "job": "Audit Plan/Audit Plan.plt",
+      "label": "Place floor plan woodland-library.png",
+      "changed": true,
+      "revision": "4ad93c00f7363db4",
+      "changes": {
+        "added": [],
+        "removed": [],
+        "changed": [
+          "Sheet B01"
+        ]
+      },
+      "printed": null,
+      "plan": {
+        "file": "woodland-library.png",
+        "page": 1,
+        "pages": 1,
+        "box": {
+          "x": 2.957,
+          "y": 0,
+          "w": 26.358,
+          "h": 22.909
+        },
+        "pointIn": 0.019597,
+        "drawingScale": null
+      }
+    }
+  },
+  "crop": {
+    "ok": false,
+    "command": "sheet plan",
+    "error": "The drawing fills B01's page: there are no margins to trim.",
+    "usage": "plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed \"1/8\\\" = 1'-0\\\"\" [--dpi 300] [--shrunk 51%]] [--scale \"3/32\\\" = 1'-0\\\"\" | --fit] [--at x,y] [--crop x0,y0,x1,y1] [--whole-file] | --crop auto | --fit (the plan already there, as it is) | --file new.png --swap | --crop x0,y0,x1,y1 | --uncrop | --remove"
+  },
+  "rotate": {
+    "ok": true,
+    "command": "sheet rotate-plan",
+    "result": {
+      "job": "Audit Plan/Audit Plan.plt",
+      "label": "Turn plan",
+      "changed": true,
+      "revision": "cdefcb2c55a6da9d",
+      "changes": {
+        "added": [],
+        "removed": [],
+        "changed": [
+          "Sheet B01"
+        ]
+      },
+      "turned": "90° clockwise",
+      "plan": {
+        "file": "woodland-library.pdf",
+        "page": 1,
+        "pages": 1,
+        "box": {
+          "x": 4.682,
+          "y": -1.725,
+          "w": 22.909,
+          "h": 26.358
+        },
+        "pointIn": 0.019597,
+        "drawingScale": null
+      }
+    }
+  },
+  "scale": {
+    "ok": true,
+    "command": "sheet scale",
+    "result": {
+      "job": "Audit Plan/Audit Plan.plt",
+      "label": "Set Drawing Scale",
+      "changed": true,
+      "revision": "55fe738772c04611",
+      "changes": {
+        "added": [],
+        "removed": [],
+        "changed": [
+          "Sheet B01"
+        ]
+      },
+      "plan": {
+        "file": "woodland-library.pdf",
+        "page": 1,
+        "pages": 1,
+        "box": {
+          "x": 2.957,
+          "y": 0,
+          "w": 26.358,
+          "h": 22.909
+        },
+        "pointIn": 0.019597,
+        "drawingScale": "1\" = 17'-5 1/2\"",
+        "feetPerInch": 8
+      },
+      "note": "B01 reads 1\" = 17'-5 1/2\": a scale measured from two points, not a standard one, and the title block prints it as it is. To print a standard scale, add --snap \"1/16\\\" = 1'-0\\\"\" (the plan resizes to it), or mark the plan --nts."
+    }
+  }
+}

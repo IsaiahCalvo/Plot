@@ -1,0 +1,143 @@
+[
+  {
+    "label": "camera title+merged, Block Name on row 3",
+    "schedule": "camera-grid",
+    "file": "camera-title-merged.xlsx",
+    "ms": 769,
+    "ok": false,
+    "error": "Plot can't find a Tag column. Keep the header row with the rows.",
+    "result": null
+  },
+  {
+    "label": "camera wrong headers Cam ID/Room",
+    "schedule": "camera-grid",
+    "file": "camera-wrong-headers.xlsx",
+    "ms": 762,
+    "ok": false,
+    "error": "Plot can't find a Tag column. Keep the header row with the rows.",
+    "result": null
+  },
+  {
+    "label": "camera extra cols, good header",
+    "schedule": "camera-grid",
+    "file": "camera-extra-cols.xlsx",
+    "ms": 797,
+    "ok": true,
+    "error": null,
+    "result": {
+      "job": "Audit Math/Audit Math.plt",
+      "label": "Import schedule rows",
+      "changed": true,
+      "revision": "143dbdb80f9ee49f",
+      "changes": {
+        "added": [],
+        "removed": [],
+        "changed": [
+          "Device C-1-01",
+          "Device C-1-02",
+          "Device C-1-03"
+        ]
+      },
+      "dryRun": true,
+      "message": "Imported from Excel. Updated 3 Blocks.",
+      "updated": [
+        "C-1-01",
+        "C-1-02",
+        "C-1-03"
+      ],
+      "added": []
+    }
+  },
+  {
+    "label": "cable title+merged, Cable Tag on row 2",
+    "schedule": "cable",
+    "file": "cable-title-merged.xlsx",
+    "ms": 801,
+    "ok": true,
+    "error": null,
+    "result": {
+      "job": "Audit Math/Audit Math.plt",
+      "label": "Import 0 cells into Cable Schedule",
+      "changed": false,
+      "revision": "143dbdb80f9ee49f",
+      "changes": {
+        "added": [],
+        "removed": [],
+        "changed": []
+      },
+      "dryRun": true,
+      "message": "Imported from Excel. Nothing changed. This schedule has no columns named \"Foreman\", \"Pull date\", so Plot skipped them.",
+      "changedRows": [],
+      "cells": 0
+    }
+  },
+  {
+    "label": "cable wrong headers Cable ID",
+    "schedule": "cable",
+    "file": "cable-wrong-headers.xlsx",
+    "ms": 767,
+    "ok": false,
+    "error": "Plot can't find the Cable Tag column. Keep the header row the export wrote.",
+    "result": null
+  },
+  {
+    "label": "bom title then Item",
+    "schedule": "bom",
+    "file": "bom-title.xlsx",
+    "ms": 837,
+    "ok": true,
+    "error": null,
+    "result": {
+      "job": "Audit Math/Audit Math.plt",
+      "label": "Import 0 cells into Block Count and Bill of Materials",
+      "changed": false,
+      "revision": "143dbdb80f9ee49f",
+      "changes": {
+        "added": [],
+        "removed": [],
+        "changed": []
+      },
+      "dryRun": true,
+      "message": "Imported from Excel. Nothing changed. Plot could not match 2 rows: Blocks, Parts. This schedule has no columns named \"Supplier\", \"Lead weeks\", so Plot skipped them.",
+      "changedRows": [],
+      "cells": 0,
+      "notImported": [
+        {
+          "tag": "Blocks",
+          "why": "No row in Plot has this Item. Add it on the plan."
+        },
+        {
+          "tag": "Parts",
+          "why": "No row in Plot has this Item. Add it on the plan."
+        }
+      ]
+    }
+  },
+  {
+    "label": "LIVE camera extra cols",
+    "ok": true,
+    "result": {
+      "job": "Audit Math/Audit Math.plt",
+      "label": "Import schedule rows",
+      "changed": true,
+      "revision": "91ed71d4f9ba3b57",
+      "changes": {
+        "added": [],
+        "removed": [],
+        "changed": [
+          "Device C-1-01",
+          "Device C-1-02",
+          "Device C-1-03"
+        ]
+      },
+      "message": "Imported from Excel. Updated 3 Blocks.",
+      "updated": [
+        "C-1-01",
+        "C-1-02",
+        "C-1-03"
+      ],
+      "added": []
+    },
+    "ms": 830
+  }
+]

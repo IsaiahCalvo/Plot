@@ -1,0 +1,27 @@
+{
+  "zoomBefore": "31%",
+  "zoomFit": "108%",
+  "zoomWheelPan": "108%",
+  "zoomCtrl": "108%",
+  "zoomMax": "108%",
+  "zoomItems": [
+    "Fit Page",
+    "Fit planCtrl 0",
+    "Fit widthCtrl 1",
+    "Fit height",
+    "Zoom inCtrl +",
+    "Zoom outCtrl −",
+    "Zoom to selection⇧ Z",
+    "Zoom extentsZE ↵",
+    "Zoom windowZW ↵",
+    "Zoom previousZP ↵",
+    "Zoom to 100%",
+    "Zoom to 50%",
+    "Zoom to 75%",
+    "Zoom to 150%",
+    "Zoom to 200%",
+    "Zoom to 400%",
+    "Minimap⇧ M",
+    "Calibrate Drawing Scale…"
+  ]
+}
