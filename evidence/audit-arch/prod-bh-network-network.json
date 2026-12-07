@@ -1,0 +1,170 @@
+{
+  "label": "prod-bh-network",
+  "url": "http://127.0.0.1:4175/?plot=Big%20Hospital%2FBig%20Hospital.plt",
+  "cpu": 1,
+  "slow4g": false,
+  "navStatus": 200,
+  "loadMs": 833,
+  "toUiMs": 5489,
+  "wallMs": 7992,
+  "info": {
+    "title": "Plot",
+    "href": "http://127.0.0.1:4175/",
+    "devices": 0,
+    "viewport": true,
+    "signIn": false
+  },
+  "requestCount": 62,
+  "totalBytes": 37127781,
+  "supabaseCount": 0,
+  "supabaseBytes": 0,
+  "byHost": {
+    "": {
+      "n": 62,
+      "bytes": 37127781
+    }
+  },
+  "largest": [
+    {
+      "bytes": 19690022,
+      "kb": 19228.5,
+      "status": 200,
+      "resource": "fetch",
+      "url": "http://127.0.0.1:4175/api/vendor-art"
+    },
+    {
+      "bytes": 6639676,
+      "kb": 6484.1,
+      "status": 200,
+      "resource": "script",
+      "url": "http://127.0.0.1:4175/assets/art-bundle-BIsJG8NI.js"
+    },
+    {
+      "bytes": 2625143,
+      "kb": 2563.6,
+      "status": 200,
+      "resource": "script",
+      "url": "http://127.0.0.1:4175/assets/set-check-BLq19Fgr.js"
+    },
+    {
+      "bytes": 2048458,
+      "kb": 2000.4,
+      "status": 200,
+      "resource": "script",
+      "url": "http://127.0.0.1:4175/assets/fill-style-bind-5mRfSsso.js"
+    },
+    {
+      "bytes": 1074720,
+      "kb": 1049.5,
+      "status": 200,
+      "resource": "script",
+      "url": "http://127.0.0.1:4175/assets/context-menu-bind-BMfP9kVc.js"
+    },
+    {
+      "bytes": 1046214,
+      "kb": 1021.7,
+      "status": 200,
+      "resource": "script",
+      "url": "http://127.0.0.1:4175/assets/pdf.worker.min-qwK7q_zL.mjs"
+    },
+    {
+      "bytes": 1032818,
+      "kb": 1008.6,
+      "status": 200,
+      "resource": "fetch",
+      "url": "http://127.0.0.1:4175/api/plots/open"
+    },
+    {
+      "bytes": 881831,
+      "kb": 861.2,
+      "status": 200,
+      "resource": "script",
+      "url": "http://127.0.0.1:4175/assets/index-Bkt3EGX5.js"
+    },
+    {
+      "bytes": 394413,
+      "kb": 385.2,
+      "status": 200,
+      "resource": "script",
+      "url": "http://127.0.0.1:4175/assets/pdfjs-Ca6looBi.js"
+    },
+    {
+      "bytes": 383097,
+      "kb": 374.1,
+      "status": 200,
+      "resource": "script",
+      "url": "http://127.0.0.1:4175/assets/es-CxntL-P8.js"
+    },
+    {
+      "bytes": 279604,
+      "kb": 273.1,
+      "status": 200,
+      "resource": "stylesheet",
+      "url": "http://127.0.0.1:4175/assets/index-D8oz4DA_.css"
+    },
+    {
+      "bytes": 212929,
+      "kb": 207.9,
+      "status": 200,
+      "resource": "script",
+      "url": "http://127.0.0.1:4175/assets/custom-symbol-2tXc8--3.js"
+    },
+    {
+      "bytes": 76891,
+      "kb": 75.1,
+      "status": 200,
+      "resource": "stylesheet",
+      "url": "http://127.0.0.1:4175/assets/fill-style-bind-FLlHZyif.css"
+    },
+    {
+      "bytes": 68608,
+      "kb": 67,
+      "status": 200,
+      "resource": "stylesheet",
+      "url": "http://127.0.0.1:4175/assets/context-menu-bind-annDnNf1.css"
+    },
+    {
+      "bytes": 58048,
+      "kb": 56.7,
+      "status": 200,
+      "resource": "font",
+      "url": "http://127.0.0.1:4175/assets/GeistMono-Variable-bOGSM49p.woff2"
+    },
+    {
+      "bytes": 56800,
+      "kb": 55.5,
+      "status": 200,
+      "resource": "font",
+      "url": "http://127.0.0.1:4175/assets/Geist-Variable-p2GUc8qZ.woff2"
+    },
+    {
+      "bytes": 45143,
+      "kb": 44.1,
+      "status": 200,
+      "resource": "script",
+      "url": "http://127.0.0.1:4175/assets/pako-9abaV6Id.js"
+    },
+    {
+      "bytes": 39617,
+      "kb": 38.7,
+      "status": 200,
+      "resource": "script",
+      "url": "http://127.0.0.1:4175/assets/dejavu-Dfic8zav.js"
+    },
+    {
+      "bytes": 39279,
+      "kb": 38.4,
+      "status": 200,
+      "resource": "script",
+      "url": "http://127.0.0.1:4175/assets/dejavu-bold-italic-y9CLBBj7.js"
+    },
+    {
+      "bytes": 38931,
+      "kb": 38,
+      "status": 200,
+      "resource": "script",
+      "url": "http://127.0.0.1:4175/assets/dejavu-italic-BY8SY_wS.js"
+    }
+  ],
+  "supabase": []
+}

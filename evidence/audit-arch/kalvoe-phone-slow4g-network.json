@@ -1,0 +1,170 @@
+{
+  "label": "kalvoe-phone-slow4g",
+  "url": "https://plot.kalvoe.com/?nightly=1",
+  "cpu": 4,
+  "slow4g": true,
+  "navStatus": 200,
+  "loadMs": 8205,
+  "toUiMs": 19083,
+  "wallMs": 21584,
+  "info": {
+    "title": "Plot — Kal Voe",
+    "href": "https://plot.kalvoe.com/",
+    "devices": 46,
+    "viewport": true,
+    "signIn": false
+  },
+  "requestCount": 64,
+  "totalBytes": 9643471,
+  "supabaseCount": 0,
+  "supabaseBytes": 0,
+  "byHost": {
+    "": {
+      "n": 64,
+      "bytes": 9643471
+    }
+  },
+  "largest": [
+    {
+      "bytes": 2618321,
+      "kb": 2557,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/print-DOSzAx4t.js"
+    },
+    {
+      "bytes": 1463887,
+      "kb": 1429.6,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/fill-style-bind-4YyQJZdx.js"
+    },
+    {
+      "bytes": 1072388,
+      "kb": 1047.3,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/context-menu-bind-BWFSCMD9.js"
+    },
+    {
+      "bytes": 840367,
+      "kb": 820.7,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/main-CUonOYKd.js"
+    },
+    {
+      "bytes": 714791,
+      "kb": 698,
+      "status": 200,
+      "resource": "fetch",
+      "url": "https://plot.kalvoe.com/seed/sample-school.json"
+    },
+    {
+      "bytes": 585774,
+      "kb": 572,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/contracts-BsRztx9N.js"
+    },
+    {
+      "bytes": 394422,
+      "kb": 385.2,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/pdfjs-5qQ_r92A.js"
+    },
+    {
+      "bytes": 378499,
+      "kb": 369.6,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/es-C2RTHnD6.js"
+    },
+    {
+      "bytes": 267869,
+      "kb": 261.6,
+      "status": 200,
+      "resource": "stylesheet",
+      "url": "https://plot.kalvoe.com/assets/site-5TR6khMk.css"
+    },
+    {
+      "bytes": 220363,
+      "kb": 215.2,
+      "status": 200,
+      "resource": "fetch",
+      "url": "https://plot.kalvoe.com/seed/sample-two-story.json"
+    },
+    {
+      "bytes": 213200,
+      "kb": 208.2,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/custom-symbol-ZX--7exL.js"
+    },
+    {
+      "bytes": 76909,
+      "kb": 75.1,
+      "status": 200,
+      "resource": "stylesheet",
+      "url": "https://plot.kalvoe.com/assets/fill-style-bind-DT4GxHTo.css"
+    },
+    {
+      "bytes": 68643,
+      "kb": 67,
+      "status": 200,
+      "resource": "stylesheet",
+      "url": "https://plot.kalvoe.com/assets/context-menu-bind-Cm01C2E9.css"
+    },
+    {
+      "bytes": 56800,
+      "kb": 55.5,
+      "status": 200,
+      "resource": "font",
+      "url": "https://plot.kalvoe.com/assets/Geist-Variable-p2GUc8qZ.woff2"
+    },
+    {
+      "bytes": 45143,
+      "kb": 44.1,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/pako-9abaV6Id.js"
+    },
+    {
+      "bytes": 42363,
+      "kb": 41.4,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/site-DxKFGEKh.js"
+    },
+    {
+      "bytes": 39617,
+      "kb": 38.7,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/dejavu-Dfic8zav.js"
+    },
+    {
+      "bytes": 39279,
+      "kb": 38.4,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/dejavu-bold-italic-y9CLBBj7.js"
+    },
+    {
+      "bytes": 38931,
+      "kb": 38,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/dejavu-italic-BY8SY_wS.js"
+    },
+    {
+      "bytes": 37690,
+      "kb": 36.8,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/dejavu-bold-a6qayGmE.js"
+    }
+  ],
+  "supabase": []
+}

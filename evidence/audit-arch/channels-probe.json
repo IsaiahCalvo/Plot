@@ -1,0 +1,26 @@
+{
+  "base": "http://127.0.0.1:4175",
+  "openJob": {
+    "href": "http://127.0.0.1:4175/",
+    "devices": 0,
+    "locks": "queryable"
+  },
+  "lockQuery": {
+    "held": [
+      {
+        "name": "plot-job:Big Hospital/Big Hospital.plt",
+        "mode": "exclusive"
+      }
+    ],
+    "pending": []
+  },
+  "lockAfterHome": {
+    "held": [],
+    "pending": []
+  },
+  "websockets": [],
+  "channelsOpen": {
+    "supabaseKeys": []
+  },
+  "home": "Home\nBig Hospital\nPlot\nSign in\nOpen…\nNew Project\nProjects\nDocuments\nTemplates\nBlocks\nTypicals\nProjects\nLoading Projects…"
+}

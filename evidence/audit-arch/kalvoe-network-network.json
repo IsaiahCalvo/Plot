@@ -1,0 +1,170 @@
+{
+  "label": "kalvoe-network",
+  "url": "https://plot.kalvoe.com/?nightly=1",
+  "cpu": 1,
+  "slow4g": false,
+  "navStatus": 200,
+  "loadMs": 474,
+  "toUiMs": 1913,
+  "wallMs": 4415,
+  "info": {
+    "title": "Plot — Kal Voe",
+    "href": "https://plot.kalvoe.com/",
+    "devices": 46,
+    "viewport": true,
+    "signIn": false
+  },
+  "requestCount": 70,
+  "totalBytes": 21514152,
+  "supabaseCount": 0,
+  "supabaseBytes": 0,
+  "byHost": {
+    "": {
+      "n": 70,
+      "bytes": 21514152
+    }
+  },
+  "largest": [
+    {
+      "bytes": 6639596,
+      "kb": 6484,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/art-bundle-D75WUQJ6.js"
+    },
+    {
+      "bytes": 2618321,
+      "kb": 2557,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/print-DOSzAx4t.js"
+    },
+    {
+      "bytes": 1463887,
+      "kb": 1429.6,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/fill-style-bind-4YyQJZdx.js"
+    },
+    {
+      "bytes": 1072388,
+      "kb": 1047.3,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/context-menu-bind-BWFSCMD9.js"
+    },
+    {
+      "bytes": 1046217,
+      "kb": 1021.7,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/pdf.worker.min-qwK7q_zL.js"
+    },
+    {
+      "bytes": 1046217,
+      "kb": 1021.7,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/pdf.worker.min-qwK7q_zL.js"
+    },
+    {
+      "bytes": 1046217,
+      "kb": 1021.7,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/pdf.worker.min-qwK7q_zL.js"
+    },
+    {
+      "bytes": 1046217,
+      "kb": 1021.7,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/pdf.worker.min-qwK7q_zL.js"
+    },
+    {
+      "bytes": 1046217,
+      "kb": 1021.7,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/pdf.worker.min-qwK7q_zL.js"
+    },
+    {
+      "bytes": 840367,
+      "kb": 820.7,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/main-CUonOYKd.js"
+    },
+    {
+      "bytes": 714791,
+      "kb": 698,
+      "status": 200,
+      "resource": "fetch",
+      "url": "https://plot.kalvoe.com/seed/sample-school.json"
+    },
+    {
+      "bytes": 585774,
+      "kb": 572,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/contracts-BsRztx9N.js"
+    },
+    {
+      "bytes": 394422,
+      "kb": 385.2,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/pdfjs-5qQ_r92A.js"
+    },
+    {
+      "bytes": 378499,
+      "kb": 369.6,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/es-C2RTHnD6.js"
+    },
+    {
+      "bytes": 267869,
+      "kb": 261.6,
+      "status": 200,
+      "resource": "stylesheet",
+      "url": "https://plot.kalvoe.com/assets/site-5TR6khMk.css"
+    },
+    {
+      "bytes": 220363,
+      "kb": 215.2,
+      "status": 200,
+      "resource": "fetch",
+      "url": "https://plot.kalvoe.com/seed/sample-two-story.json"
+    },
+    {
+      "bytes": 213200,
+      "kb": 208.2,
+      "status": 200,
+      "resource": "script",
+      "url": "https://plot.kalvoe.com/assets/custom-symbol-ZX--7exL.js"
+    },
+    {
+      "bytes": 76909,
+      "kb": 75.1,
+      "status": 200,
+      "resource": "stylesheet",
+      "url": "https://plot.kalvoe.com/assets/fill-style-bind-DT4GxHTo.css"
+    },
+    {
+      "bytes": 68643,
+      "kb": 67,
+      "status": 200,
+      "resource": "stylesheet",
+      "url": "https://plot.kalvoe.com/assets/context-menu-bind-Cm01C2E9.css"
+    },
+    {
+      "bytes": 56800,
+      "kb": 55.5,
+      "status": 200,
+      "resource": "font",
+      "url": "https://plot.kalvoe.com/assets/Geist-Variable-p2GUc8qZ.woff2"
+    }
+  ],
+  "supabase": []
+}

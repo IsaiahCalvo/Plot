@@ -1,0 +1,67 @@
+{
+  "open": {
+    "note": "open",
+    "Nodes": 10959,
+    "JSEventListeners": 1195,
+    "attached": 4905,
+    "detachedEstimate": 6054,
+    "devices": 0,
+    "tds": 1025,
+    "scheduleCards": 1,
+    "paints": {
+      "full": 8,
+      "patch": 2
+    },
+    "sheet": "B6"
+  },
+  "onPlan": {
+    "note": "on-plan",
+    "Nodes": 23009,
+    "JSEventListeners": 1667,
+    "attached": 8568,
+    "detachedEstimate": 14441,
+    "devices": 491,
+    "tds": 1025,
+    "scheduleCards": 1,
+    "paints": {
+      "full": 9,
+      "patch": 6
+    },
+    "sheet": "B1"
+  },
+  "before": {
+    "note": "drop-before",
+    "Nodes": 23009,
+    "JSEventListeners": 1667,
+    "attached": 8568,
+    "detachedEstimate": 14441,
+    "devices": 491,
+    "tds": 1025,
+    "scheduleCards": 1,
+    "paints": {
+      "full": 9,
+      "patch": 6
+    },
+    "sheet": "B1"
+  },
+  "after": {
+    "note": "drop-after",
+    "Nodes": 23129,
+    "JSEventListeners": 1683,
+    "attached": 8568,
+    "detachedEstimate": 14561,
+    "devices": 491,
+    "tds": 1025,
+    "scheduleCards": 1,
+    "paints": {
+      "full": 9,
+      "patch": 46
+    },
+    "sheet": "B1"
+  },
+  "deltaNodes": 120,
+  "deltaDetached": 120,
+  "deltaListeners": 16,
+  "deltaAttached": 0,
+  "loops": 12
+}

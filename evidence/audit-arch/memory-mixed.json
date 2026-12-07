@@ -1,0 +1,61 @@
+{
+  "base": "http://127.0.0.1:4175",
+  "minutes": 30,
+  "loops": 2793,
+  "samples": [
+    {
+      "tMin": 0.01,
+      "note": "open",
+      "Nodes": 15242,
+      "JSEventListeners": 1182,
+      "JSHeapUsedSize": 114382948,
+      "attached": 8560,
+      "detachedEstimate": 6682
+    },
+    {
+      "tMin": 5.03,
+      "note": "t1",
+      "Nodes": 677677,
+      "JSEventListeners": 36054,
+      "JSHeapUsedSize": 145230316,
+      "attached": 4373,
+      "detachedEstimate": 673304
+    },
+    {
+      "tMin": 10.05,
+      "note": "t2",
+      "Nodes": 1301033,
+      "JSEventListeners": 69885,
+      "JSHeapUsedSize": 151475740,
+      "attached": 5194,
+      "detachedEstimate": 1295839
+    },
+    {
+      "tMin": 15.06,
+      "note": "t3",
+      "Nodes": 1922693,
+      "JSEventListeners": 103510,
+      "JSHeapUsedSize": 166605356,
+      "attached": 4914,
+      "detachedEstimate": 1917779
+    },
+    {
+      "tMin": 33.19,
+      "note": "t4",
+      "Nodes": 2240389,
+      "JSEventListeners": 120964,
+      "JSHeapUsedSize": 163200684,
+      "attached": 4900,
+      "detachedEstimate": 2235489
+    },
+    {
+      "tMin": 33.25,
+      "note": "end",
+      "Nodes": 2240384,
+      "JSEventListeners": 120964,
+      "JSHeapUsedSize": 162981644,
+      "attached": 4900,
+      "detachedEstimate": 2235484
+    }
+  ]
+}

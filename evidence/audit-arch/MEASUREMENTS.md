@@ -182,6 +182,36 @@ Smoking gun: **21 detached `table.jss_worksheet`** and **21 `div.jss_contextmenu
 
 Root-cause component: `src/sheet/schedule-grid.ts` `dropGrid` → `jspreadsheet.destroy(host, false)`. jspreadsheet-ce only calls `destroyEvents` (document mouse/key listeners) when the second argument is true. Plot parks one grid per kind in `spares`, but worksheets still multiply. Secondary: `src/main.ts` full paint (`stashScheduleGrid(); app.innerHTML = fillSlots(paint)`), which detaches the previous desk (SVG plan, device bubbles, stencil, sheet tabs) when the schedule dock is a mode-flip.
 
+## Pass 5 — 2026-12-07 (second watch, seven probes)
+
+Nightly dist `59c57b9b1` at `127.0.0.1:4175`. Watch start 08:36 UTC. `schedule-grid.ts` blob `71a078c42` at start.
+
+### Bundle (`bundle-sizes.json`)
+
+Desk HTML preload **14,879,396 B** / 35 files. Lazy **11,943,575 B**. Top preload: art-bundle 6,484 KB, set-check 2,564 KB, fill-style 2,000 KB, jspreadsheet context-menu 1,050 KB, index 861 KB. No AI chunk.
+
+### Drop with grid live (`drop-on-plan.json`)
+
+12 drops on B1, schedule card already mounted: Δ nodes **+120**, Δ listeners **+16**, attached **0**. Sheet switch B6→B1 before those drops: +12,050 nodes, full paints 8→9.
+
+### Network
+
+| Host | to viewport | wall | bytes | req | Supabase |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| local 4175 Big Hospital | 5,489 ms | 7,992 ms | 37,127,781 | 62 | 0 |
+| kalvoe `?nightly=1` Sample School | 1,913 ms | 4,415 ms | 21,514,152 | 70 | 0 |
+| kalvoe phone 4× CPU Slow 4G | **19,083 ms** | 21,584 ms | 9,643,471 | 64 | 0 |
+
+Local largest: `/api/vendor-art` 19,229 KB, art-bundle 6,484 KB, `/api/plots/open` 1,009 KB.
+
+### Channels (`channels-probe.json`)
+
+0 websockets. Lock `plot-job:Big Hospital/Big Hospital.plt` exclusive while open; held=[] after Home.
+
+### Mixed memory (`memory-mixed.json`)
+
+2,793 loops, 33 min. Nodes 15,242 → 2,240,389. Listeners 1,182 → 120,964. JS heap 114 → 163 MB. Attached ~5k.
+
 ## GitHub issues already covering Japanese PDF drawing
 
 - [#694](https://github.com/IsaiahCalvo/Plot/issues/694) closed: blank Japanese/emoji in Issue PDF (Noto subsetter). Tests `test/issue-pdf-unicode-694.test.ts` pass on this branch.
