@@ -2,7 +2,7 @@ import { appearanceChoicesHtml } from "./appearance.ts";
 import { plotBuild } from "./build-id.ts";
 import { accountView, avatarLetter, type AccountView } from "./head-menus.ts";
 import { icon, type IconName } from "./icons.ts";
-import { closeRailLayers, openRailWindow, railWindowHtml } from "./rail-more.ts";
+import { closeRailLayers, installRailMore, openRailWindow, railWindowHtml } from "./rail-more.ts";
 import { minimapOn, toggleMinimap } from "../sheet/minimap.ts";
 
 /**
@@ -118,6 +118,7 @@ export function settingsWindowHtml(): string {
 
 export function openSettings(section?: string): void {
   if (section) shownSection = section;
+  installRailMore();
   openRailWindow(SETTINGS_WINDOW);
 }
 
