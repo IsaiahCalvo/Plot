@@ -1,0 +1,77 @@
+{
+  "at": "2026-12-07T04:38:21.447Z",
+  "node": "v22.23.5",
+  "parse500Ms": 1159.4,
+  "parse2000Ms": 11613.9,
+  "n500": {
+    "label": "500",
+    "devices": 500,
+    "sheets": 60,
+    "previewDropMs": 0.8,
+    "holdDropMs": 2.1,
+    "fullDropMs": 714.6,
+    "previewMoveMs": 0.2,
+    "fullMoveMs": 723.1,
+    "fullRenameMs": 112.6,
+    "syncStepMs": 713.8,
+    "layoutMs": 712.5,
+    "followOnMs": 1.3,
+    "estimatedIncrementalDropMs": 109,
+    "estimatedSpeedupX": 6.56,
+    "samples": {
+      "previewDrop": [
+        1,
+        0.8,
+        0.69
+      ],
+      "holdDrop": [
+        2,
+        1.9,
+        2.68
+      ],
+      "fullDrop": [
+        724,
+        713.3,
+        714.64
+      ]
+    }
+  },
+  "n2000": {
+    "label": "2000",
+    "devices": 2000,
+    "sheets": 78,
+    "previewDropMs": 2.5,
+    "holdDropMs": 7.2,
+    "fullDropMs": 14122.5,
+    "previewMoveMs": 0.9,
+    "fullMoveMs": 13155,
+    "fullRenameMs": 1256.3,
+    "syncStepMs": 14120,
+    "layoutMs": 14115.4,
+    "followOnMs": 4.6,
+    "estimatedIncrementalDropMs": 2124.5,
+    "estimatedSpeedupX": 6.65,
+    "samples": {
+      "previewDrop": [
+        4,
+        2.5,
+        2.54
+      ],
+      "holdDrop": [
+        8,
+        6.4,
+        7.16
+      ],
+      "fullDrop": [
+        11467,
+        14610.8,
+        14122.53
+      ]
+    }
+  },
+  "prototype": {
+    "idea": "Dirty-flag syncStep: dropDevice marks devices+links+runs+counters+the kinds of that block. Skip risers/walls/details/diagram/customPages/pathways when those identities did not change. Rebuild only the schedule/patching sheets whose kinds include the dropped block, appending one row instead of regenerating every sheet.",
+    "already": "Each *InStep already identity-early-outs. applyActionHoldingPages already skips pagesHeld layout (risers/walls/details/diagram/schedules). applyActionsInOneSync already batches import. The gap is dropDevice always new devices[] so every InStep that keys on devices fires.",
+    "estimateRule": "incrementalDrop ≈ previewAction + (holdingPages − preview) + 15% of (full − holding). follow-on (links/runs/counters) still runs; sheet layout is the 85% we skip."
+  }
+}

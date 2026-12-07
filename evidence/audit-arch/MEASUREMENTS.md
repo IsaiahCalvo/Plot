@@ -85,6 +85,48 @@ Survey cloned to `/tmp/suite-audit/Survey`. Walkthru (`IsaiahCalvo/Walkthu` and 
 
 Suite colour/motion tokens, shared-auth cookie chunking, and job transfer clients are parallel copies, not one package.
 
+## Pass 3 — 2026-12-07
+
+Nightly still `85c5d4a9b`. Vite + headed Chrome 1440×900. Made-up Big Hospital / Huge Hospital only.
+
+### syncStep bench (`sync-step-bench.json`)
+
+Node v22.23.5. Huge Hospital: 2,000 devices, 78 sheets, built with `applyActionsInOneSync` in 16,605 ms.
+
+| | 500 / 60 sheets | 2,000 / 78 sheets |
+| --- | ---: | ---: |
+| parsePlot | 1,159.4 ms | 11,613.9 ms |
+| previewAction drop | 0.8 ms | 2.5 ms |
+| applyActionHoldingPages drop | 2.1 ms | 7.2 ms |
+| applyAction drop | 714.6 ms | 14,122.5 ms |
+| layout share of drop | 99.8% | 99.95% |
+| applyAction moveDevices | 723.1 ms | 13,155 ms |
+| applyAction renameProject | 112.6 ms | 1,256.3 ms |
+
+Conservative incremental (15% of layout kept): 109 ms / 2,124.5 ms (~6.6×). Best (holding pages + 20 ms append): ~22 / ~27 ms.
+
+### Headed timings (`headed-timings.json`, `headed-drop-retry.json`)
+
+| Step | ms |
+| --- | ---: |
+| open (cold Vite) | 24,375 |
+| pan fps | 43 (p95 frame 49.9, max 83.2) |
+| zoom fps | 57 (p95 33.3) |
+| drop retry paint / longtask | 1,872 / 1,269 |
+| undo paint | 32 |
+| door schedule open | 647 |
+| Issue PDF confirm→download | 9,435 (file 1,364,431 B, 60 pages) |
+
+First drop click opened Add a Page (hit the tab +). Retry landed C-1-72.
+
+### Walk import recheck (`walk-import-bench.json`)
+
+`walk-large.kvjob`, Camera=Verkada CD43, Door=CR: planWalkImport **714 ms**, 640 devices, 16 plans, 30 extra sheets, 46 sheets after. Closed #672 stays closed.
+
+### Memory
+
+`memory-session.json`. 30-minute loop. Early: 174 MB heap at open, 199 MB after first schedule (nodes 13k→64k), then flat at 1.4 min. End-of-session numbers appended when the run finishes.
+
 ## GitHub issues already covering Japanese PDF drawing
 
 - [#694](https://github.com/IsaiahCalvo/Plot/issues/694) closed: blank Japanese/emoji in Issue PDF (Noto subsetter). Tests `test/issue-pdf-unicode-694.test.ts` pass on this branch.

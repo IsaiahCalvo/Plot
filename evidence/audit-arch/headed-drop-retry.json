@@ -1,0 +1,24 @@
+{
+  "before": 490,
+  "after": 525,
+  "landed": true,
+  "paintMs": 1872,
+  "wallMs": 4392,
+  "click": {
+    "x": 400.5510228215532,
+    "y": 147.0476506291704
+  },
+  "hud": "",
+  "longTasks": [
+    178,
+    1269,
+    384,
+    54,
+    141,
+    66,
+    168,
+    148
+  ],
+  "longMax": 1269,
+  "videoPath": "/tmp/plot-qa-evidence/evidence/audit-arch/drop-video/page@775d864532dfdf788a3429cd5a54ee66.webm"
+}

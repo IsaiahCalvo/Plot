@@ -1,0 +1,47 @@
+{
+  "minutes": 30,
+  "samples": [
+    {
+      "tMin": 0.12,
+      "note": "open",
+      "JSHeapUsedSize": 182540072,
+      "JSHeapTotalSize": 189968384,
+      "Nodes": 13283,
+      "JSEventListeners": 1095,
+      "Documents": 2,
+      "Frames": 2,
+      "LayoutCount": 33,
+      "RecalcStyleCount": 50,
+      "usedSize": 181700156,
+      "totalSize": 191279104
+    },
+    {
+      "tMin": 0.79,
+      "note": "loop-6",
+      "JSHeapUsedSize": 208700808,
+      "JSHeapTotalSize": 210468864,
+      "Nodes": 62600,
+      "JSEventListeners": 2312,
+      "Documents": 8,
+      "Frames": 7,
+      "LayoutCount": 494,
+      "RecalcStyleCount": 712,
+      "usedSize": 208700808,
+      "totalSize": 210468864
+    },
+    {
+      "tMin": 1.39,
+      "note": "loop-12",
+      "JSHeapUsedSize": 209197168,
+      "JSHeapTotalSize": 210444288,
+      "Nodes": 64333,
+      "JSEventListeners": 2417,
+      "Documents": 8,
+      "Frames": 7,
+      "LayoutCount": 644,
+      "RecalcStyleCount": 1165,
+      "usedSize": 209197168,
+      "totalSize": 210444288
+    }
+  ]
+}

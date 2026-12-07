@@ -1,0 +1,120 @@
+{
+  "at": "2026-12-07T04:39:28.360Z",
+  "job": "Big Hospital/Big Hospital.plt",
+  "viewport": "1440x900",
+  "headed": true,
+  "chrome": "/usr/bin/google-chrome-stable",
+  "steps": [
+    {
+      "name": "open",
+      "wallMs": 24390,
+      "over300": true,
+      "atVideoMs": 24390,
+      "tPerf0": 121.10000000009313,
+      "loadToViewportMs": 24375,
+      "devicesOnScreen": 490
+    },
+    {
+      "name": "pan",
+      "wallMs": 1103,
+      "over300": true,
+      "atVideoMs": 27511,
+      "tPerf0": 26380.899999999907,
+      "frames": 42,
+      "frameP50": 16.700000000000728,
+      "frameP95": 49.900000000001455,
+      "frameMax": 83.20000000000073,
+      "fps": 43,
+      "over33": 12
+    },
+    {
+      "name": "zoom",
+      "wallMs": 1474,
+      "over300": true,
+      "atVideoMs": 29242,
+      "tPerf0": 27764.199999999953,
+      "frames": 78,
+      "frameP50": 16.700000000000728,
+      "frameP95": 33.29999999999927,
+      "frameMax": 33.400000000001455,
+      "fps": 57,
+      "over33": 4
+    },
+    {
+      "name": "device-drop",
+      "wallMs": 2411,
+      "over300": true,
+      "atVideoMs": 31786,
+      "tPerf0": 29354,
+      "paintMs": 150,
+      "devicesBefore": 490,
+      "devicesAfter": 490
+    },
+    {
+      "name": "undo",
+      "wallMs": 457,
+      "over300": true,
+      "atVideoMs": 32386,
+      "tPerf0": 31912.399999999907,
+      "paintMs": 32
+    },
+    {
+      "name": "schedule-open",
+      "wallMs": 1385,
+      "over300": true,
+      "atVideoMs": 33960,
+      "tPerf0": 32551.300000000047,
+      "clickToVisibleMs": 647,
+      "rows": 71
+    },
+    {
+      "name": "issue-pdf",
+      "wallMs": 11247,
+      "over300": true,
+      "atVideoMs": 45686,
+      "tPerf0": 34435.80000000005,
+      "confirmToDownloadMs": 9435,
+      "filename": "Big Hospital Rev 0.pdf",
+      "gotDownload": true
+    }
+  ],
+  "over300": [
+    {
+      "name": "open",
+      "wallMs": 24390,
+      "atVideoMs": 24390
+    },
+    {
+      "name": "pan",
+      "wallMs": 1103,
+      "atVideoMs": 27511
+    },
+    {
+      "name": "zoom",
+      "wallMs": 1474,
+      "atVideoMs": 29242
+    },
+    {
+      "name": "device-drop",
+      "wallMs": 2411,
+      "atVideoMs": 31786
+    },
+    {
+      "name": "undo",
+      "wallMs": 457,
+      "atVideoMs": 32386
+    },
+    {
+      "name": "schedule-open",
+      "wallMs": 1385,
+      "atVideoMs": 33960
+    },
+    {
+      "name": "issue-pdf",
+      "wallMs": 11247,
+      "atVideoMs": 45686
+    }
+  ],
+  "errors": [],
+  "videoPath": "/tmp/plot-qa-evidence/evidence/audit-arch/headed-video/page@b63a95a496152292b4798e96198d1260.webm"
+}
