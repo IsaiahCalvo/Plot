@@ -6,7 +6,7 @@ import { previewSlotHtml } from "./home-preview.ts";
  * Home's Documents ledger, built as Survey's (src/home/DocumentsLedger.jsx,
  * KAL-907): one card, the rows on the left and a Preview pane on the right.
  * A click picks a row and the pane shows it; a double-click or Enter opens
- * it. Each row has one ⋯ button for its menu (Open, Share…, Delete), so no
+ * it. Each row has one ⋯ button for its menu (Open, Share, Send and Archive), so no
  * icons sit on top of each other, and no row grows a hover tooltip.
  */
 
@@ -51,8 +51,11 @@ export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" 
     input.suite && !damaged
       ? `<button type="button" role="menuitem" class="home-menu-item" data-suite-share="${esc(plot.path)}">${icon("users", 14)}<span>${shared ? "Change sharing…" : "Share in a Survey Project…"}</span></button>`
       : "",
+    damaged ? "" : (["survey", "walkthru"] as const).map((target) =>
+      `<button type="button" role="menuitem" class="home-menu-item" data-home-send="${target}" data-path="${esc(plot.path)}">${icon("share", 14)}<span>Send to ${target === "survey" ? "Survey" : "Walkthru"}</span></button>`
+    ).join(""),
     input.canDelete
-      ? `<button type="button" role="menuitem" class="home-menu-item is-danger" data-delete-plot="${esc(plot.path)}" data-delete-plot-name="${esc(name)}">${icon("trash", 14)}<span>Delete</span></button>`
+      ? `<button type="button" role="menuitem" class="home-menu-item" data-delete-plot="${esc(plot.path)}" data-delete-plot-name="${esc(name)}">${icon("clock", 14)}<span>Archive</span></button>`
       : "",
   ].join("");
   return `<div class="home-menu" role="menu" aria-label="${esc(name)}" hidden>${items}</div>`;
@@ -73,7 +76,7 @@ export function docRowHtml(plot: LandingPlot, input: DocRowInput): string {
     ? `<span class="ip-badge is-error">Damaged</span>`
     : input.current
       ? `<span class="ip-badge">Open</span>`
-      : shared
+      : shared && shared !== plot.projectLabel
         ? `<span class="ip-badge is-shared">${icon("users", 12)}${esc(shared)}</span>`
         : "";
   const label = damaged ? `${name}. ${String(plot.damage)}` : name;
@@ -120,7 +123,7 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
           <dl class="home-facts">${facts.map(([term, value]) => `<div><dt>${esc(term)}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>
           <div class="home-preview-actions">
             ${plot.remote ? "" : `<button type="button" class="p-btn is-primary" data-home-open-picked="${esc(plot.path)}">Open</button>`}
-            ${plot.remote || (!input.suite && !input.canDelete) ? "" : `<span class="home-menu-anchor">${moreButtonHtml(name)}${docMenuHtml(plot, input, false)}</span>`}
+            ${plot.remote || (plot.damage && !input.canDelete) ? "" : `<span class="home-menu-anchor">${moreButtonHtml(name)}${docMenuHtml(plot, input, false)}</span>`}
           </div>
           <p class="home-preview-hint">Double-click a row to open it</p>
         </aside>`;

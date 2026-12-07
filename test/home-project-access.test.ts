@@ -1,0 +1,40 @@
+import { afterEach, expect, it } from "vitest";
+import { setNightlyForRun } from "../src/document/nightly.ts";
+import { renderLandingDeskHtml } from "../src/sheet/chrome-ui.ts";
+import { projectAccessLinks } from "../src/shell/home-project-access.ts";
+import { homeNavHtml } from "../src/shell/home.ts";
+
+const id = "10000000-0000-4000-8000-000000000001";
+const plot = "https://plot.kalvoe.com";
+
+afterEach(() => setNightlyForRun(null));
+
+it("targets the project from its detail even when a Plot file is in the list", () => {
+  const html = renderLandingDeskHtml({
+    selectedProject: { id, name: "School renovation" },
+    plots: [{ path: "school/first.plt", name: "first.plt" }],
+  });
+  expect(html).toContain(`data-home-access="${id}"`);
+  expect(html).toContain('data-open-path="school/first.plt"');
+  expect(projectAccessLinks(id, plot, false)).toEqual({
+    plot: `${plot}/?project=${id}`,
+    survey: `https://survey.kalvoe.com/?project=${id}`,
+  });
+});
+
+it("only creates shareable links for shared projects", () => {
+  expect(projectAccessLinks(`local:${id}`, plot, false)).toBeNull();
+  expect(projectAccessLinks(id, plot, true)).toEqual({
+    plot: `${plot}/?project=${id}&nightly=1`,
+    survey: `https://surveytool-nightly.vercel.app/?project=${id}`,
+  });
+});
+
+it("gives Documents and Typicals different icons and keeps both switchers on Nightly", () => {
+  setNightlyForRun(true);
+  const markup = homeNavHtml("documents");
+  expect(markup).toMatch(/data-home-view="documents"[^>]*>[^]*?href="#ic-file"/);
+  expect(markup).toMatch(/data-home-view="typicals"[^>]*>[^]*?href="#ic-layoutGrid"/);
+  expect(markup.match(/href="https:\/\/surveytool-nightly\.vercel\.app"/g)).toHaveLength(2);
+  expect(markup.match(/href="https:\/\/walkthu-nightly\.vercel\.app"/g)).toHaveLength(2);
+});

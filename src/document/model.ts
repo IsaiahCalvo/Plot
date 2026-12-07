@@ -45,7 +45,7 @@ import { isRiserSystem, systemRiserOf, withSystemRiser } from "./systems/risers.
 import { carryUnderlayScale } from "./underlay-carry.ts";
 import { relinkDimensions } from "./dimension-links.ts";
 import { reglueLines } from "./line-glue.ts";
-import { movePlanContents, scalePlanContents } from "./move-plan.ts";
+import { movePlanContents, planCanMove, scalePlanContents } from "./move-plan.ts";
 import { turnPlanContents } from "./turn-plan.ts";
 import { levelPlanContents, type BakedPlan } from "./level-plan.ts";
 import { withTextLook, type TextLook } from "./text-look.ts";
@@ -1582,7 +1582,9 @@ export function projectPlanView(document: PlotDocument, current: Sheet, view: { 
     if (typed && typed > 0) viewport = { ...viewport, drawingScale: formatDrawingScale(typed * k) };
   }
   const resized: Sheet = { ...scaled.sheet, viewport };
-  const moved = Math.abs(xIn) < 1e-9 && Math.abs(yIn) < 1e-9 ? { sheet: resized, devices: scaled.devices } : movePlanContents({ sheet: resized, devices: scaled.devices, dxIn: xIn, dyIn: yIn });
+  const moved = (Math.abs(xIn) >= 1e-9 || Math.abs(yIn) >= 1e-9) && planCanMove(resized, scaled.devices)
+    ? movePlanContents({ sheet: resized, devices: scaled.devices, dxIn: xIn, dyIn: yIn })
+    : { sheet: resized, devices: scaled.devices };
   return { sheet: { ...moved.sheet, layerStates: current.layerStates }, devices: moved.devices };
 }
 

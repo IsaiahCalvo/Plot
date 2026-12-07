@@ -234,4 +234,3 @@ export function bindJobTemplates(): void {
     if (input?.name === "job-template" && input.checked) start.picked = input.value;
   });
 }
-

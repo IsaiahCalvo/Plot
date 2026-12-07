@@ -28,7 +28,7 @@ describe("the Share menu", () => {
     expect(labels(shareMenuItems(DEMO))).toEqual([]);
     // No Survey account: Share still shows, holding the exports alone.
     expect(headShareHtml(DEMO)).toContain('data-head-menu="share"');
-    expect(labels(shareExportItems(DEMO))[0]).toBe("Export PDF");
+    expect(labels(shareExportItems(DEMO)).slice(0, 4)).toEqual(["Send to Survey", "Send to Walkthru", "—", "Export PDF"]);
     // File's Export… and the phone keep the format picker.
     const menu = exportMenuHtml(false);
     for (const label of ["PDF", "PowerPoint (.pptx)", "Excel Schedules (.xlsx)", "Visio (.vsdx)", "Sync Excel workbook", "CAD (.dxf)", "Save to OneDrive / SharePoint", "Send to Survey", "Send to Walkthru", "Download Survey package (.kvjob)", "Save backup"]) {
@@ -47,9 +47,12 @@ describe("the Share menu", () => {
     expect(html).not.toContain("data-open-export");
   });
 
-  it("shares first, then every export below a rule, then the sends below another", () => {
+  it("groups the sends between project sharing and file exports", () => {
     expect(labels(shareExportItems(IN))).toEqual([
       "Share in a Survey Project…",
+      "—",
+      "Send to Survey",
+      "Send to Walkthru",
       "—",
       "Export PDF",
       "Export PowerPoint (.pptx)",
@@ -58,9 +61,6 @@ describe("the Share menu", () => {
       "Sync Excel workbook",
       "Export CAD (.dxf)",
       "Save to OneDrive / SharePoint",
-      "—",
-      "Send to Survey",
-      "Send to Walkthru",
       "Download Survey package (.kvjob)",
       "Save backup",
     ]);

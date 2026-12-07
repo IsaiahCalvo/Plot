@@ -31,6 +31,7 @@ export type DemoOptions = {
   /** Storage key prefix, so two builds on one origin keep their own jobs. */
   readonly keyPrefix?: string;
   readonly jobsRoot?: string;
+  readonly startAtHome?: boolean;
   /**
    * Which build of the samples these seeds are. When a browser kept samples
    * from another build, the new ones take their place and the old copies stay
@@ -729,7 +730,7 @@ export async function installDemoApi(next: DemoOptions): Promise<void> {
   window.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") writeStore();
   });
-  seedSession();
+  if (!options.startAtHome) seedSession();
   catchPdfDownloads();
   const real = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {

@@ -9,7 +9,7 @@ describe("#599: consistent Project wording on empty Projects screen and page chi
   it("uses Project consistently on the empty Projects screen and Open dialog without mixing jobs/job folder", () => {
     const landing = renderLandingDeskHtml({ plots: [] });
     expect(landing).toContain("No Documents yet");
-    expect(landing).toContain("Start with New Project, or open a saved project.");
+    expect(landing).toContain("Use New / Import to start or bring in a file.");
     expect(landing).not.toMatch(/jobs? folder/i);
 
     const openDialog = renderOpenPlotsDialogHtml({ plots: [], openPath: null, busy: false });

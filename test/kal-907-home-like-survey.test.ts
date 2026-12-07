@@ -17,10 +17,13 @@ const suite = { sharedIn: (plot: LandingPlot) => (plot.path.startsWith("Adelphi"
 describe("Plot Home in Survey's order and layout", () => {
   it("lists Documents, Projects and Templates first, then Blocks and Typicals, each with its own icon", () => {
     const nav = homeNavHtml("documents");
-    const order = [...nav.matchAll(/data-home-view="([a-z]+)"/g)].map((m) => m[1]);
+    const destinations = nav.match(/aria-label="Plot Home">([^]*?)<\/nav>/)?.[1] ?? "";
+    const order = [...destinations.matchAll(/data-home-view="([a-z]+)"/g)].map((m) => m[1]);
     expect(order).toEqual(["documents", "projects", "templates", "blocks", "typicals"]);
-    const icons = [...nav.matchAll(/#ic-([a-zA-Z]+)/g)].map((m) => m[1]);
-    expect(new Set(icons).size).toBe(icons.length);
+    const icons = [...destinations.matchAll(/#ic-([a-zA-Z]+)/g)].map((m) => m[1]);
+    expect(icons).toEqual(["file", "folder", "clipboard", "layers", "layoutGrid"]);
+    expect(nav).toMatch(/class="home-desktop-archive">[^]*?href="#ic-clock"[^]*?<details class="home-profile">/);
+    expect(nav).toMatch(/class="home-phone-archive">[^]*?href="#ic-clock"/);
   });
 
   it("opens on Documents, with the title, its count under it, and search in the page head", () => {
@@ -38,12 +41,14 @@ describe("Plot Home in Survey's order and layout", () => {
     expect(html).not.toContain("landing-share");
     expect(html).not.toContain("landing-delete");
     expect(html.match(/class="home-icon-btn home-row-more"/g)?.length).toBe(plots.length + 1);
-    // The row's menu holds Open, Share and Delete as words.
+    // The row's menu holds Open, Share, Send and Archive.
     const row = html.slice(html.indexOf('data-home-doc="Adelphi/Security.plt"'));
     const menu = row.slice(row.indexOf('class="home-menu"'), row.indexOf("</div>"));
     expect(menu).toContain(">Open<");
     expect(menu).toContain(">Change sharing…<");
-    expect(menu).toContain(">Delete<");
+    expect(menu).toContain(">Send to Survey<");
+    expect(menu).toContain(">Send to Walkthru<");
+    expect(menu).toContain(">Archive<");
     expect(menu).toContain("hidden");
   });
 
@@ -69,13 +74,16 @@ describe("Plot Home in Survey's order and layout", () => {
     expect(rows).not.toContain("Oak Ridge");
   });
 
-  it("lays Projects out as two panes: the projects, and the picked one's documents with New Document", () => {
+  it("lays Projects out as two panes: the projects, and the picked one's documents with New / Import", () => {
     const projects = [{ id: "local-drawings", name: "Local drawings", count: 2, modifiedAt: "2026-12-05T10:00:00Z" }, { id: "p2", name: "Annex", count: 0 }];
     const html = renderLandingDeskHtml({ destination: "projects", projects, selectedProject: { id: "local-drawings", name: "Local drawings" }, plots });
     expect(html).toContain("home-panes");
     expect(html).toContain('data-home-project="local-drawings" aria-current="true"');
-    expect(html).toContain('data-empty-create data-home-create-in="local-drawings"');
-    expect(html).toContain('data-empty-create="project"');
+    expect(html).toContain('aria-label="Breadcrumb"');
+    expect(html).toContain("data-landing-search");
+    expect(html).toContain('data-home-access="local-drawings"');
+    expect(html).toContain("data-empty-create");
+    expect(html).toContain(">New / Import<");
     expect(html).toContain('aria-label="Documents"');
     expect(projectsHtml(projects, "p2")).toContain('data-home-project="p2" aria-current="true"');
   });

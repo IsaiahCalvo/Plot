@@ -11,14 +11,14 @@ export const cloudFormats = {
   dxf: ["CAD (.dxf)", "application/dxf"],
 } as const;
 export type CloudFormat = keyof typeof cloudFormats;
-type Options = { plotPath?: string | null; error?: string } & (
+type Options = { plotPath?: string | null; error?: string; connectOnOpen?: boolean } & (
   | { mode: "home" | "import"; onImport: (file: File) => void }
   | { mode: "excel-link"; onLink: (driveId: string, item: DriveItem) => void | Promise<void> }
   | { mode: "save"; name: string; cad: boolean; make: (format: CloudFormat) => Promise<Blob> });
 
 type Place = { name: string; drive?: string; folder?: string; load: (query: string) => Promise<Row[]> };
 type Row = { name: string; open: () => void | Promise<void> };
-const supported = /\.(pdf|dxf|dwg|svg|png|jpe?g|xlsx)$/i;
+const supported = /\.(pdf|dxf|dwg|svg|png|jpe?g|xlsx|xls|csv|vsdx|kvjob)$/i;
 
 export function microsoftAccountRow(message = ""): HTMLElement {
   const row = document.createElement("p");
@@ -69,10 +69,10 @@ export function openOneDriveModal(options: Options): void {
       <div class="onedrive-path"><button class="p-btn" type="button" data-up>Back</button><strong></strong></div>
       <form data-search><label>Search <input type="search" /></label><button class="p-btn">Search</button></form>
       <form data-shared-link hidden>
-        <label>Microsoft sharing link <input type="url" required /></label><button class="p-btn">Open link</button>
+        <label>Microsoft sharing link <input type="url" data-kind="text" required /></label><button class="p-btn">Open link</button>
       </form>
       <ul aria-label="Files and folders"></ul>
-      <form data-save hidden><label>Format <select></select></label><label>Filename <input required /></label>
+      <form data-save hidden><label>Format <select></select></label><label>Filename <input data-kind="file-name" required /></label>
         <button class="p-btn is-primary" type="submit">Save here</button></form>
       <div data-conflict hidden><button type="button" class="p-btn" data-replace>Overwrite</button>
         <button type="button" class="p-btn" data-copy>Save a copy</button></div>
@@ -291,5 +291,8 @@ export function openOneDriveModal(options: Options): void {
   connect.hidden = microsoftConnected() && !options.error;
   section.hidden = !microsoftConnected();
   if (!section.hidden && !options.error) nav.querySelector("button")?.click();
-  else tell(options.error ?? "Connect Microsoft to choose files and folders.");
+  else {
+    tell(options.error ?? "Connect Microsoft to choose files and folders.");
+    if (options.connectOnOpen && !options.error) connect.click();
+  }
 }

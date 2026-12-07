@@ -1,9 +1,11 @@
 import "../styles/home.css";
-import { importMicrosoftLabel } from "./onedrive-modal.ts";
-import { SURVEY_ORIGIN, WALKTHRU_ORIGIN } from "../suite/suite-config.ts";
-import type { CrossAppAsset } from "../suite/suite-transfer.ts";
+import { suiteAppOrigin } from "../suite/suite-config.ts";
+import { isNightly } from "../document/nightly.ts";
+import { crossAppDocumentUrl, crossAppImportUrl } from "./home-import.ts";
+import { usesSurveyPdf, type CrossAppAsset } from "../suite/suite-transfer.ts";
 import { isUuid } from "../document/suite-link.ts";
 import type { LandingPlot } from "../sheet/chrome-ui.ts";
+import { libraryWords } from "../sheet/typicals-pane.ts";
 import { icon, type IconName } from "./icons.ts";
 
 export { bindHomeLibrary, homeBlocksHtml, homeTypicalsHtml, libraryEntryMatches } from "./home-library.ts";
@@ -15,12 +17,12 @@ export { bindHomeLibrary, homeBlocksHtml, homeTypicalsHtml, libraryEntryMatches 
 const destinations = [
   ["documents", "Documents", "file"],
   ["projects", "Projects", "folder"],
-  ["templates", "Templates", "copy"],
-  ["blocks", "Blocks", "block"],
-  ["typicals", "Typicals", "typical"],
+  ["templates", "Templates", "clipboard"],
+  ["blocks", "Blocks", "layers"],
+  ["typicals", "Typicals", "layoutGrid"],
 ] as const satisfies readonly (readonly [string, string, IconName])[];
 
-export type HomeDestination = (typeof destinations)[number][0];
+export type HomeDestination = (typeof destinations)[number][0] | "archive";
 
 export function homeProjectId(search: string): string | null {
   const id = new URLSearchParams(search).get("project");
@@ -35,21 +37,42 @@ export function homeProjectMessage(account: { ready: boolean; email: string | nu
 }
 
 export function homeTitle(id: HomeDestination): string {
-  return destinations.find(([key]) => key === id)?.[1] ?? "Documents";
+  return destinations.find(([key]) => key === id)?.[1] ?? "Archive";
 }
 
 function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-/** Survey's side menu: one row per place, the chosen one filled. */
-export function homeNavHtml(selection: HomeDestination): string {
-  return `<nav class="landing-nav home-nav" aria-label="Plot Home">
-    ${destinations.map(([id, label, glyph]) =>
-      `<button type="button" class="home-nav-row" data-home-view="${id}" ${id === selection ? 'aria-current="page"' : ""}>
-        ${icon(glyph, 14)}<span>${label}</span>
-      </button>`).join("")}
+export function homeNavHtml(selection: HomeDestination, profile?: { email: string | null; online: boolean }, hosted = false): string {
+  const button = (id: HomeDestination, label: string, glyph: Parameters<typeof icon>[0]) =>
+    `<button type="button" class="home-nav-row" data-home-view="${id}" ${id === selection ? 'aria-current="page"' : ""}>${icon(glyph, 16)}<span>${label}</span></button>`;
+  const email = profile?.email;
+  const name = email?.split("@")[0]?.replace(/[._-]+/g, " ") || "Guest";
+  const nightly = isNightly();
+  const switcher = `<nav class="home-switcher" aria-label="Switch app">
+    <a href="${suiteAppOrigin("survey", nightly)}">Survey</a>
+    <a href="${suiteAppOrigin("walkthru", nightly)}">Walkthru</a>
+    <span aria-current="page">Plot</span>
   </nav>`;
+  return `<aside class="home-side">
+    ${switcher}
+    <nav class="landing-nav home-nav" aria-label="Plot Home">${destinations.map(([id, label, glyph]) => button(id, label, glyph)).join("")}</nav>
+    <div class="home-side-foot">
+      <div class="home-desktop-archive">${button("archive", "Archive", "clock")}</div>
+      <details class="home-profile">
+        <summary aria-label="Account menu"><span class="home-avatar">${esc(name.split(" ").slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase())}</span><span><strong>${esc(name)}</strong><small>${profile?.online ? "Synced" : "On this device"}</small></span></summary>
+        <div class="home-profile-menu">
+          <div class="home-phone-archive">${button("archive", "Archive", "clock")}</div>
+          <button type="button" class="p-btn is-ghost" data-home-settings>Settings / Account</button>
+          <button type="button" class="p-btn is-ghost" data-home-storage>Connected Storage</button>
+          ${switcher}
+          ${hosted ? `<button type="button" class="p-btn is-ghost" data-download-browser-jobs>${icon("fileDown", 14)}Download my jobs as a file</button><span role="status" data-download-browser-jobs-status></span>` : ""}
+          ${email ? '<button type="button" class="p-btn is-ghost" data-suite-sign-out>Sign out</button>' : '<button type="button" class="p-btn is-ghost" data-suite-sign-in>Sign in</button>'}
+        </div>
+      </details>
+    </div>
+  </aside>`;
 }
 
 export const LOCAL_DRAWINGS = "local-drawings";
@@ -103,23 +126,20 @@ export function sortedHomeProjects(projects: readonly HomeProject[]): HomeProjec
   return [...projects].sort((a, b) => (b.modifiedAt ?? "").localeCompare(a.modifiedAt ?? "") || a.name.localeCompare(b.name));
 }
 
-export function homeCrossAppAssetsHtml(projectId: string, assets: readonly CrossAppAsset[], readOnly: boolean): string {
-  if (!assets.length || !isUuid(projectId)) return "";
-  return (["survey", "walkthru"] as const).map((app) => {
-    const items = assets.filter((asset) => asset.app === app);
-    if (!items.length) return "";
-    const survey = app === "survey";
-    const name = survey ? "Survey" : "Walkthru";
-    return `<section class="home-assets"><div class="home-section-label home-pad">${name} documents</div><ul class="home-rows">${items.map((asset) => {
-      const url = new URL(survey ? "/" : `/survey-projects/${projectId}/walks/${asset.id}`, survey ? SURVEY_ORIGIN : WALKTHRU_ORIGIN);
-      if (survey) url.search = new URLSearchParams({ project: projectId, doc: asset.id }).toString();
-      const params = new URLSearchParams({ project: projectId });
-      if (asset.transferId) params.set("transfer", asset.transferId);
-      else if (!survey) params.set("walk", asset.id);
-      const importLink = !readOnly && (asset.transferId || !survey)
-        ? `<a class="p-btn" href="?${esc(params.toString())}">Import into Plot</a>` : "";
-      return `<li class="home-asset-row"><span class="landing-row-ic">${icon("file", 16)}</span><span class="landing-row-title">${esc(asset.name)}</span><a class="p-btn" href="${esc(url.href)}">Open in ${name}</a>${importLink}</li>`;
-    }).join("")}</ul></section>`;
+export function homeCrossAppAssetsHtml(projectId: string, assets: readonly CrossAppAsset[], readOnly: boolean, query = ""): string {
+  if (!isUuid(projectId)) return "";
+  return assets.filter((asset) => libraryWords(query).every((word) => asset.name.toLowerCase().includes(word))).map((asset) => {
+    const app = asset.app === "survey" ? "Survey" : "Walkthru";
+    const href = (!readOnly || asset.app === "survey") && crossAppImportUrl(projectId, asset);
+    const importAction = usesSurveyPdf(asset)
+      ? `<button type="button" class="p-btn" data-home-survey-import="${esc(asset.id)}">Import into Plot</button>`
+      : href ? `<a class="p-btn" href="${esc(href)}">Import into Plot</a>` : "";
+    return `<li class="home-linked-row">
+      <span class="home-linked-name">${icon("file", 16)}<span>${esc(asset.name)}</span><small>${app}</small></span>
+      <div class="home-linked-actions">
+        <a class="p-btn is-ghost" href="${esc(crossAppDocumentUrl(projectId, asset).href)}">Open in ${app}</a>
+        ${importAction}
+      </div></li>`;
   }).join("");
 }
 
@@ -132,8 +152,4 @@ export function projectsHtml(projects: readonly HomeProject[], selectedId: strin
         <span class="home-list-text"><span class="home-list-name">${esc(project.name)}</span><span class="home-list-meta">${project.count} ${project.count === 1 ? "document" : "documents"}</span></span>
       </button></li>`).join("")}
   </ul>`;
-}
-
-export function homeMicrosoftImportHtml(): string {
-  return `<button type="button" class="p-btn" data-microsoft-import="home">${icon("file", 16)}${importMicrosoftLabel}</button>`;
 }

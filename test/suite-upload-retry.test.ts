@@ -7,7 +7,8 @@ const account = vi.hoisted(() => ({
   uploadJobFile: vi.fn<(jobId: string, revision: string, text: string) => Promise<FileAnswer>>(),
 }));
 
-vi.mock("../src/suite/suite-account.ts", () => ({
+vi.mock(import("../src/suite/suite-account.ts"), async (importOriginal) => ({
+  ...await importOriginal(),
   ...account,
   onSuiteChange: () => () => undefined,
   startSuite: async () => undefined,

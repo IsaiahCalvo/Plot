@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { exportMenuHtml, shareExportItems, accountMenuItems } from "../src/shell/head-menus.ts";
-import { homeMicrosoftImportHtml } from "../src/shell/home.ts";
+import { showHomeImport } from "../src/shell/home-import.ts";
 import { connectMicrosoft, disconnectMicrosoft, finishMicrosoftSignIn, MicrosoftDrive, microsoftAuthUrl, microsoftConnected, microsoftHosts, microsoftFileUrl } from "../src/suite/microsoft-drive.ts";
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
@@ -162,7 +162,27 @@ it("allows Microsoft calls under the host CSP and offers Microsoft from Home, Ac
   for (const host of ["graph.microsoft.com", "login.microsoftonline.com", ...microsoftHosts]) {
     expect(connect).toContain(`https://${host}`);
   }
-  expect(homeMicrosoftImportHtml()).toContain('data-microsoft-import="home"');
+  const openMicrosoft = vi.fn();
+  const close = vi.fn();
+  const microsoftButton = new EventTarget();
+  const dialog = {
+    innerHTML: "", setAttribute: vi.fn(), addEventListener: vi.fn(), showModal: vi.fn(), close,
+    querySelector: (selector: string) => selector === "[data-home-microsoft]" ? microsoftButton : null,
+  };
+  vi.stubGlobal("document", { querySelector: () => null, createElement: () => dialog, body: { append: vi.fn() } });
+  try {
+    showHomeImport({
+      storageOnly: false, email: null, projects: [], newProject: false,
+      signIn: vi.fn(), microsoft: openMicrosoft, blank: vi.fn(), project: vi.fn(), file: vi.fn(), surveyPdf: vi.fn(),
+    });
+    expect(dialog.innerHTML).toMatch(/data-home-microsoft>[^<]* OneDrive \/ SharePoint/);
+    expect(dialog.innerHTML).toContain("New / Import");
+    microsoftButton.dispatchEvent(new Event("click"));
+    expect(close).toHaveBeenCalledOnce();
+    expect(openMicrosoft).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
   expect(exportMenuHtml(true)).toContain('data-export-format="microsoft"');
   expect(shareExportItems({ email: null, available: false })).toContainEqual(expect.objectContaining({ id: "export-microsoft" }));
   expect(accountMenuItems({ email: null, available: false })).toContainEqual(expect.objectContaining({ id: "connected-accounts" }));

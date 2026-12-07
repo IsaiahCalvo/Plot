@@ -10,7 +10,7 @@ import { keyText } from "../shell/keymap.ts";
 import { nightlyRowHtml } from "../shell/nightly.ts";
 import { landingSkeletonHtml } from "../shell/skeleton.ts";
 import type { CrossAppAsset } from "../suite/suite-transfer.ts";
-import { homeMicrosoftImportHtml, homeCrossAppAssetsHtml, homeBlocksHtml, homeNavHtml, homeTitle, homeTypicalsHtml, projectsHtml, type HomeProject, type HomeDestination } from "../shell/home.ts";
+import { homeCrossAppAssetsHtml, homeBlocksHtml, homeNavHtml, homeTitle, homeTypicalsHtml, projectsHtml, type HomeProject, type HomeDestination } from "../shell/home.ts";
 import { homeTemplatesHtml } from "../shell/job-templates.ts";
 import { docPreviewHtml, docRowHtml } from "../shell/home-docs.ts";
 
@@ -314,7 +314,7 @@ function landingRowHtml(plot: LandingPlot, current = false, suite?: LandingSuite
     : "";
   return `
           <li>
-            <button type="button" class="landing-row${damaged ? " is-damaged" : ""}" data-open-path="${escapeAttr(plot.path)}" aria-label="Open ${escapeAttr(where)}${damaged ? `. ${escapeAttr(tip)}` : ""}" aria-current="${current ? "true" : "false"}">
+            <button type="button" class="landing-row${damaged ? " is-damaged" : ""}" data-open-path="${escapeAttr(plot.path)}" aria-label="Open ${escapeAttr(where)}${damaged ? `. ${escapeAttr(tip)}` : ""}" aria-current="${current ? "true" : "false"}"${damaged ? ` data-tip="${escapeAttr(tip)}"` : ""}>
               <span class="landing-row-ic">${icon(damaged ? "warn" : "file", 16)}</span>
               <span class="landing-row-name"><span class="landing-row-title">${escapeAttr(name)}</span>${badge}</span>
               <span class="landing-row-meta"><span class="landing-row-job${sameFolder ? " is-same" : ""}">${escapeAttr(plot.projectLabel ?? plot.jobFolder ?? "")}</span><span class="landing-row-when num">${escapeAttr(savedWhen(plot.modifiedAt))}</span></span>
@@ -346,19 +346,21 @@ function matchingPlots(plots: readonly LandingPlot[], query: string): LandingPlo
 function ledgerHeadHtml(view: { sort: LandingSort }, second: string): string {
   const head = (key: LandingSort, label: string) =>
     `<button type="button" class="home-col-sort" data-landing-sort-key="${key}" aria-pressed="${view.sort === key}">${label}${view.sort === key ? `<span class="home-col-arrow" aria-hidden="true">${key === "name" ? "↑" : "↓"}</span>` : ""}</button>`;
-  return `<div class="home-cols" role="presentation"><span></span>${head("name", "Name")}<span>${second}</span>${head("saved", "Saved")}<span></span></div>`;
+  return `<div class="home-cols" role="presentation"><span></span>${head("name", "Name")}<span class="home-project-column">${second}</span>${head("saved", "Saved")}<span></span></div>`;
 }
 
 /** The ledger's rows, or why none show. Search and sort redraw only this, so the field keeps the cursor. */
 export function renderLandingResultsHtml(
   plots: readonly LandingPlot[],
-  view: { sort: LandingSort; query: string; listTitle?: "Projects" | "Documents"; picked?: string | null; openPath?: string | null },
+  view: { sort: LandingSort; query: string; listTitle?: "Projects" | "Documents"; picked?: string | null; openPath?: string | null; projectId?: string; crossAppAssets?: readonly CrossAppAsset[]; projectReadOnly?: boolean },
   suite?: LandingSuite,
   canDelete = false,
 ): string {
   const title = view.listTitle ?? "Documents";
   const shown = sortedPlots(matchingPlots(plots, view.query), view.sort);
-  if (shown.length === 0) {
+  const linked = view.projectId ? homeCrossAppAssetsHtml(view.projectId, view.crossAppAssets ?? [], Boolean(view.projectReadOnly), view.query) : "";
+  if (shown.length === 0 && !linked) {
+    if (!view.query.trim()) return `<p class="landing-empty-title home-pad">No ${title} yet</p>`;
     return `
         <div class="landing-empty">
           <p class="landing-empty-title">No ${title} match “${escapeAttr(view.query.trim())}”</p>
@@ -372,18 +374,17 @@ export function renderLandingResultsHtml(
     ? landingRowHtml(plot)
     : docRowHtml(plot, { picked: plot.path === view.picked, current: plot.path === view.openPath, suite, canDelete })).join("");
   return `
-        ${ledgerHeadHtml(view, anyFolder ? "Project" : "")}
-        <ul class="home-rows" aria-label="${title}">${rows}
-        </ul>`;
+        ${shown.length ? ledgerHeadHtml(view, anyFolder ? "Project" : "") : ""}
+        <ul class="home-rows" aria-label="${title}">${rows}${linked}</ul>`;
 }
 
 function landingEmptyHtml(listTitle: string, readOnly = false): string {
   return `
         <div class="landing-empty">
           <p class="landing-empty-title">No ${listTitle} yet</p>
-          ${readOnly ? "" : `<p class="landing-empty-note">Start with New Project, or open a saved project.</p>
+          ${readOnly ? "" : `<p class="landing-empty-note">Use New / Import to start or bring in a file.</p>
           <p class="landing-empty-actions">
-            <button type="button" class="p-btn is-primary" data-landing-start="create">${icon("plus", 16)}New Project</button>
+            <button type="button" class="p-btn is-primary" data-landing-start="create">${icon("plus", 16)}New / Import</button>
             <button type="button" class="p-btn" data-landing-start="open">${icon("folder", 16)}Open…</button>
           </p>`}
         </div>`;
@@ -404,6 +405,7 @@ type LandingInput = {
   sort?: LandingSort;
   query?: string;
   destination?: HomeDestination;
+  profile?: { email: string | null; online: boolean };
   projects?: readonly HomeProject[];
   selectedProject?: { id: string; name: string };
   projectMessage?: string | null;
@@ -450,30 +452,25 @@ function documentsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): 
 function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): string {
   const projects = input.projects ?? [];
   const selected = input.selectedProject;
-  const view = { sort: input.sort ?? "saved", query: input.query ?? "", listTitle: "Documents" as const };
+  const view = {
+    sort: input.sort ?? "saved", query: input.query ?? "", listTitle: "Documents" as const,
+    projectId: selected?.id, crossAppAssets: input.crossAppAssets, projectReadOnly: input.projectReadOnly,
+  };
   const list = input.loading && projects.length === 0
     ? landingSkeletonHtml(4)
     : projects.length === 0
-      ? `<p class="landing-empty-note home-pad">No projects yet. New Project makes one.</p>`
+      ? `<p class="landing-empty-note home-pad">No projects yet. Use New / Import to create one.</p>`
       : projectsHtml(projects, selected?.id ?? null);
   const detail = input.projectMessage
     ? `<p class="landing-empty-note home-pad" role="status">${escapeAttr(input.projectMessage)}</p>`
     : !selected
       ? `<p class="landing-empty-note home-pad">Pick a project to see its documents.</p>`
       : `
-              <header class="home-detail-head">
-                <div><h2 class="home-detail-title">${escapeAttr(selected.name)}</h2><p class="home-count">${countWords(plots.length, "document")}</p></div>
-                ${input.projectReadOnly ? "" : `<button type="button" class="p-btn" data-empty-create data-home-create-in="${escapeAttr(selected.id)}">${icon("plus", 16)}New Document</button>`}
-              </header>
               ${input.projectReadOnly ? '<p class="landing-empty-note home-pad">You can view this project. Ask an editor to add documents.</p>' : ""}
               ${input.walkToReview ? `<p class="landing-note home-pad"><button type="button" class="p-btn is-primary" data-review-walk ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? "Loading walkthrough…" : "Review walkthrough from Walkthru"}</button></p>` : ""}
               ${input.transferToReview ? `<p class="landing-note home-pad"><button type="button" class="p-btn is-primary" data-review-suite-transfer ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? "Loading package…" : "Review transfer"}</button></p>` : ""}
-              <div class="home-section-label home-pad">Files</div>
-              ${plots.length
-                ? `<div class="landing-results" data-landing-results>${renderLandingResultsHtml(plots, { ...view, picked: input.picked ?? null, openPath: input.openPath }, input.account?.rows, input.canDelete)}</div>`
-                : '<p class="landing-empty-note home-pad">No Plot documents in this project yet.</p>'}
-              ${input.account?.afterHtml ?? ""}
-              ${homeCrossAppAssetsHtml(selected.id, input.crossAppAssets ?? [], Boolean(input.projectReadOnly))}`;
+              <div class="landing-results home-project-files" data-landing-results>${renderLandingResultsHtml(plots, { ...view, picked: input.picked ?? null, openPath: input.openPath }, input.account?.rows, input.canDelete)}</div>
+              ${input.account?.afterHtml ?? ""}`;
   return `
           <div class="home-panes">
             <section class="home-card home-list-card" aria-label="Projects">${list}</section>
@@ -481,33 +478,40 @@ function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): s
           </div>`;
 }
 
-/**
- * Plot's Home, built as Survey's (KAL-907): the side rail with Plot's name,
- * Documents, Projects, Templates, then Plot's own Blocks and Typicals, and
- * the account at its foot; the page head with the title, its count, search
- * and the buttons; then the page's cards.
- */
+function archivePageHtml(plots: readonly LandingPlot[]): string {
+  return `<section class="home-card home-archive">
+    ${plots.length ? `<ul class="home-rows" aria-label="Archived documents">${plots.map((plot) => {
+      const name = escapeAttr(plot.projectName || plot.name);
+      const path = escapeAttr(plot.path);
+      return `<li class="home-archive-row"><span>${name}</span>
+        <button type="button" class="p-btn" data-home-restore="${path}">Restore</button>
+        <button type="button" class="p-btn" data-delete-plot="${path}" data-delete-plot-name="${name}">Delete permanently</button>
+      </li>`;
+    }).join("")}</ul>` : '<p class="landing-empty-title home-pad">Nothing in Archive</p>'}
+  </section>`;
+}
+
+/** Plot Home uses a common rail and page head for the document and library views. */
 export function renderLandingDeskHtml(input: LandingInput = {}): string {
   const note = noteFromToastHtml(input.toast);
   const plots = input.plots ?? [];
-  const destination = input.destination ?? "documents";
-  const projects = input.projects ?? [];
+  const destination = input.destination ?? (input.selectedProject ? "projects" : "documents");
+  const selected = destination === "projects" ? input.selectedProject : undefined;
   const hosted = typeof document !== "undefined" && "plotHosted" in document.documentElement.dataset;
-  const count = destination === "documents"
-    ? (plots.length ? countWords(plots.length, "document") : "")
-    : destination === "projects" ? (projects.length ? countWords(projects.length, "project") : "") : "";
-  const search = destination === "documents" && plots.length > 0
+  const count = selected ? countWords(plots.length + (input.crossAppAssets?.length ?? 0), "document")
+    : destination === "documents" && plots.length ? countWords(plots.length, "document")
+      : destination === "projects" && input.projects?.length ? countWords(input.projects.length, "project") : "";
+  const search = (destination === "documents" && plots.length > 0) || selected
     ? headSearchHtml("Documents", input.query ?? "", "data-landing-search")
-    : destination === "projects" && input.selectedProject && plots.length > 0
-      ? headSearchHtml("Documents", input.query ?? "", "data-landing-search")
-      : destination === "templates" || destination === "blocks" || destination === "typicals"
-        ? headSearchHtml(homeTitle(destination), "", "data-home-filter")
-        : "";
+    : destination === "templates" || destination === "blocks" || destination === "typicals"
+      ? headSearchHtml(homeTitle(destination), "", "data-home-filter")
+      : "";
   const page = destination === "documents" ? documentsPageHtml(input, plots)
     : destination === "projects" ? projectsPageHtml(input, plots)
-      : destination === "templates" ? homeTemplatesHtml(input.picked ?? null)
-        : destination === "blocks" ? homeBlocksHtml({ picked: input.picked ?? null, category: input.category ?? "" })
-          : `<div data-home-typicals>${homeTypicalsHtml({ picked: input.picked ?? null, category: input.category ?? "" })}</div>`;
+      : destination === "archive" ? archivePageHtml(plots)
+        : destination === "templates" ? homeTemplatesHtml(input.picked ?? null)
+          : destination === "blocks" ? homeBlocksHtml({ picked: input.picked ?? null, category: input.category ?? "" })
+            : `<div data-home-typicals>${homeTypicalsHtml({ picked: input.picked ?? null, category: input.category ?? "" })}</div>`;
   const listsFiles = destination === "documents" || destination === "projects";
   return `
     <div class="desk-stack is-landing">
@@ -515,25 +519,19 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
       <div class="desk landing" data-desk="empty" tabindex="-1">
         <div class="landing-page home-shell" data-empty-desk>
           <div class="landing-layout">
-          <aside class="home-side">
-            <div class="home-brand"><span class="home-brand-dot" aria-hidden="true"></span><span class="landing-product">Plot</span></div>
-            ${homeNavHtml(destination)}
-            <div class="home-side-foot">
-              ${hosted ? `<button type="button" class="home-side-link" data-download-browser-jobs>${icon("fileDown", 14)}<span>Download my jobs</span></button><span role="status" data-download-browser-jobs-status></span>` : ""}
-              ${input.account?.barHtml ?? ""}
-            </div>
-          </aside>
+          ${homeNavHtml(destination, input.profile, hosted)}
           <main class="landing-body home-main">
+            ${selected || input.projectMessage ? `<nav class="home-breadcrumb" aria-label="Breadcrumb"><button type="button" class="p-btn is-ghost" data-home-view="projects">${icon("chevLeft", 14)}Projects</button></nav>` : ""}
             <header class="home-head">
               <div class="home-head-title">
-                <h1 class="landing-title" tabindex="-1">${escapeAttr(homeTitle(destination))}</h1>
-                ${count ? `<p class="home-count landing-count num">${escapeAttr(count)}</p>` : ""}
+                <h1 class="landing-title" tabindex="-1">${escapeAttr(selected?.name ?? homeTitle(destination))}</h1>
+                ${count ? `<p class="home-count landing-count num">${count}</p>` : ""}
               </div>
               <div class="home-head-actions">
                 ${search}
+                ${selected ? `<button type="button" class="p-btn" data-home-access="${escapeAttr(selected.id)}">${icon("users", 16)}Share / Access</button>` : ""}
                 ${listsFiles ? `<button type="button" class="p-btn" data-empty-open>${icon("folder", 16)}Open…</button>` : ""}
-                ${listsFiles && !input.projectMessage && !input.projectReadOnly ? homeMicrosoftImportHtml() : ""}
-                ${listsFiles && !input.projectMessage && !input.projectReadOnly ? `<button type="button" class="p-btn is-primary" data-empty-create="project">${icon("plus", 16)}New Project</button>` : ""}
+                ${listsFiles && !input.projectMessage && !input.projectReadOnly ? `<button type="button" class="p-btn is-primary" data-empty-create>${icon("plus", 16)}New / Import</button>` : ""}
               </div>
             </header>
             ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}
@@ -545,7 +543,6 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
       </div>
     </div>`;
 }
-
 
 /** Version 1 parked popovers on `body`. Nothing does that now; this sweeps up. */
 export function clearPortaledPopovers(): void {
