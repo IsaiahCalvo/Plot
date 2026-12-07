@@ -3,7 +3,7 @@ import { placedDevicesOnSheet } from "./device.ts";
 import type { PlotDocument } from "./model.ts";
 import { allSheets, viewportBoxInches } from "./sheet.ts";
 
-const visio = "http://schemas.microsoft.com/office/visio/2011/1/core";
+const visio = "http://schemas.microsoft.com/office/visio/2012/main";
 const officeRel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const visioRel = "http://schemas.microsoft.com/visio/2010/relationships";
 const packageNs = "http://schemas.openxmlformats.org/package/2006";
@@ -82,7 +82,7 @@ export function exportVisio(document: PlotDocument): Uint8Array {
     const name = sheet ? `${sheet.id} ${sheet.name}` : document.project.name;
     return `<Page ID="${index}" Name="${xml(name)}" NameU="Plot ${page}"><PageSheet>${cells({ PageWidth: width, PageHeight: height, PageScale: 1, DrawingScale: 1 })}</PageSheet><Rel r:id="rId${page}"/></Page>`;
   });
-  put("[Content_Types].xml", `<Types xmlns="${packageNs}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>${override("visio/document.xml", "drawing.main")}${override("visio/pages/pages.xml", "pages")}${pages.map((_, i) => override(`visio/pages/page${i + 1}.xml`, "page")).join("")}</Types>`);
+  put("[Content_Types].xml", `<Types xmlns="${packageNs}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${override("visio/document.xml", "drawing.main")}${override("visio/pages/pages.xml", "pages")}${pages.map((_, i) => override(`visio/pages/page${i + 1}.xml`, "page")).join("")}</Types>`);
   put("_rels/.rels", relations(relation(1, "document", "visio/document.xml")));
   put("visio/document.xml", root("VisioDocument", `<StyleSheets><StyleSheet ID="0" NameU="No Style" Name="No Style">${cells({ EnableLineProps: 1, EnableFillProps: 1, EnableTextProps: 1 })}</StyleSheet></StyleSheets><DocumentSheet LineStyle="0" FillStyle="0" TextStyle="0"/>`));
   put("visio/_rels/document.xml.rels", relations(relation(1, "pages", "pages/pages.xml")));

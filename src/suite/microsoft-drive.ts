@@ -1,4 +1,4 @@
-import { finishTeamsPopup, teamsPopup } from "./teams.ts";
+import { finishTeamsPopup, isTeamsRoute, waitForTeamsReady } from "./teams.ts";
 import { microsoftGraphScopes, suiteMicrosoftToken, suiteSession, signInWithProvider } from "./suite-account.ts";
 
 const authority = "https://login.microsoftonline.com/common/oauth2/v2.0";
@@ -63,9 +63,8 @@ async function bridgeSuiteMicrosoft(session: Awaited<ReturnType<typeof suiteSess
 }
 
 export async function connectMicrosoft(mode: string, plotPath?: string | null): Promise<void> {
-  // Open during the click. Browsers can block windows created after an await.
   const embedded = typeof window !== "undefined" && window.parent !== window;
-  const teams = embedded ? teamsPopup() : undefined;
+  const teams = embedded ? await waitForTeamsReady() : undefined;
   const popup = embedded && !teams ? window.open("about:blank", "_blank", "popup,width=560,height=720") : null;
   try {
     const session = typeof window !== "undefined" ? await suiteSession().catch(() => null) : null;
@@ -89,7 +88,7 @@ export async function connectMicrosoft(mode: string, plotPath?: string | null): 
   }
 }
 
-async function connectDirect(mode: string, plotPath: string | null | undefined, popup: Window | null, teams: ReturnType<typeof teamsPopup>): Promise<void> {
+async function connectDirect(mode: string, plotPath: string | null | undefined, popup: Window | null, teams: Awaited<ReturnType<typeof waitForTeamsReady>>): Promise<void> {
   const id = clientId();
   const verifier = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("");
   const back = new URL(location.href);
@@ -163,7 +162,7 @@ async function exchange(fields: Record<string, string>): Promise<Token> {
 
 export async function finishMicrosoftSignIn(): Promise<{ mode: string; error?: string } | null> {
   const query = new URLSearchParams(location.search);
-  const start = location.pathname === "/teams" ? query.get("ms-start") : null;
+  const start = isTeamsRoute() ? query.get("ms-start") : null;
   if (start) {
     const url = URL.canParse(start) ? new URL(start) : null;
     if (url?.href.startsWith(`${authority}/authorize?`) &&

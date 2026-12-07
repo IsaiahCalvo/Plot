@@ -11,6 +11,12 @@ import { copyLinkedExcel, excelLink, exportLinkedExcel, previewLinkedExcel, pull
 import { signInWithProvider, suiteMicrosoftToken } from "../src/suite/suite-account.ts";
 import { exportMenuHtml } from "../src/shell/head-menus.ts";
 
+const teams = vi.hoisted(() => ({ initialize: vi.fn(), authenticate: vi.fn() }));
+vi.mock("@microsoft/teams-js", () => ({
+  app: { initialize: teams.initialize },
+  authentication: { authenticate: teams.authenticate },
+}));
+
 const auth = vi.hoisted(() => ({ getSession: vi.fn(), signInWithOAuth: vi.fn() }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth }) }));
 const demo = () => parsePlot(readFileSync("src/demo/demo-job.json", "utf8"));
@@ -42,7 +48,12 @@ describe("Visio", () => {
       "visio/pages/pages.xml", "visio/pages/_rels/pages.xml.rels", "visio/pages/page1.xml",
     ]));
     expect(strFromU8(zip["visio/pages/pages.xml"]!)).toContain('N="PageWidth"');
-    expect(strFromU8(zip["visio/document.xml"]!)).toContain("http://schemas.microsoft.com/office/visio/2011/1/core");
+    expect(strFromU8(zip["[Content_Types].xml"]!)).toContain('<Default Extension="xml" ContentType="application/xml"/>');
+    for (const [name, part] of Object.entries(zip)) {
+      if (!name.startsWith("visio/") || !name.endsWith(".xml")) continue;
+      expect(strFromU8(part)).toContain('xmlns="http://schemas.microsoft.com/office/visio/2012/main"');
+      expect(strFromU8(part)).not.toContain("2011/1/core");
+    }
     const pages = readVisio(bytes, "job.vsdx").pages;
     expect(pages.length).toBeGreaterThan(0);
     const xml = Object.entries(zip).filter(([name]) => /page\d+\.xml$/.test(name)).map(([, data]) => strFromU8(data)).join("");
@@ -147,8 +158,9 @@ describe("Microsoft sign-in and Teams", () => {
     });
   });
 
-  it("exchanges a Teams popup code only from the expected window and state", async () => {
+  it("falls back after the Teams handshake times out and checks popup window and state", async () => {
     auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+    teams.initialize.mockImplementationOnce(() => new Promise<void>(() => {}));
     let receive: ((event: unknown) => void) | undefined;
     const origin = "https://plot.example";
     const popup = {
@@ -176,13 +188,54 @@ describe("Microsoft sign-in and Teams", () => {
     expect(microsoftConnected()).toBe(true);
   });
 
-  it("detaches the wildcard CSP and X-Frame-Options only on /teams", () => {
+  it("waits for Teams initialization when Connect is clicked early", async () => {
+    vi.resetModules();
+    const { startTeamsTab } = await import("../src/suite/teams.ts");
+    const { connectMicrosoft: connect } = await import("../src/suite/microsoft-drive.ts");
+    auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+    let finishInitialization!: () => void;
+    teams.initialize.mockImplementationOnce(() => new Promise<void>((resolve) => { finishInitialization = resolve; }));
+    teams.authenticate.mockImplementationOnce(async ({ url }: { url: string }) => {
+      const destination = new URL(new URL(url).searchParams.get("ms-start")!);
+      return JSON.stringify({ state: destination.searchParams.get("state"), code: "sdk-code" });
+    });
+
+    const origin = "https://plot.example";
+    const open = vi.fn();
+    vi.stubGlobal("window", { parent: {}, open });
+    vi.stubGlobal("location", { origin, href: `${origin}/teams/`, pathname: "/teams/" });
+    const store = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", { setItem: store.set.bind(store), getItem: store.get.bind(store), removeItem: store.delete.bind(store) });
+    const request = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ access_token: "teams-token", expires_in: 3600 }));
+    vi.stubGlobal("fetch", request);
+
+    startTeamsTab();
+    const connecting = connect("save");
+    await vi.waitFor(() => expect(teams.initialize).toHaveBeenCalledTimes(1));
+    expect(open).not.toHaveBeenCalled();
+    expect(teams.authenticate).not.toHaveBeenCalled();
+    finishInitialization();
+    await connecting;
+
+    expect(teams.authenticate).toHaveBeenCalledTimes(1);
+    expect(open).not.toHaveBeenCalled();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect((request.mock.calls[0]?.[1].body as URLSearchParams).get("code")).toBe("sdk-code");
+  });
+
+  it("detaches the wildcard CSP and X-Frame-Options only on the exact Teams routes", () => {
     const headers = readFileSync("public/_headers", "utf8");
-    expect(headers).toMatch(/\/\*\n[\s\S]+?X-Frame-Options: DENY[\s\S]+?frame-ancestors 'none'/);
-    const teams = headers.split("\n/teams\n")[1]!;
+    const blocks = headers.trimEnd().split("\n\n");
+    const global = blocks.find((block) => block.includes("/*\n"));
+    expect(global).toContain("X-Frame-Options: DENY");
+    expect(global).toContain("frame-ancestors 'none'");
+
+    const routes = blocks.filter((block) => block.includes("! X-Frame-Options"));
+    expect(routes.map((block) => block.split("\n")[0])).toEqual(["/teams", "/teams/"]);
+    const [teams, trailingSlash] = routes.map((block) => block.slice(block.indexOf("\n") + 1));
+    expect(trailingSlash).toBe(teams);
     expect(teams).toMatch(/^  ! X-Frame-Options\n  ! Content-Security-Policy/);
-    expect(teams).toContain("frame-ancestors https://teams.microsoft.com https://*.teams.microsoft.com https://*.skype.com");
-    expect(headers.match(/frame-ancestors https:/g)).toHaveLength(1);
-    expect(headers).not.toContain("/teams/*");
+    expect(teams).toMatch(/frame-ancestors https:\/\/teams\.microsoft\.com https:\/\/\*\.teams\.microsoft\.com https:\/\/\*\.skype\.com\n/);
+    expect(headers.match(/frame-ancestors https:/g)).toHaveLength(2);
   });
 });
