@@ -26,6 +26,8 @@ Auditor pass on local Nightly. No product code. No PRs.
 | [#759](https://github.com/IsaiahCalvo/Plot/issues/759) | [Audit-Compare] DXF only, not DWG | medium |
 | [#758](https://github.com/IsaiahCalvo/Plot/issues/758) | [Audit-Compare] No Bluebeam overlay compare | medium |
 | [#761](https://github.com/IsaiahCalvo/Plot/issues/761) | [Audit-Compare] No device photos vs System Surveyor | medium |
+| [#762](https://github.com/IsaiahCalvo/Plot/issues/762) | [Audit-Compare] BOM is not a live D-Tools SI takeoff | medium |
+| [#763](https://github.com/IsaiahCalvo/Plot/issues/763) | [Audit-Feature] Camera can take Door Typical A1 (same code as CAT6) | high |
 
 ## Comments on existing issues (new facts only)
 
@@ -60,7 +62,7 @@ Auditor pass on local Nightly. No product code. No PRs.
 
 - Dark mode (settings click failed; File menu intercepted)
 - Dock flyouts for Lines / Shapes / Annotate / Place / Modify / Edit / Sets
-- Drop a device on the sheet and check tag, typical, schedule row
+- Drop a device from the UI (CLI place of C + Typical A1 was a door typical; see #763)
 - Floor plan Place / scale / crop
 - Schedule Excel import / Patching apply / column print
 - Issue PDF contents (CJK already #732/#733)
