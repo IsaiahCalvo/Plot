@@ -4,7 +4,7 @@ Auditor pass on local Nightly. No product code. No PRs.
 
 - Branch under test: `claude/gallant-brahmagupta-12ilw6` @ `85c5d4a9b` (#736 right panel is in)
 - Notes branch: `audit/web-app`
-- Evidence: `qa-evidence` `8cf7089be` under `evidence/audit-*`
+- Evidence: `qa-evidence` `278ca800d` under `evidence/audit-web-app/`
 - How: Vite `http://127.0.0.1:5173/?nightly=1`, `PLOT_JOBS_ROOT=/tmp/plot-audit-jobs`, throwaway job Plot Test / Test.plt
 - Sizes: 1440×900, 1280×800, 390×844, 430×932, 844×390
 - Did not sign in to production or nightly sites. Did not create accounts.
@@ -64,23 +64,87 @@ CLI `device add --block C --typical A1` placed C-1-01 live on the desk (Outside 
 
 Exports from pass 1 (empty job): PDF 69 KB, PPTX 207 KB, xlsx 13 tabs (no Patching/Door/Labor/Wi-Fi — Labor is its own Export on the card), backup `.plt`, `.kvjob` with empty items (no devices yet). DXF preview is honest.
 
+## Pass 3 (dark, flyouts, walk, Rev 1, two tabs, timings, math)
+
+Local Nightly, same SHA. Jobs: Audit Math (2 then 3× CD43 + 1× CR), Walk UI (desk import of `walk-baseline.kvjob`). Desktop 1440×900. Did not sign in.
+
+### Timings (ms)
+
+| Action | ms | Note |
+| --- | --- | --- |
+| Home first paint | 2504 | Projects list still empty; `/api/plots` already has 4 jobs |
+| Open another Project → Audit Math | 4425 / 4738 / 4750 | jank; title still “Project settings…” while waiting |
+| Open Walk UI | 5165 | same |
+| Second tab on same job | 7124 | take-over banner after load |
+| Settings open | 1145 | |
+| Switch Dark | 289 | |
+| Title block enter (dblclick) | 450 | |
+| Dock flyouts (8 groups) | 217–229 | |
+| Sheet G01 / B01 | 159 / 290 | |
+| Block place click | 930 | third CD43 |
+| Schedules after place | 547 | |
+| Issue dialog | 116 | |
+| Export PDF / PPTX / xlsx / backup / kvjob | 244 / 1095 / 74 / 85 / 239 | PPTX slow, not jank |
+| DXF “25s” | 25001 | auditor waited on a download that never comes (preview dialog) |
+| Walk review / land | 71 / 1348 | |
+| CLI Issue Rev 0 / Rev 1 | 1641 / 1497 | |
+
+Video of the slow opens: `evidence/audit-web-app/pass3-desk-full.mp4` (5:15). Home empty first paint: `pass3-home-empty.mp4`. Last-open restore: `pass3-last-open-restore.mp4`.
+
+### Math (hand-checked; no high mismatch)
+
+Audit Math start: 2× Verkada CD43 (Typical N1) + 1× CR (Typical A6, strike by others).
+
+- Camera schedule: 2. Door: 1. Access: 1. Patching: 2. Cable: 6 (2× CAT6 + L1–L4). BOM total: 3.
+- Labor: 18.98 h / $4333.50. Access 5.0 h / $1775 (lock by others — Typical A6 `byOthers: true`). Video: 2× indoor 4 h $640 + setup 0.18 h $40.50 + 2× run 5.8 h $928 + PM min $50 + training 4 h $900 = 13.98 h / $2558.50. Cabling $1568 is above the $1400 small-job floor, so no `vk.cabling.min.small`.
+- After UI place of a third CD43: 4 devices. Camera 3, BOM N1 qty 3, A1 cables 3, labor 23.97 h / $5137.75 (3×2 h + 0.27 + 8.7 + 4 + 5). G01 printed schedules match.
+- Camera grid Model column empty is Type-vs-Model UX, not a count mismatch. Not filed as math.
+
+### Dark mode
+
+Works. `html[data-theme=dark]`, `plot.appearance=dark`. Chrome rgb(19,19,21), rail rgb(28,28,30). Paper stays light (correct for drawings). Settings: Light / Dark / Match system. Cover, title block, G01 readable. Sign in in Settings not clicked.
+
+### Dock flyouts
+
+All eight carets open (~220 ms): Elements, Lines, Annotations (`g-shapes`), Annotate, Place, Modify, Edit, Tool sets. Dark flyout on dark dock.
+
+### Title block and Issue Rev 1
+
+Job Number 24-118, Audit Math, First Floor Plan. Rev 0 Issued for Submittal 12/07/26 QA. Rev 1 As-built 12/07/26 QA. Double-click enters Title block HUD + right panel (Systems / Project / Site / Address / Job no. / Title / company). Cover shows “Revision 1”. Issue button “Issue Revision 2”. Files on disk: `Audit Math Rev 0.pdf` and `Audit Math Rev 1.pdf`. Dialog warns “1 Block on B01 is new since revision 1 and has no revision cloud” and “B01 has 4 Blocks and no floor plan”.
+
+### Walk import
+
+CLI with `--block Camera=Verkada CD43 --block Door=CR` lands 4 devices on B02/B03. Desk File → Import a walk: review “Adds 2 plan Sheets and 0 devices”, “Not in this job 4”, Camera pick 59 Blocks, Door 4 Blocks. After picking CD43 and CR, toast “Imported 2 plan Sheets and 4 other Sheets and 4 devices from QA Walk Export.” Filed [#778](https://github.com/IsaiahCalvo/Plot/issues/778).
+
+### Two-user local mock (no live sign-in)
+
+Same Playwright context, two pages. Tab B: “Audit Math is open in another tab. This tab is read-only… Take over editing.” After take-over: Tab A “You took over this job in another tab. This tab is now read-only.” Tab B editor “Up to date.” CLI `device set C-1-01 --location "Lobby desk"` toasts “Outside edit: Edit C-1-01: Location.” Works as labeled. Do not file.
+
+### Recheck closed audit issues
+
+`gh issue list --state closed --label audit` hits #32 (chore), #585 and #694 (Tester). None of this session’s `[Audit-]` issues are closed. Nothing to reopen.
+
+### Issues filed this pass
+
+| Issue | Prefix | Severity |
+| --- | --- | --- |
+| [#778](https://github.com/IsaiahCalvo/Plot/issues/778) | [Audit-UX] Walk import Leave out / 59-item Block list | medium |
+| [#777](https://github.com/IsaiahCalvo/Plot/issues/777) | [Audit-UX] Opening another local job takes 4–7 s | medium |
+
+Comment on [#749](https://github.com/IsaiahCalvo/Plot/issues/749): `/api/plots` has 4 jobs at first paint; Projects still empty; last-open restores the previous desk.
+
 ## Not covered yet (next pass)
 
-- Dark mode (settings click failed; File menu intercepted)
-- Dock flyouts for Lines / Shapes / Annotate / Place / Modify / Edit / Sets
-- Drop a device from the UI (CLI place of C + Typical A1 was a door typical; see #763)
 - Floor plan Place / scale / crop
 - Schedule Excel import / Patching apply / column print
-- Issue PDF contents (CJK already #732/#733)
-- Import a walk (.kvjob) and Import field changes
-- Revisions after a second Issue (Rev 1 PDF beside the live set)
-- Multi-user / Sign in / Copy to this computer (needs a local mock user, not production)
+- Issue PDF contents (CJK already #732/#733; Rev 0/1 files exist, pages not visually read)
+- Import field changes
 - D-Tools SI BOM sync compare
 - Visio stencil drag compare beyond Blocks
 - Keyboard focus order, contrast, reduced motion
 - Phone 430 File clip (390 only for File)
 - Hatch, matchline, pathways, closets wall layout
-- Title block edit, Cover, Legend, Drawing List
+- Cover / Legend / Drawing List beyond title-block fields
 - Agent / AI (`plot` CLI vs desk) — out of this UI pass
 
 ## Feature quality notes for exports
