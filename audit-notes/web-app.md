@@ -2,9 +2,9 @@
 
 Auditor pass on local Nightly. No product code. No PRs.
 
-- Branch under test: `claude/gallant-brahmagupta-12ilw6` @ `85c5d4a9b` (#736 right panel is in)
+- Branch under test: `claude/gallant-brahmagupta-12ilw6` @ `59c57b9` (PR #780 layout; pass 5 desk was `85c5d4a9b`)
 - Notes branch: `audit/web-app`
-- Evidence: `qa-evidence` `a1a448fb7` under `evidence/audit-web-app/` (pass 4 was `e04328bbe`)
+- Evidence: `qa-evidence` `2084fe7f3` watch shots; pass 5 was `a1a448fb7`
 - How: Vite `http://127.0.0.1:5173/?nightly=1`, `PLOT_JOBS_ROOT=/tmp/plot-audit-jobs`, throwaway job Plot Test / Test.plt
 - Sizes: 1440×900, 1280×800, 390×844, 430×932, 844×390
 - Did not sign in to production or nightly sites. Did not create accounts.
@@ -227,6 +227,20 @@ Mismatches: Space listed as Repeat, live Space on Rectangle returns to Select. F
 ## Watch (3 h from pass 5)
 
 Polling `origin/claude/gallant-brahmagupta-12ilw6` and issues #749–#786. Baseline SHA `85c5d4a9b`.
+
+First poll (2026-12-07 04:57Z): tip moved to `59c57b9` **KAL-908 Plot layout: Cmd+0 anywhere, docked right rail, job tabs, matching bottom bars (#780)**. Rechecked live on `:5175`. Comments (keep open):
+
+| Issue | After |
+| --- | --- |
+| [#749](https://github.com/IsaiahCalvo/Plot/issues/749) | Job tab names Plot Test; Home Projects still **Local drawings · 5 documents** |
+| [#754](https://github.com/IsaiahCalvo/Plot/issues/754) | Phone File still clips Rename under the File tab |
+| [#755](https://github.com/IsaiahCalvo/Plot/issues/755) | Share moved to tab strip; still the same share-nodes glyph |
+| [#757](https://github.com/IsaiahCalvo/Plot/issues/757) | Phone still empty under a tiny sheet |
+| [#760](https://github.com/IsaiahCalvo/Plot/issues/760) | File works after Viewport Done; Viewport banner still covers File |
+| [#784](https://github.com/IsaiahCalvo/Plot/issues/784) | Ctrl+0/2/+ work after a dock click; Space still Finish, not Repeat |
+| [#786](https://github.com/IsaiahCalvo/Plot/issues/786) | 43 of 59 unlabeled; new Toolbar size + Properties strip |
+
+Cmd+0 claim of PR #780 holds locally. No audit issue closed. Patching Schedule lists in the left pane (1 IP Block) — apply/print not walked this hour.
 
 ## Not covered yet (later passes)
 
