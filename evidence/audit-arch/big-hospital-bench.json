@@ -1,0 +1,14 @@
+{
+  "job": "Big Hospital (scripts/perf/make-scale-jobs.ts)",
+  "devices": 500,
+  "sheets": 60,
+  "fileBytes": 1199381,
+  "parsePlotMsEach": 771.75,
+  "serializePlotMsEach": 6.58,
+  "sequentialDropDevice50Ms": 36855.8,
+  "dropDeviceEachMs": 737.1,
+  "renameProjectMs": 715.28,
+  "historyCheckpointJsonMs": 7.2,
+  "historySnapshotKB": 904.6,
+  "makeScaleJobsWallClockNote": "make-scale-jobs.ts run on this VM took ~156 s of the parent command (dominated by sequential applyAction)"
+}

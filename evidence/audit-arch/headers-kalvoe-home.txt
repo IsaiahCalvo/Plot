@@ -1,0 +1,18 @@
+HTTP/2 200 
+date: Mon, 07 Dec 2026 04:26:27 GMT
+content-type: text/html; charset=utf-8
+report-to: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=9lqpF4rAHHFp9BRwoVNdNnQANBaBLQE8ohpVFGVL%2FqwgaTiFE6UEBWFh%2Fu5B%2B%2FZ19U3I9ltvryShIOIwwIjDdlJXIyc2ME3Xzt%2B420PZSqH6jbS4snDGkFH2Sqsd0ah6EIg%3D"}]}
+nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+access-control-allow-origin: *
+cache-control: no-cache
+strict-transport-security: max-age=31536000; includeSubDomains
+content-security-policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' data: blob: https://cvamwtpsuvxvjdnotbeg.supabase.co wss://cvamwtpsuvxvjdnotbeg.supabase.co https://walkthu-nightly.vercel.app https://walkthru.kalvoe.com https://survey.kalvoe.com https://*.r2.cloudflarestorage.com https://challenges.cloudflare.com; frame-src 'self' blob: https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+permissions-policy: camera=(), microphone=(), geolocation=()
+referrer-policy: strict-origin-when-cross-origin
+x-content-type-options: nosniff
+x-frame-options: DENY
+server: cloudflare
+cf-cache-status: DYNAMIC
+cf-ray: a660c5b46e28a2dc-IAD
+alt-svc: h3=":443"; ma=86400
+

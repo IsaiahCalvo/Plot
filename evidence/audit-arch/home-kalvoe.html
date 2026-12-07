@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%230062e6%27/%3E%3Cpath d=%27M5 12V4h3.5a2.5 2.5 0 0 1 0 5H5%27 fill=%27none%27 stroke=%27white%27 stroke-width=%271.8%27/%3E%3C/svg%3E" />
+    <title>Plot — Kal Voe</title>
+    <!-- Appearance (src/shell/appearance.ts): the mode is on <html> before the
+         first paint, so the page never flashes the wrong one. -->
+    <script src="./appearance-boot.js"></script>
+    <!-- Bughunt 11: the page says what is going on while Plot loads, and when a
+         file fails to load, instead of staying blank. Inline, so it works with
+         every other file missing. The app's first paint replaces #app. -->
+    <style>
+      .boot-note { max-width: 440px; margin: 22vh auto 0; padding: 0 16px; text-align: center; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1c2430; }
+      .boot-note h1 { font-size: 20px; margin: 0 0 6px; font-weight: 600; }
+      .boot-note p { margin: 0 0 10px; color: #4a5566; }
+      .boot-note .boot-slow { opacity: 0; animation: boot-show 0s linear 12s forwards; }
+      .boot-note .boot-file { font: 12px/1.4 ui-monospace, monospace; color: #7a8494; word-break: break-all; }
+      .boot-note button, .load-banner button { font: inherit; font-weight: 600; padding: 7px 16px; border-radius: 6px; border: 0; background: #0062e6; color: #fff; cursor: pointer; }
+      .load-banner { position: fixed; z-index: 2147483647; top: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); box-sizing: border-box; display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 8px; background: #fff; border: 1px solid #e3b4b4; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); font: 14px/1.4 system-ui, sans-serif; color: #1c2430; }
+      @keyframes boot-show { to { opacity: 1; } }
+      /* While Plot loads: Survey's quiet loading look (QuietLoading.jsx, owner 2026-11-27 "Survey needs
+         to be treated as the standard"). Nothing for 300ms, so a fast load shows nothing, then a thin
+         120px bar over one small grey line, fading in together. */
+      .boot-note.is-quiet { display: flex; flex-direction: column; align-items: center; gap: 14px; position: fixed; inset: 0; margin: 0; max-width: none; justify-content: center; box-sizing: border-box; opacity: 0; animation: boot-in 220ms ease-out 300ms forwards; }
+      .boot-note.is-quiet h1 { margin: 0; font: 400 13px/18px "Geist", system-ui, -apple-system, "Segoe UI", sans-serif; color: #666666; }
+      .boot-note.is-quiet .boot-slow { max-width: 440px; margin: 0; font-size: 13px; line-height: 18px; color: #666666; }
+      .boot-bar { position: relative; width: 120px; height: 3px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, #666666 22%, transparent); }
+      .boot-bar::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; border-radius: 2px; background: #4b4b4b; animation: boot-bar 1.4s ease-in-out infinite; }
+      @keyframes boot-in { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes boot-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+      @media (prefers-reduced-motion: reduce) { .boot-note.is-quiet { animation-duration: 1ms; } .boot-bar::after { animation: none; left: 30%; } }
+      /* Dark (the suite greys and Plot blue): the same notes before the app's own styles load. */
+      html[data-theme="dark"] { background: #131315; color-scheme: dark; }
+      html[data-theme="dark"] .boot-note, html[data-theme="dark"] .load-banner { color: #e8e7e2; }
+      html[data-theme="dark"] .boot-note p { color: #d2d1cc; }
+      html[data-theme="dark"] .boot-note .boot-file { color: #9a9a97; }
+      html[data-theme="dark"] .boot-note.is-quiet h1, html[data-theme="dark"] .boot-note.is-quiet .boot-slow { color: #9a9a97; }
+      html[data-theme="dark"] .boot-bar { background: color-mix(in srgb, #9a9a97 22%, transparent); }
+      html[data-theme="dark"] .boot-bar::after { background: #d2d1cc; }
+      html[data-theme="dark"] .boot-note button, html[data-theme="dark"] .load-banner button { background: #5b9cff; color: #131315; }
+      html[data-theme="dark"] .load-banner { background: #1c1c1e; border-color: #ef4444; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); }
+    </style>
+    <script src="./site-load-boot.js"></script>
+    <script type="module" crossorigin src="./assets/site-CMWCH5vc.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/underlay-0EiHL8cB.js">
+    <link rel="modulepreload" crossorigin href="./assets/scale-C3888Qat.js">
+    <link rel="modulepreload" crossorigin href="./assets/browser-zX5g9lX8.js">
+    <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-Dd_uD5pT.js">
+    <link rel="modulepreload" crossorigin href="./assets/pako-9abaV6Id.js">
+    <link rel="modulepreload" crossorigin href="./assets/es-C2RTHnD6.js">
+    <link rel="modulepreload" crossorigin href="./assets/preload-helper-HclGiUj8.js">
+    <link rel="modulepreload" crossorigin href="./assets/pdf-layers-wmMVyXBC.js">
+    <link rel="modulepreload" crossorigin href="./assets/svg-xml-DX6-6Ld5.js">
+    <link rel="modulepreload" crossorigin href="./assets/custom-symbol-ZX--7exL.js">
+    <link rel="modulepreload" crossorigin href="./assets/printed-scale-NxHkq3IE.js">
+    <link rel="modulepreload" crossorigin href="./assets/plan-marks-NTv4_CZm.js">
+    <link rel="modulepreload" crossorigin href="./assets/pdf-marks-C68PygDg.js">
+    <link rel="modulepreload" crossorigin href="./assets/pdf-drawn-marks--7vuEmEO.js">
+    <link rel="modulepreload" crossorigin href="./assets/pdf-baked-marks-SX_4DU5O.js">
+    <link rel="modulepreload" crossorigin href="./assets/print-DOSzAx4t.js">
+    <link rel="modulepreload" crossorigin href="./assets/underlay-carry-BtABhBNB.js">
+    <link rel="modulepreload" crossorigin href="./assets/scan-clean-BFGVA7Jc.js">
+    <link rel="modulepreload" crossorigin href="./assets/store-DAU8O-HF.js">
+    <link rel="modulepreload" crossorigin href="./assets/contracts-BsRztx9N.js">
+    <link rel="modulepreload" crossorigin href="./assets/appearance-EVj4NZI0.js">
+    <link rel="modulepreload" crossorigin href="./assets/job-template-4GM5hOiW.js">
+    <link rel="modulepreload" crossorigin href="./assets/pdfjs-5qQ_r92A.js">
+    <link rel="stylesheet" crossorigin href="./assets/site-C_sv2X74.css">
+  </head>
+  <body>
+    <div id="app">
+      <div class="boot-note is-quiet" data-boot-note role="status" aria-live="polite">
+        <span class="boot-bar" aria-hidden="true"></span>
+        <h1>Loading Plot…</h1>
+        <p class="boot-slow">Still loading. The first visit downloads about 5 MB, so a slow connection can take a while.</p>
+      </div>
+    </div>
+  </body>
+</html>

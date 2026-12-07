@@ -1,0 +1,91 @@
+# Plot architecture audit measurements
+
+Taken 2026-12-07 on Nightly branch `claude/gallant-brahmagupta-12ilw6` at `85c5d4a9b`, plus the live sites. Made-up data only. No sign-in.
+
+## Live hosts
+
+| Address | Server | Home HTML | Cache-Control | Build |
+| --- | --- | ---: | --- | --- |
+| https://plot.kalvoe.com/ | Cloudflare (`cf-cache-status: DYNAMIC`) | 7,032 B | `no-cache` | hashed scripts such as `site-CMWCH5vc.js`, `print-DOSzAx4t.js` |
+| https://plot-taupe-eight.vercel.app/ | Vercel (`x-vercel-cache: HIT`) | 10,491 B | `public, max-age=0, must-revalidate` | different hashes (`site-w4t8ZBo0.js`, `print-DG_ClYML.js`); `last-modified: Thu, 03 Dec 2026 13:07:45 GMT`; production deploy SHA `8f44aae` |
+
+Asking Vercel for Cloudflare's `print-DOSzAx4t.js` returns HTTP 404.
+
+Hashed `/assets/*` on Cloudflare: `Cache-Control: public, max-age=31536000, immutable` (from `public/_headers`).
+Hashed `/assets/*` on Vercel: `Cache-Control: public, max-age=0, must-revalidate` (`vercel.json` has no headers; `_headers` is a Cloudflare Pages file).
+
+Raw headers: `headers-kalvoe-home.txt`, `headers-vercel-home.txt`.
+Home HTML: `home-kalvoe.html`, `home-vercel.html`.
+
+Vercel production deploys for project `plot` (Hobby team `isaiahcalvo123-5536`): latest ready production is `dpl_BFtdtvRBbPDsAtrQEbLSsmBQmVgC`, git SHA `8f44aae` (2026-12-03). Web Analytics is not enabled, so this pass has no Vercel pageview count.
+
+## First visit download (plot.kalvoe.com)
+
+The boot copy in `site.html` already says: "The first visit downloads about 5 MB".
+
+HTML listed 27 files (modulepreload + CSS + boot scripts):
+
+- 4.16 MB uncompressed / 1.39 MB gzip-6
+- Largest HTML-preloaded file: `assets/print-DOSzAx4t.js` **2,557 KB** / **797 KB gzip** (Issue PDF writer and Latin paper fonts). `src/main.ts` statically imports `./document/print.ts`.
+
+Crawling every hashed JS/CSS the site graph names (87 files):
+
+- **17.51 MB** uncompressed / **5.34 MB** gzip-6
+- After first screen (not in the HTML preload list): `art-bundle-D75WUQJ6.js` 6,484 KB / 1,468 KB gzip; `heic-decode-DXEbNNxu.js` 1,994 KB / 700 KB gzip; `fill-style-bind-CLEhnOOv.js` 1,427 KB / 453 KB gzip; `context-menu-bind-DWN2Z9gY.js` 1,047 KB / 298 KB gzip; `main-BwGFVIey.js` 817 KB / 244 KB gzip; `fontkit.es-cWruE0Rr.js` 697 KB / 322 KB gzip; `xlsx-DwRHmDrW.js` 481 KB / 154 KB gzip.
+
+First visit also fetches sample jobs (only when the browser has no jobs yet):
+
+- `seed/sample-school.json` 698 KB, `Cache-Control: no-cache`, `cf-cache-status: DYNAMIC`
+- `seed/sample-two-story.json` 215 KB, same
+
+Files: `first-load-assets.json`, `crawled-assets.json`, `crawled-assets.tsv`.
+
+Repo fonts for Issue PDF Japanese/emoji (not the first HTML preload; used when a PDF has those characters):
+
+- `src/document/paper-fonts/unicode/JP.ttf.deflate` 3.2 MB
+- `src/document/paper-fonts/unicode/Emoji.ttf.deflate` 568 KB
+
+## Big job (made-up "Big Hospital")
+
+Built with `scripts/perf/make-scale-jobs.ts`: 500 Devices, 60 Sheets, 1,199,381 byte `.plt` (v2 shared `files` table).
+
+| Step | Time on this VM |
+| --- | ---: |
+| `parsePlot` | 772 ms each (5 runs after warmup) |
+| `serializePlot` | 6.6 ms each |
+| `JSON.stringify` of the document (undo snapshot) | 7.2 ms, 905 KB |
+| `applyAction` `renameProject` | 715 ms |
+| 50 `dropDevice` in a row | 36,856 ms (**737 ms each**) |
+| Building the job (`make-scale-jobs.ts`) | about 156 s wall clock |
+
+`applyAction` always runs `syncStep` (`src/document/model.ts`): schedules, risers, walls, patching, page numbers, and the rest of the set, even for one new Device.
+
+Older desk paint numbers (already in-repo, `docs/ui/build-v3/scale-perf/PERF.md`, 500 Devices): drag-release 206 ms, Ctrl+A 178 ms, undo 193 ms, open 2,235 ms. Those are "after" a paint pass; they do not include today's 737 ms `applyAction`.
+
+File: `big-hospital-bench.json`.
+
+## Module size (this checkout)
+
+| Area | Files | Lines / disk |
+| --- | ---: | --- |
+| `src/` | 2,022 | ~383k lines, 57 MB |
+| `src/main.ts` | 1 | 9,989 lines, ~261 import lines |
+| `src/document/model.ts` | 1 | 5,609 lines; `PlotAction` union; `applyActionCore` has 234 `case "` arms |
+| `test/**/*.test.ts` | 1,313 | CI comments still say 542 |
+| `clickup-rebuilds/` | 633 tracked | 5.6 MB, not imported by the app |
+| `.scratch/` | 198 tracked | 13 MB |
+| `vendor-art/` | — | 19 MB on disk, loaded only via `/api/vendor-art` |
+| Madge circular imports in `src/**/*.ts` | 270 chains | mostly `document/` |
+
+`isNightly()`: 11 call sites in `src/`. Labor sources under `src/document/labor/` are statically imported from `src/main.ts` and `src/agent/commands.ts`.
+
+## Sister apps
+
+Survey cloned to `/tmp/suite-audit/Survey`. Walkthru (`IsaiahCalvo/Walkthu` and `Walkthru`) is not readable with this run's GitHub token, so Walkthru paths come from `docs/suite/SUITE-RULES.md` and Survey's suite URL list only.
+
+Suite colour/motion tokens, shared-auth cookie chunking, and job transfer clients are parallel copies, not one package.
+
+## GitHub issues already covering Japanese PDF drawing
+
+- [#694](https://github.com/IsaiahCalvo/Plot/issues/694) closed: blank Japanese/emoji in Issue PDF (Noto subsetter). Tests `test/issue-pdf-unicode-694.test.ts` pass on this branch.
+- [#733](https://github.com/IsaiahCalvo/Plot/issues/733) still open: schedule column overflow. Wrap fix is in live branch via PR 735 / KAL-905; layout still uses hardcoded `unicodeFaceUnits` instead of the PDF font's own widths.
