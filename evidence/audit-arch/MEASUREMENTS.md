@@ -125,7 +125,16 @@ First drop click opened Add a Page (hit the tab +). Retry landed C-1-72.
 
 ### Memory
 
-`memory-session.json`. 30-minute loop. Early: 174 MB heap at open, 199 MB after first schedule (nodes 13k→64k), then flat at 1.4 min. End-of-session numbers appended when the run finishes.
+`memory-session.json`. 30 minutes, 207 loops, 43 samples, GC before each sample.
+
+| | open | 30 min | delta |
+| --- | ---: | ---: | ---: |
+| JSHeapUsedSize | 182.5 MB | 213.7 MB | +31 MB raw / +26 MB on 3-sample averages |
+| Nodes | 13,283 | 493,263 | +479,980 |
+| JSEventListeners | 1,095 | 21,925 | +20,830 |
+| Documents | 2 | 8 | +6 (first schedule) |
+
+JS heap after GC is not a 30 MB+ leak by the script’s own bar. DOM nodes and listeners rise linearly the whole session.
 
 ## GitHub issues already covering Japanese PDF drawing
 
