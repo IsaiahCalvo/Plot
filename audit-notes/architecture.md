@@ -36,6 +36,7 @@ Made-up data only. No sign-in. No hosting setting changes.
 | [772](https://github.com/IsaiahCalvo/Plot/issues/772) | medium | PR checks still say 542 tests and skip untouched files |
 | [773](https://github.com/IsaiahCalvo/Plot/issues/773) | low | clickup-rebuilds and .scratch are 18 MB the app never loads |
 | [774](https://github.com/IsaiahCalvo/Plot/issues/774) | medium | Issue PDF still loads fontkit and a 3.2 MB Japanese face |
+| [775](https://github.com/IsaiahCalvo/Plot/issues/775) | high | The desk loads the spreadsheet engine (2.5 MB) before any schedule is open |
 
 Already open, commented only:
 
@@ -49,13 +50,20 @@ Sister Survey issues: [2116](https://github.com/IsaiahCalvo/Survey/issues/2116) 
 
 https://github.com/IsaiahCalvo/Plot/blob/qa-evidence/evidence/audit-arch/MEASUREMENTS.md
 
-### Next
+## Pass 2 — more first-load (2026-12-07)
 
-- Dead-code scan (knip / unused exports)
-- Line-level suite copies in `src/suite/` vs Survey (Walkthru still blocked)
-- Whether `xlsx` is only Labor/patching (to fold into #765/#770)
-- Re-measure desk paint on Big Hospital in a browser if Playwright browsers exist
-- Confirm no other open [Audit-Arch] besides 748 + this pass
+- `xlsx` is also patching/schedules, not Labor-only. Do not fold it into #770.
+- Heuristic unused-file scan was too noisy (agent CLI modules). No dead-code issue filed.
+- HTML also preloads pdfjs (394 KB) and contracts (586 KB). Comment on #765.
+- Filed #775: jspreadsheet-ce via schedule-grid on main.ts boot (2.47 MB / 751 KB gzip).
+- Walkthru still unreadable. `src/suite/` is 12 files (~1.9k lines); no second kvjob issue (#748 stands).
+
+### Next (if another session)
+
+- Line-level suite copies vs Survey `_shared/suite/`
+- Browser paint of Big Hospital (Playwright browsers not confirmed here)
+- knip once a config exists
+- Dual `pdfjs` chunks (394 KB + a 59 B stub) if they both parse
 
 ## Key numbers (do not round in issues)
 
