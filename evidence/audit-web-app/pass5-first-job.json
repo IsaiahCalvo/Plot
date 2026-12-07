@@ -1,0 +1,6 @@
+{
+  "next": null,
+  "toast": "Created First Job · place the floor plan on B01",
+  "body": "Template\nBlocks\nLibraries\nSearch Blocks\nImport Stencil / CAD Blocks\nUpload Image as Custom Block\nCameras\nIP\n58\nVerkada CD43\nC\nVerkada CD53\nC\nVerkada CD63\nC\nVerkada CD43-E\nC\nVerkada CD52-E\nC\nVerkada CD53-E\nC\nMore cameras (52)\nDoors\n4\nCard reader\nCR\nWireless lock gateway\nGW\nDoor\nD\nDoor contact\nDC\nMotions\nMotion\nMD\nButtons\nPush button\nPB\nACP\nIP\nAccess panel\nACP\nIntercoms\nIP\nIntercom\nIC\nSwitches\nIP\nSwitch\nSW\nWAPs\nIP\nWireless AP\nWAP\nData outlets\nData outlet\nDO\nFurniture\n3\nChair\nFN\nTable\nFN\nSofa\nFN\nPaging\n6\nSpeaker\nSPK\nHorn\nHRN\nIP speaker\nIPS\nAmplifier\nAMP\nPaging adapter\nPA\nPaging microphone\nPH\nLENS IP\nIP\n2\nLENS IP\nLENS\nLockdown button\nLDB\nLENS\n14\nLENS-2\nLENS\nLENS-3\nLENS\nLENS-3 RF receiver\nWR\nLENS-3 wireless horn\nWHN\nLENS-3 solar panel charger\nSPC\nLENS-3 antenna\nANT\nMore lens (8)\nClocks\n7\nWireless clock\nCW\nGym clock (guard)\nCWG\nTwo-sided clock\nCWD\nDigital clock\nDW\nWired clock\nCL\nClock repeater",
+  "printSet": true
+}

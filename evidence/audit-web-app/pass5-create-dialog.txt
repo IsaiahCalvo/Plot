@@ -1,0 +1,11 @@
+New Project
+Job folder
+Project name
+Blank
+Job templates
+Systems
+Prints in every title block. You can change it later.
+Job number (optional)
+Prints only when you type one.
+Cancel
+Create

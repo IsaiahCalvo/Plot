@@ -1,0 +1,23 @@
+{
+  "f1": true,
+  "qmark": true,
+  "snapBefore": "true",
+  "snapAfter": "false",
+  "cmd": "Actions\nBlocks",
+  "zBefore": "31%",
+  "zFit": "31%",
+  "afterSpace": {
+    "armed": "select",
+    "toast": null,
+    "hud": null
+  },
+  "afterF2": {
+    "rename": true,
+    "dialog": "\n        Project settings\n        These are the same on every Page in this job.\n    \n      \n        \n        Project\n      \n      \n    Name\n    Pages3Add front Pages\n    \n    \n      \n        \n        "
+  },
+  "afterCtrlG": {
+    "toast": "Pick something before you Group",
+    "dialog": "\n        Project settings\n        These are the same on every Page in this job.\n    \n      \n        \n        Project\n      \n      \n    Name\n    Pages3Add front Pages\n    \n    \n      \n        \n        ",
+    "bodyHit": "Group"
+  }
+}

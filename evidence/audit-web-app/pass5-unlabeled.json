@@ -1,0 +1,471 @@
+{
+  "count": 41,
+  "hoverTips": [
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Menu",
+      "tip": "Menu",
+      "key": "",
+      "w": 43,
+      "h": 34,
+      "x": 0,
+      "y": 5,
+      "cls": "rail-btn",
+      "attrs": [
+        "data-toggle-chrome=file"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Home",
+      "tip": "Home",
+      "key": "",
+      "w": 43,
+      "h": 34,
+      "x": 0,
+      "y": 39,
+      "cls": "rail-btn",
+      "attrs": [],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Pages",
+      "tip": "Pages",
+      "key": "Alt 1",
+      "w": 43,
+      "h": 34,
+      "x": 0,
+      "y": 85,
+      "cls": "rail-btn",
+      "attrs": [
+        "data-left-panel=sheets"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Layers",
+      "tip": "Layers",
+      "key": "Alt 2",
+      "w": 43,
+      "h": 34,
+      "x": 0,
+      "y": 119,
+      "cls": "rail-btn",
+      "attrs": [
+        "data-left-panel=layers"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Template",
+      "tip": "Template",
+      "key": "Alt 3",
+      "w": 43,
+      "h": 34,
+      "x": 0,
+      "y": 165,
+      "cls": "rail-btn",
+      "attrs": [
+        "data-left-panel=stencil"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Schedules",
+      "tip": "Schedules",
+      "key": "Alt 4",
+      "w": 43,
+      "h": 34,
+      "x": 0,
+      "y": 199,
+      "cls": "rail-btn",
+      "attrs": [
+        "data-left-panel=schedules"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Typicals",
+      "tip": "Typicals",
+      "key": "Alt 5",
+      "w": 43,
+      "h": 34,
+      "x": 0,
+      "y": 233,
+      "cls": "rail-btn",
+      "attrs": [
+        "data-left-panel=typicals"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Closets and riser",
+      "tip": "Closets and riser",
+      "key": "Alt 6",
+      "w": 43,
+      "h": 34,
+      "x": 0,
+      "y": 267,
+      "cls": "rail-btn",
+      "attrs": [
+        "data-left-panel=closets"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Links",
+      "tip": "Links",
+      "key": "Alt 7",
+      "w": 43,
+      "h": 34,
+      "x": 0,
+      "y": 301,
+      "cls": "rail-btn",
+      "attrs": [
+        "data-left-panel=links"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Keynotes",
+      "tip": "Keynotes",
+      "key": "Alt 8",
+      "w": 43,
+      "h": 34,
+      "x": 0,
+      "y": 347,
+      "cls": "rail-btn",
+      "attrs": [
+        "data-left-panel=notes"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Annotations",
+      "tip": "Annotations",
+      "key": "Alt 9",
+      "w": 43,
+      "h": 34,
+      "x": 0,
+      "y": 381,
+      "cls": "rail-btn",
+      "attrs": [
+        "data-left-panel=markups"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "History",
+      "tip": "History",
+      "key": "",
+      "w": 43,
+      "h": 34,
+      "x": 0,
+      "y": 415,
+      "cls": "rail-btn",
+      "attrs": [
+        "data-left-panel=history"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Keyboard shortcuts",
+      "tip": "Keyboard shortcuts",
+      "key": "Alt Q",
+      "w": 43,
+      "h": 34,
+      "x": 0,
+      "y": 857,
+      "cls": "rail-btn",
+      "attrs": [],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Add Page",
+      "tip": "Add a Page to Section B",
+      "key": "",
+      "w": 24,
+      "h": 24,
+      "x": 256,
+      "y": 11,
+      "cls": "tab-add",
+      "attrs": [],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Views",
+      "tip": "Views: one Page, a split, or the whole set",
+      "key": "",
+      "w": 24,
+      "h": 24,
+      "x": 289,
+      "y": 11,
+      "cls": "icon-btn strip-split tab-views",
+      "attrs": [],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Pan",
+      "tip": "Pan",
+      "key": "Hold Space",
+      "w": 28,
+      "h": 28,
+      "x": 498,
+      "y": 851,
+      "cls": "dock-btn",
+      "attrs": [
+        "data-desk-tool=pan"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Select",
+      "tip": "Select",
+      "key": "V",
+      "w": 28,
+      "h": 28,
+      "x": 528,
+      "y": 851,
+      "cls": "dock-btn",
+      "attrs": [
+        "data-desk-tool=select"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Wall",
+      "tip": "Wall",
+      "key": "W ↵",
+      "w": 28,
+      "h": 28,
+      "x": 564,
+      "y": 851,
+      "cls": "dock-btn",
+      "attrs": [
+        "data-desk-tool=wall"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Elements tools",
+      "tip": "Elements tools",
+      "key": "",
+      "w": 16,
+      "h": 28,
+      "x": 592,
+      "y": 851,
+      "cls": "dock-caret ",
+      "attrs": [
+        "data-flyout=g-elements"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Line",
+      "tip": "Line",
+      "key": "L ↵",
+      "w": 28,
+      "h": 28,
+      "x": 616,
+      "y": 851,
+      "cls": "dock-btn",
+      "attrs": [
+        "data-desk-tool=line"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Lines tools",
+      "tip": "Lines tools",
+      "key": "",
+      "w": 16,
+      "h": 28,
+      "x": 644,
+      "y": 851,
+      "cls": "dock-caret ",
+      "attrs": [
+        "data-flyout=g-lines"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Rectangle",
+      "tip": "Rectangle",
+      "key": "R ↵",
+      "w": 28,
+      "h": 28,
+      "x": 668,
+      "y": 851,
+      "cls": "dock-btn",
+      "attrs": [
+        "data-desk-tool=rectangle"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Annotations tools",
+      "tip": "Annotations tools",
+      "key": "",
+      "w": 16,
+      "h": 28,
+      "x": 696,
+      "y": 851,
+      "cls": "dock-caret ",
+      "attrs": [
+        "data-flyout=g-shapes"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Dimension",
+      "tip": "Dimension",
+      "key": "D ↵",
+      "w": 28,
+      "h": 28,
+      "x": 720,
+      "y": 851,
+      "cls": "dock-btn",
+      "attrs": [
+        "data-desk-tool=dimension"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Annotate tools",
+      "tip": "Annotate tools",
+      "key": "",
+      "w": 16,
+      "h": 28,
+      "x": 748,
+      "y": 851,
+      "cls": "dock-caret ",
+      "attrs": [
+        "data-flyout=g-annotate"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Import plan or data",
+      "tip": "Import plan or data",
+      "key": "",
+      "w": 28,
+      "h": 28,
+      "x": 772,
+      "y": 851,
+      "cls": "dock-btn",
+      "attrs": [],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Place tools",
+      "tip": "Place tools",
+      "key": "",
+      "w": 16,
+      "h": 28,
+      "x": 800,
+      "y": 851,
+      "cls": "dock-caret ",
+      "attrs": [
+        "data-flyout=g-place"
+      ],
+      "liveTip": null
+    },
+    {
+      "place": "desk-idle",
+      "unlabeled": true,
+      "text": "",
+      "aria": "Move",
+      "tip": "Move",
+      "key": "M ↵",
+      "w": 28,
+      "h": 28,
+      "x": 824,
+      "y": 851,
+      "cls": "dock-btn",
+      "attrs": [
+        "data-desk-tool=move"
+      ],
+      "liveTip": null
+    }
+  ]
+}

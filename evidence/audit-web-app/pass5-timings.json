@@ -1,0 +1,46 @@
+[
+  {
+    "name": "empty-home-first-paint",
+    "ms": 4392,
+    "slow": true,
+    "jank": true
+  },
+  {
+    "name": "click-new-project",
+    "ms": 543,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "create-first-job",
+    "ms": 683,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "open-desk-for-icons",
+    "ms": 3429,
+    "slow": true,
+    "jank": true
+  },
+  {
+    "name": "open-shortcuts-alt-q",
+    "ms": 419,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "open-shortcuts-f1",
+    "ms": 313,
+    "slow": false,
+    "jank": false,
+    "open": true
+  },
+  {
+    "name": "open-shortcuts-question",
+    "ms": 314,
+    "slow": false,
+    "jank": false,
+    "open": true
+  }
+]

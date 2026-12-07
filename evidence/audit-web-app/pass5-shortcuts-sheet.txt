@@ -1,0 +1,181 @@
+Keyboard shortcuts
+How keys work
+Type a command, then Enter or Space
+W ↵
+Repeat the last command
+Space
+Search actions, Blocks and Typicals
+Ctrl K
+Stop, or step back out of a mode
+Esc
+Select and view
+Select
+V ↵
+Pan
+Space drag
+Zoom about the pointer
+Ctrl wheel
+Fit page
+Ctrl 0
+Fit width
+Ctrl 1
+Zoom in, out
+Ctrl +, Ctrl −
+Zoom to selection
+⇧ Z
+Minimap
+⇧ M
+Find a Block
+Ctrl F
+Find next, the one before
+⇧ F4, Ctrl ⇧ F4
+Find and replace words
+Ctrl H
+Next, previous Page
+Ctrl PgDn, Ctrl PgUp
+Modes
+Work the plan (Viewport mode)
+Double-click plan
+Work the title block
+Double-click block
+Back to the Page
+Esc
+15° steps while drawing
+Shift
+Draw
+Line
+L ↵
+Wall
+W ↵
+Arrow
+A ↵
+Polyline
+PL ↵
+Rectangle
+R ↵
+Circle
+C ↵
+Polygon
+POL ↵
+Cloud
+G ↵
+Hatch
+H ↵
+Pen
+P ↵
+Highlighter
+HL ↵
+Text box
+T ↵
+Callout
+K ↵
+Dimension
+D ↵
+Match line
+ML ↵
+Location
+Z ↵
+Location divider
+DV ↵
+Opening
+OP ↵
+Pathway
+PW ↵
+Modify
+Move
+M ↵
+Copy
+CO ↵
+Rotate
+RO ↵
+Scale
+SC ↵
+Mirror
+MI ↵
+Trim
+X ↵
+Offset
+O ↵
+Fillet
+F ↵
+Erase
+E ↵
+Delete
+Del
+Undo
+Ctrl Z
+Redo
+Ctrl Y, Ctrl ⇧ Z
+Group, ungroup
+Ctrl G, Ctrl ⇧ G
+Copy, cut, paste
+Ctrl C, Ctrl X, Ctrl V
+Paste in place
+Ctrl ⇧ V
+Duplicate
+Ctrl D
+Select all
+Ctrl A
+Place
+Block from the Template
+/
+Pick the Block on a tile
+↵
+Drop it at the cursor
+Arrows, ↵
+Keynotes frame
+N ↵
+Keynote
+B ↵
+Panels
+Show or hide the panel
+F7
+Left panels, in order
+Alt 1 to Alt 9
+Fold the left panel
+Alt 0
+Go to the card on the right
+Alt ↵
+Layers
+F9
+Find a setting or command
+Ctrl K
+Snap on or off
+F3
+Snap tracking on or off
+F11
+Polar tracking on or off
+F10
+Ortho on or off
+F8
+File
+Save now
+Ctrl S
+Issue the set to PDF
+Ctrl P
+This sheet
+Alt Q, F1, ?
+Menus and windows
+Open the right-click menu
+ContextMenu
+Walk a menu
+↑ ↓, Home, End
+Pick in a menu
+↵ or Space
+Close a menu or window
+Esc
+Next, previous pane
+F6, ⇧ F6
+Terminal table
+Next field
+Tab
+Same field, next row
+↵
+Add a terminal below
+Ctrl ↵
+Delete the terminal
+Ctrl Del
+Move the terminal up
+Alt ↑
+Move the terminal down
+Alt ↓
