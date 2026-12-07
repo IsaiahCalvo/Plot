@@ -186,6 +186,8 @@ Production Big Hospital: **4,027 ms** wall (417 + 2,725), 491 devices. `plot.kal
 
 Nightly tip moved `85c5d4a9b` → `59c57b9b1` (KAL-908 layout: job tabs, docked rail, Cmd+0). Touches `src/main.ts` (+100) and chrome, not `schedule-grid.ts`. Rechecked on a worktree production build of `59c57b9b1`: idle still 0 nodes; 8 Door Schedule loops still **+88,216 nodes / +2,693 listeners** (was +136,770 / +4,614 on `85c5d4a9b`). Still leaking; #789 stays open. One Door Schedule open is a **patch** (`__plotPaints` full 8→8, patch 2→3); Escape did not close it. Boot already ran 8 full paints. #765–#775 unchanged by this commit (no print/bundle/`syncStep`/CI/host edits).
 
+3-hour watch (05:33–08:34 UTC, 10-minute polls): no further Nightly commits after `59c57b9b1`. One fetch auth blip at 06:03 recovered on retry. Idle probe: `__plotPaints` on one Door Schedule open (`watch-probe-paints.json`).
+
 ## Key numbers (do not round in issues)
 
 - First HTML graph: 4.16 MB / 1.39 MB gzip; print chunk 2,557 KB / 797 KB gzip
