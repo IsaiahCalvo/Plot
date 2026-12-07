@@ -8,7 +8,7 @@ import { siteKey } from "./turnstile.ts";
  */
 import { icon } from "../shell/icons.ts";
 import { canEdit, type ElsewhereJob, type SuiteProject } from "./suite-jobs.ts";
-import { inviteStatus, type ProjectInvite, type ProjectInviteRole } from "./suite-invites.ts";
+import { inviteRoleWords, inviteStatus, joinedBelowInvite, type ProjectInvite, type ProjectInviteRole } from "./suite-invites.ts";
 import type { SuiteState } from "./suite-account.ts";
 
 export type SuiteDialog =
@@ -190,7 +190,7 @@ function invitesHtml(part: InvitePart): string {
             .map(
               (invite) => `
             <li class="suite-invite" data-invite-row="${esc(invite.id)}">
-              <span class="suite-invite-text"><span class="suite-invite-email">${esc(invite.email)}</span><span class="field-hint">${esc(invite.role === "editor" ? "Can edit" : "Can view")} · <span${invite.state === "joined" ? ' class="is-ok"' : ""}>${esc(inviteStatus(invite))}</span></span></span>
+              <span class="suite-invite-text"><span class="suite-invite-email">${esc(invite.email)}</span><span class="field-hint">${esc(inviteRoleWords(invite))} · <span${invite.state === "joined" && !joinedBelowInvite(invite) ? ' class="is-ok"' : ""}>${esc(inviteStatus(invite))}</span></span></span>
               ${invite.state === "joined" ? "" : `<button type="button" class="p-btn is-ghost" data-invite-resend="${esc(invite.id)}" ${off}>Resend</button>
               <button type="button" class="p-btn is-ghost" data-invite-cancel="${esc(invite.id)}" ${off}>Cancel invite</button>`}
             </li>`,

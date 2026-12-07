@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LandingPlot } from "../src/sheet/chrome-ui.ts";
 import * as account from "../src/suite/suite-account.ts";
-import { inviteMailWords, inviteStatus, isEmail, newInviteRow, newInviteToken, readProjectInvite } from "../src/suite/suite-invites.ts";
+import { inviteMailWords, inviteRoleWords, inviteStatus, isEmail, joinedBelowInvite, newInviteRow, newInviteToken, readProjectInvite } from "../src/suite/suite-invites.ts";
 import { suiteDialogHtml, type InvitePart } from "../src/suite/suite-landing.ts";
 import { bindSuiteLanding, openShareFor, startSuiteLanding, suiteDialogNow } from "../src/suite/suite-main.ts";
 
@@ -44,10 +44,11 @@ describe("Plot project invites", () => {
     expect(readProjectInvite(row, NOW)).toEqual({
       id: "i1",
       email: "friend@example.com",
-      // The wanted role shows, even when a Free account joins as viewer for now.
+      // role is the access invited with; joinedAs, once joined, is the access they got.
       role: "editor",
       state: "invited",
       expiresAt: "2026-12-10T12:00:00Z",
+      joinedAs: null,
     });
     expect(readProjectInvite({ ...row, accepted_at: "2026-12-03T11:00:00Z" }, NOW)?.state).toBe("joined");
     expect(readProjectInvite({ ...row, expires_at: "2026-12-01T00:00:00Z" }, NOW)?.state).toBe("expired");
@@ -134,8 +135,9 @@ describe("Share dialog's Invite people", () => {
     expect(html(part({ list: null })).match(/is-placeholder/g)).toHaveLength(2);
     const list = html(part({
       list: [
-        { id: "a", email: "a@x.co", role: "viewer", state: "invited", expiresAt: null },
-        { id: "b", email: "b@x.co", role: "editor", state: "joined", expiresAt: null },
+        { id: "a", email: "a@x.co", role: "viewer", state: "invited", expiresAt: null, joinedAs: null },
+        { id: "b", email: "b@x.co", role: "editor", state: "joined", expiresAt: null, joinedAs: "editor" },
+        { id: "c", email: "c@x.co", role: "editor", state: "joined", expiresAt: null, joinedAs: "viewer" },
       ],
     }));
     expect(list).toContain('data-invite-resend="a"');
@@ -143,6 +145,29 @@ describe("Share dialog's Invite people", () => {
     // Someone who joined needs no second email and has no invite to cancel.
     expect(list).not.toContain('data-invite-resend="b"');
     expect(list).toContain('Can edit · <span class="is-ok">Joined</span>');
+    // A free account invited to edit joined as a viewer: the list says so (Plot #824).
+    expect(list).toContain("Can view · <span>Joined. Invited to edit, but a free Survey account can only view until it upgrades.</span>");
+  });
+
+  it("shows the access a person joined with, not the access they were invited with (Plot #824)", () => {
+    const joined = { ...row, accepted_at: "2026-12-04T09:00:00Z", accepted_by: "u2", accepted_role: "viewer" };
+    const downgraded = readProjectInvite(joined, NOW)!;
+    expect(downgraded).toMatchObject({ role: "editor", state: "joined", joinedAs: "viewer" });
+    expect(joinedBelowInvite(downgraded)).toBe(true);
+    expect(inviteRoleWords(downgraded)).toBe("Can view");
+    expect(inviteStatus(downgraded)).toContain("can only view until it upgrades");
+
+    // After they upgrade, their live row in the Project wins over accepted_role.
+    const upgraded = readProjectInvite(joined, NOW, new Map([["u2", "editor"]]))!;
+    expect(upgraded.joinedAs).toBe("editor");
+    expect(joinedBelowInvite(upgraded)).toBe(false);
+    expect(inviteRoleWords(upgraded)).toBe("Can edit");
+    expect(inviteStatus(upgraded)).toBe("Joined");
+
+    // Not joined yet: the list shows the access the invite gives.
+    const open = readProjectInvite(row, NOW)!;
+    expect(open.joinedAs).toBeNull();
+    expect(inviteRoleWords(open)).toBe("Can edit");
   });
 
   it("keeps what was typed across a repaint and shows errors as alerts", () => {

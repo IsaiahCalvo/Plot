@@ -14,10 +14,39 @@ export type ProjectInviteRole = "viewer" | "editor";
 export type ProjectInvite = {
   readonly id: string;
   readonly email: string;
+  /** The access the owner invited them with. */
   readonly role: ProjectInviteRole;
   readonly state: "invited" | "joined" | "expired";
   readonly expiresAt: string | null;
+  /**
+   * The access they really have once joined. Survey gives a free account view
+   * access even when the invite said Can edit (accepted_role, or the person's
+   * live row in the Project). Null until they join.
+   */
+  readonly joinedAs: JoinedRole | null;
 };
+
+export type JoinedRole = "viewer" | "commenter" | "editor";
+
+function readJoinedRole(value: unknown): JoinedRole | null {
+  if (value === "editor" || value === "owner") return "editor";
+  if (value === "commenter") return "commenter";
+  if (value === "viewer") return "viewer";
+  return null;
+}
+
+/** True when they joined with less access than the invite gave. */
+export function joinedBelowInvite(invite: ProjectInvite): boolean {
+  return invite.state === "joined" && invite.role === "editor" && invite.joinedAs !== null && invite.joinedAs !== "editor";
+}
+
+/** The access words in the list: what they have once joined, else what the invite gives. */
+export function inviteRoleWords(invite: ProjectInvite): string {
+  const role = invite.state === "joined" && invite.joinedAs ? invite.joinedAs : invite.role;
+  if (role === "editor") return "Can edit";
+  if (role === "commenter") return "Can comment";
+  return "Can view";
+}
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -30,8 +59,16 @@ export function isEmail(value: string): boolean {
   return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
-/** A Project invite row as Survey stores it, or null when it is not a live person invite. */
-export function readProjectInvite(row: Record<string, unknown>, now = Date.now()): ProjectInvite | null {
+/**
+ * A Project invite row as Survey stores it, or null when it is not a live person invite.
+ * liveRoles maps a person's user id to their role in the Project now, which wins
+ * over the invite's accepted_role (it changes when they upgrade or the owner edits it).
+ */
+export function readProjectInvite(
+  row: Record<string, unknown>,
+  now = Date.now(),
+  liveRoles: ReadonlyMap<string, string> = new Map(),
+): ProjectInvite | null {
   const id = typeof row.id === "string" ? row.id : "";
   const email = typeof row.target_email === "string" ? row.target_email : "";
   if (!id || !email || row.revoked_at) return null;
@@ -39,7 +76,10 @@ export function readProjectInvite(row: Record<string, unknown>, now = Date.now()
   const role: ProjectInviteRole = wanted === "editor" || wanted === "owner" ? "editor" : "viewer";
   const expiresAt = typeof row.expires_at === "string" ? row.expires_at : null;
   const expired = expiresAt !== null && Date.parse(expiresAt) <= now;
-  return { id, email, role, state: row.accepted_at ? "joined" : expired ? "expired" : "invited", expiresAt };
+  const joined = Boolean(row.accepted_at);
+  const live = typeof row.accepted_by === "string" ? liveRoles.get(row.accepted_by) : undefined;
+  const joinedAs = joined ? readJoinedRole(live) ?? readJoinedRole(row.accepted_role) : null;
+  return { id, email, role, state: joined ? "joined" : expired ? "expired" : "invited", expiresAt, joinedAs };
 }
 
 /** The row Plot writes for a new invite; the token is a fresh 128-bit secret. */
@@ -65,6 +105,9 @@ export function newInviteToken(): string {
 
 /** The words under an invite in the list. */
 export function inviteStatus(invite: ProjectInvite): string {
+  if (joinedBelowInvite(invite)) {
+    return "Joined. Invited to edit, but a free Survey account can only view until it upgrades.";
+  }
   if (invite.state === "joined") return "Joined";
   if (invite.state === "expired") return "Invite ended. Resend it.";
   return "Invited, not accepted yet";
