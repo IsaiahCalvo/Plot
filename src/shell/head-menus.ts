@@ -84,9 +84,9 @@ function popHtml(key: HeadMenu, label: string, inner: string): string {
 /** Share's menu: sharing first, then every export below a rule (Survey's one Share button). */
 export function shareExportItems(view: AccountView): HeadItem[] {
   const share = shareMenuItems(view);
-  const exports: HeadItem[] = exportItems.map(([id, label, glyph]) => ({ id: `export-${id}`, label: EXPORT_WORDS[id] ?? label, icon: glyph }));
-  exports.splice(2, 0, "rule");
-  return [...share, ...(share.length ? ["rule" as const] : []), ...exports];
+  const item = ([id, label, glyph]: (typeof exportItems)[number]): HeadItem =>
+    ({ id: `export-${id}`, label: EXPORT_WORDS[id] ?? label, icon: glyph });
+  return [...share, ...(share.length ? ["rule" as const] : []), ...sendItems.map(item), "rule", ...fileExportItems.map(item)];
 }
 
 /** The Share button and its menu: an icon-only 28px chrome button, Export inside it. */
@@ -199,9 +199,12 @@ export function installHeadMenus(actions: HeadActions): void {
   }, true);
 }
 
-const exportItems = [
+const sendItems = [
   ["survey", "Send to Survey", "share"],
   ["walkthru", "Send to Walkthru", "share"],
+] as const;
+
+const fileExportItems = [
   ["pdf", "PDF", "file"],
   ["pptx", "PowerPoint (.pptx)", "sheet"],
   ["xlsx", "Excel Schedules (.xlsx)", "sheet"],
@@ -212,6 +215,8 @@ const exportItems = [
   ["kvjob", "Download Survey package (.kvjob)", "fileDown"],
   ["backup", "Save backup", "save"],
 ] as const satisfies readonly (readonly [string, string, IconName])[];
+
+const exportItems = [...sendItems, ...fileExportItems] as const;
 
 export type ExportFormat = (typeof exportItems)[number][0];
 
@@ -227,7 +232,7 @@ const EXPORT_WORDS: Partial<Record<ExportFormat, string>> = {
 export function exportMenuHtml(canExportCad: boolean): string {
   return `<dialog class="dialog export-menu" aria-labelledby="export-menu-title">
     <div class="export-menu-head"><h2 id="export-menu-title">Export</h2><form method="dialog"><button class="p-btn is-icon" aria-label="Close Export">${icon("x", 16)}</button></form></div>
-    ${exportItems.map(([id, label, glyph]) => `${id === "pdf" ? '<div class="menu-rule"></div>' : ""}
+    ${exportItems.map(([id, label, glyph]) => `${id === "pdf" ? '<div class="menu-rule" role="separator"></div>' : ""}
       <button type="button" class="menu-item" data-export-format="${id}" ${id === "dxf" && !canExportCad ? 'disabled title="Open a drawing to export CAD"' : ""}>${icon(glyph, 16)}<span>${label}</span></button>`).join("")}
   </dialog>`;
 }

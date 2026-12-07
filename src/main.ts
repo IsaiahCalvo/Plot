@@ -37,7 +37,8 @@ import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, 
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateStartHtml, pickedJobTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
 import { showHomeImport } from "./shell/home-import.ts";
-import { SURVEY_ORIGIN } from "./suite/suite-config.ts";
+import { showHomeProjectAccess } from "./shell/home-project-access.ts";
+import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
 import { bindHomeLibrary, homeProjects, localGroupFolder, homeProjectId, homeProjectMessage, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
@@ -361,7 +362,7 @@ import { takeOAuthIntent } from "./suite/oauth-intent.ts";
 import { showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, resetCreateShare, landingRows, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
 import { refreshSuite, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
-import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transferUrl, listProjectCrossAppAssets, type CrossAppAsset, type TransferTarget } from "./suite/suite-transfer.ts";
+import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transferUrl, listProjectCrossAppAssets, downloadSurveyAsset, usesSurveyPdf, type CrossAppAsset, type TransferTarget } from "./suite/suite-transfer.ts";
 import { fetchWalkTransfer, readWalkTransfer, walkTransferJobId, walkTransferNames, type WalkTransfer } from "./suite/walk-transfer.ts";
 import { installClientErrorReporter } from "./suite/client-errors.ts";
 import { installHeadMenus, setAccountSource, type ExportFormat } from "./shell/head-menus.ts";
@@ -1185,7 +1186,7 @@ function landingScope() {
   return {
     profile: suiteState(), account: { ...account, afterHtml: "" }, projects, selectedProject, plots, listTitle, projectMessage, loadingWalk,
     crossAppAssets: selectedShared && projectAssets?.key === `${suiteState().email}:${selectedShared.id}` ? projectAssets.rows : [],
-    transferToReview: Boolean(state.plotsListed && pendingTransfer && selectedShared?.id === pendingTransfer.projectId && canEditSuiteProject(selectedShared) && suiteState().online),
+    transferToReview: Boolean(state.plotsListed && pendingTransfer && selectedShared?.id === pendingTransfer.projectId && suiteState().online),
     projectReadOnly: Boolean(selectedShared && !canEditSuiteProject(selectedShared)),
     walkToReview: Boolean(state.plotsListed && pendingWalk && selectedShared?.id === pendingWalk.projectId && canEditSuiteProject(selectedShared) && suiteState().online),
   };
@@ -1290,16 +1291,6 @@ async function openLinkedSharedJob(): Promise<void> {
   }
 }
 
-function openHomeProjectAccess(projectId: string | undefined): void {
-  if (!isUuid(projectId)) {
-    sayNow("Share a document in a Kal Voe project to manage project access.");
-    return;
-  }
-  const url = new URL(SURVEY_ORIGIN);
-  url.searchParams.set("project", projectId);
-  window.location.assign(url);
-}
-
 const localProjectsKey = "plot.home.projects.v1";
 function savedHomeProjects(): { id: string; name: string; count: number }[] {
   try {
@@ -1314,7 +1305,7 @@ function openNewHomeProject(): void {
   const dialog = document.createElement("dialog");
   dialog.className = "dialog home-import";
   dialog.setAttribute("aria-label", "New project");
-  dialog.innerHTML = '<h2>New project</h2><form><label>Project name <input name="name" required maxlength="120"></label><p role="status"></p><button type="button" class="p-btn">Cancel</button> <button class="p-btn is-primary">Create project</button></form>';
+  dialog.innerHTML = '<h2>New project</h2><form><label>Project name <input name="name" data-kind="name" required maxlength="120"></label><p role="status"></p><button type="button" class="p-btn">Cancel</button> <button class="p-btn is-primary">Create project</button></form>';
   dialog.querySelector("button")!.onclick = () => dialog.close();
   dialog.querySelector("form")!.onsubmit = (event) => {
     event.preventDefault();
@@ -1353,11 +1344,31 @@ function openHomeImport(storageOnly = false): void {
     blank: () => openCreateDialog(),
     project: openNewHomeProject,
     file: importHomeFile,
+    surveyPdf: importHomeSurveyPdf,
   });
 }
 
-function importHomeFile(file: File): void {
+async function importHomeSurveyPdf(projectId: string, asset: CrossAppAsset): Promise<void> {
+  if (state.document || state.busy || loadingWalk) throw new Error("Wait for Plot to finish, then try again.");
+  const startingProject = landingView.projectId;
+  state.busy = true;
+  render();
+  try {
+    const session = await suiteSession();
+    if (!session) throw new Error("Sign in to import a Survey PDF.");
+    const file = await downloadSurveyAsset(projectId, asset);
+    await importHomeFile(file, { projectId, userId: session.user.id, startingProject });
+  } finally {
+    state.busy = false;
+    render();
+  }
+}
+
+type SurveyImportContext = { projectId: string; userId: string; startingProject: string | null };
+
+function importHomeFile(file: File, survey?: SurveyImportContext): void | Promise<void> {
   const title = file.name.replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]/g, " ").trim();
+  if (survey) return saveHomeSurveyPdf(file, title, survey);
   if (/\.kvjob$/i.test(file.name)) {
     void importHomePackage(file);
   } else {
@@ -1365,17 +1376,53 @@ function importHomeFile(file: File): void {
   }
 }
 
-async function importHomePackage(file: File): Promise<void> {
-  if (state.document || state.busy || loadingWalk) return;
+async function saveHomeSurveyPdf(file: File, title: string, context: SurveyImportContext): Promise<void> {
+  const source = await inspectUnderlayFile(file);
+  const candidate = title.replace(/[\u0000-\u001f]/g, " ").slice(0, PLOT_NAME_MAX).trim();
+  let name: string;
+  try {
+    name = validatePlotName(candidate, "Drawing name");
+  } catch {
+    name = "Survey plan";
+  }
+  const project = suiteState().projects.find((entry) => entry.id === context.projectId);
+  const session = await suiteSession();
+  if (session?.user.id !== context.userId || !project) throw new Error("Sign in to the same Kal Voe account and try again.");
+  const made = newProjectDocument({ name });
+  const sheet = allSheets(made).find((page) => page.kind === "plan");
+  if (!sheet) throw new Error("Plot couldn't create a floor plan.");
+  const drawing = applyAction({ document: made, action: { type: "placeUnderlay", sheetId: sheet.id, ...source } });
+  // The PDF is readable by project viewers. Only an editor can add the new drawing to the shared project.
+  const shared = canEditSuiteProject(project);
+  if (shared) await checkSuiteProjectEditor(project.id, context.userId);
+  if (state.document || landingView.projectId !== context.startingProject) {
+    throw new Error("The open project changed. Import the PDF again.");
+  }
+  const jobId = drawing.project.id;
+  const target = shared ? { ...drawing.project, suite: { jobId, projectId: project.id, projectName: project.name } } : drawing.project;
+  const document = { ...drawing, project: target, lastOpenSheetId: sheet.id };
+  const saved = await api<PlotResponse>("/api/plots/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jobFolder: jobId, document, fileName: `${jobId}.plt`, create: true, waitForCommit: true }),
+  });
+  state.busy = false;
+  await openExisting(saved.path);
+  await refreshAllPlots({ quiet: true });
+  if (state.openPath === saved.path) sayNow(shared ? `Imported ${name} into ${project.name}.` : `Imported ${name} to this device.`);
+}
+
+async function importHomePackage(file: File, surveyCopy?: { transfer: NonNullable<typeof pendingTransfer>; userId: string }): Promise<void> {
+  if (state.document || state.busy || (loadingWalk && !surveyCopy)) return;
   const projectId = landingView.projectId;
-  const isCurrent = () => !state.document && landingView.projectId === projectId;
+  const isCurrent = () => !state.document && landingView.projectId === projectId && (!surveyCopy || pendingTransfer === surveyCopy.transfer);
   try {
     if (file.size > 150 * 1024 * 1024) throw new Error("Use a package under 150 MB.");
-    const walk = readWalkFile(new Uint8Array(await file.arrayBuffer()), "any");
+    const walk = readWalkFile(new Uint8Array(await file.arrayBuffer()), surveyCopy ? "survey" : "any");
     if (!isCurrent()) return;
     const { title } = walkTransferNames(walk.pkg.job?.name, crypto.randomUUID());
     const made = newProjectDocument({ name: title });
-    const project = suiteState().projects.find((entry) => entry.id === projectId);
+    const project = surveyCopy ? undefined : suiteState().projects.find((entry) => entry.id === projectId);
     const before = project && canEditSuiteProject(project)
       ? { ...made, project: { ...made.project, suite: { jobId: made.project.id, projectId: project.id, projectName: project.name } } }
       : made;
@@ -1384,6 +1431,9 @@ async function importHomePackage(file: File): Promise<void> {
       state.busy = true;
       try {
         const document = await settleWalkImport(before, plan, measureOfUnderlay);
+        if (surveyCopy && (await suiteSession())?.user.id !== surveyCopy.userId) {
+          throw new Error("Sign in to the same Kal Voe account and try again.");
+        }
         if (!isCurrent()) throw new Error("The project changed. Open the package again.");
         if (before.project.suite && !canEditSuiteProject(suiteState().projects.find((entry) => entry.id === projectId))) {
           throw new Error("You need edit access to import into this project.");
@@ -1394,6 +1444,7 @@ async function importHomePackage(file: File): Promise<void> {
           body: JSON.stringify({ jobFolder: localGroupFolder(projectId) ?? made.project.id, document,
             fileName: `${made.project.id}.plt`, create: true, waitForCommit: true }),
         });
+        if (surveyCopy) finishWalkTransfer();
         state.busy = false;
         await openExisting(saved.path);
         await refreshAllPlots({ quiet: true });
@@ -1402,7 +1453,7 @@ async function importHomePackage(file: File): Promise<void> {
         state.busy = false;
         render();
       }
-    }, { newDocumentIn: project?.name ?? "Plot" });
+    }, { newDocumentIn: project?.name ?? "Plot on this device" });
   } catch (error) {
     sayNow(error instanceof Error ? error.message : "Plot couldn't open that package.", "error");
   }
@@ -1418,14 +1469,26 @@ function bindHome(): void {
     attemptedTransfer = pendingTransfer.transferId;
     queueMicrotask(() => void reviewWalkTransfer());
   }
-  document.querySelector("[data-empty-desk] .landing-layout")?.addEventListener("click", (event) => {
+  const layout = document.querySelector<HTMLElement>("[data-empty-desk] .landing-layout");
+  layout?.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     const view = target?.closest<HTMLButtonElement>("[data-home-view]");
     const project = target?.closest<HTMLButtonElement>("[data-home-project]");
     const template = target?.closest<HTMLButtonElement>("[data-home-template]")?.dataset.homeTemplate;
     const restore = target?.closest<HTMLElement>("[data-home-restore]")?.dataset.homeRestore;
     const send = target?.closest<HTMLElement>("[data-home-send]");
-    if (restore) {
+    layout.querySelectorAll<HTMLDetailsElement>(".home-row-actions[open], .home-profile[open]").forEach((menu) => {
+      if (send || !menu.contains(target)) menu.open = false;
+    });
+    const surveyImport = target?.closest<HTMLButtonElement>("[data-home-survey-import]");
+    if (surveyImport && scope.selectedProject) {
+      const asset = scope.crossAppAssets.find((entry) => entry.id === surveyImport.dataset.homeSurveyImport && usesSurveyPdf(entry));
+      if (asset) {
+        sayNow(`Importing ${asset.name}…`);
+        void importHomeSurveyPdf(scope.selectedProject.id, asset).catch((error: unknown) =>
+          sayNow(error instanceof Error ? error.message : "Plot couldn't import that PDF. Try again.", "error"));
+      }
+    } else if (restore) {
       try { updateArchive(restore, false); } catch { sayNow("Plot couldn't restore this document.", "error"); return; }
       render();
     } else if (send?.dataset.path) {
@@ -1436,10 +1499,8 @@ function bindHome(): void {
       openSettings();
     } else if (target?.closest("[data-home-storage]")) {
       openHomeImport(true);
-    } else if (target?.closest("[data-home-access]")) {
-      const row = scope.plots.find((plot) => plot.path);
-      if (row) void openShareFor(row);
-      else openHomeProjectAccess(scope.selectedProject?.id);
+    } else if (target?.closest("[data-home-access]") && scope.selectedProject) {
+      showHomeProjectAccess(scope.selectedProject);
     } else if (target?.closest("[data-review-walk], [data-review-suite-transfer]")) {
       void reviewWalkTransfer();
     } else if (template) {
@@ -1478,6 +1539,14 @@ function bindHome(): void {
           }
         });
       }
+    }
+  });
+  layout?.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !(event.target instanceof Element)) return;
+    const menu = event.target.closest<HTMLDetailsElement>(".home-row-actions[open], .home-profile[open]");
+    if (menu) {
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
     }
   });
   document.querySelectorAll("[data-return-home]").forEach((button) => {
@@ -5800,13 +5869,19 @@ async function reviewWalkTransfer(): Promise<void> {
   const staysPending = () => direct ? pendingTransfer === direct : pendingWalk === transfer;
   if (!transfer || loadingWalk || state.busy || state.document) return;
   const project = suiteState().projects.find((entry) => entry.id === transfer.projectId);
-  if (!project || !canEditSuiteProject(project)) return;
+  if (!project || (!direct && !canEditSuiteProject(project))) return;
   loadingWalk = true;
   render();
   try {
     const session = await suiteSession();
     if (!session) throw new Error("Sign in to Plot again to open this walkthrough.");
     const downloaded = direct ? await downloadSuiteTransfer(direct) : null;
+    if (direct && downloaded && !canEditSuiteProject(project)) {
+      if (downloaded.sourceApp !== "survey") throw new Error("Ask a project editor to import this package.");
+      if (!staysPending() || state.document) return;
+      await importHomePackage(new File([Uint8Array.from(downloaded.bytes)], "Survey.kvjob"), { transfer: direct, userId: session.user.id });
+      return;
+    }
     const fieldPackage = downloaded?.sourceApp === "survey" ? readFieldPackage(downloaded.bytes) : null;
     if (fieldPackage && fieldPackage.sourceApp !== "survey") throw new Error("The transfer does not contain a Survey package.");
     const returnJobId = fieldPackage?.job?.source?.app === "plot" ? fieldPackage.job.suiteJobId : undefined;
@@ -5820,11 +5895,11 @@ async function reviewWalkTransfer(): Promise<void> {
     if (returnJobId) {
       if (!match || !downloaded) throw new Error("Copy the original Plot document to this device before importing the Survey changes.");
       if (!staysPending() || state.document) return;
-      await checkWalkTransferEditor(transfer, session.user.id);
+      await checkSuiteProjectEditor(transfer.projectId, session.user.id);
       await openExisting(match.path);
       if (state.openPath === match.path) {
         await reviewFieldPackage(downloaded.bytes, "Survey", {
-          beforeSave: () => checkWalkTransferEditor(transfer, session.user.id),
+          beforeSave: () => checkSuiteProjectEditor(transfer.projectId, session.user.id),
           onSaved: finishWalkTransfer,
         });
       }
@@ -5842,7 +5917,7 @@ async function reviewWalkTransfer(): Promise<void> {
       }
       const isCurrent = () => state.document === before && state.openPath === match.path;
       await reviewWalk(before, walk, isCurrent, async (plan, source) => {
-        await checkWalkTransferEditor(transfer, session.user.id);
+        await checkSuiteProjectEditor(transfer.projectId, session.user.id);
         await landWalk(plan, source, before, match.path);
         if (saveState.get() === "saved") finishWalkTransfer();
       }, { warnings, onNoChanges: finishWalkTransfer });
@@ -5857,7 +5932,7 @@ async function reviewWalkTransfer(): Promise<void> {
       state.busy = true;
       try {
         const document = await settleWalkImport(before, plan, measureOfUnderlay);
-        await checkWalkTransferEditor(transfer, session.user.id);
+        await checkSuiteProjectEditor(transfer.projectId, session.user.id);
         const existing = await findWalkTransferJob(transfer, jobId);
         if (existing.match || existing.remote) {
           await refreshAllPlots({ quiet: true });
@@ -5905,10 +5980,10 @@ async function findWalkTransferJob(transfer: WalkTransfer, jobId: string, matchP
   return { match, remote };
 }
 
-async function checkWalkTransferEditor(transfer: WalkTransfer, userId: string): Promise<void> {
+async function checkSuiteProjectEditor(projectId: string, userId: string): Promise<void> {
   const session = await suiteSession();
   if (session?.user.id !== userId) throw new Error("Sign in to the same Plot account, then try again.");
-  const access = await suiteRpc("user_can_access_project", { proj_id: transfer.projectId, required_role: "editor" }) as { data?: unknown };
+  const access = await suiteRpc("user_can_access_project", { proj_id: projectId, required_role: "editor" }) as { data?: unknown };
   if (access.data !== true) throw new Error("Plot couldn't confirm that you can edit this project. Try again.");
 }
 

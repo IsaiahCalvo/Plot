@@ -69,10 +69,10 @@ export function openOneDriveModal(options: Options): void {
       <div class="onedrive-path"><button class="p-btn" type="button" data-up>Back</button><strong></strong></div>
       <form data-search><label>Search <input type="search" /></label><button class="p-btn">Search</button></form>
       <form data-shared-link hidden>
-        <label>Microsoft sharing link <input type="url" required /></label><button class="p-btn">Open link</button>
+        <label>Microsoft sharing link <input type="url" data-kind="text" required /></label><button class="p-btn">Open link</button>
       </form>
       <ul aria-label="Files and folders"></ul>
-      <form data-save hidden><label>Format <select></select></label><label>Filename <input required /></label>
+      <form data-save hidden><label>Format <select></select></label><label>Filename <input data-kind="file-name" required /></label>
         <button class="p-btn is-primary" type="submit">Save here</button></form>
       <div data-conflict hidden><button type="button" class="p-btn" data-replace>Overwrite</button>
         <button type="button" class="p-btn" data-copy>Save a copy</button></div>

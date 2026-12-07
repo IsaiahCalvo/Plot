@@ -1,11 +1,14 @@
-import { SURVEY_ORIGIN, WALKTHRU_ORIGIN } from "../suite/suite-config.ts";
-import { listProjectCrossAppAssets, type CrossAppAsset } from "../suite/suite-transfer.ts";
+import { suiteAppOrigin } from "../suite/suite-config.ts";
+import { listProjectCrossAppAssets, usesSurveyPdf, type CrossAppAsset } from "../suite/suite-transfer.ts";
 import { microsoftConnected } from "../suite/microsoft-drive.ts";
-import { googleDriveConnected, openGoogleDrive } from "./google-drive-picker.ts";
+import { googleDriveAvailable, googleDriveConnected, openGoogleDrive } from "./google-drive-picker.ts";
+
+import { isNightly } from "../document/nightly.ts";
 
 export function crossAppDocumentUrl(projectId: string, asset: CrossAppAsset): URL {
-  if (asset.app === "walkthru") return new URL(`/survey-projects/${projectId}/walks/${asset.id}`, WALKTHRU_ORIGIN);
-  const url = new URL(SURVEY_ORIGIN);
+  const origin = suiteAppOrigin(asset.app, isNightly());
+  if (asset.app === "walkthru") return new URL(`/survey-projects/${projectId}/walks/${asset.id}`, origin);
+  const url = new URL(origin);
   url.search = new URLSearchParams({ project: projectId, doc: asset.id }).toString();
   return url;
 }
@@ -28,11 +31,13 @@ export function showHomeImport(options: {
   blank: () => void;
   project: () => void;
   file: (file: File) => void;
+  surveyPdf: (projectId: string, asset: CrossAppAsset) => Promise<void>;
 }): void {
   if (document.querySelector(".home-import")) return;
   const dialog = document.createElement("dialog");
   dialog.className = "dialog home-import";
   dialog.setAttribute("aria-labelledby", "home-import-heading");
+  const google = googleDriveAvailable();
   dialog.innerHTML = `
     <header><h2 id="home-import-heading">${options.storageOnly ? "Connected Storage" : "New / Import"}</h2>
       <form method="dialog"><button class="p-btn">Close</button></form></header>
@@ -42,11 +47,12 @@ export function showHomeImport(options: {
         <button class="p-btn" data-import-app="walkthru" aria-pressed="false">Walkthru</button>
       </div>
       <div data-home-account-files aria-live="polite"></div>
+      <p class="home-import-status" role="status" hidden></p>
     </section>`}
     <section><h3>From Cloud Storage</h3><div class="home-import-actions">
       <button class="p-btn" data-home-microsoft>${microsoftConnected() ? "Browse" : "Connect"} OneDrive / SharePoint</button>
-      <button class="p-btn" data-home-google>${googleDriveConnected() ? "Browse" : "Connect"} Google Drive</button>
-    </div></section>
+      ${google ? `<button class="p-btn" data-home-google>${googleDriveConnected() ? "Browse" : "Connect"} Google Drive</button>` : ""}
+    </div>${google ? "" : `<p class="landing-empty-note">To import from Google Drive, download the file first and ${options.storageOnly ? "upload it from New / Import." : "upload it below."}</p>`}</section>
     ${options.storageOnly ? "" : `<section><h3>From this device (Local)</h3><div class="home-import-actions">
       <button class="p-btn" data-home-files>Upload Visio, PDF, .kvjob or Excel</button>
       <input type="file" accept=".vsdx,.pdf,.kvjob,.xlsx,.xls,.csv" hidden>
@@ -67,6 +73,28 @@ export function showHomeImport(options: {
   });
   const results = dialog.querySelector<HTMLElement>("[data-home-account-files]");
   if (results) {
+    const status = dialog.querySelector<HTMLParagraphElement>(".home-import-status")!;
+    let importing = false;
+    dialog.addEventListener("cancel", (event) => { if (importing) event.preventDefault(); });
+    const importPdf = async (projectId: string, asset: CrossAppAsset) => {
+      if (importing) return;
+      importing = true;
+      const buttons = [...dialog.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+      buttons.forEach((button) => { button.disabled = true; });
+      results.inert = true;
+      status.hidden = false;
+      status.textContent = `Importing ${asset.name}…`;
+      try {
+        await options.surveyPdf(projectId, asset);
+        dialog.close();
+      } catch (error) {
+        status.textContent = error instanceof Error ? error.message : "Plot couldn't import that PDF. Try again.";
+      } finally {
+        importing = false;
+        results.inert = false;
+        buttons.forEach((button) => { button.disabled = false; });
+      }
+    };
     const tabs = [...dialog.querySelectorAll<HTMLButtonElement>("[data-import-app]")];
     let current: CrossAppAsset["app"] = "survey";
     let assets: { project: typeof options.projects[number]; rows: CrossAppAsset[] }[] | undefined;
@@ -88,12 +116,22 @@ export function showHomeImport(options: {
             const row = document.createElement("li");
             const title = document.createElement("span");
             title.textContent = `${asset.name} · ${project.name}`;
-            const action = document.createElement("a");
-            action.className = "p-btn";
-            const link = project.editable && crossAppImportUrl(project.id, asset);
-            action.href = link || crossAppDocumentUrl(project.id, asset).href;
-            action.textContent = link ? "Import into Plot" : `Open in ${current === "survey" ? "Survey" : "Walkthru"}`;
-            row.append(title, action);
+            row.append(title);
+            if (usesSurveyPdf(asset)) {
+              const action = document.createElement("button");
+              action.type = "button";
+              action.className = "p-btn";
+              action.textContent = "Import into Plot";
+              action.onclick = () => void importPdf(project.id, asset);
+              row.append(action);
+            } else {
+              const action = document.createElement("a");
+              action.className = "p-btn";
+              const link = (project.editable || asset.app === "survey") && crossAppImportUrl(project.id, asset);
+              action.href = link || crossAppDocumentUrl(project.id, asset).href;
+              action.textContent = link ? "Import into Plot" : `Open in ${current === "survey" ? "Survey" : "Walkthru"}`;
+              row.append(action);
+            }
             list.append(row);
           }
         }

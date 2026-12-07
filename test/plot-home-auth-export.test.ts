@@ -73,11 +73,11 @@ it("lists projects by stable group and shows drawings with a Project column", ()
     { name: "Older drawing.plt", path: "Old/Older drawing.plt", jobFolder: "Old" },
   ], []);
   expect(result.projects.map((project) => [project.id, project.count])).toEqual([[`local:${first}`, 1], [`local:${second}`, 1], [LOCAL_DRAWINGS, 1]]);
-  const projects = renderLandingDeskHtml({ projects: result.projects });
+  const projects = renderLandingDeskHtml({ destination: "projects", projects: result.projects });
   expect(projects).toContain("1 document");
   expect(projects).not.toContain("data-open-path");
   const documents = renderLandingDeskHtml({ destination: "documents", plots: result.documents });
-  expect(documents).toContain("<span>Project</span>");
+  expect(documents).toContain('<span class="landing-col-project">Project</span>');
   expect(documents).toContain("Local drawings");
   expect(documents).toContain("data-open-path");
 });

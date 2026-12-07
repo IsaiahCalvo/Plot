@@ -279,7 +279,7 @@ export type LandingSuite = {
 };
 
 /** One Project row: its name, the job folder it lives in, when it was saved; a press opens it. */
-function landingRowHtml(plot: LandingPlot, current = false, suite?: LandingSuite, canDelete = false): string {
+function landingRowHtml(plot: LandingPlot, current = false, suite?: LandingSuite, canDelete = false, allowSend = false): string {
   const name = plot.projectName || plot.name.replace(/\.plt$/i, "");
   if (plot.remote) {
     return `<li class="landing-elsewhere-row" data-elsewhere-job="${escapeAttr(plot.remote.id)}">
@@ -301,25 +301,26 @@ function landingRowHtml(plot: LandingPlot, current = false, suite?: LandingSuite
     ? `<span class="ip-badge is-error">Damaged</span>`
     : current
       ? `<span class="ip-badge">Open</span>`
-      : sharedIn
+      : sharedIn && sharedIn !== plot.projectLabel
         ? `<span class="ip-badge is-shared" data-tip="Shared in the Survey Project ${escapeAttr(sharedIn)}">${icon("users", 12)}${escapeAttr(sharedIn)}</span>`
         : "";
-  // A button can't sit inside the row's button: Share and Delete are its neighbours, laid over the row's right end.
+  // Row actions sit next to the Open button so each has its own keyboard stop.
   const share = suite && !damaged
     ? `<button type="button" class="landing-share${sharedIn ? " is-shared" : ""}" data-suite-share="${escapeAttr(plot.path)}" aria-label="Share ${escapeAttr(name)}" data-tip="${sharedIn ? `Shared in ${escapeAttr(sharedIn)}. Change where it is shared` : "Share in a Survey Project"}">${icon("users", 16)}</button>`
     : "";
   const remove = canDelete
     ? `<button type="button" class="landing-delete" data-delete-plot="${escapeAttr(plot.path)}" data-delete-plot-name="${escapeAttr(name)}" aria-label="Archive ${escapeAttr(name)}" data-tip="Archive ${escapeAttr(name)}">${icon("trash", 14)}</button>`
     : "";
+  const send = damaged || !allowSend ? "" : `<details class="home-row-actions"><summary class="p-btn is-icon is-ghost" aria-label="Actions for ${escapeAttr(name)}">${icon("more", 16)}</summary><div><button type="button" class="menu-item" data-home-send="survey" data-path="${escapeAttr(plot.path)}">${icon("share", 16)}Send to Survey</button><button type="button" class="menu-item" data-home-send="walkthru" data-path="${escapeAttr(plot.path)}">${icon("share", 16)}Send to Walkthru</button></div></details>`;
   return `
-          <li>
+          <li class="landing-document">
             <button type="button" class="landing-row${damaged ? " is-damaged" : ""}" data-open-path="${escapeAttr(plot.path)}" aria-label="Open ${escapeAttr(where)}${damaged ? `. ${escapeAttr(tip)}` : ""}" aria-current="${current ? "true" : "false"}" data-tip="${escapeAttr(tip)}">
               <span class="landing-row-ic">${icon(damaged ? "warn" : "file", 16)}</span>
               <span class="landing-row-name"><span class="landing-row-title">${escapeAttr(name)}</span>${badge}</span>
               <span class="landing-row-meta"><span class="landing-row-job${sameFolder ? " is-same" : ""}">${escapeAttr(plot.projectLabel ?? plot.jobFolder ?? "")}</span><span class="landing-row-when num">${escapeAttr(savedWhen(plot.modifiedAt))}</span></span>
               <span class="landing-row-go">${icon("enter", 14)}</span>
-            </button>${share}${remove}
-            ${damaged ? "" : `<details class="home-row-actions"><summary aria-label="Actions for ${escapeAttr(name)}">${icon("more", 16)}</summary><div><button class="p-btn" data-home-send="survey" data-path="${escapeAttr(plot.path)}">Send to Survey</button><button class="p-btn" data-home-send="walkthru" data-path="${escapeAttr(plot.path)}">Send to Walkthru</button></div></details>`}
+            </button>
+            <div class="landing-document-actions">${share}${remove}${send}</div>
           </li>`;
 }
 
@@ -360,8 +361,11 @@ export function renderLandingResultsHtml(plots: readonly LandingPlot[], view: { 
   // column's head goes too, so no heading stands over a blank column (KAL-798).
   const anyFolder = shown.some((plot) => plot.jobFolder && plot.jobFolder.toLowerCase() !== plot.name.replace(/\.plt$/i, "").toLowerCase());
   return `
-        <div class="landing-cols${suite ? " is-signed-in" : ""}${canDelete ? " has-delete" : ""}" aria-hidden="true"><span>Name</span><span>${title === "Documents" ? "Project" : anyFolder ? "Job folder" : ""}</span><span>Saved</span></div>
-        <ul class="landing-list${suite ? " is-signed-in" : ""}${canDelete ? " has-delete" : ""}" aria-label="${title}">${shown.map((plot) => landingRowHtml(plot, false, suite, canDelete)).join("")}${linked}
+        <div class="landing-table-head has-send${view.projectId ? " is-project-documents" : ""}${suite ? " is-signed-in" : ""}${canDelete ? " has-delete" : ""}" aria-hidden="true">
+          <div class="landing-cols"><span>Name</span><span class="landing-col-project">${title === "Documents" ? "Project" : anyFolder ? "Job folder" : ""}</span><span>Saved</span></div>
+          <span class="landing-document-actions"></span>
+        </div>
+        <ul class="landing-list has-send${view.projectId ? " is-project-documents" : ""}${suite ? " is-signed-in" : ""}${canDelete ? " has-delete" : ""}" aria-label="${title}">${shown.map((plot) => landingRowHtml(plot, false, suite, canDelete, true)).join("")}${linked}
         </ul>`;
 }
 
@@ -426,7 +430,8 @@ export function renderLandingDeskHtml(
   const isList = destination === "projects" || destination === "documents";
   const listTitle = destination === "documents" || input.selectedProject ? "Documents" as const : "Projects" as const;
   const view = { sort: input.sort ?? "saved", query: input.query ?? "", listTitle };
-  const count = `${plots.length} ${plots.length === 1 ? listTitle.slice(0, -1) : listTitle}`;
+  const rows = plots.length + (input.crossAppAssets?.length ?? 0);
+  const count = `${rows} ${rows === 1 ? listTitle.slice(0, -1) : listTitle}`;
   const projectIndex = destination === "projects" && !input.selectedProject;
   const projects = input.projects ?? [];
   const groups = projectIndex && projects.length ? projectsHtml(projects) : "";
@@ -450,12 +455,14 @@ export function renderLandingDeskHtml(
           <div class="landing-layout">
           ${homeNavHtml(destination, input.profile)}
           <main class="landing-body">
-            ${input.selectedProject || input.projectMessage ? `<div class="home-back"><button type="button" class="p-btn is-ghost" data-home-view="projects">Projects</button> / ${escapeAttr(input.selectedProject?.name ?? "")}</div>` : ""}
-            <div class="landing-head">
+            ${input.selectedProject || input.projectMessage ? `<div class="home-back"><button type="button" class="p-btn is-ghost" data-home-view="projects">${icon("chevLeft", 14)}Projects</button></div>` : ""}
+            <div class="landing-head${input.selectedProject ? " is-project" : ""}">
               <h1 class="landing-title" tabindex="-1">${escapeAttr(input.selectedProject?.name ?? homeTitle(destination))}</h1>
               ${isList && !projectIndex && !input.projectMessage && (plots.length > 0 || input.selectedProject) ? `<span class="landing-count num">${count}</span>${landingToolsHtml(view)}` : ""}
-              ${isList && !input.projectMessage && !input.projectReadOnly ? `<button type="button" class="p-btn is-primary" data-empty-create>${icon("plus", 16)}New / Import</button>` : ""}
-              ${input.selectedProject ? `<button type="button" class="p-btn" data-home-access>${icon("users", 16)}Share / Access</button>` : ""}
+              <div class="home-head-actions">
+                ${input.selectedProject ? `<button type="button" class="p-btn" data-home-access="${escapeAttr(input.selectedProject.id)}">${icon("users", 16)}Share / Access</button>` : ""}
+                ${isList && !input.projectMessage && !input.projectReadOnly ? `<button type="button" class="p-btn is-primary" data-empty-create>${icon("plus", 16)}New / Import</button>` : ""}
+              </div>
             </div>
             ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}
             ${input.account?.noteHtml ?? ""}

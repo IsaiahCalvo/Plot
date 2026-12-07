@@ -491,7 +491,7 @@ describe("File and the dialogs", () => {
     expect(html).toContain(">New / Import<");
     expect(html).toContain(">Open…<");
     expect(html).toContain("Adelphi · Security");
-    expect(html).toContain("<span>Project</span>");
+    expect(html).toContain('<span class="landing-col-project">Project</span>');
     expect(html).toContain('data-open-path="Adelphi/Security.plt"');
     expect(html).not.toContain("data-desk-hud");
     expect(html).not.toContain('class="sheet-tools"');

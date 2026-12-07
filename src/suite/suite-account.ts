@@ -51,6 +51,34 @@ export async function suiteSession() {
   return error ? null : data.session;
 }
 
+/** Read the original PDF with the caller's document and Storage permissions. */
+export async function downloadSurveyPdf(projectId: string, documentId: string): Promise<Blob> {
+  const db = suite();
+  const { data: row, error } = await db.from("documents").select("file_path,archived")
+    .eq("id", documentId).eq("project_id", projectId).maybeSingle();
+  if (error || !row?.file_path || row.archived === true) {
+    throw new Error("Plot couldn't find that Survey PDF. Check your access and try again.");
+  }
+  const { data, error: downloadError } = await db.storage.from("documents").download(row.file_path);
+  if (downloadError || !data?.size) throw new Error("Plot couldn't download that Survey PDF. Try again.");
+  return data;
+}
+
+export async function listProjectMembers(projectId: string): Promise<{ name: string; role: string }[]> {
+  const db = suite();
+  const [members, people] = await Promise.all([
+    db.from("project_collaborators").select("user_id,email,role").eq("project_id", projectId).eq("status", "active"),
+    db.rpc("project_people_names", { p_project_ids: [projectId] }),
+  ]);
+  if (members.error) throw new Error("Plot couldn't load the project members.");
+  const names = new Map((people.data ?? []).map((person: { user_id: string; name: string | null; email: string | null }) =>
+    [person.user_id, person.name || person.email]));
+  return (members.data ?? []).map((member) => ({
+    name: names.get(member.user_id) || member.email || "Project member",
+    role: member.role,
+  }));
+}
+
 function set(patch: Partial<SuiteState>): void {
   state = { ...state, ...patch };
   for (const listener of listeners) listener(state);

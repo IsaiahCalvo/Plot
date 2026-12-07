@@ -18,11 +18,15 @@ type Google = {
   picker: { PickerBuilder: new () => Builder; ViewId: { DOCS: string } };
 };
 const globals = globalThis as unknown as Window & { google?: Google; gapi?: { load: (name: string, options: { callback: () => void; onerror: () => void; timeout: number; ontimeout: () => void }) => void } };
-const clientId = import.meta.env.VITE_PLOT_GOOGLE_CLIENT_ID;
-const projectNumber = import.meta.env.VITE_PLOT_GOOGLE_PROJECT_NUMBER;
-const developerKey = import.meta.env.VITE_PLOT_GOOGLE_API_KEY;
+const clientId = import.meta.env.VITE_PLOT_GOOGLE_CLIENT_ID?.trim();
+const projectNumber = import.meta.env.VITE_PLOT_GOOGLE_PROJECT_NUMBER?.trim();
+const developerKey = import.meta.env.VITE_PLOT_GOOGLE_API_KEY?.trim();
 let access: { token: string; expires: number } | undefined;
 let ready: Promise<void> | undefined;
+
+export function googleDriveAvailable(): boolean {
+  return Boolean(clientId && projectNumber && developerKey);
+}
 
 export function googleDriveConnected(): boolean {
   return Boolean(access && Date.now() < access.expires);
@@ -49,6 +53,8 @@ function loadPicker(): Promise<void> {
 }
 
 export function openGoogleDrive(onFile: (file: File) => void): void {
+  if (!clientId || !projectNumber || !developerKey) return;
+  const config = { clientId, projectNumber, developerKey };
   const dialog = document.createElement("dialog");
   dialog.className = "dialog home-import";
   dialog.setAttribute("aria-label", "Google Drive");
@@ -58,7 +64,7 @@ export function openGoogleDrive(onFile: (file: File) => void): void {
   const fail = (message: string) => { status.textContent = message; };
   const show = (token: string) => {
     const picker = globals.google!.picker;
-    const selection = new picker.PickerBuilder().addView(picker.ViewId.DOCS).setAppId(projectNumber).setDeveloperKey(developerKey)
+    const selection = new picker.PickerBuilder().addView(picker.ViewId.DOCS).setAppId(config.projectNumber).setDeveloperKey(config.developerKey)
       .setOAuthToken(token).setCallback(({ action, docs }) => {
         if (action === "cancel") return;
         const file = docs?.[0];
@@ -85,17 +91,13 @@ export function openGoogleDrive(onFile: (file: File) => void): void {
   dialog.addEventListener("close", () => dialog.remove(), { once: true });
   document.body.append(dialog);
   dialog.showModal();
-  if (!clientId || !projectNumber || !developerKey) {
-    fail("Google Drive is not configured for this Plot site.");
-    return;
-  }
   status.textContent = "Loading Google Drive…";
   void loadPicker().then(() => {
     if (!dialog.open) return;
     status.textContent = "";
     if (googleDriveConnected() && access) { show(access.token); return; }
     const client = globals.google!.accounts.oauth2.initTokenClient({
-      client_id: clientId,
+      client_id: config.clientId,
       scope: "https://www.googleapis.com/auth/drive.file",
       callback: (response) => {
         if (!dialog.open) return;

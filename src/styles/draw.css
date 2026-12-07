@@ -2027,7 +2027,7 @@ html.is-copy-drag * {
 .desk[data-focus="viewport"][data-tool="select"] .device-mark:hover,
 .device-mark.is-prehover {
   outline: 1px solid var(--accent);
-  box-shadow: 0 0 0 2px white;
+  box-shadow: 0 0 0 2px var(--paper);
 }
 
 .desk[data-focus="viewport"][data-tool="select"] .pathway.is-route-hover,

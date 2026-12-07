@@ -34,20 +34,7 @@
   flex: none;
 }
 
-/* Signed in, each row keeps room on its right for its Share button. */
-.landing-list.is-signed-in > li {
-  position: relative;
-}
-
-.landing-list.is-signed-in .landing-row,
-.landing-cols.is-signed-in {
-  padding-right: calc(var(--sp-25) + 32px);
-}
-
 #app .landing-share {
-  position: absolute;
-  top: 4px;
-  right: 2px;
   display: grid;
   place-items: center;
   width: 28px;
@@ -79,29 +66,7 @@
   color: var(--accent);
 }
 
-.landing-list.has-delete li {
-  position: relative;
-}
-
-.landing-list.has-delete .landing-row,
-.landing-cols.has-delete {
-  padding-right: 36px;
-}
-
-.landing-list.is-signed-in.has-delete .landing-row,
-.landing-cols.is-signed-in.has-delete {
-  padding-right: 68px;
-}
-
-.landing-list.is-signed-in.has-delete .landing-share {
-  right: 34px;
-}
-
 #app .landing-delete {
-  position: absolute;
-  top: 50%;
-  right: 4px;
-  transform: translateY(-50%);
   display: grid;
   place-items: center;
   width: 28px;
