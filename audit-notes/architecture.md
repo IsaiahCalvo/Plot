@@ -2,8 +2,8 @@
 
 Auditor only. This branch (`audit/architecture`) holds notes. No product code. No PR.
 
-Nightly: `claude/gallant-brahmagupta-12ilw6` at `85c5d4a9b`.
-Evidence: `qa-evidence` commit `a52d6c696`, folder `evidence/audit-arch/`.
+Nightly: `claude/gallant-brahmagupta-12ilw6` measured at `85c5d4a9b`; tip later `59c57b9b1` (KAL-908 layout).
+Evidence: `qa-evidence` folder `evidence/audit-arch/`. Heap `.heapsnapshot` files stay local (too large for git).
 Made-up data only. No sign-in. No hosting setting changes.
 
 ## Pass 1 — map, measure, file (2026-12-07)
@@ -37,6 +37,7 @@ Made-up data only. No sign-in. No hosting setting changes.
 | [773](https://github.com/IsaiahCalvo/Plot/issues/773) | low | clickup-rebuilds and .scratch are 18 MB the app never loads |
 | [774](https://github.com/IsaiahCalvo/Plot/issues/774) | medium | Issue PDF still loads fontkit and a 3.2 MB Japanese face |
 | [775](https://github.com/IsaiahCalvo/Plot/issues/775) | high | The desk loads the spreadsheet engine (2.5 MB) before any schedule is open |
+| [789](https://github.com/IsaiahCalvo/Plot/issues/789) | high | 30-minute session grows 480k DOM nodes and 21k listeners |
 
 Already open, commented only:
 
@@ -163,6 +164,28 @@ Skip Walkthru (other auditor). Sister Survey hosts: #2116–#2118.
 
 Nothing closed was still broken enough to reopen. New facts go on the open #768 / #765 / #775 / #766 comments. DOM node leak: [#789](https://github.com/IsaiahCalvo/Plot/issues/789).
 
+## Pass 4 — harness, heap, fair open (2026-12-07)
+
+Auditor only. Production `vite build` of `85c5d4a9b` at `127.0.0.1:4173` (static dist + `/api` → Vite). No product edits. No PRs. Taupe frozen.
+
+### #789 harness is not the leak
+
+40 idle waits on production: Nodes **15,154 → 15,154**, listeners **1,179 → 1,179**. Pan +7 nodes. Door Schedule open/close is the 30-minute curve: **+526,611** nodes and **+19,944** listeners in 40 loops (attached count falls; the growth is detached). Drop+Undo still leaks ~600 detached nodes per drop with no Playwright locators.
+
+### Heap snapshot (8 schedule open/closes)
+
+`detachedness` marks 45,188 nodes. Largest groups: table 21,074, SVG 9,502, device-marks 5,358. **21 detached `table.jss_worksheet`** and 21 `div.jss_contextmenu`.
+
+Root-cause component: `src/sheet/schedule-grid.ts` `dropGrid` → `jspreadsheet.destroy(host, false)`. jspreadsheet-ce `destroy` only runs `destroyEvents` when the second argument is true. Secondary: `src/main.ts` full paint (`stashScheduleGrid(); app.innerHTML = fillSlots(paint)`), which leaves detached SVG / device bubbles / stencil / sheet tabs when the schedule dock is a mode-flip.
+
+### Fair open
+
+Production Big Hospital: **4,027 ms** wall (417 + 2,725), 491 devices. `plot.kalvoe.com?nightly=1` Sample School: **2,202 ms**, 46 devices, Sign in present but the desk is usable. Cold Vite 24.4 s is not the number.
+
+### Watch
+
+Nightly tip moved `85c5d4a9b` → `59c57b9b1` (KAL-908 layout: job tabs, docked rail, Cmd+0). Touches `src/main.ts` (+100) and chrome, not `schedule-grid.ts`. Rechecked on a worktree production build of `59c57b9b1`: idle still 0 nodes; 8 Door Schedule loops still **+88,216 nodes / +2,693 listeners** (was +136,770 / +4,614 on `85c5d4a9b`). Still leaking; #789 stays open. One Door Schedule open is a **patch** (`__plotPaints` full 8→8, patch 2→3); Escape did not close it. Boot already ran 8 full paints. #765–#775 unchanged by this commit (no print/bundle/`syncStep`/CI/host edits).
+
 ## Key numbers (do not round in issues)
 
 - First HTML graph: 4.16 MB / 1.39 MB gzip; print chunk 2,557 KB / 797 KB gzip
@@ -175,3 +198,5 @@ Nothing closed was still broken enough to reopen. New facts go on the open #768 
 - HISTORY_LIMIT 50 × 905 KB stringify ≈ 45 MB JSON-sized Undo
 - Tests: 1,313 files; CI text still 542
 - clickup-rebuilds 633 / 5.6 MB; .scratch 198 / 13 MB
+- Fair open: production Big Hospital **4,027 ms** wall (417 load + 2,725 to viewport), 491 devices. Kalvoe `?nightly=1` Sample School **2,202 ms**, 46 devices, desk usable without signing in. Cold Vite 24.4 s is not the number.
+- #789: idle 40 loops on production **0** node growth. Door Schedule open/close **+526,611** nodes / **+19,944** listeners in 40 loops. Heap: 21 detached `table.jss_worksheet`. Root cause `schedule-grid.ts` `jspreadsheet.destroy(host, false)` plus `main.ts` full `innerHTML` paint.
