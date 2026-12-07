@@ -272,6 +272,10 @@ print+pdfjs > vendor-art skip > art-bundle/fill-style > jspreadsheet preload > p
 
 KAL-911 at 16:14 UTC. Unpatched 8 Door Schedule loops: Δ nodes +38,246 / Δ listeners +1,142 / +1 full paint. Index 884,117 B (+2.3 KB).
 
+### Nightly move `338688eb1` (`leak-paints-338688.json`)
+
+PR #816 removed `park()` / idle `prepareScheduleGrid`. 20 Door Schedule loops: Δ nodes +50,707 / Δ listeners +2,947 / +6 full paints. Loop-1 +752 nodes. Loop 10→20 43,640→59,867. destroy still `false`. npm audit still 2 high / 2 moderate.
+
 ## GitHub issues already covering Japanese PDF drawing
 
 - [#694](https://github.com/IsaiahCalvo/Plot/issues/694) closed: blank Japanese/emoji in Issue PDF (Noto subsetter). Tests `test/issue-pdf-unicode-694.test.ts` pass on this branch.

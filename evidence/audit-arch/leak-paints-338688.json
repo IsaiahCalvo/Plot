@@ -1,0 +1,130 @@
+{
+  "base": "http://127.0.0.1:4178",
+  "loops": 20,
+  "samples": [
+    {
+      "note": "open",
+      "Nodes": 9160,
+      "JSEventListeners": 1105,
+      "JSHeapUsedSize": 111181996,
+      "detachedEstimate": 5410,
+      "attached": 3750,
+      "tds": 20,
+      "tables": 1,
+      "jss": 0,
+      "menus": 0,
+      "scheduleCards": 0,
+      "paints": {
+        "full": 8,
+        "patch": 0
+      },
+      "why": [
+        "first paint",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind"
+      ]
+    },
+    {
+      "note": "loop-1",
+      "Nodes": 9912,
+      "JSEventListeners": 1157,
+      "JSHeapUsedSize": 115901524,
+      "detachedEstimate": 5867,
+      "attached": 4045,
+      "tds": 20,
+      "tables": 1,
+      "jss": 0,
+      "menus": 0,
+      "scheduleCards": 0,
+      "paints": {
+        "full": 8,
+        "patch": 2
+      },
+      "why": [
+        "first paint",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind"
+      ]
+    },
+    {
+      "note": "loop-10",
+      "Nodes": 43640,
+      "JSEventListeners": 3092,
+      "JSHeapUsedSize": 119014956,
+      "detachedEstimate": 39889,
+      "attached": 3751,
+      "tds": 20,
+      "tables": 1,
+      "jss": 0,
+      "menus": 0,
+      "scheduleCards": 0,
+      "paints": {
+        "full": 12,
+        "patch": 16
+      },
+      "why": [
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "mode [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]",
+        "mode [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]",
+        "mode [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]",
+        "mode [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]"
+      ]
+    },
+    {
+      "note": "loop-20",
+      "Nodes": 59867,
+      "JSEventListeners": 4052,
+      "JSHeapUsedSize": 119629704,
+      "detachedEstimate": 56116,
+      "attached": 3751,
+      "tds": 20,
+      "tables": 1,
+      "jss": 0,
+      "menus": 0,
+      "scheduleCards": 0,
+      "paints": {
+        "full": 14,
+        "patch": 34
+      },
+      "why": [
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "mode [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]",
+        "mode [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]",
+        "mode [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]",
+        "mode [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]",
+        "mode [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]",
+        "mode [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]"
+      ]
+    }
+  ],
+  "deltaNodes": 50707,
+  "deltaListeners": 2947,
+  "deltaFullPaints": 6,
+  "deltaPatchPaints": 34,
+  "lastWhy": [
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "mode [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]",
+    "mode [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]",
+    "mode [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]",
+    "mode [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]",
+    "mode [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]",
+    "mode [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]"
+  ],
+  "nightly": "338688eb1",
+  "note": "#816 removed park()/prepareScheduleGrid; close now destroy(). jspreadsheet.destroy still false."
+}
