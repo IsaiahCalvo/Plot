@@ -12,6 +12,7 @@ import { landingSkeletonHtml } from "../shell/skeleton.ts";
 import type { CrossAppAsset } from "../suite/suite-transfer.ts";
 import { homeMicrosoftImportHtml, homeCrossAppAssetsHtml, homeBlocksHtml, homeNavHtml, homeTitle, homeTypicalsHtml, projectsHtml, type HomeProject, type HomeDestination } from "../shell/home.ts";
 import { homeTemplatesHtml } from "../shell/job-templates.ts";
+import { docPreviewHtml, docRowHtml } from "../shell/home-docs.ts";
 
 /**
  * What is left of version 1's chrome: the File menu, the two file dialogs, the
@@ -302,22 +303,21 @@ function landingRowHtml(plot: LandingPlot, current = false, suite?: LandingSuite
     : current
       ? `<span class="ip-badge">Open</span>`
       : sharedIn
-        ? `<span class="ip-badge is-shared" data-tip="Shared in the Survey Project ${escapeAttr(sharedIn)}">${icon("users", 12)}${escapeAttr(sharedIn)}</span>`
+        ? `<span class="ip-badge is-shared">${icon("users", 12)}${escapeAttr(sharedIn)}</span>`
         : "";
   // A button can't sit inside the row's button: Share and Delete are its neighbours, laid over the row's right end.
   const share = suite && !damaged
-    ? `<button type="button" class="landing-share${sharedIn ? " is-shared" : ""}" data-suite-share="${escapeAttr(plot.path)}" aria-label="Share ${escapeAttr(name)}" data-tip="${sharedIn ? `Shared in ${escapeAttr(sharedIn)}. Change where it is shared` : "Share in a Survey Project"}">${icon("users", 16)}</button>`
+    ? `<button type="button" class="landing-share${sharedIn ? " is-shared" : ""}" data-suite-share="${escapeAttr(plot.path)}" aria-label="${sharedIn ? `Shared in ${escapeAttr(sharedIn)}. Change where ${escapeAttr(name)} is shared` : `Share ${escapeAttr(name)}`}">${icon("users", 16)}</button>`
     : "";
   const remove = canDelete
-    ? `<button type="button" class="landing-delete" data-delete-plot="${escapeAttr(plot.path)}" data-delete-plot-name="${escapeAttr(name)}" aria-label="Delete ${escapeAttr(name)}" data-tip="Delete ${escapeAttr(name)}">${icon("trash", 14)}</button>`
+    ? `<button type="button" class="landing-delete" data-delete-plot="${escapeAttr(plot.path)}" data-delete-plot-name="${escapeAttr(name)}" aria-label="Delete ${escapeAttr(name)}">${icon("trash", 14)}</button>`
     : "";
   return `
           <li>
-            <button type="button" class="landing-row${damaged ? " is-damaged" : ""}" data-open-path="${escapeAttr(plot.path)}" aria-label="Open ${escapeAttr(where)}${damaged ? `. ${escapeAttr(tip)}` : ""}" aria-current="${current ? "true" : "false"}" data-tip="${escapeAttr(tip)}">
+            <button type="button" class="landing-row${damaged ? " is-damaged" : ""}" data-open-path="${escapeAttr(plot.path)}" aria-label="Open ${escapeAttr(where)}${damaged ? `. ${escapeAttr(tip)}` : ""}" aria-current="${current ? "true" : "false"}">
               <span class="landing-row-ic">${icon(damaged ? "warn" : "file", 16)}</span>
               <span class="landing-row-name"><span class="landing-row-title">${escapeAttr(name)}</span>${badge}</span>
               <span class="landing-row-meta"><span class="landing-row-job${sameFolder ? " is-same" : ""}">${escapeAttr(plot.projectLabel ?? plot.jobFolder ?? "")}</span><span class="landing-row-when num">${escapeAttr(savedWhen(plot.modifiedAt))}</span></span>
-              <span class="landing-row-go">${icon("enter", 14)}</span>
             </button>${share}${remove}
           </li>`;
 }
@@ -342,9 +342,21 @@ function matchingPlots(plots: readonly LandingPlot[], query: string): LandingPlo
   });
 }
 
-/** The table under the Projects page's head: its column names and rows, or why none show. */
-export function renderLandingResultsHtml(plots: readonly LandingPlot[], view: { sort: LandingSort; query: string; listTitle?: "Projects" | "Documents" }, suite?: LandingSuite, canDelete = false): string {
-  const title = view.listTitle ?? "Projects";
+/** The Documents ledger's column heads; Name and Saved sort as Survey's heads do (KAL-907). */
+function ledgerHeadHtml(view: { sort: LandingSort }, second: string): string {
+  const head = (key: LandingSort, label: string) =>
+    `<button type="button" class="home-col-sort" data-landing-sort-key="${key}" aria-pressed="${view.sort === key}">${label}${view.sort === key ? `<span class="home-col-arrow" aria-hidden="true">${key === "name" ? "↑" : "↓"}</span>` : ""}</button>`;
+  return `<div class="home-cols" role="presentation"><span></span>${head("name", "Name")}<span>${second}</span>${head("saved", "Saved")}<span></span></div>`;
+}
+
+/** The ledger's rows, or why none show. Search and sort redraw only this, so the field keeps the cursor. */
+export function renderLandingResultsHtml(
+  plots: readonly LandingPlot[],
+  view: { sort: LandingSort; query: string; listTitle?: "Projects" | "Documents"; picked?: string | null; openPath?: string | null },
+  suite?: LandingSuite,
+  canDelete = false,
+): string {
+  const title = view.listTitle ?? "Documents";
   const shown = sortedPlots(matchingPlots(plots, view.query), view.sort);
   if (shown.length === 0) {
     return `
@@ -355,120 +367,185 @@ export function renderLandingResultsHtml(plots: readonly LandingPlot[], view: { 
   }
   // Each row hides a folder named as its Project; when every row does, the
   // column's head goes too, so no heading stands over a blank column (KAL-798).
-  const anyFolder = shown.some((plot) => plot.jobFolder && plot.jobFolder.toLowerCase() !== plot.name.replace(/\.plt$/i, "").toLowerCase());
+  const anyFolder = shown.some((plot) => plot.projectLabel || (plot.jobFolder && plot.jobFolder.toLowerCase() !== plot.name.replace(/\.plt$/i, "").toLowerCase()));
+  const rows = shown.map((plot) => plot.remote
+    ? landingRowHtml(plot)
+    : docRowHtml(plot, { picked: plot.path === view.picked, current: plot.path === view.openPath, suite, canDelete })).join("");
   return `
-        <div class="landing-cols${suite ? " is-signed-in" : ""}${canDelete ? " has-delete" : ""}" aria-hidden="true"><span>Name</span><span>${title === "Documents" ? "Project" : anyFolder ? "Job folder" : ""}</span><span>Saved</span></div>
-        <ul class="landing-list${suite ? " is-signed-in" : ""}${canDelete ? " has-delete" : ""}" aria-label="${title}">${shown.map((plot) => landingRowHtml(plot, false, suite, canDelete)).join("")}
+        ${ledgerHeadHtml(view, anyFolder ? "Project" : "")}
+        <ul class="home-rows" aria-label="${title}">${rows}
         </ul>`;
 }
 
-function landingListHtml(plots: readonly LandingPlot[], view: { sort: LandingSort; query: string; listTitle?: "Projects" | "Documents" }, suite?: LandingSuite, canDelete = false): string {
-  if (plots.length === 0) {
-    return `
+function landingEmptyHtml(listTitle: string, readOnly = false): string {
+  return `
         <div class="landing-empty">
-          <p class="landing-empty-title">No ${view.listTitle === "Documents" ? "Documents" : "Projects"} yet</p>
-          <p class="landing-empty-note">Start with New Project, or open a saved project.</p>
+          <p class="landing-empty-title">No ${listTitle} yet</p>
+          ${readOnly ? "" : `<p class="landing-empty-note">Start with New Project, or open a saved project.</p>
           <p class="landing-empty-actions">
             <button type="button" class="p-btn is-primary" data-landing-start="create">${icon("plus", 16)}New Project</button>
             <button type="button" class="p-btn" data-landing-start="open">${icon("folder", 16)}Open…</button>
-          </p>
+          </p>`}
         </div>`;
-  }
-  return `<div class="landing-results" data-landing-results>${renderLandingResultsHtml(plots, view, suite, canDelete)}</div>`;
 }
 
-/** Search and the sort pick, in the page's head as on Rayon's home. */
-function landingToolsHtml(view: { sort: LandingSort; query: string; listTitle: string }): string {
-  const option = (value: LandingSort, label: string) => `<option value="${value}"${view.sort === value ? " selected" : ""}>${label}</option>`;
+/** The search box in the page head, Survey's place for it. */
+function headSearchHtml(label: string, value: string, attr: string): string {
+  return `<label class="p-search home-search">${icon("search", 14)}<span class="sr-only">Search ${escapeAttr(label)}</span>
+                  <input type="search" ${attr} placeholder="Search ${escapeAttr(label.toLowerCase())}" value="${escapeAttr(value)}" autocomplete="off" spellcheck="false" />
+                </label>`;
+}
+
+type LandingInput = {
+  toast?: string;
+  plots?: readonly LandingPlot[];
+  /** The job list has not come back yet: skeleton rows in the table's place (Survey's look, skeleton.ts). */
+  loading?: boolean;
+  sort?: LandingSort;
+  query?: string;
+  destination?: HomeDestination;
+  projects?: readonly HomeProject[];
+  selectedProject?: { id: string; name: string };
+  projectMessage?: string | null;
+  projectReadOnly?: boolean;
+  walkToReview?: boolean;
+  transferToReview?: boolean;
+  crossAppAssets?: readonly CrossAppAsset[];
+  loadingWalk?: boolean;
+  canDelete?: boolean;
+  /** The Document, Template, Block or Typical picked on this page; null picks the first. */
+  picked?: string | null;
+  /** He closed the Preview pane; the next pick opens it again. */
+  previewClosed?: boolean;
+  /** The group picked in Blocks or Typicals ("" for all). */
+  category?: string;
+  /** The open job's path, for its "Open" badge. */
+  openPath?: string | null;
+  /** KAL-580: the bar's sign-in part, a note, the jobs shared from other computers, and the rows' shared names. */
+  account?: { barHtml: string; noteHtml: string; afterHtml: string; projects?: readonly { id: string; name: string }[]; rows?: LandingSuite };
+};
+
+function countWords(n: number, one: string): string {
+  return `${n} ${n === 1 ? one : `${one}s`}`;
+}
+
+/** Documents: Survey's ledger card, rows left and the picked one's Preview right. */
+function documentsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): string {
+  const view = { sort: input.sort ?? "saved", query: input.query ?? "", listTitle: "Documents" as const };
+  if (input.loading && plots.length === 0) return `<section class="home-card home-ledger">${landingSkeletonHtml()}</section>`;
+  if (plots.length === 0) return `<section class="home-card home-ledger">${input.account?.afterHtml ? "" : landingEmptyHtml("Documents")}${input.account?.afterHtml ?? ""}</section>`;
+  const shown = sortedPlots(matchingPlots(plots, view.query), view.sort);
+  const picked = input.previewClosed ? undefined : plots.find((plot) => plot.path === input.picked) ?? shown[0];
   return `
-              <span class="landing-tools">
-                <label class="p-search landing-search">${icon("search", 14)}<span class="sr-only">Search ${view.listTitle}</span>
-                  <input type="search" data-landing-search placeholder="Search" value="${escapeAttr(view.query)}" autocomplete="off" spellcheck="false" />
-                </label>
-                <span class="pp-select landing-sort">${icon("sort", 14)}<select data-landing-sort aria-label="Sort ${view.listTitle}">${option("saved", "Last saved")}${option("name", "Name")}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
-              </span>`;
+          <section class="home-card home-ledger${picked ? " has-preview" : ""}">
+            <div class="home-ledger-list">
+              <div class="landing-results" data-landing-results>${renderLandingResultsHtml(plots, { ...view, picked: picked?.path ?? null, openPath: input.openPath }, input.account?.rows, input.canDelete)}</div>
+              ${input.account?.afterHtml ?? ""}
+            </div>
+            ${picked ? docPreviewHtml(picked, { suite: input.account?.rows, canDelete: Boolean(input.canDelete) }) : ""}
+          </section>`;
+}
+
+/** Projects: Survey's two panes, the projects on the left and the picked one's documents on the right. */
+function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): string {
+  const projects = input.projects ?? [];
+  const selected = input.selectedProject;
+  const view = { sort: input.sort ?? "saved", query: input.query ?? "", listTitle: "Documents" as const };
+  const list = input.loading && projects.length === 0
+    ? landingSkeletonHtml(4)
+    : projects.length === 0
+      ? `<p class="landing-empty-note home-pad">No projects yet. New Project makes one.</p>`
+      : projectsHtml(projects, selected?.id ?? null);
+  const detail = input.projectMessage
+    ? `<p class="landing-empty-note home-pad" role="status">${escapeAttr(input.projectMessage)}</p>`
+    : !selected
+      ? `<p class="landing-empty-note home-pad">Pick a project to see its documents.</p>`
+      : `
+              <header class="home-detail-head">
+                <div><h2 class="home-detail-title">${escapeAttr(selected.name)}</h2><p class="home-count">${countWords(plots.length, "document")}</p></div>
+                ${input.projectReadOnly ? "" : `<button type="button" class="p-btn" data-empty-create data-home-create-in="${escapeAttr(selected.id)}">${icon("plus", 16)}New Document</button>`}
+              </header>
+              ${input.projectReadOnly ? '<p class="landing-empty-note home-pad">You can view this project. Ask an editor to add documents.</p>' : ""}
+              ${input.walkToReview ? `<p class="landing-note home-pad"><button type="button" class="p-btn is-primary" data-review-walk ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? "Loading walkthrough…" : "Review walkthrough from Walkthru"}</button></p>` : ""}
+              ${input.transferToReview ? `<p class="landing-note home-pad"><button type="button" class="p-btn is-primary" data-review-suite-transfer ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? "Loading package…" : "Review transfer"}</button></p>` : ""}
+              <div class="home-section-label home-pad">Files</div>
+              ${plots.length
+                ? `<div class="landing-results" data-landing-results>${renderLandingResultsHtml(plots, { ...view, picked: input.picked ?? null, openPath: input.openPath }, input.account?.rows, input.canDelete)}</div>`
+                : '<p class="landing-empty-note home-pad">No Plot documents in this project yet.</p>'}
+              ${input.account?.afterHtml ?? ""}
+              ${homeCrossAppAssetsHtml(selected.id, input.crossAppAssets ?? [], Boolean(input.projectReadOnly))}`;
+  return `
+          <div class="home-panes">
+            <section class="home-card home-list-card" aria-label="Projects">${list}</section>
+            <section class="home-card home-detail" aria-label="${escapeAttr(selected?.name ?? "Project")}">${detail}</section>
+          </div>`;
 }
 
 /**
- * Before a Project is open there is nothing to put chrome around (§2.1), so
- * the landing is Rayon's own home, in Plot's words: a 48px bar with the one
- * blue New Project and a secondary Open, then every .plt the jobs folder holds.
+ * Plot's Home, built as Survey's (KAL-907): the side rail with Plot's name,
+ * Documents, Projects, Templates, then Plot's own Blocks and Typicals, and
+ * the account at its foot; the page head with the title, its count, search
+ * and the buttons; then the page's cards.
  */
-export function renderLandingDeskHtml(
-  input: {
-    toast?: string;
-    plots?: readonly LandingPlot[];
-    /** The job list has not come back yet: skeleton rows in the table's place (Survey's look, skeleton.ts). */
-    loading?: boolean;
-    sort?: LandingSort;
-    query?: string;
-    destination?: HomeDestination;
-    projects?: readonly HomeProject[];
-    selectedProject?: { id: string; name: string };
-    projectMessage?: string | null;
-    projectReadOnly?: boolean;
-    walkToReview?: boolean;
-    transferToReview?: boolean;
-    crossAppAssets?: readonly CrossAppAsset[];
-    loadingWalk?: boolean;
-    canDelete?: boolean;
-    /** KAL-580: the bar's sign-in part, a note, the jobs shared from other computers, and the rows' shared names. */
-    account?: { barHtml: string; noteHtml: string; afterHtml: string; projects?: readonly { id: string; name: string }[]; rows?: LandingSuite };
-  } = {},
-): string {
+export function renderLandingDeskHtml(input: LandingInput = {}): string {
   const note = noteFromToastHtml(input.toast);
   const plots = input.plots ?? [];
-  const destination = input.destination ?? "projects";
-  const isList = destination === "projects" || destination === "documents";
-  const listTitle = destination === "documents" || input.selectedProject ? "Documents" as const : "Projects" as const;
-  const view = { sort: input.sort ?? "saved", query: input.query ?? "", listTitle };
-  const count = `${plots.length} ${plots.length === 1 ? listTitle.slice(0, -1) : listTitle}`;
-  const projectIndex = destination === "projects" && !input.selectedProject;
+  const destination = input.destination ?? "documents";
   const projects = input.projects ?? [];
-  const groups = projectIndex && projects.length ? projectsHtml(projects) : "";
-  const list = () => input.loading && plots.length === 0
-    ? landingSkeletonHtml()
-    : plots.length === 0 && (input.selectedProject || groups || input.account?.afterHtml)
-      ? (input.selectedProject && !input.account?.afterHtml ? '<p class="landing-empty-note">No Plot documents in this project yet.</p>' : "")
-      : landingListHtml(plots, view, input.account?.rows, input.canDelete);
+  const hosted = typeof document !== "undefined" && "plotHosted" in document.documentElement.dataset;
+  const count = destination === "documents"
+    ? (plots.length ? countWords(plots.length, "document") : "")
+    : destination === "projects" ? (projects.length ? countWords(projects.length, "project") : "") : "";
+  const search = destination === "documents" && plots.length > 0
+    ? headSearchHtml("Documents", input.query ?? "", "data-landing-search")
+    : destination === "projects" && input.selectedProject && plots.length > 0
+      ? headSearchHtml("Documents", input.query ?? "", "data-landing-search")
+      : destination === "templates" || destination === "blocks" || destination === "typicals"
+        ? headSearchHtml(homeTitle(destination), "", "data-home-filter")
+        : "";
+  const page = destination === "documents" ? documentsPageHtml(input, plots)
+    : destination === "projects" ? projectsPageHtml(input, plots)
+      : destination === "templates" ? homeTemplatesHtml(input.picked ?? null)
+        : destination === "blocks" ? homeBlocksHtml({ picked: input.picked ?? null, category: input.category ?? "" })
+          : `<div data-home-typicals>${homeTypicalsHtml({ picked: input.picked ?? null, category: input.category ?? "" })}</div>`;
+  const listsFiles = destination === "documents" || destination === "projects";
   return `
     <div class="desk-stack is-landing">
       ${renderIconSpriteHtml()}
       <div class="desk landing" data-desk="empty" tabindex="-1">
-        <div class="landing-page" data-empty-desk>
-          <header class="landing-bar">
-            <span class="landing-brand"><span class="landing-product">Plot</span></span>
-            <span class="landing-actions">
-              ${input.account?.barHtml ?? ""}
-              ${typeof document !== "undefined" && "plotHosted" in document.documentElement.dataset ? `<button type="button" class="p-btn is-ghost" data-download-browser-jobs>Download my jobs as a file</button><span role="status" data-download-browser-jobs-status></span>` : ""}
-              <button type="button" class="p-btn" data-empty-open>${icon("folder", 16)}Open…</button>
-              ${input.projectMessage || input.projectReadOnly ? "" : homeMicrosoftImportHtml()}
-              ${input.projectMessage || input.projectReadOnly ? "" : `<button type="button" class="p-btn is-primary" data-empty-create>${icon("plus", 16)}${input.selectedProject ? "New Document" : "New Project"}</button>`}
-            </span>
-          </header>
+        <div class="landing-page home-shell" data-empty-desk>
           <div class="landing-layout">
-          ${homeNavHtml(destination)}
-          <main class="landing-body">
-            ${input.selectedProject || input.projectMessage ? '<button type="button" class="p-btn is-ghost home-back" data-home-view="projects">All projects</button>' : ""}
-            <div class="landing-head">
-              <h1 class="landing-title" tabindex="-1">${escapeAttr(input.selectedProject?.name ?? homeTitle(destination))}</h1>
-              ${isList && !projectIndex && !input.projectMessage && plots.length > 0 ? `<span class="landing-count num">${count}</span>${landingToolsHtml(view)}` : ""}
+          <aside class="home-side">
+            <div class="home-brand"><span class="home-brand-dot" aria-hidden="true"></span><span class="landing-product">Plot</span></div>
+            ${homeNavHtml(destination)}
+            <div class="home-side-foot">
+              ${hosted ? `<button type="button" class="home-side-link" data-download-browser-jobs>${icon("fileDown", 14)}<span>Download my jobs</span></button><span role="status" data-download-browser-jobs-status></span>` : ""}
+              ${input.account?.barHtml ?? ""}
             </div>
+          </aside>
+          <main class="landing-body home-main">
+            <header class="home-head">
+              <div class="home-head-title">
+                <h1 class="landing-title" tabindex="-1">${escapeAttr(homeTitle(destination))}</h1>
+                ${count ? `<p class="home-count landing-count num">${escapeAttr(count)}</p>` : ""}
+              </div>
+              <div class="home-head-actions">
+                ${search}
+                ${listsFiles ? `<button type="button" class="p-btn" data-empty-open>${icon("folder", 16)}Open…</button>` : ""}
+                ${listsFiles && !input.projectMessage && !input.projectReadOnly ? homeMicrosoftImportHtml() : ""}
+                ${listsFiles && !input.projectMessage && !input.projectReadOnly ? `<button type="button" class="p-btn is-primary" data-empty-create="project">${icon("plus", 16)}New Project</button>` : ""}
+              </div>
+            </header>
             ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}
             ${input.account?.noteHtml ?? ""}
-            ${input.projectReadOnly ? '<p class="landing-empty-note">You can view this project. Ask an editor to add documents.</p>' : ""}
-            ${input.walkToReview ? `<p class="landing-note"><button type="button" class="p-btn is-primary" data-review-walk ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? "Loading walkthrough…" : "Review walkthrough from Walkthru"}</button></p>` : ""}
-            ${input.transferToReview ? `<p class="landing-note"><button type="button" class="p-btn is-primary" data-review-suite-transfer ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? "Loading package…" : "Review transfer"}</button></p>` : ""}
-            ${input.projectMessage ? `<p class="landing-empty-note" role="status">${escapeAttr(input.projectMessage)}</p>`
-              : isList ? `${groups || list()}${projectIndex ? "" : input.account?.afterHtml ?? ""}${input.selectedProject ? homeCrossAppAssetsHtml(input.selectedProject.id, input.crossAppAssets ?? [], Boolean(input.projectReadOnly)) : ""}`
-              : destination === "templates" ? homeTemplatesHtml()
-                : destination === "blocks" ? homeBlocksHtml() : `<div data-home-typicals>${homeTypicalsHtml()}</div>`}
+            <div class="home-page" data-home-page="${destination}">${page}</div>
           </main>
           </div>
         </div>
       </div>
     </div>`;
 }
+
 
 /** Version 1 parked popovers on `body`. Nothing does that now; this sweeps up. */
 export function clearPortaledPopovers(): void {
