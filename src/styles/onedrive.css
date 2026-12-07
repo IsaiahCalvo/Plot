@@ -1,0 +1,54 @@
+.onedrive-modal {
+  width: min(620px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+}
+
+.onedrive-modal header,
+.onedrive-modal nav,
+.onedrive-modal form,
+.onedrive-path {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.onedrive-modal header {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.onedrive-modal nav,
+.onedrive-path,
+.onedrive-modal [data-search] {
+  margin-bottom: 8px;
+}
+
+.onedrive-modal strong {
+  overflow-wrap: anywhere;
+}
+
+.onedrive-modal ul {
+  list-style: none;
+  padding: 4px;
+  max-height: min(40dvh, 320px);
+  overflow: auto;
+  border: 1px solid var(--hairline-strong);
+}
+
+.onedrive-modal li + li {
+  margin-top: 4px;
+}
+
+.onedrive-modal li button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.onedrive-modal [hidden] {
+  display: none;
+}

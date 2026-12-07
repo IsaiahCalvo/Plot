@@ -1,3 +1,4 @@
+import { importMicrosoftLabel } from "./onedrive-modal.ts";
 import { SURVEY_ORIGIN, WALKTHRU_ORIGIN } from "../suite/suite-config.ts";
 import type { CrossAppAsset } from "../suite/suite-transfer.ts";
 import { withEdcBlockDefaults } from "../document/block-defaults.ts";
@@ -259,4 +260,8 @@ export function homeTypicalsHtml(): string {
     </li>`;
   });
   return libraryHtml("Typicals", categories, entries.join(""));
+}
+
+export function homeMicrosoftImportHtml(): string {
+  return `<button type="button" class="p-btn" data-microsoft-import="home">${icon("file", 16)}${importMicrosoftLabel}</button>`;
 }

@@ -90,7 +90,10 @@ export function readWalkFile(bytes: Uint8Array, sourceApp?: "walkthru" | "survey
   const expected = sourceApp ? pkg.sourceApp === sourceApp : pkg.sourceApp === "walkthru" || pkg.sourceApp === "plot";
   if (!expected) {
     const from = pkg.sourceApp === "survey" ? "Survey" : pkg.sourceApp === "plot" ? "Plot" : "another app";
-    throw new Error(`This job file comes from ${from}, not Walkthru.${pkg.sourceApp === "survey" ? " Use Import field changes for it." : ""}`);
+    const detail = sourceApp
+      ? "Its source app does not match the selected import."
+      : "Import job file supports Plot and Walkthru files.";
+    throw new Error(`This job file comes from ${from}. ${detail}${pkg.sourceApp === "survey" ? " Use Import field changes for it." : ""}`);
   }
   return { pkg, files };
 }

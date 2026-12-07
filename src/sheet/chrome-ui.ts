@@ -1,3 +1,4 @@
+import { importMicrosoftLabel } from "../shell/onedrive-modal.ts";
 import { FILE_ACCEPT } from "../shell/file-import.ts";
 import type { PlotDocument, Section } from "../document/model.ts";
 import { allSheets } from "../document/sheet.ts";
@@ -9,7 +10,7 @@ import { keyText } from "../shell/keymap.ts";
 import { nightlyRowHtml } from "../shell/nightly.ts";
 import { landingSkeletonHtml } from "../shell/skeleton.ts";
 import type { CrossAppAsset } from "../suite/suite-transfer.ts";
-import { homeCrossAppAssetsHtml, homeBlocksHtml, homeNavHtml, homeTitle, homeTypicalsHtml, projectsHtml, type HomeProject, type HomeDestination } from "../shell/home.ts";
+import { homeMicrosoftImportHtml, homeCrossAppAssetsHtml, homeBlocksHtml, homeNavHtml, homeTitle, homeTypicalsHtml, projectsHtml, type HomeProject, type HomeDestination } from "../shell/home.ts";
 import { homeTemplatesHtml } from "../shell/job-templates.ts";
 
 /**
@@ -123,6 +124,7 @@ export function renderFileMenuHtml(input: {
         <button type="button" class="menu-item" role="menuitem" id="save-plot" ${input.busy ? "disabled" : ""}>${icon("save")}<span>Save now</span><kbd>${keyText("save")}</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-add-sheet="B" ${input.busy ? "disabled" : ""}>${icon("plus")}<span>Add a Page</span></button>
         <button type="button" class="menu-item" role="menuitem" data-open-export aria-haspopup="dialog" ${input.busy ? "disabled" : ""}>${icon("fileDown")}<span>Export…</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-microsoft-import="import" ${input.busy ? "disabled" : ""}>${icon("file")}<span>${importMicrosoftLabel}</span></button>
         <button type="button" class="menu-item" role="menuitem" data-import-field-changes ${input.busy ? "disabled" : ""}>${icon("file")}<span>Import field changes…</span></button>
         <button type="button" class="menu-item" role="menuitem" data-import-walk ${input.busy ? "disabled" : ""}>${icon("file")}<span>Import job file (.kvjob)…</span></button>
         <button type="button" class="menu-item" role="menuitem" data-open-purge ${input.busy ? "disabled" : ""}>${icon("eraser")}<span>Clean up unused items…</span></button>
@@ -240,6 +242,7 @@ export function renderViewportEmptyHtml(): string {
         <label class="p-btn is-primary viewport-file-btn">Import plan or data
           <input type="file" class="sr-file" data-underlay-file accept="${FILE_ACCEPT}" />
         </label>
+        <button type="button" class="p-btn" data-microsoft-import="import">${importMicrosoftLabel}</button>
       </div>
     </div>`;
 }
@@ -439,6 +442,7 @@ export function renderLandingDeskHtml(
               ${input.account?.barHtml ?? ""}
               ${typeof document !== "undefined" && "plotHosted" in document.documentElement.dataset ? `<button type="button" class="p-btn is-ghost" data-download-browser-jobs>Download my jobs as a file</button><span role="status" data-download-browser-jobs-status></span>` : ""}
               <button type="button" class="p-btn" data-empty-open>${icon("folder", 16)}Open…</button>
+              ${input.projectMessage || input.projectReadOnly ? "" : homeMicrosoftImportHtml()}
               ${input.projectMessage || input.projectReadOnly ? "" : `<button type="button" class="p-btn is-primary" data-empty-create>${icon("plus", 16)}${input.selectedProject ? "New Document" : "New Project"}</button>`}
             </span>
           </header>

@@ -204,7 +204,7 @@ describe("plot job import-kvjob: a walk from Walkthru", () => {
   }, 60_000);
 
   it("refuses a file that is not a Walkthru walk, with a plain reason", async () => {
-    expect(() => readWalkFile(zipSync({ "package.json": strToU8(JSON.stringify({ format: "kalvoe.job", sourceApp: "survey" })) }))).toThrow(/comes from Survey, not Walkthru/);
+    expect(() => readWalkFile(zipSync({ "package.json": strToU8(JSON.stringify({ format: "kalvoe.job", sourceApp: "survey" })) }))).toThrow(/comes from Survey.*supports Plot and Walkthru files.*Use Import field changes/);
     expect(() => readWalkFile(strToU8("not a zip"))).toThrow(/not a job file/);
     const bad = await run("job", "import-kvjob", "W", path.join(root, "missing.kvjob"));
     expect(bad.ok).toBe(false);
