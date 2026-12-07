@@ -28,7 +28,7 @@ describe("the Share menu", () => {
     expect(labels(shareMenuItems(DEMO))).toEqual([]);
     expect(headShareHtml(DEMO)).toContain("data-open-export");
     const menu = exportMenuHtml(false);
-    for (const label of ["PDF", "PowerPoint (.pptx)", "Excel Schedules (.xlsx)", "CAD (.dxf)", "Send to Survey", "Save backup"]) {
+    for (const label of ["PDF", "PowerPoint (.pptx)", "Excel Schedules (.xlsx)", "CAD (.dxf)", "Send to Survey", "Send to Walkthru", "Download Survey package (.kvjob)", "Save backup"]) {
       expect(menu).toContain(`>${label}</span>`);
     }
   });
@@ -50,7 +50,7 @@ describe("the account menu", () => {
   });
 
   it("signed in: Settings, then Sign out, under the email", () => {
-    expect(labels(accountMenuItems(IN))).toEqual(["Settings…", "—", "Sign out"]);
+    expect(labels(accountMenuItems(IN))).toEqual(["Connected Accounts…", "Settings…", "—", "Sign out"]);
     expect(headAccountHtml(IN)).toContain('<p class="popover-head head-email" title="isaiah@example.com">isaiah@example.com</p>');
   });
 

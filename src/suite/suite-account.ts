@@ -7,10 +7,11 @@
  * restarts. Signing out leaves every job file on the computer as it is.
  */
 import { signInCredentials } from "./turnstile.ts";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient, type UserIdentity } from "@supabase/supabase-js";
 import { readSuiteJob, readSuiteProject, type JobToSend, type SuiteJob, type SuiteProject } from "./suite-jobs.ts";
 import { inviteMailWords, newInviteRow, newInviteToken, readProjectInvite, type ProjectInvite, type ProjectInviteRole } from "./suite-invites.ts";
 
+import { AUTH_STORAGE_KEY, kalvoeSharedAuthStorage } from "./kalvoe-shared-auth-storage.ts";
 import { SURVEY_URL, SURVEY_KEY } from "./suite-config.ts";
 
 export type SuiteState = {
@@ -36,7 +37,7 @@ function env(name: string): string | undefined {
 
 function suite(): SupabaseClient {
   client ??= createClient(env("VITE_SUITE_SUPABASE_URL") ?? SURVEY_URL, env("VITE_SUITE_SUPABASE_KEY") ?? SURVEY_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, storageKey: "plot.suite.auth" },
+    auth: { persistSession: true, autoRefreshToken: true, storageKey: AUTH_STORAGE_KEY, storage: kalvoeSharedAuthStorage },
   });
   return client;
 }
@@ -114,6 +115,36 @@ export async function signInWithProvider(provider: OAuthProvider): Promise<strin
     return error ? signInWords(error.message) : null;
   } catch (error) {
     return signInWords(error instanceof Error ? error.message : String(error));
+  }
+}
+
+export async function getLinkedIdentities(): Promise<UserIdentity[]> {
+  const { data, error } = await suite().auth.getUserIdentities();
+  if (error) throw error;
+  return data.identities;
+}
+
+export async function linkOAuthProvider(provider: OAuthProvider): Promise<void> {
+  const { error } = await suite().auth.linkIdentity({
+    provider,
+    options: { redirectTo: window.location.origin + "/", ...(provider === "azure" ? { scopes: "email" } : {}) },
+  });
+  if (error) throw error;
+}
+
+let unlinking = false;
+export async function unlinkIdentityAccount(identity: UserIdentity): Promise<void> {
+  if (unlinking) throw new Error("Wait for the current change to finish.");
+  unlinking = true;
+  try {
+    const identities = await getLinkedIdentities();
+    if (identities.length <= 1) throw new Error("Keep at least one sign-in method.");
+    const linked = identities.find((entry) => entry.identity_id === identity.identity_id);
+    if (!linked) throw new Error("This sign-in method is no longer linked.");
+    const { error } = await suite().auth.unlinkIdentity(linked);
+    if (error) throw error;
+  } finally {
+    unlinking = false;
   }
 }
 

@@ -27,6 +27,7 @@ export type HeadActions = {
   export: (format: ExportFormat) => void;
   canExportCad: () => boolean;
   signIn: () => void;
+  connectedAccounts?: () => void;
   signOut: () => void;
   settings: () => void;
 };
@@ -62,7 +63,7 @@ export function shareMenuItems(view: AccountView): HeadItem[] {
 }
 
 export function accountMenuItems(view: AccountView): HeadItem[] {
-  if (view.email) return [{ id: "settings", label: "Settings…", icon: "settings" }, "rule", { id: "sign-out", label: "Sign out", icon: "logOut" }];
+  if (view.email) return [{ id: "connected-accounts", label: "Connected Accounts…", icon: "user" }, { id: "settings", label: "Settings…", icon: "settings" }, "rule", { id: "sign-out", label: "Sign out", icon: "logOut" }];
   return [...(view.available ? [{ id: "sign-in", label: "Sign in…", icon: "logIn" } as const] : []), { id: "settings", label: "Settings…", icon: "settings" }];
 }
 
@@ -144,7 +145,7 @@ export function installHeadMenus(actions: HeadActions): void {
   const marks = globalThis as unknown as Record<string, boolean>;
   if (typeof document === "undefined" || marks.__plotHeadMenus) return;
   marks.__plotHeadMenus = true;
-  const run: Record<string, () => void> = { share: actions.share, "sign-in": actions.signIn, "sign-out": actions.signOut, settings: actions.settings };
+  const run: Record<string, () => void> = { share: actions.share, "sign-in": actions.signIn, "sign-out": actions.signOut, settings: actions.settings, "connected-accounts": () => actions.connectedAccounts?.() };
   document.addEventListener("click", (event) => {
     const from = event.target instanceof Element ? event.target : null;
     if (!from) return;
@@ -180,6 +181,8 @@ const exportItems = [
   ["xlsx", "Excel Schedules (.xlsx)", "sheet"],
   ["dxf", "CAD (.dxf)", "ruler"],
   ["survey", "Send to Survey", "share"],
+  ["walkthru", "Send to Walkthru", "share"],
+  ["kvjob", "Download Survey package (.kvjob)", "fileDown"],
   ["backup", "Save backup", "save"],
 ] as const satisfies readonly (readonly [string, string, IconName])[];
 

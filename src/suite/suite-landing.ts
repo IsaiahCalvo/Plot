@@ -43,7 +43,7 @@ export function suiteBarHtml(suite: SuiteState): string {
   if (!suite.email) {
     return `<button type="button" class="p-btn is-ghost" data-suite-sign-in>${icon("user", 16)}Sign in</button>`;
   }
-  return `<span class="landing-account" data-tip="Signed in to your Kal Voe account">${icon("user", 16)}<span class="landing-account-email">${esc(suite.email)}</span></span>
+  return `<button type="button" class="p-btn is-ghost landing-account" data-suite-connected aria-haspopup="dialog">${icon("user", 16)}<span class="landing-account-email">${esc(suite.email)}</span></button>
               <button type="button" class="p-btn is-ghost" data-suite-sign-out>Sign out</button>`;
 }
 

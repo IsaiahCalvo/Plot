@@ -1,3 +1,5 @@
+import { SURVEY_ORIGIN, WALKTHRU_ORIGIN } from "../suite/suite-config.ts";
+import type { CrossAppAsset } from "../suite/suite-transfer.ts";
 import { withEdcBlockDefaults } from "../document/block-defaults.ts";
 import { emptyDeviceCatalog } from "../document/device.ts";
 import { isUuid } from "../document/suite-link.ts";
@@ -93,6 +95,26 @@ export function homeProjects(
     });
   }
   return { projects: [...groups.values()], documents: documents.map((plot) => ({ ...plot, projectLabel: groups.get(plot.homeProjectId)?.name })) };
+}
+
+export function homeCrossAppAssetsHtml(projectId: string, assets: readonly CrossAppAsset[], readOnly: boolean): string {
+  if (!assets.length || !isUuid(projectId)) return "";
+  return (["survey", "walkthru"] as const).map((app) => {
+    const items = assets.filter((asset) => asset.app === app);
+    if (!items.length) return "";
+    const survey = app === "survey";
+    const name = survey ? "Survey" : "Walkthru";
+    return `<section class="landing-list"><h2>${name} ${survey ? "documents" : "walks"}</h2><ul>${items.map((asset) => {
+      const url = new URL(survey ? "/" : `/survey-projects/${projectId}/walks/${asset.id}`, survey ? SURVEY_ORIGIN : WALKTHRU_ORIGIN);
+      if (survey) url.search = new URLSearchParams({ project: projectId, doc: asset.id }).toString();
+      const params = new URLSearchParams({ project: projectId });
+      if (asset.transferId) params.set("transfer", asset.transferId);
+      else if (!survey) params.set("walk", asset.id);
+      const importLink = !readOnly && (asset.transferId || !survey)
+        ? `<a class="p-btn" href="?${esc(params.toString())}">Import into Plot</a>` : "";
+      return `<li><span>${esc(asset.name)}</span> <a class="p-btn" href="${esc(url.href)}">Open in ${name}</a> ${importLink}</li>`;
+    }).join("")}</ul></section>`;
+  }).join("");
 }
 
 export function projectsHtml(projects: readonly HomeProject[]): string {
