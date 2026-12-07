@@ -322,6 +322,22 @@ Tick-5 evidence: `https://github.com/IsaiahCalvo/Plot/blob/f2c259c0f26fbabb4e7ff
 
 Wall 07:59–10:59Z. Nightly stayed `59c57b9`. Closed none of #749–#801 (no new commit, no before/after proof). New issues this watch: #791–#796, #799, #801. Comments on #749, #754, #781, #784, #786, #792.
 
+### Watch 3 tick 1 (11:03–11:14Z)
+
+Nightly still `59c57b9`. Poller 10 min. Closed none. Local two Playwright contexts (no Vault sign-in). Evidence `https://github.com/IsaiahCalvo/Plot/blob/985ab3577d618465ba17d52af2602688ecb7ca36/evidence/audit-web-app/watch3/`
+
+| Probe | Result | Issue |
+| --- | --- | --- |
+| Two browsers same job | Both stay `saved` editors. A toasts **Outside edit** (~1–3 s). No Take over / presence. Open 11218 ms. | [#805](https://github.com/IsaiahCalvo/Plot/issues/805) |
+| Share / Viewer vs Editor | **Sign in to share…** then Kal Voe dialog. Did not sign in. Viewer/revoke not live. | comment [#776](https://github.com/IsaiahCalvo/Plot/issues/776) |
+| Mobile 390 / 430 place → schedule → export | Open 3717 / 3906 ms. Tap Block then sheet selects Viewport. No Camera grid. File has Export nested. Empty sheet still #757. | [#803](https://github.com/IsaiahCalvo/Plot/issues/803) |
+| Competitor layout (D-Tools / System Surveyor / Bluebeam) | Plot already has riser, cones, BOM, cables. New gap: Bluebeam VisualSearch. Not #758/#761/#762/#793. | [#807](https://github.com/IsaiahCalvo/Plot/issues/807) |
+| First-run no PDF | New Project 2101 ms. Empty desk drop zone + Next Place the floor plan. Home still lists Documents/Templates/Blocks. | comment [#785](https://github.com/IsaiahCalvo/Plot/issues/785) |
+| Corrupt / password / huge / image | Corrupt 1838 ms and password 1808 ms: same **Plot can't read that PDF**. PNG 2508 ms placed (by design). 150 MB Place 70034 ms, no progress, then Viewport. | [#802](https://github.com/IsaiahCalvo/Plot/issues/802) [#804](https://github.com/IsaiahCalvo/Plot/issues/804) |
+| Print 11x17 vs Arch D | 1224×792 pt (17×11 in, 2975 ms) and 2592×1728 pt (36×24 in, 2505 ms). Drawing Size matches. Scale NTS so accuracy N/A. Camera Schedule headers wrap. Revision `B-PA...` is warned. | [#806](https://github.com/IsaiahCalvo/Plot/issues/806) |
+
+Comments also on [#757](https://github.com/IsaiahCalvo/Plot/issues/757), [#754](https://github.com/IsaiahCalvo/Plot/issues/754), [#784](https://github.com/IsaiahCalvo/Plot/issues/784), [#781](https://github.com/IsaiahCalvo/Plot/issues/781). Watch 3 poller still running until ~14:03Z.
+
 ## Not covered yet (later passes)
 
 - Patching Apply when Excel disagrees
