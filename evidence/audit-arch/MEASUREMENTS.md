@@ -276,6 +276,10 @@ KAL-911 at 16:14 UTC. Unpatched 8 Door Schedule loops: Δ nodes +38,246 / Δ lis
 
 PR #816 removed `park()` / idle `prepareScheduleGrid`. 20 Door Schedule loops: Δ nodes +50,707 / Δ listeners +2,947 / +6 full paints. Loop-1 +752 nodes. Loop 10→20 43,640→59,867. destroy still `false`. npm audit still 2 high / 2 moderate.
 
+### Nightly move `8092e8708` (`leak-paints-8092e.json`)
+
+PR #817 Microsoft 365 workbook sync / Visio / Teams. schedule-grid and model.ts unchanged. 20 Door Schedule loops: Δ nodes +26,457 / Δ listeners +1,504 / +3 full paints. Loop-1 +752. Loop 10→20 35,612→35,637. lastWhy bindKey `"door"`. Index 667,435 B; preload graph +261 KB. npm audit still 2 high (vite, source-map-js) / 2 moderate (vitest, @vitest/mocker).
+
 ## GitHub issues already covering Japanese PDF drawing
 
 - [#694](https://github.com/IsaiahCalvo/Plot/issues/694) closed: blank Japanese/emoji in Issue PDF (Noto subsetter). Tests `test/issue-pdf-unicode-694.test.ts` pass on this branch.
