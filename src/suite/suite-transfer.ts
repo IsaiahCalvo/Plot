@@ -22,10 +22,32 @@ export function transferUrl(target: TransferTarget, { projectId, transferId }: S
   return url;
 }
 
+function suiteSupabaseUrl(): string {
+  return import.meta.env.VITE_SUITE_SUPABASE_URL || SURVEY_URL;
+}
+
+function isTrustedTransferUrl(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  try {
+    const { protocol, hostname, username, password } = new URL(value);
+    if (username || password) return false;
+    if (protocol === "http:" && (import.meta.env.DEV || import.meta.env.MODE === "test")) {
+      return hostname === "localhost" || hostname === "127.0.0.1";
+    }
+    return protocol === "https:" && (
+      hostname.endsWith(".r2.cloudflarestorage.com") ||
+      hostname.endsWith(".kalvoe.com") ||
+      hostname === new URL(suiteSupabaseUrl()).hostname
+    );
+  } catch {
+    return false;
+  }
+}
+
 async function call(body: Record<string, unknown>) {
   const session = await suiteSession();
   if (!session) throw new Error("Sign in to your Kal Voe account first.");
-  const origin = import.meta.env.VITE_SUITE_SUPABASE_URL || SURVEY_URL;
+  const origin = suiteSupabaseUrl();
   const reply = await fetch(`${origin}/functions/v1/suite-transfer`, {
     method: "POST",
     redirect: "error",
@@ -43,7 +65,7 @@ async function call(body: Record<string, unknown>) {
 export async function uploadSuiteTransfer(projectId: string, targetApp: TransferTarget, title: string, bytes: Uint8Array<ArrayBuffer>, sourceId?: string): Promise<SuiteTransfer> {
   if (!bytes.length || bytes.length > MAX_BYTES) throw new Error("The package must be 150 MB or less.");
   const link = await call({ op: "upload", projectId, sourceApp: "plot", targetApp, title: title.slice(0, 200), kind: "kvjob", bytes: bytes.length, ...(isUuid(sourceId) ? { metadata: { sourceId } } : {}) });
-  if (!isUuid(link.transferId) || typeof link.uploadUrl !== "string" || new URL(link.uploadUrl).protocol !== "https:") {
+  if (!isUuid(link.transferId) || !isTrustedTransferUrl(link.uploadUrl)) {
     throw new Error("Plot couldn't start the transfer.");
   }
   const uploaded = await fetch(link.uploadUrl, {
@@ -59,7 +81,7 @@ export async function downloadSuiteTransfer(transfer: SuiteTransfer): Promise<{ 
   const link = await call({ op: "download", transferId: transfer.transferId });
   if (link.transferId !== transfer.transferId || link.projectId !== transfer.projectId || link.targetApp !== "plot" ||
       link.kind !== "kvjob" || !Number.isSafeInteger(link.bytes) || link.bytes <= 0 || link.bytes > MAX_BYTES ||
-      typeof link.downloadUrl !== "string" || new URL(link.downloadUrl).protocol !== "https:" ||
+      !isTrustedTransferUrl(link.downloadUrl) ||
       (link.sourceApp !== "survey" && link.sourceApp !== "walkthru")) {
     throw new Error("Plot couldn't find a job package for this project.");
   }
@@ -101,20 +123,29 @@ export async function listProjectCrossAppAssets(projectId: string): Promise<Cros
       call({ op: "list", projectId }).catch(() => null),
     ]);
     if (assets.error || !assets.data) return [];
-    const ready = Array.isArray(listing?.transfers) ? listing.transfers as Record<string, unknown>[] : [];
+    const ready: { id?: unknown; source_app?: unknown; target_app?: unknown; metadata?: { sourceId?: unknown; mode?: unknown } }[] =
+      Array.isArray(listing?.transfers) ? listing.transfers : [];
+    const plotTransfers = ready.filter((entry) =>
+      entry?.target_app === "plot" && isUuid(entry.id),
+    );
+    const documents = assets.data.documents;
+    const unattributedImports = plotTransfers.filter((entry) =>
+      entry.source_app === "survey" && entry.metadata?.mode === "import" && entry.metadata.sourceId === undefined,
+    );
+    const surveyFallback = Array.isArray(documents) && documents.length === 1 && unattributedImports.length === 1
+      ? unattributedImports[0] : undefined;
+
     const collect = (app: TransferTarget, rows: unknown[] | undefined): CrossAppAsset[] =>
       (Array.isArray(rows) ? rows : []).flatMap((value) => {
         if (!value || typeof value !== "object") return [];
         const row = value as Record<string, unknown>;
         if (!isUuid(row.id) || typeof row.name !== "string") return [];
-        const transfer = ready.find((entry) => {
-          const metadata = entry.metadata as { sourceId?: unknown; mode?: unknown } | undefined;
-          return entry.source_app === app && entry.target_app === "plot" && isUuid(entry.id) &&
-            (metadata?.sourceId === row.id || (app === "survey" && metadata?.mode === "import"));
-        });
+        const transfer = plotTransfers.find((entry) =>
+          entry.source_app === app && entry.metadata?.sourceId === row.id,
+        ) ?? (app === "survey" ? surveyFallback : undefined);
         return [{ id: row.id, app, name: row.name, transferId: transfer?.id as string | undefined }];
       });
-    return [...collect("survey", assets.data.documents), ...collect("walkthru", assets.data.walkthroughs)];
+    return [...collect("survey", documents), ...collect("walkthru", assets.data.walkthroughs)];
   } catch {
     return [];
   }

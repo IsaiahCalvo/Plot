@@ -107,7 +107,7 @@ describe("suite packages", () => {
   it.each(["survey", "walkthru"] as const)("uploads, commits, and builds the %s link", async (targetApp) => {
     const bytes = new Uint8Array([1, 2, 3]);
     const fetchMock = vi.fn<typeof fetch>()
-      .mockResolvedValueOnce(Response.json({ transferId, uploadUrl: "https://example.test/upload" }))
+      .mockResolvedValueOnce(Response.json({ transferId, uploadUrl: "https://bucket.r2.cloudflarestorage.com/upload" }))
       .mockResolvedValueOnce(new Response(null, { status: 200 }))
       .mockResolvedValueOnce(Response.json({ ok: true, transferId }));
     vi.stubGlobal("fetch", fetchMock);
@@ -115,7 +115,7 @@ describe("suite packages", () => {
     expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({
       op: "upload", projectId, sourceApp: "plot", targetApp, title: "Collier", kind: "kvjob", bytes: 3, metadata: { sourceId: projectId },
     });
-    expect(fetchMock.mock.calls[1]).toEqual(["https://example.test/upload", {
+    expect(fetchMock.mock.calls[1]).toEqual(["https://bucket.r2.cloudflarestorage.com/upload", {
       method: "PUT", body: bytes, headers: { "Content-Type": "application/zip" }, redirect: "error",
     }]);
     expect(JSON.parse(fetchMock.mock.calls[2]![1]!.body as string)).toEqual({ op: "commit", transferId, bytes: 3 });
@@ -130,7 +130,7 @@ describe("suite packages", () => {
     expect(readSuiteTransfer(callback.search)).toEqual(ids);
     const bytes = Uint8Array.from(zipSync({ "package.json": strToU8(JSON.stringify({ format: "kalvoe.job", sourceApp })) }));
     const fetchMock = vi.fn<typeof fetch>()
-      .mockResolvedValueOnce(Response.json({ ...ids, sourceApp, targetApp: "plot", kind: "kvjob", downloadUrl: "https://example.test/download", bytes: bytes.length }))
+      .mockResolvedValueOnce(Response.json({ ...ids, sourceApp, targetApp: "plot", kind: "kvjob", downloadUrl: "https://survey.kalvoe.com/download", bytes: bytes.length }))
       .mockResolvedValueOnce(new Response(bytes));
     vi.stubGlobal("fetch", fetchMock);
     const downloaded = await downloadSuiteTransfer(ids);
@@ -138,6 +138,23 @@ describe("suite packages", () => {
     expect(readWalkFile(downloaded.bytes, downloaded.sourceApp).pkg.sourceApp).toBe(sourceApp);
     expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ op: "download", transferId });
   });
+
+  it.each(["https://evil.example/file", "https://survey.kalvoe.com.evil.example/file", "http://survey.kalvoe.com/file"])(
+    "rejects untrusted upload and download URLs before fetching %s",
+    async (url) => {
+      const fetchMock = vi.fn<typeof fetch>()
+        .mockResolvedValueOnce(Response.json({ transferId, uploadUrl: url }))
+        .mockResolvedValueOnce(Response.json({
+          ...ids, sourceApp: "survey", targetApp: "plot", kind: "kvjob", bytes: 1, downloadUrl: url,
+        }));
+      vi.stubGlobal("fetch", fetchMock);
+      await expect(uploadSuiteTransfer(projectId, "survey", "Collier", new Uint8Array([1])))
+        .rejects.toThrow("Plot couldn't start the transfer.");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await expect(downloadSuiteTransfer(ids)).rejects.toThrow("Plot couldn't find a job package for this project.");
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("imports a Survey PDF, unmatched marker, and markup", async () => {
     const pdf = await PDFDocument.create();
@@ -166,6 +183,39 @@ describe("suite packages", () => {
     expect(await listProjectCrossAppAssets(projectId)).toEqual([{ id: projectId, name: "First floor", app: "survey", transferId }]);
     expect(mocks.rpc).toHaveBeenCalledWith("suite_list_project_assets", { p_project_id: projectId });
     expect(await listProjectCrossAppAssets(projectId)).toEqual([]);
+  });
+
+  const surveyDocuments = [
+    { id: "8231c1c7-2f6d-415b-8192-59f729ca97db", name: "First floor" },
+    { id: "95c30252-4594-4a4c-b2ec-2b0f804de53c", name: "Second floor" },
+  ];
+  const surveyImports = [transferId, "9593d5d1-8ef0-49e5-b99c-c5fa5c2a4642"].map((id, index) => ({
+    id, source_app: "survey", target_app: "plot",
+    metadata: { mode: "import", sourceId: surveyDocuments[index]!.id },
+  }));
+  const legacyImport = {
+    ...surveyImports[0]!, id: "e70fcc67-2f24-44be-8595-e2a5514274a4", metadata: { mode: "import" },
+  };
+
+  it("binds each Survey document to its own import transfer", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: { documents: surveyDocuments } });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({
+      transfers: [legacyImport, ...surveyImports.slice().reverse()],
+    })));
+    expect(await listProjectCrossAppAssets(projectId)).toEqual(surveyDocuments.map((doc, index) => ({
+      ...doc, app: "survey", transferId: surveyImports[index]!.id,
+    })));
+  });
+
+  it.each([
+    { documents: surveyDocuments.slice(0, 1), transfers: [surveyImports[1], legacyImport], expected: [legacyImport.id] },
+    { documents: surveyDocuments.slice(0, 1), transfers: [surveyImports[1]], expected: [undefined] },
+    { documents: surveyDocuments.slice(0, 1), transfers: [legacyImport, { ...legacyImport, id: transferId }], expected: [undefined] },
+    { documents: surveyDocuments, transfers: [legacyImport], expected: [undefined, undefined] },
+  ])("uses a legacy Survey import only when the match is unambiguous", async ({ documents, transfers, expected }) => {
+    mocks.rpc.mockResolvedValueOnce({ data: { documents } });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({ transfers })));
+    expect((await listProjectCrossAppAssets(projectId)).map((doc) => doc.transferId)).toEqual(expected);
   });
 
   it("allows both canonical app origins in the Plot connect policy", () => {
