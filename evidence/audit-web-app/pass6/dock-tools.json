@@ -1,0 +1,932 @@
+[
+  {
+    "tool": "pan",
+    "vis": "visible",
+    "display": "grid",
+    "w": 28,
+    "h": 28,
+    "x": 336,
+    "y": 851,
+    "pressed": "false"
+  },
+  {
+    "tool": "select",
+    "vis": "visible",
+    "display": "grid",
+    "w": 28,
+    "h": 28,
+    "x": 366,
+    "y": 851,
+    "pressed": "true"
+  },
+  {
+    "tool": "wall",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "opening",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "zone",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "divider",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "wall",
+    "vis": "visible",
+    "display": "grid",
+    "w": 28,
+    "h": 28,
+    "x": 402,
+    "y": 851,
+    "pressed": "false"
+  },
+  {
+    "tool": "wall",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "opening",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "zone",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "divider",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "pathway",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "line",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "polyline",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "arc",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "arrow",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "line",
+    "vis": "visible",
+    "display": "grid",
+    "w": 28,
+    "h": 28,
+    "x": 454,
+    "y": 851,
+    "pressed": "false"
+  },
+  {
+    "tool": "line",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "polyline",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "arc",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "spline",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "arrow",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "rectangle",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "circle",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "polygon",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "cloud",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "rectangle",
+    "vis": "visible",
+    "display": "grid",
+    "w": 28,
+    "h": 28,
+    "x": 506,
+    "y": 851,
+    "pressed": "false"
+  },
+  {
+    "tool": "rectangle",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "circle",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "ttr",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "ttt",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "polygon",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "cloud",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "hatch",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "dimension",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "callout",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "text",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "measure",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "dimension",
+    "vis": "visible",
+    "display": "grid",
+    "w": 28,
+    "h": 28,
+    "x": 558,
+    "y": 851,
+    "pressed": "false"
+  },
+  {
+    "tool": "dimension",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "measure",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "text",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "callout",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "matchline",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "arrow",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "pen",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "highlighter",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "freehand",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "cropplan",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "view",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "move",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "copy",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "rotate",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "erase",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "move",
+    "vis": "visible",
+    "display": "grid",
+    "w": 28,
+    "h": 28,
+    "x": 662,
+    "y": 851,
+    "pressed": "false"
+  },
+  {
+    "tool": "move",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "copy",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "stretch",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "rotate",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "scale",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "mirror",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "array",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "polar",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "patharray",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "align",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "offset",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "trim",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "fillet",
+    "vis": "visible",
+    "display": "grid",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "trim",
+    "vis": "visible",
+    "display": "grid",
+    "w": 28,
+    "h": 28,
+    "x": 714,
+    "y": 851,
+    "pressed": "false"
+  },
+  {
+    "tool": "trim",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "extend",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "lengthen",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "erase",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "fillet",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "chamfer",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "join",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "explode",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "break",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "divide",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "matchprop",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": null
+  },
+  {
+    "tool": "select",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "true"
+  },
+  {
+    "tool": "measure",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "cloud",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "text",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "callout",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "pen",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "line",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "erase",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "wall",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "opening",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "zone",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "divider",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  },
+  {
+    "tool": "pathway",
+    "vis": "visible",
+    "display": "flex",
+    "w": 0,
+    "h": 0,
+    "x": 0,
+    "y": 0,
+    "pressed": "false"
+  }
+]

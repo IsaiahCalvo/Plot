@@ -1,0 +1,37 @@
+[
+  {
+    "id": "dock-visible",
+    "status": "ok",
+    "text": "pan,select,wall,line,rectangle,dimension,move,trim"
+  },
+  {
+    "id": "line",
+    "status": "undid",
+    "text": "marks 8->9->8 undoMs=228"
+  },
+  {
+    "id": "rectangle",
+    "status": "undid",
+    "text": "marks 8->9->8 undoMs=222"
+  },
+  {
+    "id": "text",
+    "status": "not-on-face",
+    "text": "not in visible dock faces"
+  },
+  {
+    "id": "dimension",
+    "status": "no-draw",
+    "text": "marks 8->8->8 undoMs=207"
+  },
+  {
+    "id": "walkthru-page2",
+    "status": "ok",
+    "text": "switchMs=25422 text=Files\nKept on this device only. Sign in to keep it in your account.\nSign in\nbig-52-sheet\nStart\n4\n75%\n1\n/\n52"
+  },
+  {
+    "id": "walkthru-draw",
+    "status": "open",
+    "text": "Files\nKept on this device only. Sign in to keep it in your account.\nSign in\nbig-52-sheet\nStart\nBasic\n3 pt\n100%\n4\n75%\n1\n/\n52"
+  }
+]

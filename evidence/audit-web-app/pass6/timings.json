@@ -1,0 +1,27 @@
+[
+  {
+    "name": "goto",
+    "ms": 2961
+  },
+  {
+    "name": "pen-draw",
+    "ms": 561,
+    "before": 8,
+    "after": 9
+  },
+  {
+    "name": "pen-undo",
+    "ms": 226,
+    "after": 9,
+    "undone": 8
+  },
+  {
+    "name": "walkthru-home",
+    "ms": 2189,
+    "status": 200
+  },
+  {
+    "name": "walkthru-upload",
+    "ms": 3512
+  }
+]

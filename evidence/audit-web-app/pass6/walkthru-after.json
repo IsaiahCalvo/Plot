@@ -1,0 +1,165 @@
+{
+  "tools": [
+    {
+      "t": "Files",
+      "unlabeled": false
+    },
+    {
+      "t": "Undo",
+      "unlabeled": true
+    },
+    {
+      "t": "Redo",
+      "unlabeled": true
+    },
+    {
+      "t": "Pan tool",
+      "unlabeled": true
+    },
+    {
+      "t": "Select tool",
+      "unlabeled": true
+    },
+    {
+      "t": "Node tool",
+      "unlabeled": true
+    },
+    {
+      "t": "Draw tools",
+      "unlabeled": true
+    },
+    {
+      "t": "Shape tools",
+      "unlabeled": true
+    },
+    {
+      "t": "Text tools",
+      "unlabeled": true
+    },
+    {
+      "t": "Measure tools",
+      "unlabeled": true
+    },
+    {
+      "t": "Insert tools",
+      "unlabeled": true
+    },
+    {
+      "t": "Rectangle Select",
+      "unlabeled": true
+    },
+    {
+      "t": "Lasso Select",
+      "unlabeled": true
+    },
+    {
+      "t": "Text Select",
+      "unlabeled": true
+    },
+    {
+      "t": "Pinned tools",
+      "unlabeled": true
+    },
+    {
+      "t": "Share or export",
+      "unlabeled": true
+    },
+    {
+      "t": "Start",
+      "unlabeled": false
+    },
+    {
+      "t": "Open pages and panels",
+      "unlabeled": true
+    },
+    {
+      "t": "Pages",
+      "unlabeled": true
+    },
+    {
+      "t": "Search",
+      "unlabeled": true
+    },
+    {
+      "t": "Bookmarks",
+      "unlabeled": true
+    },
+    {
+      "t": "Annotations",
+      "unlabeled": true
+    },
+    {
+      "t": "Layers",
+      "unlabeled": true
+    },
+    {
+      "t": "Close Pages",
+      "unlabeled": true
+    },
+    {
+      "t": "1",
+      "unlabeled": false
+    },
+    {
+      "t": "Page 1 options",
+      "unlabeled": true
+    },
+    {
+      "t": "2",
+      "unlabeled": false
+    },
+    {
+      "t": "Page 2 options",
+      "unlabeled": true
+    },
+    {
+      "t": "3",
+      "unlabeled": false
+    },
+    {
+      "t": "Page 3 options",
+      "unlabeled": true
+    },
+    {
+      "t": "4",
+      "unlabeled": false
+    },
+    {
+      "t": "Page 4 options",
+      "unlabeled": true
+    },
+    {
+      "t": "5",
+      "unlabeled": false
+    },
+    {
+      "t": "Page 5 options",
+      "unlabeled": true
+    },
+    {
+      "t": "6",
+      "unlabeled": false
+    },
+    {
+      "t": "Page 6 options",
+      "unlabeled": true
+    },
+    {
+      "t": "7",
+      "unlabeled": false
+    },
+    {
+      "t": "Page 7 options",
+      "unlabeled": true
+    },
+    {
+      "t": "8",
+      "unlabeled": false
+    },
+    {
+      "t": "Page 8 options",
+      "unlabeled": true
+    }
+  ],
+  "text": "Files\nKept on this device only. Sign in to keep it in your account.\nSign in\nbig-52-sheet\nStart\n4\n75%\n1\n/\n52"
+}
