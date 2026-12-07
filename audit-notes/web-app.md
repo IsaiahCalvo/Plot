@@ -4,7 +4,7 @@ Auditor pass on local Nightly. No product code. No PRs.
 
 - Branch under test: `claude/gallant-brahmagupta-12ilw6` @ `59c57b9` (PR #780 layout; pass 5 desk was `85c5d4a9b`)
 - Notes branch: `audit/web-app`
-- Evidence: `qa-evidence` `2084fe7f3` watch shots; pass 5 was `a1a448fb7`
+- Evidence: `qa-evidence` `1498856a9` pass 6; watch `2084fe7f3`; pass 5 `a1a448fb7`
 - How: Vite `http://127.0.0.1:5173/?nightly=1`, `PLOT_JOBS_ROOT=/tmp/plot-audit-jobs`, throwaway job Plot Test / Test.plt
 - Sizes: 1440×900, 1280×800, 390×844, 430×932, 844×390
 - Did not sign in to production or nightly sites. Did not create accounts.
@@ -242,17 +242,56 @@ First poll (2026-12-07 04:57Z): tip moved to `59c57b9` **KAL-908 Plot layout: Cm
 
 Cmd+0 claim of PR #780 holds locally. Watch ended 07:58Z. No further Nightly commits. No #749–#786 closed. Idle probe: Patching Schedule split grid, “Matches the plan,” Import/Export .xlsx; Apply is hidden while Excel agrees. No new issue.
 
+## Pass 6 (watch 2 + takeoff / pens / zoom / undo / 52-page PDF / export / a11y)
+
+Second 3-hour watch started 07:59Z on Nightly `59c57b9`. No new Nightly commit on the first tick. Closed none of #749–#790 (no before/after proof). Recheck comments: [#749](https://github.com/IsaiahCalvo/Plot/issues/749), [#781](https://github.com/IsaiahCalvo/Plot/issues/781), [#786](https://github.com/IsaiahCalvo/Plot/issues/786).
+
+Local Nightly `:5175` `?nightly=1`, 1440×900 and 390×844. Did not sign in.
+
+### Competitors (public docs, not a live Bluebeam/Procore seat)
+
+Bluebeam Count + Markups List totals quantities and exports CSV/PDF. Length/Area/Volume are structured rows. Procore pins Punch on a drawing and has personal vs published markup. Plot Annotate flyout: Dimension, Callout, Text, Measure — no Count. “Count these cameras” is place each Block, then Block Count / BOM, not a markup count. Filed [#793](https://github.com/IsaiahCalvo/Plot/issues/793). Not a refile of #758 overlay or #762 D-Tools.
+
+### Pens and handles vs Survey / Walkthru
+
+Plot rectangle selection kit: edge pills 28×8, coarse pads ~44×44, corners 11×11 (matches `handle-kit.ts` KIT / Survey padCoarse 44). Drawing the rectangle put the blue Viewport HUD around the sheet (same two-camera trap as Crop, [#781](https://github.com/IsaiahCalvo/Plot/issues/781)).
+
+Live suite: Survey `kalvoe.com` 200 in 2841 ms, then a sign-in wall plus empty Documents (no guest pen). Walkthru 200 in 2749 ms; “Try it with no account” is Mark up a PDF with no pens until a file is uploaded. Did not sign in. Source parity from pass 4 still holds.
+
+### Zoom
+
+Idle rAF 61 FPS (avg 16.3 ms). Ctrl+0 / 1 / 2 / + still run after a dock click (PR #780). Wheel-on-Home from the first probe was invalid (Tab had left the desk). Zoom-to-cursor missed the device (x,y 0). Phone 390 still empty under the sheet (#757). Pinch needs a real touch surface.
+
+### Undo after save and reload
+
+Ctrl+Z removed the rectangle (~200 ms). Ctrl+Y restored it. Ctrl+S, reload: rectangle still there. Ctrl+Z after reload does nothing. Session-only vs #771 file copies. Filed [#791](https://github.com/IsaiahCalvo/Plot/issues/791).
+
+### 52-page PDF
+
+`big-52-sheet.pdf` (52 pages, 17 KB text). Picker 837 ms, 52 thumbs, “Pick the one to place.” Place page 1 1887 ms. Heap ~290 MB unchanged (tiny file). No Place all. Filed [#792](https://github.com/IsaiahCalvo/Plot/issues/792).
+
+### Export vs screen
+
+xlsx 246 ms `Plot Test Schedules.xlsx`. Screen Patching: Tag C-1-01, Description empty, Page B01, Location Lobby, Cable L, Typical A1. Excel Patching columns A–L stop at MAC; row Description is Camera; Cable and Typical missing. Filed [#794](https://github.com/IsaiahCalvo/Plot/issues/794).
+
+Issue PDF `Test Rev 0.pdf` 436 ms, 3 pages. Title block Plot Test / B01 / NTS / Rev 0 12/07/26 Submittal. Underlay “Sheet 01 of 52”. Tags C-1-01 L A1 print. Issue PDF Patching also shows Description Camera and Typical A1 (no Cable column).
+
+### Accessibility
+
+24 Tabs from the desk: first stop is the Home tab; further Tabs walk Home Projects / Documents / Typicals. The drawing never gets the keys. 67 unlabeled visible buttons; nine have neither aria-label nor data-tip. Focus ring `outline solid 2px rgb(75, 75, 75)`. Filed [#795](https://github.com/IsaiahCalvo/Plot/issues/795). Related #786.
+
+Evidence: `https://github.com/IsaiahCalvo/Plot/blob/1498856a93d2fd89b20fccf7900a5d7ef73dd40c/evidence/audit-web-app/pass6/`
+
 ## Not covered yet (later passes)
 
-- Patching apply / column print
-- Issue PDF contents (CJK already #732/#733; Rev 0/1 files exist, pages not visually read)
+- Patching Apply when Excel disagrees
 - Import field changes
 - Visio stencil drag compare beyond Blocks
-- Keyboard focus order, contrast, reduced motion
 - Phone 430 File clip (390 only for File)
 - Hatch, matchline, pathways, closets wall layout
 - Cover / Legend / Drawing List beyond title-block fields
-- Live Survey/Walkthru desk (Walkthru 404; Survey guest blocks PDF)
+- Live Survey/Walkthru pens (guest walls; no sign-in)
+- Heavy raster 50-page PDF memory (this 52-page file is 17 KB text)
 - Agent / AI (`plot` CLI vs desk) — out of this UI pass
 
 ## Feature quality notes for exports
