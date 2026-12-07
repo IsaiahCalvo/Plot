@@ -58,6 +58,12 @@ Auditor pass on local Nightly. No product code. No PRs.
 - Settings General + Drawing: Minimap, tool sets, shortcuts
 - 1440 and 1280: Issue Revision 0 fits after #736
 
+## Pass 2 (place + schedules)
+
+CLI `device add --block C --typical A1` placed C-1-01 live on the desk (Outside edit). Schedules updated: Camera 1, Patching 1, Cable 4, BOM 1, Labor 17.2 h / $2,800. Pages gained G01 Schedules and L01 Door Details. That last part is #763: A1 is a door typical, not a camera typical, and it shares a code with cable A1.
+
+Exports from pass 1 (empty job): PDF 69 KB, PPTX 207 KB, xlsx 13 tabs (no Patching/Door/Labor/Wi-Fi — Labor is its own Export on the card), backup `.plt`, `.kvjob` with empty items (no devices yet). DXF preview is honest.
+
 ## Not covered yet (next pass)
 
 - Dark mode (settings click failed; File menu intercepted)
