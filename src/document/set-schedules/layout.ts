@@ -1,4 +1,4 @@
-import { boldWidthIn, regularWidthIn } from "../print-text.ts";
+import { boldWidthIn, narrowWidthIn } from "../print-text.ts";
 import type { SetTable } from "./table.ts";
 import { SCHEDULE_TABLE_TOP_IN, SCHEDULE_TITLE_BASELINE_IN, SCHEDULE_TITLE_PT } from "../schedule-title.ts";
 import { canvasPt, CONTENT_LEFT_PT, LINE, sheetIn, SPACING, TYPE } from "../paper-tokens.ts";
@@ -51,7 +51,7 @@ export function scheduleTypePt(columns: number): number {
 }
 
 function widthIn(text: string, sizePt: number, bold: boolean): number {
-  return bold ? boldWidthIn(text, sizePt) : regularWidthIn(text, sizePt) * NARROW;
+  return bold ? boldWidthIn(text, sizePt) : narrowWidthIn(text, sizePt, NARROW);
 }
 
 /** Words wrapped to the cell, at spaces, slashes and commas; a word longer than the cell breaks where it must. */
