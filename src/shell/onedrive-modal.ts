@@ -7,11 +7,13 @@ export const cloudFormats = {
   pdf: ["PDF", "application/pdf"],
   pptx: ["PowerPoint (.pptx)", "application/vnd.openxmlformats-officedocument.presentationml.presentation"],
   xlsx: ["Excel Schedules (.xlsx)", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+  vsdx: ["Visio (.vsdx)", "application/vnd.ms-visio.drawing"],
   dxf: ["CAD (.dxf)", "application/dxf"],
 } as const;
 export type CloudFormat = keyof typeof cloudFormats;
 type Options = { plotPath?: string | null; error?: string } & (
   | { mode: "home" | "import"; onImport: (file: File) => void }
+  | { mode: "excel-link"; onLink: (driveId: string, item: DriveItem) => void | Promise<void> }
   | { mode: "save"; name: string; cad: boolean; make: (format: CloudFormat) => Promise<Blob> });
 
 type Place = { name: string; drive?: string; folder?: string; load: (query: string) => Promise<Row[]> };
@@ -37,11 +39,14 @@ export function microsoftAccountRow(message = ""): HTMLElement {
       return;
     }
     button.disabled = true;
-    try { await connectMicrosoft("account"); }
+    try {
+      await connectMicrosoft("account");
+      sync();
+      if (microsoftConnected()) status.textContent = "Connected.";
+    }
     catch (error) {
       status.textContent = error instanceof Error ? error.message : "Could not connect Microsoft.";
-      button.disabled = false;
-    }
+    } finally { button.disabled = false; }
   });
   return row;
 }
@@ -56,7 +61,7 @@ export function openOneDriveModal(options: Options): void {
   modal.className = "dialog onedrive-modal";
   modal.setAttribute("aria-labelledby", "onedrive-title");
   modal.innerHTML = `
-    <header><h2 id="onedrive-title">${save ? saveMicrosoftLabel : importMicrosoftLabel}</h2>
+    <header><h2 id="onedrive-title">${save ? saveMicrosoftLabel : mode === "excel-link" ? "Link Excel workbook" : importMicrosoftLabel}</h2>
       <form method="dialog"><button class="p-btn">Close</button></form></header>
     <button class="p-btn" type="button" data-connect>Connect Microsoft</button>
     <section hidden>
@@ -141,6 +146,11 @@ export function openOneDriveModal(options: Options): void {
     locked(true);
     tell(`Downloading ${item.name}…`);
     try {
+      if (options.mode === "excel-link") {
+        await options.onLink(id, await drive.driveItem(id, item.id));
+        modal.close();
+        return;
+      }
       const blob = await drive.downloadDriveFile(id, item.id);
       if (!blob.size) throw new Error("That file is empty.");
       if (options.mode === "save") return;
@@ -155,7 +165,7 @@ export function openOneDriveModal(options: Options): void {
       const id = item.parentReference?.driveId ?? fallback;
       if (!id || !item.name.toLowerCase().includes(query.toLowerCase())) return [];
       if (item.folder) return [{ name: `${item.name} /`, open: () => enter(folder(item.name, id, item.id)) }];
-      if (save || !supported.test(item.name) || (mode === "home" && /\.xlsx$/i.test(item.name))) return [];
+      if ((mode === "excel-link" && !/\.xlsx$/i.test(item.name)) || save || !supported.test(item.name) || (mode === "home" && /\.xlsx$/i.test(item.name))) return [];
       return [{ name: item.name, open: () => openFile(item, id) }];
     });
   }
@@ -203,8 +213,15 @@ export function openOneDriveModal(options: Options): void {
   get<HTMLFormElement>("[data-search]").addEventListener("submit", (event) => { event.preventDefault(); void show(); });
   connect.addEventListener("click", async () => {
     connect.disabled = true;
-    try { await connectMicrosoft(mode, options.plotPath); }
-    catch (error) { report(error); connect.disabled = false; }
+    try {
+      await connectMicrosoft(mode, options.plotPath);
+      if (microsoftConnected()) {
+        connect.hidden = true;
+        section.hidden = false;
+        nav.querySelector("button")?.click();
+      }
+    } catch (error) { report(error); }
+    finally { connect.disabled = false; }
   });
   if (save) {
     filename.value = save.name.replace(/["*:<>?/\\|]/g, " ").trim().replace(/\.+$/, "") || "Plot";
@@ -244,7 +261,7 @@ export function openOneDriveModal(options: Options): void {
       if (!place?.drive || busy || !name) return;
       const format = formats.value as CloudFormat;
       const type = cloudFormats[format][1];
-      const fullName = /\.(pdf|pptx|xlsx|dxf)$/i.test(name) ? name.replace(/\.[^.]+$/, `.${format}`) : `${name}.${format}`;
+      const fullName = /\.(pdf|pptx|xlsx|vsdx|dxf)$/i.test(name) ? name.replace(/\.[^.]+$/, `.${format}`) : `${name}.${format}`;
       get<HTMLAnchorElement>("a").hidden = true;
       locked(true);
       conflict.hidden = true;

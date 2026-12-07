@@ -7,7 +7,7 @@
  * restarts. Signing out leaves every job file on the computer as it is.
  */
 import { signInCredentials } from "./turnstile.ts";
-import { createClient, type SupabaseClient, type UserIdentity } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient, type UserIdentity, type Session } from "@supabase/supabase-js";
 import { readSuiteJob, readSuiteProject, type JobToSend, type SuiteJob, type SuiteProject } from "./suite-jobs.ts";
 import { inviteMailWords, newInviteRow, newInviteToken, readProjectInvite, type ProjectInvite, type ProjectInviteRole } from "./suite-invites.ts";
 
@@ -128,13 +128,19 @@ export async function signIn(email: string, password: string, captchaToken?: str
 
 export type OAuthProvider = "google" | "azure";
 
-export async function signInWithProvider(provider: OAuthProvider): Promise<string | null> {
+export const microsoftGraphScopes = "User.Read Files.ReadWrite.All Sites.ReadWrite.All offline_access";
+
+export function suiteMicrosoftToken(session: Pick<Session, "provider_token" | "user"> | null): string | undefined {
+  return session?.user.app_metadata.provider === "azure" ? session.provider_token || undefined : undefined;
+}
+
+export async function signInWithProvider(provider: OAuthProvider, graphConsent = false): Promise<string | null> {
   try {
     const { error } = await suite().auth.signInWithOAuth({
       provider,
       options: {
         redirectTo: window.location.origin + "/",
-        ...(provider === "azure" ? { scopes: "email" } : {}),
+        ...(provider === "azure" ? { scopes: graphConsent ? `email ${microsoftGraphScopes}` : "email" } : {}),
       },
     });
     return error ? signInWords(error.message) : null;

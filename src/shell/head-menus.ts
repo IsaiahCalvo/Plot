@@ -204,6 +204,8 @@ const exportItems = [
   ["pdf", "PDF", "file"],
   ["pptx", "PowerPoint (.pptx)", "sheet"],
   ["xlsx", "Excel Schedules (.xlsx)", "sheet"],
+  ["vsdx", "Visio (.vsdx)", "sheet"],
+  ["excel-sync", "Sync Excel workbook", "sheet"],
   ["dxf", "CAD (.dxf)", "ruler"],
   ["microsoft", saveMicrosoftLabel, "save"],
   ["survey", "Send to Survey", "share"],
@@ -219,6 +221,7 @@ const EXPORT_WORDS: Partial<Record<ExportFormat, string>> = {
   pdf: "Export PDF",
   pptx: "Export PowerPoint (.pptx)",
   xlsx: "Export Excel Schedules (.xlsx)",
+  vsdx: "Export Visio (.vsdx)",
   dxf: "Export CAD (.dxf)",
 };
 
