@@ -177,9 +177,9 @@ import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportB
 import { validateJobFolderName, validatePlotName, withoutPltExtension } from "./document/names.ts";
 import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
 import { viewportWorldToLocal } from "./sheet/viewport-camera.ts";
-import { cameraFor, bindDesk, enterTracking, forgetDeskViews, mainViewportViews, onPlanViewLeft, onViewportViewMoved, viewCommits, seedViewportViews, viewportCamFor, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive, repaintPickFrame } from "./sheet/desk.ts";
+import { cameraFor, bindDesk, releaseDesk, enterTracking, forgetDeskViews, mainViewportViews, onPlanViewLeft, onViewportViewMoved, viewCommits, seedViewportViews, viewportCamFor, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive, repaintPickFrame } from "./sheet/desk.ts";
 import { isPlainMode, setDockMode, skeletonInMode, stripSlot, withoutTitleEdit } from "./shell/mode-paint.ts";
-import { bindDeskScope } from "./shell/bind-scope.ts";
+import { bindDeskScope, releaseDeskScope } from "./shell/bind-scope.ts";
 import { applyChromeEdits, applyStripEdits, caughtUp, chromeEdits, chromeShapeDiff, onlyAttrs, onlyToolDiffers, onlyWords, splitDesk, splitStrip, WORD_ATTRS } from "./shell/sheet-paint.ts";
 import { repaintViewCones } from "./sheet/view-cone-layer.ts";
 import { repaintRanges } from "./sheet/range-layer.ts";
@@ -250,7 +250,7 @@ import {
 } from "./sheet/schedule-ui.ts";
 import { openWindowKey } from "./shell/rail-more.ts";
 import { bindAreaFilter } from "./sheet/area-filter-pick.ts";
-import { mountScheduleGrid, prepareScheduleGrid, refreshScheduleGrid, scheduleGridReady, setScheduleColumnWidths, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
+import { mountScheduleGrid, refreshScheduleGrid, setScheduleColumnWidths, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
 import { scheduleDockEdgeHtml } from "./sheet/schedule-dock.ts";
 import { openImportReview, reviewBlockOptions } from "./sheet/import-review.ts";
 import { hasPreviewChanges, importPreviewOf, openImportPreview } from "./sheet/import-preview.ts";
@@ -2085,7 +2085,6 @@ function render(): void {
   markNotesSettling();
   settleNotesNow();
   warmWhenIdle();
-  prepGridsWhenIdle();
   queueKeepTagSpots();
 }
 
@@ -2200,11 +2199,6 @@ function warmSoon(idle: (run: (deadline: { timeRemaining(): number }) => void) =
       }, WARM_STILL_MS - still);
       return;
     }
-    // The Schedules list's grids go first: each idle spell drew a page before them, so none was ready for the click.
-    if (nextGridToPrep()) {
-      warmSoon(idle);
-      return;
-    }
     // Then the schedules, one a turn: the first pick's card asks where its Devices show, which reads them all.
     if (warmNextSetSchedule(doc)) {
       warmSoon(idle);
@@ -2216,54 +2210,6 @@ function warmSoon(idle: (run: (deadline: { timeRemaining(): number }) => void) =
     let pages = 0;
     if (!warmSetPrintedWords(doc, () => pages++ === 0 && deadline.timeRemaining() >= 40)) warmSoon(idle);
   });
-}
-
-/**
- * While the Schedules list shows, make each Schedule's grid in idle time, the
- * one under the pointer first, so a first open only drops it in
- * (schedule-grid.ts `prepareScheduleGrid`). Making the grid was about 30 ms of
- * a first open's click (readiness item 4). A grid never goes stale: an open
- * brings its rows up to date, so this does not wait for a pause as the pages do.
- */
-let gridPrep = 0;
-let gridPrepFirst: OpenScheduleKind | null = null;
-const gridPrepFailed = new Set<string>();
-function prepGridsWhenIdle(): void {
-  const idle = (globalThis as { requestIdleCallback?: (run: (deadline: { timeRemaining(): number }) => void) => number }).requestIdleCallback;
-  if (!idle || gridPrep || !nextGridToPrep()) return;
-  gridPrep = idle((deadline) => {
-    gridPrep = 0;
-    const doc = state.document;
-    if (!doc || gestureLive) return;
-    // One grid a turn, in a long idle spell only: a grid takes 15 to 30 ms to make.
-    const kind = deadline.timeRemaining() >= 25 ? nextGridToPrep() : null;
-    if (kind) {
-      try {
-        prepareScheduleGrid(doc, kind, scheduleGridHandlers);
-      } catch {
-        gridPrepFailed.add(kind);
-      }
-    }
-    prepGridsWhenIdle();
-  });
-}
-function nextGridToPrep(): OpenScheduleKind | null {
-  const listed = [...document.querySelectorAll<HTMLElement>(".sc-card[data-open-schedule]")].map((card) => card.dataset.openSchedule as OpenScheduleKind);
-  if (listed.length === 0) return null;
-  return [gridPrepFirst, ...listed].find((kind): kind is OpenScheduleKind => Boolean(kind) && !gridPrepFailed.has(kind!) && !scheduleGridReady(kind!)) ?? null;
-}
-// A card under the pointer or the keys is likely next: make its grid first.
-for (const type of ["pointerover", "focusin"] as const) {
-  document.addEventListener(
-    type,
-    (event) => {
-      const card = event.target instanceof Element ? event.target.closest<HTMLElement>(".sc-card[data-open-schedule]") : null;
-      if (!card) return;
-      gridPrepFirst = card.dataset.openSchedule as OpenScheduleKind;
-      prepGridsWhenIdle();
-    },
-    { passive: true },
-  );
 }
 
 /** One paint of `#app`: a patch when it can, else a full paint. */
@@ -3315,6 +3261,10 @@ function bind(): void {
 
   const stack = document.querySelector<HTMLElement>(".desk-stack");
   rebindDesk = null;
+  if (!stack || !state.document) {
+    releaseDeskScope();
+    releaseDesk();
+  }
   if (stack && state.document) {
     // The desk's half of the bind: a Sheet switch keeps the chrome and runs only this (sheetPaint).
     const deskBind = (): void => {
@@ -3759,8 +3709,6 @@ function bind(): void {
     // The Schedules list is a paint slot; a patch that swaps it binds its cards again.
     onSlotPatched("schedules-list", (root) => {
       bindScheduleView({ ...scheduleViewInput, root });
-      // The list is built in place when its pane opens, without a paint: make its grids from here too.
-      prepGridsWhenIdle();
     });
     onSlotPatched("schedule-sync", (root) => bindSyncLine(root, scheduleViewInput.onSyncPick));
   }
@@ -5391,7 +5339,7 @@ async function reviewWalk(
   transferOptions: { warnings?: readonly string[]; newDocumentIn?: string; onNoChanges?: () => void } = {},
 ): Promise<void> {
   const survey = walk.pkg.sourceApp === "survey";
-  const source = walk.pkg.job?.name?.trim() || (survey ? "Survey" : "Walkthru");
+  const source = walk.pkg.job?.name?.trim() || (survey ? "Survey" : walk.pkg.sourceApp === "plot" ? "Plot" : "Walkthru");
   const picks = readWalkPicks();
   let cancelled = false;
   const show = async (): Promise<void> => {
@@ -9176,6 +9124,15 @@ function installHeaderAccount(): void {
       ? "Synced" : "Syncing";
   });
   setAccountSource(() => ({ available: suiteAvailable(), email: suiteState().email }));
+  document.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest("[data-phone-export-pdf]")) void exportProject("pdf");
+    const kind = target?.closest<HTMLElement>("[data-phone-schedule]")?.dataset.phoneSchedule;
+    if (kind === "camera" || kind === "patching") {
+      void openSchedule(kind);
+      if (kind === "patching") void refreshJobExcelEdits();
+    }
+  });
   installHeadMenus({
     share: () => {
       if (!state.document || !state.openPath) return;

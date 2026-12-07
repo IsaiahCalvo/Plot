@@ -9,7 +9,7 @@ import { clearOAuthIntent, saveOAuthIntent } from "./oauth-intent.ts";
 import { bindTurnstile, siteKey, turnstileResponse } from "./turnstile.ts";
 import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { jobIdFor, type SuiteLink } from "../document/suite-link.ts";
-import { getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, cancelProjectInvite, downloadJobFile, inviteToProject, listProjectInvites, onSuiteChange, refreshSuite, removeJob, resendProjectInvite, sendJobs, signIn, signInWithProvider, type OAuthProvider, signOut, startSuite, suiteState, uploadJobFile } from "./suite-account.ts";
+import { getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, cancelProjectInvite, downloadJobFile, inviteToProject, listProjectInvites, onSuiteChange, refreshSuite, removeJob, resendProjectInvite, sendJobs, signIn, signInWithProvider, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile } from "./suite-account.ts";
 import { isEmail, normalizeEmail, type ProjectInviteRole } from "./suite-invites.ts";
 import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, sharedInName, type LocalJob } from "./suite-jobs.ts";
 import { elsewhereHtml, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type InvitePart, type SuiteDialog } from "./suite-landing.ts";
@@ -70,11 +70,14 @@ export async function startSuiteLanding(input: Hooks): Promise<void> {
     void sendShared(true);
   };
   window.setInterval(runPeriodicSync, 60_000);
-  if (typeof document !== "undefined") {
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && Date.now() - lastPeriodicSyncAt >= 60_000) runPeriodicSync();
-    });
-  }
+  const syncOnReturn = async () => {
+    if (document.hidden) return;
+    await syncSuiteSession();
+    if (!document.hidden && Date.now() - lastPeriodicSyncAt >= 60_000) runPeriodicSync();
+  };
+  const onReturn = () => { void syncOnReturn().catch(() => undefined); };
+  window.addEventListener("focus", onReturn);
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", onReturn);
   await startSuite();
 }
 

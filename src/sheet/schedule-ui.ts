@@ -357,8 +357,8 @@ function renderPatchingScheduleHtml(input: {
         kind: "patching",
         title: "Patching Schedule",
         count: rows.length,
-        sync: syncViewOf(input.document, "patching"),
-        extra: [{ attr: "data-apply-job-patching", label: "Apply the job's Excel" }],
+        ...(input.jobExcelEdits ? {} : { sync: syncViewOf(input.document, "patching") }),
+        extra: input.jobExcelEdits ? [] : [{ attr: "data-apply-job-patching", label: "Apply the job's Excel" }],
         // Bughunt 8, left item 2: with edits waiting in the job's Excel, Apply sits in the toolbar and a line says why.
         ...(input.jobExcelEdits ? { lead: { attr: "data-apply-job-patching", label: "Apply Excel edits", title: "Bring in the edits you typed into the job's Excel, matched by Tag" } } : {}),
         print: schedulePrintHtml(input.document, "patching"),

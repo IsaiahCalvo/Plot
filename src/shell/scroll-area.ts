@@ -23,7 +23,7 @@ type Rail = { rail: HTMLElement; thumb: HTMLElement; plan: AxisPlan };
 type Bar = { el: HTMLElement; host: HTMLElement; rails: Record<Axis, Rail>; timer: number; hover: boolean; drag: boolean };
 
 const AXES: Axis[] = ["vertical", "horizontal"];
-const bars = new Map<HTMLElement, Bar>();
+const bars = new WeakMap<HTMLElement, Bar>();
 let bound = false;
 
 /**

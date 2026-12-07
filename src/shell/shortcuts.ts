@@ -2,7 +2,7 @@ import { closePhoneDrawer } from "./bind-chrome.ts";
 import { icon } from "./icons.ts";
 import { MARKER_KEY, TOOL_FACTS, toolKeyHint } from "./tool-labels.ts";
 import type { DeskTool } from "../sheet/draw-ui.ts";
-import { allKeysText, KEYMAP, keyText, matchesShortcut, MOD_TEXT, type ShortcutId } from "./keymap.ts";
+import { allKeysText, bindingText, KEYMAP, keyText, matchesShortcut, MOD_TEXT, type ShortcutId } from "./keymap.ts";
 
 /**
  * The keyboard shortcut sheet (critique 3, finding 6): Rayon's "Keyboard
@@ -35,7 +35,8 @@ export function shortcutGroups(): readonly Group[] {
       title: "How keys work",
       rows: [
         ["Type a command, then Enter or Space", "W ↵"],
-        keys("repeat-command"),
+        ["Repeat the last command in Select mode", "Enter or Space"],
+        keys("finish", "Finish or leave the active tool"),
         keys("command-line"),
         keys("stop"),
       ],
@@ -72,6 +73,7 @@ export function shortcutGroups(): readonly Group[] {
       title: "Modify",
       rows: [
         ...tools(["move", "copy", "rotate", "scale", "mirror", "trim", "offset", "fillet", "erase"]),
+        ["Edit selected text or Tag, or rename the open Page", "F2"],
         keys("delete"),
         keys("undo"),
         keys("redo"),
@@ -95,6 +97,14 @@ export function shortcutGroups(): readonly Group[] {
         ["Close a menu or window", keyText("stop")],
         ["Next, previous pane", `${keyText("next-pane")}, ${keyText("prev-pane")}`],
       ],
+    },
+    {
+      title: "Schedules",
+      rows: [[KEYMAP["grid-go-to"].label, `${keyText("grid-go-to")}, ${bindingText(KEYMAP["grid-go-to"].also[0])}`], keys("pick-list")],
+    },
+    {
+      title: "Pages",
+      rows: [keys("sheet-earlier", "Move the Page earlier"), keys("sheet-later", "Move the Page later")],
     },
     {
       title: "Terminal table",
@@ -122,7 +132,7 @@ export function renderShortcutSheetHtml(): string {
           <h2 id="keys-title">Keyboard shortcuts</h2>
           <button type="button" class="about-close" data-shortcut-close aria-label="Close">${icon("x", 14)}</button>
         </div>
-        <div class="keys-grid">${groups}</div>
+        <div class="keys-grid" tabindex="0" aria-label="Shortcut list">${groups}</div>
       </div>
     </div>`;
 }

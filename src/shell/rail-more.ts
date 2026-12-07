@@ -62,7 +62,7 @@ export function moreHtml(key: string, title: string, names: readonly string[], b
 
 /** A button that opens a window: "Legend rows · 12 · Open". */
 export function windowButtonHtml(key: string, label: string, count = ""): string {
-  return `<button type="button" class="pp-window-btn" data-rail-window="${esc(key)}"><span class="pp-window-label">${esc(label)}</span>${count ? `<span class="pp-window-count num">${esc(count)}</span>` : ""}${icon("expand", 14)}</button>`;
+  return `<button type="button" class="pp-window-btn" data-rail-window="${esc(key)}" aria-label="${esc(label)}"><span class="pp-window-label">${esc(label)}</span>${count ? `<span class="pp-window-count num">${esc(count)}</span>` : ""}${icon("expand", 14)}</button>`;
 }
 
 /** The window, painted hidden unless open. `wide` gives a table its room. */

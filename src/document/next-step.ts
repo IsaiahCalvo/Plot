@@ -76,7 +76,8 @@ export function nextStep(host: NextStepHost): NextStep | null {
   }
   // On B04 with B03 and B04 both unscaled, the card said "Set the scale on B03" (Plot #541): the open one goes first.
   const needsScale = (sheet: Sheet) => Boolean(sheet.viewport.underlay) && !sheet.viewport.drawingScale?.trim();
-  const unscaled = plans.find((sheet) => sheet.id === host.openSheetId && needsScale(sheet)) ?? plans.find(needsScale);
+  const active = host.sheets.find((sheet) => sheet.id === host.openSheetId);
+  const unscaled = active ? (active.kind === "plan" && needsScale(active) ? active : undefined) : plans.find(needsScale);
   if (unscaled) {
     return { kind: "scale", label: "Set the scale", why: "Click two points and type the real length between them.", sheetId: unscaled.id };
   }
