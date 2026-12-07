@@ -7,7 +7,7 @@ import "./demo.css";
 import { installDemoApi, storedSeedEdition, writeStore, settleDemoWrites } from "./demo-api.ts";
 import { loadArt } from "../document/typical-gen/art.ts";
 import { holdUntilArt } from "./art-gate.ts";
-import { downloadJobs } from "./move-send.ts";
+import { downloadJobs } from "./jobs-download.ts";
 
 const PREFIX = "plot.site";
 const SAMPLES = [
@@ -71,7 +71,7 @@ async function startApp(): Promise<void> {
     if (!status) return;
     writeStore();
     await settleDemoWrites();
-    await downloadJobs(status, false);
+    await downloadJobs(status);
   });
   await import("../main.ts");
 
