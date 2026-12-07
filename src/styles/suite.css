@@ -274,6 +274,8 @@
 .suite-invite-list {
   display: grid;
   gap: 0;
+  /* Rows take their own height, so a two-line note never meets the dividers. */
+  grid-auto-rows: max-content;
   max-height: 220px;
   margin: 0;
   padding: 0;
