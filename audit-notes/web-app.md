@@ -4,7 +4,7 @@ Auditor pass on local Nightly. No product code. No PRs.
 
 - Branch under test: `claude/gallant-brahmagupta-12ilw6` @ `85c5d4a9b` (#736 right panel is in)
 - Notes branch: `audit/web-app`
-- Evidence: `qa-evidence` `e04328bbe` under `evidence/audit-web-app/` (pass 3 was `278ca800d`)
+- Evidence: `qa-evidence` `a1a448fb7` under `evidence/audit-web-app/` (pass 4 was `e04328bbe`)
 - How: Vite `http://127.0.0.1:5173/?nightly=1`, `PLOT_JOBS_ROOT=/tmp/plot-audit-jobs`, throwaway job Plot Test / Test.plt
 - Sizes: 1440×900, 1280×800, 390×844, 430×932, 844×390
 - Did not sign in to production or nightly sites. Did not create accounts.
@@ -203,6 +203,30 @@ Open job still 4.2–4.5 s ([#777](https://github.com/IsaiahCalvo/Plot/issues/77
 | [#783](https://github.com/IsaiahCalvo/Plot/issues/783) | [Audit-Feature] Camera Excel title row above Block Name | high |
 | [#781](https://github.com/IsaiahCalvo/Plot/issues/781) | [Audit-UX] Crop plan two clicks enter Viewport | high |
 | [#782](https://github.com/IsaiahCalvo/Plot/issues/782) | [Audit-UX] Rotate plan grey on PNG; CLI wraps to PDF | medium |
+
+## Pass 5 (icons, first-run, shortcuts)
+
+Empty jobs root on `:5174`. Desk icons/shortcuts on `:5173` Nightly. 1440×900. Did not sign in.
+
+### Unlabeled icons
+
+41 of 50 idle-desk buttons have no visible word. Rail and dock are icon-only; flyouts and the right-click menu have words. Snap is a magnet. Job card Share and Account are icon-only ([#755](https://github.com/IsaiahCalvo/Plot/issues/755) for the shared glyph). Filed [#786](https://github.com/IsaiahCalvo/Plot/issues/786) with a suggested-label table.
+
+### First-run
+
+They **can** make a first job. Empty Home: “No Projects yet” + New Project. Create **683 ms**. Toast “Created First Job · place the floor plan on B01” + drop zone + Next card. Good.
+
+Confusing: empty Home first paint **4392 ms**; left nav Documents / Templates / Blocks / Typicals with no jobs; Job folder and Project name; Blank vs Job templates unexplained; Blocks pane opens after Create. Filed [#785](https://github.com/IsaiahCalvo/Plot/issues/785).
+
+### Shortcuts
+
+Alt Q / F1 / ? all open the sheet. F3 toggles Snap. Ctrl K opens Search. Ctrl G: “Pick something before you Group.”
+
+Mismatches: Space listed as Repeat, live Space on Rectangle returns to Select. F2 opens Project settings. Alt ↓ listed only as terminal move. Sheet clips at 1440. Filed [#784](https://github.com/IsaiahCalvo/Plot/issues/784). Do not refile [#741](https://github.com/IsaiahCalvo/Plot/issues/741) (F3 vs Shift+S).
+
+## Watch (3 h from pass 5)
+
+Polling `origin/claude/gallant-brahmagupta-12ilw6` and issues #749–#786. Baseline SHA `85c5d4a9b`.
 
 ## Not covered yet (later passes)
 
