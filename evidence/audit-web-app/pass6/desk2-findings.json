@@ -1,0 +1,37 @@
+[
+  {
+    "id": "zoom-to-cursor",
+    "status": "no-device",
+    "text": "{\"z\":\"\\n        No scaleView30%\\n      \",\"x\":0,\"y\":0,\"tag\":\"\"}"
+  },
+  {
+    "id": "fit",
+    "status": "check",
+    "text": "No scaleView30%"
+  },
+  {
+    "id": "fps-idle",
+    "status": "ok",
+    "text": "{\"fps\":61,\"avgMs\":16.3,\"n\":50}"
+  },
+  {
+    "id": "handles",
+    "status": "ok",
+    "text": "[{\"cls\":\"[object SVGAnimatedString]\",\"w\":28,\"h\":8},{\"cls\":\"[object SVGAnimatedString]\",\"w\":44,\"h\":40.1},{\"cls\":\"[object SVGAnimatedString]\",\"w\":44,\"h\":44},{\"cls\":\"[object SVGAnimatedString]\",\"w\":44,\"h\":40.1},{\"cls\":\"[object SVGAnimatedString]\",\"w\":44,\"h\":41.4},{\"cls\":\"[object SVGAnimatedString]\",\"w\":44,\"h\":41.4},{\"cls\":\"[object SVGAnimatedString]\",\"w\":44,\"h\":42.6},{\"cls\":\"[object SVGAnimatedString]\",\"w\":44,\"h\":42.6},{\"cls\":\"[object SVGAnimatedString]\",\"w\":28,\"h\":8},{\"cls\":\"[object SVGAnimatedString]\",\"w\":8,\"h\":28},{\"cls\":\"[object SVGAnimatedString]\",\"w\":28,\"h\":8},{\"cls\":\"[object SVGAnimatedString]\",\"w\":8,\"h\":28}]"
+  },
+  {
+    "id": "undo-reload",
+    "status": "check",
+    "text": "24-undo vs 26-after-reload vs 27-undo-after-reload"
+  },
+  {
+    "id": "pdf52",
+    "status": "all-thumbs",
+    "text": "{\"cards\":52,\"dialog\":true,\"snippet\":\"Home\\nPlot Test\\nIssue Revision 0\\nB\\nB01\\nG\\nG01\\nL\\nL01\\nC-1-01\\nL\\nA1\\nN\\n\\nNote:\\n\\n.\\n.\\n.\\nSystems Description\\nAccess Control\\nPage in Set\\n1 of 3\\nDrawing Number\\nB01\\nDrawing Size\\n11x17\\nDrawing Scale\\nNTS\\nPlot Test\\nPage B01\\nREVISION\\n#\\nDATE\\nDESCRIPTION\\nBY\\nEA\"}"
+  },
+  {
+    "id": "tools",
+    "status": "inv",
+    "text": "pan,select,wall,opening,zone,divider,pathway,line,polyline,arc,arrow,spline,rectangle,circle,polygon,cloud,ttr,ttt,hatch,dimension,callout,text,measure,matchline,pen,highlighter,freehand,cropplan,view,move,copy,rotate,erase,stretch,scale,mirror,array,polar,patharray,align,offset,trim,fillet,extend,lengthen,chamfer,join,explode,break,divide,matchprop"
+  }
+]

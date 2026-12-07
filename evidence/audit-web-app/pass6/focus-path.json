@@ -1,0 +1,235 @@
+[
+  {
+    "tag": "BUTTON",
+    "aria": "Home",
+    "tip": "Home",
+    "text": "Home",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 168,
+    "cls": "app-tab is-home"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "Plot Test",
+    "tip": "Plot Test",
+    "text": "Plot Test",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 241,
+    "cls": "app-tab-open"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "Close Plot Test",
+    "tip": "",
+    "text": "",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 20,
+    "cls": "app-tab-close"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "",
+    "tip": "",
+    "text": "Sign in",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 78,
+    "cls": "p-btn is-ghost"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "",
+    "tip": "",
+    "text": "Open…",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 77,
+    "cls": "p-btn"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "",
+    "tip": "",
+    "text": "New Project",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 109,
+    "cls": "p-btn is-primary"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "",
+    "tip": "",
+    "text": "Projects",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 151,
+    "cls": "p-btn is-ghost"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "",
+    "tip": "",
+    "text": "Documents",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 151,
+    "cls": "p-btn is-ghost"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "",
+    "tip": "",
+    "text": "Templates",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 151,
+    "cls": "p-btn is-ghost"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "",
+    "tip": "",
+    "text": "Blocks",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 151,
+    "cls": "p-btn is-ghost"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "",
+    "tip": "",
+    "text": "Typicals",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 151,
+    "cls": "p-btn is-ghost"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "",
+    "tip": "",
+    "text": "Local drawings\n5 documents\nDec 7, 2026, ",
+    "outline": "none 3px rgb(19, 19, 19)",
+    "ring": "rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+    "w": 688,
+    "cls": "landing-row"
+  },
+  {
+    "tag": "BODY"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "Home",
+    "tip": "Home",
+    "text": "Home",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 168,
+    "cls": "app-tab is-home"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "Plot Test",
+    "tip": "Plot Test",
+    "text": "Plot Test",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 241,
+    "cls": "app-tab-open"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "Close Plot Test",
+    "tip": "",
+    "text": "",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 20,
+    "cls": "app-tab-close"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "",
+    "tip": "",
+    "text": "Sign in",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 78,
+    "cls": "p-btn is-ghost"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "",
+    "tip": "",
+    "text": "Open…",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 77,
+    "cls": "p-btn"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "",
+    "tip": "",
+    "text": "New Project",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 109,
+    "cls": "p-btn is-primary"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "",
+    "tip": "",
+    "text": "Projects",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 151,
+    "cls": "p-btn is-ghost"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "",
+    "tip": "",
+    "text": "Documents",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 151,
+    "cls": "p-btn is-ghost"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "",
+    "tip": "",
+    "text": "Templates",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 151,
+    "cls": "p-btn is-ghost"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "",
+    "tip": "",
+    "text": "Blocks",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 151,
+    "cls": "p-btn is-ghost"
+  },
+  {
+    "tag": "BUTTON",
+    "aria": "",
+    "tip": "",
+    "text": "Typicals",
+    "outline": "solid 2px rgb(75, 75, 75)",
+    "ring": "none",
+    "w": 151,
+    "cls": "p-btn is-ghost"
+  }
+]

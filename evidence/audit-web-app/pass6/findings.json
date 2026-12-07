@@ -1,0 +1,92 @@
+{
+  "error": "TimeoutError: locator.boundingBox: Timeout 22000ms exceeded.\nCall log:\n  - waiting for locator('[data-region=desk], .region-desk').first()\n",
+  "timings": [
+    {
+      "name": "open-job-or-home",
+      "ms": 5260,
+      "slow": true,
+      "jank": true,
+      "mem": {
+        "usedMB": 273,
+        "totalMB": 347
+      }
+    },
+    {
+      "name": "idle-raf",
+      "ms": 0,
+      "slow": false,
+      "jank": false,
+      "avgMs": 16.3,
+      "fps": 62,
+      "samples": 40
+    },
+    {
+      "name": "wheel-zoom-in-8",
+      "ms": 412,
+      "slow": false,
+      "jank": false,
+      "zoom": "",
+      "mem": {
+        "usedMB": 273,
+        "totalMB": 347
+      }
+    },
+    {
+      "name": "ctrl-0-fit",
+      "ms": 407,
+      "slow": false,
+      "jank": false,
+      "zoom": ""
+    },
+    {
+      "name": "ctrl-1-width",
+      "ms": 355,
+      "slow": false,
+      "jank": false,
+      "zoom": ""
+    },
+    {
+      "name": "ctrl-2-height",
+      "ms": 354,
+      "slow": false,
+      "jank": false,
+      "zoom": ""
+    },
+    {
+      "name": "ctrl-plus",
+      "ms": 254,
+      "slow": false,
+      "jank": false,
+      "zoom": ""
+    },
+    {
+      "name": "phone-wheel",
+      "ms": 397,
+      "slow": false,
+      "jank": false,
+      "zoom": ""
+    }
+  ],
+  "findings": [
+    {
+      "id": "a11y",
+      "status": "fail",
+      "text": "67 unlabeled visible buttons; 9 have neither aria-label nor data-tip"
+    },
+    {
+      "id": "a11y-focus",
+      "status": "ok",
+      "text": "24 Tabs: 23 landed; 23 showed a ring. First: [{\"tag\":\"BUTTON\",\"aria\":\"Home\",\"tip\":\"Home\",\"text\":\"Home\",\"outline\":\"solid 2px rgb(75, 75, 75)\",\"ring\":\"none\",\"w\":168,\"cls\":\"app-tab is-home\"},{\"tag\":\"BUTTON\",\"aria\":\"Plot Test\",\"tip\":\"Plot Test\",\"text\":\"Plot Test\",\"outline\":\"solid 2px rgb(75, 75, 75)\",\"ring\":\"none\",\"w\":241,\"cls\":\"app-tab-open\"},{\"tag\":\"BUTTON\",\"aria\":\"Close Plot Test\",\"tip\":\"\",\"text\":\"\",\"outline\":\"solid 2px rgb(75, 75, 75)\",\"ring\":\"none\",\"w\":20,\"cls\":\"app-tab-close\"},{\"tag\":\"BUTTON\",\"aria\":\"\",\"tip\":\"\",\"text\":\"Sign in\",\"outline\":\"solid 2px rgb(75, 75, 75)\",\"ring\":\"none\",\"w\":78,\"cls\":\"p-btn is-ghost\"},{\"tag\":\"BUTTON\",\"aria\":\"\",\"tip\":\"\",\"text\":\"Open…\",\"outline\":\"solid 2px rgb(75, 75, 75)\",\"ring\":\"none\",\"w\":77,\"cls\":\"p-btn\"},{\"tag\":\"BUTTON\",\"aria\":\"\",\"tip\":\"\",\"text\":\"New Project\",\"outline\":\"solid 2px rgb(75, 75, 75)\",\"ring\":\"none\",\"w\":109,\"cls\":\"p-btn is-primary\"}]"
+    },
+    {
+      "id": "zoom",
+      "status": "check",
+      "text": "before= after keys= idle fps=62"
+    },
+    {
+      "id": "pinch",
+      "status": "skip",
+      "text": "Error: touchscreen.tap: hasTouch must be enabled on the browser context before u"
+    }
+  ]
+}

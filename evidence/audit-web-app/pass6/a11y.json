@@ -1,0 +1,139 @@
+{
+  "iconCount": 84,
+  "unlabeled": 67,
+  "unlabeledNoName": 9,
+  "sampleUnlabeled": [
+    {
+      "unlabeled": true,
+      "aria": "",
+      "tip": "",
+      "role": "BUTTON",
+      "tabIndex": 0,
+      "outline": "none 3px"
+    },
+    {
+      "unlabeled": true,
+      "aria": "",
+      "tip": "",
+      "role": "BUTTON",
+      "tabIndex": 0,
+      "outline": "none 3px"
+    },
+    {
+      "unlabeled": true,
+      "aria": "",
+      "tip": "",
+      "role": "BUTTON",
+      "tabIndex": 0,
+      "outline": "none 3px"
+    },
+    {
+      "unlabeled": true,
+      "aria": "",
+      "tip": "",
+      "role": "menuitem",
+      "tabIndex": 0,
+      "outline": "none 3px"
+    },
+    {
+      "unlabeled": true,
+      "aria": "",
+      "tip": "",
+      "role": "menuitem",
+      "tabIndex": 0,
+      "outline": "none 3px"
+    },
+    {
+      "unlabeled": true,
+      "aria": "",
+      "tip": "",
+      "role": "menuitem",
+      "tabIndex": 0,
+      "outline": "none 3px"
+    },
+    {
+      "unlabeled": true,
+      "aria": "",
+      "tip": "",
+      "role": "menuitem",
+      "tabIndex": 0,
+      "outline": "none 3px"
+    },
+    {
+      "unlabeled": true,
+      "aria": "",
+      "tip": "",
+      "role": "menuitem",
+      "tabIndex": 0,
+      "outline": "none 3px"
+    }
+  ],
+  "sampleNamed": [
+    {
+      "unlabeled": true,
+      "aria": "Close Plot Test",
+      "tip": "",
+      "role": "BUTTON",
+      "tabIndex": 0,
+      "outline": "none 3px"
+    },
+    {
+      "unlabeled": true,
+      "aria": "Up to date. Plot saves every change to the job file as you work.",
+      "tip": "Up to date",
+      "role": "BUTTON",
+      "tabIndex": 0,
+      "outline": "none 3px"
+    },
+    {
+      "unlabeled": true,
+      "aria": "Share or export",
+      "tip": "Share or export",
+      "role": "BUTTON",
+      "tabIndex": 0,
+      "outline": "none 3px"
+    },
+    {
+      "unlabeled": true,
+      "aria": "Account and Settings",
+      "tip": "Account and Settings",
+      "role": "BUTTON",
+      "tabIndex": 0,
+      "outline": "none 3px"
+    },
+    {
+      "unlabeled": true,
+      "aria": "Menu",
+      "tip": "Menu",
+      "role": "BUTTON",
+      "tabIndex": 0,
+      "outline": "none 3px"
+    },
+    {
+      "unlabeled": true,
+      "aria": "Home",
+      "tip": "Home",
+      "role": "BUTTON",
+      "tabIndex": 0,
+      "outline": "none 3px"
+    },
+    {
+      "unlabeled": true,
+      "aria": "Pages",
+      "tip": "Pages",
+      "role": "BUTTON",
+      "tabIndex": 0,
+      "outline": "none 3px"
+    },
+    {
+      "unlabeled": true,
+      "aria": "Layers",
+      "tip": "Layers",
+      "role": "BUTTON",
+      "tabIndex": 0,
+      "outline": "none 3px"
+    }
+  ],
+  "bodyColor": "rgb(19, 19, 19)",
+  "bodyBg": "rgb(244, 244, 246)"
+}
