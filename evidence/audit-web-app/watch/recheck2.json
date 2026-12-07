@@ -1,0 +1,47 @@
+[
+  {
+    "id": 749,
+    "status": "improved",
+    "text": "after 5s Home: local=false plotTest=true empty=false tabs=[\"Home\\nPlot Test\",\"Home\",\"Plot Test\"]"
+  },
+  {
+    "id": 777,
+    "status": "check",
+    "text": "open after 5s home wait: 1695 ms"
+  },
+  {
+    "id": 784,
+    "status": "still-finishes",
+    "text": "Space: undefined -> select"
+  },
+  {
+    "id": 784,
+    "status": "f2-unknown",
+    "text": "{\"settings\":false,\"rename\":false}"
+  },
+  {
+    "id": 755,
+    "status": "still",
+    "text": "Share still icon-only in tab strip. Menu: [{\"t\":\"\",\"aria\":\"Share or export\",\"tip\":\"Share or export\",\"svg\":true},{\"t\":\"Sign in to share…\",\"aria\":\"\",\"tip\":\"\",\"svg\":true},{\"t\":\"Send to Survey\",\"aria\":\"\",\"tip\":\"\",\"svg\":true},{\"t\":\"Send to Walkthru\",\"aria\":\"\",\"tip\":\"\",\"svg\":true},{\"t\":\"Download Survey package (.kvjob)\",\"aria\":\"\",\"tip\":\"\",\"svg\":true},{\"t\":\"Sign in…\",\"aria\":\"\",\"tip\":\"\",\"svg\":true}]"
+  },
+  {
+    "id": 754,
+    "status": "check",
+    "text": "[{\"t\":\"Export…\",\"y\":0,\"bottom\":0,\"h\":844,\"clipped\":false},{\"t\":\"Import field changes…\",\"y\":0,\"bottom\":0,\"h\":844,\"clipped\":false},{\"t\":\"Import a walk (.kvjob)…\",\"y\":0,\"bottom\":0,\"h\":844,\"clipped\":false},{\"t\":\"Import Stencil / CAD Blocks\",\"y\":0,\"bottom\":0,\"h\":844,\"clipped\":false},{\"t\":\"Rename\",\"y\":0,\"bottom\":0,\"h\":844,\"clipped\":false},{\"t\":\"Import plan or data…\",\"y\":0,\"bottom\":0,\"h\":844,\"clipped\":false},{\"t\":\"Import SVG…\",\"y\":0,\"bottom\":0,\"h\":844,\"clipped\":false},{\"t\":\"Export PDF\",\"y\":0,\"bottom\":0,\"h\":844,\"clipped\":false},{\"t\":\"Export PowerPoint (.pptx)\",\"y\":0,\"bottom\":0,\"h\":844,\"clipped\":false},{\"t\":\"Export Excel Schedules (.xlsx)\",\"y\":0,\"bottom\":0,\"h\":844,\"clipped\":false},{\"t\":\"Export CAD (.dxf)\",\"y\":0,\"bottom\":0,\"h\":844,\"clipped\":false},{\"t\":\"Issue Revision 0\",\"y\":0,\"bottom\":0,\"h\":844,\"clipped\":false},{\"t\":\"Issue RevisionIssue a drawing set\",\"y\":0,\"bottom\":0,\"h\":844,\"clipped\":false},{\"t\":\"Export\",\"y\":0,\"bottom\":0,\"h\":844,\"clipped\":false},{\"t\":\"Import a walk (.kvjob)Bring in pages and devices f\",\"y\":0,\"bottom\":0,\"h\":844,\"clipped\":false},{\"t\":\"Import field changesBring back edits from Survey\",\"y\":0,\"bottom\":0,\"h\":844,\"clipped\":false},{\"t\":\"Rename\",\"y\":0,\"bottom\":0,\"h\":844,\"clipped\":false}]"
+  },
+  {
+    "id": 756,
+    "status": "check",
+    "text": "[]"
+  },
+  {
+    "id": 760,
+    "status": "check",
+    "text": "phone File vs Loop: see 24-phone-file.png"
+  },
+  {
+    "id": "patching-probe",
+    "status": "seen",
+    "text": "Home\nPlot Test\nIssue Revision 0\nSchedules\nCamera Schedule\n1 camera\nDoor Schedule\n0 doors\nPatching Schedule\n1 IP Block\nAccess Control Point Schedule\nCard readers · 0 doors\nCable Schedule\n4 cables\nAV and Paging Schedule\n0 Blocks\nBlock Count and BOM\n1 Block\nLENS Block Schedule\n0 Blocks\nPaging Zone Schedule\n0 zones\nAmplifier Schedule\n0 channels\nStation Schedule\n0 stations\nClock Schedule\n0 clocks\nIntrusion Zone Schedule\n0 points\nStorage and Bandwidth\n0 camera groups\nDemolition List\n0 Blocks to remove"
+  }
+]

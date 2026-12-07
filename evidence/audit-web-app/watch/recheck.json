@@ -1,0 +1,55 @@
+{
+  "error": "TimeoutError: locator.click: Timeout 22000ms exceeded.\nCall log:\n  - waiting for locator('[data-desk-tool=rectangle], [data-tip=\\'Rectangle\\']').first()\n    - locator resolved to <button type=\"button\" class=\"dock-btn\" data-tip-key=\"R ↵\" aria-pressed=\"false\" data-tip=\"Rectangle\" aria-label=\"Rectangle\" data-desk-tool=\"rectangle\">…</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is not visible\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is not visible\n    - retrying click action\n      - waiting 100ms\n    42 × waiting for element to be visible, enabled and stable\n       - element is not visible\n     - retrying click action\n       - waiting 500ms\n",
+  "timings": [
+    {
+      "name": "home-first-paint",
+      "ms": 2707,
+      "slow": true,
+      "jank": true
+    },
+    {
+      "name": "open-job",
+      "ms": 2076,
+      "slow": true,
+      "jank": false,
+      "openName": "none"
+    }
+  ],
+  "findings": [
+    {
+      "id": 749,
+      "status": "changed",
+      "text": "Home copy no longer says Local drawings."
+    },
+    {
+      "id": "tabs-home",
+      "status": "missing",
+      "text": "Home tab strip count=0"
+    },
+    {
+      "id": 755,
+      "status": "check",
+      "text": "Share/account in head-actions: [{\"text\":\"\",\"aria\":\"Up to date. Plot saves every change to the job file as you work.\",\"tip\":\"Up to date\",\"cls\":\"save-chip\"},{\"text\":\"\",\"aria\":\"Share or export\",\"tip\":\"Share or export\",\"cls\":\"icon-btn head-share\"},{\"text\":\"Sign in to share…\",\"aria\":\"\",\"tip\":\"\",\"cls\":\"menu-item\"},{\"text\":\"Export PDF\",\"aria\":\"\",\"tip\":\"\",\"cls\":\"menu-item\"},{\"text\":\"Export PowerPoint (.pptx)\",\"aria\":\"\",\"tip\":\"\",\"cls\":\"menu-item\"},{\"text\":\"Export Excel Schedules (.xlsx)\",\"aria\":\"\",\"tip\":\"\",\"cls\":\"menu-item\"},{\"text\":\"Export CAD (.dxf)\",\"aria\":\"\",\"tip\":\"\",\"cls\":\"menu-item\"},{\"text\":\"Send to Survey\",\"aria\":\"\",\"tip\":\"\",\"cls\":\"menu-item\"},{\"text\":\"Send to Walkthru\",\"aria\":\"\",\"tip\":\"\",\"cls\":\"menu-item\"},{\"text\":\"Download Survey package (.kvjob)\",\"aria\":\"\",\"tip\":\"\",\"cls\":\"menu-item\"},{\"text\":\"Save backup\",\"aria\":\"\",\"tip\":\"\",\"cls\":\"menu-item\"},{\"text\":\"Issue Revision 0\",\"aria\":\"\",\"tip\":\"Issue checks the set, then makes revision 0.\",\"cls\":\"p-btn is-primary props-issue\"},{\"text\":\"\",\"aria\":\"Account and Settings\",\"tip\":\"Account and Settings\",\"cls\":\"head-avatar\"},{\"text\":\"Sign in…\",\"aria\":\"\",\"tip\":\"\",\"cls\":\"menu-item\"},{\"text\":\"Settings…\",\"aria\":\"\",\"tip\":\"\",\"cls\":\"menu-item\"}]"
+    },
+    {
+      "id": "layout",
+      "status": "new",
+      "text": "rightStrip=true sizeBtn=true tabs=Home|Plot Test|Plot Test"
+    },
+    {
+      "id": 786,
+      "status": "still",
+      "text": "43 of 59 visible icon buttons have no word. New: Toolbar size, Properties strip, tab close X."
+    },
+    {
+      "id": "cmd0",
+      "status": "check",
+      "text": "after dock click Ctrl+0: before=\n        No scaleView30%\n       after0=\n        No scaleView30%\n       after2=\n        No scaleView33%\n       after+=\n        No scaleView41%\n      "
+    },
+    {
+      "id": 784,
+      "status": "still-plus",
+      "text": "Fit height listed=true. Repeat/Space still listed=true. F2 Rename listed=false."
+    }
+  ]
+}
