@@ -4,7 +4,7 @@ Auditor pass on local Nightly. No product code. No PRs.
 
 - Branch under test: `claude/gallant-brahmagupta-12ilw6` @ `59c57b9` (PR #780 layout; pass 5 desk was `85c5d4a9b`)
 - Notes branch: `audit/web-app`
-- Evidence: `qa-evidence` `1498856a9` pass 6; watch `2084fe7f3`; pass 5 `a1a448fb7`
+- Evidence: `qa-evidence` `fff3a7174` tick 2; `1498856a9` pass 6; watch `2084fe7f3`; pass 5 `a1a448fb7`
 - How: Vite `http://127.0.0.1:5173/?nightly=1`, `PLOT_JOBS_ROOT=/tmp/plot-audit-jobs`, throwaway job Plot Test / Test.plt
 - Sizes: 1440×900, 1280×800, 390×844, 430×932, 844×390
 - Did not sign in to production or nightly sites. Did not create accounts.
@@ -281,6 +281,16 @@ Issue PDF `Test Rev 0.pdf` 436 ms, 3 pages. Title block Plot Test / B01 / NTS / 
 24 Tabs from the desk: first stop is the Home tab; further Tabs walk Home Projects / Documents / Typicals. The drawing never gets the keys. 67 unlabeled visible buttons; nine have neither aria-label nor data-tip. Focus ring `outline solid 2px rgb(75, 75, 75)`. Filed [#795](https://github.com/IsaiahCalvo/Plot/issues/795). Related #786.
 
 Evidence: `https://github.com/IsaiahCalvo/Plot/blob/1498856a93d2fd89b20fccf7900a5d7ef73dd40c/evidence/audit-web-app/pass6/`
+
+### Watch tick 2 (Walkthru guest + in-session undo)
+
+Nightly still `59c57b9`. Closed none.
+
+Walkthru guest, no account: opened the same 52-page PDF as **1 / 52** with Draw (Basic / 3 pt / 100%) and Measure (2 pt Solid). Upload 3512 ms. Plot Place is still one page. Filed [#796](https://github.com/IsaiahCalvo/Plot/issues/796). Comment on [#792](https://github.com/IsaiahCalvo/Plot/issues/792).
+
+Plot in-session undo: pen 8→9→8 (226 ms), line 8→9→8 (228 ms), rectangle 8→9→8 (222 ms). Pen also entered Viewport ([#781](https://github.com/IsaiahCalvo/Plot/issues/781)). Visible dock faces at 1440: pan, select, wall, line, rectangle, dimension, move, trim (text sits in the Annotate flyout).
+
+Tick-2 evidence: `https://github.com/IsaiahCalvo/Plot/blob/fff3a71745a1065974c0f4e918d38ec855fb82cb/evidence/audit-web-app/pass6/`
 
 ## Not covered yet (later passes)
 
