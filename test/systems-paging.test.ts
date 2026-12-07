@@ -31,7 +31,7 @@ const zoneAll = (doc: PlotDocument, prefix: string, zone: string) => doc.devices
 
 describe("paging typicals V11 to V27", () => {
   const added = AV_TYPICALS.filter((t) => Number(t.code.slice(1)) >= 11);
-  it("adds the school paging typicals and the amplifier on its own", () => expect(added.map((t) => t.code)).toEqual(["V11", "V12", "V13", "V14", "V15", "V16", "V17", "V18", "V19", "V20", "V21", "V22", "V23", "V24", "V25", "V26", "V27", "V28", "V29", "V30", "V31", "V32", "V33", "V34", "V35", "V36", "V37", "V38", "V39", "V40", "V41"]));
+  it("adds the school paging typicals and the amplifier on its own", () => expect(added.map((t) => t.code)).toEqual(["V11", "V12", "V13", "V14", "V15", "V16", "V17", "V18", "V19", "V20", "V21", "V22", "V23", "V24", "V25", "V26", "V27", "V28", "V29", "V30", "V31", "V32", "V33", "V34", "V92", "V35", "V36", "V37", "V38", "V39", "V40", "V41"]));
   // V41: the office's desk paging mic, Bogen NQ-ZPMS-G2 (EDC OWNCS Nyquist PA p.7, blind test set 2 job 08; blind test set 10 job 03; owner OK 2026-12-02).
   // V37 to V40: Fox Lane MS E5.01 schedules the plain CSD2X2; Baxter ES E402 notes 3 and 9 want an IP module on the kept speaker box, lone call switches and vandal-resistant ones (blind test set 9, owner OK 2026-12-02).
   it.each(added.map((t) => [t.code, t] as const))("%s passes the circuit checker and draws every conductor", (_, spec) => {
@@ -200,7 +200,7 @@ describe("Saddle River 12 and 13: Legend rows by typed speaker model, amplifiers
     let doc = job([["block-spk", 3]]);
     doc = set(set(set(doc, "SPK-1-01", "model", "A6TWHT"), "SPK-1-02", "model", "Control 126WT"), "SPK-1-03", "model", "MB8TSLVR");
     const words = doc.devices.map((d) => symbolWords(deviceSymbol(doc, d, doc.stencil.blocks.find((b) => b.id === d.blockId)!)));
-    expect(words).toEqual(["Speaker, exterior (A6T)", "Speaker, interior (Control 126WT)", "Speaker, interior (MB8TSLVR)"]);
+    expect(words).toEqual(["Ceiling speaker, exterior (A6T)", "Ceiling speaker, interior (Control 126WT)", "Ceiling speaker, interior (MB8TSLVR)"]);
   });
 
   it("racks the closet's amplifiers as the BOM buys them: one in the head end's spare space, then on the backboard", async () => {

@@ -31,7 +31,7 @@ describe("the Share menu", () => {
     expect(labels(shareExportItems(DEMO))[0]).toBe("Export PDF");
     // File's Export… and the phone keep the format picker.
     const menu = exportMenuHtml(false);
-    for (const label of ["PDF", "PowerPoint (.pptx)", "Excel Schedules (.xlsx)", "CAD (.dxf)", "Send to Survey", "Send to Walkthru", "Download Survey package (.kvjob)", "Save backup"]) {
+    for (const label of ["PDF", "PowerPoint (.pptx)", "Excel Schedules (.xlsx)", "Visio (.vsdx)", "Sync Excel workbook", "CAD (.dxf)", "Save to OneDrive / SharePoint", "Send to Survey", "Send to Walkthru", "Download Survey package (.kvjob)", "Save backup"]) {
       expect(menu).toContain(`>${label}</span>`);
     }
   });
@@ -54,7 +54,10 @@ describe("the Share menu", () => {
       "Export PDF",
       "Export PowerPoint (.pptx)",
       "Export Excel Schedules (.xlsx)",
+      "Export Visio (.vsdx)",
+      "Sync Excel workbook",
       "Export CAD (.dxf)",
+      "Save to OneDrive / SharePoint",
       "—",
       "Send to Survey",
       "Send to Walkthru",
@@ -72,9 +75,9 @@ describe("the Share menu", () => {
 });
 
 describe("the account menu", () => {
-  it("signed out: Sign in, then Settings", () => {
-    expect(labels(accountMenuItems(OUT))).toEqual(["Sign in…", "Settings…"]);
-    expect(labels(accountMenuItems(DEMO))).toEqual(["Settings…"]);
+  it("signed out: offers Connected Accounts and Settings, plus Sign in when available", () => {
+    expect(labels(accountMenuItems(OUT))).toEqual(["Sign in…", "Connected Accounts…", "Settings…"]);
+    expect(labels(accountMenuItems(DEMO))).toEqual(["Connected Accounts…", "Settings…"]);
   });
 
   it("signed in: Settings, then Sign out, under the email", () => {
