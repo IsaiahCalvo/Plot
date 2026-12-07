@@ -75,3 +75,15 @@ export const kalvoeSharedAuthStorage = {
     if (key === AUTH_STORAGE_KEY) window.localStorage.removeItem(LEGACY_KEY);
   },
 };
+
+
+/** Supabase stores the user alongside its tokens. Read only the id for account changes. */
+export function storedSuiteUserId(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const session = JSON.parse(value);
+    return typeof session?.user?.id === "string" ? session.user.id : null;
+  } catch {
+    return null;
+  }
+}

@@ -1,3 +1,4 @@
+import { saveMicrosoftLabel } from "./onedrive-modal.ts";
 import { icon, type IconName } from "./icons.ts";
 import { tipAttrs } from "./tooltip.ts";
 
@@ -65,7 +66,7 @@ export function shareMenuItems(view: AccountView): HeadItem[] {
 
 export function accountMenuItems(view: AccountView): HeadItem[] {
   if (view.email) return [{ id: "connected-accounts", label: "Connected Accounts…", icon: "user" }, { id: "settings", label: "Settings…", icon: "settings" }, "rule", { id: "sign-out", label: "Sign out", icon: "logOut" }];
-  return [...(view.available ? [{ id: "sign-in", label: "Sign in…", icon: "logIn" } as const] : []), { id: "settings", label: "Settings…", icon: "settings" }];
+  return [...(view.available ? [{ id: "sign-in", label: "Sign in…", icon: "logIn" } as const] : []), { id: "connected-accounts", label: "Connected Accounts…", icon: "user" }, { id: "settings", label: "Settings…", icon: "settings" }];
 }
 
 function itemsHtml(items: readonly HeadItem[]): string {
@@ -203,7 +204,10 @@ const exportItems = [
   ["pdf", "PDF", "file"],
   ["pptx", "PowerPoint (.pptx)", "sheet"],
   ["xlsx", "Excel Schedules (.xlsx)", "sheet"],
+  ["vsdx", "Visio (.vsdx)", "sheet"],
+  ["excel-sync", "Sync Excel workbook", "sheet"],
   ["dxf", "CAD (.dxf)", "ruler"],
+  ["microsoft", saveMicrosoftLabel, "save"],
   ["survey", "Send to Survey", "share"],
   ["walkthru", "Send to Walkthru", "share"],
   ["kvjob", "Download Survey package (.kvjob)", "fileDown"],
@@ -217,6 +221,7 @@ const EXPORT_WORDS: Partial<Record<ExportFormat, string>> = {
   pdf: "Export PDF",
   pptx: "Export PowerPoint (.pptx)",
   xlsx: "Export Excel Schedules (.xlsx)",
+  vsdx: "Export Visio (.vsdx)",
   dxf: "Export CAD (.dxf)",
 };
 

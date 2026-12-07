@@ -8,7 +8,7 @@
  * browser then starts Tab from the desk: dock, panel, and only then the rail.
  *
  * A desk that took the focus by itself is not a place he chose. The first Tab
- * from there starts at the top of the chrome, the rail, as a fresh page does,
+ * from there starts at the active Page control,
  * and Shift Tab starts at the bottom, the status strip. Once he clicks into the
  * desk or reaches it with Tab, Tab moves on from it as usual.
  */
@@ -53,10 +53,13 @@ function onKey(event: KeyboardEvent): void {
   // A drawing tool with several snaps in reach: Tab steps through them (tracking-ui.ts), as in AutoCAD.
   const tool = document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool ?? "select";
   if (!event.shiftKey && tool !== "select" && tool !== "hand" && (window as unknown as Record<string, boolean>).__plotSnapTab) return;
-  const desk = event.target instanceof HTMLElement ? event.target : null;
-  if (!desk || desk.dataset[AUTO] === undefined || !desk.matches("[data-desk]")) return;
+  const target = event.target;
+  const desk = document.querySelector<HTMLElement>('[data-desk="sheet"]:not(.sp-desk)');
+  if (!desk || (target !== document.body && (target !== desk || desk.dataset[AUTO] === undefined))) return;
   const stops = chromeStops();
-  const next = event.shiftKey ? stops[stops.length - 1] : stops[0];
+  const first = stops.find((node) => node.matches('[data-sheet-tab][aria-selected="true"], [data-tab-picker], .phone-chip'))
+    ?? stops.find((node) => node.closest('[data-region="left-rail"]'));
+  const next = event.shiftKey ? stops[stops.length - 1] : first;
   if (!next || next === desk) return;
   event.preventDefault();
   delete desk.dataset[AUTO];

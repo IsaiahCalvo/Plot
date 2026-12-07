@@ -105,7 +105,7 @@ const PANEL_SCHEDULE_KINDS = ["enclosure", "board", "termination"] as const;
  */
 export function serializeAllSchedulesBook(document: PlotDocument): Uint8Array {
   // The Patching Schedule takes its tab once it has a row, the same rows its own export writes (#667).
-  const patching = patchingTableOf(document);
+  const patching = patchingTableOf(document, "grid");
   const extra = [
     ...(patching.length > 1 ? [{ sheetName: PATCHING_TITLE, rows: patching }] : []),
     ...PANEL_SCHEDULE_KINDS.filter((id) => tableData(document, id).rows.length > 0).map((id) => modelTableTab(document, id)),

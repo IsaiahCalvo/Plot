@@ -1,3 +1,4 @@
+import { saveMicrosoftLabel } from "./onedrive-modal.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { slot } from "./paint-slots.ts";
 import { otherFileName } from "./open-file-name.ts";
@@ -124,10 +125,14 @@ export function renderPhoneFileDrawerHtml(input: { document: PlotDocument; openF
       <div class="phone-drawer-body">
         ${row("Home", "home", "[data-return-home]", "Back to your projects and documents")}
         ${row("Issue Revision", "print", "#print-set", "Issue a drawing set")}
+        <button type="button" class="phone-row" data-phone-export-pdf>${icon("fileDown", 20)}<span>Export PDF</span></button>
+        <button type="button" class="phone-row" data-phone-schedule="camera">${icon("table", 20)}<span>Camera Schedule</span></button>
+        <button type="button" class="phone-row" data-phone-schedule="patching">${icon("table", 20)}<span>Patching Schedule</span></button>
         <button type="button" class="phone-row" data-open-export aria-haspopup="dialog">${icon("fileDown", 20)}<span class="phone-row-text"><b>Export</b></span></button>
         ${row("Save now", "save", "#save-plot", "Saves the job file now")}
         ${row("Add a Page", "plus", `[data-add-sheet="${escapeAttr(section)}"]`, `A new Page in Section ${section}`)}
-        ${row("Import a walk (.kvjob)", "file", "[data-import-walk]", "Bring in pages and devices from Walkthru")}
+        <button type="button" class="phone-row" data-microsoft-save aria-haspopup="dialog">${icon("save", 20)}<span class="phone-row-text"><b>${saveMicrosoftLabel}</b></span></button>
+        ${row("Import job file (.kvjob)", "file", "[data-import-walk]", "Bring in pages and Blocks from Plot or Walkthru")}
         ${row("Import field changes", "file", "[data-import-field-changes]", "Bring back edits from Survey")}
         <div class="phone-rename" data-rename-slot></div>
         <button type="button" class="phone-row" data-show-pane="history">${icon("history", 20)}<span class="phone-row-text"><b>History</b><span>Every step, to go back or forward</span></span></button>

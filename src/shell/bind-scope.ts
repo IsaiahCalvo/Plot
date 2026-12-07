@@ -43,9 +43,16 @@ function install(): void {
 /** Run the desk's bind: the last desk bind's listeners come off first, and this one's are tagged. */
 export function bindDeskScope<T>(app: Node, bind: () => T): T {
   install();
-  generation?.abort();
+  releaseDeskScope();
   generation = new AbortController();
   return inDeskScope(app, bind);
+}
+
+/** Release listeners and the root when the drawing desk closes. */
+export function releaseDeskScope(): void {
+  generation?.abort();
+  generation = null;
+  root = null;
 }
 
 /** Bind more for the same desk (a patched Layers list): tagged with this desk's bind, nothing aborted. */

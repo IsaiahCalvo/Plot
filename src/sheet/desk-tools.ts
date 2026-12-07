@@ -179,6 +179,7 @@ export function openResizeDialog(kind: "block" | "ratio", deviceId?: string): vo
 export function bindUnderlay(input: {
   root: HTMLElement;
   desk: HTMLElement;
+  signal?: AbortSignal;
   sheet: Sheet;
   focus: DeskFocus;
   zoom: () => number;
@@ -829,41 +830,37 @@ export function bindUnderlay(input: {
     const tapped = !input.pendingMarkerNoteId && !onMarker && !hasTouchMoveArmed() && (phoneStamp || touchPick)
       ? nearestDeviceMark(event.clientX, event.clientY, phoneStamp ? 12 : 22)
       : null;
-    if (tapped?.dataset.deviceId) {
-      const id = tapped.dataset.deviceId;
+    const id = tapped?.dataset.deviceId;
+    const drop = (press: PointerEvent): void => {
+      if (!input.pendingBlockId) return;
+      const point = viewportInchesFromClient(viewport, input.zoom(), press.clientX, press.clientY, viewportBoxInches(input.sheet));
+      input.onDropDevice?.(input.pendingBlockId, point.xIn, point.yIn);
+    };
+    if (id || (phoneStamp && isTouchPress(event))) {
       const start = { x: event.clientX, y: event.clientY, at: performance.now(), pointerId: event.pointerId };
-      // A second finger makes it a pinch, and a pinch picks nothing (feel audit 15).
-      let pinched = false;
-      const onOther = (other: PointerEvent): void => {
-        if (other.pointerId !== start.pointerId) pinched = true;
-      };
-      const finish = (up: PointerEvent): void => {
+      const gesture = new AbortController();
+      const options = { capture: true, signal: input.signal ? AbortSignal.any([input.signal, gesture.signal]) : gesture.signal };
+      // A second finger makes it a pinch. A drag or a cancelled touch places nothing.
+      window.addEventListener("pointerdown", (other) => {
+        if (other.pointerId !== start.pointerId) gesture.abort();
+      }, options);
+      window.addEventListener("pointercancel", (cancel) => {
+        if (cancel.pointerId === start.pointerId) gesture.abort();
+      }, options);
+      window.addEventListener("pointerup", (up) => {
         if (up.pointerId !== start.pointerId) return;
-        window.removeEventListener("pointerup", finish, true);
-        window.removeEventListener("pointercancel", finish, true);
-        window.removeEventListener("pointerdown", onOther, true);
-        if (up.type === "pointerup" && !pinched && Math.hypot(up.clientX - start.x, up.clientY - start.y) < 10 && performance.now() - start.at < 600) {
-          if (!phoneStamp && input.focus !== "viewport") pickFrameNotDevice();
-          else input.onSelectItems?.([{ kind: "device", id }]);
-        }
-      };
-      window.addEventListener("pointerdown", onOther, true);
-      window.addEventListener("pointerup", finish, true);
-      window.addEventListener("pointercancel", finish, true);
+        gesture.abort();
+        if (!viewport.isConnected || Math.hypot(up.clientX - start.x, up.clientY - start.y) >= 10 || performance.now() - start.at >= 600) return;
+        if (!id) drop(up);
+        else if (!phoneStamp && input.focus !== "viewport") pickFrameNotDevice();
+        else input.onSelectItems?.([{ kind: "device", id }]);
+      }, options);
       return;
     }
     if (input.pendingBlockId && input.onDropDevice && !calibrate.session) {
-      // Desktop stamps can stack. A phone's tap on a Device was handled above.
-      const point = viewportInchesFromClient(
-        viewport,
-        input.zoom(),
-        event.clientX,
-        event.clientY,
-        viewportBoxInches(input.sheet),
-      );
       event.preventDefault();
       event.stopPropagation();
-      input.onDropDevice(input.pendingBlockId, point.xIn, point.yIn);
+      drop(event);
       return;
     }
     if (input.pendingMarkerNoteId && input.onDropMarker && !calibrate.session) {

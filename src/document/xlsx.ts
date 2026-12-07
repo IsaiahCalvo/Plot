@@ -1,3 +1,4 @@
+import { safeUnzip } from "./safe-unzip.ts";
 import { strFromU8, strToU8, zipSync } from "fflate";
 import type { CellObject, WorkBook, WorkSheet } from "xlsx";
 import { parseDelimited } from "./delimited.ts";
@@ -337,3 +338,20 @@ export function xlsxMergesOf(rows: readonly (readonly string[])[]): readonly Xls
   return fileMerges.get(rows) ?? [];
 }
 
+
+/** Read each visible tab in an Excel sync workbook with bounded cell ranges. */
+export async function readXlsxTabs(bytes: Uint8Array): Promise<XlsxTab[]> {
+  if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw new Error("Choose an Excel .xlsx workbook.");
+  safeUnzip(bytes, () => false);
+  const sheetjs = await import("xlsx");
+  const book = sheetjs.read(bytes, { type: "array", cellNF: true, cellText: true });
+  const hidden = new Set((book.Workbook?.Sheets ?? []).filter((sheet) => sheet.Hidden).map((sheet) => sheet.name));
+  let cells = 0;
+  return book.SheetNames.filter((name) => !hidden.has(name)).map((sheetName) => ({
+    sheetName,
+    rows: fromHeader(rowsOf(sheetjs.utils, book.Sheets[sheetName]!, (rows, columns) => {
+      cells += rows * columns;
+      if (cells > 1_000_000) throw new Error("This workbook has too many cells to sync.");
+    })),
+  }));
+}

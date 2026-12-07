@@ -1,4 +1,5 @@
 import "../styles/home.css";
+import { importMicrosoftLabel } from "./onedrive-modal.ts";
 import { SURVEY_ORIGIN, WALKTHRU_ORIGIN } from "../suite/suite-config.ts";
 import type { CrossAppAsset } from "../suite/suite-transfer.ts";
 import { isUuid } from "../document/suite-link.ts";
@@ -131,4 +132,8 @@ export function projectsHtml(projects: readonly HomeProject[], selectedId: strin
         <span class="home-list-text"><span class="home-list-name">${esc(project.name)}</span><span class="home-list-meta">${project.count} ${project.count === 1 ? "document" : "documents"}</span></span>
       </button></li>`).join("")}
   </ul>`;
+}
+
+export function homeMicrosoftImportHtml(): string {
+  return `<button type="button" class="p-btn" data-microsoft-import="home">${icon("file", 16)}${importMicrosoftLabel}</button>`;
 }

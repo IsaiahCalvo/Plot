@@ -1,6 +1,8 @@
 import { bindGridZoom } from "./grid-zoom.ts";
 import { armed } from "../shell/armed.ts";
 import jspreadsheet from "jspreadsheet-ce";
+import jSuites from "jsuites";
+import { plotGridContextMenu } from "./schedule-grid-engine-menu.ts";
 import { wordMeasurer } from "./grid-measure.ts";
 import { fitColumnWidth } from "./grid-fit.ts";
 import "jsuites/dist/jsuites.css";
@@ -10,7 +12,7 @@ import { customIdOf, customRowIndex, isCustomKind } from "../document/tables/cus
 import { hideNote, noteCellKey, openNoteEditor, paintNotes, showNote } from "./schedule-grid-notes.ts";
 import { REFUSED_KEY } from "../shell/field-guard.ts";
 import { PLOTS_CLOSET_PICK, cellKindOf, deviceOfGridRow, gridViewOf, noteColumnKey, planGridPaste, splitClipboardBlock, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
-import { claimGridKeys, gridSelectMode, installGridKeys, setStatusFigures, setStatusTag, type GridKeyTarget } from "./schedule-grid-keys.ts";
+import { claimGridKeys, releaseGridKeys, gridSelectMode, installGridKeys, setStatusFigures, setStatusTag, type GridKeyTarget } from "./schedule-grid-keys.ts";
 import { installStatusBar } from "./schedule-grid-status.ts";
 import { icon } from "../shell/icons.ts";
 import { keyText, matchesShortcut } from "../shell/keymap.ts";
@@ -52,6 +54,8 @@ import { gridMerges, guardSort, mergeMenuItems, mergesDiffer, MERGED_SORT, syncE
  * lifts it out before a paint and `mountScheduleGrid` drops it into the new
  * slot, so the selection and focus survive a commit.
  */
+
+jSuites.contextmenu = plotGridContextMenu(jSuites.contextmenu);
 
 export type GridHandlers = {
   readonly onEdits: (kind: OpenScheduleKind, edits: readonly GridEdit[]) => void;
@@ -1004,7 +1008,6 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   installGridKeys(keyTarget(state));
   installStatusBar();
   installTabWrap();
-  madeTypes.set(state, typesOf(input.document, input.kind));
   return state;
 }
 
@@ -2963,66 +2966,16 @@ function destroy(): void {
 }
 
 function dropGrid(state: Live): void {
+  const edition = (state.sheet as unknown as { edition?: unknown[] }).edition;
+  if (edition) state.sheet.closeEditor(edition[0] as HTMLTableCellElement, false);
+  releaseGridKeys(state.host);
+  if (lastHeld?.sheet === state.sheet) lastHeld = null;
+  if (letGo?.sheet === state.sheet) letGo = null;
   if (jspreadsheet.current === state.sheet) {
     jspreadsheet.current = null;
   }
   jspreadsheet.destroy(state.host as unknown as jspreadsheet.JspreadsheetInstanceElement, false);
   state.host.remove();
-}
-
-/**
- * Grids made ahead of a first open, or put aside when another Schedule took
- * the card, one per Schedule. Making a grid was most of a first open (about
- * 30 ms of the click, readiness item 4); opening one from here only drops it
- * in and brings its rows up to date.
- */
-const spares = new Map<OpenScheduleKind, Live>();
-
-/** The Type picks each grid was made with, to tell a grid put aside from another job's. */
-const madeTypes = new WeakMap<Live, string>();
-const typesOf = (document: PlotDocument, kind: OpenScheduleKind): string => JSON.stringify(typeSource(document, kind));
-
-/** Put the open grid aside for its Schedule's next open; an edit in it is dropped, as closing the card did. */
-function park(state: Live): void {
-  const edition = (state.sheet as unknown as { edition?: unknown[] }).edition;
-  if (edition) state.sheet.closeEditor(edition[0] as HTMLTableCellElement, false);
-  if (jspreadsheet.current === state.sheet) jspreadsheet.current = null;
-  state.focused = false;
-  state.host.remove();
-  const old = spares.get(state.kind);
-  if (old && old !== state) dropGrid(old);
-  spares.set(state.kind, state);
-}
-
-/** This Schedule's grid put aside, if its columns and Type picks still match (another job may have opened since). */
-function takeSpare(document: PlotDocument, kind: OpenScheduleKind, view: GridView): Live | null {
-  const spare = spares.get(kind);
-  if (!spare) return null;
-  spares.delete(kind);
-  if (shapeOf(spare.view) === shapeOf(view) && madeTypes.get(spare) === typesOf(document, kind)) return spare;
-  dropGrid(spare);
-  return null;
-}
-
-/** True once this Schedule has a grid made, open or put aside. */
-export function scheduleGridReady(kind: OpenScheduleKind): boolean {
-  return live?.kind === kind || spares.has(kind);
-}
-
-/** Make this Schedule's grid ahead of its first open, off screen, with its rows (idle time, main.ts). */
-export function prepareScheduleGrid(document: PlotDocument, kind: OpenScheduleKind, handlers: GridHandlers): void {
-  if (scheduleGridReady(kind)) return;
-  bindGridKeysClass();
-  const view = gridViewOf(document, kind);
-  // The engine sends keys and pastes to the grid it made last: the open one keeps them.
-  const current = jspreadsheet.current;
-  try {
-    const made = create({ document, kind, view, handlers });
-    sync(made, view);
-    spares.set(kind, made);
-  } finally {
-    jspreadsheet.current = current;
-  }
 }
 
 /** Lift the grid out before Plot repaints, remembering whether it had focus. */
@@ -3112,17 +3065,12 @@ export function mountScheduleGrid(input: {
 }): void {
   bindGridKeysClass();
   if (!input.slot || !input.kind || !input.document) {
-    if (live) park(live);
-    live = null;
+    destroy();
     syncGridKeys();
     return;
   }
   const view = gridViewOf(input.document, input.kind);
-  if (live && live.kind !== input.kind) {
-    park(live);
-    live = null;
-  }
-  live ??= takeSpare(input.document, input.kind, view);
+  if (live && live.kind !== input.kind) destroy();
   // A custom table's columns change under it (renamed, added, named by a paste): the engine takes new columns only when made again.
   if (!live || shapeOf(live.view) !== shapeOf(view)) {
     destroy();
@@ -3174,8 +3122,7 @@ export function mountPaneGrid(input: { slot: HTMLElement; document: PlotDocument
   state.host.addEventListener("mouseup", takeKeys);
   const drop = (old: Live): void => {
     paneGrids.delete(old);
-    if (jspreadsheet.current === old.sheet) jspreadsheet.current = null;
-    jspreadsheet.destroy(old.host as unknown as jspreadsheet.JspreadsheetInstanceElement, false);
+    dropGrid(old);
   };
   return {
     kind: input.kind,
@@ -3199,9 +3146,7 @@ export function mountPaneGrid(input: { slot: HTMLElement; document: PlotDocument
     },
     destroy() {
       paneGrids.delete(state);
-      if (jspreadsheet.current === state.sheet) jspreadsheet.current = null;
-      jspreadsheet.destroy(state.host as unknown as jspreadsheet.JspreadsheetInstanceElement, false);
-      state.host.remove();
+      dropGrid(state);
     },
   };
 }

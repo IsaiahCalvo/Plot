@@ -38,7 +38,7 @@ export type WalkMedia = {
   readonly suiteId?: string;
   readonly source?: Source;
 };
-export type WalkPackage = { readonly format?: string; readonly version?: number; readonly sourceApp?: string; readonly job?: { readonly name?: string }; readonly pages?: readonly WalkPage[]; readonly items?: readonly WalkItem[]; readonly annotations?: readonly unknown[]; readonly media?: readonly WalkMedia[]; readonly notes?: readonly unknown[] };
+export type WalkPackage = { readonly format?: string; readonly version?: number; readonly sourceApp?: string; readonly job?: { readonly name?: string; readonly suiteJobId?: string }; readonly pages?: readonly WalkPage[]; readonly items?: readonly WalkItem[]; readonly annotations?: readonly unknown[]; readonly media?: readonly WalkMedia[]; readonly notes?: readonly unknown[] };
 export type WalkFile = { readonly pkg: WalkPackage; readonly files: Readonly<Record<string, Uint8Array>> };
 
 export type WalkPlan = {
@@ -69,14 +69,14 @@ export type WalkPicks = Readonly<Record<string, string>>;
 const clean = (value: unknown): string => (typeof value === "string" ? value.trim() : typeof value === "number" && Number.isFinite(value) ? String(value) : "");
 const isFraction = (p: unknown): p is Fraction => !!p && Number.isFinite((p as Fraction).x) && Number.isFinite((p as Fraction).y);
 
-/** Read a Walkthru `.kvjob`: its package and its files. */
-export function readWalkFile(bytes: Uint8Array, sourceApp: "walkthru" | "survey" = "walkthru"): WalkFile {
+/** Read a Plot or Walkthru job file. A suite transfer can require a specific source. */
+export function readWalkFile(bytes: Uint8Array, sourceApp?: "walkthru" | "survey" | "plot"): WalkFile {
   let files: Record<string, Uint8Array>;
   try {
     files = safeUnzip(bytes);
   } catch (error) {
     if (error instanceof ArchiveLimitError) throw error;
-    throw new Error("This is not a job file. Pick a .kvjob file Walkthru made.");
+    throw new Error("This is not a job file. Pick a .kvjob file made by Plot or Walkthru.");
   }
   const raw = files["package.json"];
   if (!raw) throw new Error("This is not a job file: it has no package.json.");
@@ -87,9 +87,13 @@ export function readWalkFile(bytes: Uint8Array, sourceApp: "walkthru" | "survey"
     throw new Error("This job file is damaged: Plot can't read its package.json.");
   }
   if (pkg?.format !== "kalvoe.job") throw new Error("This is not a Kal Voe job file.");
-  if (pkg.sourceApp !== sourceApp) {
+  const expected = sourceApp ? pkg.sourceApp === sourceApp : pkg.sourceApp === "walkthru" || pkg.sourceApp === "plot";
+  if (!expected) {
     const from = pkg.sourceApp === "survey" ? "Survey" : pkg.sourceApp === "plot" ? "Plot" : "another app";
-    throw new Error(`This job file comes from ${from}, not Walkthru.${pkg.sourceApp === "survey" ? " Use Import field changes for it." : ""}`);
+    const detail = sourceApp
+      ? "Its source app does not match the selected import."
+      : "Import job file supports Plot and Walkthru files.";
+    throw new Error(`This job file comes from ${from}. ${detail}${pkg.sourceApp === "survey" ? " Use Import field changes for it." : ""}`);
   }
   return { pkg, files };
 }
@@ -147,7 +151,8 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   for (const [index, page] of (walk.pkg.pages ?? []).entries()) {
     const label = clean(page.pageId) || `Page ${index + 1}`;
     const title = clean(page.title) || clean(page.name);
-    const key = walkPageKey(page, walk.pkg.sourceApp === "survey" ? "survey" : "walkthru");
+    const app = walk.pkg.sourceApp === "plot" ? `plot:${clean(walk.pkg.job?.suiteJobId)}` : walk.pkg.sourceApp;
+    const key = walkPageKey(page, app);
     const had = key ? allSheets(draft).find((sheet) => sheet.suitePage === key) : undefined;
     const pageIndex = Number.isInteger(page.pageIndex) ? page.pageIndex! : 0;
     if (had) {
