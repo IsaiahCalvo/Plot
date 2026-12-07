@@ -10,7 +10,7 @@ import { keyText } from "../shell/keymap.ts";
 import { nightlyRowHtml } from "../shell/nightly.ts";
 import { landingSkeletonHtml } from "../shell/skeleton.ts";
 import type { CrossAppAsset } from "../suite/suite-transfer.ts";
-import { homeCrossAppAssetsHtml, homeBlocksHtml, homeNavHtml, homeTitle, homeTypicalsHtml, projectsHtml, type HomeProject, type HomeDestination } from "../shell/home.ts";
+import { homeCrossAppAssetsHtml, homeBlocksHtml, homeNavHtml, homeTitle, homeTypicalsHtml, projectsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
 import { homeTemplatesHtml } from "../shell/job-templates.ts";
 import { docPreviewHtml, docRowHtml } from "../shell/home-docs.ts";
 
@@ -359,7 +359,8 @@ export function renderLandingResultsHtml(
   const title = view.listTitle ?? "Documents";
   const shown = sortedPlots(matchingPlots(plots, view.query), view.sort);
   const linked = view.projectId ? homeCrossAppAssetsHtml(view.projectId, view.crossAppAssets ?? [], Boolean(view.projectReadOnly), view.query) : "";
-  if (shown.length === 0 && !linked) {
+  if (shown.length === 0) {
+    if (linked) return linked;
     if (!view.query.trim()) return `<p class="landing-empty-title home-pad">No ${title} yet</p>`;
     return `
         <div class="landing-empty">
@@ -374,8 +375,9 @@ export function renderLandingResultsHtml(
     ? landingRowHtml(plot)
     : docRowHtml(plot, { picked: plot.path === view.picked, current: plot.path === view.openPath, suite, canDelete })).join("");
   return `
-        ${shown.length ? ledgerHeadHtml(view, anyFolder ? "Project" : "") : ""}
-        <ul class="home-rows" aria-label="${title}">${rows}${linked}</ul>`;
+        ${ledgerHeadHtml(view, anyFolder ? "Project" : "")}
+        <ul class="home-rows" aria-label="${title}">${rows}</ul>
+        ${linked}`;
 }
 
 function landingEmptyHtml(listTitle: string, readOnly = false): string {
@@ -405,7 +407,7 @@ type LandingInput = {
   sort?: LandingSort;
   query?: string;
   destination?: HomeDestination;
-  profile?: { email: string | null; online: boolean };
+  profile?: HomeProfile;
   projects?: readonly HomeProject[];
   selectedProject?: { id: string; name: string };
   projectMessage?: string | null;
@@ -529,7 +531,7 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
               </div>
               <div class="home-head-actions">
                 ${search}
-                ${selected ? `<button type="button" class="p-btn" data-home-access="${escapeAttr(selected.id)}">${icon("users", 16)}Share / Access</button>` : ""}
+                ${selected ? `<button type="button" class="p-btn" data-home-access="${escapeAttr(selected.id)}">${icon("users", 16)}Share / Members</button>` : ""}
                 ${listsFiles ? `<button type="button" class="p-btn" data-empty-open>${icon("folder", 16)}Open…</button>` : ""}
                 ${listsFiles && !input.projectMessage && !input.projectReadOnly ? `<button type="button" class="p-btn is-primary" data-empty-create>${icon("plus", 16)}New / Import</button>` : ""}
               </div>

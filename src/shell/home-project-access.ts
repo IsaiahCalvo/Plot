@@ -23,14 +23,14 @@ export function showHomeProjectAccess(project: Project): void {
   dialog.className = "dialog home-import home-project-access";
   dialog.setAttribute("aria-labelledby", "project-access-heading");
   dialog.innerHTML = `
-    <header><h2 id="project-access-heading">Project access</h2>
+    <header><h2 id="project-access-heading">Share / Members</h2>
       <form method="dialog"><button class="p-btn">Close</button></form></header>
     <p class="home-access-name"></p>
     ${links ? `<section><h3>Members</h3><p data-members-status role="status">Loading members…</p><ul class="home-source-list" aria-label="Project members" hidden></ul></section>
       <section><h3>Project link</h3><p>People with project access can open this link.</p>
         <div class="home-import-actions">
           <button type="button" class="p-btn is-primary" data-copy-project>Copy link</button>
-          <a class="p-btn" data-manage-project target="_blank" rel="noopener">Open project in Survey</a>
+          <a class="p-btn" data-manage-project target="_blank" rel="noopener">Manage members in Survey</a>
         </div>
         <input aria-label="Project link" data-kind="text" readonly hidden>
         <p class="home-import-status" data-link-status role="status" hidden></p>
@@ -72,9 +72,9 @@ export function showHomeProjectAccess(project: Project): void {
       row.append(label, access);
       list.append(row);
     }
-    status.textContent = members.length ? "" : "No members to show. Open the project in Survey to manage access.";
+    status.textContent = members.length ? "" : "No members to show.";
     list.hidden = members.length === 0;
   }).catch(() => {
-    status.textContent = "Plot couldn't load the members. Open the project in Survey to check access.";
+    status.textContent = "Plot couldn't load the members. Check access in Survey.";
   });
 }

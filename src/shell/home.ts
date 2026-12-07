@@ -44,11 +44,28 @@ function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-export function homeNavHtml(selection: HomeDestination, profile?: { email: string | null; online: boolean }, hosted = false): string {
+export type HomeProfile = { userId?: string | null; email: string | null; online: boolean };
+
+// Survey's userColors.js colors and hash keep a person's chip the same in both apps.
+const avatarFills = ["#ebb3ba", "#e8b99f", "#b6cda1", "#9dd2ba", "#91d1d5", "#9ecaea", "#b7c2ef", "#d4b8e2"] as const;
+
+function avatarFill(id: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < id.length; i++) {
+    hash = Math.imul(hash ^ id.charCodeAt(i), 0x01000193);
+  }
+  hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b);
+  hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
+  return avatarFills[((hash ^ (hash >>> 16)) >>> 0) % avatarFills.length]!;
+}
+
+export function homeNavHtml(selection: HomeDestination, profile?: HomeProfile, hosted = false): string {
   const button = (id: HomeDestination, label: string, glyph: Parameters<typeof icon>[0]) =>
-    `<button type="button" class="home-nav-row" data-home-view="${id}" ${id === selection ? 'aria-current="page"' : ""}>${icon(glyph, 16)}<span>${label}</span></button>`;
+    `<button type="button" class="home-nav-row" data-home-view="${id}" ${id === selection ? 'aria-current="page"' : ""}>${icon(glyph, 14)}<span>${label}</span></button>`;
   const email = profile?.email;
   const name = email?.split("@")[0]?.replace(/[._-]+/g, " ") || "Guest";
+  const initials = name.split(" ").slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase();
+  const fill = avatarFill(profile?.userId || email || name);
   const nightly = isNightly();
   const switcher = `<nav class="home-switcher" aria-label="Switch app">
     <a href="${suiteAppOrigin("survey", nightly)}">Survey</a>
@@ -61,12 +78,11 @@ export function homeNavHtml(selection: HomeDestination, profile?: { email: strin
     <div class="home-side-foot">
       <div class="home-desktop-archive">${button("archive", "Archive", "clock")}</div>
       <details class="home-profile">
-        <summary aria-label="Account menu"><span class="home-avatar">${esc(name.split(" ").slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase())}</span><span><strong>${esc(name)}</strong><small>${profile?.online ? "Synced" : "On this device"}</small></span></summary>
+        <summary aria-label="Account menu"><span class="home-avatar" style="background-color:${fill}" aria-hidden="true">${esc(initials)}</span><span><strong>${esc(name)}</strong><small>${profile?.online ? "Synced" : "On this device"}</small></span></summary>
         <div class="home-profile-menu">
-          <div class="home-phone-archive">${button("archive", "Archive", "clock")}</div>
           <button type="button" class="p-btn is-ghost" data-home-settings>Settings / Account</button>
           <button type="button" class="p-btn is-ghost" data-home-storage>Connected Storage</button>
-          ${switcher}
+          <div class="home-phone-archive">${button("archive", "Archive", "clock")}</div>
           ${hosted ? `<button type="button" class="p-btn is-ghost" data-download-browser-jobs>${icon("fileDown", 14)}Download my jobs as a file</button><span role="status" data-download-browser-jobs-status></span>` : ""}
           ${email ? '<button type="button" class="p-btn is-ghost" data-suite-sign-out>Sign out</button>' : '<button type="button" class="p-btn is-ghost" data-suite-sign-in>Sign in</button>'}
         </div>
@@ -128,19 +144,30 @@ export function sortedHomeProjects(projects: readonly HomeProject[]): HomeProjec
 
 export function homeCrossAppAssetsHtml(projectId: string, assets: readonly CrossAppAsset[], readOnly: boolean, query = ""): string {
   if (!isUuid(projectId)) return "";
-  return assets.filter((asset) => libraryWords(query).every((word) => asset.name.toLowerCase().includes(word))).map((asset) => {
-    const app = asset.app === "survey" ? "Survey" : "Walkthru";
-    const href = (!readOnly || asset.app === "survey") && crossAppImportUrl(projectId, asset);
-    const importAction = usesSurveyPdf(asset)
-      ? `<button type="button" class="p-btn" data-home-survey-import="${esc(asset.id)}">Import into Plot</button>`
-      : href ? `<a class="p-btn" href="${esc(href)}">Import into Plot</a>` : "";
-    return `<li class="home-linked-row">
-      <span class="home-linked-name">${icon("file", 16)}<span>${esc(asset.name)}</span><small>${app}</small></span>
-      <div class="home-linked-actions">
-        <a class="p-btn is-ghost" href="${esc(crossAppDocumentUrl(projectId, asset).href)}">Open in ${app}</a>
-        ${importAction}
-      </div></li>`;
+  const words = libraryWords(query);
+  const shown = assets.filter((asset) => words.every((word) => asset.name.toLowerCase().includes(word)));
+  if (!shown.length) return "";
+  const groups = ([["survey", "Survey"], ["walkthru", "Walkthru"]] as const).map(([source, app]) => {
+    const rows = shown.filter((asset) => asset.app === source).map((asset) => {
+      const href = (!readOnly || source === "survey") && crossAppImportUrl(projectId, asset);
+      const importAction = usesSurveyPdf(asset)
+        ? `<button type="button" class="p-btn" data-home-survey-import="${esc(asset.id)}">Import into Plot</button>`
+        : href ? `<a class="p-btn" href="${esc(href)}">Import into Plot</a>` : "";
+      return `<li class="home-linked-row">
+        <span class="home-linked-name">${icon("file", 16)}<span>${esc(asset.name)}</span></span>
+        <div class="home-linked-actions">
+          <a class="p-btn is-ghost" href="${esc(crossAppDocumentUrl(projectId, asset).href)}">Open in ${app}</a>
+          ${importAction}
+        </div></li>`;
+    }).join("");
+    return rows ? `<section class="home-linked-app" aria-labelledby="home-linked-${source}">
+      <h3 id="home-linked-${source}">${app}</h3>
+      <ul class="home-rows">${rows}</ul>
+    </section>` : "";
   }).join("");
+  return `<section class="home-linked-assets" aria-labelledby="home-linked-heading">
+    <h2 id="home-linked-heading">From your Kal Voe account</h2>${groups}
+  </section>`;
 }
 
 /** The Projects list pane: Survey's left card, the picked project filled. */

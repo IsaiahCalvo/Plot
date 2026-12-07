@@ -4,7 +4,8 @@
    foot; a page head with a 20px title, its count under it, and search and
    buttons on the right; then cards (panel, a hairline, 10px corners). Plot's
    own colours and states (SUITE-RULES, "Where each app keeps it"): hover
-   --fill, pressed --pressed, selected --accent-wash, focus --focus-ring.  */
+   --fill, pressed --pressed, focus --focus-ring. The rail uses Survey's
+   neutral selected fill. */
 
 .is-landing .landing-page.home-shell {
   /* The desk scrolls on its own; Home fills it, so each card scrolls inside, as Survey's hub. */
@@ -43,22 +44,23 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 29px;
-  padding: 0 8px;
+  padding: 6px 8px;
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--ink-muted);
   font: inherit;
   font-size: 12px;
+  line-height: 17px;
   text-align: left;
   cursor: pointer;
   transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
 }
 
-#app .home-nav-row:hover { background: var(--hover-ground); color: var(--ink); }
+#app .home-nav-row > .ic { flex: none; opacity: .9; }
+#app .home-nav-row:hover { background: var(--hover-ground); }
+#app .home-nav-row[aria-current="page"] { background: var(--fill-2); color: var(--ink); cursor: default; }
 #app .home-nav-row:active { background: var(--pressed-ground); }
-#app .home-nav-row[aria-current="page"] { background: var(--accent-wash); color: var(--ink); cursor: default; }
 #app .home-nav-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 .home-side-foot {
@@ -595,13 +597,22 @@
 .home-profile { position: relative; }
 .home-profile summary { list-style: none; }
 .home-profile summary::-webkit-details-marker { display: none; }
-.home-profile summary { display: flex; gap: var(--sp-2); align-items: center; padding: var(--sp-2) var(--sp-1); border-radius: var(--r-control); }
+.home-profile summary { display: flex; gap: 7px; align-items: center; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
 .home-profile summary:hover { background: var(--fill); }
 .home-profile summary:active { background: var(--pressed); }
 .home-profile summary:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .home-profile strong, .home-profile small { display: block; overflow-wrap: anywhere; }
 .home-profile small { color: var(--ink-muted); }
-.home-avatar { display: grid; place-items: center; flex: 0 0 32px; height: 32px; border-radius: 50%; background: var(--hover-ground); }
+.home-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #1c1f26;
+  font-size: 10px;
+  font-weight: 600;
+}
 .home-profile-menu {
   position: absolute;
   z-index: 30;
@@ -645,13 +656,13 @@
   overflow-wrap: anywhere;
 }
 .home-linked-name > .ic { flex: none; color: var(--ink-muted); }
-.home-linked-name small {
-  flex: none;
-  padding: 2px var(--sp-15);
-  border-radius: var(--r-control);
-  background: var(--fill);
-  color: var(--ink-muted);
-}
+.home-linked-assets { border-top: var(--bd-hairline); padding: 12px 14px; }
+.home-linked-assets:first-child { border-top: 0; }
+.home-linked-assets h2 { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+.home-linked-app { margin-left: 8px; }
+.home-linked-app + .home-linked-app { margin-top: 12px; }
+.home-linked-app h3 { margin: 0; padding: 4px 8px; color: var(--ink-muted); font-size: 12px; font-weight: 600; }
+.home-linked-row:last-child { border-bottom: 0; }
 .home-linked-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .home-head-actions:empty { display: none; }
 :is(.home-source-list, .home-linked-actions, .home-project-access) a.p-btn { text-decoration: none; }
@@ -687,6 +698,7 @@
 
   .home-shell .home-nav { display: flex; grid-column: 1 / -1; grid-row: 2; margin: 0; overflow-x: auto; }
   #app .home-nav-row { flex: none; min-height: 44px; }
+  .home-profile summary { min-width: 44px; min-height: 44px; justify-content: center; }
   .home-side-foot { grid-column: 2; grid-row: 1; margin: 0; padding: 0; border: 0; }
   .home-profile summary > span:last-child, .home-desktop-archive { display: none; }
   .home-phone-archive { display: block; }

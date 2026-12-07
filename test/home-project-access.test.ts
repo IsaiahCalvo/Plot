@@ -14,7 +14,7 @@ it("targets the project from its detail even when a Plot file is in the list", (
     selectedProject: { id, name: "School renovation" },
     plots: [{ path: "school/first.plt", name: "first.plt" }],
   });
-  expect(html).toContain(`data-home-access="${id}"`);
+  expect(html).toMatch(new RegExp(`data-home-access="${id}"[^>]*>.*Share / Members</button>`));
   expect(html).toContain('data-open-path="school/first.plt"');
   expect(projectAccessLinks(id, plot, false)).toEqual({
     plot: `${plot}/?project=${id}`,
@@ -30,11 +30,19 @@ it("only creates shareable links for shared projects", () => {
   });
 });
 
-it("gives Documents and Typicals different icons and keeps both switchers on Nightly", () => {
+it("uses 14px rail icons and keeps one app switcher on Nightly", () => {
   setNightlyForRun(true);
   const markup = homeNavHtml("documents");
   expect(markup).toMatch(/data-home-view="documents"[^>]*>[^]*?href="#ic-file"/);
   expect(markup).toMatch(/data-home-view="typicals"[^>]*>[^]*?href="#ic-layoutGrid"/);
-  expect(markup.match(/href="https:\/\/surveytool-nightly\.vercel\.app"/g)).toHaveLength(2);
-  expect(markup.match(/href="https:\/\/walkthu-nightly\.vercel\.app"/g)).toHaveLength(2);
+  expect(markup.match(/width:14px;height:14px/g)).toHaveLength(7);
+  expect(markup.match(/href="https:\/\/surveytool-nightly\.vercel\.app"/g)).toHaveLength(1);
+  expect(markup.match(/href="https:\/\/walkthu-nightly\.vercel\.app"/g)).toHaveLength(1);
+});
+
+it("uses Survey's avatar color for the signed-in user ID", () => {
+  const profile = { userId: id, email: "test.user@example.com", online: true };
+  const color = "background-color:#b7c2ef";
+  expect(homeNavHtml("documents", profile)).toContain(color);
+  expect(homeNavHtml("documents", { ...profile, email: "new.address@example.com" })).toContain(color);
 });

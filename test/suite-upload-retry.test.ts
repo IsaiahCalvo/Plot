@@ -28,6 +28,7 @@ function listSave(revision: string): void {
   plots = [{ path, name: fileName, share: { projectId: jobId, suite: { jobId, projectId, projectName: name }, sheets: 1, devices: 0, revision } }];
   account.suiteState.mockReturnValue({
     ready: true,
+    userId: "editor",
     email: "editor@example.com",
     online: true,
     problem: "",
