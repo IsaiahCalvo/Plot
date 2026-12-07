@@ -396,12 +396,11 @@ Ranked effort vs win (`lazy-rank.json`): (1) stop preloading print+pdfjs (−3.5
 
 ### 7. Re-check #789, #797, #798, #808, #809
 
-Nightly moved twice:
+Nightly moved three times:
 
 1. **16:14 UTC** `59c57b9b1` → `67739a4e4` (KAL-911 Microsoft 365, PR #815). `schedule-grid.ts` unchanged. Index +2.3 KB. 8 Door Schedule loops: +38,246 nodes / +1,142 listeners / +1 extra full paint.
 2. **16:34 UTC** `67739a4e4` → `338688eb1` (Fix Grok audit regressions, PR #816). **`park()` / `prepareScheduleGrid` removed**; close calls `destroy()`. `jspreadsheet.destroy` still `false`. 20 loops: **+50,707 nodes / +2,947 listeners / +6 full paints**. First open cheaper (loop-1 +752 nodes). Loop 10→20 still grows. Flatten sketch still needed.
-
-`model.ts` unchanged (#809). `npm audit` still 2 high / 2 moderate after `jsuites` became a direct dep (#808).
+3. **~17:44 UTC** `338688eb1` → `8092e8708` (Microsoft 365 workbook sync / Visio export / Teams tabs, PR #817). `schedule-grid.ts` and `model.ts` unchanged. `src/main.ts` gained Teams/Visio/Excel-sync imports and a save/import modal; paint/`schedulePaint` path not edited. `@microsoft/teams-js` 2.60.0 added. 20 Door Schedule loops on a local build: **+26,457 nodes / +1,504 listeners / +3 full paints**. Loop-1 +752 nodes. Loop 10→20 **35,612 → 35,637** (nearly flat). `lastWhy` still bindKey adding `"door"`. Index chunk 885,499 → **667,435 B**; HTML preload graph **+261 KB** (`src-8HEAzrLy.js` 202 KB holds Teams/Visio/OneDrive). `npm audit` still 2 high / 2 moderate.
 
 Comments on #789, #797, #798, #808, #809.
 
@@ -414,7 +413,7 @@ Comments on #789, #797, #798, #808, #809.
 | [813](https://github.com/IsaiahCalvo/Plot/issues/813) | filed — 862 ms / 3.9 s pan/zoom long tasks |
 | [809](https://github.com/IsaiahCalvo/Plot/issues/809) | Giant parsePlot 86 s + incremental-save comment |
 | [765](https://github.com/IsaiahCalvo/Plot/issues/765) / [775](https://github.com/IsaiahCalvo/Plot/issues/775) / [797](https://github.com/IsaiahCalvo/Plot/issues/797) / [798](https://github.com/IsaiahCalvo/Plot/issues/798) | lazy-rank comments |
-| [808](https://github.com/IsaiahCalvo/Plot/issues/808) | no SHA change |
+| [808](https://github.com/IsaiahCalvo/Plot/issues/808) | re-checked after `jsuites` and `@microsoft/teams-js`; still 2 high / 2 moderate |
 
 ## Key numbers (do not round in issues)
 
@@ -438,7 +437,8 @@ Comments on #789, #797, #798, #808, #809.
 - #789 local patch: Door Schedule 8 loops +88,216 → **+32,485** nodes. Not flat.
 - vendor-art 19.7 MB disk / 4.0 MB gzip; Big Hospital uses 0 bytes; Sample School one stencil 24 KB (#798).
 - Local `vite build` 12.1 s, `tsc --noEmit` 6.9 s. GitHub quick job typecheck+build 33 s.
-- npm audit: 2 high, 2 moderate (#808).
+- npm audit: 2 high, 2 moderate (#808). Unchanged after `jsuites` and `@microsoft/teams-js`.
+- #817 (`8092e8708`) Door Schedule 20 loops: +26,457 nodes / +1,504 listeners / +3 full paints; loop 10→20 nearly flat. Flatten sketch still the remaining innerHTML miss.
 - #789 flatten sketch: 20 loops +38,919 nodes / +766 listeners / **0 extra full paints**; loop 10→20 **flat**. Heap remaining: 21 parked worksheets + SVG clones from earlier full paints.
 - Giant Hospital 5,000 devices / 268 sheets: parsePlot **86 s**, desk open **206 s**, Door Schedule **77 s / 609 MB**, kvjob **241 s / 62.3 MB**, door xlsx **177 s / 1,189 rows**, Issue PDF 5 pages **134 s**.
 - Pan/zoom Big Hospital: 862 ms long task at 1×, 3,858 ms at 6×; `fv` sheet-tabs HTML dominates.
