@@ -116,41 +116,43 @@ export async function checkStray(ctx, page, file) {
 }
 
 /**
- * Re-check of 529f7c1: the properties panel stays open when he clicks empty
- * canvas, and folds only with its chevron (and stays folded until he opens it).
+ * The right panel, Survey's way (src/shell/props-fold.ts): not pinned, it floats and folds to its
+ * header with nothing picked, a pick opens it, and the plan never moves for either. Pinned, it docks
+ * and stays open on an empty click.
  */
 export async function checkPropsPanel(ctx, page) {
   const state = () => page.evaluate(() => {
-    const frame = document.querySelector(".is-props-idle, [data-frame], .app-frame") ?? document.body;
-    const idle = Boolean(document.querySelector(".is-props-idle"));
-    const panel = document.querySelector(".region-right, [data-right-panel], .props-panel");
-    return { idle, width: panel ? Math.round(panel.getBoundingClientRect().width) : null, frame: frame.className.slice(0, 40) };
+    const frame = document.querySelector("[data-app-frame]");
+    const desk = document.querySelector("[data-desk]:not(.sp-desk)");
+    return {
+      floating: Boolean(frame?.classList.contains("is-props-idle")),
+      shut: Boolean(frame?.classList.contains("is-props-shut")),
+      deskWidth: desk ? Math.round(desk.getBoundingClientRect().width) : null,
+    };
   });
   const vp = await viewportMapper(page);
   const device = vp.at(18.18, 10.6);
+  const empty = vp.at(31.5, 22.8);
+  const start = await state();
   await page.mouse.click(device.x, device.y);
   await page.waitForTimeout(200);
   const picked = await state();
-  const empty = vp.at(31.5, 22.8);
   await page.mouse.click(empty.x, empty.y);
   await page.waitForTimeout(250);
   const cleared = await state();
-  const chevron = await page.$("[data-props-expand]");
-  let folded = cleared;
-  let reopened = cleared;
-  if (chevron && (await chevron.isVisible())) {
-    await chevron.click();
+  ctx.report("props-opens-on-pick-folds-otherwise", start.floating && !picked.shut && cleared.shut && picked.deskWidth === cleared.deskWidth, { start, picked, cleared });
+  const pin = await page.$("[data-props-pin]");
+  if (pin && (await pin.isVisible())) {
+    await pin.click();
+    await page.waitForTimeout(300);
+    const pinned = await state();
+    await page.mouse.click(empty.x, empty.y);
     await page.waitForTimeout(250);
-    folded = await state();
-    await page.mouse.click(device.x, device.y);
-    await page.waitForTimeout(200);
-    const stillFolded = await state();
-    await page.click("[data-props-expand]");
-    await page.waitForTimeout(250);
-    reopened = await state();
-    ctx.report("props-folds-only-by-chevron", folded.idle && stillFolded.idle && !reopened.idle, { folded, stillFolded, reopened });
+    const pinnedEmpty = await state();
+    await page.click("[data-props-pin]");
+    await page.waitForTimeout(300);
+    ctx.report("props-pinned-stays-open", !pinned.floating && !pinned.shut && !pinnedEmpty.shut, { pinned, pinnedEmpty });
   }
-  ctx.report("props-stays-open-on-empty-click", !picked.idle && !cleared.idle && picked.width === cleared.width, { picked, cleared, chevron: Boolean(chevron) });
-  await ctx.shot(page, "props-open-after-empty-click");
+  await ctx.shot(page, "props-folded-after-empty-click");
   await page.keyboard.press("Escape");
 }

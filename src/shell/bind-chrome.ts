@@ -1,6 +1,8 @@
 import { DEFAULT_SNAP_KINDS_OFF } from "../document/snap-curves.ts";
 import { camera, cameraApi, deskFocus, fillSlot, historyFacts, repaintApp, repaintDock, selection, setArrowheads, setPlainScale, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
 import { applyBreakpointClasses, breakpointFor, type BreakpointName } from "./layout.ts";
+import { fitRail } from "./rail-fit.ts";
+import { collapseProps, expandProps, pickEnded, propsBodyShown, propsFold, setPropsPinned, type PropsReason } from "./props-fold.ts";
 import {
   chromeState,
   closeTopChromeLayer,
@@ -798,12 +800,12 @@ let buildingPane = false;
  */
 function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftShown: boolean, idle = false): void {
   // Critique 4, finding 12: under 1280 the left panel stands over the Sheet
-  // and no longer shrinks Fit. The properties panel folds to its header only
-  // when he folds it with its chevron.
+  // and no longer shrinks Fit. The properties panel takes its column only
+  // while pinned; floating, it folds and opens over the plan.
   const left = 0;
   const right = 0;
   frame.classList.toggle("is-props-idle", idle);
-  frame.querySelectorAll<HTMLElement>("[data-props-expand]").forEach((button) => button.setAttribute("aria-expanded", String(!idle)));
+  syncPropsFold(frame);
   void leftShown;
   const bottom = breakpoint === "phone" ? phoneDrawerHeight(frame) : 84;
   // The strip under the Sheet tabs (Viewport, Title block) ends 26 px lower than Fit sheet's top margin.
@@ -825,38 +827,68 @@ function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftSh
 }
 
 /**
- * The properties panel folds only when he folds it (artifact comment: it
- * folded and opened on every click as the pick came and went, and the Sheet
- * re-fit each time). Rayon keeps its panel open; so does Plot, until the
- * chevron folds it. The choice is kept for this browser.
+ * The right panel floats unless he pins it (props-fold.ts, Survey's panel). Floating, it takes no
+ * column and moves no inset, so a pick that opens or folds it never re-fits the plan: an earlier fold
+ * opened and shut on every click and the Sheet jumped each time (artifact comment).
  */
-const PROPS_FOLDED_KEY = "plot.propsFolded.v1";
-let propsFolded = readPropsFolded();
-
-function readPropsFolded(): boolean {
-  try {
-    return typeof localStorage !== "undefined" && localStorage.getItem(PROPS_FOLDED_KEY) === "1";
-  } catch {
-    return false;
-  }
+function propsIdle(breakpoint: BreakpointName): boolean {
+  return !propsFold.get().pinned && breakpoint !== "phone";
 }
 
-function propsIdle(breakpoint: BreakpointName): boolean {
-  return propsFolded && breakpoint !== "phone";
+let lastPicked = false;
+
+/** Whether a pick or Title block mode is up: what opens the floating panel. */
+function propsReason(): PropsReason {
+  const pick = selection.get();
+  return { picked: pick !== null && pick.kind !== "none" && (pick.kind !== "pick" || pick.items.length > 0), titleBlock: deskFocus.get() === "titleBlock" };
+}
+
+/** The body shows or folds by the frame's class; the plan does not move (it floats). */
+function syncPropsFold(frame: HTMLElement | null = typeof document === "undefined" ? null : document.querySelector<HTMLElement>("[data-app-frame]")): void {
+  if (!frame) return;
+  const fold = propsFold.get();
+  const phone = frame.classList.contains("is-phone");
+  const shown = phone || propsBodyShown(fold, propsReason());
+  const opening = shown && frame.classList.contains("is-props-shut");
+  frame.classList.toggle("is-props-shut", !shown);
+  // Opened with the same rows in it (Expand menu), the rail fits itself again: rows that do not fit move into More.
+  if (opening && typeof window !== "undefined") window.requestAnimationFrame(() => fitRail());
+  frame.classList.toggle("is-props-pinned", fold.pinned);
+  frame.querySelectorAll<HTMLElement>("[data-props-pin]").forEach((button) => {
+    const words = fold.pinned ? "Unpin side panel" : "Pin to side panel";
+    button.setAttribute("aria-pressed", String(fold.pinned));
+    button.setAttribute("aria-label", words);
+    button.dataset.tip = words;
+  });
 }
 
 if (typeof document !== "undefined") {
+  selection.onChange(() => {
+    const picked = propsReason().picked;
+    // A panel he opened by hand folds once a pick he made ends.
+    if (lastPicked && !picked) pickEnded();
+    lastPicked = picked;
+    syncPropsFold();
+  });
+  deskFocus.onChange(() => syncPropsFold());
+  propsFold.onChange((fold) => {
+    // Pinning moves the plan's column: the whole chrome lays out again.
+    if (document.querySelector("[data-app-frame]")?.classList.contains("is-props-idle") === fold.pinned) applyChromeState();
+    else syncPropsFold();
+  });
   document.addEventListener("click", (event) => {
-    const button = event.target instanceof Element ? event.target.closest("[data-props-expand]") : null;
-    if (!button) return;
-    event.preventDefault();
-    propsFolded = !propsFolded;
-    try {
-      localStorage.setItem(PROPS_FOLDED_KEY, propsFolded ? "1" : "0");
-    } catch {
-      // Kept for this visit only.
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    if (target.closest("[data-props-pin]")) {
+      event.preventDefault();
+      setPropsPinned(!propsFold.get().pinned);
+    } else if (target.closest("[data-props-expand-menu]")) {
+      event.preventDefault();
+      expandProps(propsReason().picked);
+    } else if (target.closest("[data-props-collapse]")) {
+      event.preventDefault();
+      collapseProps();
     }
-    applyChromeState();
   });
 }
 

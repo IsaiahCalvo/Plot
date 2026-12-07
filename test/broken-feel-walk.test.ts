@@ -346,7 +346,7 @@ describe("nothing feels broken, in the browser", () => {
     await page.waitForSelector(".device-mark.is-selected");
     const left = (): Promise<string> => page.evaluate(() => document.querySelector<HTMLElement>(".device-mark.is-selected")?.style.left ?? "");
     const start = await left();
-    await page.locator("button", { hasText: /^Issue Revision$/ }).first().click();
+    await page.locator("button", { hasText: /^Issue Revision\b/ }).first().click();
     const dialog = page.locator('[aria-modal="true"]', { hasText: "One PDF of this" });
     await dialog.waitFor();
     // The keys on the window itself, not in one of its fields.

@@ -107,7 +107,8 @@ describe("the frame's header pieces", () => {
     const right = rightPanel();
     expect(right).toContain(">Desk Job<");
     expect(right).toContain('id="print-set"');
-    expect(right).toContain(">Issue Revision<");
+    // Issue names the revision it makes (Plot audit, Dec 7): a new job's first is revision 0.
+    expect(right).toContain(">Issue Revision 0<");
     expect(right.match(/p-btn is-primary/g) ?? []).toHaveLength(1);
     // The header has no More menu; the rail's own More row (rail-more.ts) sits at the body's foot.
     expect(renderPropsHeaderHtml({ document: jobWithSheet(), busy: false })).not.toContain(">More<");

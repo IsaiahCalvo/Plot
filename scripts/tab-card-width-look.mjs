@@ -99,11 +99,11 @@ await wait(500);
 await look("school, Layers open", "w-school-layers");
 await page.locator('[data-left-panel="layers"]').first().click();
 await wait(400);
-// The right panel folds only under 1280 wide; there its header floats at the top right.
+// The right panel floats unless pinned; folded, its header sits at the top right.
 await page.setViewportSize({ width: 1200, height: 900 });
 await wait(800);
 await look("school at 1200", "w-school-1200");
-const fold = page.locator("[data-props-expand]:visible").first();
+const fold = page.locator("[data-props-collapse]:visible, [data-props-expand-menu]:visible").first();
 if (await fold.count()) {
   await fold.click();
   await wait(600);

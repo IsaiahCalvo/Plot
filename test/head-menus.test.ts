@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createProject } from "../src/document/index.ts";
 import { renderPropsHeaderHtml } from "../src/shell/context-rail.ts";
-import { accountMenuItems, avatarLetter, exportMenuHtml, headAccountHtml, headShareHtml, setAccountSource, shareMenuItems, type HeadItem } from "../src/shell/head-menus.ts";
+import { accountMenuItems, avatarLetter, exportMenuHtml, headAccountHtml, headShareHtml, setAccountSource, shareExportItems, shareMenuItems, type HeadItem } from "../src/shell/head-menus.ts";
 import { iconNames } from "../src/shell/icons.ts";
 
 // The header's Share and account menus (docs/suite/SUITE-RULES.md "Where things sit"): Share with
@@ -26,20 +26,48 @@ describe("the Share menu", () => {
 
   it("keeps Export available without a Suite account", () => {
     expect(labels(shareMenuItems(DEMO))).toEqual([]);
-    expect(headShareHtml(DEMO)).toContain("data-open-export");
+    // No Survey account: Share still shows, holding the exports alone.
+    expect(headShareHtml(DEMO)).toContain('data-head-menu="share"');
+    expect(labels(shareExportItems(DEMO))[0]).toBe("Export PDF");
+    // File's Export… and the phone keep the format picker.
     const menu = exportMenuHtml(false);
     for (const label of ["PDF", "PowerPoint (.pptx)", "Excel Schedules (.xlsx)", "CAD (.dxf)", "Send to Survey", "Send to Walkthru", "Download Survey package (.kvjob)", "Save backup"]) {
       expect(menu).toContain(`>${label}</span>`);
     }
   });
 
-  it("is one icon-only button with Lucide share-2 and a separate Export button", () => {
+  it("is one icon-only button with Lucide share-2, Export inside it (Survey's share-export-one)", () => {
     const html = headShareHtml(IN);
     expect(iconNames()).toContain("share");
     expect(html).toContain('href="#ic-share"');
-    expect(html).toContain('data-tip="Share"');
+    expect(html).toContain('data-tip="Share or export"');
     expect(html).toMatch(/aria-haspopup="menu" aria-expanded="false" aria-controls="head-menu-share"/);
     expect(html).toMatch(/id="head-menu-share" role="menu"[^>]*hidden/);
+    expect(html).not.toContain("head-export");
+    expect(html).not.toContain("data-open-export");
+  });
+
+  it("shares first, then every export below a rule, then the sends below another", () => {
+    expect(labels(shareExportItems(IN))).toEqual([
+      "Share in a Survey Project…",
+      "—",
+      "Export PDF",
+      "Export PowerPoint (.pptx)",
+      "Export Excel Schedules (.xlsx)",
+      "Export CAD (.dxf)",
+      "—",
+      "Send to Survey",
+      "Send to Walkthru",
+      "Download Survey package (.kvjob)",
+      "Save backup",
+    ]);
+    expect(headShareHtml(IN)).toContain('data-head-item="export-pdf"');
+  });
+
+  it("greys the exports out while Plot is busy, but not Share", () => {
+    const html = headShareHtml(IN, true);
+    expect(html).toMatch(/disabled data-head-item="export-pdf"/);
+    expect(html).not.toMatch(/disabled data-head-item="share"/);
   });
 });
 
@@ -73,5 +101,20 @@ describe("the right panel header", () => {
     expect(at('data-head-menu="share"')).toBeLessThan(at('id="print-set"'));
     expect(at('id="print-set"')).toBeLessThan(at('data-head-menu="account"'));
     expect(html.slice(at('data-head-menu="account"'))).not.toContain("<button type=\"button\" class=\"p-btn");
+  });
+
+  it("keeps the second line to four controls, so Issue and your picture fit in 264px", () => {
+    setAccountSource(() => IN);
+    const html = renderPropsHeaderHtml({ document: createProject({ name: "Maple" }), busy: false });
+    const actions = html.slice(html.indexOf('class="props-head-actions"'));
+    expect(actions).toContain('data-save-state');
+    expect(actions).not.toContain("head-export");
+    expect(actions).not.toContain("data-props-");
+    // The panel's own buttons sit on the name's line.
+    const top = html.slice(html.indexOf('class="props-head-top"'), html.indexOf('class="props-head-actions"'));
+    expect(top).toContain("project-name");
+    expect(top).toContain("data-props-expand-menu");
+    expect(top).toContain("data-props-collapse");
+    expect(top).toContain("data-props-pin");
   });
 });

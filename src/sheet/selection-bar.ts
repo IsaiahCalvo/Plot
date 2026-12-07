@@ -18,6 +18,7 @@ import { currentItems, editDesk, say, type EditDesk } from "./edit-command.ts";
 import { editSession } from "./edit-state.ts";
 import { moveToSheetRows } from "./move-to-sheet-ui.ts";
 import { selectionBarHtml, type SelectionBarAction, type SelectionBarFacts } from "./selection-bar-html.ts";
+import { expandProps, propsFold } from "../shell/props-fold.ts";
 import { DEVICE_STATUSES, STATUS_WORDS, statusOf } from "../document/device-status.ts";
 import { anchorBox, clearBarSpot, planPickElements, unobstructedBarSpot, gridRows, slotSpot, notePickFromGrid, pagePickIds, pageSpots, pickGrid, riserLeftOut, type BarMode, type Box } from "./selection-bar-pick.ts";
 import { selectedDeviceIds } from "../document/select.ts";
@@ -86,6 +87,7 @@ function factsOf(want: Want): SelectionBarFacts {
     canSaveBlock: want.mode === "plan" && !opening && pick.every((item) => item.kind === "shape"),
     ...(elsewhere ? { elsewhere } : {}),
     ...(opening ? { opening: true as const } : {}),
+    ...(!propsFold.get().pinned && !propsFold.get().open ? { expand: true } : {}),
   };
 }
 
@@ -390,6 +392,7 @@ function typicalRows(d: EditDesk, ids: readonly string[]): Row[] {
 }
 
 function act(id: SelectionBarAction, button: HTMLElement): void {
+  if (id === "expand") return expandProps(true);
   const want = wanted();
   if (!want || want.pick.length === 0) return;
   const { d, pick } = want;
@@ -436,6 +439,8 @@ export function bindSelectionBar(): void {
   const marks = window as unknown as Record<string, boolean>;
   if (marks.__plotSelectionBar) return;
   marks.__plotSelectionBar = true;
+  // Collapse menu or Expand menu adds or takes away the bar's last button without a repaint.
+  propsFold.onChange(() => soon());
   document.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-sel-bar]") : null;
     if (!button) return;
