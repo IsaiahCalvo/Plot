@@ -321,6 +321,94 @@ Local patched tree: `vite build` **12.1 s**, `tsc --noEmit` **6.9 s**. Last succ
 | [808](https://github.com/IsaiahCalvo/Plot/issues/808) | filed — npm audit highs |
 | [809](https://github.com/IsaiahCalvo/Plot/issues/809) | filed — parsePlot 1.8 s |
 
+## Pass 7 — fourth 3-hour watch + seven probes (2026-12-07 14:43 UTC)
+
+Auditor only. Nightly `plot.kalvoe.com/?nightly=1`. Local copies for patch sketches only. No product PR. Watch **14:43:50 UTC** for 3 hours. SHAs at start (and first poll 14:53:52): nightly=`59c57b9b1`, main=`2671aee1f`, schedule-grid=`71a078c42`, main.ts=`66cab36d1`. Log: `watch-pass7.log`.
+
+### 1. #789 remaining 37% (heap + flatten sketch)
+
+20 Door Schedule open/close loops on the Pass 6 patch (`destroy(..., true)` + extra `sheetPaint`) at `127.0.0.1:4176`:
+
+| | open | loop 20 | delta |
+| --- | ---: | ---: | ---: |
+| Nodes | 9,076 | 104,255 | **+95,179** |
+| listeners | 1,104 | 5,237 | **+4,133** |
+| full paints | 8 | 15 | **+7** |
+| patch paints | 0 | 33 | +33 |
+| attached | 3,716 | 3,717 | flat |
+
+Heap after 20 (`heap-pass7-after20.heapsnapshot`, local only): 9,152,020 snapshot nodes, **37,141 detached**. Named detached: SVGPathElement 1,563, SVGSVGElement 1,310, SVGUseElement 786 (desk clones from the 7 full `innerHTML` paints). **21** `table.jss_worksheet` still parked (idle `prepareScheduleGrid` of every schedule kind, not 1/loop). Sample retainers: object property `[9363]` ×21, `<div class="jss_content">` ×21. BFS walker followed sibling `<col>` nodes, not GC roots.
+
+Full-paint why: `sheet switch: the chrome changed shape` inserting `<aside class="schedule-dock">`. `schedulePaint` already cuts the dock, but `onlyScheduleDiffers` misses when chrome + `scheduleView` change in one paint, and `chromeEdits` on the rest returns null. Extra `sheetPaint` then compares chrome *with* the dock still in it and fails.
+
+**Flatten sketch** (local only, second patch on `/tmp/plot-patch-789`): try `schedulePaint` whenever focus+sheet match; if rest chrome shape differs, still insert/remove the dock and keep the desk.
+
+| | Pass 6 patch 20 loops | Flatten 20 loops |
+| --- | ---: | ---: |
+| Δ Nodes | +95,179 | **+38,919** |
+| Δ listeners | +4,133 | **+766** |
+| extra full paints | +7 | **0** |
+| loop 10 → 20 Nodes | 72,091 → 104,255 | **47,995 → 47,995 (flat)** |
+| loop 10 → 20 listeners | 3,316 → 5,237 | **1,870 → 1,870 (flat)** |
+
+The leftover +38,919 is warmup: first dock open plus idle prep of all schedule kinds. After that the 20-loop run is flat. Park() of one spare is correct; flattening is stopping `app.innerHTML`. Comment on #789. Stays open.
+
+### 2. Big-project scale (5,000 devices / 200 sheets)
+
+Made-up Giant Hospital cloned from Big Hospital (`make-giant.py`). On-disk 5,602,960 B, 5,000 devices, 200 authored sheets; `parsePlot` expands to **268** sheets.
+
+| Step | Time | Notes |
+| --- | ---: | --- |
+| JSON.parse | 21 ms | 5.6 MB |
+| parsePlot | **82,795–86,069 ms** | ~16.6 ms/device; superlinear vs 1.8 s at 501 (#809) |
+| serializePlot | 62.3 ms | 6,113,200 B |
+| writeFileAtomic | 38.2 ms | save is fine |
+| desk open | **206,420 ms** | 518 DOM devices (current sheet), 273 tabs, heap 175 MB |
+| scroll (8 wheel) | 258 ms | ok |
+| search | 476 ms | ok |
+| Door Schedule | **77,032 ms** | 17,870 `td`, 1 jss, heap **609 MB** |
+| kvjob | **241,281 ms** | 62,297,254 B, 268 pages, 5,000 items |
+| door xlsx | **177,040 ms** | 53,039 B, 1,189 rows |
+| Issue PDF pages 1–5 | **133,899 ms** | 579,644 B; warnings dump is huge |
+
+Where it breaks: **open** (parsePlot 86 s + first paint of 273 tabs) and **Door Schedule** (77 s / 609 MB). Save is 100 ms. Scroll and search stay under 0.5 s once open. Full-set Issue PDF was not run; kvjob already rendered all 268 pages inside 241 s.
+
+### 3. Rendering cost (Big Hospital pan/zoom)
+
+| CPU | gesture wall | long tasks ≥50 ms | longTaskMs | max |
+| ---: | ---: | ---: | ---: | ---: |
+| 1× | 1,362 ms | 7 | 1,520 | **862 ms** |
+| 6× | 1,609 ms | 18 | 9,301 | **3,858 ms** |
+
+6× open itself took ~110 s before gestures. Dominant samples: minified `index-Bkt3EGX5.js` `fv` (sheet-tabs HTML) and neighboring paint/HTML templates; then jspreadsheet `context-menu-bind` (`paintSelectionBar`, `letSyncGrow`) and `fill-style-bind` MutationObserver. No source map on the Nightly dist.
+
+### 4. Data model / incremental save vs #809
+
+Big Hospital 1,355,013 B: `files` 532 KB (39%), `devices` 262 KB (19%), `sections` 86 KB, `issues` 82 KB. Schedules are generated; `scheduleCopies` is empty lists. Devices repeat block and series. `writePlot` always `serializePlot` then atomic rename. A device move is ~80 bytes of placement; the 532 KB files table is rewritten unchanged. Incremental save of devices-only would be 19% of bytes; skipping unchanged files 61%. Save of Giant is already 62+38 ms — open/`parsePlot` is the stall, not disk write. Comment on #809.
+
+### 5. Agent / API surface
+
+25 WebMCP `plot_*` tools, 256 CLI commands, 45 `registerCommand` ids, desk tools select/pan/draw/edit. `plot_run_command` covers model actions. Gaps vs a human: pointer draw, marquee/grips, live jspreadsheet typing, title-block type, stencil drop, undo of a live drag, appearance/snap/polar while drawing, print-preview nudges, hosted sign-in. Notes only; not filed.
+
+### 6. Cheaper/faster stack (lazy / workers)
+
+Ranked effort vs win (`lazy-rank.json`): (1) stop preloading print+pdfjs (−3.5 MB, phone last-byte 18.9 s) #765/#797; (2) skip `/api/vendor-art` until a typical names a maker (−19.7 MB) #798; (3) stop preloading art-bundle + fill-style (−8.5 MB) #765/#797; (4) stop preloading jspreadsheet (−1.05 MB) #775; (5) pdfjs worker already separate; (6) sprite vendor-art after lazy-by-model is 24 KB vs 6.3 MB, high effort. Comments on those issues. No new issue.
+
+### 7. Re-check #789, #797, #798, #808, #809
+
+Nightly SHA did not move this watch. No Door Schedule re-run on unpatched Nightly (`schedule-grid.ts` / `src/main.ts` unchanged). Numbers above are new measurements, not SHA changes.
+
+### Issues this pass
+
+| # | Action |
+| --- | --- |
+| [789](https://github.com/IsaiahCalvo/Plot/issues/789) | remaining 37% + flatten sketch (flat loop 10–20). Stays open. |
+| [812](https://github.com/IsaiahCalvo/Plot/issues/812) | filed — 5,000-device open 206 s / parsePlot 86 s |
+| [813](https://github.com/IsaiahCalvo/Plot/issues/813) | filed — 862 ms / 3.9 s pan/zoom long tasks |
+| [809](https://github.com/IsaiahCalvo/Plot/issues/809) | Giant parsePlot 86 s + incremental-save comment |
+| [765](https://github.com/IsaiahCalvo/Plot/issues/765) / [775](https://github.com/IsaiahCalvo/Plot/issues/775) / [797](https://github.com/IsaiahCalvo/Plot/issues/797) / [798](https://github.com/IsaiahCalvo/Plot/issues/798) | lazy-rank comments |
+| [808](https://github.com/IsaiahCalvo/Plot/issues/808) | no SHA change |
+
 ## Key numbers (do not round in issues)
 
 - First HTML graph: 4.16 MB / 1.39 MB gzip; print chunk 2,557 KB / 797 KB gzip
@@ -344,3 +432,6 @@ Local patched tree: `vite build` **12.1 s**, `tsc --noEmit` **6.9 s**. Last succ
 - vendor-art 19.7 MB disk / 4.0 MB gzip; Big Hospital uses 0 bytes; Sample School one stencil 24 KB (#798).
 - Local `vite build` 12.1 s, `tsc --noEmit` 6.9 s. GitHub quick job typecheck+build 33 s.
 - npm audit: 2 high, 2 moderate (#808).
+- #789 flatten sketch: 20 loops +38,919 nodes / +766 listeners / **0 extra full paints**; loop 10→20 **flat**. Heap remaining: 21 parked worksheets + SVG clones from earlier full paints.
+- Giant Hospital 5,000 devices / 268 sheets: parsePlot **86 s**, desk open **206 s**, Door Schedule **77 s / 609 MB**, kvjob **241 s / 62.3 MB**, door xlsx **177 s / 1,189 rows**, Issue PDF 5 pages **134 s**.
+- Pan/zoom Big Hospital: 862 ms long task at 1×, 3,858 ms at 6×; `fv` sheet-tabs HTML dominates.
