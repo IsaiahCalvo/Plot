@@ -118,13 +118,16 @@ Videos: `/opt/cursor/artifacts/headed-big-hospital-over-300ms.mp4`, `/opt/cursor
 
 Headless Chrome CDP `Performance.getMetrics` + `HeapProfiler.collectGarbage`, Big Hospital, loop of pan/zoom, drop+undo, open Door schedule. Samples every 30 s. File: `memory-session.json`.
 
-Early samples (fill the end-of-session row when the 30 min run finishes):
+30 minutes, 207 loops, 43 samples after `HeapProfiler.collectGarbage` each time (`memory-session.json`).
 
-- t=0.12 min open: JS heap **174 MB**, 13,283 nodes, 1,095 listeners
-- t=0.79 min: heap **199 MB**, **62,600** nodes, 8 documents (schedule grid)
-- t=1.39 min: heap **199.5 MB**, 64,333 nodes — flat after the first schedule open
+| | t=0.12 min open | t=30.27 min end | delta |
+| --- | ---: | ---: | ---: |
+| JS heap (after GC) | 174 MB | 214 MB | +26 MB (script flag used 30 MB; not a JS-heap leak by that bar) |
+| DOM nodes | **13,283** | **493,263** | **+479,980** (~16k/min) |
+| event listeners | **1,095** | **21,925** | **+20,830** |
+| documents | 2 | 8 | first schedule open |
 
-Watch for heap still rising after the first schedule open. Node jump 13k→64k is the spreadsheet engine, not a slow leak by itself.
+Heap after GC is almost flat. Nodes and listeners grow linearly for the whole half hour (schedule open/close + drop/undo in a loop). That is a live-tree leak, not retained JS. Filed as a new audit issue.
 
 ### Ranked savings (KB, ms, CDN requests, effort)
 
@@ -135,6 +138,7 @@ Effort: S hours, M a day, L a few days. CDN request counts are first-visit extra
 | 1 | Dynamic-import Issue PDF writer + Latin fonts | 2,557 / 797 | first visit parse | −1 huge JS | M | #765 |
 | 2 | Dynamic-import jspreadsheet until a schedule opens | 2,470 / 751 | 647 ms schedule still paid later; boot CPU | −1 huge JS | M | #775 |
 | 3 | Dirty-flag `syncStep` (skip layout on drop) | — | **715 → ~22–109 ms** at 500; **14.1 s → ~27–2,125 ms** at 2,000 | 0 | L | #768 |
+| 3b | Stop DOM node/listener growth on a long desk session | RAM (nodes 13k→493k in 30 min) | session stays usable | 0 | M | new leak issue |
 | 4 | Stop preloading pdfjs + contracts on HTML | 394 + 586 | first visit | −2 | S | comment on #765 |
 | 5 | Keep fontkit + 3.2 MB JP off the first graph (comes with #765) | 697 / 322 + 3,200 JP when used | Issue PDF 9.4 s on 60 pages (separate) | 0 on first visit if print deferred | M | #774 |
 | 6 | Smaller undo snapshots / fewer than 50 full documents | ~45 MB JSON-sized undo at 500; parse 11.6 s at 2,000 | undo paint already 32 ms | 0 | M | #771 |
