@@ -31,13 +31,48 @@ export const SHAPE_TEXT_COLOR = "#16324f";
 /** The knockout behind a Text box's words: white, on screen and on paper. */
 export const SHAPE_TEXT_FILL = "#ffffff";
 
-export function boldWidthIn(text: string, sizePt: number): number {
+/**
+ * Letters the page fonts print as themselves: ASCII, Latin-1 and the few signs pdf-write.ts maps (Ω, ≤, curly quotes,
+ * dashes). Every other letter prints in a Unicode face (pdf-unicode.ts).
+ */
+const PAGE_FONT_SIGNS = new Set([0x03a9, 0x2126, 0x03bc, 0x2264, 0x2265, 0x2026, 0x2018, 0x2019, 0x2013, 0x2014, 0x2212, 0x201c, 0x201d, 0x201e, 0x2028, 0x2029]);
+
+/**
+ * How wide a letter the page fonts lack prints, per 1000 em, as the Unicode faces draw it (pdf-unicode.ts), or null
+ * for a letter the page fonts print. Measured on the bundled faces: Noto Sans JP sets kanji, kana and full-width forms
+ * 1000 wide and half-width kana 500; Noto Emoji sets an emoji 1270 wide. Joiners, variation selectors, skin tones and
+ * accents that sit on the letter before take no room. Counted as a Latin letter (556), a Japanese Location ran past
+ * its column into the next in the Issue PDF's Camera Schedule (Plot #733).
+ */
+export function unicodeFaceUnits(code: number): number | null {
+  if (code < 0x100 || PAGE_FONT_SIGNS.has(code)) return null;
+  if (code === 0x200d || (code >= 0xfe00 && code <= 0xfe0f) || (code >= 0x1f3fb && code <= 0x1f3ff) || code === 0x20e3 || (code >= 0xe0020 && code <= 0xe007f)) return 0;
+  if ((code >= 0x0300 && code <= 0x036f) || (code >= 0x3099 && code <= 0x309a)) return 0;
+  if (code >= 0xff61 && code <= 0xffdc) return 500;
+  if (EMOJI.test(String.fromCodePoint(code))) return 1270;
+  if (
+    (code >= 0x1100 && code <= 0x115f) || (code >= 0x2e80 && code <= 0xa4cf) || (code >= 0xac00 && code <= 0xd7a3) ||
+    (code >= 0xf900 && code <= 0xfaff) || (code >= 0xfe30 && code <= 0xfe4f) || (code >= 0xff00 && code <= 0xff60) ||
+    (code >= 0xffe0 && code <= 0xffe6) || (code >= 0x20000 && code <= 0x3fffd)
+  ) return 1000;
+  return 556;
+}
+
+const EMOJI = /\p{Emoji_Presentation}|\p{Extended_Pictographic}/u;
+
+/** A word's width in inches: Latin letters from `latin` (scaled by `latinScale`), every other letter as its Unicode face sets it. */
+function widthIn(text: string, sizePt: number, latin: readonly number[], latinScale = 1): number {
   let units = 0;
   for (const ch of text) {
-    const code = ch.charCodeAt(0);
-    units += HELVETICA_BOLD_WIDTHS[code - 32] ?? LATIN1_WIDTHS[code] ?? 556;
+    const code = ch.codePointAt(0)!;
+    const wide = unicodeFaceUnits(code);
+    units += wide ?? (latin[code - 32] ?? LATIN1_WIDTHS[code] ?? 556) * latinScale;
   }
   return (units / 1000) * (sizePt / 72);
+}
+
+export function boldWidthIn(text: string, sizePt: number): number {
+  return widthIn(text, sizePt, HELVETICA_BOLD_WIDTHS);
 }
 
 type Width = (text: string, sizePt: number) => number;
@@ -99,12 +134,15 @@ const HELVETICA_WIDTHS = [
 ];
 
 export function regularWidthIn(text: string, sizePt: number): number {
-  let units = 0;
-  for (const ch of text) {
-    const code = ch.charCodeAt(0);
-    units += HELVETICA_WIDTHS[code - 32] ?? LATIN1_WIDTHS[code] ?? 556;
-  }
-  return (units / 1000) * (sizePt / 72);
+  return widthIn(text, sizePt, HELVETICA_WIDTHS);
+}
+
+/**
+ * A word in the narrow face (Helvetica at `scale` of its width, pdf-write.ts). Only its Latin letters narrow: a
+ * Japanese letter or an emoji prints in its own Unicode face at full width.
+ */
+export function narrowWidthIn(text: string, sizePt: number, scale: number): number {
+  return widthIn(text, sizePt, HELVETICA_WIDTHS, scale);
 }
 
 /** Words wrapped to `maxIn` in regular Helvetica, at spaces only, for the title block's long lines. */

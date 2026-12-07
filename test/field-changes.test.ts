@@ -8,6 +8,7 @@ import { readPlot } from "../src/document/plot-store.ts";
 import { LAYER_FIELD_MARKS } from "../src/document/layers.ts";
 import { renderFieldReviewHtml } from "../src/sheet/field-review.ts";
 import { blockForItem, markupShape } from "../src/document/field-changes.ts";
+import { shapeTextHeightIn } from "../src/document/print-text.ts";
 import { deviceSuiteId } from "../src/document/device.ts";
 import { allSheets, drawingNumber } from "../src/document/sheet.ts";
 
@@ -272,14 +273,16 @@ it("round-trips accepted Survey evidence and editable redlines through a second 
     .shapes.find((shape) => shape.id === line.id)!.geom;
   const longer = { ...edited, text: "Reroute conduit across the corridor and enter the next room" };
   await send({ ...second, annotations: [longer, otherLine] });
-  expect(readMark()).toMatchObject({ kind: "text", text: longer.text, widthIn: longer.text.length * 0.12 });
+  // A note too long for one 4 in line wraps in a 4 in column, its box as tall as its lines (Plot #732).
+  expect(readMark()).toMatchObject({ kind: "text", text: longer.text, widthIn: 4, heightIn: shapeTextHeightIn(longer.text, 4) });
+  expect(shapeTextHeightIn(longer.text, 4)).toBeGreaterThan(0.3);
 
   const bent = { ...edited, shape: "callout", points: [points[0], { x: 0.33, y: 0.36 }, points[1]] };
   await send({ ...second, annotations: [bent, otherLine] });
   expect(readMark()).toHaveProperty("knee");
   const straight = { ...bent, text: longer.text, points };
   await send({ ...second, annotations: [straight, otherLine] });
-  expect(readMark()).toMatchObject({ kind: "callout", text: longer.text, widthIn: longer.text.length * 0.12 });
+  expect(readMark()).toMatchObject({ kind: "callout", text: longer.text, widthIn: 4, heightIn: shapeTextHeightIn(longer.text, 4) });
   expect(readMark()).not.toHaveProperty("knee");
 
   const omitted = { ...second, annotations: [otherLine] };
