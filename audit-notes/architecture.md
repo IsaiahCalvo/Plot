@@ -188,6 +188,82 @@ Nightly tip moved `85c5d4a9b` → `59c57b9b1` (KAL-908 layout: job tabs, docked 
 
 3-hour watch (05:33–08:34 UTC, 10-minute polls): no further Nightly commits after `59c57b9b1`. One fetch auth blip at 06:03 recovered on retry. Idle probe: `__plotPaints` on one Door Schedule open (`watch-probe-paints.json`).
 
+## Pass 5 — second 3-hour watch + seven probes (2026-12-07 08:36 UTC)
+
+Auditor only. Nightly production dist of `59c57b9b1` at `127.0.0.1:4175`. Vite `:5173` for `/api`. Taupe frozen. No sign-in. No PRs. Watch polls Nightly **and** `main` (there is no `origin/master`; `main` is stale at `2671aee1f`). Re-run Door Schedule leak only if `schedule-grid.ts` blob moves off `71a078c42`.
+
+### Watch (08:36 UTC → 11:36 UTC)
+
+Start 08:36:10 UTC: nightly=`59c57b9b1`, main=`2671aee1f`, schedule-grid=`71a078c42`. End 11:38 UTC: **same three SHAs**. No `schedule-grid.ts` change, so no Door Schedule re-run. #789 stays open. Polls: 08:36, 08:46, 09:11, 09:21, 09:33, 10:13, 10:14, 10:23, 10:24, 11:07, 11:08, 11:17, 11:38 (gaps are VM freeze during compaction, not missed Nightly commits). Log: `watch-pass5.log`.
+
+### 1. Drop + Undo (~600 nodes/drop)
+
+With Door Schedule already live (`scheduleCards: 1`, 1,025 `<td>`): 12 drops on B1 = **+120 nodes / +16 listeners** (~10 detached/drop, attached flat). That is not the ~600/drop number.
+
+The ~600/drop is **Undo after drop** and **sheet switch**, same `src/main.ts` full paint as #789’s secondary cause (`stashScheduleGrid(); app.innerHTML = fillSlots(paint)`). B6 → B1: **+12,050 nodes**, one extra full paint (full 8→9). Commented on #789 (`7476548485`). Did not file a second leak issue.
+
+### 2. Bundle size (production `vite build` of Nightly, `bundle-sizes.json`)
+
+Desk HTML modulepreloads **14.9 MB** (35 files). Lazy graph **11.9 MB**. No AI chunk.
+
+| Chunk | KB | preload |
+| --- | ---: | --- |
+| art-bundle | 6,484 | yes |
+| JP.ttf.deflate | 3,242 | no |
+| plot_dwg_bg.wasm | 3,103 | no |
+| set-check (Issue PDF) | 2,564 | yes (#765) |
+| fill-style-bind | 2,000 | yes |
+| heic-decode | 1,994 | no |
+| context-menu-bind (jspreadsheet) | 1,050 | yes (#775) |
+| pdf.worker | 1,022 | no |
+| index (main) | 861 | yes |
+| fontkit | 694 | no |
+| xlsx | 481 | no |
+
+Lazy-load candidates that are still on the first graph: art-bundle, set-check, fill-style, jspreadsheet. Already filed as #765 / #775 / #798. No new bundle issue.
+
+### 3. Supabase on Big Hospital open
+
+Unsigned production open: **0** Supabase requests, **0** bytes (`prod-bh-network-network.json`). Jobs are local `.plt` via `/api/plots/open` (1,009 KB). Signed-in would add `getSession` plus two parallel RPCs (`plot_my_projects`, `plot_list_jobs`) from `startSuite` — not N+1. No live query plans (no sign-in). Survey SQL `plot_list_jobs` is `order by updated_at desc` with only `plot_jobs_project_idx` on `project_id`; missing `(updated_at)` index is a signed-in list cost, not this open. No issue filed.
+
+### 4. Realtime / channels (`channels-probe.json`)
+
+**0** websockets. **0** Supabase realtime keys. One exclusive Web Lock `plot-job:Big Hospital/Big Hospital.plt` while the job is open; **held=[]** after Home (`save-guard.closed()` → `jobLock.release()`). `BroadcastChannel("plot-job-lock")` is one per tab, not enumerable. No leak on job switch. No issue filed.
+
+### 5. Throttled phone cold start
+
+`https://plot.kalvoe.com/?nightly=1`, Playwright 4× CPU, Slow 4G, no sign-in. Sample School, 46 devices. **19,083 ms** to `[data-viewport]`, load 8,205 ms, wall 21,584 ms, 9.4 MB by then. Filed [#797](https://github.com/IsaiahCalvo/Plot/issues/797). Desktop same URL: **1,913 ms** to viewport, 21.0 MB.
+
+### 6. Long-session memory (mixed, 5-min samples)
+
+`memory-mixed.json`. 2,793 loops in 33 min (pan, drop, Undo, Door Schedule, Escape, sheet tab). GC before each sample. Chrome crawled after ~2M nodes, so the 20-min tick landed at 33 min.
+
+| t (min) | Nodes | listeners | JS heap | attached | detached est. |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.01 | 15,242 | 1,182 | 114 MB | 8,560 | 6,682 |
+| 5.03 | 677,677 | 36,054 | 145 MB | 4,373 | 673,304 |
+| 10.05 | 1,301,033 | 69,885 | 151 MB | 5,194 | 1,295,839 |
+| 15.06 | 1,922,693 | 103,510 | 167 MB | 4,914 | 1,917,779 |
+| 33.19 | 2,240,389 | 120,964 | 163 MB | 4,900 | 2,235,489 |
+
+Same #789 curve, faster because the mixed loop opens Door Schedule every six steps. Comment `7477633222`. Did not close #789.
+
+### 7. Hosting / storage on every open
+
+Local production Big Hospital: **37.1 MB / 62 req / 5,489 ms** to viewport. `/api/vendor-art` **19,229 KB** every cold page + art-bundle **6,484 KB**. `.plt` open is 1,009 KB. Filed [#798](https://github.com/IsaiahCalvo/Plot/issues/798).
+
+Kalvoe unsigned Sample School: **21.0 MB / 70 req**. art-bundle 6,484 KB, print 2,557 KB, seed `sample-school.json` 698 KB `no-cache`. Hosted `/api/vendor-art` is empty (demo has no local vendor-art dump). HAR listed `pdf.worker` five times (1,022 KB each) — treat as one worker URL until a unique-URL recount; not a second issue.
+
+### Issues this pass
+
+| # | Action |
+| --- | --- |
+| [789](https://github.com/IsaiahCalvo/Plot/issues/789) | comments only (drop+undo, mixed 30-min). Stays open. |
+| [797](https://github.com/IsaiahCalvo/Plot/issues/797) | filed — throttled phone 19 s |
+| [798](https://github.com/IsaiahCalvo/Plot/issues/798) | filed — vendor-art 19 MB + art-bundle 6.5 MB |
+
+No supabase/realtime issue. No second leak issue. No product PR.
+
 ## Key numbers (do not round in issues)
 
 - First HTML graph: 4.16 MB / 1.39 MB gzip; print chunk 2,557 KB / 797 KB gzip
@@ -201,4 +277,8 @@ Nightly tip moved `85c5d4a9b` → `59c57b9b1` (KAL-908 layout: job tabs, docked 
 - Tests: 1,313 files; CI text still 542
 - clickup-rebuilds 633 / 5.6 MB; .scratch 198 / 13 MB
 - Fair open: production Big Hospital **4,027 ms** wall (417 load + 2,725 to viewport), 491 devices. Kalvoe `?nightly=1` Sample School **2,202 ms**, 46 devices, desk usable without signing in. Cold Vite 24.4 s is not the number.
-- #789: idle 40 loops on production **0** node growth. Door Schedule open/close **+526,611** nodes / **+19,944** listeners in 40 loops. Heap: 21 detached `table.jss_worksheet`. Root cause `schedule-grid.ts` `jspreadsheet.destroy(host, false)` plus `main.ts` full `innerHTML` paint.
+- #789: idle 40 loops on production **0** node growth. Door Schedule open/close **+526,611** nodes / **+19,944** listeners in 40 loops. Heap: 21 detached `table.jss_worksheet`. Root cause `schedule-grid.ts` `jspreadsheet.destroy(host, false)` plus `main.ts` full `innerHTML` paint. Mixed 33 min: **15,242 → 2,240,389** nodes / **1,182 → 120,964** listeners. Drop-only with grid live: ~10 nodes/drop.
+- Bundle (Nightly dist): HTML preload **14.9 MB**; art-bundle 6,484 KB; index 861 KB. No AI chunk.
+- Unsigned Big Hospital open: **0** Supabase, **0** websockets, Web Lock released on Home.
+- Local production open: **37.1 MB**, vendor-art **19,229 KB**, 5,489 ms to viewport.
+- Kalvoe `?nightly=1` desktop: **1,913 ms** / 21.0 MB. Phone 4× CPU Slow 4G: **19,083 ms** / 9.4 MB (#797).
