@@ -1,5 +1,6 @@
 import { importMicrosoftLabel } from "./onedrive-modal.ts";
 import { SURVEY_ORIGIN, WALKTHRU_ORIGIN } from "../suite/suite-config.ts";
+import { crossAppDocumentUrl, crossAppImportUrl } from "./home-import.ts";
 import type { CrossAppAsset } from "../suite/suite-transfer.ts";
 import { withEdcBlockDefaults } from "../document/block-defaults.ts";
 import { emptyDeviceCatalog } from "../document/device.ts";
@@ -14,14 +15,14 @@ import { currentLibrary } from "../sheet/typicals-library-client.ts";
 import { icon } from "./icons.ts";
 
 const destinations = [
-  ["projects", "Projects", "folder"],
   ["documents", "Documents", "file"],
-  ["templates", "Templates", "copy"],
+  ["projects", "Projects", "folder"],
+  ["templates", "Templates", "clipboard"],
   ["blocks", "Blocks", "layers"],
   ["typicals", "Typicals", "file"],
 ] as const;
 
-export type HomeDestination = (typeof destinations)[number][0];
+export type HomeDestination = (typeof destinations)[number][0] | "archive";
 
 export function homeProjectId(search: string): string | null {
   const id = new URLSearchParams(search).get("project");
@@ -36,20 +37,36 @@ export function homeProjectMessage(account: { ready: boolean; email: string | nu
 }
 
 export function homeTitle(id: HomeDestination): string {
-  return destinations.find(([key]) => key === id)?.[1] ?? "Projects";
+  return destinations.find(([key]) => key === id)?.[1] ?? "Archive";
 }
 
 function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-export function homeNavHtml(selection: HomeDestination): string {
-  return `<nav class="landing-nav" aria-label="Plot Home">
-    ${destinations.map(([id, label, glyph]) =>
-      `<button type="button" class="p-btn is-ghost" data-home-view="${id}" ${id === selection ? 'aria-current="page"' : ""}>
-        ${icon(glyph, 16)}<span>${label}</span>
-      </button>`).join("")}
-  </nav>`;
+export function homeNavHtml(selection: HomeDestination, profile?: { email: string | null; online: boolean }): string {
+  const button = (id: HomeDestination, label: string, glyph: Parameters<typeof icon>[0]) =>
+    `<button type="button" class="p-btn is-ghost" data-home-view="${id}" ${id === selection ? 'aria-current="page"' : ""}>${icon(glyph, 16)}<span>${label}</span></button>`;
+  const email = profile?.email;
+  const name = email?.split("@")[0]?.replace(/[._-]+/g, " ") || "Guest";
+  const links = `<a href="${SURVEY_ORIGIN}">Survey</a><a href="${WALKTHRU_ORIGIN}">Walkthru</a>`;
+  return `<aside class="home-rail">
+    <div class="home-switcher" aria-label="Switch app">${links}<strong aria-current="page">Plot</strong></div>
+    <nav class="landing-nav" aria-label="Plot Home">${destinations.map(([id, label, glyph]) => button(id, label, glyph)).join("")}</nav>
+    <div class="home-rail-bottom">
+      <div class="home-desktop-archive">${button("archive", "Archive", "clock")}</div>
+      <details class="home-profile">
+        <summary aria-label="Account menu"><span class="home-avatar">${esc(name.split(" ").slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase())}</span><span><strong>${esc(name)}</strong><small>${profile?.online ? "Synced" : "On this device"}</small></span></summary>
+        <div class="home-profile-menu">
+          <div class="home-phone-archive">${button("archive", "Archive", "clock")}</div>
+          <button type="button" class="p-btn is-ghost" data-home-settings>Settings / Account</button>
+          <button type="button" class="p-btn is-ghost" data-home-storage>Connected Storage</button>
+          <a href="${SURVEY_ORIGIN}">Open Survey</a><a href="${WALKTHRU_ORIGIN}">Open Walkthru</a>
+          ${email ? '<button type="button" class="p-btn is-ghost" data-suite-sign-out>Sign out</button>' : '<button type="button" class="p-btn is-ghost" data-suite-sign-in>Sign in</button>'}
+        </div>
+      </details>
+    </div>
+  </aside>`;
 }
 
 export const LOCAL_DRAWINGS = "local-drawings";
@@ -98,23 +115,14 @@ export function homeProjects(
   return { projects: [...groups.values()], documents: documents.map((plot) => ({ ...plot, projectLabel: groups.get(plot.homeProjectId)?.name })) };
 }
 
-export function homeCrossAppAssetsHtml(projectId: string, assets: readonly CrossAppAsset[], readOnly: boolean): string {
-  if (!assets.length || !isUuid(projectId)) return "";
-  return (["survey", "walkthru"] as const).map((app) => {
-    const items = assets.filter((asset) => asset.app === app);
-    if (!items.length) return "";
-    const survey = app === "survey";
-    const name = survey ? "Survey" : "Walkthru";
-    return `<section class="landing-list"><h2>${name} ${survey ? "documents" : "walks"}</h2><ul>${items.map((asset) => {
-      const url = new URL(survey ? "/" : `/survey-projects/${projectId}/walks/${asset.id}`, survey ? SURVEY_ORIGIN : WALKTHRU_ORIGIN);
-      if (survey) url.search = new URLSearchParams({ project: projectId, doc: asset.id }).toString();
-      const params = new URLSearchParams({ project: projectId });
-      if (asset.transferId) params.set("transfer", asset.transferId);
-      else if (!survey) params.set("walk", asset.id);
-      const importLink = !readOnly && (asset.transferId || !survey)
-        ? `<a class="p-btn" href="?${esc(params.toString())}">Import into Plot</a>` : "";
-      return `<li><span>${esc(asset.name)}</span> <a class="p-btn" href="${esc(url.href)}">Open in ${name}</a> ${importLink}</li>`;
-    }).join("")}</ul></section>`;
+export function homeCrossAppAssetsHtml(projectId: string, assets: readonly CrossAppAsset[], readOnly: boolean, query = ""): string {
+  if (!isUuid(projectId)) return "";
+  return assets.filter((asset) => libraryWords(query).every((word) => asset.name.toLowerCase().includes(word))).map((asset) => {
+    const app = asset.app === "survey" ? "Survey" : "Walkthru";
+    const href = !readOnly && crossAppImportUrl(projectId, asset);
+    return `<li class="home-linked-row"><span>${icon("file", 16)} ${esc(asset.name)} <small>${app}</small></span>
+      <a class="p-btn" href="${esc(crossAppDocumentUrl(projectId, asset).href)}">Open in ${app}</a>
+      ${href ? `<a class="p-btn" href="${esc(href)}">Import into Plot</a>` : ""}</li>`;
   }).join("");
 }
 

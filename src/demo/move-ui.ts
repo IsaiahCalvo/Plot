@@ -1,5 +1,5 @@
 /**
- * The pages and banners that carry a browser's saved jobs from Plot's old
+ * The pages that carry a browser's saved jobs from Plot's old
  * address to its new one (move-jobs.ts does the copying).
  *
  * The jobs are tied to the address they were saved at, so the new address
@@ -15,12 +15,10 @@
  * old address, choose it at the new one.
  */
 
-import { isNewHome, isOldHome, NEW_HOMES, ANNOUNCE_MOVE } from "./move-config.ts";
 import type { Snapshot } from "./move-read.ts";
 
 export const MOVE_PARAM = "plot-move";
 export const DONE_KEY = "plot.move.done";
-export const DISMISSED_KEY = "plot.move.banner-dismissed";
 
 /** Messages between the two addresses. */
 export type MoveMessage =
@@ -56,19 +54,11 @@ export function button(text: string, onClick: () => void, quiet = false): HTMLBu
   return node;
 }
 
-export function setting(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
 export function remember(key: string, value: string): void {
   try {
     localStorage.setItem(key, value);
   } catch {
-    // A browser that won't save a setting just shows the banner again.
+    // A browser that won't save a setting can still finish the move.
   }
 }
 
@@ -102,44 +92,4 @@ export function say(status: HTMLElement, text: string, tone: "plain" | "good" | 
 export function dateStamp(date: Date): string {
   const pad = (n: number): string => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-/** A small bar over the app with one action and a way to close it. */
-function banner(text: string, action: string, go: () => void, onClose: () => void): void {
-  const bar = el("div", "move-banner");
-  bar.setAttribute("role", "status");
-  bar.setAttribute("data-move-banner", "");
-  const close = (): void => {
-    bar.remove();
-    onClose();
-  };
-  bar.append(el("span", "", text), button(action, go), button("Not now", close, true));
-  document.body.append(bar);
-}
-
-/** After the app starts: point people at the move, once, until they close it. */
-export function showMoveBanner(): void {
-  const here = window.location.origin;
-  if (isNewHome(here)) {
-    if (setting(DONE_KEY) || setting(DISMISSED_KEY)) return;
-    banner(
-      "Used Plot at its old address? Bring your saved jobs here.",
-      "Bring my jobs",
-      () => {
-        window.location.search = `?${MOVE_PARAM}=receive`;
-      },
-      () => remember(DISMISSED_KEY, new Date().toISOString()),
-    );
-  } else if (ANNOUNCE_MOVE && isOldHome(here) && NEW_HOMES[0]) {
-    const target = NEW_HOMES[0];
-    if (setting(DISMISSED_KEY)) return;
-    banner(
-      "Plot has a new address. Your jobs can come with you.",
-      "Go there",
-      () => {
-        window.location.href = `${target}/?${MOVE_PARAM}=receive`;
-      },
-      () => remember(DISMISSED_KEY, new Date().toISOString()),
-    );
-  }
 }

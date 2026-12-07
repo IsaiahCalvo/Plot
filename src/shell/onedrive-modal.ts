@@ -11,14 +11,14 @@ export const cloudFormats = {
   dxf: ["CAD (.dxf)", "application/dxf"],
 } as const;
 export type CloudFormat = keyof typeof cloudFormats;
-type Options = { plotPath?: string | null; error?: string } & (
+type Options = { plotPath?: string | null; error?: string; connectOnOpen?: boolean } & (
   | { mode: "home" | "import"; onImport: (file: File) => void }
   | { mode: "excel-link"; onLink: (driveId: string, item: DriveItem) => void | Promise<void> }
   | { mode: "save"; name: string; cad: boolean; make: (format: CloudFormat) => Promise<Blob> });
 
 type Place = { name: string; drive?: string; folder?: string; load: (query: string) => Promise<Row[]> };
 type Row = { name: string; open: () => void | Promise<void> };
-const supported = /\.(pdf|dxf|dwg|svg|png|jpe?g|xlsx)$/i;
+const supported = /\.(pdf|dxf|dwg|svg|png|jpe?g|xlsx|xls|csv|vsdx|kvjob)$/i;
 
 export function microsoftAccountRow(message = ""): HTMLElement {
   const row = document.createElement("p");
@@ -291,5 +291,8 @@ export function openOneDriveModal(options: Options): void {
   connect.hidden = microsoftConnected() && !options.error;
   section.hidden = !microsoftConnected();
   if (!section.hidden && !options.error) nav.querySelector("button")?.click();
-  else tell(options.error ?? "Connect Microsoft to choose files and folders.");
+  else {
+    tell(options.error ?? "Connect Microsoft to choose files and folders.");
+    if (options.connectOnOpen && !options.error) connect.click();
+  }
 }

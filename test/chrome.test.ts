@@ -480,7 +480,7 @@ describe("File and the dialogs", () => {
     expect(html).not.toContain('id="create-form"');
   });
 
-  it("shows New Project, Open, and drawings on Documents with no editor chrome", () => {
+  it("shows New / Import, Open, and drawings on Documents with no editor chrome", () => {
     const html = renderLandingDeskHtml({
       destination: "documents",
       plots: [{ name: "Security.plt", path: "Adelphi/Security.plt", jobFolder: "Adelphi", projectLabel: "Adelphi" }],
@@ -488,7 +488,7 @@ describe("File and the dialogs", () => {
     expect(html).toContain('data-desk="empty"');
     expect(html).toContain("data-empty-create");
     expect(html).toContain("data-empty-open");
-    expect(html).toContain(">New Project<");
+    expect(html).toContain(">New / Import<");
     expect(html).toContain(">Open…<");
     expect(html).toContain("Adelphi · Security");
     expect(html).toContain("<span>Project</span>");

@@ -36,6 +36,8 @@ import { normalizePlanImage } from "./document/image-normalize.ts";
 import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, type ImportStep } from "./document/csv-import.ts";
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateStartHtml, pickedJobTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
+import { showHomeImport } from "./shell/home-import.ts";
+import { SURVEY_ORIGIN } from "./suite/suite-config.ts";
 import { bindHomeLibrary, homeProjects, localGroupFolder, homeProjectId, homeProjectMessage, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
@@ -1125,7 +1127,7 @@ const history = createHistory({ openSheet: () => state.selectedSheetId });
 
 /** The Projects page's search and order (UI audit 25); Open lists in the same order. */
 const landingView: { sort: LandingSort; query: string; destination: HomeDestination; projectId: string | null } = {
-  sort: "saved", query: "", destination: "projects", projectId: homeProjectId(window.location.search),
+  sort: "saved", query: "", destination: homeProjectId(window.location.search) ? "projects" : "documents", projectId: homeProjectId(window.location.search),
 };
 let pendingWalk = readWalkTransfer(window.location.search);
 let loadingWalk = false;
@@ -1146,16 +1148,42 @@ function loadHomeAssets(projectId: string): void {
   });
 }
 
+const archiveKey = "plot.home.archive.v1";
+function archivedPaths(): Set<string> {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(archiveKey) ?? "[]");
+    return new Set(Array.isArray(raw) ? raw.filter((path): path is string => typeof path === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function updateArchive(path: string, archive: boolean): void {
+  const paths = archivedPaths();
+  if (archive) paths.add(path);
+  else paths.delete(path);
+  localStorage.setItem(archiveKey, JSON.stringify([...paths]));
+  if (archive) forgetTab(path);
+}
+
 function landingScope() {
   const account = landingAccount(landingView.projectId);
   const selectedShared = account.projects.find((project) => project.id === landingView.projectId);
-  const { projects, documents } = homeProjects(state.plots, account.projects, account.elsewhere);
+  const archived = archivedPaths();
+  const { projects, documents } = homeProjects(state.plots.filter((plot) => !archived.has(plot.path)), account.projects, account.elsewhere);
+  for (const local of savedHomeProjects()) {
+    const group = projects.find((project) => project.id === local.id);
+    if (group) group.name = local.name;
+    else projects.push(local);
+    for (const doc of documents) if (doc.homeProjectId === local.id) doc.projectLabel = local.name;
+  }
   const selectedProject = projects.find((project) => project.id === landingView.projectId);
-  const plots = landingView.destination === "documents" ? documents : documents.filter((plot) => plot.homeProjectId === landingView.projectId);
+  const plots = landingView.destination === "archive" ? state.plots.filter((plot) => archived.has(plot.path))
+    : landingView.destination === "documents" ? documents : documents.filter((plot) => plot.homeProjectId === landingView.projectId);
   const listTitle = landingView.destination === "documents" || selectedProject ? "Documents" as const : "Projects" as const;
   const projectMessage = landingView.projectId && !selectedProject ? homeProjectMessage(suiteState()) : null;
   return {
-    account: { ...account, afterHtml: "" }, projects, selectedProject, plots, listTitle, projectMessage, loadingWalk,
+    profile: suiteState(), account: { ...account, afterHtml: "" }, projects, selectedProject, plots, listTitle, projectMessage, loadingWalk,
     crossAppAssets: selectedShared && projectAssets?.key === `${suiteState().email}:${selectedShared.id}` ? projectAssets.rows : [],
     transferToReview: Boolean(state.plotsListed && pendingTransfer && selectedShared?.id === pendingTransfer.projectId && canEditSuiteProject(selectedShared) && suiteState().online),
     projectReadOnly: Boolean(selectedShared && !canEditSuiteProject(selectedShared)),
@@ -1178,6 +1206,11 @@ function bindOpenRows(root: ParentNode): void {
       const filePath = button.dataset.deletePlot;
       const name = button.dataset.deletePlotName || filePath || "this job";
       if (!filePath || state.busy) return;
+      if (button.closest(".landing-body") && landingView.destination !== "archive") {
+        try { updateArchive(filePath, true); } catch { sayNow("Plot couldn't archive this document.", "error"); return; }
+        sayNow(`Archived ${name}`);
+        return;
+      }
       if (typeof window.confirm === "function" && !window.confirm(`Delete "${name}" from this browser? This cannot be undone.`)) {
         return;
       }
@@ -1195,6 +1228,7 @@ async function deleteStoredPlot(filePath: string, name: string): Promise<void> {
       method: "POST",
       body: JSON.stringify({ path: filePath }),
     });
+    try { updateArchive(filePath, false); } catch { /* The file has already been deleted. */ }
     forgetTab(filePath);
     if (state.openPath === filePath) {
       state.document = null;
@@ -1218,8 +1252,8 @@ function bindLandingTools(): void {
   const results = document.querySelector<HTMLElement>("[data-landing-results]");
   if (!results) return;
   const redraw = (): void => {
-    const { plots, listTitle } = landingScope();
-    results.innerHTML = renderLandingResultsHtml(plots, { ...landingView, listTitle }, landingRows(), state.canDeletePlots);
+    const { plots, listTitle, selectedProject, crossAppAssets, projectReadOnly } = landingScope();
+    results.innerHTML = renderLandingResultsHtml(plots, { ...landingView, listTitle, projectId: selectedProject?.id, crossAppAssets, projectReadOnly }, landingRows(), state.canDeletePlots);
     bindOpenRows(results);
     bindShareButtons(results);
     bindCopyButtons(results);
@@ -1256,6 +1290,124 @@ async function openLinkedSharedJob(): Promise<void> {
   }
 }
 
+function openHomeProjectAccess(projectId: string | undefined): void {
+  if (!isUuid(projectId)) {
+    sayNow("Share a document in a Kal Voe project to manage project access.");
+    return;
+  }
+  const url = new URL(SURVEY_ORIGIN);
+  url.searchParams.set("project", projectId);
+  window.location.assign(url);
+}
+
+const localProjectsKey = "plot.home.projects.v1";
+function savedHomeProjects(): { id: string; name: string; count: number }[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(localProjectsKey) ?? "[]");
+    return Array.isArray(raw) ? raw.filter((entry) => entry && localGroupFolder(entry.id) && typeof entry.name === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function openNewHomeProject(): void {
+  const dialog = document.createElement("dialog");
+  dialog.className = "dialog home-import";
+  dialog.setAttribute("aria-label", "New project");
+  dialog.innerHTML = '<h2>New project</h2><form><label>Project name <input name="name" required maxlength="120"></label><p role="status"></p><button type="button" class="p-btn">Cancel</button> <button class="p-btn is-primary">Create project</button></form>';
+  dialog.querySelector("button")!.onclick = () => dialog.close();
+  dialog.querySelector("form")!.onsubmit = (event) => {
+    event.preventDefault();
+    const name = dialog.querySelector("input")!.value.trim();
+    if (!name) return;
+    const id = `local:${crypto.randomUUID()}`;
+    try {
+      localStorage.setItem(localProjectsKey, JSON.stringify([...savedHomeProjects(), { id, name, count: 0 }]));
+    } catch {
+      dialog.querySelector("p")!.textContent = "Plot couldn't save the project on this device.";
+      return;
+    }
+    dialog.close();
+    landingView.destination = "projects";
+    landingView.projectId = id;
+    landingView.query = "";
+    const url = new URL(window.location.href);
+    url.searchParams.set("project", id);
+    window.history.replaceState(null, "", url);
+    render();
+  };
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+function openHomeImport(storageOnly = false): void {
+  const account = suiteState();
+  showHomeImport({
+    storageOnly,
+    email: account.email,
+    projects: account.projects.map((project) => ({ ...project, editable: canEditSuiteProject(project) })),
+    newProject: landingView.destination === "projects" && !landingView.projectId,
+    signIn: openSignIn,
+    microsoft: () => importFromMicrosoft("home", undefined, true),
+    blank: () => openCreateDialog(),
+    project: openNewHomeProject,
+    file: importHomeFile,
+  });
+}
+
+function importHomeFile(file: File): void {
+  const title = file.name.replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]/g, " ").trim();
+  if (/\.kvjob$/i.test(file.name)) {
+    void importHomePackage(file);
+  } else {
+    openCreateDialog(undefined, title, file);
+  }
+}
+
+async function importHomePackage(file: File): Promise<void> {
+  if (state.document || state.busy || loadingWalk) return;
+  const projectId = landingView.projectId;
+  const isCurrent = () => !state.document && landingView.projectId === projectId;
+  try {
+    if (file.size > 150 * 1024 * 1024) throw new Error("Use a package under 150 MB.");
+    const walk = readWalkFile(new Uint8Array(await file.arrayBuffer()), "any");
+    if (!isCurrent()) return;
+    const { title } = walkTransferNames(walk.pkg.job?.name, crypto.randomUUID());
+    const made = newProjectDocument({ name: title });
+    const project = suiteState().projects.find((entry) => entry.id === projectId);
+    const before = project && canEditSuiteProject(project)
+      ? { ...made, project: { ...made.project, suite: { jobId: made.project.id, projectId: project.id, projectName: project.name } } }
+      : made;
+    await reviewWalk(before, walk, isCurrent, async (plan) => {
+      if (!isCurrent() || state.busy) return;
+      state.busy = true;
+      try {
+        const document = await settleWalkImport(before, plan, measureOfUnderlay);
+        if (!isCurrent()) throw new Error("The project changed. Open the package again.");
+        if (before.project.suite && !canEditSuiteProject(suiteState().projects.find((entry) => entry.id === projectId))) {
+          throw new Error("You need edit access to import into this project.");
+        }
+        const saved = await api<PlotResponse>("/api/plots/save", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jobFolder: localGroupFolder(projectId) ?? made.project.id, document,
+            fileName: `${made.project.id}.plt`, create: true, waitForCommit: true }),
+        });
+        state.busy = false;
+        await openExisting(saved.path);
+        await refreshAllPlots({ quiet: true });
+        sayNow(`Imported ${title}.`);
+      } finally {
+        state.busy = false;
+        render();
+      }
+    }, { newDocumentIn: project?.name ?? "Plot" });
+  } catch (error) {
+    sayNow(error instanceof Error ? error.message : "Plot couldn't open that package.", "error");
+  }
+}
+
 function bindHome(): void {
   if (new URLSearchParams(window.location.search).has("job")) queueMicrotask(() => void openLinkedSharedJob());
   const scope = landingScope();
@@ -1271,7 +1423,24 @@ function bindHome(): void {
     const view = target?.closest<HTMLButtonElement>("[data-home-view]");
     const project = target?.closest<HTMLButtonElement>("[data-home-project]");
     const template = target?.closest<HTMLButtonElement>("[data-home-template]")?.dataset.homeTemplate;
-    if (target?.closest("[data-review-walk], [data-review-suite-transfer]")) {
+    const restore = target?.closest<HTMLElement>("[data-home-restore]")?.dataset.homeRestore;
+    const send = target?.closest<HTMLElement>("[data-home-send]");
+    if (restore) {
+      try { updateArchive(restore, false); } catch { sayNow("Plot couldn't restore this document.", "error"); return; }
+      render();
+    } else if (send?.dataset.path) {
+      void openExisting(send.dataset.path).then(() => {
+        if (state.document && state.openPath === send.dataset.path) void sendToSuite(state.document, send.dataset.homeSend === "survey" ? "survey" : "walkthru");
+      });
+    } else if (target?.closest("[data-home-settings]")) {
+      openSettings();
+    } else if (target?.closest("[data-home-storage]")) {
+      openHomeImport(true);
+    } else if (target?.closest("[data-home-access]")) {
+      const row = scope.plots.find((plot) => plot.path);
+      if (row) void openShareFor(row);
+      else openHomeProjectAccess(scope.selectedProject?.id);
+    } else if (target?.closest("[data-review-walk], [data-review-suite-transfer]")) {
       void reviewWalkTransfer();
     } else if (template) {
       openCreateDialog(template);
@@ -3149,13 +3318,13 @@ function bind(): void {
     void createAndSave();
   });
   document.querySelector("[data-empty-create]")?.addEventListener("click", () => {
-    openCreateDialog();
+    openHomeImport();
   });
   document.querySelector("[data-empty-open]")?.addEventListener("click", () => {
     void openPlotsDialog();
   });
   document.querySelector("[data-landing-start='create']")?.addEventListener("click", () => {
-    openCreateDialog();
+    openHomeImport();
   });
   document.querySelector("[data-landing-start='open']")?.addEventListener("click", () => {
     void openPlotsDialog();
@@ -5133,18 +5302,17 @@ function saveToMicrosoft(error?: string): void {
 
 let microsoftNewPlan: File | null = null;
 
-function importFromMicrosoft(mode: "home" | "import", error?: string): void {
+function importFromMicrosoft(mode: "home" | "import", error?: string, connectOnOpen = false): void {
   if (state.busy || (mode === "import" && (!state.document || !state.selectedSheetId || blocksEdits()))) return;
   const path = state.openPath;
   const sheet = state.selectedSheetId;
   closeChromeMenus();
   closePhoneDrawer();
   openOneDriveModal({
-    mode, error, plotPath: mode === "import" ? path : null,
+    mode, error, connectOnOpen, plotPath: mode === "import" ? path : null,
     onImport: (file) => {
       if (mode === "home") {
-        const title = file.name.replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]/g, " ").trim();
-        openCreateDialog(undefined, title, file);
+        importHomeFile(file);
       } else if (path === state.openPath && sheet === state.selectedSheetId) {
         // Let the closed picker release focus before Plot opens an import dialog.
         setTimeout(() => void placeUnderlay(file), 0);
@@ -8976,7 +9144,7 @@ async function createAndSave(): Promise<void> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        jobFolder: hosted ? (!state.document ? localGroupFolder(landingView.projectId) : null) ?? made.project.id : state.jobFolder,
+        jobFolder: (!state.document ? localGroupFolder(landingView.projectId) : null) ?? (hosted ? made.project.id : state.jobFolder),
         document,
         ...(hosted ? { fileName: `${made.project.id}.plt`, create: true, waitForCommit: true } : {}),
       }),
@@ -9364,6 +9532,7 @@ async function boot(): Promise<void> {
     const microsoftPlot = microsoft && new URLSearchParams(window.location.search).get("plot");
     if (microsoft) {
       landingView.projectId = homeProjectId(window.location.search);
+      if (landingView.projectId) landingView.destination = "projects";
       pendingWalk = readWalkTransfer(window.location.search);
       pendingTransfer = readSuiteTransfer(window.location.search);
     }
@@ -9452,6 +9621,7 @@ async function bootSteps(): Promise<void> {
         }
         window.history.replaceState(window.history.state, "", url);
         landingView.projectId = homeProjectId(url.search);
+        if (landingView.projectId) landingView.destination = "projects";
         pendingWalk = readWalkTransfer(url.search);
         pendingTransfer = readSuiteTransfer(url.search);
       }
@@ -9480,7 +9650,7 @@ async function bootSteps(): Promise<void> {
     }
     const resumeProjectDocument = saved.openPath && window.history.state?.projectDocument === saved.openPath;
     const target = plotPathForBoot({
-      dev: import.meta.env.DEV,
+      dev: import.meta.env.DEV && !hostedPlot(),
       requested,
       savedPath: saved.openPath,
       plots: state.plots.map((plot) => plot.path),

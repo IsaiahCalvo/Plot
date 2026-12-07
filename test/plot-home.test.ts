@@ -18,8 +18,18 @@ it("accepts a shared project link by ID and rejects unrelated file names", () =>
   expect(homeProjectId("?plot=local.plt")).toBeNull();
 });
 
+it("starts on Documents and puts Archive by the account menu", () => {
+  const html = renderLandingDeskHtml();
+  expect(html).toContain('data-home-view="documents" aria-current="page"');
+  expect(html.indexOf('data-home-view="documents"')).toBeLessThan(html.indexOf('data-home-view="projects"'));
+  expect(html).toContain('class="home-desktop-archive"');
+  expect(html).toContain('class="home-phone-archive"');
+  expect(html).toContain('aria-label="Account menu"');
+  expect(renderLandingDeskHtml({ destination: "archive" })).toContain("Nothing in Archive");
+});
+
 it("keeps the five Home destinations and opens shared projects by their IDs", () => {
-  const html = renderLandingDeskHtml({ account: {
+  const html = renderLandingDeskHtml({ destination: "projects", account: {
     barHtml: "", noteHtml: "", afterHtml: "",
   }, projects: [{ ...project, count: 1 }] });
   for (const view of ["projects", "documents", "templates", "blocks", "typicals"]) {
@@ -37,7 +47,7 @@ it("shows project files as Documents inside the selected shared project", () => 
   expect(html).toContain("School &amp; Field");
   expect(html).toContain('aria-label="Documents"');
   expect(html).toContain('data-open-path="School/Riser.plt"');
-  expect(html).toContain("New Document");
+  expect(html).toContain("New / Import");
 });
 
 it("shows why a shared project cannot be opened", () => {

@@ -23,8 +23,6 @@ export const OLD_HOME = cleanOrigin(env.VITE_PLOT_OLD_HOME) ?? "https://plot-tau
  */
 export const NEW_HOMES: readonly string[] = parseHomes(env.VITE_PLOT_NEW_HOMES, OLD_HOME);
 
-/** When "1", the old address shows a banner that Plot moved (set at switch time). */
-export const ANNOUNCE_MOVE = env.VITE_PLOT_ANNOUNCE_MOVE === "1";
 
 /** `https://host` (or `http://localhost:port`) with no path; null for anything else. */
 export function cleanOrigin(value: string | null | undefined): string | null {

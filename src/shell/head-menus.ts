@@ -85,8 +85,7 @@ function popHtml(key: HeadMenu, label: string, inner: string): string {
 export function shareExportItems(view: AccountView): HeadItem[] {
   const share = shareMenuItems(view);
   const exports: HeadItem[] = exportItems.map(([id, label, glyph]) => ({ id: `export-${id}`, label: EXPORT_WORDS[id] ?? label, icon: glyph }));
-  const sends = exports.findIndex((item) => item !== "rule" && item.id === "export-survey");
-  exports.splice(sends, 0, "rule");
+  exports.splice(2, 0, "rule");
   return [...share, ...(share.length ? ["rule" as const] : []), ...exports];
 }
 
@@ -201,6 +200,8 @@ export function installHeadMenus(actions: HeadActions): void {
 }
 
 const exportItems = [
+  ["survey", "Send to Survey", "share"],
+  ["walkthru", "Send to Walkthru", "share"],
   ["pdf", "PDF", "file"],
   ["pptx", "PowerPoint (.pptx)", "sheet"],
   ["xlsx", "Excel Schedules (.xlsx)", "sheet"],
@@ -208,8 +209,6 @@ const exportItems = [
   ["excel-sync", "Sync Excel workbook", "sheet"],
   ["dxf", "CAD (.dxf)", "ruler"],
   ["microsoft", saveMicrosoftLabel, "save"],
-  ["survey", "Send to Survey", "share"],
-  ["walkthru", "Send to Walkthru", "share"],
   ["kvjob", "Download Survey package (.kvjob)", "fileDown"],
   ["backup", "Save backup", "save"],
 ] as const satisfies readonly (readonly [string, string, IconName])[];
@@ -228,7 +227,7 @@ const EXPORT_WORDS: Partial<Record<ExportFormat, string>> = {
 export function exportMenuHtml(canExportCad: boolean): string {
   return `<dialog class="dialog export-menu" aria-labelledby="export-menu-title">
     <div class="export-menu-head"><h2 id="export-menu-title">Export</h2><form method="dialog"><button class="p-btn is-icon" aria-label="Close Export">${icon("x", 16)}</button></form></div>
-    ${exportItems.map(([id, label, glyph]) => `${id === "survey" ? '<div class="menu-rule"></div>' : ""}
+    ${exportItems.map(([id, label, glyph]) => `${id === "pdf" ? '<div class="menu-rule"></div>' : ""}
       <button type="button" class="menu-item" data-export-format="${id}" ${id === "dxf" && !canExportCad ? 'disabled title="Open a drawing to export CAD"' : ""}>${icon(glyph, 16)}<span>${label}</span></button>`).join("")}
   </dialog>`;
 }
