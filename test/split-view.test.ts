@@ -249,7 +249,8 @@ describe("split view: wiring", () => {
 
   it("paints the view panes after every paint of the app", () => {
     const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
-    expect(main).toMatch(/function render\(\): void \{\s+paintSerial \+= 1;[\s\S]{0,200}syncSplitView\(\);/);
+    const render = main.match(/^function render\(\): void \{([\s\S]*?)^\}/m)?.[1];
+    expect(render).toMatch(/^  paintSerial \+= 1;[\s\S]*?^  syncSplitView\(\);/m);
     expect(main).toContain("installSplitView(");
   });
 

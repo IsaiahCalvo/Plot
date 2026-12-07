@@ -194,14 +194,15 @@ describe("look pass six: plan tags, backbones, the count's gap, the Patching not
     expect(closetPlanOf(school as never).backbones.length).toBeGreaterThan(0);
   });
 
-  it("the Device Count's Total says what it leaves out, and says nothing when it leaves nothing out", () => {
+  it("the Device Count's Total reconciles plotted devices and calls out exclusions", () => {
+    const plotted = "Plotted: 52 field devices + 2 head-end controllers = 54 devices.";
     const before = setScheduleOf(school, "bom").total!;
-    expect(before.at(-1)).toBe("");
+    expect(before.at(-1)).toBe(plotted);
     const pick = school.devices.find((device) => device.placement.kind === "placed" && setScheduleOf(school, "camera").groups.some((group) => group.rows.some((row) => row.deviceIds.includes(device.id))))!;
     const doc = { ...school, devices: school.devices.map((device) => (device.id === pick.id ? { ...device, status: "existing" as const } : device)) } as PlotDocument;
     const after = setScheduleOf(doc, "bom").total!;
     expect(Number(after[5])).toBe(Number(before[5]) - 1);
-    expect(after.at(-1)).toBe("New work only. The plans and Legend also show 1 existing");
+    expect(after.at(-1)).toBe(`New work only. The plans and Legend also show 1 existing. ${plotted}`);
   });
 
   it("the Patching note prints at 4.5 pt or more on an 11x17 half-size set", () => {
