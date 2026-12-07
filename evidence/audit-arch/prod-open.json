@@ -1,0 +1,18 @@
+{
+  "label": "prod-open",
+  "url": "http://127.0.0.1:4173/?plot=Big%20Hospital%2FBig%20Hospital.plt",
+  "status": 200,
+  "loadMs": 417,
+  "toUiMs": 2725,
+  "wallMs": 4027,
+  "href": "http://127.0.0.1:4173/",
+  "title": "Plot",
+  "hasViewport": true,
+  "hasProject": true,
+  "signIn": true,
+  "devices": 491,
+  "boot": null,
+  "body": "B\nB01\nB02\nB03\nB04\nB05\nB06\nB07\nB08\nB09\nB10\nB11\nB12\nB13\nB14\nB15\nB16\nB17\nB18\nB19\nB20\nB21\nB22\nB23\nB24\nB25\nB26\nB27\nB28\nB29\nB30\nB31\nB32\nC\nC01\nC02\nC03\nC04\nC05\nC06\nC07\nC08\nC09\nC10\nC11\nC12\nC13\nG\nG01\nG02\nH\nH01\nH02\nH03\nH04\nH05\nH06\nH07\nH08\nH09\nH10\nH11\n",
+  "errors": [],
+  "shot": "/tmp/plot-qa-evidence/evidence/audit-arch/prod-open.png"
+}

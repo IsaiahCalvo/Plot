@@ -1,0 +1,18 @@
+{
+  "label": "kalvoe-nightly-open",
+  "url": "https://plot.kalvoe.com/?nightly=1",
+  "status": 200,
+  "loadMs": 470,
+  "toUiMs": 3,
+  "wallMs": 2202,
+  "href": "https://plot.kalvoe.com/",
+  "title": "Plot — Kal Voe",
+  "hasViewport": true,
+  "hasProject": true,
+  "signIn": true,
+  "devices": 46,
+  "boot": null,
+  "body": "Home\nSample School\nIssue Revision 1\nA\nA01\nA02\nA03\nB\nB01\nB02\nC\nC01\nC02\nD\nD01\nD02\nG\nG01\nG02\nG03\nG04\nG05\nG06\nG07\nH\nH01\nL\nL01\nO\nO01\nO02\nT\nT01\nTO IDF 1\nTO MDF\nCR-1-01\nL\nA1\nCR-1-02\nL\nA1\nCR-1-03\nL\nA1\nCR-1-04\nL\nA1\nCR-1-05\nL\nA1\nCR-1-06\nL\nA1\nC-1-01\nA",
+  "errors": [],
+  "shot": "/tmp/plot-qa-evidence/evidence/audit-arch/kalvoe-nightly-open.png"
+}

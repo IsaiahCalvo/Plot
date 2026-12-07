@@ -1,0 +1,250 @@
+{
+  "file": "/tmp/plot-qa-evidence/evidence/audit-arch/heap-schedule.heapsnapshot",
+  "nodeCount": 10005645,
+  "hasDetachednessField": true,
+  "detachedTotal": 45188,
+  "detachedNamed": [
+    {
+      "name": "SVGSVGElement",
+      "count": 2745
+    },
+    {
+      "name": "SVGPathElement",
+      "count": 2488
+    },
+    {
+      "name": "SVGCircleElement",
+      "count": 1446
+    },
+    {
+      "name": "SVGTextElement",
+      "count": 1160
+    },
+    {
+      "name": "<span class=\"device-label is-bubble\" aria-hidden=\"true\" data-bubble-px=\"44.51\" style=\"width: 44.51px; height: 44.51px; --tag-px: 13.09; --tag-dx: -29.13; --tag-dy: -79.14;\">",
+      "count": 834
+    },
+    {
+      "name": "SVGRectElement",
+      "count": 786
+    },
+    {
+      "name": "SVGUseElement",
+      "count": 508
+    },
+    {
+      "name": "<span>",
+      "count": 378
+    },
+    {
+      "name": "Comment",
+      "count": 315
+    },
+    {
+      "name": "SVGSymbolElement",
+      "count": 284
+    },
+    {
+      "name": "<span class=\"tile-fig\">",
+      "count": 236
+    },
+    {
+      "name": "<span class=\"tile-name\">",
+      "count": 236
+    },
+    {
+      "name": "<span class=\"tile-series\">",
+      "count": 236
+    },
+    {
+      "name": "<kbd>",
+      "count": 132
+    },
+    {
+      "name": "<div class=\"pp-row\">",
+      "count": 78
+    },
+    {
+      "name": "<span class=\"pp-label\">",
+      "count": 78
+    },
+    {
+      "name": "<div class=\"pp-val\">",
+      "count": 78
+    },
+    {
+      "name": "<span class=\"device-label is-bubble\" aria-hidden=\"true\" data-bubble-px=\"44.51\" style=\"width: 44.51px; height: 44.51px; --tag-px: 13.09; --tag-dx: -29.13; --tag-dy: 20.88;\">",
+      "count": 63
+    },
+    {
+      "name": "<span class=\"sc-card-ic\">",
+      "count": 42
+    },
+    {
+      "name": "<span class=\"sc-card-text\">",
+      "count": 42
+    },
+    {
+      "name": "<span class=\"sc-card-title\">",
+      "count": 42
+    },
+    {
+      "name": "<span class=\"sc-card-sub num\">",
+      "count": 42
+    },
+    {
+      "name": "SVGLineElement",
+      "count": 38
+    },
+    {
+      "name": "<span class=\"sc-card-sync\" data-card-sync=\"\" hidden=\"\" title=\"Matches the plan.\" aria-label=\"Matches the plan.\">",
+      "count": 38
+    },
+    {
+      "name": "SVGGElement",
+      "count": 33
+    },
+    {
+      "name": "<tr>",
+      "count": 33
+    },
+    {
+      "name": "<p class=\"menu-group\">",
+      "count": 28
+    },
+    {
+      "name": "<div class=\"pp-body\">",
+      "count": 28
+    },
+    {
+      "name": "<b>",
+      "count": 26
+    },
+    {
+      "name": "<div class=\"pane-body is-flush\">",
+      "count": 24
+    }
+  ],
+  "retainersOfSample": [
+    {
+      "name": "object:Object",
+      "count": 3612
+    },
+    {
+      "name": "native:Text",
+      "count": 3584
+    },
+    {
+      "name": "native:CSSStyleDeclaration",
+      "count": 3299
+    },
+    {
+      "name": "native:DOMTokenList",
+      "count": 1130
+    },
+    {
+      "name": "native:DOMStringMap",
+      "count": 800
+    },
+    {
+      "name": "native:SVGSVGElement",
+      "count": 555
+    },
+    {
+      "name": "object:system / Context / scope @16277875",
+      "count": 540
+    },
+    {
+      "name": "native:Comment",
+      "count": 408
+    },
+    {
+      "name": "native:blink::HeapVectorBacking<cppgc::internal::BasicMember<blink::ListedElement, cppgc::internal::StrongMemberTag, cppgc::internal::DijkstraWriteBarrierPolicy>>",
+      "count": 361
+    },
+    {
+      "name": "native:<span class=\"device-label is-bubble\" aria-hidden=\"true\" data-bubble-px=\"44.51\" style=\"width: 44.51px; height: 44.51px; --tag-px: 13.09; --tag-dx: -29.13; --tag-dy: -79.14;\">",
+      "count": 278
+    },
+    {
+      "name": "object:system / Context / scope @15757121",
+      "count": 263
+    },
+    {
+      "name": "object:Array",
+      "count": 233
+    },
+    {
+      "name": "array:(object elements)",
+      "count": 233
+    },
+    {
+      "name": "native:<span class=\"tile-fig\">",
+      "count": 113
+    },
+    {
+      "name": "native:<span class=\"tab-section-letter\">",
+      "count": 107
+    },
+    {
+      "name": "native:<span>",
+      "count": 94
+    },
+    {
+      "name": "object:system / Context / scope @16548591",
+      "count": 93
+    },
+    {
+      "name": "native:blink::LayoutFlexibleBox",
+      "count": 74
+    },
+    {
+      "name": "object:system / Context / scope @21967591",
+      "count": 63
+    },
+    {
+      "name": "object:HTMLButtonElement",
+      "count": 62
+    },
+    {
+      "name": "native:<div class=\"pane-body is-flush\">",
+      "count": 58
+    },
+    {
+      "name": "native:<kbd>",
+      "count": 50
+    },
+    {
+      "name": "native:<span class=\"sc-card-ic\">",
+      "count": 41
+    },
+    {
+      "name": "native:<span class=\"sc-card-text\">",
+      "count": 41
+    },
+    {
+      "name": "native:<span class=\"sc-card-sync\" data-card-sync=\"\" hidden=\"\" title=\"Matches the plan.\" aria-label=\"Matches the plan.\">",
+      "count": 37
+    },
+    {
+      "name": "native:<div class=\"panel-head\">",
+      "count": 34
+    },
+    {
+      "name": "native:<i hidden=\"\" data-pane-unbuilt=\"\">",
+      "count": 34
+    },
+    {
+      "name": "native:blink::CheckboxInputType",
+      "count": 28
+    },
+    {
+      "name": "native:<button type=\"button\" class=\"sheet-tab\" role=\"tab\" tabindex=\"-1\" data-open-sheet=\"H10\" data-sheet-tab=\"H10\" data-patching=\"false\" aria-selected=\"false\" aria-current=\"false\" data-tip=\"Panel Type B Layout Details\" data-tip-key=\"H10\" data-tip-side=\"bottom\">",
+      "count": 27
+    },
+    {
+      "name": "native:<button type=\"button\" class=\"sheet-tab\" role=\"tab\" tabindex=\"-1\" data-open-sheet=\"H9\" data-sheet-tab=\"H9\" data-patching=\"false\" aria-selected=\"false\" aria-current=\"false\" data-tip=\"Panel Type A Layout Details\" data-tip-key=\"H09\" data-tip-side=\"bottom\">",
+      "count": 27
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "sha": "59c57b9b1",
+  "probe": "one Door Schedule open then Escape on production dist of Nightly",
+  "paints": {
+    "before": { "full": 8, "patch": 2 },
+    "afterSchedulesPanel": { "full": 8, "patch": 2 },
+    "afterDoorOpen": { "full": 8, "patch": 3 },
+    "afterEscape": { "full": 8, "patch": 3 }
+  },
+  "afterOpenAttached": { "worksheets": 1, "tds": 1025 },
+  "note": "Boot already ran 8 full paints. First Door Schedule open is one patch. Escape did not close the card."
+}

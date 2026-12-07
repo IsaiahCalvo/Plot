@@ -136,6 +136,52 @@ First drop click opened Add a Page (hit the tab +). Retry landed C-1-72.
 
 JS heap after GC is not a 30 MB+ leak by the script’s own bar. DOM nodes and listeners rise linearly the whole session.
 
+## Pass 4 — 2026-12-07 (production build, #789 root cause)
+
+Nightly still measured at `85c5d4a9b` for the leak isolation (workspace dist). Hosted Nightly later moved to `59c57b9b1` (KAL-908 layout). Production preview: `vite build` → `/workspace/dist` served at `127.0.0.1:4173` with `/api` proxied to Vite `:5173`. Heap snapshots kept local only (500–575 MB; not git).
+
+### Fair open (not cold Vite)
+
+| Host | Job | load ms | to viewport ms | wall ms | devices |
+| --- | --- | ---: | ---: | ---: | ---: |
+| production dist `127.0.0.1:4173` | Big Hospital | 417 | 2,725 | **4,027** | 491 |
+| `https://plot.kalvoe.com/?nightly=1` (read-only, no sign-in wall) | Sample School | 470 | (home chrome already painted) | **2,202** | 46 |
+
+Cold Vite Big Hospital open was 24,375 ms. Do not use that number. Hosted Sample School ~2.2 s matches old PERF.md ~2,235 ms order of magnitude; production Big Hospital (500 devices, local dist, no CDN) is **4.0 s**.
+
+### #789 harness isolation (`leak-isolate.json`)
+
+Clicks through `page.evaluate` / `mouse.wheel` / evaluated coordinates. GC before each sample. Production build.
+
+| Arm | loops | Δ Nodes | Δ attached | Δ detached est. | Δ listeners |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| idle (wait only) | 40 | **0** | 0 | 0 | **0** |
+| pan (wheel on viewport) | 40 | 7 | 4 | 3 | 8 |
+| drop + Undo (no locators) | 20 | 12,043 | 3 | 12,040 | 482 |
+| Door Schedule open/close | 40 | **526,611** | −1,180 | 527,791 | **19,944** |
+| Door Schedule + heap | 8 | 136,770 | 1 | 136,769 | 4,614 |
+
+Idle proves the wait loop is not the leak. Pan is not the leak. Schedule open/close matches the original 30-minute curve (13k → 493k nodes, 1k → 22k listeners). Drop+Undo is a smaller second leak (~600 detached nodes per drop).
+
+### Heap snapshot after 8 schedule open/closes (`heap-schedule-groups.json`)
+
+Chrome `detachedness` field: **45,188** marked nodes (Performance Nodes − attached was 142,716; the extra is mostly unmarked descendants / text). Groups:
+
+| Group | detached count |
+| --- | ---: |
+| table (`<td>`/`<tr>`/`<table>`) | **21,074** |
+| SVG | 9,502 |
+| device-marks / device-label | 5,358 |
+| button | 2,552 |
+| jspreadsheet-classed (`jss_*`) | 1,532 |
+| stencil tiles | 708 |
+| schedule chrome (`sc-card`) | 537 |
+| sheet tabs | 477 |
+
+Smoking gun: **21 detached `table.jss_worksheet`** and **21 `div.jss_contextmenu`** after 8 Door Schedule open/closes.
+
+Root-cause component: `src/sheet/schedule-grid.ts` `dropGrid` → `jspreadsheet.destroy(host, false)`. jspreadsheet-ce only calls `destroyEvents` (document mouse/key listeners) when the second argument is true. Plot parks one grid per kind in `spares`, but worksheets still multiply. Secondary: `src/main.ts` full paint (`stashScheduleGrid(); app.innerHTML = fillSlots(paint)`), which detaches the previous desk (SVG plan, device bubbles, stencil, sheet tabs) when the schedule dock is a mode-flip.
+
 ## GitHub issues already covering Japanese PDF drawing
 
 - [#694](https://github.com/IsaiahCalvo/Plot/issues/694) closed: blank Japanese/emoji in Issue PDF (Noto subsetter). Tests `test/issue-pdf-unicode-694.test.ts` pass on this branch.

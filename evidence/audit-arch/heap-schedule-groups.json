@@ -1,0 +1,218 @@
+{
+  "file": "/tmp/plot-qa-evidence/evidence/audit-arch/heap-schedule.heapsnapshot",
+  "detachedTotal": 45188,
+  "groups": [
+    {
+      "name": "table",
+      "count": 21074
+    },
+    {
+      "name": "svg",
+      "count": 9502
+    },
+    {
+      "name": "device-marks",
+      "count": 5358
+    },
+    {
+      "name": "button",
+      "count": 2552
+    },
+    {
+      "name": "jspreadsheet",
+      "count": 1532
+    },
+    {
+      "name": "other",
+      "count": 1386
+    },
+    {
+      "name": "div",
+      "count": 864
+    },
+    {
+      "name": "stencil-tiles",
+      "count": 708
+    },
+    {
+      "name": "span",
+      "count": 655
+    },
+    {
+      "name": "properties-panel",
+      "count": 543
+    },
+    {
+      "name": "schedule-chrome",
+      "count": 537
+    },
+    {
+      "name": "sheet-tabs",
+      "count": 477
+    }
+  ],
+  "jspreadsheetExamples": [
+    {
+      "name": "<td data-x=\"12\" data-y=\"49\" class=\"jss_dropdown\">",
+      "count": 1
+    },
+    {
+      "name": "<td data-x=\"13\" data-y=\"49\" class=\"jss_dropdown\">",
+      "count": 1
+    },
+    {
+      "name": "<td data-x=\"12\" data-y=\"50\" class=\"jss_dropdown\">",
+      "count": 1
+    },
+    {
+      "name": "<td data-x=\"13\" data-y=\"50\" class=\"jss_dropdown\">",
+      "count": 1
+    },
+    {
+      "name": "<div class=\"sc-grid jss_spreadsheet jtabs jtabs-animation\" data-schedule-grid=\"lens\" data-paint-kept=\"\" data-key-x=\"0\" tabindex=\"0\">",
+      "count": 1
+    },
+    {
+      "name": "<div class=\"sc-grid jss_spreadsheet jtabs jtabs-animation\" data-schedule-grid=\"zones\" data-paint-kept=\"\" data-key-x=\"0\" tabindex=\"0\">",
+      "count": 1
+    },
+    {
+      "name": "<div class=\"sc-grid jss_spreadsheet jtabs jtabs-animation\" data-schedule-grid=\"amps\" data-paint-kept=\"\" data-key-x=\"0\" tabindex=\"0\">",
+      "count": 1
+    },
+    {
+      "name": "<div class=\"sc-grid jss_spreadsheet jtabs jtabs-animation\" data-schedule-grid=\"stations\" data-paint-kept=\"\" data-key-x=\"0\" tabindex=\"0\">",
+      "count": 1
+    },
+    {
+      "name": "<td data-x=\"12\" data-y=\"48\" class=\"jss_dropdown\">",
+      "count": 1
+    },
+    {
+      "name": "<td data-x=\"13\" data-y=\"48\" class=\"jss_dropdown\">",
+      "count": 1
+    },
+    {
+      "name": "<div class=\"sc-grid jss_spreadsheet jtabs jtabs-animation\" data-schedule-grid=\"bom\" data-paint-kept=\"\" data-key-x=\"0\" tabindex=\"0\">",
+      "count": 1
+    },
+    {
+      "name": "<div class=\"jss_contextmenu jcontextmenu\">",
+      "count": 21
+    },
+    {
+      "name": "<td data-x=\"13\" data-y=\"47\" class=\"jss_dropdown\">",
+      "count": 1
+    },
+    {
+      "name": "<td data-x=\"10\" data-y=\"71\" class=\"jss_dropdown\">",
+      "count": 1
+    },
+    {
+      "name": "<td data-x=\"15\" data-y=\"71\" class=\"jss_dropdown\">",
+      "count": 1
+    },
+    {
+      "name": "<td data-x=\"24\" data-y=\"71\" class=\"jss_dropdown\">",
+      "count": 1
+    },
+    {
+      "name": "<td data-x=\"1\" data-y=\"32\" class=\"jss_dropdown\" style=\"text-align: left;\">",
+      "count": 1
+    },
+    {
+      "name": "<td data-x=\"11\" data-y=\"31\" class=\"jss_dropdown\" style=\"text-align: left;\">",
+      "count": 1
+    },
+    {
+      "name": "<td data-x=\"10\" data-y=\"31\" class=\"jss_dropdown\" style=\"text-align: left;\">",
+      "count": 1
+    },
+    {
+      "name": "<td data-x=\"1\" data-y=\"31\" class=\"jss_dropdown\" style=\"text-align: left;\">",
+      "count": 1
+    }
+  ],
+  "tableExamples": [
+    {
+      "name": "<tr>",
+      "count": 33
+    },
+    {
+      "name": "<table class=\"jss_worksheet jss_overflow\" cellpadding=\"0\" cellspacing=\"0\" unselectable=\"yes\">",
+      "count": 21
+    },
+    {
+      "name": "<tr data-y=\"1\">",
+      "count": 12
+    },
+    {
+      "name": "<tr data-y=\"0\">",
+      "count": 11
+    },
+    {
+      "name": "<tr data-y=\"2\">",
+      "count": 11
+    },
+    {
+      "name": "<tr data-y=\"3\">",
+      "count": 11
+    },
+    {
+      "name": "<tr data-y=\"4\">",
+      "count": 11
+    },
+    {
+      "name": "<tr data-y=\"5\">",
+      "count": 11
+    },
+    {
+      "name": "<tr data-y=\"6\">",
+      "count": 11
+    },
+    {
+      "name": "<tr data-y=\"7\">",
+      "count": 11
+    },
+    {
+      "name": "<tr data-y=\"8\">",
+      "count": 11
+    },
+    {
+      "name": "<tr data-y=\"9\">",
+      "count": 11
+    },
+    {
+      "name": "<tr data-y=\"10\">",
+      "count": 11
+    },
+    {
+      "name": "<tr data-y=\"11\">",
+      "count": 11
+    },
+    {
+      "name": "<tr data-y=\"12\">",
+      "count": 11
+    },
+    {
+      "name": "<tr data-y=\"13\">",
+      "count": 10
+    },
+    {
+      "name": "<tr data-y=\"14\">",
+      "count": 10
+    },
+    {
+      "name": "<tr data-y=\"15\">",
+      "count": 10
+    },
+    {
+      "name": "<tr data-y=\"16\">",
+      "count": 10
+    },
+    {
+      "name": "<tr data-y=\"17\">",
+      "count": 10
+    }
+  ]
+}

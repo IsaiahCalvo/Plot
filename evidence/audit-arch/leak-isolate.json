@@ -1,0 +1,256 @@
+{
+  "base": "http://127.0.0.1:4174",
+  "loops": 8,
+  "open": {
+    "note": "open",
+    "Nodes": 13377,
+    "JSEventListeners": 1091,
+    "Documents": 2,
+    "JSHeapUsedSize": 113890192,
+    "attached": 7379,
+    "detachedEstimate": 5998,
+    "devices": 491,
+    "jexcel": 0,
+    "tds": 20,
+    "svgs": 1239,
+    "scheduleCards": 0,
+    "top": [
+      {
+        "k": "svg",
+        "n": 1239
+      },
+      {
+        "k": "path",
+        "n": 1139
+      },
+      {
+        "k": "circle",
+        "n": 723
+      },
+      {
+        "k": "text",
+        "n": 580
+      },
+      {
+        "k": "BUTTON.device-mark",
+        "n": 491
+      },
+      {
+        "k": "rect",
+        "n": 372
+      },
+      {
+        "k": "SPAN.device-label",
+        "n": 313
+      },
+      {
+        "k": "use",
+        "n": 260
+      },
+      {
+        "k": "SPAN",
+        "n": 197
+      },
+      {
+        "k": "symbol",
+        "n": 142
+      },
+      {
+        "k": "BUTTON.menu-item",
+        "n": 125
+      },
+      {
+        "k": "BUTTON.tile",
+        "n": 118
+      },
+      {
+        "k": "SPAN.tile-fig",
+        "n": 118
+      },
+      {
+        "k": "SPAN.tile-name",
+        "n": 118
+      },
+      {
+        "k": "SPAN.tile-series",
+        "n": 118
+      }
+    ]
+  },
+  "openSnap": null,
+  "arms": [
+    {
+      "arm": "schedule",
+      "before": {
+        "note": "schedule-before",
+        "Nodes": 13377,
+        "JSEventListeners": 1091,
+        "Documents": 2,
+        "JSHeapUsedSize": 113942376,
+        "attached": 7379,
+        "detachedEstimate": 5998,
+        "devices": 491,
+        "jexcel": 0,
+        "tds": 20,
+        "svgs": 1239,
+        "scheduleCards": 0,
+        "top": [
+          {
+            "k": "svg",
+            "n": 1239
+          },
+          {
+            "k": "path",
+            "n": 1139
+          },
+          {
+            "k": "circle",
+            "n": 723
+          },
+          {
+            "k": "text",
+            "n": 580
+          },
+          {
+            "k": "BUTTON.device-mark",
+            "n": 491
+          },
+          {
+            "k": "rect",
+            "n": 372
+          },
+          {
+            "k": "SPAN.device-label",
+            "n": 313
+          },
+          {
+            "k": "use",
+            "n": 260
+          },
+          {
+            "k": "SPAN",
+            "n": 197
+          },
+          {
+            "k": "symbol",
+            "n": 142
+          },
+          {
+            "k": "BUTTON.menu-item",
+            "n": 125
+          },
+          {
+            "k": "BUTTON.tile",
+            "n": 118
+          },
+          {
+            "k": "SPAN.tile-fig",
+            "n": 118
+          },
+          {
+            "k": "SPAN.tile-name",
+            "n": 118
+          },
+          {
+            "k": "SPAN.tile-series",
+            "n": 118
+          }
+        ]
+      },
+      "after": {
+        "note": "schedule-after",
+        "Nodes": 101593,
+        "JSEventListeners": 3784,
+        "Documents": 4,
+        "JSHeapUsedSize": 122423688,
+        "attached": 7380,
+        "detachedEstimate": 94213,
+        "devices": 491,
+        "jexcel": 0,
+        "tds": 20,
+        "svgs": 1239,
+        "scheduleCards": 0,
+        "top": [
+          {
+            "k": "svg",
+            "n": 1239
+          },
+          {
+            "k": "path",
+            "n": 1139
+          },
+          {
+            "k": "circle",
+            "n": 723
+          },
+          {
+            "k": "text",
+            "n": 580
+          },
+          {
+            "k": "BUTTON.device-mark",
+            "n": 491
+          },
+          {
+            "k": "rect",
+            "n": 372
+          },
+          {
+            "k": "SPAN.device-label",
+            "n": 313
+          },
+          {
+            "k": "use",
+            "n": 260
+          },
+          {
+            "k": "SPAN",
+            "n": 197
+          },
+          {
+            "k": "symbol",
+            "n": 142
+          },
+          {
+            "k": "BUTTON.menu-item",
+            "n": 125
+          },
+          {
+            "k": "BUTTON.tile",
+            "n": 118
+          },
+          {
+            "k": "SPAN.tile-fig",
+            "n": 118
+          },
+          {
+            "k": "SPAN.tile-name",
+            "n": 118
+          },
+          {
+            "k": "SPAN.tile-series",
+            "n": 118
+          }
+        ]
+      },
+      "deltaNodes": 88216,
+      "deltaAttached": 1,
+      "deltaDetached": 88215,
+      "deltaListeners": 2693,
+      "snapshot": null
+    }
+  ],
+  "nightlyAfter": {
+    "sha": "59c57b9b1",
+    "idle20": {
+      "deltaNodes": 0,
+      "deltaListeners": 0
+    },
+    "schedule8": {
+      "deltaNodes": 88216,
+      "deltaAttached": 1,
+      "deltaDetached": 88215,
+      "deltaListeners": 2693
+    }
+  }
+}
