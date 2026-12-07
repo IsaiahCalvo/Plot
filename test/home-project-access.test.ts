@@ -46,3 +46,9 @@ it("uses Survey's avatar color for the signed-in user ID", () => {
   expect(homeNavHtml("documents", profile)).toContain(color);
   expect(homeNavHtml("documents", { ...profile, email: "new.address@example.com" })).toContain(color);
 });
+
+it("renders the account settings window on Home before a drawing is open", () => {
+  const html = renderLandingDeskHtml();
+  expect(html).toContain("data-home-settings");
+  expect(html).toContain('data-rail-window-pop="settings" hidden');
+});

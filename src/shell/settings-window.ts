@@ -64,10 +64,15 @@ export function generalHtml(view: AccountView = accountView()): string {
   const account = view.email
     ? group("Account", row("Sign out of Plot", `<button type="button" class="p-btn" data-settings-act="sign-out">Sign out</button>`, "Your Project files stay on this computer."))
     : "";
+  const hosted = typeof document !== "undefined" && document.documentElement?.dataset.plotHosted !== undefined;
+  const downloads = hosted ? group("Browser jobs",
+    `<button type="button" class="p-btn" data-download-browser-jobs>${icon("fileDown", 14)}Download my jobs as a file</button>
+    <div class="settings-row-hint" role="status" data-download-browser-jobs-status></div>`) : "";
   return [
     group("Profile", profileHtml(view)),
     group("Appearance", `<p class="settings-row-hint">Saved on this computer.</p>${appearanceChoicesHtml(undefined, "settings-appearance")}`, "settings-appearance"),
     account,
+    downloads,
   ].join("");
 }
 

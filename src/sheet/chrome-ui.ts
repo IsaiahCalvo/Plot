@@ -13,6 +13,7 @@ import type { CrossAppAsset } from "../suite/suite-transfer.ts";
 import { homeCrossAppAssetsHtml, homeBlocksHtml, homeNavHtml, homeTitle, homeTypicalsHtml, projectsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
 import { homeTemplatesHtml } from "../shell/job-templates.ts";
 import { docPreviewHtml, docRowHtml } from "../shell/home-docs.ts";
+import { settingsWindowHtml } from "../shell/settings-window.ts";
 
 /**
  * What is left of version 1's chrome: the File menu, the two file dialogs, the
@@ -499,7 +500,6 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
   const plots = input.plots ?? [];
   const destination = input.destination ?? (input.selectedProject ? "projects" : "documents");
   const selected = destination === "projects" ? input.selectedProject : undefined;
-  const hosted = typeof document !== "undefined" && "plotHosted" in document.documentElement.dataset;
   const count = selected ? countWords(plots.length + (input.crossAppAssets?.length ?? 0), "document")
     : destination === "documents" && plots.length ? countWords(plots.length, "document")
       : destination === "projects" && input.projects?.length ? countWords(input.projects.length, "project") : "";
@@ -521,7 +521,7 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
       <div class="desk landing" data-desk="empty" tabindex="-1">
         <div class="landing-page home-shell" data-empty-desk>
           <div class="landing-layout">
-          ${homeNavHtml(destination, input.profile, hosted)}
+          ${homeNavHtml(destination, input.profile)}
           <main class="landing-body home-main">
             ${selected || input.projectMessage ? `<nav class="home-breadcrumb" aria-label="Breadcrumb"><button type="button" class="p-btn is-ghost" data-home-view="projects">${icon("chevLeft", 14)}Projects</button></nav>` : ""}
             <header class="home-head">
@@ -543,6 +543,7 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
           </div>
         </div>
       </div>
+      ${settingsWindowHtml()}
     </div>`;
 }
 

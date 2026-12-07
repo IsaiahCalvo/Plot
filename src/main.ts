@@ -1610,7 +1610,7 @@ function bindHome(): void {
     const restore = target?.closest<HTMLElement>("[data-home-restore]")?.dataset.homeRestore;
     const send = target?.closest<HTMLElement>("[data-home-send]");
     layout.querySelectorAll<HTMLDetailsElement>(".home-profile[open]").forEach((menu) => {
-      if (send || !menu.contains(target)) menu.open = false;
+      if (send || target?.closest(".home-profile-menu button") || !menu.contains(target)) menu.open = false;
     });
     const surveyImport = target?.closest<HTMLButtonElement>("[data-home-survey-import]");
     if (surveyImport && scope.selectedProject) {

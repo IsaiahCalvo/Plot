@@ -59,7 +59,7 @@ function avatarFill(id: string): string {
   return avatarFills[((hash ^ (hash >>> 16)) >>> 0) % avatarFills.length]!;
 }
 
-export function homeNavHtml(selection: HomeDestination, profile?: HomeProfile, hosted = false): string {
+export function homeNavHtml(selection: HomeDestination, profile?: HomeProfile): string {
   const button = (id: HomeDestination, label: string, glyph: Parameters<typeof icon>[0]) =>
     `<button type="button" class="home-nav-row" data-home-view="${id}" ${id === selection ? 'aria-current="page"' : ""}>${icon(glyph, 14)}<span>${label}</span></button>`;
   const email = profile?.email;
@@ -83,7 +83,6 @@ export function homeNavHtml(selection: HomeDestination, profile?: HomeProfile, h
           <button type="button" class="p-btn is-ghost" data-home-settings>Settings / Account</button>
           <button type="button" class="p-btn is-ghost" data-home-storage>Connected Storage</button>
           <div class="home-phone-archive">${button("archive", "Archive", "clock")}</div>
-          ${hosted ? `<button type="button" class="p-btn is-ghost" data-download-browser-jobs>${icon("fileDown", 14)}Download my jobs as a file</button><span role="status" data-download-browser-jobs-status></span>` : ""}
           ${email ? '<button type="button" class="p-btn is-ghost" data-suite-sign-out>Sign out</button>' : '<button type="button" class="p-btn is-ghost" data-suite-sign-in>Sign in</button>'}
         </div>
       </details>
