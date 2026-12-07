@@ -6,6 +6,12 @@
    own colours and states (SUITE-RULES, "Where each app keeps it"): hover
    --fill, pressed --pressed, selected --accent-wash, focus --focus-ring.  */
 
+.is-landing .landing-page.home-shell {
+  /* The desk scrolls on its own; Home fills it, so each card scrolls inside, as Survey's hub. */
+  height: 100%;
+  min-height: 0;
+}
+
 .home-shell .landing-layout {
   display: grid;
   grid-template-columns: 168px minmax(0, 1fr);
@@ -214,7 +220,7 @@
 }
 
 .home-cols.is-blocks { grid-template-columns: 28px minmax(0, 1fr) minmax(0, 160px); }
-.home-cols.is-typicals { grid-template-columns: 28px 44px minmax(0, 1fr) minmax(0, 120px); }
+.home-cols.is-typicals { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 120px); }
 .home-cols.is-typicals > span:first-child { display: none; }
 
 #app .home-col-sort {
@@ -334,7 +340,8 @@
 #app .home-icon-btn:active { background: var(--pressed); }
 #app .home-icon-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
-#app .home-row-more {
+/* Only a list row floats its ⋯ at the right edge; in the Preview it sits beside Open. */
+#app .home-row > .home-row-more {
   position: absolute;
   top: 50%;
   right: 10px;
@@ -491,13 +498,16 @@
 }
 
 .home-preview-actions {
+  position: relative;
   display: flex;
+  align-items: center;
   gap: 6px;
   margin-top: auto;
   padding-top: 8px;
 }
 
 .home-preview-actions .p-btn.is-primary { flex: 1; justify-content: center; }
+#app .home-preview-actions .home-row-more { flex: none; width: 32px; height: 32px; border: var(--bd-hairline); }
 
 .home-preview-hint {
   margin: 0;
