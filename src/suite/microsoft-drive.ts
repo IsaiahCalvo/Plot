@@ -1,22 +1,28 @@
+import { finishTeamsPopup, isTeamsRoute, waitForTeamsReady } from "./teams.ts";
+import { microsoftGraphScopes, suiteMicrosoftToken, suiteSession, signInWithProvider } from "./suite-account.ts";
+
 const authority = "https://login.microsoftonline.com/common/oauth2/v2.0";
 const graph = "https://graph.microsoft.com/v1.0";
-const scope = "User.Read Files.ReadWrite.All Sites.ReadWrite.All openid profile offline_access";
+const scope = `${microsoftGraphScopes} openid profile`;
 const sharedClientId = "0da81a9e-2b05-46ee-b826-5efc5114c765";
 const pendingKey = "plot.microsoft.pending";
 const tokenKey = "plot.microsoft.token";
+const consentKey = "plot.microsoft.consent";
+const directAccountKey = "plot.microsoft.direct-account";
 const smallUploadLimit = 4 * 1024 * 1024;
 const chunkSize = 10 * 320 * 1024;
 export const microsoftHosts = ["*.sharepoint.com", "*.1drv.com", "*.livefilestore.com", "*.microsoftpersonalcontent.com", "api.onedrive.com"];
 
-type Token = { access_token: string; refresh_token?: string; expires_in: number; expiresAt: number };
+type Token = { suiteUserId?: string; access_token: string; refresh_token?: string; expires_in: number; expiresAt: number };
 type Intent = { state: string; verifier: string; redirect: string; returnPath: string; mode: string; started: number };
 export type DriveItem = {
   id: string;
   name: string;
+  eTag?: string;
   webUrl?: string;
   folder?: object;
   file?: { mimeType?: string };
-  parentReference?: { driveId?: string };
+  parentReference?: { driveId?: string; id?: string };
   remoteItem?: Omit<DriveItem, "remoteItem">;
   "@microsoft.graph.downloadUrl"?: string;
 };
@@ -29,8 +35,7 @@ export class DriveError extends Error {
 }
 
 function clientId(): string {
-  return import.meta.env.VITE_MS_CLIENT_ID?.trim()
-    || (location.hostname === "plot.kalvoe.com" ? sharedClientId : "");
+  return import.meta.env.VITE_MS_CLIENT_ID?.trim() || sharedClientId;
 }
 
 export async function microsoftAuthUrl(id: string, redirect: string, state: string, verifier: string): Promise<URL> {
@@ -43,19 +48,103 @@ export async function microsoftAuthUrl(id: string, redirect: string, state: stri
   return new URL(`${authority}/authorize?${query}`);
 }
 
+async function bridgeSuiteMicrosoft(session: Awaited<ReturnType<typeof suiteSession>>): Promise<boolean> {
+  const providerToken = suiteMicrosoftToken(session);
+  if (!session || !providerToken) return false;
+  // Require file access before exposing the picker. A plain suite login may only have identity scopes.
+  const response = await fetch(`${graph}/me/drive/root?$select=id`, {
+    headers: { Authorization: `Bearer ${providerToken}` }, credentials: "omit", redirect: "error",
+  });
+  if (!response.ok) return false;
+  sessionStorage.setItem(tokenKey, JSON.stringify({
+    access_token: providerToken, expiresAt: Date.now() + 60 * 60_000, suiteUserId: session.user.id,
+  }));
+  return true;
+}
+
 export async function connectMicrosoft(mode: string, plotPath?: string | null): Promise<void> {
+  const embedded = typeof window !== "undefined" && window.parent !== window;
+  const teams = embedded ? await waitForTeamsReady() : undefined;
+  const popup = embedded && !teams ? window.open("about:blank", "_blank", "popup,width=560,height=720") : null;
+  try {
+    const session = typeof window !== "undefined" ? await suiteSession().catch(() => null) : null;
+    if (await bridgeSuiteMicrosoft(session)) return;
+    if (!embedded && session?.user.app_metadata.provider === "azure" && sessionStorage.getItem(directAccountKey) !== session.user.id) {
+      const back = new URL(location.href);
+      if (plotPath) back.searchParams.set("plot", plotPath);
+      sessionStorage.setItem(consentKey, JSON.stringify({ mode, userId: session.user.id, back: back.pathname + back.search + back.hash, started: Date.now() }));
+      const error = await signInWithProvider("azure", true);
+      if (error) {
+        sessionStorage.removeItem(consentKey);
+        sessionStorage.setItem(directAccountKey, session.user.id);
+        throw new Error(error);
+      }
+      return;
+    }
+    if (embedded && !popup && !teams) throw new Error("Allow pop-ups in Teams to connect Microsoft.");
+    await connectDirect(mode, plotPath, popup, teams);
+  } finally {
+    popup?.close();
+  }
+}
+
+async function connectDirect(mode: string, plotPath: string | null | undefined, popup: Window | null, teams: Awaited<ReturnType<typeof waitForTeamsReady>>): Promise<void> {
   const id = clientId();
-  if (!id) throw new Error("Microsoft is not set up on this site. Set VITE_MS_CLIENT_ID and register this site's root URL in Microsoft Entra.");
   const verifier = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("");
   const back = new URL(location.href);
   if (plotPath) back.searchParams.set("plot", plotPath);
   const intent: Intent = {
-    state: `plot-ms-${crypto.randomUUID()}`, verifier, redirect: `${location.origin}/`,
+    state: `plot-ms-${teams ? "teams-" : ""}${crypto.randomUUID()}`, verifier, redirect: `${location.origin}/`,
     returnPath: back.pathname + back.search + back.hash, mode, started: Date.now(),
   };
   const url = await microsoftAuthUrl(id, intent.redirect, intent.state, verifier);
   sessionStorage.setItem(pendingKey, JSON.stringify(intent));
-  location.assign(url);
+  if (teams) {
+    try {
+      const start = new URL("/teams", location.origin);
+      start.searchParams.set("ms-start", url.href);
+      const raw = await teams.authenticate({ url: start.href, width: 560, height: 720 });
+      const result = JSON.parse(raw) as { state?: string; code?: string };
+      if (result.state !== intent.state || Date.now() - intent.started > 10 * 60_000) {
+        throw new Error("Microsoft sign-in expired. Connect again.");
+      }
+      const done = await completeMicrosoftCode(intent, typeof result.code === "string" ? result.code : null);
+      if (done.error) throw new Error(done.error);
+      return;
+    } catch (error) {
+      if (error instanceof DriveError) throw error;
+      throw new Error("Microsoft sign-in in Teams closed or failed. Connect again and allow pop-ups.");
+    } finally {
+      sessionStorage.removeItem(pendingKey);
+    }
+  }
+  if (!popup) {
+    location.assign(url);
+    return;
+  }
+  try {
+    const result = await new Promise<{ error?: string }>((resolve, reject) => {
+      const done = () => {
+        window.clearInterval(timer);
+        window.removeEventListener("message", receive);
+      };
+      const receive = (event: MessageEvent) => {
+        if (event.origin !== location.origin || event.source !== popup || event.data?.state !== intent.state) return;
+        done();
+        void completeMicrosoftCode(intent, typeof event.data.code === "string" ? event.data.code : null).then(resolve, reject);
+      };
+      const timer = window.setInterval(() => {
+        if (!popup.closed && Date.now() - intent.started < 10 * 60_000) return;
+        done();
+        reject(new Error("Microsoft sign-in closed or expired. Connect again."));
+      }, 500);
+      window.addEventListener("message", receive);
+      popup.location.replace(url.href);
+    });
+    if (result.error) throw new Error(result.error);
+  } finally {
+    sessionStorage.removeItem(pendingKey);
+  }
 }
 
 async function exchange(fields: Record<string, string>): Promise<Token> {
@@ -65,7 +154,7 @@ async function exchange(fields: Record<string, string>): Promise<Token> {
     redirect: "error",
     body: new URLSearchParams({ client_id: clientId(), scope, ...fields }),
   });
-  if (!response.ok) throw new DriveError(response.status, "Microsoft sign-in expired or failed. Connect Microsoft again.");
+  if (!response.ok) throw new DriveError(response.status, "Microsoft sign-in expired or failed. Connect Microsoft again. If Entra rejects this site, check its registered redirect URL.");
   const token = await response.json() as Token;
   if (!token.access_token || !Number.isFinite(token.expires_in)) throw new Error("Microsoft did not return a valid session.");
   return { ...token, expiresAt: Date.now() + token.expires_in * 1000 };
@@ -73,7 +162,42 @@ async function exchange(fields: Record<string, string>): Promise<Token> {
 
 export async function finishMicrosoftSignIn(): Promise<{ mode: string; error?: string } | null> {
   const query = new URLSearchParams(location.search);
-  if (!query.get("state")?.startsWith("plot-ms-")) return null;
+  const start = isTeamsRoute() ? query.get("ms-start") : null;
+  if (start) {
+    const url = URL.canParse(start) ? new URL(start) : null;
+    if (url?.href.startsWith(`${authority}/authorize?`) &&
+        url.searchParams.get("client_id") === clientId() &&
+        url.searchParams.get("redirect_uri") === `${location.origin}/` &&
+        url.searchParams.get("state")?.startsWith("plot-ms-teams-")) {
+      location.replace(url.href);
+      return { mode: "popup" };
+    }
+    history.replaceState(history.state, "", "/teams");
+    return { mode: "account", error: "Microsoft sign-in did not start. Connect again." };
+  }
+  if (query.get("state")?.startsWith("plot-ms-teams-")) {
+    await finishTeamsPopup({ state: query.get("state"), code: query.get("code") }).catch(() => undefined);
+    history.replaceState(history.state, "", "/");
+    return { mode: "popup" };
+  }
+  if (!query.get("state")?.startsWith("plot-ms-")) {
+    const raw = sessionStorage.getItem(consentKey);
+    if (!raw) return null;
+    sessionStorage.removeItem(consentKey);
+    const pending = JSON.parse(raw) as { mode: string; userId: string; back: string; started: number };
+    const back = new URL(pending.back, location.origin);
+    const connected = Date.now() - pending.started < 10 * 60_000
+      && await suiteSession().then(bridgeSuiteMicrosoft).catch(() => false);
+    history.replaceState(history.state, "", back.origin === location.origin ? back.href : "/");
+    if (connected) return { mode: pending.mode };
+    sessionStorage.setItem(directAccountKey, pending.userId);
+    return { mode: pending.mode, error: "Microsoft did not grant file access. Connect again to sign in with Microsoft directly." };
+  }
+  if (typeof window !== "undefined" && window.opener && window.opener !== window) {
+    window.opener.postMessage({ state: query.get("state"), code: query.get("code") }, location.origin);
+    history.replaceState(history.state, "", "/");
+    return { mode: "popup" };
+  }
   const raw = sessionStorage.getItem(pendingKey);
   sessionStorage.removeItem(pendingKey);
   const intent = raw ? JSON.parse(raw) as Intent : null;
@@ -83,7 +207,11 @@ export async function finishMicrosoftSignIn(): Promise<{ mode: string; error?: s
   if (!intent || intent.state !== query.get("state") || Date.now() - intent.started > 10 * 60_000) {
     return { mode, error: "Microsoft sign-in expired. Connect Microsoft again." };
   }
-  const code = query.get("code");
+  return completeMicrosoftCode(intent, query.get("code"));
+}
+
+async function completeMicrosoftCode(intent: Intent, code: string | null): Promise<{ mode: string; error?: string }> {
+  const { mode } = intent;
   if (!code) return { mode, error: "Microsoft sign-in was canceled or denied. Check your access and try again." };
   try {
     const token = await exchange({ grant_type: "authorization_code", code, code_verifier: intent.verifier, redirect_uri: intent.redirect });
@@ -112,6 +240,15 @@ export function disconnectMicrosoft(): void {
 let refresh: Promise<string> | undefined;
 async function accessToken(rejected?: string): Promise<string> {
   const token = readToken();
+  if (token?.suiteUserId) {
+    const session = await suiteSession();
+    const providerToken = suiteMicrosoftToken(session);
+    if (session?.user.id === token.suiteUserId && providerToken && providerToken !== rejected && (providerToken !== token.access_token || token.expiresAt > Date.now())) {
+      return providerToken;
+    }
+    if (readToken()?.access_token === token.access_token) disconnectMicrosoft();
+    throw new DriveError(401, "Your Microsoft session expired. Connect Microsoft again.");
+  }
   if (token && token.access_token !== rejected && token.expiresAt > Date.now() + 60_000) return token.access_token;
   if (!token?.refresh_token) throw new DriveError(401, "Connect Microsoft to browse your files.");
   refresh ??= exchange({ grant_type: "refresh_token", refresh_token: token.refresh_token }).then((next) => {
@@ -208,8 +345,22 @@ export class MicrosoftDrive {
     return this.list(children(drivePath(driveId), itemId));
   }
 
+  async driveItem(driveId: string, itemId: string): Promise<DriveItem> {
+    return (await this.graph(`${drivePath(driveId)}/items/${segment(itemId)}`)).json();
+  }
+
+  async replaceDriveFile(driveId: string, itemId: string, eTag: string, bytes: Blob): Promise<DriveItem> {
+    if (!eTag.trim() || eTag.trim() === "*") throw new Error("Microsoft did not supply a workbook version.");
+    return (await this.graph(`${drivePath(driveId)}/items/${segment(itemId)}/content`, {
+      method: "PUT", headers: { "If-Match": eTag, "Content-Type": bytes.type }, body: bytes,
+    })).json();
+  }
+
   async downloadDriveFile(driveId: string, itemId: string): Promise<Blob> {
-    const item: DriveItem = await (await this.graph(`${drivePath(driveId)}/items/${segment(itemId)}`)).json();
+    return this.downloadItem(await this.driveItem(driveId, itemId));
+  }
+
+  async downloadItem(item: DriveItem): Promise<Blob> {
     const url = microsoftFileUrl(item["@microsoft.graph.downloadUrl"]);
     const response = await checked(await this.request(url, { credentials: "omit", redirect: "error", referrerPolicy: "no-referrer" }));
     return response.blob();

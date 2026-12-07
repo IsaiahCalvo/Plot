@@ -1,5 +1,8 @@
+import { startTeamsTab } from "./suite/teams.ts";
+import { exportVisio } from "./document/visio-export.ts";
+import { copyLinkedExcel, excelLink, exportLinkedExcel, previewLinkedExcel, pullLinkedExcel, pushLinkedExcel, type ExcelLink } from "./suite/microsoft-excel-sync.ts";
 import { cloudFormats, openOneDriveModal, type CloudFormat } from "./shell/onedrive-modal.ts";
-import { finishMicrosoftSignIn } from "./suite/microsoft-drive.ts";
+import { DriveError, MicrosoftDrive, microsoftFileUrl, finishMicrosoftSignIn } from "./suite/microsoft-drive.ts";
 import { pageDxf } from "./document/dxf-page.ts";
 import { isUuid } from "./document/suite-link.ts";
 import { paintAnnotationStyles } from "./shell/contracts.ts";
@@ -5116,6 +5119,8 @@ function saveToMicrosoft(error?: string): void {
       if (format === "dxf") {
         if (!sheet) throw new Error("Open a drawing to export CAD.");
         bytes = new TextEncoder().encode(pageDxf(current, sheet).text);
+      } else if (format === "vsdx") {
+        bytes = exportVisio(current);
       } else if (format === "xlsx") {
         bytes = await scheduleExportBytes(current);
       } else {
@@ -5148,9 +5153,197 @@ function importFromMicrosoft(mode: "home" | "import", error?: string): void {
   });
 }
 
+function openExcelSync(connectionError?: string): void {
+  if (!state.document || !state.openPath || state.busy || blocksEdits() || document.querySelector(".excel-sync-modal")) return;
+  closeChromeMenus();
+  closePhoneDrawer();
+  const path = state.openPath;
+  const key = `plot.excel-link:${state.document.project.id}`;
+  const drive = new MicrosoftDrive();
+  const linked = (): ExcelLink | null => {
+    try {
+      const value = JSON.parse(localStorage.getItem(key) ?? "null") as ExcelLink | null;
+      if (value) microsoftFileUrl(value.webUrl, true);
+      return value;
+    } catch { return null; }
+  };
+  const saveLink = (link: ExcelLink) => localStorage.setItem(key, JSON.stringify(link));
+  const pick = () => openOneDriveModal({
+    mode: "excel-link", plotPath: path, error: connectionError,
+    onLink: (id, item) => {
+      if (path !== state.openPath) throw new Error("The open project changed. Choose a workbook again.");
+      saveLink(excelLink(id, item));
+      setTimeout(openExcelSync, 0);
+    },
+  });
+  const link = linked();
+  if (!link || connectionError) return pick();
+
+  const modal = document.createElement("dialog");
+  modal.className = "dialog onedrive-modal excel-sync-modal";
+  modal.setAttribute("aria-labelledby", "excel-sync-title");
+  modal.innerHTML = `
+    <header><h2 id="excel-sync-title">Sync Excel workbook</h2><form method="dialog"><button class="p-btn">Close</button></form></header>
+    <p><a target="_blank" rel="noopener noreferrer"></a></p>
+    <p role="status"></p>
+    <div data-excel-actions></div>`;
+  const workbook = modal.querySelector("a")!;
+  workbook.href = link.webUrl;
+  workbook.textContent = link.name;
+  const status = modal.querySelector<HTMLElement>("[role=status]")!;
+  const actions = modal.querySelector<HTMLElement>("[data-excel-actions]")!;
+  let busy = false;
+  let recovery = false;
+  let confirmPush = false;
+  let clashReview: ((choice: "keep-mine" | "take-excel") => Promise<void>) | undefined;
+  let preview: { before: PlotDocument; after: PlotDocument; link: ExcelLink } | undefined;
+  const active = () => {
+    if (path !== state.openPath || !state.document || state.busy || blocksEdits()) throw new Error("Reopen Excel sync in the project you want to edit.");
+    return state.document;
+  };
+  const button = (label: string, run: () => unknown) => {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "p-btn";
+    item.textContent = label;
+    item.addEventListener("click", async () => {
+      if (busy) return;
+      busy = true;
+      draw();
+      try { await run(); }
+      catch (error) {
+        if (error instanceof DriveError && error.status === 401) {
+          modal.close();
+          pick();
+          return;
+        }
+        recovery = error instanceof DriveError && [412, 423].includes(error.status);
+        status.textContent = error instanceof Error ? error.message : "Plot could not sync the workbook.";
+      } finally {
+        busy = false;
+        if (modal.open) draw();
+      }
+    });
+    item.disabled = busy;
+    actions.append(item);
+  };
+  const draw = () => {
+    actions.replaceChildren();
+    if (preview) {
+      button("Apply workbook changes", async () => {
+        const staged = preview!;
+        if (active() !== staged.before) {
+          preview = undefined;
+          throw new Error("The project changed. Pull latest again.");
+        }
+        if ((await drive.driveItem(link.driveId, link.itemId)).eTag !== staged.link.eTag || active() !== staged.before) {
+          preview = undefined;
+          throw new Error("The workbook or project changed. Pull latest again.");
+        }
+        closeFieldSession();
+        if (staged.after !== staged.before) {
+          state.document = staged.after;
+          history.checkpoint({ document: staged.after, label: "Pull Excel workbook", pickBefore: staged.before.selection });
+          const saved = persistOpen("Saved", true);
+          render();
+          if (!await saved) {
+            preview = undefined;
+            throw new Error("Plot applied the changes in this tab. Save the project before syncing again.");
+          }
+        }
+        saveLink(staged.link);
+        modal.close();
+        sayNow("Pulled the latest Excel workbook.", "ok");
+      });
+      button("Cancel preview", () => { preview = undefined; status.textContent = ""; });
+      return;
+    }
+    if (clashReview) {
+      button("Keep Plot values in conflicts", () => clashReview!("keep-mine"));
+      button("Use Excel values in conflicts", () => clashReview!("take-excel"));
+      button("Cancel pull", () => { clashReview = undefined; status.textContent = ""; });
+      return;
+    }
+    if (confirmPush) {
+      button("Replace workbook", async () => {
+        confirmPush = false;
+        const current = active();
+        const rooms = await planRoomsOf(current);
+        const bytes = exportLinkedExcel(current, rooms);
+        if (active() !== current) throw new Error("The project changed. Try pushing again.");
+        saveLink(await pushLinkedExcel(drive, link, bytes));
+        if (state.document === current && path === state.openPath && !blocksEdits()) {
+          const baseline = (["camera", "door", "patching"] as const).reduce((document, kind) =>
+            applyAction({ document, action: { type: "exportSchedule", kind, rooms } }), current);
+          state.document = baseline;
+          history.checkpoint({ document: baseline, label: "Push Excel workbook", policy: "skip" });
+          await persistOpen("Saved", true);
+        }
+        modal.close();
+        sayNow("Saved the Excel workbook.", "ok");
+      });
+      button("Cancel push", () => { confirmPush = false; status.textContent = ""; });
+      return;
+    }
+    button("Pull latest first", async () => {
+      active();
+      const pulled = await pullLinkedExcel(drive, link);
+      settleLatePages();
+      await persistChain;
+      let before = active();
+      let rooms = await planRoomsOf(before);
+      const stage = async (choice?: "keep-mine" | "take-excel") => {
+        let result = await previewLinkedExcel(before, pulled.bytes, rooms, choice);
+        if (!choice && active() !== before) {
+          // A pending save can replace the in-memory document while Excel loads.
+          before = active();
+          rooms = await planRoomsOf(before);
+          result = await previewLinkedExcel(before, pulled.bytes, rooms);
+        }
+        if (active() !== before) throw new Error("The project changed. Pull latest again.");
+        clashReview = undefined;
+        preview = { before, after: result.after, link: pulled.link };
+        const old = new Map(before.devices.map((device) => [device.id, device]));
+        const changed = result.after.devices.filter((device) => JSON.stringify(old.get(device.id)) !== JSON.stringify(device));
+        const bomChanged = JSON.stringify(before.bomItems) !== JSON.stringify(result.after.bomItems);
+        status.textContent = `Reviewed ${result.tabs.join(", ")}. ${changed.length ? `Device changes for ${changed.map(({ name }) => name).join(", ")}. ` : ""}${bomChanged ? "BOM Other Items will change." : ""}${!changed.length && !bomChanged ? "No device or BOM item changes." : ""}`;
+      };
+      try { await stage(); }
+      catch (error) {
+        if (!(error instanceof ScheduleClashError || error instanceof PatchingClashError)) throw error;
+        clashReview = stage;
+        status.textContent = `Plot and Excel changed the same cells. First conflicts: ${error.clashes.slice(0, 5).map(({ tag, field, mine, excel }) => `${tag} ${field} (Plot: ${mine}, Excel: ${excel})`).join(". ")}.`;
+      }
+    });
+    button("Push to Excel", () => {
+      confirmPush = true;
+      status.textContent = "Replace the whole workbook with Plot’s current schedules? Other tabs and formulas will be removed.";
+    });
+    if (recovery) button("Save as copy", async () => {
+      const current = active();
+      const bytes = exportLinkedExcel(current, await planRoomsOf(current));
+      if (active() !== current) throw new Error("The project changed. Try saving the copy again.");
+      const copy = await copyLinkedExcel(drive, link, bytes);
+      workbook.href = copy.webUrl;
+      workbook.textContent = copy.name;
+      status.textContent = "Saved a copy. The sync link still points to the original workbook.";
+      recovery = false;
+    });
+    button("Choose another workbook", () => { modal.close(); pick(); });
+    button("Unlink workbook", () => { localStorage.removeItem(key); modal.close(); });
+  };
+  modal.addEventListener("cancel", (event) => { if (busy) event.preventDefault(); });
+  modal.querySelector("form")!.addEventListener("submit", (event) => { if (busy) event.preventDefault(); });
+  modal.addEventListener("close", () => modal.remove(), { once: true });
+  draw();
+  document.body.append(modal);
+  modal.showModal();
+}
+
 async function exportProject(format: ExportFormat): Promise<void> {
   if (!state.document || state.busy) return;
   if (format === "microsoft") return saveToMicrosoft();
+  if (format === "excel-sync") return openExcelSync();
   closeChromeMenus();
   closePhoneDrawer();
   settleLatePages();
@@ -5173,7 +5366,7 @@ async function exportProject(format: ExportFormat): Promise<void> {
       setStatus("Saved a backup.");
       return;
     }
-    downloadBytes(await makePrintExport(current, format), file, cloudFormats[format][1]);
+    downloadBytes(format === "vsdx" ? exportVisio(current) : await makePrintExport(current, format), file, cloudFormats[format][1]);
     setStatus(`Exported ${file}`);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot couldn’t export the project.", "error");
@@ -9166,6 +9359,8 @@ function escapeAttr(value: string): string {
 async function boot(): Promise<void> {
   try {
     const microsoft = await finishMicrosoftSignIn();
+    if (microsoft?.mode === "popup") return;
+    startTeamsTab();
     const microsoftPlot = microsoft && new URLSearchParams(window.location.search).get("plot");
     if (microsoft) {
       landingView.projectId = homeProjectId(window.location.search);
@@ -9177,6 +9372,7 @@ async function boot(): Promise<void> {
     else if (microsoft?.mode === "home") importFromMicrosoft("home", microsoft.error);
     else if (microsoft?.mode === "import" && microsoftPlot === state.openPath && state.document) importFromMicrosoft("import", microsoft.error);
     else if (microsoft?.mode === "save" && microsoftPlot === state.openPath && state.document) saveToMicrosoft(microsoft.error);
+    else if (microsoft?.mode === "excel-link" && microsoftPlot === state.openPath && state.document) openExcelSync(microsoft.error);
     else if (microsoft) sayNow(microsoft.error ?? "Microsoft is connected. Open your project to continue.", microsoft.error ? "error" : "ok");
   } finally {
     document.documentElement.dataset.booted = "true";
