@@ -1,0 +1,103 @@
+{
+  "base": "http://127.0.0.1:4177",
+  "loops": 8,
+  "samples": [
+    {
+      "note": "open",
+      "Nodes": 9130,
+      "JSEventListeners": 1105,
+      "JSHeapUsedSize": 111139108,
+      "detachedEstimate": 5392,
+      "attached": 3738,
+      "tds": 20,
+      "tables": 1,
+      "jss": 0,
+      "menus": 0,
+      "scheduleCards": 0,
+      "paints": {
+        "full": 8,
+        "patch": 0
+      },
+      "why": [
+        "first paint",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind"
+      ]
+    },
+    {
+      "note": "loop-1",
+      "Nodes": 23507,
+      "JSEventListeners": 1297,
+      "JSHeapUsedSize": 117845968,
+      "detachedEstimate": 19474,
+      "attached": 4033,
+      "tds": 20,
+      "tables": 1,
+      "jss": 0,
+      "menus": 0,
+      "scheduleCards": 0,
+      "paints": {
+        "full": 8,
+        "patch": 2
+      },
+      "why": [
+        "first paint",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind"
+      ]
+    },
+    {
+      "note": "loop-8",
+      "Nodes": 47376,
+      "JSEventListeners": 2247,
+      "JSHeapUsedSize": 123600092,
+      "detachedEstimate": 43637,
+      "attached": 3739,
+      "tds": 20,
+      "tables": 1,
+      "jss": 0,
+      "menus": 0,
+      "scheduleCards": 0,
+      "paints": {
+        "full": 9,
+        "patch": 15
+      },
+      "why": [
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "mode [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]"
+      ]
+    }
+  ],
+  "deltaNodes": 38246,
+  "deltaListeners": 1142,
+  "deltaFullPaints": 1,
+  "deltaPatchPaints": 15,
+  "lastWhy": [
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "mode [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B6\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]"
+  ],
+  "nightly": "67739a4e4",
+  "note": "Unpatched Nightly after KAL-911. schedule-grid unchanged; main.ts added Microsoft boot."
+}

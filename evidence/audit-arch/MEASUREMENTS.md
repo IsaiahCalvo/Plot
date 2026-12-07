@@ -268,6 +268,10 @@ files 39%, devices 19%. Incremental device-move vs 1.35 MB full rewrite: ~80 byt
 
 print+pdfjs > vendor-art skip > art-bundle/fill-style > jspreadsheet preload > pdf worker > sprites.
 
+### Nightly move `67739a4e4` (`leak-paints-67739.json`)
+
+KAL-911 at 16:14 UTC. Unpatched 8 Door Schedule loops: Δ nodes +38,246 / Δ listeners +1,142 / +1 full paint. Index 884,117 B (+2.3 KB).
+
 ## GitHub issues already covering Japanese PDF drawing
 
 - [#694](https://github.com/IsaiahCalvo/Plot/issues/694) closed: blank Japanese/emoji in Issue PDF (Noto subsetter). Tests `test/issue-pdf-unicode-694.test.ts` pass on this branch.
