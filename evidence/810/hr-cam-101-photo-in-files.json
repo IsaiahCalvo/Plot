@@ -1,0 +1,38 @@
+{
+ "walkthru_kvjob_item": {
+  "tag": "HR Cam 101",
+  "pageId": "P01",
+  "location": "Room L1-01",
+  "mediaIds": [
+   "7b7a6701-06af-4f1d-addc-04046f115cff"
+  ],
+  "notes": [
+   "Main entry camera; covers \"front desk\" & vestibule"
+  ]
+ },
+ "walkthru_kvjob_media": [
+  {
+   "mediaId": "7b7a6701-06af-4f1d-addc-04046f115cff",
+   "kind": "photo",
+   "file": "media/7b7a6701-06af-4f1d-addc-04046f115cff.jpg"
+  }
+ ],
+ "zip_has_file": [
+  "media/7b7a6701-06af-4f1d-addc-04046f115cff.jpg"
+ ],
+ "plot_reexport_item": {
+  "tag": "HR Cam 101",
+  "pageId": "B02",
+  "location": "Room L1-01",
+  "mediaIds": [
+   "7b7a6701-06af-4f1d-addc-04046f115cff"
+  ]
+ },
+ "plot_reexport_media": [
+  {
+   "mediaId": "7b7a6701-06af-4f1d-addc-04046f115cff",
+   "kind": "photo",
+   "file": "media/item-37623761363730312d303661662d346631642d616464632d303430343666313135636666.jpg"
+  }
+ ]
+}
