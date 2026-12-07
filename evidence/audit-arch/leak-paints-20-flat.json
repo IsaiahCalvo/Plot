@@ -1,0 +1,129 @@
+{
+  "base": "http://127.0.0.1:4176",
+  "loops": 20,
+  "samples": [
+    {
+      "note": "open",
+      "Nodes": 9076,
+      "JSEventListeners": 1104,
+      "JSHeapUsedSize": 111106040,
+      "detachedEstimate": 5360,
+      "attached": 3716,
+      "tds": 20,
+      "tables": 1,
+      "jss": 0,
+      "menus": 0,
+      "scheduleCards": 0,
+      "paints": {
+        "full": 8,
+        "patch": 0
+      },
+      "why": [
+        "first paint",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind"
+      ]
+    },
+    {
+      "note": "loop-1",
+      "Nodes": 36008,
+      "JSEventListeners": 1854,
+      "JSHeapUsedSize": 116776776,
+      "detachedEstimate": 31997,
+      "attached": 4011,
+      "tds": 20,
+      "tables": 1,
+      "jss": 0,
+      "menus": 0,
+      "scheduleCards": 0,
+      "paints": {
+        "full": 8,
+        "patch": 2
+      },
+      "why": [
+        "first paint",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind"
+      ]
+    },
+    {
+      "note": "loop-10",
+      "Nodes": 47995,
+      "JSEventListeners": 1870,
+      "JSHeapUsedSize": 120836940,
+      "detachedEstimate": 44278,
+      "attached": 3717,
+      "tds": 20,
+      "tables": 1,
+      "jss": 0,
+      "menus": 0,
+      "scheduleCards": 0,
+      "paints": {
+        "full": 8,
+        "patch": 20
+      },
+      "why": [
+        "first paint",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind"
+      ]
+    },
+    {
+      "note": "loop-20",
+      "Nodes": 47995,
+      "JSEventListeners": 1870,
+      "JSHeapUsedSize": 121025324,
+      "detachedEstimate": 44278,
+      "attached": 3717,
+      "tds": 20,
+      "tables": 1,
+      "jss": 0,
+      "menus": 0,
+      "scheduleCards": 0,
+      "paints": {
+        "full": 8,
+        "patch": 40
+      },
+      "why": [
+        "first paint",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind"
+      ]
+    }
+  ],
+  "deltaNodes": 38919,
+  "deltaListeners": 766,
+  "deltaFullPaints": 0,
+  "deltaPatchPaints": 40,
+  "lastWhy": [
+    "first paint",
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind"
+  ],
+  "note": "Pass 7 flatten sketch: schedulePaint even when chrome+scheduleView change; skip rest chromeEdits miss. 0 extra full paints. Nodes/listeners flat from loop 10-20."
+}

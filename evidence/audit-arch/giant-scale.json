@@ -1,0 +1,44 @@
+{
+  "base": "http://127.0.0.1:4175",
+  "job": "Giant Hospital/Giant Hospital.plt",
+  "steps": [
+    {
+      "name": "open",
+      "ms": 206420,
+      "ok": true,
+      "devices": 518,
+      "sheets": 273,
+      "title": "Plot",
+      "body": "Home\nGiant Hospital\nIssue Revision 1\nB\nB01\nB02\nB03\nB04\nB05\nB06\nB07\nB08\nB09\nB10\nB11\nB12\nB13\nB14\nB15\nB16\nB17\nB18\nB19\nB20\nB21\nB22\nB23\nB24\nB25\nB26\nB27\nB28\nB29\nB30\nB31\nB32\nGX01\nGX02\nGX03\nGX04\nGX05\nGX06\nGX0",
+      "Nodes": 14907,
+      "JSHeapUsedSize": 174747588,
+      "JSEventListeners": 1302
+    },
+    {
+      "name": "scroll",
+      "ms": 258,
+      "ok": true
+    },
+    {
+      "name": "search",
+      "ms": 476,
+      "ok": true
+    },
+    {
+      "name": "schedule",
+      "ms": 77032,
+      "ok": true,
+      "tds": 17870,
+      "dock": true,
+      "jss": 1
+    },
+    {
+      "name": "memory",
+      "ms": 5,
+      "ok": true,
+      "Nodes": 39978,
+      "JSHeapUsedSize": 608803316,
+      "JSEventListeners": 1412
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "base": "http://127.0.0.1:4176",
+  "loops": 20,
+  "sketch": "destroy(..., true) + extra sheetPaint",
+  "deltaNodes": 95179,
+  "deltaListeners": 4133,
+  "deltaFullPaints": 7,
+  "deltaPatchPaints": 33,
+  "samples": [
+    {
+      "note": "open",
+      "Nodes": 9076,
+      "JSEventListeners": 1104,
+      "JSHeapUsedSize": 111128884,
+      "detachedEstimate": 5360,
+      "attached": 3716,
+      "paints": {
+        "full": 8,
+        "patch": 0
+      }
+    },
+    {
+      "note": "loop-1",
+      "Nodes": 34756,
+      "JSEventListeners": 1772,
+      "JSHeapUsedSize": 115849380,
+      "detachedEstimate": 30745,
+      "attached": 4011,
+      "paints": {
+        "full": 8,
+        "patch": 2
+      }
+    },
+    {
+      "note": "loop-10",
+      "Nodes": 72091,
+      "JSEventListeners": 3316,
+      "JSHeapUsedSize": 120235520,
+      "detachedEstimate": 68374,
+      "attached": 3717,
+      "paints": {
+        "full": 11,
+        "patch": 17
+      }
+    },
+    {
+      "note": "loop-20",
+      "Nodes": 104255,
+      "JSEventListeners": 5237,
+      "JSHeapUsedSize": 121997124,
+      "detachedEstimate": 100538,
+      "attached": 3717,
+      "paints": {
+        "full": 15,
+        "patch": 33
+      }
+    }
+  ],
+  "remaining": "7 extra full paints; chrome shape = schedule-dock insert. Heap after20: 37141 detached, 21 jss_worksheet, SVGPath 1563 / SVGSVG 1310 / SVGUse 786."
+}

@@ -1,0 +1,127 @@
+{
+  "cpu": 1,
+  "wallMs": 1362,
+  "sampleCount": 8300,
+  "longTasks": [
+    {
+      "dur": 172,
+      "start": 405.80000000074506,
+      "name": "self"
+    },
+    {
+      "dur": 210,
+      "start": 1504.699999999255,
+      "name": "self"
+    },
+    {
+      "dur": 54,
+      "start": 1715,
+      "name": "self"
+    },
+    {
+      "dur": 59,
+      "start": 97504.10000000149,
+      "name": "self"
+    },
+    {
+      "dur": 862,
+      "start": 99090.39999999851,
+      "name": "self"
+    },
+    {
+      "dur": 67,
+      "start": 101150.80000000075,
+      "name": "self"
+    },
+    {
+      "dur": 96,
+      "start": 101373.10000000149,
+      "name": "self"
+    }
+  ],
+  "longTaskCount": 7,
+  "longTaskMs": 1520,
+  "maxLongMs": 862,
+  "topFunctions": [
+    {
+      "name": "(anon) @ index-Bkt3EGX5.js:576",
+      "samples": 7619
+    },
+    {
+      "name": "(idle) @ :-1",
+      "samples": 496
+    },
+    {
+      "name": "re @ context-menu-bind-BMfP9kVc.js:664",
+      "samples": 24
+    },
+    {
+      "name": "toggle @ :-1",
+      "samples": 16
+    },
+    {
+      "name": "querySelectorAll @ :-1",
+      "samples": 10
+    },
+    {
+      "name": "Oqe.MutationObserver.observe.childList @ fill-style-bind-5mRfSsso.js:707",
+      "samples": 10
+    },
+    {
+      "name": "getBoundingClientRect @ :-1",
+      "samples": 9
+    },
+    {
+      "name": "o @ fill-style-bind-5mRfSsso.js:241",
+      "samples": 8
+    },
+    {
+      "name": "get clientWidth @ :-1",
+      "samples": 8
+    },
+    {
+      "name": "querySelector @ :-1",
+      "samples": 7
+    },
+    {
+      "name": "(anon) @ context-menu-bind-BMfP9kVc.js:664",
+      "samples": 7
+    },
+    {
+      "name": "closest @ :-1",
+      "samples": 6
+    },
+    {
+      "name": "tz @ fill-style-bind-5mRfSsso.js:190",
+      "samples": 5
+    },
+    {
+      "name": "setTimeout @ :-1",
+      "samples": 4
+    },
+    {
+      "name": "MC @ index-Bkt3EGX5.js:108",
+      "samples": 4
+    },
+    {
+      "name": "QLe @ fill-style-bind-5mRfSsso.js:100",
+      "samples": 3
+    },
+    {
+      "name": "o @ context-menu-bind-BMfP9kVc.js:39",
+      "samples": 3
+    },
+    {
+      "name": "a @ fill-style-bind-5mRfSsso.js:241",
+      "samples": 3
+    },
+    {
+      "name": "et @ context-menu-bind-BMfP9kVc.js:664",
+      "samples": 3
+    },
+    {
+      "name": "KR @ fill-style-bind-5mRfSsso.js:128",
+      "samples": 3
+    }
+  ]
+}

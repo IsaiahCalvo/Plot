@@ -1,0 +1,482 @@
+{
+  "file": "/tmp/plot-qa-evidence/evidence/audit-arch/heap-pass7-after20.heapsnapshot",
+  "nodeCount": 9152020,
+  "detachedTotal": 37141,
+  "detachedNamed": [
+    {
+      "name": "SVGPathElement",
+      "count": 1563
+    },
+    {
+      "name": "SVGSVGElement",
+      "count": 1310
+    },
+    {
+      "name": "SVGUseElement",
+      "count": 786
+    },
+    {
+      "name": "<span>",
+      "count": 585
+    },
+    {
+      "name": "SVGCircleElement",
+      "count": 462
+    },
+    {
+      "name": "SVGSymbolElement",
+      "count": 426
+    },
+    {
+      "name": "Comment",
+      "count": 420
+    },
+    {
+      "name": "SVGRectElement",
+      "count": 378
+    },
+    {
+      "name": "<span class=\"tile-fig\">",
+      "count": 354
+    },
+    {
+      "name": "<span class=\"tile-name\">",
+      "count": 354
+    },
+    {
+      "name": "<span class=\"tile-series\">",
+      "count": 354
+    },
+    {
+      "name": "<kbd>",
+      "count": 201
+    },
+    {
+      "name": "<div class=\"pp-row\">",
+      "count": 75
+    },
+    {
+      "name": "<span class=\"pp-label\">",
+      "count": 75
+    },
+    {
+      "name": "<div class=\"pp-val\">",
+      "count": 75
+    },
+    {
+      "name": "Attr",
+      "count": 72
+    },
+    {
+      "name": "SVGLineElement",
+      "count": 57
+    },
+    {
+      "name": "<p class=\"menu-group\">",
+      "count": 45
+    },
+    {
+      "name": "SVGGElement",
+      "count": 42
+    },
+    {
+      "name": "<tr>",
+      "count": 39
+    },
+    {
+      "name": "<b>",
+      "count": 39
+    },
+    {
+      "name": "<span class=\"ip-badge\" title=\"IP Blocks get a row on the Patching Schedule\">",
+      "count": 36
+    },
+    {
+      "name": "<span class=\"phone-row-text\">",
+      "count": 36
+    },
+    {
+      "name": "<div class=\"pp-body\">",
+      "count": 36
+    },
+    {
+      "name": "<span class=\"cat-count num\">",
+      "count": 33
+    }
+  ],
+  "tableCount": 21,
+  "tableRetainers": [
+    {
+      "name": "object:Object via property:[9363]",
+      "count": 21
+    },
+    {
+      "name": "native:<thead class=\"resizable\"> via element:[6]",
+      "count": 21
+    },
+    {
+      "name": "native:<div class=\"jss_content\"> via element:[4]",
+      "count": 21
+    },
+    {
+      "name": "native:<div class=\"jss_corner\" unselectable=\"on\" onselectstart=\"ret via element:[6]",
+      "count": 21
+    },
+    {
+      "name": "native:<colgroup> via element:[5]",
+      "count": 21
+    },
+    {
+      "name": "array:(object properties) via internal:[65819]",
+      "count": 21
+    },
+    {
+      "name": "native:<table class=\"jss_worksheet jss_overflow\" cellpadding=\"0\" ce via element:[10]",
+      "count": 20
+    },
+    {
+      "name": "native:<tbody> via element:[5]",
+      "count": 12
+    },
+    {
+      "name": "native:<tbody> via element:[4]",
+      "count": 9
+    },
+    {
+      "name": "native:<table class=\"jss_worksheet jss_overflow\" cellpadding=\"0\" ce via element:[11]",
+      "count": 1
+    }
+  ],
+  "samplePaths": [
+    {
+      "from": "<table class=\"jss_worksheet jss_overflow\" cellpadding=\"0\" cellspacing=\"0\" unselectable=\"yes\">",
+      "hops": [
+        {
+          "via": "element:[5]",
+          "type": "native",
+          "name": "<colgroup>"
+        },
+        {
+          "via": "element:[5]",
+          "type": "native",
+          "name": "<col width=\"107\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"133\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"70\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"78\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"102\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"88\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"96\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"73\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"109\">"
+        }
+      ]
+    },
+    {
+      "from": "<table class=\"jss_worksheet jss_overflow\" cellpadding=\"0\" cellspacing=\"0\" unselectable=\"yes\">",
+      "hops": [
+        {
+          "via": "element:[5]",
+          "type": "native",
+          "name": "<colgroup>"
+        },
+        {
+          "via": "element:[5]",
+          "type": "native",
+          "name": "<col width=\"62\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"82\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"72\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"98\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"128\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"66\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"56\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"107\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"82\">"
+        }
+      ]
+    },
+    {
+      "from": "<table class=\"jss_worksheet jss_overflow\" cellpadding=\"0\" cellspacing=\"0\" unselectable=\"yes\">",
+      "hops": [
+        {
+          "via": "element:[5]",
+          "type": "native",
+          "name": "<tbody>"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<tr data-y=\"58\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<td data-x=\"10\" data-y=\"58\" class=\"jss_dropdown\" style=\"text-align: left;\">"
+        },
+        {
+          "via": "element:[7]",
+          "type": "native",
+          "name": "<td data-x=\"9\" data-y=\"58\" style=\"text-align: left;\">"
+        },
+        {
+          "via": "element:[7]",
+          "type": "native",
+          "name": "<td data-x=\"8\" data-y=\"58\" style=\"text-align: left;\">"
+        },
+        {
+          "via": "element:[7]",
+          "type": "native",
+          "name": "<td data-x=\"7\" data-y=\"58\" style=\"text-align: left;\">"
+        },
+        {
+          "via": "element:[7]",
+          "type": "native",
+          "name": "<td data-x=\"6\" data-y=\"58\" class=\"readonly\" style=\"text-align: left;\">"
+        },
+        {
+          "via": "element:[8]",
+          "type": "native",
+          "name": "<td data-x=\"5\" data-y=\"58\" class=\"readonly\" style=\"text-align: left;\">"
+        },
+        {
+          "via": "element:[1]",
+          "type": "native",
+          "name": "CSSStyleDeclaration"
+        },
+        {
+          "via": "element:[1]",
+          "type": "native",
+          "name": "blink::NodeRareData"
+        }
+      ]
+    },
+    {
+      "from": "<table class=\"jss_worksheet jss_overflow\" cellpadding=\"0\" cellspacing=\"0\" unselectable=\"yes\">",
+      "hops": [
+        {
+          "via": "element:[5]",
+          "type": "native",
+          "name": "<colgroup>"
+        },
+        {
+          "via": "element:[5]",
+          "type": "native",
+          "name": "<col width=\"67\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"260\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"76\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"82\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"150\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"145\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"260\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"82\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"73\">"
+        }
+      ]
+    },
+    {
+      "from": "<table class=\"jss_worksheet jss_overflow\" cellpadding=\"0\" cellspacing=\"0\" unselectable=\"yes\">",
+      "hops": [
+        {
+          "via": "element:[5]",
+          "type": "native",
+          "name": "<colgroup>"
+        },
+        {
+          "via": "element:[5]",
+          "type": "native",
+          "name": "<col width=\"63\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"102\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"98\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"150\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"135\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"126\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"67\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"61\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"109\">"
+        }
+      ]
+    },
+    {
+      "from": "<table class=\"jss_worksheet jss_overflow\" cellpadding=\"0\" cellspacing=\"0\" unselectable=\"yes\">",
+      "hops": [
+        {
+          "via": "element:[5]",
+          "type": "native",
+          "name": "<colgroup>"
+        },
+        {
+          "via": "element:[5]",
+          "type": "native",
+          "name": "<col width=\"157\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"98\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"63\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"129\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"155\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"181\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"73\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"260\">"
+        },
+        {
+          "via": "element:[6]",
+          "type": "native",
+          "name": "<col width=\"182\">"
+        }
+      ]
+    }
+  ]
+}

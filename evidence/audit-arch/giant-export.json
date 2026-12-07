@@ -1,0 +1,42 @@
+{
+  "steps": [
+    {
+      "name": "kvjob",
+      "ms": 241281,
+      "rc": 0
+    },
+    {
+      "name": "xlsx",
+      "ms": 177040,
+      "rc": 0
+    },
+    {
+      "name": "pdf",
+      "ms": 133899,
+      "rc": 0
+    }
+  ],
+  "bytes": {
+    "kvjob": 62297254,
+    "xlsx": 53039,
+    "pdf": 579644
+  },
+  "notes": "PDF is pages 1-5 only; full 268-page issue not run if 5 pages already slow.",
+  "kvjob": {
+    "ms": 241281,
+    "bytes": 62297254,
+    "pages": 268,
+    "items": 5000
+  },
+  "xlsx": {
+    "ms": 177040,
+    "bytes": 53039,
+    "rows": 1189
+  },
+  "pdf": {
+    "ms": 133899,
+    "bytes": 579644,
+    "pages": 5,
+    "scope": "1-5"
+  }
+}

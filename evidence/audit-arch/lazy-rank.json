@@ -1,0 +1,46 @@
+{
+  "ranked": [
+    {
+      "change": "Stop preloading Issue PDF writer + pdfjs (print-DOSzAx4t.js 2.56 MB / 813 KB br, pdf.worker 1.0 MB)",
+      "saveMB": 3.5,
+      "saveMsPhone": "pdfjs last byte 18,876 ms; print span 224–12,904 ms on Slow 4G 4× CPU. Defer until Issue/print.",
+      "effort": "low: drop modulepreload in index.html / site-load-boot; dynamic import on Issue click (already a chunk)",
+      "issues": ["#765", "#797"]
+    },
+    {
+      "change": "Stop fetching /api/vendor-art until a typical names a maker; gzip if sent",
+      "saveMB": 19.7,
+      "saveMsPhone": "not on Kalvoe demo; local Big Hospital open +19.2 MB / ~1–2 s on LAN, much more on Slow 4G",
+      "effort": "low–medium: fetchVendorArt(makers) and Content-Encoding gzip",
+      "issues": ["#798"]
+    },
+    {
+      "change": "Stop preloading art-bundle (6.48 MB / ~1.5 MB br) and fill-style (2.0 MB)",
+      "saveMB": 8.5,
+      "saveMsPhone": "fill-style 12,486–18,052 ms on phone; art-bundle often still in flight at viewport",
+      "effort": "medium: art-bundle is desk faces; lazy after first sheet paint",
+      "issues": ["#765", "#797"]
+    },
+    {
+      "change": "Stop preloading jspreadsheet (context-menu-bind 1.05 MB)",
+      "saveMB": 1.05,
+      "saveMsPhone": "12,491–17,294 ms on phone; not needed until a Schedule opens",
+      "effort": "low: already a chunk; drop preload, import in mountScheduleGrid",
+      "issues": ["#775"]
+    },
+    {
+      "change": "Move pdfjs worker-only (already pdf.worker.min.mjs) and never main-thread parse on open",
+      "saveMB": 0,
+      "saveMsPhone": "worker still downloads on Slow 4G if preloaded",
+      "effort": "low if preload removed; high if worker is created at boot",
+      "issues": ["#765"]
+    },
+    {
+      "change": "Sprite/subset vendor-art",
+      "saveMB": 0.02,
+      "saveMsPhone": "Sample School needs 24 KB not 6.3 MB Aruba; after lazy-by-model the sprite win is tiny",
+      "effort": "high",
+      "issues": ["#798"]
+    }
+  ]
+}

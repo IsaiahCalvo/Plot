@@ -1,0 +1,68 @@
+{
+  "bytes": 1355013,
+  "version": 2,
+  "byKey": {
+    "files": 531993,
+    "devices": 261625,
+    "sections": 86087,
+    "issues": 82180,
+    "stencil": 30622,
+    "cableRuns": 26740,
+    "typicals": 8121,
+    "cableTypes": 2297,
+    "layers": 2004,
+    "front": 159,
+    "project": 145,
+    "tagCounters": 138,
+    "patchingTableStyle": 100,
+    "schedulesOff": 61,
+    "scheduleCopies": 37,
+    "selection": 15,
+    "deviceDeleteMode": 12,
+    "kind": 10,
+    "layout": 7,
+    "tagStyle": 6,
+    "symbolSizeIn": 5,
+    "duplicateBringDevices": 4,
+    "scheduleView": 4,
+    "lastOpenSheetId": 4,
+    "tagSizePt": 4,
+    "notesLive": 4,
+    "groups": 2,
+    "version": 1,
+    "symbolSizeEdition": 1
+  },
+  "devices": 501,
+  "placed": 501,
+  "sheets": 60,
+  "devicesOnSheets": {
+    "B1": 491,
+    "B2": 10
+  },
+  "files": {
+    "f1": 13604,
+    "f2": 518372
+  },
+  "filesShare": 0.393,
+  "devicesShare": 0.193,
+  "sectionsShare": 0.064,
+  "issuesShare": 0.061,
+  "redundancy": {
+    "devicesRepeatBlockAndSeries": true,
+    "scheduleCopiesEmptyLists": {
+      "camera": [],
+      "door": [],
+      "patching": []
+    },
+    "issuesNearDevices": 82180,
+    "filesAreSharedUnderlays": true,
+    "version2FilesTable": true
+  },
+  "incrementalSaveEstimate": {
+    "fullRewrite": 1355013,
+    "devicesOnly": 261625,
+    "ifDiffDevicesOnlyPct": 19.3,
+    "ifSkipUnchangedFilesPct": 60.7,
+    "note": "writePlot always serializePlot(whole document) then atomic rename. A device move changes ~80 bytes of placement plus project.updatedAt; the 532 KB files table is rewritten unchanged."
+  }
+}

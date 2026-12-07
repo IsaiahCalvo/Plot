@@ -240,6 +240,34 @@ Hashed JS: immutable + br + CF HIT. HTML/seed: no-cache DYNAMIC.
 
 vite build 12.116 s. tsc --noEmit 6.906 s.
 
+## Pass 7 — 2026-12-07 (fourth watch)
+
+Watch start 14:43:50 UTC. Nightly still `59c57b9b1`. Local flatten sketch at `127.0.0.1:4176`.
+
+### #789 20 loops (`leak-paints-20.json`, `leak-paints-20-flat.json`, `heap-pass7-after20.paths.json`)
+
+Pass 6 patch: Δ nodes +95,179 / Δ listeners +4,133 / +7 full paints. Heap: 37,141 detached; SVGPath 1,563; 21 `jss_worksheet`. Flatten sketch: Δ +38,919 / +766 / **0 extra full paints**; nodes 47,995 at both loop 10 and loop 20.
+
+### Giant Hospital (`giant-parse.json`, `giant-save.json`, `giant-scale.json`, `giant-export.json`)
+
+parsePlot 82,795.9–86,068.7 ms. serialize 62.3 ms. save 38.2 ms. Desk open 206,420 ms. scroll 258. search 476. Door Schedule 77,032 ms / 17,870 td / heap 608,803,316 B. kvjob 241,281 ms / 62,297,254 B / 268 pages / 5,000 items. door xlsx 177,040 ms / 53,039 B / 1,189 rows. Issue PDF pages 1–5 133,899 ms / 579,644 B.
+
+### Pan/zoom (`pan-zoom-cpu1.json`, `pan-zoom-cpu6.json`)
+
+1×: wall 1,362 ms, 7 long tasks, max 862 ms, longTaskMs 1,520. 6×: wall 1,609 ms, 18 long tasks, max 3,858 ms, longTaskMs 9,301. Hot: `fv` sheet-tabs in `index-Bkt3EGX5.js`.
+
+### Model (`plt-model.json`)
+
+files 39%, devices 19%. Incremental device-move vs 1.35 MB full rewrite: ~80 bytes placement; files table 532 KB rewritten.
+
+### Agent (`agent-surface.json`)
+
+25 WebMCP, 256 CLI, 45 registerCommand. Gaps: pointer draw, marquee, live grid typing, title block type, stencil drop.
+
+### Lazy (`lazy-rank.json`)
+
+print+pdfjs > vendor-art skip > art-bundle/fill-style > jspreadsheet preload > pdf worker > sprites.
+
 ## GitHub issues already covering Japanese PDF drawing
 
 - [#694](https://github.com/IsaiahCalvo/Plot/issues/694) closed: blank Japanese/emoji in Issue PDF (Noto subsetter). Tests `test/issue-pdf-unicode-694.test.ts` pass on this branch.

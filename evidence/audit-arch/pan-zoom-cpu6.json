@@ -1,0 +1,182 @@
+{
+  "cpu": 6,
+  "wallMs": 1609,
+  "sampleCount": 2139,
+  "longTasks": [
+    {
+      "dur": 56,
+      "start": 230.69999999925494,
+      "name": "self"
+    },
+    {
+      "dur": 884,
+      "start": 611.3000000007451,
+      "name": "self"
+    },
+    {
+      "dur": 237,
+      "start": 1499.6000000014901,
+      "name": "self"
+    },
+    {
+      "dur": 71,
+      "start": 1879.199999999255,
+      "name": "self"
+    },
+    {
+      "dur": 80,
+      "start": 2045.800000000745,
+      "name": "self"
+    },
+    {
+      "dur": 546,
+      "start": 2915.400000002235,
+      "name": "self"
+    },
+    {
+      "dur": 1487,
+      "start": 3476.5,
+      "name": "self"
+    },
+    {
+      "dur": 296,
+      "start": 4981.400000002235,
+      "name": "self"
+    },
+    {
+      "dur": 61,
+      "start": 5277.699999999255,
+      "name": "self"
+    },
+    {
+      "dur": 105,
+      "start": 110874.40000000224,
+      "name": "self"
+    },
+    {
+      "dur": 64,
+      "start": 112243.40000000224,
+      "name": "self"
+    },
+    {
+      "dur": 3858,
+      "start": 112313.40000000224,
+      "name": "self"
+    },
+    {
+      "dur": 175,
+      "start": 116186.40000000224,
+      "name": "self"
+    },
+    {
+      "dur": 371,
+      "start": 117354.90000000224,
+      "name": "self"
+    },
+    {
+      "dur": 126,
+      "start": 117917.69999999925,
+      "name": "self"
+    },
+    {
+      "dur": 221,
+      "start": 118095.90000000224,
+      "name": "self"
+    },
+    {
+      "dur": 545,
+      "start": 118375.40000000224,
+      "name": "self"
+    },
+    {
+      "dur": 118,
+      "start": 122906.90000000224,
+      "name": "self"
+    }
+  ],
+  "longTaskCount": 18,
+  "longTaskMs": 9301,
+  "maxLongMs": 3858,
+  "topFunctions": [
+    {
+      "name": "(anon) @ index-Bkt3EGX5.js:33",
+      "samples": 949
+    },
+    {
+      "name": "(idle) @ :-1",
+      "samples": 833
+    },
+    {
+      "name": "(anon) @ context-menu-bind-BMfP9kVc.js:664",
+      "samples": 55
+    },
+    {
+      "name": "get clientWidth @ :-1",
+      "samples": 40
+    },
+    {
+      "name": "(anon) @ fill-style-bind-5mRfSsso.js:1242",
+      "samples": 22
+    },
+    {
+      "name": "bQ @ fill-style-bind-5mRfSsso.js:993",
+      "samples": 21
+    },
+    {
+      "name": "clearTimeout @ :-1",
+      "samples": 13
+    },
+    {
+      "name": "closest @ :-1",
+      "samples": 12
+    },
+    {
+      "name": "o @ context-menu-bind-BMfP9kVc.js:39",
+      "samples": 11
+    },
+    {
+      "name": "querySelectorAll @ :-1",
+      "samples": 10
+    },
+    {
+      "name": "querySelector @ :-1",
+      "samples": 10
+    },
+    {
+      "name": "(anon) @ index-Bkt3EGX5.js:576",
+      "samples": 8
+    },
+    {
+      "name": "PR @ index-Bkt3EGX5.js:410",
+      "samples": 6
+    },
+    {
+      "name": "LB @ fill-style-bind-5mRfSsso.js:241",
+      "samples": 5
+    },
+    {
+      "name": "paintSelectionBar @ context-menu-bind-BMfP9kVc.js:664",
+      "samples": 5
+    },
+    {
+      "name": "GB @ fill-style-bind-5mRfSsso.js:241",
+      "samples": 4
+    },
+    {
+      "name": "MC @ index-Bkt3EGX5.js:108",
+      "samples": 4
+    },
+    {
+      "name": "set @ copy-picture-BK6A8jat.js:1",
+      "samples": 4
+    },
+    {
+      "name": "se @ context-menu-bind-BMfP9kVc.js:664",
+      "samples": 4
+    },
+    {
+      "name": "letSyncGrow @ context-menu-bind-BMfP9kVc.js:664",
+      "samples": 4
+    }
+  ]
+}
