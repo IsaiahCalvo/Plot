@@ -697,6 +697,13 @@ export async function renderDraftPdf(document: PrintDocument, sheetId: string): 
   return renderSheetsPdf(document, [sheet], true);
 }
 
+/** One Page as it prints, with no DRAFT mark: Home's preview of a job or a job template (KAL-907). */
+export async function renderPreviewPdf(document: PrintDocument, sheetId: string): Promise<Uint8Array> {
+  const sheet = allSheets(document).find((item) => item.id === sheetId);
+  if (!sheet) throw new IssueError("That Page is not in this job");
+  return renderSheetsPdf(document, [sheet], false);
+}
+
 /** The PDF file name a draft print gets: "Lincoln MS C02 Draft.pdf". */
 export function draftPdfName(base: string, sheetId: string): string {
   const stem = validatePlotName(base.replace(/\.(plt|pdf)$/i, ""), "File name");

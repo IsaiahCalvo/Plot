@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { crossAppImportUrl } from "../src/shell/home-import.ts";
 import { homeCrossAppAssetsHtml } from "../src/shell/home.ts";
+import { renderLandingDeskHtml } from "../src/sheet/chrome-ui.ts";
 import { downloadSurveyAsset, usesSurveyPdf, type CrossAppAsset } from "../src/suite/suite-transfer.ts";
 
 const db = vi.hoisted(() => ({
@@ -67,6 +68,18 @@ it("offers direct import from project detail even when it is a view-only project
   const html = homeCrossAppAssetsHtml(project, [survey], true);
   expect(html).toContain(`data-home-survey-import="${survey.id}">Import into Plot`);
   expect(html).toContain("Main &amp; Annex");
+});
+
+it("searches Survey and Walkthru documents in project detail even without Plot drawings", () => {
+  const walk: CrossAppAsset = { id: transferId, app: "walkthru", name: "East Wing Walk" };
+  const input = { selectedProject: { id: project, name: "School" }, crossAppAssets: [survey, walk] };
+  const html = renderLandingDeskHtml(input);
+  expect(html).toContain("data-landing-search");
+  expect(html).toContain(`data-home-survey-import="${survey.id}"`);
+  expect(html).toContain(`?project=${project}&amp;walk=${walk.id}`);
+  const matching = renderLandingDeskHtml({ ...input, query: "east walk" });
+  expect(matching).toContain("East Wing Walk");
+  expect(matching).not.toContain("Main &amp; Annex");
 });
 
 it("keeps Google Drive off when a Picker credential is missing", async () => {

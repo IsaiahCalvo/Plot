@@ -4,6 +4,8 @@ import { parsePlotValue, type PlotDocument } from "../document/model.ts";
 import { openSaveJobTemplate } from "./job-template-save.ts";
 import { icon } from "./icons.ts";
 import { skeletonBlockHtml, skeletonHtml, skeletonWidth } from "./skeleton.ts";
+import { fillHomePreviews, previewSlotHtml } from "./home-preview.ts";
+import { filterHomeRows } from "./home-library.ts";
 
 function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -63,8 +65,7 @@ export async function refreshJobTemplates(): Promise<void> {
   if (start.tab === "template" && !start.picked && start.rows.length > 0) start.picked = start.rows[0]!.name;
   const list = document.querySelector<HTMLElement>("[data-job-template-list]");
   if (list) list.outerHTML = listHtml();
-  const home = document.querySelector<HTMLElement>("[data-home-templates]");
-  if (home) home.outerHTML = homeTemplatesHtml();
+  repaintHomeTemplates();
   const select = document.querySelector<HTMLSelectElement>("[data-create-template]");
   if (select) select.innerHTML = templateOptions();
   syncTabCount();
@@ -72,21 +73,65 @@ export async function refreshJobTemplates(): Promise<void> {
 
 const templateCategory = (row: JobTemplateRow): string => row.category ?? "General";
 
-export function homeTemplatesHtml(): string {
-  const categories = [...new Set(start.rows.map(templateCategory))].sort((a, b) => a.localeCompare(b));
-  const rows = !start.loaded ? '<p role="status">Loading Templates…</p>'
-    : start.failed ? `<p role="alert">${escapeHtml(start.failed)}</p><button type="button" class="p-btn" data-home-retry-templates>Try again</button>`
-      : start.rows.length === 0 ? '<p class="landing-empty-note">No templates yet. Open a project and choose Save as job template in its menu.</p>'
-        : `<ul class="landing-list home-templates-list" aria-label="Job Templates">
-            ${start.rows.map((row) => `<li data-home-template-name="${escapeHtml(row.name.toLowerCase())}" data-home-template-category="${escapeHtml(templateCategory(row))}">
-              <span class="home-template-preview">${icon("sheet", 24)}</span><span><strong>${escapeHtml(row.name)}</strong><small>${row.pages} ${row.pages === 1 ? "page" : "pages"} · ${escapeHtml(templateCategory(row))}</small></span>
-              <button type="button" class="p-btn" data-home-template="${escapeHtml(row.name)}" aria-label="Use template ${escapeHtml(row.name)}">Use template</button>
+/** The template picked on Home's Templates page; null picks the first. */
+let homePicked: string | null = null;
+
+export function pickHomeTemplate(name: string | null): void {
+  homePicked = name;
+  repaintHomeTemplates();
+}
+
+/** Home's Templates page drawn again in place, with its picture and the head's search kept. */
+export function repaintHomeTemplates(): void {
+  const home = typeof document === "undefined" ? null : document.querySelector<HTMLElement>("[data-home-templates]");
+  if (!home) return;
+  home.outerHTML = homeTemplatesHtml();
+  fillHomePreviews(document);
+  const page = document.querySelector<HTMLElement>("[data-home-page]");
+  if (page) filterHomeRows(page);
+}
+
+function savedOn(iso: string): string {
+  const at = new Date(iso);
+  return Number.isNaN(at.getTime()) ? "" : at.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+/** The picked template's Preview pane: its first floor plan as it prints, its facts, and Use template. */
+function templatePreviewHtml(row: JobTemplateRow | undefined): string {
+  if (!row) return `<aside class="home-preview" data-home-preview><p class="landing-empty-note">Pick a template to see it.</p></aside>`;
+  const facts: [string, string][] = [["Pages", String(row.pages)], ["Group", templateCategory(row)], ["Saved", savedOn(row.savedAt)]];
+  return `<aside class="home-preview" data-home-preview aria-label="${escapeHtml(row.name)}">
+    <div class="home-preview-head"><span class="home-section-label">Preview</span></div>
+    <h2 class="home-preview-title">${escapeHtml(row.name)}</h2>
+    <p class="home-preview-meta">${row.pages} ${row.pages === 1 ? "page" : "pages"} · ${escapeHtml(templateCategory(row))}</p>
+    ${previewSlotHtml({ kind: "template", name: row.name, savedAt: row.savedAt }, `${row.name}, first floor plan`)}
+    <dl class="home-facts">${facts.filter(([, value]) => value).map(([term, value]) => `<div><dt>${escapeHtml(term)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}</dl>
+    <div class="home-preview-actions"><button type="button" class="p-btn is-primary" data-home-template="${escapeHtml(row.name)}" aria-label="Use template ${escapeHtml(row.name)}">Use template</button></div>
+    <p class="home-preview-hint">To make a template, open a project and choose Save as job template in its File menu.</p>
+  </aside>`;
+}
+
+/**
+ * Home's Templates, laid out as Survey's (KAL-907): the templates on the
+ * left, the picked one's Preview on the right with Use template.
+ */
+export function homeTemplatesHtml(picked: string | null = homePicked): string {
+  const chosen = start.rows.find((row) => row.name === picked) ?? start.rows[0];
+  const list = !start.loaded
+    ? skeletonHtml({ tag: "ul", label: "Loading Templates…", className: "home-list is-loading", inner: [0, 1, 2].map((i) => `<li class="home-list-ghost" aria-hidden="true">${skeletonBlockHtml({ w: 16, h: 16, radius: 3 })}${skeletonBlockHtml({ w: skeletonWidth(i, 0.7), h: 11 })}</li>`).join("") })
+    : start.failed ? `<div class="home-pad"><p role="alert">${escapeHtml(start.failed)}</p><button type="button" class="p-btn" data-home-retry-templates>Try again</button></div>`
+      : start.rows.length === 0 ? '<p class="landing-empty-note home-pad">No templates yet. Open a project and choose Save as job template in its File menu.</p>'
+        : `<ul class="home-list home-templates-list" aria-label="Job Templates">
+            ${start.rows.map((row) => `<li data-library-entry="${escapeHtml(templateCategory(row))}" data-library-search="${escapeHtml(`${row.name} ${templateCategory(row)}`.toLowerCase())}" data-home-template-name="${escapeHtml(row.name.toLowerCase())}">
+              <button type="button" class="home-list-row" data-home-template-pick="${escapeHtml(row.name)}" ${row.name === chosen?.name ? 'aria-current="true"' : ""}>
+                <span class="home-list-ic">${icon("sheet", 16)}</span>
+                <span class="home-list-text"><span class="home-list-name">${escapeHtml(row.name)}</span><span class="home-list-meta">${row.pages} ${row.pages === 1 ? "page" : "pages"} · ${escapeHtml(templateCategory(row))}</span></span>
+              </button>
             </li>`).join("")}
-          </ul>`;
-  return `<div data-home-templates>
-    ${start.loaded && start.rows.length ? `<div class="home-library-tools"><label class="p-search">${icon("search", 14)}<span class="sr-only">Search Templates</span><input type="search" data-home-template-search placeholder="Search templates" /></label>
-      <div class="home-library-filters" role="group" aria-label="Filter Templates">${["", ...categories].map((category) => `<button type="button" class="p-btn is-ghost" data-template-filter="${escapeHtml(category)}" aria-pressed="${!category}">${escapeHtml(category || "All")}</button>`).join("")}</div></div>` : ""}
-    ${rows}<p data-home-template-empty hidden role="status">No matching templates.</p>
+          </ul><p class="landing-empty-note home-pad" data-library-empty hidden role="status">No matching templates.</p>`;
+  return `<div class="home-panes" data-home-templates>
+    <section class="home-card home-list-card" aria-label="Job Templates">${list}</section>
+    <div class="home-card home-side-preview is-wide">${start.loaded && !start.failed && chosen ? templatePreviewHtml(chosen) : start.loaded && !start.failed ? templatePreviewHtml(undefined) : ""}</div>
   </div>`;
 }
 
@@ -145,6 +190,12 @@ export function jobTemplateStartHtml(hosted = false): string {
     </div>`;
 }
 
+/** A job template's own job, for Home's Preview pane (KAL-907). */
+export async function jobTemplateDocument(name: string): Promise<PlotDocument> {
+  const reply = await call<{ document: unknown }>("/api/job-templates/open", { name });
+  return parsePlotValue(reply.document);
+}
+
 /** The new job from the picked template, with its own name, Systems and job number. */
 export async function jobFromPickedTemplate(template: string, input: { name: string; systemsDescription?: string; jobNumber?: string }): Promise<PlotDocument> {
   const reply = await call<{ document: unknown }>("/api/job-templates/open", { name: template });
@@ -172,19 +223,7 @@ export function bindJobTemplates(): void {
       showTab(tab.dataset.startTab === "template" ? "template" : "blank");
       return;
     }
-    const category = target?.closest<HTMLButtonElement>("[data-template-filter]");
-    if (category) {
-      const home = category.closest("[data-home-templates]");
-      home?.querySelectorAll("[data-template-filter]").forEach((button) => button.setAttribute("aria-pressed", String(button === category)));
-      filterHomeTemplates(home);
-      return;
-    }
     if (target?.closest("[data-save-job-template]")) openSaveJobTemplate(() => (start.loaded = false));
-  });
-  document.addEventListener("input", (event) => {
-    const input = event.target;
-    if (!(input instanceof HTMLInputElement) || !input.matches("[data-home-template-search]")) return;
-    filterHomeTemplates(input.closest("[data-home-templates]"));
   });
   document.addEventListener("change", (event) => {
     if (event.target instanceof HTMLSelectElement && event.target.matches("[data-create-template]")) {
@@ -194,18 +233,4 @@ export function bindJobTemplates(): void {
     const input = event.target instanceof HTMLInputElement ? event.target : null;
     if (input?.name === "job-template" && input.checked) start.picked = input.value;
   });
-}
-
-function filterHomeTemplates(home: Element | null): void {
-  const query = home?.querySelector<HTMLInputElement>("[data-home-template-search]")?.value ?? "";
-  const category = home?.querySelector<HTMLElement>('[data-template-filter][aria-pressed="true"]')?.dataset.templateFilter;
-  const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  let found = false;
-  home?.querySelectorAll<HTMLElement>("[data-home-template-name]").forEach((row) => {
-    row.hidden = Boolean(category && row.dataset.homeTemplateCategory !== category)
-      || !words.every((word) => row.dataset.homeTemplateName?.includes(word));
-    found ||= !row.hidden;
-  });
-  const empty = home?.querySelector<HTMLElement>("[data-home-template-empty]");
-  if (empty) empty.hidden = found;
 }

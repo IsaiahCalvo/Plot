@@ -41,6 +41,8 @@ it("keeps the five Home destinations and opens shared projects by their IDs", ()
 
 it("shows project files as Documents inside the selected shared project", () => {
   const html = renderLandingDeskHtml({
+    destination: "projects",
+    projects: [{ ...project, count: 1 }],
     selectedProject: project,
     plots: [{ name: "Riser.plt", path: "School/Riser.plt" }],
   });
@@ -59,7 +61,7 @@ it("shows why a shared project cannot be opened", () => {
 });
 
 it("keeps document creation out of a read-only project", () => {
-  const html = renderLandingDeskHtml({ selectedProject: project, projectReadOnly: true });
+  const html = renderLandingDeskHtml({ destination: "projects", selectedProject: project, projectReadOnly: true });
   expect(html).toContain("Ask an editor to add documents.");
   expect(html).not.toContain("data-empty-create");
 });
