@@ -26,7 +26,7 @@ async function pdfText(bytes: Uint8Array): Promise<string[]> {
 }
 
 /** Every glyph of an embedded fallback font that has no outline: a subset cut short draws nothing (#694). */
-async function blankGlyphs(bytes: Uint8Array): Promise<string[]> {
+async function blankGlyphs(bytes: Uint8Array, seen: string[] = []): Promise<string[]> {
   const doc = await PDFDocument.load(bytes);
   const blank: string[] = [];
   for (const [, obj] of doc.context.enumerateIndirectObjects()) {
@@ -37,6 +37,7 @@ async function blankGlyphs(bytes: Uint8Array): Promise<string[]> {
     const name = obj.get(PDFName.of("FontName"))?.toString() ?? "font";
     // Only the fallback fonts (Noto Sans JP, Noto Emoji): the Latin faces hold a space, which has no shape.
     if (!name.includes("Noto")) continue;
+    seen.push(name);
     // Glyph 0 is .notdef; the fallback fonts carry no spaces, so every other glyph has a shape.
     for (let gid = 1; gid < font.numGlyphs; gid++) {
       let commands = 0;
@@ -58,7 +59,11 @@ describe("Unicode Issue PDF (#694)", () => {
     lines.forEach((text, index) => page.textIn({ xIn: 1, yIn: 1 + index, text, sizePt: 14, color: "#000000" }));
     page.haloTextIn({ xIn: 1, yIn: 6, text: "C-3-01 東口 🚪", sizePt: 14, color: "#000000", halo: "#ffffff" });
     const bytes = await writeArchDPdf([page.build()]);
-    expect(await blankGlyphs(bytes)).toEqual([]);
+    const fonts: string[] = [];
+    expect(await blankGlyphs(bytes, fonts)).toEqual([]);
+    // Both fallback faces are in the PDF, so the emoji are checked too, not only the Japanese.
+    expect(fonts.some((name) => name.includes("NotoSansJP"))).toBe(true);
+    expect(fonts.some((name) => name.includes("NotoEmoji"))).toBe(true);
     const [text] = await pdfText(bytes);
     for (const line of lines) expect(text).toContain(line);
   });
