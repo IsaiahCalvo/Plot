@@ -1,0 +1,12 @@
+{
+  "ms": 2170,
+  "apply": [
+    {
+      "t": "Apply Excel edits",
+      "dis": false
+    }
+  ],
+  "banner": "Your job Excel has edits Plot lacks. Press Apply Excel edits to bring them in.",
+  "match": "Apply",
+  "snippet": "Patching Schedule\n1 row\nPrint settings\nApply Excel edits\nImport .xlsx\nExport .xlsx\n\nMatches the plan.\n\nYour job Excel has edits Plot lacks. Press Apply Excel edits to bring them in.\n\n\tTag\tDescription\tPage\tLocation\tSwitch\tSwitch port\tPatch-panel port\tVLAN\tIP\tSubnet mask\tGateway\tMAC\tCable\tTypical\n1\tC-1-01\t\tB01\tLobby\t\t\t\t\t\t\t\t\tL\tA1\n\nArrows, Tab and Enter move. Type to replace, F2 to edit, Alt+Down opens a list. Paste a block from Excel. Click a header arrow to sort. Pick a row to find its Block on the plan."
+}
