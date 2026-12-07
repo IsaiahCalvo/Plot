@@ -302,6 +302,14 @@ Phone 430×932 File: Rename sits under the tab bar. Comment on [#754](https://gi
 
 Tick-3 evidence: `https://github.com/IsaiahCalvo/Plot/blob/9365b7a6e7f0815bb8c01e2a4a391ddc800cb1af/evidence/audit-web-app/pass6/`
 
+### Watch tick 4 (sheet switch, title block, matchline)
+
+Nightly still `59c57b9`. Closed none.
+
+Sheet switch B01→G01 457 ms, G01→L01 464 ms, L01→B01 436 ms. G01 and L01 still show Next **Set the scale on B01**. Filed [#801](https://github.com/IsaiahCalvo/Plot/issues/801). Title block double-click opens Title block mode (728 ms). Matchline two clicks entered Viewport — comment on [#781](https://github.com/IsaiahCalvo/Plot/issues/781). Hatch exists in the Shapes flyout.
+
+Tick-4 evidence: `https://github.com/IsaiahCalvo/Plot/blob/c6656285967147b72ffd4df832b8c35301be68e4/evidence/audit-web-app/pass6/`
+
 ## Not covered yet (later passes)
 
 - Patching Apply when Excel disagrees
