@@ -1,0 +1,37 @@
+{
+  "findings": [
+    {
+      "id": "title-mode",
+      "status": "open",
+      "text": "Home Plot Test Issue Revision 1 B B01 G G01 L L01 Title block Type in the title block. Done goes back to the Page. Expand Done C-1-01 L A1 N Note: . . . Systems Description Access Control Page in Set 1 of 3 Drawing Number B01 Drawing Size 11x17 Drawing Scale NTS Plot Test Job Number: Page B01 REVISION # DATE DESCRIPTION BY 0 12/07/26 Submittal EASTERN DATACOMM, LLC 44 Commerce Way, Hackensack, "
+    },
+    {
+      "id": "matchline",
+      "status": "entered-viewport",
+      "text": "Home Plot Test Issue Revision 1 B B01 G G01 L L01 Viewport Zoom and pan set what prints. Lock the view to keep it. Lock view Done C-1-01 L A1 MATCH LINE MATCH LINE N Note: . . . Systems Description Access Control Page in"
+    },
+    {
+      "id": "hatch-button",
+      "status": "present",
+      "text": "count=1"
+    }
+  ],
+  "timings": [
+    {
+      "name": "switch-G01",
+      "ms": 457
+    },
+    {
+      "name": "switch-L01",
+      "ms": 464
+    },
+    {
+      "name": "switch-B01",
+      "ms": 436
+    },
+    {
+      "name": "title-dblclick",
+      "ms": 728
+    }
+  ]
+}
