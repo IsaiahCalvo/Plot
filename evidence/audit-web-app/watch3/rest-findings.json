@@ -1,0 +1,85 @@
+{
+  "findings": [
+    {
+      "id": "lost-edits",
+      "status": "both-kept",
+      "text": "{\"hasA\":true,\"hasB\":true,\"outside\":true,\"aSave\":\"saved\",\"bSave\":\"saved\",\"aChip\":\"Up to date. Plot saves every change to the job file as you work.\",\"aHasOutside\":true,\"bHasOutside\":false,\"pltA\":true,\"pltB\":true}"
+    },
+    {
+      "id": "mobile-390",
+      "status": "check",
+      "text": "{\"overflowX\":false,\"paper\":{\"x\":-7,\"y\":66,\"width\":421.6603088378906,\"height\":281.10687255859375,\"top\":66,\"right\":414.6603088378906,\"bottom\":347.10687255859375,\"left\":-7},\"share\":\"Sign in to share…Export PDFExport PowerPoint (.pptx)Export Excel Schedules (.xlsx)Export CAD (.dxf)Send to SurveySend to WalkthruDownload Survey package (.kvjob)Save backup\",\"sched\":\"B01 Up to date A-CAM-MARK L A1 MATCH LINE MATCH LINE N Note: . . . Systems Description Access Control Page in Set 1 of 3 Drawing Number B01 Drawing Size 11x17 Drawing Scale NTS Plo\"}"
+    },
+    {
+      "id": "mobile-430",
+      "status": "check",
+      "text": "{\"overflowX\":false,\"paper\":{\"x\":-8,\"y\":65,\"width\":466.2804260253906,\"height\":310.8536376953125,\"top\":65,\"right\":458.2804260253906,\"bottom\":375.8536376953125,\"left\":-8},\"share\":\"Sign in to share…Export PDFExport PowerPoint (.pptx)Export Excel Schedules (.xlsx)Export CAD (.dxf)Send to SurveySend to WalkthruDownload Survey package (.kvjob)Save backup\",\"sched\":\"B01 Up to date A-CAM-MARK L A1 MATCH LINE MATCH LINE N Note: . . . Systems Description Access Control Page in Set 1 of 3 Drawing Number B01 Drawing Size 11x17 Drawing Scale NTS Plo\"}"
+    },
+    {
+      "id": "empty-home",
+      "status": "check",
+      "text": "Plot Sign in Open… New Project Projects Documents Templates Blocks Typicals Projects Local drawings 1 document Dec 7, 2026, 4:54 AM"
+    },
+    {
+      "id": "new-project-dlg",
+      "status": "check",
+      "text": "Plot Sign in Open… New Project Projects Documents Templates Blocks Typicals Projects Local drawings 1 document Dec 7, 2026, 4:54 AM New Project Job folder Project name Blank Job templates Systems Prints in every title block. You can change it later. Job number (optional) Prints only when you type one. Cancel Create"
+    },
+    {
+      "id": "new-job-empty",
+      "status": "check",
+      "text": "Template Blocks Libraries Search Blocks Import Stencil / CAD Blocks Upload Image as Custom Block Cameras IP 58 Verkada CD43 C Verkada CD53 C Verkada CD63 C Verkada CD43-E C Verkada CD52-E C Verkada CD53-E C More cameras (52) Doors 4 Card reader CR Wireless lock gateway GW Door D Door contact DC Motions Motion MD Buttons Push button PB ACP IP Access panel ACP Intercoms IP Intercom IC Switches IP Sw"
+    },
+    {
+      "id": "print-ansiB",
+      "status": "check",
+      "text": "{\"title\":\"Drawing Size 11x17 Drawing Scale NTS Plot Test Page \",\"scale\":\"Drawing Scale NTS Plot Test Page B01 REVISION # DATE \",\"info\":\"Pages 3\\nPage size 1224.0 x 792.0 pts\\nEncrypted False\",\"dlg\":\"Home Plot Test Issue Revision 0 B B01 G G01 L L01 Exported Plot Test.pdf A-CAM-MARK L A1 MATCH LINE MATCH LINE N Note: . . . Systems Description Access Control Page in Set 1 of 3 D\",\"bytes\":984260}"
+    },
+    {
+      "id": "paper-switch",
+      "status": "archD",
+      "text": "{\"value\":\"archD\",\"text\":\"Drawing Size\\nArch D\\nDrawing Scale\\nNTS\\nPlot\",\"scale\":\"Drawing Scale\\nNTS\\nPlot Test\\nPage B01\\nREVISI\"}"
+    },
+    {
+      "id": "print-archD",
+      "status": "check",
+      "text": "{\"title\":\"Drawing Size Arch D Drawing Scale NTS Plot Test Page\",\"scale\":\"Drawing Scale NTS Plot Test Page B01 REVISION # DATE \",\"info\":\"Pages 3\\nPage size 2592.0 x 1728.0 pts\\nEncrypted False\",\"dlg\":\"Home Plot Test Issue Revision 0 B B01 G G01 L L01 Exported Plot Test.pdf A-CAM-MARK L A1 MATCH LINE MATCH LINE N Note: . . . Systems Description Access Control Page in Set 1 of 3 D\",\"bytes\":984285}"
+    }
+  ],
+  "timings": [
+    {
+      "name": "userA-camera-edit",
+      "ms": 2805
+    },
+    {
+      "name": "userB-patch-edit",
+      "ms": 3268
+    },
+    {
+      "name": "mobile-390-open",
+      "ms": 3717
+    },
+    {
+      "name": "mobile-430-open",
+      "ms": 3906
+    },
+    {
+      "name": "empty-home",
+      "ms": 3577
+    },
+    {
+      "name": "new-project-create",
+      "ms": 2101
+    },
+    {
+      "name": "issue-ansiB",
+      "ms": 2975,
+      "file": 984260
+    },
+    {
+      "name": "issue-archD",
+      "ms": 2505,
+      "file": 984285
+    }
+  ]
+}

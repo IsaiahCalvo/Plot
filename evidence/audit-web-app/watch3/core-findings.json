@@ -1,0 +1,62 @@
+{
+  "findings": [
+    {
+      "id": "two-open",
+      "status": "ok",
+      "text": "A=saved B=saved Awhy=Up to date. Plot saves every change to the job file as you work. Bwhy=Up to date. Plot saves every change to the job file as you work."
+    },
+    {
+      "id": "two-edit",
+      "status": "check",
+      "text": "{\"afterA\":{\"state\":\"saved\",\"label\":\"Up to date. Plot saves every change to the job file as you work.\",\"banner\":\"\",\"body\":\"\"},\"afterB\":{\"state\":\"saved\",\"label\":\"Up to date. Plot saves every change to the job file as you work.\",\"readonly\":false,\"snippet\":\"Home Plot Test Issue Revision 1 Schedules Camera Schedule 1 camera Door Schedule 0 doors Patching Schedule 1 IP Block Access Control Point Schedule Card readers · 0 doors Cable Schedule 4 cables AV and Paging Schedule 0 Blocks Block Count and BOM 1 Block LENS Block Schedule 0 Blo\"}}"
+    },
+    {
+      "id": "share-menu",
+      "status": "sign-in-wall",
+      "text": "Sign in to share… Export PDF Export PowerPoint (.pptx) Export Excel Schedules (.xlsx) Export CAD (.dxf) Send to Survey Send to Walkthru Download Survey package (.kvjob) Save backup"
+    },
+    {
+      "id": "share-signin",
+      "status": "dialog",
+      "text": "Home Plot Test Issue Revision 1 B B01 G G01 L L01 B-edit L A1 MATCH LINE MATCH LINE N Note: . . . Systems Description Access Control Page in Set 1 of 3 Drawing Number B01 Drawing Size 11x17 Drawing Scale NTS Plot Test Page B01 REVISION # DATE DESCRIPTION BY 0 12/07/26 Submittal EASTERN DATACOMM, LLC 44 Commerce Way, Hackensack, NJ 07601 888-902-4091 · easterndatacomm.com This drawing is the prop"
+    },
+    {
+      "id": "account",
+      "status": "ok",
+      "text": "Sign in… Settings…"
+    },
+    {
+      "id": "file-corrupt",
+      "status": "error",
+      "text": "Plot can't read that PDF :: Home Plot Test Issue Revision 1 B B01 G G01 L L01 Plot can't read that PDF B-edit L A1 MATCH LINE MATCH LINE N Note: . . . Systems Description Access Control Page in Set 1 of 3 Drawing Number B01 Drawing Size 11x17 Drawing Scale NTS Plot Test Page B01 REVISION # DATE DESCRIPTIO"
+    },
+    {
+      "id": "file-password",
+      "status": "error",
+      "text": "Plot can't read that PDF :: Home Plot Test Issue Revision 1 B B01 G G01 L L01 Plot can't read that PDF B-edit L A1 MATCH LINE MATCH LINE N Note: . . . Systems Description Access Control Page in Set 1 of 3 Drawing Number B01 Drawing Size 11x17 Drawing Scale NTS Plot Test Page B01 REVISION # DATE DESCRIPTIO"
+    },
+    {
+      "id": "file-image",
+      "status": "placed-or-silent",
+      "text": " :: Home Plot Test Issue Revision 1 B B01 G G01 L L01 Viewport Zoom and pan set what prints. Lock the view to keep it. Lock view Done B-edit L A1 MATCH LINE MATCH LINE N Note: . . . Systems Description Access Control Page in Set 1 of 3 Drawing Number B01 Drawing Size 11x17 Drawing "
+    }
+  ],
+  "timings": [
+    {
+      "name": "two-window-open",
+      "ms": 11218
+    },
+    {
+      "name": "place-corrupt",
+      "ms": 1838
+    },
+    {
+      "name": "place-password",
+      "ms": 1808
+    },
+    {
+      "name": "place-image",
+      "ms": 2508
+    }
+  ]
+}
