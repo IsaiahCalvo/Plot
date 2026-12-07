@@ -3035,6 +3035,30 @@ label.dock-btn {
   }
 }
 
+/* Opened or shut, the panel's column eases to its new width, so the canvas
+   grows or gives back the room in one glide (bind-chrome.ts
+   `glidePropsColumn`; KAL-864). It snapped 264px in one frame. Shutting, the
+   panel stays on screen for the glide and slides back under the strip, the
+   way it slides out opening. */
+#app .desk-stack.is-props-gliding:not(.is-phone) {
+  transition: grid-template-columns var(--motion-panel) var(--ease-out);
+}
+
+#app .desk-stack.is-props-gliding.is-props-shut:not(.is-phone) .region-right-rail > .props-panel {
+  visibility: visible;
+  pointer-events: none;
+}
+
+.is-props-closing.is-props-shut .props-panel > :is(.props-head, .props-body) {
+  animation: props-slide-shut var(--motion-panel) var(--ease-out) forwards;
+}
+
+@keyframes props-slide-shut {
+  to {
+    translate: 100% 0;
+  }
+}
+
 /* --- the bars along the bottom (bottom-bars.ts) ----------------------------
    The tool bar in the middle and the strip at the right (Undo, Redo, Snap,
    scale and zoom) share one height, one corner and one gap above the bottom,

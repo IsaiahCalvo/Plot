@@ -25,7 +25,10 @@ import { armed } from "./armed.ts";
 import { matchesShortcut, type ShortcutId } from "./keymap.ts";
 import { bindTooltips, hideTooltip } from "./tooltip.ts";
 import { bindFieldGuard } from "./field-guard.ts";
-import { bindLeftPanelResize } from "./panel-resize.ts";
+import { bindLeftPanelResize, HOLD_FITS_EVENT } from "./panel-resize.ts";
+import { reducedMotion } from "./dialog-fade.ts";
+import { motionMs } from "./motion-time.ts";
+import { glideFrom } from "./flip-glide.ts";
 import { animateCommandLine, bindCommandLine, focusCommandLine, setCommandLineRepaint } from "./command-line.ts";
 import { animateModeStrip } from "./mode-strip-motion.ts";
 import { syncTitleBlockExpand } from "../sheet/title-block-expand.ts";
@@ -935,9 +938,15 @@ if (typeof document !== "undefined") {
     repaintDock.peek()?.();
     applyChromeState();
   });
-  propsFold.onChange(() => {
+  propsFold.onChange((fold) => {
     // The panel's column changes: the whole chrome lays out again and the plan re-fits.
+    const frame = document.querySelector<HTMLElement>("[data-app-frame]");
+    const strip = frame?.querySelector<HTMLElement>(".bottom-strip");
+    const was = strip?.getBoundingClientRect();
+    const gliding = glidePropsColumn(frame, fold.open);
     applyChromeState();
+    // The strip at the bottom right stands off the panel's column by a fixed right edge: it glides there too.
+    if (gliding && strip?.isConnected && was && was.width > 0) glideFrom(strip, was);
   });
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
@@ -950,6 +959,32 @@ if (typeof document !== "undefined") {
       collapseProps();
     }
   });
+}
+
+let propsGlideTimer: number | undefined;
+
+/**
+ * The panel opens or shuts beside its strip: its column eases between the strip's width and the
+ * strip's plus the panel's on --motion-panel instead of in one frame (chrome.css
+ * `.is-props-gliding`), and the desk holds its fits through it, so a fitted Sheet glides as a
+ * picture and fits once at the end (desk.ts `holdDeskFits`). The canvas widened or gave back 264px
+ * at once, and the plan snapped to its new fit or leapt 132px sideways (KAL-864). Shutting, the
+ * panel stays on screen for the glide and slides back under the strip, as it slides out opening.
+ * True when a glide started.
+ */
+function glidePropsColumn(frame: HTMLElement | null, open: boolean): boolean {
+  if (!frame || frame.classList.contains("is-phone") || reducedMotion()) return false;
+  const ms = motionMs("--motion-panel");
+  if (ms <= 0) return false;
+  window.clearTimeout(propsGlideTimer);
+  frame.classList.add("is-props-gliding");
+  frame.classList.toggle("is-props-closing", !open);
+  window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: true }));
+  propsGlideTimer = window.setTimeout(() => {
+    frame.classList.remove("is-props-gliding", "is-props-closing");
+    window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: false }));
+  }, ms + 40);
+  return true;
 }
 
 /** A phone drawer rises over the bottom of the desk; its height is the inset. */
