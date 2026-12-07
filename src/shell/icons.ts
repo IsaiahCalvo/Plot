@@ -22,7 +22,7 @@ export type IconName =
   | "bookmarkPlus" | "pencil" | "arrowUp" | "arrowDown" | "map"
   | "splitColumns" | "splitRows" | "splitQuad" | "wholeSet" | "layoutGrid" | "expand" | "collapse" | "pipette"
   | "crosshair" | "draftingCompass" | "sort" | "crop" | "sparkle" | "users" | "user" | "bold" | "annotations"
-  | "share" | "person" | "settings" | "logIn" | "logOut";
+  | "share" | "person" | "settings" | "logIn" | "logOut" | "expandMenu" | "panelRight" | "pin";
 // Layers 2: Don't print, and hide in this view only.
 export type LayerIconName = "printOff" | "viewEye" | "viewEyeOff";
 
@@ -175,6 +175,12 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   bold: `<path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/>`,
   // Lucide share-2, user, settings, log-in and log-out: the header's Share button and the account menu
   // (docs/suite/SUITE-RULES.md "Where things sit" and "One icon for one thing").
+  // The suite's Expand menu (SUITE-RULES "One icon for one thing"): a box with a column of three short
+  // lines on its right, as Survey's expandMenu and Walkthru's ExpandMenuIcon draw it. Collapse menu is the
+  // same box with its panel shut (Survey's panelRight), and Pin is Survey's pushPin.
+  expandMenu: `<rect x="3.5" y="4.5" width="17" height="15" rx="1.67"/><path d="M14 4.5v15"/><path d="M16.5 9H18M16.5 12H18M16.5 15H18"/>`,
+  panelRight: `<rect x="3.5" y="4.5" width="17" height="15" rx="1.67"/><path d="M14 4.5v15"/>`,
+  pin: `<path d="M9 4h6l-1 6 3 3H7l3-3-1-6Z"/><path d="M12 13v7"/>`,
   share: `<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98"/><path d="m15.41 6.51-6.82 3.98"/>`,
   person: `<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>`,
   settings: `<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>`,

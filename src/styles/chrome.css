@@ -2776,25 +2776,47 @@ label.dock-btn {
   grid-template-columns: var(--w-rail-strip) 0 minmax(0, 1fr) var(--w-right-rail);
 }
 
-/* The chevron folds the properties panel to its header and its
-   undo and zoom strip, a card over the canvas's corner, so the Sheet gets the
-   width. It stays folded or open as he left it; a pick does not change it. */
-.props-expand {
+/* The right panel floats unless he pins it (props-fold.ts, Survey's panel):
+   it takes no column, so opening it on a pick never moves the plan. Its own
+   buttons sit on the name's line: Expand menu while folded, Collapse menu
+   while it shows, and the pin that docks it. The phone hides them. */
+.props-head-top {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.props-head-panel {
   display: none;
 }
 
-#app .desk-stack:not(.is-phone) .props-expand {
-  display: inline-grid;
-  place-items: center;
+#app .desk-stack:not(.is-phone) .props-head-panel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-05);
   flex: none;
-  width: var(--h-control);
-  height: var(--h-control);
-  padding: 0;
-  color: var(--ink-muted);
 }
 
-.props-expand[aria-expanded="true"] .ic {
-  transform: rotate(180deg);
+.is-props-shut [data-props-collapse],
+[data-app-frame]:not(.is-props-shut) [data-props-expand-menu],
+.is-props-pinned :is([data-props-collapse], [data-props-expand-menu]) {
+  display: none;
+}
+
+#app .props-pin[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+/* Issue names the next revision; a long one ends in an ellipsis, never pushing your picture out. */
+#app .props-issue {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.props-issue-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 #app .desk-stack.is-props-idle:not(.is-wide) {
@@ -2815,8 +2837,21 @@ label.dock-btn {
   box-shadow: var(--shadow-float);
 }
 
+.is-props-idle .region-right-rail {
+  display: flex;
+  flex-direction: column;
+  /* Open, it stops above the undo and zoom strip; its body scrolls or spills into More. */
+  max-height: calc(100% - var(--sp-2) - var(--dock-gap) - 42px - var(--sp-2));
+}
+
+.is-props-idle:is(.is-medium, .is-narrow) .region-right-rail {
+  max-height: calc(100% - var(--sp-2) - var(--dock-gap) - var(--h-dock) - var(--sp-2));
+}
+
 .is-props-idle .props-panel {
+  flex: 0 1 auto;
   height: auto;
+  min-height: 0;
   border-radius: inherit;
 }
 
@@ -2845,7 +2880,10 @@ label.dock-btn {
   --tabs-room: calc(100% - var(--tabs-left) - var(--w-right-rail) - var(--sp-2) - var(--sp-3));
 }
 
-.is-props-idle .props-body {
+/* Folded, the body hides; only the job's Next card stays under the header, so a new job keeps its
+   next step in view. */
+.is-props-shut .props-body:not(:has(.pp-next)),
+.is-props-shut .props-body [data-selection-section] > :not(.pp-next) {
   display: none;
 }
 

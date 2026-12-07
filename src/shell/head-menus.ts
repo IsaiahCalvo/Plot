@@ -6,8 +6,9 @@ import { tipAttrs } from "./tooltip.ts";
  * them (docs/suite/SUITE-RULES.md "Where things sit"), and where Rayon keeps
  * them in this same header:
  *
- * - **Share**, left of Issue: share this job in a Survey Project.
- * - **Export** opens the same format picker as File on desktop and phone.
+ * - **Share**, left of Issue: share this job in a Survey Project, then every
+ *   export below a rule, as Survey's one Share button lists them (Nightly
+ *   `share-export-one`). File's Export… and the phone keep the format picker.
  * - **Your picture**, at the right end: Sign in or who is signed in, Settings,
  *   Sign out.
  *
@@ -79,14 +80,23 @@ function popHtml(key: HeadMenu, label: string, inner: string): string {
   return `<div class="popover head-pop" id="head-menu-${key}" role="menu" aria-label="${esc(label)}" data-head-pop="${key}" ${place} ${shown ? "data-still" : "hidden"}>${inner}</div>`;
 }
 
-/** The Share button and its menu: an icon-only 28px chrome button. */
+/** Share's menu: sharing first, then every export below a rule (Survey's one Share button). */
+export function shareExportItems(view: AccountView): HeadItem[] {
+  const share = shareMenuItems(view);
+  const exports: HeadItem[] = exportItems.map(([id, label, glyph]) => ({ id: `export-${id}`, label: EXPORT_WORDS[id] ?? label, icon: glyph }));
+  const sends = exports.findIndex((item) => item !== "rule" && item.id === "export-survey");
+  exports.splice(sends, 0, "rule");
+  return [...share, ...(share.length ? ["rule" as const] : []), ...exports];
+}
+
+/** The Share button and its menu: an icon-only 28px chrome button, Export inside it. */
 export function headShareHtml(view: AccountView = accountView(), busy = false): string {
   const shown = open === "share";
-  return `${view.available ? `<div class="head-menu">
-        <button type="button" class="icon-btn head-share" data-head-menu="share" aria-haspopup="menu" aria-expanded="${shown}" aria-controls="head-menu-share" aria-label="Share" ${tipAttrs("Share", null, "bottom")}>${icon("share")}</button>
-        ${popHtml("share", "Share", itemsHtml(shareMenuItems(view)))}
-      </div>` : ""}
-    <button type="button" class="p-btn head-export" data-open-export aria-haspopup="dialog" ${busy ? "disabled" : ""} ${tipAttrs("Export", null, "bottom")}>${icon("fileDown", 16)}<span>Export</span></button>`;
+  const items = itemsHtml(shareExportItems(view)).replaceAll('data-head-item="export-', `${busy ? "disabled " : ""}data-head-item="export-`);
+  return `<div class="head-menu">
+        <button type="button" class="icon-btn head-share" data-head-menu="share" aria-haspopup="menu" aria-expanded="${shown}" aria-controls="head-menu-share" aria-label="Share or export" ${tipAttrs("Share or export", null, "bottom")}>${icon("share")}</button>
+        ${popHtml("share", "Share or export", items)}
+      </div>`;
 }
 
 /** The first letter of the email, or nothing (the person glyph shows). */
@@ -132,11 +142,21 @@ export function closeHeadMenu(): boolean {
   return true;
 }
 
+let canCad: () => boolean = () => true;
+
 function toggle(button: HTMLElement): void {
   const key = button.dataset.headMenu as HeadMenu;
   if (open === key) return void closeHeadMenu();
   placeUnder(button);
   open = key;
+  // CAD needs an open drawing: asked as the menu opens, as the format picker asks.
+  const cad = document.querySelector<HTMLButtonElement>('#head-menu-share [data-head-item="export-dxf"]');
+  if (key === "share" && cad) {
+    const off = !canCad();
+    cad.disabled = off;
+    if (off) cad.title = "Open a drawing to export CAD";
+    else cad.removeAttribute("title");
+  }
   sync();
 }
 
@@ -145,6 +165,7 @@ export function installHeadMenus(actions: HeadActions): void {
   const marks = globalThis as unknown as Record<string, boolean>;
   if (typeof document === "undefined" || marks.__plotHeadMenus) return;
   marks.__plotHeadMenus = true;
+  canCad = actions.canExportCad;
   const run: Record<string, () => void> = { share: actions.share, "sign-in": actions.signIn, "sign-out": actions.signOut, settings: actions.settings, "connected-accounts": () => actions.connectedAccounts?.() };
   document.addEventListener("click", (event) => {
     const from = event.target instanceof Element ? event.target : null;
@@ -159,8 +180,11 @@ export function installHeadMenus(actions: HeadActions): void {
     if (button) return void toggle(button);
     const item = from.closest<HTMLElement>("[data-head-pop] [data-head-item]");
     if (item) {
+      if (item instanceof HTMLButtonElement && item.disabled) return;
       closeHeadMenu();
-      run[item.dataset.headItem ?? ""]?.();
+      const id = item.dataset.headItem ?? "";
+      if (id.startsWith("export-")) actions.export(id.slice("export-".length) as ExportFormat);
+      else run[id]?.();
       return;
     }
     if (open && !from.closest("[data-head-pop]")) closeHeadMenu();
@@ -187,6 +211,14 @@ const exportItems = [
 ] as const satisfies readonly (readonly [string, string, IconName])[];
 
 export type ExportFormat = (typeof exportItems)[number][0];
+
+/** In Share's menu each export says what it does, as Survey's do ("Export PDF…"); the picker keeps the bare format. */
+const EXPORT_WORDS: Partial<Record<ExportFormat, string>> = {
+  pdf: "Export PDF",
+  pptx: "Export PowerPoint (.pptx)",
+  xlsx: "Export Excel Schedules (.xlsx)",
+  dxf: "Export CAD (.dxf)",
+};
 
 export function exportMenuHtml(canExportCad: boolean): string {
   return `<dialog class="dialog export-menu" aria-labelledby="export-menu-title">

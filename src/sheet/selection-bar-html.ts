@@ -7,7 +7,8 @@ import { tipAttrs } from "../shell/tooltip.ts";
  * card with "Selecting" at 60 % and what is picked, then the few actions used
  * most. Plot's copy floats just above the pick instead of over the dock (the
  * dock keeps its own row), and its buttons are the right-click menu's own:
- * Move to Sheet, Duplicate, Send to closet, Typical, Delete.
+ * Move to Sheet, Duplicate, Send to closet, Typical, Delete. While the right
+ * panel is collapsed, Survey's Expand menu ends the bar and opens it.
  */
 
 export type SelectionBarFacts = {
@@ -37,9 +38,11 @@ export type SelectionBarFacts = {
   readonly elsewhere?: { readonly count: number; readonly sheets: string };
   /** A door or window picked in its Wall: the bar names it, and Delete takes it alone, as the Del key does (UI audit 29). */
   readonly opening?: true;
+  /** The right panel is collapsed: Expand menu opens it, as on Survey's quick bar (props-fold.ts). */
+  readonly expand?: boolean;
 };
 
-export type SelectionBarAction = "save-block" | "move-sheet" | "duplicate" | "closet" | "typical" | "status" | "delete";
+export type SelectionBarAction = "save-block" | "move-sheet" | "duplicate" | "closet" | "typical" | "status" | "delete" | "expand";
 
 /** What the bar says is picked: "C101", "Line", "3 Devices", "2 Shapes", "4 items". */
 export function selectionWord(facts: SelectionBarFacts): string {
@@ -53,7 +56,10 @@ type Button = { readonly id: SelectionBarAction; readonly label: string; readonl
 
 /** The buttons this pick gets, in the bar's order. Device rows only when Devices are picked. */
 export function selectionBarButtons(facts: SelectionBarFacts): Button[] {
-  if (facts.readOnly || facts.count === 0) return [];
+  if (facts.count === 0) return [];
+  // Survey's quick bar ends with Expand menu while its panel is shut; a read-only job still reads it.
+  const expand: Button[] = facts.expand ? [{ id: "expand", label: "Expand menu", icon: "expandMenu" }] : [];
+  if (facts.readOnly) return expand;
   const out: Button[] = [];
   if (facts.devices > 0 && facts.canMoveSheet) out.push({ id: "move-sheet", label: "Move to Page", icon: "sheet", menu: true });
   if (facts.onPlan !== false && !facts.opening) out.push({ id: "duplicate", label: "Duplicate", icon: "copy", key: keyText("duplicate") });
@@ -63,7 +69,7 @@ export function selectionBarButtons(facts: SelectionBarFacts): Button[] {
   if (facts.devices > 0) out.push({ id: "status", label: "Status", icon: "hammer", menu: true });
   if (facts.canSaveBlock) out.push({ id: "save-block", label: "Save Selection as Custom Block", icon: "typical" });
   out.push({ id: "delete", label: "Delete", icon: "trash", key: keyText("delete") });
-  return out;
+  return [...out, ...expand];
 }
 
 /** Why a Device verb is not on the bar, and what the pick left out, a sentence each; empty when nothing is missing. */

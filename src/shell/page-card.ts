@@ -18,8 +18,6 @@ import { installLockCard, lockCardHtml } from "./page-lock-card.ts";
 import { createSlot, type Slot } from "./store.ts";
 import { plotBusy, printDraftNow } from "./print-draft-slot.ts";
 import { CABLE_ROUNDINGS, CABLE_ROUNDING_WORDS, roundingOf } from "../document/pathways.ts";
-import { isDeviceHidden, isLayerHidden, LAYER_COVERAGE, LAYER_DORI, LAYER_CAMERA_COUNTS, LAYER_PLAN_LEGEND, LAYER_VIEW_CONES } from "../document/layers.ts";
-import { deviceCoverage } from "../document/range-resolve.ts";
 
 /**
  * The right panel's "Made by Plot" card (ux-architecture, slice 2): on every
@@ -190,47 +188,24 @@ export function inSetHtml(sheet: Sheet): string {
   if (!isAuthoredSheetKind(sheet.kind)) return "";
   const on = isInSet(sheet);
   const off = canEdit() ? "" : "disabled";
-  const box = `<label class="p-check pc-check pc-in-set"><input type="checkbox" data-pc-in-set="${esc(sheet.id)}" ${on ? "checked" : ""} ${off} /><span>In the set</span></label>`;
+  // In the set, its help is a tooltip (Plot audit: help lines under every control); a draft keeps its warning in view.
+  const tip = on ? "It is in the page count and the Drawing List, and Issue prints it." : "Tick to put it back in the set.";
+  const box = `<label class="p-check pc-check pc-in-set" title="${esc(tip)}"><input type="checkbox" data-pc-in-set="${esc(sheet.id)}" ${on ? "checked" : ""} ${off} /><span>In the set</span></label>`;
   const note = on
-    ? `<p class="pp-note pc-in-set-note">It is in the page count and the Drawing List, and Issue prints it.</p>`
+    ? ""
     : `<p class="pp-note pc-in-set-note is-draft" data-pc-draft>Draft — not in the set. It stays here, but Issue leaves it out and the Drawing List skips it.</p><div class="pp-actions"><button type="button" class="pp-btn" data-pc-print-draft="${esc(sheet.id)}" ${plotBusy.get() ? "disabled" : ""} title="One PDF of this Page, marked DRAFT — NOT FOR CONSTRUCTION. The set stays as it is.">${icon("print", 14)}Print this draft</button></div>`;
   return `${box}${note}`;
 }
 
 /**
- * Coverage on a plan (Isaiah, 2026-11-09: "Can we toggle that on and off?"):
- * one box for the cameras' view cones and one for the wireless gateways'
- * reach circles, each the Sheet's own Layer, as CCTV Design Tool's Layers
- * button hides "Camera FOV" and AutoCAD turns a Layer off. Off, it neither
- * shows nor prints, the same as hiding the Layer in the Layers pane.
+ * What prints on a plan (camera views, DORI bands, gateway reach, the legend, camera counts) has one
+ * home: its rows in Layers. The Page's Show boxes repeated four of them (Plot audit, Dec 7), so the
+ * Prints group points there instead. Only on a plan with Blocks placed, where those rows do something.
  */
-export function coverageShowHtml(document: PlotDocument, sheet: Sheet): string {
-  if (sheet.kind !== "plan") return "";
-  const cameraBlocks = new Set(document.stencil.blocks.filter((block) => block.figure === "camera").map((block) => block.id));
-  let cameras = 0;
-  let gear = 0;
-  for (const device of document.devices) {
-    if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) continue;
-    // A Device on a hidden Layer draws no cone or reach, so it is not counted (Existing hidden: "Camera views (2)").
-    if (isDeviceHidden(sheet.layerStates, device)) continue;
-    if (cameraBlocks.has(device.blockId)) cameras += 1;
-    else if (deviceCoverage(document, device)) gear += 1;
-  }
-  const placed = document.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id).length;
-  if (placed === 0) return "";
-  const off = canEdit() ? "" : "disabled";
-  const box = (layerId: string, words: string, count: number | null, tip: string, needs = false): string =>
-    `<label class="p-check pc-check" title="${esc(tip)}"><input type="checkbox" data-pc-layer-show="${layerId}" data-pc-sheet="${esc(sheet.id)}" ${isLayerHidden(sheet.layerStates, layerId) ? "" : "checked"} ${needs ? "disabled" : off} /><span>${esc(words)}${count === null ? "" : ` (${count})`}</span></label>`;
-  // The bands split the cones, so their box waits for Camera views (JVSG and IPVM draw the same four zones on the field of view).
-  const conesOff = isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES);
-  const boxes = [
-    cameras > 0 ? box(LAYER_VIEW_CONES, "Camera views", cameras, "Each camera's view cone, from its lens. It prints while it shows.") : "",
-    cameras > 0 ? box(LAYER_DORI, "DORI bands", null, conesOff ? "Turn Camera views on first. The bands split each view cone." : "Splits each view cone into Identify, Recognize and Observe distances, darker toward the camera (IEC 62676-4). It prints while it shows.", conesOff) : "",
-    gear > 0 ? box(LAYER_COVERAGE, "Gateway reach", gear, "Each wireless gateway's reach circle, from the product's data sheet. It prints while it shows.") : "",
-    box(LAYER_PLAN_LEGEND, "Legend", null, "A legend on this plan: each symbol on it and how many. The Legend page lists the whole set either way. It prints while it shows."),
-    cameras > 0 ? box(LAYER_CAMERA_COUNTS, "Camera counts", null, "A box on this plan that counts its cameras by kind, as shop drawings print it. It prints while it shows.") : "",
-  ].join("");
-  return ppKit.row("Show", `<div class="pc-checks" role="group" aria-label="What this plan shows">${boxes}</div>`);
+export function printsLayersHtml(document: PlotDocument, sheet: Sheet): string {
+  if (sheet.kind !== "plan" || !document.devices.some((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id)) return "";
+  const tip = "Camera views, DORI bands, gateway reach, the legend and camera counts print while their Layer shows. Turn them on or off in Layers.";
+  return `<div class="pp-actions"><button type="button" class="pp-btn" data-pc-open-layers data-forward='[data-left-panel="layers"][aria-pressed="false"]' title="${esc(tip)}">${icon("layers", 14)}Views, legend and counts in Layers</button></div>`;
 }
 
 /**
@@ -275,30 +250,39 @@ export function pageCardHtml(document: PlotDocument, sheet: Sheet): string {
   const settings = page.recipe === "riser" ? riserSettings(document) : /^schedule:cable:/.test(sheet.generated?.key ?? "") ? cableSettings(document) : /^schedule:bom:/.test(sheet.generated?.key ?? "") ? bomSettings(document) : "";
   const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
   // The panel's own section, marked so the card's clicks find it (no wrapper: the panel lays out sections).
-  const body = ppKit.section("page-card", page.heading, `${lead}${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${panelPortsHtml(document, sheet, page.recipe)}${boardShareHtml(document, sheet, page.recipe)}${wallShareHtml(document, page.recipe)}${coverageShowHtml(document, sheet)}${notToScaleHtml(sheet)}${changesHtml(document, sheet)}${settings}${hint}`);
+  const body = ppKit.section("page-card", page.heading, `${lead}${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${panelPortsHtml(document, sheet, page.recipe)}${boardShareHtml(document, sheet, page.recipe)}${wallShareHtml(document, page.recipe)}${notToScaleHtml(sheet)}${changesHtml(document, sheet)}${settings}${hint}`);
   return body.replace(`<div class="pp-sect `, `<div data-page-card="${esc(page.recipe)}" data-generated="${page.generated}" class="made-card pp-sect `);
 }
 
 /**
- * The card in two parts for the rail that never scrolls (right-rail redesign):
- * `main` is what he acts on (where it comes from, Lock, In the set, the
- * closet tie); `more` is what he reads once (the lead, his changes, the
- * page's rare settings, the double-click hint), behind the rail's More.
+ * The card in parts for the rail (right-rail redesign; Plot audit, Dec 7): `main` is what he acts on
+ * (Lock, the closet tie, and on a page Plot draws where it comes from); `prints` is whether and how a
+ * Page he draws prints (In the set, Not to scale, and where the plan's views and counts are turned on);
+ * `more` is what he reads once (the lead, the Block count, his changes, the rare settings, the
+ * double-click hint), behind the rail's More. Each part keeps the card's mark, so its clicks work there.
  */
-export function pageCardParts(document: PlotDocument, sheet: Sheet): { heading: string; main: string; more: string; generated: boolean } {
+export function pageCardParts(document: PlotDocument, sheet: Sheet): { heading: string; main: string; prints: string; more: string; generated: boolean } {
   shown = { document, sheet };
   const page = pageSources(document, sheet);
   const from = page.from.map(linkRow).join("");
   const settings = page.recipe === "riser" ? riserSettings(document) : /^schedule:cable:/.test(sheet.generated?.key ?? "") ? cableSettings(document) : /^schedule:bom:/.test(sheet.generated?.key ?? "") ? bomSettings(document) : "";
   const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
   const mark = (html: string): string => html.replace(`<div class="pp-sect `, `<div data-page-card="${esc(page.recipe)}" data-generated="${page.generated}" class="made-card pp-sect `);
-  const mainRows = `${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${panelPortsHtml(document, sheet, page.recipe)}${boardShareHtml(document, sheet, page.recipe)}${wallShareHtml(document, page.recipe)}${coverageShowHtml(document, sheet)}${notToScaleHtml(sheet)}`;
-  const moreRows = `<p class="pp-note pc-lead">${esc(page.lead)}</p>${changesHtml(document, sheet)}${settings}${hint}`;
+  const shared = `${lockCardHtml(document, sheet)}${handClosetHtml(document, sheet)}${panelPortsHtml(document, sheet, page.recipe)}${boardShareHtml(document, sheet, page.recipe)}${wallShareHtml(document, page.recipe)}`;
+  const lead = `<p class="pp-note pc-lead">${esc(page.lead)}</p>`;
+  const tail = `${changesHtml(document, sheet)}${settings}${hint}`;
+  if (page.generated) {
+    // A page Plot draws: where it comes from is what he acts on.
+    const mainRows = `${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${panelPortsHtml(document, sheet, page.recipe)}${boardShareHtml(document, sheet, page.recipe)}${wallShareHtml(document, page.recipe)}${notToScaleHtml(sheet)}`;
+    return { heading: page.heading, main: mark(ppKit.section("page-card", page.heading, mainRows)), prints: "", more: mark(ppKit.section("page-card-more", page.heading, `${lead}${tail}`)), generated: true };
+  }
+  const printRows = `${inSetHtml(sheet)}${notToScaleHtml(sheet)}${printsLayersHtml(document, sheet)}`;
   return {
-    heading: page.heading,
-    main: mark(ppKit.section("page-card", page.heading, mainRows)),
-    more: mark(ppKit.section("page-card-more", page.heading, moreRows)),
-    generated: page.generated,
+    heading: "Page",
+    main: mark(ppKit.section("page-card", "Page", shared)),
+    prints: printRows ? mark(ppKit.section("page-prints", "Prints", printRows)) : "",
+    more: mark(ppKit.section("page-card-more", "About this Page", `${lead}${from}${tail}`)),
+    generated: false,
   };
 }
 
@@ -372,11 +356,6 @@ export function installPageCard(): void {
       const closetId = field.value || null;
       const name = closetId ? field.selectedOptions[0]?.textContent ?? "" : "";
       panelAction.peek()?.({ type: "setHandCloset", sheetId: field.dataset.pcHandCloset, closetId }, closetId ? `G01 and the riser list this gear under ${name}` : "This layout is not tied to a closet now");
-    } else if (field instanceof HTMLInputElement && field.dataset.pcLayerShow && field.dataset.pcSheet) {
-      const layerId = field.dataset.pcLayerShow;
-      const cones = layerId === LAYER_VIEW_CONES;
-      const words = cones ? "Camera views" : layerId === LAYER_DORI ? "DORI bands" : layerId === LAYER_PLAN_LEGEND ? "Legend" : layerId === LAYER_CAMERA_COUNTS ? "Camera counts" : "Gateway reach";
-      panelAction.peek()?.({ type: "setSheetLayerHidden", sheetId: field.dataset.pcSheet, layerId, hidden: !field.checked }, `${words} ${field.checked ? "shown" : "hidden"} on this Page. ${layerId === LAYER_PLAN_LEGEND || layerId === LAYER_CAMERA_COUNTS ? (field.checked ? "It prints" : "It does not print") : field.checked ? "They print" : "They do not print"}.`);
     } else if (field instanceof HTMLInputElement && field.dataset.pcNts) {
       const on = field.checked;
       panelAction.peek()?.({ type: "setSheetNotToScale", sheetId: field.dataset.pcNts, on }, on ? "This plan prints NTS. Its lengths are marked approximate." : "This plan prints its scale again");

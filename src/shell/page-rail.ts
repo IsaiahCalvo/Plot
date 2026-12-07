@@ -12,6 +12,7 @@ import { frontRailParts } from "./front-panel.ts";
 import { underlayMoreHtml, underlayNeedsLook, underlayRowsHtml } from "./underlay-panel.ts";
 import { titleBlockPanelHtml } from "./title-block-panel.ts";
 import { floorAreasRailHtml } from "./floor-areas-rail.ts";
+import { floorAreasOf } from "../document/floor-areas.ts";
 import { moreHtml } from "./rail-more.ts";
 import { allSheets, drawingNumber, setSheets } from "../document/sheet.ts";
 import { deviceMarksOf } from "../document/new-device-clouds.ts";
@@ -33,10 +34,11 @@ import { isButton, isHead, isStrobe, lensDevices } from "../document/systems/len
 import { isAmplifier, isIpSpeaker, isPagingSpeaker, isCommandSpeaker, isStationSpeaker } from "../document/systems/paging-zones.ts";
 
 /**
- * The rail with nothing picked (right-rail redesign, 2026-10-07): this page,
- * and only this page. Name, floor, scale, In the set and the Underlay's
- * Display and Opacity stay; the job's settings went to the Project window and
- * the Tool sets to the dock. Rare things go behind More. Title block mode
+ * The rail with nothing picked (right-rail redesign, 2026-10-07; Plot audit,
+ * Dec 7): this page, and only this page, in three groups. Page: name, floor,
+ * building, wing, scale. Underlay: Display and Opacity. Prints: In the set and
+ * Not to scale. The job's settings went to the Project window and the Tool
+ * sets to the dock. Rare things go behind More. Title block mode
  * replaces the whole rail with the title block's fields.
  */
 
@@ -291,7 +293,9 @@ export function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
   const barePlanHere = sheet.kind === "plan" && !sheet.viewport.underlay && sheet.shapes.length === 0 && !document.devices.some((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id);
   const paging = pagingSteps(document, sheet.id);
   const step = nextStep({ sheets, ...(barePlanHere ? { barePlanHere: sheet.id } : {}), openSheetId: sheet.id, deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress, ...lastIssueOf(document), doorsWithNoPort, doorsWithNoPanel, ...(noTypical ? { noTypical } : {}), ...(full.length === 1 ? { fullPanel: full[0]!.tag } : {}), ...closetSteps(document, sheets), ...paging });
-  if (!step) return "";
+  // Issue is the header's own blue button, and it names the revision that goes out next: a card saying
+  // "Revision 0 is out" or "Issue the set" repeated it (Plot audit, Dec 7).
+  if (!step || step.kind === "issue") return "";
   const where = step.sheetId && step.sheetId !== sheet.id ? sheets.find((item) => item.id === step.sheetId) : null;
   const on = where ? ` on ${ppKit.esc(drawingNumber(where.id))}` : "";
   const off = ppKit.canEdit() && !where ? "" : "disabled";
@@ -324,12 +328,21 @@ export function pageRailHtml(document: PlotDocument, sheet: Sheet): string {
   const card = pageCardParts(document, sheet);
   const front = frontRailParts(document, sheet);
   const underlay = sheet.viewport.underlay;
-  const underlayRows = underlay ? underlayRowsHtml(sheet) : sheet.kind === "plan" ? ppKit.row("Underlay", ppKit.stat("None", "Place floor plan puts a PDF, a DXF or a picture here")) : "";
-  // A page he draws: one section, with In the set in it. A page Plot draws: its card, then the name.
-  const main = card.generated
-    ? `${card.main.replace("<div class=\"pp-body\">", `<div class="pp-body">${sheetRows(document, sheet)}`)}`
-    : `${card.main.replace("<div class=\"pp-body\">", `<div class="pp-body">${sheetRows(document, sheet)}${underlayRows}`)}`;
-  const moreBody = `${card.more}${front.more}${ppKit.section("page-more", "This Page", forRecordRow(sheet) + duplicateHtml(document, sheet))}${underlayMoreHtml(sheet)}`;
-  const names = [underlay ? "Floor plan, Trace" : "", "For Record", card.generated ? "How it is made" : "Duplicate"].filter(Boolean);
-  return `${nextStepHtml(document, sheet)}${main}${card.generated ? "" : floorAreasRailHtml(document, sheet)}${front.main}${moreHtml("page", "More about this Page", names, moreBody, underlayNeedsLook(sheet))}${front.windows}`;
+  const underlayRows = underlay ? underlayRowsHtml(sheet) : sheet.kind === "plan" ? ppKit.row("Floor plan", ppKit.stat("None", "Place floor plan puts a PDF, a DXF or a picture here")) : "";
+  const pageBody = `<div class="pp-body">${sheetRows(document, sheet)}`;
+  if (card.generated) {
+    // A page Plot draws: its card, with the name first.
+    const moreBody = `${card.more}${front.more}${ppKit.section("page-more", "This Page", forRecordRow(sheet) + duplicateHtml(document, sheet))}${underlayMoreHtml(sheet)}`;
+    const names = [underlay ? "Floor plan, Trace" : "", "For Record", "How it is made"].filter(Boolean);
+    return `${nextStepHtml(document, sheet)}${card.main.replace(`<div class="pp-body">`, pageBody)}${front.main}${moreHtml("page", "More about this Page", names, moreBody, underlayNeedsLook(sheet))}${front.windows}`;
+  }
+  // A page he draws (Plot audit, Dec 7): three short groups, Page, Underlay and Prints, and the rare
+  // things behind More: the Block count, floor areas (unless the Page has some), For Record, Duplicate.
+  const page = card.main.replace(`<div class="pp-body">`, pageBody);
+  const under = underlayRows ? ppKit.section("page-underlay", "Underlay", underlayRows) : "";
+  const areas = floorAreasRailHtml(document, sheet);
+  const hasAreas = sheet.kind === "plan" && floorAreasOf(sheet).length > 0;
+  const moreBody = `${card.more}${hasAreas ? "" : areas}${front.more}${ppKit.section("page-more", "This Page", forRecordRow(sheet) + duplicateHtml(document, sheet))}${underlayMoreHtml(sheet)}`;
+  const names = [underlay ? "Floor plan, Trace" : "", areas && !hasAreas ? "Floors" : "", "For Record", "Duplicate"].filter(Boolean);
+  return `${nextStepHtml(document, sheet)}${page}${under}${card.prints}${hasAreas ? areas : ""}${front.main}${moreHtml("page", "More about this Page", names, moreBody, underlayNeedsLook(sheet))}${front.windows}`;
 }
