@@ -453,7 +453,7 @@ export function renderLandingDeskHtml(
             ${input.selectedProject || input.projectMessage ? `<div class="home-back"><button type="button" class="p-btn is-ghost" data-home-view="projects">Projects</button> / ${escapeAttr(input.selectedProject?.name ?? "")}</div>` : ""}
             <div class="landing-head">
               <h1 class="landing-title" tabindex="-1">${escapeAttr(input.selectedProject?.name ?? homeTitle(destination))}</h1>
-              ${isList && !projectIndex && !input.projectMessage ? `<span class="landing-count num">${count}</span>${landingToolsHtml(view)}` : ""}
+              ${isList && !projectIndex && !input.projectMessage && (plots.length > 0 || input.selectedProject) ? `<span class="landing-count num">${count}</span>${landingToolsHtml(view)}` : ""}
               ${isList && !input.projectMessage && !input.projectReadOnly ? `<button type="button" class="p-btn is-primary" data-empty-create>${icon("plus", 16)}New / Import</button>` : ""}
               ${input.selectedProject ? `<button type="button" class="p-btn" data-home-access>${icon("users", 16)}Share / Access</button>` : ""}
             </div>

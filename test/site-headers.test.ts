@@ -9,7 +9,7 @@ it("ships the Cloudflare security headers and external boot scripts in dist-site
   const global = headers.split("\n\n").find((block) => block.startsWith("/*\n"));
   expect(global).toContain("Strict-Transport-Security: max-age=31536000; includeSubDomains");
   expect(global).toContain("X-Frame-Options: DENY");
-  expect(global).toContain("script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com;");
+  expect(global).toContain("script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com;");
   expect(global).toContain("frame-ancestors 'none'");
   expect(global).not.toContain("'unsafe-eval'");
   expect(readFileSync("dist-site/index.html", "utf8")).not.toMatch(/<script\b(?![^>]*\bsrc=)/i);
