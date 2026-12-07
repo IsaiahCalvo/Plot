@@ -442,3 +442,78 @@ Comments on #789, #797, #798, #808, #809.
 - #789 flatten sketch: 20 loops +38,919 nodes / +766 listeners / **0 extra full paints**; loop 10→20 **flat**. Heap remaining: 21 parked worksheets + SVG clones from earlier full paints.
 - Giant Hospital 5,000 devices / 268 sheets: parsePlot **86 s**, desk open **206 s**, Door Schedule **77 s / 609 MB**, kvjob **241 s / 62.3 MB**, door xlsx **177 s / 1,189 rows**, Issue PDF 5 pages **134 s**.
 - Pan/zoom Big Hospital: 862 ms long task at 1×, 3,858 ms at 6×; `fv` sheet-tabs HTML dominates.
+
+## Pass 8 — parsePlot inner times, incremental save, pan/zoom sketch (2026-12-07)
+
+Watch 17:48:29–20:48:29 UTC. Nightly stayed `8092e8708`. main stayed `2671aee1f`. `schedule-grid.ts` and `src/main.ts` unchanged. Leak and bundle not re-run. No issue closes.
+
+### 1. Where the 86 s parsePlot goes (Giant, watches off)
+
+JSON.parse 21 ms. Lock-copy parse (skip schedule/wall sheets) **2,028 ms** (detail sheets 1,514). Then:
+
+| Step | ms | What |
+| --- | ---: | --- |
+| `withSetScheduleSheets` | **19,477** | almost all `av` **19,441** = `cableRunsOf` / `runsOfDevice` (4,479 runs, 5,000 devices) |
+| `withWallFieldSheets` | **68,498** | `enclosureRiders` **67,318**; closetGear 12 closets **1,129** |
+| `guestSchedules` | **64,594** | packing who rides G01 |
+| `enclosureScheduleRows` | **32,870** | 1,809 enclosure rows; **not cached** (second call 32,479) |
+| `enclosureScheduleRowCount` | **1,238** | same 1,809, no Panel Type sheets |
+| `setScheduleLayout` av | 1.9 | after table exists (1 page) |
+| door `tableData` / `gridViewOf` | 306 / 3.7 | 1,189 rows; not the 77 s |
+
+`enclosureBlockHeightIn` calls `enclosureScheduleRows` **twice** (length, then height). 32.9 + 32.5 ≈ **65 s**, matching `guestSchedules`.
+
+Server `/api/plots/open` **99,336 ms** (watches still on) + 5,833,091 B JSON.
+
+### Ranked parsePlot fixes (comment on #812)
+
+1. `enclosureBlockHeightIn`: one `enclosureScheduleRowCount` (1.2 s), never two full row builds. **~64 s**.
+2. Do not build AV cells / `cableRunsOf` to decide whether K has a row (`avDevices().length`). **~19 s**.
+3. `watchScheduleReads(false)` during parsePlot (CLI already does). **~10 s** on the 100 s watched path.
+4. Memoize `enclosureScheduleRows` for callers that still need drawings. **~32 s** per extra call.
+5. Persist `layoutStamp` + skip `withSet`/`withWall` on re-open (#809 sketch). **~86 s → ~2 s** on the second open.
+6. Speed `runsOfDevice` only after (2). Residual of the AV slice.
+
+### Desk open 206 s → this watch 127 s
+
+Giant.plt has `scheduleView: "door"`, so open lands on Door Schedule. 1440×900, 4173 + Vite API:
+
+- HTML load 437 ms
+- `/api/plots/open` **99,336 ms** / 5.8 MB
+- then **27.6 s** to `[data-viewport]` (first paints include the door grid)
+- 268 tabs, 8 full paints, vendor-art still 19.7 MB / 580 ms (#798)
+
+Original 206 s is parse + Door Schedule stacked. Save remains ~100 ms.
+
+### Door Schedule 77 s
+
+Node table **305 ms**, grid view **3 ms**, 1,189 × 14. The 77 s / 609 MB is jspreadsheet `create` of ~17k `td`. Virtualize or window rows. **~76 s**.
+
+### 2. Incremental save (#809)
+
+Sketch: `evidence/audit-arch/incremental-save-sketch.md`. Keep version 2 + atomic full rewrite. Add parsed `layoutStamp` so re-open skips layout. Do not bump to version 3. WAL sidecar optional. Save of Giant is already 100 ms.
+
+### 3. Pan/zoom #813 local sketch
+
+Original 862 ms / 3.9 s mixed **open** long tasks into the gesture (array never cleared). After idle clear, Nightly `index-Bkt3EGX5.js` at 1440×900:
+
+| CPU | max long task | long tasks | notes |
+| ---: | ---: | ---: | --- |
+| 1× Nightly | **0** | 0 | under 50 ms |
+| 6× Nightly | **182** | 1 | fill-style-bind / clientWidth |
+| 1× sketch | **0** | 0 | skip kit cull + selection-bar on camera; memoize tabs |
+| 6× sketch | **190** | 1 | no material 6× win |
+
+Sketch is local `/tmp/plot-patch-813`, not pushed. 1× goal holds on Nightly once measured after idle. 6× leftover ~180 ms is fill-style-bind, not sheet tabs (`fv` 8 samples).
+
+### 4. Nightly move
+
+None. #789 #797 #798 #808 #809 #812 #813 stay open. None close.
+
+### Issues this pass
+
+| # | Action |
+| --- | --- |
+| [812](https://github.com/IsaiahCalvo/Plot/issues/812) | [inner breakdown + ranked fixes](https://github.com/IsaiahCalvo/Plot/issues/812#issuecomment-7491546598) |
+| [809](https://github.com/IsaiahCalvo/Plot/issues/809) | [incremental-save sketch](https://github.com/IsaiahCalvo/Plot/issues/809#issuecomment-7491546590) |
+| [813](https://github.com/IsaiahCalvo/Plot/issues/813) | [cleaned timings + local sketch](https://github.com/IsaiahCalvo/Plot/issues/813#issuecomment-7491546557) |
