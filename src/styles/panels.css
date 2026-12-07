@@ -1026,7 +1026,7 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
      the rail, not where the panel would end (a white strip, 2026-10-21).
      chrome.css moves it past an open panel. */
   left: var(--w-rail-strip);
-  right: var(--w-right-rail);
+  right: var(--w-right-col);
   bottom: 0;
   z-index: var(--z-drawer);
   display: flex;

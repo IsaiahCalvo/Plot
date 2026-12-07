@@ -25,6 +25,7 @@ export type FlyoutName =
   | "g-sets"
   | "snap"
   | "zoom"
+  | "bars"
   | "sheet-tab";
 
 export type PhoneStop = "sheets" | "stencil" | "tools" | "layers" | "props" | "file";

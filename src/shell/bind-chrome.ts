@@ -1,8 +1,9 @@
 import { DEFAULT_SNAP_KINDS_OFF } from "../document/snap-curves.ts";
-import { camera, cameraApi, deskFocus, fillSlot, historyFacts, repaintApp, repaintDock, selection, setArrowheads, setPlainScale, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
+import { camera, cameraApi, fillSlot, historyFacts, repaintApp, repaintDock, selection, setArrowheads, setPlainScale, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
 import { applyBreakpointClasses, breakpointFor, type BreakpointName } from "./layout.ts";
 import { fitRail } from "./rail-fit.ts";
-import { collapseProps, expandProps, pickEnded, propsBodyShown, propsFold, setPropsPinned, type PropsReason } from "./props-fold.ts";
+import { collapseProps, propsBodyShown, propsFold, toggleProps } from "./props-fold.ts";
+import { BARS_SIZES, barsSize, bottomBarsInset, setBarsSize, type BarsSize } from "./bottom-bars.ts";
 import {
   chromeState,
   closeTopChromeLayer,
@@ -189,6 +190,15 @@ function onChromeClick(event: MouseEvent): void {
   const stop = hit("[data-phone-stop]");
   if (stop) {
     openPhoneStop(stop.dataset.phoneStop as PhoneStop | undefined);
+    return;
+  }
+
+  const barsChoice = hit("[data-bars-size]");
+  if (barsChoice) {
+    const size = barsChoice.dataset.barsSize as BarsSize | undefined;
+    setChromeState({ flyout: null });
+    if (size && BARS_SIZES.includes(size)) setBarsSize(size);
+    applyChromeState();
     return;
   }
 
@@ -769,7 +779,7 @@ export function applyChromeState(root: ParentNode = document): void {
   placeFlyouts(frame);
 
   mirrorForwardedDisabled(frame);
-  publishDeskInset(frame, breakpoint, leftShown, propsIdle(breakpoint));
+  publishDeskInset(frame, breakpoint, leftShown);
   refreshZoomReadout(frame);
   refreshStatusStrip(frame);
   animateCommandLine(frame);
@@ -798,20 +808,20 @@ let buildingPane = false;
  * paper where he can see it: above the dock on the desk, beside an overlaid
  * left panel under 1280, above an open drawer on the phone.
  */
-function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftShown: boolean, idle = false): void {
+function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftShown: boolean): void {
   // Critique 4, finding 12: under 1280 the left panel stands over the Sheet
-  // and no longer shrinks Fit. The properties panel takes its column only
-  // while pinned; floating, it folds and opens over the plan.
+  // and no longer shrinks Fit. The properties panel is docked: its column
+  // (strip and panel, props-fold.ts) is already left out of the canvas.
   const left = 0;
   const right = 0;
-  frame.classList.toggle("is-props-idle", idle);
   syncPropsFold(frame);
+  syncBarsSize(frame);
   void leftShown;
-  const bottom = breakpoint === "phone" ? phoneDrawerHeight(frame) : 84;
+  // The tool bar and the strip beside it stand this tall above the bottom (bottom-bars.ts).
+  const bottom = breakpoint === "phone" ? phoneDrawerHeight(frame) : bottomBarsInset();
   // The strip under the Sheet tabs (Viewport, Title block) ends 26 px lower than Fit sheet's top margin.
-  const foldedInset = breakpoint === "wide" ? 48 : 88;
-  const down = breakpoint === "phone" ? 0 : idle ? foldedInset : 26;
-  const reading = `${left},${right},${bottom},${idle ? 1 : 0},${down}`;
+  const down = breakpoint === "phone" ? 0 : 26;
+  const reading = `${left},${right},${bottom},0,${down}`;
   // Written only on a change: the frame is above every Device, and a custom
   // property written on it restyles all of them (critique 5, finding 3).
   if (frame.style.getPropertyValue("--desk-inset-left") !== `${left}px`) frame.style.setProperty("--desk-inset-left", `${left}px`);
@@ -827,64 +837,114 @@ function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftSh
 }
 
 /**
- * The right panel floats unless he pins it (props-fold.ts, Survey's panel). Floating, it takes no
- * column and moves no inset, so a pick that opens or folds it never re-fits the plan: an earlier fold
- * opened and shut on every click and the Sheet jumped each time (artifact comment).
+ * The right panel is docked beside its strip and opens or shuts only when he says (props-fold.ts):
+ * the frame's class sets its column, and the canvas re-fits to the room that is left, once.
  */
-function propsIdle(breakpoint: BreakpointName): boolean {
-  return !propsFold.get().pinned && breakpoint !== "phone";
-}
-
-let lastPicked = false;
-
-/** Whether a pick or Title block mode is up: what opens the floating panel. */
-function propsReason(): PropsReason {
-  const pick = selection.get();
-  return { picked: pick !== null && pick.kind !== "none" && (pick.kind !== "pick" || pick.items.length > 0), titleBlock: deskFocus.get() === "titleBlock" };
-}
-
-/** The body shows or folds by the frame's class; the plan does not move (it floats). */
 function syncPropsFold(frame: HTMLElement | null = typeof document === "undefined" ? null : document.querySelector<HTMLElement>("[data-app-frame]")): void {
   if (!frame) return;
   const fold = propsFold.get();
   const phone = frame.classList.contains("is-phone");
-  const shown = phone || propsBodyShown(fold, propsReason());
+  const shown = phone || propsBodyShown(fold);
   const opening = shown && frame.classList.contains("is-props-shut");
   frame.classList.toggle("is-props-shut", !shown);
-  // Opened with the same rows in it (Expand menu), the rail fits itself again: rows that do not fit move into More.
+  // The schedule band sits outside the frame and ends at the same column (panels.css).
+  document.documentElement.classList.toggle("plot-props-shut", !shown);
+  if (opening && !phone) slideOpen(frame);
+  // Opened, the rail fits itself again: rows that do not fit move into More.
   if (opening && typeof window !== "undefined") window.requestAnimationFrame(() => fitRail());
-  frame.classList.toggle("is-props-pinned", fold.pinned);
-  frame.querySelectorAll<HTMLElement>("[data-props-pin]").forEach((button) => {
-    const words = fold.pinned ? "Unpin side panel" : "Pin to side panel";
-    button.setAttribute("aria-pressed", String(fold.pinned));
+  frame.querySelectorAll<HTMLElement>("[data-props-toggle]").forEach((button) => {
+    const words = shown ? "Hide properties" : "Show properties";
+    button.setAttribute("aria-pressed", String(shown));
     button.setAttribute("aria-label", words);
     button.dataset.tip = words;
   });
+  placeHeadActions(frame, phone);
+}
+
+/** The panel slides out from under the strip as it opens, Survey's surveyRailExpand: 200 ms, transforms only. */
+function slideOpen(frame: HTMLElement): void {
+  frame.classList.add("is-props-opening");
+  window.setTimeout(() => frame.classList.remove("is-props-opening"), 220);
+}
+
+/**
+ * Share, Issue and your picture sit at the right end of the tab strip on a desk. The phone has no tab
+ * strip, so its panel drawer carries them, as it always has: the one block moves between the two.
+ */
+function placeHeadActions(frame: HTMLElement, phone: boolean): void {
+  const actions = frame.querySelector<HTMLElement>("[data-head-actions]");
+  const host = phone ? frame.querySelector<HTMLElement>("[data-head-actions-phone]") : frame.querySelector<HTMLElement>(".top-bar-end");
+  if (actions && host && actions.parentElement !== host) host.append(actions);
+}
+
+/** The frame's size class for the bars along the bottom (bottom-bars.ts): chrome.css sizes both from it. */
+function syncBarsSize(frame: HTMLElement): void {
+  const size = barsSize.get();
+  for (const each of BARS_SIZES) frame.classList.toggle(`bars-${each}`, each === size);
+  watchStripWidth(frame);
+}
+
+/**
+ * The strip at the bottom right is as wide as what it holds (a longer scale, "View" in a Viewport). The
+ * tool bar stays centred on the canvas while there is room, and slides left just enough to keep 8 px
+ * clear of the strip when there is not (chrome.css "--strip-w", "--dock-shift"), so the two stand side
+ * by side on one line and never overlap.
+ */
+let barsSizes: ResizeObserver | null = null;
+
+function watchStripWidth(frame: HTMLElement): void {
+  const strip = frame.classList.contains("is-phone") ? null : frame.querySelector<HTMLElement>("[data-bottom-strip]");
+  const bar = frame.querySelector<HTMLElement>(".region-tool-bar");
+  const room = frame.querySelector<HTMLElement>(".region-desk");
+  const write = (): void => {
+    const shown = Boolean(strip?.isConnected && bar && room && barsSize.get() !== "hidden");
+    const stripBox = shown ? strip!.getBoundingClientRect() : null;
+    const width = stripBox ? Math.ceil(stripBox.width) : 0;
+    let shift = 0;
+    if (stripBox && bar && room && width > 0) {
+      const now = Number.parseFloat(frame.style.getPropertyValue("--dock-shift")) || 0;
+      const barBox = bar.getBoundingClientRect();
+      const roomBox = room.getBoundingClientRect();
+      // Where the bar's right edge would be, centred, and how far it must move to clear the strip.
+      const right = barBox.right - now;
+      const left = barBox.left - now;
+      const overlap = right + 8 - stripBox.left;
+      if (overlap > 0) shift = -Math.min(Math.ceil(overlap), Math.max(0, Math.floor(left - roomBox.left - 8)));
+    }
+    if (frame.style.getPropertyValue("--strip-w") !== `${width}px`) frame.style.setProperty("--strip-w", `${width}px`);
+    if (frame.style.getPropertyValue("--dock-shift") !== `${shift}px`) frame.style.setProperty("--dock-shift", `${shift}px`);
+  };
+  // A full paint brings new elements: watch those (a strip already watched carries the mark).
+  if (!strip?.dataset.barsWatched) {
+    barsSizes?.disconnect();
+    barsSizes = null;
+    if (strip && bar && room && typeof ResizeObserver === "function") {
+      strip.dataset.barsWatched = "1";
+      barsSizes = new ResizeObserver(() => write());
+      barsSizes.observe(strip);
+      barsSizes.observe(bar);
+      barsSizes.observe(room);
+    }
+  }
+  write();
 }
 
 if (typeof document !== "undefined") {
-  selection.onChange(() => {
-    const picked = propsReason().picked;
-    // A panel he opened by hand folds once a pick he made ends.
-    if (lastPicked && !picked) pickEnded();
-    lastPicked = picked;
-    syncPropsFold();
+  barsSize.onChange(() => {
+    // The dock's size button shows the size in use, and the canvas keeps a new height clear at Fit.
+    repaintDock.peek()?.();
+    applyChromeState();
   });
-  deskFocus.onChange(() => syncPropsFold());
-  propsFold.onChange((fold) => {
-    // Pinning moves the plan's column: the whole chrome lays out again.
-    if (document.querySelector("[data-app-frame]")?.classList.contains("is-props-idle") === fold.pinned) applyChromeState();
-    else syncPropsFold();
+  propsFold.onChange(() => {
+    // The panel's column changes: the whole chrome lays out again and the plan re-fits.
+    applyChromeState();
   });
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
-    if (target.closest("[data-props-pin]")) {
+    if (target.closest("[data-props-toggle]")) {
       event.preventDefault();
-      setPropsPinned(!propsFold.get().pinned);
-    } else if (target.closest("[data-props-expand-menu]")) {
-      event.preventDefault();
-      expandProps(propsReason().picked);
+      toggleProps();
     } else if (target.closest("[data-props-collapse]")) {
       event.preventDefault();
       collapseProps();

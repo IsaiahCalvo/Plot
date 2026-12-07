@@ -87,7 +87,7 @@ function factsOf(want: Want): SelectionBarFacts {
     canSaveBlock: want.mode === "plan" && !opening && pick.every((item) => item.kind === "shape"),
     ...(elsewhere ? { elsewhere } : {}),
     ...(opening ? { opening: true as const } : {}),
-    ...(!propsFold.get().pinned && !propsFold.get().open ? { expand: true } : {}),
+    ...(!propsFold.get().open ? { expand: true } : {}),
   };
 }
 
@@ -392,7 +392,7 @@ function typicalRows(d: EditDesk, ids: readonly string[]): Row[] {
 }
 
 function act(id: SelectionBarAction, button: HTMLElement): void {
-  if (id === "expand") return expandProps(true);
+  if (id === "expand") return expandProps();
   const want = wanted();
   if (!want || want.pick.length === 0) return;
   const { d, pick } = want;

@@ -28,8 +28,7 @@ const measure = () =>
   page.evaluate(() => {
     const vis = (s) => [...document.querySelectorAll(s)].find((e) => e.getClientRects().length && e.getBoundingClientRect().width > 0);
     const card = vis("[data-sheet-tab-card]")?.getBoundingClientRect();
-    const idle = document.querySelector(".is-props-idle");
-    const panel = vis(idle ? ".region-right-rail" : ".props-panel")?.getBoundingClientRect();
+    const panel = vis(".region-right-rail")?.getBoundingClientRect();
     const host = vis(".region-canvas-top")?.getBoundingClientRect();
     const strip = vis("[data-sheet-tabs]");
     const line = vis(".mode-strip:not(.is-ghost) .mode-line");
@@ -99,11 +98,11 @@ await wait(500);
 await look("school, Layers open", "w-school-layers");
 await page.locator('[data-left-panel="layers"]').first().click();
 await wait(400);
-// The right panel floats unless pinned; folded, its header sits at the top right.
+// The right panel is docked beside its strip; shut, only the strip stays.
 await page.setViewportSize({ width: 1200, height: 900 });
 await wait(800);
 await look("school at 1200", "w-school-1200");
-const fold = page.locator("[data-props-collapse]:visible, [data-props-expand-menu]:visible").first();
+const fold = page.locator("[data-props-toggle]:visible").first();
 if (await fold.count()) {
   await fold.click();
   await wait(600);

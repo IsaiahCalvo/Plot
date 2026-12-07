@@ -369,6 +369,14 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --w-left-rail: 264px;
   --w-right-rail: 264px;
   --w-rail-strip: 44px;
+  /* The right column: the strip of icons at the edge and, while open, the panel beside it
+     (props-fold.ts). Shut, only the strip; html.plot-props-shut sets that below. */
+  --w-right-col: calc(var(--w-rail-strip) + var(--w-right-rail));
+  /* The tab strip across the top (open-tabs.ts): Survey's 32px tabs with Share and Issue's
+     28px buttons 4px clear above and below. */
+  --h-top-bar: 36px;
+  /* The bars along the bottom, the tool bar and the strip beside it, share this height (bottom-bars.ts). */
+  --bars-h: var(--h-bar);
   --w-dock: 608px;
   --h-dock: 68px;
   /* The search row on the dock's top edge: a 28px field and 5px round it. */
@@ -482,4 +490,9 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
 
 html {
   letter-spacing: var(--tracking-ui);
+}
+
+/* A shut right panel leaves only its strip of icons (props-fold.ts). */
+:root.plot-props-shut {
+  --w-right-col: var(--w-rail-strip);
 }

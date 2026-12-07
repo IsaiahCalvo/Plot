@@ -32,6 +32,7 @@ const CHOICE_LABEL: Readonly<Record<string, string>> = {
 const CHOICE_KEY: Readonly<Record<string, string>> = {
   "fit-sheet": keyText("fit-sheet"),
   "fit-width": keyText("fit-width"),
+  "fit-height": keyText("fit-height"),
 };
 
 export function choiceLabel(choice: ZoomChoice): string {
@@ -216,13 +217,19 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
     </span>`;
 }
 
-/** The whole strip, at the foot of the properties panel. */
+/**
+ * The whole strip. It is written at the foot of the properties panel, where the phone's drawer shows it;
+ * on a desk it stands beside the tool bar at the canvas's bottom right, the same height (chrome.css).
+ * Large toolbars put Undo, Redo and Snap on one row and the scale and zoom under them.
+ */
 export function renderBottomStripHtml(input: { scaleLabel?: string; hasUnderlay?: boolean; pageScaled?: boolean; plainScale?: { readonly current: string | null } }): string {
   return `
     <div class="bottom-strip" data-bottom-strip>
-      ${slot("history", historyHtml())}
-      <span class="strip-sep" aria-hidden="true"></span>
-      ${snapHtml(input.pageScaled === true)}
+      <span class="strip-row">
+        ${slot("history", historyHtml())}
+        <span class="strip-sep" aria-hidden="true"></span>
+        ${snapHtml(input.pageScaled === true)}
+      </span>
       ${renderZoomControlHtml(input)}
     </div>`;
 }

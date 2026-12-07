@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { applyAction, createProject } from "../src/document/model.ts";
 import { pageRailHtml } from "../src/shell/page-rail.ts";
-import { issueButtonHtml, propsPanelButtonsHtml, renderPropsHeaderHtml } from "../src/shell/context-rail.ts";
-import { collapseProps, expandProps, pickEnded, propsBodyShown, propsFold, propsMenuButton, resetPropsFold, setPropsPinned } from "../src/shell/props-fold.ts";
+import { headActionsHtml, issueButtonHtml, propsPanelButtonsHtml, rightStripHtml } from "../src/shell/context-rail.ts";
+import { collapseProps, expandProps, propsBodyShown, propsFold, resetPropsFold, setPropsOpen, toggleProps } from "../src/shell/props-fold.ts";
 import { selectionBarButtons } from "../src/sheet/selection-bar-html.ts";
 import { iconNames } from "../src/shell/icons.ts";
 
-// The four right panel fixes from the Plot audit (Dec 7, 2026): a header that fits at 1440, a panel
-// that opens on a pick and folds otherwise as Survey's does, no repeated controls, a shorter Page view.
+// The right panel fixes from the Plot audit (Dec 7, 2026): a header that fits, a docked panel that
+// opens and shuts from its strip as Survey's does, no repeated controls, a shorter Page view.
 
 function job() {
   return applyAction({ document: createProject({ name: "Maple" }), action: { type: "createSheet", section: "B", name: "Sheet B1", buildingFloor: 1 } });
@@ -17,47 +17,48 @@ function sheetOf(document: ReturnType<typeof job>) {
   return document.sections.flatMap((section) => section.sheets).find((item) => item.id === "B1")!;
 }
 
-const NONE = { picked: false, titleBlock: false };
-const PICK = { picked: true, titleBlock: false };
-
 afterEach(() => resetPropsFold());
 
-describe("the panel opens on a pick and folds otherwise", () => {
-  it("starts floating: folded with nothing picked, open on a pick", () => {
+// Dec 7, later: Isaiah wanted the panel in place, expanding in and out as Survey's and Walkthru's
+// right rails do, so the floating fold became a docked panel beside a strip of icons (props-fold.ts).
+describe("the panel is docked and opens and shuts from its strip", () => {
+  it("starts open, and a pick never opens or shuts it by itself", () => {
     resetPropsFold();
-    expect(propsFold.get()).toEqual({ pinned: false, open: true, held: false });
-    expect(propsBodyShown(propsFold.get(), NONE)).toBe(false);
-    expect(propsBodyShown(propsFold.get(), PICK)).toBe(true);
-    // Title block mode replaces the body with the title block's fields, so it opens too.
-    expect(propsBodyShown(propsFold.get(), { picked: false, titleBlock: true })).toBe(true);
+    expect(propsFold.get()).toEqual({ open: true });
+    expect(propsBodyShown(propsFold.get())).toBe(true);
   });
 
-  it("Collapse menu keeps it shut across picks until Expand menu", () => {
+  it("the strip's button shuts it and opens it again; Collapse and Expand menu do the same", () => {
+    toggleProps();
+    expect(propsBodyShown(propsFold.get())).toBe(false);
+    expect(rightStripHtml(false)).toContain('data-props-toggle aria-pressed="false" aria-label="Show properties"');
+    toggleProps();
+    expect(propsBodyShown(propsFold.get())).toBe(true);
+    expect(rightStripHtml(true)).toContain('aria-pressed="true"');
     collapseProps();
-    expect(propsBodyShown(propsFold.get(), PICK)).toBe(false);
-    expect(propsMenuButton(propsFold.get(), false)).toBe("expand");
-    expandProps(true);
-    expect(propsBodyShown(propsFold.get(), PICK)).toBe(true);
-    expect(propsMenuButton(propsFold.get(), true)).toBe("collapse");
+    expect(propsFold.get().open).toBe(false);
+    expandProps();
+    expect(propsFold.get().open).toBe(true);
   });
 
-  it("Expand menu with nothing picked opens the Page's settings, until a pick he made ends", () => {
-    expandProps(false);
-    expect(propsBodyShown(propsFold.get(), NONE)).toBe(true);
-    pickEnded();
-    expect(propsBodyShown(propsFold.get(), NONE)).toBe(false);
+  it("keeps the choice for this browser", () => {
+    const kept = new Map<string, string>();
+    globalThis.localStorage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) } as Storage;
+    try {
+      setPropsOpen(false);
+      expect(kept.get("plot.propsOpen.v2")).toBe("0");
+      setPropsOpen(true);
+      expect(kept.get("plot.propsOpen.v2")).toBe("1");
+    } finally {
+      delete (globalThis as { localStorage?: Storage }).localStorage;
+    }
   });
 
-  it("pinned, it docks and stays open with nothing picked, and has no Collapse menu", () => {
-    collapseProps();
-    setPropsPinned(true);
-    expect(propsFold.get()).toMatchObject({ pinned: true, open: true });
-    expect(propsBodyShown(propsFold.get(), NONE)).toBe(true);
-    expect(propsMenuButton(propsFold.get(), true)).toBeNull();
-    expect(propsPanelButtonsHtml(propsFold.get())).toContain('aria-pressed="true" aria-label="Unpin side panel"');
-    setPropsPinned(false);
-    expect(propsBodyShown(propsFold.get(), NONE)).toBe(false);
-    expect(propsPanelButtonsHtml(propsFold.get())).toContain('aria-label="Pin to side panel"');
+  it("has a Collapse button on the name's line and no float or pin", () => {
+    const html = propsPanelButtonsHtml();
+    expect(html).toContain('data-props-collapse aria-label="Collapse panel"');
+    expect(html).not.toContain("data-props-pin");
+    expect(html).not.toContain("data-props-expand-menu");
   });
 
   it("puts Survey's Expand menu at the end of the selection bar while the panel is shut", () => {
@@ -66,7 +67,7 @@ describe("the panel opens on a pick and folds otherwise", () => {
     expect(selectionBarButtons({ ...facts, expand: true }).at(-1)).toMatchObject({ id: "expand", label: "Expand menu", icon: "expandMenu" });
     // A read-only job still opens the panel to read it.
     expect(selectionBarButtons({ ...facts, readOnly: true, expand: true }).map((button) => button.id)).toEqual(["expand"]);
-    expect(iconNames()).toEqual(expect.arrayContaining(["expandMenu", "panelRight", "pin"]));
+    expect(iconNames()).toEqual(expect.arrayContaining(["expandMenu", "panelRight"]));
   });
 });
 
@@ -83,7 +84,7 @@ describe("the header fits at 1440", () => {
   });
 
   it("has no Export button of its own and no chevron", () => {
-    const html = renderPropsHeaderHtml({ document: job(), busy: false });
+    const html = headActionsHtml({ document: job(), busy: false });
     expect(html).not.toContain("head-export");
     expect(html).not.toContain("data-props-expand ");
     expect(html.match(/p-btn is-primary/g)).toHaveLength(1);

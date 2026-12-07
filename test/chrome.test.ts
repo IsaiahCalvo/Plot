@@ -27,7 +27,7 @@ import { renderToolBarHtml } from "../src/shell/tool-bar.ts";
 import { promptHtml } from "../src/shell/command-bar.ts";
 import { searchCommands } from "../src/shell/command-registry.ts";
 import { renderCanvasReadoutHtml, noteFromToastHtml, renderToastHtml } from "../src/shell/status-strip.ts";
-import { renderContextRailHtml, renderPropsHeaderHtml } from "../src/shell/context-rail.ts";
+import { headActionsHtml, renderContextRailHtml, renderPropsHeaderHtml } from "../src/shell/context-rail.ts";
 import { phoneLayerPane, renderLeftSideHtml } from "../src/shell/left-panel.ts";
 import { renderPhoneBottomBarHtml, renderPhoneFileDrawerHtml, renderPhoneToolsHtml } from "../src/shell/phone-bar.ts";
 import { renderZoomControlHtml } from "../src/shell/zoom-control.ts";
@@ -68,8 +68,9 @@ function leftSide(document = jobWithSheet()): string {
   });
 }
 
+/** The right side of the frame: the panel, and the head actions at the tab strip's right end above it (open-tabs.ts). */
 function rightPanel(document = jobWithSheet()): string {
-  return renderContextRailHtml({ document, sheet: sheetB1(document), tool: "select", pendingMarkerNoteId: null, pendingMarkerPuff: false });
+  return renderContextRailHtml({ document, sheet: sheetB1(document), tool: "select", pendingMarkerNoteId: null, pendingMarkerPuff: false }) + headActionsHtml({ document, busy: false });
 }
 
 describe("the icon set", () => {

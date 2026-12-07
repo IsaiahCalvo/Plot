@@ -18,9 +18,12 @@
   position: relative;
   display: grid;
   height: 100dvh;
-  grid-template-columns: var(--w-rail-strip) auto minmax(0, 1fr) var(--w-right-rail);
-  grid-template-rows: minmax(0, 1fr);
-  grid-template-areas: "rail panel desk right";
+  grid-template-columns: var(--w-rail-strip) auto minmax(0, 1fr) var(--w-right-col);
+  /* The tab strip runs across the top, over the rails and the canvas, as Survey's does. */
+  grid-template-rows: var(--h-top-bar) minmax(0, 1fr);
+  grid-template-areas:
+    "tabs tabs tabs tabs"
+    "rail panel desk right";
   /* A phone held sideways puts its notch and round corners over the side
      rails. The frame steps in by what the phone reports; a desk reports 0. */
   padding-left: env(safe-area-inset-left, 0px);
@@ -509,7 +512,12 @@ button:disabled,
   gap: var(--sp-2);
 }
 
-.props-head-actions > .save-state {
+/* The phone's drawer: the head actions on the second line, the save state at its left. */
+.props-head-actions > .head-actions {
+  flex: 1 1 auto;
+}
+
+.props-head-actions .head-actions > .save-state {
   margin-right: auto;
 }
 
@@ -2773,39 +2781,171 @@ label.dock-btn {
 
 #app .desk-stack.is-medium,
 #app .desk-stack.is-narrow {
-  grid-template-columns: var(--w-rail-strip) 0 minmax(0, 1fr) var(--w-right-rail);
+  grid-template-columns: var(--w-rail-strip) 0 minmax(0, 1fr) var(--w-right-col);
 }
 
-/* The right panel floats unless he pins it (props-fold.ts, Survey's panel):
-   it takes no column, so opening it on a pick never moves the plan. Its own
-   buttons sit on the name's line: Expand menu while folded, Collapse menu
-   while it shows, and the pin that docks it. The phone hides them. */
-.props-head-top {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
+/* --- the tab strip across the top (open-tabs.ts) --------------------------
+   Survey's TabBar: Home, 168px, then one tab per open job, 96 to 280px wide,
+   the job on screen on the panel's fill with a 2px accent line on top. Share,
+   Issue and your picture sit at its right end. It also shows over Home while
+   tabs are open, outside the frame, so every rule here is written in full. */
+
+.region-top-bar {
+  grid-area: tabs;
   min-width: 0;
 }
 
-.props-head-panel {
-  display: none;
+.top-bar {
+  display: flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  height: var(--h-top-bar);
+  min-width: 0;
+  border-bottom: var(--bd-hairline);
+  background: var(--desk);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
 }
 
-#app .desk-stack:not(.is-phone) .props-head-panel {
-  display: inline-flex;
+.app-tabs {
+  display: flex;
+  align-items: stretch;
+  flex: 1 1 auto;
+  min-width: 0;
+  /* Each tab gives way down to 96px; past that the strip clips, as it has room for a working day's jobs. */
+  overflow: hidden;
+}
+
+#app .app-tab {
+  position: relative;
+  display: flex;
   align-items: center;
-  gap: var(--sp-05);
+  box-sizing: border-box;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-right: var(--bd-hairline);
+  border-top: 2px solid transparent;
+  border-radius: 0;
+  background: var(--desk);
+  color: var(--ink-muted);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out);
+}
+
+#app .app-tab.is-home {
+  flex: 0 0 168px;
+  gap: 7px;
+  width: 168px;
+  padding: 0 10px;
+  text-align: left;
+}
+
+#app .app-tab.is-job {
+  flex: 1 1 220px;
+  min-width: 96px;
+  max-width: 280px;
+  padding: 0 4px 0 10px;
+}
+
+#app .app-tab[aria-current="page"] {
+  background: var(--chrome);
+  border-top-color: var(--accent);
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+@media (hover: hover) {
+  #app .app-tab:not([aria-current="page"]):hover {
+    background: var(--fill);
+  }
+}
+
+#app .app-tab:not([aria-current="page"]):active {
+  background: var(--fill-2);
+  transition-duration: 0s;
+}
+
+#app .app-tab-open {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.app-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-tab .ic {
   flex: none;
 }
 
-.is-props-shut [data-props-collapse],
-[data-app-frame]:not(.is-props-shut) [data-props-expand-menu],
-.is-props-pinned :is([data-props-collapse], [data-props-expand-menu]) {
+/* Survey's X: no plate, the glyph brightens. */
+#app .app-tab-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0 0 0 4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-small);
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+#app .app-tab-close:hover,
+#app .app-tab-open:hover {
+  color: var(--ink);
+}
+
+.top-bar-end {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: 0 var(--sp-2) 0 var(--sp-3);
+}
+
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+/* Over Home the strip takes its row and the page the rest. */
+#app .app > .top-bar + .desk-stack.is-landing {
+  height: calc(100dvh - var(--h-top-bar));
+}
+
+#app .desk-stack.is-phone .region-top-bar {
   display: none;
 }
 
-#app .props-pin[aria-pressed="true"] {
-  color: var(--accent);
+@media (max-width: 767px) {
+  #app .app > .top-bar {
+    display: none;
+  }
+
+  #app .app > .top-bar + .desk-stack.is-landing {
+    height: 100dvh;
+  }
 }
 
 /* Issue names the next revision; a long one ends in an ellipsis, never pushing your picture out. */
@@ -2819,72 +2959,188 @@ label.dock-btn {
   text-overflow: ellipsis;
 }
 
-#app .desk-stack.is-props-idle:not(.is-wide) {
-  grid-template-columns: var(--w-rail-strip) 0 minmax(0, 1fr) 0;
+/* --- the right rail: a strip of icons and the panel beside it --------------
+   Survey's and Walkthru's right rail (props-fold.ts): the strip always shows
+   at the right edge; the panel is docked beside it and opens and shuts from
+   its button, sliding out from under the strip. Shut, the column is only the
+   strip, and the plan takes the room. The phone shows the panel as a drawer. */
+
+.props-head-top {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
 }
 
-#app .desk-stack.is-wide.is-props-idle {
-  grid-template-columns: var(--w-rail-strip) auto minmax(0, 1fr) 0;
+.props-head-panel,
+.right-strip {
+  display: none;
 }
 
-.is-props-idle .region-right-rail {
-  position: absolute;
-  top: var(--sp-2);
-  right: var(--sp-2);
+/* On a desk the head actions sit in the tab strip; the phone's drawer takes them back. */
+.props-head-actions:empty {
+  display: none;
+}
+
+#app .desk-stack:not(.is-phone) .props-head-panel {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+#app .desk-stack:not(.is-phone) .region-right-rail {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  overflow: hidden;
+  border-left: 0;
+}
+
+#app .desk-stack:not(.is-phone) .region-right-rail > .props-panel {
+  box-sizing: border-box;
+  flex: 0 0 var(--w-right-rail);
   width: var(--w-right-rail);
-  border: var(--bd-hairline);
-  border-radius: var(--r-side);
-  box-shadow: var(--shadow-float);
+  border-left: var(--bd-hairline);
 }
 
-.is-props-idle .region-right-rail {
+#app .desk-stack:not(.is-phone) .right-strip {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  /* Open, it stops above the undo and zoom strip; its body scrolls or spills into More. */
-  max-height: calc(100% - var(--sp-2) - var(--dock-gap) - 42px - var(--sp-2));
-}
-
-.is-props-idle:is(.is-medium, .is-narrow) .region-right-rail {
-  max-height: calc(100% - var(--sp-2) - var(--dock-gap) - var(--h-dock) - var(--sp-2));
-}
-
-.is-props-idle .props-panel {
-  flex: 0 1 auto;
-  height: auto;
-  min-height: 0;
-  border-radius: inherit;
-}
-
-.is-props-idle .bottom-strip {
-  position: fixed;
-  right: var(--sp-2);
-  bottom: var(--dock-gap);
-  width: var(--w-right-rail);
+  box-sizing: border-box;
+  flex: 0 0 var(--w-rail-strip);
+  width: var(--w-rail-strip);
+  padding: 5px 0;
+  border-left: var(--bd-hairline);
   background: var(--chrome);
-  border: var(--bd-hairline);
-  border-radius: var(--r-side);
+}
+
+/* Shut: the panel steps behind the strip; what stands outside its column stays. */
+#app .desk-stack.is-props-shut:not(.is-phone) .region-right-rail > .props-panel {
+  visibility: hidden;
+}
+
+#app .desk-stack.is-props-shut:not(.is-phone) .props-panel :is(.bottom-strip, .rw-backdrop, .pp-more-pop) {
+  visibility: visible;
+}
+
+.is-props-opening .props-panel > :is(.props-head, .props-body) {
+  animation: props-slide-open var(--motion-panel) var(--ease-out);
+}
+
+@keyframes props-slide-open {
+  from {
+    translate: 100% 0;
+  }
+}
+
+/* --- the bars along the bottom (bottom-bars.ts) ----------------------------
+   The tool bar in the middle and the strip at the right (Undo, Redo, Snap,
+   scale and zoom) share one height, one corner and one gap above the bottom,
+   in each size. Large: 68 tall, each group's four tools; Small (the start):
+   one 38px row; Hidden: one small button brings them back. */
+
+#app .desk-stack.bars-large {
+  --bars-h: var(--h-dock);
+}
+
+#app .desk-stack:not(.is-phone) .bottom-strip {
+  position: fixed;
+  right: calc(var(--w-right-col) + var(--sp-2));
+  bottom: calc(var(--dock-gap) + env(safe-area-inset-bottom, 0px));
+  z-index: 6;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - var(--w-right-col) - var(--w-rail-strip) - var(--sp-4));
+  height: var(--bars-h);
+  padding: 0 5px;
+  border: 0;
+  border-radius: var(--r-dock);
+  background: var(--chrome);
   box-shadow: var(--shadow-float);
 }
 
-/* Smaller desks keep the status controls with the header so they clear the dock. */
-.is-props-idle:is(.is-medium, .is-narrow) .bottom-strip {
-  position: static;
-  width: auto;
-  border: 0;
-  box-shadow: none;
+/* A table docked under the plan rises over the canvas; the strip stands on its footer, as the tool bar does. */
+.app.has-schedule .desk-stack:not(.is-phone) .region-right-rail {
+  z-index: calc(var(--z-drawer) + 1);
 }
 
-/* Folded, the panel's header floats at the canvas's top right; the tabs stop
-   12 px short of it, as they do of the open panel. */
-.is-props-idle .sheet-tabs {
-  --tabs-room: calc(100% - var(--tabs-left) - var(--w-right-rail) - var(--sp-2) - var(--sp-3));
+.strip-row {
+  display: contents;
 }
 
-/* Folded, the body hides; only the job's Next card stays under the header, so a new job keeps its
-   next step in view. */
-.is-props-shut .props-body:not(:has(.pp-next)),
-.is-props-shut .props-body [data-selection-section] > :not(.pp-next) {
+/* Every word of the scale shows, "View" included: the strip is as wide as what it holds. */
+#app .desk-stack:not(.is-phone) .bottom-strip .strip-scale {
+  flex: 0 0 auto;
+}
+
+#app .desk-stack:not(.is-phone) .bottom-strip .scale-word {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+#app .desk-stack.bars-large:not(.is-phone) .bottom-strip {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: var(--sp-05);
+  padding: 5px;
+}
+
+#app .desk-stack.bars-large:not(.is-phone) .strip-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-05);
+}
+
+/* The tool bar stays centred while there is room; when the strip would touch it, it slides left
+   just enough (bind-chrome.ts watchStripWidth), and it never grows past the room left of the strip. */
+#app .desk-stack:not(.is-phone) .region-tool-bar {
+  max-width: calc(100% - var(--strip-w, 0px) - 3 * var(--sp-2));
+  /* An offset, not a transform: a transform would become the box the fixed group menus are placed in. */
+  position: relative;
+  left: var(--dock-shift, 0px);
+}
+
+#app .desk-stack:not(.is-phone) .dock.is-fold {
+  height: var(--bars-h);
+}
+
+.bars-show {
   display: none;
+}
+
+#app .desk-stack.bars-hidden:not(.is-phone) :is(.dock-slot[data-slot-shows="dock"], .bottom-strip) {
+  display: none;
+}
+
+#app .desk-stack.bars-hidden:not(.is-phone) .bars-show {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 20px;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-dock);
+  background: var(--chrome);
+  color: var(--ink-muted);
+  box-shadow: var(--shadow-float);
+  pointer-events: auto;
+}
+
+#app .desk-stack.bars-hidden:not(.is-phone) .bars-show .ic {
+  rotate: 180deg;
+}
+
+#app .desk-stack.bars-hidden:not(.is-phone) .bars-show:hover {
+  color: var(--ink);
+}
+
+/* The size button ends the tool bar: the group carets' column, 16 wide. */
+#app .dock-size {
+  align-self: stretch;
 }
 
 /* Here the panel is Rayon's side popover: a floating 15px card beside the rail
@@ -2894,7 +3150,7 @@ label.dock-btn {
 .is-narrow .left-panel {
   position: absolute;
   top: var(--sp-2);
-  bottom: calc(var(--dock-gap) + var(--h-dock) + var(--sp-2));
+  bottom: calc(var(--dock-gap) + var(--bars-h) + var(--sp-2));
   left: var(--sp-2);
   border-right: 0;
   border-radius: var(--r-side);

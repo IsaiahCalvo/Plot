@@ -56,7 +56,7 @@
 .pp-more-pop {
   position: fixed;
   top: var(--more-top, 96px);
-  right: calc(var(--w-right-rail) + var(--sp-2));
+  right: calc(var(--w-right-col) + var(--sp-2));
   z-index: var(--z-popover);
   display: flex;
   flex-direction: column;

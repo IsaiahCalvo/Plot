@@ -6,8 +6,8 @@ import { ZOOM_CHOICES, ZOOM_MAX, ZOOM_MIN } from "../src/shell/contracts.ts";
 describe("the frame", () => {
   // Version 3 has no title bar or status strip (Rayon has neither); the dock,
   // tabs and toast float over the canvas in regions of their own.
-  it("names all six regions", () => {
-    expect(REGIONS).toEqual(["left-rail", "canvas-top", "desk", "tool-bar", "right-rail", "phone"]);
+  it("names all seven regions, the tab strip first", () => {
+    expect(REGIONS).toEqual(["top-bar", "left-rail", "canvas-top", "desk", "tool-bar", "right-rail", "phone"]);
   });
 
   it("orders them for reading: rail, canvas, dock, properties, phone bar", () => {

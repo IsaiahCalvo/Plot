@@ -3114,8 +3114,11 @@ export function bindDesk(input: {
     }
     // §7.5 and §11 — the whole keyboard zoom map.
     if (event.ctrlKey || event.metaKey) {
+      // Each one stops here: the window's handler (main.ts) runs the same keys when the desk does not
+      // hold them, and must not run them a second time.
       if (matchesShortcut(event, "fit-sheet")) {
         event.preventDefault();
+        event.stopPropagation();
         api.apply("fit-sheet");
         return;
       }
@@ -3125,13 +3128,21 @@ export function bindDesk(input: {
         api.apply("fit-width");
         return;
       }
+      if (matchesShortcut(event, "fit-height")) {
+        event.preventDefault();
+        event.stopPropagation();
+        api.apply("fit-height");
+        return;
+      }
       if (matchesShortcut(event, "zoom-in")) {
         event.preventDefault();
+        event.stopPropagation();
         api.step(1);
         return;
       }
       if (matchesShortcut(event, "zoom-out")) {
         event.preventDefault();
+        event.stopPropagation();
         api.step(-1);
         return;
       }

@@ -1,25 +1,20 @@
 import { createStore, type Store } from "./store.ts";
 
 /**
- * When the right panel shows its body, Survey's way (SelectionPropertiesPanel.jsx and
- * propertiesPanelStore.js; Plot audit, right panel, Dec 7 2026):
+ * Whether the right panel is open, Survey's and Walkthru's way (Isaiah, Dec 7 2026: "have it be in
+ * place and expand in and out like we do with Survey and Walkthru"):
  *
- * - **Pinned**, it docks at the right edge as it always did, and stays up with nothing picked. The
- *   plan narrows to make room. Its header's pin turns it on and off.
- * - **Not pinned** (the start), the panel floats over the plan's top right and never moves the plan.
- *   With nothing picked it folds to its header, so the drawing gets the room. A pick opens it.
- * - **Collapse menu** on the floating panel shuts it, and picks no longer open it, until Expand menu
- *   on the selection bar or in the header opens it again. Survey keeps the same choice per browser.
- * - **Expand menu** in the folded header opens the Page's settings by hand. They stay up until he
- *   collapses them, or a pick he made comes and goes.
+ * - The panel is docked. It never floats over the plan. A thin strip of icons stays at the right edge
+ *   (SurveySpacesRail.jsx, Walkthru's global-workspace-rail.tsx), and the panel opens beside it.
+ * - The strip's Properties button opens and closes it; so do the panel's own Collapse button and the
+ *   selection bar's Expand menu. A pick never opens or shuts it by itself, so the plan never jumps
+ *   on a click (the fold before this one opened and shut on every pick).
+ * - Open is the start, and the choice is kept per browser, as Survey keeps its panel's.
  *
- * The header and the undo and zoom strip always show. The phone shows the panel as a drawer and is
- * left alone. An earlier fold opened and shut on every click and re-fit the plan each time: this one
- * floats, so a pick changes no inset and no fit (bind-chrome.ts `publishDeskInset`).
+ * The phone shows the panel as a drawer and is left alone.
  */
 
-const PINNED_KEY = "plot.propsPinned.v1";
-const OPEN_KEY = "plot.propsOpen.v1";
+const OPEN_KEY = "plot.propsOpen.v2";
 
 function read(key: string, fallback: boolean): boolean {
   try {
@@ -40,63 +35,42 @@ function write(key: string, value: boolean): void {
 }
 
 export type PropsFold = {
-  /** Docked at the right edge, open with nothing picked. */
-  readonly pinned: boolean;
-  /** A pick opens the floating panel. Collapse menu turns it off, Expand menu back on. */
+  /** The docked panel shows beside the strip. */
   readonly open: boolean;
-  /** Opened by hand from the header with nothing picked: the Page's settings stay up until collapsed. */
-  readonly held: boolean;
 };
 
 export const propsFold: Store<PropsFold> = createStore<PropsFold>(
-  { pinned: read(PINNED_KEY, false), open: read(OPEN_KEY, true), held: false },
-  (a, b) => a.pinned === b.pinned && a.open === b.open && a.held === b.held,
+  { open: read(OPEN_KEY, true) },
+  (a, b) => a.open === b.open,
 );
 
-/** What the body shows for: a pick, Title block mode (its fields replace the body), or nothing. */
-export type PropsReason = { readonly picked: boolean; readonly titleBlock: boolean };
-
 /** True when the panel's body shows. */
-export function propsBodyShown(fold: PropsFold, reason: PropsReason): boolean {
-  if (fold.pinned || fold.held) return true;
-  return fold.open && (reason.picked || reason.titleBlock);
+export function propsBodyShown(fold: PropsFold): boolean {
+  return fold.open;
 }
 
-/** The floating panel's header button: Expand menu while the body is shut, Collapse menu while it shows. */
-export function propsMenuButton(fold: PropsFold, shown: boolean): "expand" | "collapse" | null {
-  if (fold.pinned) return null;
-  return shown ? "collapse" : "expand";
+export function setPropsOpen(open: boolean): void {
+  if (propsFold.get().open === open) return;
+  write(OPEN_KEY, open);
+  propsFold.set({ open });
 }
 
-export function setPropsPinned(pinned: boolean): void {
-  const was = propsFold.get();
-  // Unpinned, it stays open for the next pick: Survey's "pinned implies open".
-  if (pinned !== was.pinned) write(PINNED_KEY, pinned);
-  if (pinned && !was.open) write(OPEN_KEY, true);
-  propsFold.set({ pinned, open: pinned ? true : was.open, held: false });
+/** The strip's Properties button. */
+export function toggleProps(): void {
+  setPropsOpen(!propsFold.get().open);
 }
 
-/** Expand menu: picks open the panel again, and with nothing picked it opens the Page's settings. */
-export function expandProps(picked: boolean): void {
-  const was = propsFold.get();
-  if (!was.open) write(OPEN_KEY, true);
-  propsFold.set({ ...was, open: true, held: was.held || !picked });
+/** Expand menu (the selection bar) opens the panel. */
+export function expandProps(): void {
+  setPropsOpen(true);
 }
 
-/** Collapse menu: shut, and picks no longer open it until Expand menu. */
+/** Collapse, in the panel's own header. */
 export function collapseProps(): void {
-  const was = propsFold.get();
-  if (was.open) write(OPEN_KEY, false);
-  propsFold.set({ ...was, open: false, held: false });
-}
-
-/** A pick he made ended: a panel held open by hand folds with it. */
-export function pickEnded(): void {
-  const was = propsFold.get();
-  if (was.held) propsFold.set({ ...was, held: false });
+  setPropsOpen(false);
 }
 
 /** For tests: start over as a fresh browser would. */
 export function resetPropsFold(next: Partial<PropsFold> = {}): void {
-  propsFold.set({ pinned: false, open: true, held: false, ...next });
+  propsFold.set({ open: true, ...next });
 }

@@ -116,16 +116,15 @@ export async function checkStray(ctx, page, file) {
 }
 
 /**
- * The right panel, Survey's way (src/shell/props-fold.ts): not pinned, it floats and folds to its
- * header with nothing picked, a pick opens it, and the plan never moves for either. Pinned, it docks
- * and stays open on an empty click.
+ * The right panel, Survey's and Walkthru's way (src/shell/props-fold.ts): docked beside a strip of icons,
+ * it stays as he left it whatever he picks, so the plan never moves on a click. The strip's button
+ * shuts it and the plan widens into the room; pressed again, it opens.
  */
 export async function checkPropsPanel(ctx, page) {
   const state = () => page.evaluate(() => {
     const frame = document.querySelector("[data-app-frame]");
     const desk = document.querySelector("[data-desk]:not(.sp-desk)");
     return {
-      floating: Boolean(frame?.classList.contains("is-props-idle")),
       shut: Boolean(frame?.classList.contains("is-props-shut")),
       deskWidth: desk ? Math.round(desk.getBoundingClientRect().width) : null,
     };
@@ -140,19 +139,17 @@ export async function checkPropsPanel(ctx, page) {
   await page.mouse.click(empty.x, empty.y);
   await page.waitForTimeout(250);
   const cleared = await state();
-  ctx.report("props-opens-on-pick-folds-otherwise", start.floating && !picked.shut && cleared.shut && picked.deskWidth === cleared.deskWidth, { start, picked, cleared });
-  const pin = await page.$("[data-props-pin]");
-  if (pin && (await pin.isVisible())) {
-    await pin.click();
+  ctx.report("props-stays-put-on-pick", !start.shut && !picked.shut && !cleared.shut && picked.deskWidth === cleared.deskWidth, { start, picked, cleared });
+  const toggle = await page.$("[data-props-toggle]");
+  if (toggle && (await toggle.isVisible())) {
+    await toggle.click();
     await page.waitForTimeout(300);
-    const pinned = await state();
-    await page.mouse.click(empty.x, empty.y);
-    await page.waitForTimeout(250);
-    const pinnedEmpty = await state();
-    await page.click("[data-props-pin]");
+    const shut = await state();
+    await page.click("[data-props-toggle]");
     await page.waitForTimeout(300);
-    ctx.report("props-pinned-stays-open", !pinned.floating && !pinned.shut && !pinnedEmpty.shut, { pinned, pinnedEmpty });
+    const open = await state();
+    ctx.report("props-strip-shuts-and-opens", shut.shut && !open.shut && (shut.deskWidth ?? 0) > (open.deskWidth ?? 0), { shut, open });
   }
-  await ctx.shot(page, "props-folded-after-empty-click");
+  await ctx.shot(page, "props-docked-after-empty-click");
   await page.keyboard.press("Escape");
 }

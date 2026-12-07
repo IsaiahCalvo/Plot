@@ -64,7 +64,7 @@ for (let i = 0; i < tabs; i++) {
   step = `sheet ${id} panel opens`;
   try { await tab.click({ timeout: 2000 }); } catch { continue; }
   await wait(500);
-  const opens = page.locator("[data-pp-edit], [data-front-cable-table], [data-props-expand-menu], [data-props-collapse], [data-props-pin], [data-pp-fold]");
+  const opens = page.locator("[data-pp-edit], [data-front-cable-table], [data-props-toggle], [data-props-collapse], [data-pp-fold]");
   const k = Math.min(await opens.count(), 8);
   for (let j = 0; j < k; j++) {
     try { await opens.nth(j).click({ timeout: 800 }); await wait(350); await page.keyboard.press("Escape"); await wait(150); } catch {}
