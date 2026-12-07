@@ -79,13 +79,59 @@ function leaveCopy(old: HTMLElement, rect: DOMRect, slot: HTMLElement): void {
  * (chrome.css), so it is put back for the one read: the copy of the command
  * bar was 278px wide, not 578.
  */
-function rectAsShown(slot: HTMLElement, old: HTMLElement, from: BarKind): DOMRect {
+function rectAsShown(slot: HTMLElement, old: HTMLElement, from: BarKind): { rect: DOMRect; panel: HTMLElement | null; panelWas: DOMRect | null } {
   const shows = slot.dataset.slotShows;
   const stale = shows !== undefined && (shows === "command") !== (from === "command");
   if (stale) slot.dataset.slotShows = from;
   const rect = old.getBoundingClientRect();
+  // The overlaid left panel's foot stands on the bar (chrome.css, 768 to 1279), read in the same old state.
+  const panel = document.querySelector<HTMLElement>(".is-medium .left-panel, .is-narrow .left-panel");
+  const panelWas = panel ? panel.getBoundingClientRect() : null;
   if (stale) slot.dataset.slotShows = shows;
-  return rect;
+  return { rect, panel, panelWas };
+}
+
+/** Room round the panel the clip leaves open, so its shadow is never cut. */
+const SHADOW_ROOM = 40;
+let footGlide: Animation | null = null;
+
+/**
+ * The overlaid left panel's foot moves 48px when the command bar takes the
+ * dock's place, and back after. Its box takes the new place at once; a clip on
+ * its bottom edge eases from the old foot to the new one on --motion-panel, in
+ * step with the cross-fade. Growing, the new rows are uncovered; shrinking, the
+ * panel keeps its old box under the clip and takes the new one at the end.
+ * Clip and opacity only: nothing is laid out again during the glide.
+ */
+export function glidePanelFoot(panel: HTMLElement, was: DOMRect, ms: number): void {
+  if (footGlide) {
+    footGlide.cancel();
+    footGlide = null;
+  }
+  const now = panel.getBoundingClientRect();
+  const d = was.bottom - now.bottom;
+  if (ms <= 0 || typeof panel.animate !== "function" || Math.abs(d) < 1 || now.height <= 0) return;
+  const ease = getComputedStyle(document.documentElement).getPropertyValue("--ease-out").trim() || "cubic-bezier(0.33, 1, 0.68, 1)";
+  const open = `inset(-${SHADOW_ROOM}px -${SHADOW_ROOM}px -${SHADOW_ROOM}px -${SHADOW_ROOM}px)`;
+  const cut = (px: number): string => `inset(-${SHADOW_ROOM}px -${SHADOW_ROOM}px ${px}px -${SHADOW_ROOM}px)`;
+  if (d < 0) {
+    footGlide = panel.animate([{ clipPath: cut(-d) }, { clipPath: open }], { duration: ms, easing: ease });
+    return;
+  }
+  const keep = panel.style.bottom;
+  const heldBottom = parseFloat(getComputedStyle(panel).bottom) - d;
+  if (!Number.isFinite(heldBottom)) return;
+  panel.style.bottom = `${heldBottom}px`;
+  const glide = panel.animate([{ clipPath: open }, { clipPath: cut(d) }], { duration: ms, easing: ease, fill: "forwards" });
+  footGlide = glide;
+  const land = (): void => {
+    panel.style.bottom = keep;
+    glide.cancel();
+    if (footGlide === glide) footGlide = null;
+  };
+  glide.finished.then(land, () => {
+    panel.style.bottom = keep;
+  });
 }
 
 let bound = false;
@@ -99,7 +145,7 @@ export function bindDockSwap(): void {
     const old = barIn(parent);
     const from = barKind(old);
     if (!old || !from) return null;
-    const rect = rectAsShown(parent, old, from);
+    const { rect, panel, panelWas } = rectAsShown(parent, old, from);
     return () => {
       const now = barIn(parent);
       const to = barKind(now);
@@ -113,6 +159,7 @@ export function bindDockSwap(): void {
       if (rect.width > 0 && rect.height > 0) leaveCopy(old, rect, parent);
       fadeIn(now, 0);
       swapping = { to, start: performance.now(), ms: motionMs("--motion-panel") };
+      if (panel && panelWas) glidePanelFoot(panel, panelWas, swapping.ms);
     };
   });
 }

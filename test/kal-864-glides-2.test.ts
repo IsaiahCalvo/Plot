@@ -110,8 +110,43 @@ describe("menus and the file banner", () => {
 });
 
 describe("768 to 1279", () => {
-  it("eases the overlaid left panel's foot with the command bar's cross-fade", () => {
-    expect(css("chrome")).toMatch(/\.is-medium \.left-panel,\s*\.is-narrow \.left-panel \{\s*transition: bottom var\(--motion-panel\) var\(--ease-out\);/);
+  it("eases the overlaid left panel's foot with the command bar's cross-fade, by a clip, never by `bottom`", () => {
+    expect(css("chrome")).not.toMatch(/transition:[^;]*\bbottom\b/);
+    const swap = read("src/shell/dock-swap.ts");
+    expect(swap).toContain("if (panel && panelWas) glidePanelFoot(panel, panelWas, swapping.ms);");
+    expect(swap).toMatch(/clipPath: cut\(-d\) \}, \{ clipPath: open \}/);
+    expect(swap).toMatch(/clipPath: open \}, \{ clipPath: cut\(d\) \}/);
+  });
+
+  it("the foot's clip leaves room for the shadow, and a shrink keeps the old box until the end", async () => {
+    const { glidePanelFoot } = await import("../src/shell/dock-swap.ts");
+    const calls: Array<{ frames: Keyframe[]; opts: KeyframeAnimationOptions }> = [];
+    let finish: () => void = () => undefined;
+    const anim = { cancel: () => undefined, finished: new Promise<void>((r) => { finish = r; }) };
+    const style: Record<string, string> = { bottom: "" };
+    const rects = [{ bottom: 552, height: 400 }];
+    const panel = {
+      style,
+      getBoundingClientRect: () => rects[0],
+      animate: (frames: Keyframe[], opts: KeyframeAnimationOptions) => { calls.push({ frames, opts }); return anim; },
+    } as unknown as HTMLElement;
+    const saved = { getComputedStyle: globalThis.getComputedStyle, document: globalThis.document };
+    Object.assign(globalThis, {
+      getComputedStyle: (el: unknown) => ({ bottom: el === panel ? "120px" : "", getPropertyValue: () => "" }),
+      document: { documentElement: {} },
+    });
+    try {
+      // Shrink: the foot rose 48px (was 600).
+      glidePanelFoot(panel, { bottom: 600 } as DOMRect, 200);
+      expect(style.bottom).toBe("72px");
+      expect(calls[0]!.frames).toEqual([{ clipPath: "inset(-40px -40px -40px -40px)" }, { clipPath: "inset(-40px -40px 48px -40px)" }]);
+      finish();
+      await anim.finished;
+      await Promise.resolve();
+      expect(style.bottom).toBe("");
+    } finally {
+      Object.assign(globalThis, saved);
+    }
   });
 });
 
