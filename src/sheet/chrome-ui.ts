@@ -10,9 +10,10 @@ import { keyText } from "../shell/keymap.ts";
 import { nightlyRowHtml } from "../shell/nightly.ts";
 import { landingSkeletonHtml } from "../shell/skeleton.ts";
 import type { CrossAppAsset } from "../suite/suite-transfer.ts";
-import { homeCrossAppAssetsHtml, homeBlocksHtml, homeNavHtml, homeTitle, homeTypicalsHtml, projectsHtml, type HomeProject, type HomeDestination } from "../shell/home.ts";
+import { homeCrossAppAssetsHtml, homeBlocksHtml, homeNavHtml, homeTitle, homeTypicalsHtml, projectsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
 import { homeTemplatesHtml } from "../shell/job-templates.ts";
 import { docPreviewHtml, docRowHtml } from "../shell/home-docs.ts";
+import { settingsWindowHtml } from "../shell/settings-window.ts";
 
 /**
  * What is left of version 1's chrome: the File menu, the two file dialogs, the
@@ -359,7 +360,8 @@ export function renderLandingResultsHtml(
   const title = view.listTitle ?? "Documents";
   const shown = sortedPlots(matchingPlots(plots, view.query), view.sort);
   const linked = view.projectId ? homeCrossAppAssetsHtml(view.projectId, view.crossAppAssets ?? [], Boolean(view.projectReadOnly), view.query) : "";
-  if (shown.length === 0 && !linked) {
+  if (shown.length === 0) {
+    if (linked) return linked;
     if (!view.query.trim()) return `<p class="landing-empty-title home-pad">No ${title} yet</p>`;
     return `
         <div class="landing-empty">
@@ -374,8 +376,9 @@ export function renderLandingResultsHtml(
     ? landingRowHtml(plot)
     : docRowHtml(plot, { picked: plot.path === view.picked, current: plot.path === view.openPath, suite, canDelete })).join("");
   return `
-        ${shown.length ? ledgerHeadHtml(view, anyFolder ? "Project" : "") : ""}
-        <ul class="home-rows" aria-label="${title}">${rows}${linked}</ul>`;
+        ${ledgerHeadHtml(view, anyFolder ? "Project" : "")}
+        <ul class="home-rows" aria-label="${title}">${rows}</ul>
+        ${linked}`;
 }
 
 function landingEmptyHtml(listTitle: string, readOnly = false): string {
@@ -405,7 +408,7 @@ type LandingInput = {
   sort?: LandingSort;
   query?: string;
   destination?: HomeDestination;
-  profile?: { email: string | null; online: boolean };
+  profile?: HomeProfile;
   projects?: readonly HomeProject[];
   selectedProject?: { id: string; name: string };
   projectMessage?: string | null;
@@ -497,7 +500,6 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
   const plots = input.plots ?? [];
   const destination = input.destination ?? (input.selectedProject ? "projects" : "documents");
   const selected = destination === "projects" ? input.selectedProject : undefined;
-  const hosted = typeof document !== "undefined" && "plotHosted" in document.documentElement.dataset;
   const count = selected ? countWords(plots.length + (input.crossAppAssets?.length ?? 0), "document")
     : destination === "documents" && plots.length ? countWords(plots.length, "document")
       : destination === "projects" && input.projects?.length ? countWords(input.projects.length, "project") : "";
@@ -519,7 +521,7 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
       <div class="desk landing" data-desk="empty" tabindex="-1">
         <div class="landing-page home-shell" data-empty-desk>
           <div class="landing-layout">
-          ${homeNavHtml(destination, input.profile, hosted)}
+          ${homeNavHtml(destination, input.profile)}
           <main class="landing-body home-main">
             ${selected || input.projectMessage ? `<nav class="home-breadcrumb" aria-label="Breadcrumb"><button type="button" class="p-btn is-ghost" data-home-view="projects">${icon("chevLeft", 14)}Projects</button></nav>` : ""}
             <header class="home-head">
@@ -529,7 +531,7 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
               </div>
               <div class="home-head-actions">
                 ${search}
-                ${selected ? `<button type="button" class="p-btn" data-home-access="${escapeAttr(selected.id)}">${icon("users", 16)}Share / Access</button>` : ""}
+                ${selected ? `<button type="button" class="p-btn" data-home-access="${escapeAttr(selected.id)}">${icon("users", 16)}Share / Members</button>` : ""}
                 ${listsFiles ? `<button type="button" class="p-btn" data-empty-open>${icon("folder", 16)}Open…</button>` : ""}
                 ${listsFiles && !input.projectMessage && !input.projectReadOnly ? `<button type="button" class="p-btn is-primary" data-empty-create>${icon("plus", 16)}New / Import</button>` : ""}
               </div>
@@ -541,6 +543,7 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
           </div>
         </div>
       </div>
+      ${settingsWindowHtml()}
     </div>`;
 }
 

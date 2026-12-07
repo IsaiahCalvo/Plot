@@ -41,7 +41,13 @@ export function showHomeImport(options: {
   dialog.innerHTML = `
     <header><h2 id="home-import-heading">${options.storageOnly ? "Connected Storage" : "New / Import"}</h2>
       <form method="dialog"><button class="p-btn">Close</button></form></header>
-    ${options.storageOnly ? "" : `<section><h3>From your Kal Voe account</h3>
+    ${options.storageOnly ? "" : `<section><h3>Create</h3>
+      <div class="home-import-actions">
+        <button class="p-btn" data-home-blank>Start blank document</button>
+        ${options.newProject ? '<button class="p-btn" data-home-new-project>New project</button>' : ""}
+      </div>
+    </section>
+    <section><h3>From your Kal Voe account</h3>
       <div class="home-import-actions" role="group" aria-label="Kal Voe apps">
         <button class="p-btn" data-import-app="survey" aria-pressed="true">Survey</button>
         <button class="p-btn" data-import-app="walkthru" aria-pressed="false">Walkthru</button>
@@ -50,14 +56,12 @@ export function showHomeImport(options: {
       <p class="home-import-status" role="status" hidden></p>
     </section>`}
     <section><h3>From Cloud Storage</h3><div class="home-import-actions">
-      <button class="p-btn" data-home-microsoft>${microsoftConnected() ? "Browse" : "Connect"} OneDrive / SharePoint</button>
-      ${google ? `<button class="p-btn" data-home-google>${googleDriveConnected() ? "Browse" : "Connect"} Google Drive</button>` : ""}
+      <button class="p-btn" data-home-microsoft>${microsoftConnected() ? "" : "Connect "}OneDrive / SharePoint</button>
+      ${google ? `<button class="p-btn" data-home-google>${googleDriveConnected() ? "" : "Connect "}Google Drive</button>` : ""}
     </div>${google ? "" : `<p class="landing-empty-note">To import from Google Drive, download the file first and ${options.storageOnly ? "upload it from New / Import." : "upload it below."}</p>`}</section>
-    ${options.storageOnly ? "" : `<section><h3>From this device (Local)</h3><div class="home-import-actions">
+    ${options.storageOnly ? "" : `<section><h3>From this device</h3><div class="home-import-actions">
       <button class="p-btn" data-home-files>Upload Visio, PDF, .kvjob or Excel</button>
       <input type="file" accept=".vsdx,.pdf,.kvjob,.xlsx,.xls,.csv" hidden>
-      <button class="p-btn" data-home-blank>Start blank document</button>
-      ${options.newProject ? '<button class="p-btn" data-home-new-project>New project</button>' : ""}
     </div></section>`}
   `;
   const closeThen = (run: () => void) => { dialog.close(); run(); };

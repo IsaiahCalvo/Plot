@@ -1135,6 +1135,7 @@ const landingView: { sort: LandingSort; query: string; destination: HomeDestinat
 /** The Project New Document makes its job in; null for New Project (KAL-907: both buttons show on Projects). */
 let createIn: string | null = null;
 let pendingWalk = readWalkTransfer(window.location.search);
+let attemptedWalk: WalkTransfer | null = null;
 let loadingWalk = false;
 let pendingTransfer = readSuiteTransfer(window.location.search);
 let attemptedTransfer = "";
@@ -1593,6 +1594,12 @@ function bindHome(): void {
   if (scope.transferToReview && pendingTransfer && attemptedTransfer !== pendingTransfer.transferId) {
     attemptedTransfer = pendingTransfer.transferId;
     queueMicrotask(() => void reviewWalkTransfer());
+  } else if (scope.walkToReview && pendingWalk && !pendingTransfer && !loadingWalk && !state.busy && attemptedWalk !== pendingWalk) {
+    const walk = pendingWalk;
+    attemptedWalk = walk;
+    queueMicrotask(() => {
+      if (pendingWalk === walk && !pendingTransfer) void reviewWalkTransfer();
+    });
   }
   const layout = document.querySelector<HTMLElement>("[data-empty-desk] .landing-layout");
   layout?.addEventListener("click", (event) => {
@@ -1603,7 +1610,7 @@ function bindHome(): void {
     const restore = target?.closest<HTMLElement>("[data-home-restore]")?.dataset.homeRestore;
     const send = target?.closest<HTMLElement>("[data-home-send]");
     layout.querySelectorAll<HTMLDetailsElement>(".home-profile[open]").forEach((menu) => {
-      if (send || !menu.contains(target)) menu.open = false;
+      if (send || target?.closest(".home-profile-menu button") || !menu.contains(target)) menu.open = false;
     });
     const surveyImport = target?.closest<HTMLButtonElement>("[data-home-survey-import]");
     if (surveyImport && scope.selectedProject) {
@@ -9866,7 +9873,7 @@ async function bootSteps(): Promise<void> {
     // A link to a PLT that was renamed or moved says so, not just lands on the list (bughunt 16).
     const gone = missingPlotWords(requested, state.plots.map((plot) => plot.path));
     const goneWords = gone && hostedPlot() ? "This drawing is no longer in this browser. Choose a drawing from Home." : gone;
-    if (!pendingTransfer && target && (requested === target || !landingView.projectId || (resumeProjectDocument && target === saved.openPath))) {
+    if (!pendingTransfer && !pendingWalk && target && (requested === target || !landingView.projectId || (resumeProjectDocument && target === saved.openPath))) {
       await openExisting(target);
       if (goneWords) setStatus(goneWords, "error");
       return;

@@ -70,16 +70,22 @@ it("offers direct import from project detail even when it is a view-only project
   expect(html).toContain("Main &amp; Annex");
 });
 
-it("searches Survey and Walkthru documents in project detail even without Plot drawings", () => {
+it("groups and searches Survey and Walkthru files outside the Plot document list", () => {
   const walk: CrossAppAsset = { id: transferId, app: "walkthru", name: "East Wing Walk" };
   const input = { selectedProject: { id: project, name: "School" }, crossAppAssets: [survey, walk] };
   const html = renderLandingDeskHtml(input);
   expect(html).toContain("data-landing-search");
+  expect(html).toMatch(/<h2 id="home-linked-heading">From your Kal Voe account<\/h2>\s*<section[^]*?<h3[^>]*>Survey<\/h3>[^]*?<h3[^>]*>Walkthru<\/h3>/);
   expect(html).toContain(`data-home-survey-import="${survey.id}"`);
   expect(html).toContain(`?project=${project}&amp;walk=${walk.id}`);
+  expect(html).toContain(">Open in Survey</a>");
+  expect(html).toContain(">Open in Walkthru</a>");
+  const withDrawing = renderLandingDeskHtml({ ...input, plots: [{ path: "school/first.plt", name: "first.plt" }] });
+  expect(withDrawing).toMatch(/<ul class="home-rows" aria-label="Documents">[^]*?first\.plt[^]*?<\/ul>\s*<section class="home-linked-assets"/);
   const matching = renderLandingDeskHtml({ ...input, query: "east walk" });
   expect(matching).toContain("East Wing Walk");
   expect(matching).not.toContain("Main &amp; Annex");
+  expect(matching).not.toContain('id="home-linked-survey"');
 });
 
 it("keeps Google Drive off when a Picker credential is missing", async () => {

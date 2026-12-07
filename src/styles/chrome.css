@@ -2946,6 +2946,15 @@ label.dock-btn {
   #app .app > .top-bar + .desk-stack.is-landing {
     height: 100dvh;
   }
+
+  .is-landing .settings-win {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .is-landing .settings-nav {
+    flex-direction: row;
+    border-bottom: var(--bd-hairline);
+  }
 }
 
 /* Issue names the next revision; a long one ends in an ellipsis, never pushing your picture out. */

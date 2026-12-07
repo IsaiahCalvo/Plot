@@ -164,7 +164,7 @@ describe("Share dialog's Invite people", () => {
     vi.spyOn(account, "onSuiteChange").mockReturnValue(() => undefined);
     vi.spyOn(account, "startSuite").mockResolvedValue(undefined);
     vi.spyOn(account, "suiteState").mockReturnValue({
-      ready: true, email: "owner@example.com", projects: [{ id: "p1", name: "Lobby", role: "owner" }], jobs: [], online: true, problem: "",
+      ready: true, userId: "owner", email: "owner@example.com", projects: [{ id: "p1", name: "Lobby", role: "owner" }], jobs: [], online: true, problem: "",
     });
     vi.stubGlobal("window", { addEventListener: () => undefined, setInterval: () => 0 });
     vi.stubGlobal("document", { activeElement: null, addEventListener: () => undefined, querySelector: () => null });
