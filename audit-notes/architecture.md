@@ -138,7 +138,7 @@ Effort: S hours, M a day, L a few days. CDN request counts are first-visit extra
 | 1 | Dynamic-import Issue PDF writer + Latin fonts | 2,557 / 797 | first visit parse | −1 huge JS | M | #765 |
 | 2 | Dynamic-import jspreadsheet until a schedule opens | 2,470 / 751 | 647 ms schedule still paid later; boot CPU | −1 huge JS | M | #775 |
 | 3 | Dirty-flag `syncStep` (skip layout on drop) | — | **715 → ~22–109 ms** at 500; **14.1 s → ~27–2,125 ms** at 2,000 | 0 | L | #768 |
-| 3b | Stop DOM node/listener growth on a long desk session | RAM (nodes 13k→493k in 30 min) | session stays usable | 0 | M | new leak issue |
+| 3b | Stop DOM node/listener growth on a long desk session | RAM (nodes 13k→493k in 30 min) | session stays usable | 0 | M | #789 |
 | 4 | Stop preloading pdfjs + contracts on HTML | 394 + 586 | first visit | −2 | S | comment on #765 |
 | 5 | Keep fontkit + 3.2 MB JP off the first graph (comes with #765) | 697 / 322 + 3,200 JP when used | Issue PDF 9.4 s on 60 pages (separate) | 0 on first visit if print deferred | M | #774 |
 | 6 | Smaller undo snapshots / fewer than 50 full documents | ~45 MB JSON-sized undo at 500; parse 11.6 s at 2,000 | undo paint already 32 ms | 0 | M | #771 |
@@ -161,7 +161,7 @@ Skip Walkthru (other auditor). Sister Survey hosts: #2116–#2118.
 | #641 PDF dropped shapes/tables | `print.ts` calls `drawShapes`. `tester-641-issue-shapes-tables.test.ts` 3/3 pass. | yes |
 | #615 Ctrl+wheel 3000% | `wheel.ts` caps one event at `exp(0.625) ≈ 1.87×`. Headed zoom 57 fps, no jump. | yes |
 
-Nothing closed was still broken enough to reopen. New facts go on the open #768 / #765 / #775 / #766 comments.
+Nothing closed was still broken enough to reopen. New facts go on the open #768 / #765 / #775 / #766 comments. DOM node leak: [#789](https://github.com/IsaiahCalvo/Plot/issues/789).
 
 ## Key numbers (do not round in issues)
 
