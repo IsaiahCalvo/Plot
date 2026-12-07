@@ -1,3 +1,4 @@
+import { isUuid } from "./document/suite-link.ts";
 import { paintAnnotationStyles } from "./shell/contracts.ts";
 import { installFillStyleListeners } from "./shell/fill-style-bind.ts";
 import { imageBlock, importBlockFile } from "./shell/custom-block-import.ts";
@@ -1122,6 +1123,7 @@ let pendingWalk = readWalkTransfer(window.location.search);
 let loadingWalk = false;
 let pendingTransfer = readSuiteTransfer(window.location.search);
 let attemptedTransfer = "";
+let resolvingSharedJob = false;
 let projectAssets: { key: string; rows: CrossAppAsset[] } | null = null;
 
 function loadHomeAssets(projectId: string): void {
@@ -1223,7 +1225,30 @@ function bindLandingTools(): void {
   });
 }
 
+async function openLinkedSharedJob(): Promise<void> {
+  if (resolvingSharedJob || state.document || state.busy || !state.plotsListed || !suiteState().online || pendingTransfer || pendingWalk) return;
+  const url = new URL(window.location.href);
+  const jobId = url.searchParams.get("job");
+  const projectId = landingView.projectId;
+  if (!isUuid(jobId) || !projectId || !suiteState().projects.some((project) => project.id === projectId)) return;
+  resolvingSharedJob = true;
+  try {
+    url.searchParams.delete("job");
+    window.history.replaceState(window.history.state, "", url);
+    const drawing = state.plots.find((plot) => plot.share?.suite?.jobId === jobId && plot.share.suite.projectId === projectId);
+    if (drawing) {
+      await openExisting(drawing.path);
+      return;
+    }
+    const remote = suiteState().jobs.find((job) => job.id === jobId && job.projectId === projectId);
+    sayNow(remote ? "Copy the shared drawing to this device, then open it." : "This drawing is unavailable in this project.", remote ? "ok" : "error");
+  } finally {
+    resolvingSharedJob = false;
+  }
+}
+
 function bindHome(): void {
+  if (new URLSearchParams(window.location.search).has("job")) queueMicrotask(() => void openLinkedSharedJob());
   const scope = landingScope();
   if (scope.selectedProject && suiteState().online && suiteState().projects.some((project) => project.id === scope.selectedProject?.id)) {
     loadHomeAssets(scope.selectedProject.id);
@@ -1248,6 +1273,7 @@ function bindHome(): void {
       landingView.projectId = project?.dataset.homeProject ?? null;
       landingView.query = "";
       const url = new URL(window.location.href);
+      url.searchParams.delete("job");
       if (landingView.projectId) url.searchParams.set("project", landingView.projectId);
       else url.searchParams.delete("project");
       if (pendingWalk?.projectId !== landingView.projectId) {
@@ -5121,7 +5147,7 @@ async function sendToSuite(job: PlotDocument, target: TransferTarget): Promise<v
     await flushPendingFieldSave();
     await persistChain;
     if (saveState.get() === "failed" || saveState.get() === "conflict") throw new Error("Save this document before sending it.");
-    const transfer = await uploadSuiteTransfer(projectId, target, file, Uint8Array.from(bytes));
+    const transfer = await uploadSuiteTransfer(projectId, target, file, Uint8Array.from(bytes), job.project.suite?.jobId ?? job.project.id);
     window.location.assign(transferUrl(target, transfer));
   } catch (error) {
     sayNow(error instanceof Error ? error.message : String(error), "error");

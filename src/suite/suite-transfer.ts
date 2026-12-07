@@ -40,9 +40,9 @@ async function call(body: Record<string, unknown>) {
   return reply.json();
 }
 
-export async function uploadSuiteTransfer(projectId: string, targetApp: TransferTarget, title: string, bytes: Uint8Array<ArrayBuffer>): Promise<SuiteTransfer> {
+export async function uploadSuiteTransfer(projectId: string, targetApp: TransferTarget, title: string, bytes: Uint8Array<ArrayBuffer>, sourceId?: string): Promise<SuiteTransfer> {
   if (!bytes.length || bytes.length > MAX_BYTES) throw new Error("The package must be 150 MB or less.");
-  const link = await call({ op: "upload", projectId, sourceApp: "plot", targetApp, title: title.slice(0, 200), kind: "kvjob", bytes: bytes.length });
+  const link = await call({ op: "upload", projectId, sourceApp: "plot", targetApp, title: title.slice(0, 200), kind: "kvjob", bytes: bytes.length, ...(isUuid(sourceId) ? { metadata: { sourceId } } : {}) });
   if (!isUuid(link.transferId) || typeof link.uploadUrl !== "string" || new URL(link.uploadUrl).protocol !== "https:") {
     throw new Error("Plot couldn't start the transfer.");
   }

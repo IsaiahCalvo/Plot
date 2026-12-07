@@ -111,9 +111,9 @@ describe("suite packages", () => {
       .mockResolvedValueOnce(new Response(null, { status: 200 }))
       .mockResolvedValueOnce(Response.json({ ok: true, transferId }));
     vi.stubGlobal("fetch", fetchMock);
-    expect(await uploadSuiteTransfer(projectId, targetApp, "Collier", bytes)).toEqual(ids);
+    expect(await uploadSuiteTransfer(projectId, targetApp, "Collier", bytes, projectId)).toEqual(ids);
     expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({
-      op: "upload", projectId, sourceApp: "plot", targetApp, title: "Collier", kind: "kvjob", bytes: 3,
+      op: "upload", projectId, sourceApp: "plot", targetApp, title: "Collier", kind: "kvjob", bytes: 3, metadata: { sourceId: projectId },
     });
     expect(fetchMock.mock.calls[1]).toEqual(["https://example.test/upload", {
       method: "PUT", body: bytes, headers: { "Content-Type": "application/zip" }, redirect: "error",

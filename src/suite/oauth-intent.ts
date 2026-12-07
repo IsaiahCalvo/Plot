@@ -1,5 +1,5 @@
 const KEY = "plot.oauth-intent";
-const PARAMS = ["project", "walk", "transfer", "plot"] as const;
+const PARAMS = ["project", "walk", "transfer", "job", "plot"] as const;
 
 export function saveOAuthIntent(storage: Storage, search: string, openPath?: string | null): void {
   const current = new URLSearchParams(search);
