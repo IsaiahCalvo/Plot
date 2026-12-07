@@ -264,6 +264,63 @@ Kalvoe unsigned Sample School: **21.0 MB / 70 req**. art-bundle 6,484 KB, print 
 
 No supabase/realtime issue. No second leak issue. No product PR.
 
+## Pass 6 — third 3-hour watch + seven probes (2026-12-07 11:40 UTC)
+
+Auditor only. Re-run #789 only if `schedule-grid.ts` or `src/main.ts` change. Watch **11:40:28–14:42 UTC**. SHAs unchanged the whole time: nightly=`59c57b9b1`, main=`2671aee1f`, schedule-grid=`71a078c42`, main.ts=`66cab36d1`. No Door Schedule re-run. Local patch copy at `/tmp/plot-patch-789` (detached, not pushed). Log: `watch-pass6.log`.
+
+### 1. #789 fix sketch (comment, not a PR)
+
+Local Nightly copy: `jspreadsheet.destroy(..., true)` at three sites + one extra `sheetPaint` attempt before `app.innerHTML`. Served at `127.0.0.1:4176`.
+
+| Arm | Unpatched | Patched | Cut |
+| --- | ---: | ---: | ---: |
+| Door Schedule 8 loops Δ Nodes | +88,216 | **+32,485** | 63% |
+| Door Schedule 8 loops Δ listeners | +2,693 | **+1,016** | 62% |
+| Drop+Undo 12 loops Δ Nodes | ~600/drop | **+5,497** (~458/drop) | ~24% |
+| Drop+Undo 12 loops Δ listeners | +482 / 20 | **+27** | almost flat |
+
+Not zero. Comment `7481006876` on #789. Stays open.
+
+### 2. Vendor-art strategy
+
+19,703,453 B on disk, gzip 4,014,516 B. Big Hospital uses **0** makers (100% wasted). Sample School uses one stencil `hpe-aruba/AP-635` (**23,667 B**; gzip 6,119 B). Lazy-by-manufacturer would still send 6.3 MB Aruba. Ranked saving: skip fetch when unused (−19.7 MB) > gzip API (−15.7 MB) > lazy-by-model (24 KB vs 6.3 MB). Comment on #798.
+
+### 3. Phone 19 s breakdown
+
+This run **19,463 ms** to viewport. pdfjs last byte **18,876 ms**. Top three cuts: defer print+pdfjs (#765), defer jspreadsheet (#775), defer fill-style. HTML parse 405 ms. Long tasks 3,340 ms. Comment on #797.
+
+### 4. `.plt` format
+
+Big Hospital 1,355,013 B. `parsePlot` **1,845 ms**, `JSON.parse` **5 ms**, `serializePlot` **12 ms**. Gzip 463,339 B (0.342), brotli 427,776 B. `writeFileAtomic` holds: abort `.tmp` does not change the target. Tab close mid-POST does not truncate. Filed [#809](https://github.com/IsaiahCalvo/Plot/issues/809).
+
+### 5. Hosting cost (21 MB/open, 20 opens/user/month)
+
+| Users | GB/month | at $0.085/GB |
+| ---: | ---: | ---: |
+| 10 | 4.1 | $0.35 |
+| 100 | 41 | $3.49 |
+| 1,000 | 410 | $34.86 |
+
+Hashed `/assets/*` on Kalvoe: `public, max-age=31536000, immutable`, `cf-cache-status: HIT`, `content-encoding: br` (art-bundle 185 ms, print 131 ms). HTML and `seed/sample-school.json` (698 KB): `Cache-Control: no-cache`, `DYNAMIC`. Geist woff2: immutable, CF MISS this fetch (already compressed). Taupe HTML still `max-age=0`. No new issue (#767 / #798 cover headers and payload).
+
+### 6. Build and CI
+
+Local patched tree: `vite build` **12.1 s**, `tsc --noEmit` **6.9 s**. Last successful GitHub quick job (2026-12-02, run 46883610550): npm ci 4 s, typecheck+build **33 s** (slowest), changed tests 27 s, wall ~81 s. Full 4-shard suite skipped on that PR (draft). Workflow comment still: full suite ~27 CPU min / ~24 billed min. Recent Nightly PR checks (7 Dec) fail in **4 s** with 0 steps and no logs visible to this token — not filed. Local vitest `--shard=1/4` on the patched tree: **517 s** wall (329 files, 2,255 tests). One Playwright file `viewport-owns-walk.test.ts` took **115 s**. 18 failures on that shard are not a Nightly finding — the tree had the #789 throwaway patch.
+
+### 7. Dependencies
+
+`npm audit`: 2 high (vite 8.2.2, source-map-js), 2 moderate (vitest 4.1.11). All `fixAvailable`. No unused runtime deps. Two PDF stacks and two table stacks are both used. Filed [#808](https://github.com/IsaiahCalvo/Plot/issues/808).
+
+### Issues this pass
+
+| # | Action |
+| --- | --- |
+| [789](https://github.com/IsaiahCalvo/Plot/issues/789) | patch sketch + measured 63% node cut. Stays open. |
+| [797](https://github.com/IsaiahCalvo/Plot/issues/797) | phone breakdown comment |
+| [798](https://github.com/IsaiahCalvo/Plot/issues/798) | vendor-art strategy comment |
+| [808](https://github.com/IsaiahCalvo/Plot/issues/808) | filed — npm audit highs |
+| [809](https://github.com/IsaiahCalvo/Plot/issues/809) | filed — parsePlot 1.8 s |
+
 ## Key numbers (do not round in issues)
 
 - First HTML graph: 4.16 MB / 1.39 MB gzip; print chunk 2,557 KB / 797 KB gzip
@@ -281,4 +338,9 @@ No supabase/realtime issue. No second leak issue. No product PR.
 - Bundle (Nightly dist): HTML preload **14.9 MB**; art-bundle 6,484 KB; index 861 KB. No AI chunk.
 - Unsigned Big Hospital open: **0** Supabase, **0** websockets, Web Lock released on Home.
 - Local production open: **37.1 MB**, vendor-art **19,229 KB**, 5,489 ms to viewport.
-- Kalvoe `?nightly=1` desktop: **1,913 ms** / 21.0 MB. Phone 4× CPU Slow 4G: **19,083 ms** / 9.4 MB (#797).
+- Kalvoe `?nightly=1` desktop: **1,913 ms** / 21.0 MB. Phone 4× CPU Slow 4G: **19,083 ms** / 9.4 MB (#797); this watch **19,463 ms**, pdfjs last byte 18,876 ms.
+- parsePlot Big Hospital **1,845 ms** vs JSON.parse **5 ms** (#809). Gzip 463 KB / brotli 428 KB of 1.35 MB.
+- #789 local patch: Door Schedule 8 loops +88,216 → **+32,485** nodes. Not flat.
+- vendor-art 19.7 MB disk / 4.0 MB gzip; Big Hospital uses 0 bytes; Sample School one stencil 24 KB (#798).
+- Local `vite build` 12.1 s, `tsc --noEmit` 6.9 s. GitHub quick job typecheck+build 33 s.
+- npm audit: 2 high, 2 moderate (#808).
