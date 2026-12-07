@@ -1,0 +1,17 @@
+{
+  "title": "Plot",
+  "snippet": "Home\nPlot Test\nIssue Revision 0\nSchedules\nCamera Schedule\n1 camera\nDoor Schedule\n0 doors\nPatching Schedule\n1 IP Block\nAccess Control Point Schedule\nCard readers · 0 doors\nCable Schedule\n4 cables\nAV and Paging Schedule\n0 Blocks\nBlock Count and BOM\n1 Block\nLENS Block Schedule\n0 Blocks\nPaging Zone Schedule\n0 zones\nAmplifier Schedule\n0 channels\nStation Schedule\n0 stations\nClock Schedule\n0 clocks\nIntrusion Zone Schedule\n0 points\nStorage and Bandwidth\n0 camera groups\nDemolition List\n0 Blocks to remove\nWi-Fi Schedule\n0 access points\nRF / Cellular / DAS Schedule\n0 RF devices\nEnclosure Schedule\n0 enclosures\nBoard and Power Supply\n0 boards\nTermination\n0 doors\nCable Types\n44 cable types\nLabor\n17.2 hours, $2,800\nB\nB01\nG\nG01\nL\nL01\nC-1-01\nL\nA1\nN\n\nNote:\n\n.\n.\n.\nSystems Description\nAccess Control\nPage in Set\n1 of 3\nDrawing Number\nB01\nDrawing Size\n11x17\nDrawing Scale\nNTS\nPlot Test\nPage B01\nREVISION\n#\nDATE\nDESCRIPTION\nBY\nEASTERN DATACOMM, LLC\n44 Commerce Way, Hackensack, NJ 07601\n888-902-4091 · easterndatacomm.com\nThis drawing is the property of Eastern DataComm. It is loaned subject to return and may not be copied or used except for the project for which it was prepared.\nPlot Test\nTest.plt\nNext\nPlace the floor plan\n\nA PDF, DXF or picture from the architect.\n\nPage\nName\nFloor\nBuilding\nWing\nScale\nNTS\nUnderlay\nFloor plan\nNone\nPrints\nIn the set\nViews, legend and counts in Layers\nMore Floors, For Record, Duplicate\nNo scale\n22%\nPatching Schedule\n1 row\nPrint settings\nImport .xlsx\nExport .xlsx\n\nMatches the plan.\n\n\tTag\tDescription\tPage\tLocation\tSwitch\tSwitch port\tPatch-panel port\tVLAN\tIP\tSubnet mask\tGateway\tMAC\tCable\tTypical\n1\tC-1-01\t\tB01\tLobby\t\t\t\t\t\t\t\t\tL\tA1\n\nArrows, Tab and Enter move. Type to replace, F2 to edit, Alt+Down opens a list. Paste a block from Excel. Click a header arrow to sort. Pick ",
+  "hasGrid": true,
+  "headers": [
+    "#",
+    "DATE",
+    "DESCRIPTION",
+    "BY"
+  ],
+  "apply": [],
+  "sheetTabs": [
+    "B01",
+    "G01",
+    "L01"
+  ]
+}
