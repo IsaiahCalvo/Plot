@@ -1,0 +1,138 @@
+{
+  "ok": true,
+  "command": "schedule show",
+  "result": {
+    "schedule": "cable",
+    "title": "Cable Schedule",
+    "section": "G",
+    "sheets": [
+      "G01"
+    ],
+    "columns": [
+      "Cable Tag",
+      "Cable",
+      "Cable Type",
+      "From",
+      "Location",
+      "Termination Location",
+      "To",
+      "Terminations",
+      "Typical",
+      "Page"
+    ],
+    "groups": [
+      {
+        "heading": "Floor 1",
+        "rows": [
+          {
+            "devices": [
+              "C-1-01"
+            ],
+            "cells": {
+              "Cable Tag": "C-01-01",
+              "Cable": "A1",
+              "Cable Type": "Ethernet, Data (CAT 6), 23AWG – 4P",
+              "From": "C-1-01",
+              "Location": "Lobby",
+              "Termination Location": "",
+              "To": "PoE Switch (By Others)",
+              "Terminations": "",
+              "Typical": "N1",
+              "Page": "B01"
+            }
+          },
+          {
+            "devices": [
+              "C-1-02"
+            ],
+            "cells": {
+              "Cable Tag": "C-01-02",
+              "Cable": "A1",
+              "Cable Type": "Ethernet, Data (CAT 6), 23AWG – 4P",
+              "From": "C-1-02",
+              "Location": "Corridor",
+              "Termination Location": "",
+              "To": "PoE Switch (By Others)",
+              "Terminations": "",
+              "Typical": "N1",
+              "Page": "B01"
+            }
+          },
+          {
+            "devices": [
+              "CR-1-01"
+            ],
+            "cells": {
+              "Cable Tag": "CR-D-01-01",
+              "Cable": "L1 (L)",
+              "Cable Type": "Card Reader (OSDP, RS-485), 22AWG – 1P, 18AWG – 2C",
+              "From": "CR-1-01",
+              "Location": "Door 101",
+              "Termination Location": "",
+              "To": "Access Control Panel",
+              "Terminations": "White: A, Green: B, Red: +, Black: -",
+              "Typical": "A6",
+              "Page": "B01"
+            }
+          },
+          {
+            "devices": [
+              "CR-1-01"
+            ],
+            "cells": {
+              "Cable Tag": "REX-D-01-01",
+              "Cable": "L2 (L)",
+              "Cable Type": "Request to Exit, 22AWG – 4C",
+              "From": "CR-1-01",
+              "Location": "Door 101",
+              "Termination Location": "",
+              "To": "Access Control Panel",
+              "Terminations": "White: REX1, Green: GND (REX1), Red: 12V+ (AUX; AC12: 12V Out +), Black: 12V- (AUX; AC12: 12V Out -)",
+              "Typical": "A6",
+              "Page": "B01"
+            }
+          },
+          {
+            "devices": [
+              "CR-1-01"
+            ],
+            "cells": {
+              "Cable Tag": "DC-D-01-01",
+              "Cable": "L3 (L)",
+              "Cable Type": "Door Contact, 22AWG – 2C",
+              "From": "CR-1-01",
+              "Location": "Door 101",
+              "Termination Location": "",
+              "To": "Access Control Panel",
+              "Terminations": "Red: DPI, Black: GND (DPI)",
+              "Typical": "A6",
+              "Page": "B01"
+            }
+          },
+          {
+            "devices": [
+              "CR-1-01"
+            ],
+            "cells": {
+              "Cable Tag": "LU-D-01-01",
+              "Cable": "L4 (L)",
+              "Cable Type": "Door Lock, 18AWG – 2C",
+              "From": "CR-1-01",
+              "Location": "Door 101",
+              "Termination Location": "",
+              "To": "Access Control Panel",
+              "Terminations": "Red: NO, Black: COM",
+              "Typical": "A6",
+              "Page": "B01"
+            }
+          }
+        ]
+      }
+    ],
+    "rows": 6,
+    "sync": {
+      "line": "Matches the plan.",
+      "issues": []
+    }
+  }
+}

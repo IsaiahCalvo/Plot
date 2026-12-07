@@ -1,0 +1,281 @@
+{
+  "ok": true,
+  "command": "labor show",
+  "result": {
+    "calculators": [
+      "access",
+      "verkada"
+    ],
+    "hours": 23.97,
+    "manDays": 3,
+    "crewDays": 1.5,
+    "dollars": 5137.75,
+    "systems": [
+      {
+        "system": "Access Control",
+        "hours": 5,
+        "dollars": 1775
+      },
+      {
+        "system": "Video",
+        "hours": 18.97,
+        "dollars": 3362.75
+      }
+    ],
+    "lines": [
+      {
+        "system": "Access Control",
+        "task": "New door install",
+        "per": "door",
+        "qty": 1,
+        "hoursEach": 1,
+        "hours": 1,
+        "dollarsPerHour": 300,
+        "dollarsEach": null,
+        "dollars": 300,
+        "devices": [
+          "CR-1-01"
+        ],
+        "rate": "ac.door.new",
+        "source": "EDC Access Control Labor Calculator (OneKey, V1.4 CORP 07/01/25), LaborCalc!C3",
+        "calculator": "access",
+        "crew": "ac-door"
+      },
+      {
+        "system": "Access Control",
+        "task": "Reader, new",
+        "per": "reader",
+        "qty": 1,
+        "hoursEach": 1.25,
+        "hours": 1.25,
+        "dollarsPerHour": 300,
+        "dollarsEach": null,
+        "dollars": 375,
+        "devices": [
+          "CR-1-01"
+        ],
+        "rate": "ac.reader.new",
+        "source": "EDC Access Control Labor Calculator (OneKey, V1.4 CORP 07/01/25), LaborCalc!C4",
+        "calculator": "access",
+        "crew": "ac-door"
+      },
+      {
+        "system": "Access Control",
+        "task": "Reader type: reader or keypad",
+        "per": "reader",
+        "qty": 1,
+        "hoursEach": 0.25,
+        "hours": 0.25,
+        "dollarsPerHour": 300,
+        "dollarsEach": null,
+        "dollars": 75,
+        "devices": [
+          "CR-1-01"
+        ],
+        "rate": "ac.type.reader",
+        "source": "EDC Access Control Labor Calculator (OneKey, V1.4 CORP 07/01/25), LaborCalc!C5",
+        "calculator": "access",
+        "crew": "ac-door"
+      },
+      {
+        "system": "Access Control",
+        "task": "Door: interior",
+        "per": "door",
+        "qty": 1,
+        "hoursEach": 0.25,
+        "hours": 0.25,
+        "dollarsPerHour": 300,
+        "dollarsEach": null,
+        "dollars": 75,
+        "devices": [
+          "CR-1-01"
+        ],
+        "rate": "ac.side.interior",
+        "source": "EDC Access Control Labor Calculator (OneKey, V1.4 CORP 07/01/25), LaborCalc!C6",
+        "calculator": "access",
+        "crew": "ac-door"
+      },
+      {
+        "system": "Access Control",
+        "task": "New door wiring",
+        "per": "door",
+        "qty": 1,
+        "hoursEach": 2,
+        "hours": 2,
+        "dollarsPerHour": 180,
+        "dollarsEach": null,
+        "dollars": 360,
+        "devices": [
+          "CR-1-01"
+        ],
+        "rate": "ac.wire.new",
+        "source": "EDC Access Control Labor Calculator (OneKey, V1.4 CORP 07/01/25), LaborCalc!C8",
+        "calculator": "access",
+        "crew": "ac-wiring"
+      },
+      {
+        "system": "Access Control",
+        "task": "Head end, add to a system",
+        "per": "door",
+        "qty": 1,
+        "hoursEach": 0.25,
+        "hours": 0.25,
+        "dollarsPerHour": 250,
+        "dollarsEach": null,
+        "dollars": 62.5,
+        "devices": [],
+        "rate": "ac.system.existing",
+        "source": "EDC Access Control Labor Calculator (OneKey, V1.4 CORP 07/01/25), LaborCalc!C23",
+        "calculator": "access",
+        "crew": "ac-head"
+      },
+      {
+        "system": "Access Control",
+        "task": "System set-up, Verkada",
+        "per": "door",
+        "qty": 1,
+        "hoursEach": null,
+        "hours": null,
+        "dollarsPerHour": null,
+        "dollarsEach": 112.5,
+        "dollars": 112.5,
+        "devices": [],
+        "rate": "ac.setup.verkada.door",
+        "source": "EDC Access Control Labor Calculator (OneKey, V1.4 CORP 07/01/25), LaborCalc!B45",
+        "calculator": "access",
+        "crew": null
+      },
+      {
+        "system": "Access Control",
+        "task": "System set-up, Verkada",
+        "per": "job",
+        "qty": 1,
+        "hoursEach": null,
+        "hours": null,
+        "dollarsPerHour": null,
+        "dollarsEach": 375,
+        "dollars": 375,
+        "devices": [],
+        "rate": "ac.setup.verkada.job",
+        "source": "EDC Access Control Labor Calculator (OneKey, V1.4 CORP 07/01/25), LaborCalc!B45",
+        "calculator": "access",
+        "crew": null
+      },
+      {
+        "system": "Access Control",
+        "task": "Project management, engineering and documents",
+        "per": "door",
+        "qty": 1,
+        "hoursEach": null,
+        "hours": null,
+        "dollarsPerHour": null,
+        "dollarsEach": 40,
+        "dollars": 40,
+        "devices": [],
+        "rate": "ac.pm.verkada",
+        "source": "EDC Access Control Labor Calculator (OneKey, V1.4 CORP 07/01/25), LaborCalc!B46",
+        "calculator": "access",
+        "crew": null
+      },
+      {
+        "system": "Video",
+        "task": "Indoor camera, mount",
+        "per": "camera",
+        "qty": 3,
+        "hoursEach": 2,
+        "hours": 6,
+        "dollarsPerHour": 160,
+        "dollarsEach": null,
+        "dollars": 960,
+        "devices": [
+          "C-1-01",
+          "C-1-02",
+          "C-1-03"
+        ],
+        "rate": "vk.indoor",
+        "source": "EDC Verkada Calculator 3.7 (Lehmann School), Labor Calculator!O6",
+        "calculator": "verkada",
+        "crew": "vk-cable"
+      },
+      {
+        "system": "Video",
+        "task": "Camera set-up",
+        "per": "camera",
+        "qty": 3,
+        "hoursEach": 0.09,
+        "hours": 0.27,
+        "dollarsPerHour": 225,
+        "dollarsEach": null,
+        "dollars": 60.75,
+        "devices": [
+          "C-1-01",
+          "C-1-02",
+          "C-1-03"
+        ],
+        "rate": "vk.setup",
+        "source": "EDC Verkada Calculator 3.7 (Lehmann School), Labor Calculator!I6:I7 (60% of N6:N7, 0.15 h)",
+        "calculator": "verkada",
+        "crew": "vk-install"
+      },
+      {
+        "system": "Video",
+        "task": "CAT 6 cable run",
+        "per": "cable run",
+        "qty": 3,
+        "hoursEach": 2.9,
+        "hours": 8.7,
+        "dollarsPerHour": 160,
+        "dollarsEach": null,
+        "dollars": 1392,
+        "devices": [
+          "C-1-01",
+          "C-1-02",
+          "C-1-03"
+        ],
+        "rate": "vk.run",
+        "source": "EDC Verkada Calculator 3.7 (Lehmann School), Labor Calculator!O8",
+        "calculator": "verkada",
+        "crew": "vk-cable"
+      },
+      {
+        "system": "Video",
+        "task": "Project management, the calculator's minimum",
+        "per": "job",
+        "qty": 1,
+        "hoursEach": null,
+        "hours": null,
+        "dollarsPerHour": null,
+        "dollarsEach": 50,
+        "dollars": 50,
+        "devices": [],
+        "rate": "vk.pm.min",
+        "source": "EDC Verkada Calculator 3.7 (Lehmann School), Labor Calculator!C19 (MAX(J14, E19))",
+        "calculator": "verkada",
+        "crew": null
+      },
+      {
+        "system": "Video",
+        "task": "Training, half day",
+        "per": "job",
+        "qty": 1,
+        "hoursEach": 4,
+        "hours": 4,
+        "dollarsPerHour": 225,
+        "dollarsEach": null,
+        "dollars": 900,
+        "devices": [],
+        "rate": "vk.training",
+        "source": "EDC Verkada Calculator 3.7 (Lehmann School), Labor Calculator!N13 (C13: 1)",
+        "calculator": "verkada",
+        "crew": "vk-install"
+      }
+    ],
+    "noRate": [],
+    "notes": [
+      "System set-up and project management are in dollars, as EDC's calculator has them, with no hours.",
+      "Each door's wiring is counted as easy, with no trim, exit device or conduit work: the calculator leaves those to the site visit.",
+      "The lock is by others, so it adds no hours: CR-1-01.",
+      "No cable length yet, so wiring distance adds no hours: CR-1-01."
+    ]
+  }
+}

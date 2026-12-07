@@ -1,0 +1,81 @@
+Import a walk from QA Walk Export
+
+Adds 2 plan Sheets and 0 devices. Nothing changes until you import. Ctrl+Z takes it all back.
+
+Pages
+2
+P01 becomes B02, QA Floor 1
+P02 becomes B03, QA Floor 2
+Not in this job
+4
+
+Pick a Block to bring a Category in, or leave it out.
+
+2 × Camera: C-1-01, C-2-03
+Leave out
+Bullet camera
+C
+Existing camera (by others)
+Fisheye camera
+Hanwha PNM-7000VD
+Hanwha QNF-C9010
+Hanwha QNV-6082R1
+Hanwha QNV-C8011R
+Hanwha QNV-C8083R
+Hanwha QNV-C9011R
+Hanwha XND-C6083RV
+i-PRO WV-S1536LA
+i-PRO WV-S15500-V3LN
+i-PRO WV-S2236LA
+i-PRO WV-S22500-F3L
+i-PRO WV-S22500-V3L
+i-PRO WV-S2536LNA
+i-PRO WV-S25500-V3LN
+i-PRO WV-S32402-F2L
+i-PRO WV-S35402-F2L
+i-PRO WV-S4176A
+i-PRO WV-S4556L
+i-PRO WV-S4556LA
+i-PRO WV-S4576L
+i-PRO WV-S4576LA
+i-PRO WV-S66700-Z3
+i-PRO WV-S8543
+i-PRO WV-S8544L
+i-PRO WV-U22750-F3L
+i-PRO WV-U2540LA
+i-PRO WV-U31401-F2L
+i-PRO WV-U65301-Z1
+i-PRO WV-U85402-V2L
+i-PRO WV-X15302-Z1L
+i-PRO WV-X66700-Z3S
+Verkada CB52-E
+Verkada CB53-E
+Verkada CB62-E
+Verkada CB62-TE
+Verkada CB63-E
+Verkada CD43
+Verkada CD43-E
+Verkada CD52-E
+Verkada CD53
+Verkada CD53-E
+Verkada CD63
+Verkada CD63-E
+Verkada CF83-E
+Verkada CH52-E
+Verkada CH53-E
+Verkada CH63-E
+Verkada CM41-E
+Verkada CM42
+Verkada CP52-E
+Verkada CP63-E
+Verkada CR63-E
+Verkada CY53-E
+Verkada CY63-E
+2 × Door: CR-1-02, CR-2-04
+Leave out
+CR
+D
+DC
+GW
+Not now
+Import

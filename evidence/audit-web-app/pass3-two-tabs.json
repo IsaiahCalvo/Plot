@@ -1,0 +1,545 @@
+{
+  "dumpA": {
+    "label": "user-A",
+    "theme": "dark",
+    "appearance": "dark",
+    "url": "http://127.0.0.1:5173/",
+    "title": "Plot",
+    "banner": null,
+    "toast": null,
+    "save": "",
+    "issue": "Issue Revision 2",
+    "rail": {
+      "bg": "rgb(28, 28, 30)",
+      "fg": "rgb(232, 231, 226)",
+      "w": 44,
+      "h": 900,
+      "x": 0,
+      "y": 0,
+      "hidden": false,
+      "text": ""
+    },
+    "dock": {
+      "bg": "rgb(28, 28, 30)",
+      "fg": "rgb(232, 231, 226)",
+      "w": 498,
+      "h": 38,
+      "x": 493,
+      "y": 846,
+      "hidden": false,
+      "text": ""
+    },
+    "paper": {
+      "bg": "rgba(0, 0, 0, 0)",
+      "fg": "rgb(232, 231, 226)",
+      "w": 70,
+      "h": 691,
+      "x": 1214,
+      "y": 111,
+      "hidden": false,
+      "text": "Systems Description\nAccess Control and Video Surveillance\nPage in Set\n4 of 8\nDrawing Number\nB01\nDrawing Size\n11x17\nDrawing Scale\nNTS\nAudit Math\nJob Number: 24-118\nFirst Floor Plan\nREVISION\n#\nDATE\nDESCRIPTION\nBY\n0\n12/07/26\nIssued for Submitt"
+    },
+    "strip": {
+      "bg": "rgba(0, 0, 0, 0)",
+      "fg": "rgb(232, 231, 226)",
+      "w": 70,
+      "h": 691,
+      "x": 1214,
+      "y": 111,
+      "hidden": false,
+      "text": "Systems Description\nAccess Control and Video Surveillance\nPage in Set\n4 of 8\nDrawing Number\nB01\nDrawing Size\n11x17\nDrawing Scale\nNTS\nAudit Math\nJob Number: 24-118\nFirst Floor Plan\nREVISION\n#\nDATE\nDESCRIPTION\nBY\n0\n12/07/26\nIssued for Submitt"
+    },
+    "desk": {
+      "bg": "rgb(19, 19, 21)",
+      "fg": "rgb(232, 231, 226)",
+      "w": 1396,
+      "h": 900,
+      "x": 44,
+      "y": 0,
+      "hidden": false,
+      "text": "C-1-01\nA1\nN1\nC-1-02\nA1\nN1\nCR-1-01\nL\nA6\nC-1-03\nA1\nN1\nN\n\nNote:\n\n.\n.\n.\nSystems Description\nAccess Control and Video Surveillance\nPage in Set\n4 of 8\nDrawing Number\nB01\nDrawing Size\n11x17\nDrawing Scale\nNTS\nAudit Math\nJob Number: 24-118\nFirst Flo"
+    },
+    "body": {
+      "bg": "rgb(19, 19, 21)",
+      "fg": "rgb(232, 231, 226)",
+      "w": 1440,
+      "h": 900,
+      "x": 0,
+      "y": 0,
+      "hidden": false,
+      "text": "A\nA01\nA02\nA03\nB\nB01\nC\nC01\nG\nG01\nL\nL01\nO\nO01\nC-1-01\nA1\nN1\nC-1-02\nA1\nN1\nCR-1-01\nL\nA6\nC-1-03\nA1\nN1\nN\n\nNote:\n\n.\n.\n.\nSystems Description\nAccess Control and Video Surveillance\nPage in Set\n4 of 8\nDrawing Number\nB01\nDrawing Size\n11x17\nDrawing Scale"
+    },
+    "htmlBg": "rgb(19, 19, 21)",
+    "flyouts": [
+      {
+        "id": "g-elements",
+        "expanded": "false",
+        "box": {
+          "x": 592,
+          "y": 851,
+          "width": 16,
+          "height": 28,
+          "top": 851,
+          "right": 608,
+          "bottom": 879,
+          "left": 592
+        },
+        "label": "Elements tools"
+      },
+      {
+        "id": "g-lines",
+        "expanded": "false",
+        "box": {
+          "x": 644,
+          "y": 851,
+          "width": 16,
+          "height": 28,
+          "top": 851,
+          "right": 660,
+          "bottom": 879,
+          "left": 644
+        },
+        "label": "Lines tools"
+      },
+      {
+        "id": "g-shapes",
+        "expanded": "false",
+        "box": {
+          "x": 696,
+          "y": 851,
+          "width": 16,
+          "height": 28,
+          "top": 851,
+          "right": 712,
+          "bottom": 879,
+          "left": 696
+        },
+        "label": "Annotations tools"
+      },
+      {
+        "id": "g-annotate",
+        "expanded": "false",
+        "box": {
+          "x": 748,
+          "y": 851,
+          "width": 16,
+          "height": 28,
+          "top": 851,
+          "right": 764,
+          "bottom": 879,
+          "left": 748
+        },
+        "label": "Annotate tools"
+      },
+      {
+        "id": "g-place",
+        "expanded": "false",
+        "box": {
+          "x": 800,
+          "y": 851,
+          "width": 16,
+          "height": 28,
+          "top": 851,
+          "right": 816,
+          "bottom": 879,
+          "left": 800
+        },
+        "label": "Place tools"
+      },
+      {
+        "id": "g-modify",
+        "expanded": "false",
+        "box": {
+          "x": 852,
+          "y": 851,
+          "width": 16,
+          "height": 28,
+          "top": 851,
+          "right": 868,
+          "bottom": 879,
+          "left": 852
+        },
+        "label": "Modify tools"
+      },
+      {
+        "id": "g-edit",
+        "expanded": "false",
+        "box": {
+          "x": 904,
+          "y": 851,
+          "width": 16,
+          "height": 28,
+          "top": 851,
+          "right": 920,
+          "bottom": 879,
+          "left": 904
+        },
+        "label": "Edit tools"
+      },
+      {
+        "id": "g-sets",
+        "expanded": "false",
+        "box": {
+          "x": 928,
+          "y": 851,
+          "width": 28,
+          "height": 28,
+          "top": 851,
+          "right": 956,
+          "bottom": 879,
+          "left": 928
+        },
+        "label": "Tool sets"
+      },
+      {
+        "id": "snap",
+        "expanded": "false",
+        "box": {
+          "x": 1270,
+          "y": 854,
+          "width": 20,
+          "height": 20,
+          "top": 854,
+          "right": 1290,
+          "bottom": 874,
+          "left": 1270
+        },
+        "label": "Snap settings"
+      },
+      {
+        "id": "zoom",
+        "expanded": "false",
+        "box": {
+          "x": 1292,
+          "y": 850,
+          "width": 135,
+          "height": 28,
+          "top": 850,
+          "right": 1427,
+          "bottom": 878,
+          "left": 1292
+        },
+        "label": "Zoom and Drawing Scale"
+      }
+    ],
+    "tabs": [
+      {
+        "t": "A01",
+        "open": "A1",
+        "pressed": "false"
+      },
+      {
+        "t": "A02",
+        "open": "A2",
+        "pressed": "false"
+      },
+      {
+        "t": "A03",
+        "open": "A3",
+        "pressed": "false"
+      },
+      {
+        "t": "B01",
+        "open": "B1",
+        "pressed": "true"
+      },
+      {
+        "t": "C01",
+        "open": "C1",
+        "pressed": "false"
+      },
+      {
+        "t": "G01",
+        "open": "G1",
+        "pressed": "false"
+      },
+      {
+        "t": "L01",
+        "open": "L1",
+        "pressed": "false"
+      },
+      {
+        "t": "O01",
+        "open": "O1",
+        "pressed": "false"
+      }
+    ],
+    "walk": null,
+    "print": null,
+    "settings": "\n      \n        Settings\n        GeneralDrawingBuild 85c5d4aProfileNot signed inSign in with your Survey account to share Projects.Sign inAppearanceSaved on this computer.LightDarkMatch systemToolsMinimapA small map of the whole Page.ShowHideTool setsYour saved colors and line weights for each tool.OpenKeyboard shortcutsEvery key Plot knows.Open\n      \n    ",
+    "readonly": false
+  },
+  "dumpB": {
+    "label": "user-B",
+    "theme": "dark",
+    "appearance": "dark",
+    "url": "http://127.0.0.1:5173/",
+    "title": "Plot",
+    "banner": {
+      "kind": "readonly",
+      "text": "Audit Math is open in another tab. This tab is read-only, so the two can't write over each other.\n\nTake over editing"
+    },
+    "toast": null,
+    "save": "",
+    "issue": "Issue Revision 2",
+    "rail": {
+      "bg": "rgb(28, 28, 30)",
+      "fg": "rgb(232, 231, 226)",
+      "w": 44,
+      "h": 900,
+      "x": 0,
+      "y": 0,
+      "hidden": false,
+      "text": ""
+    },
+    "dock": {
+      "bg": "rgb(28, 28, 30)",
+      "fg": "rgb(232, 231, 226)",
+      "w": 498,
+      "h": 38,
+      "x": 493,
+      "y": 846,
+      "hidden": false,
+      "text": ""
+    },
+    "paper": {
+      "bg": "rgba(0, 0, 0, 0)",
+      "fg": "rgb(232, 231, 226)",
+      "w": 70,
+      "h": 691,
+      "x": 1214,
+      "y": 111,
+      "hidden": false,
+      "text": "Systems Description\nAccess Control and Video Surveillance\nPage in Set\n4 of 8\nDrawing Number\nB01\nDrawing Size\n11x17\nDrawing Scale\nNTS\nAudit Math\nJob Number: 24-118\nFirst Floor Plan\nREVISION\n#\nDATE\nDESCRIPTION\nBY\n0\n12/07/26\nIssued for Submitt"
+    },
+    "strip": {
+      "bg": "rgba(0, 0, 0, 0)",
+      "fg": "rgb(232, 231, 226)",
+      "w": 70,
+      "h": 691,
+      "x": 1214,
+      "y": 111,
+      "hidden": false,
+      "text": "Systems Description\nAccess Control and Video Surveillance\nPage in Set\n4 of 8\nDrawing Number\nB01\nDrawing Size\n11x17\nDrawing Scale\nNTS\nAudit Math\nJob Number: 24-118\nFirst Floor Plan\nREVISION\n#\nDATE\nDESCRIPTION\nBY\n0\n12/07/26\nIssued for Submitt"
+    },
+    "desk": {
+      "bg": "rgb(19, 19, 21)",
+      "fg": "rgb(232, 231, 226)",
+      "w": 1396,
+      "h": 900,
+      "x": 44,
+      "y": 0,
+      "hidden": false,
+      "text": "C-1-01\nA1\nN1\nC-1-02\nA1\nN1\nCR-1-01\nL\nA6\nC-1-03\nA1\nN1\nN\n\nNote:\n\n.\n.\n.\nSystems Description\nAccess Control and Video Surveillance\nPage in Set\n4 of 8\nDrawing Number\nB01\nDrawing Size\n11x17\nDrawing Scale\nNTS\nAudit Math\nJob Number: 24-118\nFirst Flo"
+    },
+    "body": {
+      "bg": "rgb(19, 19, 21)",
+      "fg": "rgb(232, 231, 226)",
+      "w": 1440,
+      "h": 900,
+      "x": 0,
+      "y": 0,
+      "hidden": false,
+      "text": "A\nA01\nA02\nA03\nB\nB01\nC\nC01\nG\nG01\nL\nL01\nO\nO01\nC-1-01\nA1\nN1\nC-1-02\nA1\nN1\nCR-1-01\nL\nA6\nC-1-03\nA1\nN1\nN\n\nNote:\n\n.\n.\n.\nSystems Description\nAccess Control and Video Surveillance\nPage in Set\n4 of 8\nDrawing Number\nB01\nDrawing Size\n11x17\nDrawing Scale"
+    },
+    "htmlBg": "rgb(19, 19, 21)",
+    "flyouts": [
+      {
+        "id": "g-elements",
+        "expanded": "false",
+        "box": {
+          "x": 592,
+          "y": 851,
+          "width": 16,
+          "height": 28,
+          "top": 851,
+          "right": 608,
+          "bottom": 879,
+          "left": 592
+        },
+        "label": "Elements tools"
+      },
+      {
+        "id": "g-lines",
+        "expanded": "false",
+        "box": {
+          "x": 644,
+          "y": 851,
+          "width": 16,
+          "height": 28,
+          "top": 851,
+          "right": 660,
+          "bottom": 879,
+          "left": 644
+        },
+        "label": "Lines tools"
+      },
+      {
+        "id": "g-shapes",
+        "expanded": "false",
+        "box": {
+          "x": 696,
+          "y": 851,
+          "width": 16,
+          "height": 28,
+          "top": 851,
+          "right": 712,
+          "bottom": 879,
+          "left": 696
+        },
+        "label": "Annotations tools"
+      },
+      {
+        "id": "g-annotate",
+        "expanded": "false",
+        "box": {
+          "x": 748,
+          "y": 851,
+          "width": 16,
+          "height": 28,
+          "top": 851,
+          "right": 764,
+          "bottom": 879,
+          "left": 748
+        },
+        "label": "Annotate tools"
+      },
+      {
+        "id": "g-place",
+        "expanded": "false",
+        "box": {
+          "x": 800,
+          "y": 851,
+          "width": 16,
+          "height": 28,
+          "top": 851,
+          "right": 816,
+          "bottom": 879,
+          "left": 800
+        },
+        "label": "Place tools"
+      },
+      {
+        "id": "g-modify",
+        "expanded": "false",
+        "box": {
+          "x": 852,
+          "y": 851,
+          "width": 16,
+          "height": 28,
+          "top": 851,
+          "right": 868,
+          "bottom": 879,
+          "left": 852
+        },
+        "label": "Modify tools"
+      },
+      {
+        "id": "g-edit",
+        "expanded": "false",
+        "box": {
+          "x": 904,
+          "y": 851,
+          "width": 16,
+          "height": 28,
+          "top": 851,
+          "right": 920,
+          "bottom": 879,
+          "left": 904
+        },
+        "label": "Edit tools"
+      },
+      {
+        "id": "g-sets",
+        "expanded": "false",
+        "box": {
+          "x": 928,
+          "y": 851,
+          "width": 28,
+          "height": 28,
+          "top": 851,
+          "right": 956,
+          "bottom": 879,
+          "left": 928
+        },
+        "label": "Tool sets"
+      },
+      {
+        "id": "snap",
+        "expanded": "false",
+        "box": {
+          "x": 1270,
+          "y": 854,
+          "width": 20,
+          "height": 20,
+          "top": 854,
+          "right": 1290,
+          "bottom": 874,
+          "left": 1270
+        },
+        "label": "Snap settings"
+      },
+      {
+        "id": "zoom",
+        "expanded": "false",
+        "box": {
+          "x": 1292,
+          "y": 850,
+          "width": 135,
+          "height": 28,
+          "top": 850,
+          "right": 1427,
+          "bottom": 878,
+          "left": 1292
+        },
+        "label": "Zoom and Drawing Scale"
+      }
+    ],
+    "tabs": [
+      {
+        "t": "A01",
+        "open": "A1",
+        "pressed": "false"
+      },
+      {
+        "t": "A02",
+        "open": "A2",
+        "pressed": "false"
+      },
+      {
+        "t": "A03",
+        "open": "A3",
+        "pressed": "false"
+      },
+      {
+        "t": "B01",
+        "open": "B1",
+        "pressed": "true"
+      },
+      {
+        "t": "C01",
+        "open": "C1",
+        "pressed": "false"
+      },
+      {
+        "t": "G01",
+        "open": "G1",
+        "pressed": "false"
+      },
+      {
+        "t": "L01",
+        "open": "L1",
+        "pressed": "false"
+      },
+      {
+        "t": "O01",
+        "open": "O1",
+        "pressed": "false"
+      }
+    ],
+    "walk": null,
+    "print": null,
+    "settings": "\n      \n        Settings\n        GeneralDrawingBuild 85c5d4aProfileNot signed inSign in with your Survey account to share Projects.Sign inAppearanceSaved on this computer.LightDarkMatch systemToolsMinimapA small map of the whole Page.ShowHideTool setsYour saved colors and line weights for each tool.OpenKeyboard shortcutsEvery key Plot knows.Open\n      \n    ",
+    "readonly": true
+  }
+}

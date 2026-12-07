@@ -1,0 +1,243 @@
+{
+  "ok": true,
+  "command": "schedule show",
+  "result": {
+    "schedule": "bom",
+    "title": "Block Count and Bill of Materials",
+    "section": "G",
+    "sheets": [
+      "G01"
+    ],
+    "columns": [
+      "Item",
+      "System",
+      "Description",
+      "Manufacturer",
+      "Part Number",
+      "Qty",
+      "Where"
+    ],
+    "groups": [
+      {
+        "heading": "Blocks",
+        "rows": [
+          {
+            "devices": [
+              "CR-1-01"
+            ],
+            "cells": {
+              "Item": "A6",
+              "System": "Access Control",
+              "Description": "A6 Verkada Door, Electric Strike, REX Motion Sensor",
+              "Manufacturer": "Verkada",
+              "Part Number": "AD34",
+              "Qty": "1",
+              "Where": "Floor 1: 1"
+            }
+          },
+          {
+            "devices": [
+              "C-1-01",
+              "C-1-02"
+            ],
+            "cells": {
+              "Item": "N1",
+              "System": "Video",
+              "Description": "N1 Verkada CD43 Fixed Dome – Recessed or Surface Ceiling",
+              "Manufacturer": "Verkada",
+              "Part Number": "CD43",
+              "Qty": "2",
+              "Where": "Floor 1: 2"
+            }
+          }
+        ]
+      },
+      {
+        "heading": "Parts",
+        "rows": [
+          {
+            "devices": [
+              "CR-1-01"
+            ],
+            "cells": {
+              "Item": "A6",
+              "System": "Access Control",
+              "Description": "Request-to-exit Motion Sensor",
+              "Manufacturer": "Bosch",
+              "Part Number": "DS160",
+              "Qty": "1",
+              "Where": "1 Block"
+            }
+          },
+          {
+            "devices": [
+              "CR-1-01"
+            ],
+            "cells": {
+              "Item": "A6",
+              "System": "Access Control",
+              "Description": "Door Contact",
+              "Manufacturer": "GRI",
+              "Part Number": "4460A",
+              "Qty": "1",
+              "Where": "1 Block"
+            }
+          },
+          {
+            "devices": [
+              "CR-1-01"
+            ],
+            "cells": {
+              "Item": "A6",
+              "System": "Access Control",
+              "Description": "AD34 Single Gang Anodized Aluminum Backplate",
+              "Manufacturer": "Verkada",
+              "Part Number": "ACC-AD-BP",
+              "Qty": "1",
+              "Where": "1 Block"
+            }
+          },
+          {
+            "devices": [
+              "CR-1-01"
+            ],
+            "cells": {
+              "Item": "",
+              "System": "Access Control",
+              "Description": "Verkada EV3 Encrypted Cards (Qty 100)",
+              "Manufacturer": "Verkada",
+              "Part Number": "ACC-EV3-1",
+              "Qty": "1",
+              "Where": "1 Block"
+            }
+          },
+          {
+            "devices": [
+              "CR-1-01"
+            ],
+            "cells": {
+              "Item": "A6",
+              "System": "Access Control",
+              "Description": "Electric Strike, fail-secure (by others)",
+              "Manufacturer": "",
+              "Part Number": "",
+              "Qty": "1",
+              "Where": "1 Block"
+            }
+          },
+          {
+            "devices": [
+              "CR-1-01"
+            ],
+            "cells": {
+              "Item": "A6",
+              "System": "Access Control",
+              "Description": "Junction Box (by others)",
+              "Manufacturer": "",
+              "Part Number": "",
+              "Qty": "1",
+              "Where": "1 Block"
+            }
+          },
+          {
+            "devices": [
+              "C-1-01",
+              "C-1-02"
+            ],
+            "cells": {
+              "Item": "N1",
+              "System": "Video",
+              "Description": "Recessed Ceiling Mount",
+              "Manufacturer": "Verkada",
+              "Part Number": "ACC-MNT-REC-2",
+              "Qty": "2",
+              "Where": "2 Blocks"
+            }
+          }
+        ]
+      },
+      {
+        "heading": "Licenses",
+        "rows": [
+          {
+            "devices": [
+              "CR-1-01"
+            ],
+            "cells": {
+              "Item": "A6",
+              "System": "Access Control",
+              "Description": "Verkada 5-Year Door License, Capacity Increase",
+              "Manufacturer": "Verkada",
+              "Part Number": "LIC-AC-5Y-CAP",
+              "Qty": "1",
+              "Where": "1 Block"
+            }
+          },
+          {
+            "devices": [
+              "C-1-01",
+              "C-1-02"
+            ],
+            "cells": {
+              "Item": "N1",
+              "System": "Video",
+              "Description": "Verkada 5-Year Camera License, Capacity Increase",
+              "Manufacturer": "Verkada",
+              "Part Number": "LIC-CAM-5Y-CAP",
+              "Qty": "2",
+              "Where": "2 Blocks"
+            }
+          }
+        ]
+      },
+      {
+        "heading": "Cables",
+        "rows": [
+          {
+            "devices": [
+              "CR-1-01"
+            ],
+            "cells": {
+              "Item": "L",
+              "System": "Access Control",
+              "Description": "Access Control Card Reader Door (OSDP), L1, L2, L3, L4",
+              "Manufacturer": "Prysmian",
+              "Part Number": "CAROL 4ERS1S (plenum: 4EPL1S)",
+              "Qty": "1",
+              "Where": "1 run"
+            }
+          },
+          {
+            "devices": [
+              "C-1-01",
+              "C-1-02"
+            ],
+            "cells": {
+              "Item": "A1",
+              "System": "Video",
+              "Description": "Ethernet, Data (CAT 6), 23AWG – 4P",
+              "Manufacturer": "Belden",
+              "Part Number": "24130091000",
+              "Qty": "2",
+              "Where": "2 runs"
+            }
+          }
+        ]
+      }
+    ],
+    "total": [
+      "Total",
+      "",
+      "Blocks",
+      "",
+      "",
+      "3",
+      "Plotted: 3 field devices + 0 head-end controllers = 3 devices."
+    ],
+    "rows": 13,
+    "sync": {
+      "line": "Matches the plan.",
+      "issues": []
+    }
+  }
+}

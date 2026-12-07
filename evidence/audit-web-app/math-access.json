@@ -1,0 +1,67 @@
+{
+  "ok": true,
+  "command": "schedule show",
+  "result": {
+    "schedule": "access",
+    "title": "Access Control System Point Schedule",
+    "section": "I",
+    "sheets": [
+      "G01"
+    ],
+    "columns": [
+      "Termination Location",
+      "Termination Enclosure",
+      "Point Name",
+      "Floor",
+      "Point Description",
+      "Access Control Board",
+      "Block List",
+      "Cables",
+      "Access Control Board Terminations",
+      "Lock Power Terminations",
+      "Device Power Terminations",
+      "Typical Wiring Detail",
+      "Lock Type (Fail Safe/Secure)",
+      "Unlock on FA",
+      "Notes",
+      "Plan Tag",
+      "Page"
+    ],
+    "groups": [
+      {
+        "heading": "",
+        "rows": [
+          {
+            "devices": [
+              "CR-1-01"
+            ],
+            "cells": {
+              "Termination Location": "",
+              "Termination Enclosure": "",
+              "Point Name": "D-1-01",
+              "Floor": "1",
+              "Point Description": "Door 101",
+              "Access Control Board": "",
+              "Block List": "CR(T1),DC(T1),REX(T1),LU(T1)",
+              "Cables": "L",
+              "Access Control Board Terminations": "CR(L1)-A/B/+/- / DC(L3)-DPI/GND (DPI) / LU(L4)-NO/COM / REX(L2)-REX1/GND (REX1)/12V+ (AUX; AC12: 12V Out +)/12V- (AUX; AC12: 12V Out -)",
+              "Lock Power Terminations": "",
+              "Device Power Terminations": "",
+              "Typical Wiring Detail": "A6(L01)",
+              "Lock Type (Fail Safe/Secure)": "Fail Secure",
+              "Unlock on FA": "No",
+              "Notes": "",
+              "Plan Tag": "CR-1-01",
+              "Page": "B01"
+            }
+          }
+        ]
+      }
+    ],
+    "rows": 1,
+    "sync": {
+      "line": "Matches the plan.",
+      "issues": []
+    }
+  }
+}

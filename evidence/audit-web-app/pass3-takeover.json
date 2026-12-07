@@ -1,0 +1,7 @@
+{
+  "banner": "Audit Math is open in another tab. This tab is read-only, so the two can't write over each other.\n\nTake over editing",
+  "afterA": "You took over this job in another tab. This tab is now read-only.\n\nTake over editing",
+  "afterB": "Asking the other tab to save and let go…",
+  "aChip": "Read-only. This job is open in another tab. Take over editing to change it here.",
+  "bChip": "Up to date. Plot saves every change to the job file as you work."
+}

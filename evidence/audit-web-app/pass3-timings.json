@@ -1,0 +1,191 @@
+[
+  {
+    "name": "home-load",
+    "ms": 2504,
+    "slow": true,
+    "jank": true
+  },
+  {
+    "name": "open-job:Audit Math",
+    "ms": 4425,
+    "slow": true,
+    "jank": true,
+    "title": "Project settings…"
+  },
+  {
+    "name": "open-settings",
+    "ms": 1145,
+    "slow": true,
+    "jank": false
+  },
+  {
+    "name": "switch-dark",
+    "ms": 289,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "title-block-enter",
+    "ms": 450,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "flyout-open:g-elements",
+    "ms": 229,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "flyout-open:g-lines",
+    "ms": 227,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "flyout-open:g-shapes",
+    "ms": 217,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "flyout-open:g-annotate",
+    "ms": 224,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "flyout-open:g-place",
+    "ms": 227,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "flyout-open:g-modify",
+    "ms": 219,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "flyout-open:g-edit",
+    "ms": 218,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "flyout-open:g-sets",
+    "ms": 221,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "sheet-switch-G01",
+    "ms": 159,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "sheet-switch-B01",
+    "ms": 290,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "block-place-click",
+    "ms": 930,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "open-schedules-after-place",
+    "ms": 547,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "open-issue-dialog",
+    "ms": 116,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "export:pdf",
+    "ms": 244,
+    "slow": false,
+    "jank": false,
+    "file": "Audit Math.pdf"
+  },
+  {
+    "name": "export:pptx",
+    "ms": 1095,
+    "slow": true,
+    "jank": false,
+    "file": "Audit Math.pptx"
+  },
+  {
+    "name": "export:xlsx",
+    "ms": 74,
+    "slow": false,
+    "jank": false,
+    "file": "Audit Math Schedules.xlsx"
+  },
+  {
+    "name": "export:backup",
+    "ms": 85,
+    "slow": false,
+    "jank": false,
+    "file": "Audit Math.plt"
+  },
+  {
+    "name": "export:kvjob",
+    "ms": 239,
+    "slow": false,
+    "jank": false,
+    "file": "Audit Math.kvjob"
+  },
+  {
+    "name": "export:dxf-no-download",
+    "ms": 25001,
+    "slow": true,
+    "jank": true
+  },
+  {
+    "name": "open-job:Walk UI",
+    "ms": 5165,
+    "slow": true,
+    "jank": true,
+    "title": "Project settings…"
+  },
+  {
+    "name": "walk-import-review",
+    "ms": 71,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "walk-import-land",
+    "ms": 1348,
+    "slow": true,
+    "jank": false
+  },
+  {
+    "name": "open-job:Audit Math",
+    "ms": 4738,
+    "slow": true,
+    "jank": true,
+    "title": "Project settings…"
+  },
+  {
+    "name": "open-job:Audit Math",
+    "ms": 4750,
+    "slow": true,
+    "jank": true,
+    "title": "Project settings…"
+  },
+  {
+    "name": "open-second-tab",
+    "ms": 7124,
+    "slow": true,
+    "jank": true
+  }
+]

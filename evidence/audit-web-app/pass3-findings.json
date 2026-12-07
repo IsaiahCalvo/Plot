@@ -1,0 +1,17 @@
+[
+  {
+    "sev": "medium",
+    "title": "Walk import leaves every Camera out until you pick a Block from a long list",
+    "detail": "Import a walk from QA Walk Export\n\nAdds 2 plan Sheets and 0 devices. Nothing changes until you import. Ctrl+Z takes it all back.\n\nPages\n2\nP01 becomes B02, QA Floor 1\nP02 becomes B03, QA Floor 2\nNot in this job\n4\n\nPick a Block to bring a Category in, or leave it out.\n\n2 × Camera: C-1-01, C-2-03\nLeave out\nBullet camera\nC\nExisting camera (by others)\nFisheye camera\nHanwha PNM-7000VD\nHanwha QNF-C9010\nH"
+  },
+  {
+    "sev": "medium",
+    "title": "Walk import Camera pick list is dozens of Blocks",
+    "detail": "59 options for Camera"
+  },
+  {
+    "sev": "high",
+    "title": "Pass 3 script threw",
+    "detail": "locator.click: Error: strict mode violation: getByRole('button', { name: /Take over editing/i }) resolved to 2 elements:\n    1) <button type=\"button\" class=\"save-chip\" data-save-chip=\"\" aria-live=\"polite\" data-tip=\"Read-only\" aria-expanded=\"false\" data-tip-side=\"bottom\" aria-label=\"Read-only. This job is open in another tab. Take over editing to change it here.\">…</button> aka getByRole('button', { name: 'Read-only. This job is open' })\n    2) <button type=\"button\" class=\"btn-primary\">Take over editing</button> aka getByRole('button', { name: 'Take over editing', exact: true })\n\nCall log:\n  - waiting for getByRole('button', { name: /Take over editing/i })\n\n    at /tmp/plot-audit-pass3.mjs:457:20"
+  }
+]

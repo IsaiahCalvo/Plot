@@ -1,0 +1,71 @@
+{
+  "status": 200,
+  "body": {
+    "plots": [
+      {
+        "name": "Audit Math.plt",
+        "path": "Audit Math/Audit Math.plt",
+        "jobFolder": "Audit Math",
+        "modifiedAt": "2026-12-07T04:35:17.746Z",
+        "projectName": "Audit Math",
+        "damage": null,
+        "backup": null,
+        "share": {
+          "projectId": "f2172bb8-0e33-4ff5-a5ee-6bc3a648113c",
+          "suite": null,
+          "sheets": 8,
+          "devices": 3,
+          "revision": "3e87b17fd7382306"
+        }
+      },
+      {
+        "name": "Test.plt",
+        "path": "Plot Test/Test.plt",
+        "jobFolder": "Plot Test",
+        "modifiedAt": "2026-12-07T04:30:11.473Z",
+        "projectName": "Plot Test",
+        "damage": null,
+        "backup": null,
+        "share": {
+          "projectId": "fc2fe736-20f7-4577-889f-13bc1752f879",
+          "suite": null,
+          "sheets": 3,
+          "devices": 1,
+          "revision": "1e58b8fa3f49aba2"
+        }
+      },
+      {
+        "name": "Walk Import.plt",
+        "path": "Walk Import/Walk Import.plt",
+        "jobFolder": "Walk Import",
+        "modifiedAt": "2026-12-07T04:34:33.974Z",
+        "projectName": "Walk Import",
+        "damage": null,
+        "backup": null,
+        "share": {
+          "projectId": "0e1ae613-fd0d-4eca-9698-a514d8aa892a",
+          "suite": null,
+          "sheets": 10,
+          "devices": 4,
+          "revision": "7cc3e80942ea6689"
+        }
+      },
+      {
+        "name": "Walk UI.plt",
+        "path": "Walk UI/Walk UI.plt",
+        "jobFolder": "Walk UI",
+        "modifiedAt": "2026-12-07T04:36:08.434Z",
+        "projectName": "Walk UI",
+        "damage": null,
+        "backup": null,
+        "share": {
+          "projectId": "5b705d21-1923-4b18-b00b-8dfcac298121",
+          "suite": null,
+          "sheets": 4,
+          "devices": 0,
+          "revision": "cb6b4a8dab92ee0a"
+        }
+      }
+    ]
+  }
+}

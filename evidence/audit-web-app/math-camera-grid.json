@@ -1,0 +1,43 @@
+{
+  "ok": true,
+  "command": "schedule show",
+  "result": {
+    "schedule": "camera-grid",
+    "title": "Camera Schedule (grid)",
+    "columns": [
+      "Tag",
+      "Type",
+      "Page",
+      "Location",
+      "Model",
+      "Mount height",
+      "Description",
+      "Cable length",
+      "Pathway"
+    ],
+    "rows": [
+      {
+        "Tag": "C-1-01",
+        "Type": "Verkada CD43",
+        "Page": "B01",
+        "Location": "Lobby",
+        "Model": "",
+        "Mount height": "",
+        "Description": "",
+        "Cable length": "",
+        "Pathway": ""
+      },
+      {
+        "Tag": "C-1-02",
+        "Type": "Verkada CD43",
+        "Page": "B01",
+        "Location": "Corridor",
+        "Model": "",
+        "Mount height": "",
+        "Description": "",
+        "Cable length": "",
+        "Pathway": ""
+      }
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "toast": "Outside edit: Edit C-1-01: Location",
+  "outside": true,
+  "status": 0,
+  "stdout": "{\n  \"ok\": true,\n  \"command\": \"device set\",\n  \"result\": {\n    \"job\": \"Audit Math/Audit Math.plt\",\n    \"label\": \"Edit C-1-01: Location\",\n    \"changed\": true,\n    \"revision\": \"2f44090a5cbf36c2\",\n    \"changes\": {\n      \"added\": [],\n      \"removed\": [],\n      \"changed\": [\n        \"Device C-1-01\"\n      ]\n    }\n  }\n}\n"
+}

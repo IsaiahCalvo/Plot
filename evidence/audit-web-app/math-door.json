@@ -1,0 +1,36 @@
+{
+  "ok": true,
+  "command": "schedule show",
+  "result": {
+    "schedule": "door",
+    "title": "Door Schedule",
+    "columns": [
+      "Tag",
+      "Type",
+      "Page",
+      "Door",
+      "Hardware",
+      "Panel",
+      "Lock Model",
+      "Location",
+      "Description",
+      "Cable length",
+      "Pathway"
+    ],
+    "rows": [
+      {
+        "Tag": "CR-1-01",
+        "Type": "CR",
+        "Page": "B01",
+        "Door": "",
+        "Hardware": "",
+        "Panel": "",
+        "Lock Model": "",
+        "Location": "Door 101",
+        "Description": "",
+        "Cable length": "",
+        "Pathway": ""
+      }
+    ]
+  }
+}
