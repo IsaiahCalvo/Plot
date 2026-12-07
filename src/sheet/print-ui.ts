@@ -492,6 +492,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
                 <span class="p-field has-unit"><input class="p-input" ${field.attr} type="text" data-kind="number" data-min="${field.min}" data-max="${field.max}" data-step="${field.step}" inputmode="decimal" value="${escapeAttr(String(prompt[field.key]))}" ${disabled} /><span class="pp-unit">${field.unit}</span></span>
               </label>`,
   ).join("");
+  const checks = checksHtml(prompt, disabled);
   const footer = prompt.error
     ? `<p class="field-error p-foot-note" data-print-error>${escapeAttr(prompt.error)}</p>`
     : `<p class="print-preview p-foot-note" data-print-preview>${escapeAttr(previewLine(prompt))}</p>`;
@@ -503,6 +504,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
           <button type="button" class="p-btn is-icon dialog-x" data-print-cancel aria-label="Close" ${disabled}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
         <p class="dialog-sub">One PDF of this Project's Pages, all on one paper size.</p>
+        ${checksJumpHtml(checks)}
         <form id="print-set-form" novalidate>
           <div class="print-body">
             <div class="p-row"><span class="p-label" id="print-pages-label">Pages</span>
@@ -515,11 +517,12 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
                 <input class="p-input" data-print-to type="text" data-kind="whole" data-min="1" data-step="1" inputmode="numeric" aria-label="To page" value="${escapeAttr(range ? prompt.to : String(prompt.pageCount))}" ${!range || busy ? "disabled" : ""} />
               </span>
             </div>
+            ${range ? "" : `<p class="p-note print-range-hint" data-print-range-hint>Pick Page range to choose pages.</p>`}
           </div>
           ${draftsHtml(prompt)}
           ${prompt.revNumber !== undefined ? recordHtml(prompt as RecordFields, disabled, prompt.pastClouds, prompt.fileStem, prompt.newClouds) : ""}
           ${lockOutHtml(prompt, disabled)}
-          ${checksHtml(prompt, disabled)}
+          ${checks}
           <details class="print-advanced p-disclosure" ${advancedOpen ? "open" : ""}>
             <summary>Advanced</summary>
             <div class="print-style"><p class="p-group">Patching table</p>${styleRows}</div>
@@ -544,6 +547,16 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
 function checksHtml(prompt: PrintPrompt, disabled: string): string {
   const groups = [setHtml(prompt), printedHtml(prompt, disabled), overflowHtml(prompt), unprintableHtml(prompt), networkHtml(prompt), panelsHtml(prompt), tbdHtml(prompt), linksHtml(prompt), typicalGapsHtml(prompt)].filter((html) => html.trim());
   return groups.length ? `<div class="print-checks" data-print-checks>${groups.join("")}</div>` : "";
+}
+
+/**
+ * The warnings sit under the revision fields, and on a short window they start under the footer (#721, Grok at
+ * 1279x712). One line at the top says how many things to check and takes him there.
+ */
+export function checksJumpHtml(checks: string): string {
+  if (!/class="print-warn"/.test(checks)) return "";
+  const things = Math.max(1, (checks.match(/<li\b/g) ?? []).length);
+  return `<p class="print-checks-jump"><button type="button" class="p-link" data-print-jump-to-checks>${things === 1 ? "1 thing" : `${things} things`} to check before you issue</button></p>`;
 }
 
 /** "Lock the pages that went out" (slice 13, page-states.md): off by default, ruling 2026-10-06. */
@@ -679,6 +692,10 @@ export function bindPrintDialog(input: {
     renumberTypicalsNow.peek()?.();
   });
   bindRecordToggle(dialog);
+  dialog.querySelector<HTMLElement>("[data-print-jump-to-checks]")?.addEventListener("click", () => {
+    const checks = dialog.querySelector<HTMLElement>("[data-print-checks]");
+    checks?.scrollIntoView({ block: "start", behavior: "smooth" });
+  });
   const box = dialog.querySelector<HTMLElement>(".dialog");
   if (box && !box.contains(document.activeElement)) {
     // Opening (focus still on what opened it): the first field takes the caret,

@@ -1,8 +1,10 @@
 import { defineConfig } from "vitest/config";
 import { plotLocalApi } from "./src/node/local-api.ts";
 import { browserActionCatalog } from "./src/agent/actions-catalog.ts";
+import { buildIdDefine } from "./build-id.config.ts";
 
 export default defineConfig({
+  define: buildIdDefine,
   plugins: [plotLocalApi(), browserActionCatalog()],
   server: {
     host: "127.0.0.1",
