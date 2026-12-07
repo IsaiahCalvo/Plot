@@ -1,0 +1,38 @@
+[
+  {
+    "name": "open-job",
+    "ms": 17189,
+    "slow": true,
+    "jank": true
+  },
+  {
+    "name": "zoom-to-400",
+    "ms": 632,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "ctrl-wheel-to-max-sheet",
+    "ms": 1923,
+    "slow": true,
+    "jank": false
+  },
+  {
+    "name": "fit-page",
+    "ms": 571,
+    "slow": false,
+    "jank": false
+  },
+  {
+    "name": "ui-place-pdf",
+    "ms": 1818,
+    "slow": true,
+    "jank": false
+  },
+  {
+    "name": "ui-rotate-pdf",
+    "ms": 2390,
+    "slow": true,
+    "jank": false
+  }
+]
