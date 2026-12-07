@@ -1,0 +1,54 @@
+[
+  {
+    "name": "plot help (warm 1)",
+    "ms": 983,
+    "code": 0,
+    "ok": true,
+    "preview": "plot: Plot's command layer. Every edit is a desk action, saved as one undo step.\nThe jobs root is PLOT_JOBS_ROOT (or --r",
+    "err": ""
+  },
+  {
+    "name": "plot help (warm 2)",
+    "ms": 1033,
+    "code": 0,
+    "ok": true,
+    "preview": "plot: Plot's command layer. Every edit is a desk action, saved as one undo step.\nThe jobs root is PLOT_JOBS_ROOT (or --r",
+    "err": ""
+  },
+  {
+    "name": "plot job show AuditSchool",
+    "ms": 1274,
+    "code": 0,
+    "ok": true,
+    "preview": "job show",
+    "err": ""
+  },
+  {
+    "name": "plot device list AuditSchool",
+    "ms": 1046,
+    "code": 0,
+    "ok": true,
+    "preview": "device list",
+    "err": ""
+  },
+  {
+    "name": "plot sheet list AuditSchool",
+    "ms": 1050,
+    "code": 0,
+    "ok": true,
+    "preview": "sheet list",
+    "err": ""
+  },
+  {
+    "name": "plot mcp tools/list",
+    "ms": 1017,
+    "ok": true,
+    "tools": 25
+  },
+  {
+    "name": "plot mcp plot_get_project",
+    "ms": 1159,
+    "ok": true,
+    "preview": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"job\\\":\\\"AuditSchool/Audit School.plt\\\",\\\"revision\\\":\\\"806ada292284dabc\\\",\\\"project\\\":\\\"Audit School\\\",\\\"sheets\\\":8,\\\"devices\\\":1,"
+  }
+]
