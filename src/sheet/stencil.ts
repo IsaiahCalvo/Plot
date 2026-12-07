@@ -692,7 +692,9 @@ function startBlockDrag(input: {
   };
 
   const finish = (event: PointerEvent): void => {
+    if (event.pointerId !== input.pointerId) return;
     stop();
+    if (event.type === "pointercancel") return;
     const viewport = document.querySelector<HTMLElement>("[data-viewport]");
     const target = dropTargetAt(event.clientX, event.clientY, input.clientX, input.clientY);
     if (target === "unplaced") {

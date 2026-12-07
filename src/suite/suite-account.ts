@@ -11,7 +11,7 @@ import { createClient, type SupabaseClient, type UserIdentity } from "@supabase/
 import { readSuiteJob, readSuiteProject, type JobToSend, type SuiteJob, type SuiteProject } from "./suite-jobs.ts";
 import { inviteMailWords, newInviteRow, newInviteToken, readProjectInvite, type ProjectInvite, type ProjectInviteRole } from "./suite-invites.ts";
 
-import { AUTH_STORAGE_KEY, kalvoeSharedAuthStorage } from "./kalvoe-shared-auth-storage.ts";
+import { AUTH_STORAGE_KEY, kalvoeSharedAuthStorage, storedSuiteUserId } from "./kalvoe-shared-auth-storage.ts";
 import { SURVEY_URL, SURVEY_KEY } from "./suite-config.ts";
 
 export type SuiteState = {
@@ -65,19 +65,44 @@ export function onSuiteChange(listener: (next: SuiteState) => void): () => void 
   return () => listeners.delete(listener);
 }
 
-/** Read the saved session (no network needed), then the lists when online. */
-export async function startSuite(): Promise<void> {
-  try {
-    const { data } = await suite().auth.getSession();
-    set({ ready: true, email: data.session?.user.email ?? null });
-    suite().auth.onAuthStateChange((_event, session) => {
-      const email = session?.user.email ?? null;
-      if (email !== state.email) set(email ? { email } : { email: null, projects: [], jobs: [], online: false, problem: "" });
-    });
-    if (data.session) await refreshSuite();
-  } catch {
-    set({ ready: true });
+let userId: string | null = null;
+let accountRevision = 0;
+let authStarted: Promise<void> | undefined;
+
+function showAccount(user: { id: string; email?: string } | undefined): void {
+  const id = user?.id ?? null;
+  const email = user?.email ?? null;
+  if (id !== userId) {
+    userId = id;
+    accountRevision++;
+    set({ ready: true, email, projects: [], jobs: [], online: false, problem: "" });
+  } else if (!state.ready || email !== state.email) {
+    set({ ready: true, email });
   }
+}
+
+/** Read the auth store again when an existing tab returns to the foreground. */
+export async function syncSuiteSession(): Promise<void> {
+  const stored = kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY);
+  if (userId && storedSuiteUserId(stored) !== userId) showAccount(undefined);
+  const session = await suiteSession();
+  if ((session?.user.id ?? null) !== storedSuiteUserId(kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY))) return;
+  const changed = (session?.user.id ?? null) !== userId;
+  showAccount(session?.user);
+  if (session && (changed || !state.online)) await refreshSuite();
+}
+
+/** Read the saved session, then listen for changes made by this client. */
+export function startSuite(): Promise<void> {
+  authStarted ??= (async () => {
+    try {
+      suite().auth.onAuthStateChange((_event, session) => showAccount(session?.user));
+      await syncSuiteSession();
+    } catch {
+      set({ ready: true });
+    }
+  })();
+  return authStarted;
 }
 
 /** Plain words for what Survey's sign-in said. */
@@ -93,7 +118,7 @@ export async function signIn(email: string, password: string, captchaToken?: str
   try {
     const { data, error } = await suite().auth.signInWithPassword(signInCredentials(email, password, captchaToken));
     if (error) return signInWords(error.message);
-    set({ email: data.user?.email ?? email.trim() });
+    showAccount(data.user ?? undefined);
     await refreshSuite();
     return null;
   } catch (error) {
@@ -152,15 +177,18 @@ export async function signOut(): Promise<void> {
   try {
     await suite().auth.signOut({ scope: "local" });
   } finally {
-    set({ email: null, projects: [], jobs: [], online: false, problem: "" });
+    showAccount(undefined);
   }
 }
 
 /** Read the Projects and the shared jobs again. Offline, the last good lists stay. */
 export async function refreshSuite(): Promise<void> {
   if (!state.email) return;
+  const revision = accountRevision;
+  const current = () => revision === accountRevision && storedSuiteUserId(kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY)) === userId;
   try {
     const [projects, jobs] = await Promise.all([suite().rpc("plot_my_projects"), suite().rpc("plot_list_jobs")]);
+    if (!current()) return;
     if (projects.error) throw projects.error;
     if (jobs.error) throw jobs.error;
     set({
@@ -170,6 +198,7 @@ export async function refreshSuite(): Promise<void> {
       problem: "",
     });
   } catch (error) {
+    if (!current()) return;
     const message = error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error);
     set({ online: false, problem: /fetch|network/i.test(message) ? "Offline. Shared jobs send when Plot is back online." : "The shared job list didn't load. Try again." });
   }

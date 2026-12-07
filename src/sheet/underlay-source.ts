@@ -27,8 +27,8 @@ export async function inspectPdfBytes(input: {
     const data = input.bytes.slice();
     const bytesBase64 = encodeUnderlayBytes(input.bytes);
     const task = pdfjs.getDocument({ data, disableAutoFetch: true, disableStream: true });
-    const pdf = await task.promise;
     try {
+      const pdf = await task.promise;
       const pageNumber = Math.min(input.page, Math.max(1, pdf.numPages));
       const page = await pdf.getPage(pageNumber);
       const viewport = page.getViewport({ scale: 1 });
@@ -42,9 +42,12 @@ export async function inspectPdfBytes(input: {
         sourceHeight: viewport.height,
       };
     } finally {
-      await pdf.destroy();
+      await task.destroy().catch(() => undefined);
     }
   } catch (error) {
+    if (error instanceof Error && error.name === "PasswordException") {
+      throw new Error("This PDF is password-protected. Save an unlocked copy and place it again.");
+    }
     throw new Error(error instanceof Error && error.message.startsWith("That ") ? error.message : "Plot can't read that PDF");
   }
 }

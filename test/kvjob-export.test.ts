@@ -41,6 +41,17 @@ describe("plot job export-kvjob", () => {
     expect(library.some((entry: any) => entry.kind === "category" && entry.name === first.library.categoryName)).toBe(true);
   }, 240_000);
 
+  it("imports a Plot export once and keeps its placed Blocks (#787)", async () => {
+    await ok("job", "new", "RoundTripSource", "--name", "Round trip source");
+    await ok("device", "add", "RoundTripSource", "--block", "C", "--sheet", "B01", "--at", "5,5");
+    const exported = await ok("job", "export-kvjob", "RoundTripSource");
+    await ok("job", "new", "RoundTripTarget", "--name", "Round trip target");
+    const first = await ok("job", "import-kvjob", "RoundTripTarget", exported.kvjob);
+    expect(first).toMatchObject({ from: "plot", devices: 1, notInJob: [] });
+    const repeat = await ok("job", "import-kvjob", "RoundTripTarget", exported.kvjob);
+    expect(repeat).toMatchObject({ from: "plot", devices: 0, alreadyHere: { count: 1 }, changed: false });
+  }, 120_000);
+
   it("puts a layout point on an 11x17 page where the scaled-down Arch D layout prints it", () => {
     expect(pageFraction({ xIn: 18, yIn: 12 }, 1224, 792)).toEqual({ x: 0.5, y: 0.5 });
     expect(pageFraction({ xIn: 0, yIn: 0 }, 2592, 1728)).toEqual({ x: 0, y: 0 });

@@ -1032,6 +1032,15 @@ function guardPageZoom(): void {
   );
 }
 
+let disposeDesk: (() => void) | undefined;
+
+export function releaseDesk(): void {
+  releaseGestures();
+  disposeDesk?.();
+  disposeDesk = undefined;
+  currentLive = null;
+}
+
 export function bindDesk(input: {
   root: HTMLElement;
   sheet: Sheet | null;
@@ -1123,6 +1132,7 @@ export function bindDesk(input: {
   onSelectMarker?: (markerId: string | null) => void;
   fitNotes?: boolean;
 }): void {
+  releaseDesk();
   const desk = input.root.querySelector<HTMLElement>("[data-desk]");
   if (!desk || !input.sheet) {
     return;
@@ -2479,6 +2489,15 @@ export function bindDesk(input: {
   // §2.8 — a rail or a drawer opening or closing changes how much desk he can
   // see. Fit sheet fits the smaller box; an explicit zoom is left alone, because
   // he chose it, and `refit` is the one that knows the difference.
+  const lifetime = new AbortController();
+  let resizeObserver: ResizeObserver | undefined;
+  let cullObserver: MutationObserver | undefined;
+  disposeDesk = () => {
+    lifetime.abort();
+    resizeObserver?.disconnect();
+    cullObserver?.disconnect();
+    if (cullFrame) cancelAnimationFrame(cullFrame);
+  };
   const frame = input.root.closest<HTMLElement>("[data-app-frame]") ?? input.root;
   frame.addEventListener("plot:desk-inset", (event) => {
     const detail = (event as CustomEvent<{ left?: number; right?: number; bottom?: number; down?: number }>).detail ?? {};
@@ -2500,16 +2519,13 @@ export function bindDesk(input: {
     // kept the whole desk's fit and the tool bar stood on its bottom edge (walk at 1280x800, 2026-11-10).
     if (was.bottom !== deskInset.bottom || was.down !== deskInset.down) fitHolds.delete(sheet.id);
     api.refit();
-  });
+  }, { signal: lifetime.signal });
 
   const onDeviceCardClosed = (): void => {
-    if (!desk.isConnected || currentLive !== live) {
-      window.removeEventListener("plot:device-card-closed", onDeviceCardClosed);
-      return;
-    }
+    if (!desk.isConnected) return;
     refitPhoneCanvas();
   };
-  window.addEventListener("plot:device-card-closed", onDeviceCardClosed);
+  window.addEventListener("plot:device-card-closed", onDeviceCardClosed, { signal: lifetime.signal });
 
   if (typeof ResizeObserver === "function") {
     // AUDIT SC-8 — the window used to leave the sheet at a 5x fragment.
@@ -2517,9 +2533,9 @@ export function bindDesk(input: {
     // re-render starts a new one. Refitting on that first call would throw away
     // the scroll position on every keystroke, so only a real size change counts.
     let seen: { width: number; height: number } | null = { width: desk.clientWidth, height: desk.clientHeight };
-    const observer = new ResizeObserver(() => {
+    resizeObserver = new ResizeObserver(() => {
       if (!desk.isConnected) {
-        observer.disconnect();
+        resizeObserver?.disconnect();
         return;
       }
       const size = { width: desk.clientWidth, height: desk.clientHeight };
@@ -2529,7 +2545,7 @@ export function bindDesk(input: {
         api.refit();
       }
     });
-    observer.observe(desk);
+    resizeObserver.observe(desk);
   }
 
   // One wheel rule everywhere, as in Survey (docs/research/survey-interaction-model.md):
@@ -2547,9 +2563,10 @@ export function bindDesk(input: {
     });
   };
   if (typeof MutationObserver === "function") {
-    new MutationObserver((records) => {
+    cullObserver = new MutationObserver((records) => {
       if (records.length > 0) cullSoon();
-    }).observe(desk, { childList: true, subtree: true });
+    });
+    cullObserver.observe(desk, { childList: true, subtree: true });
   }
   desk.addEventListener("scroll", cullSoon, { passive: true });
   desk.addEventListener("plot-zoomed", cullSoon);
@@ -3003,7 +3020,7 @@ export function bindDesk(input: {
   desk.addEventListener(
     "pointerdown",
     (event) => {
-      if (event.pointerType !== "touch") return;
+      if (event.pointerType !== "touch" || input.pendingBlockId) return;
       tapDown = pinch.size === 0 ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
       if (pinch.size > 0) modeTaps.reset();
     },
@@ -3183,6 +3200,7 @@ export function bindDesk(input: {
   bindUnderlay({
     root: input.root,
     desk,
+    signal: lifetime.signal,
     get sheet() {
       return live.sheet;
     },
@@ -3233,7 +3251,6 @@ export function bindDesk(input: {
   // Viewport and their moves and releases on `window`, so a drag survives leaving
   // the paper. `main.ts` repaints between renders, which throws the Viewport's own
   // listeners away with the DOM; the `window` ones have to be taken off by hand.
-  releaseGestures();
   const drawOverlay = desk.querySelector<SVGSVGElement>("[data-draw-overlay]");
   const pickOverlay = desk.querySelector<SVGSVGElement>("[data-pick-overlay]");
   const viewport = desk.querySelector<HTMLElement>("[data-viewport]");

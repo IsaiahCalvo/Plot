@@ -397,6 +397,11 @@ export function claimGridKeys(target: GridKeyTarget): void {
   current = target;
 }
 
+/** Drop references to a grid whose host has left the desk. */
+export function releaseGridKeys(host: HTMLElement): void {
+  if (current?.host === host) current = null;
+}
+
 /**
  * The part of the grid on screen: its box cut to the boxes that scroll it. The docked table scrolls in the
  * card around the grid, so the grid's own box is the whole table and Page Down went from the first row to the

@@ -251,16 +251,16 @@ export const JOB_COMMANDS: Command[] = [
   },
   {
     name: "job import-kvjob",
-    usage: "plot job import-kvjob <job> <walk.kvjob> [--block <Category>=<Block>]... [--dry-run]",
-    summary: "Bring a walk from Walkthru into the job, from the job file (.kvjob) Walkthru writes. Each walk page becomes a new plan Sheet in Section B with that page's PDF under it, and its Building, Wing and floor. Each Node with a Category becomes a Device at its spot, keeping its shared id, Tag (a blank or taken Tag gets Plot's next one, and the reply says so), Wing and Location. Its Block is found by library id, then by the Category and exact Category Type names. Plot recognizes Camera/Cameras, Door/Doors and Intercom/Intercoms. A Node Plot can't match is listed under notInJob, with the Blocks you may pick for its Category (blocks), and left out. Walkthru has no Category Types, so a Category with several Blocks here needs one picked: --block \"Camera=Verkada CD43\" places that Category's Nodes as that Block (repeat it, one a Category). A Node whose shared id is already on a Device is skipped (alreadyHere), and a page imported before keeps its Sheet, so a second import adds nothing. Walkthru marks stay in Walkthru. All in one undo step; --dry-run lists what would happen and writes nothing. Use a path inside the Plot jobs root or an absolute path the server can read. Format in docs/spec/kvjob-walk.md.",
+    usage: "plot job import-kvjob <job> <file.kvjob> [--block <Category>=<Block>]... [--dry-run]",
+    summary: "Bring pages and Blocks from a Plot or Walkthru job file (.kvjob) into this job. Each walk page becomes a new plan Sheet in Section B with that page's PDF under it, and its Building, Wing and floor. Each Node with a Category becomes a Device at its spot, keeping its shared id, Tag (a blank or taken Tag gets Plot's next one, and the reply says so), Wing and Location. Its Block is found by library id, then by the Category and exact Category Type names. Plot recognizes Camera/Cameras, Door/Doors and Intercom/Intercoms. A Node Plot can't match is listed under notInJob, with the Blocks you may pick for its Category (blocks), and left out. Walkthru has no Category Types, so a Category with several Blocks here needs one picked: --block \"Camera=Verkada CD43\" places that Category's Nodes as that Block (repeat it, one a Category). A Node whose shared id is already on a Device is skipped (alreadyHere), and a page imported before keeps its Sheet, so a second import adds nothing. Walkthru marks stay in Walkthru. All in one undo step; --dry-run lists what would happen and writes nothing. Use a path inside the Plot jobs root or an absolute path the server can read. Format in docs/spec/kvjob-walk.md.",
     run: async (ctx, args) => {
-      const ref = arg(args, 1, "the job file Walkthru wrote (.kvjob)");
+      const ref = arg(args, 1, "the job file Plot or Walkthru wrote (.kvjob)");
       const file = path.isAbsolute(ref) ? ref : resolveUnderRoot(ctx.root, ref);
       let bytes: Uint8Array;
       try {
         bytes = new Uint8Array(readFileSync(file));
       } catch {
-        throw new ArgsError(`There is no file ${ref}. Give the .kvjob Walkthru wrote.`);
+        throw new ArgsError(`There is no file ${ref}. Give the .kvjob Plot or Walkthru wrote.`);
       }
       const walk = readWalkFile(bytes);
       const document = openJob(ctx.root, jobArg(args)).document;
@@ -278,7 +278,7 @@ export const JOB_COMMANDS: Command[] = [
       if (wrong) throw new ArgsError(`Pick one of ${wrong.category}'s Blocks for it: ${wrong.choices.map((one) => one.name).join(", ")}.`);
       const byBlock = Object.fromEntries(plan.byBlock.map((one) => [one.block, one.count]));
       const summary = {
-        from: "walkthru",
+        from: walk.pkg.sourceApp,
         ...(walk.pkg.job?.name ? { walk: walk.pkg.job.name } : {}),
         pages: plan.pages.map((one) => ({ page: one.page, sheet: one.sheet, title: one.title, ...(one.isNew ? {} : { already: true }) })),
         ...(plan.addedSheets?.length ? { addedSheets: plan.addedSheets } : {}),
