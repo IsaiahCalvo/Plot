@@ -38,7 +38,7 @@ import { bindLeaveFade } from "./shell/leave-fade.ts";
 import { bindDockSwap } from "./shell/dock-swap.ts";
 import { bindPaneSlide } from "./shell/pane-slide.ts";
 import { holdOpenMenus, placeFlyouts } from "./shell/flyouts.ts";
-import { keyText, matchesShortcut } from "./shell/keymap.ts";
+import { keyText, matchesShortcut, viewKey } from "./shell/keymap.ts";
 import { installReadOnlyFields } from "./shell/read-only.ts";
 import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
 import { fieldAtRest, installFieldRest, showSavedInFieldAtRest } from "./shell/field-rest.ts";
@@ -201,6 +201,7 @@ import { clearFoundWords, markFoundWords } from "./sheet/find-mark.ts";
 import { copyPictureNow, copyViewPicture, pagePdfForPicture } from "./sheet/copy-picture.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
+import { closeTab, forgetTab, noteOpenJob, openTabs, renderTopBarHtml } from "./shell/open-tabs.ts";
 import { inCard } from "./shell/own-keys.ts";
 import { keepPanelFocus, burstAction, burstQuiet, panelAction } from "./shell/selection-panel.ts";
 import { closetStepsOwed, setClosetStepsLate } from "./shell/page-rail.ts";
@@ -1188,6 +1189,7 @@ async function deleteStoredPlot(filePath: string, name: string): Promise<void> {
       method: "POST",
       body: JSON.stringify({ path: filePath }),
     });
+    forgetTab(filePath);
     if (state.openPath === filePath) {
       state.document = null;
       state.openPath = null;
@@ -1306,6 +1308,86 @@ function bindHome(): void {
   document.querySelectorAll("[data-return-home]").forEach((button) => {
     button.addEventListener("click", () => void returnToHome());
   });
+}
+
+/**
+ * The tab strip across the top (open-tabs.ts). One listener for the whole page, so a repaint never
+ * drops it: Home, a job's tab, its X and a middle click on it.
+ */
+function bindTopBar(): void {
+  document.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target?.closest("[data-top-bar]")) return;
+    const close = target.closest<HTMLElement>("[data-app-tab-close]");
+    if (close) {
+      event.preventDefault();
+      void closeJobTab(close.dataset.appTabClose ?? "");
+      return;
+    }
+    const open = target.closest<HTMLElement>("[data-app-tab-open]");
+    if (open) {
+      event.preventDefault();
+      void showJobTab(open.dataset.appTabOpen ?? "");
+      return;
+    }
+    if (target.closest("[data-app-tab-home]")) {
+      event.preventDefault();
+      void returnToHome();
+    }
+  });
+  // A middle click closes a tab, as in every browser and in Survey; its press starts no auto-scroll.
+  document.addEventListener("mousedown", (event) => {
+    if (event.button === 1 && event.target instanceof Element && event.target.closest("[data-app-tab]")) event.preventDefault();
+  });
+  document.addEventListener("auxclick", (event) => {
+    const tab = event.button === 1 && event.target instanceof Element ? event.target.closest<HTMLElement>("[data-app-tab]") : null;
+    if (!tab) return;
+    event.preventDefault();
+    void closeJobTab(tab.dataset.appTab ?? "");
+  });
+}
+
+/** The work on screen is written, or he is told why not: what Home and a tab switch both need first. */
+async function settledToLeave(): Promise<boolean> {
+  await flushPendingFieldSave();
+  await persistChain;
+  const saved = saveState.get();
+  if (saved !== "saved" && saved !== "readonly") {
+    setStatus("Resolve the save notice before leaving this job.", "error");
+    render();
+    return false;
+  }
+  return true;
+}
+
+/** A job's tab: that job comes on screen, after this one is saved. */
+async function showJobTab(path: string): Promise<void> {
+  if (!path || state.busy || path === state.openPath) return;
+  if (state.document && !(await settledToLeave())) return;
+  // openJob opens one job over another, as the Menu's Open does: it forgets this job's views and claims the new one.
+  await openExisting(path);
+  // A job that is gone from this browser (deleted elsewhere) leaves the strip instead of failing again.
+  if (state.openPath !== path && state.plotsListed && !state.plots.some((plot) => plot.path === path)) {
+    forgetTab(path);
+    render();
+  }
+}
+
+/** A tab's X: it leaves the strip; closing the job on screen shows the tab beside it, or Home. */
+async function closeJobTab(path: string): Promise<void> {
+  if (!path || state.busy) return;
+  if (path !== state.openPath) {
+    closeTab(path);
+    render();
+    return;
+  }
+  if (!(await settledToLeave())) return;
+  const next = closeTab(path);
+  if (next) {
+    await openExisting(next.path);
+    return;
+  }
+  await returnToHome();
 }
 
 async function returnToHome(): Promise<void> {
@@ -2773,11 +2855,14 @@ function appHtml(): string {
         busy: state.busy,
       })
     : "";
+  // The job on screen joins the tab strip, or its tab follows a rename (open-tabs.ts).
+  if (state.document && state.openPath) noteOpenJob({ path: state.openPath, name: state.document.project.name, id: state.document.project.id });
   const desk = state.document
     ? renderAppFrameHtml({
         document: state.document,
         stencilHtml: stencil,
         openFile: state.openPath ? fileNameFromRelativePath(state.openPath) : null,
+        openPath: state.openPath,
         sheet: sheet ?? null,
         focus: state.focus,
         liveViewId: state.liveViewId,
@@ -2795,7 +2880,7 @@ function appHtml(): string {
         fileHtml,
         toast,
       })
-    : renderLandingDeskHtml({ toast, loading: !state.plotsListed, ...landingView, ...landingScope(), canDelete: state.canDeletePlots });
+    : `${openTabs().length ? renderTopBarHtml({ active: null }) : ""}${renderLandingDeskHtml({ toast, loading: !state.plotsListed, ...landingView, ...landingScope(), canDelete: state.canDeletePlots })}`;
   const createDialog =
     state.fileDialog === "create"
       ? renderCreateProjectDialogHtml({
@@ -8535,9 +8620,15 @@ function bindGlobalKeys(): void {
     if (isTextEntryTarget(event.target)) {
       return;
     }
-    if (matchesShortcut(event, "fit-width")) {
+    // The view keys work wherever the keys are, as in Survey: after a press on the tool bar, a tab or the
+    // panel, Ctrl+0 used to fall through to the browser's own page zoom and the plan never moved (Isaiah,
+    // Dec 7). The desk runs them itself while it holds the keys and stops them there.
+    const view = viewKey(event);
+    const camera = view ? cameraApi.peek() : null;
+    if (view && camera && state.document) {
       event.preventDefault();
-      cameraApi.peek()?.apply("fit-width");
+      if (view === "in" || view === "out") camera.step(view === "in" ? 1 : -1);
+      else camera.apply(view);
       return;
     }
     if (matchesShortcut(event, "command-line")) {
@@ -9898,6 +9989,7 @@ configureSaveGuard({
   },
 });
 bindGlobalKeys();
+bindTopBar();
 installFind({
   document: () => state.document,
   onGo: goToFindHit,

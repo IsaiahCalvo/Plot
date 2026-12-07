@@ -126,7 +126,7 @@ body:has(> .find-pop) .frame-pick-hint {
 @media (min-width: 1000px) {
   .find-pop[data-replace] {
     left: auto;
-    right: calc(var(--w-right-rail) + var(--sp-3));
+    right: calc(var(--w-right-col) + var(--sp-3));
     translate: none;
   }
 }

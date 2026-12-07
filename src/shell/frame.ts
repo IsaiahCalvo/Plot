@@ -4,7 +4,10 @@ import { renderIconSpriteHtml } from "./icons.ts";
 import { renderSheetTabsHtml } from "./title-bar.ts";
 import { modeStripSlotHtml } from "../sheet/edit-mode.ts";
 import { renderOpacityPill, renderToolBarHtml } from "./tool-bar.ts";
-import { renderContextRailHtml } from "./context-rail.ts";
+import { headActionsHtml, renderContextRailHtml } from "./context-rail.ts";
+import { renderTopBarHtml } from "./open-tabs.ts";
+import { barsSize } from "./bottom-bars.ts";
+import { propsFold } from "./props-fold.ts";
 import { renderLeftSideHtml } from "./left-panel.ts";
 import { noteFromToastHtml, renderCanvasReadoutHtml, renderToastHtml } from "./status-strip.ts";
 import { chromeState, setChromeState } from "./chrome-state.ts";
@@ -48,12 +51,13 @@ function autoOpenStencil(document: PlotDocument, sheet: Sheet | null): void {
   }
 }
 
-export function renderAppFrameHtml(input: DeskRenderInput & { stencilHtml?: string; openFile?: string | null }): string {
+export function renderAppFrameHtml(input: DeskRenderInput & { stencilHtml?: string; openFile?: string | null; openPath?: string | null }): string {
   const sheet = input.sheet ?? null;
   const busy = input.busy ?? false;
   const tool = input.tool ?? "select";
   autoOpenStencil(input.document, sheet);
   return renderFrameHtml({
+    "top-bar": renderTopBarHtml({ active: input.openPath ?? null, actionsHtml: headActionsHtml({ document: input.document, busy }) }),
     "left-rail": `${renderIconSpriteHtml()}${renderLeftSideHtml({
       document: input.document,
       sheet,
@@ -114,5 +118,7 @@ function initialFrameClass(): string {
   const leftShown = breakpoint === "phone"
     ? state.phoneStop === "sheets" || state.phoneStop === "stencil" || state.phoneStop === "layers"
     : state.leftPanel !== null;
-  return `is-${breakpoint}${leftShown ? " is-left-open" : ""}" data-breakpoint="${breakpoint}" data-phone-open="${state.phoneStop ?? ""}`;
+  // The bars' size and a shut right panel are in the first markup too, so the first fit has the right room.
+  const shut = breakpoint !== "phone" && !propsFold.get().open;
+  return `is-${breakpoint}${leftShown ? " is-left-open" : ""} bars-${barsSize.get()}${shut ? " is-props-shut" : ""}" data-breakpoint="${breakpoint}" data-phone-open="${state.phoneStop ?? ""}`;
 }

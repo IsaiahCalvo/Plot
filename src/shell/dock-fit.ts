@@ -8,6 +8,7 @@
  * 5, finding 3).
  */
 import { placeFlyouts } from "./flyouts.ts";
+import { barsSize } from "./bottom-bars.ts";
 
 /** Under this height of canvas the dock keeps to one row. */
 const SHORT_DESK_PX = 420;
@@ -27,8 +28,11 @@ function fitDock(): void {
   // of tools stood on a fifth of the Sheet that was left (second-path walk, 2026-11-10).
   const room = document.querySelector<HTMLElement>(".region-desk");
   const short = room !== null && room.clientHeight > 0 && room.clientHeight < SHORT_DESK_PX;
+  // Small toolbars (the start) fold to one row of lead tools on a desk; Large shows each group's four
+  // (bottom-bars.ts), unless the canvas is too short or too narrow for them.
   const desktop = dock.closest("[data-app-frame]:not(.is-phone)") !== null;
-  if (desktop || short || dock.scrollWidth > dock.clientWidth + 1) {
+  const small = barsSize.get() !== "large";
+  if ((desktop && small) || short || dock.scrollWidth > dock.clientWidth + 1) {
     dock.classList.add("is-fold");
     // Narrower still (a split pane): the folded groups go onto a second row, never cut off.
     if (dock.scrollWidth > dock.clientWidth + 1) dock.classList.add("is-wrap");
@@ -69,6 +73,8 @@ function watchDock(): void {
 }
 
 export function installDockFit(): void {
+  // A new size folds or unfolds the dock at once.
+  barsSize.onChange(() => queueFit());
   // A full paint replaces the dock, and a patch may swap a group: both show up
   // as child-list changes on the dock or above it, never as a Device moving.
   new MutationObserver((records) => {

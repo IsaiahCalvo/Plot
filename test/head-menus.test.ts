@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createProject } from "../src/document/index.ts";
-import { renderPropsHeaderHtml } from "../src/shell/context-rail.ts";
+import { headActionsHtml, renderPropsHeaderHtml } from "../src/shell/context-rail.ts";
 import { accountMenuItems, avatarLetter, exportMenuHtml, headAccountHtml, headShareHtml, setAccountSource, shareExportItems, shareMenuItems, type HeadItem } from "../src/shell/head-menus.ts";
 import { iconNames } from "../src/shell/icons.ts";
 
@@ -92,29 +92,28 @@ describe("the account menu", () => {
 });
 
 describe("the right panel header", () => {
-  it("reads Project name, save state, Share, Issue, then your picture at the end", () => {
+  it("reads save state, Share, Issue, then your picture at the end, at the tab strip's right end", () => {
     setAccountSource(() => IN);
-    const html = renderPropsHeaderHtml({ document: createProject({ name: "Maple" }), busy: false });
+    const html = headActionsHtml({ document: createProject({ name: "Maple" }), busy: false });
     const at = (needle: string): number => html.indexOf(needle);
-    expect(at("project-name")).toBeGreaterThan(-1);
-    expect(at("project-name")).toBeLessThan(at('data-head-menu="share"'));
+    expect(at("data-save-state")).toBeGreaterThan(-1);
+    expect(at("data-save-state")).toBeLessThan(at('data-head-menu="share"'));
     expect(at('data-head-menu="share"')).toBeLessThan(at('id="print-set"'));
     expect(at('id="print-set"')).toBeLessThan(at('data-head-menu="account"'));
     expect(html.slice(at('data-head-menu="account"'))).not.toContain("<button type=\"button\" class=\"p-btn");
   });
 
-  it("keeps the second line to four controls, so Issue and your picture fit in 264px", () => {
+  it("keeps the actions to four controls, and the panel's head to the name and Collapse", () => {
     setAccountSource(() => IN);
-    const html = renderPropsHeaderHtml({ document: createProject({ name: "Maple" }), busy: false });
-    const actions = html.slice(html.indexOf('class="props-head-actions"'));
-    expect(actions).toContain('data-save-state');
+    const actions = headActionsHtml({ document: createProject({ name: "Maple" }), busy: false });
+    expect(actions).toContain("data-save-state");
     expect(actions).not.toContain("head-export");
     expect(actions).not.toContain("data-props-");
-    // The panel's own buttons sit on the name's line.
-    const top = html.slice(html.indexOf('class="props-head-top"'), html.indexOf('class="props-head-actions"'));
+    const head = renderPropsHeaderHtml({ document: createProject({ name: "Maple" }), busy: false });
+    const top = head.slice(head.indexOf('class="props-head-top"'), head.indexOf('class="props-head-actions"'));
     expect(top).toContain("project-name");
-    expect(top).toContain("data-props-expand-menu");
     expect(top).toContain("data-props-collapse");
-    expect(top).toContain("data-props-pin");
+    // The phone's drawer takes the actions back into this empty line (bind-chrome.ts).
+    expect(head).toContain('<div class="props-head-actions" data-head-actions-phone></div>');
   });
 });

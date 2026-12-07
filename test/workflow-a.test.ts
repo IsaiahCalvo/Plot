@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject } from "../src/document/index.ts";
-import { renderPropsHeaderHtml } from "../src/shell/context-rail.ts";
+import { headActionsHtml } from "../src/shell/context-rail.ts";
 import { renderNotesListHtml } from "../src/sheet/notes.ts";
 import { renderScheduleClashDialogHtml } from "../src/sheet/schedule-ui.ts";
 import { withoutDefaultNotes } from "./bare-sheet.ts";
@@ -10,9 +10,9 @@ import { withoutDefaultNotes } from "./bare-sheet.ts";
 describe("Issue with no Sheets", () => {
   it("is off until the Project has a Sheet", () => {
     const empty = createProject({ name: "Maple" });
-    expect(renderPropsHeaderHtml({ document: empty, busy: false })).toMatch(/id="print-set" disabled/);
+    expect(headActionsHtml({ document: empty, busy: false })).toMatch(/id="print-set" disabled/);
     const withSheet = applyAction({ document: empty, action: { type: "createSheet", section: "B" } });
-    expect(renderPropsHeaderHtml({ document: withSheet, busy: false })).not.toMatch(/id="print-set" disabled/);
+    expect(headActionsHtml({ document: withSheet, busy: false })).not.toMatch(/id="print-set" disabled/);
   });
 });
 

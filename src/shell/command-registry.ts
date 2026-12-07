@@ -233,7 +233,7 @@ export function allCommands(): Command[] {
     // Keeps the old "zoom:Fit sheet" id; "sheet" still finds it.
     { ...zoom("Fit page", () => cameraApi.peek()?.apply("fit-sheet"), keyText("fit-sheet")), id: "zoom:Fit sheet", words: "zoom view sheet" },
     zoom("Fit width", () => cameraApi.peek()?.apply("fit-width"), keyText("fit-width")),
-    zoom("Fit height", () => cameraApi.peek()?.apply("fit-height")),
+    zoom("Fit height", () => cameraApi.peek()?.apply("fit-height"), keyText("fit-height")),
     zoom("Zoom to 100%", () => cameraApi.peek()?.apply("actual")),
     zoom("Zoom in", () => cameraApi.peek()?.step(1), keyText("zoom-in")),
     zoom("Zoom out", () => cameraApi.peek()?.step(-1), keyText("zoom-out")),

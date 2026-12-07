@@ -48,6 +48,7 @@ export function shortcutGroups(): readonly Group[] {
         ["Zoom about the pointer", `${MOD_TEXT} wheel`],
         keys("fit-sheet"),
         keys("fit-width"),
+        keys("fit-height"),
         ["Zoom in, out", `${keyText("zoom-in")}, ${keyText("zoom-out")}`],
         keys("zoom-selection"),
         keys("minimap"),

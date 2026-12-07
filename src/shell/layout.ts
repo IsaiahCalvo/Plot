@@ -4,11 +4,12 @@
  * sheet tabs and the toast float over the canvas in regions of their own, so
  * each can be laid out without touching the desk.
  *
- * Region order is the reading and tab order: rail and panel, the tabs over the
- * canvas, the canvas, the dock, the properties panel, then the phone's bar.
+ * Region order is the reading and tab order: the tab strip across the top
+ * (open jobs, then Share and Issue), rail and panel, the tabs over the canvas,
+ * the canvas, the dock, the properties panel, then the phone's bar.
  */
 
-export const REGIONS = ["left-rail", "canvas-top", "desk", "tool-bar", "right-rail", "phone"] as const;
+export const REGIONS = ["top-bar", "left-rail", "canvas-top", "desk", "tool-bar", "right-rail", "phone"] as const;
 
 export type RegionName = (typeof REGIONS)[number];
 
@@ -21,7 +22,7 @@ export type RegionHtml = Partial<Record<RegionName, string>>;
  * no `click` at all. `main.ts` and `desk.ts` both bail on this list.
  */
 export const CHROME_SURFACES =
-  ".icon-rail, .left-panel, .props-panel, .dock-slot, .command-line, .sheet-tabs, .canvas-readout, .toast-stack, .rail, .phone-bottom, .phone-drawer, .phone-chip, .popover, .flyout, .dialog, .toast, .tooltip, .split-host";
+  ".top-bar, .right-strip, .icon-rail, .left-panel, .props-panel, .dock-slot, .command-line, .sheet-tabs, .canvas-readout, .toast-stack, .rail, .phone-bottom, .phone-drawer, .phone-chip, .popover, .flyout, .dialog, .toast, .tooltip, .split-host";
 
 /** §2.8. `phone` is below 768; the desk never goes under 320px wide. */
 export const BREAKPOINTS = [

@@ -51,7 +51,7 @@ describe("phone Viewport mode strip layout and Done re-centering (#631)", () => 
     const chrome = readFileSync("src/styles/chrome.css", "utf8");
 
     const desktopFrame = blockFor(chrome, "#app .desk-stack[data-app-frame]");
-    expect(desktopFrame).toContain('grid-template-areas: "rail panel desk right";');
+    expect(desktopFrame).toMatch(/grid-template-areas:\s*"tabs tabs tabs tabs"\s*"rail panel desk right";/);
 
     const canvasTop = blockFor(chrome, ".region-canvas-top");
     expect(canvasTop).toContain("grid-area: desk;");

@@ -44,6 +44,8 @@ export const KEYMAP = {
   "text-bold": { label: "Bold", keys: ["$mod+b"] },
   "fit-sheet": { label: "Fit page", keys: ["$mod+0"], also: ["$mod+Digit0", "$mod+Numpad0"] },
   "fit-width": { label: "Fit width", keys: ["$mod+1"], also: ["$mod+Digit1", "$mod+Numpad1"] },
+  // Survey's third fit (PDFViewer.jsx): Ctrl+0, 1 and 2 fit the page, its width and its height.
+  "fit-height": { label: "Fit height", keys: ["$mod+2"], also: ["$mod+Digit2", "$mod+Numpad2"] },
   "zoom-in": { label: "Zoom in", keys: ["$mod+Equal"], also: ["$mod+Shift+Equal", "$mod+NumpadAdd"] },
   "zoom-out": { label: "Zoom out", keys: ["$mod+Minus"], also: ["$mod+Shift+Minus", "$mod+NumpadSubtract"] },
   "zoom-selection": { label: "Zoom to selection", keys: ["Shift+z"] },
@@ -217,4 +219,19 @@ export function allKeysText(id: ShortcutId): string {
 
 export function shortcutLabel(id: ShortcutId): string {
   return KEYMAP[id].label;
+}
+
+/**
+ * Ctrl+0, 1, 2 and Ctrl +/-: the fit or zoom step a press asks for, or null. The window's handler
+ * (main.ts) runs them wherever the keys are, as Survey does, so a press on the tool bar, a tab or the
+ * panel no longer leaves Ctrl+0 to the browser's page zoom.
+ */
+export function viewKey(event: KeyLike): "fit-sheet" | "fit-width" | "fit-height" | "in" | "out" | null {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return null;
+  if (matchesShortcut(event, "fit-sheet")) return "fit-sheet";
+  if (matchesShortcut(event, "fit-width")) return "fit-width";
+  if (matchesShortcut(event, "fit-height")) return "fit-height";
+  if (matchesShortcut(event, "zoom-in")) return "in";
+  if (matchesShortcut(event, "zoom-out")) return "out";
+  return null;
 }

@@ -15,18 +15,17 @@ import { otherFileName } from "./open-file-name.ts";
 import { headAccountHtml, headShareHtml } from "./head-menus.ts";
 import { settingsWindowHtml } from "./settings-window.ts";
 import { icon } from "./icons.ts";
-import { propsFold, type PropsFold } from "./props-fold.ts";
+import { propsFold } from "./props-fold.ts";
 import { nextIssueNumber } from "../document/revision-actions.ts";
 
 /**
- * Rayon's right panel, measured: 264px, a 1px `#f0f0f0` line on its left. Plot's
- * docks only when pinned; otherwise it floats and folds to its header with nothing
- * picked, as Survey's does (props-fold.ts). A 48px header (padding 0 8, gap 6) carries the Project name, the
- * save state and the one blue button, which in Plot is Issue. Share sits left
- * of Issue and your picture at the right end, as in Rayon, Survey and
- * Walkthru (head-menus.ts). Under it, the
- * properties of whatever is selected (W3's), and at its foot the bottom-right
- * strip: Undo, Redo, Snap and the scale/zoom menu.
+ * Rayon's right panel, measured: 264px, a 1px `#f0f0f0` line on its left. Plot's is docked beside a
+ * strip of icons at the right edge and opens and shuts from it, as Survey's and Walkthru's right rails
+ * do (props-fold.ts). Its header carries the Project name and Collapse; the save state, Share, Issue
+ * and your picture sit at the right end of the tab strip (headActionsHtml). Under the header, the
+ * properties of whatever is selected (W3's). The bottom-right strip (Undo, Redo, Snap and the
+ * scale/zoom menu) is written here, so the phone's drawer keeps it, and floats beside the tool bar
+ * on a desk (chrome.css).
  */
 
 function escapeAttr(value: string): string {
@@ -45,17 +44,24 @@ export type RailInput = {
 };
 
 /**
- * The floating panel's own buttons, on the name's line, as Survey's panel header has them: Expand menu
- * while it is folded, Collapse menu while it shows (one of the two shows, by the frame's class), and the
- * pin that docks it (props-fold.ts). The phone shows the panel as a drawer and hides them.
+ * The panel's own button on the name's line: Collapse, as Walkthru's side panels have a close button in
+ * their head. The strip at the right edge opens it again (props-fold.ts). The phone hides it.
  */
-export function propsPanelButtonsHtml(fold: PropsFold = propsFold.get()): string {
-  const pin = fold.pinned ? "Unpin side panel" : "Pin to side panel";
+export function propsPanelButtonsHtml(): string {
   return `<div class="props-head-panel">
-        <button type="button" class="icon-btn props-menu-btn" data-props-expand-menu aria-label="Expand menu" ${tipAttrs("Expand menu", null, "bottom")}>${icon("expandMenu")}</button>
-        <button type="button" class="icon-btn props-menu-btn" data-props-collapse aria-label="Collapse menu" ${tipAttrs("Collapse menu", null, "bottom")}>${icon("panelRight")}</button>
-        <button type="button" class="icon-btn props-menu-btn props-pin" data-props-pin aria-pressed="${fold.pinned}" aria-label="${pin}" ${tipAttrs(pin, null, "bottom")}>${icon("pin")}</button>
+        <button type="button" class="icon-btn props-menu-btn" data-props-collapse ${tipAttrs("Collapse panel", null, "bottom")}>${icon("panelRight")}</button>
       </div>`;
+}
+
+/**
+ * The strip of icons that always shows at the right edge, Survey's and Walkthru's right rail: its
+ * Properties button opens and closes the panel beside it.
+ */
+export function rightStripHtml(open: boolean = propsFold.get().open): string {
+  const words = open ? "Hide properties" : "Show properties";
+  return `<nav class="right-strip" aria-label="Side panel">
+        <button type="button" class="rail-btn" data-props-toggle aria-pressed="${open}" ${tipAttrs(words, null, "left")}>${icon("panelRight", 18)}</button>
+      </nav>`;
 }
 
 /**
@@ -71,24 +77,33 @@ export function issueButtonHtml(document: PlotDocument, busy: boolean): string {
   return `<button type="button" class="p-btn is-primary props-issue" id="print-set" ${busy || empty ? "disabled" : ""} data-tip="${escapeAttr(tip)}" data-tip-key="${keyText("issue")}" data-tip-side="bottom"><span class="props-issue-words">Issue Revision ${escapeAttr(next)}</span></button>`;
 }
 
+/**
+ * The save state, Share (with Export in it), Issue and your picture. They sit at the right end of the
+ * tab strip across the top (open-tabs.ts), as Survey keeps Export and the account at the top right, so
+ * they show with the panel open or shut. On the phone, the panel's drawer carries them (bind-chrome.ts
+ * moves this block there).
+ */
+export function headActionsHtml(input: { document: PlotDocument; busy: boolean }): string {
+  return `<div class="head-actions" data-head-actions>
+        ${renderSaveStateHtml()}
+        ${slot("head-share", headShareHtml(undefined, input.busy))}
+        ${issueButtonHtml(input.document, input.busy)}
+        ${slot("head-account", headAccountHtml())}
+      </div>`;
+}
+
 export function renderPropsHeaderHtml(input: { document: PlotDocument; busy: boolean; openFile?: string | null }): string {
   const name = input.document.project.name;
   const file = otherFileName(name, input.openFile);
   const tip = file ? `${name} · open file ${file} · click for the Project settings` : `${name} · click for the Project settings`;
-  // Two lines: the name and the panel's own buttons, then the save state, Share (with Export in it),
-  // Issue and your picture. Seven controls on one 264px line cut Issue off at 1440 wide (Plot audit).
+  // The name and Collapse. The phone puts the head actions on a second line (data-head-actions-phone).
   return `
     <header class="props-head">
       <div class="props-head-top">
         <button type="button" class="project-name${file ? " has-file" : ""}" data-rail-window="project" aria-haspopup="dialog" ${tipAttrs(tip, null, "bottom")}><span>${escapeAttr(name)}</span>${file ? `<span class="project-file" data-open-file>${escapeAttr(file)}</span>` : ""}</button>
         ${propsPanelButtonsHtml()}
       </div>
-      <div class="props-head-actions">
-        ${renderSaveStateHtml()}
-        ${slot("head-share", headShareHtml(undefined, input.busy))}
-        ${issueButtonHtml(input.document, input.busy)}
-        ${slot("head-account", headAccountHtml())}
-      </div>
+      <div class="props-head-actions" data-head-actions-phone></div>
     </header>`;
 }
 
@@ -106,5 +121,6 @@ export function renderContextRailHtml(input: RailInput): string {
       ${slot("project-window", projectWindowHtml(input.document))}
       ${slot("settings-window", settingsWindowHtml())}
       ${renderBottomStripHtml({ scaleLabel: scale, hasUnderlay: Boolean(sheet?.viewport.underlay), pageScaled: Boolean(sheet?.viewport.underlay && pageScaleOf(sheet.viewport.underlay)), ...(sheet?.kind === "plan" && !sheet.viewport.underlay ? { plainScale: { current: sheet.viewport.drawingScale } } : {}) })}
-    </aside>`;
+    </aside>
+    ${rightStripHtml()}`;
 }

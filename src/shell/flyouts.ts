@@ -22,7 +22,8 @@ const placed = new WeakMap<HTMLElement, () => void>();
 /** The window, less the properties panel when the menu opens over the canvas. */
 export function canvasRoom(popover: HTMLElement, anchor: Element): { x: number; y: number; width: number; height: number } {
   const whole = { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
-  const props = popover.closest(".props-panel") ? null : document.querySelector<HTMLElement>(".props-panel");
+  // The right column as it stands: the strip alone while the panel is shut (props-fold.ts).
+  const props = popover.closest(".props-panel") ? null : document.querySelector<HTMLElement>(".region-right-rail") ?? document.querySelector<HTMLElement>(".props-panel");
   if (!props || props.offsetWidth === 0) {
     return whole;
   }

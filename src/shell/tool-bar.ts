@@ -1,3 +1,4 @@
+import { barsShowHtml, barsSizeDockHtml } from "./bottom-bars.ts";
 import { fillOf } from "../document/fill-style.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import { selectionItems } from "../document/select.ts";
@@ -164,6 +165,7 @@ export function renderDockHtml(input: { tool: DeskTool }): string {
       ${DOCK_GROUPS.map((group) => `<span class="dock-sep" aria-hidden="true"></span>${groupHtml(group, armed)}`).join("")}
       <span class="dock-sep" aria-hidden="true"></span>
       ${toolSetsDockHtml(armed)}
+      ${barsSizeDockHtml()}
     </div>`;
 }
 
@@ -191,6 +193,7 @@ export function renderToolBarHtml(input: {
     <div class="dock-slot" data-dock-slot data-slot-shows="${line.open ? "command-line" : command || placing ? "command" : "dock"}" data-edit-mode="${input.focus ?? "sheet"}" data-has-underlay="${input.hasUnderlay}">
       ${slot("dock", body)}
     </div>
+    ${barsShowHtml()}
     ${proxyActionsHtml(input.hasUnderlay)}`;
 }
 
