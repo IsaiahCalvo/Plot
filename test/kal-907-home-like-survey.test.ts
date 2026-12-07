@@ -108,3 +108,27 @@ describe("Plot Home in Survey's order and layout", () => {
     expect(css).not.toMatch(/transition: all/);
   });
 });
+
+describe("Home fits the window, as seen live (KAL-907 follow-up)", () => {
+  const css = readFileSync("src/styles/home.css", "utf8");
+  const rule = (selector: string) => {
+    const at = css.indexOf(`${selector} {`);
+    expect(at, selector).toBeGreaterThan(-1);
+    return css.slice(at, css.indexOf("}", at));
+  };
+
+  it("fills the desk, so the cards scroll inside and the rail's foot stays in view", () => {
+    expect(rule(".is-landing .landing-page.home-shell")).toContain("height: 100%");
+  });
+
+  it("floats the ⋯ only in a list row, so it never sits on the Preview's Open button", () => {
+    expect(css).not.toMatch(/#app \.home-row-more \{\s*position: absolute/);
+    expect(rule("#app .home-row > .home-row-more")).toContain("position: absolute");
+  });
+
+  it("lines the Typicals headings up with their rows", () => {
+    const head = rule(".home-cols.is-typicals").match(/grid-template-columns: ([^;]+);/)?.[1];
+    const row = rule("#app .home-row-main.is-typicals").match(/grid-template-columns: ([^;]+);/)?.[1];
+    expect(head).toBe(row);
+  });
+});
