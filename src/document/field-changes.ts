@@ -5,6 +5,7 @@ import { markupGeometry, pageFraction, paperFromFraction } from "./kvjob.ts";
 import { LAYER_FIELD_MARKS } from "./layers.ts";
 import type { PlotAction, PlotDocument } from "./model.ts";
 import { PT_PER_IN } from "./pdf-write.ts";
+import { boldWidthIn, shapeTextHeightIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PT } from "./print-text.ts";
 import { locationOf } from "./set-schedules/table.ts";
 import { defaultHeads, type Shape } from "./shapes.ts";
 import { allSheets, drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
@@ -165,6 +166,41 @@ function planAt(sheet: Sheet, page: InPage, at: Fraction): { xIn: number; yIn: n
   return paperToPlan(sheetViewports(sheet)[0]!, paper);
 }
 
+/** The widest a field note's box starts before it wraps: a readable column, a little wider than a new Text box. */
+const FIELD_TEXT_WRAP_IN = 4;
+const FIELD_TEXT_INSET_IN = 0.04;
+
+/**
+ * A field note's box (Walkthru, Survey). The .kvjob gives only the note's corner, so Plot sizes the box itself. A short
+ * note keeps one line, as before. A long one wraps in a column inside the Sheet's drawing, widened until all its lines
+ * fit the drawing's height, and moved back inside the frame if it would run past it. It once took 0.12 in per letter
+ * on one line, so a 4,000-letter note was a box 480 in wide that ran off the Sheet and lost most of its words in the
+ * Issue PDF (Plot #732).
+ */
+function fieldTextBox(sheet: Sheet, origin: { xIn: number; yIn: number }, words: string): { origin: { xIn: number; yIn: number }; widthIn: number; heightIn: number } {
+  const oneLine = Math.max(1, words.length * 0.12);
+  if (oneLine <= FIELD_TEXT_WRAP_IN && !words.includes("\n")) return { origin, widthIn: oneLine, heightIn: 0.3 };
+  const vp = sheetViewports(sheet)[0]!;
+  const { xIn, yIn, widthIn: fw, heightIn: fh } = vp.frame;
+  const corners = [{ xIn, yIn }, { xIn: xIn + fw, yIn }, { xIn, yIn: yIn + fh }, { xIn: xIn + fw, yIn: yIn + fh }].map((q) => paperToPlan(vp, q));
+  const left = Math.min(...corners.map((q) => q.xIn)) + FIELD_TEXT_INSET_IN;
+  const top = Math.min(...corners.map((q) => q.yIn)) + FIELD_TEXT_INSET_IN;
+  const roomW = Math.max(1, Math.max(...corners.map((q) => q.xIn)) - FIELD_TEXT_INSET_IN - left);
+  const roomH = Math.max(0.3, Math.max(...corners.map((q) => q.yIn)) - FIELD_TEXT_INSET_IN - top);
+  const longestLine = Math.max(...words.split("\n").map((line) => boldWidthIn(line, SHAPE_TEXT_PT))) + SHAPE_TEXT_PAD_X_IN * 2 + 0.01;
+  let widthIn = Math.min(roomW, FIELD_TEXT_WRAP_IN, longestLine);
+  let heightIn = Math.max(0.3, shapeTextHeightIn(words, widthIn));
+  while (heightIn > roomH && widthIn < Math.min(roomW, longestLine)) {
+    widthIn = Math.min(roomW, longestLine, widthIn + 0.5);
+    heightIn = Math.max(0.3, shapeTextHeightIn(words, widthIn));
+  }
+  const at = {
+    xIn: Math.min(Math.max(left, origin.xIn), left + roomW - widthIn),
+    yIn: heightIn >= roomH ? top : Math.min(Math.max(top, origin.yIn), top + roomH - heightIn),
+  };
+  return { origin: at, widthIn, heightIn };
+}
+
 /** A red line as a Plot Shape on the Field marks Layer, in its Sheet's plan inches. Null for one Plot can't draw. */
 export function markupShape(sheet: Sheet, page: InPage, mark: KvjobMarkup, id: string, toPlan: ToPlan = (p) => planAt(sheet, page, p)): Shape | null {
   const pts = Array.isArray(mark.points) ? mark.points.filter(isFraction).map(toPlan) : [];
@@ -198,13 +234,12 @@ export function markupShape(sheet: Sheet, page: InPage, mark: KvjobMarkup, id: s
       const words = clean(mark.text);
       return pts.length >= 2 && words ? {
         ...base,
-        geom: { kind: "callout", tip: pts[0]!, origin: pts.at(-1)!, ...(pts.length >= 3 ? { knee: pts[1]! } : {}),
-          widthIn: Math.max(1, words.length * 0.12), heightIn: 0.3, text: words },
+        geom: { kind: "callout", tip: pts[0]!, ...(pts.length >= 3 ? { knee: pts[1]! } : {}), ...fieldTextBox(sheet, pts.at(-1)!, words), text: words },
       } : null;
     }
     case "text": {
       const words = clean(mark.text);
-      return pts.length >= 1 && words ? { ...base, geom: { kind: "text", origin: pts[0]!, widthIn: Math.max(1, words.length * 0.12), heightIn: 0.3, text: words, align: "left" } } as Shape : null;
+      return pts.length >= 1 && words ? { ...base, geom: { kind: "text", ...fieldTextBox(sheet, pts[0]!, words), text: words, align: "left" } } as Shape : null;
     }
     default:
       return null;
