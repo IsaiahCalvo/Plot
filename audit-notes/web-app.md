@@ -4,7 +4,7 @@ Auditor pass on local Nightly. No product code. No PRs.
 
 - Branch under test: `claude/gallant-brahmagupta-12ilw6` @ `85c5d4a9b` (#736 right panel is in)
 - Notes branch: `audit/web-app`
-- Evidence: `qa-evidence` `278ca800d` under `evidence/audit-web-app/`
+- Evidence: `qa-evidence` `e04328bbe` under `evidence/audit-web-app/` (pass 3 was `278ca800d`)
 - How: Vite `http://127.0.0.1:5173/?nightly=1`, `PLOT_JOBS_ROOT=/tmp/plot-audit-jobs`, throwaway job Plot Test / Test.plt
 - Sizes: 1440×900, 1280×800, 390×844, 430×932, 844×390
 - Did not sign in to production or nightly sites. Did not create accounts.
@@ -133,18 +133,88 @@ Same Playwright context, two pages. Tab B: “Audit Math is open in another tab.
 
 Comment on [#749](https://github.com/IsaiahCalvo/Plot/issues/749): `/api/plots` has 4 jobs at first paint; Projects still empty; last-open restores the previous desk.
 
-## Not covered yet (next pass)
+## Pass 4 (floor plan, messy Excel, pen/handles/zoom, competitors)
 
-- Floor plan Place / scale / crop
-- Schedule Excel import / Patching apply / column print
+Local Nightly, same SHA. Jobs: **Audit Plan** (24-119, woodland PNG then demo PDF on B01) and **Audit Math**. Desktop 1440×900. Did not sign in. Walkthru clone 404. Survey guest blocks PDF, so Survey compare is source + Plot live video.
+
+### Floor plan
+
+| Action | ms | Result |
+| --- | --- | --- |
+| CLI place PDF `--fit` | 972 | printed 1/4"=1'-0" |
+| CLI place PNG `--fit` | 914 | OK |
+| CLI crop auto | 827 | honest: drawing fills the page |
+| CLI crop `80,80,900,700` | — | OK |
+| CLI rotate 90 on PNG | 1321 | wraps to `woodland-library.pdf` and turns |
+| CLI scale two points 80' | 757 | 1"=17'-5 1/2" |
+| UI place PNG | 1516 | slow |
+| UI crop two corners | 992 | **entered Viewport** — [#781](https://github.com/IsaiahCalvo/Plot/issues/781) |
+| UI calibrate 40' | 1868–2672 | snaps to 1/16"=1'-0"; form is clear |
+| UI rotate on PNG | — | both 90° items grey, no toast — [#782](https://github.com/IsaiahCalvo/Plot/issues/782) |
+| UI place PDF (different size) | 1818 | dialog **Keep 1/16" = 1'-0"?** / Fit and calibrate. Works as labeled |
+
+Calibrate form: "Type the real length between the two points", Length, live Scale, Set scale. Good. Cover Place of a PNG is a site picture with an honest toast (do not file).
+
+### Messy Excel
+
+| Sheet | Result |
+| --- | --- |
+| Camera title + merged, Block Name on row 3 | FAIL Tag column — [#783](https://github.com/IsaiahCalvo/Plot/issues/783). Desk toast matches CLI (769 ms / 1957 ms) |
+| Camera Cam ID / Room | FAIL, honest |
+| Camera extra cols, good Block Name header | OK Updated 3 Blocks; extra cols skipped |
+| Cable title, Cable Tag on row 2 | OK, skipped Foreman / Pull date |
+| Cable Cable ID | FAIL, honest |
+| BOM title then Item | OK, skipped Supplier / Lead weeks; section headers Blocks/Parts not matched |
+
+### Pen, handles, zoom vs Survey
+
+Live Plot vs Survey source. No live Survey/Walkthru video (Walkthru 404; Survey guest blocks PDF). Side-by-side: `pass4-parity-side-by-side.mp4`.
+
+| | Plot live | Survey source |
+| --- | --- | --- |
+| Corners | 11 px circle, white / `#4a90e2` | `HANDLE_RADIUS` 5.5 (11 px across), same ring |
+| Edge bars | 8 px white square (Rayon) | all primary handles 5.5 r |
+| Rotate | 5.5 r | 5.5 r |
+| Pen | P; stroke becomes a selected CAD shape | P; ink until picked |
+| Highlighter | HL | H |
+| Icons | Lucide (#742) | suite glyphs |
+| Zoom menu | Fit Page / Fit plan / Fit width / height; presets to 400% | 4000% cap |
+| Max zoom | Ctrl++ 2519% then steps **3000%** (`MAX_ZOOM` 30; 4000%@72dpi = 3000%@96dpi) | `ABSOLUTE_MAX_SCALE` 40 |
+| Wheel | copied from Survey (`TRACKPAD_EXPONENT` 0.0125). Viewport: wheel zooms the plan, sheet % stays |
+
+Comments on [#739](https://github.com/IsaiahCalvo/Plot/issues/739), [#743](https://github.com/IsaiahCalvo/Plot/issues/743), [#742](https://github.com/IsaiahCalvo/Plot/issues/742). Do not refile.
+
+### Competitors (layout + BOM)
+
+- **Bluebeam:** Plot clearer for shop-drawing Place / calibrate / crop / title block. Bluebeam clearer for Overlay/Compare and markup photos. Comment on [#758](https://github.com/IsaiahCalvo/Plot/issues/758).
+- **System Surveyor:** Plot clearer on the architect sheet. SS clearer for device photos + auto BOM. Comment on [#761](https://github.com/IsaiahCalvo/Plot/issues/761).
+- **D-Tools SI:** Plot clearer as one app (place → Camera/Cable/BOM/Labor). D-Tools clearer for Visio/AutoCAD-synced priced takeoff. Comment on [#762](https://github.com/IsaiahCalvo/Plot/issues/762).
+
+### Recheck closed + timings
+
+`gh issue list --state closed --label audit` still #32 / #585 / #694. None of this session’s `[Audit-]` issues closed. Nothing to reopen.
+
+Open job still 4.2–4.5 s ([#777](https://github.com/IsaiahCalvo/Plot/issues/777)). Calibrate 1.9–2.7 s jank. Place PNG/PDF 1.5 / 1.8 s. Fit Page 0.57 s.
+
+### Issues filed this pass
+
+| Issue | Prefix | Severity |
+| --- | --- | --- |
+| [#783](https://github.com/IsaiahCalvo/Plot/issues/783) | [Audit-Feature] Camera Excel title row above Block Name | high |
+| [#781](https://github.com/IsaiahCalvo/Plot/issues/781) | [Audit-UX] Crop plan two clicks enter Viewport | high |
+| [#782](https://github.com/IsaiahCalvo/Plot/issues/782) | [Audit-UX] Rotate plan grey on PNG; CLI wraps to PDF | medium |
+
+## Not covered yet (later passes)
+
+- Patching apply / column print
 - Issue PDF contents (CJK already #732/#733; Rev 0/1 files exist, pages not visually read)
 - Import field changes
-- D-Tools SI BOM sync compare
 - Visio stencil drag compare beyond Blocks
 - Keyboard focus order, contrast, reduced motion
 - Phone 430 File clip (390 only for File)
 - Hatch, matchline, pathways, closets wall layout
 - Cover / Legend / Drawing List beyond title-block fields
+- Live Survey/Walkthru desk (Walkthru 404; Survey guest blocks PDF)
 - Agent / AI (`plot` CLI vs desk) — out of this UI pass
 
 ## Feature quality notes for exports
