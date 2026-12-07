@@ -1,0 +1,243 @@
+{
+  "base": "http://127.0.0.1:4176",
+  "loops": 12,
+  "open": {
+    "note": "open",
+    "Nodes": 9076,
+    "JSEventListeners": 1104,
+    "Documents": 3,
+    "JSHeapUsedSize": 111121036,
+    "attached": 3716,
+    "detachedEstimate": 5360,
+    "devices": 0,
+    "jexcel": 0,
+    "tds": 20,
+    "svgs": 434,
+    "scheduleCards": 0,
+    "top": [
+      {
+        "k": "path",
+        "n": 521
+      },
+      {
+        "k": "svg",
+        "n": 434
+      },
+      {
+        "k": "use",
+        "n": 262
+      },
+      {
+        "k": "SPAN",
+        "n": 202
+      },
+      {
+        "k": "circle",
+        "n": 154
+      },
+      {
+        "k": "symbol",
+        "n": 142
+      },
+      {
+        "k": "BUTTON.menu-item",
+        "n": 133
+      },
+      {
+        "k": "rect",
+        "n": 126
+      },
+      {
+        "k": "BUTTON.tile",
+        "n": 118
+      },
+      {
+        "k": "SPAN.tile-fig",
+        "n": 118
+      },
+      {
+        "k": "SPAN.tile-name",
+        "n": 118
+      },
+      {
+        "k": "SPAN.tile-series",
+        "n": 118
+      },
+      {
+        "k": "KBD",
+        "n": 67
+      },
+      {
+        "k": "BUTTON.sheet-tab",
+        "n": 60
+      },
+      {
+        "k": "BUTTON.dock-btn",
+        "n": 37
+      }
+    ]
+  },
+  "openSnap": null,
+  "arms": [
+    {
+      "arm": "drop",
+      "before": {
+        "note": "drop-before",
+        "Nodes": 9076,
+        "JSEventListeners": 1104,
+        "Documents": 3,
+        "JSHeapUsedSize": 111277324,
+        "attached": 3716,
+        "detachedEstimate": 5360,
+        "devices": 0,
+        "jexcel": 0,
+        "tds": 20,
+        "svgs": 434,
+        "scheduleCards": 0,
+        "top": [
+          {
+            "k": "path",
+            "n": 521
+          },
+          {
+            "k": "svg",
+            "n": 434
+          },
+          {
+            "k": "use",
+            "n": 262
+          },
+          {
+            "k": "SPAN",
+            "n": 202
+          },
+          {
+            "k": "circle",
+            "n": 154
+          },
+          {
+            "k": "symbol",
+            "n": 142
+          },
+          {
+            "k": "BUTTON.menu-item",
+            "n": 133
+          },
+          {
+            "k": "rect",
+            "n": 126
+          },
+          {
+            "k": "BUTTON.tile",
+            "n": 118
+          },
+          {
+            "k": "SPAN.tile-fig",
+            "n": 118
+          },
+          {
+            "k": "SPAN.tile-name",
+            "n": 118
+          },
+          {
+            "k": "SPAN.tile-series",
+            "n": 118
+          },
+          {
+            "k": "KBD",
+            "n": 67
+          },
+          {
+            "k": "BUTTON.sheet-tab",
+            "n": 60
+          },
+          {
+            "k": "BUTTON.dock-btn",
+            "n": 37
+          }
+        ]
+      },
+      "after": {
+        "note": "drop-after",
+        "Nodes": 14573,
+        "JSEventListeners": 1131,
+        "Documents": 4,
+        "JSHeapUsedSize": 123677748,
+        "attached": 3719,
+        "detachedEstimate": 10854,
+        "devices": 0,
+        "jexcel": 0,
+        "tds": 20,
+        "svgs": 434,
+        "scheduleCards": 0,
+        "top": [
+          {
+            "k": "path",
+            "n": 521
+          },
+          {
+            "k": "svg",
+            "n": 434
+          },
+          {
+            "k": "use",
+            "n": 262
+          },
+          {
+            "k": "SPAN",
+            "n": 202
+          },
+          {
+            "k": "circle",
+            "n": 154
+          },
+          {
+            "k": "symbol",
+            "n": 142
+          },
+          {
+            "k": "BUTTON.menu-item",
+            "n": 133
+          },
+          {
+            "k": "rect",
+            "n": 126
+          },
+          {
+            "k": "BUTTON.tile",
+            "n": 118
+          },
+          {
+            "k": "SPAN.tile-fig",
+            "n": 118
+          },
+          {
+            "k": "SPAN.tile-name",
+            "n": 118
+          },
+          {
+            "k": "SPAN.tile-series",
+            "n": 118
+          },
+          {
+            "k": "KBD",
+            "n": 67
+          },
+          {
+            "k": "BUTTON.sheet-tab",
+            "n": 60
+          },
+          {
+            "k": "BUTTON.dock-btn",
+            "n": 37
+          }
+        ]
+      },
+      "deltaNodes": 5497,
+      "deltaAttached": 3,
+      "deltaDetached": 5494,
+      "deltaListeners": 27,
+      "snapshot": null
+    }
+  ]
+}

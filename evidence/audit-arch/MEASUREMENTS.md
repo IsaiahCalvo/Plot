@@ -212,6 +212,34 @@ Local largest: `/api/vendor-art` 19,229 KB, art-bundle 6,484 KB, `/api/plots/ope
 
 2,793 loops, 33 min. Nodes 15,242 → 2,240,389. Listeners 1,182 → 120,964. JS heap 114 → 163 MB. Attached ~5k.
 
+## Pass 6 — 2026-12-07 (third watch)
+
+Watch start 11:40:28 UTC. Nightly `59c57b9b1`. Local patch dist at `127.0.0.1:4176`.
+
+### #789 local patch (`leak-patch-schedule.json`, `leak-patch-drop.json`)
+
+Door Schedule 8 loops: Δ nodes +32,485 / Δ listeners +1,016 (unpatched +88,216 / +2,693). Drop+Undo 12 loops: +5,497 nodes / +27 listeners.
+
+### Vendor-art (`vendor-usage.json`)
+
+19,703,453 B disk, gzip 4,014,516 B. Big Hospital usedBytes 0. Sample School: hpe-aruba/AP-635 only, stencil 23,667 B.
+
+### Phone (`phone-breakdown.json`)
+
+toUiMs 19,463. pdfjs end 18,876 ms. print-pdf end 12,904 ms. longTaskMs 3,340. dcl 8,274.
+
+### `.plt` (`plt-format.json`)
+
+parsePlotMs 1,845.4. jsonParseMs 5. serializeMs 12.1. bytes 1,355,013. gzip 463,339. br 427,776. Atomic save holds.
+
+### CDN (`cdn-headers.json`)
+
+Hashed JS: immutable + br + CF HIT. HTML/seed: no-cache DYNAMIC.
+
+### Build
+
+vite build 12.116 s. tsc --noEmit 6.906 s.
+
 ## GitHub issues already covering Japanese PDF drawing
 
 - [#694](https://github.com/IsaiahCalvo/Plot/issues/694) closed: blank Japanese/emoji in Issue PDF (Noto subsetter). Tests `test/issue-pdf-unicode-694.test.ts` pass on this branch.

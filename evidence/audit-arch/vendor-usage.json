@@ -1,0 +1,185 @@
+{
+  "at": "2026-12-07T11:41:54.846647+00:00",
+  "totalBytes": 19703453,
+  "totalGzip": 4014516,
+  "bundles": [
+    {
+      "file": "apc.json",
+      "maker": "apc",
+      "makerName": "APC by Schneider Electric",
+      "bytes": 688023,
+      "gzip": 156475,
+      "stencils": 4,
+      "models": 4
+    },
+    {
+      "file": "fortinet.json",
+      "maker": "fortinet",
+      "makerName": "Fortinet",
+      "bytes": 5302143,
+      "gzip": 1083804,
+      "stencils": 72,
+      "models": 121
+    },
+    {
+      "file": "hpe-aruba.json",
+      "maker": "hpe-aruba",
+      "makerName": "HPE Aruba Networking",
+      "bytes": 6293627,
+      "gzip": 1353118,
+      "stencils": 108,
+      "models": 187
+    },
+    {
+      "file": "leviton.json",
+      "maker": "leviton",
+      "makerName": "Leviton",
+      "bytes": 1710513,
+      "gzip": 317118,
+      "stencils": 77,
+      "models": 101
+    },
+    {
+      "file": "meraki.json",
+      "maker": "meraki",
+      "makerName": "Cisco Meraki",
+      "bytes": 746195,
+      "gzip": 132458,
+      "stencils": 45,
+      "models": 64
+    },
+    {
+      "file": "panduit.json",
+      "maker": "panduit",
+      "makerName": "Panduit",
+      "bytes": 4962952,
+      "gzip": 971543,
+      "stencils": 68,
+      "models": 105
+    }
+  ],
+  "jobs": [
+    {
+      "name": "Big Hospital",
+      "jobBytes": 1355015,
+      "hits": {
+        "apc": {
+          "idHits": 0,
+          "modelHits": 0,
+          "bytes": 688023
+        },
+        "fortinet": {
+          "idHits": 0,
+          "modelHits": 0,
+          "bytes": 5302143
+        },
+        "hpe-aruba": {
+          "idHits": 0,
+          "modelHits": 0,
+          "bytes": 6293627
+        },
+        "leviton": {
+          "idHits": 0,
+          "modelHits": 0,
+          "bytes": 1710513
+        },
+        "meraki": {
+          "idHits": 0,
+          "modelHits": 0,
+          "bytes": 746195
+        },
+        "panduit": {
+          "idHits": 0,
+          "modelHits": 0,
+          "bytes": 4962952
+        }
+      },
+      "usedMakers": [],
+      "usedBytes": 0,
+      "unusedBytes": 19703453,
+      "savePct": 100.0
+    },
+    {
+      "name": "Sample School",
+      "jobBytes": 714791,
+      "hits": {
+        "apc": {
+          "idHits": 0,
+          "modelHits": 0,
+          "bytes": 688023
+        },
+        "fortinet": {
+          "idHits": 0,
+          "modelHits": 0,
+          "bytes": 5302143
+        },
+        "hpe-aruba": {
+          "idHits": 0,
+          "modelHits": 1,
+          "bytes": 6293627
+        },
+        "leviton": {
+          "idHits": 0,
+          "modelHits": 0,
+          "bytes": 1710513
+        },
+        "meraki": {
+          "idHits": 0,
+          "modelHits": 0,
+          "bytes": 746195
+        },
+        "panduit": {
+          "idHits": 0,
+          "modelHits": 0,
+          "bytes": 4962952
+        }
+      },
+      "usedMakers": [
+        "hpe-aruba"
+      ],
+      "usedBytes": 6293627,
+      "unusedBytes": 13409826,
+      "savePct": 68.1
+    },
+    {
+      "name": "Demo job",
+      "jobBytes": 566237,
+      "hits": {
+        "apc": {
+          "idHits": 0,
+          "modelHits": 0,
+          "bytes": 688023
+        },
+        "fortinet": {
+          "idHits": 0,
+          "modelHits": 0,
+          "bytes": 5302143
+        },
+        "hpe-aruba": {
+          "idHits": 0,
+          "modelHits": 0,
+          "bytes": 6293627
+        },
+        "leviton": {
+          "idHits": 0,
+          "modelHits": 0,
+          "bytes": 1710513
+        },
+        "meraki": {
+          "idHits": 0,
+          "modelHits": 0,
+          "bytes": 746195
+        },
+        "panduit": {
+          "idHits": 0,
+          "modelHits": 0,
+          "bytes": 4962952
+        }
+      },
+      "usedMakers": [],
+      "usedBytes": 0,
+      "unusedBytes": 19703453,
+      "savePct": 100.0
+    }
+  ]
+}

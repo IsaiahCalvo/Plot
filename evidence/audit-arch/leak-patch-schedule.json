@@ -1,0 +1,243 @@
+{
+  "base": "http://127.0.0.1:4176",
+  "loops": 8,
+  "open": {
+    "note": "open",
+    "Nodes": 10941,
+    "JSEventListeners": 1195,
+    "Documents": 5,
+    "JSHeapUsedSize": 111940896,
+    "attached": 4897,
+    "detachedEstimate": 6044,
+    "devices": 0,
+    "jexcel": 0,
+    "tds": 1025,
+    "svgs": 443,
+    "scheduleCards": 1,
+    "top": [
+      {
+        "k": "path",
+        "n": 537
+      },
+      {
+        "k": "svg",
+        "n": 443
+      },
+      {
+        "k": "TD.readonly",
+        "n": 396
+      },
+      {
+        "k": "TD",
+        "n": 364
+      },
+      {
+        "k": "use",
+        "n": 263
+      },
+      {
+        "k": "SPAN",
+        "n": 205
+      },
+      {
+        "k": "TD.jss_dropdown",
+        "n": 198
+      },
+      {
+        "k": "circle",
+        "n": 158
+      },
+      {
+        "k": "symbol",
+        "n": 142
+      },
+      {
+        "k": "BUTTON.menu-item",
+        "n": 133
+      },
+      {
+        "k": "rect",
+        "n": 127
+      },
+      {
+        "k": "BUTTON.tile",
+        "n": 118
+      },
+      {
+        "k": "SPAN.tile-fig",
+        "n": 118
+      },
+      {
+        "k": "SPAN.tile-name",
+        "n": 118
+      },
+      {
+        "k": "SPAN.tile-series",
+        "n": 118
+      }
+    ]
+  },
+  "openSnap": null,
+  "arms": [
+    {
+      "arm": "schedule",
+      "before": {
+        "note": "schedule-before",
+        "Nodes": 10941,
+        "JSEventListeners": 1195,
+        "Documents": 5,
+        "JSHeapUsedSize": 112081792,
+        "attached": 4897,
+        "detachedEstimate": 6044,
+        "devices": 0,
+        "jexcel": 0,
+        "tds": 1025,
+        "svgs": 443,
+        "scheduleCards": 1,
+        "top": [
+          {
+            "k": "path",
+            "n": 537
+          },
+          {
+            "k": "svg",
+            "n": 443
+          },
+          {
+            "k": "TD.readonly",
+            "n": 396
+          },
+          {
+            "k": "TD",
+            "n": 364
+          },
+          {
+            "k": "use",
+            "n": 263
+          },
+          {
+            "k": "SPAN",
+            "n": 205
+          },
+          {
+            "k": "TD.jss_dropdown",
+            "n": 198
+          },
+          {
+            "k": "circle",
+            "n": 158
+          },
+          {
+            "k": "symbol",
+            "n": 142
+          },
+          {
+            "k": "BUTTON.menu-item",
+            "n": 133
+          },
+          {
+            "k": "rect",
+            "n": 127
+          },
+          {
+            "k": "BUTTON.tile",
+            "n": 118
+          },
+          {
+            "k": "SPAN.tile-fig",
+            "n": 118
+          },
+          {
+            "k": "SPAN.tile-name",
+            "n": 118
+          },
+          {
+            "k": "SPAN.tile-series",
+            "n": 118
+          }
+        ]
+      },
+      "after": {
+        "note": "schedule-after",
+        "Nodes": 43426,
+        "JSEventListeners": 2211,
+        "Documents": 5,
+        "JSHeapUsedSize": 119114664,
+        "attached": 3717,
+        "detachedEstimate": 39709,
+        "devices": 0,
+        "jexcel": 0,
+        "tds": 20,
+        "svgs": 434,
+        "scheduleCards": 0,
+        "top": [
+          {
+            "k": "path",
+            "n": 521
+          },
+          {
+            "k": "svg",
+            "n": 434
+          },
+          {
+            "k": "use",
+            "n": 262
+          },
+          {
+            "k": "SPAN",
+            "n": 202
+          },
+          {
+            "k": "circle",
+            "n": 154
+          },
+          {
+            "k": "symbol",
+            "n": 142
+          },
+          {
+            "k": "BUTTON.menu-item",
+            "n": 133
+          },
+          {
+            "k": "rect",
+            "n": 126
+          },
+          {
+            "k": "BUTTON.tile",
+            "n": 118
+          },
+          {
+            "k": "SPAN.tile-fig",
+            "n": 118
+          },
+          {
+            "k": "SPAN.tile-name",
+            "n": 118
+          },
+          {
+            "k": "SPAN.tile-series",
+            "n": 118
+          },
+          {
+            "k": "KBD",
+            "n": 67
+          },
+          {
+            "k": "BUTTON.sheet-tab",
+            "n": 60
+          },
+          {
+            "k": "BUTTON.dock-btn",
+            "n": 37
+          }
+        ]
+      },
+      "deltaNodes": 32485,
+      "deltaAttached": -1180,
+      "deltaDetached": 33665,
+      "deltaListeners": 1016,
+      "snapshot": null
+    }
+  ]
+}

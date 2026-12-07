@@ -1,0 +1,43 @@
+{
+  "parsePlotMs": 1845.4,
+  "jsonParseMs": 5,
+  "serializeMs": 12.1,
+  "bytes": 1355013,
+  "gzip": 463339,
+  "br": 427776,
+  "keys": [
+    "kind",
+    "version",
+    "project",
+    "sections",
+    "stencil",
+    "deviceDeleteMode",
+    "layers",
+    "groups",
+    "selection",
+    "duplicateBringDevices",
+    "scheduleView",
+    "scheduleCopies",
+    "patchingTableStyle",
+    "lastOpenSheetId",
+    "symbolSizeIn",
+    "symbolSizeEdition",
+    "tagSizePt",
+    "devices",
+    "notesLive",
+    "tagCounters",
+    "cableTypes",
+    "typicals",
+    "tagStyle",
+    "front",
+    "issues",
+    "cableRuns",
+    "schedulesOff",
+    "layout"
+  ],
+  "devices": 501,
+  "midSave": {
+    "abortTempDoesNotTouchTarget": true,
+    "afterAtomicSame": true
+  }
+}

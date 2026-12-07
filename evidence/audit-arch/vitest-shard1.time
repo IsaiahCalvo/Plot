@@ -1,0 +1,5 @@
+elapsed=524.201
+files=329
+tests=2255
+failed_files=15
+note=ran on patched /tmp/plot-patch-789 tree, not Nightly
