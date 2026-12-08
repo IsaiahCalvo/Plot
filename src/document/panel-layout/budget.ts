@@ -88,7 +88,20 @@ export function hasLatchRetraction(spec: Pick<TypicalSpec, "parts"> | undefined)
  * says Off, when the main lock supply is big enough (Isaiah, 2026-10-02).
  */
 export function localExitSupply(door: Pick<JobDoor, "wiring" | "members">): boolean {
-  return hasLatchRetraction(door.wiring) && !door.members.some((m) => /^(off|no|none|main)/i.test(deviceField(m, "exitSupply").trim()));
+  return hasLatchRetraction(door.wiring) && !qelOnLockSupply(door.wiring) && !door.members.some((m) => /^(off|no|none|main)/i.test(deviceField(m, "exitSupply").trim()));
+}
+
+/**
+ * The Typical runs its exit device's QEL power straight to the closet's lock power supply and draws no local supply
+ * (no PS914): its drawing says the lock supply carries the QEL, so the panel gives it a lock output and the Power
+ * Budget counts it. A2 and A3 (library A61, A62) home L4 "To Lock Power Supply" and say "give it its own fused 24 V
+ * output"; the real set's one-line puts the door lock power supply in the telecom room (blind test set 10 job 02, answer
+ * G002; round 3 gap: LPS1-1-01 read 0 mA, KAL-612 fix 170). A door that draws a PS914 (550 Madison SEC-L07) stays local.
+ */
+export function qelOnLockSupply(spec: Pick<TypicalSpec, "parts" | "cables"> | null | undefined): boolean {
+  if (!spec || spec.parts.some((p) => p.kind === "powerSupply")) return false;
+  const qel = new Set(spec.parts.filter((p) => p.kind === "exitDevice").map((p) => p.id));
+  return spec.cables.some((cable) => /lock power/i.test(cable.home ?? "") && cable.conductors.some((k) => k.to.some((t) => qel.has(t.part) && /^QEL\b/i.test(t.terminal))));
 }
 
 /**

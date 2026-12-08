@@ -2960,3 +2960,59 @@ Open: a conduit drop to each door frame and a route from a vestibule detail to i
 | test/agent-cli-closets.test.ts:33 | `SW (By EDC)` (typed by the user) | `SW (By Contractor)` (printed) | Same; old words read, new words print |
 | test/kal612-fixes-164-gear.test.ts:80 | `--by is others, owner, edc or plot` | `--by is others, owner, contractor or plot` | Same |
 | test/kal612-fixes-117.test.ts:119 | `--patch-panels edc.` | `--patch-panels contractor.` | Same |
+
+## KAL-612 fix 169 (blind test set 10 round 3, item 169: intrusion, access, paging)
+
+| Rule | Evidence | Plot's rule |
+| --- | --- | --- |
+| A kept NAPCO point on new cable takes wiring hours, and its old wire comes out | Ptarmigan ES (set 10 job 04) E001: "replace all ... and all associated wiring", "existing raceway that contained security wiring may be reused"; E201 and E202 note 1: "connect single point zone module to the BSLC bus using new wiring", "reconnect door contact to module". Round 3: labor 135 h against the tester's 180 to 220 h; the note said kept sensors reuse their old wire while they took new cable | A kept point with a new cable takes the new wiring hours (as before) and the note says so. A kept point on a NAPCO BSLC loop also takes `demo.alarm.wire`, 1 h a run, to pull the old wire back to the old panel. Ptarmigan 134.85 to 200.85 h. Fix 167's row above ("its old wire stays") now holds only for a kept point with no new cable |
+| A kept door operator leaves no hole in labor | Anchorage access (set 10 job 02) round 3: `labor show` listed 7 operators under No rate where 5 were kept | `labor show` skips an operator row a kept Device keeps, as the BOM does |
+| Release and lockdown buttons have a part and a rate | Ravenwood ES (set 10 job 03) round 3: A57 and A58 printed TBD on the BOM and had no labor rate. Dortronics data sheet 0L-5211MGXE1 (5211 mushroom pushbutton: MP23 momentary 1 N.O. 1 N.C., /B black cap, xE6 engraved plate). STI product page SS2422LD-EN (Stopper Station, shield, blue, key to reset, LOCKDOWN, 2 form C); EDC's LENSLD1 is STI SS2400LD-EN, the same family (drawn-part-checks.ts). EDC access calculator (Mt Holly Brainerd calc xlsx) DPI ONLY column: H6 monitor only 0.25 h, H8 new wiring 2 h, H9 distance | A57 buys a Dortronics 5211-MP23/BXE6, A58 an STI SS2422LD-EN. Each button takes `ac.button.mount` (0.25 h, H6), `ac.button.wire` (2 h, H8) when it runs a new cable, and the distance step (0.5, 1, 2 h), plus the per-input set-up. Ravenwood 621.17 to 632.12 h, no rate holes |
+| The NAPCO loop length reads the Devices' cable, and a run can be split | NAPCO tech FAQ 460 (18 AWG 2,000, 1,250, 625 ft). Ptarmigan round 3: E2 (18/2) typed on the contacts still read as 22 AWG; no way to split a 945 ft run | Each run takes its own thinnest wire, a Device's own cable before its Typical's, and its own length limit. New field BSLC Run (`--slcRun 1` to 99): modules with the same number chain on their own run. Ptarmigan: E2 on DPC-1-01 to DPC-1-21 clears that run; `--slcRun 2` on GB-1-01 to GB-1-08 splits 945 ft into 545 and 615 ft |
+| One BSLC run is one riser group | Ptarmigan E401: one line from SLC OUT "to additional devices"; round 3: the riser split one run's G1 count between door contacts and monitor points | Door contacts and monitor points on one BSLC run share one riser group ("To Door Contacts and Monitor Points (Typ. of n):"), so the G1 count is the run's. Ptarmigan reads (3) G1 and (3) D4 |
+| A bridged NQ-A G2 channel can run 25 V | Bogen spec sheets 740-00153C (NQ-A4060/4120/4300-G2) and 740-00152D (NQ-A2060/2120/2300-G2): "2-Ch. Bridged Mode 120W @ 70V/25V/8 ohms"; row "A Nyquist NQ-A G2 on one or two zones" above. Ravenwood round 3: 33 tap findings on kept 25 V speakers on a bridged channel | `job check` takes a channel's voltage from its zone's taps; only an unbridged channel is 25 V for sure. Ravenwood 33 findings to 0 |
+| A kept speaker keeps its line's voltage | Ravenwood E-sheets give no voltage for the kept corridor speakers; Plot's 2 W @ 25 V default comes from new indoor zones (OWNCS, Schroth, New Hanover) | A speaker that is not new work takes no default tap; `device status existing` clears a 2 or 4 W @ 25 V tap Plot gave at add time and says so |
+
+### Owner's calls (fix 169)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Hours to take out a kept sensor's old wire | No EDC calculator row for alarm wire removal. Half of AC_DPI H8 (2 h new wiring) is 1 h; Mike Holt's guidance puts removal at a fraction of install | 1 h a run, on NAPCO BSLC points only. Bosch POPIT kept points (Begich, set 9 job 03) get none, so Begich's hours stay 446.25 |
+| Which release button and lockdown station | Many makers fit; Ravenwood names no part. EDC sells STI stations as LENSLD1 | Dortronics 5211-MP23/BXE6 (stocked black mushroom, engraved) and STI SS2422LD-EN (the stocked LOCKDOWN Stopper) |
+| A kept speaker's tap | Ravenwood shows none; a 25 V default would be a guess | Blank: the Typical's 1 W @ 70 V, field verify. Type `--tap` when known |
+
+## KAL-612 fix 170 (blind test set 10 round 3: words, symbols and access)
+
+| Rule | Evidence | Plot's rule |
+| --- | --- | --- |
+| A monitor point's plan symbol | Set 10 job 04 (Ptarmigan ES) round 3 gap 7: the MP Blocks (I49, door contact figure) printed "DPC" on B02, so a boiler relay read as a door contact. Coffman's E001 legend gives each relay its own code (BO boiler fail relay, PL phase loss relay) beside DC door contact | A monitor point Typical (I36, I37, I49, a copy, or MP-xx-yy) on the door contact figure prints its Block's code (MP) in both symbol sets; the Legend reads "Monitor point" |
+| I57's Block in `block find` | Job 04 round 3 gap 7: I57 (NAPCO panel with StarLink) listed figure equipment, Other, EQ, where I43 listed alarmPanel, Intrusion, BP; I57's run is tagged BP-xx-yy | An alarm Typical with no role by code takes its cable rule's prefix role |
+| A kept operator on the door detail | Set 10 job 02 (ASD three schools) G001 Door Hardware Schedule keeps the operators at Romig R147 and West C101 and A126; round 3 gap 3: A2/A3 keyed the LCN 4642 on every door though the BOM bought only Begich 101-A's | The operator row names the doors that keep theirs, "(existing at ...)", or "(existing)" when all do; the BOM was already right |
+| `device status --help` and operator | Job 02 round 3 bug 2 | Usage and summary list operator |
+| `gear list`'s `by` | Set 10 job 01 (Worcester) round 3: `gear list` still replied "by": "edc"; Worcester TY-010 marks the party "BY SECURITY SYSTEM CONTRACTOR". Fix 168 left this as an owner's call; this brief asked for it | `by` reads contractor; `--by edc` and old files still read as contractor |
+| One Signo on A1 and A3 | Job 01 round 3: after two `swap-part --as` calls A1 read "..., OSDP, +24 VDC, 20NKS-00-000000" and A3 the same without "+24 VDC". HID Signo Install Guide PLT-03704 p3: terminal 1 "+VDC" at 12 V DC; "+24" was SE-011's own reader label | A Signo swap takes HID's words and carries no voltage from the old row |
+| A QEL run homed to the lock supply | Job 02 round 3 bug 4: LPS1-1-01 read 0 mA on Begich ACP-1-01 though A2's L4 homes "To Lock Power Supply" and its note says "give it its own fused 24 V output"; the answer's G002 one-line puts the door lock power supply in the telecom room. Plot did not see the QEL run as a lock run (its terminals are QEL 1 and QEL 2, not + and -) and took every QEL as on a local PS914 | A door whose Typical homes its QEL run to the lock supply and draws no PS914 gets a lock output, and the lock supply counts the QEL. A Typical that draws a PS914 (550 Madison SEC-L07), or a door marked Exit Device Supply, stays as the 2026-10-02 ruling set it |
+| The master station's run "in IDF" | Job 02 round 3 bug 5: K02 said the CAT 6 ends "to Patch Panel in IDF"; the job has no IDF and each school's master lands in its own main closet | A non-network Typical's "in IDF" words name the closet(s) its Devices land in (up to three, else "Telecom Room"), on a job with no IDF closet |
+
+### Owner's calls (fix 170)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| QEL power on the closet lock supply or a local PS914 | For local: the 2026-10-02 ruling (550 Madison draws a PS914 at the door). For the closet: A61/A62 draw the QEL run to the lock supply, and job 02's one-line puts the lock supply in the telecom room | The drawing decides: a Typical that runs the QEL to the lock supply and draws no PS914 loads the lock supply; every other QEL door stays local |
+
+### Old tests updated with the owner's OK (2026-12-02)
+
+| Test (file:line) | Old value | New value | Evidence |
+| --- | --- | --- | --- |
+| test/kal875-engineering-parity.test.ts:176 | `expect(...).toContain(warning)` (an untyped bridged channel read as 70 V, so a 25 V tap warned) | `.not.toContain(warning)` | Bogen spec sheet 740-00153C: "2-Ch. Bridged Mode 120W @ 70V/25V/8 ohms"; the row above |
+
+| test/kal612-fixes-135.test.ts:168 | `by: "edc"` | `by: "contractor"` | Worcester TY-010 "BY SECURITY SYSTEM CONTRACTOR" (set 10 job 01) |
+| test/kal805-owners-panel.test.ts:50 | `"edc"` | `"contractor"` | Same |
+| test/kal-677-nvr-by-edc.test.ts:29 | `"edc"` | `"contractor"` | Same |
+| test/kal612-fixes-164-gear.test.ts:52, 80 | `"edc"` | `"contractor"` | Same |
+| test/kal612-fixes-145.test.ts:132 | `"edc"` | `"contractor"` | Same |
+| test/kal612-fixes-164.test.ts:117, 127, 134 | `"edc"` | `"contractor"` | Same |
+| test/a39-relay-closet.test.ts:26 | `"edc"` (two rows) | `"contractor"` | Same |
+| test/kal708-edc-network.test.ts:34 | `"edc"` | `"contractor"` | Same |
+| test/rebuild-gaps-172-left.test.ts:97 | `/edc/i` | `/contractor/i` | Same |
+| test/kal612-fixes-163-bugs.test.ts:43 | `..., OSDP, +24 VDC, 20NKS-00-000000` | `..., OSDP, 20NKS-00-000000` | HID Signo Install Guide PLT-03704 p3: "+VDC", 12 V DC; set 10 job 01 round 3 (A1 and A3 must match) |

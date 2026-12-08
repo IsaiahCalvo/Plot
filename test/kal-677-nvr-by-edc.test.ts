@@ -25,7 +25,8 @@ describe("the recorder for new non-Verkada cameras is EDC's", () => {
     await ok("closet", "add", "N", "--floor", "1", "--name", "MDF", "--room", "Office 1");
     await ok("device", "add", "N", "--block", "i-PRO WV-S25500-V3LN", "--sheet", "B01", "--at", "5,5", "--at", "8,5");
     const { box, warnings } = await nvrOf("N");
-    expect(box.by).toBe("edc");
+    // gear list names the furnishing party "contractor", as Worcester TY-010 reads "BY SECURITY SYSTEM CONTRACTOR" (owner OK 2026-12-02).
+    expect(box.by).toBe("contractor");
     // fix 160 item 1: app words name no contractor (blind test 9 job 03 gaps.md item 4), owner OK 2026-12-02
     expect(warnings).toContain("NVR-1 in MDF (Office 1) records new cameras, so you supply it, but it has no model yet. Pick its model: the Storage and Bandwidth table gives the storage it needs.");
     await ok("gear", "set", "N", "MDF", "NVR-1", "--model", "NVR-RL-1-48TB-V8");

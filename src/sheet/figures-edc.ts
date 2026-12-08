@@ -197,7 +197,8 @@ export function edcArt(id: PlanSymbolId, exterior: boolean, model: string): stri
       // The BZ32 is round: a red disc with a white flash.
       return `${ring(pen("#7f0000", 1), 12, 12, 8, exterior ? "#ff0000" : "#ff6666")}${shape(pen("#ffffff", 0.5), "M13.4 6.6 L8.8 12.6 H11.8 L10.4 17.4 L15.2 11.2 H12.2 Z", "#ffffff")}`;
     case "alarmContact":
-      return `${box(pen("#d62828", 1.1), 4.5, 8, 15, 8, "#ffffff")}${hatchRect(4.5, 8, 15, 8, 1.3, "#d62828", 0.35)}${letters(pen("#7f0000", 0.9), "A", 12, 12, 4.6, 0.9)}`;
+      // A monitor point letters its Block's code in the box ("MP") where a door contact letters A (fix 170).
+      return `${box(pen("#d62828", 1.1), 4.5, 8, 15, 8, "#ffffff")}${hatchRect(4.5, 8, 15, 8, 1.3, "#d62828", 0.35)}${/^[A-Z]{2,4}$/.test(model) ? letters(pen("#7f0000", 0.9), model, 12, 12, model.length > 2 ? 3.4 : 4.2, 0.9) : letters(pen("#7f0000", 0.9), "A", 12, 12, 4.6, 0.9)}`;
     case "alarmMotion":
       return `${box(pen("#7f0000", 1.2), 4.5, 6, 15, 12.5, exterior ? "#ffffff" : "#ffd6d6")}${line(pen("#d62828", 1.2), "M4.5 6 L12 18.5 L19.5 6 M4.5 13 L12 18.5 L19.5 13")}`;
     case "alarmGlass":

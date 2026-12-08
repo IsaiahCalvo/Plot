@@ -20,6 +20,8 @@ import {
   extenderProblem,
   wireGuardProblem,
   wireGuardValue,
+  slcRunProblem,
+  slcRunValue,
   lockPowerProblem,
   leavesProblem,
   leavesValue,
@@ -338,6 +340,7 @@ function rowOf(document: ScheduleHost, device: Device, hardware?: DoorHardware, 
     kept: deviceField(device, "kept"),
     alarmArea: deviceField(device, "alarmArea"),
     wireGuard: deviceField(device, "wireGuard"),
+    slcRun: deviceField(device, "slcRun"),
     reader: hardware?.reader.join(", ") ?? "",
     contact: hardware?.contact.join(", ") ?? "",
     rex: hardware?.rex.join(", ") ?? "",
@@ -784,7 +787,7 @@ function shownMounting(document: ScheduleHost, device: Device, field: ScheduleFi
 
 /** Why a file's cell can't be used, or null. Only Mount Height is checked, as the desk checks it. */
 function badCell(field: string, value: string): string | null {
-  return field === "mountHeight" ? mountHeightProblem(value) : field === "tap" ? tapProblem(value) : field === "reach" ? reachProblem(value) : field === "extender" ? extenderProblem(value) : field === "wireGuard" ? wireGuardProblem(value) : field === "lockPower" ? lockPowerProblem(value) : field === "link" ? linkProblem(value) : field === "leaves" ? leavesProblem(value) : field === "spot" ? spotProblem(value) : field === "kept" ? keptProblem(value) : field === "cableLength" ? cableLengthProblem(value) : null;
+  return field === "mountHeight" ? mountHeightProblem(value) : field === "tap" ? tapProblem(value) : field === "reach" ? reachProblem(value) : field === "extender" ? extenderProblem(value) : field === "wireGuard" ? wireGuardProblem(value) : field === "slcRun" ? slcRunProblem(value) : field === "lockPower" ? lockPowerProblem(value) : field === "link" ? linkProblem(value) : field === "leaves" ? leavesProblem(value) : field === "spot" ? spotProblem(value) : field === "kept" ? keptProblem(value) : field === "cableLength" ? cableLengthProblem(value) : null;
 }
 
 /** The Block a Type typed or picked for this Device names, or none: the same lookup the Type edit makes. */
@@ -815,9 +818,9 @@ export function editScheduleFieldOn(input: {
   }
   if (isDeviceFieldKey(input.field)) {
     const key = input.field;
-    const problem = key === "mountHeight" ? mountHeightProblem(input.value) : key === "tap" ? tapProblem(input.value) : key === "reach" ? reachProblem(input.value) : key === "extender" ? extenderProblem(input.value) : key === "wireGuard" ? wireGuardProblem(input.value) : key === "lockPower" ? lockPowerProblem(input.value) : key === "link" ? linkProblem(input.value) : key === "leaves" ? leavesProblem(input.value) : key === "spot" ? spotProblem(input.value) : key === "kept" ? keptProblem(input.value) : key === "cableLength" ? cableLengthProblem(input.value) : null;
+    const problem = key === "mountHeight" ? mountHeightProblem(input.value) : key === "tap" ? tapProblem(input.value) : key === "reach" ? reachProblem(input.value) : key === "extender" ? extenderProblem(input.value) : key === "wireGuard" ? wireGuardProblem(input.value) : key === "slcRun" ? slcRunProblem(input.value) : key === "lockPower" ? lockPowerProblem(input.value) : key === "link" ? linkProblem(input.value) : key === "leaves" ? leavesProblem(input.value) : key === "spot" ? spotProblem(input.value) : key === "kept" ? keptProblem(input.value) : key === "cableLength" ? cableLengthProblem(input.value) : null;
     if (problem) throw new Error(problem);
-    const typed = key === "reach" ? reachValue(input.value) : key === "extender" ? extenderValue(input.value) : key === "wireGuard" ? wireGuardValue(input.value) : key === "lockPower" ? lockPowerValue(input.value) : key === "link" ? linkValue(input.value) : key === "leaves" ? leavesValue(input.value) : key === "spot" ? spotValue(input.value) : key === "kept" ? keptValue(input.value) : key === "cableLength" ? (cableLengthTbd(input.value) ? "TBD" : String(typedCableFeet(input.value) ?? "")) : input.value.trim();
+    const typed = key === "reach" ? reachValue(input.value) : key === "extender" ? extenderValue(input.value) : key === "wireGuard" ? wireGuardValue(input.value) : key === "slcRun" ? slcRunValue(input.value) : key === "lockPower" ? lockPowerValue(input.value) : key === "link" ? linkValue(input.value) : key === "leaves" ? leavesValue(input.value) : key === "spot" ? spotValue(input.value) : key === "kept" ? keptValue(input.value) : key === "cableLength" ? (cableLengthTbd(input.value) ? "TBD" : String(typedCableFeet(input.value) ?? "")) : input.value.trim();
     return input.document.devices.map((item) => (item.id === device.id ? withDeviceField(item, key, typed) : item));
   }
   const kind: ScheduleKind | null = deviceMatchesSchedule(input.document.stencil, device, "camera")
@@ -978,6 +981,7 @@ export const FIELD_HEADER: { readonly [Key in DeviceFieldKey]: string } = {
   kept: "Existing, kept",
   alarmArea: "Alarm Area",
   wireGuard: "Wire Guard",
+  slcRun: "BSLC Run",
   link: "Wireless Link",
 };
 

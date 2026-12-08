@@ -1,4 +1,4 @@
-import { deviceField, findBlock, typedCableFeet, type Device } from "../device.ts";
+import { deviceField, findBlock, slcRunValue, typedCableFeet, type Device } from "../device.ts";
 import { homeClosetOf, runRoute } from "../set-schedules/where.ts";
 import type { SetScheduleHost } from "../set-schedules/table.ts";
 import { rawRunAllowanceFt } from "../cable-allowances.ts";
@@ -379,7 +379,7 @@ export type SlcLoop = {
   readonly modules: number;
   readonly awg: number;
   readonly limitFt: number;
-  readonly runs: readonly { readonly feet: number; readonly points: readonly Device[] }[];
+  readonly runs: readonly { readonly feet: number; readonly points: readonly Device[]; readonly awg: number; readonly limitFt: number }[];
 };
 
 export type IntrusionPlan = {
@@ -855,21 +855,29 @@ function chainSlcLoop(host: Pick<SystemHost, "stencil" | "typicals">, head: Devi
   const groups = new Map<string, Device[]>();
   for (const device of members) {
     const code = typicalOfDevice(host, device)?.wiring?.cables.find((cable) => cable.code)?.code ?? "";
-    const key = `${closetOf(device) ?? closetOf(head) ?? ""}|${code}`;
+    // A run typed on the module (`--slcRun 2`) starts its own chain from the panel (KAL-612 fix 169).
+    const key = `${closetOf(device) ?? closetOf(head) ?? ""}|${code}|${slcRunValue(deviceField(device, "slcRun"))}`;
     groups.set(key, [...(groups.get(key) ?? []), device]);
   }
-  const runs: { feet: number; points: Device[] }[] = [];
-  // The thinnest wire on the loop sets its length (a higher AWG number is a thinner wire).
+  const runs: { feet: number; points: Device[]; awg: number; limitFt: number }[] = [];
+  // The thinnest wire on the loop sets its length (a higher AWG number is a thinner wire), and each run's own thinnest
+  // wire sets that run's: FAQ 460 gives a length "per loop home run" by its wire size. Heavier cable typed on one run's
+  // Devices clears that run (blind test set 10 job 04 round 3 gap 4: the check read only the Typical's G1).
   let awg = 0;
   for (const group of groups.values()) {
-    awg = Math.max(awg, loopAwg(host, group[0]!));
-    let run: { feet: number; points: Device[] } | undefined;
+    let run: { feet: number; points: Device[]; awg: number; limitFt: number } | undefined;
     for (const step of popitChain(host, group, feetOf)) {
-      if (!step.prev || !run) runs.push((run = { feet: 0, points: [] }));
+      if (!step.prev || !run) runs.push((run = { feet: 0, points: [], awg: 0, limitFt: 0 }));
       run.feet += step.feet ?? 0;
       run.points.push(step.device);
+      run.awg = Math.max(run.awg, loopAwg(host, step.device));
       links.set(step.device.id, { prev: step.prev, feet: step.feet, board: head.name, bus: "BSLC" });
     }
+  }
+  for (const run of runs) {
+    run.awg ||= 22;
+    run.limitFt = napcoSlcRunFt(run.awg, members.length);
+    awg = Math.max(awg, run.awg);
   }
   awg ||= 22;
   return { panel: head.name, loop, modules: members.length, awg, limitFt: napcoSlcRunFt(awg, members.length), runs };
@@ -910,11 +918,15 @@ export function popitLoopLimitFt(host: object, device: Device): number {
   return POPIT_LOOP_FT[loopAwg(host, device)] ?? POPIT_LOOP_FT[22]!;
 }
 
-/** The wire size of a single-point module's loop cable: its first coded cable's Cable Type, 22 AWG when it names none. */
+/**
+ * The wire size of a single-point module's loop cable: the cable typed on the Device (`device set --cable E2`), else its
+ * Typical's first coded cable, by its Cable Type; 22 AWG when it names none.
+ */
 function loopAwg(host: object, device: Device): number {
+  const types = (host as { cableTypes?: readonly { id?: string; code: string; description?: string; name?: string }[] }).cableTypes ?? [];
+  const own = device.cable?.kind === "list" ? device.cable.items.map((item) => types.find((one) => one.id === item.cableTypeId)?.code).find(Boolean) : undefined;
   const cables = typicalOfDevice(host as Pick<SystemHost, "stencil" | "typicals">, device)?.wiring?.cables ?? [];
-  const code = cables.find((cable) => cable.code)?.code ?? "G1";
-  const types = (host as { cableTypes?: readonly { code: string; description?: string; name?: string }[] }).cableTypes ?? [];
+  const code = own ?? cables.find((cable) => cable.code)?.code ?? "G1";
   const type = types.find((one) => one.code.trim().toUpperCase() === code.toUpperCase());
   return Number(/(\d{2})\s*AWG/i.exec(`${type?.name ?? ""} ${type?.description ?? ""}`)?.[1] ?? 22);
 }
@@ -1072,11 +1084,11 @@ export function alarmChecks(host: Pick<SystemHost, "stencil" | "typicals" | "dev
   // A NAPCO BSLC run stays within NAPCO's length for its wire size and the modules on its loop (tech FAQ 460): 22 AWG
   // takes 750 ft with up to 42 modules, 500 ft with 84, 250 ft with 126 (KAL-612 fixes 167 item 1).
   for (const loop of plan.slcLoops ?? []) {
-    const long = loop.runs.filter((run) => run.feet > loop.limitFt);
+    const long = loop.runs.filter((run) => run.feet > run.limitFt);
     if (long.length === 0) continue;
-    const worst = Math.max(...long.map((run) => run.feet));
-    const heavier = loop.awg > 18 ? ` On 18 AWG it takes ${ft(napcoSlcRunFt(18, loop.modules))}.` : "";
-    out.push(finding("alarm", "info", `slc-run-${loop.panel}-${loop.loop}`, `${loop.panel} BSLC ${loop.loop} has ${loop.modules} single-point modules, and ${long.length === 1 ? "one run is" : `${long.length} runs are`} longer than NAPCO allows: ${ft(worst)} where ${loop.awg} AWG takes ${ft(loop.limitFt)} a run.${heavier} Use heavier loop cable, or start more runs from the panel.`, long.flatMap((run) => run.points)));
+    const worst = long.reduce((a, b) => (b.feet > a.feet ? b : a));
+    const heavier = worst.awg > 18 ? ` On 18 AWG it takes ${ft(napcoSlcRunFt(18, loop.modules))}.` : "";
+    out.push(finding("alarm", "info", `slc-run-${loop.panel}-${loop.loop}`, `${loop.panel} BSLC ${loop.loop} has ${loop.modules} single-point modules, and ${long.length === 1 ? "one run is" : `${long.length} runs are`} longer than NAPCO allows: ${ft(worst.feet)} where ${worst.awg} AWG takes ${ft(worst.limitFt)} a run.${heavier} Set heavier cable on ${long.length === 1 ? "that run's" : "those runs'"} modules, or split ${long.length === 1 ? "it" : "them"}: give some modules another BSLC Run number.`, long.flatMap((run) => run.points)));
   }
   if (lost.length > 0) out.push(finding("alarm", "fail", "no-zone", `No free zone: ${lost.map((p) => p.device.name).join(", ")} ${lost.length === 1 ? "lands" : "land"} on no alarm board. ${boschJob || dscJob ? "The panel has all the expanders it takes. Add a panel, or type another panel in their Panel field." : `Add a BE32 expander near ${lost.length === 1 ? "it" : "them"}.`}`, lost.map((p) => p.device)));
   // A DSC output module (Type I24) rides Corbus on a DSC panel: without one, the BOM buys an HSM2204 the schedule cannot connect.

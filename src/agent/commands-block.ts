@@ -58,6 +58,18 @@ export function shownMatches(rows: readonly LibraryMatch[]): Omit<LibraryMatch, 
   return rows.map(({ leadModel, ...row }) => ({ ...row, model: row.model || leadModel || "" }));
 }
 
+/**
+ * An alarm Typical's role: by its library code, else by its cable rule's prefix (BP-xx-yy is a panel). I57, the NAPCO
+ * panel with StarLink cellular, has no code role and listed as an Other EQ Block where I43 listed Intrusion BP (blind
+ * test set 10 job 04 round 3 gap 7, KAL-612 fix 170).
+ */
+function alarmRoleOf(t: Typical): IntrusionRole | undefined {
+  const byCode = libraryAlarmRole(typicalCode(t));
+  if (byCode) return byCode;
+  const prefix = /^[A-Z]+(?=-)/.exec(t.cableLabelRule.trim())?.[0]?.toLowerCase();
+  return prefix && prefix in INTRUSION_ROLE_WORDS ? (prefix as IntrusionRole) : undefined;
+}
+
 export function libraryMatches(typicals: readonly Typical[], words: readonly string[], alarm: "bosch" | "dsc" | "napco" | null = null, makers: ReadonlySet<string> = makerWords(typicals), cameraMakers: ReadonlySet<string> = new Set()): LibraryMatch[] {
   if (words.length === 0) return [];
   // Several words read as a phrase: a Typical whose heading holds them in order comes first ("door release" finds A57's
@@ -78,7 +90,7 @@ export function libraryMatches(typicals: readonly Typical[], words: readonly str
   const textOf = (t: Typical): string => {
     // An alarm Typical is found by what it is too: I36 is the Bosch monitor point, though its heading says "Relay"
     // (blind test set 9 job 03: `block find "monitor point"` listed only E1 and E2).
-    const role = t.kind === "alarm" ? libraryAlarmRole(typicalCode(t)) : undefined;
+    const role = t.kind === "alarm" ? alarmRoleOf(t) : undefined;
     return [t.title, t.subtitle ?? "", role ? INTRUSION_ROLE_WORDS[role] : "", ...t.parts.map((row) => `${row.maker} ${row.partNumber} ${row.description}`)].join(" ").toLowerCase();
   };
   const hits = ranked.filter((t) => words.every((w) => textOf(t).includes(w)));
@@ -92,7 +104,7 @@ export function libraryMatches(typicals: readonly Typical[], words: readonly str
   const loose = cameraMakers.size === 0 && new Set(hits.map(cameraLine).filter(Boolean)).size > 1 ? 12 : 5;
   const shown = named.length ? [...named, ...hits.filter((t) => !named.includes(t)).slice(0, Math.max(0, 5 - named.length))] : hits.slice(0, loose);
   return shown.map((t) => {
-    const role = t.kind === "alarm" ? libraryAlarmRole(typicalCode(t)) : undefined;
+    const role = t.kind === "alarm" ? alarmRoleOf(t) : undefined;
     const camera = t.kind === "camera";
     const first = t.parts.find((row) => row.partNumber.trim());
     const model = camera && first ? `${first.maker} ${first.partNumber}`.trim() : "";

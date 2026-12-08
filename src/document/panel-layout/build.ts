@@ -17,7 +17,7 @@ import { boardByModel, supplyByModel, supplyStem, type BatteryPick, type PanelHa
 import { batteryOf, enclosureByModel, enclosureChoices, isTrove1Kit } from "./hand-enclosure.ts";
 import { assignPorts, doorWords, type HandNote } from "./hand-build.ts";
 import { rexPowerOf, type RexPower } from "./rex-power.ts";
-import { doorLoads, onLockSupply, supplyLimitMa } from "./budget.ts";
+import { doorLoads, onLockSupply, qelOnLockSupply, supplyLimitMa } from "./budget.ts";
 import type { IssuedPort } from "../issued-ports.ts";
 
 /**
@@ -217,6 +217,8 @@ export function hasDryLock(door: JobDoor, family: PanelFamily): boolean {
   const spec = door.wiring;
   if (!spec) return family !== "verkada";
   if (spec.cables.some((cable) => isLockCable(spec, cable) && /lock power/i.test(cable.home ?? ""))) return true;
+  // An exit device's QEL run homed to the lock supply needs a lock output too (budget.ts qelOnLockSupply, fix 170).
+  if (qelOnLockSupply(spec)) return true;
   // Mercury, AMAG and i-PRO relays are dry: a lock run a Verkada Typical homes to the controller (B5 copied onto an
   // MP1502, Linden PAL, hub job 97) still needs a lock supply output. lockRunsToPanel says so on the panel.
   return family !== "verkada" && lockRunsToPanel(door, family);

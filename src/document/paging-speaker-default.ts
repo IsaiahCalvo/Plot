@@ -109,7 +109,8 @@ const CAFETERIA = /\b(cafeteria|cafe|lunch ?room|dining)\b/i;
  * a zone an existing amplifier or head end feeds, or a zone with a speaker tapped at 70 V (a channel runs one voltage).
  */
 export function newSpeakerTap(doc: { readonly devices: readonly Device[]; readonly typicals: readonly Typical[]; readonly stencil: Stencil }, device: Device, isWorkDevice: (device: Device) => boolean): string | null {
-  if (device.blockId !== SPEAKER_BLOCK || deviceField(device, "tap").trim()) return null;
+  // A kept speaker stays on the old line's voltage (the loop below says so of its neighbours too).
+  if (device.blockId !== SPEAKER_BLOCK || deviceField(device, "tap").trim() || !isWorkDevice(device)) return null;
   const library = deviceTypical(doc as never, device)?.library?.id;
   if (!library || !DUAL_VOLT_SPEAKERS.has(library)) return null;
   const zone = zoneWordsKey(deviceField(device, "zone"));

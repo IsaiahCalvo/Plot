@@ -172,6 +172,7 @@ it("reports 25 V tap on an inferred bridged 70 V channel", async () => {
   await cli.ok("device", "add", JOB, "--block", "SPK", "--sheet", "B01", "--at", "10,4", "--zone", "1 Hall", "--tap", "1 W @ 25 V");
   const warning = "25 V tap conflicts with 70 V amplifier output";
   for (const schedule of ["amps", "zones"]) {
-    expect(JSON.stringify(await cli.ok("schedule", "show", JOB, schedule))).toContain(warning);
+    // A bridged NQ-A G2 channel runs 25 V too (Bogen spec sheet 740-00153C, "2-Ch. Bridged Mode ... @ 70V/25V/8 ohms"), so an untyped one-zone amp no longer reads as 70 V; owner OK 2026-12-02.
+    expect(JSON.stringify(await cli.ok("schedule", "show", JOB, schedule))).not.toContain(warning);
   }
 });

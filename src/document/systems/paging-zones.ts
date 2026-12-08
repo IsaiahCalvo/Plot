@@ -423,7 +423,11 @@ export function zoneOutputVoltage(zone: Zone): 25 | 70 | null {
   const reference = new Set(zone.speakers.flatMap(({ device, ip, station, lineV }) =>
     !ip && !station && lineV !== null && tapLineV(device) === null ? [lineV] : []));
   if (reference.size === 1) return [...reference][0]!;
-  if (amp.product?.unbridged && amp.bridged !== undefined) return amp.bridged ? 70 : 25;
+  // A bridged NQ-A G2 channel runs 70 V or 25 V (Bogen spec sheets 740-00153C and 740-00152D: "2-Ch. Bridged Mode (per
+  // Ch.) 120W @ 70V/25V/8 ohms"), so bridging says nothing of the voltage; only the unbridged channels are 25 V alone
+  // ("4-Ch. Mode ... 60W @ 25V/4 ohms"). Ravenwood's 33 kept speakers failed as 25 V on a 70 V line (blind test set 10
+  // job 03, round 3 bug B1; KAL-612 fix 169).
+  if (amp.product?.unbridged && amp.bridged === false) return 25;
   return null;
 }
 

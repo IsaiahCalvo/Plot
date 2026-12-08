@@ -24,6 +24,8 @@ import { refreshPage, type PageWant } from "./recipes/generated.ts";
 import { reconcilePages } from "./recipes/reconcile.ts";
 import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "./sheet.ts";
 import { generatedColumn } from "./typical-drawing.ts";
+import { withKeptOperator } from "./operator-kept-printed.ts";
+import { withLandedCloset } from "./closet-landed-words.ts";
 import { typicalWiring } from "./typical-gen-input.ts";
 import { artGeneration, artReady } from "./typical-gen/art.ts";
 import { detailSheetScale, FLOOR_BODY_SCALE, MAX_DETAIL_SCALE, SCHNEIDER_BODY_SCALE } from "./detail-layout.ts";
@@ -341,11 +343,11 @@ export function typicalsOnDetailSheet(host: Pick<DetailHost, "typicals" | "devic
 /**
  * A Typical with this job's words, as its detail prints: page references, paging's wire words, the scheduled lock,
  * the far radio's and EDC switch's homes, a paging speaker's bought model and tie-in, and a Nyquist head end's rows the
- * owner's rack and network leave out ("(not used)"), the cable code and outdoor run its cameras really take (camera-run-detail.ts), the free-air cable callout a job's plan notes ask for, and the security relay the Bill of Materials buys for an intercom door. `typical show` reports the
+ * owner's rack and network leave out ("(not used)"), the cable code and outdoor run its cameras really take (camera-run-detail.ts), the free-air cable callout a job's plan notes ask for, the security relay the Bill of Materials buys for an intercom door, the doors that keep their operator (operator-kept-printed.ts), and the closet its Devices land in for "in IDF" (closet-landed-words.ts). `typical show` reports the
  * same (NWR7, blind test 05 round 4 gap 3: it listed the zone words a tie-in V01 does not print).
  */
 export function typicalAsPrinted(host: Pick<DetailHost, "typicals" | "devices" | "sections">, typical: Typical): Typical {
-  return withOwnerGearRows(host as never, withFeedingAmps(host, withHeadEndAmps(host, withSpeakerCable(host as never, withAnalogHeadEnd(host as never, withVolumeControlJob(host, withPagingSpeakerJob(host, withEdcSwitchHome(host, withFarRadioHome(host, withScheduledLock(host, withMonitorBoardWords(host, withGatewayPanelWords(host, withJobWords(host, withLiveNotes(host as unknown as NoteRefHost, withEnclosurePoeNote(host, withDeviceRun(host, withFreeAirCable(host, withBoughtSecurityRelay(host as never, typical))))))))))))))))));
+  return withOwnerGearRows(host as never, withFeedingAmps(host, withHeadEndAmps(host, withSpeakerCable(host as never, withAnalogHeadEnd(host as never, withVolumeControlJob(host, withPagingSpeakerJob(host, withEdcSwitchHome(host, withFarRadioHome(host, withScheduledLock(host, withMonitorBoardWords(host, withGatewayPanelWords(host, withJobWords(host, withLiveNotes(host as unknown as NoteRefHost, withEnclosurePoeNote(host, withDeviceRun(host, withFreeAirCable(host, withBoughtSecurityRelay(host as never, withKeptOperator(host, withLandedCloset(host as never, typical))))))))))))))))))));
 }
 
 /** Columns this detail Sheet is cut into: its kind's column count, or one for a wide Typical's own Sheet. */
