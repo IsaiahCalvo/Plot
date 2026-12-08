@@ -2524,7 +2524,8 @@ function syncStep(before: PlotDocument, held: PlotDocument, action: PlotAction):
   const kept = titlesFollowSystems(before, keptInStep(before, numberedInStep(before, patchingRideInStep(before, boardInStep(before, synced))), action));
   // Shapes on a riser or detail page follow the closet or Typical they were drawn over (recipes/anchors.ts).
   if (action.type === "moveSheet" || action.type === "renumberSheets") return kept;
-  const paged = newRiserPagesInIssue(before.sections, issuesFollowPages(before, kept));
+  // Laying out a held edit's pages (`settleDragPages`): the issues follow them, and take the new ones, once at its end.
+  const paged = issuesWait > 0 ? kept : newRiserPagesInIssue(before.sections, issuesFollowPages(before, kept));
   // Ends glued to a box the anchors just carried follow it (Visio: a glued connector stays on its shape).
   return conesWithFirstCamera(before, reglueLines(paged, followAnchors(before, paged), true));
 }
@@ -2665,7 +2666,9 @@ export function settleDragPages(after: PlotDocument, from?: PlotDocument): PlotD
   } finally {
     issuesWait -= 1;
   }
-  return settled === after ? after : issuesFollowPages(from ?? after, settled);
+  // The issues follow the pages first and then take the new ones: taken first, against Sheet numbers the
+  // pages had already left, a new cable page on G06 counted as "already in" the revision (#840).
+  return settled === after ? after : newRiserPagesInIssue((from ?? after).sections, issuesFollowPages(from ?? after, settled));
 }
 
 /** The schedule and wall layout pages, laid out from the document as it stands, after a run of held steps. */
@@ -2789,7 +2792,11 @@ export function newRiserPagesInIssue<D extends { readonly sections: PlotDocument
   const issues = after.issues;
   if (!issues?.length || after.sections === beforeSections) return after;
   const was = new Set(beforeSections.flatMap((section) => section.sheets.flatMap((sheet) => (sheet.generated ? [sheet.generated.key] : []))));
-  const fresh = after.sections.flatMap((section) => section.sheets).filter((sheet) => sheet.generated !== undefined && FOLLOWS_ISSUE.has(sheet.generated.recipe) && !was.has(sheet.generated.key) && !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
+  // Already in a revision by what it shows, not by its number: a new page can take a number the revision
+  // lists for another page (a third cable page on G06, the old Bill of Materials' number), and then it never
+  // joined the revision's pages and fell out of it when that number's other page moved on (#840).
+  const shown = (sheet: Sheet & { generated: NonNullable<Sheet["generated"]> }): boolean => issues.some((issue) => issue.sheetIds.includes(sheet.id) && (issue.pageKeys?.includes(`${sheet.generated.recipe}|${sheet.generated.key}`) ?? true));
+  const fresh = after.sections.flatMap((section) => section.sheets).filter((sheet): sheet is Sheet & { generated: NonNullable<Sheet["generated"]> } => sheet.generated !== undefined && FOLLOWS_ISSUE.has(sheet.generated.recipe) && !was.has(sheet.generated.key) && !shown(sheet as Sheet & { generated: NonNullable<Sheet["generated"]> }));
   if (fresh.length === 0) return after;
   const order = after.sections.flatMap((section) => section.sheets.map((sheet) => sheet.id));
   const newest = issues[issues.length - 1]!;
