@@ -278,7 +278,7 @@ export type InviteAnswer = { readonly invite: ProjectInvite | null; readonly ema
  * Invite someone to a Project, and have Survey email them a Plot invite.
  * The invite is kept if Survey can't confirm the email.
  */
-export async function inviteToProject(input: { projectId: string; projectName: string; email: string; role: ProjectInviteRole }): Promise<InviteAnswer | { problem: string }> {
+export async function inviteToProject(input: { projectId: string; projectName: string; email: string; role: ProjectInviteRole; message?: string }): Promise<InviteAnswer | { problem: string }> {
   const { data: who } = await suite().auth.getUser();
   if (!who.user) return { problem: "Sign in again to invite people." };
   const row = newInviteRow({ projectId: input.projectId, email: input.email, role: input.role, userId: who.user.id, token: newInviteToken() });
@@ -287,7 +287,7 @@ export async function inviteToProject(input: { projectId: string; projectName: s
     return { problem: /row-level security|permission/i.test(error?.message ?? "") ? "Only the Project's owner can invite people." : "The invite didn't save. Try again." };
   }
   const invite = readProjectInvite(data as Record<string, unknown>);
-  const mail = await emailInvite(String((data as { token: string }).token), input.projectName, inviterName(who.user));
+  const mail = await emailInvite(String((data as { token: string }).token), input.projectName, inviterName(who.user), input.message);
   return { invite, emailed: mail.sent, note: mail.sent ? `Invite emailed to ${row.target_email}.` : mail.words };
 }
 
@@ -299,7 +299,7 @@ export async function resendProjectInvite(inviteId: string, projectName: string)
   if (error || !data) return { problem: "The invite couldn't be sent again. Try again." };
   const { data: who } = await suite().auth.getUser();
   const mail = await emailInvite(String((data as { token: string }).token), projectName, who.user ? inviterName(who.user) : "");
-  return mail.sent ? { emailed: true, note: `Sent again to ${(data as { target_email: string }).target_email}.` } : { emailed: false, note: mail.words };
+  return mail.sent ? { emailed: true, note: `Invite to ${(data as { target_email: string }).target_email} resent.` } : { emailed: false, note: mail.words };
 }
 
 /** Cancel an invite that hasn't been accepted: its link stops working. */
@@ -314,10 +314,17 @@ function inviterName(user: { email?: string; user_metadata?: Record<string, unkn
   return typeof name === "string" && name.trim() ? name.trim() : (user.email ?? "");
 }
 
-async function emailInvite(token: string, projectName: string, inviterEmail: string): Promise<{ sent: true } | { sent: false; words: string }> {
+async function emailInvite(token: string, projectName: string, inviterEmail: string, message = ""): Promise<{ sent: true } | { sent: false; words: string }> {
   try {
     const { data, error } = await suite().functions.invoke("send-invite-email", {
-      body: { token, app: "plot", displayName: projectName, inviterName: inviterEmail || "A Plot user" },
+      body: {
+        token,
+        app: "plot",
+        displayName: projectName,
+        inviterName: inviterEmail || "A Plot user",
+        // Survey's mailer puts the note in the Plot email, trimmed and capped at 500.
+        ...(message.trim() ? { message: message.trim().slice(0, 500) } : {}),
+      },
     });
     const reply = data as { sent?: unknown; app?: unknown } | null;
     if (!error && reply?.sent === true) {
