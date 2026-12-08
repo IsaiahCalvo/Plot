@@ -312,6 +312,8 @@
   color: var(--ink-strong);
   white-space: nowrap;
   pointer-events: none;
+  /* Back in after a menu shuts: fades on the menu's own time, never pops (PR 871 walk). */
+  transition: opacity var(--motion-menu) var(--ease-out), visibility 0s;
 }
 
 .frame-pick-how {
@@ -323,6 +325,14 @@
 /* Most dialogs sit in their slot's .dialog-host, not on the body: the words stayed over the Issue dialog's title and close X (#822). */
 body:has(> .dialog-backdrop, .dialog-host > .dialog-backdrop) .frame-pick-hint {
   display: none;
+}
+
+/* An open menu (a page tab's, a head menu) sits under the hint's 290, and the words covered "Open"
+   on the tab menu (PR 863 walk). The hint only says how to get in, so it steps out while one is open. */
+body:has(:is(.popover, [role="menu"]):not([hidden])) .frame-pick-hint {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--motion-menu-exit) var(--ease-in), visibility 0s linear var(--motion-menu-exit);
 }
 
 .selection-bar .sel-bar-btn {
