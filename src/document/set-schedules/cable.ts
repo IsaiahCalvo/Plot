@@ -80,6 +80,7 @@ import { sharedTypicalHead } from "../links/shared-typical-head.ts";
 import { callSwitchPairs, replacedCallSwitchSpeakers, toRoomSpeaker } from "../call-switch-pair.ts";
 import { cableParts, cableTag as linkTag, deviceTypical, endText, runsOfDevice as linkRunsOf, wiringCablesOf, type ResolveHost } from "../links/resolve.ts";
 import { jobKeyLessPlotPages } from "../job-key.ts";
+import { isVolumeLeg, volumeLegEnd, volumeLegFeet } from "../volume-leg.ts";
 
 /**
  * The Cable Schedule: one row per cable run, read from the bubble's cables
@@ -500,7 +501,15 @@ function relayLegEnd(typical: Typical | null | undefined, cable: WiringCable): s
   return parts[parts.length - 1]!.label;
 }
 
+/** A network volume controller's lead from its own speaker, down the wall (volume-leg.ts; blind test set 11 job 02 bug B1). */
+export const VOLUME_LEG_PATHWAY = "Estimate: on the wall, speaker to volume controller";
+
 function canLegWhere(host: SetScheduleHost, device: Device, typical: Typical | null | undefined, cable: WiringCable): Where | null {
+  if (isVolumeLeg(typical, cable)) {
+    const location = deviceField(device, "location").trim();
+    const feet = volumeLegFeet(typical, cable);
+    return { closet: location ? `${device.name}, ${location}` : device.name, length: `${feet} ft`, feet, pathway: VOLUME_LEG_PATHWAY };
+  }
   if (relayLegEnd(typical, cable)) {
     const location = deviceField(device, "location").trim();
     const feet = estimateFeet(RELAY_LEG_FT);
@@ -515,6 +524,7 @@ function canLegWhere(host: SetScheduleHost, device: Device, typical: Typical | n
 }
 
 function canLegTo(host: SetScheduleHost, device: Device, typical: Typical | null | undefined, cable: WiringCable): string {
+  if (isVolumeLeg(typical, cable)) return `${device.name} ${volumeLegEnd(typical, cable)}`;
   const what = canLegHost(typical, cable);
   if (what) return `${device.name} ${what}, CAN Block`;
   const relayEnd = relayLegEnd(typical, cable);

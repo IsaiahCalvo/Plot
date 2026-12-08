@@ -284,6 +284,12 @@ export const LABOR_RATES: readonly LaborRate[] = [
   // No EDC calculator has a row for it; the LENS tool's hour for one device on that line (P92, a ceiling speaker) is the
   // nearest (an owner's call, rule-evidence-audit.md, "Owner's calls (fixes 127)"; blind test 8 job 01).
   r("lens.volume", "Paging", "Wall volume control install", "volume control", h(1, "lens-install"), `${LENS}!P92 (one device on the speaker line, as a ceiling speaker)`),
+  // A network volume controller under its own speaker (AXIS C8310 on V42): a single-gang box at light-switch height and a
+  // few feet of lead from the speaker's I/O block, no home run (Worcester Addendum 3 Q21). No paging calculator has a row
+  // for it. EDC's row for a small wall device with no run of its own is the access calculator's DPI ONLY, MONITOR ONLY
+  // mount, 0.25 h (as ac.button.mount), at the Nyquist cabling crew that hangs its speaker. An owner's call
+  // (rule-evidence-audit.md, fix 180; blind test set 11 job 02 round 2 bug B2 priced it as the speaker at $300 an hour).
+  r("net.volume", "Paging", "Network volume controller under its speaker, mount and wire", "volume controller", h(0.25, "nq-cable"), `${AC_DPI}!H6 (Door Type 4, DPI ONLY: MONITOR ONLY), as ac.button.mount; no paging calculator has a volume controller row`),
   // A speaker that stays on its old wire while its zone moves to a new amplifier: the zone line lands on the new amp and
   // each speaker on it is tested. No paging calculator has a row for it; EDC's own row for an old point kept on its wire
   // and landed on a new head end is the access calculator's DPI ONLY, EXISTING, REUSE WIRING column, 0.25 h a point

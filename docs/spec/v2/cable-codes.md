@@ -55,6 +55,7 @@ Every row is plenum, indoor unless it says otherwise (the L and LW composites ar
 | U5 | Classroom station (speaker and call switch) | 22AWG, 2 pair, 1 pair shielded (West Penn 25357B) | Paging (V14, NQ-E7030) | New (2026-10-02) |
 | U6 | Loudspeaker line, low impedance (8 Ω) | 12AWG, 2 conductors | Sound systems: hung or wall loudspeakers on their own amplifier channel (V28) | New (2026-11-13, job 39 City of Elizabeth gym) |
 | U7 | Microphone line, balanced (XLR) | 22AWG, 1 pair, shielded | Sound systems: wall mic input plate to the mixer (V29) | New (2026-11-13) |
+| U8 | Volume controller lead, from its own speaker's I/O block (on demand: a job takes it when a Typical uses it) | 23AWG, 4 pair (CAT 6) | Paging: AXIS C8310 under its C1710 (V42), a few feet down the wall, no home run | New (2026-12-08, fix 180) |
 | Y1 | Clock 2-wire run (power and time) | 18AWG, 2 conductors, stranded | Clocks (Z7) | New (2026-10-02) |
 | Y2 | Clock 2-wire run, long | 14AWG, 2 conductors, stranded | Clocks | New (2026-10-02) |
 

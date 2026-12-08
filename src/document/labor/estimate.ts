@@ -23,7 +23,7 @@ import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import { isIntercomDoor, isPanelDevice } from "../panel-layout/doors.ts";
 import { hasGateway, isGatewaySpec } from "../panel-layout/wireless.ts";
 import { panelAtDoor } from "../panel-at-door.ts";
-import { cableRunsOf, type CableRun } from "../set-schedules/cable.ts";
+import { VOLUME_LEG_PATHWAY, cableRunsOf, type CableRun } from "../set-schedules/cable.ts";
 import { backboneCableFeet } from "../set-schedules/route-estimate.ts";
 import { FIBER_RUN_SHARE, fiberBuyFeet, newFiberBackbones, type FiberBackbone } from "../set-schedules/fiber-backbone.ts";
 import { closetPlanOf } from "../closets.ts";
@@ -1676,6 +1676,18 @@ const HORN_INSIDE_ROOM = /\b(apparatus|bay|garage|compressor|mechanical|boiler|e
 /** Words that put a horn outside, past the exterior words: a roof, canopy, field, yard, lot or court. */
 const HORN_OUTSIDE = /\b(exterior|outside|outdoor|roof|canopy|field|yard|playground|parking|lot|courtyard|court|pole|facade|bus|drive(way)?|sidewalk|walkway)\b/i;
 
+/**
+ * An Axis network paging device (V42 to V44, the C6110 console): PoE on its own new CAT 6, with no amplifier and no
+ * speaker line. The LENS rows price a speaker on a 70 V line with its wire as parts; none fits it. The Nyquist
+ * calculator's per-device row and its CAT 6 run are EDC's rows for a network paging device, so it takes those on any
+ * job (blind test set 11 job 02, round 2 bug B2: each display speaker took the LENS volume control row at $300 an hour
+ * and lost its run). Other makers' network speakers keep their rows until a job shows them (rule-evidence-audit.md).
+ */
+function networkPaging(doc: PlotDocument, device: Device, drawn: readonly CableRun[]): boolean {
+  if (newRunCount(drawn, true) === 0) return false;
+  return (deviceTypical(doc, device)?.wiring?.parts ?? []).some((part) => !!part.poe && part.role !== "remote" && !part.byOthers && /^Axis\b/i.test(part.productId ?? ""));
+}
+
 /** Paging: a Nyquist system at its calculator's hours; other speakers at the LENS paging tool's hours by mount. */
 function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[] }[]): void {
   const { doc, t } = ctx;
@@ -1731,7 +1743,9 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
     ctx.handled.add(device.id);
     if (pairedSwitches.has(device.id)) continue;
     const words = wordsBy.get(device.id) ?? "";
-    const own = ctx.runs.get(device.id) ?? [];
+    // A network volume controller's lead from its own speaker (V42) is no speaker wire run: it is the controller's own line below.
+    const legs = (ctx.runs.get(device.id) ?? []).filter((run) => run.pathway === VOLUME_LEG_PATHWAY);
+    const own = (ctx.runs.get(device.id) ?? []).filter((run) => run.pathway !== VOLUME_LEG_PATHWAY);
     // A wall volume control is one more box on the speaker line: the LENS crew's hour, its wire in the speakers' hours.
     if (isVolumeControl(doc as never, device)) {
       if (nyquist) t.scope = lensScope();
@@ -1750,9 +1764,12 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
       continue;
     }
     const analog = newRunCount(ctx.drawn.get(device.id) ?? [], true) === 0 && !NYQUIST.test(`${findBlock(doc.stencil, device.blockId)?.name ?? ""} ${deviceField(device, "model")}`) && mountOf(device, words) !== null;
-    if (nyquist && !analog) {
+    // A PoE network paging device on its own CAT 6 (Axis V42 to V44): no LENS row fits a network speaker, so it takes the
+    // Nyquist calculator's per-device install and its run, as a Nyquist one does, on any job (networkPaging).
+    if ((nyquist && !analog) || networkPaging(doc, device, ctx.drawn.get(device.id) ?? [])) {
       t.add(isOwnerFurnished(device) ? "nq.device.install" : "nq.device", 1, ctx.tag(device));
       t.add("nq.run", newRunCount(own, true), ctx.tag(device));
+      if (legs.length) t.add("net.volume", legs.length, ctx.tag(device));
       // An amplifier's zone run is speaker wire too: in the speakers' hours, below.
       analogWire += wireRuns(own);
       continue;
