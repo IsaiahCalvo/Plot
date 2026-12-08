@@ -70,7 +70,7 @@ const clean = (value: unknown): string => (typeof value === "string" ? value.tri
 const isFraction = (p: unknown): p is Fraction => !!p && Number.isFinite((p as Fraction).x) && Number.isFinite((p as Fraction).y);
 
 /** Read a Plot or Walkthru job file. A suite transfer can require a specific source. */
-export function readWalkFile(bytes: Uint8Array, sourceApp?: "walkthru" | "survey" | "plot"): WalkFile {
+export function readWalkFile(bytes: Uint8Array, sourceApp?: "walkthru" | "survey" | "plot" | "any"): WalkFile {
   let files: Record<string, Uint8Array>;
   try {
     files = safeUnzip(bytes);
@@ -87,7 +87,9 @@ export function readWalkFile(bytes: Uint8Array, sourceApp?: "walkthru" | "survey
     throw new Error("This job file is damaged: Plot can't read its package.json.");
   }
   if (pkg?.format !== "kalvoe.job") throw new Error("This is not a Kal Voe job file.");
-  const expected = sourceApp ? pkg.sourceApp === sourceApp : pkg.sourceApp === "walkthru" || pkg.sourceApp === "plot";
+  const expected = sourceApp === "any"
+    ? pkg.sourceApp === "walkthru" || pkg.sourceApp === "plot" || pkg.sourceApp === "survey"
+    : sourceApp ? pkg.sourceApp === sourceApp : pkg.sourceApp === "walkthru" || pkg.sourceApp === "plot";
   if (!expected) {
     const from = pkg.sourceApp === "survey" ? "Survey" : pkg.sourceApp === "plot" ? "Plot" : "another app";
     const detail = sourceApp

@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { strFromU8, unzipSync } from "fflate";
 import { SaxesParser } from "saxes";
 import { afterEach, expect, it, vi } from "vitest";
@@ -73,32 +72,34 @@ it("lists projects by stable group and shows drawings with a Project column", ()
     { name: "Older drawing.plt", path: "Old/Older drawing.plt", jobFolder: "Old" },
   ], []);
   expect(result.projects.map((project) => [project.id, project.count])).toEqual([[`local:${first}`, 1], [`local:${second}`, 1], [LOCAL_DRAWINGS, 1]]);
-  const projects = renderLandingDeskHtml({ projects: result.projects });
+  const projects = renderLandingDeskHtml({ destination: "projects", projects: result.projects });
   expect(projects).toContain("1 document");
   expect(projects).not.toContain("data-open-path");
   const documents = renderLandingDeskHtml({ destination: "documents", plots: result.documents });
-  expect(documents).toContain("<span>Project</span>");
+  expect(documents).toContain('<span class="home-project-column">Project</span>');
   expect(documents).toContain("Local drawings");
   expect(documents).toContain("data-open-path");
 });
 
-it("has library search, category filters, and a detail panel outside the Typical grid flow", () => {
+it("lists Blocks and Typicals in groups, filters them, and previews the picked one beside the list (KAL-907)", () => {
   for (const html of [homeBlocksHtml(), homeTypicalsHtml()]) {
     expect(html).toContain("data-library-search");
     expect(html).toContain("data-library-category");
     expect(html).toContain("data-library-entry");
+    expect(html).toContain("data-library-pick");
+    expect(html).toContain("data-home-preview");
   }
   expect(libraryEntryMatches({ category: "camera", search: "axis p3267-lve outdoor dome" }, "camera", ["p3267", "dome"])).toBe(true);
   expect(libraryEntryMatches({ category: "camera", search: "axis p3267-lve outdoor dome" }, "door", ["axis"])).toBe(false);
   expect(libraryEntryMatches({ category: "camera", search: "axis p3267-lve outdoor dome" }, "", ["indoor"])).toBe(false);
   const html = homeTypicalsHtml();
-  expect(html).toContain("home-typical-preview");
-  expect(html).toContain('aria-haspopup="dialog" aria-expanded="false"');
-  expect(html).toContain('<dialog class="home-typical-details"');
-  expect(html).not.toContain("<summary");
-  const css = readFileSync("src/styles/chrome.css", "utf8");
-  expect(css).toContain("rotate(180deg)");
-  expect(css).toMatch(/prefers-reduced-motion: reduce[^}]+home-typical-chevron \{ transition: none/);
+  // The picked Typical's drawing sits in the pane: no dialog to open, no chevron that turns.
+  expect(html).toContain("data-typical-drawing");
+  expect(html).not.toContain("<dialog");
+  expect(html).not.toContain("home-typical-chevron");
+  const camera = homeTypicalsHtml({ category: "camera" });
+  expect(camera).toMatch(/data-library-category="camera" aria-pressed="true"/);
+  expect(camera).toMatch(/data-library-entry="door"[^>]*hidden/);
 });
 
 it("packs each drawing with an escaped caption, layout, relationships, and PNG media", () => {

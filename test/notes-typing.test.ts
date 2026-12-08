@@ -72,6 +72,7 @@ async function startServer(): Promise<Server> {
  */
 async function openSheetWithNotes(page: Page): Promise<void> {
   await page.click("[data-empty-create]");
+  await page.click("[data-home-blank]");
   await page.fill("#job-folder", `notes-${Date.now()}`);
   await page.click("#create");
   await page.waitForSelector("[data-desk='sheet']");

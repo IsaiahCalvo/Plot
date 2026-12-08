@@ -135,9 +135,11 @@ export function rackFor(input: RackInput): RackOut | null {
   const sixA = input.cat6a.map(asDrop);
   const old = (input.reused ?? []).map(asDrop);
   const total = six.length + sixA.length + old.length;
-  // A closet with only a new fiber backbone still takes its fiber enclosure (Linde Alpha, hub job 109 gap 1: two
-  // outer buildings' 6-strand runs ended in nothing, and the BOM bought no enclosure).
-  if (total === 0 && !input.fiber && !input.nvr && !input.switches.length && (!input.choice || input.choice === "auto" || input.choice === "none")) return null;
+  const choice = input.choice ?? "auto";
+  const pickedNewRack = choice !== "auto" && choice !== "none" && choice !== "existing";
+  // With no drops, a switch on the plan or an existing rack alone does not call for a rack layout.
+  // Fiber, a recorder, a new rack size or a hand change to the rack can still require one.
+  if (total === 0 && !input.fiber && !input.nvr && !pickedNewRack && !rackEdited(input.edits)) return null;
   // A room that holds only panels (Manchester's Room 120: one Trove, one CAT6 for its controller) gets no
   // rack: no switch, patch panel, PDU or UPS for the panel's own drop, which joins the building network.
   // His rack pick, a switch on the plan, a recorder, fiber or a box he changed still gives the rack.
@@ -231,7 +233,6 @@ export function rackFor(input: RackInput): RackOut | null {
   }
   const used = [...top, ...bottom].reduce((sum, i) => sum + (i.units ?? 0), 0);
   const spare = rackSpare(used);
-  const choice = input.choice ?? "auto";
   const auto = (cameraHead ? [GEAR.RACK6E!, ...RACKS] : RACKS).find((r) => (r.units ?? 0) >= used + spare) ?? RACKS[RACKS.length - 1]!;
   let picked = small ? (choice === "3" ? GEAR.RACK3! : GEAR.RACK4!) : choice !== "auto" && choice !== "existing" && choice !== "none" ? RACK_BY_CHOICE[choice] : auto;
   // Gear deeper than the 17 in EWR's 15 in (an i-PRO rack NVR, 21.5 in) takes the 22 in deep EWR of the same size.

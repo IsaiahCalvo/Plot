@@ -9,7 +9,8 @@
   },
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "build": "npm run brand:sync && tsc -p tsconfig.json --noEmit && vite build",
+    "brand:sync": "node scripts/sync-brand-icons.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:audit": "node scripts/desk-audit.mjs",
@@ -19,7 +20,7 @@
     "test:rail": "node scripts/rail-fit-walk.mjs",
     "demo:build": "node scripts/demo/make-floor-plan.mjs scripts/demo/demo-floor-plan.pdf && node scripts/demo/make-aerial.mjs scripts/demo/demo-aerial.png && node scripts/demo/make-demo-job.ts scripts/demo/demo-floor-plan.pdf src/demo/demo-job.json && vite build -c vite.demo.config.ts && node scripts/demo/escape-control.mjs dist-demo/assets",
     "plot": "node bin/plot.mjs",
-    "site:build": "node scripts/demo/build-site.mjs"
+    "site:build": "npm run brand:sync && node scripts/demo/build-site.mjs"
   },
   "devDependencies": {
     "@types/bmp-js": "^0.1.2",

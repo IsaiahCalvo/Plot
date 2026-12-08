@@ -392,10 +392,12 @@ describe("kvjobZip optimization parity", () => {
 describe("Cloudflare Pages static hosting parity", () => {
   it("ships public/_headers with security headers, immutable assets, and no-cache HTML/seed rules", () => {
     const headers = readFileSync("public/_headers", "utf8");
-    expect(headers).toContain("X-Content-Type-Options: nosniff");
-    expect(headers).toContain("X-Frame-Options: SAMEORIGIN");
-    expect(headers).toContain("Referrer-Policy: strict-origin-when-cross-origin");
-    expect(headers).toContain("Permissions-Policy:");
+    const global = headers.split("\n\n").find((block) => block.startsWith("/*\n"));
+    expect(global).toContain("X-Content-Type-Options: nosniff");
+    expect(global).toMatch(/^  X-Frame-Options: DENY$/m);
+    expect(global).toMatch(/; frame-ancestors 'none'$/m);
+    expect(global).toContain("Referrer-Policy: strict-origin-when-cross-origin");
+    expect(global).toContain("Permissions-Policy:");
     expect(headers).toMatch(/\/assets\/\*\s*\n\s+Cache-Control:\s*public,\s*max-age=31536000,\s*immutable/);
     expect(headers).toMatch(/\/index\.html\s*\n\s+Cache-Control:\s*no-cache/);
     expect(headers).toMatch(/\/seed\/\*\s*\n\s+Cache-Control:\s*no-cache/);

@@ -71,6 +71,7 @@ describe("first use, in the browser", () => {
     const start = page.locator(".landing-empty [data-landing-start='create']");
     await expect.poll(() => start.isVisible()).toBe(true);
     await start.click();
+    await page.click("[data-home-blank]");
     await expect.poll(() => page.locator("#job-folder").isVisible()).toBe(true);
     await page.keyboard.press("Escape");
     await page.close();
@@ -80,6 +81,7 @@ describe("first use, in the browser", () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(server.baseUrl, { waitUntil: "networkidle" });
     await page.click("[data-empty-create]");
+    await page.click("[data-home-blank]");
     await page.fill("#job-folder", "Dot Job.plt");
     await page.click("#create");
     await page.waitForSelector("[data-desk='sheet']");
@@ -92,6 +94,7 @@ describe("first use, in the browser", () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(server.baseUrl, { waitUntil: "networkidle" });
     await page.click("[data-empty-create]");
+    await page.click("[data-home-blank]");
     await page.fill("#job-folder", "Issue First");
     await page.click("#create");
     await page.waitForSelector("[data-desk='sheet']");
@@ -110,6 +113,7 @@ describe("first use, in the browser", () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(server.baseUrl, { waitUntil: "networkidle" });
     await page.click("[data-empty-create]");
+    await page.click("[data-home-blank]");
     await page.fill("#job-folder", "Next Blocks");
     await page.click("#create");
     await page.waitForSelector("[data-desk='sheet']");

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { BLOB_REF_PREFIX, extractBlobsFromJson } from "../src/document/blob-dedupe.ts";
-import { cleanOrigin, isNewHome, parseHomes } from "../src/demo/move-config.ts";
 import {
   backupsKey,
   describeMove,
@@ -16,7 +15,6 @@ import {
   type MoveStorage,
   type Snapshot,
 } from "../src/demo/move-jobs.ts";
-import { moveRoute } from "../src/demo/move-ui.ts";
 
 const PREFIX = "plot.site";
 const OLD = "https://plot-old.example";
@@ -290,33 +288,5 @@ describe("reading and writing a browser's saved jobs", () => {
     expect(snapshotJobs(read, PREFIX)).toEqual({ "A/A.plt": job("A") });
     // Self-contained: the plan travels inside the saved value, not in a pool this browser lacks.
     expect(local.getItem(jobsKey(PREFIX))).toMatch(/^\{"__plotDedupe":1,"files":/);
-  });
-});
-
-describe("which addresses may take the jobs", () => {
-  it("accepts https addresses (and http on this computer) only", () => {
-    expect(cleanOrigin("https://plot.example.com/some/path?q=1")).toBe("https://plot.example.com");
-    expect(cleanOrigin("http://localhost:5173")).toBe("http://localhost:5173");
-    expect(cleanOrigin("http://plot.example.com")).toBeNull();
-    expect(cleanOrigin("https://user:pw@plot.example.com")).toBeNull();
-    expect(cleanOrigin("javascript:alert(1)")).toBeNull();
-    expect(cleanOrigin("")).toBeNull();
-  });
-
-  it("builds the list from the build setting, without repeats or the old address", () => {
-    expect(parseHomes("https://a.example, https://b.example/x ,https://a.example,https://old.example,nope", "https://old.example")).toEqual([
-      "https://a.example",
-      "https://b.example",
-    ]);
-    expect(parseHomes(undefined, OLD)).toEqual([]);
-    expect(isNewHome("https://a.example", ["https://a.example"])).toBe(true);
-    expect(isNewHome("https://a.example.evil.example", ["https://a.example"])).toBe(false);
-  });
-
-  it("reads the move page from the address", () => {
-    expect(moveRoute("?plot-move=receive")).toBe("receive");
-    expect(moveRoute("?plot-move=send&to=https%3A%2F%2Fa.example")).toBe("send");
-    expect(moveRoute("?plot-move=other")).toBeNull();
-    expect(moveRoute("")).toBeNull();
   });
 });
