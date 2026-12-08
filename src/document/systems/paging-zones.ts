@@ -68,7 +68,7 @@ function mainPart(host: SystemHost, device: Device): PartSpec | undefined {
   // A 24 VDC gate horn on a relay is no paging speaker (Covenant House, hub job 70).
   if (isDcSignalTypical(typical)) return undefined;
   // A volume control (V9) draws the speakers after it, but the Device is the control, not a speaker (isVolumeControl).
-  if (typical?.wiring?.parts.some(isOwnAttenuator)) return undefined;
+  if (controlsVolume(typical?.wiring?.parts)) return undefined;
   return typical?.wiring?.parts.find((p) => SPEAKER_KINDS.has(p.kind) && p.role !== "remote" && !p.byOthers);
 }
 
@@ -80,6 +80,15 @@ function mainPart(host: SystemHost, device: Device): PartSpec | undefined {
 const isLineRelay = (p: PartSpec): boolean => p.kind === "pagingInterface" && p.terminals.some((t) => t.name === "70V") && p.terminals.some((t) => t.role === "relayNO") && !p.terminals.some((t) => t.role === "audioOut");
 
 const isOwnAttenuator = (p: PartSpec): boolean => p.kind === "attenuator" && p.role !== "remote" && !p.byOthers;
+const isOwnSpeaker = (p: PartSpec): boolean => SPEAKER_KINDS.has(p.kind) && p.role !== "remote" && !p.byOthers;
+
+/**
+ * A Typical whose Device is the volume control: its own attenuator and no speaker of its own (V9 draws the speakers after
+ * it as far parts). A network speaker that carries its own volume controller (V42, the AXIS C1710 with its C8310 wired
+ * from the speaker's I/O) is the speaker: Worcester's 205 display speakers were priced as wall volume controls and asked
+ * Issue for an amplifier on their PoE zone (blind test set 11 job 02, round 2 bugs B2 and B4).
+ */
+const controlsVolume = (parts: readonly PartSpec[] | undefined): boolean => !!parts?.some(isOwnAttenuator) && !parts.some(isOwnSpeaker);
 
 /**
  * A wall volume control on a zone (V9, Bogen's AT10A or AT35A): the zone's line runs home from it and its speakers loop
@@ -87,7 +96,7 @@ const isOwnAttenuator = (p: PartSpec): boolean => p.kind === "attenuator" && p.r
  * Kent Place plan sets 11 AT10A and the engineer's Fox Lane plans about 17 (blind test 8 job 01, E5.01 to E5.03).
  */
 export function isVolumeControl(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
-  return !!typicalOfDevice(host, device)?.wiring?.parts.some(isOwnAttenuator);
+  return controlsVolume(typicalOfDevice(host, device)?.wiring?.parts);
 }
 
 /**
