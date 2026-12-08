@@ -83,7 +83,7 @@ function finishClaim(ok: boolean): void {
  * Connect Google in `tab` (opened during the click). Resolves once the server
  * holds the sign-in; throws with words for the person otherwise.
  */
-export async function connectGoogle(tab: Window, { cancelled = (): boolean => false, call = defaultCall } = {}): Promise<void> {
+export async function connectGoogle(tab: Window, { stopped = (): boolean => false, call = defaultCall } = {}): Promise<void> {
   const started = Date.now();
   const res = await driveCall<{ url?: string }>("connect", { provider: "google", appOrigin: location.origin, client: "web" }, call);
   if (problem(res)) throw new GoogleDriveError(res.error, res.code ?? null);
@@ -92,7 +92,7 @@ export async function connectGoogle(tab: Window, { cancelled = (): boolean => fa
   tab.location.href = res.url;
   while (Date.now() < started + CLAIM_FRESH_MS) {
     await new Promise((resolve) => setTimeout(resolve, 2000));
-    if (cancelled()) throw new GoogleDriveError("Google sign-in was closed. Try again.");
+    if (stopped()) throw new GoogleDriveError("Google sign-in was closed. Try again.");
     const code = readClaim(started);
     if (!code) continue;
     const claimed = await driveCall("claim", { provider: "google", code }, call);

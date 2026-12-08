@@ -67,7 +67,7 @@ async function ensureConnected(status: HTMLParagraphElement, dialog: HTMLDialogE
     known = await googleConnected();
     if (known) return;
     status.textContent = "Finish signing in with Google…";
-    await connectGoogle(tab, { cancelled: () => !dialog.open });
+    await connectGoogle(tab, { stopped: () => !dialog.open });
     known = true;
   } finally {
     tab.close();
