@@ -120,19 +120,19 @@ export function renderFileMenuHtml(input: {
           </label>
           <button type="submit" class="p-btn" id="rename-save" ${input.busy ? "disabled" : ""}>Rename</button>
         </form>
-        <button type="button" class="menu-item" role="menuitem" data-rail-window="project">${icon("file")}<span>Project settings…</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-rail-window="project">${icon("projectSettings")}<span>Project settings…</span></button>
         <button type="button" class="menu-item" role="menuitem" data-save-job-template ${input.busy ? "disabled" : ""}>${icon("copy")}<span>Save as job template…</span></button>
         <div class="menu-rule"></div>
         <button type="button" class="menu-item" role="menuitem" id="save-plot" ${input.busy ? "disabled" : ""}>${icon("save")}<span>Save now</span><kbd>${keyText("save")}</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-add-sheet="B" ${input.busy ? "disabled" : ""}>${icon("plus")}<span>Add a Page</span></button>
         <button type="button" class="menu-item" role="menuitem" data-open-export aria-haspopup="dialog" ${input.busy ? "disabled" : ""}>${icon("fileDown")}<span>Export…</span></button>
-        <button type="button" class="menu-item" role="menuitem" data-microsoft-import="import" ${input.busy ? "disabled" : ""}>${icon("file")}<span>${importMicrosoftLabel}</span></button>
-        <button type="button" class="menu-item" role="menuitem" data-import-field-changes ${input.busy ? "disabled" : ""}>${icon("file")}<span>Import field changes…</span></button>
-        <button type="button" class="menu-item" role="menuitem" data-import-walk ${input.busy ? "disabled" : ""}>${icon("file")}<span>Import job file (.kvjob)…</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-microsoft-import="import" ${input.busy ? "disabled" : ""}>${icon("cloudDownload")}<span>${importMicrosoftLabel}</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-import-field-changes ${input.busy ? "disabled" : ""}>${icon("fieldChanges")}<span>Import field changes…</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-import-walk ${input.busy ? "disabled" : ""}>${icon("importIn")}<span>Import job file (.kvjob)…</span></button>
         <button type="button" class="menu-item" role="menuitem" data-open-purge ${input.busy ? "disabled" : ""}>${icon("eraser")}<span>Clean up unused items…</span></button>
         <div class="menu-rule"></div>
         <button type="button" class="menu-item" role="menuitem" data-return-home ${input.busy ? "disabled" : ""}>${icon("home")}<span>Home</span></button>
-        <button type="button" class="menu-item" role="menuitem" data-empty-create ${input.busy ? "disabled" : ""}>${icon("file")}<span>New Project…</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-empty-create ${input.busy ? "disabled" : ""}>${icon("folderPlus")}<span>New Project…</span></button>
         <button type="button" class="menu-item" role="menuitem" data-open-another ${input.busy ? "disabled" : ""}>${icon("folder")}<span>Open another Project…</span></button>
         <div class="menu-rule"></div>
         <button type="button" class="menu-item" role="menuitem" data-open-shortcuts>${icon("keyboard")}<span>Keyboard shortcuts</span><kbd>${keyText("shortcuts")}</kbd></button>

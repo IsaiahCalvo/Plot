@@ -1470,7 +1470,8 @@ label.dock-btn {
 }
 
 #app .menu-item,
-.popover .menu-item {
+.popover .menu-item,
+.export-menu .menu-item {
   padding: 0 var(--menu-item-pad-x);
   border: 0;
   border-radius: var(--r-menu-row);
@@ -1481,7 +1482,8 @@ label.dock-btn {
 
 /* Survey's row hover is raised-2 (--surface-3), one step above raised. */
 #app .menu-item:hover:not(:disabled),
-.popover .menu-item:hover:not(:disabled) {
+.popover .menu-item:hover:not(:disabled),
+.export-menu .menu-item:hover:not(:disabled) {
   background: var(--fill-2);
 }
 
@@ -2857,14 +2859,21 @@ label.dock-btn {
   font-weight: var(--weight-medium);
 }
 
+/* An idle tab rests on ground, so it takes ground's own hover and press (SUITE-RULES colour set; tester issue 833):
+   --fill is one step off a panel and can't be seen on light ground, and --fill-2 is ground itself in dark. */
+/* The tab is a role="tab", so the shared press rule (states.css) paints it with --press-fill: name ground's. */
+#app .app-tab:not([aria-current="page"]) {
+  --press-fill: var(--pressed-ground);
+}
+
 @media (hover: hover) {
   #app .app-tab:not([aria-current="page"]):hover {
-    background: var(--fill);
+    background: var(--hover-ground);
   }
 }
 
 #app .app-tab:not([aria-current="page"]):active {
-  background: var(--fill-2);
+  background: var(--pressed-ground);
   transition-duration: 0s;
 }
 
@@ -3799,18 +3808,17 @@ svg {
 
 /* Plot Home: src/styles/home.css (KAL-907). */
 
-.export-menu {
-  min-width: 0;
-  margin: auto;
-  width: min(340px, calc(100% - 24px));
+/* File > Export…: a Plot dialog whose rows are menu rows (tester issues 834 and 752). */
+.dialog-backdrop .dialog.export-menu {
+  width: min(340px, calc(100vw - var(--sp-8)));
+  gap: var(--sp-2);
 }
-.export-menu::backdrop { background: var(--overlay); }
-.export-menu-head {
+.export-menu-list {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
+  flex-direction: column;
+  margin: 0 calc(var(--sp-2) * -1);
 }
 .export-menu .menu-item { min-height: 38px; }
+.export-menu .menu-item:disabled { cursor: not-allowed; color: var(--ink-off); background: transparent; }
 
 .head-export { gap: 5px; }

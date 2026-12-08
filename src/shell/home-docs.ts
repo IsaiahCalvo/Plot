@@ -52,7 +52,7 @@ export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" 
       ? `<button type="button" role="menuitem" class="home-menu-item" data-suite-share="${esc(plot.path)}">${icon("users", 14)}<span>${shared ? "Change sharing…" : "Share in a Survey Project…"}</span></button>`
       : "",
     damaged ? "" : (["survey", "walkthru"] as const).map((target) =>
-      `<button type="button" role="menuitem" class="home-menu-item" data-home-send="${target}" data-path="${esc(plot.path)}">${icon("share", 14)}<span>Send to ${target === "survey" ? "Survey" : "Walkthru"}</span></button>`
+      `<button type="button" role="menuitem" class="home-menu-item" data-home-send="${target}" data-path="${esc(plot.path)}">${icon(target === "survey" ? "sendSurvey" : "sendWalkthru", 14)}<span>Send to ${target === "survey" ? "Survey" : "Walkthru"}</span></button>`
     ).join(""),
     input.canDelete
       ? `<button type="button" role="menuitem" class="home-menu-item" data-delete-plot="${esc(plot.path)}" data-delete-plot-name="${esc(name)}">${icon("clock", 14)}<span>Archive</span></button>`
