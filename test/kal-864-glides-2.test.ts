@@ -113,41 +113,67 @@ describe("768 to 1279", () => {
   it("eases the overlaid left panel's foot with the command bar's cross-fade, by a clip, never by `bottom`", () => {
     expect(css("chrome")).not.toMatch(/transition:[^;]*\bbottom\b/);
     const swap = read("src/shell/dock-swap.ts");
-    expect(swap).toContain("if (panel && panelWas) glidePanelFoot(panel, panelWas, swapping.ms);");
-    expect(swap).toMatch(/clipPath: cut\(-d\) \}, \{ clipPath: open \}/);
-    expect(swap).toMatch(/clipPath: open \}, \{ clipPath: cut\(d\) \}/);
+    expect(swap).toContain("if (panel && shown.panelWas) glidePanelFoot(panel, shown.panelWas, swapping.ms);");
+    expect(swap).toContain("const cut = (px: number): string => `inset(0px 0px ${px}px 0px round ${round}px)`;");
   });
 
-  it("the foot's clip leaves room for the shadow, and a shrink keeps the old box until the end", async () => {
-    const { glidePanelFoot } = await import("../src/shell/dock-swap.ts");
-    const calls: Array<{ frames: Keyframe[]; opts: KeyframeAnimationOptions }> = [];
-    let finish: () => void = () => undefined;
-    const anim = { cancel: () => undefined, finished: new Promise<void>((r) => { finish = r; }) };
-    const style: Record<string, string> = { bottom: "" };
-    const rects = [{ bottom: 552, height: 400 }];
-    const panel = {
-      style,
-      getBoundingClientRect: () => rects[0],
-      animate: (frames: Keyframe[], opts: KeyframeAnimationOptions) => { calls.push({ frames, opts }); return anim; },
-    } as unknown as HTMLElement;
-    const saved = { getComputedStyle: globalThis.getComputedStyle, document: globalThis.document };
-    Object.assign(globalThis, {
-      getComputedStyle: (el: unknown) => ({ bottom: el === panel ? "120px" : "", getPropertyValue: () => "" }),
-      document: { documentElement: {} },
-    });
-    try {
-      // Shrink: the foot rose 48px (was 600).
-      glidePanelFoot(panel, { bottom: 600 } as DOMRect, 200);
-      expect(style.bottom).toBe("72px");
-      expect(calls[0]!.frames).toEqual([{ clipPath: "inset(-40px -40px -40px -40px)" }, { clipPath: "inset(-40px -40px 48px -40px)" }]);
-      finish();
-      await anim.finished;
-      await Promise.resolve();
-      expect(style.bottom).toBe("");
-    } finally {
-      Object.assign(globalThis, saved);
-    }
+  it("glides on Done too: the whole paint that goes back to Select is watched around", () => {
+    const main = read("src/main.ts");
+    expect(main).toMatch(/const swapGlide = aroundWholePaint\(app\);\s*app\.innerHTML = fillSlots\(paint\);/);
+    expect(main).toMatch(/syncFramePick\(\);\s*swapGlide\(\);\s*\}/);
   });
+
+  it("keeps the foot's round corners, and a shade under it carries the shadow down or up", () => {
+    const chrome = css("chrome");
+    expect(chrome).toMatch(/\.panel-foot-shade \{[^}]*border-radius: var\(--r-side\);[^}]*box-shadow: var\(--shadow-float\);[^}]*transform-origin: top;/);
+  });
+
+  for (const [name, wasBottom, held, frames, squash] of [
+    ["a shrink keeps the old box until the end", 600, "72px", ["inset(0px 0px 0px 0px round 15px)", "inset(0px 0px 48px 0px round 15px)"], ["scaleY(1)", `scaleY(${400 / 448})`]],
+    ["a grow uncovers the new rows", 504, "", ["inset(0px 0px 48px 0px round 15px)", "inset(0px 0px 0px 0px round 15px)"], [`scaleY(${352 / 400})`, "scaleY(1)"]],
+  ] as const) {
+    it(`the foot's clip and shade: ${name}`, async () => {
+      const { glidePanelFoot } = await import("../src/shell/dock-swap.ts");
+      const calls: Array<{ who: string; frames: Keyframe[] }> = [];
+      let finish: () => void = () => undefined;
+      const finished = new Promise<void>((r) => { finish = r; });
+      const anim = (): Animation => ({ cancel: () => undefined, finished }) as unknown as Animation;
+      const style: Record<string, string> = { bottom: "" };
+      let removed = false;
+      const shade = {
+        style: {} as Record<string, string>,
+        setAttribute: () => undefined,
+        remove: () => { removed = true; },
+        animate: (frames: Keyframe[]) => { calls.push({ who: "shade", frames }); return anim(); },
+      };
+      const panel = {
+        style,
+        offsetLeft: 8, offsetTop: 8, offsetWidth: 280,
+        before: () => undefined,
+        getBoundingClientRect: () => ({ top: 152, bottom: 552, height: 400 }),
+        animate: (frames: Keyframe[]) => { calls.push({ who: "panel", frames }); return anim(); },
+      } as unknown as HTMLElement;
+      const saved = { getComputedStyle: globalThis.getComputedStyle, document: globalThis.document };
+      Object.assign(globalThis, {
+        getComputedStyle: (el: unknown) => (el === panel ? { bottom: "120px", borderBottomLeftRadius: "15px", zIndex: "auto" } : { getPropertyValue: () => "" }),
+        document: { documentElement: {}, createElement: () => shade },
+      });
+      try {
+        glidePanelFoot(panel, { bottom: wasBottom } as DOMRect, 200);
+        expect(style.bottom).toBe(held);
+        expect(shade.style.height).toBe(wasBottom > 552 ? "448px" : "400px");
+        expect(calls.find((c) => c.who === "panel")!.frames).toEqual(frames.map((clipPath) => ({ clipPath })));
+        expect(calls.find((c) => c.who === "shade")!.frames).toEqual(squash.map((transform) => ({ transform })));
+        finish();
+        await finished;
+        await Promise.resolve();
+        expect(style.bottom).toBe("");
+        expect(removed).toBe(true);
+      } finally {
+        Object.assign(globalThis, saved);
+      }
+    });
+  }
 });
 
 describe("the properties panel", () => {

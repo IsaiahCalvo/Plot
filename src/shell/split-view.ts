@@ -892,10 +892,17 @@ function bindRoot(el: HTMLElement): void {
     } else if (target.closest("[data-split-close]")) {
       const ctx = context();
       if (ctx) setLayout(withoutPane(layout, index, ctx));
-      // The button went with its pane and the keys were on nothing: the desk takes them.
-      requestAnimationFrame(() => {
+      // The button went with its pane and the keys were on nothing: the desk
+      // takes them, at once. A pane that fades out stays drawn but inert for
+      // its fade (hide), so a button inside it counts as gone too.
+      const keysLost = (): boolean => {
         const active = window.document.activeElement;
-        if (!active || active === window.document.body || !active.isConnected) focusDeskForKeys(window.document.querySelector<HTMLElement>("[data-desk]"));
+        return !active || active === window.document.body || !active.isConnected || active.closest("[inert]") !== null;
+      };
+      const desk = (): void => focusDeskForKeys(window.document.querySelector<HTMLElement>("[data-desk]"));
+      if (keysLost()) desk();
+      requestAnimationFrame(() => {
+        if (keysLost()) desk();
       });
     }
   });

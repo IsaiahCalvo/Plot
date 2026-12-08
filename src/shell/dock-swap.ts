@@ -79,59 +79,136 @@ function leaveCopy(old: HTMLElement, rect: DOMRect, slot: HTMLElement): void {
  * (chrome.css), so it is put back for the one read: the copy of the command
  * bar was 278px wide, not 578.
  */
-function rectAsShown(slot: HTMLElement, old: HTMLElement, from: BarKind): { rect: DOMRect; panel: HTMLElement | null; panelWas: DOMRect | null } {
+type Shown = { readonly rect: DOMRect; readonly panelWas: DOMRect | null };
+
+/** The left panel when it stands over the desk (chrome.css, 768 to 1279); its foot stands on the bar. */
+function overlaidPanel(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(".is-medium .left-panel:not([hidden]), .is-narrow .left-panel:not([hidden])");
+}
+
+function rectAsShown(slot: HTMLElement, old: HTMLElement, from: BarKind): Shown {
   const shows = slot.dataset.slotShows;
   const stale = shows !== undefined && (shows === "command") !== (from === "command");
   if (stale) slot.dataset.slotShows = from;
   const rect = old.getBoundingClientRect();
-  // The overlaid left panel's foot stands on the bar (chrome.css, 768 to 1279), read in the same old state.
-  const panel = document.querySelector<HTMLElement>(".is-medium .left-panel, .is-narrow .left-panel");
-  const panelWas = panel ? panel.getBoundingClientRect() : null;
+  // The overlaid panel's foot, read in the same old state.
+  const panelWas = overlaidPanel()?.getBoundingClientRect() ?? null;
   if (stale) slot.dataset.slotShows = shows;
-  return { rect, panel, panelWas };
+  return { rect, panelWas };
 }
 
-/** Room round the panel the clip leaves open, so its shadow is never cut. */
-const SHADOW_ROOM = 40;
-let footGlide: Animation | null = null;
+/** The glide under way: its clip, the shade's squash, and the shade itself. */
+let footGlide: { readonly stop: () => void } | null = null;
+
+/**
+ * The panel's shadow and rim for the glide (chrome.css `.panel-foot-shade`).
+ * The clip that eases the foot keeps the panel's round corners, but it cuts
+ * off everything drawn outside the box, the shadow and the 1px rim with it,
+ * so a plain box of the panel's corner and shadow stands under it and follows
+ * the foot by a squash from the top. It takes no clicks and is gone at the end.
+ */
+function footShade(panel: HTMLElement, height: number): HTMLElement {
+  const shade = document.createElement("div");
+  shade.className = "panel-foot-shade";
+  shade.setAttribute("aria-hidden", "true");
+  // Not the app's own chrome: a paint while it glides lines the screen up without it (sheet-paint.ts).
+  shade.setAttribute("data-paint-kept", "");
+  shade.style.left = `${panel.offsetLeft}px`;
+  shade.style.top = `${panel.offsetTop}px`;
+  shade.style.width = `${panel.offsetWidth}px`;
+  shade.style.height = `${height}px`;
+  const z = getComputedStyle(panel).zIndex;
+  if (z && z !== "auto") shade.style.zIndex = z;
+  panel.before(shade);
+  return shade;
+}
 
 /**
  * The overlaid left panel's foot moves 48px when the command bar takes the
- * dock's place, and back after. Its box takes the new place at once; a clip on
- * its bottom edge eases from the old foot to the new one on --motion-panel, in
- * step with the cross-fade. Growing, the new rows are uncovered; shrinking, the
- * panel keeps its old box under the clip and takes the new one at the end.
- * Clip and opacity only: nothing is laid out again during the glide.
+ * dock's place, and back on Done. Its box takes the new place at once; a clip
+ * on its bottom edge, with the panel's own round corners, eases from the old
+ * foot to the new one on --motion-panel, in step with the cross-fade, and the
+ * shade under it (above) carries the shadow along. Growing, the new rows are
+ * uncovered; shrinking, the panel keeps its old box under the clip and takes
+ * the new one at the end. Clip and transform only: nothing is laid out again
+ * during the glide.
  */
 export function glidePanelFoot(panel: HTMLElement, was: DOMRect, ms: number): void {
-  if (footGlide) {
-    footGlide.cancel();
-    footGlide = null;
-  }
+  footGlide?.stop();
+  footGlide = null;
   const now = panel.getBoundingClientRect();
   const d = was.bottom - now.bottom;
   if (ms <= 0 || typeof panel.animate !== "function" || Math.abs(d) < 1 || now.height <= 0) return;
+  const look = getComputedStyle(panel);
   const ease = getComputedStyle(document.documentElement).getPropertyValue("--ease-out").trim() || "cubic-bezier(0.33, 1, 0.68, 1)";
-  const open = `inset(-${SHADOW_ROOM}px -${SHADOW_ROOM}px -${SHADOW_ROOM}px -${SHADOW_ROOM}px)`;
-  const cut = (px: number): string => `inset(-${SHADOW_ROOM}px -${SHADOW_ROOM}px ${px}px -${SHADOW_ROOM}px)`;
-  if (d < 0) {
-    footGlide = panel.animate([{ clipPath: cut(-d) }, { clipPath: open }], { duration: ms, easing: ease });
-    return;
-  }
+  const round = parseFloat(look.borderBottomLeftRadius) || 0;
+  const cut = (px: number): string => `inset(0px 0px ${px}px 0px round ${round}px)`;
+  const timing: KeyframeAnimationOptions = { duration: ms, easing: ease, fill: "forwards" };
   const keep = panel.style.bottom;
-  const heldBottom = parseFloat(getComputedStyle(panel).bottom) - d;
-  if (!Number.isFinite(heldBottom)) return;
-  panel.style.bottom = `${heldBottom}px`;
-  const glide = panel.animate([{ clipPath: open }, { clipPath: cut(d) }], { duration: ms, easing: ease, fill: "forwards" });
-  footGlide = glide;
-  const land = (): void => {
+  let box = now.height;
+  if (d > 0) {
+    const heldBottom = parseFloat(look.bottom) - d;
+    if (!Number.isFinite(heldBottom)) return;
+    panel.style.bottom = `${heldBottom}px`;
+    box = now.height + d;
+  }
+  const from = (d > 0 ? box : was.bottom - now.top) / box;
+  const to = (d > 0 ? now.height : box) / box;
+  const shade = footShade(panel, box);
+  const squash = shade.animate([{ transform: `scaleY(${from})` }, { transform: `scaleY(${to})` }], timing);
+  const glide = panel.animate(d > 0 ? [{ clipPath: cut(0) }, { clipPath: cut(d) }] : [{ clipPath: cut(-d) }, { clipPath: cut(0) }], timing);
+  const stop = (): void => {
     panel.style.bottom = keep;
     glide.cancel();
-    if (footGlide === glide) footGlide = null;
+    squash.cancel();
+    shade.remove();
+    if (footGlide === entry) footGlide = null;
   };
-  glide.finished.then(land, () => {
-    panel.style.bottom = keep;
-  });
+  const entry = { stop };
+  footGlide = entry;
+  glide.finished.then(stop, stop);
+}
+
+/** A bar's swap seen: the old one's copy fades out, the new one fades in, and the panel's foot follows. */
+function swapSeen(parent: HTMLElement, old: HTMLElement, from: BarKind, shown: Shown): void {
+  const now = barIn(parent);
+  const to = barKind(now);
+  if (!now || !to) return;
+  const elapsed = swapping ? performance.now() - swapping.start : Infinity;
+  if (!crossFades(from, to)) {
+    // Redrawn mid-fade (a typed distance, a mode picked): the new copy carries on from there.
+    if (swapping && swapping.to === to && elapsed < swapping.ms) fadeIn(now, elapsed);
+    return;
+  }
+  if (shown.rect.width > 0 && shown.rect.height > 0) leaveCopy(old, shown.rect, parent);
+  fadeIn(now, 0);
+  swapping = { to, start: performance.now(), ms: motionMs("--motion-panel") };
+  // A whole paint built the panel anew: the one on screen now is the one to glide.
+  const panel = overlaidPanel();
+  if (panel && shown.panelWas) glidePanelFoot(panel, shown.panelWas, swapping.ms);
+}
+
+function swapWatched(slot: Element | null): { readonly old: HTMLElement; readonly from: BarKind; readonly shown: Shown } | null {
+  if (!(slot instanceof HTMLElement) || reducedMotion() || slot.closest(".is-phone")) return null;
+  const old = barIn(slot);
+  const from = barKind(old);
+  if (!old || !from) return null;
+  return { old, from, shown: rectAsShown(slot, old, from) };
+}
+
+/**
+ * Done goes back to Select by a whole paint (main.ts: the mode flip finds no
+ * patch), which builds the dock's slot anew, so no slot patch sees the swap:
+ * the bar and the panel's foot snapped back in one frame. main.ts calls this
+ * just before such a paint, and the function it gives back just after.
+ */
+export function aroundWholePaint(app: ParentNode): () => void {
+  const watched = swapWatched(app.querySelector("[data-dock-slot]"));
+  if (!watched) return () => undefined;
+  return () => {
+    const parent = app.querySelector<HTMLElement>("[data-dock-slot]");
+    if (parent) swapSeen(parent, watched.old, watched.from, watched.shown);
+  };
 }
 
 let bound = false;
@@ -141,25 +218,8 @@ export function bindDockSwap(): void {
   if (bound) return;
   bound = true;
   beforeSlotPatch("dock", (parent) => {
-    if (!(parent instanceof HTMLElement) || reducedMotion() || parent.closest(".is-phone")) return null;
-    const old = barIn(parent);
-    const from = barKind(old);
-    if (!old || !from) return null;
-    const { rect, panel, panelWas } = rectAsShown(parent, old, from);
-    return () => {
-      const now = barIn(parent);
-      const to = barKind(now);
-      if (!now || !to) return;
-      const elapsed = swapping ? performance.now() - swapping.start : Infinity;
-      if (!crossFades(from, to)) {
-        // Redrawn mid-fade (a typed distance, a mode picked): the new copy carries on from there.
-        if (swapping && swapping.to === to && elapsed < swapping.ms) fadeIn(now, elapsed);
-        return;
-      }
-      if (rect.width > 0 && rect.height > 0) leaveCopy(old, rect, parent);
-      fadeIn(now, 0);
-      swapping = { to, start: performance.now(), ms: motionMs("--motion-panel") };
-      if (panel && panelWas) glidePanelFoot(panel, panelWas, swapping.ms);
-    };
+    const watched = swapWatched(parent as Element);
+    if (!watched) return null;
+    return () => swapSeen(parent as HTMLElement, watched.old, watched.from, watched.shown);
   });
 }

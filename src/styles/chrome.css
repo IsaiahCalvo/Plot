@@ -3187,6 +3187,16 @@ label.dock-btn {
    on the same time, by a clip the swap plays (dock-swap.ts glidePanelFoot):
    it snapped 48px in one frame (KAL-864). */
 
+/* The panel's shadow and rim while its foot glides: the clip keeps its round
+   corners but cuts what it draws outside its box (dock-swap.ts footShade). */
+.panel-foot-shade {
+  position: absolute;
+  pointer-events: none;
+  border-radius: var(--r-side);
+  box-shadow: var(--shadow-float);
+  transform-origin: top;
+}
+
 .is-medium:has([data-slot-shows="command"]) .left-panel,
 .is-narrow:has([data-slot-shows="command"]) .left-panel {
   bottom: calc(var(--dock-gap) + var(--h-bar) * 2 + 10px + var(--sp-2));

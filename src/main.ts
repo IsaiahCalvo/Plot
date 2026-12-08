@@ -41,7 +41,7 @@ import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
 import { bindDialogFade } from "./shell/dialog-fade.ts";
 import { bindLeaveFade } from "./shell/leave-fade.ts";
-import { bindDockSwap } from "./shell/dock-swap.ts";
+import { aroundWholePaint, bindDockSwap } from "./shell/dock-swap.ts";
 import { bindPaneSlide } from "./shell/pane-slide.ts";
 import { holdOpenMenus, placeFlyouts } from "./shell/flyouts.ts";
 import { keyText, matchesShortcut, viewKey } from "./shell/keymap.ts";
@@ -2300,6 +2300,8 @@ function paintInto(app: HTMLElement): void {
   stashUnderlayGraphic(app);
   stashScheduleGrid();
   const keepMenusStill = holdOpenMenus(app);
+  // Done's way back to Select lands here: the dock and the panel's foot glide, as on the way in (dock-swap.ts).
+  const swapGlide = aroundWholePaint(app);
   app.innerHTML = fillSlots(paint);
   keepMenusStill();
   adoptDeviceLayer(app);
@@ -2319,6 +2321,7 @@ function paintInto(app: HTMLElement): void {
   syncDeviceTabStop(app);
   syncKeyPlace();
   syncFramePick();
+  swapGlide();
 }
 
 /**
