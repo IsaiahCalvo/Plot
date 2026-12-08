@@ -553,7 +553,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     const document = store[String(b.path)];
     const revision = readRevs()[String(b.path)] ?? "seed";
     if (document) noteLastOpen(b.path);
-    return document ? json(200, { document, path: b.path, revision }) : json(404, { error: "That job is not saved in this browser. Open another, or make a New Project." });
+    return document ? json(200, { document, path: b.path, revision }) : json(404, { error: "That job is not saved in this browser. Open another, or make a New Document." });
   }
   if (method === "POST" && url === "/api/plots/rename") {
     const b = await body(init);

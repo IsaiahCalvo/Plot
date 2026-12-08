@@ -44,10 +44,10 @@ describe("the job desk (UI audit 34)", () => {
 
   it("names the Open dialog as the File menu does, and its empty note as the Projects page does", () => {
     const full = renderOpenPlotsDialogHtml({ plots: [plot("School.plt", "School")], openPath: null, busy: false });
-    expect(full).toContain(">Open a Project</h2>"); // CONTEXT.md's word, as New Project (owner OK 2026-12-02)
+    expect(full).toContain(">Open a Document</h2>"); // CONTEXT.md: on screen the file is a Document (Isaiah, 2026-12-07)
     expect(full).not.toContain("PLT</h2>");
     const empty = renderOpenPlotsDialogHtml({ plots: [], openPath: null, busy: false });
-    expect(empty).toContain("No Projects yet. New Project makes one.");
+    expect(empty).toContain("No Documents yet. New Document makes one.");
     expect(empty).not.toContain("No PLTs");
   });
 

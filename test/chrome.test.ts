@@ -464,7 +464,7 @@ describe("File and the dialogs", () => {
       busy: false,
     });
     expect(html).toContain("data-create-dialog");
-    expect(html).toContain('id="create-project-title">New Project<');
+    expect(html).toContain('id="create-project-title">New Document<');
     expect(html).toContain('id="create"');
     expect(html).not.toContain("file-popover");
   });

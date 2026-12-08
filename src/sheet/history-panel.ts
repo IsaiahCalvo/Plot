@@ -43,7 +43,7 @@ export function historyHeadHtml(): string {
 
 export function renderHistoryListHtml(entries: readonly HistoryEntry[] = historyFacts.peek()?.timeline() ?? []): string {
   if (entries.length === 0) {
-    return `<p class="hl-empty">Open a Project to see its steps.</p>`;
+    return `<p class="hl-empty">Open a Document to see its steps.</p>`;
   }
   const rows = entries
     .map((entry, index) => {
