@@ -2,6 +2,7 @@ import type { Device } from "./device.ts";
 import type { Typical } from "./typicals.ts";
 import { deviceTypical, type ResolveHost } from "./links/resolve.ts";
 import type { CableSpec as WiringCable } from "./typical-gen/types.ts";
+import { isVolumeLeg } from "./volume-leg.ts";
 
 /**
  * A call switch drawn on its own Device (V39 on a speaker's CAN bus, V40 a dry contact on an IP speaker module's analog
@@ -111,6 +112,8 @@ export function isCallSwitchRow(typical: Typical | null | undefined, part: { rea
  */
 export function runsInTheRoom(typical: Typical | null | undefined, cable: WiringCable): boolean {
   if (toRoomSpeaker(cable)) return true;
+  // A network volume controller's lead from its own speaker (V42) stays on the wall too (volume-leg.ts).
+  if (isVolumeLeg(typical, cable)) return true;
   if (!/^U2$/i.test(cable.code) || homeWords(cable) || cable.inBox || cable.inRack) return false;
   const parts = new Set(cable.conductors.flatMap((one) => one.to.map((ref) => ref.part)));
   const wiring = typical?.wiring?.parts ?? [];

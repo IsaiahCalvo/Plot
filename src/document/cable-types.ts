@@ -184,6 +184,10 @@ const ON_DEMAND_CABLES: readonly Seed[] = [
   ["J5", "RG6/U, 75 Ω", "Ethernet over Coax (BNC)", "", ""],
   ["N4", "6 Strand, OM4 Multimode, Armored", "Fiber Optic Backbone", "", "", "Indoor / Outdoor"],
   ["U1L", "14AWG – 2C", "Speaker Line, 25 V / 70 V, Longest Run", "", ""],
+  // A network volume controller's lead from its own speaker's I/O block (V42, AXIS C8310 under its C1710): four
+  // conductors of one CAT 6, a few feet down the wall (Worcester Addendum 3 Q21, blind test set 11 job 02 bug B1). It
+  // printed and was bought as U2, "Call Switch CAN Bus".
+  ["U8", "23AWG – 4P (CAT 6)", "Volume Controller Lead (From Its Speaker)", "", ""],
   // A long outdoor run with no pole switch (Hillsdale Memorial Park, blind test set 2 job 06): EDC's Verkada calculator
   // 3.7 buys 3 x 1000 ft Paige 258320804, "22-4P OSP SOL BC GAMECHANGER MDPE DIRECT BURIAL FLOODED", and its drawing
   // runs every pole camera home to one switch on "3000' Gamechanger Direct Burial Cat6". Paige's data sheet: 22 AWG
