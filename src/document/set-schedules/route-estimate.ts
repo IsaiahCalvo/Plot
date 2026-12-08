@@ -1,7 +1,7 @@
 import { ceilingDropFt, ceilingOf, closetSlackOf, DEFAULT_FLOOR_TO_FLOOR_FT, floorToFloorOf, rawRunAllowanceFt, runAllowanceFt } from "../cable-allowances.ts";
 import { floorsApart } from "../floor-label.ts";
 import { pinnedMap } from "../plan-line-up.ts";
-import { detailAt, detailOf, detailScale, floorAreasOf, hasFloorAreas, sheetAtSpot } from "../floor-areas.ts";
+import { detailAt, detailOf, detailScale, floorAreaAt, floorAreasOf, hasFloorAreas, sheetAtSpot, type DetailPin } from "../floor-areas.ts";
 import { closetPlanOf } from "../closets.ts";
 import { deviceField, type Device } from "../device.ts";
 import { parseHeightIn } from "../systems/clock-heights.ts";
@@ -528,8 +528,17 @@ function viaDetailPin(host: Host, sheet: Sheet, scale: number, at: Point, landin
   // On the Device's own plan the closet's spot was already tried; only a detail pinned to it can add one.
   const spot = closetOnReference(host, landing, reference, refScale, mine?.id, Boolean(mine?.pin));
   if (!spot) return null;
-  const rise = riseFeet(host, reference, landing);
-  return { feet: square(onRef, spot, reference) / refScale / 12 + rise, words: `Estimate: no route drawn${mine?.pin ? `, across ${drawingNumber(reference.id)}` : ""}${riseWords(reference, landing, rise, floorToFloorOf(host))}` };
+  // The riser from the Device's own floor: a basement plan pinned to the floor plan above it (one page, several floor
+  // plans) rides up to the closet's floor, as a run on the basement plan's own Sheet would (KAL-612 fixes 177, bug B5).
+  const rise = riseFeet(host, sheet, landing);
+  return { feet: square(onRef, spot, reference) / refScale / 12 + rise, words: `Estimate: no route drawn${mine?.pin ? `, across ${acrossName(reference, mine.pin, whole)}` : ""}${riseWords(sheet, landing, rise, floorToFloorOf(host))}` };
+}
+
+/** The plan a pin lays a detail on: its Sheet, or on the detail's own Sheet the named floor area the pin lands in. */
+function acrossName(reference: Sheet, pin: DetailPin, whole: Sheet): string {
+  if (reference.id !== whole.id) return drawingNumber(reference.id);
+  const area = floorAreaAt(whole, { xIn: pin.toXIn, yIn: pin.toYIn });
+  return area?.name ? `${area.name} (${drawingNumber(reference.id)})` : drawingNumber(reference.id);
 }
 
 /** A spot in a pinned detail laid onto its reference plan: the offset from the pin, in real inches, at the plan's scale. */
@@ -545,7 +554,8 @@ function fromPin(pin: { readonly atXIn: number; readonly atYIn: number; readonly
 function closetOnReference(host: Host, closet: Closet, reference: Sheet, refScale: number, skip: string | undefined, onPlan: boolean): Point | null {
   const tag = onPlan ? closetSpotOn(closet, reference.id) : undefined;
   const own = tag ? closetTagPoint(reference.shapes.find((item) => item.id === tag.shapeId)) : null;
-  if (own) return own;
+  // A tag in a floor area pinned to this same plan is laid onto the plan from its pin (closetInPinnedDetail).
+  if (own && !(detailAt(reference, own)?.pin?.sheetId === reference.id)) return own;
   return closetInPinnedDetail(host, closet, reference, refScale, skip) ?? (onPlan ? closetPointOn(host, closet, reference, true) : null);
 }
 

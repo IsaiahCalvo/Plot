@@ -4,6 +4,7 @@ import type { PartKind, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import { deviceField, lockPowerValue } from "../device.ts";
 import type { JobDoor } from "./doors.ts";
 import type { Landing, PanelBuild, PlacedBoard, PlacedSupply } from "./build.ts";
+import { wetFamily } from "./catalog.ts";
 import { gatewayPartOf, gatewayProductOf, hasGateway, hubChainsPower, isGatewaySpec } from "./wireless.ts";
 import { ESTIMATE_MA } from "./estimates.ts";
 import { HUB_CLOSET_PART, hubClosetSupplyName } from "./gateway-supply.ts";
@@ -212,7 +213,7 @@ function auxRows(board: PlacedBoard, landings: readonly Landing[]): BudgetRow[] 
 
 /** One row per supply: Verkada controllers power their own doors; Mercury and i-PRO split boards and locks. */
 export function powerBudget(build: PanelBuild): BudgetRow[] {
-  const own = build.family === "verkada" ? build.boards.flatMap((b) => [boardRow(b, build.landings), ...auxRows(b, build.landings)]) : [];
+  const own = wetFamily(build.family) ? build.boards.flatMap((b) => [boardRow(b, build.landings), ...auxRows(b, build.landings)]) : [];
   return [...own, ...build.supplies.map((s) => supplyRow(s, build)), ...gatewaySupplyRows(build), ...hubSupplyRows(build)];
 }
 

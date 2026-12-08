@@ -4477,7 +4477,10 @@ function applyActionCore(input: {
       const done = wrapDrawError(() =>
         applyEditVerb({ sheet, devices: document.devices, stencil: document.stencil, layers: document.layers }, action.edit),
       );
-      const moved = done.devices === document.devices ? document : withDevices(document, done.devices, input.now);
+      const shifted = done.devices === document.devices ? document : withDevices(document, done.devices, input.now);
+      // Speakers a path array drops from the SPK Block buy EDC's speaker, as a single drop does (paging-speaker-default.ts;
+      // blind test set 11 job 03 bug 1: `device along --block SPK` left them with no Model, so the BOM split one Typical in two).
+      const moved = action.edit.verb === "pathArray" && action.edit.blockId ? withDroppedSpeakerModel(document, shifted) : shifted;
       return withSheetSelection(moved, action.sheetId, input.now, () => ({
         sheet: done.sheet,
         selection: selectionOfItems(action.sheetId, done.items),

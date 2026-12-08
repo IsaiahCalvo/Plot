@@ -1,6 +1,7 @@
 import { deviceField, FIGURE_IDS, lockPowerValue, type Block, type Category, type Device, type FigureId } from "./device.ts";
 import { productNamedIn } from "./systems/products.ts";
 import type { Typical } from "./typicals.ts";
+import { isIlluminatorTypical } from "./illuminator.ts";
 import { isGatewaySpec } from "./panel-layout/wireless.ts";
 import { deviceTypical, typicalCamera } from "./view-cone-resolve.ts";
 import { lensForProduct, modelOfStorageSku } from "./typical-gen/camera-lens.ts";
@@ -176,6 +177,7 @@ export const SYMBOL_WORDS: Readonly<Record<PlanSymbolId, string>> = {
   deskStation: "Intercom desk station", viewingStation: "Video viewing station", lock: "Electronic lock",
   handhole: "Ground hand-hole, by GC",
   cameraPole: "Camera pole",
+  illuminator: "IR illuminator",
   booster: CELLULAR_WORDS.booster, antennaDome: CELLULAR_WORDS.dome, antennaLowProfile: CELLULAR_WORDS.lowProfile, antennaPanel: CELLULAR_WORDS.panel,
 };
 
@@ -340,7 +342,10 @@ export function deviceSymbol(document: Doc, device: Device, block: Block): Symbo
   // A booster's amplifier and antennas draw their own symbols, never the clock repeater or the Wi-Fi gateway their
   // figure would (job 169 gap 5: "Clock Repeater" for a wall panel, "Gateway" for the BDA).
   const cell = block.figure === "camera" ? null : cellularKind(document, { blockId: block.id, typical: device.typical } as Device);
-  const narrowed = cell ? CELLULAR_SYMBOL[cell] : block.figure === "camera" ? cameraSymbol(typical, block.name) : block.figure === "intercom" && /video intercom|door station/i.test(said) ? "cameraDoorStation" : refine(block.figure, `${block.name} ${typical?.subtitle ?? ""}`);
+  // An IR illuminator's Typical draws the illuminator on a camera or equipment Block too: the tester's IR Block was on
+  // the equipment figure in Category Cameras (blind test 11 job 04, KAL-612 fixes 173 item 2).
+  const lamp = isIlluminatorTypical(typical) && (block.figure === "camera" || block.figure === "equipment");
+  const narrowed = lamp ? "illuminator" : cell ? CELLULAR_SYMBOL[cell] : block.figure === "camera" ? cameraSymbol(typical, block.name) : block.figure === "intercom" && /video intercom|door station/i.test(said) ? "cameraDoorStation" : refine(block.figure, `${block.name} ${typical?.subtitle ?? ""}`);
   // A glass break on a motion Block draws as a glass break: Plot's own hint put I34's Block on the motion figure.
   const refined = narrowed === "alarmMotion" && isGlassBreakTypical(typical) ? "alarmGlass" : narrowed;
   // A horn throws sound one way: its own symbol shows which (look pass 2: "horns show no aim").

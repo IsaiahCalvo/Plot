@@ -12,7 +12,7 @@ export function cameraHeightProblems(spec: TypicalSpec): string[] {
   const { aff, conflicts } = resolveHeights(spec);
   const out = conflicts.map((c) => c.reason);
   for (const p of spec.parts) {
-    if (p.kind !== "camera" && p.kind !== "sensorUnit") continue;
+    if (p.kind !== "camera" && p.kind !== "illuminator" && p.kind !== "sensorUnit") continue;
     const y = aff[p.id];
     if (y === undefined) continue;
     const lo = y - p.size.h / 2;

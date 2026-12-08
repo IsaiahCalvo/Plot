@@ -252,6 +252,10 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("radio.setup", "Radios", "Wireless radio, set up", "radio", h(2, "vk-install"), `${VK}!N10 (i-PRO calculator, Labor Calculator!N18, the same)`),
   // Paging: Nyquist from its calculator (dollars, with the hours its own words give); LENS speakers by mount.
   r("nq.device", "Paging", "Nyquist device, 1 hour set-up and 1 hour install", "device", h(2, "nq-install"), `${NQ}!E51:F51`),
+  // A device the owner furnishes and programs (an install-only job): E51's install hour alone, at the Nyquist cabling crew,
+  // as EDC's Verkada calculator splits mounting (cabling crew, $160) from set-up ($225; ${VK}!I17:I20). Worcester's district
+  // programs its own Nyquist system, and Plot priced 570 owner devices at the set-up rate (blind test set 11 job 02, B4).
+  r("nq.device.install", "Paging", "Nyquist device, install only (the owner sets it up)", "device", h(1, "nq-cable"), `${NQ}!E51 (its 1 hour install), at ${NQ}!F48's cabling crew`),
   r("nq.run", "Paging", "CAT 6 cable run", "cable run", h(2.9, "nq-cable"), `${NQ}!E48:F48`),
   r("nq.controller", "Paging", "Nyquist system controller, install and set up (a day and a half)", "controller", h(12, "nq-install"), `${NQ}!E50:F50`),
   r("nq.training", "Paging", "Training, half day", "head end", h(4, "nq-install"), `${NQ}!E54:F54`),
@@ -320,6 +324,28 @@ export const LABOR_RATES: readonly LaborRate[] = [
   // box 1.25 h, as cited on Mike Holt's forum ("Estimating 12 x 12 JB with NECA MLU"). The conduit rows above are NECA's too.
   r("cabling.pullbox", "Network", "Pull box, 12 x 12 x 4 in., set and fit", "box", h(1.25, "cabling"), "NECA Manual of Labor Units 2019-2020, p.197 (12 x 12 x 4 NEMA 1 box, 1.25 h); no EDC calculator has a pull box row, its only conduit line is EDC Nyquist Calculator, January 2026 update, C4000!E63"),
   r("cabling.rack", "Network", "Rack, supply and install", "rack", h(2, "cabling"), `${COPPER}!A9 (racks x 2), C159 "rack and plywood"`),
+  // Copper drops (EDC Copper Calculator, KAL-612 fix 176). Its hours are ROUNDUP(misc + install and terminate + rack and
+  // plywood + test + tray, 0), C23 and C157:C161. A drop is a wallplate's cables: one cable 16/15 h, two 16/12, three 16/9,
+  // four 16/6, each pulled and ended at both ends (C158). Plot gave 0 h for 99 jacks (blind test set 11 job 01) and listed
+  // 66 data outlets and 15 WAPs under No rate (job 03).
+  r("cabling.copper.setup", "Network", "Copper job set-up and misc", "job", h(4, "cabling"), `${COPPER}!C157 (4 + (phases - 1) x 6)`),
+  r("cabling.drop.1", "Network", "Data drop, 1 cable: pull and terminate both ends", "wallplate", h(16 / 15, "cabling"), `${COPPER}!C158 (single drops x 16/15)`),
+  r("cabling.drop.2", "Network", "Data drop, 2 cables: pull and terminate both ends", "wallplate", h(16 / 12, "cabling"), `${COPPER}!C158 (dual drops x 16/12)`),
+  r("cabling.drop.3", "Network", "Data drop, 3 cables: pull and terminate both ends", "wallplate", h(16 / 9, "cabling"), `${COPPER}!C158 (triple drops x 16/9)`),
+  r("cabling.drop.4", "Network", "Data drop, 4 cables: pull and terminate both ends", "wallplate", h(16 / 6, "cabling"), `${COPPER}!C158 (quad drops x 16/6)`),
+  r("cabling.drop.factors", "Network", "Data drops, the calculator's run factors", "hour", h(1, "cabling"), `${COPPER}!C158 ((1 + A8:F8 + F9) x the drops; F9 the average run, D8 a warehouse)`),
+  r("cabling.test", "Network", "Test and certify copper drops (7.5 jacks an hour)", "hour", h(1, "cabling"), `${COPPER}!D9, C160 (ROUNDUP(jacks / 7.5, 0))`),
+  r("cabling.tray", "Network", "Cable tray, hang", "foot", h(1 / 3, "cabling"), `${COPPER}!C161 (feet of Cablofil / 3)`),
+  r("cabling.ladder", "Network", "Ladder rack over a rack, to the back wall", "section", h(0.6, "cabling"), `${COPPER}!B9 (racks x 0.6, "Secure Above Rack to back wall with ladder rack?")`),
+  r("cabling.copper.round", "Network", "Round copper hours up to whole hours", "hour", h(1, "cabling"), `${COPPER}!C23 (ROUNDUP of the hours, 0)`),
+  // A Wi-Fi access point hung on its drop. The Copper Calculator prices the AP's cable as a drop and has no row to hang the
+  // AP; the same book's "WAP removal & reinstall" is 4 days of the cabling crew for 57 WAPs (Bill of Materials D29,
+  // =175*8*4): 0.56 h an AP. An owner's call (rule-evidence-audit.md, "Owner's calls (fix 176)").
+  r("cabling.wap", "Network", "Wi-Fi access point, hang and connect", "access point", h(32 / 57, "cabling"), "EDC Copper Calculator book (Trenton McKnight, 6-11-2026), Bill of Materials!D29 (\"WAP removal & reinstall\", 32 h for 57 WAPs)"),
+  // A new multipair copper backbone (a 25-pair voice riser). No EDC calculator has a row: Plot prices each 4 pairs as one
+  // single-cable drop (C158, 16/15 h), times 1 + the calculator's riser factor (D8: between floors floor by floor 1.0,
+  // between buildings 0.2). An owner's call (rule-evidence-audit.md, "Owner's calls (fix 176)").
+  r("cabling.backbone.copper", "Network", "Copper backbone, pull and terminate (each 4 pairs, with the riser factor)", "4 pairs", h(16 / 15, "cabling"), `${COPPER}!C158 (16/15 h a cable) and D8 (riser factors)`),
   // Demolition: each Device on the Demolition List (Remove, or the old unit a Replace takes out) that no calculator row
   // already prices. EDC's calculators have no removal row (rule-evidence-audit.md, "Removing the old access system"). EDC's
   // own Trenton McKnight book prices "WAP removal & reinstall" at 4 days for 57 WAPs (Bill of Materials D29, =175*8*4, at

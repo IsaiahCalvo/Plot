@@ -31,7 +31,8 @@ const zoneAll = (doc: PlotDocument, prefix: string, zone: string) => doc.devices
 
 describe("paging typicals V11 to V27", () => {
   const added = AV_TYPICALS.filter((t) => Number(t.code.slice(1)) >= 11);
-  it("adds the school paging typicals and the amplifier on its own", () => expect(added.map((t) => t.code)).toEqual(["V11", "V12", "V13", "V14", "V15", "V16", "V17", "V18", "V19", "V20", "V21", "V22", "V23", "V24", "V25", "V26", "V27", "V28", "V29", "V30", "V31", "V32", "V33", "V34", "V92", "V35", "V36", "V37", "V38", "V39", "V40", "V41"]));
+  it("adds the school paging typicals and the amplifier on its own", () => expect(added.map((t) => t.code)).toEqual(["V11", "V12", "V13", "V14", "V15", "V16", "V17", "V18", "V19", "V20", "V21", "V22", "V23", "V24", "V25", "V26", "V27", "V28", "V29", "V30", "V31", "V32", "V33", "V34", "V92", "V35", "V36", "V37", "V38", "V39", "V40", "V41", "V42", "V43", "V44", "V45", "V46", "V47", "V48"]));
+  // V42 to V48 (KAL-612 fix 175, owner OK 2026-12-02): Axis C1710 with its C8310, C1720, D4200-VE from blind test set 11 job 02's parts list (bid pages 60 to 66) and Addendum 3 Q21; Purvis beacon loudspeaker, dorm remote, noise sensor and head end from job 03's T-020, T-400 and T-504 and Purvis's FSAS page and bills of material.
   // V41: the office's desk paging mic, Bogen NQ-ZPMS-G2 (EDC OWNCS Nyquist PA p.7, blind test set 2 job 08; blind test set 10 job 03; owner OK 2026-12-02).
   // V37 to V40: Fox Lane MS E5.01 schedules the plain CSD2X2; Baxter ES E402 notes 3 and 9 want an IP module on the kept speaker box, lone call switches and vandal-resistant ones (blind test set 9, owner OK 2026-12-02).
   it.each(added.map((t) => [t.code, t] as const))("%s passes the circuit checker and draws every conductor", (_, spec) => {

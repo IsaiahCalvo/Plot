@@ -72,6 +72,12 @@ function arrowAt(tip: [number, number], from: [number, number]): Prim[] {
 
 export function ceilingSection(spec: TypicalSpec, ctx: CeilingContext, _aff: Record<string, number>): SectionOut {
   const views: CeilingView[] = ctx.views ?? [{ mount: "recessed", caption: ctx.caption }];
+  // A camera detail draws round its camera. A wiring file whose one device is some other kind (an illuminator typed as
+  // "equipment") gave "Cannot read properties of undefined (reading 'art')" (KAL-612 blind test 11 job 04 bug 2).
+  if (!spec.parts.some((p) => p.kind === "camera" || p.kind === "illuminator" || p.kind === "sensorUnit")) {
+    const kinds = [...new Set(spec.parts.map((p) => p.kind))].join(", ");
+    throw new Error(`This camera detail has no camera to draw. Its parts are ${kinds || "none"}. Set the camera part's kind to "camera", or to "illuminator" for an IR illuminator.`);
+  }
   const slabY = pt(28.73);
   const tileY = slabY + SLAB_H + ctx.plenumIn * SECTION_SCALE;
   const out: Prim[] = [];
@@ -108,7 +114,7 @@ export function ceilingSection(spec: TypicalSpec, ctx: CeilingContext, _aff: Rec
 
 /** SE-011 N1's own two pictures (Schneider's art and offsets), used when the camera carries no art of its own. */
 function isSchneiderN1(spec: TypicalSpec, view: CeilingView): boolean {
-  const cam = spec.parts.find((p) => p.kind === "camera");
+  const cam = spec.parts.find((p) => p.kind === "camera") ?? spec.parts.find((p) => p.kind === "illuminator");
   return (view.mount === "recessed" || view.mount === "surface") && !cam?.art;
 }
 
@@ -183,7 +189,7 @@ function surface(spec: TypicalSpec, ctx: CeilingContext, vx: number, slabY: numb
 function parts(spec: TypicalSpec) {
   const find = (f: (p: PartSpec) => boolean) => spec.parts.find(f);
   return {
-    cam: find((p) => p.kind === "camera"),
+    cam: find((p) => p.kind === "camera") ?? find((p) => p.kind === "illuminator"),
     kit: find((p) => p.kind === "mountKit"),
     outlet: find((p) => p.role === "inEnclosure"),
     jb: find((p) => p.role === "enclosure"),

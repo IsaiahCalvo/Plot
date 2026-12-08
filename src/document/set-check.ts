@@ -66,7 +66,7 @@ export type SetCheck = {
   readonly conesNoLens?: readonly string[];
   /** Check 7: cables with no length, or no far end. */
   /** `tbd`: rows that print TBD for length because their closet is marked verify in field. They pass: the set says what it does not know. */
-  readonly cables: { readonly rows: number; readonly noLength: readonly string[]; readonly noEnd: readonly string[]; readonly tbd?: number; /** Printed rows the check passes over: cable by others, and the legs of a composite cable. */ readonly notChecked?: number };
+  readonly cables: { readonly rows: number; readonly noLength: readonly string[]; readonly noEnd: readonly string[]; readonly tbd?: number; /** Cable tags two Devices' cables share, as "C-01-01: C-1-01, IR-1-01". */ readonly sameTag?: readonly string[]; /** Printed rows the check passes over: cable by others, and the legs of a composite cable. */ readonly notChecked?: number };
   /** Check 5, the part a machine can read: symbols on the plans that the Legend leaves out (a row hidden by hand). */
   readonly notInLegend: readonly { readonly symbol: string; readonly placed: number }[];
   /**
@@ -181,6 +181,11 @@ function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWit
   const everyRun = cableRunsOf(document);
   const runs = everyRun.filter((run) => !run.byOthers && !run.part);
   const name = (run: (typeof runs)[number]): string => run.tag || `${run.device} ${run.code}`;
+  // One cable tag on two Devices' cables: an IR illuminator's Typical kept a camera's rule and its cable printed C-01-01
+  // beside camera C-1-01's (blind test 11 job 04, KAL-612 fixes 173 item 6). A Device's own legs may share its tag.
+  const byTag = new Map<string, Set<string>>();
+  for (const run of everyRun) if (run.tag.trim()) byTag.set(run.tag.trim(), (byTag.get(run.tag.trim()) ?? new Set<string>()).add(run.device));
+  const sameTag = [...byTag].filter(([, devices]) => devices.size > 1).map(([tag, devices]) => `${tag}: ${[...devices].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).join(", ")}`);
   return {
     notInLegend,
     counts: countChecks(document),
@@ -188,7 +193,7 @@ function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWit
     camerasWithoutCone,
     ...(noLens.length ? { conesNoLens: noLens } : {}),
     cables: { rows: runs.length, ...(everyRun.length > runs.length ? { notChecked: everyRun.length - runs.length } : {}), noLength: runs.filter((run) => run.feet === null && !run.tbd && run.pathway !== EXISTING_NOT_MEASURED && run.pathway !== TIE_IN_PATHWAY).map(name), ...(runs.some((run) => run.tbd) ? { tbd: runs.filter((run) => run.tbd).length } : {}), // A switch by others leaves To blank, and the row still names the closet the cable ends in (Englewood).
-      noEnd: runs.filter((run) => !run.to.trim() && !run.closet.trim()).map(name) },
+      noEnd: runs.filter((run) => !run.to.trim() && !run.closet.trim()).map(name), ...(sameTag.length ? { sameTag } : {}) },
   };
 }
 

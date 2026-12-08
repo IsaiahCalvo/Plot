@@ -51,7 +51,8 @@ describe("item 1: block find lists every Typical by maker and model", { timeout:
     expect(codes(await ok("block", "find", "N", "Bosch"))).toEqual(expect.arrayContaining(["I30", "I34", "I39", ...byMaker("bosch")]));
     // A model word still finds its one Typical, and loose words still stop at five.
     expect(codes(await ok("block", "find", "N", "M4216"))).toEqual(["N46"]);
-    expect(codes(await ok("block", "find", "N", "P3737"))).toEqual(["R50"]);
+    // The P3737-PLE also hangs on outside corners (R56, blind test 11 job 04, DLMS 8589-M6 p.3, p.5). Owner OK 2026-12-02.
+    expect(codes(await ok("block", "find", "N", "P3737"))).toEqual(["R50", "R56"]);
     expect(codes(await ok("block", "find", "N", "dome")).length).toBeLessThanOrEqual(5);
   });
 

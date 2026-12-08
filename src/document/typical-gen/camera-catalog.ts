@@ -64,6 +64,21 @@ export const CAMERAS: Record<string, Product> = {
   // commons (blind test 8 job 01, E9.02).
   "P3737-PLE": cam("Axis", "P3737-PLE", "Panoramic Camera", "axisP3727PLE", 10.03, 3.61, "multiSensor", "PoE Class 4", true),
   "P1445-LE": cam("Axis", "P1445-LE", "Fixed Bullet Network Camera", "axisP1445LEstanding", 10.51, 5.94, "bullet", "PoE Class 3", true),
+  // The Worcester district's Axis cameras (KAL-612 fixes 173): the seven its NCC bid buys by part number (8734-M7,
+  // Addendum 1 p.10-11) and the P3818-PVE its DLMS bid pairs with an IR illuminator (8589-M6 p.5). Power and sizes from
+  // Axis datasheets read 2026-12-08 (camera-lens.ts names each). Where a datasheet prints its size only as a drawing Plot
+  // could not read, the camera draws at the size and art of the Axis model of the same housing Plot has a drawing of:
+  // M3086-V as the M3085-V; P3277-LV as the P3265-LV; P3287-LVE as the P3247-LVE; P3748-PLVE as the P3727-PLE;
+  // Q1808-LE as the P1445-LE; Q4809-PVE as the P3827-PVE. The P4707-PLVE is the P4705-PLVE's housing (88 x 133 x 208 mm
+  // both); the P3818-PVE is Ø 195 x 170 mm.
+  "M3086-V": cam("Axis", "M3086-V", "Mini Dome Camera", "axisM3065V", 3.98, 2.2, "miniDome", "PoE Class 2, 4.2 W max"),
+  "P3277-LV": cam("Axis", "P3277-LV", "Dome Camera", "axisP3265LV", 5.86, 4.07, "dome", "PoE Class 3, 12.6 W max"),
+  "P3287-LVE": cam("Axis", "P3287-LVE", "Outdoor Dome Camera", "axisP3247LVE", 7.24, 6.15, "dome", "PoE Class 3, 12.6 W max", true),
+  "P4707-PLVE": cam("Axis", "P4707-PLVE", "Dual Lens Camera", "axisP4705PLVE", 8.2, 4.98, "dualLens", "802.3at Class 4, 17.5 W max", true),
+  "P3748-PLVE": cam("Axis", "P3748-PLVE", "Panoramic Camera", "axisP3727PLE", 10.03, 3.61, "multiSensor", "802.3at Class 4, 23.6 W max", true),
+  "Q1808-LE": cam("Axis", "Q1808-LE", "Bullet Camera", "axisP1445LEstanding", 10.51, 5.94, "bullet", "802.3at Class 4, 25.5 W max", true),
+  "Q4809-PVE": cam("Axis", "Q4809-PVE", "Panoramic Camera", "axisP3827PVE", 8.13, 8.7, "panoramic", "802.3at Class 4, 19.1 W max", true),
+  "P3818-PVE": cam("Axis", "P3818-PVE", "Panoramic Camera", "axisP3827PVE", 7.68, 6.69, "panoramic", "802.3at Class 4, 18 W max", true),
   "Q8414-LVS": cam("Axis", "Q8414-LVS", "Vandal Resistant Fixed Dome Network Camera", "axisQ8414LVS", 8.56, 8.21, "corner", "PoE Class 3"),
   // M3057-PLVE Mk II: 360 degree fisheye, H 66 x Ø 149 mm, 802.3af/at Type 1 Class 3 (8.0 W typical, 11.9 W max), IP66,
   // IK10 (Axis datasheet 470380, read 2026-11-26). Galaxy's fit-out puts one in a corridor (blind test set 6 job 02,
@@ -243,6 +258,17 @@ export const CAMERAS: Record<string, Product> = {
   "IMM12027-1EP": cam("Pelco", "IMM12027-1EP", "Optera 270 Pendant Camera", "hwPNM9080VQ", 12.4, 4.6, "panoramic", "802.3at Class 4, 23 W with heater", true),
 };
 
+/**
+ * IR illuminators (KAL-612 fixes 173): a camera detail draws and wires one where it would draw a camera, but it is not a
+ * camera. The DLMS bid pairs each P3818-PVE with a "PoE IR-LED Illuminator" (8589-M6 p.1, p.3, p.5); the district buys
+ * Axis, and AXIS T90D20 PoE IR-LED (01211-001) is Axis's PoE IR-LED illuminator: 850 nm, 10° lens with 35°, 60° and 80°
+ * lenses in the box (144 m at 10°, 36 m at 80°), 802.3at Class 4, 20 W at full light, IP66, IK09, -50 to 50 °C,
+ * 100 x 135 x 66 mm, 950 g (Axis datasheet T10116709 M3.3 and axis.com T90D20 page, read 2026-12-08).
+ */
+export const ILLUMINATORS: Record<string, Product> = {
+  T90D20: { maker: "Axis", model: "T90D20", what: "PoE IR-LED Illuminator", art: "axisT90D20", size: { w: 5.31, h: 3.94, d: 2.6 }, power: "802.3at Class 4, 20 W max", exterior: true },
+};
+
 export const MOUNTS: Record<string, Product> = {
   TP3202: mnt("Axis", "TP3202", "Recessed Mount Kit", "axisTP3202", "recessed", 9.93, 5.93),
   TP3201: mnt("Axis", "TP3201", "Recessed Mount Kit", "axisTP3201", "recessed", 8.54, 5.43),
@@ -262,6 +288,10 @@ export const MOUNTS: Record<string, Product> = {
   T91D61: mnt("Axis", "T91D61", "Wall Mount", "axisT91D61", "arm", 6.3, 4.7),
   "TQ5001-E": mnt("Axis", "TQ5001-E", "Wall Mount Kit", "axisTQ5001E", "arm", 9, 6.5),
   T91A64: mnt("Axis", "T91A64", "Corner Kit", "axisT91A64", "bracket", 7.24, 7.48),
+  // TP3108-E: the pendant kit for the P374x panoramic cameras, on a 1.5 in NPS bracket (T91H61) on a pole, parapet or
+  // outer corner (axis.com TP3108-E page, 03233-001, read 2026-12-08); the NCC bid buys two with its two P3748-PLVE, as
+  // "TP31018-E" (8734-M7 Addendum 1 p.11). No size is printed: drawn as the T94N01D, the P37 pendant kit.
+  "TP3108-E": mnt("Axis", "TP3108-E", "Pendant Kit", "axisT94N01D", "pendant", 9.6, 1.96),
   T91B57: mnt("Axis", "T91B57", "Pole Mount", "axisT91B57", "bracket", 2.64, 8.44),
   T91B50: mnt("Axis", "T91B50", "Telescopic Ceiling Mount", "axisT91B50", "pipe", 6.15, 45.3),
   T94B02M: mnt("Axis", "T94B02M", "J-Box Adapter Plate", "axisT94B02M", "box", 4.3, 0.4),

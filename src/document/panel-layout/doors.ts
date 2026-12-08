@@ -2,6 +2,7 @@ import { floorsApart } from "../floor-label.ts";
 import { isExisting, isWork } from "../device-status.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import { deviceField, findBlock, type Device, type Stencil } from "../device.ts";
+import { panelAtDoor } from "../panel-at-door.ts";
 import { doorHardware, doorNameBook, doorPointName, doorRoleOf, hardwareOfDoors, isDoorScheduleRow } from "../door-schedule.ts";
 import type { SetIssue } from "../front-matter.ts";
 import { issuedNumbers } from "../issued-numbers.ts";
@@ -9,7 +10,7 @@ import type { Sheet } from "../sheet.ts";
 import type { TypicalSpec } from "../typical-gen/types.ts";
 import { exitReaderWiring } from "../exit-readers.ts";
 import { findTypical, type Typical } from "../typicals.ts";
-import { VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62, type PanelFamily } from "./catalog.ts";
+import { AXIS_A1210, AXIS_A1210_GENETEC, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62, type PanelFamily } from "./catalog.ts";
 import { zoneRoomsOf } from "../auto-location.ts";
 import { endEquipmentId, equipmentOf, runsOf, type LinkLists } from "../links/types.ts";
 import type { OverrideHost } from "../overrides.ts";
@@ -90,6 +91,8 @@ export function familyOfModel(model: string): PanelFamily | null {
   if (/BRIVO|\bACS[\s-]?6\d{3}\b/.test(m)) return "brivo";
   // HID VertX: "VertX", "V1000", "V100" (blind test 8 job 01, spec 281500 1.04).
   if (/VERTX|\bV[\s-]?1000\b|\bV[\s-]?100\b/.test(m)) return "vertx";
+  // AXIS A1210, or Genetec's "Powered by Genetec" Sy-A1210G (blind test set 11 job 01, Worcester NCC bid p.11).
+  if (/\bA1210\b|\bSY-A1210|\bAXIS\b/.test(m)) return "axis";
   if (/LP\s?15|MP[\s-]?15|MR\s?5|MERCURY|ALTRONIX|LENEL|\bLNL-?|ON\s?GUARD|LIFE\s?SAFETY|\bFPO/.test(m)) return "mercury";
   return null;
 }
@@ -141,7 +144,7 @@ export function jobPanels(host: PanelHost): JobPanel[] {
       const own = familyOfModel(model);
       // A blank Model on a MonitorCast job, or one naming Mercury boards by their bare part (LP1502), is i-PRO's.
       const family = monitorCast && own === "mercury" && /^\s*(MERCURY\s+)?[LM]P[\s-]?15\d\d\s*$/i.test(model) ? "ipro" : own;
-      const lenel = family !== "ipro" && family !== "verkada" && family !== "amag" && family !== "brivo" && family !== "vertx" && family !== "lens" && family !== "istar" && lenelPanel(model, lenelJob);
+      const lenel = family !== "ipro" && family !== "verkada" && family !== "amag" && family !== "brivo" && family !== "vertx" && family !== "axis" && family !== "lens" && family !== "istar" && lenelPanel(model, lenelJob);
       return { device, tag: device.name, model, family, ...(monitorCast && family === null ? { monitorCast: true as const } : {}), ...(lenel ? { lenel: true as const } : {}), room: closet ?? (deviceField(device, "location").trim() || zones[device.id] || "") };
     })
     .sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }));
@@ -320,7 +323,8 @@ function nearestFloorPanel(access: readonly JobPanel[], floor: number): JobPanel
 
 /** A sealed Verkada controller holds a fixed number of doors; a panel of boards grows a board at a time. */
 const SEALED = new Map([VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62].map((board) => [board.model, board.doors]));
-const roomFor = (panel: JobPanel): number => SEALED.get(panel.model.trim().toUpperCase()) ?? Number.POSITIVE_INFINITY;
+// An Axis panel is one A1210 whatever its Model words say ("AXIS A1210", "Sy-A1210G"): one door (catalog AXIS_A1210).
+const roomFor = (panel: JobPanel): number => (panel.family === "axis" ? Math.max(AXIS_A1210.doors, AXIS_A1210_GENETEC.doors) : SEALED.get(panel.model.trim().toUpperCase()) ?? Number.POSITIVE_INFINITY);
 
 /** A Verkada intercom door (TD53, TD63): the intercom is the door's own controller, so the door is not licensed twice (EDC's ClickUp jobs). */
 export function isIntercomDoor(door: JobDoor): boolean {
@@ -476,14 +480,33 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
     const sent = (door.lead as Partial<Pick<Device, "homeClosetId">>).homeClosetId;
     return sent ? access.filter((item) => closetOf(item.device) === sent) : [];
   };
+  /**
+   * A controller at a door is that door's own: the door its Location names ("At door CR-1-01", as `panel at-door` writes
+   * it), else the door nearest it. Plot lands no other door on it by itself: Worcester NCC's front door, left with no
+   * controller, landed on the platform exit's AC12 40 ft away with "No port" (blind test set 11 job 01 bug B1; the bid
+   * mounts one A1210 "directly above the door it controls", spec p.6). A door he names to it, a gateway and an exit
+   * reader of its own door still go there.
+   */
+  const doorsByName = new Map(doors.filter((door) => !door.gateway && !door.exitOf).map((door) => [door.name.trim().toLowerCase(), door] as const));
+  const owners = new Map<JobPanel, string | null>();
+  const ownerOf = (panel: JobPanel): string | null => {
+    if (owners.has(panel)) return owners.get(panel)!;
+    const named = /\bat\s+(?:the\s+)?door\s+([^,;]+)/i.exec(deviceField(panel.device, "location"))?.[1]?.trim().toLowerCase();
+    const near = [...doorsByName.values()].filter((door) => Number.isFinite(distance(door.lead, panel.device))).sort((a, b) => distance(a.lead, panel.device) - distance(b.lead, panel.device))[0];
+    const owner = (named ? doorsByName.get(named)?.id : undefined) ?? near?.id ?? null;
+    owners.set(panel, owner);
+    return owner;
+  };
+  const mayTake = (door: JobDoor, panel: JobPanel): boolean => door.gateway || !panelAtDoor(panel.device) || ownerOf(panel) === null || ownerOf(panel) === (door.exitOf ?? door.id);
   const natural = (door: JobDoor): JobPanel | undefined => {
-    const there = sentTo(door);
+    const open = access.filter((item) => mayTake(door, item));
+    const there = sentTo(door).filter((item) => open.includes(item));
     if (there.length > 0) return nearOf(door).find((item) => there.includes(item) && Number.isFinite(distance(door.lead, item.device))) ?? nearestFloorPanel(there, door.floor) ?? there[0];
-    const onPlan = nearOf(door).find((item) => Number.isFinite(distance(door.lead, item.device)));
+    const onPlan = nearOf(door).find((item) => open.includes(item) && Number.isFinite(distance(door.lead, item.device)));
     // A door's cables stay in its building: a panel in the same building first (bughunt 15).
     const home = buildingOf(door.lead).toLowerCase();
-    const here = access.filter((item) => buildingOf(item.device).toLowerCase() === home);
-    return onPlan ?? nearestFloorPanel(here.length > 0 ? here : access, door.floor);
+    const here = open.filter((item) => buildingOf(item.device).toLowerCase() === home);
+    return onPlan ?? (open.length > 0 ? nearestFloorPanel(here.length > 0 ? here : open, door.floor) : undefined);
   };
   /**
    * The door on a full enclosure goes to another enclosure in the same closet that has room, the nearest first; with
@@ -499,7 +522,7 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
   const roomy = (door: JobDoor, panel: JobPanel, n: number): JobPanel | undefined =>
     free(panel, n) ? panel
       : sentTo(door).find((item) => free(item, n))
-        ?? nearOf(door).filter((item) => Number.isFinite(distance(door.lead, item.device))).find((item) => free(item, n))
+        ?? nearOf(door).filter((item) => mayTake(door, item) && Number.isFinite(distance(door.lead, item.device))).find((item) => free(item, n))
         ?? access.find((item) => item !== panel && item.room && item.room === panel.room && free(item, n));
   // Man-trap pairs first, so the two halves find two ports side by side.
   const auto = doors.filter((door) => !door.panelText && !door.landedOnId);

@@ -71,6 +71,13 @@ function mainPart(host: SystemHost, device: Device): PartSpec | undefined {
   return typical?.wiring?.parts.find((p) => SPEAKER_KINDS.has(p.kind) && p.role !== "remote" && !p.byOthers);
 }
 
+/**
+ * A voice-activated relay on the speaker line (V36's Bogen VAR1: "70V IN" and COM across the loop, two form C contacts):
+ * it listens to the zone's line as a speaker does, so its Device rides that line. Blind test set 11 job 03 bug 3: the
+ * relay counted as a head end, so each V36 beacon ran its own home run on a tag another zone's line already held.
+ */
+const isLineRelay = (p: PartSpec): boolean => p.kind === "pagingInterface" && p.terminals.some((t) => t.name === "70V") && p.terminals.some((t) => t.role === "relayNO") && !p.terminals.some((t) => t.role === "audioOut");
+
 const isOwnAttenuator = (p: PartSpec): boolean => p.kind === "attenuator" && p.role !== "remote" && !p.byOthers;
 
 /**
@@ -935,7 +942,7 @@ function pagingZonesNow(host: SystemHost): Zone[] {
       entry.speakers.push({ device, watts: 0, lineV: tapLineV(device), ip: false, onLine: true, attenuator: true });
       continue;
     }
-    if (!cableCodesOf(host, device).some((c) => /^U1/.test(c)) || typicalOfDevice(host, device)?.wiring?.parts.some((p) => p.kind === "pagingInterface" && !p.byOthers)) continue;
+    if (!cableCodesOf(host, device).some((c) => /^U1/.test(c)) || typicalOfDevice(host, device)?.wiring?.parts.some((p) => p.kind === "pagingInterface" && !p.byOthers && !isLineRelay(p))) continue;
     const watts = typicalOfDevice(host, device)?.wiring?.parts.reduce((sum, p) => sum + (p.role !== "remote" && !p.byOthers ? p.tapWatts ?? 0 : 0), 0) ?? 0;
     entry.speakers.push({ device, watts, lineV: null, ip: false, onLine: true });
   }

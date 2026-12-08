@@ -138,10 +138,13 @@ function boardFamily(family: string): string {
 function fitsBoards(doorFamily: string, panelFamily: string): boolean {
   // An iSTAR ACM section takes the same reader, contact, REX and lock relay cables (terminals.ts istar): one system too.
   // So does an HID VertX V100: Wiegand reader port, door monitor and REX inputs, dry strike relay (terminals.ts vertx).
-  return boardFamily(doorFamily) === boardFamily(panelFamily) || (doorFamily === "mercury" && (panelFamily === "amag" || panelFamily === "istar" || panelFamily === "vertx"));
+  // And an AXIS A1210: OSDP or Wiegand reader port, DPS and REX inputs, an I/O input and a relay set dry by jumper (AXIS A12
+  // electrical wiring drawings, 519201: "Dry contact" jumper on RELAY NC COM NO). A third-party station's release (A41's
+  // E1) lands on its I/O input, as on a Mercury input (blind test set 11 job 01 item 2).
+  return boardFamily(doorFamily) === boardFamily(panelFamily) || (doorFamily === "mercury" && (panelFamily === "amag" || panelFamily === "istar" || panelFamily === "vertx" || panelFamily === "axis"));
 }
 
-const SYSTEM_WORDS: Record<string, string> ={ verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS", brivo: "Brivo", istar: "Software House iSTAR", vertx: "HID VertX" };
+const SYSTEM_WORDS: Record<string, string> ={ verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS", brivo: "Brivo", istar: "Software House iSTAR", vertx: "HID VertX", axis: "Axis" };
 
 function typeLetter(index: number): string {
   return index < 26 ? LETTERS[index]! : `${LETTERS[Math.floor(index / 26) - 1]}${LETTERS[index % 26]}`;
@@ -321,7 +324,7 @@ export function panelJob(watched: PanelHost): PanelJob {
     const odd = oddDoors.map((door) => door.name);
     const first = familyOfDoors([oddDoors[0]!]);
     const names = odd.length <= 3 ? odd.join(", ") : `${odd.slice(0, 2).join(", ")} and ${odd.length - 2} more`;
-    return [{ panel: build.panel.tag, panelId: build.panel.device.id, kind: "boards", text: `Two systems: ${build.panel.tag} is ${build.family === "amag" ? "an" : "a"} ${SYSTEM_WORDS[build.family]} panel, and ${odd.length === 1 ? `door ${names} uses a` : `${odd.length} of its doors (${names}) use`} ${SYSTEM_WORDS[first]} Typical${odd.length === 1 ? "" : "s"}. Give ${odd.length === 1 ? "it a panel of its own" : "them a panel of their own"}, or ${build.family === "amag" ? "an" : "a"} ${SYSTEM_WORDS[build.family]} Typical.` }];
+    return [{ panel: build.panel.tag, panelId: build.panel.device.id, kind: "boards", text: `Two systems: ${build.panel.tag} is ${build.family === "amag" || build.family === "axis" ? "an" : "a"} ${SYSTEM_WORDS[build.family]} panel, and ${odd.length === 1 ? `door ${names} uses a` : `${odd.length} of its doors (${names}) use`} ${SYSTEM_WORDS[first]} Typical${odd.length === 1 ? "" : "s"}. Give ${odd.length === 1 ? "it a panel of its own" : "them a panel of their own"}, or ${build.family === "amag" || build.family === "axis" ? "an" : "a"} ${SYSTEM_WORDS[build.family]} Typical.` }];
   });
   // A man-trap pair no panel had two free ports for: the halves cannot interlock across panels (bughunt 20, Left 3).
   const split: PanelFinding[] = splits.flatMap(([a, b]) => {

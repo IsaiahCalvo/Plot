@@ -79,6 +79,8 @@ export type PartKind =
   | "mainUnit"
   | "sensorUnit"
   | "networkSwitch"
+  // An IR illuminator beside a camera (KAL-612 fixes 173): drawn and wired where a camera would be, never counted as one.
+  | "illuminator"
   // Network typicals: access points and the IDF rack.
   | "accessPoint"
   | "patchPanel"

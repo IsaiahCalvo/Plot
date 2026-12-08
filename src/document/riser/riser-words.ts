@@ -25,6 +25,8 @@ const PLURALS: Readonly<Record<string, string>> = {
   SW: "Switches",
   DO: "Data Outlets",
   LPR: "Plate Readers",
+  // An IR illuminator on its own PoE run (KAL-612 fixes 173): "To IR Illuminators", never "To Cameras".
+  IR: "IR Illuminators",
   // LENS (bughunt 2, finding 12): the buttons are not the LENS IP cabinet.
   LDB: "Lockdown Buttons",
   LDS: "Lockdown Buttons",

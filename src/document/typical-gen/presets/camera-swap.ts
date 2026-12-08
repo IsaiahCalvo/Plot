@@ -1,5 +1,5 @@
 import { sceneWordsOf } from "../scene-words.ts";
-import { CAMERAS, MOUNTS, type Product } from "../camera-catalog.ts";
+import { CAMERAS, ILLUMINATORS, MOUNTS, type Product } from "../camera-catalog.ts";
 import type { PartSpec, TypicalSpec } from "../types.ts";
 
 /**
@@ -10,7 +10,7 @@ import type { PartSpec, TypicalSpec } from "../types.ts";
  */
 
 const product = (key: string): Product => {
-  const p = CAMERAS[key] ?? MOUNTS[key];
+  const p = CAMERAS[key] ?? MOUNTS[key] ?? ILLUMINATORS[key];
   if (!p) throw new Error(`No camera product "${key}"`);
   return p;
 };
@@ -56,6 +56,6 @@ export function withProduct(part: PartSpec, p: Product, keyText?: string): PartS
 export function catalogProduct(name: string): Product | undefined {
   const want = name.trim().toLowerCase().replace(/\s+/g, " ");
   if (!want) return undefined;
-  const all = [...Object.values(CAMERAS), ...Object.values(MOUNTS)];
+  const all = [...Object.values(CAMERAS), ...Object.values(MOUNTS), ...Object.values(ILLUMINATORS)];
   return all.find((p) => p.model.toLowerCase() === want || `${p.maker} ${p.model}`.toLowerCase() === want);
 }
