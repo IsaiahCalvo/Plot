@@ -1,5 +1,6 @@
 import { finishTeamsPopup, isTeamsRoute, waitForTeamsReady } from "./teams.ts";
-import { microsoftGraphScopes, suiteMicrosoftToken, suiteSession, signInWithProvider } from "./suite-account.ts";
+import { suiteMicrosoftToken, suiteSession, signInWithProvider } from "./suite-account.ts";
+import { microsoftGraphScopes } from "./microsoft-scopes.ts";
 
 const authority = "https://login.microsoftonline.com/common/oauth2/v2.0";
 const graph = "https://graph.microsoft.com/v1.0";
