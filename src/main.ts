@@ -37,6 +37,7 @@ import { fileRoute } from "./shell/file-import.ts";
 import { normalizePlanImage } from "./document/image-normalize.ts";
 import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, type ImportStep } from "./document/csv-import.ts";
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
+import { openSaveJobTemplate } from "./shell/job-template-save.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTemplateStartHtml, pickedJobTemplate, pickHomeTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
 import { bindHomeLibrary, homeProjects, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
 import { fillHomePreviews, homePagePicture } from "./shell/home-preview.ts";
@@ -362,7 +363,7 @@ import { historyHtml, syncSnapMenu } from "./shell/zoom-control.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords } from "./shell/load-failure.ts";
 import { takeOAuthIntent } from "./suite/oauth-intent.ts";
-import { showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, resetCreateShare, landingRows, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
+import { showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
 import { refreshSuite, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
 import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transferUrl, listProjectCrossAppAssets, downloadSurveyAsset, usesSurveyPdf, type CrossAppAsset, type TransferTarget } from "./suite/suite-transfer.ts";
@@ -1653,6 +1654,13 @@ function bindHome(): void {
       void openExisting(send.dataset.path).then(() => {
         if (state.document && state.openPath === send.dataset.path) void sendToSuite(state.document, send.dataset.homeSend === "survey" ? "survey" : "walkthru");
       });
+    } else if (target?.closest("[data-home-new-project]")) {
+      openNewHomeProject();
+    } else if (target?.closest("[data-home-new-template]")) {
+      // A job template is a job set up the way you like: make the job, then
+      // name it as a template so it shows here at once (KAL-917).
+      openCreateDialog(undefined, "New template");
+      afterCreate = () => openSaveJobTemplate(() => void refreshJobTemplates());
     } else if (target?.closest("[data-home-settings]")) {
       openSettings();
     } else if (target?.closest("[data-home-storage]")) {
@@ -5563,6 +5571,8 @@ function saveToMicrosoft(error?: string): void {
 }
 
 let microsoftNewPlan: File | null = null;
+/** Runs once the job the Create dialog makes is open: Home's New template saves it as a job template (KAL-917). */
+let afterCreate: (() => void) | null = null;
 
 function importFromMicrosoft(mode: "home" | "import", error?: string, connectOnOpen = false): void {
   if (state.busy || (mode === "import" && (!state.document || !state.selectedSheetId || blocksEdits()))) return;
@@ -9448,6 +9458,9 @@ async function createAndSave(): Promise<void> {
     state.busy = false;
     render();
     landKeysOnJob(true);
+    const then = afterCreate;
+    afterCreate = null;
+    then?.();
     const plan = microsoftNewPlan;
     microsoftNewPlan = null;
     if (plan) await placeUnderlay(plan);
@@ -9683,6 +9696,7 @@ let createStash: { jobFolder: string; projectName: string } | null = null;
 
 function openCreateDialog(template?: string, title?: string, plan: File | null = null, inProject: string | null = null): void {
   microsoftNewPlan = plan;
+  afterCreate = null;
   createIn = state.document ? null : inProject;
   // A new Project starts a new job folder. Filling in the open job's folder and
   // name made the first Create fail with "already exists" (bughunt 4).
@@ -9860,6 +9874,7 @@ function installHeaderAccount(): void {
     signOut: () => signOutNow(),
     shortcuts: () => document.querySelector<HTMLElement>("[data-open-shortcuts]")?.click(),
     toolSets: () => setChromeState({ flyout: "g-sets" }),
+    connected: (pane) => fillConnectedServices(pane),
   });
 }
 

@@ -10,7 +10,7 @@ import { keyText } from "../shell/keymap.ts";
 import { nightlyRowHtml } from "../shell/nightly.ts";
 import { landingSkeletonHtml } from "../shell/skeleton.ts";
 import type { CrossAppAsset } from "../suite/suite-transfer.ts";
-import { homeCrossAppAssetsHtml, homeBlocksHtml, homeNavHtml, homeTitle, homeTypicalsHtml, projectsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
+import { homeCrossAppAssetsHtml, homeBlocksHtml, homeNavHtml, homeTitle, homeTypicalsHtml, templateTabsHtml, projectsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
 import { homeTemplatesHtml } from "../shell/job-templates.ts";
 import { docPreviewHtml, docRowHtml } from "../shell/home-docs.ts";
 import { settingsWindowHtml } from "../shell/settings-window.ts";
@@ -459,11 +459,13 @@ function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): s
     sort: input.sort ?? "saved", query: input.query ?? "", listTitle: "Documents" as const,
     projectId: selected?.id, crossAppAssets: input.crossAppAssets, projectReadOnly: input.projectReadOnly,
   };
-  const list = input.loading && projects.length === 0
+  // A visible way to make a project, at the top of the list, as Survey's (KAL-917).
+  const create = `<div class="home-list-new"><button type="button" class="p-btn is-primary" data-home-new-project>${icon("plus", 16)}New project</button></div>`;
+  const list = create + (input.loading && projects.length === 0
     ? landingSkeletonHtml(4)
     : projects.length === 0
-      ? `<p class="landing-empty-note home-pad">No projects yet. Use New / Import to create one.</p>`
-      : projectsHtml(projects, selected?.id ?? null);
+      ? `<p class="landing-empty-note home-pad">No projects yet.</p>`
+      : projectsHtml(projects, selected?.id ?? null));
   const detail = input.projectMessage
     ? `<p class="landing-empty-note home-pad" role="status">${escapeAttr(input.projectMessage)}</p>`
     : !selected
@@ -506,7 +508,7 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
   const search = (destination === "documents" && plots.length > 0) || selected
     ? headSearchHtml("Documents", input.query ?? "", "data-landing-search")
     : destination === "templates" || destination === "blocks" || destination === "typicals"
-      ? headSearchHtml(homeTitle(destination), "", "data-home-filter")
+      ? headSearchHtml(destination === "blocks" ? "Blocks" : destination === "typicals" ? "Typicals" : "Templates", "", "data-home-filter")
       : "";
   const page = destination === "documents" ? documentsPageHtml(input, plots)
     : destination === "projects" ? projectsPageHtml(input, plots)
@@ -538,6 +540,7 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
             </header>
             ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}
             ${input.account?.noteHtml ?? ""}
+            ${destination === "templates" || destination === "blocks" || destination === "typicals" ? templateTabsHtml(destination) : ""}
             <div class="home-page" data-home-page="${destination}">${page}</div>
           </main>
           </div>

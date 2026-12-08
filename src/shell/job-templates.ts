@@ -107,7 +107,7 @@ function templatePreviewHtml(row: JobTemplateRow | undefined): string {
     ${previewSlotHtml({ kind: "template", name: row.name, savedAt: row.savedAt }, `${row.name}, first floor plan`)}
     <dl class="home-facts">${facts.filter(([, value]) => value).map(([term, value]) => `<div><dt>${escapeHtml(term)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}</dl>
     <div class="home-preview-actions"><button type="button" class="p-btn is-primary" data-home-template="${escapeHtml(row.name)}" aria-label="Use template ${escapeHtml(row.name)}">Use template</button></div>
-    <p class="home-preview-hint">To make a template, open a project and choose Save as job template in its File menu.</p>
+    <p class="home-preview-hint">To make a template, press New template, or open a project and choose Save as job template in its File menu.</p>
   </aside>`;
 }
 
@@ -120,7 +120,7 @@ export function homeTemplatesHtml(picked: string | null = homePicked): string {
   const list = !start.loaded
     ? skeletonHtml({ tag: "ul", label: "Loading Templates…", className: "home-list is-loading", inner: [0, 1, 2].map((i) => `<li class="home-list-ghost" aria-hidden="true">${skeletonBlockHtml({ w: 16, h: 16, radius: 3 })}${skeletonBlockHtml({ w: skeletonWidth(i, 0.7), h: 11 })}</li>`).join("") })
     : start.failed ? `<div class="home-pad"><p role="alert">${escapeHtml(start.failed)}</p><button type="button" class="p-btn" data-home-retry-templates>Try again</button></div>`
-      : start.rows.length === 0 ? '<p class="landing-empty-note home-pad">No templates yet. Open a project and choose Save as job template in its File menu.</p>'
+      : start.rows.length === 0 ? '<p class="landing-empty-note home-pad">No templates yet. New template starts a job you set up and save as a template.</p>'
         : `<ul class="home-list home-templates-list" aria-label="Job Templates">
             ${start.rows.map((row) => `<li data-library-entry="${escapeHtml(templateCategory(row))}" data-library-search="${escapeHtml(`${row.name} ${templateCategory(row)}`.toLowerCase())}" data-home-template-name="${escapeHtml(row.name.toLowerCase())}">
               <button type="button" class="home-list-row" data-home-template-pick="${escapeHtml(row.name)}" ${row.name === chosen?.name ? 'aria-current="true"' : ""}>
@@ -129,8 +129,9 @@ export function homeTemplatesHtml(picked: string | null = homePicked): string {
               </button>
             </li>`).join("")}
           </ul><p class="landing-empty-note home-pad" data-library-empty hidden role="status">No matching templates.</p>`;
+  const create = `<div class="home-list-new"><button type="button" class="p-btn is-primary" data-home-new-template>${icon("plus", 16)}New template</button></div>`;
   return `<div class="home-panes" data-home-templates>
-    <section class="home-card home-list-card" aria-label="Job Templates">${list}</section>
+    <section class="home-card home-list-card" aria-label="Job Templates">${create}${list}</section>
     <div class="home-card home-side-preview is-wide">${start.loaded && !start.failed && chosen ? templatePreviewHtml(chosen) : start.loaded && !start.failed ? templatePreviewHtml(undefined) : ""}</div>
   </div>`;
 }

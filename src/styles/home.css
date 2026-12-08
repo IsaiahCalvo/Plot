@@ -570,30 +570,6 @@
 .home-ledger .landing-empty,
 .home-detail .landing-empty { padding: 40px 16px; text-align: center; }
 
-.home-switcher {
-  display: flex;
-  gap: var(--sp-1);
-  padding: var(--sp-1);
-  border: var(--bd-hairline);
-  border-radius: var(--r-control);
-  background: var(--desk);
-}
-.home-switcher > * {
-  display: grid;
-  place-items: center;
-  flex: 1 0 auto;
-  min-height: 28px;
-  padding: 0 var(--sp-1);
-  border-radius: var(--r-control);
-  color: var(--ink-muted);
-  font-weight: var(--weight-medium);
-  text-decoration: none;
-  transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
-}
-.home-switcher a:hover { background: var(--hover-ground); color: var(--ink); }
-.home-switcher a:active { background: var(--pressed-ground); }
-.home-switcher a:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.home-switcher [aria-current="page"] { background: var(--accent-wash); color: var(--accent); font-weight: var(--weight-strong); }
 .home-profile { position: relative; }
 .home-profile summary { list-style: none; }
 .home-profile summary::-webkit-details-marker { display: none; }
@@ -614,20 +590,102 @@
   font-size: 10px;
   font-weight: 600;
 }
+/* Survey's account menu (KAL-917): your picture, name and email on top,
+   then rows of 13px words on a 16px line, 10px in from the side, 10px from
+   the icon (SUITE-RULES "Menu text"). */
 .home-profile-menu {
   position: absolute;
   z-index: 30;
-  min-width: 190px;
+  width: 260px;
   display: grid;
-  gap: 4px;
+  gap: 1px;
   background: var(--chrome);
   border: var(--bd-hairline);
   box-shadow: var(--shadow-float);
-  border-radius: 8px;
-  padding: 8px;
+  border-radius: 10px;
+  padding: 4px;
+  transform-origin: bottom left;
+  animation: home-menu-in var(--motion-menu) var(--ease-out) both;
+}
+@keyframes home-menu-in {
+  from { opacity: 0; transform: translateX(-8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-profile-menu { animation: none; }
 }
 .home-profile-menu { bottom: 0; left: calc(100% + 8px); }
-.home-profile-menu .p-btn { justify-content: flex-start; }
+.home-menu-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -4px -4px 4px;
+  padding: 12px;
+  border-bottom: var(--bd-hairline);
+}
+.home-menu-head > span:last-child { min-width: 0; }
+.home-menu-head strong { font-size: 13px; line-height: 16px; text-transform: capitalize; }
+.home-menu-head small { font-size: 11px; line-height: 14px; color: var(--ink-muted); }
+.home-menu-head strong, .home-menu-head small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-avatar.is-large { flex-basis: 34px; height: 34px; font-size: 13px; }
+#app .home-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
+}
+#app .home-menu-row > .ic { flex: none; color: var(--ink-muted); }
+#app .home-menu-row:hover { background: var(--fill); }
+#app .home-menu-row:active { background: var(--pressed); transition: none; }
+#app .home-menu-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+#app .home-menu-row.is-danger { color: var(--error-text); }
+#app .home-menu-row.is-danger > .ic { color: var(--error); }
+
+/* The Templates page's tabs: Job templates, Blocks, Typicals (KAL-917). */
+.home-tabs {
+  display: flex;
+  gap: 2px;
+  margin: 0 18px 10px;
+  padding: 2px;
+  width: max-content;
+  border: var(--bd-hairline);
+  border-radius: var(--r-control);
+  background: var(--desk);
+}
+#app .home-tab {
+  min-height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: calc(var(--r-control) - 2px);
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
+}
+#app .home-tab:hover { background: var(--hover-ground); color: var(--ink); }
+#app .home-tab:active { background: var(--pressed-ground); transition: none; }
+#app .home-tab[aria-selected="true"] { background: var(--chrome); color: var(--ink); cursor: default; box-shadow: var(--shadow-1, 0 1px 2px rgb(0 0 0 / .08)); }
+#app .home-tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* "+ New …" at the top of a list card, as Survey's lists (KAL-917). */
+.home-list-new {
+  display: flex;
+  padding: 10px 10px 6px;
+}
+.home-list-new .p-btn { justify-content: center; }
 .home-phone-archive { display: none; }
 .home-import { width: min(620px, calc(100vw - 28px)); max-height: 88dvh; overflow-y: auto; }
 .home-import header, .home-archive-row, .home-source-list li, .home-linked-row {
@@ -667,7 +725,6 @@
 .home-linked-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .home-head-actions:empty { display: none; }
 :is(.home-source-list, .home-linked-actions, .home-project-access) a.p-btn { text-decoration: none; }
-.home-side > .home-switcher { flex: none; }
 #app .home-desktop-archive .home-nav-row { width: 100%; }
 .home-archive { height: 100%; overflow: auto; }
 .home-breadcrumb { margin: 8px 18px 0; }

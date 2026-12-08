@@ -87,15 +87,45 @@
 
 /* --- Settings ----------------------------------------------------------- */
 
+/* Survey's Settings frame (KAL-917): 900px wide, one fixed height, so it never
+   jumps between sections; the section list keeps its 200px. */
 .rw-window:has(> .rw-body > [data-settings-window]) {
-  width: min(600px, calc(100vw - var(--sp-8)));
+  width: min(900px, calc(100vw - var(--sp-8)));
 }
 
 .settings-win {
   display: grid;
-  grid-template-columns: 168px minmax(0, 1fr);
-  min-height: 360px;
+  grid-template-columns: 200px minmax(0, 1fr);
+  /* With the 36px title bar the window is 760px tall, as in Survey and Walkthru. */
+  height: min(724px, calc(100dvh - 160px));
 }
+
+.settings-accounts {
+  display: grid;
+  gap: var(--sp-2);
+  margin: var(--sp-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-account {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 56px;
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--bd-hairline);
+  border-radius: var(--r-control);
+  background: var(--fill);
+}
+
+.settings-account > .settings-row-words { flex: 1; }
+.settings-account-mark { display: grid; place-items: center; flex: none; width: 20px; height: 20px; }
+.settings-account-mark.sk-block { border-radius: 4px; }
+.settings-account-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.settings-account-ghost { display: block; width: 50%; height: 10px; border-radius: 3px; }
+.settings-account-error:empty { display: none; }
+.settings-account-error { margin: var(--sp-2) 0 0; color: var(--error-text); }
 
 .settings-nav {
   display: flex;
@@ -220,6 +250,8 @@
 /* A phone keeps the list on top, so the window never scrolls sideways. */
 .is-phone .settings-win {
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: min(724px, calc(100dvh - 120px));
 }
 
 .is-phone .settings-nav {

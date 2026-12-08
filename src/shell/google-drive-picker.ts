@@ -32,6 +32,11 @@ export function googleDriveConnected(): boolean {
   return Boolean(access && Date.now() < access.expires);
 }
 
+/** Forgets this tab's Google Drive link (Settings' Connected services, Unlink). */
+export function disconnectGoogleDrive(): void {
+  access = undefined;
+}
+
 function script(src: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const node = document.createElement("script");

@@ -1,6 +1,4 @@
 import "../styles/home.css";
-import { suiteAppOrigin } from "../suite/suite-config.ts";
-import { isNightly } from "../document/nightly.ts";
 import { crossAppDocumentUrl, crossAppImportUrl } from "./home-import.ts";
 import { usesSurveyPdf, type CrossAppAsset } from "../suite/suite-transfer.ts";
 import { isUuid } from "../document/suite-link.ts";
@@ -11,18 +9,29 @@ import { icon, type IconName } from "./icons.ts";
 export { bindHomeLibrary, homeBlocksHtml, homeTypicalsHtml, libraryEntryMatches } from "./home-library.ts";
 
 /**
- * Plot's Home, in Survey's order (KAL-907): Documents, Projects and Templates
- * first, as all three apps have them, then Plot's own Blocks and Typicals.
+ * Plot's Home rail, as all three apps have it (KAL-917): Documents, Projects
+ * and Templates. Plot's Blocks and Typicals are part of what a job template
+ * carries, so they sit as tabs on the Templates page, not in the rail.
  */
 const destinations = [
   ["documents", "Documents", "file"],
   ["projects", "Projects", "folder"],
   ["templates", "Templates", "clipboard"],
-  ["blocks", "Blocks", "layers"],
-  ["typicals", "Typicals", "layoutGrid"],
 ] as const satisfies readonly (readonly [string, string, IconName])[];
 
-export type HomeDestination = (typeof destinations)[number][0] | "archive";
+/** The Templates page's tabs: job templates, then Plot's own Blocks and Typicals. */
+export const templateTabs = [
+  ["templates", "Job templates"],
+  ["blocks", "Blocks"],
+  ["typicals", "Typicals"],
+] as const;
+
+export type HomeDestination = (typeof destinations)[number][0] | "blocks" | "typicals" | "archive";
+
+/** Blocks and Typicals show under the rail's Templates. */
+export function railDestination(id: HomeDestination): HomeDestination {
+  return id === "blocks" || id === "typicals" ? "templates" : id;
+}
 
 export function homeProjectId(search: string): string | null {
   const id = new URLSearchParams(search).get("project");
@@ -37,7 +46,13 @@ export function homeProjectMessage(account: { ready: boolean; email: string | nu
 }
 
 export function homeTitle(id: HomeDestination): string {
-  return destinations.find(([key]) => key === id)?.[1] ?? "Archive";
+  return destinations.find(([key]) => key === railDestination(id))?.[1] ?? "Archive";
+}
+
+/** The tab strip at the top of the Templates page. */
+export function templateTabsHtml(selection: HomeDestination): string {
+  return `<div class="home-tabs" role="tablist" aria-label="Templates">${templateTabs.map(([id, label]) =>
+    `<button type="button" role="tab" class="home-tab" data-home-view="${id}" aria-selected="${id === selection}">${label}</button>`).join("")}</div>`;
 }
 
 function esc(value: string): string {
@@ -60,30 +75,30 @@ function avatarFill(id: string): string {
 }
 
 export function homeNavHtml(selection: HomeDestination, profile?: HomeProfile): string {
+  const current = railDestination(selection);
   const button = (id: HomeDestination, label: string, glyph: Parameters<typeof icon>[0]) =>
-    `<button type="button" class="home-nav-row" data-home-view="${id}" ${id === selection ? 'aria-current="page"' : ""}>${icon(glyph, 14)}<span>${label}</span></button>`;
+    `<button type="button" class="home-nav-row" data-home-view="${id}" ${id === current ? 'aria-current="page"' : ""}>${icon(glyph, 14)}<span>${label}</span></button>`;
   const email = profile?.email;
   const name = email?.split("@")[0]?.replace(/[._-]+/g, " ") || "Guest";
   const initials = name.split(" ").slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase();
   const fill = avatarFill(profile?.userId || email || name);
-  const nightly = isNightly();
-  const switcher = `<nav class="home-switcher" aria-label="Switch app">
-    <a href="${suiteAppOrigin("survey", nightly)}">Survey</a>
-    <a href="${suiteAppOrigin("walkthru", nightly)}">Walkthru</a>
-    <span aria-current="page">Plot</span>
-  </nav>`;
+  const avatar = (size: "small" | "large") => `<span class="home-avatar${size === "large" ? " is-large" : ""}" style="background-color:${fill}" aria-hidden="true">${esc(initials)}</span>`;
+  const row = (glyph: IconName, label: string, attr: string, danger = false) =>
+    `<button type="button" role="menuitem" class="home-menu-row${danger ? " is-danger" : ""}" ${attr}>${icon(glyph, 15)}<span>${label}</span></button>`;
+  // Survey's account menu (KAL-917): no app tabs; your picture, name and
+  // email on top, then one row per place, each with its icon.
   return `<aside class="home-side">
-    ${switcher}
     <nav class="landing-nav home-nav" aria-label="Plot Home">${destinations.map(([id, label, glyph]) => button(id, label, glyph)).join("")}</nav>
     <div class="home-side-foot">
       <div class="home-desktop-archive">${button("archive", "Archive", "clock")}</div>
       <details class="home-profile">
-        <summary aria-label="Account menu" aria-haspopup="menu"><span class="home-avatar" style="background-color:${fill}" aria-hidden="true">${esc(initials)}</span><span><strong>${esc(name)}</strong><small>${profile?.online ? "Synced" : "On this device"}</small></span></summary>
+        <summary aria-label="Account menu" aria-haspopup="menu">${avatar("small")}<span><strong>${esc(name)}</strong><small>${profile?.online ? "Synced" : "On this device"}</small></span></summary>
         <div class="home-profile-menu" role="menu" aria-label="Account">
-          <button type="button" class="p-btn is-ghost" role="menuitem" data-home-settings>Settings / Account</button>
-          <button type="button" class="p-btn is-ghost" role="menuitem" data-home-storage>Connected Storage</button>
-          <div class="home-phone-archive">${button("archive", "Archive", "clock").replace("<button ", '<button role="menuitem" ')}</div>
-          ${email ? '<button type="button" class="p-btn is-ghost" role="menuitem" data-suite-sign-out>Sign out</button>' : '<button type="button" class="p-btn is-ghost" role="menuitem" data-suite-sign-in>Sign in</button>'}
+          <div class="home-menu-head">${avatar("large")}<span><strong>${esc(name)}</strong>${email ? `<small>${esc(email)}</small>` : "<small>Not signed in</small>"}</span></div>
+          <div class="home-phone-archive">${row("clock", "Archive", 'data-home-view="archive"')}</div>
+          ${row("settings", "Settings / Account", "data-home-settings")}
+          ${row("cloudUpload", "Connected Storage", "data-home-storage")}
+          ${email ? row("logOut", "Sign out", "data-suite-sign-out", true) : row("logIn", "Sign in", "data-suite-sign-in")}
         </div>
       </details>
     </div>
