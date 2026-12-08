@@ -6,7 +6,7 @@ import "../styles/app.css";
 import "./demo.css";
 import { installDemoApi, storedSeedEdition, writeStore, settleDemoWrites } from "./demo-api.ts";
 import { loadArt } from "../document/typical-gen/art.ts";
-import { holdUntilArt } from "./art-gate.ts";
+import { noteUntilArt } from "./art-gate.ts";
 import { downloadJobs } from "./jobs-download.ts";
 
 const PREFIX = "plot.site";
@@ -77,7 +77,7 @@ async function startApp(): Promise<void> {
 
   // The drawing art comes after the app's own scripts, so the job shows first (typical-gen/art.ts).
   const art = loadArt();
-  holdUntilArt(art);
+  noteUntilArt(art);
   // A failed load reaches the page's guard (site.html), which shows its Reload banner.
   art.catch((error: unknown) => {
     throw error;
