@@ -25,7 +25,11 @@ import { armed } from "./armed.ts";
 import { matchesShortcut, type ShortcutId } from "./keymap.ts";
 import { bindTooltips, hideTooltip } from "./tooltip.ts";
 import { bindFieldGuard } from "./field-guard.ts";
-import { bindLeftPanelResize } from "./panel-resize.ts";
+import { bindLeftPanelResize, HOLD_FITS_EVENT } from "./panel-resize.ts";
+import { reducedMotion } from "./dialog-fade.ts";
+import { motionMs } from "./motion-time.ts";
+import { glideFrom } from "./flip-glide.ts";
+import { fitDockNow } from "./dock-fit.ts";
 import { animateCommandLine, bindCommandLine, focusCommandLine, setCommandLineRepaint } from "./command-line.ts";
 import { animateModeStrip } from "./mode-strip-motion.ts";
 import { syncTitleBlockExpand } from "../sheet/title-block-expand.ts";
@@ -891,12 +895,19 @@ function syncBarsSize(frame: HTMLElement): void {
  * by side on one line and never overlap.
  */
 let barsSizes: ResizeObserver | null = null;
+/** The last frame's shift, written again once a column glide ends (glidePropsColumn). */
+let writeBars: ((atEnd?: boolean) => void) | null = null;
 
 function watchStripWidth(frame: HTMLElement): void {
   const strip = frame.classList.contains("is-phone") ? null : frame.querySelector<HTMLElement>("[data-bottom-strip]");
   const bar = frame.querySelector<HTMLElement>(".region-tool-bar");
   const room = frame.querySelector<HTMLElement>(".region-desk");
-  const write = (): void => {
+  // `atEnd`: the chrome is laid out, for one read, where the panel's column glide ends (the propsFold handler).
+  const write = (atEnd = false): void => {
+    // The panel's column is gliding: the strip and the bar are read on different frames of it, and a
+    // shift worked out from them jumped the dock 117px and back (KAL-864). The shift is set once, for
+    // the end, as the glide starts, and checked again at its end.
+    if (!atEnd && frame.classList.contains("is-props-gliding")) return;
     const shown = Boolean(strip?.isConnected && bar && room && barsSize.get() !== "hidden");
     const stripBox = shown ? strip!.getBoundingClientRect() : null;
     const width = stripBox ? Math.ceil(stripBox.width) : 0;
@@ -914,6 +925,7 @@ function watchStripWidth(frame: HTMLElement): void {
     if (frame.style.getPropertyValue("--strip-w") !== `${width}px`) frame.style.setProperty("--strip-w", `${width}px`);
     if (frame.style.getPropertyValue("--dock-shift") !== `${shift}px`) frame.style.setProperty("--dock-shift", `${shift}px`);
   };
+  writeBars = write;
   // A full paint brings new elements: watch those (a strip already watched carries the mark).
   if (!strip?.dataset.barsWatched) {
     barsSizes?.disconnect();
@@ -935,9 +947,48 @@ if (typeof document !== "undefined") {
     repaintDock.peek()?.();
     applyChromeState();
   });
-  propsFold.onChange(() => {
+  propsFold.onChange((fold) => {
     // The panel's column changes: the whole chrome lays out again and the plan re-fits.
-    applyChromeState();
+    const frame = document.querySelector<HTMLElement>("[data-app-frame]");
+    const strip = frame?.querySelector<HTMLElement>(".bottom-strip");
+    const was = strip?.getBoundingClientRect();
+    const bar = frame?.querySelector<HTMLElement>(".region-tool-bar");
+    const barWas = bar?.getBoundingClientRect();
+    // What shows in the bar: a dock wider than a narrow room overflows it, so the bar's own edge is not where its tools are.
+    const tools = bar?.querySelector<HTMLElement>("[data-dock] > *") ?? bar;
+    const toolsWas = tools?.getBoundingClientRect();
+    const column = frame ? getComputedStyle(frame).getPropertyValue("--w-right-col").trim() : "";
+    const gliding = glidePropsColumn(frame, fold.open);
+    if (gliding && frame && column) {
+      // The dock's shift off the strip is set for where the glide ends, read there: the chrome is laid
+      // out at the end once with no transition. Then the column goes back to where it was and glides
+      // from there, and the dock glides to its shift in the same motion, so it moves once and never
+      // jumps (KAL-864). Guessed from the panel's width, it was wrong where the dock is held narrower
+      // than the room (Cad Office at 1280) and took a second leg after the glide.
+      frame.style.transition = "none";
+      applyChromeState();
+      // The dock folds or unfolds for the end now, once, not on whichever frame the room passes its width.
+      fitDockNow();
+      writeBars?.(true);
+      // A room that narrows holds the bar in by its max width on each frame, and its left edge crept
+      // back at the end (1100 wide). It takes its end width at once instead, which it fits in all the way.
+      const endWidth = bar?.getBoundingClientRect().width ?? 0;
+      if (bar && barWas && endWidth > 0 && endWidth < barWas.width - 0.5) bar.style.width = `${endWidth}px`;
+      frame.style.setProperty("--w-right-col", column);
+      void frame.offsetWidth;
+      frame.style.removeProperty("transition");
+      if (bar && tools && toolsWas && barWas && barWas.width > 0) {
+        const barNow = bar.getBoundingClientRect();
+        const toolsNow = tools.getBoundingClientRect();
+        glideFrom(bar, { left: barNow.left + toolsWas.left - toolsNow.left, top: barNow.top + toolsWas.top - toolsNow.top });
+      }
+      void getComputedStyle(frame).transitionDuration;
+      frame.style.removeProperty("--w-right-col");
+    } else {
+      applyChromeState();
+    }
+    // The strip at the bottom right stands off the panel's column by a fixed right edge: it glides there too.
+    if (gliding && strip?.isConnected && was && was.width > 0) glideFrom(strip, was);
   });
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
@@ -950,6 +1001,39 @@ if (typeof document !== "undefined") {
       collapseProps();
     }
   });
+}
+
+let propsGlideTimer: number | undefined;
+
+/**
+ * The panel opens or shuts beside its strip: its column eases between the strip's width and the
+ * strip's plus the panel's on --motion-panel instead of in one frame (chrome.css
+ * `.is-props-gliding`), and the desk holds its fits through it, so a fitted Sheet glides as a
+ * picture and fits once at the end (desk.ts `holdDeskFits`). The canvas widened or gave back 264px
+ * at once, and the plan snapped to its new fit or leapt 132px sideways (KAL-864). Shutting, the
+ * panel stays on screen for the glide and slides back under the strip, as it slides out opening.
+ * True when a glide started.
+ */
+function glidePropsColumn(frame: HTMLElement | null, open: boolean): boolean {
+  if (!frame || frame.classList.contains("is-phone") || reducedMotion()) return false;
+  const ms = motionMs("--motion-panel");
+  if (ms <= 0) return false;
+  window.clearTimeout(propsGlideTimer);
+  frame.classList.add("is-props-gliding");
+  frame.classList.toggle("is-props-closing", !open);
+  window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: true }));
+  propsGlideTimer = window.setTimeout(() => {
+    frame.classList.remove("is-props-gliding", "is-props-closing");
+    window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: false }));
+    // The shift held through the glide: worked out now, the dock glides to it if it moves.
+    const bar = frame.querySelector<HTMLElement>(".region-tool-bar");
+    bar?.style.removeProperty("width");
+    const was = bar?.getBoundingClientRect();
+    fitDockNow();
+    writeBars?.();
+    if (bar && was && was.width > 0) glideFrom(bar, was);
+  }, ms + 40);
+  return true;
 }
 
 /** A phone drawer rises over the bottom of the desk; its height is the inset. */

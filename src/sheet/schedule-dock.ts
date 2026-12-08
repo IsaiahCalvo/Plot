@@ -11,6 +11,7 @@
  * observer fits the Sheet again when it was at Fit.
  */
 
+import { easeEdge, type EdgeEase } from "../shell/edge-ease.ts";
 import { motionMs } from "../shell/motion-time.ts";
 
 export const DOCK_HEIGHT_KEY = "plot.scheduleDockHeight";
@@ -218,6 +219,27 @@ function setHeight(height: number | null, keep: boolean): void {
   syncScheduleDock();
 }
 
+/** A reset or a key's step under way: the next key steps on from where it is headed. */
+let gliding: { ease: EdgeEase; to: number } | null = null;
+
+/**
+ * Double-click, Enter, Home, End and the arrows glide the edge to its new
+ * height on --motion-panel, as a drag would move it (KAL-864): it jumped there
+ * in one frame, and the plan with it. `height` null is the default height.
+ */
+function glideHeight(dock: HTMLElement, height: number | null): void {
+  gliding?.ease.cancel();
+  const area = areaHeight();
+  const to = height === null ? dockHeightFor(area, null) : clampDockHeight(height, area);
+  const run: { ease: EdgeEase; to: number } = { ease: { cancel: () => undefined }, to };
+  gliding = run;
+  run.ease = easeEdge(currentHeight(dock), to, (value) => setHeight(value, false), () => {
+    if (gliding !== run) return;
+    gliding = null;
+    setHeight(height === null ? null : to, true);
+  });
+}
+
 function currentHeight(dock: HTMLElement): number {
   return dock.getBoundingClientRect().height || dockHeightFor(areaHeight(), readDockHeight());
 }
@@ -226,6 +248,8 @@ function bindEdge(dock: HTMLElement, edge: HTMLElement): void {
   edge.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
     event.preventDefault();
+    gliding?.ease.cancel();
+    gliding = null;
     const startY = event.clientY;
     const startH = currentHeight(dock);
     let frame = 0;
@@ -252,11 +276,11 @@ function bindEdge(dock: HTMLElement, edge: HTMLElement): void {
     edge.addEventListener("pointerup", up);
     edge.addEventListener("pointercancel", up);
   });
-  edge.addEventListener("dblclick", () => setHeight(null, true));
+  edge.addEventListener("dblclick", () => glideHeight(dock, null));
   edge.addEventListener("keydown", (event) => {
     const step = event.shiftKey ? DOCK_STEP * 4 : DOCK_STEP;
     const area = areaHeight();
-    const now = currentHeight(dock);
+    const now = gliding ? gliding.to : currentHeight(dock);
     const next =
       event.key === "ArrowUp" ? now + step
       : event.key === "ArrowDown" ? now - step
@@ -265,10 +289,10 @@ function bindEdge(dock: HTMLElement, edge: HTMLElement): void {
       : null;
     if (event.key === "Enter") {
       event.preventDefault();
-      setHeight(null, true);
+      glideHeight(dock, null);
     } else if (next !== null) {
       event.preventDefault();
-      setHeight(next, true);
+      glideHeight(dock, next);
     }
   });
 }

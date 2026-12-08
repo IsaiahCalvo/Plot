@@ -30,6 +30,7 @@ import { focusedOpening } from "./wall-focus.ts";
 import { deleteOpening } from "./wall-gestures.ts";
 import { openingOf } from "./wall-tools.ts";
 import { isEditingText, onTextEditChange } from "./text-edit.ts";
+import { glideFrom } from "../shell/flip-glide.ts";
 
 /**
  * Puts the selection bar on the canvas, just above what is picked (below it
@@ -244,6 +245,11 @@ export function paintSelectionBar(): void {
     host.insertAdjacentHTML("beforeend", `<div class="selection-bar" data-selection-bar data-paint-kept role="toolbar" aria-label="Selection"></div>`);
     bar = host.querySelector<HTMLElement>(":scope > [data-selection-bar]")!;
   }
+  // A new pick on screen moves the bar to a new spot: it glides there from where it stood (KAL-864).
+  // A pan or a zoom keeps the same pick, and the bar stays glued to it.
+  const pickKey = `${want.mode} ${pickKeyOf(want.pick)}`;
+  const was = !bar.hidden && bar.dataset.selBarPick !== undefined && bar.dataset.selBarPick !== pickKey ? bar.getBoundingClientRect() : null;
+  bar.dataset.selBarPick = pickKey;
   bar.classList.toggle("is-floating", where.floating);
   bar.dataset.selBarMode = want.mode;
   // What the verbs act on, for walks and agents reading the page.
@@ -253,6 +259,11 @@ export function paintSelectionBar(): void {
     bar.dataset.html = html;
   }
   placeBar(bar, where);
+  if (was && was.width > 0 && !bar.hidden) glideFrom(bar, was);
+}
+
+function pickKeyOf(pick: readonly PickItem[]): string {
+  return pick.map((p) => `${p.kind}:${p.id}`).join(" ");
 }
 
 function placeBar(bar: HTMLElement, where: Where): void {

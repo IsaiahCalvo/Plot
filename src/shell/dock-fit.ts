@@ -17,12 +17,22 @@ let queued = false;
 let watched: HTMLElement | null = null;
 let sizes: ResizeObserver | null = null;
 
-function fitDock(): void {
+/**
+ * Fit the dock now, for the layout on screen. The properties column's glide (bind-chrome.ts) calls it
+ * where the glide ends and again at its end, and no fit runs between: a fit on each frame of the glide
+ * folded and unfolded the dock as the room went past its width, and it jumped (KAL-864).
+ */
+export function fitDockNow(): void {
+  fitDock(true);
+}
+
+function fitDock(now = false): void {
   queued = false;
   const dock = document.querySelector<HTMLElement>("[data-dock]");
   if (!dock) {
     return;
   }
+  if (!now && dock.closest(".is-props-gliding")) return;
   dock.classList.remove("is-fold", "is-wrap");
   // A short canvas (a schedule's table docked under it at 800 px) folds the dock to its one row too: two rows
   // of tools stood on a fifth of the Sheet that was left (second-path walk, 2026-11-10).
@@ -44,7 +54,7 @@ function fitDock(): void {
 function queueFit(): void {
   if (!queued) {
     queued = true;
-    requestAnimationFrame(fitDock);
+    requestAnimationFrame(() => fitDock());
   }
 }
 

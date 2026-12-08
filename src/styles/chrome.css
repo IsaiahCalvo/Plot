@@ -3044,6 +3044,30 @@ label.dock-btn {
   }
 }
 
+/* Opened or shut, the panel's column eases to its new width, so the canvas
+   grows or gives back the room in one glide (bind-chrome.ts
+   `glidePropsColumn`; KAL-864). It snapped 264px in one frame. Shutting, the
+   panel stays on screen for the glide and slides back under the strip, the
+   way it slides out opening. */
+#app .desk-stack.is-props-gliding:not(.is-phone) {
+  transition: grid-template-columns var(--motion-panel) var(--ease-out);
+}
+
+#app .desk-stack.is-props-gliding.is-props-shut:not(.is-phone) .region-right-rail > .props-panel {
+  visibility: visible;
+  pointer-events: none;
+}
+
+.is-props-closing.is-props-shut .props-panel > :is(.props-head, .props-body) {
+  animation: props-slide-shut var(--motion-panel) var(--ease-out) forwards;
+}
+
+@keyframes props-slide-shut {
+  to {
+    translate: 100% 0;
+  }
+}
+
 /* --- the bars along the bottom (bottom-bars.ts) ----------------------------
    The tool bar in the middle and the strip at the right (Undo, Redo, Snap,
    scale and zoom) share one height, one corner and one gap above the bottom,
@@ -3167,7 +3191,21 @@ label.dock-btn {
   overflow: hidden;
 }
 
-/* A running command's cards stand 48px taller than the dock; so does the gap. */
+/* A running command's cards stand 48px taller than the dock; so does the gap.
+   The foot moves up and back down with the dock and command bar's cross-fade
+   on the same time, by a clip the swap plays (dock-swap.ts glidePanelFoot):
+   it snapped 48px in one frame (KAL-864). */
+
+/* The panel's shadow and rim while its foot glides: the clip keeps its round
+   corners but cuts what it draws outside its box (dock-swap.ts footShade). */
+.panel-foot-shade {
+  position: absolute;
+  pointer-events: none;
+  border-radius: var(--r-side);
+  box-shadow: var(--shadow-float);
+  transform-origin: top;
+}
+
 .is-medium:has([data-slot-shows="command"]) .left-panel,
 .is-narrow:has([data-slot-shows="command"]) .left-panel {
   bottom: calc(var(--dock-gap) + var(--h-bar) * 2 + 10px + var(--sp-2));
@@ -3281,6 +3319,9 @@ label.dock-btn {
 }
 
 .is-phone .region-phone {
+  /* Over the drawers, so one rises out from under the bar's top edge and sinks back under it (KAL-864). */
+  position: relative;
+  z-index: calc(var(--z-drawer) + 1);
   grid-area: bar;
   display: block;
   border-top: var(--bd-hairline);
@@ -3405,7 +3446,8 @@ label.dock-btn {
 .is-phone .left-panel:not([hidden]),
 .is-phone[data-phone-open="props"] .region-right-rail,
 .is-phone[data-phone-open="tools"] .phone-tools,
-.is-phone[data-phone-open="file"] .phone-drawer[data-phone-drawer="file"] {
+.is-phone[data-phone-open="file"] .phone-drawer[data-phone-drawer="file"],
+.is-phone .is-drawer-leaving {
   position: fixed;
   left: 0;
   right: 0;
@@ -3420,7 +3462,26 @@ label.dock-btn {
   background: var(--chrome);
   box-shadow: var(--shadow-float);
   overflow: hidden;
-  animation: plot-pop-up var(--dur-fade) var(--ease);
+  animation: phone-drawer-in var(--motion-panel) var(--ease-out);
+}
+
+/* It rises from the bottom bar as a bottom sheet does, and sinks back on the
+   way out (pane-slide.ts), on --motion-panel (KAL-864), under the bar. */
+.is-phone .is-drawer-leaving {
+  pointer-events: none;
+  animation: phone-drawer-out var(--motion-panel) var(--ease-out) forwards;
+}
+
+@keyframes phone-drawer-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes phone-drawer-out {
+  to {
+    transform: translateY(100%);
+  }
 }
 
 .is-phone[data-phone-open="props"] .props-panel {

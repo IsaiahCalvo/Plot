@@ -15,7 +15,15 @@ import { reducedMotion } from "./dialog-fade.ts";
 
 const HOST = "[data-left-panel-host]";
 
-type Slide = { host: HTMLElement; pane: HTMLElement | null; animation: Animation };
+/**
+ * Said on the window for the length of a slide: the desk holds its fits
+ * (desk.ts `holdDeskFits`), moving a fitted paper as a picture and fitting it
+ * once at the end. Each frame of the slide was a real fit, about 150 ms a
+ * frame on a big plan, so the slide dropped to a frame or two (KAL-864).
+ */
+const HOLD_FITS_EVENT = "plot:hold-desk-fits";
+
+type Slide = { host: HTMLElement; pane: HTMLElement | null; animation: Animation; riders: Animation[] };
 let current: Slide | null = null;
 
 function duration(): number {
@@ -30,11 +38,41 @@ function easing(): string {
 
 function endSlide(): void {
   if (!current) return;
-  const { host, pane, animation } = current;
+  const { host, pane, animation, riders } = current;
   current = null;
   animation.cancel();
+  riders.forEach((rider) => rider.cancel());
   host.style.removeProperty("display");
   pane?.style.removeProperty("display");
+  window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: false }));
+}
+
+function px(name: string): number {
+  return Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
+}
+
+/**
+ * 768 to 1279 the panel stands over the canvas, and the Sheet tabs and the
+ * toast step out from under it (chrome.css): they leapt the panel's width in
+ * one frame while it was still sliding in (KAL-864). They glide over in step
+ * with it now, by a transform from where they stood.
+ */
+function slideRiders(host: HTMLElement, opening: boolean, width: number, timing: KeyframeAnimationOptions): Animation[] {
+  const stack = host.closest(".desk-stack");
+  if (!stack || !stack.matches(".is-medium, .is-narrow")) return [];
+  // The class has moved them already; how far is what the rules add (chrome.css `.is-left-open`).
+  const shifts: Array<[string, number]> = [
+    [".sheet-tabs", width + px("--sp-2")],
+    [".toast-stack", (width + px("--sp-4")) / 2],
+  ];
+  const riders: Animation[] = [];
+  for (const [selector, shift] of shifts) {
+    const el = stack.querySelector<HTMLElement>(selector);
+    if (!el || !el.getClientRects().length) continue;
+    const from = opening ? -shift : shift;
+    riders.push(el.animate([{ transform: `translateX(${from}px)` }, { transform: "translateX(0)" }], { duration: timing.duration, easing: timing.easing }));
+  }
+  return riders;
 }
 
 function slide(host: HTMLElement, opening: boolean, pane: HTMLElement | null): void {
@@ -54,8 +92,10 @@ function slide(host: HTMLElement, opening: boolean, pane: HTMLElement | null): v
   }
   const shut = { marginLeft: `${-width}px`, clipPath: `inset(0 0 0 ${width}px)` };
   const open = { marginLeft: "0px", clipPath: "inset(0 0 0 0)" };
-  const animation = host.animate(opening ? [shut, open] : [open, shut], { duration: duration(), easing: easing(), fill: opening ? "none" : "forwards" });
-  current = { host, pane: opening ? null : pane, animation };
+  const timing = { duration: duration(), easing: easing() };
+  window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: true }));
+  const animation = host.animate(opening ? [shut, open] : [open, shut], { ...timing, fill: opening ? "none" : "forwards" });
+  current = { host, pane: opening ? null : pane, animation, riders: slideRiders(host, opening, width, timing) };
   animation.finished.then(
     () => {
       if (current?.animation === animation) endSlide();
@@ -64,12 +104,57 @@ function slide(host: HTMLElement, opening: boolean, pane: HTMLElement | null): v
   );
 }
 
+/** The drawer each phone stop shows (chrome.css `.is-phone[data-phone-open]`). */
+function phoneDrawer(frame: HTMLElement, stop: string): HTMLElement | null {
+  if (stop === "sheets" || stop === "stencil" || stop === "layers") return frame.querySelector<HTMLElement>(HOST);
+  if (stop === "props") return frame.querySelector<HTMLElement>(".region-right-rail");
+  if (stop === "tools") return frame.querySelector<HTMLElement>(".phone-tools");
+  if (stop === "file") return frame.querySelector<HTMLElement>('.phone-drawer[data-phone-drawer="file"]');
+  return null;
+}
+
+/**
+ * On the phone a drawer rises from the bottom bar on --motion-panel
+ * (chrome.css) and, shut, sinks back the same way. It vanished in one frame
+ * (KAL-864). The drawer the paint has just hidden is shown again, inline,
+ * for the slide down, with the pane it held; its place comes from
+ * `.is-drawer-leaving`, as the open drawers' does.
+ */
+function phoneLeave(frame: HTMLElement, was: string, now: string, pane: HTMLElement | null): void {
+  const drawer = phoneDrawer(frame, was);
+  if (!drawer || drawer === phoneDrawer(frame, now) || drawer.classList.contains("is-drawer-leaving")) return;
+  drawer.classList.add("is-drawer-leaving");
+  drawer.style.setProperty("display", "flex", "important");
+  const shownPane = drawer.matches(HOST) ? pane : null;
+  shownPane?.style.setProperty("display", "flex", "important");
+  let over = false;
+  const done = (): void => {
+    if (over) return;
+    over = true;
+    drawer.classList.remove("is-drawer-leaving");
+    drawer.style.removeProperty("display");
+    shownPane?.style.removeProperty("display");
+  };
+  drawer.addEventListener("animationend", function onEnd(event) {
+    if (event.target !== drawer) return;
+    drawer.removeEventListener("animationend", onEnd);
+    done();
+  });
+  // A backstop if the animation never runs (a hidden tab).
+  window.setTimeout(done, 400);
+}
+
 function onMutations(records: MutationRecord[]): void {
   let host: HTMLElement | null = null;
   let opening = false;
   let pane: HTMLElement | null = null;
+  let phone: { frame: HTMLElement; was: string } | null = null;
   for (const record of records) {
     const el = record.target as HTMLElement;
+    if (record.attributeName === "data-phone-open") {
+      if (el.matches("[data-app-frame].is-phone") && !reducedMotion()) phone ??= { frame: el, was: record.oldValue ?? "" };
+      continue;
+    }
     if (el.matches(HOST)) {
       const shownBefore = record.oldValue === null;
       const shownNow = !el.hasAttribute("hidden");
@@ -80,6 +165,10 @@ function onMutations(records: MutationRecord[]): void {
       // The pane that was showing as the panel shut.
       pane = el;
     }
+  }
+  if (phone) {
+    const now = phone.frame.dataset.phoneOpen ?? "";
+    if (phone.was && phone.was !== now) phoneLeave(phone.frame, phone.was, now, pane);
   }
   if (!host) {
     // The panel opened again over a slide out, or a paint drew it anew.
@@ -95,5 +184,5 @@ let bound = false;
 export function bindPaneSlide(): void {
   if (bound || typeof MutationObserver === "undefined") return;
   bound = true;
-  new MutationObserver(onMutations).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["hidden"], attributeOldValue: true });
+  new MutationObserver(onMutations).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["hidden", "data-phone-open"], attributeOldValue: true });
 }

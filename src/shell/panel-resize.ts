@@ -1,3 +1,5 @@
+import { easeEdge, type EdgeEase } from "./edge-ease.ts";
+
 /**
  * The left panel's width, dragged at its right edge (Rayon parity 4). Rayon's
  * left panel has a 6 px handle with an e-resize cursor and no line, and its
@@ -80,6 +82,21 @@ function readSavedSafe(): number {
   return typeof window === "undefined" ? LEFT_PANEL_MIN : readSaved() ?? LEFT_PANEL_MIN;
 }
 
+/** A reset or a key's step under way: the next key steps on from where it is headed. */
+let gliding: { ease: EdgeEase; to: number } | null = null;
+
+/** Double-click, Home, End and the arrows glide the edge to its new width (KAL-864); it jumped up to 264 px in one frame. */
+function glideTo(width: number): void {
+  const from = current();
+  gliding?.ease.cancel();
+  const run: { ease: EdgeEase; to: number } = { ease: { cancel: () => undefined }, to: width };
+  gliding = run;
+  run.ease = easeEdge(from, width, (value) => apply(Math.round(value)), () => {
+    if (gliding === run) gliding = null;
+  });
+  save(width);
+}
+
 export function bindLeftPanelResize(): void {
   const marks = window as unknown as Record<string, boolean>;
   if (marks.__plotLeftResize) return;
@@ -96,6 +113,7 @@ export function bindLeftPanelResize(): void {
     const host = handle.closest<HTMLElement>("[data-left-panel-host]");
     if (!host) return;
     event.preventDefault();
+    gliding?.ease.cancel();
     const left = host.getBoundingClientRect().left;
     handle.setPointerCapture(event.pointerId);
     document.documentElement.classList.add("is-resizing-panel");
@@ -123,8 +141,7 @@ export function bindLeftPanelResize(): void {
 
   document.addEventListener("dblclick", (event) => {
     if (!(event.target as Element | null)?.closest?.("[data-left-resize]")) return;
-    apply(LEFT_PANEL_MIN);
-    save(LEFT_PANEL_MIN);
+    glideTo(LEFT_PANEL_MIN);
   });
 
   // Capture on window, so the arrows reach the handle before the desk's nudge keys.
@@ -135,8 +152,8 @@ export function bindLeftPanelResize(): void {
     event.preventDefault();
     event.stopPropagation();
     const end = fitLeftPanelWidth(LEFT_PANEL_MAX, window.innerWidth);
-    const width = event.key === "Home" ? LEFT_PANEL_MIN : event.key === "End" ? end : Math.min(end, clampLeftPanelWidth(current() + by));
-    apply(width);
-    save(width);
+    const base = gliding ? gliding.to : current();
+    const width = event.key === "Home" ? LEFT_PANEL_MIN : event.key === "End" ? end : Math.min(end, clampLeftPanelWidth(base + by));
+    glideTo(width);
   }, true);
 }
