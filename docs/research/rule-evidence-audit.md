@@ -2960,3 +2960,29 @@ Open: a conduit drop to each door frame and a route from a vestibule detail to i
 | test/agent-cli-closets.test.ts:33 | `SW (By EDC)` (typed by the user) | `SW (By Contractor)` (printed) | Same; old words read, new words print |
 | test/kal612-fixes-164-gear.test.ts:80 | `--by is others, owner, edc or plot` | `--by is others, owner, contractor or plot` | Same |
 | test/kal612-fixes-117.test.ts:119 | `--patch-panels edc.` | `--patch-panels contractor.` | Same |
+
+## KAL-612 fix 169 (blind test set 10 round 3, item 169: intrusion, access, paging)
+
+| Rule | Evidence | Plot's rule |
+| --- | --- | --- |
+| A kept NAPCO point on new cable takes wiring hours, and its old wire comes out | Ptarmigan ES (set 10 job 04) E001: "replace all ... and all associated wiring", "existing raceway that contained security wiring may be reused"; E201 and E202 note 1: "connect single point zone module to the BSLC bus using new wiring", "reconnect door contact to module". Round 3: labor 135 h against the tester's 180 to 220 h; the note said kept sensors reuse their old wire while they took new cable | A kept point with a new cable takes the new wiring hours (as before) and the note says so. A kept point on a NAPCO BSLC loop also takes `demo.alarm.wire`, 1 h a run, to pull the old wire back to the old panel. Ptarmigan 134.85 to 200.85 h. Fix 167's row above ("its old wire stays") now holds only for a kept point with no new cable |
+| A kept door operator leaves no hole in labor | Anchorage access (set 10 job 02) round 3: `labor show` listed 7 operators under No rate where 5 were kept | `labor show` skips an operator row a kept Device keeps, as the BOM does |
+| Release and lockdown buttons have a part and a rate | Ravenwood ES (set 10 job 03) round 3: A57 and A58 printed TBD on the BOM and had no labor rate. Dortronics data sheet 0L-5211MGXE1 (5211 mushroom pushbutton: MP23 momentary 1 N.O. 1 N.C., /B black cap, xE6 engraved plate). STI product page SS2422LD-EN (Stopper Station, shield, blue, key to reset, LOCKDOWN, 2 form C); EDC's LENSLD1 is STI SS2400LD-EN, the same family (drawn-part-checks.ts). EDC access calculator (Mt Holly Brainerd calc xlsx) DPI ONLY column: H6 monitor only 0.25 h, H8 new wiring 2 h, H9 distance | A57 buys a Dortronics 5211-MP23/BXE6, A58 an STI SS2422LD-EN. Each button takes `ac.button.mount` (0.25 h, H6), `ac.button.wire` (2 h, H8) when it runs a new cable, and the distance step (0.5, 1, 2 h), plus the per-input set-up. Ravenwood 621.17 to 632.12 h, no rate holes |
+| The NAPCO loop length reads the Devices' cable, and a run can be split | NAPCO tech FAQ 460 (18 AWG 2,000, 1,250, 625 ft). Ptarmigan round 3: E2 (18/2) typed on the contacts still read as 22 AWG; no way to split a 945 ft run | Each run takes its own thinnest wire, a Device's own cable before its Typical's, and its own length limit. New field BSLC Run (`--slcRun 1` to 99): modules with the same number chain on their own run. Ptarmigan: E2 on DPC-1-01 to DPC-1-21 clears that run; `--slcRun 2` on GB-1-01 to GB-1-08 splits 945 ft into 545 and 615 ft |
+| One BSLC run is one riser group | Ptarmigan E401: one line from SLC OUT "to additional devices"; round 3: the riser split one run's G1 count between door contacts and monitor points | Door contacts and monitor points on one BSLC run share one riser group ("To Door Contacts and Monitor Points (Typ. of n):"), so the G1 count is the run's. Ptarmigan reads (3) G1 and (3) D4 |
+| A bridged NQ-A G2 channel can run 25 V | Bogen spec sheets 740-00153C (NQ-A4060/4120/4300-G2) and 740-00152D (NQ-A2060/2120/2300-G2): "2-Ch. Bridged Mode 120W @ 70V/25V/8 ohms"; row "A Nyquist NQ-A G2 on one or two zones" above. Ravenwood round 3: 33 tap findings on kept 25 V speakers on a bridged channel | `job check` takes a channel's voltage from its zone's taps; only an unbridged channel is 25 V for sure. Ravenwood 33 findings to 0 |
+| A kept speaker keeps its line's voltage | Ravenwood E-sheets give no voltage for the kept corridor speakers; Plot's 2 W @ 25 V default comes from new indoor zones (OWNCS, Schroth, New Hanover) | A speaker that is not new work takes no default tap; `device status existing` clears a 2 or 4 W @ 25 V tap Plot gave at add time and says so |
+
+### Owner's calls (fix 169)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Hours to take out a kept sensor's old wire | No EDC calculator row for alarm wire removal. Half of AC_DPI H8 (2 h new wiring) is 1 h; Mike Holt's guidance puts removal at a fraction of install | 1 h a run, on NAPCO BSLC points only. Bosch POPIT kept points (Begich, set 9 job 03) get none, so Begich's hours stay 446.25 |
+| Which release button and lockdown station | Many makers fit; Ravenwood names no part. EDC sells STI stations as LENSLD1 | Dortronics 5211-MP23/BXE6 (stocked black mushroom, engraved) and STI SS2422LD-EN (the stocked LOCKDOWN Stopper) |
+| A kept speaker's tap | Ravenwood shows none; a 25 V default would be a guess | Blank: the Typical's 1 W @ 70 V, field verify. Type `--tap` when known |
+
+### Old tests updated with the owner's OK (2026-12-02)
+
+| Test (file:line) | Old value | New value | Evidence |
+| --- | --- | --- | --- |
+| test/kal875-engineering-parity.test.ts:176 | `expect(...).toContain(warning)` (an untyped bridged channel read as 70 V, so a 25 V tap warned) | `.not.toContain(warning)` | Bogen spec sheet 740-00153C: "2-Ch. Bridged Mode 120W @ 70V/25V/8 ohms"; the row above |

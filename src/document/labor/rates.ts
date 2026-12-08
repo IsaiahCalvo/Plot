@@ -102,6 +102,14 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("ac.wire.normal", "Access Control", "Wiring distance: 25 to 100 ft", "door", h(0.5, "ac-wiring"), `${AC}!C9`),
   r("ac.wire.far", "Access Control", "Wiring distance: 100 to 300 ft", "door", h(1, "ac-wiring"), `${AC}!C9`),
   r("ac.wire.farther", "Access Control", "Wiring distance: 300 ft or more", "door", h(2, "ac-wiring"), `${AC}!C9`),
+  // A door release or lockdown button (A57, A58) closes one panel input: the calculator's monitor-only point, its DPI
+  // ONLY column (H6 MONITOR ONLY, H8 NEW WIRING, H9 distance), as a tamper switch takes it. Blind test set 10 job 03
+  // (Ravenwood ES) listed its three under No rate (KAL-612 fix 169).
+  r("ac.button.mount", "Access Control", "Door release or lockdown button, mount", "button", h(0.25, "ac-door"), `${AC_DPI}!H6 (Door Type 4, DPI ONLY: MONITOR ONLY)`),
+  r("ac.button.wire", "Access Control", "Door release or lockdown button wiring, new", "button", h(2, "ac-wiring"), `${AC_DPI}!H8 (Door Type 4, DPI ONLY: NEW WIRING)`),
+  r("ac.button.wire.normal", "Access Control", "Button wiring distance: 25 to 100 ft", "button", h(0.5, "ac-wiring"), `${AC_DPI}!H9 (Door Type 4: Normal <100FT); ${AC}!C9`),
+  r("ac.button.wire.far", "Access Control", "Button wiring distance: 100 to 300 ft", "button", h(1, "ac-wiring"), `${AC}!C9`),
+  r("ac.button.wire.farther", "Access Control", "Button wiring distance: 300 ft or more", "button", h(2, "ac-wiring"), `${AC}!C9`),
   r("ac.system.new", "Access Control", "Head end, new system", "door", h(0.15, "ac-head"), `${AC}!C23`),
   r("ac.system.existing", "Access Control", "Head end, add to a system", "door", h(0.25, "ac-head"), `${AC}!C23`),
   r("ac.closet", "Access Control", "Access control closet", "closet", h(1.75, "ac-head"), `${AC}!C25`),
@@ -321,7 +329,13 @@ export const LABOR_RATES: readonly LaborRate[] = [
   // and mount (C6, 2 h) gives 1 h. Owner's call (rule-evidence-audit.md, "Owner's calls (fixes 144)"; blind test set 9
   // jobs 01, 03 and 04 priced no demolition).
   r("demo.device", "Demolition", "Take out an old device and make its cable safe", "device", h(0.5, "cabling"), `Half of ${IPRO}!C3 (1 h); Mike Holt forum, "Labor units for demolition" (0.5 h a device, half the install); EDC Copper Calculator book (Trenton McKnight, 5-29-2026), Bill of Materials!D29 ("WAP removal & reinstall", 32 h for 57 WAPs)`),
-  r("demo.headend", "Demolition", "Take out an old head-end box (panel, recorder, amplifier or supply)", "box", h(1, "cabling"), `Half of ${IPRO}!C6 ("NVR – Rack & Mount", 2 h)`),
+  // A kept alarm sensor recabled onto a NAPCO single-point module's new loop: its old wire comes out back to the old
+  // panel, the raceway kept (Ptarmigan ES, blind test set 10 job 04, E001 "replace ... all associated wiring", "existing
+  // raceway that contained security wiring may be reused"). No EDC calculator has a removal row; half the install, as
+  // demo.device takes it (Mike Holt forum), of the DPI ONLY column's new wiring (H8, 2 h) is 1 h. Owner's call
+  // (rule-evidence-audit.md, "Owner's calls (fix 169)").
+  r("demo.alarm.wire", "Demolition", "Take out a kept alarm sensor's old wire", "cable run", h(1, "cabling"), `Half of ${AC_DPI}!H8 (Door Type 4, DPI ONLY: NEW WIRING, 2 h); Mike Holt forum, "Labor units for demolition" (half the install)`),
+  r("demo.headend", "Demolition","Take out an old head-end box (panel, recorder, amplifier or supply)", "box", h(1, "cabling"), `Half of ${IPRO}!C6 ("NVR – Rack & Mount", 2 h)`),
 ];
 
 /** What a company's `plot-labor-rates.json` may hold: new hours or dollars by rate id, new dollars an hour by crew id. */

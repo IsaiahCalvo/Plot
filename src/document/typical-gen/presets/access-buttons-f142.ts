@@ -19,9 +19,9 @@ import { DOOR_MERCURY_QEL } from "./door-lenel-f129.ts";
  * does (an MR16IN input on Mercury, an AUX input on Verkada), with the panel's software doing the rest. A panic or
  * duress button is a different thing: it is an intrusion zone (I10, I14, I31, I32).
  *
- * The button models are the job's pick: the engineer names none, so each key row says what to buy, not a part number.
- * The lockdown button is drawn as an STI Stopper-style mushroom button under a hinged cover, the kind LENS already
- * uses (lens-devices.ts STOPPER), so nobody presses it by accident.
+ * The engineer names no model. Plot buys a Dortronics 5211-MP23/BXE6 for the door release (momentary, engraved for its
+ * door) and an STI SS2422LD-EN Stopper Station with its shield for the lockdown, the family EDC's LENS jobs buy
+ * (lens-devices.ts STOPPER), so nobody presses it by accident (KAL-612 fix 169; round 3 printed TBD).
  */
 
 /** The panel's input, bought on its own panel row (an MR16IN on Mercury, an AUX input on Verkada), so not keyed here. */
@@ -50,8 +50,8 @@ export const DOOR_RELEASE_BUTTON: PartSpec = {
   id: "DRB",
   label: "Door Release Button",
   nameLines: ["Door Release Button", "(Momentary, Labeled)"],
-  keyText: "Door Release Pushbutton, momentary, normally open contact, labeled for its door, single gang",
-  productId: "Door release pushbutton, momentary (the job picks the model)",
+  keyText: "Dortronics, Door Release Pushbutton, Momentary, Black Mushroom, Single Gang, Engraved for its Door, 5211-MP23/BXE6",
+  productId: "Dortronics 5211-MP23/BXE6",
   mount: { heightIn: CENTER_IN, ref: "floor" },
   slot: "wall",
   face: "both",
@@ -65,9 +65,10 @@ export const LOCKDOWN_BUTTON: PartSpec = {
   id: "LKB",
   label: "Lockdown Button",
   nameLines: ["Lockdown Button", "(Under a Hinged Cover)"],
-  keyText: "Lockdown Pushbutton, mushroom, normally open contact, under a hinged cover (STI Stopper or equal), labeled LOCKDOWN",
-  productId: "Lockdown pushbutton under a hinged cover (the job picks the model)",
-  size: { w: 5, h: 7, d: 2.5 },
+  keyText: "STI, Stopper Station with Shield, Blue, Key-to-Reset, LOCKDOWN, SS2422LD-EN",
+  productId: "STI SS2422LD-EN",
+  // SS2422LD-EN with its shield: 4.87 x 3.25 x 1.62 in (sti-global.com product page).
+  size: { w: 3.25, h: 4.87, d: 1.62 },
   mount: { heightIn: CENTER_IN, ref: "floor" },
   slot: "wall",
   face: "both",
