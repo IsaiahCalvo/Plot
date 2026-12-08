@@ -13,7 +13,10 @@ import { jobIdFor, type SuiteLink } from "../document/suite-link.ts";
 import { getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, cancelProjectInvite, downloadJobFile, inviteToProject, listProjectInvites, onSuiteChange, refreshSuite, removeJob, resendProjectInvite, sendJobs, signIn, signInWithProvider, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile } from "./suite-account.ts";
 import { isEmail, normalizeEmail, type ProjectInviteRole } from "./suite-invites.ts";
 import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, sharedInName, type LocalJob } from "./suite-jobs.ts";
-import { elsewhereHtml, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type InvitePart, type SuiteDialog } from "./suite-landing.ts";
+import { elsewhereHtml, INVITE_MESSAGE_MAX, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type InvitePart, type SuiteDialog } from "./suite-landing.ts";
+import { glideFrom } from "../shell/flip-glide.ts";
+import { reducedMotion } from "../shell/dialog-fade.ts";
+import { motionMs } from "../shell/motion-time.ts";
 
 type Hooks = {
   paint: () => void;
@@ -371,6 +374,19 @@ function openShareDialog(path: string, name: string, projectId: string): void {
   if (owner) void loadInvites(project.id);
 }
 
+/** The Invite part's pieces that glide when the dialog repaints. */
+function invitePartsNow(): HTMLElement[] {
+  if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return [];
+  return [...document.querySelectorAll<HTMLElement>(".suite-invites [data-glide-key]")];
+}
+
+/** A part that wasn't there before (a note, a new row) fades in where it lands. */
+function fadeInPart(el: HTMLElement): void {
+  const ms = motionMs("--motion-panel");
+  if (reducedMotion() || typeof el.animate !== "function" || ms <= 0) return;
+  el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: "cubic-bezier(0.33, 1, 0.68, 1)" });
+}
+
 /** Change the Invite part and paint, keeping the email box in focus. */
 function setInvites(patch: Partial<InvitePart>, projectId: string, focusEmail = true): void {
   if (dialog?.kind !== "share" || !dialog.invites || dialog.invites.projectId !== projectId) return;
@@ -378,12 +394,36 @@ function setInvites(patch: Partial<InvitePart>, projectId: string, focusEmail = 
   const active = document.activeElement as HTMLElement | null;
   const name = active?.getAttribute("name");
   const again = active?.id ? `#${active.id}` : name ? `[name="${name}"]:checked` : null;
+  // Nothing jumps (SUITE-RULES Motion): read where the parts below the form
+  // stand, paint, then let each glide from there; a new part fades in.
+  const was = new Map<string, { left: number; top: number }>();
+  invitePartsNow().forEach((el) => {
+    const box = el.getBoundingClientRect();
+    was.set(el.dataset.glideKey ?? "", { left: box.left, top: box.top });
+  });
+  // The paint also makes the dialog and the list afresh, back at their tops:
+  // keep where you had them scrolled (the browser trims it if they got shorter).
+  const scrolled = INVITE_SCROLLERS.map((sel) => document.querySelector?.<HTMLElement>(sel)?.scrollTop ?? 0);
   dialog = { ...dialog, invites: { ...dialog.invites, ...patch } };
   hooks?.paint();
+  INVITE_SCROLLERS.forEach((sel, i) => {
+    const el = document.querySelector?.<HTMLElement>(sel);
+    if (el && scrolled[i]) el.scrollTop = scrolled[i];
+  });
+  if (was.size) {
+    invitePartsNow().forEach((el) => {
+      const from = was.get(el.dataset.glideKey ?? "");
+      if (from) glideFrom(el, from);
+      else fadeInPart(el);
+    });
+  }
   if (dialog.invites?.busy) return;
   const target = focusEmail ? "#suite-invite-email" : again;
-  if (target) document.querySelector<HTMLElement>(target)?.focus();
+  if (target) document.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
 }
+
+/** What scrolls in the Share window: the dialog itself, and the invite list. */
+const INVITE_SCROLLERS = [".dialog-backdrop .dialog.suite-dialog", ".suite-invite-list"];
 
 async function loadInvites(projectId: string): Promise<void> {
   const request = ++inviteListRequest;
@@ -398,6 +438,7 @@ async function submitInvite(): Promise<void> {
   const part = dialog.invites;
   const typed = document.querySelector<HTMLInputElement>("#suite-invite-email")?.value ?? part.email;
   const role = (document.querySelector<HTMLSelectElement>("#suite-invite-role")?.value === "editor" ? "editor" : "viewer") as ProjectInviteRole;
+  const message = document.querySelector<HTMLTextAreaElement>("#suite-invite-message")?.value ?? part.message ?? "";
   const email = normalizeEmail(typed);
   if (!isEmail(email)) return setInvites({ email: typed, role, note: "", error: "Enter a full email address, like name@example.com." }, part.projectId);
   if (email === normalizeEmail(suiteState().email ?? "")) return setInvites({ email: typed, role, note: "", error: "That's your own email. You're already in this Project." }, part.projectId);
@@ -405,14 +446,14 @@ async function submitInvite(): Promise<void> {
     return setInvites({ email: typed, role, note: "", error: `${email} is already invited. Press Resend invite to email them again.` }, part.projectId);
   }
   const request = inviteListRequest;
-  setInvites({ email: typed, role, busy: true, note: "", error: "" }, part.projectId);
-  const answer = await inviteToProject({ projectId: part.projectId, projectName: part.projectName, email, role });
+  setInvites({ email: typed, role, message, busy: true, note: "", error: "" }, part.projectId);
+  const answer = await inviteToProject({ projectId: part.projectId, projectName: part.projectName, email, role, message });
   if (request !== inviteListRequest) return;
   if ("problem" in answer) return setInvites({ busy: false, error: answer.problem }, part.projectId);
   const current = dialog.invites.list ?? [];
   const added = answer.invite;
   const list = added ? [...current.filter((each) => each.id !== added.id), added] : current;
-  setInvites(answer.emailed ? { busy: false, email: "", list, note: answer.note } : { busy: false, email: "", list, error: answer.note }, part.projectId);
+  setInvites(answer.emailed ? { busy: false, email: "", message: "", list, note: answer.note } : { busy: false, email: "", message: "", list, error: answer.note }, part.projectId);
   await loadInvites(part.projectId);
 }
 
@@ -499,6 +540,21 @@ export function bindSuiteLanding(root: ParentNode): void {
   });
   root.querySelector<HTMLSelectElement>("#suite-invite-role")?.addEventListener("change", (event) => {
     if (dialog?.kind === "share" && dialog.invites) dialog.invites.role = (event.target as HTMLSelectElement).value === "editor" ? "editor" : "viewer";
+    // The Send button names the role, as in Survey.
+    const send = root.querySelector<HTMLButtonElement>("#suite-invite-form button[type=submit]");
+    if (send && dialog?.kind === "share" && dialog.invites && !dialog.invites.busy) send.textContent = `Send ${dialog.invites.role} invite`;
+  });
+  const messageBox = root.querySelector<HTMLTextAreaElement>("#suite-invite-message");
+  messageBox?.addEventListener("input", () => {
+    if (dialog?.kind === "share" && dialog.invites) dialog.invites.message = messageBox.value;
+    const count = root.querySelector<HTMLElement>("[data-invite-count]");
+    if (count) count.textContent = `${messageBox.value.length}/${INVITE_MESSAGE_MAX}`;
+  });
+  messageBox?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.shiftKey) {
+      event.preventDefault();
+      void submitInvite();
+    }
   });
   root.querySelectorAll<HTMLButtonElement>("[data-invite-resend]").forEach((button) => {
     button.addEventListener("click", () => void resendInvite(button.dataset.inviteResend ?? ""));

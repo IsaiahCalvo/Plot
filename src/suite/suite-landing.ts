@@ -31,7 +31,12 @@ export type InvitePart = {
   note: string;
   error: string;
   busy: boolean;
+  /** The inviter's own note for the email, as typed (Survey's Message box). */
+  message?: string;
 };
+
+/** The longest note an invite email carries, as in Survey (INVITE_MESSAGE_MAX). */
+export const INVITE_MESSAGE_MAX = 500;
 
 function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -189,7 +194,7 @@ function invitesHtml(part: InvitePart): string {
         : part.list
             .map(
               (invite) => `
-            <li class="suite-invite" data-invite-row="${esc(invite.id)}">
+            <li class="suite-invite" data-invite-row="${esc(invite.id)}" data-glide-key="row:${esc(invite.id)}">
               <span class="suite-invite-text"><span class="suite-invite-email">${esc(invite.email)}</span><span class="field-hint">${esc(inviteRoleWords(invite))} · <span class="${invite.state === "invited" ? "is-pending" : invite.state === "joined" ? "is-active" : ""}">${esc(inviteStatusWord(invite))}</span>${inviteStatusDetail(invite) ? ` · ${esc(inviteStatusDetail(invite))}` : ""}</span></span>
               ${invite.state === "joined" ? "" : `<button type="button" class="p-btn is-ghost" data-invite-resend="${esc(invite.id)}" ${off}>Resend invite</button>
               <button type="button" class="p-btn is-ghost" data-invite-cancel="${esc(invite.id)}" ${off}>Revoke invite</button>`}
@@ -199,16 +204,28 @@ function invitesHtml(part: InvitePart): string {
   return `
         <section class="suite-invites" aria-labelledby="suite-invites-title">
           ${head}
-          <p class="field-hint">We email them a link. Once they accept with that email and sign in to Plot, this job shows on their Projects page, with every other job shared in the Project.</p>
           <form id="suite-invite-form" class="suite-invite-form" novalidate>
-            <input id="suite-invite-email" type="email" data-kind="text" aria-label="Email address" placeholder="name@example.com" autocomplete="off" value="${esc(part.email)}" ${off} />
-            <select id="suite-invite-role" aria-label="Permission" ${off}>
-              <option value="viewer" ${part.role === "viewer" ? "selected" : ""}>Viewer</option>
-              <option value="editor" ${part.role === "editor" ? "selected" : ""}>Editor</option>
-            </select>
-            <button type="submit" class="p-btn is-primary" ${off}>${part.busy ? "Sending invite…" : `Send ${part.role} invite`}</button>
+            <div class="suite-invite-permission">
+              <label for="suite-invite-role">Permission</label>
+              <select id="suite-invite-role" ${off}>
+                <option value="viewer" ${part.role === "viewer" ? "selected" : ""}>Viewer</option>
+                <option value="editor" ${part.role === "editor" ? "selected" : ""}>Editor</option>
+              </select>
+            </div>
+            <div class="suite-invite-field">
+              <label for="suite-invite-email">Invite by email</label>
+              <input id="suite-invite-email" type="email" data-kind="text" aria-label="Email address" placeholder="name@example.com" autocomplete="off" value="${esc(part.email)}" ${off} />
+              <p class="field-hint">We email them a link. Once they accept with that email and sign in to Plot, this job shows on their Projects page, with every other job shared in the Project.</p>
+            </div>
+            <div class="suite-invite-field">
+              <div class="suite-invite-label-row"><label for="suite-invite-message">Message (optional)</label><span class="field-hint" data-invite-count>${(part.message ?? "").length}/${INVITE_MESSAGE_MAX}</span></div>
+              <textarea id="suite-invite-message" data-kind="text" aria-label="Message" rows="2" maxlength="${INVITE_MESSAGE_MAX}" placeholder="Add a note to the invite email" ${off}>${esc(part.message ?? "")}</textarea>
+              <p class="field-hint">Shows in the email as a note from you. Shift+Enter sends.</p>
+            </div>
+            <div class="suite-invite-send" data-glide-key="send"><button type="submit" class="p-btn is-primary" ${off}>${part.busy ? "Sending invite…" : `Send ${part.role} invite`}</button></div>
           </form>
-          <div aria-live="polite">${part.note ? `<p class="field-hint">${esc(part.note)}</p>` : ""}${part.error ? `<p class="field-error" role="alert">${esc(part.error)}</p>` : ""}</div>
+          <div aria-live="polite">${part.note ? `<p class="field-hint" data-glide-key="note">${esc(part.note)}</p>` : ""}${part.error ? `<p class="field-error" data-glide-key="error" role="alert">${esc(part.error)}</p>` : ""}</div>
+          <h4 class="suite-invite-list-title" data-glide-key="list-title">People invited${part.list ? ` (${part.list.length})` : ""}</h4>
           <ul class="suite-invite-list" aria-label="People invited">${rows}</ul>
         </section>`;
 }

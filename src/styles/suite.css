@@ -214,11 +214,63 @@
   font: 600 13px / 1.3 var(--font-ui);
 }
 
+/* Laid out as Survey's Share window: Permission, Invite by email, Message,
+   then Send on the right. */
 .dialog-backdrop .dialog form.suite-invite-form {
-  flex-direction: row;
-  flex-wrap: wrap;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-3);
+}
+
+.suite-invite-permission {
+  display: flex;
   align-items: center;
-  gap: var(--sp-15);
+  gap: var(--sp-3);
+}
+
+.suite-invite-permission label,
+.suite-invite-field label {
+  color: var(--ink);
+  font: 600 12px / 1.4 var(--font-ui);
+}
+
+.suite-invite-permission label {
+  color: var(--ink-body);
+  font-weight: 400;
+}
+
+.suite-invite-field {
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.suite-invite-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.suite-invite-label-row .field-hint {
+  font-variant-numeric: tabular-nums;
+}
+
+.dialog-backdrop .dialog .suite-invite-form textarea {
+  width: 100%;
+  min-height: 52px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.suite-invite-send {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.dialog-backdrop .dialog .suite-invite-list-title {
+  margin: 0;
+  color: var(--ink);
+  font: 600 12px / 1.3 var(--font-ui);
 }
 
 .dialog-backdrop .dialog.suite-dialog:has(.suite-invites) {
@@ -226,8 +278,7 @@
 }
 
 .dialog-backdrop .dialog .suite-invite-form input:not([type="checkbox"], [type="radio"]) {
-  flex: 1 1 200px;
-  width: auto;
+  width: 100%;
   min-width: 0;
 }
 
