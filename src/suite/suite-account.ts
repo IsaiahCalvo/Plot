@@ -13,6 +13,7 @@ import { inviteMailWords, newInviteRow, newInviteToken, readProjectInvite, type 
 
 import { AUTH_STORAGE_KEY, kalvoeSharedAuthStorage, storedSuiteUserId } from "./kalvoe-shared-auth-storage.ts";
 import { SURVEY_URL, SURVEY_KEY } from "./suite-config.ts";
+import { microsoftGraphScopes } from "./microsoft-scopes.ts";
 
 export type SuiteState = {
   /** False until the saved session has been read. */
@@ -155,7 +156,7 @@ export async function signIn(email: string, password: string, captchaToken?: str
 
 export type OAuthProvider = "google" | "azure";
 
-export const microsoftGraphScopes = "User.Read Files.ReadWrite.All Sites.ReadWrite.All offline_access";
+export { microsoftGraphScopes };
 
 export function suiteMicrosoftToken(session: Pick<Session, "provider_token" | "user"> | null): string | undefined {
   return session?.user.app_metadata.provider === "azure" ? session.provider_token || undefined : undefined;

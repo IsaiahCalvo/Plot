@@ -35,7 +35,29 @@ describe("the Appearance choice", () => {
 });
 
 describe("the mode is set before the first paint", () => {
-  for (const page of ["index.html", "site.html", "demo.html"]) {
+  // index.html and site.html load the script from a file, so the site's Content-Security-Policy
+  // needs no inline script (#703). It must stay a plain, blocking script in the head.
+  const BOOT_TAG = '<script src="/appearance-boot.js"></script>';
+  for (const [page, firstStyle] of [["index.html", '<link rel="stylesheet"'], ["site.html", "<style>"]] as const) {
+    it(`${page} loads appearance-boot.js in the head, before the styles and the app`, () => {
+      const html = read(page);
+      const script = html.indexOf(BOOT_TAG);
+      expect(script).toBeGreaterThan(-1);
+      expect(script).toBeLessThan(html.indexOf("</head>"));
+      expect(script).toBeLessThan(html.indexOf(firstStyle));
+      const firstModule = html.indexOf('type="module"');
+      if (firstModule > -1) expect(script).toBeLessThan(firstModule);
+    });
+  }
+
+  it("appearance-boot.js sets data-theme from the same saved word, light until he picks", () => {
+    const boot = read("public/appearance-boot.js");
+    expect(boot).toContain(`localStorage.getItem("${APPEARANCE_KEY}")`);
+    expect(boot).toContain('var theme = "light"');
+    expect(boot).toContain('document.documentElement.setAttribute("data-theme", theme)');
+  });
+
+  for (const page of ["demo.html"]) {
     it(`${page} sets data-theme in the head, from the same saved word`, () => {
       const html = read(page);
       const script = html.indexOf(`localStorage.getItem("${APPEARANCE_KEY}")`);
