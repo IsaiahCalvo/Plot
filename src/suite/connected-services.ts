@@ -42,7 +42,7 @@ export function accountRows(input: {
 }): AccountRow[] {
   const rows: AccountRow[] = [];
   rows.push(input.email
-    ? { id: "kalvoe", name: "Kal Voe account", status: input.email, linked: true, action: null, blocked: false, identities: [], drive: false }
+    ? { id: "kalvoe", name: "Kal Voe account", status: `Signed in as ${input.email}`, linked: true, action: null, blocked: false, identities: [], drive: false }
     : { id: "kalvoe", name: "Kal Voe account", status: "Not signed in", linked: false, action: "sign-in", blocked: false, identities: [], drive: false });
   const only = input.identities.length <= 1;
   const company = (id: "microsoft" | "google", name: string, provider: string, drive: boolean, driveName: string): AccountRow => {

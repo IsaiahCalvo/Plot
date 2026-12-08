@@ -96,7 +96,8 @@
 .settings-win {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);
-  height: min(640px, calc(100dvh - 160px));
+  /* With the 36px title bar the window is 760px tall, as in Survey and Walkthru. */
+  height: min(724px, calc(100dvh - 160px));
 }
 
 .settings-accounts {
@@ -250,7 +251,7 @@
 .is-phone .settings-win {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
-  height: min(640px, calc(100dvh - 120px));
+  height: min(724px, calc(100dvh - 120px));
 }
 
 .is-phone .settings-nav {

@@ -685,7 +685,7 @@
   display: flex;
   padding: 10px 10px 6px;
 }
-.home-list-new .p-btn { width: 100%; justify-content: center; }
+.home-list-new .p-btn { justify-content: center; }
 .home-phone-archive { display: none; }
 .home-import { width: min(620px, calc(100vw - 28px)); max-height: 88dvh; overflow-y: auto; }
 .home-import header, .home-archive-row, .home-source-list li, .home-linked-row {

@@ -58,7 +58,7 @@ describe("Connected services shows one state and one button per account", () => 
   it("lists the Kal Voe account, Microsoft and Google", () => {
     const rows = accountRows({ email: "pat@example.com", identities: [mail], microsoftDrive: false, googleDrive: false, googleShown: true });
     expect(rows.map((row) => [row.id, row.status, row.action])).toEqual([
-      ["kalvoe", "pat@example.com", null],
+      ["kalvoe", "Signed in as pat@example.com", null],
       ["microsoft", "Not linked", "link"],
       ["google", "Not linked", "link"],
     ]);

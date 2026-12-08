@@ -2974,6 +2974,8 @@ label.dock-btn {
 
   .is-landing .settings-win {
     grid-template-columns: minmax(0, 1fr);
+    /* The section list keeps its own height; the pane takes the rest. */
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .is-landing .settings-nav {
