@@ -38,7 +38,7 @@ import { normalizePlanImage } from "./document/image-normalize.ts";
 import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, type ImportStep } from "./document/csv-import.ts";
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTemplateStartHtml, pickedJobTemplate, pickHomeTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
-import { bindHomeLibrary, homeProjects, localGroupFolder, homeProjectId, homeProjectMessage, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
+import { bindHomeLibrary, homeProjects, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
 import { fillHomePreviews, homePagePicture } from "./shell/home-preview.ts";
 import { showHomeImport } from "./shell/home-import.ts";
 import { showHomeProjectAccess } from "./shell/home-project-access.ts";
@@ -1348,6 +1348,21 @@ function watchHomeMenus(): void {
   });
 }
 
+/**
+ * Back to the Projects list from a project that is gone: one whose last Document he deleted or archived
+ * (a local project lives only while it holds a Document), or one this account can't open. It said "This
+ * account doesn't have access to this shared project" for his own project, and Home kept that page (#818).
+ */
+function leaveGoneProject(): void {
+  landingView.destination = "projects";
+  landingView.projectId = null;
+  landingView.query = "";
+  landingView.picked = null;
+  const url = new URL(window.location.href);
+  url.searchParams.delete("project");
+  window.history.replaceState(null, "", url);
+}
+
 async function deleteStoredPlot(filePath: string, name: string): Promise<void> {
   if (state.busy) return;
   state.busy = true;
@@ -1791,7 +1806,20 @@ async function closeJobTab(path: string): Promise<void> {
   await returnToHome();
 }
 
+/** A local project (a job folder, or Local drawings) with no Document left is gone, not shared: leave it (#818). */
+function leaveEmptyLocalProject(): void {
+  const id = landingView.projectId;
+  if (state.document || !state.plotsListed || !id || !(id === LOCAL_DRAWINGS || localGroupFolder(id))) return;
+  if (!landingScope().selectedProject) leaveGoneProject();
+}
+
 async function returnToHome(): Promise<void> {
+  // Already Home, on a project that says it can't be opened: Home leaves it for the Projects list (#818).
+  if (!state.document && !state.busy && landingView.projectId && !landingScope().selectedProject) {
+    leaveGoneProject();
+    render();
+    return;
+  }
   if (!state.document || state.busy) return;
   state.busy = true;
   try {
@@ -2467,6 +2495,7 @@ function render(): void {
   if (pagesLate && (state.printPrompt || selectedSheet()?.kind !== "plan")) settleLatePages();
   // A dropped riser closet's move is written before anything paints the job without it.
   flushClosetMove();
+  leaveEmptyLocalProject();
   const app = document.querySelector("#app");
   if (!(app instanceof HTMLElement)) {
     return;
