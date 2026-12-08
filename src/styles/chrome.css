@@ -343,10 +343,12 @@ button:disabled,
   height: 0;
 }
 
+/* Wide enough that its longest row, Import from OneDrive / SharePoint, stays on one line: at 232 px it
+   wrapped onto two (tester note on issue 756). */
 .rail-menu .file-popover {
   top: 2px;
   left: var(--sp-1);
-  width: 232px;
+  width: 264px;
   animation: plot-pop-down var(--dur-fade) var(--ease);
 }
 
