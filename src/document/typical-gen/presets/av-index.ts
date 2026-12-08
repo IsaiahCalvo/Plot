@@ -14,6 +14,8 @@ import { CALL_SWITCH_V39, IP_RETROFIT_V38, VANDAL_CALL_SWITCH_V40 } from "./av-n
 import { HUNG_SPEAKER_V28, MIC_PLATE_V29, SOUND_RACK_V30 } from "./av-gym.ts";
 import { FIELD_SOUND_RACK_V32 } from "./av-field.ts";
 import { DESK_MIC_V41 } from "./av-desk-mic.ts";
+import { AXIS_DISPLAY_V42, AXIS_MINI_DISPLAY_V43, AXIS_STROBE_SPEAKER_V44 } from "./av-axis.ts";
+import { PURVIS_BEACON_V45, PURVIS_DORM_REMOTE_V46, PURVIS_HEAD_V48, PURVIS_NOISE_SENSOR_V47 } from "./av-purvis.ts";
 
 /**
  * The AV / paging typicals, family V (voice and paging), in code order. No
@@ -92,6 +94,17 @@ export const AV_TYPICALS: readonly TypicalSpec[] = [
   VANDAL_CALL_SWITCH_V40,
   // The office's desk paging mic (KAL-612 set 10 job 03; EDC's OWNCS design, blind test set 2 job 08 Nyquist PA p.7).
   DESK_MIC_V41,
+  // Axis network audio (blind test set 11 job 02: the parts list on bid pages 60 to 66 and Addendum 3 Q21; owner OK
+  // 2026-12-02): the C1710 with its C8310 wired from the speaker (V42), the C1720 mini display (V43), the D4200-VE (V44).
+  AXIS_DISPLAY_V42,
+  AXIS_MINI_DISPLAY_V43,
+  AXIS_STROBE_SPEAKER_V44,
+  // Purvis station alerting with paging (blind test set 11 job 03: T-020, T-400, T-504; Purvis's FSAS page and bills;
+  // owner OK 2026-12-02): beacon loudspeaker (V45), dorm remote (V46), noise sensor (V47), head end (V48).
+  PURVIS_BEACON_V45,
+  PURVIS_DORM_REMOTE_V46,
+  PURVIS_NOISE_SENSOR_V47,
+  PURVIS_HEAD_V48,
 ].map(withLandings);
 
 const byCode = (code: string) => AV_TYPICALS.find((t) => t.code === code)!;

@@ -59,7 +59,7 @@ export const PURVIS_BEACON_V45: TypicalSpec = {
     heading: "Notes:",
     paragraphs: [
       "1. Loop the speaker line from speaker to speaker on its zone. Set each tap as shown on the plan.",
-      "2. Run the LED ring's pair home to the ARXM light output for its zone. Confirm the ring's voltage and wire size with Purvis before rough-in.",
+      "2. Run the LED ring's pair home to the ARXM light output for its zone. LED ring voltage: TBD. Get it and the wire size from Purvis before rough-in.",
       "3. Hang the mount from structure on its own support wires, independent of the ceiling.",
       "4. Keep the speaker line and the light pair apart from data cable.",
     ],
@@ -89,15 +89,16 @@ export const PURVIS_DORM_REMOTE_V46: TypicalSpec = {
     heading: "Notes:",
     paragraphs: [
       "1. One CAT6 home run from each dorm remote to its own DRG port. A DRG takes 8 or 16 dorm remotes.",
-      "2. Dorm remote shall be mounted {DR} AFF to center, by the door, unless otherwise noted.",
-      "3. Route the cable so the dorm remote controls its own room's lights and speakers, as the plans show.",
+      "2. Dorm remote power: TBD. Get from Purvis whether the DRG port powers it.",
+      "3. Dorm remote shall be mounted {DR} AFF to center, by the door, unless otherwise noted.",
+      "4. Route the cable so the dorm remote controls its own room's lights and speakers, as the plans show.",
     ],
   },
 };
 
 const NOISE_SENSOR: PartSpec = {
   id: "NS", kind: "microphone", label: "Ambient Noise Sensor", nameLines: ["Ambient Noise Sensor", "(Purvis, Ceiling Mounted)"],
-  keyText: "Purvis, Ambient Noise Sensor, Ceiling Mounted (part number from Purvis)", productId: "Purvis ambient noise sensor",
+  keyText: "Purvis, Ambient Noise Sensor, Ceiling Mounted, TBD", productId: "Purvis TBD",
   size: { w: 4, h: 1.5, d: 4 }, mount: { heightIn: 0, ref: "ceiling" }, slot: "ceiling", face: "both",
   terminals: [{ name: "S+", text: "Sense +", role: "audioOut" }, { name: "S-", text: "Sense -", role: "audioOut" }],
   within: "JB",
@@ -127,7 +128,7 @@ export const PURVIS_NOISE_SENSOR_V47: TypicalSpec = {
     paragraphs: [
       "1. Mount the sensor in the ceiling at 12'-0\" AFF, away from speakers and air outlets. Put its junction box above the accessible ceiling.",
       "2. Run 1\" rigid conduit and the shielded pair to the next sensor, the telecom room or the station alerting enclosure, as the plans show.",
-      "3. Get the sensor's part number and cable type from Purvis before rough-in.",
+      "3. Sensor part number: TBD. Get it and the cable type from Purvis before rough-in.",
     ],
   },
 };
@@ -214,10 +215,10 @@ export const PURVIS_HEAD_V48: TypicalSpec = {
       "2. One DRG port per dorm remote: 8 or 16 port gateways.",
       "3. The dispatch link and the CAD alerting server are by others. Coordinate the SCU's addresses with the owner's IT.",
       "4. The paging microphones at the watch room plug into the SCU. Plug every line cord into the rack's UPS.",
-      "5. Confirm the light voltage at the relays and the noise sensor input with Purvis before rough-in.",
+      "5. Beacon light voltage at the relays: TBD. Get it and the noise sensor input from Purvis before rough-in.",
     ],
   },
 };
 
-/** Built and checked, held out of the library: test/systems-paging.test.ts pins the V roster at V41 (owner's call). */
+/** In the library since fix 175 (owner OK 2026-12-02): job 03 T-020, T-400 and T-504; Purvis's FSAS page and bills. */
 export const PURVIS_TYPICALS: readonly TypicalSpec[] = [PURVIS_BEACON_V45, PURVIS_DORM_REMOTE_V46, PURVIS_NOISE_SENSOR_V47, PURVIS_HEAD_V48];

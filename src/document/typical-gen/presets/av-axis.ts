@@ -145,5 +145,5 @@ export const AXIS_STROBE_SPEAKER_V44: TypicalSpec = {
   },
 };
 
-/** Built and checked, held out of the library: test/systems-paging.test.ts pins the V roster at V41 (owner's call). */
+/** In the library since fix 175 (owner OK 2026-12-02): job 02 parts list (bid pages 60 to 66) and Addendum 3. */
 export const AXIS_AUDIO_TYPICALS: readonly TypicalSpec[] = [AXIS_DISPLAY_V42, AXIS_MINI_DISPLAY_V43, AXIS_STROBE_SPEAKER_V44];

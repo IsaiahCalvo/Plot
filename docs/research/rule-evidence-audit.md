@@ -3048,9 +3048,9 @@ Open: a conduit drop to each door frame and a route from a vestibule detail to i
 | V36 strobe on a zone | Job 03 bug 3: each BCN home-ran with zone 2's tag and a "Type V35" home, and its U3 pair had no far end (576 ft). Bogen VAR1 sheet: it sits on the 70 V line and closes its relay; V36 draws the strobe on its own box beside it | V36's line is the zone's line ("ZN-yy-zz", To Amplifier, 70 V Zone Output): a strobe rides its zone's loop with that zone's tag. Its U3 pair is a local leg, relay to strobe, tagged BCN-1-01-U3, about 6 ft |
 | SPT15A coverage | Job 03 bug: `paging coverage` had no chart for the Bogen SPT15A. Bogen SPT15A spec sheet: "121 dB @ four feet on axis with 15 watt input", its SPL table 97 dB at 64 ft on 15 W, taps 15/7.5/3.8/1.8/0.9 W at 70 V; on the table's 30 W footing that is 100 dB (the same 95 dB clear page as the BDT30A) | About 80 ft at 15 W, 57 ft at 7.5 W. Bogen loss-chart reading is unchanged |
 
-### Built and checked, held out of the library (fix 175)
+### New library Typicals (fix 175, owner OK 2026-12-02)
 
-test/systems-paging.test.ts:34 pins the V roster at V41, and new V Typicals past V36 wait on the owner (agent rules, blocked list). Adding the seven below to AV_TYPICALS fails only that pin: "paging typicals V11 to V27 > adds the school paging typicals and the amplifier on its own", expected list ending V41, received V42 to V48 as well. Each of the seven passes that file's own circuit check and draws every conductor. test/kal612-fixes-175-typicals.test.ts checks them as fix 143 checked V38 to V40.
+V42 to V48 join the library. Each passes the circuit checker and draws every conductor (test/systems-paging.test.ts, test/typical-gen-av.test.ts, test/kal612-fixes-175-typicals.test.ts). Where no source gives a number or a voltage, the row or the note prints TBD; nothing is guessed.
 
 | Typical | What | Evidence |
 | --- | --- | --- |
@@ -3062,10 +3062,18 @@ test/systems-paging.test.ts:34 pins the V roster at V41, and new V Typicals past
 | V47 | Ambient noise sensor at 12'-0", junction box above the ceiling, shielded pair (U4) to the ARXM | T-020 NS row; T-504 notes 9 and 10; Purvis FSAS equipment page |
 | V48 | Purvis head end in its 18U rack: SCU (315-030004-131-NN) on the dispatch network (by others), 250 W amplifier (315-070304-131), ARXM 8 zone / 8 relay (315-442000-131-8/8) to the zone lines, beacon light pairs and noise sensors, DRG 8 port (315-400001-131-8) to the dorm remotes | T-020 "Station Alerting / Paging Combined-Use Purvis Symbol List", T-400 rack space; Purvis FSAS equipment page; the two bills |
 
+### Old tests updated with the owner's OK (2026-12-02)
+
+| Test (file:line) | Old value | New value | Evidence |
+| --- | --- | --- | --- |
+| test/systems-paging.test.ts:34 | V roster ends at V41 | V42 to V48 added | V42 to V44: blind test set 11 job 02's parts list (bid pages 60 to 66) and Addendum 3 Q21; Axis C1710, C8310, C1720, D4200-VE datasheets. V45 to V48: job 03's T-020 symbol list, T-400 rack, T-504 notes 9 and 10; Purvis's FSAS equipment page and two Purvis bills of material (Washoe County 2024, Worcester bid 8856-W7). TBD, not guessed: the noise sensor's part number (V47 row "Purvis, TBD"), the LED ring's voltage (V45 note 2, V48 note 5), the dorm remote's power (V46 note 2; test/spec-facts-library.test.ts, already failing, now also lists V46 "voltage"), and the elapsed timer's start / stop / reset controller (no Typical) |
+| test/typical-gen-av.test.ts:77 (dashed box words) | no V44, V45, V47, V48 keys (default "Junction Box") | V44 "4\" Square Box", V45 "Recessed Speaker Mount", V47 "Junction Box Above Ceiling", V48 "Station Alerting Rack" | New keys only, as V37 and V38 were added: the D4200-VE's box (Axis bracket: 4 in square), Purvis's speaker mount 315-130360-131, T-504 note 9 (box above the accessible ceiling), T-400 rack space |
+
 ### Owner's calls (fix 175)
 
-- Add V42 to V48 to the library (one line each in av-index.ts and the systems-paging roster), or leave them out.
-- Neither Purvis bill lists an ambient noise sensor: its part number and cable are Purvis's to give. V47 names no number.
-- The LED ring's voltage and wire, and whether the ARXM relay feeds it or only switches it, are not in any source found. V45 says to confirm with Purvis.
+- Neither Purvis bill lists an ambient noise sensor: V47's row prints part number TBD until Purvis gives one, and its cable is Purvis's call.
+- The LED ring's voltage and wire, and whether the ARXM relay feeds it or only switches it, are in no source found: V45 and V48 print it TBD.
+- Whether the DRG port powers the dorm remote is in no source found: V46 prints its power TBD, and the spec-fact check asks for its voltage.
 - Dorm remote to DRG on CAT6 follows the DRG's network ports on the FSAS page; no Purvis wiring sheet was found.
 - The elapsed timer and its start / stop / reset controller (T-020 ET rows) are left open: the Purvis Turnout Timer (315-210006-131-TT) is on the bills, but no source names the controller or how the timer is wired, so no Typical was built.
+- Job 03's speakers: the 18 placed with `--typical V11` now take LENSSPKR2 (Bogen S86T725PG8WVR), as KAL-776 gives every new V11 speaker, so the Bill of Materials buys one speaker. V11's drawing keys the library's S86T725PG8WBR (the same S86 cone and T725 transformer on Bogen's BR terminal strip; the WVR has a recessed volume control), a part EDC does not sell (KAL-776: NWR7's 24 rows and Amity's quote all buy LENSSPKR2). Making every speaker buy the drawn WBR would undo KAL-776 and break test/kal776-speaker-default-model.test.ts:27-30, so it stays the owner's call.

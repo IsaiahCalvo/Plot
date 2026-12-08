@@ -74,6 +74,9 @@ describe("AV typicals", () => {
       V31: ["Weatherproof Box"],
       // Field sound rack (hub job 104 gap 4).
       V32: ["Enclosed Rack"],
+      // Fix 175 (blind test set 11, owner OK 2026-12-02): the D4200-VE's 4 in square box, the Purvis speaker's own
+      // mount, the noise sensor's box above the ceiling (job 03 T-504 note 9), the station alerting rack (T-400).
+      V44: ["4\" Square Box"], V45: ["Recessed Speaker Mount"], V47: ["Junction Box Above Ceiling"], V48: ["Station Alerting Rack"],
     };
     expect(new Set(texts(spec, "jbLabel"))).toEqual(new Set(want[spec.code] ?? ["Junction Box"]));
     for (const d of t.drawing.prims.filter((p) => p.t === "rect" && p.tag?.startsWith("device:"))) {
