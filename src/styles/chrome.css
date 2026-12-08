@@ -123,7 +123,7 @@
    (focus-ring-source.ts). A typing field clicked keeps its own focus look
    (its line and fill change, panels.css); reached with the keys it takes the
    ring too, below. */
-:where(button, select, [tabindex], a[href], input[type="checkbox"], input[type="radio"], input[type="range"], input[type="button"], input[type="submit"], input[type="color"], input[type="file"]):focus-visible {
+:where(button, summary, select, [tabindex], a[href], input[type="checkbox"], input[type="radio"], input[type="range"], input[type="button"], input[type="submit"], input[type="color"], input[type="file"]):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
   box-shadow: none;

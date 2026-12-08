@@ -1696,6 +1696,12 @@ function bindHome(): void {
       menu.querySelector("summary")?.focus();
     }
   });
+  // Tab out of the open Account menu shuts it, as the document's menus do (issue 845).
+  layout?.addEventListener("focusout", (event) => {
+    const menu = event.target instanceof Element ? event.target.closest<HTMLDetailsElement>(".home-profile[open]") : null;
+    // Focus that goes nowhere (a click on the menu's padding) leaves it; the click handler above shuts it on a click outside.
+    if (menu && event.relatedTarget instanceof Node && !menu.contains(event.relatedTarget)) menu.open = false;
+  });
   document.querySelectorAll("[data-return-home]").forEach((button) => {
     button.addEventListener("click", () => void returnToHome());
   });
