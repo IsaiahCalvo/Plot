@@ -89,6 +89,15 @@ const SNAP_LEGEND: readonly (readonly [SnapKind, string])[] = [
   ["parallel", "Parallel"],
 ];
 
+/**
+ * How the marks that need a rest work, on their rows' tooltips. Three paragraphs of help at the foot of
+ * the menu pushed it past a 1280 x 800 window, so the last ones sat under the bar (#719).
+ */
+const SNAP_HOW: Partial<Record<SnapKind, string>> = {
+  extension: "Rest on a line's end.",
+  parallel: "Rest on a line after the first point.",
+};
+
 function legendGlyph(kind: SnapKind): string {
   const hit = { kind, point: { xIn: 8 / 96, yIn: 8 / 96 }, distance: 0 };
   return `<svg class="snap-legend-glyph" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">${snapGlyphSvg(hit, 1)}</svg>`;
@@ -142,10 +151,10 @@ function snapHtml(pageScaled = false): string {
         <p class="menu-group">Snap to</p>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-snap-toggle aria-checked="${on}">${icon("check", 14)}<span>Snapping</span><kbd>${keyText("snap")}</kbd></button>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-snap-kind="${PLAN_SNAP_KIND}" aria-checked="${isSnapKindOn(PLAN_SNAP_KIND)}" data-tip="Snap to the walls and doors a CAD-made PDF plan draws. A scanned plan has none." data-tip-side="left">${icon("check", 14)}<span>Floor plan lines</span></button>
-        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-toggle aria-checked="${polar}">${icon("check", 14)}<span>Lock to 45°</span></button>
-        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-object-track-toggle aria-checked="${track.objectTrack}">${icon("check", 14)}<span>Snap tracking</span><kbd>${keyText("object-track")}</kbd></button>
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-toggle aria-checked="${polar}" data-tip="Pulls a line onto the diagonals as well as square." data-tip-side="left">${icon("check", 14)}<span>Lock to 45°</span></button>
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-object-track-toggle aria-checked="${track.objectTrack}" data-tip="Rest on a snap point, or press Shift on it, to track from it. On a guide, type a length." data-tip-side="left">${icon("check", 14)}<span>Snap tracking</span><kbd>${keyText("object-track")}</kbd></button>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-track-toggle aria-checked="${track.polarTrack}">${icon("check", 14)}<span>Polar tracking</span><kbd>${keyText("polar-track")}</kbd></button>
-        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-ortho-toggle aria-checked="${track.ortho}">${icon("check", 14)}<span>Ortho</span><kbd>${keyText("ortho")}</kbd></button>
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-ortho-toggle aria-checked="${track.ortho}" data-tip="Holds lines and moves square. Hold Shift to flip it." data-tip-side="left">${icon("check", 14)}<span>Ortho</span><kbd>${keyText("ortho")}</kbd></button>
         <p class="menu-group">Polar angle</p>
         <div class="polar-steps" role="group" aria-label="Polar angle">${steps}</div>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-relative-toggle aria-checked="${track.polarRelative}" data-tip="Polar guides turn with the line you just drew, for runs along an angled wall." data-tip-side="left">${icon("check", 14)}<span>From the last line</span></button>
@@ -153,15 +162,12 @@ function snapHtml(pageScaled = false): string {
         <div class="polar-steps" role="group" aria-label="Step along guides">${snapSteps}</div>
         <div class="menu-rule"></div>
         <p class="menu-group">Marks to snap to</p>
-        ${SNAP_LEGEND.map(([kind, label]) => {
+        <div class="snap-legends" role="group" aria-label="Marks to snap to">${SNAP_LEGEND.map(([kind, label]) => {
           // Each mark is its own switch, AutoCAD's object snap list (curve fillet slice).
           const kindOn = isSnapKindOn(kind);
-          return `<button type="button" class="menu-item is-check snap-legend" role="menuitemcheckbox" data-snap-kind="${kind}" aria-checked="${kindOn}">${icon("check", 14)}${legendGlyph(kind)}<span>${label}</span></button>`;
-        }).join("")}
-        <div class="menu-rule"></div>
-        <p class="menu-note">Lock to 45° pulls a line onto the diagonals as well as square. Ortho holds lines and moves square; hold Shift to flip it.</p>
-        <p class="menu-note">Rest on a snap point, or press Shift on it, to track from it. On a guide, type a length.</p>
-        <p class="menu-note">Extension: rest on a line&#39;s end. Parallel: rest on a line after the first point.</p>
+          const how = SNAP_HOW[kind];
+          return `<button type="button" class="menu-item is-check snap-legend" role="menuitemcheckbox" data-snap-kind="${kind}" aria-checked="${kindOn}"${how ? ` data-tip="${escapeHtml(how)}" data-tip-side="left"` : ""}>${icon("check", 14)}${legendGlyph(kind)}<span>${label}</span></button>`;
+        }).join("")}</div>
       </div>
     </span>`;
 }
@@ -173,9 +179,25 @@ function snapHtml(pageScaled = false): string {
 const PLAIN_SCALES = [`1/16" = 1'-0"`, `1/8" = 1'-0"`, `1" = 10'-0"`, `1" = 20'-0"`, `1" = 30'-0"`, `1" = 40'-0"`, `1" = 50'-0"`, `1" = 100'-0"`];
 
 function plainScaleHtml(current: string | null): string {
-  const rows = PLAIN_SCALES.map((label) => `<button type="button" class="menu-item is-check" role="menuitemcheckbox" data-plain-scale="${escapeHtml(label)}" aria-checked="${current === label}">${icon("check", 14)}<span>${escapeHtml(label)}</span></button>`).join("");
+  // Two to a row, as the Snap menu's steps: one row each ran the menu past a 1280 x 800 window (#719).
+  const rows = PLAIN_SCALES.map((label) => `<button type="button" class="polar-step plain-scale" role="menuitemradio" data-plain-scale="${escapeHtml(label)}" aria-checked="${current === label}">${escapeHtml(label)}</button>`).join("");
   const clear = current ? `<button type="button" class="menu-item" role="menuitem" data-plain-scale=""><span>No scale</span></button>` : "";
-  return `<p class="menu-note">No floor plan: pick the scale it prints at.</p>${rows}${clear}`;
+  return `<p class="menu-note">No floor plan: pick the scale it prints at.</p><div class="plain-scales" role="group" aria-label="Drawing Scale">${rows}</div>${clear}`;
+}
+
+/**
+ * The set zoom levels, three to a row and smallest first, as the Snap menu's steps. One row each ran the menu
+ * past a 1279 x 712 window, the size issue 719 was found at.
+ */
+function zoomStepsHtml(): string {
+  const levels = ZOOM_CHOICES.filter((choice) => typeof choice === "number" || choice === "actual")
+    .map((choice) => ({ choice, level: choice === "actual" ? 1 : (choice as number) }))
+    .sort((a, b) => a.level - b.level);
+  const cells = levels.map(({ choice, level }) => {
+    const words = `${Math.round(level * 100)}%`;
+    return `<button type="button" class="polar-step zoom-step" role="menuitem" data-zoom-choice="${choice}" aria-label="Zoom to ${words}">${words}</button>`;
+  }).join("");
+  return `<div class="zoom-steps" role="group" aria-label="Zoom to">${cells}</div>`;
 }
 
 /**
@@ -206,7 +228,7 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
         <button type="button" class="menu-item" role="menuitem" data-zoom-extents><span>Zoom extents</span><kbd>${ZOOM_EXTENTS_ALIAS} ↵</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-zoom-window><span>Zoom window</span><kbd>${ZOOM_WINDOW_ALIAS} ↵</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-zoom-previous><span>Zoom previous</span><kbd>${ZOOM_PREVIOUS_ALIAS} ↵</kbd></button>
-        ${rows(ZOOM_CHOICES.slice(3))}
+        ${zoomStepsHtml()}
         <div class="menu-rule"></div>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-minimap-toggle aria-checked="${minimapOn()}">${icon("check", 14)}<span>Minimap</span><kbd>${keyText("minimap")}</kbd></button>
         <div class="menu-rule"></div>

@@ -1530,6 +1530,41 @@ label.dock-btn {
   cursor: pointer;
 }
 
+/* The zoom menu's plain scales (no floor plan): two to a row, so the menu fits a 1280 x 800 window (issue 719). */
+.plain-scales {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 0 var(--sp-1) var(--sp-1);
+}
+
+.plain-scale {
+  white-space: nowrap;
+}
+
+/* The set zoom levels, three to a row, as the plain scales are two (issue 719). */
+.zoom-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  padding: var(--sp-1);
+}
+
+/* The marks to snap to sit in two columns, as AutoCAD's Object Snap tab lays them out: one to a row ran the
+   menu past a 1279 x 712 window (issue 719). The menu widens for them and never past the window. */
+.popover.strip-menu.snap-menu {
+  width: min(400px, calc(100vw - 16px));
+}
+
+.snap-legends {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.snap-legends > .menu-item > span {
+  white-space: nowrap;
+}
+
 .polar-step:hover {
   background: var(--fill-2);
 }
