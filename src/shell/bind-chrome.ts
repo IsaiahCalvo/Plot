@@ -1107,12 +1107,13 @@ export function holdBarsForPanelSlide(frame: HTMLElement, opening: boolean, timi
   // in fits and starts (a 44px step at 1280). It takes its end width at once, which fits all the way.
   const endWidth = opening ? (bar?.getBoundingClientRect().width ?? 0) : 0;
   if (bar && endWidth > 0) bar.style.width = `${endWidth}px`;
-  // The command bar stands by its right end for the slide, not centred in the room: the room's right
-  // edge stays put while its left one slides. Its width follows the room (chrome.css, issue 859), and
-  // centred it drifted 26px out and back while the ride undid only the shift (#868). The dock keeps
-  // its own width, so it still rides centred.
+  // The bar stands by its right end for the slide, not centred in the room: the room's right edge
+  // stays put while its left one slides. The command bar's width follows the room (chrome.css, issue
+  // 859), and centred it drifted 26px out and back while the ride undid only the shift (#868). The dock
+  // that changes rows at 1280 did the same: its new shape started 54px in and glided back out to where
+  // it began. Held by its right end it fades into its new rows in place.
   const endBox = bar?.getBoundingClientRect();
-  const pinned = Boolean(bar?.querySelector(':scope > [data-slot-shows="command"]') && endBox && endBox.width > 0);
+  const pinned = Boolean(bar && endBox && endBox.width > 0);
   if (bar && endBox && pinned) {
     Object.assign(bar.style, { justifySelf: "end", left: "0px", marginRight: "0px" });
     bar.style.marginRight = `${bar.getBoundingClientRect().right - endBox.right}px`;
