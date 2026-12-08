@@ -10,7 +10,7 @@ import { deviceField, findBlock, NO_HOME_CLOSET, type Device, type Stencil } fro
  * Panel Room on the riser (job 40 gap 7).
  */
 export function panelAtDoor(device: Pick<Device, "placement" | "fields"> & Partial<Pick<Device, "homeClosetId">>): boolean {
-  if (!/^\s*(?:verkada\s+)?ac[\s-]?12\b/i.test(deviceField(device, "model"))) return false;
+  if (!ONE_DOOR_AT_DOOR.test(deviceField(device, "model"))) return false;
   const location = deviceField(device, "location");
   // An AC12 whose Location names a closet ("MDF (201A)") is drawn at its closet and hangs on that wall,
   // with its gateways' cables run home to it (Avon, Nov 9 audit).
@@ -20,6 +20,13 @@ export function panelAtDoor(device: Pick<Device, "placement" | "fields"> & Parti
   if (device.homeClosetId && device.homeClosetId !== NO_HOME_CLOSET && !DOOR_WORDS.test(location)) return false;
   return device.placement.kind === "placed" || DOOR_WORDS.test(location);
 }
+
+/**
+ * The one-door controllers that hang at their door: Verkada's AC12, and the AXIS A1210 (Axis's own, or Genetec's Sy-A1210G),
+ * which the Worcester NCC bid mounts "inside the building, directly above the door it controls" (blind test set 11 job
+ * 01, spec p.6; AXIS A1210 installation guide: "installed within the protected premises (secured area)").
+ */
+export const ONE_DOOR_AT_DOOR = /^\s*(?:(?:verkada\s+)?ac[\s-]?12\b|(?:axis\s+|genetec\s+)?(?:sy-)?a1210)/i;
 
 /** Location words that name a door, for an AC12 on no plan. */
 const DOOR_WORDS = /\b(?:doors?|gates?|entrances?|entry|vestibule)\b/i;

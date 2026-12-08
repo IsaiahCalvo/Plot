@@ -975,7 +975,8 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   const newBoards = closets.flatMap(({ closetId, boards }) => boards.filter(work).map((item) => ({ closet: closetId, item })));
   // A Verkada controller at its door (`panel at-door`) hangs in no closet, but it is the calculator's controller all
   // the same: C26, 1 h an AC12, and C34 for a new CAT 6 to it (Ringwood, blind test 2 round 4 job 07 bug 3: no hours).
-  const atDoor = doc.devices.filter((device) => isPanelDevice(doc.stencil, device) && panelAtDoor(device) && isWork(device) && !ctx.handled.has(device.id) && /\bAC(12|42|43|62)\b/i.test(deviceField(device, "model")));
+  // An AXIS A1210 over its door is the same one-door controller on its own CAT6 (blind test set 11 job 01): the same line.
+  const atDoor = doc.devices.filter((device) => isPanelDevice(doc.stencil, device) && panelAtDoor(device) && isWork(device) && !ctx.handled.has(device.id) && /\bAC(12|42|43|62)\b|A1210/i.test(deviceField(device, "model")));
   const anyNew = newBoards.length + atDoor.length > 0;
   if (doors + monitors === 0 && !anyNew) return;
   const head = (rate: string, qty: number) => t.add(rate, qty);

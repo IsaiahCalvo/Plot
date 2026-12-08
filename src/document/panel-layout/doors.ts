@@ -9,7 +9,7 @@ import type { Sheet } from "../sheet.ts";
 import type { TypicalSpec } from "../typical-gen/types.ts";
 import { exitReaderWiring } from "../exit-readers.ts";
 import { findTypical, type Typical } from "../typicals.ts";
-import { VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62, type PanelFamily } from "./catalog.ts";
+import { AXIS_A1210, AXIS_A1210_GENETEC, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62, type PanelFamily } from "./catalog.ts";
 import { zoneRoomsOf } from "../auto-location.ts";
 import { endEquipmentId, equipmentOf, runsOf, type LinkLists } from "../links/types.ts";
 import type { OverrideHost } from "../overrides.ts";
@@ -90,6 +90,8 @@ export function familyOfModel(model: string): PanelFamily | null {
   if (/BRIVO|\bACS[\s-]?6\d{3}\b/.test(m)) return "brivo";
   // HID VertX: "VertX", "V1000", "V100" (blind test 8 job 01, spec 281500 1.04).
   if (/VERTX|\bV[\s-]?1000\b|\bV[\s-]?100\b/.test(m)) return "vertx";
+  // AXIS A1210, or Genetec's "Powered by Genetec" Sy-A1210G (blind test set 11 job 01, Worcester NCC bid p.11).
+  if (/\bA1210\b|\bSY-A1210|\bAXIS\b/.test(m)) return "axis";
   if (/LP\s?15|MP[\s-]?15|MR\s?5|MERCURY|ALTRONIX|LENEL|\bLNL-?|ON\s?GUARD|LIFE\s?SAFETY|\bFPO/.test(m)) return "mercury";
   return null;
 }
@@ -141,7 +143,7 @@ export function jobPanels(host: PanelHost): JobPanel[] {
       const own = familyOfModel(model);
       // A blank Model on a MonitorCast job, or one naming Mercury boards by their bare part (LP1502), is i-PRO's.
       const family = monitorCast && own === "mercury" && /^\s*(MERCURY\s+)?[LM]P[\s-]?15\d\d\s*$/i.test(model) ? "ipro" : own;
-      const lenel = family !== "ipro" && family !== "verkada" && family !== "amag" && family !== "brivo" && family !== "vertx" && family !== "lens" && family !== "istar" && lenelPanel(model, lenelJob);
+      const lenel = family !== "ipro" && family !== "verkada" && family !== "amag" && family !== "brivo" && family !== "vertx" && family !== "axis" && family !== "lens" && family !== "istar" && lenelPanel(model, lenelJob);
       return { device, tag: device.name, model, family, ...(monitorCast && family === null ? { monitorCast: true as const } : {}), ...(lenel ? { lenel: true as const } : {}), room: closet ?? (deviceField(device, "location").trim() || zones[device.id] || "") };
     })
     .sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }));
@@ -320,7 +322,8 @@ function nearestFloorPanel(access: readonly JobPanel[], floor: number): JobPanel
 
 /** A sealed Verkada controller holds a fixed number of doors; a panel of boards grows a board at a time. */
 const SEALED = new Map([VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62].map((board) => [board.model, board.doors]));
-const roomFor = (panel: JobPanel): number => SEALED.get(panel.model.trim().toUpperCase()) ?? Number.POSITIVE_INFINITY;
+// An Axis panel is one A1210 whatever its Model words say ("AXIS A1210", "Sy-A1210G"): one door (catalog AXIS_A1210).
+const roomFor = (panel: JobPanel): number => (panel.family === "axis" ? Math.max(AXIS_A1210.doors, AXIS_A1210_GENETEC.doors) : SEALED.get(panel.model.trim().toUpperCase()) ?? Number.POSITIVE_INFINITY);
 
 /** A Verkada intercom door (TD53, TD63): the intercom is the door's own controller, so the door is not licensed twice (EDC's ClickUp jobs). */
 export function isIntercomDoor(door: JobDoor): boolean {

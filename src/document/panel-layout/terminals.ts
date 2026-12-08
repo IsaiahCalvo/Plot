@@ -57,6 +57,23 @@ function brivo(code: string, color: string): string | undefined {
   return map[code]?.[color];
 }
 
+/**
+ * AXIS A1210 words (catalog AXIS_PORT; AXIS A12 electrical wiring drawings, 519201: READER A / D0, B / D1, LED, BUZZER,
+ * +12V, GND; DOOR IN DPS, REX, each with its GND), for a plain door Typical that names no landing of its own.
+ */
+function axis(code: string, color: string): string | undefined {
+  const map: Record<string, Record<string, string>> = {
+    L1: { White: "Reader A", Green: "Reader B", Red: "Reader +12V", Black: "Reader GND" },
+    L5: { Red: "Reader +12V", Black: "Reader GND", Green: "Reader A / D0", White: "Reader B / D1", Orange: "LED 1", Brown: "BUZZER" },
+    L3: { Red: "DPS", Black: "GND (DPS)", White: "DPS", Green: "GND (DPS)" },
+    L2: { White: "REX", Green: "GND (REX)" },
+  };
+  return map[code]?.[color];
+}
+
+/** An AXIS A1210, by Axis or "Powered by Genetec" (catalog AXIS_A1210, AXIS_A1210_GENETEC). */
+const isA1210 = (board: { readonly model: string } | undefined): boolean => !!board && /A1210/i.test(board.model);
+
 /** HID VertX V100 reader port words (catalog VERTX_PORT; V100 Installation Guide, P1 to P6). */
 function vertx(code: string, color: string): string | undefined {
   const map: Record<string, Record<string, string>> = {
@@ -250,7 +267,9 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   // On a Verkada controller's AUX input: the signal on IN, the return on the GND beside it (hub job 138 gap 1).
   if (landing.input && board?.product.maker === "Verkada") return /red|white/i.test(k.color) ? port : `GND (${port})`;
   if (landing.input && board) return `${port} ${/red|white/i.test(k.color) ? "(1st)" : "(2nd)"}`;
-  // An intercom's door release (E1) lands on the board's first spare input, else beside the door's REX.
+  // An intercom's door release (E1) lands on the board's first spare input, else beside the door's REX. On an A1210 that is
+  // its configurable I/O 1 and the GND beside it (AXIS A12 wiring drawings: "I/O 1"; datasheet: two configurable I/O).
+  if (board && isA1210(board.product) && isIntercomRelease(spec, cable)) return /red|white/i.test(k.color) ? `${port} I/O 1` : `${port} GND (I/O 1)`;
   if (board && isIntercomRelease(spec, cable)) {
     const release = releaseInput(board.product, landing.port, port, k.color);
     if (release !== undefined) return release;
@@ -260,6 +279,8 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   if (onBrivo) return `${port} ${onBrivo}`;
   const onVertx = board?.product.maker === "HID" ? vertx(cable.code, k.color) : undefined;
   if (onVertx) return `${port} ${onVertx}`;
+  const onAxis = isA1210(board?.product) && !cable.homeTerminals?.[k.color] ? axis(cable.code, k.color) : undefined;
+  if (onAxis) return `${port} ${onAxis}`;
   const onIstar = board?.product.maker === "Software House" ? istar(cable.code, k.color) : undefined;
   if (onIstar) return `${port} ${onIstar}`;
   const named = cable.homeTerminals?.[k.color];

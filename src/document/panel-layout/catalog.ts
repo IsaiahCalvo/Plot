@@ -7,7 +7,7 @@
  * the report lists them for Isaiah to confirm.
  */
 
-export type PanelFamily = "verkada" | "mercury" | "amag" | "ipro" | "lens" | "brivo" | "istar" | "vertx";
+export type PanelFamily = "verkada" | "mercury" | "amag" | "ipro" | "lens" | "brivo" | "istar" | "vertx" | "axis";
 
 export const FAMILY_WORDS: Record<PanelFamily, string> = {
   verkada: "Verkada",
@@ -18,6 +18,7 @@ export const FAMILY_WORDS: Record<PanelFamily, string> = {
   brivo: "Brivo ACS6100",
   istar: "Software House iSTAR",
   vertx: "HID VertX",
+  axis: "Axis",
 };
 
 export interface Product {
@@ -148,6 +149,23 @@ export const VERKADA_AC12: Board = {
   maker: "Verkada", description: "1-Door Access Controller", model: "AC12", h: 6.9, w: 6.9, d: 2.2, inputWords: "PoE",
   doors: 1, portWord: "Door", port: VERKADA_PORT, shared: AC12_SHARED, readerMa: 250, auxMa: 100, sealed: true,
 };
+/**
+ * AXIS A1210 Network Door Controller: one door, at the door, on its own CAT6 (blind test set 11 job 01, Worcester NCC bid
+ * 8734-M7 Addendum 1 p.11: "Door Controller, Powered By Genetec A1210, Sy-A1210G", 5; spec p.6: "mounted inside the
+ * building, directly above the door it controls"). AXIS A1210 datasheet (axis.com, 459934): PoE IEEE 802.3at Type 2
+ * Class 4 or 12 V DC; reader 12 V DC, max 500 mA; lock 12/24 V by jumper, max 900 mA at 12 V on PoE; aux 12 V 50 mA;
+ * relay NO/NC 2 A at 30 V DC; up to 2 OSDP readers or 1 Wiegand reader; one wired door. AXIS A12 electrical wiring
+ * drawings (519201): READER A / D0, B / D1, LED 1, LED 2, BUZZER, +12V, GND; DOOR IN DPS, REX; I/O 1, I/O 2; RELAY NC,
+ * COM, NO, the lock's 12 V or 24 V on the relay by jumper. AXIS A1210-B datasheet: 134 x 95 x 45 mm (which side is
+ * which is not printed: `check`). Its lock output is wet, so a lock on it takes no lock power supply.
+ */
+const AXIS_PORT = ["Reader +12V", "Reader GND", "Reader A", "Reader B", "DPS", "REX", "GND", "I/O 1", "I/O 2", "Relay NO", "Relay COM", "Relay NC"];
+export const AXIS_A1210: Board = {
+  maker: "Axis", description: "AXIS A1210 Network Door Controller, 1 Door, PoE+", model: "A1210", h: 5.3, w: 3.7, d: 1.8, inputWords: "PoE+",
+  doors: 1, portWord: "Door", port: AXIS_PORT, shared: [], readerMa: 500, auxMa: 50, wetLockMa: 900, sealed: true, check: true,
+};
+/** The same controller sold by Genetec with Synergis on it ("Powered by Genetec", Worcester NCC bid p.11: Sy-A1210G). */
+export const AXIS_A1210_GENETEC: Board = { ...AXIS_A1210, maker: "Genetec", description: "AXIS A1210 Network Door Controller, Powered by Genetec (Synergis), 1 Door, PoE+", model: "Sy-A1210G" };
 export const VERKADA_AC42: Board = {
   maker: "Verkada", description: "4-Door Access Controller", model: "AC42", h: 16.4, w: 12.6, d: 4.6, inputAmps: 1.5,
   doors: 4, portWord: "Door", port: VERKADA_PORT, shared: [...VERKADA_12V, ...VERKADA_AUX, ...AC42_FAI], readerMa: 250, auxMa: 250, wetLockMa: 700, builtInWatts: 60, sealed: true, fai: true,

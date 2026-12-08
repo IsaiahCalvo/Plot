@@ -3,7 +3,7 @@ import { isLockCable } from "../typical-gen/lock-home.ts";
 import { partsWithRowWords } from "../typical-gen-input.ts";
 import {
   ALTRONIX_BOARD, ALTRONIX_BOARD_10A, ALTRONIX_MAXIMAL33D, LENEL_1100, LENEL_1300, LENEL_1320, LENEL_X2220, LENEL_X3300, LENEL_X4420, ALTRONIX_LOCK, ALTRONIX_LOCK_24, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_14AH, BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE, BRIVO_DOOR_BOARD, BRIVO_MAIN, BRIVO_PSB, VERTX_V100, VERTX_V1000, ALTRONIX_TROVE_VERTX, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
-  LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_CONTROLLER, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1501, MERCURY_MP1502, MERCURY_MR16IN, MERCURY_MR52, TROVE1_LOCK_SUPPLY, TROVE1_SUPPLY, TROVE2_BOARD_SUPPLY, TROVE2_LOCK_SUPPLY, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
+  AXIS_A1210, AXIS_A1210_GENETEC, LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_CONTROLLER, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1501, MERCURY_MP1502, MERCURY_MR16IN, MERCURY_MR52, TROVE1_LOCK_SUPPLY, TROVE1_SUPPLY, TROVE2_BOARD_SUPPLY, TROVE2_LOCK_SUPPLY, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
 import { isIntercomDoor, pickedFamily, type JobDoor, type JobPanel } from "./doors.ts";
@@ -201,28 +201,46 @@ export interface PanelBuild {
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 /** How many doors past its own a panel is sized for, at most, to keep the boards its doors went out on. */
 const MAX_GROW = 64;
-const FAMILY_NAME: Record<PanelFamily, string> = { verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS", brivo: "Brivo", istar: "Software House iSTAR", vertx: "HID VertX" };
+const FAMILY_NAME: Record<PanelFamily, string> = { verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS", brivo: "Brivo", istar: "Software House iSTAR", vertx: "HID VertX", axis: "Axis" };
 /** "a Mercury", "an AMAG": the article the family name takes when read aloud. */
-const aFamily = (family: PanelFamily): string => `${family === "amag" || family === "vertx" ? "an" : "a"} ${FAMILY_NAME[family]}`;
+const aFamily = (family: PanelFamily): string => `${family === "amag" || family === "vertx" || family === "axis" ? "an" : "a"} ${FAMILY_NAME[family]}`;
 
 /** Verkada when any door's typical is wired for a Verkada controller, AMAG for an AMAG one, else Mercury. */
 export function familyOfDoors(doors: readonly JobDoor[]): PanelFamily {
   // "OSDP card reader (e.g. HID Signo, Verkada AD34)" names examples, not the maker: A5 is not a Verkada door.
   const named = (words: string) => words.replace(/\(e\.g\.[^)]*\)/gi, "");
   const says = (re: RegExp) => doors.some((door) => door.wiring?.parts.some((part) => re.test(named(`${part.productId} ${part.keyText ?? ""}`))) || re.test(door.typical?.subtitle ?? ""));
-  return says(/verkada/i) ? "verkada" : says(/\bamag\b|m2150/i) ? "amag" : says(/\bbrivo\b/i) ? "brivo" : "mercury";
+  return says(/verkada/i) || doors.some(wiredForVerkada) ? "verkada" : says(/\baxis\s+A12\d\d\b|\bA1210\b|\bSy-A1210/i) || doors.some(wiredForAxis) ? "axis" : says(/\bamag\b|m2150/i) ? "amag" : says(/\bbrivo\b/i) ? "brivo" : "mercury";
 }
+
+/**
+ * A door Typical whose home runs land on a Verkada controller's own door port words: DPI, REX1 (door-verkada-parts.ts,
+ * from the AC12 and AC42 guides). The reader swapped for an HID one (`typical swap-part A6 2 --as "HID 20KNKS-00-000000"`)
+ * leaves no part that says Verkada, yet the door still wires to the AC12: the AC12 takes other makers' OSDP and Wiegand
+ * readers (AC12 guide p.20). Plot called it Mercury and warned "Two systems" on each door (blind test set 11 job 01 bug B3).
+ */
+function wiredForVerkada(door: Pick<JobDoor, "wiring">): boolean {
+  return (door.wiring?.cables ?? []).some((cable) => Object.values(cable.homeTerminals ?? {}).some((at) => /^(DPI|REX1)$/.test(at)));
+}
+
+/** A door Typical whose home runs land on an AXIS A1210's own words (catalog AXIS_PORT): DPS on its DOOR IN block. */
+function wiredForAxis(door: Pick<JobDoor, "wiring">): boolean {
+  return (door.wiring?.cables ?? []).some((cable) => Object.values(cable.homeTerminals ?? {}).some((at) => /^DPS$/.test(at)));
+}
+
+/** A one-door controller with its own wet lock output, no enclosure and no board supply: Verkada's, or Axis's A1210. */
+const wetFamily = (family: PanelFamily): boolean => family === "verkada" || family === "axis";
 
 /** The lock's home run goes to a lock power supply, not the board. */
 export function hasDryLock(door: JobDoor, family: PanelFamily): boolean {
   const spec = door.wiring;
-  if (!spec) return family !== "verkada";
+  if (!spec) return !wetFamily(family);
   if (spec.cables.some((cable) => isLockCable(spec, cable) && /lock power/i.test(cable.home ?? ""))) return true;
   // An exit device's QEL run homed to the lock supply needs a lock output too (budget.ts qelOnLockSupply, fix 170).
   if (qelOnLockSupply(spec)) return true;
   // Mercury, AMAG and i-PRO relays are dry: a lock run a Verkada Typical homes to the controller (B5 copied onto an
   // MP1502, Linden PAL, hub job 97) still needs a lock supply output. lockRunsToPanel says so on the panel.
-  return family !== "verkada" && lockRunsToPanel(door, family);
+  return !wetFamily(family) && lockRunsToPanel(door, family);
 }
 
 /**
@@ -253,7 +271,7 @@ function locksAt24(doors: readonly JobDoor[]): boolean {
 /** A door on a dry-relay panel whose Typical homes its lock run to the panel, not to a lock supply. */
 export function lockRunsToPanel(door: JobDoor, family: PanelFamily): boolean {
   const spec = door.wiring;
-  if (!spec || family === "verkada" || family === "lens") return false;
+  if (!spec || wetFamily(family) || family === "lens") return false;
   return spec.cables.some((cable) => isLockCable(spec, cable) && !/lock power/i.test(cable.home ?? ""));
 }
 
@@ -290,6 +308,11 @@ export function isButtonPoint(door: Pick<JobDoor, "wiring">): boolean {
 export const MR16IN_INPUTS = 16;
 // The LNL-1100 is Lenel's MR16IN (catalog.ts LENEL_1100): a Lenel panel's monitor points land on it too.
 const isInputBoard = (board: PlacedBoard): boolean => /MR16IN$|^LNL-1100$/.test(board.product.model);
+
+/** The A1210 his Model names: Genetec's "Powered by Genetec" part when it says so (Sy-A1210G, Genetec), else Axis's own. */
+export function axisBoard(model: string): Board {
+  return /genetec|\bSy-/i.test(model) ? AXIS_A1210_GENETEC : AXIS_A1210;
+}
 
 /** His Model words pick LifeSafety Power for lock power ("LP1502 FPO", "LifeSafety"). */
 export function lifeSafetyPower(model: string): boolean {
@@ -499,7 +522,7 @@ function supplies(family: PanelFamily, tag: string, dryLocks: number, cabinet: A
   }
   const locksOf = (product: Supply, min: number, outside: boolean): PlacedSupply[] =>
     Array.from({ length: Math.max(min, lockSupplyCount(dryLocks, product.outputs)) }, (_, i) => ({ tag: `LPS${i + 1}-${sfx}`, product, role: "lock" as const, ...(outside ? { outside, enclosureTag: `LPS-${sfx}${i > 0 ? LETTERS[i] : ""}` } : {}) }));
-  if (family === "verkada") return locksOf(ALTRONIX_LOCK, 0, true);
+  if (wetFamily(family)) return locksOf(ALTRONIX_LOCK, 0, true);
   // Brivo: the chassis' own supply board runs the boards and readers; locks take an Altronix supply beside it.
   if (family === "brivo") return [...locksOf(ALTRONIX_LOCK, 0, true), { tag: `DPS1-${sfx}`, product: BRIVO_PSB, role: "board", inKit: true }];
   // iSTAR Ultra SE: its kit's own supply runs the boards and readers, and the SE has no lock power of its own (install
@@ -757,14 +780,14 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     const inputs = Array.from({ length: Math.ceil(monitors.length / MR16IN_INPUTS) }, () => (family === "ipro" ? IPRO_MR16IN : lenel ? LENEL_1100 : MERCURY_MR16IN));
     const subBoards = sub ? (lenel ? lenelReaderBoards(count) : Array.from({ length: Math.ceil(Math.max(0, count) / MERCURY_MR52.doors) }, () => (family === "ipro" ? IPRO_MR52 : MERCURY_MR52))) : null;
     const heads = lenel ? lenelBoards(count, panel.model, chains) : null;
-    const boardsFor = family === "verkada" ? null : family === "brivo" ? brivoBoards(count) : family === "vertx" ? vertxBoards(count, panel.model) : family === "istar" ? [...istarBoards(count, panel.model), ...istarPointBoards(monitors.map((door) => door.wiring))] : amag ? amag.boards : subBoards ? [...subBoards, ...inputs] : heads ? [...heads, ...inputs] : access ? [...mercuryBoards(family, count, panel.model, chains), ...inputs] : [];
+    const boardsFor = family === "verkada" ? null : family === "axis" ? [axisBoard(panel.model)] : family === "brivo" ? brivoBoards(count) : family === "vertx" ? vertxBoards(count, panel.model) : family === "istar" ? [...istarBoards(count, panel.model), ...istarPointBoards(monitors.map((door) => door.wiring))] : amag ? amag.boards : subBoards ? [...subBoards, ...inputs] : heads ? [...heads, ...inputs] : access ? [...mercuryBoards(family, count, panel.model, chains), ...inputs] : [];
     // An i-PRO gateway panel with up to four wired locks and two boards fits the 4-door Trove1 kit, whose ACM4
     // has four lock outputs: EDC's Manchester Phase 3 estimate buys a Trove 1 for the MP1501, one MR52, three
     // gateways and one strike door; Plot drew a Trove 2 (hub, 2026-11-12).
     const fewLocks = family === "ipro" && mercuryBus && !lsp && locks > 0 && locks <= TROVE1_LOCK_SUPPLY.outputs;
     const kit = handEnclosure ? isTrove1Kit(handEnclosure) : (wirelessOnly || fewLocks) && !!boardsFor && boardsFor.length <= ALTRONIX_TROVE1_KIT.slots;
-    const enclosure = handEnclosure ?? (family === "verkada" ? null : family === "istar" ? istarEnclosure((boardsFor ?? []).filter((b) => !b.box), panel.model) : family === "brivo" ? ((boardsFor?.length ?? 1) <= BRIVO_CHASSIS.slots ? BRIVO_CHASSIS : BRIVO_CHASSIS_LARGE) : amag ? amag.cabinet : kit ? (family === "ipro" ? (boardsFor!.length > 1 || fewLocks ? IPRO_TROVE1_KIT_4 : IPRO_TROVE1_KIT) : ALTRONIX_TROVE1_KIT) : lsp ? LSP_E8M : family === "ipro" ? IPRO_TROVE2_KIT : family === "lens" ? LENS_CABINET : family === "vertx" ? ALTRONIX_TROVE_VERTX : ALTRONIX_TROVE);
-    const chosen = family === "verkada" ? verkadaBoards(panel.model, count, intercoms.length, pims) : { boards: boardsFor ?? [], fixed: false };
+    const enclosure = handEnclosure ?? (wetFamily(family) ? null : family === "istar" ? istarEnclosure((boardsFor ?? []).filter((b) => !b.box), panel.model) : family === "brivo" ? ((boardsFor?.length ?? 1) <= BRIVO_CHASSIS.slots ? BRIVO_CHASSIS : BRIVO_CHASSIS_LARGE) : amag ? amag.cabinet : kit ? (family === "ipro" ? (boardsFor!.length > 1 || fewLocks ? IPRO_TROVE1_KIT_4 : IPRO_TROVE1_KIT) : ALTRONIX_TROVE1_KIT) : lsp ? LSP_E8M : family === "ipro" ? IPRO_TROVE2_KIT : family === "lens" ? LENS_CABINET : family === "vertx" ? ALTRONIX_TROVE_VERTX : ALTRONIX_TROVE);
+    const chosen = family === "verkada" ? verkadaBoards(panel.model, count, intercoms.length, pims) : { boards: boardsFor ?? [], fixed: family === "axis" };
     return { amag, enclosure, chosen, kit };
   };
   // After an issue, the panel keeps the boards its doors went out on (bughunt 38): sized as for more
@@ -930,7 +953,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     const got = ports.at.get(door);
     const board = got?.board ?? null;
     // A Verkada board's lock outputs are wet: with its lock supply taken off, the door's lock runs on the board.
-    const dryLock = dry.includes(door) && (lockSupplies.length > 0 || family !== "verkada");
+    const dryLock = dry.includes(door) && (lockSupplies.length > 0 || !wetFamily(family));
     let lockOutput: Landing["lockOutput"] = null;
     if (dryLock && lockRunsToPanel(door, family)) notes.push({ door: door.name, text: `Lock run: ${doorWords(door)}'s Typical runs its lock to the access control panel, but ${panel.tag}'s relays are dry and cannot power it. Plot lands it on a lock supply output; set the lock run's home to To Lock Power Supply on the Typical so its drawing says so.` });
     if (dryLock && lockSupplies.length === 0) notes.push({ door: door.name, text: `No lock supply: ${doorWords(door)} needs a lock output, and ${panel.tag} has no lock power supply. Pick one with plot panel supply.` });
