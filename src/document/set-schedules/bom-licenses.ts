@@ -10,6 +10,7 @@ import { deviceBuilding } from "../closet-homes.ts";
 import { isExisting, isOwnerFurnished } from "../device-status.ts";
 import { deviceField } from "../device.ts";
 import { isVerkadaDesk } from "../desk-station.ts";
+import { existingGenetec, sheetNotes, systemsLines } from "../genetec-existing.ts";
 
 /**
  * Verkada's cloud licenses, which every Verkada camera, door, intercom and
@@ -343,7 +344,7 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     }
     // Security Center the owner already runs needs no new base package: NCC's district keeps its own (Addendum 3), and the
     // bid buys camera licenses only.
-    if (first && !typedBase && !existingGenetec(host)) add(LIC.genetecBase, first, "", "Video");
+    if (first && !typedBase && !existingGenetec(host as never)) add(LIC.genetecBase, first, "", "Video");
   }
   // Cameras that record to a VMS the job names (Pelco VideoXpert, Milestone XProtect, Avigilon Control Center): one camera
   // license each, as Genetec's Omnicast above. Not on a Genetec or Video Insight job, which count their own; a typed line
@@ -520,34 +521,10 @@ function genetecJob(host: SetScheduleHost): boolean {
   const h = host as { readonly closets?: readonly { readonly contents?: readonly string[] }[]; readonly overrides?: unknown };
   if ((h.closets ?? []).some((closet) => (closet.contents ?? []).some((item) => words.test(item)))) return true;
   if (h.overrides && words.test(JSON.stringify(h.overrides))) return true;
-  if ([...systemsLines(host), ...sheetNotes(host)].some((line) => words.test(line))) return true;
+  if ([...systemsLines(host as never), ...sheetNotes(host as never)].some((line) => words.test(line))) return true;
   return host.devices.some((device) => words.test(`${device.description ?? ""} ${deviceField(device, "model")}`));
 }
 
 /** An AXIS network video door station (A8105, A8207). */
 const AXIS_STATION = /\baxis\b.*\bA8[12]\d\d\b|\bA8[12]\d\d-VE\b/i;
 
-/** The Sheets' Systems lines. */
-function systemsLines(host: SetScheduleHost): string[] {
-  const h = host as { readonly sections?: readonly { readonly sheets: readonly { readonly titleBlock?: { readonly systemsDescription?: string } }[] }[] };
-  return (h.sections ?? []).flatMap((section) => section.sheets.map((sheet) => sheet.titleBlock?.systemsDescription ?? ""));
-}
-
-/** The Sheets' notes. */
-function sheetNotes(host: SetScheduleHost): string[] {
-  const h = host as { readonly sections?: readonly { readonly sheets: readonly { readonly notes?: { readonly notes: readonly { readonly text: string }[] } | null }[] }[] };
-  return (h.sections ?? []).flatMap((section) => section.sheets.flatMap((sheet) => sheet.notes?.notes.map((note) => note.text) ?? []));
-}
-
-/** The job says Security Center is the owner's already: "existing Genetec" in a closet's contents, a Systems line, a Sheet note or a Device's words. */
-function existingGenetec(host: SetScheduleHost): boolean {
-  const words = /\bexisting\b[^.\n]{0,30}\b(?:genetec|security center|omnicast)\b|\b(?:genetec|security center|omnicast)\b[^.\n]{0,30}\b(?:existing|by (?:the )?owner)\b/i;
-  const h = host as { readonly closets?: readonly { readonly contents?: readonly string[] }[] };
-  const texts = [
-    ...(h.closets ?? []).flatMap((closet) => closet.contents ?? []),
-    ...systemsLines(host),
-    ...sheetNotes(host),
-    ...host.devices.map((device) => `${device.description ?? ""} ${deviceField(device, "model")}`),
-  ];
-  return texts.some((text) => words.test(text));
-}
