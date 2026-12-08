@@ -4,6 +4,7 @@ import { paperTagsFor } from "../document/print-devices.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { sheetViewports, type PlotViewport } from "../document/viewports.ts";
 import { renderDeviceLayerHtml } from "./device-layer.ts";
+import { deskFades, viewFades, withDeskFades } from "../document/layer-fade.ts";
 import { layoutDeviceTags } from "./device-tags.ts";
 
 /**
@@ -50,7 +51,8 @@ export function viewDevicesHtml(document: PlotDocument, sheet: Sheet, vp: PlotVi
 function viewDeviceMarkup(job: ViewJob, sheet: Sheet, vp: PlotViewport, px: number): string {
   if (job.document.devices.length === 0) return "";
   const view = viewportBoxInches(sheet);
-  const layer = renderDeviceLayerHtml({ document: job.document, sheetId: sheet.id, selectedDeviceId: null, pxPerIn: px, still: true })
+  // This view's own Layer opacities (Rayon's view overrides) over the plan's, for this picture only.
+  const layer = withDeskFades(viewFades(deskFades(), vp.layerOpacity), () => renderDeviceLayerHtml({ document: job.document, sheetId: sheet.id, selectedDeviceId: null, pxPerIn: px, still: true }))
     .replace(/\sdata-device-layer\b/g, "")
     .replace(/\sdata-device-id="/g, ' data-tag-for="');
   return `<div class="enlarged-plan-tags" data-view-tags="${vp.id.replaceAll('"', "&quot;")}" aria-hidden="true" style="left:${(view.x - vp.frame.xIn) * px}px;top:${(view.y - vp.frame.yIn) * px}px">${layer}</div>`;

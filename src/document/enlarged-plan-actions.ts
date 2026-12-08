@@ -3,6 +3,7 @@ import { boundsOf, cleanShape, isBoxShape, shapeProblem, toUv } from "./view-sha
 import { paperToPlan, viewportOfPlan } from "./viewports.ts";
 import {
   clampFrame,
+  cleanViewOpacity,
   ENLARGED_DEFAULT_SCALE,
   ENLARGED_MIN_IN,
   EnlargedPlanError,
@@ -43,6 +44,13 @@ export type EnlargedPlanOp =
   | { readonly op: "lock"; readonly id: string; readonly locked: boolean }
   /** The layers this view hides (VP Freeze). */
   | { readonly op: "layers"; readonly id: string; readonly hiddenLayerIds: readonly string[] }
+  /**
+   * How shown each Layer is in this view only (Rayon's view overrides), the whole set: a Layer left out
+   * shows at its own opacity. An empty set takes every override off.
+   */
+  | { readonly op: "opacity"; readonly id: string; readonly layerOpacity: Readonly<Record<string, number>> }
+  /** Take off everything this view changes about its Layers: every Layer shown, at its own opacity. One undo step. */
+  | { readonly op: "clearOverrides"; readonly id: string }
   /**
    * The frame's shape, point by point in paper inches (VPCLIP); null goes
    * back to the rectangle. The frame's box becomes the shape's bounds and the
@@ -203,6 +211,18 @@ export function applyEnlargedPlanAction(sheet: Sheet, action: EnlargedPlanOp): S
         return ids.length ? { ...rest, hiddenLayerIds: ids } : rest;
       });
     }
+    case "opacity": {
+      const clean = cleanViewOpacity(action.layerOpacity);
+      return withPlan(sheet, action.id, (plan) => {
+        const { layerOpacity: _old, ...rest } = plan;
+        return Object.keys(clean).length ? { ...rest, layerOpacity: clean } : rest;
+      });
+    }
+    case "clearOverrides":
+      return withPlan(sheet, action.id, (plan) => {
+        const { layerOpacity: _fades, hiddenLayerIds: _hidden, ...rest } = plan;
+        return rest;
+      });
     case "rename":
       return withPlan(sheet, action.id, (plan) => {
         const { closetId: _old, ...rest } = plan;

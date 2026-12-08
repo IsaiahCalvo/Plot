@@ -35,6 +35,11 @@ export type EnlargedPlan = {
   readonly locked?: true;
   /** Layers this view neither shows nor prints (AutoCAD's VP Freeze). Absent: none. */
   readonly hiddenLayerIds?: readonly string[];
+  /**
+   * How shown each Layer is in this view only, 0 to 1 (Rayon's view overrides): it takes the place of the
+   * Layer's own opacity here, on the desk and in print. Absent, or a Layer not in it: the Layer's own opacity.
+   */
+  readonly layerOpacity?: Readonly<Record<string, number>>;
   /** The frame's shape when it is not a plain rectangle: points from 0 to 1 across the frame's box (view-shape.ts). Absent: the rectangle. */
   readonly clip?: readonly { readonly u: number; readonly v: number }[];
   /** A callout on the main plan around what this view shows (view-callout.ts): a box or a cloud. Absent: none. */
@@ -153,9 +158,26 @@ function parseOne(value: unknown): EnlargedPlan | null {
     ...(Array.isArray(raw.hiddenLayerIds) && raw.hiddenLayerIds.some((id) => typeof id === "string")
       ? { hiddenLayerIds: raw.hiddenLayerIds.filter((id): id is string => typeof id === "string" && id.length > 0) }
       : {}),
+    ...layerOpacityField(raw.layerOpacity),
     ...clipField(raw.clip),
     ...(raw.callout === "box" || raw.callout === "cloud" ? { callout: raw.callout } : {}),
   };
+}
+
+/** A view's own Layer opacities: Layer ids to 0 to 1, rounded to the percent. Anything else is dropped. */
+export function cleanViewOpacity(value: unknown): Record<string, number> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+  const out: Record<string, number> = {};
+  for (const [id, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (!id || typeof raw !== "number" || !Number.isFinite(raw)) continue;
+    out[id] = Math.round(Math.min(1, Math.max(0, raw)) * 100) / 100;
+  }
+  return out;
+}
+
+function layerOpacityField(value: unknown): { layerOpacity?: Readonly<Record<string, number>> } {
+  const clean = cleanViewOpacity(value);
+  return Object.keys(clean).length ? { layerOpacity: clean } : {};
 }
 
 /** A stored shape: three or more points inside the box; anything else reads as the rectangle. */
