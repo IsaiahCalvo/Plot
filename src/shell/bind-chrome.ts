@@ -898,6 +898,21 @@ let barsSizes: ResizeObserver | null = null;
 /** The last frame's shift, written again once a column glide ends (glidePropsColumn). */
 let writeBars: ((atEnd?: boolean) => void) | null = null;
 
+/**
+ * The shift on screen at the last frame, while a new one waits to be drawn. The paint that opens or
+ * shuts the left panel writes the end's shift before the slide starts, in the same task, so the slide
+ * reads the old one here (#854).
+ */
+let shiftShown: number | null = null;
+
+function noteShiftShown(frame: HTMLElement): void {
+  if (shiftShown !== null || typeof requestAnimationFrame !== "function") return;
+  shiftShown = Number.parseFloat(frame.style.getPropertyValue("--dock-shift")) || 0;
+  requestAnimationFrame(() => {
+    shiftShown = null;
+  });
+}
+
 function watchStripWidth(frame: HTMLElement): void {
   const strip = frame.classList.contains("is-phone") ? null : frame.querySelector<HTMLElement>("[data-bottom-strip]");
   const bar = frame.querySelector<HTMLElement>(".region-tool-bar");
@@ -908,6 +923,8 @@ function watchStripWidth(frame: HTMLElement): void {
     // shift worked out from them jumped the dock 117px and back (KAL-864). The shift is set once, for
     // the end, as the glide starts, and checked again at its end.
     if (!atEnd && frame.classList.contains("is-props-gliding")) return;
+    // The left panel's slide is the same (#854): it set a wrong shift mid-slide, and the dock lurched 95px the wrong way.
+    if (!atEnd && frame.classList.contains("is-left-sliding")) return;
     const shown = Boolean(strip?.isConnected && bar && room && barsSize.get() !== "hidden");
     const stripBox = shown ? strip!.getBoundingClientRect() : null;
     const width = stripBox ? Math.ceil(stripBox.width) : 0;
@@ -923,7 +940,10 @@ function watchStripWidth(frame: HTMLElement): void {
       if (overlap > 0) shift = -Math.min(Math.ceil(overlap), Math.max(0, Math.floor(left - roomBox.left - 8)));
     }
     if (frame.style.getPropertyValue("--strip-w") !== `${width}px`) frame.style.setProperty("--strip-w", `${width}px`);
-    if (frame.style.getPropertyValue("--dock-shift") !== `${shift}px`) frame.style.setProperty("--dock-shift", `${shift}px`);
+    if (frame.style.getPropertyValue("--dock-shift") !== `${shift}px`) {
+      noteShiftShown(frame);
+      frame.style.setProperty("--dock-shift", `${shift}px`);
+    }
   };
   writeBars = write;
   // A full paint brings new elements: watch those (a strip already watched carries the mark).
@@ -1010,6 +1030,45 @@ if (typeof document !== "undefined") {
 }
 
 let propsGlideTimer: number | undefined;
+
+/**
+ * The left panel slides in or out (pane-slide.ts), and the room the dock is centred in grows or
+ * shrinks with it. The dock's shift off the strip was worked out again on each frame of the slide,
+ * from the strip and the bar read on different frames of it, so the dock went 95px the wrong way
+ * and snapped back up to 147px in one frame (#854). Called while the chrome stands where the slide
+ * ends, before it starts: the shift is set for the end, once, and the dock rides from its old shift
+ * to the new one on the slide's own time and curve, so with the room it moves in one glide.
+ * Returns the call that ends the hold, which checks the shift again once the slide is over.
+ */
+export function holdBarsForPanelSlide(frame: HTMLElement, opening: boolean, timing: KeyframeAnimationOptions): () => void {
+  if (frame.classList.contains("is-phone")) return () => undefined;
+  const bar = frame.querySelector<HTMLElement>(".region-tool-bar");
+  const shiftNow = (): number => Number.parseFloat(frame.style.getPropertyValue("--dock-shift")) || 0;
+  const was = shiftShown ?? shiftNow();
+  frame.classList.add("is-left-sliding");
+  // The dock folds or unfolds for the end now, once, not on whichever frame the room passes its width.
+  fitDockNow();
+  writeBars?.(true);
+  const by = was - shiftNow();
+  // Opening, the room narrows and held the bar in by its max width on each frame, so the tools moved
+  // in fits and starts (a 44px step at 1280). It takes its end width at once, which fits all the way.
+  const endWidth = opening ? (bar?.getBoundingClientRect().width ?? 0) : 0;
+  if (bar && endWidth > 0) bar.style.width = `${endWidth}px`;
+  const ride = bar && Math.abs(by) >= 1 && typeof bar.animate === "function" ? bar.animate([{ transform: `translateX(${by}px)` }, { transform: "translateX(0)" }], timing) : null;
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    ride?.cancel();
+    frame.classList.remove("is-left-sliding");
+    if (endWidth > 0) bar?.style.removeProperty("width");
+    if (!frame.isConnected) return;
+    const at = bar?.getBoundingClientRect();
+    fitDockNow();
+    writeBars?.();
+    if (bar && at && at.width > 0) glideFrom(bar, at);
+  };
+}
 
 /**
  * The panel opens or shuts beside its strip: its column eases between the strip's width and the
