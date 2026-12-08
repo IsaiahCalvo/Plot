@@ -1363,8 +1363,11 @@ function intrusionLabor(ctx: Ctx): void {
       continue;
     }
     if (ALARM_SENSORS.has(role)) {
+      // A monitor point on its own module mounts only the module: the controls contractor furnishes and sets the relay it
+      // watches (I49's note). Ptarmigan's six new MP points counted twice, 78 mounts for 72 points (set 10 job 04, round 4).
+      const relayByOthers = role === "mp" && onSlc.has(device.id);
       if (role === "pb") t.addKind("ac.alarm.point", 1, tag, PANIC_KIND);
-      else t.add("ac.alarm.point", 1, tag);
+      else if (!relayByOthers) t.add("ac.alarm.point", 1, tag);
       module(device, tag);
       if (!isOwnerFurnished(device)) setUp += 1;
       if (isWirelessRole(role)) {

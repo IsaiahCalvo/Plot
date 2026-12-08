@@ -47,6 +47,17 @@ export function hidReader(name: string): ReaderModel | null {
   return null;
 }
 
+/**
+ * The power words a typed HID reader brings from its maker, or null: HID's Signo reader family datasheet (PLT-04831)
+ * gives "Operating Voltage 12V DC" for the Signo 20, 20K, 40 and 40K. A Signo swapped over a row that named "+24 VDC"
+ * (SE-011's reader label) printed no voltage at all, and Issue failed "No voltage" on every A1 door (blind test set 10
+ * job 01, round 4). iCLASS SE readers keep their row's words, so they bring none here.
+ */
+export function readerVolts(name: string): string | null {
+  const known = hidReader(name);
+  return known && known.words.startsWith("Signo ") ? "12 VDC" : null;
+}
+
 /** The wire a reader's own words name: "OSDP" or "Wiegand" typed in its row wins over its model; else its model's. */
 export function namedReaderWire(text: string): ReaderWire | null {
   const osdp = /\bOSDP\b|\bRS-?485\b/i.test(text);

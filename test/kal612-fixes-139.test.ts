@@ -114,7 +114,8 @@ describe("item 6: a Signo reader by its HID number", () => {
     await ok("typical", "new", DOORS, "--from-library", "A41");
     await ok("typical", "swap-part", DOORS, "A41", "2", "--as", "HID 20KTKS-00-000000");
     const shown = await ok("typical", "show", DOORS, "A41");
-    expect(shown.parts[1]).toBe("2. HID, Signo 20K Mullion Card Reader with Keypad, OSDP, 20KTKS-00-000000");
+    // A Signo brings its own 12 VDC, HID Signo reader family datasheet PLT-04831: "Operating Voltage 12V DC" (set 10 job 01 round 4: no voltage failed Issue); owner OK 2026-12-02.
+    expect(shown.parts[1]).toBe("2. HID, Signo 20K Mullion Card Reader with Keypad, OSDP, 12 VDC, 20KTKS-00-000000");
     expect(JSON.stringify(shown.parts)).not.toMatch(/Multi-Technology/);
   }, 60_000);
 });

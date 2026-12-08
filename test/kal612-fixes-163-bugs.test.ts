@@ -39,8 +39,8 @@ describe("a reader swapped twice by --as keeps its voltage (job 01 bug 1)", () =
     await run("typical", "swap-part", "S1", "A1", "CR", "--as", "HID 20KNKS-00-000000");
     await run("typical", "swap-part", "S1", "A1", "CR", "--as", "HID 20NKS-00-000000");
     const parts = (await run("typical", "show", "S1", "A1")).parts as string[];
-    // A Signo row takes HID's words, which name no volts (HID Signo Install Guide PLT-03704 p3, terminal 1 "+VDC" at 12 V DC), so A1 matches A3 (owner OK 2026-12-02).
-    expect(parts[1]).toBe("2. HID, Signo 20 Mullion Card Reader, OSDP, 20NKS-00-000000");
+    // A Signo brings its own 12 VDC, HID Signo reader family datasheet PLT-04831: "Operating Voltage 12V DC" (set 10 job 01 round 4: no voltage failed Issue); owner OK 2026-12-02.
+    expect(parts[1]).toBe("2. HID, Signo 20 Mullion Card Reader, OSDP, 12 VDC, 20NKS-00-000000");
   }, 120_000);
 });
 

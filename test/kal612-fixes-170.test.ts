@@ -117,7 +117,8 @@ describe("item 6: one Signo prints the same on A1 and A3", { timeout: 180_000 },
     const codes = ["A1", codeOf("R", "lib-door-a63")];
     for (const as of ["HID 20KNKS-00-000000", "HID 20NKS-00-000000"]) for (const code of codes) await ok("typical", "swap-part", "R", code, "CR", "--as", as);
     const reader = async (code: string) => ((await ok("typical", "show", "R", code)).parts as string[]).find((row) => /20NKS/.test(row))!.replace(/^\d+\. /, "");
-    expect(await reader(codes[0]!)).toBe("HID, Signo 20 Mullion Card Reader, OSDP, 20NKS-00-000000");
+    // A Signo brings its own 12 VDC, HID Signo reader family datasheet PLT-04831: "Operating Voltage 12V DC" (set 10 job 01 round 4: no voltage failed Issue); owner OK 2026-12-02.
+    expect(await reader(codes[0]!)).toBe("HID, Signo 20 Mullion Card Reader, OSDP, 12 VDC, 20NKS-00-000000");
     expect(await reader(codes[1]!)).toBe(await reader(codes[0]!));
   });
 });

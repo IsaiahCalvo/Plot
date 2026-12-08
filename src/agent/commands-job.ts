@@ -1,6 +1,7 @@
 import { printedTagOverlaps } from "../document/print-devices.ts";
 import { planTextNow } from "../document/plan-text-read.ts";
 import { lockSplitHint } from "../document/lock-others.ts";
+import { readerModelHint } from "../document/reader-model-hint.ts";
 import { JOB_LOCKS_COMMAND } from "./job-locks.ts";
 import { JOB_OPERATORS_COMMAND } from "./job-operators.ts";
 import { JOB_ALARM_COMMAND } from "./job-alarm.ts";
@@ -342,6 +343,8 @@ export const JOB_COMMANDS: Command[] = [
       const campusController = campusControllerHint(settled as never);
       // One door Typical's lock by others and another's bought, with no job setting (blind test 6 job 03 round 5 bug 1): a hint.
       const lockSplit = lockSplitHint(settled, jobArg(args));
+      // A door Typical's reader with no model beside doors that all buy one (blind test set 10 job 03 round 4 B2): a hint.
+      const readerModel = readerModelHint(settled, jobArg(args));
       const checks = {
         links: { ok: found.links > 0, count: found.links },
         bookmarks: { ok: found.pagesWithoutBookmark.length === 0, ...(found.pagesWithoutBookmark.length ? { pagesWithout: found.pagesWithoutBookmark } : {}) },
@@ -414,6 +417,7 @@ export const JOB_COMMANDS: Command[] = [
         // Two Nyquist controllers in two buildings of one site, where one pages the campus: a hint (Brigantine, one controller).
         ...(campusController ? { campusController: { ok: true, hint: campusController } } : {}),
         ...(lockSplit ? { locksByOthers: { ok: true, others: lockSplit.others, bought: lockSplit.bought, hint: lockSplit.hint } } : {}),
+        ...(readerModel ? { readerModel: { ok: true, typicals: readerModel.typicals, hint: readerModel.hint } } : {}),
         // A search for a placed Device's tag lands on its plan page and on one other page at least (a schedule).
         tags: {
           ok: found.tags.notOnPlan.length === 0 && found.tags.onNoOtherPage.length === 0,
