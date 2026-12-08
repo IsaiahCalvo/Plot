@@ -13,10 +13,11 @@ const ART_BUNDLE = path.join(ROOT, "src/document/typical-gen/art-bundle.ts");
  * The drawing art (src/document/typical-gen/art.ts) is most of the app's
  * script. The site leaves it out of the first scripts: art-now.ts becomes
  * art-now-site.ts, and art.ts fetches the art from its own file once the
- * first screen is up. The desk, `plot` and the tests keep it bundled.
+ * first screen is up, and the page asks for that file at once (prefetchArt).
+ * The desk, `plot` and the tests keep it bundled.
  */
-function artAfterFirstScreen(): Plugin {
-  return {
+function artAfterFirstScreen(): Plugin[] {
+  return [{
     name: "plot-art-after-first-screen",
     enforce: "pre",
     async resolveId(source, importer, options) {
@@ -24,7 +25,7 @@ function artAfterFirstScreen(): Plugin {
       const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
       return resolved && path.normalize(resolved.id) === ART_NOW ? ART_NOW_SITE : resolved;
     },
-  };
+  }, prefetchArt()];
 }
 
 /**
@@ -78,7 +79,7 @@ function vendorChunk(id: string): string | undefined {
 export default defineConfig({
   define: buildIdDefine,
   base: "./",
-  plugins: [artAfterFirstScreen(), prefetchArt(), browserActionCatalog()],
+  plugins: [artAfterFirstScreen(), browserActionCatalog()],
   build: {
     outDir: "dist-site",
     emptyOutDir: true,
