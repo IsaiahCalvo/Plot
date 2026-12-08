@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyAction, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
@@ -34,5 +35,26 @@ describe("the Annotations list names each mark", () => {
 
   it("no longer says Earlier on every mark that was already there", () => {
     expect(html).not.toContain(">Earlier<");
+  });
+
+  it("keeps no time slot when no mark has a time", () => {
+    expect(html).toContain('<ol class="ml-list">');
+  });
+});
+
+describe("the Annotations list lines up (tester, PR 879)", () => {
+  const css = readFileSync(new URL("../src/styles/sheets-history.css", import.meta.url), "utf8");
+
+  it("keeps one time slot width on every row once any row has a time", () => {
+    expect(css).toMatch(/\.ml-list\.has-times \.ml-time \{\s*min-width: 6\.75ch;\s*text-align: right;/);
+  });
+
+  it("lets a long name give way after its detail, so the Layer column never moves", () => {
+    expect(css).toMatch(/\.ml-type \{\s*flex: 0 1 auto;\s*min-width: 0;/);
+    expect(css).toMatch(/\.ml-detail \{\s*flex: 1 1000 auto;/);
+  });
+
+  it("rings a mark's ink pill in the edge grey, so white and navy ink still show", () => {
+    expect(css).toMatch(/\.ml-ink \{\s*box-shadow: 0 0 0 1px var\(--edge\);/);
   });
 });

@@ -198,7 +198,7 @@ export function renderMarkupsListHtml(input: { document: PlotDocument; sheet: Sh
     </div>
     ${strayHtml(input.document, sheet, strays)}
     <div class="ml-foot"><p class="ml-count" data-markup-count></p>${exportButton(input.document)}</div>
-    ${sheet.shapes.length ? `<ol class="ml-list">${rows}</ol>` : `<p class="empty-line">Nothing drawn on this Page yet.</p>`}
+    ${sheet.shapes.length ? `<ol class="ml-list${sheet.shapes.some((shape) => added.get(shape.id)) ? " has-times" : ""}">${rows}</ol>` : `<p class="empty-line">Nothing drawn on this Page yet.</p>`}
   </div>`;
 }
 

@@ -336,6 +336,20 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   font-variant-numeric: tabular-nums;
 }
 
+/* Issue 751: a mark already there when the job opened has no time. Once any
+   row has one, every row keeps a slot as wide as the longest clock time, so
+   the Layer column lines up. A long name gives way after its detail does. */
+.ml-list.has-times .ml-time {
+  min-width: 6.75ch;
+  text-align: right;
+}
+
+/* A mark's own ink can be white on a light panel or navy on a dark one, so
+   its pill takes the edge grey ring that every swatch gets. */
+.ml-ink {
+  box-shadow: 0 0 0 1px var(--edge);
+}
+
 /* Where he is: the accent dot, the fill and 12/500, as the open Sheet reads. */
 .hl-row.is-current {
   background: var(--accent-wash);
@@ -400,12 +414,16 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
 }
 
 .ml-type {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   color: var(--ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .ml-detail {
-  flex: 1 1 auto;
+  flex: 1 1000 auto;
   min-width: 0;
   overflow: hidden;
   color: var(--ink-muted);
