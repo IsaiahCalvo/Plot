@@ -20,6 +20,7 @@ import { installPlanLineSnap } from "./sheet/underlay-vector-cache.ts";
 import { duplicateGeneratedPage } from "./sheet/sheet-menu.ts";
 import "./shell/menu-keys.ts";
 import "./shell/focus-ring-source.ts";
+import "./shell/strip-tab-order.ts";
 import { FLOOR_HINT, floorLabel, floorPlanTitle, parseFloor } from "./document/floor-label.ts";
 import { notesGoTo } from "./sheet/notes-goto.ts";
 import { framePickedOn, syncFramePick } from "./sheet/frame-pick.ts";

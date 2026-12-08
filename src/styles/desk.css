@@ -46,6 +46,13 @@
   outline: none;
 }
 
+/* Reached with Tab, the plan shows the 2px ring like every control (issue 844).
+   Drawn inside its edge: the room around the desk clips anything outside it. */
+.desk:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
 /* Viewport mode: one camera moves, the plan's, so the graphite takes no native pan. */
 .desk.is-plan-camera {
   touch-action: none;
