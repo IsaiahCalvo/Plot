@@ -45,7 +45,8 @@ import { clockDevices, isNetworkSynced, isWireless } from "../systems/clock-role
 import { ATS_INTEGRATOR_ID, integratorOnlyIds } from "../systems/lens-sign-typicals.ts";
 import { typicalOfDevice } from "../systems/host.ts";
 import { isAmplifier, isVolumeControl, zoneFeeds } from "../systems/paging-zones.ts";
-import { isDormRemote, isNoiseSensor } from "../systems/paging-purvis-head.ts";
+import { isDormRemote, isNoiseSensor, isPurvisHead } from "../systems/paging-purvis-head.ts";
+import { isPurvisMic } from "../systems/paging-purvis-mic.ts";
 import { intrusionPlan, intrusionRole, isWiredHead, isWirelessRole, type IntrusionRole } from "../systems/intrusion-points.ts";
 import { isTamperTypical } from "../typicals-builtin-plain.ts";
 import { accessButtonKind } from "../access-button-typical.ts";
@@ -1788,6 +1789,14 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
       t.scope = null;
       continue;
     }
+    // Purvis's paging mic (V50) has no row on any paging calculator: it takes the Nyquist calculator's per-device hours,
+    // as a Nyquist mic does, its mic line in that hour, under the paging calculator that is on (an owner's call, fixes 181).
+    if (isPurvisMic(doc as never, device)) {
+      t.scope = lensScope();
+      t.add("nq.device", 1, ctx.tag(device));
+      t.scope = null;
+      continue;
+    }
     // An amplifier on an analog job is a device on the Nyquist calculator's E51, under the paging calculator that is on.
     if (!nyquist && isAmplifier(doc as never, device)) {
       t.scope = lensScope();
@@ -1854,6 +1863,18 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
   }
   const replacing = nyquist && replacesExistingSystem(doc);
   for (const item of heads) {
+    // A Purvis head end is no Nyquist controller (blind test set 11 job 03 gaps 7 and 8): its own install and set-up row,
+    // a day and a half as the Nyquist controller's (rates.ts lens.purvisHead), with the half day of training and its
+    // dispatch network run, under the paging calculator that is on, Nyquist mics or not.
+    const purvis = item.deviceId ? byId.get(item.deviceId) : undefined;
+    if (purvis && isPurvisHead(doc as never, purvis)) {
+      t.scope = lensScope();
+      t.add("lens.purvisHead", 1, item.tag);
+      t.add("nq.training", 1, item.tag);
+      t.add("nq.run", newRunCount(ctx.runs.get(purvis.id) ?? [], true), ctx.tag(purvis));
+      t.scope = null;
+      continue;
+    }
     if (nyquist) {
       t.add("nq.controller", 1, item.tag);
       t.add("nq.training", 1, item.tag);

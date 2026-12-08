@@ -222,5 +222,47 @@ export const PURVIS_HEAD_V48: TypicalSpec = {
   },
 };
 
-/** In the library since fix 175 (owner OK 2026-12-02): job 03 T-020, T-400 and T-504; Purvis's FSAS page and bills. */
-export const PURVIS_TYPICALS: readonly TypicalSpec[] = [PURVIS_BEACON_V45, PURVIS_DORM_REMOTE_V46, PURVIS_NOISE_SENSOR_V47, PURVIS_HEAD_V48];
+/**
+ * Purvis's own paging mic for its SCU (KAL-612 fixes 181, blind test set 11 job 03 gap 8: Bogen Nyquist mics beside a
+ * Purvis head end, with nothing to page through). Purvis's bills buy one a station: "Handheld Wall Mount/Clip Mount
+ * Microphone" 315-032003-131-E (Washoe County, Reno airport station, 2024, 1 for 1 station) and 315-032001-131-E
+ * (Truckee Meadows, 2021, 11 for 11 stations); Plot keys the newer number. Job 03 T-020's "M" row: "Overhead paging
+ * system microphone", device on the work surface, a 2-gang box at +18" with a 1-gang ring and 3/4" conduit to the
+ * accessible ceiling, "route cable as required by system". No Purvis source says what cable the mic takes or which SCU
+ * input it lands on, so the U7 balanced mic line is shown and its note asks Purvis (an owner's call, rule-evidence-audit.md).
+ */
+const PURVIS_MIC: PartSpec = {
+  id: "MIC", kind: "microphone", label: "Paging Microphone", nameLines: ["Handheld Paging Microphone, Wall/Clip Mount", "(Purvis 315-032003-131-E)"],
+  keyText: "Purvis, Handheld Wall Mount/Clip Mount Microphone, 315-032003-131-E", productId: "Purvis 315-032003-131-E",
+  size: { w: 2.5, h: 1.5, d: 4 }, mount: { heightIn: 30, ref: "floor" }, slot: "wall", face: "both",
+  terminals: [{ name: "M+", text: "Mic +", role: "audioOut" }, { name: "M-", text: "Mic -", role: "audioOut" }, { name: "MG", text: "Shield", role: "ground" }],
+  within: "BOX",
+};
+
+export const PURVIS_MIC_V50: TypicalSpec = {
+  code: "V50",
+  title: "Paging Type V50 Detail",
+  subtitle: "Paging Microphone (Purvis Station Alerting)",
+  font: "arial",
+  context: {
+    kind: "av", ceilingIn: 108, plenumIn: 24,
+    views: [{ mount: "wall", on: "deskMic", caption: "On the Work Surface - Section", widthIn: 36, parts: ["MIC", "BOX"] }],
+    cableCallout: ["Shielded Mic Cable", "thru 3/4\" conduit"],
+  },
+  parts: [PURVIS_MIC, backBox("BOX", "2-Gang Box", 18, { w: 4, h: 4, d: 2.125 })],
+  cables: [{ id: "U7", code: "U7", label: "PH-xx-yy", home: "To Station Control Unit (SCU), Microphone Input", conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }, { color: "Drain", to: [] }] }],
+  avLines: [{ cable: "U7", drops: [{ part: "MIC", lands: ["M+", "M-", "MG"] }] }],
+  labelLegend: AV_LEGEND,
+  operation: { heading: "Paging Microphone", paragraphs: ["Lift the mic off its clip, pick the zones or All Call at the station controller, press the talk bar and speak. The SCU plays the page on those zones' speakers."] },
+  notes: {
+    heading: "Notes:",
+    paragraphs: [
+      "1. Mic cable and the SCU input it lands on: TBD. Get them from Purvis before rough-in.",
+      "2. Mount the mic's clip on the work surface. Mic box shall be mounted {BOX} AFF to center, under the work surface, unless otherwise noted.",
+      "3. Keep the mic cable apart from speaker lines and power.",
+    ],
+  },
+};
+
+/** In the library since fix 175 (owner OK 2026-12-02): job 03 T-020, T-400 and T-504; Purvis's FSAS page and bills. The mic since fix 181. */
+export const PURVIS_TYPICALS: readonly TypicalSpec[] = [PURVIS_BEACON_V45, PURVIS_DORM_REMOTE_V46, PURVIS_NOISE_SENSOR_V47, PURVIS_HEAD_V48, PURVIS_MIC_V50];

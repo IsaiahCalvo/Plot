@@ -20,6 +20,7 @@ import { isDataType } from "../document/links/slots.ts";
 import { isSwitchPort } from "../document/switch-port.ts";
 import { applyAction, type PlotAction, type PlotDocument } from "../document/model.ts";
 import { isPagingSpeaker, speakerTap } from "../document/systems/paging-zones.ts";
+import { purvisMicTwinCode } from "../document/systems/paging-purvis-mic.ts";
 import { isExistingCable, type CableType } from "../document/cable-types.ts";
 import { addedSwitches } from "../document/land-all.ts";
 import { homeClosetOf } from "../document/links/index.ts";
@@ -616,7 +617,8 @@ export function addOneSteps(root: string, given: Args): Step[] {
       // A Verkada reader or intercom on a pair of doors with crash bars takes the strike pair (A44, A45; blind test set 4 job 02).
       // A reader door whose exit device or kept hardware lets people out takes A8, no REX (blind test set 5 job 04, Avon ES).
       const pairWords = { leaves: flag(args, "leaves"), text: ["description", "hardware", "location", "door"].map((key) => flag(args, key) ?? "").join(" ") };
-      const twin = named && flag(args, "typical") === undefined ? indoorTwinCode(doc.typicals, named, location) ?? poleTwinCode(doc.typicals, named, location) ?? wallTwinCode(doc.typicals, named, location, false) ?? pairDoorTwinCode(doc.typicals, named, pairWords) ?? noRexTwinCode(doc.typicals, named.defaultTypicalId, doorHardwareText({ hardware: flag(args, "hardware"), description: flag(args, "description"), location }), flag(args, "kept") ?? "") ?? masterStationTwinCode(named, flag(args, "model")) ?? speakerModelCode(named, doc.typicals, flag(args, "model")) ?? readerModelTwinCode(named, doc.typicals, flag(args, "model")) ?? accessButtonTwinCode(named, ["description", "hardware"].map((key) => flag(args, key) ?? "").join(" ")) ?? room(named) : null;
+      // A desk paging mic on a job whose only paging head end is Purvis's takes Purvis's own mic, V50 (blind test set 11 job 03, fixes 181).
+      const twin = named && flag(args, "typical") === undefined ? indoorTwinCode(doc.typicals, named, location) ?? poleTwinCode(doc.typicals, named, location) ?? wallTwinCode(doc.typicals, named, location, false) ?? pairDoorTwinCode(doc.typicals, named, pairWords) ?? noRexTwinCode(doc.typicals, named.defaultTypicalId, doorHardwareText({ hardware: flag(args, "hardware"), description: flag(args, "description"), location }), flag(args, "kept") ?? "") ?? masterStationTwinCode(named, flag(args, "model")) ?? speakerModelCode(named, doc.typicals, flag(args, "model")) ?? readerModelTwinCode(named, doc.typicals, flag(args, "model")) ?? accessButtonTwinCode(named, ["description", "hardware"].map((key) => flag(args, key) ?? "").join(" ")) ?? purvisMicTwinCode(doc, named, flag(args, "model")) ?? room(named) : null;
       if (twin) {
         const flags = new Map(args.flags);
         flags.set("typical", [`library:${twin}`]);

@@ -45,7 +45,20 @@ export function deskMicView(view: AvView, ctx: AvContext, parts: PartSpec[], key
   // The mic: its base on the desk top, the gooseneck rising and leaning toward the talker, the head at its end.
   const bx = deskL + (MIC.run - MIC.base.w) / 2;
   const by = deskY - MIC.base.h;
-  if (mic) {
+  // A handheld mic (Purvis's 315-032003-131-E, V50) lies in its clip on the work surface, its cord down to the mic jack.
+  const handheld = mic?.kind === "microphone";
+  if (mic && handheld) {
+    const clip = { w: 0.08, h: 0.035 };
+    const cx0 = bx + (MIC.base.w - clip.w) / 2;
+    out.push({ t: "rect", x: cx0, y: deskY - clip.h, w: clip.w, h: clip.h, sw: WEIGHT.box, fill: "#fff", tag: "micClip" });
+    const body = { w: 0.26, h: 0.045 };
+    const mx = bx + (MIC.base.w - body.w) / 2, my = deskY - clip.h - body.h;
+    out.push({ t: "rect", x: mx, y: my, w: body.w, h: body.h, sw: WEIGHT.box, fill: "#fff", tag: `part:${mic.id}` });
+    out.push({ t: "path", segs: [["M", mx + body.w, my + body.h / 2], ["L", wallL - 0.05, my + body.h / 2], ["L", wallL - 0.05, boxY + N2.boxH / 2], ["L", wallL + N2.boxIn, boxY + N2.boxH / 2]], w: WEIGHT.frame, tag: "micCord" });
+    const k = keys.get(mic.id);
+    if (k) out.push(...keyAt(mx, my + body.h / 2, k, -pt(16), -pt(10)));
+  }
+  if (mic && !handheld) {
     out.push({ t: "rect", x: bx, y: by, w: MIC.base.w, h: MIC.base.h, sw: WEIGHT.box, fill: "#fff", tag: `part:${mic.id}` });
     const nx = bx + MIC.base.w * 0.65;
     const hx = nx - 0.16, hy = by - MIC.neck;
@@ -58,8 +71,8 @@ export function deskMicView(view: AvView, ctx: AvContext, parts: PartSpec[], key
   }
   callouts.push({ lines: ctx.cableCallout ?? [], target: [cableX - 0.0122, above - 0.255], side: 1, end: "tap", dy: -0.0994 });
   callouts.push({ lines: ["3/4\" Conduit to", "above finished ceiling"], target: [cx + N2.conduitW, above + 0.347], side: 1, end: "arrow", dy: -0.25 });
-  callouts.push({ lines: ["Desk or Counter", "(by others)"], target: [wallL - 0.12, deskY + MIC.thick / 2], side: 1, end: "arrow", dy: -0.1 });
-  callouts.push({ lines: ["Telecom Outlet,", "Patch Cord to Base"], target: [wallL + N2.boxIn + N2.boxW, boxY + N2.boxH / 2], side: 1, end: "arrow", dy: 0.1 });
+  callouts.push({ lines: handheld ? ["Work Surface", "(by others)"] : ["Desk or Counter", "(by others)"], target: [wallL - 0.12, deskY + MIC.thick / 2], side: 1, end: "arrow", dy: -0.1 });
+  callouts.push({ lines: handheld ? ["Mic Jack,", "Cord to Mic"] : ["Telecom Outlet,", "Patch Cord to Base"], target: [wallL + N2.boxIn + N2.boxW, boxY + N2.boxH / 2], side: 1, end: "arrow", dy: 0.1 });
   out.push(...stackCallouts(callouts.filter((c) => c.lines.length), wallL + N2.column, pt(11.25)));
   const all = inkBounds(out);
   const dx = Math.max(0, x0 - all.x);

@@ -7,6 +7,7 @@ import type { Typical } from "../typicals.ts";
 import { deviceHome, systemHead, type HomeHost } from "../closet-homes.ts";
 import { zoneFeeds, pastChannelFeeds, ampProduct, ampPartOf, deviceTapWatts, isAmplifier } from "../systems/paging-zones.ts";
 import { typicalOfDevice, type SystemHost } from "../systems/host.ts";
+import { isPurvisHead } from "../systems/paging-purvis-head.ts";
 
 type AmpHost = Pick<SystemHost, "stencil" | "typicals">;
 import { homeRunsOf, type Closet, type WallFieldHost } from "../wall-fields/closets.ts";
@@ -122,6 +123,10 @@ export function ampOnBackboard(equipment: Equipment): Equipment {
  */
 export function ampInterface(amp: Device, host?: AmpHost): Equipment | null {
   if (ampProduct(amp, host)?.id === "amp:existing") return null;
+  // A Purvis head end takes its pages from its own Station Control Unit, which plays them into its amplifier (V48's audio
+  // pair, SCU to amplifier): no Bogen telephone interface. Purvis's bills buy none (Washoe County 2021, 2024). Blind test
+  // set 11 job 03 bug 1: a UTI1 the job did not buy hung on the server room wall and priced as a second controller.
+  if (host && isPurvisHead(host as never, amp)) return null;
   if (isNyquistAmp(ampEquipment(amp, host).partNumber)) return null;
   const part = host ? typicalOfDevice(host, amp)?.wiring?.parts.find((p) => p.kind === "pagingInterface" && !p.byOthers && p.role !== "remote") : undefined;
   if (!part) return PAGING_INTERFACE;

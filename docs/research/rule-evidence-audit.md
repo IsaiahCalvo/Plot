@@ -3206,3 +3206,32 @@ V42 to V48 join the library. Each passes the circuit checker and draws every con
 | Test (file:line) | Old value | New value | Evidence |
 | --- | --- | --- | --- |
 | test/systems-paging.test.ts:34 | the library's paging roster ends at V48 | it ends at V49 | Worcester bid page 64 (8 AXIS C6110 consoles with TC6901 goosenecks) and Axis's C6110 datasheet (blind test set 11 job 02) |
+
+## KAL-612 fix 181 (blind test set 11 job 03, round 3: Purvis loose ends)
+
+| Rule | Evidence | Plot now |
+| --- | --- | --- |
+| A Purvis head end needs no Bogen telephone interface | Round 3 bug 1: a UTI1 hung on the MDF wall and labor priced it as a second Nyquist controller with training (16 h), though the BOM bought none. Purvis's bills buy no interface: the SCU plays the page into Purvis's amplifier (Washoe County 2024, Reno airport station; 2021, Truckee Meadows). V48 draws the SCU's audio pair to the amplifier | `ampInterface` gives a Purvis head end none: no UTI on the wall, no second controller in labor |
+| A Purvis head end is no Nyquist controller | Round 3 gap 7: "Nyquist system controller, install and set up" on PA-2-01; the tester held 12 h fair for the SCU | Nightly labor prices it `lens.purvisHead`, "Purvis station alerting head end, install and set up", 12 h at the Nyquist install crew (as `nq.controller`), plus the half day of training and its network run, Nyquist mics or not |
+| One cable run a zone | Round 3 bug 2: 27 rows of 20 ft "From PA-2-01 To Zone ... Speakers" beside each zone's own home run to "PA-2-01, Ch n". Job 03 T-020: each zone's line runs loudspeaker box to box, then to the accessible ceiling. The BOM already counted the line once (`ownZoneLine`) | The Cable Schedule leaves out a Purvis head end's own zone line when the zone's speaker row carries it. A Bogen amplifier keeps its row (decisions audit 5, bughunt 7) |
+| Purvis's amplifier has one output | Purvis's bills: "Amplifier, 1 Channel, 25/70v, 250W" 315-070304-131 (Reno 2024: one for 69 speakers; Truckee Meadows 2021: one a station); the ARXM switches it onto the zones | The Amplifier Schedule lists each Purvis amplifier the BOM buys once: channel 1, 250 W, its zones "through the ARXM", the sum of their taps and its load, input "Purvis SCU" (was 27 rows of 250 W, input "Paging interface") |
+| One amplifier output runs one line voltage | Bogen GA6A manual, Connections: "Do not use both the 25V and 70V terminals at the same time. Use only one type of speaker (25V or 70V) for all speakers." Purvis's amplifier and ARXM are both "25/70v" with one output | `job check`, `closet amps` and the Amplifier Schedule's Mode cell warn when 25 V and 70 V zones share one Purvis amplifier, and say to set one voltage or feed the 25 V zones from a second amplifier and ARXM |
+| Purvis's own paging mic | Round 3 gap 8: two Bogen NQ-ZPMS-G2 beside a Purvis SCU, and nothing warned. Purvis bills: "Handheld Wall Mount/Clip Mount Microphone" 315-032003-131-E (Reno 2024, 1 for 1 station) and 315-032001-131-E (Truckee Meadows 2021, 11 for 11 stations). Job 03 T-020 "M" row: device on the work surface, 2-gang box at +18", 3/4" conduit, "route cable as required by system". V48 note 4: the mics plug into the SCU | V50, Purvis's paging mic on the work surface, its jack box at 18 in, U7 to the SCU's mic input. A PH dropped on a job whose only paging head end is Purvis's takes V50; a Nyquist mic placed there gets a `job check` warning. Nightly labor gives it the Nyquist per-device hours |
+| `block find beacon` finds the beacon speaker | Round 3 gap 2: it listed only the LENS strobes ST-E and ST-I | A library Typical of another kind than the found Blocks' whose title holds every word is listed too, with the `block add` line |
+| A diagram is titled by its systems | Round 3 gap 9: C03 "Security Systems Diagram" on a paging and clocks job. Job 03's engineer titles by system: T-020 "Synchronized Clock and Overhead Paging Legend" | A System Diagram with no access, video, intercom or intrusion on it reads "Paging and Clock Systems Diagram", "Paging and LENS Systems Diagram" and so on |
+
+### Owner's calls (fix 181)
+
+- **Purvis mic number.** The 2024 bill keys 315-032003-131-E, the 2021 bill 315-032001-131-E. V50 keys the newer one.
+- **Purvis mic cable.** No Purvis source says what cable the mic takes or which SCU input it lands on. V50 shows the U7 balanced mic line and its note 1 prints TBD.
+- **Purvis mic labor.** No calculator has a Purvis mic row; it takes the Nyquist per-device hours (2 h), its mic line in that hour.
+- **Mixed voltages buy nothing more.** The warning tells you to pick one voltage or add an amplifier and ARXM; Plot does not buy a second amplifier on its own, since no Purvis source says whether one ARXM takes two amplifier inputs.
+- **A Purvis job is no Nyquist job.** With the mics on V50, nothing on job 03 names Nyquist, so its speakers and volume controls price on the LENS rows by themselves, the LENS tool rounds them up to whole days, and the four VAR1 strobes, which no paging calculator prices outside a Nyquist job, move to "No rate" (they were on the Nyquist device row, which the tester called wrong).
+- **Bogen amplifiers keep their zone row.** A Bogen amplifier's own "To Zone n Speakers" row beside the zone's home run stays, as decisions audit 5 and the merged tests (bughunt-17, kal612-fixes-143) pin.
+
+### Old tests updated with the owner's OK (2026-12-02)
+
+| Test (file:line) | Old value | New value | Evidence |
+| --- | --- | --- | --- |
+| test/systems-paging.test.ts:34 | the paging roster ends at V49 | it ends at V50 | Purvis's bills of material (Washoe County 2021 and 2024: the handheld paging mic, one a station); job 03 T-020 "M" row |
+| test/kal612-fixes-178.test.ts:128 | PA-1-01 prints A1 and U1 rows | PA-1-01 prints its A1 row only | Job 03 round 3 bug 2 and T-020 (one zone line, speaker box to box); the BOM already counts the line once |

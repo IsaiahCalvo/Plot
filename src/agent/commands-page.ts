@@ -32,6 +32,7 @@ import { withPlanRoomsCli } from "./plan-rooms-cli.ts";
 import { settleNotesForIssue } from "./notes-settle-cli.ts";
 import { pageItems } from "./page-items.ts";
 import { typedTitle } from "../document/recipes/generated.ts";
+import { buildDiagramModel } from "../document/system-page/diagram-model.ts";
 
 /**
  * Pages for agents (BUILD-PLAN slice 9): every page with what makes it and
@@ -98,7 +99,8 @@ function plotTitles(document: PlotDocument, sheet: Sheet, kind: PageKind): strin
     case "riser":
       return [riserLayout(document).pages[riserPageIndex(document, sheet)]?.title ?? "Riser"];
     case "systemDiagram":
-      return ["Security Systems Diagram", "System Diagram"];
+      // A page of paging and clocks takes its systems' names (diagram-model.ts titleOf, fixes 181).
+      return ["Security Systems Diagram", "System Diagram", buildDiagramModel(document as never).title];
     case "patching":
       return [PATCHING_TITLE];
     case "schedule":

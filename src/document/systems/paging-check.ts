@@ -13,6 +13,8 @@ import { findGear } from "../wall-fields/catalog.ts";
 import { tiesIntoExistingPaging } from "./paging-tie-in.ts";
 import { amplifierClosets } from "./paging-owner-gear.ts";
 import { nyquistAddOn, ownersNyquistHead } from "./paging-addon.ts";
+import { purvisAmps, purvisHeads, purvisVoltageWarning } from "./paging-purvis.ts";
+import { nyquistMicsOnPurvis, purvisOnlyHeads } from "./paging-purvis-mic.ts";
 import { ampChannels, ampProduct, ampZones, drawnChannels, deviceTapWatts, isAmplifier, isCommandSpeaker, isPagingSpeaker, isStationSpeaker, jobZoneCount, offeredTaps, pagingZones, speakerTap, tapWords, type Zone, zoneTapVoltageWarnings } from "./paging-zones.ts";
 
 /**
@@ -64,6 +66,7 @@ export function pagingChecks(host: SystemHost): SystemFinding[] {
     out.push(finding(P, "warn", "stationzone", `Take ${list} off ${amp.name}'s Zone field: ${idle.length === 1 ? "its" : "their"} classroom stations run from their NQ-E7030 bridge, not an amplifier channel.`, [amp]));
   }
   controllerCheck(out, host, amps);
+  purvisChecks(out, host);
   bundleCheck(out, host);
   // A speaker-only add-on ties into the owner's paging, so its speakers need no zone of Plot's (KAL-695, NWR7 blind test 05).
   const loose = speakers.filter((d) => !deviceField(d, "zone").trim() && !isStation(host, d) && !isCommandSpeaker(host, d) && !tiesIntoExistingPaging(host, d));
@@ -215,6 +218,25 @@ function bundleCheck(out: SystemFinding[], host: SystemHost): void {
     const holds = bundle.rating + 3 * packs;
     out.push(finding(P, "warn", "bundle", `${device.name}'s ${bundle.model}${packs ? ` with ${packs} zone pack${packs === 1 ? "" : "s"}` : ""} holds ${holds} zones, and it pages ${zones}.${next ? ` Use ${next.model} (${next.rating} zones), or add ${more} NQ-C4000PZK zone pack${more === 1 ? "" : "s"} (3 zones each).` : " Split the zones over two controllers."}`, [device]));
   }
+}
+
+/**
+ * A Purvis head end's amplifiers each run one line voltage (paging-purvis.ts purvisVoltageWarning), and its pages come
+ * from Purvis's own mic, not a Nyquist one (paging-purvis-mic.ts). Blind test set 11 job 03 gap 8 and bug 3 (fixes 181).
+ */
+function purvisChecks(out: SystemFinding[], host: SystemHost): void {
+  for (const head of purvisHeads(host)) {
+    const list = purvisAmps(host, head);
+    list.forEach((amp, at) => {
+      const words = purvisVoltageWarning(head, amp, list.length > 1 ? ` ${at + 1}` : "");
+      if (words) out.push(finding(P, "warn", `purvisvolts${at + 1}`, words, [head]));
+    });
+  }
+  const mics = nyquistMicsOnPurvis(host);
+  if (mics.length === 0) return;
+  const head = purvisOnlyHeads(host)[0]!;
+  const one = mics.length === 1;
+  out.push(finding(P, "warn", "purvismic", `${tagList(mics)} ${one ? "is a Bogen Nyquist paging mic" : "are Bogen Nyquist paging mics"}, and ${one ? "it does" : "they do"} not work with the Purvis head end ${head.name}: a Nyquist mic pages through a Nyquist controller, and the job has none. Give ${one ? "it" : "them"} Typical V50, Purvis's own paging mic.`, mics));
 }
 
 function controllerCheck(out: SystemFinding[], host: SystemHost, amps: readonly Device[]): void {

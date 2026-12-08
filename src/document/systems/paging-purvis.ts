@@ -96,3 +96,45 @@ export function purvisCountWords(counts: PurvisCounts): string {
   const n = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
   return `${counts.head.name} is a Purvis station alerting head end: its ARXM zone outputs feed the zones from Purvis's 250 W amplifiers, so it needs no Bogen amplifier. For ${n(counts.zoneNames.length, "zone")} (${counts.watts} W), ${n(counts.relays, "beacon relay")} and ${n(counts.dormRemotes.length, "dorm remote")}, it takes ${n(counts.arxm, "ARXM module")} (8 zones and 8 relays each), ${n(counts.drg, "DRG")} (8 ports each) and ${n(counts.amps, "250 W amplifier")} (loaded to 80% at most). The parts list buys them.`;
 }
+
+/** One of a Purvis head end's 250 W amplifiers: the zones its one output feeds through the ARXM, their watts and line voltages. */
+export type PurvisAmp = { readonly zones: readonly Zone[]; readonly watts: number; readonly volts: readonly (25 | 70)[] };
+
+/** A zone's line voltage: its speakers' taps, 70 V when they name none (closet amps reads it so). */
+const zoneVolts = (zone: Zone): (25 | 70)[] => (zone.lineVs.length ? [...new Set(zone.lineVs)].sort((a, b) => a - b) : [70]);
+
+/**
+ * The amplifiers a Purvis head end buys (purvisCounts), with the zones each feeds: in zone order, each loaded to 80% of
+ * 250 W before the next takes over. Purvis's bills buy "Amplifier, 1 Channel, 25/70v, 250W" (315-070304-131): one
+ * output, not a channel a zone, which the ARXM switches onto each zone (KAL-612 fixes 181, blind test set 11 job 03 bug
+ * 3: the Amplifier Schedule listed it as 27 channels of 250 W each).
+ */
+export function purvisAmps(host: SystemHost, head: Device): PurvisAmp[] {
+  const counts = purvisCounts(host, head);
+  const groups: Zone[][] = Array.from({ length: counts.amps }, () => []);
+  let at = 0, used = 0;
+  for (const zone of counts.zones) {
+    if (used + zone.watts > LOAD * PURVIS_AMP_WATTS && at < counts.amps - 1 && groups[at]!.length > 0) { at += 1; used = 0; }
+    used += zone.watts;
+    groups[at]!.push(zone);
+  }
+  return groups.map((zones) => ({
+    zones,
+    watts: Math.round(zones.reduce((sum, zone) => sum + zone.watts, 0) * 10) / 10,
+    volts: [...new Set(zones.flatMap(zoneVolts))].sort((a, b) => a - b),
+  }));
+}
+
+/**
+ * One amplifier output runs one line voltage. Bogen's GA6A manual: "Do not use both the 25V and 70V terminals at the
+ * same time. Use only one type of speaker (25V or 70V) for all speakers." Purvis's amplifier and ARXM are both "25/70v",
+ * one output each (Washoe County bills, 2021 and 2024). The words job check and the Amplifier Schedule give when 25 V
+ * and 70 V zones share one Purvis amplifier, or null.
+ */
+export function purvisVoltageWarning(head: Device, amp: PurvisAmp, which = ""): string | null {
+  if (amp.volts.length < 2) return null;
+  const low = amp.zones.filter((zone) => zoneVolts(zone).includes(25)).length;
+  const high = amp.zones.filter((zone) => zoneVolts(zone).includes(70)).length;
+  const n = (count: number) => `${count} ${count === 1 ? "zone" : "zones"}`;
+  return `${head.name}'s Purvis amplifier${which} feeds ${n(low)} at 25 V and ${n(high)} at 70 V, but one amplifier output runs one line voltage. Set every speaker on it to one voltage, or feed the 25 V zones from a second amplifier and ARXM.`;
+}

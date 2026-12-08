@@ -297,6 +297,10 @@ export const LABOR_RATES: readonly LaborRate[] = [
   // Nyquist CAT 6 run, 4.9 h each. An owner's call (rule-evidence-audit.md, fix 178).
   r("lens.dormRemote", "Paging", "Purvis dorm remote, hang on the wall", "dorm remote", h(5 / 6, "lens-install"), `${LENS_DB}!J94:K94 (LENSINSTALL1, as lens.clock)`),
   r("lens.dormRemote.run", "Paging", "Dorm remote CAT 6 run to its gateway port: pull and terminate both ends", "cable run", h(16 / 15, "cabling"), `${COPPER}!C158 (one data drop, as cabling.drop.1)`),
+  // A Purvis head end (V48: SCU, amplifier, ARXM, DRG in its rack). Purvis bills price the install as one lump sum and no
+  // EDC calculator has a Purvis row; the tester held the Nyquist controller's day and a half fair for the SCU (blind test
+  // set 11 job 03, round 3 gap 7), so it takes those hours under its own name (an owner's call, rule-evidence-audit.md).
+  r("lens.purvisHead", "Paging", "Purvis station alerting head end, install and set up (a day and a half)", "head end", h(12, "nq-install"), `${NQ}!E50:F50 (as nq.controller; no calculator has a Purvis row)`),
   r("lens.noiseSensor", "Paging", "Purvis noise sensor, its pair in the hour", "noise sensor", h(1, "lens-install"), `${LENS}!P92 (one device on a low-voltage line, as lens.volume)`),
   // A network volume controller under its own speaker (AXIS C8310 on V42): a single-gang box at light-switch height and a
   // few feet of lead from the speaker's I/O block, no home run (Worcester Addendum 3 Q21). No paging calculator has a row
