@@ -336,6 +336,37 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   font-variant-numeric: tabular-nums;
 }
 
+/* Issue 751: a mark already there when the job opened has no time. Once any
+   row has one, every row keeps a slot as wide as the longest clock time, so
+   the Layer column lines up. A long name gives way after its detail does. */
+.ml-list.has-times .ml-time {
+  min-width: 6.75ch;
+  text-align: right;
+}
+
+/* The name matters more than the Layer: with times showing, the Layer is the
+   one that cuts short ("Annotat…"). Its full name is in the filter. */
+.ml-list.has-times .ml-layer {
+  width: 52px;
+}
+
+/* With times: 14 + 5 + 52 + 54 + 20. */
+.ml-list.has-times .ml-type {
+  max-width: calc(100% - 145px);
+}
+
+/* A mark's own ink can be white on a light panel or navy on a dark one, so
+   its pill takes the edge grey ring that every swatch gets. */
+.ml-ink {
+  box-shadow: 0 0 0 1px var(--edge);
+}
+
+/* The panel is narrow: a tight step between the parts leaves the name room
+   for "Rectangle 100" beside the Layer and the time. */
+.ml-row {
+  gap: var(--sp-1);
+}
+
 /* Where he is: the accent dot, the fill and 12/500, as the open Sheet reads. */
 .hl-row.is-current {
   background: var(--accent-wash);
@@ -399,9 +430,21 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   color: var(--ink-muted);
 }
 
+/* The name never shrinks to make room for its detail: a shrink of a fraction
+   of a pixel cut "Text 1" to "Text…". It stops at what is left of the row
+   after the icon, pill, Layer, time and gaps (14 + 5 + 68 + 20). */
 .ml-type {
-  flex: none;
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: calc(100% - 107px);
+  overflow: hidden;
   color: var(--ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ml-detail:empty {
+  display: none;
 }
 
 .ml-detail {
@@ -413,9 +456,12 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   text-overflow: ellipsis;
 }
 
+/* One width on every row, at the right, so the column lines up whatever the
+   Layer is called. An empty detail takes no room, so the name gets it. */
 .ml-layer {
   flex: none;
-  max-width: 76px;
+  width: 68px;
+  margin-left: auto;
   overflow: hidden;
   color: var(--ink-faint);
   white-space: nowrap;

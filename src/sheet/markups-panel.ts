@@ -91,14 +91,41 @@ export function markupsSummaryRows(document: PlotDocument): string[][] {
   return rows;
 }
 
-/** When each Shape first appears in this session's history; "Earlier" when it was already there. */
+/**
+ * Each mark's name in the list: its kind, numbered in drawing order when the Page has more than one of that
+ * kind ("Line 1", "Line 2"), so six rows no longer all read "Line" (issue 751).
+ */
+function markNames(shapes: readonly Shape[]): Map<string, string> {
+  const words = shapes.map((shape) => kindOf(shape).word);
+  const totals = new Map<string, number>();
+  for (const word of words) totals.set(word, (totals.get(word) ?? 0) + 1);
+  const counts = new Map<string, number>();
+  const names = new Map<string, string>();
+  shapes.forEach((shape, index) => {
+    const word = words[index]!;
+    const n = (counts.get(word) ?? 0) + 1;
+    counts.set(word, n);
+    names.set(shape.id, (totals.get(word) ?? 0) > 1 ? `${word} ${n}` : word);
+  });
+  return names;
+}
+
+/** The mark's own ink as a small pill beside its name; a color that isn't a plain CSS color shows none. */
+function inkPill(color: string): string {
+  return /^(#[0-9a-f]{3,8}|[a-z]+)$/i.test(color) ? `<i class="pp-pill ml-ink" style="background:${color}" aria-hidden="true"></i>` : "";
+}
+
+/**
+ * When each Shape first appears in this session's history. A mark already there when the job opened has no
+ * time: "Earlier" on every row told you nothing (issue 751).
+ */
 function addedTimes(sheet: Sheet): Map<string, string> {
   const steps = (historyFacts.peek()?.timeline() ?? []).filter((entry) => entry.offset <= 0);
   const seen = new Map<string, string>();
   steps.forEach((entry, index) => {
     const there = entry.document.sections.flatMap((section) => section.sheets).find((item) => item.id === sheet.id)
       ?? entry.document.sections.flatMap((section) => section.sheets).find((item) => item.shapes === sheet.shapes);
-    const when = index === 0 ? "Earlier" : clockTime(entry.at);
+    const when = index === 0 ? "" : clockTime(entry.at);
     for (const shape of there?.shapes ?? []) {
       if (!seen.has(shape.id)) seen.set(shape.id, when);
     }
@@ -152,13 +179,15 @@ export function renderMarkupsListHtml(input: { document: PlotDocument; sheet: Sh
   const picked = new Set(selectionItems(input.document.selection).filter((item) => item.kind === "shape").map((item) => item.id));
   const layers = new Map(input.document.layers.map((layer) => [layer.id, layer.name]));
   const added = addedTimes(sheet);
+  const names = markNames(sheet.shapes);
   const rows = sheet.shapes.map((shape) => {
     const kind = kindOf(shape);
+    const name = names.get(shape.id) ?? kind.word;
     const detail = detailOf(shape);
     const layer = layers.get(shape.layerId) ?? "";
-    const hay = `${kind.word} ${detail} ${layer}`.toLowerCase();
+    const hay = `${name} ${detail} ${layer}`.toLowerCase();
     return `<li data-markup-group="${kind.group}" data-markup-hay="${esc(hay)}"><button type="button" class="ml-row${strayShapes.has(shape.id) ? " is-stray" : ""}" data-markup="${esc(shape.id)}" aria-pressed="${picked.has(shape.id)}">
-      ${icon(strayShapes.has(shape.id) ? "warn" : kind.glyph, 14)}<span class="ml-type">${esc(kind.word)}</span><span class="ml-detail"${detail ? ` title="${esc(detail)}"` : ""}>${esc(detail)}</span>
+      ${icon(strayShapes.has(shape.id) ? "warn" : kind.glyph, 14)}${inkPill(shape.stroke.color)}<span class="ml-type">${esc(name)}</span><span class="ml-detail"${detail ? ` title="${esc(detail)}"` : ""}>${esc(detail)}</span>
       <span class="ml-layer">${esc(layer)}</span><span class="ml-time num">${esc(added.get(shape.id) ?? "")}</span></button></li>`;
   }).join("");
   const options = GROUPS.map(([id, label]) => `<option value="${id}" ${id === filter.group ? "selected" : ""}>${label}</option>`).join("");
@@ -169,7 +198,7 @@ export function renderMarkupsListHtml(input: { document: PlotDocument; sheet: Sh
     </div>
     ${strayHtml(input.document, sheet, strays)}
     <div class="ml-foot"><p class="ml-count" data-markup-count></p>${exportButton(input.document)}</div>
-    ${sheet.shapes.length ? `<ol class="ml-list">${rows}</ol>` : `<p class="empty-line">Nothing drawn on this Page yet.</p>`}
+    ${sheet.shapes.length ? `<ol class="ml-list${sheet.shapes.some((shape) => added.get(shape.id)) ? " has-times" : ""}">${rows}</ol>` : `<p class="empty-line">Nothing drawn on this Page yet.</p>`}
   </div>`;
 }
 
