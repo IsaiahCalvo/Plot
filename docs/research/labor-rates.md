@@ -300,7 +300,7 @@ listed there too, by its doors (fixes 165); it is never priced as the door's loc
 - `cabling.wap`, 0.56 h a WAP, and `cabling.backbone.copper`, 16/15 h each 4 pairs times the riser factor: owner's
   calls (rule-evidence-audit.md, fix 176).
 - `nq.device.install`, 1 h at the Nyquist cabling crew, for an owner-furnished Nyquist device.
-- `net.volume`, 0.25 h at the Nyquist cabling crew, for a network volume controller under its own speaker (AXIS C8310 on
+- `nq.volume`, 0.25 h at the Nyquist cabling crew, for a network volume controller under its own speaker (AXIS C8310 on
   V42): an owner's call (rule-evidence-audit.md, fix 180). An Axis PoE paging device takes `nq.device` or
   `nq.device.install` and `nq.run` on any job (fix 180).
 - Proof on the blind test jobs: job 01 271.7 h to 369.7 h (99 cables on 55 wallplates, 83 h of drops and testing);

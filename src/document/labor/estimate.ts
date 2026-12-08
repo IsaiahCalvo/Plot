@@ -1769,7 +1769,7 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
     if ((nyquist && !analog) || networkPaging(doc, device, ctx.drawn.get(device.id) ?? [])) {
       t.add(isOwnerFurnished(device) ? "nq.device.install" : "nq.device", 1, ctx.tag(device));
       t.add("nq.run", newRunCount(own, true), ctx.tag(device));
-      if (legs.length) t.add("net.volume", legs.length, ctx.tag(device));
+      if (legs.length) t.add("nq.volume", legs.length, ctx.tag(device));
       // An amplifier's zone run is speaker wire too: in the speakers' hours, below.
       analogWire += wireRuns(own);
       continue;

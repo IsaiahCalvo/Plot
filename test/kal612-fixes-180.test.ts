@@ -41,7 +41,7 @@ afterAll(() => void setNightlyForRun(null));
 type Rows = { groups: { heading: string; rows: { cells: Record<string, string> }[] }[] };
 const rowsOf = async (job: string, schedule: string) => ((await ok("schedule", "show", job, schedule)) as Rows).groups.flatMap((group) => group.rows.map((row) => row.cells));
 type Line = { rate: string; qty: number; hours: number | null; devices: string[] };
-type Labor = { lines: Line[]; noRate: { item: string }[]; notes: string[] };
+type Labor = { calculators: string[]; lines: Line[]; noRate: { item: string }[]; notes: string[] };
 
 describe("fix 180: Axis network audio", { timeout: 300_000 }, () => {
   it("runs the volume controller's lead from its speaker, down the wall, on its own cable code (B1)", async () => {
@@ -74,10 +74,12 @@ describe("fix 180: Axis network audio", { timeout: 300_000 }, () => {
     expect(by["nq.device.install"]!.devices.filter((tag) => /^DS-/.test(tag))).toHaveLength(2);
     // One CAT 6 a device: two display speakers, two strobe speakers and the console.
     expect(by["nq.run"]!.qty).toBe(5);
-    expect(by["net.volume"]).toMatchObject({ qty: 2, hours: 0.5 });
+    // The volume line sits with the other paging rows, so turning off the access calculator never drops it.
+    expect(by["nq.volume"]).toMatchObject({ qty: 2, hours: 0.5, calculator: "nyquist" });
+    expect(labor.calculators).not.toContain("access");
     expect(labor.notes.join(" ")).not.toMatch(/speaker wire run/);
     expect(labor.noRate.map((row) => row.item)).toEqual([]);
-    expect(LABOR_RATES.find((rate) => rate.id === "net.volume")).toMatchObject({ crew: "nq-cable", per: "volume controller" });
+    expect(LABOR_RATES.find((rate) => rate.id === "nq.volume")).toMatchObject({ crew: "nq-cable", per: "volume controller" });
   });
 
   it("asks no amplifier for a zone of PoE speakers (B4)", async () => {
