@@ -301,7 +301,8 @@ export function cableTag(rule: string, device: Pick<Device, "buildingFloor" | "s
 /** The cables a Device's Typical runs home: its wiring's cables that leave the box. */
 export function homeRuns(typical: Typical | null): WiringCable[] {
   const cables = typical?.wiring?.cables ?? [];
-  return cables.filter((cable) => !cable.inBox && !cable.inRack && !cable.from);
+  // A run drawn for the far Device is that Device's own row (a Purvis rack's noise sensor pair, KAL-612 fixes 178).
+  return cables.filter((cable) => !cable.inBox && !cable.inRack && !cable.from && !cable.fieldRun);
 }
 
 export function cableTypeOf(host: Pick<SetScheduleHost, "cableTypes">, code: string): CableType | undefined {

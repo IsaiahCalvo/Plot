@@ -1,4 +1,5 @@
 import { mediaChainLegs } from "../typical-gen/media-chain.ts";
+import { isPurvisHead } from "../systems/paging-purvis-head.ts";
 import { rawRunAllowanceFt } from "../cable-allowances.ts";
 import { withMonitorBoardWords } from "../monitor-board-words.ts";
 import { cableWords } from "../cable-words.ts";
@@ -199,7 +200,8 @@ const POWER_HOME = /power supply|\blps\b|power distribution/i;
 function onPagingHead(host: SetScheduleHost, device: Device, text: string): string {
   const head = pagingHeadFor(host as unknown as LandHost, device);
   if (!head || !text.startsWith(`${head.name} port `)) return text;
-  const model = headSwitchOf(typicalOfDevice(host as never, head)).model;
+  // A dorm remote lands on the Purvis head end's Dorm Remote Gateway: "PA-2-01 DRG port 3".
+  const model = isPurvisHead(host as never, head) ? "DRG" : headSwitchOf(typicalOfDevice(host as never, head)).model;
   return text.replace(`${head.name} port `, `${head.name} ${model} port `);
 }
 
@@ -744,8 +746,20 @@ function whereMeasured(host: SetScheduleHost, device: Device, run: LinkRun | nul
     const location = deviceField(onDevice, "location").trim();
     const measured = run?.lengthFt === undefined ? deviceHomeFeet(host, device, onDevice) : null;
     const length = run?.lengthFt !== undefined ? { length: `${run.lengthFt} ft`, feet: run.lengthFt, pathway: run.pathway ? "Drawn route" : "" } : measured?.feet != null ? { length: `${measured.feet} ft`, feet: measured.feet, pathway: measured.pathway } : { length: "", feet: null, pathway: run?.pathway ? "Drawn route" : "" };
-    return { closet: location ? `${onDevice.name}, ${location}` : onDevice.name, ...length };
+    const closet = location ? `${onDevice.name}, ${location}` : onDevice.name;
+    // A paging head end in the Device's own closet, on another floor's plan (a dorm remote on floor 1 to the Purvis
+    // rack's DRG in the floor 2 server room): it measures as its run to that closet does (KAL-612 fixes 178).
+    if (length.feet === null && run?.lengthFt === undefined && onDevice === pagingHeadFor(host as unknown as LandHost, device) && homeClosetOf(host, onDevice)?.id === homeClosetOf(host, device)?.id) {
+      const there = whereInCloset(host, device, null, toSwitch);
+      if (there.feet !== null) return { ...there, closet };
+    }
+    return { closet, ...length };
   }
+  return whereInCloset(host, device, run, toSwitch);
+}
+
+/** Where a cable that lands on no Device out on the plan ends, and how long it is. */
+function whereInCloset(host: SetScheduleHost, device: Device, run: LinkRun | null, toSwitch: boolean): Where {
   const radio = run && runClosetOf(host, run) ? null : radioAtFarEnd(host, device);
   if (radio) return radio;
   const door = atTheDoorPanel(host, device, run, toSwitch);

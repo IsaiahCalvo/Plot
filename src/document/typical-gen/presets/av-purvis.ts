@@ -167,7 +167,7 @@ const cord = (id: string, from: string, port: string, to: string) => ({
   cable: { id, code: "", tickText: "CAT6 Patch Cord", from, plugTo: to, inRack: true, conductors: [] },
   line: { cable: id, from: { part: from, lands: [port] }, drops: [{ part: to, lands: ["ETH"] }] },
 });
-const pair = (id: string, code: string, label: string, home: string) => ({ id, code, label, home, conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] });
+const pair = (id: string, code: string, label: string, home: string, fieldRun = false) => ({ id, code, label, home, ...(fieldRun ? { fieldRun } : {}), conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] });
 const CORDS = [cord("PC1", "SCU", "LAN1", "ARXM"), cord("PC2", "SCU", "LAN2", "DRG")];
 const RACK_LAYOUT = [
   [{ part: "SCU", words: "Purvis SCU", w: 19, h: 3.5 }],
@@ -192,9 +192,11 @@ export const PURVIS_HEAD_V48: TypicalSpec = {
     { id: "AU", code: "", tickText: "Audio Pair", inRack: true, conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] },
     { id: "LI", code: "", tickText: "18/2 in Rack", inRack: true, conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] },
     pair("Z1", "U1", "ZN-yy-01", "To Zone 1 Speakers"),
-    pair("LT", "U3", "SA-yy-zz", "To Zone 1 Beacon Light Pairs"),
-    pair("NS", "U4", "NS-xx-yy", "From Ambient Noise Sensor"),
-    { id: "DR", code: "A1", label: "DR-xx-yy", home: "To Dorm Remote", plugTo: "DRG", conductors: [] },
+    // The beacon pairs, noise sensor pairs and dorm remote CAT6 are drawn landing here, but each is its own Device's run
+    // and tag (V45, V47, V46): the head end prints no copy of them (KAL-612 fixes 178, blind test set 11 job 03 bug 4).
+    pair("LT", "U3", "SA-yy-zz", "To Zone 1 Beacon Light Pairs", true),
+    pair("NS", "U4", "NS-xx-yy", "From Ambient Noise Sensor", true),
+    { id: "DR", code: "A1", label: "DR-xx-yy", home: "To Dorm Remote", plugTo: "DRG", fieldRun: true, conductors: [] },
   ],
   avLines: [
     ...CORDS.map((c) => c.line),

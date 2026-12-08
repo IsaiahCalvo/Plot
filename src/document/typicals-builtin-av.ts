@@ -12,7 +12,7 @@ import { emptyOperation, type Typical, type TypicalPart } from "./typicals.ts";
  * default cables taken from the preset, so they drop into a job like A1.
  */
 
-const MAKERS = ["EDC", "Verkada", "Bogen Nyquist", "Bogen", "Algo", "Viking", "Grandstream", "TP-Link", "Middle Atlantic", "AtlasIED", "JBL", "Shure", "Alesis", "QSC", "Crown", "Symetrix", "RDL"];
+const MAKERS = ["EDC", "Purvis", "Verkada", "Bogen Nyquist", "Bogen", "Algo", "Viking", "Grandstream", "TP-Link", "Middle Atlantic", "AtlasIED", "JBL", "Shure", "Alesis", "QSC", "Crown", "Symetrix", "RDL"];
 
 /** "Bogen, 8 in Ceiling Speaker, 25/70 V, S86T725PG8WBR" -> maker, description, part number (the key list re-joins them). */
 function keyedPart(key: number, p: PartSpec): TypicalPart {
@@ -29,7 +29,8 @@ const titleOf = (spec: TypicalSpec) => spec.title.replace(/^.*?Type V\d+:?\s+/, 
 function avTypical(spec: TypicalSpec): Typical {
   const keys = keyNumbers(spec);
   const number = Number(spec.code.slice(1));
-  const codes = [...new Set(spec.cables.map((c) => c.code).filter((c) => /^(U\d+H?|A1)$/.test(c)))];
+  // A run drawn for the far Device (a Purvis rack's dorm remote CAT6) is that Device's, not the head end's own.
+  const codes = [...new Set(spec.cables.filter((c) => !c.fieldRun).map((c) => c.code).filter((c) => /^(U\d+H?|A1)$/.test(c)))];
   const rule = spec.cables.find((c) => c.label)?.label ?? "";
   return {
     id: `lib-av-${spec.code.toLowerCase()}`,

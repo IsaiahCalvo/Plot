@@ -69,6 +69,16 @@ export function installRow(typical: Typical, row: TypicalPart): boolean {
   return INSTALL_ROW.test(`${row.description} ${row.partNumber}`) && !DOOR_HARDWARE_ROW.test(row.description);
 }
 
+/**
+ * A surge protector on a Device's cable: the installer's, as the cable and its box are, never part of what the owner hands
+ * over. DLMS bid 8589-M6 p.1 (blind test set 11 job 04, bug B5): "Cameras, mounts, and illuminators will be provided by
+ * the WPS. All other materials will be provided by the Vendor", yet the Ditek DTK-MRJPOES printed owner furnished.
+ * Yonkers School 35 (set 7 job 02, spec 1.01 b): the owner furnishes the devices and controllers, the contractor the rest.
+ */
+function surgeRow(typical: Typical, row: TypicalPart): boolean {
+  return rowKind(typical, row) === "surgeProtector" || /\bsurge\b/i.test(`${row.description} ${row.partNumber}`);
+}
+
 /** A door hardware row (lock, strike, maglock, exit device, power transfer, operator): left as the Typical has it. */
 function doorHardwareRow(typical: Typical, row: TypicalPart): boolean {
   const kind = rowKind(typical, row);
@@ -82,7 +92,7 @@ function doorHardwareRow(typical: Typical, row: TypicalPart): boolean {
  */
 export function ownerHoldsPart(host: OverrideHost, typical: Typical, row: TypicalPart, device: Device): boolean {
   if (!jobOwnerFurnishes(host) || statusOf(device) !== "owner") return false;
-  if (row.existing || installRow(typical, row) || doorHardwareRow(typical, row) || POWER_ROW.test(row.description)) return false;
+  if (row.existing || installRow(typical, row) || doorHardwareRow(typical, row) || POWER_ROW.test(row.description) || surgeRow(typical, row)) return false;
   return true;
 }
 
