@@ -162,12 +162,12 @@ function snapHtml(pageScaled = false): string {
         <div class="polar-steps" role="group" aria-label="Step along guides">${snapSteps}</div>
         <div class="menu-rule"></div>
         <p class="menu-group">Marks to snap to</p>
-        ${SNAP_LEGEND.map(([kind, label]) => {
+        <div class="snap-legends" role="group" aria-label="Marks to snap to">${SNAP_LEGEND.map(([kind, label]) => {
           // Each mark is its own switch, AutoCAD's object snap list (curve fillet slice).
           const kindOn = isSnapKindOn(kind);
           const how = SNAP_HOW[kind];
           return `<button type="button" class="menu-item is-check snap-legend" role="menuitemcheckbox" data-snap-kind="${kind}" aria-checked="${kindOn}"${how ? ` data-tip="${escapeHtml(how)}" data-tip-side="left"` : ""}>${icon("check", 14)}${legendGlyph(kind)}<span>${label}</span></button>`;
-        }).join("")}
+        }).join("")}</div>
       </div>
     </span>`;
 }
@@ -183,6 +183,21 @@ function plainScaleHtml(current: string | null): string {
   const rows = PLAIN_SCALES.map((label) => `<button type="button" class="polar-step plain-scale" role="menuitemradio" data-plain-scale="${escapeHtml(label)}" aria-checked="${current === label}">${escapeHtml(label)}</button>`).join("");
   const clear = current ? `<button type="button" class="menu-item" role="menuitem" data-plain-scale=""><span>No scale</span></button>` : "";
   return `<p class="menu-note">No floor plan: pick the scale it prints at.</p><div class="plain-scales" role="group" aria-label="Drawing Scale">${rows}</div>${clear}`;
+}
+
+/**
+ * The set zoom levels, three to a row and smallest first, as the Snap menu's steps. One row each ran the menu
+ * past a 1279 x 712 window, the size issue 719 was found at.
+ */
+function zoomStepsHtml(): string {
+  const levels = ZOOM_CHOICES.filter((choice) => typeof choice === "number" || choice === "actual")
+    .map((choice) => ({ choice, level: choice === "actual" ? 1 : (choice as number) }))
+    .sort((a, b) => a.level - b.level);
+  const cells = levels.map(({ choice, level }) => {
+    const words = `${Math.round(level * 100)}%`;
+    return `<button type="button" class="polar-step zoom-step" role="menuitem" data-zoom-choice="${choice}" aria-label="Zoom to ${words}">${words}</button>`;
+  }).join("");
+  return `<div class="zoom-steps" role="group" aria-label="Zoom to">${cells}</div>`;
 }
 
 /**
@@ -213,7 +228,7 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
         <button type="button" class="menu-item" role="menuitem" data-zoom-extents><span>Zoom extents</span><kbd>${ZOOM_EXTENTS_ALIAS} ↵</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-zoom-window><span>Zoom window</span><kbd>${ZOOM_WINDOW_ALIAS} ↵</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-zoom-previous><span>Zoom previous</span><kbd>${ZOOM_PREVIOUS_ALIAS} ↵</kbd></button>
-        ${rows(ZOOM_CHOICES.slice(3))}
+        ${zoomStepsHtml()}
         <div class="menu-rule"></div>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-minimap-toggle aria-checked="${minimapOn()}">${icon("check", 14)}<span>Minimap</span><kbd>${keyText("minimap")}</kbd></button>
         <div class="menu-rule"></div>

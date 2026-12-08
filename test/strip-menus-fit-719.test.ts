@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 
 const read = (file: string) => readFileSync(path.join(__dirname, "..", file), "utf8");
 
-/** #719: at 1280 x 800 the Snap menu's help and the zoom menu's last scales sat under the bar. */
-describe("the Snap and zoom menus fit a 1280 x 800 window", () => {
+/** #719: at 1279 x 712 the Snap menu's last marks and the zoom menu's last scales sat under the bar. */
+describe("the Snap and zoom menus fit a 1279 x 712 window", () => {
   const zoom = read("src/shell/zoom-control.ts");
   const css = read("src/styles/chrome.css");
 
@@ -22,5 +22,20 @@ describe("the Snap and zoom menus fit a 1280 x 800 window", () => {
     expect(zoom).toContain('<div class="plain-scales" role="group" aria-label="Drawing Scale">');
     expect(zoom).toContain('class="polar-step plain-scale" role="menuitemradio" data-plain-scale=');
     expect(css).toMatch(/\.plain-scales \{\s*display: grid;\s*grid-template-columns: 1fr 1fr;/);
+  });
+
+  it("puts the set zoom levels three to a row, smallest first", async () => {
+    const { renderZoomControlHtml } = await import("../src/shell/zoom-control.ts");
+    const html = renderZoomControlHtml({ scaleLabel: `1/8" = 1'-0"` });
+    const steps = /<div class="zoom-steps" role="group" aria-label="Zoom to">([^]*?)<\/div>/.exec(html)?.[1] ?? "";
+    expect([...steps.matchAll(/data-zoom-choice="([^"]+)"/g)].map((m) => m[1])).toEqual(["0.5", "0.75", "actual", "1.5", "2", "4"]);
+    expect(steps).toContain('aria-label="Zoom to 100%">100%</button>');
+    expect(css).toMatch(/\.zoom-steps \{\s*display: grid;\s*grid-template-columns: repeat\(3, 1fr\);/);
+  });
+
+  it("lays the marks to snap to in two columns, in a menu that never passes the window", () => {
+    expect(zoom).toContain('<div class="snap-legends" role="group" aria-label="Marks to snap to">');
+    expect(css).toMatch(/\.snap-legends \{\s*display: grid;\s*grid-template-columns: 1fr 1fr;/);
+    expect(css).toMatch(/\.popover\.strip-menu\.snap-menu \{\s*width: min\(400px, calc\(100vw - 16px\)\);/);
   });
 });
