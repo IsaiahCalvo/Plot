@@ -80,7 +80,10 @@ function trap(modal: HTMLElement): void {
   const fromMenu = recentMenuSpot();
   // A dialog that put the caret in itself before the trap came (Keyboard shortcuts, About) goes back to what had it before.
   const active = document.activeElement;
-  const was = active && modal.contains(active) ? lastOutside : { el: active, keys: active instanceof HTMLElement && active.matches(":focus-visible") };
+  // Opened by a key (Enter on a button the mouse focused, a shortcut) counts as the keyboard too: closing
+  // by Escape or by Enter on Cancel went to the plan, not back to Issue Revision (#853).
+  const outside = active && modal.contains(active) ? lastOutside : { el: active, keys: active instanceof HTMLElement && active.matches(":focus-visible") };
+  const was = { el: outside.el, keys: outside.keys || lastInputWasKey };
   // A repaint can swap a dialog for its copy while the old one is still up:
   // the copy goes back where the dialog it replaces would have, not to
   // whatever had the focus when the copy came.
@@ -170,6 +173,9 @@ const homes = new WeakMap<HTMLElement, { home: ReturnType<typeof returnSpot>; by
 /** The dialog let go of last, for its copy when the repaint puts the copy up just after. */
 let lastReleased: { name: string; homing: { home: ReturnType<typeof returnSpot>; byKeys: boolean }; at: number } | null = null;
 
+/** Whether the last thing he did was press a key, not point: a dialog opened by a key goes back where it came from. */
+let lastInputWasKey = false;
+
 /** What had the focus last outside any dialog, and whether the keyboard put it there. */
 let lastOutside: { el: Element | null; keys: boolean } = { el: null, keys: false };
 
@@ -182,6 +188,14 @@ export function bindModalTraps(): void {
     (event) => {
       const el = event.target;
       if (el instanceof HTMLElement && !el.closest(MODAL)) lastOutside = { el, keys: el.matches(":focus-visible") };
+    },
+    true,
+  );
+  document.addEventListener("pointerdown", () => (lastInputWasKey = false), true);
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (!["Shift", "Control", "Alt", "Meta"].includes(event.key)) lastInputWasKey = true;
     },
     true,
   );

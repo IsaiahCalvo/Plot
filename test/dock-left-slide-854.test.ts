@@ -28,3 +28,17 @@ describe("#854: the dock moves in one glide with the left panel", () => {
     expect(slide).toContain("  release();\n  window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: false }));");
   });
 });
+
+describe("#854 at 1280: a dock that changes rows fades into its new shape", () => {
+  const chrome = read("src/shell/bind-chrome.ts");
+
+  it("reads the dock where it stands before the panel's state changes", () => {
+    expect(chrome).toContain('if (!phone && frame.classList.contains("is-left-open") !== leftShown) noteDockShown(frame);');
+  });
+
+  it("fades a still copy of the old rows out where they stood, and the new rows in as they ride", () => {
+    expect(chrome).toContain("if (dock && dockWas && dockRows(dock) !== dockWas.rows) crossFadeDock(frame, dock, dockWas.rect, timing);");
+    expect(chrome).toContain('ghost.removeAttribute("data-dock");');
+    expect(chrome).toContain("dock.animate([{ opacity: 0 }, { opacity: 1 }], timing);");
+  });
+});

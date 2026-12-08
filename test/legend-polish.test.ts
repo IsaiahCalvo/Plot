@@ -73,8 +73,7 @@ describe("the Legend rows window lists the rows as they print", () => {
     const next = run(twoKinds, { type: "editFront", edit: { field: "legendWords", blockId: row.blockId, words: "Outdoor dome", symbol: exterior.figure } });
     expect(next.overrides?.[legendLineWordsKey(row.blockId, exterior.figure)]?.value).toBe("Outdoor dome");
     const after = legendSymbolRows(next, { merge: false }).rows.filter((item) => item.blockId === row.blockId);
-    expect(after.find((item) => item.symbol === "camera-ext@CD63-E")!.name).toBe("Outdoor dome");
-    expect(after.find((item) => item.symbol === "cameraDome@CD53")!.name).toBe("Fixed dome camera, interior (CD53)");
+    expect(after.map((item) => item.name)).toEqual(["Outdoor dome", "Fixed dome camera, interior (CD53)"]);
     expect(overrideRows(next).some((item) => item.used && item.words.includes("Outdoor dome"))).toBe(true);
   });
 });

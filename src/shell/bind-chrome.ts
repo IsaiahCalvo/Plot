@@ -26,7 +26,7 @@ import { matchesShortcut, type ShortcutId } from "./keymap.ts";
 import { bindTooltips, hideTooltip } from "./tooltip.ts";
 import { bindFieldGuard } from "./field-guard.ts";
 import { bindLeftPanelResize, HOLD_FITS_EVENT } from "./panel-resize.ts";
-import { reducedMotion } from "./dialog-fade.ts";
+import { ghostOf, reducedMotion } from "./dialog-fade.ts";
 import { motionMs } from "./motion-time.ts";
 import { glideFrom } from "./flip-glide.ts";
 import { fitDockNow } from "./dock-fit.ts";
@@ -734,6 +734,8 @@ export function applyChromeState(root: ParentNode = document): void {
   adoptRenameForm(frame, breakpoint);
   const phone = breakpoint === "phone";
   const leftShown = phone ? state.phoneStop === "sheets" || state.phoneStop === "stencil" || state.phoneStop === "layers" : state.leftPanel !== null;
+  // The left panel is about to open or shut: where the dock stands now, for its slide (holdBarsForPanelSlide).
+  if (!phone && frame.classList.contains("is-left-open") !== leftShown) noteDockShown(frame);
   frame.classList.toggle("is-left-open", leftShown);
   frame.dataset.openPane = state.leftPanel ?? "";
   frame.dataset.phoneOpen = state.phoneStop ?? "";
@@ -905,6 +907,42 @@ let writeBars: ((atEnd?: boolean) => void) | null = null;
  */
 let shiftShown: number | null = null;
 
+/** The dock as it stands on screen, read as the left panel's state changes, before anything moves. */
+let dockShown: { rect: DOMRect; rows: string } | null = null;
+
+/** Which way the dock is laid out: one row, folded, or folded onto two rows. */
+function dockRows(dock: Element): string {
+  return `${dock.classList.contains("is-fold")}/${dock.classList.contains("is-wrap")}`;
+}
+
+function noteDockShown(frame: HTMLElement): void {
+  const dock = frame.querySelector<HTMLElement>("[data-dock]");
+  if (!dock || typeof requestAnimationFrame !== "function") return;
+  dockShown = { rect: dock.getBoundingClientRect(), rows: dockRows(dock) };
+  requestAnimationFrame(() => {
+    dockShown = null;
+  });
+}
+
+/**
+ * The dock changes rows for where the slide ends (1280 wide: one row with the panel shut, two with it
+ * open). Its new shape rides with the room from the first frame and fades in, while a still copy of
+ * the old one fades out where it stood, so it never jumps 63px before the panel moves (#854).
+ */
+function crossFadeDock(frame: HTMLElement, dock: HTMLElement, was: DOMRect, timing: KeyframeAnimationOptions): void {
+  if (typeof dock.animate !== "function" || was.width <= 0) return;
+  const ghost = ghostOf(dock);
+  ghost.removeAttribute("data-dock");
+  ghost.setAttribute("data-paint-kept", "");
+  Object.assign(ghost.style, { position: "fixed", left: `${was.left}px`, top: `${was.top}px`, width: `${was.width}px`, height: `${was.height}px`, margin: "0", zIndex: "7", pointerEvents: "none" });
+  frame.append(ghost);
+  const out = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: timing.duration, easing: "cubic-bezier(0.32, 0, 0.67, 0)", fill: "forwards" });
+  const done = (): void => ghost.remove();
+  out.finished.then(done, done);
+  window.setTimeout(done, Number(timing.duration ?? 200) + 200);
+  dock.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+}
+
 function noteShiftShown(frame: HTMLElement): void {
   if (shiftShown !== null || typeof requestAnimationFrame !== "function") return;
   shiftShown = Number.parseFloat(frame.style.getPropertyValue("--dock-shift")) || 0;
@@ -1045,9 +1083,12 @@ export function holdBarsForPanelSlide(frame: HTMLElement, opening: boolean, timi
   const bar = frame.querySelector<HTMLElement>(".region-tool-bar");
   const shiftNow = (): number => Number.parseFloat(frame.style.getPropertyValue("--dock-shift")) || 0;
   const was = shiftShown ?? shiftNow();
+  const dockWas = dockShown;
   frame.classList.add("is-left-sliding");
   // The dock folds or unfolds for the end now, once, not on whichever frame the room passes its width.
   fitDockNow();
+  const dock = frame.querySelector<HTMLElement>("[data-dock]");
+  if (dock && dockWas && dockRows(dock) !== dockWas.rows) crossFadeDock(frame, dock, dockWas.rect, timing);
   writeBars?.(true);
   const by = was - shiftNow();
   // Opening, the room narrows and held the bar in by its max width on each frame, so the tools moved

@@ -28,3 +28,13 @@ describe("#853: every Tab inside a dialog stays in the dialog, in Safari too", (
     expect(pkg.dependencies.tabbable).toBe("^6.5.0");
   });
 });
+
+describe("#853: a dialog opened by a key goes back to what opened it", () => {
+  const trap = read("src/shell/modal-trap.ts");
+
+  it("counts Enter on a button as the keyboard, even when the button had no keyboard ring", () => {
+    expect(trap).toContain("const was = { el: outside.el, keys: outside.keys || lastInputWasKey };");
+    expect(trap).toContain('document.addEventListener("pointerdown", () => (lastInputWasKey = false), true);');
+    expect(trap).toContain('if (!["Shift", "Control", "Alt", "Meta"].includes(event.key)) lastInputWasKey = true;');
+  });
+});
