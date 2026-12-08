@@ -13,6 +13,7 @@ import { inviteMailWords, newInviteRow, newInviteToken, readProjectInvite, type 
 
 import { AUTH_STORAGE_KEY, kalvoeSharedAuthStorage, storedSuiteUserId } from "./kalvoe-shared-auth-storage.ts";
 import { SURVEY_URL, SURVEY_KEY } from "./suite-config.ts";
+import { microsoftGraphScopes } from "./microsoft-scopes.ts";
 
 export type SuiteState = {
   /** False until the saved session has been read. */
@@ -155,7 +156,7 @@ export async function signIn(email: string, password: string, captchaToken?: str
 
 export type OAuthProvider = "google" | "azure";
 
-export const microsoftGraphScopes = "User.Read Files.ReadWrite.All Sites.ReadWrite.All offline_access";
+export { microsoftGraphScopes };
 
 export function suiteMicrosoftToken(session: Pick<Session, "provider_token" | "user"> | null): string | undefined {
   return session?.user.app_metadata.provider === "azure" ? session.provider_token || undefined : undefined;
@@ -259,9 +260,16 @@ export async function removeJob(jobId: string): Promise<string | null> {
 
 /** The live person invites to a Project (owners only: Survey's row rules hide the rest). */
 export async function listProjectInvites(projectId: string): Promise<{ invites: ProjectInvite[] } | { problem: string }> {
-  const { data, error } = await suite().from("project_invites").select("id,target_email,role,intended_role,expires_at,accepted_at,revoked_at,created_at").eq("project_id", projectId).is("revoked_at", null).order("created_at", { ascending: true });
+  const { data, error } = await suite().from("project_invites").select("id,target_email,role,intended_role,expires_at,accepted_at,accepted_by,accepted_role,revoked_at,created_at").eq("project_id", projectId).is("revoked_at", null).order("created_at", { ascending: true });
   if (error) return { problem: /fetch|network/i.test(error.message) ? "Offline. Invites show when Plot is back online." : "The invites didn't load. Try again." };
-  return { invites: (data as Record<string, unknown>[]).flatMap((row) => readProjectInvite(row) ?? []) };
+  // Each joined person's role in the Project now. If this read fails, the
+  // invite's accepted_role still shows the access they got when they joined.
+  const liveRoles = new Map<string, string>();
+  const { data: people } = await suite().from("project_collaborators").select("user_id,role,status").eq("project_id", projectId);
+  for (const person of (people ?? []) as Record<string, unknown>[]) {
+    if (typeof person.user_id === "string" && typeof person.role === "string" && (person.status ?? "active") === "active") liveRoles.set(person.user_id, person.role);
+  }
+  return { invites: (data as Record<string, unknown>[]).flatMap((row) => readProjectInvite(row, Date.now(), liveRoles) ?? []) };
 }
 
 export type InviteAnswer = { readonly invite: ProjectInvite | null; readonly emailed: boolean; readonly note: string };
@@ -274,7 +282,7 @@ export async function inviteToProject(input: { projectId: string; projectName: s
   const { data: who } = await suite().auth.getUser();
   if (!who.user) return { problem: "Sign in again to invite people." };
   const row = newInviteRow({ projectId: input.projectId, email: input.email, role: input.role, userId: who.user.id, token: newInviteToken() });
-  const { data, error } = await suite().from("project_invites").insert(row).select("id,token,target_email,role,intended_role,expires_at,accepted_at,revoked_at").single();
+  const { data, error } = await suite().from("project_invites").insert(row).select("id,token,target_email,role,intended_role,expires_at,accepted_at,accepted_by,accepted_role,revoked_at").single();
   if (error || !data) {
     return { problem: /row-level security|permission/i.test(error?.message ?? "") ? "Only the Project's owner can invite people." : "The invite didn't save. Try again." };
   }
@@ -286,7 +294,7 @@ export async function inviteToProject(input: { projectId: string; projectName: s
 /** Send an invite again: Survey gives it seven more days and a fresh email. */
 export async function resendProjectInvite(inviteId: string, projectName: string): Promise<{ note: string; emailed: boolean } | { problem: string }> {
   const refreshed = await suite().rpc("rotate_invite_email_delivery", { p_kind: "project", p_invite_id: inviteId });
-  if (refreshed.error) return { problem: "The invite couldn't be sent again. It may have been used or cancelled." };
+  if (refreshed.error) return { problem: "The invite couldn't be sent again. It may have been used or revoked." };
   const { data, error } = await suite().from("project_invites").select("token,target_email").eq("id", inviteId).single();
   if (error || !data) return { problem: "The invite couldn't be sent again. Try again." };
   const { data: who } = await suite().auth.getUser();
@@ -297,7 +305,7 @@ export async function resendProjectInvite(inviteId: string, projectName: string)
 /** Cancel an invite that hasn't been accepted: its link stops working. */
 export async function cancelProjectInvite(inviteId: string): Promise<string | null> {
   const { data, error } = await suite().rpc("kal31_revoke_project_invite", { invite_id: inviteId });
-  if (error || !data) return "The invite couldn't be cancelled. It may have been accepted already.";
+  if (error || !data) return "The invite couldn't be revoked. It may have been accepted already.";
   return null;
 }
 
