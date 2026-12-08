@@ -159,7 +159,9 @@ export const VERKADA_AC12: Board = {
  * COM, NO, the lock's 12 V or 24 V on the relay by jumper. AXIS A1210-B datasheet: 134 x 95 x 45 mm (which side is
  * which is not printed: `check`). Its lock output is wet, so a lock on it takes no lock power supply.
  */
-const AXIS_PORT = ["Reader +12V", "Reader GND", "Reader A", "Reader B", "DPS", "REX", "GND", "I/O 1", "I/O 2", "Relay NO", "Relay COM", "Relay NC"];
+// Each input's return is named for its input, as the door Typicals land them (door-axis.ts): the drawings show one GND
+// beside each input pair, and the circuit checker pairs a return with its input.
+const AXIS_PORT = ["Reader +12V", "Reader GND", "Reader A", "Reader B", "LED 1", "BUZZER", "DPS", "GND (DPS)", "REX", "GND (REX)", "I/O 1", "GND (I/O 1)", "I/O 2", "GND (I/O 2)", "Relay NO", "Relay COM", "Relay NC"];
 export const AXIS_A1210: Board = {
   maker: "Axis", description: "AXIS A1210 Network Door Controller, 1 Door, PoE+", model: "A1210", h: 5.3, w: 3.7, d: 1.8, inputWords: "PoE+",
   doors: 1, portWord: "Door", port: AXIS_PORT, shared: [], readerMa: 500, auxMa: 50, wetLockMa: 900, sealed: true, check: true,
@@ -734,3 +736,6 @@ export const ISTAR_PSU: Supply = {
   maker: swh, description: "Power Supply, in the iSTAR Ultra SE Kit", model: "iSTAR PSU", h: 6, w: 8, d: 2,
   amps: 4.5, outputs: 3, outputAmps: 4.5, outputWord: "Output", voltageSetting: "12 VDC", fullLoad: true, check: true,
 };
+
+/** A family of sealed controllers that power their own doors from PoE or their own supply: Verkada's, and the AXIS A1210. */
+export const wetFamily = (family: PanelFamily): boolean => family === "verkada" || family === "axis";

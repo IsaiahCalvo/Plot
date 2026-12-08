@@ -2,6 +2,7 @@ import { floorText } from "../floor-label.ts";
 import { deviceField } from "../device.ts";
 import { fireAlarmWords, releasesOnFire } from "../typical-gen/lock-fail.ts";
 import type { Landing, PanelBuild, PlacedSupply } from "./build.ts";
+import { wetFamily } from "./catalog.ts";
 import type { Table } from "./draw-kit.ts";
 import { rowKeys } from "../tables/spec.ts";
 import { boardName, distributionName, supplyBoardsInUse, verkadaBoxTag } from "./names.ts";
@@ -45,11 +46,11 @@ export function boardRows(builds: readonly PanelBuild[], detail: DetailOf): stri
       // A lock supply that powers the boards too (the MaxFit) feeds them from its fused outputs when no board supply stands beside it.
       const boardPower = b.supplies.find((s) => s.role === "board" && (!s.feeds || s.feeds.includes(x.position))) ?? b.supplies.find((s) => s.role === "board") ?? b.supplies.find((s) => s.role === "lock" && s.product.boardsToo);
       const key = boardPower?.tag ?? "";
-      if (!(b.family === "verkada") && !p.module) outputs.set(key, (outputs.get(key) ?? 0) + 1);
+      if (!wetFamily(b.family) && !p.module) outputs.set(key, (outputs.get(key) ?? 0) + 1);
       const output = outputs.get(key) ?? 0;
-      const builtIn = b.family === "verkada";
+      const builtIn = wetFamily(b.family);
       // An AC12 runs on PoE from its switch port, with no supply of its own to plug in (bughunt 28).
-      const powered = builtIn ? (p.inputWords === "PoE" ? "PoE" : "Built-in supply, 120 VAC") : x.product.module ? boardName(b, b.boards.find((o) => o.position === x.position && !o.product.module)!) : boardPower ? (boardPower.product.distribution && boardPower.role === "board" ? distributionName(boardPower.tag) : boardPower.tag) : "";
+      const powered = builtIn ? (p.inputWords?.startsWith("PoE") ? p.inputWords : "Built-in supply, 120 VAC") : x.product.module ? boardName(b, b.boards.find((o) => o.position === x.position && !o.product.module)!) : boardPower ? (boardPower.product.distribution && boardPower.role === "board" ? distributionName(boardPower.tag) : boardPower.tag) : "";
       const addr = p.addressSwitches ? addressText(++address, p.addressSwitches) : /M2150-\dDC$/.test(p.model) ? "5 (link center and right pins)" : "N/A";
       // A wireless lock hub on the board's bus is a hub, not a door; its locks are the doors (blind test 5 job 02 round 8:
       // ACP-1-01's notes read "3 doors" for 3 hubs and 4 locks).
@@ -125,7 +126,7 @@ export const SUPPLY_HEAD = ["Location", "Enclosure Name", "Power Supply Board Na
 
 export function supplyRows(builds: readonly PanelBuild[], detail: DetailOf): string[][] {
   return builds.flatMap((b) => {
-    const own = b.family === "verkada"
+    const own = wetFamily(b.family)
       ? b.boards.map((x) => {
         const fai = x.product.fai;
         const mine = b.landings.filter((l) => l.board === x);

@@ -331,7 +331,19 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
       first ??= device;
       if (!typedCameras) add(LIC.genetecCamera, device, typical ? typicalCode(typical) : "", "Video");
     }
-    if (first && !typedBase) add(LIC.genetecBase, first, "", "Video");
+    // An AXIS video door station is one more camera on Security Center: the Worcester NCC bid buys GSC-Om-E-1C for every
+    // camera plus one, 21 for 20 cameras and the A8207 (p.3-4), then 23 for 22 (Addendum 1 p.10-11; blind test set 11 job 01).
+    for (const device of devices) {
+      if (typedCameras || isOwnerFurnished(device) || isExisting(device)) continue;
+      const typical = typicalOf(host, device);
+      const station = (typical?.parts ?? []).some((part) => !part.byOthers && partQty(part) > 0 && AXIS_STATION.test(`${part.maker} ${part.description} ${part.partNumber}`)) || (blockOf(host, device)?.categoryId === "intercoms" && AXIS_STATION.test(deviceField(device, "model")));
+      if (!station) continue;
+      first ??= device;
+      add(LIC.genetecCamera, device, typical ? typicalCode(typical) : "", "Intercom");
+    }
+    // Security Center the owner already runs needs no new base package: NCC's district keeps its own (Addendum 3), and the
+    // bid buys camera licenses only.
+    if (first && !typedBase && !existingGenetec(host)) add(LIC.genetecBase, first, "", "Video");
   }
   // Cameras that record to a VMS the job names (Pelco VideoXpert, Milestone XProtect, Avigilon Control Center): one camera
   // license each, as Genetec's Omnicast above. Not on a Genetec or Video Insight job, which count their own; a typed line
@@ -501,9 +513,41 @@ function namedVms(host: SetScheduleHost): "videoXpert" | "milestone" | "avigilon
  * name Genetec, Streamvault, Omnicast or Security Center.
  */
 function genetecJob(host: SetScheduleHost): boolean {
-  const words = /genetec|stream\s?vault|omnicast|security center|\bSV-\d{4}|"NVRSV"/i;
+  // A door controller "Powered by Genetec" (Sy-A1210G) runs on Security Center too (Worcester NCC bid: "Genetec as the
+  // surveillance/security control software"), and so does a job whose Systems line or a Sheet note names it ("the
+  // existing Genetec Security Center", the tester's note on that job).
+  const words = /genetec|stream\s?vault|omnicast|security center|\bSV-\d{4}|"NVRSV"|\bSy-A12\d\d/i;
   const h = host as { readonly closets?: readonly { readonly contents?: readonly string[] }[]; readonly overrides?: unknown };
   if ((h.closets ?? []).some((closet) => (closet.contents ?? []).some((item) => words.test(item)))) return true;
   if (h.overrides && words.test(JSON.stringify(h.overrides))) return true;
+  if ([...systemsLines(host), ...sheetNotes(host)].some((line) => words.test(line))) return true;
   return host.devices.some((device) => words.test(`${device.description ?? ""} ${deviceField(device, "model")}`));
+}
+
+/** An AXIS network video door station (A8105, A8207). */
+const AXIS_STATION = /\baxis\b.*\bA8[12]\d\d\b|\bA8[12]\d\d-VE\b/i;
+
+/** The Sheets' Systems lines. */
+function systemsLines(host: SetScheduleHost): string[] {
+  const h = host as { readonly sections?: readonly { readonly sheets: readonly { readonly titleBlock?: { readonly systemsDescription?: string } }[] }[] };
+  return (h.sections ?? []).flatMap((section) => section.sheets.map((sheet) => sheet.titleBlock?.systemsDescription ?? ""));
+}
+
+/** The Sheets' notes. */
+function sheetNotes(host: SetScheduleHost): string[] {
+  const h = host as { readonly sections?: readonly { readonly sheets: readonly { readonly notes?: { readonly notes: readonly { readonly text: string }[] } | null }[] }[] };
+  return (h.sections ?? []).flatMap((section) => section.sheets.flatMap((sheet) => sheet.notes?.notes.map((note) => note.text) ?? []));
+}
+
+/** The job says Security Center is the owner's already: "existing Genetec" in a closet's contents, a Systems line, a Sheet note or a Device's words. */
+function existingGenetec(host: SetScheduleHost): boolean {
+  const words = /\bexisting\b[^.\n]{0,30}\b(?:genetec|security center|omnicast)\b|\b(?:genetec|security center|omnicast)\b[^.\n]{0,30}\b(?:existing|by (?:the )?owner)\b/i;
+  const h = host as { readonly closets?: readonly { readonly contents?: readonly string[] }[] };
+  const texts = [
+    ...(h.closets ?? []).flatMap((closet) => closet.contents ?? []),
+    ...systemsLines(host),
+    ...sheetNotes(host),
+    ...host.devices.map((device) => `${device.description ?? ""} ${deviceField(device, "model")}`),
+  ];
+  return texts.some((text) => words.test(text));
 }

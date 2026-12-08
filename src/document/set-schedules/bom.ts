@@ -2372,7 +2372,7 @@ function panelsBoughtAsBoards(host: SetScheduleHost): Map<string, string> {
   for (const build of job.builds) {
     const device = build.panel.device;
     const board = build.boards.length === 1 ? build.boards[0]! : null;
-    if (build.family !== "verkada" || build.enclosure || !board || build.controller || (build.subpanels ?? []).length) continue;
+    if ((build.family !== "verkada" && build.family !== "axis") || build.enclosure || !board || build.controller || (build.subpanels ?? []).length) continue;
     if (!isWork(device) || isOwnerFurnished(device) || statusOf(device) === "relocate") continue;
     const typed = deviceField(device, "model").trim();
     if (typed && typed.toUpperCase() !== board.product.model.trim().toUpperCase()) continue;

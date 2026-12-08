@@ -2,6 +2,7 @@ import { floorsApart } from "../floor-label.ts";
 import { isExisting, isWork } from "../device-status.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import { deviceField, findBlock, type Device, type Stencil } from "../device.ts";
+import { panelAtDoor } from "../panel-at-door.ts";
 import { doorHardware, doorNameBook, doorPointName, doorRoleOf, hardwareOfDoors, isDoorScheduleRow } from "../door-schedule.ts";
 import type { SetIssue } from "../front-matter.ts";
 import { issuedNumbers } from "../issued-numbers.ts";
@@ -479,14 +480,33 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
     const sent = (door.lead as Partial<Pick<Device, "homeClosetId">>).homeClosetId;
     return sent ? access.filter((item) => closetOf(item.device) === sent) : [];
   };
+  /**
+   * A controller at a door is that door's own: the door its Location names ("At door CR-1-01", as `panel at-door` writes
+   * it), else the door nearest it. Plot lands no other door on it by itself: Worcester NCC's front door, left with no
+   * controller, landed on the platform exit's AC12 40 ft away with "No port" (blind test set 11 job 01 bug B1; the bid
+   * mounts one A1210 "directly above the door it controls", spec p.6). A door he names to it, a gateway and an exit
+   * reader of its own door still go there.
+   */
+  const doorsByName = new Map(doors.filter((door) => !door.gateway && !door.exitOf).map((door) => [door.name.trim().toLowerCase(), door] as const));
+  const owners = new Map<JobPanel, string | null>();
+  const ownerOf = (panel: JobPanel): string | null => {
+    if (owners.has(panel)) return owners.get(panel)!;
+    const named = /\bat\s+(?:the\s+)?door\s+([^,;]+)/i.exec(deviceField(panel.device, "location"))?.[1]?.trim().toLowerCase();
+    const near = [...doorsByName.values()].filter((door) => Number.isFinite(distance(door.lead, panel.device))).sort((a, b) => distance(a.lead, panel.device) - distance(b.lead, panel.device))[0];
+    const owner = (named ? doorsByName.get(named)?.id : undefined) ?? near?.id ?? null;
+    owners.set(panel, owner);
+    return owner;
+  };
+  const mayTake = (door: JobDoor, panel: JobPanel): boolean => door.gateway || !panelAtDoor(panel.device) || ownerOf(panel) === null || ownerOf(panel) === (door.exitOf ?? door.id);
   const natural = (door: JobDoor): JobPanel | undefined => {
-    const there = sentTo(door);
+    const open = access.filter((item) => mayTake(door, item));
+    const there = sentTo(door).filter((item) => open.includes(item));
     if (there.length > 0) return nearOf(door).find((item) => there.includes(item) && Number.isFinite(distance(door.lead, item.device))) ?? nearestFloorPanel(there, door.floor) ?? there[0];
-    const onPlan = nearOf(door).find((item) => Number.isFinite(distance(door.lead, item.device)));
+    const onPlan = nearOf(door).find((item) => open.includes(item) && Number.isFinite(distance(door.lead, item.device)));
     // A door's cables stay in its building: a panel in the same building first (bughunt 15).
     const home = buildingOf(door.lead).toLowerCase();
-    const here = access.filter((item) => buildingOf(item.device).toLowerCase() === home);
-    return onPlan ?? nearestFloorPanel(here.length > 0 ? here : access, door.floor);
+    const here = open.filter((item) => buildingOf(item.device).toLowerCase() === home);
+    return onPlan ?? (open.length > 0 ? nearestFloorPanel(here.length > 0 ? here : open, door.floor) : undefined);
   };
   /**
    * The door on a full enclosure goes to another enclosure in the same closet that has room, the nearest first; with
@@ -502,7 +522,7 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
   const roomy = (door: JobDoor, panel: JobPanel, n: number): JobPanel | undefined =>
     free(panel, n) ? panel
       : sentTo(door).find((item) => free(item, n))
-        ?? nearOf(door).filter((item) => Number.isFinite(distance(door.lead, item.device))).find((item) => free(item, n))
+        ?? nearOf(door).filter((item) => mayTake(door, item) && Number.isFinite(distance(door.lead, item.device))).find((item) => free(item, n))
         ?? access.find((item) => item !== panel && item.room && item.room === panel.room && free(item, n));
   // Man-trap pairs first, so the two halves find two ports side by side.
   const auto = doors.filter((door) => !door.panelText && !door.landedOnId);

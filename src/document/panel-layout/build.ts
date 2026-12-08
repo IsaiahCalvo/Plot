@@ -10,6 +10,7 @@ import { isIntercomDoor, pickedFamily, type JobDoor, type JobPanel } from "./doo
 import { gatewayModel, gatewayOnFamily, gatewayProductOf, hasGateway, MERCURY_GATEWAYS, VERKADA_GATEWAYS } from "./wireless.ts";
 import { boardCount, lockSupplyCount, verkadaControllers } from "../gear-model/rules.ts";
 import { doorPoints, istarPointBoards } from "./istar-points.ts";
+import { wetFamily } from "./catalog.ts";
 import { ISTAR_ACM, ISTAR_ACM_SE, ISTAR_G2_16, ISTAR_G2_8, ISTAR_GCM, ISTAR_PSU, ISTAR_READERS, ISTAR_SE_16, ISTAR_SE_8, ISTAR_ULTRA_16, ISTAR_ULTRA_8 } from "./catalog.ts";
 import { AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC244, AMAG_AC84, AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, LENEL_TROVE, type AmagCabinet } from "./catalog.ts";
 import type { GatewaySupply } from "./gateway-supply.ts";
@@ -227,9 +228,6 @@ function wiredForVerkada(door: Pick<JobDoor, "wiring">): boolean {
 function wiredForAxis(door: Pick<JobDoor, "wiring">): boolean {
   return (door.wiring?.cables ?? []).some((cable) => Object.values(cable.homeTerminals ?? {}).some((at) => /^DPS$/.test(at)));
 }
-
-/** A one-door controller with its own wet lock output, no enclosure and no board supply: Verkada's, or Axis's A1210. */
-const wetFamily = (family: PanelFamily): boolean => family === "verkada" || family === "axis";
 
 /** The lock's home run goes to a lock power supply, not the board. */
 export function hasDryLock(door: JobDoor, family: PanelFamily): boolean {

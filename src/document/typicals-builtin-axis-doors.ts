@@ -43,8 +43,9 @@ const CONTACT = row("Door Contact, Recessed", "Resideo", "950W");
 const READER = row("Card Reader, HID Signo 40, OSDP", "HID", "40KTKS-00-000000");
 const STRIKE = row("Electric Strike, Fail Secure, 12 VDC");
 const BOX = row("Junction Box", "", "", { byOthers: true });
-const STATION = row("Network Video Door Station, AXIS A8207-VE Mk II", "Axis", "02026-001");
-const RELAY = row("Security Relay, AXIS A9801", "Axis", "5801-141");
+// The order code first, as the bid lists it, then the model the drawing names, so the drawn-part check pairs them.
+const STATION = row("Network Video Door Station, AXIS A8207-VE Mk II", "Axis", "02026-001 (A8207-VE Mk II)");
+const RELAY = row("Security Relay, AXIS A9801", "Axis", "5801-141 (A9801)");
 
 export const BUILTIN_A64 = door(64, "Card Reader Door on an AXIS A1210 at the Door, HID Signo Reader, Door Contact, Fail-Secure Electric Strike on the Controller, No REX", [
   CONTACT, READER, STRIKE, BOX,
@@ -52,6 +53,6 @@ export const BUILTIN_A64 = door(64, "Card Reader Door on an AXIS A1210 at the Do
 
 export const BUILTIN_A65 = door(65, "Card Reader Door on an AXIS A1210 at the Door, AXIS A8207-VE Mk II Video Door Station Released through an AXIS A9801 Security Relay into the Controller", [
   CONTACT, READER, STATION, STRIKE, RELAY, BOX,
-], DOOR_AXIS_STATION, counted(["L1", 1], ["L3", 1], ["L4", 1], ["A1", 1], ["E2", 1], ["G4", 1]));
+], DOOR_AXIS_STATION, counted(["L1", 1], ["L3", 1], ["L4", 1], ["A1", 1], ["D1", 1], ["E2", 1], ["G4", 1]));
 
 export const BUILTIN_AXIS_DOORS: readonly Typical[] = [BUILTIN_A64, BUILTIN_A65];

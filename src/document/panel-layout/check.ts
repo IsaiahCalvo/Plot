@@ -77,7 +77,8 @@ function landingFindings(landing: Landing, tag: string): PanelFinding[] {
   if (!board || !spec || isIntercomDoor(landing.door)) return [];
   const known = new Set([...board.port, ...board.shared]);
   for (const c of spec.cables) {
-    if (!c.homeTerminals || /lock power|poe|switch/i.test(c.home ?? "")) continue;
+    // A cable that lands on a part of the door's own Typical (A65's D1 on its door station) never reaches the board.
+    if (!c.homeTerminals || c.homePart || /lock power|poe|switch/i.test(c.home ?? "")) continue;
     for (const k of c.conductors) {
       const at = c.homeTerminals[k.color];
       // A man-trap interlock run (A10) lands on the paired door's relay and lock supply, named as such.

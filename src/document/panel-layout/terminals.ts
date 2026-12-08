@@ -11,6 +11,7 @@ import { hubChainsPower } from "./wireless.ts";
 import { HUB_CLOSET_PART } from "./gateway-supply.ts";
 import { outputPlace } from "./names.ts";
 import { pointRole } from "./istar-points.ts";
+import { isIntercomDoor } from "./doors.ts";
 
 /**
  * The panel end of each home-run conductor, as the board or supply prints
@@ -64,7 +65,7 @@ function brivo(code: string, color: string): string | undefined {
 function axis(code: string, color: string): string | undefined {
   const map: Record<string, Record<string, string>> = {
     L1: { White: "Reader A", Green: "Reader B", Red: "Reader +12V", Black: "Reader GND" },
-    L5: { Red: "Reader +12V", Black: "Reader GND", Green: "Reader A / D0", White: "Reader B / D1", Orange: "LED 1", Brown: "BUZZER" },
+    L5: { Red: "Reader +12V", Black: "Reader GND", Green: "Reader A", White: "Reader B", Orange: "LED 1", Brown: "BUZZER" },
     L3: { Red: "DPS", Black: "GND (DPS)", White: "DPS", Green: "GND (DPS)" },
     L2: { White: "REX", Green: "GND (REX)" },
   };
@@ -256,8 +257,17 @@ function releaseInput(board: { readonly maker: string; readonly model: string; r
   return rex ? `${portWords} ${rex} (shared with the REX)` : undefined;
 }
 
+/**
+ * A cable of a door on a panel that lands on a part of the door's own Typical, not the board: A65's D1 from the A8207's
+ * 12 V and I/O to the A9801 beside it. A door its intercom runs keeps the old reading (a pinned TD door, hub job 98).
+ */
+function onOwnPart(spec: TypicalSpec, landing: Landing, cable: CableSpec): boolean {
+  return !!cable.homePart && spec.parts.some((part) => part.id === cable.homePart) && !isIntercomDoor(landing.door);
+}
+
 export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableSpec, k: Conductor): string | null {
   if (k.spare) return null;
+  if (onOwnPart(spec, landing, cable)) return cable.homeTerminals?.[k.color] ?? null;
   const board = landing.board;
   const port = portText(landing);
   if (isLockCable(spec, cable) && landing.lockOutput) return lockOutputTerminal(spec, landing.door, landing.lockOutput, k);
@@ -281,6 +291,10 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   if (onVertx) return `${port} ${onVertx}`;
   const onAxis = isA1210(board?.product) && !cable.homeTerminals?.[k.color] ? axis(cable.code, k.color) : undefined;
   if (onAxis) return `${port} ${onAxis}`;
+  // A sensor's 12 V pair on an A1210 takes the reader block's +12V and GND, the only 12 V the AXIS A12 wiring drawings
+  // (519201) name; the controller has no board supply ("DPS1") to land on.
+  const powerOnAxis = isA1210(board?.product) ? cable.homeTerminals?.[k.color] : undefined;
+  if (powerOnAxis === "VO" || powerOnAxis === "GND") return `${port} ${powerOnAxis === "VO" ? "Reader +12V" : "Reader GND"}`;
   const onIstar = board?.product.maker === "Software House" ? istar(cable.code, k.color) : undefined;
   if (onIstar) return `${port} ${onIstar}`;
   const named = cable.homeTerminals?.[k.color];
@@ -363,7 +377,7 @@ export function terminationRows(landing: Landing): TerminationRow[] {
     return `${name} ${sign(rest)}`;
   };
   return spec.cables
-    .filter((c) => c.home && !c.plugTo)
+    .filter((c) => c.home && !c.plugTo && !onOwnPart(spec, landing, c))
     .flatMap((c) =>
       c.conductors.map((k) => ({
         cable: c.code,

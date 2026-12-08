@@ -128,8 +128,9 @@ export const AXIS_A8207: PartSpec = {
   terminalBlocks: true,
   terminals: [
     { name: "PoE", text: "LAN", jack: "rj45", role: "data" },
-    { name: "12V", text: "12V", role: "power+" },
-    { name: "GND", text: "GND", role: "power-" },
+    // Its 12 V DC output, powered from PoE+: a source for the A9801 (A9801 guide: powered by the door station).
+    { name: "12V", text: "12V", role: "source+" },
+    { name: "GND", text: "GND", role: "source-" },
     { name: "I/O 1", text: "I/O 1", role: "signal" },
     { name: "A-", text: "A-", role: "signal" },
     { name: "B+", text: "B+", role: "signal" },
@@ -158,14 +159,17 @@ export const AXIS_A9801: PartSpec = {
 
 const STATION_POE: CableSpec = { id: "A1", code: "A1", label: "IC-xx-yy", home: "To PoE Switch", plugTo: "IC", conductors: [], homePoeW: 30 };
 
-/** D1: the station's 12 V and I/O output to the A9801, 18 AWG (A9801: 16 to 20 AWG, at most 15 m). */
+/**
+ * D1: the station's 12 V and I/O output to the A9801, 18 AWG (A9801: 16 to 20 AWG, at most 15 m), a few feet at the door
+ * as TD52's L1 runs to its intercom (door-verkada-td52.ts): it lands on the station, not in a closet.
+ */
 const STATION_TO_RELAY: CableSpec = {
-  // Station to relay at the door: spliced in the door's junction box, no home run (as SE-011 B4's D1).
-  id: "D1", code: "D1", label: "", inBox: true,
+  id: "D1", code: "D1", label: "IC-P-xx-yy", home: "To Video Intercom", homePart: "IC",
+  homeTerminals: { Red: "12V", Black: "GND", White: "I/O 1" },
   conductors: [
-    { color: "Red", to: [{ part: "IC", terminal: "12V" }, { part: "SR", terminal: "12V" }] },
-    { color: "Black", to: [{ part: "IC", terminal: "GND" }, { part: "SR", terminal: "GND" }] },
-    { color: "White", to: [{ part: "IC", terminal: "I/O 1" }, { part: "SR", terminal: "I/O" }] },
+    { color: "Red", to: [{ part: "SR", terminal: "12V" }] },
+    { color: "Black", to: [{ part: "SR", terminal: "GND" }] },
+    { color: "White", to: [{ part: "SR", terminal: "I/O" }] },
     { color: "Green", to: [], spare: true },
   ],
 };
