@@ -2,6 +2,7 @@ import { startTeamsTab } from "./suite/teams.ts";
 import { exportVisio } from "./document/visio-export.ts";
 import { copyLinkedExcel, excelLink, exportLinkedExcel, previewLinkedExcel, pullLinkedExcel, pushLinkedExcel, type ExcelLink } from "./suite/microsoft-excel-sync.ts";
 import { cloudFormats, openOneDriveModal, type CloudFormat } from "./shell/onedrive-modal.ts";
+import { openGoogleSave } from "./shell/google-drive-picker.ts";
 import { DriveError, MicrosoftDrive, microsoftFileUrl, finishMicrosoftSignIn } from "./suite/microsoft-drive.ts";
 import { pageDxf } from "./document/dxf-page.ts";
 import { isUuid } from "./document/suite-link.ts";
@@ -5570,6 +5571,38 @@ function saveToMicrosoft(error?: string): void {
   });
 }
 
+/** Save to Google Drive (KAL-916): the same files as Save to OneDrive, in My Drive › Plot. */
+function saveToGoogle(): void {
+  if (!state.document || state.busy) return;
+  const path = state.openPath;
+  const sheet = state.selectedSheetId;
+  closeChromeMenus();
+  closePhoneDrawer();
+  const stem = state.document.project.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
+  const formats = (Object.entries(cloudFormats) as [CloudFormat, readonly [string, string]][])
+    .filter(([format]) => format !== "dxf" || Boolean(sheet && dxfOffered(sheet)))
+    .map(([id, [label]]) => ({ id, label }));
+  openGoogleSave(formats, async (id) => {
+    const format = id as CloudFormat;
+    settleLatePages();
+    const current = state.document;
+    if (!current || path !== state.openPath) throw new Error("The open project changed. Open Share again.");
+    let bytes: Uint8Array;
+    if (format === "dxf") {
+      if (!sheet) throw new Error("Open a drawing to export CAD.");
+      bytes = new TextEncoder().encode(pageDxf(current, sheet).text);
+    } else if (format === "vsdx") {
+      bytes = exportVisio(current);
+    } else if (format === "xlsx") {
+      bytes = await scheduleExportBytes(current);
+    } else {
+      bytes = await makePrintExport(current, format);
+    }
+    const name = format === "xlsx" ? `${stem} Schedules.xlsx` : `${stem}.${format}`;
+    return { blob: new Blob([new Uint8Array(bytes)], { type: cloudFormats[format][1] }), name };
+  }, suiteAvailable() ? openSignIn : undefined);
+}
+
 let microsoftNewPlan: File | null = null;
 /** Runs once the job the Create dialog makes is open: Home's New template saves it as a job template (KAL-917). */
 let afterCreate: (() => void) | null = null;
@@ -5784,6 +5817,7 @@ function openExcelSync(connectionError?: string): void {
 async function exportProject(format: ExportFormat): Promise<void> {
   if (!state.document || state.busy) return;
   if (format === "microsoft") return saveToMicrosoft();
+  if (format === "google") return saveToGoogle();
   if (format === "excel-sync") return openExcelSync();
   closeChromeMenus();
   closePhoneDrawer();
