@@ -1,8 +1,8 @@
-import { importSummary, type ImportReport } from "../document/excel-import.ts";
+import { importSummary, skippedColumnsLine, type ImportReport } from "../document/excel-import.ts";
 import { autoRoomsFor, type AutoRooms } from "../document/auto-location.ts";
 import type { PlotAction } from "../document/model.ts";
 import { applyPatchingExcelOn, parsePatchingTable, PatchingClashError, PATCHING_FIELD_LABEL, isPatchingField } from "../document/patching.ts";
-import { applyScheduleExcelOn, parseScheduleTable, ScheduleClashError } from "../document/schedule.ts";
+import { applyScheduleExcelOn, parseScheduleTable, ScheduleClashError, skippedScheduleColumns } from "../document/schedule.ts";
 import type { TableId } from "../document/tables/index.ts";
 import { bool, flag, type Args } from "./args.ts";
 import { clashText } from "./commands-schedule-excel.ts";
@@ -17,7 +17,7 @@ import { AgentError, applySteps, type OpenJob } from "./session.ts";
 
 const label = (field: string) => (isPatchingField(field) ? PATCHING_FIELD_LABEL[field] : field === "description" ? "Description" : field === "type" ? "Type" : field.charAt(0).toUpperCase() + field.slice(1));
 
-type Attempt = { report: ImportReport; action: PlotAction };
+type Attempt = { report: ImportReport; action: PlotAction; ignored?: readonly string[] };
 
 function attempt(job: OpenJob, id: TableId, rows: readonly (readonly string[])[], keep: "mine" | "excel" | undefined, planRooms: AutoRooms): Attempt {
   const rooms = autoRoomsFor(job.document, planRooms);
@@ -35,13 +35,14 @@ function attempt(job: OpenJob, id: TableId, rows: readonly (readonly string[])[]
   }
   const kind = id === "door" ? "door" : "camera";
   const parsed = parseScheduleTable(rows);
+  const ignored = skippedScheduleColumns(job.document, kind, parsed);
   try {
-    return { report: applyScheduleExcelOn({ document: job.document, kind, rows: parsed, rooms }).report, action: { type: "applyScheduleExcel", kind, rows: parsed, rooms: planRooms } };
+    return { report: applyScheduleExcelOn({ document: job.document, kind, rows: parsed, rooms }).report, action: { type: "applyScheduleExcel", kind, rows: parsed, rooms: planRooms }, ignored };
   } catch (error) {
     if (!(error instanceof ScheduleClashError)) throw error;
     if (!keep) throw new AgentError(clashText(error.clashes.map((c) => ({ ...c, field: label(c.field) }))));
     const resolutions = error.clashes.map((c) => ({ tag: c.tag, field: c.field, choice }));
-    return { report: applyScheduleExcelOn({ document: job.document, kind, rows: parsed, resolutions, rooms }).report, action: { type: "applyScheduleExcel", kind, rows: parsed, resolutions, rooms: planRooms } };
+    return { report: applyScheduleExcelOn({ document: job.document, kind, rows: parsed, resolutions, rooms }).report, action: { type: "applyScheduleExcel", kind, rows: parsed, resolutions, rooms: planRooms }, ignored };
   }
 }
 
@@ -57,7 +58,7 @@ export function importDeviceTable(job: OpenJob, id: TableId, rows: readonly (rea
   const { report } = tried;
   return {
     ...step,
-    message: `Imported from Excel. ${importSummary(report)}.`,
+    message: `Imported from Excel. ${importSummary(report)}.${tried.ignored?.length ? ` ${skippedColumnsLine(tried.ignored)}` : ""}`,
     updated: report.updated,
     added: report.added,
     ...(report.skipped.length ? { review: report.skipped.map((s) => ({ tag: s.tag, why: s.why })) } : {}),

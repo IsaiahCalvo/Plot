@@ -1,5 +1,5 @@
 import { withAutoLocations, type AutoRooms } from "../auto-location.ts";
-import { decideField } from "../excel-import.ts";
+import { decideField, skippedColumnsLine } from "../excel-import.ts";
 import type { PlotDocument } from "../model.ts";
 import type { ScheduleClashChoice, ScheduleCopies, TableCopies } from "../schedule.ts";
 import { tableData, tableSpec } from "./index.ts";
@@ -260,7 +260,7 @@ export function tableImportSummary(report: TableImportReport, unit: string): str
   const names = report.notImported.slice(0, 3).map((row) => row.tag).join(", ");
   if (missed > 0) parts.push(`Plot could not match ${missed} row${missed === 1 ? "" : "s"}: ${names}${missed > 3 ? " and more" : ""}.`);
   const ignored = report.ignored ?? [];
-  if (ignored.length > 0) parts.push(`This schedule has no ${ignored.length === 1 ? "column" : "columns"} named ${ignored.map((name) => `"${name}"`).join(", ")}, so Plot skipped ${ignored.length === 1 ? "it" : "them"}.`);
+  if (ignored.length > 0) parts.push(skippedColumnsLine(ignored));
   return parts.join(" ");
 }
 

@@ -46,7 +46,7 @@ import {
 } from "./device.ts";
 import { tagBuildingOf, tagTakenBy } from "./tag-buildings.ts";
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
-import { cameraPrintedWords, serializeCameraScheduleTsv, serializeCameraScheduleXlsx } from "./tables/camera-grid.ts";
+import { cameraExcelRows, cameraPrintedWords, serializeCameraScheduleTsv, serializeCameraScheduleXlsx } from "./tables/camera-grid.ts";
 import type { PlotDocument } from "./model.ts";
 import { parseDelimited, toTsv } from "./delimited.ts";
 import { cameraMounting } from "./set-schedules/camera.ts";
@@ -941,7 +941,26 @@ export function parseScheduleTable(rows: readonly (readonly string[])[]): Schedu
       description: descriptionAt >= 0 ? (cells[descriptionAt] ?? "") : "",
     });
   }
-  return parseScheduleRows(parsed);
+  const out = parseScheduleRows(parsed);
+  fileHeaders.set(out, headers);
+  return out;
+}
+
+/** The header row each parsed file had, so an import can name the columns it skipped. */
+const fileHeaders = new WeakMap<readonly ScheduleExcelRow[], readonly string[]>();
+
+/**
+ * The file's columns Plot read nothing from (tester, issue 783): a "Foreman"
+ * a GC added is skipped and named, as the other tables' imports do. Plot's
+ * own export columns (the printed ones it works out) are not named.
+ */
+export function skippedScheduleColumns(document: PlotDocument, kind: ScheduleKind, rows: readonly ScheduleExcelRow[]): string[] {
+  const headers = fileHeaders.get(rows);
+  if (!headers) return [];
+  const own = kind === "camera" ? cameraExcelRows(document)[0] ?? [] : scheduleHeaders(kind);
+  const known = [...TAG_HEADINGS, "Type", "Page", "Building", "Description", "Block Description", ...Object.values(FIELD_HEADER), ...Object.values(FIELD_HEADER_PRINTED).filter((name): name is string => Boolean(name)), ...own];
+  const names = headers.map((header) => header.trim()).filter((header) => header && !known.some((name) => sameHeading(header, name)));
+  return [...new Set(names)];
 }
 
 export const FIELD_HEADER: { readonly [Key in DeviceFieldKey]: string } = {

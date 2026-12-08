@@ -77,6 +77,12 @@ export function importSummary(report: ImportReport, word: "Block" | "Device" = "
   return parts.join(", ");
 }
 
+/** "This schedule has no column named "Foreman", so Plot skipped it." Every import says it the same way. */
+export function skippedColumnsLine(names: readonly string[]): string {
+  if (names.length === 0) return "";
+  return `This schedule has no ${names.length === 1 ? "column" : "columns"} named ${names.map((name) => `"${name}"`).join(", ")}, so Plot skipped ${names.length === 1 ? "it" : "them"}.`;
+}
+
 /** Keep the first row for each tag; the rest are listed, not thrown. */
 /**
  * Read a tag the way Excel does: "c-1-08" is C-1-08 when the job has that
