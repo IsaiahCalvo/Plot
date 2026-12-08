@@ -674,6 +674,8 @@ export function patchingWants(input: PatchingRowsHost): PageWant[] {
 /** True when the job prints a Patching Schedule: it has a row, or its Sheets are already in the set, and he has not taken it off. */
 export function patchingInSet(input: PatchingRowsHost & { readonly sections: readonly PatchingSection[]; readonly schedulesOff?: readonly string[] }): boolean {
   if ((input.schedulesOff ?? []).includes("patching")) return false;
+  // It rode a page he detached: those Shapes print it now, so Plot draws it nowhere else (issue 846).
+  if (input.sections.some((section) => section.sheets.some((sheet) => (sheet.detachedFrom?.riders ?? []).includes("patching")))) return false;
   return input.sections.some((section) => section.sheets.some(isPatchingSheet)) || patchingLinesOf(input).length > 0;
 }
 
