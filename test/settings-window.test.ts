@@ -12,7 +12,7 @@ afterEach(() => setAccountSource(() => ({ available: false, email: null })));
 
 describe("the Settings window", () => {
   it("lists General first, then Plot's drawing settings, and leaves Subscription out", () => {
-    expect(settingsSections().map((one) => one.label)).toEqual(["General", "Drawing"]);
+    expect(settingsSections().map((one) => one.label)).toEqual(["General", "Drawing", "Connected services"]);
     const html = settingsWindowHtml();
     expect(html).toContain('data-rail-window-pop="settings"');
     expect(html).toContain(">Settings</h2>");

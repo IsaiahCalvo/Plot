@@ -30,14 +30,13 @@ it("only creates shareable links for shared projects", () => {
   });
 });
 
-it("uses 14px rail icons and keeps one app switcher on Nightly", () => {
+it("uses 14px rail icons and shows no app switcher", () => {
   setNightlyForRun(true);
   const markup = homeNavHtml("documents");
   expect(markup).toMatch(/data-home-view="documents"[^>]*>[^]*?href="#ic-file"/);
-  expect(markup).toMatch(/data-home-view="typicals"[^>]*>[^]*?href="#ic-layoutGrid"/);
-  expect(markup.match(/width:14px;height:14px/g)).toHaveLength(7);
-  expect(markup.match(/href="https:\/\/surveytool-nightly\.vercel\.app"/g)).toHaveLength(1);
-  expect(markup.match(/href="https:\/\/walkthu-nightly\.vercel\.app"/g)).toHaveLength(1);
+  expect(markup.match(/width:14px;height:14px/g)).toHaveLength(4);
+  expect(markup).not.toContain("surveytool-nightly.vercel.app");
+  expect(markup).not.toContain("walkthu-nightly.vercel.app");
 });
 
 it("uses Survey's avatar color for the signed-in user ID", () => {

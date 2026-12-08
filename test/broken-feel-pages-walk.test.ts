@@ -686,7 +686,8 @@ describe("keys on the pages Plot draws, in the browser", () => {
   it("a new job made from the Menu puts the keys on Place floor plan, not back on the Menu button", async () => {
     const page = await open();
     await page.locator(".rail-btn[aria-haspopup]").first().click();
-    await page.locator("[role=menu] [role^=menuitem]", { hasText: "New Project" }).first().click();
+    await page.locator("[role=menu] [role^=menuitem]", { hasText: "New / Import" }).first().click();
+    await page.locator("[data-home-blank]").click();
     await page.locator("#job-folder").waitFor();
     await page.keyboard.type(`Keys Job ${Date.now()}`);
     await page.keyboard.press("Enter");

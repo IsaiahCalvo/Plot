@@ -1,4 +1,7 @@
-import { microsoftAccountRow } from "../shell/onedrive-modal.ts";
+import { googleDriveAvailable, googleDriveConnected, disconnectGoogleDrive } from "../shell/google-drive-picker.ts";
+import { connectMicrosoft, disconnectMicrosoft, microsoftConnected } from "./microsoft-drive.ts";
+import { accountRows, accountRowsHtml, accountRowsLoadingHtml } from "./connected-services.ts";
+import type { UserIdentity } from "@supabase/supabase-js";
 /**
  * KAL-580: the Projects page's sign-in and sharing, wired to the page.
  *
@@ -285,65 +288,65 @@ export function openSignIn(): void {
   setDialog({ kind: "sign-in", email: "", error: "", busy: false });
 }
 
-/** Manage the sign-in methods on the current Kal Voe account. */
-export function openConnectedAccounts(microsoftError = ""): void {
-  if (document.querySelector("[data-connected-accounts]")) return;
-  const panel = document.createElement("dialog");
-  panel.className = "dialog";
-  panel.dataset.connectedAccounts = "";
-  panel.setAttribute("aria-label", "Connected Accounts");
-  panel.innerHTML = '<h2>Connected Accounts</h2><p role="status"></p><div></div><form method="dialog"><button type="submit" class="p-btn">Done</button></form>';
-  const status = panel.querySelector("p")!;
-  const rows = panel.querySelector("div")!;
-  rows.after(microsoftAccountRow(microsoftError));
-  panel.addEventListener("close", () => panel.remove(), { once: true });
-  document.body.append(panel);
-  panel.showModal();
-  if (!suiteState().email) return;
+let connectedError = "";
 
-  const show = async (): Promise<void> => {
-    rows.replaceChildren();
-    status.textContent = "Loading sign-in methods…";
-    try {
-      const identities = await getLinkedIdentities();
+/** Manage the accounts linked to this Kal Voe account: Settings' Connected services (KAL-917). */
+export function openConnectedAccounts(microsoftError = ""): void {
+  connectedError = microsoftError;
+  // Loaded when asked: Settings' modules touch the page, and tests load this file with no page.
+  void import("../shell/settings-window.ts").then(({ openSettings }) => openSettings("connected"));
+}
+
+/** Fills Settings' Connected services: one row per account, one state and one button each. */
+export function fillConnectedServices(pane: HTMLElement): void {
+  const host = pane.querySelector<HTMLElement>("[data-connected-rows]");
+  const status = pane.querySelector<HTMLElement>("[data-connected-status]");
+  if (!host || !status) return;
+  status.textContent = connectedError;
+  connectedError = "";
+  const email = suiteState().email;
+  const paint = (identities: readonly UserIdentity[]): void => {
+    const rows = accountRows({ email, identities, microsoftDrive: microsoftConnected(), googleDrive: googleDriveConnected(), googleShown: googleDriveAvailable() || Boolean(email) });
+    host.innerHTML = accountRowsHtml(rows);
+    host.querySelectorAll<HTMLButtonElement>("[data-account-act]").forEach((button) => button.addEventListener("click", async () => {
+      const row = rows.find((entry) => entry.id === button.dataset.account);
+      if (!row) return;
+      host.querySelectorAll<HTMLButtonElement>("button").forEach((each) => { each.disabled = true; });
       status.textContent = "";
-      for (const [provider, name] of [["google", "Google"], ["azure", "Microsoft"]] as const) {
-        const linked = identities.filter((entry) => entry.provider === provider);
-        for (const identity of linked.length ? linked : [null]) {
-          const row = document.createElement("p");
-          const email = identity?.identity_data?.email ?? identity?.identity_data?.preferred_username;
-          row.append(typeof email === "string" ? `${name} · ${email} ` : `${name} `);
-          const button = document.createElement("button");
-          button.type = "button";
-          button.className = "p-btn";
-          button.textContent = identity ? "Unlink" : `Link ${name}`;
-          button.disabled = Boolean(identity && identities.length <= 1);
-          button.addEventListener("click", async () => {
-            const buttons = [...rows.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
-            buttons.forEach((entry) => { entry.disabled = true; });
-            try {
-              if (identity) {
-                await unlinkIdentityAccount(identity);
-                await show();
-              } else {
-                saveOAuthIntent(window.sessionStorage, window.location.search, hooks?.openPath?.());
-                await linkOAuthProvider(provider);
-              }
-            } catch {
-              if (!identity) clearOAuthIntent(window.sessionStorage);
-              status.textContent = identity ? "The sign-in method stayed linked. Try again." : `Plot couldn't link ${name}. Try again.`;
-              buttons.forEach((entry) => { entry.disabled = false; });
-            }
-          });
-          row.append(button);
-          rows.append(row);
+      try {
+        if (row.action === "sign-in") {
+          const { closeRailLayers } = await import("../shell/rail-more.ts");
+          closeRailLayers();
+          openSignIn();
+          return;
         }
+        if (row.action === "link" && row.id === "microsoft") {
+          await connectMicrosoft("account");
+        } else if (row.action === "link") {
+          saveOAuthIntent(window.sessionStorage, window.location.search, hooks?.openPath?.());
+          await linkOAuthProvider("google");
+          return;
+        } else {
+          if (row.drive && row.id === "microsoft") disconnectMicrosoft();
+          if (row.drive && row.id === "google") disconnectGoogleDrive();
+          for (const identity of row.identities) await unlinkIdentityAccount(identity as UserIdentity);
+        }
+      } catch {
+        if (row.action === "link" && row.id === "google") clearOAuthIntent(window.sessionStorage);
+        status.textContent = row.action === "unlink" ? `${row.name} stayed linked. Try again.` : `Plot couldn't link ${row.name}. Try again.`;
       }
-    } catch {
-      status.textContent = "Plot couldn't load your sign-in methods. Close this window and try again.";
-    }
+      fillConnectedServices(pane);
+    }));
   };
-  void show();
+  if (!email) {
+    paint([]);
+    return;
+  }
+  host.innerHTML = accountRowsLoadingHtml();
+  void getLinkedIdentities().then(paint, () => {
+    paint([]);
+    status.textContent = "Plot couldn't load your sign-in methods. Close Settings and try again.";
+  });
 }
 
 /** Sign out. The job files stay on this computer. */
