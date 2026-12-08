@@ -26,7 +26,11 @@ export type SettingsActions = {
   signOut: () => void;
   shortcuts: () => void;
   toolSets: () => void;
+  /** Fills Connected services each time it is shown (KAL-917). */
+  connected?: (pane: HTMLElement) => void;
 };
+
+let fillConnected: ((pane: HTMLElement) => void) | undefined;
 
 let shownSection = "general";
 
@@ -39,6 +43,7 @@ export function settingsSections(): SettingsSection[] {
   return [
     { id: "general", label: "General", icon: "settings" },
     { id: "drawing", label: "Drawing", icon: "pen" },
+    { id: "connected", label: "Connected services", icon: "link" },
   ];
 }
 
@@ -94,8 +99,13 @@ export function drawingHtml(): string {
   );
 }
 
+/** Connected services: the accounts linked to your Kal Voe account, filled once shown. */
+export function connectedHtml(): string {
+  return group("Connected services", `<p class="settings-row-hint">The accounts linked to your Kal Voe account.</p><p class="settings-account-error" role="status" data-connected-status></p><div data-connected-rows></div>`);
+}
+
 function paneHtml(id: string): string {
-  return id === "general" ? generalHtml() : drawingHtml();
+  return id === "general" ? generalHtml() : id === "connected" ? connectedHtml() : drawingHtml();
 }
 
 /** Painted with the rail, hidden until opened, so it shows who is signed in now. */
@@ -120,6 +130,13 @@ export function openSettings(section?: string): void {
   if (section) shownSection = section;
   installRailMore();
   openRailWindow(SETTINGS_WINDOW);
+  if (section) show(section, false);
+  else if (shownSection === "connected") fillShownConnected();
+}
+
+function fillShownConnected(): void {
+  const pane = typeof document === "undefined" ? null : document.querySelector<HTMLElement>('[data-settings-pane="connected"]');
+  if (pane && fillConnected) fillConnected(pane);
 }
 
 /** Show one section, in place. */
@@ -134,6 +151,7 @@ function show(id: string, focus: boolean): void {
   document.querySelectorAll<HTMLElement>("[data-settings-pane]").forEach((pane) => {
     pane.hidden = pane.dataset.settingsPane !== id;
   });
+  if (id === "connected") fillShownConnected();
 }
 
 /** Once: the section list (click, Up, Down, Home, End), the minimap choice and the buttons. */
@@ -141,6 +159,7 @@ export function installSettingsWindow(actions: SettingsActions): void {
   const marks = globalThis as unknown as Record<string, boolean>;
   if (typeof document === "undefined" || marks.__plotSettingsWindow) return;
   marks.__plotSettingsWindow = true;
+  fillConnected = actions.connected;
   const run: Record<string, () => void> = { "sign-in": actions.signIn, "sign-out": actions.signOut, shortcuts: actions.shortcuts, "tool-sets": actions.toolSets };
   document.addEventListener("click", (event) => {
     const from = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-settings-window] :is([data-settings-tab], [data-settings-minimap], [data-settings-act])") : null;

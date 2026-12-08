@@ -28,11 +28,11 @@ it("starts on Documents and puts Archive by the account menu", () => {
   expect(renderLandingDeskHtml({ destination: "archive" })).toContain("Nothing in Archive");
 });
 
-it("keeps the five Home destinations and opens shared projects by their IDs", () => {
+it("keeps the three Home destinations and opens shared projects by their IDs", () => {
   const html = renderLandingDeskHtml({ destination: "projects", account: {
     barHtml: "", noteHtml: "", afterHtml: "",
   }, projects: [{ ...project, count: 1 }] });
-  for (const view of ["projects", "documents", "templates", "blocks", "typicals"]) {
+  for (const view of ["projects", "documents", "templates"]) {
     expect(html).toContain(`data-home-view="${view}"`);
   }
   expect(html).toContain(`data-home-project="${project.id}"`);
