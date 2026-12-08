@@ -350,9 +350,9 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   width: 52px;
 }
 
-/* With times: 14 + 5 + 52 + 54 + 30. */
+/* With times: 14 + 5 + 52 + 54 + 20. */
 .ml-list.has-times .ml-type {
-  max-width: calc(100% - 155px);
+  max-width: calc(100% - 145px);
 }
 
 /* A mark's own ink can be white on a light panel or navy on a dark one, so
@@ -361,10 +361,10 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   box-shadow: 0 0 0 1px var(--edge);
 }
 
-/* The panel is narrow: a tighter step between the parts leaves the name room
-   for "Rectangle 12" beside the Layer and the time. */
+/* The panel is narrow: a tight step between the parts leaves the name room
+   for "Rectangle 100" beside the Layer and the time. */
 .ml-row {
-  gap: var(--sp-15);
+  gap: var(--sp-1);
 }
 
 /* Where he is: the accent dot, the fill and 12/500, as the open Sheet reads. */
@@ -432,11 +432,11 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
 
 /* The name never shrinks to make room for its detail: a shrink of a fraction
    of a pixel cut "Text 1" to "Text…". It stops at what is left of the row
-   after the icon, pill, Layer, time and gaps (14 + 5 + 68 + 30). */
+   after the icon, pill, Layer, time and gaps (14 + 5 + 68 + 20). */
 .ml-type {
   flex: 0 0 auto;
   min-width: 0;
-  max-width: calc(100% - 117px);
+  max-width: calc(100% - 107px);
   overflow: hidden;
   color: var(--ink);
   white-space: nowrap;

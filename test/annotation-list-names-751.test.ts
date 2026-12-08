@@ -50,8 +50,8 @@ describe("the Annotations list lines up (tester, PR 879)", () => {
   });
 
   it("lets a long name give way after its detail, so the Layer column never moves", () => {
-    expect(css).toMatch(/\.ml-type \{\s*flex: 0 0 auto;\s*min-width: 0;\s*max-width: calc\(100% - 117px\);/);
-    expect(css).toMatch(/\.ml-list\.has-times \.ml-type \{\s*max-width: calc\(100% - 155px\);/);
+    expect(css).toMatch(/\.ml-type \{\s*flex: 0 0 auto;\s*min-width: 0;\s*max-width: calc\(100% - 107px\);/);
+    expect(css).toMatch(/\.ml-list\.has-times \.ml-type \{\s*max-width: calc\(100% - 145px\);/);
     expect(css).toMatch(/\.ml-detail \{\s*flex: 1 1 auto;/);
   });
 
