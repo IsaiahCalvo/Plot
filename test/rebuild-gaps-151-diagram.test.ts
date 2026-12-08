@@ -49,7 +49,8 @@ describe("the System Diagram draws a camera on a radio across the link (hub job 
     expect(far.children).toContain(camera);
     expect(camera.link).toBe("cable");
     expect(camera.deviceIds).toEqual([idOf("C-1-01")]);
-    expect(camera.name).toBe("Security Camera");
+    // #707 gave fixed domes their own symbol and name (#843).
+    expect(camera.name).toBe("Fixed Dome Camera");
     // The camera at the DVR's building still hangs on the bar by itself.
     const wired = holding(model.below, "C-1-02");
     expect(model.below).toContain(wired);

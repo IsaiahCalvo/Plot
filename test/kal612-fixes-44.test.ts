@@ -56,7 +56,8 @@ describe("a LENS speaker keeps its Typical's tap (blind test 04, item 3)", () =>
     expect(await tapOf("A", "SPK-1-02")).toBe("2 W @ 25 V");
     const zones = rowsOf(await ok("schedule", "show", "A", "zones"));
     expect(zones.find((row) => row.Name === "Restrooms")!["Line V"]).toBe("70 V");
-    expect(zones.find((row) => row.Name === "Halls")!["Line V"]).toBe("25 V");
+    // #706 warns when a tap and the amplifier's output disagree (#843).
+    expect(zones.find((row) => row.Name === "Halls")!["Line V"]).toBe("25 V; SPK-1-02: 25 V tap conflicts with 70 V amplifier output");
   }, 120_000);
 });
 

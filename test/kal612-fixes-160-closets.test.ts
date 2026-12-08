@@ -26,7 +26,8 @@ describe("fix 160 item 5: the BOM Total's words and a lone closet's building", (
     await ok("device", "add", "A", "--block", "C", "--sheet", "B01", "--at", "5,5", "--at", "7,5", "--at", "9,5");
     await ok("device", "set", "A", "C-1-03", "--alternate", "1");
     const bom = await ok("schedule", "show", "A", "bom");
-    expect(bom.total.at(-1)).toBe("New work only. The plans and Legend also show 1 in add alternates, listed above");
+    // #705 added the plotted-device count (#843).
+    expect(bom.total.at(-1)).toBe("New work only. The plans and Legend also show 1 in add alternates, listed above. Plotted: 3 field devices + 0 head-end controllers = 3 devices.");
     expect(bom.groups.map((group: any) => group.heading)).toContain("Add Alternate 1 Blocks");
   }, 120_000);
 
