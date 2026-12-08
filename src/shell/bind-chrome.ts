@@ -917,7 +917,17 @@ function dockRows(dock: Element): string {
   return `${dock.classList.contains("is-fold")}/${dock.classList.contains("is-wrap")}`;
 }
 
+/** The tool bar's box on screen at the same moment: its right end is where the slide starts it (#868). */
+let barShown: DOMRect | null = null;
+
 function noteDockShown(frame: HTMLElement): void {
+  const bar = frame.querySelector<HTMLElement>(".region-tool-bar");
+  if (bar && typeof requestAnimationFrame === "function") {
+    barShown = bar.getBoundingClientRect();
+    requestAnimationFrame(() => {
+      barShown = null;
+    });
+  }
   const dock = frame.querySelector<HTMLElement>("[data-dock]");
   if (!dock || typeof requestAnimationFrame !== "function") return;
   dockShown = { rect: dock.getBoundingClientRect(), rows: dockRows(dock), copy: ghostOf(dock) };
@@ -1085,17 +1095,30 @@ export function holdBarsForPanelSlide(frame: HTMLElement, opening: boolean, timi
   const shiftNow = (): number => Number.parseFloat(frame.style.getPropertyValue("--dock-shift")) || 0;
   const was = shiftShown ?? shiftNow();
   const dockWas = dockShown;
+  const barWas = barShown;
   frame.classList.add("is-left-sliding");
   // The dock folds or unfolds for the end now, once, not on whichever frame the room passes its width.
   fitDockNow();
   const dock = frame.querySelector<HTMLElement>("[data-dock]");
   if (dock && dockWas && dockRows(dock) !== dockWas.rows) crossFadeDock(frame, dock, dockWas.rect, dockWas.copy, timing);
   writeBars?.(true);
-  const by = was - shiftNow();
+  let by = was - shiftNow();
   // Opening, the room narrows and held the bar in by its max width on each frame, so the tools moved
   // in fits and starts (a 44px step at 1280). It takes its end width at once, which fits all the way.
   const endWidth = opening ? (bar?.getBoundingClientRect().width ?? 0) : 0;
   if (bar && endWidth > 0) bar.style.width = `${endWidth}px`;
+  // The command bar stands by its right end for the slide, not centred in the room: the room's right
+  // edge stays put while its left one slides. Its width follows the room (chrome.css, issue 859), and
+  // centred it drifted 26px out and back while the ride undid only the shift (#868). The dock keeps
+  // its own width, so it still rides centred.
+  const endBox = bar?.getBoundingClientRect();
+  const pinned = Boolean(bar?.querySelector(':scope > [data-slot-shows="command"]') && endBox && endBox.width > 0);
+  if (bar && endBox && pinned) {
+    Object.assign(bar.style, { justifySelf: "end", left: "0px", marginRight: "0px" });
+    bar.style.marginRight = `${bar.getBoundingClientRect().right - endBox.right}px`;
+    // From its right end on screen, when it was read before anything moved.
+    if (barWas && barWas.width > 0) by = barWas.right - endBox.right;
+  }
   const ride = bar && Math.abs(by) >= 1 && typeof bar.animate === "function" ? bar.animate([{ transform: `translateX(${by}px)` }, { transform: "translateX(0)" }], timing) : null;
   let held = true;
   return () => {
@@ -1104,6 +1127,7 @@ export function holdBarsForPanelSlide(frame: HTMLElement, opening: boolean, timi
     ride?.cancel();
     frame.classList.remove("is-left-sliding");
     if (endWidth > 0) bar?.style.removeProperty("width");
+    if (pinned) for (const name of ["justify-self", "left", "margin-right"]) bar?.style.removeProperty(name);
     if (!frame.isConnected) return;
     const at = bar?.getBoundingClientRect();
     fitDockNow();
