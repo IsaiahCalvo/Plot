@@ -278,7 +278,7 @@ no controller hours. All three are owner's calls (rule-evidence-audit.md, fixes 
 
 ## No rate
 
-Anything else EDC installs (WAPs, wired and IP clocks, data outlets, speaker wire runs, a door operator) is listed
+Anything else EDC installs (a ground bar, a sleeve, speaker wire runs, a door operator) is listed
 under `noRate` with its count and Devices, never given hours. A door operator or vestibule sequencer on a door Typical, when the job furnishes it, is
 listed there too, by its doors (fixes 165); it is never priced as the door's lock.
 
@@ -290,6 +290,19 @@ listed there too, by its doors (fixes 165); it is never priced as the door's loc
   access calculator's kept-point row (rule-evidence-audit.md, fixes 165). Ravenwood ES: 44 speakers and horns, 11 h.
 - A Demolition List row typed in a room with no head-end words takes `demo.device`: Ravenwood's 36 phones, 18 h, not 36.
 - An add alternate that moves a controller up a tier prints the step between the tiers on one line.
+
+## Fix 176 (blind test set 11): copper drops, WAPs, tray, owner Nyquist devices
+
+- EDC Copper Calculator (Trenton McKnight, 6-11-2026), calculator `cabling`: set-up 4 h a job (C157); a wallplate's
+  drop by its new data cables, 16/15, 16/12, 16/9 or 16/6 h for 1 to 4 cables (C158); the run factors F9 (average run
+  past 120, 160, 200 ft: 0.05, 0.15, 0.25) and D8's warehouse 0.5; testing ROUNDUP(jacks / 7.5) h (D9, C160); 2 h a new
+  rack the drops land in (A9); 0.6 h a ladder rack (B9); a third of an hour a foot of tray (C161); the total rounded up.
+- `cabling.wap`, 0.56 h a WAP, and `cabling.backbone.copper`, 16/15 h each 4 pairs times the riser factor: owner's
+  calls (rule-evidence-audit.md, fix 176).
+- `nq.device.install`, 1 h at the Nyquist cabling crew, for an owner-furnished Nyquist device.
+- Proof on the blind test jobs: job 01 271.7 h to 369.7 h (99 cables on 55 wallplates, 83 h of drops and testing);
+  job 03's 66 outlets and 15 WAPs off No rate (105 cables, 245 ft of tray, B1 riser); job 04 11 h more for 11 exterior
+  cameras (indoor 15, outdoor 17 became indoor 4, outdoor 28); job 02 570 devices at $160, not $225.
 
 ## Proof: jobs 02 and 04 rebuilt from their plot-result PLT (2026-11-23)
 

@@ -3038,3 +3038,34 @@ Open: a conduit drop to each door frame and a route from a vestibule detail to i
 | test/kal612-fixes-139.test.ts:118 | `..., OSDP, 20KTKS-00-000000` | `..., OSDP, 12 VDC, 20KTKS-00-000000` | HID Signo reader family datasheet PLT-04831, "Operating Voltage 12V DC"; set 10 job 01 round 4 (Issue failed "No voltage") |
 | test/kal612-fixes-163-bugs.test.ts:43 | `..., OSDP, 20NKS-00-000000` | `..., OSDP, 12 VDC, 20NKS-00-000000` | Same |
 | test/kal612-fixes-170.test.ts:121 | `..., OSDP, 20NKS-00-000000` | `..., OSDP, 12 VDC, 20NKS-00-000000` | Same (A1 and A63 still print one reader alike) |
+
+## KAL-612 fix 176 (blind test set 11: structured cabling, BOM and labor)
+
+| Rule | Evidence | Plot now |
+| --- | --- | --- |
+| Copper drop labor | Job 01: 99 jacks, 0 h. Job 03: 66 data outlets and 15 WAPs under No rate. EDC Copper Calculator (Trenton McKnight, 6-11-2026): C157 misc 4 h, C158 drops by cable count x 16/15, 16/12, 16/9, 16/6 times (1 + A8:F8 + F9), C159 racks x 2 and ladder x 0.6, C160 ROUNDUP(jacks / 7.5), C161 Cablofil ft / 3, C23 rounds up | Calculator `cabling`: `cabling.copper.setup`, `cabling.drop.1` to `.4` by a wallplate's new data cables, `cabling.drop.factors` (average run past 120 ft, a warehouse), `cabling.test`, `cabling.rack` for a rack the drops land in (once, with the fiber rows), `cabling.tray`, `cabling.ladder`, `cabling.copper.round` |
+| J-hooks | The calculator buys "J-hooks 2"" (ROUNDUP(runs / 3)) with no labor row; job 03 T-010 hangs them every 5 ft | The BOM buys a hook at each spacing along your own J-hook routes, plus one at the start; no hours of their own |
+| Cable tray | Job 03 responsibility matrix, "Wire basket tray through corridors"; calculator C161 | BOM: basket tray in 10 ft sections by width; labor a third of an hour a foot |
+| The jack and box at a WAP | Trenton BOM tab: 57 single-port surface-mount biscuits and 57 Cat 6A keystone inserts for 57 WAPs; job 03 T-010 SURF-1 surface box at each WAP; library W5 (ClickUp rebuild 172) | A WAP whose Typical's parts buy neither gets a Leviton jack a cable and a 41089 surface box. Data outlets already buy their faceplate and jacks |
+| Ground bar, ladder rack, sleeves | Job 03 T-400 (busbar at 84 in. AFF, PBB and SBB, rack bonding), 18 and 24 in. ladder rack over the racks, 4 in. EZ-Path sleeves. Harger TIA-607 bars GBI14412TMGB and GBI14212TGB; CPI Universal Cable Runway 10250-712, -718, -724 (10 ft); STI EZ-Path Series 44+ EZDP44S2 | `gear add` offers TMGB, TGB, LADDER12/18/24 and SLEEVE |
+| The owner's switch in a new building | Job 03 bug 4: a new fire station, a 42U rack the contractor buys, printed "the owner's existing PoE switch" | No "existing" when the closet's rack is one you picked and buy, its wall is new, and the job keeps nothing old. A rack Plot picked keeps the old words (bughunt 6, rebuild gaps 159 pin them) |
+| A Device added with no Sheet | Job 03 bug 5: `device add --closet MDF` (floor 2) tagged AMP-1-01 | It takes `--floor`, else its closet's floor |
+| An owner-programmed Nyquist device | Job 02 B4: the district programs its own system (Addendum 3 Q11); 570 owner devices at the set-up rate. Nyquist calculator E51 is 1 h set-up and 1 h install; EDC's Verkada calculator splits mounting (cabling crew $160) from set-up ($225) | An owner-furnished Nyquist device takes `nq.device.install`, 1 h at the Nyquist cabling crew |
+| A line's words after its hours change | Job 02 B4: nq.device at 1 h still read "1 hour set-up and 1 hour install" | Such a line reads "set-up and install, 1 hour" once its hours differ from Plot's |
+| Exterior cameras in labor | Job 04 gap 6: 11 cameras on exterior Typicals (N2, `exterior: true`) counted indoor for "gym", "playground" | A Typical with an exterior view, or the camera's own outdoor cable, counts outdoor unless the Location says inside, interior or indoor. The Camera Schedule's word stays the cameras' rule |
+| A lift you ask for | Job 04 (the vendor pays for lifts), job 01 (added by hand) | `labor set --lift day|week|month|months|none` |
+| A by-others switch typed a model | Job 02 B3 | Not reproduced on this code: the switch stays by others (pinned in test/kal612-fixes-176.test.ts) |
+
+### Owner's calls (fix 176)
+
+- **Hanging a WAP, 0.56 h.** The Copper Calculator prices the WAP's cable as a drop and has no row to hang the AP. The same book's "WAP removal & reinstall" (Bill of Materials D29, =175*8*4, 32 h for 57 WAPs) gives 0.56 h. Hanging alone may be less; a company sets its own with `labor set --rate cabling.wap`.
+- **A copper backbone.** No EDC calculator has a row for a 25-pair riser, and no industry unit was found that we could cite (NSCA, NECA and forum sources gave pull rates only). Plot prices each 4 pairs as one single-cable drop (C158, 16/15 h), times 1 + the calculator's riser factor (D8: floor by floor 1.0, between buildings 0.2). Job 03's B1 (25 pairs, floor 1 to 2): 14.93 h.
+- **Ground bars and sleeves take no hours.** The Copper Calculator book's only penetration line is a $6,600 lump for the whole job (Bill of Materials D28), and no calculator has a grounding row. They go under No rate for a `labor line`.
+- **The Nyquist install hour at the cabling crew's $160**, not the set-up crew's $225: the Verkada calculator's split, since the Nyquist calculator prices E51 as one $450 line.
+- **Run factors leave out what Plot can't see**: lifts (C8), voice terms (A8), data terms (B8) and the building's occupancy (D8 other than a warehouse). Short runs (F9's -0.1) take nothing off.
+
+### Old tests updated with the owner's OK (2026-12-02)
+
+| Test (file:line) | Old value | New value | Evidence |
+| --- | --- | --- | --- |
+| test/labor-estimate.test.ts:22, 70, 71, 101 | A WAP under `noRate` | A viewing station (VS) under `noRate`; the WAP now has hours | EDC Copper Calculator C158 (a drop 16/15 h) and the same book's Bill of Materials D29 (WAP hang); set 11 jobs 01 and 03 |
