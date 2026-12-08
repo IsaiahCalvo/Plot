@@ -2,6 +2,7 @@ import { startTeamsTab } from "./suite/teams.ts";
 import { exportVisio } from "./document/visio-export.ts";
 import { copyLinkedExcel, excelLink, exportLinkedExcel, previewLinkedExcel, pullLinkedExcel, pushLinkedExcel, type ExcelLink } from "./suite/microsoft-excel-sync.ts";
 import { cloudFormats, openOneDriveModal, type CloudFormat } from "./shell/onedrive-modal.ts";
+import { openGoogleSave } from "./shell/google-drive-picker.ts";
 import { DriveError, MicrosoftDrive, microsoftFileUrl, finishMicrosoftSignIn } from "./suite/microsoft-drive.ts";
 import { pageDxf } from "./document/dxf-page.ts";
 import { isUuid } from "./document/suite-link.ts";
@@ -279,8 +280,8 @@ import { derivedRooms, setDerivedRooms, withDerivedLocations, withRoomsFilled } 
 import { installSheetStrip, syncSheetStrip } from "./shell/sheet-strip.ts";
 import { installDeviceKeys, keepDeviceFocus, syncDeviceTabStop } from "./sheet/device-keys.ts";
 import { installKeyPlace, provideKeyPlace, syncKeyPlace } from "./sheet/key-place.ts";
-import { importSummary, type ImportReport } from "./document/excel-import.ts";
-import { applyScheduleExcelOn, scheduleTitle } from "./document/schedule.ts";
+import { importSummary, skippedColumnsLine, type ImportReport } from "./document/excel-import.ts";
+import { applyScheduleExcelOn, scheduleTitle, skippedScheduleColumns } from "./document/schedule.ts";
 import { applyPatchingExcelOn, withWroteFor } from "./document/patching.ts";
 import { actionsForEdits, gridViewOf, type GridEdit, type GridEditAction, type GridPastePlan } from "./sheet/schedule-grid-map.ts";
 import { createWidthSteps } from "./sheet/column-width-steps.ts";
@@ -5570,6 +5571,38 @@ function saveToMicrosoft(error?: string): void {
   });
 }
 
+/** Save to Google Drive (KAL-916): the same files as Save to OneDrive, in My Drive › Plot. */
+function saveToGoogle(): void {
+  if (!state.document || state.busy) return;
+  const path = state.openPath;
+  const sheet = state.selectedSheetId;
+  closeChromeMenus();
+  closePhoneDrawer();
+  const stem = state.document.project.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
+  const formats = (Object.entries(cloudFormats) as [CloudFormat, readonly [string, string]][])
+    .filter(([format]) => format !== "dxf" || Boolean(sheet && dxfOffered(sheet)))
+    .map(([id, [label]]) => ({ id, label }));
+  openGoogleSave(formats, async (id) => {
+    const format = id as CloudFormat;
+    settleLatePages();
+    const current = state.document;
+    if (!current || path !== state.openPath) throw new Error("The open project changed. Open Share again.");
+    let bytes: Uint8Array;
+    if (format === "dxf") {
+      if (!sheet) throw new Error("Open a drawing to export CAD.");
+      bytes = new TextEncoder().encode(pageDxf(current, sheet).text);
+    } else if (format === "vsdx") {
+      bytes = exportVisio(current);
+    } else if (format === "xlsx") {
+      bytes = await scheduleExportBytes(current);
+    } else {
+      bytes = await makePrintExport(current, format);
+    }
+    const name = format === "xlsx" ? `${stem} Schedules.xlsx` : `${stem}.${format}`;
+    return { blob: new Blob([new Uint8Array(bytes)], { type: cloudFormats[format][1] }), name };
+  }, suiteAvailable() ? openSignIn : undefined);
+}
+
 let microsoftNewPlan: File | null = null;
 /** Runs once the job the Create dialog makes is open: Home's New template saves it as a job template (KAL-917). */
 let afterCreate: (() => void) | null = null;
@@ -5784,6 +5817,7 @@ function openExcelSync(connectionError?: string): void {
 async function exportProject(format: ExportFormat): Promise<void> {
   if (!state.document || state.busy) return;
   if (format === "microsoft") return saveToMicrosoft();
+  if (format === "google") return saveToGoogle();
   if (format === "excel-sync") return openExcelSync();
   closeChromeMenus();
   closePhoneDrawer();
@@ -6451,10 +6485,10 @@ async function previewScheduleRows(rows: readonly ScheduleExcelRow[], source: st
   } catch {
     return false;
   }
-  const preview = importPreviewOf(document, after, kind, rows, report);
+  const preview = importPreviewOf(document, after, kind, rows, report, autoRoomsFor(document, rooms));
   if (!hasPreviewChanges(preview)) {
     if (report.skipped.length > 0) return false;
-    setStatus(`Nothing in ${source} changes the ${scheduleTitle(kind)}`);
+    setStatus(`Nothing in ${source} changes the ${scheduleTitle(kind)}.${preview.ignored ? ` ${skippedColumnsLine(preview.ignored)}` : ""}`);
     return true;
   }
   openImportPreview({
@@ -6598,7 +6632,7 @@ async function applyScheduleRows(
     }
     render();
     await persistOpen("Saved Schedule");
-    reviewImport(kind, report, (picked) => void applyScheduleRows(rows.filter((row) => picked[row.tag.trim()]), undefined, picked, kind).then(render, render));
+    reviewImport(kind, report, (picked) => void applyScheduleRows(rows.filter((row) => picked[row.tag.trim()]), undefined, picked, kind).then(render, render), skippedScheduleColumns(state.document, kind, rows));
   } catch (error) {
     if (error instanceof ScheduleClashError) {
       state.pendingScheduleRows = rows;
@@ -6687,8 +6721,8 @@ function countOtherChanges(action: PlotAction): number {
  * One summary line for every import; the review list only when a row was
  * held back, so a clean import is one toast (workflow audit 4).
  */
-function reviewImport(kind: OpenScheduleKind, report: ImportReport, onAdd: (blocks: Record<string, string>) => void): void {
-  setStatus(importedFrom(`Imported from Excel. ${importSummary(report)}.`));
+function reviewImport(kind: OpenScheduleKind, report: ImportReport, onAdd: (blocks: Record<string, string>) => void, ignored: readonly string[] = []): void {
+  setStatus(importedFrom(`Imported from Excel. ${importSummary(report)}.${ignored.length ? ` ${skippedColumnsLine(ignored)}` : ""}`));
   if (report.skipped.length > 0 && state.document) {
     openImportReview({ report, options: reviewBlockOptions(state.document, kind), source: "Excel", onAdd });
   }

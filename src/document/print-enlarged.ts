@@ -1,6 +1,7 @@
 import type { Device } from "./device.ts";
 import type { EnlargedPlan } from "./enlarged-plans.ts";
 import { isLayerHidden, setLayerStateOn, isDeviceHidden, LAYER_VIEWS } from "./layers.ts";
+import { viewFades } from "./layer-fade.ts";
 import { ARCH_D_HEIGHT_PT, n, PT_PER_IN, type PdfPageBuilder } from "./pdf-write.ts";
 import { drawDevices } from "./print-devices.ts";
 import { SHAPE_TEXT_PT } from "./print-text.ts";
@@ -181,6 +182,9 @@ export function drawEnlargedPlans(page: PdfPageBuilder, document: DeviceDocument
   for (const vp of sheetViewports(sheet).slice(1)) {
     const frame = { x: vp.frame.xIn, y: vp.frame.yIn, w: vp.frame.widthIn, h: vp.frame.heightIn };
     const seen = sheetSeenBy(sheet, vp);
+    // This view's own Layer opacities (Rayon's view overrides) for its plan and Devices, then the page's back.
+    const pageFades = page.layerFades;
+    page.layerFades = viewFades(pageFades, vp.layerOpacity);
     page.save();
     framePath(page, vp, "W n");
     const words = wordsAtPaperSize(seen, vp.k);
@@ -202,6 +206,7 @@ export function drawEnlargedPlans(page: PdfPageBuilder, document: DeviceDocument
     // No Shapes: the frame's tags step off nothing but each other.
     if (devices.length > 0) drawDevices(page, { ...document, devices }, { ...seen, shapes: [], pathways: [] });
     page.restore();
+    page.layerFades = pageFades;
     page.save();
     page.strokeRgb("#111111").lineWidthIn(EDGE_IN).dashIn([]);
     framePath(page, vp, "s");

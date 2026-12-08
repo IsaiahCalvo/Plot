@@ -2,6 +2,7 @@ import { safeUnzip } from "./safe-unzip.ts";
 import { strFromU8, strToU8, zipSync } from "fflate";
 import type { CellObject, WorkBook, WorkSheet } from "xlsx";
 import { parseDelimited } from "./delimited.ts";
+import { headingKey } from "./tables/old-headings.ts";
 
 function xmlEscape(value: string): string {
   return value
@@ -232,8 +233,15 @@ type SheetJs = typeof import("xlsx");
 
 const HEADER_SEARCH_ROWS = 10;
 
+/**
+ * The Tag column's headings, as `TAG_HEADINGS` in schedule.ts: Plot's own, and the printed Camera Schedule's
+ * "Block Name", which its Excel export writes (an old "Device Name" reads as it). A sheet with a title over a
+ * "Block Name" header was not found (#783).
+ */
+const TAG_HEADER_WORDS = ["tag", "block name"];
+
 function isTagHeader(row: readonly string[]): boolean {
-  return row.some((cell) => cell.trim().toLowerCase() === "tag");
+  return row.some((cell) => TAG_HEADER_WORDS.includes(headingKey(cell)));
 }
 
 /** What Excel shows in a cell, the way he would copy it out. */

@@ -216,7 +216,7 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
     showDraft(vp);
     delete frame.dataset.live;
   });
-  bindCard(frame, id, input.closets);
+  bindCard(frame, id, input.closets, sheet);
   bindShapeHandles(frame, paper, sheet, vp);
   const card = frame.querySelector<HTMLElement>("[data-enlarged-card]");
   if (card) {
@@ -227,7 +227,7 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
   }
 }
 
-function bindCard(frame: HTMLElement, id: string, closets: readonly Closet[]): void {
+function bindCard(frame: HTMLElement, id: string, closets: readonly Closet[], sheet: Sheet): void {
   const card = frame.querySelector<HTMLElement>("[data-enlarged-card]");
   if (!card) return;
   card.addEventListener("pointerdown", (event) => event.stopPropagation());
@@ -273,6 +273,22 @@ function bindCard(frame: HTMLElement, id: string, closets: readonly Closet[]): v
       apply({ op: "layers", id, hiddenLayerIds: hidden }, box.checked ? "Showed a layer in the view" : "Hid a layer in the view");
     });
   }
+  // Rayon's view overrides: a Layer's opacity in this view only. "Own" takes the override off.
+  for (const pick of card.querySelectorAll<HTMLSelectElement>("[data-viewport-fade]")) {
+    pick.addEventListener("change", () => {
+      const layerId = pick.dataset.viewportFade ?? "";
+      const vp = findViewport(sheet, id);
+      if (!layerId || !vp) return;
+      const next: Record<string, number> = { ...vp.layerOpacity };
+      if (pick.value === "") delete next[layerId];
+      else next[layerId] = Number(pick.value) / 100;
+      const name = pick.getAttribute("aria-label")?.replace(/ opacity in this view$/, "") ?? "A Layer";
+      apply({ op: "opacity", id, layerOpacity: next }, pick.value === "" ? `${name} back to its own opacity in the view` : `${name} at ${pick.value}% in the view`);
+    });
+  }
+  card.querySelector("[data-viewport-layers-reset]")?.addEventListener("click", () => {
+    apply({ op: "clearOverrides", id }, "Every Layer shows at its own opacity in the view");
+  });
   card.querySelector("[data-enlarged-delete]")?.addEventListener("click", () => {
     pickEnlargedPlan(null);
     if (panningId === id) panningId = null;

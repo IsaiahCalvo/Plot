@@ -626,3 +626,41 @@
 .enlarged-plan-world [data-plan-words] {
   scale: calc(1 / var(--view-k, 1));
 }
+
+/* A Layer's row in a view's card: shown, its name, and its opacity in this view (Rayon's view overrides). */
+.viewport-card-layer-name {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px !important;
+  min-width: 0;
+  color: var(--ink) !important;
+}
+
+.enlarged-plan-card select.viewport-card-layer-fade {
+  flex: 0 0 auto;
+  width: 64px;
+  height: 24px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+.viewport-card-layer.is-overridden .viewport-card-layer-name {
+  font-weight: 600;
+}
+
+.viewport-card-layer-reset {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.viewport-card-layer-reset:hover {
+  text-decoration: underline;
+}

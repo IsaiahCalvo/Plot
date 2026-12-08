@@ -214,3 +214,17 @@ Isaiah: zoom inside a Viewport stopped at a distance, he could not pan, and leav
 - Riser, schedule and other pages Plot lays out keep the look-around view (kept after Done, never printed); added views go back to their framing.
 
 Walk: `scripts/viewport-keeps-view-walk.mjs` (17 checks). Test: `test/viewport-keeps-view.test.ts`.
+
+## Per-view overrides (2026-12-08, KAL-920)
+
+**For Isaiah, in short:** an added view can fade a Layer for that view alone. Set cameras to 100% and everything else to 25% in the MDF view, and only that view looks that way, on the desk and in the issued PDF. The plan, the other views and the Layer itself stay as they are.
+
+This is Rayon's Override mode for views (docs.rayon.design, Views: visibility, style, text and opacity per view), cut to the part Plot can draw the same everywhere today: visibility (the hidden Layers above) and opacity.
+
+- **Stored** as `layerOpacity` on the stored view (`Sheet.enlargedPlans[]`): Layer ids to 0 to 1, whole percents. Absent by default, so a job saves byte for byte as before until a view sets one. A Layer in it **takes the place of** the Layer's own opacity in this view: 100% shows a Layer whole here though it is faded everywhere else.
+- **One undo step each** through the `enlargedPlan` action: `opacity` (the whole set) and `clearOverrides` (every Layer shown, at its own opacity).
+- **The card.** The Layers fold lists each Layer with its opacity in this view: Own, 100%, 75%, 50%, 25%, 10%. A Layer hidden in the view can't be faded until it shows. The button reads "Layers · 1 hidden, 3 faded", and "Clear this view's changes" takes them all off. The view's menu offers the same clear.
+- **Desk.** The painters read the desk's fades as they draw (layer-fade.ts), so each view's still picture is drawn inside `withDeskFades(viewFades(desk, view))`. A view with no overrides shares the plan's one picture, as before. The floor plan's crop takes the same fade as CSS opacity.
+- **Print.** `drawEnlargedPlans` swaps the page's `layerFades` for the view's while it draws that view's plan and Devices, then puts them back.
+- **Agent.** `plot viewport set B01/2 --fade layer-cameras=100,layer-walls=25` (`=own` takes one off), `--clear-overrides`. `viewport list` shows `layerOpacity` in percent.
+- **Not yet:** a style (color, line weight) per view, and a fade on one Device rather than its Layer. Both need the view's own paint path for each mark; nothing in this model blocks them.

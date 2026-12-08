@@ -108,7 +108,7 @@ export function renderStencilHtml(input: {
         </label>
       </div>
       <div class="block-import-controls">
-        <label class="menu-item">Import Stencil / CAD Blocks<input class="sr-file" aria-label="Import Stencil / CAD Blocks" type="file" data-custom-block-file="art" accept="${BLOCK_FILE_ACCEPT}" /></label>
+        <label class="menu-item">Import Blocks from Visio or CAD<input class="sr-file" aria-label="Import Blocks from Visio or CAD" type="file" data-custom-block-file="art" accept="${BLOCK_FILE_ACCEPT}" /></label>
         <label class="menu-item">Upload Image as Custom Block<input class="sr-file" aria-label="Upload Image as Custom Block" type="file" data-custom-block-file="image" accept="${BLOCK_IMAGE_ACCEPT}" /></label>
       </div>
       <div class="rail-scroll" data-stencil-body>${cats}${soloHtml}${nothing}<section class="lib-hits" data-lib-hits hidden></section>${newBlockButtonHtml(true)}</div>

@@ -111,7 +111,7 @@ describe("#834 and #752 Export is a Plot dialog of menu rows", () => {
 
   it("its rows are menu rows with their own icons, no blue buttons", () => {
     const rows = rowIcons(html, "menu-item");
-    expect(rows).toHaveLength(11);
+    expect(rows).toHaveLength(12);
     expect(sharedIcons(rows)).toEqual([]);
     const chrome = readFileSync(new URL("../src/styles/chrome.css", import.meta.url), "utf8");
     // The menu row look (transparent, --ink words, Survey's menu text) reaches the picker's rows.

@@ -78,3 +78,33 @@ export function fadedSvg(svg: string, fade: number): string {
 function round(fade: number): number {
   return Math.round(Math.max(0, fade) * 1000) / 1000;
 }
+
+/**
+ * The fades one view draws with (Rayon's view overrides): the Layers' own fades, with each Layer the view
+ * sets taking its view value instead. A Layer the view sets to 100% shows whole there, faded or not elsewhere.
+ */
+export function viewFades(base: LayerFades, overrides: Readonly<Record<string, number>> | undefined): LayerFades {
+  const ids = overrides ? Object.keys(overrides) : [];
+  if (ids.length === 0) return base;
+  const merged = new Map(base);
+  for (const id of ids) {
+    const value = Math.round(Math.min(1, Math.max(0, overrides![id]!)) * 100) / 100;
+    if (value < 1) merged.set(id, value);
+    else merged.delete(id);
+  }
+  return merged.size === 0 ? NONE : merged;
+}
+
+/**
+ * Paint with another set of desk fades for the length of `paint` (one view's own), then put the
+ * desk's back. The painters read the desk's fades as they draw, so a view's still picture is drawn inside this.
+ */
+export function withDeskFades<T>(fades: LayerFades, paint: () => T): T {
+  const was = desk;
+  desk = fades;
+  try {
+    return paint();
+  } finally {
+    desk = was;
+  }
+}

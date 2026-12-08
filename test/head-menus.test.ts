@@ -61,6 +61,7 @@ describe("the Share menu", () => {
       "Sync Excel workbook",
       "Export CAD (.dxf)",
       "Save to OneDrive / SharePoint",
+      "Save to Google Drive",
       "Download Survey package (.kvjob)",
       "Save backup",
     ]);

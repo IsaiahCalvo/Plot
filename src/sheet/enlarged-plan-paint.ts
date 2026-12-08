@@ -2,6 +2,7 @@ import { planLayersRender } from "./plan-layers-pdfjs.ts";
 import { planLayersKey } from "../document/plan-layers.ts";
 import { findViewport, viewportCrop, type PlotViewport } from "../document/viewports.ts";
 import { isLayerHidden } from "../document/layers.ts";
+import { deskFades, fadeOf, viewFades } from "../document/layer-fade.ts";
 import { planMarksKey, underlayPdfData, viewShownUnderlay } from "../document/plan-marks.ts";
 import { pdfMarksPdf } from "./desk-pdf-marks.ts";
 import type { Sheet } from "../document/sheet.ts";
@@ -169,6 +170,9 @@ export async function paintEnlargedPlans(root: ParentNode, sheet: Sheet, extra: 
       crop.replaceChildren();
       continue;
     }
+    // The plan's Layer opacity, or this view's own (Rayon's view overrides), as the live plan and print fade it.
+    const fade = fadeOf(viewFades(deskFades(), plan.layerOpacity), shown.layerId);
+    crop.style.opacity = fade < 1 ? String(fade) : "";
     const display = underlayDisplayOf(shown);
     if (shown.source.kind === "image") {
       const k = plan.k;
