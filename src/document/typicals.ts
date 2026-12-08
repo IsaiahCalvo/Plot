@@ -1,5 +1,6 @@
 import type { CableSpec } from "./device-links.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
+import { isIlluminatorTypical } from "./illuminator.ts";
 
 /**
  * A Typical: one numbered install detail (Door Type A1, Camera Type N1). The
@@ -229,6 +230,8 @@ export function typicalLabel(typical: Pick<Typical, "kind"> & Partial<Pick<Typic
   // A tamper switch on a panel input (library E5) lands as a door monitor point but is no door (blind test set 8 job 04
   // gap 8: a copy of E1 printed "Door Type E3" over a rack's tamper switch).
   if (typical.kind === "door" && typical.wiring?.parts.length && typical.wiring.parts.every((part) => part.label === "Tamper Switch")) return "Tamper Switch";
+  // An IR illuminator is no camera: Q25 heads "IR Illuminator Type Q25", not "Camera Type" (KAL-612 fixes 173 item 2).
+  if (isIlluminatorTypical(typical)) return "IR Illuminator";
   if (typical.kind !== "av" || !typical.wiring) return label;
   const video = typical.wiring.parts.some((part) => part.terminals.some((t) => t.role === "videoIn" || t.role === "videoOut" || t.jack === "hdmi" || /\b(HDMI|HDBaseT)\b/i.test(`${t.name} ${t.text ?? ""}`)));
   return video ? "AV" : label;

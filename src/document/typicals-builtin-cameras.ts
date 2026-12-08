@@ -1,3 +1,4 @@
+import { isIlluminatorTypical } from "./illuminator.ts";
 import { PLAIN_SEC_N } from "./camera-note.ts";
 import { EDC_N5, EDC_N39, EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_N62, EDC_R16, EDC_N26, EDC_P4, EDC_Q5, EDC_Q6, EDC_Q7, EDC_Q18, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_N11, EDC_N31, EDC_N32, EDC_R19, EDC_Q8, EDC_N35, EDC_Q13, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_R4, EDC_N33, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20, EDC_N36, EDC_N37, EDC_N45, EDC_P7, EDC_P10, EDC_P11, EDC_P12, EDC_P13, EDC_P14, EDC_N43, EDC_N44, EDC_Q15, EDC_R27, EDC_R29 } from "./typical-gen/presets/camera-library.ts";
 import { EDC_N12, EDC_N13, EDC_Q3, EDC_Q16, EDC_Q17, EDC_S1, EDC_S2, EDC_S3, EDC_R17, EDC_R21, EDC_S4, EDC_S5, EDC_S6, EDC_Q10 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
@@ -124,7 +125,7 @@ function withEdcMounts(code: string, parts: Typical["parts"]): Typical["parts"] 
 }
 
 function cameraTypical(spec: TypicalSpec): Typical {
-  const base = systemTypical(spec, "camera", spec.title.replace(/^Camera Type \w+:\s*/, ""), ["Verkada", "Ditek", "Altronix"]);
+  const base = systemTypical(spec, "camera", spec.title.replace(/^(?:Camera|IR Illuminator) Type \w+:\s*/, ""), ["Verkada", "Ditek", "Altronix"]);
   const id = verkadaCameraLibraryId(spec);
   // Plot's own words, not a Schneider copy: plain English, and EDC's camera label.
   const notes = base.notes.map((note) => (note === SEC_N ? PLAIN_SEC_N : note));
@@ -268,7 +269,9 @@ export const BUILTIN_AXIS_CAMERAS: readonly Typical[] = AXIS_CAMERAS.map((spec) 
   const id = axisCameraLibraryId(spec);
   const keyed = systemTypical(spec, "camera", "", ["Axis", "Ditek", "NVT Phybridge"]).parts;
   // N51's extension pipe goes in only past the telescopic mount's 2 m: keyed, not bought, as the Ditek rows EDC skips.
-  return { ...base, id, library: { id, version: 1 }, parts: keyed.map((row) => (/^Extension Pipe\b/.test(row.description) ? { ...row, qty: 0 } : row)) };
+  // An IR illuminator (Q25) is tagged and labeled as one, IR-1-01, apart from the cameras (KAL-612 fixes 173 item 2).
+  const rule = isIlluminatorTypical(base) ? { cableLabelRule: "IR-yy-zz" } : {};
+  return { ...base, id, library: { id, version: 1 }, ...rule, parts: keyed.map((row) => (/^Extension Pipe\b/.test(row.description) ? { ...row, qty: 0 } : row)) };
 });
 
 /**

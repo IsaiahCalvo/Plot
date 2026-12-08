@@ -21,6 +21,8 @@ import { SURE_FI_KIT, wirelessLinkOf } from "../door-wireless-link.ts";
 import { deviceLeaves, rowLeaves } from "../door-leaves.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
 import { contractorBox, jobOwnerFurnishes, ownerHoldsPart } from "../owner-furnish.ts";
+import { isIlluminatorDevice } from "../illuminator.ts";
+import { MOUNTS } from "../typical-gen/camera-catalog.ts";
 import { OWNERS_NEW_SWITCH } from "../wall-fields/rack-fill.ts";
 import { isCoaxReuseType } from "../links/slots.ts";
 import { needsPoePlusPlus, poePlusIproCameras } from "../wall-fields/poe-injectors.ts";
@@ -930,6 +932,20 @@ function ownersAccessory(device: Device, part: TypicalPart, lead: TypicalPart | 
   return !!maker && part.maker.trim().toLowerCase() === maker;
 }
 
+/**
+ * An owner-furnished camera's mount from the camera's own maker (an Axis T94N01D pendant kit under an Axis P3737-PLE):
+ * the owner hands it over with the camera, so the BOM lists it "owner furnished, install only" instead of leaving it
+ * off. DLMS bid 8589-M6 p.1: "Cameras, mounts, and illuminators will be provided by the WPS"; the BOM listed only the
+ * camera and the surge protector (blind test 11 job 04 gap 5, KAL-612 fixes 173 item 3). An IR illuminator's bracket
+ * counts the same.
+ */
+function ownersCameraMount(host: SetScheduleHost, device: Device, part: TypicalPart, lead: TypicalPart | undefined): boolean {
+  // A mount the catalog knows counts by its part number: R56 keys the T91A64 as "Corner Kit".
+  const mount = MOUNT_ROW.test(`${part.description} ${part.partNumber}`) || part.partNumber.trim().toUpperCase() in MOUNTS;
+  if (!ownersAccessory(device, part, lead) || !mount || /surge|license/i.test(part.description)) return false;
+  return blockOf(host, device)?.categoryId === "cameras" || isIlluminatorDevice(blockOf(host, device), typicalOf(host, device));
+}
+
 /** A Nyquist phone on the plan (NQ-T1000, sold as LENSNQPHONB, or NQ-T1100), by its Model or its Typical's lead part. */
 function isNyquistPhone(host: SetScheduleHost, device: Device): boolean {
   // The NQ-ZPMS-G2 gooseneck mic is the office's paging station too: EDC's OWNCS design draws it with no admin phone (job 08, p.7).
@@ -1041,7 +1057,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       // An exit reader buys its reader, never a second lock, contact, REX or box for its door (blind test round 2 bug 1).
       // The EverAlert integrator drawn beside LENS buys no display: each sign mark buys its one (lens-sign-typicals.ts).
       const signed = SIGN_DISPLAY.test(part.partNumber.trim()) ? racked.filter((device) => !integratorOnly.has(device.id)) : racked;
-      const users = (boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? signed.filter((device) => !boxSurged.has(device.id)) : signed).filter((device) => boughtFor(host, typed, device) && !ownersAccessory(device, typed, lead) && (!exitReaders.has(device.id) || exitReaderBuys(typical, typed)));
+      const users = (boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? signed.filter((device) => !boxSurged.has(device.id)) : signed).filter((device) => boughtFor(host, typed, device) && (!ownersAccessory(device, typed, lead) || ownersCameraMount(host, device, typed, lead)) && (!exitReaders.has(device.id) || exitReaderBuys(typical, typed)));
       // An existing part stays on site: nothing to buy (River Edge 4).
       if (users.length === 0 || part.existing || EXISTING_ROW.test(part.description) || partQty(part) === 0) continue;
       // A part that comes in another's box ("Wall Mount Bracket (included with PWM485W)", "Pendant Cap (included with
@@ -1068,7 +1084,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       if (each === 0) continue;
       // On a job the owner furnishes, the owner hands over an owner-furnished Device's own parts (contacts, REX, a door
       // station): listed on their own row, not bought (owner-furnish.ts; blind test set 7, job 02, gap 6).
-      const held = byOthers ? [] : users.filter((device) => ownerHoldsPart(host as never, typical, typed, device));
+      const held = byOthers ? [] : users.filter((device) => ownerHoldsPart(host as never, typical, typed, device) || ownersCameraMount(host, device, typed, lead));
       const bought = held.length ? users.filter((device) => !held.includes(device)) : users;
       for (const [list, owner] of [[bought, false], [held, true]] as const) {
         if (list.length === 0) continue;

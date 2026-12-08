@@ -61,6 +61,7 @@ const SYMBOL_NAMES: Readonly<Record<FigureId, string>> = {
   viewingStation: "Video viewing station and monitor",
   handhole: "Ground hand-hole",
   cameraPole: "Camera pole",
+  illuminator: "IR illuminator",
   lock: "Electronic lock (strike, maglock, mortise)",
 };
 

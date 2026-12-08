@@ -11,6 +11,7 @@ import { keepsRow, keptParts } from "../door-kept.ts";
 import { deviceLeaves } from "../door-leaves.ts";
 import { doorRoleOf } from "../door-schedule.ts";
 import { cameraOptics, deviceTypical } from "../view-cone-resolve.ts";
+import { isIlluminatorDevice } from "../illuminator.ts";
 import { typicalIsOutdoor } from "../plan-symbols.ts";
 import { partsWithRowWords } from "../typical-gen-input.ts";
 import { cameraClass, cameraHangsOutdoor } from "../camera-counts.ts";
@@ -1190,9 +1191,24 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; closetId: string
   // representatives", 28 00 00 1.01 b and 1.21; blind test set 7 job 02).
   let setUp = 0;
   let ownerCameras = 0;
+  let ownerIlluminators = 0;
   for (const device of doc.devices) {
-    if (categoryOf(doc, device) !== "cameras" || !isWork(device) || ctx.handled.has(device.id)) continue;
+    // An IR illuminator mounts and runs as a camera does, but it is no camera: no set-up, not in the camera count, and
+    // the owner's note counts it apart (blind test 11 job 04 gap 4: "The owner furnishes 32 cameras", 27 were cameras).
+    const illuminator = isIlluminatorDevice(findBlock(doc.stencil, device.blockId), deviceTypical(doc, device));
+    if ((categoryOf(doc, device) !== "cameras" && !illuminator) || !isWork(device) || ctx.handled.has(device.id)) continue;
     ctx.handled.add(device.id);
+    if (illuminator) {
+      const mount = cameraMount(doc, device, parking);
+      const tag = ctx.tag(device);
+      if (isOwnerFurnished(device)) ownerIlluminators += 1;
+      t.scope = "video";
+      t.add(`ipro.${mount}`, 1, tag);
+      t.add("ipro.run", newRunCount(ctx.runs.get(device.id) ?? [], true), tag);
+      t.scope = null;
+      if (needsLift(doc, device, mount)) high += 1;
+      continue;
+    }
     const camera = cameraClass(doc, device);
     const set: CameraSet = /verkada/i.test(camera.maker) ? "vk" : /i-?pro|panasonic/i.test(camera.maker) ? "ipro" : "video";
     const runs = newRunCount(ctx.runs.get(device.id) ?? [], true);
@@ -1277,6 +1293,7 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; closetId: string
   } else if (recorded > 0 && othersRecord) t.notes.push("Every recorder is by others, so the VMS set-up is theirs and adds no hours.");
   if (ownersToInstall.length) t.notes.push(`The owner furnishes ${ownersToInstall.length > 1 ? `${ownersToInstall.slice(0, -1).join(", ")} and ${ownersToInstall[ownersToInstall.length - 1]}` : ownersToInstall[0]} and you install ${ownersToInstall.length === 1 ? "it" : "them"}, so ${ownersToInstall.length === 1 ? "it takes" : "they take"} the same hours as your own. The BOM lists ${ownersToInstall.length === 1 ? "it" : "them"} unbought.`);
   if (ownerCameras > 0) t.notes.push(`The owner furnishes ${ownerCameras} camera${ownerCameras === 1 ? "" : "s"}. They take install hours only: their set-up is the owner's.`);
+  if (ownerIlluminators > 0) t.notes.push(`The owner furnishes ${ownerIlluminators} IR illuminator${ownerIlluminators === 1 ? "" : "s"}. ${ownerIlluminators === 1 ? "It takes" : "They take"} install hours only.`);
   if (high > 0) t.add(liftRate(high), 1);
   t.scope = null;
   if (count.vk > 0) t.add("vk.training", 1);

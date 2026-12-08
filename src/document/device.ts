@@ -77,6 +77,9 @@ export const FIGURE_IDS = [
   // A camera pole Plot's job buys or the electrician sets (blind test 5 job 01, Red Bank Marine Park, gap 8): the
   // NCS pole in plan, a circle with a solid center, as civil site plans draw a light or camera pole.
   "cameraPole",
+  // An IR illuminator beside a camera (KAL-612 fixes 173, blind test 11 job 04: DLMS 8589-M6 p.3 adds "PoE IR-LED
+  // Illuminators" to the exterior cameras). Its own figure, so it never draws or counts as a camera.
+  "illuminator",
 ] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
 

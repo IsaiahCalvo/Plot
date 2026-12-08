@@ -164,6 +164,10 @@ export function edcArt(id: PlanSymbolId, exterior: boolean, model: string): stri
       return `${ring(pen("#ff0000", 1.2), 12, 12, 8, "#ffffff")}${waves(pen("#000000", 1.5), 12, 11, 5.4)}`;
     case "dataOutlet":
       return shape(pen("#0b4f8a", 0.8), "M12 4.5 L19.8 18.5 H4.2 Z", "#1f78c8");
+    case "illuminator":
+      // An IR illuminator lettered IR in a box, as the drawings name it in words beside its camera ("P3818-PVE with IR
+      // Illuminator", blind test 11 job 04 p.5); no cone, so it never reads as a camera (KAL-612 fixes 173).
+      return labelBox("IR", "#ffd6d6");
     case "cameraPole":
       // The NCS pole in plan: a circle with a solid center.
       return `${ring(BLACK, 12, 12, 7.5, "#ffffff")}${dot(12, 12, 3, "#000000")}`;

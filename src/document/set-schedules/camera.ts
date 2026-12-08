@@ -1,4 +1,5 @@
 import { floorLabel } from "../floor-label.ts";
+import { isIlluminatorDevice } from "../illuminator.ts";
 import { closetsOf } from "../links/types.ts";
 import { typicalIsOutdoor } from "../plan-symbols.ts";
 import { partQty, type Typical } from "../typicals.ts";
@@ -113,7 +114,8 @@ function typedMaker(model: string, drawn: string): string {
 }
 
 export function isCamera(host: SetScheduleHost, device: Device): boolean {
-  return categoryIdOf(host, device) === "cameras";
+  // An IR illuminator on a Cameras Block is still no camera (KAL-612 fixes 173 item 2).
+  return categoryIdOf(host, device) === "cameras" && !isIlluminatorDevice(host.stencil.blocks.find((block) => block.id === device.blockId), typicalOf(host, device));
 }
 
 export function cameraDevices(host: SetScheduleHost): Device[] {

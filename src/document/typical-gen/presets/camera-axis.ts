@@ -4,6 +4,7 @@ import { RC_Q2, RC_R1 } from "./camera-rock-center.ts";
 import { COL_N2, COL_O1 } from "./camera-columbia.ts";
 import { swapDevices } from "./camera-swap.ts";
 import { EDC_R27 } from "./camera-library.ts";
+import { AXIS_DISTRICT_CAMERAS } from "./camera-axis-district.ts";
 
 /**
  * Axis cameras in Plot's library (KAL-612 blind test set 6, fixes 91): the models Schneider's NYC shop drawings use,
@@ -82,4 +83,4 @@ export const AXIS_R50 = swapDevices(RC_R1, "R50", "Axis P3737-PLE Four-Lens – 
 export const AXIS_R51 = swapDevices(RC_R1, "R51", "Axis P4705-PLVE Two-Lens – Surface Ceiling", { CAM: "P4705-PLVE" });
 
 /** The Axis camera Typicals in Plot's library. */
-export const AXIS_CAMERAS: readonly TypicalSpec[] = [AXIS_N50, AXIS_N51, AXIS_N52, AXIS_N53, AXIS_N47, AXIS_N54, AXIS_N55, AXIS_N46, AXIS_P20, AXIS_Q20, AXIS_O5, AXIS_R50, AXIS_R51];
+export const AXIS_CAMERAS: readonly TypicalSpec[] = [AXIS_N50, AXIS_N51, AXIS_N52, AXIS_N53, AXIS_N47, AXIS_N54, AXIS_N55, AXIS_N46, AXIS_P20, AXIS_Q20, AXIS_O5, AXIS_R50, AXIS_R51, ...AXIS_DISTRICT_CAMERAS];

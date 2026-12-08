@@ -3038,3 +3038,26 @@ Open: a conduit drop to each door frame and a route from a vestibule detail to i
 | test/kal612-fixes-139.test.ts:118 | `..., OSDP, 20KTKS-00-000000` | `..., OSDP, 12 VDC, 20KTKS-00-000000` | HID Signo reader family datasheet PLT-04831, "Operating Voltage 12V DC"; set 10 job 01 round 4 (Issue failed "No voltage") |
 | test/kal612-fixes-163-bugs.test.ts:43 | `..., OSDP, 20NKS-00-000000` | `..., OSDP, 12 VDC, 20NKS-00-000000` | Same |
 | test/kal612-fixes-170.test.ts:121 | `..., OSDP, 20NKS-00-000000` | `..., OSDP, 12 VDC, 20NKS-00-000000` | Same (A1 and A63 still print one reader alike) |
+
+## KAL-612 fixes 173 (blind test 11 jobs 01 and 04: Axis cameras, IR illuminator, owner mounts)
+
+| Rule | Evidence | Plot now |
+| --- | --- | --- |
+| The district's Axis cameras | NCC bid 8734-M7 Addendum 1 p.10-11 parts list (M3086-V x7, P3277-LV x6, P3287-LVE, P3748-PLVE x2, P4707-PLVE x2, Q1808-LE x2, Q4809-PVE x2; TP3108-E, T91H61, T91A64, T91E61, T94K01D); DLMS 8589-M6 p.3 and p.5 (P3818-PVE with IR at four spots, P3737-PLE on corners). Lens, power and size from each Axis datasheet (T10180096, T10214441, T10214434, T10209475, T10178522, T10193975, T10197090, T10162909) | Library N56, N57, N58, R54, R55, R56, P22, P23, Q24, each on the Schneider scene of its mount, buying the bid's mounts |
+| The P3727-PLE and P3737-PLE lens | Axis datasheet T10165527: four 2 MP heads, 3-6 mm, 96° to 49° each, each head aimed on its own | Four heads (it was one 360° panorama), so `device view --outward` spreads them over the half circle away from a corner and the Camera Schedule prints "49° to 96° x 4" |
+| An IR illuminator is no camera | DLMS 8589-M6 p.1 ("Cameras, mounts, and illuminators will be provided by the WPS"), p.3 ("Four (4) PoE IR-LED Illuminators"), p.5 ("P3818-PVE with IR Illuminator"); Q&A 2 "Should each IR emitter get its own cat 6 run? A: Please see the specifications" | Its own part kind and figure; no cone, off the Camera Schedule, the camera counts and the camera set-up hours; its own run, tag (IR-yy-zz) and riser and System Diagram words |
+| Owner-furnished camera mounts | DLMS 8589-M6 p.1, as above | A mount from the camera's own maker prints "owner furnished, install only", no longer dropped |
+| Two Devices on one cable tag | Job 04: IR-1-01's cable printed C-01-01 beside camera C-1-01's, and `job check` passed | `job check` fails `cables` with `sameTag` |
+
+### Owner's calls (fixes 173)
+
+- **Which illuminator.** The DLMS design names no model, only "PoE IR-LED Illuminators", and the district buys Axis. Plot's default is Axis's own PoE IR-LED, the T90D20 (01211-001; datasheet T10116709: 850 nm, 10° lens with 35°, 60° and 80° options, 802.3at Class 4, 20 W, IP66, 100 x 135 x 66 mm). The optional T90 wall and pole mount is not keyed: the unit's bracket comes on it. Change it with `typical swap-part` when a set names another.
+- **The illuminator's plan symbol.** No design in the sets draws one: DLMS p.5 names it in words beside its camera. Plot letters it IR in a box, as legends letter a device with no glyph of its own (the boxed GB of fixes 151).
+- **The P3748-PLVE and P3737-PLE corner kit.** The bid lists TP3108-E, T91H61 and T91A64 for the P3748-PLVE (Addendum 1 p.10-11); the P3737-PLE datasheet lists T94N01D, T91H61 and T91A64 for a corner, and the tester's DLMS corner used T91D61 in place of T91H61. Plot's R56 follows the datasheet's T91H61, as the bid does for its four-head corner.
+- **Exterior labor class.** An illuminator takes the camera rule for indoor or outdoor hours; that rule reads Location words, and job 04's gap 6 (exterior cameras counted indoor) is left to its own fix.
+
+### Old tests updated with the owner's OK (2026-12-02)
+
+| Test (file:line) | Old value | New value | Evidence |
+| --- | --- | --- | --- |
+| test/kal612-fixes-150.test.ts:55 | `block find P3737` gives R50 | R50 and R56 | DLMS 8589-M6 p.3 and p.5: the P3737-PLE on the outside corners (blind test 11 job 04) |

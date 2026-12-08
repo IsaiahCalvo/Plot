@@ -59,7 +59,8 @@ export function cameraParts(spec: TypicalSpec): CameraParts {
   const find = (f: (p: PartSpec) => boolean) => spec.parts.find(f);
   const outlet = find((p) => p.kind === "telecomOutlet");
   return {
-    cam: find((p) => p.kind === "camera"),
+    // An IR illuminator's detail draws the illuminator where a camera detail draws its camera (KAL-612 fixes 173).
+    cam: find((p) => p.kind === "camera") ?? find((p) => p.kind === "illuminator"),
     mount: (role) => find((p) => p.mountRole === role),
     outlet,
     jb: find((p) => p.role === "enclosure" && (!outlet?.within || p.id === outlet.within)) ?? find((p) => p.role === "enclosure"),
