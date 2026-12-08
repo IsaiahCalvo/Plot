@@ -1565,16 +1565,29 @@ label.dock-btn {
 }
 
 /* Plot Nightly (shell/nightly.ts): shown only while it is on. */
+/* Nightly and Turn off share one line; what Nightly is sits under them, as a caption, instead of wrapping onto
+   three short lines between them (issue 756). */
 .menu-nightly {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: var(--sp-15);
+  gap: var(--sp-1) var(--sp-15);
   padding: var(--sp-1) var(--sp-2) var(--sp-15);
   color: var(--ink-body);
 }
 
+.menu-nightly > .nightly-tag {
+  grid-area: 1 / 1;
+  justify-self: start;
+}
+
+.menu-nightly > [data-nightly-off] {
+  grid-area: 1 / 3;
+}
+
 .menu-nightly > span:nth-child(2) {
-  flex: 1 1 auto;
+  grid-area: 2 / 1 / 3 / 4;
+  color: var(--ink-muted);
 }
 
 .nightly-tag {
