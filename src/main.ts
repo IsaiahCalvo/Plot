@@ -4644,6 +4644,7 @@ async function placeUnderlay(file: File): Promise<void> {
           history.checkpoint({ document: next, label: `Import ${title}`, pickBefore: documentAtStart.selection });
           state.document = next;
         }
+        render();
         await persistOpen("Imported data");
       });
       render();
@@ -5656,6 +5657,7 @@ function openExcelSync(connectionError?: string): void {
             applyAction({ document, action: { type: "exportSchedule", kind, rooms } }), current);
           state.document = baseline;
           history.checkpoint({ document: baseline, label: "Push Excel workbook", policy: "skip" });
+          render();
           await persistOpen("Saved", true);
         }
         modal.close();
@@ -5967,10 +5969,10 @@ async function reviewWalk(
   const survey = walk.pkg.sourceApp === "survey";
   const source = walk.pkg.job?.name?.trim() || (survey ? "Survey" : walk.pkg.sourceApp === "plot" ? "Plot" : "Walkthru");
   const picks = readWalkPicks();
-  let cancelled = false;
+  let canceled = false;
   const show = async (): Promise<void> => {
     const plan = await planWalkImport(before, walk, picks);
-    if (cancelled || !isCurrent()) return;
+    if (canceled || !isCurrent()) return;
     const warnings = transferOptions.warnings ?? [];
     openWalkReview({
       plan: warnings.length ? { ...plan, notes: [...warnings, ...plan.notes] } : plan,
@@ -5979,7 +5981,7 @@ async function reviewWalk(
       newDocumentIn: transferOptions.newDocumentIn,
       onImport: () => accept(plan, source),
       onClose: () => {
-        cancelled = true;
+        canceled = true;
         if (!plan.actions.length) transferOptions.onNoChanges?.();
       },
       onPick: async (category, blockId) => {

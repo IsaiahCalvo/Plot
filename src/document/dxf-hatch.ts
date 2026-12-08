@@ -14,7 +14,9 @@ const MAX_COUNT = 100_000;
 
 class Cursor {
   i: number;
-  constructor(readonly tags: readonly DxfTag[], start: number) {
+  readonly tags: readonly DxfTag[];
+  constructor(tags: readonly DxfTag[], start: number) {
+    this.tags = tags;
     this.i = start;
   }
   /** The value when the next tag has this code (and steps past it), else the fallback. */

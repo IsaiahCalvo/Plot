@@ -7,7 +7,7 @@
   background: Canvas;
   color: CanvasText;
 }
-.tabular-import::backdrop { background: rgb(0 0 0 / 45%); }
+.tabular-import::backdrop { background: var(--overlay); }
 .tabular-import h2 { margin: 0; }
 .tabular-import form { display: grid; gap: .85rem; }
 .tabular-import p { margin: 0; overflow-wrap: anywhere; }

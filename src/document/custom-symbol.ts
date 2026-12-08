@@ -20,7 +20,7 @@ export const SYMBOL_IMAGE_PIXELS = 1024;
 const INK = "#222222";
 const TAGS = /[<>&"']/g;
 const escape = (s: string): string => s.replace(TAGS, (c) => `&#${c.charCodeAt(0)};`);
-const bad = (): never => { throw new Error("Custom symbol art is invalid or too large."); };
+const bad = (): never => { throw new Error("A custom symbol's art is damaged or too large."); };
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? value as Record<string, unknown> : bad();
