@@ -102,14 +102,20 @@ export const BUILTIN_OUTDOOR_AP = systemTypical({ ...outdoorAp, leadPart: "AP" }
 const pair = (plus: string, minus: string, role: "audioIn" | "audioOut") => [
   { name: plus, role }, { name: minus, role },
 ];
+/**
+ * The wiring diagram's left-to-right device order, apart from the key numbers (parts order).
+ * Each device sits beside the one it is cabled to, and each power cord drops between a device's
+ * in and out ports, so no cable crosses another (issue 843).
+ */
+const inOrder = (spec: TypicalSpec, deviceOrder: string[]): TypicalSpec => ({ ...spec, deviceOrder });
 const room = detail("V90", "HDBaseT Display and Room Audio", [
   equipment("SRC", "Room AV Source", [port("HDMI", "HDMI Out", "hdmi")]),
   equipment("TX", "HDBaseT Transmitter", [port("HDMI", "HDMI In", "hdmi"), port("HDBT", "HDBaseT Out", "rj45")], "Atlona, HDBaseT Transmitter and Receiver Kit, AT-OME-EX-KIT"),
-  { ...equipment("RX", "HDBaseT Receiver", [port("HDBT", "HDBaseT In", "rj45"), port("HDMI", "HDMI Out", "hdmi"), port("AC", "Power Adapter", "cord")]), keyed: false },
+  { ...equipment("RX", "HDBaseT Receiver", [port("HDBT", "HDBaseT In", "rj45"), port("AC", "Power Adapter", "cord"), port("HDMI", "HDMI Out", "hdmi")]), keyed: false },
   equipment("DISPLAY", "Room Display", [port("HDMI", "HDMI In", "hdmi"), port("AC", "AC", "cord")]),
   equipment("LAN", "IDF Switch", [port("PORT", "LAN", "rj45")]),
-  equipment("DSP", "Room Mixer / DSP", [port("LAN", "LAN", "rj45"), port("AC", "AC", "cord"), ...pair("MIC+", "MIC-", "audioIn"), ...pair("OUT+", "OUT-", "audioOut")], "QSC, Room Mixer / DSP, MP-M40"),
-  equipment("AMP", "Room Amplifier", [port("AC", "AC", "cord"), ...pair("IN+", "IN-", "audioIn"), ...pair("70V", "COM", "audioOut")], "QSC, Room Amplifier, MP-A20V"),
+  equipment("DSP", "Room Mixer / DSP", [port("LAN", "LAN", "rj45"), ...pair("MIC+", "MIC-", "audioIn"), port("AC", "AC", "cord"), ...pair("OUT+", "OUT-", "audioOut")], "QSC, Room Mixer / DSP, MP-M40"),
+  equipment("AMP", "Room Amplifier", [...pair("IN+", "IN-", "audioIn"), port("AC", "AC", "cord"), ...pair("70V", "COM", "audioOut")], "QSC, Room Amplifier, MP-A20V"),
   equipment("MIC", "Ceiling Microphone", pair("+", "-", "audioOut"), "Shure, Overhead Condenser Microphone, MX202BP/C"),
   equipment("SPK", "70 V Ceiling Speaker", pair("70V", "COM", "audioIn"), "Bogen, 70 V Ceiling Speaker, S86T725PG8WBR"),
 ], [
@@ -127,7 +133,7 @@ const audio = [
   { id: "SPK", code: "U1H", label: "MC-xx-yy-SPK", from: { part: "AMP", lands: ["70V", "COM"] }, to: { part: "SPK", lands: ["70V", "COM"] } },
 ];
 export const BUILTIN_AV_ROOM = systemTypical(landed({
-  ...room,
+  ...inOrder(room, ["SRC", "TX", "RX", "DISPLAY", "MIC", "LAN", "DSP", "AMP", "SPK"]),
   leadPart: "TX",
   cables: [...room.cables, ...audio.map(({ id, code, label }) => ({ id, code, label, conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] }))],
   avLines: [...room.avLines!, ...audio.map(({ id, from, to }) => ({ cable: id, from, drops: [to] }))],
@@ -170,7 +176,7 @@ const lprIr = wired(detail("Q19", "LPR Camera with Separate IR Illuminator", [
   "Use a separate listed DC supply matched to the illuminator voltage and load. Check voltage drop and aim the illuminator at the capture zone after dark.",
 ]), [groundRun, { id: "IRPOWER", code: "E2", label: "MC-xx-yy-IR", from: "PS", to: "IR", source: ["+", "-"], target: ["+", "-"], colors: ["Red", "Black"] }]);
 
-const horn = wired(detail("V93", "Exterior Nyquist IP Paging Horn", [
+const horn = inOrder(wired(detail("V93", "Exterior Nyquist IP Paging Horn", [
   poeSwitch, ditek("DTK-MRJPOEX"),
   equipment("HORN", "Outdoor IP Horn", [port("ETH", "PoE / LAN", "rj45")], "Bogen, Nyquist Outdoor IP Horn, NQ-IPHRN01"),
   bond,
@@ -178,7 +184,7 @@ const horn = wired(detail("V93", "Exterior Nyquist IP Paging Horn", [
   "Mount the horn with its supplied bracket. Aim it at the coverage area and seal the Ethernet entry per Bogen's instructions.",
   "Connect the incoming Ethernet run to surge IN and the horn patch lead to OUT. Bond the outdoor protector with at least 14 AWG copper.",
   "Check the PoE budget, enroll the horn in Nyquist, and test paging in its assigned zone.",
-]), [groundRun]);
+]), [groundRun]), ["SW", "SP", "BOND", "HORN"]);
 
 const override = wired(detail("V94", "70 V Paging Zone with Fire Alarm Priority Override", [
   equipment("RELAY", "Fire Alarm Interface Relay", [{ name: "COM", role: "relayC" }, { name: "NO", role: "relayNO" }]),
@@ -195,10 +201,10 @@ const override = wired(detail("V94", "70 V Paging Zone with Fire Alarm Priority 
   { id: "ZONE", code: "U1H", label: "MC-xx-yy-ZONE", from: "AMP", to: "SPK", source: ["70V", "COM"], target: ["70V", "COM"], colors: ["Red", "Black"] },
 ]);
 
-const rackDisplay = wired(detail("V95", "Room Display over HDBaseT from Rack AV Switcher", [
+const rackDisplay = inOrder(wired(detail("V95", "Room Display over HDBaseT from Rack AV Switcher", [
   equipment("SW", "Rack AV Switcher", [port("HDMI", "HDMI Out", "hdmi"), ...pair("OUT+", "OUT-", "audioOut")]),
-  equipment("TX", "HDBaseT Transmitter", [port("HDMI", "HDMI IN", "hdmi"), port("HDBT", "HDBaseT OUT", "rj45")], "Atlona, HDBaseT Extender Kit, AT-OME-EX-KIT"),
-  { ...equipment("RX", "HDBaseT Receiver", [port("HDBT", "HDBaseT IN", "rj45"), port("HDMI", "HDMI OUT", "hdmi"), port("DC", "DC 48V", "cord")]), keyed: false },
+  equipment("TX", "HDBaseT Transmitter", [port("HDMI", "HDMI IN", "hdmi"), port("HDBT", "HDBaseT\nOUT", "rj45")], "Atlona, HDBaseT Extender Kit, AT-OME-EX-KIT"),
+  { ...equipment("RX", "HDBaseT Receiver", [port("HDBT", "HDBaseT IN", "rj45"), port("DC", "DC 48V", "cord"), port("HDMI", "HDMI OUT", "hdmi")]), keyed: false },
   equipment("DISPLAY", "Room Display", [port("HDMI", "HDMI In", "hdmi"), port("AC", "AC", "cord")]),
   equipment("DSP", "Rack Audio DSP", pair("IN+", "IN-", "audioIn")),
 ], [
@@ -208,7 +214,7 @@ const rackDisplay = wired(detail("V95", "Room Display over HDBaseT from Rack AV 
   "Connect the rack switcher's HDMI output to the transmitter and the receiver's HDMI output to the display.",
   "Run dedicated shielded Cat6A between HDBaseT ports. Power the receiver with the kit supply. Check the link length and video format limits before installation.",
   "Connect the switcher's balanced audio output to the rack DSP. Check lip sync with the display.",
-]), [{ id: "AUDIO", code: "U4", from: "SW", to: "DSP", source: ["OUT+", "OUT-"], target: ["IN+", "IN-"], colors: ["Red", "Black"] }]);
+]), [{ id: "AUDIO", code: "U4", from: "SW", to: "DSP", source: ["OUT+", "OUT-"], target: ["IN+", "IN-"], colors: ["Red", "Black"] }]), ["SW", "DSP", "TX", "RX", "DISPLAY"]);
 
 export const BUILTIN_FOLLOWUP_DETAILS = ([
   [lprIr, "camera", "CAM"], [horn, "av", "HORN"], [override, "av", "SPK"], [rackDisplay, "av", "TX"],

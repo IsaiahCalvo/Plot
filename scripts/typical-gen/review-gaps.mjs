@@ -4,7 +4,7 @@
 // reviewed whole.
 
 /** Review job key to the generator preset's export name in typical-gen/index.ts, or an AV code (V18, landed by av-index.ts). */
-export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18", "lib-v19": "V19", "lib-v20": "V20", "lib-v21": "V21", "lib-v22": "V22", "lib-v23": "V23", "lib-v24": "V24", "lib-v25": "V25", "lib-v26": "V26", "lib-v27": "V27", "lib-v28": "V28", "lib-v29": "V29", "lib-v30": "V30", "lib-v31": "V31", "lib-v32": "V32", "lib-v33": "V33", "lib-v34": "V34", "lib-v35": "V35", "lib-v36": "V36", "lib-v37": "V37", "lib-v38": "V38", "lib-v39": "V39", "lib-v40": "V40", "lib-v41": "V41" };
+export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18", "lib-v19": "V19", "lib-v20": "V20", "lib-v21": "V21", "lib-v22": "V22", "lib-v23": "V23", "lib-v24": "V24", "lib-v25": "V25", "lib-v26": "V26", "lib-v27": "V27", "lib-v28": "V28", "lib-v29": "V29", "lib-v30": "V30", "lib-v31": "V31", "lib-v32": "V32", "lib-v33": "V33", "lib-v34": "V34", "lib-v35": "V35", "lib-v36": "V36", "lib-v37": "V37", "lib-v38": "V38", "lib-v39": "V39", "lib-v40": "V40", "lib-v41": "V41", "lib-v92": "V92" };
 
 const NO_SCHNEIDER = "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md.";
 
@@ -175,6 +175,13 @@ export const GAP_PLOT_ONLY = [
     name: "lib-v40-vandal-call-switch",
     title: "Paging Type V40 (AtlasIED VPB-1A vandal-resistant call switch)",
     changed: "New (blind test set 9 job 02, Baxter ES E402 note 9). A dry contact on 18/2 (U3) to the module's analog call switch input.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v92",
+    name: "lib-v92-ip-clock-speaker",
+    title: "Paging Type V92 (Bogen NQ-S1810WBC Nyquist IP speaker with clock and flasher)",
+    changed: "New (PR 707). V33's wall drawing with the NQ-S1810WBC on its wall outlet box, one CAT6 (A1) home run to an 802.3af Class 3 PoE port. Notes give the 15.4 W budget and set the clock, zone and flasher in Nyquist. PR 707 rendered and inspected a V92 detail proof with the Issue PDF vector renderer; source: Bogen's NQ-S1810WBC Installation & Use Guide.",
     justified: [NO_SCHNEIDER],
   },
 ];
