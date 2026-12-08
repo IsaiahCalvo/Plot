@@ -24,7 +24,7 @@ export type IconName =
   | "crosshair" | "draftingCompass" | "sort" | "crop" | "sparkle" | "users" | "user" | "bold" | "annotations"
   | "clipboard" | "clock" | "share" | "person" | "settings" | "logIn" | "logOut" | "expandMenu" | "panelRight" | "pin"
   // One icon for one thing (SUITE-RULES): each File and Share row has its own glyph (#755, #832).
-  | "projectSettings" | "folderPlus" | "cloudDownload" | "cloudUpload" | "fieldChanges" | "importIn" | "sendSurvey" | "sendWalkthru" | "cable"
+  | "projectSettings" | "folderPlus" | "cloudDownload" | "cloudUpload" | "driveUpload" | "fieldChanges" | "importIn" | "sendSurvey" | "sendWalkthru" | "cable"
   | "filePdf" | "presentation" | "fileSpreadsheet" | "workflow" | "refresh" | "package" | "backup" | "fileCad";
 // Layers 2: Don't print, and hide in this view only.
 export type LayerIconName = "printOff" | "viewEye" | "viewEyeOff";
@@ -198,6 +198,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   folderPlus: `<path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>`,
   cloudDownload: `<path d="M12 13v8l-4-4"/><path d="m12 21 4-4"/><path d="M4.393 15.269A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.436 8.284"/>`,
   cloudUpload: `<path d="M12 13v8"/><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="m8 17 4-4 4 4"/>`,
+  // Lucide hard-drive-upload: Save to Google Drive (OneDrive keeps cloudUpload; one icon per thing).
+  driveUpload: `<path d="m16 6-4-4-4 4"/><path d="M12 2v8"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 18h.01"/><path d="M10 18h.01"/>`,
   fieldChanges: `<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M9 10h6"/><path d="M12 13V7"/><path d="M9 17h6"/>`,
   importIn: `<path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M8 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4"/>`,
   sendSurvey: `<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>`,

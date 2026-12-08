@@ -212,6 +212,7 @@ const fileExportItems = [
   ["excel-sync", "Sync Excel workbook", "refresh"],
   ["dxf", "CAD (.dxf)", "fileCad"],
   ["microsoft", saveMicrosoftLabel, "cloudUpload"],
+  ["google", "Save to Google Drive", "driveUpload"],
   ["kvjob", "Download Survey package (.kvjob)", "package"],
   ["backup", "Save backup", "backup"],
 ] as const satisfies readonly (readonly [string, string, IconName])[];

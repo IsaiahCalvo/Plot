@@ -48,6 +48,11 @@ export async function suiteRpc(name: string, args: Record<string, unknown>): Pro
   return suite().rpc(name, args);
 }
 
+/** One call to a Survey edge function as the signed-in Kal Voe account (Google Drive rides sheet-sync). */
+export async function suiteFunction(name: string, body: Record<string, unknown>) {
+  return suite().functions.invoke(name, { body });
+}
+
 export async function suiteSession() {
   const { data, error } = await suite().auth.getSession();
   return error ? null : data.session;

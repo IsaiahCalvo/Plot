@@ -1,113 +1,193 @@
-type SelectedFile = { id: string; name: string; mimeType: string };
-type PickerEvent = { action: string; docs?: SelectedFile[] };
-type Builder = {
-  addView(view: string): Builder;
-  setOAuthToken(token: string): Builder;
-  setAppId(id: string): Builder;
-  setDeveloperKey(key: string): Builder;
-  setCallback(callback: (event: PickerEvent) => void): Builder;
-  build(): { setVisible(visible: boolean): void };
-};
-type Google = {
-  accounts: { oauth2: { initTokenClient(config: {
-    client_id: string;
-    scope: string;
-    callback: (response: { access_token?: string; expires_in?: number }) => void;
-    error_callback: () => void;
-  }): { requestAccessToken(): void } } };
-  picker: { PickerBuilder: new () => Builder; ViewId: { DOCS: string } };
-};
-const globals = globalThis as unknown as Window & { google?: Google; gapi?: { load: (name: string, options: { callback: () => void; onerror: () => void; timeout: number; ontimeout: () => void }) => void } };
-const clientId = import.meta.env.VITE_PLOT_GOOGLE_CLIENT_ID?.trim();
-const projectNumber = import.meta.env.VITE_PLOT_GOOGLE_PROJECT_NUMBER?.trim();
-const developerKey = import.meta.env.VITE_PLOT_GOOGLE_API_KEY?.trim();
-let access: { token: string; expires: number } | undefined;
-let ready: Promise<void> | undefined;
+/**
+ * Google Drive in New / Import and in Share (KAL-916), through the Kal Voe
+ * account (src/suite/google-drive.ts): the same Google sign-in Survey and
+ * Walkthru use, so it needs no Google keys of Plot's own. The list shows the
+ * files the suite's apps share with Google (drive.file); files made elsewhere
+ * are downloaded first and uploaded from this device.
+ */
+import { suiteState } from "../suite/suite-account.ts";
+import {
+  connectGoogle, downloadGoogleFile, googleConnected, GOOGLE_SAVE_FOLDER, listGoogleFiles, needsConnect, saveToGoogleDrive,
+  type GoogleFile,
+} from "../suite/google-drive.ts";
 
+let known: boolean | null = null;
+
+/** Google Drive needs a Kal Voe sign-in: the server keeps the Google one on that account. */
 export function googleDriveAvailable(): boolean {
-  return Boolean(clientId && projectNumber && developerKey);
+  return Boolean(suiteState().userId);
 }
 
 export function googleDriveConnected(): boolean {
-  return Boolean(access && Date.now() < access.expires);
+  return known === true;
 }
 
-function script(src: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const node = document.createElement("script");
-    node.src = src;
-    node.onload = () => resolve();
-    node.onerror = () => { node.remove(); reject(new Error("Google Drive could not load.")); };
-    document.head.append(node);
+/** Ask the server once, so the buttons can say Connect when Google isn't connected yet. */
+export function checkGoogleDrive(then?: () => void): void {
+  if (!googleDriveAvailable()) return;
+  void googleConnected().then((answer) => {
+    if (answer !== null) known = answer;
+    then?.();
   });
 }
 
-function loadPicker(): Promise<void> {
-  return ready ??= Promise.all([
-    globals.google?.accounts ? undefined : script("https://accounts.google.com/gsi/client"),
-    globals.gapi ? undefined : script("https://apis.google.com/js/api.js"),
-  ]).then(() => new Promise<void>((resolve, reject) => {
-    const error = () => reject(new Error("Google Drive could not load."));
-    globals.gapi?.load("picker", { callback: resolve, onerror: error, timeout: 10000, ontimeout: error });
-  })).catch((error: unknown) => { ready = undefined; throw error; });
+function words(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
 }
 
-export function openGoogleDrive(onFile: (file: File) => void): void {
-  if (!clientId || !projectNumber || !developerKey) return;
-  const config = { clientId, projectNumber, developerKey };
+function googleDialog(label: string): { dialog: HTMLDialogElement; status: HTMLParagraphElement; body: HTMLDivElement } {
   const dialog = document.createElement("dialog");
   dialog.className = "dialog home-import";
-  dialog.setAttribute("aria-label", "Google Drive");
-  dialog.innerHTML = '<header><h2>Google Drive</h2><form method="dialog"><button class="p-btn">Close</button></form></header><p role="status"></p><button class="p-btn" hidden>Connect Google Drive</button>';
-  const status = dialog.querySelector("p")!;
-  const connect = dialog.querySelector<HTMLButtonElement>(":scope > button")!;
-  const fail = (message: string) => { status.textContent = message; };
-  const show = (token: string) => {
-    const picker = globals.google!.picker;
-    const selection = new picker.PickerBuilder().addView(picker.ViewId.DOCS).setAppId(config.projectNumber).setDeveloperKey(config.developerKey)
-      .setOAuthToken(token).setCallback(({ action, docs }) => {
-        if (action === "cancel") return;
-        const file = docs?.[0];
-        if (action !== "picked" || !file) return;
-        const driveFile = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}`;
-        const sheets = file.mimeType === "application/vnd.google-apps.spreadsheet";
-        const excelMime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-        const path = sheets ? `/export?mimeType=${encodeURIComponent(excelMime)}` : "?alt=media&supportsAllDrives=true";
-        void fetch(driveFile + path, { headers: { Authorization: `Bearer ${token}` }, redirect: "error" }).then(async (response) => {
-          if (!response.ok) throw new Error("Plot couldn't download that Google Drive file.");
-          const blob = await response.blob();
-          onFile(new File([blob], sheets ? `${file.name}.xlsx` : file.name, { type: blob.type }));
-        }).catch(() => {
-          document.body.append(dialog);
-          dialog.showModal();
-          dialog.addEventListener("close", () => dialog.remove(), { once: true });
-          connect.hidden = true;
-          fail("Plot couldn't download that Google Drive file.");
-        });
-      }).build();
-    dialog.close();
-    selection.setVisible(true);
-  };
+  dialog.setAttribute("aria-label", label);
+  dialog.innerHTML = `<header><h2>${label}</h2><form method="dialog"><button class="p-btn">Close</button></form></header>
+    <p class="home-import-status" role="status"></p><div data-google-body></div>`;
   dialog.addEventListener("close", () => dialog.remove(), { once: true });
   document.body.append(dialog);
   dialog.showModal();
-  status.textContent = "Loading Google Drive…";
-  void loadPicker().then(() => {
+  return { dialog, status: dialog.querySelector("p")!, body: dialog.querySelector<HTMLDivElement>("[data-google-body]")! };
+}
+
+/**
+ * Connect when needed. Call during the click: a sign-in tab is opened at once
+ * (browsers block one opened later), and closed again if Google is connected.
+ */
+async function ensureConnected(status: HTMLParagraphElement, dialog: HTMLDialogElement): Promise<void> {
+  const tab = known ? null : window.open("about:blank", "_blank");
+  if (!tab) {
+    if (known) return;
+    throw new Error("Allow pop-ups for Plot, then try Google Drive again.");
+  }
+  tab.opener = null;
+  try {
+    known = await googleConnected();
+    if (known) return;
+    status.textContent = "Finish signing in with Google…";
+    await connectGoogle(tab, { cancelled: () => !dialog.open });
+    known = true;
+  } finally {
+    tab.close();
+  }
+}
+
+export function openGoogleDrive(onFile: (file: File) => void): void {
+  if (!googleDriveAvailable()) return;
+  const { dialog, status, body } = googleDialog("Google Drive");
+  const list = document.createElement("ul");
+  list.className = "home-source-list";
+  const more = document.createElement("button");
+  more.className = "p-btn";
+  more.textContent = "Load more";
+  more.hidden = true;
+  const note = document.createElement("p");
+  note.className = "landing-empty-note";
+  note.textContent = "This list shows files your Kal Voe apps already share with Google Drive. For other files, download them from Google Drive and upload them from this device.";
+  body.append(list, more, note);
+  let cursor: string | undefined;
+  let busy = false;
+
+  const fail = (error: unknown, fallback: string) => {
+    if (needsConnect(error)) known = false;
+    status.textContent = words(error, fallback);
+  };
+  const add = (files: GoogleFile[]) => {
+    for (const file of files) {
+      const row = document.createElement("li");
+      const name = document.createElement("span");
+      name.textContent = file.name;
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "p-btn";
+      open.textContent = "Import into Plot";
+      open.onclick = () => void pick(file);
+      row.append(name, open);
+      list.append(row);
+    }
+  };
+  const load = async () => {
+    status.textContent = "Loading Google Drive…";
+    const page = await listGoogleFiles(cursor);
     if (!dialog.open) return;
-    status.textContent = "";
-    if (googleDriveConnected() && access) { show(access.token); return; }
-    const client = globals.google!.accounts.oauth2.initTokenClient({
-      client_id: config.clientId,
-      scope: "https://www.googleapis.com/auth/drive.file",
-      callback: (response) => {
+    add(page.files);
+    cursor = page.cursor;
+    more.hidden = !cursor;
+    status.textContent = list.childElementCount ? "" : "No Plot files shared with your Kal Voe apps yet.";
+  };
+  const pick = async (file: GoogleFile) => {
+    if (busy) return;
+    busy = true;
+    body.inert = true;
+    status.textContent = `Downloading ${file.name}…`;
+    try {
+      const got = await downloadGoogleFile(file);
+      if (!dialog.open) return;
+      dialog.close();
+      onFile(got);
+    } catch (error) {
+      fail(error, "Plot couldn't download that Google Drive file.");
+    } finally {
+      busy = false;
+      body.inert = false;
+    }
+  };
+  more.onclick = () => void load().catch((error) => fail(error, "Could not list Google Drive files. Try again."));
+  status.textContent = "Opening Google Drive…";
+  void ensureConnected(status, dialog).then(load).catch((error) => fail(error, "Could not open Google Drive. Try again."));
+}
+
+export type GoogleSaveFormat = { id: string; label: string };
+
+/**
+ * Save an export to My Drive › Plot: pick a format, Plot makes it, and it
+ * goes up in one upload. `make` builds the file for the chosen format.
+ */
+export function openGoogleSave(formats: readonly GoogleSaveFormat[], make: (format: string) => Promise<{ blob: Blob; name: string }>): void {
+  if (!googleDriveAvailable()) return;
+  const { dialog, status, body } = googleDialog("Save to Google Drive");
+  const actions = document.createElement("div");
+  actions.className = "home-import-actions";
+  actions.setAttribute("role", "group");
+  actions.setAttribute("aria-label", "Format");
+  const where = document.createElement("p");
+  where.className = "landing-empty-note";
+  where.textContent = `Saves in Google Drive › ${GOOGLE_SAVE_FOLDER}.`;
+  body.append(actions, where);
+  let busy = false;
+  for (const format of formats) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "p-btn";
+    button.dataset.googleSave = format.id;
+    button.textContent = format.label;
+    button.onclick = () => {
+      if (busy) return;
+      busy = true;
+      body.inert = true;
+      // Connect first, inside the click, so a sign-in tab may open.
+      const connected = ensureConnected(status, dialog);
+      void connected.then(async () => {
+        status.textContent = `Making ${format.label}…`;
+        const file = await make(format.id);
         if (!dialog.open) return;
-        if (!response.access_token) { fail("Couldn't connect Google Drive."); return; }
-        access = { token: response.access_token, expires: Date.now() + (response.expires_in ?? 3600) * 1000 };
-        show(access.token);
-      },
-      error_callback: () => fail("Couldn't connect Google Drive."),
-    });
-    connect.hidden = false;
-    connect.onclick = () => client.requestAccessToken();
-  }).catch(() => fail("Google Drive could not load."));
+        status.textContent = "Saving to Google Drive…";
+        const saved = await saveToGoogleDrive(file.blob, file.name);
+        if (!dialog.open) return;
+        status.replaceChildren(`Saved in Google Drive › ${saved.folder} as `);
+        const link = saved.webViewLink && /^https:\/\//.test(saved.webViewLink) ? document.createElement("a") : null;
+        if (link) {
+          link.href = saved.webViewLink!;
+          link.target = "_blank";
+          link.rel = "noreferrer";
+          link.textContent = saved.name;
+          status.append(link);
+        } else status.append(saved.name);
+      }).catch((error) => {
+        if (needsConnect(error)) known = false;
+        status.textContent = words(error, "Could not save to Google Drive. Try again.");
+      }).finally(() => {
+        busy = false;
+        body.inert = false;
+      });
+    };
+    actions.append(button);
+  }
 }

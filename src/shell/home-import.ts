@@ -1,7 +1,7 @@
 import { suiteAppOrigin } from "../suite/suite-config.ts";
 import { listProjectCrossAppAssets, usesSurveyPdf, type CrossAppAsset } from "../suite/suite-transfer.ts";
 import { microsoftConnected } from "../suite/microsoft-drive.ts";
-import { googleDriveAvailable, googleDriveConnected, openGoogleDrive } from "./google-drive-picker.ts";
+import { checkGoogleDrive, googleDriveAvailable, googleDriveConnected, openGoogleDrive } from "./google-drive-picker.ts";
 
 import { isNightly } from "../document/nightly.ts";
 
@@ -59,14 +59,20 @@ export function showHomeImport(options: {
     </section>`}
     <section><h3>From Cloud Storage</h3><div class="home-import-actions">
       <button class="p-btn" data-home-microsoft>${microsoftConnected() ? "" : "Connect "}OneDrive / SharePoint</button>
-      ${google ? `<button class="p-btn" data-home-google>${googleDriveConnected() ? "" : "Connect "}Google Drive</button>` : ""}
-    </div>${google ? "" : `<p class="landing-empty-note">To import from Google Drive, download the file first and ${options.storageOnly ? "upload it from New / Import." : "upload it below."}</p>`}</section>
+      <button class="p-btn" data-home-google ${google ? "" : "disabled"}>${googleDriveConnected() ? "" : "Connect "}Google Drive</button>
+    </div>${google ? "" : `<p class="landing-empty-note">Sign in to Kal Voe to use Google Drive.</p>`}</section>
     ${options.storageOnly ? "" : `<section><h3>From this device</h3><div class="home-import-actions">
       <button class="p-btn" data-home-files>Upload Visio, PDF, .kvjob or Excel</button>
       <input type="file" accept=".vsdx,.pdf,.kvjob,.xlsx,.xls,.csv" hidden>
     </div></section>`}
   `;
   const closeThen = (run: () => void) => { dialog.close(); run(); };
+  // The label says Connect until the server says Google is connected; the
+  // button keeps its place, only its words change.
+  if (google && !googleDriveConnected()) checkGoogleDrive(() => {
+    const button = dialog.querySelector("[data-home-google]");
+    if (button && googleDriveConnected()) button.textContent = "Google Drive";
+  });
   dialog.querySelector("[data-home-microsoft]")?.addEventListener("click", () => closeThen(options.microsoft));
   dialog.querySelector("[data-home-google]")?.addEventListener("click", () => closeThen(() => openGoogleDrive(options.file)));
   dialog.querySelector("[data-home-blank]")?.addEventListener("click", () => closeThen(options.blank));
