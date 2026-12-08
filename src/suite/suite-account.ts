@@ -17,6 +17,7 @@ import { SURVEY_URL, SURVEY_KEY } from "./suite-config.ts";
 export type SuiteState = {
   /** False until the saved session has been read. */
   readonly ready: boolean;
+  readonly userId: string | null;
   readonly email: string | null;
   readonly projects: readonly SuiteProject[];
   readonly jobs: readonly SuiteJob[];
@@ -27,7 +28,7 @@ export type SuiteState = {
 };
 
 let client: SupabaseClient | null = null;
-let state: SuiteState = { ready: false, email: null, projects: [], jobs: [], online: false, problem: "" };
+let state: SuiteState = { ready: false, userId: null, email: null, projects: [], jobs: [], online: false, problem: "" };
 const listeners = new Set<(next: SuiteState) => void>();
 
 function env(name: string): string | undefined {
@@ -51,6 +52,34 @@ export async function suiteSession() {
   return error ? null : data.session;
 }
 
+/** Read the original PDF with the caller's document and Storage permissions. */
+export async function downloadSurveyPdf(projectId: string, documentId: string): Promise<Blob> {
+  const db = suite();
+  const { data: row, error } = await db.from("documents").select("file_path,archived")
+    .eq("id", documentId).eq("project_id", projectId).maybeSingle();
+  if (error || !row?.file_path || row.archived === true) {
+    throw new Error("Plot couldn't find that Survey PDF. Check your access and try again.");
+  }
+  const { data, error: downloadError } = await db.storage.from("documents").download(row.file_path);
+  if (downloadError || !data?.size) throw new Error("Plot couldn't download that Survey PDF. Try again.");
+  return data;
+}
+
+export async function listProjectMembers(projectId: string): Promise<{ name: string; role: string }[]> {
+  const db = suite();
+  const [members, people] = await Promise.all([
+    db.from("project_collaborators").select("user_id,email,role").eq("project_id", projectId).eq("status", "active"),
+    db.rpc("project_people_names", { p_project_ids: [projectId] }),
+  ]);
+  if (members.error) throw new Error("Plot couldn't load the project members.");
+  const names = new Map((people.data ?? []).map((person: { user_id: string; name: string | null; email: string | null }) =>
+    [person.user_id, person.name || person.email]));
+  return (members.data ?? []).map((member) => ({
+    name: names.get(member.user_id) || member.email || "Project member",
+    role: member.role,
+  }));
+}
+
 function set(patch: Partial<SuiteState>): void {
   state = { ...state, ...patch };
   for (const listener of listeners) listener(state);
@@ -65,17 +94,15 @@ export function onSuiteChange(listener: (next: SuiteState) => void): () => void 
   return () => listeners.delete(listener);
 }
 
-let userId: string | null = null;
 let accountRevision = 0;
 let authStarted: Promise<void> | undefined;
 
 function showAccount(user: { id: string; email?: string } | undefined): void {
   const id = user?.id ?? null;
   const email = user?.email ?? null;
-  if (id !== userId) {
-    userId = id;
+  if (id !== state.userId) {
     accountRevision++;
-    set({ ready: true, email, projects: [], jobs: [], online: false, problem: "" });
+    set({ ready: true, userId: id, email, projects: [], jobs: [], online: false, problem: "" });
   } else if (!state.ready || email !== state.email) {
     set({ ready: true, email });
   }
@@ -84,10 +111,10 @@ function showAccount(user: { id: string; email?: string } | undefined): void {
 /** Read the auth store again when an existing tab returns to the foreground. */
 export async function syncSuiteSession(): Promise<void> {
   const stored = kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY);
-  if (userId && storedSuiteUserId(stored) !== userId) showAccount(undefined);
+  if (state.userId && storedSuiteUserId(stored) !== state.userId) showAccount(undefined);
   const session = await suiteSession();
   if ((session?.user.id ?? null) !== storedSuiteUserId(kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY))) return;
-  const changed = (session?.user.id ?? null) !== userId;
+  const changed = (session?.user.id ?? null) !== state.userId;
   showAccount(session?.user);
   if (session && (changed || !state.online)) await refreshSuite();
 }
@@ -191,7 +218,7 @@ export async function signOut(): Promise<void> {
 export async function refreshSuite(): Promise<void> {
   if (!state.email) return;
   const revision = accountRevision;
-  const current = () => revision === accountRevision && storedSuiteUserId(kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY)) === userId;
+  const current = () => revision === accountRevision && storedSuiteUserId(kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY)) === state.userId;
   try {
     const [projects, jobs] = await Promise.all([suite().rpc("plot_my_projects"), suite().rpc("plot_list_jobs")]);
     if (!current()) return;

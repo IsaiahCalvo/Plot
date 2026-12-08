@@ -1,0 +1,100 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { crossAppImportUrl } from "../src/shell/home-import.ts";
+import { homeCrossAppAssetsHtml } from "../src/shell/home.ts";
+import { renderLandingDeskHtml } from "../src/sheet/chrome-ui.ts";
+import { downloadSurveyAsset, usesSurveyPdf, type CrossAppAsset } from "../src/suite/suite-transfer.ts";
+
+const db = vi.hoisted(() => ({
+  from: vi.fn(),
+  storage: { from: vi.fn() },
+  select: vi.fn(),
+  eq: vi.fn(),
+  maybeSingle: vi.fn(),
+  download: vi.fn(),
+}));
+
+vi.mock("@supabase/supabase-js", () => ({ createClient: () => db }));
+
+const project = "10000000-0000-4000-8000-000000000001";
+const survey: CrossAppAsset = { id: "20000000-0000-4000-8000-000000000001", app: "survey", name: "Main & Annex" };
+const transferId = "30000000-0000-4000-8000-000000000001";
+const path = "owner/project/original.pdf";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  db.from.mockReturnValue(db);
+  db.select.mockReturnValue(db);
+  db.eq.mockReturnValue(db);
+  db.maybeSingle.mockResolvedValue({ data: { file_path: path, archived: false }, error: null });
+  db.storage.from.mockReturnValue(db);
+  db.download.mockResolvedValue({ data: new Blob(["%PDF-1.7"]), error: null });
+});
+
+afterEach(() => vi.unstubAllEnvs());
+
+it("reads the selected document's private PDF with project and document filters", async () => {
+  const file = await downloadSurveyAsset(project, survey);
+  expect(db.from).toHaveBeenCalledExactlyOnceWith("documents");
+  expect(db.eq.mock.calls).toEqual([["id", survey.id], ["project_id", project]]);
+  expect(db.storage.from).toHaveBeenCalledExactlyOnceWith("documents");
+  expect(db.download).toHaveBeenCalledExactlyOnceWith(path);
+  expect(file.name).toBe("Main & Annex.pdf");
+  expect(file.type).toBe("application/pdf");
+  expect(await file.text()).toBe("%PDF-1.7");
+});
+
+it("leaves an existing transfer on its package path", async () => {
+  const asset = { ...survey, transferId };
+  expect(usesSurveyPdf(asset)).toBe(false);
+  expect(crossAppImportUrl(project, asset)).toBe(`?project=${project}&transfer=${transferId}`);
+  await expect(downloadSurveyAsset(project, asset)).rejects.toThrow();
+  expect(db.from).not.toHaveBeenCalled();
+});
+
+it("does not request Storage for a missing, denied or archived document", async () => {
+  db.maybeSingle.mockResolvedValueOnce({ data: null, error: { message: "denied" } });
+  await expect(downloadSurveyAsset(project, survey)).rejects.toThrow("Check your access");
+  db.maybeSingle.mockResolvedValueOnce({ data: { file_path: path, archived: true }, error: null });
+  await expect(downloadSurveyAsset(project, survey)).rejects.toThrow("Check your access");
+  expect(db.download).not.toHaveBeenCalled();
+});
+
+it("reports a retryable error when the private PDF cannot be downloaded", async () => {
+  db.download.mockResolvedValueOnce({ data: null, error: { message: "denied" } });
+  await expect(downloadSurveyAsset(project, survey)).rejects.toThrow("couldn't download");
+});
+
+it("offers direct import from project detail even when it is a view-only project", () => {
+  const html = homeCrossAppAssetsHtml(project, [survey], true);
+  expect(html).toContain(`data-home-survey-import="${survey.id}">Import into Plot`);
+  expect(html).toContain("Main &amp; Annex");
+});
+
+it("groups and searches Survey and Walkthru files outside the Plot document list", () => {
+  const walk: CrossAppAsset = { id: transferId, app: "walkthru", name: "East Wing Walk" };
+  const input = { selectedProject: { id: project, name: "School" }, crossAppAssets: [survey, walk] };
+  const html = renderLandingDeskHtml(input);
+  expect(html).toContain("data-landing-search");
+  expect(html).toMatch(/<h2 id="home-linked-heading">From your Kal Voe account<\/h2>\s*<section[^]*?<h3[^>]*>Survey<\/h3>[^]*?<h3[^>]*>Walkthru<\/h3>/);
+  expect(html).toContain(`data-home-survey-import="${survey.id}"`);
+  expect(html).toContain(`?project=${project}&amp;walk=${walk.id}`);
+  expect(html).toContain(">Open in Survey</a>");
+  expect(html).toContain(">Open in Walkthru</a>");
+  const withDrawing = renderLandingDeskHtml({ ...input, plots: [{ path: "school/first.plt", name: "first.plt" }] });
+  expect(withDrawing).toMatch(/<ul class="home-rows" aria-label="Documents">[^]*?first\.plt[^]*?<\/ul>\s*<section class="home-linked-assets"/);
+  const matching = renderLandingDeskHtml({ ...input, query: "east walk" });
+  expect(matching).toContain("East Wing Walk");
+  expect(matching).not.toContain("Main &amp; Annex");
+  expect(matching).not.toContain('id="home-linked-survey"');
+});
+
+it("keeps Google Drive off when a Picker credential is missing", async () => {
+  vi.stubEnv("VITE_PLOT_GOOGLE_CLIENT_ID", "test");
+  vi.stubEnv("VITE_PLOT_GOOGLE_PROJECT_NUMBER", "123456789");
+  vi.stubEnv("VITE_PLOT_GOOGLE_API_KEY", "");
+  vi.resetModules();
+  expect((await import("../src/shell/google-drive-picker.ts")).googleDriveAvailable()).toBe(false);
+  vi.stubEnv("VITE_PLOT_GOOGLE_API_KEY", "test");
+  vi.resetModules();
+  expect((await import("../src/shell/google-drive-picker.ts")).googleDriveAvailable()).toBe(true);
+});

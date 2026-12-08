@@ -480,7 +480,7 @@ describe("File and the dialogs", () => {
     expect(html).not.toContain('id="create-form"');
   });
 
-  it("shows New Project, Open, and drawings on Documents with no editor chrome", () => {
+  it("shows New / Import, Open, and drawings on Documents with no editor chrome", () => {
     const html = renderLandingDeskHtml({
       destination: "documents",
       plots: [{ name: "Security.plt", path: "Adelphi/Security.plt", jobFolder: "Adelphi", projectLabel: "Adelphi" }],
@@ -488,10 +488,11 @@ describe("File and the dialogs", () => {
     expect(html).toContain('data-desk="empty"');
     expect(html).toContain("data-empty-create");
     expect(html).toContain("data-empty-open");
-    expect(html).toContain(">New Project<");
+    expect(html).toContain(">New / Import<");
     expect(html).toContain(">Open…<");
-    expect(html).toContain("Adelphi · Security");
-    expect(html).toContain("<span>Project</span>");
+    expect(html).toContain('landing-row-title">Security<');
+    expect(html).toContain('landing-row-job">Adelphi<');
+    expect(html).toContain('<span class="home-project-column">Project</span>');
     expect(html).toContain('data-open-path="Adelphi/Security.plt"');
     expect(html).not.toContain("data-desk-hud");
     expect(html).not.toContain('class="sheet-tools"');
@@ -507,11 +508,11 @@ describe("File and the dialogs", () => {
     const order = (html: string) => [...html.matchAll(/data-open-path="([^"]+)"/g)].map((m) => m[1]);
     const page = renderLandingDeskHtml({ destination: "documents", plots });
     expect(page).toContain("data-landing-search");
-    expect(page).toContain('<option value="saved" selected>Last saved</option>');
+    expect(page).toContain('data-landing-sort-key="saved" aria-pressed="true"');
     expect(order(page)).toEqual(["Oak Ridge/Oak Ridge.plt", "Adelphi/Security.plt", "Brick Church/Brick Church.plt"]);
     expect(order(renderLandingResultsHtml(plots, { sort: "name", query: "" }))).toEqual(["Brick Church/Brick Church.plt", "Oak Ridge/Oak Ridge.plt", "Adelphi/Security.plt"]);
     expect(order(renderLandingResultsHtml(plots, { sort: "saved", query: "adelphi" }))).toEqual(["Adelphi/Security.plt"]);
-    expect(renderLandingResultsHtml(plots, { sort: "saved", query: "zzz" })).toContain("No Projects match “zzz”");
+    expect(renderLandingResultsHtml(plots, { sort: "saved", query: "zzz" })).toContain("No Documents match “zzz”");
     // A folder that only repeats the name is marked, so a phone shows the Saved time in its place.
     expect(page).toContain('class="landing-row-job is-same">Oak Ridge<');
     expect(page).toContain('class="landing-row-job">Adelphi<');

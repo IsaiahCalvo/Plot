@@ -60,6 +60,7 @@ async function createJob(page: Page, baseUrl: string, folder: string, name: stri
   await page.evaluate(() => sessionStorage.clear());
   await reloadApp(page);
   await page.click("[data-empty-create]");
+  await page.click("[data-home-blank]");
   await page.fill("#job-folder", folder);
   await page.fill("#project-name", name);
   await page.click("#create");

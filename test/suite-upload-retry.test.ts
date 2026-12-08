@@ -7,7 +7,8 @@ const account = vi.hoisted(() => ({
   uploadJobFile: vi.fn<(jobId: string, revision: string, text: string) => Promise<FileAnswer>>(),
 }));
 
-vi.mock("../src/suite/suite-account.ts", () => ({
+vi.mock(import("../src/suite/suite-account.ts"), async (importOriginal) => ({
+  ...await importOriginal(),
   ...account,
   onSuiteChange: () => () => undefined,
   startSuite: async () => undefined,
@@ -27,6 +28,7 @@ function listSave(revision: string): void {
   plots = [{ path, name: fileName, share: { projectId: jobId, suite: { jobId, projectId, projectName: name }, sheets: 1, devices: 0, revision } }];
   account.suiteState.mockReturnValue({
     ready: true,
+    userId: "editor",
     email: "editor@example.com",
     online: true,
     problem: "",

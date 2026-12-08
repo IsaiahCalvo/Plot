@@ -99,6 +99,7 @@ async function openFilledSheet(page: Page, baseUrl: string): Promise<void> {
   await openApp(page, baseUrl);
   await page.waitForSelector("[data-desk='empty']");
   await page.click("[data-empty-create]");
+  await page.click("[data-home-blank]");
   await page.fill("#job-folder", `w4-pixels-${Date.now()}`);
   await page.fill("#project-name", "Woodland Park Public Library");
   await page.click("#create");

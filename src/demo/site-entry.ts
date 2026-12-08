@@ -7,9 +7,7 @@ import "./demo.css";
 import { installDemoApi, storedSeedEdition, writeStore, settleDemoWrites } from "./demo-api.ts";
 import { loadArt } from "../document/typical-gen/art.ts";
 import { holdUntilArt } from "./art-gate.ts";
-import { listenForArrivals, showReceivePage } from "./move-receive.ts";
-import { downloadJobs, showSendPage } from "./move-send.ts";
-import { moveRoute, showMoveBanner } from "./move-ui.ts";
+import { downloadJobs } from "./jobs-download.ts";
 
 const PREFIX = "plot.site";
 const SAMPLES = [
@@ -52,15 +50,7 @@ async function loadSamples(): Promise<Record<string, unknown>> {
   return seeds;
 }
 
-// Moving to a new address: a page of its own, without starting the app, so nothing saves over the jobs (move-page.ts).
-const route = moveRoute(window.location.search);
-const app = document.getElementById("app");
-if (route && app) {
-  if (route === "receive") showReceivePage(app, PREFIX);
-  else showSendPage(app);
-} else {
-  await startApp();
-}
+await startApp();
 
 async function startApp(): Promise<void> {
   await installDemoApi({
@@ -69,6 +59,7 @@ async function startApp(): Promise<void> {
     keyPrefix: PREFIX,
     seedEdition: SEED_EDITION,
     jobsRoot: "This browser",
+    startAtHome: true,
   });
   if (import.meta.env.VITE_PLOT_SUITE_OFF === "1") {
     (globalThis as { plotSuiteOff?: boolean }).plotSuiteOff = true;
@@ -80,7 +71,7 @@ async function startApp(): Promise<void> {
     if (!status) return;
     writeStore();
     await settleDemoWrites();
-    await downloadJobs(status, false);
+    await downloadJobs(status);
   });
   await import("../main.ts");
 
@@ -91,6 +82,4 @@ async function startApp(): Promise<void> {
   art.catch((error: unknown) => {
     throw error;
   });
-  listenForArrivals();
-  showMoveBanner();
 }

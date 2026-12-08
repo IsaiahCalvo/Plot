@@ -57,6 +57,7 @@ async function startServer(): Promise<Server> {
 async function createJob(page: Page, baseUrl: string, name: string): Promise<void> {
   await page.goto(baseUrl, { waitUntil: "networkidle" });
   await page.click("[data-empty-create]");
+  await page.click("[data-home-blank]");
   await page.fill("#job-folder", name);
   await page.fill("#project-name", name);
   await page.click("#create");

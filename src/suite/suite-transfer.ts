@@ -1,5 +1,5 @@
 import { isUuid } from "../document/suite-link.ts";
-import { suiteRpc, suiteSession } from "./suite-account.ts";
+import { downloadSurveyPdf, suiteRpc, suiteSession } from "./suite-account.ts";
 import { SURVEY_KEY, SURVEY_ORIGIN, SURVEY_URL, WALKTHRU_ORIGIN } from "./suite-config.ts";
 
 const MAX_BYTES = 150 * 1024 * 1024;
@@ -7,6 +7,20 @@ const MAX_BYTES = 150 * 1024 * 1024;
 export type TransferTarget = "survey" | "walkthru";
 export type SuiteTransfer = { projectId: string; transferId: string };
 export type CrossAppAsset = { id: string; name: string; app: TransferTarget; transferId?: string };
+
+export function usesSurveyPdf(asset: CrossAppAsset): boolean {
+  return asset.app === "survey" && !asset.transferId;
+}
+
+export async function downloadSurveyAsset(projectId: string, asset: CrossAppAsset): Promise<File> {
+  if (!isUuid(projectId) || !isUuid(asset.id) || !usesSurveyPdf(asset)) {
+    throw new Error("Choose a Survey document to import.");
+  }
+  const pdf = await downloadSurveyPdf(projectId, asset.id);
+  if (!pdf.size || pdf.size > MAX_BYTES) throw new Error("Use a Survey PDF between 1 byte and 150 MB.");
+  const name = asset.name.trim() || "Survey plan";
+  return new File([pdf], /\.pdf$/i.test(name) ? name : `${name}.pdf`, { type: "application/pdf" });
+}
 
 export function readSuiteTransfer(search: string): SuiteTransfer | null {
   const query = new URLSearchParams(search);
