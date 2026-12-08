@@ -344,10 +344,22 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   text-align: right;
 }
 
+/* The name matters more than the Layer: with times showing, the Layer is the
+   one that cuts short ("Annotat…"). Its full name is in the filter. */
+.ml-list.has-times .ml-layer {
+  width: 52px;
+}
+
 /* A mark's own ink can be white on a light panel or navy on a dark one, so
    its pill takes the edge grey ring that every swatch gets. */
 .ml-ink {
   box-shadow: 0 0 0 1px var(--edge);
+}
+
+/* The panel is narrow: a tighter step between the parts leaves the name room
+   for "Rectangle 12" beside the Layer and the time. */
+.ml-row {
+  gap: var(--sp-15);
 }
 
 /* Where he is: the accent dot, the fill and 12/500, as the open Sheet reads. */
@@ -422,6 +434,10 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   text-overflow: ellipsis;
 }
 
+.ml-detail:empty {
+  display: none;
+}
+
 .ml-detail {
   flex: 1 1000 auto;
   min-width: 0;
@@ -431,9 +447,12 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   text-overflow: ellipsis;
 }
 
+/* One width on every row, at the right, so the column lines up whatever the
+   Layer is called. An empty detail takes no room, so the name gets it. */
 .ml-layer {
   flex: none;
-  max-width: 76px;
+  width: 68px;
+  margin-left: auto;
   overflow: hidden;
   color: var(--ink-faint);
   white-space: nowrap;

@@ -54,6 +54,12 @@ describe("the Annotations list lines up (tester, PR 879)", () => {
     expect(css).toMatch(/\.ml-detail \{\s*flex: 1 1000 auto;/);
   });
 
+  it("keeps the Layer one width at the right of every row, and lets it cut short before a name does", () => {
+    expect(css).toMatch(/\.ml-layer \{\s*flex: none;\s*width: 68px;\s*margin-left: auto;/);
+    expect(css).toMatch(/\.ml-list\.has-times \.ml-layer \{\s*width: 52px;/);
+    expect(css).toMatch(/\.ml-detail:empty \{\s*display: none;/);
+  });
+
   it("rings a mark's ink pill in the edge grey, so white and navy ink still show", () => {
     expect(css).toMatch(/\.ml-ink \{\s*box-shadow: 0 0 0 1px var\(--edge\);/);
   });
