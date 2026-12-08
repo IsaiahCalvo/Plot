@@ -64,8 +64,11 @@ html.has-split .desk-stack > .region {
   }
 }
 
-/* A dock too wide even folded (a narrow split pane) wraps to a second row (dock-fit.ts). */
-.dock.is-fold.is-wrap {
+/* A dock too wide even folded (a narrow split pane, a narrow window) wraps to a second row (dock-fit.ts).
+   The rows stack upward from the dock's foot. The desk's fixed one-row height (chrome.css,
+   `.dock.is-fold`) must not hold it: held, the rows hung off the bottom of the window (issue 847). */
+.dock.is-fold.is-wrap,
+#app .desk-stack:not(.is-phone) .dock.is-fold.is-wrap {
   flex-wrap: wrap;
   justify-content: center;
   height: auto;
