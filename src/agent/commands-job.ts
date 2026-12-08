@@ -48,7 +48,7 @@ import { checkIssuedSet, MIN_TEXT_PT } from "../document/set-check.ts";
 import { blockList, jobSummary, sheetList } from "./describe.ts";
 import { findBlockRef, findSheetRef } from "./refs.ts";
 import { canDetach } from "../document/recipes/detach.ts";
-import { applySteps, EXCEL_KEPT, newJob, openJob, redoStep, undoStep, type OpenJob } from "./session.ts";
+import { AgentError, applySteps, EXCEL_KEPT, newJob, openJob, redoStep, undoStep, type OpenJob } from "./session.ts";
 import { underlayMeasure } from "./plan-tone.ts";
 import { unmeasuredPlanSteps } from "../document/underlay-settle.ts";
 import { journalTimeline } from "./journal.ts";
@@ -108,10 +108,12 @@ export const JOB_COMMANDS: Command[] = [
   { name: "jobs", usage: "plot jobs", summary: "List the job folders and their PLTs under the jobs root.", run: (ctx) => listJobs(ctx) },
   {
     name: "job new",
-    usage: 'plot job new <job folder> --name "Project name" [--systems "Access Control and Video Surveillance"] [--job-number 24-118]',
-    summary: "Make a new PLT in a job folder (the folder is made if missing), as the desk's New Project: --systems sets the Systems Description on every Sheet, --job-number prints only when given.",
+    usage: 'plot job new <job folder> --name "Project name" [--systems "Access Control and Video Surveillance"] [--job-number 24-118] [--company edc|none]',
+    summary: "Make a new PLT in a job folder (the folder is made if missing), as the desk's New Project: --systems sets the Systems Description on every Sheet, --job-number prints only when given. The title block names no firm unless --company edc (or the Plot Nightly) asks for Eastern DataComm's.",
     run: (ctx, args) => {
-      const job = newJob(ctx.root, { folder: arg(args, 0, "the job folder name"), name: need(args, "name", "the project name"), systemsDescription: words(args, "systems", "the Systems Description"), jobNumber: words(args, "job-number", "like 24-118") });
+      const said = words(args, "company", "edc or none");
+      if (said !== undefined && said !== "edc" && said !== "none") throw new AgentError(`--company takes edc or none, not "${said}".`);
+      const job = newJob(ctx.root, { folder: arg(args, 0, "the job folder name"), name: need(args, "name", "the project name"), systemsDescription: words(args, "systems", "the Systems Description"), jobNumber: words(args, "job-number", "like 24-118"), ...(said ? { company: said } : {}) });
       return { job: job.relative, revision: job.revision, ...jobSummary(job.document) };
     },
   },
