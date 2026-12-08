@@ -5563,7 +5563,7 @@ function saveToGoogle(): void {
     }
     const name = format === "xlsx" ? `${stem} Schedules.xlsx` : `${stem}.${format}`;
     return { blob: new Blob([new Uint8Array(bytes)], { type: cloudFormats[format][1] }), name };
-  });
+  }, suiteAvailable() ? openSignIn : undefined);
 }
 
 let microsoftNewPlan: File | null = null;

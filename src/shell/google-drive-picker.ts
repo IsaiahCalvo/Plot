@@ -140,9 +140,29 @@ export type GoogleSaveFormat = { id: string; label: string };
  * Save an export to My Drive › Plot: pick a format, Plot makes it, and it
  * goes up in one upload. `make` builds the file for the chosen format.
  */
-export function openGoogleSave(formats: readonly GoogleSaveFormat[], make: (format: string) => Promise<{ blob: Blob; name: string }>): void {
-  if (!googleDriveAvailable()) return;
+export function openGoogleSave(
+  formats: readonly GoogleSaveFormat[],
+  make: (format: string) => Promise<{ blob: Blob; name: string }>,
+  signIn?: () => void,
+): void {
   const { dialog, status, body } = googleDialog("Save to Google Drive");
+  if (!googleDriveAvailable()) {
+    // Signed out: say why, and offer the Kal Voe sign-in, as New / Import does.
+    status.textContent = "Sign in to Kal Voe to use Google Drive.";
+    if (signIn) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "p-btn is-primary";
+      button.dataset.googleSignIn = "";
+      button.textContent = "Sign in";
+      button.onclick = () => { dialog.close(); signIn(); };
+      body.append(button);
+      button.focus({ preventScroll: true });
+    }
+    return;
+  }
+  // Learn whether Google is linked before the first click, so a linked user gets no blank tab.
+  if (known === null) checkGoogleDrive();
   const actions = document.createElement("div");
   actions.className = "home-import-actions";
   actions.setAttribute("role", "group");

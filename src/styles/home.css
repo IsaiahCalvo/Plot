@@ -637,6 +637,7 @@
   gap: 8px;
 }
 .home-import header { justify-content: space-between; }
+[data-google-body] .home-import-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: var(--sp-2); }
 .home-import section { border-top: var(--bd-hairline); padding: 10px 0; }
 .home-import h3 { margin: 4px 0 8px; }
 .home-import [data-home-account-files] { margin-top: var(--sp-2); }
