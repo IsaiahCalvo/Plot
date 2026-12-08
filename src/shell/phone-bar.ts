@@ -125,19 +125,19 @@ export function renderPhoneFileDrawerHtml(input: { document: PlotDocument; openF
       <div class="phone-drawer-body">
         ${row("Home", "home", "[data-return-home]", "Back to your projects and documents")}
         ${row("Issue Revision", "print", "#print-set", "Issue a drawing set")}
-        <button type="button" class="phone-row" data-phone-export-pdf>${icon("fileDown", 20)}<span>Export PDF</span></button>
+        <button type="button" class="phone-row" data-phone-export-pdf>${icon("filePdf", 20)}<span>Export PDF</span></button>
         <button type="button" class="phone-row" data-phone-schedule="camera">${icon("table", 20)}<span>Camera Schedule</span></button>
-        <button type="button" class="phone-row" data-phone-schedule="patching">${icon("table", 20)}<span>Patching Schedule</span></button>
+        <button type="button" class="phone-row" data-phone-schedule="patching">${icon("cable", 20)}<span>Patching Schedule</span></button>
         <button type="button" class="phone-row" data-open-export aria-haspopup="dialog">${icon("fileDown", 20)}<span class="phone-row-text"><b>Export</b></span></button>
         ${row("Save now", "save", "#save-plot", "Saves the job file now")}
         ${row("Add a Page", "plus", `[data-add-sheet="${escapeAttr(section)}"]`, `A new Page in Section ${section}`)}
-        <button type="button" class="phone-row" data-microsoft-save aria-haspopup="dialog">${icon("save", 20)}<span class="phone-row-text"><b>${saveMicrosoftLabel}</b></span></button>
-        ${row("Import job file (.kvjob)", "file", "[data-import-walk]", "Bring in pages and Blocks from Plot or Walkthru")}
-        ${row("Import field changes", "file", "[data-import-field-changes]", "Bring back edits from Survey")}
+        <button type="button" class="phone-row" data-microsoft-save aria-haspopup="dialog">${icon("cloudUpload", 20)}<span class="phone-row-text"><b>${saveMicrosoftLabel}</b></span></button>
+        ${row("Import job file (.kvjob)", "importIn", "[data-import-walk]", "Bring in pages and Blocks from Plot or Walkthru")}
+        ${row("Import field changes", "fieldChanges", "[data-import-field-changes]", "Bring back edits from Survey")}
         <div class="phone-rename" data-rename-slot></div>
         <button type="button" class="phone-row" data-show-pane="history">${icon("history", 20)}<span class="phone-row-text"><b>History</b><span>Every step, to go back or forward</span></span></button>
         <button type="button" class="phone-row" data-show-pane="markups">${icon("annotations", 20)}<span class="phone-row-text"><b>Annotations</b><span>Everything drawn on this Page</span></span></button>
-        ${row("New Project", "file", "[data-empty-create]", "Start a new job folder")}
+        ${row("New Project", "folderPlus", "[data-empty-create]", "Start a new job folder")}
         ${row("Open another Project", "folder", "[data-open-another]", "Any Project in the jobs folder")}
         ${row("About Plot", "info", "[data-open-about]", "Credits and licenses")}
       </div>

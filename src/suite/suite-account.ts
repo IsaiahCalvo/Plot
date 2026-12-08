@@ -265,11 +265,32 @@ export async function listProjectInvites(projectId: string): Promise<{ invites: 
   // Each joined person's role in the Project now. If this read fails, the
   // invite's accepted_role still shows the access they got when they joined.
   const liveRoles = new Map<string, string>();
-  const { data: people } = await suite().from("project_collaborators").select("user_id,role,status").eq("project_id", projectId);
+  const { data: people, error: peopleError } = await suite().from("project_collaborators").select("user_id,role,status").eq("project_id", projectId);
   for (const person of (people ?? []) as Record<string, unknown>[]) {
     if (typeof person.user_id === "string" && typeof person.role === "string" && (person.status ?? "active") === "active") liveRoles.set(person.user_id, person.role);
   }
-  return { invites: (data as Record<string, unknown>[]).flatMap((row) => readProjectInvite(row, Date.now(), liveRoles) ?? []) };
+  // Someone who joined and was later removed (Remove access, or in Survey)
+  // is no longer in the Project: their used invite drops off the list.
+  const peopleKnown = !peopleError && Array.isArray(people);
+  const rows = (data as Record<string, unknown>[]).filter(
+    (row) => !(peopleKnown && row.accepted_at && typeof row.accepted_by === "string" && !liveRoles.has(row.accepted_by)),
+  );
+  return { invites: rows.flatMap((row) => readProjectInvite(row, Date.now(), liveRoles) ?? []) };
+}
+
+/**
+ * Take a person who joined through an invite out of the Project, as Survey's
+ * Manage access "Remove access" does. Their Plot jobs list loses the Project's
+ * jobs at once. Owners only: Survey's row rules refuse anyone else.
+ */
+export async function removeProjectPerson(projectId: string, inviteId: string): Promise<string | null> {
+  const { data: invite, error } = await suite().from("project_invites").select("accepted_by").eq("id", inviteId).eq("project_id", projectId).maybeSingle();
+  const userId = (invite as { accepted_by?: unknown } | null)?.accepted_by;
+  if (error || typeof userId !== "string") return "Plot couldn't find that person in the Project. Close and open Share again.";
+  const removed = await suite().from("project_collaborators").delete().eq("project_id", projectId).eq("user_id", userId).neq("role", "owner").select("user_id");
+  if (removed.error) return /fetch|network/i.test(removed.error.message) ? "Offline. Try again when Plot is back online." : "Plot couldn't remove their access. Try again.";
+  if (!removed.data?.length) return "Only the Project's owner can remove people.";
+  return null;
 }
 
 export type InviteAnswer = { readonly invite: ProjectInvite | null; readonly emailed: boolean; readonly note: string };
@@ -278,7 +299,7 @@ export type InviteAnswer = { readonly invite: ProjectInvite | null; readonly ema
  * Invite someone to a Project, and have Survey email them a Plot invite.
  * The invite is kept if Survey can't confirm the email.
  */
-export async function inviteToProject(input: { projectId: string; projectName: string; email: string; role: ProjectInviteRole }): Promise<InviteAnswer | { problem: string }> {
+export async function inviteToProject(input: { projectId: string; projectName: string; email: string; role: ProjectInviteRole; message?: string }): Promise<InviteAnswer | { problem: string }> {
   const { data: who } = await suite().auth.getUser();
   if (!who.user) return { problem: "Sign in again to invite people." };
   const row = newInviteRow({ projectId: input.projectId, email: input.email, role: input.role, userId: who.user.id, token: newInviteToken() });
@@ -287,7 +308,7 @@ export async function inviteToProject(input: { projectId: string; projectName: s
     return { problem: /row-level security|permission/i.test(error?.message ?? "") ? "Only the Project's owner can invite people." : "The invite didn't save. Try again." };
   }
   const invite = readProjectInvite(data as Record<string, unknown>);
-  const mail = await emailInvite(String((data as { token: string }).token), input.projectName, inviterName(who.user));
+  const mail = await emailInvite(String((data as { token: string }).token), input.projectName, inviterName(who.user), input.message);
   return { invite, emailed: mail.sent, note: mail.sent ? `Invite emailed to ${row.target_email}.` : mail.words };
 }
 
@@ -299,7 +320,7 @@ export async function resendProjectInvite(inviteId: string, projectName: string)
   if (error || !data) return { problem: "The invite couldn't be sent again. Try again." };
   const { data: who } = await suite().auth.getUser();
   const mail = await emailInvite(String((data as { token: string }).token), projectName, who.user ? inviterName(who.user) : "");
-  return mail.sent ? { emailed: true, note: `Sent again to ${(data as { target_email: string }).target_email}.` } : { emailed: false, note: mail.words };
+  return mail.sent ? { emailed: true, note: `Invite to ${(data as { target_email: string }).target_email} resent.` } : { emailed: false, note: mail.words };
 }
 
 /** Cancel an invite that hasn't been accepted: its link stops working. */
@@ -314,10 +335,17 @@ function inviterName(user: { email?: string; user_metadata?: Record<string, unkn
   return typeof name === "string" && name.trim() ? name.trim() : (user.email ?? "");
 }
 
-async function emailInvite(token: string, projectName: string, inviterEmail: string): Promise<{ sent: true } | { sent: false; words: string }> {
+async function emailInvite(token: string, projectName: string, inviterEmail: string, message = ""): Promise<{ sent: true } | { sent: false; words: string }> {
   try {
     const { data, error } = await suite().functions.invoke("send-invite-email", {
-      body: { token, app: "plot", displayName: projectName, inviterName: inviterEmail || "A Plot user" },
+      body: {
+        token,
+        app: "plot",
+        displayName: projectName,
+        inviterName: inviterEmail || "A Plot user",
+        // Survey's mailer puts the note in the Plot email, trimmed and capped at 500.
+        ...(message.trim() ? { message: message.trim().slice(0, 500) } : {}),
+      },
     });
     const reply = data as { sent?: unknown; app?: unknown } | null;
     if (!error && reply?.sent === true) {

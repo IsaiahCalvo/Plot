@@ -87,6 +87,13 @@ describe("Plot project invites", () => {
     expect(inviteStatus(readProjectInvite(row, NOW)!)).toBe("Pending · Expires Dec 10");
   });
 
+  it("puts the inviter's message in the Plot email, trimmed and capped as in Survey", async () => {
+    mail.invoke.mockResolvedValueOnce({ data: { sent: true, app: "plot" }, error: null });
+    await account.inviteToProject({ projectId: "p1", projectName: "Lobby", email: row.target_email, role: "viewer", message: `  ${"m".repeat(600)} ` });
+    const body = (mail.invoke.mock.calls.at(-1)?.[1] as { body: { message?: string } }).body;
+    expect(body.message).toBe("m".repeat(500));
+  });
+
   it.each([
     { reply: { sent: true }, emailed: false },
     { reply: { sent: true, app: "survey" }, emailed: false },
@@ -122,6 +129,18 @@ describe("Share dialog's Invite people", () => {
   it("shows only for a job already shared in a Project", () => {
     expect(html()).not.toContain("suite-invite-form");
     expect(html(part())).toContain("Invite people to Lobby &lt;cameras&gt;");
+  });
+
+  it("lays the form out as Survey's Share window: Permission, email, Message, then Send", () => {
+    const form = html(part({ role: "editor", message: "Hi <there>" }));
+    const at = (text: string) => form.indexOf(text);
+    expect(at(">Permission<")).toBeGreaterThan(-1);
+    expect(at(">Permission<")).toBeLessThan(at(">Invite by email<"));
+    expect(at(">Invite by email<")).toBeLessThan(at(">Message (optional)<"));
+    expect(at(">Message (optional)<")).toBeLessThan(at(">Send editor invite<"));
+    // What was typed in the message survives a repaint, escaped.
+    expect(form).toContain(">Hi &lt;there&gt;</textarea>");
+    expect(form).toContain(">10/500<");
   });
 
   it("an owner gets the form; anyone else is told to ask the owner", () => {
