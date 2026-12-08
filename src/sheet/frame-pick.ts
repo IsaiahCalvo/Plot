@@ -83,6 +83,10 @@ function listenForEsc(): void {
   if (escBound || typeof document === "undefined") return;
   escBound = true;
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") clearFramePick();
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    // Esc shuts an open menu first. The File menu's own Esc runs later, on the window, so the pick went
+    // with it while every other menu kept it (PR 871 walk).
+    if (document.querySelector(':is(.popover, [role="menu"]):not([hidden])')) return;
+    clearFramePick();
   });
 }
