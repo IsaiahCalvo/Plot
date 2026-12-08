@@ -8,7 +8,7 @@ import { siteKey } from "./turnstile.ts";
  */
 import { icon } from "../shell/icons.ts";
 import { canEdit, type ElsewhereJob, type SuiteProject } from "./suite-jobs.ts";
-import { inviteRoleWords, inviteStatus, joinedBelowInvite, type ProjectInvite, type ProjectInviteRole } from "./suite-invites.ts";
+import { inviteRoleWords, inviteStatusDetail, inviteStatusWord, type ProjectInvite, type ProjectInviteRole } from "./suite-invites.ts";
 import type { SuiteState } from "./suite-account.ts";
 
 export type SuiteDialog =
@@ -190,9 +190,9 @@ function invitesHtml(part: InvitePart): string {
             .map(
               (invite) => `
             <li class="suite-invite" data-invite-row="${esc(invite.id)}">
-              <span class="suite-invite-text"><span class="suite-invite-email">${esc(invite.email)}</span><span class="field-hint">${esc(inviteRoleWords(invite))} · <span${invite.state === "joined" && !joinedBelowInvite(invite) ? ' class="is-ok"' : ""}>${esc(inviteStatus(invite))}</span></span></span>
-              ${invite.state === "joined" ? "" : `<button type="button" class="p-btn is-ghost" data-invite-resend="${esc(invite.id)}" ${off}>Resend</button>
-              <button type="button" class="p-btn is-ghost" data-invite-cancel="${esc(invite.id)}" ${off}>Cancel invite</button>`}
+              <span class="suite-invite-text"><span class="suite-invite-email">${esc(invite.email)}</span><span class="field-hint">${esc(inviteRoleWords(invite))} · <span class="${invite.state === "invited" ? "is-pending" : invite.state === "joined" ? "is-active" : ""}">${esc(inviteStatusWord(invite))}</span>${inviteStatusDetail(invite) ? ` · ${esc(inviteStatusDetail(invite))}` : ""}</span></span>
+              ${invite.state === "joined" ? "" : `<button type="button" class="p-btn is-ghost" data-invite-resend="${esc(invite.id)}" ${off}>Resend invite</button>
+              <button type="button" class="p-btn is-ghost" data-invite-cancel="${esc(invite.id)}" ${off}>Revoke invite</button>`}
             </li>`,
             )
             .join("");
@@ -202,11 +202,11 @@ function invitesHtml(part: InvitePart): string {
           <p class="field-hint">We email them a link. Once they accept with that email and sign in to Plot, this job shows on their Projects page, with every other job shared in the Project.</p>
           <form id="suite-invite-form" class="suite-invite-form" novalidate>
             <input id="suite-invite-email" type="email" data-kind="text" aria-label="Email address" placeholder="name@example.com" autocomplete="off" value="${esc(part.email)}" ${off} />
-            <select id="suite-invite-role" aria-label="Access" ${off}>
-              <option value="viewer" ${part.role === "viewer" ? "selected" : ""}>Can view</option>
-              <option value="editor" ${part.role === "editor" ? "selected" : ""}>Can edit</option>
+            <select id="suite-invite-role" aria-label="Permission" ${off}>
+              <option value="viewer" ${part.role === "viewer" ? "selected" : ""}>Viewer</option>
+              <option value="editor" ${part.role === "editor" ? "selected" : ""}>Editor</option>
             </select>
-            <button type="submit" class="p-btn is-primary" ${off}>${part.busy ? "Sending…" : "Invite"}</button>
+            <button type="submit" class="p-btn is-primary" ${off}>${part.busy ? "Sending invite…" : `Send ${part.role} invite`}</button>
           </form>
           <div aria-live="polite">${part.note ? `<p class="field-hint">${esc(part.note)}</p>` : ""}${part.error ? `<p class="field-error" role="alert">${esc(part.error)}</p>` : ""}</div>
           <ul class="suite-invite-list" aria-label="People invited">${rows}</ul>

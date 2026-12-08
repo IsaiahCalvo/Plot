@@ -54,7 +54,7 @@ describe("Plot project invites", () => {
     expect(readProjectInvite({ ...row, expires_at: "2026-12-01T00:00:00Z" }, NOW)?.state).toBe("expired");
   });
 
-  it("leaves out cancelled invites and link-only invites", () => {
+  it("leaves out revoked invites and link-only invites", () => {
     expect(readProjectInvite({ ...row, revoked_at: "2026-12-02T00:00:00Z" }, NOW)).toBeNull();
     expect(readProjectInvite({ ...row, target_email: null }, NOW)).toBeNull();
   });
@@ -84,7 +84,7 @@ describe("Plot project invites", () => {
     expect(inviteMailWords(403, "")).toContain("Pro plan");
     expect(inviteMailWords(429, "")).toContain("Too many");
     expect(inviteMailWords(0, "")).toContain("The invite is saved");
-    expect(inviteStatus(readProjectInvite(row, NOW)!)).toBe("Invited, not accepted yet");
+    expect(inviteStatus(readProjectInvite(row, NOW)!)).toBe("Pending · Expires Dec 10");
   });
 
   it.each([
@@ -144,9 +144,13 @@ describe("Share dialog's Invite people", () => {
     expect(list).toContain('data-invite-cancel="a"');
     // Someone who joined needs no second email and has no invite to cancel.
     expect(list).not.toContain('data-invite-resend="b"');
-    expect(list).toContain('Can edit · <span class="is-ok">Joined</span>');
+    // Survey's words: Pending, Active, Resend invite, Revoke invite.
+    expect(list).toContain('Viewer · <span class="is-pending">Pending</span>');
+    expect(list).toContain('Editor · <span class="is-active">Active</span>');
+    expect(list).toContain(">Resend invite</button>");
+    expect(list).toContain(">Revoke invite</button>");
     // A free account invited to edit joined as a viewer: the list says so (Plot #824).
-    expect(list).toContain("Can view · <span>Joined. Invited to edit, but a free Survey account can only view until it upgrades.</span>");
+    expect(list).toContain('Viewer · <span class="is-active">Active</span> · Invited as Editor, but a free Survey account can only view until it upgrades.');
   });
 
   it("shows the access a person joined with, not the access they were invited with (Plot #824)", () => {
@@ -154,20 +158,20 @@ describe("Share dialog's Invite people", () => {
     const downgraded = readProjectInvite(joined, NOW)!;
     expect(downgraded).toMatchObject({ role: "editor", state: "joined", joinedAs: "viewer" });
     expect(joinedBelowInvite(downgraded)).toBe(true);
-    expect(inviteRoleWords(downgraded)).toBe("Can view");
+    expect(inviteRoleWords(downgraded)).toBe("Viewer");
     expect(inviteStatus(downgraded)).toContain("can only view until it upgrades");
 
     // After they upgrade, their live row in the Project wins over accepted_role.
     const upgraded = readProjectInvite(joined, NOW, new Map([["u2", "editor"]]))!;
     expect(upgraded.joinedAs).toBe("editor");
     expect(joinedBelowInvite(upgraded)).toBe(false);
-    expect(inviteRoleWords(upgraded)).toBe("Can edit");
-    expect(inviteStatus(upgraded)).toBe("Joined");
+    expect(inviteRoleWords(upgraded)).toBe("Editor");
+    expect(inviteStatus(upgraded)).toBe("Active");
 
     // Not joined yet: the list shows the access the invite gives.
     const open = readProjectInvite(row, NOW)!;
     expect(open.joinedAs).toBeNull();
-    expect(inviteRoleWords(open)).toBe("Can edit");
+    expect(inviteRoleWords(open)).toBe("Editor");
   });
 
   it("keeps what was typed across a repaint and shows errors as alerts", () => {
@@ -177,7 +181,7 @@ describe("Share dialog's Invite people", () => {
     expect(shown).toContain('role="alert">Enter a full email address.');
   });
 
-  it("keeps a cancelled invite out when an older resend list arrives last", async () => {
+  it("keeps a revoked invite out when an older resend list arrives last", async () => {
     const invite = readProjectInvite(row, NOW)!;
     let resolveStale!: (answer: { invites: typeof invite[] }) => void;
     const stale = new Promise<{ invites: typeof invite[] }>((resolve) => { resolveStale = resolve; });
@@ -215,7 +219,7 @@ describe("Share dialog's Invite people", () => {
     resendButton.dispatchEvent(new Event("click"));
     await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(2));
     cancelButton.dispatchEvent(new Event("click"));
-    await vi.waitFor(() => expect(suiteDialogNow()).toContain("Invite to friend@example.com cancelled."));
+    await vi.waitFor(() => expect(suiteDialogNow()).toContain("Invite to friend@example.com revoked."));
     expect(cancel).toHaveBeenCalledWith("i1");
 
     resolveStale({ invites: [invite] });

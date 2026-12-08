@@ -402,7 +402,7 @@ async function submitInvite(): Promise<void> {
   if (!isEmail(email)) return setInvites({ email: typed, role, note: "", error: "Enter a full email address, like name@example.com." }, part.projectId);
   if (email === normalizeEmail(suiteState().email ?? "")) return setInvites({ email: typed, role, note: "", error: "That's your own email. You're already in this Project." }, part.projectId);
   if ((part.list ?? []).some((each) => each.email === email && each.state !== "expired")) {
-    return setInvites({ email: typed, role, note: "", error: `${email} is already invited. Press Resend to email them again.` }, part.projectId);
+    return setInvites({ email: typed, role, note: "", error: `${email} is already invited. Press Resend invite to email them again.` }, part.projectId);
   }
   const request = inviteListRequest;
   setInvites({ email: typed, role, busy: true, note: "", error: "" }, part.projectId);
@@ -440,7 +440,7 @@ async function cancelInvite(inviteId: string): Promise<void> {
   inviteListRequest++;
   const list = dialog.invites.list ?? [];
   const gone = list.find((each) => each.id === inviteId);
-  setInvites({ busy: false, list: list.filter((each) => each.id !== inviteId), note: gone ? `Invite to ${gone.email} cancelled. Its link no longer works.` : "Invite cancelled." }, part.projectId);
+  setInvites({ busy: false, list: list.filter((each) => each.id !== inviteId), note: gone ? `Invite to ${gone.email} revoked. Its link no longer works.` : "Invite revoked." }, part.projectId);
 }
 
 /** Bind the bar's buttons, the rows' Share buttons and the open dialog. */

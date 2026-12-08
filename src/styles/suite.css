@@ -309,8 +309,13 @@
   white-space: nowrap;
 }
 
-.suite-invite .is-ok {
-  color: var(--ok);
+/* Survey's Manage access: Pending in the caution colour, Active in body ink. */
+.suite-invite .is-pending {
+  color: var(--warn);
+}
+
+.suite-invite .is-active {
+  color: var(--ink-body);
 }
 
 .suite-invite-bar {

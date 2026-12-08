@@ -266,7 +266,7 @@ export async function inviteToProject(input: { projectId: string; projectName: s
 /** Send an invite again: Survey gives it seven more days and a fresh email. */
 export async function resendProjectInvite(inviteId: string, projectName: string): Promise<{ note: string; emailed: boolean } | { problem: string }> {
   const refreshed = await suite().rpc("rotate_invite_email_delivery", { p_kind: "project", p_invite_id: inviteId });
-  if (refreshed.error) return { problem: "The invite couldn't be sent again. It may have been used or cancelled." };
+  if (refreshed.error) return { problem: "The invite couldn't be sent again. It may have been used or revoked." };
   const { data, error } = await suite().from("project_invites").select("token,target_email").eq("id", inviteId).single();
   if (error || !data) return { problem: "The invite couldn't be sent again. Try again." };
   const { data: who } = await suite().auth.getUser();
@@ -277,7 +277,7 @@ export async function resendProjectInvite(inviteId: string, projectName: string)
 /** Cancel an invite that hasn't been accepted: its link stops working. */
 export async function cancelProjectInvite(inviteId: string): Promise<string | null> {
   const { data, error } = await suite().rpc("kal31_revoke_project_invite", { invite_id: inviteId });
-  if (error || !data) return "The invite couldn't be cancelled. It may have been accepted already.";
+  if (error || !data) return "The invite couldn't be revoked. It may have been accepted already.";
   return null;
 }
 
