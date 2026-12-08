@@ -103,12 +103,38 @@ export function onSuiteChange(listener: (next: SuiteState) => void): () => void 
 let accountRevision = 0;
 let authStarted: Promise<void> | undefined;
 
+/**
+ * The last project list this device read for an account, so Home draws it at
+ * once and the fresh list replaces it (KAL-917, as Survey's). Only the names
+ * and roles are kept; Survey still checks every change.
+ */
+const KEPT_PROJECTS = "plot.suite.projects.v1:";
+
+function keptProjects(userId: string | null): SuiteProject[] {
+  if (!userId) return [];
+  try {
+    const rows = JSON.parse(globalThis.localStorage?.getItem(KEPT_PROJECTS + userId) ?? "[]") as unknown;
+    return Array.isArray(rows) ? rows.flatMap((row) => readSuiteProject(row as Record<string, unknown>) ?? []) : [];
+  } catch {
+    return [];
+  }
+}
+
+function keepProjects(userId: string | null, projects: readonly SuiteProject[]): void {
+  if (!userId) return;
+  try {
+    globalThis.localStorage?.setItem(KEPT_PROJECTS + userId, JSON.stringify(projects.map((project) => ({ project_id: project.id, name: project.name, role: project.role }))));
+  } catch {
+    // A full or blocked store only costs the instant first paint.
+  }
+}
+
 function showAccount(user: { id: string; email?: string } | undefined): void {
   const id = user?.id ?? null;
   const email = user?.email ?? null;
   if (id !== state.userId) {
     accountRevision++;
-    set({ ready: true, userId: id, email, projects: [], jobs: [], online: false, problem: "" });
+    set({ ready: true, userId: id, email, projects: keptProjects(id), jobs: [], online: false, problem: "" });
   } else if (!state.ready || email !== state.email) {
     set({ ready: true, email });
   }
@@ -230,8 +256,10 @@ export async function refreshSuite(): Promise<void> {
     if (!current()) return;
     if (projects.error) throw projects.error;
     if (jobs.error) throw jobs.error;
+    const fresh = (projects.data as Record<string, unknown>[]).flatMap((row) => readSuiteProject(row) ?? []);
+    keepProjects(state.userId, fresh);
     set({
-      projects: (projects.data as Record<string, unknown>[]).flatMap((row) => readSuiteProject(row) ?? []),
+      projects: fresh,
       jobs: (jobs.data as Record<string, unknown>[]).flatMap((row) => readSuiteJob(row) ?? []),
       online: true,
       problem: "",

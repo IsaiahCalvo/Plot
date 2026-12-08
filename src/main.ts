@@ -38,8 +38,9 @@ import { fileRoute } from "./shell/file-import.ts";
 import { normalizePlanImage } from "./document/image-normalize.ts";
 import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, type ImportStep } from "./document/csv-import.ts";
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
+import { openSaveJobTemplate } from "./shell/job-template-save.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTemplateStartHtml, pickedJobTemplate, pickHomeTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
-import { bindHomeLibrary, homeProjects, localGroupFolder, homeProjectId, homeProjectMessage, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
+import { bindHomeLibrary, homeProjects, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
 import { fillHomePreviews, homePagePicture } from "./shell/home-preview.ts";
 import { showHomeImport } from "./shell/home-import.ts";
 import { showHomeProjectAccess } from "./shell/home-project-access.ts";
@@ -363,7 +364,7 @@ import { historyHtml, syncSnapMenu } from "./shell/zoom-control.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords } from "./shell/load-failure.ts";
 import { takeOAuthIntent } from "./suite/oauth-intent.ts";
-import { showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, resetCreateShare, landingRows, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
+import { showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
 import { refreshSuite, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
 import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transferUrl, listProjectCrossAppAssets, downloadSurveyAsset, usesSurveyPdf, type CrossAppAsset, type TransferTarget } from "./suite/suite-transfer.ts";
@@ -1349,6 +1350,21 @@ function watchHomeMenus(): void {
   });
 }
 
+/**
+ * Back to the Projects list from a project that is gone: one whose last Document he deleted or archived
+ * (a local project lives only while it holds a Document), or one this account can't open. It said "This
+ * account doesn't have access to this shared project" for his own project, and Home kept that page (#818).
+ */
+function leaveGoneProject(): void {
+  landingView.destination = "projects";
+  landingView.projectId = null;
+  landingView.query = "";
+  landingView.picked = null;
+  const url = new URL(window.location.href);
+  url.searchParams.delete("project");
+  window.history.replaceState(null, "", url);
+}
+
 async function deleteStoredPlot(filePath: string, name: string): Promise<void> {
   if (state.busy) return;
   state.busy = true;
@@ -1639,6 +1655,13 @@ function bindHome(): void {
       void openExisting(send.dataset.path).then(() => {
         if (state.document && state.openPath === send.dataset.path) void sendToSuite(state.document, send.dataset.homeSend === "survey" ? "survey" : "walkthru");
       });
+    } else if (target?.closest("[data-home-new-project]")) {
+      openNewHomeProject();
+    } else if (target?.closest("[data-home-new-template]")) {
+      // A job template is a job set up the way you like: make the job, then
+      // name it as a template so it shows here at once (KAL-917).
+      openCreateDialog(undefined, "New template");
+      afterCreate = () => openSaveJobTemplate(() => void refreshJobTemplates());
     } else if (target?.closest("[data-home-settings]")) {
       openSettings();
     } else if (target?.closest("[data-home-storage]")) {
@@ -1792,7 +1815,20 @@ async function closeJobTab(path: string): Promise<void> {
   await returnToHome();
 }
 
+/** A local project (a job folder, or Local drawings) with no Document left is gone, not shared: leave it (#818). */
+function leaveEmptyLocalProject(): void {
+  const id = landingView.projectId;
+  if (state.document || !state.plotsListed || !id || !(id === LOCAL_DRAWINGS || localGroupFolder(id))) return;
+  if (!landingScope().selectedProject) leaveGoneProject();
+}
+
 async function returnToHome(): Promise<void> {
+  // Already Home, on a project that says it can't be opened: Home leaves it for the Projects list (#818).
+  if (!state.document && !state.busy && landingView.projectId && !landingScope().selectedProject) {
+    leaveGoneProject();
+    render();
+    return;
+  }
   if (!state.document || state.busy) return;
   state.busy = true;
   try {
@@ -2468,6 +2504,7 @@ function render(): void {
   if (pagesLate && (state.printPrompt || selectedSheet()?.kind !== "plan")) settleLatePages();
   // A dropped riser closet's move is written before anything paints the job without it.
   flushClosetMove();
+  leaveEmptyLocalProject();
   const app = document.querySelector("#app");
   if (!(app instanceof HTMLElement)) {
     return;
@@ -5567,6 +5604,8 @@ function saveToGoogle(): void {
 }
 
 let microsoftNewPlan: File | null = null;
+/** Runs once the job the Create dialog makes is open: Home's New template saves it as a job template (KAL-917). */
+let afterCreate: (() => void) | null = null;
 
 function importFromMicrosoft(mode: "home" | "import", error?: string, connectOnOpen = false): void {
   if (state.busy || (mode === "import" && (!state.document || !state.selectedSheetId || blocksEdits()))) return;
@@ -9385,9 +9424,9 @@ async function createAndSave(): Promise<void> {
   // It was said three times: under both fields and on the page behind.
   if (!(followsFolder && state.jobError)) {
     try {
-      validatePlotName(state.projectName, "Project name");
+      validatePlotName(state.projectName, "Document name");
     } catch (error) {
-      state.nameError = error instanceof Error ? error.message : "Plot can't use that Project name";
+      state.nameError = error instanceof Error ? error.message : "Plot can't use that Document name";
     }
   }
   if (state.jobError || state.nameError) {
@@ -9453,6 +9492,9 @@ async function createAndSave(): Promise<void> {
     state.busy = false;
     render();
     landKeysOnJob(true);
+    const then = afterCreate;
+    afterCreate = null;
+    then?.();
     const plan = microsoftNewPlan;
     microsoftNewPlan = null;
     if (plan) await placeUnderlay(plan);
@@ -9688,6 +9730,7 @@ let createStash: { jobFolder: string; projectName: string } | null = null;
 
 function openCreateDialog(template?: string, title?: string, plan: File | null = null, inProject: string | null = null): void {
   microsoftNewPlan = plan;
+  afterCreate = null;
   createIn = state.document ? null : inProject;
   // A new Project starts a new job folder. Filling in the open job's folder and
   // name made the first Create fail with "already exists" (bughunt 4).
@@ -9865,6 +9908,7 @@ function installHeaderAccount(): void {
     signOut: () => signOutNow(),
     shortcuts: () => document.querySelector<HTMLElement>("[data-open-shortcuts]")?.click(),
     toolSets: () => setChromeState({ flyout: "g-sets" }),
+    connected: (pane) => fillConnectedServices(pane),
   });
 }
 

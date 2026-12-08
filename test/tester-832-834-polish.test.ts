@@ -38,14 +38,14 @@ describe("#832 every File menu row has its own icon", () => {
     const rows = rowIcons(html, "menu-item");
     const icon = (words: string): string => rows.find((row) => row.words.startsWith(words))!.icon;
     expect(icon("Project settings")).not.toBe(icon("Settings"));
-    expect(icon("New Project")).not.toBe(icon("Open another Project"));
+    expect(icon("New / Import")).not.toBe(icon("Open another Document"));
   });
 
-  it("the phone File sheet's imports and New Project match the desk's", () => {
+  it("the phone File sheet's imports and New / Import match the desk's", () => {
     const phone = renderPhoneFileDrawerHtml({ document: createProject({ name: "School" }) });
     const desk = rowIcons(html, "menu-item");
     const deskIcon = (words: string): string => desk.find((row) => row.words.startsWith(words))!.icon;
-    for (const [words, desktopWords] of [["Import job file", "Import job file"], ["Import field changes", "Import field changes"], ["New Project", "New Project"]] as const) {
+    for (const [words, desktopWords] of [["Import job file", "Import job file"], ["Import field changes", "Import field changes"], ["New / Import", "New / Import"]] as const) {
       const at = phone.indexOf(`<b>${words}`);
       expect(at, words).toBeGreaterThan(-1);
       const glyph = [...phone.slice(0, at).matchAll(/href="#ic-([\w-]+)"/g)].pop()![1];

@@ -29,14 +29,16 @@ describe("the drawing art", () => {
     expect(config).toContain("art-now-site.ts");
     const entry = readFileSync("src/demo/site-entry.ts", "utf8");
     expect(entry.indexOf("loadArt()")).toBeGreaterThan(entry.indexOf('await import("../main.ts")'));
-    expect(entry).toContain("holdUntilArt(art)");
+    expect(entry).toContain("noteUntilArt(art)");
     // The Issue waits for the art, so a PDF never prints without it.
     expect(readFileSync("src/main.ts", "utf8")).toContain("await Promise.all([vendorArtReady(), loadArt()]);");
   });
 
-  it("holds clicks and keys until the art lands, and says so", async () => {
+  it("says the drawings are loading, without holding clicks or keys", async () => {
     const gate = readFileSync("src/demo/art-gate.ts", "utf8");
     expect(gate).toContain('"Loading the drawings…"');
+    expect(gate).toContain("pointer-events: none");
+    expect(gate).not.toContain("addEventListener");
     expect(readFileSync("src/sheet/detail-sheet-view.ts", "utf8")).toContain("Loading the drawings…");
     expect(readFileSync("site.html", "utf8")).toContain("The first visit downloads about 5 MB");
   });

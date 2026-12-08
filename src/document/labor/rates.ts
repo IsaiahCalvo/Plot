@@ -298,6 +298,12 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("lens.dormRemote", "Paging", "Purvis dorm remote, hang on the wall", "dorm remote", h(5 / 6, "lens-install"), `${LENS_DB}!J94:K94 (LENSINSTALL1, as lens.clock)`),
   r("lens.dormRemote.run", "Paging", "Dorm remote CAT 6 run to its gateway port: pull and terminate both ends", "cable run", h(16 / 15, "cabling"), `${COPPER}!C158 (one data drop, as cabling.drop.1)`),
   r("lens.noiseSensor", "Paging", "Purvis noise sensor, its pair in the hour", "noise sensor", h(1, "lens-install"), `${LENS}!P92 (one device on a low-voltage line, as lens.volume)`),
+  // A network volume controller under its own speaker (AXIS C8310 on V42): a single-gang box at light-switch height and a
+  // few feet of lead from the speaker's I/O block, no home run (Worcester Addendum 3 Q21). No paging calculator has a row
+  // for it. EDC's row for a small wall device with no run of its own is the access calculator's DPI ONLY, MONITOR ONLY
+  // mount, 0.25 h (as ac.button.mount), at the Nyquist cabling crew that hangs its speaker. An owner's call
+  // (rule-evidence-audit.md, fix 180; blind test set 11 job 02 round 2 bug B2 priced it as the speaker at $300 an hour).
+  r("nq.volume", "Paging", "Network volume controller under its speaker, mount and wire", "volume controller", h(0.25, "nq-cable"), `${AC_DPI}!H6 (Door Type 4, DPI ONLY: MONITOR ONLY), as ac.button.mount; no paging calculator has a volume controller row`),
   // A speaker that stays on its old wire while its zone moves to a new amplifier: the zone line lands on the new amp and
   // each speaker on it is tested. No paging calculator has a row for it; EDC's own row for an old point kept on its wire
   // and landed on a new head end is the access calculator's DPI ONLY, EXISTING, REUSE WIRING column, 0.25 h a point

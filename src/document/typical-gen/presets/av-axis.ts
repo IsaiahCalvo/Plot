@@ -47,9 +47,12 @@ const C8310: PartSpec = {
   drawMa: 50,
 };
 
-/** The volume controller's run from its speaker: four conductors of one CAT 6, pin for pin (Addendum 3 Q21). */
+/**
+ * The volume controller's run from its speaker: four conductors of one CAT 6, pin for pin (Addendum 3 Q21). Its own
+ * code, U8 (cable-types.ts): as U2 it printed and was bought as "Call Switch CAN Bus" (round 2 bug B1).
+ */
 const VC_RUN = {
-  id: "U2", code: "U2", label: "VC-xx-yy", tickText: "CAT6",
+  id: "U8", code: "U8", label: "VC-xx-yy", tickText: "CAT6",
   conductors: [
     { color: "Blue", to: [] },
     { color: "White/Blue", to: [] },
@@ -68,7 +71,7 @@ export const AXIS_DISPLAY_V42: TypicalSpec = {
   cables: [cat6("A1", "To PoE+ Switch (By Others)", "SPK-xx-yy", "SPK"), VC_RUN],
   avLines: [
     { cable: "A1", drops: [{ part: "SPK", lands: ["ETHERNET"] }], outlet: true },
-    { cable: "U2", from: { part: "SPK", lands: ["GND", "12V", "IO1", "IO2"] }, drops: [{ part: "VC", lands: ["GND", "12V", "IO1", "IO2"] }] },
+    { cable: "U8", from: { part: "SPK", lands: ["GND", "12V", "IO1", "IO2"] }, drops: [{ part: "VC", lands: ["GND", "12V", "IO1", "IO2"] }] },
   ],
   labelLegend: AV_LEGEND,
   operation: { heading: "Display Speaker", paragraphs: ["The speaker plays pages, bells and music, and its display shows the time and text messages. The volume controller under it sets this room's level."] },
@@ -145,5 +148,55 @@ export const AXIS_STROBE_SPEAKER_V44: TypicalSpec = {
   },
 };
 
-/** In the library since fix 175 (owner OK 2026-12-02): job 02 parts list (bid pages 60 to 66) and Addendum 3. */
-export const AXIS_AUDIO_TYPICALS: readonly TypicalSpec[] = [AXIS_DISPLAY_V42, AXIS_MINI_DISPLAY_V43, AXIS_STROBE_SPEAKER_V44];
+
+/**
+ * AXIS C6110 Network Paging Console (02709-001) with the AXIS TC6901 Gooseneck Microphone (02789-001): Worcester puts 2 in
+ * each school's offices (blind test set 11 job 02, parts list bid page 64; "Connection requires a new CAT6 network run",
+ * "The AXIS TC6901 Gooseneck Microphone will be installed on this unit per Axis documentation", bid page 67). Axis's
+ * C6110 datasheet (2026): "Power over Ethernet (PoE) IEEE 802.3af/802.3at Type 1 Class 3 (max 12.95 W)", RJ45, "XLR input
+ * for AXIS TC6901 Gooseneck Microphone", a "6-pin 2.5 mm terminal block for 2x configurable I/Os", 67 x 295 x 132 mm,
+ * "Desk or wall mount". Round 2 gap G1: the consoles sat on Bogen's V41 detail. Drawn as V41 is: on the desk, the jack
+ * in a box under it.
+ */
+const C6110: PartSpec = {
+  id: "CON", kind: "other", label: "Network Paging Console", nameLines: ["Network Paging Console", "(AXIS C6110, PoE)"],
+  keyText: "Axis, Network Paging Console, Desk or Wall Mount, PoE Class 3, C6110 (02709-001)", productId: "Axis C6110",
+  // 295 x 67 x 132 mm. Drawn 4 in deep, as V41's station is: it stands on the desk, so the wall protrusion check (which
+  // reads it as a wall part) holds; it is never dimensioned.
+  size: { w: 11.6, h: 2.6, d: 4 }, mount: { heightIn: 30, ref: "floor" }, slot: "wall", face: "both",
+  poe: { class: 3, watts: 12.95 },
+  terminals: [RJ45],
+  within: "BOX",
+};
+const TC6901: PartSpec = {
+  id: "MIC", kind: "microphone", label: "Gooseneck Microphone", keyText: "Axis, Gooseneck Microphone for C6110, XLR, TC6901 (02789-001)", productId: "Axis TC6901",
+  size: { w: 1, h: 2.6, d: 1 }, mount: { heightIn: 30, ref: "floor" }, slot: "wall", face: "both", terminals: [], within: "BOX",
+};
+
+export const AXIS_CONSOLE_V49: TypicalSpec = {
+  code: "V49",
+  title: "Paging Type V49 Detail",
+  subtitle: "Network Paging Console with Gooseneck Microphone (Axis)",
+  font: "arial",
+  context: {
+    kind: "av", ceilingIn: 108, plenumIn: 24,
+    views: [{ mount: "wall", on: "deskMic", caption: "On the Desk or Counter - Section", widthIn: 36, parts: ["CON", "BOX"] }],
+    cableCallout: ["CAT6 Cable", "thru J-hooks or 3/4\" conduit"],
+  },
+  parts: [C6110, TC6901, backBox("BOX", "Single Gang Box", 18, { w: 2.25, h: 4, d: 2.125 })],
+  cables: [cat6("A1", "To PoE Switch (By Others)", "PC-xx-yy", "CON")],
+  avLines: [{ cable: "A1", drops: [{ part: "CON", lands: ["ETHERNET"] }], outlet: true }],
+  labelLegend: AV_LEGEND,
+  operation: { heading: "Paging Console", paragraphs: ["Pick a zone or All Call on the console, press the talk button and speak into the gooseneck."] },
+  notes: {
+    heading: "Notes:",
+    paragraphs: [
+      "1. One CAT6 home run to an IEEE 802.3af or 802.3at port. Budget 12.95 W (PoE Class 3) at the switch.",
+      "2. Plug the TC6901 gooseneck into the console's XLR input. Set the console on the desk, or hang it on the wall.",
+      "3. Data outlet box shall be mounted {BOX} AFF to center, under the desk, unless otherwise noted.",
+    ],
+  },
+};
+
+/** In the library since fix 175 (owner OK 2026-12-02): job 02 parts list (bid pages 60 to 66) and Addendum 3; the console since fix 180. */
+export const AXIS_AUDIO_TYPICALS: readonly TypicalSpec[] = [AXIS_DISPLAY_V42, AXIS_MINI_DISPLAY_V43, AXIS_STROBE_SPEAKER_V44, AXIS_CONSOLE_V49];

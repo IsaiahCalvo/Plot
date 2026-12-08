@@ -37,7 +37,7 @@ export class GoogleDriveError extends Error {
 
 /** The one server call these helpers make; tests pass a fake. */
 export type SuiteCall = (name: string, body: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>;
-const defaultCall: SuiteCall = suiteFunction;
+const defaultCall: SuiteCall = (name, body) => suiteFunction(name, body);
 
 const problem = (value: unknown): value is DriveProblem => Boolean(value) && typeof (value as DriveProblem).error === "string";
 export const needsConnect = (error: unknown): boolean => error instanceof GoogleDriveError && (error.code === "not_connected" || error.code === "reconnect");

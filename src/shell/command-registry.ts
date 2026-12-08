@@ -192,8 +192,8 @@ export function allCommands(): Command[] {
     forward("delete", "Delete selection", "trash", "[data-delete-selected]", { key: keyText("delete"), words: "remove erase" }),
     forward("issue", "Issue", "print", "#print-set", { key: keyText("issue"), words: "print pdf set export" }),
     forward("save", "Save now", "save", "#save-plot", { key: keyText("save") }),
-    forward("new-project", "New Project", "file", "[data-empty-create]", { words: "create job" }),
-    forward("open-plt", "Open another Project", "folder", "[data-open-another]", { words: "open job project file plt" }),
+    forward("new-project", "New / Import", "folderPlus", "[data-empty-create]", { words: "create job new project document import" }),
+    forward("open-plt", "Open another Document", "folder", "[data-open-another]", { words: "open job project document file plt" }),
     forward("add-sheet", "Add a Page", "plus", "[data-add-sheet]", { words: "new page sheet" }),
     forward("duplicate-sheet", "Duplicate this Page", "sheet", "[data-duplicate-sheet]", { words: "copy floor sheet" }),
     {

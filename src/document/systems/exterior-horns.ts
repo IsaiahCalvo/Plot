@@ -83,7 +83,10 @@ export function exteriorHornHints(host: SystemHost): ExteriorHornHint[] {
   // Exterior Locations read "none hang outside" (KAL-612 set 10 job 03, an occupied school's remodel whose front and
   // rear exterior paging zones the job recorded with `paging outdoor --horns 11`).
   const standing = host.devices.filter((device) => (isWork(device) || isExisting(device)) && device.placement.kind === "placed");
-  const horns = standing.filter((device) => isHorn(host, device) && outsideHorn(device));
+  // An outdoor speaker hung outside pages the outside as a horn does: Worcester hangs 19 AXIS D4200-VE network strobe
+  // speakers with weather visors on the outside walls of its four schools, and no horn (blind test set 11 job 02, bid
+  // pages 63 to 66; round 2 bug B5 asked each building for a horn). Only a Location that says so: a speaker names no horn.
+  const horns = standing.filter((device) => (isHorn(host, device) && outsideHorn(device)) || (isPagingSpeaker(host, device) && EXTERIOR.test(whereOf(device))));
   const byBuilding = new Map<string, Device[]>();
   for (const device of paging) byBuilding.set(deviceBuilding(host as never, device), [...(byBuilding.get(deviceBuilding(host as never, device)) ?? []), device]);
   const out: ExteriorHornHint[] = [];

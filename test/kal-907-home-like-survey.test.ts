@@ -19,9 +19,9 @@ describe("Plot Home in Survey's order and layout", () => {
     const nav = homeNavHtml("documents");
     const destinations = nav.match(/aria-label="Plot Home">([^]*?)<\/nav>/)?.[1] ?? "";
     const order = [...destinations.matchAll(/data-home-view="([a-z]+)"/g)].map((m) => m[1]);
-    expect(order).toEqual(["documents", "projects", "templates", "blocks", "typicals"]);
+    expect(order).toEqual(["documents", "projects", "templates"]);
     const icons = [...destinations.matchAll(/#ic-([a-zA-Z]+)/g)].map((m) => m[1]);
-    expect(icons).toEqual(["file", "folder", "clipboard", "layers", "layoutGrid"]);
+    expect(icons).toEqual(["file", "folder", "clipboard"]);
     expect(nav).toMatch(/class="home-desktop-archive">[^]*?href="#ic-clock"[^]*?<details class="home-profile">/);
     expect(nav).toMatch(/class="home-phone-archive">[^]*?href="#ic-clock"/);
   });

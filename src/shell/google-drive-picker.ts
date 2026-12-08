@@ -22,6 +22,11 @@ export function googleDriveConnected(): boolean {
   return known === true;
 }
 
+/** Forgets what this tab knows about the Google Drive link (Settings' Connected services, Unlink). */
+export function disconnectGoogleDrive(): void {
+  known = null;
+}
+
 /** Ask the server once, so the buttons can say Connect when Google isn't connected yet. */
 export function checkGoogleDrive(then?: () => void): void {
   if (!googleDriveAvailable()) return;

@@ -84,6 +84,7 @@ import type { BomItem } from "../bom-items.ts";
 import { siteWork } from "../site-work.ts";
 import { supportRoutes, type SupportRoutes } from "../support-routes.ts";
 import { apOutletParts } from "./ap-outlets.ts";
+import { pagingOutletParts } from "./paging-outlets.ts";
 import { DEFAULT_CONDUIT_SIZE, MATERIAL_WORDS } from "../pathways.ts";
 import { blockOf, cableTypeOf, categoryNameOf, typicalOf, type SetColumn, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
@@ -1534,8 +1535,9 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     parts.set("bogen\u0000nq-c4000cclx", { maker: pack.maker, part: pack.model, description: `${pack.description}, for the owner's existing Nyquist system`, qty: 1, codes: new Set(amps.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(amps.map((device) => device.id)), systems: new Set<BomSystem>(["Paging"]), byOthers: false, pole: false });
   }
   // The jack and surface box at each access point's end of its cable, when its Typical buys neither (ap-outlets.ts).
-  for (const product of apOutletParts(host, devices)) {
-    const at = `${product.maker}\u0000${product.part}`.toLowerCase();
+  // The same at each network paging device, and its boxes on an install-only job (paging-outlets.ts).
+  for (const product of [...apOutletParts(host, devices), ...pagingOutletParts(host, devices)]) {
+    const at = `${product.maker}\u0000${product.part}${product.part ? "" : `\u0000${product.description}`}`.toLowerCase();
     const list = devices.filter((device) => product.ids.includes(device.id));
     const have = parts.get(at) ?? { maker: product.maker, part: product.part, description: product.description, qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(), byOthers: false, pole: false };
     have.qty += product.qty;

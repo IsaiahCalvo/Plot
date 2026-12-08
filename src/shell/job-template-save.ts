@@ -32,7 +32,7 @@ function saveDialogHtml(name: string, error: string, busy: boolean): string {
 export function openSaveJobTemplate(saved: () => void): void {
   const job = currentDocument.peek()?.() ?? null;
   if (!job) {
-    showStatus.peek()?.("Open a Project first, then save it as a job template.", "error");
+    showStatus.peek()?.("Open a Document first, then save it as a job template.", "error");
     return;
   }
   document.querySelector("[data-job-template-dialog]")?.remove();
@@ -70,7 +70,7 @@ export function openSaveJobTemplate(saved: () => void): void {
         if (!response.ok) throw new Error(reply.error ?? `The Plot server answered ${response.status}`);
         close();
         saved();
-        showStatus.peek()?.(`Job template ${reply.name ?? name} is ready. Pick it in New Project, under Job templates.`, "ok");
+        showStatus.peek()?.(`Job template ${reply.name ?? name} is ready. Pick it in New Document, under Job templates.`, "ok");
       })
       .catch((error: unknown) => paint(name, error instanceof Error ? error.message : "Plot can't save the job template.", false));
   });

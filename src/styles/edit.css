@@ -320,7 +320,8 @@
   opacity: 0.6;
 }
 
-body:has(> .dialog-backdrop) .frame-pick-hint {
+/* Most dialogs sit in their slot's .dialog-host, not on the body: the words stayed over the Issue dialog's title and close X (#822). */
+body:has(> .dialog-backdrop, .dialog-host > .dialog-backdrop) .frame-pick-hint {
   display: none;
 }
 
@@ -329,7 +330,7 @@ body:has(> .dialog-backdrop) .frame-pick-hint {
 }
 
 /* A dialog's backdrop (z popover) covers the page; the bar went over it, onto the dialog's buttons. */
-body:has(> .dialog-backdrop) .selection-bar {
+body:has(> .dialog-backdrop, .dialog-host > .dialog-backdrop) .selection-bar {
   z-index: var(--z-drawer);
 }
 
