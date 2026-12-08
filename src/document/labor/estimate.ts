@@ -210,6 +210,15 @@ function hoursTask(rate: LaborRate): string {
   return rate.task.replace(SPLIT_HOURS, `, set-up and install, ${rate.hours} hour${rate.hours === 1 ? "" : "s"}`);
 }
 
+/**
+ * A line's source. The camera rows of EDC's i-PRO calculator price every maker's camera (calculator `video`, blind test
+ * set 6), so on those lines the source names the calculator by its job, not its maker: Axis cameras read "EDC i-PRO
+ * Video Surveillance Calculator" (blind test set 11 job 01, round 3). The hours and the rate ids stay.
+ */
+function sourceOf(rate: LaborRate, calculator: LaborCalculatorId | typeof OWN_CALCULATOR): string {
+  return calculator === "video" ? rate.source.replaceAll("EDC i-PRO Video Surveillance Calculator", "EDC Video Surveillance Calculator") : rate.source;
+}
+
 class Tally {
   private readonly qty = new Map<string, { qty: number; devices: string[] }>();
   private readonly perDevice = new Map<string, { system: string; hours: number }>();
@@ -383,7 +392,7 @@ class Tally {
       const claim = this.claimed.get(`${calculator}|${rate.id}`);
       return [{
         system: claim && claim.qty >= counted.qty ? claim.system : rate.system, task: this.taskOf(rate, `${calculator}|${rate.id}`, counted.qty), per: this.perOf(rate, `${calculator}|${rate.id}`, counted.qty), qty: round2(counted.qty), hoursEach: rate.hours !== undefined ? round2(rate.hours) : null, hours,
-        dollarsPerHour: perHour, dollarsEach: amount ?? rate.dollars ?? null, dollars: round2(dollars), devices: counted.devices, rate: rate.id, source: rate.source,
+        dollarsPerHour: perHour, dollarsEach: amount ?? rate.dollars ?? null, dollars: round2(dollars), devices: counted.devices, rate: rate.id, source: sourceOf(rate, calculator),
         calculator, crew: rate.crew ?? null,
       }];
     });
@@ -767,7 +776,11 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   // exit device's lever, on inside doors as often as not.
   const hardware = door.members.map((device) => deviceField(device, "hardware")).join(" ");
   const place = door.members.map((device) => [deviceField(device, "location"), deviceField(device, "door"), device.description].join("; ")).join("; ");
-  const outside = outsideDoor(`${words} ${door.door}`) || outsidePlace(`${place}; ${door.door}`) || HARDWARE_OUTSIDE.test(hardware) || typicals.some((typical) => typicalIsOutdoor(typical));
+  // A Typical that says its side decides it (A64 and A65 hang the A1210 "inside the building, directly above the door it
+  // controls", Worcester NCC spec p.6); the Device's words decide only when it does not. NCC's A64 doors read interior
+  // from Locations such as "Corridor West End Exit" (blind test set 11 job 01, round 3).
+  const typicalSide = typicals.map((typical) => (typical.wiring?.context.kind === "door" ? typical.wiring.context.exterior : undefined)).find((side) => side !== undefined);
+  const outside = typicalSide ?? (outsideDoor(`${words} ${door.door}`) || outsidePlace(`${place}; ${door.door}`) || HARDWARE_OUTSIDE.test(hardware) || typicals.some((typical) => typicalIsOutdoor(typical)));
   const doorLocks = typicals.flatMap((typical) => (typical.wiring ? partsWithRowWords(typical) : [])).filter((part) => LOCK_KINDS.has(part.kind) && !part.existing);
   // V2.1.3's MARKED EXIT DOOR (0.75 h): EDC's OWNCS doors with electrified exit devices are all marked exits.
   const marked = doorLocks.some((part) => part.kind === "exitDevice" || /exit device|panic|crash bar/i.test(part.label)) || MARKED_EXIT.test(words);

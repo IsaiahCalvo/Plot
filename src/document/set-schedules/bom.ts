@@ -2177,8 +2177,9 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
       // The owner's switch Plot sized for the closet names no model nobody gave: "CX 6100 48G (by others), JL675A" read
       // as a spec (Greenwich Twp, hub job 150 gap 1; Perth Amboy job 151 gap 2). A model he typed or picked stays.
       const unnamedOwners = box.kind === "networkSwitch" && box.byOthers && g.closet.setting.network === "others" && !box.added && !box.typed && !box.hand?.includes("model");
-      // Plot does not size the owner's switches either: one line for the closet, not one per 48 ports.
-      if (unnamedOwners && ownerSwitchClosets.has(g.closet.key)) continue;
+      // The owner's switches the wall layout draws are each counted on the one owner's-switch row, every tag under Where,
+      // as the patch panels beside them are: the MDF drew SW-MDF, SW-2 and SW-3 and the BOM printed "SW-3", Qty 1 (blind
+      // test set 11 job 01, round 3 bug B1). The closet is marked so its equipment record adds no second line below.
       if (unnamedOwners) ownerSwitchClosets.add(g.closet.key);
       // The owner's rack Plot sized but nobody picked names no make either: Galaxy's BOM listed an EWR-12-17SD and an
       // SRW18USDP "(by others)", two makes and sizes for two closets on the owner's network whose wall layouts draw no

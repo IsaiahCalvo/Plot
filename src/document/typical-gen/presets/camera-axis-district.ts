@@ -39,7 +39,9 @@ export const AXIS_R54 = swapDevices(RC_R1, "R54", "Axis P4707-PLVE Two-Lens – 
 /** A four-head camera on an outside corner: pendant kit on the wall mount on the corner bracket, laid out as N5. */
 const axisCorner = (code: string, title: string, camera: string, pendant: string): TypicalSpec =>
   onP3Wall(
-    swapDevices(P3_CORNER, code, title, { CAM: camera, MK1: pendant, MK2: "T91H61", MK3: "T91A64" }),
+    // Axis's own names for the mounts (product pages, read 2026-12-08): "AXIS T91H61 Wall Mount" and "AXIS T91A64 Corner
+    // Bracket", "for mounting ... on an external corner" (blind test set 11 job 04, round 3 nit).
+    swapDevices(P3_CORNER, code, title, { CAM: camera, MK1: pendant, MK2: "T91H61", MK3: "T91A64" }, { MK2: "Axis, Wall Mount, T91H61", MK3: "Axis, Corner Bracket, T91A64" }),
     ["MK3", "MK2", "MK1", "CAM"],
     [
       { items: [91, 92, 93, 94], by: [0, KEY_STEP] },
@@ -55,6 +57,9 @@ const axisCorner = (code: string, title: string, camera: string, pendant: string
       // P3727-PLE on its corner kit ("Corner Mounted - Exterior"; camera-galaxy.ts). DLMS 8589-M6 p.3 lists these spots as
       // "Exterior Corner"; P3's words read "Wall Mounted - Exterior" (blind test set 11 job 04, nit).
       sceneWords: { "Wall Mounted \u2013 Exterior (Podium)": "Corner Mounted - Exterior" },
+      // No soffit over a corner bracket: P3's overhang word (item 98, "Outdoor Panel", EDC's "Exterior Soffit") goes, as
+      // Schneider's own corner detail, Galaxy N14, labels the wall alone. P3's own drops (54, 55, 59) stay.
+      sceneDrop: [54, 55, 59, 98],
     },
   );
 export const AXIS_R55 = axisCorner("R55", "Axis P3748-PLVE Four-Lens – Exterior Corner", "P3748-PLVE", "TP3108-E");

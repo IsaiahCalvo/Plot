@@ -308,6 +308,16 @@ listed there too, by its doors (fixes 165); it is never priced as the door's loc
   job 03's 66 outlets and 15 WAPs off No rate (105 cables, 245 ft of tray, B1 riser); job 04 11 h more for 11 exterior
   cameras (indoor 15, outdoor 17 became indoor 4, outdoor 28); job 02 570 devices at $160, not $225.
 
+## Fix 183 (blind test set 11 round 3)
+
+- `cabling.panel`, 0.5 h of the cabling crew for each patch panel or cable manager the job buys in a closet its data
+  drops land in: the Fiber Calculator's rack mount enclosure row (C101), since the Copper Calculator buys both with no
+  hours row. An owner's call (rule-evidence-audit.md, fix 183). Job 01 (NCC): 6 patch panels and 3 cable managers, 4.5 h.
+- A door's side reads its Typical first: A64 and A65 (an AXIS A1210 over an outside door) are EXTERIOR whatever the
+  Location says. Job 01: 5 doors exterior, where 4 read interior from "Exit".
+- On calculator `video`, the i-PRO camera rows' source reads "EDC Video Surveillance Calculator 3.4 (Drinq Linq)", with
+  the same hours and rate ids.
+
 ## Proof: jobs 02 and 04 rebuilt from their plot-result PLT (2026-11-23)
 
 | Job | EDC's calculator | Plot | Difference and why |
