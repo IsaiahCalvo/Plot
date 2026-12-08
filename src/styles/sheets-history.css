@@ -350,6 +350,11 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   width: 52px;
 }
 
+/* With times: 14 + 5 + 52 + 54 + 30. */
+.ml-list.has-times .ml-type {
+  max-width: calc(100% - 155px);
+}
+
 /* A mark's own ink can be white on a light panel or navy on a dark one, so
    its pill takes the edge grey ring that every swatch gets. */
 .ml-ink {
@@ -425,9 +430,13 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   color: var(--ink-muted);
 }
 
+/* The name never shrinks to make room for its detail: a shrink of a fraction
+   of a pixel cut "Text 1" to "Text…". It stops at what is left of the row
+   after the icon, pill, Layer, time and gaps (14 + 5 + 68 + 30). */
 .ml-type {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   min-width: 0;
+  max-width: calc(100% - 117px);
   overflow: hidden;
   color: var(--ink);
   white-space: nowrap;
@@ -439,7 +448,7 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
 }
 
 .ml-detail {
-  flex: 1 1000 auto;
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   color: var(--ink-muted);
