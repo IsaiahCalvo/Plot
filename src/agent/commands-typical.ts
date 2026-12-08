@@ -604,7 +604,22 @@ function typedAs(typical: Typical, wiring: TypicalSpec, drawn: PartSpec, as: str
   const oldWords = knownWords ? "" : [drawn.productId ?? "", row?.description ?? ""].filter(Boolean).join(", ");
   const description = same ? row.description.trim() : withModelWatts(typedDescription((knownWords ?? row?.description ?? rowWords(drawn).description).trim(), oldProductOf(typical, wiring, drawn), oldWords, maker, as), oldProductOf(typical, wiring, drawn).model, partNumber);
   const keyText = [same ? row.maker.trim() || maker : maker, description, partNumber].filter(Boolean).join(", ");
-  return { ...drawn, productId: as, keyText, ...namedAs(drawn, description, as) };
+  // The drawn power terminal says the new reader's volts: A1's SE-011 strip still read "Power In +24DV" over a Signo
+  // its row buys at 12 VDC (HID datasheet PLT-04831), while A3's reader printed "+12 VDC" (blind test set 10 job 01,
+  // round 5 bug 1). A reader Plot knows no volts for keeps the drawn words.
+  const volts = drawn.kind === "cardReader" ? readerVolts(as) : null;
+  return { ...drawn, productId: as, keyText, ...namedAs(drawn, description, as), ...(volts ? { terminals: withPowerVolts(drawn.terminals, volts) } : {}) };
+}
+
+/** A power-in terminal's printed volts ("+24DV", "+24 VDC", "24VAC") as the given ones; its name, which wires land on, stays. */
+export function withPowerVolts(terminals: PartSpec["terminals"], volts: string): PartSpec["terminals"] {
+  const said = /(?:\+\s*)?\b\d+(?:\.\d+)?\s*(?:V\s*(?:DC|AC)|DV|V)(?![A-Za-z])/i;
+  const plus = volts.startsWith("+") ? volts : `+${volts}`;
+  return terminals.map((terminal) => {
+    if (terminal.role !== "power+") return terminal;
+    const shown = terminal.text ?? terminal.name;
+    return said.test(shown) ? { ...terminal, text: shown.replace(said, plus) } : terminal;
+  });
 }
 
 /**
