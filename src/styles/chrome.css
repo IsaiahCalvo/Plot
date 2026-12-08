@@ -1530,6 +1530,18 @@ label.dock-btn {
   cursor: pointer;
 }
 
+/* The zoom menu's plain scales (no floor plan): two to a row, so the menu fits a 1280 x 800 window (issue 719). */
+.plain-scales {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 0 var(--sp-1) var(--sp-1);
+}
+
+.plain-scale {
+  white-space: nowrap;
+}
+
 .polar-step:hover {
   background: var(--fill-2);
 }
