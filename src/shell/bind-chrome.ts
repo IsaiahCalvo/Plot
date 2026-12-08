@@ -894,12 +894,21 @@ function syncBarsSize(frame: HTMLElement): void {
  * by side on one line and never overlap.
  */
 let barsSizes: ResizeObserver | null = null;
+/** The last frame's shift, written again once a column glide ends (glidePropsColumn). */
+let writeBars: ((ahead?: number) => void) | null = null;
 
 function watchStripWidth(frame: HTMLElement): void {
   const strip = frame.classList.contains("is-phone") ? null : frame.querySelector<HTMLElement>("[data-bottom-strip]");
   const bar = frame.querySelector<HTMLElement>(".region-tool-bar");
   const room = frame.querySelector<HTMLElement>(".region-desk");
-  const write = (): void => {
+  // `ahead`: the panel's column is about to grow (+) or give back (-) that many px. The strip moves by
+  // all of it and the centred bar by half, so the shift at the end of the glide is known before it.
+  const write = (ahead?: number): void => {
+    // The panel's column is gliding: the strip and the bar are read on different frames of it, and a
+    // shift worked out from them jumped the dock 117px and back (KAL-864). The shift is set once, for
+    // the end, as the glide starts (the propsFold handler), and checked again at its end.
+    if (ahead === undefined && frame.classList.contains("is-props-gliding")) return;
+    const d = ahead ?? 0;
     const shown = Boolean(strip?.isConnected && bar && room && barsSize.get() !== "hidden");
     const stripBox = shown ? strip!.getBoundingClientRect() : null;
     const width = stripBox ? Math.ceil(stripBox.width) : 0;
@@ -909,14 +918,15 @@ function watchStripWidth(frame: HTMLElement): void {
       const barBox = bar.getBoundingClientRect();
       const roomBox = room.getBoundingClientRect();
       // Where the bar's right edge would be, centred, and how far it must move to clear the strip.
-      const right = barBox.right - now;
-      const left = barBox.left - now;
-      const overlap = right + 8 - stripBox.left;
+      const right = barBox.right - now - d / 2;
+      const left = barBox.left - now - d / 2;
+      const overlap = right + 8 - (stripBox.left - d);
       if (overlap > 0) shift = -Math.min(Math.ceil(overlap), Math.max(0, Math.floor(left - roomBox.left - 8)));
     }
     if (frame.style.getPropertyValue("--strip-w") !== `${width}px`) frame.style.setProperty("--strip-w", `${width}px`);
     if (frame.style.getPropertyValue("--dock-shift") !== `${shift}px`) frame.style.setProperty("--dock-shift", `${shift}px`);
   };
+  writeBars = write;
   // A full paint brings new elements: watch those (a strip already watched carries the mark).
   if (!strip?.dataset.barsWatched) {
     barsSizes?.disconnect();
@@ -944,6 +954,15 @@ if (typeof document !== "undefined") {
     const strip = frame?.querySelector<HTMLElement>(".bottom-strip");
     const was = strip?.getBoundingClientRect();
     const gliding = glidePropsColumn(frame, fold.open);
+    // The dock's shift off the strip is set for where the glide ends, and the dock glides to it in the
+    // same motion, so it moves once and never jumps (KAL-864).
+    if (gliding && frame) {
+      const bar = frame.querySelector<HTMLElement>(".region-tool-bar");
+      const barWas = bar?.getBoundingClientRect();
+      const panel = Number.parseFloat(getComputedStyle(frame).getPropertyValue("--w-right-rail")) || 0;
+      writeBars?.(fold.open ? panel : -panel);
+      if (bar && barWas && barWas.width > 0) glideFrom(bar, barWas);
+    }
     applyChromeState();
     // The strip at the bottom right stands off the panel's column by a fixed right edge: it glides there too.
     if (gliding && strip?.isConnected && was && was.width > 0) glideFrom(strip, was);
@@ -983,6 +1002,11 @@ function glidePropsColumn(frame: HTMLElement | null, open: boolean): boolean {
   propsGlideTimer = window.setTimeout(() => {
     frame.classList.remove("is-props-gliding", "is-props-closing");
     window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: false }));
+    // The shift held through the glide: worked out now, the dock glides to it if it moves.
+    const bar = frame.querySelector<HTMLElement>(".region-tool-bar");
+    const was = bar?.getBoundingClientRect();
+    writeBars?.();
+    if (bar && was && was.width > 0) glideFrom(bar, was);
   }, ms + 40);
   return true;
 }

@@ -189,6 +189,16 @@ describe("the properties panel", () => {
   });
 });
 
+describe("the dock beside a gliding properties column", () => {
+  it("sets its shift off the strip once, for the glide's end, and glides there in the same motion", () => {
+    const bind = read("src/shell/bind-chrome.ts");
+    expect(bind).toContain('if (ahead === undefined && frame.classList.contains("is-props-gliding")) return;');
+    expect(bind).toContain("const overlap = right + 8 - (stripBox.left - d);");
+    expect(bind).toMatch(/writeBars\?\.\(fold\.open \? panel : -panel\);\s*if \(bar && barWas && barWas\.width > 0\) glideFrom\(bar, barWas\);\s*\}\s*applyChromeState\(\);/);
+    expect(bind).toMatch(/writeBars\?\.\(\);\s*if \(bar && was && was\.width > 0\) glideFrom\(bar, was\);/);
+  });
+});
+
 describe("phone drawers", () => {
   it("rise from under the bottom bar and sink back on --motion-panel", () => {
     const chrome = css("chrome");
