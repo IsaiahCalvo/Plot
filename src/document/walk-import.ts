@@ -8,7 +8,8 @@ import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } fr
 import { applyActionsInOneSync, previewAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { underlayToViewport } from "./scale.ts";
 import { allSheets, drawingNumber, offCanvas, type Sheet } from "./sheet.ts";
-import { encodeUnderlayBytes, type Underlay } from "./underlay.ts";
+import { decodeUnderlayBytes, encodeUnderlayBytes, type Underlay } from "./underlay.ts";
+import { imageMime, imageSize } from "./image-size.ts";
 import { unmeasuredPlanSteps } from "./underlay-settle.ts";
 import type { PlanMeasure } from "./underlay-display.ts";
 import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
@@ -263,7 +264,8 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   const attachments = collectMedia(walk, notes);
   for (const { suiteId, attachments: entries, evidence, description } of placed.itemData) {
     const found = entries.flatMap((id) => attachments.get(id) ?? []);
-    if (found.length || evidence) actions.push({ type: "keepJobItemData", key: suiteId, bySuite: true, ...(found.length ? { attachments: found } : {}), evidence, description });
+    const photo = walkPhoto(found);
+    if (found.length || evidence) actions.push({ type: "keepJobItemData", key: suiteId, bySuite: true, ...(found.length ? { attachments: found } : {}), ...(photo ? { photo } : {}), evidence, description });
   }
   const work = actions.length > 0 ? applyActionsInOneSync(document, actions) : document;
   // The Tags the job ends with: one taken or blank took Plot's next Tag.
@@ -329,6 +331,26 @@ function walkMarkup(raw: unknown): KvjobMarkup | undefined {
     return { kind: "markup", shape: "text", id, pageId, points: point ? [point] : [], text: clean(mark.text) || clean(mark.label) || (kind === "pin" ? "Pin" : ""), color: mark.color };
   }
   return { ...mark, kind: "markup", shape: kind as KvjobMarkup["shape"], id, pageId, points: mark.points ?? (point ? [point] : []) };
+}
+
+/**
+ * The first JPEG or PNG among a Node's media, for the Device's Photo field. It came in kept on the
+ * Device and went back out to Survey, but the Photo field said "Add photo" (#810). Its caption is the
+ * photo's note.
+ */
+function walkPhoto(found: readonly JobAttachment[]): { mimeType: string; bytesBase64: string; widthPx: number; heightPx: number; source: string; note: string } | null {
+  for (const entry of found) {
+    if (!entry.bytesBase64 || /^(video|audio)/i.test(entry.kind ?? "")) continue;
+    // The header is near the front: a JPEG's size sits after its EXIF block, which is under 64 KB.
+    // 96,000 is a multiple of 4, so the cut lands on a whole base64 group.
+    let head: Uint8Array;
+    try { head = decodeUnderlayBytes(entry.bytesBase64.slice(0, 96_000)); } catch { continue; }
+    const mimeType = imageMime(head);
+    const size = mimeType ? imageSize(head) : null;
+    if (!mimeType || !size || size.width <= 0 || size.height <= 0) continue;
+    return { mimeType, bytesBase64: entry.bytesBase64, widthPx: size.width, heightPx: size.height, source: entry.file ?? "", note: (entry.caption ?? "").trim() };
+  }
+  return null;
 }
 
 function collectMedia(walk: WalkFile, notes: string[]): Map<string, JobAttachment> {
