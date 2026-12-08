@@ -10,7 +10,7 @@ import { clearOAuthIntent, saveOAuthIntent } from "./oauth-intent.ts";
 import { bindTurnstile, siteKey, turnstileResponse } from "./turnstile.ts";
 import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { jobIdFor, type SuiteLink } from "../document/suite-link.ts";
-import { getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, cancelProjectInvite, downloadJobFile, inviteToProject, listProjectInvites, onSuiteChange, refreshSuite, removeJob, resendProjectInvite, sendJobs, signIn, signInWithProvider, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile } from "./suite-account.ts";
+import { getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, cancelProjectInvite, downloadJobFile, inviteToProject, listProjectInvites, onSuiteChange, refreshSuite, removeJob, removeProjectPerson, resendProjectInvite, sendJobs, signIn, signInWithProvider, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile } from "./suite-account.ts";
 import { isEmail, normalizeEmail, type ProjectInviteRole } from "./suite-invites.ts";
 import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, sharedInName, type LocalJob } from "./suite-jobs.ts";
 import { elsewhereHtml, INVITE_MESSAGE_MAX, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type InvitePart, type SuiteDialog } from "./suite-landing.ts";
@@ -469,6 +469,21 @@ async function resendInvite(inviteId: string): Promise<void> {
   await loadInvites(part.projectId);
 }
 
+async function removeAccess(inviteId: string): Promise<void> {
+  if (dialog?.kind !== "share" || !dialog.invites || dialog.invites.busy) return;
+  const part = dialog.invites;
+  const request = inviteListRequest;
+  setInvites({ busy: true, note: "", error: "" }, part.projectId, false);
+  const problem = await removeProjectPerson(part.projectId, inviteId);
+  if (request !== inviteListRequest) return;
+  if (problem) return setInvites({ busy: false, error: problem }, part.projectId, false);
+  // A read started before the removal may still list them.
+  inviteListRequest++;
+  const list = dialog.invites.list ?? [];
+  const gone = list.find((each) => each.id === inviteId);
+  setInvites({ busy: false, list: list.filter((each) => each.id !== inviteId), note: gone ? `Removed ${gone.email}.` : "Removed." }, part.projectId, false);
+}
+
 async function cancelInvite(inviteId: string): Promise<void> {
   if (dialog?.kind !== "share" || !dialog.invites || dialog.invites.busy) return;
   const part = dialog.invites;
@@ -561,6 +576,9 @@ export function bindSuiteLanding(root: ParentNode): void {
   });
   root.querySelectorAll<HTMLButtonElement>("[data-invite-cancel]").forEach((button) => {
     button.addEventListener("click", () => void cancelInvite(button.dataset.inviteCancel ?? ""));
+  });
+  root.querySelectorAll<HTMLButtonElement>("[data-invite-remove]").forEach((button) => {
+    button.addEventListener("click", () => void removeAccess(button.dataset.inviteRemove ?? ""));
   });
 }
 

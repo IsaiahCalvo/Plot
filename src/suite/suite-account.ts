@@ -265,11 +265,32 @@ export async function listProjectInvites(projectId: string): Promise<{ invites: 
   // Each joined person's role in the Project now. If this read fails, the
   // invite's accepted_role still shows the access they got when they joined.
   const liveRoles = new Map<string, string>();
-  const { data: people } = await suite().from("project_collaborators").select("user_id,role,status").eq("project_id", projectId);
+  const { data: people, error: peopleError } = await suite().from("project_collaborators").select("user_id,role,status").eq("project_id", projectId);
   for (const person of (people ?? []) as Record<string, unknown>[]) {
     if (typeof person.user_id === "string" && typeof person.role === "string" && (person.status ?? "active") === "active") liveRoles.set(person.user_id, person.role);
   }
-  return { invites: (data as Record<string, unknown>[]).flatMap((row) => readProjectInvite(row, Date.now(), liveRoles) ?? []) };
+  // Someone who joined and was later removed (Remove access, or in Survey)
+  // is no longer in the Project: their used invite drops off the list.
+  const peopleKnown = !peopleError && Array.isArray(people);
+  const rows = (data as Record<string, unknown>[]).filter(
+    (row) => !(peopleKnown && row.accepted_at && typeof row.accepted_by === "string" && !liveRoles.has(row.accepted_by)),
+  );
+  return { invites: rows.flatMap((row) => readProjectInvite(row, Date.now(), liveRoles) ?? []) };
+}
+
+/**
+ * Take a person who joined through an invite out of the Project, as Survey's
+ * Manage access "Remove access" does. Their Plot jobs list loses the Project's
+ * jobs at once. Owners only: Survey's row rules refuse anyone else.
+ */
+export async function removeProjectPerson(projectId: string, inviteId: string): Promise<string | null> {
+  const { data: invite, error } = await suite().from("project_invites").select("accepted_by").eq("id", inviteId).eq("project_id", projectId).maybeSingle();
+  const userId = (invite as { accepted_by?: unknown } | null)?.accepted_by;
+  if (error || typeof userId !== "string") return "Plot couldn't find that person in the Project. Close and open Share again.";
+  const removed = await suite().from("project_collaborators").delete().eq("project_id", projectId).eq("user_id", userId).neq("role", "owner").select("user_id");
+  if (removed.error) return /fetch|network/i.test(removed.error.message) ? "Offline. Try again when Plot is back online." : "Plot couldn't remove their access. Try again.";
+  if (!removed.data?.length) return "Only the Project's owner can remove people.";
+  return null;
 }
 
 export type InviteAnswer = { readonly invite: ProjectInvite | null; readonly emailed: boolean; readonly note: string };
