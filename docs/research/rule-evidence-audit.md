@@ -3038,3 +3038,34 @@ Open: a conduit drop to each door frame and a route from a vestibule detail to i
 | test/kal612-fixes-139.test.ts:118 | `..., OSDP, 20KTKS-00-000000` | `..., OSDP, 12 VDC, 20KTKS-00-000000` | HID Signo reader family datasheet PLT-04831, "Operating Voltage 12V DC"; set 10 job 01 round 4 (Issue failed "No voltage") |
 | test/kal612-fixes-163-bugs.test.ts:43 | `..., OSDP, 20NKS-00-000000` | `..., OSDP, 12 VDC, 20NKS-00-000000` | Same |
 | test/kal612-fixes-170.test.ts:121 | `..., OSDP, 20NKS-00-000000` | `..., OSDP, 12 VDC, 20NKS-00-000000` | Same (A1 and A63 still print one reader alike) |
+
+## KAL-612 fix 175 (blind test set 11: paging, station alerting, Axis audio)
+
+| Rule | Evidence | Plot now |
+| --- | --- | --- |
+| A speaker dropped on V11 by name | Job 03 bug: SPK split between LENSSPKR2 and the bare Bogen S86T725PG8WBR. A speaker dropped with `--typical V11` or along a path (`device along`) took no model, so the BOM bought both speakers. EDC's own number for that detail is LENSSPKR2 (KAL-776, NWR7 and Amity) | `--typical V11` and a speaker placed along a path take LENSSPKR2, as a plain drop does. Any other `--typical`, or a typed `--model`, keeps its own |
+| Indoor horns priced as outdoor | Job 03: 7 horns in the apparatus bay and 1 in the compressor room took the outdoor horn row. The design's T-020 lists horns for "the apparatus bay and loud rooms"; only the 3 on the front apron are outside | A horn whose Location names an apparatus bay, compressor, mechanical, electrical or boiler room, corridor, lobby, loading dock or a room number takes the indoor row, unless an outdoor word (exterior, outside, roof, canopy, yard, parking) is also there. 176 owns the general labor rule |
+| V36 strobe on a zone | Job 03 bug 3: each BCN home-ran with zone 2's tag and a "Type V35" home, and its U3 pair had no far end (576 ft). Bogen VAR1 sheet: it sits on the 70 V line and closes its relay; V36 draws the strobe on its own box beside it | V36's line is the zone's line ("ZN-yy-zz", To Amplifier, 70 V Zone Output): a strobe rides its zone's loop with that zone's tag. Its U3 pair is a local leg, relay to strobe, tagged BCN-1-01-U3, about 6 ft |
+| SPT15A coverage | Job 03 bug: `paging coverage` had no chart for the Bogen SPT15A. Bogen SPT15A spec sheet: "121 dB @ four feet on axis with 15 watt input", its SPL table 97 dB at 64 ft on 15 W, taps 15/7.5/3.8/1.8/0.9 W at 70 V; on the table's 30 W footing that is 100 dB (the same 95 dB clear page as the BDT30A) | About 80 ft at 15 W, 57 ft at 7.5 W. Bogen loss-chart reading is unchanged |
+
+### Built and checked, held out of the library (fix 175)
+
+test/systems-paging.test.ts:34 pins the V roster at V41, and new V Typicals past V36 wait on the owner (agent rules, blocked list). Adding the seven below to AV_TYPICALS fails only that pin: "paging typicals V11 to V27 > adds the school paging typicals and the amplifier on its own", expected list ending V41, received V42 to V48 as well. Each of the seven passes that file's own circuit check and draws every conductor. test/kal612-fixes-175-typicals.test.ts checks them as fix 143 checked V38 to V40.
+
+| Typical | What | Evidence |
+| --- | --- | --- |
+| V42 (src/document/typical-gen/presets/av-axis.ts) | AXIS C1710 display speaker on one CAT6 PoE+ run (25.5 W), and its AXIS C8310 volume controller wired from the speaker's I/O block, no home run of its own | Job 02 bid pages 60 to 66 and Addendum 3 Q21 ("from an output on the display speaker to an input on the volume controller", at light switch height below the speaker). Axis C1710 and C8310 datasheets; Axis help: the C8310 takes pins 1 to 4 (GND, 12V, I/O, I/O) and its power from the host. The VC run is code U2 (CAT6): the default cable code list is pinned in test/typicals-model.test.ts:37, so no new code |
+| V43 | AXIS C1720 mini display speaker on a TC1604 wall mount (TC1605 for a ceiling) | Axis C1720 datasheet |
+| V44 | AXIS D4200-VE strobe speaker, TD4802-E weathershield outside | Axis D4200-VE datasheet; job 02 bid |
+| V45 (av-purvis.ts) | Purvis 8 in recessed speaker with red/white LED ring (315-141001-131-RW) on mount 315-130360-131: the zone's 70 V line, plus an 18/2 light pair home to the ARXM | Job 03 T-020 "Loudspeaker with beacon light", 2x2 drop tile, conduit box to box; Purvis bills of material (Washoe County 2024, Worcester bid 8856-W7) for the numbers |
+| V46 | Purvis Dorm Remote (Color) 315-410000-131-C at +48" in a 2-gang box, CAT6 to its DRG port | T-020 DR row; Purvis FSAS equipment page (the DRG serves the dorm remotes) |
+| V47 | Ambient noise sensor at 12'-0", junction box above the ceiling, shielded pair (U4) to the ARXM | T-020 NS row; T-504 notes 9 and 10; Purvis FSAS equipment page |
+| V48 | Purvis head end in its 18U rack: SCU (315-030004-131-NN) on the dispatch network (by others), 250 W amplifier (315-070304-131), ARXM 8 zone / 8 relay (315-442000-131-8/8) to the zone lines, beacon light pairs and noise sensors, DRG 8 port (315-400001-131-8) to the dorm remotes | T-020 "Station Alerting / Paging Combined-Use Purvis Symbol List", T-400 rack space; Purvis FSAS equipment page; the two bills |
+
+### Owner's calls (fix 175)
+
+- Add V42 to V48 to the library (one line each in av-index.ts and the systems-paging roster), or leave them out.
+- Neither Purvis bill lists an ambient noise sensor: its part number and cable are Purvis's to give. V47 names no number.
+- The LED ring's voltage and wire, and whether the ARXM relay feeds it or only switches it, are not in any source found. V45 says to confirm with Purvis.
+- Dorm remote to DRG on CAT6 follows the DRG's network ports on the FSAS page; no Purvis wiring sheet was found.
+- The elapsed timer and its start / stop / reset controller (T-020 ET rows) are left open: the Purvis Turnout Timer (315-210006-131-TT) is on the bills, but no source names the controller or how the timer is wired, so no Typical was built.

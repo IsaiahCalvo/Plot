@@ -69,12 +69,12 @@ describe("horns under a roof (bug 2)", () => {
 describe("a voice-activated strobe on a zone (bug 3)", () => {
   it("loops on the zone's line under the zone's tag, with no home run and no Type V35", async () => {
     const cable = await rows("cable");
-    const beacons = cable.filter((row) => row.From.startsWith("BCN-") && row.Cable === "U1");
+    const beacons = cable.filter((row) => (row.From ?? "").startsWith("BCN-") && row.Cable === "U1");
     expect(beacons.map((row) => row["Cable Tag"])).toEqual(["ZN-01-01", "ZN-01-01"]);
-    expect(cable.some((row) => /Type V35/.test(row.To))).toBe(false);
-    const homes = cable.filter((row) => row.Cable === "U1" && row["Cable Tag"] === "ZN-01-01" && /^AMP-1-01, Ch/.test(row.To));
+    expect(cable.some((row) => /Type V35/.test(row.To ?? ""))).toBe(false);
+    const homes = cable.filter((row) => row.Cable === "U1" && row["Cable Tag"] === "ZN-01-01" && /^AMP-1-01, Ch/.test(row.To ?? ""));
     expect(homes).toHaveLength(1);
-    expect(cable.filter((row) => row.Cable === "U1" && row["Cable Tag"] === "ZN-01-02").every((row) => !row.From.startsWith("BCN"))).toBe(true);
+    expect(cable.filter((row) => row.Cable === "U1" && row["Cable Tag"] === "ZN-01-02").every((row) => !(row.From ?? "").startsWith("BCN"))).toBe(true);
   }, 60_000);
 
   it("keeps each strobe pair on the wall with a far end and a tag of its own", async () => {
