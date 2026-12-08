@@ -1,5 +1,7 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
-import { landingWords, panelJob, type PanelBuild } from "../document/panel-layout/index.ts";
+import { landingWords, mAText, panelJob, powerBudget, type PanelBuild } from "../document/panel-layout/index.ts";
+import { tagSuffix } from "../document/panel-layout/build.ts";
+import { supplyStem } from "../document/panel-layout/hand.ts";
 import { doorWords, portOnBoard } from "../document/panel-layout/hand-build.ts";
 import { doorLanding, ownControllerDoor } from "../document/panel-layout/hand-actions.ts";
 import { ArgsError, arg, bool, flag, need, type Args } from "./args.ts";
@@ -23,7 +25,7 @@ const where = (doc: PlotDocument): Map<string, string> =>
 type PanelPick = { readonly tag: string; readonly id?: string };
 const pickOf = (build: { readonly panel: { readonly tag: string; readonly device: { readonly id: string } } }): PanelPick => ({ tag: build.panel.tag, id: build.panel.device.id });
 
-function writePanel(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotAction[], tag: (doc: PlotDocument) => PanelPick, doorId?: (doc: PlotDocument) => string) {
+function writePanel(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotAction[], tag: (doc: PlotDocument) => PanelPick, doorId?: (doc: PlotDocument) => string, said?: (after: PlotDocument) => Record<string, string>) {
   const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
   const before = job.document;
   const panel = tag(before);
@@ -34,7 +36,25 @@ function writePanel(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotActi
   const doors = new Map(panelJob(after).builds.flatMap((build) => build.landings.map((landing) => [landing.door.id, landing.door] as const)));
   const moved = [...now].filter(([id, words]) => id !== door && was.has(id) && was.get(id) !== words).map(([id, words]) => `${doorWords(doors.get(id)!)} moves to ${words}`);
   const findings = panelJob(after).findings.filter((one) => (one.panelId && panel.id ? one.panelId === panel.id : one.panel === panel.tag)).map((one) => one.text);
-  return { ...result, ...(door ? { landsOn: landingWords(panelJob(after), door) } : {}), ...(moved.length ? { moved } : {}), findings };
+  return { ...result, ...(door ? { landsOn: landingWords(panelJob(after), door) } : {}), ...(said ? said(after) : {}), ...(moved.length ? { moved } : {}), findings };
+}
+
+/**
+ * The supply a change leaves on the panel, its model and the load it carries, read from the job after the change, so a
+ * --dry-run names the model the real run would pick: a dry run of --plot said only "findings: []", and the FPO250-M8 it
+ * picked showed only after applying it and reading panel show (blind test set 10, job 03 round 5, gap G2).
+ */
+function supplyWords(after: PlotDocument, build: PanelBuild, asked: string): Record<string, string> {
+  const sfx = tagSuffix(build.panel.tag);
+  const want = asked.trim().toUpperCase();
+  const placed = build.supplies.find((one) => one.tag.toUpperCase() === want || supplyStem(one.tag, sfx).toUpperCase() === want);
+  if (!placed) return { supply: `${build.panel.tag} has no ${asked.trim()}.` };
+  const row = powerBudget(build).find((one) => one.supply === placed.tag);
+  const product = `${placed.product.maker} ${placed.product.model}`.trim();
+  const what = `${placed.tag} is ${/^[AEIOU]/i.test(product) ? "an" : "a"} ${product}.`;
+  const gives = row?.capacityMa ?? 0;
+  if (!row || gives <= 0) return { supply: what };
+  return { supply: `${what} It carries ${mAText(row.totalMa)} of the ${mAText(gives)} it gives (${Math.round((row.totalMa / gives) * 100)} percent).` };
 }
 
 /** "Reader 3", "Door 2", "R1", "3": the port number. */
@@ -76,7 +96,7 @@ export const PANEL_HAND_COMMANDS: Command[] = [
     run: (ctx, args) => {
       const supply = arg(args, 2, "the supply, like LPS1");
       const model = bool(args, "plot") || bool(args, "reset") ? null : need(args, "model", "the model, like AL600ULACM, or --plot");
-      return writePanel(ctx, args, (doc) => [{ type: "setPanelSupply", panelId: findPanelRef(doc, arg(args, 1, "the ACP")).panel.device.id, supply, model, by: "cli" }], (doc) => pickOf(findPanelRef(doc, arg(args, 1, "the ACP"))));
+      return writePanel(ctx, args, (doc) => [{ type: "setPanelSupply", panelId: findPanelRef(doc, arg(args, 1, "the ACP")).panel.device.id, supply, model, by: "cli" }], (doc) => pickOf(findPanelRef(doc, arg(args, 1, "the ACP"))), undefined, (after) => supplyWords(after, findPanelRef(after, arg(args, 1, "the ACP")), supply));
     },
   },
   {

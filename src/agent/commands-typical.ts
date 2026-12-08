@@ -28,7 +28,7 @@ import { openJob } from "./session.ts";
 import { catalogProduct, withProduct } from "../document/typical-gen/presets/camera-swap.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { headingMaker, notesAfterTypedSwap, typedDescription, withModelWatts, type OldProduct } from "./typed-swap-words.ts";
-import { drawnReaderWire, hidReader, readerWireMismatch } from "../document/reader-models.ts";
+import { drawnReaderWire, hidReader, readerVolts, readerWireMismatch } from "../document/reader-models.ts";
 import { readerCableSteps } from "./reader-cable-steps.ts";
 import { applyWiringEdit } from "../document/typical-wiring-edit.ts";
 import { labelChanges, relabelWords } from "../document/part-label-words.ts";
@@ -551,7 +551,10 @@ function drawnPartOf(wiring: TypicalSpec, ref: string): PartSpec {
 /**
  * The terminal names a maker gives its own part ("OPEN 1", "EXIT"), not the names every maker uses (COM, NO, +, GND).
  */
-const PLAIN_TERMINAL = /^(com|common|c|no|nc|gnd|ground|\+|-|v\+|v-|\+?\d+ ?v(dc|ac)?|pwr|power|eth|poe|rj45|ac|dc|shld|shield|drain|in|out)$/i;
+// RS-485 A and B, Data 0 and 1 and "Power +" are the bus's and the supply's names, not one maker's: a Schlage MT11 swapped
+// for a Signo was told to rename "RS-485:A, RS-485:B, Power +, Power -", which HID's own strip also prints (HID Signo
+// Install Guide PLT-03704 p3; blind test set 10 job 01, round 4).
+const PLAIN_TERMINAL = /^(com|common|c|no|nc|gnd|ground|\+|-|v\+|v-|\+?\d+ ?v(dc|ac)?|pwr|power|power ?[+-]|rs-?485:? ?[ab][+-]?|d(ata)? ?[01]|eth|poe|rj45|ac|dc|shld|shield|drain|in|out)$/i;
 function ownTerminalNames(part: PartSpec): string[] {
   return [...new Set(part.terminals.map((terminal) => terminal.name.trim()).filter((name) => name && !PLAIN_TERMINAL.test(name)))];
 }
@@ -591,16 +594,32 @@ function typedAs(typical: Typical, wiring: TypicalSpec, drawn: PartSpec, as: str
   const known = drawn.kind === "cardReader" ? hidReader(as) : null;
   const drawnWire = drawnReaderWire(drawn);
   // Only a Signo's words come in: an iCLASS SE reader (RPK40) keeps the row's own words, as fixes 132 set them.
-  const knownWords = known && !known.wire ? [known.words, drawnWire === "osdp" ? "OSDP" : drawnWire === "wiegand" ? "Wiegand" : ""].filter(Boolean).join(", ") : undefined;
+  // Its maker's voltage comes with it (HID Signo datasheet PLT-04831: 12V DC), so Issue finds the reader's voltage (set 10 job 01, round 4).
+  const knownWords = known && !known.wire ? [known.words, drawnWire === "osdp" ? "OSDP" : drawnWire === "wiegand" ? "Wiegand" : "", readerVolts(as) ?? ""].filter(Boolean).join(", ") : undefined;
   // The old product's voltage words come from its row too: a reader swapped a second time ("HID 20KNKS" to "HID 20NKS")
   // has only the first swap's number for its product id, and "+24 VDC" sat in that row (blind test set 10, job 01 bug 1).
-  // A Signo brings HID's own words, which name no volts (Signo Install Guide PLT-03704 p3: terminal 1 "+VDC", 12 V DC):
-  // the old row's "+24 VDC" (SE-011's reader label) stays behind, so A1 and A3 print one reader the same way (blind
-  // test set 10 job 01 round 3: A1 read "..., OSDP, +24 VDC, 20NKS-00-000000" and A3 the same without it; fix 170).
+  // A Signo brings HID's own words and HID's own 12 VDC (datasheet PLT-04831): the old row's "+24 VDC" (SE-011's reader
+  // label) stays behind, so A1 and A3 print one reader the same way (blind test set 10 job 01 round 3: A1 read "..., OSDP,
+  // +24 VDC, 20NKS-00-000000" and A3 the same without it; fix 170), and Issue still finds a voltage (round 4; fix 171).
   const oldWords = knownWords ? "" : [drawn.productId ?? "", row?.description ?? ""].filter(Boolean).join(", ");
   const description = same ? row.description.trim() : withModelWatts(typedDescription((knownWords ?? row?.description ?? rowWords(drawn).description).trim(), oldProductOf(typical, wiring, drawn), oldWords, maker, as), oldProductOf(typical, wiring, drawn).model, partNumber);
   const keyText = [same ? row.maker.trim() || maker : maker, description, partNumber].filter(Boolean).join(", ");
-  return { ...drawn, productId: as, keyText, ...namedAs(drawn, description, as) };
+  // The drawn power terminal says the new reader's volts: A1's SE-011 strip still read "Power In +24DV" over a Signo
+  // its row buys at 12 VDC (HID datasheet PLT-04831), while A3's reader printed "+12 VDC" (blind test set 10 job 01,
+  // round 5 bug 1). A reader Plot knows no volts for keeps the drawn words.
+  const volts = drawn.kind === "cardReader" ? readerVolts(as) : null;
+  return { ...drawn, productId: as, keyText, ...namedAs(drawn, description, as), ...(volts ? { terminals: withPowerVolts(drawn.terminals, volts) } : {}) };
+}
+
+/** A power-in terminal's printed volts ("+24DV", "+24 VDC", "24VAC") as the given ones; its name, which wires land on, stays. */
+export function withPowerVolts(terminals: PartSpec["terminals"], volts: string): PartSpec["terminals"] {
+  const said = /(?:\+\s*)?\b\d+(?:\.\d+)?\s*(?:V\s*(?:DC|AC)|DV|V)(?![A-Za-z])/i;
+  const plus = volts.startsWith("+") ? volts : `+${volts}`;
+  return terminals.map((terminal) => {
+    if (terminal.role !== "power+") return terminal;
+    const shown = terminal.text ?? terminal.name;
+    return said.test(shown) ? { ...terminal, text: shown.replace(said, plus) } : terminal;
+  });
 }
 
 /**

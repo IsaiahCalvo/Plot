@@ -69,6 +69,7 @@ import { PATHWAY_WORD, planScaleOf, type Pathway } from "../pathways.ts";
 import { isFiberType } from "./fiber-backbone.ts";
 import { loopLinks, loopRunNumbers, type LoopLink } from "./paging-loop.ts";
 import { chainPathway, deviceChains, type ChainLink } from "./device-chain.ts";
+import { heavierLoopCable } from "../loop-cable.ts";
 import { gatewaySupplyName, hubClosetSupplyName } from "../panel-layout/gateway-supply.ts";
 import { BOOSTER_COAX, donorRuns, oneTrunkRun } from "./coax-rows.ts";
 import { typicalCode } from "../typicals.ts";
@@ -1189,7 +1190,9 @@ function looped(host: SetScheduleHost, run: CableRun, link: LoopLink | ChainLink
   const local = chain?.kind === "gateway" ? ownSupplyRun(host, run, chain.code) : null;
   if (local) return local;
   // A zone's line is speaker wire (U1) or, on an analog intercom's room lines, the station cable (U5, West Penn 25357B).
-  if (!link || run.part || (chain ? run.code.toUpperCase() !== chain.code.toUpperCase() : !/^U1|^U5$/.test(run.code))) return run;
+  // A single-point module typed onto heavier loop cable stays on its loop (E2 for G1; blind test set 10 job 04 round 4).
+  const onLoop = (one: ChainLink) => (one.kind === "bslc" || one.kind === "popit") && heavierLoopCable(host.cableTypes, run.code, one.code);
+  if (!link || run.part || (chain ? run.code.toUpperCase() !== chain.code.toUpperCase() && !onLoop(chain) : !/^U1|^U5$/.test(run.code))) return run;
   const linked = run.runId ? linkRunsOf(host, run.deviceId).find((one) => one.id === run.runId) : undefined;
   if (linked && (linked.b.kind !== "open" || linked.lengthFt !== undefined)) return run;
   const where = deviceField(link.prev, "location").trim();

@@ -18,6 +18,7 @@ import { batteryOf, enclosureByModel, enclosureChoices, isTrove1Kit } from "./ha
 import { assignPorts, doorWords, type HandNote } from "./hand-build.ts";
 import { rexPowerOf, type RexPower } from "./rex-power.ts";
 import { doorLoads, onLockSupply, qelOnLockSupply, supplyLimitMa } from "./budget.ts";
+import { fitLockSupplies } from "./lock-supply-fit.ts";
 import type { IssuedPort } from "../issued-ports.ts";
 
 /**
@@ -940,7 +941,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     return { door, board, port: got?.port ?? 0, lockOutput, dryLock, ...(got?.pinned ? { pinned: true as const } : {}), ...(got?.kept ? { kept: true as const } : {}), ...(chain && board?.product.model === "AC41" ? { pimBus: chain } : {}) };
   });
   // Each intercom door's strike takes the next lock output after the panel's own doors.
-  const intercomLocks = intercomDry.flatMap((door) => {
+  const intercomDrawn = intercomDry.flatMap((door) => {
     const slot = nextLock();
     // With every lock supply taken off (panel supply ... --model none) there is no supply to name (Berje gap 3 re-check).
     if (!slot && lockSupplies.length === 0) notes.push({ door: door.name, text: `No lock supply: ${doorWords(door)} needs a lock output for its intercom's strike, and ${panel.tag} has no lock power supply. Pick one with plot panel supply, or mark the Typical's lock row existing (typical edit <code> --patch '{"parts":[{"key":N,"existing":true}]}') when the old lock keeps its own power.` });
@@ -949,12 +950,17 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   });
   // Plot never draws a full 12 V AUX: a sensor past its rating moves to AUX2 or its own reader port.
   const moved = family === "verkada" ? rexPowerOf(placed) : new Map<Landing, RexPower>();
-  const landings = placed.map((l): Landing => {
+  const landed = placed.map((l): Landing => {
     const to = moved.get(l);
     return to ? { ...l, rexPower: to } : l;
   });
+  // Plot's own lock supply that its locks would load past 80 percent takes the next one up (lock-supply-fit.ts).
+  const fit = fitLockSupplies(power, landed, intercomDrawn, (s) => !!hand?.supplies.get(supplyStem(s.tag, sfx)), at24);
+  const landings = fit.landings;
+  const intercomLocks = fit.intercoms;
+  const fitted = fit.supplies;
   // A Trove1 kit whose gateways at 12 VDC pass its one supply feeds them 24 VDC instead (Landing.gatewayVolts).
-  const kitSupply = kit ? power.find((s) => s.inKit && s.role === "board") : undefined;
+  const kitSupply = kit ? fitted.find((s) => s.inKit && s.role === "board") : undefined;
   const chainOn = landings.filter((l) => l.pimBus !== undefined);
   let gateways24 = false;
   if (kitSupply && chainOn.length > 0 && chainOn.every((l) => gatewayProductOf(l.door.wiring)?.mA24)) {
@@ -965,7 +971,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     }
   }
   // One board supply that cannot carry every board and its readers gets a second beside it (bughunt 15).
-  const split = splitBoardPower(power, boards, landings, sfx);
+  const split = splitBoardPower(fitted, boards, landings, sfx);
   const supplied = gateways24 ? split.supplies.map((s) => (s === kitSupply ? { ...s, product: { ...s.product, voltageSetting: "24 VDC (gateways); 12 VDC by VR6 (boards)" } } : s)) : split.supplies;
   if (split.byPosition.size > 0) {
     for (let i = 0; i < landings.length; i += 1) {
