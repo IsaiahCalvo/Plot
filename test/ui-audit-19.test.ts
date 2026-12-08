@@ -59,10 +59,11 @@ describe("the sample's site cameras are outdoor cameras", () => {
 describe("the Legend names every camera the same way", () => {
   it("says kind, side and model for a dome and a bullet alike, and a double-click still finds its Block", () => {
     const names = legendSymbolRows(doc as never).rows.map((r) => r.name);
-    expect(names).toContain("Fixed camera, interior (CD53)");
+    // #707 gave fixed domes their own Legend name (#843).
+    expect(names).toContain("Fixed dome camera, interior (CD53)");
     expect(names).toContain("Bullet camera, exterior (CB53-E)");
     expect(names).not.toContain("Verkada CD53");
-    expect(legendBlockOf(doc, "Fixed camera, interior (CD53)", new Set())).toBe("block-vk-cd53");
+    expect(legendBlockOf(doc, "Fixed dome camera, interior (CD53)", new Set())).toBe("block-vk-cd53");
   });
 });
 

@@ -34,7 +34,8 @@ describe("the Legend counts each Building apart", () => {
     await ok("device", "add", "A", "--block", "SPK", "--sheet", "B02", "--at", "5,5");
     let texts = legendTexts(docOf("A"));
     expect(texts.some((item) => item.text === "Qty")).toBe(true);
-    expect(rowCounts(texts, "Speaker")).toEqual(["4"]);
+    // #707 prints SPK as the ceiling speaker (#843).
+    expect(rowCounts(texts, "Ceiling speaker, interior (S86T725PG8WVR)")).toEqual(["4"]);
 
     await ok("sheet", "building", "A", "B01", "--building", "Bethany Campus");
     await ok("sheet", "building", "A", "B02", "--building", "Orange Campus");
@@ -43,7 +44,7 @@ describe("the Legend counts each Building apart", () => {
     const bethany = texts.find((item) => item.text === "Bethany Campus" && item.bold)!;
     const orange = texts.find((item) => item.text === "Orange Campus" && item.bold)!;
     expect(bethany.x).toBeLessThan(orange.x);
-    expect(rowCounts(texts, "Speaker")).toEqual(["3", "1"]);
+    expect(rowCounts(texts, "Ceiling speaker, interior")).toEqual(["3", "1"]);
   });
 
   it("counts an existing Device on its own line in its own Building", { timeout: 120_000 }, async () => {
@@ -55,8 +56,9 @@ describe("the Legend counts each Building apart", () => {
     await ok("device", "add", "B", "--block", "SPK", "--sheet", "B02", "--at", "5,5", "--at", "6,5");
     await ok("device", "status", "B", "SPK-2-01", "existing");
     const texts = legendTexts(docOf("B"));
-    expect(rowCounts(texts, "Speaker,")).toEqual(["1"]);
-    const plain = texts.filter((item) => item.text === "Speaker" || item.text.startsWith("Speaker ("));
+    // #707 prints SPK as the ceiling speaker (#843).
+    expect(rowCounts(texts, "Ceiling speaker, interior (S86T725PG8WVR), existing")).toEqual(["1"]);
+    const plain = texts.filter((item) => item.text === "Ceiling speaker, interior (S86T725PG8WVR)");
     expect(plain.length).toBeGreaterThan(0);
     expect(rowCounts(texts, plain[0]!.text)).toEqual(["2", "1"]);
   });

@@ -14,7 +14,7 @@ import { closetName, findClosetRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { clearClosetLabel, closetSpotPt, closetSpotSize, riserSpotText } from "../document/closet-spot.ts";
 import { landAllPlan, landAllPlans, portsWithoutCable } from "../document/land-all.ts";
-import { AMP_AREA_RULE, AMP_SIZING_RULE, closetAmps } from "../document/systems/paging-amp-sizing.ts";
+import { AMP_AREA_RULE, AMP_SIZING_RULE, closetAmps, PURVIS_AMP_RULE } from "../document/systems/paging-amp-sizing.ts";
 import { wallFieldPlan } from "../document/wall-fields/columns.ts";
 import { parsePair } from "./refs.ts";
 import { pictureOf } from "./commands-attachment.ts";
@@ -455,14 +455,17 @@ export const CLOSET_COMMANDS: Command[] = [
   {
     name: "closet amps",
     usage: "plot closet amps <job> [<closet>] [--per-area]",
-    summary: "Size the Nyquist amplifiers in each closet, read only: each 70 V or 25 V zone that homes there with its watts and the channel that feeds it now, the amplifiers there now, and the NQ-A G2 amplifiers the zones take by Bogen's rule (at 70 V a zone takes one bridged channel, at 25 V one single channel, and a channel carries 80% of its watts at most). A zone sits in the closet most of its speakers home to. commands lists the device set and device add lines that make the closet match; run them yourself. IP speakers and classroom stations ride no amplifier and are left out. With --per-area, it follows an area layout instead: the same packing, and each closet's first amplifier is at least an NQ-A4120-G2.",
+    summary: "Size the Nyquist amplifiers in each closet, read only: each 70 V or 25 V zone that homes there with its watts and the channel that feeds it now, the amplifiers there now, and the NQ-A G2 amplifiers the zones take by Bogen's rule (at 70 V a zone takes one bridged channel, at 25 V one single channel, and a channel carries 80% of its watts at most). A zone sits in the closet most of its speakers home to. commands lists the device set and device add lines that make the closet match; run them yourself. IP speakers and classroom stations ride no amplifier and are left out. A closet with a Purvis station alerting head end (V48) gets no Bogen amplifier: the command lists the zones on the head end, whose ARXM outputs feed them, and says how many ARXM, DRG and 250 W amplifiers it takes. With --per-area, it follows an area layout instead: the same packing, and each closet's first amplifier is at least an NQ-A4120-G2.",
     run: (ctx, args) => read(ctx, args, (doc) => {
       const ref = args.positional[1];
       const only = ref === undefined ? undefined : closetNameIn(findClosetRef(doc, ref), doc.closets ?? []);
       const perArea = args.flags.has("per-area");
       const closets = closetAmps(doc as never, args.positional[0]!, only, perArea);
       if (closets.length === 0) throw new ArgsError(ref === undefined ? "No closet has a 70 V or 25 V paging zone. Give speakers a --zone first." : `No 70 V or 25 V paging zone homes to ${ref}.`);
-      return { rule: perArea ? `${AMP_SIZING_RULE} ${AMP_AREA_RULE}` : AMP_SIZING_RULE, closets: closets.map((one) => withCabinetNote(doc, args.positional[0]!, one)) };
+      const purvis = closets.some((one) => one.suggested.some((amp) => amp.model.startsWith("Purvis head end")));
+      const bogen = closets.some((one) => !one.suggested.some((amp) => amp.model.startsWith("Purvis head end")));
+      const rule = [...(bogen ? [perArea ? `${AMP_SIZING_RULE} ${AMP_AREA_RULE}` : AMP_SIZING_RULE] : []), ...(purvis ? [PURVIS_AMP_RULE] : [])].join(" ");
+      return { rule, closets: closets.map((one) => withCabinetNote(doc, args.positional[0]!, one)) };
     }),
   },
   {

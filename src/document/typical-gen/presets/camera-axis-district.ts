@@ -49,7 +49,13 @@ const axisCorner = (code: string, title: string, camera: string, pendant: string
     ],
     // The T91H61 arm is 16 in long, twice Verkada's: the corner kit draws smaller so the arm and camera stay on the page.
     [1.38, 0.99, 0.43, 0.444],
-    { sceneCopy: [{ items: [88, 89, 90], by: [0, KEY_STEP], text: { 90: "5" }, bind: { 89: "key:MK3" } }, { items: [83, 84], by: [0, 0], text: { 84: "5" } }] },
+    {
+      sceneCopy: [{ items: [88, 89, 90], by: [0, KEY_STEP], text: { 90: "5" }, bind: { 89: "key:MK3" } }, { items: [83, 84], by: [0, 0], text: { 84: "5" } }],
+      // It hangs on the corner bracket, so the caption names the corner, as Schneider's Galaxy N14 does for the
+      // P3727-PLE on its corner kit ("Corner Mounted - Exterior"; camera-galaxy.ts). DLMS 8589-M6 p.3 lists these spots as
+      // "Exterior Corner"; P3's words read "Wall Mounted - Exterior" (blind test set 11 job 04, nit).
+      sceneWords: { "Wall Mounted \u2013 Exterior (Podium)": "Corner Mounted - Exterior" },
+    },
   );
 export const AXIS_R55 = axisCorner("R55", "Axis P3748-PLVE Four-Lens – Exterior Corner", "P3748-PLVE", "TP3108-E");
 export const AXIS_R56 = axisCorner("R56", "Axis P3737-PLE Four-Lens – Exterior Corner", "P3737-PLE", "T94N01D");

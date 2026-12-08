@@ -53,6 +53,7 @@ Head end (B37 = C23:C32, B38 = C30 + C33 + C34):
 | C25 | 1.75 a closet | Closets that hold a controller, and closets an intercom door that is its own controller homes to (Beaufort: C25 = 1 a school, no Trove) |
 | C26, C27, C29 | Verkada AC12 1, AC42 1.5, AC62 3.75 | The closet's controllers |
 | C26 to C29 (i-Pro) | Mercury 1501/1502 alone 1.5, with 1 sub 3, up to 3 subs 4.5, up to 7 subs 6.5 | LP15xx boards and their MR sub boards in the closet |
+| C26 (i-Pro) | 1.5, the 2-door row | Each AXIS A1210 or Sy-A1210G, at its door or in a closet (`ac.board.axis`, fixes 179): no calculator names it, and its system is not Verkada. Its doors' set-up and project management take B45 and B46's i-Pro hours, worded Genetec or Axis |
 | C34 | 1.5 a CAT 6 run to a controller, at the wiring rate (B43 = B38 x B18) | Each new controller's own data runs |
 | C35, B47 | 6 hours a half day of training, $900 | One, when the system is new (Beaufort, adding to a system, sold none) |
 | B45 | Verkada: $112.50 a door, $75 a monitor-only door, $375 a job. i-Pro: $300, $100, $1,200 | Verkada: dollars only, as the calculator has them. i-Pro (Mercury, Lenel, AMAG, iSTAR, VertX): the same dollars as hours at B40's $250, 1.2 h, 0.4 h and 4.8 h (fixes 134) |

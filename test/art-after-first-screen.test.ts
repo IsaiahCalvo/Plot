@@ -24,7 +24,8 @@ describe("the drawing art", () => {
   it("is left out of the test site's first scripts and fetched after", () => {
     expect(BUNDLED_ART).toBeNull();
     const config = readFileSync("vite.site.config.ts", "utf8");
-    expect(config).toContain("plugins: [artAfterFirstScreen(), prefetchArt(),");
+    // #698 added browserActionCatalog() after them (#843).
+    expect(config).toContain("plugins: [artAfterFirstScreen(), prefetchArt(), browserActionCatalog()]");
     expect(config).toContain("art-now-site.ts");
     const entry = readFileSync("src/demo/site-entry.ts", "utf8");
     expect(entry.indexOf("loadArt()")).toBeGreaterThan(entry.indexOf('await import("../main.ts")'));

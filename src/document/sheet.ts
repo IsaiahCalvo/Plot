@@ -239,10 +239,23 @@ export const DEFAULT_COMPANY_NAME = "EASTERN DATACOMM, LLC";
 /**
  * True when the title block is Eastern DataComm's, so it prints EDC's logo. Plot is sold to any
  * contractor; a set for another firm carried EDC's mark (KAL-612 set 6, jobs 03 and 04 gaps).
+ * No name at all is a job from before the field, which was EDC's; an empty name is a set with no firm yet
+ * (a Blank document, NO_COMPANY), which prints no one's mark.
  */
 export function isEdcCompany(name: string | undefined): boolean {
-  const words = (name ?? "").trim();
-  return words === "" || /\beastern\s*data\s*comm\b/i.test(words);
+  if (name === undefined) return true;
+  return /\beastern\s*data\s*comm\b/i.test(name);
+}
+
+/** The title block's firm lines: name, address, phone, web site and legal line. */
+export function companyFieldsOf(titleBlock: TitleBlock): Pick<TitleBlock, "companyName" | "companyAddress" | "companyPhone" | "companySite" | "legalLine"> {
+  const { companyName, companyAddress, companyPhone, companySite, legalLine } = titleBlock;
+  return { companyName, companyAddress, companyPhone, companySite, legalLine };
+}
+
+/** The firm's phone and web site on one line, with the dot between only when both are there. */
+export function companyContactLine(phone: string, site: string): string {
+  return [phone.trim(), site.trim()].filter(Boolean).join(" · ");
 }
 
 export function isAuthoredSheetKind(kind: SheetKind): kind is AuthoredSheetKind {

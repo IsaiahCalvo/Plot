@@ -108,7 +108,9 @@ export function detachPage(document: PlotDocument, sheet: Sheet, newId: () => st
   const items = new Map<string, string[]>();
   marks.forEach((mark, index) => items.set(mark.item, [...(items.get(mark.item) ?? []), drawn[index]!.id]));
   const groups: Group[] = [...items.values()].filter((ids) => ids.length > 1).map((ids) => ({ id: newId(), sheetId: sheet.id, members: ids.map((id) => ({ kind: "shape" as const, id })) }));
-  const from: GeneratedMark = { recipe: sheet.generated.recipe, key: sheet.generated.key, title: sheet.generated.title };
+  // The short schedules that rode the page go with it, so Plot does not print them again elsewhere (issue 843).
+  const riders = sheet.alsoSchedules?.length ? { riders: [...sheet.alsoSchedules] } : {};
+  const from: GeneratedMark = { recipe: sheet.generated.recipe, key: sheet.generated.key, title: sheet.generated.title, ...riders };
   const plain = plainPage(sheet);
   return { sheet: { ...plain, shapes: [...drawn, ...sheet.shapes.map(({ anchor: _anchor, ...shape }) => shape)], detachedFrom: from }, groups };
 }

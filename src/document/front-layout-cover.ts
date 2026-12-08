@@ -1,6 +1,7 @@
 import type { CoverFacts } from "./front-data.ts";
 import { lineIn, text, widthOf, wrap, type FrontItem } from "./front-layout-kit.ts";
 import { EDC_LOGO_ASPECT } from "./print-logo.ts";
+import { isEdcCompany } from "./sheet.ts";
 
 /**
  * The cover, after SE-011's Title Page (SEC-A01) scaled from ANSI B to Arch D
@@ -90,16 +91,29 @@ function missingHints(facts: CoverFacts): { text: string; field?: string }[] {
   return out;
 }
 
-/** The company block: logo, then the address split at its commas, phone and website. */
+/**
+ * The company block: Eastern DataComm's logo, or another firm's name where the logo goes (as the title block,
+ * print-title-block-parts.ts layoutBrand), then the address split at its commas, phone and website.
+ */
 function companyItems(facts: CoverFacts, x: number, y: number, w: number): FrontItem[] {
   const out: FrontItem[] = [];
-  const logoH = w / EDC_LOGO_ASPECT;
-  out.push({ kind: "logo", x, y, w, h: logoH });
+  let line: number;
+  if (isEdcCompany(facts.company.name)) {
+    const logoH = w / EDC_LOGO_ASPECT;
+    out.push({ kind: "logo", x, y, w, h: logoH });
+    line = y + logoH + 0.55;
+  } else {
+    // A set with no firm yet (a Blank document) prints no one's name or mark.
+    line = y + COMPANY / 72;
+    for (const piece of wrap((facts.company.name ?? "").trim(), w, COMPANY, true)) {
+      out.push(text(x + 0.1, line, piece, COMPANY, true));
+      line += lineIn(COMPANY, 1.25);
+    }
+  }
   const parts = facts.company.address.split(/,\s*/).filter(Boolean);
   // "1 Main St, Suite 2, Town, NJ 07000": street lines, then town with state.
   const address = parts.length > 2 ? [...parts.slice(0, -2), `${parts.at(-2)}, ${parts.at(-1)}`] : parts;
   const words = [...address, facts.company.phone, facts.company.site].filter((item) => item.trim());
-  let line = y + logoH + 0.55;
   for (const word of words) {
     out.push(text(x + 0.1, line, word, COMPANY));
     line += lineIn(COMPANY, 1.25);

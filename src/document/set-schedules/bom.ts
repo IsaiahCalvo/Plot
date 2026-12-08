@@ -1,4 +1,5 @@
 import { wasteOf, withWasteFt } from "../cable-allowances.ts";
+import { purvisPartQty } from "../systems/paging-purvis.ts";
 import { alternateOf, alternatesIn, alternateWords } from "../device-alternate.ts";
 import { cableWords } from "../cable-words.ts";
 import { TURNSTILE_LANE_ROW, turnstileBankRows } from "./bom-turnstile.ts";
@@ -1094,7 +1095,9 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
         const entry = parts.get(at) ?? { maker: part.maker, part: part.partNumber, description: words.replace(/\s*\(by others\)\s*$/i, ""), qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(), byOthers: byOthers || owner, ...(owner ? { owner: true } : {}), pole: poleBoxes.has(part.key) };
         // A row on each leaf buys twice on a pair of doors (Whippany Actuation, job 95 gap 2; Mountainside, job 17 gap 15).
         // A pair typed on a single-door Typical buys its door contact on each leaf (door-leaves.ts rowLeaves; fixes 163).
-        entry.qty += list.reduce((sum, device) => sum + each * rowLeaves(part, device, typical), 0);
+        // A Purvis head end's ARXM, DRG and amplifier rows buy what lands on it: an ARXM for each 8 zones, a DRG for each 8
+        // dorm remotes, an amplifier for each 200 W (paging-purvis.ts; blind test set 11 job 03 gap 6).
+        entry.qty += list.reduce((sum, device) => sum + (purvisPartQty(host as never, device, `${part.partNumber} ${part.description}`) ?? each) * rowLeaves(part, device, typical), 0);
         entry.codes.add(typicalCode(typical));
         for (const device of list) entry.systems.add(deviceSystem(host, device));
         list.forEach((device) => entry.ids.add(device.id));

@@ -145,7 +145,10 @@ describe("the Schedule band and the table's move outline", () => {
     expect(panels).not.toMatch(/transition:[^;]*\b(width|height) var\(--dur-resize\)/);
     expect(panels).toMatch(/\.sc-grid-move\.is-live \{\s*transition: transform var\(--dur-resize\) var\(--ease-out\);\s*\}/);
     const dock = readFileSync("src/sheet/schedule-dock.ts", "utf8");
-    expect(dock).toContain("clipPath: `inset(0 ${now.width - was.width}px 0 0)`");
+    // #699 moves the band's top and sides together: one clip on both measured keyframes, with a translation (#843).
+    expect(dock).toContain("clipPath: `inset(0 ${width - rect.width}px ${height - rect.height}px 0)`");
+    expect(dock).toContain("transform: `translate(${rect.left - base.left}px, ${rect.top - base.top}px)`");
+    expect(dock).toContain("dock.animate([keyframe(was), keyframe(now)]");
     expect(dock).not.toContain("is-easing");
   });
 });

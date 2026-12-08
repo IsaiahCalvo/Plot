@@ -32,7 +32,11 @@ export type DriveLibrary = { id: string; name: string };
 type Page<T> = { value: T[]; "@odata.nextLink"?: string };
 
 export class DriveError extends Error {
-  constructor(readonly status: number, message: string) { super(message); }
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
 }
 
 function clientId(): string {
@@ -284,7 +288,12 @@ const children = (base: string, item?: string) => item ? `${base}/items/${segmen
 const drivePath = (drive: string) => `/drives/${segment(drive)}`;
 
 export class MicrosoftDrive {
-  constructor(private readonly authorize = accessToken, private readonly request = globalThis.fetch.bind(globalThis)) {}
+  private readonly authorize: typeof accessToken;
+  private readonly request: typeof fetch;
+  constructor(authorize: typeof accessToken = accessToken, request: typeof fetch = globalThis.fetch.bind(globalThis)) {
+    this.authorize = authorize;
+    this.request = request;
+  }
 
   private async graph(path: string, init?: RequestInit): Promise<Response> {
     const url = new URL(path.startsWith("https://") ? path : graph + path);

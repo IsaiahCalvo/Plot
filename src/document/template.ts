@@ -38,6 +38,19 @@ export const EDC_COMPANY: CompanyChrome = {
     "This drawing is the property of Eastern DataComm. It is loaned subject to return and may not be copied or used except for the project for which it was prepared.",
 };
 
+/**
+ * No firm's lines: what a Blank document gets in the desk, so a set made by anyone but Eastern DataComm does not
+ * print EDC's name, address and legal line. He types his own once and every Sheet takes them (SET_WIDE_TITLE_FIELDS).
+ */
+export const NO_COMPANY: CompanyChrome = {
+  name: "",
+  titleName: "",
+  address: "",
+  phone: "",
+  site: "",
+  legalLine: "",
+};
+
 export const EDC_ARCH_D_TEMPLATE: Template = {
   id: EDC_ARCH_D_TEMPLATE_ID,
   paper: ARCH_D_PAPER,

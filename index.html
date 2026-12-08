@@ -12,10 +12,14 @@
     <!-- Appearance (src/shell/appearance.ts): the mode is on <html> before the
          first paint, so the page never flashes the wrong one. -->
     <script src="/appearance-boot.js"></script>
+    <!-- Home's frame on the first paint, before the code runs (issue 848). -->
+    <link rel="stylesheet" href="/boot-frame.css" />
     <link rel="stylesheet" href="/src/styles/app.css" />
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div class="boot-frame" aria-hidden="true"><div class="boot-frame-side"></div><div class="boot-frame-card"></div></div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

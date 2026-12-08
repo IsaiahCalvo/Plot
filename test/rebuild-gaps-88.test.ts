@@ -46,7 +46,8 @@ describe("Haledon ALPR", () => {
       const model = buildDiagramModel(doc());
       const all = (nodes: readonly DiagramNode[]): DiagramNode[] => nodes.flatMap((node) => [node, ...all(node.children)]);
       const gateway = all([...model.above, ...model.below, ...model.apart]).find((node) => /GC31-E/.test(node.lines.join(" ")));
-      expect(gateway?.children.map((child) => child.name)).toEqual(["Security Cameras"]);
+      // #707 named the LPR cameras on the System Diagram (#843).
+      expect(gateway?.children.map((child) => child.name)).toEqual(["License Plate Recognition Cameras"]);
     });
   });
 

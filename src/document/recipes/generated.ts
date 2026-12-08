@@ -17,6 +17,11 @@ export type GeneratedMark = {
   readonly state?: "locked";
   /** For a locked page: the job copy it draws from, when it was locked, and the revision it went out in. */
   readonly lock?: PageLock;
+  /**
+   * On a detached page only: the short schedules that rode it (Sheet.alsoSchedules). Their words are his Shapes
+   * now, so Plot does not print them again on a page of their own (issue 843: a detached G07 reprinted the Camera Schedule on N01).
+   */
+  readonly riders?: readonly string[];
 };
 
 export type PageLock = { readonly source: string; readonly at: string; readonly revision?: string };
@@ -41,10 +46,13 @@ export function parseGenerated(value: unknown): { generated?: GeneratedMark } {
   return { generated: { recipe: record.recipe, key: record.key, title: typeof record.title === "string" ? record.title : "", ...locked } };
 }
 
-/** A detached page's memory of what it showed (slice 13); the lock never comes with it. */
+/** A detached page's memory of what it showed (slice 13), with the schedules that rode it; the lock never comes with it. */
 export function parseDetachedFrom(value: unknown): { detachedFrom?: GeneratedMark } {
   const { generated } = parseGenerated(value);
-  return generated ? { detachedFrom: { recipe: generated.recipe, key: generated.key, title: generated.title } } : {};
+  if (!generated) return {};
+  const said = (value as Record<string, unknown>).riders;
+  const riders = Array.isArray(said) ? [...new Set(said.filter((one): one is string => typeof one === "string" && one.length > 0 && one.length <= 40))] : [];
+  return { detachedFrom: { recipe: generated.recipe, key: generated.key, title: generated.title, ...(riders.length ? { riders } : {}) } };
 }
 
 /**
