@@ -190,12 +190,16 @@ describe("the properties panel", () => {
 });
 
 describe("the dock beside a gliding properties column", () => {
-  it("sets its shift off the strip once, for the glide's end, and glides there in the same motion", () => {
+  it("is fitted and shifted once, read where the glide ends, and glides there in the same motion", () => {
     const bind = read("src/shell/bind-chrome.ts");
-    expect(bind).toContain('if (ahead === undefined && frame.classList.contains("is-props-gliding")) return;');
-    expect(bind).toContain("const overlap = right + 8 - (stripBox.left - d);");
-    expect(bind).toMatch(/writeBars\?\.\(fold\.open \? panel : -panel\);\s*if \(bar && barWas && barWas\.width > 0\) glideFrom\(bar, barWas\);\s*\}\s*applyChromeState\(\);/);
-    expect(bind).toMatch(/writeBars\?\.\(\);\s*if \(bar && was && was\.width > 0\) glideFrom\(bar, was\);/);
+    expect(bind).toContain('if (!atEnd && frame.classList.contains("is-props-gliding")) return;');
+    expect(bind).toMatch(/frame\.style\.transition = "none";\s*applyChromeState\(\);[\s\S]{0,200}fitDockNow\(\);\s*writeBars\?\.\(true\);/);
+    expect(bind).toContain('frame.style.setProperty("--w-right-col", column);');
+    expect(bind).toContain('frame.style.removeProperty("--w-right-col");');
+    expect(bind).toMatch(/fitDockNow\(\);\s*writeBars\?\.\(\);\s*if \(bar && was && was\.width > 0\) glideFrom\(bar, was\);/);
+    const fit = read("src/shell/dock-fit.ts");
+    expect(fit).toContain('if (!now && dock.closest(".is-props-gliding")) return;');
+    expect(fit).toContain("requestAnimationFrame(() => fitDock())");
   });
 });
 
