@@ -38,6 +38,7 @@ import { inOwnersRack } from "../systems/paging-owner-gear.ts";
 import { preampRuns } from "../systems/paging-preamp-runs.ts";
 import { alarmModuleRuns } from "../set-schedules/alarm-module-runs.ts";
 import { lensDevices } from "../systems/lens-roles.ts";
+import { copperLabor } from "./copper.ts";
 import { clockDevices, isNetworkSynced, isWireless } from "../systems/clock-roles.ts";
 import { ATS_INTEGRATOR_ID, integratorOnlyIds } from "../systems/lens-sign-typicals.ts";
 import { typicalOfDevice } from "../systems/host.ts";
@@ -193,6 +194,19 @@ const ISTAR_FAMILY = "Software House iSTAR";
 export const CREW_SIZE = 2;
 
 /** Adds up hours by rate, by Device, and the items with no rate. */
+const SPLIT_HOURS = /,\s*\d+(?:\.\d+)? hours? set-up and \d+(?:\.\d+)? hours? install$/;
+
+/**
+ * A line whose words split its hours ("1 hour set-up and 1 hour install") says the hours a company set instead, once
+ * they differ from Plot's: Worcester set nq.device to 1 hour and the line still read "1 hour set-up and 1 hour install"
+ * (blind test set 11 job 02, B4).
+ */
+function hoursTask(rate: LaborRate): string {
+  const plot = LABOR_RATES.find((one) => one.id === rate.id);
+  if (!SPLIT_HOURS.test(rate.task) || rate.hours === undefined || !plot || plot.hours === rate.hours) return rate.task;
+  return rate.task.replace(SPLIT_HOURS, `, set-up and install, ${rate.hours} hour${rate.hours === 1 ? "" : "s"}`);
+}
+
 class Tally {
   private readonly qty = new Map<string, { qty: number; devices: string[] }>();
   private readonly perDevice = new Map<string, { system: string; hours: number }>();
@@ -277,7 +291,7 @@ class Tally {
     if (family) return family;
     const kinds = this.kinds.get(key);
     if (kinds) return kindTask(rate, kinds, qty);
-    return rate.task;
+    return hoursTask(rate);
   }
 
   /**
@@ -590,7 +604,12 @@ type Ctx = {
    * controller on the takeover row (C23 EXISTING). Demolition leaves them out.
    */
   readonly removalPriced: Set<string>;
+  /** Closets whose rack a cabling row already priced (fiber or copper), so it is counted once. */
+  readonly racked: Set<string>;
 };
+
+/** What the copper rows read (copper.ts). */
+export type CopperCtx = Ctx;
 
 /**
  * Tags restart in each Building (tag-buildings.ts), so "By Device" names a shared tag with its Building, the way
@@ -1143,6 +1162,25 @@ function parkingJob(doc: PlotDocument): boolean {
   return PARKING.test([doc.project.name, ...sheets.map((sheet) => sheet.building ?? "")].join(" "));
 }
 
+const SAYS_INSIDE = /\b(inside|interior|indoors?)\b/i;
+
+/**
+ * A camera whose Typical draws an exterior view, or whose own cable is an outdoor cable, is out in the weather unless
+ * its Location says inside in so many words. A room word is where on the building, not that it is indoors: Dual
+ * Language Magnet's corner multi-sensors on an exterior Typical ("A Wing north corner, playground and gym nook")
+ * priced as indoor for "gym" (blind test set 11 job 04, gap 6: 11 of 23 exterior cameras).
+ */
+function hangsOutsideByItsOwn(doc: PlotDocument, device: Device, typical: Typical | null): boolean {
+  const spec = typical?.wiring;
+  const exteriorView = spec?.context.kind === "ceiling" && (spec.context.views ?? []).some((view) => view.exterior === true);
+  const items = device.cable?.kind === "list" ? device.cable.items : [];
+  const outdoorCable = items.some((item) => {
+    const type = (doc.cableTypes ?? []).find((one) => one.id === item.cableTypeId);
+    return !!type && /\boutdoor\b|direct burial/i.test(type.installation ?? "") && !/\bindoor\b/i.test(type.installation ?? "");
+  });
+  return (exteriorView || outdoorCable) && !SAYS_INSIDE.test(deviceField(device, "location"));
+}
+
 /**
  * A camera's kind and mount for its hours. Indoor or outdoor is the Camera Schedule's (Drinq Linq's S4556L), except in
  * a parking structure, where an outdoor-rated camera on a deck, ramp, aisle or stair is out in the weather: the owner's
@@ -1160,8 +1198,22 @@ function cameraMount(doc: PlotDocument, device: Device, parking: boolean): Camer
   const mounts = viewMounts(doc, device);
   if (mounts.length > 0 ? mounts.includes("pendant") || PENDANT.test(deviceField(device, "location")) : PENDANT.test(words)) return "pendant";
   if (cameraHangsOutdoor(doc, device) && !parkingWordAlone(deviceField(device, "location"), typical)) return "outdoor";
+  if (hangsOutsideByItsOwn(doc, device, typical)) return "outdoor";
   if (parking && cameraClass(doc, device).outdoor && !ENCLOSED_ROOM.test(deviceField(device, "location"))) return "outdoor";
   return "indoor";
+}
+
+/**
+ * A lift rental the designer asks for (`labor set --lift week`), in place of the one Plot counts from the cameras up
+ * high: Dual Language Magnet's bid has the vendor pay for lifts with no camera drawn past a ladder's reach, and Worcester's
+ * New Citizens Center job added one by hand (blind test set 11 jobs 04 and 01).
+ */
+function liftPick(ctx: Ctx): void {
+  const lift = ctx.doc.labor?.lift;
+  if (!lift || lift === "none") return;
+  ctx.t.scope = null;
+  ctx.t.add(`cam.lift.${lift}`, 1);
+  ctx.t.notes.push("You picked the lift rental (labor set --lift), so it stands in for the one Plot counts.");
 }
 
 /** Out of a ladder's reach: EDC's Copper Calculator asks which drops need a lift, "hands at 24'". 16 ft up or more. */
@@ -1277,7 +1329,8 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; closetId: string
   } else if (recorded > 0 && othersRecord) t.notes.push("Every recorder is by others, so the VMS set-up is theirs and adds no hours.");
   if (ownersToInstall.length) t.notes.push(`The owner furnishes ${ownersToInstall.length > 1 ? `${ownersToInstall.slice(0, -1).join(", ")} and ${ownersToInstall[ownersToInstall.length - 1]}` : ownersToInstall[0]} and you install ${ownersToInstall.length === 1 ? "it" : "them"}, so ${ownersToInstall.length === 1 ? "it takes" : "they take"} the same hours as your own. The BOM lists ${ownersToInstall.length === 1 ? "it" : "them"} unbought.`);
   if (ownerCameras > 0) t.notes.push(`The owner furnishes ${ownerCameras} camera${ownerCameras === 1 ? "" : "s"}. They take install hours only: their set-up is the owner's.`);
-  if (high > 0) t.add(liftRate(high), 1);
+  // A lift the designer picked (`labor set --lift`) stands in for Plot's count (liftPick).
+  if (high > 0 && !doc.labor?.lift) t.add(liftRate(high), 1);
   t.scope = null;
   if (count.vk > 0) t.add("vk.training", 1);
   poleSiteLabor(ctx, count.vk);
@@ -1670,7 +1723,7 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
     }
     const analog = newRunCount(ctx.drawn.get(device.id) ?? [], true) === 0 && !NYQUIST.test(`${findBlock(doc.stencil, device.blockId)?.name ?? ""} ${deviceField(device, "model")}`) && mountOf(device, words) !== null;
     if (nyquist && !analog) {
-      t.add("nq.device", 1, ctx.tag(device));
+      t.add(isOwnerFurnished(device) ? "nq.device.install" : "nq.device", 1, ctx.tag(device));
       t.add("nq.run", newRunCount(own, true), ctx.tag(device));
       // An amplifier's zone run is speaker wire too: in the speakers' hours, below.
       analogWire += wireRuns(own);
@@ -1819,7 +1872,10 @@ function fiberLabor(ctx: Ctx): void {
     const name = gear.closet.name;
     for (const item of gear.rack?.items ?? []) if (item.kind === "fiberEnclosure" && !item.byOthers) t.add("fiber.enclosure.rack", 1, name);
     for (const item of gear.wall) if (item.kind === "fiberEnclosure" && !item.byOthers) t.add("fiber.enclosure.wall", 1, name);
-    if (gear.rack && !gear.rack.frame.byOthers) t.add("cabling.rack", 1, name);
+    if (gear.rack && !gear.rack.frame.byOthers && !ctx.racked.has(gear.closet.key)) {
+      ctx.racked.add(gear.closet.key);
+      t.add("cabling.rack", 1, name);
+    }
   }
   // The calculator rounds its whole total up to the hour (C11).
   const hours = t.hoursSoFar("cabling") - start;
@@ -1934,7 +1990,7 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
     drawn.set(run.deviceId, [...(drawn.get(run.deviceId) ?? []), run]);
     runs.set(run.deviceId, [...(runs.get(run.deviceId) ?? []), pulledByOthers(run, others) ? { ...run, byOthers: true as const } : run]);
   }
-  const ctx: Ctx = { doc, t, runs, drawn, handled: new Set(), tag: tagNamer(doc), vkCabling: 0, strikeLeaves: 0, removalPriced: new Set() };
+  const ctx: Ctx = { doc, t, runs, drawn, handled: new Set(), tag: tagNamer(doc), vkCabling: 0, strikeLeaves: 0, removalPriced: new Set(), racked: new Set() };
   const items = closetItems(doc);
 
   // Doors first: a door's reader, intercom, contact and REX are one door to the calculator.
@@ -2042,6 +2098,7 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   intrusionLabor(ctx);
   commandKeypadLabor(ctx);
   videoLabor(ctx, items);
+  liftPick(ctx);
   for (const device of doc.devices) {
     if (categoryOf(doc, device) !== "radios" || !isWork(device) || ctx.handled.has(device.id)) continue;
     ctx.handled.add(device.id);
@@ -2051,6 +2108,7 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   pagingLabor(ctx, items);
   schoolSystemsLabor(ctx);
   fiberLabor(ctx);
+  copperLabor(ctx);
   conduitLabor(ctx);
   demolitionLabor(ctx);
   trainingDays(doc, t);

@@ -4,7 +4,7 @@ import type { PlotDocument } from "../document/model.ts";
 import { jobCalculators, laborEstimate, rateRows } from "../document/labor/estimate.ts";
 import { laborDelimited, laborFileName, laborXlsx } from "../document/labor/export.ts";
 import { LABOR_RATES_FILE, laborTable } from "../document/labor/rates.ts";
-import { jobLaborTable, mergedCompanyTable } from "../document/labor/job.ts";
+import { LABOR_LIFTS, jobLaborTable, mergedCompanyTable, type LaborLift } from "../document/labor/job.ts";
 import { CALCULATOR_IDS, LABOR_CALCULATORS, isCalculatorId } from "../document/labor/calculators.ts";
 import { ArgsError, arg, bool, flag, num } from "./args.ts";
 import { read, write, type Command, type Ctx } from "./command-types.ts";
@@ -99,8 +99,8 @@ export const LABOR_COMMANDS: Command[] = [
   },
   {
     name: "labor set",
-    usage: "plot labor set <job> [--rate ipro.indoor] [--hours 1.5] [--dollars 120] [--crew ipro] [--perHour 160] [--training 2] [--clear]",
-    summary: "Plot Nightly. Change one rate or crew for this job only: --rate with --hours (or --dollars for a dollars-only line), or --crew with --perHour (dollars an hour). --training sets the training half days for each system that trains, when a spec asks for more than the half day a site (0 drops training). --clear puts it back to the company table's (with --training alone, back to a half day a site). plot labor rates lists the ids.",
+    usage: "plot labor set <job> [--rate ipro.indoor] [--hours 1.5] [--dollars 120] [--crew ipro] [--perHour 160] [--training 2] [--lift day|week|month|months|none] [--clear]",
+    summary: "Plot Nightly. Change one rate or crew for this job only: --rate with --hours (or --dollars for a dollars-only line), or --crew with --perHour (dollars an hour). --training sets the training half days for each system that trains, when a spec asks for more than the half day a site (0 drops training). --clear puts it back to the company table's (with --training alone, back to a half day a site). --lift rents a lift for a day, a week, a month or months, in place of the one Plot counts from cameras up high; none drops it, and --lift with --clear puts Plot's count back. plot labor rates lists the ids.",
     run: (ctx, args) => {
       const rate = flag(args, "rate");
       const crew = flag(args, "crew");
@@ -111,7 +111,14 @@ export const LABOR_COMMANDS: Command[] = [
         if (days === undefined || days < 0) throw new ArgsError("Give --training the half days as a number of 0 or more.");
         return write(ctx, args, [{ type: "setLabor", trainingHalfDays: days }], "Change the training");
       }
-      if (!rate && !crew) throw new ArgsError("Name a --rate, a --crew or --training to change.");
+      const lift = flag(args, "lift");
+      if (lift !== undefined && !rate && !crew) {
+        if (bool(args, "clear")) return write(ctx, args, [{ type: "setLabor", lift: null }], "Change the lift");
+        const pick = lift.trim().toLowerCase();
+        if (!(LABOR_LIFTS as readonly string[]).includes(pick)) throw new ArgsError("Give --lift day, week, month, months or none.");
+        return write(ctx, args, [{ type: "setLabor", lift: pick as LaborLift }], "Change the lift");
+      }
+      if (!rate && !crew) throw new ArgsError("Name a --rate, a --crew, --training or --lift to change.");
       const clear = bool(args, "clear");
       const hours = num(args, "hours");
       const dollars = num(args, "dollars");

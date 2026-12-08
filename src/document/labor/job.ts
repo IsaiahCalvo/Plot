@@ -41,7 +41,14 @@ export type JobLabor = {
   readonly lines?: readonly OwnLine[];
   /** Training half days for each system that trains, when a spec asks for more (or fewer) than the calculators' one a site. */
   readonly trainingHalfDays?: number;
+  /** A lift rental the designer asks for, by how long (cam.lift.*), or none: in place of the one Plot counts. */
+  readonly lift?: LaborLift;
 };
+
+/** How long a lift is rented: the Copper Calculator's four tiers (rates.ts cam.lift.*), or none. */
+export const LABOR_LIFTS = ["day", "week", "month", "months", "none"] as const;
+export type LaborLift = (typeof LABOR_LIFTS)[number];
+const isLift = (value: unknown): value is LaborLift => typeof value === "string" && (LABOR_LIFTS as readonly string[]).includes(value);
 
 /** One labor change: null puts a value back to the company table's (or the job back on its default calculators). */
 export type LaborAction = {
@@ -53,6 +60,8 @@ export type LaborAction = {
   readonly lines?: Readonly<Record<string, OwnLine | null>>;
   /** null goes back to the calculators' half day a site. */
   readonly trainingHalfDays?: number | null;
+  /** null goes back to Plot's own lift count. */
+  readonly lift?: LaborLift | null;
 };
 
 export class LaborError extends Error {
@@ -117,16 +126,17 @@ export function parseJobLabor(raw: unknown): JobLabor | undefined {
   }
   const lines = Array.isArray(value.lines) ? value.lines.map(cleanOwnLine).filter((line): line is OwnLine => Boolean(line)) : [];
   const training = isAmount(value.trainingHalfDays) ? { trainingHalfDays: value.trainingHalfDays } : {};
-  return tidy({ ...(calculators ? { calculators } : {}), rates, crews, lines, ...training });
+  return tidy({ ...(calculators ? { calculators } : {}), rates, crews, lines, ...training, ...(isLift(value.lift) ? { lift: value.lift } : {}) });
 }
 
 function tidy(labor: JobLabor): JobLabor | undefined {
-  const out: { calculators?: readonly LaborCalculatorId[]; rates?: Record<string, RateEdit>; crews?: Record<string, number>; lines?: readonly OwnLine[]; trainingHalfDays?: number } = {};
+  const out: { calculators?: readonly LaborCalculatorId[]; rates?: Record<string, RateEdit>; crews?: Record<string, number>; lines?: readonly OwnLine[]; trainingHalfDays?: number; lift?: LaborLift } = {};
   if (labor.calculators) out.calculators = labor.calculators;
   if (labor.rates && Object.keys(labor.rates).length) out.rates = { ...labor.rates };
   if (labor.crews && Object.keys(labor.crews).length) out.crews = { ...labor.crews };
   if (labor.lines?.length) out.lines = [...labor.lines];
   if (labor.trainingHalfDays !== undefined) out.trainingHalfDays = labor.trainingHalfDays;
+  if (labor.lift !== undefined) out.lift = labor.lift;
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -167,7 +177,9 @@ export function applyLaborAction(labor: JobLabor | undefined, action: LaborActio
   }
   const training = action.trainingHalfDays === undefined ? labor?.trainingHalfDays : action.trainingHalfDays === null ? undefined : action.trainingHalfDays;
   if (training !== undefined && !isAmount(training)) throw new LaborError("Training takes half days as a number of 0 or more.");
-  return tidy({ ...(calculators ? { calculators } : {}), rates, crews, lines, ...(training !== undefined ? { trainingHalfDays: training } : {}) });
+  const lift = action.lift === undefined ? labor?.lift : action.lift === null ? undefined : action.lift;
+  if (lift !== undefined && !isLift(lift)) throw new LaborError("A lift is rented for a day, a week, a month or months, or none.");
+  return tidy({ ...(calculators ? { calculators } : {}), rates, crews, lines, ...(training !== undefined ? { trainingHalfDays: training } : {}), ...(lift !== undefined ? { lift } : {}) });
 }
 
 /** Where a value comes from: the calculator's own number, the company table, or this job. */

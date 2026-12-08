@@ -35,7 +35,7 @@ import { SCHEDULE_FIELDS, type ScheduleField } from "../document/schedule.ts";
 import { arg, ArgsError, bool, flag, flags, need, num, floorFlag, parsePairArg, readJson, type Args } from "./args.ts";
 import { cableTypeList, deviceList } from "./describe.ts";
 import { roomNumberOnlyNote, withDoorTagSpots } from "./door-tag-spots.ts";
-import { deviceRefWords, findBlockRef, findCableTypeRef, findDeviceRef, findSheetRef } from "./refs.ts";
+import { deviceRefWords, findBlockRef, findCableTypeRef, findClosetRef, findDeviceRef, findSheetRef } from "./refs.ts";
 import { cableRunsOf } from "../document/set-schedules/cable.ts";
 import { renumberPick, renumberSeries } from "./renumber-order.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -628,7 +628,7 @@ export function addOneSteps(root: string, given: Args): Step[] {
       const own = flag(args, "typical") ? { ownTypical: true } : {};
       return [sheet
         ? { type: "dropDevice", sheetId: floorPlanRef(doc, sheet, "Place").id, blockId: block.id, ...xy(parsePairArg(args, "at", "the spot, like 10,8")), ...own }
-        : { type: "createUnplacedDevice", blockId: block.id, buildingFloor: floorFlag(args), ...own }];
+        : { type: "createUnplacedDevice", blockId: block.id, buildingFloor: unplacedFloor(doc, args), ...own }];
     },
     (next) => {
       const made = next.devices.find((d) => !before.has(d.id));
@@ -649,6 +649,22 @@ export function addOneSteps(root: string, given: Args): Step[] {
       ];
     },
   ];
+}
+
+/**
+ * The floor of a Device added with no Sheet: --floor, else its closet's (`--closet MDF`, the MDF on floor 2). Amplifiers
+ * added to a floor 2 MDF were tagged AMP-1-01 (blind test set 11, job 03 bug 5).
+ */
+function unplacedFloor(doc: PlotDocument, args: Args): number | undefined {
+  const floor = floorFlag(args);
+  if (floor !== undefined) return floor;
+  const want = flag(args, "closet")?.trim();
+  if (!want || /^(none|floor|rule|floor rule|auto)$/i.test(want)) return undefined;
+  try {
+    return findClosetRef(doc, want).buildingFloor;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
