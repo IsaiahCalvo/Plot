@@ -3161,6 +3161,13 @@ label.dock-btn {
   left: var(--dock-shift, 0px);
 }
 
+/* The command bar's 578 gives way to the strip too: with a left panel open at 1280 the canvas is 664
+   wide, a 578 bar can't slide clear, and the strip's scale button sat over Done (issue 859). The words
+   end in "…" first; the mark and Done always show. */
+#app .desk-stack:not(.is-phone) .region-tool-bar:has(> [data-slot-shows="command"]) {
+  min-width: min(578px, calc(100% - var(--strip-w, 0px) - 3 * var(--sp-2)));
+}
+
 #app .desk-stack:not(.is-phone) .dock.is-fold {
   height: var(--bars-h);
 }
