@@ -26,7 +26,7 @@ import { matchesShortcut, type ShortcutId } from "./keymap.ts";
 import { bindTooltips, hideTooltip } from "./tooltip.ts";
 import { bindFieldGuard } from "./field-guard.ts";
 import { bindLeftPanelResize, HOLD_FITS_EVENT } from "./panel-resize.ts";
-import { reducedMotion } from "./dialog-fade.ts";
+import { ghostOf, reducedMotion } from "./dialog-fade.ts";
 import { motionMs } from "./motion-time.ts";
 import { glideFrom } from "./flip-glide.ts";
 import { fitDockNow } from "./dock-fit.ts";
@@ -734,6 +734,8 @@ export function applyChromeState(root: ParentNode = document): void {
   adoptRenameForm(frame, breakpoint);
   const phone = breakpoint === "phone";
   const leftShown = phone ? state.phoneStop === "sheets" || state.phoneStop === "stencil" || state.phoneStop === "layers" : state.leftPanel !== null;
+  // The left panel is about to open or shut: where the dock stands now, for its slide (holdBarsForPanelSlide).
+  if (!phone && frame.classList.contains("is-left-open") !== leftShown) noteDockShown(frame);
   frame.classList.toggle("is-left-open", leftShown);
   frame.dataset.openPane = state.leftPanel ?? "";
   frame.dataset.phoneOpen = state.phoneStop ?? "";
@@ -898,6 +900,58 @@ let barsSizes: ResizeObserver | null = null;
 /** The last frame's shift, written again once a column glide ends (glidePropsColumn). */
 let writeBars: ((atEnd?: boolean) => void) | null = null;
 
+/**
+ * The shift on screen at the last frame, while a new one waits to be drawn. The paint that opens or
+ * shuts the left panel writes the end's shift before the slide starts, in the same task, so the slide
+ * reads the old one here (#854).
+ */
+let shiftShown: number | null = null;
+
+/** The dock as it stands on screen, read as the left panel's state changes, before anything moves. */
+// `copy` is taken here too: cloned after the dock refits, it kept the new rows inside the old box,
+// so on a shut at 1280 the visible copy dropped from two rows to one on the first frame (#854).
+let dockShown: { rect: DOMRect; rows: string; copy: HTMLElement } | null = null;
+
+/** Which way the dock is laid out: one row, folded, or folded onto two rows. */
+function dockRows(dock: Element): string {
+  return `${dock.classList.contains("is-fold")}/${dock.classList.contains("is-wrap")}`;
+}
+
+function noteDockShown(frame: HTMLElement): void {
+  const dock = frame.querySelector<HTMLElement>("[data-dock]");
+  if (!dock || typeof requestAnimationFrame !== "function") return;
+  dockShown = { rect: dock.getBoundingClientRect(), rows: dockRows(dock), copy: ghostOf(dock) };
+  requestAnimationFrame(() => {
+    dockShown = null;
+  });
+}
+
+/**
+ * The dock changes rows for where the slide ends (1280 wide: one row with the panel shut, two with it
+ * open). Its new shape rides with the room from the first frame and fades in, while a still copy of
+ * the old one fades out where it stood, so it never jumps 63px before the panel moves (#854).
+ */
+function crossFadeDock(frame: HTMLElement, dock: HTMLElement, was: DOMRect, ghost: HTMLElement, timing: KeyframeAnimationOptions): void {
+  if (typeof dock.animate !== "function" || was.width <= 0) return;
+  ghost.removeAttribute("data-dock");
+  ghost.setAttribute("data-paint-kept", "");
+  Object.assign(ghost.style, { position: "fixed", left: `${was.left}px`, top: `${was.top}px`, width: `${was.width}px`, height: `${was.height}px`, margin: "0", zIndex: "7", pointerEvents: "none" });
+  frame.append(ghost);
+  const out = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: timing.duration, easing: "cubic-bezier(0.32, 0, 0.67, 0)", fill: "forwards" });
+  const done = (): void => ghost.remove();
+  out.finished.then(done, done);
+  window.setTimeout(done, Number(timing.duration ?? 200) + 200);
+  dock.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+}
+
+function noteShiftShown(frame: HTMLElement): void {
+  if (shiftShown !== null || typeof requestAnimationFrame !== "function") return;
+  shiftShown = Number.parseFloat(frame.style.getPropertyValue("--dock-shift")) || 0;
+  requestAnimationFrame(() => {
+    shiftShown = null;
+  });
+}
+
 function watchStripWidth(frame: HTMLElement): void {
   const strip = frame.classList.contains("is-phone") ? null : frame.querySelector<HTMLElement>("[data-bottom-strip]");
   const bar = frame.querySelector<HTMLElement>(".region-tool-bar");
@@ -908,6 +962,8 @@ function watchStripWidth(frame: HTMLElement): void {
     // shift worked out from them jumped the dock 117px and back (KAL-864). The shift is set once, for
     // the end, as the glide starts, and checked again at its end.
     if (!atEnd && frame.classList.contains("is-props-gliding")) return;
+    // The left panel's slide is the same (#854): it set a wrong shift mid-slide, and the dock lurched 95px the wrong way.
+    if (!atEnd && frame.classList.contains("is-left-sliding")) return;
     const shown = Boolean(strip?.isConnected && bar && room && barsSize.get() !== "hidden");
     const stripBox = shown ? strip!.getBoundingClientRect() : null;
     const width = stripBox ? Math.ceil(stripBox.width) : 0;
@@ -923,7 +979,10 @@ function watchStripWidth(frame: HTMLElement): void {
       if (overlap > 0) shift = -Math.min(Math.ceil(overlap), Math.max(0, Math.floor(left - roomBox.left - 8)));
     }
     if (frame.style.getPropertyValue("--strip-w") !== `${width}px`) frame.style.setProperty("--strip-w", `${width}px`);
-    if (frame.style.getPropertyValue("--dock-shift") !== `${shift}px`) frame.style.setProperty("--dock-shift", `${shift}px`);
+    if (frame.style.getPropertyValue("--dock-shift") !== `${shift}px`) {
+      noteShiftShown(frame);
+      frame.style.setProperty("--dock-shift", `${shift}px`);
+    }
   };
   writeBars = write;
   // A full paint brings new elements: watch those (a strip already watched carries the mark).
@@ -958,6 +1017,8 @@ if (typeof document !== "undefined") {
     const tools = bar?.querySelector<HTMLElement>("[data-dock] > *") ?? bar;
     const toolsWas = tools?.getBoundingClientRect();
     const column = frame ? getComputedStyle(frame).getPropertyValue("--w-right-col").trim() : "";
+    const desk = frame?.querySelector<HTMLElement>("[data-desk='sheet']");
+    const deskFrom = desk?.clientWidth ?? 0;
     const gliding = glidePropsColumn(frame, fold.open);
     if (gliding && frame && column) {
       // The dock's shift off the strip is set for where the glide ends, read there: the chrome is laid
@@ -974,6 +1035,10 @@ if (typeof document !== "undefined") {
       // back at the end (1100 wide). It takes its end width at once instead, which it fits in all the way.
       const endWidth = bar?.getBoundingClientRect().width ?? 0;
       if (bar && barWas && endWidth > 0 && endWidth < barWas.width - 0.5) bar.style.width = `${endWidth}px`;
+      // The desk's width at the end, read here too, so the page's size glides from one fit to the other
+      // with the column (desk.ts `holdDeskFits`), not in the one frame the fit turns from width to height.
+      const deskTo = desk?.isConnected ? desk.clientWidth : 0;
+      if (deskFrom > 0 && deskTo > 0) window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: { from: deskFrom, to: deskTo } }));
       frame.style.setProperty("--w-right-col", column);
       void frame.offsetWidth;
       frame.style.removeProperty("transition");
@@ -1004,6 +1069,48 @@ if (typeof document !== "undefined") {
 }
 
 let propsGlideTimer: number | undefined;
+
+/**
+ * The left panel slides in or out (pane-slide.ts), and the room the dock is centred in grows or
+ * shrinks with it. The dock's shift off the strip was worked out again on each frame of the slide,
+ * from the strip and the bar read on different frames of it, so the dock went 95px the wrong way
+ * and snapped back up to 147px in one frame (#854). Called while the chrome stands where the slide
+ * ends, before it starts: the shift is set for the end, once, and the dock rides from its old shift
+ * to the new one on the slide's own time and curve, so with the room it moves in one glide.
+ * Returns the call that ends the hold, which checks the shift again once the slide is over.
+ */
+export function holdBarsForPanelSlide(frame: HTMLElement, opening: boolean, timing: KeyframeAnimationOptions): () => void {
+  if (frame.classList.contains("is-phone")) return () => undefined;
+  const bar = frame.querySelector<HTMLElement>(".region-tool-bar");
+  const shiftNow = (): number => Number.parseFloat(frame.style.getPropertyValue("--dock-shift")) || 0;
+  const was = shiftShown ?? shiftNow();
+  const dockWas = dockShown;
+  frame.classList.add("is-left-sliding");
+  // The dock folds or unfolds for the end now, once, not on whichever frame the room passes its width.
+  fitDockNow();
+  const dock = frame.querySelector<HTMLElement>("[data-dock]");
+  if (dock && dockWas && dockRows(dock) !== dockWas.rows) crossFadeDock(frame, dock, dockWas.rect, dockWas.copy, timing);
+  writeBars?.(true);
+  const by = was - shiftNow();
+  // Opening, the room narrows and held the bar in by its max width on each frame, so the tools moved
+  // in fits and starts (a 44px step at 1280). It takes its end width at once, which fits all the way.
+  const endWidth = opening ? (bar?.getBoundingClientRect().width ?? 0) : 0;
+  if (bar && endWidth > 0) bar.style.width = `${endWidth}px`;
+  const ride = bar && Math.abs(by) >= 1 && typeof bar.animate === "function" ? bar.animate([{ transform: `translateX(${by}px)` }, { transform: "translateX(0)" }], timing) : null;
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    ride?.cancel();
+    frame.classList.remove("is-left-sliding");
+    if (endWidth > 0) bar?.style.removeProperty("width");
+    if (!frame.isConnected) return;
+    const at = bar?.getBoundingClientRect();
+    fitDockNow();
+    writeBars?.();
+    if (bar && at && at.width > 0) glideFrom(bar, at);
+  };
+}
 
 /**
  * The panel opens or shuts beside its strip: its column eases between the strip's width and the

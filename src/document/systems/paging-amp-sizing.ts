@@ -7,6 +7,7 @@ import { blockNameOf, type SystemHost } from "./host.ts";
 import { SYSTEM_PRODUCTS } from "./products.ts";
 import { nqAmpUnits } from "./paging-products.ts";
 import { ampOutputPlan, ampProduct, ampZones, ampZoneVolts, isAmplifier, isPagingSpeaker, pagingZones, zoneKey, type Zone } from "./paging-zones.ts";
+import { PURVIS_AMP_WATTS, PURVIS_ARXM_ZONES, purvisCountWords, purvisCounts, purvisHeads } from "./paging-purvis.ts";
 
 /**
  * Nyquist amplifiers sized per closet (blind test set 2, job 05 gap 5: Eastern Regional HS ended with two NQ-A4120-G2
@@ -163,8 +164,16 @@ export function closetAmps(host: SystemHost, job: string, only?: string, perArea
   const onWiring = existingWiringZones(host, amps);
   for (const closet of onWiring.byCloset.keys()) if (!byCloset.has(closet)) byCloset.set(closet, []);
   const out: ClosetAmps[] = [];
+  const purvis = purvisHeads(host);
   for (const [closet, zones] of [...byCloset].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))) {
     if (only && closet.toLowerCase() !== only.toLowerCase()) continue;
+    // A Purvis head end feeds the zones itself, from its ARXM outputs: no Bogen amplifier (paging-purvis.ts; blind test
+    // set 11 job 03 bug 1: closet amps picked 8 NQ-A4060-G2, which job check then said need a Nyquist controller).
+    const head = purvis.find((one) => closetName(host, one) === closet) ?? (purvis.length === 1 ? purvis[0] : undefined);
+    if (head) {
+      out.push(purvisCloset(host, job, closet, head, zones, amps.filter((amp) => amp.id !== head.id && closetName(host, amp) === closet)));
+      continue;
+    }
     const wiring = onWiring.byCloset.get(closet) ?? [];
     const fedBy = new Map<SizedZone, string>();
     const drawn: SizedZone[] = zones.map((zone) => {
@@ -198,6 +207,26 @@ export function closetAmps(host: SystemHost, job: string, only?: string, perArea
     out.push({ closet, zones: sized, now, suggested, commands, notes });
   }
   return out;
+}
+
+/** A closet whose zones a Purvis head end feeds: list them on it, and let its own amplifiers and ARXMs carry them. */
+function purvisCloset(host: SystemHost, job: string, closet: string, head: Device, zones: readonly Zone[], others: readonly Device[]): ClosetAmps {
+  const names = zones.map(zoneWords);
+  const sized: SizedZone[] = zones.map((zone) => ({ zone: zoneWords(zone), watts: Math.round(zone.watts * 10) / 10, lineV: zone.lineVs.includes(70) || zone.lineVs.length === 0 ? 70 : 25, feed: zone.amp ? `${zone.amp.device.name} Ch ${zone.amp.channel}` : "" }));
+  const listed = ampZones(head);
+  const same = listed.length === names.length && names.every((name) => listed.some((one) => zoneKey(one) === zoneKey(name)));
+  const watts = sized.reduce((sum, zone) => sum + zone.watts, 0);
+  const amps = Math.max(1, Math.ceil(watts / (LOAD * PURVIS_AMP_WATTS)));
+  const counts = purvisCounts(host, head);
+  const after = { ...counts, zoneNames: names, watts: Math.round(watts * 10) / 10, amps, arxm: Math.max(1, Math.ceil(Math.max(names.length, counts.relays) / PURVIS_ARXM_ZONES)) };
+  return {
+    closet,
+    zones: sized,
+    now: others.map((amp) => ({ amp: amp.name, model: ampProduct(amp, host)?.model ?? "" })),
+    suggested: [{ model: `Purvis head end ${head.name}`, zones: names, load: `${Math.round(watts)} of ${Math.round(LOAD * PURVIS_AMP_WATTS * amps)} W (80% of ${amps} x ${PURVIS_AMP_WATTS} W)` }],
+    commands: same ? [] : [`plot device set ${quote(job)} ${cliRef(host, head)} --zone ${zoneList(names)}`],
+    notes: [purvisCountWords(after), ...others.map((amp) => `${amp.name} feeds no zone here once ${head.name} lists them. Delete it.`)],
+  };
 }
 
 /** The zones each closet's amplifiers list by name with no speaker on the plan: 0 W counted, on the amplifier that lists them. */
@@ -253,6 +282,9 @@ export function areaLayout(amps: readonly SizedAmp[]): SizedAmp[] {
 
 /** The rule `--per-area` follows, for the reply. */
 export const AMP_AREA_RULE = "EDC's area layout: Bogen's rule, and each closet's first amplifier is at least an NQ-A4120-G2, as Eastern Regional HS hangs one in every amplifier area.";
+
+/** The rule a Purvis head end's closet follows, for the reply (paging-purvis.ts). */
+export const PURVIS_AMP_RULE = "Purvis station alerting: the head end's ARXM modules feed the zones, 8 zones and 8 beacon relays each, from Purvis's 250 W amplifiers loaded to 80%. Its DRG gateways take 8 dorm remotes each.";
 
 /** The rule the suggestion follows, for the reply. */
 export const AMP_SIZING_RULE =

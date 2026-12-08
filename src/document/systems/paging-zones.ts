@@ -16,6 +16,7 @@ import { lensRole } from "./lens-roles.ts";
 import { sharedAnswer } from "../set-schedules/device-reads.ts";
 import { jobKeyLessPlotPages } from "../job-key.ts";
 import { productNamedIn, SYSTEM_PRODUCTS, type SystemProduct } from "./products.ts";
+import { isPurvisHead } from "./paging-purvis-head.ts";
 
 /**
  * Paging zones read off the job (docs/reference/paging-design.md 5b, 5c):
@@ -452,6 +453,9 @@ export function zoneTapVoltageWarnings(zone: Zone): string[] {
 /** How many 70 V channels an amplifier's Typical draws (V18: two); 0 when its Typical draws none. */
 export function ampChannels(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): number {
   const drawn = drawnChannels(host, device);
+  // A Purvis head end feeds each zone it lists from an ARXM zone output, and buys an ARXM for each 8 (paging-purvis.ts):
+  // its one drawn Zone 1 line is no limit (blind test set 11 job 03 bug 2: 26 of 27 zones "got no 70 V line").
+  if (isPurvisHead(host, device)) return Math.max(drawn, ampZones(device).length);
   // The owner's head end runs a line to every zone it lists (ownersHeadEndLines).
   if (ownersHeadEndLines(host, device) || switchedByOwnersHead(host, device)) return Math.max(drawn, ampZones(device).length);
   // Nor more than the amplifier itself has: Kent Place's AMP-1-05, an NQ-A2120-G2 (one bridged 240 W line) on a
@@ -542,6 +546,8 @@ export type AmpChannel = { readonly rating: number | undefined; readonly bridged
 export function ampChannelPlan(host: Pick<SystemHost, "stencil" | "typicals">, device: Device, product = ampProduct(device, host)): AmpChannel[] {
   const base = Math.max(1, product?.channels ?? 2);
   const rating = product?.rating;
+  // A Purvis head end switches its amplifier's line onto each zone through the ARXM: one output a zone it lists.
+  if (isPurvisHead(host, device)) return Array.from({ length: Math.max(1, ampZones(device).length) }, () => ({ rating, bridged: false }));
   if (product && rating !== undefined && twoChannelMode(host, device, product)) return [{ rating: rating / 2, bridged: false }, { rating: rating / 2, bridged: false }];
   if (!product?.unbridged || SYSTEM_PRODUCTS.get(product.id) !== product) return Array.from({ length: base }, () => ({ rating, bridged: /^NQ-A\d/.test(product?.model ?? "") }));
   const fed = Math.min(ampZones(device).length, ampChannels(host, device) || Infinity, product.unbridged);

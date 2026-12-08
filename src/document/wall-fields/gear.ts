@@ -1,6 +1,7 @@
 import { isWork, statusOf } from "../device-status.ts";
 import { closetPanelsPick, ownerDropsMostly } from "../closet-panels-pick.ts";
 import { jobOwnerFurnishes, jobOwnerRecords } from "../owner-furnish.ts";
+import { existingGenetec } from "../genetec-existing.ts";
 import { libraryCodeOf } from "../typical-numbers.ts";
 import { gaugeText, isExistingCable, isUnboughtCable } from "../cable-types.ts";
 import { isCoaxReuseType, isDataType } from "../links/slots.ts";
@@ -306,6 +307,16 @@ export function recorderEdits(host: WallFieldHost, closetKey: string, all: reado
  * (closet-network.ts; Del Campo, blind test 03: "a new cabinet ... for the switch, NVR and wiring", and EDC's BOM
  * buys the JL684B and the EWR-10-22SD). A recorder with no model yet changes nothing: Plot still asks for it.
  */
+/**
+ * The owner records the cameras: `job recorder <job> owner`, or the job's words say Genetec Security Center is already
+ * the owner's ("the existing Genetec Security Center"), as the licenses read it and buy no base package. Then the new
+ * cameras go on that system and no recorder is bought. Worcester NCC (blind test set 11 job 01, B2): the license count
+ * read the note as existing while NVR-1 stayed the contractor's until the tester set it by others by hand.
+ */
+function ownerRecordsCameras(host: WallFieldHost): boolean {
+  return jobOwnerRecords(host as never) || existingGenetec(host as never);
+}
+
 export function edcRecorderClosets(host: WallFieldHost): Set<string> {
   const all = closetsOf(host);
   const keep = recorderClosets(host, all);
@@ -315,7 +326,7 @@ export function edcRecorderClosets(host: WallFieldHost): Set<string> {
     const edits = recorderEdits(host, c.key, all);
     const nvr = edits.get("nvr");
     // The owner records the cameras: the recorder is EDC's only where he said so on the box (gear set --by edc).
-    const said = jobOwnerRecords(host as never) ? nvr?.byOthers === false : nvr?.byOthers !== true;
+    const said = ownerRecordsCameras(host) ? nvr?.byOthers === false : nvr?.byOthers !== true;
     if (nvr?.model && !nvr.hidden && said) return true;
     // A recorder he added himself with its model (`gear add MDF NVRRL`, a shelf NVR on the wall).
     return [...edits.values()].some((edit) => edit.box && !edit.hidden && edit.byOthers !== true && !edit.ownerFurnished && GEAR[edit.box.id]?.kind === "nvr" && (GEAR[edit.box.id]!.partNumber.trim() || edit.model));
@@ -588,7 +599,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   // is not existing. A brand-new school's BOM read "the owner's existing PoE switch" (blind test set 7, job 02 round 2,
   // gap 12: Yonkers Community School 35, new construction, spec 1.01 b has the owner furnish the devices).
   const ownersNew = (panelWordsTheirs || (closet.setting.network === "others" && jobOwnerFurnishes(host as never))) && closet.setting.wall !== "existing" && closet.setting.rack !== "existing";
-  const ownerRecords = jobOwnerRecords(host as never);
+  const ownerRecords = ownerRecordsCameras(host);
   const net = rackFor({ closet, ...(ownersNew ? { ownersNew: true } : {}), cat6, ...(camerasOnly ? { camerasOnly: true } : {}), reused: reusedData, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, ...(ownerRecords ? { nvrTheirs: true } : nvrNew ? { nvrOurs: true } : {}), fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(ownersPanels ? { ownersPanels: true } : {}), ...(panelWordsTheirs ? { ownersRack: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), ...(ownInjector.length ? { poePlusPlus: ownInjector.length } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), ...(nvrMakers.length ? { nvrMakers } : {}), ...(nvrTag && host.devices.some((d) => eagleEyeCamera(host, d)) ? { eagleEye: true } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
   // No rack (job 63 gap 3: a small shelter closet with one switch on the wall): the rack's gear hangs on the
   // plywood instead, and the rack frame, its cable managers and its PDU are not drawn or bought.

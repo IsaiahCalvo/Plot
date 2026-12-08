@@ -6,8 +6,8 @@ import { SET_SCHEDULE_KINDS, rowCount, setScheduleOf } from "../src/document/set
 import { landAllPlans } from "../src/document/land-all.ts";
 
 const SITE = readFileSync("site.html", "utf8");
-// The load guard, not the first inline script: the Appearance script (KAL-663) sits before it in the head.
-const GUARD = [...SITE.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]!).find((code) => code.includes("unhandledrejection"))!;
+// The load guard moved out of the page to public/site-load-boot.js in #703, loaded by /site-load-boot.js before the app module (#843).
+const GUARD = readFileSync("public/site-load-boot.js", "utf8");
 
 type Node = { tagName: string; className: string; textContent: string; children: Node[]; attrs: Record<string, string>; onclick?: () => void };
 /** Just enough of a page for the inline guard: #app, body, and the listeners it adds. */
@@ -40,6 +40,8 @@ describe("bughunt 11: the test site says what is going on", () => {
   });
 
   it("replaces the page with a plain message when a file fails before the app starts", () => {
+    expect(SITE.indexOf('<script src="/site-load-boot.js"></script>')).toBeGreaterThan(-1);
+    expect(SITE.indexOf('<script src="/site-load-boot.js"></script>')).toBeLessThan(SITE.indexOf('<script type="module"'));
     const page = fakePage(false);
     page.fire("error", { target: { tagName: "SCRIPT", src: "https://host/x/assets/tool-settings-AB12.js" } });
     const text = page.words(page.app);

@@ -79,7 +79,8 @@ describe("phone Viewport mode strip layout and Done re-centering (#631)", () => 
     expect(desk).toContain("const top = phone ? PHONE_PAPER_TOP : 0;");
     expect(desk).toContain("leftViewportOnPhone");
     expect(desk).toContain("refitPhoneCanvas()");
-    expect(desk).toContain('window.addEventListener("plot:device-card-closed", onDeviceCardClosed)');
+    // #816 ties the desk's listeners to its lifetime (#843).
+    expect(desk).toContain('window.addEventListener("plot:device-card-closed", onDeviceCardClosed, { signal: lifetime.signal });');
 
     // DeskRect tracks top edge so top-chrome height changes on phone trigger refit instead of holdFit.
     expect(desk).toMatch(/type DeskRect = \{[^}]*readonly top: number;/);

@@ -1,0 +1,64 @@
+/*
+ * Home's frame on the first paint, before Plot's code runs (suite rule "Show
+ * the frame at once", issue 848): the side column and the card, in Home's
+ * places (src/styles/home.css), so nothing moves when Home paints over it.
+ * The app's first paint replaces #app, and this with it.
+ *
+ * Plain values, not the app's tokens: this file loads before the app's own
+ * styles. They are the suite greys (docs/suite/SUITE-RULES.md).
+ */
+.boot-frame {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  background: #f4f4f6;
+  pointer-events: none;
+}
+
+.boot-frame-side {
+  border-right: 1px solid #f0f0f0;
+}
+
+.boot-frame-card {
+  margin: 50px 8px 8px;
+  border: 1px solid #ececec;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+html[data-theme="dark"] .boot-frame {
+  background: #131315;
+}
+
+html[data-theme="dark"] .boot-frame-side {
+  border-right-color: #2c2c2f;
+}
+
+html[data-theme="dark"] .boot-frame-card {
+  border-color: #2c2c2f;
+  background: #1c1c1e;
+}
+
+/* Phones: Home's side becomes a band across the top and the card runs edge to edge under its head. */
+@media (max-width: 767px) {
+  .boot-frame {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 101px minmax(0, 1fr);
+  }
+
+  .boot-frame-side {
+    border-right: 0;
+    border-bottom: 1px solid #f0f0f0;
+  }
+
+  html[data-theme="dark"] .boot-frame-side {
+    border-bottom-color: #2c2c2f;
+  }
+
+  .boot-frame-card {
+    margin: 86px 0 0;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+}

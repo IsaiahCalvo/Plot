@@ -37,6 +37,8 @@ export function showHomeImport(options: {
   const dialog = document.createElement("dialog");
   dialog.className = "dialog home-import";
   dialog.setAttribute("aria-labelledby", "home-import-heading");
+  // The modal trap (modal-trap.ts) keeps Tab inside, as Survey's Create project does (issue 845).
+  dialog.setAttribute("aria-modal", "true");
   const google = googleDriveAvailable();
   dialog.innerHTML = `
     <header><h2 id="home-import-heading">${options.storageOnly ? "Connected Storage" : "New / Import"}</h2>

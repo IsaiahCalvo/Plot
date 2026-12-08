@@ -1,4 +1,5 @@
 import { reducedMotion } from "./dialog-fade.ts";
+import { holdBarsForPanelSlide } from "./bind-chrome.ts";
 
 /**
  * The left panel slides in and out from behind the rail instead of popping:
@@ -23,7 +24,7 @@ const HOST = "[data-left-panel-host]";
  */
 const HOLD_FITS_EVENT = "plot:hold-desk-fits";
 
-type Slide = { host: HTMLElement; pane: HTMLElement | null; animation: Animation; riders: Animation[] };
+type Slide = { host: HTMLElement; pane: HTMLElement | null; animation: Animation; riders: Animation[]; release: () => void };
 let current: Slide | null = null;
 
 function duration(): number {
@@ -38,12 +39,13 @@ function easing(): string {
 
 function endSlide(): void {
   if (!current) return;
-  const { host, pane, animation, riders } = current;
+  const { host, pane, animation, riders, release } = current;
   current = null;
   animation.cancel();
   riders.forEach((rider) => rider.cancel());
   host.style.removeProperty("display");
   pane?.style.removeProperty("display");
+  release();
   window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: false }));
 }
 
@@ -78,6 +80,10 @@ function slideRiders(host: HTMLElement, opening: boolean, width: number, timing:
 function slide(host: HTMLElement, opening: boolean, pane: HTMLElement | null): void {
   endSlide();
   if (reducedMotion() || host.closest(".is-phone")) return;
+  const timing = { duration: duration(), easing: easing() };
+  // The chrome stands where the slide ends: the dock's shift is set for there now, before the slide puts the panel back (#854).
+  const frame = host.closest<HTMLElement>("[data-app-frame]");
+  const release = frame ? holdBarsForPanelSlide(frame, opening, timing) : () => undefined;
   if (!opening) {
     // Back on screen for the slide out; the paint has hidden it already, and
     // base.css hides [hidden] with !important.
@@ -88,14 +94,14 @@ function slide(host: HTMLElement, opening: boolean, pane: HTMLElement | null): v
   if (width <= 0) {
     host.style.removeProperty("display");
     pane?.style.removeProperty("display");
+    release();
     return;
   }
   const shut = { marginLeft: `${-width}px`, clipPath: `inset(0 0 0 ${width}px)` };
   const open = { marginLeft: "0px", clipPath: "inset(0 0 0 0)" };
-  const timing = { duration: duration(), easing: easing() };
   window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: true }));
   const animation = host.animate(opening ? [shut, open] : [open, shut], { ...timing, fill: opening ? "none" : "forwards" });
-  current = { host, pane: opening ? null : pane, animation, riders: slideRiders(host, opening, width, timing) };
+  current = { host, pane: opening ? null : pane, animation, riders: slideRiders(host, opening, width, timing), release };
   animation.finished.then(
     () => {
       if (current?.animation === animation) endSlide();

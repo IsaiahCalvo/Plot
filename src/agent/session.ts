@@ -2,6 +2,8 @@ import { mkdirSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { applyAction, applyActionsHoldingAll, applyActionsHoldingSchedules, parsePlot, PlotDocumentError, serializePlot, type PlotAction, type PlotDocument } from "../document/model.ts";
 import { newProjectDocument } from "../document/new-project.ts";
+import { isNightly } from "../document/nightly.ts";
+import { NO_COMPANY } from "../document/template.ts";
 import { historyLabel, nameTheStep } from "../document/history.ts";
 import { assertSafeRelativeName, plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
 import { listPlotsInJobFolder } from "../document/files.ts";
@@ -73,12 +75,19 @@ export function openJob(root: string, ref: string): OpenJob {
   return { root, path: file, relative: path.relative(root, file), document: read.document, revision: read.revision };
 }
 
-export function newJob(root: string, input: { folder: string; name: string; now?: Date; systemsDescription?: string; jobNumber?: string }): OpenJob {
+/**
+ * Whose firm a new job's title block names. Main Plot is for any company, so a job starts with none (issue 851),
+ * as the desk's Blank document does; Eastern DataComm's comes with the Plot Nightly or when asked for by name.
+ */
+export type NewJobCompany = "edc" | "none";
+
+export function newJob(root: string, input: { folder: string; name: string; now?: Date; systemsDescription?: string; jobNumber?: string; company?: NewJobCompany }): OpenJob {
   const folder = assertSafeRelativeName(input.folder, "Job folder");
+  const company = input.company ?? (isNightly() ? "edc" : "none");
   let document: PlotDocument;
   try {
     // The desk's New Project, word for word: front Sheets, B01, default Typicals.
-    document = newProjectDocument({ name: input.name, now: input.now, systemsDescription: input.systemsDescription, jobNumber: input.jobNumber });
+    document = newProjectDocument({ name: input.name, now: input.now, systemsDescription: input.systemsDescription, jobNumber: input.jobNumber, ...(company === "none" ? { company: NO_COMPANY } : {}) });
   } catch (error) {
     throw new AgentError(error instanceof Error ? error.message : "That project name will not work");
   }

@@ -101,6 +101,7 @@ describe("a Davion-style job", () => {
     const doc = readPlot(path.join(cli.root(), FILE)).document;
     const names = legendSymbolRows(doc as never).rows.map((row) => row.name);
     expect(names).toContain("Fixed camera, exterior (CD43-E)");
-    expect(names).toContain("Fixed camera, interior (CD43)");
+    // #707 gave fixed domes their own Legend name (#843).
+    expect(names).toContain("Fixed dome camera, interior (CD43)");
   });
 });

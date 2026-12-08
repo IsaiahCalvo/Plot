@@ -50,6 +50,7 @@
     "polygon-clipping": "^0.15.7",
     "polylabel": "^2.1.0",
     "sharp": "^0.35.6",
+    "tabbable": "^6.5.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "bin": {

@@ -9,6 +9,7 @@ import {
   type TypicalOperation,
   type TypicalPart,
 } from "./typicals.ts";
+import type { TypicalSpec as TypicalWiring } from "./typical-gen/types.ts";
 
 /** Reading Typicals from a PLT or the library file. Unknown extras are dropped, never guessed. */
 
@@ -40,9 +41,15 @@ export function parseTypicalDrawing(value: unknown): TypicalDrawing {
  * copied that row opens with it split, as the library has it now.
  */
 const WHOLE_KEY_ROW = /^(JBL), (.+), (Control 126WT)$/;
+/**
+ * Library V45 to V48 (Purvis) shipped the same way, "Purvis, Dorm Remote, Color, 315-410000-131-C", so the Bill of
+ * Materials printed Maker TBD and Part Number TBD on every Purvis row (blind test set 11 job 03 bug 7). The noise
+ * sensor's number is TBD by design: its row keeps TBD there, under maker Purvis.
+ */
+const WHOLE_PURVIS_ROW = /^(Purvis), (.+), (315-[\w/-]+|TBD)$/;
 
 function healedRow(description: string, maker: string, partNumber: string): Pick<TypicalPart, "description" | "maker" | "partNumber"> {
-  const hit = !maker.trim() && !partNumber.trim() ? WHOLE_KEY_ROW.exec(description.trim()) : null;
+  const hit = !maker.trim() && !partNumber.trim() ? WHOLE_KEY_ROW.exec(description.trim()) ?? WHOLE_PURVIS_ROW.exec(description.trim()) : null;
   return hit ? { maker: hit[1]!, description: hit[2]!, partNumber: hit[3]! } : { description, maker, partNumber };
 }
 
@@ -88,6 +95,24 @@ function upgradedDrawing(drawing: TypicalDrawing, hasWiring: boolean): TypicalDr
   return drawing;
 }
 
+/**
+ * Library V48 (the Purvis rack) once ran its drawn beacon pairs, noise sensor pairs and dorm remote CAT6 as its own
+ * rows, on the tags of the Devices that really run them (blind test set 11 job 03 bug 4: "NS-02-01: ANS-2-01, PA-2-01").
+ * A job's copy opens with them marked the far Device's (CableSpec.fieldRun), as the library has them now, and with
+ * the shipped A1, U1, U3, U4 bubble cut to its own A1 and U1.
+ */
+const PURVIS_RACK = "lib-av-v48";
+const PURVIS_FIELD_RUNS = new Set(["LT", "NS", "DR"]);
+
+function healedPurvisRack<T extends Pick<Typical, "defaultCable"> & { readonly wiring?: TypicalWiring }>(libraryId: string | undefined, typical: T): T {
+  if (libraryId !== PURVIS_RACK || !typical.wiring) return typical;
+  const cables = typical.wiring.cables.map((cable) => (PURVIS_FIELD_RUNS.has(cable.id) && !cable.fieldRun ? { ...cable, fieldRun: true } : cable));
+  const spec = typical.defaultCable;
+  const ids = spec.kind === "list" ? spec.items.map((item) => `${item.cableTypeId}x${item.count}`).join(",") : "";
+  const defaultCable = spec.kind === "list" && ids === "cable-a1x1,cable-u1x1,cable-u3x1,cable-u4x1" ? { ...spec, items: spec.items.slice(0, 2) } : spec;
+  return { ...typical, defaultCable, wiring: { ...typical.wiring, cables } };
+}
+
 export function parseTypical(value: unknown): Typical {
   if (!isRecord(value)) throw new TypicalError("A Typical is damaged.");
   const id = text(value.id);
@@ -99,7 +124,7 @@ export function parseTypical(value: unknown): Typical {
     ? { library: { id: value.library.id, version: Number(value.library.version) || 1 } }
     : {};
   const wiring = value.wiring === undefined ? null : parseWiring(value.wiring);
-  return {
+  return healedPurvisRack(library.library?.id, {
     id,
     kind: value.kind,
     family,
@@ -115,7 +140,7 @@ export function parseTypical(value: unknown): Typical {
     pinned: value.pinned === true,
     ...library,
     ...(wiring ? { wiring } : {}),
-  };
+  });
 }
 
 /** A PLT from before Typicals has none. Two with one code cannot both stand. */

@@ -84,6 +84,8 @@ const LOCK_WORDS = /\bwireless\s+(?:[\w-]+\s+){0,2}lock(?!s?\s+(?:gateway|hub|co
 export function partRole(description: string): RadioRole | "lock" | null {
   if (LOCK_WORDS.test(description)) return "lock";
   // A cellular gateway (Verkada GC31-E, Q10) talks LTE to the cloud: no Device pairs with it by radio, so no reach.
+  // Purvis's Dorm Remote Gateway (V48) is wired: each dorm remote lands on one of its ports, so it has no radio reach (KAL-612 fix 178).
+  if (/\bdorm remote gateway\b/i.test(description)) return null;
   if (GATEWAY_WORDS.test(description)) return /\b(?:cellular|LTE)\b/i.test(description) ? null : "gateway";
   if (RADIO_WORDS.test(description)) return "radio";
   return null;

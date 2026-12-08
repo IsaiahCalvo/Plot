@@ -1,4 +1,4 @@
-import { emptyTitleBlock, emptyViewport, sheetTemplateOf, type Sheet, type SheetKind } from "./sheet.ts";
+import { companyFieldsOf, emptyTitleBlock, emptyViewport, sheetTemplateOf, type Sheet, type SheetKind } from "./sheet.ts";
 import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
 
 /**
@@ -65,6 +65,8 @@ function sharedTitleFields(sections: readonly SectionLike[]): Partial<Sheet["tit
     address: first((sheet) => sheet.titleBlock.address, shared),
     // The set's status stamp, so a front Sheet added later stamps like the rest.
     ...(sheets[0] ? { forRecord: sheets[0].titleBlock.forRecord, ...(sheets[0].titleBlock.stamp ? { stamp: sheets[0].titleBlock.stamp } : {}) } : {}),
+    // The set's firm, so a Cover added to a set with no firm, or another firm's, doesn't print Eastern DataComm's.
+    ...(sheets[0] ? companyFieldsOf(sheets[0].titleBlock) : {}),
   };
 }
 
