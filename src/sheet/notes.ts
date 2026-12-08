@@ -83,7 +83,7 @@ export function renderNotesListHtml(input: {
         <button type="button" class="p-btn" data-nl-add>Add keynote</button>
         <button type="button" class="p-btn" data-nl-insert-ref title="Put a page's live number in the keynote, like {sheet:riser}. Or type { in a keynote.">Insert page</button>
         <button type="button" class="p-btn ${pending ? "is-on" : ""}" data-forward="[data-place-marker]" aria-pressed="${pending}">${pending ? `Placing keynote ${pendingNumber} · Esc stops` : pickedNumber ? `Place keynote ${pickedNumber}` : "Place keynote"}</button>
-        <label class="p-check nl-puff" title="Draw a cloud around the keynote, to make it stand out on a busy plan"><input type="checkbox" data-pending-puff ${input.pendingMarkerPuff ? "checked" : ""} /><span>Puff</span></label>
+        <label class="p-check nl-puff" title="Draw a cloud around the keynote, to make it stand out on a busy plan"><input type="checkbox" data-pending-puff ${input.pendingMarkerPuff ? "checked" : ""} /><span>Cloud around it</span></label>
         <button type="button" class="p-btn" data-nl-delete title="Delete this Page's Keynotes frame and the Keynotes placed on the plan">Delete Keynotes frame</button>
       </div>
       ${retarget}
@@ -134,7 +134,7 @@ export function renderNotesToolsHtml(input: {
           <button type="button" class="${pending ? "" : "secondary"}" data-place-marker aria-pressed="${pending ? "true" : "false"}">${pending ? "Click the Viewport" : "Place Keynote"}</button>
           <label class="puff-field">
             <input type="checkbox" data-pending-puff ${input.pendingMarkerPuff || selectedMarker?.puff ? "checked" : ""} />
-            Puff
+            Cloud around it
           </label>
           ${
             selectedNote
