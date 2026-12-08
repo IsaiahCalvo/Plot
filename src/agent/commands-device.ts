@@ -48,7 +48,7 @@ import { poleTwinCode } from "../document/camera-pole-twin.ts";
 import { wallTwinCode } from "../document/camera-wall-twin.ts";
 import { wallTwinHint, wallTwinSiteCable, withPlanBuildingWalls } from "./camera-wall-rows.ts";
 import { withDeckPendants } from "./camera-deck-rows.ts";
-import { bothSpeakersHint, hornRoomCode, keepsTypicalTap, newSpeakerTap, speakerModelCode, speakerRoomCode, zoneVoltageTap } from "../document/paging-speaker-default.ts";
+import { bothSpeakersHint, hornRoomCode, keepsTypicalTap, namedTypicalSpeakerModel, newSpeakerTap, speakerModelCode, speakerRoomCode, zoneVoltageTap } from "../document/paging-speaker-default.ts";
 import { poeStationCable } from "../document/poe-station-cable.ts";
 import { isMasterStation, masterStationCode } from "../document/master-station-cable.ts";
 import { defaultCeiling, isSchoolJob } from "../document/paging-speaker-default.ts";
@@ -643,9 +643,12 @@ export function addOneSteps(root: string, given: Args): Step[] {
       // A new indoor speaker on a zone takes EDC's 25 V tap (2 W, 4 W in a cafeteria) unless he typed one (OWNCS p.7).
       // Not one typed with a LENS stock number (LENSSPKR2): it keeps its Typical's 70 V tap (Amity, blind test 04).
       const tap = made && flag(args, "tap") === undefined && !keepsTypicalTap(flag(args, "model")) ? newSpeakerTap(next, made, isWork) ?? lineTap(next, made) : null;
+      // A speaker dropped with --typical V11 buys EDC's speaker, as one on the Block's default does (set 11 job 03 bug 1).
+      const model = made && flag(args, "typical") !== undefined && !typedModel(args) ? namedTypicalSpeakerModel(next, made) : null;
       return [
         ...(made && code ? [{ type: "setDeviceLinkText", deviceId: made.id, field: "cable", text: code } as PlotAction] : []),
         ...(made && tap ? [{ type: "editScheduleField", deviceId: made.id, field: "tap", value: tap } as PlotAction] : []),
+        ...(made && model ? [{ type: "editScheduleField", deviceId: made.id, field: "model", value: model } as PlotAction] : []),
       ];
     },
   ];

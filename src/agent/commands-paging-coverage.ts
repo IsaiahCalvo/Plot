@@ -135,7 +135,7 @@ export const PAGING_COVERAGE_COMMANDS: Command[] = [
   {
     name: "paging coverage",
     usage: 'plot paging coverage <job> <sheet> [--area "x,y x,y" | "x,y x,y x,y ..."]',
-    summary: `How far each horn on a scaled plan carries a clear page (${PAGE_DB} dB from its maker's chart: a Bogen BDT30A reaches about 80 ft at 30 W, 57 ft at 15 W, 40 ft at 7.5 W). --area, two corners or an outline in Viewport inches, adds how much of that floor the horns inside reach, the spot farthest from any horn, and the rows and columns of horns a square grid takes to cover it; horns below their top tap also get that grid at the top tap, which takes fewer horns. Writes nothing.`,
+    summary: `How far each horn on a scaled plan carries a clear page (${PAGE_DB} dB from its maker's chart: a Bogen BDT30A reaches about 80 ft at 30 W, 57 ft at 15 W, 40 ft at 7.5 W; an SPT15A about 80 ft at 15 W, 57 ft at 7.5 W). --area, two corners or an outline in Viewport inches, adds how much of that floor the horns inside reach, the spot farthest from any horn, and the rows and columns of horns a square grid takes to cover it; horns below their top tap also get that grid at the top tap, which takes fewer horns. Writes nothing.`,
     run: (ctx, args) =>
       read(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));

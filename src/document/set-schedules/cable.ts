@@ -481,7 +481,31 @@ function canLegHost(typical: Typical | null | undefined, cable: WiringCable): st
 }
 
 
+/**
+ * The strobe pair of a voice-activated strobe (V36): its relay, supply and strobe are all one Device, so its 18/2 runs
+ * between them on the wall, never to the closet. Blind test set 11 job 03 bug 3 printed each beacon's pair as a run with
+ * no far end and bought 576 ft of it. The part it ends on, by its label ("Strobe Light"); null for any other cable.
+ */
+export const RELAY_LEG_PATHWAY = "Estimate: on the wall, relay to strobe";
+const RELAY_LEG_FT = 6;
+
+function relayLegEnd(typical: Typical | null | undefined, cable: WiringCable): string | null {
+  if (homeText(cable.home) || cable.inBox || cable.inRack) return null;
+  const wiring = typical?.wiring?.parts ?? [];
+  const relay = wiring.some((part) => part.kind === "pagingInterface" && part.terminals.some((t) => t.name === "70V") && part.terminals.some((t) => t.role === "relayNO"));
+  if (!relay) return null;
+  const ids = [...new Set(cable.conductors.flatMap((one) => one.to.map((ref) => ref.part)))];
+  const parts = ids.map((id) => wiring.find((part) => part.id === id));
+  if (ids.length < 2 || parts.some((part) => !part || part.byOthers || part.role === "remote")) return null;
+  return parts[parts.length - 1]!.label;
+}
+
 function canLegWhere(host: SetScheduleHost, device: Device, typical: Typical | null | undefined, cable: WiringCable): Where | null {
+  if (relayLegEnd(typical, cable)) {
+    const location = deviceField(device, "location").trim();
+    const feet = estimateFeet(RELAY_LEG_FT);
+    return { closet: location ? `${device.name}, ${location}` : device.name, length: `${feet} ft`, feet, pathway: RELAY_LEG_PATHWAY };
+  }
   if (!canLegHost(typical, cable) && !toRoomSpeaker(cable)) return null;
   // A call switch drawn alone ends at its room speaker (call-switch-pair.ts).
   const end = (!canLegHost(typical, cable) && callSwitchPairs(host as never).get(device.id)?.speaker) || device;
@@ -493,6 +517,8 @@ function canLegWhere(host: SetScheduleHost, device: Device, typical: Typical | n
 function canLegTo(host: SetScheduleHost, device: Device, typical: Typical | null | undefined, cable: WiringCable): string {
   const what = canLegHost(typical, cable);
   if (what) return `${device.name} ${what}, CAN Block`;
+  const relayEnd = relayLegEnd(typical, cable);
+  if (relayEnd) return `${device.name} ${relayEnd}`;
   // A call switch drawn alone lands on its room speaker's call input or CAN block, never the closet switch its
   // "Call Switch Input" words would match (blind test set 9 job 02 round 5 bug 1; call-switch-pair.ts).
   if (!toRoomSpeaker(cable)) return "";

@@ -1594,6 +1594,15 @@ const NYQUIST = /nyquist|\bNQ-/i;
  * (P94:P95): OWNCS hangs two SPT15A on the gym walls (blind test 2 job 08, Nyquist PA p.7, SP-3-18 and SP-3-19).
  */
 const INDOOR_HORN_ROOM = /\b(gym|gymnasium|cafeteria|cafe|auditorium|multi-?purpose|kitchen|natatorium|pool|shop|warehouse|indoor|interior)\b/i;
+/**
+ * A horn's Location that names a room inside: an apparatus or truck bay, a compressor, mechanical or boiler room, any
+ * "room", or a room number ("Compressor Room 103"). Fire station horns hang in the apparatus bay and its back rooms
+ * (blind test set 11 job 03, T-020: "directional/horn loudspeaker - ceiling mounted", in finished ceiling; Plot priced
+ * all of them as outdoor horns, bug 2). LENS's indoor horn row (LENSSPKR6) is the row for a horn under a roof.
+ */
+const HORN_INSIDE_ROOM = /\b(apparatus|bay|garage|compressor|mechanical|boiler|electrical|room|corridor|hall(way)?|lobby|locker|plant|factory|loading dock|dock)\b|\b[A-Z]?\d{2,4}[A-Z]?\b/i;
+/** Words that put a horn outside, past the exterior words: a roof, canopy, field, yard, lot or court. */
+const HORN_OUTSIDE = /\b(exterior|outside|outdoor|roof|canopy|field|yard|playground|parking|lot|courtyard|court|pole|facade|bus|drive(way)?|sidewalk|walkway)\b/i;
 
 /** Paging: a Nyquist system at its calculator's hours; other speakers at the LENS paging tool's hours by mount. */
 function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[] }[]): void {
@@ -1639,7 +1648,7 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
     if (block?.figure !== "speaker") return null;
     if (/\bHRN\b|horn/i.test(words)) {
       const where = `${deviceField(device, "location")} ${device.description}`;
-      return INDOOR_HORN_ROOM.test(where) && !EXTERIOR.test(where) ? "lens.hornIndoor" : "lens.horn";
+      return (INDOOR_HORN_ROOM.test(where) || HORN_INSIDE_ROOM.test(where)) && !HORN_OUTSIDE.test(where) ? "lens.hornIndoor" : "lens.horn";
     }
     return /wall|baffle|angled/i.test(words) ? "lens.wall" : /ceiling|drop-?in|2x2|recessed/i.test(words) ? "lens.ceiling" : null;
   };
