@@ -104,6 +104,12 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // is 21.5 in. Del Campo (blind test 03) put its i-PRO rack NVR in an EWR-10-22SD. EWR-12-22SD: 28 H x 23.375 W x
   // 23.25 D in, fits 20 in deep gear, 150 lb (Middle Atlantic EWR listings at Markertek and Full Compass, read 2026-11-17).
   RACK12D: { id: "RACK12D", kind: "rack", label: "Wall Rack, 12U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 12U, 22 in Deep, Solid Door", partNumber: "EWR-12-22SD", size: { h: 28, w: 23.375, d: 23.25 }, units: 12 },
+  // 16U: Middle Atlantic's biggest EWR, at 17 in and 22 in deep (EWR-16-17SD, EWR-16-22SD): 35.0 H x 23.4 W, 17.3 or
+  // 22.3 D in, 28 in of rack rails, 150 lb (Middle Atlantic EWR Series data sheet at CableOrganizer, read 2026-12-08: the EWR
+  // comes in 8, 10, 12 and 16 spaces). Worcester's bid replaces Chandler's cabinet with an EWR-16-22SD (blind test set 11
+  // job 02, parts list bid page 61; round 3 gap G6: --rack 16 was refused). KAL-612 fixes 182.
+  RACK16: { id: "RACK16", kind: "rack", label: "Wall Rack, 16U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 16U, 17 in Deep, Solid Door", partNumber: "EWR-16-17SD", size: { h: 35, w: 23.4, d: 17.3 }, units: 16 },
+  RACK16D: { id: "RACK16D", kind: "rack", label: "Wall Rack, 16U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 16U, 22 in Deep, Solid Door", partNumber: "EWR-16-22SD", size: { h: 35, w: 23.4, d: 22.3 }, units: 16 },
   // 18U: the rack Gamers Choice (hub job 76 gap 5) bought, Tripp Lite SRW18USDP SmartRack UPS-depth wall-mount
   // enclosure, lockable perforated front door, hinged back. 35.61 H x 23.5 W x 25.98 D in, 250 lb (Tripp Lite SRW18USDP
   // data sheet, read 2026-11-16). No EDC job bought Middle Atlantic's DWR-18. 18U wall racks on EDC jobs: Rocket 146,
@@ -425,7 +431,7 @@ export const RACKS = [GEAR.RACK12!, GEAR.RACK18!, GEAR.RACK40!, GEAR.RACK45!];
  * The rack he picks for a closet: Plot sizes it (12U, else 18U), a set size, the existing rack, by others, or none:
  * a small closet whose switch hangs on the wall or sits on a shelf, with no rack, cable manager or PDU (job 63 gap 3).
  */
-export type RackChoice = "auto" | "3" | "4" | "6" | "6e" | "10" | "12" | "18" | "18f" | "25" | "42" | "45" | "existing" | "none";
+export type RackChoice = "auto" | "3" | "4" | "6" | "6e" | "10" | "12" | "16" | "18" | "18f" | "25" | "42" | "45" | "existing" | "none";
 
 /** Who makes a closet's switches: HPE Aruba (EDC's default) or Cisco Meraki. */
 export type SwitchMaker = "aruba" | "meraki" | "eagleeye";
@@ -454,7 +460,7 @@ export function switchFor(maker: SwitchMaker | undefined, drops: number): Equipm
  * The rack each sized choice buys. "6" is saved jobs' small pick, the 8U EWR-8-17SD (KAL-627: Middle Atlantic makes no 6U
  * closed rack); "6e" is a true 6U, Echogear's EGAV-PRE6U600D; "10" the 10U EWR-10-17SD.
  */
-export const RACK_BY_CHOICE: Readonly<Record<SizedRack, Equipment>> = { "3": GEAR.RACK3!, "4": GEAR.RACK4!, "6": GEAR.RACK6!, "6e": GEAR.RACK6E!, "10": GEAR.RACK10!, "12": GEAR.RACK12!, "18": GEAR.RACK18!, "18f": GEAR.RACK18F!, "25": GEAR.RACK25F!, "42": GEAR.RACK42F!, "45": GEAR.RACK45C! };
+export const RACK_BY_CHOICE: Readonly<Record<SizedRack, Equipment>> = { "3": GEAR.RACK3!, "4": GEAR.RACK4!, "6": GEAR.RACK6!, "6e": GEAR.RACK6E!, "10": GEAR.RACK10!, "12": GEAR.RACK12!, "16": GEAR.RACK16!, "18": GEAR.RACK18!, "18f": GEAR.RACK18F!, "25": GEAR.RACK25F!, "42": GEAR.RACK42F!, "45": GEAR.RACK45C! };
 export type SizedRack = Exclude<RackChoice, "auto" | "existing" | "none">;
 
 /** The rack choice a typed part number buys ("EWR-10-17SD", "MA-EWR-10-17SD", "EGAV-PRE6U600D"), or null. */

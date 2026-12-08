@@ -238,6 +238,7 @@ export function rackFor(input: RackInput): RackOut | null {
   // Gear deeper than the 17 in EWR's 15 in (an i-PRO rack NVR, 21.5 in) takes the 22 in deep EWR of the same size.
   const deep = [...top, ...bottom].some((g) => (g.size?.d ?? 0) > EWR17_FITS_IN);
   if (deep && picked.id === GEAR.RACK12!.id) picked = GEAR.RACK12D!;
+  if (deep && picked.id === GEAR.RACK16!.id) picked = GEAR.RACK16D!;
   // The existing rack is the owner's: drawn at the size the gear needs, by others, with only EDC's gear new.
   // A small site in a new closet the owner furnishes has the owner's rack too, but a new one: "Rack (by others)".
   const newOwnersSmall = ownersSmall && input.ownersNew === true && choice !== "existing";
