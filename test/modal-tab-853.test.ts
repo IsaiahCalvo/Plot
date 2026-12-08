@@ -33,8 +33,13 @@ describe("#853: a dialog opened by a key goes back to what opened it", () => {
   const trap = read("src/shell/modal-trap.ts");
 
   it("counts Enter on a button as the keyboard, even when the button had no keyboard ring", () => {
-    expect(trap).toContain("const was = { el: outside.el, keys: outside.keys || lastInputWasKey };");
+    expect(trap).toContain("const was = { el: outside.el, keys: lastInputWasKey };");
     expect(trap).toContain('document.addEventListener("pointerdown", () => (lastInputWasKey = false), true);');
     expect(trap).toContain('if (!["Shift", "Control", "Alt", "Meta"].includes(event.key)) lastInputWasKey = true;');
+  });
+
+  it("counts a click as the mouse, even on a button the keyboard focused and left its ring on", () => {
+    expect(trap).not.toContain('matches(":focus-visible")');
+    expect(trap).toContain("const outside = active && modal.contains(active) ? lastOutside : { el: active };");
   });
 });

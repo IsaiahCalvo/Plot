@@ -908,7 +908,9 @@ let writeBars: ((atEnd?: boolean) => void) | null = null;
 let shiftShown: number | null = null;
 
 /** The dock as it stands on screen, read as the left panel's state changes, before anything moves. */
-let dockShown: { rect: DOMRect; rows: string } | null = null;
+// `copy` is taken here too: cloned after the dock refits, it kept the new rows inside the old box,
+// so on a shut at 1280 the visible copy dropped from two rows to one on the first frame (#854).
+let dockShown: { rect: DOMRect; rows: string; copy: HTMLElement } | null = null;
 
 /** Which way the dock is laid out: one row, folded, or folded onto two rows. */
 function dockRows(dock: Element): string {
@@ -918,7 +920,7 @@ function dockRows(dock: Element): string {
 function noteDockShown(frame: HTMLElement): void {
   const dock = frame.querySelector<HTMLElement>("[data-dock]");
   if (!dock || typeof requestAnimationFrame !== "function") return;
-  dockShown = { rect: dock.getBoundingClientRect(), rows: dockRows(dock) };
+  dockShown = { rect: dock.getBoundingClientRect(), rows: dockRows(dock), copy: ghostOf(dock) };
   requestAnimationFrame(() => {
     dockShown = null;
   });
@@ -929,9 +931,8 @@ function noteDockShown(frame: HTMLElement): void {
  * open). Its new shape rides with the room from the first frame and fades in, while a still copy of
  * the old one fades out where it stood, so it never jumps 63px before the panel moves (#854).
  */
-function crossFadeDock(frame: HTMLElement, dock: HTMLElement, was: DOMRect, timing: KeyframeAnimationOptions): void {
+function crossFadeDock(frame: HTMLElement, dock: HTMLElement, was: DOMRect, ghost: HTMLElement, timing: KeyframeAnimationOptions): void {
   if (typeof dock.animate !== "function" || was.width <= 0) return;
-  const ghost = ghostOf(dock);
   ghost.removeAttribute("data-dock");
   ghost.setAttribute("data-paint-kept", "");
   Object.assign(ghost.style, { position: "fixed", left: `${was.left}px`, top: `${was.top}px`, width: `${was.width}px`, height: `${was.height}px`, margin: "0", zIndex: "7", pointerEvents: "none" });
@@ -1088,7 +1089,7 @@ export function holdBarsForPanelSlide(frame: HTMLElement, opening: boolean, timi
   // The dock folds or unfolds for the end now, once, not on whichever frame the room passes its width.
   fitDockNow();
   const dock = frame.querySelector<HTMLElement>("[data-dock]");
-  if (dock && dockWas && dockRows(dock) !== dockWas.rows) crossFadeDock(frame, dock, dockWas.rect, timing);
+  if (dock && dockWas && dockRows(dock) !== dockWas.rows) crossFadeDock(frame, dock, dockWas.rect, dockWas.copy, timing);
   writeBars?.(true);
   const by = was - shiftNow();
   // Opening, the room narrows and held the bar in by its max width on each frame, so the tools moved

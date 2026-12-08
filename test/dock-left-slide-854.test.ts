@@ -37,8 +37,13 @@ describe("#854 at 1280: a dock that changes rows fades into its new shape", () =
   });
 
   it("fades a still copy of the old rows out where they stood, and the new rows in as they ride", () => {
-    expect(chrome).toContain("if (dock && dockWas && dockRows(dock) !== dockWas.rows) crossFadeDock(frame, dock, dockWas.rect, timing);");
+    expect(chrome).toContain("if (dock && dockWas && dockRows(dock) !== dockWas.rows) crossFadeDock(frame, dock, dockWas.rect, dockWas.copy, timing);");
     expect(chrome).toContain('ghost.removeAttribute("data-dock");');
     expect(chrome).toContain("dock.animate([{ opacity: 0 }, { opacity: 1 }], timing);");
+  });
+
+  it("copies the old rows before the dock refits, so the copy that fades out keeps them", () => {
+    expect(chrome).toContain("dockShown = { rect: dock.getBoundingClientRect(), rows: dockRows(dock), copy: ghostOf(dock) };");
+    expect(chrome).not.toContain("const ghost = ghostOf(dock);");
   });
 });

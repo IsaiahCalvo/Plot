@@ -80,10 +80,11 @@ function trap(modal: HTMLElement): void {
   const fromMenu = recentMenuSpot();
   // A dialog that put the caret in itself before the trap came (Keyboard shortcuts, About) goes back to what had it before.
   const active = document.activeElement;
-  // Opened by a key (Enter on a button the mouse focused, a shortcut) counts as the keyboard too: closing
-  // by Escape or by Enter on Cancel went to the plan, not back to Issue Revision (#853).
-  const outside = active && modal.contains(active) ? lastOutside : { el: active, keys: active instanceof HTMLElement && active.matches(":focus-visible") };
-  const was = { el: outside.el, keys: outside.keys || lastInputWasKey };
+  // How this open happened decides it, not the opener's ring: a key (Enter on a button the mouse focused,
+  // a shortcut) is the keyboard, so Escape went back to Issue Revision and not the plan; a click is the
+  // mouse, even on a button the keyboard focused before, which kept its ring and sent focus back (#853).
+  const outside = active && modal.contains(active) ? lastOutside : { el: active };
+  const was = { el: outside.el, keys: lastInputWasKey };
   // A repaint can swap a dialog for its copy while the old one is still up:
   // the copy goes back where the dialog it replaces would have, not to
   // whatever had the focus when the copy came.
@@ -176,8 +177,8 @@ let lastReleased: { name: string; homing: { home: ReturnType<typeof returnSpot>;
 /** Whether the last thing he did was press a key, not point: a dialog opened by a key goes back where it came from. */
 let lastInputWasKey = false;
 
-/** What had the focus last outside any dialog, and whether the keyboard put it there. */
-let lastOutside: { el: Element | null; keys: boolean } = { el: null, keys: false };
+/** What had the focus last outside any dialog. */
+let lastOutside: { el: Element | null } = { el: null };
 
 /** Called once from `main.ts`. */
 export function bindModalTraps(): void {
@@ -187,7 +188,7 @@ export function bindModalTraps(): void {
     "focusin",
     (event) => {
       const el = event.target;
-      if (el instanceof HTMLElement && !el.closest(MODAL)) lastOutside = { el, keys: el.matches(":focus-visible") };
+      if (el instanceof HTMLElement && !el.closest(MODAL)) lastOutside = { el };
     },
     true,
   );
