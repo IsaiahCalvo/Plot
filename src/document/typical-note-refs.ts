@@ -16,10 +16,16 @@ const SCHNEIDER_PAGES = /\bSEC-([A-Z]) series drawings\b/g;
 /** What a set with no page in that Section says instead. */
 const PLAIN: Record<string, string> = { N: "the Camera Schedule", K: "the Intercom Schedule" };
 
+/** The schedule a Section's pages stand for, found wherever it prints: a short Camera Schedule rides a G page (G07 on the sample school). */
+const SCHEDULE_OF: Record<string, string> = { N: "schedule:camera" };
+
 function pagesOf(host: NoteRefHost, letter: string): string {
   // The camera note means the Camera Schedule's pages, not the Storage and Bandwidth page beside them.
   const narrowed = letter === "N" ? { ...host, sections: host.sections.map((section) => (section.letter === "N" ? { ...section, sheets: section.sheets.filter((sheet) => sheet.sheetTable?.kind !== "storage") } : section)) } : host;
-  const hit = resolveRef(narrowed, "sheets", letter);
+  const own = resolveRef(narrowed, "sheets", letter);
+  // No page in the Section: the schedule may ride a page of another Section (issue 843: N1's note lost G07).
+  const schedule = SCHEDULE_OF[letter];
+  const hit = own.ok || !schedule ? own : resolveRef(host, "sheet", schedule);
   // "Sheet N01", not a bare "N01": beside a detail headed "Camera Type N16" it read as a Typical the job lacks (hub, Clifton, 2026-11-12).
   return hit.ok ? `${/[ ,]/.test(hit.text) ? "Pages" : "Page"} ${hit.text}` : PLAIN[letter] ?? `the ${letter} Pages`;
 }

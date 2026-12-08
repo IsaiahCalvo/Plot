@@ -12,6 +12,8 @@
     <!-- Appearance (src/shell/appearance.ts): the mode is on <html> before the
          first paint, so the page never flashes the wrong one. -->
     <script src="/appearance-boot.js"></script>
+    <!-- Home's frame on the first paint, before the code runs (issue 848). -->
+    <link rel="stylesheet" href="/boot-frame.css" />
     <!-- Bughunt 11: the page says what is going on while Plot loads, and when a
          file fails to load, instead of staying blank. Inline, so it works with
          every other file missing. The app's first paint replaces #app. -->
@@ -24,10 +26,10 @@
       .boot-note button, .load-banner button { font: inherit; font-weight: 600; padding: 7px 16px; border-radius: 6px; border: 0; background: #0062e6; color: #fff; cursor: pointer; }
       .load-banner { position: fixed; z-index: 2147483647; top: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); box-sizing: border-box; display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 8px; background: #fff; border: 1px solid #e3b4b4; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); font: 14px/1.4 system-ui, sans-serif; color: #1c2430; }
       @keyframes boot-show { to { opacity: 1; } }
-      /* While Plot loads: Survey's quiet loading look (QuietLoading.jsx, owner 2026-11-27 "Survey needs
+      /* While Plot loads: Survey's quiet loading look, over Home's frame (boot-frame.css) (QuietLoading.jsx, owner 2026-11-27 "Survey needs
          to be treated as the standard"). Nothing for 300ms, so a fast load shows nothing, then a thin
          120px bar over one small grey line, fading in together. */
-      .boot-note.is-quiet { display: flex; flex-direction: column; align-items: center; gap: 14px; position: fixed; inset: 0; margin: 0; max-width: none; justify-content: center; box-sizing: border-box; opacity: 0; animation: boot-in 220ms ease-out 300ms forwards; }
+      .boot-note.is-quiet { z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 14px; position: fixed; inset: 0; margin: 0; max-width: none; justify-content: center; box-sizing: border-box; opacity: 0; animation: boot-in 220ms ease-out 300ms forwards; }
       .boot-note.is-quiet h1 { margin: 0; font: 400 13px/18px "Geist", system-ui, -apple-system, "Segoe UI", sans-serif; color: #666666; }
       .boot-note.is-quiet .boot-slow { max-width: 440px; margin: 0; font-size: 13px; line-height: 18px; color: #666666; }
       .boot-bar { position: relative; width: 120px; height: 3px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, #666666 22%, transparent); }
@@ -55,6 +57,7 @@
         <h1>Loading Plot…</h1>
         <p class="boot-slow">Still loading. The first visit downloads about 5 MB, so a slow connection can take a while.</p>
       </div>
+      <div class="boot-frame" aria-hidden="true"><div class="boot-frame-side"></div><div class="boot-frame-card"></div></div>
     </div>
     <script type="module" src="/src/demo/site-entry.ts"></script>
   </body>

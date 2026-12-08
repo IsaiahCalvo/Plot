@@ -137,7 +137,10 @@ export function dxfRecords(tags: readonly DxfTag[]): DxfRecord[] {
 
 /** Value lookups over one record's tags (CADCraft's `T`). */
 export class Tags {
-  constructor(readonly list: readonly DxfTag[]) {}
+  readonly list: readonly DxfTag[];
+  constructor(list: readonly DxfTag[]) {
+    this.list = list;
+  }
   num(code: number, fallback = 0): number {
     const tag = this.list.find((t) => t.code === code);
     const n = tag ? Number(tag.value) : Number.NaN;

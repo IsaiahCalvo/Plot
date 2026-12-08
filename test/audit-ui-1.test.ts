@@ -81,7 +81,8 @@ describe("the wall layout's plywood", () => {
       expect(labels.length).toBe(sheets.length);
       labels.forEach((label, k) => {
         const sheet = sheets[k]!;
-        expect(label.s).toBe("Fire-Rated Plywood, 8'x4' (HxW) (by others)");
+        // #709 revised the label (#843).
+        expect(label.s).toBe(`3/4" Fire-Rated Plywood, 8' x 4' (HxW), by others`);
         expect(label.anchor ?? "start").toBe("start");
         expect(label.x).toBeGreaterThan(sheet.x);
         expect(label.x).toBeLessThan(sheet.x + sheet.w / 4);

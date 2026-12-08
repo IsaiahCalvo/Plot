@@ -90,8 +90,10 @@ describe("a job's seven 280 ft camera runs on the BOM and in the combined workbo
 
   it("puts the Patching Schedule in the combined workbook with its own export's rows", () => {
     const plot = doc();
-    const rows = patchingTableOf(plot);
+    // #816 made both exports use the grid rows (#843): Cable and Typical last, Description left blank where none was typed.
+    const rows = patchingTableOf(plot, "grid");
     expect(rows.length).toBeGreaterThan(1);
+    expect(rows[0]!.slice(-2)).toEqual(["Cable", "Typical"]);
     const book = sheetjs.read(serializeAllSchedulesBook(plot), { type: "array" });
     expect(book.SheetNames).toContain(PATCHING_TITLE);
     const shown = sheetjs.utils.sheet_to_json<string[]>(book.Sheets[PATCHING_TITLE]!, { header: 1, raw: false, defval: "" });

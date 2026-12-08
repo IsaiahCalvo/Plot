@@ -144,7 +144,7 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
         </div>
       </div>
       <div class="tb-brand">
-        ${brandHead(tb.companyName, field("companyName"))}<span${field("companyAddress")}>${esc(tb.companyAddress)}</span><br><span${field("companyPhone")}>${esc(tb.companyPhone)}</span> · <span${field("companySite")}>${esc(tb.companySite)}</span></div>
+        ${brandHead(tb.companyName, field("companyName"))}<span${field("companyAddress")}>${esc(tb.companyAddress)}</span><br><span${field("companyPhone")}>${esc(tb.companyPhone)}</span>${tb.companyPhone.trim() && tb.companySite.trim() ? " · " : ""}<span${field("companySite")}>${esc(tb.companySite)}</span></div>
         <div class="legal"${field("legalLine")}>${esc(tb.legalLine)}</div>
       </div>
       ${titleBlockLinesSvg()}
@@ -156,8 +156,9 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
  * (print-title-block-parts.ts layoutBrand prints the same), so a set for any contractor carries its own name.
  */
 function brandHead(name: string | undefined, attrs: string): string {
-  const firm = name?.trim() || DEFAULT_COMPANY_NAME;
-  if (isEdcCompany(name)) return `<img src="${esc(EDC_LOGO_SRC)}" alt="Eastern DataComm" />
+  const edc = isEdcCompany(name);
+  const firm = edc ? name?.trim() || DEFAULT_COMPANY_NAME : (name ?? "").trim();
+  if (edc) return `<img src="${esc(EDC_LOGO_SRC)}" alt="Eastern DataComm" />
         <div class="contact"><span${attrs}>${esc(firm)}</span><br>`;
   return `<div class="firm"${attrs}>${esc(firm)}</div>
         <div class="contact">`;

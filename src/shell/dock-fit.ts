@@ -33,6 +33,8 @@ function fitDock(now = false): void {
     return;
   }
   if (!now && dock.closest(".is-props-gliding")) return;
+  // The left panel's slide too (#854): the dock folds for its end once, as the slide starts.
+  if (!now && dock.closest(".is-left-sliding")) return;
   dock.classList.remove("is-fold", "is-wrap");
   // A short canvas (a schedule's table docked under it at 800 px) folds the dock to its one row too: two rows
   // of tools stood on a fifth of the Sheet that was left (second-path walk, 2026-11-10).

@@ -187,12 +187,15 @@ describe("AV in the built-in Typicals library", () => {
     const { typicalGenInput } = await import("../src/document/typical-gen-input.ts");
     const { TYPICAL_KIND_INFO } = await import("../src/document/typicals.ts");
     const av = builtinTypicalsLibrary().typicals.filter((t) => t.kind === "av");
-    expect(av.map((t) => `${t.family}${t.number}`)).toEqual(AV_TYPICALS.map((t) => t.code));
+    // #843: the library also ships V90, V91, V93, V94 and V95. V90 and V95 are "AV Type"; V91, V93 and V94 are "Paging Type".
+    expect(av.map((t) => `${t.family}${t.number}`)).toEqual([...AV_TYPICALS.map((t) => t.code), "V90", "V91", "V93", "V94", "V95"]);
     expect(TYPICAL_KIND_INFO.av.section).toBe("V");
     for (const t of av) {
       const spec = typicalGenInput(t)!;
       // The render's title is the Typical's heading, subtitle and all ("Paging Type V1 Detail: Ceiling Speaker").
-      expect(spec.title).toMatch(/^Paging Type V\d+ Detail: \S/);
+      const code = `${t.family}${t.number}`;
+      const prefix = code === "V90" || code === "V95" ? "AV" : "Paging";
+      expect(spec.title).toMatch(new RegExp(`^${prefix} Type ${code} Detail: \\S`));
       expect(findCollisions(generateTypical(spec).drawing)).toEqual([]);
     }
   });
