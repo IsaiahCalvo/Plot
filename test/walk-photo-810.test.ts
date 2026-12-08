@@ -21,6 +21,19 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 /** A JPEG header with a 3 x 2 frame: enough for the size reader. */
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x02, 0x00, 0x03, 0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, 0xff, 0xd9]);
 
+/** The same JPEG with an 80 KB APP1 block (big EXIF, a thumbnail) before its frame: the size sits past the first 72 KB. */
+function bigHeaderJpeg(): Uint8Array {
+  const body = 80_000;
+  // A segment's length is two bytes, so 80 KB goes in two segments.
+  const half = body / 2;
+  const segment = (fill: number) => { const seg = new Uint8Array(4 + half); seg.set([0xff, 0xe1, ((half + 2) >> 8) & 0xff, (half + 2) & 0xff]); seg.fill(fill, 4); return seg; };
+  const parts = [JPEG.slice(0, 2), segment(1), segment(2), JPEG.slice(2)];
+  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let at = 0;
+  for (const part of parts) { out.set(part, at); at += part.length; }
+  return out;
+}
+
 async function walk(name: string, media: { mediaId: string; kind: string; file: string; caption?: string; bytes: Uint8Array }[]): Promise<string> {
   const made = await PDFDocument.create();
   made.addPage([1224, 792]);
@@ -67,6 +80,16 @@ describe("a walk's photo fills the Photo field (#810)", () => {
     expect(photo).not.toBeNull();
     expect(photo.image).toMatchObject({ mimeType: "image/png", widthPx: 1, heightPx: 1, bytesBase64: PNG.toString("base64") });
     expect(photo.note).toBe("Mount left of conduit");
+  });
+
+  it("reads a JPEG whose size sits past a big header block", async () => {
+    const big = bigHeaderJpeg();
+    expect(imageSize(big)).toEqual({ width: 3, height: 2 });
+    await ok("job", "new", "Big", "--name", "Big");
+    await ok("job", "import-kvjob", "Big", await walk("big", [{ mediaId: "p1", kind: "photo", file: "media/p1.jpg", bytes: big }]));
+    const after = docOf("Big");
+    const device = after.devices.find((entry) => entry.suiteId === "sd-1")!;
+    expect(photoOf(after, device.id)?.image).toMatchObject({ mimeType: "image/jpeg", widthPx: 3, heightPx: 2 });
   });
 
   it("leaves the field empty when the walk has no picture", async () => {

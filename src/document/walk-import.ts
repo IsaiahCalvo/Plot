@@ -346,7 +346,11 @@ function walkPhoto(found: readonly JobAttachment[]): { mimeType: string; bytesBa
     let head: Uint8Array;
     try { head = decodeUnderlayBytes(entry.bytesBase64.slice(0, 96_000)); } catch { continue; }
     const mimeType = imageMime(head);
-    const size = mimeType ? imageSize(head) : null;
+    let size = mimeType ? imageSize(head) : null;
+    // A JPEG with a big ICC profile or XMP block puts its size past the cut: read the whole file then.
+    if (mimeType && !size && entry.bytesBase64.length > 96_000) {
+      try { size = imageSize(decodeUnderlayBytes(entry.bytesBase64)); } catch { size = null; }
+    }
     if (!mimeType || !size || size.width <= 0 || size.height <= 0) continue;
     return { mimeType, bytesBase64: entry.bytesBase64, widthPx: size.width, heightPx: size.height, source: entry.file ?? "", note: (entry.caption ?? "").trim() };
   }
