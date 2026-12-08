@@ -13,7 +13,7 @@
 import "../styles/save-guard.css";
 import { parsePlotValue, type PlotDocument } from "../document/model.ts";
 import { jsonBody } from "../document/save-body.ts";
-import { saveDotClass, saveState, saveWord } from "./contracts.ts";
+import { saveState } from "./contracts.ts";
 import { renderSaveStateHtml, saveDetailsShown, setSaveDetailsOpen } from "./title-bar.ts";
 import { jobLock } from "./job-lock.ts";
 import { hideBanner, pulseBanner, showBanner } from "./save-banner.ts";
@@ -422,11 +422,6 @@ function paintSaveState(): void {
     el.outerHTML = html;
   }
   if (hadFocus) document.querySelector<HTMLElement>("[data-save-chip]")?.focus({ preventScroll: true });
-  for (const el of document.querySelectorAll(".phone-chip-save")) {
-    el.textContent = saveWord(value);
-    const dot = el.previousElementSibling;
-    if (dot?.classList.contains("save-dot")) dot.className = `save-dot ${saveDotClass(value)}`;
-  }
 }
 
 /**

@@ -78,17 +78,17 @@ export function issueButtonHtml(document: PlotDocument, busy: boolean): string {
 }
 
 /**
- * The save state, Share (with Export in it), Issue and your picture. They sit at the right end of the
+ * Share (with Export in it), Issue and your picture, the save state a dot on your picture (owner
+ * 2026-12-08: no separate save chip in any app; the dot on the picture carries it, as Survey's). They sit at the right end of the
  * tab strip across the top (open-tabs.ts), as Survey keeps Export and the account at the top right, so
  * they show with the panel open or shut. On the phone, the panel's drawer carries them (bind-chrome.ts
  * moves this block there).
  */
 export function headActionsHtml(input: { document: PlotDocument; busy: boolean }): string {
   return `<div class="head-actions" data-head-actions>
-        ${renderSaveStateHtml()}
         ${slot("head-share", headShareHtml(undefined, input.busy))}
         ${issueButtonHtml(input.document, input.busy)}
-        ${slot("head-account", headAccountHtml())}
+        <span class="head-face">${slot("head-account", headAccountHtml())}${renderSaveStateHtml()}</span>
       </div>`;
 }
 
