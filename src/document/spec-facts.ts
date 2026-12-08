@@ -45,6 +45,8 @@ const BOX = /back ?box|back ?can|junction box|gang box|j-box|\bbox\b|recessed|mo
  * "Battery" for a battery device (ruling 2026-10-03). Whole words only: the
  * old /vac/ read "Evacuate" on X4's button box as a voltage.
  */
+/** A note that names the power or voltage TBD: "Dorm remote power: TBD", "LED ring voltage: TBD". */
+const POWER_TBD = /\b(power|voltage)\b[^.:]{0,40}:\s*TBD\b/i;
 const VOLTS = /\d+(\.\d+)? ?v(dc|ac)?\b|\bv(dc|ac)\b|\bpoe\b|802\.3|\bbatter(y|ies)\b/i;
 
 type Host = PlotLike & { readonly devices: readonly Device[]; readonly stencil?: Stencil; readonly typicals?: readonly Typical[] };
@@ -184,7 +186,11 @@ export function missingFacts(host: Host & { readonly stencil: Stencil }, device:
       // The Device's own words: "Cellular Gateway with 90 W PoE injector", Location "power: 120 V outlet on the pole" (Haledon, hub job 88).
       VOLTS.test(`${device.description ?? ""} ${deviceField(device, "location")}`) ||
       // A battery lock says so in its notes: "The lock runs on four AA batteries" (Mt Vernon gap 2, an owner's ENGAGE BE467F).
-      /\bbatter(y|ies)\b/i.test([...(typical?.notes ?? []), ...(wiring?.notes?.paragraphs ?? [])].join(" ")),
+      /\bbatter(y|ies)\b/i.test([...(typical?.notes ?? []), ...(wiring?.notes?.paragraphs ?? [])].join(" ")) ||
+      // A Typical that marks its power TBD on purpose, as a part number Plot prints TBD: no source gives it yet, and its
+      // note says whom to get it from ("Dorm remote power: TBD. Get from Purvis whether the DRG port powers it.", V46;
+      // blind test set 11 job 03 bug 6). The printed detail says TBD, so Issue does not fail on it.
+      POWER_TBD.test([...(typical?.notes ?? []), ...(wiring?.notes?.paragraphs ?? [])].join(" ")),
     cable: hasCable(device, typical),
     label: !!typical?.cableLabelRule.trim() || noCable(device, typical),
     termination:

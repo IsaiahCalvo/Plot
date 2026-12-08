@@ -145,10 +145,13 @@ export function setSchedulesInSet(host: ScheduleSheetHost & { readonly sections:
   // schedules its Sheets carry (a fresh Set each time, so a caller may change its own). A schedule has a row or
   // not by the job's Devices, cables and parts, never by a Sheet.
   const reads = jobReads(host);
-  const sheets = [...setSchedulesOnSheets(host.sections)].sort().join(",");
+  const gone = detachedRiders(host.sections);
+  const sheets = `${[...setSchedulesOnSheets(host.sections)].sort().join(",")}|${[...gone].sort().join(",")}`;
   const hit = inSetCache.find((one) => one.sheets === sheets && one.reads.length === reads.length && one.reads.every((value, index) => value === reads[index]));
   if (hit) return new Set(hit.on);
   const on = setSchedulesInSetNow(host);
+  // A short schedule that rode a page he detached is in his Shapes now: no page of its own, no ride on another (issue 843).
+  for (const kind of gone) on.delete(kind);
   inSetCache.unshift({ reads, sheets, on });
   if (inSetCache.length > 4) inSetCache.pop();
   return new Set(on);
@@ -178,6 +181,13 @@ function setSchedulesInSetNow(host: ScheduleSheetHost & { readonly sections: rea
     if (rowCount(tableOf(table, kind)) > 0 || (onSheets.has(kind) && isScheduleKept(host, kind))) on.add(kind);
   }
   return on;
+}
+
+/** The short schedules that rode a page he detached (recipes/detach.ts): their words are his Shapes on that page. */
+export function detachedRiders(sections: readonly SectionLike[]): Set<SetScheduleKind> {
+  const gone = new Set<SetScheduleKind>();
+  for (const section of sections) for (const sheet of section.sheets) for (const kind of sheet.detachedFrom?.riders ?? []) if (isSetScheduleKind(kind)) gone.add(kind);
+  return gone;
 }
 
 /** The kinds he has put on Sheets: any Sheet of that kind in the set, or one it shares. */

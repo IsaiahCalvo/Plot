@@ -485,8 +485,10 @@ function drawStrip(input: DrawInput, page: BuildingPage): { items: RiserItem[]; 
     const bottom = top + band.h;
     placed.bands.set(band.floor, { top, bottom });
     // One floor line the full width and one name, however many closets share the floor (guide riser.md, item 2).
+    // It is a hairline at Schneider's 0.24 pt; the 0.72 pt weight is the closets' dashed boxes only. #709 drew it at
+    // the closet weight, three times too heavy (#843).
     const bare = input.bareFloors?.has(band.floor) ?? false;
-    if (!bare) out.push(line(u.x(U.floorInset), u.x(bottom), u.x(W - U.floorInset), u.x(bottom), u.pt(U.closetW)));
+    if (!bare) out.push(line(u.x(U.floorInset), u.x(bottom), u.x(W - U.floorInset), u.x(bottom), u.pt(U.boxW)));
     if (!bare) out.push(floorText(u, W - U.floorInset - 2, bottom - U.floorText, band.floor, input.model.floorNames, band.building));
     const foot = band.foot ?? 0;
     const up = lift(band.cols, band.h - foot);

@@ -78,12 +78,12 @@ export function homeNavHtml(selection: HomeDestination, profile?: HomeProfile): 
     <div class="home-side-foot">
       <div class="home-desktop-archive">${button("archive", "Archive", "clock")}</div>
       <details class="home-profile">
-        <summary aria-label="Account menu"><span class="home-avatar" style="background-color:${fill}" aria-hidden="true">${esc(initials)}</span><span><strong>${esc(name)}</strong><small>${profile?.online ? "Synced" : "On this device"}</small></span></summary>
-        <div class="home-profile-menu">
-          <button type="button" class="p-btn is-ghost" data-home-settings>Settings / Account</button>
-          <button type="button" class="p-btn is-ghost" data-home-storage>Connected Storage</button>
-          <div class="home-phone-archive">${button("archive", "Archive", "clock")}</div>
-          ${email ? '<button type="button" class="p-btn is-ghost" data-suite-sign-out>Sign out</button>' : '<button type="button" class="p-btn is-ghost" data-suite-sign-in>Sign in</button>'}
+        <summary aria-label="Account menu" aria-haspopup="menu"><span class="home-avatar" style="background-color:${fill}" aria-hidden="true">${esc(initials)}</span><span><strong>${esc(name)}</strong><small>${profile?.online ? "Synced" : "On this device"}</small></span></summary>
+        <div class="home-profile-menu" role="menu" aria-label="Account">
+          <button type="button" class="p-btn is-ghost" role="menuitem" data-home-settings>Settings / Account</button>
+          <button type="button" class="p-btn is-ghost" role="menuitem" data-home-storage>Connected Storage</button>
+          <div class="home-phone-archive">${button("archive", "Archive", "clock").replace("<button ", '<button role="menuitem" ')}</div>
+          ${email ? '<button type="button" class="p-btn is-ghost" role="menuitem" data-suite-sign-out>Sign out</button>' : '<button type="button" class="p-btn is-ghost" role="menuitem" data-suite-sign-in>Sign in</button>'}
         </div>
       </details>
     </div>

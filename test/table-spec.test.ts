@@ -23,10 +23,12 @@ beforeAll(async () => {
 }, 120000);
 
 describe("the table specs", () => {
-  it("has one spec for every table the pane opens, 20 in all", () => {
+  it("has one spec for every table the pane opens, 21 in all", () => {
     expect(TABLE_SPECS.map((spec) => spec.id)).toEqual([...OPEN_SCHEDULE_KINDS]);
-    expect(TABLE_SPECS).toHaveLength(20);
-    expect(new Set(TABLE_SPECS.map((spec) => spec.title)).size).toBe(20);
+    // #706 added the RF schedule (#843).
+    expect(TABLE_SPECS).toHaveLength(21);
+    expect(new Set(TABLE_SPECS.map((spec) => spec.title)).size).toBe(21);
+    expect(TABLE_SPECS.map((spec) => spec.title)).toContain("RF / Cellular / DAS Schedule");
     for (const spec of TABLE_SPECS) expect(spec.sheetName.length).toBeLessThanOrEqual(31);
   });
 
@@ -62,9 +64,11 @@ describe("the table specs", () => {
 });
 
 describe("the Schedules pane and the grid", () => {
-  it("lists 20 tables on the Sample School, Enclosure and Board among them", () => {
+  it("lists 21 tables on the Sample School, Enclosure and Board among them", () => {
     const html = renderSchedulesListHtml({ document: doc, open: null });
-    expect(html.match(/data-open-schedule="/g)).toHaveLength(20);
+    // #706 added the RF schedule (#843).
+    expect(html.match(/data-open-schedule="/g)).toHaveLength(21);
+    expect(html).toContain('data-open-schedule="rf"');
     expect(html).toContain('data-open-schedule="enclosure"');
     expect(html).toContain("Enclosure Schedule");
     expect(html).toContain("Board and Power Supply");

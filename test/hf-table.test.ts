@@ -16,9 +16,11 @@ import { cellPlan, nextEditableCell, printedCellAt, printedRows } from "../src/s
 const repo = path.resolve(import.meta.dirname, "..");
 const doc = sampleSchool(readFileSync(path.join(repo, "scripts/demo/demo-floor-plan.pdf")), readFileSync(path.join(repo, "scripts/demo/demo-aerial.png")));
 
-function cellIn(sheetId: string, header: string, row = 0) {
+// Since #706 the Camera Schedule prints on G07 with another schedule, so the first camera row, not row 0 (#843).
+function cellIn(sheetId: string, header: string, kind?: string) {
   const sheet = findSheet(doc, sheetId)!;
-  const one = printedRows(doc, sheet)[row]!;
+  const rows = printedRows(doc, sheet);
+  const one = (kind ? rows.find((row) => row.kind === kind) : rows[0])!;
   const col = one.columns.findIndex((column) => column.header === header);
   expect(col).toBeGreaterThanOrEqual(0);
   return { sheet, cell: printedCellAt(doc, sheet, one.lefts[col]! + 0.01, one.y + one.h / 2)! };
@@ -26,7 +28,7 @@ function cellIn(sheetId: string, header: string, row = 0) {
 
 describe("a printed schedule cell finds the grid's cell", () => {
   it("a Camera Schedule Location edits the camera's Location through the grid", () => {
-    const { cell } = cellIn("N1", "Location");
+    const { cell } = cellIn("G7", "Location", "camera");
     const plan = cellPlan(doc, cell);
     expect(plan.mode).toBe("edit");
     if (plan.mode !== "edit") return;
@@ -36,21 +38,21 @@ describe("a printed schedule cell finds the grid's cell", () => {
   });
 
   it("a part number Plot works out points at the camera's Typical", () => {
-    const { cell } = cellIn("N1", "Manufacturer");
+    const { cell } = cellIn("G7", "Manufacturer", "camera");
     const plan = cellPlan(doc, cell);
     expect(plan.mode).toBe("source");
     if (plan.mode !== "source") return;
     expect(plan.go?.kind).toBe("typical");
-    expect(plan.words).toMatch(/^Plot reads this from Typical \S+\. Change it on the Typical\.$/);
+    expect(plan.words).toBe("Plot reads this from Typical N1. Change it on the Typical.");
   });
 
   it("Tab skips Plot's own cells", () => {
-    const { cell } = cellIn("N1", "Location");
+    const { cell } = cellIn("G7", "Location", "camera");
     expect(nextEditableCell(doc, cell, 1)?.column.header).toBe("Block Description");
   });
 
   it("a Cable Schedule cell and a shared Access schedule cell find their grid rows", () => {
-    for (const [sheet, kind] of [["G1", "access"], ["G4", "cable"], ["G5", "av"], ["G6", "bom"], ["N1", "camera"]] as const) {
+    for (const [sheet, kind] of [["G1", "access"], ["G4", "cable"], ["G5", "av"], ["G6", "bom"], ["G7", "camera"]] as const) {
       const rows = printedRows(doc, findSheet(doc, sheet)!).filter((row) => row.kind === kind);
       expect(rows.length, `${sheet} ${kind}`).toBeGreaterThan(0);
       const view = gridViewOf(doc, kind);

@@ -1,4 +1,5 @@
 import type { PlotDocument } from "../model.ts";
+import { existingGenetec } from "../genetec-existing.ts";
 import { callSwitchPairs } from "../call-switch-pair.ts";
 import { withAlternateLabor, type AlternateLabor } from "./alternates.ts";
 import { namesOtherHead, nyquistAddOn } from "../systems/paging-addon.ts";
@@ -44,6 +45,7 @@ import { clockDevices, isNetworkSynced, isWireless } from "../systems/clock-role
 import { ATS_INTEGRATOR_ID, integratorOnlyIds } from "../systems/lens-sign-typicals.ts";
 import { typicalOfDevice } from "../systems/host.ts";
 import { isAmplifier, isVolumeControl, zoneFeeds } from "../systems/paging-zones.ts";
+import { isDormRemote, isNoiseSensor } from "../systems/paging-purvis-head.ts";
 import { intrusionPlan, intrusionRole, isWiredHead, isWirelessRole, type IntrusionRole } from "../systems/intrusion-points.ts";
 import { isTamperTypical } from "../typicals-builtin-plain.ts";
 import { accessButtonKind } from "../access-button-typical.ts";
@@ -229,6 +231,8 @@ class Tally {
   private readonly claimed = new Map<string, { system: string; qty: number }>();
   /** The panel family the Mercury rows' words name, when every board on them is Lenel or AMAG ("Lenel", "AMAG or Lenel"). */
   family: string | null = null;
+  /** The software the set-up rows name when they differ from the boards' family (an A1210 job: "Genetec", "Axis"). */
+  setupFamily: string | null = null;
   private readonly table: LaborTable;
   private readonly on: ReadonlySet<LaborCalculatorId> | null;
   // Plain fields, not parameter properties: the CLI bundle runs this file with Node's type stripping.
@@ -288,6 +292,7 @@ class Tally {
 
   /** A line's words: its family's, or the kinds it counts, else the rate's own. */
   private taskOf(rate: LaborRate, key: string, qty: number): string {
+    if (this.setupFamily && rate.id.startsWith("ac.setup.mercury.")) return `System set-up, ${this.setupFamily}`;
     const family = this.family ? familyTask(rate.id, this.family) : null;
     if (family) return family;
     const kinds = this.kinds.get(key);
@@ -833,6 +838,8 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
 // LenelS2 sells the same Mercury boards under its own numbers (Altronix's Trove Mercury/LenelS2 guide p8; catalog.ts
 // LENEL_*): the LNL-X controllers are hosts, the LNL-1320 (MR52) and LNL-1300 sub boards, the LNL-1100 (MR16IN) and
 // LNL-1200 (MR16OUT) I/O boards. Blind test set 6 jobs 02 and 03 listed 29 and 71 of them under No rate.
+/** An AXIS A1210 one-door controller, or the Sy-A1210G sold "Powered by Genetec" (fix 174). */
+const AXIS_A1210 = /\bA1210/i;
 const MERCURY_HEAD = /\b[LEM]P-?15\d\d\b|\bLNL-?X\d{4}\b/i;
 const MERCURY_IO = /\bMR-?16\s*(IN|OUT)|\bLNL-?1[12]00\b/i;
 const MERCURY_SUB = /\bMR-?(5\d|16|62)|\bLNL-?13[02]0\b/i;
@@ -996,7 +1003,9 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   // A Verkada controller at its door (`panel at-door`) hangs in no closet, but it is the calculator's controller all
   // the same: C26, 1 h an AC12, and C34 for a new CAT 6 to it (Ringwood, blind test 2 round 4 job 07 bug 3: no hours).
   // An AXIS A1210 over its door is the same one-door controller on its own CAT6 (blind test set 11 job 01): the same line.
-  const atDoor = doc.devices.filter((device) => isPanelDevice(doc.stencil, device) && panelAtDoor(device) && isWork(device) && !ctx.handled.has(device.id) && /\bAC(12|42|43|62)\b|A1210/i.test(deviceField(device, "model")));
+  const atDoor = doc.devices.filter((device) => isPanelDevice(doc.stencil, device) && panelAtDoor(device) && isWork(device) && !ctx.handled.has(device.id) && (/\bAC(12|42|43|62)\b/i.test(deviceField(device, "model")) || AXIS_A1210.test(deviceField(device, "model"))));
+  // An A1210 runs on Axis's or Genetec's software, never Verkada's: its set-up takes the rows of every other system (B1).
+  const axisDoors = [...atDoor.filter((device) => AXIS_A1210.test(deviceField(device, "model"))).map((device) => deviceField(device, "model")), ...newBoards.filter(({ item }) => AXIS_A1210.test(item.partNumber)).map(({ item }) => item.partNumber)];
   const anyNew = newBoards.length + atDoor.length > 0;
   if (doors + monitors === 0 && !anyNew) return;
   const head = (rate: string, qty: number) => t.add(rate, qty);
@@ -1054,6 +1063,7 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
       if (model) t.add(`ac.board.ac${model}`, 1, item.tag);
       else if (MERCURY_IO.test(item.partNumber)) t.add("ac.board.io", 1, item.tag);
       else if (heads.includes(item) && tier) t.add(tier, 1, item.tag);
+      else if (AXIS_A1210.test(item.partNumber)) t.add("ac.board.axis", 1, item.tag);
       else if (!MERCURY_SUB.test(item.partNumber) && !AMAG_ELEV.test(item.partNumber)) t.miss("Access Control", `Controller ${item.partNumber || item.description}`, item.tag, "No EDC calculator gives hours for this controller.");
     }
   }
@@ -1068,8 +1078,9 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   }
   for (const device of atDoor) {
     ctx.handled.add(device.id);
-    // An A1210 takes the AC12's row: one door over its door on PoE+, the same hour (an owner's call, fix 174).
-    t.add(`ac.board.ac${/\bAC(12|42|43|62)\b/i.exec(deviceField(device, "model"))?.[1] ?? "12"}`, 1, ctx.tag(device));
+    // An A1210 takes its own row, the calculator's 2-door controller for a system that is not Verkada (rates.ts ac.board.axis).
+    if (AXIS_A1210.test(deviceField(device, "model"))) t.add("ac.board.axis", 1, ctx.tag(device));
+    else t.add(`ac.board.ac${/\bAC(12|42|43|62)\b/i.exec(deviceField(device, "model"))?.[1] ?? "12"}`, 1, ctx.tag(device));
   }
   // A controller that runs only wireless lock hubs (an AC12 in Schlage mode) takes no CAT 6 run hour: EDC's calculators
   // leave C34 empty for East Rockaway's five AC12s and 15 GWEs (blind test 3 job 02) and for New Hanover's AC12 at
@@ -1089,18 +1100,24 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   const sites = sitesSeparate(doc as never) ? new Set(boardDevices.map((device) => deviceSite(doc as never, device).toUpperCase()).filter(Boolean)).size : 1;
   if (anyNew) head("ac.training", Math.max(1, sites));
   // AMAG's M2150-AC24/4 input board is no Verkada AC24.
-  const verkada = atDoor.length > 0 || newBoards.some(({ item }) => /\bAC\d\d\b/i.test(item.partNumber) && !AMAG_BOARD.test(item.partNumber)) || (newBoards.length === 0 && /verkada/i.test(doorWords));
+  const verkada = atDoor.some((device) => !AXIS_A1210.test(deviceField(device, "model"))) || newBoards.some(({ item }) => /\bAC\d\d\b/i.test(item.partNumber) && !AMAG_BOARD.test(item.partNumber)) || (newBoards.length === 0 && axisDoors.length === 0 && /verkada/i.test(doorWords));
   const mercury = newBoards.some(({ item }) => isHead(item.partNumber) || VERTX_BOARD(item.partNumber));
   // New doors on the owner's existing Mercury panels (an LP1502, Lenel's LNL boards, Avigilon ACM on Mercury) still need
   // their set-up and project management: the calculator prices them per door on the same rows, as it does a Verkada add-on
   // (Beaufort, adding to Verkada, is EXISTING on C23 and keeps B45 and B46). Washington Irving (blind test set 8 job 02,
   // gap 9): 19 doors on two existing LP1502s priced no set-up and no project management.
   const ownersMercury = !verkada && !mercury && (doors + monitors > 0) && panelJob(doc as unknown as PanelHost).existing.some((one) => one.doors.length > 0 && (MERCURY_HEAD.test(deviceField(one.panel.device, "model")) || MERCURY_SUB.test(deviceField(one.panel.device, "model")) || /\b(mercury|lenel|avigilon)\b/i.test(deviceField(one.panel.device, "model")) || one.added.some((board) => MERCURY_SUB.test(board.model))));
-  const brand = verkada ? "verkada" : mercury || ownersMercury ? "mercury" : null;
+  const brand = verkada ? "verkada" : mercury || ownersMercury || axisDoors.length > 0 ? "mercury" : null;
   if (ownersMercury) t.notes.push("The new doors land on the owner's existing Mercury panels, so their set-up and project management take the Mercury rows.");
   // The Mercury rows' words name the boards the job buys: Lenel, AMAG, or Mercury itself (kept as it reads on a Mercury job).
   const families = new Set(newBoards.filter(({ item }) => isHead(item.partNumber) || isSub(item.partNumber)).map(({ item }) => (AMAG_BOARD.test(item.partNumber) ? "AMAG" : LENEL_BOARD.test(item.partNumber) ? "Lenel" : ISTAR_BOARD(item.partNumber) ? ISTAR_FAMILY : VERTX_BOARD(item.partNumber) ? VERTX_FAMILY : "Mercury")));
   if (brand === "mercury" && families.size > 0 && !(families.size === 1 && families.has("Mercury"))) t.family = [...families].sort().join(" or ");
+  // The set-up rows of an A1210 job name its software: Genetec for a Sy-A1210G "Powered by Genetec", else Axis (B1).
+  if (brand === "mercury" && axisDoors.length > 0) {
+    const setup = new Set([...families, ...(mercury || ownersMercury ? ["Mercury"] : []), ...axisDoors.map((model) => (/^Sy-/i.test(model.trim()) ? "Genetec" : "Axis"))]);
+    t.setupFamily = [...setup].sort().join(" or ");
+    t.notes.push("No calculator prices the AXIS A1210, so each one takes the 2-door controller row, and its set-up the rows of a system that is not Verkada.");
+  }
   elevatorControllers(ctx, panels);
   if (newBoards.some(({ item }) => LENEL_BOARD.test(item.partNumber))) t.notes.push("Lenel LNL boards are Mercury boards under Lenel part numbers, so they take the Mercury rows.");
   if (newBoards.some(({ item }) => ISTAR_BOARD(item.partNumber))) t.notes.push("No calculator prices iSTAR, so each kit takes the Mercury row its readers fill, and its set-up the Mercury set-up.");
@@ -1339,11 +1356,16 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; closetId: string
   // A recorder that is the owner's own, already there (by others and its words say existing, or an existing NVR
   // Device), still takes the new cameras: they are added to its VMS (rates.ts ipro.vms.add; blind test set 8 job 02).
   const existingRecorder = (item: GearItem): boolean => (item.byOthers && (ownersCloset.has(item) || /\bexisting\b/i.test(`${item.partNumber} ${item.description} ${item.label}`))) || (!!item.deviceId && byId.has(item.deviceId) && statusOf(byId.get(item.deviceId)!) === "existing");
-  const ownersVms = othersRecord && recorders.some(existingRecorder);
+  // So does a job whose words say Genetec Security Center is the owner's already: its recorder follows (wall-fields/gear.ts),
+  // and the new cameras are still enrolled on it. Worcester NCC (blind test set 11 job 01, gap 7): 22 Axis cameras on the
+  // district's Security Center took no hours, and the tester typed 12.
+  const ownersVms = othersRecord && (recorders.some(existingRecorder) || existingGenetec(doc as never));
   const added = ownersVms ? Math.min(setUp, recorded) : 0;
   if (added > 0) {
     t.add("ipro.vms.add", Math.ceil(added / 32));
-    t.notes.push("The new cameras record on the owner's existing recorder, so Plot counts adding them to its VMS (8 hours for each 32 cameras), not setting up the VMS.");
+    t.notes.push(recorders.some(existingRecorder) || !existingGenetec(doc as never)
+      ? "The new cameras record on the owner's existing recorder, so Plot counts adding them to its VMS (8 hours for each 32 cameras), not setting up the VMS."
+      : "The new cameras record on the owner's existing Genetec Security Center, so Plot counts adding them to it (8 hours for each 32 cameras), not setting it up.");
   } else if (recorded > 0 && othersRecord) t.notes.push("Every recorder is by others, so the VMS set-up is theirs and adds no hours.");
   if (ownersToInstall.length) t.notes.push(`The owner furnishes ${ownersToInstall.length > 1 ? `${ownersToInstall.slice(0, -1).join(", ")} and ${ownersToInstall[ownersToInstall.length - 1]}` : ownersToInstall[0]} and you install ${ownersToInstall.length === 1 ? "it" : "them"}, so ${ownersToInstall.length === 1 ? "it takes" : "they take"} the same hours as your own. The BOM lists ${ownersToInstall.length === 1 ? "it" : "them"} unbought.`);
   if (ownerCameras > 0) t.notes.push(`The owner furnishes ${ownerCameras} camera${ownerCameras === 1 ? "" : "s"}. They take install hours only: their set-up is the owner's.`);
@@ -1739,6 +1761,17 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
       t.scope = null;
       analogWire += wireRuns(own);
       if (!nyquist) lensHours += t.rate("lens.volume").hours ?? 0;
+      continue;
+    }
+    // A Purvis dorm remote or noise sensor is no Nyquist device (fix 178, rates.ts lens.dormRemote): its own rows, under
+    // the paging calculator that is on.
+    if (isDormRemote(doc as never, device) || isNoiseSensor(doc as never, device)) {
+      t.scope = lensScope();
+      if (isDormRemote(doc as never, device)) {
+        t.add("lens.dormRemote", 1, ctx.tag(device));
+        t.add("lens.dormRemote.run", newRunCount(own, true), ctx.tag(device));
+      } else t.add("lens.noiseSensor", 1, ctx.tag(device));
+      t.scope = null;
       continue;
     }
     // An amplifier on an analog job is a device on the Nyquist calculator's E51, under the paging calculator that is on.

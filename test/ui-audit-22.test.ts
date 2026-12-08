@@ -106,7 +106,12 @@ describe("G02's rack prints at Schneider's sizes", () => {
     const rack = items.find((i) => i.typicalId === cols[1]!.id)!;
     expect(rack.scale).toBeCloseTo(WALL_MAX_SCALE, 6);
     const units = rack.column.drawing.prims.filter((p) => p.t === "text" && p.tag === "ru");
-    expect(units.length).toBe(18);
+    // #709 marks the units on both rails of the 18U rack (#843): 36 labels, 18 a rail.
+    expect(units.length).toBe(36);
+    const xs = units.flatMap((u) => (u.t === "text" ? [u.x] : []));
+    const mid = (Math.min(...xs) + Math.max(...xs)) / 2;
+    expect(xs.filter((x) => x < mid).length).toBe(18);
+    expect(xs.filter((x) => x > mid).length).toBe(18);
     for (const u of units) if (u.t === "text") expect(pt11Of(u.size * rack.scale)).toBeCloseTo(5.04, 2);
   });
 });

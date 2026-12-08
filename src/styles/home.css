@@ -609,7 +609,8 @@
   flex: 0 0 24px;
   height: 24px;
   border-radius: 50%;
-  color: #1c1f26;
+  /* Dark words on the person's own colour, in both modes: a theme never paints it (SUITE-RULES). */
+  color: var(--paper-ink);
   font-size: 10px;
   font-weight: 600;
 }

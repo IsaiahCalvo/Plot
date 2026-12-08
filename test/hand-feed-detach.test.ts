@@ -75,7 +75,8 @@ describe("hand layouts feed the set", () => {
 
 describe("Detach on wall, panel, schedule and detail pages", () => {
   // H1 is the Panel Type page: the Board Schedule sits on G1 under the Enclosure Schedule.
-  for (const id of ["G1", "G2", "H1", "L1", "G4", "N1"]) {
+  // G7 is the Wi-Fi Schedule's page, and the Camera Schedule rides it (#843: Sample School has no N01).
+  for (const id of ["G1", "G2", "H1", "L1", "G4", "G7"]) {
     it(`turns ${id} into grouped Shapes that print the same words`, () => {
       const page = sheet(school, id);
       expect(canDetach(page)).toBe(true);
@@ -95,6 +96,12 @@ describe("Detach on wall, panel, schedule and detail pages", () => {
       const again = parsePlot(serializePlot(detached));
       expect(sheet(again, id).shapes).toHaveLength(marks.length);
       expect(allSheets(again).filter((s) => s.generated?.key === page.generated!.key)).toEqual([]);
+      // A schedule that rode the page stays gone too: G7's key is the Wi-Fi one, and the Camera Schedule it carried
+      // must not come back on a page of its own (#843: after a reopen N01 printed a second one).
+      if (id === "G7") {
+        expect(page.alsoSchedules).toContain("camera");
+        expect(allSheets(again).filter((s) => s.generated && (s.sheetTable?.kind === "camera" || (s.alsoSchedules ?? []).includes("camera"))).map((s) => s.id)).toEqual([]);
+      }
     }, 60_000);
   }
 

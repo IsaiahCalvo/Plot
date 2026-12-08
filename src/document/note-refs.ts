@@ -266,7 +266,8 @@ function sheetFor(host: NoteRefHost, what: string, from?: NoteFrom): Sheet | und
   const riding = /^schedule:([a-z]+):1$/i.exec(first);
   if (riding) {
     const kind = riding[1]!.toLowerCase();
-    return bySetOrder(host, (sheet) => (sheet.alsoSchedules ?? []).some((one) => one.toLowerCase() === kind));
+    // A page he detached keeps the words of the schedules that rode it (recipes/detach.ts).
+    return bySetOrder(host, (sheet) => [...(sheet.alsoSchedules ?? []), ...(sheet.detachedFrom?.riders ?? [])].some((one) => one.toLowerCase() === kind));
   }
   // The Board Schedule under the Enclosure Schedule (panel-sheets.ts): its page is that Sheet.
   if (/^boardSchedule:1$/i.test(first)) return bySetOrder(host, (sheet) => sheet.generated?.recipe === "enclosureSchedule");

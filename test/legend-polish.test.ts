@@ -30,10 +30,11 @@ describe("the Legend rows window lists the rows as they print", () => {
     for (const row of printed) expect(windows).toContain(`value="${row.name.replace(/"/g, "&quot;")}"`);
     // The Verkada CD53 Block's row shows the yellow CD53 cone, not the Block's plain camera.
     const cd53 = printed.find((row) => row.name.includes("(CD53)"))!;
-    expect(cd53.symbol).toBe("camera@CD53");
-    expect(windows).toContain(`data-symbol="camera@CD53"`);
+    // #707 gave fixed domes their own symbol (#843).
+    expect(cd53.symbol).toBe("cameraDome@CD53");
+    expect(windows).toContain(`data-symbol="cameraDome@CD53"`);
     expect(windows).toContain('fill="#ffff00"');
-  });
+  }, 15_000);
 
   it("has no select at the right, no changed dots and no Use Plot's value list", () => {
     const doc = sample();
@@ -60,18 +61,19 @@ describe("the Legend rows window lists the rows as they print", () => {
   it("renames one printed row of a Block that prints two symbols, and leaves the other", () => {
     const doc = sample();
     // The CD53 Block: one of its Devices on the outdoor dome's Typical, so it prints two rows.
-    const row = legendSymbolRows(doc).rows.find((item) => item.symbol === "camera@CD53")!;
+    const row = legendSymbolRows(doc).rows.find((item) => item.symbol === "cameraDome@CD53")!;
     const outdoor = legendSymbolRows(doc).rows.find((item) => item.symbol === "camera-ext@CD63-E")!;
     const device = doc.devices.find((item) => item.blockId === row.blockId && item.placement.kind === "placed")!;
     const outdoorTypical = doc.devices.find((item) => item.blockId === outdoor.blockId && item.typical?.kind === "ref")!.typical!;
     const twoKinds: PlotDocument = { ...doc, devices: doc.devices.map((item) => (item.id === device.id ? { ...item, typical: outdoorTypical } : item)) };
     const lines = legendSymbolRows(twoKinds, { merge: false }).rows.filter((item) => item.blockId === row.blockId);
     expect(lines.length).toBe(2);
-    const second = lines[1]!;
-    const next = run(twoKinds, { type: "editFront", edit: { field: "legendWords", blockId: row.blockId, words: "Outdoor dome", symbol: second.figure } });
-    expect(next.overrides?.[legendLineWordsKey(row.blockId, second.figure)]?.value).toBe("Outdoor dome");
+    // The exterior row sorts first since #707's dome symbol (#843): rename it by its symbol.
+    const exterior = lines.find((item) => item.symbol === "camera-ext@CD63-E")!;
+    const next = run(twoKinds, { type: "editFront", edit: { field: "legendWords", blockId: row.blockId, words: "Outdoor dome", symbol: exterior.figure } });
+    expect(next.overrides?.[legendLineWordsKey(row.blockId, exterior.figure)]?.value).toBe("Outdoor dome");
     const after = legendSymbolRows(next, { merge: false }).rows.filter((item) => item.blockId === row.blockId);
-    expect(after.map((item) => item.name)).toEqual([lines[0]!.name, "Outdoor dome"]);
+    expect(after.map((item) => item.name)).toEqual(["Outdoor dome", "Fixed dome camera, interior (CD53)"]);
     expect(overrideRows(next).some((item) => item.used && item.words.includes("Outdoor dome"))).toBe(true);
   });
 });

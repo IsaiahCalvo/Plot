@@ -119,10 +119,11 @@
 }
 
 /* Survey's ring: 2px of text-2 drawn 2px outside the control (Survey
-   styles.css :focus-visible). Typing fields never take it: the caret shows
-   where you are, and the field's own border and fill change (chrome.css,
-   panels.css). After a press no ring shows at all (focus-ring-source.ts). */
-:where(button, select, [tabindex], a[href], input[type="checkbox"], input[type="radio"], input[type="range"], input[type="button"], input[type="submit"], input[type="color"], input[type="file"]):focus-visible {
+   styles.css :focus-visible). After a press no ring shows at all
+   (focus-ring-source.ts). A typing field clicked keeps its own focus look
+   (its line and fill change, panels.css); reached with the keys it takes the
+   ring too, below. */
+:where(button, summary, select, [tabindex], a[href], input[type="checkbox"], input[type="radio"], input[type="range"], input[type="button"], input[type="submit"], input[type="color"], input[type="file"]):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
   box-shadow: none;
@@ -130,6 +131,21 @@
 
 :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="color"], [type="file"]), textarea, [contenteditable]:not([contenteditable="false"])):focus-visible {
   outline: none;
+}
+
+/* Suite rule (Keyboard focus always shows): a typing field reached with Tab
+   shows the 2px ring like every other control, and a field whose input draws
+   no line (a search box) puts it on the box around it. Only while the keys
+   move focus, so a click into a field draws none. Important, because each
+   field's own :focus look turns the outline off at a higher weight. */
+html[data-focus-ring="keyboard"] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="file"]), textarea, [contenteditable]:not([contenteditable="false"])):focus-visible:not(:is(.p-search, .search, .find-field, .tn-search, .cp-field) *) {
+  outline: 2px solid var(--focus) !important;
+  outline-offset: 1px !important;
+}
+
+html[data-focus-ring="keyboard"] :is(.p-search, .search, .find-field, .tn-search, .cp-field):has(:focus-visible) {
+  outline: 2px solid var(--focus) !important;
+  outline-offset: 1px !important;
 }
 
 html[data-focus-ring="pointer"] :focus-visible:not(textarea, select, [contenteditable], [contenteditable] *, input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="file"])) {

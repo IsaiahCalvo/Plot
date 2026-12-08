@@ -20,6 +20,7 @@ import { installPlanLineSnap } from "./sheet/underlay-vector-cache.ts";
 import { duplicateGeneratedPage } from "./sheet/sheet-menu.ts";
 import "./shell/menu-keys.ts";
 import "./shell/focus-ring-source.ts";
+import "./shell/strip-tab-order.ts";
 import { FLOOR_HINT, floorLabel, floorPlanTitle, parseFloor } from "./document/floor-label.ts";
 import { notesGoTo } from "./sheet/notes-goto.ts";
 import { framePickedOn, syncFramePick } from "./sheet/frame-pick.ts";
@@ -30,6 +31,7 @@ import { rowsFor } from "./sheet/context-menu.ts";
 import { currentItems } from "./sheet/edit-command.ts";
 import { canMoveToSheet, moveToSheetRows } from "./sheet/move-to-sheet-ui.ts";
 import { newProjectDocument, withProjectSite } from "./document/new-project.ts";
+import { NO_COMPANY, type CompanyChrome } from "./document/template.ts";
 import { importSvg } from "./sheet/svg-import-ui.ts";
 import { fileRoute } from "./shell/file-import.ts";
 import { normalizePlanImage } from "./document/image-normalize.ts";
@@ -1502,6 +1504,15 @@ function importHomeFile(file: File, survey?: SurveyImportContext, projectId = la
   }
 }
 
+/**
+ * The firm a new document's title block starts with. Plot is sold to any contractor, so a Blank document has no
+ * firm's lines until he types his own; Eastern DataComm's come with Plot Nightly (docs/suite/plot-nightly.md), as
+ * EDC's other trial features do, or from a job template made from an EDC job.
+ */
+function deskCompany(): CompanyChrome | undefined {
+  return isNightly() ? undefined : NO_COMPANY;
+}
+
 async function saveHomeSurveyPdf(file: File, title: string, context: SurveyImportContext): Promise<void> {
   const source = await inspectUnderlayFile(file);
   const candidate = title.replace(/[\u0000-\u001f]/g, " ").slice(0, PLOT_NAME_MAX).trim();
@@ -1514,7 +1525,7 @@ async function saveHomeSurveyPdf(file: File, title: string, context: SurveyImpor
   const project = suiteState().projects.find((entry) => entry.id === context.projectId);
   const session = await suiteSession();
   if (session?.user.id !== context.userId || !project) throw new Error("Sign in to the same Kal Voe account and try again.");
-  const made = newProjectDocument({ name });
+  const made = newProjectDocument({ name, company: deskCompany() });
   const sheet = allSheets(made).find((page) => page.kind === "plan");
   if (!sheet) throw new Error("Plot couldn't create a floor plan.");
   const drawing = applyAction({ document: made, action: { type: "placeUnderlay", sheetId: sheet.id, ...source } });
@@ -1547,7 +1558,7 @@ async function importHomePackage(file: File, surveyCopy?: { transfer: NonNullabl
     const walk = readWalkFile(new Uint8Array(await file.arrayBuffer()), surveyCopy ? "survey" : "any");
     if (!isCurrent()) return;
     const { title } = walkTransferNames(walk.pkg.job?.name, crypto.randomUUID());
-    const made = newProjectDocument({ name: title });
+    const made = newProjectDocument({ name: title, company: deskCompany() });
     const project = surveyCopy ? undefined : suiteState().projects.find((entry) => entry.id === projectId);
     const before = project && canEditSuiteProject(project)
       ? { ...made, project: { ...made.project, suite: { jobId: made.project.id, projectId: project.id, projectName: project.name } } }
@@ -1678,12 +1689,22 @@ function bindHome(): void {
     }
   });
   layout?.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !(event.target instanceof Element)) return;
+    if (!(event.target instanceof Element)) return;
     const menu = event.target.closest<HTMLDetailsElement>(".home-profile[open]");
-    if (menu) {
-      menu.open = false;
-      menu.querySelector("summary")?.focus();
-    }
+    if (!menu) return;
+    // Shift+Tab off the first row goes back to the button, and shuts the menu as Tab out does (issue 845).
+    const first = [...menu.querySelectorAll<HTMLElement>(".home-profile-menu [role=menuitem]")].find((item) => item.getClientRects().length > 0);
+    const backOut = event.key === "Tab" && event.shiftKey && event.target === first;
+    if (event.key !== "Escape" && !backOut) return;
+    if (backOut) event.preventDefault();
+    menu.open = false;
+    menu.querySelector("summary")?.focus();
+  });
+  // Tab out of the open Account menu shuts it, as the document's menus do (issue 845).
+  layout?.addEventListener("focusout", (event) => {
+    const menu = event.target instanceof Element ? event.target.closest<HTMLDetailsElement>(".home-profile[open]") : null;
+    // Focus that goes nowhere (a click on the menu's padding) leaves it; the click handler above shuts it on a click outside.
+    if (menu && event.relatedTarget instanceof Node && !menu.contains(event.relatedTarget)) menu.open = false;
   });
   document.querySelectorAll("[data-return-home]").forEach((button) => {
     button.addEventListener("click", () => void returnToHome());
@@ -4644,6 +4665,7 @@ async function placeUnderlay(file: File): Promise<void> {
           history.checkpoint({ document: next, label: `Import ${title}`, pickBefore: documentAtStart.selection });
           state.document = next;
         }
+        render();
         await persistOpen("Imported data");
       });
       render();
@@ -5656,6 +5678,7 @@ function openExcelSync(connectionError?: string): void {
             applyAction({ document, action: { type: "exportSchedule", kind, rooms } }), current);
           state.document = baseline;
           history.checkpoint({ document: baseline, label: "Push Excel workbook", policy: "skip" });
+          render();
           await persistOpen("Saved", true);
         }
         modal.close();
@@ -5967,10 +5990,10 @@ async function reviewWalk(
   const survey = walk.pkg.sourceApp === "survey";
   const source = walk.pkg.job?.name?.trim() || (survey ? "Survey" : walk.pkg.sourceApp === "plot" ? "Plot" : "Walkthru");
   const picks = readWalkPicks();
-  let cancelled = false;
+  let canceled = false;
   const show = async (): Promise<void> => {
     const plan = await planWalkImport(before, walk, picks);
-    if (cancelled || !isCurrent()) return;
+    if (canceled || !isCurrent()) return;
     const warnings = transferOptions.warnings ?? [];
     openWalkReview({
       plan: warnings.length ? { ...plan, notes: [...warnings, ...plan.notes] } : plan,
@@ -5979,7 +6002,7 @@ async function reviewWalk(
       newDocumentIn: transferOptions.newDocumentIn,
       onImport: () => accept(plan, source),
       onClose: () => {
-        cancelled = true;
+        canceled = true;
         if (!plan.actions.length) transferOptions.onNoChanges?.();
       },
       onPick: async (category, blockId) => {
@@ -6067,7 +6090,7 @@ async function reviewWalkTransfer(): Promise<void> {
     }
 
     const { title, folder } = walkTransferNames(walk.pkg.job?.name, jobId);
-    const made = newProjectDocument({ name: title });
+    const made = newProjectDocument({ name: title, company: deskCompany() });
     const before = { ...made, project: { ...made.project, suite: { jobId, projectId: project.id, projectName: project.name } } };
     const isCurrent = () => staysPending() && !state.document;
     await reviewWalk(before, walk, isCurrent, async (plan) => {
@@ -9352,7 +9375,7 @@ async function createAndSave(): Promise<void> {
     const fromTemplate = pickedJobTemplate();
     const draft = fromTemplate
       ? await jobFromPickedTemplate(fromTemplate, { name: state.projectName, systemsDescription: createExtras.systemsDescription, jobNumber: createExtras.jobNumber })
-      : newProjectDocument({ name: state.projectName, systemsDescription: createExtras.systemsDescription, jobNumber: createExtras.jobNumber });
+      : newProjectDocument({ name: state.projectName, systemsDescription: createExtras.systemsDescription, jobNumber: createExtras.jobNumber, company: deskCompany() });
     // Picked in "Share in": the job is in that Survey Project from its first save (KAL-580).
     const made = withProjectSite(draft, createExtras.site);
     const suite = createShareLink(made.project);

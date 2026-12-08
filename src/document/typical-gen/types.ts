@@ -499,6 +499,12 @@ export interface CableSpec {
    * spares stop short with their colour words only.
    */
   spareLabel?: string;
+  /**
+   * Drawn at a head end, but run, tagged and counted by the far Device's own Typical: a Purvis rack's dorm remote CAT6,
+   * noise sensor pair and beacon light pairs (V48), each already a row of its dorm remote, sensor or speaker. The head
+   * end's Cable Schedule, labels and parts list leave it out (KAL-612 fixes 178, blind test set 11 job 03 bug 4).
+   */
+  fieldRun?: boolean;
   /** Local cable start part (e.g. patch cord from the telecom outlet). */
   from?: string;
   /** Pass-through parts in order (e.g. the power transfer hinge). */
