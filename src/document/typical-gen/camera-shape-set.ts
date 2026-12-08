@@ -1,4 +1,4 @@
-import { backBox, bracket, bullet, cornerWedge, dome, fisheye, multiSensor, onWall, pendantCap, poleMount, ptz, recessedCan, sensorHead, mountArt, sideArt, wallArm, xlArm } from "./camera-shapes.ts";
+import { backBox, bracket, bullet, cornerWedge, dome, fisheye, illuminator, multiSensor, onWall, pendantCap, poleMount, ptz, recessedCan, sensorHead, mountArt, sideArt, wallArm, xlArm } from "./camera-shapes.ts";
 import { VERKADA_MOUNT_ART } from "./symbols/verkada-mount-art.ts";
 import { VERKADA_AE_MOUNT_ART as AE_MNT } from "./symbols/verkada-ae-mount-art.ts";
 import { VERKADA_SIDE_ART } from "./symbols/verkada-side-art.ts";
@@ -130,4 +130,6 @@ export const CAMERA_SHAPES: Record<string, SymbolAsset> = {
   axisTQ5001E: wallArm("AXIS TQ5001-E wall mount (no dimension drawing read; drawn to the P38 camera's size)", 9.0, 3.0, 6.5),
   axisT94B02M: backBox("AXIS T94B02M J-box/gang box plate (drawn to the M30 camera's size)", 4.3, 0.4),
   axisT94K01D: pendantCap("AXIS T94K01D pendant kit (drawn to the P32 camera's size)", 5.9, 2.4),
+  // AXIS T90D20 PoE IR-LED: 100 x 135 x 66 mm (Axis datasheet T10116709 M3.3, read 2026-12-08), drawn 135 mm across.
+  axisT90D20: illuminator("AXIS T90D20 PoE IR-LED illuminator, 100 x 135 x 66 mm (Axis datasheet T10116709)", 5.31, 3.94),
 };

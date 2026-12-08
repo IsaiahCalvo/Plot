@@ -3038,3 +3038,110 @@ Open: a conduit drop to each door frame and a route from a vestibule detail to i
 | test/kal612-fixes-139.test.ts:118 | `..., OSDP, 20KTKS-00-000000` | `..., OSDP, 12 VDC, 20KTKS-00-000000` | HID Signo reader family datasheet PLT-04831, "Operating Voltage 12V DC"; set 10 job 01 round 4 (Issue failed "No voltage") |
 | test/kal612-fixes-163-bugs.test.ts:43 | `..., OSDP, 20NKS-00-000000` | `..., OSDP, 12 VDC, 20NKS-00-000000` | Same |
 | test/kal612-fixes-170.test.ts:121 | `..., OSDP, 20NKS-00-000000` | `..., OSDP, 12 VDC, 20NKS-00-000000` | Same (A1 and A63 still print one reader alike) |
+
+## KAL-612 fixes 173 (blind test 11 jobs 01 and 04: Axis cameras, IR illuminator, owner mounts)
+
+| Rule | Evidence | Plot now |
+| --- | --- | --- |
+| The district's Axis cameras | NCC bid 8734-M7 Addendum 1 p.10-11 parts list (M3086-V x7, P3277-LV x6, P3287-LVE, P3748-PLVE x2, P4707-PLVE x2, Q1808-LE x2, Q4809-PVE x2; TP3108-E, T91H61, T91A64, T91E61, T94K01D); DLMS 8589-M6 p.3 and p.5 (P3818-PVE with IR at four spots, P3737-PLE on corners). Lens, power and size from each Axis datasheet (T10180096, T10214441, T10214434, T10209475, T10178522, T10193975, T10197090, T10162909) | Library N56, N57, N58, R54, R55, R56, P22, P23, Q24, each on the Schneider scene of its mount, buying the bid's mounts |
+| The P3727-PLE and P3737-PLE lens | Axis datasheet T10165527: four 2 MP heads, 3-6 mm, 96° to 49° each, each head aimed on its own | Four heads (it was one 360° panorama), so `device view --outward` spreads them over the half circle away from a corner and the Camera Schedule prints "49° to 96° x 4" |
+| An IR illuminator is no camera | DLMS 8589-M6 p.1 ("Cameras, mounts, and illuminators will be provided by the WPS"), p.3 ("Four (4) PoE IR-LED Illuminators"), p.5 ("P3818-PVE with IR Illuminator"); Q&A 2 "Should each IR emitter get its own cat 6 run? A: Please see the specifications" | Its own part kind and figure; no cone, off the Camera Schedule, the camera counts and the camera set-up hours; its own run, tag (IR-yy-zz) and riser and System Diagram words |
+| Owner-furnished camera mounts | DLMS 8589-M6 p.1, as above | A mount from the camera's own maker prints "owner furnished, install only", no longer dropped |
+| Two Devices on one cable tag | Job 04: IR-1-01's cable printed C-01-01 beside camera C-1-01's, and `job check` passed | `job check` fails `cables` with `sameTag` |
+
+### Owner's calls (fixes 173)
+
+- **Which illuminator.** The DLMS design names no model, only "PoE IR-LED Illuminators", and the district buys Axis. Plot's default is Axis's own PoE IR-LED, the T90D20 (01211-001; datasheet T10116709: 850 nm, 10° lens with 35°, 60° and 80° options, 802.3at Class 4, 20 W, IP66, 100 x 135 x 66 mm). The optional T90 wall and pole mount is not keyed: the unit's bracket comes on it. Change it with `typical swap-part` when a set names another.
+- **The illuminator's plan symbol.** No design in the sets draws one: DLMS p.5 names it in words beside its camera. Plot letters it IR in a box, as legends letter a device with no glyph of its own (the boxed GB of fixes 151).
+- **The P3748-PLVE and P3737-PLE corner kit.** The bid lists TP3108-E, T91H61 and T91A64 for the P3748-PLVE (Addendum 1 p.10-11); the P3737-PLE datasheet lists T94N01D, T91H61 and T91A64 for a corner, and the tester's DLMS corner used T91D61 in place of T91H61. Plot's R56 follows the datasheet's T91H61, as the bid does for its four-head corner.
+- **Exterior labor class.** An illuminator takes the camera rule for indoor or outdoor hours; that rule reads Location words, and job 04's gap 6 (exterior cameras counted indoor) is left to its own fix.
+
+## KAL-612 fix 176 (blind test set 11: structured cabling, BOM and labor)
+
+| Rule | Evidence | Plot now |
+| --- | --- | --- |
+| Copper drop labor | Job 01: 99 jacks, 0 h. Job 03: 66 data outlets and 15 WAPs under No rate. EDC Copper Calculator (Trenton McKnight, 6-11-2026): C157 misc 4 h, C158 drops by cable count x 16/15, 16/12, 16/9, 16/6 times (1 + A8:F8 + F9), C159 racks x 2 and ladder x 0.6, C160 ROUNDUP(jacks / 7.5), C161 Cablofil ft / 3, C23 rounds up | Calculator `cabling`: `cabling.copper.setup`, `cabling.drop.1` to `.4` by a wallplate's new data cables, `cabling.drop.factors` (average run past 120 ft, a warehouse), `cabling.test`, `cabling.rack` for a rack the drops land in (once, with the fiber rows), `cabling.tray`, `cabling.ladder`, `cabling.copper.round` |
+| J-hooks | The calculator buys "J-hooks 2"" (ROUNDUP(runs / 3)) with no labor row; job 03 T-010 hangs them every 5 ft | The BOM buys a hook at each spacing along your own J-hook routes, plus one at the start; no hours of their own |
+| Cable tray | Job 03 responsibility matrix, "Wire basket tray through corridors"; calculator C161 | BOM: basket tray in 10 ft sections by width; labor a third of an hour a foot |
+| The jack and box at a WAP | Trenton BOM tab: 57 single-port surface-mount biscuits and 57 Cat 6A keystone inserts for 57 WAPs; job 03 T-010 SURF-1 surface box at each WAP; library W5 (ClickUp rebuild 172) | A WAP whose Typical's parts buy neither gets a Leviton jack a cable and a 41089 surface box. Data outlets already buy their faceplate and jacks |
+| Ground bar, ladder rack, sleeves | Job 03 T-400 (busbar at 84 in. AFF, PBB and SBB, rack bonding), 18 and 24 in. ladder rack over the racks, 4 in. EZ-Path sleeves. Harger TIA-607 bars GBI14412TMGB and GBI14212TGB; CPI Universal Cable Runway 10250-712, -718, -724 (10 ft); STI EZ-Path Series 44+ EZDP44S2 | `gear add` offers TMGB, TGB, LADDER12/18/24 and SLEEVE |
+| The owner's switch in a new building | Job 03 bug 4: a new fire station, a 42U rack the contractor buys, printed "the owner's existing PoE switch" | No "existing" when the closet's rack is one you picked and buy, its wall is new, and the job keeps nothing old. A rack Plot picked keeps the old words (bughunt 6, rebuild gaps 159 pin them) |
+| A Device added with no Sheet | Job 03 bug 5: `device add --closet MDF` (floor 2) tagged AMP-1-01 | It takes `--floor`, else its closet's floor |
+| An owner-programmed Nyquist device | Job 02 B4: the district programs its own system (Addendum 3 Q11); 570 owner devices at the set-up rate. Nyquist calculator E51 is 1 h set-up and 1 h install; EDC's Verkada calculator splits mounting (cabling crew $160) from set-up ($225) | An owner-furnished Nyquist device takes `nq.device.install`, 1 h at the Nyquist cabling crew |
+| A line's words after its hours change | Job 02 B4: nq.device at 1 h still read "1 hour set-up and 1 hour install" | Such a line reads "set-up and install, 1 hour" once its hours differ from Plot's |
+| Exterior cameras in labor | Job 04 gap 6: 11 cameras on exterior Typicals (N2, `exterior: true`) counted indoor for "gym", "playground" | A Typical with an exterior view, or the camera's own outdoor cable, counts outdoor unless the Location says inside, interior or indoor. The Camera Schedule's word stays the cameras' rule |
+| A lift you ask for | Job 04 (the vendor pays for lifts), job 01 (added by hand) | `labor set --lift day|week|month|months|none` |
+| A by-others switch typed a model | Job 02 B3 | Not reproduced on this code: the switch stays by others (pinned in test/kal612-fixes-176.test.ts) |
+
+### Owner's calls (fix 176)
+
+- **Hanging a WAP, 0.56 h.** The Copper Calculator prices the WAP's cable as a drop and has no row to hang the AP. The same book's "WAP removal & reinstall" (Bill of Materials D29, =175*8*4, 32 h for 57 WAPs) gives 0.56 h. Hanging alone may be less; a company sets its own with `labor set --rate cabling.wap`.
+- **A copper backbone.** No EDC calculator has a row for a 25-pair riser, and no industry unit was found that we could cite (NSCA, NECA and forum sources gave pull rates only). Plot prices each 4 pairs as one single-cable drop (C158, 16/15 h), times 1 + the calculator's riser factor (D8: floor by floor 1.0, between buildings 0.2). Job 03's B1 (25 pairs, floor 1 to 2): 14.93 h.
+- **Ground bars and sleeves take no hours.** The Copper Calculator book's only penetration line is a $6,600 lump for the whole job (Bill of Materials D28), and no calculator has a grounding row. They go under No rate for a `labor line`.
+- **The Nyquist install hour at the cabling crew's $160**, not the set-up crew's $225: the Verkada calculator's split, since the Nyquist calculator prices E51 as one $450 line.
+- **Run factors leave out what Plot can't see**: lifts (C8), voice terms (A8), data terms (B8) and the building's occupancy (D8 other than a warehouse). Short runs (F9's -0.1) take nothing off.
+
+## KAL-612 fix 175 (blind test set 11: paging, station alerting, Axis audio)
+
+| Rule | Evidence | Plot now |
+| --- | --- | --- |
+| A speaker dropped on V11 by name | Job 03 bug: SPK split between LENSSPKR2 and the bare Bogen S86T725PG8WBR. A speaker dropped with `--typical V11` or along a path (`device along`) took no model, so the BOM bought both speakers. EDC's own number for that detail is LENSSPKR2 (KAL-776, NWR7 and Amity) | `--typical V11` and a speaker placed along a path take LENSSPKR2, as a plain drop does. Any other `--typical`, or a typed `--model`, keeps its own |
+| Indoor horns priced as outdoor | Job 03: 7 horns in the apparatus bay and 1 in the compressor room took the outdoor horn row. The design's T-020 lists horns for "the apparatus bay and loud rooms"; only the 3 on the front apron are outside | A horn whose Location names an apparatus bay, compressor, mechanical, electrical or boiler room, corridor, lobby, loading dock or a room number takes the indoor row, unless an outdoor word (exterior, outside, roof, canopy, yard, parking) is also there. 176 owns the general labor rule |
+| V36 strobe on a zone | Job 03 bug 3: each BCN home-ran with zone 2's tag and a "Type V35" home, and its U3 pair had no far end (576 ft). Bogen VAR1 sheet: it sits on the 70 V line and closes its relay; V36 draws the strobe on its own box beside it | V36's line is the zone's line ("ZN-yy-zz", To Amplifier, 70 V Zone Output): a strobe rides its zone's loop with that zone's tag. Its U3 pair is a local leg, relay to strobe, tagged BCN-1-01-U3, about 6 ft |
+| SPT15A coverage | Job 03 bug: `paging coverage` had no chart for the Bogen SPT15A. Bogen SPT15A spec sheet: "121 dB @ four feet on axis with 15 watt input", its SPL table 97 dB at 64 ft on 15 W, taps 15/7.5/3.8/1.8/0.9 W at 70 V; on the table's 30 W footing that is 100 dB (the same 95 dB clear page as the BDT30A) | About 80 ft at 15 W, 57 ft at 7.5 W. Bogen loss-chart reading is unchanged |
+
+### New library Typicals (fix 175, owner OK 2026-12-02)
+
+V42 to V48 join the library. Each passes the circuit checker and draws every conductor (test/systems-paging.test.ts, test/typical-gen-av.test.ts, test/kal612-fixes-175-typicals.test.ts). Where no source gives a number or a voltage, the row or the note prints TBD; nothing is guessed.
+
+| Typical | What | Evidence |
+| --- | --- | --- |
+| V42 (src/document/typical-gen/presets/av-axis.ts) | AXIS C1710 display speaker on one CAT6 PoE+ run (25.5 W), and its AXIS C8310 volume controller wired from the speaker's I/O block, no home run of its own | Job 02 bid pages 60 to 66 and Addendum 3 Q21 ("from an output on the display speaker to an input on the volume controller", at light switch height below the speaker). Axis C1710 and C8310 datasheets; Axis help: the C8310 takes pins 1 to 4 (GND, 12V, I/O, I/O) and its power from the host. The VC run is code U2 (CAT6): the default cable code list is pinned in test/typicals-model.test.ts:37, so no new code |
+| V43 | AXIS C1720 mini display speaker on a TC1604 wall mount (TC1605 for a ceiling) | Axis C1720 datasheet |
+| V44 | AXIS D4200-VE strobe speaker, TD4802-E weathershield outside | Axis D4200-VE datasheet; job 02 bid |
+| V45 (av-purvis.ts) | Purvis 8 in recessed speaker with red/white LED ring (315-141001-131-RW) on mount 315-130360-131: the zone's 70 V line, plus an 18/2 light pair home to the ARXM | Job 03 T-020 "Loudspeaker with beacon light", 2x2 drop tile, conduit box to box; Purvis bills of material (Washoe County 2024, Worcester bid 8856-W7) for the numbers |
+| V46 | Purvis Dorm Remote (Color) 315-410000-131-C at +48" in a 2-gang box, CAT6 to its DRG port | T-020 DR row; Purvis FSAS equipment page (the DRG serves the dorm remotes) |
+| V47 | Ambient noise sensor at 12'-0", junction box above the ceiling, shielded pair (U4) to the ARXM | T-020 NS row; T-504 notes 9 and 10; Purvis FSAS equipment page |
+| V48 | Purvis head end in its 18U rack: SCU (315-030004-131-NN) on the dispatch network (by others), 250 W amplifier (315-070304-131), ARXM 8 zone / 8 relay (315-442000-131-8/8) to the zone lines, beacon light pairs and noise sensors, DRG 8 port (315-400001-131-8) to the dorm remotes | T-020 "Station Alerting / Paging Combined-Use Purvis Symbol List", T-400 rack space; Purvis FSAS equipment page; the two bills |
+
+### Old tests updated with the owner's OK (2026-12-02)
+
+| Test (file:line) | Old value | New value | Evidence |
+| --- | --- | --- | --- |
+| test/kal612-fixes-150.test.ts:55 | `block find P3737` gives R50 | R50 and R56 | DLMS 8589-M6 p.3 and p.5: the P3737-PLE on the outside corners (blind test 11 job 04) |
+
+## KAL-612 fix 174 (blind test set 11 job 01: Axis door controllers, the A8207 door station, Genetec licensing)
+
+| Rule | Evidence | Plot now |
+| --- | --- | --- |
+| An AXIS A1210 at its door | Worcester NCC bid 8734-M7 (set 11 job 01): Addendum 1 p.10-11 buys "Door Controller, Powered By Genetec A1210, Sy-A1210G", 5 for 5 doors; spec p.6: "mounted inside the building, directly above the door it controls". AXIS A1210 datasheet (459934): PoE 802.3at Class 4, reader 12 V 500 mA, lock 12/24 V by jumper at 900 mA on PoE, relay NO/NC, 2 OSDP readers or 1 Wiegand, one door. AXIS A12 wiring drawings (519201): READER A/D0, B/D1, LED, BUZZER, +12V, GND; DOOR IN DPS, REX; I/O 1, I/O 2; RELAY NC, COM, NO. Install guide (424913): "installed within the protected premises (secured area)" | Family Axis: `panel set --model A1210` or `Sy-A1210G`, one door, wet lock relay (no lock supply), no enclosure, bought once under Head End. `panel at-door --model A1210|Sy-A1210G`; an Axis door Typical, or a Mercury door on a job whose words name Genetec, takes one by default. A Mercury door fits it (the A12 drawings take any OSDP reader, a dry contact and a relay lock) |
+| A64 and A65 | Bid p.10-11: HID Signo 40 40KTKS-00-000000 x5, Resideo 950W x10, AXIS A8207-VE Mk II 02026-001 x1, AXIS A9801 5801-141 x1; spec p.6: contacts on an NC input, strikes fail secure, "An output from the Video Station must be wired to an input on the door controller through the AXIS A9801 Security Relay", "The built-in card reader must be wired to the ... door controller". A9801 datasheet (509290) and guide (110607): 11-13 V from the station's 12 V output, 16-20 AWG at most 15 m, "placed on the secure side of the door" | A64: reader, contact, strike on the A1210 relay, no REX. A65: A64 plus the A8207 on PoE+ (CAT6 to the switch), its reader on G4 to the A1210, D1 from its 12 V and I/O to the A9801, E2 from the relay to the A1210's I/O 1. A third-party station door (A41) on an A1210 lands its release on I/O 1 too |
+| A panel of any make at its door | Gap 2: a Mercury ACP placed at the door read Location "MDF" and measured its door's cables 95-145 ft to the closet | A placed ACP whose Location begins "At door" hangs there, and its doors' cables run to it |
+| Genetec licensing | Bid p.3-4: GSC-Om-E-1C x21 for 20 cameras and the A8207; Addendum 1: x23 for 22 cameras and the A8207; no base package, no door license; Q&A 1 and 2: the district runs Genetec and provides the head end | A job is Genetec also when its Systems line or a Sheet note names it, or a panel is a Sy-A1210G. An AXIS door station takes one camera license. No GSC-Om-E when the words say the Security Center is existing or the owner's. An Axis door buys no Verkada license or card |
+| B1: an intercom door and `panel at-door` | Gap B1: the A41 door was skipped ("its intercom runs it") and then landed on the platform exit's AC12 40 ft away with No port and Two systems | Only an intercom that runs its door itself (a Verkada TD, or every cable on its own parts) is skipped. Plot lands no door on a controller at another door by itself; a door named to it still goes |
+| B2: inside the building | Gap B2: AC12s at x 31.4 and 13.6 outside the east and platform walls. Spec p.6 "inside the building" | The controller lands a step from the door toward the Devices nearest it |
+| B3: an HID reader on a Verkada door | Gap B3: "Two systems" on 4 doors after `typical swap-part A6 2 --as HID ...`; the AC12 takes other makers' OSDP and Wiegand readers | A door whose cables land on Verkada's own port words (DPI, REX1) stays Verkada |
+| B4: a controller at its door with a blank Cable | Gap B4: `job check` said no cable takes it home while the Cable Schedule listed its A1 | A blank Cable on a controller at its door is its CAT6; only none or an empty list warns. A panel outside the closet keeps the warning (test/kal-775-lopatcong-round-4.test.ts) |
+| B5: the Pathway of a self-run intercom door | Gap B5: LU-01-04 and IC-D-01-04 read "to the controller at the door" beside 55 ft runs to the closet supply | A cable runs to a controller at a door only when its door lands there. A cable whose home is a switch runs to the closet |
+
+### Owner's calls (fix 174)
+
+- No REX on A64 and A65: the bid buys none, and its doors exit freely; the notes say to turn off forced-open alarms. A job with a REX picks another Typical.
+- The strike is generic ("Electric Strike, Fail Secure, 12 VDC", no part): the bid leaves it to the vendor.
+- One contact a door, not the bid's two (10 for 5 doors): the bid does not say why, and Plot's other door Typicals buy one.
+- The A8207 face size (4.6 x 13.4 x 2.6 in) is as drawn, `check`: Axis prints none on its product page.
+- On a job that does not name Genetec, a Mercury door still takes an AC12 at the door, as before (the Ringwood design); `--model A1210` puts an A1210 there.
+
+| test/labor-estimate.test.ts:22, 70, 71, 101 | A WAP under `noRate` | A viewing station (VS) under `noRate`; the WAP now has hours | EDC Copper Calculator C158 (a drop 16/15 h) and the same book's Bill of Materials D29 (WAP hang); set 11 jobs 01 and 03 |
+
+| test/systems-paging.test.ts:34 | V roster ends at V41 | V42 to V48 added | V42 to V44: blind test set 11 job 02's parts list (bid pages 60 to 66) and Addendum 3 Q21; Axis C1710, C8310, C1720, D4200-VE datasheets. V45 to V48: job 03's T-020 symbol list, T-400 rack, T-504 notes 9 and 10; Purvis's FSAS equipment page and two Purvis bills of material (Washoe County 2024, Worcester bid 8856-W7). TBD, not guessed: the noise sensor's part number (V47 row "Purvis, TBD"), the LED ring's voltage (V45 note 2, V48 note 5), the dorm remote's power (V46 note 2; test/spec-facts-library.test.ts, already failing, now also lists V46 "voltage"), and the elapsed timer's start / stop / reset controller (no Typical) |
+| test/typical-gen-av.test.ts:77 (dashed box words) | no V44, V45, V47, V48 keys (default "Junction Box") | V44 "4\" Square Box", V45 "Recessed Speaker Mount", V47 "Junction Box Above Ceiling", V48 "Station Alerting Rack" | New keys only, as V37 and V38 were added: the D4200-VE's box (Axis bracket: 4 in square), Purvis's speaker mount 315-130360-131, T-504 note 9 (box above the accessible ceiling), T-400 rack space |
+
+### Owner's calls (fix 175)
+
+- Neither Purvis bill lists an ambient noise sensor: V47's row prints part number TBD until Purvis gives one, and its cable is Purvis's call.
+- The LED ring's voltage and wire, and whether the ARXM relay feeds it or only switches it, are in no source found: V45 and V48 print it TBD.
+- Whether the DRG port powers the dorm remote is in no source found: V46 prints its power TBD, and the spec-fact check asks for its voltage.
+- Dorm remote to DRG on CAT6 follows the DRG's network ports on the FSAS page; no Purvis wiring sheet was found.
+- The elapsed timer and its start / stop / reset controller (T-020 ET rows) are left open: the Purvis Turnout Timer (315-210006-131-TT) is on the bills, but no source names the controller or how the timer is wired, so no Typical was built.
+- Job 03's speakers: the 18 placed with `--typical V11` now take LENSSPKR2 (Bogen S86T725PG8WVR), as KAL-776 gives every new V11 speaker, so the Bill of Materials buys one speaker. V11's drawing keys the library's S86T725PG8WBR (the same S86 cone and T725 transformer on Bogen's BR terminal strip; the WVR has a recessed volume control), a part EDC does not sell (KAL-776: NWR7's 24 rows and Amity's quote all buy LENSSPKR2). Making every speaker buy the drawn WBR would undo KAL-776 and break test/kal776-speaker-default-model.test.ts:27-30, so it stays the owner's call.

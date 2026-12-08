@@ -188,6 +188,9 @@ export function lineArt(id: PlanSymbolId, exterior: boolean, model = ""): string
       return `${ring(PEN, 12, 12, 8.4, LINE_OPEN)}${shape({ ink: LINE_INK, w: 1.2 }, SMALL_CROSS, LINE_FILL)}`;
     case "antennaPanel":
       return `${shape(PEN, "M12 5 L18.4 17.2 H5.6 Z", LINE_FILL)}${line({ ink: LINE_INK, w: 2.4 }, "M3.6 19.4 H20.4")}`;
+    case "illuminator":
+      // Boxed IR, as an engineer's legend letters a device with no glyph of its own (KAL-612 fixes 173).
+      return boxed("IR", body);
     case "cameraPole":
       // The NCS pole in plan: a circle with a solid center.
       return `${ring(PEN, 12, 12, 7.5, LINE_OPEN)}${dot(12, 12, 3, LINE_INK)}`;

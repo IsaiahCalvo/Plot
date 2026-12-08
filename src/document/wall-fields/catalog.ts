@@ -23,7 +23,9 @@ export type GearKind =
   | "relay"
   // A head end's KVM switch, its rack LCD console and a video client workstation (KAL-612 set 6 fixes 95).
   | "kvm" | "console" | "workstation"
-  | "avRackGear" | "bdaRackGear";
+  | "avRackGear" | "bdaRackGear"
+  // A closet's ground bar, ladder rack and fire-rated sleeves (KAL-612 fix 176).
+  | "closetHardware";
 
 export type Equipment = {
   readonly id: string;
@@ -221,6 +223,18 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // gap 4: Plot had no item for it). The telco or the electrician furnishes it, so it lands by others, drawn as the common
   // 4 x 4 ft sheet of 3/4 in. plywood; `gear set --size` changes it.
   TBB: { id: "TBB", kind: "gateway", label: "Telephone Backboard", maker: "", description: "Telephone Backboard, Phone Company Lines In", partNumber: "By others", size: { h: 48, w: 48, d: 0.75 }, power: "None" },
+  // A closet's grounding, ladder rack and sleeves: Worcester South Division's T-400 bonds each rack to a busbar at 84 in.
+  // AFF (PBB and SBB), runs 18 and 24 in. ladder rack over the racks at 7 ft 6 in., and passes cable through 4 in. EZ-Path
+  // sleeves (blind test set 11 job 03, gap 6: Plot had none of them, so the TMGB went in typed over the TBB as a
+  // "Gateway"). Sizes are the makers': Harger's TIA-607 bars (12 x 4 x 1/4 in. TMGB, 12 x 2 x 1/4 in. TGB), CPI's
+  // Universal Cable Runway (10 ft sections, 1-1/2 in. rails), drawn end on as the wall sees it, and STI's EZ-Path
+  // Series 44+ (4 x 4-5/8 in.). None draws building power.
+  TMGB: { id: "TMGB", kind: "closetHardware", label: "Main Ground Bar", maker: "Harger", description: "Telecommunications Main Grounding Busbar (TMGB), TIA-607, 12 x 4 x 1/4 in.", partNumber: "GBI14412TMGB", size: { h: 4, w: 12, d: 0.25 }, power: "None" },
+  TGB: { id: "TGB", kind: "closetHardware", label: "Ground Bar", maker: "Harger", description: "Telecommunications Grounding Busbar (TGB), TIA-607, 12 x 2 x 1/4 in.", partNumber: "GBI14212TGB", size: { h: 2, w: 12, d: 0.25 }, power: "None" },
+  LADDER12: { id: "LADDER12", kind: "closetHardware", label: "Ladder Rack", maker: "Chatsworth", description: "Universal Cable Runway (Ladder Rack), 12 in. Wide, 10 ft Section, Black", partNumber: "10250-712", size: { h: 1.5, w: 12, d: 120 }, power: "None" },
+  LADDER18: { id: "LADDER18", kind: "closetHardware", label: "Ladder Rack", maker: "Chatsworth", description: "Universal Cable Runway (Ladder Rack), 18 in. Wide, 10 ft Section, Black", partNumber: "10250-718", size: { h: 1.5, w: 18, d: 120 }, power: "None" },
+  LADDER24: { id: "LADDER24", kind: "closetHardware", label: "Ladder Rack", maker: "Chatsworth", description: "Universal Cable Runway (Ladder Rack), 24 in. Wide, 10 ft Section, Black", partNumber: "10250-724", size: { h: 1.5, w: 24, d: 120 }, power: "None" },
+  SLEEVE: { id: "SLEEVE", kind: "closetHardware", label: "Sleeve", maker: "STI", description: "EZ-Path Series 44+ Fire Rated Pathway, 4 in., with Wall Plates", partNumber: "EZDP44S2", size: { h: 4.625, w: 4, d: 14 }, power: "None" },
   // i-PRO's tower recorder (Calvary Old Bridge, 2026-11-03: the i-PRO calculator buys an NVR-SFL-1-20TB-V8). i-PRO's
   // SFL-1 data sheet: tower, 13.4 H x 3.6 W x 11.7 D in, 12 lb, one 260 W fixed supply (2.2 A at 120 VAC at most),
   // 2 x 1 GbE, Windows 11 Pro, one 20 TB drive. It stands on a wall shelf, as the UPS on Shelf does.
@@ -322,7 +336,7 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
 };
 
 /** Kinds Plot fills from the job: he can add another of these from the catalog (gear overrides). Panels and controllers come from ACPs on the plan. */
-const ADDABLE_KINDS: ReadonlySet<GearKind> = new Set<GearKind>(["fiberEnclosure", "patchPanel", "networkSwitch", "cableManager", "pdu", "ups", "nvr", "gateway", "alarmPanel", "lockPower", "kvm", "console", "workstation", "avRackGear", "bdaRackGear"]);
+const ADDABLE_KINDS: ReadonlySet<GearKind> = new Set<GearKind>(["fiberEnclosure", "patchPanel", "networkSwitch", "cableManager", "pdu", "ups", "nvr", "gateway", "alarmPanel", "lockPower", "kvm", "console", "workstation", "avRackGear", "bdaRackGear", "closetHardware"]);
 
 /**
  * The analog paging backup set (`closet backup`): its boxes are added by hand too, though Plot fills no box of their

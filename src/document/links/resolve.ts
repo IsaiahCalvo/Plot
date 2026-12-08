@@ -386,8 +386,14 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
   const rule = own ? labelUnderRule(own, ruleText, cables) : ruleText;
   const tail = /^[^-]+-(.+)$/.exec(rule)?.[1];
   const head = sharedTypicalHead(host, device, speakerHead(device, rule.split("-")[0]), rule);
-  const zoned = speakerZoneTag(host, device, head, code);
+  // A voice-activated strobe (V36) rides its zone's line as a speaker does, so it takes the zone's tag too: its own
+  // ZN-yy-zz numbered the beacons by floor and Device, onto another zone's tag (blind test set 11 job 03 bug 3).
+  const relay = !isZoneAmp(device) && !!typical && (typicalWiring(typical)?.parts ?? []).some((p) => p.kind === "pagingInterface" && p.terminals.some((t) => t.name === "70V") && p.terminals.some((t) => t.role === "relayNO"));
+  const zoned = speakerZoneTag(host, device, relay ? "SPK" : head, code);
   if (zoned) return zoned;
+  // Its strobe pair stays on the wall, one Device's own: the Device's tag names it, so two beacons on one zone no longer
+  // print one "ZN-01-01-U3" twice.
+  if (relay && code && !/^U1/i.test(code)) return ownTagCable(host, device, code);
   // A tag he typed (INT-1, EXT-FE-1) names its cables, as EDC's Bellmawr set does (KAL-692, own-tag-cable.ts).
   if (tail && head && cableFollowsTag(device.name, head, tail, [code, ...cables.map((cable) => cable.code)]) && !issuedUnderRule(host, device)) return ownTagCable(host, device, code);
   if (tail && head) {

@@ -24,6 +24,11 @@ export const PAGE_DB = 95;
  */
 const HORN_TABLES: readonly { readonly product: RegExp; readonly dbAt64FtAt30W: number; readonly topW: number; readonly source: string }[] = [
   { product: /\bBDT30A\b/i, dbAt64FtAt30W: 97, topW: 30, source: "Bogen BDT30A spec sheet, SPL by distance and taps" },
+  // The library's own horn (V3). Bogen's SPT15A spec sheet: "121 dB @ four feet on axis with 15 watt input @ 1000 Hz",
+  // its SPL table 97 dB at 64 ft on 15 W, taps 15/7.5/3.8/1.8/0.9 W at 70 V. On this table's 30 W footing that is
+  // 100 dB, so it reaches about 80 ft at 15 W and 57 ft at 7.5 W. Blind test set 11 job 03 bug 6: `paging coverage`
+  // knew no chart for it, so the fire station's bay horns could not be checked.
+  { product: /\bSPT-?15A\b/i, dbAt64FtAt30W: 100, topW: 15, source: "Bogen SPT15A spec sheet, SPL by distance and taps" },
 ];
 
 /** The horn's level table, when Plot has its maker's figures. */

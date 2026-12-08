@@ -7,7 +7,7 @@ import { planMarksRows } from "./plan-marks-cli.ts";
 import { DASH_PRESETS, dashKeyOf, dashOfKey } from "../document/dash-presets.ts";
 import { allSheets, drawingNumber, type Sheet } from "../document/sheet.ts";
 import { arg, ArgsError, bool, flag, num, type Args } from "./args.ts";
-import { findDeviceRef, findSheetRef, AgentRefError } from "./refs.ts";
+import { deviceRefWords, findDeviceRef, findSheetRef, AgentRefError } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { openJob } from "./session.ts";
 import { MAX_UNDERLAY_LEVELS, MAX_UNDERLAY_WEIGHT_PT, isUnderlayTone, underlayDisplayOf, type UnderlayTone } from "../document/underlay-display.ts";
@@ -115,52 +115,23 @@ function cameraView(document: PlotDocument, ref: string) {
 export const RANGE_COMMANDS: Command[] = [
   {
     name: "device view",
-    usage: "plot device view <job> <camera> [--heading 90] [--heads 0,80,190,270|even] [--outward 45] [--angle 60] [--purpose detect|observe|recognize|identify] [--reach 30|none]",
+    usage: "plot device view <job> <camera...> [--heading 90|90,180] [--heads 0,80,190,270|even] [--outward 45|45,135] [--angle 60] [--purpose detect|observe|recognize|identify] [--reach 30|none]",
     summary:
-      "A camera's view cone, as the Device card's View section: heading (0 up, 90 right), each head's own heading on a multisensor (--heads, one per head, in order; even spreads them round the heading again; --outward 45 aims a multisensor on a building corner away from it, its heads spread evenly over the half circle facing that way, like 315,15,75,135), view angle on a varifocal lens, DORI purpose, and --reach to stop the cone short of the lens's reach, in feet (none: the lens's reach). Walls drawn on the plan stop a cone too. With no flags it shows the view.",
+      "A camera's view cone, as the Device card's View section: heading (0 up, 90 right), each head's own heading on a multisensor (--heads, one per head, in order; even spreads them round the heading again; --outward 45 aims a multisensor on a building corner away from it, its heads spread evenly over the half circle facing that way, like 315,15,75,135), view angle on a varifocal lens, DORI purpose, and --reach to stop the cone short of the lens's reach, in feet (none: the lens's reach). Walls drawn on the plan stop a cone too. With no flags it shows the view. Name several cameras (C-1-01,C-1-02 or C-1-01 C-1-02) to set them in one undo step: --heading, --outward, --angle and --reach take one value for all, or one per camera in the order named (--outward 45,135,225); --heads takes even only.",
     run: (ctx, args) => {
-      const ref = arg(args, 1, "the camera, like C-1-01");
-      const patch: { -readonly [K in keyof DeviceViewPatch]: DeviceViewPatch[K] } = {};
-      if (num(args, "heading") !== undefined) patch.headingDeg = num(args, "heading")!;
-      if (num(args, "angle") !== undefined) patch.zoomDeg = num(args, "angle")!;
-      const purpose = flag(args, "purpose");
-      if (purpose !== undefined) {
-        if (!isViewPurpose(purpose.toLowerCase())) throw new ArgsError(`--purpose is one of ${DORI_PURPOSES.map((item) => item.id).join(", ")}.`);
-        patch.purpose = purpose.toLowerCase() as DeviceViewPatch["purpose"];
+      const job = arg(args, 0, "the job");
+      arg(args, 1, "the camera, like C-1-01");
+      const opened = openJob(ctx.root, job).document;
+      const refs = deviceRefWords(opened, args.positional.slice(1));
+      const patches = refs.map((ref, i) => viewPatch(opened, ref, args, i, refs.length));
+      if (Object.keys(patches[0]!).length === 0) {
+        if (refs.length === 1) return read(ctx, args, (doc) => cameraView(doc, refs[0]!));
+        return read(ctx, args, (doc) => ({ views: refs.map((ref) => cameraView(doc, ref)) }));
       }
-      const heads = flag(args, "heads");
-      if (heads !== undefined) {
-        if (/^\s*even\s*$/i.test(heads)) patch.headsDeg = null;
-        else {
-          const document = openJob(ctx.root, arg(args, 0, "the job")).document;
-          const optics = aimOptics(document, findDeviceRef(document, ref));
-          const count = optics.kind === "lens" && optics.lens.layout === "heads" ? (optics.lens.sensors ?? 1) : 1;
-          if (count < 2) throw new ArgsError(`${ref} has one lens: turn it with --heading.`);
-          const list = heads.split(",").map((part) => Number(part.replace(/°\s*$/, "").trim()));
-          if (list.length !== count || !list.every(Number.isFinite)) throw new ArgsError(`--heads takes ${count} headings in degrees, one per head, like ${Array.from({ length: count }, (_, k) => (360 * k) / count).join(",")}.`);
-          patch.headsDeg = list;
-        }
-      }
-      const outward = num(args, "outward");
-      if (outward !== undefined) {
-        if (heads !== undefined) throw new ArgsError("Give --heads or --outward, not both.");
-        const document = openJob(ctx.root, arg(args, 0, "the job")).document;
-        const optics = aimOptics(document, findDeviceRef(document, ref));
-        const count = optics.kind === "lens" && optics.lens.layout === "heads" ? (optics.lens.sensors ?? 1) : 1;
-        patch.headingDeg = ((Math.round(outward) % 360) + 360) % 360;
-        // A corner camera sees the half circle away from the walls: its heads from 90 degrees one side to 90 the other (Montgomery DPW gap 5).
-        if (count >= 2) patch.headsDeg = outwardHeads(outward, count);
-      }
-      const reach = flag(args, "reach");
-      if (reach !== undefined) {
-        const feet = Number(reach.replace(/(ft|')\s*$/i, "").trim());
-        if (/^\s*none\s*$/i.test(reach)) patch.reachFt = null;
-        else if (!Number.isFinite(feet) || feet <= 0) throw new ArgsError("--reach takes feet, like 30, or none for the lens's reach.");
-        else patch.reachFt = feet;
-      }
-      if (Object.keys(patch).length === 0) return read(ctx, args, (doc) => cameraView(doc, ref));
-      const result = write(ctx, args, (doc) => [{ type: "setDeviceView", deviceId: findDeviceRef(doc, ref).id, view: patch }]);
-      return { ...result, ...cameraView(openJob(ctx.root, arg(args, 0, "the job")).document, ref) };
+      const result = write(ctx, args, (doc) => refs.map((ref, i): PlotAction => ({ type: "setDeviceView", deviceId: findDeviceRef(doc, ref).id, view: patches[i]! })), refs.length > 1 ? "Set camera views" : undefined);
+      const after = openJob(ctx.root, job).document;
+      if (refs.length === 1) return { ...result, ...cameraView(after, refs[0]!) };
+      return { ...result, views: refs.map((ref) => cameraView(after, ref)) };
     },
   },
   {
@@ -299,6 +270,66 @@ export const RANGE_COMMANDS: Command[] = [
     },
   },
 ];
+
+/**
+ * One value of a flag for the camera at `index` of `count`: one number for all, or one per camera in the order named
+ * (`device view <job> C-1-01,C-1-02 --outward 45,135`). The tester aimed 27 cameras one command each (blind test 11
+ * job 04 commands.log), where `device aim` takes a list (KAL-612 fixes 173 item 5).
+ */
+function perCamera(args: Args, name: string, index: number, count: number): number | undefined {
+  const value = flag(args, name);
+  if (value === undefined) return undefined;
+  const list = value.split(",").map((part) => part.trim());
+  if (list.length !== 1 && list.length !== count) throw new ArgsError(`--${name} takes one value for all ${count} cameras, or one each (${count}), in the order named.`);
+  const n = Number((list.length === 1 ? list[0] : list[index])!.replace(/°\s*$/, ""));
+  if (!Number.isFinite(n)) throw new ArgsError(`--${name} takes a number, not "${value}"`);
+  return n;
+}
+
+/** The view one camera of the list takes from the flags. */
+function viewPatch(document: PlotDocument, ref: string, args: Args, index: number, count: number): DeviceViewPatch {
+  const patch: { -readonly [K in keyof DeviceViewPatch]: DeviceViewPatch[K] } = {};
+  const heading = perCamera(args, "heading", index, count);
+  if (heading !== undefined) patch.headingDeg = heading;
+  const angle = perCamera(args, "angle", index, count);
+  if (angle !== undefined) patch.zoomDeg = angle;
+  const purpose = flag(args, "purpose");
+  if (purpose !== undefined) {
+    if (!isViewPurpose(purpose.toLowerCase())) throw new ArgsError(`--purpose is one of ${DORI_PURPOSES.map((item) => item.id).join(", ")}.`);
+    patch.purpose = purpose.toLowerCase() as DeviceViewPatch["purpose"];
+  }
+  const heads = flag(args, "heads");
+  const optics = aimOptics(document, findDeviceRef(document, ref));
+  const lenses = optics.kind === "lens" && optics.lens.layout === "heads" ? (optics.lens.sensors ?? 1) : 1;
+  if (heads !== undefined) {
+    if (/^\s*even\s*$/i.test(heads)) patch.headsDeg = null;
+    else {
+      if (count > 1) throw new ArgsError("--heads takes even for several cameras. Give each one's heads in its own command.");
+      if (lenses < 2) throw new ArgsError(`${ref} has one lens: turn it with --heading.`);
+      const list = heads.split(",").map((part) => Number(part.replace(/°\s*$/, "").trim()));
+      if (list.length !== lenses || !list.every(Number.isFinite)) throw new ArgsError(`--heads takes ${lenses} headings in degrees, one per head, like ${Array.from({ length: lenses }, (_, k) => (360 * k) / lenses).join(",")}.`);
+      patch.headsDeg = list;
+    }
+  }
+  const outward = perCamera(args, "outward", index, count);
+  if (outward !== undefined) {
+    if (heads !== undefined) throw new ArgsError("Give --heads or --outward, not both.");
+    patch.headingDeg = ((Math.round(outward) % 360) + 360) % 360;
+    // A corner camera sees the half circle away from the walls: its heads from 90 degrees one side to 90 the other (Montgomery DPW gap 5).
+    if (lenses >= 2) patch.headsDeg = outwardHeads(outward, lenses);
+  }
+  const reach = flag(args, "reach");
+  if (reach !== undefined) {
+    const one = reach.split(",").map((part) => part.trim());
+    if (one.length !== 1 && one.length !== count) throw new ArgsError(`--reach takes one value for all ${count} cameras, or one each (${count}), in the order named.`);
+    const word = (one.length === 1 ? one[0] : one[index])!;
+    const feet = Number(word.replace(/(ft|')\s*$/i, "").trim());
+    if (/^\s*none\s*$/i.test(word)) patch.reachFt = null;
+    else if (!Number.isFinite(feet) || feet <= 0) throw new ArgsError("--reach takes feet, like 30, or none for the lens's reach.");
+    else patch.reachFt = feet;
+  }
+  return patch;
+}
 
 /** A multisensor's heads spread evenly over the half circle facing `outward`, first to the left: 0 with four heads is 270, 330, 30, 90. */
 export function outwardHeads(outward: number, count: number): number[] {

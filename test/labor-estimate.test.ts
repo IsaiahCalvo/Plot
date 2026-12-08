@@ -19,7 +19,8 @@ const { ok, fails, root, revision } = useJob(async (cli) => {
   await cli.ok("device", "set", JOB, "CR-1-01", "--typical", "A6", "--cableLength", "85", "--location", "Exterior door");
   await cli.ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "16,5");
   await cli.ok("device", "status", JOB, "CR-1-02", "replace", "--keep", "lock,contact,rex,cable");
-  await cli.ok("device", "add", JOB, "--block", "WAP", "--sheet", "B01", "--at", "14,5");
+  // A WAP now takes the Copper Calculator's drop and EDC's hang hours (Trenton McKnight book, fix 176); owner OK 2026-12-02.
+  await cli.ok("device", "add", JOB, "--block", "VS", "--sheet", "B01", "--at", "14,5");
 });
 
 // Labor is Plot Nightly only (docs/suite/plot-nightly.md); test/labor-nightly.test.ts covers it off.
@@ -66,8 +67,8 @@ describe("plot labor show", () => {
 
   it("lists what no calculator covers under noRate, never guessing hours", async () => {
     const result = await ok("labor", "show", JOB);
-    expect(result.noRate).toEqual([expect.objectContaining({ item: "WAP", qty: 1, devices: ["WAP-1-01"] })]);
-    expect(result.lines.some((line: Line) => line.devices.includes("WAP-1-01"))).toBe(false);
+    expect(result.noRate).toEqual([expect.objectContaining({ item: "VS", qty: 1, devices: ["VS-1-01"] })]);
+    expect(result.lines.some((line: Line) => line.devices.includes("VS-1-01"))).toBe(false);
   });
 
   it("adds each Device's hours with --devices, and the totals add up", async () => {
@@ -97,7 +98,7 @@ describe("plot labor export and rates", () => {
     expect(reply).toMatchObject({ file: csv, noRate: 1 });
     const text = readFileSync(csv, "utf8");
     expect(text.split("\n")[0]).toBe("System,Task,Qty,Per,Hours Each,Hours,Rate ($/hr),Dollars Each,Dollars,Devices,Source");
-    expect(text).toMatch(/WAP,1,each,No rate,No rate/);
+    expect(text).toMatch(/VS,1,each,No rate,No rate/);
     expect(text).toMatch(/Job total/);
     const xlsx = path.join(root(), "labor.xlsx");
     await ok("labor", "export", JOB, "--out", xlsx);

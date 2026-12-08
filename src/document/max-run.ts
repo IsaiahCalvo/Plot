@@ -3,7 +3,7 @@ import { readerSwapOnly } from "./door-takeover.ts";
 import { deviceField, hasExtender, type Device } from "./device.ts";
 import { rawRunAllowanceFt } from "./cable-allowances.ts";
 import { distance, type Point } from "./geom.ts";
-import { deviceRunOn, nearestOnPolyline, planScaleOf, roundingOf, SLACK_FT, type Pathway } from "./pathways.ts";
+import { deviceRunOn, nearestOnPolyline, planScaleOf, routeTowardEnd, roundingOf, SLACK_FT, type Pathway } from "./pathways.ts";
 import { bubbleCodes, cableRunsOf, type CableRun } from "./set-schedules/cable.ts";
 import { cableTypeOf, panelFor, typicalOf, type SetScheduleHost } from "./set-schedules/table.ts";
 import { drawnReaderWire } from "./reader-models.ts";
@@ -295,11 +295,12 @@ export function runOverText(over: RunOver, withSheet = false): string {
 /** The route past the limit: from the point where the cable reaches its limit to the closet end. */
 export function overSection(pathway: Pathway, device: Point, maxFt: number, paperInPerWorldIn: number): Point[] {
   const budgetIn = (maxFt - SLACK_FT) * 12 * paperInPerWorldIn;
-  const near = nearestOnPolyline(pathway.points, device);
+  // A closed loop is walked the shorter way round, as its cable is measured (pathways.ts toEndIn).
+  const pts = routeTowardEnd(pathway.points, device);
+  const near = nearestOnPolyline(pts, device);
   let left = budgetIn - near.distance;
-  if (left <= 0) return [near.point, ...pointsAfter(pathway.points, near.alongIn)];
+  if (left <= 0) return [near.point, ...pointsAfter(pts, near.alongIn)];
   let walked = 0;
-  const pts = pathway.points;
   for (let i = 1; i < pts.length; i += 1) {
     const a = pts[i - 1]!;
     const b = pts[i]!;

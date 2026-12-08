@@ -359,12 +359,13 @@ export const JOB_COMMANDS: Command[] = [
           ...(found.conesNoLens?.length ? { noLensFigures: found.conesNoLens, fixNoLens: "Plot has no lens figures for these models, so their cones wait for an aim: plot device view <job> <camera> --heading <deg> (drawn on a 90° stand-in lens), or add the model to camera-lens.ts." } : {}),
         },
         cables: {
-          ok: found.cables.noLength.length === 0 && found.cables.noEnd.length === 0,
+          ok: found.cables.noLength.length === 0 && found.cables.noEnd.length === 0 && !found.cables.sameTag?.length,
           rows: found.cables.rows,
           // The schedule prints more rows than the check reads: cable by others and each leg of a composite cable.
           ...(found.cables.notChecked ? { printedRows: found.cables.rows + found.cables.notChecked, notChecked: `${found.cables.notChecked} rows not checked: cable by others, or a leg of a composite cable` } : {}),
           ...(found.cables.noLength.length ? { noLength: found.cables.noLength.length, firstNoLength: found.cables.noLength.slice(0, 10), fixNoLength: "Draw a home run, or type --cableLength. A Device on a floor with no closet of its own measures once the riser is marked on its plan: plot closet spot <job> <closet> --sheet <its Page> --riser --at x,y (Lake Drive, hub job 73)." } : {}),
           ...(found.cables.noEnd.length ? { noEnd: found.cables.noEnd.length, firstNoEnd: found.cables.noEnd.slice(0, 10) } : {}),
+          ...(found.cables.sameTag?.length ? { sameTag: found.cables.sameTag.slice(0, 10), fixSameTag: "Two Devices' cables print the same tag. Give one Typical its own cable label, like plot typical edit <job> <code> --cable-rule \"IR-yy-zz\"." } : {}),
           // Rows that say TBD because their closet is marked verify in field: owed, and said so on the set.
           ...(found.cables.tbd ? { lengthTbd: found.cables.tbd } : {}),
         },

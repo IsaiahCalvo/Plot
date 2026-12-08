@@ -45,6 +45,8 @@ const FITS: Partial<Record<FigureId, readonly TypicalKind[]>> = {
   alarmContact: ["alarm", "door"],
   alarmMotion: ["alarm", "misc"],
   alarmGlass: ["alarm", "misc"],
+  // An IR illuminator's detail is in the camera families (Q25, KAL-612 fixes 173).
+  illuminator: ["camera"],
 };
 
 const FIGURE_WORDS: Partial<Record<FigureId, string>> = {
@@ -54,6 +56,7 @@ const FIGURE_WORDS: Partial<Record<FigureId, string>> = {
   hub: "an alarm hub", gateway: "a gateway", airSensor: "an air quality sensor", strobe: "a strobe", clock: "a clock",
   alarmPanel: "an alarm panel", siren: "a siren strobe", alarmContact: "an alarm door contact", alarmMotion: "an alarm motion sensor", alarmGlass: "a glass break detector",
   deskStation: "an intercom desk station", viewingStation: "a video viewing station", lock: "an electronic lock",
+  illuminator: "an IR illuminator",
 };
 
 /**

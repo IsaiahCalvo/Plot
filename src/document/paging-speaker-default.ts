@@ -31,6 +31,17 @@ export function withDroppedSpeakerModel<T extends Host>(before: Pick<Host, "devi
 }
 
 /**
+ * EDC's speaker for one new SPK Device dropped with `--typical` naming the Block's own speaker detail (V11), when no
+ * Model was typed: the same LENSSPKR2 a drop on the Block's default takes, so one Typical buys one part. Blind test set 11
+ * job 03 bug 1: SPKs added with `--typical V11` kept no Model and the Bill of Materials bought 18 S86T725PG8WBR beside
+ * 52 LENSSPKR2 on the same Typical. Null for any other Block or Typical, or a Device that already has a Model.
+ */
+export function namedTypicalSpeakerModel(doc: Host, device: Device): string | null {
+  if (device.blockId !== SPEAKER_BLOCK || deviceField(device, "model").trim()) return null;
+  return deviceTypical(doc as never, device)?.library?.id === SPEAKER_TYPICAL ? EDC_SPEAKER_MODEL : null;
+}
+
+/**
  * The library speaker a new SPK takes for its room, as EDC draws it (blind test 2 job 08, OWNCS Rev G):
  * - A lay-in grid ceiling (its Ceiling type reads grid, 2x2, lay-in, drop, ACT or acoustic) takes V20, Bogen's
  *   CSD2X2VRU 2x2 drop-in with volume control: OWNCS's 79 ceiling speakers, and EDC's LENS tool sells the same 2x2

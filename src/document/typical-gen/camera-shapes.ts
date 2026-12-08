@@ -242,3 +242,16 @@ export function onWall(art: SymbolAsset): SymbolAsset {
   const [x1, y1] = art.anchors.max ?? [0, 0];
   return { source: art.source, anchors: { ...anchors, min: [-y1, x0], max: [-y0, x1] }, prims };
 }
+
+/**
+ * An IR illuminator on its stirrup bracket (KAL-612 fixes 173): a flat housing `w` wide and `h` deep hung below the
+ * bracket's arms, its LED window across the front. Origin on the mounting face, the body below, as a camera hangs.
+ */
+export function illuminator(source: string, w: number, h: number): SymbolAsset {
+  const top = h * 0.22;
+  const o = new Pen().rect(-w / 2, top, w, h - top);
+  const t = new Pen().M(-w * 0.12, 0).L(-w * 0.12, top).M(w * 0.12, 0).L(w * 0.12, top).M(-w * 0.2, 0).L(w * 0.2, 0);
+  t.rect(-w * 0.4, top + (h - top) * 0.25, w * 0.8, (h - top) * 0.5);
+  for (let i = 1; i < 4; i++) t.M(-w * 0.4 + (w * 0.8 * i) / 4, top + (h - top) * 0.25).L(-w * 0.4 + (w * 0.8 * i) / 4, top + (h - top) * 0.75);
+  return asset(source, o, t, { lens: [0, top + (h - top) / 2] });
+}

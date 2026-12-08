@@ -289,7 +289,10 @@ export function setWarnings(host: Host): SetWarning[] {
   out.push(...offPlan(host.devices, sheets, layers));
   for (const device of printed) {
     const cable = device.cable;
-    if (panelOffCloset(host, device) && (!cable || cable.kind === "blank" || cable.kind === "none" || (cable.kind === "list" && cable.items.length === 0))) out.push({ kind: "doorPanelNoCable", deviceId: device.id, tag: device.name, ...(panelAtDoor(device) ? {} : { outside: true as const }) });
+    // A blank Cable on a controller at its door already brings its CAT6 home (homeRunsOf: the Cable Schedule lists the
+    // A1), so only a cable set to none or an empty list leaves it with none (blind test set 11 job 01 bug B4).
+    const blank = !cable || cable.kind === "blank";
+    if (panelOffCloset(host, device) && ((blank && !panelAtDoor(device)) || cable?.kind === "none" || (cable?.kind === "list" && cable.items.length === 0))) out.push({ kind: "doorPanelNoCable", deviceId: device.id, tag: device.name, ...(panelAtDoor(device) ? {} : { outside: true as const }) });
   }
   for (const sheet of sheets) {
     if (matchLineCrossesNotes(sheet)) out.push({ kind: "matchOverNotes", sheetId: sheet.id, number: drawingNumber(sheet.id) });

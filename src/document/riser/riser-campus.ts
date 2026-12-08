@@ -4,7 +4,7 @@ import type { DrawInput } from "./riser-draw.ts";
 import { pageOfFloor } from "./riser-draw-links.ts";
 import { U } from "./riser-geom.ts";
 import { roundedPath, text, type RiserItem } from "./riser-items.ts";
-import { buildingName, CAMPUS, campusExtent } from "./riser-pages.ts";
+import { buildingName, CAMPUS, campusExtent, campusPart } from "./riser-pages.ts";
 import { floorNameIn, supOf } from "./riser-words.ts";
 
 /**
@@ -21,7 +21,8 @@ const GAP = CAMPUS.gap;
 const HEADING_U = 30;
 
 export function drawCampusPage(input: DrawInput): RiserItem[] {
-  const { model, u } = input;
+  const { u } = input;
+  const model = campusPart(input.model);
   const W = u.w / u.k;
   const size = u.pt(U.textPt);
   const lw = u.pt(U.lineW);

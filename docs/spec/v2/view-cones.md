@@ -68,7 +68,14 @@ Policy: the maker's own spec page or datasheet first; a reseller copy of the dat
 | Axis M3068-P | 185 fisheye | 2880 circle | fisheye | axis.com/products/axis-m3068-p |
 | Axis P3807-PVE | 180 | 4320 | panorama | axis.com/products/axis-p3807-pve |
 | Axis P3827-PVE | 180 | 3712 | panorama | axis.com/products/axis-p3827-pve |
-| Axis P3727-PLE | 360 total | 4 x 1920 | panorama (Axis gives the total, not per head) | axis.com/products/axis-p3727-ple |
+| Axis P3727-PLE | 96 to 49 a head | 1920 | heads, 4 (KAL-612 fixes 173: each head aims on its own, so a corner camera faces away from the walls) | Axis datasheet T10165527 |
+| Axis M3086-V | 130 | 2688 | single | Axis datasheet T10180096 |
+| Axis P3277-LV, P3287-LVE | 104 to 34 | 2592 | single | Axis datasheets T10214441, T10214434 |
+| Axis P3748-PLVE | 103 to 41 a head | 3840 | heads, 4 | Axis datasheet T10209475 |
+| Axis P4707-PLVE | 98 to 36 a head | 2592 | heads, 2 | Axis datasheet T10178522 |
+| Axis Q1808-LE | 90 to 21 | 3712 | single | Axis datasheet T10193975 |
+| Axis Q4809-PVE | 180 | 10240 | panorama, 4 sensors | Axis datasheet T10197090 |
+| Axis P3818-PVE | 180 | 5120 | panorama, 3 sensors | Axis datasheet T10162909 |
 | Axis P4705-PLVE | 180 | 1920 | panorama (two sensors, one stitched view) | axis.com/products/axis-p4705-plve |
 | Axis P1445-LE | 110 to 38 | 1920 | single | axis.com/products/axis-p1445-le |
 | Axis Q8414-LVS | 105 to 49 | 1280 | single | axis.com/products/axis-q8414-lvs |

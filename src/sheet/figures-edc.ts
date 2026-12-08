@@ -29,10 +29,13 @@ const pen = (ink: string, w = 1): Pen => ({ ink, w });
  * His purple comes after it: Axis's fifteenth fixed camera, the M3085-V (KAL-612 fixes 122), needed one more, and i-PRO's fifteenth, the WV-S2552L (fixes 136), takes it too.
  * His teal comes after it: Axis's sixteenth, the M4216-LV (fixes 140), needed one more.
  * His white comes last, a plain cone in its black outline: Axis's seventeenth, the P3267-LVE (fixes 145), needed one more.
+ * His list then runs out (its yellow is the gallery's, its grey the Line set's, its black the outline), so Kenneth Kelly's
+ * colors of most contrast give three more, light blue, buff and purplish red: Axis's M3086-V, P3277-LV and P3287-LVE
+ * (KAL-612 fixes 173, blind test 11 job 01).
  */
 const CONE_COLORS = [
   "#ffff00", "#2e8b9a", "#9b59d6", "#92d050",
-  "#4363d8", "#f58231", "#42d4f4", "#f032e6", "#bfef45", "#fabed4", "#dcbeff", "#9a6324", "#fffac8", "#800000", "#aaffc3", "#808000", "#ffd8b1", "#000075", "#3cb44b", "#911eb4", "#469990", "#ffffff",
+  "#4363d8", "#f58231", "#42d4f4", "#f032e6", "#bfef45", "#fabed4", "#dcbeff", "#9a6324", "#fffac8", "#800000", "#aaffc3", "#808000", "#ffd8b1", "#000075", "#3cb44b", "#911eb4", "#469990", "#ffffff", "#a1caf1", "#c2b280", "#b3446c",
 ] as const;
 /** Where the colors after the gallery's four and CD63's blue start: the ones another maker's cameras take. */
 const OTHERS_FROM = 5;
@@ -45,7 +48,7 @@ const VERKADA_CONES = ["CD53", "CD43", "CD63-E", "CM42", "CD63", "CD43-E", "CM42
  * skip the Verkada colors an EDC job is most likely to hold beside them.
  */
 const OTHER_CONES = [
-  ["P3265-LV", "P3265-LVE", "P3245-LV", "P3245-V", "P3245-LVE", "P3247-LVE", "M3045-V", "M3065-V", "M3075-V", "Q8414-LVS", "F2105-RE", "F1035-E", "FA1105", "P9106-V", "M3085-V", "M4216-LV", "P3267-LVE"],
+  ["P3265-LV", "P3265-LVE", "P3245-LV", "P3245-V", "P3245-LVE", "P3247-LVE", "M3045-V", "M3065-V", "M3075-V", "Q8414-LVS", "F2105-RE", "F1035-E", "FA1105", "P9106-V", "M3085-V", "M4216-LV", "P3267-LVE", "M3086-V", "P3277-LV", "P3287-LVE"],
   ["WV-S22500-V3L", "WV-S25500-V3LN", "WV-S35402-F2L", "WV-S22500-F3L", "WV-S25500-F3L", "WV-S25700-V2LN", "WV-U31401-F2L", "WV-U2540LA", "WV-S2236LA", "WV-S2536LNA", "WV-S32402-F2L", "WV-U22750-F3L", "WV-U2140LA", "WV-U25501-F3L", "WV-S2552L"],
   ["XND-C6083RV", "QNV-C8083R", "QNV-C8011R", "QNV-C9011R", "QNV-6082R1"],
   ["4.0C-H6A-D1", "6.0C-H6A-DO1-IR"],
@@ -164,6 +167,10 @@ export function edcArt(id: PlanSymbolId, exterior: boolean, model: string): stri
       return `${ring(pen("#ff0000", 1.2), 12, 12, 8, "#ffffff")}${waves(pen("#000000", 1.5), 12, 11, 5.4)}`;
     case "dataOutlet":
       return shape(pen("#0b4f8a", 0.8), "M12 4.5 L19.8 18.5 H4.2 Z", "#1f78c8");
+    case "illuminator":
+      // An IR illuminator lettered IR in a box, as the drawings name it in words beside its camera ("P3818-PVE with IR
+      // Illuminator", blind test 11 job 04 p.5); no cone, so it never reads as a camera (KAL-612 fixes 173).
+      return labelBox("IR", "#ffd6d6");
     case "cameraPole":
       // The NCS pole in plan: a circle with a solid center.
       return `${ring(BLACK, 12, 12, 7.5, "#ffffff")}${dot(12, 12, 3, "#000000")}`;

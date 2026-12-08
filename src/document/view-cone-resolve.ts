@@ -4,6 +4,7 @@ import { cameraMountIn } from "./systems/clock-heights.ts";
 import { pageScaleOf } from "./scale.ts";
 import type { Sheet } from "./sheet.ts";
 import { findTypical, type Typical } from "./typicals.ts";
+import { isIlluminatorDevice } from "./illuminator.ts";
 import { lensForModel, lensForProduct, type CameraLens } from "./typical-gen/camera-lens.ts";
 import { resolveHeights } from "./typical-gen/heights.ts";
 import { viewCone, type ConePoint, type ViewCone } from "./view-cone-geometry.ts";
@@ -238,7 +239,8 @@ export function aimOptics(document: Doc, device: Device): CameraOptics {
   if (optics.kind !== "none") return optics;
   const block = document.stencil.blocks.find((item) => item.id === device.blockId);
   // A camera by others draws no cone and is asked for none: nobody here aims it (Perth Amboy Housing, job 151 gap 3).
-  return block?.categoryId === "cameras" && block.id !== BY_OTHERS_CAMERA_BLOCK_ID ? { kind: "lens", product: ASSUMED_CAMERA, lens: ASSUMED_LENS, heightM: null, assumed: true } : optics;
+  // An IR illuminator draws no cone (KAL-612 fixes 173 item 2).
+  return block?.categoryId === "cameras" && block.id !== BY_OTHERS_CAMERA_BLOCK_ID && !isIlluminatorDevice(block, deviceTypical(document, device)) ? { kind: "lens", product: ASSUMED_CAMERA, lens: ASSUMED_LENS, heightM: null, assumed: true } : optics;
 }
 
 /** The Sheet's plan scale (paper inches per real inch), or null when it has none. */

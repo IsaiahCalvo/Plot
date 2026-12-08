@@ -1,7 +1,7 @@
 import type { CableSpec, PartSpec, TypicalSpec } from "../types.ts";
 import { ALGO8301, PAGING_BOARD } from "./av-nyquist-parts.ts";
 import { NFPA_STROBE } from "./av-alerts.ts";
-import { backBox, speakerLine } from "./av-parts.ts";
+import { AMP_HOME, backBox, speakerLine } from "./av-parts.ts";
 
 /**
  * V35: a one-amplifier telephone paging head end, as EDC designed Specialty Steel (hub job 09 gaps 1 and 9: Plot had
@@ -127,7 +127,9 @@ export const VAR_STROBE_V36: TypicalSpec = {
     backBox("BOX", "Double Gang Box", 86, { w: 4, h: 4, d: 2.5 }),
   ],
   cables: [
-    speakerLine("U1", "From 70 V Speaker Loop (Type V35)", "ZN-yy-zz"),
+    // The zone's line, as the speakers on it read it: V36 hangs on any paging amplifier's zone, not only V35's loop
+    // (blind test set 11 job 03 bug 3: the Cable Schedule named a "Type V35" the job did not have).
+    speakerLine("U1", AMP_HOME, "ZN-yy-zz"),
     { ...wires("PWR", "U3", undefined), conductors: [{ color: "Red", to: [{ part: "PS", terminal: "+" }, { part: "VAR", terminal: "PWR+" }] }, { color: "Black", to: [{ part: "PS", terminal: "-" }, { part: "VAR", terminal: "PWR-" }] }] },
     { ...wires("STB", "U3", "STB-xx-yy"), conductors: [{ color: "Red", to: [{ part: "VAR", terminal: "NO1" }, { part: "STB", terminal: "+" }] }, { color: "Black", to: [{ part: "VAR", terminal: "NO2" }, { part: "STB", terminal: "-" }] }] },
   ],
@@ -142,7 +144,9 @@ export const VAR_STROBE_V36: TypicalSpec = {
     { key: "unpowered-at-rest:T:STB:+", why: "The strobe is meant to be off at rest: the VAR1 closes its relay only while a page plays (Bogen VAR1 data sheet)." },
     { key: "unpowered-at-rest:T:STB:-", why: "The strobe is meant to be off at rest: the VAR1 closes its relay only while a page plays (Bogen VAR1 data sheet)." },
   ],
-  labelLegend: ["Cable Label:", "xx-Floor Number", "yy-Device Number"],
+  // The zone's tag, as V11's speakers on the same line print it (yy amplifier, zz zone): the floor and Device legend
+  // numbered each beacon onto another zone's tag (blind test set 11 job 03 bug 3).
+  labelLegend: ["Cable Label:", "yy-Amp Number", "zz-Zone Number"],
   operation: { heading: "Strobe Operation", paragraphs: ["Activation: The relay hears the page on the 70 V loop and closes, and the strobe flashes until the page ends and the hold time runs out. Not a fire alarm notification appliance."] },
   notes: {
     heading: "Notes:",

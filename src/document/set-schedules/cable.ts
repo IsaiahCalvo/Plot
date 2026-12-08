@@ -481,7 +481,31 @@ function canLegHost(typical: Typical | null | undefined, cable: WiringCable): st
 }
 
 
+/**
+ * The strobe pair of a voice-activated strobe (V36): its relay, supply and strobe are all one Device, so its 18/2 runs
+ * between them on the wall, never to the closet. Blind test set 11 job 03 bug 3 printed each beacon's pair as a run with
+ * no far end and bought 576 ft of it. The part it ends on, by its label ("Strobe Light"); null for any other cable.
+ */
+export const RELAY_LEG_PATHWAY = "Estimate: on the wall, relay to strobe";
+const RELAY_LEG_FT = 6;
+
+function relayLegEnd(typical: Typical | null | undefined, cable: WiringCable): string | null {
+  if (homeText(cable.home) || cable.inBox || cable.inRack) return null;
+  const wiring = typical?.wiring?.parts ?? [];
+  const relay = wiring.some((part) => part.kind === "pagingInterface" && part.terminals.some((t) => t.name === "70V") && part.terminals.some((t) => t.role === "relayNO"));
+  if (!relay) return null;
+  const ids = [...new Set(cable.conductors.flatMap((one) => one.to.map((ref) => ref.part)))];
+  const parts = ids.map((id) => wiring.find((part) => part.id === id));
+  if (ids.length < 2 || parts.some((part) => !part || part.byOthers || part.role === "remote")) return null;
+  return parts[parts.length - 1]!.label;
+}
+
 function canLegWhere(host: SetScheduleHost, device: Device, typical: Typical | null | undefined, cable: WiringCable): Where | null {
+  if (relayLegEnd(typical, cable)) {
+    const location = deviceField(device, "location").trim();
+    const feet = estimateFeet(RELAY_LEG_FT);
+    return { closet: location ? `${device.name}, ${location}` : device.name, length: `${feet} ft`, feet, pathway: RELAY_LEG_PATHWAY };
+  }
   if (!canLegHost(typical, cable) && !toRoomSpeaker(cable)) return null;
   // A call switch drawn alone ends at its room speaker (call-switch-pair.ts).
   const end = (!canLegHost(typical, cable) && callSwitchPairs(host as never).get(device.id)?.speaker) || device;
@@ -493,6 +517,8 @@ function canLegWhere(host: SetScheduleHost, device: Device, typical: Typical | n
 function canLegTo(host: SetScheduleHost, device: Device, typical: Typical | null | undefined, cable: WiringCable): string {
   const what = canLegHost(typical, cable);
   if (what) return `${device.name} ${what}, CAN Block`;
+  const relayEnd = relayLegEnd(typical, cable);
+  if (relayEnd) return `${device.name} ${relayEnd}`;
   // A call switch drawn alone lands on its room speaker's call input or CAN block, never the closet switch its
   // "Call Switch Input" words would match (blind test set 9 job 02 round 5 bug 1; call-switch-pair.ts).
   if (!toRoomSpeaker(cable)) return "";
@@ -565,8 +591,8 @@ function inTheDoorBox(host: SetScheduleHost, device: Device, typical: Typical | 
  * A door cable whose panel hangs over the door (an AC12, S21-3): it runs to the panel, measured on the
  * plan from the Device to the panel with slack, not back to the panel's closet. Null for any other cable.
  */
-function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | null): Where | null {
-  if (device.placement.kind !== "placed" || panelOffCloset(host, device)) return null;
+function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | null, toSwitch = false): Where | null {
+  if (toSwitch || device.placement.kind !== "placed" || panelOffCloset(host, device)) return null;
   if (run && runClosetOf(host, run)) return null;
   if (deviceSystem(host as unknown as HomeHost, device) !== "access" && landingOfDevice(host, device) === null) return null;
   const panel = panelFor(host, device);
@@ -574,6 +600,10 @@ function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | nu
   // A gateway landed on an AC12 placed on its plan runs to the AC12's spot, even one whose Location names a room:
   // the WH32 hub over the IDF Room door read 310 ft to the MDF beside AC12-2 a foot away (Berje, hub job 136 gap 1).
   if (!panelOffCloset(host, panel) && !(isAc12(panel) && landingOfDevice(host, device)?.door.gateway)) return null;
+  // A controller at another door is only the nearest panel, not this door's: a door its own intercom runs (a Verkada
+  // TD52) keeps its lock power and relay home to the closet's supply (blind test set 11 job 01 bug B5: LU-01-04 and
+  // IC-D-01-04 read "to the controller at the door" beside 55 ft runs to LPS1-1-03 in the MDF).
+  if (panelOffCloset(host, panel) && !onThatPanel(host, device, panel)) return null;
   const sheetId = device.placement.sheetId;
   const sheet = host.sections.flatMap((section) => section.sheets).find((item) => item.id === sheetId);
   const scale = sheet ? planScaleOf(sheet) : null;
@@ -609,6 +639,21 @@ function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | nu
   const feet = estimateFeet((sheet ? squareAcross(a, b, sheet) : 0) / scale / 12);
   return withAllowance(host, device, { closet, length: `${feet} ft`, feet, pathway });
 }
+
+/** A Device that lands on this panel: one of its doors' members, a gateway on it, or a wireless lock on its gateway. */
+function onThatPanel(host: SetScheduleHost, device: Device, panel: Device): boolean {
+  const build = panelJob(host as unknown as PanelHost).builds.find((item) => item.panel.device.id === panel.id);
+  if (!build) return false;
+  const has = (members: readonly { readonly id: string }[]) => members.some((member) => member.id === device.id);
+  return build.landings.some((landing) => has(landing.door.members)) || build.wireless.some((item) => has(item.door.members));
+}
+
+/**
+ * A cable whose home is a network switch runs to the closet, not to the controller at its door: the AXIS A8207's CAT6
+ * goes to the PoE switch while its relay pair lands on the door's A1210 (Worcester NCC bid, blind test set 11 job 01,
+ * spec p.6; AXIS A9801 installation guide).
+ */
+const SWITCH_HOME = /\bswitch\b/i;
 
 /** The Pathway of a hub's cable to the controller in the same closet. */
 const IN_THE_PANEL_CLOSET = "Estimate: in the closet with the controller";
@@ -648,8 +693,8 @@ export const EXISTING_NOT_MEASURED = "Existing cable: not measured";
 /** Typed by hand in the Device's Cable length field: it wins over what Plot measures or estimates. */
 const TYPED_LENGTH = "Typed length";
 
-function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Where {
-  const where = whereMeasured(host, device, run);
+function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null, toSwitch = false): Where {
+  const where = whereMeasured(host, device, run, toSwitch);
   // A length typed on this one cable (the Cable Schedule's Length cell) wins over the Device's one typed length.
   const typed = run?.lengthFt ?? typedCableFeet(deviceField(device, "cableLength"));
   // TBD typed in Cable length: nobody knows the length yet. A length typed on the one cable still wins.
@@ -690,7 +735,7 @@ function withPoleRise(host: SetScheduleHost, device: Device, type: CableType, wh
 const TBD_PATHWAY = "Closet to be verified in field";
 const TBD_TYPED = "Length to be verified in field";
 
-function whereMeasured(host: SetScheduleHost, device: Device, run: LinkRun | null): Where {
+function whereMeasured(host: SetScheduleHost, device: Device, run: LinkRun | null, toSwitch = false): Where {
   // Landed on a Device out on the plan, or patched to one (the Sentry on a solar pole): it terminates
   // there, not in the closet the Device would home to, and measures to it (Camden gap 6).
   // A subpanel enclosure's RS-485 runs to its controller and measures to it, as a pole's run to its solar unit.
@@ -703,7 +748,7 @@ function whereMeasured(host: SetScheduleHost, device: Device, run: LinkRun | nul
   }
   const radio = run && runClosetOf(host, run) ? null : radioAtFarEnd(host, device);
   if (radio) return radio;
-  const door = atTheDoorPanel(host, device, run);
+  const door = atTheDoorPanel(host, device, run, toSwitch);
   if (door) return door;
   const hop = run && run.b.kind !== "open" ? null : alarmHopOf(host, device);
   const alarm = hop ? alarmWhere(host, device, hop) : null;
@@ -798,7 +843,7 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
       const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule, device, host) ? cableTag(labelOf(cable, rule, device, host), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device, host))) : whole;
       return {
         ...base,
-        ...(readerSwapOnly(device) ? where : atTheGate(host, device, typical, cable ?? goes) ?? atTheDevice(host, device, (cable ?? goes)?.home) ?? inTheDoorBox(host, device, typical, cable ?? goes) ?? (cable && !landed ? canLegWhere(host, device, typical, cable) : null) ?? where),
+        ...(readerSwapOnly(device) ? where : atTheGate(host, device, typical, cable ?? goes) ?? atTheDevice(host, device, (cable ?? goes)?.home) ?? inTheDoorBox(host, device, typical, cable ?? goes) ?? (cable && !landed ? canLegWhere(host, device, typical, cable) : null) ?? (where.pathway === TO_THE_DOOR_PANEL && SWITCH_HOME.test((cable ?? goes)?.home ?? "") ? withPoleRise(host, device, type, whereOf(host, device, run, true), run) : where)),
         code,
         composite: parts.length > 1 ? type.code : "",
         tag: partTag,
@@ -1068,7 +1113,7 @@ function cabledRunsNow(host: SetScheduleHost, device: Device): CableRun[] {
   const base = { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: code, ...whereOf(host, device, null) };
   const fromCable = (cable: WiringCable, composite: string): CableRun => ({
     ...base,
-    ...(readerSwapOnly(device) ? {} : atTheGate(host, device, typical, cable) ?? atTheDevice(host, device, cable.home) ?? inTheDoorBox(host, device, typical, cable) ?? canLegWhere(host, device, typical, cable)),
+    ...(readerSwapOnly(device) ? {} : atTheGate(host, device, typical, cable) ?? atTheDevice(host, device, cable.home) ?? inTheDoorBox(host, device, typical, cable) ?? canLegWhere(host, device, typical, cable) ?? (base.pathway === TO_THE_DOOR_PANEL && SWITCH_HOME.test(cable.home ?? "") ? whereOf(host, device, null, true) : {})),
     code: cable.code,
     composite,
     tag: labelOf(cable, rule, device, host) ? cableTag(labelOf(cable, rule, device, host), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device, host))) : "",

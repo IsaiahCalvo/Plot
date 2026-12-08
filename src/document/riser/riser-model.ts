@@ -185,6 +185,8 @@ export type RiserModel = {
   readonly floorNames?: FloorNames;
   /** Mic or line inputs and no paging station: the paging system is a sound system ("Sound System Riser"). */
   readonly sound?: boolean;
+  /** Each Building is its own site (site-split.ts): the campus page draws only the Buildings his backbones join. */
+  readonly separateSites?: true;
 };
 
 function groupHead(host: RiserHost, devices: readonly Device[]): string {
@@ -782,7 +784,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const legs = mediaChainLegs(deviceTypical(host, device)?.wiring);
     return legs.length ? [{ deviceId: device.id, tag: device.name, legs }] : [];
   });
-  return { buildings, closets, groups, ...(mediaChains.length ? { mediaChains } : {}), backbones: [...plan.backbones, ...wirelessLinks(host, plan), ...(hidden.has("access") ? [] : rs485Links(host, plan))], ...(cellular.length ? { cellular } : {}), hidden: [...hidden], ...(Object.keys(named).length ? { floorNames: named } : {}), ...(sound ? { sound: true } : {}) };
+  return { buildings, closets, groups, ...(mediaChains.length ? { mediaChains } : {}), backbones: [...plan.backbones, ...wirelessLinks(host, plan), ...(hidden.has("access") ? [] : rs485Links(host, plan))], ...(cellular.length ? { cellular } : {}), hidden: [...hidden], ...(Object.keys(named).length ? { floorNames: named } : {}), ...(sound ? { sound: true } : {}), ...(sitesSeparate(host as SiteHost) ? { separateSites: true as const } : {}) };
 }
 
 /**

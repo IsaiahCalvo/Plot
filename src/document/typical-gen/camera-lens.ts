@@ -55,13 +55,31 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "Axis M3068-P": fisheye(185, 2880),
   "Axis P3807-PVE": panorama(180, 4320, 4),
   "Axis P3827-PVE": panorama(180, 3712, 4),
-  "Axis P3727-PLE": panorama(360, 4 * 1920, 4),
+  // P3727-PLE: four varifocal 2 MP heads (3-6 mm, 96° to 49° each), each turned on its own: four views, not one stitched
+  // 360° picture (Axis datasheet T10165527 M29.2, read 2026-12-08). Drawn as one 360° disc, a corner camera aimed with
+  // --outward still showed a full circle over the roof (KAL-612 blind test 11 job 04, gap 7).
+  "Axis P3727-PLE": heads(4, [96, 49], 1920),
   // P4705-PLVE: two varifocal 2 MP heads (3.3-8.1 mm, 107° to 39° each), each panned, tilted and turned on its own, not
   // one stitched view (Axis datasheet T10178523 M25.2, read 2026-12-02).
   "Axis P4705-PLVE": heads(2, [107, 39], 1920),
   // P3737-PLE: four varifocal 5 MP heads, 99° to 37° each at 2592 px (Axis datasheet T10191133 M17.2, read 2026-12-02).
   "Axis P3737-PLE": heads(4, [99, 37], 2592),
   "Axis P1445-LE": zoom(110, 38, 1920),
+  // The district's Axis cameras (KAL-612 fixes 173; Worcester NCC bid 8734-M7, Addendum 1 p.10-11, and DLMS bid 8589-M6
+  // p.5), from Axis datasheets read 2026-12-08: M3086-V 2.4 mm fixed, 130°, 2688 px (T10180096 M29.2); P3277-LV and
+  // P3287-LVE 3-8.5 mm, 104° to 34°, 2592 px (T10214441, T10214434); P4707-PLVE two heads 3.3-8.1 mm, 98° to 36°,
+  // 2592 px each (T10178522 M21.2); P3748-PLVE four heads 3.18-7.42 mm, 103° to 41°, 3840 px each, 360° on a ceiling
+  // and 270° on a corner (T10209475 M14.2); Q1808-LE 12-48 mm, 90° to 21°, 3712 px (T10193975 M17.2); Q4809-PVE four
+  // sensors stitched into 180°, 10240 px (T10197090 M15.2); P3818-PVE three sensors stitched into 180°, 5120 px
+  // (T10162909 M30.2).
+  "Axis M3086-V": fixed(130, 2688),
+  "Axis P3277-LV": zoom(104, 34, 2592),
+  "Axis P3287-LVE": zoom(104, 34, 2592),
+  "Axis P4707-PLVE": heads(2, [98, 36], 2592),
+  "Axis P3748-PLVE": heads(4, [103, 41], 3840),
+  "Axis Q1808-LE": zoom(90, 21, 3712),
+  "Axis Q4809-PVE": panorama(180, 10240, 4),
+  "Axis P3818-PVE": panorama(180, 5120, 3),
   "Axis Q8414-LVS": zoom(105, 49, 1280),
   // M3057-PLVE Mk II: 183 degrees, 2016 x 2016 360 degree overview; P9106-V: 130 degrees, 2016 x 1512 (Axis datasheets, read 2026-11-26).
   "Axis M3057-PLVE": fisheye(183, 2016),

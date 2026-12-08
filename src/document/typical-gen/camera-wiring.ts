@@ -120,7 +120,7 @@ export function chainWiring(spec: TypicalSpec): WiringOut {
   for (const d of deviceBoxes) {
     const p = spec.parts.find((q) => q.id === d.id);
     const n = keys.get(d.id);
-    if (!p || n === undefined || p.kind === "camera" || p.kind === "sensorUnit") continue;
+    if (!p || n === undefined || p.kind === "camera" || p.kind === "illuminator" || p.kind === "sensorUnit") continue;
     // Clear of the words in each box: a supply's terminals sit high, a converter's power terminals on its right.
     const at: [number, number] =
       p.kind === "powerSupply" ? [d.box.x + d.box.w / 2, d.box.y + d.box.h * 0.72] : p.kind === "mediaConverter" ? [d.box.x + pt(10), d.box.y + d.box.h / 2] : [d.box.x + d.box.w / 2, d.box.y + d.box.h / 2];

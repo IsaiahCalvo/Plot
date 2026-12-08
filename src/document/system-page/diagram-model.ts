@@ -110,6 +110,8 @@ const NAMES: Partial<Record<PlanSymbolId, Names>> = {
   alarmPanel: ["Intrusion Alarm Panel", "Intrusion Alarm Panels"],
   lensPanel: ["LENS Cabinet", "LENS Cabinets"],
   clockMaster: ["Master Clock", "Master Clocks"],
+  // An IR illuminator is no camera: the System Diagram labeled one "Cameras (Typ of 5)" (blind test 11 job 04 gap 4).
+  illuminator: ["IR Illuminator", "IR Illuminators"],
 };
 const HEAD_NAMES: Record<SystemHead, Names> = {
   lens: ["LENS Lockdown Head End", "LENS Lockdown Head End"],
@@ -121,7 +123,7 @@ const HEAD_NAMES: Record<SystemHead, Names> = {
 };
 
 /** Symbols that sit on the network by what they are, when no cable code says otherwise. */
-const ON_NETWORK = new Set<PlanSymbolId>(["camera", "cameraBullet", "cameraPtz", "cameraDual", "camera180", "camera270", "camera360", "intercom", "wap", "switch", "clockIp", "dataOutlet", "viewingStation", "deskStation", "airSensor"]);
+const ON_NETWORK = new Set<PlanSymbolId>(["camera", "cameraBullet", "cameraPtz", "cameraDual", "camera180", "camera270", "camera360", "intercom", "wap", "switch", "clockIp", "dataOutlet", "viewingStation", "deskStation", "airSensor", "illuminator"]);
 /** Workstations sit over the bar with the servers, as SEC-D01's do. */
 const DESK = new Set<PlanSymbolId>(["viewingStation", "deskStation"]);
 /** A wireless bridge that carries the network to a pole or an outbuilding: the riser's test (radio-words.ts). */

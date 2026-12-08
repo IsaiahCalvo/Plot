@@ -1,4 +1,5 @@
 import { safeUnzip } from "../document/safe-unzip.ts";
+import { isIlluminatorTypical } from "../document/illuminator.ts";
 import { readFileSync, statSync } from "node:fs";
 import { extname } from "node:path";
 import { cadBlocks } from "../document/cad-block-import.ts";
@@ -54,6 +55,11 @@ function doorLead(t: Typical): { leadModel?: string } {
 }
 
 /** The library rows as the reply shows them: a door's lead device fills its model. */
+/** A Category as a command line takes it: quoted when it has a space ("IR Illuminators"). */
+function categoryArg(name: string): string {
+  return /\s/.test(name) ? `"${name}"` : name;
+}
+
 export function shownMatches(rows: readonly LibraryMatch[]): Omit<LibraryMatch, "leadModel">[] {
   return rows.map(({ leadModel, ...row }) => ({ ...row, model: row.model || leadModel || "" }));
 }
@@ -120,6 +126,9 @@ export function libraryMatches(typicals: readonly Typical[], words: readonly str
     // ("Bogen CSD2X2VRU"): `block find CSD2X2` listed V20 with no model on an Other EQ Block (blind test set 9 job 01 bug 5).
     const sounder = speakerKindOf(t);
     if (sounder) return { code: typicalCode(t), title: t.subtitle || t.title, model: first ? `${first.maker} ${first.partNumber}`.trim() : "", figure: "speaker", category: "Paging", prefix: sounder === "horn" ? "HRN" : "SPK" };
+    // An IR illuminator's Block is its own figure and Category, tagged IR, so it never counts as a camera (KAL-612 fixes
+    // 173: the tester's IR Block went in Category Cameras on the equipment figure, blind test 11 job 04 gap 4).
+    if (isIlluminatorTypical(t)) return { code: typicalCode(t), title: t.subtitle || t.title, model: first ? `${first.maker} ${first.partNumber}`.trim() : "", figure: "illuminator", category: "IR Illuminators", prefix: "IR" };
     return { code: typicalCode(t), title: t.subtitle || t.title, model, figure: camera ? "camera" : "equipment", category: camera ? "Cameras" : "Other", prefix: camera ? "C" : "EQ" };
   });
 }
@@ -393,8 +402,8 @@ export const BLOCK_COMMANDS: Command[] = [
           const sounderBlock = pick.figure === "speaker" ? doc.stencil.blocks.find((b) => b.figure === "speaker" && b.name.trim().toUpperCase() === pick.prefix) : undefined;
           if (sounderBlock && (same.length || library.length <= 5)) return { found, library: shownMatches(library), hint: `No Block is named for it, but the library has ${library.map((one) => one.code).join(", ")}. Place it on the ${sounderBlock.name} Block with device add --block ${sounderBlock.name} --typical ${pick.code}.` };
           // A maker's whole line (16 Axis Typicals) has no one Block to make: say to pick one.
-          if (!same.length && library.length > 5) return { found, library: shownMatches(library), hint: `No Block matches, but the library has ${library.length} Typicals that do: ${codeList(library)}. Pick one and make its Block, as plot block add <job> --name "${blockName(pick)}" --figure ${pick.figure} --category ${pick.category} --prefix ${pick.prefix} --typical ${pick.code} does for ${pick.code}, then place it with device add --block "${blockName(pick)}".` };
-          return { found, library: shownMatches(library), hint: `No Block matches, but the library has ${library.map((one) => one.code).join(", ")}. Make its Block with plot block add <job> --name "${name}" --figure ${pick.figure} --category ${pick.category} --prefix ${pick.prefix} --typical ${pick.code}, then place it with device add --block "${name}".` };
+          if (!same.length && library.length > 5) return { found, library: shownMatches(library), hint: `No Block matches, but the library has ${library.length} Typicals that do: ${codeList(library)}. Pick one and make its Block, as plot block add <job> --name "${blockName(pick)}" --figure ${pick.figure} --category ${categoryArg(pick.category)} --prefix ${pick.prefix} --typical ${pick.code} does for ${pick.code}, then place it with device add --block "${blockName(pick)}".` };
+          return { found, library: shownMatches(library), hint: `No Block matches, but the library has ${library.map((one) => one.code).join(", ")}. Make its Block with plot block add <job> --name "${name}" --figure ${pick.figure} --category ${categoryArg(pick.category)} --prefix ${pick.prefix} --typical ${pick.code}, then place it with device add --block "${name}".` };
         }
         // The GC's hand-hole is no Block a new job ships (a test pins the default list), but Plot draws it: name the one command.
         if (words.every((w) => FIGURE_WORDS.handhole.includes(w))) return { found, hint: `No Block matches. Make the GC's hand-hole Block with ${HANDHOLE_ADD}, then place one at each pole with device add --block "Hand-hole (by GC)".` };

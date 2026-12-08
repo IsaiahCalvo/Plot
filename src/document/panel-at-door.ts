@@ -10,7 +10,7 @@ import { deviceField, findBlock, NO_HOME_CLOSET, type Device, type Stencil } fro
  * Panel Room on the riser (job 40 gap 7).
  */
 export function panelAtDoor(device: Pick<Device, "placement" | "fields"> & Partial<Pick<Device, "homeClosetId">>): boolean {
-  if (!/^\s*(?:verkada\s+)?ac[\s-]?12\b/i.test(deviceField(device, "model"))) return false;
+  if (!ONE_DOOR_AT_DOOR.test(deviceField(device, "model"))) return false;
   const location = deviceField(device, "location");
   // An AC12 whose Location names a closet ("MDF (201A)") is drawn at its closet and hangs on that wall,
   // with its gateways' cables run home to it (Avon, Nov 9 audit).
@@ -21,8 +21,18 @@ export function panelAtDoor(device: Pick<Device, "placement" | "fields"> & Parti
   return device.placement.kind === "placed" || DOOR_WORDS.test(location);
 }
 
+/**
+ * The one-door controllers that hang at their door: Verkada's AC12, and the AXIS A1210 (Axis's own, or Genetec's Sy-A1210G),
+ * which the Worcester NCC bid mounts "inside the building, directly above the door it controls" (blind test set 11 job
+ * 01, spec p.6; AXIS A1210 installation guide: "installed within the protected premises (secured area)").
+ */
+export const ONE_DOOR_AT_DOOR = /^\s*(?:(?:verkada\s+)?ac[\s-]?12\b|(?:axis\s+|genetec\s+)?(?:sy-)?a1210)/i;
+
 /** Location words that name a door, for an AC12 on no plan. */
 const DOOR_WORDS = /\b(?:doors?|gates?|entrances?|entry|vestibule)\b/i;
+
+/** A Location that says the panel hangs at a door: "At door CR-1-01", "Above door 104". */
+const AT_A_DOOR = /^\s*(?:at|above|over)\s+(?:the\s+)?door\b/i;
 
 /** Location words that name a closet, not a door. */
 const CLOSET_WORDS = /\b(?:MDF|IDF|BDF|closet|telecom|TR|head[\s-]?end|server room|data room|comm(?:unications?)? room|equipment room)\b/i;
@@ -55,6 +65,10 @@ export function panelOutsideCloset(host: PanelPlaceHost, device: Device): boolea
   if (closets.length === 0) return false;
   const location = deviceField(device, "location").trim();
   if (!location || CLOSET_WORDS.test(location)) return false;
+  // One he hung at a door ("At door CR-1-01", as `panel at-door` writes it), of any make, hangs there on a floor with a
+  // closet too: a Mercury ACP placed at the door read Location "MDF" and measured its door's cables 95 to 145 ft to the
+  // closet (blind test set 11 job 01 gap 2).
+  if (AT_A_DOOR.test(location)) return true;
   // A panel on a floor that has a closet may hang in it whatever its Location says: River Edge's lobby panel stays the
   // closet's until he sends it to no closet (`device set --closet none`, gap 6). On a floor with no closet it cannot.
   if (closets.some((closet) => closet.buildingFloor === device.buildingFloor)) return false;
