@@ -279,8 +279,8 @@ import { derivedRooms, setDerivedRooms, withDerivedLocations, withRoomsFilled } 
 import { installSheetStrip, syncSheetStrip } from "./shell/sheet-strip.ts";
 import { installDeviceKeys, keepDeviceFocus, syncDeviceTabStop } from "./sheet/device-keys.ts";
 import { installKeyPlace, provideKeyPlace, syncKeyPlace } from "./sheet/key-place.ts";
-import { importSummary, type ImportReport } from "./document/excel-import.ts";
-import { applyScheduleExcelOn, scheduleTitle } from "./document/schedule.ts";
+import { importSummary, skippedColumnsLine, type ImportReport } from "./document/excel-import.ts";
+import { applyScheduleExcelOn, scheduleTitle, skippedScheduleColumns } from "./document/schedule.ts";
 import { applyPatchingExcelOn, withWroteFor } from "./document/patching.ts";
 import { actionsForEdits, gridViewOf, type GridEdit, type GridEditAction, type GridPastePlan } from "./sheet/schedule-grid-map.ts";
 import { createWidthSteps } from "./sheet/column-width-steps.ts";
@@ -6451,10 +6451,10 @@ async function previewScheduleRows(rows: readonly ScheduleExcelRow[], source: st
   } catch {
     return false;
   }
-  const preview = importPreviewOf(document, after, kind, rows, report);
+  const preview = importPreviewOf(document, after, kind, rows, report, autoRoomsFor(document, rooms));
   if (!hasPreviewChanges(preview)) {
     if (report.skipped.length > 0) return false;
-    setStatus(`Nothing in ${source} changes the ${scheduleTitle(kind)}`);
+    setStatus(`Nothing in ${source} changes the ${scheduleTitle(kind)}.${preview.ignored ? ` ${skippedColumnsLine(preview.ignored)}` : ""}`);
     return true;
   }
   openImportPreview({
@@ -6598,7 +6598,7 @@ async function applyScheduleRows(
     }
     render();
     await persistOpen("Saved Schedule");
-    reviewImport(kind, report, (picked) => void applyScheduleRows(rows.filter((row) => picked[row.tag.trim()]), undefined, picked, kind).then(render, render));
+    reviewImport(kind, report, (picked) => void applyScheduleRows(rows.filter((row) => picked[row.tag.trim()]), undefined, picked, kind).then(render, render), skippedScheduleColumns(state.document, kind, rows));
   } catch (error) {
     if (error instanceof ScheduleClashError) {
       state.pendingScheduleRows = rows;
@@ -6687,8 +6687,8 @@ function countOtherChanges(action: PlotAction): number {
  * One summary line for every import; the review list only when a row was
  * held back, so a clean import is one toast (workflow audit 4).
  */
-function reviewImport(kind: OpenScheduleKind, report: ImportReport, onAdd: (blocks: Record<string, string>) => void): void {
-  setStatus(importedFrom(`Imported from Excel. ${importSummary(report)}.`));
+function reviewImport(kind: OpenScheduleKind, report: ImportReport, onAdd: (blocks: Record<string, string>) => void, ignored: readonly string[] = []): void {
+  setStatus(importedFrom(`Imported from Excel. ${importSummary(report)}.${ignored.length ? ` ${skippedColumnsLine(ignored)}` : ""}`));
   if (report.skipped.length > 0 && state.document) {
     openImportReview({ report, options: reviewBlockOptions(state.document, kind), source: "Excel", onAdd });
   }

@@ -1,6 +1,7 @@
 import type { PlotDocument } from "../document/model.ts";
-import type { ImportReport } from "../document/excel-import.ts";
-import { devicesOnSchedule, SCHEDULE_COLUMNS, scheduleRowsOf, type ScheduleExcelRow, type ScheduleKind } from "../document/schedule.ts";
+import { skippedColumnsLine, type ImportReport } from "../document/excel-import.ts";
+import { withAutoLocations, type AutoRooms } from "../document/auto-location.ts";
+import { devicesOnSchedule, SCHEDULE_COLUMNS, scheduleRowsOf, skippedScheduleColumns, type ScheduleExcelRow, type ScheduleKind } from "../document/schedule.ts";
 
 /**
  * Before a Camera or Door Schedule file changes the job, Plot shows what it
@@ -17,16 +18,26 @@ import { devicesOnSchedule, SCHEDULE_COLUMNS, scheduleRowsOf, type ScheduleExcel
 
 export type CellChange = { readonly tag: string; readonly header: string; readonly from: string; readonly to: string };
 export type NewTag = { readonly tag: string; readonly block: string; readonly gone: readonly { readonly id: string; readonly tag: string }[] };
-export type ImportPreview = { readonly changes: readonly CellChange[]; readonly added: readonly NewTag[]; readonly skipped: number };
+export type ImportPreview = {
+  readonly changes: readonly CellChange[];
+  readonly added: readonly NewTag[];
+  readonly skipped: number;
+  /** The file's columns Plot reads nothing from, such as a "Foreman" a GC added. */
+  readonly ignored?: readonly string[];
+};
 
 const MAX_CHANGES = 400;
 
-/** What the file would change: `after` is the job with the file applied, worked out and thrown away. */
-export function importPreviewOf(before: PlotDocument, after: PlotDocument, kind: ScheduleKind, rows: readonly ScheduleExcelRow[], report: ImportReport): ImportPreview {
+/**
+ * What the file would change: `after` is the job with the file applied, worked out and thrown away.
+ * Both sides are read with each blank Location showing its room, as the grid and the export show it: a
+ * typed "Corridor" that comes back as the room it sits in is no change (tester, PR 880).
+ */
+export function importPreviewOf(before: PlotDocument, after: PlotDocument, kind: ScheduleKind, rows: readonly ScheduleExcelRow[], report: ImportReport, rooms: AutoRooms = {}): ImportPreview {
   const columns = SCHEDULE_COLUMNS[kind].filter((column) => column.key !== "tag" && column.key !== "cableLength" && column.key !== "pathway");
-  const was = new Map(scheduleRowsOf(before, kind).map((row) => [row.deviceId, row]));
+  const was = new Map(scheduleRowsOf(withAutoLocations(before, rooms), kind).map((row) => [row.deviceId, row]));
   const changes: CellChange[] = [];
-  for (const row of scheduleRowsOf(after, kind)) {
+  for (const row of scheduleRowsOf(withAutoLocations(after, rooms), kind)) {
     const old = was.get(row.deviceId);
     if (!old) continue;
     for (const column of columns) {
@@ -47,7 +58,8 @@ export function importPreviewOf(before: PlotDocument, after: PlotDocument, kind:
       .slice(0, 8)
       .map((device) => ({ id: device.id, tag: device.name })),
   }));
-  return { changes, added, skipped: report.skipped.length };
+  const ignored = skippedScheduleColumns(before, kind, rows);
+  return { changes, added, skipped: report.skipped.length, ...(ignored.length ? { ignored } : {}) };
 }
 
 export function hasPreviewChanges(preview: ImportPreview): boolean {
@@ -93,7 +105,7 @@ export function renderImportPreviewHtml(preview: ImportPreview, source: string):
           <h2 id="import-preview-title">Check the changes from ${esc(source)}</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-ip-cancel aria-label="Cancel">${CLOSE_SVG}</button>
         </div>
-        <p class="dialog-sub">Nothing changes until you apply.${held}</p>
+        <p class="dialog-sub">Nothing changes until you apply.${held}${preview.ignored?.length ? ` ${esc(skippedColumnsLine(preview.ignored))}` : ""}</p>
         <div class="ir-list">${changes}${added}</div>
         <div class="dialog-actions">
           <button type="button" class="secondary" data-ip-cancel>Cancel</button>
