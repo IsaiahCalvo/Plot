@@ -123,6 +123,11 @@ describe("a Genetec job's doors take an A1210 at the door (items 1 to 3)", () =>
     expect(rows.filter((row) => /^LIC-|EV3/.test(row["Part Number"] ?? "")).map((row) => row["Part Number"])).toEqual([]);
   }, 240_000);
 
+  it("prices each A1210 at its door as a one-door controller", async () => {
+    const labor = await run("labor", "show", job);
+    expect(JSON.stringify(labor)).toMatch(/ACP-1-01/);
+  }, 240_000);
+
   it("raises no false cable warning for a controller at its door (B4)", async () => {
     const doc = openJob(root, job).document;
     expect(setWarnings(doc as never).filter((w) => w.kind === "doorPanelNoCable")).toEqual([]);
@@ -182,4 +187,23 @@ describe("bugs B1, B3 and B5 on a Verkada job, and a Mercury panel at its door",
     expect(reader.Pathway).toBe("Estimate: to the controller at the door");
     expect(reader["Termination Location"]).toMatch(/^ACP-1-01, At door CR-1-01/);
   }, 240_000);
+});
+
+describe("a third-party door on an A1210 by name (items 1 and 2)", () => {
+  it("lands an Aiphone station's release on I/O 1 and a REX's power on the reader block, never a board supply", async () => {
+    const job = "TP";
+    await building(job);
+    await run("device", "add", job, "--block", "CR", "--sheet", "B01", "--at", "6,10", "--typical", "library:A41");
+    await run("panel", "at-door", job, "all", "--model", "A1210");
+    const list = await run("panel", "list", job);
+    expect(list.findings ?? []).toEqual([]);
+    const rows = (await cells(job, "cable")).filter((row) => row.From === "CR-1-01");
+    expect(rows.find((row) => row["Cable Tag"]?.startsWith("IC-D"))?.Terminations).toMatch(/I\/O 1/);
+    for (const row of rows) expect(row.Terminations ?? "").not.toMatch(/DPS1/);
+  }, 240_000);
+
+  it("refuses a controller it does not know", async () => {
+    const reply = await runCommand(root, ["panel", "at-door", "TP", "all", "--model", "XYZ"]);
+    expect(reply.ok).toBe(false);
+  }, 60_000);
 });

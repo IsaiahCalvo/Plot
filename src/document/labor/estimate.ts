@@ -1048,7 +1048,8 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   }
   for (const device of atDoor) {
     ctx.handled.add(device.id);
-    t.add(`ac.board.ac${/\bAC(12|42|43|62)\b/i.exec(deviceField(device, "model"))![1]}`, 1, ctx.tag(device));
+    // An A1210 takes the AC12's row: one door over its door on PoE+, the same hour (an owner's call, fix 174).
+    t.add(`ac.board.ac${/\bAC(12|42|43|62)\b/i.exec(deviceField(device, "model"))?.[1] ?? "12"}`, 1, ctx.tag(device));
   }
   // A controller that runs only wireless lock hubs (an AC12 in Schlage mode) takes no CAT 6 run hour: EDC's calculators
   // leave C34 empty for East Rockaway's five AC12s and 15 GWEs (blind test 3 job 02) and for New Hanover's AC12 at

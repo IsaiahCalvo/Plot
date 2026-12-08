@@ -141,7 +141,8 @@ function drawBoard(ink: Ink, build: PanelBuild, key: Key, board: PanelBuild["boa
   } else {
     ink.text(x + 0.12, y + 0.3, board.position, 14);
     ink.boxWords(x, y + h * 0.15, w, h * 0.35, words, PT.part);
-    ink.balloon(x + w / 2, y + h * 0.58, key.of(p, " (board, power supply and battery inside)"));
+    // An AXIS A1210 runs on PoE+ from its switch, with no supply or battery of its own (datasheet 459934).
+    ink.balloon(x + w / 2, y + h * 0.58, key.of(p, p.maker === "Axis" || p.maker === "Genetec" ? ` (powered on ${p.inputWords ?? "PoE+"}, no battery)` : " (board, power supply and battery inside)"));
   }
   const battery = p.model === "AC12" ? undefined : build.batteryHand ? (build.batteryHand.own > 0 ? build.batteries[0] : undefined) : build.batteries.find((b) => b.maker === "Verkada" && (p.model === "AC62" ? b.ah >= 10 : b.ah < 10));
   if (battery) {

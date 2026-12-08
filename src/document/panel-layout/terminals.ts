@@ -293,7 +293,7 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   if (onAxis) return `${port} ${onAxis}`;
   // A sensor's 12 V pair on an A1210 takes the reader block's +12V and GND, the only 12 V the AXIS A12 wiring drawings
   // (519201) name; the controller has no board supply ("DPS1") to land on.
-  const powerOnAxis = isA1210(board?.product) ? cable.homeTerminals?.[k.color] : undefined;
+  const powerOnAxis = !isA1210(board?.product) ? undefined : cable.homeTerminals?.[k.color] ?? (cable.code === "L2" && /red|black/i.test(k.color) ? (/red/i.test(k.color) ? "VO" : "GND") : undefined);
   if (powerOnAxis === "VO" || powerOnAxis === "GND") return `${port} ${powerOnAxis === "VO" ? "Reader +12V" : "Reader GND"}`;
   const onIstar = board?.product.maker === "Software House" ? istar(cable.code, k.color) : undefined;
   if (onIstar) return `${port} ${onIstar}`;
