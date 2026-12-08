@@ -45,9 +45,9 @@ export function setSaveDetailsOpen(open: boolean): void {
 }
 
 /**
- * Survey's sync chip (src/components/SyncStatusChip.jsx) in its narrow face,
- * as in Survey's left rail: the dot alone, or a spinner while it saves, and
- * the word as its tooltip. The header has no room for the word. Clicking the
+ * Survey's sync chip (src/components/SyncStatusChip.jsx) as the dot on your
+ * picture (owner 2026-12-08, Survey's `badge`): the dot alone, amber while it
+ * saves, and the word as its tooltip. The header has no room for the word. Clicking the
  * dot opens or shuts the titled Save status details dialog in every state
  * (with Retry when the save failed).
  */
@@ -62,6 +62,9 @@ export function renderSaveStateHtml(): string {
   const shape = busy
     ? `<span class="save-spin" aria-hidden="true"></span>`
     : `<span class="save-dot ${saveDotClass(value, online)}" aria-hidden="true"></span>`;
+  // Owner 2026-12-08: the chip is a dot on your picture, so no spinner there:
+  // saving shows as the amber dot. The details card keeps the spinner.
+  const dot = `<span class="save-dot ${busy ? "is-unsaved" : saveDotClass(value, online)}" aria-hidden="true"></span>`;
   const open = saveDetailsShown();
   const tip = open ? "" : ` data-tip="${escapeAttr(word)}" data-tip-side="bottom"`;
   const controls = open ? ` aria-controls="save-details"` : "";
@@ -74,7 +77,7 @@ export function renderSaveStateHtml(): string {
     : "";
   return slot(
     "save",
-    `<span class="save-state" data-save-state="${value}"><button type="button" class="save-chip" data-save-chip aria-live="polite" aria-label="${escapeAttr(label)}" aria-expanded="${open}"${controls}${tip}>${shape}</button>${details}</span>`,
+    `<span class="save-state" data-save-state="${value}"><button type="button" class="save-chip" data-save-chip aria-live="polite" aria-label="${escapeAttr(label)}" aria-expanded="${open}"${controls}${tip}>${dot}</button>${details}</span>`,
   );
 }
 

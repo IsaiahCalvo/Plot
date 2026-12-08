@@ -23,13 +23,12 @@ describe("offline save display", () => {
     }
   });
 
-  it("repaints the desktop and phone chips once per connection event", () => {
+  // Owner 2026-12-08: the phone chip lost its save word; the dot on your picture is the one save state.
+  it("repaints the save dot once per connection event", () => {
     const nav = { onLine: true };
     const win = Object.assign(new EventTarget(), { setInterval: vi.fn(), clearInterval, clearTimeout });
     const desktop = { outerHTML: "" };
-    const dot = { className: "", classList: { contains: (name: string) => name === "save-dot" } };
-    const phone = { textContent: "", previousElementSibling: dot };
-    const querySelectorAll = vi.fn((selector: string) => selector === "[data-save-state]" ? [desktop] : [phone]);
+    const querySelectorAll = vi.fn((selector: string) => selector === "[data-save-state]" ? [desktop] : []);
     const doc = Object.assign(new EventTarget(), { querySelectorAll });
     vi.stubGlobal("navigator", nav);
     vi.stubGlobal("window", win);
@@ -52,10 +51,8 @@ describe("offline save display", () => {
     win.dispatchEvent(new Event("offline"));
     expect(desktop.outerHTML).toContain('data-tip="Offline"');
     expect(desktop.outerHTML).toContain("save-dot is-unsaved");
-    expect(phone.textContent).toBe("Offline");
-    expect(dot.className).toBe("save-dot is-unsaved");
-    expect(renderPhoneChipHtml(null)).toContain('class="phone-chip-save">Offline</span>');
-    expect(querySelectorAll).toHaveBeenCalledTimes(2);
+    expect(renderPhoneChipHtml(null)).not.toContain("save-dot");
+    expect(querySelectorAll).toHaveBeenCalledTimes(1);
     expect(saveState.get()).toBe("saved");
     expect(win.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
     setSaveDetailsOpen(true);
@@ -65,9 +62,7 @@ describe("offline save display", () => {
     win.dispatchEvent(new Event("online"));
     expect(desktop.outerHTML).toContain('class="save-details-word">Up to date</span>');
     expect(desktop.outerHTML).toContain("save-dot is-saved");
-    expect(phone.textContent).toBe("Up to date");
-    expect(dot.className).toBe("save-dot is-saved");
-    expect(querySelectorAll).toHaveBeenCalledTimes(4);
+    expect(querySelectorAll).toHaveBeenCalledTimes(2);
     expect(retry).not.toHaveBeenCalled();
 
     saveState.set("failed");

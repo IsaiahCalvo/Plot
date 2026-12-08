@@ -530,13 +530,13 @@ button:disabled,
   gap: var(--sp-2);
 }
 
-/* The phone's drawer: the head actions on the second line, the save state at its left. */
+/* The phone's drawer: the head actions on the second line. */
 .props-head-actions > .head-actions {
   flex: 1 1 auto;
 }
 
-.props-head-actions .head-actions > .save-state {
-  margin-right: auto;
+.props-head-actions .head-actions > :first-child {
+  margin-left: auto;
 }
 
 .project-name {
@@ -626,6 +626,51 @@ button:disabled,
 
 .save-dot.is-unsaved {
   background: var(--warn);
+}
+
+/* Owner 2026-12-08: no separate save chip. The save state is a dot on your
+   picture, on its corner at 4:30 (Survey's avatar badge): an 8px dot with a
+   2px ring of the bar's own fill, on a 20px target. A click opens the same
+   Save status details. */
+.head-face {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  --badge-ring: var(--desk);
+}
+
+.props-head-actions .head-face {
+  --badge-ring: var(--chrome);
+}
+
+.head-face > .save-state {
+  position: absolute;
+  left: 11px;
+  top: 11px;
+}
+
+#app .head-face .save-chip {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  border-radius: 50%;
+}
+
+:is(#app, body) .head-face .save-chip:hover {
+  background-color: transparent;
+}
+
+.head-face .save-chip .save-dot {
+  box-sizing: content-box;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--badge-ring);
+  border-radius: 50%;
+  transition: background-color var(--motion-state) var(--ease-out);
+}
+
+.head-face .save-details {
+  right: -7px;
 }
 
 /* Survey's one spinner: a faint track with a coloured top arc, 0.8 s a turn. */
@@ -3470,10 +3515,6 @@ label.dock-btn {
   box-shadow: var(--shadow-float);
   color: var(--ink);
   pointer-events: auto;
-}
-
-.phone-chip-save {
-  color: var(--ink-muted);
 }
 
 /* On the phone the schedule card fills the screen; the toast ("Added Sheet

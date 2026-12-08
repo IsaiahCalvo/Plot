@@ -96,15 +96,17 @@ describe("the account menu", () => {
 });
 
 describe("the right panel header", () => {
-  it("reads save state, Share, Issue, then your picture at the end, at the tab strip's right end", () => {
+  // Owner 2026-12-08: no separate save chip; the save state is the dot on your picture.
+  it("reads Share, Issue, then your picture with the save dot on it, at the tab strip's right end", () => {
     setAccountSource(() => IN);
     const html = headActionsHtml({ document: createProject({ name: "Maple" }), busy: false });
     const at = (needle: string): number => html.indexOf(needle);
-    expect(at("data-save-state")).toBeGreaterThan(-1);
-    expect(at("data-save-state")).toBeLessThan(at('data-head-menu="share"'));
     expect(at('data-head-menu="share"')).toBeLessThan(at('id="print-set"'));
-    expect(at('id="print-set"')).toBeLessThan(at('data-head-menu="account"'));
-    expect(html.slice(at('data-head-menu="account"'))).not.toContain("<button type=\"button\" class=\"p-btn");
+    expect(at('id="print-set"')).toBeLessThan(at('class="head-face"'));
+    const face = html.slice(at('class="head-face"'));
+    expect(face.indexOf('data-head-menu="account"')).toBeGreaterThan(-1);
+    expect(face.indexOf('data-head-menu="account"')).toBeLessThan(face.indexOf("data-save-state"));
+    expect(face).not.toContain("<button type=\"button\" class=\"p-btn");
   });
 
   it("keeps the actions to four controls, and the panel's head to the name and Collapse", () => {

@@ -115,11 +115,14 @@ describe("the frame's header pieces", () => {
     expect(renderPropsHeaderHtml({ document: jobWithSheet(), busy: false })).not.toContain(">More<");
   });
 
-  it("shows the save state as Survey's sync chip: a dot or a spinner, Survey's words", () => {
+  // Owner 2026-12-08: the chip is the dot on your picture, so no spinner: saving is the amber dot.
+  it("shows the save state as Survey's avatar dot: amber while saving, Survey's words", () => {
     saveState.set("unsaved");
+    setSaveDetailsOpen(false);
     const html = rightPanel();
     expect(html).toContain('data-save-state="unsaved"');
-    expect(html).toContain("save-spin");
+    expect(html).toContain("save-dot is-unsaved");
+    expect(html).not.toContain("save-spin");
     expect(html).toContain('data-tip="Saving..."');
     saveState.set("failed");
     expect(rightPanel()).toContain('save-dot is-failed');
