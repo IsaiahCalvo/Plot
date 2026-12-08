@@ -164,7 +164,8 @@ describe("the Lenel keypad, the riser and the phone gear (job 04)", { timeout: 2
     await ok("gear", "add", "M", "MDF", "MODEM");
     expect((await boxes("M", "MDF")).find((box) => box.tag === "GW-1")!.by).toBe("others");
     await ok("gear", "set", "M", "MDF", "GW-1", "--model", "5686G", "--maker", "US Robotics", "--description", "Serial Modem 56K, 2 POTS Lines");
-    expect((await boxes("M", "MDF")).find((box) => box.tag === "GW-1")).toMatchObject({ model: "5686G", by: "edc" });
+    // gear list names the furnishing party "contractor", as Worcester TY-010 reads "BY SECURITY SYSTEM CONTRACTOR" (owner OK 2026-12-02).
+    expect((await boxes("M", "MDF")).find((box) => box.tag === "GW-1")).toMatchObject({ model: "5686G", by: "contractor" });
     await ok("gear", "add", "M", "MDF", "TBB");
     expect((await boxes("M", "MDF")).find((box) => box.tag === "TBB-1")).toMatchObject({ by: "others" });
   });

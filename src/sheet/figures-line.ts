@@ -170,7 +170,8 @@ export function lineArt(id: PlanSymbolId, exterior: boolean, model = ""): string
     case "siren":
       return `${ring(PEN, 12, 12, 7.6, body)}${shape({ ink: LINE_INK, w: 0.6 }, "M13.4 6.6 L8.8 12.6 H11.8 L10.4 17.4 L15.2 11.2 H12.2 Z", LINE_INK)}`;
     case "alarmContact":
-      return boxed("DPC", body);
+      // A monitor point prints its Block's code ("MP"): a boiler relay is no door contact (plan-symbols.ts isMonitorPointTypical).
+      return boxed(/^[A-Z]{2,4}$/.test(model) ? model : "DPC", body);
     case "alarmMotion":
       return `${box(PEN, 4.5, 6, 15, 12.5, body)}${line(PEN, "M4.5 6 L12 18.5 L19.5 6", 1.1)}${letters(PEN, "PIR", 12, 9.4, 3.4, 0.9)}`;
     case "alarmGlass":

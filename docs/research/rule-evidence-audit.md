@@ -2960,3 +2960,37 @@ Open: a conduit drop to each door frame and a route from a vestibule detail to i
 | test/agent-cli-closets.test.ts:33 | `SW (By EDC)` (typed by the user) | `SW (By Contractor)` (printed) | Same; old words read, new words print |
 | test/kal612-fixes-164-gear.test.ts:80 | `--by is others, owner, edc or plot` | `--by is others, owner, contractor or plot` | Same |
 | test/kal612-fixes-117.test.ts:119 | `--patch-panels edc.` | `--patch-panels contractor.` | Same |
+
+## KAL-612 fix 170 (blind test set 10 round 3: words, symbols and access)
+
+| Rule | Evidence | Plot's rule |
+| --- | --- | --- |
+| A monitor point's plan symbol | Set 10 job 04 (Ptarmigan ES) round 3 gap 7: the MP Blocks (I49, door contact figure) printed "DPC" on B02, so a boiler relay read as a door contact. Coffman's E001 legend gives each relay its own code (BO boiler fail relay, PL phase loss relay) beside DC door contact | A monitor point Typical (I36, I37, I49, a copy, or MP-xx-yy) on the door contact figure prints its Block's code (MP) in both symbol sets; the Legend reads "Monitor point" |
+| I57's Block in `block find` | Job 04 round 3 gap 7: I57 (NAPCO panel with StarLink) listed figure equipment, Other, EQ, where I43 listed alarmPanel, Intrusion, BP; I57's run is tagged BP-xx-yy | An alarm Typical with no role by code takes its cable rule's prefix role |
+| A kept operator on the door detail | Set 10 job 02 (ASD three schools) G001 Door Hardware Schedule keeps the operators at Romig R147 and West C101 and A126; round 3 gap 3: A2/A3 keyed the LCN 4642 on every door though the BOM bought only Begich 101-A's | The operator row names the doors that keep theirs, "(existing at ...)", or "(existing)" when all do; the BOM was already right |
+| `device status --help` and operator | Job 02 round 3 bug 2 | Usage and summary list operator |
+| `gear list`'s `by` | Set 10 job 01 (Worcester) round 3: `gear list` still replied "by": "edc"; Worcester TY-010 marks the party "BY SECURITY SYSTEM CONTRACTOR". Fix 168 left this as an owner's call; this brief asked for it | `by` reads contractor; `--by edc` and old files still read as contractor |
+| One Signo on A1 and A3 | Job 01 round 3: after two `swap-part --as` calls A1 read "..., OSDP, +24 VDC, 20NKS-00-000000" and A3 the same without "+24 VDC". HID Signo Install Guide PLT-03704 p3: terminal 1 "+VDC" at 12 V DC; "+24" was SE-011's own reader label | A Signo swap takes HID's words and carries no voltage from the old row |
+| A QEL run homed to the lock supply | Job 02 round 3 bug 4: LPS1-1-01 read 0 mA on Begich ACP-1-01 though A2's L4 homes "To Lock Power Supply" and its note says "give it its own fused 24 V output"; the answer's G002 one-line puts the door lock power supply in the telecom room. Plot did not see the QEL run as a lock run (its terminals are QEL 1 and QEL 2, not + and -) and took every QEL as on a local PS914 | A door whose Typical homes its QEL run to the lock supply and draws no PS914 gets a lock output, and the lock supply counts the QEL. A Typical that draws a PS914 (550 Madison SEC-L07), or a door marked Exit Device Supply, stays as the 2026-10-02 ruling set it |
+| The master station's run "in IDF" | Job 02 round 3 bug 5: K02 said the CAT 6 ends "to Patch Panel in IDF"; the job has no IDF and each school's master lands in its own main closet | A non-network Typical's "in IDF" words name the closet(s) its Devices land in (up to three, else "Telecom Room"), on a job with no IDF closet |
+
+### Owner's calls (fix 170)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| QEL power on the closet lock supply or a local PS914 | For local: the 2026-10-02 ruling (550 Madison draws a PS914 at the door). For the closet: A61/A62 draw the QEL run to the lock supply, and job 02's one-line puts the lock supply in the telecom room | The drawing decides: a Typical that runs the QEL to the lock supply and draws no PS914 loads the lock supply; every other QEL door stays local |
+
+### Old tests updated with the owner's OK (2026-12-02)
+
+| Test (file:line) | Old value | New value | Evidence |
+| --- | --- | --- | --- |
+| test/kal612-fixes-135.test.ts:168 | `by: "edc"` | `by: "contractor"` | Worcester TY-010 "BY SECURITY SYSTEM CONTRACTOR" (set 10 job 01) |
+| test/kal805-owners-panel.test.ts:50 | `"edc"` | `"contractor"` | Same |
+| test/kal-677-nvr-by-edc.test.ts:29 | `"edc"` | `"contractor"` | Same |
+| test/kal612-fixes-164-gear.test.ts:52, 80 | `"edc"` | `"contractor"` | Same |
+| test/kal612-fixes-145.test.ts:132 | `"edc"` | `"contractor"` | Same |
+| test/kal612-fixes-164.test.ts:117, 127, 134 | `"edc"` | `"contractor"` | Same |
+| test/a39-relay-closet.test.ts:26 | `"edc"` (two rows) | `"contractor"` | Same |
+| test/kal708-edc-network.test.ts:34 | `"edc"` | `"contractor"` | Same |
+| test/rebuild-gaps-172-left.test.ts:97 | `/edc/i` | `/contractor/i` | Same |
+| test/kal612-fixes-163-bugs.test.ts:43 | `..., OSDP, +24 VDC, 20NKS-00-000000` | `..., OSDP, 20NKS-00-000000` | HID Signo Install Guide PLT-03704 p3: "+VDC", 12 V DC; set 10 job 01 round 3 (A1 and A3 must match) |

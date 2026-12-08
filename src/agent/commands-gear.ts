@@ -119,7 +119,10 @@ function boxView(row: BoxRow, gear: ClosetGear, hubs: ReadonlySet<string> = new 
     // closet (Drinq Linq, blind test set 2 job 04 round 4 gap 2: gear list said LENSUPS1500, the BOM LENSUPS1500a).
     slot: g.key, tag: g.tag, where: row.where, ...(row.hidden ? { hidden: true } : {}), kind: g.kind, maker: g.maker, model: shelfUpsPart(g, pagingCloset), description: g.description,
     ...sizeOf(g), ...(g.rackU ? { rackU: `${g.rackU.at}${g.rackU.units > 1 ? `-${g.rackU.at + g.rackU.units - 1}` : ""}` } : {}),
-    amps: g.amps ?? g.power ?? null, by: g.ownerFurnished ? "owner" : g.byOthers ? "others" : "edc", why: whyChosen(g, gear, hubs),
+    // "contractor" names whoever furnishes the box, as real sets name that party ("BY SECURITY SYSTEM CONTRACTOR",
+    // Worcester South Division Fire Station TY-010, blind test 10 job 01 round 3); Plot is sold to any contractor. The flag
+    // `gear set --by edc` and old job files still read as contractor (KAL-612 fix 170).
+    amps: g.amps ?? g.power ?? null, by: g.ownerFurnished ? "owner" : g.byOthers ? "others" : "contractor", why: whyChosen(g, gear, hubs),
     ...(g.offset ? { offset: g.offset } : {}), ...(g.openPorts !== undefined ? { openPorts: g.openPorts } : {}), ...(g.hand?.length ? { yourChanges: g.hand, plotPick: g.plot ? [g.plot.maker, g.plot.partNumber].filter(Boolean).join(" ") || g.plot.description : null } : {}),
     swaps: swapsFor(g).map((eq) => eq.id),
   };

@@ -22,7 +22,8 @@ describe("A39's security relay in the closet", () => {
     const { closets } = await ok("gear", "list", JOB);
     const boxes: Box[] = closets[0].boxes;
     const relays = boxes.filter((box) => box.kind === "relay");
-    expect(relays.map((box) => [box.tag, box.model, box.by])).toEqual([["SR-1", "ACC-IOX-RELAY", "edc"], ["SR-2", "ACC-IOX-RELAY", "edc"]]);
+    // gear list names the furnishing party "contractor", as Worcester TY-010 reads "BY SECURITY SYSTEM CONTRACTOR" (owner OK 2026-12-02).
+    expect(relays.map((box) => [box.tag, box.model, box.by])).toEqual([["SR-1", "ACC-IOX-RELAY", "contractor"], ["SR-2", "ACC-IOX-RELAY", "contractor"]]);
     const supplies = boxes.filter((box) => /^PS-SR-/.test(box.tag));
     expect(supplies.map((box) => box.by)).toEqual(["others", "others"]);
   });

@@ -46,7 +46,8 @@ describe("the owner's panel stays the owner's (KAL-805 item 9)", () => {
     const after = boxes(await ok("gear", "list", "O"));
     expect(after.filter((box) => box.kind === "patchPanel").map((box) => box.by)).toEqual(["others"]);
     expect(after.some((box) => box.kind === "cableManager")).toBe(false);
-    expect(after.find((box) => box.kind === "ups" && box.slot.startsWith("add#"))?.by).toBe("edc");
+    // gear list names the furnishing party "contractor", as Worcester TY-010 reads "BY SECURITY SYSTEM CONTRACTOR" (owner OK 2026-12-02).
+    expect(after.find((box) => box.kind === "ups" && box.slot.startsWith("add#"))?.by).toBe("contractor");
     const bom = JSON.stringify(await ok("schedule", "show", "O", "bom"));
     expect(bom).not.toContain("CPP24FMWBLY");
     expect(bom).not.toContain("NM2");

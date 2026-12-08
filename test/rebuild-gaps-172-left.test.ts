@@ -93,7 +93,8 @@ describe("rebuild gap 172-4: new drops in an owner's rack", () => {
   };
   it("buys EDC's panels when every new drop goes to a Wi-Fi access point", async () => {
     await build("W", "WAP", "W5");
-    expect(await panelBy("W")).toMatch(/edc/i);
+    // gear list names the furnishing party "contractor", as Worcester TY-010 reads "BY SECURITY SYSTEM CONTRACTOR" (owner OK 2026-12-02).
+    expect(await panelBy("W")).toMatch(/contractor/i);
   }, 120_000);
   it("lands a camera job's few drops on the owner's panels, as before", async () => {
     await build("C", "block-c");
