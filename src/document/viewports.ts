@@ -35,6 +35,8 @@ export type PlotViewport = {
   readonly rotationDeg: number;
   readonly locked: boolean;
   readonly hiddenLayerIds: readonly string[];
+  /** How shown each Layer is in this view only (Rayon's view overrides); a Layer not in it shows at its own opacity. */
+  readonly layerOpacity: Readonly<Record<string, number>>;
   /** The frame's outline: its box, or any closed shape inside the box (paper inches, view-shape.ts). */
   readonly clip: ViewClip;
   /** Its callout on the main plan (view-callout.ts), or null for none. The main view has none. */
@@ -59,6 +61,7 @@ export function mainViewport(sheet: Sheet): PlotViewport {
     rotationDeg: 0,
     locked: false,
     hiddenLayerIds: [],
+    layerOpacity: {},
     clip: { kind: "rect" },
     callout: null,
   };
@@ -77,6 +80,7 @@ export function viewportOfPlan(sheet: Sheet, plan: EnlargedPlan, number: number)
     rotationDeg: plan.rotationDeg ?? 0,
     locked: plan.locked === true,
     hiddenLayerIds: plan.hiddenLayerIds ?? [],
+    layerOpacity: plan.layerOpacity ?? {},
     callout: plan.callout ?? null,
     clip: plan.clip ? { kind: "polygon", points: fromUv(plan.clip, { xIn: plan.xIn, yIn: plan.yIn, widthIn: plan.widthIn, heightIn: plan.heightIn }) } : { kind: "rect" },
   };

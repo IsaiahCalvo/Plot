@@ -6,6 +6,7 @@ import { viewportScaleChoices, viewShows, type PlotViewport } from "../document/
 import { shapeBox } from "../document/shapes.ts";
 import { icon } from "../shell/icons.ts";
 import { calloutTag } from "../document/view-callout.ts";
+import { fadesLayer } from "../document/layer-fade.ts";
 
 /**
  * A picked view's card (docs/ui/viewports/DESIGN.md): name, closet, scale,
@@ -46,7 +47,33 @@ export function layersInView(host: CardHost, sheet: Sheet, vp: PlotViewport): Se
 
 const TURNS = [0, 90, 180, 270];
 
-/** The view whose Layers fold stays open across repaints (the view menu's "Hide Layers in this view…" opens it). */
+/** Rayon's view override steps. "Own" leaves the Layer at the opacity the Layers panel gives it. */
+export const VIEW_OPACITY_STEPS = [100, 75, 50, 25, 10] as const;
+
+/** How many Layers this view hides or fades: what "Clear this view's changes" takes off. */
+export function viewOverrideCount(vp: Pick<PlotViewport, "hiddenLayerIds" | "layerOpacity">): number {
+  return new Set([...vp.hiddenLayerIds, ...Object.keys(vp.layerOpacity)]).size;
+}
+
+/** The Layers button's words: "Layers", "Layers · 2 hidden", "Layers · 1 hidden, 3 faded". */
+function layersWords(vp: PlotViewport): string {
+  const hidden = vp.hiddenLayerIds.length;
+  const faded = Object.values(vp.layerOpacity).filter((value) => value < 1).length;
+  const parts = [hidden ? `${hidden} hidden` : "", faded ? `${faded} faded` : ""].filter(Boolean);
+  return parts.length ? `Layers · ${parts.join(", ")}` : "Layers";
+}
+
+/** One Layer's opacity in this view: its own, or a step that takes its place here only. */
+function opacityPick(layer: { readonly id: string; readonly name: string }, vp: PlotViewport, hidden: boolean): string {
+  const set = vp.layerOpacity[layer.id];
+  const now = set === undefined ? "" : String(Math.round(set * 100));
+  const steps = VIEW_OPACITY_STEPS.map(String);
+  const values = now && !steps.includes(now) ? [...steps, now].sort((a, b) => Number(b) - Number(a)) : steps;
+  const options = [`<option value=""${now ? "" : " selected"}>Own</option>`, ...values.map((value) => `<option value="${value}"${value === now ? " selected" : ""}>${value}%</option>`)].join("");
+  return `<select class="viewport-card-layer-fade" data-viewport-fade="${esc(layer.id)}" aria-label="${esc(layer.name)} opacity in this view"${hidden ? ' disabled title="Show the Layer to set its opacity"' : ' title="Opacity in this view only. Own uses the Layer\'s opacity."'}>${options}</select>`;
+}
+
+/** The view whose Layers fold stays open across repaints (the view menu's "Hide or fade Layers in this view…" opens it). */
 export const layersFold = { openFor: null as string | null };
 
 /** The Shape pick: what the outline is now, then what it can become. */
@@ -77,16 +104,20 @@ export function viewportCardHtml(host: CardHost, sheet: Sheet, vp: PlotViewport)
   const turns = TURNS.includes(vp.rotationDeg) ? TURNS : [...TURNS, vp.rotationDeg].sort((a, b) => a - b);
   const turnOptions = turns.map((deg) => `<option value="${deg}"${deg === vp.rotationDeg ? " selected" : ""}>${deg}°</option>`).join("");
   const locked = vp.locked ? " disabled" : "";
-  const box = (layer: { readonly id: string; readonly name: string }): string =>
-    `<label class="viewport-card-layer"><input type="checkbox" data-viewport-layer="${esc(layer.id)}"${vp.hiddenLayerIds.includes(layer.id) ? "" : " checked"}>${esc(layer.name)}</label>`;
+  const box = (layer: { readonly id: string; readonly name: string }): string => {
+    const hidden = vp.hiddenLayerIds.includes(layer.id);
+    return `<div class="viewport-card-layer${layer.id in vp.layerOpacity ? " is-overridden" : ""}"><label class="viewport-card-layer-name"><input type="checkbox" data-viewport-layer="${esc(layer.id)}"${hidden ? "" : " checked"}>${esc(layer.name)}</label>${fadesLayer(layer.id) ? opacityPick(layer, vp, hidden) : ""}</div>`;
+  };
   const used = layersInView(host, sheet, vp);
   const all = host.layers ?? [];
-  // A Layer he hid in this view stays in reach, content or not.
-  const shown = all.filter((layer) => used.has(layer.id) || vp.hiddenLayerIds.includes(layer.id));
+  // A Layer he hid or faded in this view stays in reach, content or not.
+  const shown = all.filter((layer) => used.has(layer.id) || vp.hiddenLayerIds.includes(layer.id) || layer.id in vp.layerOpacity);
+  const overrides = viewOverrideCount(vp);
   const rest = all.filter((layer) => !shown.includes(layer));
   const empty = shown.length === 0 ? `<p class="viewport-card-layer-none">Nothing in this view yet.</p>` : "";
   const fold = rest.length ? `<details class="viewport-card-layer-more"><summary>Show all (${rest.length} empty)</summary>${rest.map(box).join("")}</details>` : "";
-  const layers = all.length ? `${empty}${shown.map(box).join("")}${fold}` : "";
+  const reset = overrides ? `<button type="button" class="viewport-card-layer-reset" data-viewport-layers-reset title="Show every Layer at its own opacity in this view">Clear this view's changes</button>` : "";
+  const layers = all.length ? `${empty}${shown.map(box).join("")}${fold}${reset}` : "";
   // A view on the right half opens its card leftward, so it stays on the paper.
   const right = vp.frame.xIn + vp.frame.widthIn / 2 > sheet.template.paper.widthIn / 2 ? " is-right" : "";
   return `<div class="enlarged-plan-card${right}" data-enlarged-card>
@@ -107,7 +138,7 @@ export function viewportCardHtml(host: CardHost, sheet: Sheet, vp: PlotViewport)
     <div class="viewport-card-buttons">
       <button type="button" class="viewport-card-button${vp.locked ? " is-on" : ""}" data-viewport-lock aria-pressed="${vp.locked}" title="${vp.locked ? "Unlock the scale" : "Lock the scale"}">${icon(vp.locked ? "lock" : "unlock", 14)}<span>${vp.locked ? "Locked" : "Lock"}</span></button>
       <button type="button" class="viewport-card-button" data-viewport-pan${locked} title="Drag inside the view to slide the plan">${icon("move", 14)}<span>Pan</span></button>
-      ${layers ? `<details class="viewport-card-layers" data-viewport-layers${layersFold.openFor === vp.id ? " open" : ""}><summary class="viewport-card-button">${icon("layers", 14)}<span>${vp.hiddenLayerIds.length ? `Layers · ${vp.hiddenLayerIds.length} hidden` : "Layers"}</span></summary><div class="viewport-card-layer-list">${layers}</div></details>` : ""}
+      ${layers ? `<details class="viewport-card-layers" data-viewport-layers${layersFold.openFor === vp.id ? " open" : ""}><summary class="viewport-card-button">${icon("layers", 14)}<span>${layersWords(vp)}</span></summary><div class="viewport-card-layer-list">${layers}</div></details>` : ""}
       <button type="button" class="enlarged-plan-delete" data-enlarged-delete title="Delete this view">${icon("trash", 14)}<span>Delete</span></button>
     </div>
   </div>`;

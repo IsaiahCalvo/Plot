@@ -38,6 +38,8 @@ function describe(document: PlotDocument, sheet: Sheet, vp: PlotViewport) {
     rotationDeg: vp.rotationDeg,
     locked: vp.locked,
     hiddenLayers: vp.hiddenLayerIds,
+    // Each Layer's opacity in this view only, percent (Rayon's view overrides); a Layer not listed shows at its own.
+    layerOpacity: Object.fromEntries(Object.entries(vp.layerOpacity).map(([id, value]) => [id, Math.round(value * 100)])),
     // The frame's outline: "rectangle", or its points in paper inches.
     // Its callout on the main plan, and the tag the callout and the view's title both carry.
     callout: vp.callout ?? "none",
@@ -184,6 +186,25 @@ function setOps(document: PlotDocument, args: Args, vp: PlotViewport): EnlargedP
     for (const layer of show) hidden.delete(layer);
     ops.push({ op: "layers", id, hiddenLayerIds: [...hidden] });
   }
+  // Rayon's view overrides: a Layer's opacity in this view only. "--fade cameras=100,walls=25"; "own" takes one off.
+  const fades = flags(args, "fade");
+  if (fades.length || bool(args, "clear-overrides")) {
+    const known = new Set((document.layers ?? []).map((layer) => layer.id));
+    const next: Record<string, number> = bool(args, "clear-overrides") ? {} : { ...vp.layerOpacity };
+    for (const pair of fades) {
+      const [layer = "", value = ""] = pair.split("=").map((part) => part.trim());
+      if (!known.has(layer)) throw new ArgsError(`There is no layer "${layer}". This job has: ${[...known].join(", ")}.`);
+      if (value.toLowerCase() === "own") {
+        delete next[layer];
+        continue;
+      }
+      const pct = Number(value.replace(/%$/, ""));
+      if (!Number.isFinite(pct) || pct < 0 || pct > 100) throw new ArgsError(`--fade takes layer=percent from 0 to 100, or layer=own, not "${pair}"`);
+      next[layer] = pct / 100;
+    }
+    if (bool(args, "clear-overrides")) ops.push({ op: "clearOverrides", id });
+    if (fades.length || !bool(args, "clear-overrides")) ops.push({ op: "opacity", id, layerOpacity: next });
+  }
   // A notch cuts the frame as this call leaves it.
   const shape = shapeOp(args, { ...vp, frame });
   if (shape) ops.push(shape);
@@ -225,8 +246,8 @@ export const VIEWPORT_COMMANDS: Command[] = [
   },
   {
     name: "viewport set",
-    usage: `plot viewport set <job> <B01/2> [--title ..] [--scale 1/4"] [--at x,y] [--size w,h] [--center x,y] [--rotate 90] [--lock|--unlock] [--hide-layer L,..] [--show-layer L,..] [--shape "x,y x,y x,y .." | --notch tr[,w,h] | --rect] [--callout box|cloud|none] [--floor 2|none] [--building X]`,
-    summary: "Change an added view: its name, scale, frame on the paper, the plan point at its middle, its turn, its lock, the layers it hides, its outline (--shape points in paper inches, --notch a corner, --rect back to a rectangle; the plan holds still on the paper), and its callout on the main plan (--callout box or cloud: drawn around what the view shows, tagged like 1/B01, the same tag its title carries; none takes it off), and the floor the part it shows is on (--floor 2, with --building when the page shows another Building: the Devices it shows take that floor, as with sheet area add; --floor none unties it). The main view (B01/1) keeps the template's frame and the plan's own scale.",
+    usage: `plot viewport set <job> <B01/2> [--title ..] [--scale 1/4"] [--at x,y] [--size w,h] [--center x,y] [--rotate 90] [--lock|--unlock] [--hide-layer L,..] [--show-layer L,..] [--fade L=25,..] [--clear-overrides] [--shape "x,y x,y x,y .." | --notch tr[,w,h] | --rect] [--callout box|cloud|none] [--floor 2|none] [--building X]`,
+    summary: "Change an added view: its name, scale, frame on the paper, the plan point at its middle, its turn, its lock, the layers it hides, each layer's opacity in this view only (--fade layer-cameras=100,layer-walls=25; =own takes one off; --clear-overrides shows every layer at its own opacity again), its outline (--shape points in paper inches, --notch a corner, --rect back to a rectangle; the plan holds still on the paper), and its callout on the main plan (--callout box or cloud: drawn around what the view shows, tagged like 1/B01, the same tag its title carries; none takes it off), and the floor the part it shows is on (--floor 2, with --building when the page shows another Building: the Devices it shows take that floor, as with sheet area add; --floor none unties it). The main view (B01/1) keeps the template's frame and the plan's own scale.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const { sheet, vp } = findViewportRef(doc, arg(args, 1, "the view, like B01/2"));
@@ -234,7 +255,7 @@ export const VIEWPORT_COMMANDS: Command[] = [
         if (vp.kind === "main") throw new ArgsError(`${viewportRef(sheet, vp)} is the main view. Its frame is the template's and its scale is the plan's own; change the plan's scale with calibrate, or add a view.`);
         const ops = setOps(doc, args, vp);
         const floor = viewFloorStep(sheet, vp.id, args);
-        if (ops.length === 0 && !floor) throw new ArgsError("Say what to change: --title, --scale, --at, --size, --center, --rotate, --lock, --unlock, --hide-layer, --show-layer, --shape, --notch, --rect, --callout, --floor or --building");
+        if (ops.length === 0 && !floor) throw new ArgsError("Say what to change: --title, --scale, --at, --size, --center, --rotate, --lock, --unlock, --hide-layer, --show-layer, --fade, --clear-overrides, --shape, --notch, --rect, --callout, --floor or --building");
         return [...ops.map((op) => action(sheet, op)), ...(floor ? [floor] : [])];
       }, "Change a view"),
   },

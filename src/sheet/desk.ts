@@ -46,7 +46,7 @@ import { cullKitBoxes } from "./kit-html.ts";
 import type { DevicePin } from "../document/device.ts";
 import { breakpointFor, CHROME_SURFACES, type BreakpointName } from "../shell/layout.ts";
 import { markSlotDirty, onSlotPatched, slot } from "../shell/paint-slots.ts";
-import { deskFade, fadeAttr, fadeCss, setDeskLayerFades } from "../document/layer-fade.ts";
+import { deskFade, deskFades, fadeAttr, fadeCss, setDeskLayerFades, viewFades, withDeskFades } from "../document/layer-fade.ts";
 import {
   camera as cameraStore,
   cameraApi,
@@ -868,7 +868,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                 : ""
             }
             ${renderSheetViewsHtml({ sheet: sheet, pxPerIn: PX_PER_IN, liveViewId: input.liveViewId })}
-            ${renderEnlargedPlansHtml({ host: input.document, sheet: sheet, pxPerIn: PX_PER_IN, liveId: liveVp?.id ?? null, planHtml: planPicture, mainDevicesHtml: mainDevices, viewDevicesHtml: (vp) => viewDevicesHtml(input.document, sheet, vp, PX_PER_IN) })}
+            ${renderEnlargedPlansHtml({ host: input.document, sheet: sheet, pxPerIn: PX_PER_IN, liveId: liveVp?.id ?? null, planHtml: planPicture, viewPlanHtml: (vp) => (planPicture && Object.keys(vp.layerOpacity).length ? withDeskFades(viewFades(deskFades(), vp.layerOpacity), () => viewPlanHtml(input.document, sheet)) : planPicture), mainDevicesHtml: mainDevices, viewDevicesHtml: (vp) => viewDevicesHtml(input.document, sheet, vp, PX_PER_IN) })}
             <div class="title-strip ${input.focus === "titleBlock" ? "is-editing" : ""}" data-title-block="true">
               ${titleStripHtml({ sheet: sheet, document: input.document })}
               ${editing ? `<div class="title-edit">${titleBlockEditFields({ sheet: sheet, document: input.document })}</div>` : ""}

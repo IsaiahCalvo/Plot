@@ -109,6 +109,7 @@ export function keyPlanView(sheet: Sheet, floor: readonly Sheet[], at: { right: 
     rotationDeg: 0,
     locked: true,
     hiddenLayerIds: [],
+    layerOpacity: {},
     clip: { kind: "rect" },
     callout: null,
   };
