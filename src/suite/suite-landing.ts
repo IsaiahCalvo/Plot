@@ -219,7 +219,7 @@ function invitesHtml(part: InvitePart): string {
             </div>
             <div class="suite-invite-field">
               <div class="suite-invite-label-row"><label for="suite-invite-message">Message (optional)</label><span class="field-hint" data-invite-count>${(part.message ?? "").length}/${INVITE_MESSAGE_MAX}</span></div>
-              <textarea id="suite-invite-message" aria-label="Message" rows="2" maxlength="${INVITE_MESSAGE_MAX}" placeholder="Add a note to the invite email" ${off}>${esc(part.message ?? "")}</textarea>
+              <textarea id="suite-invite-message" data-kind="text" aria-label="Message" rows="2" maxlength="${INVITE_MESSAGE_MAX}" placeholder="Add a note to the invite email" ${off}>${esc(part.message ?? "")}</textarea>
               <p class="field-hint">Shows in the email as a note from you. Shift+Enter sends.</p>
             </div>
             <div class="suite-invite-send" data-glide-key="send"><button type="submit" class="p-btn is-primary" ${off}>${part.busy ? "Sending invite…" : `Send ${part.role} invite`}</button></div>
