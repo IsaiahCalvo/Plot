@@ -59,7 +59,7 @@ export function openHeadMenu(): HeadMenu | null {
 /** Share the open drawing in a Survey project. */
 export function shareMenuItems(view: AccountView): HeadItem[] {
   const share: HeadItem[] = view.available
-    ? [{ id: "share", label: view.email ? "Share in a Survey Project…" : "Sign in to share…", icon: "share" }]
+    ? [{ id: "share", label: view.email ? "Share in a Survey Project…" : "Sign in to share…", icon: view.email ? "users" : "logIn" }]
     : [];
   return share;
 }
@@ -200,20 +200,20 @@ export function installHeadMenus(actions: HeadActions): void {
 }
 
 const sendItems = [
-  ["survey", "Send to Survey", "share"],
-  ["walkthru", "Send to Walkthru", "share"],
+  ["survey", "Send to Survey", "sendSurvey"],
+  ["walkthru", "Send to Walkthru", "sendWalkthru"],
 ] as const;
 
 const fileExportItems = [
-  ["pdf", "PDF", "file"],
-  ["pptx", "PowerPoint (.pptx)", "sheet"],
-  ["xlsx", "Excel Schedules (.xlsx)", "sheet"],
-  ["vsdx", "Visio (.vsdx)", "sheet"],
-  ["excel-sync", "Sync Excel workbook", "sheet"],
-  ["dxf", "CAD (.dxf)", "ruler"],
-  ["microsoft", saveMicrosoftLabel, "save"],
-  ["kvjob", "Download Survey package (.kvjob)", "fileDown"],
-  ["backup", "Save backup", "save"],
+  ["pdf", "PDF", "filePdf"],
+  ["pptx", "PowerPoint (.pptx)", "presentation"],
+  ["xlsx", "Excel Schedules (.xlsx)", "fileSpreadsheet"],
+  ["vsdx", "Visio (.vsdx)", "workflow"],
+  ["excel-sync", "Sync Excel workbook", "refresh"],
+  ["dxf", "CAD (.dxf)", "fileCad"],
+  ["microsoft", saveMicrosoftLabel, "cloudUpload"],
+  ["kvjob", "Download Survey package (.kvjob)", "package"],
+  ["backup", "Save backup", "backup"],
 ] as const satisfies readonly (readonly [string, string, IconName])[];
 
 const exportItems = [...sendItems, ...fileExportItems] as const;
@@ -229,30 +229,62 @@ const EXPORT_WORDS: Partial<Record<ExportFormat, string>> = {
   dxf: "Export CAD (.dxf)",
 };
 
+/**
+ * File's Export… and the phone's Export: a Plot dialog like Settings, on the grey backdrop, so it fades and
+ * grows in over --motion-dialog and fades out over --motion-dialog-exit (dialog-fade.ts) (#834). Its rows are
+ * menu rows, as in Share's menu: no row is a blue button, so a send never looks like the main action (#752).
+ * It sits on <body>, as Plot's other dialogs do, because a full repaint replaces everything inside #app.
+ */
 export function exportMenuHtml(canExportCad: boolean): string {
-  return `<dialog class="dialog export-menu" aria-labelledby="export-menu-title">
-    <div class="export-menu-head"><h2 id="export-menu-title">Export</h2><form method="dialog"><button class="p-btn is-icon" aria-label="Close Export">${icon("x", 16)}</button></form></div>
-    ${exportItems.map(([id, label, glyph]) => `${id === "pdf" ? '<div class="menu-rule" role="separator"></div>' : ""}
-      <button type="button" class="menu-item" data-export-format="${id}" ${id === "dxf" && !canExportCad ? 'disabled title="Open a drawing to export CAD"' : ""}>${icon(glyph, 16)}<span>${label}</span></button>`).join("")}
-  </dialog>`;
+  const rows = exportItems.map(([id, label, glyph]) => `${id === "pdf" ? '<div class="menu-rule" role="separator"></div>' : ""}
+      <button type="button" class="menu-item" data-export-format="${id}" ${id === "dxf" && !canExportCad ? 'disabled title="Open a drawing to export CAD"' : ""}>${icon(glyph, 16)}<span>${label}</span></button>`).join("");
+  return `<div class="dialog-backdrop" data-export-backdrop>
+    <div class="dialog export-menu" role="dialog" aria-modal="true" aria-labelledby="export-menu-title">
+      <div class="dialog-head"><h2 id="export-menu-title">Export</h2><button type="button" class="p-btn is-icon dialog-x" data-export-close aria-label="Close Export">${icon("x", 16)}</button></div>
+      <div class="export-menu-list">${rows}
+      </div>
+    </div>
+  </div>`;
 }
 
 function openExportMenu(actions: HeadActions, trigger: HTMLElement): void {
-  if (document.querySelector(".export-menu")) return;
+  if (document.querySelector("[data-export-backdrop]")) return;
   const template = document.createElement("template");
-  template.innerHTML = exportMenuHtml(actions.canExportCad());
-  const menu = template.content.firstElementChild as HTMLDialogElement;
-  document.body.append(menu);
-  menu.addEventListener("close", () => {
-    menu.remove();
-    trigger.focus();
-  }, { once: true });
-  menu.addEventListener("click", (event) => {
-    const item = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-export-format]") : null;
+  template.innerHTML = exportMenuHtml(actions.canExportCad()).trim();
+  const host = template.content.firstElementChild as HTMLElement;
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    close();
+  };
+  // Taking the backdrop off the page plays its fade out (dialog-fade.ts watches for that).
+  function close(refocus = true): void {
+    window.removeEventListener("keydown", onKey, true);
+    host.remove();
+    if (!refocus) return;
+    // The File menu or the phone's File sheet shuts as the picker opens, so its Export row is hidden by now:
+    // go back to the button that opened that menu (the rail's Menu, or the phone bar's File).
+    const shown = (el: HTMLElement | null): el is HTMLElement => Boolean(el?.isConnected && el.offsetParent !== null);
+    const back = [trigger, document.querySelector<HTMLElement>("[data-rail-file]"), document.querySelector<HTMLElement>('[data-phone-stop="file"]')].find(shown);
+    back?.focus({ preventScroll: true });
+  }
+  window.addEventListener("keydown", onKey, true);
+  let downOnBackdrop = false;
+  host.addEventListener("pointerdown", (event) => { downOnBackdrop = event.target === host; });
+  host.addEventListener("click", (event) => {
+    const from = event.target instanceof Element ? event.target : null;
+    if (!from) return;
+    if (from === host) {
+      if (downOnBackdrop) close();
+      return;
+    }
+    if (from.closest("[data-export-close]")) return void close();
+    const item = from.closest<HTMLButtonElement>("[data-export-format]");
     if (!item || item.disabled) return;
-    menu.close();
-    menu.remove();
+    close(false);
     actions.export(item.dataset.exportFormat as ExportFormat);
   });
-  menu.showModal();
+  document.body.append(host);
+  host.querySelector<HTMLButtonElement>("[data-export-format]:not(:disabled)")?.focus({ preventScroll: true });
 }
