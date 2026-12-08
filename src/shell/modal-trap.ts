@@ -1,4 +1,5 @@
 import { createFocusTrap, type FocusTrap } from "focus-trap";
+import { tabbable } from "tabbable";
 import { ensureDialogX } from "./dialog-close.ts";
 import { recentMenuSpot, returnSpot, spotElement } from "./menu-keys.ts";
 
@@ -141,6 +142,28 @@ function sweep(): void {
 
 let bound = false;
 
+/**
+ * Inside a dialog, every Tab moves the focus here, not only the one at either
+ * end (#853). focus-trap steps in at the ends and leaves the rest to the
+ * browser, but Safari, with the Mac's keyboard navigation off as it ships,
+ * skips buttons: from Advanced in Issue Revision it found nothing after it
+ * in the dialog and sent the focus out of the page while the dialog stayed
+ * open. The order is focus-trap's own (tabbable, MIT), so Chrome walks the
+ * same stops as before. A control that took the Tab itself keeps it.
+ */
+export function stepInsideModal(event: KeyboardEvent): void {
+  if (event.key !== "Tab" || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  const active = document.activeElement;
+  const modal = active instanceof HTMLElement ? active.closest<HTMLElement>(MODAL) : null;
+  if (!modal || !traps.has(modal)) return;
+  const stops = tabbable(modal, { displayCheck: "full" });
+  const at = stops.indexOf(active as HTMLElement);
+  if (at < 0 || stops.length < 2) return;
+  const next = stops[(at + (event.shiftKey ? stops.length - 1 : 1)) % stops.length];
+  event.preventDefault();
+  next?.focus();
+}
+
 /** Where each trapped dialog sends the focus back, for a copy that replaces it. */
 const homes = new WeakMap<HTMLElement, { home: ReturnType<typeof returnSpot>; byKeys: boolean }>();
 
@@ -162,6 +185,8 @@ export function bindModalTraps(): void {
     },
     true,
   );
+  // Bubbling, so focus-trap's own edge step (on capture) and any control's own Tab handling come first.
+  document.addEventListener("keydown", stepInsideModal);
   new MutationObserver(sweep).observe(document.body, {
     childList: true,
     subtree: true,
