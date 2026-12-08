@@ -146,10 +146,29 @@ export function wiringStepName(spec: TypicalSpec, edit: WiringEdit): string {
     }
     case "addConductor": return `Add ${edit.color.trim()} conductor`;
     case "deleteConductor": return `Delete ${wire(edit.cable, edit.conductor)}`;
-    case "replacePart": return `Use ${edit.with.label} for ${part?.label ?? "the part"}`;
+    case "replacePart": return replaceWords(edit.with, part);
     case "setWallMount": return `Mount ${part?.label ?? "the intercom"} ${edit.mount === "surface" ? "on its surface box" : "semi-flush"}`;
     case "setHome": return `Run ${spec.cables.find((c) => c.id === edit.cable)?.code ?? "the cable"} ${edit.home.replace(/^To /, "to ")}`;
   }
+}
+
+/** A product id that reads as "Maker Model" ("Schlage MT11", "HID 20NKS-00-000000"), not words ("4 in. square box"). */
+function modelName(part: PartSpec | undefined): string | null {
+  const product = (part?.productId ?? "").replace(/\s*\(by others\)\s*$/i, "").trim();
+  return /^[A-Z0-9]\S*(?: \S+){0,2} \S*\d\S*$/.test(product) && !/[(),]/.test(product) ? product : null;
+}
+
+/**
+ * "Use Glass Break Detector for Motion Sensor". A swap that keeps the kind of part names the products, not the kind
+ * twice: a typed Schlage MT11 over A1's reader read "Use Card Reader for Card Reader" (blind test set 10, job 03 round 5, G1).
+ */
+function replaceWords(now: PartSpec, was: PartSpec | undefined): string {
+  const plain = `Use ${now.label} for ${was?.label ?? "the part"}`;
+  if (!was || now.label !== was.label) return plain;
+  const named = modelName(now);
+  const old = modelName(was);
+  if (!named || named === old) return plain;
+  return `Use ${named} for ${old ?? was.label}`;
 }
 
 export { findCable, findTerminal, nameFor, rewriteRefs, withPart };
