@@ -1,4 +1,6 @@
 import { isVoiceLink } from "./voice-link.ts";
+import { isDormRemote, isPurvisHead } from "./systems/paging-purvis-head.ts";
+import { PURVIS_DRG_PORTS, purvisCounts, purvisHeadFor } from "./systems/paging-purvis.ts";
 import { findBlock, isIpDevice, type Device } from "./device.ts";
 import { PATCH_SLOT } from "./links/types.ts";
 import { isWork } from "./device-status.ts";
@@ -182,6 +184,9 @@ export const PAGING_SWITCH_FIRST_PORT = 7;
 const PAGING_SWITCH_PORTS = 16;
 
 export function pagingHeadFor(host: LandHost, device: Device): Device | null {
+  // A dorm remote's CAT6 ends on its Purvis head end's Dorm Remote Gateway, one port each (V46: "To Dorm Remote Gateway
+  // (DRG) Port"), not on the closet switch and its patch panel (blind test set 11 job 03 bug 3).
+  if (host.typicals && isDormRemote({ typicals: host.typicals, stencil: host.stencil }, device)) return purvisHeadFor(host as never, device) ?? null;
   if (!host.typicals || !isAmplifier(host, device)) return null;
   const typicals = host.typicals;
   // Only a head end EDC puts in has a switch of EDC's: the owner's own, kept on an add-on, is not landed on (Hawthorne,
@@ -209,7 +214,11 @@ function pagingPorts(host: LandHost, head: Device, count: number, held: Readonly
   const tied = equipmentOf(host).find((item) => item.deviceId === head.id);
   const taken = new Set([...(tied ? takenPorts(host, tied.id) : []), ...held]);
   const out: string[] = [];
-  for (let port = PAGING_SWITCH_FIRST_PORT; port <= PAGING_SWITCH_PORTS && out.length < count; port += 1) if (!taken.has(String(port))) out.push(String(port));
+  // A Purvis head end's DRG ports, 8 a gateway, as many gateways as its dorm remotes take (paging-purvis.ts).
+  const purvis = host.typicals && isPurvisHead({ typicals: host.typicals, stencil: host.stencil }, head);
+  const first = purvis ? 1 : PAGING_SWITCH_FIRST_PORT;
+  const last = purvis ? PURVIS_DRG_PORTS * purvisCounts(host as never, head).drg : PAGING_SWITCH_PORTS;
+  for (let port = first; port <= last && out.length < count; port += 1) if (!taken.has(String(port))) out.push(String(port));
   return out;
 }
 
@@ -320,10 +329,14 @@ function landAllPlanOpen(host: LandHost, closet: Closet, held: ReadonlyMap<strin
   const amps = waiting.filter((run) => headOf(run));
   const runs = waiting.filter((run) => !amps.includes(run));
   const head = amps.length > 0 ? headOf(amps[0]!) : null;
-  const ampLands = head ? pagingPorts(host, head, amps.length, held.get(head.id)).map((port, index) => ({ runId: amps[index]!.id, port, on: { deviceId: head.id, closetId: null } as LandTarget })) : [];
+  // Each head end its own ports: a Bogen head end's switch takes the amplifiers, a Purvis one's DRG the dorm remotes.
+  const byHead = new Map<Device, CableRun[]>();
+  for (const run of amps) byHead.set(headOf(run)!, [...(byHead.get(headOf(run)!) ?? []), run]);
+  const ampLands = [...byHead].flatMap(([one, list]) => pagingPorts(host, one, list.length, held.get(one.id)).map((port, index) => ({ runId: list[index]!.id, port, on: { deviceId: one.id, closetId: null } as LandTarget })));
   if (runs.length === 0 && panels.length === 0) {
     if (!head || ampLands.length === 0) return null;
-    return { closet, switchName: `${head.name} ${headSwitchOf(host.typicals ? typicalOfDevice({ typicals: host.typicals, stencil: host.stencil }, head) : null).model}`, isNew: false, count: ampLands.length, action: { type: "landRuns", on: ampLands[0]!.on, lands: ampLands } };
+    const purvis = host.typicals && isPurvisHead({ typicals: host.typicals, stencil: host.stencil }, head);
+    return { closet, switchName: `${head.name} ${purvis ? "DRG" : headSwitchOf(host.typicals ? typicalOfDevice({ typicals: host.typicals, stencil: host.stencil }, head) : null).model}`, isNew: false, count: ampLands.length, action: { type: "landRuns", on: ampLands[0]!.on, lands: ampLands } };
   }
   const sw = closetSwitch(host, closet);
   if (isPoleCloset(closet) && ampLands.length === 0) {

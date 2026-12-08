@@ -44,6 +44,7 @@ import { clockDevices, isNetworkSynced, isWireless } from "../systems/clock-role
 import { ATS_INTEGRATOR_ID, integratorOnlyIds } from "../systems/lens-sign-typicals.ts";
 import { typicalOfDevice } from "../systems/host.ts";
 import { isAmplifier, isVolumeControl, zoneFeeds } from "../systems/paging-zones.ts";
+import { isDormRemote, isNoiseSensor } from "../systems/paging-purvis-head.ts";
 import { intrusionPlan, intrusionRole, isWiredHead, isWirelessRole, type IntrusionRole } from "../systems/intrusion-points.ts";
 import { isTamperTypical } from "../typicals-builtin-plain.ts";
 import { accessButtonKind } from "../access-button-typical.ts";
@@ -1739,6 +1740,17 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
       t.scope = null;
       analogWire += wireRuns(own);
       if (!nyquist) lensHours += t.rate("lens.volume").hours ?? 0;
+      continue;
+    }
+    // A Purvis dorm remote or noise sensor is no Nyquist device (fix 178, rates.ts lens.dormRemote): its own rows, under
+    // the paging calculator that is on.
+    if (isDormRemote(doc as never, device) || isNoiseSensor(doc as never, device)) {
+      t.scope = lensScope();
+      if (isDormRemote(doc as never, device)) {
+        t.add("lens.dormRemote", 1, ctx.tag(device));
+        t.add("lens.dormRemote.run", newRunCount(own, true), ctx.tag(device));
+      } else t.add("lens.noiseSensor", 1, ctx.tag(device));
+      t.scope = null;
       continue;
     }
     // An amplifier on an analog job is a device on the Nyquist calculator's E51, under the paging calculator that is on.

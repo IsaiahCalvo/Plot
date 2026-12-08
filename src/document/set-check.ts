@@ -1,7 +1,7 @@
 import { LAYER_PLAN_FURNITURE } from "./layers.ts";
 import { isHandhole } from "./site-work.ts";
 import { printsLayer } from "./layer-print.ts";
-import { deviceField } from "./device.ts";
+import { deviceField, type Device } from "./device.ts";
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFString, decodePDFRawStream } from "pdf-lib";
 import { STRIP_HEIGHT_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts";
 import type { PlotDocument } from "./model.ts";
@@ -13,6 +13,9 @@ import { isFloorPlanSheet, northDegOf, planScaleOf } from "./plan-furniture.ts";
 import { bomSchedule } from "./set-schedules/bom.ts";
 import { cableRunsOf, EXISTING_NOT_MEASURED } from "./set-schedules/cable.ts";
 import { TIE_IN_PATHWAY } from "./systems/paging-tie-in.ts";
+import { pagingZones } from "./systems/paging-zones.ts";
+import { tagBuildingOf } from "./tag-buildings.ts";
+import { deviceChains } from "./set-schedules/device-chain.ts";
 import { isWork } from "./device-status.ts";
 import { isHeadEnd } from "./closet-homes.ts";
 import { titleLinePools } from "./issue-better.ts";
@@ -150,6 +153,40 @@ function countChecks(document: PlotDocument): SetCheck["counts"] {
   };
 }
 
+/**
+ * Devices grouped by the Building their tags count in, each with the Building's name: a Device with no Building
+ * could be anywhere, so it joins every group (tag-buildings.ts). Only groups of two or more.
+ */
+function byBuilding<T extends Device>(devices: readonly T[], sections: PlotDocument["sections"]): { readonly building: string; readonly devices: readonly T[] }[] {
+  const named = new Map<string, { building: string; devices: T[] }>();
+  const loose: T[] = [];
+  for (const device of devices) {
+    const building = tagBuildingOf(device, sections);
+    if (!building) loose.push(device);
+    else named.set(building.toUpperCase(), { building, devices: [...(named.get(building.toUpperCase())?.devices ?? []), device] });
+  }
+  const groups = named.size === 0 ? [{ building: "", devices: loose }] : [...named.values()].map((group) => ({ building: named.size > 1 ? group.building : "", devices: [...group.devices, ...loose] }));
+  return groups.filter((group) => group.devices.length > 1);
+}
+
+/**
+ * The Devices on each one cable line, by id: a paging zone's speakers and the amplifier that feeds it, and each bus
+ * or coax chain from its head. Their cables carry one tag on purpose.
+ */
+function lineSets(document: PlotDocument): Set<string>[] {
+  const zones = pagingZones(document as unknown as Parameters<typeof pagingZones>[0]).map((zone) => new Set([...zone.speakers.map((one) => one.device.id), ...(zone.amp ? [zone.amp.device.id] : [])]));
+  const { links } = deviceChains(document);
+  const root = new Map<string, string>();
+  const find = (id: string): string => {
+    const up = root.get(id);
+    return up === undefined || up === id ? id : find(up);
+  };
+  for (const [id, link] of links) root.set(find(id), find(link.prev.id));
+  const chains = new Map<string, Set<string>>();
+  for (const id of [...links.keys(), ...[...links.values()].map((link) => link.prev.id)]) chains.set(find(id), (chains.get(find(id)) ?? new Set<string>()).add(id));
+  return [...zones, ...chains.values()];
+}
+
 function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWithoutCone" | "conesNoLens" | "cables" | "notInLegend" | "counts"> {
   const onPlans = placedCounts(document);
   const notInLegend = legendRows(document)
@@ -182,10 +219,23 @@ function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWit
   const runs = everyRun.filter((run) => !run.byOthers && !run.part);
   const name = (run: (typeof runs)[number]): string => run.tag || `${run.device} ${run.code}`;
   // One cable tag on two Devices' cables: an IR illuminator's Typical kept a camera's rule and its cable printed C-01-01
-  // beside camera C-1-01's (blind test 11 job 04, KAL-612 fixes 173 item 6). A Device's own legs may share its tag.
+  // beside camera C-1-01's (blind test 11 job 04, KAL-612 fixes 173 item 6). A Device's own legs may share its tag, and
+  // so may the Devices on one line: a 70 V zone loops speaker to speaker on its amplifier channel's tag, one cable run
+  // (paging-loop.ts; Bogen's design guide, "To Next Speaker"), as does a bus or coax chain (device-chain.ts). Blind test
+  // set 1 job 04 and set 11 job 03: every zone loop failed the check (KAL-612 fixes 178 item 1).
+  // Tags restart in each Building (tag-buildings.ts, KAL-632), and a cable tag is its Device's: DS-01-08 in two schools is
+  // two runs, not one clash (blind test set 11 job 02 bug B3: 86 tags across four schools failed the check).
+  const lines = lineSets(document);
+  const deviceById = new Map(document.devices.map((device) => [device.id, device]));
   const byTag = new Map<string, Set<string>>();
-  for (const run of everyRun) if (run.tag.trim()) byTag.set(run.tag.trim(), (byTag.get(run.tag.trim()) ?? new Set<string>()).add(run.device));
-  const sameTag = [...byTag].filter(([, devices]) => devices.size > 1).map(([tag, devices]) => `${tag}: ${[...devices].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).join(", ")}`);
+  for (const run of everyRun) if (run.tag.trim()) byTag.set(run.tag.trim(), (byTag.get(run.tag.trim()) ?? new Set<string>()).add(run.deviceId));
+  const sameTag = [...byTag].flatMap(([tag, ids]) => {
+    if (ids.size < 2) return [];
+    const devices = [...ids].flatMap((id) => deviceById.get(id) ?? []);
+    return byBuilding(devices, document.sections)
+      .filter((group) => !lines.some((line) => group.devices.every((device) => line.has(device.id))))
+      .map((group) => `${tag}: ${[...new Set(group.devices.map((device) => device.name))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).join(", ")}${group.building ? ` (${group.building})` : ""}`);
+  });
   return {
     notInLegend,
     counts: countChecks(document),

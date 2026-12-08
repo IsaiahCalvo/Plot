@@ -284,6 +284,15 @@ export const LABOR_RATES: readonly LaborRate[] = [
   // No EDC calculator has a row for it; the LENS tool's hour for one device on that line (P92, a ceiling speaker) is the
   // nearest (an owner's call, rule-evidence-audit.md, "Owner's calls (fixes 127)"; blind test 8 job 01).
   r("lens.volume", "Paging", "Wall volume control install", "volume control", h(1, "lens-install"), `${LENS}!P92 (one device on the speaker line, as a ceiling speaker)`),
+  // Purvis station alerting (KAL-612 fix 178, blind test set 11 job 03): a dorm remote is a wall box on one CAT 6 run
+  // to a Dorm Remote Gateway port, and a noise sensor a small box on one pair to the ARXM. Purvis's own bills (Washoe
+  // County 2021 and 2024) price the install as one lump sum, no hours, and no EDC calculator has a row. A dorm remote is
+  // the LENS tool's per-item wall hang (as lens.clock) plus its run as one data drop (as cabling.drop.1); a noise sensor
+  // is one device on a low-voltage line with its wire in the hour (as lens.volume). They were Nyquist devices with a
+  // Nyquist CAT 6 run, 4.9 h each. An owner's call (rule-evidence-audit.md, fix 178).
+  r("lens.dormRemote", "Paging", "Purvis dorm remote, hang on the wall", "dorm remote", h(5 / 6, "lens-install"), `${LENS_DB}!J94:K94 (LENSINSTALL1, as lens.clock)`),
+  r("lens.dormRemote.run", "Paging", "Dorm remote CAT 6 run to its gateway port: pull and terminate both ends", "cable run", h(16 / 15, "cabling"), `${COPPER}!C158 (one data drop, as cabling.drop.1)`),
+  r("lens.noiseSensor", "Paging", "Purvis noise sensor, its pair in the hour", "noise sensor", h(1, "lens-install"), `${LENS}!P92 (one device on a low-voltage line, as lens.volume)`),
   // A speaker that stays on its old wire while its zone moves to a new amplifier: the zone line lands on the new amp and
   // each speaker on it is tested. No paging calculator has a row for it; EDC's own row for an old point kept on its wire
   // and landed on a new head end is the access calculator's DPI ONLY, EXISTING, REUSE WIRING column, 0.25 h a point
