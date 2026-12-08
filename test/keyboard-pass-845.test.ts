@@ -27,6 +27,8 @@ describe("Keys on Home", () => {
     const main = readFileSync("src/main.ts", "utf8");
     expect(main).toMatch(/addEventListener\("focusout", \(event\) => \{\s*const menu = [^\n]*\.home-profile\[open\]/);
     expect(main).toMatch(/menu\.open = false;\s*menu\.querySelector\("summary"\)\?\.focus\(\);/);
+    // Shift+Tab off the first row shuts it too, and lands on the button.
+    expect(main).toContain('const backOut = event.key === "Tab" && event.shiftKey && event.target === first;');
   });
 
   it("rings a summary button reached with Tab", () => {

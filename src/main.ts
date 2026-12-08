@@ -1689,12 +1689,16 @@ function bindHome(): void {
     }
   });
   layout?.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !(event.target instanceof Element)) return;
+    if (!(event.target instanceof Element)) return;
     const menu = event.target.closest<HTMLDetailsElement>(".home-profile[open]");
-    if (menu) {
-      menu.open = false;
-      menu.querySelector("summary")?.focus();
-    }
+    if (!menu) return;
+    // Shift+Tab off the first row goes back to the button, and shuts the menu as Tab out does (issue 845).
+    const first = [...menu.querySelectorAll<HTMLElement>(".home-profile-menu [role=menuitem]")].find((item) => item.getClientRects().length > 0);
+    const backOut = event.key === "Tab" && event.shiftKey && event.target === first;
+    if (event.key !== "Escape" && !backOut) return;
+    if (backOut) event.preventDefault();
+    menu.open = false;
+    menu.querySelector("summary")?.focus();
   });
   // Tab out of the open Account menu shuts it, as the document's menus do (issue 845).
   layout?.addEventListener("focusout", (event) => {
