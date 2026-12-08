@@ -77,6 +77,6 @@ describe("closet gear the owner furnishes and you install", () => {
     await ok("gear", "set", "Ofci", "MDF", sw.tag, "--by", "edc");
     expect((await box("Ofci", "networkSwitch")).by).toBe("edc");
     expect((await switchLine("Ofci"))?.qty).toBe(1);
-    expect(await refused("gear", "set", "Ofci", "MDF", sw.tag, "--by", "nobody")).toMatch(/--by is others, owner, edc or plot/);
+    expect(await refused("gear", "set", "Ofci", "MDF", sw.tag, "--by", "nobody")).toMatch(/--by is others, owner, contractor or plot/); // Plot is sold to any contractor (fix 160; KAL-612 fix 168, set 1 replay typed --by edc); owner OK 2026-12-02.
   });
 });

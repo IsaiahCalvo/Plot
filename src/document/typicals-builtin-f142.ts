@@ -64,13 +64,13 @@ export const BUILTIN_A58 = door("A", 58, "Lockdown Button on an Access Control P
   fireAlarm: "No lock at the button; a fire alarm still releases the doors it releases.",
 });
 
-/** A59: A55's exit device door with a key switch inside on a panel input (Baxter E502 details 1 and 3). */
+/** A59: A55's exit device door with a Securitron KP1A key switch inside on a panel input (Baxter E502 details 1 and 3; KAL-612 fixes 166). */
 export const BUILTIN_A59 = door("A", 59, "Card Reader Door, Exit Device with Electric Latch Retraction (QEL) and RX Switch, EPT-10, Key Switch Inside", [
   row("Door Contact", "GRI", "4460A"),
   MERCURY_READER_ROW,
   row("Exit Device with Quiet Electric Latch Retraction (QEL) and RX Switch, 24 VDC", "Von Duprin", "QEL98/99", { byOthers: true }),
   row("Electric Power Transfer, 10 Wires", "Von Duprin", "EPT-10"),
-  row("Key Switch, maintained, normally open contact, mortise cylinder keyed to the owner's system, single gang stainless plate"),
+  row("Tubular Key Switch, Alternate Action (Maintained), SPDT, Bi-Color LED, Stainless Plate", "Securitron", "KP1A"),
   others("Junction Box"),
 ], DOOR_QEL_KEY_SWITCH, cables("L", "E1"), "CR-D-xx-yy");
 

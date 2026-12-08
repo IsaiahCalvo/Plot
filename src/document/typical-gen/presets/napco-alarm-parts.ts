@@ -30,6 +30,12 @@ export const NAPCO_SLC_MODULES = 2;
 export const NAPCO_EXPANDERS = 31;
 /** 12 V aux and remote bus power together, standby (GEMC-255 data sheet WI1886: 1.4 A combined). */
 export const NAPCO_AUX_MA = 1400;
+/**
+ * The most 24 V standby current each battery set carries for 24 hours with NAPCO's 10% de-rating (GEMC-NAC installation
+ * instructions, "Maximum Available Standby Current Calculations": two 12 V 7 Ah 254 mA, four 505 mA). The GEMC-HSKIT1416
+ * kit enclosure holds two pairs (same instructions; A593B "supports 16Ah at 24V"), so a panel takes 2 or 4 batteries.
+ */
+export const NAPCO_BATTERY_SETS: readonly { readonly batteries: number; readonly standbyMa: number }[] = [{ batteries: 2, standbyMa: 254 }, { batteries: 4, standbyMa: 505 }];
 
 /** The 4-wire burg bus as Plot draws it: + and − (RED, BLK), and the data pair (GRN, YEL; error E23-00 checks 11/12). */
 export const BURG_BUS = ["RED", "BLK", "GRN", "YEL"] as const;
@@ -58,6 +64,9 @@ export const GEMC_PANEL: PartSpec = {
     { name: "BAT+", text: "BATTERY +", lead: "Red", role: "power+", blockStart: true },
     { name: "BAT-", text: "BATTERY −", lead: "Black", role: "power-" },
     { name: "LINE1", text: "TELCO LINE 1", jack: "rj11", role: "data", blockStart: true },
+    // The same line's tip and ring, wired to a StarLink communicator's panel terminals (I57; StarLink data sheet A737).
+    { name: "TIP", text: "TELCO TIP", strip: "Telephone Line", role: "data", blockStart: true },
+    { name: "RING", text: "TELCO RING", role: "data" },
     { name: "AUX+", text: "AUX +12 V", role: "source+", blockStart: true },
     { name: "AUX-", text: "AUX −", role: "source-" },
     { name: "SLC+", text: "SLC OUT +", strip: "BSLC Module", role: "data", blockStart: true },
@@ -77,10 +86,15 @@ export const GEMC_NL_MOD: PartSpec = {
   terminals: [{ name: "ETH", text: "ETHERNET", jack: "rj45", role: "data" }],
 };
 
-/** Two 12 V sealed lead-acid batteries in series for the panel's 24 V (the kit enclosure holds up to 16 Ah). */
+/**
+ * Two 12 V sealed lead-acid batteries in series for the panel's 24 V (the kit enclosure holds up to 16 Ah). NAPCO sells
+ * no battery of its own; its supplies charge "sealed lead acid or gel type" 12 V 7, 7.5 or 8 Ah batteries in pairs
+ * (GEMC-PS24V4A-R data sheet; GEMC-NAC installation instructions). Plot buys the Altronix BT126 (12 V 7 Ah) it buys for
+ * every other board supply (panel-layout/catalog.ts BATTERY_7AH), not a maker TBD (KAL-612 fixes 167 item 3).
+ */
 export const GEMC_BATTERY: PartSpec = {
   id: "BATT", kind: "powerSupply", label: "Battery", nameLines: ["Batteries, 2 in Series", "12 VDC, 7 Ah Each"],
-  keyText: "Battery, 12 VDC 7 Ah, Sealed Lead-Acid, 2 in Series for 24 VDC", productId: "12 VDC 7 Ah battery", qty: 2,
+  keyText: "Altronix, Battery, 12 VDC 7 Ah, Sealed Lead-Acid, 2 in Series for 24 VDC, BT126", productId: "Altronix BT126", qty: 2,
   size: { w: 6, h: 2.6, d: 3.7 }, mount: { heightIn: 60, ref: "floor" }, slot: "backboard", face: "both",
   terminals: [{ name: "+", text: "+ (Red)", role: "source+" }, { name: "-", text: "− (Black)", role: "source-" }],
 };

@@ -60,13 +60,21 @@ export function widthU(value: string, bold = false): number {
   return textWidth(value, U.textPt, bold) * 72;
 }
 
-/** "SW (by others)" as two lines; "PP (C6)" as "PP" with its cable code beside it. */
+/** Who furnishes it, in the riser's lower case: "(by others)", "(by contractor)", "(owner furnished, contractor installs)". */
+const FURNISH_WORDS = /^(?:by others|by contractor|owner furnished, contractor installs)$/i;
+
+/**
+ * "SW (by others)" as two lines; "PP (C6)" as "PP" with its cable code beside it. The owner's switch words go on two
+ * lines under the name, split at the comma, so its box stays the width of the others (set 10 job 03 bug B3).
+ */
 export function stackItem(content: string): StackItem {
   const match = /^(.*?)\s*\(([^)]*)\)\s*$/.exec(content.trim());
   const name = (match?.[1] ?? content).trim();
-  const inner = match?.[2]?.trim() ?? "";
+  const raw = match?.[2]?.trim() ?? "";
+  const inner = FURNISH_WORDS.test(raw) ? raw.toLowerCase() : raw;
   const code = /^[A-Z]{1,2}\d{1,2}[A-Z]?$/.test(inner);
-  const lines = inner && !code ? [name, `(${inner.toLowerCase() === "by others" ? "by others" : inner})`] : [name];
+  const said = inner.includes(", ") && FURNISH_WORDS.test(inner) ? [`(${inner.slice(0, inner.indexOf(", ") + 1)}`, `${inner.slice(inner.indexOf(", ") + 2)})`] : [`(${inner})`];
+  const lines = inner && !code ? [name, ...said] : [name];
   const w = Math.max(U.itemW, ...lines.map((one) => widthU(one) + 2));
   return { lines, side: code ? inner : "", w, h: Math.max(U.itemH, lines.length * U.linePitch + 6) };
 }

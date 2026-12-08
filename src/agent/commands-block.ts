@@ -85,7 +85,12 @@ export function libraryMatches(typicals: readonly Typical[], words: readonly str
   // A maker or a model ("Axis", "P3737") lists every Typical that buys it: five cut Axis's N46 and N47 from
   // `block find Axis` (blind test set 9 job 01, round 2 bug 4). Loose words still stop at five.
   const named = hits.filter((t) => namesMakerOrModel(t, words, makers));
-  const shown = named.length ? [...named, ...hits.filter((t) => !named.includes(t)).slice(0, Math.max(0, 5 - named.length))] : hits.slice(0, 5);
+  // A job with no camera placed yet has no maker to rank by: loose words that match several makers' cameras list up to
+  // 12, so no maker is cut. `block find corner` on a new job listed Verkada's five corners and no i-PRO N62 until a
+  // camera was placed (KAL-612 set 10 job 01, round 2 gaps).
+  const cameraLine = (t: Typical): string => (t.kind === "camera" ? (t.parts.find((row) => row.partNumber.trim())?.maker ?? "").trim().toLowerCase() : "");
+  const loose = cameraMakers.size === 0 && new Set(hits.map(cameraLine).filter(Boolean)).size > 1 ? 12 : 5;
+  const shown = named.length ? [...named, ...hits.filter((t) => !named.includes(t)).slice(0, Math.max(0, 5 - named.length))] : hits.slice(0, loose);
   return shown.map((t) => {
     const role = t.kind === "alarm" ? libraryAlarmRole(typicalCode(t)) : undefined;
     const camera = t.kind === "camera";
@@ -162,7 +167,17 @@ export function namesMakerOrModel(t: Typical, words: readonly string[], makers: 
 /** A long list of codes names the first 12 and counts the rest, which the reply's library lists. */
 const codeList = (list: readonly { code: string }[]): string => (list.length > 12 ? `${list.slice(0, 12).map((one) => one.code).join(", ")} and ${list.length - 12} more, listed under library` : list.map((one) => one.code).join(", "));
 /** A Block name for a library Typical: its camera's model, else its heading up to the first comma ("Card Reader Door"). */
-const blockName = (one: { model: string; title: string }): string => one.model || one.title.replace(/^.*?–\s*/, "").split(",")[0]!.trim();
+/**
+ * The Block name a hint suggests: the model, else the title up to its first comma. A comma inside the brackets keeps the
+ * bracket closed: "Control Panel Head End (NAPCO GEMC-BURG256KT, Network Module, ...)" names "Control Panel Head End
+ * (NAPCO GEMC-BURG256KT)", not one with its closing bracket cut off (KAL-612 fixes 167 item 8).
+ */
+const blockName = (one: { model: string; title: string }): string => {
+  if (one.model) return one.model;
+  const cut = one.title.replace(/^.*?–\s*/, "").split(",")[0]!.trim();
+  const open = (cut.match(/\(/g) ?? []).length - (cut.match(/\)/g) ?? []).length;
+  return open > 0 ? `${cut}${")".repeat(open)}` : cut;
+};
 
 const headingHas = (t: Typical, phrase: string): boolean => `${t.title} ${t.subtitle ?? ""}`.toLowerCase().includes(phrase);
 

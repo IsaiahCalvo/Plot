@@ -139,7 +139,7 @@ function bindCard(el: HTMLElement, sheet: HandSheet, box: HandBox): void {
   tag.addEventListener("change", commitTag);
   el.querySelector<HTMLInputElement>("[data-hand-others]")!.addEventListener("change", (event) => {
     const on = (event.target as HTMLInputElement).checked;
-    runHand([{ type: "editHandBox", sheetId: sheet.id, box: box.id, byOthers: on }], "Change who furnishes a box", on ? `${box.tag || "It"} is furnished by others` : `${box.tag || "It"} is furnished by EDC`);
+    runHand([{ type: "editHandBox", sheetId: sheet.id, box: box.id, byOthers: on }], "Change who furnishes a box", on ? `${box.tag || "It"} is furnished by others` : `You furnish ${box.tag || "it"}`);
   });
   el.querySelector<HTMLSelectElement>("[data-hand-to]")?.addEventListener("change", (event) => {
     const to = (event.target as HTMLSelectElement).value;

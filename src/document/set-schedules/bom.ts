@@ -73,7 +73,7 @@ import { defaultDeskStations } from "../desk-station-default.ts";
 import { isVerkadaDesk } from "../desk-station.ts";
 import { LENS_2_HEAD, LENS_3_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
 import { lensPlan } from "../systems/lens-power.ts";
-import { intrusionPlan, intrusionRole } from "../systems/intrusion-points.ts";
+import { keptSlcPoints, intrusionPlan, intrusionRole } from "../systems/intrusion-points.ts";
 import { isLens3, lensDevices } from "../systems/lens-roles.ts";
 import { GEAR, PAGING_BACKUP_IDS, type Equipment } from "../wall-fields/catalog.ts";
 import { isPagingCloset, isShelfUps, shelfUpsPart } from "../wall-fields/shelf-ups.ts";
@@ -865,9 +865,12 @@ function sVariantMounts(part: TypicalPart, users: readonly Device[]): (readonly 
  * An i-PRO camera on a building corner hangs its wall mount on i-PRO's corner mount: System Surveyor buys a WV-QCN500-W
  * per corner multi-sensor and a WV-QCN500S-W for the S PTZ (Randolph, hub job 159 gap 3). Type "corner" in the Device's
  * Surface or Location and the row is bought for it, when its Typical hangs on an i-PRO wall mount (WV-QWLnnn).
+ * A corner Typical that buys its own corner mount (N62, R11) is bought it once, not again from its words: set 10 job 01
+ * (round 2 bug 2) bought 8 WV-QCN500-W for 4 N62 cameras whose Location said "corner"; O01 draws one a camera.
  */
 function cornerMounts(typical: Typical, users: readonly Device[]): (readonly [TypicalPart, readonly Device[]])[] {
   if (!typical.parts.some((row) => /^WV-QWL\d{3}S?-W$/i.test(row.partNumber.trim()))) return [];
+  if (typical.parts.some((row) => /^WV-QCN\d{3}S?-W$/i.test(row.partNumber.trim()))) return [];
   const corner = users.filter((device) => /\bcorner\b/i.test(`${deviceField(device, "surface")} ${deviceField(device, "location")}`));
   const sModel = (device: Device): boolean => /^WV-X\w+-Z\d+S$/i.test(deviceField(device, "model").trim());
   const row = (partNumber: string): TypicalPart => ({ key: 0, description: "Corner Mount Adapter", maker: "i-PRO", partNumber, byOthers: false });
@@ -1452,6 +1455,9 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       ...(one.popex ? [{ maker: "Bosch", part: "B299", description: "POPEX Module on SDI2, for the D9127U Single-Point Modules", qty: one.popex }] : []),
       // A NAPCO panel with more than 126 points on its BSLC takes a second GEMC-BSLC module (WI1648; KAL-612 fixes 161).
       ...(one.bslc ? [{ maker: "NAPCO", part: "GEMC-BSLC", description: "Gemini C-Series Burglary SLC Module, Second Loop, in the Panel", qty: one.bslc }] : []),
+      // A NAPCO panel whose standby load passes what two batteries carry for 24 hours takes a second pair; its Typical
+      // buys the first (KAL-612 fixes 167 item 3; NAPCO_BATTERY_SETS).
+      ...((one.batteries ?? 0) > 2 && panelOwnsBatteries(host, one.panel) ? [{ maker: "Altronix", part: "BT126", description: "Battery, 12 VDC 7 Ah, Sealed Lead-Acid, 2 in Series for 24 VDC", qty: one.batteries! - 2 }] : []),
     ];
     for (const row of rows) {
       if (typedItems.has(row.part)) continue;
@@ -1461,6 +1467,16 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       // Its Item is the panel's Typical, as the panel's own battery row reads (KAL-612 fixes 155: the B520 row printed none).
       else parts.set(key, { maker: row.maker, part: row.part, description: row.description, qty: row.qty, codes: new Set<string>(panelCode ? [panelCode] : []), ids: new Set([one.panel.id]), systems: new Set<BomSystem>(["Intrusion"]), byOthers: false, pole: false });
     }
+  }
+  // A NAPCO point left existing on the new panel's BSLC loop still needs its GEMC-BSLC-1PT (KAL-612 fixes 167 item 2;
+  // intrusion-points.ts keptSlcPoints). A typed line for the part stands instead.
+  const keptSlc = powers.some((one) => one.family === "napco") ? keptSlcPoints(host as never) : [];
+  if (keptSlc.length && !typedItems.has("GEMC-BSLC-1PT")) {
+    const key = "napco\u0000gemc-bslc-1pt";
+    const have = parts.get(key);
+    const codes = new Set(keptSlc.map((device) => typicalOf(host, device)).flatMap((typical) => (typical ? [typicalCode(typical)] : [])));
+    if (have) { have.qty += keptSlc.length; for (const device of keptSlc) have.ids.add(device.id); for (const code of codes) have.codes.add(code); }
+    else parts.set(key, { maker: "NAPCO", part: "GEMC-BSLC-1PT", description: "Gemini C-Series Addressable SLC Single-Point Input Module", qty: keptSlc.length, codes, ids: new Set(keptSlc.map((device) => device.id)), systems: new Set<BomSystem>(["Intrusion"]), byOthers: false, pole: false });
   }
   // A Nyquist system controller is bought with the C4000 software bundle its zone count needs: B1 up to 3 zones, B2 up
   // to 9, B3 up to 24 (paging-design.md 4a; V17 note 1). Watchung's 13 zones bought none (gap 10).
@@ -2464,4 +2480,10 @@ function needsDoorSupply(host: SetScheduleHost, device: Device): boolean {
   const mine = items.map((item) => host.cableTypes.find((type) => type.id === item.cableTypeId)).filter((type): type is NonNullable<typeof type> => !!type);
   const power = mine.filter((type) => codes.has(type.code.toUpperCase()) || (/X$/i.test(type.code) && codes.has(type.code.slice(0, -1).toUpperCase())));
   return power.length === 0 || power.some((type) => !isExistingCable(type));
+}
+
+
+/** The panel's Typical buys its batteries as the Altronix BT126 (I43), so a second pair adds to that row. */
+function panelOwnsBatteries(host: SetScheduleHost, panel: Device): boolean {
+  return isWork(panel) && (typicalOf(host, panel)?.parts ?? []).some((part) => part.partNumber.trim().toUpperCase() === "BT126" && !part.byOthers && !part.existing);
 }

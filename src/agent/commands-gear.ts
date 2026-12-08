@@ -156,16 +156,18 @@ function guard<T>(work: () => T): T {
 
 /**
  * --by: others (another trade furnishes and installs it), owner (the owner furnishes it and you install it: off the BOM,
- * still in labor; set 10 job 03, "PoE switch (ASD furnished, contractor installs)"), edc (yours), plot (Plot's pick).
+ * still in labor; set 10 job 03, "PoE switch (ASD furnished, contractor installs)"), contractor (yours), plot (Plot's pick).
+ * Plot is sold to any contractor, so the flag offers contractor; edc, the word older scripts and logs use, still works
+ * (KAL-612 fix 168; set 1 replay of job 04 typed --by edc).
  */
 function byFlag(args: Args): boolean | "owner" | null | undefined {
   const by = flag(args, "by")?.toLowerCase();
   if (by === undefined) return undefined;
   if (by === "others") return true;
   if (by === "owner") return "owner";
-  if (by === "edc") return false;
+  if (by === "contractor" || by === "edc") return false;
   if (by === "plot") return null;
-  throw new ArgsError(`--by is others, owner, edc or plot, not "${by}"`);
+  throw new ArgsError(`--by is others, owner, contractor or plot, not "${by}"`);
 }
 
 /**
@@ -263,8 +265,8 @@ export const GEAR_COMMANDS: Command[] = [
   },
   {
     name: "gear set",
-    usage: 'plot gear set <job> <closet>|all <box> [--model UPS3000|SMT3000RM2U|"typed part"|plot] [--maker Eaton] [--description "UPS 1500VA"] [--size 12x16 | --units 2] [--amps 4.2] [--by others|owner|edc|plot] [--offset 6,-2|plot] [--open-ports 9|plot] [--stand floor|wall]',
-    summary: "Change one box: swap its model (a catalog id or part number, or a part number Plot does not know, drawn as a plain labeled box: --maker and --description name it, --size is width x height in inches on the wall, --units its rack units, --amps its draw at 120 VAC; unset, the size of Plot's pick; on a box already typed these change it without --model again), who furnishes it (owner: the owner furnishes it and you install it, so the BOM lists it unbought), or move it on the plywood (inches right, down). --open-ports on a switch gives the ports the site walk found open on it; job check then warns when more cables land there. --stand floor sets a wall rack on the floor, where the scope says so; --stand wall hangs it again. all in place of the closet changes that box in every closet that has it, in one step. On a rack, --model with a rack part number (EWR-10-17SD) picks that rack size. plot puts Plot's value back.",
+    usage: 'plot gear set <job> <closet>|all <box> [--model UPS3000|SMT3000RM2U|"typed part"|plot] [--maker Eaton] [--description "UPS 1500VA"] [--size 12x16 | --units 2] [--amps 4.2] [--by others|owner|contractor|plot] [--offset 6,-2|plot] [--open-ports 9|plot] [--stand floor|wall]',
+    summary: "Change one box: swap its model (a catalog id or part number, or a part number Plot does not know, drawn as a plain labeled box: --maker and --description name it, --size is width x height in inches on the wall, --units its rack units, --amps its draw at 120 VAC; unset, the size of Plot's pick; on a box already typed these change it without --model again), who furnishes it (owner: the owner furnishes it and you install it, so the BOM lists it unbought; contractor: you furnish it), or move it on the plywood (inches right, down). --open-ports on a switch gives the ports the site walk found open on it; job check then warns when more cables land there. --stand floor sets a wall rack on the floor, where the scope says so; --stand wall hangs it again. all in place of the closet changes that box in every closet that has it, in one step. On a rack, --model with a rack part number (EWR-10-17SD) picks that rack size. plot puts Plot's value back.",
     run: (ctx, args) => {
       let note: string | undefined;
       const setBox = (document: PlotDocument, picked?: { gear: ClosetGear; row: BoxRow }): PlotAction[] => {
@@ -302,8 +304,9 @@ export const GEAR_COMMANDS: Command[] = [
           // A phone modem is by others until you type its model (gear add MODEM): a typed model buys it (blind test set 8
           // job 04 bug 3: it stayed "by others" after gear set --model 5686G).
           ...(by === undefined && row.item.id === "MODEM" && row.item.byOthers && ((typed !== null && !!typed.partNumber.trim()) || (model !== undefined && !/^plot$/i.test(model))) ? byActions(gear, row, false, "cli") : []),
-          // A switch said by EDC or by others is the closet's network choice too, so the riser's "SW (By ...)"
-          // follows it (Harrington Park gap 2: the riser kept "SW (by others)" after --by edc).
+          // A switch said by the contractor or by others is the closet's network choice too, so the riser's "SW (By ...)"
+          // follows it (Harrington Park gap 2: the riser kept "SW (by others)" after --by edc). An owner-furnished
+          // switch prints its own words there (closet-network.ts).
           ...(by !== undefined && by !== null && by !== "owner" && row.item.kind === "networkSwitch" ? [{ type: "setClosetSetting", closetKey: gear.closet.key, by: "cli", network: by ? "others" : "edc" } as PlotAction] : []),
           ...(open !== undefined && (open !== null || row.item.openPorts !== undefined) && open !== row.item.openPorts ? [{ type: "setOverride", key: gearKey(gear.closet.key, row.item.key, "openPorts"), value: open ?? undefined, by: "cli" } as PlotAction] : []),
           ...(stand !== undefined ? standActions(gear, row, stand, "cli") : []),

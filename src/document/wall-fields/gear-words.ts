@@ -21,7 +21,7 @@ export const CHOICE_WORDS: Record<ChoiceProp, { readonly name: string; readonly 
   wall: { name: "Wall", values: { new: "new plywood, Plot lays it out", existing: "existing wall, field verify" } },
   rack: { name: "Rack", values: { auto: "Plot picks: 12U, or 18U if it's full", "3": "3U vertical panel mount", "4": "4U vertical panel mount", "6": "8U wall rack", "6e": "6U wall rack", "10": "10U wall rack", "12": "12U wall rack", "18": "18U wall rack", "25": "25U floor cabinet", "42": "42U floor cabinet", "45": "45U floor cabinet, 36 in deep", existing: "existing rack, by others" } },
   switches: { name: "Switches", values: { aruba: "HPE Aruba CX 6100", meraki: "Cisco Meraki MS130", eagleeye: "Eagle Eye Networks" } },
-  network: { name: "Rack, switches, UPS and PDU", values: { edc: "by EDC", others: "by others" } },
+  network: { name: "Rack, switches, UPS and PDU", values: { edc: "by you", others: "by others" } },
 };
 
 type Host = Omit<WallFieldHost, "sections"> & { readonly sections: readonly { readonly letter: string; readonly title: string; readonly sheets: readonly Sheet[] }[] };
@@ -87,7 +87,7 @@ export function gearFacts(host: Host): (key: string, value: unknown) => GearFact
     const name = boxName(row.item);
     const sheetIds = sheets(row.item);
     if (parts.prop === "model") return { words: `Changed ${name} in ${where} to ${modelWords(value)}`, used: row.item.hand?.includes("model") ?? false, sheetIds };
-    if (parts.prop === "byOthers") return { words: `${value === true ? "By others" : "By EDC"}: ${name} in ${where}`, used: !row.item.ownerFurnished, sheetIds };
+    if (parts.prop === "byOthers") return { words: `${value === true ? "By others" : "By you"}: ${name} in ${where}`, used: !row.item.ownerFurnished, sheetIds };
     if (parts.prop === "ownerFurnished") return { words: `Owner furnished, you install: ${name} in ${where}`, used: true, sheetIds };
     if (parts.prop === "hidden") return { words: `Hid ${name} in ${where}`, used: true, sheetIds };
     if (parts.prop === "openPorts") return { words: `${name} in ${where} has ${String(value)} open ports`, used: true, sheetIds };

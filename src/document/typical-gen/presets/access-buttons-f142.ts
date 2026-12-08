@@ -135,9 +135,12 @@ export const KEY_SWITCH: PartSpec = {
   ...formC,
   id: "KS",
   label: "Key Switch",
-  nameLines: ["Key Switch", "(Maintained, Keyed)"],
-  keyText: "Key Switch, maintained, normally open contact, mortise cylinder keyed to the owner's system, single gang stainless plate",
-  productId: "Key switch, maintained (the job picks the model and the cylinder)",
+  // Securitron's KP1A, as A60 to A62 buy it (Securitron KP1 catalog, read 2026-12-02: the KP1's alternate action model,
+  // SPDT 7 A, single gang stainless plate). A59 printed maker and part TBD for 18 doors while A61 and A62 bought the
+  // KP1A on the same job (blind test set 10 job 02 round 2 gap 8); ASD G002 "Key switch ... by Div 28" names no model.
+  nameLines: ["Key Switch, Maintained", "(Securitron KP1A)"],
+  keyText: "Securitron, Tubular Key Switch, Alternate Action (Maintained), SPDT, Bi-Color LED, Stainless Plate, KP1A",
+  productId: "Securitron KP1A",
   mount: { heightIn: CENTER_IN, ref: "floor" },
   slot: "wallLatch",
   face: "exit",
@@ -151,6 +154,15 @@ export const KEY_SWITCH_RUN: CableSpec = {
     { color: "Black", to: [{ part: "KS", terminal: "C" }], resistor: { ohms: 1000, mode: "parallel", across: "NO" } },
   ],
 };
+
+/**
+ * The held open alarm through the reader's beeper. Both RSA Engineering sets ask it of every controlled door, not only
+ * the operator doors: ASD multi-site access control (blind test set 10 job 02) G002 sheet note 7 "Local audible alarm
+ * through card reader to sound when door is propped open", on the one-line every reader door hangs from (task-full.md:
+ * "Per controlled door: ... local audible alarm at the reader when held open"); Ravenwood ES (job 03) one-line note 11.
+ * A59 is that engineer's reader door, so it carries the note as A61 and A62 do (job 02 round 2 gap 8: 18 doors lacked it).
+ */
+export const HELD_OPEN_DOOR_NOTE = "Held Open Alarm: Set a held open time for this door in the panel. When the door stays open past it, the panel sounds the card reader's beeper at the door.";
 
 export const DOOR_QEL_KEY_SWITCH: TypicalSpec = {
   ...DOOR_MERCURY_QEL,
@@ -168,6 +180,7 @@ export const DOOR_QEL_KEY_SWITCH: TypicalSpec = {
       "E1 (KS-D): Red from the key switch's NO, Black from its C, to a supervised input on the panel, with the end-of-line resistors at the switch. Set the input to hold this door unlocked while it is closed. A lockdown overrides it and locks the door.",
       "Mount the key switch inside, near the door, 48 in above the floor to the top of its box. One key switch serves a pair of doors.",
       "The QEL takes 24 VDC, 1.0 A inrush and 0.14 A holding: give it its own fused 24 V output. Where a long run cannot carry the inrush, a Von Duprin PS914 with 900-2RS (by others) powers the QEL, switched by the panel's lock relay.",
+      HELD_OPEN_DOOR_NOTE,
     ],
   },
 };

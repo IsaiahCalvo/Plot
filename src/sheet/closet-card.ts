@@ -70,7 +70,7 @@ function cardHtml(key: string): string | null {
     ${field("wall", "Wall", sel("wall", "data-closet-wall", "Wall", `${opt("new", wall, "New plywood, Plot lays it out")}${opt("existing", wall, "Existing wall, field verify")}`))}
     ${field("rack", "Rack", sel("rack", "data-closet-rack", "Rack", `${opt("auto", rack, "Plot picks: 12U, or 18U if it's full")}${opt("6e", rack, "6U wall rack")}${opt("6", rack, "8U wall rack")}${opt("10", rack, "10U wall rack")}${opt("12", rack, "12U wall rack")}${opt("18", rack, "18U wall rack")}${opt("18f", rack, "18U floor rack on wheels")}${opt("25", rack, "25U floor cabinet")}${opt("42", rack, "42U floor cabinet")}${opt("45", rack, "45U floor cabinet, 36 in deep")}${opt("existing", rack, "Existing rack, by others")}${opt("none", rack, "No rack: the gear hangs on the wall")}`))}
     ${field("switches", "Switches", sel("switches", "data-closet-switches", "Switches", `${opt("aruba", maker, "HPE Aruba CX 6100")}${opt("meraki", maker, "Cisco Meraki MS130")}${opt("eagleeye", maker, "Eagle Eye Networks")}`))}
-    ${field("network", "Rack, switches, UPS and PDU", sel("network", "data-closet-network", "Who furnishes the network gear", `${opt("edc", net, "By EDC")}${opt("others", net, "By others")}`))}
+    ${field("network", "Rack, switches, UPS and PDU", sel("network", "data-closet-network", "Who furnishes the network gear", `${opt("edc", net, "By you")}${opt("others", net, "By others")}`))}
     ${wall === "existing" ? wallPhotoHtml(doc, key, gear) : ""}
     ${checks}
     ${equipmentHtml(gear)}
@@ -151,7 +151,7 @@ export function openClosetCard(key: string, at: { x: number; y: number }, boxKey
     });
     card.querySelector<HTMLSelectElement>("[data-closet-network]")?.addEventListener("change", (event) => {
       const value = (event.target as HTMLSelectElement).value === "others" ? "others" : "edc";
-      send({ network: value }, value === "others" ? "The network gear is by others" : "The network gear is by EDC");
+      send({ network: value }, value === "others" ? "Others furnish the network gear" : "You furnish the network gear");
     });
     card.querySelectorAll<HTMLButtonElement>("[data-closet-plot]").forEach((button) => button.addEventListener("click", () => {
       const doc = sheetHost.peek()?.document();

@@ -6,7 +6,7 @@ import { ArgsError } from "./args.ts";
 import { findClosetRef } from "./refs.ts";
 
 /**
- * `closet wall <job> <closet|all> --patch-panels others|edc`: the owner's patch panels, in one plain step. 550 Madison's
+ * `closet wall <job> <closet|all> --patch-panels others|contractor` (edc, the older word, still works): the owner's patch panels, in one plain step. 550 Madison's
  * task says "Network switches and camera recording are by others; we run CAT6 to their patch panels", and Schneider's
  * rack page buys no patch panel (blind test set 6, job 04 round 4 bug 1). Plot already reads "PP (By Others)" in a
  * closet's riser words on the owner's network as the owner's panels (wall-fields/gear.ts panelWordsTheirs): the Bill of
@@ -18,10 +18,11 @@ const PP_ENTRY = /^\s*(?:PP|patch\s*panels?)\b/i;
 export const OWNERS_PP = "PP (By Others)";
 const OURS_PP = "PP (C6)";
 
-/** The edits that mark the closets' patch panels the owner's (others) or EDC's again (edc). */
+/** The edits that mark the closets' patch panels the owner's (others) or yours again (contractor, or the older edc). */
 export function patchPanelActions(doc: PlotDocument, ref: string, value: string): PlotAction[] {
-  const who = value.trim().toLowerCase();
-  if (who !== "others" && who !== "edc") throw new ArgsError(`--patch-panels is others or edc, not "${value}"`);
+  const said = value.trim().toLowerCase();
+  const who = said === "contractor" ? "edc" : said;
+  if (who !== "others" && who !== "edc") throw new ArgsError(`--patch-panels is others or contractor, not "${value}"`);
   const closets = /^all$/i.test(ref.trim()) ? [...(doc.closets ?? [])] : [findClosetRef(doc, ref)];
   if (closets.length === 0) throw new ArgsError("The job has no closets yet. Add one with: plot closet add");
   const plan = closetPlanOf(doc);

@@ -137,6 +137,12 @@ function kindTask(rate: LaborRate, kinds: ReadonlyMap<string, number>, qty: numb
   // own work: "Reader type: reader or keypad" and "CAT 6 run to a controller" sat on an alarm-only job (KAL-612 fixes 155;
   // blind test set 9 job 03, round 4 gap 1). A line shared with access doors keeps the calculator's words.
   if (rate.id === "ac.type.reader" && (kinds.get(ALARM_KEYPAD_KIND) ?? 0) >= qty) return "Keypad type: alarm keypad";
+  // The intercom runs name the cable pulled (intercomRuns); a run of no known cable keeps the calculator's CAT 6A.
+  if (rate.id === "ac.intercom.run") {
+    const counted = [...kinds.values()].reduce((sum, n) => sum + n, 0);
+    const words = [...kinds.keys(), ...(counted < qty ? ["CAT 6A"] : [])].filter((word, i, all) => all.indexOf(word) === i).sort();
+    return rate.task.replace(/^CAT 6A/, words.join(" or "));
+  }
   if (rate.id === "ac.board.run") {
     const panels = kinds.get(ALARM_PANEL_KIND) ?? 0;
     const alarm = panels + (kinds.get(ALARM_MODULE_KIND) ?? 0);
@@ -165,6 +171,7 @@ function kindTask(rate: LaborRate, kinds: ReadonlyMap<string, number>, qty: numb
 
 /** A wired panic button and a tamper switch on the alarm sensor row. */
 const PANIC_KIND = "panic button";
+const SLC_MODULE_KIND = "single-point module";
 const TAMPER_KIND = "tamper switch";
 
 /** An alarm panel's keypad on the reader type row, and an alarm panel's or module's own CAT 6 on the controller run row. */
@@ -386,6 +393,27 @@ export function wireRunWords(home: number, legs: number): string {
   const runs = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
   if (legs === 0) return runs(home, "run");
   return `${runs(home, "home run")} and ${runs(legs, "speaker-to-speaker leg")}`;
+}
+
+/**
+ * An intercom's new data runs on C34, each counted by the cable it is ("CAT 6", "CAT 6A"), so the line names what is
+ * pulled. EDC's cell reads "Cat6A field runs for intercom" (labor-rates.md) at 1.5 h a run; Anchorage's master and door
+ * stations run on CAT 6 (blind test set 10 job 02 round 2 bug 4: the line said CAT 6A for A1 runs).
+ */
+function intercomRuns(t: Tally, doc: PlotDocument, runs: readonly CableRun[], tag: string): void {
+  const counted = new Map<string, Set<string>>();
+  runs.forEach((run, at) => {
+    if (run.existing || run.byOthers || !isDataCode(run.code)) return;
+    const type = (doc.cableTypes ?? []).find((one) => one.code.trim().toUpperCase() === run.code.trim().toUpperCase());
+    const word = /\bCAT ?(5e|6A|6)\b/i.exec(`${type?.application ?? ""} ${type?.description ?? ""}`)?.[1] ?? "";
+    const key = run.part ? `${run.deviceId}|${run.composite}` : `${run.deviceId}|#${at}`;
+    const cable = word ? `CAT ${word.toUpperCase().replace("5E", "5e")}` : "";
+    counted.set(cable, (counted.get(cable) ?? new Set<string>()).add(key));
+  });
+  for (const [word, keys] of counted) {
+    if (word) t.addKind("ac.intercom.run", keys.size, tag, word);
+    else t.add("ac.intercom.run", keys.size, tag);
+  }
 }
 
 function newRunCount(runs: readonly CableRun[], data?: boolean): number {
@@ -645,7 +673,8 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   if (!door.members.some((device) => isWork(device))) return null;
   door.members.forEach((device) => ctx.handled.add(device.id));
   const tag = ctx.tag(lead);
-  const kept = new Set(door.members.flatMap((device) => [...keptParts(device)]));
+  // A kept operator is no kept door: the door's own work is still new (KAL-612 fixes 166, job 02's kept operators).
+  const kept = new Set(door.members.flatMap((device) => [...keptParts(device)].filter((part) => part !== "operator")));
   const intercom = door.own === true || door.members.some((device) => categoryOf(doc, device) === "intercoms");
   // An intercom whose Door field names this reader door is the same opening: one reader, its type INTERCOM (EDC's
   // Norwood calculator, Door Type 1: Reader Status NEW 1.25 h, Reader Type INTERCOM 2 h). It counted as a second reader.
@@ -775,7 +804,7 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   // (blind test 2 job 09 L3). Verkada's TD intercoms run on their own calculator's rows and keep them.
   const verkadaIntercom = typicals.some((typical) => typical.parts.some((row) => /verkada/i.test(row.maker) || /\bTD[56]\d/i.test(row.partNumber)));
   // A door station drawn on a reader door's Typical brings its own data run the same way (the reader's L is no data run).
-  if ((intercom || stationDrawn) && !verkadaIntercom) t.add("ac.intercom.run", newRunCount(doorRuns, true), tag);
+  if ((intercom || stationDrawn) && !verkadaIntercom) intercomRuns(t, doc, doorRuns, tag);
   return hasReader || wireless || locked ? "reader" : "monitor";
 }
 
@@ -1281,7 +1310,15 @@ function intrusionLabor(ctx: Ctx): void {
   // A single-point module past the first on its B299's data loop is spliced on from the one before it (KAL-612 fixes 162
   // item 1): its leg takes the distance row, not a sensor's new home run (2 h). Ptarmigan priced 42 POPITs as 42 home
   // runs, about 80 h more than the job needs (blind test set 10 job 04, score row 13: 339.7 h where 180 to 220 h fits).
-  const spliced = new Set([...(intrusionPlan(doc as never).popitLinks ?? [])].filter(([, link]) => link.prev).map(([id]) => id));
+  const plan = intrusionPlan(doc as never);
+  const spliced = new Set([...(plan.popitLinks ?? [])].filter(([, link]) => link.prev).map(([id]) => id));
+  const onSlc = new Set(plan.points.filter((point) => /^BSLC \d/.test(point.input)).map((point) => point.device.id));
+  // A NAPCO point's GEMC-BSLC-1PT mounts in the nearest ceiling as its own part, a sensor's mount (0.25 h), whether the
+  // detector is new or kept (KAL-612 fixes 167 item 1; Ptarmigan E201 note 1: "install new single point zone module in
+  // nearest accessible ceiling and reconnect door contact"). Ravenwood priced its 79 modules at no hours.
+  const module = (device: Device, tag: string): void => {
+    if (onSlc.has(device.id)) t.addKind("ac.alarm.point", 1, tag, SLC_MODULE_KIND);
+  };
   let splices = 0;
   const wire = (device: Device, tag: string): void => {
     if (spliced.has(device.id)) splices += 1;
@@ -1301,6 +1338,7 @@ function intrusionLabor(ctx: Ctx): void {
       // A new cable to it (from a ceiling intercept, say) is new wiring all the same.
       keptCount += 1;
       t.add("ac.alarm.keep", 1, tag);
+      module(device, tag);
       setUp += 1;
       if (data + bus === 0) continue;
       wire(device, tag);
@@ -1315,6 +1353,7 @@ function intrusionLabor(ctx: Ctx): void {
     if (ALARM_SENSORS.has(role)) {
       if (role === "pb") t.addKind("ac.alarm.point", 1, tag, PANIC_KIND);
       else t.add("ac.alarm.point", 1, tag);
+      module(device, tag);
       if (!isOwnerFurnished(device)) setUp += 1;
       if (isWirelessRole(role)) {
         t.add("ac.alarm.wireless", 1, tag);
@@ -1925,7 +1964,7 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   const stations = doc.devices.filter((device) => isWork(device) && !ctx.handled.has(device.id) && isStation(doc, device));
   for (const device of stations) {
     ctx.handled.add(device.id);
-    t.add("ac.intercom.run", newRunCount(ctx.runs.get(device.id) ?? [], true), ctx.tag(device));
+    intercomRuns(t, doc, ctx.runs.get(device.id) ?? [], ctx.tag(device));
   }
   // A tablet on the customer's Wi-Fi (Verkada's iPad desk station, no cable) answering an intercom that is its own door
   // controller is no master station to mount: EDC's Norwood and Beaufort (WHS, CMS) calculators buy ACCX-TBL-3 with no
@@ -1998,11 +2037,16 @@ const OPERATOR_PART = /\b(?:door|gate|barrier arm)?\s*operators?\b|\bsequencer\b
  */
 function operatorHoles(ctx: Ctx): void {
   const { doc, t } = ctx;
+  // A labor line of your own that names the sequencer or the operator prices it: the item leaves No rate (blind test set
+  // 10 job 02 round 2 bug 3: the seven sequencers stayed under No rate after "Install and program the ADO sequencer").
+  const own = (doc.labor?.lines ?? []).map((line) => `${line.task} ${line.per}`).join(" ");
+  const priced = { sequencer: /\bsequencers?\b/i.test(own), operator: /\boperators?\b/i.test(own) };
   for (const device of doc.devices) {
     if (!isWork(device) || isOwnerFurnished(device)) continue;
     for (const row of deviceTypical(doc, device)?.parts ?? []) {
       if (row.byOthers || row.existing || !OPERATOR_PART.test(row.description)) continue;
       const sequencer = /\bsequencer\b/i.test(row.description);
+      if (sequencer ? priced.sequencer : priced.operator) continue;
       const item = sequencer ? "Vestibule sequencer" : "Door operator";
       t.miss("Access Control", item, ctx.tag(device), `No EDC calculator or maker's sheet gives install hours for a ${sequencer ? "sequencer" : "door operator"}. Add your own with labor line.`, (row.qty ?? 1) * (row.perLeaf ? deviceLeaves(device, deviceTypical(doc, device) ?? undefined) : 1));
     }

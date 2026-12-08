@@ -25,7 +25,7 @@ const iproJob = async (job: string) => {
 const buyRecorder = (job: string) => ok("gear", "set", job, "MDF", "NVR-1", "--model", "NVR-RL-1-48TB-V8");
 
 describe("a closet whose recorder EDC supplies has EDC's network gear", () => {
-  it("buys the switch, rack, PDU and UPS once the recorder has its model, and the riser says SW (By EDC)", async () => {
+  it("buys the switch, rack, PDU and UPS once the recorder has its model, and the riser says SW (By Contractor)", async () => {
     await iproJob("A");
     expect(by(await boxes("A"), "networkSwitch")).toBe("others");
     await buyRecorder("A");
@@ -33,7 +33,8 @@ describe("a closet whose recorder EDC supplies has EDC's network gear", () => {
     for (const kind of ["networkSwitch", "rack", "pdu", "ups", "nvr"]) expect(by(list, kind), kind).toBe("edc");
     const closet = (await ok("closet", "list", "A")).closets[0];
     expect(closet.network).toBe("edc");
-    expect(closet.contents).toContain("SW (By EDC)");
+    // Plot is sold to any contractor (fix 160; KAL-612 fix 168, set 1 replay typed --by edc); owner OK 2026-12-02.
+    expect(closet.contents).toContain("SW (By Contractor)");
     const bom = JSON.stringify(await ok("schedule", "show", "A", "bom"));
     expect(bom).toContain("Instant On 1930 8G Class4 PoE 2SFP 124W Switch");
     expect(bom).not.toMatch(/by others/);

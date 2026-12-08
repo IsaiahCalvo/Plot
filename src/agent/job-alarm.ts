@@ -41,6 +41,8 @@ function wiredCode(typical: Typical | undefined): { maker: Maker; index: number 
   const id = typical?.library?.id;
   // Verkada's other wired panic button, on an AX11 input (I14), moves with the panic role too (blind test set 8 job 02).
   if (id === "lib-alarm-i14") return { maker: "verkada", index: ROLES.indexOf("pb") };
+  // The NAPCO panel with a cellular communicator (I57, KAL-612 fixes 167) is the NAPCO panel all the same.
+  if (id === "lib-alarm-i57") return { maker: "napco", index: ROLES.indexOf("bp") };
   for (const maker of MAKERS) {
     const index = CODES[maker].findIndex((code) => code !== null && libId(code) === id);
     if (index >= 0) return { maker, index };

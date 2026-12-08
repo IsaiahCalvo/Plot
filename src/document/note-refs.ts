@@ -72,6 +72,22 @@ export const MIXED_REUSE_NOTE = "Home run each new cable to the closet the Cable
  */
 export const TRUNK_NOTE = "The coax runs from the head end as a trunk: through each splitter, then tap to tap, ending on the last antenna of each run. The Cable Schedule names where each cable starts. Label both ends of each cable with its cable tag.";
 
+/**
+ * General note 1 on a plan with NAPCO single-point modules on the BSLC loop: they run module to module, not a home run
+ * each (KAL-612 fixes 167 item 5; blind test set 10 job 04 round 2 gap 1 printed "Home run each cable" on that bus job).
+ * Ptarmigan E201 and E202 note 1: "connect single point zone module to the BSLC bus using new wiring".
+ */
+export const SLC_LOOP_NOTE = "Run each single-point module's cable from the one before it on the BSLC loop, as the Cable Schedule names it. The first on each run goes back to the panel. Home run every other cable to the closet the Cable Schedule names. Label both ends of each cable with its cable tag.";
+
+/** True when a Device on the plan rides a NAPCO BSLC loop from the one before it (device-chain.ts kind "bslc"). */
+function slcLoopOnPlan(host: NoteRefHost, from: NoteFrom | undefined): boolean {
+  const sheetId = (from as { readonly id?: string } | undefined)?.id;
+  const full = host as unknown as SetScheduleHost;
+  if (!sheetId || !full.cableTypes || !full.stencil) return false;
+  const { links } = deviceChains(full);
+  return (host.devices ?? []).some((device) => device.placement.kind === "placed" && device.placement.sheetId === sheetId && links.get(device.id)?.kind === "bslc");
+}
+
 /** True when every cabled Device on the plan rides a coax trunk, and at least one is an antenna or splitter on it. */
 function allTrunk(host: NoteRefHost, from: NoteFrom | undefined): boolean {
   const sheetId = (from as { readonly id?: string } | undefined)?.id;
@@ -315,6 +331,7 @@ export function resolveNoteText(host: NoteRefHost, text: string, from?: NoteFrom
   if (text.trim() === HOME_RUN_NOTE && noClosetRuns(host, from)) return { text: NO_HOME_RUN_NOTE, bad: [], drafts: [] };
   if (reuse === "some") return { text: MIXED_REUSE_NOTE, bad: [], drafts: [] };
   if (text.trim() === HOME_RUN_NOTE && allTrunk(host, from)) return { text: TRUNK_NOTE, bad: [], drafts: [] };
+  if (text.trim() === HOME_RUN_NOTE && slcLoopOnPlan(host, from)) return { text: SLC_LOOP_NOTE, bad: [], drafts: [] };
   if (text.trim() === RISER_NOTE && allTieIn(host, from)) return { text: TIE_IN_NOTE, bad: [], drafts: [] };
   if (text.trim() === RISER_NOTE && !resolveRef(host, "sheet", "riser", from).ok && !resolveRef(host, "sheet", "riser", from).draft && resolveRef(host, "sheet", "schedule:cable", from).ok) text = NO_RISER_NOTE;
   const bad: string[] = [];

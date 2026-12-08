@@ -19,7 +19,11 @@ import { findPanelRef } from "./commands-panel.ts";
 const where = (doc: PlotDocument): Map<string, string> =>
   new Map(panelJob(doc).builds.flatMap((build) => build.landings.map((landing) => [landing.door.id, landing.board ? `${build.panel.tag}, ${portOnBoard(landing.board, landing.port)}` : `${build.panel.tag}, no port`] as const)));
 
-function writePanel(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotAction[], tag: (doc: PlotDocument) => string, doorId?: (doc: PlotDocument) => string) {
+/** The panel a hand edit is about: its tag and, when known, its ACP Device, since two buildings can share a tag. */
+type PanelPick = { readonly tag: string; readonly id?: string };
+const pickOf = (build: { readonly panel: { readonly tag: string; readonly device: { readonly id: string } } }): PanelPick => ({ tag: build.panel.tag, id: build.panel.device.id });
+
+function writePanel(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotAction[], tag: (doc: PlotDocument) => PanelPick, doorId?: (doc: PlotDocument) => string) {
   const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
   const before = job.document;
   const panel = tag(before);
@@ -29,7 +33,7 @@ function writePanel(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotActi
   const now = where(after);
   const doors = new Map(panelJob(after).builds.flatMap((build) => build.landings.map((landing) => [landing.door.id, landing.door] as const)));
   const moved = [...now].filter(([id, words]) => id !== door && was.has(id) && was.get(id) !== words).map(([id, words]) => `${doorWords(doors.get(id)!)} moves to ${words}`);
-  const findings = panelJob(after).findings.filter((one) => one.panel === panel).map((one) => one.text);
+  const findings = panelJob(after).findings.filter((one) => (one.panelId && panel.id ? one.panelId === panel.id : one.panel === panel.tag)).map((one) => one.text);
   return { ...result, ...(door ? { landsOn: landingWords(panelJob(after), door) } : {}), ...(moved.length ? { moved } : {}), findings };
 }
 
@@ -60,7 +64,7 @@ export const PANEL_HAND_COMMANDS: Command[] = [
           if (plot) return [{ type: "setPanelPort", doorId, board: null, port: null, by: "cli" }];
           return [{ type: "setPanelPort", doorId, board: need(args, "board", "the board letter, like B"), port: portNumber(need(args, "port", 'the port, like "Reader 2"')), by: "cli" }];
         },
-        (doc) => panelOfDoor(doc, ref).panel.tag,
+        (doc) => pickOf(panelOfDoor(doc, ref)),
         (doc) => portHome(doc, ref).landing.door.id,
       );
     },
@@ -72,7 +76,7 @@ export const PANEL_HAND_COMMANDS: Command[] = [
     run: (ctx, args) => {
       const supply = arg(args, 2, "the supply, like LPS1");
       const model = bool(args, "plot") || bool(args, "reset") ? null : need(args, "model", "the model, like AL600ULACM, or --plot");
-      return writePanel(ctx, args, (doc) => [{ type: "setPanelSupply", panelId: findPanelRef(doc, arg(args, 1, "the ACP")).panel.device.id, supply, model, by: "cli" }], (doc) => findPanelRef(doc, arg(args, 1, "the ACP")).panel.tag);
+      return writePanel(ctx, args, (doc) => [{ type: "setPanelSupply", panelId: findPanelRef(doc, arg(args, 1, "the ACP")).panel.device.id, supply, model, by: "cli" }], (doc) => pickOf(findPanelRef(doc, arg(args, 1, "the ACP"))));
     },
   },
   {
@@ -95,7 +99,10 @@ export const PANEL_HAND_COMMANDS: Command[] = [
           if (add !== undefined) return [{ type: "addPanelBoard", panelId, model: add, by: "cli" }];
           return [{ type: "setPanelBoard", panelId, position: (hide ?? show)!, hidden: hide !== undefined, by: "cli" }];
         },
-        (doc) => panelJob(doc).existing.find((one) => one.panel.tag.toUpperCase() === arg(args, 1, "the ACP").trim().toUpperCase())?.panel.tag ?? findPanelRef(doc, arg(args, 1, "the ACP")).panel.tag,
+        (doc) => {
+          const kept = panelJob(doc).existing.find((one) => one.panel.tag.toUpperCase() === arg(args, 1, "the ACP").trim().toUpperCase());
+          return kept ? { tag: kept.panel.tag } : pickOf(findPanelRef(doc, arg(args, 1, "the ACP")));
+        },
       );
     },
   },

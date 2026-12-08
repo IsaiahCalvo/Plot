@@ -2,6 +2,7 @@ import type { Device } from "../device.ts";
 import { finding, typicalOfDevice, type SystemFinding, type SystemHost } from "./host.ts";
 import { intrusionPlan, isWiredHead, isWirelessRole, type IntrusionPlan } from "./intrusion-points.ts";
 import { AUX_SUPPLY } from "../typical-gen/presets/alarm-f141-parts.ts";
+import { NAPCO_BATTERY_SETS } from "../typical-gen/presets/napco-alarm-parts.ts";
 
 /**
  * The power budget of a DSC or Bosch panel's own supply (KAL-612 fixes 141). Blind test set 9 job 03: 50 glass breaks,
@@ -36,6 +37,12 @@ export type AlarmPower = {
   readonly popex: number;
   /** A NAPCO panel's GEMC-BSLC modules past the one in its kit: one more past 126 points on its loops (WI1648). */
   readonly bslc?: number;
+  /**
+   * A NAPCO panel's own 12 V 7 Ah batteries, from NAPCO's 24-hour standby chart for what its own supply carries (the rest
+   * rides the added supplies, each with its own batteries). Plot counts the 12 V draw as 24 V current, one for one, the
+   * safe side (KAL-612 fixes 167 item 3).
+   */
+  readonly batteries?: number;
 };
 
 type Host = Pick<SystemHost, "stencil" | "typicals" | "devices">;
@@ -65,7 +72,9 @@ export function alarmPower(host: Host, plan: IntrusionPlan = intrusionPlan(host)
     const popex = family === "bosch" ? (plan.popexes ?? []).filter((one) => one.panel === head.device.name).length : 0;
     // A NAPCO panel's points on BSLC loop 2 need a second GEMC-BSLC module in the panel.
     const bslc = family === "napco" && plan.points.some((p) => p.panel === head.device.name && p.input === "BSLC 2") ? 1 : 0;
-    return [{ panel: head.device, family, capacityMa, drawMa, supplies: Math.min(supplies, limit), short: supplies > limit, popex, ...(bslc ? { bslc } : {}) }];
+    const standby = Math.min(drawMa, capacityMa);
+    const batteries = family === "napco" ? (NAPCO_BATTERY_SETS.find((set) => standby <= set.standbyMa) ?? NAPCO_BATTERY_SETS.at(-1)!).batteries : 0;
+    return [{ panel: head.device, family, capacityMa, drawMa, supplies: Math.min(supplies, limit), short: supplies > limit, popex, ...(bslc ? { bslc } : {}), ...(batteries ? { batteries } : {}) }];
   });
 }
 
