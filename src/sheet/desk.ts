@@ -327,14 +327,28 @@ let deskPin: DeskPin | null = null;
  */
 let fitsHeld = false;
 let endHeldFit: (() => void) | null = null;
-export function holdDeskFits(on: boolean): void {
+/**
+ * The desk's width where a held glide starts and where it ends, when the one moving the edge knows both (the
+ * Properties panel, bind-chrome.ts `glidePropsColumn`). The paper's size then follows the glide from one fit to
+ * the other. Fitting each frame to the desk alone, a fit held by the height grew the page 22px in one frame
+ * as the panel shut, and shrank it in the last frames as it opened, while its place glided (tester, 2026-12-08).
+ */
+type HeldSpan = { readonly from: number; readonly to: number };
+let heldSpan: HeldSpan | null = null;
+export function holdDeskFits(on: boolean, span?: HeldSpan): void {
   fitsHeld = on;
+  heldSpan = on ? (span ?? heldSpan) : null;
   if (on) return;
   const end = endHeldFit;
   endHeldFit = null;
   end?.();
 }
-if (typeof window !== "undefined") window.addEventListener("plot:hold-desk-fits", (event) => holdDeskFits(Boolean((event as CustomEvent<boolean>).detail)));
+if (typeof window !== "undefined") {
+  window.addEventListener("plot:hold-desk-fits", (event) => {
+    const detail = (event as CustomEvent<boolean | HeldSpan>).detail;
+    holdDeskFits(Boolean(detail), typeof detail === "object" && detail ? detail : undefined);
+  });
+}
 
 export function setDeskPin(pin: DeskPin | null): void {
   deskPin = pin;
@@ -1582,6 +1596,15 @@ export function bindDesk(input: {
     return true;
   };
 
+  /** The zoom part way between the fits at a held glide's two ends, as far as the desk's width has gone. */
+  const spanZoom = (span: HeldSpan, contentW: number, contentH: number, viewH: number): number => {
+    const sides = deskInset.left + deskInset.right;
+    const from = sheetFitZoom(contentW, contentH, span.from - sides, viewH, 48);
+    const to = sheetFitZoom(contentW, contentH, span.to - sides, viewH, 48);
+    const gone = span.to === span.from ? 1 : Math.min(1, Math.max(0, (desk.clientWidth - span.from) / (span.to - span.from)));
+    return from + (to - from) * gone;
+  };
+
   /** One frame of a held fit (holdDeskFits): the paper goes where Fit sheet would put it, by a transform. */
   let heldShift = { x: 0, y: 0 };
   const heldFitFrame = (): boolean => {
@@ -1591,7 +1614,7 @@ export function bindDesk(input: {
     if (viewW <= 0 || viewH <= 0) return false;
     const contentW = sheet.template.paper.widthIn * PX_PER_IN;
     const contentH = sheet.template.paper.heightIn * PX_PER_IN;
-    const zoom = sheetFitZoom(contentW, contentH, viewW, viewH, 48);
+    const zoom = heldSpan ? spanZoom(heldSpan, contentW, contentH, viewH) : sheetFitZoom(contentW, contentH, viewW, viewH, 48);
     const box = desk.getBoundingClientRect();
     const at = paperSlot.getBoundingClientRect();
     if (!endHeldFit) heldShift = { x: 0, y: 0 };

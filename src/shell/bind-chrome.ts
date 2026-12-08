@@ -958,6 +958,8 @@ if (typeof document !== "undefined") {
     const tools = bar?.querySelector<HTMLElement>("[data-dock] > *") ?? bar;
     const toolsWas = tools?.getBoundingClientRect();
     const column = frame ? getComputedStyle(frame).getPropertyValue("--w-right-col").trim() : "";
+    const desk = frame?.querySelector<HTMLElement>("[data-desk='sheet']");
+    const deskFrom = desk?.clientWidth ?? 0;
     const gliding = glidePropsColumn(frame, fold.open);
     if (gliding && frame && column) {
       // The dock's shift off the strip is set for where the glide ends, read there: the chrome is laid
@@ -974,6 +976,10 @@ if (typeof document !== "undefined") {
       // back at the end (1100 wide). It takes its end width at once instead, which it fits in all the way.
       const endWidth = bar?.getBoundingClientRect().width ?? 0;
       if (bar && barWas && endWidth > 0 && endWidth < barWas.width - 0.5) bar.style.width = `${endWidth}px`;
+      // The desk's width at the end, read here too, so the page's size glides from one fit to the other
+      // with the column (desk.ts `holdDeskFits`), not in the one frame the fit turns from width to height.
+      const deskTo = desk?.isConnected ? desk.clientWidth : 0;
+      if (deskFrom > 0 && deskTo > 0) window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: { from: deskFrom, to: deskTo } }));
       frame.style.setProperty("--w-right-col", column);
       void frame.offsetWidth;
       frame.style.removeProperty("transition");
