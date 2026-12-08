@@ -30,6 +30,7 @@ import { rowsFor } from "./sheet/context-menu.ts";
 import { currentItems } from "./sheet/edit-command.ts";
 import { canMoveToSheet, moveToSheetRows } from "./sheet/move-to-sheet-ui.ts";
 import { newProjectDocument, withProjectSite } from "./document/new-project.ts";
+import { NO_COMPANY, type CompanyChrome } from "./document/template.ts";
 import { importSvg } from "./sheet/svg-import-ui.ts";
 import { fileRoute } from "./shell/file-import.ts";
 import { normalizePlanImage } from "./document/image-normalize.ts";
@@ -1502,6 +1503,15 @@ function importHomeFile(file: File, survey?: SurveyImportContext, projectId = la
   }
 }
 
+/**
+ * The firm a new document's title block starts with. Plot is sold to any contractor, so a Blank document has no
+ * firm's lines until he types his own; Eastern DataComm's come with Plot Nightly (docs/suite/plot-nightly.md), as
+ * EDC's other trial features do, or from a job template made from an EDC job.
+ */
+function deskCompany(): CompanyChrome | undefined {
+  return isNightly() ? undefined : NO_COMPANY;
+}
+
 async function saveHomeSurveyPdf(file: File, title: string, context: SurveyImportContext): Promise<void> {
   const source = await inspectUnderlayFile(file);
   const candidate = title.replace(/[\u0000-\u001f]/g, " ").slice(0, PLOT_NAME_MAX).trim();
@@ -1514,7 +1524,7 @@ async function saveHomeSurveyPdf(file: File, title: string, context: SurveyImpor
   const project = suiteState().projects.find((entry) => entry.id === context.projectId);
   const session = await suiteSession();
   if (session?.user.id !== context.userId || !project) throw new Error("Sign in to the same Kal Voe account and try again.");
-  const made = newProjectDocument({ name });
+  const made = newProjectDocument({ name, company: deskCompany() });
   const sheet = allSheets(made).find((page) => page.kind === "plan");
   if (!sheet) throw new Error("Plot couldn't create a floor plan.");
   const drawing = applyAction({ document: made, action: { type: "placeUnderlay", sheetId: sheet.id, ...source } });
@@ -1547,7 +1557,7 @@ async function importHomePackage(file: File, surveyCopy?: { transfer: NonNullabl
     const walk = readWalkFile(new Uint8Array(await file.arrayBuffer()), surveyCopy ? "survey" : "any");
     if (!isCurrent()) return;
     const { title } = walkTransferNames(walk.pkg.job?.name, crypto.randomUUID());
-    const made = newProjectDocument({ name: title });
+    const made = newProjectDocument({ name: title, company: deskCompany() });
     const project = surveyCopy ? undefined : suiteState().projects.find((entry) => entry.id === projectId);
     const before = project && canEditSuiteProject(project)
       ? { ...made, project: { ...made.project, suite: { jobId: made.project.id, projectId: project.id, projectName: project.name } } }
@@ -6069,7 +6079,7 @@ async function reviewWalkTransfer(): Promise<void> {
     }
 
     const { title, folder } = walkTransferNames(walk.pkg.job?.name, jobId);
-    const made = newProjectDocument({ name: title });
+    const made = newProjectDocument({ name: title, company: deskCompany() });
     const before = { ...made, project: { ...made.project, suite: { jobId, projectId: project.id, projectName: project.name } } };
     const isCurrent = () => staysPending() && !state.document;
     await reviewWalk(before, walk, isCurrent, async (plan) => {
@@ -9354,7 +9364,7 @@ async function createAndSave(): Promise<void> {
     const fromTemplate = pickedJobTemplate();
     const draft = fromTemplate
       ? await jobFromPickedTemplate(fromTemplate, { name: state.projectName, systemsDescription: createExtras.systemsDescription, jobNumber: createExtras.jobNumber })
-      : newProjectDocument({ name: state.projectName, systemsDescription: createExtras.systemsDescription, jobNumber: createExtras.jobNumber });
+      : newProjectDocument({ name: state.projectName, systemsDescription: createExtras.systemsDescription, jobNumber: createExtras.jobNumber, company: deskCompany() });
     // Picked in "Share in": the job is in that Survey Project from its first save (KAL-580).
     const made = withProjectSite(draft, createExtras.site);
     const suite = createShareLink(made.project);

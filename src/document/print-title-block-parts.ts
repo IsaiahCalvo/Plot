@@ -2,7 +2,7 @@ import { REVISION_WIDTH_IN, STRIP_HEIGHT_IN } from "../sheet/title-block-layout.
 import { PX, TB_CSS, baselineIn, block, lineIn, widthIn, wrapLines, type TbRect, type TbText } from "./print-title-block-css.ts";
 import { EDC_LOGO_ASPECT } from "./print-logo.ts";
 import { revisionCellFit } from "./revision-cell-fit.ts";
-import { DEFAULT_COMPANY_NAME, isEdcCompany } from "./sheet.ts";
+import { companyContactLine, DEFAULT_COMPANY_NAME, isEdcCompany } from "./sheet.ts";
 
 type Values = {
   readonly forRecord: boolean;
@@ -104,8 +104,8 @@ export function layoutBrand(values: Values, texts: TbText[], box: TbRect): TbRec
   const cx = box.x + box.w / 2;
   // Eastern DataComm's set prints its logo over its name; another firm's prints its name where the logo goes.
   const edc = isEdcCompany(values.companyName);
-  const firm = values.companyName?.trim() || DEFAULT_COMPANY_NAME;
-  const contactParts = [...(edc ? [firm] : []), values.companyAddress, `${values.companyPhone} · ${values.companySite}`];
+  const firm = edc ? values.companyName?.trim() || DEFAULT_COMPANY_NAME : (values.companyName ?? "").trim();
+  const contactParts = [...(edc ? [firm] : []), values.companyAddress, companyContactLine(values.companyPhone, values.companySite)];
   // A `<br>` line with nothing on it still takes a line.
   const contactLines = contactParts.flatMap((part) => {
     const lines = wrapLines(part, innerW, TB_CSS.contact);

@@ -73,7 +73,8 @@ export type CoverFacts = {
   readonly revision: string;
   readonly basis: string;
   readonly status: string;
-  readonly company: { readonly address: string; readonly phone: string; readonly site: string };
+  /** The firm's lines; no `name` reads as Eastern DataComm's, as every cover printed before the field. */
+  readonly company: { readonly name?: string; readonly address: string; readonly phone: string; readonly site: string };
   /** The picture under the title stack, when he gave the cover one. */
   readonly picture?: TypicalImage;
 };
@@ -128,6 +129,7 @@ export function coverFacts(host: FrontHost): CoverFacts {
     basis: front.basisLine.trim() || issue?.basis || "",
     status: statusWord(front),
     company: {
+      name: shared(host, (sheet) => sheet.titleBlock.companyName),
       address: shared(host, (sheet) => sheet.titleBlock.companyAddress),
       phone: shared(host, (sheet) => sheet.titleBlock.companyPhone),
       site: shared(host, (sheet) => sheet.titleBlock.companySite),
