@@ -94,6 +94,6 @@ describe("Wave 14 suite UI polish — placeholders, focus rings, tokens, and sui
 
     const saveSrc = readFileSync("src/shell/job-template-save.ts", "utf8");
     expect(saveSrc).toContain("Leaves out Blocks, Pathways, floor plans and the site's details.");
-    expect(saveSrc).toContain("Open a Project first, then save it as a job template.");
+    expect(saveSrc).toContain("Open a Document first, then save it as a job template.");
   });
 });

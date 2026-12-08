@@ -42,6 +42,7 @@ _Avoid_: building floor.
 **PLT**: the self-contained Plot file (`.plt`). It sits in the job folder in the Visio slot. One job folder can hold more than one.
 
 **Project**: one job. Holds many Pages grouped into Sections.
+  On screen, as in Survey and Walkthru, the file is a **Document** and a Project is the folder that holds Documents: New / Import, New Document, Open a Document, Open another Document (Isaiah, 2026-12-07: "New Project" read as making a folder but made a file).
 
 **Shared in**: the Survey Project a Plot Project is put in, once you sign in with a Survey account (KAL-580). Everyone in that Survey Project sees the job in their Plot; their Survey role (viewer, editor, owner) says what they may change. The link is kept in the `.plt`, so a job made offline is sent once when Plot is back online. The job file itself stays on the computer that made it until KAL-581.
 

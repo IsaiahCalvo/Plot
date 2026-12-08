@@ -13,7 +13,7 @@ describe("#599: consistent Project wording on empty Projects screen and page chi
     expect(landing).not.toMatch(/jobs? folder/i);
 
     const openDialog = renderOpenPlotsDialogHtml({ plots: [], openPath: null, busy: false });
-    expect(openDialog).toContain("No Projects yet. New Project makes one.");
+    expect(openDialog).toContain("No Documents yet. New Document makes one.");
     expect(openDialog).not.toMatch(/jobs? folder/i);
   });
 

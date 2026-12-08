@@ -132,8 +132,8 @@ export function renderFileMenuHtml(input: {
         <button type="button" class="menu-item" role="menuitem" data-open-purge ${input.busy ? "disabled" : ""}>${icon("eraser")}<span>Clean up unused items…</span></button>
         <div class="menu-rule"></div>
         <button type="button" class="menu-item" role="menuitem" data-return-home ${input.busy ? "disabled" : ""}>${icon("home")}<span>Home</span></button>
-        <button type="button" class="menu-item" role="menuitem" data-empty-create ${input.busy ? "disabled" : ""}>${icon("folderPlus")}<span>New Project…</span></button>
-        <button type="button" class="menu-item" role="menuitem" data-open-another ${input.busy ? "disabled" : ""}>${icon("folder")}<span>Open another Project…</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-empty-create ${input.busy ? "disabled" : ""}>${icon("folderPlus")}<span>New / Import…</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-open-another ${input.busy ? "disabled" : ""}>${icon("folder")}<span>Open another Document…</span></button>
         <div class="menu-rule"></div>
         <button type="button" class="menu-item" role="menuitem" data-open-shortcuts>${icon("keyboard")}<span>Keyboard shortcuts</span><kbd>${keyText("shortcuts")}</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-open-about>${icon("info")}<span>About Plot…</span></button>
@@ -166,14 +166,14 @@ export function renderCreateProjectDialogHtml(input: {
   return `
     <div class="dialog-backdrop" data-create-dialog>
       <div class="dialog create-dialog" role="dialog" aria-modal="true" aria-labelledby="create-project-title">
-        <h2 id="create-project-title">${escapeAttr(input.title ?? "New Project")}</h2>
+        <h2 id="create-project-title">${escapeAttr(input.title ?? "New Document")}</h2>
         <form id="create-form">
           ${input.hosted ? "" : `<label>Job folder
             <span class="field-pick"><input id="job-folder" data-kind="file-name" list="job-folders" maxlength="${PLOT_NAME_MAX}" value="${escapeAttr(input.jobFolder)}" autocomplete="off" placeholder="Like Main Street Library" ${input.jobError ? `aria-invalid="true" aria-describedby="job-folder-error"` : ""} /><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
             ${input.jobError ? `<span class="field-error" id="job-folder-error" role="alert">${escapeAttr(input.jobError)}</span>` : ""}
           </label>
           <datalist id="job-folders">${jobOptions}</datalist>`}
-          <label>Project name
+          <label>Document name
             <input id="project-name" data-kind="file-name" maxlength="${PLOT_NAME_MAX}" value="${escapeAttr(input.projectName)}" placeholder="${input.hosted ? "Like Main Street Library" : "Same as the job folder"}" autocomplete="off" ${input.nameError ? `aria-invalid="true" aria-describedby="project-name-error"` : ""} />
             ${input.nameError ? `<span class="field-error" id="project-name-error" role="alert">${escapeAttr(input.nameError)}</span>` : ""}
           </label>
@@ -211,11 +211,11 @@ export function renderOpenPlotsDialogHtml(input: {
   return `
     <div class="dialog-backdrop" data-open-dialog>
       <div class="dialog open-dialog" role="dialog" aria-modal="true" aria-labelledby="open-plots-title">
-        <h2 id="open-plots-title">Open a Project</h2>
-        ${input.loading && !rows ? landingSkeletonHtml(4) : rows ? `<ul class="landing-list plots${input.canDelete ? " has-delete" : ""}" aria-label="Projects">${rows}</ul>` : `<p class="empty-note">No Projects yet. New Project makes one.</p>`}
+        <h2 id="open-plots-title">Open a Document</h2>
+        ${input.loading && !rows ? landingSkeletonHtml(4) : rows ? `<ul class="landing-list plots${input.canDelete ? " has-delete" : ""}" aria-label="Documents">${rows}</ul>` : `<p class="empty-note">No Documents yet. New Document makes one.</p>`}
         <div class="dialog-actions">
           <button type="button" class="p-btn" data-open-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
-          ${rows || input.loading ? "" : `<button type="button" class="p-btn is-primary" data-open-create ${input.busy ? "disabled" : ""}>${icon("plus", 16)}New Project</button>`}
+          ${rows || input.loading ? "" : `<button type="button" class="p-btn is-primary" data-open-create ${input.busy ? "disabled" : ""}>${icon("plus", 16)}New Document</button>`}
         </div>
       </div>
     </div>`;

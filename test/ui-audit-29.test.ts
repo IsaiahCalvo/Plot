@@ -55,9 +55,9 @@ describe("the desk (UI audit 29)", () => {
   });
 
   it("says Open another job in the desk File menu, as the phone does", () => {
-    // CONTEXT.md: a Project is one job, and the menu's next row says New Project (owner OK 2026-12-02).
-    expect(readFileSync("src/sheet/chrome-ui.ts", "utf8")).toContain("<span>Open another Project…</span>");
+    // CONTEXT.md: on screen the file is a Document (Isaiah, 2026-12-07).
+    expect(readFileSync("src/sheet/chrome-ui.ts", "utf8")).toContain("<span>Open another Document…</span>");
     // Same glossary word on the phone (owner OK 2026-12-02).
-    expect(readFileSync("src/shell/phone-bar.ts", "utf8")).toContain('row("Open another Project"');
+    expect(readFileSync("src/shell/phone-bar.ts", "utf8")).toContain('row("Open another Document"');
   });
 });

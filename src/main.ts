@@ -9351,9 +9351,9 @@ async function createAndSave(): Promise<void> {
   // It was said three times: under both fields and on the page behind.
   if (!(followsFolder && state.jobError)) {
     try {
-      validatePlotName(state.projectName, "Project name");
+      validatePlotName(state.projectName, "Document name");
     } catch (error) {
-      state.nameError = error instanceof Error ? error.message : "Plot can't use that Project name";
+      state.nameError = error instanceof Error ? error.message : "Plot can't use that Document name";
     }
   }
   if (state.jobError || state.nameError) {
