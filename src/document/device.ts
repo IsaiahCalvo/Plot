@@ -469,7 +469,7 @@ export function parseTagAt(value: unknown): DeviceTagAt | undefined {
  * `tap` is one 70 V / 25 V speaker's own tap in watts ("4", "1/2"), over its Typical's (Saddle River 6: an
  * exterior cabinet or a loud room needs more than the Typical's 1 W or 2 W).
  */
-export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType", "exitSupply", "zone", "tap", "oldTag", "lockModel", "recordKbps", "fps", "motion", "recordDays", "reach", "cableLength", "alarmDelay", "extender", "lockPower", "leaves", "channel24", "channel5", "channel6", "txPower", "antenna", "uplink", "oldModel", "spot", "link", "kept", "alarmArea", "wireGuard"] as const;
+export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType", "exitSupply", "zone", "tap", "oldTag", "lockModel", "recordKbps", "fps", "motion", "recordDays", "reach", "cableLength", "alarmDelay", "extender", "lockPower", "leaves", "channel24", "channel5", "channel6", "txPower", "antenna", "uplink", "oldModel", "spot", "link", "kept", "alarmArea", "wireGuard", "slcRun"] as const;
 export type DeviceFieldKey = (typeof DEVICE_FIELD_KEYS)[number];
 export type DeviceFields = { readonly [Key in DeviceFieldKey]?: string };
 
@@ -594,6 +594,20 @@ export function wireGuardValue(text: string): "Yes" | "" {
 
 export function wireGuardProblem(text: string): string | null {
   return text.trim() === "" || /^(no|n|off|false|0)$/i.test(text.trim()) || wireGuardValue(text) ? null : "Wire guard takes Yes or blank";
+}
+
+/**
+ * `slcRun` on a NAPCO single-point module: the BSLC run it rides, so a loop splits into more runs from the panel (KAL-612
+ * fix 169). Modules with the same number chain on one run, nearest first; blank rides the run Plot picks. Ptarmigan's
+ * 72 modules ran 3 runs past NAPCO's chart and nothing could start another (blind test set 10 job 04, round 3 gap 4).
+ */
+export function slcRunValue(text: string): string {
+  const m = /^\s*(?:run\s*)?(\d{1,2})\s*$/i.exec(text);
+  return m && Number(m[1]) > 0 ? String(Number(m[1])) : "";
+}
+
+export function slcRunProblem(text: string): string | null {
+  return text.trim() === "" || slcRunValue(text) ? null : "Run takes a number from 1 to 99, or blank";
 }
 
 export function reachProblem(text: string): string | null {

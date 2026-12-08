@@ -30,7 +30,8 @@ describe("a closet whose recorder EDC supplies has EDC's network gear", () => {
     expect(by(await boxes("A"), "networkSwitch")).toBe("others");
     await buyRecorder("A");
     const list = await boxes("A");
-    for (const kind of ["networkSwitch", "rack", "pdu", "ups", "nvr"]) expect(by(list, kind), kind).toBe("edc");
+    // gear list names the furnishing party "contractor", as Worcester TY-010 reads "BY SECURITY SYSTEM CONTRACTOR" (owner OK 2026-12-02).
+    for (const kind of ["networkSwitch", "rack", "pdu", "ups", "nvr"]) expect(by(list, kind), kind).toBe("contractor");
     const closet = (await ok("closet", "list", "A")).closets[0];
     expect(closet.network).toBe("edc");
     // Plot is sold to any contractor (fix 160; KAL-612 fix 168, set 1 replay typed --by edc); owner OK 2026-12-02.

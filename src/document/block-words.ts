@@ -67,6 +67,8 @@ const SERIES_WORD: Readonly<Record<string, string>> = {
   DB: "Wireless panic button",
   // The battery door sensor shares the wired contact's figure (Verkada QC11-W).
   WDS: "Wireless door sensor",
+  // A monitor point shares the door contact figure but watches a relay (Coffman E001, Ptarmigan ES: BO, PL; fix 170).
+  MP: "Monitor point",
   EXP: "LENS expansion",
   // LENS-3 wireless (KAL-670): the receiver, the solar panel and the antenna all draw as equipment.
   WR: "LENS-3 RF receiver",

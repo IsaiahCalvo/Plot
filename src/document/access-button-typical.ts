@@ -1,4 +1,5 @@
 import type { Block } from "./model.ts";
+import type { Typical } from "./typicals.ts";
 
 /**
  * A PB Device that says it is a door release or a lockdown button takes the access button Typical (A57, A58), not
@@ -16,5 +17,14 @@ export function accessButtonTwinCode(block: Pick<Block, "id">, text: string): "A
   if (block.id !== "block-pb" || ALARM.test(text)) return null;
   if (LOCKDOWN.test(text)) return "A58";
   if (RELEASE.test(text)) return "A57";
+  return null;
+}
+
+/** A Typical drawn from A57 or A58 (a job's copy keeps the library id, or draws the button): which button it is, or null. */
+export function accessButtonKind(typical: Pick<Typical, "library" | "wiring"> | null | undefined): "release" | "lockdown" | null {
+  const id = typical?.library?.id;
+  const labels = new Set((typical?.wiring?.parts ?? []).map((part) => part.label));
+  if (id === "lib-door-a58" || labels.has("Lockdown Button")) return "lockdown";
+  if (id === "lib-door-a57" || labels.has("Door Release Button")) return "release";
   return null;
 }

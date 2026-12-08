@@ -588,6 +588,7 @@ const PATCH_FIELD_WORD: Readonly<Record<string, string>> = {
   subnetMask: "Subnet mask",
   switchPort: "Switch port",
   patchPanelPort: "Patch-panel port",
+  slcRun: "BSLC run",
 };
 
 export function nameTheStep(label: string, action: PlotAction, before: PlotDocument, next: PlotDocument): string {

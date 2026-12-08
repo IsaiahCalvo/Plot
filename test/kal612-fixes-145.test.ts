@@ -128,7 +128,8 @@ describe("items 1, 2, 4, 5 and 9: alternates, closet gear and the head-end rooms
     expect((await gearOf(cli.ok)).TR2!.find((box) => box.tag === "PP-1")?.by).toBe("others");
     await cli.ok("closet", "wall", JOB, "all", "--patch-panels", "edc");
     const gear = await gearOf(cli.ok);
-    for (const closet of ["TR1", "TR2"]) expect(gear[closet]!.find((box) => box.tag === "PP-1")?.by).toBe("edc");
+    // gear list names the furnishing party "contractor", as Worcester TY-010 reads "BY SECURITY SYSTEM CONTRACTOR" (owner OK 2026-12-02).
+    for (const closet of ["TR1", "TR2"]) expect(gear[closet]!.find((box) => box.tag === "PP-1")?.by).toBe("contractor");
   });
 
   it("item 5: changes one box in every closet with gear set all", async () => {

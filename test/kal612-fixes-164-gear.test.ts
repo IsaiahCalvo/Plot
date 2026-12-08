@@ -48,7 +48,8 @@ describe("closet gear the owner furnishes and you install", () => {
     const sw = await box("Ofci", "networkSwitch");
     // The closet's switch is the owner's network until the recorder has a model; make it yours first, as a camera job's is.
     await ok("gear", "set", "Ofci", "MDF", sw.tag, "--by", "edc");
-    expect((await box("Ofci", "networkSwitch")).by).toBe("edc");
+    // gear list names the furnishing party "contractor", as Worcester TY-010 reads "BY SECURITY SYSTEM CONTRACTOR" (owner OK 2026-12-02).
+    expect((await box("Ofci", "networkSwitch")).by).toBe("contractor");
     const before = await switchLine("Ofci");
     expect(before?.qty).toBe(1);
 
@@ -75,7 +76,8 @@ describe("closet gear the owner furnishes and you install", () => {
     expect(await bomWords("Ofci")).not.toMatch(/owner furnished/);
 
     await ok("gear", "set", "Ofci", "MDF", sw.tag, "--by", "edc");
-    expect((await box("Ofci", "networkSwitch")).by).toBe("edc");
+    // gear list names the furnishing party "contractor", as Worcester TY-010 reads "BY SECURITY SYSTEM CONTRACTOR" (owner OK 2026-12-02).
+    expect((await box("Ofci", "networkSwitch")).by).toBe("contractor");
     expect((await switchLine("Ofci"))?.qty).toBe(1);
     expect(await refused("gear", "set", "Ofci", "MDF", sw.tag, "--by", "nobody")).toMatch(/--by is others, owner, contractor or plot/); // Plot is sold to any contractor (fix 160; KAL-612 fix 168, set 1 replay typed --by edc); owner OK 2026-12-02.
   });

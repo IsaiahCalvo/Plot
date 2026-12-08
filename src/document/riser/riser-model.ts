@@ -209,6 +209,18 @@ function groupHead(host: RiserHost, devices: readonly Device[]): string {
   return `To ${devices.length === 1 ? singularWord(word) : word} (Typ. of ${devices.length}):`;
 }
 
+/** Devices split by tag series, each series in tag order, the series sorted by their first tag. */
+function bySeries(devices: readonly Device[]): Device[][] {
+  return [...new Set(devices.map((d) => d.seriesId))].map((id) => devices.filter((d) => d.seriesId === id)).sort((a, b) => a[0]!.name.localeCompare(b[0]!.name, undefined, { numeric: true }));
+}
+
+/** One BSLC group of several kinds: "To Door Contacts and Monitor Points (Typ. of 41):". */
+function bslcHead(host: RiserHost, series: readonly Device[][]): string {
+  const words = series.map((list) => /^To (.*) \(Typ\. of \d+\):$/.exec(groupHead(host, list))?.[1] ?? "").filter(Boolean);
+  const joined = words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : (words[0] ?? "");
+  return `To ${joined} (Typ. of ${series.reduce((sum, list) => sum + list.length, 0)}):`;
+}
+
 const ALARM_GROUP: Readonly<Partial<Record<IntrusionRole, string>>> = { gb: "Glass Breaks", mp: "Monitor Points", ks: "Key Switches", pb: "Panic Buttons" };
 
 /**
@@ -337,6 +349,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   const alarm = new Map(alarmPlan.points.map((p) => [p.device.id, p] as const));
   const popitLinks = "popitLinks" in alarmPlan ? alarmPlan.popitLinks : undefined;
   const chained = new Set<string>();
+  const bslcGroups = new Set<string>();
   const loops = zoneLoops(host);
   // Wireless locks run no cable, so the riser draws none; the gateway they talk to says how many it serves.
   // An existing hub that this job's new locks pair to stays on the riser for them (Manchester Phase 3: the riser
@@ -453,7 +466,12 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const loop = loops.get(device.id);
     // A door on a Sure-Fi link reaches its closet by radio: its own branch, no cable into the closet (KAL-699 gap 6).
     const doorLink = system === "access" && !link ? wirelessLinkOf(device) : "";
-    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : system === "cellular" ? "antennas" : device.seriesId, cableKey, gatewayKey + (atDoor ? "at-door" : ""), isWork(device) ? "" : statusOf(device), isVoiceLink(device) ? "voice" : "", exitIds.has(device.id) ? "exit" : "", link ? `link:${link.radio.id}` : doorLink ? `door-link:${doorLink}` : ""].join("|");
+    // A NAPCO single-point module rides one BSLC loop with every other module on its cable, whatever it watches: one
+    // group, as the engineer's riser draws the "1PT"s on one line "TO ADDITIONAL DEVICES" (Ptarmigan E401 A1). Round 3
+    // split one run's G1 between "To Door Contacts" and "To Monitor Points" (blind test set 10 job 04, gap 4).
+    const onBslc = popitLinks?.get(device.id)?.bus === "BSLC";
+    if (onBslc) bslcGroups.add(device.id);
+    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : system === "cellular" ? "antennas" : onBslc ? "bslc" : device.seriesId, cableKey, gatewayKey + (atDoor ? "at-door" : ""), isWork(device) ? "" : statusOf(device), isVoiceLink(device) ? "voice" : "", exitIds.has(device.id) ? "exit" : "", link ? `link:${link.radio.id}` : doorLink ? `door-link:${doorLink}` : ""].join("|");
     const bucket = buckets.get(key) ?? { building, floor, system, closetId: home.closet.id, devices: [], overrides: 0, ...(link ? { link } : {}), ...(doorLink ? { doorLink } : {}) };
     bucket.devices.push(device);
     if (home.reason === "override") bucket.overrides += 1;
@@ -539,11 +557,12 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const voice = isVoiceLink(bucket.devices[0]!);
     const n = bucket.devices.length;
     const named = voice ? `To ${n === 1 ? "Phone Link" : "Phone Links"} (Typ. of ${n}):` : panelOffCloset(host, bucket.devices[0]!) && isHeadEnd(host, bucket.devices[0]!) ? `To ${n === 1 ? "Door Controller" : "Door Controllers"} (Typ. of ${n}):` : groupHead(host, bucket.devices);
-    const head = loop ? zoneHead(loop.zone, bucket.devices) : isWork(bucket.devices[0]!) ? named : named.replace(/^To /, `To ${NOT_WORK_WORD[statusOf(bucket.devices[0]!)] ?? "Existing"} `);
+    const mixed = bslcGroups.has(bucket.devices[0]!.id) ? bySeries(bucket.devices) : [];
+    const head = mixed.length > 1 ? bslcHead(host, mixed) : loop ? zoneHead(loop.zone, bucket.devices) : isWork(bucket.devices[0]!) ? named : named.replace(/^To /, `To ${NOT_WORK_WORD[statusOf(bucket.devices[0]!)] ?? "Existing"} `);
     // A zone mixes kinds (horns, speakers, volume controls): each kind's tags run on their own, "HRN-1-01 thru HRN-1-13, SPK-1-01".
     const locks = bucket.devices.reduce((sum, device) => sum + (served.get(device.id) ?? 0), 0);
     const serving = locks > 0 ? `; serving (${locks}) wireless lock${locks === 1 ? "" : "s"}` : "";
-    const listed = loop ? [...new Set(bucket.devices.map((d) => d.seriesId))].map((id) => bucket.devices.filter((d) => d.seriesId === id)).sort((a, b) => a[0]!.name.localeCompare(b[0]!.name, undefined, { numeric: true })).map(tagRange).join(", ") : tagRange(bucket.devices);
+    const listed = loop || mixed.length > 1 ? bySeries(bucket.devices).map(tagRange).join(", ") : tagRange(bucket.devices);
     const doors = bucket.devices.flatMap((device) => doorsAt.get(device.id) ?? []);
     const atDoors = doors.length > 0 ? `; serving (${doors.length}) door${doors.length === 1 ? "" : "s"}` : "";
     // A panel in a room (C125) stands apart from its doors, so the riser draws them off it; an AC12 over its door is its door.

@@ -113,7 +113,8 @@ describe("the owner records the cameras", () => {
     for (const x of [4, 8]) await ok("device", "add", "Rec", "--block", "i-PRO WV-S25500-V3LN", "--sheet", "B01", "--at", `${x},5`);
     await ok("closet", "add", "Rec", "--floor", "1", "--room", "101");
     await ok("closet", "spot", "Rec", "MDF", "--sheet", "B01", "--at", "20,8");
-    expect((await nvr("Rec")).by).toBe("edc");
+    // gear list names the furnishing party "contractor", as Worcester TY-010 reads "BY SECURITY SYSTEM CONTRACTOR" (owner OK 2026-12-02).
+    expect((await nvr("Rec")).by).toBe("contractor");
     expect(JSON.stringify(await ok("job", "check", "Rec"))).toMatch(/NVR-1 in MDF \(101\) records new cameras/);
     const set = await ok("job", "recorder", "Rec", "owner");
     expect(set.label).toBe("Owner records the cameras");
@@ -122,13 +123,15 @@ describe("the owner records the cameras", () => {
     expect(JSON.stringify(await ok("job", "check", "Rec"))).not.toMatch(/NVR-1 in MDF/);
     expect(await refused("job", "recorder", "Rec", "owner")).toMatch(/already records/);
     await ok("gear", "set", "Rec", "MDF", "NVR-1", "--by", "edc");
-    expect((await nvr("Rec")).by).toBe("edc");
+    // gear list names the furnishing party "contractor", as Worcester TY-010 reads "BY SECURITY SYSTEM CONTRACTOR" (owner OK 2026-12-02).
+    expect((await nvr("Rec")).by).toBe("contractor");
   });
 
   it("puts Plot's way back with contractor", async () => {
     await ok("gear", "set", "Rec", "MDF", "NVR-1", "--by", "plot");
     await ok("job", "recorder", "Rec", "contractor");
-    expect((await nvr("Rec")).by).toBe("edc");
+    // gear list names the furnishing party "contractor", as Worcester TY-010 reads "BY SECURITY SYSTEM CONTRACTOR" (owner OK 2026-12-02).
+    expect((await nvr("Rec")).by).toBe("contractor");
     expect(await refused("job", "recorder", "Rec", "nobody")).toMatch(/owner or the contractor/);
   });
 });

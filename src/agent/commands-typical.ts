@@ -594,7 +594,10 @@ function typedAs(typical: Typical, wiring: TypicalSpec, drawn: PartSpec, as: str
   const knownWords = known && !known.wire ? [known.words, drawnWire === "osdp" ? "OSDP" : drawnWire === "wiegand" ? "Wiegand" : ""].filter(Boolean).join(", ") : undefined;
   // The old product's voltage words come from its row too: a reader swapped a second time ("HID 20KNKS" to "HID 20NKS")
   // has only the first swap's number for its product id, and "+24 VDC" sat in that row (blind test set 10, job 01 bug 1).
-  const oldWords = [drawn.productId ?? "", row?.description ?? ""].filter(Boolean).join(", ");
+  // A Signo brings HID's own words, which name no volts (Signo Install Guide PLT-03704 p3: terminal 1 "+VDC", 12 V DC):
+  // the old row's "+24 VDC" (SE-011's reader label) stays behind, so A1 and A3 print one reader the same way (blind
+  // test set 10 job 01 round 3: A1 read "..., OSDP, +24 VDC, 20NKS-00-000000" and A3 the same without it; fix 170).
+  const oldWords = knownWords ? "" : [drawn.productId ?? "", row?.description ?? ""].filter(Boolean).join(", ");
   const description = same ? row.description.trim() : withModelWatts(typedDescription((knownWords ?? row?.description ?? rowWords(drawn).description).trim(), oldProductOf(typical, wiring, drawn), oldWords, maker, as), oldProductOf(typical, wiring, drawn).model, partNumber);
   const keyText = [same ? row.maker.trim() || maker : maker, description, partNumber].filter(Boolean).join(", ");
   return { ...drawn, productId: as, keyText, ...namedAs(drawn, description, as) };

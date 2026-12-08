@@ -7,7 +7,7 @@ import { deviceField, findBlock, lockPowerValue, poeMasterStation, type Device }
 import { isOwnerFurnished, isReplacement, isWork, statusOf } from "../device-status.ts";
 import { sitesSeparate } from "../site-split.ts";
 import { deviceSite, isHeadEnd } from "../closet-homes.ts";
-import { keptParts } from "../door-kept.ts";
+import { keepsRow, keptParts } from "../door-kept.ts";
 import { deviceLeaves } from "../door-leaves.ts";
 import { doorRoleOf } from "../door-schedule.ts";
 import { cameraOptics, deviceTypical } from "../view-cone-resolve.ts";
@@ -44,6 +44,7 @@ import { typicalOfDevice } from "../systems/host.ts";
 import { isAmplifier, isVolumeControl, zoneFeeds } from "../systems/paging-zones.ts";
 import { intrusionPlan, intrusionRole, isWiredHead, isWirelessRole, type IntrusionRole } from "../systems/intrusion-points.ts";
 import { isTamperTypical } from "../typicals-builtin-plain.ts";
+import { accessButtonKind } from "../access-button-typical.ts";
 import { tradeSizeInches } from "../conduit-size.ts";
 import { PAGING_BACKUP_IDS } from "../wall-fields/catalog.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
@@ -1305,6 +1306,8 @@ function intrusionLabor(ctx: Ctx): void {
   const { doc, t } = ctx;
   let setUp = 0;
   let keptCount = 0;
+  let keptRecabled = 0;
+  let oldWire = 0;
   const unmeasured: string[] = [];
   const kept = keptSensors(doc);
   // A single-point module past the first on its B299's data loop is spliced on from the one before it (KAL-612 fixes 162
@@ -1341,6 +1344,15 @@ function intrusionLabor(ctx: Ctx): void {
       module(device, tag);
       setUp += 1;
       if (data + bus === 0) continue;
+      keptRecabled += 1;
+      // A kept sensor cut onto a NAPCO module's new loop cable gives up its old wire, which comes out back to the old
+      // panel (rates.ts demo.alarm.wire; Ptarmigan E001 "replace ... all associated wiring", "existing raceway that
+      // contained security wiring may be reused"; E201 and E202 note 1 "connect single point zone module to the BSLC bus
+      // using new wiring"). Round 3 priced none of it: 135 h where 180 to 220 h fits (blind test set 10 job 04, row 13).
+      if (onSlc.has(device.id)) {
+        oldWire += 1;
+        t.add("demo.alarm.wire", 1, tag);
+      }
       wire(device, tag);
       const feet = runs.filter((run) => !run.existing && !run.byOthers).map((run) => run.feet).filter((value): value is number => value !== null);
       if (feet.length === 0) unmeasured.push(tag);
@@ -1409,7 +1421,11 @@ function intrusionLabor(ctx: Ctx): void {
   if (plugged > 0) t.notes.push(`${plugged} alarm module${plugged === 1 ? " shares" : "s share"} a closet with the panel or another module and ${plugged === 1 ? "plugs" : "plug"} in with the cable in ${plugged === 1 ? "its" : "their"} box, so ${plugged === 1 ? "its" : "their"} bus adds no hours.`);
   if (splices > 0) t.notes.push(`${splices} single-point module${splices === 1 ? " is" : "s are"} spliced onto the data loop from the one before, so ${splices === 1 ? "it takes" : "they take"} only ${splices === 1 ? "its" : "their"} leg's distance hours, not new wiring.`);
   if (setUp > 0) t.add("ac.alarm.setup", setUp);
-  if (keptCount > 0) t.notes.push(`${keptCount} kept alarm sensor${keptCount === 1 ? " is" : "s are"} reconnected to the new panel and tested, with ${keptCount === 1 ? "its" : "their"} old wire reused. A new cable to one adds the new wiring hours.`);
+  // Kept sensors on new cable say so: Ptarmigan's 66, each on new BSLC loop cable, read "their old wire reused" (blind
+  // test set 10 job 04 round 3, gap 3).
+  const reused = keptCount - keptRecabled;
+  if (reused > 0) t.notes.push(`${reused} kept alarm sensor${reused === 1 ? " is" : "s are"} reconnected to the new panel and tested, with ${reused === 1 ? "its" : "their"} old wire reused. A new cable to one adds the new wiring hours.`);
+  if (keptRecabled > 0) t.notes.push(`${keptRecabled} kept alarm sensor${keptRecabled === 1 ? " is" : "s are"} reconnected to the new panel on new cable and tested, so ${keptRecabled === 1 ? "it takes" : "they take"} the wiring hours.${oldWire === 0 ? "" : oldWire === keptRecabled ? ` ${oldWire === 1 ? "Its" : "Each one's"} old wire comes out back to the old panel, 1 hour a run.` : ` The old wire of ${oldWire} of them comes out back to the old panel, 1 hour a run.`}`);
   if (unmeasured.length) t.notes.push(`No cable length yet, so alarm wiring distance adds no hours: ${unmeasured.join(", ")}.`);
   // An alarm job trains and sets the panel up once, on the same calculator as access: when no access head end counted
   // its training or base set-up, the alarm does (rates.ts ac.alarm.training, ac.alarm.setup.job).
@@ -1494,6 +1510,33 @@ function tamperLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[]): void {
       if (rate) t.add(rate, 1, tag);
     }
   }
+}
+
+/**
+ * A door release or lockdown button (library A57, A58) closes one panel input: a monitor-only point to the access
+ * calculator (DPI ONLY: MONITOR ONLY 0.25 h, NEW WIRING 2 h, its distance), set up as one (K2), never a door. Ravenwood's
+ * three buttons sat under No rate (blind test set 10 job 03, round 3 gap 8). Returns how many it priced.
+ */
+function buttonLabor(ctx: Ctx, unmeasured: string[]): number {
+  const { doc, t } = ctx;
+  let count = 0;
+  for (const device of doc.devices) {
+    if (ctx.handled.has(device.id) || !isWork(device) || !accessButtonKind(deviceTypical(doc, device))) continue;
+    ctx.handled.add(device.id);
+    count += 1;
+    const tag = ctx.tag(device);
+    t.add("ac.button.mount", 1, tag);
+    const runs = runsOf(ctx, [device]);
+    if (newRunCount(runs) === 0) continue;
+    t.add("ac.button.wire", 1, tag);
+    const feet = runs.filter((run) => !run.existing && !run.byOthers).map((run) => run.feet).filter((value): value is number => value !== null);
+    if (feet.length === 0) unmeasured.push(tag);
+    else {
+      const rate = distanceRate(Math.max(...feet));
+      if (rate) t.add(rate.replace(/^ac\.wire\./, "ac.button.wire."), 1, tag);
+    }
+  }
+  return count;
 }
 
 /** Gridless gear by its words: the Sentry 2 (GS2-), the Sentry 0 comms kit (GSO-), or the maker's name. */
@@ -1958,6 +2001,7 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
     t.add("ac.type.intercom", 1, ctx.tag(device));
     t.scope = null;
   }
+  monitors += buttonLabor(ctx, unmeasured);
   accessHead(ctx, doors + ctx.strikeLeaves, monitors, doorWords.join(" "), intercomClosets, owned);
   // An intercom's master or desk station: its CAT 6A run (V2.1.3 C34), and once a job the intercom's mount (M28) and
   // set-up and test (M29). OWNCS's IX-MV7-W in Main Office 102 (blind test 2 job 09 listed the desk station as No rate).
@@ -2043,8 +2087,12 @@ function operatorHoles(ctx: Ctx): void {
   const priced = { sequencer: /\bsequencers?\b/i.test(own), operator: /\boperators?\b/i.test(own) };
   for (const device of doc.devices) {
     if (!isWork(device) || isOwnerFurnished(device)) continue;
-    for (const row of deviceTypical(doc, device)?.parts ?? []) {
+    const typical = deviceTypical(doc, device);
+    for (const row of typical?.parts ?? []) {
       if (row.byOthers || row.existing || !OPERATOR_PART.test(row.description)) continue;
+      // A door that keeps its operator (`--keep operator`) installs none: the BOM buys none for it. Anchorage listed 7
+      // operators under No rate where 5 stay (blind test set 10 job 02, round 3 bug 1).
+      if (keepsRow(device, row, typical)) continue;
       const sequencer = /\bsequencer\b/i.test(row.description);
       if (sequencer ? priced.sequencer : priced.operator) continue;
       const item = sequencer ? "Vestibule sequencer" : "Door operator";

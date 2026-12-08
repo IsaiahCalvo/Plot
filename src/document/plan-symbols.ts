@@ -159,7 +159,7 @@ export function styleKey(key: SymbolKey, style: SymbolStyle): SymbolKey {
 }
 
 /** Kinds drawn as a box with 2 to 4 capitals in it, in both sets. */
-const BOXED = new Set<PlanSymbolId>(["equipment", "switch", "alarmPanel", "booster"]);
+const BOXED = new Set<PlanSymbolId>(["equipment", "switch", "alarmPanel", "booster", "alarmContact"]);
 
 /** The Legend's words for each symbol. */
 export const SYMBOL_WORDS: Readonly<Record<PlanSymbolId, string>> = {
@@ -183,7 +183,8 @@ export function symbolWords(key: SymbolKey): string {
   const { id, exterior, model, marks } = parseSymbolKey(key);
   const meaning = id === "intercom" ? INTERCOM_MARK_WORDS : id === "lock" ? LOCK_MARK_WORDS : MARK_WORDS;
   // A lockdown figure marked P is an alarm panic button (Verkada BR33), not a LENS lockdown button (job 46 gap 1).
-  const base = id === "lockdown" && (marks?.t1 === "P" || marks?.t2 === "P") ? "Panic button" : SYMBOL_WORDS[id];
+  // A door contact figure lettered with a code is a monitor point (isMonitorPointTypical): "Monitor point, interior (MP)".
+  const base = id === "lockdown" && (marks?.t1 === "P" || marks?.t2 === "P") ? "Panic button" : id === "alarmContact" && model ? "Monitor point" : SYMBOL_WORDS[id];
   const marked = [marks?.t1, marks?.t2].flatMap((mark) => (mark && meaning[mark] && !base.toLowerCase().includes(meaning[mark]!) ? [meaning[mark]!] : []));
   const side = TWO_FILL.has(id) ? `${base}, ${exterior ? "exterior" : "interior"}` : base;
   const words = marked.length ? `${side}, ${marked.join(", ")}` : side;
@@ -320,6 +321,17 @@ export function isGlassBreakTypical(typical: Typical | null | undefined): boolea
   return (typical.wiring?.parts ?? []).some((part) => /glass ?break/i.test(part.label ?? ""));
 }
 
+/**
+ * An alarm Typical that watches a relay, not a door: a monitor point (I36, I37, I49, a copy of one, or one tagged
+ * MP-xx-yy). It takes the door contact figure, but a security legend gives each relay its own code (Coffman E001 for
+ * Ptarmigan ES: BO boiler fail relay, PL phase loss relay, beside DC door contact), so its symbol prints its Block's code,
+ * not DPC. Blind test set 10 job 04 round 3 gap 7: a boiler relay read as a door contact on B02 (KAL-612 fix 170).
+ */
+export function isMonitorPointTypical(typical: Typical | null | undefined): boolean {
+  if (!typical || typical.kind !== "alarm") return false;
+  return /^lib-alarm-i(36|37|49)$/.test(typical.library?.id ?? "") || /^MP-/i.test(typical.cableLabelRule.trim());
+}
+
 /** The symbol one Device draws on the plan and in the Legend. */
 export function deviceSymbol(document: Doc, device: Device, block: Block): SymbolKey {
   const typical = deviceTypical(document, device);
@@ -339,7 +351,8 @@ export function deviceSymbol(document: Doc, device: Device, block: Block): Symbo
   // A head-end box prints its Block's code in the EDC set ("AMP", "IDF").
   // His own symbol words win (River Edge gap 3: "Existing ACP" printed AMP).
   const named = block.symbol ?? (/^[A-Z]{2,4}$/.test(block.name.trim()) ? block.name.trim() : "");
-  const code = id === "equipment" || id === "switch" || id === "alarmPanel" || id === "booster" ? named : "";
+  // A monitor point on the door contact figure prints its own Block's code too ("MP"), never DPC (fix 170).
+  const code = id === "equipment" || id === "switch" || id === "alarmPanel" || id === "booster" || (id === "alarmContact" && isMonitorPointTypical(typical)) ? named : "";
   // A speaker or horn the plan puts outside ("Exterior, Entrance 2") is an exterior one, though its Typical serves
   // both (Fort Lee gap 6: the SPT15A at the entrance read "Speaker, interior").
   // A horn made for outdoors (the SPT15A) reads exterior with no Location word (Fort Lee gap 6).
