@@ -401,8 +401,15 @@ function setInvites(patch: Partial<InvitePart>, projectId: string, focusEmail = 
     const box = el.getBoundingClientRect();
     was.set(el.dataset.glideKey ?? "", { left: box.left, top: box.top });
   });
+  // The paint also makes the dialog and the list afresh, back at their tops:
+  // keep where you had them scrolled (the browser trims it if they got shorter).
+  const scrolled = INVITE_SCROLLERS.map((sel) => document.querySelector?.<HTMLElement>(sel)?.scrollTop ?? 0);
   dialog = { ...dialog, invites: { ...dialog.invites, ...patch } };
   hooks?.paint();
+  INVITE_SCROLLERS.forEach((sel, i) => {
+    const el = document.querySelector?.<HTMLElement>(sel);
+    if (el && scrolled[i]) el.scrollTop = scrolled[i];
+  });
   if (was.size) {
     invitePartsNow().forEach((el) => {
       const from = was.get(el.dataset.glideKey ?? "");
@@ -412,8 +419,11 @@ function setInvites(patch: Partial<InvitePart>, projectId: string, focusEmail = 
   }
   if (dialog.invites?.busy) return;
   const target = focusEmail ? "#suite-invite-email" : again;
-  if (target) document.querySelector<HTMLElement>(target)?.focus();
+  if (target) document.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
 }
+
+/** What scrolls in the Share window: the dialog itself, and the invite list. */
+const INVITE_SCROLLERS = [".dialog-backdrop .dialog.suite-dialog", ".suite-invite-list"];
 
 async function loadInvites(projectId: string): Promise<void> {
   const request = ++inviteListRequest;
