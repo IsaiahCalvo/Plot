@@ -300,6 +300,28 @@ function pageZoom(model: RiserModel, building: string, units: Units, plain: Buil
   return null;
 }
 
+/**
+ * What the campus page draws: every Building, or, when each Building is its own site, only the Buildings a backbone
+ * joins to another. Grafton Street School's two buildings share a backbone while the job's three other schools stand
+ * apart (blind test set 11 job 02, KAL-612 fixes 177): those three are no part of Grafton's campus.
+ */
+export function campusPart(model: RiserModel): RiserModel {
+  if (!model.separateSites) return model;
+  const home = new Map(model.closets.map((info) => [info.closet.id, info.closet.building] as const));
+  const joined = new Set<string>();
+  for (const backbone of model.backbones) {
+    const a = home.get(backbone.fromClosetId) ?? "";
+    const b = home.get(backbone.toClosetId) ?? "";
+    if (sameBuilding(a, b)) continue;
+    joined.add(a.trim().toLowerCase());
+    joined.add(b.trim().toLowerCase());
+  }
+  const keep = (building: string): boolean => joined.has(building.trim().toLowerCase());
+  const closets = model.closets.filter((info) => keep(info.closet.building ?? ""));
+  const ids = new Set(closets.map((info) => info.closet.id));
+  return { ...model, buildings: model.buildings.filter((building) => keep(building.name)), closets, backbones: model.backbones.filter((backbone) => ids.has(backbone.fromClosetId) && ids.has(backbone.toClosetId)) };
+}
+
 /** The campus Sheet's sizes (u), shared with riser-campus.ts, which draws by them. */
 export const CAMPUS = { boxH: 30, boxGap: 16, gap: 60, top: 60, colMax: 300, colMin: 220, colLeast: 150, side: 70, busPitch: 7 };
 
@@ -388,7 +410,7 @@ export function riserPages(model: RiserModel, units: Units, job: { readonly publ
   // Only a backbone between two buildings makes a campus: separate schools, each backed up inside itself, print
   // none (Bellmawr, blind test 02, KAL-672).
   const campusRuns = model.backbones.filter((backbone) => !sameBuilding(home.get(backbone.fromClosetId) ?? "", home.get(backbone.toClosetId) ?? ""));
-  const pages: RiserPage[] = campus && campusRuns.length > 0 ? [{ kind: "campus", title: "Campus Backbone Riser", zoom: campusZoom(model, units) }] : [];
+  const pages: RiserPage[] = campus && campusRuns.length > 0 ? [{ kind: "campus", title: "Campus Backbone Riser", zoom: campusZoom(campusPart(model), units) }] : [];
   // Buildings of one closet (or none) on a floor or two share Sheets, up to six a Sheet: Hazlet's four schools
   // each printed a 2 in. drawing alone on a Sheet.
   const plains = new Map(model.buildings.map((building) => [building.name, buildingLayout(model, building.name, units.w / units.k)]));

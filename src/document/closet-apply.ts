@@ -14,7 +14,7 @@ import {
   type ClosetHost,
 } from "./closet-actions.ts";
 import { sameBuilding, type Backbone, type RiserData } from "./closets.ts";
-import { sitesSeparate } from "./site-split.ts";
+import { handJoinsBuildings, sitesSeparate } from "./site-split.ts";
 import { NO_HOME_CLOSET } from "./device.ts";
 import { DEVICE_STATUSES } from "./device-status.ts";
 import { RISER_MOVE_MAX_IN, riserClosetOrderKey, riserClosetPlaceKey, riserClosetOrders, riserLabelKey, riserLabelOffsets, riserLabelWords, riserWordsKey, withOverride, type LabelOffset } from "./overrides.ts";
@@ -112,7 +112,8 @@ export function prepareClosetLinkAction(host: ClosetHost, action: LinkAction): L
 export function riserInStep<H extends ClosetHost>(before: ClosetHost, after: H): H {
   const separate = sitesSeparate(after);
   // A job saved before its sites split may still hold a backbone between two sites: one step puts it right.
-  const crossing = (host: ClosetHost): boolean => (host.riser?.backbones ?? []).some((item) => !sameBuilding(host.closets?.find((c) => c.id === item.fromClosetId)?.building ?? "", host.closets?.find((c) => c.id === item.toClosetId)?.building ?? ""));
+  // A backbone he added himself between two buildings stays (handJoinsBuildings): only Plot's own picks are put right.
+  const crossing = (host: ClosetHost): boolean => (host.riser?.backbones ?? []).some((item) => !handJoinsBuildings(item) && !sameBuilding(host.closets?.find((c) => c.id === item.fromClosetId)?.building ?? "", host.closets?.find((c) => c.id === item.toClosetId)?.building ?? ""));
   if (after.closets === before.closets && separate === sitesSeparate(before) && !(separate && crossing(after))) return after;
   const old = new Set((before.closets ?? []).map((closet) => closet.id));
   const closets = after.closets ?? [];
@@ -148,7 +149,7 @@ export function riserInStep<H extends ClosetHost>(before: ClosetHost, after: H):
   // one campus) runs to its own building's main closet now, not nowhere: nine Bellmawr IDF backbones vanished
   // with no message (blind test 02, KAL-672). A building's own main closet keeps no backbone to another site.
   if (separate) backbones = backbones.flatMap((item) => {
-    if (sameBuilding(buildingOf(closets, item.fromClosetId) ?? "", buildingOf(closets, item.toClosetId) ?? "")) return [item];
+    if (handJoinsBuildings(item) || sameBuilding(buildingOf(closets, item.fromClosetId) ?? "", buildingOf(closets, item.toClosetId) ?? "")) return [item];
     const from = closets.find((closet) => closet.id === item.fromClosetId);
     const home = from ? homeOf(from) : undefined;
     if (!from || !home || home.id === from.id || backbones.some((other) => other.fromClosetId === from.id && other.toClosetId === home.id)) return [];

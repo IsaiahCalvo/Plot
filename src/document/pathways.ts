@@ -232,7 +232,33 @@ export function nearestOnPolyline(points: readonly Point[], point: Point): { poi
  */
 export function routeLengthIn(points: readonly Point[], device: Point): number {
   const near = nearestOnPolyline(points, device);
-  return near.distance + Math.max(0, polylineLengthIn(points) - near.alongIn);
+  return near.distance + toEndIn(points, near.alongIn);
+}
+
+/** How close (paper inches) a route's last point must come to its first for the route to be a closed loop. */
+const LOOP_IN = 0.08;
+
+/** A route drawn as a closed loop: its last point is back on its first, so the closet end is reached either way round. */
+export function isClosedLoop(points: readonly Point[]): boolean {
+  return points.length > 3 && distance(points[0]!, points[points.length - 1]!) <= LOOP_IN;
+}
+
+/**
+ * Paper inches from a spot `alongIn` along the route to its closet end (its last point). On a closed loop the end is
+ * also the start, so a cable takes the shorter way round. A J-hook ring drawn round a corridor block sent the runs near
+ * its start the whole way round, one 644 ft against a CAT 6 limit of 295 ft, where open legs gave the short way
+ * (KAL-612 fixes 177, blind test set 11 job 02 bug B2).
+ */
+export function toEndIn(points: readonly Point[], alongIn: number): number {
+  const ahead = Math.max(0, polylineLengthIn(points) - alongIn);
+  return isClosedLoop(points) ? Math.min(ahead, Math.max(0, alongIn)) : ahead;
+}
+
+/** The route's points in the order a cable from this spot walks them to the closet end: a closed loop's shorter way round. */
+export function routeTowardEnd(points: readonly Point[], device: Point): readonly Point[] {
+  if (!isClosedLoop(points)) return points;
+  const near = nearestOnPolyline(points, device);
+  return near.alongIn < polylineLengthIn(points) - near.alongIn ? [...points].reverse() : points;
 }
 
 /**
@@ -472,7 +498,7 @@ export function trunkOf(pathways: readonly Pathway[], run: Pathway): { trunk: Pa
     if (other.id === run.id || other.kind !== "homeRun" || other.points.length < 2) continue;
     const near = nearestOnPolyline(other.points, end);
     // Meeting the trunk's own closet end is not a branch: both already end at the closet.
-    if (near.distance > JOIN_IN || polylineLengthIn(other.points) - near.alongIn <= JOIN_IN) continue;
+    if (near.distance > JOIN_IN || toEndIn(other.points, near.alongIn) <= JOIN_IN) continue;
     if (!best || near.distance < best.distance) best = { trunk: other, alongIn: near.alongIn, distance: near.distance };
   }
   return best ? { trunk: best.trunk, alongIn: best.alongIn } : null;
@@ -485,7 +511,7 @@ export function trunkBeyondIn(pathways: readonly Pathway[], run: Pathway): numbe
   let at = trunkOf(pathways, run);
   while (at && !seen.has(at.trunk.id)) {
     seen.add(at.trunk.id);
-    total += Math.max(0, polylineLengthIn(at.trunk.points) - at.alongIn);
+    total += toEndIn(at.trunk.points, at.alongIn);
     at = trunkOf(pathways, at.trunk);
   }
   return total;
