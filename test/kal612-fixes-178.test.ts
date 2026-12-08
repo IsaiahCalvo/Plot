@@ -125,7 +125,8 @@ describe("item 3: Purvis bugs from job 03", () => {
     await inJob(async (ok) => {
       await station(ok, 2, 2);
       const rows = rowsOf(await ok("schedule", "show", "N", "cable"));
-      expect(rows.filter((row) => row.From === "PA-1-01").map((row) => row.Cable).sort()).toEqual(["A1", "U1"]);
+      // One run a zone: the zone's own home run from its first speaker carries it (job 03 T-020, zone lines routed speaker to speaker; job 03 round 3 bug 2), so the head end prints no U1 copy (fixes 181, owner OK 2026-12-02).
+      expect(rows.filter((row) => row.From === "PA-1-01").map((row) => row.Cable).sort()).toEqual(["A1"]);
       expect(rows.filter((row) => /^(NS|DR)-/.test(row["Cable Tag"] ?? "")).map((row) => row.From)).toEqual(["ANS-1-01", "DR-1-01", "DR-1-02"]);
     });
   }, 120_000);

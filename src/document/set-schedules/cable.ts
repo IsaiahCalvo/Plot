@@ -1200,6 +1200,17 @@ export function ownZoneLine(host: SetScheduleHost, run: Pick<CableRun, "code" | 
   return !pagingZones(host as never).some((zone) => zone.amp?.device.id === run.deviceId && zone.speakers.length > 0);
 }
 
+/**
+ * A Purvis head end's own zone line, which its zone's first speaker row already carries home to it ("PA-2-01, Ch 22"):
+ * one run a zone, so the Cable Schedule leaves the head end's copy out. Blind test set 11 job 03 bug 2: 27 rows of
+ * 20 ft "To Zone ... Speakers" beside each zone's own home run. A Bogen amplifier keeps its row (decisions audit 5).
+ */
+function purvisZoneLine(host: SetScheduleHost, run: CableRun): boolean {
+  if (!/^U1[HL]?$/.test(run.code)) return false;
+  const device = deviceById(host.devices, run.deviceId);
+  return !!device && isPurvisHead(host as never, device) && ownZoneLine(host, run);
+}
+
 const speakerLines = new WeakMap<readonly Device[], { typicals: unknown; cableTypes: unknown; amps: Set<string> }>();
 
 /** The amplifiers and head ends with a speaker of theirs that runs a new 70 V line (U1, U1H) of its own. */
@@ -1518,7 +1529,10 @@ export const APPROX_MARK = "±";
 
 export function cableSchedule(host: SetScheduleHost): SetTable {
   const byDevice = new Map<string, CableRun[]>();
-  for (const run of cableRunsOf(host)) byDevice.set(run.deviceId, [...(byDevice.get(run.deviceId) ?? []), run]);
+  for (const run of cableRunsOf(host)) {
+    if (purvisZoneLine(host, run)) continue;
+    byDevice.set(run.deviceId, [...(byDevice.get(run.deviceId) ?? []), run]);
+  }
   const devices = host.devices.filter((device) => byDevice.has(device.id));
   // A length measured on a plan marked not to scale is marked approximate, the drafting way: "±21 ft" (`Sheet.notToScale`).
   // In the Length cell, not in words beside it: longer Pathway words wrapped and cost Varisco a Sheet. A typed length is his own figure; every other one is measured, whatever its Pathway says ("Home run to MDF" on Saint James went unmarked).

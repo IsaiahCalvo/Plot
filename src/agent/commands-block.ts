@@ -355,14 +355,16 @@ export const BLOCK_COMMANDS: Command[] = [
         const words = arg(args, 1, "the words to look for").toLowerCase().split(/\s+/).filter(Boolean);
         const series = new Map(doc.stencil.series.map((s) => [s.id, s.name]));
         const categories = new Map(doc.stencil.categories.map((c) => [c.id, c.name]));
+        const has = (text: string) => words.every((w) => new RegExp(`(^|[^a-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(text));
+        const ownText = (b: (typeof doc.stencil.blocks)[number]) => [b.name, series.get(b.seriesId) ?? "", b.categoryId ? (categories.get(b.categoryId) ?? "") : "", blockWord(b, series.get(b.seriesId) ?? ""), ...typicalModelWords(doc, b.defaultTypicalId)].join(" ").toLowerCase();
         const hits = new Set(
           doc.stencil.blocks
-            .filter((b) => {
-              const text = [b.name, series.get(b.seriesId) ?? "", b.categoryId ? (categories.get(b.categoryId) ?? "") : "", b.figure, FIGURE_WORDS[b.figure] ?? "", blockWord(b, series.get(b.seriesId) ?? ""), ...typicalModelWords(doc, b.defaultTypicalId)].join(" ").toLowerCase();
-              return words.every((w) => new RegExp(`(^|[^a-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(text));
-            })
+            .filter((b) => has([ownText(b), b.figure, FIGURE_WORDS[b.figure] ?? ""].join(" ").toLowerCase()))
             .map((b) => b.id),
         );
+        // Every Block found only by what its figure is ("beacon" is a strobe's figure word): a library Typical whose title
+        // names the words is listed beside them (fixes 181).
+        const byFigure = hits.size > 0 && doc.stencil.blocks.filter((b) => hits.has(b.id)).every((b) => !has(ownText(b)));
         const found = blockList(doc).filter((b) => hits.has(b.id));
         // A camera pole draws and buys from its figure, but a new job ships no pole Block: name the one command (bom-poles.ts).
         const poleWords = words.some((w) => /^(?:camera-?)?poles?$/.test(w)) && words.every((w) => FIGURE_WORDS.cameraPole.includes(w.replace(/s$/, "")));
@@ -379,7 +381,7 @@ export const BLOCK_COMMANDS: Command[] = [
         const lockdownHint = lensOnly && words.some((w) => /^lock-?downs?$/.test(w)) ? `${found.length === 1 ? "This is a LENS Block" : "These are LENS Blocks"}, for a LENS lockdown system. For a lockdown button on an access control panel input, place a PB with --typical A58, or give the PB a Description that says lockdown.` : undefined;
         // A maker or model the job has some Blocks for still names the library's other Typicals by it: the job's Axis
         // P3267-LVE Block hid the M4216-LV's N46 from `block find Axis` (blind test set 9 job 01, round 2).
-        const more = found.length && !poleHint && !otherHint && !lockdownHint ? moreByMakerOrModel(ctx.root, doc, [...hits], words) : [];
+        const more = found.length && !poleHint && !otherHint && !lockdownHint ? moreByMakerOrModel(ctx.root, doc, [...hits], words, byFigure) : [];
         const moreHint = more.length ? `The library also has ${codeList(more)} for these words. Make a Block for one, as plot block add <job> --name "${blockName(more[0]!)}" --figure ${more[0]!.figure} --category ${more[0]!.category} --prefix ${more[0]!.prefix} --typical ${more[0]!.code} does for ${more[0]!.code}.` : undefined;
         if (found.length) return { found, ...(more.length ? { library: shownMatches(more) } : {}), ...(olderModels.length ? { olderModels } : {}), ...(poleHint ? { hint: poleHint } : otherHint ? { hint: otherHint } : lockdownHint ? { hint: lockdownHint } : moreHint ? { hint: moreHint } : {}) };
         if (poleHint) return { found, hint: poleHint };
@@ -549,10 +551,15 @@ function blockTypicalActions(doc: PlotDocument, deviceIds: readonly string[], bl
  * Library Typicals that buy the maker or model the words name, past the ones the found Blocks already take (by the
  * job's copy's library code, or the library id a Block's default still names).
  */
-function moreByMakerOrModel(root: string, doc: PlotDocument, blockIds: readonly string[], words: readonly string[]): ReturnType<typeof libraryMatches> {
+function moreByMakerOrModel(root: string, doc: PlotDocument, blockIds: readonly string[], words: readonly string[], byFigure = false): ReturnType<typeof libraryMatches> {
   const library = shownLibrary(root).typicals;
   const makers = makerWords(library);
-  const named = library.filter((t) => namesMakerOrModel(t, words, makers));
+  // When the Blocks matched only by their figure's words, a Typical of another kind whose heading names what was asked,
+  // word for word ("beacon" is V45's "Loudspeaker with Beacon Light"), is listed too: the job's LENS strobes matched
+  // "beacon" by their figure and hid the paging V45 (blind test set 11 job 03 gap 2, fixes 181).
+  const kinds = new Set(doc.stencil.blocks.filter((b) => blockIds.includes(b.id)).flatMap((b) => (doc.typicals.find((t) => t.id === b.defaultTypicalId) ?? library.find((t) => t.id === b.defaultTypicalId))?.kind ?? []));
+  const titled = (t: Typical): boolean => byFigure && !kinds.has(t.kind) && words.every((w) => tokensOf(`${t.title} ${t.subtitle ?? ""}`).includes(w));
+  const named = library.filter((t) => namesMakerOrModel(t, words, makers) || titled(t));
   if (!named.length) return [];
   const taken = new Set<string>();
   for (const block of doc.stencil.blocks.filter((b) => blockIds.includes(b.id))) {

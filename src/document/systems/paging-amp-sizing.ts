@@ -7,7 +7,7 @@ import { blockNameOf, type SystemHost } from "./host.ts";
 import { SYSTEM_PRODUCTS } from "./products.ts";
 import { nqAmpUnits } from "./paging-products.ts";
 import { ampOutputPlan, ampProduct, ampZones, ampZoneVolts, isAmplifier, isPagingSpeaker, pagingZones, zoneKey, type Zone } from "./paging-zones.ts";
-import { PURVIS_AMP_WATTS, PURVIS_ARXM_ZONES, purvisCountWords, purvisCounts, purvisHeads } from "./paging-purvis.ts";
+import { PURVIS_AMP_WATTS, PURVIS_ARXM_ZONES, purvisAmps, purvisCountWords, purvisCounts, purvisHeads, purvisVoltageWarning } from "./paging-purvis.ts";
 
 /**
  * Nyquist amplifiers sized per closet (blind test set 2, job 05 gap 5: Eastern Regional HS ended with two NQ-A4120-G2
@@ -225,8 +225,15 @@ function purvisCloset(host: SystemHost, job: string, closet: string, head: Devic
     now: others.map((amp) => ({ amp: amp.name, model: ampProduct(amp, host)?.model ?? "" })),
     suggested: [{ model: `Purvis head end ${head.name}`, zones: names, load: `${Math.round(watts)} of ${Math.round(LOAD * PURVIS_AMP_WATTS * amps)} W (80% of ${amps} x ${PURVIS_AMP_WATTS} W)` }],
     commands: same ? [] : [`plot device set ${quote(job)} ${cliRef(host, head)} --zone ${zoneList(names)}`],
-    notes: [purvisCountWords(after), ...others.map((amp) => `${amp.name} feeds no zone here once ${head.name} lists them. Delete it.`)],
+    notes: [purvisCountWords(after), ...purvisVolts(host, head, zones, same, amps), ...others.map((amp) => `${amp.name} feeds no zone here once ${head.name} lists them. Delete it.`)],
   };
+}
+
+/** 25 V and 70 V zones on one Purvis amplifier output (fixes 181): its amplifiers once it lists the zones, else the one it will need. */
+function purvisVolts(host: SystemHost, head: Device, zones: readonly Zone[], listed: boolean, amps: number): string[] {
+  const lines = (zone: Zone): (25 | 70)[] => (zone.lineVs.length ? [...zone.lineVs] : [70]);
+  const groups = listed ? purvisAmps(host, head) : amps === 1 ? [{ zones, watts: 0, volts: [...new Set(zones.flatMap(lines))].sort((a, b) => a - b) }] : [];
+  return groups.flatMap((group, at) => purvisVoltageWarning(head, group, groups.length > 1 ? ` ${at + 1}` : "") ?? []);
 }
 
 /** The zones each closet's amplifiers list by name with no speaker on the plan: 0 W counted, on the amplifier that lists them. */

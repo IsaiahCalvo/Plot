@@ -87,7 +87,9 @@ const SHIELD = "Reader Cable: Use 22 AWG shielded cable for L1. Land the shield 
 export const DOOR_AXIS_STRIKE: TypicalSpec = {
   code: "A64",
   title: "Door Type A64 Layout and Wiring",
-  context: DOOR_CTX,
+  // An outside door: the bid mounts each controller "inside the building, directly above the door it controls" and the
+  // door station "on the exterior of the building" (spec p.6). Labor reads the side from here (KAL-612 fix 183).
+  context: { ...DOOR_CTX, exterior: true },
   parts: [DOOR_CONTACT, AXIS_SIGNO_40, STRIKE, junctionBox()],
   cables: A64_CABLES,
   deviceOrder: ["CR", "ES", "DC"],

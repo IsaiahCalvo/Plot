@@ -18,6 +18,7 @@ import { coaxOnEcHeadEnd } from "../land-all.ts";
 import { floorText } from "../floor-label.ts";
 import { endOfSale } from "../end-of-sale.ts";
 import { cameraBlockModel, deviceField, hasExtender, hasWireGuardField, lockPowerValue, type Device } from "../device.ts";
+import { AXIS_STROBE_VISOR, outdoorAxisStrobe, speakerGuardOf, type GuardPart } from "../wire-guard.ts";
 import { SURE_FI_KIT, wirelessLinkOf } from "../door-wireless-link.ts";
 import { deviceLeaves, rowLeaves } from "../door-leaves.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
@@ -573,6 +574,38 @@ export function hubSupplyPlan(host: SetScheduleHost, devices: readonly Device[])
     closets: [...closets].map(([key, list]) => ({ key, hubs: list, qty: hubClosetSupplies(list.reduce((total, device) => total + drawOf(device), 0), list.length) })),
     local: { qty: local.reduce((sum, room) => sum + room.qty, 0), rooms: local, users },
   };
+}
+
+/**
+ * An Axis speaker's wire guard cage and an outdoor strobe speaker's weathershield (wire-guard.ts; KAL-612 fixes 182,
+ * blind test set 11 job 02 round 3, bug B1 and gaps G3, G7). A cage goes over each D4200-VE or C1710 marked
+ * --wireGuard yes: American Time's G2002 or G2018, as Worcester's bid buys them (parts list bid pages 60 and 61). Each
+ * D4200-VE hung outside takes Axis's TD4802-E. On a Device the owner furnishes, the owner hands both over: Worcester
+ * lists the cages and visors under "devices provided by WPS" (bid page 60). A typed line of the same part stands instead.
+ */
+function axisSpeakerExtras(host: SetScheduleHost, devices: readonly Device[], typedItems: ReadonlySet<string>, parts: Map<string, PartEntry>): void {
+  const codesOf = (list: readonly Device[]) => new Set(list.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; }));
+  const add = (product: GuardPart, list: readonly Device[]) => {
+    if (typedItems.has(product.part.toUpperCase())) return;
+    for (const [mine, owner] of [[list.filter((device) => !isOwnerFurnished(device)), false], [list.filter(isOwnerFurnished), true]] as const) {
+      if (!mine.length) continue;
+      const key = `${owner ? "owner\u0000" : ""}${product.maker.toLowerCase()}\u0000${product.part.toLowerCase()}`;
+      parts.set(key, { maker: product.maker, part: product.part, description: product.description, qty: mine.length, codes: codesOf(mine), ids: new Set(mine.map((device) => device.id)), systems: new Set<BomSystem>(mine.map((device) => deviceSystem(host, device))), byOthers: owner, ...(owner ? { owner: true } : {}), pole: false });
+    }
+  };
+  const live = devices.filter((device) => isWork(device) && statusOf(device) !== "relocate");
+  const caged = new Map<string, { product: GuardPart; list: Device[] }>();
+  for (const device of live.filter(hasWireGuardField)) {
+    const product = speakerGuardOf(host as never, device);
+    if (!product) continue;
+    const entry = caged.get(product.part) ?? { product, list: [] };
+    entry.list.push(device);
+    caged.set(product.part, entry);
+  }
+  for (const { product, list } of caged.values()) add(product, list);
+  // A Typical that already lists the weathershield buys it on its own parts rows.
+  const ownRow = (device: Device) => (typicalOf(host, device)?.parts ?? []).some((row) => /\bTD4802\b/i.test(row.partNumber));
+  add(AXIS_STROBE_VISOR, live.filter((device) => outdoorAxisStrobe(host as never, device) && !ownRow(device)));
 }
 
 /**
@@ -1348,6 +1381,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     add("sti\u0000sti-9621", "STI-9621", "Motion Detector Damage Stopper, Wire Guard, Wall Mount, over a motion sensor", guarded.filter((device) => roleOf(device) === "ms"));
     add("sti\u0000sti-9604", "STI-9604", "Steel Web Stopper, Wire Guard, Mini Flush Mount, over a glass break detector", guarded.filter((device) => roleOf(device) === "gb"));
   }
+  axisSpeakerExtras(host, devices, typedItems, parts);
   // A door on a wireless reader link buys its kit: Remote Interface at the door, Controller Interface at the panel
   // (Mt Holly, KAL-699 gap 6: three Sure-Fi kits went in by bom add). A typed Sure-Fi line stands instead.
   const linked = devices.filter((device) => isWork(device) && wirelessLinkOf(device) === "Sure-Fi");
@@ -2177,8 +2211,9 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
       // The owner's switch Plot sized for the closet names no model nobody gave: "CX 6100 48G (by others), JL675A" read
       // as a spec (Greenwich Twp, hub job 150 gap 1; Perth Amboy job 151 gap 2). A model he typed or picked stays.
       const unnamedOwners = box.kind === "networkSwitch" && box.byOthers && g.closet.setting.network === "others" && !box.added && !box.typed && !box.hand?.includes("model");
-      // Plot does not size the owner's switches either: one line for the closet, not one per 48 ports.
-      if (unnamedOwners && ownerSwitchClosets.has(g.closet.key)) continue;
+      // The owner's switches the wall layout draws are each counted on the one owner's-switch row, every tag under Where,
+      // as the patch panels beside them are: the MDF drew SW-MDF, SW-2 and SW-3 and the BOM printed "SW-3", Qty 1 (blind
+      // test set 11 job 01, round 3 bug B1). The closet is marked so its equipment record adds no second line below.
       if (unnamedOwners) ownerSwitchClosets.add(g.closet.key);
       // The owner's rack Plot sized but nobody picked names no make either: Galaxy's BOM listed an EWR-12-17SD and an
       // SRW18USDP "(by others)", two makes and sizes for two closets on the owner's network whose wall layouts draw no

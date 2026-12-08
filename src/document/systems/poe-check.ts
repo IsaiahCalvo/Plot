@@ -4,7 +4,10 @@ import { finding, fmt, tagList, typicalOfDevice, type FindingSystem, type System
 import { wallFieldPlan } from "../wall-fields/columns.ts";
 import type { Equipment } from "../links/types.ts";
 import { isOwnersSwitch, ownerGivesPort } from "../links/owners-switch.ts";
-import { closetNetworkBy, closetSettingOf } from "../closet-network.ts";
+import { closetNetworkBy, closetSettingOf, closetSwitchByOthers } from "../closet-network.ts";
+import { homeClosetOf } from "../links/closets.ts";
+import { closetNameIn, type NamedCloset } from "../closets.ts";
+import { jobOwnerFurnishes } from "../owner-furnish.ts";
 import { frontOf, rfisOf, type FrontMatter } from "../front-matter.ts";
 
 /**
@@ -80,25 +83,58 @@ function poeSystem(host: SystemHost, list: readonly Device[]): FindingSystem {
 
 const poeLoadOf = (host: SystemHost, d: Device): number => poeWattsOf(host, d) || ownersAc12Watts(host, d);
 
-function poeBySwitch(host: SystemHost): Map<string, Device[]> {
-  const bySwitch = new Map<string, Device[]>();
+type EquipmentHost = SystemHost & { readonly equipment?: readonly Equipment[]; readonly closets?: readonly NamedCloset[] };
+
+/**
+ * The closet switch a Device's Patching names. Two closets can each hold a second switch named SW-2: Worcester's
+ * Chandler and Rice Square MDFs both did, and the check added their loads into one switch and held them to Chandler's
+ * 8-port budget, "SW-2 feeds 535.5 W ... budget is 124 W (JL681A)" (blind test set 11 job 02 round 3, gap G5; KAL-612
+ * fixes 182). So a name two closets share picks the one in the Device's own closet.
+ */
+function switchItemOf(host: SystemHost, name: string, device?: Device): Equipment | undefined {
+  const doc = host as EquipmentHost;
+  const named = (doc.equipment ?? []).filter((one) => one.kind === "switch" && one.name.toUpperCase() === name.toUpperCase());
+  if (named.length < 2 || !device || !doc.closets) return named[0];
+  const home = homeClosetOf(doc as never, device)?.closet.id;
+  return named.find((one) => one.closetId === home) ?? named[0];
+}
+
+/** One switch's PoE load: its name, the closet it hangs in when another closet has a switch of the same name, its Devices. */
+type SwitchLoad = { readonly sw: string; readonly item?: Equipment; readonly shared: boolean; readonly devices: Device[] };
+
+function poeBySwitch(host: SystemHost): SwitchLoad[] {
+  const bySwitch = new Map<string, SwitchLoad>();
   const wattsOf = (d: Device): number => poeLoadOf(host, d);
   for (const d of host.devices) {
     const sw = d.patch.switch.trim();
-    if (sw && wattsOf(d) > 0) bySwitch.set(sw, [...(bySwitch.get(sw) ?? []), d]);
+    if (!sw || wattsOf(d) <= 0) continue;
+    const item = switchItemOf(host, sw, d);
+    const key = `${sw.toUpperCase()}\u0000${item?.closetId ?? ""}`;
+    const load = bySwitch.get(key) ?? { sw, item, shared: false, devices: [] };
+    load.devices.push(d);
+    bySwitch.set(key, load);
   }
-  return bySwitch;
+  const loads = [...bySwitch.values()];
+  const names = loads.map((load) => load.sw.toUpperCase());
+  return loads.map((load) => ({ ...load, shared: names.filter((name) => name === load.sw.toUpperCase()).length > 1 }));
+}
+
+/** "SW-2", or "SW-2 in IDF 1" when another closet has a switch of that name too ("SW-2 in MDF, Rice Square" on a campus). */
+function switchWords(host: SystemHost, load: SwitchLoad): string {
+  const all = (host as EquipmentHost).closets ?? [];
+  const mine = load.shared && load.item?.closetId ? all.find((one) => one.id === load.item!.closetId) : undefined;
+  const closet = mine ? closetNameIn(mine, all) : undefined;
+  return closet ? `${load.sw} in ${closet}` : load.sw;
 }
 
 /** An owner's switch with no model that feeds PoE: the budget is the owner's IT's to give. */
 export type OwnersPoeQuestion = { readonly sw: string; readonly closet: string; readonly watts: number; readonly devices: readonly Device[] };
 
 export function ownersPoeQuestions(host: SystemHost): OwnersPoeQuestion[] {
-  return [...poeBySwitch(host)].flatMap(([sw, list]) => {
-    if (host.devices.some((d) => d.name.toUpperCase() === sw.toUpperCase())) return [];
-    const rack = rackSwitchWords(host, sw);
-    const closet = !(rack && (wattsIn(rack.words) || rack.model.trim())) ? ownersUnknown(host, sw) : null;
-    return closet ? [{ sw, closet, watts: list.reduce((sum, d) => sum + poeLoadOf(host, d), 0), devices: list }] : [];
+  return poeBySwitch(host).flatMap((load) => {
+    if (host.devices.some((d) => d.name.toUpperCase() === load.sw.toUpperCase())) return [];
+    const closet = ownersUnknownOf(host, load);
+    return closet ? [{ sw: load.sw, closet, watts: load.devices.reduce((sum, d) => sum + poeLoadOf(host, d), 0), devices: load.devices }] : [];
   });
 }
 
@@ -120,24 +156,26 @@ const owedFinding = (system: FindingSystem, rule: string, text: string, devices:
 
 export function poeChecks(host: SystemHost): SystemFinding[] {
   const out: SystemFinding[] = [];
-  const bySwitch = poeBySwitch(host);
-  for (const [sw, list] of bySwitch) {
+  for (const load of poeBySwitch(host)) {
+    const { sw, devices: list } = load;
+    const said = switchWords(host, load);
+    const rule = load.shared ? `poe-${said}` : `poe-${sw}`;
     const watts = list.reduce((s, d) => s + poeLoadOf(host, d), 0);
     const named = host.devices.find((d) => d.name.toUpperCase() === sw.toUpperCase());
-    const rack = named ? null : rackSwitchWords(host, sw);
+    const rack = named ? null : rackSwitchWords(host, load.item);
     // The owner's switch with no model: nobody knows its budget, and the head end's TL-SG1016PE is not it (blind test
     // set 2, job 05 bug B4: "its budget is 110 W" on a switch the job never buys). Ask for it instead of guessing.
-    const unknown = !named && !(rack && (wattsIn(rack.words) || rack.model.trim())) ? ownersUnknown(host, sw) : null;
+    const unknown = named ? null : ownersUnknownOf(host, load);
     const system = poeSystem(host, list);
     // The set asks the owner's IT on the Pending RFI Log (ownersPoeRfiWords), as it leaves the ports to them, so this
     // warning is owed and passes job check: OWNCS failed job check on it with an RFI already asking (blind test 2 job 09 B2).
     if (unknown) {
-      out.push(owedFinding(system, `poe-${sw}`, `Switch ${sw} is the owner's, and Plot does not know its PoE budget. It feeds ${fmt(watts)} W of PoE to ${tagList(list)}. The Pending RFI Log asks the owner's IT for it. To check it here, give its model: plot gear set <job> "${unknown}" ${sw} --model <part number>.`, list));
+      out.push(owedFinding(system, rule, `Switch ${said} is the owner's, and Plot does not know its PoE budget. It feeds ${fmt(watts)} W of PoE to ${tagList(list)}. The Pending RFI Log asks the owner's IT for it. To check it here, give its model: plot gear set <job> "${unknown}" ${sw} --model <part number>.`, list));
       continue;
     }
     const budget = Number(wattsIn(named ? deviceField(named, "model") : rack?.words ?? "") ?? DEFAULT_POE_BUDGET_W);
     const pct = (watts / budget) * 100;
-    const words = `Switch ${sw} feeds ${fmt(watts)} W of PoE to ${tagList(list)}; its budget is ${fmt(budget, 0)} W${named ? "" : rack && wattsIn(rack.words) ? ` (${rack.model})` : " (Plot's default for a TL-SG1016PE, an estimate)"}.`;
+    const words = `Switch ${said} feeds ${fmt(watts)} W of PoE to ${tagList(list)}; its budget is ${fmt(budget, 0)} W${named ? "" : rack && wattsIn(rack.words) ? ` (${rack.model})` : " (Plot's default for a TL-SG1016PE, an estimate)"}.`;
     // A drawn rack switch can take a bigger catalog one in its slot: Newmark (hub job 142 gap 3) fixed 428 W with the
     // 600 W JL809A, which the warning never named.
     const bigger = rack?.closet && watts <= BIG_POE_W * 0.8 && rack.model.toUpperCase() !== BIG_POE_MODEL ? ` Or set the 600 W switch in its slot: plot gear set <job> "${rack.closet}" ${sw} --model ${BIG_POE_MODEL}.` : "";
@@ -145,26 +183,43 @@ export function poeChecks(host: SystemHost): SystemFinding[] {
     // that passes job check, as the owner's switch above is (blind test set 5 job 02 round 2: an RFI naming PoE and the
     // MDF left "SW-MDF feeds 90 W ... 110 W" failing job check and Issue).
     const guessed = !named && !(rack && wattsIn(rack.words));
-    if (guessed && (pct > 80) && rfiAsks(host, sw)) out.push(owedFinding(system, `poe-${sw}`, `${words} The Pending RFI Log asks for its real budget.`, list));
-    else if (pct > 100) out.push(finding(system, "fail", `poe-${sw}`, `${words} Move Blocks to another switch.${bigger}`, list));
-    else if (pct > 80) out.push(finding(system, "warn", `poe-${sw}`, `${words} Keep it at 80% or less.`, list));
+    if (guessed && (pct > 80) && rfiAsks(host, sw, load.item)) out.push(owedFinding(system, rule, `${words} The Pending RFI Log asks for its real budget.`, list));
+    else if (pct > 100) out.push(finding(system, "fail", rule, `${words} Move Blocks to another switch.${bigger}`, list));
+    else if (pct > 80) out.push(finding(system, "warn", rule, `${words} Keep it at 80% or less.`, list));
   }
   return out;
 }
 
 /** A typed Pending RFI Log row that asks about PoE on this switch, or on the closet it stands in. */
-function rfiAsks(host: SystemHost, name: string): boolean {
-  const doc = host as SystemHost & { readonly front?: FrontMatter; readonly equipment?: readonly Equipment[]; readonly closets?: readonly { id: string; name: string }[] };
-  const item = (doc.equipment ?? []).find((one) => one.kind === "switch" && one.name.toUpperCase() === name.toUpperCase());
+function rfiAsks(host: SystemHost, name: string, item: Equipment | undefined): boolean {
+  const doc = host as SystemHost & { readonly front?: FrontMatter } & EquipmentHost;
   const closet = item?.closetId ? (doc.closets ?? []).find((one) => one.id === item.closetId)?.name : undefined;
   const words = [name, ...(closet ? [closet] : [])].map((word) => word.toUpperCase());
   return rfisOf(frontOf(doc)).some((rfi) => /\bPoE\b/i.test(rfi.description) && words.some((word) => new RegExp(`(^|[^A-Z0-9])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^A-Z0-9]|$)`).test(rfi.description.toUpperCase())));
 }
 
-/** The closet of the owner's switch by this name that has no model, else null (links/owners-switch.ts). */
-function ownersUnknown(host: SystemHost, name: string): string | null {
-  const doc = host as SystemHost & { readonly equipment?: readonly Equipment[]; readonly closets?: readonly { id: string; name: string }[] };
-  const item = (doc.equipment ?? []).find((one) => one.kind === "switch" && one.name.toUpperCase() === name.toUpperCase());
+/**
+ * The closet of the owner's switch whose PoE budget nobody gave, else null: an owner's switch with no model
+ * (links/owners-switch.ts), or, on a job the owner furnishes (`job furnish owner`), a switch by others whose model only
+ * Plot picked, by its port count, that would warn. Worcester's district furnishes its own PoE switches (bid page 60, two CX 6300M at
+ * Chandler); Plot's 8-port and 24-port picks for its second switches failed PoE, a must-fix nobody on the job could act
+ * on (blind test set 11 job 02 round 3, gap G5; KAL-612 fixes 182). A model he typed (gear set) is checked as typed.
+ */
+function ownersUnknownOf(host: SystemHost, load: SwitchLoad): string | null {
+  const rack = rackSwitchWords(host, load.item);
+  if (!(rack && (wattsIn(rack.words) || rack.model.trim()))) return ownersUnknown(host, load.item);
+  const doc = host as EquipmentHost;
+  const item = load.item;
+  if (!item || !rack.assumed || !item.closetId || !jobOwnerFurnishes(doc as never) || !closetSwitchByOthers(doc as never, item.closetId)) return null;
+  // Only where Plot's pick would warn: a load it carries passes as before.
+  const budget = Number(wattsIn(rack.words) ?? DEFAULT_POE_BUDGET_W);
+  if (load.devices.reduce((sum, d) => sum + poeLoadOf(host, d), 0) <= budget * 0.8) return null;
+  return rack.closet ?? (doc.closets ?? []).find((one) => one.id === item.closetId)?.name ?? null;
+}
+
+/** The closet of the owner's switch that has no model, else null (links/owners-switch.ts). */
+function ownersUnknown(host: SystemHost, item: Equipment | undefined): string | null {
+  const doc = host as EquipmentHost;
   // An existing closet's switch by others is the owner's existing one too, as its rack prints it ("Owner's existing PoE
   // switch, field verify"): blind test set 7 job 03 bug 1 held it to the TL-SG1016PE's 110 W. A new closet's switch by
   // others keeps the guessed budget (KAL-612 fixes 73 item 6).
@@ -182,16 +237,16 @@ const wattsIn = (words: string): string | undefined => /(\d+(?:\.\d+)?)\s*W\b/i.
 /**
  * A closet switch no Device stands for (SW-MDF, SW-2 on the wall): its own typed Model when it has one, else the
  * switch the closet's rack draws for it (JL675A, 370 W PoE; Kent, shared.md S24-4), as G02 and the parts list name it.
+ * assumed: the rack's model is Plot's own pick, not one he typed or changed with gear set.
  */
-function rackSwitchWords(host: SystemHost, name: string): { words: string; model: string; closet?: string } | null {
+function rackSwitchWords(host: SystemHost, item: Equipment | undefined): { words: string; model: string; closet?: string; assumed?: boolean } | null {
   const doc = host as SystemHost & { readonly equipment?: readonly Equipment[]; readonly overrides?: unknown };
-  const item = (doc.equipment ?? []).find((one) => one.kind === "switch" && one.name.toUpperCase() === name.toUpperCase());
   if (!item) return null;
   const own = item.model ?? "";
   if (wattsIn(own)) return { words: own, model: own };
   if (item.model || !item.closetId || !("cableTypes" in doc)) return null;
   // Only a switch the closet's rack draws under that tag: a name typed in Patching alone is no rack switch.
   const gear = wallFieldPlan(doc as never).gear.find((one) => one.closet.key === item.closetId);
-  const drawn = gear?.rack?.items.find((one) => one.kind === "networkSwitch" && one.tag.toUpperCase() === name.toUpperCase());
-  return drawn ? { words: drawn.description, model: drawn.partNumber, closet: gear!.closet.name } : null;
+  const drawn = gear?.rack?.items.find((one) => one.kind === "networkSwitch" && one.tag.toUpperCase() === item.name.toUpperCase());
+  return drawn ? { words: drawn.description, model: drawn.partNumber, closet: gear!.closet.name, assumed: !drawn.hand?.includes("model") && !drawn.typed } : null;
 }

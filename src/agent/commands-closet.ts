@@ -198,7 +198,7 @@ function rackWord(text: string | undefined): string | undefined {
   return word === "8" ? "6" : word === "6" ? "6e" : word;
 }
 
-const RACKS: readonly RackChoice[] = ["auto", "3", "4", "6", "6e", "10", "12", "18", "18f", "25", "42", "45", "existing", "none"];
+const RACKS: readonly RackChoice[] = ["auto", "3", "4", "6", "6e", "10", "12", "16", "18", "18f", "25", "42", "45", "existing", "none"];
 
 export const CLOSET_COMMANDS: Command[] = [
   { name: "closet list", usage: "plot closet list <job>", summary: "Every closet (MDF, IDF 2): room, floor, building, contents, main, how many Devices run there, and the floor rules.", run: (ctx, args) => read(ctx, args, closetList) },
@@ -291,11 +291,11 @@ export const CLOSET_COMMANDS: Command[] = [
         // "8" is the small EWR-8 wall rack, kept as "6" in saved jobs; "18f" (or 18-floor) is the 18U floor rack on wheels.
         const rack = rackWord(flag(args, "rack"));
         const plot = flag(args, "plot")?.toLowerCase();
-        if (wall === undefined && network === undefined && switches === undefined && rack === undefined && plot === undefined) throw new ArgsError("Say what to change: --wall new|existing, --network contractor|others, --switches aruba|meraki|eagleeye, --rack auto|8|10|12|18|18f|25|42|45|existing|none, or --plot wall,network,rack,switches|all");
+        if (wall === undefined && network === undefined && switches === undefined && rack === undefined && plot === undefined) throw new ArgsError("Say what to change: --wall new|existing, --network contractor|others, --switches aruba|meraki|eagleeye, --rack auto|8|10|12|16|18|18f|25|42|45|existing|none, or --plot wall,network,rack,switches|all");
         const back = plot === undefined ? [] : plot === "all" || plot === "true" ? [...CHOICE_PROPS] : plot.split(",").map((one) => one.trim());
         const bad = back.find((one) => !(CHOICE_PROPS as readonly string[]).includes(one));
         if (bad !== undefined) throw new ArgsError(`--plot takes wall, network, rack, switches or all, not "${bad}"`);
-        if (rack !== undefined && !RACKS.includes(rack as RackChoice)) throw new ArgsError(`--rack is auto, 6, 8, 12, 18 (wall racks), 18f (18U floor rack on wheels), 25, 42 (floor cabinets), existing or none, not "${flag(args, "rack")}". Plot also takes 10, the 10U wall rack.`);
+        if (rack !== undefined && !RACKS.includes(rack as RackChoice)) throw new ArgsError(`--rack is auto, 6, 8, 12, 18 (wall racks), 18f (18U floor rack on wheels), 25, 42 (floor cabinets), existing or none, not "${flag(args, "rack")}". Plot also takes 10 and 16, the 10U and 16U wall racks.`);
         if (switches !== undefined && !SWITCH_MAKERS.includes(switches as SwitchMaker)) throw new ArgsError(`--switches is aruba, meraki or eagleeye, not "${switches}"`);
         if (wall !== undefined && !WALLS.includes(wall as WallKind)) throw new ArgsError(`--wall is new or existing, not "${wall}"`);
         if (network !== undefined && !NETWORKS.includes(network as NetworkBy)) throw new ArgsError(`--network is contractor or others, not "${network}"`);

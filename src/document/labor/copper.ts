@@ -96,12 +96,27 @@ function closetGear(ctx: CopperCtx, closets: ReadonlySet<string>): void {
       ctx.racked.add(gear.closet.key);
       t.add("cabling.rack", 1, name);
     }
+    if (closets.has(gear.closet.key)) panelLabor(ctx, gear);
     for (const item of gear.wall) {
       if (item.kind !== "closetHardware" || item.byOthers) continue;
       if (/^LADDER/.test(item.id)) t.add("cabling.ladder", 1, name);
       else t.miss("Network", item.label, item.tag ? `${item.tag} in ${name}` : name, "No EDC calculator gives hours for this.");
     }
   }
+}
+
+/**
+ * The patch panels and cable managers the job buys in a closet its drops land in, each mounted and dressed (rates.ts
+ * cabling.panel). The ones the BOM leaves to the owner are left out here too: by others, or in an owner's closet with no
+ * rack, where the cable lands on the owner's own panel (set-schedules/bom.ts). The owner's, installed by you, count.
+ */
+function panelLabor(ctx: CopperCtx, gear: ReturnType<typeof wallFieldPlan>["gear"][number]): void {
+  if (gear.closet.enclosure) return;
+  const owners = gear.closet.setting.network === "others" && gear.closet.setting.rack === "none";
+  const seen = new Set<string>();
+  const boxes = [...gear.wall, ...(gear.rack?.items ?? [])].filter((item) => !seen.has(item.key) && Boolean(seen.add(item.key)));
+  const ours = boxes.filter((item) => (item.kind === "patchPanel" || item.kind === "cableManager") && (item.ownerFurnished || (!item.byOthers && (!owners || item.added))));
+  for (const item of ours) ctx.t.add("cabling.panel", 1, item.tag ? `${item.tag} in ${gear.closet.name}` : gear.closet.name);
 }
 
 /** New multipair copper backbones the job buys: 25-pair voice risers, never a 4-pair data cable or fiber. */

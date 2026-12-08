@@ -15,7 +15,7 @@ import { HUNG_SPEAKER_V28, MIC_PLATE_V29, SOUND_RACK_V30 } from "./av-gym.ts";
 import { FIELD_SOUND_RACK_V32 } from "./av-field.ts";
 import { DESK_MIC_V41 } from "./av-desk-mic.ts";
 import { AXIS_CONSOLE_V49, AXIS_DISPLAY_V42, AXIS_MINI_DISPLAY_V43, AXIS_STROBE_SPEAKER_V44 } from "./av-axis.ts";
-import { PURVIS_BEACON_V45, PURVIS_DORM_REMOTE_V46, PURVIS_HEAD_V48, PURVIS_NOISE_SENSOR_V47 } from "./av-purvis.ts";
+import { PURVIS_BEACON_V45, PURVIS_DORM_REMOTE_V46, PURVIS_HEAD_V48, PURVIS_MIC_V50, PURVIS_NOISE_SENSOR_V47 } from "./av-purvis.ts";
 
 /**
  * The AV / paging typicals, family V (voice and paging), in code order. No
@@ -107,6 +107,8 @@ export const AV_TYPICALS: readonly TypicalSpec[] = [
   PURVIS_HEAD_V48,
   // The Axis paging console and its gooseneck (blind test set 11 job 02, bid pages 64 and 67; fix 180).
   AXIS_CONSOLE_V49,
+  // Purvis's paging mic for its SCU (blind test set 11 job 03 gap 8; Purvis bills, Washoe County 2021 and 2024; fix 181).
+  PURVIS_MIC_V50,
 ].map(withLandings);
 
 const byCode = (code: string) => AV_TYPICALS.find((t) => t.code === code)!;

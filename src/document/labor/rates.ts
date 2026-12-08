@@ -297,6 +297,10 @@ export const LABOR_RATES: readonly LaborRate[] = [
   // Nyquist CAT 6 run, 4.9 h each. An owner's call (rule-evidence-audit.md, fix 178).
   r("lens.dormRemote", "Paging", "Purvis dorm remote, hang on the wall", "dorm remote", h(5 / 6, "lens-install"), `${LENS_DB}!J94:K94 (LENSINSTALL1, as lens.clock)`),
   r("lens.dormRemote.run", "Paging", "Dorm remote CAT 6 run to its gateway port: pull and terminate both ends", "cable run", h(16 / 15, "cabling"), `${COPPER}!C158 (one data drop, as cabling.drop.1)`),
+  // A Purvis head end (V48: SCU, amplifier, ARXM, DRG in its rack). Purvis bills price the install as one lump sum and no
+  // EDC calculator has a Purvis row; the tester held the Nyquist controller's day and a half fair for the SCU (blind test
+  // set 11 job 03, round 3 gap 7), so it takes those hours under its own name (an owner's call, rule-evidence-audit.md).
+  r("lens.purvisHead", "Paging", "Purvis station alerting head end, install and set up (a day and a half)", "head end", h(12, "nq-install"), `${NQ}!E50:F50 (as nq.controller; no calculator has a Purvis row)`),
   r("lens.noiseSensor", "Paging", "Purvis noise sensor, its pair in the hour", "noise sensor", h(1, "lens-install"), `${LENS}!P92 (one device on a low-voltage line, as lens.volume)`),
   // A network volume controller under its own speaker (AXIS C8310 on V42): a single-gang box at light-switch height and a
   // few feet of lead from the speaker's I/O block, no home run (Worcester Addendum 3 Q21). No paging calculator has a row
@@ -344,6 +348,11 @@ export const LABOR_RATES: readonly LaborRate[] = [
   // box 1.25 h, as cited on Mike Holt's forum ("Estimating 12 x 12 JB with NECA MLU"). The conduit rows above are NECA's too.
   r("cabling.pullbox", "Network", "Pull box, 12 x 12 x 4 in., set and fit", "box", h(1.25, "cabling"), "NECA Manual of Labor Units 2019-2020, p.197 (12 x 12 x 4 NEMA 1 box, 1.25 h); no EDC calculator has a pull box row, its only conduit line is EDC Nyquist Calculator, January 2026 update, C4000!E63"),
   r("cabling.rack", "Network", "Rack, supply and install", "rack", h(2, "cabling"), `${COPPER}!A9 (racks x 2), C159 "rack and plywood"`),
+  // A patch panel or cable manager the job buys: the Copper Calculator buys them (C126:C131, Panduit C153:C154) with no
+  // hours row, so each takes the Fiber Calculator's rack mount enclosure row in the same book, 0.5 h. Worcester NCC's 6
+  // panels and 3 managers had no row; the tester typed 1.5 h each (blind test set 11 job 01, round 3). An owner's call
+  // (rule-evidence-audit.md, fix 183).
+  r("cabling.panel", "Network", "Patch panel or cable manager, mount and dress", "panel", h(0.5, "cabling"), `${FIBER}!C101 (a rack mount enclosure, 0.5 h); the Copper Calculator buys patch panels and wire managers (C126:C131, C153:C154) with no hours row`),
   // Copper drops (EDC Copper Calculator, KAL-612 fix 176). Its hours are ROUNDUP(misc + install and terminate + rack and
   // plywood + test + tray, 0), C23 and C157:C161. A drop is a wallplate's cables: one cable 16/15 h, two 16/12, three 16/9,
   // four 16/6, each pulled and ended at both ends (C158). Plot gave 0 h for 99 jacks (blind test set 11 job 01) and listed

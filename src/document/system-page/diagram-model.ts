@@ -361,8 +361,20 @@ function titleOf(systems: ReadonlySet<RiserSystem>): string {
   if (real.length === 1) return real[0] === "paging" ? "Paging System Diagram" : `${title(RISER_SYSTEM_LABELS[real[0]!])} System Diagram`;
   // A cabling job with no security system (Rahway): the page shows the network and nothing else.
   if (real.length === 0 && systems.has("network")) return "Network Diagram";
+  // No security system on the page (paging with clocks or LENS): name the systems it shows. Blind test set 11 job 03 gap 9,
+  // a fire station's paging and clocks titled "Security Systems Diagram"; its engineer titles T-020 by its systems,
+  // "Synchronized Clock and Overhead Paging Legend" (fixes 181).
+  if (!real.some((system) => SECURITY.has(system))) {
+    const names = [...SYSTEM_ORDER.filter((system) => (real as readonly RiserSystem[]).includes(system)), ...real.filter((system) => !(SYSTEM_ORDER as readonly RiserSystem[]).includes(system))].map((system) => DIAGRAM_NAMES[system] ?? title(RISER_SYSTEM_LABELS[system]));
+    return `${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]} Systems Diagram`;
+  }
   return "Security Systems Diagram";
 }
+
+/** The systems a "Security Systems Diagram" is for. */
+const SECURITY: ReadonlySet<RiserSystem> = new Set(["access", "video", "intercom", "intrusion"]);
+/** A system's short name in a diagram title: "Paging, LENS and Clock Systems Diagram". */
+const DIAGRAM_NAMES: Partial<Record<RiserSystem, string>> = { paging: "Paging", lens: "LENS", clock: "Clock", cellular: "Cellular Booster" };
 
 /** What a tie lands on at its far end. */
 type TieEnd = "intercom" | "paging" | "lens" | "phone" | "line" | "fire";

@@ -45,7 +45,8 @@ import { clockDevices, isNetworkSynced, isWireless } from "../systems/clock-role
 import { ATS_INTEGRATOR_ID, integratorOnlyIds } from "../systems/lens-sign-typicals.ts";
 import { typicalOfDevice } from "../systems/host.ts";
 import { isAmplifier, isVolumeControl, zoneFeeds } from "../systems/paging-zones.ts";
-import { isDormRemote, isNoiseSensor } from "../systems/paging-purvis-head.ts";
+import { isDormRemote, isNoiseSensor, isPurvisHead } from "../systems/paging-purvis-head.ts";
+import { isPurvisMic } from "../systems/paging-purvis-mic.ts";
 import { intrusionPlan, intrusionRole, isWiredHead, isWirelessRole, type IntrusionRole } from "../systems/intrusion-points.ts";
 import { isTamperTypical } from "../typicals-builtin-plain.ts";
 import { accessButtonKind } from "../access-button-typical.ts";
@@ -208,6 +209,15 @@ function hoursTask(rate: LaborRate): string {
   const plot = LABOR_RATES.find((one) => one.id === rate.id);
   if (!SPLIT_HOURS.test(rate.task) || rate.hours === undefined || !plot || plot.hours === rate.hours) return rate.task;
   return rate.task.replace(SPLIT_HOURS, `, set-up and install, ${rate.hours} hour${rate.hours === 1 ? "" : "s"}`);
+}
+
+/**
+ * A line's source. The camera rows of EDC's i-PRO calculator price every maker's camera (calculator `video`, blind test
+ * set 6), so on those lines the source names the calculator by its job, not its maker: Axis cameras read "EDC i-PRO
+ * Video Surveillance Calculator" (blind test set 11 job 01, round 3). The hours and the rate ids stay.
+ */
+function sourceOf(rate: LaborRate, calculator: LaborCalculatorId | typeof OWN_CALCULATOR): string {
+  return calculator === "video" ? rate.source.replaceAll("EDC i-PRO Video Surveillance Calculator", "EDC Video Surveillance Calculator") : rate.source;
 }
 
 class Tally {
@@ -383,7 +393,7 @@ class Tally {
       const claim = this.claimed.get(`${calculator}|${rate.id}`);
       return [{
         system: claim && claim.qty >= counted.qty ? claim.system : rate.system, task: this.taskOf(rate, `${calculator}|${rate.id}`, counted.qty), per: this.perOf(rate, `${calculator}|${rate.id}`, counted.qty), qty: round2(counted.qty), hoursEach: rate.hours !== undefined ? round2(rate.hours) : null, hours,
-        dollarsPerHour: perHour, dollarsEach: amount ?? rate.dollars ?? null, dollars: round2(dollars), devices: counted.devices, rate: rate.id, source: rate.source,
+        dollarsPerHour: perHour, dollarsEach: amount ?? rate.dollars ?? null, dollars: round2(dollars), devices: counted.devices, rate: rate.id, source: sourceOf(rate, calculator),
         calculator, crew: rate.crew ?? null,
       }];
     });
@@ -767,7 +777,11 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   // exit device's lever, on inside doors as often as not.
   const hardware = door.members.map((device) => deviceField(device, "hardware")).join(" ");
   const place = door.members.map((device) => [deviceField(device, "location"), deviceField(device, "door"), device.description].join("; ")).join("; ");
-  const outside = outsideDoor(`${words} ${door.door}`) || outsidePlace(`${place}; ${door.door}`) || HARDWARE_OUTSIDE.test(hardware) || typicals.some((typical) => typicalIsOutdoor(typical));
+  // A Typical that says its side decides it (A64 and A65 hang the A1210 "inside the building, directly above the door it
+  // controls", Worcester NCC spec p.6); the Device's words decide only when it does not. NCC's A64 doors read interior
+  // from Locations such as "Corridor West End Exit" (blind test set 11 job 01, round 3).
+  const typicalSide = typicals.map((typical) => (typical.wiring?.context.kind === "door" ? typical.wiring.context.exterior : undefined)).find((side) => side !== undefined);
+  const outside = typicalSide ?? (outsideDoor(`${words} ${door.door}`) || outsidePlace(`${place}; ${door.door}`) || HARDWARE_OUTSIDE.test(hardware) || typicals.some((typical) => typicalIsOutdoor(typical)));
   const doorLocks = typicals.flatMap((typical) => (typical.wiring ? partsWithRowWords(typical) : [])).filter((part) => LOCK_KINDS.has(part.kind) && !part.existing);
   // V2.1.3's MARKED EXIT DOOR (0.75 h): EDC's OWNCS doors with electrified exit devices are all marked exits.
   const marked = doorLocks.some((part) => part.kind === "exitDevice" || /exit device|panic|crash bar/i.test(part.label)) || MARKED_EXIT.test(words);
@@ -1788,6 +1802,14 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
       t.scope = null;
       continue;
     }
+    // Purvis's paging mic (V50) has no row on any paging calculator: it takes the Nyquist calculator's per-device hours,
+    // as a Nyquist mic does, its mic line in that hour, under the paging calculator that is on (an owner's call, fixes 181).
+    if (isPurvisMic(doc as never, device)) {
+      t.scope = lensScope();
+      t.add("nq.device", 1, ctx.tag(device));
+      t.scope = null;
+      continue;
+    }
     // An amplifier on an analog job is a device on the Nyquist calculator's E51, under the paging calculator that is on.
     if (!nyquist && isAmplifier(doc as never, device)) {
       t.scope = lensScope();
@@ -1854,6 +1876,18 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
   }
   const replacing = nyquist && replacesExistingSystem(doc);
   for (const item of heads) {
+    // A Purvis head end is no Nyquist controller (blind test set 11 job 03 gaps 7 and 8): its own install and set-up row,
+    // a day and a half as the Nyquist controller's (rates.ts lens.purvisHead), with the half day of training and its
+    // dispatch network run, under the paging calculator that is on, Nyquist mics or not.
+    const purvis = item.deviceId ? byId.get(item.deviceId) : undefined;
+    if (purvis && isPurvisHead(doc as never, purvis)) {
+      t.scope = lensScope();
+      t.add("lens.purvisHead", 1, item.tag);
+      t.add("nq.training", 1, item.tag);
+      t.add("nq.run", newRunCount(ctx.runs.get(purvis.id) ?? [], true), ctx.tag(purvis));
+      t.scope = null;
+      continue;
+    }
     if (nyquist) {
       t.add("nq.controller", 1, item.tag);
       t.add("nq.training", 1, item.tag);

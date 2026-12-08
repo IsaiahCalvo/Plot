@@ -686,6 +686,12 @@ export type Opening = "single" | "pair" | "slider" | "gate" | "overhead" | "turn
 /** A door opening seen in elevation. Inches. */
 export interface DoorContext {
   kind: "door";
+  /**
+   * The door opens to the outside of the building: labor counts its side EXTERIOR whatever its Location says, and
+   * false counts it INTERIOR. Omitted: the Device's own words decide (labor/estimate.ts). A64 and A65 hang the A1210
+   * "inside the building, directly above the door it controls" (Worcester NCC bid 8734-M7, spec p.6).
+   */
+  exterior?: boolean;
   /** Default single. */
   opening?: Opening;
   /** Glass lite in each leaf (aluminum storefront), drawn with Schneider's hatch marks. */

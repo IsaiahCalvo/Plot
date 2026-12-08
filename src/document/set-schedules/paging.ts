@@ -5,9 +5,11 @@ import { deviceBuilding, type HomeHost } from "../closet-homes.ts";
 import { fmt, typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
 import { ampChannelPlan, ampOutputPlan, ampZones, ampProduct, isAmplifier, isPagingSpeaker, isUnnamedZone, pagingZones, speakerTap, UNNAMED_ZONE_WORDS, unnamedZoneNumber, zoneLine, zoneOutputVoltage, zoneTapVoltageWarnings, type Zone } from "../systems/paging-zones.ts";
 import { cableRunsOf } from "./cable.ts";
+import { isPurvisHead } from "../systems/paging-purvis-head.ts";
+import { purvisAmps, purvisVoltageWarning, PURVIS_AMP_WATTS } from "../systems/paging-purvis.ts";
 import { pagingPlanOf } from "../paging-plan.ts";
 import { coloredName, groupRows } from "./paging-groups-rows.ts";
-import { bubbleCable, byFloorThenTag, cableCodesOf, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
+import { bubbleCable, byFloorThenTag, cableCodesOf, locationOf, sheetOf, typicalText, type SetColumn, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
  * The paging schedules (docs/reference/paging-design.md 5b to 5d): one row
@@ -212,6 +214,7 @@ export function ampScheduleDevices(host: SetScheduleHost): Device[] {
 export function ampSchedule(host: SetScheduleHost): SetTable {
   const zones = pagingZones(host);
   const rows = ampScheduleDevices(host).sort(byFloorThenTag).flatMap((amp) => {
+    if (isPurvisHead(host as never, amp)) return purvisAmpRows(host, amp);
     const product = ampProduct(amp, host as never);
     const nyquist = /^NQ-A\d/.test(product?.model ?? "");
     // A TPU or any one-line amplifier has one 70 V output: one row, not a "Spare" second channel it lacks (Specialty Steel gap 1).
@@ -242,6 +245,28 @@ export function ampSchedule(host: SetScheduleHost): SetTable {
   });
   return { title: "Amplifier Schedule", columns: AMP_COLUMNS, groups: [{ heading: "", rows }] };
 }
+
+/**
+ * A Purvis head end's amplifiers as they are: each 250 W amplifier one row, its one output switched onto its zones by the
+ * ARXM, its load the sum of those zones (paging-purvis.ts purvisAmps). Blind test set 11 job 03 bug 3: 27 rows of
+ * "250 W per channel", one a zone, 25 V and 70 V zones mixed on the one amplifier, and nothing warned.
+ */
+function purvisAmpRows(host: SetScheduleHost, head: Device): SetRow[] {
+  const amps = purvisAmps(host as never, head);
+  const model = typicalOfDevice(host as never, head)?.wiring?.parts.find((part) => part.kind === "amplifier" && !part.byOthers)?.productId ?? "Purvis 315-070304-131";
+  return amps.map((amp, at) => {
+    // The cell names the clash short; job check gives the whole fix (purvisVoltageWarning).
+    const warning = purvisVoltageWarning(head, amp) ? "one output runs one voltage: split them" : "";
+    const zones = amp.zones.length === 1 ? zoneWords(amp.zones[0]!) : `${amp.zones.length} zones through the ARXM`;
+    return {
+      deviceIds: [head.id],
+      cells: [head.name, amps.length > 1 ? `${model} (${at + 1} of ${amps.length})` : model, [amp.volts.map((v) => `${v} V`).join(" and "), ...(warning ? [warning] : [])].join("; "), "1", String(PURVIS_AMP_WATTS),
+        amp.zones.length ? zones : "Spare", fmt(amp.watts), `${fmt((amp.watts / PURVIS_AMP_WATTS) * 100, 0)}%`, "Purvis SCU", ampPowerText(host, head)],
+    };
+  });
+}
+
+const zoneWords = (zone: Zone): string => [zone.number, zone.name].filter(Boolean).join(" ");
 
 /** What feeds a non-Nyquist amplifier: the paging interface its own Typical draws ("Algo 8301"), else a paging interface. */
 function ampInputText(host: SetScheduleHost, amp: Device): string {
