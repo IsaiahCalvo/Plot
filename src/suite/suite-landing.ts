@@ -196,7 +196,7 @@ function invitesHtml(part: InvitePart): string {
               (invite) => `
             <li class="suite-invite" data-invite-row="${esc(invite.id)}" data-glide-key="row:${esc(invite.id)}">
               <span class="suite-invite-text"><span class="suite-invite-email">${esc(invite.email)}</span><span class="field-hint">${esc(inviteRoleWords(invite))} · <span class="${invite.state === "invited" ? "is-pending" : invite.state === "joined" ? "is-active" : ""}">${esc(inviteStatusWord(invite))}</span>${inviteStatusDetail(invite) ? ` · ${esc(inviteStatusDetail(invite))}` : ""}</span></span>
-              ${invite.state === "joined" ? "" : `<button type="button" class="p-btn is-ghost" data-invite-resend="${esc(invite.id)}" ${off}>Resend invite</button>
+              ${invite.state === "joined" ? `<button type="button" class="p-btn is-ghost" data-invite-remove="${esc(invite.id)}" ${off}>Remove access</button>` : `<button type="button" class="p-btn is-ghost" data-invite-resend="${esc(invite.id)}" ${off}>Resend invite</button>
               <button type="button" class="p-btn is-ghost" data-invite-cancel="${esc(invite.id)}" ${off}>Revoke invite</button>`}
             </li>`,
             )
@@ -215,7 +215,7 @@ function invitesHtml(part: InvitePart): string {
             <div class="suite-invite-field">
               <label for="suite-invite-email">Invite by email</label>
               <input id="suite-invite-email" type="email" data-kind="text" aria-label="Email address" placeholder="name@example.com" autocomplete="off" value="${esc(part.email)}" ${off} />
-              <p class="field-hint">We email them a link. Once they accept with that email and sign in to Plot, this job shows on their Projects page, with every other job shared in the Project.</p>
+              <p class="field-hint">They get an email with a link to join as ${part.role === "editor" ? "Editor" : "Viewer"}. Once they accept with that email and sign in to Plot, this job shows on their Projects page, with every other job shared in the Project.</p>
             </div>
             <div class="suite-invite-field">
               <div class="suite-invite-label-row"><label for="suite-invite-message">Message (optional)</label><span class="field-hint" data-invite-count>${(part.message ?? "").length}/${INVITE_MESSAGE_MAX}</span></div>
