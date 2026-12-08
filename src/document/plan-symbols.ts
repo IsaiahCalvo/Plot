@@ -352,7 +352,10 @@ export function deviceSymbol(document: Doc, device: Device, block: Block): Symbo
   // His own symbol words win (River Edge gap 3: "Existing ACP" printed AMP).
   const named = block.symbol ?? (/^[A-Z]{2,4}$/.test(block.name.trim()) ? block.name.trim() : "");
   // A monitor point on the door contact figure prints its own Block's code too ("MP"), never DPC (fix 170).
-  const code = id === "equipment" || id === "switch" || id === "alarmPanel" || id === "booster" || (id === "alarmContact" && isMonitorPointTypical(typical)) ? named : "";
+  // One named in words ("building alarm", prefix MP) prints its tag's letters, else MP: it drew DPC until `block edit
+  // --symbol MP` (blind test set 10 job 03 round 4, B1; fix 171).
+  const monitor = id === "alarmContact" && isMonitorPointTypical(typical);
+  const code = id === "equipment" || id === "switch" || id === "alarmPanel" || id === "booster" ? named : monitor ? named || (/^([A-Z]{2,4})-/.exec(device.name.trim())?.[1] ?? "MP") : "";
   // A speaker or horn the plan puts outside ("Exterior, Entrance 2") is an exterior one, though its Typical serves
   // both (Fort Lee gap 6: the SPT15A at the entrance read "Speaker, interior").
   // A horn made for outdoors (the SPT15A) reads exterior with no Location word (Fort Lee gap 6).

@@ -3,6 +3,7 @@ import { floorTwo } from "../floor-label.ts";
 import { isSwitchPort } from "../switch-port.ts";
 import { placeholderOrder, replacePlaceholders } from "./label-placeholders.ts";
 import { cableTypeByCode, findCableType, gaugeText, isExistingCable, type CableType } from "../cable-types.ts";
+import { heavierLoopCable } from "../loop-cable.ts";
 import { deviceField, type Device } from "../device.ts";
 import { deviceById } from "../device-index.ts";
 import { labelUnderRule, typicalWiring } from "../typical-gen-input.ts";
@@ -145,6 +146,9 @@ export function wiringCablesOf(host: ResolveHost, run: CableRun, typical: Typica
         return other !== undefined && isSpeakerLine(other);
       });
     }
+    // An alarm point's loop or zone cable typed heavier, with the same conductors (E2 18/2 for G1 22/1P, D1 18/4 for D4
+    // 22/4), lands where the Typical's own does: NAPCO and Bosch give a loop's length by its wire size (loop-cable.ts).
+    if (same.length === 0 && typical?.kind === "alarm") same = wiring.cables.filter((cable) => cable.code && heavierLoopCable(host.cableTypes, code, cable.code));
     const pick = same[Math.min(slotIndex(run) + ahead, same.length) - 1];
     return pick ? [pick] : [];
   });
