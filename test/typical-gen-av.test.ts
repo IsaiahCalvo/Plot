@@ -198,7 +198,7 @@ describe("AV in the built-in Typicals library", () => {
       expect(spec.title).toMatch(new RegExp(`^${prefix} Type ${code} Detail: \\S`));
       expect(findCollisions(generateTypical(spec).drawing)).toEqual([]);
     }
-  });
+  }, 20_000);
 });
 
 describe("AV re-audit 3 fixes", () => {

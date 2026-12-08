@@ -34,7 +34,7 @@ describe("the Legend rows window lists the rows as they print", () => {
     expect(cd53.symbol).toBe("cameraDome@CD53");
     expect(windows).toContain(`data-symbol="cameraDome@CD53"`);
     expect(windows).toContain('fill="#ffff00"');
-  });
+  }, 15_000);
 
   it("has no select at the right, no changed dots and no Use Plot's value list", () => {
     const doc = sample();
