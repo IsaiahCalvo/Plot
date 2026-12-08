@@ -88,10 +88,18 @@ it("groups and searches Survey and Walkthru files outside the Plot document list
   expect(matching).not.toContain('id="home-linked-survey"');
 });
 
-it("offers Google Drive once you are signed in to Kal Voe, with no Picker key (KAL-916)", async () => {
-  vi.stubEnv("VITE_PLOT_GOOGLE_API_KEY", "");
-  vi.resetModules();
-  const picker = await import("../src/shell/google-drive-picker.ts");
-  const suite = await import("../src/suite/suite-account.ts");
-  expect(picker.googleDriveAvailable()).toBe(suite.suiteState().userId != null);
+it("offers Google Drive once you are signed in to Kal Voe, whatever the Picker key (KAL-916)", async () => {
+  const signedInAs = async (userId: string | null, key: string) => {
+    vi.stubEnv("VITE_PLOT_GOOGLE_API_KEY", key);
+    vi.resetModules();
+    vi.doMock("../src/suite/suite-account.ts", async (real) => ({
+      ...(await real<typeof import("../src/suite/suite-account.ts")>()),
+      suiteState: () => ({ ready: true, userId, email: null, projects: [], jobs: [], online: true, problem: "" }),
+    }));
+    const available = (await import("../src/shell/google-drive-picker.ts")).googleDriveAvailable();
+    vi.doUnmock("../src/suite/suite-account.ts");
+    return available;
+  };
+  expect(await signedInAs(null, "test")).toBe(false);
+  expect(await signedInAs("u1", "")).toBe(true);
 });
