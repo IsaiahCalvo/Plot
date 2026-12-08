@@ -324,6 +324,12 @@ body:has(> .dialog-backdrop) .frame-pick-hint {
   display: none;
 }
 
+/* An open menu (a page tab's, a head menu) sits under the hint's 290, and the words covered "Open"
+   on the tab menu (PR 863 walk). The hint only says how to get in, so it steps out while one is open. */
+body:has(:is(.popover, [role="menu"]):not([hidden])) .frame-pick-hint {
+  display: none;
+}
+
 .selection-bar .sel-bar-btn {
   pointer-events: auto;
 }
