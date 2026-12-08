@@ -88,13 +88,10 @@ it("groups and searches Survey and Walkthru files outside the Plot document list
   expect(matching).not.toContain('id="home-linked-survey"');
 });
 
-it("keeps Google Drive off when a Picker credential is missing", async () => {
-  vi.stubEnv("VITE_PLOT_GOOGLE_CLIENT_ID", "test");
-  vi.stubEnv("VITE_PLOT_GOOGLE_PROJECT_NUMBER", "123456789");
+it("offers Google Drive once you are signed in to Kal Voe, with no Picker key (KAL-916)", async () => {
   vi.stubEnv("VITE_PLOT_GOOGLE_API_KEY", "");
   vi.resetModules();
-  expect((await import("../src/shell/google-drive-picker.ts")).googleDriveAvailable()).toBe(false);
-  vi.stubEnv("VITE_PLOT_GOOGLE_API_KEY", "test");
-  vi.resetModules();
-  expect((await import("../src/shell/google-drive-picker.ts")).googleDriveAvailable()).toBe(true);
+  const picker = await import("../src/shell/google-drive-picker.ts");
+  const suite = await import("../src/suite/suite-account.ts");
+  expect(picker.googleDriveAvailable()).toBe(suite.suiteState().userId != null);
 });
