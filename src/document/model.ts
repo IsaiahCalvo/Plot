@@ -1004,7 +1004,9 @@ export type PlotAction =
       /** Batch of tag renames validated against the final tag set, so two Devices can swap tags in one step (#673). */
       readonly batch?: readonly { readonly deviceId: string; readonly value: string }[];
     }
-  | { readonly type: "keepJobItemData"; readonly key: string; readonly bySuite?: boolean; readonly evidence?: FieldEvidence; readonly description?: string; readonly attachments?: readonly JobAttachment[] }
+  | { readonly type: "keepJobItemData"; readonly key: string; readonly bySuite?: boolean; readonly evidence?: FieldEvidence; readonly description?: string; readonly attachments?: readonly JobAttachment[];
+      /** A walk photo for the Device's Photo field, kept only when the Device has none yet (#810). */
+      readonly photo?: { readonly mimeType: string; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number; readonly source?: string; readonly note?: string } }
   /** Swap the Block (the camera or door model) of many Devices in one step: a pick, or every one in the job. */
   | { readonly type: "setDevicesBlock"; readonly deviceIds: readonly string[]; readonly value: string }
   /** One schedule field on many Devices, one undo step: the Zone or Tap of ten picked speakers. */
@@ -4647,7 +4649,14 @@ function applyActionCore(input: {
           ...(action.attachments ? { jobAttachments: [...new Map([...(device.jobAttachments ?? []), ...action.attachments].map((entry) => [entry.mediaId, entry])).values()] } : {}),
         };
       });
-      return withDevices(document, devices, input.now);
+      const kept = withDevices(document, devices, input.now);
+      // The walk's photo shows in the Device's Photo field and prints on the photo page. A photo he
+      // already gave the Device stays (#810).
+      const owner = action.photo ? kept.devices.find((device) => (action.bySuite ? deviceSuiteId(device) : device.id) === action.key) : undefined;
+      if (!owner || !action.photo || photoOf(kept, owner.id)) return kept;
+      const { note, ...image } = action.photo;
+      const photo = photoFrom(owner.id, { kind: "image", ...image }, note ?? "");
+      return photo ? { ...kept, photos: withPhoto(kept.photos, owner.id, photo) } : kept;
     }
     case "editScheduleField": {
       if (action.field === "tag" && action.batch?.length) {
