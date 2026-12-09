@@ -1,0 +1,9 @@
+Plot Nightly (plot.nightly=1 stored, opened with ?nightly=1), Chrome on Linux 1280x800. Made-up job Chain-1208-E. Dec 8 2026, ET.
+Run 2 (this file). Times in seconds from the start of the run:
+  +0s   POST to rpc/plot_save_job set to abort (Playwright route).
+  +3s   Place a Bullet camera on page B31. Save request fails (aborted). Red toast: "<job>/<job>.plt isn't shared yet: Plot couldn't share that job. Try again."
+  +20s  Block removed (network fine again).
+  +34s  Plot saves by itself: plot_save_job returns 200.
+  +92s  Toast still on screen.
+  ~4m50s after the 200: toast still on screen (checked every 10 s).
+Run 1 (earlier, same steps): save retried by itself about 5 s after the block was removed (200); toast was still on screen after 74 s, gone some time later.
