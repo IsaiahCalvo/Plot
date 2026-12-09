@@ -1,0 +1,15 @@
+Plot (nightly flag on), Dec 9 2026, made-up job Chain-1209-A. Original Plot document: "Chain-1209-A Depot" (12 sheets A01-O01).
+
+1) Survey Nightly project page > Send to Plot  (review 17.0 s after load)
+   "Field changes from Survey
+    7 changes from the field. Nothing changes until you accept. Red lines go on the Field marks Layer.
+    Red lines 7: Red line on B02: rectangle (x6), Red line on B02: cloud"
+   Opens on the existing document "Chain-1209-A Depot". No new document.
+   Accept 7 -> "Accepted 7 field changes. Ctrl+Z takes them back." History: "Accept 7 field changes".
+
+2) Survey Nightly, sheet B02 > Share or export > Export PDF... > Send to Plot  (review 4.4 s)
+   "Import Survey package from Chain-1209-A
+    Creates a document in Chain-1209-A with 1 plan Sheet, 4 other Sheets (C01, G01, L01, O01), and 3 devices.
+    Pages 1: <survey file>:1 becomes B02, Chain-1209-A Depot - B02 Chain-1209-A Depot, page 1.pdf"
+   Import (1.2 s) -> "Imported Chain-1209-A into Chain-1209-A." A second document "Chain-1209-A" next to "Chain-1209-A Depot".
+   Its B02 shows the printed B02 sheet, title block included, inside the new sheet's own title block.
