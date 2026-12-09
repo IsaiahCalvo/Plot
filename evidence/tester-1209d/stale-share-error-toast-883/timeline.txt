@@ -1,0 +1,9 @@
+Plot Nightly (plot.kalvoe.com/?nightly=1, build f31cd00 as read at 1:00 PM ET today), Chrome on Linux 1280x800, Dec 9 2026 about 3:33-3:41 PM ET.
+Made-up job "Chain-1209-C Nightly" (sent from Survey, not shared with anyone else). Cut made with Playwright request blocking on plot_save_job (connection reset).
+t = seconds since the click that placed the device.
+0s   Bullet camera dropped on page B02. First save request fails (connection reset). Red toast "<job> <id>/<job>.plt isn't shared yet: Plot couldn't share..." appears.
+19s  second save request fails (the blocker is still on).
+25s  connection restored.
+80s  save request returns 200 (55 s after the connection came back; on Dec 8 it was 14 s).
+80s - 226s  toast checked every 10 s: still on screen at every check (146 s after the 200).
+about 6 min after the 200, toast still on screen. Its text is unchanged: the internal path first, then cut off at "Plot couldn't share...".
