@@ -1,6 +1,6 @@
 Plot Nightly, made-up job "Chain-1210-H Job", Dec 10 2026 about 2:24-2:27 AM ET.
 Original: 12 devices on 2 plan pages, 14 pages total. Menu > Export > Download Survey package (.kvjob) = 2.9 MB (14 page PDFs, 12 items).
-Re-import: Home > New / Import > Upload Visio, PDF, .kvjob or Excel > same file. Dialog title "Import a walk from Chain-1210-H Job": "Creates a document in Plot on this device with 14 plan Sheets, 8 other Sheets (D01, G01, L01, M01, N01, O01, O02, O03), and 12 devices." Import took under 3 s.
+Re-import: Home > New / Import > Upload Visio, PDF, .kvjob or Excel > same file. Dialog title "Import a walk from Chain-1210-H Job": "Creates a document in Plot on this device with 14 plan Sheets, 8 other Sheets (D01, G01, L01, M01, N01, O01, O02, O03), and 12 devices."
 
 Differences, original vs re-import (re-exported .kvjob):
 - Pages: 14 -> 25 (kvjob), PDF export 14 -> 26 pages. The new document has an empty "B01 First Floor Plan", then every original sheet comes in as a plan sheet: A01->B02, A02->B03, A03->B04, B01->B05, B02->B06, C01->B07, D01->B08, G01->B09, L01->B10, M01->B11, N01->B12, O01->B13, O02->B14, O03->B15; then D01 G01 L01 M01 N01 O01 O02 O03 are drawn again as Plot sheets (each printed sheet exists twice).
@@ -10,6 +10,6 @@ Differences, original vs re-import (re-exported .kvjob):
 - Device positions move: every device shifts, up to 0.059 of the page width/height (D-1-01 x 0.796 -> 0.736, CR-1-01 y 0.240 -> 0.274).
 - Tags: every tag is drawn twice on each plan page in the PDF (once in the flattened old sheet, once as the new device): C-1-01 appears 7 times in the original PDF text, 14 in the re-import.
 - Locations: same (Lobby H-100, Office H-101..., Server Room H-2). Buildings/wings: same (HQ / East on B01 devices and page). Notes: same ("Chain-1210-H note: test camera"). Floor: same (1, 2).
-- Layers: same 33 layers on the page with cameras (Cameras plus 15 others; same list and order). Annotations 0 -> 0. Media 0 -> 0.
+- Layers: same layer list and order on the camera pages (Cameras layer, then Furniture ... Future). Annotations 0 -> 0. Media 0 -> 0.
 - Job: new job id (new document with the same name "Chain-1210-H Job").
 - File size: re-exported .kvjob 47.2 MB (each plan sheet PDF 2.8 MB versus about 0.7 MB for the same sheet in the original).
