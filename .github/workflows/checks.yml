@@ -24,6 +24,13 @@ name: PR checks
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+    # 2026-12-10 (KAL-922): only pull requests into the live branch. PR 33
+    # (the live branch into the stale main) was re-checked on every merge:
+    # 1,371 "changed" test files, cut off at the 10-minute limit every time,
+    # 28% of all Plot runs Dec 1-10, each one a job slot shared with Survey
+    # and Walkthru.
+    branches:
+      - claude/gallant-brahmagupta-12ilw6
     paths-ignore:
       - "docs/**"
       - "**/*.md"
