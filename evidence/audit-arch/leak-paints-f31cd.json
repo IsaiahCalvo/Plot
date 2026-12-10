@@ -1,0 +1,185 @@
+{
+  "base": "http://127.0.0.1:5173",
+  "plot": "Big Hospital/Big Hospital.plt",
+  "sha": "f31cd0019",
+  "loops": 20,
+  "openMs": 30799,
+  "samples": [
+    {
+      "note": "open",
+      "Nodes": 15515,
+      "JSEventListeners": 1193,
+      "JSHeapUsedSize": 181908084,
+      "detachedEstimate": 6811,
+      "attached": 8704,
+      "tds": 1025,
+      "tables": 2,
+      "jss": 1,
+      "menus": 0,
+      "scheduleCards": 1,
+      "paints": {
+        "full": 8,
+        "patch": 2
+      },
+      "why": [
+        "first paint",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "mode [null,\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B1\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]"
+      ]
+    },
+    {
+      "note": "loop-1",
+      "Nodes": 14254,
+      "JSEventListeners": 1181,
+      "JSHeapUsedSize": 187499348,
+      "detachedEstimate": 6436,
+      "attached": 7818,
+      "tds": 20,
+      "tables": 1,
+      "jss": 0,
+      "menus": 0,
+      "scheduleCards": 0,
+      "paints": {
+        "full": 8,
+        "patch": 3
+      },
+      "why": [
+        "first paint",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "mode [null,\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B1\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]"
+      ]
+    },
+    {
+      "note": "loop-5",
+      "Nodes": 14886,
+      "JSEventListeners": 1285,
+      "JSHeapUsedSize": 200511424,
+      "detachedEstimate": 7068,
+      "attached": 7818,
+      "tds": 20,
+      "tables": 1,
+      "jss": 0,
+      "menus": 0,
+      "scheduleCards": 0,
+      "paints": {
+        "full": 8,
+        "patch": 11
+      },
+      "why": [
+        "first paint",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "mode [null,\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B1\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]"
+      ]
+    },
+    {
+      "note": "loop-10",
+      "Nodes": 17410,
+      "JSEventListeners": 1448,
+      "JSHeapUsedSize": 203270756,
+      "detachedEstimate": 9592,
+      "attached": 7818,
+      "tds": 20,
+      "tables": 1,
+      "jss": 0,
+      "menus": 0,
+      "scheduleCards": 0,
+      "paints": {
+        "full": 8,
+        "patch": 21
+      },
+      "why": [
+        "first paint",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "mode [null,\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B1\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]"
+      ]
+    },
+    {
+      "note": "loop-15",
+      "Nodes": 18200,
+      "JSEventListeners": 1578,
+      "JSHeapUsedSize": 203422088,
+      "detachedEstimate": 10382,
+      "attached": 7818,
+      "tds": 20,
+      "tables": 1,
+      "jss": 0,
+      "menus": 0,
+      "scheduleCards": 0,
+      "paints": {
+        "full": 8,
+        "patch": 31
+      },
+      "why": [
+        "first paint",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "mode [null,\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B1\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]"
+      ]
+    },
+    {
+      "note": "loop-20",
+      "Nodes": 18990,
+      "JSEventListeners": 1708,
+      "JSHeapUsedSize": 204530440,
+      "detachedEstimate": 11172,
+      "attached": 7818,
+      "tds": 20,
+      "tables": 1,
+      "jss": 0,
+      "menus": 0,
+      "scheduleCards": 0,
+      "paints": {
+        "full": 8,
+        "patch": 41
+      },
+      "why": [
+        "first paint",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "sheet switch: no desk bind",
+        "mode [null,\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B1\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]"
+      ]
+    }
+  ],
+  "deltaNodes": 3475,
+  "deltaListeners": 515,
+  "deltaFullPaints": 0,
+  "deltaPatchPaints": 39,
+  "lastWhy": [
+    "first paint",
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "sheet switch: no desk bind",
+    "mode [null,\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},null] -> [\"B1\",\"sheet\",\"select\",null,null,false,null,\"radius\",\"3point\",{\"weightIn\":0.015,\"dash\":[],\"color\":\"#16324f\"},false,{\"file\":false,\"sheets\":false,\"layers\":false,\"draw\":false,\"notes\":false,\"schedules\":false,\"stencil\":false,\"more\":false},\"door\"]"
+  ]
+}

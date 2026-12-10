@@ -294,6 +294,10 @@ Long-task array cleared after idle. Nightly `index-Bkt3EGX5.js` 1×: 0 long task
 
 Version 2 stays. layoutStamp to skip withSet/withWall on re-open. No version 3.
 
+### Pass 9 Nightly `f31cd0019` (`leak-paints-f31cd.json`, `bundle-sizes-f31cd.json`, `parse-wall-giant-f31cd.json`, `parse-wall-big-f31cd.json`)
+
+131 commits since `8092e8708`. schedule-grid unchanged; main.ts moved. Door Schedule 20 loops: Δ nodes +3,475 / Δ listeners +515 / **0 extra full paints**. Attached after close stays 7,818. Preload 15.11 MB; art-bundle 6,484.5 KB; index 664.5 KB. Giant clone parsePlot 78,993 ms (JSON.parse 9.4). Big Hospital parsePlot 914 ms (JSON.parse 3.5). npm audit still 2 high / 2 moderate.
+
 ## GitHub issues already covering Japanese PDF drawing
 
 - [#694](https://github.com/IsaiahCalvo/Plot/issues/694) closed: blank Japanese/emoji in Issue PDF (Noto subsetter). Tests `test/issue-pdf-unicode-694.test.ts` pass on this branch.

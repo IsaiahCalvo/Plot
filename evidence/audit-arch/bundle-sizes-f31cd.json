@@ -1,0 +1,586 @@
+{
+  "dist": "/workspace/dist",
+  "htmlBytes": 4131,
+  "preloadCount": 38,
+  "preloadBytes": 15114724,
+  "lazyBytes": 12150592,
+  "top": [
+    {
+      "f": "art-bundle-DpGW5IxB.js",
+      "bytes": 6640080,
+      "kb": 6484.5,
+      "preload": true
+    },
+    {
+      "f": "JP.ttf-DPgEyWeu.deflate",
+      "bytes": 3319364,
+      "kb": 3241.6,
+      "preload": false
+    },
+    {
+      "f": "plot_dwg_bg-Cmb9lveI.wasm",
+      "bytes": 3177592,
+      "kb": 3103.1,
+      "preload": false
+    },
+    {
+      "f": "set-check-aNwwFgDL.js",
+      "bytes": 2715266,
+      "kb": 2651.6,
+      "preload": true
+    },
+    {
+      "f": "fill-style-bind-DNfdxaCz.js",
+      "bytes": 2065726,
+      "kb": 2017.3,
+      "preload": true
+    },
+    {
+      "f": "heic-decode-DXEbNNxu.js",
+      "bytes": 2042218,
+      "kb": 1994.4,
+      "preload": false
+    },
+    {
+      "f": "context-menu-bind-n-w8Nayz.js",
+      "bytes": 1113303,
+      "kb": 1087.2,
+      "preload": true
+    },
+    {
+      "f": "pdf.worker.min-qwK7q_zL.mjs",
+      "bytes": 1046214,
+      "kb": 1021.7,
+      "preload": false
+    },
+    {
+      "f": "fontkit.es-cWruE0Rr.js",
+      "bytes": 710970,
+      "kb": 694.3,
+      "preload": false
+    },
+    {
+      "f": "index-BRmYmEPr.js",
+      "bytes": 680399,
+      "kb": 664.5,
+      "preload": true
+    },
+    {
+      "f": "Emoji.ttf-BfwsqSh_.deflate",
+      "bytes": 580804,
+      "kb": 567.2,
+      "preload": false
+    },
+    {
+      "f": "xlsx-DwRHmDrW.js",
+      "bytes": 492529,
+      "kb": 481,
+      "preload": false
+    },
+    {
+      "f": "pdfjs-Ca6looBi.js",
+      "bytes": 394413,
+      "kb": 385.2,
+      "preload": true
+    },
+    {
+      "f": "es-CxntL-P8.js",
+      "bytes": 383097,
+      "kb": 374.1,
+      "preload": true
+    },
+    {
+      "f": "index-C90uD2g5.css",
+      "bytes": 281805,
+      "kb": 275.2,
+      "preload": true
+    },
+    {
+      "f": "settings-window-0MiQ4Xsj.js",
+      "bytes": 268211,
+      "kb": 261.9,
+      "preload": true
+    },
+    {
+      "f": "custom-symbol-BkI9LZtD.js",
+      "bytes": 213540,
+      "kb": 208.5,
+      "preload": true
+    },
+    {
+      "f": "src-8HEAzrLy.js",
+      "bytes": 201840,
+      "kb": 197.1,
+      "preload": false
+    },
+    {
+      "f": "context-menu-bind-B1GmevkB.css",
+      "bytes": 86206,
+      "kb": 84.2,
+      "preload": true
+    },
+    {
+      "f": "fill-style-bind-KbczHjbw.css",
+      "bytes": 77809,
+      "kb": 76,
+      "preload": true
+    },
+    {
+      "f": "GeistMono-Variable-bOGSM49p.woff2",
+      "bytes": 58048,
+      "kb": 56.7,
+      "preload": false
+    },
+    {
+      "f": "Geist-Variable-p2GUc8qZ.woff2",
+      "bytes": 56800,
+      "kb": 55.5,
+      "preload": false
+    },
+    {
+      "f": "_virtual_plot-actions-B9jXxTpU.js",
+      "bytes": 47652,
+      "kb": 46.5,
+      "preload": false
+    },
+    {
+      "f": "pako-9abaV6Id.js",
+      "bytes": 45143,
+      "kb": 44.1,
+      "preload": true
+    },
+    {
+      "f": "dejavu-Dfic8zav.js",
+      "bytes": 39617,
+      "kb": 38.7,
+      "preload": false
+    }
+  ],
+  "preloaded": [
+    {
+      "f": "art-bundle-DpGW5IxB.js",
+      "bytes": 6640080,
+      "kb": 6484.5,
+      "preload": true
+    },
+    {
+      "f": "set-check-aNwwFgDL.js",
+      "bytes": 2715266,
+      "kb": 2651.6,
+      "preload": true
+    },
+    {
+      "f": "fill-style-bind-DNfdxaCz.js",
+      "bytes": 2065726,
+      "kb": 2017.3,
+      "preload": true
+    },
+    {
+      "f": "context-menu-bind-n-w8Nayz.js",
+      "bytes": 1113303,
+      "kb": 1087.2,
+      "preload": true
+    },
+    {
+      "f": "index-BRmYmEPr.js",
+      "bytes": 680399,
+      "kb": 664.5,
+      "preload": true
+    },
+    {
+      "f": "pdfjs-Ca6looBi.js",
+      "bytes": 394413,
+      "kb": 385.2,
+      "preload": true
+    },
+    {
+      "f": "es-CxntL-P8.js",
+      "bytes": 383097,
+      "kb": 374.1,
+      "preload": true
+    },
+    {
+      "f": "index-C90uD2g5.css",
+      "bytes": 281805,
+      "kb": 275.2,
+      "preload": true
+    },
+    {
+      "f": "settings-window-0MiQ4Xsj.js",
+      "bytes": 268211,
+      "kb": 261.9,
+      "preload": true
+    },
+    {
+      "f": "custom-symbol-BkI9LZtD.js",
+      "bytes": 213540,
+      "kb": 208.5,
+      "preload": true
+    },
+    {
+      "f": "context-menu-bind-B1GmevkB.css",
+      "bytes": 86206,
+      "kb": 84.2,
+      "preload": true
+    },
+    {
+      "f": "fill-style-bind-KbczHjbw.css",
+      "bytes": 77809,
+      "kb": 76,
+      "preload": true
+    },
+    {
+      "f": "pako-9abaV6Id.js",
+      "bytes": 45143,
+      "kb": 44.1,
+      "preload": true
+    },
+    {
+      "f": "dxf-read-Cgxx3ZXr.js",
+      "bytes": 24536,
+      "kb": 24,
+      "preload": true
+    },
+    {
+      "f": "workflow-DkXO0Pmi.css",
+      "bytes": 19413,
+      "kb": 19,
+      "preload": true
+    },
+    {
+      "f": "underlay-C3TyzEt7.js",
+      "bytes": 18943,
+      "kb": 18.5,
+      "preload": true
+    },
+    {
+      "f": "browser-zX5g9lX8.js",
+      "bytes": 13256,
+      "kb": 12.9,
+      "preload": true
+    },
+    {
+      "f": "pdf-marks-DSsOiNsg.js",
+      "bytes": 9397,
+      "kb": 9.2,
+      "preload": true
+    },
+    {
+      "f": "scan-clean-BFGVA7Jc.js",
+      "bytes": 8412,
+      "kb": 8.2,
+      "preload": true
+    },
+    {
+      "f": "scale-C3888Qat.js",
+      "bytes": 8201,
+      "kb": 8,
+      "preload": true
+    },
+    {
+      "f": "pdf-drawn-marks-DZ_Wjr-_.js",
+      "bytes": 7466,
+      "kb": 7.3,
+      "preload": true
+    },
+    {
+      "f": "plan-layers-pdfjs-xi0KGSJT.js",
+      "bytes": 5025,
+      "kb": 4.9,
+      "preload": true
+    },
+    {
+      "f": "dxf-tags-DMCs_17v.js",
+      "bytes": 4530,
+      "kb": 4.4,
+      "preload": true
+    },
+    {
+      "f": "visio-geometry-DWebN27-.js",
+      "bytes": 4309,
+      "kb": 4.2,
+      "preload": true
+    },
+    {
+      "f": "copy-picture-D9gdULO1.js",
+      "bytes": 3724,
+      "kb": 3.6,
+      "preload": true
+    },
+    {
+      "f": "visio-read-CcJy-THh.js",
+      "bytes": 3721,
+      "kb": 3.6,
+      "preload": true
+    },
+    {
+      "f": "pdf-baked-marks-CtlbWlq9.js",
+      "bytes": 3167,
+      "kb": 3.1,
+      "preload": true
+    },
+    {
+      "f": "plan-marks-DVGEzach.js",
+      "bytes": 2537,
+      "kb": 2.5,
+      "preload": true
+    },
+    {
+      "f": "pdf-layers-CnDG_oon.js",
+      "bytes": 2316,
+      "kb": 2.3,
+      "preload": true
+    },
+    {
+      "f": "svg-xml-DX6-6Ld5.js",
+      "bytes": 2124,
+      "kb": 2.1,
+      "preload": true
+    },
+    {
+      "f": "printed-scale-BGMOWcyB.js",
+      "bytes": 1652,
+      "kb": 1.6,
+      "preload": true
+    },
+    {
+      "f": "underlay-raster-BvY0-714.js",
+      "bytes": 1449,
+      "kb": 1.4,
+      "preload": true
+    },
+    {
+      "f": "preload-helper-Czpn1I53.js",
+      "bytes": 1196,
+      "kb": 1.2,
+      "preload": true
+    },
+    {
+      "f": "rolldown-runtime-Dd_uD5pT.js",
+      "bytes": 1106,
+      "kb": 1.1,
+      "preload": true
+    },
+    {
+      "f": "workflow-CIA8Qkgg.js",
+      "bytes": 986,
+      "kb": 1,
+      "preload": true
+    },
+    {
+      "f": "ink-box-CT48pCP5.js",
+      "bytes": 915,
+      "kb": 0.9,
+      "preload": true
+    },
+    {
+      "f": "settings-window-BN76K_Qm.css",
+      "bytes": 753,
+      "kb": 0.7,
+      "preload": true
+    },
+    {
+      "f": "safe-unzip-9GMFcOox.js",
+      "bytes": 592,
+      "kb": 0.6,
+      "preload": true
+    }
+  ],
+  "lazyTop": [
+    {
+      "f": "JP.ttf-DPgEyWeu.deflate",
+      "bytes": 3319364,
+      "kb": 3241.6,
+      "preload": false
+    },
+    {
+      "f": "plot_dwg_bg-Cmb9lveI.wasm",
+      "bytes": 3177592,
+      "kb": 3103.1,
+      "preload": false
+    },
+    {
+      "f": "heic-decode-DXEbNNxu.js",
+      "bytes": 2042218,
+      "kb": 1994.4,
+      "preload": false
+    },
+    {
+      "f": "pdf.worker.min-qwK7q_zL.mjs",
+      "bytes": 1046214,
+      "kb": 1021.7,
+      "preload": false
+    },
+    {
+      "f": "fontkit.es-cWruE0Rr.js",
+      "bytes": 710970,
+      "kb": 694.3,
+      "preload": false
+    },
+    {
+      "f": "Emoji.ttf-BfwsqSh_.deflate",
+      "bytes": 580804,
+      "kb": 567.2,
+      "preload": false
+    },
+    {
+      "f": "xlsx-DwRHmDrW.js",
+      "bytes": 492529,
+      "kb": 481,
+      "preload": false
+    },
+    {
+      "f": "src-8HEAzrLy.js",
+      "bytes": 201840,
+      "kb": 197.1,
+      "preload": false
+    },
+    {
+      "f": "GeistMono-Variable-bOGSM49p.woff2",
+      "bytes": 58048,
+      "kb": 56.7,
+      "preload": false
+    },
+    {
+      "f": "Geist-Variable-p2GUc8qZ.woff2",
+      "bytes": 56800,
+      "kb": 55.5,
+      "preload": false
+    },
+    {
+      "f": "_virtual_plot-actions-B9jXxTpU.js",
+      "bytes": 47652,
+      "kb": 46.5,
+      "preload": false
+    },
+    {
+      "f": "dejavu-Dfic8zav.js",
+      "bytes": 39617,
+      "kb": 38.7,
+      "preload": false
+    },
+    {
+      "f": "dejavu-bold-italic-y9CLBBj7.js",
+      "bytes": 39279,
+      "kb": 38.4,
+      "preload": false
+    },
+    {
+      "f": "dejavu-italic-BY8SY_wS.js",
+      "bytes": 38931,
+      "kb": 38,
+      "preload": false
+    },
+    {
+      "f": "dejavu-bold-a6qayGmE.js",
+      "bytes": 37690,
+      "kb": 36.8,
+      "preload": false
+    }
+  ],
+  "libraryHits": {
+    "set-check-aNwwFgDL.js": {
+      "kb": 2651.6,
+      "preload": true,
+      "found": [
+        "pdfjs",
+        "xlsx",
+        "labor"
+      ]
+    },
+    "fill-style-bind-DNfdxaCz.js": {
+      "kb": 2017.3,
+      "preload": true,
+      "found": [
+        "pdfjs",
+        "heic",
+        "xlsx",
+        "labor"
+      ]
+    },
+    "heic-decode-DXEbNNxu.js": {
+      "kb": 1994.4,
+      "preload": false,
+      "found": [
+        "heic"
+      ]
+    },
+    "context-menu-bind-n-w8Nayz.js": {
+      "kb": 1087.2,
+      "preload": true,
+      "found": [
+        "pdfjs",
+        "xlsx",
+        "labor",
+        "jspreadsheet",
+        "jsuites",
+        "supabase"
+      ]
+    },
+    "pdf.worker.min-qwK7q_zL.mjs": {
+      "kb": 1021.7,
+      "preload": false,
+      "found": [
+        "pdfjs",
+        "heic",
+        "labor"
+      ]
+    },
+    "index-BRmYmEPr.js": {
+      "kb": 664.5,
+      "preload": true,
+      "found": [
+        "pdfjs",
+        "heic",
+        "xlsx",
+        "labor"
+      ]
+    },
+    "xlsx-DwRHmDrW.js": {
+      "kb": 481,
+      "preload": false,
+      "found": [
+        "xlsx"
+      ]
+    },
+    "pdfjs-Ca6looBi.js": {
+      "kb": 385.2,
+      "preload": true,
+      "found": [
+        "pdfjs"
+      ]
+    },
+    "es-CxntL-P8.js": {
+      "kb": 374.1,
+      "preload": true,
+      "found": [
+        "fontkit"
+      ]
+    },
+    "settings-window-0MiQ4Xsj.js": {
+      "kb": 261.9,
+      "preload": true,
+      "found": [
+        "xlsx",
+        "labor",
+        "supabase",
+        "teams"
+      ]
+    },
+    "custom-symbol-BkI9LZtD.js": {
+      "kb": 208.5,
+      "preload": true,
+      "found": [
+        "fontkit"
+      ]
+    },
+    "src-8HEAzrLy.js": {
+      "kb": 197.1,
+      "preload": false,
+      "found": [
+        "labor",
+        "teams"
+      ]
+    }
+  }
+}
