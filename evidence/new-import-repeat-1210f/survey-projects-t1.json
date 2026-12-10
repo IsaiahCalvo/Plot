@@ -1,0 +1,16 @@
+{
+ "tag": "t1",
+ "at": "01:18:57",
+ "viaGoto": false,
+ "projectsText": "75 projects",
+ "firstSeenMs": 653,
+ "total": 6,
+ "groups": {
+  "POST <project>.supabase.co/rest/v1/rpc/plot_list_jobs?[project_id,order,offset,limit]": 1,
+  "POST <project>.supabase.co/rest/v1/rpc/suite_list_project_transfers": 1,
+  "GET <project>.supabase.co/rest/v1/project_collaborators?[select,project_id,status]": 1,
+  "POST <project>.supabase.co/rest/v1/rpc/project_people_names": 2,
+  "POST <project>.supabase.co/rest/v1/rpc/list_project_walkthroughs": 1
+ },
+ "lastReqMs": 839
+}

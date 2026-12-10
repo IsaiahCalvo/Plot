@@ -1,0 +1,13 @@
+{
+ "tag": "open2",
+ "at": "01:24:00",
+ "loadingGoneMs": 7658,
+ "total": 151,
+ "counts": {
+  "<project>.supabase.co/functions/v1/sheet-sync": 1,
+  "suite-transfer": 75,
+  "rpc/suite_list_project_assets": 75
+ },
+ "burstStartMs": 142,
+ "burstEndMs": 248
+}

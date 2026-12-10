@@ -1,0 +1,13 @@
+{
+ "tag": "open4-navaway",
+ "at": "01:31:59",
+ "loadingGoneMs": 7206,
+ "total": 151,
+ "counts": {
+  "<project>.supabase.co/functions/v1/sheet-sync": 1,
+  "suite-transfer": 75,
+  "rpc/suite_list_project_assets": 75
+ },
+ "burstStartMs": 212,
+ "burstEndMs": 378
+}
