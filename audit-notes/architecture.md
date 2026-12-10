@@ -517,3 +517,51 @@ None. #789 #797 #798 #808 #809 #812 #813 stay open. None close.
 | [812](https://github.com/IsaiahCalvo/Plot/issues/812) | [inner breakdown + ranked fixes](https://github.com/IsaiahCalvo/Plot/issues/812#issuecomment-7491546598) |
 | [809](https://github.com/IsaiahCalvo/Plot/issues/809) | [incremental-save sketch](https://github.com/IsaiahCalvo/Plot/issues/809#issuecomment-7491546590) |
 | [813](https://github.com/IsaiahCalvo/Plot/issues/813) | [cleaned timings + local sketch](https://github.com/IsaiahCalvo/Plot/issues/813#issuecomment-7491546557) |
+
+## Pass 9 — Nightly moved 131 commits (2026-12-10)
+
+Watch 02:33:23–05:33:23 UTC. Nightly is `f31cd0019` (#881 Save status). `main` still `2671aee1f`. `schedule-grid.ts` unchanged (`020906392`). `src/main.ts` moved (`56f6090c1` → `0361c7441`). Pass 8 watch was cut off; this pass re-ran leak and bundle because Nightly moved.
+
+### Leak (Door Schedule 20 loops, Big Hospital, Vite 5173)
+
+| | open | loop-1 (closed) | loop-10 | loop-20 | Δ open→20 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Nodes | 15,515 | 14,254 | 17,410 | 18,990 | **+3,475** |
+| Listeners | 1,193 | 1,181 | 1,448 | 1,708 | **+515** |
+| Full paints | 8 | 8 | 8 | 8 | **0** |
+| Attached | 8,704 | 7,818 | 7,818 | 7,818 | live tree flat after close |
+
+Was +26,457 nodes / +3 full paints on `8092e8708`. `jspreadsheet.destroy(..., false)` is still in `schedule-grid.ts`. Detached estimate 6,436 → 11,172. #789 stays closed.
+
+### Bundle (`vite build` of `f31cd0019`)
+
+Preload **15.11 MB** (was 14.9). `art-bundle-DpGW5IxB.js` **6,484.5 KB** still preloaded. Index `index-BRmYmEPr.js` **664.5 KB** (was 861). `context-menu-bind` 1,113 KB still preloaded (#775). npm audit still **2 high** (vite, source-map-js) / **2 moderate** (vitest, @vitest/mocker). #798 #808 #775 stay open.
+
+### parsePlot on current Nightly
+
+`enclosureBlockHeightIn` still calls `enclosureScheduleRows` twice. Ranked #812 fixes 1–6 not in Nightly.
+
+| Job | JSON.parse | parsePlot (watches off) | sheets after parse |
+| --- | ---: | ---: | ---: |
+| Giant clone, 5,000 devices | 9.4 ms | **78,993 ms** | 258 |
+| Big Hospital, 500 devices | 3.5 ms | **914 ms** | 60 |
+
+Giant is still ~80 s. Big Hospital is faster on this VM than the 1,845 ms in #809 (machine or other Nightly work); it is not the enclosure skip. #812 #809 stay open. Incremental-save sketch on #809 unchanged.
+
+### Pan/zoom #813
+
+Not re-gestured this pass. 1× already 0 long tasks after idle on Pass 8. No close.
+
+### Which issues close
+
+None. #789 already Done; this leak is smaller, not a reopen. #797 #798 #808 #809 #812 #813 stay open.
+
+### Issues this pass
+
+| # | Action |
+| --- | --- |
+| [812](https://github.com/IsaiahCalvo/Plot/issues/812) | [parse still 79 s; ranked skips not in Nightly](https://github.com/IsaiahCalvo/Plot/issues/812#issuecomment-7573245199) |
+| [809](https://github.com/IsaiahCalvo/Plot/issues/809) | [Big Hospital 914 ms; stamp sketch stands](https://github.com/IsaiahCalvo/Plot/issues/809#issuecomment-7573245151) |
+| [789](https://github.com/IsaiahCalvo/Plot/issues/789) | [20 loops +3.5k nodes / 0 extra full paints; stays closed](https://github.com/IsaiahCalvo/Plot/issues/789#issuecomment-7573245149) |
+| [798](https://github.com/IsaiahCalvo/Plot/issues/798) | [preload 15.11 MB; art-bundle 6.5 MB](https://github.com/IsaiahCalvo/Plot/issues/798#issuecomment-7573245140) |
+| [808](https://github.com/IsaiahCalvo/Plot/issues/808) | [still 2 high / 2 moderate](https://github.com/IsaiahCalvo/Plot/issues/808#issuecomment-7573245405) |
