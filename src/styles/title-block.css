@@ -56,8 +56,10 @@
    the fields around it moved over by that line the moment he double-clicked
    (6 to 9 px on a fresh job's blank Site, Address and Systems lines,
    2026-10-21). The negative margin takes the line back out of the layout, so
-   nothing moves until he types; then the text takes its place as it prints. */
-.title-strip.is-editing [data-field]:empty:not(td) {
+   nothing moves until he types; then the text takes its place as it prints.
+   Another firm's name has a fixed height already, so it gains no line: the
+   margin there pulled the brand column up instead. */
+.title-strip.is-editing [data-field]:empty:not(td, .firm) {
   margin-block-end: -1lh;
 }
 
@@ -393,13 +395,15 @@
 
 /* Another firm's name, in the logo's place (print-title-block-parts.ts FIRM_STYLE). */
 .tb-brand .firm {
+  /* The box's full width, whatever is typed: an empty name was 0 wide and grew by the caret's room
+     on double-click, so it moved (item 31). Never clipped (item 34); the print keeps two lines. */
+  align-self: stretch;
   height: 0.68in;
   display: flex;
   align-items: center;
   justify-content: center;
   font: 700 17.2pt/1.08 var(--font-paper);
   text-align: center;
-  overflow: hidden;
 }
 
 .tb-brand .contact {
@@ -411,5 +415,13 @@
   font: 8.6pt/1.12 var(--font-paper);
   width: 3.45in;
   text-align: center;
+}
+
+/* A blank legal line (a new document's) keeps the one line an editable field gets, in view and in
+   the mode alike, and gives it back with the margin: it takes no room, as on the print, and its box
+   does not grow on double-click (item 31). */
+.tb-brand .legal:empty {
+  min-height: 1lh;
+  margin-block-end: -1lh;
 }
 

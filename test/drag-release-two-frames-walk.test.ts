@@ -86,7 +86,7 @@ describe("the release of a Device drag, in the browser", () => {
       const marks = [...document.querySelectorAll<HTMLElement>("[data-device-layer] > .device-mark[data-device-id]")];
       const boxes = marks.map((el) => ({ id: el.dataset.deviceId!, box: (el.querySelector(".figure-svg") ?? el).getBoundingClientRect() }));
       const seen = boxes.find(({ box }) => box.left > 420 && box.right < 950 && box.top > 200 && box.bottom < 700 && document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.closest(".device-mark") !== null);
-      return seen ? { id: seen.id, x: seen.box.left + seen.box.width / 2, y: seen.box.top + seen.box.height / 2 } : null;
+      return seen ? { id: seen.id, x: seen.box.left + seen.box.width / 2, y: seen.box.top + seen.box.height / 2, left: Math.round(seen.box.left), top: Math.round(seen.box.top) } : null;
     });
     expect(mark).not.toBeNull();
     await page.evaluate((id) => {
@@ -97,10 +97,11 @@ describe("the release of a Device drag, in the browser", () => {
         const box = (el.querySelector(".figure-svg") ?? el).getBoundingClientRect();
         return { x: Math.round(box.left), y: Math.round(box.top) };
       };
+      // The whole page, not the desk as it was: the press picks the Device, and that paint puts a new desk in place.
       new MutationObserver((records) => {
         if (!seen.up) return;
         for (const record of records) for (const node of record.addedNodes) if (node instanceof Element && node.matches("[data-view-cone-layer]")) seen.cones.push(performance.now());
-      }).observe(document.querySelector("[data-desk]")!, { childList: true, subtree: true });
+      }).observe(document.body, { childList: true, subtree: true });
       window.addEventListener(
         "pointerup",
         () => {
@@ -127,7 +128,9 @@ describe("the release of a Device drag, in the browser", () => {
     expect(seen.frames.length).toBe(30);
     // Set down where it was dropped in the first frame after the release, and still from then on.
     const first = seen.frames[0]!;
-    expect(Math.abs(first.x - (mark!.x + 36)) + Math.abs(first.y - (mark!.y + 24))).toBeLessThan(40);
+    // Its corner against its corner before the drag (the old check set the corner against the middle, so a
+    // bigger figure failed it however true the drop was).
+    expect(Math.abs(first.x - (mark!.left + 36)) + Math.abs(first.y - (mark!.top + 24))).toBeLessThan(40);
     expect(seen.frames.every((frame) => frame.x === first.x && frame.y === first.y)).toBe(true);
     // The camera views were drawn again only after a frame had gone to the screen, not inside the release.
     expect(seen.cones.length).toBeGreaterThan(0);

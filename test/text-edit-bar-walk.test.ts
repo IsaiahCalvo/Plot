@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Browser, Page } from "playwright";
 import { launchChromium } from "./launch-chromium.ts";
 // @ts-expect-error: plain ES module walk helpers
-import { openJob } from "../scripts/lib/oss-walk-kit.mjs";
+import { boxNow, openJob } from "../scripts/lib/oss-walk-kit.mjs";
 // @ts-expect-error: plain ES module walk helpers
 import { readJob, resetViewportJob, sheetOf } from "../scripts/lib/viewport-owns-kit.mjs";
 
@@ -78,7 +78,8 @@ describe("typing in place, with the text bar beside the words", () => {
     const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     await openJob(page, baseUrl);
     await page.evaluate(() => document.querySelector<HTMLElement>('[data-desk-tool="text"]')!.click());
-    const frame = (await page.locator("[data-desk] [data-viewport]").boundingBox())!;
+    // The tool's own repaint swaps the desk, so a box read from the old frame came back null.
+    const frame = await boxNow(page, "[data-desk] [data-viewport]");
     await page.mouse.click(frame.x + frame.width * 0.3, frame.y + frame.height * 0.45);
     await page.keyboard.type("Lobby note");
     await page.keyboard.press("Escape");

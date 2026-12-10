@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Browser, Page } from "playwright";
 import { launchChromium } from "./launch-chromium.ts";
 // @ts-expect-error: plain ES module walk helpers
-import { openJob } from "../scripts/lib/oss-walk-kit.mjs";
+import { armDockTool, boxNow, openJob } from "../scripts/lib/oss-walk-kit.mjs";
 // @ts-expect-error: plain ES module walk helpers
 import { resetViewportJob } from "../scripts/lib/viewport-owns-kit.mjs";
 
@@ -45,12 +45,12 @@ function seen(page: Page): Promise<Seen> {
 
 /** A point in the Viewport, as fractions of its box. */
 async function at(page: Page, fx: number, fy: number): Promise<{ x: number; y: number }> {
-  const box = (await page.locator("[data-desk] [data-viewport]").boundingBox())!;
+  const box = await boxNow(page, "[data-desk] [data-viewport]");
   return { x: box.x + box.width * fx, y: box.y + box.height * fy };
 }
 
 async function drawDimension(page: Page): Promise<void> {
-  await page.click("[data-desk-tool=dimension]");
+  await armDockTool(page, "dimension");
   const a = await at(page, 0.3, 0.12);
   const b = await at(page, 0.5, 0.12);
   const c = await at(page, 0.5, 0.08);
@@ -212,7 +212,7 @@ describe("annotation tools, in the browser", () => {
     };
     expect(await focus()).toBe("sheet");
     const before = await frame();
-    await page.click("[data-desk-tool=line]");
+    await armDockTool(page, "line");
     await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
     expect(await frame()).toBe(before);
     const a = await at(page, 0.3, 0.1);
@@ -759,7 +759,7 @@ describe("annotation tools, in the browser", () => {
 
   it("Measure leaves nothing painted when it goes back to Select", async () => {
     const page = await open();
-    await page.click("[data-desk-tool=measure]");
+    await armDockTool(page, "measure");
     const a = await at(page, 0.3, 0.12);
     const b = await at(page, 0.5, 0.12);
     await page.mouse.click(a.x, a.y);

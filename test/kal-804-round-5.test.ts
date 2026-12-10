@@ -148,8 +148,9 @@ describe("item 4: camera detail words (Del Campo N1, N2, N3)", () => {
     const svg = await drawn("D", one);
     expect(svg).not.toContain("each way to mount");
     expect(svg).not.toMatch(/>Notes?:</);
-    // Two mounts drawn (recessed and surface): Schneider's note sends you to the Camera Schedule.
-    expect((await shown("D", two)).notesAsPrinted).toEqual(["Reference to the Camera Schedule for mounting type."]);
+    // Two mounts drawn (recessed and surface): Schneider's note sends you to the Camera Schedule, by the Page it
+    // prints on: a short one rides G01 in a job with no N Section (issue 843, 6954cefe5).
+    expect((await shown("D", two)).notesAsPrinted).toEqual(["Reference to Page G01 for mounting type."]);
   }, 180_000);
 
   it("draws an EDC wall camera on P3 with EDC's words, and leaves Schneider's P3 as he drew it", async () => {

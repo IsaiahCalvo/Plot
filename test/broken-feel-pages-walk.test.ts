@@ -104,8 +104,8 @@ describe("keys on the pages Plot draws, in the browser", () => {
     child?.kill();
   });
 
-  async function open(): Promise<Page> {
-    writeFileSync(jobFile, saved);
+  async function open(job = saved): Promise<Page> {
+    writeFileSync(jobFile, job);
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     await openJob(page, baseUrl);
@@ -114,7 +114,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
 
   it("an arrow key on a schedule page does not move the picked Device on its plan", async () => {
     const page = await open();
-    await openSheet(page, "N1");
+    await openSheet(page, "G7");
     await pickRow(page);
     expect(await undoLabel(page)).toBe("Nothing to undo");
     for (const key of ["ArrowRight", "ArrowDown", "Shift+ArrowLeft"]) await page.keyboard.press(key);
@@ -138,7 +138,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
   for (const [name, mod] of [["Windows keys", "Control"], ["Mac keys", "Meta"]] as const) {
     it(`Copy takes a row picked on a schedule page, and Duplicate says where its Device is (${name})`, async () => {
       const page = await open();
-      await openSheet(page, "N1");
+      await openSheet(page, "G7");
       await pickRow(page);
       const toast = (): Promise<string> => page.evaluate(() => document.querySelector(".toast")?.textContent?.trim() ?? "");
 
@@ -483,7 +483,11 @@ describe("keys on the pages Plot draws, in the browser", () => {
   }, 120_000);
 
   it("the action search finds the Next card's step, so the keys reach it without forty Tabs", async () => {
-    const page = await open();
+    // The sample school is ready to issue, and Issue has no card (it is the header's button): B01 with
+    // its scale wiped has a step to take, "Set the scale".
+    const job = JSON.parse(saved);
+    for (const section of job.sections) for (const sheet of section.sheets) if (sheet.id === "B1") delete sheet.viewport.drawingScale;
+    const page = await open(JSON.stringify(job));
     await openSheet(page, "B1");
     const card = page.locator(".pp-next-btn:visible").first();
     await card.waitFor();
@@ -1127,8 +1131,11 @@ describe("keys on the pages Plot draws, in the browser", () => {
   it("Undo of Duplicate goes back to the Sheet it was copied from, and the copy's card asks for no floor plan", async () => {
     const page = await open();
     await openSheet(page, "G2");
+    const before = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-sheet-tab]")].map((tab) => tab.dataset.sheetTab ?? ""));
     await page.locator(".props-panel button:visible").filter({ hasText: "Duplicate" }).first().click();
-    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === "G7");
+    // The copy opens on a tab of its own (G08 here: the Section already runs to G07).
+    await page.waitForFunction((had) => { const id = document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? ""; return id !== "G2" && id !== "" && !had.includes(id); }, before);
+    const copy = await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")!.dataset.sheetId!);
     // The copy holds the wall layout as Shapes: its card asked for "this floor's plan", as if it were a blank floor.
     const card = await page.evaluate(() => document.querySelector<HTMLElement>(".props-panel")!.innerText);
     expect(card).not.toMatch(/Place this floor's plan/);
@@ -1136,7 +1143,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     // It opened H01, the tab that took G07's place, not G02 where the copy was made.
     await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === "G2", undefined, { timeout: 5000 });
     await page.keyboard.press("Control+y");
-    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === "G7", undefined, { timeout: 5000 });
+    await page.waitForFunction((id) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === id, copy, { timeout: 5000 });
     await page.context().close();
   }, 120_000);
 
