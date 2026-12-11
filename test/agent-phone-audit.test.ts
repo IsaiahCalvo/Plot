@@ -46,7 +46,7 @@ it("keeps key focus inside an open device sheet during a desk repaint", () => {
   vi.stubGlobal("document", { activeElement: { closest } });
   try {
     focusDeskForKeys(desk);
-    expect(closest).toHaveBeenCalledWith("[data-device-card]");
+    expect(closest).toHaveBeenCalledWith("[data-device-card], [data-text-editor]");
     expect(focus).not.toHaveBeenCalled();
     closest.mockReturnValue(null);
     focusDeskForKeys(desk);

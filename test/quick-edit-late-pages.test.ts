@@ -81,7 +81,8 @@ describe("a quick edit on the plan, settled a moment later", () => {
     // The revision still lists every Sheet it went out on, the Board Schedule's among them.
     expect(late.issues).toEqual(full.issues);
     expect(plain(late)).toBe(plain(full));
-  }, 60000);
+    // 140 whole edits on the school: 40 s alone on the cloud box, past 60 s beside three other files on GitHub (PR 912).
+  }, 120_000);
 
   it("a pick made while the pages are owed holds them too, and the settle is still the full job", () => {
     // A drag's release is a move and then a pick (main.ts moveDevices). The pick worked in full

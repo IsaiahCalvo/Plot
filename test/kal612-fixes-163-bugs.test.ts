@@ -45,10 +45,15 @@ describe("a reader swapped twice by --as keeps its voltage (job 01 bug 1)", () =
 });
 
 describe("the H01 page of a 16-door Mercury panel (job 01 bugs 2 to 5)", () => {
-  const job = () => panelJob(panelJobDoc(16, BUILTIN_A1));
+  // Worked out once for the four checks: each call laid the 16-door panel out afresh, about 1.5 s,
+  // and a check made up to three of them, past the 5 s limit on GitHub (PR 912).
+  let laid: ReturnType<typeof panelJob> | undefined;
+  const job = () => (laid ??= panelJob(panelJobDoc(16, BUILTIN_A1)));
+  let drawn: ReturnType<typeof panelPageDrawing> | undefined;
   const drawing = () => {
+    if (drawn) return drawn;
     const page = panelPages(job(), () => null, 11).find((p) => p.kind === "type")!;
-    return panelPageDrawing(job(), page, 17, 11, () => null);
+    return (drawn = panelPageDrawing(job(), page, 17, 11, () => null));
   };
   const words = () => drawing().prims.flatMap((p) => (p.t === "text" ? [p] : []));
 

@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Browser, Page } from "playwright";
 import { launchChromium } from "./launch-chromium.ts";
 // @ts-expect-error: plain ES module walk helpers
-import { openJob } from "../scripts/lib/oss-walk-kit.mjs";
+import { boxNow, openJob } from "../scripts/lib/oss-walk-kit.mjs";
 // @ts-expect-error: plain ES module walk helpers
 import { resetViewportJob } from "../scripts/lib/viewport-owns-kit.mjs";
 import { TEST_PICTURE } from "./test-picture.ts";
@@ -108,7 +108,7 @@ describe("nothing feels broken, in the browser", () => {
       const page = await open();
       const home = (await seen(page)).sheet;
       await enterViewport(page);
-      const mark = (await page.locator(".device-layer .device-mark").first().boundingBox())!;
+      const mark = await boxNow(page, ".device-layer .device-mark");
       await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
       await page.waitForSelector(".device-mark.is-selected");
       const before = (await seen(page)).devices;
@@ -139,7 +139,8 @@ describe("nothing feels broken, in the browser", () => {
       const first = page.locator(".device-layer .device-mark").first();
       const id = (await first.getAttribute("data-device-id"))!;
       const left = (): Promise<string> => page.evaluate((deviceId) => document.querySelector<HTMLElement>(`.device-mark[data-device-id="${deviceId}"]`)?.style.left ?? "", id);
-      const mark = (await first.boundingBox())!;
+      // Read in one go: a repaint can swap the mark between finding it and measuring it.
+      const mark = await boxNow(page, `.device-layer .device-mark[data-device-id="${id}"]`);
       await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
       await page.waitForSelector(".device-mark.is-selected");
       const start = await left();
@@ -171,8 +172,7 @@ describe("nothing feels broken, in the browser", () => {
     await page.locator('[data-canvas-item="split-columns"]').click();
     await page.waitForSelector("[data-split-pane]:not(.is-active) [data-split-body]");
     await enterViewport(page);
-    const first = page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").first();
-    const mark = (await first.boundingBox())!;
+    const mark = await boxNow(page, "[data-desk]:not(.sp-desk) .device-layer .device-mark");
     await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
     await page.waitForSelector(".device-mark.is-selected");
     await page.keyboard.press("ArrowRight");

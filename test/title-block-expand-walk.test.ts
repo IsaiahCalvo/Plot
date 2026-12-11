@@ -4,7 +4,8 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { chromium, type Browser, type Page } from "playwright";
+import { type Browser, type Page } from "playwright";
+import { launchChromium } from "./launch-chromium.ts";
 // @ts-expect-error: plain ES module walk helpers, shared with scripts/title-block-expand-look.mjs
 import { openJob } from "../scripts/lib/oss-walk-kit.mjs";
 // @ts-expect-error: plain ES module walk helpers
@@ -51,7 +52,7 @@ describe("Title block Expand, in the browser", () => {
       if (await fetch(`${baseUrl}/api/jobs-root`).then((r) => r.ok, () => false)) break;
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
-    browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" }).catch(() => chromium.launch());
+    browser = await launchChromium();
   }, 120_000);
 
   afterAll(async () => {

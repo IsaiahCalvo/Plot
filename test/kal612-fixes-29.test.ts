@@ -55,11 +55,14 @@ function fresh(name: string): string {
 type Box = { slot: string; tag: string; kind: string; model: string; description: string; by: string; where: string };
 const boxes = async (job: string, closet = "MDF"): Promise<Box[]> => ((await plot("gear", "list", job, closet)).closets as { boxes: Box[] }[])[0]!.boxes;
 
+// The checks that run plot commands open and save the whole sample school on each one: up to 3.4 s alone,
+// past 5 s beside other files on GitHub (PR 912). Each of them has its own 30 s.
 beforeAll(() => {
   root = mkdtempSync(path.join(tmpdir(), "plot-fixes-29-"));
   school = sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"));
   fresh(JOB);
-});
+  // The sample school takes 7 s to build when no file before this one built it (scripts/demo/sample-cache.ts).
+}, 60_000);
 
 afterAll(() => {
   if (root) rmSync(root, { recursive: true, force: true });
@@ -90,7 +93,7 @@ describe("item 1: the owner's existing gear names no made-up model (job 03 bug 1
     // A model he names still wins.
     await plot("gear", "set", job, "MDF", "UPS-1", "--model", "SMT3000RM2U");
     expect((await boxes(job)).find((b) => b.tag === "UPS-1")!.model).toBe("SMT3000RM2U");
-  });
+  }, 30_000);
 });
 
 describe("item 2: land-all leaves the owner's switch ports to the owner (job 03 bug 2)", () => {
@@ -108,7 +111,7 @@ describe("item 2: land-all leaves the owner's switch ports to the owner (job 03 
     expect(endText(lists(true) as never, { kind: "port", equipmentId: sw.id, port: "" })).toBe(`${sw.name}, port by owner IT`);
     expect(endText(lists(false) as never, { kind: "port", equipmentId: sw.id, port: "" })).toBe(`${sw.name}, port not chosen`);
     expect(OWNER_PORT).toBe("port by owner IT");
-  });
+  }, 30_000);
 });
 
 describe("item 3: a store's rooms are indoors (job 04 bug 1)", () => {
@@ -147,7 +150,7 @@ describe("item 5: a rack NVR swaps to the shelf recorder, and says so (job 04 bu
     expect(await refused("gear", "set", job, "MDF", "NVR-1", "--model", "NVRRL")).toMatch(/take this one out \(plot gear hide <job> "MDF[^"]*" NVR-1\): the rack NVR comes back/);
     await plot("gear", "hide", job, "MDF", "NVR-1");
     expect((await boxes(job)).filter((b) => b.kind === "nvr").map((b) => b.where)).toEqual(["rack"]);
-  });
+  }, 30_000);
 
   it("gear add NVRSFL says the rack NVR is off", async () => {
     const job = fresh("Recorder add");
@@ -155,7 +158,7 @@ describe("item 5: a rack NVR swaps to the shelf recorder, and says so (job 04 bu
     expect(reply.note).toMatch(/^NVR-1 is now the NVR-SFL-1-20TB-V8, on a wall shelf\. The rack NVR is off\./);
     // A box that is no recorder adds with no note.
     expect((await plot("gear", "add", job, "MDF", "FE")).note).toBeUndefined();
-  });
+  }, 30_000);
 });
 
 describe("item 6: purge and schedule show (job 04 bugs 5 and 6)", () => {
@@ -171,7 +174,7 @@ describe("item 6: purge and schedule show (job 04 bugs 5 and 6)", () => {
     const all = (Array.isArray(listed) ? listed : (listed as { devices: unknown[] }).devices) as { device: string; typical: string | null }[];
     const device = all.find((one) => one.device === "C-1-90")!;
     expect(device.typical).toMatch(/^N\d+$/);
-  });
+  }, 30_000);
 
   it("lists rows in the sort the printed page uses", async () => {
     const job = fresh("Sorted");
@@ -181,7 +184,7 @@ describe("item 6: purge and schedule show (job 04 bugs 5 and 6)", () => {
       const tags = rows.filter((row) => (row.group ?? "") === group).map((row) => row.cells.Tag!);
       expect(tags, group).toEqual([...tags].sort((a, b) => b.localeCompare(a, "en", { numeric: true })));
     }
-  });
+  }, 30_000);
 });
 
 describe("item 7: old markers baked into a picture plan (job 03 gap 7)", () => {
@@ -190,7 +193,7 @@ describe("item 7: old markers baked into a picture plan (job 03 gap 7)", () => {
     expect(pictures.length).toBeGreaterThan(0);
     const rows = await planMarksRows(pictures, "School");
     expect(rows[0]!.note).toContain('plot shape wipeout "School"');
-  });
+  }, 30_000);
 });
 
 describe("items 8, 9 and 11: the i-PRO U line, the pendant and the square box", () => {
@@ -227,7 +230,7 @@ describe("items 8, 9 and 11: the i-PRO U line, the pendant and the square box", 
     const found = (await plot("block", "find", JOB, "U15501")) as { library?: { code: string }[]; hint: string };
     expect(found.library?.map((one) => one.code)).toContain("Q15");
     expect(found.hint).toContain("--typical Q15");
-  });
+  }, 30_000);
 });
 
 describe("item 10: older Verkada models and PTZs say so on device add (job 03 gap 2)", () => {
@@ -242,5 +245,5 @@ describe("item 10: older Verkada models and PTZs say so on device add (job 03 ga
     expect(current.olderModels).toBeUndefined();
     expect(current.ptz).toBeUndefined();
     expect((await plot("device", "add", job, "--block", "CP52-E", "--sheet", "B01", "--at", "12,10")).ptz).toBe(PTZ_HINT);
-  });
+  }, 30_000);
 });
