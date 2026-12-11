@@ -18,5 +18,7 @@ export default defineConfig({
     environment: "node",
     include: ["test/**/*.test.ts"],
     setupFiles: ["test/setup-platform.ts"],
+    // The sample jobs are built once a run and read back by every later test file (scripts/demo/sample-cache.ts).
+    globalSetup: ["test/sample-cache-setup.ts"],
   },
 });
