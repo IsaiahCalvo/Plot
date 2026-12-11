@@ -66,8 +66,13 @@ jobs:
       # every test a change reaches (--changed) was measured on a normal
       # change: 439 of 542 files, over 8 minutes on four cores, so it saves
       # almost nothing over the whole suite.
+      # Skipped when the whole suite runs (below): it runs these files too. A pull request that touched
+      # 25 walk files ran them here past the 10-minute limit while the shards ran them again (PR 912).
       - name: Tests this pull request adds or edits
-        if: github.event_name == 'pull_request'
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.draft == true &&
+          !contains(github.event.pull_request.labels.*.name, 'full tests')
         run: |
           mapfile -t files < <(git diff --name-only --diff-filter=ACMR HEAD^1 HEAD -- 'test/**/*.test.ts' 'test/*.test.ts' | sort -u)
           if [ "${#files[@]}" -eq 0 ]; then echo "No test files changed."; exit 0; fi
