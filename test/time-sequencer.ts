@@ -19,18 +19,26 @@ export class TimeSequencer extends BaseSequencer {
     return seconds[name] ?? median;
   }
 
-  /** Longest first, each file to the shard with the least time so far; ties go by name, so every shard sees the same split. */
+  /**
+   * Longest first, each file to the shard with the least time so far; ties go by name, so every shard
+   * sees the same split. Each group (the plain tests, the browser walks) is split on its own, since the
+   * groups run one after the other.
+   */
   override async shard(files: TestSpecification[]): Promise<TestSpecification[]> {
     const { index, count } = this.ctx.config.shard!;
-    const named = files.map((spec) => ({ spec, name: path.relative(this.ctx.config.root, spec.moduleId), time: this.secondsOf(spec) }));
-    named.sort((a, b) => b.time - a.time || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-    const totals = new Array<number>(count).fill(0);
     const mine: TestSpecification[] = [];
-    for (const file of named) {
-      let least = 0;
-      for (let i = 1; i < count; i += 1) if (totals[i]! < totals[least]!) least = i;
-      totals[least]! += file.time;
-      if (least === index - 1) mine.push(file.spec);
+    for (const project of [...new Set(files.map((spec) => spec.project.name))].sort()) {
+      const named = files
+        .filter((spec) => spec.project.name === project)
+        .map((spec) => ({ spec, name: path.relative(this.ctx.config.root, spec.moduleId), time: this.secondsOf(spec) }));
+      named.sort((a, b) => b.time - a.time || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+      const totals = new Array<number>(count).fill(0);
+      for (const file of named) {
+        let least = 0;
+        for (let i = 1; i < count; i += 1) if (totals[i]! < totals[least]!) least = i;
+        totals[least]! += file.time;
+        if (least === index - 1) mine.push(file.spec);
+      }
     }
     return mine;
   }

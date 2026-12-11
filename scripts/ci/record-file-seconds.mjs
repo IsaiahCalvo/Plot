@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 const seconds = {};
-const line = /[✓❯×] (test\/\S+\.test\.ts) \([^)]*\) (\d+)ms/g;
+const line = /[✓❯×] (?:\|\S+\| )?(test\/\S+\.test\.ts) \([^)]*\) (\d+)ms/g;
 for (const file of process.argv.slice(2)) {
   const text = readFileSync(file, "utf8").replace(/\x1b\[[0-9;]*m/g, "");
   for (const [, name, ms] of text.matchAll(line)) {
