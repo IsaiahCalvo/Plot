@@ -50,6 +50,19 @@ async function openSheet(page: Page, id: string): Promise<void> {
  * over it, not the first with those words on the Page.
  */
 async function cellPoint(page: Page, header: string, row = 1, kind = ""): Promise<{ x: number; y: number }> {
+  // The Page glides when the table below it shuts or the fit changes: read the cell until it stands still,
+  // or a double-click lands where the cell was (run 48694169884, G1).
+  let last = await cellPointNow(page, header, row, kind);
+  for (let tries = 0; tries < 40; tries += 1) {
+    await page.waitForTimeout(60);
+    const now = await cellPointNow(page, header, row, kind);
+    if (Math.abs(now.x - last.x) < 0.5 && Math.abs(now.y - last.y) < 0.5) return now;
+    last = now;
+  }
+  return last;
+}
+
+async function cellPointNow(page: Page, header: string, row: number, kind: string): Promise<{ x: number; y: number }> {
   return page.evaluate(([words, n, table]) => {
     const scope = table ? `[data-row-schedule="${table}"]` : "";
     const hit = document.querySelector<SVGRectElement>(`[data-desk] rect.ds-hit${scope}[data-row-n="${n}"]`);
