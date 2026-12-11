@@ -2,6 +2,7 @@ import { defineConfig } from "vitest/config";
 import { plotLocalApi } from "./src/node/local-api.ts";
 import { browserActionCatalog } from "./src/agent/actions-catalog.ts";
 import { buildIdDefine } from "./build-id.config.ts";
+import { TimeSequencer } from "./test/time-sequencer.ts";
 
 export default defineConfig({
   define: buildIdDefine,
@@ -20,5 +21,7 @@ export default defineConfig({
     setupFiles: ["test/setup-platform.ts"],
     // The sample jobs are built once a run and read back by every later test file (scripts/demo/sample-cache.ts).
     globalSetup: ["test/sample-cache-setup.ts"],
+    // Shards split by measured time, longest files first (test/time-sequencer.ts).
+    sequence: { sequencer: TimeSequencer },
   },
 });

@@ -36,8 +36,14 @@ export async function resetJob(baseUrl) {
 
 export async function openJob(page, baseUrl) {
   await gotoApp(page, baseUrl);
-  await page.evaluate(() => sessionStorage.clear());
-  await reloadApp(page);
+  // A page reused from an earlier walk may have reopened its last job from sessionStorage: forget
+  // it and load again, to land on Home. A page in a fresh context has nothing stored (boot writes
+  // neither storage), so the second load would boot the same app again: skip it. On the dev server
+  // a load costs about 4 s, paid by every test that opens a job (PR 912).
+  if (await page.evaluate(() => sessionStorage.length > 0)) {
+    await page.evaluate(() => sessionStorage.clear());
+    await reloadApp(page);
+  }
   const documents = page.locator('[data-home-view="documents"]');
   if (await documents.isVisible()) await documents.click();
   // Home's rows open on a double-click (Survey's way, KAL-907); the older
