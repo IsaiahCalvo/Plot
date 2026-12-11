@@ -5,12 +5,17 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 const seconds = {};
-const line = /[✓❯×] (?:\|\S+\| )?(test\/\S+\.test\.ts) \([^)]*\) (\d+)ms/g;
+// "✓ test/x.test.ts (3 tests) 120ms", or with the project's name before it: "✓  plain  test/x.test.ts ...".
+const line = /[✓❯×]\s+(?:\|?[\w-]+\|?\s+)?(test\/\S+\.test\.ts) \([^)]*\) (\d+)ms/g;
 for (const file of process.argv.slice(2)) {
   const text = readFileSync(file, "utf8").replace(/\x1b\[[0-9;]*m/g, "");
   for (const [, name, ms] of text.matchAll(line)) {
     seconds[name] = Math.max(seconds[name] ?? 0, Math.round(Number(ms) / 100) / 10);
   }
+}
+if (Object.keys(seconds).length === 0) {
+  console.error("No test file times in those logs: test/file-seconds.json is left as it was.");
+  process.exit(1);
 }
 const sorted = Object.fromEntries(Object.entries(seconds).sort(([a], [b]) => (a < b ? -1 : 1)));
 writeFileSync("test/file-seconds.json", JSON.stringify(sorted, null, 1) + "\n");
