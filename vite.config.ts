@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import { configDefaults, defineConfig } from "vitest/config";
 import { plotLocalApi } from "./src/node/local-api.ts";
 import { browserActionCatalog } from "./src/agent/actions-catalog.ts";
@@ -25,9 +26,10 @@ export default defineConfig({
     globalSetup: ["test/sample-cache-setup.ts"],
     // Shards split by measured time, longest files first (test/time-sequencer.ts).
     sequence: { sequencer: TimeSequencer },
-    // The plain tests first, then the browser walks two at a time (test/walk-files.ts says why).
+    // The plain tests first, one per core (no browser runs beside them), then the browser walks two at a
+    // time (test/walk-files.ts says why).
     projects: [
-      { extends: true, test: { name: "plain", include: ["test/**/*.test.ts"], exclude: [...configDefaults.exclude, ...walks], sequence: { groupOrder: 0 } } },
+      { extends: true, test: { name: "plain", include: ["test/**/*.test.ts"], exclude: [...configDefaults.exclude, ...walks], maxWorkers: availableParallelism(), sequence: { groupOrder: 0 } } },
       { extends: true, test: { name: "walks", include: walks, maxWorkers: 2, sequence: { groupOrder: 1 } } },
     ],
   },

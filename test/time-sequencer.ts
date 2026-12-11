@@ -12,6 +12,10 @@ import { BaseSequencer, type TestSpecification } from "vitest/node";
 const seconds: Record<string, number> = JSON.parse(readFileSync(path.join(import.meta.dirname, "file-seconds.json"), "utf8"));
 const known = Object.values(seconds).sort((a, b) => a - b);
 const median = known[Math.floor(known.length / 2)] ?? 1;
+// What vitest's "(N tests) T ms" leaves out: loading each file's modules, some 2 to 3 s of a worker per
+// file on GitHub (run 48704664163: 1,206 s of imports for a shard of 575 files). Without it the shard
+// with the most small files ran 5 minutes longer than the others.
+const LOAD_SECONDS = 2.5;
 
 export class TimeSequencer extends BaseSequencer {
   private secondsOf(spec: TestSpecification): number {
@@ -30,7 +34,7 @@ export class TimeSequencer extends BaseSequencer {
     for (const project of [...new Set(files.map((spec) => spec.project.name))].sort()) {
       const named = files
         .filter((spec) => spec.project.name === project)
-        .map((spec) => ({ spec, name: path.relative(this.ctx.config.root, spec.moduleId), time: this.secondsOf(spec) }));
+        .map((spec) => ({ spec, name: path.relative(this.ctx.config.root, spec.moduleId), time: this.secondsOf(spec) + LOAD_SECONDS }));
       named.sort((a, b) => b.time - a.time || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
       const totals = new Array<number>(count).fill(0);
       for (const file of named) {
