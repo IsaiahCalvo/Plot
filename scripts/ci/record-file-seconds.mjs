@@ -7,7 +7,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 const seconds = {};
 const line = /[✓❯×] (test\/\S+\.test\.ts) \([^)]*\) (\d+)ms/g;
 for (const file of process.argv.slice(2)) {
-  for (const [, name, ms] of readFileSync(file, "utf8").matchAll(line)) {
+  const text = readFileSync(file, "utf8").replace(/\x1b\[[0-9;]*m/g, "");
+  for (const [, name, ms] of text.matchAll(line)) {
     seconds[name] = Math.max(seconds[name] ?? 0, Math.round(Number(ms) / 100) / 10);
   }
 }
