@@ -1,5 +1,6 @@
 // Review 7 leftovers, items 5 and 6: Tab from a fresh page walks the chrome in
-// visual order, and the revisions list works by mouse and by keyboard alone.
+// visual order from the open Page's tab (it began at the rail until #795), and
+// the revisions list works by mouse and by keyboard alone.
 import { reloadApp } from "./app-boot.mjs";
 
 const where = (page) => page.evaluate(() => {
@@ -15,15 +16,18 @@ const ORDER = ["rail", "left-panel", "tabs", "desk", "dock", "right-panel", "sta
 
 export async function checkTabOrder(ctx, page, width) {
   const parts = [];
+  let startsAtPage = false;
   for (let i = 0; i < 120; i += 1) {
     await page.keyboard.press("Tab");
+    // The first Tab from the desk that took the focus by itself goes to the open Page's tab (#795, tab-start.ts).
+    if (i === 0) startsAtPage = await page.evaluate(() => document.activeElement?.matches('[data-sheet-tab][aria-selected="true"]') ?? false);
     const at = await where(page);
     if (at.part === "body") break;
     if (parts[parts.length - 1] !== at.part) parts.push(at.part);
   }
   const ranks = parts.map((part) => ORDER.indexOf(part === "status" ? "right-panel" : part)).filter((rank) => rank >= 0);
   const inOrder = ranks.every((rank, i) => i === 0 || rank >= ranks[i - 1]);
-  const first = width < 500 ? true : parts[0] === "rail";
+  const first = width < 500 ? true : parts[0] === "tabs" && startsAtPage && ["desk", "dock", "right-panel"].every((part) => parts.includes(part));
   ctx.report(`tab-visual-order-${width}`, first && inOrder, { parts });
 }
 

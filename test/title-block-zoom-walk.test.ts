@@ -239,6 +239,9 @@ describe("the big title block: zoom like a Viewport, and the job number", () => 
     const byButton = await facts(page);
     expect(byButton.scale / beforeButton.scale).toBeCloseTo(1.25, 3);
     expect(byButton.deskZoom).toBe(fit.deskZoom);
+    // The readout shuts its menu again, as a hand would, so the pinches below land on the card, not on the menu's rows.
+    await page.click("[data-zoom-readout]");
+    await page.waitForFunction(() => document.querySelector<HTMLElement>(".zoom-menu")?.hidden !== false);
 
     // Ctrl 0 is the fit again, in the middle.
     await page.keyboard.press("Control+0");
