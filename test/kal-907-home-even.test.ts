@@ -57,7 +57,8 @@ describe("Home's head is one height on every page and while loading", () => {
     expect(bandOf(pages["documents loading"])).toMatch(/<p class="home-count landing-count num"><\/p>/);
     expect(bandOf(pages["documents empty"])).toContain(">0 documents<");
     expect(bandOf(pages.projects)).toContain(">1 project<");
-    expect(bandOf(pages["a picked project"])).toContain(">2 documents<");
+    // Survey's Projects head counts the projects, with one picked too (KAL-907).
+    expect(bandOf(pages["a picked project"])).toContain(">1 project<");
     expect(bandOf(pages["projects loading"])).toMatch(/<p class="home-count landing-count num"><\/p>/);
     expect(bandOf(pages.blocks)).toMatch(/>\d+ blocks?</);
     expect(bandOf(pages.typicals)).toMatch(/>\d+ typicals?</);
@@ -70,17 +71,18 @@ describe("Home's head is one height on every page and while loading", () => {
     }
     expect(headOf(pages["documents loading"])).not.toMatch(/data-landing-search[^>]*disabled/);
     expect(headOf(pages["documents empty"])).toMatch(/data-landing-search[^>]*disabled/);
-    expect(headOf(pages.projects)).toMatch(/data-landing-search[^>]*disabled/);
-    expect(headOf(pages["a picked project"])).not.toMatch(/data-landing-search[^>]*disabled/);
+    // Projects searches its projects, as Survey's "Search projects", picked or not.
+    expect(headOf(pages.projects)).toMatch(/data-home-project-search[^>]*placeholder="Search projects"/);
+    expect(headOf(pages.projects)).not.toMatch(/data-home-project-search[^>]*disabled/);
+    expect(headOf(pages["a picked project"])).not.toMatch(/data-home-project-search[^>]*disabled/);
   });
 
-  it("puts the way back to Projects in the count's band, not in a row of its own above the head", () => {
+  it("keeps the head as Projects when one is picked: no crumb, the name is in the card's own head", () => {
     const html = pages["a picked project"];
-    expect(html).not.toContain("home-breadcrumb");
-    expect(bandOf(html)).toContain('aria-label="Breadcrumb"');
-    expect(bandOf(html)).toContain('data-home-view="projects"');
-    expect(html.indexOf('aria-label="Breadcrumb"')).toBeGreaterThan(html.indexOf('<header class="home-head">'));
-    expect(bandOf(pages.projects)).not.toContain("Breadcrumb");
+    expect(html).not.toContain("Breadcrumb");
+    expect(html).not.toContain("home-crumb");
+    expect(headOf(html)).toMatch(/<h1 class="landing-title" tabindex="-1">Projects<\/h1>/);
+    expect(headOf(html)).toBe(headOf(pages.projects));
   });
 
   it("sizes the head as Survey's: 12/18/8, a 20px title on its own line, the band 22px tall 6px under it", () => {
@@ -91,7 +93,7 @@ describe("Home's head is one height on every page and while loading", () => {
     expect(prop(".home-count-band", "margin-top")).toBe("6px");
     expect(prop(".home-head-actions", "gap")).toBe("6px");
     expect(prop(".home-head-actions", "min-height")).toBe("28px");
-    expect(prop("#app .home-crumb-btn", "height")).toBe("22px");
+    expect(css).not.toContain("home-crumb");
     expect(css).not.toMatch(/\.home-head-actions:empty \{ display: none; \}/);
   });
 });

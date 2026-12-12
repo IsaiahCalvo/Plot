@@ -40,7 +40,7 @@ import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, 
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { openSaveJobTemplate } from "./shell/job-template-save.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTemplateStartHtml, pickedJobTemplate, pickHomeTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
-import { bindHomeLibrary, homeProjects, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
+import { bindHomeLibrary, homeProjects, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
 import { fillHomePreviews, homePagePicture } from "./shell/home-preview.ts";
 import { showHomeImport } from "./shell/home-import.ts";
 import { showHomeProjectAccess } from "./shell/home-project-access.ts";
@@ -1135,8 +1135,8 @@ setClosetStepsLate(() => pagesLate);
 const history = createHistory({ openSheet: () => state.selectedSheetId });
 
 /** The Projects page's search and order (UI audit 25); Open lists in the same order. */
-const landingView: { sort: LandingSort; dir: LandingSortDir; query: string; destination: HomeDestination; projectId: string | null; picked: string | null; previewClosed: boolean } = {
-  sort: "saved", dir: "desc", query: "", destination: homeProjectId(window.location.search) ? "projects" : "documents", projectId: homeProjectId(window.location.search),
+const landingView: { sort: LandingSort; dir: LandingSortDir; query: string; projectQuery: string; destination: HomeDestination; projectId: string | null; picked: string | null; previewClosed: boolean } = {
+  sort: "saved", dir: "desc", query: "", projectQuery: "", destination: homeProjectId(window.location.search) ? "projects" : "documents", projectId: homeProjectId(window.location.search),
   picked: null, previewClosed: false,
 };
 /** The Project New Document makes its job in; null for New Project (KAL-907: both buttons show on Projects). */
@@ -1419,6 +1419,13 @@ function bindLandingTools(): void {
     landingView.query = (event.target as HTMLInputElement).value;
     redrawLandingRows();
   });
+  // Projects' head search narrows the project list by name and redraws only the list, so the field keeps the cursor.
+  document.querySelector<HTMLInputElement>("[data-home-project-search]")?.addEventListener("input", (event) => {
+    landingView.projectQuery = (event.target as HTMLInputElement).value;
+    const list = document.querySelector<HTMLElement>("[data-home-project-list]");
+    const { projects, selectedProject } = landingScope();
+    if (list && projects.length) list.innerHTML = projectsHtml(projects, selectedProject?.id ?? null, landingView.projectQuery);
+  });
 }
 
 async function openLinkedSharedJob(): Promise<void> {
@@ -1688,6 +1695,8 @@ function bindHome(): void {
       landingView.destination = (view?.dataset.homeView ?? "projects") as HomeDestination;
       landingView.projectId = project?.dataset.homeProject ?? null;
       landingView.query = "";
+      // Picking a project keeps the project search, as Survey's; another page clears it.
+      if (view) landingView.projectQuery = "";
       landingView.picked = null;
       landingView.previewClosed = false;
       const url = new URL(window.location.href);

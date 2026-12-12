@@ -74,7 +74,8 @@ it("groups and searches Survey and Walkthru files outside the Plot document list
   const walk: CrossAppAsset = { id: transferId, app: "walkthru", name: "East Wing Walk" };
   const input = { selectedProject: { id: project, name: "School" }, crossAppAssets: [survey, walk] };
   const html = renderLandingDeskHtml(input);
-  expect(html).toContain("data-landing-search");
+  // KAL-907: Projects' head searches projects, as Survey's; the rows below still take a query.
+  expect(html).toContain("data-home-project-search");
   expect(html).toMatch(/<h2 id="home-linked-heading">From your Kal Voe account<\/h2>\s*<section[^]*?<h3[^>]*>Survey<\/h3>[^]*?<h3[^>]*>Walkthru<\/h3>/);
   expect(html).toContain(`data-home-survey-import="${survey.id}"`);
   expect(html).toContain(`?project=${project}&amp;walk=${walk.id}`);

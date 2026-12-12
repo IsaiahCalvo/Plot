@@ -115,10 +115,15 @@ export function homePreviewSkeletonHtml(): string {
         </aside>`;
 }
 
-/** A Home list card's rows (Projects, Templates) while they load: Survey's grey rows at the real 44px. */
+/**
+ * A Home list card's rows (Projects, Templates) while they load: grey rows in
+ * the real row's frame (Survey's 50px, full width, a hairline under each), the
+ * icon in its 28px column and the name over its count, so the list lands with
+ * no jump (KAL-907).
+ */
 export function homeListSkeletonHtml(rows = 4, label = "Loading…"): string {
   const inner = range(rows)
-    .map((i) => `<li class="home-list-ghost" aria-hidden="true">${skeletonBlockHtml({ w: 16, h: 16, radius: 3 })}${skeletonBlockHtml({ w: skeletonWidth(i, 0.7), h: 11 })}</li>`)
+    .map((i) => `<li class="home-list-ghost" aria-hidden="true"><span class="home-list-ic">${skeletonBlockHtml({ w: 16, h: 16, radius: 3 })}</span><span class="home-list-text">${skeletonBlockHtml({ w: skeletonWidth(i, 0.7), h: 11 })}${skeletonBlockHtml({ w: 64, h: 9 })}</span></li>`)
     .join("");
   return skeletonHtml({ tag: "ul", label, className: "home-list is-loading", inner });
 }
