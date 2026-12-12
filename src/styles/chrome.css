@@ -1952,11 +1952,33 @@ label.dock-btn {
   color: var(--ink-body);
 }
 
-/* The one selected fill (docs/suite/SUITE-RULES.md); hover leaves it alone. */
+/* Chosen: ink words at 600 on the raised-2 grey, never the accent wash
+   (Survey tokens.css revision 5, as the chosen rows since KAL-925). Hover
+   leaves it alone; a press still shows (states.css). */
 #app .sheet-tab[aria-selected="true"] {
-  background: var(--accent-wash);
+  background: var(--fill-2);
   color: var(--ink);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
+}
+
+/* The number, with a hidden twin of itself at 600 under it (Survey's
+   name-fit): the tab is always as wide as its chosen words, so choosing it
+   never moves the tabs beside it. The twin is hidden, so a reader never
+   hears it, and it has no height, so the tab keeps its own. */
+.sheet-tab .tab-num {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.sheet-tab .tab-num::after {
+  content: attr(data-value);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: var(--weight-strong);
+  pointer-events: none;
+  user-select: none;
 }
 
 /* A draft, out of the set (slice 19): a dashed underline on its number, so
