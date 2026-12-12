@@ -97,16 +97,18 @@ describe("Home's head is one height on every page and while loading", () => {
 });
 
 describe("the Documents ledger: Survey's rows, with each file's page picture", () => {
-  it("gives the column head 32px and a row 50px with its hairline, in a 54px picture column", () => {
+  it("gives the column head 32px and a row Survey's 50.7px with its hairline, in a 54px picture column", () => {
     expect(rule(".is-landing .landing-page.home-shell")).toContain("--home-cols-h: 32px;");
-    expect(rule(".is-landing .landing-page.home-shell")).toContain("--home-row-h: 50px;");
+    // Survey's row: the Last edited cell's 10px above and below two 11px lines on 1.35, and the hairline.
+    expect(rule(".is-landing .landing-page.home-shell")).toContain("--home-row-h: calc(20px + 2 * 1.35 * 11px + 1px);");
     expect(rule(".is-landing .landing-page.home-shell")).toContain("--home-thumb-col: 54px;");
     expect(prop(".home-cols", "height")).toBe("var(--home-cols-h)");
     expect(prop("#app .home-row-main", "min-height")).toBe("calc(var(--home-row-h) - 1px)");
     expect(prop(".home-row", "border-bottom")).toBe("var(--bd-hairline)");
-    expect(prop(".home-cols,\n.home-row-main", "grid-template-columns")).toBe("var(--home-doc-cols)");
-    expect(prop(".home-rows .home-thumb,\n.home-row-main .home-thumb", "width")).toBe("40px");
-    expect(prop(".home-rows .home-thumb,\n.home-row-main .home-thumb", "height")).toBe("26px");
+    expect(prop(".home-doc-grid,\n#app .home-doc-grid", "grid-template-columns")).toBe("var(--home-grid-closed)");
+    // Survey's page picture: 30px tall, 17:11 wide up to its 46px cap.
+    expect(prop(".home-rows .home-thumb,\n.home-row-main .home-thumb", "width")).toBe("46px");
+    expect(prop(".home-rows .home-thumb,\n.home-row-main .home-thumb", "height")).toBe("30px");
     expect(prop(".home-rows .home-thumb > img", "object-fit")).toBe("contain");
     expect(prop(".home-rows .home-thumb,\n.home-row-main .home-thumb", "background")).toBe("var(--paper)");
   });
@@ -128,7 +130,9 @@ describe("the Documents ledger: Survey's rows, with each file's page picture", (
     expect(damaged).not.toContain("data-home-thumb=");
     const remote = renderLandingResultsHtml([{ name: "Annex", path: "", projectName: "Annex", remote: { id: "j1", available: true } }], { sort: "saved", query: "" });
     expect(remote).toContain('class="landing-row-ic home-thumb is-icon"');
-    expect(prop(".home-rows > .landing-elsewhere-row", "min-height")).toBe("calc(var(--home-row-h) - 1px)");
+    // In the same columns as every other row, with Copy to this device in the ⋯ column.
+    expect(remote).toContain('<div class="home-row-main home-doc-grid">');
+    expect(remote).toMatch(/data-suite-copy="j1" aria-label="Copy Annex to this device"/);
   });
 
   it("shows the row's ⋯ always, 24 by 24 with a 14px glyph; the Preview's is 28 by 28 beside a 28px Open", () => {
@@ -164,14 +168,13 @@ describe("the loading skeleton is the loaded Documents page's shape", () => {
     expect(prop(".sk-home-cols", "height")).toBe(prop(".home-cols", "height"));
     expect(prop(".sk-home-row", "height")).toBe("var(--home-row-h)");
     expect(prop(".sk-home-row", "border-bottom")).toBe(prop(".home-row", "border-bottom"));
-    expect(prop(".sk-home-cols,\n.sk-home-row", "grid-template-columns")).toBe(prop(".home-cols,\n.home-row-main", "grid-template-columns"));
-    expect(prop(".sk-home-cols,\n.sk-home-row", "padding")).toBe(prop(".home-cols,\n.home-row-main", "padding"));
-    expect(prop(".sk-home-cols,\n.sk-home-row", "column-gap")).toBe(prop(".home-cols,\n.home-row-main", "column-gap"));
+    // The skeleton's own rule sets no columns, padding or gap: it takes the real grid's class.
+    expect(rule(".sk-home-cols,\n.sk-home-row")).not.toMatch(/grid-template-columns|padding|column-gap/);
     const skeleton = homeLedgerSkeletonHtml();
-    expect(skeleton).toContain('class="sk-home-cols"');
-    expect(skeleton.match(/class="sk-home-row"/g)?.length).toBeGreaterThan(0);
+    expect(skeleton).toContain('class="sk-home-cols home-doc-grid"');
+    expect(skeleton.match(/class="sk-home-row home-doc-grid"/g)?.length).toBeGreaterThan(0);
     expect(skeleton).toContain("sk-home-thumb");
-    expect(skeleton).toContain("width:40px;height:26px;");
+    expect(skeleton).toContain("width:46px;height:30px;");
   });
 
   it("draws the Preview pane at its loaded width, with Open and ⋯ where they land, unless he closed it", () => {

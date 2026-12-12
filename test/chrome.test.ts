@@ -495,7 +495,7 @@ describe("File and the dialogs", () => {
     expect(html).toContain(">Open…<");
     expect(html).toContain('landing-row-title">Security<');
     expect(html).toContain('landing-row-job">Adelphi<');
-    expect(html).toContain('<span class="home-project-column">Project</span>');
+    expect(html).toContain('data-landing-sort-key="project" aria-pressed="false">Project</button>');
     expect(html).toContain('data-open-path="Adelphi/Security.plt"');
     expect(html).not.toContain("data-desk-hud");
     expect(html).not.toContain('class="sheet-tools"');
@@ -516,9 +516,9 @@ describe("File and the dialogs", () => {
     expect(order(renderLandingResultsHtml(plots, { sort: "name", query: "" }))).toEqual(["Brick Church/Brick Church.plt", "Oak Ridge/Oak Ridge.plt", "Adelphi/Security.plt"]);
     expect(order(renderLandingResultsHtml(plots, { sort: "saved", query: "adelphi" }))).toEqual(["Adelphi/Security.plt"]);
     expect(renderLandingResultsHtml(plots, { sort: "saved", query: "zzz" })).toContain("No Documents match “zzz”");
-    // A folder that only repeats the name is marked, so a phone shows the Saved time in its place.
-    expect(page).toContain('class="landing-row-job is-same">Oak Ridge<');
-    expect(page).toContain('class="landing-row-job">Adelphi<');
+    // Survey's Project column: the row's job folder when it has no Project.
+    expect(page).toContain('class="home-c-project landing-row-job">Oak Ridge<');
+    expect(page).toContain('class="home-c-project landing-row-job">Adelphi<');
     // KAL-907: the search stays in the head so it never moves, held back while there is nothing to search.
     expect(renderLandingDeskHtml({ plots: [] })).toMatch(/data-landing-search[^>]*disabled/);
   });

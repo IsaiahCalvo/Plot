@@ -354,6 +354,9 @@ import {
   type ChromeOpen,
   type LandingPlot,
   type LandingSort,
+  type LandingSortDir,
+  firstSortDir,
+  landingSortKey,
 } from "./sheet/chrome-ui.ts";
 import { isPaintTool, paintForTool, trackingSettings, withToolPaint } from "./document/tool-settings.ts";
 import { setTracking } from "./sheet/tracking-ui.ts";
@@ -1132,8 +1135,8 @@ setClosetStepsLate(() => pagesLate);
 const history = createHistory({ openSheet: () => state.selectedSheetId });
 
 /** The Projects page's search and order (UI audit 25); Open lists in the same order. */
-const landingView: { sort: LandingSort; query: string; destination: HomeDestination; projectId: string | null; picked: string | null; previewClosed: boolean } = {
-  sort: "saved", query: "", destination: homeProjectId(window.location.search) ? "projects" : "documents", projectId: homeProjectId(window.location.search),
+const landingView: { sort: LandingSort; dir: LandingSortDir; query: string; destination: HomeDestination; projectId: string | null; picked: string | null; previewClosed: boolean } = {
+  sort: "saved", dir: "desc", query: "", destination: homeProjectId(window.location.search) ? "projects" : "documents", projectId: homeProjectId(window.location.search),
   picked: null, previewClosed: false,
 };
 /** The Project New Document makes its job in; null for New Project (KAL-907: both buttons show on Projects). */
@@ -1330,7 +1333,10 @@ function bindHomeRows(root: ParentNode): void {
   });
   root.querySelectorAll<HTMLButtonElement>("[data-landing-sort-key]").forEach((button) => {
     button.addEventListener("click", () => {
-      landingView.sort = button.dataset.landingSortKey === "name" ? "name" : "saved";
+      // Survey's heads: a click sorts by that column, a second click turns it round.
+      const key = landingSortKey(button.dataset.landingSortKey);
+      landingView.dir = key === landingView.sort ? (landingView.dir === "asc" ? "desc" : "asc") : firstSortDir(key);
+      landingView.sort = key;
       redrawLandingRows();
     });
   });

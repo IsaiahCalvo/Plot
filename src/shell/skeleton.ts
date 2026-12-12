@@ -75,19 +75,21 @@ export function listRowsSkeletonHtml(input: { rows?: number; label?: string; cla
 
 /**
  * Home's Documents before the job list has come back (KAL-907): the ledger's
- * column head and rows at the real ones' sizes and columns (32px head, 50px
- * rows, the 54px picture column), so the list lands with no jump. Its sizes
- * come from the same variables as the real ledger's (home.css).
+ * column head and rows in the real ones' grid (the same `home-doc-grid`
+ * class, so the same columns at every width) and at their heights: Survey's
+ * select and picture columns, File, Project, Last edited (two lines), Size
+ * and the ⋯, so the list lands with no jump.
  */
 export function homeLedgerSkeletonHtml(rows = 8, label = "Loading Documents…"): string {
+  const cell = (cls: string, block = "") => `<span class="${cls}">${block}</span>`;
   const inner = `
-          <div class="sk-home-cols" aria-hidden="true">
-            <span></span>${skeletonBlockHtml({ w: 34, h: 8 })}${skeletonBlockHtml({ w: 44, h: 8, className: "sk-home-project" })}${skeletonBlockHtml({ w: 36, h: 8 })}<span></span>
+          <div class="sk-home-cols home-doc-grid" aria-hidden="true">
+            ${cell("home-c-check")}${cell("home-c-thumb")}${cell("home-c-file", skeletonBlockHtml({ w: 22, h: 8 }))}${cell("home-c-project", skeletonBlockHtml({ w: 40, h: 8 }))}${cell("home-c-edited", skeletonBlockHtml({ w: 56, h: 8 }))}${cell("home-c-size", skeletonBlockHtml({ w: 24, h: 8 }))}${cell("home-c-more")}
           </div>
           <div class="sk-home-rows" aria-hidden="true">${range(rows)
             .map(
               (i) => `
-            <div class="sk-home-row">${skeletonBlockHtml({ w: 40, h: 26, paper: true, className: "sk-home-thumb" })}${skeletonBlockHtml({ w: skeletonWidth(i), h: 11 })}${skeletonBlockHtml({ w: skeletonWidth(i + 2, 0.9), h: 9, className: "sk-home-project" })}${skeletonBlockHtml({ w: 72, h: 9 })}${skeletonBlockHtml({ w: 4, h: 14, radius: 2, className: "sk-home-more" })}</div>`,
+            <div class="sk-home-row home-doc-grid">${cell("home-c-check")}${cell("home-c-thumb", skeletonBlockHtml({ w: 46, h: 30, paper: true, className: "sk-home-thumb" }))}${cell("home-c-file", skeletonBlockHtml({ w: skeletonWidth(i), h: 11 }))}${cell("home-c-project", skeletonBlockHtml({ w: skeletonWidth(i + 2, 0.9), h: 9 }))}${cell("home-c-edited", `${skeletonBlockHtml({ w: 44, h: 9 })}${skeletonBlockHtml({ w: 64, h: 9 })}`)}${cell("home-c-size", skeletonBlockHtml({ w: 36, h: 9 }))}${cell("home-c-more", skeletonBlockHtml({ w: 4, h: 14, radius: 2, className: "sk-home-more" }))}</div>`,
             )
             .join("")}
           </div>`;

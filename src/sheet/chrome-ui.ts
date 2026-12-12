@@ -12,7 +12,7 @@ import { homeLedgerSkeletonHtml, homeListSkeletonHtml, homePreviewSkeletonHtml, 
 import type { CrossAppAsset } from "../suite/suite-transfer.ts";
 import { homeCount, homeCrossAppAssetsHtml, homeBlocksHtml, homeLibraryCountText, homeNavHtml, homeTitle, homeTypicalsHtml, templateTabsHtml, projectsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
 import { homeTemplatesCountText, homeTemplatesHtml } from "../shell/job-templates.ts";
-import { docPreviewHtml, docRowHtml } from "../shell/home-docs.ts";
+import { docPreviewHtml, docRemoteRowHtml, docRowHtml } from "../shell/home-docs.ts";
 import { settingsWindowHtml } from "../shell/settings-window.ts";
 
 /**
@@ -262,6 +262,8 @@ export type LandingPlot = {
   remote?: { id: string; available: boolean };
   /** Its id, where it is shared and its size, for Survey's job list (KAL-580). */
   share?: PlotShareFacts;
+  /** The file's size in bytes, for Home's Size column; absent for a job on another computer. */
+  bytes?: number;
 };
 
 /** "Sep 29, 4:03 AM", or the time alone for today. */
@@ -323,15 +325,36 @@ function landingRowHtml(plot: LandingPlot, current = false, suite?: LandingSuite
           </li>`;
 }
 
-/** The Projects page's order, as Rayon's home: the last saved first, or by name. */
-export type LandingSort = "saved" | "name";
+/**
+ * The Documents ledger's sorts, Survey's four heads: File (name), Project,
+ * Last edited ("saved", the file's modified time) and Size.
+ */
+export type LandingSort = "saved" | "name" | "project" | "size";
+export type LandingSortDir = "asc" | "desc";
 
-function sortedPlots(plots: readonly LandingPlot[], sort: LandingSort = "saved"): LandingPlot[] {
+/** A head's first direction when picked, as Survey's: newest and biggest first, names A to Z. */
+export function firstSortDir(sort: LandingSort): LandingSortDir {
+  return sort === "saved" || sort === "size" ? "desc" : "asc";
+}
+
+/** A sort key from a head's data attribute; anything else is Last edited. */
+export function landingSortKey(value: string | undefined): LandingSort {
+  return value === "name" || value === "project" || value === "size" ? value : "saved";
+}
+
+function sortedPlots(plots: readonly LandingPlot[], sort: LandingSort = "saved", dir: LandingSortDir = firstSortDir(sort)): LandingPlot[] {
   // By the name the row shows, without .plt, so "School" comes before "School Annex" (UI audit 34).
   const shown = (plot: LandingPlot) => plot.projectName || plot.name.replace(/\.plt$/i, "");
   const byName = (a: LandingPlot, b: LandingPlot) => shown(a).localeCompare(shown(b)) || (a.jobFolder ?? "").localeCompare(b.jobFolder ?? "");
   const savedAt = (plot: LandingPlot) => (plot.modifiedAt ? Date.parse(plot.modifiedAt) || 0 : 0);
-  return [...plots].sort(sort === "name" ? byName : (a, b) => savedAt(b) - savedAt(a) || byName(a, b));
+  const project = (plot: LandingPlot) => plot.projectLabel ?? plot.jobFolder ?? "";
+  const sign = dir === "asc" ? 1 : -1;
+  const by: (a: LandingPlot, b: LandingPlot) => number =
+    sort === "name" ? (a, b) => sign * byName(a, b)
+      : sort === "project" ? (a, b) => sign * project(a).localeCompare(project(b)) || byName(a, b)
+        : sort === "size" ? (a, b) => sign * ((a.bytes ?? -1) - (b.bytes ?? -1)) || byName(a, b)
+          : (a, b) => sign * (savedAt(a) - savedAt(b)) || byName(a, b);
+  return [...plots].sort(by);
 }
 
 /** The Projects whose name or job folder holds every word of the search. */
@@ -343,22 +366,30 @@ function matchingPlots(plots: readonly LandingPlot[], query: string): LandingPlo
   });
 }
 
-/** The Documents ledger's column heads; Name and Saved sort as Survey's heads do (KAL-907). */
-function ledgerHeadHtml(view: { sort: LandingSort }, second: string): string {
+/**
+ * The Documents ledger's column heads, Survey's exactly (DocumentsLedger.jsx,
+ * owner 2026-12-12: "Survey has files, project, last edited, and size
+ * columns ... copy it into plot"): an empty select column, the picture's,
+ * then File, Project, Last edited and Size, each sorting on a click (a second
+ * click turns it round), and the ⋯ column. The sorted one is brighter and
+ * shows ↓ or ↑ after it.
+ */
+export function ledgerHeadHtml(view: { sort: LandingSort; dir?: LandingSortDir }): string {
+  const dir = view.dir ?? firstSortDir(view.sort);
   const head = (key: LandingSort, label: string) =>
-    `<button type="button" class="home-col-sort" data-landing-sort-key="${key}" aria-pressed="${view.sort === key}">${label}${view.sort === key ? `<span class="home-col-arrow" aria-hidden="true">${key === "name" ? "↑" : "↓"}</span>` : ""}</button>`;
-  return `<div class="home-cols" role="presentation"><span></span>${head("name", "Name")}<span class="home-project-column">${second}</span>${head("saved", "Saved")}<span></span></div>`;
+    `<button type="button" class="home-col-sort" data-landing-sort-key="${key}" aria-pressed="${view.sort === key}">${label}${view.sort === key ? `<span class="home-col-arrow" aria-hidden="true">${dir === "asc" ? "↑" : "↓"}</span>` : ""}</button>`;
+  return `<div class="home-cols home-doc-grid" role="presentation"><span class="home-c-check"></span><span class="home-c-thumb"></span><span class="home-c-file">${head("name", "File")}</span><span class="home-c-project">${head("project", "Project")}</span><span class="home-c-edited">${head("saved", "Last edited")}</span><span class="home-c-size">${head("size", "Size")}</span><span class="home-c-more"></span></div>`;
 }
 
 /** The ledger's rows, or why none show. Search and sort redraw only this, so the field keeps the cursor. */
 export function renderLandingResultsHtml(
   plots: readonly LandingPlot[],
-  view: { sort: LandingSort; query: string; listTitle?: "Projects" | "Documents"; picked?: string | null; openPath?: string | null; projectId?: string; crossAppAssets?: readonly CrossAppAsset[]; projectReadOnly?: boolean },
+  view: { sort: LandingSort; dir?: LandingSortDir; query: string; listTitle?: "Projects" | "Documents"; picked?: string | null; openPath?: string | null; projectId?: string; crossAppAssets?: readonly CrossAppAsset[]; projectReadOnly?: boolean },
   suite?: LandingSuite,
   canDelete = false,
 ): string {
   const title = view.listTitle ?? "Documents";
-  const shown = sortedPlots(matchingPlots(plots, view.query), view.sort);
+  const shown = sortedPlots(matchingPlots(plots, view.query), view.sort, view.dir);
   const linked = view.projectId ? homeCrossAppAssetsHtml(view.projectId, view.crossAppAssets ?? [], Boolean(view.projectReadOnly), view.query) : "";
   if (shown.length === 0) {
     if (linked) return linked;
@@ -369,14 +400,11 @@ export function renderLandingResultsHtml(
           <p class="landing-empty-note">Search looks in the document and project names.</p>
         </div>`;
   }
-  // Each row hides a folder named as its Project; when every row does, the
-  // column's head goes too, so no heading stands over a blank column (KAL-798).
-  const anyFolder = shown.some((plot) => plot.projectLabel || (plot.jobFolder && plot.jobFolder.toLowerCase() !== plot.name.replace(/\.plt$/i, "").toLowerCase()));
   const rows = shown.map((plot) => plot.remote
-    ? landingRowHtml(plot)
+    ? docRemoteRowHtml(plot)
     : docRowHtml(plot, { picked: plot.path === view.picked, current: plot.path === view.openPath, suite, canDelete })).join("");
   return `
-        ${ledgerHeadHtml(view, anyFolder ? "Project" : "")}
+        ${ledgerHeadHtml(view)}
         <ul class="home-rows" aria-label="${title}">${rows}</ul>
         ${linked}`;
 }
@@ -411,6 +439,7 @@ type LandingInput = {
   /** The job list has not come back yet: skeleton rows in the table's place (Survey's look, skeleton.ts). */
   loading?: boolean;
   sort?: LandingSort;
+  dir?: LandingSortDir;
   query?: string;
   destination?: HomeDestination;
   profile?: HomeProfile;
@@ -439,13 +468,13 @@ const countWords = homeCount;
 
 /** Documents: Survey's ledger card, rows left and the picked one's Preview right. */
 function documentsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): string {
-  const view = { sort: input.sort ?? "saved", query: input.query ?? "", listTitle: "Documents" as const };
+  const view = { sort: input.sort ?? "saved", dir: input.dir, query: input.query ?? "", listTitle: "Documents" as const };
   // The loaded page's frame at once: the ledger's head and rows at their sizes, and the Preview pane at its width (KAL-907).
   if (input.loading && plots.length === 0) {
     return `<section class="home-card home-ledger${input.previewClosed ? "" : " has-preview"}"><div class="home-ledger-list">${homeLedgerSkeletonHtml()}</div>${input.previewClosed ? "" : homePreviewSkeletonHtml()}</section>`;
   }
   if (plots.length === 0) return `<section class="home-card home-ledger">${input.account?.afterHtml ? "" : landingEmptyHtml("Documents")}${input.account?.afterHtml ?? ""}</section>`;
-  const shown = sortedPlots(matchingPlots(plots, view.query), view.sort);
+  const shown = sortedPlots(matchingPlots(plots, view.query), view.sort, view.dir);
   const picked = input.previewClosed ? undefined : plots.find((plot) => plot.path === input.picked) ?? shown[0];
   return `
           <section class="home-card home-ledger${picked ? " has-preview" : ""}">
@@ -462,7 +491,7 @@ function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): s
   const projects = input.projects ?? [];
   const selected = input.selectedProject;
   const view = {
-    sort: input.sort ?? "saved", query: input.query ?? "", listTitle: "Documents" as const,
+    sort: input.sort ?? "saved", dir: input.dir, query: input.query ?? "", listTitle: "Documents" as const,
     projectId: selected?.id, crossAppAssets: input.crossAppAssets, projectReadOnly: input.projectReadOnly,
   };
   // A visible way to make a project, at the top of the list, as Survey's (KAL-917).
