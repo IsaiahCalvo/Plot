@@ -1526,10 +1526,15 @@ function importHomeFile(file: File, survey?: SurveyImportContext, projectId = la
   // A file Plot can't read is refused here, before the New Document dialog, so no blank document is left (#896).
   // Only the newest pick opens the dialog, and only while Home still shows with no dialog or job open: a slow check
   // that ends after a later pick, or after a job opened, does nothing.
-  const homeStill = () => isNewest() && !state.document && !state.busy && !loadingWalk && !state.fileDialog && landingView.projectId === projectId;
+  // A job opened or another project showing means he moved on: nothing to say. Plot busy with something else on Home
+  // says so, so the file isn't dropped without a word.
+  const movedOn = () => !isNewest() || !!state.document || landingView.projectId !== projectId;
+  const homeFree = () => !state.busy && !loadingWalk && !state.fileDialog;
   return checkImportFile(file, inspectUnderlayFile).then(
     () => {
-      if (homeStill()) openCreateDialog(undefined, title, file, projectId);
+      if (movedOn()) return;
+      if (homeFree()) openCreateDialog(undefined, title, file, projectId);
+      else sayNow(`Plot was busy, so it didn't open ${file.name}. Choose it again.`, "error");
     },
     (error: unknown) => {
       if (isNewest()) sayNow(error instanceof Error ? error.message : "Plot can't read that file.", "error");

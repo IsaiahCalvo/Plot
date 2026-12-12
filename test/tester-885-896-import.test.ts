@@ -69,7 +69,7 @@ describe("tester #896: a file Plot can't read makes no document", () => {
     const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
     const home = main.slice(main.indexOf("function importHomeFile("), main.indexOf("function deskCompany("));
     expect(home).toMatch(/checkImportFile\(file, inspectUnderlayFile\)\.then\(/);
-    expect(home).toMatch(/if \(homeStill\(\)\) openCreateDialog\(/);
+    expect(home).toMatch(/if \(homeFree\(\)\) openCreateDialog\(/);
   });
 
   it("opens the dialog only for the newest pick, and only while Home still shows (PR #913 review)", () => {
@@ -83,7 +83,11 @@ describe("tester #896: a file Plot can't read makes no document", () => {
     const home = main.slice(main.indexOf("function importHomeFile("), main.indexOf("function deskCompany("));
     // The pick is marked before any branch, and the late check stops when a job or dialog is open or Home moved on.
     expect(home.indexOf("homePick()")).toBeLessThan(home.indexOf("if (survey)"));
-    expect(home).toMatch(/homeStill = \(\) => isNewest\(\) && !state\.document && !state\.busy && !loadingWalk && !state\.fileDialog && landingView\.projectId === projectId/);
+    expect(home).toMatch(/movedOn = \(\) => !isNewest\(\) \|\| !!state\.document \|\| landingView\.projectId !== projectId/);
+    expect(home).toMatch(/if \(movedOn\(\)\) return;/);
+    // Plot busy on Home doesn't drop the file without a word.
+    expect(home).toMatch(/homeFree = \(\) => !state\.busy && !loadingWalk && !state\.fileDialog/);
+    expect(home).toMatch(/else sayNow\(`Plot was busy, so it didn't open \$\{file\.name\}\. Choose it again\.`, "error"\)/);
     expect(home).toMatch(/if \(isNewest\(\)\) sayNow\(/);
   });
 });
