@@ -1,0 +1,17 @@
+# Job 142: Newmark School target hardening, Scotch Plains (ClickUp 86afy8kmv)
+
+- Job: jobs/Newmark/ ("Newmark School Target Hardening.pdf"). Built Nov 15 on 3367c8b5 from the school's RFP (NJ Nonprofit Security Grant: cameras with VMS, door access on all entrances, IT room and hallways with lockdown, PA replacement with dead-zone speakers and zones, phone server) and the architect's First and Second Floor plans (vector, 24x36, text as outlines). No EDC design or calc.
+- Plans placed turned (sheet rotate-plan --ccw) at the assumed 1/16" = 1'-0" (classrooms read about 27 ft; building about 460 ft), shown 1" = 40' (11x17). Closets: MDF in Server 102B (the RFP's IT room), IDF 1 in Elec Cl 162A (HS wing, riser to the second floor), IDF 2 in Elec Cl 118A (gym end); fiber N1 backbones; each Device to its nearest closet (pts.py).
+- Built: Verkada. 24 CD53 (corridors, lobbies, second floor), 5 CF83-E (cafeteria, gym x2, learning commons, fitness), 7 CD53-E at exterior doors, 9 CH53-E corners. Doors: 2 TD53 main entrances (HS vestibule, ES/MS lobby; A9), 6 QEL exterior doors (A28), server room (A7), 3 cross-corridor pairs on maglocks (B8); 4 AC42. Paging: Nyquist IP, 69 NQ-S1810CT-T1 (classrooms, offices, corridors, cafeteria) + 4 NQ-S1810WT-G3 in the gym, 4 zones (High School, ES/MS Wing, Cafeteria and Kitchen, Gymnasium), head end V17 in the MDF. Phone server left out (not a Plot system). Switches JL809A in MDF and IDF 1 for the PoE load. 128 Devices, 35 Pages, job check passes.
+
+1. GAP An all-IP Nyquist job still buys the head end's NQ-A4060-G2 amplifier and NQ-P0100 preamp (V17 keys them): no zone has an analog speaker, so the amp drives nothing. The head end should drop the amp (and its rack space and current) when every speaker is IP.
+2. GAP The call switch sits on the wrong Typical: library V8 (NQ-S1810WT-G3 wall speaker) buys an NQ-E7020 digital call switch, so the gym gets 4 call switches, while the classroom ceiling speakers (V7, NQ-S1810CT-T1) buy none. In schools the call switch goes by the classroom door; a gym or corridor speaker needs none.
+3. GAP Issue's PoE warning names the speakers ("Switch SW-IDF 1 feeds 428 W ... Move Devices to another switch") but the fix that worked was a bigger switch (`gear set ... sw1 --model JL809A`, 600 W). The warning could offer the 600 W model when the closet's switch is Plot's own pick.
+4. NOTE The plans' words are outlines, so `plan text` finds nothing and every room name was read by eye; Locations stay blank where Plot cannot read a room under a Device.
+5. NOTE The LENSUPS1500 row prints TBD/TBD (same as 139 gap 8); Verkada door contacts TBD/TBD (140 gap 6).
+
+## FIXED (lead engineer thread, branch claude/project-thread-bud67g, PR #398)
+
+- 1 FIXED d90c8785: when every paging speaker EDC puts in is an IP speaker, the BOM drops V17's NQ-A4060-G2, its NQ-P0100, and the auto DDU250 desk mic (it plugs into the P0100). One 70 V speaker on the job brings the amp back. The NQ-T1100 rule for stations is unchanged.
+- 2 FIXED d7bea18b: new library V33 "IP Wall Speaker" (NQ-S1810WT-G3, no call switch) and V34 "IP Ceiling Speaker with Call Switch" (NQ-S1810CT-T1 with an NQ-E7020 by the door on the speaker's CAN bus, U2). V8 keeps the wall speaker with its call switch. On this job: gym speakers to V33 (library:V33), classrooms that need a call switch to V34.
+- 3 FIXED d90c8785: an over-budget drawn rack switch's warning adds "Or set the 600 W switch in its slot: plot gear set <job> "<closet>" <switch> --model JL809A" when 80 % of 600 W covers the load.

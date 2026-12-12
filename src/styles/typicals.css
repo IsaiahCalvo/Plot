@@ -1,0 +1,808 @@
+/* The Typicals panel (src/sheet/typicals-pane.ts): the job's Typicals, the
+   open one's form on the right panel's 28 px rows, the EDC library and the
+   Cable Types. Built from the shared pieces: list rows, property rows,
+   buttons, the segmented toggle and the disclosure. */
+
+.ty-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-25) var(--sp-4);
+}
+
+.ty-hint {
+  margin: 0;
+  padding: 0 0 var(--sp-1);
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.ty-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  padding-top: var(--sp-3);
+  border-top: var(--bd-hairline);
+}
+
+.ty-group > .p-group {
+  padding: 0 var(--sp-2) var(--sp-05);
+}
+
+.ty-row .ty-code,
+.ty-lib-row .ty-code {
+  flex: none;
+  min-width: 28px;
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.ty-row .ty-name,
+.ty-lib-row .ty-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/*
+ * The job's Typicals share two columns across every group: the code, then the
+ * name over its facts ("20 Devices · O01") in a two-line row. A name gets the
+ * whole width to the pane's edge instead of the 75 px the facts column left
+ * it (UI audit 3, item 2; round 2 had one line, three columns). Made by
+ * Claude 2026-10-04, Isaiah may overrule.
+ */
+.ty-list {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--sp-25);
+}
+
+.ty-list > .ty-group,
+.ty-list .ty-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  column-gap: var(--sp-25);
+}
+
+.ty-list .ty-row {
+  grid-template-rows: auto auto;
+  row-gap: 0;
+  height: auto;
+  padding-block: var(--sp-2);
+}
+
+.ty-list > .ty-group > .p-group {
+  grid-column: 1 / -1;
+}
+
+.ty-list .ty-row .ty-code {
+  grid-row: 1;
+}
+
+.ty-list .ty-row .ty-name {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+/*
+ * A long Typical name wraps to a second line before it is cut: in the EDC
+ * library A1 and A5 both read "Card Reader Door, Elect…" on one line, and the
+ * part that tells them apart was the part cut off (UI audit KAL-798, B#23).
+ * Past two lines it ends in "…" and Plot's tip shows the whole name.
+ */
+.ty-list .ty-row .ty-name,
+.ty-lib-row .ty-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ty-lib-row {
+  padding-top: var(--sp-05);
+  padding-bottom: var(--sp-05);
+}
+
+.ty-list .ty-row .ty-facts {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  margin-left: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ty-facts {
+  flex: none;
+  margin-left: var(--sp-1);
+  color: var(--ink-faint);
+}
+
+.ty-row[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.ty-new-val {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-15);
+}
+
+.ty-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+  margin: var(--sp-2) 0;
+  padding: var(--sp-2) 0;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* The open Typical has the pane to itself (typical-editor.ts). */
+.ty-pane.is-open-typical .ty-editor {
+  margin: 0;
+  padding-top: 0;
+  border: 0;
+}
+
+.ty-back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--sp-05);
+  height: 28px;
+  margin-left: calc(-1 * var(--sp-1));
+  padding: 0 var(--sp-1);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-body);
+  font: var(--text-sm) / var(--lh-sm) var(--font-ui);
+  cursor: pointer;
+}
+
+.ty-back:hover {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.ty-editor-head h3:focus {
+  outline: none;
+}
+
+.ty-editor-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+
+.ty-editor-head h3 {
+  flex: 1;
+  margin: 0;
+  padding-top: var(--sp-1);
+  color: var(--ink);
+  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.ty-editor > .p-group {
+  padding-top: var(--sp-2);
+}
+
+.ty-drawing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.ty-drawing .pp-actions,
+.ty-parts .pp-actions,
+.ty-cables .pp-actions,
+.ty-actions {
+  flex-wrap: wrap;
+  padding: 0;
+}
+
+.ty-thumb {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  object-fit: contain;
+  border: 1px solid var(--hairline-mid);
+  border-radius: var(--r-small);
+  background: var(--paper);
+}
+
+/* The picker is the button itself: the file input covers it, so a click or
+   a keyboard press on it opens the chooser (never a 1 px hidden input). */
+.ty-file {
+  position: relative;
+  overflow: hidden;
+}
+
+.ty-file input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.ty-file:focus-within {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.ty-parts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.ty-part {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-15);
+}
+
+.ty-key {
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.ty-part-more {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-15);
+}
+
+.ty-by-others {
+  justify-self: start;
+}
+
+/* By others and Existing (River Edge 4) share one line under Maker and Part no. */
+.ty-part-checks {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+}
+
+.ty-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+.ty-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-05);
+  padding: 0 0 0 var(--sp-2);
+  border-radius: var(--r-chip);
+  background: var(--fill);
+  color: var(--ink-body);
+}
+
+.ty-chips .pp-select {
+  flex: 1 1 100%;
+}
+
+.ty-section > summary {
+  width: 100%;
+}
+
+.ty-lib,
+.ty-cables {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-1) 0 var(--sp-2);
+}
+
+.ty-lib-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--h-control);
+  padding: 0 0 0 var(--sp-2);
+}
+
+/* Search at the library's head, as Rayon's libraries have; rows it hides take no room. */
+.ty-lib-search {
+  flex: none;
+  margin-bottom: var(--sp-05);
+}
+
+.ty-lib-row[hidden],
+.ty-lib-none[hidden] {
+  display: none;
+}
+
+.ty-cable-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: var(--sp-1);
+  padding-bottom: var(--sp-15);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.ty-cable-row > .pp-input:nth-of-type(3) {
+  grid-column: 1 / -1;
+}
+
+/* The crop dialog for a PDF page (typical-picture.ts). */
+.ty-crop {
+  width: min(92vw, 980px);
+}
+
+.ty-crop-stage {
+  position: relative;
+  max-height: 64vh;
+  overflow: auto;
+  border: 1px solid var(--hairline-mid);
+  border-radius: var(--r-small);
+  background: var(--desk);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.ty-crop-stage img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--paper);
+}
+
+.ty-crop-box {
+  position: absolute;
+  border: 2px solid var(--select);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+}
+
+/* Wiring: each wired part with its terminal count and "Edit terminals". */
+.ty-wiring {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.ty-wire-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--h-control);
+}
+
+.ty-wire-row .ty-name {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  min-width: 0;
+}
+
+/* The count sits under the part's name, as in the Typicals list above
+   (UI audit 26): wrapped after a margin, it stood 4 px in from the name. */
+.ty-wire-row .ty-facts {
+  flex-basis: 100%;
+  margin-left: 0;
+}
+
+.ty-wire-warn {
+  display: flex;
+  gap: var(--sp-1);
+  align-items: flex-start;
+  color: var(--warn);
+}
+
+/* Mounting heights (mounting-heights-pane.ts): one row per kind of part. */
+.ty-heights {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  padding: var(--sp-1) 0 var(--sp-2);
+}
+
+.ty-height-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 24px;
+  gap: var(--sp-05) var(--sp-1);
+  align-items: center;
+  padding-bottom: var(--sp-1);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.ty-height-row .ty-name {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: baseline;
+  min-width: 0;
+  color: var(--ink-body);
+}
+
+.ty-height-row .ty-height-name {
+  flex: none;
+}
+
+.ty-height-row .ty-facts {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ty-height-row.is-changed .ty-name {
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.ty-height-in input {
+  text-align: right;
+}
+
+.ty-height-ref {
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  white-space: nowrap;
+}
+
+.ty-moves {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+}
+
+.ty-moves .pp-btn-inline {
+  align-self: flex-start;
+}
+
+/* A Cable Type's longest run, beside its part number (max-run.ts). */
+.ty-cable-row > .ty-max-run {
+  width: 72px;
+}
+
+/* Who furnishes a Cable Type: the job's own reused cable, or another trade's (cable-types.ts). */
+.ty-cable-whos {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--sp-3);
+}
+
+/* The New Typical window (typical-new.ts): picks and a file on top, the closest library Typicals left, the pick drawn right. */
+.dialog-backdrop .dialog.tn-dialog {
+  width: min(880px, calc(100vw - var(--sp-8)));
+  max-height: calc(100vh - var(--sp-8));
+}
+
+.dialog-backdrop .dialog.tn-dialog.is-dropping {
+  outline: 2px dashed var(--accent-mid);
+  outline-offset: -6px;
+}
+
+.tn-top {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.dialog-backdrop .dialog .tn-search {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-15);
+  min-width: 0;
+  height: var(--h-control);
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-control);
+  background: var(--fill);
+  color: var(--ink-muted);
+}
+
+.tn-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+
+/* A typing field takes no ring (Survey): its line firms to text-3 and it
+   lifts to raised-2, as panels.css .pp-input does. */
+.tn-search:focus-within {
+  outline: none;
+  background: var(--fill-2);
+  box-shadow: inset 0 0 0 1px var(--ink-muted);
+}
+
+.dialog-backdrop .dialog label.tn-file-btn {
+  position: relative;
+  flex: 0 0 auto;
+  flex-direction: row;
+  align-items: center;
+  overflow: hidden;
+}
+
+.tn-file-btn input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tn-file-btn:focus-within {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.tn-drop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+}
+
+.tn-picks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.tn-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sp-2);
+}
+
+.tn-label {
+  padding-top: 4px;
+  color: var(--ink-muted);
+}
+
+.tn-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+.tn-chip {
+  height: 24px;
+  padding: 0 var(--sp-25);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-chip);
+  background: var(--chrome);
+  color: var(--ink-body);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out), border-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
+}
+
+.tn-chip:hover {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.tn-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.tn-chip:focus-visible,
+.tn-result:focus-visible,
+.tn-link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.tn-file {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-15);
+  margin: 0;
+  padding: var(--sp-15) var(--sp-2);
+  border-radius: var(--r-control);
+  background: var(--accent-wash);
+  color: var(--ink-body);
+}
+
+.tn-file > svg {
+  flex: 0 0 auto;
+  margin-top: 3px;
+}
+
+.tn-file > span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.tn-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tn-link:hover {
+  text-decoration: underline;
+}
+
+.tn-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: var(--sp-3);
+  min-height: 300px;
+}
+
+.tn-results {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 380px;
+  overflow-y: auto;
+}
+
+.tn-result {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: var(--sp-2);
+  padding: var(--sp-15) var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tn-result:hover {
+  background: var(--fill);
+}
+
+.tn-result[aria-selected="true"] {
+  background: var(--accent-wash);
+}
+
+.tn-code {
+  font-weight: var(--weight-strong);
+}
+
+.tn-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tn-facts {
+  color: var(--ink-muted);
+  font-size: var(--text-xs, 12px);
+}
+
+.tn-empty {
+  margin: 0;
+  padding: var(--sp-2);
+  color: var(--ink-muted);
+}
+
+.tn-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 380px;
+  padding: var(--sp-2);
+  border-radius: var(--r-card);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--hairline-mid);
+}
+
+.tn-preview svg {
+  width: 100%;
+  height: 100%;
+}
+
+.tn-preview.is-empty {
+  color: var(--ink-faint);
+  text-align: center;
+}
+
+.tn-gap {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 720px) {
+  .tn-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tn-preview {
+    height: 260px;
+  }
+}
+
+/* The open Typical as it prints, at the top of its form (typical-editor.ts livePreviewHtml). */
+.ty-live {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 220px;
+  margin: 0 0 var(--sp-2);
+  padding: var(--sp-15);
+  border: 0;
+  border-radius: var(--r-card);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--hairline-mid);
+  cursor: pointer;
+}
+
+div.ty-live {
+  cursor: default;
+}
+
+.ty-live svg {
+  width: 100%;
+  height: 100%;
+}
+
+button.ty-live:hover {
+  box-shadow: inset 0 0 0 1px var(--accent-soft);
+}
+
+button.ty-live:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* A file that names two or more Typicals: their codes and one Add all. */
+.tn-all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-15);
+  margin: var(--sp-1) 0 0;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-control);
+  border: 1px solid var(--accent-wash);
+  color: var(--ink-body);
+  font-size: var(--text-sm);
+}
+
+.tn-all-codes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-05);
+  flex: 1 1 auto;
+}
+
+.tn-all-code {
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-control);
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.tn-all-code.is-have {
+  color: var(--ink-muted);
+}
+
+.tn-all-code:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}

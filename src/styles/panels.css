@@ -1,0 +1,4320 @@
+/* W3 (v3): Rayon-style panel contents, floating cards and dialogs.
+   Numbers from docs/research/rayon-live-study.md sections 2 to 4. Tokens only.
+   Hover is instant everywhere (Rayon sets transition: unset); only popovers
+   and dialogs move, 75 ms fade plus a short slide. */
+
+/* --- shared controls ---------------------------------------------------- */
+
+/* Two short verbs on one panel row: the Underlay's Replace and Remove. */
+/* Two buttons share the value column and shrink to it: with a scrollbar the
+   column is 7 px narrower than Replace… and Remove, and the panel used to
+   scroll sideways in Title block mode (critique 5, finding 11). */
+.pp-inline-actions {
+  display: flex;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.pp-inline-actions > .pp-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- right panel property grid ------------------------------------------ */
+
+.pp {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  color: var(--ink);
+}
+
+.pp-sect {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border-bottom: var(--bd-hairline);
+}
+
+.pp-sect.is-folded .pp-body {
+  display: none;
+}
+
+.pp-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-05);
+  height: 16px;
+  min-height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-small);
+  background: none;
+  color: var(--ink);
+  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pp-chev {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  transition: transform var(--dur-grow) var(--ease-grow);
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pp-sect.is-folded .pp-chev,
+.pp-title[aria-expanded="false"] .pp-chev {
+  transform: rotate(-90deg);
+}
+
+.pp-kind {
+  margin-left: auto;
+  padding-right: var(--sp-1);
+  color: var(--ink-faint);
+  font-weight: var(--weight-regular);
+}
+
+.pp-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.pp-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--sp-15);
+  min-height: var(--h-control);
+}
+
+/* Why a field refused an edit, under its value column, in plain words. */
+.pp-error {
+  margin: calc(var(--sp-05) * -1) 0 0 calc(76px + var(--sp-15));
+  color: var(--error);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  overflow-wrap: anywhere;
+}
+
+/* A refused field's reason shows in the tip under the field (.field-tip.is-reason);
+   this note carries the whole reason for a screen reader and takes no room, so the
+   rows under the field never move. */
+.pp-error.is-heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.pp-label {
+  overflow: hidden;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pp-val {
+  min-width: 0;
+}
+
+.pp-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-15);
+}
+
+/* Inputs: fill, no border until hover (strong hairline) or focus (accent). */
+.pp-input,
+.pp-select,
+.pp-static,
+.p-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: var(--h-control);
+  border-radius: var(--r-control);
+}
+
+.pp-input input,
+.pp-select select,
+.p-input,
+.p-select {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--h-control);
+  min-height: var(--h-control);
+  margin: 0;
+  padding: var(--sp-1) var(--sp-15);
+  /* Survey's field (KAL-810; its AccountSettings and hub search): the edge
+     line is what says "type here", on the panel's fill. */
+  border: 1px solid var(--edge);
+  border-radius: var(--r-control);
+  outline: none;
+  background: var(--panel);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  font-variant-numeric: tabular-nums;
+  box-shadow: none;
+  transition: none;
+}
+
+.pp-input.has-unit input {
+  padding-right: 22px;
+}
+
+/* Critique 3 item 11, still open in 4: a long name at rest ends in an
+   ellipsis, not a cut letter; the tooltip and a click show all of it. */
+.pp-input input:not(:focus) {
+  text-overflow: ellipsis;
+}
+
+.pp-input input:hover,
+.pp-select select:hover,
+.p-input:hover,
+.p-select:hover {
+  background: var(--fill);
+}
+
+/* Focus: the line turns caption grey and the field steps up to raised-2.
+   Never the accent: Survey's owner ruled no accent on a field (2026-09-23). */
+.pp-input input:focus,
+.pp-select select:focus,
+.p-input:focus,
+.p-select:focus {
+  border-color: var(--ink-muted);
+  background: var(--fill-2);
+  outline: none;
+  box-shadow: none;
+}
+
+/* Read-only (a value Plot owns, or a tab that only reads the job): Rayon's
+   static value. No fill, no border, no hover or focus edge, no caret, and
+   the hint that invites typing is gone, so it never reads as a field. */
+.pp-input input[readonly],
+.pp-input.pp-text textarea[readonly],
+.p-input[readonly],
+.nl-text[readonly] {
+  border-color: transparent;
+  background: transparent;
+  cursor: default;
+  caret-color: transparent;
+  resize: none;
+}
+
+.pp-input input[readonly]::placeholder,
+.pp-input.pp-text textarea[readonly]::placeholder,
+.p-input[readonly]::placeholder,
+.nl-text[readonly]::placeholder {
+  color: transparent;
+}
+
+.pp-input input[readonly] + .pp-unit {
+  color: var(--ink-muted);
+}
+
+/* Enabled placeholders use text-3 (--ink-faint, >= 4.5:1); disabled placeholders keep --ink-off in states.css (#602). */
+.pp-input input::placeholder,
+.pp-input textarea::placeholder,
+.p-input::placeholder {
+  color: var(--ink-faint);
+}
+
+.pp-input input.is-invalid,
+.p-input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+/* A Text box's words: the same filled field, three lines tall. */
+.pp-input.pp-text {
+  height: auto;
+  padding: var(--sp-1) 0;
+}
+
+.pp-input.pp-text textarea {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: var(--sp-1) var(--sp-15);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  outline: none;
+  resize: vertical;
+  background: var(--fill);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.pp-input.pp-text textarea:hover {
+  border-color: var(--hairline-strong);
+}
+
+.pp-input.pp-text textarea:focus {
+  border-color: var(--accent);
+}
+
+.pp-input.pp-text textarea[readonly]:hover,
+.pp-input.pp-text textarea[readonly]:focus {
+  border-color: transparent;
+}
+
+/* A field that keeps its lines (a Device's Description): one control tall
+   when it holds one line, like the inputs around it, growing a line at a time
+   to eight, then scrolling. No resize grip; it sizes itself. */
+.pp-input.pp-grow {
+  padding: 0;
+}
+
+.pp-input.pp-grow textarea {
+  min-height: var(--h-control);
+  max-height: calc(var(--lh-sm) * 8 + var(--sp-1) * 2 + 2px);
+  field-sizing: content;
+  overflow-y: auto;
+  resize: none;
+}
+
+.pp-row[data-tall] {
+  align-items: start;
+}
+
+.pp-row[data-tall] .pp-label {
+  line-height: var(--h-control);
+}
+
+.pp-unit {
+  position: absolute;
+  right: var(--sp-15);
+  color: var(--ink-faint);
+  /* The field is a <label>, and base.css gives a label 0.8rem: the unit read
+     12.8px beside 12px digits. */
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  pointer-events: none;
+}
+
+.pp-select select,
+.p-select {
+  appearance: none;
+  padding: var(--sp-05) 22px var(--sp-05) var(--sp-2);
+  cursor: pointer;
+  /* A long pick ends in an ellipsis before its arrow, as the text fields do,
+     not cut mid-letter ("Verkada CD53 (Verka", UI audit 4). */
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pp-select select:disabled {
+  color: var(--ink-off);
+  cursor: not-allowed;
+}
+
+.pp-caret,
+.p-caret {
+  position: absolute;
+  right: var(--sp-15);
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.pp-static {
+  padding: 0 var(--sp-15);
+  overflow: hidden;
+  color: var(--ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A flex box never draws an ellipsis; a long file name needs a block (critique 6).
+   Any value that is only words gets the same, so "Lands on ACP-1-01, lock on
+   LPS1-1" ends in "…" instead of cutting at the panel edge (bughunt 1). */
+.pp-static.pp-ellipsis,
+.pp-static:not(:has(> *)) {
+  display: block;
+  line-height: var(--h-control);
+}
+
+.pp-strong {
+  font-weight: var(--weight-medium);
+}
+
+.pp-layer {
+  gap: var(--sp-2);
+}
+
+.pp-pill {
+  flex: none;
+  width: 5px;
+  height: 14px;
+  border: 1px solid var(--chrome);
+  border-radius: 2px;
+  background: var(--ink-faint);
+  box-shadow: 0 0 0 1px var(--hairline-mid);
+}
+
+.pp-joined {
+  display: flex;
+  min-width: 0;
+}
+
+.pp-joined .pp-static {
+  flex: 1 1 auto;
+  border-radius: var(--r-control) 0 0 var(--r-control);
+  background: var(--fill);
+}
+
+/* Underlay Display: the segmented toggle fills the value column, two equal
+   halves, so Faded and Color read as the two answers to one question. */
+.pp-seg {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  width: 100%;
+}
+
+#app .pp-seg .seg-item {
+  justify-content: center;
+}
+
+/* Underlay Opacity: Rayon's thin track, the filled part in accent, a white
+   14 px thumb with a hairline and the float shadow; the percent to its right
+   in tabular figures so it does not jitter while it moves. */
+.pp-slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: var(--sp-15);
+  height: var(--h-control);
+}
+
+#app .pp-slider input[type="range"],
+#app .pp-slider input[type="range"]:hover,
+#app .pp-slider input[type="range"]:focus,
+#app .pp-slider input[type="range"]:focus-visible {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+}
+
+.pp-slider input[type="range"] {
+  width: 100%;
+  height: var(--h-control);
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+
+.pp-slider input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--fill-pct, 100%), var(--hairline-mid) var(--fill-pct, 100%));
+}
+
+.pp-slider input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--fill-pct, 100%), var(--hairline-mid) var(--fill-pct, 100%));
+}
+
+.pp-slider input[type="range"]::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 50%;
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  appearance: none;
+}
+
+.pp-slider input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 50%;
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+}
+
+.pp-slider input[type="range"]:focus-visible {
+  outline: none;
+}
+
+.pp-slider input[type="range"]:focus-visible::-webkit-slider-thumb {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.pp-slider input[type="range"]:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* On the phone a thumb has to find it in the sun: a 44 px row, a 22 px thumb. */
+.is-phone .pp-slider,
+.is-phone .pp-slider input[type="range"] {
+  height: 44px;
+}
+
+.is-phone .pp-slider input[type="range"]::-webkit-slider-thumb {
+  width: 22px;
+  height: 22px;
+  margin-top: -9px;
+}
+
+.pp-slider-value {
+  color: var(--ink);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pp-join {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--h-control);
+  height: var(--h-control);
+  min-height: var(--h-control);
+  margin: 0 0 0 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 0 var(--r-control) var(--r-control) 0;
+  background: var(--fill);
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.pp-join:hover {
+  background: var(--fill-2);
+  color: var(--ink);
+}
+
+.pp-actions {
+  display: flex;
+  gap: var(--sp-15);
+  padding: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-5);
+}
+
+/* Inside a section the body already sets the left edge: a button row there
+   starts where the labels start, like Delete and Duplicate sheet outside one,
+   not 20px further in. */
+.pp-body > .pp-actions {
+  padding: var(--sp-05) 0;
+}
+
+.pp-empty {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-5);
+  color: var(--ink-muted);
+}
+
+.pp-input {
+  margin: 0;
+}
+
+/* --- Stencil: search, folding categories, white tiles -------------------- */
+
+[data-stencil] .search-row {
+  padding: 0 var(--sp-25) var(--sp-2);
+}
+
+.p-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  height: var(--h-control);
+  margin: 0;
+  padding: 0 var(--sp-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: var(--fill);
+  color: var(--ink-muted);
+}
+
+.p-search:hover {
+  border-color: var(--hairline-strong);
+}
+
+.p-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: none;
+}
+
+.p-search input,
+.p-search input:focus,
+.p-search input:focus-visible {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  box-shadow: none;
+}
+
+.p-search input::placeholder {
+  color: var(--ink-faint);
+}
+
+[data-stencil] .rail-scroll {
+  padding: 0 var(--sp-25) var(--sp-25);
+}
+
+[data-stencil] .cat {
+  padding: var(--sp-15) 0 var(--sp-2);
+}
+
+[data-stencil] .cat[hidden],
+[data-stencil] .tile[hidden],
+.stencil-none[hidden] {
+  display: none;
+}
+
+[data-stencil] .cat-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  height: var(--h-control);
+  margin: 0;
+  padding: 0 var(--sp-1) 0 0;
+  border: 0;
+  color: var(--ink);
+  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  text-transform: none;
+}
+
+.cat-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-05);
+  height: var(--h-control);
+  min-height: var(--h-control);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+span.cat-fold {
+  cursor: default;
+}
+
+/* Single-tile categories flow side by side, on the same grid as the tiles, each under a small label. */
+[data-stencil] .cat-flow {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 0 var(--sp-15);
+  padding: var(--sp-15) 0 var(--sp-2);
+}
+
+/* A flowed category is a column, so its one tile stretches to the tallest tile in
+   the row: "Motion" (one line) ends level with "Push button" (two lines) beside it. */
+[data-stencil] .cat-flow .cat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 0 var(--sp-15);
+}
+
+/* A long group name wraps to two lines, as the tile names do: "Desk statio…" and
+   "Point-to-po…" were cut with room to spare (KAL-798, tester B#22). Each group
+   spans two rows of a subgrid, so the names in one row share its height and
+   the tiles under them still start level. */
+[data-stencil] .cat-flow .cat {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+}
+
+[data-stencil] .cat-flow .cat-head {
+  position: relative;
+  gap: var(--sp-1);
+  align-items: flex-end;
+  height: auto;
+  min-height: var(--h-control);
+  padding: 0 0 var(--sp-05, 2px);
+}
+
+[data-stencil] .cat-flow .cat-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* In the side-by-side flow the IP badge sits on its tile's corner, so the
+   heading keeps the column's whole width: "Cameras", not "Camer…" (critique 5). */
+[data-stencil] .cat-flow .cat {
+  position: relative;
+}
+
+[data-stencil] .cat-flow .cat-head .ip-badge {
+  position: absolute;
+  top: calc(100% + var(--sp-1));
+  right: var(--sp-1);
+  z-index: 1;
+  pointer-events: none;
+}
+
+[data-stencil] .cat-flow .tiles {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  padding: 0;
+}
+
+[data-stencil] .cat-flow .tile {
+  flex: 1 1 auto;
+}
+
+[data-stencil] .cat.is-folded .pp-chev {
+  transform: rotate(-90deg);
+}
+
+.cat-count {
+  margin-left: auto;
+  color: var(--ink-faint);
+  font-weight: var(--weight-regular);
+}
+
+[data-stencil] .ip-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: var(--r-card);
+  background: var(--accent-wash);
+  box-shadow: inset 0 0 0 1px var(--accent-soft);
+  color: var(--accent);
+  font: var(--weight-strong) var(--text-badge) / 1 var(--font-ui);
+  letter-spacing: 0.2px;
+}
+
+[data-stencil] .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: var(--sp-15);
+  padding: 0;
+}
+
+[data-stencil] .tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: var(--sp-2) var(--sp-05) var(--sp-15);
+  border: 1px solid var(--hairline-mid);
+  border-radius: var(--r-card);
+  /* The tile is chrome (panel grey in dark); only the symbol sits on paper. */
+  background: var(--chrome);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  cursor: grab;
+  transition: background-color var(--motion-state) var(--ease-out), border-color var(--motion-state) var(--ease-out);
+}
+
+[data-stencil] .tile:hover {
+  border-color: var(--hairline-strong);
+  background: var(--fill);
+}
+
+[data-stencil] .tile:active:not([aria-pressed="true"]) {
+  background: var(--pressed);
+  transition-duration: 0s;
+}
+
+[data-stencil] .tile[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+[data-stencil] .tile:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+[data-stencil] .tile-fig {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0 0 var(--sp-15);
+  overflow: visible;
+  color: var(--paper-ink);
+}
+
+/* Dark: the symbol keeps its black ink on a small white well of paper, so the
+   tile itself is not the brightest thing on screen. */
+html[data-theme="dark"] [data-stencil] .tile-fig {
+  width: 48px;
+  height: 48px;
+  margin-top: -4px;
+  margin-bottom: var(--sp-1);
+  border-radius: var(--r-small);
+  background: var(--paper);
+}
+
+[data-stencil] .tile-fig svg {
+  width: 40px;
+  height: 40px;
+  overflow: visible;
+}
+
+[data-stencil] .tile-name,
+[data-stencil] .tile-series {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+[data-stencil] .tile-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: var(--weight-medium);
+}
+
+[data-stencil] .tile-series {
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  letter-spacing: var(--tracking-mono);
+}
+
+.stencil-none,
+.unplaced-hint {
+  margin: 0;
+  padding: var(--sp-2) 0;
+  color: var(--ink-muted);
+}
+
+/* The list scrolls; the Unplaced foot never shrinks under its own words. */
+[data-stencil] .rail-foot {
+  flex: 0 0 auto;
+  padding: var(--sp-15) var(--sp-25) var(--sp-25);
+  border-top: var(--bd-hairline);
+}
+
+[data-stencil] .rail-foot.is-drop {
+  background: var(--accent-wash);
+}
+
+/* --- Layers: 28 px tree rows -------------------------------------------- */
+
+.layer-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  padding: var(--sp-1) 0;
+}
+
+.layer-row.rail-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: var(--h-control);
+  min-height: var(--h-control);
+  padding: 0 var(--sp-1) 0 var(--sp-2);
+  border: 1px solid transparent;
+  border-bottom: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-body);
+  transition: none;
+}
+
+.layer-row.rail-row:hover {
+  background: var(--fill);
+}
+
+/* Block, not the shared inline-flex: a flex box cuts text without its "…" (UI audit 35). */
+.layer-row .layer-name {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-body);
+  font-style: normal;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Systems with no Block on this Page fold under the list (layers-panel.ts). */
+.layer-fold {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: var(--h-control);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out);
+}
+
+.layer-fold:hover {
+  background: var(--fill);
+}
+
+.layer-fold:active {
+  background: var(--pressed);
+}
+
+.layer-fold:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.layer-fold svg {
+  transform: rotate(-90deg);
+  transition: transform var(--motion-state) var(--ease-out);
+}
+
+.layer-fold[aria-expanded="true"] svg {
+  transform: none;
+}
+
+.layer-fold-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  padding-left: var(--sp-3);
+}
+
+.layer-fold-rows[hidden] {
+  display: none;
+}
+
+/* Rename in place: the name becomes a field the same size. */
+.layer-row .layer-name-edit {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  font: inherit;
+  color: var(--ink-body);
+  background: var(--chrome);
+  outline: none;
+}
+
+/* A taken name keeps the field open, red, with the reason under it (UI audit 36). */
+.layer-row.is-taken .layer-name-edit {
+  border-color: var(--error);
+}
+
+.layer-list .layer-name-why {
+  margin: 0;
+  /* Lines up with the field: the row border, its padding, the 14 px pill and the gap. */
+  padding: 0 var(--sp-1) var(--sp-05) calc(1px + var(--sp-2) + 14px + var(--sp-2));
+  color: var(--error);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.layer-row.is-hidden .layer-name {
+  color: var(--ink-faint);
+  font-style: normal;
+}
+
+.layer-row.is-hidden .pp-pill {
+  opacity: 0.4;
+}
+
+.layer-toggle.row-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--h-icon-button);
+  height: var(--h-icon-button);
+  min-height: var(--h-icon-button);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-small);
+  background: transparent;
+  color: var(--ink-faint);
+  /* Unseen, not hidden: a hidden button cannot take the keys back after the paint that redraws its row. */
+  opacity: 0;
+}
+
+.layer-row:hover .layer-toggle,
+.layer-row:focus-within .layer-toggle,
+.layer-toggle[aria-pressed="true"] {
+  opacity: 1;
+}
+
+.layer-toggle.row-toggle:hover {
+  background: var(--fill-2);
+  color: var(--ink);
+}
+
+.layer-toggle[aria-pressed="true"] {
+  color: var(--ink-body);
+}
+
+@media (hover: none) {
+  .layer-toggle.row-toggle {
+    opacity: 1;
+    width: var(--h-control);
+    height: var(--h-control);
+  }
+}
+
+/* --- Schedules: a dock under the canvas (tables.md rule 13) -------------- */
+
+/* The open schedule is a band under the canvas, the full width of it, so the
+   plan stays in view above (Bluebeam's Markups list, Rayon's bottom panels).
+   `schedule-dock.ts` lines it up with the canvas and sets `--sc-dock-h`; the
+   canvas regions take that as their bottom margin, so nothing is covered.
+   Full width runs it under the side panels too. The phone keeps its sheet. */
+.schedule-dock {
+  position: fixed;
+  top: auto;
+  /* The canvas's own left edge: with the left panel shut the band starts at
+     the rail, not where the panel would end (a white strip, 2026-10-21).
+     chrome.css moves it past an open panel. */
+  left: var(--w-rail-strip);
+  right: var(--w-right-col);
+  bottom: 0;
+  z-index: var(--z-drawer);
+  display: flex;
+  flex-direction: column;
+  height: var(--sc-dock-h, min(420px, 55dvh));
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-top: 1px solid var(--hairline-strong);
+  background: var(--chrome);
+  pointer-events: auto;
+  /* Its left edge moves with the left panel's slide (pane-slide.ts), not ahead of it. */
+  transition: left var(--dur-grow) var(--ease-grow);
+}
+
+.schedule-dock.is-fill-gliding {
+  transition: none;
+}
+
+/* Filled to the canvas there is no plan above to share with: no edge to drag, no rule on top. */
+.schedule-dock:has(.schedule-card.is-full) {
+  border-top-color: transparent;
+}
+
+.schedule-dock:has(.schedule-card.is-full) .sc-dock-edge {
+  display: none;
+}
+
+/* The top edge: a 7px strip to grab, drawn as the hairline it sits on. */
+.sc-dock-edge {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  height: 7px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.sc-dock-edge::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  width: 32px;
+  height: 3px;
+  margin-left: -16px;
+  border-radius: 2px;
+  background: var(--hairline-strong);
+  opacity: 0;
+  transition: opacity var(--dur-fade) var(--ease);
+}
+
+.sc-dock-edge:hover::after,
+.sc-dock-edge:focus-visible::after,
+.schedule-dock.is-resizing .sc-dock-edge::after {
+  opacity: 1;
+  background: var(--accent);
+}
+
+.sc-dock-edge:focus-visible {
+  outline: none;
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.schedule-dock.is-resizing {
+  user-select: none;
+}
+
+@media (min-width: 768px) {
+  .app.has-schedule .region-desk,
+  .app.has-schedule .region-canvas-top {
+    margin-bottom: var(--sc-dock-h, min(420px, 55dvh));
+  }
+
+  /* The dock keeps its place 16 px above the window's bottom, as Rayon's does, and stands on the
+     band's own footer strip. Riding up on the band's top edge it sat across the middle of the plan,
+     which holds still while a table opens (first-use walk, 2026-11-16). */
+  .app.has-schedule .region-tool-bar {
+    z-index: calc(var(--z-drawer) + 1);
+  }
+
+  .app.has-schedule .schedule-dock {
+    padding-bottom: calc(var(--h-dock) + 2 * var(--dock-gap));
+  }
+
+  /* Full width: the side panels end above the band, as the canvas does. The
+     :has() looks only at the dock, not the whole app (a whole-app :has() cost
+     about 7 ms a restyle). */
+  .app.has-schedule:has(> .schedule-dock > .schedule-card.is-wide) .left-panel,
+  .app.has-schedule:has(> .schedule-dock > .schedule-card.is-wide) .region-right-rail {
+    margin-bottom: var(--sc-dock-h, min(420px, 55dvh));
+  }
+
+  #app .schedule-dock .schedule-card,
+  #app .schedule-dock .schedule-card.is-wide {
+    width: 100%;
+    max-height: none;
+    flex: 1 1 auto;
+    min-height: 0;
+    border-radius: 0;
+    box-shadow: none;
+    animation: none;
+  }
+
+  #app .schedule-dock /* The one Print control (slice 12): where the schedule prints, in or off the set, its columns. */
+.sc-print {
+  position: relative;
+}
+
+.sc-print > summary {
+  list-style: none;
+}
+
+.sc-print > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sc-print[open] > summary {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+/* The dock sits at the bottom of the canvas, so the panel opens upward, over the plan. */
+.sc-menu.sc-print-menu {
+  top: auto;
+  bottom: calc(100% + 5px);
+  width: 264px;
+  max-height: min(440px, 62vh);
+  overflow: auto;
+}
+
+.sc-menu.sc-print-menu.opens-down {
+  top: calc(100% + 5px);
+  bottom: auto;
+}
+
+.sc-print-where,
+.sc-print-note,
+.sc-print-label {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-2);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.sc-print-label {
+  padding-bottom: 0;
+  font-weight: var(--weight-medium, 500);
+}
+
+.sc-print-cols {
+  display: flex;
+  flex-direction: column;
+}
+
+.sc-print-col {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 26px;
+  padding: 0 var(--sp-1) 0 var(--sp-2);
+  border-radius: var(--r-control);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.sc-print-col:hover {
+  background: var(--fill);
+}
+
+.sc-print-col label {
+  display: flex;
+  flex: 1;
+  gap: var(--sp-1);
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  margin: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sc-print-col input[type="checkbox"],
+.sc-print-row input[type="checkbox"] {
+  flex: none;
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+
+.sc-print-up {
+  width: 22px;
+  min-width: 22px;
+  height: 22px;
+}
+
+.sc-print-row {
+  display: flex;
+  gap: var(--sp-1);
+  align-items: center;
+  padding: var(--sp-1) var(--sp-2);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.sc-print-row select {
+  flex: 1;
+  min-width: 0;
+}
+
+.sc-wrap {
+    flex: 1 1 auto;
+  }
+}
+
+.schedule-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0;
+  padding: 0 var(--sp-25) var(--sp-25);
+  border: 0;
+  background: var(--chrome);
+  pointer-events: auto;
+}
+
+.sc-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 48px;
+  padding: 0 0 0 var(--sp-05);
+}
+
+/* The card measures itself: at 1024 with a panel open it is about 430 wide,
+   too narrow for every header button. */
+.schedule-card {
+  container: sc-card / inline-size;
+}
+
+/* Two classes, so the plain .sc-menu-item rule further down cannot show them
+   at full width, where the header already does (critique 6, finding 7). */
+.sc-menu .sc-menu-narrow {
+  display: none;
+}
+
+@container sc-card (max-width: 700px) {
+  .sc-actions [data-open-find],
+  .sc-actions [data-schedule-wide],
+  .sc-actions .sc-place,
+  .sc-actions [data-import-pick] {
+    display: none;
+  }
+
+  .sc-menu .sc-menu-narrow {
+    display: flex;
+  }
+
+  .sc-title {
+    overflow: hidden;
+  }
+
+  .sc-title > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sc-title > .sc-count {
+    flex: none;
+  }
+}
+
+.sc-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin: 0 auto 0 0;
+  color: var(--ink);
+  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  white-space: nowrap;
+}
+
+.sc-title .ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.sc-count {
+  color: var(--ink-faint);
+  font-weight: var(--weight-regular);
+}
+
+.sc-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  flex: none;
+}
+
+.sc-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--sp-05);
+  background: var(--hairline-mid);
+}
+
+.sc-more {
+  position: relative;
+}
+
+.sc-more > summary {
+  list-style: none;
+}
+
+.sc-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sc-more[open] > summary {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.sc-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  /* Over the grid's sticky header (jspreadsheet stacks it at 20 to 40). */
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  width: 180px;
+  padding: var(--sp-1);
+  border-radius: var(--r-menu);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  animation: plot-pop-down var(--dur-fade) var(--ease);
+}
+
+.sc-menu-item {
+  display: flex;
+  align-items: center;
+  height: var(--h-control);
+  min-height: var(--h-control);
+  margin: 0;
+  padding: 0 var(--menu-item-pad-x);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+  font: var(--menu-font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sc-menu-item:hover,
+.sc-menu-item:focus-visible {
+  outline: none;
+  background: var(--fill);
+}
+
+.sc-wrap {
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--hairline-mid);
+  border-radius: var(--r-card);
+  overscroll-behavior: contain;
+}
+
+.sc-empty-row .empty-note {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.sc-empty-row {
+  padding: var(--sp-6) var(--sp-3);
+  text-align: center;
+}
+
+/* --- The Schedule grid: Jspreadsheet CE dressed in Plot's tokens --------- */
+
+.sc-grid {
+  position: relative;
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-ui);
+  color: var(--ink);
+}
+
+.sc-grid .jss_container,
+.sc-grid .jss_content {
+  display: block;
+  padding: 0;
+}
+
+/* The keyboard sink: focused while a cell is selected, never seen. */
+.sc-grid .sc-grid-sink {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  resize: none;
+  pointer-events: none;
+}
+
+.sc-grid .jss_worksheet {
+  border: 0;
+  background: var(--chrome);
+  font: inherit;
+}
+
+.sc-grid .jss_worksheet > thead > tr > td {
+  height: 36px;
+  padding: 0 var(--sp-2);
+  border-top: 0;
+  border-left: 0;
+  border-right: 1px solid var(--hairline-mid);
+  border-bottom: 1px solid var(--hairline-mid);
+  background-color: var(--fill);
+  color: var(--ink);
+  font-weight: var(--weight-regular);
+  text-align: left !important;
+  text-decoration: none;
+  /* A long header ends in an ellipsis before its sort arrow, not cut mid-letter (UI audit 3). */
+  padding-right: 24px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sc-grid .jss_worksheet > thead > tr > td.selected {
+  background-color: var(--accent-wash);
+  color: var(--accent);
+}
+
+.sc-grid .jss_worksheet > tbody > tr > td {
+  height: 32px;
+  padding: 0 var(--sp-2);
+  border-top: 0;
+  border-left: 0;
+  border-right: 1px solid var(--hairline-mid);
+  border-bottom: 1px solid var(--hairline-mid);
+  line-height: var(--lh-sm);
+  text-align: left !important;
+  /* A word too long for its column ends in an ellipsis, not cut mid-letter (UI audit 3). */
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sc-grid .jss_worksheet > thead > tr > td:last-child,
+.sc-grid .jss_worksheet > tbody > tr > td:last-child {
+  border-right: 0;
+}
+
+.sc-grid .jss_worksheet > tbody > tr:last-child > td {
+  border-bottom: 0;
+}
+
+/* Row numbers: Excel's row header, quiet. */
+.sc-grid .jss_worksheet > thead > tr > td:first-child,
+.sc-grid .jss_worksheet > tbody > tr > td:first-child {
+  padding: 0;
+  background-color: var(--fill);
+  color: var(--ink-faint);
+  text-align: center !important;
+}
+
+.sc-grid .jss_worksheet > tbody > tr.selected > td:first-child {
+  background-color: var(--accent-wash);
+  color: var(--accent);
+}
+
+/* Tag is the Device's name on the plan. It and the row numbers stay put
+   while the wide Patching Schedule scrolls sideways. */
+.sc-grid .jss_worksheet > tbody > tr > td[data-x="0"] {
+  font-weight: var(--weight-medium);
+}
+
+.sc-grid .jss_worksheet > * > tr > td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+
+.sc-grid .jss_worksheet > * > tr > td[data-x="0"] {
+  position: sticky;
+  left: 50px;
+  z-index: 1;
+  background-color: var(--chrome);
+}
+
+.sc-grid .jss_worksheet > thead > tr > td:first-child,
+.sc-grid .jss_worksheet > thead > tr > td[data-x="0"] {
+  z-index: 3;
+  background-color: var(--fill);
+}
+
+.sc-grid .jss_worksheet > tbody > tr > td.highlight[data-x="0"] {
+  background-color: var(--accent-wash);
+}
+
+.sc-grid .jss_worksheet > tbody > tr > td.highlight-selected[data-x="0"] {
+  background-color: var(--chrome);
+}
+
+/* Scrolled sideways, the frozen column's edge darkens, as Excel's freeze line. */
+.sc-wrap.is-scrolled-x .sc-grid:not([data-key-x="1"]) .jss_worksheet > * > tr > td[data-x="0"],
+.sc-wrap.is-scrolled-x .sc-grid[data-key-x="1"] .jss_worksheet > * > tr > td[data-x="1"] {
+  border-right-color: var(--hairline-strong);
+}
+
+/* The Patching Schedule puts Closet before Tag. There Tag reads medium and
+   stays put, and Closet scrolls under it, so a row still names its Device
+   scrolled out to IP and Cable (UI audit 32). */
+.sc-grid[data-key-x="1"] .jss_worksheet > tbody > tr > td[data-x="0"] {
+  font-weight: var(--weight-regular);
+}
+
+.sc-grid[data-key-x="1"] .jss_worksheet > tbody > tr > td[data-x="0"] {
+  position: static;
+}
+
+/* Its header still stays at the top as the rows scroll down; only its left pin goes (UI audit 33). */
+.sc-grid[data-key-x="1"] .jss_worksheet > thead > tr > td[data-x="0"] {
+  left: auto;
+}
+
+.sc-grid[data-key-x="1"] .jss_worksheet > tbody > tr > td[data-x="1"] {
+  font-weight: var(--weight-medium);
+}
+
+.sc-grid[data-key-x="1"] .jss_worksheet > * > tr > td[data-x="1"] {
+  position: sticky;
+  left: 50px;
+  z-index: 1;
+  background-color: var(--chrome);
+}
+
+.sc-grid[data-key-x="1"] .jss_worksheet > thead > tr > td[data-x="1"] {
+  z-index: 3;
+  background-color: var(--fill);
+}
+
+.sc-grid[data-key-x="1"] .jss_worksheet > tbody > tr > td.highlight[data-x="1"],
+.sc-grid[data-key-x="1"] .jss_worksheet > tbody > tr.is-linked > td[data-x="1"] {
+  background-color: var(--accent-wash);
+}
+
+.sc-grid[data-key-x="1"] .jss_worksheet > tbody > tr > td.highlight-selected[data-x="1"] {
+  background-color: var(--chrome);
+}
+
+/* A pick cell's words stop short of its arrow and end in an ellipsis; they ran under it (UI audit 3).
+   The arrow is Plot's chevron, quiet until the row is hovered or the cell is picked (Excel shows a
+   list's arrow only on the active cell). */
+.sc-grid .jss_worksheet > tbody > tr > td.jss_dropdown {
+  padding-right: 26px;
+  white-space: nowrap;
+  background-image: var(--glyph-cell-drop);
+  background-position: right 9px center;
+  background-size: 12px 12px;
+  background-repeat: no-repeat;
+}
+
+.sc-grid .jss_worksheet > tbody > tr:hover > td.jss_dropdown,
+.sc-grid .jss_worksheet > tbody > tr > td.jss_dropdown.highlight-selected {
+  background-image: var(--glyph-cell-drop-hover);
+}
+
+/* A pick cell its row can't take (a door no board takes) shows no arrow. */
+.sc-grid .jss_worksheet > tbody > tr > td.jss_dropdown.is-auto {
+  padding-right: var(--sp-2);
+  background-image: none;
+}
+
+.sc-grid .jss_worksheet > tbody > tr > td.readonly {
+  color: var(--ink-muted);
+  background-color: var(--fill);
+}
+
+.sc-grid .jss_worksheet .highlight {
+  background-color: var(--accent-wash);
+}
+
+.sc-grid .jss_worksheet .highlight-selected {
+  background-color: var(--chrome);
+}
+
+/*
+ * The picked range wears Excel's 2 px ring, drawn inside its edge cells as an
+ * inset shadow. The engine's own ring was a border added on pick, which pushed
+ * a cell's words 1 px right and down each time it was picked (Isaiah,
+ * 2026-10-21: "when I select a cell, it doesn't look that great either").
+ * A shadow takes no room, so nothing in the cell moves.
+ */
+.sc-grid .jss_worksheet > tbody > tr > td {
+  --sel-t: 0px;
+  --sel-r: 0px;
+  --sel-b: 0px;
+  --sel-l: 0px;
+}
+
+.sc-grid .jss_worksheet > tbody > tr > td.highlight-top,
+.sc-grid .jss_worksheet > tbody > tr > td.highlight-left,
+.sc-grid .jss_worksheet > tbody > tr > td.highlight-right,
+.sc-grid .jss_worksheet > tbody > tr > td.highlight-bottom {
+  border-top: 0;
+  border-left: 0;
+  border-right: 1px solid var(--hairline-mid);
+  border-bottom: 1px solid var(--hairline-mid);
+  box-shadow:
+    inset 0 var(--sel-t) 0 var(--accent),
+    inset calc(-1 * var(--sel-r)) 0 0 var(--accent),
+    inset 0 calc(-1 * var(--sel-b)) 0 var(--accent),
+    inset var(--sel-l) 0 0 var(--accent);
+}
+
+.sc-grid .jss_worksheet > tbody > tr > td.highlight-top { --sel-t: 2px; }
+.sc-grid .jss_worksheet > tbody > tr > td.highlight-right { --sel-r: 2px; }
+.sc-grid .jss_worksheet > tbody > tr > td.highlight-bottom { --sel-b: 2px; }
+.sc-grid .jss_worksheet > tbody > tr > td.highlight-left { --sel-l: 2px; }
+
+/* Excel's fill handle: a small square on the ring's lower right corner, with a white edge. */
+.sc-grid .jss_corner {
+  width: 5px;
+  height: 5px;
+  margin: -1px 0 0 -1px;
+  background-color: var(--accent);
+  border: 1px solid var(--chrome);
+  box-sizing: content-box;
+}
+
+/*
+ * Typing into a cell: the words stay exactly where they sat, inside the same
+ * ring, as Excel's in-cell edit does. The engine set a box 4 px further right,
+ * as wide as the cell but starting at its padding, so it ran 9 px into the
+ * next cell with a stray line at its left (Isaiah, 2026-10-21: "there's this
+ * overlay"). The cell drops its padding and the field takes it instead.
+ */
+.sc-grid .jss_worksheet > tbody > tr > td.editor {
+  padding: 0;
+  text-overflow: clip;
+}
+
+.sc-grid .jss_worksheet > tbody > tr > td.editor > input {
+  display: block;
+  box-sizing: border-box;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0;
+  padding: 0 var(--sp-2);
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: inherit;
+  font-variant-numeric: inherit;
+  caret-color: var(--accent);
+}
+
+/* While its list is open, the field draws the one chevron. */
+.sc-grid .jss_worksheet > tbody > tr > td.jss_dropdown.editor {
+  background-image: none;
+}
+
+/* A pick being changed: the field fills the cell, words where they sat, Plot's chevron turned up. */
+.sc-grid .jss_worksheet > tbody > tr > td.editor > .jdropdown {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  background: transparent;
+}
+
+.sc-grid .jss_worksheet td.editor .jdropdown-container-header,
+.sc-grid .jss_worksheet td.editor .jdropdown-header {
+  height: 100%;
+}
+
+.sc-grid .jss_worksheet td.editor .jdropdown-header {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0 26px 0 var(--sp-2) !important;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background-color: transparent;
+  background-image: var(--glyph-cell-drop-open);
+  background-position: right 9px center;
+  background-size: 12px 12px;
+  background-repeat: no-repeat;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: inherit;
+  caret-color: var(--accent);
+}
+
+.sc-grid .jss_worksheet td.editor .jdropdown-header::selection {
+  background: var(--accent-soft);
+}
+
+/* An open list sits over the selection bar, which floats over the dock's top rows. */
+.schedule-dock:has(.jdropdown-focus) {
+  z-index: 300;
+}
+
+/* The list under it: Plot's menu (the Block pick's look), never the kit's blue bar and capitals. */
+.jss_worksheet .jdropdown-container {
+  margin-top: 4px;
+  border: 0;
+  border-radius: var(--r-menu);
+  background: var(--chrome);
+  box-shadow: var(--shadow-popover);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  overflow: hidden;
+}
+
+/* The kit hides a shut list by moving it off screen with a transform, so the
+   list fades in on opacity alone: a transform here would bring a shut list back. */
+.jss_worksheet .jdropdown-focus .jdropdown-container {
+  animation: sc-list-in var(--dur-fade) var(--ease);
+}
+
+@keyframes sc-list-in {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jss_worksheet .jdropdown-focus .jdropdown-container { animation: none; }
+}
+
+.jss_worksheet .jdropdown-default .jdropdown-content {
+  min-width: max(100%, 140px);
+  max-height: 264px;
+  padding: var(--sp-1);
+  border: 0;
+  background: var(--chrome);
+  overscroll-behavior: contain;
+}
+
+.jss_worksheet .jdropdown-default .jdropdown-item,
+.app .jss_worksheet .jdropdown-item {
+  height: var(--h-control);
+  padding: 0 32px 0 var(--menu-item-pad-x);
+  font: var(--menu-font);
+  border-radius: var(--r-control);
+  color: var(--ink);
+  text-transform: none;
+}
+
+.jss_worksheet .jdropdown-description {
+  line-height: var(--lh-sm);
+}
+
+.jss_worksheet .jdropdown-default .jdropdown-item:hover,
+.jss_worksheet .jdropdown-default .jdropdown-cursor {
+  background-color: var(--fill);
+  color: var(--ink);
+}
+
+.jss_worksheet .jdropdown-default .jdropdown-selected,
+.jss_worksheet .jdropdown-default .jdropdown-selected:hover {
+  background-color: transparent;
+  background-image: var(--glyph-list-tick);
+  background-position: right 9px center;
+  background-size: 14px 14px;
+  background-repeat: no-repeat;
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+}
+
+.jss_worksheet .jdropdown-default .jdropdown-selected.jdropdown-cursor {
+  background-color: var(--fill);
+}
+
+.sc-grid .jss_worksheet .selection-top {
+  border-top: 1px dashed var(--accent);
+}
+
+.sc-grid .jss_worksheet .selection-bottom {
+  border-bottom: 1px dashed var(--accent);
+}
+
+.sc-grid .jss_worksheet .selection-left {
+  border-left: 1px dashed var(--accent);
+}
+
+.sc-grid .jss_worksheet .selection-right {
+  border-right: 1px dashed var(--accent);
+}
+
+/* A range picked earlier with Ctrl: the live range's wash, without its ring (Excel). */
+.sc-grid .jss_worksheet > tbody > tr > td.is-also {
+  background-color: var(--accent-wash);
+}
+
+/* On a picked range's border the pointer takes the range (Excel's move pointer). */
+.sc-grid.is-move-edge .jss_worksheet > tbody > tr > td {
+  cursor: move;
+}
+
+:root.is-grid-copying,
+:root.is-grid-copying *,
+:root.is-grid-fill-flip,
+:root.is-grid-fill-flip * {
+  cursor: copy !important;
+}
+
+/* Excel's Auto Fill Options button, off the filled block's bottom right corner. */
+.sc-fill-options {
+  position: absolute;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--hairline-mid);
+  border-radius: var(--r-control);
+  background: var(--panel);
+  color: var(--ink-muted);
+  box-shadow: var(--shadow-popover);
+  cursor: pointer;
+}
+
+.sc-fill-options:hover,
+.sc-fill-options:focus-visible {
+  color: var(--ink);
+  border-color: var(--hairline-strong);
+}
+
+/* Where a range dragged by its border will land: snaps cell to cell, easing. */
+.sc-grid-move {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+  border-radius: 1px;
+}
+
+/* It glides from cell to cell by its transform alone. Its size steps with the
+   columns' widths: a size that eased was a layout change on every frame, and
+   a scale would stretch its 2px edge (KAL-864). */
+.sc-grid-move.is-live {
+  transition: transform var(--dur-resize) var(--ease-out);
+}
+
+.sc-grid-move.is-copy::after {
+  content: "+";
+  position: absolute;
+  right: -10px;
+  bottom: -14px;
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-grid-move.is-live { transition: none; }
+}
+
+/*
+ * Excel's moving border round copied cells (Microsoft, "Move or copy cells"):
+ * dashes drawn on each outside edge as a background, so they can march, and
+ * set over the cell's own border without moving its words a pixel.
+ */
+.sc-grid .jss_worksheet td.copying {
+  --sc-ant: linear-gradient(90deg, var(--accent) 50%, transparent 0);
+  --sc-ant-v: linear-gradient(180deg, var(--accent) 50%, transparent 0);
+  background-image: var(--sc-ant-t, none), var(--sc-ant-b, none), var(--sc-ant-l, none), var(--sc-ant-r, none);
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-size: 8px 2px, 8px 2px, 2px 8px, 2px 8px;
+  background-position: 0 0, 0 100%, 0 0, 100% 0;
+  animation: sc-ants 0.6s linear infinite;
+}
+
+.sc-grid .jss_worksheet td.copying-top { --sc-ant-t: var(--sc-ant); }
+.sc-grid .jss_worksheet td.copying-bottom { --sc-ant-b: var(--sc-ant); }
+.sc-grid .jss_worksheet td.copying-left { --sc-ant-l: var(--sc-ant-v); }
+.sc-grid .jss_worksheet td.copying-right { --sc-ant-r: var(--sc-ant-v); }
+
+@keyframes sc-ants {
+  to { background-position: 8px 0, -8px 100%, 0 -8px, 100% 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-grid .jss_worksheet td.copying { animation: none; }
+}
+
+.sc-grid-hint {
+  margin: var(--sp-2) var(--sp-05) 0;
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+}
+
+/* Excel's status bar word while End mode is on, after the sync line's words. */
+.sc-sync > .sc-end-mode {
+  flex: none;
+  margin-left: var(--sp-2);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Excel's status bar sums for a pick of two or more cells: plain words, quieter than a mode. */
+.sc-sync > .sc-end-mode.sc-sum-tag {
+  display: inline-flex;
+  gap: var(--sp-3);
+  color: var(--ink-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A figure's click copies its number (Excel for Windows, status bar values). */
+.sc-sum-tag > .sc-stat {
+  cursor: pointer;
+}
+
+.sc-sum-tag > .sc-stat:hover {
+  color: var(--ink);
+}
+
+/* Excel's Customize Status Bar: what the viewer turned off stays off the line. */
+html[data-status-off~="cellMode"] .sc-cell-mode,
+html[data-status-off~="endMode"] .sc-end-tag,
+html[data-status-off~="selectMode"] .sc-select-tag,
+html[data-status-off~="average"] .sc-stat[data-stat="average"],
+html[data-status-off~="count"] .sc-stat[data-stat="count"],
+html[data-status-off~="numCount"] .sc-stat[data-stat="numCount"],
+html[data-status-off~="min"] .sc-stat[data-stat="min"],
+html[data-status-off~="max"] .sc-stat[data-stat="max"],
+html[data-status-off~="sum"] .sc-stat[data-stat="sum"] {
+  display: none;
+}
+
+.sc-status-menu .sc-status-menu-head {
+  margin: 0;
+  padding: 4px 8px 2px;
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sc-status-menu .menu-item[aria-checked="false"] .menu-tick-space .ic {
+  visibility: hidden;
+}
+
+.sc-status-menu .sc-status-value {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 767px) {
+  .sc-grid-hint {
+    display: none;
+  }
+}
+
+/* The Schedules panel list: Rayon's table template cards. */
+.sc-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+}
+
+.sc-card {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-25);
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: var(--sp-25) var(--sp-25) var(--sp-25) var(--sp-3);
+  border: 1px solid transparent;
+  border-bottom: var(--bd-hairline);
+  border-radius: var(--r-control);
+  background: var(--panel);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: none;
+}
+
+.sc-card:hover {
+  border-color: var(--hairline-mid);
+  background: var(--fill);
+}
+
+.sc-card[aria-pressed="true"] {
+  border-color: var(--accent-soft);
+  background: var(--accent-wash);
+  /* The open Schedule's card does nothing more on a click, so it loses the hand (tester C#21). */
+  cursor: default;
+}
+
+/* Schedules with nothing in them yet sit under the ones in use, one short line each. */
+.sc-card.is-empty {
+  order: 1;
+  min-height: 32px;
+  padding-top: var(--sp-1);
+  padding-bottom: var(--sp-1);
+  border-color: transparent;
+  background: none;
+  color: var(--ink-muted);
+}
+.sc-card.is-empty:hover {
+  background: var(--fill);
+}
+.sc-card.is-empty .sc-card-text {
+  flex-direction: row;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex: 1;
+}
+.sc-card.is-empty .sc-card-title {
+  font-weight: var(--weight-regular);
+}
+.sc-card.is-empty .sc-card-sub {
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+.sc-list:has(.sc-card.is-empty)::after {
+  content: "Not used on this job yet";
+  margin-top: var(--sp-2);
+  padding-left: var(--sp-1);
+  color: var(--ink-muted);
+  font: var(--weight-medium) 11px / 16px var(--font-ui);
+}
+
+.sc-card-ic .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--ink-muted);
+}
+
+.sc-card-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sc-card-title {
+  font-weight: var(--weight-medium);
+}
+
+.sc-card-sub {
+  color: var(--ink-muted);
+}
+
+/* A schedule that disagrees with the plan: a small amber mark at the card's
+   end; its title names the first place (set-schedules/sync.ts). */
+.sc-card-sync {
+  display: inline-flex;
+  margin-left: auto;
+  color: var(--warn);
+}
+
+.sc-card-sync[hidden] {
+  display: none;
+}
+
+.sc-card-sync .ic {
+  width: 14px;
+  height: 14px;
+}
+
+/* The sync check's one line under the schedule card's title. */
+.sc-sync-slot {
+  display: contents;
+}
+
+.sc-sync {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  min-width: 0;
+  margin: 0 0 var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ok);
+  font: var(--weight-regular) var(--text-xs) / var(--lh-sm) var(--font-ui);
+  text-align: left;
+}
+
+.sc-sync > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sc-sync .ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.sc-sync.is-off {
+  background: var(--warn-wash);
+  color: var(--warn);
+}
+
+button.sc-sync {
+  cursor: pointer;
+}
+
+/* The job's Excel holds edits Plot lacks: one amber line under the title (bughunt 8). */
+.sc-excel-edits {
+  margin: 0 0 var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-control);
+  background: var(--warn-wash);
+  color: var(--warn);
+  font: var(--weight-regular) var(--text-xs) / var(--lh-sm) var(--font-ui);
+}
+
+.sc-lead {
+  white-space: nowrap;
+}
+
+button.sc-sync:hover > span {
+  text-decoration: underline;
+}
+
+@media (max-width: 767px) {
+  .schedule-dock {
+    top: calc(var(--h-phone-top-bar) + var(--sp-2));
+    left: var(--sp-2);
+    right: var(--sp-2);
+    bottom: calc(var(--h-phone-bottom-bar) + var(--sp-2));
+    align-items: stretch;
+    height: auto;
+    border-top: 0;
+    background: none;
+    pointer-events: none;
+  }
+
+  /* The phone keeps its full-screen sheet: no edge to drag. */
+  .sc-dock-edge {
+    display: none;
+  }
+
+  .schedule-card {
+    width: 100%;
+    max-height: 100%;
+    padding: 0 var(--sp-2) var(--sp-2);
+    border-radius: var(--r-side);
+    box-shadow: var(--shadow-float);
+  }
+
+  .sc-head {
+    /* Two rows tall here, and it keeps both: the card squeezed it back to one row's height, so its
+       buttons hung over the "Matches the plan" line (phone-width pass, fault 70). */
+    flex: none;
+    flex-wrap: wrap;
+    row-gap: var(--sp-1);
+    padding: var(--sp-2) 0;
+  }
+
+  .sc-actions {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .sc-actions [data-place-sheet-table] {
+    display: none;
+  }
+
+  /* The close button stays in reach at the card's top-right, not scrolled
+     off the end of the action row. */
+  .schedule-card {
+    position: relative;
+  }
+
+  .sc-head {
+    padding-right: 36px;
+  }
+
+  .sc-actions [data-close-schedule] {
+    position: absolute;
+    top: var(--sp-2);
+    right: var(--sp-2);
+  }
+
+  .sc-actions .sc-sep {
+    display: none;
+  }
+}
+
+/* --- Dialogs: one pattern for every modal ------------------------------- */
+
+@keyframes plot-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes plot-dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-popover);
+  display: grid;
+  place-items: center;
+  padding: var(--sp-4);
+  background: var(--overlay);
+  /* Keep the work behind the dialog legible through the scrim. */
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  animation: plot-overlay-in var(--motion-dialog) var(--ease-out);
+}
+
+/* A dialog's still copy as it leaves (src/shell/dialog-fade.ts): the grey and
+   the card fade out together in the time they faded in. The card's own pop-in
+   must not play again on the copy. */
+.dialog-backdrop.is-leaving {
+  pointer-events: none;
+  animation: plot-overlay-out var(--motion-dialog-exit) var(--ease-in) forwards !important;
+}
+
+.dialog-backdrop.is-leaving * {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* A menu, popover or rail window's still copy as it leaves (src/shell/leave-fade.ts):
+   it fades and sinks back the way it came, a little faster than it came in
+   (SUITE-RULES Motion): a menu on --motion-menu-exit, a toast on
+   --motion-toast-exit, a window on --motion-dialog-exit, all on ease in. */
+.is-leaving-pop {
+  pointer-events: none;
+  animation: plot-pop-out var(--motion-menu-exit) var(--ease-in) forwards !important;
+}
+
+.toast.is-leaving-pop,
+.toast-stack.is-leaving-pop {
+  animation: plot-pop-out var(--motion-toast-exit) var(--ease-in) forwards !important;
+}
+
+.rw-backdrop.is-leaving-pop {
+  animation: plot-overlay-out var(--motion-dialog-exit) var(--ease-in) forwards !important;
+}
+
+/* The Schedule dock rises from the bottom edge as it comes and sinks back as it goes. */
+.schedule-dock.is-rising {
+  animation: sc-dock-rise var(--dur-grow) var(--ease-grow);
+}
+
+.schedule-dock.is-leaving-pop {
+  animation: sc-dock-sink var(--dur-grow) var(--ease-grow) forwards !important;
+}
+
+/* While it rises the plan keeps its full height under it, so no empty band
+   shows below the plan (leave-fade.ts). The tool bar stays at the bottom. */
+@media (min-width: 768px) {
+  html.is-dock-rising .app.has-schedule .region-desk,
+  html.is-dock-rising .app.has-schedule .region-canvas-top {
+    margin-bottom: 0;
+  }
+}
+
+@keyframes sc-dock-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sc-dock-sink {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+/* A copy's own buttons (the selection bar's) take no press either. */
+.is-leaving-pop * {
+  animation: none !important;
+  transition: none !important;
+  pointer-events: none !important;
+}
+
+@keyframes plot-pop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(var(--slide));
+  }
+}
+
+@keyframes plot-overlay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.dialog-host {
+  display: contents;
+}
+
+.dialog-backdrop .dialog {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  width: min(380px, calc(100vw - var(--sp-8)));
+  min-width: 0;
+  max-width: none;
+  max-height: calc(100vh - var(--sp-8));
+  margin: 0;
+  /* Survey's DialogCard: 18px round the header and sides, 16px under the body. */
+  padding: 18px 18px var(--sp-4);
+  overflow-y: auto;
+  border: 0;
+  border-radius: var(--r-dialog);
+  outline: none;
+  background: var(--chrome);
+  box-shadow: var(--shadow-dialog);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  animation: plot-dialog-in var(--motion-dialog) var(--ease-out);
+}
+
+.dialog-backdrop .dialog h2 {
+  margin: 0;
+  color: var(--ink);
+  font: 700 16px / 1.3 var(--font-ui);
+  letter-spacing: -0.015em;
+}
+
+.dialog-backdrop .dialog > p,
+.dialog-backdrop .dialog .dialog-sub {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--h-control);
+  margin: 0 calc(var(--sp-2) * -1) calc(var(--sp-2) * -1) 0;
+}
+
+.dialog-head h2 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Survey's dialog × (hub-icon-btn): it looks 24px, no plate, the glyph brightens. The button itself is a 44px
+   target (#721, Grok: 24px is too small to hit); the negative margin keeps the head and the glyph where they were. */
+.dialog-backdrop .dialog-x.p-btn {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: -10px;
+  background: transparent;
+  color: var(--ink-muted);
+}
+
+.dialog-backdrop .dialog-x.p-btn:hover {
+  background: transparent;
+  color: var(--ink);
+}
+
+.dialog-backdrop .dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+  margin: 0;
+}
+
+/* Generic fields for dialogs other workstreams render: label above, fill input. */
+.dialog-backdrop .dialog label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+.dialog-backdrop .dialog input:not([type="checkbox"], [type="radio"]),
+.dialog-backdrop .dialog select,
+.dialog-backdrop .dialog textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 10px;
+  /* Survey's dialog field (DialogCard DIALOG_FIELD_STYLE): 32 tall, 13px
+     words, the edge line on the ground. The edge is what says "type here". */
+  border: 1px solid var(--edge);
+  border-radius: var(--r-control);
+  outline: none;
+  background: var(--desk);
+  color: var(--ink);
+  font: var(--weight-regular) 13px / 18px var(--font-ui);
+  box-shadow: none;
+}
+
+.dialog-backdrop .dialog textarea {
+  padding: 7px 10px;
+}
+
+.dialog-backdrop .dialog input:not([type="checkbox"], [type="radio"]):hover,
+.dialog-backdrop .dialog select:hover,
+.dialog-backdrop .dialog textarea:hover {
+  background: var(--hover-ground);
+}
+
+.dialog-backdrop .dialog input:not([type="checkbox"], [type="radio"]):focus,
+.dialog-backdrop .dialog select:focus,
+.dialog-backdrop .dialog textarea:focus {
+  /* Survey: no accent on a typing field; the line firms to text-3 and the
+     field lifts to raised-2. */
+  border-color: var(--ink-muted);
+  background: var(--fill-2);
+  outline: none;
+}
+
+.dialog-backdrop .dialog input[aria-invalid="true"],
+.dialog-backdrop .dialog input[aria-invalid="true"]:focus {
+  border-color: var(--error);
+}
+
+/* A field with a list to pick from (New Project's Job folder) wears the
+   selects' chevron. The browser's own black triangle stays, unseen, over it,
+   so a click there still opens the list (UI audit 24). */
+.dialog-backdrop .dialog .field-pick {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.dialog-backdrop .dialog .field-pick input::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  cursor: pointer;
+}
+
+.dialog-backdrop .field-error {
+  margin: 0;
+  color: var(--error);
+  font-size: var(--text-sm);
+}
+
+.dialog-backdrop .field-hint {
+  margin: 0;
+  color: var(--ink-faint, var(--ink-muted));
+  font-size: var(--text-xs, 11px);
+}
+
+/* Buttons in any dialog or card footer: 28 px, primary accent, secondary fill.
+   Primary comes last in the markup and sits last on the right, so Tab walks
+   them left to right as they show (bughunt 10; row-reverse ran it backward). */
+.dialog-actions {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-15);
+  margin: 0;
+}
+
+.dialog-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+}
+
+.dialog-foot .dialog-actions {
+  margin-left: auto;
+}
+
+/* Survey's dialog footer (DialogCard DIALOG_FOOTER_STYLE): the buttons sit on
+   a bar of the ground under a line, edge to edge, 12px 16px, 8px apart. Only
+   the footer that closes the dialog becomes the bar. */
+.dialog-backdrop .dialog > :is(.dialog-actions, .dialog-foot):last-child,
+.dialog-backdrop .dialog > form:last-child > :is(.dialog-actions, .dialog-foot):last-child {
+  gap: var(--sp-2);
+  margin: var(--sp-1) -18px -16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--hairline-mid);
+  background: var(--desk);
+}
+
+.dialog-backdrop .dialog > .dialog-foot:last-child .dialog-actions,
+.dialog-backdrop .dialog > form:last-child > .dialog-foot:last-child .dialog-actions {
+  gap: var(--sp-2);
+}
+
+.p-foot-note {
+  min-width: 0;
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+/* Label-left rows inside dialogs and cards, on the panel grid. */
+.dialog-backdrop .dialog label.p-row,
+.p-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  flex-direction: row;
+  align-items: center;
+  column-gap: var(--sp-15);
+  min-height: var(--h-control);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+}
+
+.p-row[hidden] {
+  display: none;
+}
+
+.p-label {
+  float: left;
+  padding: 0;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.p-field.has-unit input {
+  padding-right: 24px;
+}
+
+/* Checkbox: Survey's row check (KAL-810): a 14px box, 3px corners, an edge
+   line on no fill; the accent when ticked; the line firms to body ink under the
+   mouse. */
+.dialog-backdrop .dialog label.p-check,
+.p-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--h-control);
+  margin: 0;
+  color: var(--ink);
+  /* base.css gives every <label> 0.8rem; a checkbox row reads 12px like the rest of the chrome. */
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.p-check input {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  box-sizing: border-box;
+  border: 1.4px solid var(--edge);
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.p-check input:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.p-check input:checked::after {
+  content: "";
+  width: 7px;
+  height: 3.5px;
+  margin-top: -2px;
+  border-bottom: 1.5px solid var(--ink-inverse);
+  border-left: 1.5px solid var(--ink-inverse);
+  transform: rotate(-45deg);
+}
+
+/* Issue */
+.print-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+}
+
+.print-paper-value {
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The one line under Paper when he picks 11x17 (riser decision 11). */
+.print-paper-note {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.p-disclosure {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.p-disclosure > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: var(--h-control);
+  padding: 0 var(--sp-2) 0 var(--sp-1);
+  border-radius: var(--r-control);
+  color: var(--ink-body);
+  font-weight: var(--weight-medium);
+  list-style: none;
+  cursor: pointer;
+}
+
+.p-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.p-disclosure > summary::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin: 0 var(--sp-1) 0 var(--sp-05);
+  border-right: 1.3px solid var(--ink-muted);
+  border-bottom: 1.3px solid var(--ink-muted);
+  transform: rotate(-45deg);
+}
+
+.p-disclosure[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.p-disclosure > summary:hover {
+  background: var(--fill);
+}
+
+.p-disclosure > summary:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Critique 4, finding 3: a title block field that still will not fit, named
+   before he issues, with a way straight to it. */
+.print-warn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: var(--sp-2) 0;
+  padding: var(--sp-2);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--warn) 9%, var(--chrome));
+  color: var(--warn);
+}
+
+/* UI audit 38: stacked groups sit as far apart as every other row (the
+   body's gap plus one margin), not both margins and the gap. */
+.print-warn .print-fix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+.print-warn + .print-warn {
+  margin-top: 0;
+}
+
+/* Polish plan item 9: every check before issuing reads as one list, its groups split by a hairline,
+   not as separate boxes scattered round the revision fields. */
+.print-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: var(--sp-2) 0;
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+.print-checks > .print-warn,
+.print-checks > .print-check {
+  margin: 0;
+  border-radius: 0;
+}
+
+.print-checks > .print-check {
+  padding: var(--sp-2);
+  background: var(--fill);
+}
+
+/* Check the printed set: a quiet line until it finds something, then a warning group like the rest. */
+.print-check {
+  margin: var(--sp-2) 0;
+  padding: 0 var(--sp-2);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+/* The Issue box hangs from a fixed top: a list that lands or empties (the printed check, Land all) grows it
+   downward and never moves it. Centred, each change slid the whole box (integrator's check, 2026-11-10). */
+.dialog-backdrop[data-print-dialog] {
+  place-items: start center;
+  padding-top: max(var(--sp-4), 8vh);
+}
+
+/* Hung lower, the box must stop shorter: at 900 px tall its Cancel and Issue buttons were under the
+   window's edge with three things to check (first-use walk on the test site, 2026-11-10). */
+.dialog-backdrop[data-print-dialog] > .dialog {
+  max-height: calc(100vh - max(var(--sp-4), 8vh) - var(--sp-4));
+}
+
+/* Asking, checking and "checked, clean" take the same room, so the fields under them hold still. */
+.print-check {
+  box-sizing: border-box;
+  min-height: 68px;
+}
+
+/* The button on its own line, its one-line why under it: beside it the words wrapped under the button. */
+.print-check .p-btn {
+  display: block;
+  margin-bottom: var(--sp-1);
+}
+
+.print-check .print-check-note {
+  display: block;
+}
+
+/* Drafts Issue leaves out (slice 19): a fact, not a problem, so plain ink. */
+.print-warn.is-info,
+.print-warn.is-info .p-group {
+  background: var(--fill);
+  color: var(--ink-body);
+}
+
+/* The one line that says why the Device rows list matters, above its items. */
+.print-warn .print-warn-lead {
+  margin: 0;
+}
+
+.print-warn ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.print-warn li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.print-warn .p-group {
+  color: var(--warn);
+}
+
+/* The folded Device rows group opens on the Advanced disclosure's chevron,
+   not the browser's triangle. */
+.print-spec > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  list-style: none;
+  cursor: pointer;
+}
+
+.print-spec > summary::-webkit-details-marker {
+  display: none;
+}
+
+.print-spec > summary::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin: 0 var(--sp-1) 0 var(--sp-05);
+  border-right: 1.3px solid currentColor;
+  border-bottom: 1.3px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.print-spec[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.print-spec > summary:focus-visible {
+  outline: none;
+  border-radius: var(--r-small);
+  box-shadow: var(--focus-ring);
+}
+
+.print-warn .p-link {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.print-warn .p-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Every TBD is listed (typicals decisions); a long list scrolls in place
+   with the one scroll component instead of pushing Issue off the dialog. */
+.print-warn .print-tbd-list {
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.print-style {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+  padding: var(--sp-1) 0 0;
+}
+
+.p-group {
+  margin: 0;
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+/* Schedule clash */
+.clash-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.clash-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-25) var(--sp-3);
+  border: 1px solid var(--fill);
+  border-radius: var(--r-card);
+  background: var(--fill);
+}
+
+.clash-card h3 {
+  margin: 0;
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.clash-field {
+  color: var(--ink-muted);
+  font-weight: var(--weight-regular);
+}
+
+.clash-values {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: var(--sp-1) var(--sp-15);
+  margin: 0;
+}
+
+.clash-values dt {
+  color: var(--ink-muted);
+}
+
+.clash-values dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.clash-choice {
+  background: var(--fill);
+}
+
+.clash-all {
+  align-self: flex-start;
+  background: var(--fill);
+}
+
+.clash-also {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+/* Paste from Excel */
+.dialog-backdrop .dialog textarea.p-textarea {
+  min-height: 140px;
+  padding: var(--sp-2);
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  resize: vertical;
+}
+
+/* Calibrate: a floating card, like Rayon's side popovers. */
+.calibrate-card {
+  box-shadow: none;
+}
+
+.calibrate-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+  width: 100%;
+  margin: 0;
+  padding: var(--sp-25) var(--sp-3) var(--sp-3);
+  border: 0;
+  border-radius: var(--r-dialog);
+  background: var(--chrome);
+  box-shadow: var(--shadow-dialog);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  animation: plot-pop-up var(--dur-fade) var(--ease);
+}
+
+.calibrate-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--h-control);
+}
+
+.calibrate-ic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--h-control);
+  height: var(--h-control);
+  border-radius: var(--r-control);
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.calibrate-ic .ic {
+  width: 16px;
+  height: 16px;
+}
+
+.calibrate-form .calibrate-step {
+  margin: 0;
+  color: var(--ink-body);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.calibrate-step b {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.calibrate-form .calibrate-apply {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.calibrate-form .calibrate-apply[hidden],
+.calibrate-form .calibrate-range[hidden],
+.calibrate-form:not(:has([data-calibrate-apply][value="range"]:checked)) .calibrate-range {
+  display: none;
+}
+
+.calibrate-form .calibrate-preview {
+  padding: 0 var(--sp-15);
+  color: var(--ink);
+}
+
+.calibrate-form .calibrate-error {
+  margin: 0;
+  color: var(--error);
+}
+
+/* The plan's own scale note (bughunt 35): quiet, and warn-colored once the typed length is off it. */
+.calibrate-form .calibrate-printed {
+  margin: 0;
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.calibrate-form .calibrate-printed.is-off {
+  color: var(--warn);
+}
+
+.calibrate-form .calibrate-actions {
+  margin-top: var(--sp-05);
+}
+
+/* Calibrate always runs in Viewport mode, so the blue "Editing Viewport" bar
+   sits over the dock. The card clears it instead of hiding its own buttons. */
+.calibrate-card {
+  bottom: calc(var(--dock-gap) + var(--h-dock) + var(--h-edit-crumbs, 46px) + var(--sp-2));
+}
+
+.is-narrow .calibrate-card {
+  bottom: calc(var(--dock-gap) + var(--h-bar) + var(--h-edit-crumbs, 46px) + var(--sp-2));
+}
+
+.calibrate-snap-row:not(:has(.calibrate-snap)) {
+  display: none;
+}
+
+/* The one-click standard scale: a quiet accent chip under the computed one. */
+.calibrate-snap {
+  height: var(--h-control);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
+  background: var(--accent-wash);
+  color: var(--accent);
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.calibrate-snap:hover {
+  background: var(--accent);
+  color: var(--ink-inverse);
+}
+
+.calibrate-snap:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.dialog-backdrop .dialog .p-check input,
+.p-check input {
+  flex: none;
+  width: 14px;
+  min-width: 14px;
+  height: 14px;
+  min-height: 14px;
+  padding: 0;
+}
+
+.calibrate-form .calibrate-preview {
+  height: auto;
+  min-height: var(--h-control);
+  white-space: normal;
+}
+
+/* --- Sheets list: Rayon's canvas rows ------------------------------------ */
+
+.sl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.sl-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+}
+
+.sl-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  height: var(--h-control);
+  padding: 0 0 0 var(--sp-2);
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+
+.sl-letter {
+  color: var(--ink-faint);
+  font-weight: var(--weight-regular);
+}
+
+.sl-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sl-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-25);
+  width: 100%;
+  height: var(--h-control);
+  min-height: var(--h-control);
+  margin: 0;
+  padding: 0 var(--sp-3) 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-body);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: none;
+}
+
+.sl-row:hover {
+  background: var(--fill);
+}
+
+.sl-row[aria-current="true"] {
+  background: var(--accent-wash);
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.sl-id {
+  flex: none;
+  min-width: 28px;
+}
+
+.sl-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-weight: var(--weight-regular);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  /* Left, after the number, as Rayon's rows: short and cut titles start at one x (UI audit 3). */
+  text-align: left;
+}
+
+/* A draft's row (slice 19): its number in italics and a small Draft word
+   at the right, so he sees which Sheets Issue leaves out. */
+.sl-item.is-draft .sl-id {
+  font-style: italic;
+}
+
+.sl-draft {
+  flex: none;
+  padding: 0 var(--sp-1);
+  border: 1px dashed var(--hairline-strong);
+  border-radius: var(--r-small);
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+/* The page card's "This is the wall for:" pick on a layout he draws himself (hand-gear-feed.ts). */
+.pc-hand-closet {
+  display: grid;
+  gap: var(--sp-1);
+  margin-top: var(--sp-2);
+}
+
+.pc-hand-closet-ask {
+  color: var(--ink-body);
+  font-size: 12px;
+}
+
+/* The page card's In the set line: a draft's note in plain body ink. */
+.pc-in-set-note.is-draft {
+  color: var(--ink-body);
+}
+
+/* The Title block panel's revision rows: the Sheets list's row, the
+   description in ink; the date and initials are in its fields and its tip. */
+.rev-list .sl-title {
+  color: var(--ink-body);
+  text-align: left;
+}
+
+/* A revision number is a digit or two: the Sheet id's 28 px column is too wide. */
+.rev-list .sl-id {
+  min-width: var(--sp-4);
+}
+
+.rev-list .sl-row[aria-current="true"] .sl-title {
+  color: var(--ink);
+}
+
+.rev-fields {
+  padding: var(--sp-1) 0 var(--sp-2);
+}
+
+/* A row set by hand on this Sheet (slice 14): a small "This Sheet only" mark. */
+.rev-own {
+  flex: none;
+  margin-left: var(--sp-1);
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-control);
+  background: var(--fill);
+  color: var(--ink-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* Rows read from the set keep the set's order: the grip's place stays, empty. */
+.rev-no-grip {
+  visibility: hidden;
+}
+
+.sl-empty,
+.nl-empty {
+  margin: 0;
+  padding: var(--sp-2);
+  color: var(--ink-muted);
+}
+
+/* --- Notes list ---------------------------------------------------------- */
+
+.nl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.nl-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+}
+
+/* Each row is its note, typed in place: a borderless field that wraps and
+   grows with the text, the way Survey's side lists and Word's numbered list read. */
+.nl-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  min-height: var(--h-control);
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-control);
+  color: var(--ink-body);
+  cursor: text;
+}
+
+.nl-row:hover {
+  background: var(--fill);
+}
+
+.nl-row.is-picked,
+.nl-row:focus-within {
+  background: var(--accent-wash);
+}
+
+.nl-num,
+.nl-count {
+  flex: none;
+  line-height: var(--h-control);
+}
+
+.nl-num {
+  min-width: 16px;
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.nl-text {
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--h-control);
+  margin: 0;
+  padding: calc((var(--h-control) - var(--lh-sm)) / 2) 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+  background: transparent;
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  caret-color: var(--accent);
+}
+
+.nl-text::placeholder {
+  color: var(--ink-faint);
+}
+
+/* The row's wash and the caret mark the note being typed; a ring inside the
+   row would box one cell of it. */
+.nl-text:focus-visible {
+  box-shadow: none;
+}
+
+.nl-count {
+  color: var(--ink-faint);
+}
+
+.nl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-15);
+}
+
+/* Under a note with a live reference: what it prints (slice 15). */
+.nl-prints {
+  /* Under the note's words: the row's padding, the 16 px number and the gap. */
+  margin: 0 0 var(--sp-1) var(--sp-8);
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  overflow-wrap: anywhere;
+}
+
+.nl-prints-label {
+  color: var(--ink-faint);
+}
+
+.nl-prints.is-warn {
+  color: var(--warn);
+}
+
+/* The EDC notes library: pick and Add, or save the picked note by name. */
+.nl-lib {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--hairline-mid);
+}
+
+.nl-lib-head {
+  margin: 0;
+  color: var(--ink);
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.nl-lib-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  min-width: 0;
+}
+
+.nl-lib-row .nl-lib-pick,
+.nl-lib-row .nl-lib-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nl-lib-row .nl-lib-pick select {
+  width: 100%;
+}
+
+.nl-hint {
+  margin: 0;
+  color: var(--ink-faint);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+/* Panel lists carry Rayon's 10 px panel inset themselves, so a host pane can
+   mount them with no padding of its own. */
+.layer-list,
+.sl,
+.nl,
+.sc-list {
+  padding: var(--sp-15) var(--sp-25);
+}
+
+.p-search input::-webkit-search-cancel-button {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  opacity: 0.5;
+  cursor: pointer;
+}
+
+
+.dialog-foot {
+  flex-wrap: wrap;
+  row-gap: var(--sp-2);
+}
+
+.dialog-foot .dialog-actions {
+  flex-wrap: nowrap;
+}
+
+/* Phone: the card sits over the bottom bar, and the edit bar sits over the
+   card's foot; lift it clear the same way. Thumb-height note rows keep their
+   text centered on one line and top-aligned when it wraps. */
+.is-phone .calibrate-card {
+  bottom: calc(var(--sp-2) + var(--h-edit-crumbs, 46px));
+}
+
+.is-phone .nl-num,
+.is-phone .nl-count {
+  line-height: 44px;
+}
+
+.is-phone .nl-text,
+.is-phone .nl-mirror {
+  padding-block: 14px;
+}
+
+.is-phone .nl-text {
+  min-height: 44px;
+}
+
+/* A Device's Typical or Cable set by hand, not taken from the Block or the
+   Typical (typicals decision 4): the field wears the "on" tint and a badge
+   says so, with the way back beside it. */
+.pp-row[data-override] .pp-select select,
+.pp-row[data-override] .pp-input input {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.pp-row[data-override-note] .pp-val {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+}
+
+/* A next step under a field that has nothing to offer yet. */
+.pp-hint {
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+/* Front Sheet panel (front-panel.ts): Legend rows and abbreviations, one row
+   each. A row shows or hides with its eye, and a code you added goes with
+   its x, as a Layer does (UI audit 24); a hidden row is muted. A press on
+   the row itself does nothing, so a stray click never hides or deletes. */
+.fp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0 0 var(--sp-2);
+}
+
+.fp-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-width: 0;
+  height: 24px;
+  padding: 0 var(--sp-05) 0 var(--sp-2);
+  border-radius: var(--r-control);
+  color: var(--ink);
+}
+
+.fp-row:hover {
+  background: var(--fill);
+}
+
+.fp-row.is-hidden,
+.fp-row.is-hidden .fp-count {
+  color: var(--ink-faint);
+}
+
+/* A long name ends in an ellipsis and the count keeps its words: "DC Door
+   Contact (Door Position Switch)" ran past the panel's edge and "14 placed"
+   read "14 pla..." (UI audit 4). */
+.fp-row > span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fp-row .fp-count {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A Legend row's count ("14 placed") never shrinks; an abbreviation's
+   meaning still ends in an ellipsis. */
+.fp-row:not(.fp-abbr) .fp-count {
+  flex: none;
+}
+
+/* An abbreviation reads as the Legend prints it: the code, then its meaning
+   beside it, not across the row (UI audit 23). */
+.fp-row.fp-abbr > span:first-child {
+  flex: 0 0 48px;
+}
+
+.fp-row.fp-abbr .fp-count {
+  flex: 1 1 auto;
+}
+
+/* An abbreviation's meaning reads as plain words and takes typing in place:
+   the field's fill shows on hover, its edge while typing. */
+.fp-row.fp-abbr .fp-abbr-meaning {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+}
+
+.fp-row.fp-abbr .fp-abbr-meaning input {
+  height: 24px;
+  min-height: 24px;
+  padding: 0 var(--sp-15);
+  background: transparent;
+  color: var(--ink-muted);
+}
+
+.fp-row.fp-abbr .fp-abbr-meaning input:hover {
+  border-color: transparent;
+  background: var(--chrome);
+}
+
+.fp-row.fp-abbr .fp-abbr-meaning input:focus {
+  border-color: var(--accent);
+  background: var(--chrome);
+  color: var(--ink);
+}
+
+/* The new row at the top of the list: Code, then Meaning, as the Legend prints them. */
+.fp-row.fp-abbr-draft {
+  height: auto;
+  min-height: 0;
+  padding: var(--sp-05) var(--sp-05) var(--sp-05) 0;
+  margin: 0;
+  background: var(--accent-wash);
+  animation: plot-overlay-in var(--dur-fade) var(--ease);
+}
+
+.fp-row.fp-abbr-draft:hover {
+  background: var(--accent-wash);
+}
+
+.fp-row.fp-abbr-draft > .pp-input:first-child {
+  flex: 0 0 64px;
+}
+
+.fp-row.fp-abbr-draft .pp-input input {
+  background: var(--chrome);
+}
+
+.fp-row.fp-abbr-draft > .pp-input:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.fp-row.fp-abbr-draft .fp-toggle {
+  opacity: 1;
+}
+
+.fp-abbr-tools {
+  align-items: center;
+  margin: 0 0 var(--sp-2);
+}
+
+/* A to Z or Z to A, at the tools row's far end; neither is pressed once he drags his own order. */
+.fp-abbr-tools .fp-abbr-sort {
+  flex: none;
+  width: auto;
+  margin-left: auto;
+}
+
+#app .fp-abbr-sort .seg-item {
+  padding: 0 var(--sp-3);
+  white-space: nowrap;
+}
+
+/* A code just added glows once where it landed in A to Z. */
+.fp-row.fp-abbr.is-new {
+  animation: fp-new-row 1.2s var(--ease);
+}
+
+@keyframes fp-new-row {
+  from { background: var(--accent-wash); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fp-row.fp-abbr.is-new,
+  .fp-row.fp-abbr-draft { animation: none; }
+}
+
+/* The Layers pane's toggles: shown on hover, on keyboard focus, and while
+   pressed. Faded out rather than hidden, so Tab still reaches them. */
+.fp-toggle.row-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--h-icon-button);
+  height: var(--h-icon-button);
+  min-height: var(--h-icon-button);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-small);
+  background: transparent;
+  color: var(--ink-faint);
+  opacity: 0;
+}
+
+.fp-row:hover .fp-toggle,
+.fp-row:focus-within .fp-toggle,
+.fp-toggle[aria-pressed="true"] {
+  opacity: 1;
+}
+
+#app .fp-toggle.row-toggle:hover:not(:disabled) {
+  background: var(--fill-2);
+  color: var(--ink);
+}
+
+@media (hover: none) {
+  .fp-toggle.row-toggle {
+    opacity: 1;
+    width: var(--h-control);
+    height: var(--h-control);
+  }
+}
+
+/* In a window the lists' rows are Rayon's 28 px, so the Legend's two lists
+   side by side (what is placed, the words that print) line up row for row. */
+.rw-window .fp-row {
+  height: var(--h-control);
+}
+
+.rw-window .fp-list {
+  gap: var(--sp-1);
+}
+
+/* Legend rows as they print (slice 15, one list since 2026-10-20): each row
+   is its symbol (press it for Color or Line), the words that print, the
+   count, the eye and the grip. A Block that prints two symbols holds both. */
+.fp-words-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-2);
+}
+
+.fp-words {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  border-radius: var(--r-control);
+}
+
+.fp-words .fp-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+/* The symbol is a button: it opens its own Color or Line pick. */
+#app .fp-row .fp-figure {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--h-control);
+  height: var(--h-control);
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: transparent;
+  cursor: pointer;
+}
+
+#app .fp-row .fp-figure:hover:not(:disabled),
+#app .fp-row .fp-figure[aria-expanded="true"] {
+  border-color: var(--hairline);
+  background: var(--fill);
+}
+
+#app .fp-row .fp-figure:disabled {
+  cursor: default;
+}
+
+.fp-row .fp-figure .figure-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.fp-row .fp-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fp-words .fp-words-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.fp-words .fp-count {
+  flex: none;
+  min-width: 60px;
+  text-align: right;
+}
+
+.fp-toggle-gap,
+.fp-grip-gap {
+  flex: none;
+  width: var(--h-icon-button, 24px);
+}
+
+.pp-note.fp-sub {
+  margin-top: var(--sp-2);
+}
+
+#app .fp-words .fp-grip,
+#app .fp-abbr .fp-grip {
+  flex: none;
+  width: var(--h-icon-button, 24px);
+  height: var(--h-icon-button, 24px);
+  cursor: grab;
+  touch-action: none;
+}
+
+#app .fp-words.is-lifted,
+#app .fp-row.fp-abbr.is-lifted {
+  position: relative;
+  z-index: 2;
+  background: var(--chrome);
+  box-shadow: var(--shadow-popover);
+}
+
+#app .fp-words.is-lifted .fp-grip,
+#app .fp-abbr.is-lifted .fp-grip {
+  cursor: grabbing;
+}
+
+/* The symbol's own pick: each choice is the symbol drawn that way. */
+.fs-pop.fp-symbol-pick {
+  width: 236px;
+  gap: 0;
+}
+
+.fp-symbol-choices {
+  display: flex;
+  flex-direction: column;
+}
+
+.fp-symbol-pick .fs-opt[aria-checked="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.fp-symbol-art {
+  flex: none;
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+}
+
+.fp-symbol-art .figure-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.fp-symbol-words {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.fp-symbol-hint {
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+#app .fp-words .fp-move {
+  width: var(--h-icon-button, 24px);
+  height: var(--h-icon-button, 24px);
+}
+
+#app .fp-words .fp-move:disabled {
+  color: var(--ink-off);
+}
+
+/* The Cable Types the Legend prints: code, then its words. */
+.fp-cables {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0 0 var(--sp-2);
+}
+
+.fp-cable {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: baseline;
+  min-height: 22px;
+  color: var(--ink);
+}
+
+.fp-cable-code {
+  flex: 0 0 2.6em;
+  font-weight: var(--weight-medium, 500);
+}
+
+.fp-cable-words {
+  overflow: hidden;
+  color: var(--ink-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#app [data-front-cable-table] {
+  display: inline-flex;
+  gap: var(--sp-1);
+  align-items: center;
+}
+
+.print-record .p-check {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+/* The record fields keep the panel's 34 px row pitch (28 px rows, 6 px apart), as
+   the Advanced rows under them do, instead of five fills touching. */
+.print-record-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+}
+
+/* Issue's two side notes read alike: the revision's file name and what a lock does. */
+.print-record .p-note,
+.print-lock-out .p-note {
+  margin: var(--sp-1) 0 0;
+  color: var(--ink-faint);
+}
+
+/* A cable run longer than its cable allows (pathway-panel.ts). */
+.pp-static.is-over {
+  color: var(--error);
+  font-weight: var(--weight-medium);
+}
+
+/* A long group (13 cameras) shows six tiles, then "More cameras (7)" (ruling 2026-10-03).
+   The group's height glides (stencil.ts glideMore): the extra tiles fade in as
+   it opens, and fade out before they go as it shuts. */
+[data-stencil] .cat.has-more:not(.is-expanded):not(.is-collapsing) .tile.is-more {
+  display: none;
+}
+
+[data-stencil] .cat.is-revealing .tile.is-more {
+  animation: cat-more-in var(--motion-collapse) var(--ease-out) both;
+}
+
+[data-stencil] .cat.is-collapsing .tile.is-more {
+  animation: cat-more-out var(--motion-collapse) var(--ease-out) both;
+}
+
+@keyframes cat-more-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes cat-more-out {
+  to {
+    opacity: 0;
+  }
+}
+[data-stencil] .cat-more {
+  display: block;
+  margin: 4px 0 2px;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+[data-stencil] .cat-more:hover {
+  text-decoration: underline;
+}
+/* At this width every camera fits in whole rows, so there is nothing to fold (bughunt 6). */
+[data-stencil] .cat-more.is-short {
+  display: none;
+}
+
+/* The Issue dialog's footer (the page count or the error, Cancel, Issue PDF)
+   stays in view at the foot of the dialog when its warnings make it scroll,
+   so a "Type the page range from low to high" never lands out of sight. */
+/* UI audit 38: it reaches the dialog's own bottom padding (16 px), so no strip
+   of the row scrolling under it shows below Cancel and Issue PDF. */
+.print-dialog .print-footer {
+  position: sticky;
+  bottom: calc(-1 * var(--sp-4));
+  z-index: 1;
+  margin-bottom: calc(-1 * var(--sp-4));
+  padding: var(--sp-2) 0 var(--sp-4);
+  background: var(--chrome);
+}
+
+/* Keep the range row in place as the page choice changes. */
+.print-dialog .print-range .p-input:disabled {
+  border-color: transparent;
+  color: var(--ink-faint);
+  cursor: default;
+}
+
+/* Pending RFIs on the Drawing List panel (UI audit 5): GC and SE numbers side by side, the words under them with Remove. */
+.fp-rfi + .fp-rfi {
+  border-top: 1px solid var(--hairline);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+/* What it asks takes the panel's full width and grows (UI audit 6). */
+.pp-row.fp-rfi-wide {
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 2px;
+}
+.fp-rfi-words {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+.fp-rfi-words .pp-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Attached documents on the Drawing List panel (slice 19): the name with Remove, what PDF it carries, Attach PDF. */
+.fp-attach + .fp-attach {
+  border-top: 1px solid var(--hairline);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+.fp-attach .fp-attach-pdf {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.fp-attach .pp-actions {
+  padding: var(--sp-05) 0;
+}
+/* The picker is the button itself: the file input covers it (never a 1 px hidden input). */
+.fp-cover-picture {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-05);
+}
+
+.fp-attach-file {
+  position: relative;
+  overflow: hidden;
+}
+.fp-attach-file input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.fp-attach-file:focus-within {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* A Device's site photo under its Photo row: the whole picture, small. */
+.dp-thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 180px;
+  object-fit: contain;
+  margin: var(--sp-05) 0;
+  border-radius: var(--r-small);
+  background: var(--fill);
+}
+
+/* A custom table's Columns control (slice 17): names to type over, in the Print panel's look. */
+.ct-cols .ct-col {
+  gap: var(--sp-05);
+  padding: 2px var(--sp-1) 2px var(--sp-2);
+}
+
+.ct-cols .ct-input {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+/* "Make page numbers live" (slice 15 leftover): what Plot changed, with Undo, and what it asks. */
+.nl-live {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--hairline-mid);
+}
+
+.nl-live-say {
+  margin: 0;
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.nl-live-list {
+  margin: var(--sp-1) 0;
+  padding-left: var(--sp-3);
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  overflow-wrap: anywhere;
+}
+
+.nl-live-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin-top: var(--sp-15);
+}
+
+/* The reference picker under a note: the set's pages by what they are. */
+.popover.nr-picker {
+  z-index: var(--z-popover);
+  overflow: hidden;
+  animation: none;
+}
+
+.nr-picker .nr-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.nr-picker .menu-group {
+  padding-bottom: 0;
+}
+
+.nr-picker .nr-item {
+  gap: var(--sp-1);
+}
+
+.popover.nr-picker .nr-item.is-active {
+  background: var(--accent-wash);
+}
+
+.nr-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nr-detail,
+.nr-prints {
+  color: var(--ink-muted);
+}
+
+.nr-item > .nr-prints,
+.nr-item > .nr-draft {
+  flex: 0 0 auto;
+}
+
+.nr-item > .nr-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nr-item.is-draft .nr-name,
+.nr-item.is-draft .nr-prints {
+  color: var(--ink-faint);
+}
+
+.nr-draft {
+  flex: 0 0 auto;
+  padding: 0 var(--sp-1);
+  border: 1px dashed var(--hairline-mid);
+  border-radius: var(--r-control);
+  color: var(--ink-faint);
+  font-size: var(--text-xs);
+}
+
+.nr-keys {
+  border-top: 1px solid var(--hairline);
+  color: var(--ink-faint);
+}
+
+/* A page reference reads as a chip while he types (sheet/note-chips.ts): the
+   field's words go see-through and a copy behind it draws them, each token a
+   chip the token's own width, so the caret still lands where the words are. */
+.nl-field {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nl-mirror {
+  position: absolute;
+  inset: 0;
+  display: none;
+  padding: calc((var(--h-control) - var(--lh-sm)) / 2) 0;
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+}
+
+.nl-field.has-chips .nl-mirror {
+  display: block;
+}
+
+.nl-field.has-chips .nl-text {
+  color: transparent;
+}
+
+.nl-chip {
+  position: relative;
+  color: transparent;
+}
+
+.nl-chip::after {
+  content: attr(data-chip);
+  position: absolute;
+  inset: -1px 0;
+  overflow: hidden;
+  padding: 0 var(--sp-05);
+  border-radius: var(--r-thumb-seg);
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  font-weight: var(--weight-medium);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The job's one next step, on top of the rail with nothing picked (page-rail.ts). */
+.pp-next {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: var(--sp-2);
+  row-gap: 2px;
+  margin: var(--sp-2) var(--sp-2) 0;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--accent-wash);
+  border-radius: 8px;
+}
+.pp-next-word {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.pp-next-btn {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+.pp-next-btn:hover:not(:disabled) {
+  color: var(--accent);
+}
+/* The whole card is the button: a press on its words or its edge did nothing (first-job walk, 2026-11-09). */
+.pp-next {
+  position: relative;
+}
+.pp-next-btn:not(:disabled)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+}
+.pp-next-btn:disabled {
+  cursor: default;
+}
+.pp-next-why {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--ink-muted);
+}
+
+/* Clean scan's Erase colors: the box, then a dot for each color it wipes. */
+.pp-erase {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.pp-erase .pp-input {
+  flex: 1;
+  min-width: 0;
+}
+/* Straighten: a short degrees box beside Find tilt. */
+.pp-inline-actions > .pp-input-turn {
+  flex: 0 0 64px;
+  min-width: 0;
+}
+.pp-erase-swatches {
+  display: inline-flex;
+  gap: 2px;
+  flex: none;
+}
+.pp-erase-swatches i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+/* Inside the grey checks box the grey button vanished into it: a new user read "Check the printed set" as a heading (KAL-614). */
+.print-checks > .print-check .p-btn {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+.suite-oauth {
+  display: grid;
+  gap: 8px;
+  margin-block: 12px;
+}
+.suite-oauth .p-btn { justify-content: center; min-height: 38px; gap: 10px; }
+.suite-oauth svg { width: 18px; height: 18px; }
+
+/* #721: the From, to row greys out for the whole set; the line under it says how to use it, in the side notes' grey. */
+.print-body .print-range-hint {
+  margin: calc(-1 * var(--sp-1)) 0 0;
+  color: var(--ink-faint);
+}
+
+/* #721: the warnings sit low in the box, so a line at the top counts them and scrolls to them. Ink words with an
+   underline, as Survey's toast action, not accent. */
+.print-checks-jump {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.print-checks-jump .p-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-body);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.print-checks-jump .p-link:hover {
+  color: var(--ink);
+}

@@ -1,0 +1,392 @@
+/* The right panel's "Made by Plot" card (src/shell/page-card.ts, class made-card): what a
+   generated Sheet is made from, each source a link to where it is changed,
+   and the page's own settings. Tokens only; 12px type, 28px rows. */
+
+.made-card .pc-words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A source that opens where it is changed: the read-only value's box, in the accent. */
+.made-card .pc-link {
+  width: 100%;
+  gap: var(--sp-1);
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* A long table name ("Access Control Point Schedule") wraps rather than ends in "…" (UI audit 12). */
+.made-card .pc-link {
+  height: auto;
+  min-height: var(--h-control);
+}
+
+.made-card .pc-link .pc-words {
+  padding-block: calc((var(--h-control) - var(--lh-sm)) / 2);
+  line-height: var(--lh-sm);
+  white-space: normal;
+}
+
+/* Plain read-only values in "Made by Plot" (e.g. Date: "Today, until you issue the set") wrap like link rows (#603). */
+.made-card .pp-static:not(.pc-link) {
+  height: auto;
+  min-height: var(--h-control);
+  padding-block: calc((var(--h-control) - var(--lh-sm)) / 2);
+  line-height: var(--lh-sm);
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.made-card .pc-link svg {
+  flex: none;
+  margin-left: auto;
+  transform: rotate(-90deg);
+  color: var(--ink-faint);
+}
+
+.made-card .pc-link:hover {
+  background: var(--fill);
+  color: var(--accent-hover);
+}
+
+.made-card .pc-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.made-card .pc-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-3);
+}
+
+.made-card .pc-check {
+  display: inline-flex;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/* A native checkbox greys itself when it can't be used. */
+.made-card .pc-check input:disabled {
+  cursor: not-allowed;
+}
+
+/* A field or Legend row a double-click on the page took him to: one short wash. */
+.pp-body .is-found,
+[data-closets-pane] .is-found {
+  animation: pc-found 1.4s var(--ease-out);
+}
+
+@keyframes pc-found {
+  0%,
+  40% {
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+  100% {
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pp-body .is-found,
+  [data-closets-pane] .is-found {
+    animation: none;
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+}
+
+/* "Your changes on this page" (slice 8): each hand change with its dot and a Reset.
+   The dot is the override mark the panel's fields wear too (.ov-dot). */
+.made-card .pc-changes,
+.fp-changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-2);
+  padding: 0;
+  list-style: none;
+}
+
+.made-card .pc-change,
+.fp-changes .pc-change {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 28px;
+  font-size: var(--text-sm);
+}
+
+.made-card .pc-change-words,
+.fp-changes .pc-change-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.made-card .pc-reset,
+.fp-changes .pc-reset {
+  flex: none;
+  min-height: 24px;
+  padding: 0 var(--sp-2);
+}
+
+.pc-dot,
+.ov-dot {
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* A Legend row he changed: the dot beside its name, and "Use Plot's value" under the list. */
+.fp-row .ov-dot {
+  position: absolute;
+  left: 1px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* Show on (src/shell/show-on.ts): one link per page or table that shows the
+   picked Device. The page number in the accent, the place in ink; the table
+   button beside a schedule opens the grid at its row. */
+.pp-val .so-val {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  width: 100%;
+  min-width: 0;
+}
+
+.pp-val .so-link {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.so-link .so-num {
+  flex: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.so-link .so-words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pp-val .so-link:hover {
+  background: var(--fill);
+}
+
+.pp-val .so-link:hover .so-num {
+  color: var(--accent-hover);
+}
+
+.pp-val .so-link:focus-visible,
+.pp-val .so-grid:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.pp-val .so-grid {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  min-width: 24px;
+  padding: 0;
+}
+
+/* The spot a Show on link opened: one short pulse on the outline. */
+.detail-sheet .is-found,
+.riser-sheet .is-found {
+  animation: so-found 1.4s var(--ease-out);
+}
+
+@keyframes so-found {
+  0%,
+  40% {
+    stroke: var(--accent);
+    stroke-width: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-sheet .is-found,
+  .riser-sheet .is-found {
+    animation: none;
+  }
+}
+
+/* His panel picks (src/sheet/panel-hand-fields.ts): the dot sits beside the select; the note and
+   "Use Plot's port" go under it. */
+.pp-hand {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.pp-hand-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.pp-hand-pick .pp-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.pp-hand .pc-reset {
+  justify-self: start;
+}
+
+/* Page state (slice 13, page-states.md): Live, Locked, Out of date. */
+.pc-state {
+  display: grid;
+  gap: 6px;
+  margin: 2px 0 6px;
+}
+
+/* Lock, Update, Compare and Detach start where the words above start (UI audit 8), as a button row in a section body does. */
+.pc-state .pp-actions {
+  flex-wrap: wrap;
+  padding: var(--sp-05) 0;
+}
+
+.pc-locked {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.made-card .pc-stale {
+  color: var(--warn);
+  font-weight: var(--weight-medium);
+}
+
+/* Compare: Plot's drawing now, with what is new in red and each riser change clouded. */
+.cmp-view {
+  position: absolute;
+  inset: 0;
+}
+
+.cmp-view > svg {
+  position: absolute;
+  inset: 0;
+}
+
+.cmp-view svg [data-cmp-new] {
+  stroke: var(--error);
+}
+
+.cmp-view svg text[data-cmp-new] {
+  fill: var(--error);
+  stroke: none;
+}
+
+.cmp-clouds,
+.cmp-gone-layer {
+  pointer-events: none;
+}
+
+/* What the locked page printed and Plot no longer does: red, its words struck through. */
+.cmp-gone {
+  fill: none;
+  stroke: var(--error);
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1px;
+  stroke-dasharray: 3 2;
+}
+
+.cmp-gone-text {
+  fill: var(--error);
+  font-family: var(--font-paper-text);
+}
+
+.cmp-strike {
+  stroke: var(--error);
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.25px;
+}
+
+.cmp-cloud {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.5px;
+}
+
+.cmp-cloud.is-new {
+  stroke: var(--error);
+}
+
+.cmp-cloud.is-gone {
+  stroke: var(--ink-muted);
+  stroke-dasharray: 4 3;
+}
+
+/* "Double-click the plan to work in it." is stale once he is in it: the mode strip says how to leave (UI audit 9). */
+#app:has([data-desk][data-focus="viewport"]) [data-page-card="plan"] .pc-hint {
+  display: none;
+}
+
+/* Typing on a printed schedule Page (schedule-inline.ts): the grid's editor, laid over the printed cell. */
+.sc-inline {
+  position: fixed;
+  z-index: 60;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  background: var(--paper);
+  color: var(--paper-ink);
+  font-family: var(--font-paper-narrow);
+  line-height: 1.2;
+  box-shadow: var(--shadow-float);
+}
+
+/* Where a worked-out cell's words come from, and the one place to change them. */
+.sc-inline-card {
+  position: fixed;
+  z-index: 60;
+  box-sizing: border-box;
+  width: 288px;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.45;
+  box-shadow: var(--shadow-popover);
+}
+.sc-inline-card strong { display: block; font-weight: 600; margin-bottom: 2px; }
+.sc-inline-card p { margin: 0 0 8px; color: var(--ink-body); }
+.sc-inline-card p:last-child { margin-bottom: 0; }

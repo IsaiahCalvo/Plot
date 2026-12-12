@@ -5,21 +5,35 @@
  * (W2's request 4) along with `--card`, `--sheet`, `--desk-deep`, `--hud*`,
  * `--danger-bg`, `--ok-bg` and `--sheet-line`, which nothing read any more.
  * What is left is what the paper and the dialogs still stand on, and it reads
- * `tokens.css` for colour.
+ * `tokens.css` for color.
  */
 
 :root {
-  color-scheme: light;
-  --legacy-ink: #1d2531;
-  --legacy-accent: #0f61b5;
-  --legacy-accent-hover: #1376d4;
-  --named: #dce6f2;
-  --legacy-desk: #f4f7fb;
   font-family: var(--font-ui);
+  /* A native checkbox, radio or range takes the accent, never the browser's blue. */
+  accent-color: var(--accent);
 }
 
 * {
   box-sizing: border-box;
+}
+
+/* Selected words wear the coral, never the browser's blue (suite colour rule). */
+::selection {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+/* A search field's clear "x" is a quiet grey glyph, not Chrome's blue one. */
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  background: var(--ink-muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 3l6 6M9 3l-6 6' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") center / 12px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 3l6 6M9 3l-6 6' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") center / 12px no-repeat;
+  cursor: pointer;
 }
 
 html,
@@ -86,13 +100,21 @@ input {
   padding: 0.5rem 0.55rem;
   border: 1px solid var(--hairline);
   border-radius: 4px;
-  background: #fff;
+  background: var(--chrome);
   font: inherit;
 }
 
 input:focus {
-  outline: 2px solid #8aa8c4;
+  outline: 2px solid var(--legacy-focus);
   border-color: var(--legacy-accent);
+}
+
+/* Enabled placeholders read at text-3 contrast (4.5:1+) in both Light and Dark modes;
+   states.css overrides :disabled::placeholder to --ink-off. */
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
 }
 
 .field-error {
@@ -113,19 +135,19 @@ button {
   font: inherit;
   border: 1px solid var(--legacy-accent);
   background: var(--legacy-accent);
-  color: #fff;
+  color: var(--ink-inverse);
   border-radius: 4px;
   padding: 0.45rem 0.75rem;
   cursor: pointer;
 }
 
 button:disabled {
-  opacity: 0.55;
-  cursor: wait;
+  color: var(--ink-off);
+  cursor: not-allowed;
 }
 
 button.secondary {
-  background: #fff;
+  background: var(--chrome);
   color: var(--legacy-accent);
 }
 

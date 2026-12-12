@@ -1,0 +1,206 @@
+/**
+ * Line breaking for printed Text boxes and Callouts. The screen sets them in
+ * bold 9.82 pt (13.09 paper px) Arial, which has Helvetica's widths, with
+ * pre-wrap and overflow-wrap:anywhere (src/styles/draw.css `.shape-text`), so
+ * explicit line breaks stay, lines wrap at spaces, and a word longer than the
+ * box breaks mid-word. The PDF uses Helvetica-Bold (Helvetica for a plan note
+ * set regular, UI audit 22); these are its standard
+ * advance widths per 1000 em for ASCII 32 to 126.
+ */
+const HELVETICA_BOLD_WIDTHS = [
+  278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278,
+  556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611,
+  975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778,
+  667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556,
+  333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611,
+  611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584,
+];
+
+/** The few Latin-1 signs the title block prints, the same in both weights. */
+const LATIN1_WIDTHS: Readonly<Record<number, number>> = { 0xa0: 278, 0xb7: 278, 0x2014: 1000 };
+
+/**
+ * A Text box saved with no size, canvas points: 4.5 pt on 11x17, the floor for text on a drawing (CSM200 212.1D).
+ * It was 13 CSS px (9.75 pt, 4.47 pt on 11x17) until 2026-11-10; draw.css `.shape-text` sets the same size.
+ */
+export const SHAPE_TEXT_PT = 9.82;
+export const SHAPE_TEXT_LINE_IN = (SHAPE_TEXT_PT * 1.25) / 72;
+export const SHAPE_TEXT_PAD_X_IN = 5 / 96;
+export const SHAPE_TEXT_PAD_Y_IN = 4 / 96;
+export const SHAPE_TEXT_COLOR = "#16324f";
+/** The knockout behind a Text box's words: white, on screen and on paper. */
+export const SHAPE_TEXT_FILL = "#ffffff";
+
+/**
+ * Letters the page fonts print as themselves: ASCII, Latin-1 and the few signs pdf-write.ts maps (Ω, ≤, curly quotes,
+ * dashes). Every other letter prints in a Unicode face (pdf-unicode.ts).
+ */
+const PAGE_FONT_SIGNS = new Set([0x03a9, 0x2126, 0x03bc, 0x2264, 0x2265, 0x2026, 0x2018, 0x2019, 0x2013, 0x2014, 0x2212, 0x201c, 0x201d, 0x201e, 0x2028, 0x2029]);
+
+/**
+ * How wide a letter the page fonts lack prints, per 1000 em, as the Unicode faces draw it (pdf-unicode.ts), or null
+ * for a letter the page fonts print. Measured on the bundled faces: Noto Sans JP sets kanji, kana and full-width forms
+ * 1000 wide and half-width kana 500; Noto Emoji sets an emoji 1270 wide. Joiners, variation selectors, skin tones and
+ * accents that sit on the letter before take no room. Counted as a Latin letter (556), a Japanese Location ran past
+ * its column into the next in the Issue PDF's Camera Schedule (Plot #733).
+ */
+export function unicodeFaceUnits(code: number): number | null {
+  if (code < 0x100 || PAGE_FONT_SIGNS.has(code)) return null;
+  if (code === 0x200d || (code >= 0xfe00 && code <= 0xfe0f) || (code >= 0x1f3fb && code <= 0x1f3ff) || code === 0x20e3 || (code >= 0xe0020 && code <= 0xe007f)) return 0;
+  if ((code >= 0x0300 && code <= 0x036f) || (code >= 0x3099 && code <= 0x309a)) return 0;
+  if (code >= 0xff61 && code <= 0xffdc) return 500;
+  if (EMOJI.test(String.fromCodePoint(code))) return 1270;
+  if (
+    (code >= 0x1100 && code <= 0x115f) || (code >= 0x2e80 && code <= 0xa4cf) || (code >= 0xac00 && code <= 0xd7a3) ||
+    (code >= 0xf900 && code <= 0xfaff) || (code >= 0xfe30 && code <= 0xfe4f) || (code >= 0xff00 && code <= 0xff60) ||
+    (code >= 0xffe0 && code <= 0xffe6) || (code >= 0x20000 && code <= 0x3fffd)
+  ) return 1000;
+  return 556;
+}
+
+const EMOJI = /\p{Emoji_Presentation}|\p{Extended_Pictographic}/u;
+
+/** A word's width in inches: Latin letters from `latin` (scaled by `latinScale`), every other letter as its Unicode face sets it. */
+function widthIn(text: string, sizePt: number, latin: readonly number[], latinScale = 1): number {
+  let units = 0;
+  for (const ch of text) {
+    const code = ch.codePointAt(0)!;
+    const wide = unicodeFaceUnits(code);
+    units += wide ?? (latin[code - 32] ?? LATIN1_WIDTHS[code] ?? 556) * latinScale;
+  }
+  return (units / 1000) * (sizePt / 72);
+}
+
+export function boldWidthIn(text: string, sizePt: number): number {
+  return widthIn(text, sizePt, HELVETICA_BOLD_WIDTHS);
+}
+
+type Width = (text: string, sizePt: number) => number;
+
+function breakWord(word: string, maxIn: number, sizePt: number, widthOf: Width): string[] {
+  const pieces: string[] = [];
+  let current = "";
+  for (const ch of word) {
+    if (current && widthOf(current + ch, sizePt) > maxIn) {
+      pieces.push(current);
+      current = ch;
+    } else {
+      current += ch;
+    }
+  }
+  if (current) {
+    pieces.push(current);
+  }
+  return pieces;
+}
+
+export function wrapShapeText(text: string, maxIn: number, sizePt = SHAPE_TEXT_PT, regular = false): string[] {
+  const widthOf: Width = regular ? regularWidthIn : boldWidthIn;
+  const lines: string[] = [];
+  for (const paragraph of text.replaceAll("\r\n", "\n").split("\n")) {
+    let line = "";
+    for (const word of paragraph.split(/(?<= )/)) {
+      const candidate = line + word;
+      if (!line || widthOf(candidate.trimEnd(), sizePt) <= maxIn) {
+        line = candidate;
+        if (widthOf(line.trimEnd(), sizePt) > maxIn) {
+          const pieces = breakWord(line, maxIn, sizePt, widthOf);
+          lines.push(...pieces.slice(0, -1));
+          line = pieces[pieces.length - 1] ?? "";
+        }
+        continue;
+      }
+      lines.push(line.trimEnd());
+      line = word;
+      if (widthOf(line.trimEnd(), sizePt) > maxIn) {
+        const pieces = breakWord(line, maxIn, sizePt, widthOf);
+        lines.push(...pieces.slice(0, -1));
+        line = pieces[pieces.length - 1] ?? "";
+      }
+    }
+    lines.push(line.trimEnd());
+  }
+  return lines;
+}
+
+/** Helvetica advance widths per 1000 em, ASCII 32 to 126. */
+const HELVETICA_WIDTHS = [
+  278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
+  556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+  1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778,
+  667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+  333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+  556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
+];
+
+export function regularWidthIn(text: string, sizePt: number): number {
+  return widthIn(text, sizePt, HELVETICA_WIDTHS);
+}
+
+/**
+ * A word in the narrow face (Helvetica at `scale` of its width, pdf-write.ts). Only its Latin letters narrow: a
+ * Japanese letter or an emoji prints in its own Unicode face at full width.
+ */
+export function narrowWidthIn(text: string, sizePt: number, scale: number): number {
+  return widthIn(text, sizePt, HELVETICA_WIDTHS, scale);
+}
+
+/** Words wrapped to `maxIn` in regular Helvetica, at spaces only, for the title block's long lines. */
+export function wrapRegularText(text: string, maxIn: number, sizePt: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (line && regularWidthIn(candidate, sizePt) > maxIn) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
+  }
+  if (line) {
+    lines.push(line);
+  }
+  return lines;
+}
+
+/**
+ * The height a Text box or Callout needs for its words at its width: the
+ * padding plus one line pitch per wrapped line. Type is paper-sized (9.75 pt,
+ * the same on the desk and in the PDF), so the box grows to fit its words
+ * instead of cutting them. A box drawn taller than its words keeps its height.
+ */
+export function shapeTextHeightIn(text: string, widthIn: number, sizePt = SHAPE_TEXT_PT, regular = false): number {
+  const lines = wrapShapeText(text, Math.max(0, widthIn - SHAPE_TEXT_PAD_X_IN * 2), sizePt, regular);
+  const count = Math.max(1, lines.length);
+  return Math.round((SHAPE_TEXT_PAD_Y_IN * 2 + count * shapeLineIn(sizePt)) * 10000) / 10000;
+}
+
+/** One line's pitch at a type size: 1.25 of it, as the 9.75 pt Text box. */
+export function shapeLineIn(sizePt = SHAPE_TEXT_PT): number {
+  return (SHAPE_TEXT_LINE_IN * sizePt) / SHAPE_TEXT_PT;
+}
+
+/** A text geometry grown, never shrunk, to hold its words. */
+export function fitTextGeom<G extends { readonly text: string; readonly widthIn: number; readonly heightIn: number; readonly sizePt?: number; readonly weight?: "regular" }>(geom: G): G {
+  // One-line Text in a face of its own (Detach's words, a turned or typeface line) never wraps: measured in the bold
+  // print face, a regular line read as two lines and its box doubled in height each time the job was opened.
+  if ((geom as { readonly face?: string }).face) return geom;
+  const need = shapeTextHeightIn(geom.text, geom.widthIn, geom.sizePt, geom.weight === "regular");
+  return need > geom.heightIn + 1e-6 ? { ...geom, heightIn: need } : geom;
+}
+
+type Wrapped = { readonly text: string; readonly widthIn: number; readonly heightIn: number; readonly sizePt?: number; readonly weight?: "regular" };
+
+/** Whether a box is just as tall as its wrapped words: Plot set that height, not him, so it may follow the words down again. */
+export function textHugsWords(geom: Wrapped): boolean {
+  if ((geom as { readonly face?: string }).face) return false;
+  return Math.abs(geom.heightIn - shapeTextHeightIn(geom.text, geom.widthIn, geom.sizePt, geom.weight === "regular")) < 1e-3;
+}
+
+/** The narrowest box that holds the longest word on one line at this size, so no word breaks mid-word. */
+export function widestWordBoxIn(text: string, sizePt = SHAPE_TEXT_PT, regular = false): number {
+  const widthOf = regular ? regularWidthIn : boldWidthIn;
+  const widest = Math.max(0, ...text.split(/\s+/).map((word) => widthOf(word, sizePt)));
+  return Math.round((widest + SHAPE_TEXT_PAD_X_IN * 2 + 0.005) * 10000) / 10000;
+}

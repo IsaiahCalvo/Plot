@@ -1,7 +1,7 @@
 export const PX_PER_IN = 96;
 export const MIN_ZOOM = 0.04;
-export const MAX_ZOOM = 8;
-export const ZOOM_STEP = 1.12;
+export const MAX_ZOOM = 30;
+export const ZOOM_STEP = 1.25;
 
 export type ContentPoint = {
   readonly x: number;
@@ -38,7 +38,7 @@ export function zoomPercent(zoom: number): number {
 /**
  * §7.3 — the graphite margin on all four sides of the paper. It is part of the
  * scrollable content, so the bars cover it and any corner of the sheet can be
- * brought to the centre of the desk.
+ * brought to the center of the desk.
  */
 export function overscrollMargin(viewWidth: number, viewHeight: number): number {
   const half = 0.5 * Math.min(Math.max(0, viewWidth), Math.max(0, viewHeight));
@@ -170,24 +170,6 @@ export function formatFeetInches(worldInches: number): string {
   const feet = Math.floor(total / 12);
   const inches = total % 12;
   return `${sign}${feet}'-${inches}"`;
-}
-
-/**
- * §2.7's cursor readout. With a Drawing Scale it is real-world feet and inches.
- * Without one the only true thing to say is the position on the paper, so it
- * says that and labels it. `null` means the pointer is off the sheet.
- */
-export function cursorReadout(input: {
-  xIn: number;
-  yIn: number;
-  paperInPerWorldIn: number | null;
-}): string {
-  if (input.paperInPerWorldIn && input.paperInPerWorldIn > 0) {
-    const x = formatFeetInches(input.xIn / input.paperInPerWorldIn);
-    const y = formatFeetInches(input.yIn / input.paperInPerWorldIn);
-    return `x ${x} y ${y}`;
-  }
-  return `x ${input.xIn.toFixed(2)}" y ${input.yIn.toFixed(2)}" paper`;
 }
 
 export function centerScroll(input: {

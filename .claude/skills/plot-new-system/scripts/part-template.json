@@ -1,0 +1,28 @@
+{
+  "id": "PS",
+  "kind": "powerSupply",
+  "label": "Power Supply",
+  "keyText": "Maker, Product Name, MODEL",
+  "productId": "Maker MODEL",
+  "size": { "w": 0, "h": 0, "d": 0 },
+  "mount": { "heightIn": 0, "ref": "floor" },
+  "slot": "backboard",
+  "face": "exit",
+  "role": "remote",
+  "drawMa": 0,
+  "terminals": [
+    { "name": "DC +", "role": "source+" },
+    { "name": "DC -", "role": "source-" },
+    { "name": "Power +", "role": "power+" },
+    { "name": "Power -", "role": "power-" },
+    { "name": "BAT +", "role": "battery+" },
+    { "name": "BAT -", "role": "battery-" },
+    { "name": "C", "role": "relayC", "contact": "Relay 1" },
+    { "name": "NO", "role": "relayNO", "contact": "Relay 1" },
+    { "name": "NC", "role": "relayNC", "contact": "Relay 1" }
+  ],
+  "factoryWiring": [
+    { "from": "DC +", "to": "Power +" },
+    { "from": "DC -", "to": "Power -", "note": "Factory wired" }
+  ]
+}

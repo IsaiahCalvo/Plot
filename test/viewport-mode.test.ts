@@ -1,10 +1,12 @@
+import { launchChromium } from "./launch-chromium.ts";
+import { openApp, reloadApp, warmApp } from "./walk-page.ts";
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { chromium, type Browser, type Page } from "playwright";
+import { type Browser, type Page } from "playwright";
 
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
@@ -68,17 +70,17 @@ async function startServer(): Promise<Server> {
 }
 
 async function openBlankSheet(page: Page, baseUrl: string): Promise<void> {
-  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  // Wait on the app's own boot mark, not a quiet network under a 30 s clock (walk-page.ts).
+  await openApp(page, baseUrl);
   await page.evaluate(() => sessionStorage.clear());
-  await page.reload({ waitUntil: "networkidle" });
+  await reloadApp(page);
   await page.waitForSelector("[data-empty-create]");
   await page.click("[data-empty-create]");
+  await page.click("[data-home-blank]");
   await page.fill("#job-folder", `vp-${Date.now()}`);
   await page.fill("#project-name", "Viewport Check");
   await page.click("#create");
-  const addSheet = '[data-add-sheet="B"] >> visible=true';
-  await page.waitForSelector(addSheet);
-  await page.locator(addSheet).first().click();
+  // A new Project opens on its first Sheet (workflow audit 14).
   await page.waitForSelector("[data-desk='sheet']");
 }
 
@@ -96,8 +98,10 @@ describe("Viewport mode and floor-plan upload", () => {
 
   beforeAll(async () => {
     server = await startServer();
-    browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
-  }, 90_000);
+    browser = await launchChromium();
+    // Vite's first build of the page is paid here, not inside the test's own limit.
+    await warmApp(browser, server.baseUrl);
+  }, 240_000);
 
   afterAll(async () => {
     await browser?.close();
@@ -131,7 +135,7 @@ describe("Viewport mode and floor-plan upload", () => {
     const vp = page.locator("[data-viewport]");
     await vp.dblclick({ position: { x: 80, y: 80 } });
     await page.waitForFunction(() => document.querySelector("[data-desk='sheet']")?.getAttribute("data-focus") === "viewport");
-    expect(await page.locator(".viewport-mode-hud").count()).toBe(1);
+    expect(await page.locator("[data-edit-crumbs='viewport']").count()).toBe(1);
     expect(await deskZoom(page)).toBeCloseTo(beforeZoom, 4);
     expect(await worldTransform(page)).toBe(beforeWorld);
 
@@ -139,8 +143,9 @@ describe("Viewport mode and floor-plan upload", () => {
     expect(boxVp).toBeTruthy();
     await page.mouse.move((boxVp?.x ?? 0) + (boxVp?.width ?? 0) / 2, (boxVp?.y ?? 0) + (boxVp?.height ?? 0) / 2);
     await page.mouse.wheel(0, -800);
+    // The wheel lands when the page has handled it, not when Playwright returns.
+    await expect.poll(() => worldTransform(page)).not.toBe(beforeWorld);
     expect(await deskZoom(page)).toBeCloseTo(beforeZoom, 4);
-    expect(await worldTransform(page)).not.toBe(beforeWorld);
     expect(await worldTransform(page)).toMatch(/scale\(/);
 
     await page.keyboard.press("Escape");

@@ -1,0 +1,139 @@
+/* Next shape paint and Tool sets in the right panel (src/shell/tool-paint-panel.ts,
+   src/shell/tool-sets-panel.ts). Survey's quick style row: round swatches in one
+   radio group (swatch.css, UI audit 20), then the "More colors" swatch. */
+
+.paint-swatches {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.paint-swatches .sw-group {
+  --sw-size: 20px;
+  display: flex;
+  gap: var(--sp-2);
+}
+
+/* The custom swatch was a <label>, and a label carries a bottom margin that
+   lifted it 5px above the others and made the Color row taller (bughunt 1). */
+#app .paint-swatch {
+  margin: 0;
+}
+
+#app .paint-swatch.is-custom {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-small);
+  background: conic-gradient(var(--error), var(--warn), var(--ok), var(--accent), var(--error));
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+#app .paint-swatch.is-custom:hover {
+  transform: scale(1.1);
+}
+
+/* A color off the quick row: the custom swatch shows it, picked. */
+#app .paint-swatch.is-custom.is-on {
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong), 0 0 0 2px var(--panel), 0 0 0 4px var(--swatch);
+}
+
+#app .paint-swatch.is-custom:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Tool sets: a picker row, the presets as a list, and the set's own verbs. */
+.tool-presets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+}
+
+.tool-preset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-05);
+}
+
+#app .tool-preset-arm {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  min-width: 0;
+  height: var(--h-control);
+  padding: 0 var(--sp-15);
+  border: 0;
+  border-radius: var(--r-control);
+  background: var(--fill);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Filled at rest, a step darker on hover, like every secondary button; the
+   blue wash is kept for the tool that is armed. */
+#app .tool-preset-arm:hover {
+  background: var(--fill-2);
+}
+
+#app .tool-preset-arm[aria-pressed="true"] {
+  background: var(--accent-wash);
+  box-shadow: inset 0 0 0 1px var(--accent-soft);
+}
+
+.tool-preset-arm span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tool-preset-line {
+  flex: none;
+  width: 18px;
+  height: 0;
+  border-top: 2px solid var(--swatch);
+}
+
+.tool-preset-line.is-dash {
+  border-top-style: dashed;
+}
+
+#app .tool-preset-drop {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+#app .tool-preset-drop:hover {
+  background: var(--fill);
+  color: var(--error);
+}
+
+#app .tool-set-verbs > .pp-btn.is-icon {
+  flex: 1 1 0;
+  justify-content: center;
+  padding: 0;
+}
+
+#app .tool-set-confirm > .pp-btn.is-danger {
+  color: var(--error);
+}
+
+#app .tool-set-confirm > .pp-btn.is-danger:hover {
+  background: var(--error-wash);
+}

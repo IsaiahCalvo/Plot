@@ -1,0 +1,7 @@
+after commit: Lobby
+focus log: ["out TEXTAREA","in INPUT.     at Object.openEditor (http://127.0.0.1:5512/node_modules/.vite/deps/jspreadsheet-ce.js?v=4eacbf9f:16891:333)|    at HTMLDocument.keyDownControls (http://127.0.0.1:5512/node_modules/.vite/deps/jspreadsheet-ce.js?v=4eacbf9f:18039:583)"]
+editing: {"a":"INPUT.","v":"zzz"}
+after Esc: Lobby
+F2 value: Lobby
+after F2 Esc: Lobby
+errors: ["console: Failed to load resource: the server responded with a status of 404 (Not Found)"]

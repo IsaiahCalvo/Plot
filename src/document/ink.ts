@@ -189,29 +189,29 @@ export function carvePolyline(points: readonly Point[], swipe: readonly Point[],
 
 export function parseCubics(value: unknown): Cubic[] {
   if (!Array.isArray(value) || value.length === 0) {
-    throw new Error("PLT freehand curve is invalid");
+    throw new Error("A freehand curve is damaged.");
   }
   return value.map((item, index) => {
     if (typeof item !== "object" || item === null) {
-      throw new Error(`PLT cubic ${index + 1} is invalid`);
+      throw new Error("A freehand curve is damaged.");
     }
     const record = item as { p0?: unknown; c1?: unknown; c2?: unknown; p1?: unknown };
     return {
-      p0: requireNamedPoint(record.p0, `Cubic ${index + 1} start`),
-      c1: requireNamedPoint(record.c1, `Cubic ${index + 1} control 1`),
-      c2: requireNamedPoint(record.c2, `Cubic ${index + 1} control 2`),
-      p1: requireNamedPoint(record.p1, `Cubic ${index + 1} end`),
+      p0: requireNamedPoint(record.p0, "A point on a freehand curve"),
+      c1: requireNamedPoint(record.c1, "A point on a freehand curve"),
+      c2: requireNamedPoint(record.c2, "A point on a freehand curve"),
+      p1: requireNamedPoint(record.p1, "A point on a freehand curve"),
     };
   });
 }
 
 function requireNamedPoint(value: unknown, label: string): Point {
   if (typeof value !== "object" || value === null) {
-    throw new Error(`${label} is invalid`);
+    throw new Error(`${label} is damaged.`);
   }
   const record = value as { xIn?: unknown; yIn?: unknown };
   if (typeof record.xIn !== "number" || !Number.isFinite(record.xIn) || typeof record.yIn !== "number" || !Number.isFinite(record.yIn)) {
-    throw new Error(`${label} is invalid`);
+    throw new Error(`${label} is damaged.`);
   }
   return { xIn: record.xIn, yIn: record.yIn };
 }

@@ -1,0 +1,262 @@
+import { strToU8, zipSync } from "fflate";
+import { PDFDocument } from "pdf-lib";
+import { deviceSuiteId, isJobMediaPath, findBlock, findCategory, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
+import type { KvjobMarkup } from "./field-changes.ts";
+import { LAYER_FIELD_MARKS } from "./layers.ts";
+import type { Shape } from "./shapes.ts";
+import { decodeUnderlayBytes } from "./underlay.ts";
+import { floorAreaAt } from "./floor-areas.ts";
+import { floorLabel, sheetFloorLabel } from "./floor-label.ts";
+import type { PlotDocument } from "./model.ts";
+import { ARCH_D_HEIGHT_IN, ARCH_D_WIDTH_IN, PT_PER_IN } from "./pdf-write.ts";
+import { bookmarkTitles } from "./set-check.ts";
+import { locationOf } from "./set-schedules/table.ts";
+import { allSheets, drawingNumber } from "./sheet.ts";
+import type { Sheet } from "./sheet.ts";
+import { planToPaper, sheetViewports } from "./viewports.ts";
+
+/**
+ * The suite's job package (KAL-558 v1, KAL-617): a Plot job as a `.kvjob` zip a Survey Project opens. Each page of the
+ * issued set is its own PDF; each placed Device with a Category is an item with its shared id, Tag, Category and Block
+ * names and where it sits on its page (0 to 1 from the top left). Survey finds the Tag's outline on the page itself
+ * (Smart Fill); the spot is where to look. A Block with no Category goes as an annotation, with no shared id.
+ */
+
+export type KvjobPage = { readonly pageId: string; readonly file: string; readonly pageIndex: number; readonly widthPt: number; readonly heightPt: number; readonly building?: string; readonly wing?: string; readonly floor?: string; readonly title: string; readonly source: { readonly app: "plot"; readonly nativeId: string } };
+export type KvjobLibrary = { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName: string; readonly typeName?: string };
+export type KvjobItem = FieldEvidence & {
+  readonly suiteId: string;
+  readonly tag: string;
+  readonly library: KvjobLibrary;
+  readonly pageId: string;
+  readonly position: { readonly x: number; readonly y: number };
+  readonly rotationDeg?: number;
+  readonly building?: string;
+  readonly wing?: string;
+  readonly floor?: string;
+  readonly location?: string;
+  readonly mediaIds: readonly string[];
+  readonly source: { readonly app: "plot"; readonly nativeId: string; readonly version: 1 };
+};
+export type KvjobAnnotation = KvjobMarkup | { readonly tag: string; readonly typeName: string; readonly pageId: string; readonly position: { readonly x: number; readonly y: number }; readonly source: { readonly app: "plot"; readonly nativeId: string } };
+export type KvjobLibraryEntry = { readonly entryId: string; readonly kind: "category" | "categoryType"; readonly name: string; readonly parentEntryId?: string; readonly scope: "mine" };
+type KvjobMedia = Omit<JobAttachment, "bytesBase64"> & { readonly suiteId: string };
+export type KvjobPackage = {
+  readonly format: "kalvoe.job";
+  readonly version: 1;
+  readonly sourceApp: "plot";
+  readonly exportedAt: string;
+  readonly job: { readonly suiteJobId: string; readonly name: string; readonly address?: string; readonly source: { readonly app: "plot"; readonly nativeId: string } };
+  readonly pages: readonly KvjobPage[];
+  readonly items: readonly KvjobItem[];
+  readonly annotations: readonly KvjobAnnotation[];
+  readonly media: readonly KvjobMedia[];
+};
+
+/** Where a paper point on the layout (Arch D inches) lands on a page of this size, 0 to 1 from the top left. */
+export function pageFraction(paper: { readonly xIn: number; readonly yIn: number }, widthPt: number, heightPt: number): { x: number; y: number } {
+  const w = ARCH_D_WIDTH_IN * PT_PER_IN;
+  const h = ARCH_D_HEIGHT_IN * PT_PER_IN;
+  // An 11x17 set is the Arch D layout scaled down and centered (print-paper.ts halfSizeTransform).
+  const scale = Math.min(widthPt / w, heightPt / h);
+  const tx = (widthPt - w * scale) / 2;
+  const ty = (heightPt - h * scale) / 2;
+  const clamp = (n: number) => Number.isFinite(n) ? Math.min(1, Math.max(0, Number(n.toFixed(8)))) : 0;
+  return { x: clamp((tx + paper.xIn * PT_PER_IN * scale) / widthPt), y: clamp((ty + paper.yIn * PT_PER_IN * scale) / heightPt) };
+}
+
+/** pageFraction the other way: a spot on a page of this size, 0 to 1 from the top left, as a paper point on the layout. */
+export function paperFromFraction(at: { readonly x: number; readonly y: number }, widthPt: number, heightPt: number): { xIn: number; yIn: number } {
+  const w = ARCH_D_WIDTH_IN * PT_PER_IN;
+  const h = ARCH_D_HEIGHT_IN * PT_PER_IN;
+  const scale = Math.min(widthPt / w, heightPt / h);
+  const tx = (widthPt - w * scale) / 2;
+  const ty = (heightPt - h * scale) / 2;
+  return { xIn: (at.x * widthPt - tx) / (PT_PER_IN * scale), yIn: (at.y * heightPt - ty) / (PT_PER_IN * scale) };
+}
+
+const text = (value: string | undefined): string | undefined => (value && value.trim() ? value.trim() : undefined);
+
+/** The page each Sheet prints on in the issued set, read off its bookmarks ("B01 First Floor Plan"). */
+function sheetPages(document: PlotDocument, titles: readonly string[]): Map<string, number> {
+  const indexByNumber = new Map<string, number>();
+  for (let i = 0; i < titles.length; i += 1) {
+    const number = titles[i]!.split(" ")[0] ?? "";
+    if (number && !indexByNumber.has(number)) indexByNumber.set(number, i);
+  }
+  const pages = new Map<string, number>();
+  for (const sheet of allSheets(document)) {
+    const index = indexByNumber.get(drawingNumber(sheet.id));
+    if (index !== undefined) pages.set(sheet.id, index);
+  }
+  return pages;
+}
+
+/** The package's words for a job whose set printed these pages (sizes in points, bookmark titles). */
+export function kvjobPackage(document: PlotDocument, printed: readonly { readonly title: string; readonly widthPt: number; readonly heightPt: number }[], exportedAt: string): KvjobPackage {
+  const sheets = allSheets(document);
+  const sheetById = new Map(sheets.map((sheet) => [sheet.id, sheet]));
+  const onPage = sheetPages(document, printed.map((page) => page.title));
+  const sheetOfPage = new Map([...onPage].map(([sheetId, index]) => [index, sheetById.get(sheetId)!]));
+  const pages: KvjobPage[] = printed.map((page, index) => {
+    const sheet = sheetOfPage.get(index);
+    const pageId = sheet ? drawingNumber(sheet.id) : `P${index + 1}`;
+    const floor = sheet?.kind === "plan" || sheet?.viewport.underlay ? sheetFloorLabel(sheet) : undefined;
+    return {
+      // One page a file: its index is in its own file (KAL-558), 0.
+      pageId, file: `pages/${pageId}.pdf`, pageIndex: 0, widthPt: page.widthPt, heightPt: page.heightPt,
+      ...(text(sheet?.building) ? { building: text(sheet?.building) } : {}),
+      ...(text(sheet?.wing) ? { wing: text(sheet?.wing) } : {}),
+      ...(floor ? { floor } : {}),
+      title: page.title.trim() || pageId,
+      source: { app: "plot", nativeId: sheet?.id ?? `page-${index + 1}` },
+    };
+  });
+  const items: KvjobItem[] = [];
+  const annotations: KvjobAnnotation[] = [];
+  for (const device of document.devices) {
+    const at = device.placement;
+    if (at.kind !== "placed" || device.status === "remove") continue;
+    const sheet = sheetById.get(at.sheetId);
+    const index = onPage.get(at.sheetId);
+    if (!sheet || index === undefined) continue;
+    const page = pages[index]!;
+    const position = pageFraction(planToPaper(sheetViewports(sheet)[0]!, { xIn: at.xIn, yIn: at.yIn }), page.widthPt, page.heightPt);
+    const block = findBlock(document.stencil, device.blockId);
+    const category = block?.categoryId ? findCategory(document.stencil, block.categoryId) : undefined;
+    if (!category) {
+      annotations.push({ tag: device.name, typeName: block?.name ?? "", pageId: page.pageId, position, source: { app: "plot", nativeId: device.id } });
+      continue;
+    }
+    items.push(itemOf(document, device, sheet, page.pageId, position, category.name, block!.name, category.libraryEntryId, block!.libraryEntryId));
+  }
+  for (const sheet of sheets) {
+    const index = onPage.get(sheet.id);
+    if (index === undefined) continue;
+    const page = pages[index]!;
+    const view = sheetViewports(sheet)[0]!;
+    for (const shape of sheet.shapes) {
+      if (shape.layerId !== LAYER_FIELD_MARKS) continue;
+      const geometry = markupGeometry(shape.geom);
+      if (!geometry) continue;
+      annotations.push({
+        kind: "markup", id: shape.id, pageId: page.pageId, shape: geometry.shape,
+        points: geometry.points.map((point) => pageFraction(planToPaper(view, point), page.widthPt, page.heightPt)),
+        text: geometry.text, color: shape.stroke.color,
+      });
+    }
+  }
+  const media = new Map<string, KvjobMedia>();
+  const exportedDevices = new Set(items.map((item) => item.source.nativeId));
+  for (const device of document.devices) {
+    if (!exportedDevices.has(device.id)) continue;
+    for (const { bytesBase64, file, ...entry } of device.jobAttachments ?? []) {
+      media.set(entry.mediaId, {
+        ...entry, suiteId: deviceSuiteId(device),
+        ...(bytesBase64 !== undefined ? { file: mediaExportPath(entry.mediaId, file) } : {}),
+      });
+    }
+  }
+  const address = sheets.map((sheet) => text(sheet.titleBlock.address)).find(Boolean);
+  return {
+    format: "kalvoe.job", version: 1, sourceApp: "plot", exportedAt,
+    job: { suiteJobId: document.project.id, name: document.project.name, ...(address ? { address } : {}), source: { app: "plot", nativeId: document.project.id } },
+    pages, items, annotations, media: [...media.values()],
+  };
+}
+
+function mediaExportPath(id: string, file: string | undefined): string {
+  const encoded = Array.from(strToU8(id), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const ext = isJobMediaPath(file) ? file.match(/\.[a-z0-9]+$/i)?.[0] ?? "" : "";
+  return `media/item-${encoded}${ext}`;
+}
+
+export function markupGeometry(geom: Shape["geom"]): { shape: KvjobMarkup["shape"]; points: readonly { xIn: number; yIn: number }[]; text?: string } | undefined {
+  switch (geom.kind) {
+    case "line":
+    case "arrow":
+    case "rectangle":
+    case "cloud":
+      return { shape: geom.kind, points: [geom.a, geom.b] };
+    case "polyline":
+      return { shape: geom.closed ? "polygon" : "polyline", points: geom.points };
+    case "pen":
+      return { shape: "pen", points: geom.points };
+    case "callout":
+      return { shape: "callout", points: [geom.tip, ...(geom.knee ? [geom.knee] : []), geom.origin], text: geom.text };
+    case "text":
+      return { shape: "text", points: [geom.origin], text: geom.text };
+  }
+}
+
+function itemOf(document: PlotDocument, device: Device, sheet: Sheet, pageId: string, position: { x: number; y: number }, categoryName: string, typeName: string, categoryEntryId?: string, typeEntryId?: string): KvjobItem {
+  const at = device.placement.kind === "placed" ? device.placement : null;
+  const area = at ? floorAreaAt(sheet, at) : undefined;
+  const building = text(area?.building) ?? text(sheet.building);
+  const wing = text(device.wing ?? sheet.wing);
+  const location = text(locationOf(device, document as never));
+  return {
+    suiteId: deviceSuiteId(device),
+    tag: device.name,
+    library: { ...(categoryEntryId ? { categoryEntryId } : {}), ...(typeEntryId ? { typeEntryId } : {}), categoryName, typeName },
+    pageId,
+    position,
+    ...(device.rotationDeg ? { rotationDeg: device.rotationDeg } : {}),
+    ...(building ? { building } : {}),
+    ...(wing ? { wing } : {}),
+    floor: area ? floorLabel(area.buildingFloor) : sheetFloorLabel(sheet),
+    ...(location ? { location } : {}),
+    ...(device.fieldEvidence ?? (device.description ? { description: device.description } : {})),
+    mediaIds: device.jobAttachments?.map((entry) => entry.mediaId) ?? [],
+    source: { app: "plot", nativeId: device.id, version: 1 },
+  };
+}
+
+/** The Categories and Blocks the items name, for Survey's side-by-side Category screen. Ids only where Plot has them. */
+export function kvjobLibrary(items: readonly KvjobItem[]): KvjobLibraryEntry[] {
+  const out = new Map<string, KvjobLibraryEntry>();
+  for (const item of items) {
+    const category = item.library.categoryEntryId ?? `plot-category:${item.library.categoryName}`;
+    if (!out.has(category)) out.set(category, { entryId: category, kind: "category", name: item.library.categoryName, scope: "mine" });
+    if (!item.library.typeName) continue;
+    const type = item.library.typeEntryId ?? `plot-block:${item.library.categoryName}/${item.library.typeName}`;
+    if (!out.has(type)) out.set(type, { entryId: type, kind: "categoryType", name: item.library.typeName, parentEntryId: category, scope: "mine" });
+  }
+  return [...out.values()];
+}
+
+/** The `.kvjob` file: the package, the library and each page of the issued set as its own PDF. */
+export async function kvjobZip(document: PlotDocument, setPdf: Uint8Array, exportedAt = new Date().toISOString()): Promise<{ bytes: Uint8Array; package: KvjobPackage }> {
+  const set = await PDFDocument.load(setPdf, { updateMetadata: false });
+  const titles = bookmarkTitles(set);
+  const printed = set.getPages().map((page, index) => ({ title: titles[index] ?? "", widthPt: page.getWidth(), heightPt: page.getHeight() }));
+  const pkg = kvjobPackage(document, printed, exportedAt);
+  // PDF pages are already Flate-compressed by pdf-lib; level 1 avoids wasting CPU on re-deflating embedded streams while keeping JSON compact at level 6.
+  const files: Record<string, [Uint8Array, { level: 1 | 6 }]> = {};
+  for (const [index, page] of pkg.pages.entries()) {
+    const one = await PDFDocument.create();
+    const [copied] = await one.copyPages(set, [index]);
+    one.addPage(copied!);
+    files[page.file] = [await one.save(), { level: 1 }];
+  }
+  const media = new Map(pkg.media.map((entry) => [entry.mediaId, entry]));
+  const exportedDevices = new Set(pkg.items.map((item) => item.source.nativeId));
+  for (const device of document.devices) {
+    if (!exportedDevices.has(device.id)) continue;
+    for (const entry of device.jobAttachments ?? []) {
+      const record = media.get(entry.mediaId);
+      if (record?.file && record.suiteId === deviceSuiteId(device) && entry.bytesBase64 !== undefined) {
+        files[record.file] = [decodeUnderlayBytes(entry.bytesBase64), { level: 1 }];
+      }
+    }
+  }
+  const customBlocks = document.stencil.blocks.flatMap((block) => block.customArt ? [{
+    name: block.name,
+    category: findCategory(document.stencil, block.categoryId ?? "")?.name ?? "Custom",
+    customArt: block.customArt,
+  }] : []);
+  if (customBlocks.length) files["plot/custom-blocks.json"] = [strToU8(JSON.stringify(customBlocks)), { level: 6 }];
+  files["package.json"] = [strToU8(JSON.stringify(pkg, null, 1)), { level: 6 }];
+  files["library.json"] = [strToU8(JSON.stringify(kvjobLibrary(pkg.items), null, 1)), { level: 6 }];
+  return { bytes: zipSync(files), package: pkg };
+}

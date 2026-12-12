@@ -2,11 +2,11 @@
 set -euo pipefail
 
 # Installs Isaiah's user-level skills onto a Cloud Agent VM.
-# Source of truth: https://github.com/Kal-Voe/agent-skills
+# Source of truth: https://github.com/IsaiahCalvo/agent-skills
 # Keep that repo listed in environment.json repositoryDependencies so the
 # GitHub token for this environment can clone it.
 
-REPO_URL="${AGENT_SKILLS_REPO:-https://github.com/Kal-Voe/agent-skills.git}"
+REPO_URL="${AGENT_SKILLS_REPO:-https://github.com/IsaiahCalvo/agent-skills.git}"
 DEST="${HOME}/.cursor/skills"
 
 if [ -d "${DEST}/.git" ]; then

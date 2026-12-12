@@ -1,110 +1,500 @@
-/* Version 2 design tokens. Generated from DESIGN.md front matter and
-   docs/ui/design-spec-v2.md §9. This file is the single source of truth for
-   colour, type, spacing, radius, border, shadow and motion in the chrome.
-   No workstream adds a token here without amending DESIGN.md first. */
+/* Version 3 design tokens: Rayon's measured chrome, meshed with Plot's paper.
+   Source: docs/research/rayon-live-study.md (measured in Rayon 4.283.0).
+   This file is the single source of truth for color, type, spacing, radius,
+   border, shadow and motion in the chrome. Token names are kept from version 2
+   so every stylesheet picks up the new values; new names are added below them.
+   The paper tokens (--paper, --font-paper, --record, --paper-ink) print and do
+   not follow Rayon.
+
+   Colour (docs/suite/SUITE-RULES.md "One colour set"): the suite's shared
+   greys, light and dark, with Plot's own accent, blue. The light values come first and are the default;
+   the dark values sit under html[data-theme="dark"], which
+   src/shell/appearance.ts sets before the first paint. The paper never
+   follows the theme: in dark mode every paper surface takes the light values
+   back (the "paper keeps light" list below), so ink drawn on white stays
+   dark ink on white. */
+
+@font-face {
+  font-family: "Geist";
+  src: url("../assets/fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("../assets/fonts/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
-  /* Surfaces */
+  /* Drawing content. These print; they are not interface tokens, and no
+     theme changes them. */
   --paper: #ffffff;
-  --desk: #35393f;
-  --chrome: #ffffff;
-  --panel: #f7f8fa;
-  --hairline: #dcdfe4;
-  --hairline-strong: #c3c8d0;
-
-  /* Ink */
-  --ink: #1b1e22;
-  --ink-muted: #5c636e;
-  --ink-inverse: #ffffff;
-
-  /* Accent — one, and only one */
-  --accent: #1f6ca8;
-  --accent-hover: #185a8d;
-  --accent-wash: #e8f1f8;
-
-  /* Semantic — one set */
-  --ok: #1f7a4d;
-  --warn: #9a5b00;
-  --error: #b4231c;
-
-  /* Drawing content. These print; they are not interface tokens. */
   --record: #c41212;
   --paper-ink: #111111;
-  --underlay-grey: #7b8290;
+  --underlay-gray: #7b8290;
+  --sheet-ink: #17202a;
+  --sheet-text: #16324f;
+  --sheet-device: #1f4e79;
+  --sheet-markup: #c23b22;
+  --sheet-notes-fill: #fbfaf7;
+  /* The plan notes print black, as Schneider prints them (notes-layout.ts). */
+  --sheet-notes-ink: #000000;
+  --sheet-table-head: #f4f6f8;
+  --sheet-table-rule: #dcdfe4;
+  --font-paper-text: Arial, Helvetica, "Liberation Sans", "Arimo", sans-serif;
+  --font-notes: "Times New Roman", Times, serif;
+  --font-marker: "Segoe UI", system-ui, sans-serif;
+  --shadow-text-lift: 0 0.5px 3px rgb(0 0 0 / 0.18);
+  /* The chosen Home tab sits a hair above the rail. */
+  --shadow-tab: 0 1px 2px rgb(0 0 0 / 0.08);
+  --shadow-drag-ghost: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
 
-  --scroll-thumb: #878e97;
+  /* On-canvas feedback (interface, does not print). It sits on white paper
+     and stays the suite's selection blue in both modes, so it stands off
+     coloured marks and red clouds (suite rule: "What the theme never paints"). */
+  --select: #4a90e2; /* the suite's selection blue */
+  /* Selection handles, Survey's look (handle-kit.ts): white center, blue ring, grey stem */
+  --handle-fill: #ffffff;
+  --handle-ring: var(--select);
+  --handle-hover: color-mix(in srgb, var(--select) 8%, #ffffff);
+  --handle-stem: #d4d4d4;
+  --handle-shadow: drop-shadow(0 1px 2px rgb(0 0 0 / 0.18));
+  --snap-mark: #8b5cf6;
+  --guide: #e11d74;
+  --marquee-fill: color-mix(in srgb, var(--select) 5%, transparent);
+  --marquee-line: color-mix(in srgb, var(--select) 55%, #ffffff);
+  /* A replaced plan's compare marks (sheet/plan-changes.ts): ink the new plan
+     dropped, and ink it adds. They sit on white paper in both modes. */
+  --plan-removed: #d92d20;
+  --plan-added: #2563eb;
+}
 
-  /* Type — one family, four sizes */
-  --font-ui: system-ui, "Segoe UI Variable Text", "Segoe UI", Roboto, -apple-system, sans-serif;
-  --font-paper: Arial, Helvetica, sans-serif;
-  --text-xs: 11px;
-  --lh-xs: 14px;
-  --text-sm: 12px;
-  --lh-sm: 16px;
-  --text-md: 13px;
-  --lh-md: 18px;
-  --text-lg: 15px;
-  --lh-lg: 20px;
+/* Light: the default, and what the paper keeps in dark mode. The suite name
+   for each value is in the comment beside it. */
+:root,
+html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .tile-fig, .lib-prev, .page-thumb, .ty-thumb, .ty-live, .tn-preview, .te-stage, .fs-preview, .ws-page, .tb-expand-card) {
+  color-scheme: light;
 
-  /* Spacing — 4px base */
-  --sp-05: 2px;
-  --sp-1: 4px;
-  --sp-2: 8px;
-  --sp-3: 12px;
-  --sp-4: 16px;
-  --sp-6: 24px;
-  --sp-8: 32px;
+  /* Surfaces */
+  --desk: #f4f4f6; /* ground */
+  --chrome: #ffffff; /* panel */
+  --panel: #ffffff; /* panel */
+  --fill: #f5f5f5; /* raised: a field, and the one hover fill */
+  /* One look for every control (docs/suite/SUITE-RULES.md, KAL-657; applied by
+     states.css). Hover is --fill. Pressed is one step darker than every hover
+     in the chrome, so a press never reads as a hover. A coloured button keeps
+     its own three steps: --accent, --accent-hover, --accent-press. */
+  /* raised-2: hover on a control that already rests on raised (a grey button) */
+  --fill-2: #ebebeb;
+  --pressed: #e0e0e0; /* pressed-2 */
+  /* ground-hover, ground-pressed: a control that rests on ground (--desk).
+     --fill is one level off --desk in light, too close to see as a hover. */
+  --hover-ground: #ebebeb;
+  --pressed-ground: #e0e0e0;
+  --hairline: #f0f0f0;
+  --hairline-mid: #ececec; /* line */
+  --hairline-strong: #d4d4d4; /* line-strong */
+  --edge: #8a8a8f; /* edge */
 
-  /* Radii */
-  --r-handle: 1px;
-  --r-control: 4px;
-  --r-panel: 6px;
-  --r-dock: 12px;
-  --r-thumb: 999px;
+  /* Ink */
+  --ink: #131313; /* text */
+  --ink-strong: #363636;
+  --ink-body: #4b4b4b; /* text-2 */
+  --ink-muted: #666666; /* text-3 */
+  --ink-faint: #666666; /* text-3: faint words still read (4.5:1) */
+  --ink-off: #a3a3a3; /* text-off: a control that can't be used now; too faint to read, on purpose */
+  --ink-inverse: #ffffff; /* on-accent */
+
+  /* Accent: Plot's blue, and only blue (each suite app has its own accent) */
+  --accent: #0062e6; /* accent: Plot blue */
+  --accent-hover: #0054c7; /* accent-hover */
+  --accent-press: #0046a6; /* accent-pressed */
+  --error-hover: #b42318;
+  --error-press: #912018;
+  /* Something a drag can land on: the selected fill plus this outline. */
+  --drop-outline: 2px solid var(--accent);
+  /* A picked-up row or tab: one solid fill, a soft shadow, 6px corners. */
+  --drag-lift-bg: var(--accent-wash);
+  --drag-lift-shadow: 0 0 0 0.5px #00000008, 0 2px 6px #0000001a, 0 8px 24px #0000001f;
+  /* accent-wash, laid on the panel so it is solid: a pinned grid cell or a picked row covers what
+     scrolls under it. */
+  --accent-wash: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  /* Two tints of the accent over a panel, for a soft ring and a firmer one. */
+  --accent-soft: color-mix(in srgb, var(--accent) 28%, var(--panel));
+  --accent-mid: color-mix(in srgb, var(--accent) 60%, var(--panel));
+  /* A control's hover and pressed fill on an all-accent strip (edit-mode.css). */
+  /* A control on an accent strip: a darker step in light mode, so white words stay above 4.5:1. */
+  --on-accent-hover: #00000026;
+  --on-accent-pressed: #00000040;
+  /* Survey's ring (styles.css :focus-visible): calm grey text-2, never the accent. */
+  --focus: var(--ink-body);
+  --focus-ring: 0 0 0 2px var(--focus);
+
+  /* Semantic: one set */
+  --ok: #1f7a4d;
+  --warn: #9a5b00;
+  --error: #d92d20; /* danger */
+  --error-text: #b42318; /* danger-text */
+  /* The filled red confirm (Survey hub.css .is-danger primary): its own three
+     steps and white words. */
+  --danger-fill: var(--error);
+  --danger-fill-hover: var(--error-hover);
+  --danger-fill-press: var(--error-press);
+  --on-danger: #ffffff;
+  /* A damaged job's badge in the Open list: the error hue at a wash, as --accent-wash is to --accent */
+  --error-wash: #fdeceb;
+  /* Something cut by the Viewport's frame, in the Markups list: the warn hue at a wash */
+  --warn-wash: #fdf4e3;
+
+  /* Version 1's form palette, still under the landing's legacy forms
+     (base.css). Kept by name, on the one colour set; nothing new should use it. */
+  --legacy-ink: var(--ink);
+  --legacy-accent: var(--accent);
+  --legacy-accent-hover: var(--accent-hover);
+  --legacy-focus: var(--accent-mid);
+  --named: var(--accent-wash);
+  --legacy-desk: var(--desk);
+
+  /* Rayon's --ds-color-neutral-300, the ScrollArea thumb. */
+  --scroll-thumb: #d4d4d4;
+  --scroll-track-hover: rgba(0, 0, 0, 0.1);
 
   /* Borders */
   --bd-hairline: 1px solid var(--hairline);
-  --bd-frame: 1px solid var(--hairline-strong);
-  --bd-active: 2px solid var(--accent);
+  --bd-frame: 1px solid var(--hairline-mid);
+  --bd-active: 1px solid var(--accent);
 
-  /* Elevation — popovers and paper only */
-  --shadow-popover: 0 1px 2px rgba(27, 30, 34, 0.1), 0 8px 24px rgba(27, 30, 34, 0.16);
-  --shadow-paper: 0 2px 4px rgba(0, 0, 0, 0.28), 0 18px 48px rgba(0, 0, 0, 0.42);
+  /* Elevation: one float shadow for every floating surface. Survey's own
+     (KAL-792): a line hairline, a faint ring past it, and one soft drop. */
+  --shadow-float: 0 0 0 1px #ececec, 0 0 0 2px #0000000f, 0 8px 24px #00000024;
+  /* Survey's tooltip and toast shadow, the same in both modes (KAL-810). */
+  --shadow-tip: 0 12px 30px #00000080;
+  /* A centred dialog card: Survey's --shadow-dialog. */
+  --shadow-dialog: 0 0 0 1px #0000000f, 0 24px 60px #00000038;
+  --shadow-popover: var(--shadow-float);
+  --shadow-paper: 0 0 0 0.5px #00000014, 0 1px 3px #0000000f, 0 4px 16px #00000014;
+  /* The grey behind a dialog: deep enough that the panels under a wide dialog read as set back, not as
+     its own words cut off at its edge (the terminal editor, Isaiah, 2026-11-17). Survey's light scrim. */
+  --overlay: rgba(20, 20, 22, 0.32);
+  --scrim-canvas: color-mix(in srgb, var(--desk) 58%, transparent);
 
-  /* Frame geometry — §2.1 */
+  /* Glyphs the schedule grid paints as background pictures. A picture cannot read a
+     colour name, so each mode carries its own copy; the grid only names the glyph. */
+  --glyph-cell-drop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+  --glyph-cell-drop-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23707070' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+  --glyph-cell-drop-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%230062e6' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.5l3-3 3 3'/%3E%3C/svg%3E");
+  --glyph-list-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none' stroke='%230062e6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.3l2.7 2.7L11 4.6'/%3E%3C/svg%3E");
+  --glyph-sort: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23999999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3C/svg%3E");
+  --glyph-sort-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230062e6' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E");
+  --glyph-sort-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230062e6' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --glyph-filter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Crect x='0.5' y='0.5' width='15' height='15' rx='3' stroke='%23c8c8c8'/%3E%3Cpath d='m5 6.5 3 3 3-3' stroke='%23707070' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --glyph-filter-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Crect x='0.5' y='0.5' width='15' height='15' rx='3' stroke='%230062e6'/%3E%3Cpath d='M4 4.5h8L9 8.2V11.5l-2 1V8.2z' stroke='%230062e6' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* Dark: the suite's shared dark greys and Plot's blue. A float takes a line ring, since
+   a shadow alone is weak on a dark ground. `.theme-chrome` puts the dark set
+   back on a piece of chrome that sits inside the paper. */
+html[data-theme="dark"],
+html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .tile-fig, .lib-prev, .page-thumb, .ty-thumb, .ty-live, .tn-preview, .te-stage, .fs-preview, .ws-page, .tb-expand-card) .theme-chrome {
+  color-scheme: dark;
+
+  --desk: #131315; /* ground */
+  --chrome: #1c1c1e; /* panel */
+  --panel: #1c1c1e; /* panel */
+  --fill: #242426; /* raised */
+  --fill-2: #2c2c2f; /* raised-2 */
+  --pressed: #131315; /* ground: the one pressed fill */
+  /* ground-pressed: --pressed IS ground in dark, so a control resting on
+     ground presses one step darker. */
+  --hover-ground: #242426;
+  --pressed-ground: #0b0b0c;
+  --hairline: #2c2c2f; /* line */
+  --hairline-mid: #2c2c2f; /* line */
+  --hairline-strong: #3f3f43; /* line-strong */
+  --edge: #737378; /* edge */
+
+  --ink: #e8e7e2; /* text */
+  --ink-strong: #e8e7e2; /* text */
+  --ink-body: #d2d1cc; /* text-2 */
+  --ink-muted: #9a9a97; /* text-3 */
+  --ink-faint: #9a9a97; /* text-3 */
+  --ink-off: #5c5c5a; /* text-off */
+  --ink-inverse: #131315; /* on-accent */
+
+  --accent: #5b9cff; /* accent: Plot blue */
+  --accent-hover: #7aafff; /* accent-hover */
+  --accent-press: #3f86f0; /* accent-pressed */
+  --error-hover: #f87171;
+  --error-press: #dc2626;
+  --drop-outline: 2px solid var(--accent);
+  --drag-lift-bg: var(--accent-wash);
+  --drag-lift-shadow: 0 0 0 1px #2c2c2f, 0 2px 6px #00000059, 0 8px 24px #00000073;
+  --accent-wash: color-mix(in srgb, var(--accent) 15%, var(--panel)); /* accent-wash, solid on the panel */
+  --accent-soft: color-mix(in srgb, var(--accent) 28%, var(--panel));
+  --accent-mid: color-mix(in srgb, var(--accent) 60%, var(--panel));
+  --on-accent-hover: #ffffff29;
+  --on-accent-pressed: #ffffff40;
+  /* Survey's ring (styles.css :focus-visible): calm grey text-2, never the accent. */
+  --focus: var(--ink-body);
+  --focus-ring: 0 0 0 2px var(--focus);
+
+  --ok: #8baa6e;
+  --warn: #d4a54a;
+  --error: #ef4444; /* danger */
+  --error-text: #f87171; /* danger-text */
+  --danger-fill: #dc2626; /* Survey suite --danger-fill */
+  --danger-fill-hover: #ef4444; /* --danger */
+  --danger-fill-press: #b91c1c; /* --danger-press */
+  --on-danger: #ffffff;
+  --error-wash: color-mix(in srgb, var(--error) 15%, var(--panel));
+  --warn-wash: color-mix(in srgb, var(--warn) 15%, var(--panel));
+
+  --legacy-ink: var(--ink);
+  --legacy-accent: var(--accent);
+  --legacy-accent-hover: var(--accent-hover);
+  --legacy-focus: var(--accent-mid);
+  --named: var(--accent-wash);
+  --legacy-desk: var(--desk);
+
+  --scroll-thumb: #3f3f43;
+  --scroll-track-hover: rgba(255, 255, 255, 0.1);
+
+  --bd-hairline: 1px solid var(--hairline);
+  --bd-frame: 1px solid var(--hairline-mid);
+  --bd-active: 1px solid var(--accent);
+
+  --shadow-float: 0 0 0 1px #2c2c2f, 0 12px 28px #00000080;
+  --shadow-tip: 0 12px 30px #00000080;
+  --shadow-dialog: 0 0 0 1px #2c2c2f, 0 24px 60px #0000008c;
+  --shadow-popover: var(--shadow-float);
+  --shadow-paper: 0 0 0 0.5px #00000066, 0 1px 3px #00000059, 0 4px 16px #00000066;
+  --overlay: rgba(10, 10, 11, 0.6); /* Survey suite --overlay-scrim */
+  --scrim-canvas: color-mix(in srgb, var(--desk) 58%, transparent);
+
+  /* Glyphs the schedule grid paints as background pictures. A picture cannot read a
+     colour name, so each mode carries its own copy; the grid only names the glyph. */
+  --glyph-cell-drop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%235c5c5a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+  --glyph-cell-drop-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%239a9a97' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+  --glyph-cell-drop-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%235b9cff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.5l3-3 3 3'/%3E%3C/svg%3E");
+  --glyph-list-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none' stroke='%235b9cff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.3l2.7 2.7L11 4.6'/%3E%3C/svg%3E");
+  --glyph-sort: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23737378' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3C/svg%3E");
+  --glyph-sort-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235b9cff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E");
+  --glyph-sort-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235b9cff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --glyph-filter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Crect x='0.5' y='0.5' width='15' height='15' rx='3' stroke='%233f3f43'/%3E%3Cpath d='m5 6.5 3 3 3-3' stroke='%239a9a97' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --glyph-filter-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Crect x='0.5' y='0.5' width='15' height='15' rx='3' stroke='%235b9cff'/%3E%3Cpath d='M4 4.5h8L9 8.2V11.5l-2 1V8.2z' stroke='%235b9cff' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+:root {
+  /* Type: Geist, 12/16 everywhere in the chrome, 9 for badges */
+  --font-ui: "Geist", system-ui, "Segoe UI", Roboto, -apple-system, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Consolas, monospace;
+  --font-paper: Arial, Helvetica, sans-serif;
+  --font-paper-helvetica: Helvetica, Arial, sans-serif;
+  --font-paper-narrow: "Arial Narrow", Arial, Helvetica, sans-serif;
+  /* Words lifted off a page Plot drew keep its face (print-lifted-text.ts prints the same open twins). */
+  --font-paper-calibri: Calibri, Carlito, sans-serif;
+  --font-paper-arial: Arial, "Liberation Sans", sans-serif;
+  --font-paper-verdana: Verdana, "DejaVu Sans", sans-serif;
+  --tracking-ui: 0; /* Survey sets no extra letter-spacing on its UI */
+  --tracking-mono: 0.5px;
+  --text-badge: 9px;
+  /* Survey's sizes for its shared controls (KAL-810): a button's label, a
+     tooltip, a toast. */
+  --text-control: 11px;
+  --text-tip: 11.5px;
+  --text-toast: 13px;
+  --lh-toast: 1.45;
+  --text-xs: 12px;
+  --lh-xs: 16px;
+  --text-sm: 12px;
+  --lh-sm: 16px;
+  --text-md: 12px;
+  --lh-md: 16px;
+  --text-lg: 14px;
+  --lh-lg: 20px;
+  /* One row of an action menu or a popover list: Survey's --menu-font,
+     --menu-item-pad-x and --menu-item-gap (owner 2026-11-25, SUITE-RULES
+     "Menu text and save status"). It replaces Rayon's 12px for menu rows
+     only; the rest of the chrome stays 12/16. Use it as `font: var(--menu-font)`. */
+  --menu-font: 400 13px/16px var(--font-ui);
+  --menu-item-pad-x: 10px;
+  --menu-item-gap: 10px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-strong: 600;
+
+  /* Spacing: 2px steps, 4px rhythm */
+  --sp-05: 2px;
+  --sp-1: 4px;
+  --sp-15: 6px;
+  --sp-2: 8px;
+  --sp-25: 10px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  /* Controls */
+  --h-control: 28px;
+  --h-bar: 38px;
+  --h-icon-button: 20px;
+
+  /* Radii */
+  --r-handle: 1px;
+  --r-small: 4px;
+  --r-thumb-seg: 6px;
+  /* Matched to Survey (KAL-792): a control 6px, a menu row 5px, every
+     floating card (menu, popover, selection bar, dock) 8px, a dialog 10px. */
+  --r-control: 6px;
+  --r-menu-row: 5px;
+  --r-tooltip: 8px;
+  --r-card: 8px;
+  --r-edit-bar: 8px;
+  --r-menu: 8px;
+  --r-panel: 8px;
+  --r-dock: 8px;
+  --r-dialog: 10px;
+  --r-side: 15px;
+  --r-chip: 20px;
+  --r-thumb: 999px;
+
+  /* Frame geometry */
   --h-title-bar: 44px;
   --h-tool-bar: 48px;
   --h-status-strip: 28px;
-  --w-left-rail: 248px;
-  --w-right-rail: 288px;
+  --w-left-rail: 264px;
+  --w-right-rail: 264px;
   --w-rail-strip: 44px;
+  /* The right column: the strip of icons at the edge and, while open, the panel beside it
+     (props-fold.ts). Shut, only the strip; html.plot-props-shut sets that below. */
+  --w-right-col: calc(var(--w-rail-strip) + var(--w-right-rail));
+  /* The tab strip across the top (open-tabs.ts): Survey's 32px tabs with Share and Issue's
+     28px buttons 4px clear above and below. */
+  --h-top-bar: 36px;
+  /* The bars along the bottom, the tool bar and the strip beside it, share this height (bottom-bars.ts). */
+  --bars-h: var(--h-bar);
+  --w-dock: 608px;
+  --h-dock: 68px;
+  /* The search row on the dock's top edge: a 28px field and 5px round it. */
+  --h-dock-search: 38px;
+  --dock-gap: 16px;
+  --h-sheet-tabs: 30px;
   --h-phone-top-bar: 44px;
   --h-phone-bottom-bar: 56px;
 
-  /* Stacking — §7.2 */
+  /* Stacking */
   --z-sheet: 10;
   --z-scrollbar: 40;
   --z-rail: 60;
   --z-drawer: 70;
   --z-popover: 80;
 
-  /* Overlay scrollbar — §7.2 */
-  --scroll-rail: 12px;
-  --scroll-thumb-rest: 3px;
-  --scroll-thumb-hover: 6px;
-  --scroll-thumb-min: 36px;
-  --scroll-inset: 6px;
+  /* Scroll area: Rayon's Radix ScrollArea, measured (rayon-live-study.md §11).
+     Twins of the constants in src/sheet/scrollbars.ts. */
+  --scroll-rail: 8px;
+  --scroll-thumb-rest: 4px;
+  --scroll-thumb-min: 18px;
+  --scroll-inset: 2px;
+  --scroll-hit: 22px;
   --scroll-hold: 700ms;
+  --dur-scroll-track: 160ms;
 
-  /* Motion — functional only */
-  --dur-fast: 120ms;
-  --dur-fade: 200ms;
-  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Motion: the suite's shared times by name (docs/suite/SUITE-RULES.md,
+     Motion). Hover in and out, pressed back to hover, and selected take
+     --motion-state on --ease-out; a press lands at once (states.css). A
+     dragged item's neighbours open the gap, and the dropped item settles, in
+     --motion-drag. Leaving is a little faster than coming in, on --ease-in. */
+  --motion-state: 150ms;
+  --motion-menu: 100ms;
+  --motion-menu-exit: 80ms;
+  --motion-dialog: 150ms;
+  --motion-dialog-exit: 120ms;
+  --motion-toast: 150ms;
+  --motion-toast-exit: 120ms;
+  --motion-panel: 200ms;
+  --motion-collapse: 300ms;
+  --motion-drag: 200ms;
+  --drag-lift-radius: 6px;
+  --ease-out: cubic-bezier(0.33, 1, 0.68, 1);
+  --ease-in: cubic-bezier(0.32, 0, 0.67, 0);
+  /* Plot's older steps, kept as names so the rules that use them don't
+     change, now on the shared times. --dur-fade carries menus and popovers;
+     --dur-window a window or dialog over the desk; --dur-grow a strip that
+     grows out of a card's edge (search, mode strip, the Schedule dock). */
+  --dur-fast: var(--motion-state);
+  --dur-fade: var(--motion-menu);
+  --dur-slow: var(--motion-collapse);
+  --dur-resize: 50ms;
+  --dur-window: var(--motion-dialog);
+  /* A menu slides 8px from the side it opens on. */
+  --slide: 8px;
+  --tooltip-delay: 400ms;
+  --ease: var(--ease-out);
+  --dur-grow: var(--motion-panel);
+  --ease-grow: var(--ease-out);
+  /* Title block Expand (title-block-expand.css): the copy's flight, and the
+     dim and blur over the Sheet behind it. */
+  --dur-expand: 280ms;
+  --blur-canvas: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --dur-grow: 0ms;
+    --dur-expand: 0ms;
     --dur-fast: 0ms;
     --dur-fade: 0ms;
+    --dur-slow: 0ms;
+    --dur-resize: 0ms;
+    --dur-window: 0ms;
+    --dur-scroll-track: 0ms;
+    --motion-state: 0ms;
+    --motion-menu: 0ms;
+    --motion-menu-exit: 0ms;
+    --motion-dialog: 0ms;
+    --motion-dialog-exit: 0ms;
+    --motion-toast: 0ms;
+    --motion-toast-exit: 0ms;
+    --motion-panel: 0ms;
+    --motion-collapse: 0ms;
+    --motion-drag: 0ms;
+    --slide: 0px;
   }
+}
+
+@keyframes plot-pop-up {
+  from {
+    opacity: 0;
+    transform: translateY(var(--slide));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes plot-pop-down {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--slide) * -1));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+html {
+  letter-spacing: var(--tracking-ui);
+}
+
+/* A shut right panel leaves only its strip of icons (props-fold.ts). */
+:root.plot-props-shut {
+  --w-right-col: var(--w-rail-strip);
 }

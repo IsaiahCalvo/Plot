@@ -1,0 +1,15 @@
+hscroll: 0
+p1 tiles: ["Camera"]
+p2 place bar shown: true
+p2 taps dropped: 2
+p2 Done visible: true
+p2 after Done armed?: false
+p3 add button: 1
+p3 first layer: Existing
+hscroll end: 0
+errors: ["console: Failed to load resource: the server responded with a status of 404 (Not Found)"]
+phone bar: ["Sheets","Stencil","Tools","Layers","File"]
+p5 renumber bar: {"h":86,"w":374,"prompt":"Renumber 22 Devices left to right, then down"}
+p6 picker box: {"x":16,"w":358,"h":423}
+p6 toast: Drawing Scale 1" = 5'-1 kept for three-page.pdf page 2
+errors: ["console: Failed to load resource: the server responded with a status of 404 (Not Found)"]

@@ -1,0 +1,991 @@
+/* Sheets: rows with a grip and a menu, drag to reorder, the Sheet menu, the
+   delete question and the Add Sheet card. Then the History and Markups
+   panels. Tokens only, from tokens.css; sizes from Rayon's list rows. */
+
+/* --- Sheet rows ---------------------------------------------------------- */
+
+.sl-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.sl-item .sl-row {
+  padding-left: var(--sp-5);
+  padding-right: var(--sp-8);
+}
+
+.sl-grip,
+.sl-more {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-small);
+  background: transparent;
+  color: var(--ink-faint);
+  transform: translateY(-50%);
+  opacity: 0;
+}
+
+.sl-grip {
+  left: 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+.sl-more {
+  right: var(--sp-1);
+  cursor: pointer;
+}
+
+.sl-more:hover {
+  background: var(--fill-2);
+  color: var(--ink);
+}
+
+.sl-item:hover .sl-grip:not(.is-fixed),
+.sl-item:hover .sl-more,
+.sl-item:focus-within .sl-more,
+.sl-more:focus-visible {
+  opacity: 1;
+}
+
+/* The Section heading's menu (Renumber Sheets): in the heading row, not over it. */
+.sl-more.is-section {
+  position: static;
+  flex: 0 0 auto;
+  transform: none;
+}
+
+/* Every Section's + stands in one column: it never shrinks under a long title,
+   and a Section with no menu (no Sheets yet) keeps the menu's room after it. */
+.sl-head .sl-add {
+  flex: 0 0 auto;
+}
+
+.sl-head .sl-add:last-child {
+  margin-right: calc(var(--h-icon-button) + var(--sp-15));
+}
+
+.sl-head:hover .sl-more.is-section,
+.sl-head:focus-within .sl-more.is-section {
+  opacity: 1;
+}
+
+.sl-item[data-patching="true"] .sl-row {
+  cursor: pointer;
+}
+
+
+.sl-drop-hint {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-5);
+  color: var(--ink-faint);
+}
+
+.sl .sheet-tab-rename {
+  flex: 1 1 auto;
+  width: 100% !important;
+  max-width: none;
+  height: var(--h-control);
+  margin-left: var(--sp-5);
+}
+
+/* A phone has no hover: the grip and the menu are always there, 44 tall. */
+.is-phone .sl-grip,
+.is-phone .sl-more {
+  width: 36px;
+  height: 44px;
+  opacity: 1;
+}
+
+.is-phone .sl-item .sl-row {
+  padding-left: 40px;
+  padding-right: 44px;
+}
+
+/* --- Dragging, Survey's page panel -------------------------------------- */
+/* The lifted copy's look (one solid fill, a shadow, 6px corners) and the gap
+   it leaves are in states.css; the rows it passes slide apart (sheet-drag.ts). */
+
+body.is-sheet-dragging,
+body.is-sheet-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+/* Well off the list nothing takes the Page: letting go glides it home. */
+body.is-sheet-dragging.is-sheet-drag-off,
+body.is-sheet-dragging.is-sheet-drag-off * {
+  cursor: not-allowed !important;
+}
+
+/* The rows and tabs it passes do not light up under it: only the gap moves. */
+body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
+  pointer-events: none;
+}
+
+.sheet-drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: calc(var(--z-popover) + 2);
+  margin: 0;
+  pointer-events: none;
+}
+
+.sheet-drag-ghost .sl-row,
+.sheet-drag-ghost.sheet-tab {
+  background: var(--accent-wash);
+  color: var(--ink);
+}
+
+/* --- The Sheet menu and the Add Sheet card ------------------------------- */
+
+.popover.sheet-menu,
+.popover.sheet-add {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--z-popover);
+  min-width: 220px;
+  max-width: calc(100vw - 16px);
+  animation-name: plot-pop-up;
+}
+
+.sheet-menu .popover-head .num {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-menu .menu-item[data-sheet-item="up"] .ic {
+  transform: rotate(180deg);
+}
+
+.sheet-menu .menu-item[data-sheet-item="delete"]:not(:disabled) {
+  color: var(--error);
+}
+
+.sheet-menu .menu-item[data-sheet-item="delete"]:not(:disabled) .ic {
+  color: var(--error);
+}
+
+.sheet-menu .menu-field select,
+.sheet-add .menu-field select,
+.sheet-add .menu-field input {
+  width: 100%;
+  height: var(--h-control);
+  margin: 0;
+  padding: var(--sp-1) var(--sp-15);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: var(--fill);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+/* The panel's select: no native arrow, the Lucide caret at the right, the
+   hairline edge on hover (src/shell/selection-panel.ts selectBox). */
+.sheet-menu .menu-field .pp-select select,
+.sheet-add .menu-field .pp-select select {
+  appearance: none;
+  padding-right: 22px;
+  cursor: pointer;
+}
+
+.sheet-menu .menu-field .pp-select select:hover:not(:disabled),
+.sheet-add .menu-field .pp-select select:hover:not(:disabled),
+.sheet-add .menu-field input:hover {
+  border-color: var(--hairline-strong);
+}
+
+.sheet-add .menu-field input:focus,
+.sheet-menu .menu-field select:focus,
+.sheet-add .menu-field select:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.sheet-add {
+  gap: var(--sp-05);
+  width: 260px;
+  padding-bottom: var(--sp-2);
+}
+
+/* "A table you make yourself": one line on what happens next (slice 17). */
+.sheet-add-hint {
+  margin: 0;
+  padding: 0 var(--sp-2);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.sheet-add-hint[hidden] {
+  display: none;
+}
+
+.sheet-add-error {
+  margin: 0;
+  padding: 0 var(--sp-2);
+  color: var(--error);
+}
+
+.sheet-add-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-15);
+  padding: var(--sp-1) var(--sp-2) 0;
+}
+
+.sheet-delete .p-seg {
+  align-self: flex-start;
+}
+
+.sheet-delete .dialog-sub b {
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.sheet-delete .sd-shift,
+.sheet-delete .sd-undo {
+  color: var(--ink-faint);
+}
+
+.is-phone .sheet-menu .menu-item {
+  min-height: 44px;
+}
+
+/* --- History: Photoshop's list, Rayon's rows ----------------------------- */
+
+.hl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-25) var(--sp-25);
+}
+
+.hl-count,
+.ml-count,
+.hl-empty {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-2);
+  color: var(--ink-faint);
+}
+
+.hl-steps,
+.ml-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hl-row,
+.ml-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: var(--h-control);
+  margin: 0;
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-body);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.hl-row:hover,
+.ml-row:hover {
+  background: var(--fill);
+}
+
+.hl-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--hairline-strong);
+}
+
+.hl-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hl-time,
+.ml-time {
+  flex: none;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Issue 751: a mark already there when the job opened has no time. Once any
+   row has one, every row keeps a slot as wide as the longest clock time, so
+   the Layer column lines up. A long name gives way after its detail does. */
+.ml-list.has-times .ml-time {
+  min-width: 6.75ch;
+  text-align: right;
+}
+
+/* The name matters more than the Layer: with times showing, the Layer is the
+   one that cuts short ("Annotat…"). Its full name is in the filter. */
+.ml-list.has-times .ml-layer {
+  width: 52px;
+}
+
+/* With times: 14 + 5 + 52 + 54 + 20. */
+.ml-list.has-times .ml-type {
+  max-width: calc(100% - 145px);
+}
+
+/* A mark's own ink can be white on a light panel or navy on a dark one, so
+   its pill takes the edge grey ring that every swatch gets. */
+.ml-ink {
+  box-shadow: 0 0 0 1px var(--edge);
+}
+
+/* The panel is narrow: a tight step between the parts leaves the name room
+   for "Rectangle 100" beside the Layer and the time. */
+.ml-row {
+  gap: var(--sp-1);
+}
+
+/* Where he is: the accent dot, the fill and 12/500, as the open Sheet reads. */
+.hl-row.is-current {
+  background: var(--accent-wash);
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.hl-row.is-current .hl-dot {
+  background: var(--accent);
+}
+
+/* Undone steps stay until he does something new: grayed, italic-free, redoable. */
+.hl-row.is-undone {
+  color: var(--ink-faint);
+}
+
+.hl-row.is-undone .hl-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+/* --- Markups: Bluebeam's list --------------------------------------------- */
+
+.ml {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-25) var(--sp-25);
+}
+
+/* The count, and the button that saves every Page's markups to Excel beside it. */
+.ml-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-1);
+}
+
+.ml-foot .ml-count {
+  flex: 1;
+  min-width: 0;
+}
+
+.ml-export {
+  flex: none;
+}
+
+.ml-filter {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--sp-1);
+  padding: 0 0 var(--sp-1);
+  background: var(--chrome);
+}
+
+.ml-row .ic {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+/* The name never shrinks to make room for its detail: a shrink of a fraction
+   of a pixel cut "Text 1" to "Text…". It stops at what is left of the row
+   after the icon, pill, Layer, time and gaps (14 + 5 + 68 + 20). */
+.ml-type {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: calc(100% - 107px);
+  overflow: hidden;
+  color: var(--ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ml-detail:empty {
+  display: none;
+}
+
+.ml-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* One width on every row, at the right, so the column lines up whatever the
+   Layer is called. An empty detail takes no room, so the name gets it. */
+.ml-layer {
+  flex: none;
+  width: 68px;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--ink-faint);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ml-row[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.ml-row[aria-pressed="true"] .ic,
+.ml-row[aria-pressed="true"] .ml-type {
+  color: var(--accent);
+}
+
+.ml-list li[hidden] {
+  display: none;
+}
+
+/* Things the Viewport's frame cuts (src/sheet/markups-panel.ts): a warn wash
+   card over the list, each one named, one button to pull them all inside. */
+.ml-stray {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: var(--sp-1) 0;
+  padding: var(--sp-2);
+  border-radius: var(--r-card);
+  background: var(--warn-wash);
+}
+
+.ml-stray-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0;
+  color: var(--warn);
+  font-weight: var(--weight-medium);
+}
+
+.ml-stray .ic,
+.ml-row.is-stray .ic {
+  flex: none;
+  color: var(--warn);
+}
+
+.ml-stray .ml-row:hover {
+  background: var(--chrome);
+}
+
+.ml-stray .p-btn {
+  align-self: flex-start;
+}
+
+.is-phone .hl-row,
+.is-phone .ml-row {
+  min-height: 44px;
+}
+
+/* The empty-Section hint only shows while a Sheet is being dragged. */
+.sl-drop-hint {
+  display: none;
+}
+
+body.is-row-drag .sl-drop-hint {
+  display: block;
+}
+
+/* No keyboard on a phone: the menu drops its key hints. */
+@media (pointer: coarse) {
+  .sheet-menu .menu-item kbd {
+    display: none;
+  }
+
+  .sheet-menu .menu-item {
+    min-height: 44px;
+  }
+}
+
+/* --- The closet card (Section G) ----------------------------------------- */
+
+.closet-card {
+  width: min(680px, calc(100vw - 16px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+/* A closet choice he set: the dot before its name, "Use Plot's choice" at the end of the line. */
+.cc-label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: 24px;
+}
+
+.cc-label .cc-plot {
+  margin-left: auto;
+  padding: 0 var(--sp-2);
+  min-height: 24px;
+  font-size: var(--text-sm);
+}
+
+@media (pointer: coarse) {
+  .cc-label .cc-plot {
+    min-height: 44px;
+  }
+}
+
+/* The Equipment table: one row a box, his changes marked with the override dot (slice 10). */
+.ce-head {
+  margin-top: var(--sp-2);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.ce-wrap {
+  max-height: 300px;
+  overflow: auto;
+  /* Room under the last row for the sideways scroll bar, so it never sits on UPS-1's buttons (UI audit 7). */
+  padding-bottom: var(--scroll-rail);
+  margin: 0 var(--sp-2);
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+}
+
+/* Fixed columns so the table fits the card (UI audit 8): the Model menu takes what is left and cuts its own words. */
+.ce-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.ce-table thead th:nth-child(1) {
+  width: 23%;
+}
+
+.ce-table thead th:nth-child(3) {
+  width: 56px;
+}
+
+.ce-table thead th:nth-child(4) {
+  width: 92px;
+}
+
+.ce-table thead th:nth-child(5) {
+  width: 132px;
+}
+
+.ce-table tbody th,
+.ce-table tbody td:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ce-table th,
+.ce-table td {
+  padding: 2px 4px;
+  border-bottom: 1px solid var(--hairline);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.ce-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--chrome);
+}
+
+.ce-table thead th {
+  background: var(--chrome);
+  color: var(--ink-muted);
+  font-weight: 500;
+  white-space: normal;
+}
+
+.ce-table tbody th {
+  font-weight: 500;
+}
+
+.ce-table tbody th .ov-dot {
+  margin-right: 4px;
+}
+
+.ce-table .ce-c {
+  text-align: center;
+}
+
+.ce-table select,
+.ce-move {
+  height: 22px;
+  padding: 0 2px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 3px;
+  background: var(--chrome);
+  color: var(--ink);
+  font: inherit;
+}
+
+.ce-table select {
+  width: 100%;
+  min-width: 0;
+}
+
+.ce-table input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+
+.ce-table tr {
+  height: 26px;
+}
+
+.ce-table tr.is-hidden th span,
+.ce-table tr.is-hidden .ce-fixed {
+  color: var(--ink-muted);
+  text-decoration: line-through;
+}
+
+.ce-fixed {
+  color: var(--ink-muted);
+}
+
+.ce-move {
+  width: 40px;
+}
+
+.ce-move + .ce-move {
+  margin-left: 2px;
+}
+
+.ce-act {
+  display: flex;
+  gap: 4px;
+}
+
+.ce-btn {
+  min-height: 22px;
+  height: 22px;
+  padding: 0 6px;
+}
+
+.ce-add {
+  display: flex;
+  gap: var(--sp-1);
+  align-items: center;
+  margin: var(--sp-1) var(--sp-2) 0;
+}
+
+.ce-add .pp-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.ce-say:empty {
+  display: none;
+}
+
+/* A part number Plot does not know: a small form under the box's row. */
+.ce-typed {
+  margin: var(--sp-1) var(--sp-2) 0;
+  padding: var(--sp-2);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 4px;
+  background: var(--fill);
+}
+
+.ce-tf-head {
+  margin: 0 0 var(--sp-1);
+  color: var(--ink);
+  font-size: var(--text-sm);
+}
+
+.ce-tf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--sp-1) var(--sp-2);
+}
+
+.ce-tf {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.ce-tf input {
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 var(--sp-1);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 3px;
+  background: var(--chrome);
+  color: var(--ink);
+  font: inherit;
+}
+
+.ce-tf-say {
+  margin: var(--sp-1) 0 0;
+  color: var(--error);
+  font-size: var(--text-sm);
+}
+
+.ce-tf-say:empty {
+  display: none;
+}
+
+.ce-tf-actions {
+  display: flex;
+  gap: var(--sp-1);
+  justify-content: flex-end;
+  margin-top: var(--sp-2);
+}
+
+@media (pointer: coarse) {
+  .ce-tf input {
+    min-height: 44px;
+  }
+}
+
+.closet-card-sub {
+  margin: 0;
+  padding: 0 var(--sp-2);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.closet-card-checks {
+  margin: 0;
+  padding: 0 var(--sp-2) 0 calc(var(--sp-2) + 14px);
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+/* The card takes the keyboard on its name (closet-card.ts); no ring on a heading. */
+.closet-card [data-closet-head]:focus {
+  outline: none;
+}
+
+/* The box a double-click or F2 on the wall layout opened the card for (closet-card.ts). */
+.ce-table tr.is-asked > * {
+  background: var(--accent-wash);
+}
+
+/* An existing wall's photo on the closet card (closet-card.ts, KAL-499). */
+.closet-card .cc-photo-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+.closet-card .cc-photo-thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 140px;
+  object-fit: contain;
+  border-radius: var(--r-small);
+  background: var(--hairline);
+}
+
+.closet-card .closet-card-sub.is-warn {
+  color: var(--warn);
+}
+
+/* Trace the wall from its photo (wall-photo-trace.ts, KAL-499): the photo with an SVG over it in photo pixels. */
+.dialog.wpt {
+  width: min(1100px, 94vw);
+  max-width: min(1100px, 94vw);
+  max-height: 88vh;
+}
+
+.wpt-backdrop {
+  padding-top: 4vh;
+}
+
+.wpt-steps {
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.wpt-steps [aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.wpt-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: var(--sp-3);
+  min-height: 0;
+}
+
+.wpt-stage {
+  position: relative;
+  align-self: start;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.wpt-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 62vh;
+  object-fit: contain;
+}
+
+.wpt-over {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Over the photo, so these take the paper's fixed ink and white, never the mode's. */
+.wpt-over .wpt-shade {
+  fill: color-mix(in srgb, var(--paper-ink) 35%, transparent);
+}
+
+.wpt-over .wpt-area {
+  fill: none;
+  stroke: var(--snap-mark);
+}
+
+.wpt-over .wpt-box {
+  fill: color-mix(in srgb, var(--sheet-markup) 18%, transparent);
+  stroke: var(--sheet-markup);
+  cursor: pointer;
+}
+
+.wpt-over .wpt-box.is-picked {
+  fill: color-mix(in srgb, var(--sheet-markup) 32%, transparent);
+  stroke: var(--paper);
+}
+
+.wpt-over .is-drawing {
+  stroke-dasharray: 6 4;
+}
+
+/* EDC's boxes stay blue, so they stand off the red existing gear ("shown in blue"). */
+.wpt-over .wpt-edc {
+  fill: color-mix(in srgb, var(--select) 25%, transparent);
+  stroke: var(--select);
+}
+
+.wpt-over .wpt-label {
+  fill: var(--paper);
+  paint-order: stroke;
+  stroke: color-mix(in srgb, var(--paper-ink) 70%, transparent);
+  stroke-width: 0.25em;
+  font-family: var(--font-ui);
+  pointer-events: none;
+}
+
+.wpt-over .wpt-scale {
+  stroke: var(--guide);
+}
+
+.wpt-over .wpt-dot {
+  fill: var(--guide);
+  stroke: var(--paper);
+}
+
+.wpt-over .wpt-dot.is-pending {
+  fill: var(--paper);
+  stroke: var(--guide);
+}
+
+.wpt-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.wpt-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wpt-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 2px;
+  border-radius: var(--r-small);
+}
+
+.wpt-row.is-picked {
+  background: var(--accent-wash);
+}
+
+.wpt-row .p-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.wpt [data-wpt-say]:empty {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .wpt-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* A Block dragged from the Template: grabbing over anything for the whole drag (suite drag rule 2). */
+body.is-block-dragging,
+body.is-block-dragging * {
+  cursor: grabbing !important;
+}

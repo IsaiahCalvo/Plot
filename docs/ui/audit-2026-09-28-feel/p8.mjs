@@ -1,0 +1,10 @@
+import { openJob, log, wait, state, rect } from "./lib.mjs";
+const { browser, page } = await openJob();
+await page.keyboard.press("t"); await page.mouse.click(850, 200); await page.mouse.click(950, 240); await wait(page, 400);
+await page.keyboard.type("A"); await page.click("[data-shape-text-apply]"); await wait(page, 500);
+await page.keyboard.press("Escape"); await page.mouse.click(1000, 800); await wait(page);
+await page.evaluate(() => { window.__ev = []; for (const t of ["pointerdown", "mousedown", "click", "dblclick"]) document.addEventListener(t, (e) => window.__ev.push(`${t} d=${e.detail} ${e.target.tagName}.${e.target.getAttribute("class") || ""} txt=${!!e.target.closest("[data-text-shape]")} conn=${e.target.isConnected}`), true); });
+await page.mouse.dblclick(900, 220); await wait(page, 500);
+log("ev", await page.evaluate(() => window.__ev));
+log("textshape nodes", await page.evaluate(() => [...document.querySelectorAll("[data-text-shape]")].map(e => e.tagName + " " + getComputedStyle(e).pointerEvents)));
+await browser.close();

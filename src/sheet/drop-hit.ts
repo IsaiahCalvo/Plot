@@ -1,3 +1,4 @@
+import { CANVAS_REACH_IN } from "../document/sheet.ts";
 import { PX_PER_IN } from "./camera.ts";
 
 export type ClientRect = {
@@ -43,7 +44,18 @@ export function stencilDropTarget(input: {
   unplaced: ClientRect | null;
   notes: ClientRect | null;
   pickSlopPx?: number;
+  /** A panel or drawer stands over the desk here, so the paper under it is out of reach. */
+  covered?: boolean;
 }): StencilDropTarget {
+  // A tap on a tile picks it. On a phone the Stencil drawer stands over the
+  // paper, so without this a tap dropped a Device under the tile.
+  const slop = input.pickSlopPx ?? STENCIL_PICK_SLOP_PX;
+  if (Math.hypot(input.clientX - input.startX, input.clientY - input.startY) < slop) {
+    return "pick";
+  }
+  if (input.covered) {
+    return input.unplaced && pointInClientRect(input.unplaced, input.clientX, input.clientY) ? "unplaced" : "miss";
+  }
   if (input.notes && pointInClientRect(input.notes, input.clientX, input.clientY)) {
     return "notes";
   }
@@ -55,10 +67,6 @@ export function stencilDropTarget(input: {
   }
   if (input.titleBlock && pointInClientRect(input.titleBlock, input.clientX, input.clientY)) {
     return "title-block";
-  }
-  const slop = input.pickSlopPx ?? STENCIL_PICK_SLOP_PX;
-  if (Math.hypot(input.clientX - input.startX, input.clientY - input.startY) < slop) {
-    return "pick";
   }
   return "miss";
 }
@@ -77,9 +85,10 @@ export function clientToViewportInches(
 }
 
 export function clampViewportInches(point: ViewportInches, box: ViewportBox): ViewportInches {
+  // The canvas inside a Viewport is endless (document/sheet.ts CANVAS_REACH_IN): a point stops only at its reach.
   return {
-    xIn: Math.min(box.w, Math.max(0, point.xIn)),
-    yIn: Math.min(box.h, Math.max(0, point.yIn)),
+    xIn: Math.min(box.w + CANVAS_REACH_IN, Math.max(-CANVAS_REACH_IN, point.xIn)),
+    yIn: Math.min(box.h + CANVAS_REACH_IN, Math.max(-CANVAS_REACH_IN, point.yIn)),
   };
 }
 

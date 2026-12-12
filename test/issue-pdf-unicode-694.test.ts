@@ -1,0 +1,100 @@
+import { readFileSync } from "node:fs";
+import fontkit from "@pdf-lib/fontkit";
+import { PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from "pdf-lib";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { describe, expect, it } from "vitest";
+import { renderIssuePdf } from "../src/document/index.ts";
+import { newProjectDocument } from "../src/document/new-project.ts";
+import { inspectIssuePdf, issuePdfUnprintable, PdfPageBuilder, writeArchDPdf } from "../src/document/pdf-write.ts";
+import { planWalkImport, readWalkFile } from "../src/document/walk-import.ts";
+import { printPromptFrom } from "../src/sheet/print-ui.ts";
+
+const tag = 'Door "A1" & <i>B</i>, O\'Brien café 🚧';
+const location = 'Salle "Ünï" & <b>2</b>, ñ 日本';
+const project = "Edge-1203 Plot & bTagb O'Brien café Ünï 🚧 日本";
+
+async function pdfText(bytes: Uint8Array): Promise<string[]> {
+  const pdf = await getDocument({ data: bytes.slice(), disableFontFace: true, isEvalSupported: false }).promise;
+  try {
+    return await Promise.all(Array.from({ length: pdf.numPages }, async (_, i) => {
+      const text = await (await pdf.getPage(i + 1)).getTextContent();
+      return text.items.map((item) => "str" in item ? item.str + (item.hasEOL ? " " : "") : "").join("").replace(/\s+/g, " ");
+    }));
+  } finally {
+    await pdf.destroy();
+  }
+}
+
+/** Every glyph of an embedded fallback font that has no outline: a subset cut short draws nothing (#694). */
+async function blankGlyphs(bytes: Uint8Array, seen: string[] = []): Promise<string[]> {
+  const doc = await PDFDocument.load(bytes);
+  const blank: string[] = [];
+  for (const [, obj] of doc.context.enumerateIndirectObjects()) {
+    if (!(obj instanceof PDFDict) || !obj.get(PDFName.of("FontFile2"))) continue;
+    const stream = doc.context.lookup(obj.get(PDFName.of("FontFile2")));
+    if (!(stream instanceof PDFRawStream)) continue;
+    const font = fontkit.create(Buffer.from(decodePDFRawStream(stream).decode()));
+    const name = obj.get(PDFName.of("FontName"))?.toString() ?? "font";
+    // Only the fallback fonts (Noto Sans JP, Noto Emoji): the Latin faces hold a space, which has no shape.
+    if (!name.includes("Noto")) continue;
+    seen.push(name);
+    // Glyph 0 is .notdef; the fallback fonts carry no spaces, so every other glyph has a shape.
+    for (let gid = 1; gid < font.numGlyphs; gid++) {
+      let commands = 0;
+      try {
+        commands = (font.getGlyph(gid).path as unknown as { commands: readonly unknown[] }).commands.length;
+      } catch {
+        commands = 0;
+      }
+      if (commands === 0) blank.push(`${name} glyph ${gid}`);
+    }
+  }
+  return blank;
+}
+
+describe("Unicode Issue PDF (#694)", () => {
+  it("draws every Japanese character and emoji Grok's Dec 6 retest found blank", async () => {
+    const page = new PdfPageBuilder();
+    const lines = ["ドア🚪東口", "日本語のテキストボックス 📝", "絵文字: 🚧🌸✅ 東京タワー", "防犯カメラ 📷 🔔 ⚠ 🙏 に う"];
+    lines.forEach((text, index) => page.textIn({ xIn: 1, yIn: 1 + index, text, sizePt: 14, color: "#000000" }));
+    page.haloTextIn({ xIn: 1, yIn: 6, text: "C-3-01 東口 🚪", sizePt: 14, color: "#000000", halo: "#ffffff" });
+    const bytes = await writeArchDPdf([page.build()]);
+    const fonts: string[] = [];
+    expect(await blankGlyphs(bytes, fonts)).toEqual([]);
+    // Both fallback faces are in the PDF, so the emoji are checked too, not only the Japanese.
+    expect(fonts.some((name) => name.includes("NotoSansJP"))).toBe(true);
+    expect(fonts.some((name) => name.includes("NotoEmoji"))).toBe(true);
+    const [text] = await pdfText(bytes);
+    for (const line of lines) expect(text).toContain(line);
+  });
+
+  it("keeps mixed Latin, Japanese, and emoji on the cover, title block and imported door schedule", async () => {
+    const before = newProjectDocument({ name: project });
+    const reader = before.stencil.blocks.find((block) => block.name === "CR")!;
+    const walk = readWalkFile(readFileSync(new URL("./fixtures/kvjob/walk-baseline.kvjob", import.meta.url)));
+    const door = walk.pkg.items!.find((item) => item.library?.categoryName === "Door")!;
+    const plan = await planWalkImport(before, { ...walk, pkg: { ...walk.pkg, items: [{ ...door, tag, location }] } }, { Door: reader.id });
+    const job = plan.after!;
+    const prompt = printPromptFrom(job);
+    expect(prompt.unprintable).toEqual([]);
+    expect(prompt.unprintableDevices).toEqual([]);
+
+    const bytes = await renderIssuePdf(job);
+    const text = await pdfText(bytes);
+    expect(text[0]).toContain(project);
+    const schedule = text.find((page) => page.includes("Drawing Number G01") && page.includes(tag));
+    expect(schedule).toContain(location);
+    const printed = inspectIssuePdf(bytes).text;
+    expect(printed.slice(1).some((page) => page.includes(project))).toBe(true);
+    expect(printed.some((page) => page.includes(tag) && page.includes(location))).toBe(true);
+    expect(text.join(" ")).not.toContain("??");
+  });
+
+  it("keeps a joined emoji searchable once on a halo tag and flags missing glyphs", async () => {
+    const page = new PdfPageBuilder();
+    page.haloTextIn({ xIn: 1, yIn: 1, text: "日本 👩‍🚒", sizePt: 14, color: "#000000", halo: "#ffffff" });
+    const [text] = await pdfText(await writeArchDPdf([page.build()]));
+    expect(text?.trim()).toBe("日本 👩‍🚒");
+    expect(issuePdfUnprintable("日本 🚧 🜚 🜚")).toEqual(["🜚"]);
+  });
+});

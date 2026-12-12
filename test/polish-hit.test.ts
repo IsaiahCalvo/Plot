@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { defaultStroke, shapeBox, type Shape } from "../src/document/shapes.ts";
 import { PX_PER_IN } from "../src/sheet/camera.ts";
+import { armPx, KIT_FRAME_PAD_IN } from "../src/sheet/handle-kit.ts";
 import {
+  adaptiveHandleSpec,
   boxHandles,
   HANDLE_GAP_PX,
   ROTATE_ARM_PX,
@@ -49,14 +51,17 @@ function line(ax: number, ay: number, bx: number, by: number, id = "l1"): Shape 
 const screenPx = (units: number, zoom: number): number => units * zoom;
 
 describe("the rotate handle stands off the body in screen pixels", () => {
-  it("keeps its stem the same length on screen at every zoom", () => {
+  it("sets the stem by Survey's rule: 36 page units, never short of the top grabber", () => {
     const shape = rect(1, 1, 4, 3);
     const box = shapeBox(shape);
     for (const zoom of ZOOMS) {
       const rotate = boxHandles({ box, zoom }).find((handle) => handle.id === "mtr");
       expect(rotate).toBeDefined();
-      const armUnits = (box.yIn - rotate!.yIn) * PX_PER_IN;
-      expect(screenPx(armUnits, zoom)).toBeCloseTo(ROTATE_ARM_PX, 6);
+      // The stem starts on Survey's frame, 2 points above the box.
+      const off = (box.yIn - KIT_FRAME_PAD_IN - rotate!.yIn) * PX_PER_IN;
+      expect(screenPx(off, zoom)).toBeCloseTo(armPx(adaptiveHandleSpec({ box, zoom }), zoom), 6);
+      // Survey: 36 page units at 72 to the inch, so 48 px at Plot's 100% and four times that at 400%.
+      expect(screenPx(off, zoom)).toBeGreaterThanOrEqual(Math.min(36, 36 * zoom * (96 / 72)) - 1e-9);
     }
   });
 
@@ -73,8 +78,8 @@ describe("the rotate handle stands off the body in screen pixels", () => {
     const box = shapeBox(shape);
     for (const zoom of ZOOMS) {
       const rotate = boxHandles({ box, zoom }).find((handle) => handle.id === "mtr")!;
-      const topCentre = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + 0.01 };
-      expect(grabForPress({ handle: "mtr", box, point: topCentre })).toBe("move");
+      const topCenter = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + 0.01 };
+      expect(grabForPress({ handle: "mtr", box, point: topCenter })).toBe("move");
       expect(grabForPress({ handle: "mtr", box, point: { xIn: rotate.xIn, yIn: rotate.yIn } })).toBe("handle");
     }
   });

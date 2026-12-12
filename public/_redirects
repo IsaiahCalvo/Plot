@@ -1,0 +1,2 @@
+# Cloudflare Pages SPA fallback (existing static files in /assets/* and /seed/* are served directly first).
+/* /index.html 200

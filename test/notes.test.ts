@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { MIN_NOTES_HEIGHT_IN } from "../src/document/notes.ts";
 import {
   applyAction,
   createProject,
@@ -14,6 +15,7 @@ import {
   savePlot,
 } from "../src/document/index.ts";
 import { makePng } from "./underlay-fixtures.ts";
+import { withoutDefaultNotes } from "./bare-sheet.ts";
 
 const temps: string[] = [];
 
@@ -37,7 +39,7 @@ function withSheet() {
 }
 
 function addNotes(document: ReturnType<typeof createProject>) {
-  return applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+  return applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
 }
 
 function sheetOf(document: ReturnType<typeof createProject>) {
@@ -61,7 +63,7 @@ describe("Notes frame", () => {
 
   it("rejects a second Notes frame on the same Sheet", () => {
     const document = addNotes(withSheet());
-    expect(() => applyAction({ document, action: { type: "addNotes", sheetId: "B1" } })).toThrow(/already has Notes/);
+    expect(() => applyAction({ document, action: { type: "addNotes", sheetId: "B1" } })).toThrow(/already has Keynotes/);
   });
 
   it("moves and resizes on the paper without touching the Underlay or title block", () => {
@@ -143,13 +145,13 @@ describe("Notes frame", () => {
       action: { type: "resizeNotes", sheetId: "B1", widthIn: 0.1, heightIn: 0.1 },
     });
     expect(sheetOf(document).notes?.widthIn).toBeGreaterThanOrEqual(1.6);
-    expect(sheetOf(document).notes?.heightIn).toBeGreaterThanOrEqual(1.2);
+    expect(sheetOf(document).notes?.heightIn).toBeGreaterThanOrEqual(MIN_NOTES_HEIGHT_IN);
     document = applyAction({
       document,
       action: { type: "resizeNotes", sheetId: "B1", widthIn: 0, heightIn: -2 },
     });
     expect(sheetOf(document).notes?.widthIn).toBeGreaterThanOrEqual(1.6);
-    expect(sheetOf(document).notes?.heightIn).toBeGreaterThanOrEqual(1.2);
+    expect(sheetOf(document).notes?.heightIn).toBeGreaterThanOrEqual(MIN_NOTES_HEIGHT_IN);
   });
 });
 

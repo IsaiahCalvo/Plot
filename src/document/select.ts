@@ -13,10 +13,11 @@ import {
   type Shape,
 } from "./shapes.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
-import type { Device } from "./device.ts";
+import { symbolPlacement, type Device } from "./device.ts";
+import { polylineToBox } from "./pathways.ts";
 import { emptySelection, findMarker, findNote, type Marker, type PlotSelection } from "./notes.ts";
 
-export type PickKind = "device" | "shape" | "note" | "marker";
+export type PickKind = "device" | "shape" | "note" | "marker" | "pathway";
 
 export type PickItem = {
   readonly kind: PickKind;
@@ -106,6 +107,19 @@ export function expandGroups(groups: readonly Group[], items: readonly PickItem[
   return uniquePicks([...items, ...extra]);
 }
 
+/**
+ * A pick inside a group: some of a group's members are picked, not all. Only
+ * a member pick makes one (selectItems with `member`, Visio's click on a
+ * picked group's shape); every other pick takes whole groups (expandGroups).
+ * Edits then act on the picked members alone.
+ */
+export function isMemberPick(groups: readonly Group[], items: readonly PickItem[]): boolean {
+  return groups.some((group) => {
+    const inside = group.members.filter((member) => items.some((item) => samePick(item, member))).length;
+    return inside > 0 && inside < group.members.length;
+  });
+}
+
 function visibleOnSheet(sheet: Sheet, layerId: string): boolean {
   return !isLayerHidden(sheet.layerStates, layerId);
 }
@@ -114,11 +128,22 @@ function noteLayerId(sheet: Sheet): string | null {
   return sheet.notes?.layerId ?? null;
 }
 
+/** One thing a window or crossing can pick; a route also carries its points. */
+type Pickable = { item: PickItem; box: Box; layerId: string; points?: readonly Point[] };
+
+function pointsBox(points: readonly Point[]): Box {
+  const xs = points.map((p) => p.xIn);
+  const ys = points.map((p) => p.yIn);
+  const x0 = Math.min(...xs);
+  const y0 = Math.min(...ys);
+  return { xIn: x0, yIn: y0, widthIn: Math.max(...xs) - x0, heightIn: Math.max(...ys) - y0 };
+}
+
 export function pickablesOnSheet(input: {
   sheet: Sheet;
   devices: readonly Device[];
-}): { item: PickItem; box: Box; layerId: string }[] {
-  const found: { item: PickItem; box: Box; layerId: string }[] = [];
+}): Pickable[] {
+  const found: Pickable[] = [];
   for (const device of input.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== input.sheet.id) {
       continue;
@@ -126,13 +151,19 @@ export function pickablesOnSheet(input: {
     if (!visibleOnSheet(input.sheet, device.layerId)) {
       continue;
     }
-    found.push({ item: { kind: "device", id: device.id }, box: deviceBox(device.placement), layerId: device.layerId });
+    found.push({ item: { kind: "device", id: device.id }, box: deviceBox(symbolPlacement({ placement: device.placement, symbolAt: device.symbolAt })), layerId: device.layerId });
   }
   for (const shape of input.sheet.shapes) {
     if (!visibleOnSheet(input.sheet, shape.layerId)) {
       continue;
     }
     found.push({ item: { kind: "shape", id: shape.id }, box: shapeBox(shape), layerId: shape.layerId });
+  }
+  for (const pathway of input.sheet.pathways ?? []) {
+    if (!visibleOnSheet(input.sheet, pathway.layerId)) {
+      continue;
+    }
+    found.push({ item: { kind: "pathway", id: pathway.id }, box: pointsBox(pathway.points), layerId: pathway.layerId, points: pathway.points });
   }
   for (const marker of input.sheet.markers) {
     if (!visibleOnSheet(input.sheet, marker.layerId)) {
@@ -188,8 +219,9 @@ export function pickByCrossing(input: {
   y1: number;
 }): PickItem[] {
   const outer = normalizeBox(input.x0, input.y0, input.x1, input.y1);
+  // A route is crossed when one of its legs enters the box, not its bounds.
   const hits = pickablesOnSheet(input)
-    .filter((entry) => boxesOverlap(entry.box, outer))
+    .filter((entry) => (entry.points ? polylineToBox(entry.points, outer) === 0 : boxesOverlap(entry.box, outer)))
     .map((entry) => entry.item);
   return expandGroups(groupsOfSheet(input.groups, input.sheet.id), uniquePicks(hits));
 }
@@ -197,21 +229,21 @@ export function pickByCrossing(input: {
 export type MarqueeModifiers = { shiftKey?: boolean; altKey?: boolean };
 
 /**
- * Spec 5.4 -- Shift unions with the existing selection, Alt subtracts from it,
- * and if both are held Alt wins. Version 1 always replaced.
+ * AutoCAD's rule (Isaiah, 2026-10-20: the floor plan copies AutoCAD): a window
+ * or crossing adds what it catches to the pick (PICKADD 2, its default), and
+ * Shift-drag takes it away ("Shift-click or Shift-drag to remove", Autodesk,
+ * To Select Objects). Esc clears the pick. Alt does nothing: AutoCAD has no
+ * Alt-drag. Before, a plain drag replaced the pick and Shift added (spec 5.4).
  */
 export function combinePicks(input: {
   existing: readonly PickItem[];
   hits: readonly PickItem[];
   modifiers: MarqueeModifiers;
 }): PickItem[] {
-  if (input.modifiers.altKey === true) {
+  if (input.modifiers.shiftKey === true) {
     return input.existing.filter((item) => !input.hits.some((hit) => samePick(hit, item)));
   }
-  if (input.modifiers.shiftKey === true) {
-    return uniquePicks([...input.existing, ...input.hits]);
-  }
-  return uniquePicks(input.hits);
+  return uniquePicks([...input.existing, ...input.hits]);
 }
 
 /** Shift-click on a Shape toggles it into the selection. Survey 2.4. */
@@ -235,7 +267,18 @@ export function pickByMarquee(input: {
   y0: number;
   x1: number;
   y1: number;
+  /**
+   * The live view's turn, degrees clockwise. The marquee is a box on the
+   * screen, so in a turned view it is a turned box on the plan: it picks
+   * what looks inside it, and its drag direction is read on the screen.
+   */
+  turnDeg?: number;
 }): { mode: MarqueeMode; items: PickItem[] } {
+  if (input.turnDeg && input.turnDeg % 360 !== 0) {
+    const turned = turnedMarquee(input.turnDeg, { xIn: input.x0, yIn: input.y0 }, { xIn: input.x1, yIn: input.y1 });
+    const hits = pickByTurnedBox(input, turned.quad, turned.mode);
+    return { mode: turned.mode, items: combinePicks({ existing: input.existing ?? [], hits, modifiers: input.modifiers ?? {} }) };
+  }
   const mode = marqueeMode(input.x0, input.x1);
   const hits = mode === "window" ? pickByWindow(input) : pickByCrossing(input);
   return {
@@ -368,8 +411,8 @@ export function assertUnlocked(input: { sheet: Sheet; layers: readonly Layer[]; 
   if (!isLayerLocked(input.sheet.layerStates, input.layerId)) {
     return;
   }
-  const name = input.layers.find((layer) => layer.id === input.layerId)?.name ?? "That Layer";
-  throw new Error(`${name} is locked on this Sheet`);
+  const name = input.layers.find((layer) => layer.id === input.layerId)?.name;
+  throw new Error(name ? `The ${name} Layer is locked on this Page` : "That Layer is locked on this Page");
 }
 
 export function groupSelectionOn(input: { selection: PlotSelection; groups: readonly Group[] }): Group[] {
@@ -449,21 +492,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function parsePickItem(value: unknown): PickItem {
   if (!isRecord(value) || typeof value.id !== "string") {
-    throw new Error("PLT pick is invalid");
+    throw new Error("An item in a Group is damaged.");
   }
-  if (value.kind !== "device" && value.kind !== "shape" && value.kind !== "note" && value.kind !== "marker") {
-    throw new Error("PLT pick is invalid");
+  if (value.kind !== "device" && value.kind !== "shape" && value.kind !== "note" && value.kind !== "marker" && value.kind !== "pathway") {
+    throw new Error("An item in a Group is damaged.");
   }
   return { kind: value.kind, id: value.id };
 }
 
 export function parseGroup(value: unknown): Group {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value.sheetId !== "string" || !Array.isArray(value.members)) {
-    throw new Error("PLT Group is invalid");
+    throw new Error("A Group is damaged.");
   }
   const members = value.members.map(parsePickItem);
   if (members.length === 0) {
-    throw new Error("PLT Group is empty");
+    throw new Error("A Group is damaged: it holds nothing.");
   }
   return { id: value.id, sheetId: value.sheetId, members };
 }
@@ -473,16 +516,64 @@ export function parseGroups(value: unknown): Group[] {
     return [];
   }
   if (!Array.isArray(value)) {
-    throw new Error("PLT Groups are invalid");
+    throw new Error("The Groups are damaged.");
   }
   return value.map(parseGroup);
 }
 
 export function parsePickItems(value: unknown): PickItem[] {
   if (!Array.isArray(value)) {
-    throw new Error("PLT pick list is invalid");
+    throw new Error("A list of picked items is damaged.");
   }
   return value.map(parsePickItem);
 }
 
 export type { Shape };
+
+function turnPoint(p: Point, deg: number): Point {
+  const a = (deg * Math.PI) / 180;
+  const c = Math.cos(a);
+  const n = Math.sin(a);
+  return { xIn: p.xIn * c - p.yIn * n, yIn: p.xIn * n + p.yIn * c };
+}
+
+/**
+ * A marquee dragged on the screen of a view turned `deg`, from plan point
+ * `start` to `end`: the four plan corners of the screen box, and Window or
+ * Crossing read from the drag's direction on the screen.
+ */
+export function turnedMarquee(deg: number, start: Point, end: Point): { mode: MarqueeMode; quad: Point[] } {
+  const a = turnPoint(start, deg);
+  const b = turnPoint(end, deg);
+  const x0 = Math.min(a.xIn, b.xIn);
+  const x1 = Math.max(a.xIn, b.xIn);
+  const y0 = Math.min(a.yIn, b.yIn);
+  const y1 = Math.max(a.yIn, b.yIn);
+  const quad = [
+    { xIn: x0, yIn: y0 },
+    { xIn: x1, yIn: y0 },
+    { xIn: x1, yIn: y1 },
+    { xIn: x0, yIn: y1 },
+  ].map((corner) => turnPoint(corner, -deg));
+  return { mode: marqueeMode(a.xIn, b.xIn), quad };
+}
+
+/** What a turned marquee picks: Window wants it all inside, Crossing any touch. */
+function pickByTurnedBox(input: { sheet: Sheet; devices: readonly Device[]; groups: readonly Group[] }, quad: readonly Point[], mode: MarqueeMode): PickItem[] {
+  const inside = (p: Point): boolean => pointInPolygon(p, quad);
+  const cornersOf = (box: Box): Point[] => [
+    { xIn: box.xIn, yIn: box.yIn },
+    { xIn: box.xIn + box.widthIn, yIn: box.yIn },
+    { xIn: box.xIn + box.widthIn, yIn: box.yIn + box.heightIn },
+    { xIn: box.xIn, yIn: box.yIn + box.heightIn },
+  ];
+  const lineTouches = (points: readonly Point[]): boolean =>
+    points.some(inside) || points.some((p, i) => i > 0 && quad.some((q, j) => segmentsIntersect(points[i - 1]!, p, q, quad[(j + 1) % quad.length]!)));
+  const hits = pickablesOnSheet(input)
+    .filter((entry) => {
+      if (mode === "window") return (entry.points ?? cornersOf(entry.box)).every(inside);
+      return entry.points ? lineTouches(entry.points) : lassoTouches(entry.box, quad);
+    })
+    .map((entry) => entry.item);
+  return expandGroups(groupsOfSheet(input.groups, input.sheet.id), uniquePicks(hits));
+}

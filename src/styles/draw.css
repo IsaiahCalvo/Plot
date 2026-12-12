@@ -15,19 +15,32 @@
 .draw-popover,
 .more-popover,
 .schedules-popover {
-  color: var(--hud-ink);
+  color: var(--ink);
 }
 
+/* Devices and their tags are the top annotation layer (critique 3, finding 8):
+   no arrow, callout or text box paints over a tag. Only handles, the pick
+   overlay and the draw overlay sit above them. */
 .device-layer {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 6;
   pointer-events: none;
 }
 
+/* A Device sits on its center (left, top) at its paper size (--w, --h). It
+   zooms with the paper, as a printed drawing does: no screen-size floor, so
+   the symbol and the plan always grow and shrink together (Isaiah, 2026-10-02). */
 .device-mark {
   position: absolute;
+  width: var(--w, 24px);
+  height: var(--h, 24px);
+  margin-left: calc(var(--w, 24px) / -2);
+  margin-top: calc(var(--h, 24px) / -2);
   pointer-events: auto;
+  /* A finger on a Device takes no native pan: the paper under it already says
+     touch-action none. A rule of its own gave each of 500 marks a touch
+     region the compositor re-collected every frame (critique 5, finding 3). */
   display: grid;
   place-items: center;
   padding: 0;
@@ -36,30 +49,294 @@
   color: var(--accent);
 }
 
+/* Over a Color or Photo Underlay each Device's glyph wears a white casing
+   that hugs its ink (DEVICE_PLATE_PAD_IN), so a camera reads on a dark roof
+   and a room name beside it stays whole. The PDF prints the same casing
+   (print-devices.ts). It is drawn as strokes under the glyph
+   (figure-casing.ts), never as a CSS filter: four drop-shadows per glyph made
+   every pan and zoom over an aerial redraw slowly. */
+.device-mark > .figure-case {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  color: var(--paper);
+  fill: none;
+  stroke: var(--paper);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Positioned, so it paints over its casing (an absolute casing paints over
+   an unpositioned glyph). */
+.device-layer.is-cased .device-mark > .figure-svg {
+  position: relative;
+}
+
+/* The white casing under every drawn line over a Color Underlay
+   (draw-ui.ts shapeCasingsSvg): solid, round, wider than the ink. */
+.plan-casing {
+  pointer-events: none;
+}
+
+.plan-casing [stroke="transparent"] {
+  display: none;
+}
+
+.plan-casing .shape-stroke,
+.plan-casing .shape-head {
+  stroke: var(--paper);
+  stroke-width: var(--cw);
+  stroke-dasharray: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.plan-casing .shape-head:not([fill="none"]) {
+  fill: var(--paper);
+}
+
 .device-mark .figure-svg {
   width: 100%;
   height: 100%;
   overflow: visible;
 }
 
+/* The Device tag. Regular weight, smaller than the glyph, with a white halo so
+   it reads over Underlay walls. Its paper size comes from --tag-px (layout px,
+   set by the desk's tag layout from the printed point size), so it zooms with
+   the paper like the glyph does. Its side comes from the paper layout. */
 .device-label {
+  --tag-scale: calc(var(--tag-px, 10) / 10);
   position: absolute;
   left: 50%;
   top: 100%;
-  transform: translate(-50%, 0.08rem) scale(calc(1 / var(--desk-zoom, 1)));
+  transform: translate(-50%, 1px) scale(var(--tag-scale));
   transform-origin: top center;
   white-space: nowrap;
-  font: 700 12px "Segoe UI", system-ui, sans-serif;
-  color: #16324f;
-  background: rgba(251, 250, 247, 0.92);
-  padding: 0 0.18rem;
-  border-radius: 2px;
+  font: 500 10px / 12px var(--font-ui);
+  letter-spacing: 0.1px;
+  font-variant-numeric: tabular-nums;
+  color: var(--paper-ink);
+  /* A solid white halo drawn under the letters, as the PDF prints it, so a
+     tag reads where it crosses a Wall or a plan line. */
+  -webkit-text-stroke: 3px var(--paper);
+  paint-order: stroke fill;
   pointer-events: none;
 }
 
-.device-mark.is-selected {
-  outline: 2px solid #1f4e79;
-  outline-offset: 2px;
+/* The run of tags under one symbol that stands for many like panels at a
+   closet (head-end-stack.ts): "ACP-1-01 to ACP-1-23", haloed as a tag is. */
+.device-stack-label {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translate(-50%, 0);
+  white-space: nowrap;
+  font-family: var(--font-paper-arial);
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--paper-ink);
+  -webkit-text-stroke: 0.3em var(--paper);
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+
+/* The split bubble (tag-bubble.ts): name on top, cable bottom left, typical
+   bottom right. Its paper disc is its halo on a dark aerial, as the PDF
+   prints it; the ring and words take the tag's color, so a pick turns it
+   blue like a plain tag. */
+.device-label.is-bubble {
+  -webkit-text-stroke: 0;
+  line-height: 0;
+}
+
+.device-label.is-bubble .tag-bubble {
+  display: block;
+  overflow: visible;
+}
+
+.tag-bubble circle {
+  fill: var(--paper);
+  stroke: currentColor;
+}
+
+.tag-bubble path {
+  fill: none;
+  stroke: currentColor;
+}
+
+/* Zoomed out, the ring's stroke falls under a screen pixel and the browser
+   draws it light gray, where a PDF viewer keeps every line at least one
+   device pixel: the ring keeps one too, so the desk reads as the print does
+   (floor walk, Nov 3: Cape May PD rings lighter on the desk). */
+.tag-bubble circle,
+.tag-bubble path {
+  stroke-width: max(var(--ring-w, 1px), calc(var(--device-px, 1px) / (var(--tag-scale, 1) * var(--desk-zoom, 1) * var(--plan-zoom, 1))));
+}
+@media (min-resolution: 2dppx) {
+  .tag-bubble {
+    --device-px: 0.5px;
+  }
+}
+
+/* Arial Narrow, stroked to a medium weight as the PDF prints it; each word carries its
+   printed length (textLength), so the face only sets the letter shapes. */
+.tag-bubble text {
+  fill: currentColor;
+  font-family: var(--font-paper-narrow);
+  font-weight: 400;
+}
+
+/* The tag and leader offsets are numbers the browser can ease between, so a
+   neighbour the layout moves on a release glides there instead of hopping
+   (device-tags.ts, is-settling). Not inherited: set on each label or leader. */
+@property --tag-dx {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --tag-dy {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --lead-x {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --lead-y {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --lead-len {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --lead-deg {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.device-layer.is-settling > .device-mark[data-tag-laid] > .device-label {
+  transition: --tag-dx var(--dur-settle, 200ms) var(--ease, ease-out), --tag-dy var(--dur-settle, 200ms) var(--ease, ease-out);
+}
+
+.device-layer.is-settling > .device-mark[data-tag-laid] > .device-leader {
+  transition: --lead-x var(--dur-settle, 200ms) var(--ease, ease-out), --lead-y var(--dur-settle, 200ms) var(--ease, ease-out), --lead-len var(--dur-settle, 200ms) var(--ease, ease-out), --lead-deg var(--dur-settle, 200ms) var(--ease, ease-out);
+}
+
+/* Once the desk has laid the tags out, each one sits at its paper offset
+   from the glyph's center (device-tags.ts), in layout px, so it zooms with it. */
+.device-mark[data-tag-side] .device-label {
+  left: 50%;
+  top: 50%;
+  transform: translate(calc(var(--tag-dx, 0) * 1px), calc(var(--tag-dy, 0) * 1px)) scale(var(--tag-scale));
+  transform-origin: 0 0;
+}
+
+/* A tag the layout had to push past its Device's own sides keeps a thin
+   leader back to the glyph, so C-1-04 never reads as C-1-05's. */
+.device-leader {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--lead-len, 0) * 1px);
+  height: 0.75px;
+  background: var(--paper-ink);
+  opacity: calc(0.55 * var(--tag-fade, 1));
+  transform-origin: 0 50%;
+  transform: translate(calc(var(--lead-x, 0) * 1px), calc(var(--lead-y, 0) * 1px)) rotate(var(--lead-deg, 0deg));
+  pointer-events: none;
+}
+
+/* While the plan's words are still being read a tag's spot is not final
+   (device-tags.ts), so it waits out of sight and fades in where it prints,
+   instead of showing once and hopping half a second later. */
+.device-label,
+.device-leader {
+  transition: opacity 140ms ease-out;
+}
+
+/* The Tags Layer's opacity (device-layer.ts sets --tag-fade on the mark), over the mark's own. */
+.device-label {
+  opacity: var(--tag-fade, 1);
+}
+
+.device-layer[data-tags-wait] .device-label,
+.device-layer[data-tags-wait] .device-leader {
+  opacity: 0;
+  visibility: hidden;
+  transition: none;
+}
+
+/* Rayon moves what you press and drag: in Select, a tag takes the press and
+   drags alone (device-drag.ts); a click on it still picks its Device. */
+/* Survey's rule (SVGAnnotationLayer: selected ? 'move' : hovered ? 'pointer'): the hand over a
+   Device a click picks, the move cursor once it is picked and a drag moves it. */
+.desk[data-focus="viewport"][data-tool="select"] .device-mark.is-selected {
+  cursor: move;
+}
+
+.desk[data-focus="viewport"][data-tool="select"] .device-mark .device-label {
+  pointer-events: auto;
+  cursor: move;
+}
+
+.device-mark[data-tag-dragging] .device-leader:not(.tag-live-leader) {
+  visibility: hidden;
+}
+
+/* A dragged tag's leader is drawn live (device-drag.ts): no fade as it comes and goes. */
+.tag-live-leader {
+  transition: none;
+}
+
+.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .device-leader,
+.device-mark.is-selected .device-leader,
+.device-mark.is-prehover .device-leader {
+  background: var(--select);
+  opacity: 1;
+}
+
+/* Hover and selection turn the glyph Rayon blue. The frame and the four
+   corner handles of a picked Device are drawn by the resize layer. */
+.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .figure-svg [stroke="#1f4e79"],
+.device-mark.is-selected .figure-svg [stroke="#1f4e79"],
+.device-mark.is-prehover .figure-svg [stroke="#1f4e79"],
+.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .figure-svg [stroke="#000000"],
+.device-mark.is-selected .figure-svg [stroke="#000000"],
+.device-mark.is-prehover .figure-svg [stroke="#000000"],
+.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .figure-svg [stroke="#141414"],
+.device-mark.is-selected .figure-svg [stroke="#141414"],
+.device-mark.is-prehover .figure-svg [stroke="#141414"] {
+  stroke: var(--select);
+}
+
+.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .figure-svg [fill="#1f4e79"],
+.device-mark.is-selected .figure-svg [fill="#1f4e79"],
+.device-mark.is-prehover .figure-svg [fill="#1f4e79"] {
+  fill: var(--select);
+}
+
+.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .device-label,
+.device-mark.is-selected .device-label,
+.device-mark.is-prehover .device-label {
+  color: var(--select);
+}
+
+/* A keyboard ring that reads at any zoom: 2 screen px, 2 px out, however far
+   the paper is zoomed (critique 5, finding 6). */
+.device-mark:focus-visible {
+  outline: calc(2px / var(--desk-zoom, 1) / var(--plan-zoom, 1)) solid var(--select);
+  outline-offset: calc(2px / var(--desk-zoom, 1) / var(--plan-zoom, 1));
+  border-radius: 2px;
 }
 
 .desk-tools button,
@@ -89,59 +366,49 @@
   pointer-events: auto;
 }
 
+.resize-layer {
+  z-index: 6;
+}
+
+/* The picked Shape's handles: above the Devices and their tags (z 6, earlier in the page), under
+   a Device's own handles and the pick box. */
+.shape-handles {
+  z-index: 6;
+}
+
 .pick-overlay {
   z-index: 6;
   width: 100%;
   height: 100%;
 }
 
-/* Marquee, spec 5.4. Left to right is Window: blue and solid. Right to left is
-   Crossing: green and dashed. The band stays 1px at any zoom. */
+/* Marquee, Rayon's measured look. Left to right is a Window: pale blue fill,
+   solid 1 px border. Right to left is a Crossing: the same fill, dotted
+   border. select-ui.ts writes the screen-true width and dots. */
 .pick-rect {
-  fill: rgba(31, 108, 168, 0.15);
-  stroke: rgba(31, 108, 168, 0.8);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-.pick-rect.is-crossing {
-  fill: rgba(31, 122, 77, 0.15);
-  stroke: rgba(31, 122, 77, 0.8);
-  stroke-dasharray: 5 5;
+  fill: var(--marquee-fill);
+  stroke: var(--marquee-line);
 }
 
 .pick-lasso {
-  fill: none;
-  stroke: rgba(31, 122, 77, 0.8);
+  fill: var(--marquee-fill);
+  stroke: var(--marquee-line);
   stroke-width: 1;
-  stroke-dasharray: 5 5;
+  stroke-dasharray: 2 2;
   vector-effect: non-scaling-stroke;
 }
 
-.context-menu {
-  position: fixed;
-  z-index: 40;
-  display: grid;
-  min-width: 14rem;
-  max-width: min(22rem, calc(100vw - 1rem));
-  padding: 0.25rem;
-  background: #fff;
-  border: 1px solid var(--hairline);
-  border-radius: 6px;
-  box-shadow: 0 8px 24px rgba(23, 32, 42, 0.16);
+/* Rayon's magenta smart guides while a pick is dragged. */
+.guide-line {
+  stroke: var(--guide);
+  fill: none;
+  pointer-events: none;
 }
 
-.context-menu button {
-  text-align: left;
-  background: transparent;
-  color: var(--legacy-ink);
-  border: 0;
-  border-radius: 4px;
-  padding: 0.45rem 0.55rem;
-}
-
-.context-menu button:hover {
-  background: var(--named);
+.guide-tick {
+  stroke: var(--guide);
+  fill: none;
+  pointer-events: none;
 }
 
 .resize-fields {
@@ -171,13 +438,29 @@
 .desk[data-tool="copy"],
 .desk[data-tool="scale"],
 .desk[data-tool="mirror"],
-.desk[data-tool="array"] {
-  cursor: crosshair;
+.desk[data-tool="array"],
+.desk[data-tool="wall"],
+.desk[data-tool="view"] {
+  /* Rayon's drawing cursor: a thin blue crosshair with 15 px arms and a small
+     open center, haloed so it reads on the Underlay. */
+  cursor:
+    url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="31" height="31" viewBox="0 0 31 31"><path d="M0 15.5h12.5M18.5 15.5H31M15.5 0v12.5M15.5 18.5V31" stroke="%23ffffff" stroke-width="3"/><path d="M0 15.5h12.5M18.5 15.5H31M15.5 0v12.5M15.5 18.5V31" stroke="%234a90e2" stroke-width="1"/></svg>')
+      15 15,
+    crosshair;
+}
+
+/* Add arrow on a Callout (callout-arrow-ui.ts): the drawing crosshair over everything until the click. */
+.desk[data-add-arrow] .viewport-hit,
+.desk[data-add-arrow] .viewport-hit * {
+  cursor:
+    url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="31" height="31" viewBox="0 0 31 31"><path d="M0 15.5h12.5M18.5 15.5H31M15.5 0v12.5M15.5 18.5V31" stroke="%23ffffff" stroke-width="3"/><path d="M0 15.5h12.5M18.5 15.5H31M15.5 0v12.5M15.5 18.5V31" stroke="%234a90e2" stroke-width="1"/></svg>')
+      15 15,
+    crosshair !important;
 }
 
 /*
  * Erase shows the size of its own bite. `ERASE_RADIUS_IN` is 0.16 in, which is a
- * 31 px circle at 100% zoom, so the ring is drawn at that size and centred on
+ * 31 px circle at 100% zoom, so the ring is drawn at that size and centered on
  * the hot spot. A cursor image cannot follow zoom; the `.erase-ring` overlay
  * below is the zoom-true version, and it lights up once the editing binder is
  * wired. Until then a fixed ring beats the `cell` crosshair, which said nothing
@@ -245,8 +528,59 @@
   pointer-events: auto;
 }
 
+/* A drawn line keeps its paper weight but never draws thinner than 1 screen
+   px, so a 0.015 in Rectangle still shows at Fit page (tester #636). Kept at
+   :where() weight, so casings and Wipeout frames set their own widths. The
+   printed page is drawn apart from this and keeps the true weight. */
+:where(.shape-layer) :where(.shape-stroke[style*="--ink-w"]) {
+  stroke-width: max(var(--ink-w), calc(1px / (var(--desk-zoom, 1) * var(--plan-zoom, 1))));
+}
+
+/* Rayon: hover pre-highlights a Shape blue with no handles; a picked Shape
+   keeps the blue and gets its handles. The marquee pre-highlight is the same. */
+.desk[data-tool="select"] .shape-mark:hover .shape-stroke,
+.shape-mark.is-prehover .shape-stroke,
 .shape-mark.is-selected .shape-stroke {
-  stroke: var(--accent);
+  stroke: var(--select);
+}
+
+/* Wipeouts sit right over the plan picture (the Underlay host is z 1 too, and
+   comes first), under cones, runs, Shapes and Devices (draw-ui.ts). */
+.wipeout-layer {
+  z-index: 1;
+}
+
+/* A Wipeout's frame shows on the desk, dashed and faint, and never prints
+   (AutoCAD WIPEOUTFRAME 2; wipeout.ts). Picked or hovered it turns blue. */
+.shape-mark[data-wipeout] .shape-stroke {
+  stroke: var(--ink);
+  stroke-opacity: 0.6;
+  stroke-width: 1.5px;
+  stroke-dasharray: 14 10;
+  vector-effect: non-scaling-stroke;
+}
+
+.desk[data-tool="select"] .shape-mark[data-wipeout]:hover .shape-stroke,
+.shape-mark[data-wipeout].is-prehover .shape-stroke,
+.shape-mark[data-wipeout].is-selected .shape-stroke {
+  stroke: var(--select);
+  stroke-opacity: 1;
+}
+
+.desk[data-tool="select"] .shape-mark:hover .shape-head,
+.shape-mark.is-prehover .shape-head,
+.shape-mark.is-selected .shape-head {
+  fill: var(--select);
+}
+
+/* A press on a stroke picks it and a drag moves it, so the stroke says so
+   (feel audit 16). */
+.desk[data-tool="select"] .shape-mark {
+  cursor: move;
+}
+
+.desk[data-tool="select"] .shape-mark.is-selected {
+  cursor: move;
 }
 
 .text-layer {
@@ -256,43 +590,179 @@
   pointer-events: none;
 }
 
+/* A Text box or Callout's words on their Background (text-background.ts):
+   White and White with border are a solid white knockout, so the words read
+   on a dark aerial exactly as the PDF prints them; None drops the box and
+   gives the letters a white halo instead, the way a Device tag wears one. */
 .shape-text {
   position: absolute;
   box-sizing: border-box;
   padding: 4px 5px;
   overflow: hidden;
   pointer-events: auto;
-  background: rgba(251, 250, 247, 0.94);
-  color: #16324f;
-  font: 700 13px/1.25 "Segoe UI", system-ui, sans-serif;
+  background: var(--paper);
+  color: var(--sheet-text);
+  /* Paper type, like every other mark on the Sheet: 13.0933 paper px is
+     9.82 pt, 4.5 pt on 11x17 (print-text.ts SHAPE_TEXT_PT), and it scales with the zoom. Arial has Helvetica's widths, so the words
+     wrap here where the PDF's Helvetica-Bold wraps them (print-text.ts). */
+  font: 700 13.0933px/1.25 var(--font-paper-text);
+  /* The PDF sets plain advance widths: no chrome tracking, no kerning. */
+  letter-spacing: 0;
+  font-kerning: none;
+}
+
+/* The words at the outline's opacity (UI audit 21), as the PDF prints them. */
+.shape-text-body[data-see] {
+  opacity: var(--text-opacity, 1);
+}
+
+.shape-text[data-bg="none"] {
+  background: transparent;
+}
+
+.shape-text[data-bg="none"] .shape-text-body {
+  -webkit-text-stroke: 0.4em var(--paper);
+  paint-order: stroke fill;
+}
+
+/* Words lifted off a page Plot drew (Detach): the page's face, one line, no halo. */
+.shape-text[data-face] {
+  padding: 0 5px;
+}
+
+.shape-text[data-face] .shape-text-body {
+  -webkit-text-stroke: 0;
+  white-space: pre;
+}
+
+.shape-text[data-weight="regular"],
+.shape-text[data-face="regular"],
+.shape-text[data-face="narrow"] {
+  font-weight: 400;
+}
+
+/* The page's own typeface and lean, as it prints (print-lifted-text.ts). */
+.shape-text[data-family="calibri"] {
+  font-family: var(--font-paper-calibri);
+}
+
+.shape-text[data-family="arial"] {
+  font-family: var(--font-paper-arial);
+}
+
+.shape-text[data-family="verdana"] {
+  font-family: var(--font-paper-verdana);
+}
+
+.shape-text[data-italic] {
+  font-style: italic;
+}
+
+.shape-text[data-face="narrow"] .shape-text-body {
+  display: inline-block;
+  transform: scaleX(0.82);
+  transform-origin: left center;
 }
 
 .shape-text-body {
   overflow-wrap: anywhere;
   word-break: break-word;
   white-space: pre-wrap;
-  transform: scale(calc(1 / var(--desk-zoom, 1)));
-  transform-origin: top left;
-  width: calc(100% * var(--desk-zoom, 1));
 }
 
-.shape-text.is-selected {
-  outline: 2px solid var(--accent);
+/* In-place typing (text-edit.ts): the same box and type as the placed text, so
+   nothing jumps when he starts or stops typing. It grows down as lines are added. */
+.shape-text.is-editing,
+.desk:not([data-tool="select"]) .shape-text.is-editing {
+  pointer-events: auto;
+}
+
+.shape-text.is-editing {
+  overflow: visible;
+  outline: 1px solid var(--select);
+  outline-offset: 1px;
+  cursor: text;
+}
+
+.shape-text-edit {
+  display: block;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  width: 100%;
+  appearance: none;
+}
+
+/* Magnified while typing at a small zoom (text-edit.ts magnify): the box
+   stands in front, on white, at a readable 12 px, and shrinks back on leave. */
+.shape-text.is-magnified {
+  z-index: 40;
+  background: var(--paper);
+  box-shadow: var(--shadow-text-lift);
+}
+
+/* The box's own blue outline is the focus mark; no second ring inside it. */
+.shape-text .shape-text-edit:focus,
+.shape-text .shape-text-edit:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.shape-text.is-selected,
+.shape-text.is-prehover {
+  outline: 1px solid var(--select);
   outline-offset: 1px;
 }
 
-/* Handles, spec 5.2. One palette: white centre, accent ring, 1.5px at any zoom.
-   Squares everywhere except the one circle, which means rotate. */
+/* Handles, Rayon's measured look: 8 x 8 white squares, 1 px blue border, square
+   corners, the same size on screen at every zoom. draw-ui.ts writes the size
+   and the border width in the paper's units. */
 .handle-layer {
   pointer-events: none;
 }
 
 .handle {
   fill: var(--paper);
-  stroke: var(--accent);
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
+  stroke: var(--select);
   pointer-events: auto;
+}
+
+.handle-square:hover,
+.handle-endpoint:hover,
+.grip-pad:hover + .handle-endpoint {
+  fill: var(--accent-wash);
+}
+
+/* The bend diamond is Plot's, not Rayon's, so it waits until he points at the
+   line: at rest a picked line shows its two end squares and nothing else. */
+.handle-diamond {
+  opacity: 0;
+}
+
+/* The handles paint in their own layer above Shapes and Devices (draw-ui.ts
+   renderShapeHandlesHtml), so the picked mark is in the layer beside theirs. */
+.shape-mark:hover .handle-diamond,
+:has(> .shape-layer .shape-mark.is-selected:hover) > .shape-handles .handle-diamond,
+.handle-layer:hover .handle-diamond,
+.handle-diamond:hover {
+  opacity: 1;
+}
+
+/* The turn zones off each corner paint nothing; the cursor says what they do. */
+.handle-grab.handle-rotate-zone {
+  cursor:
+    url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 1 3 5.7" fill="none" stroke="%23ffffff" stroke-width="4" stroke-linecap="round"/><path d="M5 12a7 7 0 1 1 3 5.7" fill="none" stroke="%23131313" stroke-width="1.5" stroke-linecap="round"/><path d="M2.5 9.5 5 13l3-3" fill="none" stroke="%23131313" stroke-width="1.5" stroke-linejoin="round"/></svg>')
+      12 12,
+    alias;
 }
 
 .handle.is-invalid {
@@ -317,27 +787,72 @@
   cursor: crosshair;
 }
 
-.handle-square,
+.handle-square[data-handle="tl"],
+.handle-square[data-handle="br"] {
+  cursor: nwse-resize;
+}
+
+.handle-square[data-handle="tr"],
+.handle-square[data-handle="bl"] {
+  cursor: nesw-resize;
+}
+
 .handle-endpoint,
 .handle-bar {
-  cursor: pointer;
+  cursor: move;
 }
 
 .handle-diamond {
   cursor: move;
 }
 
-.handle-rotate {
-  cursor: crosshair;
+/* Vertex grips, draw.io's model in Rayon's squares: a white square on every
+   vertex, a paler half-size one on each side's middle that adds a vertex. The
+   picked vertex (Delete takes it) is filled. The pad is the invisible target. */
+.handle-vertex,
+.handle-pad {
+  cursor: move;
+}
+
+.handle-vertex:hover {
+  fill: var(--accent-wash);
+}
+
+.handle-vertex.is-picked {
+  fill: var(--select);
+}
+
+.handle-ghost {
+  fill: var(--select);
+  stroke: var(--paper);
+  opacity: 0.45;
+  cursor: copy;
+}
+
+.handle-ghost:hover {
+  opacity: 1;
+}
+
+.handle-pad[data-handle^="m"] {
+  cursor: copy;
+}
+
+/* A Line's or Arrow's middle grip moves the Line; only a Polyline's adds a corner. */
+[data-mid-moves] .handle-ghost,
+[data-mid-moves] .handle-pad[data-handle^="m"] {
+  cursor: move;
+}
+
+.select-ticks {
+  fill: none;
+  stroke: var(--select);
+  stroke-linecap: square;
+  pointer-events: none;
 }
 
 .select-frame {
   fill: none;
-  stroke: var(--accent);
-  stroke-width: 1;
-  stroke-dasharray: 4 3;
-  vector-effect: non-scaling-stroke;
-  opacity: 0.75;
+  stroke: var(--select);
   pointer-events: none;
 }
 
@@ -353,33 +868,89 @@
   pointer-events: none;
 }
 
-.draw-start {
-  fill: #1f4e79;
+/* Draft feedback, Rayon section 6: blue `+` crosshairs on the points and the
+   cursor, blue length and angle pills, violet snap glyphs. */
+.draft-cross {
+  fill: none;
+  stroke: var(--select);
+  pointer-events: none;
 }
 
-.snap-mark rect {
-  fill: #fff8d6;
-  stroke: #8a5a00;
-  stroke-width: 1.5;
+.draft-pill rect {
+  fill: var(--select);
 }
 
-.snap-mark text {
-  font: 700 11px "Segoe UI", system-ui, sans-serif;
-  fill: #8a5a00;
+.draft-pill text {
+  fill: var(--ink-inverse);
+  font-family: var(--font-ui);
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  font-variant-numeric: tabular-nums;
+}
+
+.snap-glyph,
+.snap-glyph circle,
+.snap-glyph rect,
+.snap-glyph path {
+  fill: none;
+  stroke: var(--snap-mark);
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* Object snap and polar tracking (F11, F10): dotted guides, a small `+` on
+   each acquired point, and a dark tooltip. */
+.track-guide,
+.track-acquired {
+  fill: none;
+  stroke: var(--snap-mark);
+  pointer-events: none;
+}
+
+.track-tip {
+  pointer-events: none;
+}
+
+.track-tip rect {
+  fill: var(--ink);
+}
+
+.track-tip text {
+  fill: var(--ink-inverse);
+  font-family: var(--font-ui);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.snap-glyph-halo,
+.snap-glyph-halo circle,
+.snap-glyph-halo rect,
+.snap-glyph-halo path {
+  fill: none;
+  stroke: var(--paper);
+  stroke-linejoin: round;
+  pointer-events: none;
 }
 
 .sheet-view {
   position: absolute;
   z-index: 4;
   box-sizing: border-box;
-  border: 1px dashed #17202a;
+  border: 1px dashed var(--sheet-ink);
   pointer-events: none;
   background: transparent;
 }
 
+/* Sheet mode: the View moves from anywhere on it (sheet-view-ui.ts). */
+[data-focus="sheet"] .sheet-view:not(.is-live) {
+  pointer-events: auto;
+  /* The move cursor, as on a placed schedule and the Note: box. Grab is the pan's. */
+  cursor: move;
+}
+
 .sheet-view.is-filled {
-  overflow: hidden;
-  background: #fff;
+  /* The crop clips the plan (.sheet-view-crop); the frame itself does not, or its corner handles would be cut in half. */
+  background: var(--paper);
 }
 
 .sheet-view.is-live {
@@ -406,38 +977,48 @@
   max-width: 100%;
   padding: 1px 4px;
   pointer-events: auto;
-  cursor: grab;
+  cursor: move;
   user-select: none;
-  font: 10px Arial, Helvetica, sans-serif;
-  color: #17202a;
-  background: #fff;
+  font: 10px var(--font-paper);
+  color: var(--sheet-ink);
+  background: var(--paper);
 }
 
 .sheet-table {
   position: absolute;
   z-index: 5;
+  /* The whole table is its move grip (sheet-table-view.ts), as the Note: box is. */
+  cursor: move;
+  user-select: none;
   display: flex;
   flex-direction: column;
-  background: #fff;
-  border: 0.02in solid #17202a;
-  color: #17202a;
-  overflow: hidden;
-  font: 10px Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  border: 0.02in solid var(--sheet-ink);
+  color: var(--sheet-ink);
+  /* Not clipped here: the grabbers sit half outside the box, and clipping
+     them left only the inner quarter of each corner to press (drag audit,
+     2026-11-09). The heading and the rows clip themselves. */
+  font: 10px var(--font-paper);
 }
 
 .sheet-table-heading {
   margin: 0;
   padding: 0.04in 0.08in;
   font-weight: 700;
-  cursor: grab;
   user-select: none;
-  background: #f4f6f8;
-  border-bottom: 0.01in solid #17202a;
+  background: var(--sheet-table-head);
+  border-bottom: 0.01in solid var(--sheet-ink);
+}
+
+.sheet-table-heading {
+  flex: none;
+  overflow: hidden;
 }
 
 .sheet-table-scroll {
   overflow: auto;
   flex: 1;
+  min-height: 0;
 }
 
 .sheet-table table {
@@ -447,121 +1028,181 @@
 
 .sheet-table th,
 .sheet-table td {
-  border-bottom: 1px solid #dcdfe4;
+  border-bottom: 1px solid var(--sheet-table-rule);
   padding: 1px 4px;
   text-align: left;
   white-space: nowrap;
 }
 
+/* The plan's Note: list, set as it prints (document/notes-layout.ts, Schneider
+   SEC-B05): the sheet's Arial at 6.29 pt on 11x17, black, regular, no box and
+   no fill. The frame is a hit box; its sizes come in as --nt-* paper inches,
+   so the words zoom with the paper like the rest of the drawing. */
+/* Holds only the notes frame's paint slot (desk.ts); it draws no box of its own. */
+.notes-slot {
+  display: contents;
+}
+
 .notes-frame {
   position: absolute;
   z-index: 5;
-  display: flex;
-  flex-direction: column;
   min-width: 0;
-  background: #fbfaf7;
-  border: 0.03in solid #17202a;
-  box-shadow: 0 0 0 0.01in #fbfaf7;
-  color: #17202a;
-  overflow: hidden;
+  padding: var(--nt-pad);
+  box-sizing: border-box;
+  background: transparent;
+  border: 0;
+  color: var(--sheet-notes-ink);
+  font: 400 var(--nt-size) / var(--nt-line) var(--font-paper-arial);
+  cursor: move;
+  touch-action: none;
+  transition: opacity var(--dur-fade) var(--ease);
+}
+
+/* Notes Plot placed, before their first spot on this Sheet is known (main.ts markNotesSettling). */
+.notes-frame.is-settling {
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
 }
 
 .notes-heading {
   margin: 0;
-  padding: 0.08in 0.1in 0.02in;
-  font: 700 clamp(0.16in, calc(12px / var(--desk-zoom, 1)), 0.22in) "Times New Roman", Times, serif;
-  cursor: grab;
+  font: inherit;
   user-select: none;
 }
 
-.notes-frame.is-moving .notes-heading {
+.notes-frame.is-moving,
+.notes-frame.is-moving * {
   cursor: grabbing;
 }
 
 .notes-frame.is-passive {
   pointer-events: none;
-  opacity: 0.92;
+}
+
+/* Hovered or picked, the box shows where it is: a thin pick-color line, off paper. */
+.notes-frame:hover {
+  outline: calc(1px / var(--desk-zoom, 1)) solid var(--select);
+}
+
+/* Picked for the Delete key (src/sheet/manage-ui.ts): an outline, so the paper's box does not move. */
+.notes-frame.is-picked,
+.sheet-view.is-picked,
+.sheet-table.is-picked {
+  outline: 2px solid var(--select);
+  outline-offset: 2px;
+}
+
+.notes-frame.is-picked {
+  outline: calc(1px / var(--desk-zoom, 1)) solid var(--select);
+  outline-offset: 0;
+}
+
+.marker-mark.is-dragging {
+  cursor: grabbing;
+  opacity: 0.85;
 }
 
 .notes-list {
-  margin: 0;
-  padding: 0 0.1in 0.12in 0.1in;
+  margin: var(--nt-head) 0 0;
+  padding: 0;
   list-style: none;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-  display: grid;
-  align-content: start;
-  gap: 0.06in;
 }
 
 .notes-item {
   display: grid;
-  grid-template-columns: 0.46in minmax(0, 1fr);
-  gap: 0.05in;
+  grid-template-columns: var(--nt-text) minmax(0, 1fr);
+  padding-left: var(--nt-num);
   align-items: start;
 }
 
 .notes-index {
   display: flex;
   align-items: baseline;
-  justify-content: flex-end;
-  gap: 0.02in;
   min-width: 0;
-  font: 700 clamp(0.14in, calc(11px / var(--desk-zoom, 1)), 0.2in) "Times New Roman", Times, serif;
+}
+
+/* A note a Marker points to: its number in the Marker's oval, as it prints. */
+.notes-index.is-keyed {
+  justify-self: start;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 0.3in;
+  margin-left: -0.03in;
+  border: 0.0104in solid currentColor;
+  border-radius: 50%;
+  font-size: 0.139in;
+  line-height: 0.19in;
+}
+
+.notes-index.is-keyed > span {
+  display: none;
+}
+
+.notes-index.is-keyed .notes-number {
+  text-align: center;
 }
 
 .notes-item.is-selected .notes-text,
 .notes-item.is-selected .notes-number {
-  outline: 0.02in solid #1f4e79;
+  background: var(--accent-wash);
 }
 
 .notes-number,
 .notes-text {
   margin: 0;
-  width: 100%;
   min-width: 0;
   max-width: 100%;
   border: 0;
   border-radius: 0;
   background: transparent;
   color: inherit;
-  padding: 0.01in 0.02in;
+  padding: 0;
   box-shadow: none;
+  font: inherit;
+  cursor: inherit;
 }
 
 .notes-number {
-  font: 700 clamp(0.14in, calc(11px / var(--desk-zoom, 1)), 0.2in) "Times New Roman", Times, serif;
-  text-align: right;
-  padding: 0;
+  width: auto;
+  min-width: 1ch;
+  field-sizing: content;
+  text-align: left;
 }
 
+/* Half the pad of slack: the screen's Arial runs a hair wider than the PDF's
+   metrics, and a note must wrap where it prints, not a word early. */
 .notes-text {
-  font: clamp(0.13in, calc(11px / var(--desk-zoom, 1)), 0.18in) / 1.25 "Times New Roman", Times, serif;
+  width: calc(100% + var(--nt-pad) / 2);
+  max-width: none;
   resize: none;
-  min-height: 0.34in;
-  overflow: auto;
+  min-height: var(--nt-line);
+  overflow: hidden;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  field-sizing: content;
 }
 
 .notes-number:focus,
 .notes-text:focus {
-  outline: 0.02in solid #8aa8c4;
+  outline: calc(1px / var(--desk-zoom, 1)) solid var(--select);
+  cursor: text;
 }
 
-.notes-resize {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 0.18in;
-  height: 0.18in;
+/* The paper's note shows a page reference as the Notes pane's chip while you
+   type (sheet/note-chips.ts): the copy behind the field takes its face. */
+.notes-field .nl-mirror {
   padding: 0;
-  border: 0;
-  border-radius: 0;
-  background:
-    linear-gradient(135deg, transparent 50%, #17202a 50%) no-repeat;
-  cursor: nwse-resize;
+  color: inherit;
+  font: inherit;
+  letter-spacing: normal;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+
+.notes-field.has-chips .notes-text {
+  color: transparent;
+  caret-color: var(--sheet-notes-ink);
 }
 
 .marker-layer {
@@ -580,7 +1221,7 @@
   border: 0;
   background: transparent;
   transform: translate(-0.22in, -0.32in);
-  color: #16324f;
+  color: var(--sheet-text);
 }
 
 .marker-svg {
@@ -589,31 +1230,34 @@
   overflow: visible;
 }
 
-.marker-triangle {
-  fill: #16324f;
+/* A keyed note mark: the note's number in a white oval, so it reads over
+   plan lines; print-markers.ts draws the same oval on paper. */
+.marker-oval {
+  fill: var(--paper);
+  stroke: var(--sheet-text);
+  stroke-width: 0.75;
 }
 
 .marker-puff {
   fill: none;
-  stroke: #c23b22;
+  stroke: var(--sheet-markup);
   stroke-width: 1.4;
   stroke-dasharray: 2.4 1.6;
 }
 
 .marker-number {
-  fill: #16324f;
-  font: 700 11px "Segoe UI", system-ui, sans-serif;
-  transform-origin: 30px 22px;
-  transform: scale(calc(1 / var(--desk-zoom, 1)));
+  fill: var(--sheet-text);
+  font: 400 10.1px var(--font-paper-arial);
 }
 
 .marker-mark.is-selected {
-  outline: 2px solid #c23b22;
+  outline: 2px solid var(--sheet-markup);
   outline-offset: 2px;
 }
 
-.marker-mark.is-selected .marker-triangle {
-  fill: #c23b22;
+.marker-mark.is-selected .marker-oval {
+  stroke: var(--sheet-markup);
+  stroke-width: 1.5;
 }
 
 .device-ghost {
@@ -628,5 +1272,804 @@
 .device-ghost .figure-svg {
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+  filter: var(--shadow-drag-ghost);
+}
+
+/* Placed Devices on their way somewhere: they follow the pointer, a touch
+   faint. They ride in one wrapper that alone moves (device-drag.ts). */
+.device-mark.is-dragging,
+.device-drag-layer {
+  opacity: 0.85;
+  cursor: grabbing;
+  z-index: 5;
+}
+
+/* Its own compositor layer: a frame of the drag moves a painted bitmap and
+   repaints nothing. */
+.device-drag-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Nothing under the pointer needs finding while they ride: the hit test skips them. */
+.device-drag-layer .device-mark {
+  pointer-events: none;
+}
+
+/* While a Schedule cell has the keyboard, the Device it found on the plan is a
+   gray "found here" mark with no handles, so it is plain which one his keys
+   reach (critique 3, finding 10). A press on the plan or Esc gives them back. */
+:root.is-grid-keys .resize-layer .handle {
+  display: none;
+}
+
+:root.is-grid-keys .resize-layer .select-frame,
+:root.is-grid-keys .resize-layer .select-ticks {
+  stroke: var(--ink-faint);
+  stroke-dasharray: 3 2;
+}
+
+:root.is-grid-keys .device-mark.is-selected .device-label {
+  color: var(--ink-muted);
+}
+
+:root.is-grid-keys .device-mark.is-selected .figure-svg [stroke="#1f4e79"] {
+  stroke: var(--ink-muted);
+}
+
+:root.is-grid-keys .device-mark.is-selected .figure-svg [fill="#1f4e79"] {
+  fill: var(--ink-muted);
+}
+
+/* The keyboard's placement cursor (key-place.ts): a crosshair and the armed
+   Block's figure, where Enter will drop it. Screen-sized at any zoom. */
+.key-place {
+  position: fixed;
+  z-index: 40;
+  width: 28px;
+  height: 28px;
+  translate: -50% -50%;
+  color: var(--select);
+  pointer-events: none;
+}
+
+.key-place .figure-svg {
+  position: absolute;
+  inset: 4px;
+  width: 20px;
+  height: 20px;
+  opacity: 0.85;
+}
+
+.key-place-cross {
+  position: absolute;
+  inset: -8px;
+  border: 2px solid var(--select);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--paper);
+}
+
+/* Camera view cones (sheet/view-cone-layer.ts): a pale fan in the View cones
+   Layer's color over the Underlay, under walls, Shapes and Devices. The turn
+   handle at the picked cone's tip sits over everything. */
+.view-cone-layer,
+.view-cone-handles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Cut off at the Viewport frame, as the Issue prints them. */
+.view-cone-layer {
+  z-index: 2;
+  overflow: hidden;
+}
+
+.view-cone-handles {
+  z-index: 7;
+}
+
+.view-cone {
+  fill: var(--cone);
+  /* As the print (FILL_ALPHA): pale enough that room names under a cone still read. */
+  fill-opacity: 0.1;
+  stroke: var(--cone);
+  stroke-opacity: 0.85;
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The shared fill of every cone of one color (view-cone-flat.ts): where cones overlap it is no darker. */
+.view-cone-fill {
+  fill: var(--cone);
+  stroke: none;
+}
+
+/* DORI bands inside a cone: each stricter band is one more pale layer, so the cone
+   steps darker toward the camera, with a hairline where each purpose ends. */
+.view-cone-band {
+  fill: var(--cone);
+  fill-opacity: 0.13;
+  stroke: var(--cone);
+  stroke-opacity: 0.5;
+  stroke-width: 0.75;
+  vector-effect: non-scaling-stroke;
+}
+
+.view-cone.is-picked {
+  fill-opacity: 0.16;
+  stroke-opacity: 0.9;
+}
+
+.view-cone-aim {
+  stroke: var(--select);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.view-cone-handles .view-cone-handle {
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.view-cone-handles .view-cone-handle:active {
+  cursor: grabbing;
+}
+
+/* Coverage (sheet/range-layer.ts): gateway circles and radio beams in the
+   Coverage Layer's color, in the cones' place in the stack. A lock no gateway
+   reaches gets a red ring. */
+.range-layer,
+.range-handles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.range-layer {
+  z-index: 2;
+}
+
+.range-handles {
+  z-index: 7;
+}
+
+.range-shape {
+  fill: var(--range);
+  fill-opacity: 0.12;
+  stroke: var(--range);
+  stroke-opacity: 0.6;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.range-shape.is-beam {
+  fill-opacity: 0.2;
+}
+
+.range-shape.is-picked {
+  fill-opacity: 0.24;
+  stroke-opacity: 0.95;
+}
+
+.range-miss {
+  fill: none;
+  stroke: var(--error);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: auto;
+}
+
+.range-handles .view-cone-handle {
+  pointer-events: auto;
+  cursor: grab;
+}
+
+/* Cable pathways (sheet/pathway-layer.ts): the printed look in the Pathways
+   Layer's color, over the Underlay and walls, under Devices. The picked one
+   wears a blue halo and rings its Devices; its grips sit over everything. */
+.pathway-layer,
+.pathway-grips {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pathway-layer {
+  z-index: 3;
+}
+
+.pathway-grips {
+  z-index: 7;
+}
+
+.pathway path,
+.pathway-draft path {
+  fill: none;
+  stroke: var(--pathway);
+  stroke-linejoin: round;
+}
+
+.pathway .pathway-halo {
+  fill: none;
+  stroke: var(--paper);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.pathway .pathway-fill,
+.pathway-draft .pathway-fill {
+  fill: var(--pathway);
+  stroke: none;
+}
+
+.pathway-draft {
+  opacity: 0.7;
+}
+
+.pathway-label {
+  fill: var(--pathway);
+  stroke: var(--paper);
+  paint-order: stroke;
+  stroke-linejoin: round;
+  font-family: var(--font-paper);
+}
+
+.pathway-label.is-bold {
+  font-weight: 700;
+}
+
+.pathway-pick {
+  fill: none;
+  stroke: var(--select);
+  stroke-opacity: 0.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pathway-served {
+  fill: none;
+  stroke: var(--select);
+  stroke-dasharray: 3 2;
+}
+
+/* A run too long for its cable (max-run.ts): the part past the limit in the
+   error red, a dot where the cable runs out, a wide clear stroke to hover. */
+.pathway-over path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pathway-over .pathway-over-hit {
+  stroke: transparent;
+  pointer-events: stroke;
+}
+
+.pathway-over .pathway-over-line {
+  stroke: var(--error);
+  stroke-opacity: 0.85;
+}
+
+.pathway-over .pathway-over-stop {
+  fill: var(--paper);
+  stroke: var(--error);
+  stroke-width: 1.5px;
+}
+
+.pathway-grips .pathway-grip {
+  pointer-events: auto;
+  cursor: grab;
+}
+
+/* The unseen pad under a lone round grip (handles.ts gripPadSvg): Survey's 20 px
+   target, so an 8 px dot does not ask for a steady hand. */
+.grip-pad {
+  fill: transparent;
+  stroke: none;
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.grip-pad:active {
+  cursor: grabbing;
+}
+
+.pathway-grips .pathway-grip:active {
+  cursor: grabbing;
+}
+
+/* The armed Block riding the pointer (place-ghost.ts): the drop at its size, faded, never in the way. */
+.place-ghost {
+  position: absolute;
+  width: var(--w, 24px);
+  height: var(--h, 24px);
+  margin-left: calc(var(--w, 24px) / -2);
+  margin-top: calc(var(--h, 24px) / -2);
+  pointer-events: none;
+  opacity: 0.5;
+  color: var(--accent);
+}
+
+.place-ghost .figure-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* A Device's renovation status (device-status-marks.ts), the CAD phase look the
+   PDF prints: existing screened with an E, demolition screened and dashed with
+   an X, relocated solid with an R and its old spot screened and dashed, a later
+   phase (Future) screened with an F. */
+.device-mark[data-status="existing"] > .figure-svg,
+.device-mark[data-status="future"] > .figure-svg,
+.device-mark[data-status="remove"] > .figure-svg,
+.device-moved-from .figure-svg {
+  /* Gray, as the PDF screens it (print-figures.ts screenedGray): color is this contract's work. */
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+/* A later phase's tag is screened too; its bubble keeps its paper disc. */
+.device-mark:where([data-status="future"]) > .device-label {
+  color: color-mix(in srgb, var(--paper-ink) 40%, var(--paper));
+}
+
+.device-mark[data-status="remove"] > .figure-svg *,
+.device-moved-from .figure-svg * {
+  stroke-dasharray: 1.6 1.2;
+}
+
+.device-status-mark {
+  position: absolute;
+  left: 100%;
+  top: 0;
+  /* As it prints (print-device-status.ts): a 0.18 in ring just off the corner, a 10 pt letter. */
+  width: 0.18in;
+  height: 0.18in;
+  transform: translate(-35%, -65%);
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--paper-ink);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--paper-ink);
+  font: 400 0.139in / 1 var(--font-paper);
+  pointer-events: none;
+}
+
+/* A spot nobody has confirmed (device.ts spot): the "?" ring off the top left, as the PDF prints it. */
+.device-spot-mark {
+  left: 0;
+  transform: translate(-65%, -65%);
+}
+
+.device-status-x {
+  position: absolute;
+  inset: 5%;
+  pointer-events: none;
+  background:
+    linear-gradient(to top right, transparent calc(50% - 0.75px), var(--paper-ink) calc(50% - 0.75px), var(--paper-ink) calc(50% + 0.75px), transparent calc(50% + 0.75px)),
+    linear-gradient(to bottom right, transparent calc(50% - 0.75px), var(--paper-ink) calc(50% - 0.75px), var(--paper-ink) calc(50% + 0.75px), transparent calc(50% + 0.75px));
+}
+
+.device-moved-from {
+  position: absolute;
+  width: var(--w, 24px);
+  height: var(--h, 24px);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.device-move-leader {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.device-move-leader line {
+  stroke: var(--ink-faint);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.device-move-leader polygon {
+  fill: var(--ink-faint);
+}
+
+/* A symbol moved off its Device's real spot: the dot on the spot and its leader (device-status-marks.ts). */
+.device-spot-leader {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.device-spot-leader line {
+  stroke: var(--paper-ink);
+}
+
+.device-spot-leader circle {
+  fill: var(--paper-ink);
+}
+
+/* Ctrl+drag (Cmd on a Mac) copies: the pointer wears a plus, as in Visio and draw.io (copy-drag.ts). */
+html.is-copy-drag,
+html.is-copy-drag * {
+  cursor: copy !important;
+}
+
+/* The original left at home under a copy drag: a still picture, never picked. */
+[data-copy-home] {
+  pointer-events: none !important;
+}
+
+/* SPLINE's CV method: the control frame the curve is pulled toward. POLYGON's radius circle. */
+.spline-frame,
+.construct-guide {
+  stroke: var(--select);
+  opacity: 0.7;
+}
+
+/* The plan prints under the Notes, so the words sit on white paper, as the PDF prints them (notesNeedBacking, AutoCAD's MText background mask). */
+.notes-backing {
+  position: absolute;
+  z-index: -1;
+  background: var(--paper);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .device-layer.is-settling > .device-mark[data-tag-laid] > .device-label,
+  .device-layer.is-settling > .device-mark[data-tag-laid] > .device-leader {
+    transition: none;
+  }
+}
+
+/* A leader a release adds grows out of its glyph while its bubble eases out. */
+@starting-style {
+  .device-layer.is-settling > .device-mark[data-tag-laid] > .device-leader {
+    --lead-len: 0;
+  }
+}
+
+/* Where Find landed on the plan's own words (sheet/find-mark.ts): the desk's own ring, never printed. */
+.find-mark-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.find-mark {
+  /* See-through: --accent-wash is solid on the panel and would hide the words it rings. */
+  fill: var(--accent);
+  fill-opacity: 0.12;
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Where a replaced plan differs from the one before it (sheet/plan-changes.ts): the desk's own marks, never printed. */
+.plan-changes-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.plan-change {
+  fill: var(--plan-removed);
+  fill-opacity: 0.04;
+  stroke: var(--plan-removed);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 3;
+  vector-effect: non-scaling-stroke;
+}
+
+/* A change the new plan only adds is ringed in the added ink's blue. */
+.plan-change.is-added {
+  fill: var(--plan-added);
+  stroke: var(--plan-added);
+}
+
+/* The change the arrows went to: a solid, heavier ring. */
+.plan-change.is-current {
+  stroke-width: 2.5;
+  stroke-dasharray: none;
+  fill-opacity: 0.08;
+}
+
+/* The removed (red) and added (blue) ink drawn over the plan, as Bluebeam's overlay shows it. */
+.plan-change-ink {
+  opacity: 0.85;
+  image-rendering: auto;
+}
+
+/* On the desk's frame, not the paper: it stays put while the arrows zoom from change to change. */
+.plan-changes-chip {
+  position: absolute;
+  top: var(--sp-3, 12px);
+  right: var(--sp-3, 12px);
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  outline: 1px solid var(--hairline-mid);
+  color: var(--ink);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.plan-changes-chip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  min-width: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out);
+}
+
+.plan-changes-chip .plan-changes-step {
+  padding: 0;
+}
+
+.plan-changes-chip .plan-changes-step .ic {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.plan-changes-where {
+  padding: 0 4px;
+  color: var(--error-text, var(--error));
+  cursor: default;
+}
+
+.plan-changes-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border-left: 1px solid var(--hairline-mid);
+  color: var(--ink-muted);
+}
+
+.plan-changes-key i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.plan-changes-key i.is-removed {
+  background: var(--plan-removed);
+}
+
+.plan-changes-key i.is-added {
+  margin-left: 4px;
+  background: var(--plan-added);
+}
+
+.plan-changes-hide {
+  border-left: 1px solid var(--hairline-mid) !important;
+  border-radius: 0 999px 999px 0 !important;
+}
+
+/* Show only these / Hide these (object-isolate-ui.ts): the plan-changes chip's look, on the desk's
+   frame at the bottom left, clear of that chip, the Page tabs and the dock, and still under a zoom. */
+.object-iso-chip {
+  position: absolute;
+  bottom: var(--sp-3, 12px);
+  left: var(--sp-3, 12px);
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  outline: 1px solid var(--hairline-mid);
+  color: var(--ink);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.object-iso-count {
+  padding: 0 4px 0 8px;
+  color: var(--ink-body);
+}
+
+.object-iso-chip button {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out);
+}
+
+.object-iso-chip button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* The degree box at the turn handle (turn-pill.ts): Survey's 60 by 28 px box, in Plot's own chrome. */
+.turn-pill {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 60px;
+  height: 28px;
+  padding: 0 8px 0 6px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-control);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  font-family: var(--font-ui);
+  cursor: text;
+}
+
+.turn-pill:focus-within {
+  border-color: var(--select);
+  box-shadow: var(--shadow-float), var(--focus-ring);
+}
+
+.turn-pill input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.turn-pill span {
+  color: var(--ink-muted);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+/* A part of a Device's Typical placed on the plan (desk-part-spots.ts), over the plan and under the Devices. Ink is
+   the printed sheet's own (print-part-spots.ts), not the app's. */
+.part-spots-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  font-family: var(--font-paper);
+}
+
+/* Letters set into a line, as —C— (letter-line.ts): Helvetica, as print sets them, and blue with the line when
+   it is hovered or picked. The white casing over a Color plan leaves them out. */
+.shape-letters {
+  font-family: var(--font-paper-helvetica);
+  pointer-events: none;
+  user-select: none;
+}
+
+.desk[data-tool="select"] .shape-mark:hover .shape-letters,
+.shape-mark.is-prehover .shape-letters,
+.shape-mark.is-selected .shape-letters {
+  fill: var(--select);
+}
+
+.plan-casing .shape-letters {
+  display: none;
+}
+
+/* Outside Viewport mode a click on a Device picks the Viewport's frame (frame-pick.ts), so the hand
+   that says "click picks this" stays off it (real-user audit, Nov 17: pointer over a camera, then
+   the click picked the Viewport). */
+.desk:not([data-focus="viewport"]) .device-mark,
+.desk:not([data-focus="viewport"]) .device-mark * {
+  cursor: default;
+}
+
+.viewport-world .device-mark {
+  scale: var(--paper-mark-scale, 1);
+  translate: var(--paper-anchor, 0 0);
+}
+
+.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover,
+.device-mark.is-prehover {
+  outline: 1px solid var(--accent);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+
+.desk[data-focus="viewport"][data-tool="select"] .pathway.is-route-hover,
+.pathway.is-prehover {
+  --pathway: var(--accent) !important;
+}
+
+.opacity-pill {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--hairline-mid);
+  border-radius: 20px;
+  padding: 5px 10px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.opacity-pill:hover,
+.opacity-pill[aria-expanded="true"] {
+  background: var(--fill);
+}
+
+.opacity-pill span,
+.opacity-pop output {
+  font-variant-numeric: tabular-nums;
+}
+
+.opacity-pop {
+  min-width: 180px;
+  padding: 12px;
+}
+
+.opacity-pop-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
 }

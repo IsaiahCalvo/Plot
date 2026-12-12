@@ -1,6 +1,7 @@
 export const STRIP_WIDTH_IN = 22.9;
 export const STRIP_HEIGHT_IN = 2.32;
-export const STRIP_RIGHT_IN = 0.48;
+/** The strip ends 19.6 pt from the paper's right edge on 11x17, as Schneider's does (x 1128.4 to 1204.4 pt). */
+export const STRIP_RIGHT_IN = 0.05;
 export const STRIP_INSET_Y_IN = 0.55;
 export const STRIP_GAP_IN = 0.14;
 export const BRAND_WIDTH_IN = 4.05;
@@ -36,7 +37,7 @@ export const TITLE_STRIP_BOXES = {
 
 export const METADATA_FIELDS = [
   { key: "systemsDescription", label: "Systems Description", editable: true },
-  { key: "sheetInSet", label: "Sheet in Set", editable: false },
+  { key: "sheetInSet", label: "Page in Set", editable: false },
   { key: "drawingSize", label: "Drawing Size", editable: false },
   { key: "drawingNumber", label: "Drawing Number", editable: false },
   { key: "drawingScale", label: "Drawing Scale", editable: false },
@@ -50,6 +51,7 @@ export const TITLE_FIELDS = [
 ] as const;
 
 export const COMPANY_FIELDS = [
+  { key: "companyName", label: "Company", editable: true },
   { key: "companyAddress", label: "Address", editable: true },
   { key: "companyPhone", label: "Phone", editable: true },
   { key: "companySite", label: "Site", editable: true },
@@ -115,7 +117,7 @@ function revisionFieldSpecs(): readonly TitleBlockFieldSpec[] {
  */
 export const STRIP_FIELD_ORDER: readonly TitleBlockFieldSpec[] = [
   { name: "systemsDescription", label: "Systems Description", kind: "text", wraps: true },
-  { name: "sheetInSet", label: "Sheet in Set", kind: "readonly", wraps: false },
+  { name: "sheetInSet", label: "Page in Set", kind: "readonly", wraps: false },
   { name: "drawingNumber", label: "Drawing Number", kind: "readonly", wraps: false },
   { name: "drawingSize", label: "Drawing Size", kind: "readonly", wraps: false },
   { name: "drawingScale", label: "Drawing Scale", kind: "readonly", wraps: false },
@@ -125,12 +127,22 @@ export const STRIP_FIELD_ORDER: readonly TitleBlockFieldSpec[] = [
   { name: "drawingTitle", label: "Drawing Title", kind: "text", wraps: false },
   { name: "forRecord", label: "For Record", kind: "flag", wraps: false },
   ...revisionFieldSpecs(),
+  { name: "companyName", label: "Our Company", kind: "text", wraps: false },
   { name: "companyAddress", label: "Our Address", kind: "text", wraps: false },
   { name: "companyPhone", label: "Phone", kind: "text", wraps: false },
   { name: "companySite", label: "Website", kind: "text", wraps: false },
   { name: "legalLine", label: "Legal", kind: "text", wraps: false },
 ];
 
+/**
+ * The job number, under the address. It is not in `STRIP_FIELD_ORDER`: that
+ * list is what every strip prints, and this line prints only when the job has
+ * a number (decision 7). In Title block mode it is a field like the others,
+ * and Tab reaches it after the address, where it sits.
+ */
+export const JOB_NUMBER_FIELD: TitleBlockFieldSpec = { name: "jobNumber", label: "Job Number", kind: "text", wraps: false };
+
 export function fieldSpec(name: string): TitleBlockFieldSpec | null {
+  if (name === JOB_NUMBER_FIELD.name) return JOB_NUMBER_FIELD;
   return STRIP_FIELD_ORDER.find((spec) => spec.name === name) ?? null;
 }

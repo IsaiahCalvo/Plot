@@ -1,0 +1,26 @@
+// W5b: Ctrl+K for a Block, and placing a Library symbol (click vs drag, repeat).
+import { open, shot, log, wait, click, clickXY, drag, type, key, tally, t0, secs } from "./lib.mjs";
+const { browser, page, errors } = await open();
+await page.click('[data-open-path*="Maple"]'); await wait(page, 2000);
+await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+await page.keyboard.press("Control+k"); await wait(page, 300); await page.keyboard.type("camera"); await wait(page, 300);
+await shot(page, "w5b-1-ctrlk-camera");
+await page.keyboard.press("Tab"); await wait(page, 200);
+log("ctrl+k after Tab (Blocks tab?)", await page.evaluate(() => document.querySelector(".command-line, [data-command-line], .cl")?.innerText.replace(/\n/g, " | ")));
+log("ctrl+k camera", await page.evaluate(() => document.querySelector(".command-line, [data-command-line], .cl")?.innerText.replace(/\n/g, " | ")));
+await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+if (!(await page.locator('[data-left-pane="stencil"]:not([hidden])').count())) await page.click('[aria-label="Stencil"]'); await wait(page, 300);
+await page.click('text=Libraries'); await wait(page, 500);
+await page.locator("input[data-library-search]").fill("desk"); await wait(page, 400);
+const tile = page.locator(".left-panel [data-symbol-id]:visible").first();
+log("tile", await tile.getAttribute("title").catch(() => null));
+const T = t0();
+await tile.click(); await wait(page, 300);
+log("after click tile", await page.evaluate(() => ({ toast: document.querySelector(".toast")?.innerText, status: document.querySelector(".left-panel .lib-status, [data-library-status]")?.innerText })));
+await page.mouse.click(700, 330); await wait(page, 500);
+log("after click plan", await page.evaluate(() => ({ toast: document.querySelector(".toast")?.innerText, sel: document.querySelector(".props-panel")?.innerText.split("\n").slice(0, 5).join(" / ") })));
+await page.mouse.click(760, 330); await wait(page, 500);
+log("second click plan (still armed?)", await page.evaluate(() => ({ toast: document.querySelector(".toast")?.innerText, n: document.querySelectorAll("[data-symbol-instance], [data-shape-id]").length })));
+await shot(page, "w5b-2-placed-desk");
+log("time", secs(T)); log("errors", errors);
+await browser.close();

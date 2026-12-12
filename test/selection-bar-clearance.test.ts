@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { unobstructedBarSpot } from "../src/sheet/selection-bar-pick.ts";
+
+describe("selection bar clearance", () => {
+  const view = { left: 0, top: 0, right: 600, bottom: 400 };
+  const mark = { left: 220, top: -30, right: 380, bottom: 440 };
+  const preferred = { left: 240, top: 345 };
+
+  it("keeps the entire selected mark and the handles on either side available", () => {
+    const handle = { left: 380, top: 315, right: 426, bottom: 382 };
+    const spot = unobstructedBarSpot(preferred, view, [mark, handle], 120, 36, 8);
+    expect(spot).toBeTruthy();
+    for (const r of [mark, handle]) {
+      expect(spot!.left + 120 <= r.left - 8 || spot!.left >= r.right + 8
+        || spot!.top + 36 <= r.top - 8 || spot!.top >= r.bottom + 8).toBe(true);
+    }
+  });
+  it("hides when there is no room on any side", () => {
+    expect(unobstructedBarSpot(preferred, view, [view], 120, 36, 8)).toBeNull();
+  });
+});

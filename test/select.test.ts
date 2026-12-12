@@ -24,6 +24,7 @@ import {
   type PickItem,
 } from "../src/document/select.ts";
 import { makePng } from "./underlay-fixtures.ts";
+import { withoutDefaultNotes } from "./bare-sheet.ts";
 
 const temps: string[] = [];
 
@@ -40,8 +41,9 @@ afterEach(() => {
 });
 
 function withSheet() {
+  // These tests read snap and pick geometry off a 1.1 in symbol.
   return applyAction({
-    document: createProject({ name: "Adelphi Site" }),
+    document: applyAction({ document: createProject({ name: "Adelphi Site" }), action: { type: "setSymbolStyle", symbolSizeIn: 1.1 } }),
     action: { type: "createSheet", section: "B", buildingFloor: 2 },
   });
 }
@@ -269,7 +271,7 @@ describe("Resize", () => {
     document = drop(document, "block-c", 8, 4);
     document = drop(document, "block-d", 12, 4);
     document = placeUnderlay(document);
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
     const before = findSheet(document, "B1")!;
     const underlay = before.viewport.underlay?.placement;
     document = applyAction({
@@ -291,7 +293,7 @@ describe("Resize", () => {
     let document = drop(withSheet(), "block-c", 4, 4);
     document = drop(document, "block-d", 8, 4);
     document = placeUnderlay(document);
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
     const before = findSheet(document, "B1")!;
     const first = document.devices[0]!;
     const width = first.placement.kind === "placed" ? first.placement.widthIn : 0;
@@ -306,7 +308,7 @@ describe("Resize", () => {
     expect(document.devices[0]?.placement).toMatchObject({ kind: "placed", widthIn: width * 2 });
     expect(() =>
       applyAction({ document, action: { type: "resizeSheetByRatio", sheetId: "B1", ratio: 0 } }),
-    ).toThrow(/greater than zero/);
+    ).toThrow(/above 0/);
     expect(() =>
       applyAction({ document, action: { type: "resizeSheetByRatio", sheetId: "B1", ratio: 80 } }),
     ).toThrow(/too large/);
@@ -325,7 +327,9 @@ describe("Layers", () => {
       action: { type: "setSheetLayerHidden", sheetId: "B1", layerId: LAYER_CAMERAS, hidden: true },
     });
     expect(document.devices[0]?.name).toBe("C-2-01");
+    // The first camera turned View cones on (Noor-Ul-Iman 7).
     expect(findSheet(document, "B1")?.layerStates).toEqual([
+      { layerId: "layer-view-cones", hidden: false, locked: false },
       { layerId: LAYER_CAMERAS, hidden: true, locked: false },
     ]);
     document = applyAction({
@@ -340,7 +344,7 @@ describe("Layers", () => {
 
   it("locks a Layer so those items cannot move or resize", () => {
     let document = drop(withSheet(), "block-c", 4, 4);
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
     document = placeUnderlay(document);
     document = applyAction({
       document,
@@ -403,6 +407,7 @@ describe("save and open", () => {
     expect(opened.devices[0]?.placement).toMatchObject({ kind: "placed", widthIn: 2.4, heightIn: 1.8 });
     expect(opened.devices[0]?.name).toBe("C-2-01");
     expect(findSheet(opened, "B1")?.layerStates).toEqual([
+      { layerId: "layer-view-cones", hidden: false, locked: false },
       { layerId: LAYER_CAMERAS, hidden: true, locked: true },
     ]);
   });
@@ -452,41 +457,33 @@ describe("the marquee, with modifiers", () => {
     expect(crossing.items.length).toBeGreaterThanOrEqual(1);
   });
 
-  it("replaces the selection when he holds nothing", () => {
+  // AutoCAD (Autodesk, To Select Objects; PICKADD 2): a drag adds, Shift-drag takes away, Alt does nothing.
+  it("adds to the selection with a plain drag", () => {
     const { ids, run } = band({ x0: 3.2, x1: 4.8 });
     const result = run({ existing: [{ kind: "device", id: ids[2]! }] });
-    expect(result.items).toEqual([{ kind: "device", id: ids[0]! }]);
-  });
-
-  it("adds to the selection when he holds Shift", () => {
-    const { ids, run } = band({ x0: 3.2, x1: 4.8 });
-    const result = run({ existing: [{ kind: "device", id: ids[2]! }], modifiers: { shiftKey: true } });
     expect(result.items).toHaveLength(2);
     expect(result.items).toContainEqual({ kind: "device", id: ids[2]! });
   });
 
-  it("takes away from the selection when he holds Alt", () => {
+  it("takes away from the selection when he holds Shift", () => {
     const { ids, run } = band({ x0: 3.2, x1: 4.8 });
     const existing: PickItem[] = [
       { kind: "device", id: ids[0]! },
       { kind: "device", id: ids[2]! },
     ];
-    const result = run({ existing, modifiers: { altKey: true } });
+    const result = run({ existing, modifiers: { shiftKey: true } });
     expect(result.items).toEqual([{ kind: "device", id: ids[2]! }]);
   });
 
-  it("lets Alt win when he holds both", () => {
+  it("does nothing different with Alt", () => {
     const { ids, run } = band({ x0: 3.2, x1: 4.8 });
-    const result = run({
-      existing: [{ kind: "device", id: ids[0]! }],
-      modifiers: { shiftKey: true, altKey: true },
-    });
-    expect(result.items).toEqual([]);
+    const result = run({ existing: [{ kind: "device", id: ids[2]! }], modifiers: { altKey: true } });
+    expect(result.items).toHaveLength(2);
   });
 
-  it("never lists the same thing twice after a Shift union", () => {
+  it("never lists the same thing twice after a drag", () => {
     const { ids, run } = band({ x0: 3.2, x1: 4.8 });
-    const result = run({ existing: [{ kind: "device", id: ids[0]! }], modifiers: { shiftKey: true } });
+    const result = run({ existing: [{ kind: "device", id: ids[0]! }] });
     expect(result.items).toEqual([{ kind: "device", id: ids[0]! }]);
   });
 

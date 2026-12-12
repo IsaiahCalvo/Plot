@@ -3,18 +3,41 @@
 
    1. tokens.css       version 2 design tokens (DESIGN.md). Always first.
    2. base.css         resets, the legacy palette, generic form controls.
+      scroll.css       the one scroll area (every scrollbar in the app).
+      components.css   the shared components (button, segmented, tabs), before panels.css.
    3. chrome.css       W1 — title bar, tool bar, rails, dock, tabs, dialogs.
    4. desk.css         W2 — desk, paper, camera, scroll, underlay, calibrate.
    5. draw.css         W3 — draw preview, selection, handles, paper layers.
    6. title-block.css  W4 — the printed strip and its edit layer.
    7. responsive.css   the legacy phone overrides. Last, so they still win.
+   8. states.css       hover, pressed, focus, disabled and drag for every
+                       control (docs/suite/SUITE-RULES.md). After everything.
 
    One workstream owns one file. Nobody edits a file they do not own. */
 
 @import "./tokens.css";
 @import "./base.css";
+@import "./scroll.css";
 @import "./chrome.css";
 @import "./desk.css";
 @import "./draw.css";
+@import "./handles.css";
 @import "./title-block.css";
+@import "./edit-mode.css";
+@import "./title-block-expand.css";
+@import "./components.css";
+@import "./panels.css";
+@import "./edit.css";
+@import "./annotate.css";
+@import "./workflow.css";
+@import "./workflow-find.css";
+@import "./page-card.css";
+@import "./right-rail.css";
+@import "./suite.css";
+@import "./job-templates.css";
+@import "./skeleton.css";
+@import "./empty-states.css";
+@import "./account.css";
 @import "./responsive.css";
+@import "./fold.css";
+@import "./states.css";

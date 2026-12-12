@@ -1,0 +1,11 @@
+import { createRequire } from 'module'; const require = createRequire(import.meta.url); const { chromium } = require('playwright');
+const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+const p = await b.newPage({ viewport: { width: 1600, height: 1000 } });
+await p.goto('http://127.0.0.1:5173/?plot=' + encodeURIComponent('Fort Lee BOE/Fort Lee BOE School No. 2 Annex.plt'));
+await p.waitForTimeout(10000);
+await p.getByText('B02', { exact: true }).locator('visible=true').first().click(); await p.waitForTimeout(3000);
+await p.getByText('More', { exact: true }).locator('visible=true').first().click(); await p.waitForTimeout(1500);
+await p.screenshot({ path: '/tmp/claude-0/flw/desk4.png' });
+await p.getByText('B01', { exact: true }).locator('visible=true').first().click(); await p.waitForTimeout(3000);
+await p.screenshot({ path: '/tmp/claude-0/flw/desk5.png' });
+await b.close();

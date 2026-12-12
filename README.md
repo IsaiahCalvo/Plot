@@ -44,3 +44,24 @@ UI clicks and tests call the same document functions:
 - `issuePlot` / `renderIssuePdf`
 
 A PLT is versioned JSON (`kind: "plot.plt"`, `version: 1`) with a Project and lettered Sections A–Z. Unused letters are empty slots. A Sheet stores its Template (Arch D paper), title-block fields, and building floor. `Sheet in Set` counts Eastern DataComm-authored Sheets only. Drawing Scale is `None` until two points on the Underlay are calibrated to a typed length. The title-block field then shows a human-readable scale such as `1/8" = 1'-0"` or `1" = 10'-0"`. A Device is a numbered drop of a Block. The plan label is only that name. Cable and Typical stay reserved and are not drawn. Notes live in page space as `Note:` plus a numbered list. Markers live in the Viewport and show the list number. The puff on a Marker is not the Cloud tool.
+
+### Hosted sign-in
+
+Set `VITE_TURNSTILE_SITE_KEY` in the Plot Pages build to enable the
+challenge in the password sign-in dialog. The site key must allow
+`plot.kalvoe.com`, and Survey Auth must validate it with its matching secret.
+
+### Plot cloud jobs from MCP
+
+Set `KALVOE_AGENT_TOKEN` in the MCP server environment, or start
+`plot mcp --token <token>`. Use `plot_cloud_list_jobs` to get a job ID,
+`plot_cloud_pull_job` to write a new local `.plt`, and the usual CAD
+tools with that local file path. Cloud file paths must stay inside the Plot
+jobs root. Relative paths start in that folder. `plot_cloud_push_job` replaces
+the selected cloud job's file. Coordinate edits before pushing. Survey's file commit uses
+the latest completed upload and does not change the job metadata revision.
+
+A Supabase user access JWT works with Survey's existing Plot API. A scoped
+`sat_` token needs Survey to accept it in `plot-job-file` for list, download,
+upload and commit, with scope and project role checks. Survey's current
+endpoint uses Supabase JWTs. MCP never uses the browser sign-in challenge.

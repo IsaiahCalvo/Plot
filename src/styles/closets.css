@@ -1,0 +1,184 @@
+/* The Closets panel (closets-pane.ts): one card per closet, then the
+   selection, floor rules, riser filter and buildings. Rayon density: 12px
+   type, 28px fields, 8px gaps. */
+.clo-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+
+.clo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.clo-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) 0;
+  border-bottom: var(--bd-hairline);
+}
+
+.clo-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.clo-row .pp-input,
+.clo-row .pp-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.clo-head .pp-input input {
+  font-weight: 600;
+}
+
+.clo-grid {
+  display: grid;
+  grid-template-columns: 1fr 56px 1fr;
+  column-gap: 6px;
+  row-gap: 2px;
+}
+
+.clo-cap {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  flex: 0 0 auto;
+}
+
+.clo-facts {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+.clo-main[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+.clo-bb {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.clo-bb-row {
+  display: grid;
+  grid-template-columns: auto 1fr 76px 28px;
+  align-items: center;
+  gap: 6px;
+}
+
+.clo-bb-to {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+.clo-bb-by {
+  grid-column: 1;
+}
+
+.clo-bb-add {
+  align-self: flex-start;
+}
+
+.clo-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.clo-floor-row {
+  display: grid;
+  /* The choice takes the room: "Nearest (MDF (120))" fits whole beside "1st Floor". */
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: 6px;
+}
+
+.clo-floor-name {
+  font-size: var(--text-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clo-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-3);
+}
+
+/* The dialogs' checkbox (.p-check): 16px box, the accent tick, 28px row. */
+.clo-check {
+  display: inline-flex;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/* A native checkbox greys itself when it can't be used. */
+.clo-check input:disabled {
+  cursor: not-allowed;
+}
+
+/* Show on plan: the closet's tag rides the cursor until a click sets it down
+   (closet-insert.ts, AutoCAD's INSERT). */
+.closet-insert-ghost {
+  position: fixed;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 1px dashed var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.is-closet-inserting [data-viewport] {
+  cursor: crosshair;
+}
+
+/* A closet the G Pages draw but the job has not added yet: its name, its gear, and Add it. */
+.clo-found {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--sp-2);
+  margin: var(--sp-1) 0;
+  padding: var(--sp-2);
+  border-radius: var(--r-control);
+  background: var(--fill);
+}
+
+.clo-found-name {
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.clo-found .ty-hint {
+  grid-column: 1;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clo-found .p-btn {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  background: var(--chrome);
+}
+
+.clo-found .p-btn:hover {
+  background: var(--fill-2);
+}

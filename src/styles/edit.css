@@ -1,0 +1,449 @@
+/* Edit commands, the canvas right-click menu and the minimap
+   (src/sheet/edit-*.ts, context-menu.ts, minimap.ts). Rayon's numbers from
+   docs/research/rayon-live-study.md sections 4 and 6. */
+
+/* The pill he is typing into, even before the field has focus. */
+.arg-pill.is-active {
+  border-color: var(--accent);
+  color: var(--ink-body);
+}
+
+.edit-args .arg-pill {
+  width: 116px;
+}
+
+.edit-args .arg-pill:first-child {
+  width: 143px;
+}
+
+/* "feet, or 6"" was cut to "feet, or" between the label and the unit. */
+.edit-args .arg-pill.has-hint {
+  width: 184px;
+}
+
+#app .seg-icon {
+  justify-content: center;
+  width: 26px;
+  padding: 0;
+}
+
+/* Rubber band and ghost: interface, not drawing. */
+.edit-overlay {
+  z-index: 8;
+}
+
+.edit-band {
+  fill: none;
+  stroke: var(--select);
+}
+
+.edit-ghost {
+  fill: none;
+  stroke: var(--select);
+  opacity: 0.7;
+}
+
+.edit-ghost rect,
+.edit-ghost circle {
+  fill: none;
+}
+
+/* Two-point Break: the piece that will go. */
+.edit-cut {
+  fill: none;
+  stroke: var(--error);
+  opacity: 0.85;
+}
+
+.edit-marquee {
+  fill: color-mix(in srgb, var(--accent) 4%, transparent);
+  stroke: color-mix(in srgb, var(--accent) 45%, white);
+}
+
+/* --- right-click menu: 200 wide, Survey's corners and 13 px rows (KAL-792) -- */
+
+/* The selection bar's Typical list: long Typical names show whole. */
+.canvas-menu.is-wide {
+  width: 300px;
+}
+
+/* The tab strip's list of every Page: "G05 · Cable Schedule 2 of 2, Intercom Schedule" shows whole. */
+.canvas-menu.is-wide.sheet-list-menu {
+  width: 360px;
+}
+
+.canvas-menu {
+  position: fixed;
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  /* 220: each row's 14 px glyph and its 10 px gap (KAL-792) left room for "Paste in place" and its keys. */
+  width: 220px;
+  padding: 4px;
+  border-radius: var(--r-menu);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font: var(--menu-font);
+  letter-spacing: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Survey's menu entrance: 100ms ease-out. */
+  animation: canvas-menu-in var(--motion-menu) var(--ease-out);
+}
+
+@keyframes canvas-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-menu {
+    animation: none;
+  }
+}
+
+.canvas-menu .menu-item {
+  display: flex;
+  align-items: center;
+  /* Survey's row: a 14 px glyph, 10 px before the words (KAL-792). */
+  gap: var(--menu-item-gap);
+  width: 100%;
+  height: 28px;
+  padding: 0 var(--menu-item-pad-x);
+  border: 0;
+  border-radius: var(--r-menu-row);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+  transition: none;
+}
+
+/* A menu with a tick or a dash on some rows lines every label up, as Rayon's checked menus do. */
+.canvas-menu .menu-item span.menu-tick-space {
+  flex: 0 0 14px;
+}
+
+.canvas-menu .menu-item:hover:not(:disabled),
+.canvas-menu .menu-item:focus-visible,
+.canvas-menu .menu-item[aria-expanded="true"] {
+  background: var(--fill-2);
+  outline: none;
+}
+
+/* Opened by the mouse, the first row holds the keys but looks like the rest:
+   no fill and no focus ring. After Esc or another key, Chrome counted the
+   focus as from the keys and drew the ring round "Select all" (polish 3). */
+.canvas-menu.by-pointer .menu-item:focus-visible:not(:hover) {
+  background: transparent;
+  box-shadow: none;
+}
+
+.canvas-menu .menu-item:disabled {
+  color: var(--ink-off);
+}
+
+.canvas-menu .menu-item span {
+  flex: 1 1 auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.canvas-menu .menu-item .ic {
+  flex: 0 0 auto;
+  color: var(--ink-muted);
+}
+
+/* An off row dims its glyph with its words; Delete's glyph is red with them. */
+.canvas-menu .menu-item:disabled .ic,
+.canvas-menu .menu-item.is-danger:not(:disabled) .ic {
+  color: inherit;
+}
+
+.canvas-menu [data-canvas-sub] .ic:last-child {
+  color: var(--ink-muted);
+  transform: rotate(-90deg);
+}
+
+.canvas-menu kbd {
+  flex: 0 0 auto;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+
+/* A phone has no keyboard to press them with. */
+@media (max-width: 767px) {
+  .canvas-menu kbd {
+    display: none;
+  }
+}
+
+.canvas-menu .menu-rule {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--hairline-mid);
+}
+
+.canvas-menu .submenu {
+  position: absolute;
+  left: calc(100% + 2px);
+}
+
+/* --- minimap: 180 x 120, top-right, 8px inset, radius 9 ---------------
+   It sits under the Sheet tabs: a full tab row reaches the right edge, and the
+   minimap used to cover its last tabs and the Views button. */
+
+.minimap {
+  position: absolute;
+  top: 46px;
+  right: 8px;
+  z-index: 300;
+  width: 180px;
+  height: 120px;
+  border-radius: 9px;
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+  cursor: pointer;
+  /* Its host lets clicks through to the desk; the minimap itself takes them. */
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.minimap.is-frozen {
+  cursor: default;
+}
+
+.minimap svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.minimap .mm-paper {
+  fill: var(--fill);
+  stroke: var(--hairline-strong);
+}
+
+.minimap .mm-lines {
+  fill: none;
+  stroke: var(--hairline-strong);
+  stroke-width: 0.8;
+}
+
+.minimap .mm-thing {
+  fill: var(--hairline-strong);
+}
+
+.minimap .mm-view {
+  fill: none;
+  stroke: var(--accent);
+}
+
+.is-phone .minimap {
+  display: none;
+}
+
+/* --- selection bar: Rayon's 38px card, radius 12, padding 5 5 5 6, gap 4 -- */
+
+.selection-bar {
+  position: absolute;
+  z-index: 290;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: var(--h-bar);
+  padding: 3px 3px 3px 8px;
+  border-radius: var(--r-dock);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+  letter-spacing: var(--tracking-ui);
+  color: var(--ink-strong);
+  white-space: nowrap;
+  /* Only its buttons take clicks: a Device or the paper under its words stays clickable. */
+  pointer-events: none;
+  /* Menu motion, as the text bar (text-edit-bar.css): in at once from 8px on
+     the side of the pick; a still copy fades out as it goes (leave-fade.ts). */
+  --sel-bar-from: 8px;
+  animation: sel-bar-in var(--motion-menu) var(--ease-out) both;
+}
+
+.selection-bar.is-below {
+  --sel-bar-from: -8px;
+}
+
+@keyframes sel-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--sel-bar-from));
+  }
+}
+
+/* Sheet mode's frame pick says how to get to the Devices (frame-pick.ts): the selection bar's card, words only. */
+.frame-pick-hint {
+  position: fixed;
+  z-index: 290;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: var(--h-bar);
+  padding: 5px 10px;
+  border-radius: var(--r-dock);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+  letter-spacing: var(--tracking-ui);
+  font-weight: var(--weight-medium);
+  color: var(--ink-strong);
+  white-space: nowrap;
+  pointer-events: none;
+  /* Back in after a menu shuts: fades on the menu's own time, never pops (PR 871 walk). */
+  transition: opacity var(--motion-menu) var(--ease-out), visibility 0s;
+}
+
+.frame-pick-how {
+  margin-left: var(--sp-1);
+  font-weight: var(--weight-regular, 400);
+  opacity: 0.6;
+}
+
+/* Most dialogs sit in their slot's .dialog-host, not on the body: the words stayed over the Issue dialog's title and close X (#822). */
+body:has(> .dialog-backdrop, .dialog-host > .dialog-backdrop) .frame-pick-hint {
+  display: none;
+}
+
+/* An open menu (a page tab's, a head menu) sits under the hint's 290, and the words covered "Open"
+   on the tab menu (PR 863 walk). The hint only says how to get in, so it steps out while one is open. */
+body:has(:is(.popover, [role="menu"]):not([hidden])) .frame-pick-hint {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--motion-menu-exit) var(--ease-in), visibility 0s linear var(--motion-menu-exit);
+}
+
+.selection-bar .sel-bar-btn {
+  pointer-events: auto;
+}
+
+/* A dialog's backdrop (z popover) covers the page; the bar went over it, onto the dialog's buttons. */
+body:has(> .dialog-backdrop, .dialog-host > .dialog-backdrop) .selection-bar {
+  z-index: var(--z-drawer);
+}
+
+.selection-bar[hidden] {
+  display: none;
+}
+
+.sel-bar-words {
+  display: inline-flex;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-1) 0 var(--sp-05);
+  font-weight: var(--weight-medium);
+}
+
+.sel-bar-lead {
+  opacity: 0.6;
+}
+
+/* Why a verb is missing (slice 16): a small muted mark whose tip says it. */
+.sel-bar-why {
+  display: inline-flex;
+  align-items: center;
+  margin-left: calc(-1 * var(--sp-05));
+  opacity: 0.5;
+  pointer-events: auto;
+  cursor: help;
+}
+
+/* Over a table's rows the bar floats on the window, not the canvas (slice 16). */
+.selection-bar.is-floating {
+  position: fixed;
+}
+
+.sel-bar-what {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sel-bar-rule {
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--sp-05);
+  background: var(--hairline-mid);
+}
+
+/* Survey's selection bar (KAL-792): 32 px buttons with 20 px icons, and
+   Delete wears the danger red at rest, not only on hover. */
+#app .sel-bar-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-control);
+  background: transparent;
+  transition: none;
+}
+
+#app .sel-bar-btn .ic {
+  width: 20px;
+  height: 20px;
+}
+
+#app .sel-bar-btn[data-sel-bar="delete"] {
+  color: var(--error);
+}
+
+#app .sel-bar-btn:hover {
+  background: var(--fill);
+}
+
+#app .sel-bar-btn[data-sel-bar="delete"]:hover {
+  color: var(--error);
+}
+
+.is-phone .selection-bar {
+  display: none;
+}
+
+/* The pointer readout steps down under the minimap instead of sitting on it. */
+.has-minimap > .canvas-readout {
+  top: 174px;
+}
+
+/* Viewport mode adds its blue bar under the tabs, with Done at its right end: the minimap
+   steps down once more, or it sat on Done. */
+.region-canvas-top:has(.mode-strip) > .minimap {
+  top: 76px;
+}
+
+.region-canvas-top.has-minimap:has(.mode-strip) > .canvas-readout {
+  top: 204px;
+}
+
+/* The Align row in the right panel: six 24px icon toggles fit the 152px value column. */
+.pp-align {
+  gap: 0;
+}
+
+#app .pp-align .seg-item {
+  width: 25px;
+  padding: 0;
+  justify-content: center;
+}
+
+#app .pp-align .seg-item:hover {
+  background: var(--chrome);
+}

@@ -1,0 +1,11 @@
+phone tools: []
+drawer tools: ["select","measure","cloud","text","callout","pen","line","erase"]
+armed: text
+after two taps: {"editor":{"value":"","focused":true},"tool":"text"}
+tap away keeps: {"nid":"2535bd39-aeae-4c35-af7a-63f66c82c3aa","text":"IDF 2"}
+tool now: select
+text rect: {"x":150,"y":330,"w":110,"h":40,"cx":205,"cy":350}
+double-tap: {"editor":{"value":"IDF 2","focused":true}}
+edit kept: {"text":"IDF 2A"}
+h-scroll: 0
+errors: ["console: Failed to load resource: the server responded with a status of 404 (Not Found)"]

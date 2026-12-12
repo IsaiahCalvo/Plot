@@ -1,0 +1,703 @@
+import { googleDriveAvailable, googleDriveConnected, disconnectGoogleDrive } from "../shell/google-drive-picker.ts";
+import { connectMicrosoft, disconnectMicrosoft, microsoftConnected } from "./microsoft-drive.ts";
+import { accountRows, accountRowsHtml, accountRowsLoadingHtml } from "./connected-services.ts";
+import type { UserIdentity } from "@supabase/supabase-js";
+/**
+ * KAL-580: the Projects page's sign-in and sharing, wired to the page.
+ *
+ * main.ts hands over a few hooks (paint again, the job list, list the jobs
+ * again, say something) and calls in at three points: the landing's HTML, its
+ * binding, and each fresh job list. Everything else about Survey lives here.
+ */
+import { clearOAuthIntent, saveOAuthIntent } from "./oauth-intent.ts";
+import { bindTurnstile, siteKey, turnstileResponse } from "./turnstile.ts";
+import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
+import { jobIdFor, type SuiteLink } from "../document/suite-link.ts";
+import { getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, cancelProjectInvite, downloadJobFile, inviteToProject, listProjectInvites, onSuiteChange, refreshSuite, removeJob, removeProjectPerson, resendProjectInvite, sendJobs, signIn, signInWithProvider, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile } from "./suite-account.ts";
+import { isEmail, normalizeEmail, type ProjectInviteRole } from "./suite-invites.ts";
+import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, sharedInName, type LocalJob } from "./suite-jobs.ts";
+import { elsewhereHtml, INVITE_MESSAGE_MAX, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type InvitePart, type SuiteDialog } from "./suite-landing.ts";
+import { glideFrom } from "../shell/flip-glide.ts";
+import { reducedMotion } from "../shell/dialog-fade.ts";
+import { motionMs } from "../shell/motion-time.ts";
+
+type Hooks = {
+  paint: () => void;
+  plots: () => readonly LandingPlot[];
+  refreshPlots: () => Promise<void>;
+  status: (words: string, kind?: "ok" | "error") => void;
+  /** True while a job is open: the landing isn't on screen, so it needn't paint. */
+  jobOpen: () => boolean;
+  openPath?: () => string | null;
+};
+
+let hooks: Hooks | null = null;
+let dialog: SuiteDialog | null = null;
+let inviteListRequest = 0;
+let sending = false;
+const told = new Set<string>();
+/** KAL-581: when each job can next upload, and why uploads stopped this session. */
+const nextUploadAt = new Map<string, number>();
+const noUpload = new Set<string>();
+let uploadsOff = false;
+const UPLOAD_EVERY_MS = 5 * 60_000;
+const UPLOAD_RETRY_MS = 15_000;
+/** Jobs being copied to this computer, so a second click waits. */
+const copying = new Set<string>();
+
+/** New Project's "Share in" pick: kept here, as every paint draws the dialog afresh. */
+let createChoice = "";
+
+/** The hosted demo turns Survey off: it has no job files on disk to share. */
+function suiteOff(): boolean {
+  return (globalThis as { plotSuiteOff?: boolean }).plotSuiteOff === true;
+}
+
+export async function startSuiteLanding(input: Hooks): Promise<void> {
+  if (suiteOff()) return;
+  hooks = input;
+  let was = "";
+  let shown = "";
+  onSuiteChange((next) => {
+    // An open job paints too when who is signed in changes: its header's account button and Settings show it.
+    const who = `${next.ready}|${next.email ?? ""}|${next.jobs.map((job) => job.fileKey).join("|")}`;
+    if (!input.jobOpen() || who !== shown) input.paint();
+    shown = who;
+    // Send when Plot comes online or someone signs in, not on every fresh list.
+    const now = next.online && next.email ? next.email : "";
+    if (now && now !== was) void sendShared();
+    was = now;
+  });
+  window.addEventListener("online", () => void refreshSuite());
+  // A job saved in the desk sends its new details within a minute, page or not — skip while hidden to avoid background disk/network churn.
+  let lastPeriodicSyncAt = Date.now();
+  const runPeriodicSync = () => {
+    if (typeof document !== "undefined" && document.hidden) return;
+    lastPeriodicSyncAt = Date.now();
+    void sendShared(true);
+  };
+  window.setInterval(runPeriodicSync, 60_000);
+  const syncOnReturn = async () => {
+    if (document.hidden) return;
+    await syncSuiteSession();
+    if (!document.hidden && Date.now() - lastPeriodicSyncAt >= 60_000) runPeriodicSync();
+  };
+  const onReturn = () => { void syncOnReturn().catch(() => undefined); };
+  window.addEventListener("focus", onReturn);
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", onReturn);
+  await startSuite();
+}
+
+/** The landing's account parts, for renderLandingDeskHtml. */
+export function landingAccount(projectId: string | null = null): {
+  barHtml: string; noteHtml: string; afterHtml: string; projects: ReturnType<typeof suiteState>["projects"]; elsewhere?: ReturnType<typeof jobsElsewhere>; rows?: LandingSuite;
+} {
+  if (!hooks) return { barHtml: "", noteHtml: "", afterHtml: "", projects: [] };
+  const suite = suiteState();
+  const local = (hooks?.plots() ?? []) as readonly LocalJob[];
+  if (!suite.email) return { barHtml: suiteBarHtml(suite), noteHtml: suiteNoteHtml(suite), afterHtml: "", projects: [] };
+  const elsewhere = jobsElsewhere(local, suite.jobs, suite.projects);
+  return {
+    barHtml: suiteBarHtml(suite),
+    noteHtml: suiteNoteHtml(suite),
+    afterHtml: elsewhereHtml(projectId ? elsewhere.filter((job) => job.projectId === projectId) : elsewhere),
+    elsewhere,
+    projects: suite.projects,
+    rows: { sharedIn: (plot) => sharedInName(plot as LocalJob, suite.projects) },
+  };
+}
+
+export function landingRows(): LandingSuite | undefined {
+  return landingAccount().rows;
+}
+
+export function suiteDialogNow(): string {
+  return suiteDialogHtml(dialog, suiteState().projects);
+}
+
+/**
+ * The save of each shared job this computer last knew Survey to hold (suite-jobs.ts `KnownSaves`), kept in this
+ * browser so a copy that fell behind another computer's save is never sent over it (tester report #681).
+ */
+const KNOWN_KEY = "plot.suite.knownSaves";
+function knownSaves(): Map<string, string> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KNOWN_KEY) ?? "{}") as Record<string, unknown>;
+    return new Map(Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+  } catch {
+    return new Map();
+  }
+}
+function knowSave(jobId: string, revision: string | null): void {
+  if (!revision) return;
+  const known = knownSaves();
+  if (known.get(jobId) === revision) return;
+  known.set(jobId, revision);
+  try {
+    localStorage.setItem(KNOWN_KEY, JSON.stringify(Object.fromEntries(known)));
+  } catch {
+    // Storage off: the check falls back to comparing save times.
+  }
+}
+/** Each newer save asked about once a session, not again every minute. */
+const askedBehind = new Set<string>();
+
+/** Send the shared jobs Survey's list is missing or holds an older save of. */
+export async function sendShared(listAgain = false): Promise<void> {
+  const suite = suiteState();
+  if (!hooks || sending || !suite.email || !suite.online) return;
+  sending = true;
+  try {
+    const plots = listAgain ? await listQuietly() : hooks.plots();
+    const local = plots as readonly LocalJob[];
+    for (const jobId of jobsToTakeOut(local, suite.jobs, suite.projects)) await removeJob(jobId);
+    // A save Survey already holds is one this copy grew from.
+    for (const job of local) {
+      const there = job.share?.suite ? suite.jobs.find((each) => each.id === job.share!.suite!.jobId) : undefined;
+      if (there?.revision && there.revision === job.share!.revision) knowSave(there.id, there.revision);
+    }
+    // The list read up to a minute ago can miss a save another computer sent since: read it again before any send,
+    // so a copy is never sent over a save the old list didn't show (tester report #681, Codex's stale-list case).
+    let sends = jobsToSend(local, suite.jobs, suite.projects, knownSaves());
+    if (sends.length > 0) {
+      await refreshSuite();
+      const fresh = suiteState();
+      sends = fresh.online ? jobsToSend(local, fresh.jobs, fresh.projects, knownSaves()) : [];
+    }
+    const failed = await sendJobs(sends);
+    for (const send of sends) if (!failed.some((each) => each.path === send.path)) knowSave(send.row.p_id, send.row.p_revision);
+    const behind = jobsBehind(local, suiteState().jobs, suiteState().projects, knownSaves()).find((each) => !askedBehind.has(`${each.jobId}\n${each.theirs.revision}`));
+    if (behind && !dialog) {
+      askedBehind.add(`${behind.jobId}\n${behind.theirs.revision}`);
+      setDialog({ kind: "behind", jobId: behind.jobId, name: behind.name, savedAt: behind.theirs.savedAt, busy: false });
+    }
+    // Each failure is said once, not again every minute.
+    const fresh = failed.filter((each) => !told.has(`${each.path}\n${each.problem}`));
+    for (const each of fresh) told.add(`${each.path}\n${each.problem}`);
+    if (fresh.length > 0) hooks.status(`${fresh[0]!.path} isn't shared yet: ${fresh[0]!.problem}`, "error");
+    await uploadFiles(local);
+  } finally {
+    sending = false;
+  }
+}
+
+/** Put each shared job's newest save online. Failed uploads can retry sooner than successful ones. */
+async function uploadFiles(local: readonly LocalJob[]): Promise<void> {
+  const suite = suiteState();
+  for (const file of filesToUpload(local, suite.jobs, suite.projects)) {
+    if (uploadsOff || noUpload.has(file.jobId) || Date.now() < (nextUploadAt.get(file.jobId) ?? 0)) continue;
+    const text = await readRaw(file.path);
+    if (text === null) continue;
+    const answer = await uploadJobFile(file.jobId, file.revision, text);
+    if (answer.stored) {
+      nextUploadAt.set(file.jobId, Date.now() + UPLOAD_EVERY_MS);
+      continue;
+    }
+    if (!suiteState().email) {
+      hooks?.status(answer.problem, "error");
+      return;
+    }
+    if (answer.stop) {
+      // "Full" and "not set up" hold for every job; the rest for this one.
+      if (/used up|isn't set up/.test(answer.problem)) uploadsOff = true;
+      else noUpload.add(file.jobId);
+      // Not set up is no news to the designer: the job works as it always did.
+      if (/isn't set up/.test(answer.problem)) continue;
+    } else {
+      nextUploadAt.set(file.jobId, Date.now() + UPLOAD_RETRY_MS);
+    }
+    const said = `${file.path}\n${answer.problem}`;
+    if (!told.has(said)) {
+      told.add(said);
+      hooks?.status(answer.problem, "error");
+    }
+  }
+}
+
+async function readRaw(path: string): Promise<string | null> {
+  try {
+    const reply = await fetch("/api/plots/raw", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) });
+    return reply.ok ? await reply.text() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Copy a job shared from another computer into this computer's jobs folder. */
+async function copyHere(jobId: string): Promise<void> {
+  const job = suiteState().jobs.find((each) => each.id === jobId);
+  if (!hooks || !job || copying.has(jobId)) return;
+  copying.add(jobId);
+  hooks.status(`Copying ${job.name} to this computer…`);
+  try {
+    const got = await downloadJobFile(jobId);
+    if ("problem" in got) return hooks.status(got.problem, "error");
+    let document: unknown;
+    try {
+      document = JSON.parse(got.text);
+    } catch {
+      return hooks.status(`${job.name} came back damaged. Ask whoever shared it to save it again.`, "error");
+    }
+    const base = folderFor(job.name);
+    for (const folder of [base, `${base} (2)`, `${base} (3)`]) {
+      const reply = await fetch("/api/plots/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobFolder: folder, fileName: job.fileName.toLowerCase().endsWith(".plt") ? folderFor(job.fileName) : `${folderFor(job.name)}.plt`, document, create: true }),
+      });
+      if (reply.status === 409) continue;
+      if (!reply.ok) {
+        const body = (await reply.json().catch(() => ({}))) as { error?: string };
+        return hooks.status(body.error ?? `Plot couldn't save ${job.name} on this computer.`, "error");
+      }
+      knowSave(jobId, job.revision);
+      await hooks.refreshPlots();
+      return hooks.status(`${job.name} is on this computer now, in the ${folder} folder.`, "ok");
+    }
+    hooks.status(`Plot already has folders named ${base}. Rename one, then copy again.`, "error");
+  } finally {
+    copying.delete(jobId);
+  }
+}
+
+async function listQuietly(): Promise<readonly LandingPlot[]> {
+  try {
+    const reply = await fetch("/api/plots");
+    return reply.ok ? ((await reply.json()) as { plots: LandingPlot[] }).plots : [];
+  } catch {
+    return [];
+  }
+}
+
+function setDialog(next: SuiteDialog | null): void {
+  if (dialog?.kind === "share" && (next?.kind !== "share" || next.invites !== dialog.invites)) inviteListRequest++;
+  dialog = next;
+  hooks?.paint();
+  if (next?.kind === "sign-in") document.querySelector<HTMLInputElement>(next.email ? "#suite-password" : "#suite-email")?.focus();
+  if (next?.kind === "share") document.querySelector<HTMLInputElement>('input[name="suite-share"]:checked')?.focus();
+}
+
+/** True when Plot can reach Survey at all: the hosted demo has no sign-in. */
+export function suiteAvailable(): boolean {
+  return hooks !== null && !suiteOff();
+}
+
+/** The Sign in dialog, from the Projects page or the desk's account menu and Settings. */
+export function openSignIn(): void {
+  if (!suiteAvailable()) return;
+  setDialog({ kind: "sign-in", email: "", error: "", busy: false });
+}
+
+let connectedError = "";
+
+/** Manage the accounts linked to this Kal Voe account: Settings' Connected services (KAL-917). */
+export function openConnectedAccounts(microsoftError = ""): void {
+  connectedError = microsoftError;
+  // Loaded when asked: Settings' modules touch the page, and tests load this file with no page.
+  void import("../shell/settings-window.ts").then(({ openSettings }) => openSettings("connected"));
+}
+
+/** Fills Settings' Connected services: one row per account, one state and one button each. */
+export function fillConnectedServices(pane: HTMLElement): void {
+  const host = pane.querySelector<HTMLElement>("[data-connected-rows]");
+  const status = pane.querySelector<HTMLElement>("[data-connected-status]");
+  if (!host || !status) return;
+  status.textContent = connectedError;
+  connectedError = "";
+  const email = suiteState().email;
+  const paint = (identities: readonly UserIdentity[]): void => {
+    const rows = accountRows({ email, identities, microsoftDrive: microsoftConnected(), googleDrive: googleDriveConnected(), googleShown: googleDriveAvailable() || Boolean(email) });
+    host.innerHTML = accountRowsHtml(rows);
+    host.querySelectorAll<HTMLButtonElement>("[data-account-act]").forEach((button) => button.addEventListener("click", async () => {
+      const row = rows.find((entry) => entry.id === button.dataset.account);
+      if (!row) return;
+      host.querySelectorAll<HTMLButtonElement>("button").forEach((each) => { each.disabled = true; });
+      status.textContent = "";
+      try {
+        if (row.action === "sign-in") {
+          const { closeRailLayers } = await import("../shell/rail-more.ts");
+          closeRailLayers();
+          openSignIn();
+          return;
+        }
+        if (row.action === "link" && row.id === "microsoft") {
+          await connectMicrosoft("account");
+        } else if (row.action === "link") {
+          saveOAuthIntent(window.sessionStorage, window.location.search, hooks?.openPath?.());
+          await linkOAuthProvider("google");
+          return;
+        } else {
+          if (row.drive && row.id === "microsoft") disconnectMicrosoft();
+          if (row.drive && row.id === "google") disconnectGoogleDrive();
+          for (const identity of row.identities) await unlinkIdentityAccount(identity as UserIdentity);
+        }
+      } catch {
+        if (row.action === "link" && row.id === "google") clearOAuthIntent(window.sessionStorage);
+        status.textContent = row.action === "unlink" ? `${row.name} stayed linked. Try again.` : `Plot couldn't link ${row.name}. Try again.`;
+      }
+      fillConnectedServices(pane);
+    }));
+  };
+  if (!email) {
+    paint([]);
+    return;
+  }
+  host.innerHTML = accountRowsLoadingHtml();
+  void getLinkedIdentities().then(paint, () => {
+    paint([]);
+    status.textContent = "Plot couldn't load your sign-in methods. Close Settings and try again.";
+  });
+}
+
+/** Sign out. The job files stay on this computer. */
+export function signOutNow(): void {
+  void signOut().then(() => hooks?.status("Signed out. Your job files stay on this computer.", "ok"));
+}
+
+/**
+ * Share the open job (the desk's Share button): the same Share dialog as a row's on the Projects page.
+ * The job list is read again first, so the dialog knows where the file is shared now.
+ */
+export async function openShareFor(job: { readonly path: string; readonly name: string }): Promise<void> {
+  if (!hooks || !suiteAvailable()) return;
+  if (!suiteState().email) return openSignIn();
+  if (!hooks.plots().some((each) => each.path === job.path)) await hooks.refreshPlots();
+  const plot = hooks.plots().find((each) => each.path === job.path);
+  openShareDialog(job.path, job.name, plot?.share?.suite?.projectId ?? "");
+}
+
+/** The Share dialog, with "Invite people" when the job is already shared in a Project. */
+function openShareDialog(path: string, name: string, projectId: string): void {
+  const project = projectId ? suiteState().projects.find((each) => each.id === projectId) : undefined;
+  const owner = project?.role === "owner";
+  const invites: InvitePart | undefined = project
+    ? { projectId: project.id, projectName: project.name, owner, list: owner ? null : [], email: "", role: "viewer", note: "", error: "", busy: false }
+    : undefined;
+  setDialog({ kind: "share", path, name, choice: projectId, error: "", busy: false, invites });
+  if (owner) void loadInvites(project.id);
+}
+
+/** The Invite part's pieces that glide when the dialog repaints. */
+function invitePartsNow(): HTMLElement[] {
+  if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return [];
+  return [...document.querySelectorAll<HTMLElement>(".suite-invites [data-glide-key]")];
+}
+
+/** A part that wasn't there before (a note, a new row) fades in where it lands. */
+function fadeInPart(el: HTMLElement): void {
+  const ms = motionMs("--motion-panel");
+  if (reducedMotion() || typeof el.animate !== "function" || ms <= 0) return;
+  el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: "cubic-bezier(0.33, 1, 0.68, 1)" });
+}
+
+/** Change the Invite part and paint, keeping the email box in focus. */
+function setInvites(patch: Partial<InvitePart>, projectId: string, focusEmail = true): void {
+  if (dialog?.kind !== "share" || !dialog.invites || dialog.invites.projectId !== projectId) return;
+  // A paint draws the dialog afresh, so put focus back where it was.
+  const active = document.activeElement as HTMLElement | null;
+  const name = active?.getAttribute("name");
+  const again = active?.id ? `#${active.id}` : name ? `[name="${name}"]:checked` : null;
+  // Nothing jumps (SUITE-RULES Motion): read where the parts below the form
+  // stand, paint, then let each glide from there; a new part fades in.
+  const was = new Map<string, { left: number; top: number }>();
+  invitePartsNow().forEach((el) => {
+    const box = el.getBoundingClientRect();
+    was.set(el.dataset.glideKey ?? "", { left: box.left, top: box.top });
+  });
+  // The paint also makes the dialog and the list afresh, back at their tops:
+  // keep where you had them scrolled (the browser trims it if they got shorter).
+  const scrolled = INVITE_SCROLLERS.map((sel) => document.querySelector?.<HTMLElement>(sel)?.scrollTop ?? 0);
+  dialog = { ...dialog, invites: { ...dialog.invites, ...patch } };
+  hooks?.paint();
+  INVITE_SCROLLERS.forEach((sel, i) => {
+    const el = document.querySelector?.<HTMLElement>(sel);
+    if (el && scrolled[i]) el.scrollTop = scrolled[i];
+  });
+  if (was.size) {
+    invitePartsNow().forEach((el) => {
+      const from = was.get(el.dataset.glideKey ?? "");
+      if (from) glideFrom(el, from);
+      else fadeInPart(el);
+    });
+  }
+  if (dialog.invites?.busy) return;
+  const target = focusEmail ? "#suite-invite-email" : again;
+  if (target) document.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
+}
+
+/** What scrolls in the Share window: the dialog itself, and the invite list. */
+const INVITE_SCROLLERS = [".dialog-backdrop .dialog.suite-dialog", ".suite-invite-list"];
+
+async function loadInvites(projectId: string): Promise<void> {
+  const request = ++inviteListRequest;
+  const answer = await listProjectInvites(projectId);
+  if (request !== inviteListRequest || dialog?.kind !== "share" || !dialog.invites) return;
+  if ("problem" in answer) return setInvites({ list: dialog.invites.list ?? [], error: dialog.invites.error || answer.problem }, projectId, false);
+  setInvites({ list: answer.invites }, projectId, false);
+}
+
+async function submitInvite(): Promise<void> {
+  if (dialog?.kind !== "share" || !dialog.invites || dialog.invites.busy) return;
+  const part = dialog.invites;
+  const typed = document.querySelector<HTMLInputElement>("#suite-invite-email")?.value ?? part.email;
+  const role = (document.querySelector<HTMLSelectElement>("#suite-invite-role")?.value === "editor" ? "editor" : "viewer") as ProjectInviteRole;
+  const message = document.querySelector<HTMLTextAreaElement>("#suite-invite-message")?.value ?? part.message ?? "";
+  const email = normalizeEmail(typed);
+  if (!isEmail(email)) return setInvites({ email: typed, role, note: "", error: "Enter a full email address, like name@example.com." }, part.projectId);
+  if (email === normalizeEmail(suiteState().email ?? "")) return setInvites({ email: typed, role, note: "", error: "That's your own email. You're already in this Project." }, part.projectId);
+  if ((part.list ?? []).some((each) => each.email === email && each.state !== "expired")) {
+    return setInvites({ email: typed, role, note: "", error: `${email} is already invited. Press Resend invite to email them again.` }, part.projectId);
+  }
+  const request = inviteListRequest;
+  setInvites({ email: typed, role, message, busy: true, note: "", error: "" }, part.projectId);
+  const answer = await inviteToProject({ projectId: part.projectId, projectName: part.projectName, email, role, message });
+  if (request !== inviteListRequest) return;
+  if ("problem" in answer) return setInvites({ busy: false, error: answer.problem }, part.projectId);
+  const current = dialog.invites.list ?? [];
+  const added = answer.invite;
+  const list = added ? [...current.filter((each) => each.id !== added.id), added] : current;
+  setInvites(answer.emailed ? { busy: false, email: "", message: "", list, note: answer.note } : { busy: false, email: "", message: "", list, error: answer.note }, part.projectId);
+  await loadInvites(part.projectId);
+}
+
+async function resendInvite(inviteId: string): Promise<void> {
+  if (dialog?.kind !== "share" || !dialog.invites || dialog.invites.busy) return;
+  const part = dialog.invites;
+  const request = inviteListRequest;
+  setInvites({ busy: true, note: "", error: "" }, part.projectId);
+  const answer = await resendProjectInvite(inviteId, part.projectName);
+  if (request !== inviteListRequest) return;
+  if ("problem" in answer) return setInvites({ busy: false, error: answer.problem }, part.projectId);
+  setInvites(answer.emailed ? { busy: false, note: answer.note } : { busy: false, error: answer.note }, part.projectId, false);
+  await loadInvites(part.projectId);
+}
+
+async function removeAccess(inviteId: string): Promise<void> {
+  if (dialog?.kind !== "share" || !dialog.invites || dialog.invites.busy) return;
+  const part = dialog.invites;
+  const request = inviteListRequest;
+  setInvites({ busy: true, note: "", error: "" }, part.projectId, false);
+  const problem = await removeProjectPerson(part.projectId, inviteId);
+  if (request !== inviteListRequest) return;
+  if (problem) return setInvites({ busy: false, error: problem }, part.projectId, false);
+  // A read started before the removal may still list them.
+  inviteListRequest++;
+  const list = dialog.invites.list ?? [];
+  const gone = list.find((each) => each.id === inviteId);
+  setInvites({ busy: false, list: list.filter((each) => each.id !== inviteId), note: gone ? `Removed ${gone.email}.` : "Removed." }, part.projectId, false);
+}
+
+async function cancelInvite(inviteId: string): Promise<void> {
+  if (dialog?.kind !== "share" || !dialog.invites || dialog.invites.busy) return;
+  const part = dialog.invites;
+  const request = inviteListRequest;
+  setInvites({ busy: true, note: "", error: "" }, part.projectId);
+  const problem = await cancelProjectInvite(inviteId);
+  if (request !== inviteListRequest) return;
+  if (problem) return setInvites({ busy: false, error: problem }, part.projectId);
+  // A read started before the cancellation may still include the revoked invite.
+  inviteListRequest++;
+  const list = dialog.invites.list ?? [];
+  const gone = list.find((each) => each.id === inviteId);
+  setInvites({ busy: false, list: list.filter((each) => each.id !== inviteId), note: gone ? `Invite to ${gone.email} revoked. Its link no longer works.` : "Invite revoked." }, part.projectId);
+}
+
+/** Bind the bar's buttons, the rows' Share buttons and the open dialog. */
+export function bindSuiteLanding(root: ParentNode): void {
+  root.querySelector("[data-suite-sign-in]")?.addEventListener("click", () => openSignIn());
+  root.querySelector("[data-suite-connected]")?.addEventListener("click", () => openConnectedAccounts());
+  root.querySelector("[data-suite-sign-out]")?.addEventListener("click", () => signOutNow());
+  bindShareButtons(root);
+  bindCopyButtons(root);
+  root.querySelector<HTMLSelectElement>("#create-share")?.addEventListener("change", (event) => {
+    createChoice = (event.target as HTMLSelectElement).value;
+  });
+  root.querySelector("[data-suite-cancel]")?.addEventListener("click", () => setDialog(null));
+  root.querySelector("[data-suite-copy-theirs]")?.addEventListener("click", () => {
+    if (dialog?.kind !== "behind") return;
+    const { jobId } = dialog;
+    setDialog(null);
+    void copyHere(jobId);
+  });
+  root.querySelector("[data-suite-send-mine]")?.addEventListener("click", () => {
+    if (dialog?.kind !== "behind") return;
+    // He chose his over theirs: their save is the one his now follows, so the next send goes.
+    const theirs = suiteState().jobs.find((each) => each.id === (dialog as { jobId: string }).jobId);
+    knowSave(theirs?.id ?? "", theirs?.revision ?? null);
+    setDialog(null);
+    void sendShared(true);
+  });
+  root.querySelector("[data-suite-dialog]")?.addEventListener("click", (event) => {
+    if (event.target instanceof HTMLElement && event.target.dataset.suiteDialog !== undefined && !dialog?.busy) setDialog(null);
+  });
+  root.querySelector("[data-suite-dialog]")?.addEventListener("keydown", (event) => {
+    if ((event as KeyboardEvent).key === "Escape" && !dialog?.busy) {
+      event.stopPropagation();
+      setDialog(null);
+    }
+  });
+  root.querySelectorAll<HTMLButtonElement>("[data-suite-oauth]").forEach((button) => {
+    button.addEventListener("click", () => void submitOAuth(button.dataset.suiteOauth === "azure" ? "azure" : "google"));
+  });
+  void bindTurnstile(root.querySelector<HTMLElement>("[data-suite-captcha]"));
+  root.querySelector("#suite-sign-in-form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void submitSignIn(event.currentTarget as HTMLFormElement);
+  });
+  root.querySelector("#suite-share-form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void submitShare();
+  });
+  root.querySelector("#suite-invite-form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void submitInvite();
+  });
+  // Kept as typed, so a repaint (a list loading) never wipes the box.
+  root.querySelector<HTMLInputElement>("#suite-invite-email")?.addEventListener("input", (event) => {
+    if (dialog?.kind === "share" && dialog.invites) dialog.invites.email = (event.target as HTMLInputElement).value;
+  });
+  root.querySelector<HTMLSelectElement>("#suite-invite-role")?.addEventListener("change", (event) => {
+    if (dialog?.kind === "share" && dialog.invites) dialog.invites.role = (event.target as HTMLSelectElement).value === "editor" ? "editor" : "viewer";
+    // The Send button names the role, as in Survey.
+    const send = root.querySelector<HTMLButtonElement>("#suite-invite-form button[type=submit]");
+    if (send && dialog?.kind === "share" && dialog.invites && !dialog.invites.busy) send.textContent = `Send ${dialog.invites.role} invite`;
+  });
+  const messageBox = root.querySelector<HTMLTextAreaElement>("#suite-invite-message");
+  messageBox?.addEventListener("input", () => {
+    if (dialog?.kind === "share" && dialog.invites) dialog.invites.message = messageBox.value;
+    const count = root.querySelector<HTMLElement>("[data-invite-count]");
+    if (count) count.textContent = `${messageBox.value.length}/${INVITE_MESSAGE_MAX}`;
+  });
+  messageBox?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.shiftKey) {
+      event.preventDefault();
+      void submitInvite();
+    }
+  });
+  root.querySelectorAll<HTMLButtonElement>("[data-invite-resend]").forEach((button) => {
+    button.addEventListener("click", () => void resendInvite(button.dataset.inviteResend ?? ""));
+  });
+  root.querySelectorAll<HTMLButtonElement>("[data-invite-cancel]").forEach((button) => {
+    button.addEventListener("click", () => void cancelInvite(button.dataset.inviteCancel ?? ""));
+  });
+  root.querySelectorAll<HTMLButtonElement>("[data-invite-remove]").forEach((button) => {
+    button.addEventListener("click", () => void removeAccess(button.dataset.inviteRemove ?? ""));
+  });
+}
+
+/** The rows' Share buttons, bound again when search or sort redraws the rows. */
+export function bindCopyButtons(root: ParentNode): void {
+  root.querySelectorAll<HTMLButtonElement>("[data-suite-copy]").forEach((button) => {
+    button.addEventListener("click", () => void copyHere(button.dataset.suiteCopy ?? ""));
+  });
+}
+
+export function bindShareButtons(root: ParentNode): void {
+  root.querySelectorAll<HTMLButtonElement>("[data-suite-share]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const plot = hooks?.plots().find((each) => each.path === button.dataset.suiteShare);
+      if (!plot) return;
+      const name = (plot.projectName ?? plot.name.replace(/\.plt$/i, "")) || plot.name;
+      openShareDialog(plot.path, name, plot.share?.suite?.projectId ?? "");
+    });
+  });
+}
+
+async function submitOAuth(provider: OAuthProvider): Promise<void> {
+  if (dialog?.kind !== "sign-in" || dialog.busy) return;
+  const email = document.querySelector<HTMLInputElement>("#suite-email")?.value ?? dialog.email;
+  setDialog({ ...dialog, email, busy: true, error: "", provider });
+  try {
+    saveOAuthIntent(window.sessionStorage, window.location.search, hooks?.openPath?.());
+    const problem = await signInWithProvider(provider);
+    if (problem) {
+      clearOAuthIntent(window.sessionStorage);
+      setDialog({ kind: "sign-in", email, busy: false, error: problem });
+    }
+  } catch {
+    setDialog({ kind: "sign-in", email, busy: false, error: "Plot couldn’t prepare sign-in. Check that this tab can use browser storage." });
+  }
+}
+
+export function showOAuthReturnError(): void {
+  setDialog({ kind: "sign-in", email: "", busy: false, error: "Sign-in didn’t finish. Please try again." });
+}
+
+async function submitSignIn(form: HTMLFormElement): Promise<void> {
+  if (dialog?.kind !== "sign-in" || dialog.busy) return;
+  const email = document.querySelector<HTMLInputElement>("#suite-email")?.value ?? "";
+  const password = document.querySelector<HTMLInputElement>("#suite-password")?.value ?? "";
+  const captchaToken = turnstileResponse();
+  if (siteKey && !captchaToken) {
+    const status = form.querySelector("[data-suite-captcha-status]");
+    if (status) status.textContent = "Complete the sign-in check first.";
+    return;
+  }
+  setDialog({ ...dialog, email, busy: true, error: "" });
+  const problem = await signIn(email, password, captchaToken);
+  if (problem) {
+    setDialog({ kind: "sign-in", email, busy: false, error: problem });
+    return;
+  }
+  setDialog(null);
+  hooks?.status(`Signed in as ${suiteState().email ?? email}.`, "ok");
+}
+
+async function submitShare(): Promise<void> {
+  if (dialog?.kind !== "share" || dialog.busy || !hooks) return;
+  const choice = document.querySelector<HTMLInputElement>('input[name="suite-share"]:checked')?.value ?? "";
+  const plot = hooks.plots().find((each) => each.path === (dialog as { path: string }).path);
+  const before = plot?.share?.suite ?? null;
+  if ((before?.projectId ?? "") === choice) return setDialog(null);
+  const project = suiteState().projects.find((each) => each.id === choice);
+  if (choice && !canEdit(project)) return setDialog({ ...dialog, choice, error: "You can't edit in that Project. Pick another." });
+  const shown = dialog;
+  setDialog({ ...dialog, choice, busy: true, error: "" });
+  const link: SuiteLink | null = project ? { jobId: jobIdFor({ id: plot?.share?.projectId ?? "", suite: before ?? undefined }), projectId: project.id, projectName: project.name } : null;
+  const problem = await writeLink(shown.path, link);
+  if (problem) return setDialog({ ...shown, choice, busy: false, error: problem });
+  // Taken out: off Survey's list now. Put in: the fresh list below sends it.
+  if (!link && before && suiteState().online) await removeJob(before.jobId);
+  setDialog(null);
+  await hooks.refreshPlots();
+  hooks.status(link ? `${shown.name} is shared in ${link.projectName}.` : `${shown.name} is only on this computer now.`, "ok");
+}
+
+async function writeLink(path: string, link: SuiteLink | null): Promise<string | null> {
+  try {
+    const reply = await fetch("/api/plots/share", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, link }) });
+    if (reply.ok) return null;
+    const body = (await reply.json().catch(() => ({}))) as { error?: string };
+    return body.error ?? "Plot can't change where this job is shared.";
+  } catch {
+    return "Plot can't reach its local server.";
+  }
+}
+
+/** New Project's "Share in" pick, when signed in with a Project to edit in. */
+export function createShareHtml(): string {
+  const suite = suiteState();
+  const editable = suite.projects.filter(canEdit);
+  if (!suite.email || editable.length === 0) return "";
+  const esc = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
+  const options = editable.map((project) => `<option value="${esc(project.id)}"${project.id === createChoice ? " selected" : ""}>${esc(project.name)}</option>`).join("");
+  return `
+          <label>Share in
+            <span class="pp-select"><select id="create-share"><option value="">Not shared, only on this computer</option>${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
+            <span class="field-hint">Everyone in that Survey Project sees this job in their Plot.</span>
+          </label>`;
+}
+
+/** The link a new job gets from New Project's pick, or none. */
+export function createShareLink(project: { readonly id: string }): SuiteLink | null {
+  const choice = createChoice;
+  const picked = suiteState().projects.find((each) => each.id === choice);
+  return picked && canEdit(picked) ? { jobId: jobIdFor(project), projectId: picked.id, projectName: picked.name } : null;
+}
+
+/** A new document starts in its Home project when the account can edit it. */
+export function resetCreateShare(projectId: string | null): void {
+  const { email, projects } = suiteState();
+  const project = email ? projects.find((entry) => entry.id === projectId && canEdit(entry)) : undefined;
+  createChoice = project?.id ?? "";
+}

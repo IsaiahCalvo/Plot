@@ -1,0 +1,311 @@
+/* The shared components: one rule per component, copied from Rayon's
+   measurements (docs/research/rayon-live-study.md §3; docs/ui/design-system.md).
+   A new control uses these classes; it does not restyle a button, a tab or a
+   segmented toggle of its own. Loaded just before panels.css, so contextual
+   rules in panels.css and later still win where they must.
+
+   Aliases are listed in the same selector so they cannot drift: a dialog's
+   bare footer buttons, the Calibrate card's, the legacy `.pp-btn`. */
+
+/* --- button ------------------------------------------------------------- */
+
+/* Survey's home buttons (KAL-810; its hub.css "home button system"): 28
+   tall, 6px corners, 11/600 words, 11px icons 6px from the words, 8px sides.
+   The default kind is outlined: an edge line, no fill, the raised fill on
+   hover. */
+.p-btn,
+.pp-btn,
+.dialog-actions button,
+.calibrate-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-15);
+  box-sizing: border-box;
+  height: var(--h-control);
+  min-height: var(--h-control);
+  margin: 0;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+  font: var(--weight-strong) var(--text-control) / var(--lh-sm) var(--font-ui);
+  letter-spacing: 0;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: none;
+}
+
+.p-btn:hover,
+.pp-btn:hover,
+.dialog-actions button:hover,
+.calibrate-actions button:hover {
+  background: var(--fill);
+}
+
+/* Primary: the accent, line and fill, with its own hover and pressed steps
+   (suite rule, "One look for every control"). A dialog footer's bare buttons
+   are primary unless marked `.secondary`; a `.p-btn` there keeps its own kind. */
+.p-btn.is-primary,
+.dialog-actions button:not(.secondary, .p-btn),
+.calibrate-actions button:not(.secondary, .p-btn) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ink-inverse);
+}
+
+.p-btn.is-primary:hover,
+.dialog-actions button:not(.secondary, .p-btn):hover,
+.calibrate-actions button:not(.secondary, .p-btn):hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+/* Danger: a delete that can't be taken back by a glance. Red with its own
+   hover and pressed steps (suite rule: a red delete never falls back to the
+   coral or grey ones). Words on it wear on-coral's ink. */
+.p-btn.is-danger,
+.dialog-actions button.is-danger {
+  border-color: var(--danger-fill);
+  background: var(--danger-fill);
+  color: var(--on-danger);
+}
+
+.p-btn.is-danger:hover,
+.dialog-actions button.is-danger:hover {
+  border-color: var(--danger-fill-hover);
+  background: var(--danger-fill-hover);
+}
+
+/* Ghost: Survey's tertiary, a quiet word with no box; the mouse firms the
+   word up. */
+.p-btn.is-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-body);
+}
+
+.p-btn.is-ghost:hover {
+  background: transparent;
+  color: var(--ink);
+}
+
+/* Ghost icon: 28 square, no line, the caption grey glyph; raised on hover. */
+.p-btn.is-icon {
+  width: var(--h-control);
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-muted);
+}
+
+/* Survey's lone-icon button (hub.css .hub-icon-btn): no plate on hover, ever;
+   the glyph brightens and grows a little, and shrinks while pressed. */
+.p-btn.is-icon:hover {
+  background: transparent;
+  color: var(--ink);
+}
+
+.p-btn.is-icon > svg {
+  transition: transform var(--motion-state) var(--ease-out);
+}
+
+.p-btn.is-icon:not(:disabled):hover:not(:active) > svg {
+  transform: scale(1.12);
+}
+
+.p-btn.is-icon:not(:disabled):active > svg {
+  transform: scale(0.88);
+}
+
+/* On (a toggle that is pressed): the accent tint. */
+.p-btn.is-on,
+.p-btn[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.pp-btn:focus-visible,
+.p-btn:focus-visible,
+.pp-title:focus-visible,
+.dialog-actions button:focus-visible,
+.calibrate-actions button:focus-visible,
+.p-seg-item input:focus-visible + span,
+.p-check input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.pp-btn:disabled,
+.p-btn:disabled,
+.dialog-actions button:disabled,
+.calibrate-actions button:disabled {
+  border-color: var(--hairline-mid);
+  color: var(--ink-off);
+  cursor: not-allowed;
+}
+
+.pp-btn .ic,
+.p-btn .ic {
+  width: 11px;
+  height: 11px;
+  flex: none;
+}
+
+/* --- segmented toggle ---------------------------------------------------- */
+
+/* Survey's ButtonGroup (KAL-810): one line round the row on the panel, a
+   line between items, square inner corners. Items 26 tall in a bar, 13px
+   words at 500 in body ink; hover is the raised fill with heading ink; the
+   chosen item is Plot's one selected fill, --accent-wash, with heading ink at 600. `.seg` sits inline in a
+   bar; `.p-seg` fills a panel row and shares its width equally. */
+.seg,
+.p-seg {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--hairline-mid);
+  border-radius: var(--r-control);
+  background: var(--panel);
+}
+
+.seg {
+  display: inline-flex;
+}
+
+.p-seg {
+  display: flex;
+  min-width: 0;
+}
+
+.seg-item {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  white-space: nowrap;
+}
+
+#app .seg-item,
+.p-seg-item span,
+.p-seg-btn {
+  padding: 0 var(--sp-25);
+  border: 0;
+  border-radius: 0;
+  color: var(--ink-body);
+  font-size: var(--text-toast);
+  font-weight: var(--weight-medium);
+}
+
+#app .seg-item + .seg-item,
+.p-seg-item + .p-seg-item span,
+.p-seg-btn + .p-seg-btn {
+  border-left: 1px solid var(--hairline-mid);
+}
+
+.p-seg-item span,
+.p-seg-btn {
+  display: grid;
+  flex: 1 1 auto;
+  place-items: center;
+  height: 26px;
+  min-height: 26px;
+  margin: 0;
+  background: transparent;
+  font-family: var(--font-ui);
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dialog-backdrop .dialog label.p-seg-item,
+.p-seg-item {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: row;
+  margin: 0;
+  color: var(--ink-body);
+}
+
+.p-seg-item input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#app .seg-item:hover,
+.p-seg-item:hover span,
+.p-seg-btn:hover {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+/* An item not chosen rests on the track's panel fill, so it hovers to raised
+   and presses to pressed-2 (suite rule, "The states"). It used to hover to
+   raised-2, the same grey the chosen item wore (Muse UI pass 2, b). */
+@media (hover: hover) {
+  #app .seg-item:hover:not([aria-pressed="true"], [aria-selected="true"], :disabled),
+  .p-seg-item:hover input:not(:checked, :disabled) + span,
+  .p-seg-btn:hover:not([aria-pressed="true"], :disabled) {
+    background: var(--fill);
+  }
+}
+
+#app .seg-item:active:not([aria-pressed="true"], [aria-selected="true"], :disabled),
+.p-seg-item:active input:not(:checked, :disabled) + span,
+.p-seg-btn:active:not([aria-pressed="true"], :disabled) {
+  background: var(--pressed);
+}
+
+#app .seg-item[aria-pressed="true"],
+#app .seg-item[aria-selected="true"],
+.p-seg-item input:checked + span,
+.p-seg-btn[aria-pressed="true"] {
+  /* The app's one selected fill, as a chosen tab or tool (suite rule, "The states"). */
+  background: var(--accent-wash);
+  box-shadow: none;
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+
+/* --- tabs ------------------------------------------------------------------ */
+
+/* Rayon's tabs (My blocks / Libraries, Actions / Blocks), measured: 28 tall,
+   padding 2 12, radius 7, 12/400 #737373; the open tab #f5f5f5 with an inset
+   1px #ececec ring and ink text. */
+#app .stencil-tab,
+#app .cl-tab {
+  height: var(--h-control);
+  min-height: var(--h-control);
+  margin: 0;
+  padding: 2px var(--sp-3);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  cursor: pointer;
+  transition: none;
+}
+
+#app .stencil-tab:hover,
+#app .cl-tab:hover {
+  color: var(--ink);
+}
+
+#app .stencil-tab[aria-selected="true"],
+#app .cl-tab[aria-selected="true"] {
+  background: var(--accent-wash);
+  color: var(--ink);
+}
+
+#app .stencil-tab:focus-visible,
+#app .cl-tab:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}

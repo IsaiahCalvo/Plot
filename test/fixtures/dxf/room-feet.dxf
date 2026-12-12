@@ -1,0 +1,416 @@
+  0
+SECTION
+  2
+HEADER
+  9
+$ACADVER
+  1
+AC1015
+  9
+$INSUNITS
+ 70
+2
+  0
+ENDSEC
+  0
+SECTION
+  2
+TABLES
+  0
+TABLE
+  2
+LAYER
+ 70
+5
+  0
+LAYER
+  2
+0
+ 70
+0
+ 62
+7
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+A-WALL
+ 70
+0
+ 62
+7
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+A-DOOR
+ 70
+0
+ 62
+3
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+A-FURN
+ 70
+0
+ 62
+5
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+A-ANNO
+ 70
+0
+ 62
+7
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+OLD-FROZEN
+ 70
+1
+ 62
+1
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+NOTES-OFF
+ 70
+0
+ 62
+-2
+  6
+CONTINUOUS
+  0
+ENDTAB
+  0
+ENDSEC
+  0
+SECTION
+  2
+BLOCKS
+  0
+BLOCK
+  8
+0
+  2
+DESK
+ 70
+0
+ 10
+0
+ 20
+0
+ 30
+0
+  0
+LWPOLYLINE
+100
+AcDbEntity
+  8
+0
+100
+AcDbPolyline
+ 90
+4
+ 70
+1
+ 10
+0
+ 20
+0
+ 10
+4
+ 20
+0
+ 10
+4
+ 20
+2
+ 10
+0
+ 20
+2
+  0
+CIRCLE
+  8
+0
+ 10
+2
+ 20
+-0.8
+ 30
+0
+ 40
+0.6
+  0
+LINE
+  8
+OLD-FROZEN
+ 10
+0
+ 20
+0
+ 30
+0
+ 11
+4
+ 21
+2
+ 31
+0
+  0
+ENDBLK
+  8
+0
+  0
+ENDSEC
+  0
+SECTION
+  2
+ENTITIES
+  0
+LINE
+  8
+A-WALL
+ 10
+0
+ 20
+0
+ 30
+0
+ 11
+30
+ 21
+0
+ 31
+0
+  0
+LINE
+  8
+A-WALL
+ 10
+30
+ 20
+0
+ 30
+0
+ 11
+30
+ 21
+20
+ 31
+0
+  0
+LWPOLYLINE
+100
+AcDbEntity
+  8
+A-WALL
+100
+AcDbPolyline
+ 90
+3
+ 70
+0
+ 10
+30
+ 20
+20
+ 10
+0
+ 20
+20
+ 10
+0
+ 20
+0
+  0
+LWPOLYLINE
+100
+AcDbEntity
+  8
+A-WALL
+100
+AcDbPolyline
+ 90
+4
+ 70
+0
+ 10
+12
+ 20
+0
+ 10
+12
+ 20
+8
+ 42
+1
+ 10
+12.5
+ 20
+8
+ 10
+12.5
+ 20
+0
+  0
+ARC
+  8
+A-DOOR
+ 10
+20
+ 20
+0
+ 30
+0
+ 40
+3
+ 50
+0
+ 51
+90
+  0
+LINE
+  8
+A-DOOR
+ 10
+20
+ 20
+0
+ 30
+0
+ 11
+20
+ 21
+3
+ 31
+0
+  0
+INSERT
+  8
+A-FURN
+  2
+DESK
+ 10
+3
+ 20
+12
+ 30
+0
+  0
+INSERT
+  8
+A-FURN
+  2
+DESK
+ 10
+25
+ 20
+10
+ 30
+0
+ 41
+0.5
+ 42
+0.5
+ 43
+0.5
+ 50
+90
+  0
+TEXT
+  8
+A-ANNO
+ 10
+4
+ 20
+4
+ 30
+0
+ 40
+0.75
+  1
+OFFICE 101
+  0
+MTEXT
+  8
+A-ANNO
+ 10
+21
+ 20
+16
+ 30
+0
+ 40
+0.5
+ 71
+5
+  1
+{\fArial|b1;CONF}\PROOM 102
+  0
+LINE
+  8
+OLD-FROZEN
+ 10
+500
+ 20
+500
+ 30
+0
+ 11
+600
+ 21
+600
+ 31
+0
+  0
+LINE
+  8
+NOTES-OFF
+ 10
+-400
+ 20
+-400
+ 30
+0
+ 11
+-300
+ 21
+-300
+ 31
+0
+  0
+LINE
+  8
+A-WALL
+ 67
+1
+ 10
+1000
+ 20
+1000
+ 30
+0
+ 11
+1100
+ 21
+1000
+ 31
+0
+  0
+ENDSEC
+  0
+EOF

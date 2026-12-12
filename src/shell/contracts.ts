@@ -1,5 +1,8 @@
+import type { HistoryEntry } from "../document/history.ts";
+import type { PlotDocument, Sheet } from "../document/model.ts";
 import type { PlotSelection } from "../document/notes.ts";
 import type { PickItem } from "../document/select.ts";
+import type { HeadStyle } from "../document/shapes.ts";
 import type { DeskTool } from "../sheet/draw-ui.ts";
 import type { DeskFocus } from "../sheet/title-block.ts";
 import { createSlot, createStore, type Slot, type Store } from "./store.ts";
@@ -9,7 +12,7 @@ import { createSlot, createStore, type Slot, type Store } from "./store.ts";
  * once, in the foundation, so four builders call the same names instead of
  * inventing four of them.
  *
- * A `Store` is state one side owns and the others watch. A `Slot` is behaviour
+ * A `Store` is state one side owns and the others watch. A `Slot` is behavior
  * one side implements and the others call.
  */
 
@@ -29,7 +32,7 @@ export const armTool: Slot<(tool: DeskTool) => void> = createSlot("armTool");
 export const deskFocus: Store<DeskFocus> = createStore<DeskFocus>("sheet");
 
 export const MODE_WORD: Record<DeskFocus, string> = {
-  sheet: "Sheet",
+  sheet: "Page",
   viewport: "Viewport",
   titleBlock: "Title block",
 };
@@ -39,6 +42,9 @@ export const MODE_WORD: Record<DeskFocus, string> = {
 // Selection section. §2.5.
 
 export const selection: Store<PlotSelection | null> = createStore<PlotSelection | null>(null);
+
+/** Paint annotation styles in place during a drag without changing the document. */
+export const paintAnnotationStyles = createSlot<(sheet: Sheet, selection: PlotSelection, root: ParentNode) => void>("paintAnnotationStyles");
 
 /** W1's right rail calls this when he edits a property or clicks a row. */
 export const selectItems: Slot<(items: readonly PickItem[]) => void> = createSlot("selectItems");
@@ -50,22 +56,24 @@ export const setSnap: Slot<(on: boolean) => void> = createSlot("setSnap");
 export const renameDevice: Slot<(deviceId: string, name: string) => void> = createSlot("renameDevice");
 
 /** W1's Shape properties call this for an arrowhead per end. */
-export const setArrowheads: Slot<(shapeId: string, start: boolean, end: boolean) => void> =
+/** Each end: "none", or the head style drawn there. */
+export type HeadChoice = "none" | HeadStyle;
+export const setArrowheads: Slot<(shapeId: string, start: HeadChoice, end: HeadChoice) => void> =
   createSlot("setArrowheads");
 
 // --- camera and zoom ---------------------------------------------------------
 // W2 owns the camera. W1's zoom stepper, W3's screen-pixel thresholds and W4's
 // zero-shift acceptance all read it, and none of them touch `desk.ts`. §7.5.
 
-export type ZoomChoice = "fit-sheet" | "fit-width" | "actual" | number;
+export type ZoomChoice = "fit-sheet" | "fit-width" | "fit-height" | "actual" | number;
 
 /** §7.5 — the readout menu, in the order it lists them. */
-export const ZOOM_CHOICES: readonly ZoomChoice[] = ["fit-sheet", "fit-width", "actual", 0.5, 0.75, 1.5, 2, 4];
+export const ZOOM_CHOICES: readonly ZoomChoice[] = ["fit-sheet", "fit-width", "fit-height", "actual", 0.5, 0.75, 1.5, 2, 4];
 
-/** §7.5 — range and step. */
+/** §7.5 — range and step, Survey's (docs/research/handles-rotate-anchor.md section 7): 4000% at 72 to the inch is 3000% at Plot's 96, and Ctrl + and Ctrl - step by 1.25 (viewerShared.js TOOLBAR_ZOOM_STEP_FACTOR). */
 export const ZOOM_MIN = 0.04;
-export const ZOOM_MAX = 8;
-export const ZOOM_STEP = 1.12;
+export const ZOOM_MAX = 30;
+export const ZOOM_STEP = 1.25;
 
 export type CameraReading = {
   zoom: number;
@@ -81,54 +89,96 @@ export const camera: Store<CameraReading> = createStore<CameraReading>(
 );
 
 export type CameraApi = {
-  /** Zoom about a client point when one exists, else about the desk centre. */
+  /** Zoom about a client point when one exists, else about the desk center. */
   setZoom(zoom: number, about?: { clientX: number; clientY: number }): void;
+  /** Zoom to selection: fill the view with a client-space box, centered. */
+  zoomToClientBox(box: { left: number; top: number; right: number; bottom: number }, how?: { fill?: number; window?: boolean }): void;
   step(direction: 1 | -1): void;
   apply(choice: ZoomChoice): void;
   /** Re-fit because the visible desk changed — a drawer, a dock, a resize. */
   refit(): void;
   /** Bring a sheet-space box into view by the minimum scroll. §6.2, §2.9. */
   reveal(box: { xIn: number; yIn: number; wIn: number; hIn: number }): void;
+  /** True once the desk has a size and its first camera: a camera written before then is lost. */
+  ready?(): boolean;
+  /** Put the paper's top left at a client point at a zoom (a split pane handing its view to the desk). */
+  placePaper?(at: { zoom: number; left: number; top: number }): void;
+  /** AutoCAD's ZOOM Previous: back to the view before the last one, up to 10. False when there is none. */
+  previous?(): boolean;
+  /** AutoCAD's ZOOM Extents: everything drawn fills the view. False when there is nothing. */
+  extents?(): boolean;
 };
 
 export const cameraApi: Slot<CameraApi> = createSlot("cameraApi");
 
 // --- save state --------------------------------------------------------------
-// §2.2 — Saved / Saving… / Unsaved lives in the title bar, never in a toast.
+// §2.2 — the save state lives in the properties panel header, never in a toast.
+// Its face and words are Survey's sync chip (SUITE-RULES "Menu text and save
+// status", owner 2026-11-25; Survey src/utils/syncStatusViewModel.js).
 
-export type SaveState = "saved" | "saving" | "unsaved";
+/**
+ * `unsaved`: an edit waits a moment for its write (saveSoon), as Survey's
+ * `pending` does, so it reads "Saving..." too.
+ * `failed`: the write did not reach the file; changes are kept and retried.
+ * `conflict`: the file changed elsewhere; saving stopped until he chooses.
+ * `readonly`: another tab holds this job (critique 5, findings 1 and 2).
+ */
+export type SaveState = "saved" | "saving" | "unsaved" | "failed" | "conflict" | "readonly";
 
 export const saveState: Store<SaveState> = createStore<SaveState>("saved");
 
+/** Survey's words where the meaning is the same: every change is in the .plt, so it is up to date. */
 export const SAVE_WORD: Record<SaveState, string> = {
-  saved: "Saved",
-  saving: "Saving…",
-  unsaved: "Unsaved",
+  saved: "Up to date",
+  saving: "Saving...",
+  unsaved: "Saving...",
+  failed: "Not saved",
+  conflict: "Not saved",
+  readonly: "Read-only",
 };
+
+let hostedSaveWord: () => string | undefined = () => undefined;
+
+export function setHostedSaveWord(source: () => string | undefined): void {
+  hostedSaveWord = source;
+}
+
+export function saveWord(value: SaveState, online = globalThis.navigator?.onLine): string {
+  return (value === "saved" && hostedSaveWord()) || (value === "saved" && online === false ? "Offline" : SAVE_WORD[value]);
+}
+
+/**
+ * The dot beside the word, Survey's colours: green up to date, amber saving
+ * (or offline or read-only), red not saved.
+ */
+export function saveDotClass(value: SaveState, online = globalThis.navigator?.onLine): string {
+  if (value === "saved" && online !== false) return "is-saved";
+  return value === "failed" || value === "conflict" ? "is-failed" : "is-unsaved";
+}
 
 // --- status strip facts ------------------------------------------------------
 // §2.7. Every one of these is a fact, not a message. The strip never toasts.
 
 export type StatusFacts = {
-  /** Feet and inches, or `—` when the pointer is off the sheet. */
-  cursor: string | null;
   scaleLabel: string;
   snapOn: boolean;
   paperSize: string | null;
   sheetInSet: string | null;
   /** §6.5 — the one place the strip says something other than a fact. */
   warning: string | null;
+  /** Several Devices under one click: which of them is picked ("2 of 9 here"). */
+  pickNote?: string | null;
 };
 
 export const statusFacts: Store<StatusFacts> = createStore<StatusFacts>(
-  { cursor: null, scaleLabel: "None", snapOn: true, paperSize: null, sheetInSet: null, warning: null },
+  { scaleLabel: "None", snapOn: true, paperSize: null, sheetInSet: null, warning: null },
   (a, b) =>
-    a.cursor === b.cursor &&
     a.scaleLabel === b.scaleLabel &&
     a.snapOn === b.snapOn &&
     a.paperSize === b.paperSize &&
     a.sheetInSet === b.sheetInSet &&
-    a.warning === b.warning,
+    a.warning === b.warning &&
+    (a.pickNote ?? null) === (b.pickNote ?? null),
 );
 
 // --- undo and redo -----------------------------------------------------------
@@ -140,12 +190,47 @@ export type HistoryFacts = {
   canRedo(): boolean;
   undoLabel(): string | null;
   redoLabel(): string | null;
+  /** Every step, for the History panel. */
+  timeline(): HistoryEntry[];
   onChange(listener: () => void): () => void;
 };
 
 export const historyFacts: Slot<HistoryFacts> = createSlot<HistoryFacts>("historyFacts");
 
+/** Undo or redo one step of the one history, for surfaces that own their keys (the terminal editor). */
+export const historyStep: Slot<(direction: "undo" | "redo") => void> = createSlot("historyStep");
+
+/** Copy or Delete on the pick, as the keys do: a row picked on a schedule page copies its Device or asks to delete it. True when it acted. */
+export const pickVerb: Slot<(verb: "copy" | "delete") => boolean> = createSlot("pickVerb");
+
+/** The open job as it is now, for a modal that outlives the app's repaints. */
+export const currentDocument: Slot<() => PlotDocument | null> = createSlot("currentDocument");
+
 // --- overlay scrollbars ------------------------------------------------------
 // §7.2 — W2 owns the bars. Anything that moves the desk calls this so they flash.
 
 export const showScrollbars: Slot<() => void> = createSlot("showScrollbars");
+
+// --- repaint -------------------------------------------------------------------
+// The command line swaps what the dock slot shows. The dock's buttons are bound
+// at paint by `desk.ts`, so the swap asks `main.ts` for a full repaint.
+
+export const repaintApp: Slot<() => void> = createSlot("repaintApp");
+
+/** Search opened, closed or its tab switched: `main.ts` draws only the tool bar when nothing else changed. */
+export const repaintDock: Slot<() => void> = createSlot("repaintDock");
+
+/** How many times `main.ts` has painted the app: a caller can tell whether a step already painted. */
+export const paintsSoFar: Slot<() => number> = createSlot("paintsSoFar");
+
+/** Swap one slot's markup in place and keep the last paint in step (`main.ts`). False sends the caller to a repaint. */
+export const fillSlot: Slot<(name: string, html: string) => boolean> = createSlot("fillSlot");
+
+/** A typed Drawing Scale for the open plan Sheet with no floor plan (Camden gap 12); null clears it (`main.ts`). */
+export const setPlainScale: Slot<(label: string | null) => void> = createSlot("setPlainScale");
+
+/** A message in the app's toast from outside main.ts (the Map background dialog). */
+export const showStatus: Slot<(message: string, kind?: "ok" | "error") => void> = createSlot("showStatus");
+
+/** Cells typed on a printed schedule Page, as the grid types them: one undo step (`main.ts` commitGridCells). */
+export const editTableCells: Slot<(kind: import("../document/schedule.ts").OpenScheduleKind, edits: readonly import("../sheet/schedule-grid-map.ts").GridEdit[]) => void> = createSlot("editTableCells");

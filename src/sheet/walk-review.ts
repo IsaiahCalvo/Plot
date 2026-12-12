@@ -1,0 +1,169 @@
+import type { WalkPlan } from "../document/walk-import.ts";
+
+/**
+ * Import a walk (KAL-616): what a Walkthru job file would add, before anything changes. Built like the field changes
+ * review (field-review.ts): it mounts on the body, outside Plot's repaint, so a save or a toast does not close it.
+ */
+
+function escapeHtml(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+const CLOSE_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
+
+function group(title: string, count: number, rows: readonly string[]): string {
+  if (rows.length === 0) return "";
+  return `
+    <section class="ir-group">
+      <h3>${title} <span class="num">${count}</span></h3>
+      <ul class="ir-rows">${rows.map((row) => `<li class="wr-li"><span class="ir-why">${escapeHtml(row)}</span></li>`).join("")}</ul>
+    </section>`;
+}
+
+/**
+ * One row for each Category Plot can't match by itself, with a menu of the Blocks to place its Nodes as. Walkthru has
+ * no Category Types, so a Category with several Blocks here waits for a pick; until then it is left out.
+ *
+ * Rows always stay in their original order inside one list so picking a Block for one Category never shifts the
+ * remaining pickers (#569). When any Category has a Block picked, the heading switches from "Not in this job" to
+ * "Block for each Category" so it never reads "Not in this job 0" (#550).
+ */
+function pickGroup(plan: WalkPlan): string {
+  if (plan.notInJob.length === 0) return "";
+  const row = (one: WalkPlan["notInJob"][number], index: number): string => {
+    const tags = one.blockId ? "" : `${one.tags.length ? `: ${one.tags.join(", ")}` : ""}`;
+    const what = one.blockId ? `${escapeHtml(one.category)} comes in as ${escapeHtml(one.block ?? "")}` : `${one.count} × ${escapeHtml(one.category)}${escapeHtml(tags)}`;
+    const options = [`<option value="">Leave out</option>`, ...one.choices.map((choice) => `<option value="${escapeHtml(choice.blockId)}"${choice.blockId === one.blockId ? " selected" : ""}>${escapeHtml(choice.name)}</option>`)];
+    return `<li class="wr-li wr-pick"><label class="ir-why" for="wr-pick-${index}">${what}</label><select id="wr-pick-${index}" class="p-input ir-pick" data-wr-pick="${escapeHtml(one.category)}" aria-label="Block for ${escapeHtml(one.category)}"${one.choices.length ? "" : " disabled"}>${options.join("")}</select></li>`;
+  };
+  const left = plan.notInJob.filter((one) => !one.blockId);
+  const pickedCount = plan.notInJob.length - left.length;
+  const leftDevices = left.reduce((sum, one) => sum + one.count, 0);
+  const title = pickedCount === 0 ? "Not in this job" : "Block for each Category";
+  const count = pickedCount === 0 ? leftDevices : plan.notInJob.length;
+  const leftNote = pickedCount > 0 && leftDevices > 0
+    ? ` ${leftDevices} ${leftDevices === 1 ? "device is" : "devices are"} still left out.`
+    : "";
+  const hint = `<p class="wr-hint">Pick a Block to bring a Category in, or leave it out.${leftNote}</p>`;
+  return `
+    <section class="ir-group">
+      <h3>${title} <span class="num">${count}</span></h3>
+      ${hint}
+      <ul class="ir-rows">${plan.notInJob.map((one, index) => row(one, index)).join("")}</ul>
+    </section>`;
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; survey?: boolean; newDocumentIn?: string }): string {
+  const { plan } = input;
+  const fresh = plan.pages.filter((page) => page.isNew);
+  const added = plan.addedSheets ?? [];
+  const pages = plan.pages.map((page) => `${page.page} ${page.isNew ? "becomes" : "is already"} ${page.sheet}${page.title ? `, ${page.title}` : ""}`);
+  const extraSheets = added.map((one) => `${one.sheet}${one.title ? `, ${one.title}` : ""}`);
+  const blocks = plan.byBlock.map((one) => `${one.count} × ${one.block}`);
+  const here = plan.alreadyHere.count ? [`${plural(plan.alreadyHere.count, "device is", "devices are")} in this job already, so ${plan.alreadyHere.count === 1 ? "it is" : "they are"} skipped.`] : [];
+  const can = plan.actions.length > 0;
+  const summaryParts: string[] = [];
+  if (fresh.length > 0 || added.length === 0) summaryParts.push(plural(fresh.length, "plan Sheet", "plan Sheets"));
+  if (added.length > 0) summaryParts.push(`${plural(added.length, "other Sheet", "other Sheets")} (${added.map((one) => one.sheet).join(", ")})`);
+  summaryParts.push(plural(plan.devices.length, "device", "devices"));
+  const joined = summaryParts.length === 2
+    ? `${summaryParts[0]} and ${summaryParts[1]}`
+    : `${summaryParts.slice(0, -1).join(", ")}, and ${summaryParts.at(-1)}`;
+  const sub = can
+    ? input.newDocumentIn
+      ? `Creates a document in ${input.newDocumentIn} with ${joined}.`
+      : `Adds ${joined}. Nothing changes until you import. Ctrl+Z takes it all back.`
+    : input.newDocumentIn ? "Plot couldn't find any pages or devices it could bring in." : input.survey ? "This document already has this Survey package." : "Nothing to add: this job already has this walk.";
+  return `
+    <div class="dialog-backdrop" data-walk-review>
+      <div class="dialog import-review" role="dialog" aria-modal="true" aria-labelledby="walk-review-title">
+        <div class="dialog-head">
+          <h2 id="walk-review-title">${input.survey ? "Import Survey package" : "Import a walk"} from ${escapeHtml(input.source)}</h2>
+          <button type="button" class="p-btn is-icon dialog-x" data-wr-close aria-label="Close">${CLOSE_SVG}</button>
+        </div>
+        <p class="dialog-sub">${escapeHtml(sub)}</p>
+        <div class="ir-list">${group("Pages", plan.pages.length, pages)}${group("Other Sheets added", added.length, extraSheets)}${group("Devices", plan.devices.length, blocks)}${pickGroup(plan)}${group("Already here", plan.alreadyHere.count, here)}${group("Notes", plan.notes.length, plan.notes)}</div>
+        <div class="dialog-actions">
+          <button type="button" class="secondary" data-wr-close>${can ? "Not now" : "Close"}</button>
+          ${can ? `<button type="button" data-wr-import>Import</button>` : ""}
+        </div>
+      </div>
+    </div>`;
+}
+
+let mounted: HTMLElement | null = null;
+
+export function closeWalkReview(): void {
+  mounted?.remove();
+  mounted = null;
+}
+
+/** Show the review. A pick rebuilds its plan before Import can use it. */
+export function openWalkReview(input: {
+  plan: WalkPlan;
+  source: string;
+  survey?: boolean;
+  newDocumentIn?: string;
+  onImport: () => Promise<void>;
+  onPick?: (category: string, blockId: string) => Promise<void>;
+  onClose: () => void;
+  onError: (error: unknown) => void;
+}): void {
+  const scroll = mounted?.querySelector(".ir-list")?.scrollTop ?? 0;
+  closeWalkReview();
+  const host = document.createElement("div");
+  host.innerHTML = renderWalkReviewHtml(input);
+  const root = host.firstElementChild as HTMLElement;
+  document.body.append(root);
+  mounted = root;
+  const list = root.querySelector<HTMLElement>(".ir-list");
+  if (list) list.scrollTop = scroll;
+  const go = root.querySelector<HTMLButtonElement>("[data-wr-import]");
+  const selects = root.querySelectorAll<HTMLSelectElement>("[data-wr-pick]");
+  const dismiss = (): void => {
+    if (mounted !== root || go?.getAttribute("aria-busy") === "true") return;
+    closeWalkReview();
+    input.onClose();
+  };
+  selects.forEach((select) => select.addEventListener("change", () => {
+    if (!input.onPick) return;
+    if (go) go.disabled = true;
+    selects.forEach((field) => { field.disabled = true; });
+    void input.onPick(select.dataset.wrPick ?? "", select.value).catch((error) => {
+      if (mounted !== root) return;
+      dismiss();
+      input.onError(error);
+    });
+  }));
+  go?.addEventListener("click", () => {
+    if (go?.getAttribute("aria-busy") === "true") return;
+    go.setAttribute("aria-busy", "true");
+    root.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("button, select").forEach((field) => { field.disabled = true; });
+    const progress = document.createElement("span");
+    progress.className = "wr-progress";
+    progress.setAttribute("role", "status");
+    progress.tabIndex = -1;
+    progress.innerHTML = '<span class="save-spin" aria-hidden="true"></span><span></span>';
+    progress.lastElementChild!.textContent = input.plan.devices.length
+      ? `Importing ${plural(input.plan.devices.length, "device", "devices")}…`
+      : "Importing Sheets…";
+    go.before(progress);
+    progress.focus({ preventScroll: true });
+    void input.onImport().catch(input.onError).finally(() => {
+      if (mounted === root) closeWalkReview();
+    });
+  });
+  root.querySelectorAll("[data-wr-close]").forEach((button) => button.addEventListener("click", dismiss));
+  root.addEventListener("click", (event) => {
+    if (event.target === root) dismiss();
+  });
+  root.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      dismiss();
+    }
+  });
+  (go ?? root.querySelector<HTMLElement>("[data-wr-close]"))?.focus();
+}

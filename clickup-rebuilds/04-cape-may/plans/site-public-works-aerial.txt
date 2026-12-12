@@ -1,0 +1,7 @@
+site-public-works-aerial.jpg
+Source: USGS The National Map, USGSNAIPPlus ImageServer (public domain).
+  https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage
+Imagery: USDA NAIP, tile m_3807401_ne_18_030_20230809, flown 2023-08-09, 0.3 m source resolution.
+Fetched: 2026-11-12, by bounding box only (no name or address sent).
+Export: EPSG:3424 (NAD83 New Jersey State Plane, US survey feet), box 370690,40552 to 371576,41178, 1772 x 1252 px, 0.5 ft per pixel, north up.
+Used as the underlay of Sheet B01 (Site Plan) of the Cape May Public Works job; the line work on that Sheet was traced over it by Eastern DataComm.

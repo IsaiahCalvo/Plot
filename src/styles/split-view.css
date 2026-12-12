@@ -1,0 +1,343 @@
+/* The split view (docs/ui/split-view/DESIGN.md). The desk region shrinks to
+   the active pane with four insets that `split-view.ts` writes on the root;
+   the other panes sit in a fixed host over the rest of the work area. Rayon's
+   grammar: 28 px controls, 12 px type, hairlines, tokens only. */
+
+/* The four insets move on every frame of a divider drag. Inherited, each write
+   restyled every node in the app (3,700 on a school job, 10 ms a frame). They
+   are registered as not inherited and handed down by name to the three regions
+   that read them, so a write restyles a handful of nodes. */
+@property --split-t {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --split-r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --split-b {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --split-l {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+html.has-split body,
+html.has-split #app,
+html.has-split #app > .app,
+html.has-split .desk-stack,
+html.has-split .desk-stack > .region {
+  --split-t: inherit;
+  --split-r: inherit;
+  --split-b: inherit;
+  --split-l: inherit;
+}
+
+@media (min-width: 768px) {
+  html.has-split .region-desk,
+  html.has-split .region-canvas-top {
+    margin: var(--split-t, 0px) var(--split-r, 0px) var(--split-b, 0px) var(--split-l, 0px);
+  }
+
+  /* The dock fits the active pane, not the whole work area: dock-fit.ts then folds it, as Rayon's does. */
+  html.has-split .region-tool-bar {
+    max-width: calc(100% - var(--sp-4) - var(--split-l, 0px) - var(--split-r, 0px));
+    margin-left: var(--split-l, 0px);
+    margin-right: var(--split-r, 0px);
+    margin-bottom: calc(var(--dock-gap) + var(--split-b, 0px));
+  }
+
+  /* The schedule strip stays under the whole split area. */
+  html.has-split .app.has-schedule .region-desk,
+  html.has-split .app.has-schedule .region-canvas-top {
+    margin-bottom: calc(var(--split-b, 0px) + var(--sc-dock-h, min(420px, 55dvh)));
+  }
+
+  html.has-split .app.has-schedule .region-tool-bar {
+    margin-bottom: calc(var(--dock-gap) + var(--split-b, 0px) + var(--sc-dock-h, min(420px, 55dvh)));
+  }
+}
+
+/* A dock too wide even folded (a narrow split pane, a narrow window) wraps to a second row (dock-fit.ts).
+   The rows stack upward from the dock's foot. The desk's fixed one-row height (chrome.css,
+   `.dock.is-fold`) must not hold it: held, the rows hung off the bottom of the window (issue 847). */
+.dock.is-fold.is-wrap,
+#app .desk-stack:not(.is-phone) .dock.is-fold.is-wrap {
+  flex-wrap: wrap;
+  justify-content: center;
+  height: auto;
+  row-gap: var(--sp-05);
+}
+
+.split-host {
+  position: fixed;
+  z-index: var(--z-sheet);
+  pointer-events: none;
+  font: var(--weight-regular) var(--text-md) / var(--lh-md) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  color: var(--ink);
+}
+
+.split-host[hidden] {
+  display: none;
+}
+
+.split-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 5px 1fr;
+  grid-template-rows: 1fr;
+}
+
+.split-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--desk);
+  pointer-events: auto;
+  outline: none;
+}
+
+/* The desk shows through the active pane; its edge says where the keys go. */
+.split-pane.is-active {
+  background: transparent;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.split-pane:not(.is-active):focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent-soft);
+}
+
+/* Every pane wears the same header (UI audit 8): the desk's floating page card,
+   at the same spot, so side-by-side papers fit to the same box and line up. */
+.split-head {
+  position: absolute;
+  top: var(--sp-2);
+  left: var(--sp-2);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-05);
+  max-width: calc(100% - var(--sp-4));
+  padding: 3px;
+  border-radius: var(--r-card);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+}
+
+.split-head .split-pick,
+.split-head .icon-btn {
+  height: 24px;
+}
+
+.split-head button {
+  font: inherit;
+  letter-spacing: inherit;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  border-radius: var(--r-control);
+  margin: 0;
+  cursor: pointer;
+}
+
+.split-head button:hover {
+  background: var(--fill);
+}
+
+.split-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  max-width: 100%;
+  height: var(--h-control);
+  padding: 0 var(--sp-2);
+}
+
+.split-pick .ic {
+  flex: 0 0 auto;
+  color: var(--ink-muted);
+}
+
+.split-pick-words {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.split-head-fill {
+  flex: 0 0 var(--sp-1);
+}
+
+.split-head .icon-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 24px;
+  padding: 0;
+  color: var(--ink-muted);
+}
+
+.split-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* A table has no paper to fit: it starts under the floating header. */
+.split-body.is-table {
+  overflow: auto;
+  margin-top: calc(var(--sp-2) * 2 + 30px);
+  background: var(--chrome);
+}
+
+.split-paper {
+  position: absolute;
+  inset: 0;
+}
+
+.split-empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--sp-2);
+  height: 100%;
+  color: var(--ink-muted);
+}
+
+.split-empty p {
+  margin: 0;
+}
+
+.split-empty .btn {
+  height: var(--h-control);
+  padding: 0 var(--sp-3);
+  border: var(--bd-frame);
+  border-radius: var(--r-control);
+  background: var(--chrome);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* A gutter: a 5 px strip to grab, drawn as one hairline. */
+.split-gutter {
+  position: relative;
+  z-index: 1;
+  background: var(--chrome);
+  pointer-events: auto;
+  touch-action: none;
+  outline: none;
+}
+
+/* The strip is 5 px; the grab pad is 4 px more a side, 13 px in all (VS Code's
+   sash is 4 px, Figma's panel edge 8). A full 20 px would take presses meant
+   for the panes' own scrollbars. */
+.split-gutter::after {
+  content: "";
+  position: absolute;
+  inset: 0 -4px;
+}
+
+.split-gutter.is-row::after {
+  inset: -4px 0;
+}
+
+.split-gutter.is-col {
+  cursor: col-resize;
+  border-left: 1px solid var(--hairline-strong);
+  border-right: 1px solid var(--hairline-strong);
+}
+
+.split-gutter.is-row {
+  cursor: row-resize;
+  border-top: 1px solid var(--hairline-strong);
+  border-bottom: 1px solid var(--hairline-strong);
+}
+
+.split-gutter:hover,
+.split-gutter:focus-visible,
+.split-host.is-resizing .split-gutter {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.split-host.is-resizing {
+  user-select: none;
+}
+
+/* The split button in the bottom strip. */
+.strip-split.icon-btn {
+  color: var(--ink-muted);
+}
+
+html.has-split .strip-split.icon-btn {
+  color: var(--accent);
+}
+
+/* A narrow pane folds the Sheet tabs into one page picker (sheet-strip.ts foldIntoPicker):
+   the open Sheet's number and name, which opens the list of every Sheet, then + and Views. */
+#app .tab-picker {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px 0 8px;
+  border: 0;
+  border-radius: var(--r-thumb-seg);
+  background: var(--fill);
+  color: var(--ink);
+  font: 500 12px var(--font-ui, system-ui);
+  cursor: pointer;
+}
+
+#app .tab-picker:hover,
+#app .tab-picker[aria-expanded="true"] {
+  background: var(--fill-2);
+}
+
+#app .tab-picker-number {
+  flex: none;
+  font-weight: 600;
+}
+
+#app .tab-picker-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-muted);
+}
+
+#app .tab-picker .ic {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+#app .sheet-tab-rail.is-picker .tab-picker {
+  display: inline-flex;
+}
+
+#app .sheet-tab-rail.is-picker .sheet-tab-strip,
+#app .sheet-tab-rail.is-picker .tab-fade,
+#app .sheet-tab-rail.is-picker .tab-all {
+  display: none;
+}
+
+#app .sheet-tabs.is-picker {
+  max-width: calc(100% - var(--sp-4));
+}
