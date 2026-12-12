@@ -19,3 +19,15 @@ export async function fileRoute(file: File): Promise<FileRoute> {
   if (route) return route;
   throw new Error("Choose a plan image, PDF, CAD, Visio, Excel, CSV, or TSV file.");
 }
+
+/**
+ * Reads a file picked on Home before Plot makes a document for it (#896). An empty file, a type Plot doesn't take,
+ * or a PDF Plot can't open (damaged, not a PDF, password-protected) throws its plain reason here, so the New
+ * Document dialog never opens and no blank document is left behind. `readPdf` is the same reader placing the plan
+ * uses (sheet/underlay-source.ts), so a PDF that passes here also places.
+ */
+export async function checkImportFile(file: File, readPdf: (file: File) => Promise<unknown>): Promise<void> {
+  if (!file.size) throw new Error("That file is empty.");
+  const route = await fileRoute(file);
+  if (route === "plan" && /\.pdf$/i.test(file.name)) await readPdf(file);
+}

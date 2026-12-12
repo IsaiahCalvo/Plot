@@ -34,7 +34,7 @@ import { canMoveToSheet, moveToSheetRows } from "./sheet/move-to-sheet-ui.ts";
 import { newProjectDocument, withProjectSite } from "./document/new-project.ts";
 import { NO_COMPANY, type CompanyChrome } from "./document/template.ts";
 import { importSvg } from "./sheet/svg-import-ui.ts";
-import { fileRoute } from "./shell/file-import.ts";
+import { checkImportFile, fileRoute } from "./shell/file-import.ts";
 import { normalizePlanImage } from "./document/image-normalize.ts";
 import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, type ImportStep } from "./document/csv-import.ts";
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
@@ -1516,9 +1516,13 @@ function importHomeFile(file: File, survey?: SurveyImportContext, projectId = la
   if (survey) return saveHomeSurveyPdf(file, title, survey);
   if (/\.kvjob$/i.test(file.name)) {
     void importHomePackage(file);
-  } else {
-    openCreateDialog(undefined, title, file, projectId);
+    return;
   }
+  // A file Plot can't read is refused here, before the New Document dialog, so no blank document is left (#896).
+  return checkImportFile(file, inspectUnderlayFile).then(
+    () => openCreateDialog(undefined, title, file, projectId),
+    (error: unknown) => sayNow(error instanceof Error ? error.message : "Plot can't read that file.", "error"),
+  );
 }
 
 /**
