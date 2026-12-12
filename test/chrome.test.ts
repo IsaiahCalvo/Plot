@@ -519,7 +519,8 @@ describe("File and the dialogs", () => {
     // A folder that only repeats the name is marked, so a phone shows the Saved time in its place.
     expect(page).toContain('class="landing-row-job is-same">Oak Ridge<');
     expect(page).toContain('class="landing-row-job">Adelphi<');
-    expect(renderLandingDeskHtml({ plots: [] })).not.toContain("data-landing-search");
+    // KAL-907: the search stays in the head so it never moves, held back while there is nothing to search.
+    expect(renderLandingDeskHtml({ plots: [] })).toMatch(/data-landing-search[^>]*disabled/);
   });
 
   it("tells him how to put a floor plan in an empty Viewport", () => {

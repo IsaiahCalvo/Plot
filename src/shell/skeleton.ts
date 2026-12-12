@@ -72,3 +72,51 @@ export function listRowsSkeletonHtml(input: { rows?: number; label?: string; cla
     .join("");
   return skeletonHtml({ label: input.label ?? "Loading…", className: `sk-list ${input.className ?? ""}`.trim(), tag: "ul", inner });
 }
+
+/**
+ * Home's Documents before the job list has come back (KAL-907): the ledger's
+ * column head and rows at the real ones' sizes and columns (32px head, 50px
+ * rows, the 54px picture column), so the list lands with no jump. Its sizes
+ * come from the same variables as the real ledger's (home.css).
+ */
+export function homeLedgerSkeletonHtml(rows = 8, label = "Loading Documents…"): string {
+  const inner = `
+          <div class="sk-home-cols" aria-hidden="true">
+            <span></span>${skeletonBlockHtml({ w: 34, h: 8 })}${skeletonBlockHtml({ w: 44, h: 8, className: "sk-home-project" })}${skeletonBlockHtml({ w: 36, h: 8 })}<span></span>
+          </div>
+          <div class="sk-home-rows" aria-hidden="true">${range(rows)
+            .map(
+              (i) => `
+            <div class="sk-home-row">${skeletonBlockHtml({ w: 40, h: 26, paper: true, className: "sk-home-thumb" })}${skeletonBlockHtml({ w: skeletonWidth(i), h: 11 })}${skeletonBlockHtml({ w: skeletonWidth(i + 2, 0.9), h: 9, className: "sk-home-project" })}${skeletonBlockHtml({ w: 72, h: 9 })}${skeletonBlockHtml({ w: 4, h: 14, radius: 2, className: "sk-home-more" })}</div>`,
+            )
+            .join("")}
+          </div>`;
+  return skeletonHtml({ label, className: "sk-home-ledger", inner });
+}
+
+/**
+ * The Preview pane's frame while the list loads: its head, a title, the
+ * page's 17:11 box, a few facts, and Open with its ⋯ at the foot, where the
+ * real ones land.
+ */
+export function homePreviewSkeletonHtml(): string {
+  return `
+        <aside class="home-preview is-loading" aria-hidden="true">
+          <div class="home-preview-head"><span class="home-section-label">Preview</span></div>
+          <div class="sk sk-home-preview">
+            <div class="home-preview-title">${skeletonBlockHtml({ w: "58%", h: 15 })}</div>
+            <div class="home-preview-page"><span class="home-preview-wait"></span></div>
+            <div class="home-facts">${range(2).map((i) => `<div>${skeletonBlockHtml({ w: 48, h: 8 })}${skeletonBlockHtml({ w: skeletonWidth(i + 4, 0.7), h: 10 })}</div>`).join("")}</div>
+          </div>
+          <div class="home-preview-actions">${skeletonBlockHtml({ h: 28, radius: 6, className: "sk sk-home-open" })}${skeletonBlockHtml({ w: 28, h: 28, radius: 6, className: "sk" })}</div>
+          <p class="home-preview-hint">Double-click a row to open it</p>
+        </aside>`;
+}
+
+/** A Home list card's rows (Projects, Templates) while they load: Survey's grey rows at the real 44px. */
+export function homeListSkeletonHtml(rows = 4, label = "Loading…"): string {
+  const inner = range(rows)
+    .map((i) => `<li class="home-list-ghost" aria-hidden="true">${skeletonBlockHtml({ w: 16, h: 16, radius: 3 })}${skeletonBlockHtml({ w: skeletonWidth(i, 0.7), h: 11 })}</li>`)
+    .join("");
+  return skeletonHtml({ tag: "ul", label, className: "home-list is-loading", inner });
+}

@@ -40,7 +40,7 @@ import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, 
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { openSaveJobTemplate } from "./shell/job-template-save.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTemplateStartHtml, pickedJobTemplate, pickHomeTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
-import { bindHomeLibrary, homeProjects, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
+import { bindHomeLibrary, homeProjects, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
 import { fillHomePreviews, homePagePicture } from "./shell/home-preview.ts";
 import { showHomeImport } from "./shell/home-import.ts";
 import { showHomeProjectAccess } from "./shell/home-project-access.ts";
@@ -1404,6 +1404,8 @@ function redrawLandingRows(): void {
   bindHomeRows(results);
   bindShareButtons(results);
   bindCopyButtons(results);
+  // The new rows' page pictures: the ones already drawn are in the markup; the rest are asked for as they come into view.
+  fillHomePreviews(results);
 }
 
 function bindLandingTools(): void {
@@ -1707,6 +1709,8 @@ function bindHome(): void {
           if (list) {
             list.innerHTML = homeTypicalsHtml();
             bindHomeLibrary(list);
+            const count = document.querySelector<HTMLElement>(".home-main .home-count");
+            if (count && landingView.destination === "typicals") count.textContent = homeLibraryCountText("typicals");
           }
         });
       }

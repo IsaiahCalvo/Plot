@@ -8,10 +8,10 @@ import type { PlotShareFacts } from "../document/plot-share.ts";
 import { noteFromToastHtml } from "../shell/status-strip.ts";
 import { keyText } from "../shell/keymap.ts";
 import { nightlyRowHtml } from "../shell/nightly.ts";
-import { landingSkeletonHtml } from "../shell/skeleton.ts";
+import { homeLedgerSkeletonHtml, homeListSkeletonHtml, homePreviewSkeletonHtml, landingSkeletonHtml } from "../shell/skeleton.ts";
 import type { CrossAppAsset } from "../suite/suite-transfer.ts";
-import { homeCrossAppAssetsHtml, homeBlocksHtml, homeNavHtml, homeTitle, homeTypicalsHtml, templateTabsHtml, projectsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
-import { homeTemplatesHtml } from "../shell/job-templates.ts";
+import { homeCount, homeCrossAppAssetsHtml, homeBlocksHtml, homeLibraryCountText, homeNavHtml, homeTitle, homeTypicalsHtml, templateTabsHtml, projectsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
+import { homeTemplatesCountText, homeTemplatesHtml } from "../shell/job-templates.ts";
 import { docPreviewHtml, docRowHtml } from "../shell/home-docs.ts";
 import { settingsWindowHtml } from "../shell/settings-window.ts";
 
@@ -285,7 +285,7 @@ function landingRowHtml(plot: LandingPlot, current = false, suite?: LandingSuite
   const name = plot.projectName || plot.name.replace(/\.plt$/i, "");
   if (plot.remote) {
     return `<li class="landing-elsewhere-row" data-elsewhere-job="${escapeAttr(plot.remote.id)}">
-      <span class="landing-row-ic">${icon("file", 16)}</span>
+      <span class="landing-row-ic home-thumb is-icon">${icon("file", 16)}</span>
       <span class="landing-row-title">${escapeAttr(name)}</span>
       <span class="landing-row-meta"><span class="landing-row-job">${escapeAttr(plot.projectLabel ?? "")}</span><span class="landing-row-when num">${escapeAttr(savedWhen(plot.modifiedAt))}</span></span>
       <span class="landing-elsewhere-go">${plot.remote.available
@@ -393,10 +393,15 @@ function landingEmptyHtml(listTitle: string, readOnly = false): string {
         </div>`;
 }
 
-/** The search box in the page head, Survey's place for it. */
-function headSearchHtml(label: string, value: string, attr: string): string {
+/**
+ * The search box in the page head, Survey's place for it. Drawn on every page
+ * that has a list to search, also while it loads, so the head never changes
+ * between pages or when the list lands; held back (disabled) where there is
+ * nothing to search yet.
+ */
+function headSearchHtml(label: string, value: string, attr: string, disabled = false): string {
   return `<label class="p-search home-search">${icon("search", 14)}<span class="sr-only">Search ${escapeAttr(label)}</span>
-                  <input type="search" ${attr} placeholder="Search ${escapeAttr(label.toLowerCase())}" value="${escapeAttr(value)}" autocomplete="off" spellcheck="false" />
+                  <input type="search" ${attr} placeholder="Search ${escapeAttr(label.toLowerCase())}" value="${escapeAttr(value)}" autocomplete="off" spellcheck="false"${disabled ? " disabled" : ""} />
                 </label>`;
 }
 
@@ -430,14 +435,15 @@ type LandingInput = {
   account?: { barHtml: string; noteHtml: string; afterHtml: string; projects?: readonly { id: string; name: string }[]; rows?: LandingSuite };
 };
 
-function countWords(n: number, one: string): string {
-  return `${n} ${n === 1 ? one : `${one}s`}`;
-}
+const countWords = homeCount;
 
 /** Documents: Survey's ledger card, rows left and the picked one's Preview right. */
 function documentsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): string {
   const view = { sort: input.sort ?? "saved", query: input.query ?? "", listTitle: "Documents" as const };
-  if (input.loading && plots.length === 0) return `<section class="home-card home-ledger">${landingSkeletonHtml()}</section>`;
+  // The loaded page's frame at once: the ledger's head and rows at their sizes, and the Preview pane at its width (KAL-907).
+  if (input.loading && plots.length === 0) {
+    return `<section class="home-card home-ledger${input.previewClosed ? "" : " has-preview"}"><div class="home-ledger-list">${homeLedgerSkeletonHtml()}</div>${input.previewClosed ? "" : homePreviewSkeletonHtml()}</section>`;
+  }
   if (plots.length === 0) return `<section class="home-card home-ledger">${input.account?.afterHtml ? "" : landingEmptyHtml("Documents")}${input.account?.afterHtml ?? ""}</section>`;
   const shown = sortedPlots(matchingPlots(plots, view.query), view.sort);
   const picked = input.previewClosed ? undefined : plots.find((plot) => plot.path === input.picked) ?? shown[0];
@@ -462,7 +468,7 @@ function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): s
   // A visible way to make a project, at the top of the list, as Survey's (KAL-917).
   const create = `<div class="home-list-new"><button type="button" class="p-btn is-primary" data-home-new-project>${icon("plus", 16)}New project</button></div>`;
   const list = create + (input.loading && projects.length === 0
-    ? landingSkeletonHtml(4)
+    ? homeListSkeletonHtml(4, "Loading Projects…")
     : projects.length === 0
       ? `<p class="landing-empty-note home-pad">No projects yet.</p>`
       : projectsHtml(projects, selected?.id ?? null));
@@ -474,7 +480,7 @@ function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): s
               ${input.projectReadOnly ? '<p class="landing-empty-note home-pad">You can view this project. Ask an editor to add documents.</p>' : ""}
               ${input.walkToReview ? `<p class="landing-note home-pad"><button type="button" class="p-btn is-primary" data-review-walk ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? "Loading walkthrough…" : "Review walkthrough from Walkthru"}</button></p>` : ""}
               ${input.transferToReview ? `<p class="landing-note home-pad"><button type="button" class="p-btn is-primary" data-review-suite-transfer ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? "Loading package…" : "Review transfer"}</button></p>` : ""}
-              <div class="landing-results home-project-files" data-landing-results>${renderLandingResultsHtml(plots, { ...view, picked: input.picked ?? null, openPath: input.openPath }, input.account?.rows, input.canDelete)}</div>
+              <div class="landing-results home-project-files" data-landing-results>${input.loading && plots.length === 0 ? homeLedgerSkeletonHtml(4) : renderLandingResultsHtml(plots, { ...view, picked: input.picked ?? null, openPath: input.openPath }, input.account?.rows, input.canDelete)}</div>
               ${input.account?.afterHtml ?? ""}`;
   return `
           <div class="home-panes">
@@ -502,12 +508,22 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
   const plots = input.plots ?? [];
   const destination = input.destination ?? (input.selectedProject ? "projects" : "documents");
   const selected = destination === "projects" ? input.selectedProject : undefined;
+  const library = destination === "templates" || destination === "blocks" || destination === "typicals";
+  // The count under the title, on every page. It stands in a fixed 22px band
+  // that is there even while the list loads (empty then), so the head is one
+  // height on every page and never moves when the list lands (Survey's hub).
   const count = selected ? countWords(plots.length + (input.crossAppAssets?.length ?? 0), "document")
-    : destination === "documents" && plots.length ? countWords(plots.length, "document")
-      : destination === "projects" && input.projects?.length ? countWords(input.projects.length, "project") : "";
-  const search = (destination === "documents" && plots.length > 0) || selected
-    ? headSearchHtml("Documents", input.query ?? "", "data-landing-search")
-    : destination === "templates" || destination === "blocks" || destination === "typicals"
+    : destination === "documents" || destination === "archive" ? (input.loading && plots.length === 0 ? "" : countWords(plots.length, "document"))
+      : destination === "projects" ? (input.projectMessage || (input.loading && !input.projects?.length) ? "" : countWords(input.projects?.length ?? 0, "project"))
+        : destination === "templates" ? homeTemplatesCountText()
+          : destination === "blocks" || destination === "typicals" ? homeLibraryCountText(destination) : "";
+  // Back to the projects list sits in the count's band, as Survey's crumb, so picking a project moves nothing.
+  const crumb = selected || input.projectMessage
+    ? `<nav class="home-crumb" aria-label="Breadcrumb"><button type="button" class="home-crumb-btn" data-home-view="projects">${icon("chevLeft", 14)}Projects</button></nav>`
+    : "";
+  const search = destination === "documents" || destination === "projects"
+    ? headSearchHtml("Documents", input.query ?? "", "data-landing-search", destination === "projects" ? !selected : !input.loading && plots.length === 0)
+    : library
       ? headSearchHtml(destination === "blocks" ? "Blocks" : destination === "typicals" ? "Typicals" : "Templates", "", "data-home-filter")
       : "";
   const page = destination === "documents" ? documentsPageHtml(input, plots)
@@ -525,11 +541,10 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
           <div class="landing-layout">
           ${homeNavHtml(destination, input.profile)}
           <main class="landing-body home-main">
-            ${selected || input.projectMessage ? `<nav class="home-breadcrumb" aria-label="Breadcrumb"><button type="button" class="p-btn is-ghost" data-home-view="projects">${icon("chevLeft", 14)}Projects</button></nav>` : ""}
             <header class="home-head">
               <div class="home-head-title">
                 <h1 class="landing-title" tabindex="-1">${escapeAttr(selected?.name ?? homeTitle(destination))}</h1>
-                ${count ? `<p class="home-count landing-count num">${count}</p>` : ""}
+                <div class="home-count-band">${crumb}<p class="home-count landing-count num">${count}</p></div>
               </div>
               <div class="home-head-actions">
                 ${search}
@@ -540,7 +555,7 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
             </header>
             ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}
             ${input.account?.noteHtml ?? ""}
-            ${destination === "templates" || destination === "blocks" || destination === "typicals" ? templateTabsHtml(destination) : ""}
+            ${library ? templateTabsHtml(destination) : ""}
             <div class="home-page" data-home-page="${destination}">${page}</div>
           </main>
           </div>

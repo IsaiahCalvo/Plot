@@ -1,6 +1,6 @@
 import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { icon } from "./icons.ts";
-import { previewSlotHtml } from "./home-preview.ts";
+import { previewSlotHtml, rowIconThumbHtml, rowThumbHtml } from "./home-preview.ts";
 
 /**
  * Home's Documents ledger, built as Survey's (src/home/DocumentsLedger.jsx,
@@ -61,11 +61,12 @@ export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" 
   return `<div class="home-menu" role="menu" aria-label="${esc(name)}" hidden>${items}</div>`;
 }
 
+/** The ⋯ button: 24px in a row, 28px beside the Preview's Open; a 14px glyph in both, as Survey's. */
 export function moreButtonHtml(name: string): string {
-  return `<button type="button" class="home-icon-btn home-row-more" data-home-menu aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(name)}">${icon("more", 16)}</button>`;
+  return `<button type="button" class="home-icon-btn home-row-more" data-home-menu aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(name)}">${icon("more", 14)}</button>`;
 }
 
-/** One Document row: name, Project, when it was saved, and its ⋯ menu. */
+/** One Document row: its page picture, name, Project, when it was saved, and its ⋯ menu. */
 export function docRowHtml(plot: LandingPlot, input: DocRowInput): string {
   const name = docName(plot);
   const damaged = Boolean(plot.damage);
@@ -83,7 +84,7 @@ export function docRowHtml(plot: LandingPlot, input: DocRowInput): string {
   return `
           <li class="home-row${input.picked ? " is-picked" : ""}" data-home-doc="${esc(plot.path)}">
             <button type="button" class="home-row-main${damaged ? " is-damaged" : ""}" data-home-pick="${esc(plot.path)}" aria-pressed="${input.picked}" aria-label="${esc(label)}">
-              <span class="landing-row-ic">${icon(damaged ? "warn" : "file", 16)}</span>
+              ${damaged || !plot.path ? rowIconThumbHtml(damaged ? "warn" : "file") : rowThumbHtml({ kind: "plot", path: plot.path, savedAt: plot.modifiedAt })}
               <span class="landing-row-name"><span class="landing-row-title">${esc(name)}</span>${badge}</span>
               <span class="landing-row-job${sameFolder ? " is-same" : ""}">${esc(plot.projectLabel ?? plot.jobFolder ?? "")}</span>
               <span class="landing-row-when num">${esc(savedWhen(plot.modifiedAt))}</span>

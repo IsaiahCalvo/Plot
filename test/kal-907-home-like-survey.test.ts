@@ -29,7 +29,7 @@ describe("Plot Home in Survey's order and layout", () => {
   it("opens on Documents, with the title, its count under it, and search in the page head", () => {
     const html = renderLandingDeskHtml({ plots });
     expect(html).toContain('data-home-view="documents" aria-current="page"');
-    expect(html).toMatch(/<h1 class="landing-title"[^>]*>Documents<\/h1>\s*<p class="home-count[^"]*">2 documents<\/p>/);
+    expect(html).toMatch(/<h1 class="landing-title"[^>]*>Documents<\/h1>\s*<div class="home-count-band"><p class="home-count[^"]*">2 documents<\/p>/);
     expect(html).toContain("data-landing-search");
     expect(html).toContain('placeholder="Search documents"');
   });

@@ -6,7 +6,7 @@ import type { LandingPlot } from "../sheet/chrome-ui.ts";
 import { libraryWords } from "../sheet/typicals-pane.ts";
 import { icon, type IconName } from "./icons.ts";
 
-export { bindHomeLibrary, homeBlocksHtml, homeTypicalsHtml, libraryEntryMatches } from "./home-library.ts";
+export { bindHomeLibrary, homeBlocksHtml, homeCount, homeLibraryCountText, homeTypicalsHtml, libraryEntryMatches } from "./home-library.ts";
 
 /**
  * Plot's Home rail, as all three apps have it (KAL-917): Documents, Projects
