@@ -138,12 +138,12 @@
    no line (a search box) puts it on the box around it. Only while the keys
    move focus, so a click into a field draws none. Important, because each
    field's own :focus look turns the outline off at a higher weight. */
-html[data-focus-ring="keyboard"] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="file"]), textarea, [contenteditable]:not([contenteditable="false"])):focus-visible:not(:is(.p-search, .search, .find-field, .tn-search, .cp-field) *) {
+html[data-focus-ring="keyboard"] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="file"]), textarea, [contenteditable]:not([contenteditable="false"])):focus-visible:not(:is(.p-search, .search, .find-field, .tn-search, .cp-field, .arg-pill) *) {
   outline: 2px solid var(--focus) !important;
   outline-offset: 1px !important;
 }
 
-html[data-focus-ring="keyboard"] :is(.p-search, .search, .find-field, .tn-search, .cp-field):has(:focus-visible) {
+html[data-focus-ring="keyboard"] :is(.p-search, .search, .find-field, .tn-search, .cp-field, .arg-pill):has(:focus-visible) {
   outline: 2px solid var(--focus) !important;
   outline-offset: 1px !important;
 }
@@ -168,7 +168,9 @@ button:disabled,
   cursor: not-allowed;
 }
 
-/* Rayon's ghost icon button: 28 square, gray glyph, gray fill on hover. */
+/* An icon button: 28 square, caption grey glyph. No box on hover, press or
+   when chosen (Survey's standard, states.css "Icon buttons"): the glyph
+   brightens and grows on a mouse hover, and tightens while pressed. */
 .icon-btn {
   display: inline-grid;
   place-items: center;
@@ -183,7 +185,6 @@ button:disabled,
 }
 
 #app .icon-btn:hover:not(:disabled) {
-  background: var(--fill);
   color: var(--ink-body);
 }
 
@@ -288,29 +289,14 @@ button:disabled,
   color: var(--ink-muted);
 }
 
-.rail-btn::before {
-  content: "";
-  position: absolute;
-  inset: 3px 7.5px;
-  border-radius: var(--r-control);
-}
-
 #app .rail-btn:hover {
   color: var(--ink-strong);
 }
 
-.rail-btn:hover::before {
-  background: var(--fill);
-}
-
+/* Chosen: the glyph alone turns the accent, with no plate behind it. */
 #app .rail-btn[aria-pressed="true"],
 #app .rail-btn[aria-expanded="true"] {
   color: var(--accent);
-}
-
-.rail-btn[aria-pressed="true"]::before,
-.rail-btn[aria-expanded="true"]::before {
-  background: var(--accent-wash);
 }
 
 .rail-btn .ic {
@@ -723,12 +709,11 @@ button:disabled,
   color: var(--ink-body);
 }
 
-#app .strip-btn:hover:not(:disabled) {
-  background: var(--fill);
+#app .strip-btn:hover:not(:disabled, [aria-pressed="true"]) {
+  color: var(--ink);
 }
 
 #app .strip-btn[aria-pressed="true"] {
-  background: var(--accent-wash);
   color: var(--accent);
 }
 
@@ -748,7 +733,6 @@ button:disabled,
 
 #app .strip-caret:hover,
 #app .strip-caret[aria-expanded="true"] {
-  background: var(--fill);
   color: var(--ink-body);
 }
 
@@ -938,11 +922,10 @@ button:disabled,
 }
 
 #app .dock-btn:hover {
-  background: var(--fill);
+  color: var(--ink);
 }
 
 #app .dock-btn[aria-pressed="true"] {
-  background: var(--accent-wash);
   color: var(--accent);
 }
 
@@ -969,7 +952,6 @@ button:disabled,
 
 #app .dock-caret:hover,
 #app .dock-caret[aria-expanded="true"] {
-  background: var(--fill);
   color: var(--ink-body);
 }
 
@@ -1112,7 +1094,8 @@ button:disabled,
 }
 
 /* Argument pills: 28 tall, gray, radius 7, label then value then unit.
-   The one he is typing into gets the blue border. */
+   The one he is typing into takes the field's focus look: a caption grey
+   line on raised-2, never the accent (Survey). */
 .arg-pill {
   display: flex;
   align-items: center;
@@ -1137,7 +1120,8 @@ button:disabled,
 }
 
 .arg-pill:focus-within {
-  border-color: var(--accent);
+  border-color: var(--ink-muted);
+  background: var(--fill-2);
   color: var(--ink-body);
 }
 
@@ -1372,8 +1356,15 @@ button:disabled,
   background: var(--fill);
 }
 
+/* The row the keys are on: ink words at 600 on the raised-2 grey, never
+   accent words (Survey tokens.css revision 5). Its icon keeps the accent. */
 #app .cl-row[aria-selected="true"] {
-  background: var(--accent-wash);
+  background: var(--fill-2);
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+
+#app .cl-row[aria-selected="true"] .ic {
   color: var(--accent);
 }
 
@@ -1408,10 +1399,6 @@ button:disabled,
 
 .cl-enter + kbd {
   margin-left: var(--sp-2);
-}
-
-.cl-row[aria-selected="true"] kbd {
-  color: var(--accent-mid);
 }
 
 .cl-empty {
@@ -2126,6 +2113,24 @@ label.dock-btn {
   color: var(--ink-muted);
 }
 
+/* A finger needs 44px (Survey ToastHost.css): the close paints at 20px, and
+   an invisible pad centred on it takes the touch. */
+@media (pointer: coarse) {
+  #app .toast-close {
+    position: relative;
+  }
+
+  #app .toast-close::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
 /* Top-right of the canvas: the mode when it is not Sheet, and the pointer. */
 .canvas-readout {
   position: absolute;
@@ -2509,7 +2514,8 @@ label.dock-btn {
 }
 
 .search:focus-within {
-  border-color: var(--accent);
+  border-color: var(--ink-muted);
+  background: var(--fill-2);
 }
 
 #app .search input {
@@ -2590,9 +2596,12 @@ label.dock-btn {
   border-color: var(--hairline-mid);
 }
 
+/* Chosen: the raised-2 grey and 600 words, no accent frame (Survey
+   tokens.css revision 5). */
 .tile[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent-wash);
+  border-color: transparent;
+  background: var(--fill-2);
+  font-weight: var(--weight-strong);
 }
 
 .tile-fig {

@@ -167,11 +167,14 @@ body:has(> .find-pop) .frame-pick-hint {
   font-weight: var(--weight-regular);
 }
 
-/* A toggle that is on keeps its wash under the mouse; a press still shows (states.css). */
+/* A toggle that is on: ink words at 600 on the raised-2 grey, never accent
+   words (Survey tokens.css revision 5, as .p-btn in components.css). It keeps
+   that under the mouse; a press still shows (states.css). */
 .find-pop .find-opt[aria-pressed="true"],
 .find-pop .find-opt[aria-pressed="true"]:hover {
-  background: var(--accent-wash);
-  color: var(--accent);
+  background: var(--fill-2);
+  color: var(--ink);
+  font-weight: var(--weight-strong);
 }
 
 .find-pop .find-act {

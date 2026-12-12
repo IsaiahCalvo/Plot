@@ -21,7 +21,7 @@ rules that apply them are in `src/styles/states.css`, which loads last.
 | Pressed | Grey `#e0e0e0`, darker than every hover, at once. | `--pressed` |
 | Coloured button | Blue: `#0066ff`, `#0a50ba`, `#0d3b80`. Red: `#d92d20`, `#b42318`, `#912018`. | `--accent`, `--accent-hover`, `--accent-press`; `--error`, `--error-hover`, `--error-press` |
 | Selected | Blue wash `#f0f5fc`. Hover does not repaint it. A press still shows. | `--accent-wash` |
-| Keyboard focus | A 2px ring on `:focus-visible` only. A text field shows an accent edge instead. | `--focus-ring` |
+| Keyboard focus | A 2px ring on `:focus-visible` only. A text field clicked shows its own focus look instead: a caption grey line on raised-2, never the accent (KAL-925, follows Survey); reached with Tab it takes the ring too. | `--focus-ring` |
 | Disabled | Dimmed ink: words and icon in text-off (`#a3a3a3` light, `#5c5c5a` dark); the control keeps its own fill, and a coral or red button drops to the grey fill. No hover, no press. Cursor `not-allowed`. | `--ink-off` |
 | Can be dragged | Cursor `grab` on the item, or on its grip. A page tab has no grip, so the tab shows `grab`. | |
 | Picked up | Cursor `grabbing` over the whole window. A row or tab lifts: one solid wash, a soft shadow, 6px corners. | `--drag-lift-bg`, `--drag-lift-shadow`, `--drag-lift-radius` |
@@ -54,11 +54,11 @@ on the paper: a Device or a handle shows its state on the drawing.
 
 | Control | State | Today | What was wrong | Now |
 | --- | --- | --- | --- | --- |
-| Dock tool `.dock-btn`, caret `.dock-caret` | hover | `#f5f5f5`, instant | instant | 150ms |
-| | pressed | same as hover | no pressed look | `--pressed` |
-| | selected | wash, blue glyph; hover leaves it | no pressed look | press shows |
-| Rail button `.rail-btn` | hover | 28px plate `#f5f5f5` | instant | 150ms |
-| | pressed | same as hover | no pressed look | plate `--pressed` |
+| Dock tool `.dock-btn`, caret `.dock-caret` | hover | `#f5f5f5`, instant | instant | no box: the glyph grows to 108%, mouse only (KAL-925, follows Survey) |
+| | pressed | same as hover | no pressed look | no box: the glyph tightens to 92% (KAL-925) |
+| | selected | wash, blue glyph; hover leaves it | no pressed look | the blue glyph alone, no wash (KAL-925) |
+| Rail button `.rail-btn` | hover | 28px plate `#f5f5f5` | instant | no plate: the glyph grows to 108%, mouse only. Survey is the suite's standard, so Plot follows it (KAL-925) |
+| | pressed | same as hover | no pressed look | no plate: the glyph tightens to 92% (KAL-925) |
 | Page tab `.sheet-tab` | hover | `#f9f9f9` | paler than the one hover grey | `--fill` (KAL-682) |
 | | pressed | same as hover | no pressed look | `--pressed` |
 | | selected | `#f5f5f5`, cursor `pointer` | a chosen tab still showed the hand; not the selected fill | `--accent-wash`, cursor `grab` (KAL-682) |
@@ -69,8 +69,8 @@ on the paper: a Device or a handle shows its state on the drawing.
 | Button `.p-btn`, `.pp-btn`, dialog buttons | hover | `#ececec` | fine | 150ms |
 | | pressed | same as hover | no pressed look | `--pressed` |
 | | disabled | 40%, cursor `default`, ghost kind still lit on hover | reacted, wrong cursor | no hover, `not-allowed` |
-| Icon button `.icon-btn`, `.pane-close`, `.dialog-x`, `.about-close` | pressed | same as hover | no pressed look; About's close had no hover fill | `--pressed`; hover fill |
-| Status strip `.strip-btn` (Snap) | selected | hover turned the wash grey | hover repainted the selected fill | wash stays |
+| Icon button `.icon-btn`, `.pane-close`, `.dialog-x`, `.about-close` | pressed | same as hover | no pressed look; About's close had no hover fill | `--pressed`; hover fill. `.icon-btn` now has no box at all: the glyph grows on hover and tightens on a press, as in Survey (KAL-925) |
+| Status strip `.strip-btn` (Snap) | selected | hover turned the wash grey | hover repainted the selected fill | wash stays; since KAL-925 no wash: the blue glyph alone, and hover leaves it blue |
 | Segmented item `.seg-item` | pressed | none | no pressed look | `--pressed` |
 | | focus | ring hidden on the chosen item | its own shadow replaced the ring | ring and shadow |
 | Menu item `.menu-item`, `.polar-step`, `.cl-row` | pressed | same as hover | no pressed look; command list hovered `#f9f9f9` | `--pressed`; `--fill` |
@@ -87,7 +87,7 @@ on the paper: a Device or a handle shows its state on the drawing.
 | Attached documents `.pp-window-btn` | hover | lighter than rest | stepped the wrong way | `--hairline-mid` |
 | Buttons on the plan's cards `.viewport-card-button`, `.plan-changes-chip` | hover, pressed | none | no hover, no pressed look | `--fill`, `--pressed` |
 | Save retry `.save-retry`, red delete `.is-danger` | hover | none, or a brightness filter | no token steps | `--error-hover`, `--error-press` |
-| Text field, select | focus | accent edge; a select showed nothing | no focus look on a select | accent edge |
+| Text field, select | focus | accent edge; a select showed nothing | no focus look on a select | caption grey line on raised-2 (`--ink-muted`, `--fill-2`), as in Survey (KAL-925) |
 | Home job row `.landing-row` | pressed | same as hover | no pressed look | `--pressed` |
 
 ## Drag and drop
@@ -122,7 +122,8 @@ with a real mouse and the keyboard. Pictures: `plot-ux/polish-6/` in the project
   still land in any Section. The revision rows and the Typical editor's rows move the same way.
 - **Disabled is dimmed ink**, the suite's text-off, as a new token `--ink-off`. No 40% opacity is
   left on a disabled control. A native checkbox greys itself.
-- **The command line's field** shows the accent edge while it holds the caret.
+- **The command line's field** shows the field's focus look while it holds the caret: the caption
+  grey line on raised-2, never the accent (KAL-925, follows Survey).
 - **A page tab shows `grab`**; a Page row keeps the hand, with `grab` on its grip.
 - **One selected fill.** The chosen page tab, Page row, panel tab (Blocks, the command line's
   Actions and Blocks) and the Excel boxes' chosen tab and sort step take `--accent-wash`, as the
