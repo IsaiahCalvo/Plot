@@ -34,7 +34,7 @@ import { canMoveToSheet, moveToSheetRows } from "./sheet/move-to-sheet-ui.ts";
 import { newProjectDocument, withProjectSite } from "./document/new-project.ts";
 import { NO_COMPANY, type CompanyChrome } from "./document/template.ts";
 import { importSvg } from "./sheet/svg-import-ui.ts";
-import { checkImportFile, fileRoute } from "./shell/file-import.ts";
+import { checkImportFile, fileRoute, newestPick } from "./shell/file-import.ts";
 import { normalizePlanImage } from "./document/image-normalize.ts";
 import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, type ImportStep } from "./document/csv-import.ts";
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
@@ -1509,9 +1509,14 @@ async function importHomeSurveyPdf(projectId: string, asset: CrossAppAsset): Pro
   }
 }
 
+/** Which Home file pick is newest (importHomeFile). */
+const homePick = newestPick();
+
 type SurveyImportContext = { projectId: string; userId: string; startingProject: string | null };
 
 function importHomeFile(file: File, survey?: SurveyImportContext, projectId = landingView.projectId): void | Promise<void> {
+  // Every pick is the newest one, so an older pick's slow check can't open a dialog over it.
+  const isNewest = homePick();
   const title = file.name.replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]/g, " ").trim();
   if (survey) return saveHomeSurveyPdf(file, title, survey);
   if (/\.kvjob$/i.test(file.name)) {
@@ -1519,9 +1524,16 @@ function importHomeFile(file: File, survey?: SurveyImportContext, projectId = la
     return;
   }
   // A file Plot can't read is refused here, before the New Document dialog, so no blank document is left (#896).
+  // Only the newest pick opens the dialog, and only while Home still shows with no dialog or job open: a slow check
+  // that ends after a later pick, or after a job opened, does nothing.
+  const homeStill = () => isNewest() && !state.document && !state.busy && !loadingWalk && !state.fileDialog && landingView.projectId === projectId;
   return checkImportFile(file, inspectUnderlayFile).then(
-    () => openCreateDialog(undefined, title, file, projectId),
-    (error: unknown) => sayNow(error instanceof Error ? error.message : "Plot can't read that file.", "error"),
+    () => {
+      if (homeStill()) openCreateDialog(undefined, title, file, projectId);
+    },
+    (error: unknown) => {
+      if (isNewest()) sayNow(error instanceof Error ? error.message : "Plot can't read that file.", "error");
+    },
   );
 }
 

@@ -13,6 +13,7 @@ const account = vi.hoisted(() => ({
   state: { ready: true, email: "a@example.com", online: true, problem: "", projects: [] as unknown[], jobs: [] as unknown[] },
   fresh: [] as unknown[],
   fail: false,
+  failPaths: new Set<string>(),
 }));
 
 vi.mock("../src/suite/suite-account.ts", () => ({
@@ -23,7 +24,7 @@ vi.mock("../src/suite/suite-account.ts", () => ({
   refreshSuite: async () => {
     account.state = { ...account.state, jobs: account.fresh };
   },
-  sendJobs: async (jobs: readonly JobToSend[]) => account.fail ? jobs.map((job) => ({ path: job.path, problem: "Plot tries again by itself." })) : [],
+  sendJobs: async (jobs: readonly JobToSend[]) => jobs.filter((job) => account.fail || account.failPaths.has(job.path)).map((job) => ({ path: job.path, problem: "Plot tries again by itself." })),
   removeJob: async () => null,
   uploadJobFile: async () => ({ stored: true }),
   downloadJobFile: async () => ({ problem: "no" }),
@@ -86,5 +87,34 @@ describe("tester #883: the share error goes once the job is shared", () => {
     account.fresh = [row("r2")];
     await sendShared();
     expect(said.at(-1)).toEqual(["Collier is shared now.", "ok"]);
+  });
+
+  it("keeps another job's error up when one job goes up (PR #913 review)", async () => {
+    const { startSuiteLanding, sendShared } = await import("../src/suite/suite-main.ts");
+    const J2 = "20000000-0000-4000-8000-000000000002";
+    const J3 = "20000000-0000-4000-8000-000000000003";
+    const job = (path: string, jobId: string, projectName: string) => ({ path, name: `${projectName}.plt`, projectName, modifiedAt: "2026-12-08T10:00:00Z", share: { projectId: jobId, suite: { jobId, projectId: P1, projectName: "Collier NYC" }, sheets: 1, devices: 1, revision: "r1" } });
+    const plots = () => [job("aa/Lobby.plt", J2, "Lobby"), job("bb/Depot.plt", J3, "Depot")];
+    const said: [string, string | undefined][] = [];
+    account.state = { ...account.state, projects: [{ id: P1, name: "Collier NYC", role: "editor" }], jobs: [] };
+    account.fresh = [];
+    account.fail = false;
+    void startSuiteLanding({ paint: () => undefined, plots: plots as never, refreshPlots: async () => undefined, status: (words, kind) => void said.push([words, kind]), jobOpen: () => false });
+
+    // Both sends fail.
+    account.failPaths = new Set(["aa/Lobby.plt", "bb/Depot.plt"]);
+    await sendShared();
+    expect(said.at(-1)).toEqual(["Lobby isn't shared yet. Plot tries again by itself.", "error"]);
+
+    // Lobby goes up, Depot still fails: Depot's error shows, not "Lobby is shared now".
+    account.failPaths = new Set(["bb/Depot.plt"]);
+    await sendShared();
+    expect(said.at(-1)).toEqual(["Depot isn't shared yet. Plot tries again by itself.", "error"]);
+    expect(said.some(([words]) => words === "Lobby is shared now.")).toBe(false);
+
+    // Depot goes up too: now the note shows.
+    account.failPaths = new Set();
+    await sendShared();
+    expect(said.at(-1)).toEqual(["Depot is shared now.", "ok"]);
   });
 });

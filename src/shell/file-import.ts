@@ -31,3 +31,15 @@ export async function checkImportFile(file: File, readPdf: (file: File) => Promi
   const route = await fileRoute(file);
   if (route === "plan" && /\.pdf$/i.test(file.name)) await readPdf(file);
 }
+
+/**
+ * Marks which of several file picks is the newest. Each call starts a pick and returns a check that stays true only
+ * until the next pick starts, so a slow file check that finishes after a later pick does nothing (PR #913 review).
+ */
+export function newestPick(): () => () => boolean {
+  let latest = 0;
+  return () => {
+    const mine = ++latest;
+    return () => mine === latest;
+  };
+}

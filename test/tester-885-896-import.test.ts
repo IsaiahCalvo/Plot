@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { planWalkImport, readWalkFile, shownPageLabel } from "../src/document/walk-import.ts";
 import { renderWalkReviewHtml } from "../src/sheet/walk-review.ts";
-import { checkImportFile } from "../src/shell/file-import.ts";
+import { checkImportFile, newestPick } from "../src/shell/file-import.ts";
 
 describe("tester #885: the Survey package review names pages by their document", () => {
   it("reads Survey's internal page id as the document's name and page number", () => {
@@ -68,6 +68,22 @@ describe("tester #896: a file Plot can't read makes no document", () => {
   it("checks the file on Home before the New Document dialog opens", () => {
     const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
     const home = main.slice(main.indexOf("function importHomeFile("), main.indexOf("function deskCompany("));
-    expect(home).toMatch(/checkImportFile\(file, inspectUnderlayFile\)\.then\(\s*\(\) => openCreateDialog\(/);
+    expect(home).toMatch(/checkImportFile\(file, inspectUnderlayFile\)\.then\(/);
+    expect(home).toMatch(/if \(homeStill\(\)\) openCreateDialog\(/);
+  });
+
+  it("opens the dialog only for the newest pick, and only while Home still shows (PR #913 review)", () => {
+    const pick = newestPick();
+    const first = pick();
+    expect(first()).toBe(true);
+    const second = pick();
+    expect(first()).toBe(false);
+    expect(second()).toBe(true);
+    const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
+    const home = main.slice(main.indexOf("function importHomeFile("), main.indexOf("function deskCompany("));
+    // The pick is marked before any branch, and the late check stops when a job or dialog is open or Home moved on.
+    expect(home.indexOf("homePick()")).toBeLessThan(home.indexOf("if (survey)"));
+    expect(home).toMatch(/homeStill = \(\) => isNewest\(\) && !state\.document && !state\.busy && !loadingWalk && !state\.fileDialog && landingView\.projectId === projectId/);
+    expect(home).toMatch(/if \(isNewest\(\)\) sayNow\(/);
   });
 });
