@@ -1481,6 +1481,7 @@ function openNewHomeProject(): void {
     landingView.destination = "projects";
     landingView.projectId = id;
     landingView.query = "";
+    landingView.projectQuery = "";
     const url = new URL(window.location.href);
     url.searchParams.set("project", id);
     window.history.replaceState(null, "", url);

@@ -89,6 +89,9 @@ describe("Projects: the page head is Survey's and never changes on a pick", () =
     const main = readFileSync("src/main.ts", "utf8");
     expect(main).toContain('querySelector<HTMLInputElement>("[data-home-project-search]")');
     expect(main).toContain("landingView.projectQuery");
+    // Create clears that search so the new name is in the list, not only the detail card.
+    const create = main.slice(main.indexOf("function openNewHomeProject"), main.indexOf("function openHomeImport"));
+    expect(create).toContain('landingView.projectQuery = ""');
   });
 });
 
