@@ -57,7 +57,7 @@ describe("tester #896: a file Plot can't read makes no document", () => {
     const pdf = await PDFDocument.create();
     pdf.addPage([612, 792]);
     const read = pdfReader();
-    await expect(checkImportFile(new File([await pdf.save()], "Plan.pdf", { type: "application/pdf" }), read)).resolves.toBeUndefined();
+    await expect(checkImportFile(new File([Uint8Array.from(await pdf.save())], "Plan.pdf", { type: "application/pdf" }), read)).resolves.toBeUndefined();
     expect(read).toHaveBeenCalledTimes(1);
     const sheet = pdfReader();
     await expect(checkImportFile(new File(["Tag,Room\nC-1,Lobby\n"], "Devices.csv", { type: "text/csv" }), sheet)).resolves.toBeUndefined();
