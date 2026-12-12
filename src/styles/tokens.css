@@ -343,7 +343,9 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   /* Controls */
   --h-control: 28px;
   --h-bar: 38px;
-  --h-icon-button: 20px;
+  /* A small icon button (a row's eye, a ×, a caret): Survey's 24px square
+     (hub.css .hub-icon-btn, viewerShared.js RAIL_CONTROL), KAL-925. */
+  --h-icon-button: 24px;
 
   /* Radii */
   --r-handle: 1px;
