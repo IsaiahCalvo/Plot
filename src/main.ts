@@ -1533,7 +1533,9 @@ function importHomeFile(file: File, survey?: SurveyImportContext, projectId = la
     async () => {
       while (!movedOn() && (state.busy || loadingWalk)) await new Promise((done) => setTimeout(done, 200));
       if (movedOn()) return;
-      if (!state.fileDialog) openCreateDialog(undefined, title, file, projectId);
+      // Any window still open (a package review, the New / Import window after a failed Survey import, another
+      // dialog) keeps it: New Document never opens on top of one (PR #913 review).
+      if (!state.fileDialog && !document.querySelector("dialog[open]")) openCreateDialog(undefined, title, file, projectId);
       else sayNow(`${file.name} didn't open because another window is open. Choose it again.`, "error");
     },
     (error: unknown) => {
