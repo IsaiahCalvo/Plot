@@ -59,7 +59,8 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
   const { plan } = input;
   const fresh = plan.pages.filter((page) => page.isNew);
   const added = plan.addedSheets ?? [];
-  const pages = plan.pages.map((page) => `${page.page} ${page.isNew ? "becomes" : "is already"} ${page.sheet}${page.title ? `, ${page.title}` : ""}`);
+  // A Survey page already reads as its document's name (#885): the Sheet's same name is not said twice.
+  const pages = plan.pages.map((page) => `${page.page} ${page.isNew ? "becomes" : "is already"} ${page.sheet}${page.title && !page.page.startsWith(`${page.title}, page `) ? `, ${page.title}` : ""}`);
   const extraSheets = added.map((one) => `${one.sheet}${one.title ? `, ${one.title}` : ""}`);
   const blocks = plan.byBlock.map((one) => `${one.count} × ${one.block}`);
   const here = plan.alreadyHere.count ? [`${plural(plan.alreadyHere.count, "device is", "devices are")} in this job already, so ${plan.alreadyHere.count === 1 ? "it is" : "they are"} skipped.`] : [];

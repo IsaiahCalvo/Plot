@@ -126,6 +126,20 @@ async function onePagePdf(bytes: Uint8Array, index: number): Promise<{ bytes: Ui
   return { bytes: out, width: turned ? box.height : box.width, height: turned ? box.width : box.height, turn };
 }
 
+/**
+ * How the review names a walk page (#885). Walkthru's ids ("P1") read fine. Survey names a page by its document's
+ * internal id and page number ("2f326c5c-…:1"), which means nothing to a person, so that page reads as its document's
+ * name and page number ("Depot.pdf, page 1"), or "Page 1" when the package gives no name.
+ */
+export function shownPageLabel(page: WalkPage, index: number): string {
+  const id = clean(page.pageId);
+  const internal = /^\S+:(\d+)$/.exec(id) ?? (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id) ? [id] : null);
+  if (id && !internal) return id;
+  const number = internal?.[1] ? Number(internal[1]) : Number.isInteger(page.pageIndex) ? page.pageIndex! + 1 : index + 1;
+  const name = clean(page.title) || clean(page.name);
+  return name ? `${name}, page ${number}` : `Page ${number}`;
+}
+
 const fileName = (page: WalkPage, label: string): string => {
   const base = clean(page.file).split("/").pop() ?? "";
   return /\.pdf$/i.test(base) ? base : `${label}.pdf`;
@@ -152,7 +166,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   const sheetOfPage = new Map<string, Sheet>();
   const belowGradeByBuilding = new Map<string, Map<number, string>>();
   for (const [index, page] of (walk.pkg.pages ?? []).entries()) {
-    const label = clean(page.pageId) || `Page ${index + 1}`;
+    const label = shownPageLabel(page, index);
     const title = clean(page.title) || clean(page.name);
     const app = walk.pkg.sourceApp === "plot" ? `plot:${clean(walk.pkg.job?.suiteJobId)}` : walk.pkg.sourceApp;
     const key = walkPageKey(page, app);
@@ -214,7 +228,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     const made = allSheets(draft).find((sheet) => !before.has(sheet.id))!;
     planSheetIds.add(made.id);
     if (clean(page.building)) pageStep({ type: "setSheetBuilding", sheetId: made.id, building: clean(page.building) });
-    pageStep({ type: "placeUnderlay", sheetId: made.id, fileName: fileName(page, label), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(read.bytes), page: 1, pageCount: 1, sourceWidth: read.width, sourceHeight: read.height, measured: false });
+    pageStep({ type: "placeUnderlay", sheetId: made.id, fileName: fileName(page, clean(page.pageId) || `Page ${index + 1}`), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(read.bytes), page: 1, pageCount: 1, sourceWidth: read.width, sourceHeight: read.height, measured: false });
     const importedFloorLabel = typeof page.floor === "string" && floorWords
       && (floor === null || (/[a-z]/i.test(floorWords) && floorWords.toLowerCase() !== floorCode.toLowerCase()))
       ? floorWords : undefined;

@@ -276,7 +276,7 @@ export async function sendJobs(jobs: readonly JobToSend[]): Promise<{ path: stri
   const failed: { path: string; problem: string }[] = [];
   for (const job of jobs) {
     const { error } = await suite().rpc("plot_save_job", job.row);
-    if (error) failed.push({ path: job.path, problem: /row-level security|permission/i.test(error.message) ? "You can't change jobs in that Project. Ask its owner to make you an editor." : "Plot couldn’t share that job. Try again." });
+    if (error) failed.push({ path: job.path, problem: /row-level security|permission/i.test(error.message) ? "You can't change jobs in that Project. Ask its owner to make you an editor." : "Plot tries again by itself." });
   }
   // Only a send that landed changes the list; read it again then, never after failures alone.
   if (failed.length < jobs.length) await refreshSuite();
