@@ -1402,7 +1402,7 @@ button:disabled,
 }
 
 .cl-row[aria-selected="true"] kbd {
-  color: var(--accent-mid);
+  color: var(--ink);
 }
 
 .cl-empty {
