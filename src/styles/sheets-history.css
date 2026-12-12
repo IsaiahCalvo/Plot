@@ -468,13 +468,15 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   text-overflow: ellipsis;
 }
 
+/* Chosen: ink words at 600 on the raised-2 grey, never accent words
+   (Survey tokens.css revision 5). The icon may keep the accent. */
 .ml-row[aria-pressed="true"] {
-  background: var(--accent-wash);
-  color: var(--accent);
+  background: var(--fill-2);
+  color: var(--ink);
+  font-weight: var(--weight-strong);
 }
 
-.ml-row[aria-pressed="true"] .ic,
-.ml-row[aria-pressed="true"] .ml-type {
+.ml-row[aria-pressed="true"] .ic {
   color: var(--accent);
 }
 

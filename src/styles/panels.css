@@ -265,13 +265,17 @@
   border-color: var(--hairline-strong);
 }
 
+/* Focus: the caption grey line on raised-2, never the accent (as the
+   fields above). */
 .pp-input.pp-text textarea:focus {
-  border-color: var(--accent);
+  border-color: var(--ink-muted);
+  background: var(--fill-2);
 }
 
 .pp-input.pp-text textarea[readonly]:hover,
 .pp-input.pp-text textarea[readonly]:focus {
   border-color: transparent;
+  background: var(--fill);
 }
 
 /* A field that keeps its lines (a Device's Description): one control tall
@@ -763,9 +767,12 @@ span.cat-fold {
   transition-duration: 0s;
 }
 
+/* Chosen: the raised-2 grey and 600 words, no accent frame (Survey
+   tokens.css revision 5). The line stays its resting grey. */
 [data-stencil] .tile[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent-wash);
+  border-color: var(--hairline-mid);
+  background: var(--fill-2);
+  font-weight: var(--weight-strong);
 }
 
 [data-stencil] .tile:focus-visible {

@@ -104,9 +104,15 @@ input {
   font: inherit;
 }
 
-input:focus {
-  outline: 2px solid var(--legacy-focus);
-  border-color: var(--legacy-accent);
+/* A typing field in focus: the line turns caption grey and the field steps
+   up to raised-2, never the accent and never a ring on a click (Survey; the
+   suite's field look, panels.css). The 2px ring comes only when Tab reaches
+   it (chrome.css, data-focus-ring="keyboard"). :where() keeps this at a
+   class's weight, so a field's own focus look still wins. */
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="file"])):focus {
+  outline: none;
+  border-color: var(--ink-muted);
+  background: var(--fill-2);
 }
 
 /* Enabled placeholders read at text-3 contrast (4.5:1+) in both Light and Dark modes;

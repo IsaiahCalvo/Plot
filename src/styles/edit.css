@@ -2,9 +2,12 @@
    (src/sheet/edit-*.ts, context-menu.ts, minimap.ts). Rayon's numbers from
    docs/research/rayon-live-study.md sections 4 and 6. */
 
-/* The pill he is typing into, even before the field has focus. */
+/* The pill he is typing into, even before the field has focus: the same
+   look as a focused field (chrome.css .arg-pill:focus-within), never the
+   accent. */
 .arg-pill.is-active {
-  border-color: var(--accent);
+  border-color: var(--ink-muted);
+  background: var(--fill-2);
   color: var(--ink-body);
 }
 

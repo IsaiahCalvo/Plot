@@ -111,19 +111,38 @@
   transition: transform var(--motion-state) var(--ease-out);
 }
 
-.p-btn.is-icon:not(:disabled):hover:not(:active) > svg {
-  transform: scale(1.12);
+/* Mouse only (suite rule: no hover on touch), as Survey's hub.css: on a
+   phone a tap left the glyph sitting at 112% after the finger lifted. */
+@media (hover: hover) and (pointer: fine) {
+  .p-btn.is-icon:not(:disabled):hover:not(:active) > svg {
+    transform: scale(1.12);
+  }
 }
 
 .p-btn.is-icon:not(:disabled):active > svg {
   transform: scale(0.88);
 }
 
-/* On (a toggle that is pressed): the accent tint. */
-.p-btn.is-on,
-.p-btn[aria-pressed="true"] {
+/* On (a toggle that is pressed), Survey's chosen look (tokens.css revision
+   5): the words stay ink and go 600 on the raised-2 grey, never accent words
+   or an accent fill. Hover leaves it, a press still shows. A chosen icon
+   button is the glyph alone in the accent, with no box. */
+.p-btn:is(.is-on, [aria-pressed="true"]):not(.is-icon),
+.p-btn:is(.is-on, [aria-pressed="true"]):not(.is-icon):hover {
   border-color: transparent;
-  background: var(--accent-wash);
+  background: var(--fill-2);
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+
+.p-btn:is(.is-on, [aria-pressed="true"]):not(.is-icon) .ic {
+  color: var(--accent);
+}
+
+.p-btn.is-icon:is(.is-on, [aria-pressed="true"]),
+.p-btn.is-icon:is(.is-on, [aria-pressed="true"]):hover {
+  border-color: transparent;
+  background: transparent;
   color: var(--accent);
 }
 
