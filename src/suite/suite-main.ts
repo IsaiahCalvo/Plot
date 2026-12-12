@@ -187,11 +187,18 @@ export async function sendShared(listAgain = false): Promise<void> {
       sendFailedFor.delete(path);
       for (const key of [...told]) if (key.startsWith(`${path}\n`)) told.delete(key);
     }
+    // A failed job Plot no longer sends (unshared, or behind another computer's save) is no failure now: forget it,
+    // so it isn't shown again and a later failure of the same kind is said (PR #913 review).
+    const stillToSend = new Set(jobsToSend(local, suiteState().jobs, suiteState().projects, knownSaves()).map((send) => send.path));
+    for (const [path] of [...sendFailedFor]) {
+      if (failed.some((each) => each.path === path) || stillToSend.has(path)) continue;
+      sendFailedFor.delete(path);
+      for (const key of [...told]) if (key.startsWith(`${path}\n`)) told.delete(key);
+    }
     if (recovered.length > 0 && fresh.length === 0) {
-      // Another job whose send failed again this round keeps its red toast: the note would hide it (PR #913 review).
-      // A job not sent this round (unshared, or behind another computer's save) is no longer a failure to show.
-      const stillFailing = failed.find((each) => sendFailedFor.has(each.path));
-      if (stillFailing) hooks.status(notShared(stillFailing.path), "error");
+      // Another job still not shared keeps its red toast: the note would hide it (PR #913 review).
+      const stillFailing = failed.find((each) => sendFailedFor.has(each.path))?.path ?? [...sendFailedFor.keys()][0];
+      if (stillFailing) hooks.status(notShared(stillFailing), "error");
       else hooks.status(`${recovered[0]![1].name} is shared now.`, "ok");
     }
     await uploadFiles(local);

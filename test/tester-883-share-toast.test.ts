@@ -94,7 +94,9 @@ describe("tester #883: the share error goes once the job is shared", () => {
     const J2 = "20000000-0000-4000-8000-000000000002";
     const J3 = "20000000-0000-4000-8000-000000000003";
     const job = (path: string, jobId: string, projectName: string) => ({ path, name: `${projectName}.plt`, projectName, modifiedAt: "2026-12-08T10:00:00Z", share: { projectId: jobId, suite: { jobId, projectId: P1, projectName: "Collier NYC" }, sheets: 1, devices: 1, revision: "r1" } });
-    const plots = () => [job("aa/Lobby.plt", J2, "Lobby"), job("bb/Depot.plt", J3, "Depot")];
+    let depotShared = true;
+    const depot = job("bb/Depot.plt", J3, "Depot");
+    const plots = () => [job("aa/Lobby.plt", J2, "Lobby"), depotShared ? depot : { ...depot, share: undefined }];
     const said: [string, string | undefined][] = [];
     account.state = { ...account.state, projects: [{ id: P1, name: "Collier NYC", role: "editor" }], jobs: [] };
     account.fresh = [];
@@ -112,7 +114,19 @@ describe("tester #883: the share error goes once the job is shared", () => {
     expect(said.at(-1)).toEqual(["Depot isn't shared yet. Plot tries again by itself.", "error"]);
     expect(said.some(([words]) => words === "Lobby is shared now.")).toBe(false);
 
-    // Depot goes up too: now the note shows.
+    // Depot stops being shared: its failure is forgotten, with nothing said.
+    const before = said.length;
+    depotShared = false;
+    await sendShared();
+    expect(said).toHaveLength(before);
+
+    // Shared again and failing for the same reason: said again, since the old failure was forgotten.
+    depotShared = true;
+    await sendShared();
+    expect(said.at(-1)).toEqual(["Depot isn't shared yet. Plot tries again by itself.", "error"]);
+    expect(said).toHaveLength(before + 1);
+
+    // Depot goes up: now the note shows.
     account.failPaths = new Set();
     await sendShared();
     expect(said.at(-1)).toEqual(["Depot is shared now.", "ok"]);
