@@ -17,6 +17,7 @@ import { patchingLinesOf } from "../../src/document/patching.ts";
 import { SET_SCHEDULE_KINDS, rowCount, setScheduleOf } from "../../src/document/set-schedules/index.ts";
 import { act, dropAll, planToSheet, placeSchoolPlan, type Drop } from "./site-job-kit.ts";
 import { addSitePlan } from "./site-plan-sheet.ts";
+import { keptSample } from "./sample-cache.ts";
 import { homeClosetOf } from "../../src/document/links/closets.ts";
 import { findCableType } from "../../src/document/cable-types.ts";
 import { renumberTypicalActions } from "../../src/document/typical-numbers.ts";
@@ -257,6 +258,10 @@ function schedulesIn(doc: PlotDocument): PlotDocument {
 }
 
 export function sampleSchool(plan1: Buffer, aerial: Buffer): PlotDocument {
+  return keptSample("sample-school", [plan1, aerial], () => buildSampleSchool(plan1, aerial));
+}
+
+function buildSampleSchool(plan1: Buffer, aerial: Buffer): PlotDocument {
   let doc = act(buildingOff(createProject({ name: "Sample School" })), { type: "createFrontSheets" } as PlotAction, { type: "createSheet", section: "B", name: "First Floor Plan", buildingFloor: 1 });
   doc = titleBlock(withTypicals(doc), "Sample School");
   const ground = groundFloor(doc, plan1);
@@ -270,6 +275,10 @@ export function sampleSchool(plan1: Buffer, aerial: Buffer): PlotDocument {
 }
 
 export function sampleTwoStory(plan1: Buffer, plan2: Buffer): PlotDocument {
+  return keptSample("sample-two-story", [plan1, plan2], () => buildSampleTwoStory(plan1, plan2));
+}
+
+function buildSampleTwoStory(plan1: Buffer, plan2: Buffer): PlotDocument {
   let doc = act(buildingOff(createProject({ name: "Sample Two-Story School" })), { type: "createFrontSheets" } as PlotAction, { type: "createSheet", section: "B", name: "First Floor Plan", buildingFloor: 1 }, { type: "createSheet", section: "B", name: "Second Floor Plan", buildingFloor: 2 });
   doc = titleBlock(withTypicals(doc), "Sample Two-Story School");
   const ground = groundFloor(doc, plan1);

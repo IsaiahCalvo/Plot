@@ -1,6 +1,7 @@
 // Zone divider, for the viewport-owns walk: the Elements group's fourth face,
 // drawn wall to wall across an open floor, splitting a Zone, twice, across
 // two Zones, stopping short, and undone.
+import { armDockTool as arm } from "./oss-walk-kit.mjs";
 import { readJob, sheetOf, viewportMapper, waitForJob } from "./viewport-owns-kit.mjs";
 
 const kinds = (job, kind) => sheetOf(job).shapes.filter((s) => s.geom.kind === kind);
@@ -14,7 +15,7 @@ async function clickAt(page, vp, x, y) {
 
 async function divide(page, vp, file, a, b) {
   const count = kinds(readJob(file), "divider").length;
-  await page.click('[data-desk-tool="divider"]');
+  await arm(page, "divider");
   await clickAt(page, vp, a[0], a[1]);
   await clickAt(page, vp, b[0], b[1]);
   return waitForJob(file, (j) => kinds(j, "divider").length > count);
@@ -37,10 +38,10 @@ export async function checkElementsFace(ctx, page) {
 export async function checkDivider(ctx, page, file) {
   const vp = await viewportMapper(page);
   // A 10 x 6 in open floor, walls all round, one Zone over the lot.
-  await page.click('[data-desk-tool="wall"]');
+  await arm(page, "wall");
   for (const [x, y] of [[2, 1], [12, 1], [12, 7], [2, 7], [2, 1]]) await clickAt(page, vp, x, y);
   await page.keyboard.press("Escape");
-  await page.click('[data-desk-tool="zone"]');
+  await arm(page, "zone");
   await clickAt(page, vp, 5, 4);
   await page.keyboard.press("Escape");
   const zoned = await waitForJob(file, (j) => kinds(j, "zone").length === 1);

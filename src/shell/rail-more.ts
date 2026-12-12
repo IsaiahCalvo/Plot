@@ -1,4 +1,5 @@
 import { armed } from "./armed.ts";
+import { bottomBarsInset } from "./bottom-bars.ts";
 import { chromeState, setChromeState } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
 import { cancelRowDrag } from "./legend-row-drag.ts";
@@ -48,7 +49,7 @@ export function moreButtonHtml(key: string, names: readonly string[], warn = fal
 export function morePopoverHtml(key: string, title: string, body: string): string {
   if (!body.trim()) return "";
   const shown = open.more === key;
-  return `<div class="pp-more-pop" id="pp-more-${esc(key)}" data-rail-more-pop="${esc(key)}" role="dialog" aria-label="${esc(title)}" style="--more-top:${open.moreTop}px" ${shown ? "" : "hidden"}>
+  return `<div class="pp-more-pop" id="pp-more-${esc(key)}" data-rail-more-pop="${esc(key)}" role="dialog" aria-label="${esc(title)}" style="--more-top:${open.moreTop}px;--more-floor:${bottomBarsInset()}px" ${shown ? "" : "hidden"}>
       <div class="pp-more-head"><span>${esc(title)}</span><button type="button" class="icon-btn" data-rail-close aria-label="Close">${icon("x", 14)}</button></div>
       <div class="pp-more-body">${body}</div>
     </div>`;
@@ -80,12 +81,16 @@ export function railWindowHtml(key: string, title: string, body: string, options
 
 /**
  * More opens level with its row, and moves up as far as it must to end on
- * screen: the row sits at the rail's foot, so a tall More opens upward.
+ * screen: the row sits at the rail's foot, so a tall More opens upward. It
+ * ends above the tool bar, never over it: at 1440 its left edge comes out over
+ * the bar's right end, and it covered Undo and Redo while it was open.
  */
 function place(pop: HTMLElement): void {
+  const floor = pop.closest(".is-phone") ? 8 : bottomBarsInset();
+  pop.style.setProperty("--more-floor", `${floor}px`);
   pop.style.setProperty("--more-top", `${open.anchor}px`);
   const height = pop.getBoundingClientRect().height;
-  const top = Math.max(8, Math.min(open.anchor, window.innerHeight - height - 8));
+  const top = Math.max(8, Math.min(open.anchor, window.innerHeight - height - floor));
   open.moreTop = Math.round(top);
   pop.style.setProperty("--more-top", `${open.moreTop}px`);
 }

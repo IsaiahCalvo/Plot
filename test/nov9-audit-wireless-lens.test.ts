@@ -73,8 +73,15 @@ describe("an AC12 whose Location names a closet is closet gear (Avon)", () => {
 });
 
 describe("two MP1502s share one Trove1 (South Amboy MS/HS)", () => {
-  /** n GWEs (M10), each with one LE lock (C3) beside it, on one ACP. */
+  // Each job is some 50 edits, each re-deriving the job: build each one once for the tests that read it.
+  const built = new Map<string, PlotDocument>();
   function gweJob(model: string, n: number): PlotDocument {
+    const key = `${model}|${n}`;
+    if (!built.has(key)) built.set(key, Object.freeze(buildGweJob(model, n)));
+    return built.get(key)!;
+  }
+  /** n GWEs (M10), each with one LE lock (C3) beside it, on one ACP. */
+  function buildGweJob(model: string, n: number): PlotDocument {
     const lib = builtinTypicalsLibrary();
     let doc = newProjectDocument({ name: "Wireless" });
     const sheet = doc.sections.find((s) => s.letter === "B")!.sheets[0]!.id;

@@ -33,6 +33,8 @@ function freePort(): Promise<number> {
 }
 
 const SHOTS = process.env.TABLE_SHOTS ?? "";
+/** The sample school's Camera Schedule prints on G07, under the Wi-Fi Schedule (short schedules of one Section share a Page). */
+const CAMERA_PAGE = "G7";
 const undoLabel = (page: Page): Promise<string> => page.evaluate(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? "");
 
 async function openSheet(page: Page, id: string): Promise<void> {
@@ -41,16 +43,43 @@ async function openSheet(page: Page, id: string): Promise<void> {
   await page.waitForSelector("[data-desk] svg rect.ds-hit[data-row-schedule]");
 }
 
-/** The middle of a printed cell: the column by its header's words, the row by its place (1 up). */
-async function cellPoint(page: Page, header: string, row = 1): Promise<{ x: number; y: number }> {
-  return page.evaluate(([words, n]) => {
-    const head = [...document.querySelectorAll<SVGTextElement>("[data-desk] svg text.ds-text.is-bold")].find((el) => el.textContent?.trim() === words);
-    const hit = document.querySelector<SVGRectElement>(`[data-desk] rect.ds-hit[data-row-n="${n}"]`);
-    if (!head || !hit) throw new Error(`No cell for ${words} row ${n}`);
-    const a = head.getBoundingClientRect();
+/**
+ * The middle of a printed cell: the column by its header's words, the row by its place (1 up), in one
+ * table (by its kind, as its rows carry it). A short schedule shares its Page with the next (the Camera
+ * Schedule prints under the Wi-Fi Schedule on G07), so the header is the nearest one above the row and
+ * over it, not the first with those words on the Page.
+ */
+async function cellPoint(page: Page, header: string, row = 1, kind = ""): Promise<{ x: number; y: number }> {
+  // The Page glides when the table below it shuts or the fit changes: read the cell until it stands still,
+  // or a double-click lands where the cell was (run 48694169884, G1).
+  let last = await cellPointNow(page, header, row, kind);
+  for (let tries = 0; tries < 40; tries += 1) {
+    await page.waitForTimeout(60);
+    const now = await cellPointNow(page, header, row, kind);
+    if (Math.abs(now.x - last.x) < 0.5 && Math.abs(now.y - last.y) < 0.5) return now;
+    last = now;
+  }
+  return last;
+}
+
+async function cellPointNow(page: Page, header: string, row: number, kind: string): Promise<{ x: number; y: number }> {
+  return page.evaluate(([words, n, table]) => {
+    const scope = table ? `[data-row-schedule="${table}"]` : "";
+    const hit = document.querySelector<SVGRectElement>(`[data-desk] rect.ds-hit${scope}[data-row-n="${n}"]`);
+    if (!hit) throw new Error(`No row ${n} in ${table || "the Page"}`);
     const b = hit.getBoundingClientRect();
+    // The table's own header band: above its first row, and no row of any table between them.
+    const top = (document.querySelector(`[data-desk] rect.ds-hit${scope}[data-row-n="1"]`) ?? hit).getBoundingClientRect().top;
+    const rows = [...document.querySelectorAll<SVGRectElement>("[data-desk] rect.ds-hit[data-row-n]")].map((el) => el.getBoundingClientRect());
+    const ownHeader = (a: DOMRect): boolean => a.bottom <= top + 1 && !rows.some((one) => one.top >= a.bottom - 1 && one.bottom <= top + 1);
+    // The first with those words in the band, as before: "Location" before "Termination Location" (two lines).
+    const a = [...document.querySelectorAll<SVGTextElement>("[data-desk] svg text.ds-text.is-bold")]
+      .filter((el) => el.textContent?.trim() === words)
+      .map((el) => el.getBoundingClientRect())
+      .find((one) => !table || ownHeader(one));
+    if (!a) throw new Error(`No cell for ${words} row ${n}`);
     return { x: a.x + a.width / 2, y: b.y + b.height / 2 };
-  }, [header, row] as const);
+  }, [header, row, kind] as const);
 }
 
 /** The schedule SVG's text in one string, to see a typed value printed. */
@@ -103,8 +132,8 @@ describe("typing on a printed schedule Page, in the browser", () => {
 
   it("a double-click on a Camera Schedule Location types there: Enter keeps it, one undo step, no table slides up", async () => {
     const page = await open(SHOTS ? 2 : 1);
-    await openSheet(page, "N1");
-    const at = await cellPoint(page, "Location", 1);
+    await openSheet(page, CAMERA_PAGE);
+    const at = await cellPoint(page, "Location", 1, "camera");
     await page.mouse.dblclick(at.x, at.y);
     const input = page.locator("input.sc-inline");
     await input.waitFor();
@@ -131,9 +160,9 @@ describe("typing on a printed schedule Page, in the browser", () => {
 
   it("Esc leaves the cell as it was, and Tab moves to the next cell that takes typing", async () => {
     const page = await open();
-    await openSheet(page, "N1");
+    await openSheet(page, CAMERA_PAGE);
     const before = await pageWords(page);
-    const at = await cellPoint(page, "Location", 2);
+    const at = await cellPoint(page, "Location", 2, "camera");
     await page.mouse.dblclick(at.x, at.y);
     const input = page.locator("input.sc-inline");
     await input.fill("Not kept");
@@ -152,8 +181,8 @@ describe("typing on a printed schedule Page, in the browser", () => {
 
   it("a part number Plot works out says it comes from the Typical, and opens that Typical, not a table", async () => {
     const page = await open(SHOTS ? 2 : 1);
-    await openSheet(page, "N1");
-    const at = await cellPoint(page, "Manufacturer", 1);
+    await openSheet(page, CAMERA_PAGE);
+    const at = await cellPoint(page, "Manufacturer", 1, "camera");
     await page.mouse.dblclick(at.x, at.y);
     const card = page.locator(".sc-inline-card");
     await card.waitFor();
@@ -171,21 +200,22 @@ describe("typing on a printed schedule Page, in the browser", () => {
 
   it("a double-click on the title still opens the table, now with the printed columns in the printed order", async () => {
     const page = await open();
-    await openSheet(page, "N1");
-    const printed = await page.evaluate(() => {
-      const svg = document.querySelector("[data-desk] svg.schedule-sheet")!;
-      const heads = [...svg.querySelectorAll<SVGTextElement>("text.ds-text.is-bold")];
-      return heads.slice(1).map((el) => el.textContent?.trim() ?? "").filter(Boolean);
+    await openSheet(page, CAMERA_PAGE);
+    // The Camera Schedule's own title and header words: those after its title and above its first row.
+    const camera = await page.evaluate(() => {
+      const heads = [...document.querySelectorAll<SVGTextElement>("[data-desk] svg.schedule-sheet text.ds-text.is-bold")];
+      const at = heads.findIndex((el) => el.textContent?.trim() === "Camera Schedule");
+      const first = document.querySelector('[data-desk] rect.ds-hit[data-row-schedule="camera"][data-row-n="1"]')!.getBoundingClientRect();
+      const r = heads[at]!.getBoundingClientRect();
+      const printed = heads.slice(at + 1).filter((el) => el.getBoundingClientRect().bottom <= first.top + 1).map((el) => el.textContent?.trim() ?? "").filter(Boolean);
+      return { printed, title: { x: r.x + 12, y: r.y + r.height / 2 } };
     });
-    const title = await page.evaluate(() => {
-      const el = [...document.querySelectorAll<SVGTextElement>("[data-desk] svg.schedule-sheet text.ds-text.is-bold")][0]!;
-      const r = el.getBoundingClientRect();
-      return { x: r.x + 12, y: r.y + r.height / 2 };
-    });
+    const { printed, title } = camera;
+    expect(printed.length).toBeGreaterThan(3);
     await page.mouse.dblclick(title.x, title.y);
     await page.waitForSelector(".sc-grid thead");
     const headers = await page.evaluate(() => [...document.querySelectorAll(".sc-grid thead td, .sc-grid thead th")].map((el) => el.textContent?.trim() ?? "").filter((text) => text && !/^\d+$/.test(text)));
-    // The dock leads with the very columns N01 prints, in N01's order; its own inputs follow.
+    // The dock leads with the very columns the Page prints, in its order; its own inputs follow.
     // (The Page wraps a long header onto two lines; the dock shows it on one.)
     expect(headers.join(" ").startsWith(printed.join(" "))).toBe(true);
     await page.context().close();

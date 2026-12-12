@@ -24,7 +24,9 @@ let quiet = false;
 
 /** Focus the desk for its keys, without making it where Tab starts. */
 export function focusDeskForKeys(desk: HTMLElement | null): void {
-  if (!desk || document.activeElement?.closest("[data-device-card]")) return;
+  // Words typed in place keep the keys too: a Tag typed over its label floats outside the desk, and a
+  // paint that landed just after F2 (the pick's own repaint) handed the keys to the plan mid word.
+  if (!desk || document.activeElement?.closest("[data-device-card], [data-text-editor]")) return;
   // He is mid press on a field: the browser is moving the keys there. A paint in between (the field
   // he left commits on the way out) used to see them on nothing and hand them to the desk, and the
   // browser then gave up on the field: Old tag typed, Location clicked, and the next keys went to the plan.

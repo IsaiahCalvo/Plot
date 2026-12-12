@@ -3710,7 +3710,9 @@ export function bindDesk(input: {
   // So does the schedule's Find box: a hit on another Sheet opens that Sheet, and the next Enter
   // must find again (Excel's Find Next), not walk the grid a row down (hand walk 2026-11-10).
   // So does a closet's card: a choice made there redraws the whole desk, and the next arrow moved the plan (fault 75).
-  if (!document.activeElement?.closest(".split-host, .tb-expand, .title-strip.is-editing, [data-grid-find], [data-grid-filter-menu], [data-grid-note], .closet-card")) focusDeskForKeys(desk);
+  // So does Find's field: a paint that landed just after Ctrl+F (the Viewport's own, on a slow machine) took the
+  // keys back, so the words typed went to the plan and Esc never reached Find (PR 912).
+  if (!document.activeElement?.closest(".split-host, .tb-expand, .title-strip.is-editing, [data-grid-find], [data-grid-filter-menu], [data-grid-note], .closet-card, .find-pop")) focusDeskForKeys(desk);
 }
 
 /** The bound desk's dock binder (bindDesk), for a patch that swaps the dock slot alone. */

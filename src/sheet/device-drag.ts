@@ -181,8 +181,15 @@ export function bindDeviceDrag(input: {
    * own layer gives the mapping, so a turned view and a zoom or pan in the middle of the drag are
    * all in it.
    */
+  /**
+   * The Viewport on the desk now. A pick can repaint the desk while the button is still down and put
+   * a new Viewport in place of the one pressed; the drag goes on through the window's listeners. A
+   * removed layer reports the identity matrix, so the marks moved a zoom's worth short of the pointer
+   * (a third as far at 30%, drag release walk, 2026-12-10).
+   */
+  const liveViewport = (): HTMLElement => (input.viewport.isConnected ? input.viewport : document.querySelector<HTMLElement>("[data-desk] [data-viewport]") ?? input.viewport);
   const planMatrix = (): DOMMatrix | null => {
-    const layer = input.viewport.querySelector<SVGSVGElement>("svg[data-shape-layer]");
+    const layer = liveViewport().querySelector<SVGSVGElement>("svg[data-shape-layer]");
     const ctm = layer?.getScreenCTM?.();
     return ctm && Math.abs(ctm.a * ctm.d - ctm.b * ctm.c) > 1e-12 ? ctm : null;
   };
@@ -277,7 +284,7 @@ export function bindDeviceDrag(input: {
     const ids = press?.ids ?? [];
     if (chosen.length > 0 && chosen.every((id) => ids.includes(id))) {
       markSlotDirty("resize");
-      input.viewport.querySelectorAll<SVGElement>("[data-resize-layer]").forEach((layer) => {
+      liveViewport().querySelectorAll<SVGElement>("[data-resize-layer]").forEach((layer) => {
         layer.style.transform = dxIn || dyIn ? `translate(${dxIn * PX_PER_IN}px, ${dyIn * PX_PER_IN}px)` : "";
       });
     }
@@ -420,7 +427,7 @@ export function bindDeviceDrag(input: {
     endPlaceTap();
     if (Math.hypot(event.clientX - tap.x, event.clientY - tap.y) >= TOUCH_START_PX) return;
     const marks = tap.ids
-      .map((itemId) => input.viewport.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(itemId)}"]`))
+      .map((itemId) => liveViewport().querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(itemId)}"]`))
       .filter((mark): mark is HTMLElement => mark !== null);
     if (marks.length === 0) return;
     let dxIn: number;

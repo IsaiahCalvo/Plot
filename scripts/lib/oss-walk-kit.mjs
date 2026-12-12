@@ -36,13 +36,49 @@ export async function resetJob(baseUrl) {
 
 export async function openJob(page, baseUrl) {
   await gotoApp(page, baseUrl);
-  await page.evaluate(() => sessionStorage.clear());
-  await reloadApp(page);
+  // A page reused from an earlier walk may have reopened its last job from sessionStorage: forget
+  // it and load again, to land on Home. A page in a fresh context has nothing stored (boot writes
+  // neither storage), so the second load would boot the same app again: skip it. On the dev server
+  // a load costs about 4 s, paid by every test that opens a job (PR 912).
+  if (await page.evaluate(() => sessionStorage.length > 0)) {
+    await page.evaluate(() => sessionStorage.clear());
+    await reloadApp(page);
+  }
   const documents = page.locator('[data-home-view="documents"]');
   if (await documents.isVisible()) await documents.click();
-  await page.click("[data-open-path]");
+  // Home's rows open on a double-click (Survey's way, KAL-907); the older
+  // landing list opens on one click.
+  const row = page.locator("[data-home-pick], [data-open-path]:visible").first();
+  await row.waitFor();
+  if (await row.evaluate((node) => node.hasAttribute("data-home-pick"))) await row.dblclick();
+  else await row.click();
   await page.waitForSelector("[data-desk='sheet']");
   await page.waitForTimeout(400);
+}
+
+/**
+ * Arm a tool from the dock by a real click. Each face is there twice: in its group's 2 x 2 grid
+ * and as the group's one face when the dock folds (Small toolbars, the start since KAL-908, or a
+ * narrow canvas). Click the copy on screen; a tool that is not its group's face comes from the
+ * group's menu, as he would pick it.
+ */
+export async function armDockTool(page, tool) {
+  const face = page.locator(`.dock-btn[data-desk-tool="${tool}"]:visible`);
+  if (await face.count()) {
+    await face.first().click();
+    return;
+  }
+  await page.locator(`[data-dock-group]:has(.dock-menu [data-desk-tool="${tool}"]) [data-flyout]`).first().click();
+  await page.locator(`.dock-menu:not([hidden]) [data-desk-tool="${tool}"]`).first().click();
+}
+
+/** A box on screen for the element standing now, read in one step: a repaint between finding it and measuring it gave null. */
+export async function boxNow(page, selector) {
+  await page.locator(selector).first().waitFor();
+  return page.evaluate((sel) => {
+    const box = document.querySelector(sel).getBoundingClientRect();
+    return { x: box.x, y: box.y, width: box.width, height: box.height };
+  }, selector);
 }
 
 /** Where focus is: inside the open modal, or which element. */

@@ -98,6 +98,9 @@ describe("a double-click on a title block cell that cannot be typed", () => {
       zoomMenu: document.querySelector<HTMLElement>(".zoom-menu")?.hidden === false,
       active: document.activeElement?.matches("[data-pp-paper]") ? "paper" : ((document.activeElement as HTMLElement | null)?.dataset.field ?? null),
     }));
+  // A loaded machine (four walks on a two-core GitHub runner) can take seconds over what a fixed wait gave it:
+  // each check waits until it holds, up to SETTLE, rather than reading once after a set time (PR 912).
+  const SETTLE = { timeout: 15_000 };
   const stamp = (page: Page): Promise<string> => page.evaluate((selector) => document.querySelector(selector)?.textContent?.trim() ?? "", cell("forRecord"));
 
   const CASES = [
@@ -112,11 +115,18 @@ describe("a double-click on a title block cell that cannot be typed", () => {
       const { page, errors } = await open();
       const before = await page.locator(cell(item.name)).first().textContent();
       await page.locator(cell(item.name)).first().dblclick({ force: true });
-      await page.waitForTimeout(700);
-      expect(await focusOf(page)).toBe("titleBlock");
+      await expect.poll(() => focusOf(page), SETTLE).toBe("titleBlock");
+      // The place that sets it opens.
+      const opened = (now: Awaited<ReturnType<typeof places>>): boolean =>
+        item.place === "sheets" ? now.sheets : item.place === "window" ? now.window === "project" && now.active === "paper" : now.zoomMenu;
+      await expect.poll(async () => opened(await places(page)), SETTLE).toBe(true);
+      // The tip says why, and points at the cell where it ended up, after the panel moved the Sheet over.
+      await expect.poll(async () => {
+        const one = await tip(page, cell(item.name));
+        return Boolean(one && item.words.test(one.words) && one.gap < 8 && one.inWindow && !one.covers);
+      }, SETTLE).toBe(true);
       const said = await tip(page, cell(item.name));
       expect(said?.words).toMatch(item.words);
-      // The tip points at the cell where it ended up, after the panel moved the Sheet over.
       expect(said!.gap).toBeLessThan(8);
       expect(said!.inWindow).toBe(true);
       expect(said!.covers).toBe(false);
@@ -139,15 +149,15 @@ describe("a double-click on a title block cell that cannot be typed", () => {
     await page.waitForTimeout(250);
     expect((await places(page)).sheets).toBe(false);
     await page.locator(cell("drawingNumber")).first().dblclick({ force: true });
-    await page.waitForTimeout(700);
-    expect(await focusOf(page)).toBe("titleBlock");
-    expect((await tip(page, cell("drawingNumber")))?.words).toMatch(/^Plot numbers a Page/);
-    expect((await places(page)).sheets).toBe(true);
+    await expect.poll(() => focusOf(page), SETTLE).toBe("titleBlock");
+    await expect.poll(async () => (await tip(page, cell("drawingNumber")))?.words ?? "", SETTLE).toMatch(/^Plot numbers a Page/);
+    await expect.poll(async () => (await places(page)).sheets, SETTLE).toBe(true);
 
     // The big copy's cells answer too.
     await page.click("[data-tb-expand]");
     await finishAll(page);
     await page.locator('.tb-float-strip [data-field="drawingSize"]').first().dblclick({ force: true });
+    await expect.poll(async () => (await places(page)).window, SETTLE).toBe("project");
     await page.waitForTimeout(700);
     // On the big copy the window may leave the tip no clear side: then the window stands alone.
     const big = await tip(page, '.tb-float-strip [data-field="drawingSize"]');
@@ -163,24 +173,25 @@ describe("a double-click on a title block cell that cannot be typed", () => {
     // Off, the stamp has no size: its cell is the Revision head.
     const head = `${STRIP} .rev-head .revision`;
     await page.locator(head).first().dblclick({ force: true });
-    await page.waitForTimeout(500);
-    expect(await focusOf(page)).toBe("titleBlock");
-    expect((await tip(page, `${STRIP} .rev-head`))?.words).toBe("Double-click again to stamp this Page For Record");
+    await expect.poll(() => focusOf(page), SETTLE).toBe("titleBlock");
+    await expect.poll(async () => (await tip(page, `${STRIP} .rev-head`))?.words ?? "", SETTLE).toBe("Double-click again to stamp this Page For Record");
     expect(await stamp(page)).toBe("");
 
     await page.locator(head).first().dblclick({ force: true });
-    await page.waitForTimeout(500);
-    expect(await stamp(page)).not.toBe("");
+    await expect.poll(() => stamp(page), SETTLE).not.toBe("");
     expect(await focusOf(page)).toBe("titleBlock");
 
     // On the stamp itself a double-click is one press, not two that cancel out.
     await page.locator(cell("forRecord")).first().dblclick({ force: true });
+    await expect.poll(() => stamp(page), SETTLE).toBe("");
+    // Two presses would have turned it back on a moment later: it stays off.
     await page.waitForTimeout(800);
     expect(await stamp(page)).toBe("");
     // And one click still turns it on.
     await page.locator(head).first().dblclick({ force: true });
-    await page.waitForTimeout(800);
+    await expect.poll(() => stamp(page), SETTLE).not.toBe("");
     await page.locator(cell("forRecord")).first().click({ force: true });
+    await expect.poll(() => stamp(page), SETTLE).toBe("");
     await page.waitForTimeout(800);
     expect(await stamp(page)).toBe("");
     expect(errors).toEqual([]);

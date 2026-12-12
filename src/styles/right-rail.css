@@ -61,7 +61,8 @@
   display: flex;
   flex-direction: column;
   width: 288px;
-  max-height: calc(100dvh - var(--sp-4));
+  /* Above the tool bar (rail-more.ts --more-floor): it scrolls rather than cover Undo and Redo. */
+  max-height: calc(100dvh - var(--sp-2) - var(--more-floor, var(--sp-2)));
   min-height: 0;
   border-radius: var(--r-menu);
   background: var(--chrome);

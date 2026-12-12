@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import { applyAction, parsePlot, serializePlot, type PlotAction, type PlotDocument } from "../src/document/model.ts";
+import { applyAction, applyActionsInOneSync, parsePlot, serializePlot, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { allSheets, type Sheet } from "../src/document/sheet.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 import { pageMarks } from "../src/document/recipes/page-marks.ts";
@@ -145,8 +145,9 @@ describe("detached words, pictures and turned labels", () => {
 
 describe("the Drawing List counts Sheets and attached documents apart", () => {
   it("does not count Attached rows as Sheets when the list runs out of room", () => {
-    let doc = school;
-    for (let n = 0; n < 200; n += 1) doc = act(doc, { type: "editFront", edit: { field: "attachment", index: n, attachment: { title: `Cut sheet ${n + 1}` } } });
+    // The 200 edits laid out together, as walk import does: one by one they took 4 s, past 5 s on GitHub (PR 912).
+    // The job comes out the same as 200 edits each worked in full (checked on the sample school: only the save time differs).
+    const doc = applyActionsInOneSync(school, Array.from({ length: 200 }, (_, n): PlotAction => ({ type: "editFront", edit: { field: "attachment", index: n, attachment: { title: `Cut sheet ${n + 1}` } } })));
     const over = listOverflow(doc as never);
     expect(over.attached).toBeGreaterThan(0);
     expect(over.sheets).toBe(0);

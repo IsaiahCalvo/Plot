@@ -84,5 +84,6 @@ describe("a Mercury host with a sub board closet", () => {
     expect(by["ac.wire.shielded"]).toMatchObject({ qty: 1, hours: 2 });
     expect(by["ac.setup.mercury.job"]?.qty).toBe(1);
     expect(result.noRate.some((row: Miss) => /Controller/.test(row.item))).toBe(false);
-  });
+    // Thirteen CLI commands, each saving the job: under 2 s alone, past the 5 s default on a loaded shard (PR 912).
+  }, 30_000);
 });

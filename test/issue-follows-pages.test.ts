@@ -46,5 +46,6 @@ describe("a schedule page made after a revision", () => {
     for (const row of clocks) expect(row.issued, row.title).toEqual(["0"]);
     // What went out keeps its X: the plan and the paging schedule.
     for (const row of after.filter((one) => one.sheet === "B01" || /Paging Schedule/.test(one.title))) expect(row.issued, row.title).toEqual(["0"]);
-  });
+    // Some 20 CLI commands, each saving the job: 2.7 s alone, past the 5 s default on a shard beside four walks (PR 912).
+  }, 30_000);
 });

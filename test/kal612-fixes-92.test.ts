@@ -161,5 +161,6 @@ describe("riser keeps room for the words right of each closet", () => {
         for (const row of col.right) for (const line of row.lines) expect(geom.labelLeft + widthU(line)).toBeLessThanOrEqual(geom.end + 1);
       });
     }
-  });
+    // 22 commands, each opening and saving the job: 4 s alone, past 5 s on GitHub (PR 912).
+  }, 30_000);
 });

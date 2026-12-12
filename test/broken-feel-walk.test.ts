@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Browser, Page } from "playwright";
 import { launchChromium } from "./launch-chromium.ts";
 // @ts-expect-error: plain ES module walk helpers
-import { openJob } from "../scripts/lib/oss-walk-kit.mjs";
+import { boxNow, openJob } from "../scripts/lib/oss-walk-kit.mjs";
 // @ts-expect-error: plain ES module walk helpers
 import { resetViewportJob } from "../scripts/lib/viewport-owns-kit.mjs";
 import { TEST_PICTURE } from "./test-picture.ts";
@@ -49,7 +49,7 @@ function seen(page: Page): Promise<Seen> {
 }
 
 async function at(page: Page, fx: number, fy: number): Promise<{ x: number; y: number }> {
-  const box = (await page.locator("[data-desk]:not(.sp-desk) [data-viewport]").boundingBox())!;
+  const box = await boxNow(page, "[data-desk]:not(.sp-desk) [data-viewport]");
   return { x: box.x + box.width * fx, y: box.y + box.height * fy };
 }
 
@@ -108,7 +108,7 @@ describe("nothing feels broken, in the browser", () => {
       const page = await open();
       const home = (await seen(page)).sheet;
       await enterViewport(page);
-      const mark = (await page.locator(".device-layer .device-mark").first().boundingBox())!;
+      const mark = await boxNow(page, ".device-layer .device-mark");
       await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
       await page.waitForSelector(".device-mark.is-selected");
       const before = (await seen(page)).devices;
@@ -139,7 +139,8 @@ describe("nothing feels broken, in the browser", () => {
       const first = page.locator(".device-layer .device-mark").first();
       const id = (await first.getAttribute("data-device-id"))!;
       const left = (): Promise<string> => page.evaluate((deviceId) => document.querySelector<HTMLElement>(`.device-mark[data-device-id="${deviceId}"]`)?.style.left ?? "", id);
-      const mark = (await first.boundingBox())!;
+      // Read in one go: a repaint can swap the mark between finding it and measuring it.
+      const mark = await boxNow(page, `.device-layer .device-mark[data-device-id="${id}"]`);
       await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
       await page.waitForSelector(".device-mark.is-selected");
       const start = await left();
@@ -171,15 +172,14 @@ describe("nothing feels broken, in the browser", () => {
     await page.locator('[data-canvas-item="split-columns"]').click();
     await page.waitForSelector("[data-split-pane]:not(.is-active) [data-split-body]");
     await enterViewport(page);
-    const first = page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").first();
-    const mark = (await first.boundingBox())!;
+    const mark = await boxNow(page, "[data-desk]:not(.sp-desk) .device-layer .device-mark");
     await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
     await page.waitForSelector(".device-mark.is-selected");
     await page.keyboard.press("ArrowRight");
     await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Nudge");
 
     // Work in the other pane: the desk moves there, and the first Sheet stays in sight in its pane.
-    const body = (await page.locator("[data-split-pane]:not(.is-active) [data-split-body]").boundingBox())!;
+    const body = await boxNow(page, "[data-split-pane]:not(.is-active) [data-split-body]");
     await page.mouse.click(body.x + body.width / 2, body.y + body.height * 0.9);
     await page.waitForFunction((was) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId !== was, home);
     const other = (await seen(page)).sheet;
@@ -203,10 +203,10 @@ describe("nothing feels broken, in the browser", () => {
     await page.locator('[data-canvas-item="split-columns"]').click();
     await page.waitForSelector("[data-split-pane]:not(.is-active) [data-split-body]");
     await enterViewport(page);
-    const mark = (await page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").first().boundingBox())!;
+    const mark = await boxNow(page, "[data-desk]:not(.sp-desk) .device-layer .device-mark");
     await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
     await page.waitForSelector(".device-mark.is-selected");
-    const body = (await page.locator("[data-split-pane]:not(.is-active) [data-split-body]").boundingBox())!;
+    const body = await boxNow(page, "[data-split-pane]:not(.is-active) [data-split-body]");
     await page.mouse.click(body.x + body.width / 2, body.y + body.height * 0.9);
     await page.waitForFunction((was) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId !== was, home);
     const inPane = (): Promise<number> => page.evaluate(() => document.querySelector("[data-split-pane]:not(.is-active) .split-paper")?.shadowRoot?.querySelectorAll(".device-mark.is-selected").length ?? -1);
@@ -254,7 +254,7 @@ describe("nothing feels broken, in the browser", () => {
 
     // A step the page draws needs no words: the screen changes.
     await enterViewport(page);
-    const mark = (await page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").first().boundingBox())!;
+    const mark = await boxNow(page, "[data-desk]:not(.sp-desk) .device-layer .device-mark");
     await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
     await page.waitForSelector(".device-mark.is-selected");
     await page.keyboard.press("ArrowRight");
@@ -326,7 +326,7 @@ describe("nothing feels broken, in the browser", () => {
 
     // The keys came back to the button. A click on a Device left them there: Enter opened New Block again.
     await enterViewport(page);
-    const mark = (await page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").first().boundingBox())!;
+    const mark = await boxNow(page, "[data-desk]:not(.sp-desk) .device-layer .device-mark");
     await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
     await page.waitForSelector(".device-mark.is-selected");
     await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false);
@@ -340,8 +340,7 @@ describe("nothing feels broken, in the browser", () => {
   it("an arrow key in the Issue window does not move the Device picked behind it", async () => {
     const page = await open();
     await enterViewport(page);
-    const first = page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").first();
-    const mark = (await first.boundingBox())!;
+    const mark = await boxNow(page, "[data-desk]:not(.sp-desk) .device-layer .device-mark");
     await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
     await page.waitForSelector(".device-mark.is-selected");
     const left = (): Promise<string> => page.evaluate(() => document.querySelector<HTMLElement>(".device-mark.is-selected")?.style.left ?? "");
@@ -364,8 +363,7 @@ describe("nothing feels broken, in the browser", () => {
     await page.locator('[data-left-panel="layers"]').click();
     await page.waitForSelector(".left-panel [data-layer-lock]", { state: "attached" });
     await enterViewport(page);
-    const first = page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").first();
-    const mark = (await first.boundingBox())!;
+    const mark = await boxNow(page, "[data-desk]:not(.sp-desk) .device-layer .device-mark");
     const marks = (): Promise<number> => page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").count();
     const all = await marks();
     await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
@@ -408,8 +406,7 @@ describe("nothing feels broken, in the browser", () => {
   it("Undo of a Duplicate picks the Device it was made from again, and Redo picks the copy", async () => {
     const page = await open();
     await enterViewport(page);
-    const first = page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").first();
-    const mark = (await first.boundingBox())!;
+    const mark = await boxNow(page, "[data-desk]:not(.sp-desk) .device-layer .device-mark");
     await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
     await page.waitForSelector(".device-mark.is-selected");
     const picked = (): Promise<string[]> => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-desk]:not(.sp-desk) .device-mark.is-selected")].map((el) => el.dataset.deviceId ?? ""));
@@ -433,8 +430,7 @@ describe("nothing feels broken, in the browser", () => {
     const page = await open();
     await enterViewport(page);
     const picked = (): Promise<string[]> => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-desk]:not(.sp-desk) .device-mark.is-selected")].map((el) => el.dataset.deviceId ?? ""));
-    const first = page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").first();
-    const mark = (await first.boundingBox())!;
+    const mark = await boxNow(page, "[data-desk]:not(.sp-desk) .device-layer .device-mark");
     await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
     await page.waitForSelector(".device-mark.is-selected");
     const [from] = await picked();
@@ -494,6 +490,8 @@ describe("nothing feels broken, in the browser", () => {
     await enterViewport(page);
     await page.keyboard.press("Control+f");
     await page.waitForSelector(".find-pop [data-find-input]");
+    // Find gives its field the keys a frame after it shows; letters typed before that went to the desk.
+    await page.waitForFunction(() => document.activeElement?.matches(".find-pop [data-find-input]") ?? false);
     await page.keyboard.type("zz");
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => document.querySelector(".find-pop") === null);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, type PlotDocument } from "../src/document/model.ts";
+import { applyActionsInOneSync, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { setWarnings } from "../src/document/issue-checks.ts";
 import { missingFacts, specGaps, type SpecFact } from "../src/document/spec-facts.ts";
@@ -13,17 +13,27 @@ import type { TypicalSpec } from "../src/document/typical-gen/types.ts";
 const LIB = builtinTypicalsLibrary();
 const byCode = (code: string): Typical => LIB.typicals.find((t) => typicalCode(t) === code)!;
 
-/** A job with one Device per Typical (or per given Typicals), each on its own copy. */
+/**
+ * A job with one Device per Typical (or per given Typicals), each on its own copy. Built in two steps, the drops
+ * and then the copies, as a walk import does (applyActionsInOneSync): one step per edit laid the set schedules out
+ * again after each of 1,278 edits, ten minutes for the whole library, and the facts come out the same.
+ */
 function job(typicals: readonly Typical[] = LIB.typicals): PlotDocument {
   let doc = newProjectDocument({ name: "Library" });
   const sheet = allSheets(doc).find((s) => s.id.startsWith("B"))!.id;
-  typicals.forEach((typical, i) => {
-    doc = applyAction({ document: doc, action: { type: "dropDevice", sheetId: sheet, blockId: "block-pa", xIn: 2 + (i % 9), yIn: 3 + Math.floor(i / 9) * 0.3 } });
-    const id = `job-${i}`;
-    doc = applyAction({ document: doc, action: { type: "copyLibraryTypical", typical, cableTypes: LIB.cableTypes, id } });
-    doc = applyAction({ document: doc, action: { type: "setDeviceTypical", deviceIds: [doc.devices.at(-1)!.id], value: { kind: "ref", typicalId: id } } });
-  });
-  return doc;
+  const before = doc.devices.length;
+  doc = applyActionsInOneSync(
+    doc,
+    typicals.map((_, i): PlotAction => ({ type: "dropDevice", sheetId: sheet, blockId: "block-pa", xIn: 2 + (i % 9), yIn: 3 + Math.floor(i / 9) * 0.3 })),
+  );
+  const ids = doc.devices.slice(before).map((device) => device.id);
+  return applyActionsInOneSync(
+    doc,
+    typicals.flatMap((typical, i): PlotAction[] => [
+      { type: "copyLibraryTypical", typical, cableTypes: LIB.cableTypes, id: `job-${i}` },
+      { type: "setDeviceTypical", deviceIds: [ids[i]!], value: { kind: "ref", typicalId: `job-${i}` } },
+    ]),
+  );
 }
 
 /** The facts one Typical's Device is missing. */
