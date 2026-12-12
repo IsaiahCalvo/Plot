@@ -1,5 +1,22 @@
 # Plot
 
+Plot is the shop drawing app of the [Kal Voe Suite](https://kalvoe.com), with
+[Walkthru](https://github.com/IsaiahCalvo/Walkthu) and
+[Survey](https://github.com/IsaiahCalvo/Survey): devices and tags on the floor
+plan, cable runs, riser diagrams, schedules, a bill of materials and issued PDF
+sets. It runs on the web at [plot.kalvoe.com](https://plot.kalvoe.com).
+
+| | |
+|---|---|
+| User guide and CLI reference | [kalvoe.com/docs/plot](https://kalvoe.com/docs/plot) |
+| Developer guide (architecture, `.plt`, `.kvjob`, APIs) | [kalvoe.com/docs/developers](https://kalvoe.com/docs/developers) |
+| AI agents and MCP | [kalvoe.com/docs/agents](https://kalvoe.com/docs/agents) |
+| Changelog | [kalvoe.com/changelog](https://kalvoe.com/changelog) |
+| Security | [kalvoe.com/security](https://kalvoe.com/security) |
+| Support | [kalvoe.com/support](https://kalvoe.com/support) |
+
+The rest of this README covers running Plot from source.
+
 Local shop-drawing app for Eastern DataComm. Isaiah is the day-one user. A **Project** is one job. It is stored as a self-contained **PLT** (`.plt`) in the job folder, in the same slot a Visio drawing would occupy. One job folder can hold more than one PLT.
 
 This slice opens Plot on localhost, saves a PLT, puts an Arch D Sheet with the Eastern DataComm title block on an infinite desk, places a PDF or still-image Underlay in the Viewport, calibrates Drawing Scale, drops Devices from the Stencil, keeps a movable Notes frame with Viewport Markers, keeps Camera, Door, and Patching Schedules in lockstep with those Devices, including Excel paste and `.xlsx`, and Issues one Arch D PDF of the issued set. Placeholder Figures are fine.
@@ -9,7 +26,7 @@ This slice opens Plot on localhost, saves a PLT, puts an Arch D Sheet with the E
 - Node.js 22 or later
 - A browser on the same machine
 
-No login. No Electron. The dev server binds `127.0.0.1` only.
+No login is needed to run locally (the hosted site offers optional Kal Voe sign-in for sharing). No Electron. The dev server binds `127.0.0.1` only.
 
 ## Install, test, run
 
