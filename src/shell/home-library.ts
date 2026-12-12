@@ -48,13 +48,22 @@ function groupsOf(entries: readonly Entry[], labels: ReadonlyMap<string, string>
   return [{ id: "", label: allLabel, count: entries.length }, ...[...counts].map(([id, count]) => ({ id, label: labels.get(id) || "No group", count }))];
 }
 
+/**
+ * The head row of a Home list card, as Survey's (hub.css .hub-panel-head):
+ * its 28px primary "New …" button, or a label, on one line with a hairline
+ * under it, so every list starts at the same height (KAL-907).
+ */
+export function homeListHeadHtml(inner: string): string {
+  return `<div class="home-list-head">${inner}</div>`;
+}
+
 function panesHtml(kind: Kind, input: { entries: readonly Entry[]; groups: readonly Group[]; columns: readonly string[]; preview: string; category: string }): string {
   const name = kind === "blocks" ? "Blocks" : "Typicals";
   return `<div class="home-panes is-three" data-home-library="${kind}">
     <section class="home-card home-list-card" aria-label="${name} groups">
-      <div class="home-section-label home-pad">Groups</div>
-      <ul class="home-list">${input.groups.map((group) => `
-        <li><button type="button" class="home-list-row" data-library-category="${esc(group.id)}" aria-pressed="${group.id === input.category}" ${group.id === input.category ? 'aria-current="true"' : ""}>
+      ${homeListHeadHtml(`<span class="home-section-label">Groups</span>`)}
+      <ul class="home-list home-list-body">${input.groups.map((group) => `
+        <li><button type="button" class="home-list-row is-bare" data-library-category="${esc(group.id)}" aria-pressed="${group.id === input.category}" ${group.id === input.category ? 'aria-current="true"' : ""}>
           <span class="home-list-text"><span class="home-list-name">${esc(group.label)}</span></span><span class="home-list-count num">${group.count}</span>
         </button></li>`).join("")}
       </ul>

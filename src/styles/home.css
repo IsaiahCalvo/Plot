@@ -45,6 +45,29 @@
   background: var(--desk);
 }
 
+/* The app's name over the places, as Survey's rail (hub.css .hub-brand):
+   15/700 on a 21px line with a 7px accent dot, 18px above the first row. */
+.home-brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 21px;
+  padding: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 21px;
+  letter-spacing: -0.04em;
+}
+
+.home-brand-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 .home-shell .home-nav {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -139,31 +162,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-/* Back to the projects list, in the count's band as Survey's crumb: 22px, so it never grows the head. */
-.home-crumb { display: flex; flex: none; }
-
-#app .home-crumb-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: 22px;
-  margin-left: -4px;
-  padding: 0 6px 0 2px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ink-muted);
-  font: inherit;
-  font-size: 12px;
-  line-height: 16px;
-  cursor: pointer;
-  transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
-}
-
-#app .home-crumb-btn:hover { background: var(--hover-ground); color: var(--ink); }
-#app .home-crumb-btn:active { background: var(--pressed-ground); transition: none; }
-#app .home-crumb-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 .home-head-actions {
   display: flex;
@@ -689,29 +687,73 @@
 
 .home-panes.is-three { grid-template-columns: 220px minmax(0, 1fr) minmax(300px, 380px); }
 
-.home-list-card,
 .home-detail,
 .home-side-preview { overflow: auto; }
 
+/* A list card (Projects, Templates, a library's Groups), as Survey's left
+   column (ProjectsFolderTree.jsx, hub.css .hub-panel-head / .hub-side-list):
+   a head row with the 28px "New …" button 12px from the top and 14px in, 8px
+   under it and a hairline, then the list scrolling under it. 49px in all, so
+   every list starts at the same height (KAL-907). */
+.home-list-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.home-list-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 49px;
+  padding: 12px 14px 8px;
+  border-bottom: var(--bd-hairline);
+  box-sizing: border-box;
+}
+
+.home-list-head .p-btn { justify-content: center; }
+
+.home-list-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Survey's rows run to the card's own edges: no inset, no rounded fill, a
+   hairline under each. */
 .home-list {
   display: grid;
-  gap: 2px;
+  gap: 0;
   margin: 0;
-  padding: 6px 8px 8px;
+  padding: 0;
   list-style: none;
 }
 
 .home-list > li[hidden] { display: none; }
 
-#app .home-list-row {
-  display: flex;
+/* A row: Survey's 50px and its hairline, 16px in, a 28px column for the icon
+   (Survey's grip column), then the name 13/600 on one line, ellipsized, over
+   an 11px line 3px under it. The picked row fills edge to edge. */
+#app .home-list-row,
+.home-list-ghost {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  min-height: 44px;
-  padding: 6px 10px;
+  height: 51px;
+  padding: 0 16px;
+  box-sizing: border-box;
   border: 0;
-  border-radius: 8px;
+  border-bottom: var(--bd-hairline);
+  border-radius: 0;
+}
+
+/* A row with no icon (a library's groups) starts its words 16px in. */
+#app .home-list-row.is-bare { grid-template-columns: minmax(0, 1fr) auto; }
+
+#app .home-list-row {
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -723,21 +765,22 @@
 
 #app .home-list-row:hover { background: var(--fill); }
 #app .home-list-row:active { background: var(--pressed); }
-#app .home-list-row[aria-current="true"] { background: var(--accent-wash); }
+#app .home-list-row[aria-current="true"] { background: var(--fill-2); }
 #app .home-list-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
-.home-list-ic { display: inline-flex; color: var(--ink-muted); }
+.home-list-ic { display: inline-flex; justify-content: center; color: var(--ink-muted); }
 
 .home-list-text {
   display: flex;
-  flex: 1;
   flex-direction: column;
   min-width: 0;
 }
 
 .home-list-name {
   overflow: hidden;
+  font-size: 13px;
   font-weight: 600;
+  line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -748,12 +791,67 @@
   font-size: 11px;
 }
 
-.home-list-ghost {
+.home-list-meta {
+  margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-list-ghost > .home-list-text { gap: 6px; }
+
+/* The picked project's card: its own head (Survey's .projects-open-head) with
+   the name 22/700 and the 28px buttons 8px apart on the right, 14px 18px in,
+   64px with its hairline; the documents scroll under it. With no project
+   picked the head keeps its height, so the card never changes shape. */
+.home-project-detail {
   display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.home-detail-head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 0 10px;
+  gap: 10px 14px;
+  min-height: 64px;
+  padding: 14px 18px;
+  border-bottom: var(--bd-hairline);
+  box-sizing: border-box;
+}
+
+.home-detail-title {
+  flex: 1 1 240px;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 28px;
+  letter-spacing: -0.015em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-detail-actions {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.home-detail-actions > * { flex: none; }
+.home-detail-actions .home-detail-search { width: 200px; }
+
+.home-detail-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 
 /* --- Loading: the Documents ledger and its Preview at the loaded sizes --- */
@@ -878,25 +976,31 @@
 #app .home-menu-row.is-danger { color: var(--error-text); }
 #app .home-menu-row.is-danger > .ic { color: var(--error); }
 
-/* The Templates page's tabs: Job templates, Blocks, Typicals (KAL-917). */
+/* The Templates page's switcher: Job templates, Blocks, Typicals (KAL-917),
+   in the page head before the search as a 28px segmented control (KAL-907),
+   so the cards start where Documents' and Projects' do. */
 .home-tabs {
   display: flex;
   gap: 2px;
-  margin: 0 18px 10px;
+  height: 28px;
+  margin: 0;
   padding: 2px;
   width: max-content;
+  box-sizing: border-box;
   border: var(--bd-hairline);
   border-radius: var(--r-control);
   background: var(--desk);
 }
 #app .home-tab {
-  min-height: 26px;
-  padding: 0 12px;
+  height: 22px;
+  padding: 0 10px;
   border: 0;
   border-radius: calc(var(--r-control) - 2px);
   background: transparent;
   color: var(--ink-muted);
   font: inherit;
+  font-size: 12px;
+  line-height: 22px;
   font-weight: var(--weight-medium);
   cursor: pointer;
   transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
@@ -906,12 +1010,6 @@
 #app .home-tab[aria-selected="true"] { background: var(--chrome); color: var(--ink); cursor: default; box-shadow: var(--shadow-tab); }
 #app .home-tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
-/* "+ New …" at the top of a list card, as Survey's lists (KAL-917). */
-.home-list-new {
-  display: flex;
-  padding: 10px 10px 6px;
-}
-.home-list-new .p-btn { justify-content: center; }
 .home-phone-archive { display: none; }
 .home-import { width: min(620px, calc(100vw - 28px)); max-height: 88dvh; overflow-y: auto; }
 .home-import header, .home-archive-row, .home-source-list li, .home-linked-row {
@@ -976,6 +1074,7 @@
     border-bottom: var(--bd-hairline);
   }
 
+  .home-brand { display: none; }
   .home-shell .home-nav { display: flex; grid-column: 1 / -1; grid-row: 2; margin: 0; overflow-x: auto; }
   #app .home-nav-row { flex: none; min-height: 44px; }
   .home-profile summary { min-width: 44px; min-height: 44px; justify-content: center; }
@@ -992,6 +1091,10 @@
   .home-ledger.has-preview { grid-template-columns: minmax(0, 1fr); }
   .home-ledger .home-preview { display: none; }
   .home-panes, .home-panes.is-three { grid-template-columns: minmax(0, 1fr); height: auto; }
+  /* The list and the picked project's documents run with the page; the card's head wraps its buttons under the name. */
+  .home-list-body, .home-detail-body { overflow: visible; }
+  .home-detail-head { padding: 12px; }
+  .home-detail-actions .home-detail-search { flex: 1 1 100%; width: auto; }
   .home-cols, .sk-home-cols { display: none; }
   /* A phone row: the picture, then the name, its Project and when it was
      edited on three lines, and the ⋯ at the end. */
@@ -1019,5 +1122,5 @@
   #app .home-row-main,
   #app .home-list-row,
   #app .home-icon-btn,
-  #app .home-crumb-btn { transition: none; }
+  #app .home-tab { transition: none; }
 }
