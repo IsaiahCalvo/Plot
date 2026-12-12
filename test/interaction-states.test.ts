@@ -247,14 +247,67 @@ describe("interaction states guard: the open list (KAL-682)", () => {
     expect(states).toMatch(/:is\(#app, body\) \.is-drag-source \{\s*opacity: 0;/);
   });
 
-  it("shows the command line's field focused with the accent edge", () => {
-    expect(states).toMatch(/\.cl-input:focus \{[^}]*box-shadow: inset 0 0 0 1px var\(--accent\);/);
+  it("shows the command line's field focused with the field's look: caption grey line on raised-2, never the accent", () => {
+    expect(states).toMatch(/\.cl-input:focus \{[^}]*background-color: var\(--fill-2\);[^}]*box-shadow: inset 0 0 0 1px var\(--ink-muted\);/);
+    expect(states).not.toMatch(/\.cl-input:focus \{[^}]*var\(--accent\)/);
   });
 
   it("shows grab on a page tab and on a Page row's grip, and the hand on a fixed tab", () => {
     expect(states).toMatch(/\.sheet-tab\[data-sheet-tab\]:not\(\[data-patching="true"\]\) \{\s*cursor: grab;/);
     const grip = ruleBodies(/^\.sl-grip$/).map((rule) => rule.body).join(";");
     expect(grip).toContain("cursor: grab");
+  });
+});
+
+describe("interaction states guard: Plot's controls match Survey (KAL-925)", () => {
+  const css = (file: string): string => sheets.find((s) => s.name === file)?.text ?? "";
+  const bodyOf = (file: string, selector: string): string =>
+    rules.filter((rule) => rule.sheet === file && rule.selector === selector).map((rule) => rule.body).join(";");
+
+  it("gives an icon button no box: the glyph grows on a mouse hover, tightens on a press, and turns the accent when chosen", () => {
+    for (const selector of ["#app .icon-btn:hover:not(:disabled)", '#app .strip-btn:hover:not(:disabled, [aria-pressed="true"])', "#app .dock-btn:hover", '#app .dock-btn[aria-pressed="true"]', '#app .strip-btn[aria-pressed="true"]']) {
+      expect(bodyOf("styles/chrome.css", selector), selector).not.toMatch(/background/);
+    }
+    expect(css("styles/chrome.css")).not.toContain(".rail-btn::before");
+    expect(states).not.toContain(".rail-btn:active:not(:disabled)::before");
+    expect(states).toMatch(/:is\(\.icon-btn, \.rail-btn, \.strip-btn, \.strip-caret, \.dock-btn:not\(\.sel-bar-btn\), \.dock-caret\):active \{\s*background-color: transparent !important;/);
+    const mouse = states.slice(states.indexOf("@media (hover: hover) and (pointer: fine)"));
+    expect(mouse).toMatch(/:hover:not\(:active\) > \.ic \{\s*scale: 1\.08;/);
+    expect(states).toMatch(/:active > \.ic \{\s*scale: 0\.92;/);
+  });
+
+  it("grows a lone-icon .p-btn on a mouse hover only, never after a tap", () => {
+    expect(css("styles/components.css")).toMatch(/@media \(hover: hover\) and \(pointer: fine\) \{\s*\.p-btn\.is-icon:not\(:disabled\):hover:not\(:active\) > svg \{\s*transform: scale\(1\.12\);/);
+  });
+
+  it("keeps chosen words ink at 600 on raised-2, with no accent words and no accent frame", () => {
+    const chosen = [
+      ["styles/chrome.css", '#app .cl-row[aria-selected="true"]'],
+      ["styles/fill-style.css", '.fs-opt[aria-selected="true"]'],
+      ["styles/sheets-history.css", '.ml-row[aria-pressed="true"]'],
+      ["styles/components.css", '.p-btn:is(.is-on, [aria-pressed="true"]):not(.is-icon)'],
+      ["styles/chrome.css", '.tile[aria-pressed="true"]'],
+      ["styles/panels.css", '[data-stencil] .tile[aria-pressed="true"]'],
+    ] as const;
+    for (const [sheet, selector] of chosen) {
+      const body = bodyOf(sheet, selector);
+      expect(body, selector).toContain("background: var(--fill-2)");
+      expect(body, selector).toContain("font-weight: var(--weight-strong)");
+      expect(body, selector).not.toMatch(/var\(--accent(?:-wash)?\)/);
+    }
+  });
+
+  it("turns a focused field's line caption grey on raised-2, never the accent", () => {
+    expect(css("styles/base.css")).not.toMatch(/(?:^|\n)input:focus \{/);
+    for (const [sheet, selector] of [["styles/base.css", ':where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="file"])):focus'], ["styles/chrome.css", ".search:focus-within"], ["styles/chrome.css", ".arg-pill:focus-within"]] as const) {
+      const body = bodyOf(sheet, selector);
+      expect(body, selector).toContain("border-color: var(--ink-muted)");
+      expect(body, selector).toContain("background: var(--fill-2)");
+    }
+  });
+
+  it("gives the toast's close a 44px touch pad on a finger", () => {
+    expect(css("styles/chrome.css")).toMatch(/@media \(pointer: coarse\) \{[\s\S]*?#app \.toast-close::after \{[^}]*width: max\(100%, 44px\);[^}]*height: max\(100%, 44px\);/);
   });
 });
 

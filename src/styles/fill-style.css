@@ -228,9 +228,12 @@
   background: var(--fill);
 }
 
+/* Chosen: ink words at 600 on the raised-2 grey, never accent words
+   (Survey tokens.css revision 5). */
 .fs-opt[aria-selected="true"] {
-  background: var(--accent-wash);
-  color: var(--accent);
+  background: var(--fill-2);
+  color: var(--ink);
+  font-weight: var(--weight-strong);
 }
 
 @media (max-width: 600px) {

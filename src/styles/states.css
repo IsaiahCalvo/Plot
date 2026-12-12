@@ -40,11 +40,6 @@
     box-shadow var(--motion-state) var(--ease-out);
 }
 
-/* A glyph or a chevron inside a control follows it at the same pace. */
-:is(#app, body) :where(.rail-btn)::before {
-  transition: background-color var(--motion-state) var(--ease-out);
-}
-
 /* --------------------------------------------------------------------------
    2. Pressed. One rule for every button, tab, option, menu item and row.
       --press-fill is how a coloured control names its own pressed step. A
@@ -62,10 +57,44 @@
   transition-duration: 0s;
 }
 
-/* The rail button draws its plate as a 28px square behind the glyph. */
-:is(#app, body) .rail-btn:active:not(:disabled)::before {
-  background-color: var(--pressed);
-  transition-duration: 0s;
+/* --------------------------------------------------------------------------
+   2b. Icon buttons: no box, ever (Survey states.css section 5, which is the
+       suite's standard; owner: "Survey is the standard"). A button that is
+       only a glyph shows no plate on hover, on a press or when chosen:
+         hover    (a mouse only) the glyph grows to 108% and its ink firms up
+         pressed  the glyph tightens to 92%
+         chosen   the glyph turns the accent; nothing else
+       The `scale` property, not `transform`, so it composes with a glyph's own
+       transform. The selection bar's buttons (.sel-bar-btn) keep their plate,
+       as Survey's selection quick bar does.
+   -------------------------------------------------------------------------- */
+:is(#app, body) :is(.icon-btn, .rail-btn, .strip-btn, .strip-caret, .dock-btn:not(.sel-bar-btn), .dock-caret):active {
+  background-color: transparent !important;
+}
+
+:is(#app, body) :is(.icon-btn, .rail-btn, .strip-btn, .strip-caret, .dock-btn:not(.sel-bar-btn), .dock-caret) > .ic {
+  transition: scale var(--motion-state) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(#app, body) :is(.icon-btn, .rail-btn, .strip-btn, .strip-caret, .dock-btn:not(.sel-bar-btn), .dock-caret):not(:disabled, [aria-disabled="true"]):hover:not(:active) > .ic {
+    scale: 1.08;
+  }
+}
+
+:is(#app, body) :is(.icon-btn, .rail-btn, .strip-btn, .strip-caret, .dock-btn:not(.sel-bar-btn), .dock-caret):not(:disabled, [aria-disabled="true"]):active > .ic {
+  scale: 0.92;
+  transition-duration: 80ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(#app, body) :is(.icon-btn, .rail-btn, .strip-btn, .strip-caret, .dock-btn, .dock-caret) > .ic {
+    scale: none !important;
+  }
+
+  :is(#app, body) .p-btn.is-icon > svg {
+    transform: none !important;
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -255,10 +284,6 @@
    5. Selected. Hover does not repaint it; a press still shows (section 2).
       A chosen tab or row does nothing more on a click, so it loses the hand.
    -------------------------------------------------------------------------- */
-:is(#app, body) .strip-btn[aria-pressed="true"]:hover:not(:active) {
-  background-color: var(--accent-wash);
-}
-
 :is(#app, body) :where([role="tab"][aria-selected="true"], .sl-row[aria-current="true"], .hl-row.is-current) {
   cursor: default;
 }
@@ -342,13 +367,12 @@
   box-shadow: var(--focus-ring);
 }
 
-/* A field reached with Tab wears the ring too (suite rule: every control
-   reached with Tab shows it). Its own focus look, the caption grey line on
-   raised-2 (panels.css), stays under it. The fields set box-shadow: none,
-   which hid chrome.css's ring. */
-/* Survey (styles.css): a typing field never takes the ring; its border and
-   fill change instead (panels.css, chrome.css). A select is a button, so it
-   wears the ring like one. */
+/* A typing field clicked shows only its own focus look, the caption grey
+   line on raised-2 (panels.css), so no outline here. Reached with Tab it
+   wears the 2px ring too (suite rule: keyboard focus always shows): that
+   ring is chrome.css's html[data-focus-ring="keyboard"] rule, important so
+   it wins over this one. A select is a button, so it wears the ring like
+   one. */
 :is(#app, body) :is(.pp-input input, .pp-input textarea, input.p-input, textarea.p-input):focus-visible {
   outline: none;
   box-shadow: none;
@@ -371,10 +395,12 @@
 
 
 /* The command line's field holds the caret the whole time it is open, so it
-   always shows the text field's focus look: the accent edge. */
+   always shows the text field's focus look: the caption grey line on
+   raised-2, never the accent (Survey, panels.css). */
 :is(#app, body) .cl-input:focus {
   border-radius: var(--r-control);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  background-color: var(--fill-2);
+  box-shadow: inset 0 0 0 1px var(--ink-muted);
 }
 
 /* --------------------------------------------------------------------------

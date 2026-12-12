@@ -52,7 +52,7 @@ describe("Focus rings the keys show", () => {
 
   it("rings a typing field, or the box round a search field, only while the keys move focus", () => {
     const css = readFileSync("src/styles/chrome.css", "utf8");
-    expect(css).toMatch(/html\[data-focus-ring="keyboard"\] :is\(input:not\([^)]*\), textarea, \[contenteditable\]:not\(\[contenteditable="false"\]\)\):focus-visible:not\(:is\(\.p-search, \.search, \.find-field, \.tn-search, \.cp-field\) \*\) \{\s*outline: 2px solid var\(--focus\) !important;/);
-    expect(css).toMatch(/html\[data-focus-ring="keyboard"\] :is\(\.p-search, \.search, \.find-field, \.tn-search, \.cp-field\):has\(:focus-visible\) \{\s*outline: 2px solid var\(--focus\) !important;/);
+    expect(css).toMatch(/html\[data-focus-ring="keyboard"\] :is\(input:not\([^)]*\), textarea, \[contenteditable\]:not\(\[contenteditable="false"\]\)\):focus-visible:not\(:is\(\.p-search, \.search, \.find-field, \.tn-search, \.cp-field, \.arg-pill\) \*\) \{\s*outline: 2px solid var\(--focus\) !important;/);
+    expect(css).toMatch(/html\[data-focus-ring="keyboard"\] :is\(\.p-search, \.search, \.find-field, \.tn-search, \.cp-field, \.arg-pill\):has\(:focus-visible\) \{\s*outline: 2px solid var\(--focus\) !important;/);
   });
 });
