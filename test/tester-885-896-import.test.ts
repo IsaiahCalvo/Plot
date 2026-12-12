@@ -68,6 +68,8 @@ describe("tester #896: a file Plot can't read makes no document", () => {
   it("checks the file on Home before the New Document dialog opens", () => {
     const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
     const home = main.slice(main.indexOf("function importHomeFile("), main.indexOf("function deskCompany("));
-    expect(home).toMatch(/checkImportFile\(file, inspectUnderlayFile\)\.then\(\s*\(\) => openCreateDialog\(/);
+    expect(home).toMatch(/checkImportFile\(file, inspectUnderlayFile\)\.then\(/);
+    expect(home).toMatch(/openCreateDialog\(undefined, title, file, projectId\)/);
+    expect(home).toMatch(/check === homeFileCheck/);
   });
 });

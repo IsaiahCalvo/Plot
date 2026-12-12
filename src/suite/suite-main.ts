@@ -186,7 +186,15 @@ export async function sendShared(listAgain = false): Promise<void> {
       sendFailedFor.delete(path);
       for (const key of [...told]) if (key.startsWith(`${path}\n`)) told.delete(key);
     }
-    if (recovered.length > 0 && fresh.length === 0) hooks.status(`${recovered[0]![1]} is shared now.`, "ok");
+    if (recovered.length > 0 && fresh.length === 0) {
+      const still = failed[0];
+      if (still) {
+        // Another job is still unshared: keep that error up instead of a recovery note that would hide it.
+        hooks.status(`${sendFailedFor.get(still.path) ?? "This job"} isn't shared yet. ${still.problem}`, "error");
+      } else {
+        hooks.status(`${recovered[0]![1]} is shared now.`, "ok");
+      }
+    }
     await uploadFiles(local);
   } finally {
     sending = false;

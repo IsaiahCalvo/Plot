@@ -1511,17 +1511,28 @@ async function importHomeSurveyPdf(projectId: string, asset: CrossAppAsset): Pro
 
 type SurveyImportContext = { projectId: string; userId: string; startingProject: string | null };
 
+/** Newest Home file check. An earlier PDF read must not open or replace the New Document dialog. */
+let homeFileCheck = 0;
+
 function importHomeFile(file: File, survey?: SurveyImportContext, projectId = landingView.projectId): void | Promise<void> {
   const title = file.name.replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]/g, " ").trim();
+  const check = ++homeFileCheck;
   if (survey) return saveHomeSurveyPdf(file, title, survey);
   if (/\.kvjob$/i.test(file.name)) {
     void importHomePackage(file);
     return;
   }
   // A file Plot can't read is refused here, before the New Document dialog, so no blank document is left (#896).
+  const stillHere = () => check === homeFileCheck && !state.document && !state.busy && landingView.projectId === projectId;
   return checkImportFile(file, inspectUnderlayFile).then(
-    () => openCreateDialog(undefined, title, file, projectId),
-    (error: unknown) => sayNow(error instanceof Error ? error.message : "Plot can't read that file.", "error"),
+    () => {
+      if (!stillHere()) return;
+      openCreateDialog(undefined, title, file, projectId);
+    },
+    (error: unknown) => {
+      if (!stillHere()) return;
+      sayNow(error instanceof Error ? error.message : "Plot can't read that file.", "error");
+    },
   );
 }
 
@@ -9733,6 +9744,8 @@ let nameFollowsFolder = true;
 let createStash: { jobFolder: string; projectName: string } | null = null;
 
 function openCreateDialog(template?: string, title?: string, plan: File | null = null, inProject: string | null = null): void {
+  // Blank or File > New while a Home file is still being read: that check must not replace this dialog.
+  homeFileCheck += 1;
   microsoftNewPlan = plan;
   afterCreate = null;
   createIn = state.document ? null : inProject;
