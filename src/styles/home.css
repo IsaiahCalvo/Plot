@@ -846,6 +846,7 @@
 }
 
 .home-detail-actions > * { flex: none; }
+.home-detail-actions .home-detail-search { width: 200px; }
 
 .home-detail-body {
   flex: 1;
@@ -1093,6 +1094,7 @@
   /* The list and the picked project's documents run with the page; the card's head wraps its buttons under the name. */
   .home-list-body, .home-detail-body { overflow: visible; }
   .home-detail-head { padding: 12px; }
+  .home-detail-actions .home-detail-search { flex: 1 1 100%; width: auto; }
   .home-cols, .sk-home-cols { display: none; }
   /* A phone row: the picture, then the name, its Project and when it was
      edited on three lines, and the ⋯ at the end. */

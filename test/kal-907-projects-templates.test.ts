@@ -62,6 +62,12 @@ describe("Projects: the page head is Survey's and never changes on a pick", () =
     expect(prop(".home-search", "width")).toBe("240px");
   });
 
+  it("keeps the picked project's document search in its card head, not the page head", () => {
+    expect(detailHeadOf(one)).toMatch(/home-detail-search[^]*data-landing-search[^>]*placeholder="Search documents"/);
+    expect(detailHeadOf(none)).not.toContain("data-landing-search");
+    expect(prop(".home-detail-actions .home-detail-search", "width")).toBe("200px");
+  });
+
   it("keeps the title Projects and the project count; no crumb", () => {
     expect(headOf(one)).toContain(">Projects</h1>");
     expect(headOf(one)).toContain(">2 projects<");

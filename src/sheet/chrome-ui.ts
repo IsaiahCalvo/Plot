@@ -509,7 +509,9 @@ function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): s
       ? `<p class="landing-empty-note home-pad">No projects yet.</p>`
       : projectsHtml(projects, selected?.id ?? null, input.projectQuery ?? "")}</div>`;
   // The detail card's head: Survey's 64px row, the name 22/700 on the left and its 28px buttons on the right.
+  // The picked project's own document search stays, in the card's head as Walkthru's (it narrows this project's files).
   const actions = [
+    selected && !input.projectMessage ? headSearchHtml("Documents", input.query ?? "", "data-landing-search").replace('class="p-search home-search"', 'class="p-search home-search home-detail-search"') : "",
     !input.projectMessage && !input.projectReadOnly ? `<button type="button" class="p-btn is-primary" data-empty-create>${icon("plus", 16)}New / Import</button>` : "",
     `<button type="button" class="p-btn" data-empty-open>${icon("folder", 16)}Open…</button>`,
     selected ? `<button type="button" class="p-btn" data-home-access="${escapeAttr(selected.id)}">${icon("users", 16)}Share / Members</button>` : "",
