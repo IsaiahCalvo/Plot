@@ -25,6 +25,16 @@ function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
+/** "1 block", "118 blocks": the line under every Home page's title. */
+export function homeCount(n: number, one: string): string {
+  return `${n} ${n === 1 ? one : `${one}s`}`;
+}
+
+/** The count under the Blocks or Typicals title. */
+export function homeLibraryCountText(kind: Kind): string {
+  return kind === "blocks" ? homeCount(homeStencil().blocks.length, "block") : homeCount(currentLibrary().typicals.length, "typical");
+}
+
 export function libraryEntryMatches(entry: { category: string; search: string }, category: string, words: readonly string[]): boolean {
   return (!category || entry.category === category) && words.every((word) => entry.search.includes(word));
 }

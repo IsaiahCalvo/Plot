@@ -11,6 +11,20 @@
   /* The desk scrolls on its own; Home fills it, so each card scrolls inside, as Survey's hub. */
   height: 100%;
   min-height: 0;
+  /* Survey's ledger sizes (DocumentsLedger.jsx), shared by the real rows and
+     their loading skeleton, so the list lands with no jump. A row is its
+     two-line Last edited cell (10px above and below two 11px lines on 1.35)
+     and its hairline, 50.7px; the picture column is 54px. */
+  --home-cols-h: 32px;
+  --home-row-h: calc(20px + 2 * 1.35 * 11px + 1px);
+  --home-thumb-col: 54px;
+  /* Survey's columns (hub.css .documents-ledger-grid): select, picture, File,
+     Project, Last edited, Size, ⋯. With the Preview open the list is a pane,
+     so its columns are fixed and drop Size, then Project, as it narrows. */
+  --home-grid-closed: 32px 54px 2fr 1fr 1fr 1fr 36px;
+  --home-grid-open: 32px 54px minmax(150px, 1fr) 124px 124px 72px 36px;
+  --home-grid-mid: 32px 54px minmax(0, 1fr) 110px 116px 36px;
+  --home-grid-narrow: 32px 54px minmax(0, 1fr) 116px 36px;
 }
 
 .home-shell .landing-layout {
@@ -85,12 +99,16 @@
   overflow: hidden;
 }
 
+/* Survey's page head: 12/18/8 padding, a 20px title on a 20px line, then
+   the count 6px under it in a band that is always 22px tall, even empty or
+   loading; every control on the right 28px tall, 6px apart. So the head is
+   one height on every page and in every state (KAL-907). */
 .home-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 14px;
-  padding: 12px 18px 10px;
+  padding: 12px 18px 8px;
 }
 
 .home-shell .landing-title {
@@ -103,19 +121,60 @@
   outline: none;
 }
 
+.home-count-band {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  margin-top: 6px;
+  min-width: 0;
+}
+
 .home-shell .home-count {
-  margin: 6px 0 0;
+  margin: 0;
+  overflow: hidden;
   color: var(--ink-muted);
   font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+
+/* Back to the projects list, in the count's band as Survey's crumb: 22px, so it never grows the head. */
+.home-crumb { display: flex; flex: none; }
+
+#app .home-crumb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  margin-left: -4px;
+  padding: 0 6px 0 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
+}
+
+#app .home-crumb-btn:hover { background: var(--hover-ground); color: var(--ink); }
+#app .home-crumb-btn:active { background: var(--pressed-ground); transition: none; }
+#app .home-crumb-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 .home-head-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 5px;
+  gap: 6px;
+  min-height: 28px;
 }
+
+.home-head-actions > * { flex: none; }
 
 .home-search { width: 240px; }
 
@@ -164,20 +223,91 @@
 
 .home-ledger.has-preview .home-ledger-list { border-right: var(--bd-hairline); }
 
+/* The list's width picks its columns, as Survey's @container queries do. */
+.home-ledger-list,
+.home-detail { container-type: inline-size; }
+
 .home-cols,
 .home-row-main {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) minmax(0, 200px) 132px 40px;
   align-items: center;
   column-gap: 8px;
   padding: 0 8px;
 }
 
+/* --- Survey's Documents grid, for the ledger's head, rows and skeleton ---
+   No gaps: each cell carries Survey's own padding. The 2px at the left is
+   Survey's row edge, so the head's labels sit over the cells. */
+.home-doc-grid,
+#app .home-doc-grid {
+  grid-template-columns: var(--home-grid-closed);
+  column-gap: 0;
+  padding: 0 0 0 2px;
+}
+
+.home-ledger.has-preview .home-doc-grid,
+.home-project-files .home-doc-grid { grid-template-columns: var(--home-grid-open); }
+
+@container (max-width: 620px) {
+  .home-ledger.has-preview .home-doc-grid,
+  .home-project-files .home-doc-grid { grid-template-columns: var(--home-grid-mid); }
+  :is(.home-ledger.has-preview, .home-project-files) .home-doc-grid > .home-c-size { display: none; }
+}
+
+@container (max-width: 480px) {
+  .home-ledger.has-preview .home-doc-grid,
+  .home-project-files .home-doc-grid { grid-template-columns: var(--home-grid-narrow); }
+  :is(.home-ledger.has-preview, .home-project-files) .home-doc-grid > .home-c-project { display: none; }
+}
+
+.home-doc-grid > * { min-width: 0; }
+.home-doc-grid > .home-c-check { align-self: stretch; padding: 0 8px; }
+.home-doc-grid > .home-c-thumb,
+.home-doc-grid > .home-c-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The head: Survey's 11/600 labels; File 14px in, Project 12px clear of Last edited. */
+:is(.home-cols, .sk-home-cols) > .home-c-file { padding: 0 14px; }
+:is(.home-cols, .sk-home-cols) > .home-c-project { padding-right: 12px; }
+
+/* A row: the name 13/600 on one line, Project 12px muted, Last edited the
+   time over the date at 11px, Size 11px in even figures. */
+:is(.home-row-main, .sk-home-row) > .home-c-file { padding: 12px 14px; }
+:is(.home-row-main, .sk-home-row) > .home-c-project { padding: 12px 12px 12px 0; }
+:is(.home-row-main, .sk-home-row) > .home-c-edited { padding: 10px 0; }
+:is(.home-row-main, .sk-home-row) > .home-c-size { padding: 12px 0; }
+
+.home-doc-grid .landing-row-title { font-size: 13px; font-weight: 600; }
+.home-row-main > .home-c-project { font-size: 12px; }
+
+.home-row-main > .home-c-edited {
+  display: flex;
+  flex-direction: column;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.home-edited-time { color: var(--ink); font-weight: 600; }
+.home-edited-date { color: var(--ink-muted); }
+.home-edited-time,
+.home-edited-date { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.home-row-main > .home-c-size {
+  color: var(--ink);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.sk-home-row > .home-c-edited { display: flex; flex-direction: column; gap: 5px; }
+
 .home-cols {
   position: sticky;
   top: 0;
   z-index: 2;
-  height: 34px;
+  height: var(--home-cols-h);
   border-bottom: var(--bd-hairline);
   background: var(--panel);
   color: var(--ink-muted);
@@ -224,7 +354,8 @@
 
 #app .home-row-main {
   width: 100%;
-  min-height: 44px;
+  /* The row's own hairline makes up the rest of --home-row-h. */
+  min-height: calc(var(--home-row-h) - 1px);
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -241,12 +372,53 @@
 #app .home-row.is-picked > .home-row-main { background: var(--accent-wash); }
 #app .home-row-main:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
+/* A job on another computer: the same columns, but not a button (it can't open here). */
+#app .home-row.is-remote > .home-row-main { background: transparent; cursor: default; }
+
+.home-row-note {
+  flex: none;
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
 #app .home-row-main.is-blocks { grid-template-columns: 28px minmax(0, 1fr) minmax(0, 160px); }
 #app .home-row-main.is-typicals { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 120px); }
 
 .home-row-main .landing-row-ic {
   display: inline-flex;
   justify-content: center;
+  color: var(--ink-muted);
+}
+
+/* The row's page picture (Survey's thumbnail column): the Preview's own
+   picture, small, 30px tall and as wide as the 17:11 page allows up to
+   Survey's 46px cap, so a 46 by 30 box that is there before it lands, on
+   paper with a hairline. A file that can't be drawn keeps its icon in the
+   same box. The paper stays white in both modes (SUITE-RULES). */
+.home-rows .home-thumb,
+.home-row-main .home-thumb {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 46px;
+  height: 30px;
+  border: var(--bd-hairline);
+  border-color: var(--hairline-mid);
+  border-radius: 2px;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.home-rows .home-thumb > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.home-rows .home-thumb.is-icon {
+  border-color: transparent;
+  background: transparent;
   color: var(--ink-muted);
 }
 
@@ -302,15 +474,20 @@
   transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
 }
 
+#app .home-icon-btn > .ic { width: 14px; height: 14px; }
 #app .home-icon-btn:hover { background: var(--fill); color: var(--ink); }
 #app .home-icon-btn:active { background: var(--pressed); }
 #app .home-icon-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
-/* Only a list row floats its ⋯ at the right edge; in the Preview it sits beside Open. */
+/* Only a list row floats its ⋯ at the right edge, centred in the row's last
+   36px column, always in view; 24 by 24 with a 14px glyph, as Survey's. In
+   the Preview it sits beside Open at 28 by 28. */
 #app .home-row > .home-row-more {
   position: absolute;
   top: 50%;
-  right: 10px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
   transform: translateY(-50%);
 }
 
@@ -360,16 +537,21 @@
 
 /* --- The Preview pane (Documents, Templates, Blocks, Typicals) --- */
 
+/* Survey's preview pane: 18px in, and it never scrolls as a whole. The
+   picture and the facts give up height on a short window; the head, Open
+   and the hint keep theirs. */
 .home-preview {
   display: flex;
   flex-direction: column;
   gap: 10px;
   min-height: 0;
   height: 100%;
-  padding: 14px 16px 16px;
-  overflow: auto;
+  padding: 18px;
+  overflow: hidden;
   box-sizing: border-box;
 }
+
+.home-preview > * { flex: none; }
 
 .home-preview-head {
   display: flex;
@@ -395,10 +577,15 @@
 }
 
 /* The page itself stays paper, in both modes (SUITE-RULES: the theme never paints the paper). */
+.home-preview > .home-preview-page,
+.home-preview .home-preview-page {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
 .home-preview-page {
   display: grid;
   place-items: center;
-  flex: none;
   aspect-ratio: 17 / 11;
   max-height: 320px;
   border: var(--bd-hairline);
@@ -426,21 +613,26 @@
   text-align: center;
 }
 
-/* While the page draws: a still grey block, the size of the picture, as Survey's skeleton. */
+/* While the page draws: a still grey block, the size of the picture, as Survey's skeleton. Never animated. */
 .home-preview-wait {
   width: 100%;
   height: 100%;
-  background: linear-gradient(90deg, var(--fill) 0%, var(--fill-2) 50%, var(--fill) 100%);
-  background-size: 200% 100%;
-  animation: home-wait 1.2s linear infinite;
+  background: var(--fill);
 }
-
-@keyframes home-wait { to { background-position: -200% 0; } }
 
 .home-facts {
   display: grid;
+  align-content: start;
   gap: 10px;
   margin: 4px 0 0;
+}
+
+/* A long list of facts or parts scrolls on its own; the pane round it does not. */
+.home-preview > .home-facts,
+.home-preview > .home-parts {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
 }
 
 .home-facts dt {
@@ -474,7 +666,8 @@
 }
 
 .home-preview-actions .p-btn.is-primary { flex: 1; justify-content: center; }
-#app .home-preview-actions .home-row-more { flex: none; width: 32px; height: 32px; border: var(--bd-hairline); }
+/* Open and its ⋯: both 28px tall, the ⋯ square, outlined as Plot's grey buttons. */
+#app .home-preview-actions .home-row-more { flex: none; width: 28px; height: 28px; border: 1px solid var(--edge); }
 
 .home-preview-hint {
   margin: 0;
@@ -562,6 +755,39 @@
   min-height: 44px;
   padding: 0 10px;
 }
+
+/* --- Loading: the Documents ledger and its Preview at the loaded sizes --- */
+
+.sk-home-cols,
+.sk-home-row {
+  display: grid;
+  align-items: center;
+}
+
+.sk-home-cols {
+  height: var(--home-cols-h);
+  border-bottom: var(--bd-hairline);
+}
+
+.sk-home-row {
+  height: var(--home-row-h);
+  border-bottom: var(--bd-hairline);
+}
+
+
+.sk-home-preview {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sk-home-preview > * { flex: none; }
+.sk-home-preview > .home-preview-page { flex: 0 1 auto; min-height: 0; }
+.sk-home-preview .home-facts > div { display: grid; gap: 5px; }
+.home-preview-actions > .sk-home-open { flex: 1; }
 
 .home-detail .landing-results .home-cols { top: 0; }
 
@@ -724,17 +950,12 @@
 .home-linked-app h3 { margin: 0; padding: 4px 8px; color: var(--ink-muted); font-size: 12px; font-weight: 600; }
 .home-linked-row:last-child { border-bottom: 0; }
 .home-linked-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-.home-head-actions:empty { display: none; }
 :is(.home-source-list, .home-linked-actions, .home-project-access) a.p-btn { text-decoration: none; }
 #app .home-desktop-archive .home-nav-row { width: 100%; }
 .home-archive { height: 100%; overflow: auto; }
-.home-breadcrumb { margin: 8px 18px 0; }
+/* Typicals sit in a wrapper the list redraws into; it fills the page as Blocks' panes do. */
+.home-page > [data-home-typicals] { height: 100%; min-height: 0; }
 .home-head-title { min-width: 0; overflow-wrap: anywhere; }
-.home-project-files .home-cols,
-#app .home-project-files .home-row-main {
-  grid-template-columns: 28px minmax(0, 1fr) 132px 40px;
-}
-.home-project-files :is(.home-project-column, .landing-row-job) { display: none; }
 
 /* Phones: the rail becomes a row of places, the cards stack, and Documents has no pane (a tap opens). */
 @media (max-width: 767px) {
@@ -771,23 +992,32 @@
   .home-ledger.has-preview { grid-template-columns: minmax(0, 1fr); }
   .home-ledger .home-preview { display: none; }
   .home-panes, .home-panes.is-three { grid-template-columns: minmax(0, 1fr); height: auto; }
-  .home-cols { display: none; }
-  #app .home-row-main,
-  #app .home-project-files .home-row-main { grid-template-columns: 24px minmax(0, 1fr) 40px; row-gap: 2px; padding-block: 8px; }
-  #app .home-row-main .landing-row-job { grid-column: 2; grid-row: 2; }
-  #app .home-row-main .landing-row-when { grid-column: 2; grid-row: 3; }
+  .home-cols, .sk-home-cols { display: none; }
+  /* A phone row: the picture, then the name, its Project and when it was
+     edited on three lines, and the ⋯ at the end. */
+  #app .home-doc-grid { grid-template-columns: var(--home-thumb-col) minmax(0, 1fr) 52px; row-gap: 2px; padding-block: 8px; }
+  #app .home-doc-grid > :is(.home-c-check, .home-c-size) { display: none; }
+  #app .home-doc-grid > .home-c-thumb { grid-column: 1; grid-row: 1 / span 3; }
+  #app .home-doc-grid > :is(.home-c-file, .home-c-project, .home-c-edited) { grid-column: 2; padding: 0; }
+  #app .home-doc-grid > .home-c-file { grid-row: 1; }
+  #app .home-doc-grid > .home-c-project { display: block; grid-row: 2; }
+  #app .home-doc-grid > .home-c-project:empty { display: none; }
+  #app .home-doc-grid > .home-c-edited { grid-row: 3; flex-direction: row; gap: 4px; }
+  #app .home-doc-grid > .home-c-more { grid-column: 3; grid-row: 1 / span 3; }
+  #app .sk-home-row.home-doc-grid { height: 64px; padding-block: 0; }
   #app .home-row-main.is-blocks,
   #app .home-row-main.is-typicals { grid-template-columns: 40px minmax(0, 1fr); }
   #app .home-row-main.is-typicals .landing-row-job,
   #app .home-row-main.is-blocks .landing-row-job { grid-column: 2; grid-row: 2; }
   .home-preview-page.is-drawing { height: 280px; }
-  #app .home-row-more { width: 44px; height: 44px; }
+  #app .home-row-more,
+  #app .home-row > .home-row-more { width: 44px; height: 44px; right: 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   #app .home-nav-row,
   #app .home-row-main,
   #app .home-list-row,
-  #app .home-icon-btn { transition: none; }
-  .home-preview-wait { animation: none; }
+  #app .home-icon-btn,
+  #app .home-crumb-btn { transition: none; }
 }

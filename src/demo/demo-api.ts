@@ -392,6 +392,9 @@ async function body(init?: RequestInit): Promise<Record<string, unknown>> {
   return raw ? (JSON.parse(String(raw)) as Record<string, unknown>) : {};
 }
 
+/** Each demo job's file size by path, kept until it is saved again (Home's Size column). */
+const demoSizes = new Map<string, { key: string; bytes: number }>();
+
 async function handle(url: string, init?: RequestInit): Promise<Response> {
   const method = (init?.method ?? "GET").toUpperCase();
   readRevs();
@@ -445,11 +448,21 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   }
   if (method === "GET" && url === "/api/plots") {
     const revs = readRevs();
+    const sizeOf = (path: string, document: PlotDocument): number => {
+      // The size of the file Download would give, worked out once per save.
+      const key = `${revs[path] ?? "seed"}:${document.project.updatedAt}`;
+      const known = demoSizes.get(path);
+      if (known?.key === key) return known.bytes;
+      const bytes = new TextEncoder().encode(serializePlot(document)).length;
+      demoSizes.set(path, { key, bytes });
+      return bytes;
+    };
     const plots = Object.keys(store).sort().map((path) => {
       const document = store[path]!;
       const [jobFolder, name] = path.split("/");
       return {
         name, path, jobFolder, projectName: document.project.name, modifiedAt: document.project.updatedAt,
+        bytes: sizeOf(path, document),
         share: {
           projectId: document.project.id,
           suite: document.project.suite ?? null,

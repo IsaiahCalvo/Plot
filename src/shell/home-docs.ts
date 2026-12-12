@@ -1,6 +1,6 @@
 import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { icon } from "./icons.ts";
-import { previewSlotHtml } from "./home-preview.ts";
+import { previewSlotHtml, rowIconThumbHtml, rowThumbHtml } from "./home-preview.ts";
 
 /**
  * Home's Documents ledger, built as Survey's (src/home/DocumentsLedger.jsx,
@@ -19,19 +19,40 @@ export function docName(plot: LandingPlot): string {
   return plot.projectName || plot.name.replace(/\.plt$/i, "");
 }
 
-/** "Sep 29, 4:03 AM", or the time alone for today. */
-export function savedWhen(iso: string | undefined, now = new Date()): string {
+function dateOf(iso: string | undefined): Date | null {
   const at = iso ? new Date(iso) : null;
-  if (!at || Number.isNaN(at.getTime())) return "";
-  const time = at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  return at.toDateString() === now.toDateString() ? time : `${at.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${time}`;
+  return at && !Number.isNaN(at.getTime()) ? at : null;
 }
 
-/** "Dec 7, 2026, 3:50 AM": the pane's full date. */
-function savedLong(iso: string | undefined): string {
-  const at = iso ? new Date(iso) : null;
-  if (!at || Number.isNaN(at.getTime())) return "Not saved yet";
-  return at.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+/** Last edited's first line, as Survey's: the time ("4:41 PM"), or "—" when never saved. */
+export function editedTime(iso: string | undefined): string {
+  const at = dateOf(iso);
+  return at ? at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : "—";
+}
+
+/** Last edited's second line, and the Preview's date, as Survey's: "Dec 12, 2026". */
+export function editedDate(iso: string | undefined): string {
+  const at = dateOf(iso);
+  return at ? at.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "";
+}
+
+/**
+ * A file's size as Survey's Size column words it (DocumentsLedger.jsx
+ * formatSize): "812 B", "3.1 KB", "1.20 MB", "2.05 GB", in thousands. Blank
+ * when the size is not known (a job on another computer).
+ */
+export function formatSize(bytes: number | undefined): string {
+  if (bytes === undefined || !Number.isFinite(bytes)) return "";
+  const n = Math.max(0, bytes);
+  if (n >= 1e9) return `${(n / 1e9).toFixed(2)} GB`;
+  if (n >= 1e6) return `${(n / 1e6).toFixed(2)} MB`;
+  if (n >= 1e3) return `${(n / 1e3).toFixed(1)} KB`;
+  return `${n} B`;
+}
+
+/** The Last edited cell: the time over the date, 11px on a 1.35 line, as Survey's. */
+function editedCellHtml(iso: string | undefined): string {
+  return `<span class="home-c-edited num"><span class="home-edited-time">${esc(editedTime(iso))}</span><span class="home-edited-date">${esc(editedDate(iso))}</span></span>`;
 }
 
 export type DocRowInput = {
@@ -61,44 +82,73 @@ export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" 
   return `<div class="home-menu" role="menu" aria-label="${esc(name)}" hidden>${items}</div>`;
 }
 
+/** The ⋯ button: 24px in a row, 28px beside the Preview's Open; a 14px glyph in both, as Survey's. */
 export function moreButtonHtml(name: string): string {
-  return `<button type="button" class="home-icon-btn home-row-more" data-home-menu aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(name)}">${icon("more", 16)}</button>`;
+  return `<button type="button" class="home-icon-btn home-row-more" data-home-menu aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(name)}">${icon("more", 14)}</button>`;
 }
 
-/** One Document row: name, Project, when it was saved, and its ⋯ menu. */
+/**
+ * One Document row, Survey's columns exactly (KAL-907, owner 2026-12-12):
+ * the select column (empty; Plot has no select mode), the page picture, File,
+ * Project, Last edited (time over date), Size and the ⋯. No status or badge
+ * column: only a file that will not open says so, beside its name.
+ */
 export function docRowHtml(plot: LandingPlot, input: DocRowInput): string {
   const name = docName(plot);
   const damaged = Boolean(plot.damage);
-  const shared = input.suite && !damaged ? input.suite.sharedIn(plot) : "";
-  // A folder named as its Project says nothing new: at phone width the Saved time takes its line.
-  const sameFolder = !plot.projectLabel && (plot.jobFolder ?? "").toLowerCase() === name.toLowerCase();
-  const badge = damaged
-    ? `<span class="ip-badge is-error">Damaged</span>`
-    : input.current
-      ? `<span class="ip-badge">Open</span>`
-      : shared && shared !== plot.projectLabel
-        ? `<span class="ip-badge is-shared">${icon("users", 12)}${esc(shared)}</span>`
-        : "";
   const label = damaged ? `${name}. ${String(plot.damage)}` : name;
   return `
           <li class="home-row${input.picked ? " is-picked" : ""}" data-home-doc="${esc(plot.path)}">
-            <button type="button" class="home-row-main${damaged ? " is-damaged" : ""}" data-home-pick="${esc(plot.path)}" aria-pressed="${input.picked}" aria-label="${esc(label)}">
-              <span class="landing-row-ic">${icon(damaged ? "warn" : "file", 16)}</span>
-              <span class="landing-row-name"><span class="landing-row-title">${esc(name)}</span>${badge}</span>
-              <span class="landing-row-job${sameFolder ? " is-same" : ""}">${esc(plot.projectLabel ?? plot.jobFolder ?? "")}</span>
-              <span class="landing-row-when num">${esc(savedWhen(plot.modifiedAt))}</span>
+            <button type="button" class="home-row-main home-doc-grid${damaged ? " is-damaged" : ""}" data-home-pick="${esc(plot.path)}" aria-pressed="${input.picked}" aria-label="${esc(label)}">
+              <span class="home-c-check"></span>
+              <span class="home-c-thumb">${damaged || !plot.path ? rowIconThumbHtml(damaged ? "warn" : "file") : rowThumbHtml({ kind: "plot", path: plot.path, savedAt: plot.modifiedAt })}</span>
+              <span class="home-c-file landing-row-name"><span class="landing-row-title">${esc(name)}</span>${damaged ? `<span class="ip-badge is-error">Damaged</span>` : ""}</span>
+              <span class="home-c-project landing-row-job">${esc(plot.projectLabel ?? plot.jobFolder ?? "")}</span>
+              ${editedCellHtml(plot.modifiedAt)}
+              <span class="home-c-size num">${esc(formatSize(plot.bytes))}</span>
+              <span class="home-c-more"></span>
             </button>${moreButtonHtml(name)}${docMenuHtml(plot, input)}
           </li>`;
 }
 
-/** The Preview pane for a picked Document (Survey's: label, name, page, facts, Open). */
+/**
+ * A job saved on another computer, in the same columns: its icon, name,
+ * Project and when it was saved; no size until it is here. The row is not a
+ * button (it can't open here); the ⋯ column holds Copy to this device.
+ */
+export function docRemoteRowHtml(plot: LandingPlot): string {
+  const name = docName(plot);
+  const id = plot.remote?.id ?? "";
+  const copy = plot.remote?.available
+    ? `<button type="button" class="home-icon-btn home-row-more landing-copy" data-suite-copy="${esc(id)}" aria-label="Copy ${esc(name)} to this device" data-tip="Copy to this device">${icon("fileDown", 14)}</button>`
+    : "";
+  return `
+          <li class="home-row is-remote" data-elsewhere-job="${esc(id)}">
+            <div class="home-row-main home-doc-grid">
+              <span class="home-c-check"></span>
+              <span class="home-c-thumb">${rowIconThumbHtml("file")}</span>
+              <span class="home-c-file landing-row-name"><span class="landing-row-title">${esc(name)}</span>${plot.remote?.available ? "" : `<span class="home-row-note">File pending</span>`}</span>
+              <span class="home-c-project landing-row-job">${esc(plot.projectLabel ?? "")}</span>
+              ${editedCellHtml(plot.modifiedAt)}
+              <span class="home-c-size num">${esc(formatSize(plot.bytes))}</span>
+              <span class="home-c-more"></span>
+            </div>${copy}
+          </li>`;
+}
+
+/**
+ * The Preview pane for a picked Document, Survey's: the label, the name
+ * (15/700), a line of Project · size · pages (Survey's "On this device ·
+ * 3.1 KB"), the page, then the facts it has (Project, Last edited, Size, and
+ * where it is shared), Open and its ⋯.
+ */
 export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" | "canDelete">): string {
   const name = docName(plot);
   const project = plot.projectLabel ?? "";
-  const folder = plot.jobFolder && plot.jobFolder.toLowerCase() !== name.toLowerCase() ? plot.jobFolder : "";
   const shared = input.suite && !plot.damage ? input.suite.sharedIn(plot) : "";
   const pages = plot.share?.sheets;
-  const meta = [project, pages ? `${pages} ${pages === 1 ? "page" : "pages"}` : ""].filter(Boolean).join(" · ");
+  const size = formatSize(plot.bytes);
+  const meta = [project, size, pages ? `${pages} ${pages === 1 ? "page" : "pages"}` : ""].filter(Boolean).join(" · ");
   const picture = plot.damage
     ? `<div class="home-preview-page is-note"><span class="home-preview-note">${esc(String(plot.damage))}</span></div>`
     : plot.remote
@@ -106,10 +156,9 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
       : previewSlotHtml({ kind: "plot", path: plot.path, savedAt: plot.modifiedAt }, `${name}, first floor plan`);
   const facts = [
     project ? ["Project", project] : null,
-    folder ? ["Job folder", folder] : null,
-    ["Last saved", savedLong(plot.modifiedAt)],
+    ["Last edited", editedDate(plot.modifiedAt) || "—"],
+    size ? ["Size", size] : null,
     shared ? ["Shared in", shared] : null,
-    plot.share?.devices ? ["Devices", String(plot.share.devices)] : null,
   ].filter((row): row is [string, string] => Boolean(row));
   return `
         <aside class="home-preview" data-home-preview aria-label="${esc(name)}">

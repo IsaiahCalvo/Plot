@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { landingSkeletonHtml, listRowsSkeletonHtml, SKELETON_SHOW_AFTER_MS, skeletonBlockHtml, skeletonHtml, skeletonWidth } from "../src/shell/skeleton.ts";
+import { homeLedgerSkeletonHtml, listRowsSkeletonHtml, SKELETON_SHOW_AFTER_MS, skeletonBlockHtml, skeletonHtml, skeletonWidth } from "../src/shell/skeleton.ts";
 import { renderLandingDeskHtml, renderOpenPlotsDialogHtml } from "../src/sheet/chrome-ui.ts";
 import { jobTemplateStartHtml } from "../src/shell/job-templates.ts";
 
@@ -37,7 +37,7 @@ describe("loading skeletons match Survey's (src/components/Skeleton.jsx, skeleto
 
   it("shows skeleton rows on the Projects page until the job list comes back, never a false 'No Projects yet'", () => {
     const waiting = renderLandingDeskHtml({ plots: [], loading: true });
-    expect(waiting).toContain(landingSkeletonHtml());
+    expect(waiting).toContain(homeLedgerSkeletonHtml());
     expect(waiting).not.toContain("No Documents yet");
     const empty = renderLandingDeskHtml({ plots: [], loading: false });
     expect(empty).toContain("No Documents yet");

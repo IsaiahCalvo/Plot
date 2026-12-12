@@ -72,3 +72,53 @@ export function listRowsSkeletonHtml(input: { rows?: number; label?: string; cla
     .join("");
   return skeletonHtml({ label: input.label ?? "Loading…", className: `sk-list ${input.className ?? ""}`.trim(), tag: "ul", inner });
 }
+
+/**
+ * Home's Documents before the job list has come back (KAL-907): the ledger's
+ * column head and rows in the real ones' grid (the same `home-doc-grid`
+ * class, so the same columns at every width) and at their heights: Survey's
+ * select and picture columns, File, Project, Last edited (two lines), Size
+ * and the ⋯, so the list lands with no jump.
+ */
+export function homeLedgerSkeletonHtml(rows = 8, label = "Loading Documents…"): string {
+  const cell = (cls: string, block = "") => `<span class="${cls}">${block}</span>`;
+  const inner = `
+          <div class="sk-home-cols home-doc-grid" aria-hidden="true">
+            ${cell("home-c-check")}${cell("home-c-thumb")}${cell("home-c-file", skeletonBlockHtml({ w: 22, h: 8 }))}${cell("home-c-project", skeletonBlockHtml({ w: 40, h: 8 }))}${cell("home-c-edited", skeletonBlockHtml({ w: 56, h: 8 }))}${cell("home-c-size", skeletonBlockHtml({ w: 24, h: 8 }))}${cell("home-c-more")}
+          </div>
+          <div class="sk-home-rows" aria-hidden="true">${range(rows)
+            .map(
+              (i) => `
+            <div class="sk-home-row home-doc-grid">${cell("home-c-check")}${cell("home-c-thumb", skeletonBlockHtml({ w: 46, h: 30, paper: true, className: "sk-home-thumb" }))}${cell("home-c-file", skeletonBlockHtml({ w: skeletonWidth(i), h: 11 }))}${cell("home-c-project", skeletonBlockHtml({ w: skeletonWidth(i + 2, 0.9), h: 9 }))}${cell("home-c-edited", `${skeletonBlockHtml({ w: 44, h: 9 })}${skeletonBlockHtml({ w: 64, h: 9 })}`)}${cell("home-c-size", skeletonBlockHtml({ w: 36, h: 9 }))}${cell("home-c-more", skeletonBlockHtml({ w: 4, h: 14, radius: 2, className: "sk-home-more" }))}</div>`,
+            )
+            .join("")}
+          </div>`;
+  return skeletonHtml({ label, className: "sk-home-ledger", inner });
+}
+
+/**
+ * The Preview pane's frame while the list loads: its head, a title, the
+ * page's 17:11 box, a few facts, and Open with its ⋯ at the foot, where the
+ * real ones land.
+ */
+export function homePreviewSkeletonHtml(): string {
+  return `
+        <aside class="home-preview is-loading" aria-hidden="true">
+          <div class="home-preview-head"><span class="home-section-label">Preview</span></div>
+          <div class="sk sk-home-preview">
+            <div class="home-preview-title">${skeletonBlockHtml({ w: "58%", h: 15 })}</div>
+            <div class="home-preview-page"><span class="home-preview-wait"></span></div>
+            <div class="home-facts">${range(2).map((i) => `<div>${skeletonBlockHtml({ w: 48, h: 8 })}${skeletonBlockHtml({ w: skeletonWidth(i + 4, 0.7), h: 10 })}</div>`).join("")}</div>
+          </div>
+          <div class="home-preview-actions">${skeletonBlockHtml({ h: 28, radius: 6, className: "sk sk-home-open" })}${skeletonBlockHtml({ w: 28, h: 28, radius: 6, className: "sk" })}</div>
+          <p class="home-preview-hint">Double-click a row to open it</p>
+        </aside>`;
+}
+
+/** A Home list card's rows (Projects, Templates) while they load: Survey's grey rows at the real 44px. */
+export function homeListSkeletonHtml(rows = 4, label = "Loading…"): string {
+  const inner = range(rows)
+    .map((i) => `<li class="home-list-ghost" aria-hidden="true">${skeletonBlockHtml({ w: 16, h: 16, radius: 3 })}${skeletonBlockHtml({ w: skeletonWidth(i, 0.7), h: 11 })}</li>`)
+    .join("");
+  return skeletonHtml({ tag: "ul", label, className: "home-list is-loading", inner });
+}

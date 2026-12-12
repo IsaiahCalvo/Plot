@@ -77,7 +77,7 @@ it("lists projects by stable group and shows drawings with a Project column", ()
   expect(projects).toContain("1 document");
   expect(projects).not.toContain("data-open-path");
   const documents = renderLandingDeskHtml({ destination: "documents", plots: result.documents });
-  expect(documents).toContain('<span class="home-project-column">Project</span>');
+  expect(documents).toContain('<span class="home-c-project"><button type="button" class="home-col-sort" data-landing-sort-key="project" aria-pressed="false">Project</button></span>');
   expect(documents).toContain("Local drawings");
   expect(documents).toContain("data-open-path");
 });

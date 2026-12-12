@@ -3,9 +3,9 @@ import { jobFromTemplate } from "../document/job-template.ts";
 import { parsePlotValue, type PlotDocument } from "../document/model.ts";
 import { openSaveJobTemplate } from "./job-template-save.ts";
 import { icon } from "./icons.ts";
-import { skeletonBlockHtml, skeletonHtml, skeletonWidth } from "./skeleton.ts";
+import { homeListSkeletonHtml, skeletonBlockHtml, skeletonHtml, skeletonWidth } from "./skeleton.ts";
 import { fillHomePreviews, previewSlotHtml } from "./home-preview.ts";
-import { filterHomeRows } from "./home-library.ts";
+import { filterHomeRows, homeCount } from "./home-library.ts";
 
 function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -81,10 +81,17 @@ export function pickHomeTemplate(name: string | null): void {
   repaintHomeTemplates();
 }
 
+/** "3 templates" once the list is in; empty (the band keeps its height) while it loads or failed. */
+export function homeTemplatesCountText(): string {
+  return start.loaded && !start.failed ? homeCount(start.rows.length, "template") : "";
+}
+
 /** Home's Templates page drawn again in place, with its picture and the head's search kept. */
 export function repaintHomeTemplates(): void {
   const home = typeof document === "undefined" ? null : document.querySelector<HTMLElement>("[data-home-templates]");
   if (!home) return;
+  const count = document.querySelector<HTMLElement>('[data-home-page="templates"]')?.closest(".home-main")?.querySelector<HTMLElement>(".home-count");
+  if (count) count.textContent = homeTemplatesCountText();
   home.outerHTML = homeTemplatesHtml();
   fillHomePreviews(document);
   const page = document.querySelector<HTMLElement>("[data-home-page]");
@@ -118,7 +125,7 @@ function templatePreviewHtml(row: JobTemplateRow | undefined): string {
 export function homeTemplatesHtml(picked: string | null = homePicked): string {
   const chosen = start.rows.find((row) => row.name === picked) ?? start.rows[0];
   const list = !start.loaded
-    ? skeletonHtml({ tag: "ul", label: "Loading Templates…", className: "home-list is-loading", inner: [0, 1, 2].map((i) => `<li class="home-list-ghost" aria-hidden="true">${skeletonBlockHtml({ w: 16, h: 16, radius: 3 })}${skeletonBlockHtml({ w: skeletonWidth(i, 0.7), h: 11 })}</li>`).join("") })
+    ? homeListSkeletonHtml(3, "Loading Templates…")
     : start.failed ? `<div class="home-pad"><p role="alert">${escapeHtml(start.failed)}</p><button type="button" class="p-btn" data-home-retry-templates>Try again</button></div>`
       : start.rows.length === 0 ? '<p class="landing-empty-note home-pad">No templates yet. New template starts a job you set up and save as a template.</p>'
         : `<ul class="home-list home-templates-list" aria-label="Job Templates">
