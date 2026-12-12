@@ -3278,7 +3278,7 @@ function appHtml(): string {
         fileHtml,
         toast,
       })
-    : `${openTabs().length ? renderTopBarHtml({ active: null }) : ""}${renderLandingDeskHtml({ toast, loading: !state.plotsListed, ...landingView, ...landingScope(), canDelete: state.canDeletePlots, picked: landingView.destination === "templates" ? undefined : landingView.picked })}`;
+    : `${renderTopBarHtml({ active: null })}${renderLandingDeskHtml({ toast, loading: !state.plotsListed, ...landingView, ...landingScope(), canDelete: state.canDeletePlots, picked: landingView.destination === "templates" ? undefined : landingView.picked })}`;
   const createDialog =
     state.fileDialog === "create"
       ? renderCreateProjectDialogHtml({

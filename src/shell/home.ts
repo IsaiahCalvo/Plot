@@ -88,6 +88,7 @@ export function homeNavHtml(selection: HomeDestination, profile?: HomeProfile): 
   // Survey's account menu (KAL-917): no app tabs; your picture, name and
   // email on top, then one row per place, each with its icon.
   return `<aside class="home-side">
+    <div class="home-brand"><span class="home-brand-dot" aria-hidden="true"></span><span class="landing-product">Plot</span></div>
     <nav class="landing-nav home-nav" aria-label="Plot Home">${destinations.map(([id, label, glyph]) => button(id, label, glyph)).join("")}</nav>
     <div class="home-side-foot">
       <div class="home-desktop-archive">${button("archive", "Archive", "clock")}</div>

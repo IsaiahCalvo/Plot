@@ -203,3 +203,17 @@ describe("the loading skeleton is the loaded Documents page's shape", () => {
     expect(prop(".home-page > [data-home-typicals]", "height")).toBe("100%");
   });
 });
+
+describe("Plot's rail and tab strip sit where Survey's do (KAL-907, Dec 12 live check)", () => {
+  it("names the app over the places, as Survey's rail does", async () => {
+    const { homeNavHtml } = await import("../src/shell/home.ts");
+    const html = homeNavHtml("documents");
+    expect(html).toMatch(/<div class="home-brand"><span class="home-brand-dot" aria-hidden="true"><\/span><span class="landing-product">Plot<\/span><\/div>\s*<nav/);
+  });
+
+  it("keeps the Home tab strip on Home even with no job open, so the page starts at Survey's height", () => {
+    const main = readFileSync("src/main.ts", "utf8");
+    expect(main).toContain("${renderTopBarHtml({ active: null })}${renderLandingDeskHtml(");
+    expect(main).not.toContain("openTabs().length ? renderTopBarHtml({ active: null })");
+  });
+});

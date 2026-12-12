@@ -45,6 +45,29 @@
   background: var(--desk);
 }
 
+/* The app's name over the places, as Survey's rail (hub.css .hub-brand):
+   15/700 on a 21px line with a 7px accent dot, 18px above the first row. */
+.home-brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 21px;
+  padding: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 21px;
+  letter-spacing: -0.04em;
+}
+
+.home-brand-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 .home-shell .home-nav {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -976,6 +999,7 @@
     border-bottom: var(--bd-hairline);
   }
 
+  .home-brand { display: none; }
   .home-shell .home-nav { display: flex; grid-column: 1 / -1; grid-row: 2; margin: 0; overflow-x: auto; }
   #app .home-nav-row { flex: none; min-height: 44px; }
   .home-profile summary { min-width: 44px; min-height: 44px; justify-content: center; }
