@@ -70,7 +70,10 @@ describe("tester #896: a file Plot can't read makes no document", () => {
     const home = main.slice(main.indexOf("function importHomeFile("), main.indexOf("function deskCompany("));
     expect(home).toMatch(/checkImportFile\(file, inspectUnderlayFile\)\.then\(/);
     // Never on top of another open window (a package review, or New / Import after a failed Survey import).
-    expect(home).toMatch(/if \(!state\.fileDialog && !document\.querySelector\("dialog\[open\]"\)\) openCreateDialog\(/);
+    expect(home).toContain(`if (!state.fileDialog && !document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) openCreateDialog(`);
+    // The Survey package review is a role="dialog" div, so the check above sees it.
+    const review = readFileSync(new URL("../src/sheet/walk-review.ts", import.meta.url), "utf8");
+    expect(review).toContain(`role="dialog" aria-modal="true"`);
   });
 
   it("opens the dialog only for the newest pick, and only while Home still shows (PR #913 review)", () => {
