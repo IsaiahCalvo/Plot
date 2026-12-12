@@ -36,6 +36,8 @@ let dialog: SuiteDialog | null = null;
 let inviteListRequest = 0;
 let sending = false;
 const told = new Set<string>();
+/** Jobs whose send to Survey failed and was said, by path, with the job's name for the note when it goes up (#883). */
+const sendFailedFor = new Map<string, string>();
 /** KAL-581: when each job can next upload, and why uploads stopped this session. */
 const nextUploadAt = new Map<string, number>();
 const noUpload = new Set<string>();
@@ -171,10 +173,20 @@ export async function sendShared(listAgain = false): Promise<void> {
       askedBehind.add(`${behind.jobId}\n${behind.theirs.revision}`);
       setDialog({ kind: "behind", jobId: behind.jobId, name: behind.name, savedAt: behind.theirs.savedAt, busy: false });
     }
-    // Each failure is said once, not again every minute.
+    // Each failure is said once, not again every minute. It names the job, not its folder path (#883).
     const fresh = failed.filter((each) => !told.has(`${each.path}\n${each.problem}`));
     for (const each of fresh) told.add(`${each.path}\n${each.problem}`);
-    if (fresh.length > 0) hooks.status(`${fresh[0]!.path} isn't shared yet: ${fresh[0]!.problem}`, "error");
+    for (const each of fresh) sendFailedFor.set(each.path, sends.find((send) => send.path === each.path)?.row.p_name ?? "This job");
+    if (fresh.length > 0) hooks.status(`${sendFailedFor.get(fresh[0]!.path)} isn't shared yet. ${fresh[0]!.problem}`, "error");
+    // A job whose send failed and has gone up since: the red toast is out of date, so a short note takes its place (#883).
+    const sentNow = new Set(sends.filter((send) => !failed.some((each) => each.path === send.path)).map((send) => send.path));
+    const held = new Set(local.filter((job) => job.share?.suite && suiteState().jobs.some((there) => there.id === job.share!.suite!.jobId && there.revision === job.share!.revision)).map((job) => job.path));
+    const recovered = [...sendFailedFor].filter(([path]) => !failed.some((each) => each.path === path) && (sentNow.has(path) || held.has(path)));
+    for (const [path] of recovered) {
+      sendFailedFor.delete(path);
+      for (const key of [...told]) if (key.startsWith(`${path}\n`)) told.delete(key);
+    }
+    if (recovered.length > 0 && fresh.length === 0) hooks.status(`${recovered[0]![1]} is shared now.`, "ok");
     await uploadFiles(local);
   } finally {
     sending = false;
