@@ -270,7 +270,7 @@ describe("interaction states guard: Plot's controls match Survey (KAL-925)", () 
     }
     expect(css("styles/chrome.css")).not.toContain(".rail-btn::before");
     expect(states).not.toContain(".rail-btn:active:not(:disabled)::before");
-    expect(states).toMatch(/:is\(\.icon-btn, \.rail-btn, \.strip-btn, \.strip-caret, \.dock-btn:not\(\.sel-bar-btn\), \.dock-caret\):active \{\s*background-color: transparent !important;/);
+    expect(states).toMatch(/:is\(\.icon-btn, \.rail-btn, \.strip-btn, \.strip-caret, \.dock-caret\):active,\n:is\(#app, body\) \.dock-btn:not\(\.sel-bar-btn\):active \{\s*background-color: transparent !important;/);
     const mouse = states.slice(states.indexOf("@media (hover: hover) and (pointer: fine)"));
     expect(mouse).toMatch(/:hover:not\(:active\) > \.ic \{\s*scale: 1\.08;/);
     expect(states).toMatch(/:active > \.ic \{\s*scale: 0\.92;/);

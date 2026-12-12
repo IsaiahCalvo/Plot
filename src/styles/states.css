@@ -68,21 +68,27 @@
        transform. The selection bar's buttons (.sel-bar-btn) keep their plate,
        as Survey's selection quick bar does.
    -------------------------------------------------------------------------- */
-:is(#app, body) :is(.icon-btn, .rail-btn, .strip-btn, .strip-caret, .dock-btn:not(.sel-bar-btn), .dock-caret):active {
+/* .dock-btn is named on a line of its own: a :not() nested inside :is()
+   would hide the list from the guard's selector reader. */
+:is(#app, body) :is(.icon-btn, .rail-btn, .strip-btn, .strip-caret, .dock-caret):active,
+:is(#app, body) .dock-btn:not(.sel-bar-btn):active {
   background-color: transparent !important;
 }
 
-:is(#app, body) :is(.icon-btn, .rail-btn, .strip-btn, .strip-caret, .dock-btn:not(.sel-bar-btn), .dock-caret) > .ic {
+:is(#app, body) :is(.icon-btn, .rail-btn, .strip-btn, .strip-caret, .dock-caret) > .ic,
+:is(#app, body) .dock-btn:not(.sel-bar-btn) > .ic {
   transition: scale var(--motion-state) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  :is(#app, body) :is(.icon-btn, .rail-btn, .strip-btn, .strip-caret, .dock-btn:not(.sel-bar-btn), .dock-caret):not(:disabled, [aria-disabled="true"]):hover:not(:active) > .ic {
+  :is(#app, body) :is(.icon-btn, .rail-btn, .strip-btn, .strip-caret, .dock-caret):not(:disabled, [aria-disabled="true"]):hover:not(:active) > .ic,
+  :is(#app, body) .dock-btn:not(.sel-bar-btn, :disabled, [aria-disabled="true"]):hover:not(:active) > .ic {
     scale: 1.08;
   }
 }
 
-:is(#app, body) :is(.icon-btn, .rail-btn, .strip-btn, .strip-caret, .dock-btn:not(.sel-bar-btn), .dock-caret):not(:disabled, [aria-disabled="true"]):active > .ic {
+:is(#app, body) :is(.icon-btn, .rail-btn, .strip-btn, .strip-caret, .dock-caret):not(:disabled, [aria-disabled="true"]):active > .ic,
+:is(#app, body) .dock-btn:not(.sel-bar-btn, :disabled, [aria-disabled="true"]):active > .ic {
   scale: 0.92;
   transition-duration: 80ms;
 }
