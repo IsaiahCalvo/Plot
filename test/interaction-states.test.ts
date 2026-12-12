@@ -288,6 +288,7 @@ describe("interaction states guard: Plot's controls match Survey (KAL-925)", () 
       ["styles/components.css", '.p-btn:is(.is-on, [aria-pressed="true"]):not(.is-icon)'],
       ["styles/chrome.css", '.tile[aria-pressed="true"]'],
       ["styles/panels.css", '[data-stencil] .tile[aria-pressed="true"]'],
+      ["styles/workflow-find.css", '.find-pop .find-opt[aria-pressed="true"]'],
     ] as const;
     for (const [sheet, selector] of chosen) {
       const body = bodyOf(sheet, selector);
@@ -295,6 +296,7 @@ describe("interaction states guard: Plot's controls match Survey (KAL-925)", () 
       expect(body, selector).toContain("font-weight: var(--weight-strong)");
       expect(body, selector).not.toMatch(/var\(--accent(?:-wash)?\)/);
     }
+    expect(css("styles/chrome.css")).not.toContain('.cl-row[aria-selected="true"] kbd');
   });
 
   it("turns a focused field's line caption grey on raised-2, never the accent", () => {

@@ -1401,10 +1401,6 @@ button:disabled,
   margin-left: var(--sp-2);
 }
 
-.cl-row[aria-selected="true"] kbd {
-  color: var(--accent-mid);
-}
-
 .cl-empty {
   margin: 0;
   padding: var(--sp-15) var(--sp-2);
