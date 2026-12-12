@@ -203,11 +203,12 @@ export function renderOpenPlotsDialogHtml(input: {
   openPath: string | null;
   busy: boolean;
   sort?: LandingSort;
+  dir?: LandingSortDir;
   canDelete?: boolean;
 }): string {
   // The same rows as the Projects page, in its order: name, job folder, when it
   // was saved, and a damaged file marked before he picks it (critique 6, leftover a).
-  const rows = sortedPlots(input.plots, input.sort).map((plot) => landingRowHtml(plot, plot.path === input.openPath, undefined, input.canDelete)).join("");
+  const rows = sortedPlots(input.plots, input.sort, input.dir).map((plot) => landingRowHtml(plot, plot.path === input.openPath, undefined, input.canDelete)).join("");
   return `
     <div class="dialog-backdrop" data-open-dialog>
       <div class="dialog open-dialog" role="dialog" aria-modal="true" aria-labelledby="open-plots-title">
@@ -541,7 +542,7 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
   // The count under the title, on every page. It stands in a fixed 22px band
   // that is there even while the list loads (empty then), so the head is one
   // height on every page and never moves when the list lands (Survey's hub).
-  const count = selected ? countWords(plots.length + (input.crossAppAssets?.length ?? 0), "document")
+  const count = selected ? (input.loading && plots.length === 0 ? "" : countWords(plots.length + (input.crossAppAssets?.length ?? 0), "document"))
     : destination === "documents" || destination === "archive" ? (input.loading && plots.length === 0 ? "" : countWords(plots.length, "document"))
       : destination === "projects" ? (input.projectMessage || (input.loading && !input.projects?.length) ? "" : countWords(input.projects?.length ?? 0, "project"))
         : destination === "templates" ? homeTemplatesCountText()

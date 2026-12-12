@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { createProject } from "../src/document/model.ts";
 import { inspectPlot, writePlot } from "../src/document/plot-store.ts";
-import { firstSortDir, landingSortKey, ledgerHeadHtml, renderLandingDeskHtml, renderLandingResultsHtml, type LandingPlot } from "../src/sheet/chrome-ui.ts";
+import { firstSortDir, landingSortKey, ledgerHeadHtml, renderLandingDeskHtml, renderLandingResultsHtml, renderOpenPlotsDialogHtml, type LandingPlot } from "../src/sheet/chrome-ui.ts";
 import { docPreviewHtml, docRowHtml, editedDate, editedTime, formatSize } from "../src/shell/home-docs.ts";
 import { homeLedgerSkeletonHtml } from "../src/shell/skeleton.ts";
 
@@ -72,6 +72,12 @@ describe("sorting by each head", () => {
     expect(landingSortKey("bogus")).toBe("saved");
     // The head turns a sort round on a second click.
     expect(readFileSync("src/main.ts", "utf8")).toMatch(/landingView\.dir = key === landingView\.sort \? \(landingView\.dir === "asc" \? "desc" : "asc"\) : firstSortDir\(key\);/);
+    // Open lists in the same order Home does, including the current direction.
+    expect(readFileSync("src/main.ts", "utf8")).toMatch(/sort: landingView\.sort,\s*dir: landingView\.dir,/);
+    const openOrder = (sort: "saved" | "name" | "project" | "size", dir?: "asc" | "desc") =>
+      [...renderOpenPlotsDialogHtml({ plots, openPath: null, busy: false, sort, dir }).matchAll(/data-open-path="([^"]+)"/g)].map((m) => m[1]);
+    expect(openOrder("saved", "asc")).toEqual(["Brick Church/Brick Church.plt", "Adelphi/Security.plt", "Oak Ridge/Oak Ridge.plt"]);
+    expect(openOrder("size", "asc")).toEqual(["Brick Church/Brick Church.plt", "Adelphi/Security.plt", "Oak Ridge/Oak Ridge.plt"]);
   });
 });
 

@@ -98,8 +98,8 @@ export function homeLedgerSkeletonHtml(rows = 8, label = "Loading Documents…")
 
 /**
  * The Preview pane's frame while the list loads: its head, a title, the
- * page's 17:11 box, a few facts, and Open with its ⋯ at the foot, where the
- * real ones land.
+ * metadata line, the page's 17:11 box, a few facts, and Open with its ⋯ at
+ * the foot, where the real ones land.
  */
 export function homePreviewSkeletonHtml(): string {
   return `
@@ -107,6 +107,7 @@ export function homePreviewSkeletonHtml(): string {
           <div class="home-preview-head"><span class="home-section-label">Preview</span></div>
           <div class="sk sk-home-preview">
             <div class="home-preview-title">${skeletonBlockHtml({ w: "58%", h: 15 })}</div>
+            <p class="home-preview-meta">${skeletonBlockHtml({ w: "42%", h: 12 })}</p>
             <div class="home-preview-page"><span class="home-preview-wait"></span></div>
             <div class="home-facts">${range(2).map((i) => `<div>${skeletonBlockHtml({ w: 48, h: 8 })}${skeletonBlockHtml({ w: skeletonWidth(i + 4, 0.7), h: 10 })}</div>`).join("")}</div>
           </div>

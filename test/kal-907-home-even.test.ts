@@ -58,6 +58,7 @@ describe("Home's head is one height on every page and while loading", () => {
     expect(bandOf(pages["documents empty"])).toContain(">0 documents<");
     expect(bandOf(pages.projects)).toContain(">1 project<");
     expect(bandOf(pages["a picked project"])).toContain(">2 documents<");
+    expect(bandOf(renderLandingDeskHtml({ destination: "projects", loading: true, projects, selectedProject: { id: "local-drawings", name: "Local drawings" } }))).toMatch(/<p class="home-count landing-count num"><\/p>/);
     expect(bandOf(pages["projects loading"])).toMatch(/<p class="home-count landing-count num"><\/p>/);
     expect(bandOf(pages.blocks)).toMatch(/>\d+ blocks?</);
     expect(bandOf(pages.typicals)).toMatch(/>\d+ typicals?</);
@@ -183,6 +184,7 @@ describe("the loading skeleton is the loaded Documents page's shape", () => {
     expect(waiting).toContain('<div class="home-ledger-list">');
     expect(waiting).toContain(homePreviewSkeletonHtml());
     expect(homePreviewSkeletonHtml()).toContain('class="home-preview-page"');
+    expect(homePreviewSkeletonHtml()).toContain('class="home-preview-meta"');
     expect(homePreviewSkeletonHtml()).toContain('class="home-preview-actions"');
     expect(homePreviewSkeletonHtml()).toContain("width:28px;height:28px;");
     const closed = renderLandingDeskHtml({ plots: [], loading: true, previewClosed: true });

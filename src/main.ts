@@ -3305,6 +3305,7 @@ function appHtml(): string {
           openPath: state.openPath,
           busy: state.busy,
           sort: landingView.sort,
+          dir: landingView.dir,
           canDelete: state.canDeletePlots,
         })
       : "";
