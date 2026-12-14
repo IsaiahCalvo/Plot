@@ -14,7 +14,7 @@ describe("Drawing Numbers read the way the firm's sets print them", () => {
   it("names a new Sheet, shows its tab and renames it through the Drawing Title", () => {
     let d = applyAction({ document: createProject({ name: "Numbers" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
     expect(findSheet(d, "B1")!.name).toBe("Page B01");
-    expect(renderSheetTabStripHtml({ document: d, selectedSheetId: "B1", busy: false })).toContain(">B01</button>");
+    expect(renderSheetTabStripHtml({ document: d, selectedSheetId: "B1", busy: false })).toContain('data-value="B01">B01</span></button>');
     d = applyAction({ document: d, action: { type: "editTitleBlockField", sheetId: "B1", edit: { field: "drawingTitle", value: "First Floor" } } });
     expect(findSheet(d, "B1")!.name).toBe("First Floor");
     expect(findSheet(d, "B1")!.titleBlock.drawingTitle).toBe("First Floor");

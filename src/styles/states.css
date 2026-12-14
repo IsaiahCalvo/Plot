@@ -7,7 +7,9 @@
      rest       the control's own fill
      hover      --fill (a grey-filled button steps to --hairline-mid), 150ms
      pressed    --pressed, at once; a coloured button uses its own --press-fill
-     selected   --accent-wash; hover does not repaint it, a press still shows
+     selected   --accent-wash; hover does not repaint it, a press still shows.
+                Chosen words (a page tab, a chosen row or button) are ink at
+                600 on --fill-2, as Survey (KAL-925)
      focus      2px grey (--focus, text-2), 2px outside, on :focus-visible only;
                 none after a press, none on typing fields (Survey)
      disabled   dimmed ink (--ink-off), no hover, no press, cursor not-allowed
