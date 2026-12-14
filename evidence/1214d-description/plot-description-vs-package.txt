@@ -1,0 +1,20 @@
+Chain-1214D (made-up). Plot device D-CAM1-PLOT, Description in Plot's inspector after the edit:
+  D-CAM1 note: made-up Chain-1214D note 1. Plot edit 1214D.
+
+Plot > Share or export > Download Survey package (.kvjob), package.json items (tag | notes):
+  D-CAM1-PLOT | D-CAM1 note: made-up Chain-1214D note 1.
+  D-IC1 | D-IC1 note: made-up Chain-1214D note 3.
+  D-CAM2-PLOT | D-CAM2 note: made-up Chain-1214D note 4.
+  D-DR1 | D-DR1 note: made-up Chain-1214D note 2.
+  D-P2-DR | D-P2-DR note: made-up Chain-1214D note 6.
+  D-P2-CAM | D-P2-CAM note: made-up Chain-1214D note 5.
+  D-NEW-CAM | 
+  D-NEW-DR | 
+
+Survey Stable, sheet B02 after Plot > Send to Survey, Export data (category | tag | note):
+  Cameras - Security | D-CAM1-PLOT | D-CAM1 note: made-up Chain-1214D note 1.
+  Cameras - Security | D-CAM2-PLOT | D-CAM2 note: made-up Chain-1214D note 4.
+  Cameras - Security | D-NEW-CAM | 
+  Doors - Security | D-DR1 | D-DR1 note: made-up Chain-1214D note 2.
+  Doors - Security | D-NEW-DR | 
+  Intercoms - Security | D-IC1 | D-IC1 note: made-up Chain-1214D note 3.
