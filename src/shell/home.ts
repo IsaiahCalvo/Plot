@@ -6,7 +6,7 @@ import type { LandingPlot } from "../sheet/chrome-ui.ts";
 import { libraryWords } from "../sheet/typicals-pane.ts";
 import { icon, type IconName } from "./icons.ts";
 
-export { bindHomeLibrary, homeBlocksHtml, homeCount, homeLibraryCountText, homeTypicalsHtml, libraryEntryMatches } from "./home-library.ts";
+export { bindHomeLibrary, homeBlocksHtml, homeCount, homeLibraryCountText, homeListHeadHtml, homeTypicalsHtml, libraryEntryMatches } from "./home-library.ts";
 
 /**
  * Plot's Home rail, as all three apps have it (KAL-917): Documents, Projects
@@ -49,7 +49,11 @@ export function homeTitle(id: HomeDestination): string {
   return destinations.find(([key]) => key === railDestination(id))?.[1] ?? "Archive";
 }
 
-/** The tab strip at the top of the Templates page. */
+/**
+ * The Templates page's switcher: a 28px segmented control in the page head,
+ * before the search, so the cards start at the same height as on Documents
+ * and Projects and nothing jumps between tabs (KAL-907).
+ */
 export function templateTabsHtml(selection: HomeDestination): string {
   return `<div class="home-tabs" role="tablist" aria-label="Templates">${templateTabs.map(([id, label]) =>
     `<button type="button" role="tab" class="home-tab" data-home-view="${id}" aria-selected="${id === selection}">${label}</button>`).join("")}</div>`;
@@ -88,6 +92,7 @@ export function homeNavHtml(selection: HomeDestination, profile?: HomeProfile): 
   // Survey's account menu (KAL-917): no app tabs; your picture, name and
   // email on top, then one row per place, each with its icon.
   return `<aside class="home-side">
+    <div class="home-brand"><span class="home-brand-dot" aria-hidden="true"></span><span class="landing-product">Plot</span></div>
     <nav class="landing-nav home-nav" aria-label="Plot Home">${destinations.map(([id, label, glyph]) => button(id, label, glyph)).join("")}</nav>
     <div class="home-side-foot">
       <div class="home-desktop-archive">${button("archive", "Archive", "clock")}</div>
@@ -184,10 +189,22 @@ export function homeCrossAppAssetsHtml(projectId: string, assets: readonly Cross
   </section>`;
 }
 
-/** The Projects list pane: Survey's left card, the picked project filled. */
-export function projectsHtml(projects: readonly HomeProject[], selectedId: string | null = null): string {
+/** Projects whose name has every word of the search, as Survey's "Search projects". */
+export function matchingHomeProjects(projects: readonly HomeProject[], query = ""): HomeProject[] {
+  const words = libraryWords(query);
+  return sortedHomeProjects(projects).filter((project) => words.every((word) => project.name.toLowerCase().includes(word)));
+}
+
+/**
+ * The Projects list: Survey's full-width 50px rows (ProjectsFolderTree.jsx),
+ * the name 13/600 on one line and the count under it. The page head's search
+ * narrows it by name.
+ */
+export function projectsHtml(projects: readonly HomeProject[], selectedId: string | null = null, query = ""): string {
+  const shown = matchingHomeProjects(projects, query);
+  if (!shown.length && projects.length) return `<p class="landing-empty-note home-pad" role="status">No projects match your search.</p>`;
   return `<ul class="home-list" aria-label="Projects">
-    ${sortedHomeProjects(projects).map((project) => `
+    ${shown.map((project) => `
       <li><button type="button" class="home-list-row" data-home-project="${esc(project.id)}" ${project.id === selectedId ? 'aria-current="true"' : ""}>
         <span class="home-list-ic">${icon("folder", 16)}</span>
         <span class="home-list-text"><span class="home-list-name">${esc(project.name)}</span><span class="home-list-meta">${project.count} ${project.count === 1 ? "document" : "documents"}</span></span>
