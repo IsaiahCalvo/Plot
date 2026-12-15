@@ -189,6 +189,33 @@ export function markupGeometry(geom: Shape["geom"]): { shape: KvjobMarkup["shape
   }
 }
 
+/** The Description Plot shows for a Device that came with field evidence: the evidence's own description, notes and checklist, one paragraph each. */
+function evidenceDescription(evidence: FieldEvidence): string {
+  const checklistObj = typeof evidence.checklist === "string" ? undefined : evidence.checklist;
+  const checklist = text(evidence.checklistSummary) ?? text(typeof evidence.checklist === "string" ? evidence.checklist : typeof checklistObj?.summary === "string" ? checklistObj.summary : undefined);
+  let out = text(evidence.description) ?? "";
+  for (const entry of [text(evidence.notes), checklist ? `Checklist: ${checklist}` : undefined]) {
+    if (entry && !`\n\n${out}\n\n`.includes(`\n\n${entry}\n\n`)) out = [out, entry].filter(Boolean).join("\n\n");
+  }
+  return out;
+}
+
+/**
+ * What an item says about itself. A Description edited in Plot after the walk
+ * came in goes out as the item's notes, so Survey's marker shows the edit
+ * (tester report Plot #956). The checklist travels in its own fields.
+ */
+export function itemText(device: Pick<Device, "description" | "fieldEvidence">): Partial<FieldEvidence> {
+  const evidence = device.fieldEvidence;
+  const description = text(device.description);
+  if (!evidence) return description ? { description } : {};
+  if ((description ?? "") === evidenceDescription(evidence)) return evidence;
+  const { description: _description, notes: _notes, ...rest } = evidence;
+  const checklistLine = /\n\nChecklist: [^\n]*$/;
+  const notes = description?.replace(checklistLine, "").trim();
+  return { ...rest, ...(notes ? { notes } : {}) };
+}
+
 function itemOf(document: PlotDocument, device: Device, sheet: Sheet, pageId: string, position: { x: number; y: number }, categoryName: string, typeName: string, categoryEntryId?: string, typeEntryId?: string): KvjobItem {
   const at = device.placement.kind === "placed" ? device.placement : null;
   const area = at ? floorAreaAt(sheet, at) : undefined;
@@ -206,7 +233,7 @@ function itemOf(document: PlotDocument, device: Device, sheet: Sheet, pageId: st
     ...(wing ? { wing } : {}),
     floor: area ? floorLabel(area.buildingFloor) : sheetFloorLabel(sheet),
     ...(location ? { location } : {}),
-    ...(device.fieldEvidence ?? (device.description ? { description: device.description } : {})),
+    ...itemText(device),
     mediaIds: device.jobAttachments?.map((entry) => entry.mediaId) ?? [],
     source: { app: "plot", nativeId: device.id, version: 1 },
   };
