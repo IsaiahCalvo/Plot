@@ -297,7 +297,7 @@ Rayon has no phone layout; this one is Plot's own.
 ## Spacing and sizing
 
 2px steps on a 4px rhythm (`--sp-05` 2 through `--sp-8` 32). Controls are 28px (`--h-control`), bars
-are 38px (`--h-bar`), icon buttons 20px (`--h-icon-button`). Panel rows are 28px on a 34px pitch.
+are 38px (`--h-bar`), icon buttons 24px (`--h-icon-button`, Survey's `.hub-icon-btn`; 44px to a finger on a close). Panel rows are 28px on a 34px pitch.
 Panel content is inset 20px left, 8px right.
 
 ## Shapes and radius
@@ -308,7 +308,7 @@ Radius follows the surface, as measured in Rayon:
 |---|---|---|
 | 1 | `--r-handle` | Selection handles |
 | 2 | | Layer color pill, rail separators |
-| 4 | `--r-small` | 20px icon buttons (caret, toast close), checkbox |
+| 4 | `--r-small` | 24px icon buttons (caret, toast close), checkbox |
 | 6 | `--r-thumb-seg` | Segmented-control thumb |
 | 5 | `--r-menu-row` | Menu rows (Survey's, KAL-792) |
 | 6 | `--r-control` | Every 28px control: buttons, inputs, selects, tabs, tree rows |

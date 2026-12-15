@@ -40,7 +40,7 @@ All in `src/styles/tokens.css`. Names are kept from version 2; values are Rayon'
 | Paper (prints) | `--paper`, `--paper-ink`, `--record`, `--underlay-gray`, `--sheet-ink`, `--sheet-text`, `--sheet-device`, `--sheet-markup`, `--sheet-notes-fill`, `--sheet-table-head`, `--sheet-table-rule` | Plot's own; not Rayon |
 | Type | `--font-ui` (Geist), `--font-mono` (Geist Mono); paper faces `--font-paper`, `--font-paper-text`, `--font-notes`, `--font-marker`; sizes `--text-*` 12/16, badge 9 | 12/400/16, tracking 0.1px, study §2 |
 | Space | `--sp-05` 2 … `--sp-8` 32 | 2px steps, 4px rhythm |
-| Size | `--h-control` 28, `--h-icon-button` 20, `--h-bar` 38 | study §3 |
+| Size | `--h-control` 28, `--h-icon-button` 24, `--h-bar` 38 | study §3 |
 | Radius | `--r-small` 4, `--r-menu-row` 5, `--r-thumb-seg` 6, `--r-control` 6, `--r-tooltip`/`--r-card`/`--r-edit-bar`/`--r-menu`/`--r-panel`/`--r-dock` 8, `--r-dialog` 10, `--r-side` 15, `--r-chip` 20 (matched to Survey, KAL-792) | study §3 radius table |
 | Elevation | `--shadow-float` (every floating surface), `--shadow-paper`, `--overlay`; paper extras `--shadow-text-lift`, `--shadow-drag-ghost` | `0 0 0 .5px #00000008, 0 1px 3px #0000000d, 0 2px 10px #0000001a` |
 | Motion | `--dur-fast`/`--dur-fade` 75ms, `--dur-slow` 300ms, `--slide` 3px, `--tooltip-delay` 700ms, `--dur-scroll-track` 160ms | study §5 |
