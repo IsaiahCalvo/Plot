@@ -314,9 +314,20 @@ describe("interaction states guard: Plot's controls match Survey (KAL-925)", () 
 });
 
 describe("interaction states guard: one selected fill (KAL-682)", () => {
-  it("paints a chosen page tab, Page row, panel tab and Excel-box step with --accent-wash, and hover leaves it", () => {
+  it("paints a chosen Page row, panel tab and Excel-box step with --accent-wash, and a chosen page tab Survey's way; hover leaves it", () => {
+    // The chosen page tab follows Survey (KAL-925): ink words at 600 on raised-2, no accent wash.
+    const tab = rules.filter((rule) => rule.sheet === "styles/chrome.css" && rule.selector === '#app .sheet-tab[aria-selected="true"]').map((rule) => rule.body).join(";");
+    expect(tab).toContain("background: var(--fill-2)");
+    expect(tab).toContain("color: var(--ink)");
+    expect(tab).toContain("font-weight: var(--weight-strong)");
+    expect(tab).not.toMatch(/var\(--accent(?:-wash)?\)/);
+    // Choosing a tab never widens it: the number's hidden twin is already at 600.
+    const twin = rules.filter((rule) => rule.sheet === "styles/chrome.css" && rule.selector === ".sheet-tab .tab-num::after").map((rule) => rule.body).join(";");
+    expect(twin).toContain("content: attr(data-value)");
+    expect(twin).toContain("visibility: hidden");
+    expect(twin).toContain("height: 0");
+    expect(twin).toContain("font-weight: var(--weight-strong)");
     const chosen = [
-      ["styles/chrome.css", '#app .sheet-tab[aria-selected="true"]'],
       ["styles/panels.css", '.sl-row[aria-current="true"]'],
       ["styles/components.css", '#app .cl-tab[aria-selected="true"]'],
       ["styles/components.css", '#app .stencil-tab[aria-selected="true"]'],

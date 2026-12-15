@@ -5,7 +5,7 @@ import { openSaveJobTemplate } from "./job-template-save.ts";
 import { icon } from "./icons.ts";
 import { homeListSkeletonHtml, skeletonBlockHtml, skeletonHtml, skeletonWidth } from "./skeleton.ts";
 import { fillHomePreviews, previewSlotHtml } from "./home-preview.ts";
-import { filterHomeRows, homeCount } from "./home-library.ts";
+import { filterHomeRows, homeCount, homeListHeadHtml } from "./home-library.ts";
 
 function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -136,9 +136,9 @@ export function homeTemplatesHtml(picked: string | null = homePicked): string {
               </button>
             </li>`).join("")}
           </ul><p class="landing-empty-note home-pad" data-library-empty hidden role="status">No matching templates.</p>`;
-  const create = `<div class="home-list-new"><button type="button" class="p-btn is-primary" data-home-new-template>${icon("plus", 16)}New template</button></div>`;
+  const create = homeListHeadHtml(`<button type="button" class="p-btn is-primary" data-home-new-template>${icon("plus", 16)}New template</button>`);
   return `<div class="home-panes" data-home-templates>
-    <section class="home-card home-list-card" aria-label="Job Templates">${create}${list}</section>
+    <section class="home-card home-list-card" aria-label="Job Templates">${create}<div class="home-list-body">${list}</div></section>
     <div class="home-card home-side-preview is-wide">${start.loaded && !start.failed && chosen ? templatePreviewHtml(chosen) : start.loaded && !start.failed ? templatePreviewHtml(undefined) : ""}</div>
   </div>`;
 }

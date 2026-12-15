@@ -79,8 +79,8 @@ describe("Plot Home in Survey's order and layout", () => {
     const html = renderLandingDeskHtml({ destination: "projects", projects, selectedProject: { id: "local-drawings", name: "Local drawings" }, plots });
     expect(html).toContain("home-panes");
     expect(html).toContain('data-home-project="local-drawings" aria-current="true"');
-    expect(html).toContain('aria-label="Breadcrumb"');
-    expect(html).toContain("data-landing-search");
+    expect(html).not.toContain('aria-label="Breadcrumb"');
+    expect(html).toContain("data-home-project-search");
     expect(html).toContain('data-home-access="local-drawings"');
     expect(html).toContain("data-empty-create");
     expect(html).toContain(">New / Import<");

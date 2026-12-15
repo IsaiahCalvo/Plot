@@ -101,8 +101,10 @@ export function renderSheetTabStripHtml(input: {
           const stale = locked && pageOutOfDate(input.document, sheet);
           const state = stale ? " (locked, out of date)" : locked ? " (locked)" : "";
           const title = `${draft ? `${named} (draft, not in the set)` : named}${state}`;
+          // The number sits in .tab-num, whose hidden twin at 600 holds the chosen width, so a
+          // tab never grows when it is chosen (chrome.css .tab-num, Survey's name-fit).
           const mark = locked ? `<span class="tab-lock${stale ? " is-stale" : ""}" aria-hidden="true">${icon("lock", 10)}</span>` : "";
-          return `<button type="button" class="sheet-tab${draft ? " is-draft" : ""}${locked ? " is-locked" : ""}${stale ? " is-stale" : ""}"${locked ? ` data-locked="${stale ? "stale" : "current"}"` : ""} role="tab" tabindex="${current ? 0 : -1}" data-open-sheet="${escapeAttr(sheet.id)}" data-sheet-tab="${escapeAttr(sheet.id)}" data-patching="${isPatchingSheet(sheet)}"${draft ? " data-draft" : ""} aria-selected="${current}" aria-current="${current}" aria-label="${escapeAttr(`${drawingNumber(sheet.id)} ${title}`)}" data-tip="${escapeAttr(title)}" data-tip-key="${escapeAttr(drawingNumber(sheet.id))}" data-tip-side="bottom">${escapeAttr(drawingNumber(sheet.id))}${mark}</button>`;
+          return `<button type="button" class="sheet-tab${draft ? " is-draft" : ""}${locked ? " is-locked" : ""}${stale ? " is-stale" : ""}"${locked ? ` data-locked="${stale ? "stale" : "current"}"` : ""} role="tab" tabindex="${current ? 0 : -1}" data-open-sheet="${escapeAttr(sheet.id)}" data-sheet-tab="${escapeAttr(sheet.id)}" data-patching="${isPatchingSheet(sheet)}"${draft ? " data-draft" : ""} aria-selected="${current}" aria-current="${current}" aria-label="${escapeAttr(`${drawingNumber(sheet.id)} ${title}`)}" data-tip="${escapeAttr(title)}" data-tip-key="${escapeAttr(drawingNumber(sheet.id))}" data-tip-side="bottom"><span class="tab-num" data-value="${escapeAttr(drawingNumber(sheet.id))}">${escapeAttr(drawingNumber(sheet.id))}</span>${mark}</button>`;
         })
         .join("");
       return `<span class="tab-section" data-section="${escapeAttr(section.letter)}"><span class="tab-section-letter">${escapeAttr(section.letter)}</span>${tabs}</span>`;

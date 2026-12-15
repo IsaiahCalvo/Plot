@@ -61,7 +61,7 @@ on the paper: a Device or a handle shows its state on the drawing.
 | | pressed | same as hover | no pressed look | no plate: the glyph tightens to 92% (KAL-925) |
 | Page tab `.sheet-tab` | hover | `#f9f9f9` | paler than the one hover grey | `--fill` (KAL-682) |
 | | pressed | same as hover | no pressed look | `--pressed` |
-| | selected | `#f5f5f5`, cursor `pointer` | a chosen tab still showed the hand; not the selected fill | `--accent-wash`, cursor `grab` (KAL-682) |
+| | selected | `#f5f5f5`, cursor `pointer` | a chosen tab still showed the hand; not the selected fill | cursor `grab` (KAL-682); ink words at 600 on raised-2 (`--fill-2`), no accent wash, as in Survey; a hidden 600 twin of the number holds the width, so choosing a tab moves nothing (KAL-925) |
 | Tab strip `+`, all pages, views | pressed | same as hover | no pressed look | `--pressed` |
 | Command bar Done `.command-done`, Issue `.p-btn.is-primary` | hover | `#0a50ba` | fine | 150ms |
 | | pressed | same as hover | no pressed look | `--accent-press` |
@@ -125,9 +125,11 @@ with a real mouse and the keyboard. Pictures: `plot-ux/polish-6/` in the project
 - **The command line's field** shows the field's focus look while it holds the caret: the caption
   grey line on raised-2, never the accent (KAL-925, follows Survey).
 - **A page tab shows `grab`**; a Page row keeps the hand, with `grab` on its grip.
-- **One selected fill.** The chosen page tab, Page row, panel tab (Blocks, the command line's
+- **One selected fill.** The chosen Page row, panel tab (Blocks, the command line's
   Actions and Blocks) and the Excel boxes' chosen tab and sort step take `--accent-wash`, as the
-  suite rules name it. The page tab now hovers on `--fill`, the one hover grey.
+  suite rules name it. The page tab now hovers on `--fill`, the one hover grey. Since KAL-925 the
+  chosen page tab follows Survey instead: ink words at 600 on `--fill-2`, with the bold width held
+  so the tabs never shift.
 - **The suite rules** name Plot's text-off (`--ink-off`) and its state files, in all three repos.
 - A lifted row's own buttons keep the lift, not the pressed fill. Esc on a drag no longer leaves a
   keyboard ring on the row or tab it started from.

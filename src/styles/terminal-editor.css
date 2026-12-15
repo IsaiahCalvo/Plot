@@ -688,10 +688,9 @@
   color: var(--ink-muted);
 }
 
-.te-circuit .p-btn[aria-pressed="true"] {
-  background: var(--accent-wash);
-  color: var(--accent);
-}
+/* A problem's Show, while its trace is on the picture, takes the shared chosen
+   look of a .p-btn (components.css): ink words at 600 on the raised-2 grey and
+   an accent icon, never the accent wash (Survey, KAL-925). */
 
 .te-trace-btn {
   color: var(--ink-muted);
