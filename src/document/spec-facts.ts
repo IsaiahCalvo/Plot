@@ -129,6 +129,15 @@ function cableParts(cable: TypicalSpec["cables"][number]): string[] {
  * itself (V11's next speakers are not where the line ends).
  */
 function landsOnHeadEnd(spec: TypicalSpec): boolean {
+  // AV trunks name the source jack separately from conductor landings.
+  // A second speaker on the same run is a drop, not its head end.
+  const field = new Set(fieldCables(spec).map((cable) => cable.id));
+  if (spec.avLines?.some(({ cable, from }) => {
+    if (!from || !field.has(cable)) return false;
+    const source = spec.parts.find((part) => part.id === from.part);
+    return source?.slot === "backboard" && source.id !== spec.leadPart &&
+      from.lands.some((name) => name && source.terminals.some((pin) => pin.name === name));
+  })) return true;
   const own = new Set(deviceParts(spec).map((part) => part.kind));
   // A remote part of the device's own kind is still a head end when it is another product: an alarm keypad
   // or expander (I2, I3) lands on the BP52, all three "other" parts (Davion, 2026-11-02).
@@ -178,11 +187,16 @@ export function missingFacts(host: Host & { readonly stencil: Stencil }, device:
     mountHeight: !!deviceField(device, "mountHeight").trim() || hasHeight(wiring),
     backBox:
       !!wiring?.parts.some((part) => part.kind === "junctionBox" || part.mountRole === "box" || part.mountRole === "recessed" || HOUSED.has(part.kind) || part.role === "enclosure") ||
+      // The lead equipment can be mounted directly on a backboard or in a rack.
+      !!wiring?.parts.some((part) => part.id === wiring.leadPart && part.slot === "backboard") ||
       BOX.test(words) ||
       noCable(device, typical),
     partNumber: !!deviceField(device, "model").trim() || !!typical?.parts.some((row) => row.partNumber.trim()) || !!wiring?.parts.some((part) => /\S+ \S+/.test(part.productId)),
     voltage:
       !!wiring?.parts.some((part) => part.poe || part.drawMa || part.kind === "powerSupply" || POWERED.has(part.productId)) || VOLTS.test(words) || (!!wiring && unpowered(wiring)) ||
+      // A factory AC adapter is specified on the power lead, not the data cable.
+      !!wiring?.cables.some((cable) => cable.tickText === "Factory AC adapter" && !!cable.home && wiring.parts.some((part) =>
+        part.terminals.some((pin) => pin.role === "mains" && cable.plugTo === part.id + ":" + pin.name))) ||
       // The Device's own words: "Cellular Gateway with 90 W PoE injector", Location "power: 120 V outlet on the pole" (Haledon, hub job 88).
       VOLTS.test(`${device.description ?? ""} ${deviceField(device, "location")}`) ||
       // A battery lock says so in its notes: "The lock runs on four AA batteries" (Mt Vernon gap 2, an owner's ENGAGE BE467F).

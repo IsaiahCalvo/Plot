@@ -125,6 +125,8 @@ describe("first use, in the browser", () => {
     expect(await card.innerText()).toContain("Blocks on the left");
     await card.locator("button").click();
     await expect.poll(() => page.evaluate(() => document.activeElement?.matches("[data-stencil-search]") ?? false)).toBe(true);
+    await page.keyboard.type("camera");
+    expect(await page.locator("[data-stencil-search]:visible").inputValue()).toBe("camera");
     await page.close();
   }, 90_000);
 });

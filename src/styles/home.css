@@ -1183,7 +1183,7 @@
   border: var(--bd-hairline);
   border-radius: 4px;
   color: var(--ink-muted);
-  font: 11px/1.4 ui-monospace, Menlo, monospace;
+  font: 11px/1.4 var(--font-mono);
   white-space: nowrap;
 }
 .home-detail-search .home-search-key { display: none; }

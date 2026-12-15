@@ -111,6 +111,24 @@ describe("the rulings, one by one", () => {
 });
 
 describe("the check still catches what is really missing", () => {
+  it("checks the lead mount and actual source terminals of media runs", () => {
+    const withoutMount = edited("W6", (s) => ({
+      ...s, parts: s.parts.map((part) => part.id === s.leadPart ? { ...part, slot: "wall" as const } : part),
+    }));
+    expect(missing(withoutMount)).toContain("backBox");
+    const broken = edited("M90", (s) => ({
+      ...s, avLines: s.avLines?.map((line) => line.from ? { ...line, from: { ...line.from, lands: ["missing"] } } : line),
+    }));
+    expect(missing(broken)).toContain("termination");
+  });
+
+  it("requires a connected mains terminal before counting a factory power adapter", () => {
+    const unplugged = edited("M92", (s) => ({
+      ...s, cables: s.cables.map((cable) => cable.home ? { ...cable, plugTo: "missing:AC" } : cable),
+    }));
+    expect(missing(unplugged)).toContain("voltage");
+  });
+
   it("flags a strobe whose cable lands nowhere, has no label and gives no voltage", () => {
     const bare = edited(
       "X5",

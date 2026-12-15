@@ -126,7 +126,12 @@ function keepPaneButton(active: HTMLElement): () => void {
   const card = !pane && kind === "button" ? active.closest<HTMLElement>(".props-panel") : null;
   // A button clicked with the mouse holds the keys only by the browser's habit: the desk may take them (the
   // tab-start rule). A press that opened another Sheet hands them to that page, as a dialog does (fault 79).
-  if ((!pane && !card) || lastInput !== "key") return () => {};
+  // Next explicitly focuses Blocks search, even with a pointer. Placing a plan
+  // can finish saving just afterwards and replace the focused input.
+  const search = active instanceof HTMLInputElement && active.matches("[data-stencil-search], [data-library-search]") ? active : null;
+  if ((!pane && !card) || (lastInput !== "key" && !search)) return () => {};
+  const start = search?.selectionStart;
+  const end = search?.selectionEnd;
   const deskAt = document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)");
   const sheetAt = deskAt?.dataset.sheetId;
   // A press that armed a tool hands the keys to the plan for it (Trace outline, Place marker).
@@ -162,7 +167,9 @@ function keepPaneButton(active: HTMLElement): () => void {
     }
     if (!again || again.getClientRects().length === 0 || (again as HTMLButtonElement).disabled) return;
     again.focus({ preventScroll: true });
-    if ((again instanceof HTMLInputElement || again instanceof HTMLTextAreaElement) && typeof again.selectionStart === "number") again.select();
+    if (search && again instanceof HTMLInputElement && start != null && end != null) {
+      again.setSelectionRange(start, end);
+    } else if ((again instanceof HTMLInputElement || again instanceof HTMLTextAreaElement) && typeof again.selectionStart === "number") again.select();
   };
 }
 

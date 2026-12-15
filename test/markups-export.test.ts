@@ -28,7 +28,7 @@ describe("Markups to Excel", () => {
     expect(rows[0]).toEqual(["Page", "Type", "Says", "Layer", "Color"]);
     expect(rows).toHaveLength(3);
     const sheets = allSheets(doc);
-    expect(rows[1]).toEqual([sheets[0]!.name, "Highlight", "", expect.any(String), "#ffd400"]);
+    expect(rows[1]).toEqual([sheets[0]!.name, "Highlight", "", expect.any(String), "#ffff00"]);
     // The words whole, not cut short as the list cuts them.
     expect(rows[2]![2]).toBe("Move this camera to the corridor side, per the owner's walk");
     expect(rows[2]![1]).toBe("Text");

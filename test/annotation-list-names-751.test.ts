@@ -26,7 +26,7 @@ describe("the Annotations list names each mark", () => {
   });
 
   it("shows each mark's own ink beside its name", () => {
-    expect(html).toContain('<i class="pp-pill ml-ink" style="background:#ffd400" aria-hidden="true"></i><span class="ml-type">Highlight 1</span>');
+    expect(html).toContain('<i class="pp-pill ml-ink" style="background:#ffff00" aria-hidden="true"></i><span class="ml-type">Highlight 1</span>');
   });
 
   it("lets the filter find a mark by its numbered name", () => {

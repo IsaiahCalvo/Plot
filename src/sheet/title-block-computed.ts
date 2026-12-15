@@ -49,6 +49,7 @@ const COMPUTED: Readonly<Record<string, Computed>> = {
       const menu = scaleMenu();
       const calibrate = menu?.querySelector<HTMLButtonElement>('[data-forward="[data-calibrate-start]"]');
       if (menu?.querySelector("[data-plain-scale]") || (calibrate && !calibrate.disabled)) {
+        if (menu) menu.dataset.fromScaleCell = "";
         setChromeState({ flyout: "zoom" });
         applyChromeState();
       }
