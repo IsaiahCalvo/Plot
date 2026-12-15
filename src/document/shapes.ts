@@ -1,3 +1,4 @@
+import { annotationTools } from "./annotationTools.ts";
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { parseFillStyle, type FillStyle } from "./fill-style.ts";
 import { cloudOutline } from "./cloud.ts";
@@ -58,7 +59,15 @@ export type StrokeStyle = {
 };
 
 /** The Highlighter's ink (Okular, Xournal++ and PDF.js all have one): wide, yellow, see-through, multiplied over the plan. */
-export const HIGHLIGHTER_STROKE: StrokeStyle = { weightIn: MAX_WEIGHT_IN, dash: [], color: "#ffd400", opacity: 0.5, blend: "multiply" };
+const highlight = annotationTools.highlighter;
+export const HIGHLIGHTER_STROKE: StrokeStyle = {
+  // Older Plot readers reject files with strokes wider than a quarter inch.
+  weightIn: Math.min(MAX_WEIGHT_IN, highlight.strokeWidth / 72),
+  dash: [],
+  color: highlight.strokeColor,
+  opacity: highlight.strokeOpacity / 100,
+  blend: "multiply",
+};
 
 /** How a head that is on is drawn. Missing means solid, as version 2 drew them. */
 export type HeadStyle = "solid" | "openTriangle" | "openCircle";

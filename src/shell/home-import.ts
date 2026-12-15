@@ -28,6 +28,7 @@ export function showHomeImport(options: {
   newProject: boolean;
   signIn: () => void;
   microsoft: () => void;
+  open?: () => void;
   blank: () => void;
   project: () => void;
   file: (file: File) => void;
@@ -45,6 +46,7 @@ export function showHomeImport(options: {
       <form method="dialog"><button class="p-btn">Close</button></form></header>
     ${options.storageOnly ? "" : `<section><h3>Create</h3>
       <div class="home-import-actions">
+        ${options.open ? '<button class="p-btn" data-home-open>Open existing document…</button>' : ""}
         <button class="p-btn" data-home-blank>Start blank document</button>
         ${options.newProject ? '<button class="p-btn" data-home-new-project>New project</button>' : ""}
       </div>
@@ -75,6 +77,8 @@ export function showHomeImport(options: {
   });
   dialog.querySelector("[data-home-microsoft]")?.addEventListener("click", () => closeThen(options.microsoft));
   dialog.querySelector("[data-home-google]")?.addEventListener("click", () => closeThen(() => openGoogleDrive(options.file)));
+  const open = options.open;
+  if (open) dialog.querySelector("[data-home-open]")?.addEventListener("click", () => closeThen(open));
   dialog.querySelector("[data-home-blank]")?.addEventListener("click", () => closeThen(options.blank));
   dialog.querySelector("[data-home-new-project]")?.addEventListener("click", () => closeThen(options.project));
   const file = dialog.querySelector<HTMLInputElement>("input[type=file]");

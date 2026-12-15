@@ -366,6 +366,39 @@ function matchingPlots(plots: readonly LandingPlot[], query: string): LandingPlo
   });
 }
 
+/** Export just the displayed fields, never local file paths or sharing metadata. */
+export function documentListCsv(plots: readonly LandingPlot[], view: { query: string; sort: LandingSort; dir: LandingSortDir }): string {
+  const cell = (value: string) => {
+    const safe = /^\s*[=+@-]/.test(value) ? "'" + value : value;
+    return '"' + safe.replaceAll('"', '""') + '"';
+  };
+  const rows = sortedPlots(matchingPlots(plots, view.query), view.sort, view.dir).map((plot) => [
+    plot.projectName || plot.name.replace(/\.plt$/i, ""),
+    plot.projectLabel ?? plot.jobFolder?.split(/[\\/]/).filter(Boolean).pop() ?? "",
+    plot.modifiedAt ?? "",
+    String(plot.bytes ?? ""),
+  ].map(cell).join(","));
+  return "\uFEFFFile,Project,Last edited,Size (bytes)\r\n" + rows.join("\r\n");
+}
+
+const sortLabels = { saved: "Last edited", name: "File", project: "Project", size: "Size" } as const;
+
+function documentActionsHtml(view: LandingInput, empty: boolean): string {
+  const sort = view.sort ?? "saved";
+  const dir = view.dir ?? firstSortDir(sort);
+  const disabled = empty ? " disabled" : "";
+  return `<button type="button" class="p-btn home-export-list" data-export-list aria-label="Export list" title="Export list (CSV)"${disabled}>${icon("fileDown", 11)}<span>Export list</span></button>
+    <div class="home-phone-sort">
+      <button type="button" class="p-btn" data-home-menu aria-haspopup="menu" aria-expanded="false">${icon("sort", 11)}<span>${sortLabels[sort]}</span></button>
+      <div class="home-menu" role="menu" aria-label="Sort documents" hidden>
+        ${Object.entries(sortLabels).map(([key, label]) => `<button type="button" role="menuitem" class="home-menu-item" data-phone-sort="${key}" data-label="${label}">${label}${sort === key ? (dir === "asc" ? " ↑" : " ↓") : ""}</button>`).join("")}
+        <button type="button" class="home-menu-item" role="menuitem" data-export-list${disabled}>Export list (CSV)</button>
+        <button type="button" class="home-menu-item" role="menuitem" data-empty-open>Open…</button>
+      </div>
+    </div>
+    <button type="button" class="p-btn is-primary" data-empty-create>${icon("plus", 11)}New / Import</button>`;
+}
+
 /**
  * The Documents ledger's column heads, Survey's exactly (DocumentsLedger.jsx,
  * owner 2026-12-12: "Survey has files, project, last edited, and size
@@ -428,8 +461,9 @@ function landingEmptyHtml(listTitle: string, readOnly = false): string {
  * nothing to search yet.
  */
 function headSearchHtml(label: string, value: string, attr: string, disabled = false): string {
-  return `<label class="p-search home-search">${icon("search", 14)}<span class="sr-only">Search ${escapeAttr(label)}</span>
+  return `<label class="p-search home-search">${icon("search", 13)}<span class="sr-only">Search ${escapeAttr(label)}</span>
                   <input type="search" ${attr} placeholder="Search ${escapeAttr(label.toLowerCase())}" value="${escapeAttr(value)}" autocomplete="off" spellcheck="false"${disabled ? " disabled" : ""} />
+                  ${disabled ? "" : `<kbd class="home-search-key" aria-hidden="true">${keyText("command-line").replace("⌘ ", "⌘")}</kbd>`}
                 </label>`;
 }
 
@@ -592,8 +626,7 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
               <div class="home-head-actions">
                 ${library ? templateTabsHtml(destination) : ""}
                 ${search}
-                ${destination === "documents" ? `<button type="button" class="p-btn" data-empty-open>${icon("folder", 16)}Open…</button>` : ""}
-                ${destination === "documents" ? `<button type="button" class="p-btn is-primary" data-empty-create>${icon("plus", 16)}New / Import</button>` : ""}
+                ${destination === "documents" ? documentActionsHtml(input, plots.length === 0) : ""}
               </div>
             </header>
             ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}
