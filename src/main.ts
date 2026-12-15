@@ -357,6 +357,7 @@ import {
   type LandingSortDir,
   firstSortDir,
   landingSortKey,
+  documentListCsv,
 } from "./sheet/chrome-ui.ts";
 import { isPaintTool, paintForTool, trackingSettings, withToolPaint } from "./document/tool-settings.ts";
 import { setTracking } from "./sheet/tracking-ui.ts";
@@ -1235,7 +1236,7 @@ function bindOpenRows(root: ParentNode): void {
 /** A finger, a pen or a phone-width window opens a row at once, as Survey's phone layout does: there is no pane there. */
 function opensOnTap(event: MouseEvent): boolean {
   const pointer = (event as PointerEvent).pointerType;
-  return pointer === "touch" || pointer === "pen" || window.matchMedia?.("(max-width: 767px)").matches === true;
+  return pointer === "touch" || pointer === "pen" || window.matchMedia?.("(max-width: 599px), (max-device-width: 599px), (max-device-height: 599px)").matches === true;
 }
 
 /** Pick a Document's row: the Preview pane shows it (KAL-907). Focus stays on the row through the repaint. */
@@ -1307,7 +1308,7 @@ function bindHomeRows(root: ParentNode): void {
   root.querySelectorAll<HTMLElement>(".home-menu").forEach((menu) => {
     menu.addEventListener("click", () => closeHomeMenus());
     menu.addEventListener("keydown", (event) => {
-      const items = [...menu.querySelectorAll<HTMLElement>("[role='menuitem']")];
+      const items = [...menu.querySelectorAll<HTMLElement>("[role='menuitem']:not(:disabled)")];
       const at = items.indexOf(document.activeElement as HTMLElement);
       if (event.key === "Escape") {
         event.preventDefault();
@@ -1331,12 +1332,21 @@ function bindHomeRows(root: ParentNode): void {
       render();
     });
   });
-  root.querySelectorAll<HTMLButtonElement>("[data-landing-sort-key]").forEach((button) => {
+  root.querySelectorAll<HTMLButtonElement>("[data-landing-sort-key], [data-phone-sort]").forEach((button) => {
     button.addEventListener("click", () => {
       // Survey's heads: a click sorts by that column, a second click turns it round.
-      const key = landingSortKey(button.dataset.landingSortKey);
+      const key = landingSortKey(button.dataset.landingSortKey ?? button.dataset.phoneSort);
       landingView.dir = key === landingView.sort ? (landingView.dir === "asc" ? "desc" : "asc") : firstSortDir(key);
       landingView.sort = key;
+      const trigger = document.querySelector<HTMLButtonElement>(".home-phone-sort [data-home-menu]");
+      document.querySelectorAll<HTMLButtonElement>("[data-phone-sort]").forEach((option) => {
+        const selected = option.dataset.phoneSort === key;
+        const label = option.dataset.label ?? "";
+        option.textContent = label + (selected ? (landingView.dir === "asc" ? " ↑" : " ↓") : "");
+        const caption = trigger?.querySelector("span");
+        if (selected && caption) caption.textContent = label;
+      });
+      if (button.dataset.phoneSort) trigger?.focus();
       redrawLandingRows();
     });
   });
@@ -1414,7 +1424,22 @@ function redrawLandingRows(): void {
   fillHomePreviews(results);
 }
 
+/** Keep the full label for screen readers while the phone toolbar gets a shorter hint. */
+function syncDocumentSearchHint(): void {
+  const input = document.querySelector<HTMLInputElement>(".home-head [data-landing-search]");
+  if (!input) return;
+  const phone = window.matchMedia?.("(max-width: 489px), (max-device-width: 599px), (max-device-height: 599px)").matches;
+  input.placeholder = phone ? "Search" : "Search documents";
+}
+
 function bindLandingTools(): void {
+  syncDocumentSearchHint();
+  document.querySelectorAll("[data-export-list]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const csv = documentListCsv(landingScope().plots, landingView);
+      downloadBytes(new TextEncoder().encode(csv), "Plot-documents.csv", "text/csv;charset=utf-8");
+    });
+  });
   document.querySelector<HTMLInputElement>("[data-landing-search]")?.addEventListener("input", (event) => {
     landingView.query = (event.target as HTMLInputElement).value;
     redrawLandingRows();
@@ -1501,6 +1526,7 @@ function openHomeImport(storageOnly = false): void {
     newProject: landingView.destination === "projects" && !projectId,
     signIn: openSignIn,
     microsoft: () => importFromMicrosoft("home", undefined, true),
+    open: () => void openPlotsDialog(),
     blank: () => openCreateDialog(undefined, undefined, null, projectId),
     project: openNewHomeProject,
     file: (file) => importHomeFile(file, undefined, projectId),
@@ -9190,6 +9216,7 @@ function bindGlobalKeys(): void {
   bindMenuDismiss();
   bindDrawRepeat();
   window.addEventListener("resize", () => {
+    syncDocumentSearchHint();
     applyChromeState();
     placeFlyouts();
   });
@@ -9330,6 +9357,17 @@ function bindGlobalKeys(): void {
       event.stopPropagation();
       saveNow();
       return;
+    }
+    // In Home, the same shortcut targets the list instead of the drawing's command line.
+    if (!state.document && !event.defaultPrevented && matchesShortcut(event, "command-line")) {
+      if (modalShown() || document.querySelector("dialog[open]")) return;
+      const search = document.querySelector<HTMLInputElement>(".home-head .home-search input:enabled");
+      if (search?.offsetParent && !search.closest("[inert]")) {
+        event.preventDefault();
+        search.focus();
+        search.select();
+        return;
+      }
     }
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) {
       return;

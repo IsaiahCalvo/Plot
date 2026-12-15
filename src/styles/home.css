@@ -236,9 +236,13 @@
 /* --- Survey's Documents grid, for the ledger's head, rows and skeleton ---
    No gaps: each cell carries Survey's own padding. The 2px at the left is
    Survey's row edge, so the head's labels sit over the cells. */
+/* Keep the full-width default below the narrower pane rules in the cascade. */
+@layer home-grid-default {
 .home-doc-grid,
+#app .home-doc-grid { grid-template-columns: var(--home-grid-closed); }
+}
+
 #app .home-doc-grid {
-  grid-template-columns: var(--home-grid-closed);
   column-gap: 0;
   padding: 0 0 0 2px;
 }
@@ -256,6 +260,15 @@
   .home-ledger.has-preview .home-doc-grid,
   .home-project-files .home-doc-grid { grid-template-columns: var(--home-grid-narrow); }
   :is(.home-ledger.has-preview, .home-project-files) .home-doc-grid > .home-c-project { display: none; }
+}
+
+/* The default 280px preview would leave only one letter of File on an iPad mini. */
+@media (min-width: 600px) and (max-width: 860px) {
+  .home-ledger.has-preview { grid-template-columns: minmax(0, 2.2fr) minmax(190px, 1fr); }
+}
+@container (max-width: 340px) {
+  .home-ledger.has-preview .home-doc-grid { grid-template-columns: minmax(0, 1fr) 116px 36px; }
+  .home-ledger.has-preview .home-doc-grid > :is(.home-c-check, .home-c-thumb) { display: none; }
 }
 
 .home-doc-grid > * { min-width: 0; }
@@ -1055,39 +1068,65 @@
 .home-page > [data-home-typicals] { height: 100%; min-height: 0; }
 .home-head-title { min-width: 0; overflow-wrap: anywhere; }
 
-/* Phones: the rail becomes a row of places, the cards stack, and Documents has no pane (a tap opens). */
-@media (max-width: 767px) {
+/* A small tablet still has the Home tab strip, just as a full desktop does. */
+@media (max-width: 767px) and (min-width: 490px) and (min-device-width: 600px) and (min-device-height: 600px) {
+  #app .app > .top-bar:has(+ .desk-stack.is-landing) { display: flex; }
+  #app .app > .top-bar + .desk-stack.is-landing { height: calc(100dvh - var(--h-top-bar)); }
+}
+
+/* Keep the desktop toolbar in a narrow window. Rows open directly once
+   the list no longer has room for a separate preview. */
+@media (min-width: 490px) and (max-width: 599px) and (min-device-width: 600px) and (min-device-height: 600px) {
+  .home-ledger.has-preview { grid-template-columns: minmax(0, 1fr); }
+  .home-ledger .home-preview { display: none; }
+  .home-ledger.has-preview .home-ledger-list { border-right: 0; }
+  .home-head:has(.home-export-list) .home-head-actions { width: 100%; flex-wrap: nowrap; }
+}
+
+/* Survey's phone layout, including landscape and a very narrow desktop window. */
+@media (max-width: 489px), (max-device-width: 599px), (max-device-height: 599px) {
+  #app .app > .top-bar:has(+ .desk-stack.is-landing) { display: none; }
+  #app .app > .top-bar + .desk-stack.is-landing { height: 100dvh; }
   .home-shell .landing-layout {
+    position: relative;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    height: auto;
-    min-height: 100%;
+    grid-template-rows: minmax(0, 1fr) auto;
   }
 
-  .home-side {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 4px 8px;
-    padding: 4px 10px;
-    border-right: 0;
-    border-bottom: var(--bd-hairline);
-  }
-
+  .home-side { display: contents; }
   .home-brand { display: none; }
-  .home-shell .home-nav { display: flex; grid-column: 1 / -1; grid-row: 2; margin: 0; overflow-x: auto; }
-  #app .home-nav-row { flex: none; min-height: 44px; }
+  .home-shell .home-nav {
+    display: flex;
+    grid-column: 1;
+    grid-row: 2;
+    margin: 0;
+    gap: 0;
+    padding: 4px 0 calc(13px + env(safe-area-inset-bottom));
+    border-top: var(--bd-hairline);
+    overflow-x: auto;
+  }
+  #app .home-nav-row {
+    flex: 1 0 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 48px;
+    border-radius: 10px;
+    font-size: 11px;
+  }
+  #app .home-nav-row[aria-current="page"] { box-shadow: inset 0 2px var(--accent); }
   .home-profile summary { min-width: 44px; min-height: 44px; justify-content: center; }
-  .home-side-foot { grid-column: 2; grid-row: 1; margin: 0; padding: 0; border: 0; }
+  .home-side-foot { position: absolute; top: 6px; right: 4px; z-index: 2; margin: 0; padding: 0; border: 0; }
   .home-profile summary > span:last-child, .home-desktop-archive { display: none; }
   .home-phone-archive { display: block; }
   .home-profile-menu { top: 100%; bottom: auto; left: auto; right: 0; }
-  .home-shell .home-main { overflow: visible; }
+  .home-shell .home-main { grid-row: 1; }
+  .home-head-title { max-width: calc(100% - 44px); }
   .home-head { flex-wrap: wrap; padding: 12px; }
   .home-head-actions { width: 100%; justify-content: flex-start; }
   .home-search { flex: 1 1 100%; width: auto; }
-  .home-page { padding: 0 0 12px; overflow: visible; }
-  .home-card { border-radius: 0; border-inline: 0; }
+  .home-page { padding: 8px 10px 10px; overflow: auto; }
+  .home-ledger.has-preview .home-ledger-list { border-right: 0; }
   .home-ledger.has-preview { grid-template-columns: minmax(0, 1fr); }
   .home-ledger .home-preview { display: none; }
   .home-panes, .home-panes.is-three { grid-template-columns: minmax(0, 1fr); height: auto; }
@@ -1096,17 +1135,16 @@
   .home-detail-head { padding: 12px; }
   .home-detail-actions .home-detail-search { flex: 1 1 100%; width: auto; }
   .home-cols, .sk-home-cols { display: none; }
-  /* A phone row: the picture, then the name, its Project and when it was
-     edited on three lines, and the ⋯ at the end. */
-  #app .home-doc-grid { grid-template-columns: var(--home-thumb-col) minmax(0, 1fr) 52px; row-gap: 2px; padding-block: 8px; }
+  /* The row menu comes first on a phone, with the preview at the trailing edge. */
+  #app .home-doc-grid { grid-template-columns: 44px minmax(0, 1fr) var(--home-thumb-col); row-gap: 2px; padding-block: 8px; }
   #app .home-doc-grid > :is(.home-c-check, .home-c-size) { display: none; }
-  #app .home-doc-grid > .home-c-thumb { grid-column: 1; grid-row: 1 / span 3; }
+  #app .home-doc-grid > .home-c-thumb { display: flex; grid-column: 3; grid-row: 1 / span 3; }
   #app .home-doc-grid > :is(.home-c-file, .home-c-project, .home-c-edited) { grid-column: 2; padding: 0; }
   #app .home-doc-grid > .home-c-file { grid-row: 1; }
   #app .home-doc-grid > .home-c-project { display: block; grid-row: 2; }
   #app .home-doc-grid > .home-c-project:empty { display: none; }
   #app .home-doc-grid > .home-c-edited { grid-row: 3; flex-direction: row; gap: 4px; }
-  #app .home-doc-grid > .home-c-more { grid-column: 3; grid-row: 1 / span 3; }
+  #app .home-doc-grid > .home-c-more { grid-column: 1; grid-row: 1 / span 3; }
   #app .sk-home-row.home-doc-grid { height: 64px; padding-block: 0; }
   #app .home-row-main.is-blocks,
   #app .home-row-main.is-typicals { grid-template-columns: 40px minmax(0, 1fr); }
@@ -1115,6 +1153,9 @@
   .home-preview-page.is-drawing { height: 280px; }
   #app .home-row-more,
   #app .home-row > .home-row-more { width: 44px; height: 44px; right: 8px; }
+  #app .home-row:has(> .home-doc-grid) > .home-row-more { left: 0; right: auto; }
+  .home-row:has(> .home-doc-grid) > .home-menu { left: 8px; right: auto; }
+  #app .home-ledger .home-row.is-picked > .home-row-main:not(:active) { background: transparent; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1123,4 +1164,60 @@
   #app .home-list-row,
   #app .home-icon-btn,
   #app .home-tab { transition: none; }
+}
+
+/* Survey Documents. Keep the search, sort and primary action on one phone row. */
+.home-head:has(.home-export-list) { align-items: baseline; }
+.home-head-actions .home-search {
+  box-sizing: border-box;
+  gap: 8px;
+  padding: 0 9px;
+  border-color: var(--hairline-strong);
+  background: transparent;
+}
+.home-head-actions .home-search:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+.home-head-actions .home-search input { font-size: 12px; text-overflow: ellipsis; }
+.home-search-key {
+  flex: none;
+  padding: 1px 5px;
+  border: var(--bd-hairline);
+  border-radius: 4px;
+  color: var(--ink-muted);
+  font: 11px/1.4 var(--font-mono);
+  white-space: nowrap;
+}
+.home-detail-search .home-search-key { display: none; }
+.home-phone-sort { display: none; }
+@media (max-width: 1099px) {
+  .home-export-list span { display: none; }
+  .home-head-actions:has(.home-export-list) { min-width: 0; max-width: 100%; }
+  .home-head-actions:has(.home-export-list) .home-search { flex: 0 1 240px; min-width: 140px; max-width: 100%; }
+}
+@media (max-width: 800px) {
+  .home-head:has(.home-export-list) { flex-wrap: wrap; row-gap: 8px; }
+}
+@media (max-width: 489px), (max-device-width: 599px), (max-device-height: 599px) {
+  .home-search-key { display: none; }
+  .home-head:has(.home-export-list) { border-bottom: var(--bd-hairline); align-items: flex-start; padding: 14px 12px; gap: 12px 8px; }
+  .home-head:has(.home-export-list) .home-head-title { display: flex; align-items: baseline; gap: 8px; min-height: 28px; }
+  .home-head:has(.home-export-list) .landing-title { font-size: 22px; line-height: 1.05; }
+  .home-head:has(.home-export-list) .home-count-band { margin-top: 0; }
+  .home-head-actions:has(.home-export-list) { gap: 8px; flex-wrap: nowrap; }
+  .home-head-actions:has(.home-export-list) .home-search { flex: 1 1 0%; min-width: 0; }
+  .home-head-actions:has(.home-export-list) input { font-size: 16px; }
+  .home-head-actions:has(.home-export-list) input::placeholder { font-size: 12px; }
+  .home-head-actions .home-export-list { display: none; }
+  .home-phone-sort { display: block; position: relative; }
+  #app .home-phone-sort .p-btn { padding-inline: 11px; }
+  .home-phone-sort .home-menu { right: -60px; top: calc(100% + 8px); max-height: 52dvh; overflow-y: auto; }
+  #app .home-phone-sort .home-menu-item { min-height: 44px; }
+  .home-head-actions:has(.home-export-list) .is-primary { padding-inline: 10px; }
+  .home-head-actions:has(.home-export-list) .p-btn { position: relative; }
+  .home-head-actions:has(.home-export-list) .p-btn::after { content: ""; position: absolute; inset: -8px 0; }
+}
+
+/* Leave enough room for "Search" beside Sort and New / Import on a 320px phone. */
+@media (max-width: 360px) {
+  .home-head-actions:has(.home-export-list) .home-search { padding-inline: 7px; gap: 0; }
+  .home-head-actions:has(.home-export-list) .home-search > svg { display: none; }
 }

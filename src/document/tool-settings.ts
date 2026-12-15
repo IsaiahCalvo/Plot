@@ -1,3 +1,4 @@
+import { annotationTools } from "./annotationTools.ts";
 import { defaultStroke, type StrokeStyle } from "./shapes.ts";
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { parseFillStyle, type FillStyle } from "./fill-style.ts";
@@ -146,7 +147,13 @@ export function defaultPaint(): ToolPaint {
 
 /** The paint the tool drew with last, or Plot's default. */
 export function paintForTool(settings: ToolSettings, tool: string): ToolPaint {
-  return isPaintTool(tool) ? settings.paint[tool] ?? defaultPaint() : defaultPaint();
+  if (!isPaintTool(tool)) return defaultPaint();
+  const saved = settings.paint[tool];
+  if (saved) return saved;
+  const key = tool === "rectangle" ? "rect" : tool === "circle" ? "ellipse" : tool;
+  if (!Object.hasOwn(annotationTools, key)) return defaultPaint();
+  const style = annotationTools[key as keyof typeof annotationTools];
+  return { stroke: defaultStroke({ color: style.strokeColor, weightIn: style.strokeWidth / 72, opacity: style.strokeOpacity / 100 }) };
 }
 
 export function withToolPaint(settings: ToolSettings, tool: PaintTool, paint: ToolPaint): ToolSettings {

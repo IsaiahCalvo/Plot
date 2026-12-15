@@ -12,16 +12,18 @@ import { paintAfterEdit } from "../src/shell/tool-paint-panel.ts";
 const red: ToolPaint = { stroke: { weightIn: 0.03, dash: [0.08, 0.05], color: "#d32f2f" } };
 
 describe("paint per tool (Survey's model)", () => {
-  it("starts every tool on Plot's default paint", () => {
+  it("uses Survey point sizes for common tools and retains Plot drafting defaults", () => {
     const settings = defaultToolSettings();
-    expect(paintForTool(settings, "line").stroke).toEqual(defaultStroke());
-    expect(paintForTool(settings, "cloud").stroke).toEqual(defaultStroke());
+    expect(paintForTool(settings, "line").stroke).toEqual(defaultStroke({ color: "#ff0000", weightIn: 2 / 72 }));
+    expect(paintForTool(settings, "cloud").stroke).toEqual(defaultStroke({ color: "#c42747", weightIn: 2.5 / 72 }));
+    expect(paintForTool(settings, "pen").stroke).toEqual(defaultStroke({ color: "#ff0000", weightIn: 3 / 72 }));
+    expect(paintForTool(settings, "arc").stroke).toEqual(defaultStroke());
   });
 
   it("keeps each tool's paint apart", () => {
     const settings = withToolPaint(defaultToolSettings(), "cloud", red);
     expect(paintForTool(settings, "cloud")).toEqual(red);
-    expect(paintForTool(settings, "line").stroke).toEqual(defaultStroke());
+    expect(paintForTool(settings, "line").stroke).toEqual(defaultStroke({ color: "#ff0000", weightIn: 2 / 72 }));
   });
 
   it("survives a save and a load", () => {

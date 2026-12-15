@@ -121,6 +121,7 @@ export function placeFlyouts(root: ParentNode = document): void {
     if (!shown(popover)) {
       // Closed: the next opening pops in again.
       delete popover.dataset.still;
+      delete popover.dataset.fromScaleCell;
       if (stop) {
         // Closed without a repaint: hand it back to the stylesheet, so the
         // next opening is placed afresh against wherever its button is then.
@@ -140,7 +141,16 @@ export function placeFlyouts(root: ParentNode = document): void {
     if (!where) {
       return;
     }
-    const room = (): ReturnType<typeof canvasRoom> => canvasRoom(popover, where.anchor);
+    const room = (): ReturnType<typeof canvasRoom> => {
+      const bounds = canvasRoom(popover, where.anchor);
+      // Keep the drawing scale and its explanation visible when the cell opened Zoom.
+      if (popover.dataset.fromScaleCell !== undefined) {
+        const cell = document.querySelector<HTMLElement>('.title-strip:not(.tb-float-strip) [data-field="drawingScale"]');
+        const left = cell?.getBoundingClientRect().left ?? 0;
+        if (left >= popover.offsetWidth + 16) bounds.width = Math.min(bounds.width, left);
+      }
+      return bounds;
+    };
     placed.set(popover, floatBeside(popover, where.anchor, { ...where.options, room }));
   });
 }
