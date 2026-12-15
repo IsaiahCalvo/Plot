@@ -56,7 +56,7 @@ describe("a job using every library Typical", () => {
     expect(left).toEqual([]);
     expect(specGaps(doc)).toEqual([]);
     expect(setWarnings(doc).filter((w) => w.kind === "specFact")).toEqual([]);
-  });
+  }, 15_000); // Full issue checks across the entire library exceeded 5 s on a shared CI runner.
 });
 
 describe("the rulings, one by one", () => {
