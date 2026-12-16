@@ -14,7 +14,7 @@ import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewEmpty, type DocsC
 import { homeCount, homeCrossAppAssetsHtml, homeBlocksHtml, homeLibraryCountText, homeListHeadHtml, homeNavHtml, homeTitle, homeTypicalsHtml, templateTabsHtml, projectsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
 import { homeTemplatesCountText, homeTemplatesHtml } from "../shell/job-templates.ts";
 import { docPreviewHtml, docRemoteRowHtml, docRowHtml, docTileHtml, editedDate, type RowLook } from "../shell/home-docs.ts";
-import { bulkBarHtml, checkBoxHtml, COLUMN_LABEL, DEFAULT_COLUMNS, densityRow, filterButtonHtml, filterPopoverHtml, headCheckState, homeLedgerColumns, matchesHomeSearch, relativeTime, selectButtonHtml, viewButtonHtml, type HomeColumn, type HomeDensity, type HomeFilter } from "../shell/home-ledger.ts";
+import { bulkBarHtml, checkBoxHtml, COLUMN_LABEL, LIST_DENSITIES, DEFAULT_COLUMNS, densityRow, filterButtonHtml, filterPopoverHtml, headCheckState, homeLedgerColumns, matchesHomeSearch, relativeTime, selectButtonHtml, viewButtonHtml, type HomeColumn, type HomeDensity, type HomeFilter } from "../shell/home-ledger.ts";
 import { docKey } from "../shell/home-marks.ts";
 import { settingsWindowHtml } from "../shell/settings-window.ts";
 
@@ -418,6 +418,7 @@ function documentActionsHtml(view: LandingInput, empty: boolean): string {
       <button type="button" class="p-btn" data-home-menu aria-haspopup="menu" aria-expanded="false">${icon("sort", 11)}<span>${sortLabels[sort]}</span></button>
       <div class="home-menu" role="menu" aria-label="Sort documents" hidden>
         ${Object.entries(sortLabels).map(([key, label]) => `<button type="button" role="menuitem" class="home-menu-item" data-phone-sort="${key}" data-label="${label}">${label}${sort === key ? (dir === "asc" ? " ↑" : " ↓") : ""}</button>`).join("")}
+        ${LIST_DENSITIES.map(([key, label]) => `<button type="button" role="menuitemradio" aria-checked="${(view.extras ?? NO_EXTRAS).density === key}" class="home-menu-item" data-home-density="${key}">${label}${(view.extras ?? NO_EXTRAS).density === key ? " ✓" : ""}</button>`).join("")}
         <button type="button" class="home-menu-item" role="menuitem" data-export-list${disabled}>Export list (CSV)</button>
         <button type="button" class="home-menu-item" role="menuitem" data-empty-open>Open…</button>
       </div>
