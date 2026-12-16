@@ -70,7 +70,7 @@ describe("Projects: the page head is Survey's and never changes on a pick", () =
 
   it("keeps the title Projects and the project count; no crumb", () => {
     expect(headOf(one)).toContain(">Projects</h1>");
-    expect(headOf(one)).toContain(">2 projects<");
+    expect(headOf(one)).toContain("<b>2</b> projects<");
     expect(one).not.toContain("Breadcrumb");
   });
 

@@ -20,8 +20,10 @@
   border-right: 1px solid #f0f0f0;
 }
 
+/* Home's card top: Survey's 32px tab strip, then the head (12px, the title
+   lined up with the search, the 22px count band, 8px): 104px (KAL-907). */
 .boot-frame-card {
-  margin: 50px 8px 8px;
+  margin: 104px 8px 8px;
   border: 1px solid #ececec;
   border-radius: 10px;
   background: #ffffff;
@@ -40,8 +42,8 @@ html[data-theme="dark"] .boot-frame-card {
   background: #1c1c1e;
 }
 
-/* Phones: Home's side becomes a band across the top and the card runs edge to edge under its head. */
-@media (max-width: 767px) {
+/* Phones (the device's short side under 600px, as Home's own rule): Home's side becomes a band across the top and the card runs edge to edge under its head. */
+@media (max-device-width: 599px), (max-device-height: 599px) {
   .boot-frame {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 101px minmax(0, 1fr);
