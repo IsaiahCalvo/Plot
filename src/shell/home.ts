@@ -5,7 +5,9 @@ import { isUuid } from "../document/suite-link.ts";
 import type { LandingPlot } from "../sheet/chrome-ui.ts";
 import { libraryWords } from "../sheet/typicals-pane.ts";
 import { icon, type IconName } from "./icons.ts";
+import { DOCS_VIEWS, docsNavCountPlacement, type DocsCounts, type DocsView } from "./home-docs-nav.ts";
 
+export { DOCS_NAV_OPEN_KEY, docsNavOpenNow, docsViewCounts, inDocsView, readDocsView, toggleDocsNav, type DocsCounts, type DocsView } from "./home-docs-nav.ts";
 export { bindHomeLibrary, homeBlocksHtml, homeCount, homeLibraryCountText, homeListHeadHtml, homeTypicalsHtml, libraryEntryMatches } from "./home-library.ts";
 
 /**
@@ -78,7 +80,41 @@ function avatarFill(id: string): string {
   return avatarFills[((hash ^ (hash >>> 16)) >>> 0) % avatarFills.length]!;
 }
 
-export function homeNavHtml(selection: HomeDestination, profile?: HomeProfile): string {
+/** The rail's Documents fold: which view is picked, each view's count, and whether it is open. */
+export type HomeDocsNav = { readonly view: DocsView; readonly counts: DocsCounts; readonly open: boolean };
+
+/** A count at a row's right end: 11px, even digits; a grey bar while it loads (Survey's NavCount). */
+function navCountHtml(value: number | null, hidden = false): string {
+  const hide = hidden ? " hidden" : "";
+  return value === null
+    ? `<span class="home-nav-count is-pending" aria-hidden="true" data-count-pending${hide}></span>`
+    : `<span class="home-nav-count num" data-docs-nav-count${hide}>${value}</span>`;
+}
+
+/**
+ * Documents with its fold (KAL-907 round 3): the row, with the All files
+ * count at its right end while folded, and a 24px chevron laid over the row's
+ * right end (a sibling, as a button cannot hold a button); then the fold with
+ * All files, Shared by me and Shared with me, which glides open and shut
+ * (fold.css). The fold is always drawn, so aria-controls always names it.
+ */
+function documentsNavHtml(current: HomeDestination, docsNav: HomeDocsNav): string {
+  const open = docsNav.open;
+  const onDocuments = current === "documents";
+  const countHere = docsNavCountPlacement(open) === "documents";
+  const row = `<button type="button" class="home-nav-row" data-home-view="documents" ${onDocuments ? 'aria-current="page"' : ""}>${icon("file", 14)}<span>Documents</span>${navCountHtml(docsNav.counts.all, !countHere)}</button>`;
+  const toggle = `<button type="button" class="home-nav-fold-toggle" data-docs-nav-toggle aria-expanded="${open}" aria-controls="home-docs-nav" aria-label="${open ? "Hide document filters" : "Show document filters"}">${icon(open ? "chev" : "chevRight", 12)}</button>`;
+  const items = DOCS_VIEWS.map(([id, label]) => {
+    const picked = onDocuments && docsNav.view === id;
+    return `<button type="button" class="home-nav-row home-nav-item" data-home-docs-view="${id}" ${picked ? 'aria-current="true"' : ""}><span class="home-nav-item-label">${label}</span>${navCountHtml(docsNav.counts[id])}</button>`;
+  }).join("");
+  return `<div class="home-nav-docs-row" data-docs-nav-row>${row}${toggle}</div>
+      <div id="home-docs-nav" class="home-nav-docs-fold fold${open ? "" : " is-shut"}" data-docs-nav-fold><div class="fold-in"><div class="home-nav-section" role="group" aria-label="Document filters">${items}</div></div></div>`;
+}
+
+const ALL_DOCS: HomeDocsNav = { view: "all", counts: { all: null, "shared-by-me": null, "shared-with-me": null }, open: false };
+
+export function homeNavHtml(selection: HomeDestination, profile?: HomeProfile, docsNav: HomeDocsNav = ALL_DOCS): string {
   const current = railDestination(selection);
   const button = (id: HomeDestination, label: string, glyph: Parameters<typeof icon>[0]) =>
     `<button type="button" class="home-nav-row" data-home-view="${id}" ${id === current ? 'aria-current="page"' : ""}>${icon(glyph, 14)}<span>${label}</span></button>`;
@@ -93,7 +129,7 @@ export function homeNavHtml(selection: HomeDestination, profile?: HomeProfile): 
   // email on top, then one row per place, each with its icon.
   return `<aside class="home-side">
     <div class="home-brand"><span class="home-brand-dot" aria-hidden="true"></span><span class="landing-product">Plot</span></div>
-    <nav class="landing-nav home-nav" aria-label="Plot Home">${destinations.map(([id, label, glyph]) => button(id, label, glyph)).join("")}</nav>
+    <nav class="landing-nav home-nav" aria-label="Plot Home">${destinations.map(([id, label, glyph]) => id === "documents" ? documentsNavHtml(current, docsNav) : button(id, label, glyph)).join("")}</nav>
     <div class="home-side-foot">
       <div class="home-desktop-archive">${button("archive", "Archive", "clock")}</div>
       <details class="home-profile">

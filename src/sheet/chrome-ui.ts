@@ -10,6 +10,7 @@ import { keyText } from "../shell/keymap.ts";
 import { nightlyRowHtml } from "../shell/nightly.ts";
 import { homeLedgerSkeletonHtml, homeListSkeletonHtml, homePreviewSkeletonHtml, landingSkeletonHtml } from "../shell/skeleton.ts";
 import type { CrossAppAsset } from "../suite/suite-transfer.ts";
+import { docsNavHasActive, docsNavOpenNow, docsViewEmpty, type DocsCounts, type DocsView } from "../shell/home-docs-nav.ts";
 import { homeCount, homeCrossAppAssetsHtml, homeBlocksHtml, homeLibraryCountText, homeListHeadHtml, homeNavHtml, homeTitle, homeTypicalsHtml, templateTabsHtml, projectsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
 import { homeTemplatesCountText, homeTemplatesHtml } from "../shell/job-templates.ts";
 import { docPreviewHtml, docRemoteRowHtml, docRowHtml } from "../shell/home-docs.ts";
@@ -498,16 +499,34 @@ type LandingInput = {
   openPath?: string | null;
   /** KAL-580: the bar's sign-in part, a note, the jobs shared from other computers, and the rows' shared names. */
   account?: { barHtml: string; noteHtml: string; afterHtml: string; projects?: readonly { id: string; name: string }[]; rows?: LandingSuite };
+  /** The rail's Documents fold (KAL-907 round 3): the picked view, each view's count, and whether it is open. */
+  docsView?: DocsView;
+  docsCounts?: DocsCounts;
+  docsNavOpen?: boolean;
 };
 
 const countWords = homeCount;
+
+/** Survey's count line: the number 600 in the body colour, the word muted ("<b>2</b> documents"). */
+export function countHtml(text: string): string {
+  const match = /^(\d[\d,]*)(.*)$/s.exec(text);
+  return match ? `<b>${match[1]}</b>${escapeAttr(match[2] ?? "")}` : escapeAttr(text);
+}
 
 /** Documents: Survey's ledger card, rows left and the picked one's Preview right. */
 function documentsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): string {
   const view = { sort: input.sort ?? "saved", dir: input.dir, query: input.query ?? "", listTitle: "Documents" as const };
   // The loaded page's frame at once: the ledger's head and rows at their sizes, and the Preview pane at its width (KAL-907).
   if (input.loading && plots.length === 0) {
-    return `<section class="home-card home-ledger${input.previewClosed ? "" : " has-preview"}"><div class="home-ledger-list">${homeLedgerSkeletonHtml()}</div>${input.previewClosed ? "" : homePreviewSkeletonHtml()}</section>`;
+    return `<section class="home-card home-ledger${input.previewClosed ? "" : " has-preview"}"><div class="home-ledger-list">${homeLedgerSkeletonHtml()}</div>${input.previewClosed ? "" : homePreviewSkeletonHtml({ share: Boolean(input.account?.rows) })}</section>`;
+  }
+  const viewEmpty = plots.length === 0 ? docsViewEmpty(input.docsView ?? "all") : null;
+  if (viewEmpty) {
+    return `<section class="home-card home-ledger"><div class="landing-empty" data-docs-view-empty>
+          <p class="landing-empty-title">${viewEmpty.title}</p>
+          <p class="landing-empty-note">${viewEmpty.note}</p>
+          <p class="landing-empty-actions"><button type="button" class="p-btn" data-home-docs-view="all">Show all files</button></p>
+        </div></section>`;
   }
   if (plots.length === 0) return `<section class="home-card home-ledger">${input.account?.afterHtml ? "" : landingEmptyHtml("Documents")}${input.account?.afterHtml ?? ""}</section>`;
   const shown = sortedPlots(matchingPlots(plots, view.query), view.sort, view.dir);
@@ -604,7 +623,14 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
       : library
         ? headSearchHtml(destination === "blocks" ? "Blocks" : destination === "typicals" ? "Typicals" : "Templates", "", "data-home-filter")
         : "";
-  const page = destination === "documents" ? documentsPageHtml(input, plots)
+  // The rail's Documents fold: open as remembered, or by itself while a shared view is picked.
+  const docsView = destination === "documents" ? input.docsView ?? "all" : "all";
+  const docsNav = {
+    view: docsView,
+    counts: input.docsCounts ?? (input.loading && plots.length === 0 ? { all: null, "shared-by-me": null, "shared-with-me": null } : { all: plots.length, "shared-by-me": 0, "shared-with-me": 0 }),
+    open: input.docsNavOpen ?? docsNavOpenNow(docsNavHasActive(docsView)),
+  };
+  const page = destination === "documents" ? documentsPageHtml({ ...input, docsView }, plots)
     : destination === "projects" ? projectsPageHtml(input, plots)
       : destination === "archive" ? archivePageHtml(plots)
         : destination === "templates" ? homeTemplatesHtml(input.picked ?? null)
@@ -616,12 +642,12 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
       <div class="desk landing" data-desk="empty" tabindex="-1">
         <div class="landing-page home-shell" data-empty-desk>
           <div class="landing-layout">
-          ${homeNavHtml(destination, input.profile)}
+          ${homeNavHtml(destination, input.profile, docsNav)}
           <main class="landing-body home-main">
             <header class="home-head">
               <div class="home-head-title">
                 <h1 class="landing-title" tabindex="-1">${escapeAttr(homeTitle(destination))}</h1>
-                <div class="home-count-band"><p class="home-count landing-count num">${count}</p></div>
+                <div class="home-count-band"><p class="home-count landing-count num">${countHtml(count)}</p></div>
               </div>
               <div class="home-head-actions">
                 ${library ? templateTabsHtml(destination) : ""}

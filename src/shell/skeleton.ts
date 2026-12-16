@@ -97,20 +97,22 @@ export function homeLedgerSkeletonHtml(rows = 8, label = "Loading Documents…")
 }
 
 /**
- * The Preview pane's frame while the list loads: its head, a title, the
- * page's 17:11 box, a few facts, and Open with its ⋯ at the foot, where the
- * real ones land.
+ * The Preview pane's frame while the list loads, in the loaded pane's places
+ * (Survey's, KAL-907 round 3): its head, a title and its meta line, the
+ * page's box, the facts, and Open file with its 28px buttons at the foot.
  */
-export function homePreviewSkeletonHtml(): string {
+export function homePreviewSkeletonHtml(input: { share?: boolean } = {}): string {
+  const square = skeletonBlockHtml({ w: 28, h: 28, radius: 6, className: "sk sk-home-icon" });
   return `
         <aside class="home-preview is-loading" aria-hidden="true">
           <div class="home-preview-head"><span class="home-section-label">Preview</span></div>
           <div class="sk sk-home-preview">
             <div class="home-preview-title">${skeletonBlockHtml({ w: "58%", h: 15 })}</div>
+            <div class="home-preview-meta">${skeletonBlockHtml({ w: "40%", h: 10 })}</div>
             <div class="home-preview-page"><span class="home-preview-wait"></span></div>
-            <div class="home-facts">${range(2).map((i) => `<div>${skeletonBlockHtml({ w: 48, h: 8 })}${skeletonBlockHtml({ w: skeletonWidth(i + 4, 0.7), h: 10 })}</div>`).join("")}</div>
+            <div class="home-facts">${range(1).map((i) => `<div>${skeletonBlockHtml({ w: 48, h: 8 })}${skeletonBlockHtml({ w: skeletonWidth(i + 4, 0.7), h: 10 })}</div>`).join("")}</div>
           </div>
-          <div class="home-preview-actions">${skeletonBlockHtml({ h: 28, radius: 6, className: "sk sk-home-open" })}${skeletonBlockHtml({ w: 28, h: 28, radius: 6, className: "sk" })}</div>
+          <div class="home-preview-actions">${skeletonBlockHtml({ h: 28, radius: 6, className: "sk sk-home-open" })}${input.share ? square : ""}${square}</div>
           <p class="home-preview-hint">Double-click a row to open it</p>
         </aside>`;
 }

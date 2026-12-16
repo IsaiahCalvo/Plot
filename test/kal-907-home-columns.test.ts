@@ -173,13 +173,13 @@ describe("the size", () => {
 });
 
 describe("the Preview pane says what Survey's says", () => {
-  it("puts Project · size under the name and lists Project, Last edited and Size", () => {
+  it("puts Project · size under the name and lists Survey's facts: Last edited (Plot keeps no Created date)", () => {
     const pane = docPreviewHtml(plots[0]!, { canDelete: false });
     expect(pane).toContain('<h2 class="home-preview-title">Security</h2>');
     expect(pane).toContain('<p class="home-preview-meta">Adelphi · 3.1 KB</p>');
     const terms = [...pane.matchAll(/<dt>([^<]+)<\/dt>/g)].map((m) => m[1]);
-    expect(terms).toEqual(["Project", "Last edited", "Size"]);
-    expect(pane).toContain(`<dd>${editedDate("2026-12-01T10:00:00Z")}</dd>`);
+    expect(terms).toEqual(["Last edited"]);
+    expect(pane).toContain(`<dd class="num">${editedDate("2026-12-01T10:00:00Z")}</dd>`);
     expect(pane).not.toContain("Job folder");
     expect(pane).not.toContain("Devices");
   });

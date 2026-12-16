@@ -11,7 +11,9 @@ import { icon } from "./icons.ts";
  * script in index.html, site.html and demo.html, a twin of `themeFor` below).
  * This module keeps it in step after that: a click on a choice, the system
  * switching while "Match system" is on, and another window changing it.
- * Until he picks, Plot opens light, as it did before.
+ * Until he picks, Plot opens dark, as Survey and Walkthru do (they are dark
+ * only; owner 2026-12-16, KAL-907 round 3). A Light or Match system choice
+ * is kept on the device and still wins.
  */
 export type Appearance = "light" | "dark" | "system";
 export type Theme = "light" | "dark";
@@ -24,9 +26,12 @@ const CHOICES: readonly (readonly [Appearance, string])[] = [
   ["system", "Match system"],
 ];
 
+/** Plot's look until the user picks: Survey's dark. */
+export const DEFAULT_APPEARANCE: Appearance = "dark";
+
 /** What the stored word means; anything else is the default. */
 export function readAppearance(stored: string | null | undefined): Appearance {
-  return stored === "dark" || stored === "system" ? stored : "light";
+  return stored === "light" || stored === "system" ? stored : DEFAULT_APPEARANCE;
 }
 
 /** The theme a choice paints, given what the system asks for. */
@@ -39,7 +44,7 @@ export function savedAppearance(): Appearance {
   try {
     return readAppearance(typeof localStorage === "undefined" ? null : localStorage.getItem(APPEARANCE_KEY));
   } catch {
-    return "light";
+    return DEFAULT_APPEARANCE;
   }
 }
 
@@ -61,7 +66,7 @@ export function applyAppearance(choice: Appearance): void {
 /** Save a choice on this device and paint it. */
 export function setAppearance(choice: Appearance): void {
   try {
-    if (choice === "light") localStorage.removeItem(APPEARANCE_KEY);
+    if (choice === DEFAULT_APPEARANCE) localStorage.removeItem(APPEARANCE_KEY);
     else localStorage.setItem(APPEARANCE_KEY, choice);
   } catch {
     // A browser that blocks storage still gets the look for this visit.

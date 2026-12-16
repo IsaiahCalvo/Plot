@@ -337,7 +337,7 @@ alone.
   light mode and no Appearance setting. The rest of this list is for Plot.
 - Plot has one setting, **Appearance**: Light, Dark, or Match system.
   It is saved on the device, not on the account. Until the user picks, Plot
-  opens light.
+  opens dark, the look Survey and Walkthru have (owner 2026-12-16).
 - The choice sits on `<html>` as `data-theme="light"` or
   `data-theme="dark"`, with `color-scheme` set to match. Colour names take
   their values from that one attribute. A component never asks which mode
@@ -388,8 +388,8 @@ Walkthru: built (KAL-663, PR 218), dark only. Its light mode and the
 Nightly flag `appearance` were removed on 2026-11-24, on the web and the
 phone.
 
-Plot: built and shipped, no flag (KAL-663, PR 420). Plot opens light until
-the user picks. Its accent went back to blue on 2026-11-23, tab icon too.
+Plot: built and shipped, no flag (KAL-663, PR 420). Plot opens dark until
+the user picks (light until 2026-12-16). Its accent went back to blue on 2026-11-23, tab icon too.
 
 ## Where things sit
 
