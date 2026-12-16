@@ -2,16 +2,15 @@ name: PR checks
 
 # Every pull request gets a typecheck, a build and a run of the test files it
 # adds or edits.
-# The whole suite (over 500 files, four shards) runs only when it is asked for.
+# The whole suite (about 1,390 files, four shards) runs only when it is asked for.
 #
-# Why not the whole suite on every push: this repository is private, so GitHub
-# bills every job minute, each job rounded up to a whole minute, against the
-# account's 2,000 free minutes a month. Plot sees about 7 pull requests a day
-# and several pushes on each. The whole suite on each push would spend the
-# month's minutes in a few days (measured 2026-11-09: 542 test files, 27 CPU
-# minutes; four shards on GitHub's two-core runners come to about 24 billed
-# minutes a run). The split below keeps a normal push to one short job, which
-# bills 2 minutes.
+# What this costs: Plot is a public repository, so GitHub's standard runners
+# bill no minutes here (checked 2026-12-16, KAL-944). The limit that does bite
+# is time and job slots: the account runs at most 20 jobs at once, shared with
+# Survey and Walkthru, and one whole-suite run holds five of them for about 15
+# minutes (measured Dec 2026: each shard spends 12 to 14 minutes in Vitest,
+# most of it importing modules). So keep a normal push to one short job, and
+# start the four shards only once that job passes.
 #
 # The whole suite runs when:
 #   - the pull request is not a draft (mark it "Ready for review" before it
@@ -19,7 +18,9 @@ name: PR checks
 #   - the pull request carries the label "full tests" (read on the next push), or
 #   - someone starts this workflow by hand from the Actions tab.
 #
-# Pull requests that change only docs or Markdown do not run at all.
+# Pull requests that change only docs, Markdown or planning notes do not run at
+# all. This check is not a required check on the live branch, so a skipped run
+# blocks nothing.
 
 on:
   pull_request:
@@ -35,6 +36,8 @@ on:
       - "docs/**"
       - "**/*.md"
       - ".scratch/**"
+      - ".planning/**"
+      - ".github/ISSUE_TEMPLATE/**"
   workflow_dispatch:
 
 permissions:
@@ -81,6 +84,10 @@ jobs:
 
   full:
     name: All tests (${{ matrix.shard }} of 4)
+    # Start the four shards only after typecheck and build pass (about 40
+    # seconds): a change that does not build would otherwise hold five job
+    # slots for 15 minutes to report what the quick job says in one.
+    needs: quick
     if: >-
       github.event_name == 'workflow_dispatch' ||
       github.event.pull_request.draft == false ||
