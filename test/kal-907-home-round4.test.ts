@@ -392,7 +392,7 @@ describe("7. Survey's views: Tiles, Compact, Medium and Large list", () => {
 describe("8. alignment", () => {
   it("lays the Labels and check buttons in the same named columns as the cells under the head", () => {
     expect(css).toMatch(/\.home-row\.is-grid \{\s*display: grid;\s*grid-template-columns: var\(--home-doc-cols\);\s*align-items: center;\s*padding-left: 2px;/);
-    expect(css).toContain("#app .home-row.is-grid > .home-row-main { grid-row: 1; grid-column: 1 / -1; margin-left: -2px; }");
+    expect(css).toContain("#app .home-row.is-grid > .home-row-main { grid-row: 1; grid-column: 1 / -1; width: auto; margin-left: -2px; }");
     expect(css).toMatch(/#app \.home-doc-grid \{\s*column-gap: 0;\s*padding: 0 0 0 2px;/);
   });
 

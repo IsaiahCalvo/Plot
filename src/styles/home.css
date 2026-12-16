@@ -377,7 +377,10 @@
   align-items: center;
   padding-left: 2px;
 }
-#app .home-row.is-grid > .home-row-main { grid-row: 1; grid-column: 1 / -1; margin-left: -2px; }
+#app .home-row.is-grid > .home-row-main { grid-row: 1; grid-column: 1 / -1; width: auto; margin-left: -2px; }
+/* The row is one surface: hovering its Labels button or check keeps the row's hover fill. */
+#app .home-row.is-grid:hover > .home-row-main { background: var(--fill); }
+#app .home-row.is-grid.is-picked > .home-row-main { background: var(--accent-wash); }
 .home-row-check {
   z-index: 1;
   grid-row: 1;
@@ -1305,6 +1308,8 @@
   #app .home-row.is-grid > .home-row-main { margin-left: 0; }
   .home-row-labels, #app .home-doc-grid > :is(.home-c-opened, .home-c-created, .home-c-labels) { display: none; }
   .home-row-check { position: absolute; top: 50%; left: 8px; transform: translateY(-50%); }
+  /* Selecting on a phone: the check takes the ⋯'s place at the row's start. */
+  .home-ledger-grid.is-selecting .home-row > .home-row-more { display: none; }
   #app .sk-home-row.home-doc-grid { height: 64px; padding-block: 0; }
   #app .home-row-main.is-blocks,
   #app .home-row-main.is-typicals { grid-template-columns: 40px minmax(0, 1fr); }
@@ -1796,7 +1801,18 @@
 #app .home-tile.is-picked { background: var(--fill); border-color: var(--edge); }
 .home-tile.is-remote .home-tile-main { cursor: default; }
 .home-tile-thumb { display: grid; place-items: center; width: 100%; height: 150px; background: var(--desk); }
-.home-tile-thumb .home-thumb { width: 100%; height: 100%; border: 0; border-radius: 0; }
+.home-tile-thumb .home-thumb {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: var(--paper);
+  overflow: hidden;
+}
+.home-tile-thumb .home-thumb > img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.home-tile-thumb .home-thumb.is-icon { background: transparent; color: var(--ink-muted); }
 .home-tile-thumb > .sk-block { width: 100%; }
 .home-tile-foot { display: flex; flex-direction: column; min-width: 0; padding: 8px 34px 8px 10px; }
 .home-tile-name { overflow: hidden; color: var(--ink); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
@@ -1819,3 +1835,39 @@
 
 /* The Preview's Download, beside Share: the same 28px outlined box. */
 #app .home-preview-actions .home-preview-download > .ic { width: 16px; height: 16px; }
+
+/* --- Alignment sweep (round 4) --- */
+/* Archive's rows: Survey's 50px list row and hairline, 16px in, the name
+   13/600 on one line centred on the row, its two buttons the head's 28px
+   outlined buttons (11/600), so the words and the buttons share one middle. */
+#app .home-archive .home-archive-row {
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-height: 51px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+#app .home-archive .home-archive-row > span {
+  flex: 1 1 auto;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+#app .home-archive .home-archive-row > .p-btn {
+  flex: none;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+/* The head's sort labels and the Labels label sit on one 24px line, centred in the 32px head. */
+.home-cols > [class^="home-c-"] { display: flex; align-items: center; min-width: 0; }
+.home-cols > .home-c-thumb { justify-content: center; }

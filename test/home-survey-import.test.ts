@@ -83,7 +83,7 @@ it("groups and searches Survey and Walkthru files outside the Plot document list
   expect(html).toContain(">Open in Survey</a>");
   expect(html).toContain(">Open in Walkthru</a>");
   const withDrawing = renderLandingDeskHtml({ ...input, plots: [{ path: "school/first.plt", name: "first.plt" }] });
-  expect(withDrawing).toMatch(/<ul class="home-rows" aria-label="Documents">[^]*?first\.plt[^]*?<\/ul>\s*<section class="home-linked-assets"/);
+  expect(withDrawing).toMatch(/<ul class="home-rows" aria-label="Documents">[^]*?first\.plt[^]*?<\/ul><\/div>\s*<section class="home-linked-assets"/);
   const matching = renderLandingDeskHtml({ ...input, query: "east walk" });
   expect(matching).toContain("East Wing Walk");
   expect(matching).not.toContain("Main &amp; Annex");

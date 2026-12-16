@@ -1878,7 +1878,7 @@ async function downloadHomeDocuments(paths: readonly string[]): Promise<void> {
 }
 
 /** The label popover (Survey's TagPopover), over the page at the button that opened it. */
-function paintLabelPopover(): void {
+function paintLabelPopover(focusField = false): void {
   document.querySelectorAll("[data-home-label-layer]").forEach((layer) => layer.remove());
   const open = homeExtras.labelsOpenFor;
   if (!open || state.document) return;
@@ -1929,7 +1929,7 @@ function paintLabelPopover(): void {
       closeLabelPopover(true);
     }
   });
-  if (!pop.contains(document.activeElement)) requestAnimationFrame(() => input.focus({ preventScroll: true }));
+  if (focusField) requestAnimationFrame(() => input.focus({ preventScroll: true }));
 }
 
 function closeLabelPopover(refocus: boolean): void {
@@ -1948,7 +1948,7 @@ function openLabelPopover(keys: string[], from: HTMLElement): void {
   // A menu item has gone with its menu: the popover opens at the row's ⋯ instead.
   const anchor = from.closest(".home-menu") ? from.closest(".home-row, .home-tile, .home-menu-anchor")?.querySelector<HTMLElement>("[data-home-menu]") ?? from : from;
   homeExtras.labelsOpenFor = { keys, at: anchor.getBoundingClientRect(), back: anchor };
-  paintLabelPopover();
+  paintLabelPopover(true);
 }
 
 let homeExtrasWatch = false;
@@ -1964,8 +1964,9 @@ function watchHomeExtras(): void {
       if (!state.document) render();
     }
   });
+  // Capture: seen before the row menus' own Escape shuts them, so one Escape does one thing.
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || state.document) return;
+    if (event.key !== "Escape" || state.document || homeExtras.labelsOpenFor) return;
     if (homeExtras.filterOpen) {
       homeExtras.filterOpen = false;
       renderKeeping("[data-home-filter-button]");
@@ -1976,7 +1977,7 @@ function watchHomeExtras(): void {
       setSelectMode(false);
       renderKeeping("[data-home-select]");
     }
-  });
+  }, true);
 }
 
 /**
