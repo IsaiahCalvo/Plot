@@ -25,7 +25,9 @@ export type IconName =
   | "clipboard" | "clock" | "share" | "person" | "settings" | "logIn" | "logOut" | "link" | "expandMenu" | "panelRight" | "pin"
   // One icon for one thing (SUITE-RULES): each File and Share row has its own glyph (#755, #832).
   | "projectSettings" | "folderPlus" | "cloudDownload" | "cloudUpload" | "driveUpload" | "fieldChanges" | "importIn" | "sendSurvey" | "sendWalkthru" | "cable"
-  | "filePdf" | "presentation" | "fileSpreadsheet" | "workflow" | "refresh" | "package" | "backup" | "fileCad";
+  | "filePdf" | "presentation" | "fileSpreadsheet" | "workflow" | "refresh" | "package" | "backup" | "fileCad"
+  // Home's Documents list, Survey's glyphs (KAL-907 round 4): Filter, Select and Done, Labels, Download, Tiles.
+  | "filter" | "listChecks" | "listChecksDone" | "tag" | "download" | "pages";
 // Layers 2: Don't print, and hide in this view only.
 export type LayerIconName = "printOff" | "viewEye" | "viewEyeOff";
 
@@ -217,6 +219,14 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   package: `<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/><path d="m7.5 4.27 9 5.15"/>`,
   backup: `<path d="M12 2v8"/><path d="m16 6-4 4-4-4"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 18h.01"/><path d="M10 18h.01"/>`,
   fileCad: `<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m8 18 4-4"/><path d="M8 10v8h8"/>`,
+  // Survey's Icons.jsx filter, listChecks, editListDone, tag, download and pages (KAL-907 round 4), so Home's
+  // Filter, Select / Done, Labels, Download and Tiles draw the same glyph in all three apps.
+  filter: `<path d="M3 5H21M6 12H18M10 19H14"/>`,
+  listChecks: `<path d="M3 7L5 9L9 5M3 17L5 19L9 15"/><path d="M13 6H21M13 12H21M13 18H21"/>`,
+  listChecksDone: `<path d="M3 6h18M3 12h9M3 18h5"/><path d="M13 17l3 3 5-6"/>`,
+  tag: `<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r="1"/>`,
+  download: `<path d="M21 15V19C21 19.5304 20.7893 20.0391 20.4142 20.4142C20.0391 20.7893 19.5304 21 19 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V15"/><path d="M7 10L12 15L17 10"/><path d="M12 15V3"/>`,
+  pages: `<rect x="3" y="5.5" width="9" height="13" rx="1"/><rect x="12" y="5.5" width="9" height="13" rx="1"/>`,
   ...EDIT_SYMBOLS,
 };
 

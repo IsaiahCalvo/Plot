@@ -31,17 +31,19 @@ const order = (html: string): string[] => [...html.matchAll(/data-home-pick="([^
 /** The class of each cell straight under a row or head, in order. */
 const cellsOf = (html: string): string[] => [...html.matchAll(/<span class="(home-c-[a-z]+)/g)].map((m) => m[1]!);
 
-describe("the head is Survey's: File, Project, Last edited, Size", () => {
-  it("has exactly those four labels, each sorting, between an empty select column, the picture's and the ⋯'s", () => {
+// Round 4 (Dec 16): the default columns are File, Project, Last opened, Last edited, Size and Labels (Created off).
+describe("the head is Survey's: File, Project, Last opened, Last edited, Size, Labels", () => {
+  it("has those labels, each but Labels sorting, between the select column, the picture's and the ⋯'s (the view switcher)", () => {
     const head = ledgerHeadHtml({ sort: "saved" });
-    expect(headLabels(head)).toEqual(["File", "Project", "Last edited", "Size"]);
-    expect(cellsOf(head)).toEqual(["home-c-check", "home-c-thumb", "home-c-file", "home-c-project", "home-c-edited", "home-c-size", "home-c-more"]);
+    expect(headLabels(head)).toEqual(["File", "Project", "Last opened", "Last edited", "Size"]);
+    expect(head).toContain('<span class="home-col-label">Labels</span>');
+    expect(cellsOf(head)).toEqual(["home-c-check", "home-c-thumb", "home-c-file", "home-c-project", "home-c-opened", "home-c-edited", "home-c-size", "home-c-labels", "home-c-more"]);
     for (const old of [">Name<", ">Saved<", "Status", ">Open<"]) expect(head).not.toContain(old);
     // The same head over every list of files: Documents and a picked project's.
     const documents = renderLandingDeskHtml({ plots });
     const project = renderLandingDeskHtml({ destination: "projects", projects: [{ id: "p", name: "Adelphi", count: 3 }], selectedProject: { id: "p", name: "Adelphi" }, plots });
-    expect(headLabels(documents)).toEqual(["File", "Project", "Last edited", "Size"]);
-    expect(headLabels(project)).toEqual(["File", "Project", "Last edited", "Size"]);
+    expect(headLabels(documents)).toEqual(["File", "Project", "Last opened", "Last edited", "Size"]);
+    expect(headLabels(project)).toEqual(["File", "Project", "Last opened", "Last edited", "Size"]);
   });
 
   it("marks the sorted head brighter with ↓ or ↑ after it, as Survey's", () => {
@@ -78,8 +80,8 @@ describe("sorting by each head", () => {
 describe("a row is Survey's row", () => {
   const row = docRowHtml(plots[1]!, { picked: false, current: true, suite: { sharedIn: () => "Collier NYC" }, canDelete: true });
 
-  it("has the select, picture, File, Project, Last edited, Size and ⋯ cells, and no badge or status column", () => {
-    expect(cellsOf(row)).toEqual(["home-c-check", "home-c-thumb", "home-c-file", "home-c-project", "home-c-edited", "home-c-size", "home-c-more"]);
+  it("has the select, picture, File, Project, Last opened, Last edited, Size, Labels and ⋯ cells, and no badge or status column", () => {
+    expect(cellsOf(row)).toEqual(["home-c-check", "home-c-thumb", "home-c-file", "home-c-project", "home-c-opened", "home-c-edited", "home-c-size", "home-c-labels", "home-c-more"]);
     expect(row).toContain('<span class="home-c-check"></span>');
     expect(row).toContain('<span class="landing-row-title">Oak Ridge</span></span>');
     expect(row).toContain('<span class="home-c-project landing-row-job">Local drawings</span>');
@@ -109,23 +111,12 @@ describe("a row is Survey's row", () => {
 });
 
 describe("Survey's grid, at every width, for the rows, the head and the skeleton", () => {
-  it("uses Survey's three Preview-open templates and its Preview-closed one", () => {
-    expect(css).toContain("--home-grid-closed: 32px 54px 2fr 1fr 1fr 1fr 36px;");
-    expect(css).toContain("--home-grid-open: 32px 54px minmax(150px, 1fr) 124px 124px 72px 36px;");
-    expect(css).toContain("--home-grid-mid: 32px 54px minmax(0, 1fr) 110px 116px 36px;");
-    expect(css).toContain("--home-grid-narrow: 32px 54px minmax(0, 1fr) 116px 36px;");
-  });
-
-  it("drops Size at 620px and Project at 480px of list, measured on the list as Survey's @container", () => {
-    expect(css).toMatch(/\.home-ledger-list,\n\.home-detail \{ container-type: inline-size; \}/);
-    const mid = css.slice(css.indexOf("@container (max-width: 620px)"), css.indexOf("@container (max-width: 480px)"));
-    expect(mid).toContain("grid-template-columns: var(--home-grid-mid);");
-    expect(mid).toMatch(/\.home-c-size \{ display: none; \}/);
-    const narrow = css.slice(css.indexOf("@container (max-width: 480px)"));
-    expect(narrow.slice(0, narrow.indexOf("\n}\n"))).toContain("grid-template-columns: var(--home-grid-narrow);");
-    expect(narrow.slice(0, narrow.indexOf("\n}\n"))).toMatch(/\.home-c-project \{ display: none; \}/);
-    // The Preview-open columns for the Documents pane beside the Preview and for a project's file list.
-    expect(css).toMatch(/\.home-ledger\.has-preview \.home-doc-grid,\n\.home-project-files \.home-doc-grid \{ grid-template-columns: var\(--home-grid-open\); \}/);
+  it("uses one template for the head, the rows and the skeleton: Survey's homeLedgerColumns widths with named lines", () => {
+    expect(css).toContain("--home-doc-cols: [check-start] 32px [check-end] [thumb-start] 54px [thumb-end] [file-start] minmax(160px, 2fr) [file-end] [project-start] 120px");
+    expect(css).toMatch(/\.home-doc-grid,\n#app \.home-doc-grid \{ grid-template-columns: var\(--home-doc-cols\); \}/);
+    // The old fixed templates and their @container drops are gone: the list's width picks its columns (main.ts).
+    expect(css).not.toContain("--home-grid-open");
+    expect(css).not.toMatch(/@container \(max-width: 620px\)/);
   });
 
   it("pads each cell as Survey's", () => {
@@ -144,8 +135,8 @@ describe("Survey's grid, at every width, for the rows, the head and the skeleton
     const head = skeleton.slice(skeleton.indexOf("sk-home-cols"), skeleton.indexOf("sk-home-rows"));
     const row = skeleton.slice(skeleton.indexOf('class="sk-home-row'));
     expect(skeleton).toContain('<div class="sk-home-cols home-doc-grid"');
-    expect(skeleton).toContain('<div class="sk-home-row home-doc-grid">');
-    const want = ["home-c-check", "home-c-thumb", "home-c-file", "home-c-project", "home-c-edited", "home-c-size", "home-c-more"];
+    expect(skeleton).toContain('<div class="sk-home-row home-doc-grid is-medium">');
+    const want = ["home-c-check", "home-c-thumb", "home-c-file", "home-c-project", "home-c-opened", "home-c-edited", "home-c-size", "home-c-labels", "home-c-more"];
     expect(cellsOf(head)).toEqual(want);
     expect(cellsOf(row)).toEqual(want);
   });
@@ -173,12 +164,12 @@ describe("the size", () => {
 });
 
 describe("the Preview pane says what Survey's says", () => {
-  it("puts Project · size under the name and lists Survey's facts: Last edited (Plot keeps no Created date)", () => {
+  it("puts Project · size under the name and lists Survey's facts: Last edited, Created, Last opened, Labels", () => {
     const pane = docPreviewHtml(plots[0]!, { canDelete: false });
     expect(pane).toContain('<h2 class="home-preview-title">Security</h2>');
     expect(pane).toContain('<p class="home-preview-meta">Adelphi · 3.1 KB</p>');
     const terms = [...pane.matchAll(/<dt>([^<]+)<\/dt>/g)].map((m) => m[1]);
-    expect(terms).toEqual(["Last edited"]);
+    expect(terms).toEqual(["Last edited", "Created", "Last opened", "Labels"]);
     expect(pane).toContain(`<dd class="num">${editedDate("2026-12-01T10:00:00Z")}</dd>`);
     expect(pane).not.toContain("Job folder");
     expect(pane).not.toContain("Devices");

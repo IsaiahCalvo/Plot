@@ -29,22 +29,27 @@ describe("Plot Home in Survey's order and layout", () => {
   it("opens on Documents, with the title, its count under it, and search in the page head", () => {
     const html = renderLandingDeskHtml({ plots });
     expect(html).toContain('data-home-view="documents" aria-current="page"');
-    expect(html).toMatch(/<h1 class="landing-title"[^>]*>Documents<\/h1>\s*<div class="home-count-band"><p class="home-count[^"]*"><b>2<\/b> documents<\/p>/);
+    expect(html).toMatch(/<h1 class="landing-title"[^>]*>Documents<\/h1>\s*<div class="home-count-band"><p class="home-count[^"]*"><b>2<\/b> files<\/p>/);
     expect(html).toContain("data-landing-search");
     expect(html).toContain('placeholder="Search documents"');
   });
 
   it("shows no hover tooltips, no enter arrow, and one ⋯ menu per row in place of two icons laid over each other", () => {
     const html = renderLandingDeskHtml({ plots, canDelete: true, account: { barHtml: "", noteHtml: "", afterHtml: "", rows: suite } });
-    expect(html).not.toContain("data-tip=");
+    // No row grows a hover tooltip (the head's icon buttons keep Survey's tips, round 4).
+    const rows = html.slice(html.indexOf('<ul class="home-rows"'), html.indexOf("</ul>", html.indexOf('<ul class="home-rows"')));
+    expect(rows).not.toContain("data-tip=");
     expect(html).not.toContain("landing-row-go");
     expect(html).not.toContain("landing-share");
     expect(html).not.toContain("landing-delete");
-    expect(html.match(/class="home-icon-btn home-row-more"/g)?.length).toBe(plots.length + 1);
+    // One ⋯ per row; the Preview's foot has Share and Download in its place (round 4).
+    expect(html.match(/class="home-icon-btn home-row-more"/g)?.length).toBe(plots.length);
     // The row's menu holds Open, Share, Send and Archive.
     const row = html.slice(html.indexOf('data-home-doc="Adelphi/Security.plt"'));
     const menu = row.slice(row.indexOf('class="home-menu"'), row.indexOf("</div>"));
     expect(menu).toContain(">Open<");
+    expect(menu).toContain(">Download<");
+    expect(menu).toContain(">Labels…<");
     expect(menu).toContain(">Change sharing…<");
     expect(menu).toContain(">Send to Survey<");
     expect(menu).toContain(">Send to Walkthru<");

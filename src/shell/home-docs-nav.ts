@@ -5,7 +5,7 @@
  * default, remembered per device under the key the three apps share. It opens
  * by itself when a shared view is picked, so the picked row is never folded
  * away; that opening is not remembered (only the chevron writes the key).
- * Plot has no Labels yet, so the fold holds the three views alone.
+ * Round 4 adds the Labels group under the three views, as Survey's.
  *
  * Who a document is shared with comes from the Kal Voe projects Plot already
  * reads (Survey's project_collaborators role, SuiteProject.role): a document
@@ -46,9 +46,9 @@ export function readDocsView(value: string | null | undefined): DocsView {
   return value === "shared-by-me" || value === "shared-with-me" ? value : "all";
 }
 
-/** Something under Documents is picked: a shared view. */
-export function docsNavHasActive(view: DocsView | null | undefined): boolean {
-  return view != null && view !== "all";
+/** Something under Documents is picked: a shared view, or a label (round 4: the Labels group is in the fold too). */
+export function docsNavHasActive(view: DocsView | null | undefined, label: string | null = null): boolean {
+  return Boolean(label) || (view != null && view !== "all");
 }
 
 /** The fold's next state: it opens when something under it becomes picked, and otherwise stays as left. */

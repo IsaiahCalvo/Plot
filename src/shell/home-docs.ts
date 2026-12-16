@@ -1,6 +1,8 @@
 import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { icon } from "./icons.ts";
 import { previewSlotHtml, rowIconThumbHtml, rowThumbHtml } from "./home-preview.ts";
+import { checkBoxHtml, DEFAULT_COLUMNS, homeLedgerColumns, labelCellHtml, relativeTime, type HomeColumn, type HomeDensity } from "./home-ledger.ts";
+import { docKey } from "./home-marks.ts";
 
 /**
  * Home's Documents ledger, built as Survey's (src/home/DocumentsLedger.jsx,
@@ -50,9 +52,41 @@ export function formatSize(bytes: number | undefined): string {
   return `${n} B`;
 }
 
-/** The Last edited cell: the time over the date, 11px on a 1.35 line, as Survey's. */
-function editedCellHtml(iso: string | undefined): string {
+/** The Last edited cell: the time over the date, 11px on a 1.35 line, as Survey's; Compact gives the relative time on one line. */
+function editedCellHtml(iso: string | undefined, compact = false): string {
+  if (compact) return `<span class="home-c-edited home-rel-time num">${esc(relativeTime(iso) || "—")}</span>`;
   return `<span class="home-c-edited num"><span class="home-edited-time">${esc(editedTime(iso))}</span><span class="home-edited-date">${esc(editedDate(iso))}</span></span>`;
+}
+
+/**
+ * How the rows are drawn (KAL-907 round 4): the columns that fit (the
+ * visible ones less those dropped for room), the list size, and Select mode.
+ */
+export type RowLook = {
+  readonly keys: readonly HomeColumn[];
+  readonly density: Exclude<HomeDensity, "tiles">;
+  readonly selectMode: boolean;
+  readonly checked: boolean;
+};
+
+export const DEFAULT_LOOK: RowLook = { keys: homeLedgerColumns({ visible: DEFAULT_COLUMNS }).keys, density: "medium", selectMode: false, checked: false };
+
+/** One column's cell in a row, Survey's homeCell: Project 12px, the dates relative, Size in even figures; Labels' cell holds its place under the labels button. */
+function columnCellHtml(key: HomeColumn, plot: LandingPlot, look: RowLook): string {
+  if (key === "project") return `<span class="home-c-project landing-row-job">${esc(plot.projectLabel ?? plot.jobFolder ?? "")}</span>`;
+  if (key === "opened") return `<span class="home-c-opened home-rel-time num">${esc(relativeTime(plot.openedAt) || "—")}</span>`;
+  if (key === "created") return `<span class="home-c-created home-rel-time num">${esc(relativeTime(plot.createdAt) || "—")}</span>`;
+  if (key === "edited") return editedCellHtml(plot.modifiedAt, look.density === "compact");
+  if (key === "size") return `<span class="home-c-size num">${esc(formatSize(plot.bytes))}</span>`;
+  return `<span class="home-c-labels"></span>`;
+}
+
+/** The buttons laid over a row: its check in Select mode, and its Labels cell. */
+function rowOverlaysHtml(plot: LandingPlot, look: RowLook): string {
+  const name = docName(plot);
+  const check = look.selectMode ? checkBoxHtml({ state: look.checked ? "true" : "false", label: `Select ${name}`, attr: `data-home-check="${esc(docKey(plot))}"` }) : "";
+  const labels = look.keys.includes("labels") ? labelCellHtml(docKey(plot), plot.labels ?? [], look.density === "compact", name) : "";
+  return `${check ? `<span class="home-row-check">${check}</span>` : ""}${labels ? `<span class="home-row-labels">${labels}</span>` : ""}`;
 }
 
 export type DocRowInput = {
@@ -60,6 +94,7 @@ export type DocRowInput = {
   readonly current?: boolean;
   readonly suite?: LandingSuite;
   readonly canDelete: boolean;
+  readonly look?: RowLook;
 };
 
 /** The row's ⋯ menu, kept in the row so the keyboard reaches it; hidden until its button opens it. */
@@ -69,6 +104,8 @@ export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" 
   const shared = input.suite && !damaged ? input.suite.sharedIn(plot) : "";
   const items = [
     !withOpen ? "" : `<button type="button" role="menuitem" class="home-menu-item" data-open-path="${esc(plot.path)}">${icon("file", 14)}<span>Open</span></button>`,
+    damaged ? "" : `<button type="button" role="menuitem" class="home-menu-item" data-home-download="${esc(plot.path)}">${icon("download", 14)}<span>Download</span></button>`,
+    `<button type="button" role="menuitem" class="home-menu-item" data-home-labels="${esc(docKey(plot))}">${icon("tag", 14)}<span>Labels…</span></button>`,
     input.suite && !damaged
       ? `<button type="button" role="menuitem" class="home-menu-item" data-suite-share="${esc(plot.path)}">${icon("users", 14)}<span>${shared ? "Change sharing…" : "Share in a Survey Project…"}</span></button>`
       : "",
@@ -88,26 +125,28 @@ export function moreButtonHtml(name: string): string {
 }
 
 /**
- * One Document row, Survey's columns exactly (KAL-907, owner 2026-12-12):
- * the select column (empty; Plot has no select mode), the page picture, File,
- * Project, Last edited (time over date), Size and the ⋯. No status or badge
- * column: only a file that will not open says so, beside its name.
+ * One Document row, Survey's columns (KAL-907 round 4): the select column
+ * (its check in Select mode), the page picture, File, then the columns that
+ * are shown and fit (Project, Last opened, Created, Last edited, Size,
+ * Labels) and the ⋯. No status or badge column: only a file that will not
+ * open says so, beside its name. The row is a grid of the list's columns, so
+ * the check and the Labels button, laid over it, sit in their own columns.
  */
 export function docRowHtml(plot: LandingPlot, input: DocRowInput): string {
+  const look = input.look ?? DEFAULT_LOOK;
   const name = docName(plot);
   const damaged = Boolean(plot.damage);
   const label = damaged ? `${name}. ${String(plot.damage)}` : name;
+  const on = look.selectMode ? look.checked : input.picked;
   return `
-          <li class="home-row${input.picked ? " is-picked" : ""}" data-home-doc="${esc(plot.path)}">
-            <button type="button" class="home-row-main home-doc-grid${damaged ? " is-damaged" : ""}" data-home-pick="${esc(plot.path)}" aria-pressed="${input.picked}" aria-label="${esc(label)}">
+          <li class="home-row is-grid is-${look.density}${on ? " is-picked" : ""}" data-home-doc="${esc(plot.path)}">
+            <button type="button" class="home-row-main home-doc-grid${damaged ? " is-damaged" : ""}" data-home-pick="${esc(plot.path)}" aria-pressed="${on}" aria-label="${esc(label)}">
               <span class="home-c-check"></span>
               <span class="home-c-thumb">${damaged || !plot.path ? rowIconThumbHtml(damaged ? "warn" : "file") : rowThumbHtml({ kind: "plot", path: plot.path, savedAt: plot.modifiedAt })}</span>
               <span class="home-c-file landing-row-name"><span class="landing-row-title">${esc(name)}</span>${damaged ? `<span class="ip-badge is-error">Damaged</span>` : ""}</span>
-              <span class="home-c-project landing-row-job">${esc(plot.projectLabel ?? plot.jobFolder ?? "")}</span>
-              ${editedCellHtml(plot.modifiedAt)}
-              <span class="home-c-size num">${esc(formatSize(plot.bytes))}</span>
+              ${look.keys.map((key) => columnCellHtml(key, plot, look)).join("")}
               <span class="home-c-more"></span>
-            </button>${moreButtonHtml(name)}${docMenuHtml(plot, input)}
+            </button>${rowOverlaysHtml(plot, look)}${moreButtonHtml(name)}${docMenuHtml(plot, input)}
           </li>`;
 }
 
@@ -116,34 +155,60 @@ export function docRowHtml(plot: LandingPlot, input: DocRowInput): string {
  * Project and when it was saved; no size until it is here. The row is not a
  * button (it can't open here); the ⋯ column holds Copy to this device.
  */
-export function docRemoteRowHtml(plot: LandingPlot): string {
+export function docRemoteRowHtml(plot: LandingPlot, look: RowLook = DEFAULT_LOOK): string {
   const name = docName(plot);
   const id = plot.remote?.id ?? "";
   const copy = plot.remote?.available
     ? `<button type="button" class="home-icon-btn home-row-more landing-copy" data-suite-copy="${esc(id)}" aria-label="Copy ${esc(name)} to this device" data-tip="Copy to this device">${icon("fileDown", 14)}</button>`
     : "";
   return `
-          <li class="home-row is-remote" data-elsewhere-job="${esc(id)}">
+          <li class="home-row is-grid is-${look.density} is-remote" data-elsewhere-job="${esc(id)}">
             <div class="home-row-main home-doc-grid">
               <span class="home-c-check"></span>
               <span class="home-c-thumb">${rowIconThumbHtml("file")}</span>
               <span class="home-c-file landing-row-name"><span class="landing-row-title">${esc(name)}</span>${plot.remote?.available ? "" : `<span class="home-row-note">File pending</span>`}</span>
-              <span class="home-c-project landing-row-job">${esc(plot.projectLabel ?? "")}</span>
-              ${editedCellHtml(plot.modifiedAt)}
-              <span class="home-c-size num">${esc(formatSize(plot.bytes))}</span>
+              ${look.keys.map((key) => columnCellHtml(key, plot, look)).join("")}
               <span class="home-c-more"></span>
-            </div>${copy}
+            </div>${look.keys.includes("labels") ? `<span class="home-row-labels">${labelCellHtml(docKey(plot), plot.labels ?? [], look.density === "compact", name)}</span>` : ""}${copy}
+          </li>`;
+}
+
+/**
+ * Tiles (Survey's HomeTiles): a card per document with its first page 150px
+ * tall, the name 12/600 and a line of detail under it, and up to three
+ * labels; the ⋯ sits at the picture's foot. A click picks it, a double-click
+ * opens it, as a row.
+ */
+export function docTileHtml(plot: LandingPlot, input: DocRowInput & { meta: string }): string {
+  const look = input.look ?? DEFAULT_LOOK;
+  const name = docName(plot);
+  const damaged = Boolean(plot.damage);
+  const on = look.selectMode ? look.checked : input.picked;
+  const labels = plot.labels ?? [];
+  const thumb = damaged || !plot.path || plot.remote ? rowIconThumbHtml(damaged ? "warn" : "file") : rowThumbHtml({ kind: "plot", path: plot.path, savedAt: plot.modifiedAt });
+  const check = look.selectMode && !plot.remote ? `<span class="home-tile-check">${checkBoxHtml({ state: look.checked ? "true" : "false", label: `Select ${name}`, attr: `data-home-check="${esc(docKey(plot))}"` })}</span>` : "";
+  const body = `<span class="home-tile-thumb">${thumb}</span>
+              <span class="home-tile-foot"><span class="home-tile-name">${esc(name)}</span><span class="home-tile-meta">${esc(input.meta)}</span>${labels.length ? `<span class="home-tile-labels">${labels.slice(0, 3).map((label) => `<span class="home-label-chip">${esc(label)}</span>`).join("")}</span>` : ""}</span>`;
+  if (plot.remote) {
+    return `
+          <li class="home-tile is-remote" data-elsewhere-job="${esc(plot.remote.id)}">
+            <div class="home-tile-main">${body}</div>
+          </li>`;
+  }
+  return `
+          <li class="home-tile${on ? " is-picked" : ""}" data-home-doc="${esc(plot.path)}">
+            <button type="button" class="home-tile-main${damaged ? " is-damaged" : ""}" data-home-pick="${esc(plot.path)}" aria-pressed="${on}" aria-label="${esc(damaged ? `${name}. ${String(plot.damage)}` : name)}">${body}</button>${check}${moreButtonHtml(name).replace("home-row-more", "home-row-more home-tile-more")}${docMenuHtml(plot, input)}
           </li>`;
 }
 
 /**
  * The Preview pane for a picked Document, Survey's (DocumentsLedger.jsx,
- * KAL-907 round 3): the label and its 24px close, the name (15/700, one
- * line), a line of Project · size · pages, the page on white paper, then the
- * facts in Survey's order (Last edited; Plot keeps no Created or Last opened
- * date) and where it is shared, and at the foot Open file filling the width,
- * the 28px Share (signed in) and the 28px ⋯ in Download's place (Plot has no
- * download from Home), then "Double-click a row to open it".
+ * KAL-907 rounds 3 and 4): the label and its 24px close, the name (15/700,
+ * one line), a line of Project · size · pages, the page on white paper, then
+ * the facts in Survey's order (Last edited, Created, Last opened, Labels)
+ * and where it is shared, and at the foot Open file filling the width, then
+ * the 28px Share (signed in) and the 28px Download (the drawing PDF), then
+ * "Double-click a row to open it".
  */
 export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" | "canDelete">): string {
   const name = docName(plot);
@@ -157,12 +222,19 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
     : plot.remote
       ? `<div class="home-preview-page is-note"><span class="home-preview-note">Copy it to this device to see its pages.</span></div>`
       : previewSlotHtml({ kind: "plot", path: plot.path, savedAt: plot.modifiedAt }, `${name}, first floor plan`);
+  const fact = (term: string, value: string) => `<div><dt>${esc(term)}</dt><dd class="num">${esc(value)}</dd></div>`;
   const facts = [
-    ["Last edited", editedDate(plot.modifiedAt) || "—"],
-    shared ? ["Shared in", shared] : null,
-  ].filter((row): row is [string, string] => Boolean(row));
+    fact("Last edited", editedDate(plot.modifiedAt) || "—"),
+    fact("Created", editedDate(plot.createdAt) || "—"),
+    fact("Last opened", relativeTime(plot.openedAt) || "Not opened yet"),
+    `<div><dt>Labels</dt><dd class="home-preview-labels">${labelCellHtml(docKey(plot), plot.labels ?? [], false, name)}</dd></div>`,
+    shared ? fact("Shared in", shared) : "",
+  ].join("");
   const share = input.suite && !plot.damage && !plot.remote
-    ? `<button type="button" class="home-icon-btn home-preview-share" data-suite-share="${esc(plot.path)}" aria-label="${shared ? `Shared in ${esc(shared)}. Change sharing` : "Share"}">${icon("share", 16)}</button>`
+    ? `<button type="button" class="home-icon-btn home-preview-share" data-suite-share="${esc(plot.path)}" aria-label="${shared ? `Shared in ${esc(shared)}. Change sharing` : "Share"}" data-tip="Share">${icon("share", 16)}</button>`
+    : "";
+  const download = !plot.damage && !plot.remote
+    ? `<button type="button" class="home-icon-btn home-preview-share home-preview-download" data-home-download="${esc(plot.path)}" aria-label="Download" data-tip="Download PDF">${icon("download", 16)}</button>`
     : "";
   return `
         <aside class="home-preview" data-home-preview aria-label="${esc(name)}">
@@ -173,11 +245,11 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
           <h2 class="home-preview-title">${esc(name)}</h2>
           ${meta ? `<p class="home-preview-meta">${esc(meta)}</p>` : ""}
           ${picture}
-          <dl class="home-facts">${facts.map(([term, value]) => `<div><dt>${esc(term)}</dt><dd class="num">${esc(value)}</dd></div>`).join("")}</dl>
+          <dl class="home-facts">${facts}</dl>
           <div class="home-preview-actions">
             ${plot.remote ? "" : `<button type="button" class="p-btn is-primary home-preview-open" data-home-open-picked="${esc(plot.path)}">Open file</button>`}
             ${share}
-            ${plot.remote || (plot.damage && !input.canDelete) ? "" : `<span class="home-menu-anchor">${moreButtonHtml(name)}${docMenuHtml(plot, input, false)}</span>`}
+            ${download}
           </div>
           <p class="home-preview-hint">Double-click a row to open it</p>
         </aside>`;

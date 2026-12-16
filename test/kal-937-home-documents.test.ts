@@ -20,9 +20,9 @@ it("puts Export list between Documents search and New / Import and keeps Open av
 it("exports the filtered list, with no paths, quoted commas and safe spreadsheet cells", () => {
   const csv = documentListCsv(plots, { sort: "size", dir: "desc", query: "school" });
   expect(csv.split("\r\n")).toEqual([
-    "\uFEFFFile,Project,Last edited,Size (bytes)",
-    '"Hall, ""1""","School","","0"',
-    '"\'=SUM(1)","School","",""',
+    "\uFEFFFile,Project,Created,Last opened,Last edited,Size (bytes),Labels",
+    '"Hall, ""1""","School","","","","0",""',
+    '"\'=SUM(1)","School","","","","",""',
   ]);
 });
 
@@ -31,5 +31,5 @@ it("keeps only the folder name for unlabelled jobs, including legacy desktop pat
     { name: "East.plt", path: "/private/East.plt", jobFolder: "/Users/private/School/" },
     { name: "West.plt", path: "West.plt", jobFolder: "C:\\Users\\private\\Clinic" },
   ], { query: "", sort: "name", dir: "asc" });
-  expect(csv.split("\r\n").slice(1)).toEqual(['"East","School","",""', '"West","Clinic","",""']);
+  expect(csv.split("\r\n").slice(1)).toEqual(['"East","School","","","","",""', '"West","Clinic","","","","",""']);
 });

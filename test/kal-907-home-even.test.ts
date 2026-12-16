@@ -53,16 +53,17 @@ describe("Home's head is one height on every page and while loading", () => {
     for (const [name, html] of Object.entries(pages)) {
       expect(headOf(html), name).toMatch(/<\/h1>\s*<div class="home-count-band">[^]*?<p class="home-count landing-count num">/);
     }
-    expect(bandOf(pages.documents)).toContain("<b>2</b> documents<");
+    // Round 4: the word is "files" in all three apps.
+    expect(bandOf(pages.documents)).toContain("<b>2</b> files<");
     expect(bandOf(pages["documents loading"])).toMatch(/<p class="home-count landing-count num"><\/p>/);
-    expect(bandOf(pages["documents empty"])).toContain("<b>0</b> documents<");
+    expect(bandOf(pages["documents empty"])).toContain("<b>0</b> files<");
     expect(bandOf(pages.projects)).toContain("<b>1</b> project<");
     // Survey's Projects head counts the projects, with one picked too (KAL-907).
     expect(bandOf(pages["a picked project"])).toContain("<b>1</b> project<");
     expect(bandOf(pages["projects loading"])).toMatch(/<p class="home-count landing-count num"><\/p>/);
     expect(bandOf(pages.blocks)).toMatch(/<b>\d+<\/b> blocks?</);
     expect(bandOf(pages.typicals)).toMatch(/<b>\d+<\/b> typicals?</);
-    expect(bandOf(pages.archive)).toContain("<b>2</b> documents<");
+    expect(bandOf(pages.archive)).toContain("<b>2</b> files<");
   });
 
   it("keeps the search in the head on every page that lists something, also while loading", () => {
@@ -107,7 +108,7 @@ describe("the Documents ledger: Survey's rows, with each file's page picture", (
     expect(prop(".home-cols", "height")).toBe("var(--home-cols-h)");
     expect(prop("#app .home-row-main", "min-height")).toBe("calc(var(--home-row-h) - 1px)");
     expect(prop(".home-row", "border-bottom")).toBe("var(--bd-hairline)");
-    expect(prop(".home-doc-grid,\n#app .home-doc-grid", "grid-template-columns")).toBe("var(--home-grid-closed)");
+    expect(prop(".home-doc-grid,\n#app .home-doc-grid", "grid-template-columns")).toBe("var(--home-doc-cols)");
     // Survey's page picture: 30px tall, 17:11 wide up to its 46px cap.
     expect(prop(".home-rows .home-thumb,\n.home-row-main .home-thumb", "width")).toBe("46px");
     expect(prop(".home-rows .home-thumb,\n.home-row-main .home-thumb", "height")).toBe("30px");
@@ -174,7 +175,7 @@ describe("the loading skeleton is the loaded Documents page's shape", () => {
     expect(rule(".sk-home-cols,\n.sk-home-row")).not.toMatch(/grid-template-columns|padding|column-gap/);
     const skeleton = homeLedgerSkeletonHtml();
     expect(skeleton).toContain('class="sk-home-cols home-doc-grid"');
-    expect(skeleton.match(/class="sk-home-row home-doc-grid"/g)?.length).toBeGreaterThan(0);
+    expect(skeleton.match(/class="sk-home-row home-doc-grid is-medium"/g)?.length).toBeGreaterThan(0);
     expect(skeleton).toContain("sk-home-thumb");
     expect(skeleton).toContain("width:46px;height:30px;");
   });

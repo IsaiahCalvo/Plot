@@ -80,8 +80,47 @@ function avatarFill(id: string): string {
   return avatarFills[((hash ^ (hash >>> 16)) >>> 0) % avatarFills.length]!;
 }
 
-/** The rail's Documents fold: which view is picked, each view's count, and whether it is open. */
-export type HomeDocsNav = { readonly view: DocsView; readonly counts: DocsCounts; readonly open: boolean };
+/**
+ * The rail's Documents fold: which view is picked, each view's count, whether
+ * it is open, and (round 4) the Labels group: each label with its count
+ * (null while the list loads) and the labels picked in the Filter.
+ */
+export type HomeDocsNav = {
+  readonly view: DocsView;
+  readonly counts: DocsCounts;
+  readonly open: boolean;
+  readonly labels?: readonly { label: string; count: number }[] | null;
+  readonly pickedLabels?: readonly string[];
+};
+
+// The Labels group's own fold, open by default, kept for the visit (Survey's tagsOpen).
+let labelsOpen = true;
+
+export function homeLabelsOpen(): boolean {
+  return labelsOpen;
+}
+
+export function toggleHomeLabels(): boolean {
+  labelsOpen = !labelsOpen;
+  return labelsOpen;
+}
+
+/**
+ * The Labels group under the views (Survey's HomeNavSection): a 12px chevron
+ * and "Labels" (11/600, muted), then a row per label with its tag glyph and
+ * count, or "No labels yet"; two grey rows while the list loads.
+ */
+function labelsNavHtml(docsNav: HomeDocsNav, onDocuments: boolean): string {
+  const rows = docsNav.labels;
+  const picked = (label: string) => onDocuments && (docsNav.pickedLabels ?? []).some((each) => each.toLowerCase() === label.toLowerCase());
+  const body = rows === null || rows === undefined
+    ? `<div role="status" aria-label="Loading labels…">${[64, 48].map((w) => `<button type="button" tabindex="-1" class="home-nav-row home-nav-item is-label is-pending" aria-hidden="true">${icon("tag", 11)}<span class="home-nav-item-label"><span class="home-nav-pending-bar" style="width:${w}%"></span> </span></button>`).join("")}</div>`
+    : rows.length
+      ? rows.map((row) => `<button type="button" class="home-nav-row home-nav-item is-label" data-home-label-pick="${esc(row.label)}" ${picked(row.label) ? 'aria-current="true"' : ""}>${icon("tag", 11)}<span class="home-nav-item-label">${esc(row.label)}</span><span class="home-nav-count num">${row.count}</span></button>`).join("")
+      : `<div class="home-nav-empty">No labels yet</div>`;
+  return `<button type="button" class="home-nav-row home-nav-group" data-home-labels-fold aria-expanded="${labelsOpen}" aria-controls="home-nav-labels">${icon(labelsOpen ? "chev" : "chevRight", 12)}<span>Labels</span></button>
+        <div id="home-nav-labels" class="home-nav-labels fold${labelsOpen ? "" : " is-shut"}"><div class="fold-in"><div class="home-nav-labels-in" role="group" aria-label="Labels">${body}</div></div></div>`;
+}
 
 /** A count at a row's right end: 11px, even digits; a grey bar while it loads (Survey's NavCount). */
 function navCountHtml(value: number | null, hidden = false): string {
@@ -106,8 +145,8 @@ function documentsNavHtml(current: HomeDestination, docsNav: HomeDocsNav): strin
   const toggle = `<button type="button" class="home-nav-fold-toggle" data-docs-nav-toggle aria-expanded="${open}" aria-controls="home-docs-nav" aria-label="${open ? "Hide document filters" : "Show document filters"}">${icon(open ? "chev" : "chevRight", 12)}</button>`;
   const items = DOCS_VIEWS.map(([id, label]) => {
     const picked = onDocuments && docsNav.view === id;
-    return `<button type="button" class="home-nav-row home-nav-item" data-home-docs-view="${id}" ${picked ? 'aria-current="true"' : ""}><span class="home-nav-item-label">${label}</span>${navCountHtml(docsNav.counts[id])}</button>`;
-  }).join("");
+    return `<button type="button" class="home-nav-row home-nav-item" data-home-docs-view="${id}" ${picked && !(docsNav.pickedLabels ?? []).length ? 'aria-current="true"' : ""}><span class="home-nav-item-label">${label}</span>${navCountHtml(docsNav.counts[id])}</button>`;
+  }).join("") + (docsNav.labels === undefined ? "" : labelsNavHtml(docsNav, onDocuments));
   return `<div class="home-nav-docs-row" data-docs-nav-row>${row}${toggle}</div>
       <div id="home-docs-nav" class="home-nav-docs-fold fold${open ? "" : " is-shut"}" data-docs-nav-fold><div class="fold-in"><div class="home-nav-section" role="group" aria-label="Document filters">${items}</div></div></div>`;
 }

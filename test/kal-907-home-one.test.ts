@@ -1,3 +1,4 @@
+import { homeLedgerColumns } from "../src/shell/home-ledger.ts";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { renderLandingDeskHtml, type LandingPlot } from "../src/sheet/chrome-ui.ts";
@@ -166,7 +167,7 @@ describe("the tab strip, the head and the search are Survey's", () => {
   });
 
   it("bolds the count's number in the body colour, the word muted", () => {
-    expect(renderLandingDeskHtml({ plots: [{ name: "A.plt", path: "A/A.plt" }] })).toContain('<p class="home-count landing-count num"><b>1</b> document</p>');
+    expect(renderLandingDeskHtml({ plots: [{ name: "A.plt", path: "A/A.plt" }] })).toContain('<p class="home-count landing-count num"><b>1</b> file</p>');
     expect(css).toContain(".home-shell .home-count b { color: var(--ink); font-weight: 600; }");
   });
 
@@ -191,18 +192,20 @@ describe("the tab strip, the head and the search are Survey's", () => {
 describe("the Preview pane's foot is Survey's", () => {
   const plot: LandingPlot = { name: "Security.plt", path: "Adelphi/Security.plt", projectName: "Security", projectLabel: "Adelphi", modifiedAt: "2026-12-01T10:00:00Z", bytes: 3100, share: { projectId: "x", suite: null, sheets: 4, devices: 0, revision: "r" } };
 
-  it("says Project · size · pages, then Open file filling the width, Share, the ⋯ in Download's place, and the hint", () => {
+  it("says Project · size · pages, then Open file filling the width, Share, Download, and the hint", () => {
     const pane = docPreviewHtml(plot, { canDelete: true, suite: { sharedIn: () => "" } });
     expect(pane).toContain('<p class="home-preview-meta">Adelphi · 3.1 KB · 4 pages</p>');
     expect(pane).toContain('data-home-preview-close aria-label="Close preview"><svg class="ic" style="width:13px;height:13px"');
-    const foot = pane.slice(pane.indexOf('class="home-preview-actions"'), pane.indexOf("</div>", pane.indexOf("home-menu-anchor")));
-    const order = [...foot.matchAll(/class="(p-btn is-primary home-preview-open|home-icon-btn home-preview-share|home-icon-btn home-row-more)"/g)].map((m) => m[1]);
-    expect(order).toEqual(["p-btn is-primary home-preview-open", "home-icon-btn home-preview-share", "home-icon-btn home-row-more"]);
+    const foot = pane.slice(pane.indexOf('class="home-preview-actions"'), pane.indexOf('class="home-preview-hint"'));
+    const order = [...foot.matchAll(/class="(p-btn is-primary home-preview-open|home-icon-btn home-preview-share(?: home-preview-download)?)"/g)].map((m) => m[1]);
+    expect(order).toEqual(["p-btn is-primary home-preview-open", "home-icon-btn home-preview-share", "home-icon-btn home-preview-share home-preview-download"]);
     expect(pane).toContain(">Open file</button>");
-    expect(pane).toContain('data-suite-share="Adelphi/Security.plt" aria-label="Share"><svg class="ic" style="width:16px;height:16px"');
+    expect(pane).toContain('data-suite-share="Adelphi/Security.plt" aria-label="Share" data-tip="Share"><svg class="ic" style="width:16px;height:16px"');
+    expect(pane).toContain('data-home-download="Adelphi/Security.plt" aria-label="Download" data-tip="Download PDF"><svg class="ic" style="width:16px;height:16px"');
     expect(pane).toMatch(/<\/div>\s*<p class="home-preview-hint">Double-click a row to open it<\/p>/);
-    // Signed out there is no Share: Open file and the ⋯.
-    expect(docPreviewHtml(plot, { canDelete: true })).not.toContain("home-preview-share");
+    // Signed out there is no Share: Open file and Download.
+    expect(docPreviewHtml(plot, { canDelete: true })).not.toContain("data-suite-share");
+    expect(docPreviewHtml(plot, { canDelete: true })).toContain("data-home-download");
   });
 
   it("sizes the foot as Survey's: 28px Open file, 28 by 28 buttons with 16px glyphs, 8px apart, 14px under the facts", () => {
@@ -239,9 +242,11 @@ describe("narrow windows follow Survey's rules", () => {
     expect(readFileSync("src/main.ts", "utf8")).not.toContain("(max-width: 489px)");
   });
 
-  it("drops Size at a 620px list and Project at 480px, as Survey's", () => {
-    expect(css).toMatch(/@container \(max-width: 620px\) \{[^}]*--home-grid-mid[^]*?home-c-size \{ display: none; \}/);
-    expect(css).toMatch(/@container \(max-width: 480px\) \{[^}]*--home-grid-narrow[^]*?home-c-project \{ display: none; \}/);
+  it("drops columns one at a time as the list narrows, in Survey's order (round 4: homeLedgerColumns)", () => {
+    expect(homeLedgerColumns({ width: 2000 }).keys).toEqual(["project", "opened", "edited", "size", "labels"]);
+    // 32 + 36 + 2 + 54 + 160 + 120 + 108 + 110 + 72 + 156 = 850: Size goes first, then Project.
+    expect(homeLedgerColumns({ width: 849 }).keys).toEqual(["project", "opened", "edited", "labels"]);
+    expect(homeLedgerColumns({ width: 700 }).keys).toEqual(["opened", "edited", "labels"]);
   });
 });
 

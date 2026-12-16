@@ -40,10 +40,13 @@ import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, 
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { openSaveJobTemplate } from "./shell/job-template-save.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTemplateStartHtml, pickedJobTemplate, pickHomeTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
-import { bindHomeLibrary, homeProjects, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
+import { bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
+import { docName } from "./shell/home-docs.ts";
 import { docsNavHasActive, docsNavOpenNow, docsViewCounts, inDocsView, PHONE_DEVICE_QUERY, previewPaneFits, readDocsView, toggleDocsNav, type DocsView } from "./shell/home-docs-nav.ts";
 import { icon } from "./shell/icons.ts";
 import { fillHomePreviews, homePagePicture } from "./shell/home-preview.ts";
+import { addLabels, allLabels, homeLedgerColumns, labelCounts, labelPopoverHtml, NO_FILTER, nextSelection, parseLabelInput, passesFilter, readColumns, readListView, removeLabel, toggleColumn, writeColumns, writeListView, densityRow, hasLabel, type EditedWithin, type HomeColumn, type HomeDensity, type HomeFilter, type LabelBook } from "./shell/home-ledger.ts";
+import { docKey, markOpened, markOwner, readLabelBook, readOpened, writeLabelBook } from "./shell/home-marks.ts";
 import { showHomeImport } from "./shell/home-import.ts";
 import { showHomeProjectAccess } from "./shell/home-project-access.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
@@ -1142,6 +1145,37 @@ const landingView: { sort: LandingSort; dir: LandingSortDir; query: string; proj
   sort: "saved", dir: "desc", query: "", projectQuery: "", destination: homeProjectId(window.location.search) ? "projects" : "documents", projectId: homeProjectId(window.location.search),
   picked: null, previewClosed: false, docsView: "all",
 };
+/**
+ * KAL-907 round 4: Home's columns and view (kept per device), the Filter
+ * (Show is landingView.docsView; projects, labels and Edited here, for the
+ * visit), Select mode with what is ticked (by row key), and the list's last
+ * width, so the first paint already drops the columns that do not fit.
+ */
+const homeExtras = {
+  columns: readColumns() as HomeColumn[],
+  density: readListView() as HomeDensity,
+  filter: NO_FILTER as HomeFilter,
+  filterOpen: false,
+  selectMode: false,
+  selected: new Set<string>(),
+  anchor: null as string | null,
+  /** The list's content width on Documents and on a picked project, as last measured (0 until then). */
+  listWidth: { documents: 0, projects: 0 },
+  labelsOpenFor: null as { keys: string[]; at: DOMRect; back: HTMLElement | null } | null,
+};
+/** This person's labels, read once per account and kept in memory if the browser keeps no storage. */
+let labelCache: { owner: string; book: LabelBook } | null = null;
+function labelBook(): LabelBook {
+  const owner = markOwner(suiteState());
+  if (labelCache?.owner !== owner) labelCache = { owner, book: readLabelBook(owner) };
+  return labelCache.book;
+}
+function saveLabelBook(book: LabelBook): void {
+  const owner = markOwner(suiteState());
+  labelCache = { owner, book };
+  if (!writeLabelBook(owner, book)) sayNow("This browser keeps no storage, so the labels last only for this visit.", "error");
+}
+
 /** The Project New Document makes its job in; null for New Project (KAL-907: both buttons show on Projects). */
 let createIn: string | null = null;
 let pendingWalk = readWalkTransfer(window.location.search);
@@ -1194,18 +1228,45 @@ function landingScope() {
     for (const doc of documents) if (doc.homeProjectId === local.id) doc.projectLabel = local.name;
   }
   const selectedProject = projects.find((project) => project.id === landingView.projectId);
+  // KAL-907 round 4: each document's labels and Last opened, this person's, from this device (home-marks.ts).
+  const owner = markOwner(suiteState());
+  const book = labelBook();
+  const opened = readOpened(owner);
+  for (const doc of documents) {
+    const key = docKey(doc);
+    doc.labels = book[key] ?? [];
+    if (opened[key]) doc.openedAt = opened[key];
+  }
   // The rail's Documents fold (KAL-907 round 3): All files, Shared by me and Shared with me, from the
   // Kal Voe projects' roles Plot already reads (home-docs-nav.ts).
   const sharing = suiteState().projects;
   const docsView = landingView.destination === "documents" ? landingView.docsView : "all";
   const docsCounts = docsViewCounts(state.plotsListed || documents.length ? documents : null, sharing);
+  const filter = homeExtras.filter;
   const plots = landingView.destination === "archive" ? state.plots.filter((plot) => archived.has(plot.path))
-    : landingView.destination === "documents" ? documents.filter((plot) => inDocsView(plot, docsView, sharing)) : documents.filter((plot) => plot.homeProjectId === landingView.projectId);
+    : landingView.destination === "documents"
+      ? documents.filter((plot) => inDocsView(plot, docsView, sharing) && passesFilter({ projectKey: plot.homeProjectId, labels: plot.labels ?? [], modifiedAt: plot.modifiedAt }, filter))
+      : documents.filter((plot) => plot.homeProjectId === landingView.projectId);
+  // What the Filter offers: the projects that hold files ("Not in a project" for the ones in none) and the labels in use.
+  const labelsOf = new Map(documents.map((doc) => [docKey(doc), doc.labels ?? []] as const));
+  const labelRows = labelCounts(labelsOf, [...labelsOf.keys()]);
+  const filterProjects = [...projects]
+    .filter((project) => project.count > 0 || filter.projects.includes(project.id))
+    .map((project) => ({ key: project.id, name: project.id === LOCAL_DRAWINGS ? "Not in a project" : project.name }))
+    .sort((a, b) => Number(a.key === LOCAL_DRAWINGS) - Number(b.key === LOCAL_DRAWINGS) || a.name.localeCompare(b.name));
+  // Select mode keeps only rows still in the list.
+  if (homeExtras.selectMode && landingView.destination === "documents" && state.plotsListed) {
+    const keys = new Set(plots.filter((plot) => !plot.remote).map((plot) => docKey(plot)));
+    for (const key of homeExtras.selected) if (!keys.has(key)) homeExtras.selected.delete(key);
+  }
   const listTitle = landingView.destination === "documents" || selectedProject ? "Documents" as const : "Projects" as const;
   const projectMessage = landingView.projectId && !selectedProject ? homeProjectMessage(suiteState()) : null;
   return {
     profile: suiteState(), account: { ...account, afterHtml: "" }, projects, selectedProject, plots, listTitle, projectMessage, loadingWalk, openPath: state.openPath,
-    docsView, docsCounts, docsNavOpen: docsNavOpenNow(docsNavHasActive(docsView)),
+    docsView, docsCounts, docsNavOpen: docsNavOpenNow(docsNavHasActive(docsView, landingView.destination === "documents" && filter.labels.length ? filter.labels[0]! : null)),
+    extras: { columns: homeExtras.columns, listWidth: ledgerWidthNow(landingView.destination === "projects" ? "projects" : "documents"), density: homeExtras.density, selectMode: homeExtras.selectMode && landingView.destination === "documents", selected: homeExtras.selected },
+    filter, filterOpen: homeExtras.filterOpen && landingView.destination === "documents", filterProjects,
+    labelsInUse: allLabels(labelsOf), labelRows: state.plotsListed || documents.length ? labelRows : null,
     crossAppAssets: selectedShared && projectAssets?.key === `${suiteState().email}:${selectedShared.id}` ? projectAssets.rows : [],
     transferToReview: Boolean(state.plotsListed && pendingTransfer && selectedShared?.id === pendingTransfer.projectId && suiteState().online),
     projectReadOnly: Boolean(selectedShared && !canEditSuiteProject(selectedShared)),
@@ -1272,6 +1333,8 @@ function pickDocsView(view: DocsView): void {
   landingView.destination = "documents";
   landingView.projectId = null;
   landingView.docsView = view;
+  // A view picked in the rail stands alone, as Survey's: a label picked there lets go.
+  homeExtras.filter = { ...homeExtras.filter, labels: [] };
   landingView.query = "";
   landingView.picked = null;
   landingView.previewClosed = false;
@@ -1307,6 +1370,12 @@ function bindHomeRows(root: ParentNode): void {
     const path = button.dataset.homePick ?? "";
     button.addEventListener("click", (event) => {
       if (!path || state.busy) return;
+      // Select mode (KAL-907 round 4): a click ticks the row, Shift ticks the run from the last one.
+      if (homeExtras.selectMode && landingView.destination === "documents") {
+        tickHomeRow(path, event.shiftKey);
+        renderKeeping(`[data-home-pick="${CSS.escape(path)}"]`);
+        return;
+      }
       if (opensOnTap(event) || landingView.destination === "projects" && event.detail > 1) {
         void openExisting(path);
         return;
@@ -1323,11 +1392,16 @@ function bindHomeRows(root: ParentNode): void {
       if (landingView.picked !== path || landingView.previewClosed) pickHomeDocument(path);
     });
     button.addEventListener("dblclick", () => {
-      if (path && !state.busy) void openExisting(path);
+      if (path && !state.busy && !(homeExtras.selectMode && landingView.destination === "documents")) void openExisting(path);
     });
     button.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" || !path) return;
       event.preventDefault();
+      if (homeExtras.selectMode && landingView.destination === "documents") {
+        tickHomeRow(path, event.shiftKey);
+        renderKeeping(`[data-home-pick="${CSS.escape(path)}"]`);
+        return;
+      }
       void openExisting(path);
     });
   });
@@ -1456,9 +1530,10 @@ async function deleteStoredPlot(filePath: string, name: string): Promise<void> {
 function redrawLandingRows(): void {
   const results = document.querySelector<HTMLElement>("[data-landing-results]");
   if (!results) return;
-  const { plots, listTitle, selectedProject, crossAppAssets, projectReadOnly } = landingScope();
+  const { plots, listTitle, selectedProject, crossAppAssets, projectReadOnly, extras } = landingScope();
   const picked = document.querySelector<HTMLElement>("[data-home-preview] [data-home-open-picked]")?.dataset.homeOpenPicked ?? landingView.picked;
-  results.innerHTML = renderLandingResultsHtml(plots, { ...landingView, listTitle, picked, openPath: state.openPath, projectId: selectedProject?.id, crossAppAssets, projectReadOnly }, landingRows(), state.canDeletePlots);
+  const inProject = results.classList.contains("home-project-files");
+  results.innerHTML = renderLandingResultsHtml(plots, { ...landingView, listTitle, picked, openPath: state.openPath, projectId: selectedProject?.id, crossAppAssets, projectReadOnly, extras: inProject ? { ...extras, selectMode: false } : extras }, landingRows(), state.canDeletePlots);
   bindOpenRows(results);
   bindHomeRows(results);
   bindShareButtons(results);
@@ -1720,6 +1795,342 @@ async function importHomePackage(file: File, surveyCopy?: { transfer: NonNullabl
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* KAL-907 round 4: Filter, Select mode, labels, views, Download        */
+/* ------------------------------------------------------------------ */
+
+/** Paint again and put the focus back on the control that had it (the paint makes new elements). */
+function renderKeeping(selector: string | null): void {
+  render();
+  if (selector) document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+}
+
+function focusSelector(element: Element | null): string | null {
+  if (!(element instanceof HTMLElement)) return null;
+  for (const name of ["data-home-filter-show", "data-home-filter-edited", "data-home-filter-project", "data-home-filter-column", "data-home-filter-label", "data-home-check", "data-home-label-pick"]) {
+    const value = element.getAttribute(name);
+    if (value !== null) return `[${name}="${CSS.escape(value)}"]`;
+  }
+  for (const name of ["data-home-filter-button", "data-home-select", "data-home-select-all", "data-home-check-all", "data-home-view-button", "data-home-filter-clear"]) {
+    if (element.hasAttribute(name)) return `[${name}]`;
+  }
+  return null;
+}
+
+/** The documents Select mode acts on, in the list's order: the rows ticked. */
+function selectedHomeDocs(): LandingPlot[] {
+  return landingScope().plots.filter((plot) => !plot.remote && homeExtras.selected.has(docKey(plot)));
+}
+
+function homeOrder(): string[] {
+  const rows = [...document.querySelectorAll<HTMLElement>("[data-home-check], [data-home-pick]")];
+  const keys: string[] = [];
+  for (const row of rows) {
+    const key = row.dataset.homeCheck ?? row.dataset.homePick;
+    if (key && !keys.includes(key)) keys.push(key);
+  }
+  return keys;
+}
+
+function setSelectMode(on: boolean): void {
+  homeExtras.selectMode = on;
+  homeExtras.selected = new Set();
+  homeExtras.anchor = null;
+  homeExtras.filterOpen = false;
+}
+
+/** A tick in Select mode: one row, or with Shift the run from the last one ticked. */
+function tickHomeRow(key: string, shift: boolean): void {
+  const next = nextSelection({ order: homeOrder(), selected: homeExtras.selected, anchor: homeExtras.anchor, id: key, mode: shift ? "range" : "toggle" });
+  homeExtras.selected = next.selected;
+  homeExtras.anchor = next.anchor;
+}
+
+let homeDownloading = false;
+/**
+ * Download from Home: the drawing PDF, the whole set as Issue prints it
+ * (every Page, packed), made here without opening the job. Several files go
+ * one after another, each its own PDF, as Survey's.
+ */
+async function downloadHomeDocuments(paths: readonly string[]): Promise<void> {
+  if (!paths.length || homeDownloading) return;
+  homeDownloading = true;
+  let done = 0;
+  try {
+    for (const path of paths) {
+      const plot = state.plots.find((each) => each.path === path);
+      const name = plot ? docName(plot) : fileNameFromRelativePath(path).replace(/\.plt$/i, "");
+      sayNow(paths.length > 1 ? `Making ${name}'s PDF (${done + 1} of ${paths.length})…` : `Making ${name}'s PDF…`);
+      const opened = await api<PlotResponse>("/api/plots/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) });
+      const rooms = await roomsForBlankLocations(opened.document).catch(() => []);
+      const printed = withLockedCopies(withRoomsFilled(opened.document, rooms), (copy) => withRoomsFilled(copy, rooms));
+      await Promise.all([vendorArtReady(), loadArt()]);
+      const bytes = await packPdf(await renderIssuePdf(printed, { kind: "all" }));
+      downloadBytes(bytes, `${name.replace(/[<>:"/\\|?*]/g, "-").trim() || "Plot"}.pdf`, "application/pdf");
+      done += 1;
+    }
+    sayNow(done === 1 ? "Downloaded the PDF" : `Downloaded ${done} PDFs`);
+  } catch (error) {
+    sayNow(error instanceof Error ? `Plot couldn't make the PDF: ${error.message}` : "Plot couldn't make the PDF. Try again.", "error");
+  } finally {
+    homeDownloading = false;
+  }
+}
+
+/** The label popover (Survey's TagPopover), over the page at the button that opened it. */
+function paintLabelPopover(): void {
+  document.querySelectorAll("[data-home-label-layer]").forEach((layer) => layer.remove());
+  const open = homeExtras.labelsOpenFor;
+  if (!open || state.document) return;
+  const book = labelBook();
+  const known = allLabels(new Map(Object.entries(book)));
+  const plots = landingScope().plots;
+  const names = open.keys.map((key) => plots.find((plot) => docKey(plot) === key)).filter((plot): plot is LandingPlot => Boolean(plot)).map((plot) => docName(plot));
+  const title = open.keys.length === 1 ? names[0] ?? "This document" : `${open.keys.length} documents`;
+  const layer = document.createElement("div");
+  layer.className = "home-pop-layer";
+  layer.setAttribute("data-home-label-layer", "");
+  layer.innerHTML = labelPopoverHtml({ title, known, on: (label) => open.keys.length > 0 && open.keys.every((key) => hasLabel(book[key], label)) });
+  document.body.append(layer);
+  const pop = layer.querySelector<HTMLElement>("[data-home-label-pop]")!;
+  const width = pop.offsetWidth || 300;
+  const height = pop.offsetHeight || 200;
+  let top = open.at.bottom + 6;
+  if (top + height > window.innerHeight - 8) top = Math.max(8, open.at.top - height - 6);
+  const left = Math.max(8, Math.min(open.at.left, window.innerWidth - width - 8));
+  pop.style.top = `${Math.round(top)}px`;
+  pop.style.left = `${Math.round(left)}px`;
+  const input = pop.querySelector<HTMLInputElement>("input")!;
+  const add = pop.querySelector<HTMLButtonElement>("button[type=submit]")!;
+  input.addEventListener("input", () => { add.disabled = parseLabelInput(input.value).length === 0; });
+  pop.querySelector("form")!.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const labels = parseLabelInput(input.value);
+    if (!labels.length) return;
+    saveLabelBook(addLabels(labelBook(), open.keys, labels));
+    render();
+    paintLabelPopover();
+    document.querySelector<HTMLInputElement>("[data-home-label-pop] input")?.focus();
+  });
+  pop.addEventListener("click", (event) => {
+    const chip = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-home-label-toggle]") : null;
+    const label = chip?.dataset.homeLabelToggle;
+    if (!label) return;
+    const on = chip.getAttribute("aria-pressed") === "true";
+    saveLabelBook(on ? removeLabel(labelBook(), open.keys, label) : addLabels(labelBook(), open.keys, [label]));
+    render();
+    paintLabelPopover();
+    document.querySelector<HTMLElement>(`[data-home-label-toggle="${CSS.escape(label)}"]`)?.focus();
+  });
+  pop.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeLabelPopover(true);
+    }
+  });
+  if (!pop.contains(document.activeElement)) requestAnimationFrame(() => input.focus({ preventScroll: true }));
+}
+
+function closeLabelPopover(refocus: boolean): void {
+  const back = homeExtras.labelsOpenFor?.back ?? null;
+  homeExtras.labelsOpenFor = null;
+  document.querySelectorAll("[data-home-label-layer]").forEach((layer) => layer.remove());
+  if (refocus) {
+    const selector = back?.dataset.homeLabels ? `[data-home-labels="${CSS.escape(back.dataset.homeLabels)}"]` : back?.hasAttribute("data-home-bulk-labels") ? "[data-home-bulk-labels]" : null;
+    (selector ? document.querySelector<HTMLElement>(selector) : null)?.focus({ preventScroll: true });
+  }
+}
+
+function openLabelPopover(keys: string[], from: HTMLElement): void {
+  if (!keys.length) return;
+  closeHomeMenus();
+  // A menu item has gone with its menu: the popover opens at the row's ⋯ instead.
+  const anchor = from.closest(".home-menu") ? from.closest(".home-row, .home-tile, .home-menu-anchor")?.querySelector<HTMLElement>("[data-home-menu]") ?? from : from;
+  homeExtras.labelsOpenFor = { keys, at: anchor.getBoundingClientRect(), back: anchor };
+  paintLabelPopover();
+}
+
+let homeExtrasWatch = false;
+/** Once: a press outside the Filter or label popover closes it; Escape closes it, or leaves Select mode. */
+function watchHomeExtras(): void {
+  if (homeExtrasWatch) return;
+  homeExtrasWatch = true;
+  document.addEventListener("pointerdown", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (homeExtras.labelsOpenFor && !target?.closest("[data-home-label-layer], [data-home-labels], [data-home-bulk-labels]")) closeLabelPopover(false);
+    if (homeExtras.filterOpen && !target?.closest(".home-filter-anchor")) {
+      homeExtras.filterOpen = false;
+      if (!state.document) render();
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || state.document) return;
+    if (homeExtras.filterOpen) {
+      homeExtras.filterOpen = false;
+      renderKeeping("[data-home-filter-button]");
+      return;
+    }
+    if (document.querySelector(".home-menu:not([hidden])")) return;
+    if (homeExtras.selectMode && !document.querySelector("dialog[open], [role=dialog][aria-modal=true]")) {
+      setSelectMode(false);
+      renderKeeping("[data-home-select]");
+    }
+  });
+}
+
+/**
+ * The list's width for its columns: as measured, or before the first
+ * measure a guess from the window (the rail, the page's sides, and on
+ * Documents the Preview's share; on Projects the 260px project list), so the
+ * first paint already leaves out what will not fit.
+ */
+function ledgerWidthNow(page: "documents" | "projects"): number | undefined {
+  const measured = homeExtras.listWidth[page];
+  if (measured) return measured;
+  if (typeof window === "undefined" || window.matchMedia?.(PHONE_DEVICE_QUERY).matches) return undefined;
+  const card = window.innerWidth - 168 - 16 - 2;
+  if (page === "projects") return Math.max(0, card - 260 - 8 - 2);
+  const preview = !landingView.previewClosed && !homeExtras.selectMode && previewPaneFits(card);
+  return Math.max(0, Math.floor(preview ? (card * 2.2) / 3.2 - 1 : card));
+}
+
+/** The list's width picks its columns (Survey's homeLedgerColumns): a paint of the rows when a column comes or goes. */
+let ledgerObserver: ResizeObserver | null = null;
+function watchLedgerWidth(): void {
+  ledgerObserver?.disconnect();
+  const page = landingView.destination === "projects" ? "projects" : "documents";
+  const list = document.querySelector<HTMLElement>(page === "projects" ? ".home-project-files" : ".home-ledger .home-ledger-list");
+  if (!list || typeof ResizeObserver === "undefined") return;
+  ledgerObserver = new ResizeObserver((entries) => {
+    const width = Math.round(entries[0]?.contentRect.width ?? 0);
+    if (!width || width === homeExtras.listWidth[page]) return;
+    const thumb = densityRow(homeExtras.density).thumb;
+    const before = homeLedgerColumns({ width: ledgerWidthNow(page), visible: homeExtras.columns, thumb }).keys.join(" ");
+    homeExtras.listWidth[page] = width;
+    const after = homeLedgerColumns({ width, visible: homeExtras.columns, thumb }).keys.join(" ");
+    if (before !== after && homeExtras.density !== "tiles") redrawLandingRows();
+  });
+  ledgerObserver.observe(list);
+}
+
+/** Home's round-4 controls: one click and one change listener on the page, bound after each paint. */
+function bindHomeExtras(): void {
+  watchHomeExtras();
+  watchLedgerWidth();
+  if (homeExtras.labelsOpenFor) paintLabelPopover();
+  const layout = document.querySelector<HTMLElement>("[data-empty-desk] .landing-layout");
+  if (!layout) return;
+  layout.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    const filterLabel = target.closest<HTMLElement>("[data-home-filter-label]")?.dataset.homeFilterLabel;
+    const check = target.closest<HTMLElement>("[data-home-check]")?.dataset.homeCheck;
+    const labelsKey = target.closest<HTMLElement>("[data-home-labels]");
+    const density = target.closest<HTMLElement>("[data-home-density]")?.dataset.homeDensity as HomeDensity | undefined;
+    const download = target.closest<HTMLElement>("[data-home-download]")?.dataset.homeDownload;
+    const railLabel = target.closest<HTMLElement>("[data-home-label-pick]")?.dataset.homeLabelPick;
+    const keep = focusSelector(target.closest("button, input"));
+    if (target.closest("[data-home-filter-button]")) {
+      homeExtras.filterOpen = !homeExtras.filterOpen;
+      render();
+      const pop = document.querySelector<HTMLElement>("[data-home-filter-pop]");
+      (pop?.querySelector<HTMLElement>("input:checked, input:not(:disabled), button") ?? document.querySelector<HTMLElement>("[data-home-filter-button]"))?.focus({ preventScroll: true });
+    } else if (filterLabel) {
+      const on = hasLabel(homeExtras.filter.labels, filterLabel);
+      homeExtras.filter = { ...homeExtras.filter, labels: on ? homeExtras.filter.labels.filter((each) => each.toLowerCase() !== filterLabel.toLowerCase()) : [...homeExtras.filter.labels, filterLabel] };
+      landingView.picked = null;
+      renderKeeping(keep);
+    } else if (target.closest("[data-home-filter-clear]")) {
+      homeExtras.filter = NO_FILTER;
+      landingView.docsView = "all";
+      landingView.picked = null;
+      renderKeeping(homeExtras.filterOpen ? "[data-home-filter-pop] input" : "[data-home-filter-button]");
+    } else if (target.closest("[data-home-select]")) {
+      setSelectMode(!homeExtras.selectMode);
+      renderKeeping("[data-home-select]");
+    } else if (target.closest("[data-home-select-all]")) {
+      const keys = landingScope().plots.filter((plot) => !plot.remote).map((plot) => docKey(plot));
+      homeExtras.selected = keys.every((key) => homeExtras.selected.has(key)) ? new Set() : new Set(keys);
+      renderKeeping("[data-home-select-all]");
+    } else if (target.closest("[data-home-check-all]")) {
+      const keys = landingScope().plots.filter((plot) => !plot.remote).map((plot) => docKey(plot));
+      homeExtras.selected = keys.every((key) => homeExtras.selected.has(key)) ? new Set() : new Set(keys);
+      renderKeeping("[data-home-check-all]");
+    } else if (check) {
+      event.stopPropagation();
+      tickHomeRow(check, (event as MouseEvent).shiftKey);
+      renderKeeping(keep);
+    } else if (target.closest("[data-home-bulk-download]")) {
+      void downloadHomeDocuments(selectedHomeDocs().map((plot) => plot.path));
+    } else if (target.closest("[data-home-bulk-labels]")) {
+      openLabelPopover(selectedHomeDocs().map((plot) => docKey(plot)), target.closest<HTMLElement>("[data-home-bulk-labels]")!);
+    } else if (target.closest("[data-home-bulk-archive]")) {
+      const docs = selectedHomeDocs();
+      try {
+        for (const plot of docs) updateArchive(plot.path, true);
+      } catch {
+        sayNow("Plot couldn't archive these documents.", "error");
+        return;
+      }
+      homeExtras.selected = new Set();
+      sayNow(docs.length === 1 ? `Archived ${docName(docs[0]!)}` : `Archived ${docs.length} documents`);
+      render();
+    } else if (labelsKey && !target.closest("[data-home-label-layer]")) {
+      event.stopPropagation();
+      const key = labelsKey.dataset.homeLabels!;
+      if (homeExtras.labelsOpenFor?.keys.length === 1 && homeExtras.labelsOpenFor.keys[0] === key && !labelsKey.closest(".home-menu")) closeLabelPopover(false);
+      else openLabelPopover([key], labelsKey);
+    } else if (density) {
+      homeExtras.density = density;
+      writeListView(density);
+      closeHomeMenus();
+      renderKeeping("[data-home-view-button]");
+    } else if (download) {
+      void downloadHomeDocuments([download]);
+    } else if (railLabel) {
+      const only = homeExtras.filter.labels.length === 1 && hasLabel(homeExtras.filter.labels, railLabel);
+      homeExtras.filter = { ...homeExtras.filter, labels: only ? [] : [railLabel] };
+      if (landingView.destination !== "documents") {
+        landingView.destination = "documents";
+        landingView.projectId = null;
+        const url = new URL(window.location.href);
+        url.searchParams.delete("project");
+        window.history.replaceState(null, "", url);
+      }
+      landingView.picked = null;
+      landingView.previewClosed = false;
+      renderKeeping(`[data-home-label-pick="${CSS.escape(railLabel)}"]`);
+    } else if (target.closest("[data-home-labels-fold]")) {
+      const open = toggleHomeLabels();
+      const toggle = target.closest<HTMLElement>("[data-home-labels-fold]")!;
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.querySelector("svg")?.replaceWith(document.createRange().createContextualFragment(icon(open ? "chev" : "chevRight", 12)));
+      document.getElementById("home-nav-labels")?.classList.toggle("is-shut", !open);
+    }
+  });
+  layout.addEventListener("change", (event) => {
+    const input = event.target instanceof HTMLInputElement ? event.target : null;
+    if (!input?.closest("[data-home-filter-pop]")) return;
+    const keep = focusSelector(input);
+    if (input.dataset.homeFilterShow !== undefined) {
+      landingView.docsView = readDocsView(input.value);
+    } else if (input.dataset.homeFilterEdited !== undefined) {
+      homeExtras.filter = { ...homeExtras.filter, edited: input.value as EditedWithin };
+    } else if (input.dataset.homeFilterProject !== undefined) {
+      const key = input.value;
+      homeExtras.filter = { ...homeExtras.filter, projects: input.checked ? [...homeExtras.filter.projects.filter((each) => each !== key), key] : homeExtras.filter.projects.filter((each) => each !== key) };
+    } else if (input.dataset.homeFilterColumn !== undefined && input.value !== "file") {
+      homeExtras.columns = toggleColumn(homeExtras.columns, input.value as HomeColumn);
+      writeColumns(homeExtras.columns);
+    } else {
+      return;
+    }
+    landingView.picked = null;
+    renderKeeping(keep);
+  });
+}
+
 function bindHome(): void {
   if (new URLSearchParams(window.location.search).has("job")) queueMicrotask(() => void openLinkedSharedJob());
   const scope = landingScope();
@@ -1789,6 +2200,9 @@ function bindHome(): void {
     } else if (target?.closest("[data-home-retry-templates]")) {
       void refreshJobTemplates();
     } else if (view || project) {
+      // Another page leaves Select mode and shuts the Filter (KAL-907 round 4).
+      if (view) setSelectMode(false);
+      if (view?.dataset.homeView === "documents") homeExtras.filter = { ...homeExtras.filter, labels: [] };
       landingView.destination = (view?.dataset.homeView ?? "projects") as HomeDestination;
       // The Documents row itself is All files (Survey's); a view is picked under it.
       landingView.docsView = "all";
@@ -3759,6 +4173,7 @@ function bind(): void {
   watchHomeMenus();
   bindLandingTools();
   bindHome();
+  if (!state.document) bindHomeExtras();
   bindHomeLibrary(document);
   if (!state.document) fillHomePreviews(document);
   bindSuiteLanding(document);
@@ -9755,6 +10170,8 @@ async function openJob(relativePath: string): Promise<void> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ path: relativePath }),
     });
+    // Home's Last opened, this person's, on this device (KAL-907 round 4).
+    markOpened(markOwner(suiteState()), relativePath);
     // A job opens with nothing picked, so the right panel starts on the Sheet.
     state.document = withoutPhoneSchedule(applyAction({ document: opened.document, action: { type: "clearSelection" } }));
     // Once per job: typed page numbers in notes are looked at after it is on screen (notes-live-pane.ts).
