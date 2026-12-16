@@ -58,7 +58,7 @@ Single-context repo. Glossary is `CONTEXT.md`. ADRs will live in `docs/adr/` whe
 
 ## Checks and repo weight
 
-- Every pull request runs `.github/workflows/checks.yml`: typecheck, build, and the test files it adds or edits. The whole suite runs when the pull request is not a draft, or carries the label `full tests`, or when someone starts the workflow by hand. The repo is private and GitHub bills the minutes, so do not widen this without doing the sums in that file.
+- Every pull request runs `.github/workflows/checks.yml`: typecheck, build, and the test files it adds or edits. The whole suite runs when the pull request is not a draft, or carries the label `full tests`, or when someone starts the workflow by hand. The repo is public, so GitHub bills no minutes, but a whole-suite run holds five of the account's 20 job slots (shared with Survey and Walkthru) for about 15 minutes, so do not widen this without doing the sums in that file.
 - Commit a screenshot only when a doc shows it, and delete a one-off look script once no doc, test or note names it. See `docs/ui/PICTURES.md`.
 
 ## Learned User Preferences
