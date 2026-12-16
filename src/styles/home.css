@@ -88,7 +88,7 @@
   color: var(--ink-muted);
   font: inherit;
   font-size: 12px;
-  line-height: 17px;
+  line-height: 1.4;
   text-align: left;
   cursor: pointer;
   transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
@@ -99,6 +99,96 @@
 #app .home-nav-row[aria-current="page"] { background: var(--fill-2); color: var(--ink); cursor: default; }
 #app .home-nav-row:active { background: var(--pressed-ground); }
 #app .home-nav-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+/* KAL-907 round 3 (Dec 16): the Documents fold, Survey's (hub.css
+   .nav-docs-row / .nav-docs-fold, homeLibrary.css .home-nav-section). The
+   row keeps its look; its right end holds the All files count while folded
+   (11px, muted, even digits) and a 24px chevron button (12px glyph) laid over
+   the row's 30px right padding. The fold pulls up by the rail's 2px gap and
+   puts it back inside, so the rows below sit where they would with no fold,
+   open or shut. It glides on --motion-collapse (fold.css). */
+.home-nav-docs-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#app .home-nav-docs-row > .home-nav-row { padding-right: 30px; }
+
+.home-nav-count {
+  flex: none;
+  margin-left: auto;
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-nav-count[hidden] { display: none; }
+
+/* Loading: a grey bar the size of a digit, never a 0 that changes (Survey's NavCount). */
+.home-nav-count.is-pending {
+  width: 10px;
+  height: 8px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: .18;
+}
+
+#app .home-nav-fold-toggle {
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: -12px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
+}
+
+#app .home-nav-fold-toggle:hover { background: var(--hover-ground); color: var(--ink); }
+#app .home-nav-fold-toggle:active { background: var(--pressed-ground); transition: none; }
+#app .home-nav-fold-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+.home-nav-docs-fold { min-width: 0; margin-top: -2px; }
+
+.home-nav-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  margin: 0 0 6px;
+  padding-top: 2px;
+}
+
+#app .home-nav-row.home-nav-item { gap: 6px; padding-left: 30px; }
+
+.home-nav-item-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#app .home-nav-item[aria-current="true"] { background: var(--fill-2); color: var(--ink); }
+
+/* One highlight at a time: with the fold open, the picked view carries the
+   fill and Documents above it reads as the open heading, bright and bold
+   with no fill. Folded shut, Documents takes the fill again. */
+#app .home-nav-docs-row:has(+ .home-nav-docs-fold:not(.is-shut) .home-nav-item[aria-current="true"]) > .home-nav-row[aria-current="page"] {
+  background: transparent;
+  font-weight: 600;
+}
+
+/* With a shared view picked, Documents itself goes back to All files, so it takes a press. */
+#app .home-nav-docs-row:has(+ .home-nav-docs-fold .home-nav-item:not([data-home-docs-view="all"])[aria-current="true"]) > .home-nav-row { cursor: pointer; }
 
 .home-side-foot {
   display: flex;
@@ -128,11 +218,18 @@
    one height on every page and in every state (KAL-907). */
 .home-head {
   display: flex;
-  align-items: flex-start;
+  /* Survey's header lines the title up with the search's words (baseline),
+     on every page, so the title and the cards sit at one height everywhere. */
+  align-items: baseline;
   justify-content: space-between;
   gap: 14px;
   padding: 12px 18px 8px;
 }
+
+/* A page with nothing on the right (Archive) has no search to line up with:
+   Survey drops its title the 3.5px the baseline would have, so the cards
+   start where they do on every other page. */
+.home-head:not(:has(.home-head-actions > *)) { padding-top: 15.5px; }
 
 .home-shell .landing-title {
   margin: 0;
@@ -152,6 +249,8 @@
   margin-top: 6px;
   min-width: 0;
 }
+
+.home-shell .home-count b { color: var(--ink); font-weight: 600; }
 
 .home-shell .home-count {
   margin: 0;
@@ -210,9 +309,29 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   height: 100%;
+  container-type: inline-size;
 }
 
-.home-ledger.has-preview { grid-template-columns: minmax(0, 2.2fr) minmax(280px, 1fr); }
+/* Survey's card (DocumentsLedger.jsx, hub.css .documents-desktop-card): the
+   list and the pane split 2.2 : 1, the pane never under a third of the
+   card's 3.2 parts. */
+.home-ledger.has-preview { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); }
+.home-ledger.has-preview > .home-preview { min-width: calc(100cqw / 3.2); }
+
+/* KAL-907 6(b): a card too narrow for the list and the pane side by side
+   drops the pane and gives the list the card, as Survey's: the pane needs
+   190px and takes a third of 3.2 parts, so it shows from a 608px card
+   (content box) up. The page is the card plus its 8px sides and the card's
+   1px border, so 610px (home-docs-nav.ts PREVIEW_HIDE_BELOW). Desktop only:
+   the phone has no pane. The loading card follows the same rule. */
+@media screen and (min-device-width: 600px) and (min-device-height: 600px) {
+  .home-page { container: home-page / inline-size; }
+}
+@container home-page (width < 610px) {
+  .home-page > .home-ledger.has-preview { grid-template-columns: minmax(0, 1fr); }
+  .home-page > .home-ledger.has-preview > .home-preview { display: none; }
+  .home-page > .home-ledger.has-preview > .home-ledger-list { border-right: 0; }
+}
 
 .home-ledger-list {
   min-height: 0;
@@ -262,10 +381,6 @@
   :is(.home-ledger.has-preview, .home-project-files) .home-doc-grid > .home-c-project { display: none; }
 }
 
-/* The default 280px preview would leave only one letter of File on an iPad mini. */
-@media (min-width: 600px) and (max-width: 860px) {
-  .home-ledger.has-preview { grid-template-columns: minmax(0, 2.2fr) minmax(190px, 1fr); }
-}
 @container (max-width: 340px) {
   .home-ledger.has-preview .home-doc-grid { grid-template-columns: minmax(0, 1fr) 116px 36px; }
   .home-ledger.has-preview .home-doc-grid > :is(.home-c-check, .home-c-thumb) { display: none; }
@@ -551,10 +666,14 @@
 /* Survey's preview pane: 18px in, and it never scrolls as a whole. The
    picture and the facts give up height on a short window; the head, Open
    and the hint keep theirs. */
+/* Survey's pane (DocumentsLedger.jsx, KAL-907 round 3): 18px in; the head
+   (Preview and a 24px close), the name 10px under it (15/700, one line),
+   the meta 4px under that, then the page, the facts and the foot each 14px
+   apart, the hint 8px under the foot. */
 .home-preview {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 0;
   min-height: 0;
   height: 100%;
   padding: 18px;
@@ -568,21 +687,24 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 28px;
 }
 
+#app .home-preview-close { width: 24px; height: 24px; }
+#app .home-preview-close > .ic { width: 13px; height: 13px; }
+
 .home-preview-title {
-  margin: 0;
+  margin: 10px 0 0;
+  overflow: hidden;
   color: var(--ink);
   font-size: 15px;
   font-weight: 700;
   line-height: 1.3;
-  letter-spacing: -0.01em;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .home-preview-meta {
-  margin: -6px 0 0;
+  margin: 4px 0 0;
   color: var(--ink-muted);
   font-size: 12px;
 }
@@ -594,13 +716,16 @@
   min-height: 0;
 }
 
+/* The page at its true shape, full width, at most 360px tall: white paper
+   in a 1px line with 2px corners, no backdrop round it (Survey's). */
 .home-preview-page {
   display: grid;
   place-items: center;
   aspect-ratio: 17 / 11;
-  max-height: 320px;
+  max-height: 360px;
+  margin-top: 14px;
   border: var(--bd-hairline);
-  border-radius: 6px;
+  border-radius: 2px;
   background: var(--paper);
   overflow: hidden;
 }
@@ -635,7 +760,7 @@
   display: grid;
   align-content: start;
   gap: 10px;
-  margin: 4px 0 0;
+  margin: 14px 0 0;
 }
 
 /* A long list of facts or parts scrolls on its own; the pane round it does not. */
@@ -659,33 +784,51 @@
   overflow-wrap: anywhere;
 }
 
+.home-preview > .home-section-label { margin-top: 14px; }
+
 .home-parts {
-  margin: -4px 0 0;
+  margin: 6px 0 0;
   padding-left: 16px;
   color: var(--ink-body);
   font-size: 12px;
   line-height: 1.5;
 }
 
+/* The foot: Open file filling the width, then Share and the ⋯ (Download's
+   place), 28 by 28 with 16px glyphs, outlined as Survey's secondary buttons;
+   pinned to the pane's bottom, at least 14px under the facts. */
 .home-preview-actions {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin-top: auto;
-  padding-top: 8px;
+  padding-top: 14px;
 }
 
-.home-preview-actions .p-btn.is-primary { flex: 1; justify-content: center; }
-/* Open and its ⋯: both 28px tall, the ⋯ square, outlined as Plot's grey buttons. */
-#app .home-preview-actions .home-row-more { flex: none; width: 28px; height: 28px; border: 1px solid var(--edge); }
+#app .home-preview-actions .p-btn.is-primary { flex: 1; justify-content: center; height: 28px; min-height: 28px; padding: 0 8px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+#app .home-preview-actions :is(.home-row-more, .home-preview-share) {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+#app .home-preview-actions :is(.home-row-more, .home-preview-share) > .ic { width: 16px; height: 16px; }
 
 .home-preview-hint {
-  margin: 0;
+  margin: 14px 0 0;
   color: var(--ink-muted);
   font-size: 11px;
   line-height: 1.45;
   text-align: center;
+}
+
+.home-preview-actions + .home-preview-hint { margin-top: 8px; }
+
+/* The double-click hint is for a mouse; a touch screen opens a row on a tap. */
+@media (hover: none), (pointer: coarse) {
+  .home-ledger .home-preview-actions + .home-preview-hint { display: none; }
 }
 
 /* --- Projects, Templates, Blocks, Typicals: Survey's side-by-side cards --- */
@@ -890,7 +1033,7 @@
   display: flex;
   flex: 0 1 auto;
   flex-direction: column;
-  gap: 10px;
+  gap: 0;
   min-height: 0;
   overflow: hidden;
 }
@@ -1068,23 +1211,23 @@
 .home-page > [data-home-typicals] { height: 100%; min-height: 0; }
 .home-head-title { min-width: 0; overflow-wrap: anywhere; }
 
-/* A small tablet still has the Home tab strip, just as a full desktop does. */
-@media (max-width: 767px) and (min-width: 490px) and (min-device-width: 600px) and (min-device-height: 600px) {
+/* Over Home the tab strip is Survey's TabBar (--h-top-bar, 32px) at every
+   desktop window width; only a phone drops it. */
+@media (max-width: 767px) and (min-device-width: 600px) and (min-device-height: 600px) {
   #app .app > .top-bar:has(+ .desk-stack.is-landing) { display: flex; }
   #app .app > .top-bar + .desk-stack.is-landing { height: calc(100dvh - var(--h-top-bar)); }
 }
 
-/* Keep the desktop toolbar in a narrow window. Rows open directly once
-   the list no longer has room for a separate preview. */
-@media (min-width: 490px) and (max-width: 599px) and (min-device-width: 600px) and (min-device-height: 600px) {
-  .home-ledger.has-preview { grid-template-columns: minmax(0, 1fr); }
-  .home-ledger .home-preview { display: none; }
-  .home-ledger.has-preview .home-ledger-list { border-right: 0; }
+/* A narrow desktop window keeps the desktop head; its search and buttons
+   share one row under the title. */
+@media (max-width: 599px) and (min-device-width: 600px) and (min-device-height: 600px) {
   .home-head:has(.home-export-list) .home-head-actions { width: 100%; flex-wrap: nowrap; }
 }
 
-/* Survey's phone layout, including landscape and a very narrow desktop window. */
-@media (max-width: 489px), (max-device-width: 599px), (max-device-height: 599px) {
+/* Survey's phone layout, only when the device's short side is under 600px
+   (device size, not window width): a desktop window keeps the rail at any
+   width, as Survey's does (KAL-907 round 3). */
+@media (max-device-width: 599px), (max-device-height: 599px) {
   #app .app > .top-bar:has(+ .desk-stack.is-landing) { display: none; }
   #app .app > .top-bar + .desk-stack.is-landing { height: 100dvh; }
   .home-shell .landing-layout {
@@ -1115,6 +1258,10 @@
     font-size: 11px;
   }
   #app .home-nav-row[aria-current="page"] { box-shadow: inset 0 2px var(--accent); }
+  /* Survey's phone navigation carries the three places only: no fold, no counts. */
+  .home-nav-docs-row { display: contents; }
+  #app .home-nav-docs-row > .home-nav-row { padding-right: 8px; }
+  .home-nav-docs-fold, #app .home-nav-fold-toggle, .home-nav-docs-row .home-nav-count { display: none; }
   .home-profile summary { min-width: 44px; min-height: 44px; justify-content: center; }
   .home-side-foot { position: absolute; top: 6px; right: 4px; z-index: 2; margin: 0; padding: 0; border: 0; }
   .home-profile summary > span:last-child, .home-desktop-archive { display: none; }
@@ -1167,36 +1314,73 @@
 }
 
 /* Survey Documents. Keep the search, sort and primary action on one phone row. */
-.home-head:has(.home-export-list) { align-items: baseline; }
-.home-head-actions .home-search {
+/* Survey's search (HubShell.jsx Search): 240 by 28, 6px corners, a 1px
+   strong line on the panel colour, 5px 9px in, the 13px glyph 8px from the
+   12px words. The Ctrl K hint is Survey's .kbd: JetBrains Mono 11/400,
+   muted, on the panel colour, 1px 5px in, 4px corners, a 1px line that
+   reads as almost none. */
+.home-head-actions .home-search,
+.home-detail-actions .home-search {
   box-sizing: border-box;
+  height: 28px;
   gap: 8px;
-  padding: 0 9px;
-  border-color: var(--hairline-strong);
-  background: transparent;
+  padding: 5px 9px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--panel);
 }
-.home-head-actions .home-search:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
-.home-head-actions .home-search input { font-size: 12px; text-overflow: ellipsis; }
+.home-head-actions .home-search > .ic,
+.home-detail-actions .home-search > .ic { width: 13px; height: 13px; color: var(--ink-muted); }
+.home-head-actions .home-search:is(:hover, :focus-within),
+.home-detail-actions .home-search:is(:hover, :focus-within) { border-color: var(--edge); }
+.home-head-actions .home-search:focus-within,
+.home-detail-actions .home-search:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+.home-head-actions .home-search input,
+.home-detail-actions .home-search input { font-size: 12px; text-overflow: ellipsis; }
+.home-head-actions .home-search input::placeholder,
+.home-detail-actions .home-search input::placeholder { color: var(--ink-muted); font-size: 12px; }
 .home-search-key {
   flex: none;
   padding: 1px 5px;
-  border: var(--bd-hairline);
+  border: 1px solid var(--hairline);
   border-radius: 4px;
+  background: var(--panel);
   color: var(--ink-muted);
-  font: 11px/1.4 var(--font-mono);
+  font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: normal;
   white-space: nowrap;
 }
+
+/* Survey's header buttons: 28px, 8px in, 6px corners, 11/600 words and an
+   11px glyph 6px from them; the secondary ones in a 1px strong line. */
+#app .home-head-actions > .p-btn,
+#app .home-head-actions > .home-phone-sort > .p-btn {
+  height: 28px;
+  min-height: 28px;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+#app .home-head-actions > .p-btn:not(.is-primary) { border: 1px solid var(--edge); }
+#app .home-head-actions > .p-btn > .ic { width: 11px; height: 11px; }
 .home-detail-search .home-search-key { display: none; }
 .home-phone-sort { display: none; }
-@media (max-width: 1099px) {
+@media (max-width: 1099px) and (min-device-width: 600px) and (min-device-height: 600px) {
   .home-export-list span { display: none; }
   .home-head-actions:has(.home-export-list) { min-width: 0; max-width: 100%; }
   .home-head-actions:has(.home-export-list) .home-search { flex: 0 1 240px; min-width: 140px; max-width: 100%; }
 }
-@media (max-width: 800px) {
+@media (max-width: 780px) and (min-device-width: 600px) and (min-device-height: 600px) {
   .home-head:has(.home-export-list) { flex-wrap: wrap; row-gap: 8px; }
 }
-@media (max-width: 489px), (max-device-width: 599px), (max-device-height: 599px) {
+@media (hover: none) and (pointer: coarse) {
+  .home-search-key { display: none; }
+}
+@media (max-device-width: 599px), (max-device-height: 599px) {
   .home-search-key { display: none; }
   .home-head:has(.home-export-list) { border-bottom: var(--bd-hairline); align-items: flex-start; padding: 14px 12px; gap: 12px 8px; }
   .home-head:has(.home-export-list) .home-head-title { display: flex; align-items: baseline; gap: 8px; min-height: 28px; }

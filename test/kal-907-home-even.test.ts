@@ -53,16 +53,16 @@ describe("Home's head is one height on every page and while loading", () => {
     for (const [name, html] of Object.entries(pages)) {
       expect(headOf(html), name).toMatch(/<\/h1>\s*<div class="home-count-band">[^]*?<p class="home-count landing-count num">/);
     }
-    expect(bandOf(pages.documents)).toContain(">2 documents<");
+    expect(bandOf(pages.documents)).toContain("<b>2</b> documents<");
     expect(bandOf(pages["documents loading"])).toMatch(/<p class="home-count landing-count num"><\/p>/);
-    expect(bandOf(pages["documents empty"])).toContain(">0 documents<");
-    expect(bandOf(pages.projects)).toContain(">1 project<");
+    expect(bandOf(pages["documents empty"])).toContain("<b>0</b> documents<");
+    expect(bandOf(pages.projects)).toContain("<b>1</b> project<");
     // Survey's Projects head counts the projects, with one picked too (KAL-907).
-    expect(bandOf(pages["a picked project"])).toContain(">1 project<");
+    expect(bandOf(pages["a picked project"])).toContain("<b>1</b> project<");
     expect(bandOf(pages["projects loading"])).toMatch(/<p class="home-count landing-count num"><\/p>/);
-    expect(bandOf(pages.blocks)).toMatch(/>\d+ blocks?</);
-    expect(bandOf(pages.typicals)).toMatch(/>\d+ typicals?</);
-    expect(bandOf(pages.archive)).toContain(">2 documents<");
+    expect(bandOf(pages.blocks)).toMatch(/<b>\d+<\/b> blocks?</);
+    expect(bandOf(pages.typicals)).toMatch(/<b>\d+<\/b> typicals?</);
+    expect(bandOf(pages.archive)).toContain("<b>2</b> documents<");
   });
 
   it("keeps the search in the head on every page that lists something, also while loading", () => {
@@ -142,8 +142,8 @@ describe("the Documents ledger: Survey's rows, with each file's page picture", (
     expect(prop("#app .home-row > .home-row-more", "width")).toBe("24px");
     expect(prop("#app .home-row > .home-row-more", "height")).toBe("24px");
     expect(rule("#app .home-row > .home-row-more")).not.toMatch(/opacity|visibility/);
-    expect(prop("#app .home-preview-actions .home-row-more", "width")).toBe("28px");
-    expect(prop("#app .home-preview-actions .home-row-more", "height")).toBe("28px");
+    expect(prop("#app .home-preview-actions :is(.home-row-more, .home-preview-share)", "width")).toBe("28px");
+    expect(prop("#app .home-preview-actions :is(.home-row-more, .home-preview-share)", "height")).toBe("28px");
     expect(prop("#app .home-icon-btn", "height")).toBe("28px");
     const components = readFileSync("src/styles/components.css", "utf8");
     expect(components).toMatch(/\.p-btn,[^{]*\{[^}]*height: var\(--h-control\);/);

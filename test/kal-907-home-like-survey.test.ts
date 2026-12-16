@@ -20,7 +20,7 @@ describe("Plot Home in Survey's order and layout", () => {
     const destinations = nav.match(/aria-label="Plot Home">([^]*?)<\/nav>/)?.[1] ?? "";
     const order = [...destinations.matchAll(/data-home-view="([a-z]+)"/g)].map((m) => m[1]);
     expect(order).toEqual(["documents", "projects", "templates"]);
-    const icons = [...destinations.matchAll(/#ic-([a-zA-Z]+)/g)].map((m) => m[1]);
+    const icons = [...destinations.matchAll(/data-home-view="[a-z]+"[^>]*>\s*<svg[^>]*><use href="#ic-([a-zA-Z]+)"/g)].map((m) => m[1]);
     expect(icons).toEqual(["file", "folder", "clipboard"]);
     expect(nav).toMatch(/class="home-desktop-archive">[^]*?href="#ic-clock"[^]*?<details class="home-profile">/);
     expect(nav).toMatch(/class="home-phone-archive">[^]*?href="#ic-clock"/);
@@ -29,7 +29,7 @@ describe("Plot Home in Survey's order and layout", () => {
   it("opens on Documents, with the title, its count under it, and search in the page head", () => {
     const html = renderLandingDeskHtml({ plots });
     expect(html).toContain('data-home-view="documents" aria-current="page"');
-    expect(html).toMatch(/<h1 class="landing-title"[^>]*>Documents<\/h1>\s*<div class="home-count-band"><p class="home-count[^"]*">2 documents<\/p>/);
+    expect(html).toMatch(/<h1 class="landing-title"[^>]*>Documents<\/h1>\s*<div class="home-count-band"><p class="home-count[^"]*"><b>2<\/b> documents<\/p>/);
     expect(html).toContain("data-landing-search");
     expect(html).toContain('placeholder="Search documents"');
   });

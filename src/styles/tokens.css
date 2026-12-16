@@ -376,9 +376,9 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   /* The right column: the strip of icons at the edge and, while open, the panel beside it
      (props-fold.ts). Shut, only the strip; html.plot-props-shut sets that below. */
   --w-right-col: calc(var(--w-rail-strip) + var(--w-right-rail));
-  /* The tab strip across the top (open-tabs.ts): Survey's 32px tabs with Share and Issue's
-     28px buttons 4px clear above and below. */
-  --h-top-bar: 36px;
+  /* The tab strip across the top (open-tabs.ts): Survey's TabBar, 32px on Home and in a job
+     alike (TabBar.jsx TAB_HEIGHT; KAL-907 round 3), Share and Issue's 28px buttons 2px clear. */
+  --h-top-bar: 32px;
   /* The bars along the bottom, the tool bar and the strip beside it, share this height (bottom-bars.ts). */
   --bars-h: var(--h-bar);
   --w-dock: 608px;

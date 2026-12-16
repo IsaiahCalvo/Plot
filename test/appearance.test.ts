@@ -3,17 +3,19 @@ import { describe, expect, it } from "vitest";
 import { appearanceRowHtml, APPEARANCE_KEY, readAppearance, themeFor } from "../src/shell/appearance.ts";
 
 // Appearance (KAL-663, docs/suite/SUITE-RULES.md "Light and dark"): Light, Dark or Match system,
-// saved on the device, set before the first paint, and light until he picks.
+// saved on the device, set before the first paint, and dark until he picks: Survey's and Walkthru's look
+// (owner 2026-12-16, KAL-907 round 3).
 
 const read = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 describe("the Appearance choice", () => {
-  it("opens light until he picks, and for a word it does not know", () => {
-    expect(readAppearance(null)).toBe("light");
-    expect(readAppearance(undefined)).toBe("light");
-    expect(readAppearance("")).toBe("light");
-    expect(readAppearance("sepia")).toBe("light");
+  it("opens dark until he picks, and for a word it does not know; a Light or Match system pick is kept", () => {
+    expect(readAppearance(null)).toBe("dark");
+    expect(readAppearance(undefined)).toBe("dark");
+    expect(readAppearance("")).toBe("dark");
+    expect(readAppearance("sepia")).toBe("dark");
     expect(readAppearance("dark")).toBe("dark");
+    expect(readAppearance("light")).toBe("light");
     expect(readAppearance("system")).toBe("system");
   });
 
@@ -50,10 +52,11 @@ describe("the mode is set before the first paint", () => {
     });
   }
 
-  it("appearance-boot.js sets data-theme from the same saved word, light until he picks", () => {
+  it("appearance-boot.js sets data-theme from the same saved word, dark until he picks", () => {
     const boot = read("public/appearance-boot.js");
     expect(boot).toContain(`localStorage.getItem("${APPEARANCE_KEY}")`);
-    expect(boot).toContain('var theme = "light"');
+    expect(boot).toContain('var theme = "dark"');
+    expect(boot).toContain('choice === "light"');
     expect(boot).toContain('document.documentElement.setAttribute("data-theme", theme)');
   });
 
@@ -63,7 +66,7 @@ describe("the mode is set before the first paint", () => {
       const script = html.indexOf(`localStorage.getItem("${APPEARANCE_KEY}")`);
       expect(script).toBeGreaterThan(-1);
       expect(html).toContain('document.documentElement.setAttribute("data-theme", theme)');
-      expect(html).toContain('var theme = "light"');
+      expect(html).toContain('var theme = "dark"');
       // Before the stylesheet and the app, so no frame is drawn in the wrong mode.
       expect(script).toBeLessThan(html.indexOf("</head>"));
       const firstModule = html.indexOf('type="module"');

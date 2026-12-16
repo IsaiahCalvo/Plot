@@ -137,10 +137,13 @@ export function docRemoteRowHtml(plot: LandingPlot): string {
 }
 
 /**
- * The Preview pane for a picked Document, Survey's: the label, the name
- * (15/700), a line of Project · size · pages (Survey's "On this device ·
- * 3.1 KB"), the page, then the facts it has (Project, Last edited, Size, and
- * where it is shared), Open and its ⋯.
+ * The Preview pane for a picked Document, Survey's (DocumentsLedger.jsx,
+ * KAL-907 round 3): the label and its 24px close, the name (15/700, one
+ * line), a line of Project · size · pages, the page on white paper, then the
+ * facts in Survey's order (Last edited; Plot keeps no Created or Last opened
+ * date) and where it is shared, and at the foot Open file filling the width,
+ * the 28px Share (signed in) and the 28px ⋯ in Download's place (Plot has no
+ * download from Home), then "Double-click a row to open it".
  */
 export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" | "canDelete">): string {
   const name = docName(plot);
@@ -155,23 +158,25 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
       ? `<div class="home-preview-page is-note"><span class="home-preview-note">Copy it to this device to see its pages.</span></div>`
       : previewSlotHtml({ kind: "plot", path: plot.path, savedAt: plot.modifiedAt }, `${name}, first floor plan`);
   const facts = [
-    project ? ["Project", project] : null,
     ["Last edited", editedDate(plot.modifiedAt) || "—"],
-    size ? ["Size", size] : null,
     shared ? ["Shared in", shared] : null,
   ].filter((row): row is [string, string] => Boolean(row));
+  const share = input.suite && !plot.damage && !plot.remote
+    ? `<button type="button" class="home-icon-btn home-preview-share" data-suite-share="${esc(plot.path)}" aria-label="${shared ? `Shared in ${esc(shared)}. Change sharing` : "Share"}">${icon("share", 16)}</button>`
+    : "";
   return `
         <aside class="home-preview" data-home-preview aria-label="${esc(name)}">
           <div class="home-preview-head">
             <span class="home-section-label">Preview</span>
-            <button type="button" class="home-icon-btn" data-home-preview-close aria-label="Close preview">${icon("x", 14)}</button>
+            <button type="button" class="home-icon-btn home-preview-close" data-home-preview-close aria-label="Close preview">${icon("x", 13)}</button>
           </div>
           <h2 class="home-preview-title">${esc(name)}</h2>
           ${meta ? `<p class="home-preview-meta">${esc(meta)}</p>` : ""}
           ${picture}
-          <dl class="home-facts">${facts.map(([term, value]) => `<div><dt>${esc(term)}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>
+          <dl class="home-facts">${facts.map(([term, value]) => `<div><dt>${esc(term)}</dt><dd class="num">${esc(value)}</dd></div>`).join("")}</dl>
           <div class="home-preview-actions">
-            ${plot.remote ? "" : `<button type="button" class="p-btn is-primary" data-home-open-picked="${esc(plot.path)}">Open</button>`}
+            ${plot.remote ? "" : `<button type="button" class="p-btn is-primary home-preview-open" data-home-open-picked="${esc(plot.path)}">Open file</button>`}
+            ${share}
             ${plot.remote || (plot.damage && !input.canDelete) ? "" : `<span class="home-menu-anchor">${moreButtonHtml(name)}${docMenuHtml(plot, input, false)}</span>`}
           </div>
           <p class="home-preview-hint">Double-click a row to open it</p>

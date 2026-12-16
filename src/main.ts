@@ -41,6 +41,8 @@ import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { openSaveJobTemplate } from "./shell/job-template-save.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTemplateStartHtml, pickedJobTemplate, pickHomeTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
 import { bindHomeLibrary, homeProjects, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
+import { docsNavHasActive, docsNavOpenNow, docsViewCounts, inDocsView, PHONE_DEVICE_QUERY, previewPaneFits, readDocsView, toggleDocsNav, type DocsView } from "./shell/home-docs-nav.ts";
+import { icon } from "./shell/icons.ts";
 import { fillHomePreviews, homePagePicture } from "./shell/home-preview.ts";
 import { showHomeImport } from "./shell/home-import.ts";
 import { showHomeProjectAccess } from "./shell/home-project-access.ts";
@@ -1136,9 +1138,9 @@ setClosetStepsLate(() => pagesLate);
 const history = createHistory({ openSheet: () => state.selectedSheetId });
 
 /** The Projects page's search and order (UI audit 25); Open lists in the same order. */
-const landingView: { sort: LandingSort; dir: LandingSortDir; query: string; projectQuery: string; destination: HomeDestination; projectId: string | null; picked: string | null; previewClosed: boolean } = {
+const landingView: { sort: LandingSort; dir: LandingSortDir; query: string; projectQuery: string; destination: HomeDestination; projectId: string | null; picked: string | null; previewClosed: boolean; docsView: DocsView } = {
   sort: "saved", dir: "desc", query: "", projectQuery: "", destination: homeProjectId(window.location.search) ? "projects" : "documents", projectId: homeProjectId(window.location.search),
-  picked: null, previewClosed: false,
+  picked: null, previewClosed: false, docsView: "all",
 };
 /** The Project New Document makes its job in; null for New Project (KAL-907: both buttons show on Projects). */
 let createIn: string | null = null;
@@ -1192,12 +1194,18 @@ function landingScope() {
     for (const doc of documents) if (doc.homeProjectId === local.id) doc.projectLabel = local.name;
   }
   const selectedProject = projects.find((project) => project.id === landingView.projectId);
+  // The rail's Documents fold (KAL-907 round 3): All files, Shared by me and Shared with me, from the
+  // Kal Voe projects' roles Plot already reads (home-docs-nav.ts).
+  const sharing = suiteState().projects;
+  const docsView = landingView.destination === "documents" ? landingView.docsView : "all";
+  const docsCounts = docsViewCounts(state.plotsListed || documents.length ? documents : null, sharing);
   const plots = landingView.destination === "archive" ? state.plots.filter((plot) => archived.has(plot.path))
-    : landingView.destination === "documents" ? documents : documents.filter((plot) => plot.homeProjectId === landingView.projectId);
+    : landingView.destination === "documents" ? documents.filter((plot) => inDocsView(plot, docsView, sharing)) : documents.filter((plot) => plot.homeProjectId === landingView.projectId);
   const listTitle = landingView.destination === "documents" || selectedProject ? "Documents" as const : "Projects" as const;
   const projectMessage = landingView.projectId && !selectedProject ? homeProjectMessage(suiteState()) : null;
   return {
     profile: suiteState(), account: { ...account, afterHtml: "" }, projects, selectedProject, plots, listTitle, projectMessage, loadingWalk, openPath: state.openPath,
+    docsView, docsCounts, docsNavOpen: docsNavOpenNow(docsNavHasActive(docsView)),
     crossAppAssets: selectedShared && projectAssets?.key === `${suiteState().email}:${selectedShared.id}` ? projectAssets.rows : [],
     transferToReview: Boolean(state.plotsListed && pendingTransfer && selectedShared?.id === pendingTransfer.projectId && suiteState().online),
     projectReadOnly: Boolean(selectedShared && !canEditSuiteProject(selectedShared)),
@@ -1233,10 +1241,45 @@ function bindOpenRows(root: ParentNode): void {
   });
 }
 
-/** A finger, a pen or a phone-width window opens a row at once, as Survey's phone layout does: there is no pane there. */
+/**
+ * A finger, a pen, a phone, or a Documents card too narrow for its Preview pane opens a row at once, as
+ * Survey's does: there is no pane to show the pick in (KAL-907 6(b), home.css @container home-page).
+ */
 function opensOnTap(event: MouseEvent): boolean {
   const pointer = (event as PointerEvent).pointerType;
-  return pointer === "touch" || pointer === "pen" || window.matchMedia?.("(max-width: 599px), (max-device-width: 599px), (max-device-height: 599px)").matches === true;
+  if (pointer === "touch" || pointer === "pen" || window.matchMedia?.(PHONE_DEVICE_QUERY).matches === true) return true;
+  const card = document.querySelector<HTMLElement>(".home-ledger");
+  return landingView.destination === "documents" && card !== null && !previewPaneFits(card.clientWidth);
+}
+
+/**
+ * The rail's chevron (KAL-907 round 3): the fold glides open or shut in place (fold.css) and the choice is
+ * kept on this device; the count moves between the Documents row (folded) and All files (open), as Survey's.
+ */
+function foldDocsNav(root: ParentNode): void {
+  const open = toggleDocsNav();
+  const toggle = root.querySelector<HTMLButtonElement>("[data-docs-nav-toggle]");
+  toggle?.setAttribute("aria-expanded", String(open));
+  toggle?.setAttribute("aria-label", open ? "Hide document filters" : "Show document filters");
+  if (toggle) toggle.innerHTML = icon(open ? "chev" : "chevRight", 12);
+  root.querySelector("[data-docs-nav-fold]")?.classList.toggle("is-shut", !open);
+  const count = root.querySelector<HTMLElement>("[data-docs-nav-row] .home-nav-count");
+  if (count) count.hidden = open;
+}
+
+/** All files, Shared by me or Shared with me: the Documents page, narrowed to that view. */
+function pickDocsView(view: DocsView): void {
+  landingView.destination = "documents";
+  landingView.projectId = null;
+  landingView.docsView = view;
+  landingView.query = "";
+  landingView.picked = null;
+  landingView.previewClosed = false;
+  const url = new URL(window.location.href);
+  url.searchParams.delete("project");
+  window.history.replaceState(null, "", url);
+  render();
+  document.querySelector<HTMLElement>(`[data-home-docs-view="${view}"]`)?.focus({ preventScroll: true });
 }
 
 /** Pick a Document's row: the Preview pane shows it (KAL-907). Focus stays on the row through the repaint. */
@@ -1428,7 +1471,7 @@ function redrawLandingRows(): void {
 function syncDocumentSearchHint(): void {
   const input = document.querySelector<HTMLInputElement>(".home-head [data-landing-search]");
   if (!input) return;
-  const phone = window.matchMedia?.("(max-width: 489px), (max-device-width: 599px), (max-device-height: 599px)").matches;
+  const phone = window.matchMedia?.(PHONE_DEVICE_QUERY).matches;
   input.placeholder = phone ? "Search" : "Search documents";
 }
 
@@ -1705,7 +1748,12 @@ function bindHome(): void {
       if (send || target?.closest(".home-profile-menu button") || !menu.contains(target)) menu.open = false;
     });
     const surveyImport = target?.closest<HTMLButtonElement>("[data-home-survey-import]");
-    if (surveyImport && scope.selectedProject) {
+    const docsViewPick = target?.closest<HTMLElement>("[data-home-docs-view]")?.dataset.homeDocsView;
+    if (target?.closest("[data-docs-nav-toggle]")) {
+      foldDocsNav(layout);
+    } else if (docsViewPick !== undefined) {
+      pickDocsView(readDocsView(docsViewPick));
+    } else if (surveyImport && scope.selectedProject) {
       const asset = scope.crossAppAssets.find((entry) => entry.id === surveyImport.dataset.homeSurveyImport && usesSurveyPdf(entry));
       if (asset) {
         sayNow(`Importing ${asset.name}…`);
@@ -1742,6 +1790,8 @@ function bindHome(): void {
       void refreshJobTemplates();
     } else if (view || project) {
       landingView.destination = (view?.dataset.homeView ?? "projects") as HomeDestination;
+      // The Documents row itself is All files (Survey's); a view is picked under it.
+      landingView.docsView = "all";
       landingView.projectId = project?.dataset.homeProject ?? null;
       landingView.query = "";
       // Picking a project keeps the project search, as Survey's; another page clears it.

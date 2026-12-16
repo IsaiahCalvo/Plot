@@ -14,7 +14,7 @@ export type IconName =
   | "square" | "circle" | "polygon" | "cloud" | "hatch" | "pen" | "highlighter" | "freehand" | "text" | "callout" | "dimension" | "measure"
   | "image" | "block" | "notes" | "marker" | "view" | "eraser" | "trim" | "group" | "ungroup"
   | "layers" | "table" | "magnet" | "eye" | "eyeoff" | "lock" | "unlock" | "print"
-  | "search" | "chev" | "chevs" | "chevLeft" | "plus" | "minus" | "more" | "ruler" | "file" | "sheet"
+  | "search" | "chev" | "chevs" | "chevLeft" | "chevRight" | "plus" | "minus" | "more" | "ruler" | "file" | "sheet"
   | "save" | "fileDown" | "warn" | "trash" | "folder" | "home" | "menu" | "x" | "check" | "enter" | "caret" | "keyboard" | "info" | "appearance" | "grip"
   | EditIconName
   | LayerIconName
@@ -121,6 +121,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   chev: `<path d="m6 9 6 6 6-6"/>`,
   // Lucide chevron-left: back out of a pane's inner page.
   chevLeft: `<path d="m15 18-6-6 6-6"/>`,
+  // Lucide chevron-right: the rail's folded Documents filters (KAL-907).
+  chevRight: `<path d="m9 18 6-6-6-6"/>`,
   chevs: `<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/>`,
   plus: `<path d="M5 12h14"/><path d="M12 5v14"/>`,
   minus: `<path d="M5 12h14"/>`,
