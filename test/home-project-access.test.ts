@@ -1,3 +1,4 @@
+import { accountMenuHtml } from "../src/shell/home.ts";
 import { afterEach, expect, it } from "vitest";
 import { setNightlyForRun } from "../src/document/nightly.ts";
 import { renderLandingDeskHtml } from "../src/sheet/chrome-ui.ts";
@@ -33,7 +34,7 @@ it("only creates shareable links for shared projects", () => {
 it("uses 14px rail icons and shows no app switcher", () => {
   setNightlyForRun(true);
   const markup = homeNavHtml("documents");
-  expect(markup).toMatch(/data-home-view="documents"[^>]*>[^]*?href="#ic-file"/);
+  expect(markup).toMatch(/data-home-view="documents"[^>]*>[^]*?href="#ic-sDoc"/);
   expect(markup.match(/width:14px;height:14px/g)).toHaveLength(4);
   expect(markup).not.toContain("surveytool-nightly.vercel.app");
   expect(markup).not.toContain("walkthu-nightly.vercel.app");
@@ -48,6 +49,8 @@ it("uses Survey's avatar color for the signed-in user ID", () => {
 
 it("renders the account settings window on Home before a drawing is open", () => {
   const html = renderLandingDeskHtml();
-  expect(html).toContain("data-home-settings");
+  // Round 5: the account menu is drawn when it opens (Survey's); its Settings row is there then.
+  expect(html).toContain("data-home-profile-chip");
+  expect(accountMenuHtml(undefined, "dev")).toContain("data-home-settings");
   expect(html).toContain('data-rail-window-pop="settings" hidden');
 });

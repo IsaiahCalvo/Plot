@@ -515,7 +515,7 @@ describe("File and the dialogs", () => {
     expect(order(page)).toEqual(["Oak Ridge/Oak Ridge.plt", "Adelphi/Security.plt", "Brick Church/Brick Church.plt"]);
     expect(order(renderLandingResultsHtml(plots, { sort: "name", query: "" }))).toEqual(["Brick Church/Brick Church.plt", "Oak Ridge/Oak Ridge.plt", "Adelphi/Security.plt"]);
     expect(order(renderLandingResultsHtml(plots, { sort: "saved", query: "adelphi" }))).toEqual(["Adelphi/Security.plt"]);
-    expect(renderLandingResultsHtml(plots, { sort: "saved", query: "zzz" })).toContain("No Documents match “zzz”");
+    expect(renderLandingResultsHtml(plots, { sort: "saved", query: "zzz" })).toContain("No documents match your search");
     // Survey's Project column: the row's job folder when it has no Project.
     expect(page).toContain('class="home-c-project landing-row-job">Oak Ridge<');
     expect(page).toContain('class="home-c-project landing-row-job">Adelphi<');

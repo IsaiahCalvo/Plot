@@ -124,10 +124,10 @@ describe("Survey's grid, at every width, for the rows, the head and the skeleton
     expect(css).toContain(":is(.home-cols, .sk-home-cols) > .home-c-project { padding-right: 12px; }");
     expect(css).toContain(":is(.home-row-main, .sk-home-row) > .home-c-file { padding: 12px 14px; }");
     expect(css).toContain(":is(.home-row-main, .sk-home-row) > .home-c-project { padding: 12px 12px 12px 0; }");
-    expect(css).toContain(":is(.home-row-main, .sk-home-row) > .home-c-edited { padding: 10px 0; }");
+    expect(css).toContain(":is(.home-row-main, .sk-home-row) > .home-c-edited { padding: 6px 0; }");
     expect(css).toContain(":is(.home-row-main, .sk-home-row) > .home-c-size { padding: 12px 0; }");
     expect(css).toMatch(/\.home-row-main > \.home-c-edited \{[^}]*font-size: 11px;[^}]*line-height: 1\.35;/);
-    expect(css).toContain(".home-doc-grid .landing-row-title { font-size: 13px; font-weight: 600; }");
+    expect(css).toContain(".home-doc-grid .landing-row-title { font-size: 13px; font-weight: 600; line-height: 1.4; }");
   });
 
   it("draws the skeleton in the same grid class with the same cells as a row", () => {

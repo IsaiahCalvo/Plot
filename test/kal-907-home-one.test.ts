@@ -51,7 +51,7 @@ describe("the rail's Documents fold", () => {
     // The Documents row: icon, label, the All files count, then the 24px chevron as its sibling.
     expect(row).toMatch(/data-home-view="documents" aria-current="page">[^]*?<span>Documents<\/span><span class="home-nav-count num" data-docs-nav-count>3<\/span><\/button><button type="button" class="home-nav-fold-toggle"/);
     expect(row).toContain('aria-expanded="false" aria-controls="home-docs-nav" aria-label="Show document filters"');
-    expect(row).toContain('href="#ic-chevRight"');
+    expect(row).toContain('href="#ic-sChevRight"');
     expect(row).toContain('style="width:12px;height:12px"');
     // The fold is drawn shut, so aria-controls always names it and it can glide open.
     expect(nav).toContain('<div id="home-docs-nav" class="home-nav-docs-fold fold is-shut" data-docs-nav-fold>');
@@ -71,7 +71,7 @@ describe("the rail's Documents fold", () => {
     const row = nav.slice(nav.indexOf("data-docs-nav-row"), nav.indexOf("data-docs-nav-fold"));
     expect(row).toContain('<span class="home-nav-count num" data-docs-nav-count hidden>3</span>');
     expect(row).toContain('aria-expanded="true" aria-controls="home-docs-nav" aria-label="Hide document filters"');
-    expect(row).toContain('href="#ic-chev"');
+    expect(row).toContain('href="#ic-sChevDown"');
     expect(nav).toContain('class="home-nav-docs-fold fold" data-docs-nav-fold>');
     expect(docsNavCountPlacement(false)).toBe("documents");
     expect(docsNavCountPlacement(true)).toBe("all-files");
@@ -150,14 +150,15 @@ describe("Shared by me and Shared with me, from the Kal Voe projects' roles", ()
   it("says why a shared view is empty and offers the way back to All files", () => {
     const html = renderLandingDeskHtml({ plots: [], docsView: "shared-by-me", docsNavOpen: true });
     expect(html).toContain("Nothing shared yet");
-    expect(html).toContain('<button type="button" class="p-btn" data-home-docs-view="all">Show all files</button>');
+    expect(html).toContain('<button type="button" class="home-ghost-btn" data-home-docs-view="all">Show all files</button>');
     expect(renderLandingDeskHtml({ plots: [], docsView: "shared-with-me" })).toContain("Nothing shared with you yet");
   });
 });
 
 describe("the tab strip, the head and the search are Survey's", () => {
   it("draws the tab strip 32px tall, on Home and in a job alike", () => {
-    expect(tokens).toContain("--h-top-bar: 32px;");
+    // Round 5 (P3): Survey's 32px tab and its 1px line.
+    expect(tokens).toContain("--h-top-bar: 33px;");
     expect(tokens).not.toContain("--h-top-bar: 36px;");
   });
 

@@ -1,3 +1,4 @@
+import { accountMenuHtml } from "../src/shell/home.ts";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { renderLandingDeskHtml, renderLandingResultsHtml, type LandingPlot } from "../src/sheet/chrome-ui.ts";
@@ -21,9 +22,10 @@ describe("Plot Home in Survey's order and layout", () => {
     const order = [...destinations.matchAll(/data-home-view="([a-z]+)"/g)].map((m) => m[1]);
     expect(order).toEqual(["documents", "projects", "templates"]);
     const icons = [...destinations.matchAll(/data-home-view="[a-z]+"[^>]*>\s*<svg[^>]*><use href="#ic-([a-zA-Z]+)"/g)].map((m) => m[1]);
-    expect(icons).toEqual(["file", "folder", "clipboard"]);
-    expect(nav).toMatch(/class="home-desktop-archive">[^]*?href="#ic-clock"[^]*?<details class="home-profile">/);
-    expect(nav).toMatch(/class="home-phone-archive">[^]*?href="#ic-clock"/);
+    // Round 5: Survey's own glyphs (icons.ts s*).
+    expect(icons).toEqual(["sDoc", "sFolder", "sTemplate"]);
+    expect(nav).toMatch(/class="home-desktop-archive">[^]*?href="#ic-sClock"[^]*?<div class="home-profile" data-home-profile>/);
+    expect(accountMenuHtml(undefined, "dev")).toMatch(/class="home-phone-archive">[^]*?href="#ic-sClock"/);
   });
 
   it("opens on Documents, with the title, its count under it, and search in the page head", () => {
@@ -44,16 +46,12 @@ describe("Plot Home in Survey's order and layout", () => {
     expect(html).not.toContain("landing-delete");
     // One ⋯ per row; the Preview's foot has Share and Download in its place (round 4).
     expect(html.match(/class="home-icon-btn home-row-more"/g)?.length).toBe(plots.length);
-    // The row's menu holds Open, Share, Send and Archive.
+    // Round 5: the row's menu is Survey's: its items, order and words, Delete last under a line.
     const row = html.slice(html.indexOf('data-home-doc="Adelphi/Security.plt"'));
-    const menu = row.slice(row.indexOf('class="home-menu"'), row.indexOf("</div>"));
-    expect(menu).toContain(">Open<");
-    expect(menu).toContain(">Download<");
-    expect(menu).toContain(">Labels…<");
-    expect(menu).toContain(">Change sharing…<");
-    expect(menu).toContain(">Send to Survey<");
-    expect(menu).toContain(">Send to Walkthru<");
-    expect(menu).toContain(">Archive<");
+    const menu = row.slice(row.indexOf('class="home-menu"'), row.indexOf("</li>"));
+    const words = [...menu.matchAll(/<span>([^<]+)<\/span><\/button>/g)].map((m) => m[1]);
+    expect(words.filter((word) => word !== "Details" && word !== "Open")).toEqual(["Rename", "Duplicate", "Add label…", "Download", "Send to Survey", "Send to Walkthru", "Share", "Move to project…", "Copy to project…", "Delete"]);
+    expect(menu).toMatch(/home-menu-sep[^]*data-delete-plot/);
     expect(menu).toContain("hidden");
   });
 

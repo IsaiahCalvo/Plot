@@ -40,12 +40,12 @@ import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, 
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { openSaveJobTemplate } from "./shell/job-template-save.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTemplateStartHtml, pickedJobTemplate, pickHomeTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
-import { bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
+import { accountMenuHtml, accountMenuState, setAccountMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
 import { docName } from "./shell/home-docs.ts";
-import { docsNavHasActive, docsNavOpenNow, docsViewCounts, inDocsView, PHONE_DEVICE_QUERY, previewPaneFits, readDocsView, toggleDocsNav, type DocsView } from "./shell/home-docs-nav.ts";
+import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewCounts, inDocsView, PHONE_DEVICE_QUERY, previewPaneFits, readDocsView, toggleDocsNav, type DocsView } from "./shell/home-docs-nav.ts";
 import { icon } from "./shell/icons.ts";
 import { fillHomePreviews, homePagePicture } from "./shell/home-preview.ts";
-import { addLabels, allLabels, homeLedgerColumns, labelCounts, labelPopoverHtml, NO_FILTER, nextSelection, parseLabelInput, passesFilter, readColumns, readListView, removeLabel, toggleColumn, writeColumns, writeListView, densityRow, hasLabel, type EditedWithin, type HomeColumn, type HomeDensity, type HomeFilter, type LabelBook } from "./shell/home-ledger.ts";
+import { addLabels, allLabels, filterPopoverHtml, homeLedgerColumns, labelCounts, labelPopoverHtml, NO_FILTER, nextSelection, parseLabelInput, passesFilter, readColumns, readListView, removeLabel, toggleColumn, writeColumns, writeListView, densityRow, hasLabel, type EditedWithin, type HomeColumn, type HomeDensity, type HomeFilter, type LabelBook } from "./shell/home-ledger.ts";
 import { docKey, markOpened, markOwner, readLabelBook, readOpened, writeLabelBook } from "./shell/home-marks.ts";
 import { showHomeImport } from "./shell/home-import.ts";
 import { showHomeProjectAccess } from "./shell/home-project-access.ts";
@@ -381,7 +381,12 @@ import { fetchWalkTransfer, readWalkTransfer, walkTransferJobId, walkTransferNam
 import { installClientErrorReporter } from "./suite/client-errors.ts";
 import { installHeadMenus, setAccountSource, type ExportFormat } from "./shell/head-menus.ts";
 import { installSettingsWindow, openSettings } from "./shell/settings-window.ts";
-import { markPlotBuild } from "./shell/build-id.ts";
+import { markPlotBuild, plotBuild } from "./shell/build-id.ts";
+import { openShortcutSheet } from "./shell/shortcuts.ts";
+import { bindMenuGlide } from "./shell/menu-glide.ts";
+import { openHomeHelp } from "./shell/home-help.ts";
+import { homeConfirm, homePrompt, openHomeDialog } from "./shell/home-dialog.ts";
+import { hideHomeToast, showHomeToast } from "./shell/home-toast.ts";
 
 type JobsRootResponse = { jobsRoot: string };
 type JobsResponse = { jobFolders: string[] };
@@ -1289,16 +1294,47 @@ function bindOpenRows(root: ParentNode): void {
       const filePath = button.dataset.deletePlot;
       const name = button.dataset.deletePlotName || filePath || "this job";
       if (!filePath || state.busy) return;
-      if (button.closest(".landing-body") && landingView.destination !== "archive") {
-        try { updateArchive(filePath, true); } catch { sayNow("Plot couldn't archive this document.", "error"); return; }
-        sayNow(`Archived ${name}`);
+      if (landingView.destination !== "archive") {
+        archiveWithUndo([filePath]);
         return;
       }
-      if (typeof window.confirm === "function" && !window.confirm(`Delete "${name}" from this browser? This cannot be undone.`)) {
-        return;
-      }
-      void deleteStoredPlot(filePath, name);
+      // Survey's in-app confirm (DialogCard), not the browser's box (P12).
+      void homeConfirm({ title: `Delete ${name} forever?`, message: "It is removed from this browser. You can't undo this.", confirm: "Delete forever", danger: true }).then((yes) => {
+        if (yes) void deleteStoredPlot(filePath, name);
+      });
     });
+  });
+}
+
+/**
+ * Survey's Delete on Home (P13): the files go to Archive and a toast at the
+ * bottom says so with Undo, which puts them back.
+ */
+function archiveWithUndo(paths: readonly string[]): void {
+  if (!paths.length) return;
+  try {
+    for (const path of paths) updateArchive(path, true);
+  } catch {
+    showHomeToast({ text: paths.length === 1 ? "Plot couldn't move this document to Archive." : "Plot couldn't move these documents to Archive.", kind: "error" });
+    return;
+  }
+  for (const path of paths) homeExtras.selected.delete(path);
+  if (paths.includes(landingView.picked ?? "")) landingView.picked = null;
+  render();
+  showHomeToast({
+    text: paths.length === 1 ? "Moved to Archive" : `Moved ${paths.length} documents to Archive`,
+    action: {
+      label: "Undo",
+      run: () => {
+        try {
+          for (const path of paths) updateArchive(path, false);
+        } catch {
+          showHomeToast({ text: "Plot couldn't put them back.", kind: "error" });
+          return;
+        }
+        render();
+      },
+    },
   });
 }
 
@@ -1353,12 +1389,66 @@ function pickHomeDocument(path: string): void {
   document.querySelector<HTMLElement>(`[data-home-pick="${CSS.escape(path)}"]`)?.focus({ preventScroll: true });
 }
 
+/** Close the open Home menus: each fades out over the menu exit time (80ms), Survey's, then hides. */
 function closeHomeMenus(except?: Element | null): void {
-  document.querySelectorAll<HTMLElement>(".home-menu:not([hidden])").forEach((menu) => {
+  document.querySelectorAll<HTMLElement>(".home-menu:not([hidden]):not(.is-leaving)").forEach((menu) => {
     if (menu === except) return;
-    menu.hidden = true;
     menu.parentElement?.querySelector("[data-home-menu]")?.setAttribute("aria-expanded", "false");
+    menu.classList.add("is-leaving");
+    const done = () => {
+      if (!menu.classList.contains("is-leaving")) return;
+      menu.classList.remove("is-leaving", "is-steady");
+      menu.hidden = true;
+    };
+    menu.addEventListener("animationend", done, { once: true });
+    window.setTimeout(done, 200);
   });
+}
+
+/**
+ * Open a Home menu fixed on the page (Survey's menuAtButton): under its
+ * button with the right edges in line and 4px between, or over it when it
+ * would run past the window's foot; at a right-click, 2px from the pointer.
+ */
+function openHomeMenu(menu: HTMLElement, at: { button?: HTMLElement; x?: number; y?: number }, fromKeys: boolean): void {
+  closeHomeMenus(menu);
+  menu.classList.remove("is-leaving", "is-steady");
+  menu.hidden = false;
+  menu.style.right = "auto";
+  menu.style.bottom = "auto";
+  const width = menu.offsetWidth;
+  const height = menu.offsetHeight;
+  let left: number;
+  let top: number;
+  let up = false;
+  if (at.button) {
+    const box = at.button.getBoundingClientRect();
+    left = box.right - width;
+    top = box.bottom + 4;
+    if (top + height > window.innerHeight - 8 && box.top - 4 - height >= 8) {
+      top = box.top - 4 - height;
+      up = true;
+    }
+    at.button.setAttribute("aria-expanded", "true");
+  } else {
+    left = (at.x ?? 0) + 2;
+    top = (at.y ?? 0) + 2;
+    if (top + height > window.innerHeight - 8) {
+      top = Math.max(8, (at.y ?? 0) - 2 - height);
+      up = true;
+    }
+  }
+  menu.style.left = `${Math.round(Math.max(8, Math.min(left, window.innerWidth - width - 8)))}px`;
+  menu.style.top = `${Math.round(Math.max(8, top))}px`;
+  menu.classList.toggle("opens-up", up);
+  bindMenuGlide(menu);
+  // Survey's focus rule: from the keyboard the first row takes it; from a pointer the menu itself.
+  const first = [...menu.querySelectorAll<HTMLElement>("[role^='menuitem']")].find((row) => row.getClientRects().length > 0);
+  if (fromKeys) first?.focus();
+  else {
+    menu.tabIndex = -1;
+    menu.focus({ preventScroll: true });
+  }
 }
 
 /**
@@ -1410,30 +1500,44 @@ function bindHomeRows(root: ParentNode): void {
       event.stopPropagation();
       const menu = button.parentElement?.querySelector<HTMLElement>(".home-menu");
       if (!menu) return;
-      closeHomeMenus(menu);
-      const open = menu.hidden;
-      menu.hidden = !open;
-      button.setAttribute("aria-expanded", String(open));
-      if (open) {
-        // Opens down, or up when the row sits near the window's foot (Survey's row menu does the same).
-        const box = button.getBoundingClientRect();
-        menu.classList.toggle("opens-up", box.bottom + menu.offsetHeight + 8 > window.innerHeight);
-        menu.querySelector<HTMLElement>("[role='menuitem']")?.focus();
+      if (!menu.hidden && !menu.classList.contains("is-leaving")) {
+        closeHomeMenus();
+        return;
       }
+      openHomeMenu(menu, { button }, event.detail === 0);
+    });
+  });
+  // A right-click on a row or a tile opens its menu at the pointer, as Survey's (P9).
+  root.querySelectorAll<HTMLElement>(".home-row[data-home-doc], .home-tile[data-home-doc]").forEach((row) => {
+    row.addEventListener("contextmenu", (event) => {
+      if (event.shiftKey || (event.target instanceof Element && event.target.closest("input, textarea"))) return;
+      const menu = row.querySelector<HTMLElement>(":scope > .home-menu");
+      if (!menu) return;
+      event.preventDefault();
+      openHomeMenu(menu, { x: event.clientX, y: event.clientY }, false);
     });
   });
   root.querySelectorAll<HTMLElement>(".home-menu").forEach((menu) => {
-    menu.addEventListener("click", () => closeHomeMenus());
+    menu.addEventListener("click", (event) => {
+      if (event.target instanceof Element && event.target.closest("[role^='menuitem']")) closeHomeMenus();
+    });
     menu.addEventListener("keydown", (event) => {
-      const items = [...menu.querySelectorAll<HTMLElement>("[role='menuitem']:not(:disabled)")];
+      const items = [...menu.querySelectorAll<HTMLElement>("[role^='menuitem']:not(:disabled)")].filter((row) => row.getClientRects().length > 0);
       const at = items.indexOf(document.activeElement as HTMLElement);
+      const back = () => menu.parentElement?.querySelector<HTMLElement>("[data-home-menu]")?.focus();
       if (event.key === "Escape") {
         event.preventDefault();
+        event.stopPropagation();
         closeHomeMenus();
-        menu.parentElement?.querySelector<HTMLElement>("[data-home-menu]")?.focus();
+        back();
+      } else if (event.key === "Tab") {
+        closeHomeMenus();
       } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
-        items[(at + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+        items[at < 0 ? (event.key === "ArrowDown" ? 0 : items.length - 1) : (at + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+      } else if (event.key === "Home" || event.key === "End") {
+        event.preventDefault();
+        items[event.key === "Home" ? 0 : items.length - 1]?.focus();
       }
     });
   });
@@ -1478,6 +1582,10 @@ function watchHomeMenus(): void {
     const target = event.target instanceof Element ? event.target : null;
     if (!target?.closest(".home-menu, [data-home-menu]")) closeHomeMenus();
   });
+  // A scroll of the list moves the rows from under a fixed menu: it closes, as Survey's.
+  document.addEventListener("scroll", (event) => {
+    if (event.target instanceof Element && event.target.closest(".home-ledger-list, .home-detail-body, .home-list-body")) closeHomeMenus();
+  }, true);
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeHomeMenus();
   });
@@ -1877,20 +1985,142 @@ async function downloadHomeDocuments(paths: readonly string[]): Promise<void> {
   }
 }
 
+/** A popover's layer leaves as Survey's do: the card fades over the menu exit time (80ms), then the layer goes. */
+function leaveLayer(layer: HTMLElement, card: string): void {
+  const pop = layer.querySelector<HTMLElement>(card);
+  layer.classList.add("is-leaving");
+  layer.inert = true;
+  if (!pop) {
+    layer.remove();
+    return;
+  }
+  pop.classList.add("is-leaving");
+  const gone = () => layer.remove();
+  pop.addEventListener("animationend", gone, { once: true });
+  window.setTimeout(gone, 200);
+}
+
+/**
+ * The Filter popover (KAL-907 round 5, P15): laid over the page under its
+ * button, as Survey's portal. A toggle inside changes the list and redraws
+ * only the popover's insides in place, so its 8px slide plays once, on open.
+ */
+function paintFilterPopover(): void {
+  const existing = document.querySelector<HTMLElement>("[data-home-filter-layer]:not(.is-leaving)");
+  const button = document.querySelector<HTMLElement>("[data-home-filter-button]");
+  if (!homeExtras.filterOpen || state.document || !button || landingView.destination !== "documents") {
+    if (existing) leaveLayer(existing, "[data-home-filter-pop]");
+    return;
+  }
+  const scope = landingScope();
+  const html = filterPopoverHtml({ show: landingView.docsView, shows: DOCS_VIEWS, filter: homeExtras.filter, projects: scope.filterProjects, labels: scope.labelsInUse, columns: homeExtras.columns });
+  const box = button.getBoundingClientRect();
+  let pop = existing?.querySelector<HTMLElement>("[data-home-filter-pop]") ?? null;
+  if (existing && pop) {
+    const fresh = document.createRange().createContextualFragment(html).firstElementChild as HTMLElement | null;
+    if (fresh) pop.innerHTML = fresh.innerHTML;
+  } else {
+    const layer = document.createElement("div");
+    layer.className = "home-pop-layer";
+    layer.setAttribute("data-home-filter-layer", "");
+    layer.innerHTML = html;
+    document.body.append(layer);
+    pop = layer.querySelector<HTMLElement>("[data-home-filter-pop]")!;
+    bindFilterPop(pop);
+  }
+  const width = pop.offsetWidth || 300;
+  pop.style.position = "fixed";
+  pop.style.left = `${Math.round(Math.max(8, Math.min(box.left, window.innerWidth - width - 8)))}px`;
+  pop.style.top = `${Math.round(box.bottom + 6)}px`;
+  pop.style.maxHeight = `${Math.max(160, Math.round(window.innerHeight - box.bottom - 18))}px`;
+}
+
+/** Repaint the page and the open popover's insides, and put the focus back on the control that had it. */
+function refreshFilter(keep: string | null): void {
+  render();
+  paintFilterPopover();
+  if (keep) document.querySelector<HTMLElement>(keep)?.focus({ preventScroll: true });
+}
+
+function bindFilterPop(pop: HTMLElement): void {
+  pop.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    const keep = focusSelector(target.closest("button, input"));
+    const filterLabel = target.closest<HTMLElement>("[data-home-filter-label]")?.dataset.homeFilterLabel;
+    if (filterLabel) {
+      const on = hasLabel(homeExtras.filter.labels, filterLabel);
+      homeExtras.filter = { ...homeExtras.filter, labels: on ? homeExtras.filter.labels.filter((each) => each.toLowerCase() !== filterLabel.toLowerCase()) : [...homeExtras.filter.labels, filterLabel] };
+      landingView.picked = null;
+      refreshFilter(keep);
+    } else if (target.closest("[data-home-filter-clear]")) {
+      homeExtras.filter = NO_FILTER;
+      landingView.docsView = "all";
+      landingView.picked = null;
+      refreshFilter("[data-home-filter-pop] input");
+    }
+  });
+  pop.addEventListener("change", (event) => {
+    const input = event.target instanceof HTMLInputElement ? event.target : null;
+    if (!input) return;
+    const keep = focusSelector(input);
+    if (input.dataset.homeFilterShow !== undefined) {
+      landingView.docsView = readDocsView(input.value);
+    } else if (input.dataset.homeFilterEdited !== undefined) {
+      homeExtras.filter = { ...homeExtras.filter, edited: input.value as EditedWithin };
+    } else if (input.dataset.homeFilterProject !== undefined) {
+      const key = input.value;
+      homeExtras.filter = { ...homeExtras.filter, projects: input.checked ? [...homeExtras.filter.projects.filter((each) => each !== key), key] : homeExtras.filter.projects.filter((each) => each !== key) };
+    } else if (input.dataset.homeFilterColumn !== undefined && input.value !== "file") {
+      homeExtras.columns = toggleColumn(homeExtras.columns, input.value as HomeColumn);
+      writeColumns(homeExtras.columns);
+    } else {
+      return;
+    }
+    landingView.picked = null;
+    refreshFilter(keep);
+  });
+  pop.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    homeExtras.filterOpen = false;
+    renderKeeping("[data-home-filter-button]");
+  });
+}
+
 /** The label popover (Survey's TagPopover), over the page at the button that opened it. */
 function paintLabelPopover(focusField = false): void {
-  document.querySelectorAll("[data-home-label-layer]").forEach((layer) => layer.remove());
   const open = homeExtras.labelsOpenFor;
-  if (!open || state.document) return;
+  const existing = document.querySelector<HTMLElement>("[data-home-label-layer]:not(.is-leaving)");
+  if (!open || state.document) {
+    existing?.remove();
+    return;
+  }
   const book = labelBook();
   const known = allLabels(new Map(Object.entries(book)));
   const plots = landingScope().plots;
   const names = open.keys.map((key) => plots.find((plot) => docKey(plot) === key)).filter((plot): plot is LandingPlot => Boolean(plot)).map((plot) => docName(plot));
   const title = open.keys.length === 1 ? names[0] ?? "This document" : `${open.keys.length} documents`;
+  const html = labelPopoverHtml({ title, known, on: (label) => open.keys.length > 0 && open.keys.every((key) => hasLabel(book[key], label)) });
+  // Open already: only its insides change, in place, so its entry never plays again (P15).
+  if (existing) {
+    const pop = existing.querySelector<HTMLElement>("[data-home-label-pop]");
+    const fresh = document.createRange().createContextualFragment(html).firstElementChild as HTMLElement | null;
+    if (pop && fresh) {
+      const typed = pop.querySelector<HTMLInputElement>("input")?.value ?? "";
+      pop.innerHTML = fresh.innerHTML;
+      pop.classList.add("is-steady");
+      const input = pop.querySelector<HTMLInputElement>("input");
+      if (input) input.value = typed;
+      bindLabelPop(pop, open);
+      return;
+    }
+  }
   const layer = document.createElement("div");
   layer.className = "home-pop-layer";
   layer.setAttribute("data-home-label-layer", "");
-  layer.innerHTML = labelPopoverHtml({ title, known, on: (label) => open.keys.length > 0 && open.keys.every((key) => hasLabel(book[key], label)) });
+  layer.innerHTML = html;
   document.body.append(layer);
   const pop = layer.querySelector<HTMLElement>("[data-home-label-pop]")!;
   const width = pop.offsetWidth || 300;
@@ -1900,24 +2130,36 @@ function paintLabelPopover(focusField = false): void {
   const left = Math.max(8, Math.min(open.at.left, window.innerWidth - width - 8));
   pop.style.top = `${Math.round(top)}px`;
   pop.style.left = `${Math.round(left)}px`;
+  bindLabelPop(pop, open);
+  const input = pop.querySelector<HTMLInputElement>("input")!;
+  if (focusField) requestAnimationFrame(() => input.focus({ preventScroll: true }));
+}
+
+/** The label popover's field, its chips and Escape; bound again each time its insides are drawn. */
+function bindLabelPop(pop: HTMLElement, open: { keys: string[] }): void {
   const input = pop.querySelector<HTMLInputElement>("input")!;
   const add = pop.querySelector<HTMLButtonElement>("button[type=submit]")!;
+  add.disabled = parseLabelInput(input.value).length === 0;
   input.addEventListener("input", () => { add.disabled = parseLabelInput(input.value).length === 0; });
   pop.querySelector("form")!.addEventListener("submit", (event) => {
     event.preventDefault();
     const labels = parseLabelInput(input.value);
     if (!labels.length) return;
     saveLabelBook(addLabels(labelBook(), open.keys, labels));
+    input.value = "";
     render();
     paintLabelPopover();
     document.querySelector<HTMLInputElement>("[data-home-label-pop] input")?.focus();
   });
+  if (pop.dataset.bound) return;
+  pop.dataset.bound = "1";
   pop.addEventListener("click", (event) => {
     const chip = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-home-label-toggle]") : null;
     const label = chip?.dataset.homeLabelToggle;
-    if (!label) return;
+    if (!label || !homeExtras.labelsOpenFor) return;
+    const keys = homeExtras.labelsOpenFor.keys;
     const on = chip.getAttribute("aria-pressed") === "true";
-    saveLabelBook(on ? removeLabel(labelBook(), open.keys, label) : addLabels(labelBook(), open.keys, [label]));
+    saveLabelBook(on ? removeLabel(labelBook(), keys, label) : addLabels(labelBook(), keys, [label]));
     render();
     paintLabelPopover();
     document.querySelector<HTMLElement>(`[data-home-label-toggle="${CSS.escape(label)}"]`)?.focus();
@@ -1929,13 +2171,12 @@ function paintLabelPopover(focusField = false): void {
       closeLabelPopover(true);
     }
   });
-  if (focusField) requestAnimationFrame(() => input.focus({ preventScroll: true }));
 }
 
 function closeLabelPopover(refocus: boolean): void {
   const back = homeExtras.labelsOpenFor?.back ?? null;
   homeExtras.labelsOpenFor = null;
-  document.querySelectorAll("[data-home-label-layer]").forEach((layer) => layer.remove());
+  document.querySelectorAll<HTMLElement>("[data-home-label-layer]:not(.is-leaving)").forEach((layer) => leaveLayer(layer, "[data-home-label-pop]"));
   if (refocus) {
     const selector = back?.dataset.homeLabels ? `[data-home-labels="${CSS.escape(back.dataset.homeLabels)}"]` : back?.hasAttribute("data-home-bulk-labels") ? "[data-home-bulk-labels]" : null;
     (selector ? document.querySelector<HTMLElement>(selector) : null)?.focus({ preventScroll: true });
@@ -1959,7 +2200,7 @@ function watchHomeExtras(): void {
   document.addEventListener("pointerdown", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (homeExtras.labelsOpenFor && !target?.closest("[data-home-label-layer], [data-home-labels], [data-home-bulk-labels]")) closeLabelPopover(false);
-    if (homeExtras.filterOpen && !target?.closest(".home-filter-anchor")) {
+    if (homeExtras.filterOpen && !target?.closest(".home-filter-anchor, [data-home-filter-layer]")) {
       homeExtras.filterOpen = false;
       if (!state.document) render();
     }
@@ -2020,28 +2261,36 @@ function bindHomeExtras(): void {
   watchHomeExtras();
   watchLedgerWidth();
   if (homeExtras.labelsOpenFor) paintLabelPopover();
+  paintFilterPopover();
   const layout = document.querySelector<HTMLElement>("[data-empty-desk] .landing-layout");
   if (!layout) return;
   layout.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
-    const filterLabel = target.closest<HTMLElement>("[data-home-filter-label]")?.dataset.homeFilterLabel;
     const check = target.closest<HTMLElement>("[data-home-check]")?.dataset.homeCheck;
     const labelsKey = target.closest<HTMLElement>("[data-home-labels]");
     const density = target.closest<HTMLElement>("[data-home-density]")?.dataset.homeDensity as HomeDensity | undefined;
     const download = target.closest<HTMLElement>("[data-home-download]")?.dataset.homeDownload;
     const railLabel = target.closest<HTMLElement>("[data-home-label-pick]")?.dataset.homeLabelPick;
     const keep = focusSelector(target.closest("button, input"));
+    if (target.closest("[data-home-clear-search]")) {
+      // Survey's quiet Clear search under "No documents match your search" (KAL-907 round 5, P59).
+      landingView.query = "";
+      const field = document.querySelector<HTMLInputElement>("[data-landing-search]");
+      if (field) field.value = "";
+      redrawLandingRows();
+      field?.focus({ preventScroll: true });
+      return;
+    }
+    if (target.closest(".home-device-note [data-suite-sign-in]")) {
+      openSignIn();
+      return;
+    }
     if (target.closest("[data-home-filter-button]")) {
       homeExtras.filterOpen = !homeExtras.filterOpen;
       render();
-      const pop = document.querySelector<HTMLElement>("[data-home-filter-pop]");
+      const pop = document.querySelector<HTMLElement>("[data-home-filter-pop]:not(.is-leaving)");
       (pop?.querySelector<HTMLElement>("input:checked, input:not(:disabled), button") ?? document.querySelector<HTMLElement>("[data-home-filter-button]"))?.focus({ preventScroll: true });
-    } else if (filterLabel) {
-      const on = hasLabel(homeExtras.filter.labels, filterLabel);
-      homeExtras.filter = { ...homeExtras.filter, labels: on ? homeExtras.filter.labels.filter((each) => each.toLowerCase() !== filterLabel.toLowerCase()) : [...homeExtras.filter.labels, filterLabel] };
-      landingView.picked = null;
-      renderKeeping(keep);
     } else if (target.closest("[data-home-filter-clear]")) {
       homeExtras.filter = NO_FILTER;
       landingView.docsView = "all";
@@ -2067,16 +2316,7 @@ function bindHomeExtras(): void {
     } else if (target.closest("[data-home-bulk-labels]")) {
       openLabelPopover(selectedHomeDocs().map((plot) => docKey(plot)), target.closest<HTMLElement>("[data-home-bulk-labels]")!);
     } else if (target.closest("[data-home-bulk-archive]")) {
-      const docs = selectedHomeDocs();
-      try {
-        for (const plot of docs) updateArchive(plot.path, true);
-      } catch {
-        sayNow("Plot couldn't archive these documents.", "error");
-        return;
-      }
-      homeExtras.selected = new Set();
-      sayNow(docs.length === 1 ? `Archived ${docName(docs[0]!)}` : `Archived ${docs.length} documents`);
-      render();
+      archiveWithUndo(selectedHomeDocs().map((plot) => plot.path));
     } else if (labelsKey && !target.closest("[data-home-label-layer]")) {
       event.stopPropagation();
       const key = labelsKey.dataset.homeLabels!;
@@ -2110,25 +2350,107 @@ function bindHomeExtras(): void {
       document.getElementById("home-nav-labels")?.classList.toggle("is-shut", !open);
     }
   });
-  layout.addEventListener("change", (event) => {
-    const input = event.target instanceof HTMLInputElement ? event.target : null;
-    if (!input?.closest("[data-home-filter-pop]")) return;
-    const keep = focusSelector(input);
-    if (input.dataset.homeFilterShow !== undefined) {
-      landingView.docsView = readDocsView(input.value);
-    } else if (input.dataset.homeFilterEdited !== undefined) {
-      homeExtras.filter = { ...homeExtras.filter, edited: input.value as EditedWithin };
-    } else if (input.dataset.homeFilterProject !== undefined) {
-      const key = input.value;
-      homeExtras.filter = { ...homeExtras.filter, projects: input.checked ? [...homeExtras.filter.projects.filter((each) => each !== key), key] : homeExtras.filter.projects.filter((each) => each !== key) };
-    } else if (input.dataset.homeFilterColumn !== undefined && input.value !== "file") {
-      homeExtras.columns = toggleColumn(homeExtras.columns, input.value as HomeColumn);
-      writeColumns(homeExtras.columns);
-    } else {
-      return;
+}
+
+/**
+ * The account menu (KAL-907 round 5, P10-P17, interaction P1-P5): Survey's
+ * ProfileMenu. It opens above the chip inside the rail and slides up 8px;
+ * it leaves with an 80ms fade. A press outside lands on a clear layer and
+ * only closes it; Escape closes it and gives the chip the focus; Tab out of
+ * it closes it; opened from the keyboard, the first row takes the focus and
+ * the arrows, Home and End move along the rows. Sign out asks first, inside
+ * the menu, as Survey's.
+ */
+function accountMenuEl(): HTMLElement | null {
+  return document.querySelector<HTMLElement>("[data-home-profile] > [data-home-profile-menu]:not(.is-leaving)");
+}
+
+function accountRows(): HTMLElement[] {
+  return [...(accountMenuEl()?.querySelectorAll<HTMLElement>("[role=menuitem], .home-signout-buttons > button") ?? [])].filter((row) => row.getClientRects().length > 0);
+}
+
+function openAccountMenu(fromKeys: boolean): void {
+  const holder = document.querySelector<HTMLElement>("[data-home-profile]");
+  if (!holder || accountMenuEl()) return;
+  holder.querySelectorAll(".home-profile-menu.is-leaving").forEach((ghost) => ghost.remove());
+  setAccountMenu(true);
+  holder.classList.add("is-open");
+  holder.querySelector("[data-home-profile-chip]")?.setAttribute("aria-expanded", "true");
+  holder.insertAdjacentHTML("beforeend", `<div class="home-profile-scrim" data-home-profile-scrim aria-hidden="true"></div>${accountMenuHtml(suiteState(), plotBuild())}`);
+  if (fromKeys) accountRows()[0]?.focus();
+}
+
+function closeAccountMenu(refocus: boolean): void {
+  setAccountMenu(false);
+  const holder = document.querySelector<HTMLElement>("[data-home-profile]");
+  if (!holder) return;
+  holder.classList.remove("is-open");
+  const chip = holder.querySelector<HTMLElement>("[data-home-profile-chip]");
+  chip?.setAttribute("aria-expanded", "false");
+  holder.querySelector("[data-home-profile-scrim]")?.remove();
+  const menu = accountMenuEl();
+  if (menu) {
+    menu.classList.add("is-leaving");
+    menu.inert = true;
+    const gone = () => menu.remove();
+    menu.addEventListener("animationend", gone, { once: true });
+    window.setTimeout(gone, 300);
+  }
+  if (refocus) chip?.focus({ preventScroll: true });
+}
+
+/** The sign-out question in place of the row, or the row back: the menu redraws still. */
+function paintAccountMenu(confirm: boolean): void {
+  const menu = accountMenuEl();
+  if (!menu) return;
+  setAccountMenu(true, confirm);
+  menu.outerHTML = accountMenuHtml(suiteState(), plotBuild(), true);
+  (confirm ? accountMenuEl()?.querySelector<HTMLElement>("[data-home-signout-cancel]") : accountMenuEl()?.querySelector<HTMLElement>("[data-home-signout]"))?.focus({ preventScroll: true });
+}
+
+function bindAccountMenu(layout: HTMLElement): void {
+  layout.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    if (target.closest("[data-home-profile-chip]")) {
+      if (accountMenuEl()) closeAccountMenu(false);
+      else openAccountMenu((event as MouseEvent).detail === 0);
+    } else if (target.closest("[data-home-profile-scrim]")) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeAccountMenu(false);
+    } else if (target.closest("[data-home-signout]")) {
+      paintAccountMenu(true);
+    } else if (target.closest("[data-home-signout-cancel]")) {
+      paintAccountMenu(false);
+    } else if (target.closest("[data-home-signout-ok]")) {
+      closeAccountMenu(false);
+      signOutNow();
+    } else if (target.closest(".home-profile-menu [data-suite-sign-in]")) {
+      openSignIn();
+    } else if (target.closest("[data-home-shortcuts]")) {
+      openShortcutSheet();
+    } else if (target.closest("[data-home-help]")) {
+      openHomeHelp({ build: plotBuild(), shortcuts: openShortcutSheet });
     }
-    landingView.picked = null;
-    renderKeeping(keep);
+  });
+  layout.addEventListener("keydown", (event) => {
+    const menu = accountMenuEl();
+    if (!menu || !(event.target instanceof Element) || !event.target.closest("[data-home-profile]")) return;
+    const rows = accountRows();
+    const at = rows.indexOf(document.activeElement as HTMLElement);
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeAccountMenu(true);
+    } else if (event.key === "Tab" && menu.contains(event.target)) {
+      event.preventDefault();
+      closeAccountMenu(true);
+    } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) && rows.length) {
+      event.preventDefault();
+      const next = event.key === "Home" ? 0 : event.key === "End" ? rows.length - 1 : at < 0 ? 0 : (at + (event.key === "ArrowDown" ? 1 : rows.length - 1)) % rows.length;
+      rows[next]?.focus();
+    }
   });
 }
 
@@ -2156,9 +2478,8 @@ function bindHome(): void {
     const template = target?.closest<HTMLButtonElement>("[data-home-template]")?.dataset.homeTemplate;
     const restore = target?.closest<HTMLElement>("[data-home-restore]")?.dataset.homeRestore;
     const send = target?.closest<HTMLElement>("[data-home-send]");
-    layout.querySelectorAll<HTMLDetailsElement>(".home-profile[open]").forEach((menu) => {
-      if (send || target?.closest(".home-profile-menu button") || !menu.contains(target)) menu.open = false;
-    });
+    // A row of the account menu does its job and the menu goes (Survey's); Sign out asks first.
+    if (target?.closest(".home-profile-menu [role=menuitem]") && !target.closest("[data-home-signout]")) closeAccountMenu(false);
     const surveyImport = target?.closest<HTMLButtonElement>("[data-home-survey-import]");
     const docsViewPick = target?.closest<HTMLElement>("[data-home-docs-view]")?.dataset.homeDocsView;
     if (target?.closest("[data-docs-nav-toggle]")) {
@@ -2245,24 +2566,7 @@ function bindHome(): void {
       }
     }
   });
-  layout?.addEventListener("keydown", (event) => {
-    if (!(event.target instanceof Element)) return;
-    const menu = event.target.closest<HTMLDetailsElement>(".home-profile[open]");
-    if (!menu) return;
-    // Shift+Tab off the first row goes back to the button, and shuts the menu as Tab out does (issue 845).
-    const first = [...menu.querySelectorAll<HTMLElement>(".home-profile-menu [role=menuitem]")].find((item) => item.getClientRects().length > 0);
-    const backOut = event.key === "Tab" && event.shiftKey && event.target === first;
-    if (event.key !== "Escape" && !backOut) return;
-    if (backOut) event.preventDefault();
-    menu.open = false;
-    menu.querySelector("summary")?.focus();
-  });
-  // Tab out of the open Account menu shuts it, as the document's menus do (issue 845).
-  layout?.addEventListener("focusout", (event) => {
-    const menu = event.target instanceof Element ? event.target.closest<HTMLDetailsElement>(".home-profile[open]") : null;
-    // Focus that goes nowhere (a click on the menu's padding) leaves it; the click handler above shuts it on a click outside.
-    if (menu && event.relatedTarget instanceof Node && !menu.contains(event.relatedTarget)) menu.open = false;
-  });
+  if (layout) bindAccountMenu(layout);
   document.querySelectorAll("[data-return-home]").forEach((button) => {
     button.addEventListener("click", () => void returnToHome());
   });
@@ -2604,6 +2908,8 @@ function setStatus(
   toastAction = action;
   if (state.status && (toastAction !== null || toastWorthy(state.status, state.statusKind))) {
     markSlotDirty("toast");
+    // Home has no slot for it: Survey's toast at the bottom, with its action (KAL-907 round 5, P14).
+    if (!state.document) showHomeToast({ text: state.status, kind, action, ms: durationMs });
   }
   if (statusClearTimer !== undefined) {
     window.clearTimeout(statusClearTimer);
@@ -3801,7 +4107,7 @@ function appHtml(): string {
         fileHtml,
         toast,
       })
-    : `${renderTopBarHtml({ active: null })}${renderLandingDeskHtml({ toast, loading: !state.plotsListed, ...landingView, ...landingScope(), canDelete: state.canDeletePlots, picked: landingView.destination === "templates" ? undefined : landingView.picked })}`;
+    : `${renderTopBarHtml({ active: null })}${renderLandingDeskHtml({ toast: undefined, loading: !state.plotsListed, ...landingView, ...landingScope(), canDelete: state.canDeletePlots, picked: landingView.destination === "templates" ? undefined : landingView.picked })}`;
   const createDialog =
     state.fileDialog === "create"
       ? renderCreateProjectDialogHtml({

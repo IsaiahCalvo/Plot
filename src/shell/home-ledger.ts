@@ -171,8 +171,8 @@ export function densityRow(density: HomeDensity): { thumb: number; pad: number; 
 /** Survey's ListViewButton: a 24px icon button at the column head's right end, and its menu. */
 export function viewButtonHtml(density: HomeDensity): string {
   const items = LIST_DENSITIES.map(([key, label]) =>
-    `<button type="button" role="menuitemradio" aria-checked="${density === key}" class="home-menu-item home-view-item" data-home-density="${key}"><span class="home-view-check">${density === key ? icon("check", 12) : ""}</span><span>${label}</span></button>`).join("");
-  return `<span class="home-view-button"><button type="button" class="home-icon-btn home-view-trigger" data-home-menu data-home-view-button aria-haspopup="menu" aria-expanded="false" aria-label="List view" data-tip="List view">${icon(density === "tiles" ? "pages" : "listChecks", 14)}</button><div class="home-menu home-view-menu" role="menu" aria-label="List view" hidden>${items}</div></span>`;
+    `<button type="button" role="menuitemradio" aria-checked="${density === key}" class="home-menu-item home-view-item" data-home-density="${key}"><span class="home-view-check">${density === key ? icon("sCheck", 12) : ""}</span><span>${label}</span></button>`).join("");
+  return `<span class="home-view-button"><button type="button" class="home-icon-btn home-view-trigger" data-home-menu data-home-view-button aria-haspopup="menu" aria-expanded="false" aria-label="List view" data-tip="List view">${icon(density === "tiles" ? "sPages" : "sListView", 14)}</button><div class="home-menu home-view-menu" role="menu" aria-label="List view" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span>${items}</div></span>`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -275,7 +275,7 @@ export function labelCellHtml(key: string, labels: readonly string[], compact = 
   const more = labels.length - shown.length;
   const inner = labels.length
     ? `${shown.map((label) => `<span class="home-label-chip">${esc(label)}</span>`).join("")}${more > 0 ? `<span class="home-label-chip is-more">+${more}</span>` : ""}`
-    : `${icon("tag", 12)}<span>Add label</span>`;
+    : `${icon("sTag", 12)}<span>Add label</span>`;
   const aria = labels.length ? `Labels${name ? ` for ${name}` : ""}: ${labels.join(", ")}. Edit labels` : `Add label${name ? ` to ${name}` : ""}`;
   return `<button type="button" class="home-label-cell${labels.length ? "" : " is-empty"}" data-home-labels="${esc(key)}" aria-label="${esc(aria)}">${inner}</button>`;
 }
@@ -296,7 +296,7 @@ export function labelPopoverHtml(input: { title: string; known: readonly string[
     <div class="home-label-pop-title">${esc(input.title)}</div>
     <form class="home-label-pop-field" data-home-label-form>
       <input type="text" name="labels" placeholder="Separate labels with commas" aria-label="New labels" maxlength="400" autocomplete="off" spellcheck="false" />
-      <button type="submit" class="home-icon-btn" aria-label="Add labels" disabled>${icon("plus", 14)}</button>
+      <button type="submit" class="home-icon-btn" aria-label="Add labels" disabled>${icon("sPlus", 14)}</button>
     </form>
     ${chips}
   </div>`;
@@ -355,7 +355,7 @@ export function matchesHomeSearch(text: string, labels: readonly string[], query
 /** The Filter button: a 24px funnel; with a filter on, the count in a 14px pill and the glyph in the body ink. */
 export function filterButtonHtml(input: { count: number; open?: boolean; disabled?: boolean }): string {
   const on = input.count > 0;
-  return `<button type="button" class="home-icon-btn home-count-btn home-filter-btn${on ? " is-on" : ""}" data-home-filter-button aria-haspopup="dialog" aria-expanded="${Boolean(input.open)}" aria-label="${on ? `Filter, ${input.count} on` : "Filter"}" data-tip="Filter"${input.disabled ? " disabled" : ""}>${icon("filter", 14)}${on ? `<span class="home-filter-count num">${input.count}</span>` : ""}</button>`;
+  return `<button type="button" class="home-icon-btn home-count-btn home-filter-btn${on ? " is-on" : ""}" data-home-filter-button aria-haspopup="dialog" aria-expanded="${Boolean(input.open)}" aria-label="${on ? `Filter, ${input.count} on` : "Filter"}" data-tip="Filter"${input.disabled ? " disabled" : ""}>${icon("sFilter", 16)}${on ? `<span class="home-filter-count num">${input.count}</span>` : ""}</button>`;
 }
 
 type FilterPopoverInput = {
@@ -376,10 +376,13 @@ type FilterPopoverInput = {
 export function filterPopoverHtml(input: FilterPopoverInput): string {
   const section = (id: string, title: string, hint: string, body: string) =>
     `<section class="home-filter-section" aria-labelledby="home-filter-${id}"><h3 id="home-filter-${id}" class="home-filter-heading">${title}</h3><p class="home-filter-hint">${hint}</p>${body}</section>`;
+  // Survey's options (homeLibrary.css .home-filter__option): the input kept for the keyboard and screen
+  // readers, and a drawn 16px mark beside it (a round dot for a pick, a tick for a tick box), the words
+  // 12px with an optional 11px hint under them.
   const radio = (name: string, value: string, label: string, checked: boolean) =>
-    `<label class="home-filter-choice"><input type="radio" name="${name}" value="${esc(value)}"${checked ? " checked" : ""} data-home-filter-${name}="${esc(value)}" /><span>${esc(label)}</span></label>`;
+    `<label class="home-filter-choice"><input type="radio" name="${name}" value="${esc(value)}"${checked ? " checked" : ""} data-home-filter-${name}="${esc(value)}" /><span class="home-filter-mark" aria-hidden="true"><span class="home-filter-dot"></span></span><span class="home-filter-choice-text"><span>${esc(label)}</span></span></label>`;
   const check = (attr: string, value: string, label: string, checked: boolean, extra = "", hint = "") =>
-    `<label class="home-filter-choice"><input type="checkbox" value="${esc(value)}"${checked ? " checked" : ""} ${attr}="${esc(value)}"${extra} /><span>${esc(label)}</span>${hint ? `<span class="home-filter-choice-hint">${esc(hint)}</span>` : ""}</label>`;
+    `<label class="home-filter-choice"><input type="checkbox" value="${esc(value)}"${checked ? " checked" : ""} ${attr}="${esc(value)}"${extra} /><span class="home-filter-mark" aria-hidden="true">${icon("sCheck", 10)}</span><span class="home-filter-choice-text"><span>${esc(label)}</span>${hint ? `<span class="home-filter-choice-hint">${esc(hint)}</span>` : ""}</span></label>`;
   const show = section("show", "Show", "Whose files to list.", `<div class="home-filter-choices">${input.shows.map(([value, label]) => radio("show", value, label, input.show === value)).join("")}</div>`);
   const project = section("project", "Project", "Only files in the projects you tick.", input.projects.length
     ? `<div class="home-filter-choices is-scroll">${input.projects.map((each) => check("data-home-filter-project", each.key, each.name, input.filter.projects.includes(each.key))).join("")}</div>`
@@ -430,13 +433,13 @@ export function headCheckState(order: readonly string[], selected: ReadonlySet<s
 
 /** A 28px target round a 14px box (Survey's documents-row-check). */
 export function checkBoxHtml(input: { state: "true" | "false" | "mixed"; label: string; attr: string }): string {
-  const mark = input.state === "true" ? icon("check", 10) : input.state === "mixed" ? `<span class="home-check-dash"></span>` : "";
+  const mark = input.state === "true" ? icon("sCheck", 10) : input.state === "mixed" ? `<span class="home-check-dash"></span>` : "";
   return `<button type="button" role="checkbox" aria-checked="${input.state}" class="home-check${input.state !== "false" ? " is-checked" : ""}" aria-label="${esc(input.label)}" ${input.attr}><span class="home-check-box" aria-hidden="true">${mark}</span></button>`;
 }
 
 /** Select (or Done while selecting): the 24px button after Filter. */
 export function selectButtonHtml(input: { active: boolean; disabled?: boolean }): string {
-  return `<button type="button" class="home-icon-btn home-count-btn home-select-btn${input.active ? " is-active" : ""}" data-home-select aria-pressed="${input.active}" aria-label="${input.active ? "Done" : "Select"}" data-tip="${input.active ? "Done" : input.disabled ? "Nothing to select" : "Select"}"${input.disabled && !input.active ? " disabled" : ""}>${icon(input.active ? "listChecksDone" : "listChecks", 14)}</button>`;
+  return `<button type="button" class="home-icon-btn home-count-btn home-select-btn${input.active ? " is-active" : ""}" data-home-select aria-pressed="${input.active}" aria-label="${input.active ? "Done" : "Select"}" data-tip="${input.active ? "Done" : input.disabled ? "Nothing to select" : "Select"}"${input.disabled && !input.active ? " disabled" : ""}>${icon(input.active ? "sListDone" : "sListChecks", 16)}</button>`;
 }
 
 /**
@@ -448,11 +451,11 @@ export function bulkBarHtml(input: { count: number; total: number; canArchive: b
   const all = input.count > 0 && input.count === input.total;
   const off = input.count === 0;
   const button = (attr: string, glyph: Parameters<typeof icon>[0], label: string, empty: string) =>
-    `<button type="button" class="home-icon-btn home-count-btn" ${attr} aria-label="${label}" data-tip="${off ? empty : label}"${off ? " disabled" : ""}>${icon(glyph, 14)}</button>`;
+    `<button type="button" class="home-icon-btn home-count-btn" ${attr} aria-label="${label}" data-tip="${off ? empty : label}"${off ? " disabled" : ""}>${icon(glyph, 16)}</button>`;
   return `<span class="home-bulk-bar" role="toolbar" aria-label="Selected documents">
     <button type="button" class="home-icon-btn home-count-btn is-word" data-home-select-all aria-label="${all ? "Select none" : "Select all"}"${input.total ? "" : " disabled"}>${all ? "None" : "All"}</button>
-    ${button("data-home-bulk-download", "download", "Download", "Select something to download")}
-    ${button("data-home-bulk-labels", "tag", "Labels", "Select something to label")}
-    ${input.canArchive ? button("data-home-bulk-archive", "clock", "Archive", "Select something to archive") : ""}
+    ${button("data-home-bulk-download", "sDownload", "Download", "Select something to download")}
+    ${button("data-home-bulk-labels", "sTag", "Labels", "Select something to label")}
+    ${input.canArchive ? button("data-home-bulk-archive", "sTrash", "Delete", "Select something to delete") : ""}
   </span>`;
 }

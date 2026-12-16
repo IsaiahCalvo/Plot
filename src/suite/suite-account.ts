@@ -26,6 +26,8 @@ export type SuiteState = {
   readonly online: boolean;
   /** Why the lists could not be read, in words; empty when they were. */
   readonly problem: string;
+  /** The account's plan as Survey reads it (my_effective_tier: free, pro, enterprise…); null until read. */
+  readonly tier?: string | null;
 };
 
 let client: SupabaseClient | null = null;
@@ -134,7 +136,7 @@ function showAccount(user: { id: string; email?: string } | undefined): void {
   const email = user?.email ?? null;
   if (id !== state.userId) {
     accountRevision++;
-    set({ ready: true, userId: id, email, projects: keptProjects(id), jobs: [], online: false, problem: "" });
+    set({ ready: true, userId: id, email, projects: keptProjects(id), jobs: [], online: false, problem: "", tier: null });
   } else if (!state.ready || email !== state.email) {
     set({ ready: true, email });
   }
@@ -252,6 +254,14 @@ export async function refreshSuite(): Promise<void> {
   const revision = accountRevision;
   const current = () => revision === accountRevision && storedSuiteUserId(kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY)) === state.userId;
   try {
+    // The plan for the account chip's "Synced · Free" (Survey's my_effective_tier); a failed read keeps the last one.
+    try {
+      void Promise.resolve(suite().rpc("my_effective_tier")).then((tier) => {
+        if (current() && !tier?.error && typeof tier?.data === "string") set({ tier: tier.data });
+      }, () => undefined);
+    } catch {
+      // No plan to show: the chip says Synced alone.
+    }
     const [projects, jobs] = await Promise.all([suite().rpc("plot_my_projects"), suite().rpc("plot_list_jobs")]);
     if (!current()) return;
     if (projects.error) throw projects.error;

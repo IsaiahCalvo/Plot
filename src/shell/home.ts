@@ -16,9 +16,9 @@ export { bindHomeLibrary, homeBlocksHtml, homeCount, homeLibraryCountText, homeL
  * carries, so they sit as tabs on the Templates page, not in the rail.
  */
 const destinations = [
-  ["documents", "Documents", "file"],
-  ["projects", "Projects", "folder"],
-  ["templates", "Templates", "clipboard"],
+  ["documents", "Documents", "sDoc"],
+  ["projects", "Projects", "sFolder"],
+  ["templates", "Templates", "sTemplate"],
 ] as const satisfies readonly (readonly [string, string, IconName])[];
 
 /** The Templates page's tabs: job templates, then Plot's own Blocks and Typicals. */
@@ -65,7 +65,7 @@ function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-export type HomeProfile = { userId?: string | null; email: string | null; online: boolean };
+export type HomeProfile = { userId?: string | null; email: string | null; online: boolean; name?: string | null; tier?: string | null };
 
 // Survey's userColors.js colors and hash keep a person's chip the same in both apps.
 const avatarFills = ["#ebb3ba", "#e8b99f", "#b6cda1", "#9dd2ba", "#91d1d5", "#9ecaea", "#b7c2ef", "#d4b8e2"] as const;
@@ -114,11 +114,11 @@ function labelsNavHtml(docsNav: HomeDocsNav, onDocuments: boolean): string {
   const rows = docsNav.labels;
   const picked = (label: string) => onDocuments && (docsNav.pickedLabels ?? []).some((each) => each.toLowerCase() === label.toLowerCase());
   const body = rows === null || rows === undefined
-    ? `<div role="status" aria-label="Loading labels…">${[64, 48].map((w) => `<button type="button" tabindex="-1" class="home-nav-row home-nav-item is-label is-pending" aria-hidden="true">${icon("tag", 11)}<span class="home-nav-item-label"><span class="home-nav-pending-bar" style="width:${w}%"></span> </span></button>`).join("")}</div>`
+    ? `<div role="status" aria-label="Loading labels…">${[64, 48].map((w) => `<button type="button" tabindex="-1" class="home-nav-row home-nav-item is-label is-pending" aria-hidden="true">${icon("sTag", 11)}<span class="home-nav-item-label"><span class="home-nav-pending-bar" style="width:${w}%"></span> </span></button>`).join("")}</div>`
     : rows.length
-      ? rows.map((row) => `<button type="button" class="home-nav-row home-nav-item is-label" data-home-label-pick="${esc(row.label)}" ${picked(row.label) ? 'aria-current="true"' : ""}>${icon("tag", 11)}<span class="home-nav-item-label">${esc(row.label)}</span><span class="home-nav-count num">${row.count}</span></button>`).join("")
+      ? rows.map((row) => `<button type="button" class="home-nav-row home-nav-item is-label" data-home-label-pick="${esc(row.label)}" ${picked(row.label) ? 'aria-current="true"' : ""}>${icon("sTag", 11)}<span class="home-nav-item-label">${esc(row.label)}</span><span class="home-nav-count num">${row.count}</span></button>`).join("")
       : `<div class="home-nav-empty">No labels yet</div>`;
-  return `<button type="button" class="home-nav-row home-nav-group" data-home-labels-fold aria-expanded="${labelsOpen}" aria-controls="home-nav-labels">${icon(labelsOpen ? "chev" : "chevRight", 12)}<span>Labels</span></button>
+  return `<button type="button" class="home-nav-row home-nav-group" data-home-labels-fold aria-expanded="${labelsOpen}" aria-controls="home-nav-labels">${icon(labelsOpen ? "sChevDown" : "sChevRight", 12)}<span>Labels</span></button>
         <div id="home-nav-labels" class="home-nav-labels fold${labelsOpen ? "" : " is-shut"}"><div class="fold-in"><div class="home-nav-labels-in" role="group" aria-label="Labels">${body}</div></div></div>`;
 }
 
@@ -141,8 +141,8 @@ function documentsNavHtml(current: HomeDestination, docsNav: HomeDocsNav): strin
   const open = docsNav.open;
   const onDocuments = current === "documents";
   const countHere = docsNavCountPlacement(open) === "documents";
-  const row = `<button type="button" class="home-nav-row" data-home-view="documents" ${onDocuments ? 'aria-current="page"' : ""}>${icon("file", 14)}<span>Documents</span>${navCountHtml(docsNav.counts.all, !countHere)}</button>`;
-  const toggle = `<button type="button" class="home-nav-fold-toggle" data-docs-nav-toggle aria-expanded="${open}" aria-controls="home-docs-nav" aria-label="${open ? "Hide document filters" : "Show document filters"}">${icon(open ? "chev" : "chevRight", 12)}</button>`;
+  const row = `<button type="button" class="home-nav-row" data-home-view="documents" ${onDocuments ? 'aria-current="page"' : ""}>${icon("sDoc", 14)}<span>Documents</span>${navCountHtml(docsNav.counts.all, !countHere)}</button>`;
+  const toggle = `<button type="button" class="home-nav-fold-toggle" data-docs-nav-toggle aria-expanded="${open}" aria-controls="home-docs-nav" aria-label="${open ? "Hide document filters" : "Show document filters"}">${icon(open ? "sChevDown" : "sChevRight", 12)}</button>`;
   const items = DOCS_VIEWS.map(([id, label]) => {
     const picked = onDocuments && docsNav.view === id;
     return `<button type="button" class="home-nav-row home-nav-item" data-home-docs-view="${id}" ${picked && !(docsNav.pickedLabels ?? []).length ? 'aria-current="true"' : ""}><span class="home-nav-item-label">${label}</span>${navCountHtml(docsNav.counts[id])}</button>`;
@@ -153,39 +153,108 @@ function documentsNavHtml(current: HomeDestination, docsNav: HomeDocsNav): strin
 
 const ALL_DOCS: HomeDocsNav = { view: "all", counts: { all: null, "shared-by-me": null, "shared-with-me": null }, open: false };
 
-export function homeNavHtml(selection: HomeDestination, profile?: HomeProfile, docsNav: HomeDocsNav = ALL_DOCS): string {
+/** Plot's version for the account menu's footer ("Plot 0.1.0 · Build abc1234", Survey's). */
+export const PLOT_VERSION = "0.1.0";
+
+/** Survey's plan words (HubShell.jsx TIER_LABEL). */
+export function tierLabel(tier: string | null | undefined): string {
+  const key = String(tier || "").toLowerCase();
+  const known: Record<string, string> = { free: "Free", pro: "Pro", enterprise: "Enterprise", developer: "Developer" };
+  return known[key] ?? (key ? key[0]!.toUpperCase() + key.slice(1) : "Free");
+}
+
+/**
+ * The account's name as Survey shows it (S2, KAL-907 round 5): the profile
+ * name, else the email's part before the @ as typed, never the email itself.
+ */
+export function accountName(profile?: HomeProfile): string {
+  const email = profile?.email ?? "";
+  const name = (profile?.name ?? "").trim();
+  if (name && name.toLowerCase() !== email.toLowerCase()) return name;
+  return email.split("@")[0] || "Guest";
+}
+
+/** Survey's initials rule (presenceIdentity.js presenceInitials): the first and last parts' letters, else two letters. */
+export function accountInitials(name: string): string {
+  const source = name.includes("@") ? name.slice(0, name.indexOf("@")) : name;
+  const parts = source.split(/[\s._-]+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0]![0] ?? ""}${parts[parts.length - 1]![0] ?? ""}`.toUpperCase();
+  return (parts[0] ?? "").replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2).toUpperCase() || "?";
+}
+
+/**
+ * The account menu's open state (KAL-907 round 5, P10-P17): it lives here,
+ * so a repaint while it is open draws it open and still (no entry replay),
+ * and the sign-out question with it.
+ */
+const accountMenu = { open: false, confirm: false };
+export function accountMenuState(): Readonly<typeof accountMenu> {
+  return accountMenu;
+}
+export function setAccountMenu(open: boolean, confirm = false): void {
+  accountMenu.open = open;
+  accountMenu.confirm = open && confirm;
+}
+
+/**
+ * Survey's ProfileMenu (HubShell.jsx): opens above the chip inside the rail,
+ * 270px; the head (34px picture, the name 13/600, the email 11px muted),
+ * a line, the rows (Archive on a phone, Settings / Account, Connected
+ * Storage, Keyboard shortcuts, Help & support, Sign out, which asks first),
+ * then the footer "Plot <version>" and "Build <sha>".
+ */
+export function accountMenuHtml(profile: HomeProfile | undefined, build: string, steady = false): string {
+  const email = profile?.email ?? "";
+  const name = accountName(profile);
+  const fill = avatarFill(profile?.userId || email || name);
+  const avatar = `<span class="home-avatar is-large" style="background-color:${fill}" aria-hidden="true">${esc(accountInitials(name))}</span>`;
+  const row = (glyph: IconName, label: string, attr: string, extra = "") =>
+    `<button type="button" role="menuitem" class="home-menu-row${extra}" ${attr}>${icon(glyph, 14)}<span>${label}</span></button>`;
+  const signOut = !email
+    ? row("logIn", "Sign in", "data-suite-sign-in")
+    : accountMenu.confirm
+      ? `<div class="home-signout-confirm" role="group" aria-label="Sign out of Plot?"><div class="home-signout-copy">Sign out of Plot?</div><div class="home-signout-buttons"><button type="button" data-home-signout-cancel>Cancel</button><button type="button" class="is-danger" data-home-signout-ok>Sign out</button></div></div>`
+      : row("sSignout", "Sign out", "data-home-signout", " is-danger");
+  return `<div class="home-profile-menu${steady ? " is-steady" : ""}" role="menu" aria-label="Account menu" data-home-profile-menu>
+          <div class="home-menu-head">${avatar}<span><strong>${esc(name)}</strong>${email ? `<small>${esc(email)}</small>` : "<small>Not signed in</small>"}</span></div>
+          <div class="home-profile-actions">
+            <div class="home-phone-archive">${row("sClock", "Archive", 'data-home-view="archive"')}</div>
+            ${row("sSettings", "Settings / Account", "data-home-settings")}
+            ${row("sCloud", "Connected Storage", "data-home-storage")}
+            <div class="home-desktop-only">${row("sKeyboard", "Keyboard shortcuts", "data-home-shortcuts")}</div>
+            ${row("sInfo", "Help &amp; support", "data-home-help")}
+            ${signOut}
+          </div>
+          <div class="home-profile-foot"><span>Plot ${esc(PLOT_VERSION)}</span><span>Build ${esc(build)}</span></div>
+        </div>`;
+}
+
+export function homeNavHtml(selection: HomeDestination, profile?: HomeProfile, docsNav: HomeDocsNav = ALL_DOCS, build = "dev"): string {
   const current = railDestination(selection);
   const button = (id: HomeDestination, label: string, glyph: Parameters<typeof icon>[0]) =>
     `<button type="button" class="home-nav-row" data-home-view="${id}" ${id === current ? 'aria-current="page"' : ""}>${icon(glyph, 14)}<span>${label}</span></button>`;
   const email = profile?.email;
-  const name = email?.split("@")[0]?.replace(/[._-]+/g, " ") || "Guest";
-  const initials = name.split(" ").slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase();
+  const name = accountName(profile);
   const fill = avatarFill(profile?.userId || email || name);
-  const avatar = (size: "small" | "large") => `<span class="home-avatar${size === "large" ? " is-large" : ""}" style="background-color:${fill}" aria-hidden="true">${esc(initials)}</span>`;
-  const row = (glyph: IconName, label: string, attr: string, danger = false) =>
-    `<button type="button" role="menuitem" class="home-menu-row${danger ? " is-danger" : ""}" ${attr}>${icon(glyph, 15)}<span>${label}</span></button>`;
-  // Survey's account menu (KAL-917): no app tabs; your picture, name and
-  // email on top, then one row per place, each with its icon.
+  const meta = email ? `${profile?.online ? "Synced" : "Offline"} · ${tierLabel(profile?.tier)}` : "On this device";
+  const open = accountMenu.open;
+  // Survey's account chip (HubShell.jsx): 24px picture, the name 12/600 on one line, the meta 11px under it; surface-3 while its menu is open.
   return `<aside class="home-side">
     <div class="home-brand"><span class="home-brand-dot" aria-hidden="true"></span><span class="landing-product">Plot</span></div>
     <nav class="landing-nav home-nav" aria-label="Plot Home">${destinations.map(([id, label, glyph]) => id === "documents" ? documentsNavHtml(current, docsNav) : button(id, label, glyph)).join("")}</nav>
     <div class="home-side-foot">
-      <div class="home-desktop-archive">${button("archive", "Archive", "clock")}</div>
-      <details class="home-profile">
-        <summary aria-label="Account menu" aria-haspopup="menu">${avatar("small")}<span><strong>${esc(name)}</strong><small>${profile?.online ? "Synced" : "On this device"}</small></span></summary>
-        <div class="home-profile-menu" role="menu" aria-label="Account">
-          <div class="home-menu-head">${avatar("large")}<span><strong>${esc(name)}</strong>${email ? `<small>${esc(email)}</small>` : "<small>Not signed in</small>"}</span></div>
-          <div class="home-phone-archive">${row("clock", "Archive", 'data-home-view="archive"')}</div>
-          ${row("settings", "Settings / Account", "data-home-settings")}
-          ${row("cloudUpload", "Connected Storage", "data-home-storage")}
-          ${email ? row("logOut", "Sign out", "data-suite-sign-out", true) : row("logIn", "Sign in", "data-suite-sign-in")}
-        </div>
-      </details>
+      <div class="home-desktop-archive">${button("archive", "Archive", "sClock")}</div>
+      <div class="home-profile${open ? " is-open" : ""}" data-home-profile>
+        <button type="button" class="home-profile-chip" data-home-profile-chip aria-haspopup="menu" aria-expanded="${open}" aria-label="Open account menu" data-tip="${esc(email || name)}"><span class="home-avatar" style="background-color:${fill}" aria-hidden="true">${esc(accountInitials(name))}</span><span class="home-profile-who"><strong>${esc(name)}</strong><small>${esc(meta)}</small></span></button>
+        ${open ? `<div class="home-profile-scrim" data-home-profile-scrim aria-hidden="true"></div>${accountMenuHtml(profile, build, true)}` : ""}
+      </div>
     </div>
   </aside>`;
 }
 
 export const LOCAL_DRAWINGS = "local-drawings";
+/** Survey's words for a file kept only here (its Project cell, KAL-907 round 5 P35). */
+export const ON_THIS_DEVICE = "On this device";
 
 export function localGroupFolder(id: string | null): string | null {
   if (!id?.startsWith("local:")) return null;
@@ -206,7 +275,7 @@ export function homeProjects(
     const folder = plot.jobFolder ?? "";
     const homeProjectId = sharedId && groups.has(sharedId) ? sharedId : isUuid(folder) ? `local:${folder}` : LOCAL_DRAWINGS;
     const name = plot.projectName || plot.name.replace(/\.plt$/i, "");
-    const group = groups.get(homeProjectId) ?? { id: homeProjectId, name: homeProjectId === LOCAL_DRAWINGS ? "Local drawings" : name, count: 0 };
+    const group = groups.get(homeProjectId) ?? { id: homeProjectId, name: homeProjectId === LOCAL_DRAWINGS ? ON_THIS_DEVICE : name, count: 0 };
     if (!sharedId && folder && plot.share?.projectId === folder) group.name = name;
     group.count++;
     if ((plot.modifiedAt ?? "") > (group.modifiedAt ?? "")) group.modifiedAt = plot.modifiedAt;
@@ -248,7 +317,7 @@ export function homeCrossAppAssetsHtml(projectId: string, assets: readonly Cross
         ? `<button type="button" class="p-btn" data-home-survey-import="${esc(asset.id)}">Import into Plot</button>`
         : href ? `<a class="p-btn" href="${esc(href)}">Import into Plot</a>` : "";
       return `<li class="home-linked-row">
-        <span class="home-linked-name">${icon("file", 16)}<span>${esc(asset.name)}</span></span>
+        <span class="home-linked-name">${icon("sDoc", 16)}<span>${esc(asset.name)}</span></span>
         <div class="home-linked-actions">
           <a class="p-btn is-ghost" href="${esc(crossAppDocumentUrl(projectId, asset).href)}">Open in ${app}</a>
           ${importAction}
@@ -281,7 +350,7 @@ export function projectsHtml(projects: readonly HomeProject[], selectedId: strin
   return `<ul class="home-list" aria-label="Projects">
     ${shown.map((project) => `
       <li><button type="button" class="home-list-row" data-home-project="${esc(project.id)}" ${project.id === selectedId ? 'aria-current="true"' : ""}>
-        <span class="home-list-ic">${icon("folder", 16)}</span>
+        <span class="home-list-ic">${icon("sFolder", 16)}</span>
         <span class="home-list-text"><span class="home-list-name">${esc(project.name)}</span><span class="home-list-meta">${project.count} ${project.count === 1 ? "document" : "documents"}</span></span>
       </button></li>`).join("")}
   </ul>`;

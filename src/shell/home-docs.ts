@@ -97,31 +97,42 @@ export type DocRowInput = {
   readonly look?: RowLook;
 };
 
-/** The row's ⋯ menu, kept in the row so the keyboard reaches it; hidden until its button opens it. */
+/**
+ * The row's ⋯ menu (KAL-907 round 5, P11/P41, decision 5): Survey's items,
+ * order, words, glyphs and separator. Open only for a file kept on this
+ * device (Survey's rule; a double-click opens any row); Rename, Duplicate,
+ * Add label… or Edit labels…, Download, Send to Survey and Send to Walkthru
+ * (Survey shows no glyph on a Send row, an empty slot keeps the words in
+ * line), Share, Move to project… and Copy to project…, then a line and
+ * Delete in red (it goes to Archive, with Undo). Kept in the row so the
+ * keyboard reaches it; hidden until its button opens it.
+ */
 export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" | "canDelete">, withOpen = true): string {
   const name = docName(plot);
   const damaged = Boolean(plot.damage);
-  const shared = input.suite && !damaged ? input.suite.sharedIn(plot) : "";
+  const path = esc(plot.path);
+  const row = (glyph: Parameters<typeof icon>[0] | null, label: string, attr: string, danger = false) =>
+    `<button type="button" role="menuitem" class="home-menu-item${danger ? " is-danger" : ""}" ${attr}>${glyph ? icon(glyph, 14) : '<span class="home-menu-gap" aria-hidden="true"></span>'}<span>${label}</span></button>`;
+  const onDevice = !plot.share?.suite?.projectId;
   const items = [
-    !withOpen ? "" : `<button type="button" role="menuitem" class="home-menu-item" data-open-path="${esc(plot.path)}">${icon("file", 14)}<span>Open</span></button>`,
-    damaged ? "" : `<button type="button" role="menuitem" class="home-menu-item" data-home-download="${esc(plot.path)}">${icon("download", 14)}<span>Download</span></button>`,
-    `<button type="button" role="menuitem" class="home-menu-item" data-home-labels="${esc(docKey(plot))}">${icon("tag", 14)}<span>Labels…</span></button>`,
-    input.suite && !damaged
-      ? `<button type="button" role="menuitem" class="home-menu-item" data-suite-share="${esc(plot.path)}">${icon("users", 14)}<span>${shared ? "Change sharing…" : "Share in a Survey Project…"}</span></button>`
-      : "",
-    damaged ? "" : (["survey", "walkthru"] as const).map((target) =>
-      `<button type="button" role="menuitem" class="home-menu-item" data-home-send="${target}" data-path="${esc(plot.path)}">${icon(target === "survey" ? "sendSurvey" : "sendWalkthru", 14)}<span>Send to ${target === "survey" ? "Survey" : "Walkthru"}</span></button>`
-    ).join(""),
-    input.canDelete
-      ? `<button type="button" role="menuitem" class="home-menu-item" data-delete-plot="${esc(plot.path)}" data-delete-plot-name="${esc(name)}">${icon("clock", 14)}<span>Archive</span></button>`
-      : "",
+    row("sDoc", "Details", `data-home-details="${path}"`).replace('class="home-menu-item"', 'class="home-menu-item home-phone-only"'),
+    withOpen && onDevice ? row("sOpen", "Open", `data-open-path="${path}"`) : "",
+    damaged ? "" : row("sEdit", "Rename", `data-home-rename="${path}"`),
+    damaged ? "" : row("sDuplicate", "Duplicate", `data-home-duplicate="${path}"`),
+    row("sTag", (plot.labels ?? []).length ? "Edit labels…" : "Add label…", `data-home-labels="${esc(docKey(plot))}"`),
+    damaged ? "" : row("sDownload", "Download", `data-home-download="${path}"`),
+    damaged ? "" : (["survey", "walkthru"] as const).map((target) => row(null, `Send to ${target === "survey" ? "Survey" : "Walkthru"}`, `data-home-send="${target}" data-path="${path}"`)).join(""),
+    input.suite && !damaged ? row("sShare", "Share", `data-suite-share="${path}"`) : "",
+    damaged ? "" : row("sMoveTo", "Move to project…", `data-home-move="${path}"`),
+    damaged ? "" : row("sCopy", "Copy to project…", `data-home-copy="${path}"`),
+    input.canDelete ? `<div class="home-menu-sep" role="separator"></div>${row("sTrash", "Delete", `data-delete-plot="${path}" data-delete-plot-name="${esc(name)}"`, true)}` : "",
   ].join("");
-  return `<div class="home-menu" role="menu" aria-label="${esc(name)}" hidden>${items}</div>`;
+  return `<div class="home-menu" role="menu" aria-label="${esc(name)}" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span>${items}</div>`;
 }
 
 /** The ⋯ button: 24px in a row, 28px beside the Preview's Open; a 14px glyph in both, as Survey's. */
 export function moreButtonHtml(name: string): string {
-  return `<button type="button" class="home-icon-btn home-row-more" data-home-menu aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(name)}">${icon("more", 14)}</button>`;
+  return `<button type="button" class="home-icon-btn home-row-more" data-home-menu aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(name)}">${icon("sMore", 14)}</button>`;
 }
 
 /**
@@ -159,7 +170,7 @@ export function docRemoteRowHtml(plot: LandingPlot, look: RowLook = DEFAULT_LOOK
   const name = docName(plot);
   const id = plot.remote?.id ?? "";
   const copy = plot.remote?.available
-    ? `<button type="button" class="home-icon-btn home-row-more landing-copy" data-suite-copy="${esc(id)}" aria-label="Copy ${esc(name)} to this device" data-tip="Copy to this device">${icon("fileDown", 14)}</button>`
+    ? `<button type="button" class="home-icon-btn home-row-more landing-copy" data-suite-copy="${esc(id)}" aria-label="Copy ${esc(name)} to this device" data-tip="Copy to this device">${icon("sDownload", 14)}</button>`
     : "";
   return `
           <li class="home-row is-grid is-${look.density} is-remote" data-elsewhere-job="${esc(id)}">
@@ -231,16 +242,16 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
     shared ? fact("Shared in", shared) : "",
   ].join("");
   const share = input.suite && !plot.damage && !plot.remote
-    ? `<button type="button" class="home-icon-btn home-preview-share" data-suite-share="${esc(plot.path)}" aria-label="${shared ? `Shared in ${esc(shared)}. Change sharing` : "Share"}" data-tip="Share">${icon("share", 16)}</button>`
+    ? `<button type="button" class="home-icon-btn home-preview-share" data-suite-share="${esc(plot.path)}" aria-label="${shared ? `Shared in ${esc(shared)}. Change sharing` : "Share"}" data-tip="Share">${icon("sShare", 16)}</button>`
     : "";
   const download = !plot.damage && !plot.remote
-    ? `<button type="button" class="home-icon-btn home-preview-share home-preview-download" data-home-download="${esc(plot.path)}" aria-label="Download" data-tip="Download PDF">${icon("download", 16)}</button>`
+    ? `<button type="button" class="home-icon-btn home-preview-share home-preview-download" data-home-download="${esc(plot.path)}" aria-label="Download" data-tip="Download PDF">${icon("sDownload", 16)}</button>`
     : "";
   return `
         <aside class="home-preview" data-home-preview aria-label="${esc(name)}">
           <div class="home-preview-head">
             <span class="home-section-label">Preview</span>
-            <button type="button" class="home-icon-btn home-preview-close" data-home-preview-close aria-label="Close preview">${icon("x", 13)}</button>
+            <button type="button" class="home-icon-btn home-preview-close" data-home-preview-close aria-label="Close preview">${icon("sClose", 13)}</button>
           </div>
           <h2 class="home-preview-title">${esc(name)}</h2>
           ${meta ? `<p class="home-preview-meta">${esc(meta)}</p>` : ""}
@@ -253,4 +264,27 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
           </div>
           <p class="home-preview-hint">Double-click a row to open it</p>
         </aside>`;
+}
+
+/**
+ * Survey's EmptyState (HubShell.jsx, KAL-907 round 5 P58/P59): a 44px tile
+ * (surface-3, a 1px line, 10px corners) holding the 20px glyph in its
+ * content colour, the 13/600 line, a 12px muted sentence under it (at most
+ * 320px), then one 28px primary button with its 11px glyph, or a quiet word
+ * button. The list pads it 96px from the top (none yet) or 48px (none match).
+ */
+export function homeEmptyStateHtml(input: {
+  glyph: "sDoc" | "sSearch" | "sTag" | "sShare" | "sUsers" | "sClock" | "sFolder";
+  line: string;
+  description?: string;
+  action?: { label: string; attr: string };
+  secondary?: { label: string; attr: string };
+  pad?: 96 | 48;
+}): string {
+  const action = input.action ? `<button type="button" class="p-btn is-primary home-empty-action" ${input.action.attr}>${icon("sPlus", 11)}${esc(input.action.label)}</button>` : "";
+  const secondary = input.secondary ? `<button type="button" class="home-ghost-btn" ${input.secondary.attr}>${esc(input.secondary.label)}</button>` : "";
+  const words = input.description
+    ? `<div class="home-empty-words"><p class="home-empty-line">${esc(input.line)}</p><p class="home-empty-note">${esc(input.description)}</p></div>`
+    : `<p class="home-empty-line is-plain">${esc(input.line)}</p>`;
+  return `<div class="home-empty" style="padding-top:${input.pad ?? 48}px" role="status"><div class="home-empty-in"><span class="home-empty-tile${input.glyph === "sDoc" ? " is-doc" : ""}" aria-hidden="true">${icon(input.glyph, 20)}</span>${words}${action}${secondary}</div></div>`;
 }

@@ -76,7 +76,7 @@ describe("1. the count row: N files, Filter, Select on one centred line", () => 
 
 describe("2. the Filter button and popover", () => {
   it("is a 24px funnel; with a filter on, the count in a pill and the glyph in the body ink", () => {
-    expect(filterButtonHtml({ count: 0 })).toContain('href="#ic-filter"');
+    expect(filterButtonHtml({ count: 0 })).toContain('href="#ic-sFilter"');
     expect(filterButtonHtml({ count: 0 })).not.toContain("home-filter-count");
     const on = filterButtonHtml({ count: 2 });
     expect(on).toContain("is-on");
@@ -105,7 +105,8 @@ describe("2. the Filter button and popover", () => {
     for (const absent of ["Sheet", "Status", "Review status", "Sheet details"]) expect(pop).not.toContain(`>${absent}<`);
     // Columns: File always on and off-limits; Created off by default, with its explainer.
     expect(pop).toMatch(/data-home-filter-column="file" disabled/);
-    expect(pop).toMatch(/value="created" data-home-filter-column="created"[^/]*\/><span>Created<\/span><span class="home-filter-choice-hint">When the file was added<\/span>/);
+    // Round 5 (P44): Survey's drawn 16px mark beside the input, the hint under the words.
+    expect(pop).toMatch(/value="created" data-home-filter-column="created"[^/]*\/><span class="home-filter-mark"[^]*?<span>Created<\/span><span class="home-filter-choice-hint">When the file was added<\/span>/);
     expect(pop).toContain("When you last opened it");
     expect(pop).toMatch(/data-home-filter-clear disabled/);
   });
@@ -135,7 +136,9 @@ describe("2. the Filter button and popover", () => {
 
   it("shows the popover under its button when open, and says so when filters leave nothing", () => {
     const open = renderLandingDeskHtml({ plots, filterOpen: true, filter: { projects: [], labels: [], edited: "any" }, labelsInUse: ["Bid"] });
-    expect(bandOf(open)).toMatch(/<span class="home-filter-anchor"><button[^>]*data-home-filter-button[^>]*aria-expanded="true"[^]*data-home-filter-pop/);
+    // Round 5 (P15): the button says it is open; main.ts lays the popover over the page under it.
+    expect(bandOf(open)).toMatch(/<span class="home-filter-anchor"><button[^>]*data-home-filter-button[^>]*aria-expanded="true"/);
+    expect(bandOf(open)).not.toContain("data-home-filter-pop");
     // The columns saved per device under the key the three apps share.
     expect(COLUMNS_KEY).toBe("kalvoe.home.columns");
   });
@@ -243,7 +246,7 @@ describe("4. labels, as Survey's", () => {
     expect(cell).toContain('<span class="home-label-chip is-more">+1</span>');
     expect(labelCellHtml("k", ["A", "B"], true).match(/class="home-label-chip"/g)).toHaveLength(1);
     const empty = labelCellHtml("k", []);
-    expect(empty).toContain('href="#ic-tag"');
+    expect(empty).toContain('href="#ic-sTag"');
     expect(empty).toContain("<span>Add label</span>");
     expect(homeLedgerColumns().template).toContain("[labels-start] 156px [labels-end]");
     expect(css).toMatch(/\.home-label-chip \{[^}]*height: 20px;\s*padding: 0 7px;[^}]*border-radius: 10px;/);
@@ -284,7 +287,7 @@ describe("5. Select mode, as Survey's", () => {
 
   it("turns Select into Done and brings the bulk bar: All, Download, Labels, Archive", () => {
     expect(selectButtonHtml({ active: false })).toContain('aria-label="Select"');
-    expect(selectButtonHtml({ active: false })).toContain('href="#ic-listChecks"');
+    expect(selectButtonHtml({ active: false })).toContain('href="#ic-sListChecks"');
     expect(selectButtonHtml({ active: true })).toContain('aria-label="Done"');
     const band = bandOf(renderLandingDeskHtml({ plots, extras: extras(["Adelphi/Security.plt"]), canDelete: true }));
     expect(band).toContain("<b>1</b> selected</p>");
@@ -328,7 +331,7 @@ describe("5. Select mode, as Survey's", () => {
 
 describe("6. Download: the drawing PDF, from the row menu, the Preview and the bulk bar", () => {
   it("offers Download in each place", () => {
-    expect(docRowHtml(plots[0]!, { picked: false, canDelete: false })).toMatch(/data-home-download="Adelphi\/Security.plt"><svg[^>]*><use href="#ic-download"\/><\/svg><span>Download<\/span>/);
+    expect(docRowHtml(plots[0]!, { picked: false, canDelete: false })).toMatch(/data-home-download="Adelphi\/Security.plt"><svg[^>]*><use href="#ic-sDownload"\/><\/svg><span>Download<\/span>/);
     const pane = docPreviewHtml(plots[0]!, { canDelete: false, suite: { sharedIn: () => "" } });
     const foot = pane.slice(pane.indexOf("home-preview-actions"));
     expect(foot.indexOf("data-suite-share")).toBeLessThan(foot.indexOf("data-home-download"));
@@ -379,9 +382,10 @@ describe("7. Survey's views: Tiles, Compact, Medium and Large list", () => {
 
   it("sizes rows as Survey's DENSITY_ROW: 76px Large, 50px Medium, 32px Compact, with the picture to match", () => {
     expect(css).toContain(".home-ledger-grid.is-large { --home-row-h: 76px; }");
-    expect(css).toContain(".home-ledger-grid.is-compact { --home-row-h: 32px; }");
-    expect(css).toContain(".home-row.is-large .home-thumb { width: 62px; height: 40px; }");
-    expect(css).toContain(".home-row.is-compact .home-thumb { width: 28px; height: 18px; }");
+    // Round 5 (P29, P30): Compact is Survey's 31.2px; the picture is the page at its own shape up to the row's box.
+    expect(css).toContain(".home-ledger-grid.is-compact { --home-row-h: calc(12px + 1.4 * 13px + 1px); }");
+    expect(css).toContain(".home-row.is-large .home-thumb > img { max-width: 62px; max-height: 46px; }");
+    expect(css).toContain(".home-row.is-compact .home-thumb > img { max-width: 34px; max-height: 18px; }");
     expect(homeLedgerColumns({ thumb: 46 }).template).toContain("[thumb-start] 70px [thumb-end]");
     expect(homeLedgerColumns({ thumb: 18 }).template).toContain("[thumb-start] 42px [thumb-end]");
     const compact = docRowHtml(plots[0]!, { picked: false, canDelete: false, look: { keys: ["edited"], density: "compact", selectMode: false, checked: false } });

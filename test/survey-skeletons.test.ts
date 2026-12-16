@@ -39,9 +39,9 @@ describe("loading skeletons match Survey's (src/components/Skeleton.jsx, skeleto
     const waiting = renderLandingDeskHtml({ plots: [], loading: true });
     expect(waiting).toContain('<div class="sk sk-home-ledger" role="status"');
     expect(waiting).toContain("Loading Documents…");
-    expect(waiting).not.toContain("No Documents yet");
+    expect(waiting).not.toContain("No documents yet");
     const empty = renderLandingDeskHtml({ plots: [], loading: false });
-    expect(empty).toContain("No Documents yet");
+    expect(empty).toContain("No documents yet");
     expect(empty).not.toContain('data-skeleton="true"');
   });
 
