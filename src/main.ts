@@ -46,7 +46,7 @@ import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewCounts, inDocsVie
 import { icon } from "./shell/icons.ts";
 import { fillHomePreviews, homePagePicture } from "./shell/home-preview.ts";
 import { addLabels, allLabels, filterPopoverHtml, homeLedgerColumns, labelCounts, labelPopoverHtml, NO_FILTER, nextSelection, parseLabelInput, passesFilter, readColumns, readListView, removeLabel, toggleColumn, writeColumns, writeListView, densityRow, hasLabel, type EditedWithin, type HomeColumn, type HomeDensity, type HomeFilter, type LabelBook } from "./shell/home-ledger.ts";
-import { docKey, markOpened, markOwner, readLabelBook, readOpened, writeLabelBook } from "./shell/home-marks.ts";
+import { docKey, markOpened, markOwner, moveMarks, readLabelBook, readOpened, writeLabelBook } from "./shell/home-marks.ts";
 import { showHomeImport } from "./shell/home-import.ts";
 import { showHomeProjectAccess } from "./shell/home-project-access.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
@@ -1306,6 +1306,137 @@ function bindOpenRows(root: ParentNode): void {
   });
 }
 
+/* ------------------------------------------------------------------ */
+/* KAL-907 round 5: Rename, Duplicate, Move and Copy to project         */
+/* ------------------------------------------------------------------ */
+
+function jobFolderOf(path: string): string {
+  return path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+}
+
+/** Survey's duplicate name (projectNameRules.js): "Name (copy)", then "Name (copy 2)" when that is taken. */
+function copyName(base: string, taken: ReadonlySet<string>): string {
+  for (let n = 1; n < 100; n++) {
+    const name = `${base}${n === 1 ? " (copy)" : ` (copy ${n})`}`;
+    if (!taken.has(name.toLowerCase())) return name;
+  }
+  return `${base} (copy ${Date.now()})`;
+}
+
+async function openStored(path: string): Promise<PlotDocument> {
+  return (await api<PlotResponse>("/api/plots/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) })).document;
+}
+
+/** A new job file from a document: a fresh project id, no Kal Voe link (the copy is its own), in the job folder given. */
+async function saveCopy(document: PlotDocument, jobFolder: string, name: string): Promise<string> {
+  const now = new Date().toISOString();
+  const { suite: _link, ...project } = document.project;
+  const copy: PlotDocument = { ...document, project: { ...project, id: crypto.randomUUID(), name, createdAt: now, updatedAt: now } };
+  const reply = await api<{ path: string }>("/api/plots/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobFolder, document: copy, create: true }) });
+  return reply.path;
+}
+
+let homeBusyWith = "";
+/** One Home file job at a time; it says what went wrong in a toast. */
+async function homeFileJob(words: string, job: () => Promise<string>): Promise<void> {
+  if (homeBusyWith || state.busy) return;
+  homeBusyWith = words;
+  try {
+    const done = await job();
+    await refreshAllPlots({ quiet: true });
+    showHomeToast({ text: done });
+  } catch (error) {
+    showHomeToast({ text: error instanceof Error ? error.message : `Plot couldn't ${words}. Try again.`, kind: "error" });
+  } finally {
+    homeBusyWith = "";
+  }
+}
+
+/** Rename (Survey's prompt): the job's name and its file follow, its labels and Last opened too. */
+async function renameHomeDocument(path: string): Promise<void> {
+  const plot = state.plots.find((each) => each.path === path);
+  if (!plot) return;
+  const before = docName(plot);
+  const name = await homePrompt({ title: "Rename", label: "Name", value: before, confirm: "Rename", maxLength: PLOT_NAME_MAX });
+  if (!name || name === before) return;
+  await homeFileJob("rename this document", async () => {
+    const document = await openStored(path);
+    const renamed: PlotDocument = { ...document, project: { ...document.project, name, updatedAt: new Date().toISOString() } };
+    const reply = await api<{ path: string }>("/api/plots/rename", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, name, document: renamed }) });
+    if (reply.path !== path) {
+      moveMarks(path, reply.path);
+      forgetTab(path);
+      if (landingView.picked === path) landingView.picked = reply.path;
+    }
+    return `Renamed to ${name}`;
+  });
+}
+
+/** Duplicate (Survey's): "Name (copy)" beside it, in the same job folder. */
+async function duplicateHomeDocuments(paths: readonly string[]): Promise<void> {
+  await homeFileJob(paths.length === 1 ? "duplicate this document" : "duplicate these documents", async () => {
+    const taken = new Set(state.plots.map((each) => docName(each).toLowerCase()));
+    for (const path of paths) {
+      const document = await openStored(path);
+      const name = copyName(document.project.name, taken);
+      taken.add(name.toLowerCase());
+      await saveCopy(document, jobFolderOf(path), name);
+    }
+    return paths.length === 1 ? "Duplicated" : `Duplicated ${paths.length} documents`;
+  });
+}
+
+/**
+ * Move to project… and Copy to project… (Survey's MoveToProject dialog):
+ * Plot keeps a project's drawings in its own job folder on this device, so a
+ * move puts the file in that folder and a copy saves a new one there. A Kal
+ * Voe project takes a drawing through Share, which the dialog says.
+ */
+function openMoveCopy(paths: readonly string[], kind: "move" | "copy"): void {
+  if (!paths.length) return;
+  const { projects } = landingScope();
+  const here = new Set(paths.map((path) => jobFolderOf(path)));
+  const choices = projects.filter((project) => localGroupFolder(project.id) && !(kind === "move" && here.size === 1 && here.has(localGroupFolder(project.id)!)));
+  const verb = kind === "move" ? "Move" : "Copy";
+  const what = paths.length === 1 ? "1 document" : `${paths.length} documents`;
+  const rows = choices.length
+    ? `<div class="home-pick-list" role="radiogroup" aria-label="Projects">${choices.map((project, index) => `<label class="home-pick-row"><input type="radio" name="project" value="${escapeHtml(project.id)}"${index === 0 ? " checked" : ""} /><span class="home-filter-mark" aria-hidden="true"><span class="home-filter-dot"></span></span>${icon("sFolder", 14)}<span class="home-pick-name">${escapeHtml(project.name)}</span><span class="home-pick-count num">${project.count}</span></label>`).join("")}</div>`
+    : `<p class="home-pick-none">No other projects on this device yet. Make one with New project.</p>`;
+  const dialog = openHomeDialog({
+    title: `${verb} ${what}`,
+    message: "Pick the project. To put a drawing in a Kal Voe project, use Share.",
+    form: true,
+    width: 420,
+    bodyHtml: rows,
+    footerHtml: `<button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="submit" class="home-dialog-btn is-primary"${choices.length ? "" : " disabled"}>${verb}</button>`,
+  });
+  dialog.card.querySelector("[data-home-dialog-cancel]")?.addEventListener("click", () => dialog.close());
+  dialog.card.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const id = dialog.card.querySelector<HTMLInputElement>("input[name=project]:checked")?.value ?? "";
+    const folder = localGroupFolder(id);
+    const project = choices.find((each) => each.id === id);
+    if (!folder || !project) return;
+    dialog.close();
+    void homeFileJob(kind === "move" ? "move these documents" : "copy these documents", async () => {
+      const taken = new Set(state.plots.filter((each) => jobFolderOf(each.path) === folder).map((each) => docName(each).toLowerCase()));
+      for (const path of paths) {
+        const document = await openStored(path);
+        const own = document.project.name;
+        const name = taken.has(own.toLowerCase()) ? copyName(own, taken) : own;
+        taken.add(name.toLowerCase());
+        const to = await saveCopy(kind === "move" ? { ...document, project: { ...document.project } } : document, folder, name);
+        if (kind === "move") {
+          await api("/api/plots/delete", { method: "POST", body: JSON.stringify({ path }) });
+          moveMarks(path, to);
+          forgetTab(path);
+        }
+      }
+      return `${kind === "move" ? "Moved" : "Copied"} ${what} to ${project.name}`;
+    });
+  });
+}
+
 /**
  * Survey's Delete on Home (P13): the files go to Archive and a toast at the
  * bottom says so with Undo, which puts them back.
@@ -1381,11 +1512,50 @@ function pickDocsView(view: DocsView): void {
   document.querySelector<HTMLElement>(`[data-home-docs-view="${view}"]`)?.focus({ preventScroll: true });
 }
 
+/** The panel time from the tokens (0 under reduced motion). */
+function panelMs(): number {
+  const raw = getComputedStyle(document.documentElement).getPropertyValue("--motion-panel").trim();
+  const ms = raw.endsWith("ms") ? parseFloat(raw) : raw.endsWith("s") ? parseFloat(raw) * 1000 : 200;
+  return Number.isFinite(ms) ? ms : 200;
+}
+
+/**
+ * The Preview pane glides, as Survey's (hub.css, P17): the card's columns
+ * move over the panel time and the pane keeps its width as it slides in from
+ * the right or out past it; it is drawn away only once it has gone.
+ */
+let previewGlide = 0;
+function glidePreview(way: "open" | "close"): void {
+  const card = document.querySelector<HTMLElement>(".home-ledger.has-preview");
+  const ms = panelMs();
+  const serial = ++previewGlide;
+  if (way === "close") {
+    if (!card || ms <= 0) {
+      landingView.previewClosed = true;
+      render();
+      return;
+    }
+    card.classList.add("is-shut");
+    window.setTimeout(() => {
+      if (serial !== previewGlide) return;
+      landingView.previewClosed = true;
+      render();
+    }, ms);
+    return;
+  }
+  if (!card || ms <= 0) return;
+  card.classList.add("is-shut");
+  void card.offsetWidth;
+  card.classList.remove("is-shut");
+}
+
 /** Pick a Document's row: the Preview pane shows it (KAL-907). Focus stays on the row through the repaint. */
 function pickHomeDocument(path: string): void {
+  const wasClosed = landingView.previewClosed;
   landingView.picked = path;
   landingView.previewClosed = false;
   render();
+  if (wasClosed) glidePreview("open");
   document.querySelector<HTMLElement>(`[data-home-pick="${CSS.escape(path)}"]`)?.focus({ preventScroll: true });
 }
 
@@ -1548,10 +1718,7 @@ function bindHomeRows(root: ParentNode): void {
     });
   });
   root.querySelectorAll<HTMLButtonElement>("[data-home-preview-close]").forEach((button) => {
-    button.addEventListener("click", () => {
-      landingView.previewClosed = true;
-      render();
-    });
+    button.addEventListener("click", () => glidePreview("close"));
   });
   root.querySelectorAll<HTMLButtonElement>("[data-landing-sort-key], [data-phone-sort]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -1755,8 +1922,26 @@ function openHomeImport(storageOnly = false): void {
     open: () => void openPlotsDialog(),
     blank: () => openCreateDialog(undefined, undefined, null, projectId),
     project: openNewHomeProject,
-    file: (file) => importHomeFile(file, undefined, projectId),
+    file: (file, more) => {
+      // Each file opens its own New Document, so Plot takes one at a time and says so (KAL-907 round 5).
+      if (more > 0) showHomeToast({ text: `Plot opens one file at a time. It took ${file.name}.` });
+      void importHomeFile(file, undefined, projectId);
+    },
     surveyPdf: importHomeSurveyPdf,
+    // Survey's "Kal Voe transfer link" field: the link's project and transfer open the review here.
+    transfer: (link) => {
+      let transfer: ReturnType<typeof readSuiteTransfer> = null;
+      try {
+        transfer = readSuiteTransfer(new URL(link).search);
+      } catch {
+        transfer = null;
+      }
+      if (!transfer) return false;
+      const url = new URL(window.location.href);
+      url.search = new URLSearchParams({ project: transfer.projectId, transfer: transfer.transferId }).toString();
+      window.location.assign(url.toString());
+      return true;
+    },
   });
 }
 
@@ -2311,6 +2496,23 @@ function bindHomeExtras(): void {
       event.stopPropagation();
       tickHomeRow(check, (event as MouseEvent).shiftKey);
       renderKeeping(keep);
+    } else if (target.closest("[data-home-bulk-duplicate]")) {
+      void duplicateHomeDocuments(selectedHomeDocs().map((plot) => plot.path));
+    } else if (target.closest("[data-home-bulk-move]")) {
+      openMoveCopy(selectedHomeDocs().map((plot) => plot.path), "move");
+    } else if (target.closest("[data-home-bulk-copy]")) {
+      openMoveCopy(selectedHomeDocs().map((plot) => plot.path), "copy");
+    } else if (target.closest("[data-home-bulk-share]")) {
+      const [one] = selectedHomeDocs();
+      if (one) void openShareFor({ path: one.path, name: docName(one) });
+    } else if (target.closest("[data-home-rename]")) {
+      void renameHomeDocument(target.closest<HTMLElement>("[data-home-rename]")!.dataset.homeRename ?? "");
+    } else if (target.closest("[data-home-duplicate]")) {
+      void duplicateHomeDocuments([target.closest<HTMLElement>("[data-home-duplicate]")!.dataset.homeDuplicate ?? ""]);
+    } else if (target.closest("[data-home-move]")) {
+      openMoveCopy([target.closest<HTMLElement>("[data-home-move]")!.dataset.homeMove ?? ""], "move");
+    } else if (target.closest("[data-home-copy]")) {
+      openMoveCopy([target.closest<HTMLElement>("[data-home-copy]")!.dataset.homeCopy ?? ""], "copy");
     } else if (target.closest("[data-home-bulk-download]")) {
       void downloadHomeDocuments(selectedHomeDocs().map((plot) => plot.path));
     } else if (target.closest("[data-home-bulk-labels]")) {

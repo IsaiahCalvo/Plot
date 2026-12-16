@@ -733,7 +733,7 @@ function countToolsHtml(input: LandingInput, plots: readonly LandingPlot[], show
   // never redraws it and its entry plays once, on open (KAL-907 round 5, P15).
   const popover = "";
   const selectable = plots.filter((plot) => !plot.remote).length;
-  return `<span class="home-count-tools"><span class="home-filter-anchor">${filterButtonHtml({ count, open: Boolean(input.filterOpen && !loading), disabled: loading })}${popover}</span>${selectButtonHtml({ active: extras.selectMode, disabled: loading || selectable === 0 })}${extras.selectMode ? bulkBarHtml({ count: extras.selected.size, total: selectable, canArchive: Boolean(input.canDelete) }) : ""}</span>`;
+  return `<span class="home-count-tools"><span class="home-filter-anchor">${filterButtonHtml({ count, open: Boolean(input.filterOpen && !loading), disabled: loading })}${popover}</span>${selectButtonHtml({ active: extras.selectMode, disabled: loading || selectable === 0 })}${extras.selectMode ? bulkBarHtml({ count: extras.selected.size, total: selectable, canArchive: Boolean(input.canDelete), canShare: Boolean(input.account?.rows) }) : ""}</span>`;
 }
 
 /** Plot Home uses a common rail and page head for the document and library views. */

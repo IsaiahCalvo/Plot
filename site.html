@@ -29,7 +29,10 @@
       /* While Plot loads: Survey's quiet loading look, over Home's frame (boot-frame.css) (QuietLoading.jsx, owner 2026-11-27 "Survey needs
          to be treated as the standard"). Nothing for 300ms, so a fast load shows nothing, then a thin
          120px bar over one small grey line, fading in together. */
-      .boot-note.is-quiet { z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 14px; position: fixed; inset: 0; margin: 0; max-width: none; justify-content: center; box-sizing: border-box; opacity: 0; animation: boot-in 220ms ease-out 300ms forwards; }
+      /* KAL-907 round 5 (decision 12): the skeleton Home is the loading look, as Survey's; no bar and no
+         "Loading Plot…" line over it. Only after a long wait does one sentence show, at the foot. */
+      .boot-note.is-quiet { z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 14px; position: fixed; left: 0; right: 0; bottom: 24px; margin: 0; max-width: none; box-sizing: border-box; pointer-events: none; }
+      .boot-sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
       .boot-note.is-quiet h1 { margin: 0; font: 400 13px/18px "Geist", system-ui, -apple-system, "Segoe UI", sans-serif; color: #666666; }
       .boot-note.is-quiet .boot-slow { max-width: 440px; margin: 0; font-size: 13px; line-height: 18px; color: #666666; }
       .boot-bar { position: relative; width: 120px; height: 3px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, #666666 22%, transparent); }
@@ -53,11 +56,10 @@
   <body>
     <div id="app">
       <div class="boot-note is-quiet" data-boot-note role="status" aria-live="polite">
-        <span class="boot-bar" aria-hidden="true"></span>
-        <h1>Loading Plot…</h1>
+        <h1 class="boot-sr">Loading Plot…</h1>
         <p class="boot-slow">Still loading. The first visit downloads about 5 MB, so a slow connection can take a while.</p>
       </div>
-      <div class="boot-frame" aria-hidden="true"><div class="boot-frame-side"></div><div class="boot-frame-card"></div></div>
+      <div class="boot-frame" aria-hidden="true"><div class="boot-tabs"><span class="boot-tab"></span></div><div class="boot-frame-side"><span class="boot-brand"></span><span class="boot-nav"></span><span class="boot-nav"></span><span class="boot-nav"></span><span class="boot-side-foot"><span class="boot-nav"></span><span class="boot-chip"><span class="boot-face"></span><span class="boot-who"></span></span></span></div><div class="boot-frame-main"><div class="boot-head"><span class="boot-title"></span><span class="boot-search"></span></div><span class="boot-count"></span><div class="boot-frame-card"><span class="boot-cols"></span><span class="boot-row"><span class="boot-thumb"></span><span class="boot-name" style="width:46%"></span><span class="boot-cell"></span><span class="boot-cell"></span></span><span class="boot-row"><span class="boot-thumb"></span><span class="boot-name" style="width:38%"></span><span class="boot-cell"></span><span class="boot-cell"></span></span><span class="boot-row"><span class="boot-thumb"></span><span class="boot-name" style="width:52%"></span><span class="boot-cell"></span><span class="boot-cell"></span></span><span class="boot-row"><span class="boot-thumb"></span><span class="boot-name" style="width:30%"></span><span class="boot-cell"></span><span class="boot-cell"></span></span><span class="boot-row"><span class="boot-thumb"></span><span class="boot-name" style="width:44%"></span><span class="boot-cell"></span><span class="boot-cell"></span></span><span class="boot-row"><span class="boot-thumb"></span><span class="boot-name" style="width:36%"></span><span class="boot-cell"></span><span class="boot-cell"></span></span><span class="boot-row"><span class="boot-thumb"></span><span class="boot-name" style="width:48%"></span><span class="boot-cell"></span><span class="boot-cell"></span></span><span class="boot-row"><span class="boot-thumb"></span><span class="boot-name" style="width:40%"></span><span class="boot-cell"></span><span class="boot-cell"></span></span></div></div></div>
     </div>
     <script type="module" src="/src/demo/site-entry.ts"></script>
   </body>

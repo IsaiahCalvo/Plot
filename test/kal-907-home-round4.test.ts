@@ -292,9 +292,11 @@ describe("5. Select mode, as Survey's", () => {
     const band = bandOf(renderLandingDeskHtml({ plots, extras: extras(["Adelphi/Security.plt"]), canDelete: true }));
     expect(band).toContain("<b>1</b> selected</p>");
     expect(band).toMatch(/data-home-select aria-pressed="true" aria-label="Done"[^]*class="home-bulk-bar"/);
-    for (const action of ["data-home-select-all", "data-home-bulk-download", "data-home-bulk-labels", "data-home-bulk-archive"]) expect(band).toContain(action);
+    // Round 5 (P18): Survey's bar: All, Duplicate, Move, Copy, Share, Delete, then More with Download and Add labels….
+    for (const action of ["data-home-select-all", "data-home-bulk-duplicate", "data-home-bulk-move", "data-home-bulk-copy", "data-home-bulk-archive", "data-home-bulk-more", "data-home-bulk-download", "data-home-bulk-labels"]) expect(band).toContain(action);
+    expect(band.indexOf("data-home-bulk-duplicate")).toBeLessThan(band.indexOf("data-home-bulk-archive"));
     // Nothing picked: the actions are off.
-    expect(bulkBarHtml({ count: 0, total: 2, canArchive: true })).toMatch(/data-home-bulk-download[^>]*disabled/);
+    expect(bulkBarHtml({ count: 0, total: 2, canArchive: true })).toMatch(/data-home-bulk-duplicate[^>]*disabled/);
     expect(bulkBarHtml({ count: 2, total: 2, canArchive: false })).toContain(">None<");
     expect(bulkBarHtml({ count: 2, total: 2, canArchive: false })).not.toContain("data-home-bulk-archive");
   });

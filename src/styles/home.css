@@ -1236,20 +1236,13 @@
 #app .home-tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 .home-phone-archive { display: none; }
-.home-import { width: min(620px, calc(100vw - 28px)); max-height: 88dvh; overflow-y: auto; }
-.home-import header, .home-archive-row, .home-source-list li, .home-linked-row {
+.home-archive-row, .home-source-list li, .home-linked-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
-.home-import header { justify-content: space-between; }
 [data-google-body] .home-import-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: var(--sp-2); }
-.home-import section { border-top: var(--bd-hairline); padding: 10px 0; }
-.home-import h3 { margin: 4px 0 8px; }
-.home-import [data-home-account-files] { margin-top: var(--sp-2); }
-.home-import [aria-pressed="true"] { box-shadow: inset 0 -2px var(--accent); }
-.home-import-status { margin: var(--sp-2) 0 0; }
 .home-access-name { margin: 0 0 var(--sp-3); color: var(--ink-muted); }
 .home-project-access input { width: 100%; margin-top: var(--sp-2); }
 .home-source-list { list-style: none; margin: 0; padding: 0; }
@@ -2399,4 +2392,161 @@
 @media (max-device-width: 599px), (max-device-height: 599px) {
   #app .home-menu .home-phone-only { display: flex; }
   #app .home-menu-item { min-height: 44px; font-size: 15px; }
+}
+
+/* Move / Copy to project: Survey's pick list, a 32px row per project. */
+.home-pick-list { display: flex; flex-direction: column; gap: 2px; max-height: 280px; overflow: auto; }
+.home-pick-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+}
+.home-pick-row > input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.home-pick-row > input:checked + .home-filter-mark { border-color: var(--accent); background: var(--accent); }
+.home-pick-row > input:checked + .home-filter-mark > .home-filter-dot { opacity: 1; }
+.home-pick-row > input:focus-visible + .home-filter-mark { outline: 2px solid var(--focus); outline-offset: 1px; }
+.home-pick-row > input[type="radio"] + .home-filter-mark { border-radius: 50%; }
+.home-pick-row > .ic { flex: none; width: 14px; height: 14px; color: var(--ink-muted); }
+.home-pick-row:has(input:checked) { background: var(--fill-2); }
+@media (hover: hover) { .home-pick-row:hover { background: var(--fill); } }
+.home-pick-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-pick-count { color: var(--ink-muted); font-size: 11px; }
+.home-pick-none { margin: 0; color: var(--ink-muted); }
+.home-dialog .ic { stroke-width: 1.5; }
+
+/* P6 (decision 10): Settings in Survey's shell (AccountSettings.css): a dim
+   backdrop with no blur; the card 900px, min(760px, 90vh), fading in from
+   0.98 and out the same way; the head 14px 18px on surface-2 with the
+   18/700 title and a 24px × (13px glyph, no plate); the tab column 200px on
+   surface-0, 12px 8px in, words only at 12.5/500, the picked one on
+   surface-3; the pane 18px 24px on surface-1; sections 15/700 with 16px
+   under, rows 12px labels over 13px values. */
+.rw-backdrop[data-rail-window-pop="settings"] {
+  background: rgba(10, 10, 11, .6);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation: home-scrim-in var(--motion-dialog) var(--ease-out);
+}
+[data-rail-window-pop="settings"] > .rw-window {
+  width: min(900px, 95vw);
+  height: min(760px, 90vh);
+  max-height: 90vh;
+  border: 1px solid var(--hairline-mid);
+  border-radius: 10px;
+  background: var(--desk);
+  overflow: hidden;
+  animation: home-dialog-in var(--motion-dialog) var(--ease-out);
+}
+.rw-backdrop[data-rail-window-pop="settings"].is-leaving-pop > .rw-window { animation: home-dialog-out var(--motion-dialog-exit) var(--ease-in) forwards; }
+[data-rail-window-pop="settings"] .rw-head {
+  min-height: 0;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--hairline-mid);
+  background: var(--panel);
+}
+[data-rail-window-pop="settings"] .rw-head h2 { color: var(--ink); font: 700 18px/1.4 var(--font-ui); letter-spacing: -0.03em; }
+.rw-x {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: color var(--motion-menu) var(--ease-out);
+}
+.rw-x > .ic { width: 13px; height: 13px; stroke-width: 1.5; transition: transform var(--motion-menu) var(--ease-out); }
+.rw-x:hover { color: var(--ink); }
+.rw-x:active > .ic { transform: scale(.88); transition: none; }
+.rw-x:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+[data-rail-window-pop="settings"] .rw-body { flex: 1; min-height: 0; overflow: hidden; }
+[data-rail-window-pop="settings"] .settings-win { height: 100%; grid-template-columns: 200px minmax(0, 1fr); }
+[data-rail-window-pop="settings"] .settings-side { border-right: 1px solid var(--hairline-mid); background: var(--desk); }
+[data-rail-window-pop="settings"] .settings-nav { gap: 2px; padding: 12px 8px; border-right: 0; }
+[data-rail-window-pop="settings"] .settings-tab {
+  height: auto;
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: var(--ink-muted);
+  font: 500 12.5px/1.4 var(--font-ui);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (hover: hover) { [data-rail-window-pop="settings"] .settings-tab:hover { background: var(--fill); color: var(--ink); } }
+[data-rail-window-pop="settings"] .settings-tab[aria-selected="true"],
+[data-rail-window-pop="settings"] .settings-tab[aria-selected="true"]:hover { background: var(--fill-2); color: var(--ink); font-weight: 500; }
+[data-rail-window-pop="settings"] .settings-panes { padding: 18px 24px; background: var(--desk); color: var(--ink); font: 400 13px/1.4 var(--font-ui); }
+[data-rail-window-pop="settings"] .settings-group + .settings-group { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--hairline-mid); }
+[data-rail-window-pop="settings"] .settings-group-title { margin: 0 0 16px; color: var(--ink); font: 700 15px/1.4 var(--font-ui); letter-spacing: -0.02em; }
+[data-rail-window-pop="settings"] .settings-row-name { color: var(--ink); font-size: 13px; }
+[data-rail-window-pop="settings"] .settings-row-hint { color: var(--ink-muted); font-size: 12px; }
+
+/* P17: the Preview pane glides open and shut over the panel time, keeping its width (Survey's hub.css). */
+.home-ledger.has-preview { transition: grid-template-columns var(--motion-panel) var(--ease-out); }
+.home-ledger.has-preview.is-shut { grid-template-columns: minmax(0, 2.2fr) minmax(0, 0fr); }
+.home-ledger.has-preview.is-shut > .home-ledger-list { border-right-color: transparent; }
+
+/* P8 (decision 11): New / Import, Survey's (suiteImport.css). */
+.home-import { display: grid; gap: 18px; }
+.home-import > section + section { padding-top: 14px; border-top: 1px solid var(--hairline-mid); }
+.home-import h3 { margin: 0 0 8px; color: var(--ink); font-size: 13px; font-weight: 650; }
+.home-import p { margin: 0; }
+.home-import a:not(.home-dialog-btn) { color: var(--ink); text-underline-offset: 3px; }
+.home-import-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.home-import .home-dialog-btn { display: inline-flex; align-items: center; min-height: 36px; text-decoration: none; }
+.home-import-account { border: 1px solid var(--hairline-mid); border-radius: 6px; background: var(--desk); }
+.home-import-account-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--hairline-mid); }
+.home-import-sources { display: flex; gap: 4px; }
+.home-import-sources .home-dialog-btn { min-height: 28px; border-color: transparent; color: var(--ink-muted); }
+.home-import-sources .home-dialog-btn[aria-pressed="true"] { border-color: var(--hairline-strong); background: var(--pressed); color: var(--ink); }
+.home-import-results { padding: 8px 10px; }
+.home-import-list { max-height: 190px; margin: 0; padding: 2px 3px; overflow: auto; list-style: none; }
+.home-import-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 0; }
+.home-import-list li + li { border-top: 1px solid var(--hairline-mid); }
+.home-import-list li > span { min-width: 0; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.home-import-list small, .home-import small { display: block; color: var(--ink-muted); font-size: 12px; font-weight: 400; }
+.home-import-note { margin-top: 6px !important; color: var(--ink-muted); }
+.home-import-status { margin-top: 8px !important; color: var(--ink-body); }
+.home-import-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 6px; margin-top: 10px; }
+.home-import-link label { grid-column: 1 / -1; color: var(--ink-muted); font-size: 11px; }
+.home-import-link input { box-sizing: border-box; min-width: 0; min-height: 36px; padding: 4px 9px; border: 1px solid var(--hairline-strong); border-radius: 6px; background: var(--desk); color: var(--ink); font: 13px var(--font-ui); }
+.home-import-link input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.home-import-drop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border: 1px dashed var(--hairline-strong);
+  border-radius: 6px;
+  background: var(--desk);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out), border-color var(--motion-state) var(--ease-out);
+}
+.home-import-drop > .ic { flex: none; width: 19px; height: 19px; }
+@media (hover: hover) and (pointer: fine) { .home-import-drop:hover { background: var(--fill); } }
+.home-import-drop:active { background: var(--pressed); transition-duration: 0s; }
+.home-import-drop[data-dragging="true"] { border-color: var(--accent); outline: 2px solid var(--accent); background: var(--fill); }
+.home-import-drop:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (pointer: coarse), screen and (max-device-width: 599px) {
+  .home-import .home-dialog-btn, .home-import-link input { min-height: 44px; }
+  .home-import-drop-hint { display: none; }
+  .home-import-link input { font-size: 16px; }
 }

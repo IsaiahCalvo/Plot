@@ -88,6 +88,9 @@ export function openHomeDialog(input: HomeDialogInput): HomeDialog {
     closed = true;
     document.removeEventListener("keydown", onKey, true);
     if (app) app.inert = wasInert;
+    // Leaving, it is no longer a dialog for anything that asks (a New Document waits for open dialogs to go).
+    card.removeAttribute("aria-modal");
+    card.setAttribute("role", "presentation");
     scrim.classList.add("is-leaving");
     scrim.inert = true;
     const done = () => {
