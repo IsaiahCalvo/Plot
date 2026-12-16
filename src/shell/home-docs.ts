@@ -1,7 +1,7 @@
 import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { icon } from "./icons.ts";
 import { previewSlotHtml, rowIconThumbHtml, rowThumbHtml } from "./home-preview.ts";
-import { checkBoxHtml, DEFAULT_COLUMNS, homeLedgerColumns, labelCellHtml, relativeTime, type HomeColumn, type HomeDensity } from "./home-ledger.ts";
+import { checkBoxHtml, DEFAULT_COLUMNS, headCheckState, homeLedgerColumns, labelCellHtml, relativeTime, type HomeColumn, type HomeDensity } from "./home-ledger.ts";
 import { docKey } from "./home-marks.ts";
 
 /**
@@ -14,6 +14,48 @@ import { docKey } from "./home-marks.ts";
 
 export function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+/**
+ * Survey's middle cut (fileNameDisplay.js splitSingleFileName, matrix 23):
+ * a long name is split so its end always shows: at the last " - " style
+ * separator, else about a third from the end at a space, _ - / . or ,. The
+ * head gives way with an ellipsis; the tail never does.
+ */
+export function splitNameMiddle(name: string): { head: string; tail: string } {
+  if (name.length <= 16) return { head: name, tail: "" };
+  const seps: number[] = [];
+  const sepRe = /\s[-–—|]\s/g;
+  let match: RegExpExecArray | null;
+  while ((match = sepRe.exec(name)) !== null) {
+    if (match.index >= 4 && name.length - match.index >= 5) seps.push(match.index);
+  }
+  if (seps.length) {
+    let cut = seps[seps.length - 1]!;
+    if (seps.length >= 2 && name.length - cut < 12) {
+      const prev = seps[seps.length - 2]!;
+      if (name.length - prev <= 28) cut = prev;
+    }
+    return { head: name.slice(0, cut), tail: name.slice(cut) };
+  }
+  const targetTail = Math.min(18, Math.max(12, Math.floor(name.length * 0.35)));
+  const baseCut = Math.max(6, name.length - targetTail);
+  let cut = baseCut;
+  for (let i = baseCut; i >= Math.max(6, baseCut - 4); i--) {
+    if (/[\s_\-/.,]/.test(name[i]!)) { cut = i; break; }
+  }
+  if (cut === baseCut) {
+    for (let i = baseCut + 1; i <= Math.min(name.length - 6, baseCut + 4); i++) {
+      if (/[\s_\-/.,]/.test(name[i]!)) { cut = i; break; }
+    }
+  }
+  return { head: name.slice(0, cut), tail: name.slice(cut) };
+}
+
+/** A name in two spans, the head cut with an ellipsis and the tail kept whole. */
+export function middleNameHtml(name: string): string {
+  const { head, tail } = splitNameMiddle(name);
+  return tail ? `<span class="home-name-head">${esc(head)}</span><span class="home-name-tail">${esc(tail)}</span>` : esc(name);
 }
 
 /** The name a row shows: the Project's name, else the file's without .plt. */
@@ -154,7 +196,7 @@ export function docRowHtml(plot: LandingPlot, input: DocRowInput): string {
             <button type="button" class="home-row-main home-doc-grid${damaged ? " is-damaged" : ""}" data-home-pick="${esc(plot.path)}" aria-pressed="${on}" aria-label="${esc(label)}">
               <span class="home-c-check"></span>
               <span class="home-c-thumb">${damaged || !plot.path ? rowIconThumbHtml(damaged ? "warn" : "file") : rowThumbHtml({ kind: "plot", path: plot.path, savedAt: plot.modifiedAt })}</span>
-              <span class="home-c-file landing-row-name"><span class="landing-row-title">${esc(name)}</span>${damaged ? `<span class="ip-badge is-error">Damaged</span>` : ""}</span>
+              <span class="home-c-file landing-row-name"><span class="landing-row-title">${middleNameHtml(name)}</span>${damaged ? `<span class="ip-badge is-error">Damaged</span>` : ""}</span>
               ${look.keys.map((key) => columnCellHtml(key, plot, look)).join("")}
               <span class="home-c-more"></span>
             </button>${rowOverlaysHtml(plot, look)}${moreButtonHtml(name)}${docMenuHtml(plot, input)}
@@ -199,7 +241,7 @@ export function docTileHtml(plot: LandingPlot, input: DocRowInput & { meta: stri
   const thumb = damaged || !plot.path || plot.remote ? rowIconThumbHtml(damaged ? "warn" : "file") : rowThumbHtml({ kind: "plot", path: plot.path, savedAt: plot.modifiedAt });
   const check = look.selectMode && !plot.remote ? `<span class="home-tile-check">${checkBoxHtml({ state: look.checked ? "true" : "false", label: `Select ${name}`, attr: `data-home-check="${esc(docKey(plot))}"` })}</span>` : "";
   const body = `<span class="home-tile-thumb">${thumb}</span>
-              <span class="home-tile-foot"><span class="home-tile-name">${esc(name)}</span><span class="home-tile-meta">${esc(input.meta)}</span>${labels.length ? `<span class="home-tile-labels">${labels.slice(0, 3).map((label) => `<span class="home-label-chip">${esc(label)}</span>`).join("")}</span>` : ""}</span>`;
+              <span class="home-tile-foot"><span class="home-tile-name">${middleNameHtml(name)}</span><span class="home-tile-meta">${esc(input.meta)}</span>${labels.length ? `<span class="home-tile-labels">${labels.slice(0, 3).map((label) => `<span class="home-label-chip">${esc(label)}</span>`).join("")}</span>` : ""}</span>`;
   if (plot.remote) {
     return `
           <li class="home-tile is-remote" data-elsewhere-job="${esc(plot.remote.id)}">
@@ -287,4 +329,118 @@ export function homeEmptyStateHtml(input: {
     ? `<div class="home-empty-words"><p class="home-empty-line">${esc(input.line)}</p><p class="home-empty-note">${esc(input.description)}</p></div>`
     : `<p class="home-empty-line is-plain">${esc(input.line)}</p>`;
   return `<div class="home-empty" style="padding-top:${input.pad ?? 48}px" role="status"><div class="home-empty-in"><span class="home-empty-tile${input.glyph === "sDoc" ? " is-doc" : ""}" aria-hidden="true">${icon(input.glyph, 20)}</span>${words}${action}${secondary}</div></div>`;
+}
+
+/**
+ * Survey's "N selected" pane (DocumentsLedger.jsx documents-bulk-pane, P18):
+ * the Preview's place while two or more documents are picked with Ctrl or
+ * Shift: the count and its ×, up to three first pages stacked 10px apart,
+ * up to four names and "and N more", then the actions as menu rows:
+ * Download, Move to project…, Copy to project…, Duplicate, Add labels…,
+ * Share (one at a time in Plot) and Delete.
+ */
+export function bulkPaneHtml(plots: readonly LandingPlot[], input: { canDelete: boolean; canShare: boolean }): string {
+  const sheets = plots.slice(0, 3).reverse().map((plot, index, shown) => {
+    const shift = (shown.length - 1 - index) * 10;
+    return `<div class="home-bulk-sheet" style="transform:translate(${shift}px, ${-shift}px)">${plot.remote || plot.damage ? rowIconThumbHtml("file") : rowThumbHtml({ kind: "plot", path: plot.path, savedAt: plot.modifiedAt })}</div>`;
+  }).join("");
+  const names = plots.slice(0, 4).map((plot) => `<li>${esc(docName(plot))}</li>`).join("") + (plots.length > 4 ? `<li class="is-meta">and ${plots.length - 4} more</li>` : "");
+  const row = (attr: string, glyph: Parameters<typeof icon>[0], label: string, danger = false, off = "") =>
+    `<button type="button" class="home-menu-item${danger ? " is-danger" : ""}" ${attr}${off ? ` aria-disabled="true" data-tip="${esc(off)}"` : ""}>${icon(glyph, 14)}<span>${label}</span></button>`;
+  return `<aside class="home-preview home-bulk-pane" aria-label="${plots.length} documents selected" data-home-bulk-pane>
+          <div class="home-preview-head"><span class="home-bulk-count">${plots.length} documents selected</span><button type="button" class="home-icon-btn home-preview-close" data-home-clear-selection aria-label="Clear selection" data-tip="Clear selection">${icon("sClose", 13)}</button></div>
+          <div class="home-bulk-stack" aria-hidden="true">${sheets}</div>
+          <ul class="home-bulk-names">${names}</ul>
+          <div class="home-bulk-fill"></div>
+          <div class="home-bulk-actions">
+            ${row("data-home-bulk-download", "sDownload", "Download")}
+            ${row("data-home-bulk-move", "sMoveTo", "Move to project…")}
+            ${row("data-home-bulk-copy", "sCopy", "Copy to project…")}
+            ${row("data-home-bulk-duplicate", "sDuplicate", "Duplicate")}
+            ${row("data-home-bulk-labels", "sTag", "Add labels…")}
+            ${input.canShare ? row("data-home-bulk-share", "sShare", "Share", false, "Plot shares one document at a time") : ""}
+            ${input.canDelete ? row("data-home-bulk-archive", "sTrash", "Delete", true) : ""}
+          </div>
+        </aside>`;
+}
+
+/**
+ * Archive, Survey's (ArchiveScreen.jsx, P61 and matrix 56-60): the same
+ * ledger as Documents (the 32px check column, the page picture, File, Type,
+ * Archived), search in the head, a Sort menu, "N items", Select with Restore
+ * and Delete forever, and a Preview pane with Restore and Delete forever.
+ */
+export type ArchiveView = {
+  readonly query: string;
+  readonly sort: "archived" | "name";
+  readonly selectMode: boolean;
+  readonly selected: ReadonlySet<string>;
+  readonly picked: string | null;
+  readonly archivedAt: Readonly<Record<string, string>>;
+};
+
+export function archiveMatches(plots: readonly LandingPlot[], view: Pick<ArchiveView, "query" | "sort" | "archivedAt">): LandingPlot[] {
+  const words = view.query.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = plots.filter((plot) => words.every((word) => `${docName(plot)} ${plot.projectLabel ?? ""}`.toLowerCase().includes(word)));
+  return [...shown].sort((a, b) => view.sort === "name"
+    ? docName(a).localeCompare(docName(b))
+    : (view.archivedAt[b.path] ?? "").localeCompare(view.archivedAt[a.path] ?? "") || docName(a).localeCompare(docName(b)));
+}
+
+function archiveRowHtml(plot: LandingPlot, view: ArchiveView): string {
+  const name = docName(plot);
+  const checked = view.selected.has(plot.path);
+  const on = view.selectMode ? checked : plot.path === view.picked;
+  const check = view.selectMode ? `<span class="home-row-check">${checkBoxHtml({ state: checked ? "true" : "false", label: `Select ${name}`, attr: `data-home-archive-check="${esc(plot.path)}"` })}</span>` : "";
+  return `
+          <li class="home-row is-grid is-medium${on ? " is-picked" : ""}" data-home-archived="${esc(plot.path)}">
+            <button type="button" class="home-row-main home-archive-grid" data-home-archive-pick="${esc(plot.path)}" aria-pressed="${on}" aria-label="${esc(name)}">
+              <span class="home-c-check"></span>
+              <span class="home-c-thumb">${plot.damage ? rowIconThumbHtml("warn") : rowThumbHtml({ kind: "plot", path: plot.path, savedAt: plot.modifiedAt })}</span>
+              <span class="home-c-file landing-row-name"><span class="landing-row-title">${middleNameHtml(name)}</span></span>
+              <span class="home-c-type">Drawing</span>
+              <span class="home-c-archived home-rel-time num">${esc(relativeTime(view.archivedAt[plot.path]) || "—")}</span>
+              <span class="home-c-more"></span>
+            </button>${check}
+          </li>`;
+}
+
+export function archivePageHtml(plots: readonly LandingPlot[], view: ArchiveView): string {
+  if (!plots.length) return `<section class="home-card home-ledger home-archive"><div class="home-ledger-list">${homeEmptyStateHtml({ glyph: "sClock", line: "Nothing in Archive", description: "Documents you delete wait here. Restore one to put it back.", pad: 96 })}</div></section>`;
+  const shown = archiveMatches(plots, view);
+  const picked = view.selectMode ? undefined : shown.find((plot) => plot.path === view.picked) ?? shown[0];
+  const order = shown.map((plot) => plot.path);
+  const head = `<div class="home-cols home-archive-grid" role="presentation"><span class="home-c-check">${view.selectMode ? checkBoxHtml({ state: headCheckState(order, view.selected), label: headCheckState(order, view.selected) === "true" ? "Select none" : "Select all items", attr: "data-home-archive-check-all" }) : ""}</span><span class="home-c-thumb"></span><span class="home-c-file"><span class="home-col-label">File</span></span><span class="home-c-type"><span class="home-col-label">Type</span></span><span class="home-c-archived"><span class="home-col-label">Archived</span></span><span class="home-c-more"></span></div>`;
+  const list = shown.length
+    ? `<div class="home-ledger-grid is-medium${view.selectMode ? " is-selecting" : ""}">${head}<ul class="home-rows" aria-label="Archived documents">${shown.map((plot) => archiveRowHtml(plot, view)).join("")}</ul></div>`
+    : homeEmptyStateHtml({ glyph: "sSearch", line: "Nothing in Archive matches your search", secondary: { label: "Clear search", attr: "data-home-archive-clear-search" }, pad: 48 });
+  const pane = picked ? `
+        <aside class="home-preview" data-home-preview aria-label="${esc(docName(picked))}">
+          <div class="home-preview-head"><span class="home-section-label">Preview</span></div>
+          <h2 class="home-preview-title">${esc(docName(picked))}</h2>
+          <p class="home-preview-meta">${esc([picked.projectLabel ?? "", formatSize(picked.bytes)].filter(Boolean).join(" · "))}</p>
+          ${picked.damage ? `<div class="home-preview-page is-note"><span class="home-preview-note">${esc(String(picked.damage))}</span></div>` : previewSlotHtml({ kind: "plot", path: picked.path, savedAt: picked.modifiedAt }, `${docName(picked)}, first floor plan`)}
+          <dl class="home-facts"><div><dt>Archived</dt><dd class="num">${esc(relativeTime(view.archivedAt[picked.path]) || "—")}</dd></div><div><dt>Last edited</dt><dd class="num">${esc(editedDate(picked.modifiedAt) || "—")}</dd></div></dl>
+          <div class="home-preview-actions"><button type="button" class="p-btn is-primary home-preview-open" data-home-restore="${esc(picked.path)}">Restore</button><button type="button" class="home-icon-btn home-preview-share home-archive-forever" data-delete-plot="${esc(picked.path)}" data-delete-plot-name="${esc(docName(picked))}" aria-label="Delete forever" data-tip="Delete forever">${icon("sTrash", 16)}</button></div>
+        </aside>` : "";
+  return `<section class="home-card home-ledger home-archive${pane ? " has-preview" : ""}"><div class="home-ledger-list">${list}</div>${pane}</section>`;
+}
+
+/** Archive's count row: Select (Done while selecting), then Restore and Delete forever, as Survey's. */
+export function archiveToolsHtml(view: ArchiveView, total: number): string {
+  const off = view.selected.size === 0;
+  const all = total > 0 && view.selected.size === total;
+  const select = `<button type="button" class="home-icon-btn home-count-btn home-select-btn${view.selectMode ? " is-active" : ""}" data-home-archive-select aria-pressed="${view.selectMode}" aria-label="${view.selectMode ? "Done" : "Select"}" data-tip="${view.selectMode ? "Done" : "Select"}"${total ? "" : " disabled"}>${icon(view.selectMode ? "sListDone" : "sListChecks", 16)}</button>`;
+  const bar = view.selectMode ? `<span class="home-bulk-bar" role="toolbar" aria-label="Selected items">
+    <button type="button" class="home-icon-btn home-count-btn is-word" data-home-archive-all aria-label="${all ? "Select none" : "Select all"}">${all ? "None" : "All"}</button>
+    <button type="button" class="home-icon-btn home-count-btn" data-home-archive-restore-selected aria-label="Restore" data-tip="${off ? "Select something to restore" : "Restore"}"${off ? " disabled" : ""}>${icon("sRestore", 16)}</button>
+    <button type="button" class="home-icon-btn home-count-btn" data-home-archive-forever-selected aria-label="Delete forever" data-tip="${off ? "Select something to delete" : "Delete forever"}"${off ? " disabled" : ""}>${icon("sTrash", 16)}</button>
+  </span>` : "";
+  return `<span class="home-count-tools">${select}${bar}</span>`;
+}
+
+/** Archive's Sort menu (Survey's one Show and Sort by menu): Show All items, then Sort by Archived or Name. */
+export function archiveSortHtml(sort: ArchiveView["sort"]): string {
+  const item = (key: ArchiveView["sort"], label: string) => `<button type="button" role="menuitemradio" aria-checked="${sort === key}" class="home-menu-item home-view-item" data-home-archive-sort="${key}"><span class="home-view-check">${sort === key ? icon("sCheck", 12) : ""}</span><span>${label}</span></button>`;
+  return `<span class="home-menu-anchor home-archive-sort"><button type="button" class="p-btn" data-home-menu aria-haspopup="menu" aria-expanded="false">${icon("sFilter", 11)}<span>Sort by</span></button><div class="home-menu" role="menu" aria-label="Show and sort" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span><div class="home-menu-heading">Show</div><button type="button" role="menuitemradio" aria-checked="true" class="home-menu-item home-view-item"><span class="home-view-check">${icon("sCheck", 12)}</span><span>All items</span></button><div class="home-menu-sep" role="separator"></div><div class="home-menu-heading">Sort by</div>${item("archived", "Archived")}${item("name", "Name")}</div></span>`;
 }
