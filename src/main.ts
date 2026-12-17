@@ -380,7 +380,7 @@ import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings }
 import { plainLoadWords } from "./shell/load-failure.ts";
 import { takeOAuthIntent } from "./suite/oauth-intent.ts";
 import { showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
-import { onSuiteChange, refreshSuite, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
+import { onSuiteChange, refreshSuite, saveProfileName, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
 import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transferUrl, listProjectCrossAppAssets, downloadSurveyAsset, usesSurveyPdf, type CrossAppAsset, type TransferTarget } from "./suite/suite-transfer.ts";
 import { fetchWalkTransfer, readWalkTransfer, walkTransferJobId, walkTransferNames, type WalkTransfer } from "./suite/walk-transfer.ts";
@@ -11633,7 +11633,7 @@ function installHeaderAccount(): void {
     return revision && suiteState().jobs.some((job) => job.id === link.jobId && job.revision === revision && job.fileKey === plotFileKey(link.jobId, revision))
       ? "Synced" : "Syncing";
   });
-  setAccountSource(() => ({ available: suiteAvailable(), email: suiteState().email }));
+  setAccountSource(() => ({ available: suiteAvailable(), email: suiteState().email, firstName: suiteState().firstName ?? "", lastName: suiteState().lastName ?? "" }));
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest("[data-phone-export-pdf]")) void exportProject("pdf");
@@ -11662,6 +11662,7 @@ function installHeaderAccount(): void {
     shortcuts: () => document.querySelector<HTMLElement>("[data-open-shortcuts]")?.click(),
     toolSets: () => setChromeState({ flyout: "g-sets" }),
     connected: (pane) => fillConnectedServices(pane),
+    saveName: (first, last) => saveProfileName(first, last),
   });
 }
 

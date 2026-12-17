@@ -14,12 +14,18 @@ import { inviteMailWords, newInviteRow, newInviteToken, readProjectInvite, type 
 import { AUTH_STORAGE_KEY, kalvoeSharedAuthStorage, storedSuiteUserId } from "./kalvoe-shared-auth-storage.ts";
 import { SURVEY_URL, SURVEY_KEY } from "./suite-config.ts";
 import { microsoftGraphScopes } from "./microsoft-scopes.ts";
+import { profileNameMetadata, profileNameParts, profileNameProblem } from "./profile-name.ts";
 
 export type SuiteState = {
   /** False until the saved session has been read. */
   readonly ready: boolean;
   readonly userId: string | null;
   readonly email: string | null;
+  /** The account's name parts (Settings > General > Profile); empty when not set. */
+  readonly firstName?: string;
+  readonly lastName?: string;
+  /** "First Last", for the account chip; null when the account has no name. */
+  readonly name?: string | null;
   readonly projects: readonly SuiteProject[];
   readonly jobs: readonly SuiteJob[];
   /** True once the lists came back this session; false offline or before. */
@@ -132,15 +138,48 @@ function keepProjects(userId: string | null, projects: readonly SuiteProject[]):
   }
 }
 
-function showAccount(user: { id: string; email?: string } | undefined): void {
+function showAccount(user: { id: string; email?: string; user_metadata?: Record<string, unknown> } | undefined): void {
   const id = user?.id ?? null;
   const email = user?.email ?? null;
+  const parts = profileNameParts(user?.user_metadata);
+  const named = { firstName: parts.first, lastName: parts.last, name: [parts.first, parts.last].filter(Boolean).join(" ") || null };
   if (id !== state.userId) {
     accountRevision++;
-    set({ ready: true, userId: id, email, projects: keptProjects(id), jobs: [], online: false, problem: "", tier: null });
-  } else if (!state.ready || email !== state.email) {
-    set({ ready: true, email });
+    set({ ready: true, userId: id, email, projects: keptProjects(id), jobs: [], online: false, problem: "", tier: null, ...named });
+  } else if (!state.ready || email !== state.email || named.firstName !== (state.firstName ?? "") || named.lastName !== (state.lastName ?? "")) {
+    set({ ready: true, email, ...named });
   }
+}
+
+function saveNameWords(message: string): string {
+  return /fetch|network/i.test(message) ? "Plot can't reach Survey. Check the internet connection and try again." : "Plot couldn’t save your name. Try again.";
+}
+
+/**
+ * Save the account's first and last name, as Survey's Edit profile does: the
+ * shared Kal Voe account keeps them in its user metadata, so Survey, Walkthru
+ * and Plot all show the new name. Then, as Survey does, ask Survey to email
+ * the owner that the name changed; a mail that does not go out costs only the
+ * words of the note.
+ */
+export async function saveProfileName(first: string, last: string): Promise<{ problem: string } | { message: string }> {
+  const problem = profileNameProblem(first, last);
+  if (problem) return { problem };
+  try {
+    const { data, error } = await suite().auth.updateUser({ data: profileNameMetadata(first, last) });
+    if (error) return { problem: saveNameWords(error.message) };
+    if (data.user) showAccount(data.user);
+  } catch (error) {
+    return { problem: saveNameWords(error instanceof Error ? error.message : String(error)) };
+  }
+  let mailed = false;
+  try {
+    const { error } = await suite().functions.invoke("send-profile-change-notification", { body: { changedFields: ["name"] } });
+    mailed = !error;
+  } catch {
+    // The name is saved; only the confirmation email is missing.
+  }
+  return { message: mailed ? "Your name has been updated successfully. A confirmation email has been sent." : "Your name has been updated successfully." };
 }
 
 /** Read the auth store again when an existing tab returns to the foreground. */
