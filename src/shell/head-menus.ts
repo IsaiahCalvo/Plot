@@ -20,7 +20,13 @@ import { tipAttrs } from "./tooltip.ts";
 export type HeadMenu = "share" | "account";
 
 /** Who is signed in, and whether Plot can reach Survey at all (the hosted demo can't). */
-export type AccountView = { readonly available: boolean; readonly email: string | null };
+export type AccountView = {
+  readonly available: boolean;
+  readonly email: string | null;
+  /** The account's name (Settings > General > Profile); empty or absent when not set. */
+  readonly firstName?: string;
+  readonly lastName?: string;
+};
 
 export type HeadItem = { readonly id: string; readonly label: string; readonly icon: IconName } | "rule";
 

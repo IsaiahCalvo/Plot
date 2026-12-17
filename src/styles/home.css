@@ -2791,10 +2791,7 @@
 [data-rail-window-pop="settings"] .settings-tab[aria-selected="true"],
 [data-rail-window-pop="settings"] .settings-tab[aria-selected="true"]:hover { background: var(--fill-2); color: var(--ink); font-weight: 500; }
 [data-rail-window-pop="settings"] .settings-panes { padding: 18px 24px; background: var(--desk); color: var(--ink); font: 400 13px/1.4 var(--font-ui); }
-[data-rail-window-pop="settings"] .settings-group + .settings-group { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--hairline-mid); }
-[data-rail-window-pop="settings"] .settings-group-title { margin: 0 0 16px; color: var(--ink); font: 700 15px/1.4 var(--font-ui); letter-spacing: -0.02em; }
-[data-rail-window-pop="settings"] .settings-row-name { color: var(--ink); font-size: 13px; }
-[data-rail-window-pop="settings"] .settings-row-hint { color: var(--ink-muted); font-size: 12px; }
+/* The sections, rows, Profile and the choices inside General: account.css (KAL-907, Survey's AccountSettings.css). */
 
 /* P17: the Preview pane glides open and shut over the panel time, keeping its width (Survey's hub.css). */
 .home-ledger.has-preview { transition: grid-template-columns var(--motion-panel) var(--ease-out); }

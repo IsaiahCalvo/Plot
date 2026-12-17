@@ -1,14 +1,16 @@
 import { appearanceChoicesHtml } from "./appearance.ts";
 import { plotBuild } from "./build-id.ts";
-import { accountView, avatarLetter, type AccountView } from "./head-menus.ts";
-import { icon, type IconName } from "./icons.ts";
+import { accountView, type AccountView } from "./head-menus.ts";
+import { type IconName } from "./icons.ts";
 import { closeRailLayers, installRailMore, openRailWindow, railWindowHtml } from "./rail-more.ts";
 import { minimapOn, toggleMinimap } from "../sheet/minimap.ts";
 
 /**
  * Settings (docs/suite/SUITE-RULES.md "Settings"): the same sections, in the
- * same order, as Survey's and Walkthru's. General first (Profile, Appearance,
- * then the account), then Plot's own drawing settings. Plot has no plan or
+ * same order, as Survey's and Walkthru's. General first, laid out as Survey's
+ * General (KAL-907): Profile (First name, Last name, Email, with Edit profile),
+ * Display (Appearance), then Account (Your data, Sign out); then Plot's own
+ * drawing settings in the same rows. Plot has no plan or
  * billing, so it has no Subscription section: a section Plot does not need is
  * left out, not left empty.
  *
@@ -28,11 +30,21 @@ export type SettingsActions = {
   toolSets: () => void;
   /** Fills Connected services each time it is shown (KAL-917). */
   connected?: (pane: HTMLElement) => void;
+  /** Saves the account's name in the shared Kal Voe account (Survey's Edit profile). */
+  saveName?: (first: string, last: string) => Promise<{ problem: string } | { message: string }>;
 };
 
 let fillConnected: ((pane: HTMLElement) => void) | undefined;
+let saveName: SettingsActions["saveName"];
 
 let shownSection = "general";
+
+/** Edit profile (Survey's AccountSettings): the form in place of Profile, with what is typed so far. */
+let editingProfile = false;
+let draft = { first: "", last: "" };
+let saving = false;
+/** Survey's one note at the top of the pane: a calm alert, or the saved message. */
+let note: { readonly kind: "error" | "message"; readonly words: string } | null = null;
 
 function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -48,37 +60,95 @@ export function settingsSections(): SettingsSection[] {
 }
 
 function group(title: string, body: string, id = ""): string {
-  return `<div class="settings-group"><h3 class="settings-group-title"${id ? ` id="${id}"` : ""}>${esc(title)}</h3>${body}</div>`;
+  return `<div class="settings-group"${id ? ` aria-labelledby="${id}"` : ""}><h3 class="settings-group-title"${id ? ` id="${id}"` : ""}>${esc(title)}</h3>${body}</div>`;
 }
 
-function row(name: string, value: string, hint = ""): string {
-  return `<div class="settings-row"><div class="settings-row-words"><span class="settings-row-name">${esc(name)}</span>${hint ? `<span class="settings-row-hint">${esc(hint)}</span>` : ""}</div><div class="settings-row-value">${value}</div></div>`;
+/**
+ * One setting, Survey's row (AccountSettings .account-pref-row): its name and
+ * a short hint on the left, the control on the right. `action` lines the
+ * button up with the words' middle, as Survey's account rows do.
+ */
+function row(name: string, value: string, hint = "", options: { action?: boolean; nameId?: string; extra?: string; attrs?: string } = {}): string {
+  const kind = `settings-row${options.action ? " settings-action-row" : ""}${options.extra ? ` ${options.extra}` : ""}`;
+  const id = options.nameId ? ` id="${options.nameId}"` : "";
+  return `<div class="${kind}"${options.attrs ? ` ${options.attrs}` : ""}><div class="settings-row-words"><span class="settings-row-name"${id}>${esc(name)}</span>${hint ? `<span class="settings-row-hint">${esc(hint)}</span>` : ""}</div>${value ? `<div class="settings-row-value">${value}</div>` : ""}</div>`;
 }
 
+/** Survey's small (28px) outlined Settings button. */
+function button(words: string, attrs: string, kind = ""): string {
+  return `<button type="button" class="settings-btn${kind ? ` ${kind}` : ""}" ${attrs}>${esc(words)}</button>`;
+}
+
+function profileValue(value: string): string {
+  return value ? `<dd>${esc(value)}</dd>` : `<dd class="is-empty">Not set</dd>`;
+}
+
+/** Profile, read: First name, Last name and Email, label left and value right, Edit profile in the heading line. */
 function profileHtml(view: AccountView): string {
-  if (view.email) {
-    const face = `<span class="settings-avatar" aria-hidden="true"><span class="head-avatar-letter">${esc(avatarLetter(view.email))}</span></span>`;
-    return `<div class="settings-profile">${face}<div class="settings-row-words"><span class="settings-row-name settings-email">${esc(view.email)}</span><span class="settings-row-hint">Signed in with your Survey account</span></div></div>`;
+  if (!view.email) {
+    const signIn = view.available ? button("Sign in", 'data-settings-act="sign-in"') : "";
+    return group("Profile", row("Not signed in", signIn, view.available ? "Sign in with your Survey account to share Projects." : "", { action: true }));
   }
-  const button = view.available ? `<button type="button" class="p-btn" data-settings-act="sign-in">Sign in</button>` : "";
-  return row("Not signed in", button, view.available ? "Sign in with your Survey account to share Projects." : "");
+  const edit = view.available ? button("Edit profile", 'data-settings-act="edit-profile"') : "";
+  const list = `<dl class="settings-profile-list">
+      <div class="settings-profile-row"><dt>First name</dt>${profileValue(view.firstName ?? "")}</div>
+      <div class="settings-profile-row"><dt>Last name</dt>${profileValue(view.lastName ?? "")}</div>
+      <div class="settings-profile-row"><dt>Email</dt><dd><span class="settings-profile-value">${esc(view.email)}</span><span class="settings-field-hint">You can't change your email.</span></dd></div>
+    </dl>`;
+  // Plot can't reach Survey here, so the name is shown and not changed.
+  const readOnly = view.available ? "" : `<p class="settings-field-hint settings-profile-note">Plot can't reach your Kal Voe account here, so your name can't be changed in Plot.</p>`;
+  return `<div class="settings-group" aria-labelledby="settings-profile-heading"><div class="settings-section-head"><h3 class="settings-group-title" id="settings-profile-heading">Profile</h3>${edit}</div>${list}${readOnly}</div>`;
 }
 
-/** General: Profile, Appearance (Light, Dark, Match system, as Survey and Walkthru), then the account itself (Sign out, when signed in). */
-export function generalHtml(view: AccountView = accountView()): string {
-  const account = view.email
-    ? group("Account", row("Sign out of Plot", `<button type="button" class="p-btn" data-settings-act="sign-out">Sign out</button>`, "Your Project files stay on this computer."))
-    : "";
+function nameChanged(view: AccountView): boolean {
+  return draft.first.trim() !== (view.firstName ?? "") || draft.last.trim() !== (view.lastName ?? "");
+}
+
+/** Profile, editing: Survey's form (First name and Last name side by side, Email locked), then Save changes and Cancel. */
+function profileFormHtml(view: AccountView): string {
+  const off = saving ? " disabled" : "";
+  const field = (id: string, name: "first" | "last", label: string, auto: string) =>
+    `<div class="settings-form-group"><label for="${id}">${label}</label><input id="${id}" name="${name}" type="text" value="${esc(draft[name])}" autocomplete="${auto}" data-settings-name="${name}"${off}></div>`;
+  const save = `<button type="submit" class="settings-btn is-primary is-form"${saving || !nameChanged(view) ? " disabled" : ""} data-settings-save-profile>${saving ? "Saving…" : "Save changes"}</button>`;
+  return `<form class="settings-group settings-profile-form" aria-labelledby="settings-profile-heading" data-settings-profile-form novalidate>
+      <h3 class="settings-group-title" id="settings-profile-heading">Profile</h3>
+      <div class="settings-form-row">${field("settings-first-name", "first", "First name", "given-name")}${field("settings-last-name", "last", "Last name", "family-name")}</div>
+      <div class="settings-form-group"><label for="settings-email">Email</label><input id="settings-email" type="email" value="${esc(view.email ?? "")}" autocomplete="email" disabled><div class="settings-field-hint">You can't change your email.</div></div>
+      <div class="settings-btn-group">${save}<button type="button" class="settings-btn is-form" data-settings-act="cancel-profile"${off}>Cancel</button></div>
+    </form>`;
+}
+
+function noteHtml(): string {
+  if (!note) return "";
+  return `<div class="settings-note is-${note.kind}" role="${note.kind === "error" ? "alert" : "status"}">${esc(note.words)}</div>`;
+}
+
+/** Display: Appearance, one row (Light, Dark, Match system on the right), as Survey and Walkthru. */
+function displayHtml(): string {
+  const control = appearanceChoicesHtml(undefined, "settings-appearance");
+  return group(
+    "Display",
+    row("Appearance", control, "Light, dark, or the same as this device. Saved on this device.", { nameId: "settings-appearance", extra: "settings-pref-appearance", attrs: 'data-pref-row="appearance"' }),
+    "settings-display-heading",
+  );
+}
+
+/** Account: Your data (the jobs this browser keeps, on the hosted Plot), then Sign out. Plot has no Delete account. */
+function accountHtml(view: AccountView): string {
   const hosted = typeof document !== "undefined" && document.documentElement?.dataset.plotHosted !== undefined;
-  const downloads = hosted ? group("Browser jobs",
-    `<button type="button" class="p-btn" data-download-browser-jobs>${icon("fileDown", 14)}Download my jobs as a file</button>
-    <div class="settings-row-hint" role="status" data-download-browser-jobs-status></div>`) : "";
-  return [
-    group("Profile", profileHtml(view)),
-    group("Appearance", `<p class="settings-row-hint">Saved on this device.</p>${appearanceChoicesHtml(undefined, "settings-appearance")}`, "settings-appearance"),
-    account,
-    downloads,
-  ].join("");
+  const rows: string[] = [];
+  if (hosted) {
+    rows.push(`<div class="settings-row settings-action-row"><div class="settings-row-words"><span class="settings-row-name">Your data</span><span class="settings-row-hint">One file with the jobs saved in this browser.</span><span class="settings-row-hint settings-row-status" role="status" data-download-browser-jobs-status></span></div><div class="settings-row-value">${button("Download my jobs as a file", "data-download-browser-jobs")}</div></div>`);
+  }
+  if (view.email) rows.push(row("Sign out", button("Sign out", 'data-settings-act="sign-out"'), "Sign out of Plot on this device.", { action: true }));
+  return rows.length ? group("Account", rows.join(""), "settings-account-heading") : "";
+}
+
+/** General: Profile, Display (Appearance), then Account, Survey's sections, words and rows. */
+export function generalHtml(view: AccountView = accountView()): string {
+  if (!view.email && editingProfile) editingProfile = false;
+  if (editingProfile) return noteHtml() + profileFormHtml(view);
+  return [noteHtml(), profileHtml(view), displayHtml(), accountHtml(view)].join("");
 }
 
 function minimapHtml(): string {
@@ -87,14 +157,14 @@ function minimapHtml(): string {
   return `<div class="p-seg settings-seg" role="group" aria-label="Minimap">${choice("on", "Show")}${choice("off", "Hide")}</div>`;
 }
 
-/** Drawing: Plot's own tool settings. */
+/** Drawing: Plot's own tool settings, in Survey's rows (the Annotations tab's pattern). */
 export function drawingHtml(): string {
   return group(
     "Tools",
     [
       row("Minimap", minimapHtml(), "A small map of the whole Page."),
-      row("Tool sets", `<button type="button" class="p-btn" data-settings-act="tool-sets">Open</button>`, "Your saved colors and line weights for each tool."),
-      row("Keyboard shortcuts", `<button type="button" class="p-btn" data-settings-act="shortcuts">Open</button>`, "Every key Plot knows."),
+      row("Tool sets", button("Open", 'data-settings-act="tool-sets"'), "Your saved colors and line weights for each tool.", { action: true }),
+      row("Keyboard shortcuts", button("Open", 'data-settings-act="shortcuts"'), "Every key Plot knows.", { action: true }),
     ].join(""),
   );
 }
@@ -130,6 +200,13 @@ export function settingsWindowHtml(): string {
 
 export function openSettings(section?: string): void {
   if (section) shownSection = section;
+  // Survey opens Settings fresh each time: not editing, no note left from before.
+  if (editingProfile || note) {
+    editingProfile = false;
+    saving = false;
+    note = null;
+    refreshGeneral();
+  }
   installRailMore();
   openRailWindow(SETTINGS_WINDOW);
   if (section) show(section, false);
@@ -139,6 +216,63 @@ export function openSettings(section?: string): void {
 function fillShownConnected(): void {
   const pane = typeof document === "undefined" ? null : document.querySelector<HTMLElement>('[data-settings-pane="connected"]');
   if (pane && fillConnected) fillConnected(pane);
+}
+
+/** Paint General again in place (Edit profile, Cancel, a save). */
+function refreshGeneral(focus?: string): void {
+  if (typeof document === "undefined") return;
+  document.querySelectorAll<HTMLElement>('[data-settings-pane="general"]').forEach((pane) => {
+    pane.innerHTML = generalHtml();
+  });
+  if (focus) document.querySelector<HTMLElement>(`[data-settings-pane="general"] ${focus}`)?.focus();
+}
+
+/** Edit profile: the form, filled with the saved name. */
+export function startEditProfile(view: AccountView = accountView()): void {
+  draft = { first: view.firstName ?? "", last: view.lastName ?? "" };
+  editingProfile = Boolean(view.email);
+  saving = false;
+  note = null;
+  refreshGeneral("#settings-first-name");
+}
+
+/** Cancel: back to the saved name, nothing kept. */
+export function cancelEditProfile(): void {
+  editingProfile = false;
+  saving = false;
+  note = null;
+  refreshGeneral('[data-settings-act="edit-profile"]');
+}
+
+/** What is typed in First name or Last name; true once Save changes can be pressed (the name differs). */
+export function typeProfileName(which: "first" | "last", value: string): boolean {
+  draft = { ...draft, [which]: value };
+  return !saving && nameChanged(accountView());
+}
+
+/** Save changes: the shared account keeps the name; the note says how it went. */
+export async function saveEditProfile(): Promise<void> {
+  if (saving || !saveName) return;
+  const view = accountView();
+  if (!nameChanged(view)) return;
+  saving = true;
+  note = null;
+  refreshGeneral();
+  let answer: { problem: string } | { message: string };
+  try {
+    answer = await saveName(draft.first, draft.last);
+  } catch (error) {
+    answer = { problem: error instanceof Error ? error.message : "Plot couldn’t save your name. Try again." };
+  }
+  saving = false;
+  if ("problem" in answer) {
+    note = { kind: "error", words: answer.problem };
+    refreshGeneral("#settings-first-name");
+    return;
+  }
+  editingProfile = false;
+  note = { kind: "message", words: answer.message };
+  refreshGeneral('[data-settings-act="edit-profile"]');
 }
 
 /** Show one section, in place. */
@@ -156,13 +290,16 @@ function show(id: string, focus: boolean): void {
   if (id === "connected") fillShownConnected();
 }
 
-/** Once: the section list (click, Up, Down, Home, End), the minimap choice and the buttons. */
+/** Once: the section list (click, Up, Down, Home, End), the minimap choice, Edit profile and the buttons. */
 export function installSettingsWindow(actions: SettingsActions): void {
   const marks = globalThis as unknown as Record<string, boolean>;
   if (typeof document === "undefined" || marks.__plotSettingsWindow) return;
   marks.__plotSettingsWindow = true;
   fillConnected = actions.connected;
+  saveName = actions.saveName;
   const run: Record<string, () => void> = { "sign-in": actions.signIn, "sign-out": actions.signOut, shortcuts: actions.shortcuts, "tool-sets": actions.toolSets };
+  // These stay in the window: the form opens, closes or saves in place.
+  const inPlace: Record<string, () => void> = { "edit-profile": () => startEditProfile(), "cancel-profile": () => cancelEditProfile() };
   document.addEventListener("click", (event) => {
     const from = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-settings-window] :is([data-settings-tab], [data-settings-minimap], [data-settings-act])") : null;
     if (!from) return;
@@ -172,9 +309,25 @@ export function installSettingsWindow(actions: SettingsActions): void {
       document.querySelectorAll<HTMLElement>("[data-settings-minimap]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.settingsMinimap === "on") === minimapOn())));
       return;
     }
+    const act = from.dataset.settingsAct ?? "";
+    if (inPlace[act]) return inPlace[act]();
     // Each of these opens something else: the window gets out of its way first.
     closeRailLayers();
-    run[from.dataset.settingsAct ?? ""]?.();
+    run[act]?.();
+  });
+  // Typing keeps the draft (a repaint draws it again) and wakes Save changes once the name differs.
+  document.addEventListener("input", (event) => {
+    const field = event.target instanceof HTMLInputElement && event.target.closest("[data-settings-profile-form]") ? event.target : null;
+    const which = field?.dataset.settingsName;
+    if (!field || (which !== "first" && which !== "last")) return;
+    const ready = typeProfileName(which, field.value);
+    const save = field.form?.querySelector<HTMLButtonElement>("[data-settings-save-profile]");
+    if (save) save.disabled = !ready;
+  });
+  document.addEventListener("submit", (event) => {
+    if (!(event.target instanceof HTMLFormElement) || !event.target.matches("[data-settings-profile-form]")) return;
+    event.preventDefault();
+    void saveEditProfile();
   });
   document.addEventListener("keydown", (event) => {
     const tab = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>("[data-settings-tab]") : null;

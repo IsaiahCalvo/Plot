@@ -86,7 +86,7 @@ describe("Wave 14 suite UI polish — placeholders, focus rings, tokens, and sui
     expect(signedOut).toContain("Sign in with your Survey account to share Projects.");
 
     const signedIn = generalHtml({ available: true, email: "isaiah@example.com" });
-    expect(signedIn).toContain("Your Project files stay on this computer.");
+    expect(signedIn).toContain("Sign out of Plot on this device.");
 
     const startHtml = jobTemplateStartHtml();
     expect(startHtml).toContain("The new Project gets the template's Pages");
