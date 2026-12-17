@@ -54,10 +54,10 @@ describe("Projects: the page head is Survey's and never changes on a pick", () =
     expect(head).not.toContain("data-empty-create");
     expect(head).not.toContain("data-home-access");
     expect(headOf(one)).toBe(head);
-    // The Documents head keeps its own search, Open… and New / Import.
+    // The Documents head keeps its own search and New / Import; Open is in New / Import's dialog, as Survey's (round 5).
     const docs = headOf(renderLandingDeskHtml({ plots }));
     expect(docs).toContain("data-landing-search");
-    expect(docs).toContain("data-empty-open");
+    expect(docs).not.toContain("data-empty-open");
     expect(docs).toContain("data-empty-create");
     expect(prop(".home-search", "width")).toBe("240px");
   });
@@ -220,10 +220,11 @@ describe("loading holds the loaded geometry", () => {
 
 describe("phones", () => {
   const phone = css.slice(css.indexOf("@media (max-width: 767px)"));
-  it("still stacks the panes and lets the head's controls wrap, the search on its own line", () => {
-    expect(phone).toMatch(/\.home-panes, \.home-panes\.is-three \{ grid-template-columns: minmax\(0, 1fr\); height: auto; \}/);
-    expect(phone).toMatch(/\.home-head-actions \{ width: 100%; justify-content: flex-start; \}/);
-    expect(phone).toMatch(/\.home-search \{ flex: 1 1 100%; width: auto; \}/);
+  it("drills into one pane at a time (round 5, Survey's drill view) with the search in the head's second row", () => {
+    expect(phone).toMatch(/\.home-panes, \.home-panes\.is-three \{ display: flex; flex-direction: column;/);
+    expect(phone).toContain(".home-panes:not(.is-drilled) > .home-project-detail { display: none; }");
+    expect(phone).toMatch(/\.home-head-actions \{[^}]*grid-row: 2;/);
+    expect(phone).toMatch(/\.home-head-actions \.home-search \{[^}]*flex: 1 1 0;/);
     expect(phone).toMatch(/\.home-detail-head \{[^}]*padding: 12px;/);
   });
 });

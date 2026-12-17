@@ -102,7 +102,7 @@ describe("Home's head is one height on every page and while loading", () => {
 
 describe("the Documents ledger: Survey's rows, with each file's page picture", () => {
   it("gives the column head 32px and a row Survey's 43.2px with its hairline, in a 54px picture column", () => {
-    expect(rule(".is-landing .landing-page.home-shell")).toContain("--home-cols-h: 32px;");
+    expect(rule(".is-landing .landing-page.home-shell")).toContain("--home-cols-h: calc(16px + 1.4 * 11px + 1px);");
     // Round 5 (P29): Survey's medium row is the name's 12px above and below a 13px line on 1.4, and the hairline.
     expect(rule(".is-landing .landing-page.home-shell")).toContain("--home-row-h: calc(24px + 1.4 * 13px + 1px);");
     expect(rule(".is-landing .landing-page.home-shell")).toContain("--home-thumb-col: 54px;");

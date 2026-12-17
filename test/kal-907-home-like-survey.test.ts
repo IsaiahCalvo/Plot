@@ -114,7 +114,7 @@ describe("Plot Home in Survey's order and layout", () => {
     const css = readFileSync("src/styles/home.css", "utf8");
     expect(css).toContain("grid-template-columns: 168px minmax(0, 1fr)");
     expect(css).toContain("minmax(0, 2.2fr)");
-    expect(css).toMatch(/\.home-ledger \.home-preview \{ display: none; \}/);
+    expect(css).toMatch(/\.home-ledger \.home-preview, \.home-bulk-pane \{ display: none; \}/);
     expect(css).toMatch(/prefers-reduced-motion: reduce/);
     expect(css).not.toMatch(/transition: all/);
   });

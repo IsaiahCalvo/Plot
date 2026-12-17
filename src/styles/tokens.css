@@ -427,6 +427,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --ease-out: cubic-bezier(0.33, 1, 0.68, 1);
   --ease-in: cubic-bezier(0.32, 0, 0.67, 0);
   /* Survey's quint out (tokens.css --ease-glide): the fold, the menu strip, the preview (KAL-907 round 5). */
+  --radius-check: 3px;
   --ease-glide: cubic-bezier(0.23, 1, 0.32, 1);
   --motion-glide: 180ms;
   /* Plot's older steps, kept as names so the rules that use them don't

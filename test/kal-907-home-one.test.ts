@@ -180,7 +180,7 @@ describe("the tab strip, the head and the search are Survey's", () => {
     expect(hint).toContain("border-radius: 4px;");
     expect(hint).toContain("background: var(--panel);");
     expect(hint).toContain("color: var(--ink-muted);");
-    expect(hint).toContain('font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;');
+    expect(hint).toContain('font-family: var(--font-mono);');
     expect(hint).toContain("font-size: 11px;");
     expect(hint).toContain("font-weight: 400;");
   });

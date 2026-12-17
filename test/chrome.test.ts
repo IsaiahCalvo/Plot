@@ -490,9 +490,9 @@ describe("File and the dialogs", () => {
     });
     expect(html).toContain('data-desk="empty"');
     expect(html).toContain("data-empty-create");
-    expect(html).toContain("data-empty-open");
+    // Open is in New / Import's dialog (Open existing document…), as Survey's head has no Open (KAL-907 round 5).
+    expect(html).not.toContain("data-empty-open");
     expect(html).toContain(">New / Import<");
-    expect(html).toContain(">Open…<");
     expect(html).toContain('landing-row-title">Security<');
     expect(html).toContain('landing-row-job">Adelphi<');
     expect(html).toContain('data-landing-sort-key="project" aria-pressed="false">Project</button>');

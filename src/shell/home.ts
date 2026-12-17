@@ -70,7 +70,7 @@ export type HomeProfile = { userId?: string | null; email: string | null; online
 // Survey's userColors.js colors and hash keep a person's chip the same in both apps.
 const avatarFills = ["#ebb3ba", "#e8b99f", "#b6cda1", "#9dd2ba", "#91d1d5", "#9ecaea", "#b7c2ef", "#d4b8e2"] as const;
 
-function avatarFill(id: string): string {
+export function avatarFill(id: string): string {
   let hash = 0x811c9dc5;
   for (let i = 0; i < id.length; i++) {
     hash = Math.imul(hash ^ id.charCodeAt(i), 0x01000193);
@@ -250,6 +250,32 @@ export function homeNavHtml(selection: HomeDestination, profile?: HomeProfile, d
       </div>
     </div>
   </aside>`;
+}
+
+// The phone's section menu (Survey's MobileRailNav): open or shut, kept across redraws.
+let sectionMenuOpen = false;
+export function sectionMenuState(): boolean {
+  return sectionMenuOpen;
+}
+export function setSectionMenu(open: boolean): void {
+  sectionMenuOpen = open;
+}
+
+/**
+ * The phone's page title (Survey's hub-title-switch, decision 13): the 20px
+ * menu glyph and the 22px title are one button that opens a menu of the other
+ * places (Documents, Projects, Templates; Archive is in the avatar menu).
+ * Hidden on a desktop, where the rail does this.
+ */
+export function sectionSwitchHtml(selection: HomeDestination): string {
+  const current = railDestination(selection);
+  const title = homeTitle(selection);
+  const options = destinations.filter(([id]) => id !== current).map(([id, label, glyph]) =>
+    `<button type="button" role="menuitem" tabindex="-1" data-home-view="${id}" data-home-section-item>${icon(glyph, 14)}<span>${label}</span></button>`).join("");
+  return `<div class="home-section${sectionMenuOpen ? " is-open" : ""}" data-home-section>
+                  <button type="button" class="home-section-btn" data-home-section-btn aria-haspopup="menu" aria-expanded="${sectionMenuOpen}" aria-controls="home-section-menu">${icon("sMenu", 20)}<span class="home-section-label">${esc(title)}</span></button>
+                  <div id="home-section-menu" class="home-section-menu" role="menu" aria-label="Go to">${options}</div>
+                </div>`;
 }
 
 export const LOCAL_DRAWINGS = "local-drawings";

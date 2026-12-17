@@ -109,6 +109,8 @@ export type RowLook = {
   readonly density: Exclude<HomeDensity, "tiles">;
   readonly selectMode: boolean;
   readonly checked: boolean;
+  /** The phone card's line under the name (Survey's mobileDocMeta): Project · date · size. */
+  readonly phoneMeta?: string;
 };
 
 export const DEFAULT_LOOK: RowLook = { keys: homeLedgerColumns({ visible: DEFAULT_COLUMNS }).keys, density: "medium", selectMode: false, checked: false };
@@ -121,6 +123,26 @@ function columnCellHtml(key: HomeColumn, plot: LandingPlot, look: RowLook): stri
   if (key === "edited") return editedCellHtml(plot.modifiedAt, look.density === "compact");
   if (key === "size") return `<span class="home-c-size num">${esc(formatSize(plot.bytes))}</span>`;
   return `<span class="home-c-labels"></span>`;
+}
+
+/**
+ * The phone card's second and third lines (Survey's mobile-card-meta and
+ * mobile-card-tags): Project · date · size in 11px, then up to three label
+ * chips. Drawn only on a phone; the desktop row has its columns.
+ */
+function phoneLineHtml(plot: LandingPlot, look: RowLook): string {
+  const labels = plot.labels ?? [];
+  const chips = labels.length ? `<span class="home-phone-chips">${labels.slice(0, 3).map((label) => `<span class="home-label-chip">${esc(label)}</span>`).join("")}</span>` : "";
+  return `<span class="home-phone-line" aria-hidden="true"><span class="home-phone-meta">${esc(look.phoneMeta || "No details")}</span>${chips}</span>`;
+}
+
+/** Survey's mobileDocMeta: the project, then Opened / Created when that is the sort (else the edit date), then the size. */
+export function phoneMetaText(plot: LandingPlot, sort: string): string {
+  const date = sort === "opened" && plot.openedAt ? `Opened ${relativeTime(plot.openedAt).toLowerCase()}`
+    : sort === "created" && plot.createdAt ? `Created ${relativeTime(plot.createdAt).toLowerCase()}`
+      : editedDate(plot.modifiedAt);
+  const size = plot.bytes ? formatSize(plot.bytes) : "";
+  return [plot.projectLabel ?? "", date, size].filter(Boolean).join(" · ");
 }
 
 /** The buttons laid over a row: its check in Select mode, and its Labels cell. */
@@ -158,7 +180,7 @@ export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" 
   const onDevice = !plot.share?.suite?.projectId;
   const items = [
     row("sDoc", "Details", `data-home-details="${path}"`).replace('class="home-menu-item"', 'class="home-menu-item home-phone-only"'),
-    withOpen && onDevice ? row("sOpen", "Open", `data-open-path="${path}"`) : "",
+    withOpen && onDevice ? row("sDoc", "Open", `data-open-path="${path}"`) : "",
     damaged ? "" : row("sEdit", "Rename", `data-home-rename="${path}"`),
     damaged ? "" : row("sDuplicate", "Duplicate", `data-home-duplicate="${path}"`),
     row("sTag", (plot.labels ?? []).length ? "Edit labels…" : "Add label…", `data-home-labels="${esc(docKey(plot))}"`),
@@ -198,7 +220,7 @@ export function docRowHtml(plot: LandingPlot, input: DocRowInput): string {
               <span class="home-c-thumb">${damaged || !plot.path ? rowIconThumbHtml(damaged ? "warn" : "file") : rowThumbHtml({ kind: "plot", path: plot.path, savedAt: plot.modifiedAt })}</span>
               <span class="home-c-file landing-row-name"><span class="landing-row-title">${middleNameHtml(name)}</span>${damaged ? `<span class="ip-badge is-error">Damaged</span>` : ""}</span>
               ${look.keys.map((key) => columnCellHtml(key, plot, look)).join("")}
-              <span class="home-c-more"></span>
+              <span class="home-c-more"></span>${phoneLineHtml(plot, look)}
             </button>${rowOverlaysHtml(plot, look)}${moreButtonHtml(name)}${docMenuHtml(plot, input)}
           </li>`;
 }
@@ -401,6 +423,7 @@ function archiveRowHtml(plot: LandingPlot, view: ArchiveView): string {
               <span class="home-c-type">Drawing</span>
               <span class="home-c-archived home-rel-time num">${esc(relativeTime(view.archivedAt[plot.path]) || "—")}</span>
               <span class="home-c-more"></span>
+              <span class="home-phone-line" aria-hidden="true"><span class="home-phone-meta">${esc(["Drawing", view.archivedAt[plot.path] ? `Archived ${relativeTime(view.archivedAt[plot.path]).toLowerCase()}` : ""].filter(Boolean).join(" · "))}</span></span>
             </button>${check}
           </li>`;
 }

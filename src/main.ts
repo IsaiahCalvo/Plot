@@ -40,12 +40,14 @@ import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, 
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { openSaveJobTemplate } from "./shell/job-template-save.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTemplateStartHtml, pickedJobTemplate, pickHomeTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
-import { accountMenuHtml, accountMenuState, setAccountMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
-import { docName } from "./shell/home-docs.ts";
+import { accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
+import { docName, editedDate, formatSize, phoneMetaText } from "./shell/home-docs.ts";
+import { bindSwipeRows, isPhone as isPhoneHome, openDetailsSheet, pushBackLayer, showMenuHtml, type SwipeAction } from "./shell/home-phone.ts";
+import { previewSlotHtml } from "./shell/home-preview.ts";
 import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewCounts, inDocsView, PHONE_DEVICE_QUERY, previewPaneFits, readDocsView, toggleDocsNav, type DocsView } from "./shell/home-docs-nav.ts";
 import { icon } from "./shell/icons.ts";
 import { fillHomePreviews, homePagePicture } from "./shell/home-preview.ts";
-import { addLabels, allLabels, filterPopoverHtml, homeLedgerColumns, labelCounts, labelPopoverHtml, NO_FILTER, nextSelection, parseLabelInput, passesFilter, readColumns, readListView, removeLabel, toggleColumn, writeColumns, writeListView, densityRow, hasLabel, type EditedWithin, type HomeColumn, type HomeDensity, type HomeFilter, type LabelBook } from "./shell/home-ledger.ts";
+import { addLabels, allLabels, EDITED_CHOICES, LIST_DENSITIES, relativeTime, filterPopoverHtml, homeLedgerColumns, labelCounts, labelPopoverHtml, NO_FILTER, nextSelection, parseLabelInput, passesFilter, readColumns, readListView, removeLabel, toggleColumn, writeColumns, writeListView, densityRow, hasLabel, type EditedWithin, type HomeColumn, type HomeDensity, type HomeFilter, type LabelBook } from "./shell/home-ledger.ts";
 import { docKey, markOpened, markOwner, moveMarks, readLabelBook, readOpened, writeLabelBook } from "./shell/home-marks.ts";
 import { showHomeImport } from "./shell/home-import.ts";
 import { showHomeProjectAccess } from "./shell/home-project-access.ts";
@@ -363,6 +365,7 @@ import {
   firstSortDir,
   landingSortKey,
   documentListCsv,
+  sortLabels,
 } from "./sheet/chrome-ui.ts";
 import { isPaintTool, paintForTool, trackingSettings, withToolPaint } from "./document/tool-settings.ts";
 import { setTracking } from "./sheet/tracking-ui.ts";
@@ -2205,7 +2208,20 @@ function homeOrder(): string[] {
   return keys;
 }
 
+let unbackSelect: (() => void) | null = null;
 function setSelectMode(on: boolean): void {
+  // On a phone, Back leaves Select mode before it leaves Home (Survey's back layer).
+  if (on && !homeExtras.selectMode && !unbackSelect) {
+    unbackSelect = pushBackLayer(() => {
+      unbackSelect = null;
+      setSelectMode(false);
+      renderKeeping("[data-home-select]");
+    });
+  } else if (!on && unbackSelect) {
+    const off = unbackSelect;
+    unbackSelect = null;
+    off();
+  }
   homeExtras.selectMode = on;
   homeExtras.selected = new Set();
   homeExtras.anchor = null;
@@ -2601,6 +2617,255 @@ function watchLedgerWidth(): void {
   ledgerObserver.observe(list);
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Plot Home on a phone (KAL-907 round 5, decision 13)                 */
+/* ------------------------------------------------------------------ */
+
+let showMenuOpen = false;
+let unbackShow: (() => void) | null = null;
+let unbackSection: (() => void) | null = null;
+
+/** The phone's Show / Sort menu, laid over the page under its button (Survey's documents-mobile-sort-menu). */
+function paintShowMenu(focusFirst = false): void {
+  const existing = document.querySelector<HTMLElement>("[data-home-show-layer]:not(.is-leaving)");
+  const button = document.querySelector<HTMLElement>("[data-home-show-button]");
+  if (!showMenuOpen || state.document || !button || landingView.destination !== "documents") {
+    showMenuOpen = false;
+    if (existing) leaveLayer(existing, "[data-home-show-menu]");
+    if (unbackShow) { const off = unbackShow; unbackShow = null; off(); }
+    button?.setAttribute("aria-expanded", "false");
+    return;
+  }
+  button.setAttribute("aria-expanded", "true");
+  const scope = landingScope();
+  const html = showMenuHtml({
+    view: landingView.docsView,
+    views: DOCS_VIEWS,
+    viewCounts: scope.docsCounts ?? {},
+    labels: scope.labelRows ?? [],
+    pickedLabel: homeExtras.filter.labels.length === 1 ? homeExtras.filter.labels[0]! : null,
+    projects: scope.filterProjects,
+    pickedProjects: homeExtras.filter.projects,
+    edited: homeExtras.filter.edited,
+    editedChoices: EDITED_CHOICES,
+    sorts: Object.entries(sortLabels),
+    sort: landingView.sort,
+    dir: landingView.dir ?? firstSortDir(landingView.sort),
+    densities: LIST_DENSITIES.filter(([key]) => key !== "tiles"),
+    density: homeExtras.density,
+    canExport: scope.plots.length > 0,
+    hasDocs: state.plots.length > 0,
+  });
+  const box = button.getBoundingClientRect();
+  let menu = existing?.querySelector<HTMLElement>("[data-home-show-menu]") ?? null;
+  if (existing && menu) {
+    const fresh = document.createRange().createContextualFragment(html).firstElementChild as HTMLElement | null;
+    if (fresh) menu.innerHTML = fresh.innerHTML;
+  } else {
+    const layer = document.createElement("div");
+    layer.className = "home-pop-layer";
+    layer.setAttribute("data-home-show-layer", "");
+    layer.innerHTML = html;
+    document.body.append(layer);
+    menu = layer.querySelector<HTMLElement>("[data-home-show-menu]")!;
+    bindShowMenu(menu);
+    if (!unbackShow) unbackShow = pushBackLayer(() => { unbackShow = null; closeShowMenu(true); });
+  }
+  menu.style.position = "fixed";
+  menu.style.top = `${Math.round(box.bottom + 6)}px`;
+  menu.style.right = `${Math.round(Math.max(8, window.innerWidth - box.right))}px`;
+  menu.style.maxHeight = `${Math.max(160, Math.round(window.innerHeight - box.bottom - 18))}px`;
+  if (focusFirst) menu.querySelector<HTMLElement>("button:not([disabled])")?.focus({ preventScroll: true });
+}
+
+function closeShowMenu(focusButton: boolean): void {
+  showMenuOpen = false;
+  paintShowMenu();
+  if (focusButton) document.querySelector<HTMLElement>("[data-home-show-button]")?.focus({ preventScroll: true });
+}
+
+function bindShowMenu(menu: HTMLElement): void {
+  menu.addEventListener("click", (event) => {
+    const item = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button") : null;
+    if (!item || item.disabled) return;
+    const d = item.dataset;
+    if (d.homeShowView !== undefined) {
+      showMenuOpen = false;
+      pickDocsView(readDocsView(d.homeShowView));
+    } else if (d.homeShowTag !== undefined) {
+      const tag = d.homeShowTag;
+      const only = homeExtras.filter.labels.length === 1 && hasLabel(homeExtras.filter.labels, tag);
+      homeExtras.filter = { ...homeExtras.filter, labels: only ? [] : [tag] };
+      landingView.docsView = "all";
+      landingView.picked = null;
+      showMenuOpen = false;
+      renderKeeping("[data-home-show-button]");
+    } else if (d.homeShowProject !== undefined) {
+      // Project is a tick list that stays open for more ticks (Survey's).
+      const key = d.homeShowProject;
+      const on = homeExtras.filter.projects.includes(key);
+      homeExtras.filter = { ...homeExtras.filter, projects: on ? homeExtras.filter.projects.filter((each) => each !== key) : [...homeExtras.filter.projects, key] };
+      landingView.picked = null;
+      render();
+      document.querySelector<HTMLElement>(`[data-home-show-project="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+    } else if (d.homeShowEdited !== undefined) {
+      homeExtras.filter = { ...homeExtras.filter, edited: d.homeShowEdited as EditedWithin };
+      landingView.picked = null;
+      showMenuOpen = false;
+      renderKeeping("[data-home-show-button]");
+    } else if (d.homeShowSort !== undefined) {
+      const key = landingSortKey(d.homeShowSort);
+      landingView.dir = key === landingView.sort ? (landingView.dir === "asc" ? "desc" : "asc") : firstSortDir(key);
+      landingView.sort = key;
+      showMenuOpen = false;
+      renderKeeping("[data-home-show-button]");
+    } else if (d.homeShowDensity !== undefined) {
+      homeExtras.density = d.homeShowDensity as HomeDensity;
+      writeListView(homeExtras.density);
+      showMenuOpen = false;
+      renderKeeping("[data-home-show-button]");
+    } else if (d.homeShowExport !== undefined) {
+      const csv = documentListCsv(landingScope().plots, landingView);
+      downloadBytes(new TextEncoder().encode(csv), "Plot-documents.csv", "text/csv;charset=utf-8");
+      closeShowMenu(true);
+    }
+  });
+  menu.addEventListener("keydown", (event) => {
+    const items = [...menu.querySelectorAll<HTMLElement>("button:not([disabled])")];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeShowMenu(true); }
+    else if (event.key === "ArrowDown") { event.preventDefault(); items[(at + 1) % items.length]?.focus(); }
+    else if (event.key === "ArrowUp") { event.preventDefault(); items[(at - 1 + items.length) % items.length]?.focus(); }
+    else if (event.key === "Home") { event.preventDefault(); items[0]?.focus(); }
+    else if (event.key === "End") { event.preventDefault(); items[items.length - 1]?.focus(); }
+    else if (event.key === "Tab") closeShowMenu(false);
+  });
+}
+
+/** The phone's ☰ title menu (Survey's MobileRailNav): open and shut in place, so its 140ms slide plays. */
+function setSectionOpen(open: boolean, focus: "first" | "button" | null = null): void {
+  setSectionMenu(open);
+  const root = document.querySelector<HTMLElement>("[data-home-section]");
+  root?.classList.toggle("is-open", open);
+  root?.querySelector("[data-home-section-btn]")?.setAttribute("aria-expanded", String(open));
+  if (open && !unbackSection) unbackSection = pushBackLayer(() => { unbackSection = null; setSectionOpen(false, "button"); });
+  if (!open && unbackSection) { const off = unbackSection; unbackSection = null; off(); }
+  if (focus === "first") requestAnimationFrame(() => root?.querySelector<HTMLElement>("[data-home-section-item]")?.focus({ preventScroll: true }));
+  if (focus === "button") root?.querySelector<HTMLElement>("[data-home-section-btn]")?.focus({ preventScroll: true });
+}
+
+/** The Details sheet for one document (Survey's documents-mobile-detail). */
+async function openHomeDetails(path: string): Promise<void> {
+  closeHomeMenus();
+  const plot = landingScope().plots.find((each) => each.path === path) ?? state.plots.find((each) => each.path === path);
+  if (!plot) return;
+  const name = docName(plot);
+  const pages = plot.share?.sheets;
+  const meta = [plot.projectLabel ?? "", formatSize(plot.bytes), pages ? `${pages} ${pages === 1 ? "page" : "pages"}` : ""].filter(Boolean).join(" · ");
+  const profile = suiteState();
+  const inProject = Boolean(plot.share?.suite?.projectId);
+  const me = profile.email ? accountName(profile) : "";
+  const pending = openDetailsSheet({
+    name,
+    meta,
+    pageHtml: plot.damage ? `<div class="home-preview-page is-note"><span class="home-preview-note">${escapeHtml(String(plot.damage))}</span></div>` : previewSlotHtml({ kind: "plot", path: plot.path, savedAt: plot.modifiedAt }, `${name}, first page`),
+    team: inProject && me ? [{ name: me, initials: accountInitials(me), fill: avatarFill(profile.userId || profile.email || me), you: true }] : undefined,
+    facts: [
+      ["Last edited", editedDate(plot.modifiedAt) || "—"],
+      ["Created", editedDate(plot.createdAt) || "—"],
+      ["Last opened", relativeTime(plot.openedAt) || "Not opened yet"],
+      ["Labels", (plot.labels ?? []).join(", ") || "None"],
+    ],
+    canShare: Boolean(profile.email),
+  });
+  const layer = document.querySelector<HTMLElement>(".home-details-layer");
+  if (layer) fillHomePreviews(layer);
+  const choice = await pending;
+  if (choice === "open") void openExisting(path);
+  else if (choice === "download") void downloadHomeDocuments([path]);
+  else if (choice === "share") document.querySelector<HTMLElement>(`[data-home-doc="${CSS.escape(path)}"] [data-suite-share]`)?.click();
+}
+
+let phoneWatch = false;
+/** Once: the phone head's controls, by delegation, so a redraw never loses them. */
+function watchPhoneHome(): void {
+  if (phoneWatch) return;
+  phoneWatch = true;
+  document.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target || state.document) return;
+    if (target.closest("[data-home-section-btn]")) {
+      setSectionOpen(!sectionMenuState(), sectionMenuState() ? null : "first");
+    } else if (target.closest("[data-home-section-item]")) {
+      setSectionOpen(false);
+    } else if (target.closest("[data-home-show-button]")) {
+      showMenuOpen = !showMenuOpen;
+      closeHomeMenus();
+      paintShowMenu(showMenuOpen);
+    } else if (target.closest("[data-home-details]")) {
+      const path = target.closest<HTMLElement>("[data-home-details]")!.dataset.homeDetails;
+      if (path) void openHomeDetails(path);
+    }
+  });
+  document.addEventListener("pointerdown", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (sectionMenuState() && !target?.closest("[data-home-section]")) setSectionOpen(false);
+    if (showMenuOpen && !target?.closest("[data-home-show-layer], [data-home-show-button]")) closeShowMenu(false);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !sectionMenuState()) return;
+    event.preventDefault();
+    setSectionOpen(false, "button");
+  });
+}
+
+/** Phone rows slide: Share (or Duplicate) from the left, Delete from the right (Survey's SwipeActionsRow). */
+function bindPhoneRows(): void {
+  const list = document.querySelector<HTMLElement>(".home-ledger-grid:not(.is-tiles) .home-rows");
+  if (!list || !isPhoneHome()) return;
+  const via = (row: HTMLElement, selector: string, key: string, label: string, glyph: SwipeAction["glyph"], danger = false): SwipeAction | undefined => {
+    const item = row.querySelector<HTMLElement>(selector);
+    return item ? { key, label, glyph, danger, run: () => item.click() } : undefined;
+  };
+  bindSwipeRows(list, {
+    rowSelector: "li.home-row[data-home-doc]",
+    enabled: () => !homeExtras.selectMode,
+    actionsFor: (row) => ({
+      leading: via(row, "[data-suite-share]", "share", "Share", "sShare") ?? via(row, "[data-home-duplicate]", "duplicate", "Duplicate", "sDuplicate"),
+      trailing: via(row, "[data-delete-plot]", "delete", "Delete", "sTrash", true),
+    }),
+  });
+}
+
+/** Leave or enter a project on the Projects page (the phone's Back button drills out, Survey's). */
+function openHomeProject(id: string | null): void {
+  landingView.destination = "projects";
+  landingView.projectId = id;
+  landingView.query = "";
+  landingView.picked = null;
+  const url = new URL(window.location.href);
+  if (id) url.searchParams.set("project", id);
+  else url.searchParams.delete("project");
+  window.history.replaceState(window.history.state, "", url);
+  renderKeeping(id ? null : "[data-home-project-list] [aria-current]");
+}
+
+let unbackDrill: (() => void) | null = null;
+/** On a phone, a project drilled into is a layer: Back leaves it before it leaves Home. */
+function syncDrillBack(): void {
+  const drilled = landingView.destination === "projects" && Boolean(landingView.projectId) && !state.document;
+  if (drilled && !unbackDrill) unbackDrill = pushBackLayer(() => { unbackDrill = null; openHomeProject(null); });
+  if (!drilled && unbackDrill) { const off = unbackDrill; unbackDrill = null; off(); }
+}
+
+/** On a phone the Documents field says only "Search" (Survey's), its desktop words stay for the screen reader. */
+function phoneSearchWords(): void {
+  if (!isPhoneHome()) return;
+  const field = document.querySelector<HTMLInputElement>("[data-landing-search]");
+  if (field && field.placeholder === "Search documents") field.placeholder = "Search";
+}
+
 /** Home's round-4 controls: one click and one change listener on the page, bound after each paint. */
 function bindHomeExtras(): void {
   watchHomeExtras();
@@ -2608,6 +2873,11 @@ function bindHomeExtras(): void {
   watchLedgerWidth();
   if (homeExtras.labelsOpenFor) paintLabelPopover();
   paintFilterPopover();
+  watchPhoneHome();
+  paintShowMenu();
+  bindPhoneRows();
+  phoneSearchWords();
+  syncDrillBack();
   const layout = document.querySelector<HTMLElement>("[data-empty-desk] .landing-layout");
   if (!layout) return;
   layout.addEventListener("click", (event) => {
@@ -2943,7 +3213,10 @@ function bindHome(): void {
       pickHomeTemplate(target.closest<HTMLElement>("[data-home-template-pick]")?.dataset.homeTemplatePick ?? null);
     } else if (target?.closest("[data-home-retry-templates]")) {
       void refreshJobTemplates();
+    } else if (target?.closest("[data-home-project-back]")) {
+      openHomeProject(null);
     } else if (view || project) {
+      if (target?.closest("[data-home-section-item]")) setSectionOpen(false);
       // Another page leaves Select mode and shuts the Filter (KAL-907 round 4), Archive's too (round 5).
       if (view) {
         setSelectMode(false);
