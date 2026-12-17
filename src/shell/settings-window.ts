@@ -14,6 +14,7 @@ import {
   deleteAccountButtonState,
   isAccountDeletionConfirmed,
 } from "../suite/account-deletion.ts";
+import { ACCOUNT_EXPORT_FAILED, YOUR_DATA_ROW, accountExportDoneText, exportButtonLabel, type ExportProgress } from "../suite/account-export.ts";
 
 /**
  * Settings (docs/suite/SUITE-RULES.md "Settings"): the same sections, in the
@@ -47,6 +48,11 @@ export type SettingsActions = {
    * goes Home. Throws Survey's words when it could not.
    */
   deleteAccount?: () => Promise<void>;
+  /**
+   * Download my data (Survey's): the whole Kal Voe account and this browser's
+   * jobs as ZIP files, saved on this device. Throws Survey's words when it could not.
+   */
+  downloadMyData?: (onProgress: (progress: ExportProgress) => void) => Promise<{ parts: number; failures: readonly string[] }>;
 };
 
 /** The two dialogs Delete account asks through (Survey's prompt, then its confirm); tests hand in their own. */
@@ -66,6 +72,9 @@ let saveName: SettingsActions["saveName"];
 let removeAccount: SettingsActions["deleteAccount"];
 /** A Delete account on its way (Survey's `loading`): the button reads Deleting account… and is off. */
 let deleting = false;
+let exportData: SettingsActions["downloadMyData"];
+/** A Download my data on its way (Survey's exportProgress): the button says how far it is and is off. */
+let exporting: ExportProgress | null = null;
 
 let shownSection = "general";
 
@@ -163,16 +172,26 @@ function displayHtml(): string {
   );
 }
 
+/** Survey's Your data row: the whole account and this browser's jobs as one ZIP file. */
+function yourDataHtml(): string {
+  const off = exporting !== null || deleting ? " disabled" : "";
+  return row(YOUR_DATA_ROW.title, button(exportButtonLabel(exporting), `data-settings-act="download-my-data"${off}`), YOUR_DATA_ROW.hint, { action: true, attrs: 'data-pref-row="your-data"' });
+}
+
 /**
- * Account: Your data (the jobs this browser keeps, on the hosted Plot), Sign
- * out, then Delete account last, away from the everyday ones, as Survey's.
- * Delete account is on the hosted Plot only (as Your data), for a signed-in
- * account Plot can reach.
+ * Account: Your data (on the hosted Plot), Sign out, then Delete account
+ * last, away from the everyday ones, as Survey's. Signed in to an account
+ * Plot can reach, Your data is Survey's Download my data (the whole account,
+ * and the jobs this browser keeps); signed out, or where Plot can't reach the
+ * account, it stays the file of the jobs this browser keeps. Delete account is
+ * on the hosted Plot only (as Your data), for a signed-in account Plot can reach.
  */
 function accountHtml(view: AccountView): string {
   const hosted = typeof document !== "undefined" && document.documentElement?.dataset.plotHosted !== undefined;
   const rows: string[] = [];
-  if (hosted) {
+  if (hosted && view.email && view.available) {
+    rows.push(yourDataHtml());
+  } else if (hosted) {
     rows.push(`<div class="settings-row settings-action-row"><div class="settings-row-words"><span class="settings-row-name">Your data</span><span class="settings-row-hint">One file with the jobs saved in this browser.</span><span class="settings-row-hint settings-row-status" role="status" data-download-browser-jobs-status></span></div><div class="settings-row-value">${button("Download my jobs as a file", "data-download-browser-jobs")}</div></div>`);
   }
   if (view.email) rows.push(row("Sign out", button("Sign out", 'data-settings-act="sign-out"'), "Sign out of Plot on this device.", { action: true }));
@@ -344,6 +363,39 @@ export async function deleteAccountFlow(): Promise<void> {
   }
 }
 
+/** The button's words as the export goes, without painting the pane again (focus stays put). */
+function paintExportButton(): void {
+  if (typeof document === "undefined") return;
+  document.querySelectorAll<HTMLButtonElement>('[data-settings-pane="general"] [data-settings-act="download-my-data"]').forEach((one) => {
+    one.textContent = exportButtonLabel(exporting);
+    one.disabled = exporting !== null || deleting;
+  });
+}
+
+/**
+ * Download my data, Survey's handleDownloadMyData: one call to Survey's
+ * export-account, the files fetched and zipped here, each ZIP saved. The
+ * note at the top of General says how it went, in Survey's words.
+ */
+export async function downloadMyDataFlow(): Promise<void> {
+  if (exporting !== null || deleting || !exportData) return;
+  note = null;
+  exporting = { done: 0, total: 0 };
+  refreshGeneral('[data-settings-act="download-my-data"]');
+  try {
+    const result = await exportData((progress) => {
+      exporting = progress;
+      paintExportButton();
+    });
+    note = { kind: "message", words: accountExportDoneText(result) };
+  } catch (error) {
+    note = { kind: "error", words: (error instanceof Error && error.message) || ACCOUNT_EXPORT_FAILED };
+  } finally {
+    exporting = null;
+    refreshGeneral('[data-settings-act="download-my-data"]');
+  }
+}
+
 /** Show one section, in place. */
 function show(id: string, focus: boolean): void {
   shownSection = id;
@@ -367,9 +419,10 @@ export function installSettingsWindow(actions: SettingsActions): void {
   fillConnected = actions.connected;
   saveName = actions.saveName;
   removeAccount = actions.deleteAccount;
+  exportData = actions.downloadMyData;
   const run: Record<string, () => void> = { "sign-in": actions.signIn, "sign-out": actions.signOut, shortcuts: actions.shortcuts, "tool-sets": actions.toolSets };
   // These stay in the window: the form opens, closes or saves in place.
-  const inPlace: Record<string, () => void> = { "edit-profile": () => startEditProfile(), "cancel-profile": () => cancelEditProfile(), "delete-account": () => void deleteAccountFlow() };
+  const inPlace: Record<string, () => void> = { "edit-profile": () => startEditProfile(), "cancel-profile": () => cancelEditProfile(), "delete-account": () => void deleteAccountFlow(), "download-my-data": () => void downloadMyDataFlow() };
   document.addEventListener("click", (event) => {
     const from = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-settings-window] :is([data-settings-tab], [data-settings-minimap], [data-settings-act])") : null;
     if (!from) return;

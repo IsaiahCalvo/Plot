@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setAccountSource, type AccountView } from "../src/shell/head-menus.ts";
-import { cancelEditProfile, deleteAccountFlow, drawingHtml, generalHtml, installSettingsWindow, saveEditProfile, setDeleteAccountDialogs, startEditProfile, typeProfileName } from "../src/shell/settings-window.ts";
+import { cancelEditProfile, deleteAccountFlow, downloadMyDataFlow, drawingHtml, generalHtml, installSettingsWindow, saveEditProfile, setDeleteAccountDialogs, startEditProfile, typeProfileName } from "../src/shell/settings-window.ts";
 import { homeConfirm, homeTypedConfirm } from "../src/shell/home-dialog.ts";
 import { profileNameMetadata, profileNameParts, profileNameProblem } from "../src/suite/profile-name.ts";
 import {
@@ -111,20 +111,25 @@ describe("Settings > General, Survey's layout (KAL-907)", () => {
     expect(html).not.toContain("Sign out of Plot<");
   });
 
-  it("Account: the hosted Plot's jobs file is Survey's Your data row, keeping Plot's button words", () => {
+  it("Account: signed in, the hosted Plot's Your data is Survey's Download my data; signed out it keeps the jobs file", () => {
     const html = withDocument(true, () => generalHtml(signedIn));
     expect(titles(html)).toEqual(["Profile", "Display", "Account"]);
     expect(html).not.toContain("Browser jobs");
     const account = html.slice(html.indexOf(">Account<"));
-    expect(account).toMatch(/<span class="settings-row-name">Your data<\/span><span class="settings-row-hint">One file with the jobs saved in this browser.<\/span>/);
-    expect(account).toMatch(/<button type="button" class="settings-btn" data-download-browser-jobs>Download my jobs as a file<\/button>/);
-    expect(account).toContain('role="status" data-download-browser-jobs-status');
+    expect(account).toMatch(/<span class="settings-row-name">Your data<\/span><span class="settings-row-hint">One ZIP file with your Plot jobs and the jobs saved in this browser, /);
+    expect(account).toMatch(/<button type="button" class="settings-btn" data-settings-act="download-my-data">Download my data<\/button>/);
+    expect(account).not.toContain("data-download-browser-jobs");
     // Your data first, then Sign out, as Survey.
     expect(account.indexOf("Your data")).toBeLessThan(account.indexOf("data-settings-act=\"sign-out\""));
     // Signed out, the hosted Plot still offers the file, under Account.
     const out = withDocument(true, () => generalHtml({ available: true, email: null }));
     expect(titles(out)).toEqual(["Profile", "Display", "Account"]);
     expect(out).not.toContain("sign-out");
+    expect(out).toMatch(/<span class="settings-row-name">Your data<\/span><span class="settings-row-hint">One file with the jobs saved in this browser.<\/span>/);
+    expect(out).toMatch(/<button type="button" class="settings-btn" data-download-browser-jobs>Download my jobs as a file<\/button>/);
+    expect(out).toContain('role="status" data-download-browser-jobs-status');
+    // Where Plot can't reach the account, the jobs file too.
+    expect(withDocument(true, () => generalHtml({ ...signedIn, available: false }))).toContain("data-download-browser-jobs>Download my jobs as a file<");
   });
 
   it("Edit profile: Survey's form in place of Profile, then back with Cancel", () => {
@@ -449,5 +454,106 @@ describe("Settings > General > Account > Delete account (KAL-907, Survey's)", ()
     expect(JSON.parse(store.get("plot.home.opened.v1")!)).toEqual({ guest: {} });
     expect(JSON.parse(store.get("plot.home.marks.pending.v1")!)).toEqual({});
     expect(JSON.parse(store.get("plot.home.marks.uploaded.v1")!)).toEqual({ "user-2": true });
+  });
+});
+
+describe("Settings > General > Account > Your data (KAL-907, Survey's Download my data)", () => {
+  const hostedGeneral = (view: AccountView = signedIn) => withDocument(true, () => generalHtml(view));
+
+  async function hosted<T>(work: () => Promise<T>): Promise<T> {
+    const saved = (globalThis as { document?: unknown }).document;
+    (globalThis as { document?: unknown }).document = { documentElement: { dataset: { plotHosted: "" } }, querySelectorAll: () => [], querySelector: () => null, addEventListener: () => {} };
+    try {
+      return await work();
+    } finally {
+      (globalThis as { document?: unknown }).document = saved;
+    }
+  }
+
+  function install(downloadMyData: NonNullable<Parameters<typeof installSettingsWindow>[0]["downloadMyData"]>) {
+    delete (globalThis as Record<string, unknown>).__plotSettingsWindow;
+    installSettingsWindow({ signIn: () => {}, signOut: () => {}, shortcuts: () => {}, toolSets: () => {}, downloadMyData });
+  }
+
+  it("the row: Survey's words, the hint lists what the ZIP holds, before Sign out", () => {
+    const account = hostedGeneral().slice(hostedGeneral().indexOf(">Account<"));
+    expect(account).toContain('<div class="settings-row settings-action-row" data-pref-row="your-data"><div class="settings-row-words"><span class="settings-row-name">Your data</span><span class="settings-row-hint">One ZIP file with your Plot jobs and the jobs saved in this browser, your Survey documents, annotations, issues, survey photos and audio, your Walkthru walks, and account details.</span></div><div class="settings-row-value"><button type="button" class="settings-btn" data-settings-act="download-my-data">Download my data</button></div></div>');
+    // Not on a Plot that isn't hosted.
+    expect(generalHtml(signedIn)).not.toContain("download-my-data");
+  });
+
+  it("on its way: Gathering your data…, then Downloading files N of M…, off; then Survey's saved words", async () => {
+    setAccountSource(() => signedIn);
+    let finish: (result: { parts: number; failures: string[] }) => void = () => {};
+    let report: (progress: { done: number; total: number }) => void = () => {};
+    const exported = vi.fn((onProgress: (progress: { done: number; total: number }) => void) => new Promise<{ parts: number; failures: string[] }>((resolve) => {
+      report = onProgress;
+      finish = resolve;
+    }));
+    await hosted(async () => {
+      install(exported);
+      const going = downloadMyDataFlow();
+      await vi.waitFor(() => expect(exported).toHaveBeenCalled());
+      expect(generalHtml(signedIn)).toContain('data-settings-act="download-my-data" disabled>Gathering your data…</button>');
+      report({ done: 1, total: 3 });
+      expect(generalHtml(signedIn)).toContain('data-settings-act="download-my-data" disabled>Downloading files 1 of 3…</button>');
+      // A second press while one is on its way asks for nothing more.
+      await downloadMyDataFlow();
+      expect(exported).toHaveBeenCalledTimes(1);
+      finish({ parts: 1, failures: [] });
+      await going;
+    });
+    const after = hostedGeneral();
+    expect(after).toContain('<div class="settings-note is-message" role="status">Your data was saved as a ZIP file.</div>');
+    expect(after).toContain('data-settings-act="download-my-data">Download my data</button>');
+  });
+
+  it("parts and failed files in Survey's words; a refusal shows Survey's error words", async () => {
+    setAccountSource(() => signedIn);
+    await hosted(async () => {
+      install(async () => ({ parts: 2, failures: ["plot-files/jobs/a/r1.plt: no download link"] }));
+      await downloadMyDataFlow();
+    });
+    expect(hostedGeneral()).toContain("Your data was saved as 2 ZIP files. 1 file(s) could not be downloaded; the list is in errors.txt.");
+    await hosted(async () => {
+      install(async () => { throw new Error("You were signed out. Sign in again, then download your data."); });
+      await downloadMyDataFlow();
+    });
+    expect(hostedGeneral()).toContain('<div class="settings-note is-error" role="alert">You were signed out. Sign in again, then download your data.</div>');
+    await hosted(async () => {
+      install(async () => { throw new Error(""); });
+      await downloadMyDataFlow();
+    });
+    expect(hostedGeneral()).toContain(`<div class="settings-note is-error" role="alert">Your data couldn't be downloaded.</div>`);
+  });
+
+  it("the shared account's export-account, as the signed-in account, with this browser's jobs", async () => {
+    const account = await import("../src/suite/suite-account.ts");
+    const { setDeviceJobsReader } = await import("../src/suite/device-jobs.ts");
+    fake.invoke = vi.fn(async () => ({ data: { format: 1, exported_at: "2026-12-17T08:00:00.000Z", account: { id: "user-1" }, tables: {}, files: [] }, error: null }));
+    const reader = vi.fn(async () => ({ name: "plot-jobs-2026-12-17.json", data: "{}" }));
+    setDeviceJobsReader(reader);
+    const saved: string[] = [];
+    const savedDocument = (globalThis as { document?: unknown }).document;
+    const savedUrl = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+    (globalThis as { document?: unknown }).document = {
+      createElement: () => ({ click() { saved.push((this as unknown as { download: string }).download); }, remove() {} }),
+      body: { append() {} },
+    };
+    URL.createObjectURL = () => "blob:zip";
+    URL.revokeObjectURL = () => {};
+    try {
+      await expect(account.downloadAccountData()).resolves.toEqual({ parts: 1, fileCount: 0, failures: [] });
+    } finally {
+      (globalThis as { document?: unknown }).document = savedDocument;
+      URL.createObjectURL = savedUrl.create;
+      URL.revokeObjectURL = savedUrl.revoke;
+      setDeviceJobsReader(null);
+    }
+    expect(fake.invoke).toHaveBeenCalledTimes(1);
+    expect(fake.invoke).toHaveBeenCalledWith("export-account", { body: {} });
+    expect(reader).toHaveBeenCalledTimes(1);
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatch(/^Plot data \d{4}-\d{2}-\d{2}\.zip$/);
   });
 });

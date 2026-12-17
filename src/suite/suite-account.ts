@@ -16,6 +16,8 @@ import { SURVEY_URL, SURVEY_KEY } from "./suite-config.ts";
 import { microsoftGraphScopes } from "./microsoft-scopes.ts";
 import { profileNameMetadata, profileNameParts, profileNameProblem } from "./profile-name.ts";
 import { requestAccountDeletion } from "./account-deletion.ts";
+import { downloadMyData, saveZipFile, type ExportProgress } from "./account-export.ts";
+import { deviceJobsReader } from "./device-jobs.ts";
 
 export type SuiteState = {
   /** False until the saved session has been read. */
@@ -318,6 +320,21 @@ export async function deleteAccount(): Promise<string | null> {
 }
 
 /** Read the Projects and the shared jobs again. Offline, the last good lists stay. */
+/**
+ * Download my data (KAL-907, Survey's): Survey's export-account gathers the
+ * Kal Voe account's rows and file links for all three apps; Plot zips them
+ * here with the jobs saved in this browser and saves each ZIP.
+ */
+export async function downloadAccountData(onProgress?: (progress: ExportProgress) => void): Promise<{ parts: number; failures: string[] }> {
+  return downloadMyData({
+    functionsClient: suite().functions,
+    storageBase: env("VITE_SUITE_SUPABASE_URL") ?? SURVEY_URL,
+    deviceJobs: deviceJobsReader(),
+    onProgress,
+    save: saveZipFile,
+  });
+}
+
 export async function refreshSuite(): Promise<void> {
   if (!state.email) return;
   const revision = accountRevision;
