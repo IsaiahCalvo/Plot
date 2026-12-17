@@ -436,6 +436,27 @@ html[data-theme="dark"] [data-settings-window] {
   color: var(--ink-off);
 }
 
+/* Delete account (.account-btn-danger.account-btn-sm): the small button in
+   Survey's red, a soft red wash, the red line and red words, 600. The wash
+   deepens under the pointer; off, the words go to the disabled ink. */
+[data-settings-window] .settings-btn.is-danger {
+  border-color: var(--error);
+  background: color-mix(in srgb, var(--error) 16%, transparent);
+  color: var(--error-text);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  [data-settings-window] .settings-btn.is-danger:hover:not(:disabled) {
+    border-color: var(--error);
+    background: color-mix(in srgb, var(--error) 28%, transparent);
+  }
+}
+
+[data-settings-window] .settings-btn.is-danger:disabled {
+  color: var(--ink-off);
+}
+
 /* Survey's note at the top of the pane: a calm alert, or the saved words. */
 [data-settings-window] .settings-note {
   margin-bottom: 14px;

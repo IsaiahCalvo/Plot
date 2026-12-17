@@ -273,6 +273,8 @@ export function installRailMore(): void {
   document.addEventListener("click", onClick);
   window.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || (!open.more && !open.window)) return;
+    // A dialog over the window (Settings' Delete account asks in one) takes its own Esc first.
+    if (document.querySelector("[data-home-dialog-scrim]:not(.is-leaving)")) return;
     // Esc mid-drag of a Legend or Abbreviations row puts the row back; the window stays.
     if (cancelRowDrag()) {
       event.preventDefault();

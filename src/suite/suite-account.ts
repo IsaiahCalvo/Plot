@@ -15,6 +15,9 @@ import { AUTH_STORAGE_KEY, kalvoeSharedAuthStorage, storedSuiteUserId } from "./
 import { SURVEY_URL, SURVEY_KEY } from "./suite-config.ts";
 import { microsoftGraphScopes } from "./microsoft-scopes.ts";
 import { profileNameMetadata, profileNameParts, profileNameProblem } from "./profile-name.ts";
+import { requestAccountDeletion } from "./account-deletion.ts";
+import { downloadMyData, saveZipFile, type ExportProgress } from "./account-export.ts";
+import { deviceJobsReader } from "./device-jobs.ts";
 
 export type SuiteState = {
   /** False until the saved session has been read. */
@@ -288,7 +291,50 @@ export async function signOut(): Promise<void> {
   }
 }
 
+/**
+ * Delete account (KAL-907, Survey's AuthContext deleteAccount): Survey's
+ * delete-account edge function removes the one Kal Voe account, and its data,
+ * for Survey, Walkthru and Plot. Then Plot signs out here as Sign out does,
+ * and forgets this device's copy of that account's Project list. A failure
+ * throws Survey's words and leaves Plot signed in.
+ * Returns the id of the account that was removed.
+ */
+export async function deleteAccount(): Promise<string | null> {
+  const userId = state.userId;
+  await requestAccountDeletion(suite().functions);
+  // The server has removed the account. Clear the local session even though
+  // the auth server can no longer accept a normal sign-out for it.
+  try {
+    await signOut();
+  } catch {
+    // signOut always shows the account as gone; the local state is what counts.
+  }
+  if (userId) {
+    try {
+      globalThis.localStorage?.removeItem(KEPT_PROJECTS + userId);
+    } catch {
+      // A blocked store kept nothing to forget.
+    }
+  }
+  return userId;
+}
+
 /** Read the Projects and the shared jobs again. Offline, the last good lists stay. */
+/**
+ * Download my data (KAL-907, Survey's): Survey's export-account gathers the
+ * Kal Voe account's rows and file links for all three apps; Plot zips them
+ * here with the jobs saved in this browser and saves each ZIP.
+ */
+export async function downloadAccountData(onProgress?: (progress: ExportProgress) => void): Promise<{ parts: number; failures: string[] }> {
+  return downloadMyData({
+    functionsClient: suite().functions,
+    storageBase: env("VITE_SUITE_SUPABASE_URL") ?? SURVEY_URL,
+    deviceJobs: deviceJobsReader(),
+    onProgress,
+    save: saveZipFile,
+  });
+}
+
 export async function refreshSuite(): Promise<void> {
   if (!state.email) return;
   const revision = accountRevision;

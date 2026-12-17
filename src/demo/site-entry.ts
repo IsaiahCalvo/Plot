@@ -7,7 +7,8 @@ import "./demo.css";
 import { installDemoApi, storedSeedEdition, writeStore, settleDemoWrites } from "./demo-api.ts";
 import { loadArt } from "../document/typical-gen/art.ts";
 import { noteUntilArt } from "./art-gate.ts";
-import { downloadJobs } from "./jobs-download.ts";
+import { downloadJobs, readJobsFile } from "./jobs-download.ts";
+import { setDeviceJobsReader } from "../suite/device-jobs.ts";
 
 const PREFIX = "plot.site";
 const SAMPLES = [
@@ -65,6 +66,12 @@ async function startApp(): Promise<void> {
     (globalThis as { plotSuiteOff?: boolean }).plotSuiteOff = true;
   }
   document.documentElement.dataset.plotHosted = "";
+  // Download my data (signed in) adds this browser's jobs, saved first, as the file below would.
+  setDeviceJobsReader(async () => {
+    writeStore();
+    await settleDemoWrites();
+    return readJobsFile();
+  });
   document.addEventListener("click", async (event) => {
     if (!(event.target instanceof Element) || !event.target.closest("[data-download-browser-jobs]")) return;
     const status = document.querySelector<HTMLElement>("[data-download-browser-jobs-status]");
