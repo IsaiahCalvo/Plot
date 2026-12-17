@@ -76,30 +76,52 @@ export function listRowsSkeletonHtml(input: { rows?: number; label?: string; cla
 /**
  * Home's Documents before the job list has come back (KAL-907): the ledger's
  * column head and rows in the real ones' grid (the same `home-doc-grid`
- * class, so the same columns at every width) and at their heights: Survey's
- * select and picture columns, File, Project, Last edited (two lines), Size
- * and the ⋯, so the list lands with no jump.
+ * class and the same `--home-doc-cols` template, so the same columns at every
+ * width) and at their heights: Survey's select and picture columns, File,
+ * the columns he keeps (Project, Last opened, Created, Last edited, Size,
+ * Labels) and the ⋯ with the view switcher's place, so the list lands with
+ * no jump. In Tiles, grey tiles at the tiles' size (round 4).
  */
-export function homeLedgerSkeletonHtml(rows = 8, label = "Loading Documents…"): string {
+export function homeLedgerSkeletonHtml(
+  rows = 8,
+  label = "Loading Documents…",
+  layout: { keys: readonly string[]; template: string; density?: "tiles" | "compact" | "medium" | "large" } = { keys: ["project", "opened", "edited", "size", "labels"], template: "" },
+): string {
   const cell = (cls: string, block = "") => `<span class="${cls}">${block}</span>`;
-  const inner = `
+  const density = layout.density ?? "medium";
+  if (density === "tiles") {
+    const tiles = range(Math.min(rows, 8)).map((i) => `<li class="home-tile is-ghost" aria-hidden="true"><span class="home-tile-main"><span class="home-tile-thumb">${skeletonBlockHtml({ h: "100%", radius: 0, paper: true })}</span><span class="home-tile-foot"><span class="home-tile-name">${skeletonBlockHtml({ w: skeletonWidth(i), h: 11 })}</span><span class="home-tile-meta">${skeletonBlockHtml({ w: skeletonWidth(i + 3, 0.8), h: 9 })}</span></span></span></li>`).join("");
+    const inner = `<div class="home-ledger-grid is-tiles"><div class="sk-home-cols home-tiles-head" aria-hidden="true"><span class="home-tiles-sorts">${skeletonBlockHtml({ w: 220, h: 8 })}</span><span class="home-c-more">${skeletonBlockHtml({ w: 14, h: 14, radius: 3 })}</span></div><ul class="home-tiles">${tiles}</ul></div>`;
+    return skeletonHtml({ label, className: "sk-home-ledger", inner });
+  }
+  const thumb = density === "large" ? { w: 62, h: 40 } : density === "compact" ? { w: 28, h: 18 } : { w: 46, h: 30 };
+  const headBlock: Record<string, number> = { project: 40, opened: 56, created: 40, edited: 56, size: 24, labels: 36 };
+  const rowCell = (key: string, i: number) => {
+    if (key === "edited" && density !== "compact") return cell("home-c-edited", `${skeletonBlockHtml({ w: 44, h: 9 })}${skeletonBlockHtml({ w: 64, h: 9 })}`);
+    if (key === "project") return cell("home-c-project", skeletonBlockHtml({ w: skeletonWidth(i + 2, 0.9), h: 9 }));
+    if (key === "labels") return cell("home-c-labels", i % 3 === 0 ? skeletonBlockHtml({ w: 44, h: 20, radius: 10 }) : "");
+    return cell(`home-c-${key}`, skeletonBlockHtml({ w: key === "size" ? 36 : 52, h: 9 }));
+  };
+  const style = layout.template ? ` style="--home-doc-cols: ${layout.template}"` : "";
+  const inner = `<div class="home-ledger-grid is-${density}"${style}>
           <div class="sk-home-cols home-doc-grid" aria-hidden="true">
-            ${cell("home-c-check")}${cell("home-c-thumb")}${cell("home-c-file", skeletonBlockHtml({ w: 22, h: 8 }))}${cell("home-c-project", skeletonBlockHtml({ w: 40, h: 8 }))}${cell("home-c-edited", skeletonBlockHtml({ w: 56, h: 8 }))}${cell("home-c-size", skeletonBlockHtml({ w: 24, h: 8 }))}${cell("home-c-more")}
+            ${cell("home-c-check")}${cell("home-c-thumb")}${cell("home-c-file", skeletonBlockHtml({ w: 22, h: 8 }))}${layout.keys.map((key) => cell(`home-c-${key}`, skeletonBlockHtml({ w: headBlock[key] ?? 40, h: 8 }))).join("")}${cell("home-c-more", skeletonBlockHtml({ w: 14, h: 14, radius: 3, className: "sk-home-view" }))}
           </div>
           <div class="sk-home-rows" aria-hidden="true">${range(rows)
             .map(
               (i) => `
-            <div class="sk-home-row home-doc-grid">${cell("home-c-check")}${cell("home-c-thumb", skeletonBlockHtml({ w: 46, h: 30, paper: true, className: "sk-home-thumb" }))}${cell("home-c-file", skeletonBlockHtml({ w: skeletonWidth(i), h: 11 }))}${cell("home-c-project", skeletonBlockHtml({ w: skeletonWidth(i + 2, 0.9), h: 9 }))}${cell("home-c-edited", `${skeletonBlockHtml({ w: 44, h: 9 })}${skeletonBlockHtml({ w: 64, h: 9 })}`)}${cell("home-c-size", skeletonBlockHtml({ w: 36, h: 9 }))}${cell("home-c-more", skeletonBlockHtml({ w: 4, h: 14, radius: 2, className: "sk-home-more" }))}</div>`,
+            <div class="sk-home-row home-doc-grid is-${density}">${cell("home-c-check")}${cell("home-c-thumb", skeletonBlockHtml({ w: thumb.w, h: thumb.h, paper: true, className: "sk-home-thumb" }))}${cell("home-c-file", skeletonBlockHtml({ w: skeletonWidth(i), h: 11 }))}${layout.keys.map((key) => rowCell(key, i)).join("")}${cell("home-c-more", skeletonBlockHtml({ w: 4, h: 14, radius: 2, className: "sk-home-more" }))}</div>`,
             )
             .join("")}
-          </div>`;
+          </div></div>`;
   return skeletonHtml({ label, className: "sk-home-ledger", inner });
 }
 
 /**
  * The Preview pane's frame while the list loads, in the loaded pane's places
- * (Survey's, KAL-907 round 3): its head, a title and its meta line, the
- * page's box, the facts, and Open file with its 28px buttons at the foot.
+ * (Survey's, KAL-907 rounds 3 and 4): its head, a title and its meta line,
+ * the page's box, the four facts (Last edited, Created, Last opened,
+ * Labels), and Open file with its 28px Share and Download at the foot.
  */
 export function homePreviewSkeletonHtml(input: { share?: boolean } = {}): string {
   const square = skeletonBlockHtml({ w: 28, h: 28, radius: 6, className: "sk sk-home-icon" });
@@ -110,7 +132,7 @@ export function homePreviewSkeletonHtml(input: { share?: boolean } = {}): string
             <div class="home-preview-title">${skeletonBlockHtml({ w: "58%", h: 15 })}</div>
             <div class="home-preview-meta">${skeletonBlockHtml({ w: "40%", h: 10 })}</div>
             <div class="home-preview-page"><span class="home-preview-wait"></span></div>
-            <div class="home-facts">${range(1).map((i) => `<div>${skeletonBlockHtml({ w: 48, h: 8 })}${skeletonBlockHtml({ w: skeletonWidth(i + 4, 0.7), h: 10 })}</div>`).join("")}</div>
+            <div class="home-facts">${range(4).map((i) => `<div>${skeletonBlockHtml({ w: 48, h: 8 })}${skeletonBlockHtml({ w: skeletonWidth(i + 4, 0.7), h: i === 3 ? 20 : 10, radius: i === 3 ? 10 : undefined })}</div>`).join("")}</div>
           </div>
           <div class="home-preview-actions">${skeletonBlockHtml({ h: 28, radius: 6, className: "sk sk-home-open" })}${input.share ? square : ""}${square}</div>
           <p class="home-preview-hint">Double-click a row to open it</p>

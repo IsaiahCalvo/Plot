@@ -4,6 +4,8 @@ import { microsoftConnected } from "../suite/microsoft-drive.ts";
 import { checkGoogleDrive, googleDriveAvailable, googleDriveConnected, openGoogleDrive } from "./google-drive-picker.ts";
 
 import { isNightly } from "../document/nightly.ts";
+import { openHomeDialog } from "./home-dialog.ts";
+import { icon } from "./icons.ts";
 
 export function crossAppDocumentUrl(projectId: string, asset: CrossAppAsset): URL {
   const origin = suiteAppOrigin(asset.app, isNightly());
@@ -21,6 +23,55 @@ export function crossAppImportUrl(projectId: string, asset: CrossAppAsset): stri
   return `?${params}`;
 }
 
+/**
+ * New / Import, Survey's (SuiteImportModal.jsx, KAL-907 round 5 P8 and
+ * decision 11): a 640px DialogCard over a dim, blurred page, its × in the
+ * head, a press outside closes it. The create buttons in a row with no
+ * heading (Plot's own: New document, New project on Projects, Open existing
+ * document…), then From your Kal Voe account (Survey / Walkthru switch, Open
+ * Survey, the file list, the Kal Voe transfer link field), From Cloud
+ * Storage, and From this device: a dashed drop zone, "Choose a file or drop
+ * it here", with the kinds Plot takes under it.
+ */
+export const HOME_IMPORT_ACCEPT = ".vsdx,.pdf,.kvjob,.xlsx,.xls,.csv";
+
+function esc(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+export function homeImportBodyHtml(options: { storageOnly: boolean; email: string | null; newProject: boolean; open: boolean; google: boolean; googleConnected: boolean; microsoftConnected: boolean }): string {
+  const create = options.storageOnly ? "" : `<section aria-label="Create in Plot"><div class="home-import-actions">
+      <button type="button" class="home-dialog-btn" data-home-blank>New document</button>
+      ${options.newProject ? '<button type="button" class="home-dialog-btn" data-home-new-project>New project</button>' : ""}
+      ${options.open ? '<button type="button" class="home-dialog-btn" data-home-open>Open existing document…</button>' : ""}
+    </div></section>`;
+  const account = options.storageOnly ? "" : `<section><h3>From your Kal Voe account</h3>${options.email
+    ? `<div class="home-import-account">
+        <div class="home-import-account-nav"><div class="home-import-sources" role="group" aria-label="Kal Voe source">
+          <button type="button" class="home-dialog-btn" data-import-app="survey" aria-pressed="true">Survey</button>
+          <button type="button" class="home-dialog-btn" data-import-app="walkthru" aria-pressed="false">Walkthru</button>
+        </div><a class="home-import-open-app" data-home-import-open-app href="#" target="_blank" rel="noreferrer">Open Survey</a></div>
+        <section class="home-import-results" aria-label="Survey files" data-home-account-files aria-live="polite"></section>
+      </div>
+      <form class="home-import-link" novalidate data-home-import-link>
+        <label for="home-import-link-field">Kal Voe transfer link</label>
+        <input id="home-import-link-field" type="url" autocomplete="off" spellcheck="false" />
+        <button type="submit" class="home-dialog-btn" disabled>Import link</button>
+      </form>
+      <p class="home-import-status" role="status" hidden></p>`
+    : '<button type="button" class="home-dialog-btn" data-home-import-sign-in>Sign in to see your Kal Voe files</button>'}</section>`;
+  const cloud = `<section><h3>From Cloud Storage</h3><div class="home-import-actions">
+      <button type="button" class="home-dialog-btn" data-home-microsoft>${options.microsoftConnected ? "" : "Connect "}OneDrive / SharePoint</button>
+      <button type="button" class="home-dialog-btn" data-home-google${options.google ? "" : ' disabled aria-describedby="home-import-google-note"'}>${!options.google || options.googleConnected ? "" : "Connect "}Google Drive</button>
+    </div>${options.google ? "" : '<p class="home-import-note" id="home-import-google-note">Sign in to Kal Voe to use Google Drive.</p>'}</section>`;
+  const device = options.storageOnly ? "" : `<section><h3>From this device</h3>
+      <input type="file" accept="${HOME_IMPORT_ACCEPT}" hidden data-home-file-input />
+      <button type="button" class="home-import-drop" data-home-files aria-label="Choose a file" aria-describedby="home-import-formats">
+        ${icon("sUpload", 19)}<span><strong>Choose a file</strong><span class="home-import-drop-hint"> or drop it here</span><small id="home-import-formats">PDF, Visio, Excel, Kal Voe job (.kvjob)</small></span>
+      </button></section>`;
+  return `<div class="home-import">${create}${account}${cloud}${device}</div>`;
+}
+
 export function showHomeImport(options: {
   storageOnly: boolean;
   email: string | null;
@@ -31,77 +82,93 @@ export function showHomeImport(options: {
   open?: () => void;
   blank: () => void;
   project: () => void;
-  file: (file: File) => void;
+  file: (file: File, more: number) => void;
   surveyPdf: (projectId: string, asset: CrossAppAsset) => Promise<void>;
+  transfer?: (link: string) => boolean;
 }): void {
-  if (document.querySelector(".home-import")) return;
-  const dialog = document.createElement("dialog");
-  dialog.className = "dialog home-import";
-  dialog.setAttribute("aria-labelledby", "home-import-heading");
-  // The modal trap (modal-trap.ts) keeps Tab inside, as Survey's Create project does (issue 845).
-  dialog.setAttribute("aria-modal", "true");
+  if (document.querySelector("[data-home-import]")) return;
   const google = googleDriveAvailable();
-  dialog.innerHTML = `
-    <header><h2 id="home-import-heading">${options.storageOnly ? "Connected Storage" : "New / Import"}</h2>
-      <form method="dialog"><button class="p-btn">Close</button></form></header>
-    ${options.storageOnly ? "" : `<section><h3>Create</h3>
-      <div class="home-import-actions">
-        ${options.open ? '<button class="p-btn" data-home-open>Open existing document…</button>' : ""}
-        <button class="p-btn" data-home-blank>Start blank document</button>
-        ${options.newProject ? '<button class="p-btn" data-home-new-project>New project</button>' : ""}
-      </div>
-    </section>
-    <section><h3>From your Kal Voe account</h3>
-      <div class="home-import-actions" role="group" aria-label="Kal Voe apps">
-        <button class="p-btn" data-import-app="survey" aria-pressed="true">Survey</button>
-        <button class="p-btn" data-import-app="walkthru" aria-pressed="false">Walkthru</button>
-      </div>
-      <div data-home-account-files aria-live="polite"></div>
-      <p class="home-import-status" role="status" hidden></p>
-    </section>`}
-    <section><h3>From Cloud Storage</h3><div class="home-import-actions">
-      <button class="p-btn" data-home-microsoft>${microsoftConnected() ? "" : "Connect "}OneDrive / SharePoint</button>
-      <button class="p-btn" data-home-google ${google ? "" : "disabled"}>${googleDriveConnected() ? "" : "Connect "}Google Drive</button>
-    </div>${google ? "" : `<p class="landing-empty-note">Sign in to Kal Voe to use Google Drive.</p>`}</section>
-    ${options.storageOnly ? "" : `<section><h3>From this device</h3><div class="home-import-actions">
-      <button class="p-btn" data-home-files>Upload Visio, PDF, .kvjob or Excel</button>
-      <input type="file" accept=".vsdx,.pdf,.kvjob,.xlsx,.xls,.csv" hidden>
-    </div></section>`}
-  `;
-  const closeThen = (run: () => void) => { dialog.close(); run(); };
-  // The label says Connect until the server says Google is connected; the
-  // button keeps its place, only its words change.
+  let importing = false;
+  const dialog = openHomeDialog({
+    title: options.storageOnly ? "Connected Storage" : "New / Import",
+    width: 640,
+    className: "home-import-card",
+    bodyHtml: homeImportBodyHtml({ storageOnly: options.storageOnly, email: options.email, newProject: options.newProject, open: Boolean(options.open), google, googleConnected: googleDriveConnected(), microsoftConnected: microsoftConnected() }),
+  });
+  const card = dialog.card;
+  card.setAttribute("data-home-import", "");
+  const closeThen = (run: () => void) => {
+    if (importing) return;
+    dialog.close();
+    run();
+  };
+  // The label says Connect until the server says Google is connected; the button keeps its place, only its words change.
   if (google && !googleDriveConnected()) checkGoogleDrive(() => {
-    const button = dialog.querySelector("[data-home-google]");
+    const button = card.querySelector("[data-home-google]");
     if (button && googleDriveConnected()) button.textContent = "Google Drive";
   });
-  dialog.querySelector("[data-home-microsoft]")?.addEventListener("click", () => closeThen(options.microsoft));
-  dialog.querySelector("[data-home-google]")?.addEventListener("click", () => closeThen(() => openGoogleDrive(options.file)));
+  card.querySelector("[data-home-microsoft]")?.addEventListener("click", () => closeThen(options.microsoft));
+  card.querySelector("[data-home-google]")?.addEventListener("click", () => closeThen(() => openGoogleDrive((file) => options.file(file, 0))));
   const open = options.open;
-  if (open) dialog.querySelector("[data-home-open]")?.addEventListener("click", () => closeThen(open));
-  dialog.querySelector("[data-home-blank]")?.addEventListener("click", () => closeThen(options.blank));
-  dialog.querySelector("[data-home-new-project]")?.addEventListener("click", () => closeThen(options.project));
-  const file = dialog.querySelector<HTMLInputElement>("input[type=file]");
-  dialog.querySelector("[data-home-files]")?.addEventListener("click", () => file?.click());
-  file?.addEventListener("change", () => {
-    const selected = file.files?.[0];
-    if (selected) closeThen(() => options.file(selected));
+  if (open) card.querySelector("[data-home-open]")?.addEventListener("click", () => closeThen(open));
+  card.querySelector("[data-home-blank]")?.addEventListener("click", () => closeThen(options.blank));
+  card.querySelector("[data-home-new-project]")?.addEventListener("click", () => closeThen(options.project));
+  card.querySelector("[data-home-import-sign-in]")?.addEventListener("click", () => closeThen(options.signIn));
+  const input = card.querySelector<HTMLInputElement>("[data-home-file-input]");
+  const drop = card.querySelector<HTMLButtonElement>("[data-home-files]");
+  const take = (files: readonly File[]) => {
+    const [first] = files;
+    if (first) closeThen(() => options.file(first, files.length - 1));
+  };
+  drop?.addEventListener("click", () => input?.click());
+  input?.addEventListener("change", () => {
+    const files = [...(input.files ?? [])];
+    input.value = "";
+    take(files);
   });
-  const results = dialog.querySelector<HTMLElement>("[data-home-account-files]");
-  if (results) {
-    const status = dialog.querySelector<HTMLParagraphElement>(".home-import-status")!;
-    let importing = false;
-    dialog.addEventListener("cancel", (event) => { if (importing) event.preventDefault(); });
+  // Survey's drop zone: it lights while a file is over it (the accent edge) and takes what is dropped.
+  let depth = 0;
+  const isFiles = (event: DragEvent) => [...(event.dataTransfer?.types ?? [])].includes("Files");
+  drop?.addEventListener("dragenter", (event) => { if (isFiles(event)) { event.preventDefault(); depth++; drop.dataset.dragging = "true"; } });
+  drop?.addEventListener("dragover", (event) => { if (isFiles(event)) { event.preventDefault(); if (event.dataTransfer) event.dataTransfer.dropEffect = "copy"; } });
+  drop?.addEventListener("dragleave", () => { depth = Math.max(0, depth - 1); if (!depth) delete drop.dataset.dragging; });
+  drop?.addEventListener("drop", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    depth = 0;
+    delete drop.dataset.dragging;
+    take([...(event.dataTransfer?.files ?? [])]);
+  });
+  const results = card.querySelector<HTMLElement>("[data-home-account-files]");
+  const status = card.querySelector<HTMLParagraphElement>(".home-import-status");
+  const link = card.querySelector<HTMLFormElement>("[data-home-import-link]");
+  const linkField = link?.querySelector<HTMLInputElement>("input");
+  const linkButton = link?.querySelector<HTMLButtonElement>("button[type=submit]");
+  linkField?.addEventListener("input", () => { if (linkButton) linkButton.disabled = !linkField.value.trim(); });
+  link?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!linkField || !status) return;
+    if (options.transfer?.(linkField.value.trim())) {
+      dialog.close();
+      return;
+    }
+    status.hidden = false;
+    status.textContent = "Enter a valid Kal Voe transfer link.";
+    linkField.setAttribute("aria-invalid", "true");
+    linkField.focus();
+  });
+  if (results && status) {
     const importPdf = async (projectId: string, asset: CrossAppAsset) => {
       if (importing) return;
       importing = true;
-      const buttons = [...dialog.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+      const buttons = [...card.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
       buttons.forEach((button) => { button.disabled = true; });
       results.inert = true;
       status.hidden = false;
       status.textContent = `Importing ${asset.name}…`;
       try {
         await options.surveyPdf(projectId, asset);
+        importing = false;
         dialog.close();
       } catch (error) {
         status.textContent = error instanceof Error ? error.message : "Plot couldn't import that PDF. Try again.";
@@ -111,60 +178,58 @@ export function showHomeImport(options: {
         buttons.forEach((button) => { button.disabled = false; });
       }
     };
-    const tabs = [...dialog.querySelectorAll<HTMLButtonElement>("[data-import-app]")];
+    const tabs = [...card.querySelectorAll<HTMLButtonElement>("[data-import-app]")];
+    const openApp = card.querySelector<HTMLAnchorElement>("[data-home-import-open-app]");
     let current: CrossAppAsset["app"] = "survey";
     let assets: { project: typeof options.projects[number]; rows: CrossAppAsset[] }[] | undefined;
     const paint = () => {
-      results.replaceChildren();
-      if (!options.email) {
-        const signIn = document.createElement("button");
-        signIn.className = "p-btn";
-        signIn.textContent = "Sign in to Kal Voe";
-        signIn.onclick = () => closeThen(options.signIn);
-        results.append(signIn);
-      } else if (!assets) {
-        results.textContent = "Loading documents…";
-      } else {
-        const list = document.createElement("ul");
-        list.className = "home-source-list";
-        for (const { project, rows } of assets) {
-          for (const asset of rows.filter((row) => row.app === current)) {
-            const row = document.createElement("li");
-            const title = document.createElement("span");
-            title.textContent = `${asset.name} · ${project.name}`;
-            row.append(title);
-            if (usesSurveyPdf(asset)) {
-              const action = document.createElement("button");
-              action.type = "button";
-              action.className = "p-btn";
-              action.textContent = "Import into Plot";
-              action.onclick = () => void importPdf(project.id, asset);
-              row.append(action);
-            } else {
-              const action = document.createElement("a");
-              action.className = "p-btn";
-              const link = (project.editable || asset.app === "survey") && crossAppImportUrl(project.id, asset);
-              action.href = link || crossAppDocumentUrl(project.id, asset).href;
-              action.textContent = link ? "Import into Plot" : `Open in ${current === "survey" ? "Survey" : "Walkthru"}`;
-              row.append(action);
-            }
-            list.append(row);
-          }
-        }
-        results.append(list.childElementCount ? list : "No documents in your shared projects.");
+      const app = current === "survey" ? "Survey" : "Walkthru";
+      results.setAttribute("aria-label", `${app} files`);
+      if (openApp) {
+        openApp.textContent = `Open ${app}`;
+        openApp.href = suiteAppOrigin(current, isNightly());
       }
+      if (!assets) {
+        results.innerHTML = `<p role="status">Loading ${app} files…</p>`;
+        return;
+      }
+      const rows = assets.flatMap(({ project, rows: each }) => each.filter((row) => row.app === current).map((asset) => ({ project, asset })));
+      if (!rows.length) {
+        results.innerHTML = `<p>${current === "survey" ? "No Survey documents in your shared projects." : "No Walkthru documents yet."}</p>`;
+        return;
+      }
+      const list = document.createElement("ul");
+      list.className = "home-import-list";
+      for (const { project, asset } of rows) {
+        const row = document.createElement("li");
+        row.innerHTML = `<span>${esc(asset.name)}<small>${esc(project.name)}</small></span>`;
+        if (usesSurveyPdf(asset)) {
+          const action = document.createElement("button");
+          action.type = "button";
+          action.className = "home-dialog-btn";
+          action.textContent = "Import into Plot";
+          action.onclick = () => void importPdf(project.id, asset);
+          row.append(action);
+        } else {
+          const action = document.createElement("a");
+          action.className = "home-dialog-btn";
+          const href = (project.editable || asset.app === "survey") && crossAppImportUrl(project.id, asset);
+          action.href = href || crossAppDocumentUrl(project.id, asset).href;
+          action.textContent = href ? "Import into Plot" : `Open in ${app}`;
+          row.append(action);
+        }
+        list.append(row);
+      }
+      results.replaceChildren(list);
     };
     for (const tab of tabs) tab.onclick = () => {
       current = tab.dataset.importApp === "walkthru" ? "walkthru" : "survey";
       tabs.forEach((button) => button.setAttribute("aria-pressed", String(button === tab)));
       paint();
     };
-    if (options.email) void Promise.all(options.projects.map(async (project) => ({
+    void Promise.all(options.projects.map(async (project) => ({
       project, rows: await listProjectCrossAppAssets(project.id),
-    }))).then((rows) => { assets = rows; if (dialog.open) paint(); });
+    }))).then((rows) => { assets = rows; if (card.isConnected) paint(); });
     paint();
   }
-  dialog.addEventListener("close", () => dialog.remove(), { once: true });
-  document.body.append(dialog);
-  dialog.showModal();
 }

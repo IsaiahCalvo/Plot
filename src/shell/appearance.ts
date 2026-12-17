@@ -29,9 +29,13 @@ const CHOICES: readonly (readonly [Appearance, string])[] = [
 /** Plot's look until the user picks: Survey's dark. */
 export const DEFAULT_APPEARANCE: Appearance = "dark";
 
-/** What the stored word means; anything else is the default. */
-export function readAppearance(stored: string | null | undefined): Appearance {
-  return stored === "light" || stored === "system" ? stored : DEFAULT_APPEARANCE;
+/**
+ * What the stored word means. Plot is dark only, as Survey and Walkthru
+ * (owner 2026-12-16, KAL-907 round 5 decision 3): an old Light or Match
+ * system choice on a device paints dark now.
+ */
+export function readAppearance(_stored: string | null | undefined): Appearance {
+  return DEFAULT_APPEARANCE;
 }
 
 /** The theme a choice paints, given what the system asks for. */

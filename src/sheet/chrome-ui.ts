@@ -10,11 +10,15 @@ import { keyText } from "../shell/keymap.ts";
 import { nightlyRowHtml } from "../shell/nightly.ts";
 import { homeLedgerSkeletonHtml, homeListSkeletonHtml, homePreviewSkeletonHtml, landingSkeletonHtml } from "../shell/skeleton.ts";
 import type { CrossAppAsset } from "../suite/suite-transfer.ts";
-import { docsNavHasActive, docsNavOpenNow, docsViewEmpty, type DocsCounts, type DocsView } from "../shell/home-docs-nav.ts";
-import { homeCount, homeCrossAppAssetsHtml, homeBlocksHtml, homeLibraryCountText, homeListHeadHtml, homeNavHtml, homeTitle, homeTypicalsHtml, templateTabsHtml, projectsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
+import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewEmpty, type DocsCounts, type DocsView } from "../shell/home-docs-nav.ts";
+import { ON_THIS_DEVICE, sectionSwitchHtml, homeCount, homeCrossAppAssetsHtml, homeBlocksHtml, homeLibraryCountText, homeListHeadHtml, homeNavHtml, homeTitle, homeTypicalsHtml, templateTabsHtml, projectsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
 import { homeTemplatesCountText, homeTemplatesHtml } from "../shell/job-templates.ts";
-import { docPreviewHtml, docRemoteRowHtml, docRowHtml } from "../shell/home-docs.ts";
+import { archivePageHtml as archiveLedgerHtml, archiveSortHtml, archiveToolsHtml, type ArchiveView, bulkPaneHtml, docPreviewHtml, docRemoteRowHtml, docRowHtml, docTileHtml, editedDate, homeEmptyStateHtml, phoneMetaText, type RowLook } from "../shell/home-docs.ts";
+import { phoneShowLabel, showButtonHtml } from "../shell/home-phone.ts";
+import { bulkBarHtml, checkBoxHtml, COLUMN_LABEL, EDITED_CHOICES, LIST_DENSITIES, DEFAULT_COLUMNS, densityRow, filterButtonHtml, filterPopoverHtml, headCheckState, homeLedgerColumns, matchesHomeSearch, relativeTime, selectButtonHtml, viewButtonHtml, type HomeColumn, type HomeDensity, type HomeFilter } from "../shell/home-ledger.ts";
+import { docKey } from "../shell/home-marks.ts";
 import { settingsWindowHtml } from "../shell/settings-window.ts";
+import { plotBuild } from "../shell/build-id.ts";
 
 /**
  * What is left of version 1's chrome: the File menu, the two file dialogs, the
@@ -265,6 +269,12 @@ export type LandingPlot = {
   share?: PlotShareFacts;
   /** The file's size in bytes, for Home's Size column; absent for a job on another computer. */
   bytes?: number;
+  /** When the job was made (its project's createdAt): Home's Created column (KAL-907 round 4). */
+  createdAt?: string;
+  /** When this person last opened it on this device: Home's Last opened column. */
+  openedAt?: string;
+  /** This person's labels on it (home-marks.ts). */
+  labels?: readonly string[];
 };
 
 /** "Sep 29, 4:03 AM", or the time alone for today. */
@@ -327,44 +337,59 @@ function landingRowHtml(plot: LandingPlot, current = false, suite?: LandingSuite
 }
 
 /**
- * The Documents ledger's sorts, Survey's four heads: File (name), Project,
- * Last edited ("saved", the file's modified time) and Size.
+ * The Documents ledger's sorts, Survey's heads (homeLibrary.js HOME_SORTS):
+ * File (name), Project, Last opened, Created, Last edited ("saved", the
+ * file's modified time) and Size.
  */
-export type LandingSort = "saved" | "name" | "project" | "size";
+export type LandingSort = "saved" | "name" | "project" | "size" | "opened" | "created" | "pages";
 export type LandingSortDir = "asc" | "desc";
 
 /** A head's first direction when picked, as Survey's: newest and biggest first, names A to Z. */
 export function firstSortDir(sort: LandingSort): LandingSortDir {
-  return sort === "saved" || sort === "size" ? "desc" : "asc";
+  return sort === "name" || sort === "project" ? "asc" : "desc";
 }
 
 /** A sort key from a head's data attribute; anything else is Last edited. */
 export function landingSortKey(value: string | undefined): LandingSort {
-  return value === "name" || value === "project" || value === "size" ? value : "saved";
+  return value === "name" || value === "project" || value === "size" || value === "opened" || value === "created" || value === "pages" ? value : "saved";
+}
+
+/** A column's sort key: Last edited sorts by the saved time, Labels do not sort. */
+function columnSort(key: HomeColumn): LandingSort | null {
+  return key === "edited" ? "saved" : key === "labels" ? null : key;
 }
 
 function sortedPlots(plots: readonly LandingPlot[], sort: LandingSort = "saved", dir: LandingSortDir = firstSortDir(sort)): LandingPlot[] {
   // By the name the row shows, without .plt, so "School" comes before "School Annex" (UI audit 34).
   const shown = (plot: LandingPlot) => plot.projectName || plot.name.replace(/\.plt$/i, "");
   const byName = (a: LandingPlot, b: LandingPlot) => shown(a).localeCompare(shown(b)) || (a.jobFolder ?? "").localeCompare(b.jobFolder ?? "");
-  const savedAt = (plot: LandingPlot) => (plot.modifiedAt ? Date.parse(plot.modifiedAt) || 0 : 0);
+  const time = (iso: string | undefined) => (iso ? Date.parse(iso) || 0 : 0);
+  const savedAt = (plot: LandingPlot) => time(plot.modifiedAt);
   const project = (plot: LandingPlot) => plot.projectLabel ?? plot.jobFolder ?? "";
   const sign = dir === "asc" ? 1 : -1;
+  // Never opened (or no date): after every dated one in either direction, as Survey's sortHomeRows.
+  const dated = (at: (plot: LandingPlot) => number) => (a: LandingPlot, b: LandingPlot) => {
+    const x = at(a);
+    const y = at(b);
+    if (!x && !y) return byName(a, b);
+    if (!x) return 1;
+    if (!y) return -1;
+    return sign * (x - y) || byName(a, b);
+  };
   const by: (a: LandingPlot, b: LandingPlot) => number =
     sort === "name" ? (a, b) => sign * byName(a, b)
       : sort === "project" ? (a, b) => sign * project(a).localeCompare(project(b)) || byName(a, b)
         : sort === "size" ? (a, b) => sign * ((a.bytes ?? -1) - (b.bytes ?? -1)) || byName(a, b)
-          : (a, b) => sign * (savedAt(a) - savedAt(b)) || byName(a, b);
+          : sort === "pages" ? (a, b) => sign * ((a.share?.sheets ?? -1) - (b.share?.sheets ?? -1)) || byName(a, b)
+          : sort === "opened" ? dated((plot) => time(plot.openedAt))
+            : sort === "created" ? dated((plot) => time(plot.createdAt))
+              : (a, b) => sign * (savedAt(a) - savedAt(b)) || byName(a, b);
   return [...plots].sort(by);
 }
 
-/** The Projects whose name or job folder holds every word of the search. */
+/** The documents whose name, project or labels hold every word of the search ("Search documents and labels"). */
 function matchingPlots(plots: readonly LandingPlot[], query: string): LandingPlot[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return plots.filter((plot) => {
-    const text = `${plot.projectName || plot.name.replace(/\.plt$/i, "")} ${plot.projectLabel ?? plot.jobFolder ?? ""}`.toLowerCase();
-    return words.every((word) => text.includes(word));
-  });
+  return plots.filter((plot) => matchesHomeSearch(`${plot.projectName || plot.name.replace(/\.plt$/i, "")} ${plot.projectLabel ?? plot.jobFolder ?? ""}`, plot.labels ?? [], query));
 }
 
 /** Export just the displayed fields, never local file paths or sharing metadata. */
@@ -376,83 +401,145 @@ export function documentListCsv(plots: readonly LandingPlot[], view: { query: st
   const rows = sortedPlots(matchingPlots(plots, view.query), view.sort, view.dir).map((plot) => [
     plot.projectName || plot.name.replace(/\.plt$/i, ""),
     plot.projectLabel ?? plot.jobFolder?.split(/[\\/]/).filter(Boolean).pop() ?? "",
+    plot.createdAt ?? "",
+    plot.openedAt ?? "",
     plot.modifiedAt ?? "",
     String(plot.bytes ?? ""),
+    (plot.labels ?? []).join(", "),
   ].map(cell).join(","));
-  return "\uFEFFFile,Project,Last edited,Size (bytes)\r\n" + rows.join("\r\n");
+  return "\uFEFFFile,Project,Created,Last opened,Last edited,Size (bytes),Labels\r\n" + rows.join("\r\n");
 }
 
-const sortLabels = { saved: "Last edited", name: "File", project: "Project", size: "Size" } as const;
+/** Survey's sorts in its order (homeLibrary.js HOME_SORTS, matrix 21): Pages is the drawing's sheet count. */
+export const sortLabels = { name: "File", project: "Project", opened: "Last opened", created: "Created", saved: "Last edited", pages: "Pages", size: "Size" } as const;
 
 function documentActionsHtml(view: LandingInput, empty: boolean): string {
   const sort = view.sort ?? "saved";
-  const dir = view.dir ?? firstSortDir(sort);
   const disabled = empty ? " disabled" : "";
-  return `<button type="button" class="p-btn home-export-list" data-export-list aria-label="Export list" title="Export list (CSV)"${disabled}>${icon("fileDown", 11)}<span>Export list</span></button>
-    <div class="home-phone-sort">
-      <button type="button" class="p-btn" data-home-menu aria-haspopup="menu" aria-expanded="false">${icon("sort", 11)}<span>${sortLabels[sort]}</span></button>
-      <div class="home-menu" role="menu" aria-label="Sort documents" hidden>
-        ${Object.entries(sortLabels).map(([key, label]) => `<button type="button" role="menuitem" class="home-menu-item" data-phone-sort="${key}" data-label="${label}">${label}${sort === key ? (dir === "asc" ? " ↑" : " ↓") : ""}</button>`).join("")}
-        <button type="button" class="home-menu-item" role="menuitem" data-export-list${disabled}>Export list (CSV)</button>
-        <button type="button" class="home-menu-item" role="menuitem" data-empty-open>Open…</button>
-      </div>
-    </div>
-    <button type="button" class="p-btn is-primary" data-empty-create>${icon("plus", 11)}New / Import</button>`;
+  return `<button type="button" class="p-btn home-export-list" data-export-list aria-label="Export list" title="Export list (CSV)"${disabled}>${icon("sDownload", 11)}<span>Export list</span></button>
+    ${showButtonHtml(phoneShowLabel({
+      view: view.docsView ?? "all",
+      views: DOCS_VIEWS,
+      pickedLabel: view.filter?.labels.length === 1 ? view.filter.labels[0]! : view.filter?.labels.length ? `${view.filter.labels.length} labels` : null,
+      projects: view.filterProjects ?? [],
+      pickedProjects: view.filter?.projects ?? [],
+      edited: view.filter?.edited ?? "any",
+      editedChoices: EDITED_CHOICES,
+      sorts: Object.entries(sortLabels),
+      sort,
+    }), Boolean(view.loading && empty))}
+    <button type="button" class="p-btn is-primary" data-empty-create>${icon("sPlus", 11)}New / Import</button>`;
 }
 
 /**
- * The Documents ledger's column heads, Survey's exactly (DocumentsLedger.jsx,
- * owner 2026-12-12: "Survey has files, project, last edited, and size
- * columns ... copy it into plot"): an empty select column, the picture's,
- * then File, Project, Last edited and Size, each sorting on a click (a second
- * click turns it round), and the ⋯ column. The sorted one is brighter and
- * shows ↓ or ↑ after it.
+ * How the Documents list is drawn (KAL-907 round 4): the columns he keeps
+ * (Filter → Columns), the list's width (columns drop as it narrows), the
+ * view (Tiles, Compact, Medium or Large list), and Select mode with what is
+ * ticked (by row key, home-marks.ts docKey).
  */
-export function ledgerHeadHtml(view: { sort: LandingSort; dir?: LandingSortDir }): string {
+export type LedgerExtras = {
+  readonly columns: readonly HomeColumn[];
+  readonly listWidth?: number;
+  readonly density: HomeDensity;
+  readonly selectMode: boolean;
+  readonly selected: ReadonlySet<string>;
+};
+
+export const NO_EXTRAS: LedgerExtras = { columns: DEFAULT_COLUMNS, density: "medium", selectMode: false, selected: new Set() };
+
+/** The columns that fit and the grid's template, for the rows, their head and their skeleton alike. */
+export function ledgerLayout(extras: LedgerExtras = NO_EXTRAS): { keys: HomeColumn[]; template: string } {
+  return homeLedgerColumns({ width: extras.listWidth, visible: extras.columns, thumb: densityRow(extras.density).thumb });
+}
+
+/**
+ * The Documents ledger's column heads, Survey's (DocumentsLedger.jsx, round
+ * 4): the select column (the select-all box in Select mode), the picture's,
+ * File, then each column that is shown and fits, each sorting on a click (a
+ * second click turns it round; Labels does not sort), and in the ⋯ column
+ * the view switcher. The sorted one is brighter and shows ↓ or ↑ after it.
+ */
+export function ledgerHeadHtml(view: { sort: LandingSort; dir?: LandingSortDir }, extras: LedgerExtras = NO_EXTRAS, order: readonly string[] = []): string {
   const dir = view.dir ?? firstSortDir(view.sort);
   const head = (key: LandingSort, label: string) =>
     `<button type="button" class="home-col-sort" data-landing-sort-key="${key}" aria-pressed="${view.sort === key}">${label}${view.sort === key ? `<span class="home-col-arrow" aria-hidden="true">${dir === "asc" ? "↑" : "↓"}</span>` : ""}</button>`;
-  return `<div class="home-cols home-doc-grid" role="presentation"><span class="home-c-check"></span><span class="home-c-thumb"></span><span class="home-c-file">${head("name", "File")}</span><span class="home-c-project">${head("project", "Project")}</span><span class="home-c-edited">${head("saved", "Last edited")}</span><span class="home-c-size">${head("size", "Size")}</span><span class="home-c-more"></span></div>`;
+  const { keys } = ledgerLayout(extras);
+  const check = extras.selectMode && order.length
+    ? checkBoxHtml({ state: headCheckState(order, extras.selected), label: headCheckState(order, extras.selected) === "true" ? "Select none" : "Select all documents", attr: "data-home-check-all" })
+    : "";
+  const cols = keys.map((key) => {
+    const sort = columnSort(key);
+    return `<span class="home-c-${key}">${sort ? head(sort, COLUMN_LABEL[key]) : `<span class="home-col-label">${COLUMN_LABEL[key]}</span>`}</span>`;
+  }).join("");
+  return `<div class="home-cols home-doc-grid" role="presentation"><span class="home-c-check">${check}</span><span class="home-c-thumb"></span><span class="home-c-file">${head("name", "File")}</span>${cols}<span class="home-c-more">${viewButtonHtml(extras.density)}</span></div>`;
+}
+
+/** Tiles have no columns to head: the head is a row of sorts, then the view switcher (Survey's). */
+function tilesHeadHtml(view: { sort: LandingSort; dir?: LandingSortDir }, extras: LedgerExtras): string {
+  const dir = view.dir ?? firstSortDir(view.sort);
+  const sorts = (["name", "opened", "created", "saved", "size"] as const).map((key) =>
+    `<button type="button" class="home-col-sort" data-landing-sort-key="${key}" aria-pressed="${view.sort === key}">${sortLabels[key]}${view.sort === key ? `<span class="home-col-arrow" aria-hidden="true">${dir === "asc" ? "↑" : "↓"}</span>` : ""}</button>`).join("");
+  return `<div class="home-cols home-tiles-head" role="presentation"><span class="home-tiles-sorts"><span class="home-tiles-sort-by">Sort by</span>${sorts}</span><span class="home-c-more">${viewButtonHtml(extras.density)}</span></div>`;
+}
+
+/** A tile's line of detail, Survey's tileMeta: the sorted date when sorting by one, else Project · Last edited. */
+function tileMeta(plot: LandingPlot, sort: LandingSort): string {
+  if (sort === "opened" && plot.openedAt) return `Opened ${relativeTime(plot.openedAt).toLowerCase()}`;
+  if (sort === "created" && plot.createdAt) return `Created ${relativeTime(plot.createdAt).toLowerCase()}`;
+  return [plot.projectLabel ?? "", editedDate(plot.modifiedAt)].filter(Boolean).join(" · ");
 }
 
 /** The ledger's rows, or why none show. Search and sort redraw only this, so the field keeps the cursor. */
 export function renderLandingResultsHtml(
   plots: readonly LandingPlot[],
-  view: { sort: LandingSort; dir?: LandingSortDir; query: string; listTitle?: "Projects" | "Documents"; picked?: string | null; openPath?: string | null; projectId?: string; crossAppAssets?: readonly CrossAppAsset[]; projectReadOnly?: boolean },
+  view: { sort: LandingSort; dir?: LandingSortDir; query: string; listTitle?: "Projects" | "Documents"; picked?: string | null; openPath?: string | null; projectId?: string; crossAppAssets?: readonly CrossAppAsset[]; projectReadOnly?: boolean; extras?: LedgerExtras },
   suite?: LandingSuite,
   canDelete = false,
 ): string {
   const title = view.listTitle ?? "Documents";
+  const extras = view.extras ?? NO_EXTRAS;
   const shown = sortedPlots(matchingPlots(plots, view.query), view.sort, view.dir);
   const linked = view.projectId ? homeCrossAppAssetsHtml(view.projectId, view.crossAppAssets ?? [], Boolean(view.projectReadOnly), view.query) : "";
   if (shown.length === 0) {
     if (linked) return linked;
-    if (!view.query.trim()) return `<p class="landing-empty-title home-pad">No ${title} yet</p>`;
-    return `
-        <div class="landing-empty">
-          <p class="landing-empty-title">No ${title} match “${escapeAttr(view.query.trim())}”</p>
-          <p class="landing-empty-note">Search looks in the document and project names.</p>
-        </div>`;
+    if (!view.query.trim()) return homeEmptyStateHtml({ glyph: "sDoc", line: `No ${title.toLowerCase()} yet`, pad: 48 });
+    // Survey's words and way back (DocumentsLedger.jsx emptyNotice): no capital mid-sentence, a quiet Clear search.
+    return homeEmptyStateHtml({ glyph: "sSearch", line: `No ${title.toLowerCase()} match your search`, secondary: { label: "Clear search", attr: "data-home-clear-search" }, pad: 48 });
   }
+  const order = shown.filter((plot) => !plot.remote).map((plot) => docKey(plot));
+  const lookOf = (plot: LandingPlot, keys: readonly HomeColumn[]): RowLook => ({
+    keys,
+    density: extras.density === "tiles" ? "medium" : extras.density,
+    selectMode: extras.selectMode,
+    checked: extras.selected.has(docKey(plot)),
+    phoneMeta: phoneMetaText(plot, view.sort),
+  });
+  if (extras.density === "tiles") {
+    const tiles = shown.map((plot) => docTileHtml(plot, { picked: !extras.selectMode && (extras.selected.size >= 2 ? extras.selected.has(docKey(plot)) : plot.path === view.picked), current: plot.path === view.openPath, suite, canDelete, look: lookOf(plot, []), meta: tileMeta(plot, view.sort) })).join("");
+    return `
+        <div class="home-ledger-grid is-tiles">${tilesHeadHtml(view, extras)}
+        <ul class="home-tiles" aria-label="${title}">${tiles}</ul></div>
+        ${linked}`;
+  }
+  const { keys, template } = ledgerLayout(extras);
   const rows = shown.map((plot) => plot.remote
-    ? docRemoteRowHtml(plot)
-    : docRowHtml(plot, { picked: plot.path === view.picked, current: plot.path === view.openPath, suite, canDelete })).join("");
+    ? docRemoteRowHtml(plot, lookOf(plot, keys))
+    : docRowHtml(plot, { picked: !extras.selectMode && (extras.selected.size >= 2 ? extras.selected.has(docKey(plot)) : plot.path === view.picked), current: plot.path === view.openPath, suite, canDelete, look: lookOf(plot, keys) })).join("");
   return `
-        ${ledgerHeadHtml(view)}
-        <ul class="home-rows" aria-label="${title}">${rows}</ul>
+        <div class="home-ledger-grid is-${extras.density}${extras.selectMode ? " is-selecting" : ""}" style="--home-doc-cols: ${template}" data-cols="${keys.join(" ")}">${ledgerHeadHtml(view, extras, order)}
+        <ul class="home-rows" aria-label="${title}">${rows}</ul></div>
         ${linked}`;
 }
 
+/** Survey's first-document empty state: the document tile, the line and sentence, one New / Import button, 96px down. */
 function landingEmptyHtml(listTitle: string, readOnly = false): string {
-  return `
-        <div class="landing-empty">
-          <p class="landing-empty-title">No ${listTitle} yet</p>
-          ${readOnly ? "" : `<p class="landing-empty-note">Use New / Import to start or bring in a file.</p>
-          <p class="landing-empty-actions">
-            <button type="button" class="p-btn is-primary" data-landing-start="create">${icon("plus", 16)}New / Import</button>
-            <button type="button" class="p-btn" data-landing-start="open">${icon("folder", 16)}Open…</button>
-          </p>`}
-        </div>`;
+  return homeEmptyStateHtml({
+    glyph: "sDoc",
+    line: `No ${listTitle.toLowerCase()} yet`,
+    description: readOnly ? "Nothing has been shared with you yet." : "Start a drawing, or bring in a Visio, PDF or job file. You can drag one here.",
+    action: readOnly ? undefined : { label: "New / Import", attr: 'data-landing-start="create"' },
+    pad: 96,
+  });
 }
 
 /**
@@ -462,8 +549,8 @@ function landingEmptyHtml(listTitle: string, readOnly = false): string {
  * nothing to search yet.
  */
 function headSearchHtml(label: string, value: string, attr: string, disabled = false): string {
-  return `<label class="p-search home-search">${icon("search", 13)}<span class="sr-only">Search ${escapeAttr(label)}</span>
-                  <input type="search" ${attr} placeholder="Search ${escapeAttr(label.toLowerCase())}" value="${escapeAttr(value)}" autocomplete="off" spellcheck="false"${disabled ? " disabled" : ""} />
+  return `<label class="p-search home-search">${icon("sSearch", 13)}<span class="sr-only">Search ${escapeAttr(label)}</span>
+                  <input type="search" ${attr} placeholder="${escapeAttr(label === "documents" || label === "Documents" ? "Search documents" : `Search ${label.toLowerCase()}`)}" value="${escapeAttr(value)}" autocomplete="off" spellcheck="false"${disabled ? " disabled" : ""} />
                   ${disabled ? "" : `<kbd class="home-search-key" aria-hidden="true">${keyText("command-line").replace("⌘ ", "⌘")}</kbd>`}
                 </label>`;
 }
@@ -503,7 +590,20 @@ type LandingInput = {
   docsView?: DocsView;
   docsCounts?: DocsCounts;
   docsNavOpen?: boolean;
+  /** KAL-907 round 4: columns, view, Select mode (LedgerExtras), the Filter and what it offers, and the rail's labels. */
+  extras?: LedgerExtras;
+  filter?: HomeFilter;
+  filterOpen?: boolean;
+  filterProjects?: readonly { key: string; name: string }[];
+  labelsInUse?: readonly string[];
+  /** The rail's Labels group: each label with its count; null while the list loads. */
+  labelRows?: readonly { label: string; count: number }[] | null;
+
+  /** Archive's search, sort, Select mode and when each was archived (KAL-907 round 5). */
+  archive?: ArchiveView;
 };
+
+const NO_ARCHIVE: ArchiveView = { query: "", sort: "archived", selectMode: false, selected: new Set(), picked: null, archivedAt: {} };
 
 const countWords = homeCount;
 
@@ -513,31 +613,61 @@ export function countHtml(text: string): string {
   return match ? `<b>${match[1]}</b>${escapeAttr(match[2] ?? "")}` : escapeAttr(text);
 }
 
+/**
+ * Survey's device-files note (DocumentsLedger.jsx, P36): inside the card, 8px
+ * in, 8px corners on a 1px line, 12/1.4 words beside the 14px download
+ * glyph; it says where files marked "On this device" live and how to keep
+ * them, with Sign in when signed out.
+ */
+function deviceNoticeHtml(plots: readonly LandingPlot[], signedIn: boolean): string {
+  if (!plots.some((plot) => !plot.remote && plot.projectLabel === ON_THIS_DEVICE)) return "";
+  return `<div class="home-device-note" role="note">${icon("sDownload", 14)}<span>${signedIn
+    ? 'Files marked "On this device" are only in this browser. Share them to a Kal Voe project to keep them safe and use them anywhere.'
+    : "These files are only on this device. Sign in to keep them safe and use them anywhere."}</span>${signedIn ? "" : '<button type="button" class="p-btn" data-suite-sign-in>Sign in</button>'}</div>`;
+}
+
+/** One label picked in the rail and nothing else: Survey's "No documents with the label" words. */
+function homeExtrasLabelOnly(input: LandingInput): string | null {
+  const filter = input.filter;
+  if (!filter || filter.labels.length !== 1 || filter.projects.length || filter.edited !== "any") return null;
+  return filter.labels[0] ?? null;
+}
+
 /** Documents: Survey's ledger card, rows left and the picked one's Preview right. */
 function documentsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): string {
-  const view = { sort: input.sort ?? "saved", dir: input.dir, query: input.query ?? "", listTitle: "Documents" as const };
-  // The loaded page's frame at once: the ledger's head and rows at their sizes, and the Preview pane at its width (KAL-907).
+  const extras = input.extras ?? NO_EXTRAS;
+  const view = { sort: input.sort ?? "saved", dir: input.dir, query: input.query ?? "", listTitle: "Documents" as const, extras };
+  // The loaded page's frame at once: the ledger's head and rows at their sizes, in the columns and view he keeps, and the Preview pane at its width (KAL-907).
   if (input.loading && plots.length === 0) {
-    return `<section class="home-card home-ledger${input.previewClosed ? "" : " has-preview"}"><div class="home-ledger-list">${homeLedgerSkeletonHtml()}</div>${input.previewClosed ? "" : homePreviewSkeletonHtml({ share: Boolean(input.account?.rows) })}</section>`;
+    return `<section class="home-card home-ledger${input.previewClosed ? "" : " has-preview"}"><div class="home-ledger-list">${homeLedgerSkeletonHtml(8, "Loading Documents…", { ...ledgerLayout(extras), density: extras.density })}</div>${input.previewClosed ? "" : homePreviewSkeletonHtml({ share: Boolean(input.account?.rows) })}</section>`;
   }
   const viewEmpty = plots.length === 0 ? docsViewEmpty(input.docsView ?? "all") : null;
   if (viewEmpty) {
-    return `<section class="home-card home-ledger"><div class="landing-empty" data-docs-view-empty>
-          <p class="landing-empty-title">${viewEmpty.title}</p>
-          <p class="landing-empty-note">${viewEmpty.note}</p>
-          <p class="landing-empty-actions"><button type="button" class="p-btn" data-home-docs-view="all">Show all files</button></p>
-        </div></section>`;
+    return `<section class="home-card home-ledger"><div class="home-ledger-list" data-docs-view-empty>${homeEmptyStateHtml({ glyph: input.docsView === "shared-with-me" ? "sUsers" : "sShare", line: viewEmpty.title, description: viewEmpty.note, secondary: { label: "Show all files", attr: 'data-home-docs-view="all"' }, pad: 96 })}</div></section>`;
   }
   if (plots.length === 0) return `<section class="home-card home-ledger">${input.account?.afterHtml ? "" : landingEmptyHtml("Documents")}${input.account?.afterHtml ?? ""}</section>`;
   const shown = sortedPlots(matchingPlots(plots, view.query), view.sort, view.dir);
-  const picked = input.previewClosed ? undefined : plots.find((plot) => plot.path === input.picked) ?? shown[0];
+  // A filter that leaves nothing: say so, with the way back, in the card (the head, count and Filter stay).
+  if (shown.length === 0 && !view.query.trim() && plots.length > 0) {
+    const one = homeExtrasLabelOnly(input);
+    return `<section class="home-card home-ledger"><div class="home-ledger-list" data-home-filter-empty>${one
+      ? homeEmptyStateHtml({ glyph: "sTag", line: `No documents with the label "${one}"`, secondary: { label: "Show all files", attr: "data-home-filter-clear" }, pad: 96 })
+      : homeEmptyStateHtml({ glyph: "sSearch", line: "No documents match these filters", secondary: { label: "Clear filters", attr: "data-home-filter-clear" }, pad: 48 })}</div></section>`;
+  }
+  // Two or more picked with Ctrl or Shift (not Select mode): Survey's "N selected" pane takes the Preview's place.
+  const bulk = !extras.selectMode && extras.selected.size >= 2 ? shown.filter((plot) => !plot.remote && extras.selected.has(docKey(plot))) : [];
+  const picked = input.previewClosed || extras.selectMode || bulk.length >= 2 ? undefined : plots.find((plot) => plot.path === input.picked) ?? shown[0];
+  const pane = bulk.length >= 2 && !input.previewClosed
+    ? bulkPaneHtml(bulk, { canDelete: Boolean(input.canDelete), canShare: Boolean(input.account?.rows) })
+    : picked ? docPreviewHtml(picked, { suite: input.account?.rows, canDelete: Boolean(input.canDelete) }) : "";
   return `
-          <section class="home-card home-ledger${picked ? " has-preview" : ""}">
+          <section class="home-card home-ledger${pane ? " has-preview" : ""}">
             <div class="home-ledger-list">
+              ${deviceNoticeHtml(plots, Boolean(input.profile?.email))}
               <div class="landing-results" data-landing-results>${renderLandingResultsHtml(plots, { ...view, picked: picked?.path ?? null, openPath: input.openPath }, input.account?.rows, input.canDelete)}</div>
               ${input.account?.afterHtml ?? ""}
             </div>
-            ${picked ? docPreviewHtml(picked, { suite: input.account?.rows, canDelete: Boolean(input.canDelete) }) : ""}
+            ${pane}
           </section>`;
 }
 
@@ -553,6 +683,8 @@ function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): s
   const view = {
     sort: input.sort ?? "saved", dir: input.dir, query: input.query ?? "", listTitle: "Documents" as const,
     projectId: selected?.id, crossAppAssets: input.crossAppAssets, projectReadOnly: input.projectReadOnly,
+    // A project's files in the same columns and view as Documents; Select mode is Documents' own.
+    extras: { ...(input.extras ?? NO_EXTRAS), selectMode: false },
   };
   // A visible way to make a project, in the list card's head row, as Survey's (KAL-917, KAL-907).
   const create = homeListHeadHtml(`<button type="button" class="p-btn is-primary" data-home-new-project>${icon("plus", 16)}New project</button>`);
@@ -569,7 +701,8 @@ function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): s
     `<button type="button" class="p-btn" data-empty-open>${icon("folder", 16)}Open…</button>`,
     selected ? `<button type="button" class="p-btn" data-home-access="${escapeAttr(selected.id)}">${icon("users", 16)}Share / Members</button>` : "",
   ].join("");
-  const head = `<div class="home-detail-head">${selected ? `<h2 class="home-detail-title">${escapeAttr(selected.name)}</h2>` : `<span class="home-detail-title"></span>`}<div class="home-detail-actions">${actions}</div></div>`;
+  const back = selected ? `<button type="button" class="p-btn home-phone-only home-project-back" data-home-project-back aria-label="Back to projects">${icon("sChevRight", 12)}<span>Projects</span></button>` : "";
+  const head = `<div class="home-detail-head">${back}${selected ? `<h2 class="home-detail-title">${escapeAttr(selected.name)}</h2>` : `<span class="home-detail-title"></span>`}<div class="home-detail-actions">${actions}</div></div>`;
   const body = input.projectMessage
     ? `<p class="landing-empty-note home-pad" role="status">${escapeAttr(input.projectMessage)}</p>`
     : !selected
@@ -578,26 +711,33 @@ function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): s
               ${input.projectReadOnly ? '<p class="landing-empty-note home-pad">You can view this project. Ask an editor to add documents.</p>' : ""}
               ${input.walkToReview ? `<p class="landing-note home-pad"><button type="button" class="p-btn is-primary" data-review-walk ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? "Loading walkthrough…" : "Review walkthrough from Walkthru"}</button></p>` : ""}
               ${input.transferToReview ? `<p class="landing-note home-pad"><button type="button" class="p-btn is-primary" data-review-suite-transfer ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? "Loading package…" : "Review transfer"}</button></p>` : ""}
-              <div class="landing-results home-project-files" data-landing-results>${input.loading && plots.length === 0 ? homeLedgerSkeletonHtml(4) : renderLandingResultsHtml(plots, { ...view, picked: input.picked ?? null, openPath: input.openPath }, input.account?.rows, input.canDelete)}</div>
+              <div class="landing-results home-project-files" data-landing-results>${input.loading && plots.length === 0 ? homeLedgerSkeletonHtml(4, "Loading Documents…", { ...ledgerLayout(input.extras ?? NO_EXTRAS), density: (input.extras ?? NO_EXTRAS).density }) : renderLandingResultsHtml(plots, { ...view, picked: input.picked ?? null, openPath: input.openPath }, input.account?.rows, input.canDelete)}</div>
               ${input.account?.afterHtml ?? ""}`;
   return `
-          <div class="home-panes">
+          <div class="home-panes${selected ? " is-drilled" : ""}">
             <section class="home-card home-list-card" aria-label="Projects">${list}</section>
             <section class="home-card home-detail home-project-detail" aria-label="${escapeAttr(selected?.name ?? "Project")}">${head}<div class="home-detail-body">${body}</div></section>
           </div>`;
 }
 
-function archivePageHtml(plots: readonly LandingPlot[]): string {
-  return `<section class="home-card home-archive">
-    ${plots.length ? `<ul class="home-rows" aria-label="Archived documents">${plots.map((plot) => {
-      const name = escapeAttr(plot.projectName || plot.name);
-      const path = escapeAttr(plot.path);
-      return `<li class="home-archive-row"><span>${name}</span>
-        <button type="button" class="p-btn" data-home-restore="${path}">Restore</button>
-        <button type="button" class="p-btn" data-delete-plot="${path}" data-delete-plot-name="${name}">Delete permanently</button>
-      </li>`;
-    }).join("")}</ul>` : '<p class="landing-empty-title home-pad">Nothing in Archive</p>'}
-  </section>`;
+
+/**
+ * The count row's tools (KAL-907 round 4): Filter then Select, on the count's
+ * line and centred on it, each a 24px icon button; in Select mode Select
+ * reads Done and the bulk bar follows it. While the list loads they are
+ * drawn, off, so the row never grows when it lands. The Filter popover hangs
+ * under its button.
+ */
+function countToolsHtml(input: LandingInput, plots: readonly LandingPlot[], show: DocsView): string {
+  const extras = input.extras ?? NO_EXTRAS;
+  const filter = input.filter ?? { projects: [], labels: [], edited: "any" as const };
+  const loading = Boolean(input.loading && plots.length === 0);
+  const count = filter.projects.length + filter.labels.length + (filter.edited === "any" ? 0 : 1) + (show === "all" ? 0 : 1);
+  // The popover itself is laid over the page by main.ts (a portal, as Survey's), so a toggle inside it
+  // never redraws it and its entry plays once, on open (KAL-907 round 5, P15).
+  const popover = "";
+  const selectable = plots.filter((plot) => !plot.remote).length;
+  return `<span class="home-count-tools"><span class="home-filter-anchor">${filterButtonHtml({ count, open: Boolean(input.filterOpen && !loading), disabled: loading })}${popover}</span>${selectButtonHtml({ active: extras.selectMode, disabled: loading || selectable === 0 })}${extras.selectMode ? bulkBarHtml({ count: extras.selected.size, total: selectable, canArchive: Boolean(input.canDelete), canShare: Boolean(input.account?.rows) }) : ""}</span>`;
 }
 
 /** Plot Home uses a common rail and page head for the document and library views. */
@@ -610,7 +750,12 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
   // that is there even while the list loads (empty then), so the head is one
   // height on every page and never moves when the list lands (Survey's hub).
   // On Projects it counts the projects with one picked too, as Survey's head does.
-  const count = destination === "documents" || destination === "archive" ? (input.loading && plots.length === 0 ? "" : countWords(plots.length, "document"))
+  const extras = input.extras ?? NO_EXTRAS;
+  const archive = input.archive ?? NO_ARCHIVE;
+  const count = destination === "documents" && extras.selectMode ? `${extras.selected.size} selected`
+    : destination === "archive" && archive.selectMode ? `${archive.selected.size} selected`
+    : destination === "documents" ? (input.loading && plots.length === 0 ? "" : countWords(plots.length, "file"))
+    : destination === "archive" ? (input.loading && plots.length === 0 ? "" : countWords(plots.length, "item"))
     : destination === "projects" ? (input.loading && !input.projects?.length ? "" : countWords(input.projects?.length ?? 0, "project"))
       : destination === "templates" ? homeTemplatesCountText()
         : destination === "blocks" || destination === "typicals" ? homeLibraryCountText(destination) : "";
@@ -622,17 +767,21 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
       ? headSearchHtml("Projects", input.projectQuery ?? "", "data-home-project-search", !input.loading && !input.projects?.length)
       : library
         ? headSearchHtml(destination === "blocks" ? "Blocks" : destination === "typicals" ? "Typicals" : "Templates", "", "data-home-filter")
-        : "";
+        : destination === "archive"
+          ? headSearchHtml("Archive", archive.query, "data-home-archive-search", !plots.length)
+          : "";
   // The rail's Documents fold: open as remembered, or by itself while a shared view is picked.
   const docsView = destination === "documents" ? input.docsView ?? "all" : "all";
   const docsNav = {
     view: docsView,
     counts: input.docsCounts ?? (input.loading && plots.length === 0 ? { all: null, "shared-by-me": null, "shared-with-me": null } : { all: plots.length, "shared-by-me": 0, "shared-with-me": 0 }),
-    open: input.docsNavOpen ?? docsNavOpenNow(docsNavHasActive(docsView)),
+    open: input.docsNavOpen ?? docsNavOpenNow(docsNavHasActive(docsView, input.filter?.labels.length ? input.filter.labels[0] : null)),
+    labels: input.labelRows !== undefined ? input.labelRows : input.loading && plots.length === 0 ? null : [],
+    pickedLabels: destination === "documents" ? input.filter?.labels ?? [] : [],
   };
   const page = destination === "documents" ? documentsPageHtml({ ...input, docsView }, plots)
     : destination === "projects" ? projectsPageHtml(input, plots)
-      : destination === "archive" ? archivePageHtml(plots)
+      : destination === "archive" ? archiveLedgerHtml(plots, input.archive ?? NO_ARCHIVE)
         : destination === "templates" ? homeTemplatesHtml(input.picked ?? null)
           : destination === "blocks" ? homeBlocksHtml({ picked: input.picked ?? null, category: input.category ?? "" })
             : `<div data-home-typicals>${homeTypicalsHtml({ picked: input.picked ?? null, category: input.category ?? "" })}</div>`;
@@ -642,17 +791,19 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
       <div class="desk landing" data-desk="empty" tabindex="-1">
         <div class="landing-page home-shell" data-empty-desk>
           <div class="landing-layout">
-          ${homeNavHtml(destination, input.profile, docsNav)}
+          ${homeNavHtml(destination, input.profile, docsNav, plotBuild())}
           <main class="landing-body home-main">
             <header class="home-head">
               <div class="home-head-title">
+                ${sectionSwitchHtml(destination)}
                 <h1 class="landing-title" tabindex="-1">${escapeAttr(homeTitle(destination))}</h1>
-                <div class="home-count-band"><p class="home-count landing-count num">${countHtml(count)}</p></div>
+                <div class="home-count-band"><p class="home-count landing-count num">${countHtml(count)}</p>${destination === "documents" ? countToolsHtml(input, plots, docsView) : destination === "archive" ? archiveToolsHtml(archive, plots.length) : ""}</div>
               </div>
               <div class="home-head-actions">
                 ${library ? templateTabsHtml(destination) : ""}
                 ${search}
                 ${destination === "documents" ? documentActionsHtml(input, plots.length === 0) : ""}
+                ${destination === "archive" && plots.length ? archiveSortHtml(archive.sort) : ""}
               </div>
             </header>
             ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}

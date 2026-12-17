@@ -1,3 +1,4 @@
+import { accountMenuHtml } from "../src/shell/home.ts";
 import { describe, expect, it } from "vitest";
 import { plotBuildId } from "../build-id.config.ts";
 import { plotBuild } from "../src/shell/build-id.ts";
@@ -17,9 +18,9 @@ describe("Plot's build id", () => {
     expect(plotBuild()).toMatch(/^([0-9a-f]{7}|dev)$/);
   });
 
-  it("shows in Settings, under the section list", () => {
+  it("shows in the account menu's footer, as Survey's; Settings keeps it out of sight for scripts (KAL-907 round 5)", () => {
     const html = settingsWindowHtml();
-    expect(html).toContain(`Build <code class="settings-build" data-plot-build-id>${plotBuild()}</code>`);
-    expect(html.indexOf("data-plot-build-id")).toBeLessThan(html.indexOf("settings-panes"));
+    expect(html).toContain(`<code class="settings-build" data-plot-build-id hidden>${plotBuild()}</code>`);
+    expect(accountMenuHtml(undefined, plotBuild())).toContain(`<span>Build ${plotBuild()}</span>`);
   });
 });

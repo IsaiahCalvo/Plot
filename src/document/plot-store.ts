@@ -416,6 +416,8 @@ export function readPlot(filePath: string): { document: PlotDocument } & Revisio
 /** What the Open list says about one job file without opening it (critique 6, leftover a). */
 export type PlotListing = {
   modifiedAt: string;
+  /** When the job was made (its project's createdAt), for Home's Created column; absent when the file does not open. */
+  createdAt?: string;
   /** The file's size in bytes, for Home's Size column. */
   bytes: number;
   projectName: string | null;
@@ -453,7 +455,7 @@ export function inspectPlot(filePath: string): PlotListing {
       devices: document.devices.length,
       revision: revisionOf(text),
     };
-    listing = { modifiedAt: stat.mtime.toISOString(), bytes: stat.size, projectName: document.project.name, damage: null, backup: null, share };
+    listing = { modifiedAt: stat.mtime.toISOString(), ...(document.project.createdAt ? { createdAt: document.project.createdAt } : {}), bytes: stat.size, projectName: document.project.name, damage: null, backup: null, share };
   } catch (error) {
     const name = path.basename(filePath);
     const backup = latestGoodBackup(filePath);

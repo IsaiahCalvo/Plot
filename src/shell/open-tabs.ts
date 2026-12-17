@@ -116,7 +116,7 @@ function esc(value: string): string {
 export function renderTopBarHtml(input: { active: string | null; tabs?: readonly OpenTab[]; actionsHtml?: string }): string {
   const list = input.tabs ?? tabs;
   const home = input.active === null;
-  const homeTab = `<button type="button" class="app-tab is-home" data-app-tab-home aria-current="${home ? "page" : "false"}" ${tipAttrs("Home", null, "bottom")}>${icon("home", 13)}<span class="app-tab-name">Home</span></button>`;
+  const homeTab = `<button type="button" class="app-tab is-home" data-app-tab-home aria-current="${home ? "page" : "false"}" ${tipAttrs("Home", null, "bottom")}>${icon("sHomeTab", 13)}<span class="app-tab-name">Home</span></button>`;
   const jobTabs = list.map((tab) => {
     const on = tab.path === input.active;
     return `<div class="app-tab is-job" data-app-tab="${esc(tab.path)}" data-tab-active="${on}" aria-current="${on ? "page" : "false"}">

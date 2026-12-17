@@ -11,6 +11,7 @@
  * without his say.
  */
 import "../styles/save-guard.css";
+import { moveMarks } from "./home-marks.ts";
 import { parsePlotValue, type PlotDocument } from "../document/model.ts";
 import { jsonBody } from "../document/save-body.ts";
 import { saveState } from "./contracts.ts";
@@ -299,7 +300,11 @@ export async function guardedRename(input: { path: string; name: string; documen
   // the same file: letting go and asking again at once finds the browser still
   // holding the old lock, so the tab turned read-only and then said "the other
   // tab closed this job".
-  if (path !== input.path) jobLock.release();
+  if (path !== input.path) {
+    jobLock.release();
+    // His labels and Last opened on Home follow the file (KAL-907 round 4, home-marks.ts).
+    moveMarks(input.path, path);
+  }
   opened(path, String(reply.body.revision), (reply.body.document as PlotDocument | undefined) ?? null);
   const notice = reply.body.patchingExcelKept === true && !excelKeptTold ? EXCEL_KEPT_WORDS : undefined;
   if (notice) excelKeptTold = true;

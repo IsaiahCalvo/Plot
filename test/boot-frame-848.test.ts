@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
  * (the side column and the card), not a bare ground. The app's first paint replaces #app, and the frame with it.
  * Checked with the scripts blocked at 1280 and 390, light and dark: the frame sits where Home paints.
  */
-const FRAME = '<div class="boot-frame" aria-hidden="true"><div class="boot-frame-side"></div><div class="boot-frame-card"></div></div>';
+// KAL-907 round 5 (decision 12): the frame is the skeleton Home: tab strip, rail, head and the card's rows.
+const FRAME = '<div class="boot-frame" aria-hidden="true"><div class="boot-tabs"><span class="boot-tab"></span></div><div class="boot-frame-side">';
 
 describe("Home's frame on the first paint", () => {
   for (const page of ["index.html", "site.html"]) {
@@ -29,9 +30,9 @@ describe("Home's frame on the first paint", () => {
     // Home's side column is 168 wide.
     expect(home).toContain("grid-template-columns: 168px minmax(0, 1fr);");
     expect(css).toContain("grid-template-columns: 168px minmax(0, 1fr);");
-    expect(css).toMatch(/\.boot-frame \{[^}]*background: #f4f4f6;/);
-    expect(css).toMatch(/html\[data-theme="dark"\] \.boot-frame \{\s*background: #131315;/);
-    expect(css).toMatch(/html\[data-theme="dark"\] \.boot-frame-card \{[^}]*background: #1c1c1e;/);
+    // Dark only, as Survey (round 5): the suite greys from the first paint.
+    expect(css).toMatch(/\.boot-frame \{[^}]*background: #131315;/);
+    expect(css).toMatch(/\.boot-frame-card \{[^}]*background: #1c1c1e;/);
     expect(css).toContain("@media (max-device-width: 599px), (max-device-height: 599px)");
   });
 });

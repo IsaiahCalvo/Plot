@@ -1,3 +1,4 @@
+import { accountMenuHtml } from "../src/shell/home.ts";
 import { describe, expect, it } from "vitest";
 import { renderLandingDeskHtml } from "../src/sheet/chrome-ui.ts";
 import { homeNavHtml, homeTitle, templateTabsHtml } from "../src/shell/home.ts";
@@ -15,13 +16,14 @@ describe("Plot Home matches Survey's", () => {
   });
 
   it("opens Survey's account menu: picture, name and email on top, then one row per place with its icon", () => {
-    const nav = homeNavHtml("documents", { email: "pat.lee@example.com", online: true });
-    const menu = nav.slice(nav.indexOf('class="home-profile-menu"'));
+    // Round 5: Survey's ProfileMenu: the name is the email's part before the @ as typed, then its rows and footer.
+    const menu = accountMenuHtml({ email: "pat.lee@example.com", online: true }, "abc1234");
     expect(menu).toContain('role="menu"');
-    expect(menu).toMatch(/home-menu-head[^]*?home-avatar is-large[^]*?pat lee[^]*?pat\.lee@example\.com/);
+    expect(menu).toMatch(/home-menu-head[^]*?home-avatar is-large[^]*?pat\.lee<[^]*?pat\.lee@example\.com/);
     const rows = [...menu.matchAll(/class="home-menu-row[^"]*"[^>]*>[^]*?<span>([^<]+)<\/span>/g)].map((m) => m[1]);
-    expect(rows).toEqual(["Archive", "Settings / Account", "Connected Storage", "Sign out"]);
-    expect(menu).toMatch(/home-menu-row is-danger" data-suite-sign-out/);
+    expect(rows).toEqual(["Archive", "Settings / Account", "Connected Storage", "Keyboard shortcuts", "Help &amp; support", "Sign out"]);
+    expect(menu).toMatch(/home-menu-row is-danger" data-home-signout/);
+    expect(menu).toContain("<span>Plot 0.1.0</span><span>Build abc1234</span>");
   });
 
   it("keeps Blocks and Typicals as tabs under Templates, with Templates lit in the rail", () => {

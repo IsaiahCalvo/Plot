@@ -22,27 +22,24 @@ describe("the Settings window", () => {
     expect(html).toMatch(/aria-selected="true" tabindex="0" data-settings-tab="general"/);
   });
 
-  it("General, signed in: Profile with the email, Appearance, then Account with Sign out", () => {
+  it("General, signed in: Profile with the email, then Account with Sign out (no Appearance: dark only)", () => {
     const html = generalHtml({ available: true, email: "isaiah@example.com" });
-    expect(titles(html)).toEqual(["Profile", "Appearance", "Account"]);
+    expect(titles(html)).toEqual(["Profile", "Account"]);
     expect(html).toContain("isaiah@example.com");
     expect(html).toContain('data-settings-act="sign-out"');
   });
 
   it("General, signed out: Not signed in with Sign in, and no Account section", () => {
     const html = generalHtml({ available: true, email: null });
-    expect(titles(html)).toEqual(["Profile", "Appearance"]);
+    expect(titles(html)).toEqual(["Profile"]);
     expect(html).toContain("Not signed in");
     expect(html).toContain('data-settings-act="sign-in"');
     expect(html).not.toContain("sign-out");
   });
 
-  it("General holds Appearance: Light, Dark and Match system", () => {
+  it("holds no Appearance choice: Plot is dark only, as Survey (KAL-907 round 5, decision 3)", () => {
     const html = generalHtml({ available: false, email: null });
-    expect(html).toMatch(/data-appearance="light"[^>]*>Light</);
-    expect(html).toMatch(/data-appearance="dark"[^>]*>Dark</);
-    expect(html).toMatch(/data-appearance="system"[^>]*>Match system</);
-    expect(html).toContain('role="group" aria-labelledby="settings-appearance"');
+    expect(html).not.toContain("data-appearance");
   });
 
   it("Drawing holds the minimap, Tool sets and Keyboard shortcuts", () => {

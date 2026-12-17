@@ -9,14 +9,14 @@ import { appearanceRowHtml, APPEARANCE_KEY, readAppearance, themeFor } from "../
 const read = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 describe("the Appearance choice", () => {
-  it("opens dark until he picks, and for a word it does not know; a Light or Match system pick is kept", () => {
+  it("is dark only, as Survey and Walkthru (KAL-907 round 5): an old Light or Match system pick paints dark", () => {
     expect(readAppearance(null)).toBe("dark");
     expect(readAppearance(undefined)).toBe("dark");
     expect(readAppearance("")).toBe("dark");
     expect(readAppearance("sepia")).toBe("dark");
     expect(readAppearance("dark")).toBe("dark");
-    expect(readAppearance("light")).toBe("light");
-    expect(readAppearance("system")).toBe("system");
+    expect(readAppearance("light")).toBe("dark");
+    expect(readAppearance("system")).toBe("dark");
   });
 
   it("paints light or dark, and Match system follows the system", () => {
@@ -52,18 +52,16 @@ describe("the mode is set before the first paint", () => {
     });
   }
 
-  it("appearance-boot.js sets data-theme from the same saved word, dark until he picks", () => {
+  it("appearance-boot.js sets data-theme dark before the first paint, whatever was saved (dark only)", () => {
     const boot = read("public/appearance-boot.js");
-    expect(boot).toContain(`localStorage.getItem("${APPEARANCE_KEY}")`);
-    expect(boot).toContain('var theme = "dark"');
-    expect(boot).toContain('choice === "light"');
-    expect(boot).toContain('document.documentElement.setAttribute("data-theme", theme)');
+    expect(boot).not.toContain(`localStorage.getItem("${APPEARANCE_KEY}")`);
+    expect(boot).toContain('document.documentElement.setAttribute("data-theme", "dark")');
   });
 
   for (const page of ["demo.html"]) {
-    it(`${page} sets data-theme in the head, from the same saved word`, () => {
+    it(`${page} sets data-theme dark in the head (dark only)`, () => {
       const html = read(page);
-      const script = html.indexOf(`localStorage.getItem("${APPEARANCE_KEY}")`);
+      const script = html.indexOf('var theme = "dark"');
       expect(script).toBeGreaterThan(-1);
       expect(html).toContain('document.documentElement.setAttribute("data-theme", theme)');
       expect(html).toContain('var theme = "dark"');

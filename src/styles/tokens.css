@@ -378,7 +378,8 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --w-right-col: calc(var(--w-rail-strip) + var(--w-right-rail));
   /* The tab strip across the top (open-tabs.ts): Survey's TabBar, 32px on Home and in a job
      alike (TabBar.jsx TAB_HEIGHT; KAL-907 round 3), Share and Issue's 28px buttons 2px clear. */
-  --h-top-bar: 32px;
+  /* Survey's TabBar: a 32px tab and its 1px line, 33px in all (KAL-907 round 5, P3). */
+  --h-top-bar: 33px;
   /* The bars along the bottom, the tool bar and the strip beside it, share this height (bottom-bars.ts). */
   --bars-h: var(--h-bar);
   --w-dock: 608px;
@@ -425,6 +426,10 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --drag-lift-radius: 6px;
   --ease-out: cubic-bezier(0.33, 1, 0.68, 1);
   --ease-in: cubic-bezier(0.32, 0, 0.67, 0);
+  /* Survey's quint out (tokens.css --ease-glide): the fold, the menu strip, the preview (KAL-907 round 5). */
+  --radius-check: 3px;
+  --ease-glide: cubic-bezier(0.23, 1, 0.32, 1);
+  --motion-glide: 180ms;
   /* Plot's older steps, kept as names so the rules that use them don't
      change, now on the shared times. --dur-fade carries menus and popovers;
      --dur-window a window or dialog over the desk; --dur-grow a strip that
@@ -466,6 +471,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
     --motion-panel: 0ms;
     --motion-collapse: 0ms;
     --motion-drag: 0ms;
+    --motion-glide: 0ms;
     --slide: 0px;
   }
 }

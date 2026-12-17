@@ -81,6 +81,11 @@ export function pickHomeTemplate(name: string | null): void {
   repaintHomeTemplates();
 }
 
+/** The template he picked himself (a phone then shows its Preview alone, with Back). */
+export function homePickedTemplate(): string | null {
+  return homePicked;
+}
+
 /** "3 templates" once the list is in; empty (the band keeps its height) while it loads or failed. */
 export function homeTemplatesCountText(): string {
   return start.loaded && !start.failed ? homeCount(start.rows.length, "template") : "";
@@ -108,7 +113,7 @@ function templatePreviewHtml(row: JobTemplateRow | undefined): string {
   if (!row) return `<aside class="home-preview" data-home-preview><p class="landing-empty-note">Pick a template to see it.</p></aside>`;
   const facts: [string, string][] = [["Pages", String(row.pages)], ["Group", templateCategory(row)], ["Saved", savedOn(row.savedAt)]];
   return `<aside class="home-preview" data-home-preview aria-label="${escapeHtml(row.name)}">
-    <div class="home-preview-head"><span class="home-section-label">Preview</span></div>
+    <div class="home-preview-head"><button type="button" class="p-btn home-phone-only home-project-back" data-home-template-back aria-label="Back to templates">${icon("sChevRight", 12)}<span>Templates</span></button><span class="home-section-label">Preview</span></div>
     <h2 class="home-preview-title">${escapeHtml(row.name)}</h2>
     <p class="home-preview-meta">${row.pages} ${row.pages === 1 ? "page" : "pages"} · ${escapeHtml(templateCategory(row))}</p>
     ${previewSlotHtml({ kind: "template", name: row.name, savedAt: row.savedAt }, `${row.name}, first floor plan`)}
@@ -137,7 +142,7 @@ export function homeTemplatesHtml(picked: string | null = homePicked): string {
             </li>`).join("")}
           </ul><p class="landing-empty-note home-pad" data-library-empty hidden role="status">No matching templates.</p>`;
   const create = homeListHeadHtml(`<button type="button" class="p-btn is-primary" data-home-new-template>${icon("plus", 16)}New template</button>`);
-  return `<div class="home-panes" data-home-templates>
+  return `<div class="home-panes${picked ? " is-drilled" : ""}" data-home-templates>
     <section class="home-card home-list-card" aria-label="Job Templates">${create}<div class="home-list-body">${list}</div></section>
     <div class="home-card home-side-preview is-wide">${start.loaded && !start.failed && chosen ? templatePreviewHtml(chosen) : start.loaded && !start.failed ? templatePreviewHtml(undefined) : ""}</div>
   </div>`;

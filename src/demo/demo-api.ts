@@ -462,6 +462,8 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
       const [jobFolder, name] = path.split("/");
       return {
         name, path, jobFolder, projectName: document.project.name, modifiedAt: document.project.updatedAt,
+        // Home's Created column (KAL-907 round 4): when the job was made.
+        createdAt: document.project.createdAt,
         bytes: sizeOf(path, document),
         share: {
           projectId: document.project.id,

@@ -37,10 +37,11 @@ describe("loading skeletons match Survey's (src/components/Skeleton.jsx, skeleto
 
   it("shows skeleton rows on the Projects page until the job list comes back, never a false 'No Projects yet'", () => {
     const waiting = renderLandingDeskHtml({ plots: [], loading: true });
-    expect(waiting).toContain(homeLedgerSkeletonHtml());
-    expect(waiting).not.toContain("No Documents yet");
+    expect(waiting).toContain('<div class="sk sk-home-ledger" role="status"');
+    expect(waiting).toContain("Loading Documents…");
+    expect(waiting).not.toContain("No documents yet");
     const empty = renderLandingDeskHtml({ plots: [], loading: false });
-    expect(empty).toContain("No Documents yet");
+    expect(empty).toContain("No documents yet");
     expect(empty).not.toContain('data-skeleton="true"');
   });
 

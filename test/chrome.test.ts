@@ -490,9 +490,9 @@ describe("File and the dialogs", () => {
     });
     expect(html).toContain('data-desk="empty"');
     expect(html).toContain("data-empty-create");
-    expect(html).toContain("data-empty-open");
+    // Open is in New / Import's dialog (Open existing document…), as Survey's head has no Open (KAL-907 round 5).
+    expect(html).not.toContain("data-empty-open");
     expect(html).toContain(">New / Import<");
-    expect(html).toContain(">Open…<");
     expect(html).toContain('landing-row-title">Security<');
     expect(html).toContain('landing-row-job">Adelphi<');
     expect(html).toContain('data-landing-sort-key="project" aria-pressed="false">Project</button>');
@@ -515,7 +515,7 @@ describe("File and the dialogs", () => {
     expect(order(page)).toEqual(["Oak Ridge/Oak Ridge.plt", "Adelphi/Security.plt", "Brick Church/Brick Church.plt"]);
     expect(order(renderLandingResultsHtml(plots, { sort: "name", query: "" }))).toEqual(["Brick Church/Brick Church.plt", "Oak Ridge/Oak Ridge.plt", "Adelphi/Security.plt"]);
     expect(order(renderLandingResultsHtml(plots, { sort: "saved", query: "adelphi" }))).toEqual(["Adelphi/Security.plt"]);
-    expect(renderLandingResultsHtml(plots, { sort: "saved", query: "zzz" })).toContain("No Documents match “zzz”");
+    expect(renderLandingResultsHtml(plots, { sort: "saved", query: "zzz" })).toContain("No documents match your search");
     // Survey's Project column: the row's job folder when it has no Project.
     expect(page).toContain('class="home-c-project landing-row-job">Oak Ridge<');
     expect(page).toContain('class="home-c-project landing-row-job">Adelphi<');

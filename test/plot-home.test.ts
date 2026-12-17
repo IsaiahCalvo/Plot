@@ -1,3 +1,4 @@
+import { accountMenuHtml } from "../src/shell/home.ts";
 import { expect, it } from "vitest";
 import { renderLandingDeskHtml } from "../src/sheet/chrome-ui.ts";
 import { homeProjectId, homeProjectMessage } from "../src/shell/home.ts";
@@ -23,8 +24,9 @@ it("starts on Documents and puts Archive by the account menu", () => {
   expect(html).toContain('data-home-view="documents" aria-current="page"');
   expect(html.indexOf('data-home-view="documents"')).toBeLessThan(html.indexOf('data-home-view="projects"'));
   expect(html).toContain('class="home-desktop-archive"');
-  expect(html).toContain('class="home-phone-archive"');
-  expect(html).toContain('aria-label="Account menu"');
+  expect(accountMenuHtml(undefined, "dev")).toContain('class="home-phone-archive"');
+  expect(accountMenuHtml(undefined, "dev")).toContain('aria-label="Account menu"');
+  expect(html).toContain('aria-label="Open account menu"');
   expect(renderLandingDeskHtml({ destination: "archive" })).toContain("Nothing in Archive");
 });
 

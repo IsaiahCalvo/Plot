@@ -1,4 +1,3 @@
-import { appearanceChoicesHtml } from "./appearance.ts";
 import { plotBuild } from "./build-id.ts";
 import { accountView, avatarLetter, type AccountView } from "./head-menus.ts";
 import { icon, type IconName } from "./icons.ts";
@@ -64,7 +63,7 @@ function profileHtml(view: AccountView): string {
   return row("Not signed in", button, view.available ? "Sign in with your Survey account to share Projects." : "");
 }
 
-/** General: Profile, Appearance, then the account itself (Sign out, when signed in). */
+/** General: Profile, then the account itself (Sign out, when signed in). Plot is dark only, as Survey (KAL-907 round 5, decision 3). */
 export function generalHtml(view: AccountView = accountView()): string {
   const account = view.email
     ? group("Account", row("Sign out of Plot", `<button type="button" class="p-btn" data-settings-act="sign-out">Sign out</button>`, "Your Project files stay on this computer."))
@@ -75,7 +74,6 @@ export function generalHtml(view: AccountView = accountView()): string {
     <div class="settings-row-hint" role="status" data-download-browser-jobs-status></div>`) : "";
   return [
     group("Profile", profileHtml(view)),
-    group("Appearance", `<p class="settings-row-hint">Saved on this computer.</p>${appearanceChoicesHtml(undefined, "settings-appearance")}`, "settings-appearance"),
     account,
     downloads,
   ].join("");
@@ -115,15 +113,17 @@ export function settingsWindowHtml(): string {
   const tabs = sections
     .map((one) => {
       const on = one.id === shownSection;
-      return `<button type="button" class="settings-tab" role="tab" id="settings-tab-${one.id}" aria-controls="settings-pane-${one.id}" aria-selected="${on}" tabindex="${on ? 0 : -1}" data-settings-tab="${one.id}">${icon(one.icon)}<span>${esc(one.label)}</span></button>`;
+      // Survey's tab list: words only, no icons (KAL-907 round 5, P6).
+      return `<button type="button" class="settings-tab" role="tab" id="settings-tab-${one.id}" aria-controls="settings-pane-${one.id}" aria-selected="${on}" tabindex="${on ? 0 : -1}" data-settings-tab="${one.id}"><span>${esc(one.label)}</span></button>`;
     })
     .join("");
   const panes = sections
     .map((one) => `<section class="settings-pane" role="tabpanel" id="settings-pane-${one.id}" aria-labelledby="settings-tab-${one.id}" data-settings-pane="${one.id}" ${one.id === shownSection ? "" : "hidden"}>${paneHtml(one.id)}</section>`)
     .join("");
-  const build = `<p class="settings-build-line">Build <code class="settings-build" data-plot-build-id>${esc(plotBuild())}</code></p>`;
+  // The build now stands in the account menu's footer, as Survey's (P4); kept here only for scripts, out of sight.
+  const build = `<code class="settings-build" data-plot-build-id hidden>${esc(plotBuild())}</code>`;
   const body = `<div class="settings-win" data-settings-window><div class="settings-side"><div class="settings-nav" role="tablist" aria-orientation="vertical" aria-label="Settings sections">${tabs}</div>${build}</div><div class="settings-panes">${panes}</div></div>`;
-  return railWindowHtml(SETTINGS_WINDOW, "Settings", body);
+  return railWindowHtml(SETTINGS_WINDOW, "Settings", body, { suite: true });
 }
 
 export function openSettings(section?: string): void {

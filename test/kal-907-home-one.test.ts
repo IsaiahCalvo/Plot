@@ -1,3 +1,4 @@
+import { homeLedgerColumns } from "../src/shell/home-ledger.ts";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { renderLandingDeskHtml, type LandingPlot } from "../src/sheet/chrome-ui.ts";
@@ -50,7 +51,7 @@ describe("the rail's Documents fold", () => {
     // The Documents row: icon, label, the All files count, then the 24px chevron as its sibling.
     expect(row).toMatch(/data-home-view="documents" aria-current="page">[^]*?<span>Documents<\/span><span class="home-nav-count num" data-docs-nav-count>3<\/span><\/button><button type="button" class="home-nav-fold-toggle"/);
     expect(row).toContain('aria-expanded="false" aria-controls="home-docs-nav" aria-label="Show document filters"');
-    expect(row).toContain('href="#ic-chevRight"');
+    expect(row).toContain('href="#ic-sChevRight"');
     expect(row).toContain('style="width:12px;height:12px"');
     // The fold is drawn shut, so aria-controls always names it and it can glide open.
     expect(nav).toContain('<div id="home-docs-nav" class="home-nav-docs-fold fold is-shut" data-docs-nav-fold>');
@@ -70,7 +71,7 @@ describe("the rail's Documents fold", () => {
     const row = nav.slice(nav.indexOf("data-docs-nav-row"), nav.indexOf("data-docs-nav-fold"));
     expect(row).toContain('<span class="home-nav-count num" data-docs-nav-count hidden>3</span>');
     expect(row).toContain('aria-expanded="true" aria-controls="home-docs-nav" aria-label="Hide document filters"');
-    expect(row).toContain('href="#ic-chev"');
+    expect(row).toContain('href="#ic-sChevDown"');
     expect(nav).toContain('class="home-nav-docs-fold fold" data-docs-nav-fold>');
     expect(docsNavCountPlacement(false)).toBe("documents");
     expect(docsNavCountPlacement(true)).toBe("all-files");
@@ -149,14 +150,15 @@ describe("Shared by me and Shared with me, from the Kal Voe projects' roles", ()
   it("says why a shared view is empty and offers the way back to All files", () => {
     const html = renderLandingDeskHtml({ plots: [], docsView: "shared-by-me", docsNavOpen: true });
     expect(html).toContain("Nothing shared yet");
-    expect(html).toContain('<button type="button" class="p-btn" data-home-docs-view="all">Show all files</button>');
+    expect(html).toContain('<button type="button" class="home-ghost-btn" data-home-docs-view="all">Show all files</button>');
     expect(renderLandingDeskHtml({ plots: [], docsView: "shared-with-me" })).toContain("Nothing shared with you yet");
   });
 });
 
 describe("the tab strip, the head and the search are Survey's", () => {
   it("draws the tab strip 32px tall, on Home and in a job alike", () => {
-    expect(tokens).toContain("--h-top-bar: 32px;");
+    // Round 5 (P3): Survey's 32px tab and its 1px line.
+    expect(tokens).toContain("--h-top-bar: 33px;");
     expect(tokens).not.toContain("--h-top-bar: 36px;");
   });
 
@@ -166,7 +168,7 @@ describe("the tab strip, the head and the search are Survey's", () => {
   });
 
   it("bolds the count's number in the body colour, the word muted", () => {
-    expect(renderLandingDeskHtml({ plots: [{ name: "A.plt", path: "A/A.plt" }] })).toContain('<p class="home-count landing-count num"><b>1</b> document</p>');
+    expect(renderLandingDeskHtml({ plots: [{ name: "A.plt", path: "A/A.plt" }] })).toContain('<p class="home-count landing-count num"><b>1</b> file</p>');
     expect(css).toContain(".home-shell .home-count b { color: var(--ink); font-weight: 600; }");
   });
 
@@ -178,7 +180,7 @@ describe("the tab strip, the head and the search are Survey's", () => {
     expect(hint).toContain("border-radius: 4px;");
     expect(hint).toContain("background: var(--panel);");
     expect(hint).toContain("color: var(--ink-muted);");
-    expect(hint).toContain('font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;');
+    expect(hint).toContain('font-family: var(--font-mono);');
     expect(hint).toContain("font-size: 11px;");
     expect(hint).toContain("font-weight: 400;");
   });
@@ -191,18 +193,20 @@ describe("the tab strip, the head and the search are Survey's", () => {
 describe("the Preview pane's foot is Survey's", () => {
   const plot: LandingPlot = { name: "Security.plt", path: "Adelphi/Security.plt", projectName: "Security", projectLabel: "Adelphi", modifiedAt: "2026-12-01T10:00:00Z", bytes: 3100, share: { projectId: "x", suite: null, sheets: 4, devices: 0, revision: "r" } };
 
-  it("says Project · size · pages, then Open file filling the width, Share, the ⋯ in Download's place, and the hint", () => {
+  it("says Project · size · pages, then Open file filling the width, Share, Download, and the hint", () => {
     const pane = docPreviewHtml(plot, { canDelete: true, suite: { sharedIn: () => "" } });
     expect(pane).toContain('<p class="home-preview-meta">Adelphi · 3.1 KB · 4 pages</p>');
     expect(pane).toContain('data-home-preview-close aria-label="Close preview"><svg class="ic" style="width:13px;height:13px"');
-    const foot = pane.slice(pane.indexOf('class="home-preview-actions"'), pane.indexOf("</div>", pane.indexOf("home-menu-anchor")));
-    const order = [...foot.matchAll(/class="(p-btn is-primary home-preview-open|home-icon-btn home-preview-share|home-icon-btn home-row-more)"/g)].map((m) => m[1]);
-    expect(order).toEqual(["p-btn is-primary home-preview-open", "home-icon-btn home-preview-share", "home-icon-btn home-row-more"]);
+    const foot = pane.slice(pane.indexOf('class="home-preview-actions"'), pane.indexOf('class="home-preview-hint"'));
+    const order = [...foot.matchAll(/class="(p-btn is-primary home-preview-open|home-icon-btn home-preview-share(?: home-preview-download)?)"/g)].map((m) => m[1]);
+    expect(order).toEqual(["p-btn is-primary home-preview-open", "home-icon-btn home-preview-share", "home-icon-btn home-preview-share home-preview-download"]);
     expect(pane).toContain(">Open file</button>");
-    expect(pane).toContain('data-suite-share="Adelphi/Security.plt" aria-label="Share"><svg class="ic" style="width:16px;height:16px"');
+    expect(pane).toContain('data-suite-share="Adelphi/Security.plt" aria-label="Share" data-tip="Share"><svg class="ic" style="width:16px;height:16px"');
+    expect(pane).toContain('data-home-download="Adelphi/Security.plt" aria-label="Download" data-tip="Download PDF"><svg class="ic" style="width:16px;height:16px"');
     expect(pane).toMatch(/<\/div>\s*<p class="home-preview-hint">Double-click a row to open it<\/p>/);
-    // Signed out there is no Share: Open file and the ⋯.
-    expect(docPreviewHtml(plot, { canDelete: true })).not.toContain("home-preview-share");
+    // Signed out there is no Share: Open file and Download.
+    expect(docPreviewHtml(plot, { canDelete: true })).not.toContain("data-suite-share");
+    expect(docPreviewHtml(plot, { canDelete: true })).toContain("data-home-download");
   });
 
   it("sizes the foot as Survey's: 28px Open file, 28 by 28 buttons with 16px glyphs, 8px apart, 14px under the facts", () => {
@@ -239,20 +243,22 @@ describe("narrow windows follow Survey's rules", () => {
     expect(readFileSync("src/main.ts", "utf8")).not.toContain("(max-width: 489px)");
   });
 
-  it("drops Size at a 620px list and Project at 480px, as Survey's", () => {
-    expect(css).toMatch(/@container \(max-width: 620px\) \{[^}]*--home-grid-mid[^]*?home-c-size \{ display: none; \}/);
-    expect(css).toMatch(/@container \(max-width: 480px\) \{[^}]*--home-grid-narrow[^]*?home-c-project \{ display: none; \}/);
+  it("drops columns one at a time as the list narrows, in Survey's order (round 4: homeLedgerColumns)", () => {
+    expect(homeLedgerColumns({ width: 2000 }).keys).toEqual(["project", "opened", "edited", "size", "labels"]);
+    // 32 + 36 + 2 + 54 + 160 + 120 + 108 + 110 + 72 + 156 = 850: Size goes first, then Project.
+    expect(homeLedgerColumns({ width: 849 }).keys).toEqual(["project", "opened", "edited", "labels"]);
+    expect(homeLedgerColumns({ width: 700 }).keys).toEqual(["opened", "edited", "labels"]);
   });
 });
 
 describe("Plot opens in Survey's dark look", () => {
-  it("is dark until the user picks; a Light or Match system pick is kept", () => {
+  it("is dark only (KAL-907 round 5, decision 3): an old Light or Match system pick paints dark", () => {
     expect(readAppearance(null)).toBe("dark");
-    expect(readAppearance("light")).toBe("light");
-    expect(readAppearance("system")).toBe("system");
+    expect(readAppearance("light")).toBe("dark");
+    expect(readAppearance("system")).toBe("dark");
     expect(savedAppearance()).toBe("dark");
     const boot = readFileSync("public/appearance-boot.js", "utf8");
-    expect(boot).toContain('var theme = "dark";');
-    expect(boot).toContain('if (choice === "light" || (choice === "system" && !matchMedia("(prefers-color-scheme: dark)").matches)) theme = "light";');
+    expect(boot).toContain('document.documentElement.setAttribute("data-theme", "dark");');
   });
+
 });
