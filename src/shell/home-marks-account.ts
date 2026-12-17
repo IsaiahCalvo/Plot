@@ -23,7 +23,7 @@
  * device copy is used as before, with no error shown.
  */
 import { LABEL_MAX_LENGTH, type LabelBook } from "./home-ledger.ts";
-import { isJobKey, readLabelBook, readOpened, writeLabelBook, writeOpened, type Store } from "./home-marks.ts";
+import { isJobKey, LABELS_KEY, OPENED_KEY, readLabelBook, readOpened, writeLabelBook, writeOpened, type Store } from "./home-marks.ts";
 
 export type RpcAnswer = { data: unknown; error: { message?: string; code?: string } | null };
 export type MarksRpc = (name: string, args: Record<string, unknown>) => Promise<RpcAnswer>;
@@ -176,6 +176,25 @@ export function readAccountRows(rows: unknown): { labels: LabelBook; opened: Rec
     if (typeof at === "string" && Number.isFinite(Date.parse(at))) opened[key] = new Date(at).toISOString();
   }
   return { labels, opened };
+}
+
+/**
+ * The account was deleted (Settings > Delete account): this device forgets its
+ * copy of that person's labels and Last opened, and what it still meant to
+ * send. The guest's book and other people's stay.
+ */
+export function forgetAccountMarks(userId: string | null | undefined, store: Store = storage()): void {
+  if (!userId) return;
+  if (current?.userId === userId) {
+    current = null;
+    changed();
+  }
+  for (const key of [PENDING_KEY, UPLOADED_KEY, LABELS_KEY, OPENED_KEY]) {
+    const all = readJson<Record<string, unknown>>(key, store, {});
+    if (!(userId in all)) continue;
+    delete all[userId];
+    writeJson(key, all, store);
+  }
 }
 
 /**

@@ -4,12 +4,22 @@ import { accountView, type AccountView } from "./head-menus.ts";
 import { type IconName } from "./icons.ts";
 import { closeRailLayers, installRailMore, openRailWindow, railWindowHtml } from "./rail-more.ts";
 import { minimapOn, toggleMinimap } from "../sheet/minimap.ts";
+import { homeConfirm, homeTypedConfirm } from "./home-dialog.ts";
+import {
+  DELETE_ACCOUNT_CONFIRM,
+  DELETE_ACCOUNT_FAILED,
+  DELETE_ACCOUNT_NOT_TYPED,
+  DELETE_ACCOUNT_PROMPT,
+  DELETE_ACCOUNT_ROW,
+  deleteAccountButtonState,
+  isAccountDeletionConfirmed,
+} from "../suite/account-deletion.ts";
 
 /**
  * Settings (docs/suite/SUITE-RULES.md "Settings"): the same sections, in the
  * same order, as Survey's and Walkthru's. General first, laid out as Survey's
  * General (KAL-907): Profile (First name, Last name, Email, with Edit profile),
- * Display (Appearance), then Account (Your data, Sign out); then Plot's own
+ * Display (Appearance), then Account (Your data, Sign out, Delete account); then Plot's own
  * drawing settings in the same rows. Plot has no plan or
  * billing, so it has no Subscription section: a section Plot does not need is
  * left out, not left empty.
@@ -32,10 +42,30 @@ export type SettingsActions = {
   connected?: (pane: HTMLElement) => void;
   /** Saves the account's name in the shared Kal Voe account (Survey's Edit profile). */
   saveName?: (first: string, last: string) => Promise<{ problem: string } | { message: string }>;
+  /**
+   * Deletes the Kal Voe account (Survey's delete-account), signs out here and
+   * goes Home. Throws Survey's words when it could not.
+   */
+  deleteAccount?: () => Promise<void>;
 };
+
+/** The two dialogs Delete account asks through (Survey's prompt, then its confirm); tests hand in their own. */
+export type DeleteAccountDialogs = {
+  prompt: typeof homeTypedConfirm;
+  confirm: typeof homeConfirm;
+};
+
+let deleteDialogs: DeleteAccountDialogs = { prompt: homeTypedConfirm, confirm: homeConfirm };
+
+export function setDeleteAccountDialogs(next: DeleteAccountDialogs): void {
+  deleteDialogs = next;
+}
 
 let fillConnected: ((pane: HTMLElement) => void) | undefined;
 let saveName: SettingsActions["saveName"];
+let removeAccount: SettingsActions["deleteAccount"];
+/** A Delete account on its way (Survey's `loading`): the button reads Deleting account… and is off. */
+let deleting = false;
 
 let shownSection = "general";
 
@@ -133,7 +163,12 @@ function displayHtml(): string {
   );
 }
 
-/** Account: Your data (the jobs this browser keeps, on the hosted Plot), then Sign out. Plot has no Delete account. */
+/**
+ * Account: Your data (the jobs this browser keeps, on the hosted Plot), Sign
+ * out, then Delete account last, away from the everyday ones, as Survey's.
+ * Delete account is on the hosted Plot only (as Your data), for a signed-in
+ * account Plot can reach.
+ */
 function accountHtml(view: AccountView): string {
   const hosted = typeof document !== "undefined" && document.documentElement?.dataset.plotHosted !== undefined;
   const rows: string[] = [];
@@ -141,6 +176,10 @@ function accountHtml(view: AccountView): string {
     rows.push(`<div class="settings-row settings-action-row"><div class="settings-row-words"><span class="settings-row-name">Your data</span><span class="settings-row-hint">One file with the jobs saved in this browser.</span><span class="settings-row-hint settings-row-status" role="status" data-download-browser-jobs-status></span></div><div class="settings-row-value">${button("Download my jobs as a file", "data-download-browser-jobs")}</div></div>`);
   }
   if (view.email) rows.push(row("Sign out", button("Sign out", 'data-settings-act="sign-out"'), "Sign out of Plot on this device.", { action: true }));
+  if (hosted && view.email && view.available) {
+    const state = deleteAccountButtonState({ loading: deleting });
+    rows.push(row(DELETE_ACCOUNT_ROW.title, button(state.label, `data-settings-act="delete-account"${state.disabled ? " disabled" : ""}`, "is-danger"), DELETE_ACCOUNT_ROW.hint, { action: true, extra: "settings-danger-zone", attrs: 'data-pref-row="delete-account"' }));
+  }
   return rows.length ? group("Account", rows.join(""), "settings-account-heading") : "";
 }
 
@@ -201,7 +240,7 @@ export function settingsWindowHtml(): string {
 export function openSettings(section?: string): void {
   if (section) shownSection = section;
   // Survey opens Settings fresh each time: not editing, no note left from before.
-  if (editingProfile || note) {
+  if ((editingProfile || note) && !deleting) {
     editingProfile = false;
     saving = false;
     note = null;
@@ -275,6 +314,36 @@ export async function saveEditProfile(): Promise<void> {
   refreshGeneral('[data-settings-act="edit-profile"]');
 }
 
+/**
+ * Delete account, Survey's handleDeleteAccount: type DELETE in the first
+ * dialog, say so again in the second, then one call. A wrong word, or a
+ * failure, is the note at the top of General in Survey's words; on success
+ * the caller has signed out and gone Home.
+ */
+export async function deleteAccountFlow(): Promise<void> {
+  if (deleting || !removeAccount) return;
+  const typed = await deleteDialogs.prompt({ ...DELETE_ACCOUNT_PROMPT, danger: true, canSubmit: isAccountDeletionConfirmed });
+  if (typed === null) return;
+  if (!isAccountDeletionConfirmed(typed)) {
+    note = { kind: "error", words: DELETE_ACCOUNT_NOT_TYPED };
+    refreshGeneral();
+    return;
+  }
+  if (!(await deleteDialogs.confirm({ ...DELETE_ACCOUNT_CONFIRM, danger: true }))) return;
+  note = null;
+  deleting = true;
+  refreshGeneral();
+  try {
+    await removeAccount();
+    deleting = false;
+    refreshGeneral();
+  } catch (error) {
+    deleting = false;
+    note = { kind: "error", words: (error instanceof Error && error.message) || DELETE_ACCOUNT_FAILED };
+    refreshGeneral('[data-settings-act="delete-account"]');
+  }
+}
+
 /** Show one section, in place. */
 function show(id: string, focus: boolean): void {
   shownSection = id;
@@ -297,9 +366,10 @@ export function installSettingsWindow(actions: SettingsActions): void {
   marks.__plotSettingsWindow = true;
   fillConnected = actions.connected;
   saveName = actions.saveName;
+  removeAccount = actions.deleteAccount;
   const run: Record<string, () => void> = { "sign-in": actions.signIn, "sign-out": actions.signOut, shortcuts: actions.shortcuts, "tool-sets": actions.toolSets };
   // These stay in the window: the form opens, closes or saves in place.
-  const inPlace: Record<string, () => void> = { "edit-profile": () => startEditProfile(), "cancel-profile": () => cancelEditProfile() };
+  const inPlace: Record<string, () => void> = { "edit-profile": () => startEditProfile(), "cancel-profile": () => cancelEditProfile(), "delete-account": () => void deleteAccountFlow() };
   document.addEventListener("click", (event) => {
     const from = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-settings-window] :is([data-settings-tab], [data-settings-minimap], [data-settings-act])") : null;
     if (!from) return;

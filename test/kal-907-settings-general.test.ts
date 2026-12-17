@@ -1,13 +1,40 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setAccountSource, type AccountView } from "../src/shell/head-menus.ts";
-import { cancelEditProfile, drawingHtml, generalHtml, installSettingsWindow, saveEditProfile, startEditProfile, typeProfileName } from "../src/shell/settings-window.ts";
+import { cancelEditProfile, deleteAccountFlow, drawingHtml, generalHtml, installSettingsWindow, saveEditProfile, setDeleteAccountDialogs, startEditProfile, typeProfileName } from "../src/shell/settings-window.ts";
+import { homeConfirm, homeTypedConfirm } from "../src/shell/home-dialog.ts";
 import { profileNameMetadata, profileNameParts, profileNameProblem } from "../src/suite/profile-name.ts";
+import {
+  ACCOUNT_DELETION_ERROR_TEXT,
+  ACCOUNT_DELETION_NETWORK_ERROR_TEXT,
+  DELETE_ACCOUNT_CONFIRM,
+  DELETE_ACCOUNT_PROMPT,
+  deleteAccountButtonState,
+  isAccountDeletionConfirmed,
+  requestAccountDeletion,
+} from "../src/suite/account-deletion.ts";
+import { forgetAccountMarks } from "../src/shell/home-marks-account.ts";
+
+// The shared Kal Voe account, faked: no test ever reaches Survey's delete-account.
+type FakeFn = (...args: unknown[]) => Promise<unknown>;
+const fake = vi.hoisted(() => ({ invoke: (async () => ({})) as FakeFn, signOut: (async () => ({ error: null })) as FakeFn }));
+vi.mock("@supabase/supabase-js", () => ({
+  createClient: () => ({
+    functions: { invoke: (...args: unknown[]) => fake.invoke(...args) },
+    rpc: async () => ({ data: [], error: null }),
+    auth: {
+      signInWithPassword: async ({ email }: { email: string }) => ({ data: { user: { id: "user-1", email, user_metadata: {} } }, error: null }),
+      signOut: (...args: unknown[]) => fake.signOut(...args),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+      getSession: async () => ({ data: { session: null }, error: null }),
+    },
+  }),
+}));
 
 // KAL-907 (suite Home parity, Survey is the standard): Settings > General laid out as Survey's
 // AccountSettings General tab. Profile is First name / Last name / Email rows with Edit profile in the
 // heading line; Display is one Appearance row with Light | Dark | Match system on its right; Account is
-// Survey's rows, words left and a button right. Plot has no Delete account, so that row is left out.
+// Survey's rows, words left and a button right, Delete account last (on the hosted Plot, as Your data).
 
 const titles = (html: string): string[] => [...html.matchAll(/<h3 class="settings-group-title"[^>]*>([^<]+)<\/h3>/g)].map((m) => m[1]!);
 const css = readFileSync("src/styles/account.css", "utf8");
@@ -74,7 +101,7 @@ describe("Settings > General, Survey's layout (KAL-907)", () => {
     expect(row.match(/data-appearance="/g)).toHaveLength(3);
   });
 
-  it("Account: Sign out in Survey's words, and no Delete account (Plot has no way to delete the account)", () => {
+  it("Account: Sign out in Survey's words; off the hosted Plot there is no Delete account (as Your data)", () => {
     const html = generalHtml(signedIn);
     const account = html.slice(html.indexOf(">Account<"));
     expect(account).toMatch(/<span class="settings-row-name">Sign out<\/span><span class="settings-row-hint">Sign out of Plot on this device.<\/span><\/div><div class="settings-row-value"><button type="button" class="settings-btn" data-settings-act="sign-out">Sign out<\/button>/);
@@ -231,5 +258,196 @@ describe("the account's name (Survey's profileNameParts)", () => {
     expect(profileNameMetadata(" Isaiah ", "Calvo ")).toEqual({ first_name: "Isaiah", last_name: "Calvo", full_name: "Isaiah Calvo" });
     expect(profileNameProblem("Isaiah", " ")).toBe("Enter a first and last name.");
     expect(profileNameProblem("Isaiah", "Calvo")).toBe("");
+  });
+});
+
+describe("Settings > General > Account > Delete account (KAL-907, Survey's)", () => {
+  const hostedGeneral = (view: AccountView = signedIn) => withDocument(true, () => generalHtml(view));
+
+  it("the row: last in Account, Survey's words, the small red button; hosted, signed in and reachable only", () => {
+    const html = hostedGeneral();
+    const account = html.slice(html.indexOf(">Account<"));
+    expect(account).toMatch(/<div class="settings-row settings-action-row settings-danger-zone" data-pref-row="delete-account"><div class="settings-row-words"><span class="settings-row-name">Delete account<\/span><span class="settings-row-hint">Permanently remove your account and its data.<\/span><\/div><div class="settings-row-value"><button type="button" class="settings-btn is-danger" data-settings-act="delete-account">Delete account<\/button><\/div><\/div>/);
+    // Your data, Sign out, then Delete account, as Survey.
+    expect(account.indexOf("Your data")).toBeLessThan(account.indexOf('data-settings-act="sign-out"'));
+    expect(account.indexOf('data-settings-act="sign-out"')).toBeLessThan(account.indexOf('data-settings-act="delete-account"'));
+    // Not on a Plot that isn't hosted (as Your data), not signed out, not where Plot can't reach the account.
+    expect(generalHtml(signedIn)).not.toContain("delete-account");
+    expect(hostedGeneral({ available: true, email: null })).not.toContain("delete-account");
+    expect(hostedGeneral({ ...signedIn, available: false })).not.toContain("delete-account");
+  });
+
+  it("the red button is Survey's .account-btn-danger.account-btn-sm: soft red wash, red line, red words, 600", () => {
+    const red = rule("[data-settings-window] .settings-btn.is-danger");
+    expect(red).toContain("border-color: var(--error);");
+    expect(red).toContain("background: color-mix(in srgb, var(--error) 16%, transparent);");
+    expect(red).toContain("color: var(--error-text);");
+    expect(red).toContain("font-weight: 600;");
+    expect(rule("[data-settings-window] .settings-btn.is-danger:hover:not(:disabled)")).toContain("color-mix(in srgb, var(--error) 28%, transparent)");
+    expect(rule("[data-settings-window] .settings-btn.is-danger:disabled")).toContain("color: var(--ink-off);");
+  });
+
+  it("the words: Survey's two dialogs, and one sentence that it is the account for all three apps", () => {
+    expect(DELETE_ACCOUNT_PROMPT.title).toBe("Delete account");
+    expect(DELETE_ACCOUNT_PROMPT.message).toBe(
+      "This permanently removes your account, your documents, projects, issues, survey photos and audio, and the Walkthru walks you own. Documents other people own stay with them, and walks in a shared Walkthru organization go to its next member. It is one account for Survey, Walkthru and Plot, so it is removed from all three.",
+    );
+    expect(DELETE_ACCOUNT_PROMPT.label).toBe("Type DELETE to continue");
+    expect(DELETE_ACCOUNT_PROMPT.confirm).toBe("Continue");
+    expect(DELETE_ACCOUNT_CONFIRM).toEqual({
+      title: "Delete account?",
+      message: "This cannot be undone. Your account and its data will be removed and you will be signed out.",
+      confirm: "Delete account",
+    });
+    expect(isAccountDeletionConfirmed(" DELETE ")).toBe(true);
+    expect(isAccountDeletionConfirmed("delete")).toBe(false);
+    expect(isAccountDeletionConfirmed(null)).toBe(false);
+    expect(deleteAccountButtonState()).toEqual({ disabled: false, label: "Delete account" });
+    expect(deleteAccountButtonState({ loading: true })).toEqual({ disabled: true, label: "Deleting account…" });
+  });
+
+  function install(deleteAccount: () => Promise<void>) {
+    delete (globalThis as Record<string, unknown>).__plotSettingsWindow;
+    installSettingsWindow({ signIn: () => {}, signOut: () => {}, shortcuts: () => {}, toolSets: () => {}, deleteAccount });
+  }
+
+  async function run<T>(work: () => Promise<T>): Promise<T> {
+    const saved = (globalThis as { document?: unknown }).document;
+    (globalThis as { document?: unknown }).document = { documentElement: { dataset: { plotHosted: "" } }, querySelectorAll: () => [], querySelector: () => null, addEventListener: () => {} };
+    try {
+      return await work();
+    } finally {
+      (globalThis as { document?: unknown }).document = saved;
+    }
+  }
+
+  afterEach(() => setDeleteAccountDialogs({ prompt: homeTypedConfirm, confirm: homeConfirm }));
+
+  it("the confirm flow: type DELETE (Continue waits for it), confirm, then one call; Cancel at either step calls nothing", async () => {
+    setAccountSource(() => signedIn);
+    const removed = vi.fn(async () => {});
+    const prompt = vi.fn(async (input: Parameters<typeof homeTypedConfirm>[0]) => {
+      // Continue stays off until the right word is typed.
+      expect(input.canSubmit("")).toBe(false);
+      expect(input.canSubmit("DELET")).toBe(false);
+      expect(input.canSubmit("DELETE")).toBe(true);
+      return "DELETE" as string | null;
+    });
+    const confirm = vi.fn(async () => true);
+    setDeleteAccountDialogs({ prompt, confirm });
+    await run(async () => {
+      install(removed);
+      // Cancel the first dialog: nothing more is asked or sent.
+      prompt.mockResolvedValueOnce(null);
+      await deleteAccountFlow();
+      expect(confirm).not.toHaveBeenCalled();
+      expect(removed).not.toHaveBeenCalled();
+      // Cancel the second: nothing is sent.
+      confirm.mockResolvedValueOnce(false);
+      await deleteAccountFlow();
+      expect(removed).not.toHaveBeenCalled();
+      // Both answered: the account goes.
+      await deleteAccountFlow();
+      expect(removed).toHaveBeenCalledTimes(1);
+    });
+    expect(prompt).toHaveBeenLastCalledWith({ ...DELETE_ACCOUNT_PROMPT, danger: true, canSubmit: isAccountDeletionConfirmed });
+    expect(confirm).toHaveBeenLastCalledWith({ ...DELETE_ACCOUNT_CONFIRM, danger: true });
+  });
+
+  it("a wrong word is Survey's note, and nothing is sent", async () => {
+    setAccountSource(() => signedIn);
+    const removed = vi.fn(async () => {});
+    setDeleteAccountDialogs({ prompt: async () => "delete", confirm: async () => true });
+    await run(async () => {
+      install(removed);
+      await deleteAccountFlow();
+    });
+    expect(removed).not.toHaveBeenCalled();
+    expect(hostedGeneral()).toContain('<div class="settings-note is-error" role="alert">Type DELETE to confirm account deletion.</div>');
+  });
+
+  it("on its way the button reads Deleting account… and is off; a failure shows Survey's words and the button comes back", async () => {
+    setAccountSource(() => signedIn);
+    let fail: (error: Error) => void = () => {};
+    const removed = vi.fn(() => new Promise<void>((_resolve, reject) => { fail = reject; }));
+    setDeleteAccountDialogs({ prompt: async () => "DELETE", confirm: async () => true });
+    await run(async () => {
+      install(removed);
+      const going = deleteAccountFlow();
+      await vi.waitFor(() => expect(removed).toHaveBeenCalled());
+      expect(withDocument(true, () => generalHtml(signedIn))).toContain('class="settings-btn is-danger" data-settings-act="delete-account" disabled>Deleting account…</button>');
+      // A second press while one is on its way sends nothing more.
+      await deleteAccountFlow();
+      expect(removed).toHaveBeenCalledTimes(1);
+      fail(new Error(ACCOUNT_DELETION_ERROR_TEXT[503]));
+      await going;
+    });
+    const after = hostedGeneral();
+    expect(after).toContain(`<div class="settings-note is-error" role="alert">We couldn't cancel your subscription safely, so nothing was deleted. Try again or contact support.</div>`);
+    expect(after).toContain('data-settings-act="delete-account">Delete account</button>');
+  });
+
+  it("the request: one POST to Survey's delete-account with { confirmation: \"DELETE\" }; Survey's words for each failure", async () => {
+    const invoke = vi.fn(async () => ({ data: { deleted: true }, error: null }));
+    await expect(requestAccountDeletion({ invoke })).resolves.toEqual({ deleted: true });
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke).toHaveBeenCalledWith("delete-account", { body: { confirmation: "DELETE" } });
+    const status = (code: number) => ({ invoke: async () => ({ data: null, error: { context: { status: code } } }) });
+    await expect(requestAccountDeletion(status(401))).rejects.toThrow("You were signed out. Sign in again, then delete your account.");
+    await expect(requestAccountDeletion(status(403))).rejects.toThrow("Your account can't be deleted from a connected agent. Sign in yourself to delete it.");
+    await expect(requestAccountDeletion(status(503))).rejects.toThrow(ACCOUNT_DELETION_ERROR_TEXT[503]);
+    await expect(requestAccountDeletion(status(502))).rejects.toThrow("Your account couldn't be fully deleted. Try again or contact support.");
+    await expect(requestAccountDeletion({ invoke: async () => ({ data: null, error: new Error("Failed to send a request to the Edge Function") }) })).rejects.toThrow(ACCOUNT_DELETION_NETWORK_ERROR_TEXT);
+    await expect(requestAccountDeletion({ invoke: async () => ({ data: { deleted: false }, error: null }) })).rejects.toThrow("Account deletion did not complete.");
+  });
+
+  it("success signs out here (local scope) and forgets this device's copy of that account; a failure leaves Plot signed in", async () => {
+    const store = new Map<string, string>();
+    const local = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+    const savedStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", { value: local, configurable: true, writable: true });
+    try {
+      const account = await import("../src/suite/suite-account.ts");
+      fake.signOut = vi.fn(async () => ({ error: null }));
+      await account.signIn("isaiah@example.com", "not-a-real-password");
+      expect(account.suiteState().userId).toBe("user-1");
+      store.set("plot.suite.projects.v1:user-1", "[]");
+      store.set("plot.suite.projects.v1:someone-else", "[]");
+
+      // A refusal: Survey's words, still signed in, nothing forgotten.
+      fake.invoke = vi.fn(async () => ({ data: null, error: { context: { status: 500 } } }));
+      await expect(account.deleteAccount()).rejects.toThrow(ACCOUNT_DELETION_ERROR_TEXT[500]);
+      expect(fake.signOut).not.toHaveBeenCalled();
+      expect(account.suiteState().userId).toBe("user-1");
+      expect(store.has("plot.suite.projects.v1:user-1")).toBe(true);
+
+      // Deleted: signed out on this device only, that account's Project list forgotten, others kept.
+      fake.invoke = vi.fn(async () => ({ data: { deleted: true }, error: null }));
+      await expect(account.deleteAccount()).resolves.toBe("user-1");
+      expect(fake.invoke).toHaveBeenCalledWith("delete-account", { body: { confirmation: "DELETE" } });
+      expect(fake.signOut).toHaveBeenCalledWith({ scope: "local" });
+      expect(account.suiteState().userId).toBeNull();
+      expect(account.suiteState().email).toBeNull();
+      expect(store.has("plot.suite.projects.v1:user-1")).toBe(false);
+      expect(store.has("plot.suite.projects.v1:someone-else")).toBe(true);
+    } finally {
+      if (savedStorage) Object.defineProperty(globalThis, "localStorage", savedStorage);
+      else delete (globalThis as { localStorage?: unknown }).localStorage;
+    }
+  });
+
+  it("forgets that account's labels, Last opened and unsent changes on this device; the guest's and others' stay", () => {
+    const store = new Map<string, string>([
+      ["plot.home.labels.v1", JSON.stringify({ "user-1": { a: ["Done"] }, guest: { b: ["Mine"] }, "user-2": { c: ["X"] } })],
+      ["plot.home.opened.v1", JSON.stringify({ "user-1": { a: "2026-12-01" }, guest: {} })],
+      ["plot.home.marks.pending.v1", JSON.stringify({ "user-1": { labels: ["a"], opened: [] } })],
+      ["plot.home.marks.uploaded.v1", JSON.stringify({ "user-1": true, "user-2": true })],
+    ]);
+    const local = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+    forgetAccountMarks("user-1", local);
+    expect(JSON.parse(store.get("plot.home.labels.v1")!)).toEqual({ guest: { b: ["Mine"] }, "user-2": { c: ["X"] } });
+    expect(JSON.parse(store.get("plot.home.opened.v1")!)).toEqual({ guest: {} });
+    expect(JSON.parse(store.get("plot.home.marks.pending.v1")!)).toEqual({});
+    expect(JSON.parse(store.get("plot.home.marks.uploaded.v1")!)).toEqual({ "user-2": true });
   });
 });

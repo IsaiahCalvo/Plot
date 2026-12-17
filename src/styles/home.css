@@ -2623,6 +2623,11 @@
 .home-dialog-btn.is-primary:hover { filter: brightness(1.08); }
 .home-dialog-btn.is-danger { border-color: var(--danger-fill); background: var(--danger-fill); color: var(--on-danger); }
 .home-dialog-btn.is-danger:hover { border-color: var(--danger-fill-hover); background: var(--danger-fill-hover); }
+/* Survey's typed-word prompt keeps its action off until the word is right. */
+.home-dialog-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.home-dialog-btn:disabled:hover { background: transparent; filter: none; }
+.home-dialog-btn.is-primary:disabled:hover { background: var(--accent); }
+.home-dialog-btn.is-danger:disabled:hover { border-color: var(--danger-fill); background: var(--danger-fill); }
 .home-dialog-label { display: block; margin-bottom: 6px; color: var(--ink-muted); font-size: 11px; user-select: none; }
 .home-dialog-field {
   display: block;

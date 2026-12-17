@@ -51,7 +51,7 @@ import { icon } from "./shell/icons.ts";
 import { fillHomePreviews, homePagePicture } from "./shell/home-preview.ts";
 import { addLabels, allLabels, EDITED_CHOICES, LIST_DENSITIES, relativeTime, filterPopoverHtml, homeLedgerColumns, labelCounts, labelPopoverHtml, NO_FILTER, nextSelection, parseLabelInput, passesFilter, readColumns, readListView, removeLabel, toggleColumn, writeColumns, writeListView, densityRow, hasLabel, type EditedWithin, type HomeColumn, type HomeDensity, type HomeFilter, type LabelBook } from "./shell/home-ledger.ts";
 import { docKey, isJobKey, markKey, markOpened, markOwner, migrateMarkKeys, moveMarks, readLabelBook, readOpened, writeLabelBook } from "./shell/home-marks.ts";
-import { onAccountMarks, sendLabelChanges, sendOpened, syncAccountMarks } from "./shell/home-marks-account.ts";
+import { forgetAccountMarks, onAccountMarks, sendLabelChanges, sendOpened, syncAccountMarks } from "./shell/home-marks-account.ts";
 import { showHomeImport } from "./shell/home-import.ts";
 import { showHomeProjectAccess } from "./shell/home-project-access.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
@@ -272,7 +272,7 @@ import {
   resetScheduleFull,
   scheduleIsFull,
 } from "./sheet/schedule-ui.ts";
-import { openWindowKey } from "./shell/rail-more.ts";
+import { closeRailLayers, openWindowKey } from "./shell/rail-more.ts";
 import { bindAreaFilter } from "./sheet/area-filter-pick.ts";
 import { mountScheduleGrid, refreshScheduleGrid, setScheduleColumnWidths, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
 import { scheduleDockEdgeHtml } from "./sheet/schedule-dock.ts";
@@ -380,7 +380,7 @@ import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings }
 import { plainLoadWords } from "./shell/load-failure.ts";
 import { takeOAuthIntent } from "./suite/oauth-intent.ts";
 import { showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
-import { onSuiteChange, refreshSuite, saveProfileName, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
+import { deleteAccount as deleteSuiteAccount, onSuiteChange, refreshSuite, saveProfileName, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
 import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transferUrl, listProjectCrossAppAssets, downloadSurveyAsset, usesSurveyPdf, type CrossAppAsset, type TransferTarget } from "./suite/suite-transfer.ts";
 import { fetchWalkTransfer, readWalkTransfer, walkTransferJobId, walkTransferNames, type WalkTransfer } from "./suite/walk-transfer.ts";
@@ -3550,6 +3550,23 @@ function leaveEmptyLocalProject(): void {
   const id = landingView.projectId;
   if (state.document || !state.plotsListed || !id || !(id === LOCAL_DRAWINGS || localGroupFolder(id))) return;
   if (!landingScope().selectedProject) leaveGoneProject();
+}
+
+/**
+ * Settings > Delete account (KAL-907, Survey's): Survey's delete-account
+ * removes the Kal Voe account for all three apps; then Plot is signed out
+ * here, forgets this device's copy of that account's labels and Last opened,
+ * closes Settings and lands on the signed-out Home. A failure throws Survey's
+ * words for Settings to show, and nothing here changes.
+ */
+async function deleteAccountAndLeave(): Promise<void> {
+  const gone = await deleteSuiteAccount();
+  forgetAccountMarks(gone);
+  labelCache = null;
+  closeRailLayers();
+  if (state.document) await returnToHome();
+  if (landingView.projectId) leaveGoneProject();
+  render();
 }
 
 async function returnToHome(): Promise<void> {
@@ -11663,6 +11680,7 @@ function installHeaderAccount(): void {
     toolSets: () => setChromeState({ flyout: "g-sets" }),
     connected: (pane) => fillConnectedServices(pane),
     saveName: (first, last) => saveProfileName(first, last),
+    deleteAccount: () => deleteAccountAndLeave(),
   });
 }
 
