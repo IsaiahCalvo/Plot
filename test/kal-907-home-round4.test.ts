@@ -249,7 +249,7 @@ describe("4. labels, as Survey's", () => {
     const empty = labelCellHtml("k", []);
     expect(empty).toContain('href="#ic-sTag"');
     expect(empty).toContain("<span>Add label</span>");
-    expect(homeLedgerColumns().template).toContain("[labels-start] 156px [labels-end]");
+    expect(homeLedgerColumns().template).toMatch(/\[[^\]]*labels-start\] 156px \[labels-end[ \]]/);
     expect(css).toMatch(/\.home-label-chip \{[^}]*height: 20px;\s*padding: 0 7px;[^}]*border-radius: 10px;/);
     // The Labels button sits over the row in its own column, as a button can't hold a button.
     const row = docRowHtml(plots[0]!, { picked: false, canDelete: false });
@@ -309,7 +309,7 @@ describe("5. Select mode, as Survey's", () => {
     expect(html).toMatch(/<span class="home-c-check"><button type="button" role="checkbox" aria-checked="mixed"[^>]*data-home-check-all/);
     expect(headCheckState(["a", "b"], new Set(["a", "b"]))).toBe("true");
     expect(headCheckState(["a", "b"], new Set())).toBe("false");
-    expect(homeLedgerColumns().template.startsWith("[check-start] 32px [check-end]")).toBe(true);
+    expect(homeLedgerColumns().template.startsWith("[check-start] 32px [check-end thumb-start]")).toBe(true);
     expect(css).toMatch(/\.home-row-check \{[^}]*grid-column: check;/);
     expect(css).toMatch(/#app \.home-check \{[^}]*width: 28px;\s*height: 28px;/);
     expect(css).toMatch(/\.home-check-box \{[^}]*width: 14px;\s*height: 14px;/);
@@ -389,8 +389,8 @@ describe("7. Survey's views: Tiles, Compact, Medium and Large list", () => {
     expect(css).toContain(".home-ledger-grid.is-compact { --home-row-h: calc(12px + 1.4 * 13px + 1px); }");
     expect(css).toContain(".home-row.is-large .home-thumb > img { max-width: 62px; max-height: 46px; }");
     expect(css).toContain(".home-row.is-compact .home-thumb > img { max-width: 34px; max-height: 18px; }");
-    expect(homeLedgerColumns({ thumb: 46 }).template).toContain("[thumb-start] 70px [thumb-end]");
-    expect(homeLedgerColumns({ thumb: 18 }).template).toContain("[thumb-start] 42px [thumb-end]");
+    expect(homeLedgerColumns({ thumb: 46 }).template).toMatch(/thumb-start\] 70px \[thumb-end /);
+    expect(homeLedgerColumns({ thumb: 18 }).template).toMatch(/thumb-start\] 42px \[thumb-end /);
     const compact = docRowHtml(plots[0]!, { picked: false, canDelete: false, look: { keys: ["edited"], density: "compact", selectMode: false, checked: false } });
     expect(compact).toContain('<span class="home-c-edited home-rel-time num">');
   });
@@ -432,5 +432,16 @@ describe("9. loading skeletons follow every new piece", () => {
     const sk = homePreviewSkeletonHtml({ share: true });
     expect(sk.match(/<div><span aria-hidden="true" class="sk-block"/g)).toHaveLength(4);
     expect(sk.match(/width:28px;height:28px;/g)).toHaveLength(2);
+  });
+});
+
+describe("KAL-907 live fix: the ledger template is valid CSS", () => {
+  it("never puts two line-name brackets next to each other", () => {
+    for (const width of [0, 600, 830, 1100]) {
+      const { template } = homeLedgerColumns({ width });
+      expect(template).not.toMatch(/\]\s*\[/);
+      expect(template).toMatch(/^\[check-start\] 32px \[check-end thumb-start\] 54px \[thumb-end file-start\] minmax\(160px, 2fr\)/);
+      expect(template.endsWith("36px [more-end]")).toBe(true);
+    }
   });
 });
