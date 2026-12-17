@@ -39,7 +39,7 @@ import { normalizePlanImage } from "./document/image-normalize.ts";
 import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, type ImportStep } from "./document/csv-import.ts";
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { openSaveJobTemplate } from "./shell/job-template-save.ts";
-import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTemplateStartHtml, pickedJobTemplate, pickHomeTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
+import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTemplateStartHtml, pickedJobTemplate, pickHomeTemplate, homePickedTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
 import { projectDropListHtml, readProjectOrder, writeProjectOrder } from "./shell/home.ts";
 import { accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
 import { listProjectMembers } from "./suite/suite-account.ts";
@@ -2979,8 +2979,14 @@ function openHomeProject(id: string | null): void {
 let unbackDrill: (() => void) | null = null;
 /** On a phone, a project drilled into is a layer: Back leaves it before it leaves Home. */
 function syncDrillBack(): void {
-  const drilled = landingView.destination === "projects" && Boolean(landingView.projectId) && !state.document;
-  if (drilled && !unbackDrill) unbackDrill = pushBackLayer(() => { unbackDrill = null; openHomeProject(null); });
+  const project = landingView.destination === "projects" && Boolean(landingView.projectId);
+  const template = landingView.destination === "templates" && Boolean(homePickedTemplate());
+  const drilled = (project || template) && !state.document;
+  if (drilled && !unbackDrill) unbackDrill = pushBackLayer(() => {
+    unbackDrill = null;
+    if (landingView.destination === "templates") pickHomeTemplate(null);
+    else openHomeProject(null);
+  });
   if (!drilled && unbackDrill) { const off = unbackDrill; unbackDrill = null; off(); }
 }
 
@@ -3352,8 +3358,12 @@ function bindHome(): void {
       void reviewWalkTransfer();
     } else if (template) {
       openCreateDialog(template);
+    } else if (target?.closest("[data-home-template-back]")) {
+      pickHomeTemplate(null);
+      syncDrillBack();
     } else if (target?.closest("[data-home-template-pick]")) {
       pickHomeTemplate(target.closest<HTMLElement>("[data-home-template-pick]")?.dataset.homeTemplatePick ?? null);
+      syncDrillBack();
     } else if (target?.closest("[data-home-retry-templates]")) {
       void refreshJobTemplates();
     } else if (target?.closest("[data-home-project-back]")) {

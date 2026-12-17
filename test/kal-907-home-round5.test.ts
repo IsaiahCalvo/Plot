@@ -262,3 +262,11 @@ describe("projects and the Preview's team (P19, P56, P60)", () => {
     expect(html).toContain(">Team</h3>");
   });
 });
+
+describe("Templates on a phone (P10)", () => {
+  it("drills from the list to a picked template's Preview, with Back", () => {
+    expect(readFileSync("src/shell/job-templates.ts", "utf8")).toContain("data-home-template-back");
+    expect(main).toContain("homePickedTemplate()");
+    expect(css).toContain(".home-panes[data-home-templates]:not(.is-drilled) > .home-side-preview { display: none; }");
+  });
+});

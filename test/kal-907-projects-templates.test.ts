@@ -222,7 +222,7 @@ describe("phones", () => {
   const phone = css.slice(css.indexOf("@media (max-width: 767px)"));
   it("drills into one pane at a time (round 5, Survey's drill view) with the search in the head's second row", () => {
     expect(phone).toMatch(/\.home-panes, \.home-panes\.is-three \{ display: flex; flex-direction: column;/);
-    expect(phone).toContain(".home-panes:not(.is-drilled) > .home-project-detail { display: none; }");
+    expect(phone).toMatch(/\.home-panes:not\(\.is-drilled\) > \.home-project-detail,\s*\.home-panes\[data-home-templates\]:not\(\.is-drilled\) > \.home-side-preview \{ display: none; \}/);
     expect(phone).toMatch(/\.home-head-actions \{[^}]*grid-row: 2;/);
     expect(phone).toMatch(/\.home-head-actions \.home-search \{[^}]*flex: 1 1 0;/);
     expect(phone).toMatch(/\.home-detail-head \{[^}]*padding: 12px;/);
