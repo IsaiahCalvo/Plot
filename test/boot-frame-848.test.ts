@@ -30,9 +30,11 @@ describe("Home's frame on the first paint", () => {
     // Home's side column is 168 wide.
     expect(home).toContain("grid-template-columns: 168px minmax(0, 1fr);");
     expect(css).toContain("grid-template-columns: 168px minmax(0, 1fr);");
-    // Dark only, as Survey (round 5): the suite greys from the first paint.
+    // Dark by default, as Survey; a saved Light paints the suite's light greys from the first paint.
     expect(css).toMatch(/\.boot-frame \{[^}]*background: #131315;/);
     expect(css).toMatch(/\.boot-frame-card \{[^}]*background: #1c1c1e;/);
+    expect(css).toMatch(/html\[data-theme="light"\] \.boot-frame \{ background: #f4f4f6; \}/);
+    expect(css).toMatch(/html\[data-theme="light"\] \.boot-frame-card \{[^}]*background: #ffffff; \}/);
     expect(css).toContain("@media (max-device-width: 599px), (max-device-height: 599px)");
   });
 });

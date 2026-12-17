@@ -1,3 +1,4 @@
+import { appearanceChoicesHtml } from "./appearance.ts";
 import { plotBuild } from "./build-id.ts";
 import { accountView, avatarLetter, type AccountView } from "./head-menus.ts";
 import { icon, type IconName } from "./icons.ts";
@@ -63,7 +64,7 @@ function profileHtml(view: AccountView): string {
   return row("Not signed in", button, view.available ? "Sign in with your Survey account to share Projects." : "");
 }
 
-/** General: Profile, then the account itself (Sign out, when signed in). Plot is dark only, as Survey (KAL-907 round 5, decision 3). */
+/** General: Profile, Appearance (Light, Dark, Match system, as Survey and Walkthru), then the account itself (Sign out, when signed in). */
 export function generalHtml(view: AccountView = accountView()): string {
   const account = view.email
     ? group("Account", row("Sign out of Plot", `<button type="button" class="p-btn" data-settings-act="sign-out">Sign out</button>`, "Your Project files stay on this computer."))
@@ -74,6 +75,7 @@ export function generalHtml(view: AccountView = accountView()): string {
     <div class="settings-row-hint" role="status" data-download-browser-jobs-status></div>`) : "";
   return [
     group("Profile", profileHtml(view)),
+    group("Appearance", `<p class="settings-row-hint">Saved on this device.</p>${appearanceChoicesHtml(undefined, "settings-appearance")}`, "settings-appearance"),
     account,
     downloads,
   ].join("");

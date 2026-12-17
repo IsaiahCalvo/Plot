@@ -270,3 +270,33 @@ describe("Templates on a phone (P10)", () => {
     expect(css).toContain(".home-panes[data-home-templates]:not(.is-drilled) > .home-side-preview { display: none; }");
   });
 });
+
+describe("Home in Light (owner 2026-12-17: the Appearance choice stays, the same in all three apps)", () => {
+  it("takes every colour from Plot's theme tokens: no dark value is baked into Home's styles", () => {
+    const colours = [...css.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g)].map((match) => match[0]);
+    // Only the avatar's initials ink, which sits on the person's own pastel colour in both modes.
+    expect(colours).toEqual(["#1c1f26", "#1c1f26"]);
+    for (const token of ["--shadow-menu", "--shadow-sheet", "--shadow-card", "--shadow-lift", "--content-doc"]) {
+      expect(tokens.split("color-scheme: dark;")[0]).toContain(`${token}:`);
+      expect(tokens.split("color-scheme: dark;")[1]).toContain(`${token}:`);
+    }
+    // Scrims are the theme's overlay: Survey's light scrim in Light, rgba(10,10,11,.6) in Dark.
+    expect(css).not.toContain("rgba(10, 10, 11");
+    expect(css.match(/var\(--overlay\)/g)!.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("hovers a control on the ground with the ground's own step, so it shows in Light too", () => {
+    expect(css).toContain(".home-dialog-btn:hover { background: var(--hover-ground); }");
+    expect(css).toContain('[data-rail-window-pop="settings"] .settings-tab:hover { background: var(--hover-ground); color: var(--ink); }');
+    expect(css).toContain(".home-import-drop:hover { background: var(--hover-ground); }");
+    // A red button's hover is a different red in both modes.
+    expect(css).toContain(".home-dialog-btn.is-danger:hover { border-color: var(--danger-fill-hover); background: var(--danger-fill-hover); }");
+  });
+
+  it("paints the skeleton Home in the light greys when Light is saved", () => {
+    const boot = readFileSync("public/boot-frame.css", "utf8");
+    for (const part of ["boot-frame", "boot-tabs", "boot-tab", "boot-frame-side", "boot-frame-card", "boot-row", "boot-thumb"]) {
+      expect(boot).toContain(`html[data-theme="light"] .${part}`);
+    }
+  });
+});

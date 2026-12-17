@@ -50,7 +50,8 @@ import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewCounts, inDocsVie
 import { icon } from "./shell/icons.ts";
 import { fillHomePreviews, homePagePicture } from "./shell/home-preview.ts";
 import { addLabels, allLabels, EDITED_CHOICES, LIST_DENSITIES, relativeTime, filterPopoverHtml, homeLedgerColumns, labelCounts, labelPopoverHtml, NO_FILTER, nextSelection, parseLabelInput, passesFilter, readColumns, readListView, removeLabel, toggleColumn, writeColumns, writeListView, densityRow, hasLabel, type EditedWithin, type HomeColumn, type HomeDensity, type HomeFilter, type LabelBook } from "./shell/home-ledger.ts";
-import { docKey, markOpened, markOwner, moveMarks, readLabelBook, readOpened, writeLabelBook } from "./shell/home-marks.ts";
+import { docKey, isJobKey, markKey, markOpened, markOwner, migrateMarkKeys, moveMarks, readLabelBook, readOpened, writeLabelBook } from "./shell/home-marks.ts";
+import { onAccountMarks, sendLabelChanges, sendOpened, syncAccountMarks } from "./shell/home-marks-account.ts";
 import { showHomeImport } from "./shell/home-import.ts";
 import { showHomeProjectAccess } from "./shell/home-project-access.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
@@ -379,7 +380,7 @@ import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings }
 import { plainLoadWords } from "./shell/load-failure.ts";
 import { takeOAuthIntent } from "./suite/oauth-intent.ts";
 import { showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
-import { refreshSuite, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
+import { onSuiteChange, refreshSuite, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
 import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transferUrl, listProjectCrossAppAssets, downloadSurveyAsset, usesSurveyPdf, type CrossAppAsset, type TransferTarget } from "./suite/suite-transfer.ts";
 import { fetchWalkTransfer, readWalkTransfer, walkTransferJobId, walkTransferNames, type WalkTransfer } from "./suite/walk-transfer.ts";
@@ -1173,8 +1174,15 @@ const homeExtras = {
   listWidth: { documents: 0, projects: 0 },
   labelsOpenFor: null as { keys: string[]; at: DOMRect; back: HTMLElement | null } | null,
 };
-/** This person's labels, read once per account and kept in memory if the browser keeps no storage. */
+/**
+ * This person's labels, keyed by job id (home-marks.ts markKey). Signed in, the
+ * Kal Voe account is the store and the book on this device is its copy
+ * (home-marks-account.ts); signed out, the device's guest book. Read once per
+ * account, and kept in memory if the browser keeps no storage.
+ */
 let labelCache: { owner: string; book: LabelBook } | null = null;
+/** The job list the old path keys were last moved to job ids for (home-marks.ts migrateMarkKeys), once per list. */
+let marksMigratedFor: { plots: readonly LandingPlot[]; jobs: unknown } | null = null;
 function labelBook(): LabelBook {
   const owner = markOwner(suiteState());
   if (labelCache?.owner !== owner) labelCache = { owner, book: readLabelBook(owner) };
@@ -1182,8 +1190,12 @@ function labelBook(): LabelBook {
 }
 function saveLabelBook(book: LabelBook): void {
   const owner = markOwner(suiteState());
+  const before = labelBook();
   labelCache = { owner, book };
-  if (!writeLabelBook(owner, book)) sayNow("This browser keeps no storage, so the labels last only for this visit.", "error");
+  const kept = writeLabelBook(owner, book);
+  const userId = suiteState().userId;
+  if (userId) void sendLabelChanges(userId, before, book);
+  else if (!kept) sayNow("This browser keeps no storage, so the labels last only for this visit.", "error");
 }
 
 /** The Project New Document makes its job in; null for New Project (KAL-907: both buttons show on Projects). */
@@ -1260,12 +1272,17 @@ function landingScope() {
     for (const doc of documents) if (doc.homeProjectId === local.id) doc.projectLabel = local.name;
   }
   const selectedProject = projects.find((project) => project.id === landingView.projectId);
-  // KAL-907 round 4: each document's labels and Last opened, this person's, from this device (home-marks.ts).
+  // KAL-907: each document's labels and Last opened, this person's, keyed by the job's own id: from the
+  // Kal Voe account when signed in (its copy on this device), else this device's book (home-marks.ts).
+  if (state.plotsListed && (marksMigratedFor?.plots !== state.plots || marksMigratedFor.jobs !== suiteState().jobs)) {
+    marksMigratedFor = { plots: state.plots, jobs: suiteState().jobs };
+    if (migrateMarkKeys(documents)) labelCache = null;
+  }
   const owner = markOwner(suiteState());
   const book = labelBook();
   const opened = readOpened(owner);
   for (const doc of documents) {
-    const key = docKey(doc);
+    const key = markKey(doc);
     doc.labels = book[key] ?? [];
     if (opened[key]) doc.openedAt = opened[key];
   }
@@ -1280,7 +1297,7 @@ function landingScope() {
       ? documents.filter((plot) => inDocsView(plot, docsView, sharing) && passesFilter({ projectKey: plot.homeProjectId, labels: plot.labels ?? [], modifiedAt: plot.modifiedAt }, filter))
       : documents.filter((plot) => plot.homeProjectId === landingView.projectId);
   // What the Filter offers: the projects that hold files ("Not in a project" for the ones in none) and the labels in use.
-  const labelsOf = new Map(documents.map((doc) => [docKey(doc), doc.labels ?? []] as const));
+  const labelsOf = new Map(documents.map((doc) => [markKey(doc), doc.labels ?? []] as const));
   const labelRows = labelCounts(labelsOf, [...labelsOf.keys()]);
   const filterProjects = [...projects]
     .filter((project) => project.count > 0 || filter.projects.includes(project.id))
@@ -1354,10 +1371,10 @@ async function openStored(path: string): Promise<PlotDocument> {
 }
 
 /** A new job file from a document: a fresh project id, no Kal Voe link (the copy is its own), in the job folder given. */
-async function saveCopy(document: PlotDocument, jobFolder: string, name: string): Promise<string> {
+async function saveCopy(document: PlotDocument, jobFolder: string, name: string, id: string = crypto.randomUUID()): Promise<string> {
   const now = new Date().toISOString();
   const { suite: _link, ...project } = document.project;
-  const copy: PlotDocument = { ...document, project: { ...project, id: crypto.randomUUID(), name, createdAt: now, updatedAt: now } };
+  const copy: PlotDocument = { ...document, project: { ...project, id, name, createdAt: now, updatedAt: now } };
   const reply = await api<{ path: string }>("/api/plots/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobFolder, document: copy, create: true }) });
   return reply.path;
 }
@@ -1460,10 +1477,24 @@ function moveCopyTo(paths: readonly string[], kind: "move" | "copy", project: { 
       const own = document.project.name;
       const name = taken.has(own.toLowerCase()) ? copyName(own, taken) : own;
       taken.add(name.toLowerCase());
-      const to = await saveCopy(kind === "move" ? { ...document, project: { ...document.project } } : document, folder, name);
+      // A move keeps the job's own id, so its labels and Last opened (keyed by it) stay with it; a job
+      // shared to a Kal Voe project takes a new id, as before, so its shared row is left alone, and its
+      // marks move to the new id (KAL-907).
+      const oldId = String(document.project.id ?? "").toLowerCase();
+      const newId = kind === "move" && !document.project.suite && isJobKey(oldId) ? document.project.id : crypto.randomUUID();
+      const to = await saveCopy(kind === "move" ? { ...document, project: { ...document.project } } : document, folder, name, newId);
       if (kind === "move") {
         await api("/api/plots/delete", { method: "POST", body: JSON.stringify({ path }) });
         moveMarks(path, to);
+        if (isJobKey(oldId) && newId.toLowerCase() !== oldId) {
+          moveMarks(oldId, newId.toLowerCase());
+          const book = labelBook();
+          if (book[oldId]) {
+            const next = { ...book, [newId.toLowerCase()]: book[oldId]! };
+            delete next[oldId];
+            saveLabelBook(next);
+          }
+        }
         forgetTab(path);
       }
     }
@@ -2506,7 +2537,7 @@ function paintLabelPopover(focusField = false): void {
   const book = labelBook();
   const known = allLabels(new Map(Object.entries(book)));
   const plots = landingScope().plots;
-  const names = open.keys.map((key) => plots.find((plot) => docKey(plot) === key)).filter((plot): plot is LandingPlot => Boolean(plot)).map((plot) => docName(plot));
+  const names = open.keys.map((key) => plots.find((plot) => markKey(plot) === key)).filter((plot): plot is LandingPlot => Boolean(plot)).map((plot) => docName(plot));
   const title = open.keys.length === 1 ? names[0] ?? "This document" : `${open.keys.length} documents`;
   const html = labelPopoverHtml({ title, known, on: (label) => open.keys.length > 0 && open.keys.every((key) => hasLabel(book[key], label)) });
   // Open already: only its insides change, in place, so its entry never plays again (P15).
@@ -3156,7 +3187,7 @@ function bindHomeExtras(): void {
     } else if (target.closest("[data-home-bulk-download]")) {
       void downloadHomeDocuments(selectedHomeDocs().map((plot) => plot.path));
     } else if (target.closest("[data-home-bulk-labels]")) {
-      openLabelPopover(selectedHomeDocs().map((plot) => docKey(plot)), target.closest<HTMLElement>("[data-home-bulk-labels]")!);
+      openLabelPopover(selectedHomeDocs().map((plot) => markKey(plot)), target.closest<HTMLElement>("[data-home-bulk-labels]")!);
     } else if (target.closest("[data-home-bulk-archive]")) {
       archiveWithUndo(selectedHomeDocs().map((plot) => plot.path));
     } else if (labelsKey && !target.closest("[data-home-label-layer]")) {
@@ -11339,8 +11370,14 @@ async function openJob(relativePath: string): Promise<void> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ path: relativePath }),
     });
-    // Home's Last opened, this person's, on this device (KAL-907 round 4).
-    markOpened(markOwner(suiteState()), relativePath);
+    // Home's Last opened, this person's, keyed by the job's own id: on this device, and in the
+    // Kal Voe account when signed in, on the server's clock (KAL-907).
+    {
+      const jobId = String(opened.document.project.id ?? "").toLowerCase();
+      const key = isJobKey(jobId) ? jobId : relativePath;
+      markOpened(markOwner(suiteState()), key);
+      void sendOpened(suiteState().userId, key);
+    }
     // A job opens with nothing picked, so the right panel starts on the Sheet.
     state.document = withoutPhoneSchedule(applyAction({ document: opened.document, action: { type: "clearSelection" } }));
     // Once per job: typed page numbers in notes are looked at after it is on screen (notes-live-pane.ts).
@@ -11634,6 +11671,25 @@ async function bootSteps(): Promise<void> {
   if (!(globalThis as { plotSuiteOff?: boolean }).plotSuiteOff) installClientErrorReporter(suiteRpc);
   const callback = new URL(window.location.href);
   const oauthError = new URLSearchParams(callback.hash.slice(1)).has("error") || callback.searchParams.has("error");
+  // KAL-907: labels and Last opened live in the Kal Voe account; bring them into step on sign-in and
+  // whenever the account's lists come back, and repaint Home with the account's copy.
+  onAccountMarks(() => {
+    labelCache = null;
+    if (!state.document) render();
+  });
+  // Read again each time the account's lists are read (sign-in, return to the tab, the minute's refresh),
+  // so a label added on another device shows here too.
+  let marksReadFor: unknown = null;
+  onSuiteChange((next) => {
+    if (!next.userId) {
+      marksReadFor = null;
+      void syncAccountMarks(null);
+    } else if (next.online && marksReadFor !== next.jobs) {
+      const again = marksReadFor !== null;
+      marksReadFor = next.jobs;
+      void syncAccountMarks(next.userId, { force: again });
+    }
+  });
   const suiteReady = startSuiteLanding({
     paint: () => render(),
     plots: () => state.plots,

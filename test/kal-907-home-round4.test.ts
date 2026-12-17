@@ -200,7 +200,8 @@ describe("3. Created, Last edited and Last opened: columns, sorts and Preview fa
     writePlot({ document: job, path: file, create: true, baseRevision: null });
     expect(inspectPlot(file).createdAt).toBe(job.project.createdAt);
     expect(readFileSync("src/demo/demo-api.ts", "utf8")).toContain("createdAt: document.project.createdAt,");
-    expect(main).toMatch(/markOpened\(markOwner\(suiteState\(\)\), relativePath\);/);
+    // Keyed by the job's own id since the account keeps it (KAL-907 follow-up); the path only for a job with none.
+    expect(main).toMatch(/const key = isJobKey\(jobId\) \? jobId : relativePath;\s*markOpened\(markOwner\(suiteState\(\)\), key\);\s*void sendOpened\(suiteState\(\)\.userId, key\);/);
     const store = memoryStore();
     markOpened("u1", "A/A.plt", "2026-12-16T10:00:00.000Z", store);
     markOpened("u2", "A/A.plt", "2026-12-01T10:00:00.000Z", store);
