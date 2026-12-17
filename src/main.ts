@@ -40,8 +40,10 @@ import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, 
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { openSaveJobTemplate } from "./shell/job-template-save.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTemplateStartHtml, pickedJobTemplate, pickHomeTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
+import { projectDropListHtml, readProjectOrder, writeProjectOrder } from "./shell/home.ts";
 import { accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
-import { docName, editedDate, formatSize, phoneMetaText } from "./shell/home-docs.ts";
+import { listProjectMembers } from "./suite/suite-account.ts";
+import { docName, editedDate, formatSize, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
 import { bindSwipeRows, isPhone as isPhoneHome, openDetailsSheet, pushBackLayer, showMenuHtml, type SwipeAction } from "./shell/home-phone.ts";
 import { previewSlotHtml } from "./shell/home-preview.ts";
 import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewCounts, inDocsView, PHONE_DEVICE_QUERY, previewPaneFits, readDocsView, toggleDocsNav, type DocsView } from "./shell/home-docs-nav.ts";
@@ -1438,26 +1440,34 @@ function openMoveCopy(paths: readonly string[], kind: "move" | "copy"): void {
   dialog.card.addEventListener("submit", (event) => {
     event.preventDefault();
     const id = dialog.card.querySelector<HTMLInputElement>("input[name=project]:checked")?.value ?? "";
-    const folder = localGroupFolder(id);
     const project = choices.find((each) => each.id === id);
-    if (!folder || !project) return;
+    if (!project || !localGroupFolder(id)) return;
     dialog.close();
-    void homeFileJob(kind === "move" ? "move these documents" : "copy these documents", async () => {
-      const taken = new Set(state.plots.filter((each) => jobFolderOf(each.path) === folder).map((each) => docName(each).toLowerCase()));
-      for (const path of paths) {
-        const document = await openStored(path);
-        const own = document.project.name;
-        const name = taken.has(own.toLowerCase()) ? copyName(own, taken) : own;
-        taken.add(name.toLowerCase());
-        const to = await saveCopy(kind === "move" ? { ...document, project: { ...document.project } } : document, folder, name);
-        if (kind === "move") {
-          await api("/api/plots/delete", { method: "POST", body: JSON.stringify({ path }) });
-          moveMarks(path, to);
-          forgetTab(path);
-        }
+    moveCopyTo(paths, kind, project);
+  });
+}
+
+/** Move or copy documents into a project kept on this device (the dialog, or a drop on a project). */
+function moveCopyTo(paths: readonly string[], kind: "move" | "copy", project: { readonly id: string; readonly name: string }): void {
+  const folder = localGroupFolder(project.id);
+  if (!folder || !paths.length) return;
+  const what = paths.length === 1 ? "1 document" : `${paths.length} documents`;
+  void homeFileJob(kind === "move" ? "move these documents" : "copy these documents", async () => {
+    const taken = new Set(state.plots.filter((each) => jobFolderOf(each.path) === folder).map((each) => docName(each).toLowerCase()));
+    for (const path of paths) {
+      if (kind === "move" && jobFolderOf(path) === folder) continue;
+      const document = await openStored(path);
+      const own = document.project.name;
+      const name = taken.has(own.toLowerCase()) ? copyName(own, taken) : own;
+      taken.add(name.toLowerCase());
+      const to = await saveCopy(kind === "move" ? { ...document, project: { ...document.project } } : document, folder, name);
+      if (kind === "move") {
+        await api("/api/plots/delete", { method: "POST", body: JSON.stringify({ path }) });
+        moveMarks(path, to);
+        forgetTab(path);
       }
-      return `${kind === "move" ? "Moved" : "Copied"} ${what} to ${project.name}`;
-    });
+    }
+    return `${kind === "move" ? "Moved" : "Copied"} ${what} to ${project.name}`;
   });
 }
 
@@ -1962,34 +1972,149 @@ function savedHomeProjects(): { id: string; name: string; count: number }[] {
 }
 
 function openNewHomeProject(): void {
-  const dialog = document.createElement("dialog");
-  dialog.className = "dialog home-import";
-  dialog.setAttribute("aria-label", "New project");
-  dialog.innerHTML = '<h2>New project</h2><form><label>Project name <input name="name" data-kind="name" required maxlength="120"></label><p role="status"></p><button type="button" class="p-btn">Cancel</button> <button class="p-btn is-primary">Create project</button></form>';
-  dialog.querySelector("button")!.onclick = () => dialog.close();
-  dialog.querySelector("form")!.onsubmit = (event) => {
-    event.preventDefault();
-    const name = dialog.querySelector("input")!.value.trim();
-    if (!name) return;
+  // Survey's DialogCard, not the browser's dialog (decision 15).
+  void homePrompt({ title: "New project", label: "Project name", value: "", confirm: "Create project", maxLength: 120, check: (value) => (value.trim() ? "" : "Give the project a name.") }).then((name) => {
+    const clean = name?.trim();
+    if (!clean) return;
     const id = `local:${crypto.randomUUID()}`;
     try {
-      localStorage.setItem(localProjectsKey, JSON.stringify([...savedHomeProjects(), { id, name, count: 0 }]));
+      localStorage.setItem(localProjectsKey, JSON.stringify([...savedHomeProjects(), { id, name: clean, count: 0 }]));
     } catch {
-      dialog.querySelector("p")!.textContent = "Plot couldn't save the project on this device.";
+      showHomeToast({ text: "Plot couldn't save the project on this device.", kind: "error" });
       return;
     }
-    dialog.close();
-    landingView.destination = "projects";
-    landingView.projectId = id;
-    landingView.query = "";
-    const url = new URL(window.location.href);
-    url.searchParams.set("project", id);
-    window.history.replaceState(null, "", url);
+    openHomeProject(id);
+  });
+}
+
+/** Rename a project kept on this device (its ⋮ menu). */
+function renameHomeProject(id: string): void {
+  const saved = savedHomeProjects();
+  const own = saved.find((entry) => entry.id === id);
+  const shown = landingScope().projects.find((project) => project.id === id);
+  if (!shown) return;
+  void homePrompt({ title: "Rename project", label: "Project name", value: shown.name, confirm: "Rename", maxLength: 120, check: (value) => (value.trim() ? "" : "Give the project a name.") }).then((name) => {
+    const clean = name?.trim();
+    if (!clean || clean === shown.name) return;
+    try {
+      const next = own ? saved.map((entry) => (entry.id === id ? { ...entry, name: clean } : entry)) : [...saved, { id, name: clean, count: shown.count }];
+      localStorage.setItem(localProjectsKey, JSON.stringify(next));
+    } catch {
+      showHomeToast({ text: "Plot couldn't rename the project.", kind: "error" });
+      return;
+    }
+    showHomeToast({ text: `Renamed to ${clean}` });
     render();
+  });
+}
+
+/** Delete a project kept on this device: only an empty one, after an in-app confirm. */
+function deleteHomeProject(id: string): void {
+  const shown = landingScope().projects.find((project) => project.id === id);
+  if (!shown) return;
+  if (shown.count > 0) {
+    showHomeToast({ text: `${shown.name} still holds ${shown.count === 1 ? "1 document" : `${shown.count} documents`}. Move or delete them first.` });
+    return;
+  }
+  void homeConfirm({ title: `Delete ${shown.name}?`, message: "The project is empty. This removes it from this device.", confirm: "Delete project", danger: true }).then((yes) => {
+    if (!yes) return;
+    try {
+      localStorage.setItem(localProjectsKey, JSON.stringify(savedHomeProjects().filter((entry) => entry.id !== id)));
+      writeProjectOrder(readProjectOrder().filter((each) => each !== id));
+    } catch {
+      showHomeToast({ text: "Plot couldn't delete the project.", kind: "error" });
+      return;
+    }
+    if (landingView.projectId === id) openHomeProject(null);
+    else render();
+    showHomeToast({ text: `Deleted ${shown.name}` });
+  });
+}
+
+let homeDragWatch = false;
+/**
+ * Drag on Home (P19, P60): a project's grip moves it up or down the list;
+ * a document dragged from a row shows the rail's drop list (Survey's
+ * ProjectDropList) and the Projects list takes it too; a drop moves it.
+ */
+function watchHomeDrag(): void {
+  if (homeDragWatch) return;
+  homeDragWatch = true;
+  const DOCS = "application/x-plot-docs";
+  const PROJECT = "application/x-plot-project";
+  let dragging: { kind: "docs"; paths: string[] } | { kind: "project"; id: string } | null = null;
+  const clear = () => {
+    dragging = null;
+    document.querySelector("[data-home-rail-drop]")?.remove();
+    document.querySelectorAll(".is-drop-target, .is-dragging").forEach((node) => node.classList.remove("is-drop-target", "is-dragging"));
   };
-  dialog.addEventListener("close", () => dialog.remove(), { once: true });
-  document.body.append(dialog);
-  dialog.showModal();
+  document.addEventListener("dragstart", (event) => {
+    if (state.document || !(event.target instanceof Element) || !event.dataTransfer) return;
+    const grip = event.target.closest<HTMLElement>("[data-home-project-grip]");
+    if (grip) {
+      dragging = { kind: "project", id: grip.dataset.homeProjectGrip ?? "" };
+      event.dataTransfer.setData(PROJECT, dragging.id);
+      event.dataTransfer.effectAllowed = "move";
+      grip.closest(".home-project-item")?.classList.add("is-dragging");
+      return;
+    }
+    const row = event.target.closest<HTMLElement>("li.home-row[data-home-doc]");
+    if (!row || isPhoneHome()) return;
+    const path = row.dataset.homeDoc ?? "";
+    const key = state.plots.find((plot) => plot.path === path);
+    const picked = key && homeExtras.selected.has(docKey(key)) ? state.plots.filter((plot) => homeExtras.selected.has(docKey(plot))).map((plot) => plot.path) : [path];
+    dragging = { kind: "docs", paths: picked };
+    event.dataTransfer.setData(DOCS, JSON.stringify(picked));
+    event.dataTransfer.effectAllowed = "move";
+    row.classList.add("is-dragging");
+    const side = document.querySelector<HTMLElement>(".home-side .home-nav");
+    if (side && !document.querySelector("[data-home-rail-drop]")) side.insertAdjacentHTML("afterend", projectDropListHtml(landingScope().projects));
+  });
+  const targetOf = (event: DragEvent) => {
+    const at = event.target instanceof Element ? event.target : null;
+    if (dragging?.kind === "docs") return at?.closest<HTMLElement>("[data-home-drop-project], .home-project-item") ?? null;
+    if (dragging?.kind === "project") return at?.closest<HTMLElement>(".home-project-item") ?? null;
+    return null;
+  };
+  document.addEventListener("dragover", (event) => {
+    const target = targetOf(event);
+    document.querySelectorAll(".is-drop-target").forEach((node) => { if (node !== target) node.classList.remove("is-drop-target"); });
+    if (!target) return;
+    const id = target.dataset.homeDropProject ?? target.dataset.homeProjectRow ?? "";
+    if (dragging?.kind === "docs" && !localGroupFolder(id)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    target.classList.add("is-drop-target");
+  });
+  document.addEventListener("drop", (event) => {
+    const target = targetOf(event);
+    const now = dragging;
+    if (!target || !now) return;
+    event.preventDefault();
+    const id = target.dataset.homeDropProject ?? target.dataset.homeProjectRow ?? "";
+    clear();
+    if (now.kind === "docs") {
+      const project = landingScope().projects.find((each) => each.id === id);
+      if (project && localGroupFolder(project.id)) moveCopyTo(now.paths, "move", project);
+      return;
+    }
+    if (now.id === id) return;
+    const ids = [...document.querySelectorAll<HTMLElement>("[data-home-project-row]")].map((node) => node.dataset.homeProjectRow ?? "").filter(Boolean);
+    const from = ids.indexOf(now.id);
+    const to = ids.indexOf(id);
+    if (from < 0 || to < 0) return;
+    ids.splice(from, 1);
+    ids.splice(to, 0, now.id);
+    writeProjectOrder(ids);
+    renderKeeping(`[data-home-project="${CSS.escape(now.id)}"]`);
+  });
+  document.addEventListener("dragend", clear);
+}
+
+/** Desktop rows drag (to a project); a phone's rows slide instead. */
+function markDraggableRows(): void {
+  if (isPhoneHome()) return;
+  document.querySelectorAll<HTMLElement>("li.home-row[data-home-doc]").forEach((row) => { row.draggable = true; });
 }
 
 function openHomeImport(storageOnly = false): void {
@@ -2859,6 +2984,21 @@ function syncDrillBack(): void {
   if (!drilled && unbackDrill) { const off = unbackDrill; unbackDrill = null; off(); }
 }
 
+/** The Preview's Team: each shared project's people, read once a visit and drawn in place (P56). */
+function fillHomeTeams(): void {
+  document.querySelectorAll<HTMLElement>("[data-home-team]").forEach((section) => {
+    const id = section.dataset.homeTeam ?? "";
+    if (!id || projectTeam(id) !== undefined) return;
+    setProjectTeam(id, "loading");
+    const me = suiteState().userId;
+    void listProjectMembers(id).then((members) => {
+      setProjectTeam(id, members.map((person) => ({ name: person.name, role: person.role, you: Boolean(me && person.userId === me), fill: avatarFill(person.userId || person.name), initials: accountInitials(person.name) })));
+    }).catch(() => setProjectTeam(id, "failed")).finally(() => {
+      document.querySelectorAll<HTMLElement>(`[data-home-team="${CSS.escape(id)}"]`).forEach((node) => { node.outerHTML = teamHtml(id); });
+    });
+  });
+}
+
 /** On a phone the Documents field says only "Search" (Survey's), its desktop words stay for the screen reader. */
 function phoneSearchWords(): void {
   if (!isPhoneHome()) return;
@@ -2878,6 +3018,9 @@ function bindHomeExtras(): void {
   bindPhoneRows();
   phoneSearchWords();
   syncDrillBack();
+  fillHomeTeams();
+  watchHomeDrag();
+  markDraggableRows();
   const layout = document.querySelector<HTMLElement>("[data-empty-desk] .landing-layout");
   if (!layout) return;
   layout.addEventListener("click", (event) => {
@@ -3215,6 +3358,16 @@ function bindHome(): void {
       void refreshJobTemplates();
     } else if (target?.closest("[data-home-project-back]")) {
       openHomeProject(null);
+    } else if (target?.closest("[data-home-project-rename]")) {
+      closeHomeMenus();
+      renameHomeProject(target.closest<HTMLElement>("[data-home-project-rename]")!.dataset.homeProjectRename ?? "");
+    } else if (target?.closest("[data-home-project-delete]")) {
+      closeHomeMenus();
+      deleteHomeProject(target.closest<HTMLElement>("[data-home-project-delete]")!.dataset.homeProjectDelete ?? "");
+    } else if (target?.closest("[data-home-project-access]")) {
+      closeHomeMenus();
+      const project = scope.projects.find((each) => each.id === target.closest<HTMLElement>("[data-home-project-access]")!.dataset.homeProjectAccess);
+      if (project) showHomeProjectAccess(project);
     } else if (view || project) {
       if (target?.closest("[data-home-section-item]")) setSectionOpen(false);
       // Another page leaves Select mode and shuts the Filter (KAL-907 round 4), Archive's too (round 5).

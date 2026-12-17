@@ -1488,13 +1488,13 @@
   -webkit-tap-highlight-color: transparent;
 }
 #app .home-section-btn::after { content: ""; position: absolute; inset-block: calc((100% - 44px) / 2); inset-inline: -6px; }
-.home-section-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-section-word { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #app .home-section-btn > .ic { flex: none; width: 20px; height: 20px; color: var(--ink-body); transition: color var(--motion-state) var(--ease-out), transform 120ms ease-out; }
 #app .home-section-btn > .ic path { stroke-width: 2; }
 @media (hover: hover) { #app .home-section-btn:hover > .ic { color: var(--ink); } }
 .home-section.is-open .home-section-btn > .ic { color: var(--ink); }
 #app .home-section-btn:active > .ic { transform: scale(0.88); }
-#app .home-section-btn:active > .home-section-label { opacity: 0.82; }
+#app .home-section-btn:active > .home-section-word { opacity: 0.82; }
 #app .home-section-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 .home-section-menu {
   position: absolute;
@@ -2942,3 +2942,41 @@
 
 /* Interaction P24: a dialog opened over Home (Share, Members) dims and blurs as Survey's DialogCard: 8px. */
 body:has(.desk-stack.is-landing) .dialog-backdrop { background: rgba(10, 10, 11, .6); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+
+/* P56: the Preview's Team (Survey's): 14px above, the 11px heading, rows 6px apart, a 22px picture, the name 12/600. */
+.home-preview-team { flex: none; margin-top: 14px; }
+.home-team-rows { display: grid; gap: 6px; margin-top: 8px; }
+.home-team-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.home-team-name { min-width: 0; overflow: hidden; color: var(--ink); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.home-team-role { flex: none; color: var(--ink-muted); font-size: 11px; }
+.home-team-note { margin: 0; color: var(--ink-muted); font-size: 12px; }
+.home-team-row.is-loading .home-avatar { background: var(--fill-2); }
+.home-team-bar { width: 96px; height: 10px; border-radius: 4px; background: var(--fill-2); }
+
+/* P60: a project row is Survey's (ProjectsFolderTree.jsx): the 28px grip where the folder was (it drags
+   the project up or down the list), the name 13/600 over its line, the ⋮ at the right with the menu. */
+.home-project-item { position: relative; }
+.home-project-item > .home-list-row .home-list-ic { visibility: hidden; }
+#app .home-project-item > .home-list-row { padding-right: 44px; }
+.home-list-grip { position: absolute; top: 0; bottom: 0; left: 16px; z-index: 1; display: grid; place-items: center; width: 28px; color: var(--ink-muted); cursor: grab; }
+.home-list-grip.is-still { cursor: default; opacity: .5; }
+.home-list-grip .ic { width: 14px; height: 14px; }
+@media (hover: hover) { .home-list-grip:not(.is-still):hover { color: var(--ink); } }
+#app .home-project-item > .home-project-more { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); }
+.home-project-item > .home-menu { top: calc(50% + 14px); right: 12px; }
+.home-project-item.is-dragging { opacity: .5; }
+.home-project-item.is-drop-target > .home-list-row { box-shadow: inset 0 0 0 2px var(--accent); }
+
+/* P19: a dragged document's drop list in the rail (Survey's ProjectDropList). */
+.home-rail-drop { margin: 12px 8px 0; padding: 6px; border: 1px dashed var(--edge); border-radius: 8px; background: var(--panel); animation: home-pop-in var(--motion-menu) var(--ease-out); }
+.home-rail-drop-head { padding: 4px 6px 6px; color: var(--ink-muted); font-size: 11px; font-weight: 600; }
+.home-rail-drop-row { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: 6px; color: var(--ink); font-size: 12px; }
+.home-rail-drop-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-rail-drop-row .ic { flex: none; color: var(--ink-muted); }
+.home-rail-drop-row.is-drop-target { background: var(--fill-2); box-shadow: inset 0 0 0 1px var(--accent); }
+.home-rail-drop-none { margin: 0; padding: 4px 6px; color: var(--ink-muted); font-size: 12px; }
+li.home-row.is-dragging { opacity: .5; }
+@media (max-device-width: 599px), (max-device-height: 599px) {
+  .home-list-grip { display: none; }
+  #app .home-project-item > .home-project-more { width: 44px; height: 44px; right: 4px; }
+}

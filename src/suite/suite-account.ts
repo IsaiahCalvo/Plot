@@ -73,7 +73,7 @@ export async function downloadSurveyPdf(projectId: string, documentId: string): 
   return data;
 }
 
-export async function listProjectMembers(projectId: string): Promise<{ name: string; role: string }[]> {
+export async function listProjectMembers(projectId: string): Promise<{ name: string; role: string; userId?: string }[]> {
   const db = suite();
   const [members, people] = await Promise.all([
     db.from("project_collaborators").select("user_id,email,role").eq("project_id", projectId).eq("status", "active"),
@@ -85,6 +85,7 @@ export async function listProjectMembers(projectId: string): Promise<{ name: str
   return (members.data ?? []).map((member) => ({
     name: names.get(member.user_id) || member.email || "Project member",
     role: member.role,
+    userId: member.user_id ?? undefined,
   }));
 }
 

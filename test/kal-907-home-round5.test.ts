@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { renderLandingDeskHtml, renderLandingResultsHtml, type LandingPlot } from "../src/sheet/chrome-ui.ts";
 import { archivePageHtml, bulkPaneHtml, docMenuHtml, docRowHtml, homeEmptyStateHtml, phoneMetaText, splitNameMiddle } from "../src/shell/home-docs.ts";
-import { accountInitials, accountMenuHtml, accountName, homeNavHtml, sectionSwitchHtml, setAccountMenu, setSectionMenu, tierLabel } from "../src/shell/home.ts";
+import { accountInitials, accountMenuHtml, accountName, homeNavHtml, orderedHomeProjects, projectDropListHtml, projectsHtml, sectionSwitchHtml, setAccountMenu, setSectionMenu, tierLabel } from "../src/shell/home.ts";
+import { setProjectTeam, teamHtml } from "../src/shell/home-docs.ts";
 import { bulkBarHtml } from "../src/shell/home-ledger.ts";
 import { fullSwipeThreshold, phoneShowLabel, settleSwipe, showMenuHtml, springAt, swipeOffset, SWIPE_ACTION_WIDTH } from "../src/shell/home-phone.ts";
 import { SURVEY_SYMBOLS as SYMBOLS } from "../src/shell/icons.ts";
@@ -218,5 +219,46 @@ describe("phone (decision 13)", () => {
   it("keeps the list results usable with the phone line", () => {
     const html = renderLandingResultsHtml([plot()], { sort: "saved", query: "" });
     expect(html).toContain("home-phone-line");
+  });
+});
+
+describe("projects and the Preview's team (P19, P56, P60)", () => {
+  const local = { id: "local:0f8fad5b-d9cb-469f-a165-70867728950e", name: "Tower", count: 2 };
+  const shared = { id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", name: "School", count: 1 };
+
+  it("draws Survey's project row: a grip, the name over its line and a ⋮ menu", () => {
+    const html = projectsHtml([local, shared]);
+    expect(html).toContain(`data-home-project-grip="${local.id}"`);
+    expect(html).toContain(`data-home-project-rename="${local.id}"`);
+    expect(html).toContain(`data-home-project-delete="${local.id}"`);
+    expect(html).toContain(`data-home-project-access="${shared.id}"`);
+    expect(html).not.toContain(`data-home-project-rename="${shared.id}"`);
+  });
+
+  it("keeps the order he dragged the projects into", () => {
+    expect(orderedHomeProjects([local, shared], [shared.id]).map((each) => each.id)).toEqual([shared.id, local.id]);
+    expect(main).toContain("writeProjectOrder(ids);");
+  });
+
+  it("shows a dragged document the projects it can move to, and moves it on a drop", () => {
+    const html = projectDropListHtml([local, shared]);
+    expect(html).toContain(`data-home-drop-project="${local.id}"`);
+    expect(html).not.toContain(shared.id);
+    expect(main).toContain('moveCopyTo(now.paths, "move", project)');
+  });
+
+  it("asks for a new project's name in the app's own dialog", () => {
+    expect(main).toMatch(/function openNewHomeProject\(\): void \{\s*\/\/[^\n]*\n\s*void homePrompt\(/);
+  });
+
+  it("lists the Team in the Preview of a file in a Kal Voe project, owner first, (you) after yours", () => {
+    setProjectTeam(shared.id, [
+      { name: "Sam Lee", role: "editor", you: true, fill: "#91d1d5", initials: "SL" },
+      { name: "Ada Byron", role: "owner", you: false, fill: "#ebb3ba", initials: "AB" },
+    ]);
+    const html = teamHtml(shared.id);
+    expect(html.indexOf("Ada Byron")).toBeLessThan(html.indexOf("Sam Lee (you)"));
+    expect(html).toContain('<span class="home-team-role">Owner</span>');
+    expect(html).toContain(">Team</h3>");
   });
 });

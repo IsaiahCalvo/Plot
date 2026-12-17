@@ -273,7 +273,7 @@ export function sectionSwitchHtml(selection: HomeDestination): string {
   const options = destinations.filter(([id]) => id !== current).map(([id, label, glyph]) =>
     `<button type="button" role="menuitem" tabindex="-1" data-home-view="${id}" data-home-section-item>${icon(glyph, 14)}<span>${label}</span></button>`).join("");
   return `<div class="home-section${sectionMenuOpen ? " is-open" : ""}" data-home-section>
-                  <button type="button" class="home-section-btn" data-home-section-btn aria-haspopup="menu" aria-expanded="${sectionMenuOpen}" aria-controls="home-section-menu">${icon("sMenu", 20)}<span class="home-section-label">${esc(title)}</span></button>
+                  <button type="button" class="home-section-btn" data-home-section-btn aria-haspopup="menu" aria-expanded="${sectionMenuOpen}" aria-controls="home-section-menu">${icon("sMenu", 20)}<span class="home-section-word">${esc(title)}</span></button>
                   <div id="home-section-menu" class="home-section-menu" role="menu" aria-label="Go to">${options}</div>
                 </div>`;
 }
@@ -371,13 +371,80 @@ export function matchingHomeProjects(projects: readonly HomeProject[], query = "
  * narrows it by name.
  */
 export function projectsHtml(projects: readonly HomeProject[], selectedId: string | null = null, query = ""): string {
-  const shown = matchingHomeProjects(projects, query);
+  const shown = orderedHomeProjects(matchingHomeProjects(projects, query));
   if (!shown.length && projects.length) return `<p class="landing-empty-note home-pad" role="status">No projects match your search.</p>`;
   return `<ul class="home-list" aria-label="Projects">
-    ${shown.map((project) => `
-      <li><button type="button" class="home-list-row" data-home-project="${esc(project.id)}" ${project.id === selectedId ? 'aria-current="true"' : ""}>
+    ${shown.map((project) => projectRowHtml(project, project.id === selectedId, !query.trim())).join("")}
+  </ul>`;
+}
+
+/**
+ * One project (Survey's ProjectsFolderTree row, KAL-907 round 5 P60): the
+ * 28px grip that drags it up or down the list (kept on this device), the
+ * name 13/600 over its 11px line, and the ⋮ with the project's menu: Rename
+ * and Delete for a project kept here, Share / Members for a Kal Voe one.
+ */
+function projectRowHtml(project: HomeProject, current: boolean, canReorder: boolean): string {
+  const local = Boolean(localGroupFolder(project.id));
+  const shared = isUuid(project.id);
+  const item = (glyph: IconName, label: string, attr: string, danger = false) =>
+    `<button type="button" role="menuitem" class="home-menu-item${danger ? " is-danger" : ""}" ${attr}>${icon(glyph, 14)}<span>${label}</span></button>`;
+  const items = [
+    local ? item("sEdit", "Rename", `data-home-project-rename="${esc(project.id)}"`) : "",
+    shared ? item("sUsers", "Share / Members", `data-home-project-access="${esc(project.id)}"`) : "",
+    local ? `${items_sep()}${item("sTrash", "Delete project", `data-home-project-delete="${esc(project.id)}"`, true)}` : "",
+  ].join("");
+  const grip = canReorder
+    ? `<span class="home-list-grip" draggable="true" data-home-project-grip="${esc(project.id)}" aria-hidden="true" title="Drag to reorder">${icon("sGrip", 14)}</span>`
+    : `<span class="home-list-grip is-still" aria-hidden="true">${icon("sGrip", 14)}</span>`;
+  const more = items
+    ? `<button type="button" class="home-icon-btn home-row-more home-project-more" data-home-menu aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(project.name)}" data-tip="More">${icon("sMore", 14)}</button><div class="home-menu" role="menu" aria-label="${esc(project.name)}" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span>${items}</div>`
+    : "";
+  return `
+      <li class="home-project-item" data-home-project-row="${esc(project.id)}">${grip}<button type="button" class="home-list-row" data-home-project="${esc(project.id)}" ${current ? 'aria-current="true"' : ""}>
         <span class="home-list-ic">${icon("sFolder", 16)}</span>
         <span class="home-list-text"><span class="home-list-name">${esc(project.name)}</span><span class="home-list-meta">${project.count} ${project.count === 1 ? "document" : "documents"}</span></span>
-      </button></li>`).join("")}
-  </ul>`;
+      </button>${more}</li>`;
+}
+
+function items_sep(): string {
+  return '<div class="home-menu-sep" role="separator"></div>';
+}
+
+/** The order he dragged the projects into, kept on this device; the rest follow, newest first. */
+export const PROJECT_ORDER_KEY = "plot.home.projectOrder.v1";
+export function readProjectOrder(): string[] {
+  try {
+    const raw = JSON.parse(globalThis.localStorage?.getItem(PROJECT_ORDER_KEY) ?? "[]");
+    return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+export function writeProjectOrder(ids: readonly string[]): void {
+  try {
+    globalThis.localStorage?.setItem(PROJECT_ORDER_KEY, JSON.stringify(ids));
+  } catch {
+    /* Private mode: the order lasts the visit. */
+  }
+}
+export function orderedHomeProjects(projects: readonly HomeProject[], order: readonly string[] = readProjectOrder()): HomeProject[] {
+  const at = new Map(order.map((id, index) => [id, index] as const));
+  return projects.map((project, index) => ({ project, index })).sort((a, b) => {
+    const x = at.get(a.project.id);
+    const y = at.get(b.project.id);
+    if (x !== undefined && y !== undefined) return x - y;
+    if (x !== undefined) return -1;
+    if (y !== undefined) return 1;
+    return a.index - b.index;
+  }).map(({ project }) => project);
+}
+
+/** The drop list a dragged document shows in the rail (Survey's ProjectDropList): the projects it can move to. */
+export function projectDropListHtml(projects: readonly HomeProject[]): string {
+  const local = projects.filter((project) => localGroupFolder(project.id));
+  return `<div class="home-rail-drop" data-home-rail-drop role="group" aria-label="Move to project">
+      <div class="home-rail-drop-head">Move to project</div>
+      ${local.length ? local.map((project) => `<div class="home-rail-drop-row" data-home-drop-project="${esc(project.id)}">${icon("sFolder", 14)}<span>${esc(project.name)}</span></div>`).join("") : '<p class="home-rail-drop-none">No projects on this device yet.</p>'}
+    </div>`;
 }

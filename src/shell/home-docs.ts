@@ -303,8 +303,8 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
     fact("Created", editedDate(plot.createdAt) || "—"),
     fact("Last opened", relativeTime(plot.openedAt) || "Not opened yet"),
     `<div><dt>Labels</dt><dd class="home-preview-labels">${labelCellHtml(docKey(plot), plot.labels ?? [], false, name)}</dd></div>`,
-    shared ? fact("Shared in", shared) : "",
   ].join("");
+  const team = shared && plot.share?.suite?.projectId ? teamHtml(plot.share.suite.projectId) : "";
   const share = input.suite && !plot.damage && !plot.remote
     ? `<button type="button" class="home-icon-btn home-preview-share" data-suite-share="${esc(plot.path)}" aria-label="${shared ? `Shared in ${esc(shared)}. Change sharing` : "Share"}" data-tip="Share">${icon("sShare", 16)}</button>`
     : "";
@@ -321,6 +321,7 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
           ${meta ? `<p class="home-preview-meta">${esc(meta)}</p>` : ""}
           ${picture}
           <dl class="home-facts">${facts}</dl>
+          ${team}
           <div class="home-preview-actions">
             ${plot.remote ? "" : `<button type="button" class="p-btn is-primary home-preview-open" data-home-open-picked="${esc(plot.path)}">Open file</button>`}
             ${share}
@@ -328,6 +329,34 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
           </div>
           <p class="home-preview-hint">Double-click a row to open it</p>
         </aside>`;
+}
+
+/** A Kal Voe project's people, read once per visit (Survey's documentTeamRows): owner first, then the rest. */
+export type TeamRow = { readonly name: string; readonly role: string; readonly you: boolean; readonly fill: string; readonly initials: string };
+const teams = new Map<string, readonly TeamRow[] | "loading" | "failed">();
+
+export function projectTeam(projectId: string): readonly TeamRow[] | "loading" | "failed" | undefined {
+  return teams.get(projectId);
+}
+
+export function setProjectTeam(projectId: string, rows: readonly TeamRow[] | "loading" | "failed"): void {
+  teams.set(projectId, Array.isArray(rows) ? [...rows].sort((a, b) => Number(b.role === "owner") - Number(a.role === "owner")) : rows);
+}
+
+/**
+ * The Preview's Team (Survey's, DocumentsLedger.jsx 1999-2008; KAL-907 round 5 P56): the 11px
+ * heading, then each person, a 22px picture and the name 12/600, "(you)" after yours and Owner
+ * in 11px beside the owner. Only a file in a Kal Voe project has a team; one kept on this device
+ * has none, as Survey's.
+ */
+export function teamHtml(projectId: string): string {
+  const rows = teams.get(projectId);
+  const body = Array.isArray(rows)
+    ? rows.map((person) => `<div class="home-team-row"><span class="home-avatar is-small" style="background-color:${esc(person.fill)}" aria-hidden="true">${esc(person.initials)}</span><span class="home-team-name">${esc(person.you ? `${person.name} (you)` : person.name)}</span>${person.role === "owner" && person.name !== "Owner" ? '<span class="home-team-role">Owner</span>' : ""}</div>`).join("")
+    : rows === "failed"
+      ? '<p class="home-team-note">Plot couldn\'t load the team.</p>'
+      : '<div class="home-team-row is-loading" aria-hidden="true"><span class="home-avatar is-small"></span><span class="home-team-bar"></span></div>';
+  return `<section class="home-preview-team" data-home-team="${esc(projectId)}"><h3 class="home-section-label">Team</h3><div class="home-team-rows">${body}</div></section>`;
 }
 
 /**
