@@ -31,7 +31,7 @@
      track's lines are named, so a button laid over a row finds its column.
      The list sets its own template inline (chrome-ui.ts ledgerLayout) as it
      narrows; this is the default set at full width. */
-  --home-doc-cols: [check-start] 32px [check-end] [thumb-start] 54px [thumb-end] [file-start] minmax(160px, 2fr) [file-end] [project-start] 120px [project-end] [opened-start] 108px [opened-end] [edited-start] 110px [edited-end] [size-start] 72px [size-end] [labels-start] 156px [labels-end] [more-start] 36px [more-end];
+  --home-doc-cols: [check-start] 32px [check-end thumb-start] 54px [thumb-end file-start] minmax(160px, 2fr) [file-end project-start] 120px [project-end opened-start] 108px [opened-end edited-start] 110px [edited-end size-start] 72px [size-end labels-start] 156px [labels-end more-start] 36px [more-end];
 }
 
 .home-shell .landing-layout {
