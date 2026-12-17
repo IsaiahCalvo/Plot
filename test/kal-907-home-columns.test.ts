@@ -112,7 +112,7 @@ describe("a row is Survey's row", () => {
 
 describe("Survey's grid, at every width, for the rows, the head and the skeleton", () => {
   it("uses one template for the head, the rows and the skeleton: Survey's homeLedgerColumns widths with named lines", () => {
-    expect(css).toContain("--home-doc-cols: [check-start] 32px [check-end] [thumb-start] 54px [thumb-end] [file-start] minmax(160px, 2fr) [file-end] [project-start] 120px");
+    expect(css).toContain("--home-doc-cols: [check-start] 32px [check-end thumb-start] 54px [thumb-end file-start] minmax(160px, 2fr) [file-end project-start] 120px");
     expect(css).toMatch(/\.home-doc-grid,\n#app \.home-doc-grid \{ grid-template-columns: var\(--home-doc-cols\); \}/);
     // The old fixed templates and their @container drops are gone: the list's width picks its columns (main.ts).
     expect(css).not.toContain("--home-grid-open");

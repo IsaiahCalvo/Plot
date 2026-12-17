@@ -120,7 +120,12 @@ export function homeLedgerColumns(input: { width?: number; visible?: readonly Ho
     ...keys.map((key) => [key, `${COLUMN_WIDTH[key]}px`] as const),
     ["more", "36px"],
   ] as const;
-  const template = tracks.map(([name, size]) => `[${name}-start] ${size} [${name}-end]`).join(" ");
+  // Neighbouring lines share one bracket ("[check-end thumb-start]"): two
+  // brackets in a row are not valid CSS, and the browser then drops the whole
+  // template and stacks every cell in one column.
+  const template = tracks
+    .map(([name, size], i) => `${i === 0 ? `[${name}-start] ` : ""}${size} [${name}-end${i < tracks.length - 1 ? ` ${tracks[i + 1]?.[0]}-start` : ""}]`)
+    .join(" ");
   return { keys, template };
 }
 
