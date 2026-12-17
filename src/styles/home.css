@@ -1125,7 +1125,7 @@
   border: 1px solid var(--hairline-mid);
   border-radius: 8px;
   background: var(--panel);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, .5);
+  box-shadow: var(--shadow-menu);
   overflow: hidden;
   animation: home-pop-in-up var(--motion-menu) var(--ease-out);
 }
@@ -1183,8 +1183,8 @@
   font: 600 12px var(--font-ui);
   cursor: pointer;
 }
-#app .home-signout-buttons > button.is-danger { border-color: color-mix(in srgb, var(--error) 75%, #000); background: color-mix(in srgb, var(--error) 75%, #000); color: #fff; }
-#app .home-signout-buttons > button.is-danger:hover { border-color: var(--error); background: var(--error); }
+#app .home-signout-buttons > button.is-danger { border-color: var(--danger-fill); background: var(--danger-fill); color: var(--on-danger); }
+#app .home-signout-buttons > button.is-danger:hover { border-color: var(--danger-fill-hover); background: var(--danger-fill-hover); }
 #app .home-signout-buttons > button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .home-profile-foot {
   display: flex;
@@ -1510,7 +1510,7 @@
   border: 1px solid var(--hairline-mid);
   border-radius: 8px;
   background: var(--panel);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, .5);
+  box-shadow: var(--shadow-menu);
   color: var(--ink);
   opacity: 0;
   visibility: hidden;
@@ -1564,7 +1564,7 @@
   border: 1px solid var(--hairline-mid);
   border-radius: 8px;
   background: var(--panel);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, .5);
+  box-shadow: var(--shadow-menu);
   overflow-y: auto;
   overscroll-behavior: contain;
   animation: home-pop-in var(--motion-menu) var(--ease-out);
@@ -1607,7 +1607,7 @@
   display: flex;
   align-items: flex-end;
   padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
-  background: rgba(10, 10, 11, .6);
+  background: var(--overlay);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   overscroll-behavior: contain;
@@ -1624,7 +1624,7 @@
   border: 1px solid var(--hairline-mid);
   border-radius: 8px;
   background: var(--panel);
-  box-shadow: 0 18px 54px rgba(0, 0, 0, .52);
+  box-shadow: var(--shadow-sheet);
   color: var(--ink);
   overscroll-behavior: contain;
   touch-action: pan-y;
@@ -1652,7 +1652,6 @@
 .home-details-actions .home-details-icon { width: auto !important; padding-inline: 8px; }
 .home-details-actions .home-details-icon::after { inset-inline: -9px; }
 .home-details-actions .home-details-icon > .ic { width: 18px; height: 18px; }
-.home-details-actions .home-details-icon[aria-disabled="true"] { opacity: .5; }
 
 /* Swipe (Survey's SwipeActionsRow.css): one block a side, parked off the row's edge, slid in with it. */
 .home-row[data-swipe-revealed] { overflow: clip; }
@@ -1680,7 +1679,7 @@
 }
 .home-swipe-layer[data-side="trailing"] { left: 100%; }
 .home-swipe-layer[data-side="leading"] { right: 100%; }
-.home-swipe-layer.is-danger { background: var(--error); color: #fff; }
+.home-swipe-layer.is-danger { background: var(--danger-fill); color: var(--on-danger); }
 .home-swipe-layer:focus { outline: none; }
 .home-swipe-layer:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 .home-swipe-anchor { position: absolute; top: 0; bottom: 0; width: 0; transform: translate3d(var(--swipe-anchor-x, 0px), 0, 0); }
@@ -2365,7 +2364,6 @@
 .home-filter-choice > input[type="radio"]:checked + .home-filter-mark > .home-filter-dot { opacity: 1; }
 .home-filter-choice > input:focus-visible + .home-filter-mark { outline: 2px solid var(--focus); outline-offset: 1px; }
 .home-filter-choice:has(input:focus-visible) { outline: 0; }
-.home-filter-choice:has(input:disabled) > input:checked + .home-filter-mark { opacity: .55; }
 .home-filter-choice-text { display: flex; flex-direction: column; min-width: 0; }
 .home-filter-choice-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-filter-choice-hint { margin: 0; padding: 0; color: var(--ink-muted); font-size: 11px; }
@@ -2453,7 +2451,7 @@
 }
 .home-empty-tile > .ic { width: 20px; height: 20px; }
 /* Survey's content colour for a document (utils/contentTypeColors.js). */
-.home-empty-tile.is-doc { color: #7ab7e6; }
+.home-empty-tile.is-doc { color: var(--content-doc); }
 .home-empty-words { display: flex; flex-direction: column; gap: 4px; max-width: 320px; }
 .home-empty-line { margin: 0; color: var(--ink); font-size: 13px; font-weight: 600; }
 .home-empty-line.is-plain { color: var(--ink-muted); font-weight: 400; }
@@ -2555,7 +2553,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(10, 10, 11, .6);
+  background: var(--overlay);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   font-family: var(--font-ui);
@@ -2571,7 +2569,7 @@
   border: 1px solid var(--hairline-mid);
   border-radius: 10px;
   background: var(--panel);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, .55);
+  box-shadow: var(--shadow-card);
   color: var(--ink);
   overflow: hidden;
   animation: home-dialog-in var(--motion-dialog) var(--ease-out);
@@ -2617,13 +2615,14 @@
   cursor: pointer;
   transition: background-color var(--motion-state) var(--ease-out), border-color var(--motion-state) var(--ease-out);
 }
-.home-dialog-btn:hover { background: var(--fill); }
-.home-dialog-btn:active { background: var(--pressed); transition: none; }
+/* The foot sits on the ground (--desk): its hover and press are the ground steps, which read in Light too. */
+.home-dialog-btn:hover { background: var(--hover-ground); }
+.home-dialog-btn:active { background: var(--pressed-ground); transition: none; }
 .home-dialog-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .home-dialog-btn.is-primary { border-color: var(--accent); background: var(--accent); color: var(--ink-inverse); }
 .home-dialog-btn.is-primary:hover { filter: brightness(1.08); }
-.home-dialog-btn.is-danger { border-color: color-mix(in srgb, var(--error) 75%, #000); background: color-mix(in srgb, var(--error) 75%, #000); color: #fff; }
-.home-dialog-btn.is-danger:hover { border-color: var(--error); background: var(--error); }
+.home-dialog-btn.is-danger { border-color: var(--danger-fill); background: var(--danger-fill); color: var(--on-danger); }
+.home-dialog-btn.is-danger:hover { border-color: var(--danger-fill-hover); background: var(--danger-fill-hover); }
 .home-dialog-label { display: block; margin-bottom: 6px; color: var(--ink-muted); font-size: 11px; user-select: none; }
 .home-dialog-field {
   display: block;
@@ -2734,7 +2733,7 @@
    surface-3; the pane 18px 24px on surface-1; sections 15/700 with 16px
    under, rows 12px labels over 13px values. */
 .rw-backdrop[data-rail-window-pop="settings"] {
-  background: rgba(10, 10, 11, .6);
+  background: var(--overlay);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   animation: home-scrim-in var(--motion-dialog) var(--ease-out);
@@ -2788,7 +2787,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-@media (hover: hover) { [data-rail-window-pop="settings"] .settings-tab:hover { background: var(--fill); color: var(--ink); } }
+@media (hover: hover) { [data-rail-window-pop="settings"] .settings-tab:hover { background: var(--hover-ground); color: var(--ink); } }
 [data-rail-window-pop="settings"] .settings-tab[aria-selected="true"],
 [data-rail-window-pop="settings"] .settings-tab[aria-selected="true"]:hover { background: var(--fill-2); color: var(--ink); font-weight: 500; }
 [data-rail-window-pop="settings"] .settings-panes { padding: 18px 24px; background: var(--desk); color: var(--ink); font: 400 13px/1.4 var(--font-ui); }
@@ -2846,9 +2845,9 @@
   transition: background-color var(--motion-state) var(--ease-out), border-color var(--motion-state) var(--ease-out);
 }
 .home-import-drop > .ic { flex: none; width: 19px; height: 19px; }
-@media (hover: hover) and (pointer: fine) { .home-import-drop:hover { background: var(--fill); } }
-.home-import-drop:active { background: var(--pressed); transition-duration: 0s; }
-.home-import-drop[data-dragging="true"] { border-color: var(--accent); outline: 2px solid var(--accent); background: var(--fill); }
+@media (hover: hover) and (pointer: fine) { .home-import-drop:hover { background: var(--hover-ground); } }
+.home-import-drop:active { background: var(--pressed-ground); transition-duration: 0s; }
+.home-import-drop[data-dragging="true"] { border-color: var(--accent); outline: 2px solid var(--accent); background: var(--accent-wash); }
 .home-import-drop:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (pointer: coarse), screen and (max-device-width: 599px) {
   .home-import .home-dialog-btn, .home-import-link input { min-height: 44px; }
@@ -2860,7 +2859,7 @@
 .home-bulk-count { color: var(--ink); font-size: 13px; font-weight: 600; }
 .home-bulk-stack { position: relative; flex: none; height: 180px; margin: 24px 20px 0 0; }
 .home-bulk-sheet { position: absolute; inset: 0; display: grid; place-items: center; }
-.home-bulk-sheet .home-thumb { width: auto; height: auto; max-width: 100%; max-height: 100%; border: 1px solid var(--hairline-mid); border-radius: 2px; background: var(--desk); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+.home-bulk-sheet .home-thumb { width: auto; height: auto; max-width: 100%; max-height: 100%; border: 1px solid var(--hairline-mid); border-radius: 2px; background: var(--desk); box-shadow: var(--shadow-lift); }
 .home-bulk-sheet .home-thumb > img { display: block; max-width: 100%; max-height: 170px; }
 .home-bulk-names { margin: 14px 0 0; padding: 0; list-style: none; color: var(--ink); font-size: 12px; line-height: 1.6; }
 .home-bulk-names > li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2942,7 +2941,7 @@
 #app .home-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: none; }
 
 /* Interaction P24: a dialog opened over Home (Share, Members) dims and blurs as Survey's DialogCard: 8px. */
-body:has(.desk-stack.is-landing) .dialog-backdrop { background: rgba(10, 10, 11, .6); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+body:has(.desk-stack.is-landing) .dialog-backdrop { background: var(--overlay); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 
 /* P56: the Preview's Team (Survey's): 14px above, the 11px heading, rows 6px apart, a 22px picture, the name 12/600. */
 .home-preview-team { flex: none; margin-top: 14px; }
@@ -2981,3 +2980,22 @@ li.home-row.is-dragging { opacity: .5; }
   .home-list-grip { display: none; }
   #app .home-project-item > .home-project-more { width: 44px; height: 44px; right: 4px; }
 }
+
+/* The interaction-states guard (SUITE-RULES "One look for every control"): every Home control
+   that rounds 4-5 added has a hover and a pressed look, from the theme's own steps, and a
+   control that can't be used dims its ink, never the whole control. */
+@media (hover: hover) and (pointer: fine) {
+  #app .home-show-btn:hover:not(:active) .home-show-visual { background: var(--hover-ground); }
+  .home-swipe-layer:hover { background: color-mix(in srgb, var(--ink) 70%, var(--panel)); }
+  .home-swipe-layer.is-danger:hover { background: var(--danger-fill-hover); }
+  #app .home-tile-main:hover { background: transparent; }
+}
+.home-swipe-layer:active { background: color-mix(in srgb, var(--ink) 64%, var(--panel)); }
+.home-swipe-layer.is-danger:active { background: var(--danger-fill-press); }
+.home-filter-choice:active:not(:has(input:disabled)) { background: var(--pressed); }
+.home-pick-row:active { background: var(--pressed); }
+#app .home-tile:active:not(.is-remote) { border-color: var(--edge); }
+#app .home-tile-main:active { background: transparent; }
+.home-list-grip:not(.is-still):active { color: var(--ink); cursor: grabbing; }
+.home-details-actions .home-details-icon[aria-disabled="true"] { color: var(--ink-off); }
+.home-filter-choice:has(input:disabled) > input:checked + .home-filter-mark { border-color: var(--ink-off); background: var(--ink-off); }

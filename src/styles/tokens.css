@@ -96,7 +96,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
      --fill is one level off --desk in light, too close to see as a hover. */
   --hover-ground: #ebebeb;
   --pressed-ground: #e0e0e0;
-  --hairline: #f0f0f0;
+  --hairline: #ececec; /* line: Survey's light border (theme-light.md, 2026-12-17) */
   --hairline-mid: #ececec; /* line */
   --hairline-strong: #d4d4d4; /* line-strong */
   --edge: #8a8a8f; /* edge */
@@ -178,9 +178,18 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --shadow-dialog: 0 0 0 1px #0000000f, 0 24px 60px #00000038;
   --shadow-popover: var(--shadow-float);
   --shadow-paper: 0 0 0 0.5px #00000014, 0 1px 3px #0000000f, 0 4px 16px #00000014;
+  /* Home's own drops (KAL-907): a menu or popover that already has its line border, a phone
+     sheet, a dialog card, a picked-up page. Survey's light drops (its --shadow-popover,
+     --shadow-sheet, --shadow-dialog and --shadow-color in Light), soft on a light ground. */
+  --shadow-menu: 0 12px 28px rgba(0, 0, 0, 0.12);
+  --shadow-sheet: 0 18px 54px rgba(0, 0, 0, 0.1);
+  --shadow-card: 0 24px 60px rgba(0, 0, 0, 0.16);
+  --shadow-lift: 0 6px 18px rgba(0, 0, 0, 0.12);
+  /* Survey's content colour for a document (utils/contentTypeColors.js); in Light, Survey's Home blue. */
+  --content-doc: #2f6aa3;
   /* The grey behind a dialog: deep enough that the panels under a wide dialog read as set back, not as
      its own words cut off at its edge (the terminal editor, Isaiah, 2026-11-17). Survey's light scrim. */
-  --overlay: rgba(20, 20, 22, 0.32);
+  --overlay: rgba(19, 19, 21, 0.32); /* Survey's light --overlay-scrim */
   --scrim-canvas: color-mix(in srgb, var(--desk) 58%, transparent);
 
   /* Glyphs the schedule grid paints as background pictures. A picture cannot read a
@@ -273,6 +282,11 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --shadow-dialog: 0 0 0 1px #2c2c2f, 0 24px 60px #0000008c;
   --shadow-popover: var(--shadow-float);
   --shadow-paper: 0 0 0 0.5px #00000066, 0 1px 3px #00000059, 0 4px 16px #00000066;
+  --shadow-menu: 0 12px 28px rgba(0, 0, 0, 0.5);
+  --shadow-sheet: 0 18px 54px rgba(0, 0, 0, 0.52);
+  --shadow-card: 0 24px 64px rgba(0, 0, 0, 0.55);
+  --shadow-lift: 0 6px 18px rgba(0, 0, 0, 0.35);
+  --content-doc: #7ab7e6;
   --overlay: rgba(10, 10, 11, 0.6); /* Survey suite --overlay-scrim */
   --scrim-canvas: color-mix(in srgb, var(--desk) 58%, transparent);
 

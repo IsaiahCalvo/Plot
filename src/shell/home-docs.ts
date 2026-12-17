@@ -2,7 +2,7 @@ import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { icon } from "./icons.ts";
 import { previewSlotHtml, rowIconThumbHtml, rowThumbHtml } from "./home-preview.ts";
 import { checkBoxHtml, DEFAULT_COLUMNS, headCheckState, homeLedgerColumns, labelCellHtml, relativeTime, type HomeColumn, type HomeDensity } from "./home-ledger.ts";
-import { docKey } from "./home-marks.ts";
+import { docKey, markKey } from "./home-marks.ts";
 
 /**
  * Home's Documents ledger, built as Survey's (src/home/DocumentsLedger.jsx,
@@ -149,7 +149,7 @@ export function phoneMetaText(plot: LandingPlot, sort: string): string {
 function rowOverlaysHtml(plot: LandingPlot, look: RowLook): string {
   const name = docName(plot);
   const check = look.selectMode ? checkBoxHtml({ state: look.checked ? "true" : "false", label: `Select ${name}`, attr: `data-home-check="${esc(docKey(plot))}"` }) : "";
-  const labels = look.keys.includes("labels") ? labelCellHtml(docKey(plot), plot.labels ?? [], look.density === "compact", name) : "";
+  const labels = look.keys.includes("labels") ? labelCellHtml(markKey(plot), plot.labels ?? [], look.density === "compact", name) : "";
   return `${check ? `<span class="home-row-check">${check}</span>` : ""}${labels ? `<span class="home-row-labels">${labels}</span>` : ""}`;
 }
 
@@ -183,7 +183,7 @@ export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" 
     withOpen && onDevice ? row("sDoc", "Open", `data-open-path="${path}"`) : "",
     damaged ? "" : row("sEdit", "Rename", `data-home-rename="${path}"`),
     damaged ? "" : row("sDuplicate", "Duplicate", `data-home-duplicate="${path}"`),
-    row("sTag", (plot.labels ?? []).length ? "Edit labels…" : "Add label…", `data-home-labels="${esc(docKey(plot))}"`),
+    row("sTag", (plot.labels ?? []).length ? "Edit labels…" : "Add label…", `data-home-labels="${esc(markKey(plot))}"`),
     damaged ? "" : row("sDownload", "Download", `data-home-download="${path}"`),
     damaged ? "" : (["survey", "walkthru"] as const).map((target) => row(null, `Send to ${target === "survey" ? "Survey" : "Walkthru"}`, `data-home-send="${target}" data-path="${path}"`)).join(""),
     input.suite && !damaged ? row("sShare", "Share", `data-suite-share="${path}"`) : "",
@@ -244,7 +244,7 @@ export function docRemoteRowHtml(plot: LandingPlot, look: RowLook = DEFAULT_LOOK
               <span class="home-c-file landing-row-name"><span class="landing-row-title">${esc(name)}</span>${plot.remote?.available ? "" : `<span class="home-row-note">File pending</span>`}</span>
               ${look.keys.map((key) => columnCellHtml(key, plot, look)).join("")}
               <span class="home-c-more"></span>
-            </div>${look.keys.includes("labels") ? `<span class="home-row-labels">${labelCellHtml(docKey(plot), plot.labels ?? [], look.density === "compact", name)}</span>` : ""}${copy}
+            </div>${look.keys.includes("labels") ? `<span class="home-row-labels">${labelCellHtml(markKey(plot), plot.labels ?? [], look.density === "compact", name)}</span>` : ""}${copy}
           </li>`;
 }
 
@@ -302,7 +302,7 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
     fact("Last edited", editedDate(plot.modifiedAt) || "—"),
     fact("Created", editedDate(plot.createdAt) || "—"),
     fact("Last opened", relativeTime(plot.openedAt) || "Not opened yet"),
-    `<div><dt>Labels</dt><dd class="home-preview-labels">${labelCellHtml(docKey(plot), plot.labels ?? [], false, name)}</dd></div>`,
+    `<div><dt>Labels</dt><dd class="home-preview-labels">${labelCellHtml(markKey(plot), plot.labels ?? [], false, name)}</dd></div>`,
   ].join("");
   const team = shared && plot.share?.suite?.projectId ? teamHtml(plot.share.suite.projectId) : "";
   const share = input.suite && !plot.damage && !plot.remote

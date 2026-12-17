@@ -9,7 +9,9 @@
  * over it. The app's first paint replaces #app, and this with it.
  *
  * Plain values, not the app's tokens: this file loads before the app's own
- * styles. Plot is dark only, as Survey (decision 3); the suite greys.
+ * styles. Dark is the default, as Survey; a saved Light (or Match system on a
+ * light system) sets data-theme="light" first (appearance-boot.js), and the
+ * light greys at the foot of this file take over: the suite greys either way.
  */
 .boot-frame {
   position: fixed;
@@ -49,7 +51,7 @@
 
 .boot-brand { width: 54px; height: 13px; margin: 4px 0 22px; border-radius: 3px; background: rgba(232, 231, 226, .12); }
 .boot-nav { height: 28px; border-radius: 6px; background: linear-gradient(rgba(232, 231, 226, .07), rgba(232, 231, 226, .07)) 8px 50% / 60% 9px no-repeat; }
-.boot-nav:first-of-type { background-color: #2c2c2f; }
+.boot-brand + .boot-nav { background-color: #2c2c2f; }
 .boot-side-foot { display: flex; flex-direction: column; margin-top: auto; }
 .boot-chip { display: flex !important; align-items: center; gap: 7px; margin-top: 10px; padding: 14px 6px 4px; border-top: 1px solid #2c2c2f; }
 .boot-face { flex: none; width: 24px; height: 24px; border-radius: 50%; background: rgba(232, 231, 226, .1); }
@@ -84,4 +86,29 @@
   .boot-frame-card { border: 0; background: transparent; }
   .boot-row { display: block !important; height: 64px; margin-bottom: 8px; border: 1px solid #2c2c2f; border-radius: 8px; background: #1c1c1e; }
   .boot-row > span { display: none; }
+}
+
+/* Light (Appearance: Light, or Match system on a light system): the suite's light greys (tokens.css). */
+html[data-theme="light"] .boot-frame { background: #f4f4f6; }
+html[data-theme="light"] .boot-tabs { border-bottom-color: #ececec; background: #f4f4f6; }
+html[data-theme="light"] .boot-tab { border-right-color: #ececec; border-top-color: #0062e6; background: #ffffff; }
+html[data-theme="light"] .boot-frame-side { border-right-color: #ececec; }
+html[data-theme="light"] .boot-brand,
+html[data-theme="light"] .boot-title { background: rgba(19, 19, 19, .1); }
+html[data-theme="light"] .boot-nav { background-image: linear-gradient(rgba(19, 19, 19, .07), rgba(19, 19, 19, .07)); }
+html[data-theme="light"] .boot-brand + .boot-nav { background-color: #ebebeb; }
+html[data-theme="light"] .boot-chip { border-top-color: #ececec; }
+html[data-theme="light"] .boot-face { background: rgba(19, 19, 19, .08); }
+html[data-theme="light"] .boot-who,
+html[data-theme="light"] .boot-count { background: rgba(19, 19, 19, .07); }
+html[data-theme="light"] .boot-search { border-color: #8a8a8f; }
+html[data-theme="light"] .boot-frame-card { border-color: #ececec; background: #ffffff; }
+html[data-theme="light"] .boot-cols,
+html[data-theme="light"] .boot-row { border-bottom-color: #ececec; }
+html[data-theme="light"] .boot-thumb { border-color: #ececec; background: #f4f4f6; }
+html[data-theme="light"] .boot-name { background: rgba(19, 19, 19, .09); }
+html[data-theme="light"] .boot-cell { background: rgba(19, 19, 19, .05); }
+@media (max-device-width: 599px), (max-device-height: 599px) {
+  html[data-theme="light"] .boot-frame-card { background: transparent; }
+  html[data-theme="light"] .boot-row { border-color: #ececec; background: #ffffff; }
 }

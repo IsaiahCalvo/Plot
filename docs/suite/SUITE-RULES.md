@@ -231,8 +231,10 @@ token, then use it everywhere. When an app adds one, fill it in here.
 ## One colour set: shared greys, one accent per app
 
 Owner, 2026-11-23: all three apps use the same greys. Only the accent
-differs, one per app. Owner, 2026-11-24: Survey and Walkthru are dark only;
-Plot alone has a light mode and a dark mode.
+differs, one per app. Owner, 2026-12-17 (KAL-907 follow-up): all three apps
+have the same Appearance setting, Light, Dark or Match system, dark until the
+user picks. This replaces the 2026-11-24 rule that made Survey and Walkthru
+dark only.
 
 - **Plot: blue**, close to Rayon's.
 - **Walkthru: coral**, as it has always been.
@@ -333,11 +335,12 @@ alone.
 
 ### Light and dark
 
-- Survey and Walkthru are dark only (owner 2026-11-24). They have no
-  light mode and no Appearance setting. The rest of this list is for Plot.
-- Plot has one setting, **Appearance**: Light, Dark, or Match system.
-  It is saved on the device, not on the account. Until the user picks, Plot
-  opens dark, the look Survey and Walkthru have (owner 2026-12-16).
+- Every app has one setting, **Appearance**, in Settings > General: Light,
+  Dark, or Match system, in those words (owner 2026-12-17). It is saved on
+  the device, not on the account, under the one key `kalvoe.appearance`
+  (values `light`, `dark`, `system`). Until the user picks, every app opens
+  dark. Plot reads its older `plot.appearance` once and moves it to the
+  shared key.
 - The choice sits on `<html>` as `data-theme="light"` or
   `data-theme="dark"`, with `color-scheme` set to match. Colour names take
   their values from that one attribute. A component never asks which mode

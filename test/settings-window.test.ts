@@ -22,24 +22,32 @@ describe("the Settings window", () => {
     expect(html).toMatch(/aria-selected="true" tabindex="0" data-settings-tab="general"/);
   });
 
-  it("General, signed in: Profile with the email, then Account with Sign out (no Appearance: dark only)", () => {
+  it("General, signed in: Profile with the email, Appearance, then Account with Sign out", () => {
     const html = generalHtml({ available: true, email: "isaiah@example.com" });
-    expect(titles(html)).toEqual(["Profile", "Account"]);
+    expect(titles(html)).toEqual(["Profile", "Appearance", "Account"]);
     expect(html).toContain("isaiah@example.com");
     expect(html).toContain('data-settings-act="sign-out"');
   });
 
   it("General, signed out: Not signed in with Sign in, and no Account section", () => {
     const html = generalHtml({ available: true, email: null });
-    expect(titles(html)).toEqual(["Profile"]);
+    expect(titles(html)).toEqual(["Profile", "Appearance"]);
     expect(html).toContain("Not signed in");
     expect(html).toContain('data-settings-act="sign-in"');
     expect(html).not.toContain("sign-out");
   });
 
-  it("holds no Appearance choice: Plot is dark only, as Survey (KAL-907 round 5, decision 3)", () => {
+  it("General holds Appearance: Light, Dark and Match system, the suite's words (owner 2026-12-17)", () => {
     const html = generalHtml({ available: false, email: null });
-    expect(html).not.toContain("data-appearance");
+    expect(html).toMatch(/data-appearance="light"[^>]*>Light</);
+    expect(html).toMatch(/data-appearance="dark"[^>]*>Dark</);
+    expect(html).toMatch(/data-appearance="system"[^>]*>Match system</);
+    expect(html).toContain('role="group" aria-labelledby="settings-appearance"');
+    expect(html).toContain("Saved on this device.");
+    // Inside the round-5 Settings shell, in the General pane.
+    const shell = settingsWindowHtml();
+    const general = shell.slice(shell.indexOf('data-settings-pane="general"'), shell.indexOf('data-settings-pane="drawing"'));
+    expect(general).toContain('data-appearance="system"');
   });
 
   it("Drawing holds the minimap, Tool sets and Keyboard shortcuts", () => {

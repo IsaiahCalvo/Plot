@@ -252,13 +252,14 @@ describe("narrow windows follow Survey's rules", () => {
 });
 
 describe("Plot opens in Survey's dark look", () => {
-  it("is dark only (KAL-907 round 5, decision 3): an old Light or Match system pick paints dark", () => {
+  it("is dark until the user picks; a Light or Match system pick is kept (owner 2026-12-17: the choice stays)", () => {
     expect(readAppearance(null)).toBe("dark");
-    expect(readAppearance("light")).toBe("dark");
-    expect(readAppearance("system")).toBe("dark");
+    expect(readAppearance("light")).toBe("light");
+    expect(readAppearance("system")).toBe("system");
     expect(savedAppearance()).toBe("dark");
     const boot = readFileSync("public/appearance-boot.js", "utf8");
-    expect(boot).toContain('document.documentElement.setAttribute("data-theme", "dark");');
+    expect(boot).toContain('var theme = "dark";');
+    expect(boot).toContain('if (choice === "light" || (choice === "system" && !matchMedia("(prefers-color-scheme: dark)").matches)) theme = "light";');
   });
 
 });

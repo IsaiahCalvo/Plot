@@ -1,22 +1,49 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { appearanceRowHtml, APPEARANCE_KEY, readAppearance, themeFor } from "../src/shell/appearance.ts";
+import { appearanceRowHtml, APPEARANCE_KEY, LEGACY_APPEARANCE_KEY, migrateAppearance, readAppearance, themeFor } from "../src/shell/appearance.ts";
 
 // Appearance (KAL-663, docs/suite/SUITE-RULES.md "Light and dark"): Light, Dark or Match system,
-// saved on the device, set before the first paint, and dark until he picks: Survey's and Walkthru's look
-// (owner 2026-12-16, KAL-907 round 3).
+// saved on the device under the suite's one key, set before the first paint, and dark until he picks.
+// Owner 2026-12-17 (KAL-907 follow-up): the theme choices match across Survey, Walkthru and Plot; none is cut.
 
 const read = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 describe("the Appearance choice", () => {
-  it("is dark only, as Survey and Walkthru (KAL-907 round 5): an old Light or Match system pick paints dark", () => {
+  it("opens dark until he picks, and for a word it does not know; a saved Light or Match system wins", () => {
     expect(readAppearance(null)).toBe("dark");
     expect(readAppearance(undefined)).toBe("dark");
     expect(readAppearance("")).toBe("dark");
     expect(readAppearance("sepia")).toBe("dark");
     expect(readAppearance("dark")).toBe("dark");
-    expect(readAppearance("light")).toBe("dark");
-    expect(readAppearance("system")).toBe("dark");
+    expect(readAppearance("light")).toBe("light");
+    expect(readAppearance("system")).toBe("system");
+  });
+
+  it("is saved under the suite's one key, kalvoe.appearance, as Survey and Walkthru", () => {
+    expect(APPEARANCE_KEY).toBe("kalvoe.appearance");
+    expect(LEGACY_APPEARANCE_KEY).toBe("plot.appearance");
+  });
+
+  it("moves Plot's old plot.appearance to the shared key once; a word already shared wins", () => {
+    const store = (seed: Record<string, string>) => {
+      const map = new Map(Object.entries(seed));
+      return { map, getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v), removeItem: (k: string) => void map.delete(k) };
+    };
+    const old = store({ "plot.appearance": "light" });
+    migrateAppearance(old);
+    expect(old.map.get("kalvoe.appearance")).toBe("light");
+    expect(old.map.has("plot.appearance")).toBe(false);
+    const both = store({ "plot.appearance": "light", "kalvoe.appearance": "system" });
+    migrateAppearance(both);
+    expect(both.map.get("kalvoe.appearance")).toBe("system");
+    expect(both.map.has("plot.appearance")).toBe(false);
+    const junk = store({ "plot.appearance": "sepia" });
+    migrateAppearance(junk);
+    expect(junk.map.has("kalvoe.appearance")).toBe(false);
+    expect(junk.map.has("plot.appearance")).toBe(false);
+    const none = store({});
+    migrateAppearance(none);
+    expect(none.map.size).toBe(0);
   });
 
   it("paints light or dark, and Match system follows the system", () => {
@@ -52,16 +79,19 @@ describe("the mode is set before the first paint", () => {
     });
   }
 
-  it("appearance-boot.js sets data-theme dark before the first paint, whatever was saved (dark only)", () => {
+  it("appearance-boot.js sets data-theme from the shared word (then Plot's old one), dark until he picks", () => {
     const boot = read("public/appearance-boot.js");
-    expect(boot).not.toContain(`localStorage.getItem("${APPEARANCE_KEY}")`);
-    expect(boot).toContain('document.documentElement.setAttribute("data-theme", "dark")');
+    expect(boot).toContain(`localStorage.getItem("${APPEARANCE_KEY}")`);
+    expect(boot).toContain(`if (choice === null) choice = localStorage.getItem("${LEGACY_APPEARANCE_KEY}")`);
+    expect(boot).toContain('var theme = "dark"');
+    expect(boot).toContain('choice === "light"');
+    expect(boot).toContain('document.documentElement.setAttribute("data-theme", theme)');
   });
 
   for (const page of ["demo.html"]) {
-    it(`${page} sets data-theme dark in the head (dark only)`, () => {
+    it(`${page} sets data-theme in the head, from the same saved word`, () => {
       const html = read(page);
-      const script = html.indexOf('var theme = "dark"');
+      const script = html.indexOf(`localStorage.getItem("${APPEARANCE_KEY}")`);
       expect(script).toBeGreaterThan(-1);
       expect(html).toContain('document.documentElement.setAttribute("data-theme", theme)');
       expect(html).toContain('var theme = "dark"');
