@@ -336,6 +336,7 @@ import { editBarHtml, LEAVE_MODE_CODE, provideViewLock } from "./sheet/edit-mode
 import { nextFloor, sheetHost } from "./sheet/sheet-manage.ts";
 import { sheetIdAfter } from "./document/sheet-actions.ts";
 import { bindHistoryPanel, historyJump } from "./sheet/history-panel.ts";
+import { amendKeepingLate, settleTopStep } from "./document/late-pages.ts";
 import { writeXlsxSheet } from "./document/xlsx.ts";
 import { bindMarkupsPanel, markupsSummaryRows } from "./sheet/markups-panel.ts";
 import { bindLinksPanel, showLinkedDevice } from "./sheet/links-panel.ts";
@@ -1118,9 +1119,7 @@ function settleLatePages(): boolean {
   lateFrom = null;
   const settled = settleDragPages(before, from);
   // The undo step keeps the settled job too, so Undo back to it shows no stale Sheet tab.
-  const top = history.current();
-  if (top === before) history.amendCurrent(settled);
-  else if (top && lateDocs.has(top)) history.amendCurrent(settleDragPages(top, lateDocs.get(top)));
+  settleTopStep(history, lateDocs, before, settled, settleDragPages);
   if (settled === before) return false;
   // A first Block of a kind brings its Pages (riser, details, schedule). Say which, so the set
   // doesn't grow from 4 Pages to 11 with no word (real-user audit, Nov 17).
@@ -4205,7 +4204,7 @@ function settleNotesTo(
   const current = history.current();
   if (next !== doc && current && findSheet(current, sheetId)) {
     try {
-      history.amendCurrent(applyAction({ document: current, action: move }));
+      amendKeepingLate(history, lateDocs, applyAction({ document: current, action: move }));
     } catch {
       // A step without this Sheet's notes keeps what it had.
     }
@@ -4306,7 +4305,8 @@ function keepTagSpotsNow(): void {
     return kept ? { ...device, tagKept: kept } : device;
   });
   state.document = { ...doc, devices };
-  history.amendCurrent({ ...current, devices });
+  // The step keeps its owed Pages owed, or the save lays them out on screen only (KAL-956).
+  amendKeepingLate(history, lateDocs, { ...current, devices });
 }
 
 /**
@@ -6893,7 +6893,7 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
       });
       // The step keeps the Device picked, as the desk shows it: Redo of the drop left the pick on
       // the Device placed before it, so Delete after a Redo took the wrong one.
-      history.amendCurrent(state.document);
+      amendKeepingLate(history, lateDocs, state.document);
       state.selectedDeviceId = created.id;
     }
     const sheet = selectedSheet();
