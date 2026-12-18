@@ -2695,6 +2695,9 @@
 .home-menu-glide:has(~ :is([role="menuitem"], [role="menuitemradio"]):active) { background: var(--pressed); }
 /* P9, P16, P40: the row menu sits fixed under its ⋮, right edges in line, 4px down; it slides 8px in and fades out. */
 .home-menu { position: fixed; top: auto; right: auto; animation: home-pop-in var(--motion-menu) var(--ease-out); }
+/* Plot issue 967: a menu taller than the room on either side of its ⋮ (a phone 320 or 360 wide) gets a max-height
+   from main.ts and scrolls inside it; a swipe in it moves the rows, never the list under it. */
+.home-menu { overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .home-menu.opens-up { animation-name: home-pop-in-up; }
 .home-menu.is-steady { animation: none; }
 .home-phone-only { display: none; }

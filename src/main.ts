@@ -390,6 +390,7 @@ import { installSettingsWindow, openSettings } from "./shell/settings-window.ts"
 import { markPlotBuild, plotBuild } from "./shell/build-id.ts";
 import { openShortcutSheet } from "./shell/shortcuts.ts";
 import { bindMenuGlide } from "./shell/menu-glide.ts";
+import { homeMenuPlace } from "./shell/home-menu-place.ts";
 import { openHomeHelp } from "./shell/home-help.ts";
 import { homeConfirm, homePrompt, openHomeDialog } from "./shell/home-dialog.ts";
 import { hideHomeToast, showHomeToast } from "./shell/home-toast.ts";
@@ -1677,6 +1678,7 @@ function closeHomeMenus(except?: Element | null): void {
  * Open a Home menu fixed on the page (Survey's menuAtButton): under its
  * button with the right edges in line and 4px between, or over it when it
  * would run past the window's foot; at a right-click, 2px from the pointer.
+ * Too tall for both sides, it scrolls (home-menu-place.ts).
  */
 function openHomeMenu(menu: HTMLElement, at: { button?: HTMLElement; x?: number; y?: number }, fromKeys: boolean): void {
   closeHomeMenus(menu);
@@ -1684,30 +1686,21 @@ function openHomeMenu(menu: HTMLElement, at: { button?: HTMLElement; x?: number;
   menu.hidden = false;
   menu.style.right = "auto";
   menu.style.bottom = "auto";
-  const width = menu.offsetWidth;
-  const height = menu.offsetHeight;
-  let left: number;
-  let top: number;
-  let up = false;
-  if (at.button) {
-    const box = at.button.getBoundingClientRect();
-    left = box.right - width;
-    top = box.bottom + 4;
-    if (top + height > window.innerHeight - 8 && box.top - 4 - height >= 8) {
-      top = box.top - 4 - height;
-      up = true;
-    }
-    at.button.setAttribute("aria-expanded", "true");
-  } else {
-    left = (at.x ?? 0) + 2;
-    top = (at.y ?? 0) + 2;
-    if (top + height > window.innerHeight - 8) {
-      top = Math.max(8, (at.y ?? 0) - 2 - height);
-      up = true;
-    }
-  }
-  menu.style.left = `${Math.round(Math.max(8, Math.min(left, window.innerWidth - width - 8)))}px`;
-  menu.style.top = `${Math.round(Math.max(8, top))}px`;
+  // Measured whole: a cap left from the last opening (a shorter window) would hide rows from the sum.
+  menu.style.maxHeight = "";
+  menu.scrollTop = 0;
+  const box = at.button?.getBoundingClientRect();
+  const place = homeMenuPlace(
+    box ? { kind: "button", top: box.top, bottom: box.bottom, right: box.right } : { kind: "point", x: at.x ?? 0, y: at.y ?? 0 },
+    { width: menu.offsetWidth, height: menu.offsetHeight },
+    { width: window.innerWidth, height: window.innerHeight },
+  );
+  at.button?.setAttribute("aria-expanded", "true");
+  menu.style.left = `${place.left}px`;
+  menu.style.top = `${place.top}px`;
+  // Too tall for either side of its button (a phone 320 or 360 wide, #967): it scrolls in the room it has.
+  if (place.maxHeight !== null) menu.style.maxHeight = `${place.maxHeight}px`;
+  const up = place.up;
   menu.classList.toggle("opens-up", up);
   bindMenuGlide(menu);
   // Survey's focus rule: from the keyboard the first row takes it; from a pointer the menu itself.
@@ -1867,6 +1860,8 @@ function watchHomeMenus(): void {
   });
   // A scroll of the list moves the rows from under a fixed menu: it closes, as Survey's.
   document.addEventListener("scroll", (event) => {
+    // The menu's own scroll (a tall menu on a phone, #967) sits inside the list too: it keeps the menu open.
+    if (event.target instanceof Element && event.target.closest(".home-menu")) return;
     if (event.target instanceof Element && event.target.closest(".home-ledger-list, .home-detail-body, .home-list-body")) closeHomeMenus();
   }, true);
   document.addEventListener("keydown", (event) => {
