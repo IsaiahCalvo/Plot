@@ -25,7 +25,8 @@ export function splitDesk(html: string): { chrome: string; desk: string } | null
   return { chrome: html.slice(0, from) + html.slice(close), desk: html.slice(from, close) };
 }
 
-type Tag = { readonly name: string; readonly attrs: string; text: string; hasChildren: boolean };
+/** `depth`: how many start tags hold it. Two skeletons whose tags run in the same order can still nest them differently. */
+type Tag = { readonly name: string; readonly attrs: string; readonly depth: number; text: string; hasChildren: boolean };
 
 const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
 const TOKEN = /<!--[\s\S]*?-->|<\/([a-zA-Z][\w:-]*)\s*>|<([a-zA-Z][\w:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>|([^<]+)/g;
@@ -56,7 +57,7 @@ function readTags(html: string): Tag[] | null {
       if (open.at(-1)?.name !== close.toLowerCase()) return null;
       open.pop();
     } else if (name) {
-      const tag: Tag = { name: name.toLowerCase(), attrs: attrs ?? "", text: "", hasChildren: false };
+      const tag: Tag = { name: name.toLowerCase(), attrs: attrs ?? "", depth: open.length, text: "", hasChildren: false };
       if (open.length > 0) open.at(-1)!.hasChildren = true;
       out.push(tag);
       if (!VOID.has(tag.name) && !tag.attrs.trimEnd().endsWith("/")) open.push(tag);
@@ -79,6 +80,10 @@ export function chromeEdits(before: string, after: string): ChromeEdit[] | null 
     const x = a[i]!;
     const y = b[i]!;
     if (x.name !== y.name) return null;
+    // Same tags in the same order, nested otherwise: an edit in place leaves the old nesting on screen.
+    // A Schedule's empty note (a div holding a p) and its grid slot with the hint under it (a div, then
+    // a p) lined up, so a Redo to its first row put the hint inside an empty slot and no grid (#968).
+    if (x.depth !== y.depth) return null;
     const textChanged = x.text !== y.text;
     // Words change only in a leaf: setting text on a node with children would drop them.
     if (textChanged && (x.hasChildren || y.hasChildren)) return null;
@@ -97,6 +102,7 @@ export function chromeShapeDiff(before: string, after: string): string {
   const at = (list: readonly Tag[], i: number): string => list.slice(Math.max(0, i - 2), i + 2).map((tag) => `<${tag.name}${tag.attrs.slice(0, 70)}>`).join(" ");
   for (let i = 0; i < Math.min(a.length, b.length); i += 1) {
     if (a[i]!.name !== b[i]!.name) return `tag ${i}: ${at(a, i)} -> ${at(b, i)}`;
+    if (a[i]!.depth !== b[i]!.depth) return `nesting at ${i}: ${at(a, i)} -> ${at(b, i)}`;
     if (a[i]!.text !== b[i]!.text && (a[i]!.hasChildren || b[i]!.hasChildren)) return `words in a parent at ${i}: ${at(a, i)}`;
   }
   return `${a.length} tags -> ${b.length}`;
