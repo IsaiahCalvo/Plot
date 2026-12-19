@@ -189,10 +189,14 @@ export function markupGeometry(geom: Shape["geom"]): { shape: KvjobMarkup["shape
   }
 }
 
+function evidenceChecklist(evidence: FieldEvidence): string | undefined {
+  const checklistObj = typeof evidence.checklist === "string" ? undefined : evidence.checklist;
+  return text(evidence.checklistSummary) ?? text(typeof evidence.checklist === "string" ? evidence.checklist : typeof checklistObj?.summary === "string" ? checklistObj.summary : undefined);
+}
+
 /** The Description Plot shows for a Device that came with field evidence: the evidence's own description, notes and checklist, one paragraph each. */
 function evidenceDescription(evidence: FieldEvidence): string {
-  const checklistObj = typeof evidence.checklist === "string" ? undefined : evidence.checklist;
-  const checklist = text(evidence.checklistSummary) ?? text(typeof evidence.checklist === "string" ? evidence.checklist : typeof checklistObj?.summary === "string" ? checklistObj.summary : undefined);
+  const checklist = evidenceChecklist(evidence);
   let out = text(evidence.description) ?? "";
   for (const entry of [text(evidence.notes), checklist ? `Checklist: ${checklist}` : undefined]) {
     if (entry && !`\n\n${out}\n\n`.includes(`\n\n${entry}\n\n`)) out = [out, entry].filter(Boolean).join("\n\n");
@@ -201,18 +205,20 @@ function evidenceDescription(evidence: FieldEvidence): string {
 }
 
 /**
- * What an item says about itself. A Description edited in Plot after the walk
- * came in goes out as the item's notes, so Survey's marker shows the edit
- * (tester report Plot #956). The checklist travels in its own fields.
+ * What an item says about itself. Survey shows an item's `notes` on its
+ * marker and never shows `description`, so a Description written or edited in
+ * Plot goes out as the item's notes (tester reports Plot #956, Dec 14 and 17).
+ * A Description still as the walk brought it goes out as it came. The
+ * checklist travels in its own fields, so its line is left out of the notes.
  */
 export function itemText(device: Pick<Device, "description" | "fieldEvidence">): Partial<FieldEvidence> {
   const evidence = device.fieldEvidence;
   const description = text(device.description);
-  if (!evidence) return description ? { description } : {};
+  if (!evidence) return description ? { notes: description } : {};
   if ((description ?? "") === evidenceDescription(evidence)) return evidence;
   const { description: _description, notes: _notes, ...rest } = evidence;
-  const checklistLine = /\n\nChecklist: [^\n]*$/;
-  const notes = description?.replace(checklistLine, "").trim();
+  const checklist = evidenceChecklist(evidence);
+  const notes = text((description ?? "").split(/\n{2,}/).filter((part) => !checklist || part.trim() !== `Checklist: ${checklist}`).join("\n\n"));
   return { ...rest, ...(notes ? { notes } : {}) };
 }
 

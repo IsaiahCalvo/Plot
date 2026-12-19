@@ -1,4 +1,4 @@
-// A Description edited in Plot goes out to Survey (tester report Plot #956).
+// A Description written or edited in Plot goes out to Survey as the item's notes (tester report Plot #956, KAL-958).
 import { describe, expect, it } from "vitest";
 import { itemText } from "../src/document/kvjob.ts";
 
@@ -17,9 +17,18 @@ describe("itemText (#956)", () => {
     expect(out.description).toBeUndefined();
   });
 
-  it("a Device with no field evidence sends its Description", () => {
-    expect(itemText({ description: " Pole mount ", fieldEvidence: undefined })).toEqual({ description: "Pole mount" });
+  it("a Device with no field evidence sends its Description as notes, which Survey shows (pass 1217B)", () => {
+    expect(itemText({ description: " Pole mount ", fieldEvidence: undefined })).toEqual({ notes: "Pole mount" });
     expect(itemText({ description: "", fieldEvidence: undefined })).toEqual({});
+  });
+
+  it("leaves out the checklist line wherever the Description puts it", () => {
+    const out = itemText({ description: "Checklist: Mount: wall\n\nPlot edit after the list.", fieldEvidence: { checklistSummary: "Mount: wall" } });
+    expect(out).toEqual({ checklistSummary: "Mount: wall", notes: "Plot edit after the list." });
+  });
+
+  it("an edit that empties the Description sends no notes", () => {
+    expect(itemText({ description: "", fieldEvidence: evidence })).toEqual({ checklistSummary: "Mount: wall" });
   });
 
   it("an evidence description and notes both untouched go out as they came", () => {
