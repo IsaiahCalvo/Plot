@@ -4,14 +4,16 @@ import { createSlot, createStore } from "../src/shell/store.ts";
 import { ZOOM_CHOICES, ZOOM_MAX, ZOOM_MIN } from "../src/shell/contracts.ts";
 
 describe("the frame", () => {
-  it("names all six regions", () => {
-    expect(REGIONS).toEqual(["title-bar", "tool-bar", "left-rail", "desk", "right-rail", "status-strip"]);
+  // Version 3 has no title bar or status strip (Rayon has neither); the dock,
+  // tabs and toast float over the canvas in regions of their own.
+  it("names all seven regions, the tab strip first", () => {
+    expect(REGIONS).toEqual(["top-bar", "left-rail", "canvas-top", "desk", "tool-bar", "right-rail", "phone"]);
   });
 
-  it("keeps version 1's child order: chrome, then desk, then tabs", () => {
-    const html = renderFrameHtml({ "title-bar": "<b>bar</b>", desk: "<i>desk</i>", "status-strip": "<u>tabs</u>" });
-    expect(html.indexOf("<b>bar</b>")).toBeLessThan(html.indexOf("<i>desk</i>"));
-    expect(html.indexOf("<i>desk</i>")).toBeLessThan(html.indexOf("<u>tabs</u>"));
+  it("orders them for reading: rail, canvas, dock, properties, phone bar", () => {
+    const html = renderFrameHtml({ "left-rail": "<b>rail</b>", desk: "<i>desk</i>", "right-rail": "<u>props</u>" });
+    expect(html.indexOf("<b>rail</b>")).toBeLessThan(html.indexOf("<i>desk</i>"));
+    expect(html.indexOf("<i>desk</i>")).toBeLessThan(html.indexOf("<u>props</u>"));
   });
 
   it("still emits an empty region nobody filled", () => {
@@ -78,12 +80,13 @@ describe("a slot", () => {
 });
 
 describe("the zoom contract", () => {
-  it("offers Fit sheet, Fit width and 100% before the fixed steps", () => {
-    expect(ZOOM_CHOICES.slice(0, 3)).toEqual(["fit-sheet", "fit-width", "actual"]);
+  it("groups the three fit actions before 100% and the fixed steps", () => {
+    expect(ZOOM_CHOICES.slice(0, 4)).toEqual(["fit-sheet", "fit-width", "fit-height", "actual"]);
   });
 
   it("holds the spec's range", () => {
     expect(ZOOM_MIN).toBeCloseTo(0.04);
-    expect(ZOOM_MAX).toBe(8);
+    // Survey's 4000% at 72 to the inch (handles v2, research section 7).
+    expect(ZOOM_MAX).toBe(30);
   });
 });

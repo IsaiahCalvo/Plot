@@ -1,0 +1,406 @@
+/* Edit mode (src/sheet/edit-mode.ts). Rayon floats a blue "Editing" bar over
+   its dock (docs/research/rayon-live-study.md). Isaiah asked (2026-10-06) for a
+   strip that drops down out of the Sheet tab card instead: all blue, edge to
+   edge, like the first blue mode pill, with the mode's name, a short line on
+   what it means, and a white Done. No frame round the whole desk: only the
+   thing being edited turns blue, the Viewport's own border (desk.css
+   .viewport-edge) or the title block's own outside edge
+   (title-block-expand.css). */
+
+:root {
+  /* Nothing sits above the dock now, so cards over it need no extra lift (panels.css). */
+  --h-edit-crumbs: 0px;
+  /* One row: 24px controls and 3px round them, as the tab row. */
+  --h-mode-strip: 30px;
+}
+
+/* The strip lives inside the tab card (chrome.css .sheet-tab-card), which
+   clips it to the card's round corners. It takes the card's width and never
+   widens it by itself: `contain: inline-size` keeps its own width out of the
+   card's sizing (Isaiah, 2026-10-06: the card ran past the right panel when
+   it grew to the strip). The card's min-width below makes the room for it,
+   and only where there is no room is the line cut with "…". */
+.mode-strip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+  contain: inline-size;
+  height: var(--h-mode-strip);
+  padding: 3px;
+  overflow: hidden;
+  background: var(--accent);
+  color: var(--ink-inverse);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  white-space: nowrap;
+}
+
+/* The mode's name, bold on the blue. */
+.mode-pill {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: 24px;
+  padding: 0 0 0 var(--sp-2);
+  font-weight: var(--weight-strong);
+}
+
+.mode-line {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#app .mode-done,
+#app .mode-tool {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 24px;
+  margin: 0;
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Done reads on the blue: white, with blue words. */
+#app .mode-done {
+  padding: 0 var(--sp-3);
+  background: var(--ink-inverse);
+  color: var(--accent);
+  font-weight: var(--weight-strong);
+}
+
+#app .mode-done:hover {
+  background: var(--accent-wash);
+}
+
+#app .mode-tool {
+  background: transparent;
+  color: var(--ink-inverse);
+}
+
+#app .mode-tool:hover {
+  background: var(--on-accent-hover);
+}
+
+#app .mode-tool[aria-pressed="true"] {
+  background: var(--on-accent-pressed);
+  color: var(--ink-inverse);
+}
+
+#app .mode-done:focus-visible,
+#app .mode-tool:focus-visible {
+  outline: 2px solid var(--ink-inverse);
+  outline-offset: -3px;
+}
+
+#app .mode-done:focus-visible {
+  outline-color: var(--accent);
+}
+
+/* A short job's card is narrower than the strip's line. While a strip is
+   open the card is at least as wide as its whole line and Done (--strip-need,
+   measured by mode-strip-motion.ts), never past the room the tabs have
+   (chrome.css --tabs-room); a big job's tabs still scroll inside the card.
+   The width moves with the strip's height: out from the resting card's width
+   (--tabs-rest) on the way in, back to it on the way out, so the last frame
+   is the resting card. */
+.sheet-tabs:has(> .sheet-tab-card > .mode-strip:not(.is-ghost)) {
+  min-width: min(var(--strip-need, 0px), var(--tabs-room));
+  transition: min-width var(--dur-grow) var(--ease-grow);
+}
+
+.sheet-tabs:has(> .sheet-tab-card > .mode-strip.is-opening) {
+  animation: tabs-widen var(--dur-grow) var(--ease-grow);
+}
+
+.sheet-tabs:has(> .sheet-tab-card > .mode-strip.is-ghost) {
+  animation: tabs-narrow var(--dur-grow) var(--ease-grow) forwards;
+}
+
+@keyframes tabs-widen {
+  from {
+    min-width: var(--tabs-rest, 0px);
+  }
+}
+
+@keyframes tabs-narrow {
+  from {
+    min-width: min(var(--strip-need, 0px), var(--tabs-room));
+  }
+  to {
+    min-width: var(--tabs-rest, 0px);
+  }
+}
+
+/* It drops down out of the tab card and folds back up into it, as search
+   grows up out of the dock (chrome.css). The strip's height runs from 0 to a
+   row inside the card, so the card's own round corners ride its foot down
+   and back up at every frame: no corner squares off, none shows a notch.
+   mode-strip-motion.ts sets the classes, and only when the mode starts or
+   ends. On the way out it is a copy (is-ghost) that folds to nothing. */
+.mode-strip.is-opening {
+  animation: strip-grow-down var(--dur-grow) var(--ease-grow);
+}
+
+.mode-strip.is-closing {
+  animation: strip-grow-down var(--dur-grow) var(--ease-grow) reverse forwards;
+}
+
+.mode-strip.is-opening > *,
+.mode-strip.is-closing > * {
+  animation: strip-drop var(--dur-grow) var(--ease-grow);
+}
+
+.mode-strip.is-closing > * {
+  animation-direction: reverse;
+  animation-fill-mode: forwards;
+}
+
+.mode-strip.is-ghost {
+  pointer-events: none;
+}
+
+@keyframes strip-grow-down {
+  from {
+    height: 0;
+    padding-block: 0;
+  }
+  to {
+    height: var(--h-mode-strip);
+    padding-block: 3px;
+  }
+}
+
+@keyframes strip-drop {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--sp-1) * -1));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* A toast drops below the strip, not onto it: tab card 30, strip 30. */
+.region-canvas-top:has(.mode-strip) .toast-stack {
+  top: calc(var(--sp-2) + 60px + var(--sp-15));
+}
+
+.is-phone .region-canvas-top:has(.mode-strip) .toast-stack {
+  top: calc(100% + var(--sp-2));
+}
+
+/* Phone: the page/sync chip is row 1 of the top chrome row, so any active mode
+   strip (Viewport, Title block, Move plan) stacks cleanly beneath it in flow
+   and never runs under the chip or covers the plan (issue 631). */
+.is-phone .sheet-tabs:has(> .sheet-tab-card > .mode-strip:not(.is-ghost)) {
+  display: block;
+  order: 2;
+  position: static;
+  top: auto;
+  left: auto;
+  right: auto;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  animation: none;
+  transition: none;
+}
+
+.is-phone .sheet-tab-card > .sheet-tab-rail {
+  display: none;
+}
+
+.is-phone .mode-strip {
+  height: auto;
+  min-height: var(--h-mode-strip);
+  animation: none;
+}
+
+.is-phone .mode-strip > * {
+  animation: none;
+}
+
+/* Title block mode is the exception: its strip floats over the top of the desk,
+   just under the pill, and takes no room in the row. The title block sits at
+   the foot of the paper, so the strip covers none of it, and the paper does not
+   drop by the strip's height on the way in ("Nothing jumps", SUITE-RULES; the
+   fields keep their place, title-block-pixels items 31 and 33). */
+.is-phone .sheet-tabs:has(> .sheet-tab-card > .mode-strip[data-edit-crumbs="titleBlock"]:not(.is-ghost)) {
+  position: absolute;
+  top: 100%;
+  left: var(--sp-2);
+  right: var(--sp-2);
+  width: auto;
+}
+
+/* Its toasts drop below the floating strip, which may wrap to two lines (54px at 390 wide). */
+.is-phone .region-canvas-top:has(.mode-strip[data-edit-crumbs="titleBlock"]:not(.is-ghost)) .toast-stack {
+  top: calc(100% + var(--sp-2) + 60px + var(--sp-2));
+}
+
+.is-phone .mode-line {
+  white-space: normal;
+}
+
+.is-moving-plan [data-viewport],
+.is-moving-plan [data-viewport] * {
+  cursor: move !important;
+}
+
+/* The dock stays, as Rayon's does, but steps back: in Title block mode none of
+   its tools draw on the strip. */
+.dock-slot[data-edit-mode="titleBlock"] .dock {
+  opacity: 0.45;
+}
+
+.dock-slot[data-edit-mode="titleBlock"] .dock:hover {
+  opacity: 1;
+}
+
+/* About Plot (src/shell/about.ts): the license credits, from the main menu. */
+.about-dialog {
+  width: min(420px, 92vw);
+}
+
+.about-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Rayon's dialog close: 28 x 28 on the gray fill. */
+.about-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--fill);
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.about-close:hover {
+  color: var(--ink);
+}
+
+.about-lead {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.about-credits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.about-credit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-2);
+  border-radius: 9px;
+  background: var(--fill);
+}
+
+.about-credit span {
+  color: var(--ink-muted);
+}
+
+.about-credit .about-license {
+  color: var(--ink);
+}
+
+/* Keyboard shortcuts (src/shell/shortcuts.ts): Rayon's two-column sheet. Group
+   titles 12/600 ink, rows 12/400 muted, keys in Geist Mono 12/500 #999 as in
+   Rayon's menus and tooltips. */
+.dialog-backdrop .dialog.keys-dialog {
+  width: min(760px, 94vw);
+  max-width: min(760px, 94vw);
+  max-height: min(640px, 88vh);
+  padding: var(--sp-3) var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.keys-grid {
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  align-items: start;
+  column-gap: var(--sp-6, 24px);
+}
+
+.keys-group {
+  break-inside: avoid;
+  margin: 0 0 var(--sp-4, 16px);
+}
+
+.keys-group h3 {
+  margin: 0 0 var(--sp-1, 4px);
+  color: var(--ink);
+  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.keys-group dl {
+  margin: 0;
+}
+
+.keys-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3, 12px);
+  min-height: 26px;
+  border-bottom: var(--bd-hairline);
+}
+
+.keys-row dt {
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.keys-row dd {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.keys-row kbd {
+  color: var(--ink-faint);
+  font: 500 12px / 1 var(--font-mono, "Geist Mono", ui-monospace, monospace);
+  letter-spacing: 0.5px;
+}
+
+/* While a strip is open the card may be wider than its tabs: the row of tabs
+   fills it, so +, the Sheet list and split sit at the card's right end, not
+   after the last tab with white space beyond (UI audit 11, Left 5). The rule
+   holds through the close too (is-ghost), so they ride the card's edge back. */
+.sheet-tab-card:has(> .mode-strip) > .sheet-tab-rail {
+  width: auto;
+}
+
+.sheet-tab-card:has(> .mode-strip) > .sheet-tab-rail > .sheet-tab-strip {
+  flex: 1 1 auto;
+}
+
+/* Lock view and Unlock view keep one width, so the button never moves under the pointer. */
+#app .mode-tool[data-view-lock] span {
+  display: inline-block;
+  min-width: 9.5ch;
+  text-align: start;
+}

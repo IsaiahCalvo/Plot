@@ -1,0 +1,124 @@
+[
+ {
+  "label": "desk-1440",
+  "check": "panel-folds",
+  "ok": true,
+  "before": "stencil",
+  "after": ""
+ },
+ {
+  "label": "desk-1440",
+  "check": "l01-generated-a1",
+  "ok": true,
+  "gen": [
+   "demo-typical-a1"
+  ],
+  "images": 0
+ },
+ {
+  "label": "desk-1440",
+  "check": "o01-generated-n1",
+  "ok": true,
+  "gen": [
+   "demo-typical-n1"
+  ]
+ },
+ {
+  "label": "desk-1440",
+  "check": "l01-follows-terminal-edit",
+  "ok": true,
+  "first": "RS-485 A",
+  "hasOld": false
+ },
+ {
+  "label": "desk-1440",
+  "check": "pdf-doors-vector",
+  "ok": true,
+  "images": 0
+ },
+ {
+  "label": "desk-1440",
+  "check": "pdf-cameras-vector",
+  "ok": true,
+  "images": 0
+ },
+ {
+  "label": "desk-1440",
+  "check": "pdf-embeds-fonts",
+  "ok": true,
+  "fonts": [
+   "Helvetica",
+   "Helvetica-Bold",
+   "Times-Roman",
+   "Times-Bold",
+   "Carlito-Regular",
+   "Carlito-Bold",
+   "Carlito-Italic",
+   "LiberationSans",
+   "LiberationSans-Bold",
+   "LiberationSans-Italic",
+   "LiberationSans-BoldItalic"
+  ]
+ },
+ {
+  "label": "desk-1024",
+  "check": "panel-folds",
+  "ok": true,
+  "before": "stencil",
+  "after": ""
+ },
+ {
+  "label": "desk-1024",
+  "check": "l01-generated-a1",
+  "ok": true,
+  "gen": [
+   "demo-typical-a1"
+  ],
+  "images": 0
+ },
+ {
+  "label": "desk-1024",
+  "check": "o01-generated-n1",
+  "ok": true,
+  "gen": [
+   "demo-typical-n1"
+  ]
+ },
+ {
+  "label": "desk-1024",
+  "check": "l01-follows-terminal-edit",
+  "ok": true,
+  "first": "RS-485 A",
+  "hasOld": false
+ },
+ {
+  "label": "desk-1024",
+  "check": "pdf-doors-vector",
+  "ok": true,
+  "images": 0
+ },
+ {
+  "label": "desk-1024",
+  "check": "pdf-cameras-vector",
+  "ok": true,
+  "images": 0
+ },
+ {
+  "label": "desk-1024",
+  "check": "pdf-embeds-fonts",
+  "ok": true,
+  "fonts": [
+   "Helvetica",
+   "Helvetica-Bold",
+   "Times-Roman",
+   "Times-Bold",
+   "Carlito-Regular",
+   "Carlito-Bold",
+   "Carlito-Italic",
+   "LiberationSans",
+   "LiberationSans-Bold",
+   "LiberationSans-Italic",
+   "LiberationSans-BoldItalic"
+  ]
+ }
+]

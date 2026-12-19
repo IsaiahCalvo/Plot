@@ -1,0 +1,209 @@
+/* The shared selection handle kit (src/sheet/handle-kit.ts, handle-svg.ts):
+   Survey's look. Round corners, pills on the edges, a round rotate handle on a
+   grey stem, and Visio's pin. handle-svg.ts writes every size in paper units so
+   the camera paints them the same size at every zoom. Colors are tokens. */
+.kit-dot,
+.kit-pill,
+.handle-rotate {
+  fill: var(--handle-fill);
+  stroke: var(--handle-ring);
+  filter: var(--handle-shadow);
+}
+
+.kit-dot:hover,
+.kit-pill:hover,
+.handle-rotate:hover,
+.handle-pin:hover {
+  fill: var(--handle-hover);
+}
+
+.kit-frame {
+  fill: none;
+  stroke: var(--handle-ring);
+}
+
+.kit-stem {
+  stroke: var(--handle-stem);
+  pointer-events: none;
+}
+
+.kit-rotate-icon {
+  fill: none;
+  stroke: var(--handle-ring);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.kit-pin .handle-pin {
+  fill: var(--handle-fill);
+  stroke: var(--handle-ring);
+}
+
+.kit-pin-cross {
+  stroke: var(--handle-ring);
+  pointer-events: none;
+}
+
+.kit-pin-dot {
+  fill: var(--handle-ring);
+  pointer-events: none;
+}
+
+.kit-pin .handle-pin,
+.kit-pin-pad {
+  cursor: move;
+}
+
+/* While a pin drag is live, the pin is the thing in his hand. */
+.kit-pin.is-dragging .handle-pin {
+  fill: var(--handle-hover);
+}
+
+/* Visio keeps the pin out of sight until the pointer rests on or presses the
+   rotate handle (pin-show.ts sets data-pin-shown on <body>). A hidden pin takes
+   no presses, so the body under it still moves the Device or Shape on both
+   desktop and touch screens. */
+.kit-pin {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+body:not([data-pin-shown]) .kit-pin * {
+  pointer-events: none !important;
+}
+[data-pin-shown] .kit-pin,
+.kit-pin.is-dragging {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kit-pin {
+    transition: none;
+  }
+}
+
+.kit-pad[data-handle="tl"],
+.kit-pad[data-handle="br"],
+.kit-dot[data-handle="tl"],
+.kit-dot[data-handle="br"] {
+  cursor: nwse-resize;
+}
+
+.kit-pad[data-handle="tr"],
+.kit-pad[data-handle="bl"],
+.kit-dot[data-handle="tr"],
+.kit-dot[data-handle="bl"] {
+  cursor: nesw-resize;
+}
+
+.kit-pad[data-handle="mt"],
+.kit-pad[data-handle="mb"],
+.kit-pill[data-handle="mt"],
+.kit-pill[data-handle="mb"] {
+  cursor: ns-resize;
+}
+
+.kit-pad[data-handle="ml"],
+.kit-pad[data-handle="mr"],
+.kit-pill[data-handle="ml"],
+.kit-pill[data-handle="mr"] {
+  cursor: ew-resize;
+}
+
+/* The rotate handle wears the turn cursor the old corner zones had. */
+.kit-rotate .kit-pad,
+.kit-rotate .handle-rotate {
+  cursor:
+    url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 1 3 5.7" fill="none" stroke="%23ffffff" stroke-width="4" stroke-linecap="round"/><path d="M5 12a7 7 0 1 1 3 5.7" fill="none" stroke="%23131313" stroke-width="1.5" stroke-linecap="round"/><path d="M2.5 9.5 5 13l3-3" fill="none" stroke="%23131313" stroke-width="1.5" stroke-linejoin="round"/></svg>')
+      12 12,
+    alias;
+}
+
+/* The same kit on an HTML box (kit-html.ts: the Note: box, an added view, a
+   placed schedule, the title block): a round dot on each corner and a pill on
+   each edge middle, sized by Survey's zoom rule through the desk zoom, with an
+   invisible pad round each that `cullKitBoxes` shrinks so no two collide. */
+.kit-html {
+  position: absolute;
+  display: none;
+  box-sizing: border-box;
+  /* --handle-zoom-k: one size on screen mid-zoom (end of this file). */
+  transform: translate(-50%, -50%) scale(var(--handle-zoom-k, 1));
+  z-index: 3;
+  width: calc(var(--hw, 11) * var(--kit-f, 1) * 1px / var(--desk-zoom, 1));
+  height: calc(var(--hh, 11) * var(--kit-f, 1) * 1px / var(--desk-zoom, 1));
+  border: calc(var(--kit-f, 1) * 1px / var(--desk-zoom, 1)) solid var(--handle-ring);
+  background: var(--handle-fill);
+  filter: var(--handle-shadow);
+}
+
+.is-picked > .kit-html {
+  display: block;
+}
+
+/* The live size chip under a box being resized (kit-html.ts showKitSize): the Shape pills' look. */
+.kit-size {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  z-index: 4;
+  transform-origin: 50% 0;
+  transform: translate(-50%, calc(8px / var(--desk-zoom, 1))) scale(calc(1 / var(--desk-zoom, 1)));
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: var(--select);
+  color: var(--ink-inverse);
+  font: 500 10.5px/14px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.kit-html-dot {
+  border-radius: 50%;
+}
+
+.kit-html-pill {
+  border-radius: calc(var(--kit-f, 1) * 4px / var(--desk-zoom, 1));
+}
+
+.kit-html:hover {
+  background: var(--handle-hover);
+}
+
+.kit-html::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--pw, 20) * 1px / var(--desk-zoom, 1));
+  height: calc(var(--ph, 20) * 1px / var(--desk-zoom, 1));
+  transform: translate(-50%, -50%);
+  border-radius: 25%;
+}
+
+/* Survey's tiers (selectionHandleVisibility.js): the pills go first, then
+   every corner but the bottom right one. */
+.is-picked[data-kit-tier="corners"] > [data-kit-tier-hide="corners"],
+.is-picked[data-kit-tier="single"] > [data-kit-tier-hide] {
+  display: none;
+}
+
+/* The Device frame's layer passes presses only to its handles. */
+.resize-layer .kit-pad {
+  pointer-events: auto;
+}
+
+/* Grabbers keep one screen size while the sheet zooms, as in Survey
+   (liveHandleZoom.js, styles.css): desk.ts writes --handle-zoom-k on a layer
+   that holds handles until the layer is drawn again for the new zoom. Each
+   grabber scales about its own middle, so it stays on its point. The diamond
+   carries its own rotate transform, so it is left out. */
+:is(.handle, .handle-grab):not(.handle-diamond, .kit-pin *),
+.kit-pin,
+.kit-rotate-icon-at {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(var(--handle-zoom-k, 1));
+}

@@ -1,0 +1,25 @@
+// B1 at Fit: open the Schedules pane, open a schedule dock, close it. Does the paper hold still?
+import { chromium } from "playwright";
+const [base = "http://localhost:8811/"] = process.argv.slice(2);
+const browser = await chromium.launch({ executablePath: process.env.PLOT_CHROMIUM ?? "/opt/pw-browsers/chromium" });
+const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+page.on("pageerror", (e) => console.log("ERR", e.message));
+await page.goto(base, { waitUntil: "commit" });
+await page.waitForSelector("html[data-booted]", { state: "attached", timeout: 60000 });
+await page.waitForTimeout(1500);
+const read = () => page.evaluate(() => { const r = document.querySelector("[data-paper]").getBoundingClientRect(); return `${document.querySelector("[data-zoom-readout]")?.textContent?.trim().slice(-4)} paper ${Math.round(r.left)},${Math.round(r.top)} w${Math.round(r.width)} deskH ${document.querySelector("[data-desk]").clientHeight}`; });
+await page.evaluate(() => document.querySelector('[data-sheet-tab="B1"]')?.click());
+await page.waitForTimeout(900);
+console.log("fit", await read());
+await page.keyboard.press("Alt+Digit4"); await page.waitForTimeout(800);
+console.log("pane open", await read());
+const row = page.locator('.region-left button:has-text("Camera"), [data-open-schedule]').first();
+console.log("rows", await page.evaluate(() => [...document.querySelectorAll(".region-left button, .region-left [role=button]")].slice(0, 12).map((b) => b.textContent.trim().slice(0, 30) + "|" + [...b.attributes].map((a) => a.name).filter((n) => n.startsWith("data-")).join(",")).join("\n")));
+await row.click().catch((e) => console.log("no row", e.message.split("\n")[0]));
+await page.waitForTimeout(900);
+console.log("dock open", await read());
+await page.keyboard.press("Escape"); await page.waitForTimeout(900);
+console.log("after Esc", await read());
+await page.locator("[data-close-schedule]").first().click().catch(() => {}); await page.waitForTimeout(900);
+console.log("dock closed", await read());
+await browser.close();

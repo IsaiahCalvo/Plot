@@ -1,0 +1,220 @@
+import { icon } from "./icons.ts";
+
+/**
+ * Survey's DialogCard for Home (components/DialogCard.jsx, KAL-907 round 5):
+ * the scrim (rgba(10,10,11,.6) with an 8px blur) and a card (panel, a 1px
+ * line, 10px corners), its head 18px 18px 14px with the 16/700 title, an
+ * optional 12px muted message under it and Survey's 24px × with a 13px
+ * glyph; the body 0 18px 16px at 12/1.5; the foot 12px 16px on the ground
+ * colour with a line above, its buttons to the right 8px apart. It fades
+ * and grows from 0.98 in over the dialog time, and leaves the same way.
+ * Escape, the × and a press on the scrim close it; Tab stays inside; the
+ * focus goes back to what opened it.
+ */
+export type HomeDialog = {
+  readonly card: HTMLElement;
+  close: () => void;
+};
+
+export type HomeDialogInput = {
+  readonly title: string;
+  readonly message?: string;
+  readonly bodyHtml?: string;
+  readonly footerHtml?: string;
+  readonly width?: number;
+  readonly role?: "dialog" | "alertdialog";
+  /** A form submits on Enter. */
+  readonly form?: boolean;
+  readonly className?: string;
+  /** Called once it has gone (after its exit). */
+  readonly onClose?: () => void;
+  /** A press on the scrim closes it only while this says so (Survey's prompt: not once something is typed). */
+  readonly scrimCloses?: () => boolean;
+};
+
+function esc(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+let serial = 0;
+
+/** The markup, for tests and for openHomeDialog. */
+export function homeDialogHtml(input: HomeDialogInput, id = "home-dialog"): string {
+  const tag = input.form ? "form" : "div";
+  const message = input.message ? `<p class="home-dialog-message" id="${id}-message">${esc(input.message)}</p>` : "";
+  return `<div class="home-dialog-scrim" data-home-dialog-scrim>
+    <${tag} class="home-dialog${input.className ? ` ${input.className}` : ""}" role="${input.role ?? "dialog"}" aria-modal="true" aria-labelledby="${id}-title"${input.message ? ` aria-describedby="${id}-message"` : ""} style="width:${input.width ?? 380}px" data-home-dialog>
+      <div class="home-dialog-head"><div class="home-dialog-heading"><h2 class="home-dialog-title" id="${id}-title">${esc(input.title)}</h2>${message}</div><button type="button" class="home-dialog-x" data-home-dialog-close aria-label="Close" data-tip="Close">${icon("sClose", 13)}</button></div>
+      ${input.bodyHtml ? `<div class="home-dialog-body">${input.bodyHtml}</div>` : ""}
+      ${input.footerHtml ? `<div class="home-dialog-foot">${input.footerHtml}</div>` : ""}
+    </${tag}>
+  </div>`;
+}
+
+const FOCUSABLE = "button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])";
+
+/** Open a dialog over the page; it returns the card (to bind its parts) and its close. */
+export function openHomeDialog(input: HomeDialogInput): HomeDialog {
+  const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const id = `home-dialog-${++serial}`;
+  const holder = document.createElement("div");
+  holder.innerHTML = homeDialogHtml(input, id);
+  const scrim = holder.firstElementChild as HTMLElement;
+  const card = scrim.querySelector<HTMLElement>("[data-home-dialog]")!;
+  document.body.append(scrim);
+  const app = document.querySelector<HTMLElement>("#app");
+  const wasInert = app?.inert ?? false;
+  if (app) app.inert = true;
+  let closed = false;
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    } else if (event.key === "Tab") {
+      const items = [...card.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((each) => each.getClientRects().length > 0);
+      if (!items.length) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+  };
+  function close(): void {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener("keydown", onKey, true);
+    if (app) app.inert = wasInert;
+    // Leaving, it is no longer a dialog for anything that asks (a New Document waits for open dialogs to go).
+    card.removeAttribute("aria-modal");
+    card.setAttribute("role", "presentation");
+    scrim.classList.add("is-leaving");
+    scrim.inert = true;
+    const done = () => {
+      scrim.remove();
+      input.onClose?.();
+    };
+    let gone = false;
+    const once = () => {
+      if (gone) return;
+      gone = true;
+      done();
+    };
+    card.addEventListener("animationend", once, { once: true });
+    window.setTimeout(once, 300);
+    if (back?.isConnected) back.focus({ preventScroll: true });
+  }
+  document.addEventListener("keydown", onKey, true);
+  // A press that starts and ends on the scrim closes it (Survey's onClick), not one that ends there from a drag.
+  let downOnScrim = false;
+  scrim.addEventListener("pointerdown", (event) => { downOnScrim = event.target === scrim; });
+  scrim.addEventListener("click", (event) => {
+    if (event.target === scrim && downOnScrim && (input.scrimCloses?.() ?? true)) close();
+  });
+  card.querySelector("[data-home-dialog-close]")?.addEventListener("click", close);
+  requestAnimationFrame(() => {
+    const first = card.querySelector<HTMLElement>("[autofocus], input:not(:disabled), textarea") ?? card.querySelector<HTMLElement>(".home-dialog-foot .is-primary, .home-dialog-foot .is-danger") ?? card.querySelector<HTMLElement>(FOCUSABLE);
+    first?.focus({ preventScroll: true });
+  });
+  return { card, close };
+}
+
+/**
+ * Survey's in-app confirm (a DialogCard with Cancel and a red action): the
+ * question, a sentence on what happens, then Cancel and the action. Resolves
+ * true for the action, false for anything else.
+ */
+export function homeConfirm(input: { title: string; message: string; confirm: string; danger?: boolean }): Promise<boolean> {
+  return new Promise((resolve) => {
+    let answer = false;
+    const dialog = openHomeDialog({
+      title: input.title,
+      message: input.message,
+      role: input.danger ? "alertdialog" : "dialog",
+      footerHtml: `<button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="button" class="home-dialog-btn ${input.danger ? "is-danger" : "is-primary"}" data-home-dialog-ok>${esc(input.confirm)}</button>`,
+      onClose: () => resolve(answer),
+    });
+    dialog.card.querySelector("[data-home-dialog-cancel]")?.addEventListener("click", () => dialog.close());
+    dialog.card.querySelector("[data-home-dialog-ok]")?.addEventListener("click", () => {
+      answer = true;
+      dialog.close();
+    });
+  });
+}
+
+/** Survey's prompt (Rename): one field, Cancel and the action; resolves the trimmed words, or null. */
+export function homePrompt(input: { title: string; label: string; value: string; confirm: string; maxLength?: number; check?: (value: string) => string }): Promise<string | null> {
+  return new Promise((resolve) => {
+    let answer: string | null = null;
+    const dialog = openHomeDialog({
+      title: input.title,
+      form: true,
+      bodyHtml: `<label class="home-dialog-label" for="home-prompt-field">${esc(input.label)}</label><input id="home-prompt-field" class="home-dialog-field" name="value" value="${esc(input.value)}" maxlength="${input.maxLength ?? 120}" autocomplete="off" spellcheck="false" autofocus /><p class="home-dialog-error" role="alert" hidden></p>`,
+      footerHtml: `<button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="submit" class="home-dialog-btn is-primary">${esc(input.confirm)}</button>`,
+      onClose: () => resolve(answer),
+    });
+    const field = dialog.card.querySelector<HTMLInputElement>("input")!;
+    const error = dialog.card.querySelector<HTMLElement>(".home-dialog-error")!;
+    requestAnimationFrame(() => field.select());
+    dialog.card.querySelector("[data-home-dialog-cancel]")?.addEventListener("click", () => dialog.close());
+    dialog.card.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const value = field.value.replace(/\s+/g, " ").trim();
+      const problem = !value ? "Type a name." : input.check?.(value) ?? "";
+      if (problem) {
+        error.textContent = problem;
+        error.hidden = false;
+        field.setAttribute("aria-invalid", "true");
+        field.focus();
+        return;
+      }
+      answer = value;
+      dialog.close();
+    });
+  });
+}
+
+/**
+ * Survey's typed-word prompt (dialogPrompts PromptModal with `canSubmit`, as
+ * Delete account uses it): the title, what happens, one field under its label,
+ * then Cancel and the red action, which stays off until the field holds the
+ * right word, so it can never close on a wrong answer. Enter submits. A press
+ * on the scrim cancels only while nothing has been typed. Resolves what was
+ * typed, or null for Cancel, the x, Escape or the scrim.
+ */
+export function homeTypedConfirm(input: { title: string; message: string; label: string; confirm: string; danger?: boolean; canSubmit: (value: string) => boolean }): Promise<string | null> {
+  return new Promise((resolve) => {
+    let answer: string | null = null;
+    let field: HTMLInputElement | null = null;
+    const kind = input.danger ? "is-danger" : "is-primary";
+    const dialog = openHomeDialog({
+      title: input.title,
+      message: input.message,
+      width: 400,
+      form: true,
+      role: input.danger ? "alertdialog" : "dialog",
+      bodyHtml: `<label class="home-dialog-label" for="home-typed-field">${esc(input.label)}</label><input id="home-typed-field" class="home-dialog-field" name="value" type="text" value="" aria-label="${esc(input.label)}" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus data-home-typed-field />`,
+      footerHtml: `<button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="submit" class="home-dialog-btn ${kind}" data-home-dialog-ok disabled>${esc(input.confirm)}</button>`,
+      onClose: () => resolve(answer),
+      scrimCloses: () => !field?.value,
+    });
+    field = dialog.card.querySelector<HTMLInputElement>("[data-home-typed-field]");
+    const ok = dialog.card.querySelector<HTMLButtonElement>("[data-home-dialog-ok]");
+    field?.addEventListener("input", () => {
+      if (ok) ok.disabled = !input.canSubmit(field?.value ?? "");
+    });
+    dialog.card.querySelector("[data-home-dialog-cancel]")?.addEventListener("click", () => dialog.close());
+    dialog.card.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const value = field?.value ?? "";
+      if (!input.canSubmit(value)) return;
+      answer = value;
+      dialog.close();
+    });
+  });
+}

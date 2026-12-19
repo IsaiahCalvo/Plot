@@ -1,0 +1,10 @@
+# Nov 9: second look pass (build f718e8d, test site v244)
+
+Read /mnt/project-files/clickup-rebuilds/audit-nov9/look-brief.md first: same rules, method, budget and table format. What differs:
+
+- Benchmark: Schneider's SE-011 package is the bar (Isaiah: "does the issued package match or beat Schneider's"). Reference pages and notes: /mnt/project-files/handoff/schneider-compare-nov9/ and /mnt/project-files/handoff/schneider-compare/. For each Plot page ask two things: is it worse than the job's own ClickUp original, and is it worse than Schneider's page of the same kind (cover, legend, plan, riser, system diagram, schedules, wall/panel layout, details).
+- The first pass is in look/A.md, look/B.md and look.md. For each gap listed there for your jobs, say FIXED or STILL (one line). Then list new gaps.
+- New since the first pass, check each where the job has it: (1) short schedules now share one Sheet (G01 "Schedules", K, N): no table cut at the page foot, none overlapping, "See Gxx" references and the Drawing List point at real pages; (2) a new System Diagram page after the risers: head end present, gear on the right line, readable; (3) risers fill the Sheet, closets in rows; (4) plan bubbles are one fixed size per job: any on top of each other or far from their symbol; (5) plan tone: the plan is gray but readable, Devices stand out; (6) line (black) symbols on line plans, a Legend with a Qty column.
+- Read-only. Copy each job's main PDF (newest .pdf in the job folder that is not camera/audit/first) to /tmp/claude-0/-home-user-plot/08031956-55ca-59d3-987a-30d741c4eb76/scratchpad/look2/<letter>/ and work from the copy.
+- Pictures to /mnt/project-files/clickup-rebuilds/audit-nov9/look2/img/<job-slug>-<n>.png (mkdir -p). Report to /mnt/project-files/clickup-rebuilds/audit-nov9/look2/<letter>.md.
+- End your report with: per job one line "<Job>: vs original BETTER/EQUAL/WORSE, vs Schneider BETTER/EQUAL/WORSE, top gap". Then the repeating code-side gaps, most common first. Reply with those lines.

@@ -1,5 +1,15 @@
 import type { ScaleApplyScope, ScalePoint, Sheet } from "../document/model.ts";
-import { formatDrawingScale, pageScaleOf, paperDistanceInches, parseWorldInches, underlayToViewport } from "../document/scale.ts";
+import {
+  scaleLabelOnPaper,
+  nearestStandardScale,
+  pageScaleOf,
+  paperDistanceInches,
+  parseWorldInches,
+  standardScales,
+  underlayToViewport,
+  type StandardScale,
+} from "../document/scale.ts";
+import { offPrinted, printedLineNote } from "../document/printed-check.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { viewportBoxInches } from "./title-block.ts";
 
@@ -30,6 +40,12 @@ export const calibrate: { session: CalibrateSession | null } = { session: null }
 export function calibrateSessionFor(sheetId: string): CalibrateSession | null {
   return calibrate.session?.sheetId === sheetId ? calibrate.session : null;
 }
+
+/**
+ * The paper the open job's set prints on, so Snap offers a scale true on it (S11: Arch D). The desk sets
+ * it each paint from the document.
+ */
+export const calibratePaper: { paper: "half" | "arch-d" } = { paper: "half" };
 
 export function isCalibrating(sheetId: string): boolean {
   return calibrateSessionFor(sheetId) !== null;
@@ -65,9 +81,70 @@ export function readApplyScope(session: CalibrateSession): ScaleApplyScope {
   return { kind: "thisPage" };
 }
 
+/**
+ * The standard scale this calibration goes to. The nearest one when it is close and the plan still fits its
+ * Viewport at that size. Otherwise the next smaller one: a picture fitted to the page measures an odd scale
+ * (1" = 17'-3 5/8" on a 240 ft school, hard walk 2026-11-10) that is close to nothing, or close to one that
+ * would push the plan off the page. Null when the measured scale is already a standard one.
+ */
+export function snapSuggestion(session: CalibrateSession, sheet?: Sheet): StandardScale | null {
+  if (!session.a || !session.b || session.length.trim().length === 0) {
+    return null;
+  }
+  try {
+    const paper = paperDistanceInches(session.a, session.b);
+    if (paper < 1e-4) return null;
+    const measured = paper / parseWorldInches(session.length);
+    const all = standardScales("architectural", calibratePaper.paper);
+    if (all.some((scale) => Math.abs(scale.paperInPerWorldIn / measured - 1) < 1e-4)) return null;
+    const at = sheet?.viewport.underlay?.placement;
+    const box = sheet ? viewportBoxInches(sheet) : null;
+    const fits = (scale: StandardScale): boolean => !at || !box || (at.widthIn * (scale.paperInPerWorldIn / measured) <= box.w + 1e-6 && at.heightIn * (scale.paperInPerWorldIn / measured) <= box.h + 1e-6);
+    const near = nearestStandardScale(measured, undefined, calibratePaper.paper);
+    if (near && fits(near)) return near;
+    // Without the Sheet there is no page to fit: only the near one is offered, as before.
+    if (!sheet) return near;
+    // Architectural first; a plan too big for the smallest of them takes an engineer's scale, as Place Floor Plan does.
+    for (const kind of ["architectural", "engineering"] as const) {
+      const list = standardScales(kind, calibratePaper.paper);
+      if (list.some((scale) => Math.abs(scale.paperInPerWorldIn / measured - 1) < 1e-4)) return null;
+      const smaller = list.filter((scale) => scale.paperInPerWorldIn < measured && fits(scale)).sort((x, y) => y.paperInPerWorldIn - x.paperInPerWorldIn)[0];
+      if (smaller) return smaller;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function measuredLabel(session: CalibrateSession): string {
+  return scaleLabelOnPaper(paperDistanceInches(session.a!, session.b!) / parseWorldInches(session.length), calibratePaper.paper);
+}
+
+/**
+ * With a standard scale to go to, Set takes it and this chip keeps the odd one: a set never prints
+ * 1" = 5'-1 3/4" unless he asks (the chip used to be the standard one, and Enter set the odd scale).
+ */
+export function snapButtonHtml(session: CalibrateSession, sheet?: Sheet): string {
+  const snap = snapSuggestion(session, sheet);
+  if (!snap || !session.a || !session.b) {
+    return "";
+  }
+  return `<button type="button" class="calibrate-snap" data-calibrate-exact title="Leaves the plan the size it is. The title block prints this scale.">Keep ${measuredLabel(session).replaceAll('"', "&quot;")}</button>`;
+}
+
+/** The Set button's words: the standard scale it goes to and how much that resizes the plan, or plain "Set scale". */
+export function setButtonWords(session: CalibrateSession, sheet?: Sheet): { label: string; title: string } {
+  const snap = snapSuggestion(session, sheet);
+  if (!snap || !session.a || !session.b) return { label: "Set scale", title: "" };
+  const measured = paperDistanceInches(session.a, session.b) / parseWorldInches(session.length);
+  const change = Math.round((snap.paperInPerWorldIn / measured - 1) * 1000) / 10;
+  return { label: `Set ${snap.label}`, title: `Resizes the plan ${change > 0 ? "up" : "down"} ${Math.abs(change)}% so it prints at a standard scale` };
+}
+
 export function scalePreview(session: CalibrateSession): string {
   if (!session.a || !session.b || session.length.trim().length === 0) {
-    return "Drawing Scale preview appears after a length";
+    return "Type a length to see the scale";
   }
   try {
     const world = parseWorldInches(session.length);
@@ -75,18 +152,37 @@ export function scalePreview(session: CalibrateSession): string {
     if (paper < 1e-4) {
       return "Those two points are the same place";
     }
-    return `Will set Drawing Scale to ${formatDrawingScale(paper / world)}`;
+    return scaleLabelOnPaper(paper / world, calibratePaper.paper);
   } catch (error) {
     return error instanceof Error ? error.message : "Type a length such as 20' or 10'-6\"";
   }
+}
+
+/**
+ * What the plan's own scale note makes the picked line, and whether the typed
+ * length is more than a tenth off it (bughunt 35). Null when the PDF states no scale.
+ */
+export function printedNote(sheet: Sheet, session: CalibrateSession): { text: string; off: boolean } | null {
+  const underlay = sheet.viewport.underlay;
+  if (!underlay || !session.a || !session.b) return null;
+  const paper = paperDistanceInches(session.a, session.b);
+  const text = printedLineNote(underlay, paper);
+  if (!text) return null;
+  let off = false;
+  try {
+    off = session.length.trim().length > 0 && offPrinted(underlay, paper / parseWorldInches(session.length));
+  } catch {
+    off = false;
+  }
+  return { text, off };
 }
 
 export function calibrateHint(sheet: Sheet): string {
   const session = calibrateSessionFor(sheet.id);
   if (!session) {
     return sheet.viewport.underlay
-      ? "Viewport · Drag the Underlay to nudge · Calibrate Drawing Scale · Esc returns to the Sheet"
-      : "Viewport · Drop a PDF or image · Esc returns to the Sheet";
+      ? "Viewport · Drag the Underlay to nudge · Calibrate Drawing Scale · Esc returns to the Page"
+      : "Viewport · Drop a PDF or image · Esc returns to the Page";
   }
   if (session.step === "a") {
     return "Calibrate · Click the first point on the Underlay · Esc cancels";
@@ -107,7 +203,9 @@ export function scaleOverlayHtml(sheet: Sheet): string {
   let a = session?.a ?? null;
   let b = session?.b ?? null;
   let label = session?.step === "length" ? session.length : "";
-  if (!a && !b && underlay) {
+  // The last calibration shows only while he calibrates again, as a reference;
+  // once the scale is set the plan is clean (workflow audit 16).
+  if (session && !a && !b && underlay) {
     const stored = pageScaleOf(underlay);
     if (stored) {
       a = underlayToViewport(stored.a, underlay.placement);

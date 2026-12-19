@@ -8,6 +8,8 @@ export type PaperSize = {
 
 export type CompanyChrome = {
   readonly name: string;
+  /** The name the title block's first contact line prints, when not DEFAULT_COMPANY_NAME. */
+  readonly titleName?: string;
   readonly address: string;
   readonly phone: string;
   readonly site: string;
@@ -29,10 +31,24 @@ export const ARCH_D_PAPER: PaperSize = {
 export const EDC_COMPANY: CompanyChrome = {
   name: "Eastern DataComm",
   address: "44 Commerce Way, Hackensack, NJ 07601",
-  phone: "201-457-3311",
+  // The number on every EDC sheet Isaiah issues ("P: 888-902-4091", ClickUp originals, 2026-11-09).
+  phone: "888-902-4091",
   site: "easterndatacomm.com",
   legalLine:
     "This drawing is the property of Eastern DataComm. It is loaned subject to return and may not be copied or used except for the project for which it was prepared.",
+};
+
+/**
+ * No firm's lines: what a Blank document gets in the desk, so a set made by anyone but Eastern DataComm does not
+ * print EDC's name, address and legal line. He types his own once and every Sheet takes them (SET_WIDE_TITLE_FIELDS).
+ */
+export const NO_COMPANY: CompanyChrome = {
+  name: "",
+  titleName: "",
+  address: "",
+  phone: "",
+  site: "",
+  legalLine: "",
 };
 
 export const EDC_ARCH_D_TEMPLATE: Template = {

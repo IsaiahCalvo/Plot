@@ -1,0 +1,112 @@
+{
+ "code": "M8",
+ "title": "Miscellaneous Type M8 Layout and Wiring",
+ "subtitle": "Low Profile Dome Antenna with Reflector, End of Run",
+ "font": "arial",
+ "leadPart": "DM1",
+ "context": {
+  "kind": "elev",
+  "ceilingIn": 108,
+  "views": [
+   {
+    "caption": "Ceiling Section - Low Profile Dome Antenna, End of Run",
+    "mount": "section",
+    "widthIn": 96,
+    "ceilingIn": 108,
+    "roofIn": 132,
+    "scale": 0.020833333333333332,
+    "parts": [
+     "DM1"
+    ],
+    "at": {
+     "DM1": 48
+    },
+    "runs": []
+   }
+  ]
+ },
+ "labelLegend": [
+  "Cable Label:",
+  "yy-Floor Number",
+  "zz-Device Number"
+ ],
+ "parts": [
+  {
+   "id": "DM1",
+   "kind": "serverAntenna",
+   "label": "Low Profile Dome Antenna",
+   "keyText": "WilsonPro, Enterprise Low Profile Dome Antenna with Reflector 904407 and Hard Ceiling Mount, N-Female, 314406",
+   "productId": "WilsonPro 314406",
+   "stencil": {
+    "model": "wilson/304412",
+    "view": "side"
+   },
+   "size": {
+    "w": 7.3,
+    "h": 3.87,
+    "d": 7.3
+   },
+   "mount": {
+    "heightIn": 1.37,
+    "ref": "ceiling"
+   },
+   "slot": "ceiling",
+   "face": "entry",
+   "terminals": [
+    {
+     "jack": "n",
+     "name": "N",
+     "text": "N-FEMALE",
+     "role": "data"
+    }
+   ],
+   "byOthers": false
+  }
+ ],
+ "cables": [
+  {
+   "id": "IN",
+   "code": "J2",
+   "connector": "none",
+   "conductors": [],
+   "from": "DM1",
+   "label": "IN-yy-zz",
+   "home": "From the Run's Last Tap THRU"
+  }
+ ],
+ "avLines": [
+  {
+   "cable": "IN",
+   "drops": [
+    {
+     "part": "DM1",
+     "lands": [
+      "N"
+     ]
+    }
+   ]
+  }
+ ],
+ "deviceOrder": [
+  "DM1"
+ ],
+ "notes": {
+  "heading": "Notes:",
+  "paragraphs": [
+   "1. Coax J2: 1/2 in heliax, N connectors.",
+   "2. Last antenna on its run: no tap.",
+   "3. Low profile dome with its reflector 904407 at the plan spot, on the hard ceiling mount, 6 ft from where people stand."
+  ]
+ },
+ "cableLabelRule": "IN-yy-zz",
+ "defaultCable": "J2",
+ "rows": [
+  {
+   "key": 1,
+   "words": "WilsonPro, Enterprise Low Profile Dome Antenna with Reflector 904407 and Hard Ceiling Mount, N-Female, 314406",
+   "maker": "WilsonPro",
+   "partNumber": "314406",
+   "description": "Enterprise Low Profile Dome Antenna with Reflector and Hard Ceiling Mount, N-Female"
+  }
+ ]
+}

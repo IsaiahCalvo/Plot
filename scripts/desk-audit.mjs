@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
-import { clickFirst, dismissDialogs, onScreen } from "./lib/chrome-doors.mjs";
+import { clickFirst, dismissDialogs, onScreen, openerFor } from "./lib/chrome-doors.mjs";
 import { resolveArtifactDir, startWalkServer } from "./lib/walk-env.mjs";
 
 const ARTIFACT_DIR = resolveArtifactDir();
@@ -66,8 +66,10 @@ async function assertNoPageScroll(page, viewport, phase) {
  * disabled and to say why in its `title`, which is `allowDisabled`.
  */
 async function clickControl(page, input) {
-  const { viewport, phase, control, selector, expect: expectFn, allowDisabled = false } = input;
-  if ((await page.locator(selector).count()) === 0) {
+  const { viewport, phase, control, selector, expect: expectFn, allowDisabled = false, hover = null } = input;
+  // While a command runs, the dock (and every tool face on it) is swapped for
+  // the command bar, so a dock control can be missing until Done is pressed.
+  if ((await page.locator(selector).count()) === 0 && !(await openerFor(page, selector))) {
     record({ viewport, phase, control, ok: false, note: "not in the DOM" });
     return false;
   }
@@ -75,6 +77,18 @@ async function clickControl(page, input) {
   // only cleared out of the way when it is standing between us and the control.
   if (!(await onScreen(page, selector))) {
     await dismissDialogs(page);
+  }
+  // Some controls show only while the pointer is on their row (a Layer's eye
+  // and lock): open whatever door the row is behind, then point at it.
+  if (hover) {
+    for (let pass = 0; pass < 3 && !(await onScreen(page, hover)); pass += 1) {
+      if (!(await openerFor(page, hover))) {
+        break;
+      }
+      await page.locator("[data-walk-open]").first().click({ force: true, timeout: 4000 }).catch(() => {});
+      await page.waitForTimeout(160);
+    }
+    await page.locator(`${hover} >> visible=true`).first().hover().catch(() => {});
   }
   const pressed = await clickFirst(page, selector, { keepDialogs: true });
   if (!pressed.ok) {
@@ -95,6 +109,29 @@ async function clickControl(page, input) {
   }
   record({ viewport, phase, control, ok: true, note: "clicked" });
   return true;
+}
+
+/** Sheets in the Project: each has a tab and a Sheets-pane row, so count ids. */
+function sheetCount(page) {
+  return page
+    .locator("[data-open-sheet]")
+    .evaluateAll((nodes) => new Set(nodes.map((n) => n.getAttribute("data-open-sheet"))).size);
+}
+
+/** The tab bar's + opens a small Add a Sheet card, every field filled in: press Add Sheet. */
+async function confirmAddSheet(page, before) {
+  const card = page.locator('[data-add-sheet-card] button[type="submit"] >> visible=true');
+  if ((await card.count()) > 0) {
+    await card.first().click();
+  }
+  await page.waitForTimeout(400);
+  const after = await sheetCount(page);
+  return { ok: after === before + 1, note: `${before} → ${after} Sheets` };
+}
+
+/** The tool the desk has armed, which it says on the desk itself. */
+async function armedTool(page) {
+  return (await page.locator("[data-desk]").first().getAttribute("data-tool").catch(() => null)) ?? "";
 }
 
 /**
@@ -261,7 +298,9 @@ async function auditViewport(browser, viewport) {
   });
   await assertNoPageScroll(page, viewport.name, "after create");
 
-  const phaseProject = "project, no sheet";
+  // A new Project opens on its first Sheet, B01 (35b1ad3), so this phase is
+  // a Project with one Sheet, not one with none.
+  const phaseProject = "project, one sheet";
   const phone = viewport.width < 768;
   const fileSurface = phone ? '.phone-drawer[data-phone-drawer="file"]' : ".file-popover";
   await clickControl(page, {
@@ -301,20 +340,25 @@ async function auditViewport(browser, viewport) {
           return { ok: shown && !create, note: shown ? "Open dialog lists PLTs" : "no Open dialog" };
         }
         const toast = await page.locator(".toast").textContent().catch(() => "");
+        if (control === "Rename") {
+          // Renaming to the name it already has keeps the same file, and the
+          // tab must stay the editor, not turn read-only.
+          await page.waitForTimeout(400);
+          const readOnly = await page.locator('[data-save-state="readonly"], .phone-chip-save:text-is("Read-only")').count();
+          return { ok: readOnly === 0, note: readOnly === 0 ? toast || "renamed" : "the tab turned read-only" };
+        }
         return { ok: true, note: toast || "clicked" };
       },
     });
   }
 
+  const sheetsBefore = await sheetCount(page);
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseProject,
     control: "Add Sheet",
-    selector: "[data-empty-desk] [data-add-sheet], .sheet-tab-add",
-    expect: async () => {
-      await page.waitForSelector("[data-desk='sheet']", { timeout: 8000 });
-      return { ok: true, note: "Sheet on desk" };
-    },
+    selector: "[data-add-sheet]",
+    expect: () => confirmAddSheet(page, sheetsBefore),
   });
   await shot(page, `after-sheet-${viewport.name}`);
 
@@ -331,73 +375,64 @@ async function auditViewport(browser, viewport) {
     phase: phaseSheet,
     control: "Select",
     selector: '[data-desk-tool="select"]',
-    expect: async () => {
-      const pressed = await page.locator('[data-desk-tool="select"]').first().getAttribute("aria-pressed");
-      return { ok: pressed === "true", note: `aria-pressed=${pressed}` };
-    },
+    expect: async () => ({ ok: (await armedTool(page)) === "select", note: `armed=${await armedTool(page)}` }),
   });
 
-  // On the desk, Draw is the first family's flyout. On the phone the twelve
-  // tools sit in the Tools drawer as one 2-row grid, so that drawer is the
-  // surface — the flyouts are display:contents and have no box of their own.
+  // Rayon's dock (471f892): on a laptop the draw tools sit in 2 x 2 groups
+  // with a caret that opens each group's menu; on a phone they are tiles in
+  // the Tools drawer.
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Draw",
-    selector: phone ? '[data-phone-stop="tools"]' : '[data-flyout="line"]',
+    selector: phone ? '[data-phone-stop="tools"]' : '[data-flyout="g-lines"]',
     expect: () =>
-      surfaceOnScreen(page, phone ? ".region-tool-bar" : '[data-split="line"] .popover.flyout'),
+      surfaceOnScreen(page, phone ? '[data-phone-drawer="tools"]' : '[data-dock-group="g-lines"] .popover.flyout'),
   });
-  const drawTools = [
-    "line",
-    "arrow",
-    "polyline",
-    "polygon",
-    "rectangle",
-    "circle",
-    "arc",
-    "pen",
-    "freehand",
-    "cloud",
-    "text",
-    "callout",
-  ];
-  for (const tool of drawTools) {
+  // The phone's site kit is a short list (phone-bar.ts PHONE_TOOLS); the
+  // others are desk only, so the phone presses only the ones it offers.
+  const phoneTools = ["line", "pen", "cloud", "text", "callout"];
+  const drawTools = ["line", "arrow", "polyline", "polygon", "rectangle", "circle", "arc", "pen", "freehand", "cloud", "text", "callout"];
+  for (const tool of drawTools.filter((item) => !phone || phoneTools.includes(item))) {
     await clickControl(page, {
       viewport: viewport.name,
       phase: phaseSheet,
       control: `Draw · ${tool}`,
       selector: `[data-desk-tool="${tool}"]`,
       expect: async () => {
-        const armed = await page.locator(`[data-desk-tool="${tool}"][aria-current="true"]`).count();
-        const pressed = await page.locator(`[data-desk-tool="${tool}"]`).first().getAttribute("aria-pressed");
-        const status = await page.locator("[data-status-tool]").first().innerText().catch(() => "");
-        return { ok: armed > 0 || pressed === "true", note: `armed=${armed > 0} status=${status.trim()}` };
+        const armed = await armedTool(page);
+        return { ok: armed === tool, note: `armed=${armed}` };
       },
     });
   }
   await clickFirst(page, '[data-desk-tool="select"]');
 
+  // One left panel, switched from the icon rail; on a phone the same panes are
+  // tabs in the Layers drawer.
+  const paneControl = (name) => (phone ? `[data-phone-pane="${name}"]` : `[data-left-panel="${name}"]`);
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Notes",
-    selector: "[data-rail-tab='notes']",
-    expect: () => surfaceOnScreen(page, "[data-rail-pane='notes']"),
+    selector: paneControl("notes"),
+    expect: () => surfaceOnScreen(page, '[data-left-pane="notes"]'),
   });
 
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Layers",
-    selector: "[data-rail-tab='layers']",
-    expect: () => surfaceOnScreen(page, "[data-rail-pane='layers']"),
+    selector: paneControl("layers"),
+    expect: () => surfaceOnScreen(page, '[data-left-pane="layers"]'),
   });
+  // A row's eye and lock show while the pointer is on the row, Rayon's way.
+  const firstRow = '[data-left-pane="layers"] [data-layer-id]';
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Layers · eye",
     selector: "[data-layer-hide]",
+    hover: firstRow,
     expect: async () => {
       await page.waitForTimeout(200);
       const pressed = await page.locator("[data-layer-hide]").first().getAttribute("aria-pressed");
@@ -409,6 +444,7 @@ async function auditViewport(browser, viewport) {
     phase: phaseSheet,
     control: "Layers · lock",
     selector: "[data-layer-lock]",
+    hover: firstRow,
     expect: async () => {
       await page.waitForTimeout(200);
       const pressed = await page.locator("[data-layer-lock]").first().getAttribute("aria-pressed");
@@ -420,9 +456,10 @@ async function auditViewport(browser, viewport) {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Stencil",
-    selector: phone ? '[data-phone-stop="stencil"]' : "[data-stencil-search]",
+    selector: phone ? '[data-phone-stop="stencil"]' : '[data-left-panel="stencil"]',
     expect: () => surfaceOnScreen(page, "[data-stencil]"),
   });
+
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseSheet,
@@ -439,68 +476,62 @@ async function auditViewport(browser, viewport) {
       };
     },
   });
-  await clickControl(page, {
-    viewport: viewport.name,
-    phase: phaseSheet,
-    control: "Stencil · Close",
-    selector: phone ? '[data-phone-stop="stencil"]' : '.rail-left [data-toggle-rail="left"]',
-    expect: async () => {
-      const shut = await page.evaluate(() => {
-        const frame = document.querySelector("[data-app-frame]");
-        if (!frame) {
-          return false;
-        }
-        return frame.classList.contains("is-phone")
-          ? (frame.getAttribute("data-phone-open") ?? "") !== "stencil"
-          : frame.classList.contains("is-left-closed");
-      });
-      return { ok: shut, note: shut ? "Stencil closed" : "still open" };
-    },
-  });
+  await page.keyboard.press("Escape");
+  // The Stencil closes from the same press that opened it. A phone puts its
+  // drawer away by itself after a pick, so it is only pressed while it is up.
+  const stencilShut = () =>
+    page.evaluate(() => {
+      const frame = document.querySelector("[data-app-frame]");
+      if (!frame) {
+        return false;
+      }
+      return frame.classList.contains("is-phone")
+        ? (frame.getAttribute("data-phone-open") ?? "") !== "stencil"
+        : !frame.classList.contains("is-left-open") || frame.getAttribute("data-open-pane") !== "stencil";
+    });
+  if (await stencilShut()) {
+    record({ viewport: viewport.name, phase: phaseSheet, control: "Stencil · Close", ok: true, note: "closed itself after the pick" });
+  } else {
+    await clickControl(page, {
+      viewport: viewport.name,
+      phase: phaseSheet,
+      control: "Stencil · Close",
+      selector: phone ? '[data-phone-stop="stencil"]' : '[data-left-panel="stencil"]',
+      expect: async () => {
+        const shut = await stencilShut();
+        return { ok: shut, note: shut ? "Stencil closed" : "still open" };
+      },
+    });
+  }
 
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Sheets",
-    selector: phone ? '[data-phone-stop="sheets"]' : "[data-sheet-tabs] [data-sheet-tab]",
-    expect: () =>
-      surfaceOnScreen(page, phone ? '.phone-drawer[data-phone-drawer="sheets"]' : "[data-sheet-tabs]"),
+    selector: phone ? '[data-phone-stop="sheets"]' : '[data-left-panel="sheets"]',
+    expect: () => surfaceOnScreen(page, '[data-left-pane="sheets"]'),
   });
 
-  // "More" is version 1's overflow drawer, and version 2 spends the room instead:
-  // where there is width the four Modify verbs stand on the bar, and where there
-  // is not they fold into the Modify split button's flyout. The question is the
-  // same either way — is the place those verbs live one press away.
-  const modifyChevron = '[data-split="modify"] [data-flyout="modify"]';
-  if (phone) {
-    await clickFirst(page, '[data-phone-stop="tools"]');
-  }
-  if (await onScreen(page, modifyChevron)) {
+  // The Modify verbs are the dock's Modify and Edit groups on a laptop, each
+  // with a caret menu. The phone keeps Erase in its Tools drawer; Trim, Group,
+  // Ungroup and the rest are desk only (phone-bar.ts DESK_ONLY).
+  if (!phone) {
     await clickControl(page, {
       viewport: viewport.name,
       phase: phaseSheet,
       control: "More",
-      selector: modifyChevron,
-      expect: () => surfaceOnScreen(page, '[data-split="modify"] .popover.flyout'),
-    });
-  } else {
-    const flat = await surfaceOnScreen(page, "[data-modify-group]");
-    record({
-      viewport: viewport.name,
-      phase: phaseSheet,
-      control: "More",
-      ok: flat.ok,
-      note: `Modify verbs on the bar · ${flat.note}`,
+      selector: '[data-flyout="g-modify"]',
+      expect: () => surfaceOnScreen(page, '[data-dock-group="g-modify"] .popover.flyout'),
     });
   }
   const moreItems = [
-    ["Erase", '[data-desk-tool="erase"]'],
-    ["Trim", '[data-desk-tool="trim"]'],
-    ["Group", "[data-group-pick]"],
-    ["Ungroup", "[data-ungroup-pick]"],
-    ["Duplicate", "[data-duplicate-sheet]"],
+    ["Erase", '[data-desk-tool="erase"]', true],
+    ["Trim", '[data-desk-tool="trim"]', false],
+    ["Group", "[data-group-pick]", false],
+    ["Ungroup", "[data-ungroup-pick]", false],
+    ["Duplicate", "[data-duplicate-sheet]", true],
   ];
-  for (const [control, selector] of moreItems) {
+  for (const [control, selector] of moreItems.filter((item) => !phone || item[2])) {
     await clickControl(page, {
       viewport: viewport.name,
       phase: phaseSheet,
@@ -517,19 +548,25 @@ async function auditViewport(browser, viewport) {
               }
               return { ok: shown, note: shown ? "Duplicate dialog" : "no dialog" };
             }
-          : async () => {
-              const toast = await page.locator(".toast").textContent().catch(() => "");
-              return { ok: true, note: toast || "clicked" };
-            },
+          : control === "Erase" || control === "Trim"
+            ? async () => {
+                const armed = await armedTool(page);
+                return { ok: armed === selector.match(/"(\w+)"/)[1], note: `armed=${armed}` };
+              }
+            : async () => {
+                const toast = await page.locator(".toast").textContent().catch(() => "");
+                return { ok: true, note: toast || "clicked" };
+              },
     });
   }
+  await clickFirst(page, '[data-desk-tool="select"]');
 
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Schedules",
-    selector: "[data-rail-tab='schedules']",
-    expect: () => surfaceOnScreen(page, "[data-rail-pane='schedules']"),
+    selector: paneControl("schedules"),
+    expect: () => surfaceOnScreen(page, '[data-left-pane="schedules"]'),
   });
   for (const kind of ["camera", "door", "patching"]) {
     await clickControl(page, {
@@ -567,14 +604,14 @@ async function auditViewport(browser, viewport) {
     },
   });
 
-  if (await onScreen(page, ".sheet-tab-add, [data-add-sheet]")) {
-    await clickControl(page, {
-      viewport: viewport.name,
-      phase: phaseSheet,
-      control: "Add Sheet",
-      selector: ".sheet-tab-add, [data-add-sheet]",
-    });
-  }
+  const sheetsNow = await sheetCount(page);
+  await clickControl(page, {
+    viewport: viewport.name,
+    phase: phaseSheet,
+    control: "Add Sheet",
+    selector: "[data-add-sheet]",
+    expect: () => confirmAddSheet(page, sheetsNow),
+  });
 
   await assertNoPageScroll(page, viewport.name, phaseSheet);
   await shot(page, `sheet-final-${viewport.name}`);

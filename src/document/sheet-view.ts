@@ -18,7 +18,7 @@ export class SheetViewError extends Error {
 
 function requireFinite(value: number, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new SheetViewError(`${label} is invalid`);
+    throw new SheetViewError(`${label} needs a number.`);
   }
   return value;
 }
@@ -53,7 +53,7 @@ export function addSheetView(sheet: Sheet, a: Point, b: Point): Sheet {
 export function setSheetViewZoom(sheet: Sheet, viewId: string, zoom: number): Sheet {
   const current = sheet.views.find((view) => view.id === viewId);
   if (!current) {
-    throw new SheetViewError("That View is not on this Sheet");
+    throw new SheetViewError("That View is not on this Page");
   }
   const next = clampSheetView(sheet.template.paper, { ...current, zoom });
   return {
@@ -73,12 +73,13 @@ export function underlayOriginInView(input: {
   };
 }
 
-export function moveSheetView(sheet: Sheet, viewId: string, xIn: number, yIn: number): Sheet {
+/** Move a View, or with `size` resize it: one write for a corner drag, as a placed schedule's (sheet-table.ts). */
+export function moveSheetView(sheet: Sheet, viewId: string, xIn: number, yIn: number, size?: { widthIn?: number; heightIn?: number }): Sheet {
   const current = sheet.views.find((view) => view.id === viewId);
   if (!current) {
-    throw new SheetViewError("That View is not on this Sheet");
+    throw new SheetViewError("That View is not on this Page");
   }
-  const next = clampSheetView(sheet.template.paper, { ...current, xIn, yIn });
+  const next = clampSheetView(sheet.template.paper, { ...current, xIn, yIn, widthIn: size?.widthIn ?? current.widthIn, heightIn: size?.heightIn ?? current.heightIn });
   return {
     ...sheet,
     views: sheet.views.map((view) => (view.id === viewId ? { ...view, ...next } : view)),
@@ -90,15 +91,15 @@ export function parseSheetViews(value: unknown): SheetView[] {
     return [];
   }
   if (!Array.isArray(value)) {
-    throw new SheetViewError("Views are invalid");
+    throw new SheetViewError("The saved Views on one Page are damaged.");
   }
   return value.map((item) => {
     if (typeof item !== "object" || item === null) {
-      throw new SheetViewError("View is invalid");
+      throw new SheetViewError("A saved View is damaged.");
     }
     const raw = item as Record<string, unknown>;
     if (typeof raw.id !== "string" || raw.id.length === 0) {
-      throw new SheetViewError("View id is invalid");
+      throw new SheetViewError("A saved View is damaged: it has no id.");
     }
     const box = clampSheetView(
       { widthIn: 36, heightIn: 24 },

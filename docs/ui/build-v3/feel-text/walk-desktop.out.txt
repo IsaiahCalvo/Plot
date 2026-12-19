@@ -1,0 +1,9 @@
+placed: [{"id":"dd828be3-f4ad-4c38-aab1-edad5d9b2765","t":"ONE"},{"id":"ce02d7b0-7b73-4e84-8535-7e007705ec1d","t":"TWO"}]
+dblclick callout leader: {"value":"TWO","focused":true}
+keys stay in the editor: {"editor":{"value":"ONx ","focused":true},"tool":"select","count":2}
+after zoom: {"editor":{"value":"ONx ","focused":true},"box":{"x":868,"y":164,"w":168,"h":56,"cx":952,"cy":192}}
+clicked other text: {"texts":[{"id":"dd828be3-f4ad-4c38-aab1-edad5d9b2765","t":"ONx"},{"id":"ce02d7b0-7b73-4e84-8535-7e007705ec1d","t":"TWO"}],"editor":null,"sel":"Undo Edit text"}
+emptied then Esc: [{"id":"dd828be3-f4ad-4c38-aab1-edad5d9b2765","t":"ONx"},{"id":"ce02d7b0-7b73-4e84-8535-7e007705ec1d","t":"TWO"}]
+after a repaint: {"value":" MORE","focused":true}
+Tab commits: {"texts":[{"id":"dd828be3-f4ad-4c38-aab1-edad5d9b2765","t":"ONx"},{"id":"ce02d7b0-7b73-4e84-8535-7e007705ec1d","t":"MORE"}],"active":"desk"}
+errors: ["console: Failed to load resource: the server responded with a status of 404 (Not Found)"]

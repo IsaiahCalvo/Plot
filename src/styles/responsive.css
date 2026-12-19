@@ -62,13 +62,6 @@
     width: 100%;
   }
 
-  /* A context menu spans the phone rather than hanging off the side of it. */
-  .context-menu {
-    left: var(--sp-2) !important;
-    right: var(--sp-2);
-    max-width: none;
-  }
-
   .calibrate-range input[data-calibrate-from],
   .calibrate-range input[data-calibrate-to] {
     width: 4rem;

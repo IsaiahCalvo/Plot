@@ -1,0 +1,810 @@
+{
+ "maker": "meraki",
+ "makerName": "Cisco Meraki",
+ "archive": "Security - Cisco Meraki.zip",
+ "url": "https://www.cisco.com/c/en/us/products/visio-stencil-listing.html",
+ "scale": 10,
+ "text": {
+  "wifi-ap": {
+   "spread": 0.06,
+   "glyph_h": 0.75
+  },
+  "*": {
+   "spread": 0.15
+  }
+ },
+ "logos": [
+  {
+   "name": "cisco-wordmark",
+   "glyphs": [
+    "126e57f87b",
+    "a47f7eaf2e",
+    "71ea0edb1a"
+   ],
+   "min": 3,
+   "aspect": [
+    3.0,
+    7.0
+   ],
+   "chain": 1.0
+  },
+  {
+   "name": "cisco-bridge",
+   "glyphs": [
+    "da2e3e63fc",
+    "27dd8d13b3"
+   ],
+   "min": 2,
+   "aspect": [
+    2.5,
+    7.0
+   ],
+   "chain": 1.0
+  }
+ ],
+ "license": "Cisco Meraki Visio stencils (Security - Cisco Meraki.vss, 2019-12), free download for network diagrams; no redistribution license found. Kept in EDC's private Plot repo for EDC's own drawings; never published.",
+ "looks": [
+  {
+   "id": "ms120-8",
+   "name": "MS120-8 / MS120-8LP compact switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS120-8LP-HW Front",
+    "rear": "MS120-8LP-HW Rear"
+   },
+   "models": [
+    {
+     "model": "MS120-8",
+     "name": "Cisco Meraki MS120-8"
+    },
+    {
+     "model": "MS120-8LP",
+     "name": "Cisco Meraki MS120-8LP"
+    }
+   ]
+  },
+  {
+   "id": "ms120-8fp",
+   "name": "MS120-8FP compact switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS120-8FP-HW Front",
+    "rear": "MS120-8FP-HW Rear"
+   },
+   "models": [
+    {
+     "model": "MS120-8FP",
+     "name": "Cisco Meraki MS120-8FP"
+    }
+   ]
+  },
+  {
+   "id": "ms120-24",
+   "name": "MS120-24 switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS120-24-HW Front",
+    "rear": "MS120-24-HW Rear"
+   },
+   "models": [
+    {
+     "model": "MS120-24",
+     "name": "Cisco Meraki MS120-24"
+    }
+   ]
+  },
+  {
+   "id": "ms120-24p",
+   "name": "MS120-24P switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS120-24P-HW Front",
+    "rear": "MS120-24P-HW Rear"
+   },
+   "models": [
+    {
+     "model": "MS120-24P",
+     "name": "Cisco Meraki MS120-24P"
+    }
+   ]
+  },
+  {
+   "id": "ms120-48",
+   "name": "MS120-48 / 48LP / 48FP switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS120-48FP-HW Front",
+    "rear": "MS120-48FP-HW Rear"
+   },
+   "models": [
+    {
+     "model": "MS120-48",
+     "name": "Cisco Meraki MS120-48"
+    },
+    {
+     "model": "MS120-48LP",
+     "name": "Cisco Meraki MS120-48LP"
+    },
+    {
+     "model": "MS120-48FP",
+     "name": "Cisco Meraki MS120-48FP"
+    }
+   ]
+  },
+  {
+   "id": "ms125-24",
+   "name": "MS125-24 / 24P switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS125-24P-HW Front"
+   },
+   "models": [
+    {
+     "model": "MS125-24",
+     "name": "Cisco Meraki MS125-24"
+    },
+    {
+     "model": "MS125-24P",
+     "name": "Cisco Meraki MS125-24P"
+    }
+   ]
+  },
+  {
+   "id": "ms125-48",
+   "name": "MS125-48 / 48LP / 48FP switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS125-48FP-HW Front"
+   },
+   "models": [
+    {
+     "model": "MS125-48",
+     "name": "Cisco Meraki MS125-48"
+    },
+    {
+     "model": "MS125-48LP",
+     "name": "Cisco Meraki MS125-48LP"
+    },
+    {
+     "model": "MS125-48FP",
+     "name": "Cisco Meraki MS125-48FP"
+    }
+   ]
+  },
+  {
+   "id": "ms210-24",
+   "name": "MS210-24 / 24P switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS210-24P-HW Front",
+    "rear": "MS210-24P-HW Rear"
+   },
+   "models": [
+    {
+     "model": "MS210-24",
+     "name": "Cisco Meraki MS210-24"
+    },
+    {
+     "model": "MS210-24P",
+     "name": "Cisco Meraki MS210-24P"
+    }
+   ]
+  },
+  {
+   "id": "ms210-48",
+   "name": "MS210-48 / 48LP / 48FP switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS210-48FP-HW Front",
+    "rear": "MS210-48FP-HW Rear"
+   },
+   "models": [
+    {
+     "model": "MS210-48",
+     "name": "Cisco Meraki MS210-48"
+    },
+    {
+     "model": "MS210-48LP",
+     "name": "Cisco Meraki MS210-48LP"
+    },
+    {
+     "model": "MS210-48FP",
+     "name": "Cisco Meraki MS210-48FP"
+    }
+   ]
+  },
+  {
+   "id": "ms225-24",
+   "name": "MS225-24 switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS225-24-HW Front",
+    "rear": "MS225-24-HW Rear"
+   },
+   "models": [
+    {
+     "model": "MS225-24",
+     "name": "Cisco Meraki MS225-24"
+    }
+   ]
+  },
+  {
+   "id": "ms225-48",
+   "name": "MS225-48 switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS225-48-HW Front",
+    "rear": "MS225-48-HW Rear"
+   },
+   "models": [
+    {
+     "model": "MS225-48",
+     "name": "Cisco Meraki MS225-48"
+    }
+   ]
+  },
+  {
+   "id": "ms350-24",
+   "name": "MS350-24 / 24P switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS350-24_24P-HW Front"
+   },
+   "models": [
+    {
+     "model": "MS350-24",
+     "name": "Cisco Meraki MS350-24"
+    },
+    {
+     "model": "MS350-24P",
+     "name": "Cisco Meraki MS350-24P"
+    }
+   ]
+  },
+  {
+   "id": "ms350-24x",
+   "name": "MS350-24X switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS350-24X-HW Front"
+   },
+   "models": [
+    {
+     "model": "MS350-24X",
+     "name": "Cisco Meraki MS350-24X"
+    }
+   ]
+  },
+  {
+   "id": "ms350-48",
+   "name": "MS350-48 / 48LP / 48FP switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS350-48_48FP_48LP-HW Front"
+   },
+   "models": [
+    {
+     "model": "MS350-48",
+     "name": "Cisco Meraki MS350-48"
+    },
+    {
+     "model": "MS350-48LP",
+     "name": "Cisco Meraki MS350-48LP"
+    },
+    {
+     "model": "MS350-48FP",
+     "name": "Cisco Meraki MS350-48FP"
+    }
+   ]
+  },
+  {
+   "id": "ms355-24x",
+   "name": "MS355-24X switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS355-24X-HW Front"
+   },
+   "models": [
+    {
+     "model": "MS355-24X",
+     "name": "Cisco Meraki MS355-24X"
+    }
+   ]
+  },
+  {
+   "id": "ms355-24x2",
+   "name": "MS355-24X2 switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS355-24X2-HW Front"
+   },
+   "models": [
+    {
+     "model": "MS355-24X2",
+     "name": "Cisco Meraki MS355-24X2"
+    }
+   ]
+  },
+  {
+   "id": "ms355-48x",
+   "name": "MS355-48X switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS355-48X-HW Front"
+   },
+   "models": [
+    {
+     "model": "MS355-48X",
+     "name": "Cisco Meraki MS355-48X"
+    }
+   ]
+  },
+  {
+   "id": "ms355-48x2",
+   "name": "MS355-48X2 switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS355-48X2-HW Front"
+   },
+   "models": [
+    {
+     "model": "MS355-48X2",
+     "name": "Cisco Meraki MS355-48X2"
+    }
+   ]
+  },
+  {
+   "id": "ms425-16",
+   "name": "MS425-16 aggregation switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS425-16-HW Front",
+    "rear": "MS425-16-HW Rear"
+   },
+   "models": [
+    {
+     "model": "MS425-16",
+     "name": "Cisco Meraki MS425-16"
+    }
+   ]
+  },
+  {
+   "id": "ms425-32",
+   "name": "MS425-32 aggregation switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS425-32-HW Front",
+    "rear": "MS425-32-HW Rear"
+   },
+   "models": [
+    {
+     "model": "MS425-32",
+     "name": "Cisco Meraki MS425-32"
+    }
+   ]
+  },
+  {
+   "id": "ms450-12",
+   "name": "MS450-12 aggregation switch",
+   "kind": "switch",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MS450-12 Front"
+   },
+   "models": [
+    {
+     "model": "MS450-12",
+     "name": "Cisco Meraki MS450-12"
+    }
+   ]
+  },
+  {
+   "id": "mr20",
+   "name": "MR20 access point",
+   "kind": "wifi-ap",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MR20-HW Top"
+   },
+   "models": [
+    {
+     "model": "MR20",
+     "name": "Cisco Meraki MR20"
+    }
+   ]
+  },
+  {
+   "id": "mr30h",
+   "name": "MR30H wall-plate access point",
+   "kind": "wifi-ap",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MR30H-HW Front"
+   },
+   "models": [
+    {
+     "model": "MR30H",
+     "name": "Cisco Meraki MR30H"
+    }
+   ]
+  },
+  {
+   "id": "mr42e",
+   "name": "MR42E access point (external antennas)",
+   "kind": "wifi-ap",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MR42E-HW Top"
+   },
+   "models": [
+    {
+     "model": "MR42E",
+     "name": "Cisco Meraki MR42E"
+    }
+   ]
+  },
+  {
+   "id": "mr45",
+   "name": "MR45 access point",
+   "kind": "wifi-ap",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MR45-HW Top"
+   },
+   "models": [
+    {
+     "model": "MR45",
+     "name": "Cisco Meraki MR45"
+    }
+   ]
+  },
+  {
+   "id": "mr53e",
+   "name": "MR53E access point (external antennas)",
+   "kind": "wifi-ap",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MR53E-HW Top"
+   },
+   "models": [
+    {
+     "model": "MR53E",
+     "name": "Cisco Meraki MR53E"
+    }
+   ]
+  },
+  {
+   "id": "mr55",
+   "name": "MR55 access point",
+   "kind": "wifi-ap",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MR55-HW Top"
+   },
+   "models": [
+    {
+     "model": "MR55",
+     "name": "Cisco Meraki MR55"
+    }
+   ]
+  },
+  {
+   "id": "mr70",
+   "name": "MR70 outdoor access point",
+   "kind": "wifi-ap",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MR70-HW Top"
+   },
+   "models": [
+    {
+     "model": "MR70",
+     "name": "Cisco Meraki MR70"
+    }
+   ]
+  },
+  {
+   "id": "mx67",
+   "name": "MX67 security appliance",
+   "kind": "firewall",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MX67-HW Front"
+   },
+   "models": [
+    {
+     "model": "MX67",
+     "name": "Cisco Meraki MX67"
+    }
+   ]
+  },
+  {
+   "id": "mx67w",
+   "name": "MX67W security appliance (Wi-Fi)",
+   "kind": "firewall",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MX67W-HW Front"
+   },
+   "models": [
+    {
+     "model": "MX67W",
+     "name": "Cisco Meraki MX67W"
+    }
+   ]
+  },
+  {
+   "id": "mx67c",
+   "name": "MX67C security appliance (LTE)",
+   "kind": "firewall",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MX67C-HW-NA Front"
+   },
+   "models": [
+    {
+     "model": "MX67C-NA",
+     "name": "Cisco Meraki MX67C-NA"
+    },
+    {
+     "model": "MX67C-WW",
+     "name": "Cisco Meraki MX67C-WW"
+    }
+   ]
+  },
+  {
+   "id": "mx68",
+   "name": "MX68 security appliance",
+   "kind": "firewall",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MX68-HW Front"
+   },
+   "models": [
+    {
+     "model": "MX68",
+     "name": "Cisco Meraki MX68"
+    }
+   ]
+  },
+  {
+   "id": "mx68w",
+   "name": "MX68W security appliance (Wi-Fi)",
+   "kind": "firewall",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MX68W-HW Front"
+   },
+   "models": [
+    {
+     "model": "MX68W",
+     "name": "Cisco Meraki MX68W"
+    }
+   ]
+  },
+  {
+   "id": "mx68cw",
+   "name": "MX68CW security appliance (Wi-Fi, LTE)",
+   "kind": "firewall",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MX68CW-HW-NA Front"
+   },
+   "models": [
+    {
+     "model": "MX68CW-NA",
+     "name": "Cisco Meraki MX68CW-NA"
+    },
+    {
+     "model": "MX68CW-WW",
+     "name": "Cisco Meraki MX68CW-WW"
+    }
+   ]
+  },
+  {
+   "id": "mx84",
+   "name": "MX84 security appliance",
+   "kind": "firewall",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MX84-HW Front"
+   },
+   "models": [
+    {
+     "model": "MX84",
+     "name": "Cisco Meraki MX84"
+    }
+   ]
+  },
+  {
+   "id": "mx100",
+   "name": "MX100 security appliance",
+   "kind": "firewall",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MX100-HW Front"
+   },
+   "models": [
+    {
+     "model": "MX100",
+     "name": "Cisco Meraki MX100"
+    }
+   ]
+  },
+  {
+   "id": "mx250",
+   "name": "MX250 security appliance",
+   "kind": "firewall",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MX250-HW Front"
+   },
+   "models": [
+    {
+     "model": "MX250",
+     "name": "Cisco Meraki MX250"
+    }
+   ]
+  },
+  {
+   "id": "mx450",
+   "name": "MX450 security appliance",
+   "kind": "firewall",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MX450-HW Front"
+   },
+   "models": [
+    {
+     "model": "MX450",
+     "name": "Cisco Meraki MX450"
+    }
+   ]
+  },
+  {
+   "id": "mv22",
+   "name": "MV22 indoor dome camera",
+   "kind": "camera",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MV22-HW Front"
+   },
+   "models": [
+    {
+     "model": "MV22",
+     "name": "Cisco Meraki MV22"
+    },
+    {
+     "model": "MV22X",
+     "name": "Cisco Meraki MV22X"
+    }
+   ]
+  },
+  {
+   "id": "mv32",
+   "name": "MV32 fisheye camera",
+   "kind": "camera",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MV32-HW Front"
+   },
+   "models": [
+    {
+     "model": "MV32",
+     "name": "Cisco Meraki MV32"
+    }
+   ]
+  },
+  {
+   "id": "mv72",
+   "name": "MV72 outdoor dome camera",
+   "kind": "camera",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MV72-HW Front"
+   },
+   "models": [
+    {
+     "model": "MV72",
+     "name": "Cisco Meraki MV72"
+    },
+    {
+     "model": "MV72X",
+     "name": "Cisco Meraki MV72X"
+    }
+   ]
+  },
+  {
+   "id": "mg21",
+   "name": "MG21 cellular gateway",
+   "kind": "cellular-gateway",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MG21-HW-NA / MG21-HW-WW Front"
+   },
+   "models": [
+    {
+     "model": "MG21-NA",
+     "name": "Cisco Meraki MG21-NA"
+    },
+    {
+     "model": "MG21-WW",
+     "name": "Cisco Meraki MG21-WW"
+    }
+   ]
+  },
+  {
+   "id": "mg21e",
+   "name": "MG21E cellular gateway (external antennas)",
+   "kind": "cellular-gateway",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "MG21E-HW-NA / MG21E-HW-WW Front"
+   },
+   "models": [
+    {
+     "model": "MG21E-NA",
+     "name": "Cisco Meraki MG21E-NA"
+    },
+    {
+     "model": "MG21E-WW",
+     "name": "Cisco Meraki MG21E-WW"
+    }
+   ]
+  },
+  {
+   "id": "z3",
+   "name": "Z3 teleworker gateway",
+   "kind": "teleworker-gateway",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "Z3-HW Front"
+   },
+   "models": [
+    {
+     "model": "Z3",
+     "name": "Cisco Meraki Z3"
+    }
+   ]
+  },
+  {
+   "id": "z3c",
+   "name": "Z3C teleworker gateway (LTE)",
+   "kind": "teleworker-gateway",
+   "stencil": "Security - Cisco Meraki.vss",
+   "views": {
+    "front": "Z3C-HW-NA Front"
+   },
+   "models": [
+    {
+     "model": "Z3C-NA",
+     "name": "Cisco Meraki Z3C-NA"
+    },
+    {
+     "model": "Z3C-WW",
+     "name": "Cisco Meraki Z3C-WW"
+    }
+   ]
+  }
+ ]
+}

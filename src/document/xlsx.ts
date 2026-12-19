@@ -1,4 +1,8 @@
-import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { safeUnzip } from "./safe-unzip.ts";
+import { strFromU8, strToU8, zipSync } from "fflate";
+import type { CellObject, WorkBook, WorkSheet } from "xlsx";
+import { parseDelimited } from "./delimited.ts";
+import { headingKey } from "./tables/old-headings.ts";
 
 function xmlEscape(value: string): string {
   return value
@@ -24,26 +28,174 @@ function cellRef(row: number, col: number): string {
   return `${colName(col)}${row + 1}`;
 }
 
-export function writeXlsxSheet(input: { sheetName: string; rows: readonly (readonly string[])[] }): Uint8Array {
-  const name = input.sheetName.replace(/[\\/*?:[\]]/g, " ").slice(0, 31) || "Schedule";
-  const sheetRows = input.rows
+/**
+ * A cell Excel reads as a number: plain digits, no leading zero, at most 15
+ * digits (Excel's precision). Ports, VLANs and counts go in as numbers so
+ * Excel shows no green "number stored as text" corner; "01" or an IP stays text.
+ */
+export function isPlainNumber(value: string): boolean {
+  return /^-?(0|[1-9]\d{0,14})(\.\d{1,6})?$/.test(value) && !/\.\d*0$/.test(value);
+}
+
+/**
+ * "85 ft" or "1,250 ft": a length Excel can add up, shown with its unit. "±85 ft", worked out on a plan marked not to
+ * scale, is a number too, its ± in the cell's format, so SUM still counts it (#666).
+ */
+const FEET = /^(±)?(\d{1,3}(?:,\d{3})+|\d{1,12})(\.\d{1,2})? ft$/;
+
+/**
+ * Cell styles, by index in STYLES_XML's cellXfs: plain, bold, feet, bold feet,
+ * feet with one decimal, bold feet with one decimal, text, bold text, then the
+ * same four feet styles with ±.
+ */
+function styleOf(bold: boolean, kind: "plain" | "feet" | "feet1" | "text" | "approx" | "approx1"): number {
+  const base = kind === "feet" ? 2 : kind === "feet1" ? 4 : kind === "text" ? 6 : kind === "approx" ? 8 : kind === "approx1" ? 10 : 0;
+  return base + (bold ? 1 : 0);
+}
+
+/**
+ * A figure printed with a thousands comma or with its decimals to the last 0 ("36,640.51", "3.00", "1,560"): a number
+ * Excel adds up, kept looking as printed by a number format (#668). Up to 3 decimals; a leading zero ("01") stays text.
+ */
+const SHOWN_NUMBER = /^(-?)(\d{1,3}(?:,\d{3})+|0|[1-9]\d{0,14})(?:\.(\d{1,3}))?$/;
+
+/** The shown-number formats, in STYLES_XML's order: with a comma 0 to 3 decimals, then without one 1 to 3. */
+const SHOWN_FORMATS: readonly { comma: boolean; decimals: number }[] = [0, 1, 2, 3].map((decimals) => ({ comma: true, decimals })).concat([1, 2, 3].map((decimals) => ({ comma: false, decimals })));
+const SHOWN_FMT_BASE = 168;
+const SHOWN_XF_BASE = 12;
+
+function shownNumber(value: string): { number: number; format: number } | null {
+  if (isPlainNumber(value)) return null;
+  const match = SHOWN_NUMBER.exec(value);
+  if (!match) return null;
+  const comma = match[2]!.includes(",");
+  const decimals = match[3]?.length ?? 0;
+  const format = SHOWN_FORMATS.findIndex((one) => one.comma === comma && one.decimals === decimals);
+  return format < 0 ? null : { number: Number(`${match[1]}${match[2]!.replaceAll(",", "")}${match[3] ? `.${match[3]}` : ""}`), format };
+}
+
+function cellXml(value: string, rowIndex: number, colIndex: number, bold: boolean, text: boolean): string {
+  const ref = cellRef(rowIndex, colIndex);
+  const feet = rowIndex > 0 && !text ? FEET.exec(value) : null;
+  if (feet) {
+    const number = `${feet[2]!.replaceAll(",", "")}${feet[3] ?? ""}`;
+    const s = styleOf(bold, feet[1] ? (feet[3] ? "approx1" : "approx") : feet[3] ? "feet1" : "feet");
+    return `<c r="${ref}" s="${s}"><v>${Number(number)}</v></c>`;
+  }
+  const s = styleOf(rowIndex === 0 || bold, text && rowIndex > 0 ? "text" : "plain");
+  const style = s ? ` s="${s}"` : "";
+  if (rowIndex > 0 && !text && isPlainNumber(value)) {
+    return `<c r="${ref}"${style}><v>${value}</v></c>`;
+  }
+  const shown = rowIndex > 0 && !text ? shownNumber(value) : null;
+  if (shown) return `<c r="${ref}" s="${SHOWN_XF_BASE + shown.format * 2 + (bold ? 1 : 0)}"><v>${shown.number}</v></c>`;
+  return `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${xmlEscape(value)}</t></is></c>`;
+}
+
+/** Column widths fitted to the longest cell, in Excel's character units. */
+function colsXml(rows: readonly (readonly string[])[]): string {
+  const count = Math.max(0, ...rows.map((row) => row.length));
+  if (count === 0) {
+    return "";
+  }
+  const cols = Array.from({ length: count }, (_, col) => {
+    const longest = Math.max(0, ...rows.map((row) => (row[col] ?? "").length));
+    const width = Math.min(60, Math.max(8, longest + 3));
+    return `<col min="${col + 1}" max="${col + 1}" width="${width}" customWidth="1"/>`;
+  });
+  return `<cols>${cols.join("")}</cols>`;
+}
+
+const XF = (numFmt: number, font: number) => `<xf numFmtId="${numFmt}" fontId="${font}" fillId="0" borderId="0" xfId="0"${font ? ` applyFont="1"` : ""}${numFmt ? ` applyNumberFormat="1"` : ""}/>`;
+
+const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="${4 + SHOWN_FORMATS.length}"><numFmt numFmtId="164" formatCode="#,##0&quot; ft&quot;"/><numFmt numFmtId="165" formatCode="#,##0.0&quot; ft&quot;"/><numFmt numFmtId="166" formatCode="&quot;±&quot;#,##0&quot; ft&quot;"/><numFmt numFmtId="167" formatCode="&quot;±&quot;#,##0.0&quot; ft&quot;"/>${SHOWN_FORMATS.map((one, i) => `<numFmt numFmtId="${SHOWN_FMT_BASE + i}" formatCode="${one.comma ? "#,##0" : "0"}${one.decimals ? `.${"0".repeat(one.decimals)}` : ""}"/>`).join("")}</numFmts>
+<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
+<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
+<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="${12 + SHOWN_FORMATS.length * 2}">${XF(0, 0)}${XF(0, 1)}${XF(164, 0)}${XF(164, 1)}${XF(165, 0)}${XF(165, 1)}${XF(49, 0)}${XF(49, 1)}${XF(166, 0)}${XF(166, 1)}${XF(167, 0)}${XF(167, 1)}${SHOWN_FORMATS.map((_one, i) => `${XF(SHOWN_FMT_BASE + i, 0)}${XF(SHOWN_FMT_BASE + i, 1)}`).join("")}</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+
+/** A frozen header row, the way a schedule reads in Excel. */
+const FROZEN_HEADER = `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft"/></sheetView></sheetViews>`;
+
+export type XlsxTab = {
+  readonly sheetName: string;
+  readonly rows: readonly (readonly string[])[];
+  /** Rows after the header printed bold: group headings and the total, as the Sheet prints them. */
+  readonly boldRows?: readonly number[];
+  /** Columns kept as text, so a part number of digits keeps its leading zeros and never turns to 2.41E+10. */
+  readonly textColumns?: readonly number[];
+  /** Merged blocks, by row (0 is the header) and column. */
+  readonly merges?: readonly XlsxMerge[];
+};
+
+export type XlsxMerge = { readonly row: number; readonly col: number; readonly rows: number; readonly cols: number };
+
+function mergesXml(merges: readonly XlsxMerge[] | undefined): string {
+  if (!merges || merges.length === 0) return "";
+  const refs = merges.map((merge) => `<mergeCell ref="${cellRef(merge.row, merge.col)}:${cellRef(merge.row + merge.rows - 1, merge.col + merge.cols - 1)}"/>`);
+  return `<mergeCells count="${refs.length}">${refs.join("")}</mergeCells>`;
+}
+
+export function writeXlsxSheet(input: XlsxTab): Uint8Array {
+  return writeXlsxBook([input]);
+}
+
+/** A tab name Excel accepts: no \\ / * ? : [ ], at most 31 characters, unique in the book. */
+function tabNames(tabs: readonly XlsxTab[]): string[] {
+  const used = new Set<string>();
+  return tabs.map((tab) => {
+    const base = tab.sheetName.replace(/[\\/*?:[\]]/g, " ").slice(0, 31).trim() || "Schedule";
+    let name = base;
+    for (let n = 2; used.has(name.toLowerCase()); n += 1) name = `${base.slice(0, 27)} (${n})`;
+    used.add(name.toLowerCase());
+    return name;
+  });
+}
+
+function sheetXml(tab: XlsxTab): string {
+  const { rows } = tab;
+  const bold = new Set(tab.boldRows ?? []);
+  const text = new Set(tab.textColumns ?? []);
+  const sheetRows = rows
     .map((row, rowIndex) => {
-      const cells = row
-        .map((value, colIndex) => {
-          return `<c r="${cellRef(rowIndex, colIndex)}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(value)}</t></is></c>`;
-        })
-        .join("");
+      const cells = row.map((value, colIndex) => cellXml(value, rowIndex, colIndex, bold.has(rowIndex), text.has(colIndex))).join("");
       return `<row r="${rowIndex + 1}">${cells}</row>`;
     })
     .join("");
+  // A text column of digits is meant as text: Excel shows no green "number stored as text" corner.
+  const last = Math.max(2, rows.length);
+  const ranges = [...text].sort((a, b) => a - b).map((col) => `${colName(col)}2:${colName(col)}${last}`);
+  const ignored = ranges.length > 0 ? `<ignoredErrors><ignoredError sqref="${ranges.join(" ")}" numberStoredAsText="1"/></ignoredErrors>` : "";
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+${FROZEN_HEADER}${colsXml(rows)}<sheetData>${sheetRows}</sheetData>${mergesXml(tab.merges)}${ignored}
+</worksheet>`;
+}
 
+/** One workbook, one tab per schedule, each with its bold frozen header row. */
+export function writeXlsxBook(tabs: readonly XlsxTab[]): Uint8Array {
+  const list = tabs.length > 0 ? tabs : [{ sheetName: "Schedule", rows: [] }];
+  const names = tabNames(list);
+  const overrides = list
+    .map((_, index) => `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`)
+    .join("\n");
+  const sheets = names.map((name, index) => `<sheet name="${xmlEscape(name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join("");
+  const rels = list
+    .map((_, index) => `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`)
+    .join("\n");
   const files: Record<string, Uint8Array> = {
     "[Content_Types].xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
 <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
 <Default Extension="xml" ContentType="application/xml"/>
 <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+${overrides}
+<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
 </Types>`),
     "_rels/.rels": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
@@ -51,85 +203,163 @@ export function writeXlsxSheet(input: { sheetName: string; rows: readonly (reado
 </Relationships>`),
     "xl/workbook.xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheets><sheet name="${xmlEscape(name)}" sheetId="1" r:id="rId1"/></sheets>
+<sheets>${sheets}</sheets>
 </workbook>`),
     "xl/_rels/workbook.xml.rels": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+${rels}
+<Relationship Id="rId${list.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
 </Relationships>`),
-    "xl/worksheets/sheet1.xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<sheetData>${sheetRows}</sheetData>
-</worksheet>`),
+    "xl/styles.xml": strToU8(STYLES_XML),
   };
+  list.forEach((tab, index) => {
+    files[`xl/worksheets/sheet${index + 1}.xml`] = strToU8(sheetXml(tab));
+  });
   return zipSync(files);
 }
 
-function decodeXml(value: string): string {
-  return value
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&apos;", "'")
-    .replaceAll("&amp;", "&");
+/*
+ * Reading is SheetJS CE (Apache-2.0). Writing stays the small writer above:
+ * CE cannot write the bold, frozen header row Excel users expect, and the
+ * writer is a fixed template with nothing to parse. Reading is where the edge
+ * cases live, since the file comes from whatever Excel, Google Sheets or
+ * LibreOffice he saved it with: shared and rich-text strings, rows and cells
+ * left out of the XML, `&#10;` line breaks, formula results, numbers Excel
+ * formats (a port "007", a date), the workbook's own sheet order, hidden
+ * sheets, and old `.xls` and `.ods` files.
+ */
+
+type SheetJs = typeof import("xlsx");
+
+const HEADER_SEARCH_ROWS = 10;
+
+/**
+ * The Tag column's headings, as `TAG_HEADINGS` in schedule.ts: Plot's own, and the printed Camera Schedule's
+ * "Block Name", which its Excel export writes (an old "Device Name" reads as it). A sheet with a title over a
+ * "Block Name" header was not found (#783).
+ */
+const TAG_HEADER_WORDS = ["tag", "block name"];
+
+function isTagHeader(row: readonly string[]): boolean {
+  return row.some((cell) => TAG_HEADER_WORDS.includes(headingKey(cell)));
 }
 
-function sharedStringsOf(xml: string): string[] {
-  const values: string[] = [];
-  const si = xml.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g);
-  for (const match of si) {
-    const body = match[1] ?? "";
-    const parts = [...body.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((item) => decodeXml(item[1] ?? ""));
-    values.push(parts.join(""));
+/** What Excel shows in a cell, the way he would copy it out. */
+function cellText(cell: CellObject | undefined): string {
+  if (!cell || cell.t === "z") {
+    return "";
   }
-  return values;
+  if (cell.t === "s") {
+    return String(cell.v ?? "");
+  }
+  if (cell.t === "b") {
+    return cell.v ? "TRUE" : "FALSE";
+  }
+  if (cell.t === "n" && typeof cell.v === "number" && (!cell.z || cell.z === "General")) {
+    // General shows the number itself; 15 digits is Excel's precision, so a
+    // stored 0.30000000000000004 reads 0.3 and a 12-digit serial stays whole.
+    return String(Number(cell.v.toPrecision(15)));
+  }
+  return cell.w ?? String(cell.v ?? "");
 }
 
-function colIndex(ref: string): number {
-  const letters = /^([A-Z]+)/i.exec(ref)?.[1]?.toUpperCase() ?? "A";
-  let n = 0;
-  for (const char of letters) {
-    n = n * 26 + (char.charCodeAt(0) - 64);
-  }
-  return n - 1;
-}
+type WorkbookRangeCheck = (rows: number, columns: number) => void;
 
-function cellText(xml: string, shared: readonly string[]): string {
-  if (/\bt="inlineStr"/.test(xml)) {
-    const parts = [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((item) => decodeXml(item[1] ?? ""));
-    return parts.join("");
-  }
-  if (/\bt="s"/.test(xml)) {
-    const index = Number(/<v>([\s\S]*?)<\/v>/.exec(xml)?.[1] ?? "");
-    return shared[index] ?? "";
-  }
-  const value = /<v>([\s\S]*?)<\/v>/.exec(xml)?.[1];
-  return value === undefined ? "" : decodeXml(value);
-}
-
-export function readXlsxSheet(bytes: Uint8Array): string[][] {
-  const files = unzipSync(bytes);
-  const names = Object.keys(files);
-  const sharedName = names.find((name) => name.replace(/\\/g, "/").endsWith("xl/sharedStrings.xml"));
-  const sheetName = names.find((name) => /xl\/worksheets\/sheet\d+\.xml$/i.test(name.replace(/\\/g, "/")));
-  if (!sheetName) {
+function rowsOf(utils: SheetJs["utils"], sheet: WorkSheet, checkRange?: WorkbookRangeCheck): string[][] {
+  const ref = sheet["!ref"];
+  if (!ref) {
     return [];
   }
-  const shared = sharedName ? sharedStringsOf(strFromU8(files[sharedName] ?? new Uint8Array())) : [];
-  const sheet = strFromU8(files[sheetName] ?? new Uint8Array());
+  const range = utils.decode_range(ref);
+  checkRange?.(range.e.r - range.s.r + 1, range.e.c + 1);
   const rows: string[][] = [];
-  for (const rowMatch of sheet.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+  for (let r = range.s.r; r <= range.e.r; r += 1) {
     const cells: string[] = [];
-    for (const cellMatch of (rowMatch[1] ?? "").matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>/g)) {
-      const attrs = cellMatch[1] ?? "";
-      const ref = /r="([A-Z]+\d+)"/i.exec(attrs)?.[1] ?? "";
-      const index = colIndex(ref);
-      while (cells.length < index) {
-        cells.push("");
-      }
-      cells[index] = cellText(`<c ${attrs}>${cellMatch[2] ?? ""}</c>`, shared);
+    for (let c = 0; c <= range.e.c; c += 1) {
+      cells.push(cellText(sheet[utils.encode_cell({ r, c })] as CellObject | undefined));
+    }
+    while (cells.length > 0 && cells[cells.length - 1] === "") {
+      cells.pop();
     }
     rows.push(cells);
   }
   return rows;
+}
+
+/** A zip (`.xlsx`, `.ods`) or an old binary `.xls`; anything else is read as text. */
+function isWorkbookBytes(bytes: Uint8Array): boolean {
+  const zip = bytes[0] === 0x50 && bytes[1] === 0x4b;
+  const ole = bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0;
+  return zip || ole;
+}
+
+function fromHeader(rows: string[][]): string[][] {
+  const at = rows.slice(0, HEADER_SEARCH_ROWS).findIndex(isTagHeader);
+  return at > 0 ? rows.slice(at) : rows;
+}
+
+/**
+ * The rows of the schedule in a workbook: the first visible sheet with a Tag
+ * header (a cover or notes sheet in front is passed over), else the first
+ * visible sheet. Rows start at the header row, so a title line above the
+ * table is skipped. A `.csv` or `.tsv` file is read as text by Papa, so a
+ * port "01" stays "01".
+ */
+export async function readXlsxSheet(bytes: Uint8Array, checkRange?: WorkbookRangeCheck): Promise<string[][]> {
+  if (!isWorkbookBytes(bytes)) {
+    if (checkRange) throw new Error("Plot could not read this workbook. Save it as XLSX, CSV or TSV and try again.");
+    return fromHeader(parseDelimited(strFromU8(bytes)));
+  }
+  // Loaded on the first import only: SheetJS is ~400 kB, and most sessions never read a workbook.
+  return readXlsxSheetWith(await import("xlsx"), bytes, checkRange);
+}
+
+/** readXlsxSheet with SheetJS already loaded: the server reads the job's Excel before it writes over it. */
+export function readXlsxSheetWith(sheetjs: SheetJs, bytes: Uint8Array, checkRange?: WorkbookRangeCheck): string[][] {
+  if (!isWorkbookBytes(bytes)) {
+    return fromHeader(parseDelimited(strFromU8(bytes)));
+  }
+  let book: WorkBook;
+  try {
+    book = sheetjs.read(bytes, { type: "array", cellNF: true, cellText: true, cellDates: false, dense: false });
+  } catch {
+    throw new Error("That file is not a workbook Plot can read. Save it from Excel as .xlsx and try again.");
+  }
+  const hidden = new Set((book.Workbook?.Sheets ?? []).filter((sheet) => sheet.Hidden).map((sheet) => sheet.name));
+  const visible = book.SheetNames.filter((name) => !hidden.has(name));
+  const tables = visible.map((name) => rowsOf(sheetjs.utils, book.Sheets[name]!, checkRange));
+  const withTag = tables.findIndex((rows) => rows.slice(0, HEADER_SEARCH_ROWS).some(isTagHeader));
+  const at = withTag >= 0 ? withTag : 0;
+  const all = tables[at] ?? [];
+  const rows = fromHeader(all);
+  const sheet = book.Sheets[visible[at] ?? ""];
+  const top = (sheet?.["!ref"] ? sheetjs.utils.decode_range(sheet["!ref"]).s.r : 0) + (all.length - rows.length);
+  const merges = (sheet?.["!merges"] ?? []).map((range) => ({ row: range.s.r - top, col: range.s.c, rows: range.e.r - range.s.r + 1, cols: range.e.c - range.s.c + 1 })).filter((merge) => merge.row >= 0);
+  fileMerges.set(rows, merges);
+  return rows;
+}
+
+/** The merged blocks of the rows a workbook read gave, by row (0 is the header) and column; none for a CSV. */
+const fileMerges = new WeakMap<readonly (readonly string[])[], readonly XlsxMerge[]>();
+
+export function xlsxMergesOf(rows: readonly (readonly string[])[]): readonly XlsxMerge[] {
+  return fileMerges.get(rows) ?? [];
+}
+
+
+/** Read each visible tab in an Excel sync workbook with bounded cell ranges. */
+export async function readXlsxTabs(bytes: Uint8Array): Promise<XlsxTab[]> {
+  if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw new Error("Choose an Excel .xlsx workbook.");
+  safeUnzip(bytes, () => false);
+  const sheetjs = await import("xlsx");
+  const book = sheetjs.read(bytes, { type: "array", cellNF: true, cellText: true });
+  const hidden = new Set((book.Workbook?.Sheets ?? []).filter((sheet) => sheet.Hidden).map((sheet) => sheet.name));
+  let cells = 0;
+  return book.SheetNames.filter((name) => !hidden.has(name)).map((sheetName) => ({
+    sheetName,
+    rows: fromHeader(rowsOf(sheetjs.utils, book.Sheets[sheetName]!, (rows, columns) => {
+      cells += rows * columns;
+      if (cells > 1_000_000) throw new Error("This workbook has too many cells to sync.");
+    })),
+  }));
 }

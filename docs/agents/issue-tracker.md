@@ -6,7 +6,7 @@ Tickets for Plot live in Linear, not in GitHub Issues.
 - Team: Kal Voe (`KAL`)
 - Project: [Plot](https://linear.app/kal-voe/project/plot-821d94a551d2)
 
-Source lives on GitHub at [Kal-Voe/Plot](https://github.com/Kal-Voe/Plot) (private). GitHub Issues are off. Linear holds the work: bugs, specs, Wayfinder tickets. Cursor Cloud Agents clone that GitHub remote; they do not upload this folder from disk.
+Source lives on GitHub at [IsaiahCalvo/Plot](https://github.com/IsaiahCalvo/Plot) (private). GitHub Issues are off. Linear holds the work: bugs, specs, Wayfinder tickets. Cursor Cloud Agents clone that GitHub remote; they do not upload this folder from disk.
 
 Use the Linear MCP tools. Do not use `gh issue` for Plot work.
 

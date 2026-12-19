@@ -1,0 +1,242 @@
+/* The job file's safety banner and the red save state (critique 5, findings 1, 2, 4). */
+
+.save-banner {
+  position: fixed;
+  /* Below the sheet tabs, so the banner never hides where he is. */
+  top: 52px;
+  left: 50%;
+  /* Below drawers (--z-drawer) and dialogs/popovers (--z-popover), so the banner never covers File sheets or modals (issue 626). */
+  z-index: calc(var(--z-drawer) - 1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  width: max-content;
+  max-width: min(640px, calc(100vw - 32px));
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
+  border-radius: var(--r-menu);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  border-left: 3px solid var(--accent);
+  color: var(--ink-body);
+  font: var(--weight-regular, 400) var(--text-md) / 1.45 var(--font-ui);
+  translate: -50% 0;
+}
+
+.save-banner[hidden] {
+  display: none;
+}
+
+/* It comes in as a toast does, sliding 8px on --motion-toast, and leaves as a
+   still copy that fades on --motion-toast-exit (leave-fade.ts). It popped in
+   and out in one frame (KAL-864). */
+.save-banner:not([hidden]) {
+  animation: save-banner-in var(--motion-toast) var(--ease-out);
+}
+
+.save-banner.is-leaving-pop {
+  animation: save-banner-out var(--motion-toast-exit) var(--ease-in) forwards !important;
+}
+
+@keyframes save-banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--save-banner-from, -8px));
+  }
+}
+
+@keyframes save-banner-out {
+  to {
+    opacity: 0;
+    transform: translateY(var(--save-banner-from, -8px));
+  }
+}
+
+.save-banner[data-tone="error"] {
+  border-left-color: var(--error);
+}
+
+.save-banner-text {
+  flex: 1 1 280px;
+  margin: 0;
+  color: var(--ink);
+}
+
+.save-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1, 4px);
+}
+
+.save-banner .btn-primary:hover {
+  background: var(--accent-hover);
+}
+
+.save-banner .btn-secondary:hover {
+  background: var(--fill-2);
+}
+
+.save-banner.is-pulse {
+  animation: save-banner-pulse 600ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .save-banner.is-pulse {
+    animation: none;
+  }
+}
+
+@keyframes save-banner-pulse {
+  30% {
+    box-shadow: var(--shadow-float), 0 0 0 4px var(--accent-soft);
+  }
+}
+
+.save-dot.is-failed {
+  background: var(--error);
+}
+
+/* The Save status details dialog under the chip: titled header with close
+   button, live status row, plain-English explanation, and Retry when the save
+   failed. Drops below the header chip, right edges together. */
+.save-details {
+  position: absolute;
+  top: calc(100% + var(--sp-2));
+  right: 0;
+  z-index: var(--z-popover);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(300px, calc(100vw - 32px));
+  overflow: hidden;
+  border-radius: var(--r-menu);
+  background: var(--chrome);
+  box-shadow: var(--shadow-popover);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  white-space: normal;
+  animation: plot-pop-down var(--dur-fade) var(--ease);
+}
+
+.save-details-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-height: 36px;
+  padding: 0 var(--sp-15) 0 var(--sp-3);
+  border-bottom: var(--bd-hairline);
+}
+
+.save-details-title {
+  margin: 0;
+  color: var(--ink);
+  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.save-details-close.p-btn {
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+}
+
+.save-details-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+  padding: var(--sp-25) var(--sp-3) var(--sp-3);
+}
+
+.save-details-status {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.save-details-status .save-dot {
+  width: 8px;
+  height: 8px;
+}
+
+.save-details-status .save-spin {
+  width: 12px;
+  height: 12px;
+}
+
+.save-details-word {
+  color: var(--ink);
+  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.save-details-why {
+  margin: 0;
+  color: var(--ink-body);
+  font: var(--weight-regular) var(--text-sm) / 1.45 var(--font-ui);
+}
+
+.save-details-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+}
+
+.save-retry {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--h-control);
+  min-height: var(--h-control);
+  padding: 0 var(--sp-25);
+  border: 0;
+  border-radius: var(--r-control, 6px);
+  background: var(--danger-fill);
+  color: var(--on-danger);
+  font: var(--weight-strong) var(--text-control) / var(--lh-sm) var(--font-ui);
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .save-banner {
+    --save-banner-from: 8px;
+    top: auto;
+    bottom: calc(var(--sp-2) + 64px);
+    width: calc(100vw - 32px);
+  }
+
+  /* When a phone drawer rises from the bottom bar, move the banner under the
+     top chip so it stays clear of the File sheet and every other drawer (issue 626). */
+  body:has(.desk-stack.is-phone[data-phone-open]:not([data-phone-open=""])) .save-banner {
+    top: 56px;
+    bottom: auto;
+    --save-banner-from: -8px;
+  }
+
+  .save-details {
+    position: fixed;
+    top: 56px;
+    right: 16px;
+    left: 16px;
+    width: auto;
+    max-width: 320px;
+    margin-left: auto;
+  }
+}
+
+/* On the Projects page the banner sits under the 48px bar, and the page moves
+   down by its height, so it covers neither the "Projects" head nor a row
+   (UI audit 35). The banner sets --save-banner-h as it grows or wraps. A phone
+   keeps it at the foot, where it covers nothing. */
+@media (min-width: 601px) {
+  /* As wide as the page's column (720 less its 16px sides), edges in line. */
+  body:has(.desk-stack.is-landing) .save-banner {
+    top: calc(48px + var(--sp-3));
+    width: min(688px, calc(100vw - 2 * var(--sp-4)));
+    max-width: none;
+  }
+
+  body:has(> .save-banner:not([hidden]):not(.is-leaving-pop)) .is-landing .landing-body {
+    padding-top: calc(var(--sp-3) + var(--save-banner-h, 0px) + var(--sp-4));
+  }
+}

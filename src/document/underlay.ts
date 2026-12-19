@@ -1,5 +1,9 @@
 import { LAYER_UNDERLAY } from "./layers.ts";
 import type { Sheet } from "./sheet.ts";
+import { clampUnderlayLevels, isUnderlayTone, suggestUnderlayTone, type UnderlayDisplay, type UnderlayTone } from "./underlay-display.ts";
+import type { ScanClean } from "./scan-clean.ts";
+import type { UnderlayTrace } from "./trace.ts";
+import { normalizeClip, type UnderlayClip } from "./underlay-clip.ts";
 
 /** pdf.js `AnnotationMode.DISABLE`. Kept here so Node tests never load pdf.js. */
 export const UNDERLAY_PDF_ANNOTATION_MODE = 0;
@@ -30,6 +34,19 @@ export type UnderlaySource = {
   readonly width: number;
   readonly height: number;
   readonly unit: UnderlaySourceUnit;
+  /**
+   * The scale its architect printed on the page ("1/4" = 1'-0""), physical
+   * inches per real inch, read off the PDF's words when it was placed. Missing
+   * when the page states none. Issue checks the Drawing Scale against it (bughunt 35).
+   */
+  readonly printed?: number;
+  /**
+   * Clean scan (scan-clean.ts), picture plans only: the picture as it came in, kept beside the cleaned one in
+   * `bytesBase64` so the cleaning can be set again or taken off with nothing lost. Missing on a plan never cleaned.
+   */
+  readonly asScanned?: { readonly mimeType: string; readonly bytesBase64: string };
+  /** What Clean scan was set to, when `asScanned` is there. */
+  readonly clean?: ScanClean;
 };
 
 export type UnderlayPlacement = {
@@ -51,6 +68,8 @@ export type UnderlayPageScale = {
   readonly worldInches: number;
   readonly a: ScaleUv;
   readonly b: ScaleUv;
+  /** Measured off two points on this very Sheet, not carried from another Sheet of the page (hub jobs 163, 164). */
+  readonly own?: true;
 };
 
 export type Underlay = {
@@ -58,7 +77,16 @@ export type Underlay = {
   readonly placement: UnderlayPlacement;
   readonly pageScales: readonly UnderlayPageScale[];
   readonly layerId: string;
+  /** Faded or Color, and opacity. Missing means Faded, as every v1 job was. */
+  readonly display?: UnderlayDisplay;
+  /** The traced building's axis and whether the photo prints (trace.ts). Missing means neither. */
+  readonly trace?: UnderlayTrace;
+  /** Crop plan (AutoCAD's XCLIP): the part of the page that shows, in the page's units. Missing shows it all. */
+  readonly clip?: UnderlayClip;
+  /** Plan layers switched off on this Page, by the names the PDF gives them (plan-layers.ts). Missing: all as the file has them. */
+  readonly layersOff?: readonly string[];
 };
+
 
 export type PlaceUnderlayInput = {
   readonly fileName: string;
@@ -68,6 +96,24 @@ export type PlaceUnderlayInput = {
   readonly pageCount?: number;
   readonly sourceWidth: number;
   readonly sourceHeight: number;
+  /** The tone the picker suggested from the pixels; missing picks by kind. */
+  readonly tone?: UnderlayTone;
+  /** The plan's measured line tone (underlay-display.ts `measureLineTone`); none, the plain fade. */
+  readonly levels?: number;
+  /** False when placed without measuring its pixels (walk import), so opening or settling measures Contrast once. */
+  readonly measured?: boolean;
+  /** Replacing an Underlay with a page of another size: keep the old Drawing Scale. */
+  readonly keepScale?: boolean;
+  /**
+   * Place the page at a standard scale, off the scale its architect printed on
+   * it (`native`, paper in per real in). Missing fits the page to the Viewport.
+   * `perIn` is the page's units to its paper inch: 72 for a PDF, the scan's pixels per inch for a picture.
+   */
+  readonly placeAt?: { readonly native: number; readonly target: number; readonly label: string; readonly perIn?: number };
+  /** The scale printed on the page, physical inches per real inch, even when he fits the page instead. */
+  readonly printed?: number;
+  /** Crop plan: show only this part of the page (page units, top left). Fit and placeAt then size this part. */
+  readonly clip?: UnderlayClip;
 };
 
 export function emptyUnderlay(): null {
@@ -86,28 +132,110 @@ export function classifyUnderlay(input: { fileName: string; mimeType: string }):
   ) {
     return "image";
   }
-  throw new Error("Plot can place a PDF or a still image (JPEG, PNG, and other pictures the browser can show)");
+  // Name the file, and list what the drop card lists: PDF, DXF or picture (KAL-798).
+  const shown = input.fileName.trim().split(/[\\/]/).pop() || "That file";
+  throw new Error(`${shown} isn't a floor plan Plot can place. Use a PDF, a DXF, or a still image such as JPEG or PNG.`);
 }
+
+/**
+ * Bounded LRU cache for decoded multi-KB base64 plan/image bytes.
+ * Opening a job, switching sheets, measuring contrast, reading rooms, and
+ * printing all decode the same underlay `bytesBase64`; returning a `.slice()`
+ * from the cache avoids repeating base64 decoding while keeping the cached
+ * buffer safe from `pdf.js` Worker ArrayBuffer transfers.
+ */
+const DECODE_CACHE_MIN_CHARS = 1024;
+const DECODE_CACHE_MAX_ENTRIES = 8;
+const DECODE_CACHE_MAX_BYTES = 64 * 1024 * 1024;
+type CachedDecode = { readonly bytes: Uint8Array; readonly canonical: boolean };
+const decodeCache = new Map<string, CachedDecode>();
+let decodeCacheBytes = 0;
+
+function cacheDecodedBytes(key: string, bytes: Uint8Array, canonical: boolean): void {
+  if (key.length < DECODE_CACHE_MIN_CHARS || bytes.byteLength > DECODE_CACHE_MAX_BYTES) return;
+  const existing = decodeCache.get(key);
+  if (existing) {
+    decodeCache.delete(key);
+    decodeCacheBytes -= existing.bytes.byteLength;
+  }
+  while (
+    decodeCache.size >= DECODE_CACHE_MAX_ENTRIES ||
+    (decodeCache.size > 0 && decodeCacheBytes + bytes.byteLength > DECODE_CACHE_MAX_BYTES)
+  ) {
+    const oldestKey = decodeCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldest = decodeCache.get(oldestKey)!;
+    decodeCache.delete(oldestKey);
+    decodeCacheBytes -= oldest.bytes.byteLength;
+  }
+  decodeCache.set(key, { bytes, canonical });
+  decodeCacheBytes += bytes.byteLength;
+}
+
+/** Read-only metrics for tests verifying decode cache hits and bounds. */
+export function underlayDecodeCacheStats(): { readonly entries: number; readonly bytes: number } {
+  return { entries: decodeCache.size, bytes: decodeCacheBytes };
+}
+
+/** Clear the underlay decode cache (tests). */
+export function clearUnderlayDecodeCache(): void {
+  decodeCache.clear();
+  decodeCacheBytes = 0;
+}
+
+/**
+ * Strict base64 check with no regex that repeats a group: V8 recursed once per
+ * 4-character group and threw "Maximum call stack size exceeded" on a 6 MB plan
+ * PDF (about 8 M characters; blind test 8, job 04, A1-101), which read as
+ * "Plot can't read that file". Same rule as before: only the 64 letters, then at
+ * most "=" or "==" at the very end of a whole 4-character group.
+ */
+export function isStrictBase64(compact: string): boolean {
+  if (/[^A-Za-z0-9+/=]/.test(compact)) return false;
+  const pad = compact.indexOf("=");
+  if (pad === -1) return compact.length % 4 !== 1;
+  const tail = compact.slice(pad);
+  return (tail === "=" || tail === "==") && compact.length % 4 === 0;
+}
+const HAS_NODE_BUFFER = typeof Buffer !== "undefined" && typeof Buffer.from === "function";
 
 export function decodeUnderlayBytes(bytesBase64: string): Uint8Array {
   if (typeof bytesBase64 !== "string" || bytesBase64.trim().length === 0) {
     throw new Error("That file is empty");
   }
+  const hit = decodeCache.get(bytesBase64);
+  if (hit) {
+    decodeCache.delete(bytesBase64);
+    decodeCache.set(bytesBase64, hit);
+    return hit.bytes.slice();
+  }
   try {
-    const binary = atob(bytesBase64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i += 1) {
-      bytes[i] = binary.charCodeAt(i);
+    let bytes: Uint8Array;
+    if (HAS_NODE_BUFFER) {
+      const compact = /[\t\n\f\r ]/.test(bytesBase64) ? bytesBase64.replace(/[\t\n\f\r ]+/g, "") : bytesBase64;
+      if (compact.length === 0) throw new Error("That file is empty");
+      if (!isStrictBase64(compact)) {
+        throw new Error("Plot can't read that file");
+      }
+      const buf = Buffer.from(compact, "base64");
+      bytes = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength).slice();
+    } else {
+      const binary = atob(bytesBase64);
+      bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) {
+        bytes[i] = binary.charCodeAt(i);
+      }
     }
     if (bytes.length === 0) {
       throw new Error("That file is empty");
     }
-    return bytes;
+    cacheDecodedBytes(bytesBase64, bytes, false);
+    return bytes.slice();
   } catch (error) {
     if (error instanceof Error && error.message === "That file is empty") {
       throw error;
     }
-    throw new Error("That file could not be read");
+    throw new Error("Plot can't read that file");
   }
 }
 
@@ -115,17 +243,25 @@ export function encodeUnderlayBytes(bytes: Uint8Array): string {
   if (bytes.length === 0) {
     throw new Error("That file is empty");
   }
-  const chunk = 0x8000;
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  let base64: string;
+  if (HAS_NODE_BUFFER) {
+    base64 = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64");
+  } else {
+    const chunk = 0x8000;
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+    }
+    base64 = btoa(binary);
   }
-  return btoa(binary);
+  // A plain Uint8Array copy: a Node Buffer's .slice() is a Buffer view of the caller's memory, and pdf.js refuses a Buffer.
+  cacheDecodedBytes(base64, new Uint8Array(bytes), true);
+  return base64;
 }
 
 export function requireFiniteInches(value: number, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new Error(`${label} is invalid`);
+    throw new Error(`${label} needs a number.`);
   }
   return value;
 }
@@ -138,7 +274,7 @@ export function fitUnderlayInViewport(input: {
   const sourceWidth = requireFiniteInches(input.sourceWidth, "Underlay source width");
   const sourceHeight = requireFiniteInches(input.sourceHeight, "Underlay source height");
   if (sourceWidth <= 0 || sourceHeight <= 0) {
-    throw new Error("Underlay source size is invalid");
+    throw new Error("Plot can't read the size of that floor plan file.");
   }
   const viewW = Math.max(input.viewport.w, 0.5);
   const viewH = Math.max(input.viewport.h, 0.5);
@@ -153,6 +289,37 @@ export function fitUnderlayInViewport(input: {
   };
 }
 
+/** PDF user units are points: 72 to the inch on the architect's paper. */
+const PDF_UNITS_PER_IN = 72;
+
+/** The page at `target` paper in per real in, centered in the Viewport. */
+export function placeAtScale(input: {
+  viewport: { w: number; h: number };
+  sourceWidth: number;
+  sourceHeight: number;
+  native: number;
+  target: number;
+  perIn?: number;
+}): UnderlayPlacement {
+  if (!(input.native > 0) || !(input.target > 0)) {
+    throw new Error("The floor plan scale needs a number above 0.");
+  }
+  const k = input.target / input.native / (input.perIn ?? PDF_UNITS_PER_IN);
+  const widthIn = input.sourceWidth * k;
+  const heightIn = input.sourceHeight * k;
+  return { xIn: (input.viewport.w - widthIn) / 2, yIn: (input.viewport.h - heightIn) / 2, widthIn, heightIn };
+}
+
+/** The Drawing Scale a page placed at a standard scale carries: across the full page width. */
+function placedPageScale(page: number, sourceWidth: number, at: { native: number; target: number; label: string; perIn?: number }): UnderlayPageScale {
+  const worldInches = sourceWidth / (at.perIn ?? PDF_UNITS_PER_IN) / at.native;
+  return { page, label: at.label, paperInPerWorldIn: at.target, worldInches, a: { u: 0, v: 0 }, b: { u: 1, v: 0 } };
+}
+
+function printedOf(kind: UnderlayKind, printed: number | undefined): { printed?: number } {
+  return kind === "pdf" && printed !== undefined && Number.isFinite(printed) && printed > 0 ? { printed } : {};
+}
+
 export function sourceUnitFor(kind: UnderlayKind): UnderlaySourceUnit {
   return kind === "pdf" ? "pdfUser" : "px";
 }
@@ -162,37 +329,57 @@ export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: numbe
   const bytes = decodeUnderlayBytes(input.bytesBase64);
   const page = input.page ?? 1;
   if (!Number.isInteger(page) || page < 1) {
-    throw new Error("Underlay page must be 1 or later");
+    throw new Error("Pick page 1 or later.");
   }
   if (kind === "image" && page !== 1) {
-    throw new Error("Image Underlays do not have pages");
+    throw new Error("An image has no pages");
   }
   const pageCount = kind === "image" ? 1 : (input.pageCount ?? 1);
   if (!Number.isInteger(pageCount) || pageCount < 1) {
-    throw new Error("Underlay page count is invalid");
+    throw new Error("Plot can't read how many pages that PDF has.");
   }
   if (page > pageCount) {
     throw new Error("Underlay page is past the end of that PDF");
   }
+  const sourceWidth = requireFiniteInches(input.sourceWidth, "Underlay source width");
+  const sourceHeight = requireFiniteInches(input.sourceHeight, "Underlay source height");
+  const clip = input.clip ? normalizeClip(input.clip, { width: sourceWidth, height: sourceHeight }) : null;
+  // A cropped page is sized and centered by the part that shows, then the whole page goes round it.
+  const shown = clip ? { w: clip.x1 - clip.x0, h: clip.y1 - clip.y0 } : { w: sourceWidth, h: sourceHeight };
+  // A picture goes on at scale only with its pixels per inch (sheet plan --printed with --dpi; St John's gap 10).
+  const atScale = input.placeAt !== undefined && (kind === "pdf" || (input.placeAt.perIn ?? 0) > 0);
+  const fitted = atScale && input.placeAt
+    ? placeAtScale({ viewport: input.viewport, sourceWidth: shown.w, sourceHeight: shown.h, ...input.placeAt })
+    : fitUnderlayInViewport({ viewport: input.viewport, sourceWidth: shown.w, sourceHeight: shown.h });
+  const k = fitted.widthIn / shown.w;
+  const placement = clip
+    ? { xIn: fitted.xIn - clip.x0 * k, yIn: fitted.yIn - clip.y0 * k, widthIn: sourceWidth * k, heightIn: sourceHeight * k }
+    : fitted;
   return {
     source: {
       kind,
       fileName: input.fileName.trim(),
       mimeType: input.mimeType.trim() || (kind === "pdf" ? "application/pdf" : "application/octet-stream"),
-      bytesBase64: encodeUnderlayBytes(bytes),
+      bytesBase64: decodeCache.get(input.bytesBase64)?.canonical ? input.bytesBase64 : encodeUnderlayBytes(bytes),
       page,
       pageCount,
-      width: requireFiniteInches(input.sourceWidth, "Underlay source width"),
-      height: requireFiniteInches(input.sourceHeight, "Underlay source height"),
+      width: sourceWidth,
+      height: sourceHeight,
       unit: sourceUnitFor(kind),
+      ...printedOf(kind, input.printed ?? input.placeAt?.native),
     },
-    placement: fitUnderlayInViewport({
-      viewport: input.viewport,
-      sourceWidth: input.sourceWidth,
-      sourceHeight: input.sourceHeight,
-    }),
-    pageScales: [],
+    placement,
+    pageScales: atScale && input.placeAt ? [placedPageScale(page, sourceWidth, input.placeAt)] : [],
     layerId: LAYER_UNDERLAY,
+    display: {
+      tone: isUnderlayTone(input.tone) ? input.tone : suggestUnderlayTone(kind),
+      opacity: 1,
+      ...(clampUnderlayLevels(input.levels) > 0 ? { levels: clampUnderlayLevels(input.levels) } : {}),
+      // A plan placed now is measured as it goes in (or could not be): opening the job does not try again.
+      // Callers that place without measuring (like walk import) pass `measured: false` so Contrast is measured on settle/open.
+      ...(input.measured === false ? {} : { measured: true as const }),
+    },
+    ...(clip ? { clip } : {}),
   };
 }
 

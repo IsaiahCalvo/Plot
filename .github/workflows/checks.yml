@@ -1,0 +1,108 @@
+name: PR checks
+
+# Every pull request gets a typecheck, a build and a run of the test files it
+# adds or edits.
+# The whole suite (about 1,390 files, four shards) runs only when it is asked for.
+#
+# What this costs: Plot is a public repository, so GitHub's standard runners
+# bill no minutes here (checked 2026-12-16, KAL-944). The limit that does bite
+# is time and job slots: the account runs at most 20 jobs at once, shared with
+# Survey and Walkthru, and one whole-suite run holds five of them for about 15
+# minutes (measured Dec 2026: each shard spends 12 to 14 minutes in Vitest,
+# most of it importing modules). So keep a normal push to one short job, and
+# start the four shards only once that job passes.
+#
+# The whole suite runs when:
+#   - the pull request is not a draft (mark it "Ready for review" before it
+#     goes to main), or
+#   - the pull request carries the label "full tests" (read on the next push), or
+#   - someone starts this workflow by hand from the Actions tab.
+#
+# Pull requests that change only docs, Markdown or planning notes do not run at
+# all. This check is not a required check on the live branch, so a skipped run
+# blocks nothing.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    # 2026-12-10 (KAL-922): only pull requests into the live branch. PR 33
+    # (the live branch into the stale main) was re-checked on every merge:
+    # 1,371 "changed" test files, cut off at the 10-minute limit every time,
+    # 28% of all Plot runs Dec 1-10, each one a job slot shared with Survey
+    # and Walkthru.
+    branches:
+      - claude/gallant-brahmagupta-12ilw6
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".scratch/**"
+      - ".planning/**"
+      - ".github/ISSUE_TEMPLATE/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quick:
+    name: Typecheck, build and changed test files
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The pull request's merge commit plus its first parent (the base), so
+      # "what did this pull request change" is HEAD^1..HEAD with no history.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Typecheck and build
+        run: npm run build
+      # Only the test files this pull request adds or edits. Asking Vitest for
+      # every test a change reaches (--changed) was measured on a normal
+      # change: 439 of 542 files, over 8 minutes on four cores, so it saves
+      # almost nothing over the whole suite.
+      # Skipped when the whole suite runs (below): it runs these files too. A pull request that touched
+      # 25 walk files ran them here past the 10-minute limit while the shards ran them again (PR 912).
+      - name: Tests this pull request adds or edits
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.draft == true &&
+          !contains(github.event.pull_request.labels.*.name, 'full tests')
+        run: |
+          mapfile -t files < <(git diff --name-only --diff-filter=ACMR HEAD^1 HEAD -- 'test/**/*.test.ts' 'test/*.test.ts' | sort -u)
+          if [ "${#files[@]}" -eq 0 ]; then echo "No test files changed."; exit 0; fi
+          printf 'Running %s test files\n' "${#files[@]}"
+          npx vitest run "${files[@]}"
+
+  full:
+    name: All tests (${{ matrix.shard }} of 4)
+    # Start the four shards only after typecheck and build pass (about 40
+    # seconds): a change that does not build would otherwise hold five job
+    # slots for 15 minutes to report what the quick job says in one.
+    needs: quick
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.pull_request.draft == false ||
+      contains(github.event.pull_request.labels.*.name, 'full tests')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx vitest run --shard=${{ matrix.shard }}/4

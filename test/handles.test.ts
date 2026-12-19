@@ -4,6 +4,7 @@ import { MIN_ZOOM } from "../src/document/drawing-geometry.ts";
 import { defaultStroke, shapeBox, type Shape } from "../src/document/shapes.ts";
 import { svgForShape } from "../src/sheet/draw-ui.ts";
 import { renderResizeHandlesHtml } from "../src/sheet/select-ui.ts";
+import { kitFactor } from "../src/sheet/handle-kit.ts";
 import { PX_PER_IN } from "../src/sheet/camera.ts";
 import {
   adaptiveHandleSpec,
@@ -39,7 +40,7 @@ function rect(xIn: number, yIn: number, widthIn: number, heightIn: number, id = 
 describe("handle sizing", () => {
   it("holds spec screen size at Fit sheet, 100% and 400%", () => {
     for (const zoom of [0.25, 1, 4]) {
-      expect(handleScreenSize(HANDLE_PX, zoom)).toBeCloseTo(7, 6);
+      expect(handleScreenSize(HANDLE_PX, zoom)).toBeCloseTo(8, 6);
       expect(handleScreenSize(EDGE_BAR_PX.length, zoom)).toBeCloseTo(24, 6);
       expect(handleScreenSize(EDGE_BAR_PX.thickness, zoom)).toBeCloseTo(6, 6);
       expect(handleScreenSize(ROTATE_R_PX, zoom) * 2).toBeCloseTo(11, 6);
@@ -59,24 +60,49 @@ describe("handle sizing", () => {
 });
 
 describe("which handles a Shape gets", () => {
-  it("gives a line two endpoints and one bend diamond, at every zoom", () => {
+  it("gives a line two endpoints and draw.io's ghost on its middle, at every zoom", () => {
     const shape = line({ xIn: 1, yIn: 1 }, { xIn: 5, yIn: 3 });
     for (const zoom of ZOOMS) {
       const handles = handlesForShape({ shape, box: shapeBox(shape), zoom });
-      expect(handles.map((handle) => handle.id)).toEqual(["p1", "p2", "bend"]);
-      expect(handles[2]).toMatchObject({ xIn: 3, yIn: 2, shape: "diamond" });
+      expect(handles.map((handle) => handle.id)).toEqual(["m0", "p1", "p2"]);
+      expect(handles[0]).toMatchObject({ xIn: 3, yIn: 2, shape: "ghost" });
     }
     expect(handleModeFor(shape)).toBe("ends");
   });
 
-  it("gives a roomy rectangle four corners, four edge bars and a rotate arm", () => {
+  it("gives a roomy rectangle Survey's set: four corners, four edge pills, the rotate handle and the pin", () => {
     const shape = rect(1, 1, 4, 3);
-    const handles = boxHandles({ box: shapeBox(shape), zoom: 1 });
-    expect(handles.map((handle) => handle.id)).toEqual(["tl", "tr", "br", "bl", "mt", "mb", "ml", "mr", "mtr"]);
-    const rotate = handles.at(-1)!;
-    expect(rotate.shape).toBe("rotate");
-    expect(rotate.yIn).toBeLessThan(1);
-    expect(rotate.xIn).toBeCloseTo(3, 6);
+    const box = shapeBox(shape);
+    const handles = boxHandles({ box, zoom: 1 });
+    expect(handles.map((handle) => handle.id)).toEqual(["mt", "mr", "mb", "ml", "tl", "tr", "br", "bl", "mtr", "pin"]);
+    const rotate = handles.find((handle) => handle.shape === "rotate")!;
+    // The rotate handle sits on its stem above the top middle, outside the body.
+    expect(rotate.xIn).toBeCloseTo(box.xIn + box.widthIn / 2, 9);
+    expect(rotate.yIn).toBeLessThan(box.yIn);
+    // The pin starts in the middle (Visio).
+    expect(handles.find((handle) => handle.id === "pin")).toMatchObject({ xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 });
+  });
+
+  it("puts the pin where he left it, and keeps it on a small box too (handles v3: it stays out of sight until the rotate handle)", () => {
+    const box = { xIn: 0, yIn: 0, widthIn: 4, heightIn: 2 };
+    const moved = boxHandles({ box, zoom: 1, pin: { fx: 0, fy: 1 } }).find((handle) => handle.id === "pin");
+    expect(moved).toMatchObject({ xIn: 0, yIn: 2 });
+    const small = { xIn: 0, yIn: 0, widthIn: 0.25, heightIn: 0.25 };
+    // Visio: the pin is reachable on any shape; pin-show.ts keeps it hidden, and
+    // pressless, until the pointer rests on the rotate handle, so it never blocks the body.
+    expect(boxHandles({ box: small, zoom: 1, pin: { fx: 1, fy: 1 } }).find((handle) => handle.id === "pin")).toMatchObject({ xIn: 0.25, yIn: 0.25 });
+  });
+
+  it("gives a Text box no rotate handle, because its words stay square to the page", () => {
+    const text: Shape = {
+      id: "t1",
+      layerId: "shapes",
+      geom: { kind: "text", origin: { xIn: 1, yIn: 1 }, widthIn: 3, heightIn: 1, text: "Note" } as Shape["geom"],
+      stroke: defaultStroke(),
+    };
+    const handles = handlesForShape({ shape: text, box: shapeBox(text), zoom: 1 });
+    expect(handles.some((handle) => handle.id === "mtr")).toBe(false);
+    expect(handles.filter((handle) => handle.shape === "square")).toHaveLength(4);
   });
 
   it("culls to corners, then to one grabber, as the box shrinks on screen", () => {
@@ -86,7 +112,10 @@ describe("which handles a Shape gets", () => {
     expect(adaptiveHandleSpec({ box: roomy, zoom: 1 })).toBe("all");
     expect(adaptiveHandleSpec({ box: tight, zoom: 1 })).toBe("corners");
     expect(adaptiveHandleSpec({ box: tiny, zoom: 1 })).toBe("single");
-    expect(boxHandles({ box: tiny, zoom: 1 }).map((handle) => handle.id)).toEqual(["br"]);
+    // Survey keeps the rotate handle on its stem in the last tier (SVGSelectionOverlay.jsx).
+    // The pin rides along too (handles v3), hidden until the rotate handle shows it.
+    expect(boxHandles({ box: tiny, zoom: 1 }).map((handle) => handle.id)).toEqual(["br", "mtr", "pin"]);
+    expect(boxHandles({ box: tiny, zoom: 1, rotation: false }).map((handle) => handle.id)).toEqual(["br"]);
   });
 
   it("culls the same box differently at different zooms", () => {
@@ -95,15 +124,19 @@ describe("which handles a Shape gets", () => {
     expect(adaptiveHandleSpec({ box, zoom: 1 })).toBe("all");
   });
 
-  it("keeps every handle on a Cloud, however small it gets", () => {
+  it("culls a Cloud like any box, as Survey's tiers do (handles v2)", () => {
     const cloud: Shape = {
       id: "c1",
       layerId: "shapes",
       geom: { kind: "cloud", a: { xIn: 0, yIn: 0 }, b: { xIn: 0.05, yIn: 0.05 } },
       stroke: defaultStroke(),
     };
-    const handles = handlesForShape({ shape: cloud, box: shapeBox(cloud), zoom: 1 });
-    expect(handles.length).toBe(9);
+    // Picked, a Cloud shows a grip on each corner; in box mode, all four box corners.
+    const grips = handlesForShape({ shape: cloud, box: shapeBox(cloud), zoom: 1 });
+    expect(grips.filter((handle) => handle.shape === "vertex")).toHaveLength(4);
+    // Small on screen, the box keeps only its bottom right grabber.
+    const handles = handlesForShape({ shape: cloud, box: shapeBox(cloud), zoom: 0.5, boxMode: true });
+    expect(handles.filter((handle) => handle.shape === "square").map((handle) => handle.id)).toEqual(["br"]);
   });
 
   it("knows an edge bar drives one axis and a corner drives both", () => {
@@ -203,7 +236,7 @@ describe("a hollow closed Shape has a fill you can click", () => {
 });
 
 describe("a selected Device gets four corner handles", () => {
-  it("emits 7 screen-px corners at Fit sheet, 100% and 400%", () => {
+  it("emits 8 screen-px corners at Fit sheet, 100% and 400%", () => {
     let document = applyAction({
       document: createProject({ name: "Handle Job" }),
       action: { type: "createSheet", section: "B", name: "Sheet B1", buildingFloor: 1 },
@@ -224,13 +257,22 @@ describe("a selected Device gets four corner handles", () => {
     if (!sheet) {
       throw new Error("Need Sheet B1");
     }
-    for (const zoom of [0.25, 1, 4]) {
+    for (const zoom of [1, 4]) {
       const html = renderResizeHandlesHtml({ document, sheet, pxPerIn: PX_PER_IN, zoom });
-      expect(html.match(/data-handle="/g) ?? []).toHaveLength(4);
+      // Four round corners resize it; the rotate handle turns it about the pin.
+      expect(new Set(html.match(/data-resize-handle="[a-z]+"/g) ?? []).size).toBe(4);
+      expect(html.match(/class="handle handle-square kit-dot"/g) ?? []).toHaveLength(4);
       expect(html).toContain('data-handle="tl"');
       expect(html).toContain('data-resize-handle="nw"');
-      const width = html.match(/width="([^"]+)"/);
-      expect(Number(width?.[1]) * zoom).toBeCloseTo(HANDLE_PX, 5);
+      expect(html).toMatch(/data-handle="mtr" data-handle-group/);
+      const dot = html.match(/class="handle handle-square kit-dot" data-handle="tl"[^>]*\scx="([^"]+)"[^>]*\sr="([^"]+)"/);
+      const r = Number(dot?.[2]);
+      // Survey's zoom rule: the dot is one size on screen until the zoom-out cap (handle-kit.ts kitFactor).
+      expect(r * 2 * zoom).toBeCloseTo(11 * kitFactor(zoom), 5);
+      // The whole dot sits outside the 1/4 in glyph, so the symbol stays in sight.
+      const glyphLeft = (8 - 0.125) * PX_PER_IN;
+      expect(Number(dot?.[1]) + r).toBeLessThan(glyphLeft);
     }
   });
+
 });

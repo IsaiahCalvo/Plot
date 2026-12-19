@@ -1,0 +1,112 @@
+{
+ "code": "M4",
+ "title": "Miscellaneous Type M4 Layout and Wiring",
+ "subtitle": "Dome Antenna, End of Run",
+ "font": "arial",
+ "leadPart": "DM1",
+ "context": {
+  "kind": "elev",
+  "ceilingIn": 108,
+  "views": [
+   {
+    "caption": "Ceiling Section - Dome Antenna, End of Run",
+    "mount": "section",
+    "widthIn": 96,
+    "ceilingIn": 108,
+    "roofIn": 132,
+    "scale": 0.020833333333333332,
+    "parts": [
+     "DM1"
+    ],
+    "at": {
+     "DM1": 48
+    },
+    "runs": []
+   }
+  ]
+ },
+ "labelLegend": [
+  "Cable Label:",
+  "yy-Floor Number",
+  "zz-Device Number"
+ ],
+ "parts": [
+  {
+   "id": "DM1",
+   "kind": "serverAntenna",
+   "label": "Dome Antenna",
+   "keyText": "WilsonPro, 4G Dome Antenna, Indoor, 50 Ohm, 304412",
+   "productId": "WilsonPro 304412",
+   "stencil": {
+    "model": "wilson/304412",
+    "view": "side"
+   },
+   "size": {
+    "w": 7.3,
+    "h": 3.87,
+    "d": 7.3
+   },
+   "mount": {
+    "heightIn": 1.37,
+    "ref": "ceiling"
+   },
+   "slot": "ceiling",
+   "face": "entry",
+   "terminals": [
+    {
+     "jack": "n",
+     "name": "N",
+     "text": "N-FEMALE",
+     "role": "data"
+    }
+   ],
+   "byOthers": false
+  }
+ ],
+ "cables": [
+  {
+   "id": "IN",
+   "code": "J2",
+   "connector": "none",
+   "conductors": [],
+   "from": "DM1",
+   "label": "IN-yy-zz",
+   "home": "From the Run's Last Tap THRU"
+  }
+ ],
+ "avLines": [
+  {
+   "cable": "IN",
+   "drops": [
+    {
+     "part": "DM1",
+     "lands": [
+      "N"
+     ]
+    }
+   ]
+  }
+ ],
+ "deviceOrder": [
+  "DM1"
+ ],
+ "notes": {
+  "heading": "Notes:",
+  "paragraphs": [
+   "1. Coax J2: 1/2 in heliax, N connectors.",
+   "2. Last antenna on its run: no tap.",
+   "3. Dome through the ceiling tile at the plan spot, 6 ft from where people stand."
+  ]
+ },
+ "cableLabelRule": "IN-yy-zz",
+ "defaultCable": "J2",
+ "rows": [
+  {
+   "key": 1,
+   "words": "WilsonPro, 4G Dome Antenna, Indoor, 50 Ohm, 304412",
+   "maker": "WilsonPro",
+   "partNumber": "304412",
+   "description": "4G Dome Antenna, Indoor, 50 Ohm"
+  }
+ ]
+}

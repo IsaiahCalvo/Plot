@@ -1,0 +1,587 @@
+/* The right panel header's Share and account menus, and the Settings window
+   (src/shell/head-menus.ts, src/shell/settings-window.ts). Where they sit is
+   docs/suite/SUITE-RULES.md "Where things sit"; hover, press and focus come
+   from states.css on Plot's tokens. */
+
+.head-menu {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+/* Your picture: a 24px circle. Signed out, a person on the raised grey;
+   signed in, the email's first letter on Plot's blue. */
+.head-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-thumb);
+  background: var(--fill);
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+#app .head-avatar {
+  padding: 0;
+  border-radius: var(--r-thumb);
+}
+
+@media (hover: hover) {
+  #app .head-avatar:hover {
+    background: var(--fill-2);
+    color: var(--ink-body);
+  }
+
+  #app .head-avatar.is-signed-in:hover {
+    background: var(--accent-hover);
+    color: var(--ink-inverse);
+  }
+}
+
+.head-avatar.is-signed-in {
+  --press-fill: var(--accent-press);
+  background: var(--accent);
+  color: var(--ink-inverse);
+}
+
+.head-avatar-letter {
+  font: var(--weight-strong) 12px / 1 var(--font-ui);
+}
+
+/* The menus open under their button, right edges together, over the desk. */
+.popover.head-pop {
+  position: fixed;
+  top: var(--hm-top, 48px);
+  right: var(--hm-right, 8px);
+  left: auto;
+  min-width: 216px;
+  max-width: 280px;
+}
+
+.head-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+/* --- Settings ----------------------------------------------------------- */
+
+/* Survey's Settings frame (KAL-917): 900px wide, one fixed height, so it never
+   jumps between sections; the section list keeps its 200px. */
+.rw-window:has(> .rw-body > [data-settings-window]) {
+  width: min(900px, calc(100vw - var(--sp-8)));
+}
+
+.settings-win {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  /* With the 36px title bar the window is 760px tall, as in Survey and Walkthru. */
+  height: min(724px, calc(100dvh - 160px));
+}
+
+.settings-accounts {
+  display: grid;
+  gap: var(--sp-2);
+  margin: var(--sp-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-account {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 56px;
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--bd-hairline);
+  border-radius: var(--r-control);
+  background: var(--fill);
+}
+
+.settings-account > .settings-row-words { flex: 1; }
+.settings-account-mark { display: grid; place-items: center; flex: none; width: 20px; height: 20px; }
+.settings-account-mark.sk-block { border-radius: 4px; }
+.settings-account-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.settings-account-ghost { display: block; width: 50%; height: 10px; border-radius: 3px; }
+.settings-account-error:empty { display: none; }
+.settings-account-error { margin: var(--sp-2) 0 0; color: var(--error-text); }
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  padding: var(--sp-2);
+  border-right: var(--bd-hairline);
+}
+
+.settings-tab {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  width: 100%;
+  height: var(--h-control);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-menu-row);
+  background: transparent;
+  color: var(--ink-body);
+  font: var(--weight-regular) 13px / var(--lh-sm) var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-tab .ic {
+  color: var(--ink-muted);
+}
+
+@media (hover: hover) {
+  .settings-tab:hover {
+    background: var(--fill);
+    color: var(--ink);
+  }
+}
+
+/* Selected: the one selected fill; hover does not repaint it. */
+.settings-tab[aria-selected="true"],
+.settings-tab[aria-selected="true"]:hover {
+  background: var(--accent-wash);
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+  cursor: default;
+}
+
+.settings-tab[aria-selected="true"] .ic {
+  color: var(--accent);
+}
+
+.settings-panes {
+  min-width: 0;
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  overflow-y: auto;
+}
+
+/* KAL-907: Settings > General laid out as Survey's (AccountSettings.css, the
+   suite look), so the two read as one: a section is a 15px heading, its rows,
+   then a hairline and 14px before the next. Survey's tokens in Plot's names:
+     surface-1 --desk (the pane)   surface-2 --panel   surface-3 --fill-2
+     border --hairline-mid         border-strong --edge
+     text-1 --ink  text-2 --ink-body  text-3 --ink-muted
+     hover --fill (light #f5f5f5, dark #242426)
+     pressed --set-pressed below (light #ebebeb, dark #131315)
+   Survey's gold is Plot's blue on the one primary button (Save changes). */
+[data-settings-window] {
+  --set-pressed: var(--fill-2);
+}
+
+html[data-theme="dark"] [data-settings-window] {
+  --set-pressed: var(--pressed);
+}
+
+[data-settings-window] .settings-group + .settings-group {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline-mid);
+}
+
+[data-settings-window] .settings-group-title {
+  margin: 0 0 16px;
+  color: var(--ink);
+  font: 700 15px / 1.4 var(--font-ui);
+  letter-spacing: -0.02em;
+}
+
+/* One setting (.account-pref-row): words left, the control right. */
+[data-settings-window] .settings-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+[data-settings-window] .settings-row + .settings-row {
+  margin-top: 18px;
+}
+
+/* An account row (.account-action-row): the button on the words' middle. */
+[data-settings-window] .settings-action-row {
+  align-items: center;
+}
+
+/* Appearance: on a narrow window the three choices drop under their words. */
+[data-settings-window] .settings-pref-appearance {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+
+[data-settings-window] .settings-row-words {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  min-width: 0;
+}
+
+[data-settings-window] .settings-row-name {
+  margin: 0 0 2px;
+  color: var(--ink);
+  font: 600 13px / 1.4 var(--font-ui);
+}
+
+[data-settings-window] .settings-row-hint {
+  margin: 0;
+  color: var(--ink-muted);
+  font: 400 12px / 1.45 var(--font-ui);
+}
+
+[data-settings-window] .settings-row-status:empty {
+  display: none;
+}
+
+[data-settings-window] .settings-row-status {
+  margin-top: 4px;
+}
+
+[data-settings-window] .settings-row-value {
+  display: flex;
+  flex: none;
+}
+
+/* Profile, read (.account-section-head, .account-profile-row): Edit profile
+   in the heading line, then label and value rows with a hairline between. */
+[data-settings-window] .settings-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+[data-settings-window] .settings-section-head .settings-group-title {
+  margin: 0;
+}
+
+[data-settings-window] .settings-profile-list {
+  margin: 0;
+}
+
+[data-settings-window] .settings-profile-row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 16px;
+  align-items: baseline;
+  padding: 10px 0;
+}
+
+[data-settings-window] .settings-profile-row + .settings-profile-row {
+  border-top: 1px solid var(--hairline-mid);
+}
+
+[data-settings-window] .settings-profile-row dt {
+  color: var(--ink-muted);
+  font: 500 12px / 1.4 var(--font-ui);
+}
+
+[data-settings-window] .settings-profile-row dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font: 400 13px / 1.4 var(--font-ui);
+  overflow-wrap: anywhere;
+}
+
+[data-settings-window] .settings-profile-row dd.is-empty {
+  color: var(--ink-muted);
+}
+
+[data-settings-window] .settings-field-hint {
+  margin-top: 4px;
+  color: var(--ink-muted);
+  font: 400 11px / 1.4 var(--font-ui);
+}
+
+[data-settings-window] .settings-profile-row .settings-field-hint {
+  display: block;
+  margin-top: 2px;
+}
+
+[data-settings-window] .settings-profile-note {
+  margin: 8px 0 0;
+}
+
+/* Profile, editing (.account-form-row, .account-form-group). */
+[data-settings-window] .settings-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+[data-settings-window] .settings-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+[data-settings-window] .settings-form-row > .settings-form-group {
+  margin-bottom: 0;
+}
+
+[data-settings-window] .settings-form-group label {
+  color: var(--ink-muted);
+  font: 500 11px / 1.4 var(--font-ui);
+}
+
+[data-settings-window] .settings-form-group input {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font: 400 13px / 1.4 var(--font-ui);
+  transition: background-color var(--motion-state) var(--ease-out), border-color var(--motion-state) var(--ease-out);
+}
+
+[data-settings-window] .settings-form-group input:hover:not(:disabled) {
+  background: var(--fill);
+}
+
+[data-settings-window] .settings-form-group input:focus {
+  outline: none;
+  border-color: var(--ink-muted);
+  background: var(--fill-2);
+}
+
+[data-settings-window] .settings-form-group input:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+[data-settings-window] .settings-form-group input:disabled {
+  border-color: var(--hairline-mid);
+  background: var(--desk);
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+[data-settings-window] .settings-btn-group {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+/* The Settings button (.account-btn-secondary.account-btn-sm): 28px,
+   outlined in the identifying line, transparent at rest, hover lightens. */
+[data-settings-window] .settings-btn {
+  --press-fill: var(--set-pressed);
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 28px;
+  margin: 0;
+  padding: 4px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: 500 12px / 1.2 var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Save changes and Cancel under the form: Survey's 34px buttons, 13px words. */
+[data-settings-window] .settings-btn.is-form {
+  min-height: 34px;
+  padding: 8px 16px;
+  font-size: 13px;
+}
+
+@media (hover: hover) {
+  [data-settings-window] .settings-btn:hover:not(:disabled) {
+    background: var(--fill);
+  }
+}
+
+[data-settings-window] .settings-btn:disabled {
+  color: var(--ink-off);
+  cursor: not-allowed;
+}
+
+[data-settings-window] .settings-btn.is-primary {
+  --press-fill: var(--accent-press);
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--ink-inverse);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  [data-settings-window] .settings-btn.is-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+}
+
+/* A disabled blue button drops its blue (Survey: one disabled look). */
+[data-settings-window] .settings-btn.is-primary:disabled {
+  border-color: var(--hairline-mid);
+  background: var(--fill-2);
+  color: var(--ink-off);
+}
+
+/* Delete account (.account-btn-danger.account-btn-sm): the small button in
+   Survey's red, a soft red wash, the red line and red words, 600. The wash
+   deepens under the pointer; off, the words go to the disabled ink. */
+[data-settings-window] .settings-btn.is-danger {
+  border-color: var(--error);
+  background: color-mix(in srgb, var(--error) 16%, transparent);
+  color: var(--error-text);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  [data-settings-window] .settings-btn.is-danger:hover:not(:disabled) {
+    border-color: var(--error);
+    background: color-mix(in srgb, var(--error) 28%, transparent);
+  }
+}
+
+[data-settings-window] .settings-btn.is-danger:disabled {
+  color: var(--ink-off);
+}
+
+/* Survey's note at the top of the pane: a calm alert, or the saved words. */
+[data-settings-window] .settings-note {
+  margin-bottom: 14px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: var(--ink);
+  font: 400 12.5px / 1.45 var(--font-ui);
+}
+
+[data-settings-window] .settings-note.is-error {
+  border: 1px solid var(--error);
+  background: var(--error-wash);
+}
+
+[data-settings-window] .settings-note.is-message {
+  border: 1px solid var(--accent-soft);
+  background: var(--accent-wash);
+}
+
+/* Light | Dark | Match system, and the minimap's Show | Hide: Survey's small
+   button group (ButtonGroup size="sm", the suite look). One outline, a
+   hairline between, the chosen one a neutral raised-2 fill with heading ink
+   at 600, never the accent. 26px, 11px words, each its own width. */
+[data-settings-window] .settings-row .p-seg {
+  display: inline-flex;
+  flex: none;
+  align-items: stretch;
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  border: 1px solid var(--hairline-mid);
+  border-radius: 6px;
+  background: var(--panel);
+}
+
+[data-settings-window] .settings-row .p-seg-btn {
+  --press-fill: var(--set-pressed);
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  min-width: 0;
+  min-height: 26px;
+  padding: 0 10px;
+  background: transparent;
+  color: var(--ink-body);
+  font: 500 11px / 1.2 var(--font-ui);
+}
+
+[data-settings-window] .settings-row .p-seg-btn + .p-seg-btn {
+  border-left: 1px solid var(--hairline-mid);
+}
+
+@media (hover: hover) {
+  [data-settings-window] .settings-row .p-seg-btn:hover:not([aria-pressed="true"], :disabled) {
+    background: var(--fill);
+    color: var(--ink);
+  }
+}
+
+[data-settings-window] .settings-row .p-seg-btn[aria-pressed="true"] {
+  background: var(--fill-2);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* A finger needs 44px (Survey: every Settings button and choice). */
+@media (pointer: coarse) {
+  [data-settings-window] .settings-btn,
+  [data-settings-window] .settings-row .p-seg-btn {
+    min-height: 44px;
+  }
+
+  [data-settings-window] .settings-row .p-seg-btn {
+    font-size: 14px;
+  }
+}
+
+/* A narrow window (a phone): the name fields stack. */
+.is-phone [data-settings-window] .settings-form-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A phone keeps the list on top, so the window never scrolls sideways. */
+.is-phone .settings-win {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: min(724px, calc(100dvh - 120px));
+}
+
+.is-phone .settings-nav {
+  flex-direction: row;
+  border-right: 0;
+  border-bottom: var(--bd-hairline);
+}
+
+/* The build Plot runs, under the section list (Grok, Dec 6: testers had no way to tell which build a page served). */
+.settings-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-right: var(--bd-hairline);
+}
+
+.settings-side .settings-nav {
+  flex: 1 1 auto;
+  border-right: 0;
+}
+
+.settings-build-line {
+  margin: 0;
+  padding: var(--sp-2);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.is-phone .settings-side {
+  border-right: 0;
+}
+
+/* The commit, in the mono face so it reads character by character. */
+.settings-build {
+  font-family: var(--font-mono);
+  letter-spacing: var(--tracking-mono);
+  color: var(--ink-body);
+  user-select: all;
+}

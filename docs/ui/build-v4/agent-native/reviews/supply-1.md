@@ -1,0 +1,30 @@
+# Audit 1: lock power supply box on door typical B4
+
+Reference: Galaxy Core and Shell Rev3, PDF page 136 (SEC-L12, "Door Type B5 Layout and Wiring"), both LU columns. Also checked 550 Madison Rev2 p55-60 ("To Lock Power Supply" home words) and Galaxy p122 (SEC-J06, enclosure page, not a door typical).
+Units: Plot SVG is in inches; 1 in = 72 pt (0.07 in = 5.04 pt, 0.0833 in = 6 pt). Renders: /tmp/claude-0/audit1/plot-supply-400.png, /tmp/claude-0/audit1/sch-supply-400.png.
+SVG diff, no-part vs supply: the only changes are the supply group (dashed box, block, 2 terminals, Red/Black labels, 4 text lines, an extra L4 tag and fan, and a 1 pt cable stub). Everything below it moves down by exactly 0.1509 in (10.9 pt). Nothing else on the page changed. A10 has no supply elements.
+
+## What matches (pt)
+- Dashed box: Plot 40.8 x 32.9, Schneider 41.0 x 31.5. Both use a 0.25 stroke and a 1.75/1.25 dash. The box sits off-centre the same way: 8.4 margin on the left, 3.4 on the right.
+- Terminal block: Plot 29.0 x 17.1 with a 0.5 stroke, Schneider 29.3 x 15.7 with a 0.5 stroke.
+- Terminal circle stroke: 0.24 in both. Conductors: 0.25 in both.
+- Text: block headers are 6 pt in both. Wire colour words are 5.04 pt in both. The name stack is 6 pt in both, with 7.2 pt line pitch, read bottom-to-top, to the left of the box and centred on its height (Plot centre 3.859 in, box centre 3.859 in).
+- L4 tag: the ellipse is 6.75 x 3.4 and the leader matches. The fan is 4.5 tall and sits 0.7 from the dashed box edge in both.
+- Label box LU: 6.75 x 40.5 in both.
+- Cabling rule: L4 is 2 conductors (Red, Black) at the supply, at the JB fan and at the lock. It passes.
+
+## Findings
+1. Terminal symbol. Plot draws plain open circles, 4.5 diameter, with a 1.5 pt stub from the circle to the block edge. Schneider draws screw terminals: a 4.9 diameter circle with a 45 degree slash (3.2 long, 0.25 stroke) and no stub; the wire starts at the block edge. Fix: use the slashed screw-terminal symbol, 4.9 diameter, and drop the stub.
+2. Terminal pitch and conductor spacing. Plot puts NC and COM 14.8 apart, so the conductors run 14.8 apart and the fan spreads 7.4 each side. Schneider spaces terminals 6.75 apart (+ to -), its conductors run 6.8 apart, and its fan spreads 3.4 each side. Fix: put the two used terminals 6.75 apart, so the fan matches the 3.4 spread used on every other L tag.
+3. Block header layout. Plot has a header row "OUTPUT 1" (6 pt) and a second row "NC  COM" (6 pt), then the circles. Schneider has a header row "IN  OUT" (6 pt), a polarity row "+ - + -" (6 pt) sitting right on top of the circles, and the circles at 0.7-1.5 above the bottom edge. Block height is 17.1 vs 15.7. Fix: tighten the rows so the block is 15.7 tall: header baseline about 5.2 below the top, terminal-name row overlapping the circle tops the way +/- does. Keep NC/COM (the true ACM8 terminal names) as the second row.
+4. Name stack length. Plot prints four lines: "Lock Power / Supply / Altronix, AL600ULACM / ACM8 Output 1: 2.5 A max". The longest line is about 70 pt, so the stack runs about 19 pt past the box top and bottom, down beside the L4 tag. Schneider prints three short lines, "Local Lock / Power Supply / (by others)". Each line is 26-35 pt, so the stack stays within the 31.5 pt box height. Fix: wrap the product and rating so no line is longer than the box height (about 33 pt). For example: "Lock Power Supply / Altronix AL600ULACM / ACM8 Output 1 / 2.5 A max". Or move the rating off the drawing (see 8).
+5. Duplicate L4 tag. Plot tags L4 three times: below the supply (4.19 in), at the junction box edge (5.05 in) and at the lock. Schneider B5 tags it twice: once where the cable meets the supply and once at the lock end. Every other Plot column also has two tags. Fix: drop one home-side tag. Keep the one at the supply when it is shown, the way B5 does, and remove the JB-edge tag. Or keep the JB tag and drop the supply one, but not both.
+6. Order along the cable. Schneider B5 runs top to bottom: "To Access Control Panel", label box LU, L4 tag and fan, supply box, then the conductors 5.5 pt into the junction box. The supply is a local in-line box next to the JB. Plot runs: supply box, L4 tag and fan, a 1 pt cable, label box LU, L4 tag, JB. The label box sits between supply and JB, and the supply is 69 pt above the JB. That is a real topology difference. In Plot the supply is the home end (ACM8 in the panel), which matches 550 Madison's "To Lock Power Supply" home words, not B5's local supply. No pixel fix is wrong here as long as finding 5 is fixed. Isaiah: should a home-end supply be drawn as a B5-style box at all, or stay as the 550 Madison home words "To Lock Power Supply" (one line, 5.04 pt)? B5's box means a supply out at the door.
+7. Spacing to neighbours. The dashed box right edge is at 3.976 in. The DC cable is at 4.055 in (5.7 pt) and the DC "To Access Control Panel" glyphs start about 4 pt from the box. Schneider has 68.8 pt between columns, so it never gets this tight. It does not overlap. Fix only if findings 2-4 widen anything; otherwise OK.
+8. Wording. Plot says "Lock Power Supply" plus the maker, model and output rating. Schneider says "Local Lock Power Supply (by others)" and never prints a model or rating on a door typical. Isaiah: keep the maker, model and rating on the typical (useful to installers, not Schneider style), and should it say "(by others)" when EDC does not furnish the supply?
+9. No-part variant (b4-no-supply-part). Plot prints "To Lock Power / Supply" plus "Red: OUTPUT 1 NC" and "Black: OUTPUT 1 COM" beside the home words. 550 Madison prints only "To Lock Power Supply", 4.98 pt, in the same place as "To Access Control Panel". This is not part of this change. Isaiah: keep the terminal names beside the home words.
+10. Page growth. The drawing grows 10.9 pt (0.1509 in) taller and everything below moves down evenly. Nothing collides. OK.
+
+Blocking: 1, 2, 3, 4, 5. Isaiah decisions (do not block): 6, 8, 9.
+
+VERDICT: FIX

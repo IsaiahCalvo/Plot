@@ -1,0 +1,1399 @@
+/* Layers, Renumber, the page picker and the one search (workflow audit 6, 7, 8, 12).
+   Rayon's numbers: 28 px controls, radius 7, menus 11, dialogs 15, 12 px type. */
+
+/* --- Selection panel: Layer select with its pill, and the ">" jump --------- */
+
+.pp-layer-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  min-width: 0;
+}
+
+.pp-layer-pick .pp-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pp-layer-pick > .pp-pill {
+  margin: 0 var(--sp-05) 0 var(--sp-1);
+}
+
+.pp-jump.p-btn.is-icon {
+  flex: none;
+  width: var(--h-icon-button);
+  height: var(--h-control);
+  color: var(--ink-muted);
+}
+
+.pp-jump .ic {
+  transform: rotate(-90deg);
+}
+
+/* --- Layers panel ---------------------------------------------------------- */
+
+.layer-row.rail-row {
+  cursor: default;
+  user-select: none;
+}
+
+.layer-row.is-focus {
+  border-color: var(--accent);
+}
+
+.layer-row.is-lifted {
+  position: relative;
+  z-index: 2;
+  background: var(--chrome);
+  box-shadow: var(--shadow-popover);
+  cursor: grabbing;
+}
+
+.layer-pill {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 14px;
+  height: var(--h-icon-button);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-small);
+  background: transparent;
+  cursor: pointer;
+}
+
+.layer-pill:hover .pp-pill {
+  box-shadow: 0 0 0 1px var(--ink-muted);
+}
+
+.layer-count {
+  flex: none;
+  min-width: 14px;
+  color: var(--ink-faint);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.layer-row:hover .layer-count,
+.layer-row:focus-within .layer-count {
+  display: none;
+}
+
+/* The lock stays in view while a Layer is locked, the eye while it is hidden. */
+.layer-row.is-locked [data-layer-lock],
+.layer-row.is-hidden [data-layer-hide] {
+  visibility: visible;
+  color: var(--ink-body);
+}
+
+.layer-menu.popover {
+  position: fixed;
+  z-index: var(--z-popover);
+  min-width: 184px;
+}
+
+/* A Layer's colors: round swatches in one radio group (swatch.css, UI audit 20). */
+.sw-group.layer-swatches {
+  grid-template-columns: repeat(6, var(--sw-size));
+  padding: var(--sp-1) var(--sp-2) var(--sp-15);
+}
+
+/* Rayon's layer opacity: the word, then the panel slider with its percent (panels.css .pp-slider). */
+/* Layer styles: the Line row, weight and dash, under it. The words share one column so the controls line up. */
+.layer-menu .layer-opacity,
+.layer-menu .layer-line {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-2) var(--sp-1);
+}
+
+.layer-menu .layer-line-boxes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-1);
+}
+
+.layer-menu .layer-opacity-label {
+  color: var(--ink-muted);
+}
+
+.layer-menu .pp-slider input[type="range"] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+}
+
+/* --- Renumber: the dock gives way to the command bar; new tags on the plan -- */
+
+body.is-renumbering [data-dock-slot] > :not(.renumber-stack) {
+  display: none;
+}
+
+.renumber-stack .command-bar {
+  pointer-events: auto;
+}
+
+.renumber-stack .renumber-cancel {
+  flex: none;
+}
+
+/* The rotate grip sat on the first chip; nothing turns while you renumber (KAL-798, B#14). */
+body.is-renumbering .kit-rotate {
+  display: none;
+}
+
+.renumber-badges {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.renumber-badge {
+  position: absolute;
+  padding: 1px 5px;
+  border-radius: var(--r-small);
+  background: var(--accent);
+  color: var(--ink-inverse);
+  font: var(--weight-medium) 11px / 14px var(--font-ui);
+  white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 3px));
+  box-shadow: var(--shadow-float);
+}
+
+.renumber-badge.is-same {
+  background: var(--chrome);
+  color: var(--ink-body);
+}
+
+.renumber-badge.is-pending {
+  background: var(--chrome);
+  color: var(--ink-faint);
+  box-shadow: 0 0 0 1px var(--hairline-strong);
+}
+
+/* --- Page picker: Bluebeam's page thumbnails, one click places ------------- */
+
+.dialog-backdrop .dialog.page-picker {
+  width: min(720px, calc(100vw - var(--sp-8)));
+}
+
+.page-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--sp-25);
+  max-height: min(56vh, 520px);
+  overflow-y: auto;
+  padding: var(--sp-05);
+}
+
+.page-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-1) var(--sp-2);
+  margin: 0;
+  padding: var(--sp-15);
+  border: 1px solid transparent;
+  border-radius: var(--r-card);
+  background: var(--fill);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out), border-color var(--motion-state) var(--ease-out);
+}
+
+.page-card:hover {
+  border-color: var(--hairline-strong);
+  background: var(--fill-2);
+}
+
+.page-card:active {
+  background: var(--pressed);
+}
+
+/* The filter hides cards; the grid's display would otherwise beat [hidden]. */
+.page-card[hidden] {
+  display: none;
+}
+
+/* A plain dialog field: the dialog's own input look, with room under it. */
+.dialog-backdrop .dialog input.page-filter {
+  margin: 0 0 var(--sp-2);
+}
+
+.page-none {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: var(--sp-3) var(--sp-1);
+  color: var(--ink-muted);
+}
+
+.page-card:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.page-thumb {
+  grid-column: 1 / -1;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--r-small);
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--hairline-mid);
+}
+
+/* A turned (portrait) page fits whole in its card; it was cut off at the bottom (bughunt 10). */
+.page-thumb {
+  position: relative;
+}
+
+.page-thumb canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.page-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.page-num {
+  color: var(--ink-faint);
+}
+
+@media (max-width: 480px) {
+  .page-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* --- One search: the hit Enter arms, and library symbols under the Blocks -- */
+
+[data-stencil] .tile.is-top:not([aria-pressed="true"]),
+.lib-hit.is-top {
+  border-color: var(--accent-mid);
+}
+
+.lib-hits {
+  padding: var(--sp-2) 0 0;
+}
+
+.lib-hits[hidden] {
+  display: none;
+}
+
+.lib-hit-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+}
+
+.lib-hit {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 36px;
+  margin: 0;
+  padding: 0 var(--sp-2) 0 var(--sp-1);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: grab;
+}
+
+.lib-hit:hover {
+  background: var(--fill);
+}
+
+.lib-hit-prev {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 28px;
+  border-radius: var(--r-small);
+  background: var(--fill);
+}
+
+.lib-hit-prev svg {
+  max-width: 26px;
+  max-height: 22px;
+}
+
+.lib-hit-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lib-hit-cat {
+  color: var(--ink-faint);
+}
+
+.lib-hits-more {
+  margin: var(--sp-1) 0 0;
+  padding: 0 var(--sp-2);
+  height: var(--h-control);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--accent);
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  cursor: pointer;
+}
+
+.lib-hits-more:hover {
+  background: var(--accent-wash);
+}
+
+/* The phone drawer has no panel head, so the "+" becomes a row under the list. */
+.layer-add-row {
+  display: none;
+}
+
+.is-phone .layer-add-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: calc(100% - 2 * var(--sp-25));
+  min-height: 44px;
+  margin: 0 var(--sp-25) var(--sp-25);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--accent);
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+/* Workflow audit 2026-09-28, findings 3, 4, 5, 9, 13: the Schedule and plan
+   linked both ways, Find, the Excel import review, the Duplicate choices, and
+   the phone Device card. Tokens only; the chrome is Rayon's. */
+
+/* --- Excel import review ------------------------------------------------- */
+
+.import-review {
+  width: min(520px, 92vw);
+}
+
+.ir-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  max-height: 52vh;
+  overflow-y: auto;
+}
+
+.ir-group h3 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-1);
+  color: var(--ink);
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.ir-group h3 .num {
+  color: var(--ink-muted);
+  font-weight: var(--weight-regular);
+}
+
+.ir-note {
+  margin: 0 0 var(--sp-15);
+  color: var(--ink-muted);
+}
+
+.ir-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--r-card);
+  background: var(--fill);
+}
+
+.ir-rows li {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 36px;
+  padding: var(--sp-1) var(--sp-25);
+}
+
+.ir-rows li + li {
+  border-top: 1px solid var(--hairline);
+}
+
+.ir-rows b {
+  font-weight: var(--weight-medium);
+}
+
+.ir-why {
+  color: var(--ink-body);
+}
+
+/* Field changes from Survey (field-review.ts): one ticked row a change (the shared .p-check box), the words
+   wrapping beside the box. */
+.ir-rows li.fr-li {
+  display: block;
+  padding: 0;
+}
+
+.ir-rows li.fr-li > .ir-why {
+  display: block;
+  padding: var(--sp-1) var(--sp-25);
+  line-height: var(--lh-sm);
+}
+
+.dialog-backdrop .dialog label.p-check.fr-row {
+  align-items: flex-start;
+  min-height: 36px;
+  padding: var(--sp-1) var(--sp-25);
+  color: var(--ink-body);
+  line-height: var(--lh-sm);
+}
+
+.dialog-backdrop .dialog label.p-check.fr-row input {
+  flex: none;
+  margin-top: 2px;
+}
+
+.dialog-backdrop .dialog label.p-check.fr-row:has(input:disabled),
+.dialog-backdrop .dialog label.p-check.fr-row input:disabled {
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+.dialog-backdrop .dialog label.p-check.fr-row input:disabled {
+  border-color: var(--hairline-mid);
+  background: transparent;
+}
+
+/* Import a walk (walk-review.ts): one line of words a row, full width. */
+.ir-rows li.wr-li {
+  display: flex;
+  align-items: center;
+  line-height: var(--lh-sm);
+}
+
+.dialog select.ir-pick {
+  min-width: 112px;
+}
+
+.ir-rows li.wr-pick {
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.ir-rows li.wr-pick .ir-why {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ir-rows li.wr-pick select {
+  flex: 0 0 auto;
+  width: 180px;
+}
+
+.ir-group .wr-hint {
+  margin: 0 0 var(--sp-1);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+
+.wr-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+[data-wr-import][aria-busy="true"] {
+  cursor: progress;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wr-progress .save-spin {
+    animation: none;
+  }
+}
+
+/* --- Duplicate Sheet: floor, title, and what comes along --------------- */
+
+.dup-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.duplicate-dialog {
+  width: min(440px, 92vw);
+}
+
+/* Map background's ArcGIS key: the Issue dialog's Advanced disclosure, its
+   rows on the dialog's 8px rhythm, Save key under the field it saves. */
+.map-key[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.map-key > summary {
+  align-self: flex-start;
+}
+
+/* The status line takes no room until it has words. */
+.map-dialog [data-map-status]:empty {
+  display: none;
+}
+
+.map-key-save {
+  display: flex;
+  padding-left: calc(76px + var(--sp-15));
+}
+
+.dup-title input {
+  width: 100%;
+}
+
+.dup-carry {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: var(--sp-1) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.dup-carry legend {
+  float: none;
+  margin: 0 0 var(--sp-05);
+  padding: 0;
+}
+
+.dialog-backdrop .dialog label.p-check.dup-sub {
+  padding-left: calc(16px + var(--sp-2));
+}
+
+.dialog-backdrop .dialog label.p-check[hidden] {
+  display: none;
+}
+
+/* --- Selection panel: an IP Device's network facts, read-only ---------- */
+
+.pp-static.pp-blank {
+  color: var(--ink-faint);
+}
+
+.pp-jump {
+  width: 100%;
+  justify-content: center;
+}
+
+/* --- Schedule grid: linked row, repeats, sort arrows, full width -------- */
+
+/* The row of the Device picked on the plan. The wash, not the selection
+   ring, so the grid's own cursor still reads. */
+.sc-grid .jss_worksheet > tbody > tr.is-linked > td,
+.sc-grid .jss_worksheet > tbody > tr.is-linked > td[data-x="0"] {
+  background-color: var(--accent-wash);
+}
+
+/* The active cell stays white inside the wash, as Excel's does inside a picked
+   range, so Enter and Tab walking the range can be followed. */
+.sc-grid .jss_worksheet > tbody > tr.is-linked > td.highlight-selected {
+  background-color: var(--chrome);
+}
+
+.sc-grid .jss_worksheet > tbody > tr.is-linked > td:first-child {
+  box-shadow: inset 2px 0 0 var(--accent);
+  color: var(--accent);
+}
+
+/* An IP, or a switch port on one switch, that another row also uses; or a
+   network cell that cannot be right (an octet over 255). */
+.sc-grid .jss_worksheet > tbody > tr > td.is-dup,
+.sc-grid .jss_worksheet > tbody > tr > td.is-bad {
+  color: var(--error);
+  font-weight: var(--weight-medium);
+}
+
+/* A Location the plan gives, not one he typed (review 8). */
+.sc-grid .jss_worksheet > tbody > tr > td.is-auto {
+  color: var(--ink-muted);
+}
+
+/* A Cable or Typical set by hand instead of the default: the "on" tint. Only the color: the
+   shorthand reset the list arrow's repeat, so a hovered row tiled the arrow across the cell. */
+.sc-grid .jss_worksheet > tbody > tr > td.is-override {
+  background-color: var(--accent-wash);
+  color: var(--accent);
+}
+
+/* A malformed value is also underlined, the way Excel marks a checked cell. */
+.sc-grid .jss_worksheet > tbody > tr > td.is-bad {
+  text-decoration: underline wavy var(--error);
+  text-underline-offset: 3px;
+}
+
+/* Every header carries its sort arrow at rest; one click on it sorts. */
+.sc-grid .jss_worksheet > thead > tr > td[data-x] {
+  padding-right: 24px;
+  background-image: var(--glyph-sort);
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 12px 12px;
+  cursor: default;
+  transition: background-color var(--motion-state) var(--ease-out);
+}
+
+.sc-grid .jss_worksheet > thead > tr > td.arrow-up,
+.sc-grid .jss_worksheet > thead > tr > td.arrow-down {
+  color: var(--accent);
+  text-decoration: none;
+  background-size: 12px 12px;
+  background-position: right 8px center;
+}
+
+/* The engine marks A to Z "arrow-down" and Z to A "arrow-up". Excel's button points up for A to Z, so the
+   glyphs swap: a down chevron on A to Z read as Z to A (tester C#21). */
+.sc-grid .jss_worksheet > thead > tr > td.arrow-down {
+  background-image: var(--glyph-sort-up);
+}
+
+.sc-grid .jss_worksheet > thead > tr > td.arrow-up {
+  background-image: var(--glyph-sort-down);
+}
+
+/* Over the sort arrow the header is a button: the hand, the hover step, the press step (tester C#21).
+   The header rests on raised, so it hovers to raised-2 and presses to pressed-2. */
+.sc-grid .jss_worksheet > thead > tr > td.is-sort-zone {
+  cursor: pointer;
+  background-color: var(--fill-2);
+}
+
+.sc-grid .jss_worksheet > thead > tr > td.is-sort-zone:active {
+  background-color: var(--pressed);
+  transition-duration: 0s;
+}
+
+/* The column's right edge drags its width, so it says so before the press, not only once dragging. */
+.sc-grid .jss_worksheet > thead > tr > td.is-edge-zone {
+  cursor: col-resize;
+}
+
+/* A cell picks on a click, as Excel's do: Excel's cell cross, not the text I-beam the words gave. */
+.sc-grid .jss_worksheet > tbody > tr > td {
+  cursor: cell;
+}
+
+.schedule-card.is-wide {
+  width: 100%;
+}
+
+/* Full width takes the whole window but the rail strip, over the Schedules
+   list and the Selection panel, so every Patching column shows at once; the
+   same button brings them back. */
+#app .schedule-dock:has(.schedule-card.is-wide) {
+  left: calc(var(--w-rail-strip) + var(--sp-3));
+  right: var(--sp-3);
+}
+
+.sc-wide-btn[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+/* A Device found from a row or from Find pulses once so the eye lands. */
+.device-mark.is-found {
+  animation: plot-found 1.3s var(--ease) 1;
+}
+
+@keyframes plot-found {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+  70% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--accent) 0%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .device-mark.is-found {
+    animation: none;
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+}
+
+/* --- Layers 2: Don't print, hide in this view, Isolate --------------------- */
+
+/* The printer stays in view while a Layer won't print, the framed eye while it is hidden in this view. */
+.layer-row.is-noprint [data-layer-print],
+.layer-row.is-view-hidden [data-layer-view-hide] {
+  visibility: visible;
+  color: var(--ink-body);
+}
+
+.layer-row.is-view-hidden .layer-name {
+  color: var(--ink-faint);
+}
+
+/* One 28 px line over the list: what Isolate kept, and the way back. */
+.layer-iso-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--h-control);
+  margin: var(--sp-1) var(--sp-1) 0;
+  padding: 0 var(--sp-1) 0 var(--sp-2);
+  border-radius: var(--r-control);
+  background: var(--warn-wash);
+  color: var(--ink-body);
+  font: var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.layer-iso-bar > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.layer-iso-bar .p-btn {
+  flex: none;
+}
+
+/* Layer Walk: a row click picks, and the picked rows take the one selected fill. */
+.layer-list.is-walking .layer-row.rail-row {
+  cursor: pointer;
+}
+
+.layer-row.is-walk-pick {
+  background: var(--accent-wash);
+}
+
+/* The bar holds the keys for Up and Down; it is a status, not a control, so it takes no ring. */
+.layer-walk-bar:focus {
+  outline: none;
+}
+
+/* The head's More menu: saved Layer sets, each with its own More. */
+.layer-sets-menu.popover {
+  width: 248px;
+}
+
+.layer-set-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.layer-set-row .menu-item {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.layer-set-row .menu-item span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.layer-set-row .p-btn.is-icon {
+  flex: none;
+}
+
+.layer-set-form {
+  display: flex;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-1) var(--sp-1);
+}
+
+.layer-set-form .p-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.layer-set-why {
+  margin: 0;
+  padding: 0 var(--sp-2) var(--sp-1);
+}
+
+/* Plan layers (shell/plan-layers-panel.ts): the floor plan's own CAD layers, an eye each, as the Layers panel rows. */
+.plan-layers-btn {
+  max-width: 100%;
+}
+
+.plan-layers-btn .ic {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.plan-layers-menu.popover {
+  width: 248px;
+}
+
+.plan-layers-find {
+  padding: 0 var(--sp-1) var(--sp-05);
+}
+
+.plan-layers-find .p-input {
+  width: 100%;
+}
+
+.plan-layers-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.plan-layer-row span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.plan-layer-row .ic {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+/* Off: the eye swaps and the name fades, so color is never the only sign. */
+.plan-layer-row.is-off span {
+  color: var(--ink-faint);
+}
+
+.plan-layers-all {
+  display: flex;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-1) var(--sp-05);
+}
+
+.plan-layers-all .p-btn {
+  flex: 1 1 0;
+}
+
+/* In a view: one quiet line says what the framed eye does. */
+.layer-view-note {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin: var(--sp-1) var(--sp-2) 0;
+  color: var(--ink-muted);
+  font: var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.layer-view-note .ic {
+  flex: none;
+}
+
+/* Match Layer and Isolate wait for picks in the dock, as Renumber does. */
+body.is-layer-picking [data-dock-slot] > :not(.layer-pick-stack) {
+  display: none;
+}
+
+.layer-pick-stack .command-bar {
+  pointer-events: auto;
+}
+
+/* New Block (block-new.ts): one quiet button under the last group, and its window's symbol preview. */
+.stencil-new {
+  display: flex;
+  padding: var(--sp-2) 0 var(--sp-3);
+}
+
+.stencil-new .p-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.block-new-symbol {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-2);
+}
+
+.block-new-symbol label {
+  flex: 1;
+}
+
+.block-new-figure {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  color: var(--ink);
+}
+
+.block-new-figure svg {
+  width: 28px;
+  height: 28px;
+}
+
+/* Excel's AutoFilter (schedule-grid-filter.ts). With Filter on, each header's
+   sort arrow becomes a filter button in the same spot; a filtered column's
+   button shows the funnel; the row numbers of a filtered list take the accent. */
+.sc-grid.is-filter-on .jss_worksheet > thead > tr > td[data-x] {
+  background-image: var(--glyph-filter);
+  background-size: 16px 16px;
+  background-position: right 6px center;
+}
+
+.sc-grid.is-filter-on .jss_worksheet > thead > tr > td[data-x].is-filtered {
+  background-image: var(--glyph-filter-on);
+  color: var(--accent);
+}
+
+.sc-grid.is-filtered-list .jss_worksheet > tbody > tr > td:first-child {
+  color: var(--accent);
+}
+
+.sc-filter-menu {
+  position: fixed;
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 232px;
+  padding: 4px;
+  border-radius: 11px;
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font: var(--menu-font);
+  animation: canvas-menu-in var(--motion-menu) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-filter-menu {
+    animation: none;
+  }
+}
+
+.sc-filter-row {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 var(--menu-item-pad-x);
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+
+.sc-filter-row:hover:not(:disabled),
+.sc-filter-row:focus-visible {
+  background: var(--fill);
+  outline: none;
+}
+
+.sc-filter-row:disabled {
+  color: var(--ink-faint, var(--ink-muted));
+}
+
+.sc-filter-rule {
+  height: 1px;
+  margin: 3px 4px;
+  background: var(--hairline);
+}
+
+.sc-filter-search {
+  margin: 2px 4px 4px;
+}
+
+.sc-filter-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 220px;
+  margin: 0 4px;
+  padding: 2px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--hairline);
+  border-radius: 7px;
+}
+
+.sc-filter-check {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sc-filter-check > input {
+  flex: none;
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+
+.sc-filter-check[hidden] {
+  display: none;
+}
+
+.sc-filter-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 6px 4px 2px;
+}
+
+/* Excel's Find and Replace box (schedule-grid-find.ts): modeless, at the grid's top right. */
+.sc-find-box {
+  position: fixed;
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 372px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font: 400 12px/16px var(--font-ui);
+  animation: canvas-menu-in var(--motion-menu) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-find-box {
+    animation: none;
+  }
+}
+
+.sc-find-tabs {
+  display: flex;
+  gap: 2px;
+}
+
+.sc-find-tab {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sc-find-tab:hover {
+  color: var(--ink);
+}
+
+.sc-find-tab[aria-selected="true"] {
+  background: var(--accent-wash);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.sc-find-box [hidden] {
+  display: none;
+}
+
+.sc-find-field {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.sc-find-field .p-input {
+  min-width: 0;
+}
+
+.sc-find-options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 92px;
+}
+
+.sc-find-options label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sc-find-options input {
+  flex: none;
+  width: auto;
+  margin: 0;
+}
+
+.sc-find-note {
+  min-height: 16px;
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.sc-find-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Excel's Paste Special box (schedule-grid-paste-special.ts). */
+.sc-paste-special .sc-paste-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  font: 400 13px/18px var(--font-ui);
+  color: var(--ink);
+}
+
+.sc-paste-special legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--ink-muted);
+}
+
+.dialog-backdrop .dialog.sc-paste-special .sc-paste-group label {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.dialog-backdrop .dialog.sc-paste-special .sc-paste-group input {
+  flex: none;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  accent-color: var(--accent);
+}
+
+.dialog-backdrop .dialog.sc-paste-special .sc-paste-group label:has(input:disabled) {
+  color: var(--ink-faint);
+}
+
+/* Excel's Sort box (schedule-grid-sort.ts). */
+.dialog.sc-sort-box {
+  width: min(460px, calc(100vw - 32px));
+}
+
+.sc-sort-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.sc-sort-head,
+.sc-sort-level {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 112px;
+  align-items: center;
+  gap: 8px;
+}
+
+.sc-sort-head {
+  padding: 0 6px 4px;
+  color: var(--ink-muted);
+  font: 400 12px/16px var(--font-ui);
+}
+
+.sc-sort-levels {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 240px;
+  margin-bottom: 12px;
+  overflow-y: auto;
+}
+
+.sc-sort-level {
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+
+.sc-sort-level.is-current {
+  background: var(--accent-wash);
+}
+
+.sc-sort-word {
+  color: var(--ink);
+  font: 400 13px/18px var(--font-ui);
+}
+
+.sc-sort-level select {
+  min-width: 0;
+}
+
+/* AutoFilter's Text Filters list and the Custom AutoFilter box (schedule-grid-filter.ts). */
+.sc-filter-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 12px;
+}
+
+.sc-filter-sub[hidden] {
+  display: none;
+}
+
+.dialog.sc-custom-filter {
+  width: min(440px, calc(100vw - 32px));
+}
+
+.sc-custom-lead,
+.sc-custom-note {
+  margin: 0 0 10px;
+  color: var(--ink-muted);
+  font: 400 12px/16px var(--font-ui);
+}
+
+.sc-custom-note {
+  margin-top: 10px;
+}
+
+.sc-custom-row {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.sc-custom-row select,
+.sc-custom-row input {
+  min-width: 0;
+}
+
+.dialog-backdrop .dialog.sc-custom-filter .sc-custom-join {
+  display: flex;
+  gap: 16px;
+  margin: 8px 0;
+}
+
+.dialog-backdrop .dialog.sc-custom-filter .sc-custom-join label {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.dialog-backdrop .dialog.sc-custom-filter .sc-custom-join input {
+  flex: none;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  accent-color: var(--accent);
+}
+
+/* Excel's Notes (cell-notes.ts): a red corner on the cell, the note beside it while the pointer rests there. */
+/* No weight, so the frozen Tag column keeps its sticky place; any positioned cell holds the corner. */
+:where(.sc-grid .jss_worksheet > tbody > tr > td.has-note) {
+  position: relative;
+}
+
+.sc-grid .jss_worksheet > tbody > tr > td.has-note::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-style: solid;
+  border-width: 0 6px 6px 0;
+  border-color: transparent var(--error) transparent transparent;
+  pointer-events: none;
+}
+
+.sc-note {
+  position: fixed;
+  z-index: 400;
+  max-width: 240px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font: 400 12px/16px var(--font-ui);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.sc-note.is-editing {
+  width: 220px;
+  padding: 4px;
+  pointer-events: auto;
+}
+
+.sc-note-text {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+  outline: none;
+}
+
+/* Check the changes from a Schedule file (import-preview.ts): the Tag, the column, then old words → new. */
+.ir-rows li.ip-change {
+  display: grid;
+  grid-template-columns: minmax(64px, auto) minmax(72px, auto) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--sp-2);
+  line-height: var(--lh-sm);
+}
+
+.ip-field {
+  color: var(--ink-muted);
+}
+
+.ip-words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink-body);
+}
+
+.ip-to {
+  color: var(--ink-muted);
+}
+
+.ip-blank {
+  color: var(--ink-muted);
+  font-style: normal;
+}

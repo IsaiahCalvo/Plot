@@ -1,0 +1,20 @@
+# Job 114: Kuhl Corporation LENS paging (ClickUp 86ajxahne)
+
+- Job: jobs/Kuhl Paging/ ("Paging System.pdf"). Built Nov 14 on 3f22cebe from EDC's System Surveyor layout (aerial with coloured speaker marks) and the LENS paging calculator. Plan = the layout's aerial cropped to its frame (work/clean.py); speakers placed from mark fill colour (blue BDT30A 14, tan MB8TSLVR 6, red SPT30A 2). Scale 1.15 pt/ft from the bar, north up. 27 Devices, 15 Pages, job check passes.
+- Built: four "PA Backboard" closets (Main Building, Building 8, Plastics, Building 5; existing walls, network by others). V1 LENS PCMSYS3 head end with 250 W amp, zone controller, TAMB, Algo 8301, Sapling bell, UPS (Main Building); V2 Algo + TPU-250 + UPS and V3 second TPU-250 (Building 8 West/East); V4 Algo + TPU-100B + UPS (Plastics, Building 5); V5 BDT30A, V6 MB8TSLVR (library), V7 SPT30A (library V3 retyped). Specs in work/make-specs.py (from library V13), rows in work/rows.json.
+- Calculator compare: LENSPAGHEAD2 1, LENSPAGZON1 1, LENSPAGTAMB 1, LENSBELLWM 1, TPU-250 2, TPU-100B 2, Algo 8301 4, LENSUPS1500 4, BDT30A 14, MB8TSLVR 6 all match. Calc SPKR5 (30 W horn) 6 vs 2 red horns on the layout; 18/2 2,000 ft vs Plot's 1,595 ft (2 boxes, same buy).
+
+1. FIXED (Nov 14, lint: leadPart on an unkeyed part is an error; a bought part with keyed false is advised) GAP A part copied from a library spec keeps `keyed: false` (library V13's amplifier is existing), so the new TPU amps had no key number, no parts row and were silently missing from the BOM; `leadPart` pointing at an unkeyed part falls back to key 1 with no warning. Fixed by setting keyed true in the spec. `typical wiring` should warn when leadPart names an unkeyed part.
+2. ANSWERED (Nov 14: with leadPart set the BOM Device row is the lead part; the job's spec had lost leadPart when this was seen) GAP Even with leadPart TPU keyed, the V2/V4 Device rows in the BOM still print the Algo 8301 (key 1) as the Device and list the amp under Parts. Totals are right, but the Device row should be the amp the Typical is named for.
+3. GAP No library Typicals for the LENS paging head end (PCMSYS3 + zone controller + TAMB + bell) or a stand-alone TPU-250 / TPU-100B amp with Algo; built from V13 by hand. EDC's LENS calculator codes (LENSPAGHEAD1-3, LENSPAGZON1/X, LENSPAGTAMB, LENSBELLWM/RM, LENSUPS1500) would make a ready preset.
+4. FIXED (Nov 14, drawn-part check: an EDC order code, LENS... or maker Eastern DataComm, never clashes with the drawn maker part, so LENSPAGHEAD2 can be the part number) GAP Typing the calculator's order code (LENSPAGHEAD2) as key 1's part number trips "wiring still draws PCMSYS3"; the order code had to go in the words. An order-as field (like the i-PRO orderAs) for maker bundles would fit.
+5. NOTE Plot flags Building 8 West (152 W, ~455 ft) and East (129.5 W, ~595 ft) as must-fix on 18/2 (Bogen chart 205 ft); EDC's calc runs 18/2 throughout. Left as EDC designed; the warning stays on the issue list.
+6. NOTE Calc buys 6 SPKR5 30 W horns; the layout shows 2 (SPT30A). Built the 2 on the layout.
+7. FIXED (Nov 14, closet-words.ts: a room with the same last word and first letters as the name is left off every closet label) GAP Closet room words: with name "PA Backboard" and room "Paging backboard" the plan tag printed "PA Backboard (Paging backboard)" 4.9 in wide over two horns; cleared the room and moved the words with `closet spot --label --width`. A closet with no room should be the norm for backboards; the tag could skip a room that repeats the name.
+8. FIXED (Nov 14: a closet named for its building prints the building once, in lists, tags, riser and change words) GAP Doubled closet names on add ("Main Building, Main Building") when name = building; renamed.
+9. NOTE Four existing-wall backboards print the "no layout" warning; a backboard-only paging closet needs no wall layout page.
+
+## Re-check Nov 15 on lead 0aaea6f1 (rebuild thread)
+Re-issued: 15 Pages, check passes.
+- Still must-fix: Building 8 East and West loads (design facts).
+- 3 not re-tested.

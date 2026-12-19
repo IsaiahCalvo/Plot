@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Connected Storage | Plot</title>
+<meta name="robots" content="noindex" />
+<meta name="referrer" content="no-referrer" />
+<style>
+/* Where the storage consent page comes back to (Survey's sheet-sync function
+   sends it to <this site>/google-connected.html, the same path Survey uses).
+   It leaves the sign-in code for the Plot tab that pressed Connect
+   (src/suite/google-drive.ts), which sends it to the server and removes it.
+   The script is a file of its own: Plot's page rules allow no inline script. */
+:root{--bg:#f6f4ef;--card:#fff;--ink:#1d1d1b;--muted:#6b6a65;--rule:#dedad0;--ok:#3d7a5a;--bad:#b4453f}
+@media (prefers-color-scheme:dark){:root{--bg:#0d0f14;--card:#171a21;--ink:#dadfe8;--muted:#959eae;--rule:#2b303b;--ok:#548c71;--bad:#e57f7b}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:var(--bg);color:var(--ink);font:400 14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{width:100%;max-width:400px;background:var(--card);border:1px solid var(--rule);border-radius:4px;padding:28px 24px;text-align:center}
+h1{margin:0 0 6px;font-size:18px;font-weight:600}
+p{margin:0;color:var(--muted)}
+.bar{width:56px;height:2px;margin:0 auto 18px;border-radius:1px;background:var(--rule);position:relative;overflow:hidden}
+.working .bar::after{content:"";position:absolute;inset:0;width:40%;background:var(--ink);animation:slide 1.1s ease-in-out infinite}
+.ok .bar{background:var(--ok)}.bad .bar{background:var(--bad)}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+@media (prefers-reduced-motion:reduce){.working .bar::after{animation:none;width:100%;opacity:.6}}
+.codebox{margin:16px 0 0;padding:12px;border:1px solid var(--rule);border-radius:4px}
+.codebox p{font-size:12px}
+#code{margin:8px 0;font:600 20px ui-monospace,Menlo,monospace;letter-spacing:.08em;color:var(--ink);user-select:all}
+.ok h1{color:var(--ok)}.bad h1{color:var(--bad)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main id="box">
+  <div class="bar" aria-hidden="true"></div>
+  <h1 id="title">Finishing up</h1>
+  <p id="text">Connecting to Plot…</p>
+  <div id="codeBox" class="codebox" hidden>
+    <p id="codeHow"></p>
+    <p id="code"></p>
+    <p id="codeUntil"></p>
+  </div>
+</main>
+<script src="google-connected.js"></script>
+</body>
+</html>

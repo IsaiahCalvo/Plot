@@ -1,0 +1,666 @@
+/* Enlarged closet plans (enlarged-plan-ui.ts): a zoomed frame of the floor
+   plan on the paper, its caption under it, as print-enlarged.ts prints it. */
+
+.enlarged-plan {
+  position: absolute;
+  z-index: 6;
+  box-sizing: border-box;
+  border: 1.3px solid var(--paper-ink);
+  border-radius: 11px;
+  background: var(--paper);
+  cursor: grab;
+  touch-action: none;
+}
+
+.enlarged-plan.is-picked {
+  outline: calc(2px / var(--desk-zoom, 1)) solid var(--select);
+  outline-offset: calc(3px / var(--desk-zoom, 1));
+}
+
+.enlarged-plan-clip,
+.enlarged-plan-devices {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  pointer-events: none;
+}
+
+/* The turned box that holds the plan (enlarged-plan-ui.ts viewBoxHtml). */
+.enlarged-plan-view {
+  position: absolute;
+  overflow: hidden;
+  transform-origin: 50% 50%;
+  pointer-events: none;
+}
+
+.enlarged-plan-crop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* The Sheet's own Shape and Pathway layers as a still picture, at the view's zoom. */
+.enlarged-plan-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.enlarged-plan-world,
+.enlarged-plan-world * {
+  pointer-events: none !important;
+}
+
+/* The main view as a picture while he works in an added view: the edit shows here at once. */
+.viewport-picture {
+  position: absolute;
+  z-index: 3;
+  overflow: hidden;
+  border-radius: 0.42in;
+  pointer-events: none;
+}
+
+.viewport-picture .enlarged-plan-devices {
+  border-radius: 0.42in;
+}
+
+.enlarged-plan-live-title {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+}
+
+/* The live view's plan: Devices at their paper size, as they print, at any zoom of the view. */
+.viewport-hit[data-live-viewport] {
+  z-index: 7;
+  border-radius: 11px;
+  clip-path: inset(0 round 11px);
+  background: var(--paper);
+}
+
+/* A view that hides the floor plan's layer hides it while he works in it too. */
+.viewport-hit.is-underlay-off .underlay-host {
+  display: none;
+}
+
+.viewport-hit[data-live-viewport] .device-mark {
+  scale: var(--paper-mark-scale, calc(1 / var(--vp-k, 1)));
+}
+
+/* A turned view stays turned while he works in it. Its Device tags and their
+   leaders stand upright on the paper, as the PDF prints them
+   (print-enlarged.ts lays tags out on the paper, not in the turned plan). */
+.viewport-world[data-turned] .device-label,
+.viewport-world[data-turned] .device-leader {
+  rotate: calc(-1 * var(--vp-turn, 0deg));
+}
+
+.enlarged-plan-crop .underlay-graphic {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+  cursor: inherit;
+}
+
+.enlarged-plan-view[data-tone="color"] .underlay-graphic {
+  filter: none;
+}
+
+.enlarged-plan-device {
+  position: absolute;
+  display: block;
+}
+
+.enlarged-plan-device .figure-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.enlarged-plan-tag {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: 700 9px var(--font-paper-text);
+  color: var(--sheet-device);
+  text-shadow: 0 0 2px var(--paper), 0 0 2px var(--paper);
+}
+
+/* Schneider's drawing title (print-enlarged.ts): 10 pt bold, the scale 8 pt under it. 1 pt is 96/72 px of paper. */
+.enlarged-plan-caption {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  white-space: nowrap;
+  color: var(--paper-ink);
+  pointer-events: none;
+}
+
+.enlarged-plan-title {
+  font: 700 13.3px var(--font-paper-text);
+}
+
+.enlarged-plan-scale {
+  font: 400 10.7px var(--font-paper-text);
+}
+
+.enlarged-plan-grip {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--select);
+  border-radius: 2px;
+  transform: scale(calc(1 / var(--desk-zoom, 1)));
+  transform-origin: 50% 50%;
+  background: var(--paper);
+  cursor: nwse-resize;
+  opacity: 0;
+}
+
+.enlarged-plan:hover .enlarged-plan-grip,
+.enlarged-plan.is-picked .enlarged-plan-grip {
+  opacity: 1;
+}
+
+.enlarged-plan-card {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 36px);
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: var(--shadow-popover);
+  cursor: default;
+  font: 12px var(--font-ui, system-ui);
+  color: var(--ink);
+  white-space: nowrap;
+  /* Screen chrome, not paper: the same size at any desk zoom. */
+  transform: scale(calc(1 / var(--desk-zoom, 1)));
+  transform-origin: 0 0;
+}
+
+.enlarged-plan-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ink-muted);
+}
+
+.enlarged-plan-card input,
+.enlarged-plan-card select {
+  /* Border inside the 28 px, so the Name box stands as tall as the picks and the labels share a line (UI audit 3). */
+  box-sizing: border-box;
+  font: inherit;
+  color: var(--ink);
+  height: 28px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  padding: 0 6px;
+  background: var(--paper);
+}
+
+.enlarged-plan-card input {
+  width: 140px;
+}
+
+.enlarged-plan-delete {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--error);
+  font: inherit;
+  cursor: pointer;
+}
+
+.enlarged-plan-picker {
+  position: fixed;
+  z-index: 1000;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.enlarged-plan-hint {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--ink-inverse);
+  font: 12px var(--font-ui, system-ui);
+  pointer-events: none;
+}
+
+.enlarged-plan-band {
+  position: absolute;
+  border: 1px dashed var(--marquee-line);
+  background: var(--marquee-fill);
+  pointer-events: none;
+}
+
+/* Several viewports (docs/ui/viewports/DESIGN.md): pan, lock, snap guides, the card's buttons. */
+.enlarged-plan.is-panning {
+  cursor: move;
+}
+
+.enlarged-plan.is-locked .enlarged-plan-grip {
+  border-color: var(--ink-muted);
+}
+
+.viewport-edge-view {
+  z-index: 8;
+}
+
+.viewport-guide {
+  position: absolute;
+  z-index: 9;
+  pointer-events: none;
+  background: var(--select);
+}
+
+.viewport-guide.is-x {
+  top: 0;
+  bottom: 0;
+  width: calc(1px / var(--desk-zoom, 1));
+}
+
+.viewport-guide.is-y {
+  left: 0;
+  right: 0;
+  height: calc(1px / var(--desk-zoom, 1));
+}
+
+.viewport-card-buttons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.viewport-card-button,
+.enlarged-plan-delete {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  list-style: none;
+}
+
+.viewport-card-button::-webkit-details-marker {
+  display: none;
+}
+
+.viewport-card-button.is-on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.viewport-card-button:disabled {
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.enlarged-plan.is-panning [data-viewport-pan] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.enlarged-plan-delete {
+  color: var(--error);
+}
+
+.viewport-card-layers {
+  position: relative;
+}
+
+.viewport-card-layer-list {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 240px;
+  overflow: auto;
+  padding: 6px 8px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: var(--shadow-popover);
+}
+
+.viewport-card-layer-more {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--hairline);
+}
+
+.viewport-card-layer-more > summary {
+  cursor: pointer;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.viewport-card-layer-none {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.viewport-card-layer {
+  display: flex;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px !important;
+  color: var(--ink) !important;
+}
+
+.enlarged-plan-card input[type="checkbox"] {
+  width: auto;
+  height: auto;
+}
+
+.enlarged-plan-card {
+  flex-wrap: wrap;
+  max-width: min(470px, calc(100vw - 32px));
+}
+
+.enlarged-plan-card.is-right {
+  left: auto;
+  right: 0;
+  transform-origin: 100% 0;
+}
+
+/* The paper clips what runs past its edge (UI audit 26): a card that would run
+   off the foot opens above the view, or, with no room there either, slides up
+   by --card-lift (enlarged-plan-fit.ts; the picked view's top rule below), as
+   a menu does at a window's edge. */
+.enlarged-plan-card.is-above {
+  top: auto;
+  bottom: calc(100% + 12px / var(--desk-zoom, 1));
+  transform-origin: 0 100%;
+}
+
+.enlarged-plan-card.is-right.is-above {
+  transform-origin: 100% 100%;
+}
+
+.enlarged-plan-card.is-lifted .viewport-card-layer-list {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+/* A view shaped as any closed outline (view-shape.ts): the box lets presses
+   through, the shape takes them; the plan and Devices are cut to the shape. */
+.enlarged-plan.is-shaped {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.enlarged-plan.is-shaped.is-picked {
+  outline: 0;
+}
+
+.enlarged-plan-hitshape {
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  clip-path: var(--view-clip);
+  pointer-events: auto;
+}
+
+.enlarged-plan.is-shaped .enlarged-plan-clip,
+.enlarged-plan.is-shaped .enlarged-plan-devices {
+  border-radius: 0;
+  clip-path: var(--view-clip);
+}
+
+.enlarged-plan.is-shaped .enlarged-plan-grip,
+.enlarged-plan.is-shaped .enlarged-plan-card,
+.view-shape-point,
+.view-shape-insert {
+  pointer-events: auto;
+}
+
+.enlarged-plan-outline {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.enlarged-plan-outline polygon {
+  fill: none;
+  stroke: var(--paper-ink);
+  stroke-width: 1.3px;
+  stroke-linejoin: miter;
+}
+
+.enlarged-plan.is-picked .enlarged-plan-outline polygon {
+  stroke: var(--select);
+  stroke-width: calc(2px / var(--desk-zoom, 1));
+}
+
+.view-shape-point,
+.view-shape-insert {
+  position: absolute;
+  z-index: 2;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--select);
+  border-radius: 2px;
+  background: var(--paper);
+  transform: scale(calc(1 / var(--desk-zoom, 1)));
+  cursor: move;
+  touch-action: none;
+}
+
+.view-shape-insert {
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  opacity: 0.7;
+  cursor: copy;
+}
+
+.view-shape-insert:hover {
+  opacity: 1;
+}
+
+/* Drawing a view's shape point by point (view-shape-bind.ts). */
+.view-shape-draw {
+  position: fixed;
+  z-index: 1000;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.view-shape-draw svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.view-shape-draw polyline {
+  fill: var(--marquee-fill);
+  stroke: var(--select);
+  stroke-width: 1.5px;
+  stroke-dasharray: 4 3;
+}
+
+.view-shape-draw circle {
+  fill: var(--paper);
+  stroke: var(--select);
+  stroke-width: 1.5px;
+}
+
+/* The live edge of a shaped view (desk.ts liveViewEdgeHtml): its outline, not a filled shape. */
+.viewport-edge polygon {
+  fill: none;
+  stroke: var(--paper-ink);
+  stroke-width: var(--vp-edge);
+  stroke-linejoin: miter;
+}
+
+.viewport-edge.is-live polygon {
+  stroke: var(--accent);
+}
+
+/* Callouts on the main plan and the bubble beside a called-out view's title (view-callout.ts). */
+.view-callouts {
+  position: absolute;
+  /* Over the floor plan's picture (z 1), as it prints. */
+  z-index: 3;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.view-title-bubble {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* The key plan's view of the floor (key-plan-view.ts) and its lines over the plan, as the PDF prints them last. */
+.key-plan-picture {
+  z-index: 4;
+  border-radius: 0;
+  background: var(--paper);
+}
+
+.plan-furniture {
+  z-index: 4;
+}
+
+/* A plan's own legend box (plan-legend.ts), over the plan and its Devices as the PDF prints it. */
+.plan-legend {
+  z-index: 4;
+}
+
+/* A callout's lines stay at least a pixel and a bit wide when the sheet is zoomed out, so it reads on the desk. */
+.view-callouts polygon,
+.view-callouts line,
+.view-callouts circle {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.2px;
+}
+
+/*
+ * A picked view's blue outline and its handles stand up to 6 screen px below
+ * its frame. Zoomed out, the title (6 paper px under the frame) and its number
+ * bubble sat on them (UI audit 9), so while picked they drop to keep 12 screen
+ * px clear; the card under them drops with them. Paper and print keep the
+ * Schneider spacing.
+ */
+.enlarged-plan.is-picked {
+  --view-title-drop: max(0px, calc(12px / var(--desk-zoom, 1) - 6px));
+}
+
+.enlarged-plan.is-picked .enlarged-plan-caption,
+.enlarged-plan.is-picked .view-title-bubble {
+  translate: 0 var(--view-title-drop);
+}
+
+.enlarged-plan.is-picked .enlarged-plan-card {
+  top: calc(100% + 36px + var(--view-title-drop) - var(--card-lift, 0px));
+}
+
+.enlarged-plan.is-picked .enlarged-plan-card.is-above {
+  top: auto;
+}
+
+/* A new view waits for its plan picture, then shows whole (enlarged-plan-paint.ts). */
+[data-enlarged-plan][data-painting],
+[data-viewport-picture][data-painting] {
+  visibility: hidden;
+}
+
+/* An added view's Devices as the Issue prints them (view-tags.ts): a still layer set at the main Viewport's corner, less the frame's border. */
+.enlarged-plan-tags {
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin: -1.3px 0 0 -1.3px;
+}
+
+/* Words on the plan keep their paper size in a view, as the PDF prints them (Englewood Parks 20). */
+.enlarged-plan-world [data-plan-words] {
+  scale: calc(1 / var(--view-k, 1));
+}
+
+/* A Layer's row in a view's card: shown, its name, and its opacity in this view (Rayon's view overrides). */
+.viewport-card-layer-name {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px !important;
+  min-width: 0;
+  color: var(--ink) !important;
+}
+
+.enlarged-plan-card select.viewport-card-layer-fade {
+  flex: 0 0 auto;
+  width: 64px;
+  height: 24px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+.viewport-card-layer.is-overridden .viewport-card-layer-name {
+  font-weight: 600;
+}
+
+.viewport-card-layer-reset {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.viewport-card-layer-reset:hover {
+  text-decoration: underline;
+}

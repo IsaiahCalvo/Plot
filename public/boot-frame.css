@@ -1,0 +1,114 @@
+/*
+ * Home's skeleton on the first paint, before Plot's code runs (suite rule
+ * "Show the frame at once", issue 848; KAL-907 round 5 decision 12: every
+ * app draws the skeleton Home at once, as Survey's HubLoading): the 33px tab
+ * strip with the Home tab, the 168px rail (the name, three places, Archive
+ * and the account chip), the page head (the title and the search, the count
+ * under it) and the Documents card with its head and eight grey rows, all in
+ * Home's own places (src/styles/home.css), so nothing moves when Home paints
+ * over it. The app's first paint replaces #app, and this with it.
+ *
+ * Plain values, not the app's tokens: this file loads before the app's own
+ * styles. Dark is the default, as Survey; a saved Light (or Match system on a
+ * light system) sets data-theme="light" first (appearance-boot.js), and the
+ * light greys at the foot of this file take over: the suite greys either way.
+ */
+.boot-frame {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  grid-template-rows: 33px minmax(0, 1fr);
+  background: #131315;
+  pointer-events: none;
+}
+
+.boot-frame span { display: block; }
+
+.boot-tabs {
+  grid-column: 1 / -1;
+  box-sizing: border-box;
+  border-bottom: 1px solid #2c2c2f;
+  background: #131315;
+}
+
+.boot-tab {
+  width: 168px;
+  height: 32px;
+  box-sizing: border-box;
+  border-right: 1px solid #2c2c2f;
+  border-top: 2px solid #5b9cff;
+  background: #1c1c1e;
+}
+
+.boot-frame-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 10px;
+  border-right: 1px solid #2c2c2f;
+}
+
+.boot-brand { width: 54px; height: 13px; margin: 4px 0 22px; border-radius: 3px; background: rgba(232, 231, 226, .12); }
+.boot-nav { height: 28px; border-radius: 6px; background: linear-gradient(rgba(232, 231, 226, .07), rgba(232, 231, 226, .07)) 8px 50% / 60% 9px no-repeat; }
+.boot-brand + .boot-nav { background-color: #2c2c2f; }
+.boot-side-foot { display: flex; flex-direction: column; margin-top: auto; }
+.boot-chip { display: flex !important; align-items: center; gap: 7px; margin-top: 10px; padding: 14px 6px 4px; border-top: 1px solid #2c2c2f; }
+.boot-face { flex: none; width: 24px; height: 24px; border-radius: 50%; background: rgba(232, 231, 226, .1); }
+.boot-who { width: 70px; height: 9px; border-radius: 3px; background: rgba(232, 231, 226, .08); }
+
+.boot-frame-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 12px 8px 8px; }
+.boot-head { display: flex !important; align-items: center; justify-content: space-between; gap: 14px; height: 28px; padding: 0 10px; }
+.boot-title { width: 110px; height: 16px; border-radius: 4px; background: rgba(232, 231, 226, .12); }
+.boot-search { width: 240px; height: 28px; box-sizing: border-box; border: 1px solid #737378; border-radius: 6px; opacity: .35; }
+.boot-count { width: 54px; height: 10px; margin: 8px 10px 14px; border-radius: 3px; background: rgba(232, 231, 226, .08); }
+
+.boot-frame-card {
+  flex: 1;
+  min-height: 0;
+  border: 1px solid #2c2c2f;
+  border-radius: 10px;
+  background: #1c1c1e;
+  overflow: hidden;
+}
+
+.boot-cols { height: 32px; box-sizing: border-box; border-bottom: 1px solid #2c2c2f; }
+.boot-row { display: grid !important; grid-template-columns: 32px 54px minmax(160px, 2fr) 120px 110px; align-items: center; height: 43.2px; box-sizing: border-box; border-bottom: 1px solid #2c2c2f; }
+.boot-thumb { grid-column: 2; justify-self: center; width: 46px; height: 30px; box-sizing: border-box; border: 1px solid #2c2c2f; border-radius: 2px; background: #1c1c1e; }
+.boot-name { height: 10px; margin-left: 14px; border-radius: 3px; background: rgba(232, 231, 226, .1); }
+.boot-cell { width: 60%; height: 9px; border-radius: 3px; background: rgba(232, 231, 226, .06); }
+
+/* Phones (the device's short side under 600px, as Home's own rule): no rail; the head and cards run edge to edge. */
+@media (max-device-width: 599px), (max-device-height: 599px) {
+  .boot-frame { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .boot-tabs, .boot-frame-side, .boot-search, .boot-cols { display: none !important; }
+  .boot-frame-main { padding: 14px 12px 10px; }
+  .boot-frame-card { border: 0; background: transparent; }
+  .boot-row { display: block !important; height: 64px; margin-bottom: 8px; border: 1px solid #2c2c2f; border-radius: 8px; background: #1c1c1e; }
+  .boot-row > span { display: none; }
+}
+
+/* Light (Appearance: Light, or Match system on a light system): the suite's light greys (tokens.css). */
+html[data-theme="light"] .boot-frame { background: #f4f4f6; }
+html[data-theme="light"] .boot-tabs { border-bottom-color: #ececec; background: #f4f4f6; }
+html[data-theme="light"] .boot-tab { border-right-color: #ececec; border-top-color: #0062e6; background: #ffffff; }
+html[data-theme="light"] .boot-frame-side { border-right-color: #ececec; }
+html[data-theme="light"] .boot-brand,
+html[data-theme="light"] .boot-title { background: rgba(19, 19, 19, .1); }
+html[data-theme="light"] .boot-nav { background-image: linear-gradient(rgba(19, 19, 19, .07), rgba(19, 19, 19, .07)); }
+html[data-theme="light"] .boot-brand + .boot-nav { background-color: #ebebeb; }
+html[data-theme="light"] .boot-chip { border-top-color: #ececec; }
+html[data-theme="light"] .boot-face { background: rgba(19, 19, 19, .08); }
+html[data-theme="light"] .boot-who,
+html[data-theme="light"] .boot-count { background: rgba(19, 19, 19, .07); }
+html[data-theme="light"] .boot-search { border-color: #8a8a8f; }
+html[data-theme="light"] .boot-frame-card { border-color: #ececec; background: #ffffff; }
+html[data-theme="light"] .boot-cols,
+html[data-theme="light"] .boot-row { border-bottom-color: #ececec; }
+html[data-theme="light"] .boot-thumb { border-color: #ececec; background: #f4f4f6; }
+html[data-theme="light"] .boot-name { background: rgba(19, 19, 19, .09); }
+html[data-theme="light"] .boot-cell { background: rgba(19, 19, 19, .05); }
+@media (max-device-width: 599px), (max-device-height: 599px) {
+  html[data-theme="light"] .boot-frame-card { background: transparent; }
+  html[data-theme="light"] .boot-row { border-color: #ececec; background: #ffffff; }
+}

@@ -37,7 +37,7 @@ export function isTrimmableKind(kind: ShapeGeom["kind"]): boolean {
 
 function refuseLocked(sheet: Sheet): void {
   if (isLayerLocked(sheet.layerStates, LAYER_SHAPES)) {
-    throw new Error("Shapes is locked on this Sheet. Cannot trim.");
+    throw new Error("The Annotations Layer is locked on this Page. Unlock it in Layers to trim.");
   }
 }
 
@@ -170,7 +170,7 @@ function nearestPiece(point: Point, pieces: readonly Point[][], maxDist = 0.22):
     }
   });
   if (best < 0 || bestDist > maxDist) {
-    throw new Error("Click the part of a Shape to throw away");
+    throw new Error("Click the part of an Annotation to throw away");
   }
   return best;
 }
@@ -195,6 +195,8 @@ function lineLikeFromPoints(source: Shape, points: readonly Point[]): ShapeGeom 
           start: keepStart && source.geom.heads.start,
           end: keepEnd && source.geom.heads.end,
           sizeIn: source.geom.heads.sizeIn,
+          startStyle: source.geom.heads.startStyle,
+          endStyle: source.geom.heads.endStyle,
         }),
       };
     }
@@ -344,7 +346,7 @@ function splitCircleOrArc(geom: CircleGeom | ArcGeom, others: readonly Shape[], 
     }
   });
   if (bestDist > 0.28) {
-    throw new Error("Click the part of a Shape to throw away");
+    throw new Error("Click the part of an Annotation to throw away");
   }
   return pieces.filter((_, index) => index !== best);
 }
@@ -391,20 +393,20 @@ export function trimShapeOn(sheet: Sheet, input: { shapeId: string; point: Point
   refuseLocked(sheet);
   const current = sheet.shapes.find((shape) => shape.id === input.shapeId);
   if (!current) {
-    throw new Error("That Shape is not on this Sheet");
+    throw new Error("That Annotation is not on this Page");
   }
   if (current.geom.kind === "pen") {
-    throw new Error("Carve Pen with partial erase");
+    throw new Error("Trim skips Pen. Swipe with Erase to carve it.");
   }
   if (current.geom.kind === "text" || current.geom.kind === "callout") {
-    throw new Error("Trim a vector Shape");
+    throw new Error("Trim cuts Annotations only");
   }
   if (!isTrimmableKind(current.geom.kind)) {
-    throw new Error("Trim a vector Shape");
+    throw new Error("Trim cuts Annotations only");
   }
   const others = sheet.shapes.filter((shape) => shape.id !== current.id);
   if (others.length === 0) {
-    throw new Error("Trim needs another Shape as a cutting edge");
+    throw new Error("Trim needs another Annotation to cut against");
   }
   let nextGeoms: ShapeGeom[];
   if (current.geom.kind === "circle" || current.geom.kind === "arc") {
@@ -412,7 +414,7 @@ export function trimShapeOn(sheet: Sheet, input: { shapeId: string; point: Point
   } else {
     const path = pathPoints(current);
     if (!path) {
-      throw new Error("Trim a vector Shape");
+      throw new Error("Trim cuts Annotations only");
     }
     const pieces = path.closed ? splitClosedPoints(path.points, others) : splitOpenPoints(path.points, others);
     if (pieces.length < 2) {
