@@ -310,7 +310,9 @@ export function surveyEvidence(item: IncomingFieldEvidence, device?: Device): { 
   const checklistValue = typeof item.checklist === "string" ? clean(item.checklist) || undefined : item.checklist;
   const summary = clean(item.checklistSummary);
   const structured: FieldEvidence = {
-    description: clean(item.description) || (prior ? prior.description : device?.description),
+    // Plot sends a Device's Description as the item's notes (KAL-958), so a Device with no field evidence takes the
+    // notes as its whole Description; it keeps its Description only when the item still carries it as `description`.
+    description: clean(item.description) || prior?.description,
     notes: evidenceNotes(item.notes) || prior?.notes,
     checklist: checklistValue ?? (summary || prior?.checklist),
     checklistSummary: summary || (checklistValue === undefined ? prior?.checklistSummary : undefined),
@@ -451,7 +453,11 @@ export function fieldSuggestions(
     if (newTag && newTag !== device.name) push({ kind: "tag", deviceId: device.id, newTag, tag: device.name, words: `Retag ${device.name} as ${newTag}` });
     if (pkg.sourceApp === "survey") {
       const { structured, newDescription } = surveyEvidence(item, device);
-      if ((clean(item.description) || evidenceNotes(item.notes) || item.checklist || clean(item.checklistSummary) || parseChecklistAnswers(item.checklistAnswers)) && (newDescription !== device.description || JSON.stringify(structured) !== JSON.stringify(device.fieldEvidence))) {
+      // A suggestion only when the field changed what the Device says: its Description or its checklist. Words that
+      // come back as Plot sent them are no change (KAL-958).
+      const checklistOf = (evidence?: FieldEvidence) => JSON.stringify([evidence?.checklist ?? null, evidence?.checklistSummary ?? null, evidence?.checklistAnswers ?? null]);
+      const sent = Boolean(clean(item.description) || evidenceNotes(item.notes) || item.checklist || clean(item.checklistSummary) || parseChecklistAnswers(item.checklistAnswers));
+      if (sent && (newDescription !== (device.description ?? "") || checklistOf(structured) !== checklistOf(device.fieldEvidence))) {
         push({ kind: "description", deviceId: device.id, newDescription, evidence: structured, tag: device.name,
           words: `${device.name}'s field notes and description: "${device.description || "blank"}" to "${newDescription}"` });
       }
