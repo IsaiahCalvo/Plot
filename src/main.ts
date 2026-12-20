@@ -1404,7 +1404,8 @@ async function renameHomeDocument(path: string): Promise<void> {
   if (!name || name === before) return;
   await homeFileJob("rename this document", async () => {
     const document = await openStored(path);
-    const renamed: PlotDocument = { ...document, project: { ...document.project, name, updatedAt: new Date().toISOString() } };
+    // The same rename as File's: sheets and title blocks that printed the old name follow (KAL-960, #949).
+    const renamed: PlotDocument = applyAction({ document, action: { type: "renameProject", name } });
     const reply = await api<{ path: string }>("/api/plots/rename", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, name, document: renamed }) });
     if (reply.path !== path) {
       moveMarks(path, reply.path);
