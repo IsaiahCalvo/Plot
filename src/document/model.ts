@@ -3502,13 +3502,17 @@ function applyActionCore(input: {
       const was = document.project.name;
       // A title block that printed the old Project name follows the rename; one
       // he typed something else into keeps it (critique 5, finding 9).
+      // A sheet named after the old name (a walk's plan comes in as "Walk,
+      // page 2", KAL-960) follows it too; a name he chose stays.
       const sections = document.sections.map((section) => ({
         ...section,
-        sheets: section.sheets.map((sheet) =>
-          sheet.titleBlock.projectName === was || sheet.titleBlock.projectName.trim() === ""
-            ? { ...sheet, titleBlock: { ...sheet.titleBlock, projectName: name } }
-            : sheet,
-        ),
+        sheets: section.sheets.map((sheet) => {
+          const projectName = sheet.titleBlock.projectName === was || sheet.titleBlock.projectName.trim() === "" ? name : sheet.titleBlock.projectName;
+          const sheetName = renamedWithProject(sheet.name, was, name);
+          const drawingTitle = renamedWithProject(sheet.titleBlock.drawingTitle, was, name);
+          if (projectName === sheet.titleBlock.projectName && sheetName === sheet.name && drawingTitle === sheet.titleBlock.drawingTitle) return sheet;
+          return { ...sheet, name: sheetName, titleBlock: { ...sheet.titleBlock, projectName, drawingTitle } };
+        }),
       }));
       return {
         ...document,
@@ -4866,6 +4870,22 @@ function parseRevisionRow(value: unknown): RevisionRow {
     description: requireString(value.description, "A revision description"),
     by: requireString(value.by, "A revision's By field"),
   };
+}
+
+/**
+ * A sheet title that carries the Project name, with the new name in its place:
+ * the old name alone, "Old, page 2" (a walk's multi-page plan) or
+ * "Old — Second Floor" (a walk page with its floor words). Any other title is
+ * his own and stays as it is (KAL-960).
+ */
+export function renamedWithProject(title: string, was: string, name: string): string {
+  const old = was.trim();
+  if (!old || old === name.trim()) return title;
+  const trimmed = title.trim();
+  if (trimmed === old) return name;
+  if (!trimmed.startsWith(old)) return title;
+  const rest = trimmed.slice(old.length);
+  return /^, page \d+$/.test(rest) || /^ — \S/.test(rest) ? `${name}${rest}` : title;
 }
 
 function parseTitleBlock(value: unknown, fallback: { projectName: string; drawingTitle: string }): TitleBlock {
