@@ -1,0 +1,105 @@
+name: Copy Survey's zoom feel
+
+# KAL-966: Survey holds the one copy of how zoom glides and stretches past its
+# limits (src/utils/zoomGlide.js, src/utils/elasticEdges.js). Plot keeps a
+# byte-for-byte mirror in src/vendor/survey-feel. Each night this copies
+# Survey's newest files in, runs the typecheck, the build and Plot's zoom
+# tests, and opens (or refreshes) one pull request on `sync/survey-feel`, so a
+# fix made in Survey reaches Plot the next day without being done twice.
+#
+# Survey's repo is public, so reading it needs no key. A pull request made
+# with the job's own token starts no other workflow, so this job runs the
+# checks itself and only pushes a copy that passed.
+on:
+  schedule:
+    - cron: "27 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: survey-feel-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: sync/survey-feel
+      BASE: claude/gallant-brahmagupta-12ilw6
+    steps:
+      - name: Checkout Plot
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BASE }}
+
+      - name: Checkout Survey main
+        uses: actions/checkout@v4
+        with:
+          repository: IsaiahCalvo/Survey
+          ref: main
+          path: .survey
+          sparse-checkout: src/utils
+          persist-credentials: false
+
+      - name: Copy the zoom feel
+        id: copy
+        shell: bash
+        run: |
+          node scripts/sync-survey-feel.mjs .survey
+          rm -rf .survey
+          if git diff --quiet; then
+            echo "The mirror already matches Survey main."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --stat
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "survey=$(node -p "require('./src/vendor/survey-feel/manifest.json').surveyCommit")" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node
+        if: steps.copy.outputs.changed == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Typecheck, build and zoom tests
+        if: steps.copy.outputs.changed == 'true'
+        run: |
+          npm ci
+          npm run build
+          npx vitest run test/survey-feel-mirror.test.ts test/kal-864-glides.test.ts test/kal-864-glides-2.test.ts test/wheel.test.ts test/wave17-wheel-zoom-clamp.test.ts test/tester-615-held-ctrl-wheel.test.ts test/title-block-expand-zoom.test.ts
+
+      - name: Push and open the pull request
+        if: steps.copy.outputs.changed == 'true'
+        shell: bash
+        env:
+          SURVEY_SHA: ${{ steps.copy.outputs.survey }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          short="${SURVEY_SHA:0:7}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add src/vendor/survey-feel
+          git commit -m "KAL-966: copy Survey's zoom feel at $short"
+          git push --force origin "$BRANCH"
+
+          title="KAL-966: copy Survey's zoom feel at $short"
+          body="Survey's zoom glide and limit stretch copied byte for byte from [Survey $short](https://github.com/IsaiahCalvo/Survey/commit/$SURVEY_SHA) by the nightly job.
+
+          The typecheck, the build and Plot's zoom tests passed on this exact commit in [this run]($RUN_URL)."
+          open="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:$BRANCH" --jq '.[0].number // empty')"
+          if [ -n "$open" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$open" -f title="$title" -f body="$body" > /dev/null
+            echo "Refreshed pull request #$open."
+          elif gh api -X POST "repos/$GITHUB_REPOSITORY/pulls" -f title="$title" -f body="$body" -f head="$BRANCH" -f base="$BASE" > /dev/null; then
+            echo "Opened a pull request for $BRANCH."
+          else
+            echo "::warning::Pushed $BRANCH, but this repo does not let workflows open pull requests (Settings > Actions > General). Open one from $BRANCH by hand."
+          fi
