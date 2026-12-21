@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error -- a plain .mjs script with no types
 import { verifyMirror } from "../scripts/sync-survey-feel.mjs";
 import { createZoomGlide, retargetZoomGlide, rubberZoom, stepZoomGlide, unrubberZoom } from "../src/sheet/zoom-glide.ts";
+import { accountName, avatarFill } from "../src/shell/home.ts";
 import { createPanGlide, createPanVelocityTracker, glideDistance, releaseIdleScale } from "../src/sheet/pan-momentum.ts";
 
 describe("Survey's zoom feel mirror (KAL-966)", () => {
@@ -114,6 +115,23 @@ describe("Survey's pan glide (KAL-966)", () => {
     runFrames(2);
     expect(moved).toBe(at);
     expect(gone.running()).toBe(false);
+  });
+});
+
+describe("Survey's Home rules: a person's colour and the account's name (KAL-966)", () => {
+  it("gives each person the same chip colour as Survey and Walkthru", () => {
+    const fills = ["#ebb3ba", "#e8b99f", "#b6cda1", "#9dd2ba", "#91d1d5", "#9ecaea", "#b7c2ef", "#d4b8e2"];
+    expect(fills).toContain(avatarFill("user-1"));
+    expect(avatarFill("user-1")).toBe(avatarFill("user-1"));
+    const seen = new Set(Array.from({ length: 64 }, (_, i) => avatarFill(`person-${i}`)));
+    expect(seen.size).toBe(8);
+  });
+
+  it("names the account by the profile name, else the email's part before the @", () => {
+    expect(accountName({ email: "sam@example.com", name: "Sam Lee", online: true })).toBe("Sam Lee");
+    expect(accountName({ email: "sam@example.com", name: "other@example.com", online: true })).toBe("other");
+    expect(accountName({ email: "sam@example.com", name: "", online: true })).toBe("sam");
+    expect(accountName(undefined)).toBe("Guest");
   });
 });
 

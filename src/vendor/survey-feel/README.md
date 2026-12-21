@@ -6,6 +6,10 @@ Survey holds the one copy of how zoom glides, how it stretches past its
 limits and how a pan flick coasts to rest, so a change made there reaches
 Plot, Walkthru and Survey alike.
 
+`userColors.js` (Survey's `src/utils/`) and `accountName.js` (Survey's
+`src/home/`) are Home's shared rules: the colour of a person's chip and the
+name the account menu shows. `src/shell/home.ts` reads them.
+
 `suite-tokens.css` is Survey's `src/styles/suite-tokens.css`: the suite's
 greys, each app's accent and the motion times, made from the tables in
 SUITE-RULES. `src/styles/tokens.css` loads it first and points Plot's own
