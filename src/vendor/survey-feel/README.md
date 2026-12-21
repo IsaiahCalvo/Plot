@@ -1,9 +1,10 @@
-# Survey's zoom feel and suite colours, copied into Plot
+# Survey's zoom and pan feel and suite colours, copied into Plot
 
-`zoomGlide.js` and `elasticEdges.js` are Survey's own files
-(`src/utils/` in the Survey repo), copied byte for byte (KAL-966). Survey
-holds the one copy of how zoom glides and how it stretches past its limits,
-so a change made there reaches Plot, Walkthru and Survey alike.
+`zoomGlide.js`, `elasticEdges.js` and `panMomentum.js` are Survey's own
+files (`src/utils/` in the Survey repo), copied byte for byte (KAL-966).
+Survey holds the one copy of how zoom glides, how it stretches past its
+limits and how a pan flick coasts to rest, so a change made there reaches
+Plot, Walkthru and Survey alike.
 
 `suite-tokens.css` is Survey's `src/styles/suite-tokens.css`: the suite's
 greys, each app's accent and the motion times, made from the tables in
@@ -17,4 +18,5 @@ names (`--desk`, `--accent`, `--motion-menu`, …) at its `--kv-*` values.
 - A nightly GitHub job (`.github/workflows/survey-feel-sync.yml`) copies
   Survey's newest files, runs Plot's checks and opens a pull request.
 - The `.d.ts` files are Plot's: types for the parts Plot uses.
-- `src/sheet/zoom-glide.ts` is the one place Plot reads these files.
+- `src/sheet/zoom-glide.ts` is the one place Plot reads the zoom files, and
+  `src/sheet/pan-momentum.ts` the one place it reads `panMomentum.js`.
