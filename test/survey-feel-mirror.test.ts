@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error -- a plain .mjs script with no types
 import { verifyMirror } from "../scripts/sync-survey-feel.mjs";
 import { createZoomGlide, retargetZoomGlide, rubberZoom, stepZoomGlide, unrubberZoom } from "../src/sheet/zoom-glide.ts";
+import { accountName, avatarFill } from "../src/shell/home.ts";
+import { createPanGlide, createPanVelocityTracker, glideDistance, releaseIdleScale } from "../src/sheet/pan-momentum.ts";
 
 describe("Survey's zoom feel mirror (KAL-966)", () => {
   it("matches its manifest byte for byte", () => {
@@ -33,6 +35,103 @@ describe("Survey's zoom feel mirror (KAL-966)", () => {
     expect(shown).toBeGreaterThan(4);
     expect(shown).toBeLessThan(4 * 1.8);
     expect(unrubberZoom(shown, 0.1, 4)).toBeCloseTo(8, 6);
+  });
+});
+
+describe("Survey's pan glide (KAL-966)", () => {
+  let frames: Array<(t: number) => void> = [];
+  let clock = 0;
+  const runFrames = (n: number): void => {
+    for (let i = 0; i < n && frames.length; i += 1) {
+      clock += 16;
+      const due = frames;
+      frames = [];
+      for (const fn of due) fn(clock);
+    }
+  };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    frames = [];
+  });
+  const stubFrames = (): void => {
+    clock = 0;
+    vi.stubGlobal("performance", { now: () => clock });
+    vi.stubGlobal("requestAnimationFrame", (fn: (t: number) => void) => frames.push(fn));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+  };
+
+  it("reads only the last moments of a drag, fades a pause and keeps a slow drag still", () => {
+    const fast = createPanVelocityTracker();
+    fast.start(0, 0, 0);
+    for (let t = 8; t <= 96; t += 8) fast.move(t * 1.5, 0, t);
+    const flick = fast.release(100);
+    expect(flick.vx).toBeGreaterThan(1.5);
+    expect(flick.vy).toBe(0);
+
+    const slow = createPanVelocityTracker();
+    slow.start(0, 0, 0);
+    for (let t = 8; t <= 96; t += 8) slow.move(t * 0.2, 0, t);
+    expect(slow.release(100)).toEqual({ vx: 0, vy: 0 });
+
+    expect(releaseIdleScale(30)).toBe(1);
+    expect(releaseIdleScale(200)).toBe(0);
+    expect(glideDistance(1, 1e9)).toBeCloseTo(-1 / Math.log(0.998), 6);
+  });
+
+  it("coasts the view the other way to the pointer, stops at an edge and when the view is gone", () => {
+    stubFrames();
+    let left = 500;
+    let settled = 0;
+    const glide = createPanGlide({
+      getScroll: () => ({ left, top: 0 }),
+      scrollBy: (dx) => {
+        left = Math.max(0, left + dx);
+      },
+      onSettle: () => {
+        settled += 1;
+      },
+    });
+    expect(glide.start(2, 0)).toBe(true);
+    runFrames(3);
+    expect(left).toBeLessThan(500);
+    runFrames(400);
+    expect(left).toBe(0);
+    expect(glide.running()).toBe(false);
+    expect(settled).toBe(1);
+
+    let alive = true;
+    let moved = 0;
+    const gone = createPanGlide({
+      getScroll: () => ({ left: moved, top: 0 }),
+      scrollBy: (dx) => {
+        moved += dx;
+      },
+      alive: () => alive,
+    });
+    gone.start(-1, 0);
+    runFrames(2);
+    const at = moved;
+    alive = false;
+    runFrames(2);
+    expect(moved).toBe(at);
+    expect(gone.running()).toBe(false);
+  });
+});
+
+describe("Survey's Home rules: a person's colour and the account's name (KAL-966)", () => {
+  it("gives each person the same chip colour as Survey and Walkthru", () => {
+    const fills = ["#ebb3ba", "#e8b99f", "#b6cda1", "#9dd2ba", "#91d1d5", "#9ecaea", "#b7c2ef", "#d4b8e2"];
+    expect(fills).toContain(avatarFill("user-1"));
+    expect(avatarFill("user-1")).toBe(avatarFill("user-1"));
+    const seen = new Set(Array.from({ length: 64 }, (_, i) => avatarFill(`person-${i}`)));
+    expect(seen.size).toBe(8);
+  });
+
+  it("names the account by the profile name, else the email's part before the @", () => {
+    expect(accountName({ email: "sam@example.com", name: "Sam Lee", online: true })).toBe("Sam Lee");
+    expect(accountName({ email: "sam@example.com", name: "other@example.com", online: true })).toBe("other");
+    expect(accountName({ email: "sam@example.com", name: "", online: true })).toBe("sam");
+    expect(accountName(undefined)).toBe("Guest");
   });
 });
 

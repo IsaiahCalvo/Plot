@@ -1,5 +1,7 @@
 import "../styles/home.css";
 import { crossAppDocumentUrl, crossAppImportUrl } from "./home-import.ts";
+import { accountDisplayName } from "../vendor/survey-feel/accountName.js";
+import { userColorFill } from "../vendor/survey-feel/userColors.js";
 import { usesSurveyPdf, type CrossAppAsset } from "../suite/suite-transfer.ts";
 import { isUuid } from "../document/suite-link.ts";
 import type { LandingPlot } from "../sheet/chrome-ui.ts";
@@ -67,17 +69,9 @@ function esc(value: string): string {
 
 export type HomeProfile = { userId?: string | null; email: string | null; online: boolean; name?: string | null; tier?: string | null };
 
-// Survey's userColors.js colors and hash keep a person's chip the same in both apps.
-const avatarFills = ["#ebb3ba", "#e8b99f", "#b6cda1", "#9dd2ba", "#91d1d5", "#9ecaea", "#b7c2ef", "#d4b8e2"] as const;
-
+// Survey's own userColors.js (src/vendor/survey-feel, KAL-966) keeps a person's chip the same colour in every app.
 export function avatarFill(id: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < id.length; i++) {
-    hash = Math.imul(hash ^ id.charCodeAt(i), 0x01000193);
-  }
-  hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b);
-  hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
-  return avatarFills[((hash ^ (hash >>> 16)) >>> 0) % avatarFills.length]!;
+  return userColorFill(id);
 }
 
 /**
@@ -164,14 +158,12 @@ export function tierLabel(tier: string | null | undefined): string {
 }
 
 /**
- * The account's name as Survey shows it (S2, KAL-907 round 5): the profile
- * name, else the email's part before the @ as typed, never the email itself.
+ * The account's name, by Survey's own rule (accountName.js in
+ * src/vendor/survey-feel, KAL-907 round 5): the profile name unless it is
+ * empty or an email, else the email's part before the @ as typed.
  */
 export function accountName(profile?: HomeProfile): string {
-  const email = profile?.email ?? "";
-  const name = (profile?.name ?? "").trim();
-  if (name && name.toLowerCase() !== email.toLowerCase()) return name;
-  return email.split("@")[0] || "Guest";
+  return accountDisplayName({ email: profile?.email ?? "", name: profile?.name ?? "" }, "Guest");
 }
 
 /** Survey's initials rule (presenceIdentity.js presenceInitials): the first and last parts' letters, else two letters. */
