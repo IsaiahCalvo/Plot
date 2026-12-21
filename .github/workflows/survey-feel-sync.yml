@@ -48,6 +48,7 @@ jobs:
           sparse-checkout: |
             src/utils
             src/styles
+            src/home
           persist-credentials: false
 
       - name: Copy the zoom feel
