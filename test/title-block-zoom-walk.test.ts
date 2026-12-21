@@ -195,12 +195,12 @@ describe("the big title block: zoom like a Viewport, and the job number", () => 
     for (let i = 1; i < glide.length; i += 1) expect(glide[i]!.scale).toBeGreaterThanOrEqual(glide[i - 1]!.scale - 1e-9);
     expect(drift(fit.name, notched.name, at)).toBeLessThan(1);
 
-    // The zoom keys work with the caret in a field, and step the desk's ladder (x1.25).
+    // The zoom keys work with the caret in a field, and step the desk's ladder (x1.2, Survey's).
     expect(notched.active).toBe("drawingTitle");
     await page.keyboard.press("Control+Equal");
     await page.waitForTimeout(450);
     const stepped = await facts(page);
-    expect(stepped.scale / notched.scale).toBeCloseTo(1.25, 3);
+    expect(stepped.scale / notched.scale).toBeCloseTo(1.2, 3);
     await page.keyboard.press("Control+Minus");
     await page.waitForTimeout(450);
     expect((await facts(page)).scale).toBeCloseTo(notched.scale, 4);
@@ -237,7 +237,7 @@ describe("the big title block: zoom like a Viewport, and the job number", () => 
     await page.click('[data-zoom-step="1"]');
     await page.waitForTimeout(450);
     const byButton = await facts(page);
-    expect(byButton.scale / beforeButton.scale).toBeCloseTo(1.25, 3);
+    expect(byButton.scale / beforeButton.scale).toBeCloseTo(1.2, 3);
     expect(byButton.deskZoom).toBe(fit.deskZoom);
     // The readout shuts its menu again, as a hand would, so the pinches below land on the card, not on the menu's rows.
     await page.click("[data-zoom-readout]");

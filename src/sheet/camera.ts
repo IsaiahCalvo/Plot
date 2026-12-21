@@ -1,7 +1,8 @@
 export const PX_PER_IN = 96;
 export const MIN_ZOOM = 0.04;
 export const MAX_ZOOM = 30;
-export const ZOOM_STEP = 1.25;
+/** One zoom step (buttons, Ctrl + and Ctrl -): Survey's TOOLBAR_ZOOM_STEP_FACTOR (viewerShared.js), x1.2 since 2026-10-02. */
+export const ZOOM_STEP = 1.2;
 
 export type ContentPoint = {
   readonly x: number;
