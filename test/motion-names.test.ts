@@ -1,13 +1,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { readTokensCss } from "./suite-tokens-helper";
 
 /**
  * The suite's shared motion times (docs/suite/SUITE-RULES.md, Motion, KAL-819).
  * Plot's older --dur-* steps stay as names but sit on the shared times, so a
  * menu, a dialog or a growing strip moves as it does in Survey and Walkthru.
  */
-const tokens = readFileSync(path.join(__dirname, "../src/styles/tokens.css"), "utf8");
+const tokens = readTokensCss();
 
 const MOTION: Record<string, string> = {
   "--motion-state": "150ms",

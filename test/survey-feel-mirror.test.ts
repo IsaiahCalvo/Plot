@@ -35,3 +35,18 @@ describe("Survey's zoom feel mirror (KAL-966)", () => {
     expect(unrubberZoom(shown, 0.1, 4)).toBeCloseTo(8, 6);
   });
 });
+
+describe("Survey's suite colour and motion file (KAL-966)", () => {
+  it("is loaded first by tokens.css, and every name tokens.css points at is in it", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { suiteTokenValues } = await import("./suite-tokens-helper");
+    const css = readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8");
+    expect(css.startsWith('@import "../vendor/survey-feel/suite-tokens.css";')).toBe(true);
+    const values = suiteTokenValues();
+    const used = [...css.matchAll(/var\((--kv-[\w-]+)\)/g)].map((m) => m[1] ?? "");
+    expect(used.length).toBeGreaterThan(40);
+    expect(used.filter((name) => !values.has(name))).toEqual([]);
+    expect(css).toContain("--accent: var(--kv-dark-plot-accent);");
+    expect(css).toContain("--accent: var(--kv-light-plot-accent);");
+  });
+});

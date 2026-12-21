@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { appearanceRowHtml, APPEARANCE_KEY, LEGACY_APPEARANCE_KEY, migrateAppearance, readAppearance, themeFor } from "../src/shell/appearance.ts";
+import { readTokensCss } from "./suite-tokens-helper";
 
 // Appearance (KAL-663, docs/suite/SUITE-RULES.md "Light and dark"): Light, Dark or Match system,
 // saved on the device under the suite's one key, set before the first paint, and dark until he picks.
@@ -104,7 +105,7 @@ describe("the mode is set before the first paint", () => {
 });
 
 describe("the colours take their values from data-theme", () => {
-  const tokens = read("src/styles/tokens.css");
+  const tokens = readTokensCss();
   const lightStart = tokens.indexOf("color-scheme: light;");
   const darkStart = tokens.indexOf("color-scheme: dark;");
   const light = tokens.slice(lightStart, darkStart);
