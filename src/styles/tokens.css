@@ -1,3 +1,4 @@
+@import "../vendor/survey-feel/suite-tokens.css";
 /* Version 3 design tokens: Rayon's measured chrome, meshed with Plot's paper.
    Source: docs/research/rayon-live-study.md (measured in Rayon 4.283.0).
    This file is the single source of truth for color, type, spacing, radius,
@@ -81,10 +82,10 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   color-scheme: light;
 
   /* Surfaces */
-  --desk: #f4f4f6; /* ground */
-  --chrome: #ffffff; /* panel */
-  --panel: #ffffff; /* panel */
-  --fill: #f5f5f5; /* raised: a field, and the one hover fill */
+  --desk: var(--kv-light-ground); /* ground */
+  --chrome: var(--kv-light-panel); /* panel */
+  --panel: var(--kv-light-panel); /* panel */
+  --fill: var(--kv-light-raised); /* raised: a field, and the one hover fill */
   /* One look for every control (docs/suite/SUITE-RULES.md, KAL-657; applied by
      states.css). Hover is --fill. Pressed is one step darker than every hover
      in the chrome, so a press never reads as a hover. A coloured button keeps
@@ -94,26 +95,26 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --pressed: #e0e0e0; /* pressed-2 */
   /* ground-hover, ground-pressed: a control that rests on ground (--desk).
      --fill is one level off --desk in light, too close to see as a hover. */
-  --hover-ground: #ebebeb;
-  --pressed-ground: #e0e0e0;
+  --hover-ground: var(--kv-light-ground-hover);
+  --pressed-ground: var(--kv-light-ground-pressed);
   --hairline: #ececec; /* line: Survey's light border (theme-light.md, 2026-12-17) */
-  --hairline-mid: #ececec; /* line */
-  --hairline-strong: #d4d4d4; /* line-strong */
-  --edge: #8a8a8f; /* edge */
+  --hairline-mid: var(--kv-light-line); /* line */
+  --hairline-strong: var(--kv-light-line-strong); /* line-strong */
+  --edge: var(--kv-light-edge); /* edge */
 
   /* Ink */
-  --ink: #131313; /* text */
+  --ink: var(--kv-light-text); /* text */
   --ink-strong: #363636;
-  --ink-body: #4b4b4b; /* text-2 */
-  --ink-muted: #666666; /* text-3 */
+  --ink-body: var(--kv-light-text-2); /* text-2 */
+  --ink-muted: var(--kv-light-text-3); /* text-3 */
   --ink-faint: #666666; /* text-3: faint words still read (4.5:1) */
-  --ink-off: #a3a3a3; /* text-off: a control that can't be used now; too faint to read, on purpose */
-  --ink-inverse: #ffffff; /* on-accent */
+  --ink-off: var(--kv-light-text-off); /* text-off: a control that can't be used now; too faint to read, on purpose */
+  --ink-inverse: var(--kv-light-plot-on-accent); /* on-accent */
 
   /* Accent: Plot's blue, and only blue (each suite app has its own accent) */
-  --accent: #0062e6; /* accent: Plot blue */
-  --accent-hover: #0054c7; /* accent-hover */
-  --accent-press: #0046a6; /* accent-pressed */
+  --accent: var(--kv-light-plot-accent); /* accent: Plot blue */
+  --accent-hover: var(--kv-light-plot-accent-hover); /* accent-hover */
+  --accent-press: var(--kv-light-plot-accent-pressed); /* accent-pressed */
   --error-hover: #b42318;
   --error-press: #912018;
   /* Something a drag can land on: the selected fill plus this outline. */
@@ -136,10 +137,10 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --focus-ring: 0 0 0 2px var(--focus);
 
   /* Semantic: one set */
-  --ok: #1f7a4d;
-  --warn: #9a5b00;
-  --error: #d92d20; /* danger */
-  --error-text: #b42318; /* danger-text */
+  --ok: var(--kv-light-ok);
+  --warn: var(--kv-light-warn);
+  --error: var(--kv-light-danger); /* danger */
+  --error-text: var(--kv-light-danger-text); /* danger-text */
   /* The filled red confirm (Survey hub.css .is-danger primary): its own three
      steps and white words. */
   --danger-fill: var(--error);
@@ -212,32 +213,32 @@ html[data-theme="dark"],
 html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .tile-fig, .lib-prev, .page-thumb, .ty-thumb, .ty-live, .tn-preview, .te-stage, .fs-preview, .ws-page, .tb-expand-card) .theme-chrome {
   color-scheme: dark;
 
-  --desk: #131315; /* ground */
-  --chrome: #1c1c1e; /* panel */
-  --panel: #1c1c1e; /* panel */
-  --fill: #242426; /* raised */
+  --desk: var(--kv-dark-ground); /* ground */
+  --chrome: var(--kv-dark-panel); /* panel */
+  --panel: var(--kv-dark-panel); /* panel */
+  --fill: var(--kv-dark-raised); /* raised */
   --fill-2: #2c2c2f; /* raised-2 */
   --pressed: #131315; /* ground: the one pressed fill */
   /* ground-pressed: --pressed IS ground in dark, so a control resting on
      ground presses one step darker. */
-  --hover-ground: #242426;
-  --pressed-ground: #0b0b0c;
+  --hover-ground: var(--kv-dark-ground-hover);
+  --pressed-ground: var(--kv-dark-ground-pressed);
   --hairline: #2c2c2f; /* line */
-  --hairline-mid: #2c2c2f; /* line */
-  --hairline-strong: #3f3f43; /* line-strong */
-  --edge: #737378; /* edge */
+  --hairline-mid: var(--kv-dark-line); /* line */
+  --hairline-strong: var(--kv-dark-line-strong); /* line-strong */
+  --edge: var(--kv-dark-edge); /* edge */
 
-  --ink: #e8e7e2; /* text */
+  --ink: var(--kv-dark-text); /* text */
   --ink-strong: #e8e7e2; /* text */
-  --ink-body: #d2d1cc; /* text-2 */
-  --ink-muted: #9a9a97; /* text-3 */
+  --ink-body: var(--kv-dark-text-2); /* text-2 */
+  --ink-muted: var(--kv-dark-text-3); /* text-3 */
   --ink-faint: #9a9a97; /* text-3 */
-  --ink-off: #5c5c5a; /* text-off */
-  --ink-inverse: #131315; /* on-accent */
+  --ink-off: var(--kv-dark-text-off); /* text-off */
+  --ink-inverse: var(--kv-dark-plot-on-accent); /* on-accent */
 
-  --accent: #5b9cff; /* accent: Plot blue */
-  --accent-hover: #7aafff; /* accent-hover */
-  --accent-press: #3f86f0; /* accent-pressed */
+  --accent: var(--kv-dark-plot-accent); /* accent: Plot blue */
+  --accent-hover: var(--kv-dark-plot-accent-hover); /* accent-hover */
+  --accent-press: var(--kv-dark-plot-accent-pressed); /* accent-pressed */
   --error-hover: #f87171;
   --error-press: #dc2626;
   --drop-outline: 2px solid var(--accent);
@@ -252,10 +253,10 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --focus: var(--ink-body);
   --focus-ring: 0 0 0 2px var(--focus);
 
-  --ok: #8baa6e;
-  --warn: #d4a54a;
-  --error: #ef4444; /* danger */
-  --error-text: #f87171; /* danger-text */
+  --ok: var(--kv-dark-ok);
+  --warn: var(--kv-dark-warn);
+  --error: var(--kv-dark-danger); /* danger */
+  --error-text: var(--kv-dark-danger-text); /* danger-text */
   --danger-fill: #dc2626; /* Survey suite --danger-fill */
   --danger-fill-hover: #ef4444; /* --danger */
   --danger-fill-press: #b91c1c; /* --danger-press */
@@ -427,16 +428,16 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
      --motion-state on --ease-out; a press lands at once (states.css). A
      dragged item's neighbours open the gap, and the dropped item settles, in
      --motion-drag. Leaving is a little faster than coming in, on --ease-in. */
-  --motion-state: 150ms;
-  --motion-menu: 100ms;
-  --motion-menu-exit: 80ms;
-  --motion-dialog: 150ms;
-  --motion-dialog-exit: 120ms;
-  --motion-toast: 150ms;
-  --motion-toast-exit: 120ms;
-  --motion-panel: 200ms;
-  --motion-collapse: 300ms;
-  --motion-drag: 200ms;
+  --motion-state: var(--kv-motion-state);
+  --motion-menu: var(--kv-motion-menu);
+  --motion-menu-exit: var(--kv-motion-menu-exit);
+  --motion-dialog: var(--kv-motion-dialog);
+  --motion-dialog-exit: var(--kv-motion-dialog-exit);
+  --motion-toast: var(--kv-motion-toast);
+  --motion-toast-exit: var(--kv-motion-toast-exit);
+  --motion-panel: var(--kv-motion-panel);
+  --motion-collapse: var(--kv-motion-collapse);
+  --motion-drag: var(--kv-motion-drag);
   --drag-lift-radius: 6px;
   --ease-out: cubic-bezier(0.33, 1, 0.68, 1);
   --ease-in: cubic-bezier(0.32, 0, 0.67, 0);

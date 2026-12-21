@@ -1,4 +1,5 @@
-// Survey's zoom feel (the zoom glide and the stretch past the zoom limits),
+// Survey's zoom feel (the zoom glide and the stretch past the zoom limits)
+// and the suite colour and motion file (src/styles/suite-tokens.css),
 // mirrored byte for byte into src/vendor/survey-feel/ (KAL-966). Survey holds
 // the one copy; a fix made there reaches Plot through this mirror.
 //
@@ -15,7 +16,7 @@ import { fileURLToPath } from "node:url";
 export const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const MIRROR_ROOT = path.join(REPO_ROOT, "src/vendor/survey-feel");
 /** Survey files copied in. Each must import nothing, so the copy runs as it is. */
-export const FILES = Object.freeze(["src/utils/zoomGlide.js", "src/utils/elasticEdges.js"]);
+export const FILES = Object.freeze(["src/utils/zoomGlide.js", "src/utils/elasticEdges.js", "src/styles/suite-tokens.css"]);
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const mirrorPath = (file) => path.join(MIRROR_ROOT, path.basename(file));

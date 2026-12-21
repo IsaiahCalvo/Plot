@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 
 const SRC = path.resolve(import.meta.dirname, "..", "src");
 const TOKENS = "styles/tokens.css";
+const SUITE_TOKENS = "vendor/survey-feel/suite-tokens.css";
 const SCROLL = "styles/scroll.css";
 
 function cssFiles(dir: string): string[] {
@@ -56,7 +57,8 @@ describe("design system guard", () => {
 
   it("takes every color from tokens.css", () => {
     const raw = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(/i;
-    expect(report(hits((line) => raw.test(line), (name) => name !== TOKENS))).toEqual([]);
+    // The suite's one colour file (KAL-966), Survey's copy, is a colour source too.
+    expect(report(hits((line) => raw.test(line), (name) => name !== TOKENS && name !== SUITE_TOKENS))).toEqual([]);
   });
 
   it("takes every font family from a --font token", () => {

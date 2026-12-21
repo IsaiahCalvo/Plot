@@ -18,6 +18,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { EXEMPT } from "./interaction-states-exempt.ts";
+import { withSuiteValues } from "./suite-tokens-helper";
 
 const SRC = path.resolve(import.meta.dirname, "..", "src");
 
@@ -56,7 +57,7 @@ function rulesOf(sheet: string, css: string): Rule[] {
 const sheets = filesOf(SRC, ".css").map((file) => ({ name: path.relative(SRC, file).split(path.sep).join("/"), text: readFileSync(file, "utf8") }));
 const rules = sheets.flatMap((s) => rulesOf(s.name, s.text));
 const states = sheets.find((s) => s.name === "styles/states.css")?.text ?? "";
-const tokens = sheets.find((s) => s.name === "styles/tokens.css")?.text ?? "";
+const tokens = withSuiteValues(sheets.find((s) => s.name === "styles/tokens.css")?.text ?? "");
 
 /** The compounds of a selector, split on combinators outside brackets. */
 function compounds(selector: string): string[] {
