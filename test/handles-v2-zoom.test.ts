@@ -45,9 +45,9 @@ describe("handles change size with the zoom the way Survey's do", () => {
 });
 
 describe("the camera zooms at Survey's speed", () => {
-  it("steps Ctrl + and Ctrl - by 1.25 and reaches 4000% Survey (3000% Plot)", () => {
-    expect(ZOOM_STEP).toBe(1.25);
-    expect(stepZoom(1, 1)).toBeCloseTo(1.25, 10);
+  it("steps Ctrl + and Ctrl - by 1.2 (Survey's TOOLBAR_ZOOM_STEP_FACTOR) and reaches 4000% Survey (3000% Plot)", () => {
+    expect(ZOOM_STEP).toBe(1.2);
+    expect(stepZoom(1, 1)).toBeCloseTo(1.2, 10);
     expect(MAX_ZOOM).toBe(30);
   });
 

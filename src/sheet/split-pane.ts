@@ -1,6 +1,6 @@
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import { findSheet } from "../document/sheet.ts";
-import { PX_PER_IN, clampZoom } from "./camera.ts";
+import { PX_PER_IN, ZOOM_STEP, clampZoom } from "./camera.ts";
 import { renderPaperHtml } from "./desk.ts";
 import { paintUnderlay } from "./desk-underlay.ts";
 import { IDENTITY_VIEWPORT_CAM } from "./viewport-camera.ts";
@@ -257,7 +257,7 @@ export class SheetPane {
   /** Zoom in or out a step about the pane's middle (the keys + and -). */
   step(direction: 1 | -1): void {
     const rect = this.view.getBoundingClientRect();
-    this.zoomAbout(direction > 0 ? 1.25 : 0.8, rect.left + rect.width / 2, rect.top + rect.height / 2);
+    this.zoomAbout(direction > 0 ? ZOOM_STEP : 1 / ZOOM_STEP, rect.left + rect.width / 2, rect.top + rect.height / 2);
   }
 
   /** The middle of a Device's mark in this pane, in client px. */

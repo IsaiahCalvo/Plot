@@ -1,3 +1,4 @@
+import { ZOOM_STEP } from "./camera.ts";
 import { createWheelRegimeLock } from "./wheel.ts";
 
 /**
@@ -16,8 +17,8 @@ const cams = new Map<string, Cam>();
 let prefix = "";
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 24;
-/** One button press or key: Rayon's +/- step. */
-const STEP = 1.25;
+/** One button press or key: the desk's step, Survey's. */
+const STEP = ZOOM_STEP;
 /** Fit leaves this much paper round the drawing, as a share of its larger side. */
 const PAD = 0.05;
 /**
