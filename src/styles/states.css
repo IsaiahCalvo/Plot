@@ -360,8 +360,8 @@
 
 /* --------------------------------------------------------------------------
    6b. Keyboard focus: the 2px ring (chrome.css sets it on every control).
-       A segmented control's chosen item floats on a shadow of its own, which
-       hid the ring; it wears both.
+       A segmented control clips its items to its own rounded corners, so an
+       item wears the ring just inside its edge.
    -------------------------------------------------------------------------- */
 /* A select shows keyboard focus the way a text field does: the caption
    grey line (KAL-810; never the accent on a field, as in Survey). */
@@ -371,8 +371,9 @@
 
 :is(#app, body) .seg-item:focus-visible,
 :is(#app, body) .p-seg-btn:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  box-shadow: none;
 }
 
 /* A typing field clicked shows only its own focus look, the caption grey
@@ -390,10 +391,6 @@
   outline: 2px solid var(--focus);
   outline-offset: 2px;
   box-shadow: none;
-}
-
-:is(#app, body) .seg-item:is([aria-pressed="true"], [aria-selected="true"]):focus-visible {
-  box-shadow: var(--focus-ring), var(--shadow-float);
 }
 
 :is(#app, body) .layer-fold:focus-visible {
