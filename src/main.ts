@@ -10389,6 +10389,12 @@ function editShapes(action: PlotAction, policy: CheckpointPolicy = "normal"): vo
     const sheet = sheetId ? findSheet(state.document, sheetId) : null;
     if (policy === "skip" && sheet) {
       repaintShapeLayers(sheet, state.document.selection);
+      // Runs that ride along (a picked route, a home run ending on a dragged closet tag) move in the same frame.
+      const was = findSheet(before, sheet.id);
+      if (was && was.pathways !== sheet.pathways) {
+        const from = gestureStart ?? before;
+        repaintPathways({ document: state.document, sheet, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id), overFrom: { document: from, sheet: findSheet(from, sheet.id) ?? was } });
+      }
     } else if (!(policy !== "skip" && sheetId && paintPlanFirst(before, sheetId))) {
       // A handle's release shows on the plan now and the whole app in the next task; its pages come
       // with the save. Worked in full it was 206 to 269 ms on a job of 143 Devices (2026-11-10).

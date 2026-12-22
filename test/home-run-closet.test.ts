@@ -72,6 +72,20 @@ describe("a home run's closet", () => {
     expect(route(doc, "B1").toLabel).toBe("IDF 1");
   });
 
+  it("keeps its closet end on the closet's tag when the tag moves (KAL-972)", () => {
+    let doc = withClosets(schoolJob(1, { cameras: 1, doors: 0 }), [{ id: "mdf", name: "MDF", floor: 1 }]);
+    doc = act(doc, { type: "placeClosetSpot", closetId: "mdf", sheetId: "B1", at: p(20, 9) });
+    doc = act(doc, { type: "drawPathway", sheetId: "B1", id: "hr", kind: "homeRun", points: [p(2.2, 3.2), p(20, 9)], deviceIds: onSheet(doc, "B1") });
+    const tag = allSheets(doc).find((sheet) => sheet.id === "B1")!.shapes[0]!.id;
+    doc = act(doc, { type: "moveShapes", sheetId: "B1", shapeIds: [tag], dxIn: 2, dyIn: -1 });
+    expect(route(doc, "B1").points[1]).toEqual(p(22, 8));
+    expect(route(doc, "B1").points[0]).toEqual(p(2.2, 3.2));
+    // Placed again from the Closets panel (Move on this plan).
+    doc = act(doc, { type: "placeClosetSpot", closetId: "mdf", sheetId: "B1", at: p(10, 12) });
+    expect(route(doc, "B1").points[1]!.xIn).toBeCloseTo(10);
+    expect(route(doc, "B1").points[1]!.yIn).toBeCloseTo(12);
+  });
+
   it("leaves the command bar's closet blank until he types one", () => {
     expect(draftFields()).toEqual({ kind: "homeRun" });
     pathwayDraft.closet = "IDF 3";

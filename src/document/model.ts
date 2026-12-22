@@ -33,6 +33,7 @@ import { applyCurveAction, type CurveAction } from "./curve-actions.ts";
 import { defaultLicenseYears, LICENSE_YEARS, licenseYearsOf, savedLicenseYears, type LicenseYears } from "./set-schedules/license-years.ts";
 import { CABLE_ROUNDINGS, followMovedDevices, pathwaysField, prunePathwayLinks, type CableRounding } from "./pathways.ts";
 import { withHomeRunCloset } from "./home-run-closet.ts";
+import { followMovedClosetTags } from "./closet-tag-runs.ts";
 import { applyEnlargedPlanAction, newViewSize, type EnlargedPlanAction } from "./enlarged-plan-actions.ts";
 import { modelViewSpot } from "./view-spot.ts";
 import { fitIntoFrame, scaleWordsFor11x17, slideSheet } from "./old-frame.ts";
@@ -3067,10 +3068,10 @@ function setSchedulesInStep(before: PlotDocument, after: PlotDocument): PlotDocu
 /**
  * A Device deleted, unplaced or moved to another Sheet drops off every
  * Pathway, and a Device moved on its Sheet takes its route points with it,
- * in the same step (pathways.ts).
+ * in the same step (pathways.ts). So does a closet's tag (closet-tag-runs.ts).
  */
 function pathwaysInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || after.devices === before.devices) return after;
+  if (after === before || (after.devices === before.devices && after.sections === before.sections)) return after;
   // Most Sections draw no routes, and each one read every Device twice: 2 ms of a drag's release on a
   // 537 Device job, on Sections with nothing to follow.
   if (!after.sections.some((section) => section.sheets.some((sheet) => sheet.pathways?.length))) return after;
@@ -3078,7 +3079,13 @@ function pathwaysInStep(before: PlotDocument, after: PlotDocument): PlotDocument
   const beforeSheets = new Map(before.sections.flatMap((section) => section.sheets.map((sheet) => [sheet.id, sheet] as const)));
   const sections = after.sections.map((section) => {
     if (!section.sheets.some((sheet) => sheet.pathways?.length)) return section;
-    const followed = followMovedDevices(section.sheets, beforeSheets, before.devices, after.devices);
+    const tagged = followMovedClosetTags(section.sheets, before, after.closets ?? []);
+    if (after.devices === before.devices) {
+      if (!tagged) return section;
+      changed = true;
+      return { ...section, sheets: tagged };
+    }
+    const followed = followMovedDevices(tagged ?? section.sheets, beforeSheets, before.devices, after.devices) ?? tagged;
     const sheets = prunePathwayLinks(followed ?? section.sheets, after.devices) ?? followed;
     if (!sheets) return section;
     changed = true;
