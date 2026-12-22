@@ -4,7 +4,7 @@ How an AI agent works on Plot jobs: what a job holds, the `plot` command line, a
 
 ## Run it
 
-- `node bin/plot.mjs <command> …` (or `npm run plot -- <command> …`). Examples below write `plot` for that. `plot help` lists every command; add `--help` to one for its usage.
+- `node bin/plot.mjs <command> …` (or `npm run plot -- <command> …`). Examples below write `plot` for that. `plot help` lists every command; add `--help` to one for its usage. Help prints plain words; add `--json` to get them in the same JSON reply as every other command.
 - **Jobs root:** `PLOT_JOBS_ROOT`, or `--root <folder>`. Use a throwaway folder unless Isaiah asks for a real job. Never point a test at his OneDrive `Documents\Projects` folder.
 - **Headless is the default.** No app needs to be open: without `PLOT_URL`, `plot` reads and writes the `.plt` files in the jobs root itself. If the app has that job open with nothing unsaved, it picks up each write within about two seconds and shows it as "Outside edit: …", one Ctrl+Z step (Isaiah, 2026-10-02).
 - **With the app running** (optional) (`npm run dev`), set `PLOT_URL=http://127.0.0.1:5173` and every command runs inside the app's own server (`POST /api/agent/run`). Same commands, same replies.

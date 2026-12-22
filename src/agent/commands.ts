@@ -136,7 +136,7 @@ export function helpText(topic?: string, nightly: boolean = isNightly()): string
   return [
     "plot: Plot's command layer. Every edit is a desk action, saved as one undo step.",
     "The jobs root is PLOT_JOBS_ROOT (or --root). With PLOT_URL set, commands run through the running app's local API.",
-    "Output is JSON. Errors are {\"ok\": false, \"error\": ...} with exit code 1.",
+    "Output is JSON. Errors are {\"ok\": false, \"error\": ...} with exit code 1. Help prints plain words: add --json to get them in the same JSON reply.",
     "",
     ...lines,
     "",
@@ -172,6 +172,14 @@ export async function runCommand(root: string, argv: readonly string[]): Promise
   }
 }
 
+/** A command Plot does not have, with its group's commands, or the ones that hold the word: photo add names device photo (issue 779). */
+function noCommand(words: readonly string[]): CommandReply {
+  const names = commandsFor().map((c) => c.name);
+  const group = names.filter((name) => name.split(" ")[0] === words[0]);
+  const near = group.length ? group : names.filter((name) => name.split(/[ -]/).includes(words[0]!)).slice(0, 12);
+  return { ok: false, error: `Plot has no command "${words.slice(0, 2).join(" ")}".${near.length ? ` Try: ${near.join(", ")}.` : " Run plot help."}` };
+}
+
 /** A file that is not there, in plain words: Node's own read "ENOENT: no such file or directory, open '...'". */
 function noFile(error: unknown): string | null {
   const { code, path: file } = (error ?? {}) as { code?: unknown; path?: unknown };
@@ -185,17 +193,20 @@ function noFile(error: unknown): string | null {
 async function runOne(root: string, argv: readonly string[]): Promise<CommandReply> {
   const words = argv.filter((word) => word !== "--root");
   if (words.length === 0 || words[0] === "help" || words[0] === "--help") {
-    return { ok: true, command: "help", result: helpText(words[1]) };
+    // plot help --json gives this same reply as JSON (src/cli/plot.ts), so --json is no topic (issue 811).
+    const topic = words.slice(1).filter((word) => word !== "--json" && word !== "--help").join(" ");
+    if (topic && !commandsFor().some((c) => c.name.startsWith(topic))) return noCommand(topic.split(" "));
+    return { ok: true, command: "help", result: helpText(topic || undefined) };
   }
   const found = findCommand(words);
   if (!found) {
     const near = commandsFor().filter((c) => c.name.split(" ")[0] === words[0]).map((c) => c.name);
     // A group word with --help ("plot labor --help") prints the usage of every command in that group, as "plot help labor"
     // does (blind test set 5 job 04: it failed with "Plot has no command labor --help").
-    if (near.length && words.slice(1).every((word) => word === "--help" || word === "-h") && words.length > 1) {
+    if (near.length && words.slice(1).every((word) => word === "--help" || word === "-h" || word === "--json") && words.length > 1) {
       return { ok: true, command: "help", result: helpText(`${words[0]} `) };
     }
-    return { ok: false, error: `Plot has no command "${words.slice(0, 2).join(" ")}".${near.length ? ` Try: ${near.join(", ")}.` : " Run plot help."}` };
+    return noCommand(words);
   }
   const { command, rest } = found;
   const args = parseArgs(rest, (name) => isSwitch(command.name, name));

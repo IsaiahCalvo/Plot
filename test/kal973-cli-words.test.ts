@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { runCommand } from "../src/agent/commands.ts";
 import { openJob } from "../src/agent/session.ts";
 import { deviceField } from "../src/document/device.ts";
 import { JOB, useJob } from "./agent-cli-kit.ts";
@@ -58,5 +59,21 @@ describe("device add --at with no --sheet (issue 800)", () => {
     expect(await tags()).toHaveLength(2);
     await cli.ok("device", "add", JOB, "--block", "C");
     expect(await tags()).toHaveLength(3);
+  });
+});
+
+describe("help (issue 811) and a command Plot does not have (issue 779)", () => {
+  it("--json is no topic, and every topic word counts", async () => {
+    const all = await runCommand(cli.root(), ["help"]);
+    expect(await runCommand(cli.root(), ["help", "--json"])).toEqual(all);
+    const one = (await cli.ok("help", "job", "check")) as string;
+    expect(one).toContain("plot job check <job>");
+    expect(one).not.toContain("plot job new");
+    expect(await runCommand(cli.root(), ["job", "check", "--help", "--json"])).toEqual(await runCommand(cli.root(), ["job", "check", "--help"]));
+  });
+
+  it("names the commands that hold the word", async () => {
+    expect((await cli.fails("help", "zzz")).error).toBe('Plot has no command "zzz". Run plot help.');
+    expect((await cli.fails("photo", "add", JOB)).error).toContain("device photo");
   });
 });
