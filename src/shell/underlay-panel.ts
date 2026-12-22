@@ -190,7 +190,7 @@ export function underlayMoreHtml(sheet: Sheet): string {
  */
 function turnRow(sheet: Sheet, off: string): string {
   const underlay = sheet.viewport.underlay;
-  if (!underlay || underlay.source.kind !== "pdf") return "";
+  if (!underlay) return "";
   const gain = turnFitGain(sheet, viewportBoxInches(sheet));
   const hint = gain >= 1.4 ? `<p class="pp-note" data-turn-hint>Turned a quarter, this plan would fit the frame about ${gain.toFixed(1)} times larger. Rotate it, then use Resize everything by ratio on the plan's right-click menu.</p>` : "";
   const buttons = `<div class="pp-inline-actions"><button type="button" class="pp-btn pp-btn-inline" data-turn-plan="-90" title="Turn the plan and everything on it a quarter to the left" ${off}>90° left</button><button type="button" class="pp-btn pp-btn-inline" data-turn-plan="90" title="Turn the plan and everything on it a quarter to the right" ${off}>90° right</button></div>`;
