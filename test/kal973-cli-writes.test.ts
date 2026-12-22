@@ -51,3 +51,10 @@ describe("plan things on a Sheet that is no plan", () => {
     await cli.ok(...argv.map((word) => (word === "A01" ? "B01" : word)));
   });
 });
+
+it("schedule note replies with the step, not the whole job", async () => {
+  const reply = await cli.ok("schedule", "note", JOB, "camera", "--row", "C-1-02", "--col", "Location", "--text", "Verify");
+  expect(reply).toMatchObject({ changed: true });
+  expect(reply).not.toHaveProperty("document");
+  expect(await cli.ok("schedule", "note", JOB, "camera")).toMatchObject({ notes: [{ text: "Verify" }] });
+});

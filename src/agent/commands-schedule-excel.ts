@@ -94,7 +94,8 @@ export function scheduleNote(ctx: Ctx, args: Args) {
   const now = notes.find((note) => note.row === row.key && note.col === column.key)?.text ?? "";
   if (text === undefined) return { job: job.relative, row: wantRow, col: column.header, text: now };
   if (text.trim() === now) return { job: job.relative, changed: false, message: now ? `${column.header} on ${wantRow} already has that note.` : `${column.header} on ${wantRow} has no note.` };
-  return applySteps(job, [{ type: "setCellNote", kind: id, row: row.key, col: column.key, text } as PlotAction], { label: flag(args, "label"), dryRun: bool(args, "dry-run") });
+  const { document: _document, ...result } = applySteps(job, [{ type: "setCellNote", kind: id, row: row.key, col: column.key, text } as PlotAction], { label: flag(args, "label"), dryRun: bool(args, "dry-run") });
+  return result;
 }
 
 /** The file's rows as text: a workbook's first tab, or CSV and TSV (the delimiter told from the text). */
