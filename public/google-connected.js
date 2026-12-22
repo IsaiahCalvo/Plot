@@ -1,5 +1,9 @@
 // The Google / Microsoft storage sign-in finish page's script (google-connected.html).
 (function () {
+  try {
+    var look = localStorage.getItem('kalvoe.appearance');
+    if (look === 'light' || (look === 'system' && !matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.setAttribute('data-theme', 'light');
+  } catch (e) { /* stays dark */ }
   var CLAIM_KEY = 'survey-sheet-sync-claim';
   var RESULT_KEY = 'survey-sheet-sync-claim-result';
   var params = new URLSearchParams(location.search);
@@ -25,7 +29,7 @@
   };
   if (result !== 'finish') {
     if (provider === 'google' && result !== 'connected') {
-      try { localStorage.setItem(RESULT_KEY, JSON.stringify({ provider: provider, cancelled: true, at: Date.now() })); } catch (e) { /* storage off */ }
+      try { localStorage.setItem(RESULT_KEY, JSON.stringify({ provider: provider, cancelled: true, result: copy[result] ? result : 'failed', at: Date.now() })); } catch (e) { /* storage off */ }
     }
     var c = copy[result] || copy.failed;
     say(c[0], c[1], c[2]);

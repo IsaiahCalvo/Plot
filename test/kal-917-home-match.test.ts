@@ -80,6 +80,14 @@ describe("Connected services shows one state and one button per account", () => 
     expect(accountRowsHtml([microsoft!])).toMatch(/This is how you sign in\. Link another account first\.[^]*?disabled aria-describedby="account-why-microsoft"/);
   });
 
+  it("says it could not check, not that Google is unlinked, when the server gave no answer (KAL-977)", () => {
+    const google = accountRows({ email: "pat@example.com", identities: [mail], microsoftDrive: false, googleDrive: false, googleShown: true, googleUnknown: true })[2]!;
+    expect(google).toMatchObject({ status: "Could not check Google Drive. Check your connection.", action: "check" });
+    expect(accountRowsHtml([google])).toContain(">Try again</button>");
+    const linked = accountRows({ email: "pat@example.com", identities: [mail], microsoftDrive: false, googleDrive: true, googleShown: true, googleEmail: "pat@gmail.example" })[2]!;
+    expect(linked).toMatchObject({ status: "Linked as pat@gmail.example · Google Drive", action: "unlink" });
+  });
+
   it("offers Sign in when no one is signed in", () => {
     const [kalvoe] = accountRows({ email: null, identities: [], microsoftDrive: false, googleDrive: false, googleShown: false });
     expect(kalvoe).toMatchObject({ status: "Not signed in", action: "sign-in" });

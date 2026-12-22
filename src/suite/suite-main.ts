@@ -1,4 +1,4 @@
-import { googleDriveAvailable, googleDriveConnected, disconnectGoogleDrive } from "../shell/google-drive-picker.ts";
+import { googleDriveAvailable, googleDriveConnected, disconnectGoogleDrive, readGoogleLink } from "../shell/google-drive-picker.ts";
 import { connectMicrosoft, disconnectMicrosoft, microsoftConnected } from "./microsoft-drive.ts";
 import { accountRows, accountRowsHtml, accountRowsLoadingHtml } from "./connected-services.ts";
 import type { UserIdentity } from "@supabase/supabase-js";
@@ -69,7 +69,7 @@ export async function startSuiteLanding(input: Hooks): Promise<void> {
     shown = who;
     // Send when Plot comes online or someone signs in, not on every fresh list.
     const now = next.online && next.email ? next.email : "";
-    if (now && now !== was) void sendShared();
+    if (now && now !== was) void sendShared(true);
     was = now;
   });
   window.addEventListener("online", () => void refreshSuite());
@@ -337,8 +337,11 @@ export function fillConnectedServices(pane: HTMLElement): void {
   status.textContent = connectedError;
   connectedError = "";
   const email = suiteState().email;
-  const paint = (identities: readonly UserIdentity[]): void => {
-    const rows = accountRows({ email, identities, microsoftDrive: microsoftConnected(), googleDrive: googleDriveConnected(), googleShown: googleDriveAvailable() || Boolean(email) });
+  const paint = (identities: readonly UserIdentity[], google: { connected: boolean; email: string | null } | null = { connected: googleDriveConnected(), email: null }): void => {
+    const rows = accountRows({
+      email, identities, microsoftDrive: microsoftConnected(), googleDrive: Boolean(google?.connected), googleShown: googleDriveAvailable() || Boolean(email),
+      googleEmail: google?.email, googleUnknown: !google,
+    });
     host.innerHTML = accountRowsHtml(rows);
     host.querySelectorAll<HTMLButtonElement>("[data-account-act]").forEach((button) => button.addEventListener("click", async () => {
       const row = rows.find((entry) => entry.id === button.dataset.account);
@@ -352,6 +355,10 @@ export function fillConnectedServices(pane: HTMLElement): void {
           openSignIn();
           return;
         }
+        if (row.action === "check") {
+          fillConnectedServices(pane);
+          return;
+        }
         if (row.action === "link" && row.id === "microsoft") {
           await connectMicrosoft("account");
         } else if (row.action === "link") {
@@ -360,12 +367,13 @@ export function fillConnectedServices(pane: HTMLElement): void {
           return;
         } else {
           if (row.drive && row.id === "microsoft") disconnectMicrosoft();
-          if (row.drive && row.id === "google") disconnectGoogleDrive();
+          if (row.drive && row.id === "google") await disconnectGoogleDrive();
           for (const identity of row.identities) await unlinkIdentityAccount(identity as UserIdentity);
         }
       } catch {
         if (row.action === "link" && row.id === "google") clearOAuthIntent(window.sessionStorage);
-        status.textContent = row.action === "unlink" ? `${row.name} stayed linked. Try again.` : `Plot couldn't link ${row.name}. Try again.`;
+        // Kept for the repaint below, which starts with an empty line.
+        connectedError = row.action === "unlink" ? `${row.name} stayed linked. Try again.` : `Plot couldn't link ${row.name}. Try again.`;
       }
       fillConnectedServices(pane);
     }));
@@ -375,8 +383,9 @@ export function fillConnectedServices(pane: HTMLElement): void {
     return;
   }
   host.innerHTML = accountRowsLoadingHtml();
-  void getLinkedIdentities().then(paint, () => {
-    paint([]);
+  // The server keeps the Google Drive link, so ask it: this tab may never have opened Google Drive.
+  void Promise.all([getLinkedIdentities(), googleDriveAvailable() ? readGoogleLink() : undefined]).then(([identities, google]) => paint(identities, google), () => {
+    host.innerHTML = "";
     status.textContent = "Plot couldn't load your sign-in methods. Close Settings and try again.";
   });
 }

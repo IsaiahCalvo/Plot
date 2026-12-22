@@ -25,6 +25,8 @@ const ALLOWED = [
   { file: "src/document/svg-style.ts", word: "grey" },
   { file: "src/document/svg-style.ts", word: "darkgrey" },
   { file: "src/document/svg-style.ts", word: "lightgrey" },
+  // The value Survey's Google finish page writes (google-connected.html): read here, never shown.
+  { file: "src/suite/google-drive.ts", word: "cancelled" },
 ];
 
 function files(dir: string): string[] {

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { exportMenuHtml, shareExportItems, accountMenuItems } from "../src/shell/head-menus.ts";
 import { homeImportBodyHtml, showHomeImport } from "../src/shell/home-import.ts";
+import { opensHere } from "../src/shell/onedrive-modal.ts";
 import { connectMicrosoft, disconnectMicrosoft, finishMicrosoftSignIn, MicrosoftDrive, microsoftAuthUrl, microsoftConnected, microsoftHosts, microsoftFileUrl } from "../src/suite/microsoft-drive.ts";
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
@@ -170,4 +171,23 @@ it("allows Microsoft calls under the host CSP and offers Microsoft from Home, Ac
   expect(exportMenuHtml(true)).toContain('data-export-format="microsoft"');
   expect(shareExportItems({ email: null, available: false })).toContainEqual(expect.objectContaining({ id: "export-microsoft" }));
   expect(accountMenuItems({ email: null, available: false })).toContainEqual(expect.objectContaining({ id: "connected-accounts" }));
+});
+
+// KAL-977
+it("says Microsoft's refusals in Plot's words, never Graph's", async () => {
+  const words = (status: number, code = "x") => fake(() => json({ error: { code, message: "raw graph words" } }, status)).drive.myDrive().then(() => "", (error: Error) => error.message);
+  expect(await words(403)).toBe("Your Microsoft account does not have access to that file or folder.");
+  expect(await words(404)).toBe("That file or folder was moved or deleted.");
+  expect(await words(429)).toBe("Microsoft is busy. Try again in a moment.");
+  expect(await words(507)).toBe("There is no room left in OneDrive for this file.");
+  expect(await words(500)).toBe("Microsoft could not finish. Try again in a moment.");
+  await expect(fake(() => { throw new TypeError("Failed to fetch"); }).drive.myDrive()).rejects.toThrow("Could not reach Microsoft. Check your connection.");
+});
+
+it("offers a Kal Voe job only where Plot can open one: Home, not a page of an open job (#893)", () => {
+  expect(opensHere("home", "Survey.kvjob")).toBe(true);
+  expect(opensHere("import", "Survey.kvjob")).toBe(false);
+  expect(opensHere("home", "Cameras.xlsx")).toBe(true);
+  expect(opensHere("excel-link", "Plan.pdf")).toBe(false);
+  expect(opensHere("save", "Plan.pdf")).toBe(false);
 });
