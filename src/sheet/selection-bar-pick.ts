@@ -112,7 +112,7 @@ export function anchorBox(nodes: readonly Element[], view: Box): Box | null {
 const overlaps = (a: Box, b: Box): boolean => a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
 
 /** The chrome that floats over the canvas, which a bar by the pick keeps off: page tabs, mode strip, dock. */
-export const FLOATING_CHROME = "[data-sheet-tab-rail], .mode-strip, [data-dock]";
+export const FLOATING_CHROME = "[data-sheet-tab-rail], .mode-strip, [data-dock], [data-opacity-pill]";
 
 export function planPickElements(desk: Element): Element[] {
   return [...desk.querySelectorAll(".device-mark.is-selected, .shape-mark.is-selected, [data-shape-handles] > .handle-layer, [data-resize-layer] > *")];

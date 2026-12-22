@@ -20,7 +20,13 @@ describe("selection bar clearance", () => {
     expect(unobstructedBarSpot(preferred, view, [view], 120, 36, 8)).toBeNull();
   });
   it("keeps off the Viewport strip, whose Done it used to cover (KAL-972)", () => {
-    expect(FLOATING_CHROME.split(", ")).toEqual(["[data-sheet-tab-rail]", ".mode-strip", "[data-dock]"]);
+    expect(FLOATING_CHROME.split(", ")).toEqual(["[data-sheet-tab-rail]", ".mode-strip", "[data-dock]", "[data-opacity-pill]"]);
     expect(readFileSync(new URL("../src/sheet/selection-bar.ts", import.meta.url), "utf8")).toContain("querySelectorAll(FLOATING_CHROME)");
+  });
+
+  it("sets the Opacity pill under the page tabs, not on their last ones (KAL-972)", () => {
+    const css = (path: string): string => readFileSync(new URL(path, import.meta.url), "utf8");
+    expect(css("../src/styles/draw.css").match(/\n\.opacity-pill \{[^}]*}/)?.[0]).toContain("top: calc(var(--sp-2) + 30px + var(--sp-15));");
+    expect(css("../src/styles/edit-mode.css")).toContain(".region-canvas-top:has(.mode-strip) :is(.toast-stack, .opacity-pill)");
   });
 });
