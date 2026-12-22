@@ -2,7 +2,7 @@ import { customSymbolSvg } from "../document/custom-symbol.ts";
 import type { Block, Device, PlotDocument } from "../document/model.ts";
 import { headEndStacks, stackLabelPt } from "../document/head-end-stack.ts";
 import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "../document/underlay-display.ts";
-import { isLayerHidden, isDeviceHidden, LAYER_TAGS } from "../document/layers.ts";
+import { isLayerHidden, isDeviceHidden, isDeviceLocked, LAYER_TAGS } from "../document/layers.ts";
 import { deskFades, deviceFade, fadeCss, fadeOf } from "../document/layer-fade.ts";
 import { allSheets } from "../document/sheet.ts";
 import { selectedDeviceIds } from "../document/select.ts";
@@ -34,7 +34,7 @@ type Placed = Device & { placement: Extract<Device["placement"], { kind: "placed
 type Body = { attrs: string; inner: string; size: string };
 
 /** One mark, split so position and pick can change without new HTML. */
-type MarkPart = { id: string; body: Body; left: number; top: number; chosen: boolean };
+type MarkPart = { id: string; body: Body; left: number; top: number; chosen: boolean; locked: boolean };
 
 /** What the last render produced, for `patchDeviceLayer`. */
 let lastLayer: { className: string; style: string; marks: MarkPart[] } | null = null;
@@ -108,12 +108,12 @@ function markBody(device: Placed, block: Block | undefined, pxPerIn: number, doc
   return body;
 }
 
-function markClass(chosen: boolean): string {
-  return chosen ? "device-mark is-selected" : "device-mark";
+function markClass(part: MarkPart): string {
+  return `device-mark${part.chosen ? " is-selected" : ""}${part.locked ? " is-locked" : ""}`;
 }
 
 function markHtml(part: MarkPart): string {
-  return `<button type="button" class="${markClass(part.chosen)}" tabindex="-1" style="left:${part.left}px;top:${part.top}px;${part.body.size}" ${part.body.attrs}>${part.body.inner}</button>`;
+  return `<button type="button" class="${markClass(part)}" tabindex="-1" style="left:${part.left}px;top:${part.top}px;${part.body.size}" ${part.body.attrs}>${part.body.inner}</button>`;
 }
 
 export function renderDeviceLayerHtml(input: {
@@ -157,6 +157,7 @@ export function renderDeviceLayerHtml(input: {
       left: device.placement.xIn * input.pxPerIn,
       top: device.placement.yIn * input.pxPerIn,
       chosen: selected.has(device.id),
+      locked: !!sheet && isDeviceLocked(sheet.layerStates, device),
     }));
   const className = `device-layer${cased ? " is-cased" : ""}`;
   const style = "";
@@ -227,7 +228,7 @@ export function patchDeviceLayer(root: ParentNode): boolean {
 
 /** Position and pick onto a kept mark; a drag's transform and hover marks go, as a fresh mark's would. */
 function settle(el: HTMLElement, part: MarkPart): void {
-  const cls = markClass(part.chosen);
+  const cls = markClass(part);
   if (el.className !== cls) el.className = cls;
   const left = `${part.left}px`;
   const top = `${part.top}px`;

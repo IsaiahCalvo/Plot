@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { applyAction } from "../src/document/index.ts";
 import { parsePlot, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { allSheets } from "../src/document/sheet.ts";
+import { renderDeviceLayerHtml } from "../src/sheet/device-layer.ts";
 import { renderSelectionSectionHtml, sideOf } from "../src/shell/selection-panel.ts";
 
 /** The demo job with its first placed camera picked, after these actions on it. */
@@ -34,5 +35,17 @@ describe("typing a Block's width leaves its height alone (KAL-972)", () => {
     const w = field("0.6", "0.375");
     const h = field("0.38", "0.375");
     expect([sideOf(w, w), sideOf(h, w)]).toEqual([0.6, 0.375]);
+  });
+});
+
+describe("a Block on a locked Layer (KAL-972)", () => {
+  it("wears the locked mark, so its cursor never offers a drag", () => {
+    let document: PlotDocument = parsePlot(readFileSync("src/demo/demo-job.json", "utf8"));
+    const device = document.devices.find((item) => item.placement.kind === "placed")!;
+    const sheetId = device.placement.kind === "placed" ? device.placement.sheetId : "";
+    const mark = () => new RegExp(`<button[^>]*class="([^"]*)"[^>]*data-device-id="${device.id}"`).exec(renderDeviceLayerHtml({ document, sheetId, selectedDeviceId: device.id, pxPerIn: 96 }))![1];
+    expect(mark()).toBe("device-mark is-selected");
+    document = applyAction({ document, action: { type: "setSheetLayerLocked", sheetId, layerId: device.layerId, locked: true } });
+    expect(mark()).toBe("device-mark is-selected is-locked");
   });
 });
