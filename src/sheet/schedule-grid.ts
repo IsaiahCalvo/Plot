@@ -11,7 +11,7 @@ import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
 import { customIdOf, customRowIndex, isCustomKind } from "../document/tables/custom.ts";
 import { hideNote, noteCellKey, openNoteEditor, paintNotes, showNote } from "./schedule-grid-notes.ts";
 import { REFUSED_KEY } from "../shell/field-guard.ts";
-import { PLOTS_CLOSET_PICK, cellKindOf, deviceOfGridRow, gridViewOf, noteColumnKey, planGridPaste, splitClipboardBlock, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
+import { PLOTS_CLOSET_PICK, cellKindOf, deviceOfGridRow, gridViewOf, noteColumnKey, planGridPaste, scrollToSee, splitClipboardBlock, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
 import { claimGridKeys, releaseGridKeys, gridSelectMode, installGridKeys, setStatusFigures, setStatusTag, type GridKeyTarget } from "./schedule-grid-keys.ts";
 import { installStatusBar } from "./schedule-grid-status.ts";
 import { icon } from "../shell/icons.ts";
@@ -419,6 +419,32 @@ function markRows(state: Live): void {
 
 function cellAt(state: Live, x: number, y: number): HTMLTableCellElement | null {
   return state.host.querySelector<HTMLTableCellElement>(`tbody td[data-x="${x}"][data-y="${y}"]`);
+}
+
+/**
+ * Scrolls the card to a cell, clear of the header row and the frozen first column. The engine scrolls only
+ * its own box, and the card is what scrolls here: arrowing down past the last row on screen left the picked
+ * cell out of sight.
+ */
+function showCell(state: Live, x: number, y: number): void {
+  const cell = cellAt(state, x, y);
+  const wrap = state.host.closest<HTMLElement>(".sc-wrap");
+  if (!cell || !wrap || cell.getClientRects().length === 0) return;
+  const box = wrap.getBoundingClientRect();
+  const left = box.left + wrap.clientLeft;
+  const top = box.top + wrap.clientTop;
+  const key = Number(state.host.dataset.keyX ?? 0);
+  const frozen = cellAt(state, key, y)?.getBoundingClientRect().right ?? left;
+  const by = scrollToSee(cell.getBoundingClientRect(), {
+    left: frozen,
+    top: top + (state.host.querySelector("thead")?.getBoundingClientRect().height ?? 0),
+    right: left + wrap.clientWidth,
+    bottom: top + wrap.clientHeight,
+  });
+  if (by.y !== 0) wrap.scrollTop += by.y;
+  // The frozen column always shows; going back to it, or to one before it, shows the table's start as Excel does.
+  if (x <= key) wrap.scrollLeft = 0;
+  else if (by.x !== 0) wrap.scrollLeft += by.x;
 }
 
 /** The cell that takes typing: the walked cell inside a range, else the range's first corner. */
@@ -874,6 +900,8 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       const held = state ? selectionOf(state) : null;
       if (state && held) lastHeld = { sheet: state.sheet, box: held };
       focusSink();
+      // The end that moved: the cell itself, or with Shift the pick's far corner.
+      if (state && movingByKey && !state.syncing) showCell(state, x2, y2);
       if (!state || state.syncing || (!origin && !movingByKey)) return;
       const target = state;
       if (target.others.length > 0) {
@@ -1184,7 +1212,7 @@ function onTabStart(event: KeyboardEvent): void {
     let y = Math.min(state.ids.length - 1, box.y1 + 1);
     while (state.hidden.has(y) && y < state.ids.length - 1) y += 1;
     place(state, { x1: back.x, y1: y, x2: back.x, y2: y }, null);
-    cellAt(state, back.x, y)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    showCell(state, back.x, y);
     focusSinkSoon();
     return;
   }
@@ -1642,7 +1670,7 @@ function findNext(state: Live, scope: FindScope, what: string, how: FindHow): st
     // The found cell's row is the pick on the plan, as a click on it makes.
     pickRows(state, [[hit.y, hit.y]]);
   }
-  cellAt(state, hit.x, hit.y)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  showCell(state, hit.x, hit.y);
   return "";
 }
 
@@ -2076,7 +2104,7 @@ function onExcelKey(event: KeyboardEvent): void {
     stopKey(event);
     const cell = cellAt(state, at.x, at.y);
     if (!cell) return;
-    cell.scrollIntoView({ block: "nearest", inline: "nearest" });
+    showCell(state, at.x, at.y);
     const r = cell.getBoundingClientRect();
     cell.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.left + Math.min(r.width / 2, 40), clientY: r.top + r.height / 2, button: 2 }));
     return;
@@ -2126,7 +2154,7 @@ function selectionKey(state: Live, event: KeyboardEvent, at: Cell, box: Box | nu
   }
   if (event.key === "Backspace" && !event.shiftKey && (event.ctrlKey || event.metaKey)) {
     stopKey(event);
-    cellAt(state, at.x, at.y)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    showCell(state, at.x, at.y);
     return true;
   }
   if (event.key === "." && event.ctrlKey && !event.shiftKey && box) {
@@ -2139,7 +2167,7 @@ function selectionKey(state: Live, event: KeyboardEvent, at: Cell, box: Box | nu
     const now = corners.findIndex((one) => one.x === at.x && one.y === at.y);
     const next = corners[(now + 1) % corners.length]!;
     place(state, box, next);
-    cellAt(state, next.x, next.y)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    showCell(state, next.x, next.y);
     return true;
   }
   if (event.code === "Quote" && event.ctrlKey && !event.metaKey) {

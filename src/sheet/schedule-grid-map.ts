@@ -805,3 +805,12 @@ export function planGridPaste(input: {
     kept,
   };
 }
+
+type Edges = { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
+
+/** How far the card scrolls so a cell sits whole in the part of it that shows; 0 when it already does. */
+export function scrollToSee(cell: Edges, seen: Edges): { x: number; y: number } {
+  const by = (from: number, to: number, low: number, high: number): number =>
+    from < low || to - from > high - low ? from - low : to > high ? to - high : 0;
+  return { x: by(cell.left, cell.right, seen.left, seen.right), y: by(cell.top, cell.bottom, seen.top, seen.bottom) };
+}
