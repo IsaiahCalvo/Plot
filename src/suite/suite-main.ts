@@ -67,7 +67,7 @@ export async function startSuiteLanding(input: Hooks): Promise<void> {
     shown = who;
     // Send when Plot comes online or someone signs in, not on every fresh list.
     const now = next.online && next.email ? next.email : "";
-    if (now && now !== was) void sendShared();
+    if (now && now !== was) void sendShared(true);
     was = now;
   });
   window.addEventListener("online", () => void refreshSuite());
