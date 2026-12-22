@@ -11514,9 +11514,10 @@ function openCreateDialog(template?: string, title?: string, plan: File | null =
   // The open job's folder and name are put back on Cancel: saves go to state.jobFolder.
   if (state.document) {
     createStash = { jobFolder: state.jobFolder, projectName: state.projectName };
-    state.jobFolder = "";
-    state.projectName = "";
   }
+  // It opens empty each time: a name he cancelled came back the next time (#940).
+  state.jobFolder = "";
+  state.projectName = "";
   if (title) {
     state.projectName = title.slice(0, PLOT_NAME_MAX);
     if (!hostedPlot()) state.jobFolder = state.projectName;
