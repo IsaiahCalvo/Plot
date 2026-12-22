@@ -158,7 +158,7 @@ import { walkPageTurns } from "./document/walk-page.ts";
 import { openFieldReview } from "./sheet/field-review.ts";
 import { packPdf } from "./document/pdf-pack.ts";
 import { openWalkReview } from "./sheet/walk-review.ts";
-import { planWalkImport, readWalkFile, settleWalkImport, type WalkFile, type WalkPlan } from "./document/walk-import.ts";
+import { planWalkImport, readWalkFile, settleWalkImport, settleWalkOnLatest, type WalkFile, type WalkPlan } from "./document/walk-import.ts";
 import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, renderPreviewPdf, sheetsForIssue as issuedSheetsInScope, warmIssueReads } from "./document/print.ts";
 import { powerPointFromPdf } from "./document/pptx-export.ts";
 import { dxfOffered, exportPageDxf } from "./sheet/dxf-export.ts";
@@ -7833,7 +7833,9 @@ async function reviewFieldPackage(bytes: Uint8Array, fileName: string, transfer?
   const path = state.openPath;
   if (!current || blocksEdits()) return;
   const [turns, rooms] = await Promise.all([walkPageTurns(bytes), roomsForBlankLocations(current).catch(() => [])]);
-  if (state.document !== current || state.openPath !== path) return;
+  // Still the same job. Plot writes to it by itself too (Tags settling just after it opens, a save): asking for the
+  // very same document here closed the review, or let Accept do nothing, without a word.
+  if (!state.document || state.openPath !== path) return;
   const base = withRoomsFilled(current, rooms);
   const source = pkg.sourceApp === "survey" ? "Survey" : pkg.sourceApp === "walkthru" ? "Walkthru" : pkg.sourceApp === "plot" ? "Plot" : fileName;
   const picks: Record<string, string> = {};
@@ -7847,7 +7849,7 @@ async function reviewFieldPackage(bytes: Uint8Array, fileName: string, transfer?
       onAccept: async (picked) => {
         try {
           await transfer?.beforeSave();
-          if (state.document !== current || state.openPath !== path) return;
+          if (!state.document || state.openPath !== path) return;
           if (await acceptFieldChanges(picked, Boolean(transfer))) transfer?.onSaved();
         } catch (error) {
           sayNow(error instanceof Error ? error.message : String(error), "error");
@@ -7911,7 +7913,7 @@ async function importWalk(): Promise<void> {
     const path = state.openPath;
     const walk = readWalkFile(new Uint8Array(await file.arrayBuffer()));
     await reviewWalk(before, walk, () => path === state.openPath,
-      (plan, source) => landWalk(plan, source, before, path));
+      (plan, source, replan) => landWalk(plan, source, before, path, replan));
   } catch (error) {
     sayNow(error instanceof Error ? error.message : String(error), "error");
   }
@@ -7919,7 +7921,7 @@ async function importWalk(): Promise<void> {
 
 async function reviewWalk(
   before: PlotDocument, walk: WalkFile, isCurrent: () => boolean,
-  accept: (plan: WalkPlan, source: string) => Promise<void>,
+  accept: (plan: WalkPlan, source: string, replan: (document: PlotDocument) => Promise<WalkPlan>) => Promise<void>,
   transferOptions: { warnings?: readonly string[]; newDocumentIn?: string; onNoChanges?: () => void } = {},
 ): Promise<void> {
   const survey = walk.pkg.sourceApp === "survey";
@@ -7935,7 +7937,7 @@ async function reviewWalk(
       source,
       survey,
       newDocumentIn: transferOptions.newDocumentIn,
-      onImport: () => accept(plan, source),
+      onImport: () => accept(plan, source, (document) => planWalkImport(document, walk, picks)),
       onClose: () => {
         canceled = true;
         if (!plan.actions.length) transferOptions.onNoChanges?.();
@@ -8018,10 +8020,10 @@ async function reviewWalkTransfer(): Promise<void> {
       if (before.project.suite?.jobId !== jobId || before.project.suite.projectId !== transfer.projectId) {
         throw new Error("This document moved to a different project. Open the project again.");
       }
-      const isCurrent = () => state.document === before && state.openPath === match.path;
-      await reviewWalk(before, walk, isCurrent, async (plan, source) => {
+      const isCurrent = () => state.document !== null && state.openPath === match.path;
+      await reviewWalk(before, walk, isCurrent, async (plan, source, replan) => {
         await checkSuiteProjectEditor(transfer.projectId, session.user.id);
-        await landWalk(plan, source, before, match.path);
+        await landWalk(plan, source, before, match.path, replan);
         if (saveState.get() === "saved") finishWalkTransfer();
       }, { warnings, onNoChanges: finishWalkTransfer });
       return;
@@ -8110,24 +8112,29 @@ function saveWalkPicks(picks: Record<string, string>): void {
   }
 }
 
-async function landWalk(plan: WalkPlan, source: string, before: PlotDocument, path: string | null): Promise<void> {
+async function landWalk(
+  reviewed: WalkPlan, source: string, beforeReview: PlotDocument, path: string | null,
+  replan: (document: PlotDocument) => Promise<WalkPlan>,
+): Promise<void> {
   if (state.busy || blocksEdits()) return;
-  const checkJob = (): void => {
-    if (state.document !== before || state.openPath !== path || blocksEdits()) {
+  const latest = (): PlotDocument => {
+    if (!state.document || state.openPath !== path || blocksEdits()) {
       throw new Error("The Project changed while the walk was open. Review the walk again to import it.");
     }
+    return state.document;
   };
   state.busy = true;
   plotBusy.set(true);
   try {
     // Let the review paint its spinner before measuring the imported PDFs.
     await afterPaint();
-    checkJob();
-    const after = await settleWalkImport(before, plan, async (underlay) => {
-      await afterPaint();
-      return measureOfUnderlay(underlay);
+    const { before, plan, after } = await settleWalkOnLatest({
+      before: beforeReview, plan: reviewed, latest, replan,
+      measure: async (underlay) => {
+        await afterPaint();
+        return measureOfUnderlay(underlay);
+      },
     });
-    checkJob();
     state.document = after;
     history.checkpoint({ document: after, label: `Import walk ${source}`, pickBefore: before.selection });
     const newSheet = plan.pages.find((page) => page.isNew)?.sheet;
