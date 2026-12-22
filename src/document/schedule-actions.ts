@@ -35,13 +35,8 @@ export function printedTitle(kind: string): string {
 
 function patchingSections(document: PlotDocument, on: boolean): PlotDocument["sections"] {
   return buildPatchingScheduleOn({
-    sections: document.sections,
-    devices: document.devices,
-    stencil: document.stencil,
+    ...document,
     projectName: document.project.name,
-    closets: document.closets,
-    closetFloorRules: document.closetFloorRules,
-    riser: document.riser,
   }, on) as PlotDocument["sections"];
 }
 

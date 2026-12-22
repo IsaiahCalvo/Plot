@@ -470,14 +470,27 @@ export function schedulePageItems(layout: ScheduleLayout, pageIndex: number, tit
   items.push({ kind: "rule", x1: x0, y1: y, x2: right, y2: y, heavy: true });
   const columnBreaks: { y0: number; y1: number; band: boolean; span?: readonly number[] }[] = [{ y0: layout.top, y1: y, band: false }];
   let stripe = false;
+  let tinted: boolean[] = [];
   for (const line of page.lines) {
     if (line.kind === "band") {
       items.push({ kind: "fill", x: x0, y, w: right - x0, h: line.h, color: BAND_FILL });
+      // The row above a heading closes with a line, as every row does (KAL-973). Under the header its own rule is there.
+      if (line !== page.lines[0]) items.push({ kind: "rule", x1: x0, y1: y, x2: right, y2: y });
       words(line, y);
       stripe = false;
     } else {
-      if (stripe || line.kind === "total") {
-        items.push({ kind: "fill", x: x0, y, w: right - x0, h: line.h, color: line.kind === "total" ? TOTAL_FILL : ROW_FILL });
+      if (line.kind === "total") {
+        items.push({ kind: "fill", x: x0, y, w: right - x0, h: line.h, color: TOTAL_FILL });
+      } else {
+        // A merged run keeps its first row's tint all the way down, so it reads as one cell with no stripes in it (KAL-973).
+        tinted = lefts.map((_, col) => (line.merged[col] ? tinted[col] ?? stripe : stripe));
+        for (let col = 0; col < tinted.length; col += 1) {
+          if (!tinted[col]) continue;
+          const from = col;
+          while (tinted[col + 1]) col += 1;
+          const end = lefts[col]! + layout.widths[col]!;
+          items.push({ kind: "fill", x: lefts[from]!, y, w: end - lefts[from]!, h: line.h, color: ROW_FILL });
+        }
       }
       stripe = !stripe;
       // A merged cell keeps its top open, so the run reads as one cell.

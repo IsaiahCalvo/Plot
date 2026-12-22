@@ -1637,14 +1637,17 @@
   position: absolute;
   left: 100%;
   top: 0;
-  /* As it prints (print-device-status.ts): a 0.18 in ring just off the corner, a 10 pt letter. */
-  width: 0.18in;
+  /* As it prints (print-device-status.ts): a 0.18 in ring just off the corner, a 10 pt letter.
+     Two letters (OF, RP) stretch it away from the symbol, its near end where the ring's is. */
+  min-width: 0.18in;
+  width: max-content;
   height: 0.18in;
-  transform: translate(-35%, -65%);
+  padding: 0 0.035in;
+  transform: translate(-0.063in, -65%);
   display: grid;
   place-items: center;
   border: 1px solid var(--paper-ink);
-  border-radius: 50%;
+  border-radius: 0.09in;
   background: var(--paper);
   color: var(--paper-ink);
   font: 400 0.139in / 1 var(--font-paper);

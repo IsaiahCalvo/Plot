@@ -4,7 +4,7 @@ import { cablePartText, type CableType } from "./cable-types.ts";
 import type { Labeling, LegendSymbol, TypicalIndexRow } from "./front-data.ts";
 import type { SymbolStyle } from "./plan-symbols.ts";
 import type { FigureLook } from "./figure-look.ts";
-import { STATUS_LEGEND, STATUS_MARK, type DeviceStatus } from "./device-status.ts";
+import { STATUS_LEGEND, STATUS_MARK, statusMarkRing, statusMarkWidthIn, type DeviceStatus } from "./device-status.ts";
 import { DORI_PURPOSES, DORI_TONE, type ViewPurpose } from "./view-cone.ts";
 import { PATHWAY_WORD, type PathwayKind } from "./pathways.ts";
 import { fitName, FRONT_PAD_IN, heading, lineIn, rule, text, widthOf, wrap, type Column, type FrontItem } from "./front-layout-kit.ts";
@@ -279,7 +279,8 @@ function statusRows(out: FrontItem[], marks: readonly DeviceStatus[], x: number,
     if (status === "remove") {
       out.push({ kind: "rule", x1: cx - r, y1: cy - r, x2: cx + r, y2: cy + r, weight: 0.012 }, { kind: "rule", x1: cx - r, y1: cy + r, x2: cx + r, y2: cy - r, weight: 0.012 });
     } else {
-      out.push({ kind: "circle", cx, cy, r }, text(cx, cy + (body / 72) * 0.35, STATUS_MARK[status], body, true, "middle"));
+      const markW = statusMarkWidthIn(widthOf(STATUS_MARK[status], body, true), r * 2);
+      out.push(markW > r * 2 ? { kind: "ring", points: statusMarkRing(cx, cy, markW, r * 2), weight: 0.012 } : { kind: "circle", cx, cy, r }, text(cx, cy + (body / 72) * 0.35, STATUS_MARK[status], body, true, "middle"));
     }
     out.push(text(x + 0.95, cy + (body / 72) * 0.35, fitName(STATUS_LEGEND[status], w - 1.05, body), body));
     y += 0.42;

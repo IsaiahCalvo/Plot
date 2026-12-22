@@ -278,6 +278,8 @@ import {
   isPatchingSheet,
   parsePatchingTableStyle,
   patchingInSet,
+  patchingWants,
+  PATCHING_KEY_PREFIX,
   PatchingClashError,
   snapshotPatching,
   type PatchingClashResolution,
@@ -1784,13 +1786,8 @@ function hasPatchingSheets(document: PlotDocument): boolean {
  */
 function patchingSectionsOf(document: PlotDocument, on: boolean): PlotDocument["sections"] {
   return buildPatchingScheduleOn({
-    sections: document.sections,
-    devices: document.devices,
-    stencil: document.stencil,
+    ...document,
     projectName: document.project.name,
-    closets: document.closets,
-    closetFloorRules: document.closetFloorRules,
-    riser: document.riser,
   }, on) as PlotDocument["sections"];
 }
 
@@ -1805,13 +1802,8 @@ function withPatchingSheets(document: PlotDocument): PlotDocument {
   return {
     ...document,
     sections: buildPatchingScheduleOn({
-      sections: document.sections,
-      devices: document.devices,
-      stencil: document.stencil,
+      ...document,
       projectName: document.project.name,
-      closets: document.closets,
-      closetFloorRules: document.closetFloorRules,
-      riser: document.riser,
     }, on) as PlotDocument["sections"],
   };
 }
@@ -1821,13 +1813,8 @@ function buildPatchingOn(document: PlotDocument, now?: Date): PlotDocument {
     ...document,
     project: { ...document.project, updatedAt: nowIso(now) },
     sections: buildPatchingScheduleOn({
-      sections: document.sections,
-      devices: document.devices,
-      stencil: document.stencil,
+      ...document,
       projectName: document.project.name,
-      closets: document.closets,
-      closetFloorRules: document.closetFloorRules,
-      riser: document.riser,
     }) as PlotDocument["sections"],
   });
 }
@@ -2918,18 +2905,28 @@ function boardInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
  */
 function patchingRideInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (pagesHeld > 0 || after === before || onlyPlacesMoved(before, after)) return after;
-  return patchingRideSettled(after);
+  // `patchingInStep` counted the rows before the step's cables were made, so they are counted again only when those changed.
+  return patchingRideSettled(after, after.cableRuns !== before.cableRuns || after.cableTypes !== before.cableTypes || after.typicals !== before.typicals);
 }
 
-function patchingRideSettled(after: PlotDocument): PlotDocument {
+/** The Patching Schedule's own Sheets in the set, a page he detached counted with them (`reconcilePages` leaves it be). */
+function patchingPageCount(document: PlotDocument): number {
+  const own = (sheet: Sheet): boolean => isPatchingSheet(sheet) || (sheet.detachedFrom?.key ?? "").startsWith(PATCHING_KEY_PREFIX);
+  return document.sections.reduce((sum, section) => sum + section.sheets.filter(own).length, 0);
+}
+
+function patchingRideSettled(after: PlotDocument, recount = true): PlotDocument {
   const ride = patchingRide(after);
   const own = hasPatchingSheets(after);
   const now = ride?.key ?? null;
   const marked = patchingMarkedKeys(after.sections);
   const moves = (ride !== null) === own && (own || patchingInSet(after));
   const named = marked.length === (now === null ? 0 : 1) && (marked[0] ?? null) === now;
-  if (!moves && named) return after;
-  const next = moves ? { ...after, sections: patchingSectionsOf(after, ride === null) } : after;
+  // A second jack's cable is a row of its own and is only there once the step's cables are (`runsInStep`), so its
+  // D Sheets are counted again here. Counted before, an outlet job printed 81 of its 127 rows (KAL-973).
+  const repage = moves || (recount && own && ride === null && patchingPageCount(after) !== patchingWants(after).length);
+  if (!repage && named) return after;
+  const next = repage ? { ...after, sections: patchingSectionsOf(after, ride === null) } : after;
   // The Sheet marked as carrying it is not the one it rides now: each Sheet's name and mark follow.
   return named ? next : settlingPatching(now, () => withPatchingHost(next, [...marked, now]));
 }
