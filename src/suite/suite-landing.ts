@@ -10,6 +10,7 @@ import { icon } from "../shell/icons.ts";
 import { canEdit, type ElsewhereJob, type SuiteProject } from "./suite-jobs.ts";
 import { inviteRoleWords, inviteStatusDetail, inviteStatusWord, type ProjectInvite, type ProjectInviteRole } from "./suite-invites.ts";
 import type { SuiteState } from "./suite-account.ts";
+import { SURVEY_ORIGIN, WALKTHRU_ORIGIN } from "./suite-config.ts";
 
 export type SuiteDialog =
   | { kind: "sign-in"; email: string; error: string; busy: boolean; provider?: "google" | "azure" }
@@ -116,6 +117,13 @@ function behindHtml(dialog: Extract<SuiteDialog, { kind: "behind" }>): string {
     </div>`;
 }
 
+/**
+ * One Kal Voe account opens all three apps, so Plot sends people to the pages that already make an account and
+ * reset a password, in a new tab, so an open job stays open (KAL-974).
+ */
+const CREATE_ACCOUNT_URL = `${SURVEY_ORIGIN}/?signup=1`;
+const FORGOT_PASSWORD_URL = `${WALKTHRU_ORIGIN}/auth?view=forgot`;
+
 function signInHtml(dialog: Extract<SuiteDialog, { kind: "sign-in" }>): string {
   const off = dialog.busy ? "disabled" : "";
   return `
@@ -147,6 +155,7 @@ function signInHtml(dialog: Extract<SuiteDialog, { kind: "sign-in" }>): string {
               <button type="button" class="p-btn" data-suite-cancel ${off}>Cancel</button>
               <button type="submit" class="p-btn is-primary" ${off}>${dialog.busy && !dialog.provider ? "Signing in…" : "Sign in"}</button>
             </div>
+            <p class="field-hint">No Kal Voe account yet? <a href="${CREATE_ACCOUNT_URL}" target="_blank" rel="noreferrer">Create one</a> · <a href="${FORGOT_PASSWORD_URL}" target="_blank" rel="noreferrer">Forgot password?</a></p>
             <p class="field-hint"><a href="https://kalvoe.com/privacy" target="_blank" rel="noreferrer">Privacy</a> · <a href="https://kalvoe.com/terms" target="_blank" rel="noreferrer">Terms</a> · <a href="https://kalvoe.com/docs/plot" target="_blank" rel="noreferrer">Docs</a></p>
           </div>
         </form>
