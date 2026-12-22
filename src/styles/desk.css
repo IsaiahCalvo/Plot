@@ -238,6 +238,9 @@
   position: absolute;
   top: 0;
   bottom: 0;
+  /* To the next whole pixel: the canvas over it is its own layer, drawn out to one, so at most zooms the
+     sheet's margins stopped a pixel short of it, a notch at both bottom corners. */
+  bottom: calc(100% - round(up, 100%, 1px));
   left: -1.515%;
   right: -1.515%;
   background: var(--paper);

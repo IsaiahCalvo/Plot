@@ -8,7 +8,7 @@ import { editPromptText, isEditTool, type EditTool, type NewEditTool } from "./e
 import { editSession, promptNow } from "./edit-state.ts";
 import type { Device } from "../document/device.ts";
 import { constrainSegmentTo15, distance, samePoint, MIN_SEGMENT_IN, type Point } from "../document/geom.ts";
-import { isLayerHidden, isDeviceHidden, isShapeHidden } from "../document/layers.ts";
+import { isLayerHidden, isLayerLocked, isDeviceHidden, isShapeHidden } from "../document/layers.ts";
 import type { PlotSelection, Sheet } from "../document/model.ts";
 import { selectionItems, type PickItem } from "../document/select.ts";
 
@@ -1204,7 +1204,7 @@ export function renderShapeHandlesHtml(input: { sheet: Sheet; selection: PlotSel
   const items = selectionItems(input.selection);
   const view = viewportBoxInches(input.sheet);
   const zoom = input.zoom ?? 1;
-  const picked = items.length === 1 && items[0]!.kind === "shape" ? input.sheet.shapes.find((shape) => shape.id === items[0]!.id && !shape.wipeout && !isLayerHidden(input.sheet.layerStates, shape.layerId)) : undefined;
+  const picked = items.length === 1 && items[0]!.kind === "shape" ? input.sheet.shapes.find((shape) => shape.id === items[0]!.id && !shape.wipeout && !isLayerHidden(input.sheet.layerStates, shape.layerId) && !isLayerLocked(input.sheet.layerStates, shape.layerId)) : undefined;
   const handles = picked ? svgForHandles(picked, input.pxPerIn, zoom).replace('<g class="handle-layer"', `<g class="handle-layer" data-shape-id="${escapeAttr(picked.id)}"`) : "";
   return `<svg class="shape-layer shape-handles" data-shape-handles viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${handles}</svg>`;
 }

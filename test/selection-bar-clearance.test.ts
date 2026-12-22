@@ -29,4 +29,9 @@ describe("selection bar clearance", () => {
     expect(css("../src/styles/draw.css").match(/\n\.opacity-pill \{[^}]*}/)?.[0]).toContain("top: calc(var(--sp-2) + 30px + var(--sp-15));");
     expect(css("../src/styles/edit-mode.css")).toContain(".region-canvas-top:has(.mode-strip) :is(.toast-stack, .opacity-pill)");
   });
+
+  it("sets the chip of hidden things above the dock, not over its first tools (KAL-972)", () => {
+    const css = readFileSync(new URL("../src/styles/draw.css", import.meta.url), "utf8");
+    expect(css.match(/\n\.object-iso-chip \{[^}]*}/)?.[0]).toContain("bottom: calc(var(--dock-gap) + var(--h-dock) + var(--sp-2));");
+  });
 });

@@ -1892,10 +1892,12 @@ html.is-copy-drag * {
 }
 
 /* Show only these / Hide these (object-isolate-ui.ts): the plan-changes chip's look, on the desk's
-   frame at the bottom left, clear of that chip, the Page tabs and the dock, and still under a zoom. */
+   frame at the bottom left, clear of that chip, the Page tabs and the dock, and still under a zoom.
+   Above the dock's own height: with a side panel open the dock runs under this corner, and the chip
+   covered its first tools (KAL-972). */
 .object-iso-chip {
   position: absolute;
-  bottom: var(--sp-3, 12px);
+  bottom: calc(var(--dock-gap) + var(--h-dock) + var(--sp-2));
   left: var(--sp-3, 12px);
   z-index: 9;
   display: flex;
