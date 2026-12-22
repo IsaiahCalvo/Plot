@@ -2,7 +2,7 @@ import { floorLabel } from "./floor-label.ts";
 import type { Sheet } from "./sheet.ts";
 
 const HAS_FLOOR_WORD_RE =
-  /\b(floor|fl\.?|level|lvl|mezzanine|basement|roof|ground|site|penthouse|p\d+|m\d+|b\d+)\b/i;
+  /\b(floors?|fl\.?|levels?|lvl|mezzanine|basement|roof|ground|site|penthouse|p\d+|m\d+|b\d+)\b/i;
 
 /**
  * Site line for a Sheet's title block (desk and Issue PDF): an explicit Site

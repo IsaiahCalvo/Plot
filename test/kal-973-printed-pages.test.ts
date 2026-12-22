@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
+import { createProject, parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
+import { frontItems } from "../src/document/front-layout.ts";
+import { titleBlockDrawingTitleText } from "../src/document/title-block-place.ts";
+import { legendUnderRule } from "../src/document/typical-gen-input.ts";
+import { planFloorName } from "../src/document/riser/riser-words.ts";
 import { deviceField } from "../src/document/device.ts";
 import { statusMarkRing, statusMarkWidthIn } from "../src/document/device-status.ts";
 import { isPatchingSheet, patchingLinesOf, patchingPagesOf } from "../src/document/patching.ts";
@@ -81,5 +85,42 @@ describe("a riser row close to its closet's feed", () => {
     const intoTrunk = paths.filter((path) => path.trace?.kind === "group" && path.segments.some((segment) => segment.kind === "C"));
     expect(intoTrunk.length).toBeGreaterThan(0);
     for (const path of intoTrunk) expect(path.segments.at(-1)!.kind).toBe("C");
+  });
+});
+
+describe("names on the pages of a job with several buildings", () => {
+  it("reads no one floor off the title of a Sheet of several floors", () => {
+    for (const title of ["Lindenwood Basement and Levels 1 and 2", "Lindenwood Levels 3, 4 and 5", "Basement & First Floor Plan", "Ground Floor / Mezzanine"]) expect(planFloorName(title)).toBeNull();
+    expect(planFloorName("Ground Floor Plan")).toBe("Ground Floor");
+    expect(planFloorName("Basement Plan")).toBe("Basement");
+    expect(planFloorName("Second Floor Plan")).toBe("2nd Floor");
+  });
+
+  it("adds no floor to a title that names its levels", () => {
+    const sheet = { kind: "plan" as const, name: "Lindenwood Levels 3, 4 and 5", building: "Lindenwood Elementary", wing: "", buildingFloor: 2, titleBlock: { drawingTitle: "Lindenwood Levels 3, 4 and 5" } };
+    expect(titleBlockDrawingTitleText(sheet as Parameters<typeof titleBlockDrawingTitleText>[0])).toBe("Lindenwood Levels 3, 4 and 5");
+  });
+
+  it("prints each building's whole name over its count on the Legend", () => {
+    const names = ["Lindenwood Elementary", "Harbor St Bldg 1", "Harbor St Bldg 2", "Mill Square", "Northfield East Middle"];
+    let doc = act(createProject({ name: "Five schools" }), { type: "createFrontSheets" });
+    names.forEach((building, at) => {
+      doc = act(doc, { type: "createSheet", section: "B", buildingFloor: 1 });
+      const id = `B${at + 1}`;
+      doc = act(doc, { type: "setSheetBuilding", sheetId: id, building });
+      doc = act(doc, { type: "dropDevice", sheetId: id, blockId: "block-c", xIn: 4, yIn: 3 });
+    });
+    const words = frontItems(doc, allSheets(doc).find((sheet) => sheet.kind === "legend")!).flatMap((item) => (item.kind === "text" ? [item.text] : []));
+    expect(words.filter((word) => /^(Lin|Har|Mill|Nor).*\.\.\.$/.test(word))).toEqual([]);
+    for (const word of ["Lindenwood", "Elementary", "Northfield"]) expect(words.join("|")).toContain(word);
+  });
+});
+
+describe("the key to a cable label", () => {
+  it("uses the letters the label prints with", () => {
+    const legend = ["Cable Label:", "xx-Floor Number", "yy-Device Number"];
+    expect(legendUnderRule(legend, [{ label: "DS-xx-yy" }], [{ label: "DS-yy-zz" }])).toEqual(["Cable Label:", "yy-Floor Number", "zz-Device Number"]);
+    expect(legendUnderRule(legend, [{ label: "DS-xx-yy" }], [{ label: "DS-xx-yy" }])).toEqual(legend);
+    expect(legendUnderRule(legend, [{ label: "D-xx-yy" }, { label: "D-xx-yy" }, { label: "IC-xx" }], [{ label: "D-yy-zz" }, { label: "D-yy-zz" }, { label: "IC-xx" }])).toEqual(legend);
   });
 });
