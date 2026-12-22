@@ -65,11 +65,14 @@ describe("first use, in the browser", () => {
     await server?.stop();
   });
 
-  it("the empty home shows New Project right under its words", async () => {
+  // Survey's empty Home (KAL-907 round 5) says it in one line; the way to start is New / Import in the page head.
+  it("the empty home says so, and New / Import on the same screen starts a job", async () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(server.baseUrl, { waitUntil: "networkidle" });
-    const start = page.locator(".landing-empty [data-landing-start='create']");
-    await expect.poll(() => start.isVisible()).toBe(true);
+    await expect.poll(() => page.locator(".home-empty .home-empty-line").textContent()).toBe("No documents yet");
+    const start = page.locator("[data-empty-create]:visible");
+    await expect.poll(() => start.count()).toBe(1);
+    expect((await start.textContent())?.trim()).toBe("New / Import");
     await start.click();
     await page.click("[data-home-blank]");
     await expect.poll(() => page.locator("#job-folder").isVisible()).toBe(true);

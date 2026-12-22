@@ -408,6 +408,15 @@ describe("Cloudflare Pages static hosting parity", () => {
     expect(redirects).toMatch(/^\/\*\s+\/index\.html\s+200$/m);
   });
 
+  it("answers a missing /assets/ file with a 404 page of its own, not the app's page", () => {
+    // Pages looks for the nearest 404.html up from the file that isn't there, before the _redirects fallback.
+    const page = readFileSync("public/assets/404.html", "utf8");
+    expect(page).toContain("File not found");
+    expect(page).not.toMatch(/<script|id="app"/);
+    // One at the top would also turn /teams and every other address into a 404.
+    expect(existsSync("public/404.html")).toBe(false);
+  });
+
   it("keeps vercel.json intact and documents Cloudflare Pages deploy settings", () => {
     const vercel = JSON.parse(readFileSync("vercel.json", "utf8"));
     expect(vercel.git?.deploymentEnabled).toBe(false);

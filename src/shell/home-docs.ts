@@ -175,8 +175,8 @@ export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" 
   const name = docName(plot);
   const damaged = Boolean(plot.damage);
   const path = esc(plot.path);
-  const row = (glyph: Parameters<typeof icon>[0] | null, label: string, attr: string, danger = false) =>
-    `<button type="button" role="menuitem" class="home-menu-item${danger ? " is-danger" : ""}" ${attr}>${glyph ? icon(glyph, 14) : '<span class="home-menu-gap" aria-hidden="true"></span>'}<span>${label}</span></button>`;
+  const row = (glyph: Parameters<typeof icon>[0], label: string, attr: string, danger = false) =>
+    `<button type="button" role="menuitem" class="home-menu-item${danger ? " is-danger" : ""}" ${attr}>${icon(glyph, 14)}<span>${label}</span></button>`;
   const onDevice = !plot.share?.suite?.projectId;
   const items = [
     row("sDoc", "Details", `data-home-details="${path}"`).replace('class="home-menu-item"', 'class="home-menu-item home-phone-only"'),
@@ -185,7 +185,7 @@ export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" 
     damaged ? "" : row("sDuplicate", "Duplicate", `data-home-duplicate="${path}"`),
     row("sTag", (plot.labels ?? []).length ? "Edit labels…" : "Add label…", `data-home-labels="${esc(markKey(plot))}"`),
     damaged ? "" : row("sDownload", "Download", `data-home-download="${path}"`),
-    damaged ? "" : (["survey", "walkthru"] as const).map((target) => row(null, `Send to ${target === "survey" ? "Survey" : "Walkthru"}`, `data-home-send="${target}" data-path="${path}"`)).join(""),
+    damaged ? "" : (["survey", "walkthru"] as const).map((target) => row(target === "survey" ? "sendSurvey" : "sendWalkthru", `Send to ${target === "survey" ? "Survey" : "Walkthru"}`, `data-home-send="${target}" data-path="${path}"`)).join(""),
     input.suite && !damaged ? row("sShare", "Share", `data-suite-share="${path}"`) : "",
     damaged ? "" : row("sMoveTo", "Move to project…", `data-home-move="${path}"`),
     damaged ? "" : row("sCopy", "Copy to project…", `data-home-copy="${path}"`),
