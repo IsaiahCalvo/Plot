@@ -9,6 +9,7 @@ import { parsePlot, type PlotDocument } from "../src/document/model.ts";
 import { PdfPageBuilder } from "../src/document/pdf-write.ts";
 import { drawViewCones } from "../src/document/print-view-cones.ts";
 import { allSheets } from "../src/document/sheet.ts";
+import { renderViewConeLayerHtml } from "../src/sheet/view-cone-layer.ts";
 import { cameraOptics, deviceViewCone } from "../src/document/view-cone-resolve.ts";
 
 const demo = (): PlotDocument => parsePlot(readFileSync("src/demo/demo-job.json", "utf8"));
@@ -51,6 +52,19 @@ describe("view cones in a job", () => {
       expect(optics.heightM).toBeGreaterThan(2);
     }
     expect(deviceViewCone(document, sheetOf(document, "B1"), camera(document, "C-1-01"))).not.toBeNull();
+  });
+
+  it("paints a dragged camera's cone apart from the rest, and keeps the layer when it was the only one (KAL-972)", () => {
+    const document = demo();
+    const base = sheetOf(document, "B1");
+    const sheet = { ...base, layerStates: [...(base.layerStates ?? []).filter((item) => item.layerId !== LAYER_VIEW_CONES), { layerId: LAYER_VIEW_CONES, hidden: false, locked: false }] };
+    const cones = (extra: object): string[] => [...new Set([...renderViewConeLayerHtml({ document, sheet, pxPerIn: 96, ...extra }).matchAll(/data-cone-device="([^"]+)"/g)].map((hit) => hit[1]!))];
+    const id = camera(document, "C-1-01").id;
+    const all = cones({});
+    expect(all).toContain(id);
+    expect(cones({ only: new Set([id]) })).toEqual([id]);
+    expect(cones({ skip: new Set([id]) })).toEqual(all.filter((one) => one !== id));
+    expect(renderViewConeLayerHtml({ document, sheet, pxPerIn: 96, skip: new Set(all) })).toContain("data-view-cone-layer");
   });
 
   it("saves heading, zoom and purpose in the PLT and reads them back", () => {

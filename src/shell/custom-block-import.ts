@@ -2,12 +2,25 @@ import { parseCustomArt, SYMBOL_IMAGE_PIXELS, type CustomArt } from "../document
 import { IMAGE_EXTENSIONS, normalizePlanImage } from "../document/image-normalize.ts";
 import type { PlotAction } from "../document/model.ts";
 import { visioStencilBlocks } from "../document/visio-stencil-import.ts";
+import { showTile } from "../sheet/block-new.ts";
 
 export const BLOCK_FILE_ACCEPT = ".vssx,.vsx,.dxf,.dwg,.svg";
 export const BLOCK_IMAGE_ACCEPT = IMAGE_EXTENSIONS.map((extension) => `.${extension}`).join(",");
 
 export function customBlock(name: string, customArt: CustomArt, category = "Custom Blocks"): PlotAction {
   return { type: "addBlock", name, category, figure: "equipment", prefix: "EQ", customArt };
+}
+
+/** What the import says: the Block by name, as New Block does, or how many came in. */
+export function importedWords(actions: readonly PlotAction[]): string {
+  const first = actions[0];
+  return actions.length === 1 && first?.type === "addBlock" ? `Block ${first.name} added. Drag it onto the plan` : `${actions.length} Blocks added. Drag them onto the plan`;
+}
+
+/** The first one's tile, once the list is painted: it lands at the foot of a long list, out of sight. */
+export function showImported(actions: readonly PlotAction[]): void {
+  const first = actions[0];
+  if (first?.type === "addBlock") requestAnimationFrame(() => showTile(first.name));
 }
 
 export async function importBlockFile(file: File, picks: readonly string[] = [], category?: string, existingNames: readonly string[] = []): Promise<PlotAction[]> {
@@ -17,7 +30,7 @@ export async function importBlockFile(file: File, picks: readonly string[] = [],
   const { cadBlocks } = await import("../document/cad-block-import.ts");
   const source = await cadBlocks(file.name, bytes);
   const names = picks.length ? [...new Set(picks)] : source.names;
-  if (!names.length) throw new Error("The file has no named blocks.");
+  if (!names.length) throw new Error("This file has no named Blocks to import");
   return names.map((name) => customBlock(name, source.art(name), category ?? "Imported CAD"));
 }
 

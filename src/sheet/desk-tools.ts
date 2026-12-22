@@ -137,7 +137,7 @@ import {
   type DrawCommit,
   type DeskTool,
 } from "./draw-ui.ts";
-import { deviceFrameBox, markPrehighlight, paintedDeviceBox, paintPickOverlay } from "./select-ui.ts";
+import { deviceFrameBox, markPrehighlight, paintedDeviceBox, paintPickOverlay, renderResizeDialogHtml } from "./select-ui.ts";
 import { viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { viewportInchesFromClient } from "./desk.ts";
 import { bindTrimHover } from "./trim-hover.ts";
@@ -418,36 +418,9 @@ export function bindUnderlay(input: {
   const showResizeDialog = (kind: "block" | "ratio", deviceId?: string): void => {
     input.root.querySelector("[data-resize-dialog]")?.remove();
     const host = document.createElement("div");
-    if (kind === "ratio") {
-      host.innerHTML = `
-        <div class="dialog-backdrop" data-resize-dialog>
-          <div class="dialog" role="dialog" aria-modal="true">
-            <h2>Resize this Page by ratio</h2>
-            <p>Blocks and Annotations scale. Title block, Keynotes, and Underlay stay put.</p>
-            <label>Ratio <input data-resize-ratio data-kind="number" value="2" inputmode="decimal" /></label>
-            <div class="dialog-actions">
-              <button type="button" class="secondary" data-resize-cancel>Cancel</button>
-              <button type="button" data-resize-apply="ratio">Apply</button>
-            </div>
-          </div>
-        </div>`;
-    } else {
-      host.innerHTML = `
-        <div class="dialog-backdrop" data-resize-dialog>
-          <div class="dialog" role="dialog" aria-modal="true">
-            <h2>Resize this Block on this Page</h2>
-            <p>Every drop of that Block on this Page changes size. New drops still use the Block default.</p>
-            <div class="resize-fields">
-              <label>Width (in) <input data-resize-width data-kind="number" value="2" inputmode="decimal" /></label>
-              <label>Height (in) <input data-resize-height data-kind="number" value="2" inputmode="decimal" /></label>
-            </div>
-            <div class="dialog-actions">
-              <button type="button" class="secondary" data-resize-cancel>Cancel</button>
-              <button type="button" data-resize-apply="block">Apply</button>
-            </div>
-          </div>
-        </div>`;
-    }
+    // It opens on the size the Block is now, so Apply alone changes nothing.
+    const at = liveDevices().find((device) => device.id === deviceId)?.placement;
+    host.innerHTML = renderResizeDialogHtml({ kind, ...(at?.kind === "placed" ? { widthIn: at.widthIn, heightIn: at.heightIn } : {}) });
     const dialog = host.firstElementChild;
     if (!(dialog instanceof HTMLElement)) {
       return;
@@ -459,7 +432,7 @@ export function bindUnderlay(input: {
         dialog.remove();
       }
     });
-    dialog.querySelector("[data-resize-apply]")?.addEventListener("click", () => {
+    const apply = (): void => {
       if (kind === "ratio") {
         const field = dialog.querySelector<HTMLInputElement>("[data-resize-ratio]");
         input.onResizeRatio?.(Number(field?.value));
@@ -469,6 +442,13 @@ export function bindUnderlay(input: {
         input.onResizeBlock?.(deviceId, width, height);
       }
       dialog.remove();
+    };
+    dialog.querySelector("[data-resize-apply]")?.addEventListener("click", apply);
+    // Esc shuts it and Enter applies it, as every other dialog (block-swap-ui.ts): Esc used to go
+    // through to the plan, dropped the pick there and left the dialog up.
+    dialog.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); dialog.remove(); }
+      if (event.key === "Enter" && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); event.stopPropagation(); apply(); }
     });
   };
 

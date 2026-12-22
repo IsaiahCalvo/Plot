@@ -8,7 +8,7 @@ import { pageDxf } from "./document/dxf-page.ts";
 import { isUuid } from "./document/suite-link.ts";
 import { paintAnnotationStyles } from "./shell/contracts.ts";
 import { installFillStyleListeners } from "./shell/fill-style-bind.ts";
-import { imageBlock, importBlockFile } from "./shell/custom-block-import.ts";
+import { imageBlock, importBlockFile, importedWords, showImported } from "./shell/custom-block-import.ts";
 import { frontOf } from "./document/front-matter.ts";
 import { isNightly } from "./document/nightly.ts";
 import { companyLabor, jobEstimate } from "./document/labor/table.ts";
@@ -211,7 +211,7 @@ import { repaintViewCones } from "./sheet/view-cone-layer.ts";
 import { repaintRanges } from "./sheet/range-layer.ts";
 import { pathwayDrawAction, pathwayDrawnStatus } from "./sheet/pathway-command.ts";
 import { editPathwayOn } from "./document/pathway-actions.ts";
-import { holdOverRuns, repaintPathways } from "./sheet/pathway-layer.ts";
+import { holdOverRuns, repaintPathways, previewDeviceDrag } from "./sheet/pathway-layer.ts";
 import { PX_PER_IN } from "./sheet/camera.ts";
 import { keepScroll } from "./shell/keep-scroll.ts";
 import { holdStill } from "./shell/hold-still.ts";
@@ -5688,7 +5688,8 @@ function bind(): void {
           // A frame of the turn paints the cone; the release is the one undo step.
           dragPreview(`drag:camera-turn:${deviceId}`, { type: "setDeviceView", deviceId, view: { headingDeg } }, "Turn camera");
           const sheet = state.selectedSheetId ? findSheet(state.document, state.selectedSheetId) : null;
-          if (sheet) repaintViewCones({ document: state.document, sheet, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id) });
+          // The symbol turns with its view, as the Rotate handle turns both, so the release moves nothing.
+          if (sheet && !paintFrameInPlace(lightDrag?.base ?? state.document, sheet.id)) repaintViewCones({ document: state.document, sheet, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id) });
         } catch (error) {
           setStatus(error instanceof Error ? error.message : "Plot can't turn that camera", "error");
         }
@@ -6409,7 +6410,7 @@ document.addEventListener("change", (event) => {
         ? [await imageBlock(file, file.name.replace(/\.[^.]+$/, "") || "Image")]
         : await importBlockFile(file, [], undefined, before.stencil.blocks.map((block) => block.name));
       if (state.document !== before || blocksEdits()) throw new Error("The job changed. Pick the file again.");
-      runSheetEdit(actions, "Import custom blocks", `Imported ${actions.length} ${actions.length === 1 ? "block" : "blocks"}`);
+      if (runSheetEdit(actions, "Import Blocks", importedWords(actions))) showImported(actions);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not import blocks.", "error");
       render();
@@ -6465,7 +6466,7 @@ async function placeUnderlay(file: File): Promise<void> {
     if (route === "visio-stencil") {
       const actions = await importBlockFile(file, [], undefined, documentAtStart.stencil.blocks.map((block) => block.name));
       checkTarget();
-      runSheetEdit(actions, "Import Visio stencil", `Imported ${actions.length} blocks`);
+      if (runSheetEdit(actions, "Import Visio stencil", importedWords(actions))) showImported(actions);
       return;
     }
     if (route === "visio-plan") {
@@ -10447,6 +10448,12 @@ async function resizeDevice(deviceId: string, widthIn: number, heightIn: number,
     const sheet = selectedSheet();
     // Only its own tag moves under the drag; the others settle on the release.
     if (sheet && state.document) repaintPickFrame(sheet, state.document, new Set([deviceId]));
+    // Its middle moves as a corner is pulled, and its view and its cable go from the middle.
+    const base = lightDrag?.base ?? state.document;
+    const was = base?.devices.find((item) => item.id === deviceId)?.placement;
+    if (base && state.document && sheet && was?.kind === "placed" && center) {
+      previewDeviceDrag({ document: base, sheet: findSheet(base, sheet.id) ?? sheet, ids: [deviceId], dxIn: center.xIn - was.xIn, dyIn: center.yIn - was.yIn, moved: state.document, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id) });
+    }
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't resize that Block", "error");
     render();

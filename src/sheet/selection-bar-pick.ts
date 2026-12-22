@@ -115,6 +115,11 @@ export function planPickElements(desk: Element): Element[] {
   return [...desk.querySelectorAll(".device-mark.is-selected, .shape-mark.is-selected, [data-shape-handles] > .handle-layer, [data-resize-layer] > *")];
 }
 
+/** A picked camera's or radio's turn handle, out along its view: the bar keeps off it, but sits by the mark. */
+export function turnHandleElements(desk: Element): Element[] {
+  return [...desk.querySelectorAll("circle[data-cone-handle], circle[data-range-handle]")];
+}
+
 /** Reuse the preferred spot if it is clear, else try the free strips beside the pick. */
 export function unobstructedBarSpot(
   preferred: { left: number; top: number }, view: Box, protectedBoxes: readonly Box[], w: number, h: number, gap: number,

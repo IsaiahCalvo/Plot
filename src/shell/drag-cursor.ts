@@ -14,7 +14,7 @@
  */
 
 /** A drag under way: the cursor is grabbing everywhere. */
-export const DRAG_MARKS = ".is-lifted, body > .device-ghost, body > .lib-ghost, body > .sheet-drag-ghost, .device-drag-layer, .device-mark.is-dragging, .marker-mark.is-dragging";
+export const DRAG_MARKS = ".is-lifted, body > .device-ghost, body > .lib-ghost, body > .sheet-drag-ghost, .device-drag-layer, .device-mark.is-dragging, .device-mark.is-tag-dragging, .marker-mark.is-dragging, .te-drop, .te-drag-wire";
 /** A Block on its way to the plan: chrome that can't take it says not-allowed. */
 export const CARRY_MARKS = "body > .device-ghost, body > .lib-ghost";
 

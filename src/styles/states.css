@@ -424,6 +424,12 @@
   cursor: grab;
 }
 
+/* On a locked Layer it picks but never moves: the hand, not the grab. */
+.desk[data-focus="viewport"][data-tool="select"] .device-mark.is-locked,
+.desk[data-focus="viewport"][data-tool="select"] .device-mark.is-locked .device-label {
+  cursor: pointer;
+}
+
 /* A page tab has no grip: the whole tab is what a drag holds, so it shows
    grab, the chosen tab too (it still drags). A Patching Schedule page keeps
    its place, so its tab keeps the hand. A Page row's grip shows grab and the

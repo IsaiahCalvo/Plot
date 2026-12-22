@@ -71,7 +71,7 @@ export function enterTracking(): boolean {
   return true;
 }
 import { bindDeviceDrag } from "./device-drag.ts";
-import { previewDeviceDrag } from "./pathway-layer.ts";
+import { previewDeviceDrag, repaintPathways } from "./pathway-layer.ts";
 import { calibrate, calibratePaper, clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
 import { bindDrawGestures, bindShapeEditing, bindUnderlay, type EditPolicy, type PickTransform } from "./desk-tools.ts";
@@ -132,11 +132,11 @@ import { paintEnlargedPlans } from "./enlarged-plan-paint.ts";
 import { pickHint, renderPickOverlayHtml, renderResizeHandlesHtml, renderShapeHandlesHtml, renderShapeLayerHtml } from "./select-ui.ts";
 import { renderWipeoutLayerHtml } from "./draw-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
-import { renderViewConeLayerHtml } from "./view-cone-layer.ts";
+import { renderViewConeLayerHtml, resizeConeHandle } from "./view-cone-layer.ts";
 import { renderPlanChangesChipHtml, renderPlanChangesLayerHtml } from "./plan-changes.ts";
 import { renderFindMarkHtml } from "./find-mark.ts";
 import { renderPartSpotLayerHtml } from "./desk-part-spots.ts";
-import { renderRangeLayerHtml } from "./range-layer.ts";
+import { renderRangeLayerHtml, repaintRanges } from "./range-layer.ts";
 import { renderPathwayLayerHtml } from "./pathway-layer.ts";
 import { renderFloorAreaLayerHtml } from "./floor-area-layer.ts";
 import type { PathwayPatch } from "../document/pathway-actions.ts";
@@ -1280,6 +1280,12 @@ export function bindDesk(input: {
       paintedZoom = zoom;
       repaintShapeLayers(live.sheet, doc.selection, desk);
       paintResizeLayer(doc, zoom);
+      // The handles that live in their own layers: a camera's and a radio's turn handle, a route's points.
+      const at = { document: deskDocument(doc, sheet.id), sheet: deskSheet(live.sheet), pxPerIn: PX_PER_IN, zoom };
+      resizeConeHandle(at);
+      if (desk.querySelector("[data-range-handle], [data-range-miss]")) repaintRanges(at);
+      if (desk.querySelector("[data-pathway-grip]")) repaintPathways(at);
+      desk.dispatchEvent(new Event("plot-handles-drawn"));
     }
     if (live.document) {
       if (input.focus === "viewport" && viewCommits(live.sheet) && !liveExtraViewport(live.sheet)) paintLivePaperTags();
@@ -3317,9 +3323,9 @@ export function bindDesk(input: {
           const boxes = (live.document ?? input.document)?.devices.filter((device) => ids.includes(device.id)).flatMap((device) => placedDeviceBox(device) ?? []);
           return holdDelta(boxes ?? [], dxIn, dyIn, reachOf(sheet));
         },
-        onDragFrame: (ids, dxIn, dyIn) => {
+        onDragFrame: (ids, dxIn, dyIn, copy) => {
           const doc = live.document ?? input.document;
-          if (doc && sheet.pathways?.length) previewDeviceDrag({ document: doc, sheet, ids, dxIn, dyIn, pxPerIn: PX_PER_IN, zoom: camera.zoom * vpCam.zoom });
+          if (doc) previewDeviceDrag({ document: doc, sheet: live.sheet, ids, dxIn, dyIn, copy, pxPerIn: PX_PER_IN, zoom: camera.zoom * vpCam.zoom });
         },
       }),
       bindShapeEditing({

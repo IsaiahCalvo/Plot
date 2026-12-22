@@ -14,6 +14,8 @@ import { markSlotDirty } from "../shell/paint-slots.ts";
 import { overSection, runOverText, runsOverOn } from "../document/max-run.ts";
 import { ENDPOINT_PX, gripPadSvg, handleSize, RING_PX } from "./handles.ts";
 import { paintLiveLengths, routeDragPillSvg } from "./cable-length-live.ts";
+import { carryViewCones } from "./view-cone-layer.ts";
+import { repaintRanges } from "./range-layer.ts";
 
 /**
  * Cable pathways on the desk, from the same scene the PDF prints
@@ -201,23 +203,32 @@ export function repaintPathways(input: { document: PlotDocument; sheet: Sheet; p
 }
 
 /**
- * A Device drag's frame: the routes as they will be on release. A point on a
- * served Device follows it, and a route picked with the Devices rides along,
- * so the cable never lags the symbol (Rayon moves attached geometry live).
- * A zero move paints the routes back as they are.
+ * A Device drag's frame: the routes, camera views and coverage as they will be
+ * on release. A point on a served Device follows it, and a route picked with
+ * the Devices rides along, so the cable never lags the symbol (Rayon moves
+ * attached geometry live). A view left behind jumped across the plan on the
+ * release. A zero move paints them all back as they are. A corner drag hands over
+ * the document with the Device at its new size, as `moved`.
  */
-export function previewDeviceDrag(input: { document: PlotDocument; sheet: Sheet; ids: readonly string[]; dxIn: number; dyIn: number; pxPerIn: number; zoom: number }): void {
+export function previewDeviceDrag(input: { document: PlotDocument; sheet: Sheet; ids: readonly string[]; dxIn: number; dyIn: number; copy?: boolean; moved?: PlotDocument; pxPerIn: number; zoom: number }): void {
   const { document: doc, sheet } = input;
-  if (!sheet.pathways?.length) return;
   const ids = new Set(input.ids);
+  const carries = (layer: string, attr: string): boolean => [...document.querySelectorAll(`[${layer}] [${attr}]`)].some((node) => ids.has(node.getAttribute(attr) ?? ""));
+  const cones = carries("data-view-cone-layer", "data-cone-device");
+  const ranges = carries("data-range-layer", "data-range-device");
+  if (!sheet.pathways?.length && !cones && !ranges) return;
   const devices = doc.devices.map((device) =>
     ids.has(device.id) && device.placement.kind === "placed" ? { ...device, placement: { ...device.placement, xIn: device.placement.xIn + input.dxIn, yIn: device.placement.yIn + input.dyIn } } : device,
   );
+  const moved = input.moved ?? { ...doc, devices };
+  if (cones) carryViewCones({ ...input, ids, moved, still: Boolean(input.moved) });
+  if (ranges) repaintRanges({ ...input, document: moved });
+  if (!sheet.pathways?.length) return;
   const riding = new Set(selectionItems(doc.selection).filter((item) => item.kind === "pathway").map((item) => item.id));
   const carried: Sheet = riding.size
     ? { ...sheet, pathways: sheet.pathways.map((pathway) => (riding.has(pathway.id) ? { ...pathway, points: pathway.points.map((p) => ({ xIn: p.xIn + input.dxIn, yIn: p.yIn + input.dyIn })) } : pathway)) }
     : sheet;
   const followed = followMovedDevices([carried], new Map([[sheet.id, sheet]]), doc.devices, devices)?.[0] ?? carried;
   // The too-long marks ride the moving routes; which runs are too long is settled again on release.
-  repaintPathways({ document: { ...doc, devices }, sheet: followed, pxPerIn: input.pxPerIn, zoom: input.zoom, overFrom: { document: doc, sheet } });
+  repaintPathways({ document: moved, sheet: followed, pxPerIn: input.pxPerIn, zoom: input.zoom, overFrom: { document: doc, sheet } });
 }

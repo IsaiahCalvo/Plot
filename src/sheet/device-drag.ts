@@ -116,8 +116,8 @@ export function bindDeviceDrag(input: {
   onTagDrop?: TagDropPreview;
   /** Hold the dragged marks inside the Viewport's frame: the delta that keeps them in. */
   hold?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => { dxIn: number; dyIn: number };
-  /** Each frame of a Device drag, and (0, 0) when it ends: the routes follow live. */
-  onDragFrame?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => void;
+  /** Each frame of a Device drag, and (0, 0) when it ends: the routes and views follow live. `copy`: the originals stay home. */
+  onDragFrame?: (deviceIds: readonly string[], dxIn: number, dyIn: number, copy: boolean) => void;
 }): () => void {
   let press: { pointerId: number; x: number; y: number; ids: string[]; live: boolean; tag?: HTMLElement } | null = null;
 
@@ -270,7 +270,7 @@ export function bindDeviceDrag(input: {
       return;
     }
     const moving = Boolean(dxIn || dyIn);
-    input.onDragFrame?.(press?.ids ?? [], dxIn, dyIn);
+    input.onDragFrame?.(press?.ids ?? [], dxIn, dyIn, Boolean(copying?.keys.copy()));
     const transform = moving ? `translate(${dxIn * PX_PER_IN}px, ${dyIn * PX_PER_IN}px)` : "";
     if (moving) {
       const wrap = lift(press?.ids ?? []);
@@ -559,6 +559,8 @@ function paintTag(label: HTMLElement, dxIn: number, dyIn: number, leader?: TagLe
   label.style.translate = moving ? `${dxIn * PX_PER_IN}px ${dyIn * PX_PER_IN}px` : "";
   const mark = label.closest<HTMLElement>(".device-mark");
   mark?.toggleAttribute("data-tag-dragging", moving);
+  // The class drag-cursor.ts watches: grabbing over anything while a tag moves, as with its Block.
+  if (mark && mark.classList.contains("is-tag-dragging") !== moving) mark.classList.toggle("is-tag-dragging", moving);
   if (mark) drawLiveLeader(mark, moving ? leader : undefined);
 }
 
