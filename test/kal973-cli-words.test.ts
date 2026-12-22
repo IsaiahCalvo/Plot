@@ -53,6 +53,18 @@ describe("a flag with no value and an extra word are refused, and nothing is wri
   });
 });
 
+describe("act checks the action's own fields", () => {
+  it("names a field that is left out or that it does not take, and writes nothing", async () => {
+    const before = cli.revision();
+    const act = async (action: object) => (await cli.fails("act", JOB, "--action", JSON.stringify(action))).error;
+    expect(await act({ type: "renameProject" })).toContain("The action renameProject needs name.");
+    expect(await act({ type: "setSeparateSites" })).toContain("needs on");
+    expect(await act({ type: "addSheetRevision", sheet: "B01" })).toContain("does not take sheet");
+    expect(cli.revision()).toBe(before);
+    expect(await cli.ok("act", JOB, "--action", '{"type":"setSeparateSites","on":true}')).toMatchObject({ changed: true });
+  });
+});
+
 describe("device add --at with no --sheet (issue 800)", () => {
   it("is refused, and with neither the Device goes on the Schedule only", async () => {
     expect((await cli.fails("device", "add", JOB, "--block", "C", "--at", "4,6")).error).toContain("Give --sheet with --at");
