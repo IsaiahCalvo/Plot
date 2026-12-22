@@ -65,4 +65,9 @@ describe("desk looks", () => {
     expect(rule(sheet, ".sheet-add .menu-field select")).toMatch(/border: 1px solid var\(--edge\);[\s\S]*background: var\(--panel\);/);
     expect(rule(sheet, ".sheet-add .menu-field select:focus")).toContain("border-color: var(--ink-muted)");
   });
+
+  it("keeps an attached document's words and its button off the field above", () => {
+    expect(rule(css("panels"), ".fp-attach .pp-note.fp-attach-pdf")).toContain("margin: var(--sp-1) 0 0");
+    expect(rule(css("panels"), ".fp-attach .pp-actions")).toContain("padding: var(--sp-15) 0");
+  });
 });

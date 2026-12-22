@@ -4008,12 +4008,12 @@ button.sc-sync:hover > span {
   margin-top: 4px;
   padding-top: 4px;
 }
-.fp-attach .fp-attach-pdf {
-  margin: 2px 0 0;
+.fp-attach .pp-note.fp-attach-pdf {
+  margin: var(--sp-1) 0 0;
   overflow-wrap: anywhere;
 }
 .fp-attach .pp-actions {
-  padding: var(--sp-05) 0;
+  padding: var(--sp-15) 0;
 }
 /* The picker is the button itself: the file input covers it (never a 1 px hidden input). */
 .fp-cover-picture {
