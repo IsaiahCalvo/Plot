@@ -2,7 +2,7 @@ import "../styles/walls.css";
 import { haloAttrs } from "./halo.ts";
 import type { Point } from "../document/geom.ts";
 import type { SymbolMark } from "../document/openings.ts";
-import { DOOR_TAG_PT, openingPickRing, type DoorTag } from "../document/openings.ts";
+import { DOOR_TAG_PT, openingPickRing, openingRun, type DoorTag } from "../document/openings.ts";
 import { DOOR_TAG_EDGE_IN, doorTagBaselineIn, doorTagPath } from "../document/print-door-tags.ts";
 import type { Shape } from "../document/shapes.ts";
 import type { Sheet } from "../document/sheet.ts";
@@ -138,9 +138,11 @@ export function wallSceneBelowSvg(scene: WallScene, px: number, casing = "", she
 
 /**
  * Door and window symbols with their pick areas, and the zone tags: painted
- * over the Shapes so a door swing inside a Zone still takes the click.
+ * over the Shapes so a door swing inside a Zone still takes the click. Along its
+ * Wall an opening takes a press as wide as the Wall does (`hitUnits`): a window's
+ * own area is only the Wall's thickness, a pixel or two, and the Wall took the rest.
  */
-export function wallSceneAboveSvg(scene: WallScene, sheet: Sheet, px: number): string {
+export function wallSceneAboveSvg(scene: WallScene, sheet: Sheet, px: number, hitUnits = 0): string {
   noteSheet(sheet, sheetScale(sheet));
   const focus = focusedOpening();
   const layers = sceneLayers(sheet);
@@ -153,9 +155,11 @@ export function wallSceneAboveSvg(scene: WallScene, sheet: Sheet, px: number): s
       }
       const picked = focus?.wallId === item.wallId && focus.openingId === item.openingId;
       const ring = ringsPath([openingPickRing(wall.geom, opening)], px);
+      const [a, b] = openingRun(wall.geom, opening);
+      const reach = hitUnits > 0 ? `<path class="opening-hit" d="M${n(a.xIn * px)} ${n(a.yIn * px)} L${n(b.xIn * px)} ${n(b.yIn * px)}" style="stroke:transparent;stroke-width:${n(hitUnits)}" />` : "";
       const marks = item.marks.map((mark) => markSvg(mark, px, scene.stroke.weightIn)).join("");
       const tag = item.tag ? doorTagSvg(item.tag, px, scene.stroke.color) : "";
-      return `<g class="opening-mark ${picked ? "is-selected" : ""}"${fadeAttr(deskFade(layers.opening(item)))} data-opening-id="${esc(item.openingId)}" data-opening-wall="${esc(item.wallId)}"><path class="opening-hit" d="${ring}" />${picked ? `<path class="opening-frame" d="${ring}" />` : ""}<g class="opening-ink" stroke="${esc(item.color ?? scene.stroke.color)}" fill="${WALL_FILL}">${marks}</g>${tag}</g>`;
+      return `<g class="opening-mark ${picked ? "is-selected" : ""}"${fadeAttr(deskFade(layers.opening(item)))} data-opening-id="${esc(item.openingId)}" data-opening-wall="${esc(item.wallId)}"><path class="opening-hit" d="${ring}" />${reach}${picked ? `<path class="opening-frame" d="${ring}" />` : ""}<g class="opening-ink" stroke="${esc(item.color ?? scene.stroke.color)}" fill="${WALL_FILL}">${marks}</g>${tag}</g>`;
     })
     .join("");
   const tags = scene.zones

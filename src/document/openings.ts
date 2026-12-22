@@ -109,6 +109,12 @@ export function openingPickRing(geom: WallGeom, opening: Opening): Point[] {
   return [wallPoint(geom, s0, near), wallPoint(geom, s1, near), wallPoint(geom, s1, far), wallPoint(geom, s0, far)];
 }
 
+/** An opening's own run of its Wall's center line, jamb to jamb. */
+export function openingRun(geom: WallGeom, opening: Opening): [Point, Point] {
+  const o = clampOpening(opening, wallFrame(geom).lengthIn);
+  return [wallPoint(geom, o.offsetIn - o.widthIn / 2, 0), wallPoint(geom, o.offsetIn + o.widthIn / 2, 0)];
+}
+
 export function newOpening(input: { kind: OpeningKind; offsetIn: number; widthIn: number; side?: 1 | -1; hinge?: "start" | "end" }): Opening {
   return {
     id: crypto.randomUUID(),
