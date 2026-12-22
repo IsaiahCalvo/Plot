@@ -3,6 +3,7 @@ import type { Sheet } from "../document/sheet.ts";
 import { currentDocument, editTableCells } from "../shell/contracts.ts";
 import { cellBelow, cellPlan, nextEditableCell, printedCellAt, printedCellOf, type CellPlan, type PrintedCell } from "./schedule-cell.ts";
 import { runPageGo } from "./page-go.ts";
+import { screenMatrix } from "./screen-matrix.ts";
 
 /**
  * Typing on a printed schedule Page (Isaiah, 2026-11-16: a double-click slid
@@ -37,7 +38,7 @@ function scheduleSvgAt(desk: HTMLElement, x: number, y: number): SVGSVGElement |
 
 /** The cell's box on screen, from its box in Viewport inches. */
 function screenBox(svg: SVGSVGElement, cell: PrintedCell): { left: number; top: number; width: number; height: number; scale: number } | null {
-  const m = svg.getScreenCTM();
+  const m = screenMatrix(svg);
   if (!m) return null;
   const at = (x: number, y: number): DOMPoint => new DOMPoint(x, y).matrixTransform(m);
   const a = at(cell.x, cell.y);
@@ -47,7 +48,7 @@ function screenBox(svg: SVGSVGElement, cell: PrintedCell): { left: number; top: 
 
 /** A point on screen in Viewport inches. */
 function inchesAt(svg: SVGSVGElement, x: number, y: number): { x: number; y: number } | null {
-  const m = svg.getScreenCTM();
+  const m = screenMatrix(svg);
   if (!m) return null;
   const p = new DOMPoint(x, y).matrixTransform(m.inverse());
   return { x: p.x, y: p.y };

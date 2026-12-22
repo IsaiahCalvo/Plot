@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { BREAKPOINTS, REGIONS, breakpointFor, renderFrameHtml } from "../src/shell/layout.ts";
+import { readdirSync, readFileSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BREAKPOINTS, PHONE_DEVICE_QUERY, REGIONS, breakpointFor, isPhoneWindow, renderFrameHtml, windowBreakpoint } from "../src/shell/layout.ts";
 import { createSlot, createStore } from "../src/shell/store.ts";
 import { ZOOM_CHOICES, ZOOM_MAX, ZOOM_MIN } from "../src/shell/contracts.ts";
 
@@ -37,6 +38,35 @@ describe("breakpoints", () => {
     expect(breakpointFor(900)).toBe("narrow");
     expect(breakpointFor(767)).toBe("phone");
     expect(breakpointFor(390)).toBe("phone");
+  });
+
+  describe("on a real window", () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const show = (innerWidth: number, screen: [number, number]): void => {
+      vi.stubGlobal("window", { innerWidth, matchMedia: (query: string) => ({ matches: query === PHONE_DEVICE_QUERY && Math.min(...screen) < 600 }) });
+    };
+
+    it("keeps a phone held sideways on the phone layout (issue 889)", () => {
+      show(390, [390, 844]);
+      expect(windowBreakpoint()).toBe("phone");
+      show(844, [844, 390]);
+      expect(windowBreakpoint()).toBe("phone");
+      expect(isPhoneWindow()).toBe(true);
+    });
+
+    it("goes by the window's width on a tablet and a desk", () => {
+      show(820, [820, 1180]);
+      expect(windowBreakpoint()).toBe("narrow");
+      show(1440, [1440, 900]);
+      expect(isPhoneWindow()).toBe(false);
+      show(700, [1440, 900]);
+      expect(isPhoneWindow()).toBe(true);
+    });
+
+    it("has no style that asks for the phone by width alone", () => {
+      const bare = readdirSync("src/styles").filter((name) => name.endsWith(".css")).filter((name) => /@media \((max-width: 767px|min-width: 768px)\) \{/.test(readFileSync(`src/styles/${name}`, "utf8")));
+      expect(bare).toEqual([]);
+    });
   });
 });
 

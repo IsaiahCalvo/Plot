@@ -44,7 +44,7 @@ import { createZoomGlide, prefersReducedMotion, retargetZoomGlide, rubberZoom, s
 import { kitFactor, padFactor } from "./handle-kit.ts";
 import { cullKitBoxes } from "./kit-html.ts";
 import type { DevicePin } from "../document/device.ts";
-import { breakpointFor, CHROME_SURFACES, type BreakpointName } from "../shell/layout.ts";
+import { CHROME_SURFACES, isPhoneWindow, windowBreakpoint, type BreakpointName } from "../shell/layout.ts";
 import { markSlotDirty, onSlotPatched, slot } from "../shell/paint-slots.ts";
 import { deskFade, deskFades, fadeAttr, fadeCss, setDeskLayerFades, viewFades, withDeskFades } from "../document/layer-fade.ts";
 import {
@@ -284,7 +284,7 @@ const cameraLayouts = new Map<string, BreakpointName>();
 const EDIT_BAR_PX = 46;
 
 function layoutNow(): BreakpointName {
-  return breakpointFor(typeof window === "undefined" ? 1440 : window.innerWidth);
+  return windowBreakpoint();
 }
 
 function layoutMoved(sheetId: string): boolean {
@@ -1514,7 +1514,7 @@ export function bindDesk(input: {
     return true;
   };
 
-  const isPhoneViewport = (): boolean => typeof window !== "undefined" && breakpointFor(window.innerWidth) === "phone";
+  const isPhoneViewport = isPhoneWindow;
 
   const rectNow = (): DeskRect => {
     const box = desk.getBoundingClientRect();

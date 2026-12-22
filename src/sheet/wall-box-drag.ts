@@ -24,6 +24,7 @@ import { writeSheetCss } from "./write-sheet-css.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
 import { offerFirstPick } from "./first-pick.ts";
 import { focusDeskForKeys } from "../shell/tab-start.ts";
+import { screenMatrix } from "./screen-matrix.ts";
 
 /**
  * Boxes on the wall layouts Plot draws, moved the way Visio moves a shape
@@ -135,7 +136,7 @@ function svgOf(hit: Element): SVGSVGElement | null {
 }
 
 function toSvg(svg: SVGSVGElement, x: number, y: number): { x: number; y: number } | null {
-  const ctm = svg.getScreenCTM();
+  const ctm = screenMatrix(svg);
   if (!ctm) return null;
   const p = new DOMPoint(x, y).matrixTransform(ctm.inverse());
   return { x: p.x, y: p.y };

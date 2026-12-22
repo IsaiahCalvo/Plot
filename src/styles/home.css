@@ -2442,6 +2442,12 @@
   letter-spacing: 0;
   text-align: center;
 }
+/* A phone held sideways: the whole of it, button and all, fits the short card (issue 889). */
+@media (max-device-height: 599px) and (orientation: landscape) {
+  .home-empty { padding-top: 16px !important; } /* over the inline room home-docs.ts gives it */
+  .home-empty-in { padding-block: 16px; }
+}
+
 .home-empty-tile {
   display: grid;
   place-items: center;

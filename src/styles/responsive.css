@@ -20,7 +20,7 @@
   .dialog-backdrop .dxp-fit { min-width: 44px; }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-device-width: 599px), (max-device-height: 599px) {
   /* A tag column that stays put while the rest of a wide Schedule scrolls. */
   .schedule-table {
     min-width: 22rem;

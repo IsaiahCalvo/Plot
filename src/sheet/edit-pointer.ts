@@ -27,6 +27,7 @@ import { armTool, cameraApi } from "../shell/contracts.ts";
 import { cropPlanTo } from "./crop-plan.ts";
 import { commitPathArray, pathArrayClick } from "./path-array-ui.ts";
 import type { PickItem } from "../document/select.ts";
+import { screenMatrix } from "./screen-matrix.ts";
 
 /**
  * The pointer side of an edit command. It listens on the Viewport in the
@@ -203,7 +204,7 @@ function windowTo(d: EditDesk, a: Point, b: Point): void {
 
 function zoomWindowTo(d: EditDesk, a: Point, b: Point): void {
   const s = editSession();
-  const ctm = editOverlay(d.desk, d.sheet)?.getScreenCTM();
+  const ctm = screenMatrix(editOverlay(d.desk, d.sheet));
   if (!s || !ctm) return;
   const client = (p: Point) => new DOMPoint(p.xIn * PX_PER_IN, p.yIn * PX_PER_IN).matrixTransform(ctm);
   const [p, q] = [client(a), client(b)];

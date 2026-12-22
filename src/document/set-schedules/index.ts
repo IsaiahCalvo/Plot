@@ -17,7 +17,9 @@ import { intrusionSchedule, intrusionScheduleDevices } from "./intrusion.ts";
 import type { SetScheduleHost, SetTable } from "./table.ts";
 import { demoDevices, demoSchedule, withStatusRows } from "./demo.ts";
 import { isRemoved } from "../device-status.ts";
+import { deviceHome, type HomeHost } from "../closet-homes.ts";
 import { jobKey, sameJob } from "../job-key.ts";
+import { movedTagNumbers } from "../links/tag-number.ts";
 import { askReadsLater, noteReads, sameReads, watchDeviceReads, type DeviceReads } from "./device-reads.ts";
 
 export * from "./table.ts";
@@ -212,13 +214,33 @@ export function watchScheduleReads(on: boolean): void {
 const unwatched = new Map<SetScheduleKind, SetTable>();
 
 /**
+ * What several schedules read, each worked out in a turn of its own before the first of them: the Devices' closets,
+ * the cable tags' numbers and the cable runs. In one turn with a schedule they held a key pressed meanwhile for 400 ms
+ * on a job of 1,825 Devices.
+ */
+const WARM_FIRST: readonly ((host: SetScheduleHost) => unknown)[] = [
+  (host) => host.devices[0] && deviceHome(host as unknown as HomeHost, host.devices[0]),
+  (host) => movedTagNumbers(host as unknown as Parameters<typeof movedTagNumbers>[0]),
+  cableRunsOf,
+];
+let warmed: { key: readonly unknown[]; step: number } | null = null;
+
+/**
  * Work out one schedule nothing has asked for yet, for idle time (main.ts warmSoon): the first pick after a job
  * opens asks where its Devices show, which reads every schedule on a Sheet, and on Watchung that first click
  * waited 300 ms for them. False when all are worked out for the job as it stands.
  */
 export function warmNextSetSchedule(host: SetScheduleHost): boolean {
   if (!readsWatched) return false;
-  const known = tables && sameJob(tables.key, jobKey(host)) ? tables.byKind : null;
+  const key = jobKey(host);
+  if (!warmed || !sameJob(warmed.key, key)) warmed = { key, step: 0 };
+  const step = WARM_FIRST[warmed.step];
+  if (step) {
+    warmed.step += 1;
+    step(host);
+    return true;
+  }
+  const known = tables && sameJob(tables.key, key) ? tables.byKind : null;
   const next = SET_SCHEDULE_KINDS.find((kind) => !known?.has(kind));
   if (!next) return false;
   setScheduleOf(host, next);

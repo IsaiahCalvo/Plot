@@ -17,7 +17,7 @@ describe("the Legend rows window and sheet stay still", () => {
   it("slides a sheet row in its parent's units, not a nested symbol's viewBox", () => {
     const slots = readFileSync("src/shell/paint-slots.ts", "utf8");
     const slide = slots.slice(slots.indexOf("export function captureRowMoves("), slots.indexOf("function measureForSettle("));
-    expect(slide).toContain("(row.parentNode as SVGGraphicsElement | null)?.getScreenCTM?.()");
+    expect(slide).toContain("screenMatrix(row.parentNode as SVGGraphicsElement | null)");
     expect(slide).toContain("if (ctm?.d) dy /= ctm.d;");
     expect(slide).toContain("if (ctm?.a) dx /= ctm.a;");
     expect(slide).not.toContain("getBBox");

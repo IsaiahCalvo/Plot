@@ -9,6 +9,7 @@ import { orthoNow } from "./tracking-ui.ts";
 import { noteDragHeld } from "../document/frame-keep.ts";
 import { homeClones, isCopyEvent, watchCopyKey, type CopyWatch } from "./copy-drag.ts";
 import { dragCopy } from "./edit-clipboard.ts";
+import { screenMatrix } from "./screen-matrix.ts";
 
 /**
  * Rayon moves whatever you press on and drag, no Move command needed. A placed
@@ -195,7 +196,7 @@ export function bindDeviceDrag(input: {
   const liveViewport = (): HTMLElement => (input.viewport.isConnected ? input.viewport : document.querySelector<HTMLElement>("[data-desk] [data-viewport]") ?? input.viewport);
   const planMatrix = (): DOMMatrix | null => {
     const layer = liveViewport().querySelector<SVGSVGElement>("svg[data-shape-layer]");
-    const ctm = layer?.getScreenCTM?.();
+    const ctm = screenMatrix(layer);
     return ctm && Math.abs(ctm.a * ctm.d - ctm.b * ctm.c) > 1e-12 ? ctm : null;
   };
   /** The plan point under the press, kept for the whole drag (inches). */

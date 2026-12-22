@@ -3,6 +3,8 @@ import type { ClosetSetting, NetworkBy } from "./wall-fields/closets.ts";
 import { choiceKey, choiceKeyParts, closetChoiceOf, setRecorderNetwork } from "./wall-fields/closet-choices.ts";
 import { overridesOf, withOverride, type Overrides } from "./overrides.ts";
 import type { WallFieldHost } from "./wall-fields/closets.ts";
+import { jobKeyLessPlotPages } from "./job-key.ts";
+import { sharedAnswer } from "./set-schedules/device-reads.ts";
 
 /**
  * Who furnishes a closet's switch, rack, UPS and PDU: one setting (ruling
@@ -118,17 +120,22 @@ function recorderClosets(host: NetworkHost): ReadonlySet<string> {
   if (!edcRecorderClosets || !full.devices || !full.stencil || !full.typicals || !full.cableTypes || finding.has(host)) return new Set();
   const known = recorderCache.get(host);
   if (known) return known;
+  const found = sharedRecorders(host as WallFieldHost);
+  recorderCache.set(host, found);
+  return found;
+}
+
+/** Found once per job, not once per schedule: it reads every Device's home (KAL-981). */
+const sharedRecorders = sharedAnswer((host: WallFieldHost): ReadonlySet<string> => {
   finding.add(host);
   depth += 1;
   try {
-    const found = edcRecorderClosets(host as WallFieldHost);
-    recorderCache.set(host, found);
-    return found;
+    return edcRecorderClosets!(host);
   } finally {
     finding.delete(host);
     depth -= 1;
   }
-}
+}, jobKeyLessPlotPages);
 
 export function closetSwitchByOthers(host: NetworkHost, closetId: string): boolean {
   return closetNetworkBy(host, closetId) === "others";

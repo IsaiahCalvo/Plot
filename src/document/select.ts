@@ -1,3 +1,4 @@
+import { keptList } from "./job-key.ts";
 import { marqueeMode, type MarqueeMode } from "./drawing-geometry.ts";
 import { isDeviceHidden, isDeviceLocked, isLayerHidden, isLayerLocked, type Layer } from "./layers.ts";
 import {
@@ -469,7 +470,7 @@ export function pruneGroups(input: {
 }): Group[] {
   const deviceIds = new Set(input.devices.map((device) => device.id));
   const sheets = new Map(input.sheets.map((sheet) => [sheet.id, sheet]));
-  return input.groups
+  const kept = input.groups
     .map((group) => {
       const sheet = sheets.get(group.sheetId);
       if (!sheet) {
@@ -478,23 +479,22 @@ export function pruneGroups(input: {
       const shapeIds = new Set(sheet.shapes.map((shape) => shape.id));
       const noteIds = new Set(sheet.notes?.notes.map((note) => note.id) ?? []);
       const markerIds = new Set(sheet.markers.map((marker) => marker.id));
-      return {
-        ...group,
-        members: group.members.filter((member) => {
-          if (member.kind === "device") {
-            return deviceIds.has(member.id);
-          }
-          if (member.kind === "shape") {
-            return shapeIds.has(member.id);
-          }
-          if (member.kind === "note") {
-            return noteIds.has(member.id);
-          }
-          return markerIds.has(member.id);
-        }),
-      };
+      const members = keptList(group.members, group.members.filter((member) => {
+        if (member.kind === "device") {
+          return deviceIds.has(member.id);
+        }
+        if (member.kind === "shape") {
+          return shapeIds.has(member.id);
+        }
+        if (member.kind === "note") {
+          return noteIds.has(member.id);
+        }
+        return markerIds.has(member.id);
+      }));
+      return members === group.members ? group : { ...group, members };
     })
     .filter((group) => group.members.length > 0);
+  return keptList(input.groups, kept);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
