@@ -4,6 +4,7 @@ import { applyAction } from "../src/document/index.ts";
 import { parsePlot, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { allSheets } from "../src/document/sheet.ts";
 import { renderDeviceLayerHtml } from "../src/sheet/device-layer.ts";
+import { renderResizeDialogHtml } from "../src/sheet/select-ui.ts";
 import { renderSelectionSectionHtml, sideOf } from "../src/shell/selection-panel.ts";
 
 /** The demo job with its first placed camera picked, after these actions on it. */
@@ -47,5 +48,13 @@ describe("a Block on a locked Layer (KAL-972)", () => {
     expect(mark()).toBe("device-mark is-selected");
     document = applyAction({ document, action: { type: "setSheetLayerLocked", sheetId, layerId: device.layerId, locked: true } });
     expect(mark()).toBe("device-mark is-selected is-locked");
+  });
+});
+
+describe("Resize this Block (KAL-972)", () => {
+  it("opens on the Block's own size, so Apply alone changes nothing", () => {
+    const html = renderResizeDialogHtml({ kind: "block", widthIn: 0.375, heightIn: 0.25 });
+    expect(html).toContain('data-resize-width data-kind="number" value="0.375"');
+    expect(html).toContain('data-resize-height data-kind="number" value="0.25"');
   });
 });

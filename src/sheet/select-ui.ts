@@ -229,10 +229,10 @@ export function renderResizeDialogHtml(input: {
         <p>Every drop of that Block on this Page changes size. New drops still use the Block default.</p>
         <div class="resize-fields">
           <label>Width (in)
-            <input data-resize-width data-kind="number" value="${input.widthIn ?? 1.1}" inputmode="decimal" />
+            <input data-resize-width data-kind="number" value="${Number((input.widthIn ?? 1.1).toFixed(3))}" inputmode="decimal" />
           </label>
           <label>Height (in)
-            <input data-resize-height data-kind="number" value="${input.heightIn ?? 1.1}" inputmode="decimal" />
+            <input data-resize-height data-kind="number" value="${Number((input.heightIn ?? 1.1).toFixed(3))}" inputmode="decimal" />
           </label>
         </div>
         <div class="dialog-actions">
