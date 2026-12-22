@@ -8,8 +8,10 @@ import { renderPhoneChipHtml } from "../src/shell/phone-bar.ts";
 describe("#599: consistent Project wording on empty Projects screen and page chip accessible name", () => {
   it("uses Project consistently on the empty Projects screen and Open dialog without mixing jobs/job folder", () => {
     const landing = renderLandingDeskHtml({ plots: [] });
-    expect(landing).toContain("No Documents yet");
-    expect(landing).toContain("Use New / Import to start or bring in a file.");
+    // Survey's empty Home (KAL-907 round 5): one line, with New / Import in the page head above it.
+    expect(landing).toContain("No documents yet");
+    expect(landing).toMatch(/data-empty-create[^>]*>(?:(?!<\/button>)[^])*New \/ Import/);
+    expect(landing).not.toContain("No Projects yet");
     expect(landing).not.toMatch(/jobs? folder/i);
 
     const openDialog = renderOpenPlotsDialogHtml({ plots: [], openPath: null, busy: false });
