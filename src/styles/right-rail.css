@@ -70,6 +70,13 @@
   animation: plot-pop-up var(--dur-fade) var(--ease);
 }
 
+/* A toast from a button in More (Trim margins, Line weight) centers in the desk that More leaves free, not under it. */
+@media (min-width: 1280px) {
+  body:has(.pp-more-pop:not([hidden])) .toast-stack {
+    left: calc(50% - (288px + var(--sp-2)) / 2);
+  }
+}
+
 .pp-more-pop[hidden],
 .rw-backdrop[hidden] {
   display: none;

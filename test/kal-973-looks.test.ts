@@ -25,7 +25,8 @@ describe("desk looks", () => {
   });
 
   it("draws the sheet of paper down to the canvas's own last pixel", () => {
-    expect(rule(css("desk"), ".paper-slot::before")).toContain("bottom: -1px");
+    // Half a pixel past both ends (KAL-972), where this pinned a whole one at the foot.
+    expect(rule(css("desk"), ".paper-slot::before")).toContain("bottom: -0.5px");
   });
 
   it("lets a schedule's … menu grow to its longest row, not wrap it", () => {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, findSheet, type PlotAction } from "../src/document/index.ts";
 import { pickAll, pickByFence, pickByPolygon } from "../src/document/select-fence.ts";
+import { LAYER_DEMOLITION, lockLayerOf } from "../src/document/layers.ts";
+import { pickByCrossing, pickByWindow } from "../src/document/select.ts";
 
 type Doc = ReturnType<typeof createProject>;
 const P = (xIn: number, yIn: number) => ({ xIn, yIn });
@@ -43,5 +45,27 @@ describe("Fence, WPolygon, CPolygon and ALL (AutoCAD's SELECT options)", () => {
   it("ALL picks everything shown", () => {
     const { doc, ids } = setup();
     expect(shapeIds(pickAll(base(doc))).length).toBeGreaterThanOrEqual(ids.length);
+  });
+});
+
+/** KAL-972: one thing on a locked Layer in the box had every Move and Delete of that pick refused. */
+describe("a locked Layer stays out of a box pick", () => {
+  it("for a window, a crossing, a fence and a polygon", () => {
+    const { doc, ids } = setup();
+    const locked = applyAction({ document: doc, action: { type: "setSheetLayerLocked", sheetId: "B1", layerId: findSheet(doc, "B1")!.shapes[0]!.layerId, locked: true } });
+    const box = { x0: 0, y0: 0, x1: 20, y1: 20 };
+    expect(shapeIds(pickByWindow({ ...base(doc), ...box }))).toEqual([...ids].sort());
+    expect(pickByWindow({ ...base(locked), ...box })).toEqual([]);
+    expect(pickByCrossing({ ...base(locked), ...box })).toEqual([]);
+    expect(pickByFence({ ...base(locked), points: [P(2, 0), P(2, 4)] })).toEqual([]);
+    expect(pickByPolygon({ ...base(locked), points: [P(0, 0), P(20, 0), P(20, 20), P(0, 20)], mode: "crossing" })).toEqual([]);
+  });
+
+  it("a status Layer holds its Devices as their own Layer does", () => {
+    const device = { layerId: "layer-cameras", status: "remove" };
+    const lock = (layerId: string) => [{ layerId, hidden: false, locked: true }];
+    expect(lockLayerOf(lock(LAYER_DEMOLITION), device)).toBe(LAYER_DEMOLITION);
+    expect(lockLayerOf(lock("layer-cameras"), device)).toBe("layer-cameras");
+    expect(lockLayerOf(lock(LAYER_DEMOLITION), { layerId: "layer-cameras" })).toBe("layer-cameras");
   });
 });

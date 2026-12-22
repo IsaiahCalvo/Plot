@@ -10,7 +10,7 @@ import type { Sheet } from "../document/sheet.ts";
 import { annotate, annotateModes } from "./annotate-state.ts";
 import { measureReadout } from "./annotate-overlay.ts";
 import { angleBetweenLines } from "../document/measure-geom.ts";
-import type { SnapHit } from "../document/snap.ts";
+import { geometryForSnap, lineUnder, type SnapHit } from "../document/snap.ts";
 import { lineAt } from "./measure-lines.ts";
 import { frameReadsPlan } from "../document/measure-frame.ts";
 
@@ -60,16 +60,29 @@ export function closedShapeAt(sheet: Sheet, point: Point): Point[] | null {
 }
 
 /** Where the click went and what it snapped to, for Angle's choice between a corner and a line. */
-export type MeasurePick = { snap: SnapHit | null; apertureIn: number };
+export type MeasurePick = { snap: SnapHit | null; apertureIn: number; /** The pointer itself, before any snap. */ raw?: Point };
 
 /** A snap that names a spot (an end, a middle, a crossing), not a place somewhere along a line. */
 function spotSnap(snap: SnapHit | null): boolean {
   return snap !== null && snap.kind !== "nearest" && snap.kind !== "perpendicular" && snap.kind !== "extension" && snap.kind !== "parallel";
 }
 
-/** The line a fresh Angle click would take, or null when it would set the corner instead. */
+/**
+ * The line a fresh Angle click would take, or null when it would set the corner instead.
+ * A floor plan has an end or a crossing in reach almost everywhere, so a press right on a line set a
+ * corner at a spot beside it (KAL-972): a spot takes the press only when the pointer is on it. On one
+ * of his own lines only its end does: every plan line that crosses it makes a spot too, and two picked lines give the
+ * same angle as their crossing.
+ */
 export function angleLineAt(sheet: Sheet, point: Point, pick: MeasurePick) {
-  return spotSnap(pick.snap) || !frameReadsPlan(annotate.frame) ? null : lineAt(sheet, point, pick.apertureIn);
+  if (!frameReadsPlan(annotate.frame)) return null;
+  if (!spotSnap(pick.snap)) return lineAt(sheet, point, pick.apertureIn);
+  const { raw } = pick;
+  if (!raw) return null;
+  const near = (spot: Point): boolean => Math.hypot(raw.xIn - spot.xIn, raw.yIn - spot.yIn) <= pick.apertureIn * 0.4;
+  const own = lineUnder(geometryForSnap({ sheet, devices: [] }).straight, raw, pick.apertureIn * 0.25);
+  if (own) return near(own.a) || near(own.b) ? null : own;
+  return near(pick.snap!.point) ? null : lineAt(sheet, raw, pick.apertureIn * 0.25);
 }
 
 function closeArea(points: Point[]): void {
@@ -84,12 +97,12 @@ function angleClick(sheet: Sheet, point: Point, pick: MeasurePick): void {
     annotate.points = [];
   }
   if (annotate.line) {
-    const seg = lineAt(sheet, point, pick.apertureIn);
+    const seg = lineAt(sheet, pick.raw ?? point, pick.apertureIn);
     if (!seg) {
       annotate.note = "Click a line, or press Esc to start again";
       return;
     }
-    const got = angleBetweenLines(annotate.line.seg, annotate.line.pick, seg, point);
+    const got = angleBetweenLines(annotate.line.seg, annotate.line.pick, seg, pick.raw ?? point);
     if (!got) {
       annotate.note = "Those lines are parallel. Click another line";
       return;
@@ -102,7 +115,7 @@ function angleClick(sheet: Sheet, point: Point, pick: MeasurePick): void {
   if (annotate.points.length === 0) {
     const seg = angleLineAt(sheet, point, pick);
     if (seg) {
-      annotate.line = { seg, pick: point };
+      annotate.line = { seg, pick: pick.raw ?? point };
       annotate.hoverLine = null;
       return;
     }

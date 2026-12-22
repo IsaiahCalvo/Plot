@@ -66,7 +66,7 @@ function toolCommands(): Command[] {
     key: TOOL_FACTS[tool].key ?? TOOL_FACTS[tool].alias ?? null,
     alias: TOOL_FACTS[tool].alias ?? null,
     ...(tool === "rectangle" ? { aliases: ["RECTANG"] } : {}),
-    words: tool === "cropplan" ? "xclip clip pdfclip imageclip boundary floor plan underlay title block" : tool === "cloud" ? "revision markup" : tool === "text" ? "note label" : tool === "rectangle" ? "box rec" : tool === "opening" ? "op door window" : tool === "zone" ? "z room area zone" : tool === "divider" ? "dv split room open office zone location" : tool === "matchline" ? "ml match line continue next sheet page" : tool === "wall" ? "w partition" : tool === "pathway" ? "pw cable route home run conduit j-hook hook tray" : tool === "ttr" ? "circle tangent tan tan radius" : tool === "ttt" ? "circle tangent tan tan tan inscribed" : tool === "hatch" ? "bhatch fill pattern bucket poche" : tool === "highlighter" ? "highlight marker yellow mark done checked" : tool === "patharray" ? "measure divide along path blocks devices speakers strobes corridor spacing" : "",
+    words: tool === "cropplan" ? "xclip clip pdfclip imageclip boundary floor plan underlay title block" : tool === "cloud" ? "revision markup" : tool === "text" ? "note label" : tool === "callout" ? "leader mleader qleader note" : tool === "rectangle" ? "box rec" : tool === "opening" ? "op door window" : tool === "zone" ? "z room area zone" : tool === "divider" ? "dv split room open office zone location" : tool === "matchline" ? "ml match line continue next sheet page" : tool === "wall" ? "w partition" : tool === "pathway" ? "pw cable route home run conduit j-hook hook tray" : tool === "ttr" ? "circle tangent tan tan radius" : tool === "ttt" ? "circle tangent tan tan tan inscribed" : tool === "hatch" ? "bhatch fill pattern bucket poche" : tool === "highlighter" ? "highlight marker yellow mark done checked" : tool === "patharray" ? "measure divide along path blocks devices speakers strobes corridor spacing" : "",
     run: () => armTool.peek()?.(tool),
     enabled: () => armTool.peek() !== null,
   }));
@@ -280,11 +280,16 @@ export function searchCommands(query: string, limit = 5): Command[] {
     .map((command) => {
       const label = command.label.toLowerCase();
       const key = (command.key ?? "").toLowerCase();
-      const words = `${label} ${command.words ?? ""}`.split(/\s+/);
+      const named = label.split(/\s+/);
+      const extra = (command.words ?? "").toLowerCase().split(/\s+/);
+      const words = [...named, ...extra];
       let score = 0;
       if (key === q || namedAs(command, q)) score = 100;
       else if (label.startsWith(q)) score = 80 - label.length / 100;
-      else if (words.some((word) => word.startsWith(q))) score = 60 - label.length / 100;
+      else if (named.some((word) => word.startsWith(q))) score = 60 - label.length / 100;
+      // A word he can't see on the row comes after one he can: "picture" ran Wipeout, not Place Picture (KAL-972).
+      else if (extra.includes(q)) score = 55.5 - label.length / 100;
+      else if (extra.some((word) => word.startsWith(q))) score = 54 - label.length / 100;
       // Two words ("move plan", "cable sched"): each one starts a word of the name or its extra words.
       else if (terms.length > 1 && terms.every((term) => words.some((word) => word.startsWith(term)))) score = 55 - label.length / 100;
       else if (label.includes(q)) score = 40;

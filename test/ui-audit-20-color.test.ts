@@ -76,6 +76,8 @@ describe("the popover's look (Isaiah, live v118: one row, evenly aligned, less b
   it("is a compact card: 224 px, 18 px swatches, slim bars", () => {
     expect(rule(".fs-pop.fs-color-pop")).toContain("width: 224px;");
     expect(rule(".fs-color-pop .sw-group")).toContain("--sw-size: 20px;");
+    // 8 x 20 in the card's 196 px: a fixed 8 px between them cut the last column off (KAL-972).
+    expect(rule(".fs-color-pop .sw-group")).toContain("gap: var(--sp-2) 0;");
     expect(rule(".cp-alpha")).toContain("height: 10px;");
     expect(rule(".fs-color-pop .fs-picker::part(hue)")).toContain("flex: 0 0 10px;");
   });

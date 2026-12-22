@@ -83,19 +83,8 @@ export function bindLibrary(input: {
       }
     });
   });
-  const search = stencil.querySelector<HTMLInputElement>("[data-library-search]");
-  search?.addEventListener("input", () => {
-    libraryView.query = search.value;
-    applyLibraryFilter();
-  });
-  search?.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && search.value) {
-      event.stopPropagation();
-      search.value = "";
-      libraryView.query = "";
-      applyLibraryFilter();
-    }
-  });
+  // The search box is bindStencil's: one query for both tabs. A second Escape handler here emptied the box first,
+  // so the shared query kept the old words and the next paint put them back over an unfiltered list.
   stencil.querySelector<HTMLSelectElement>("[data-library-set]")?.addEventListener("change", (event) => {
     libraryView.set = (event.target as HTMLSelectElement).value;
     applyLibraryFilter();

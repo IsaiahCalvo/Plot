@@ -80,6 +80,14 @@ describe("measuring a plan's own line tone", () => {
     expect(measureLineTone(histogram({ 2: 150, 210: 300, 225: 400, 255: 9000 }))).toBe(0);
   });
 
+  it("leaves out a flat gray fill with ink on it, so the room names on it still read (KAL-972)", () => {
+    // New Citizens Center A-110, as Plot draws it: 11% of the page is one light gray, its walls and words 1.5%, soft edges between.
+    const shaded = { 0: 200, 30: 700, 60: 600, 100: 350, 150: 350, 195: 500, 203: 10_900, 255: 86_400 };
+    expect(measureLineTone(histogram(shaded))).toBeLessThan(0.4);
+    // The same tone with nothing darker on it is the drawing itself: a pale scan still darkens.
+    expect(measureLineTone(histogram({ 203: 10_900, 255: 86_400 }))).toBeCloseTo(203 / 255, 1);
+  });
+
   it("reads blank paper as nothing to stretch", () => {
     expect(measureLineTone(histogram({ 255: 100 }))).toBe(0);
     expect(measureLineTone(new Float64Array(256))).toBe(0);

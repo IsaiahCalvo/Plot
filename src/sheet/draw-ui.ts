@@ -8,7 +8,7 @@ import { editPromptText, isEditTool, type EditTool, type NewEditTool } from "./e
 import { editSession, promptNow } from "./edit-state.ts";
 import type { Device } from "../document/device.ts";
 import { constrainSegmentTo15, distance, samePoint, MIN_SEGMENT_IN, type Point } from "../document/geom.ts";
-import { isLayerHidden, isDeviceHidden, isShapeHidden } from "../document/layers.ts";
+import { isLayerHidden, isLayerLocked, isDeviceHidden, isShapeHidden } from "../document/layers.ts";
 import type { PlotSelection, Sheet } from "../document/model.ts";
 import { selectionItems, type PickItem } from "../document/select.ts";
 
@@ -74,10 +74,12 @@ import { wallDraftSvg, wallScene, wallSceneAboveSvg, wallSceneBelowSvg, wallScen
 import { deskFade, fadeCss, fadedSvg } from "../document/layer-fade.ts";
 import { wordsAndGlyphs } from "../document/wall-scene.ts";
 import { draftThicknessIn, syncOpeningFocus, wallDraft } from "./wall-focus.ts";
+import { pathwayLayerFor } from "../document/pathways.ts";
+import { editDesk } from "./edit-command.ts";
 import { draftPathway, pathwayDraft } from "./pathway-command.ts";
 import { arcRoute, freehandRoute } from "../document/pathway-curves.ts";
 import { pathwayDraftSvg } from "./pathway-layer.ts";
-import { layerColor, LAYER_PATHWAYS } from "../document/layers.ts";
+import { layerColor } from "../document/layers.ts";
 import { matchLineShapeParts } from "./match-line-svg.ts";
 import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
@@ -1187,7 +1189,7 @@ export function renderShapeLayerHtml(input: {
   const marks = shown.filter((shape) => !under.has(shape.id)).map(markOf).join("");
   const underMarks = under.size > 0 ? shown.filter((shape) => under.has(shape.id)).map(markOf).join("") : "";
   // The handles are their own layer above the Devices and their tags (renderShapeHandlesHtml).
-  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${underMarks}${wallSceneBelowSvg(scene, input.pxPerIn, sceneCasing, input.sheet)}${casing}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn)}</svg>`;
+  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${underMarks}${wallSceneBelowSvg(scene, input.pxPerIn, sceneCasing, input.sheet)}${casing}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn, hitStrokeUnits(zoom, 0))}</svg>`;
 }
 
 /**
@@ -1202,7 +1204,7 @@ export function renderShapeHandlesHtml(input: { sheet: Sheet; selection: PlotSel
   const items = selectionItems(input.selection);
   const view = viewportBoxInches(input.sheet);
   const zoom = input.zoom ?? 1;
-  const picked = items.length === 1 && items[0]!.kind === "shape" ? input.sheet.shapes.find((shape) => shape.id === items[0]!.id && !shape.wipeout && !isLayerHidden(input.sheet.layerStates, shape.layerId)) : undefined;
+  const picked = items.length === 1 && items[0]!.kind === "shape" ? input.sheet.shapes.find((shape) => shape.id === items[0]!.id && !shape.wipeout && !isLayerHidden(input.sheet.layerStates, shape.layerId) && !isLayerLocked(input.sheet.layerStates, shape.layerId)) : undefined;
   const handles = picked ? svgForHandles(picked, input.pxPerIn, zoom).replace('<g class="handle-layer"', `<g class="handle-layer" data-shape-id="${escapeAttr(picked.id)}"`) : "";
   return `<svg class="shape-layer shape-handles" data-shape-handles viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${handles}</svg>`;
 }
@@ -1353,7 +1355,7 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
   const stroke = defaultStroke(live.stroke);
   if (live.tool === "pathway") {
     // The kind's real look, so the route reads before it is placed.
-    if (pts.length >= 2) overlay.insertAdjacentHTML("beforeend", pathwayDraftSvg(draftPathway(pts), sheet, layerColor(LAYER_PATHWAYS), PX_PER_IN, zoom));
+    if (pts.length >= 2) overlay.insertAdjacentHTML("beforeend", pathwayDraftSvg(draftPathway(pts), sheet, layerColor(pathwayLayerFor(pathwayDraft.kind), editDesk()?.document.layers), PX_PER_IN, zoom));
   } else if (live.tool === "wall") {
     // Rayon's wall draft: the whole run so far, joined, in selection blue.
     const closes = pts.length >= 4 && samePoint(pts[0]!, pts[pts.length - 1]!, 1e-6);
@@ -1425,10 +1427,12 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
 function draftFeedbackSvg(sheet: Sheet, live: DrawSession, pts: readonly Point[], zoom: number): string {
   const underlay = sheet.viewport.underlay;
   const scale = underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
-  const parts: string[] = live.points.map((point) => crossSvg(point, zoom));
+  // Ink drawn by a drag has no set points: a cross on each one it passed hid the stroke under a blue mesh.
+  const inked = streamsNow(live.tool);
+  const parts: string[] = inked ? [] : live.points.map((point) => crossSvg(point, zoom));
   const last = pts[pts.length - 1];
   const before = pts[pts.length - 2];
-  if (last && before && pts.length >= 2 && live.tool !== "pen" && live.tool !== "highlighter" && live.tool !== "freehand") {
+  if (last && before && pts.length >= 2 && !inked) {
     const byThree = rectangleByThree(live.tool);
     const turn = live.tool === "rectangle" && !byThree ? rectangleTurnNow(live) : 0;
     if (byThree && pts.length >= 3) {

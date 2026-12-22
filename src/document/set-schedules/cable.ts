@@ -51,6 +51,7 @@ import { poleAllowanceFt, withPoleWords } from "../pole-rise.ts";
 import { readerSwapOnly } from "../door-takeover.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import type { Closet, CableRun as LinkRun } from "../links/types.ts";
+import { doorIndexOf } from "../panel-layout/door-index.ts";
 import { panelJob, type Landing, type PanelBuild, type PanelHost } from "../panel-layout/index.ts";
 import { exitReaderCableCodes } from "../exit-readers.ts";
 import { intercomSupplyTerminals, panelTerminal } from "../panel-layout/terminals.ts";
@@ -1007,8 +1008,7 @@ function busOnRoute(host: SetScheduleHost, device: Device, sheet: Sheet): boolea
 
 /** Where Section H lands the door this Device is on: its board, port and lock output. */
 function landingOfDevice(host: SetScheduleHost, device: Device): Landing | null {
-  const job = panelJob(host as unknown as PanelHost);
-  return job.builds.flatMap((build) => build.landings).find((item) => item.door.members.some((member) => member.id === device.id)) ?? null;
+  return doorIndexOf(panelJob(host as unknown as PanelHost)).landingOf.get(device.id) ?? null;
 }
 
 /** Devices whose cable is still to choose get a row that says so: cameras, Wi-Fi points, intercoms, anything with a Typical. */

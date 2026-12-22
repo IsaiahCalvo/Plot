@@ -134,7 +134,19 @@ function makeColumn(host: PanelSheetHost, page: PanelPage, w: number, h: number,
 
 /** "H02": the Sheet a Panel Type prints on. */
 export function panelTypeSheet(host: PanelSheetHost, letter: string, sheetOf: (typicalId: string) => string | null): string | null {
-  const pages = panelLayoutPages(host, sheetOf);
+  return typeSheetIn(host, panelLayoutPages(host, sheetOf), letter);
+}
+
+/**
+ * `panelTypeSheet` for many types of one job: Section H's pages are laid out once, on the first ask. The Enclosure
+ * Schedule asks for each of its rows, and laying the pages out for each took a third of a second on 30 panels (2026-12-22).
+ */
+export function panelTypeSheets(host: PanelSheetHost, sheetOf: (typicalId: string) => string | null): (letter: string) => string | null {
+  let pages: readonly PanelPage[] | null = null;
+  return (letter) => typeSheetIn(host, (pages ??= panelLayoutPages(host, sheetOf)), letter);
+}
+
+function typeSheetIn(host: PanelSheetHost, pages: readonly PanelPage[], letter: string): string | null {
   const index = pages.findIndex((page) => page.kind === "type" && page.type.letter === letter);
   const section = host.sections.find((item) => item.letter === PANEL_SECTION);
   const page = pages[index];

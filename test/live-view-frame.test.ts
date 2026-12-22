@@ -1,10 +1,12 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { applyAction, createProject, findSheet, type PlotDocument } from "../src/document/index.ts";
 import { encodeUnderlayBytes } from "../src/document/underlay.ts";
 import { isLayerHidden } from "../src/document/layers.ts";
 import { liveLayersOf, setLiveViewport } from "../src/sheet/live-viewport.ts";
 import { makePng } from "./underlay-fixtures.ts";
+
+vi.mock("../src/sheet/pdfjs.ts", () => ({ pdfjs: {} }));
 
 /**
  * A frame of a scale, turn or nudge inside an added view paints the plan's own layers in place,
@@ -92,5 +94,33 @@ describe("the views' still pictures", () => {
     const two = apply(job(), { type: "enlargedPlan", sheetId: S, op: "add", id: "v3", title: "IDF", crop: { xIn: 9, yIn: 4, widthIn: 3, heightIn: 2 } });
     expect([...(await paint(two, null)).slots.keys()]).toEqual(["view-still-0", "view-still-devices-0", "view-still-1", "view-still-devices-1"]);
     expect([...(await paint(two, "v2")).slots.keys()]).toEqual(["view-still-main", "view-still-1", "view-still-devices-1"]);
+  });
+});
+
+/** KAL-972: a heavy plan takes a second or more to draw, and a view he had just panned stood blank for it. */
+describe("a view while its new picture draws", () => {
+  it("lays its last picture where that part of the plan sits now", async () => {
+    const { standInBox } = await import("../src/sheet/enlarged-plan-paint.ts");
+    const { sheetViewports, viewportCrop } = await import("../src/document/viewports.ts");
+    const vp = sheetViewports(findSheet(job(), S)!)[1]!;
+    const crop = viewportCrop(vp);
+    const px = vp.k * 96;
+    const same = standInBox(crop, vp);
+    expect(same.left).toBeCloseTo(0, 6);
+    expect(same.width).toBeCloseTo(crop.widthIn * px, 6);
+    // Panned half an inch of plan to the right since: the old picture sits that far to the left.
+    const moved = standInBox({ ...crop, xIn: crop.xIn - 0.5 }, vp);
+    expect(moved.left).toBeCloseTo(-0.5 * px, 6);
+    expect(moved.width).toBeCloseTo(same.width, 6);
+  });
+
+  it("its card is chrome on the paper: dark in dark mode, its outline pick named Shape", async () => {
+    const { viewportCardHtml } = await import("../src/sheet/viewport-card.ts");
+    const { sheetViewports } = await import("../src/document/viewports.ts");
+    const doc = job();
+    const sheet = findSheet(doc, S)!;
+    const card = viewportCardHtml({ layers: doc.layers, devices: doc.devices }, sheet, sheetViewports(sheet)[1]!);
+    expect(card).toMatch(/^<div class="enlarged-plan-card theme-chrome/);
+    expect(card).toContain("<label>Shape<select data-view-shape");
   });
 });

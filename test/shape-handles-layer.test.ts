@@ -35,6 +35,12 @@ describe("the picked Shape's handles", () => {
     expect(renderShapeHandlesHtml({ sheet: sheetOf(two), selection: two.selection, pxPerIn: 96 })).not.toContain("handle-layer");
   });
 
+  it("go when the Shape's Layer is locked: they took no press (KAL-972)", () => {
+    const layerId = (sheetOf(picked) as unknown as { shapes: { id: string; layerId: string }[] }).shapes.at(-1)!.layerId;
+    const locked = applyAction({ document: picked, action: { type: "setSheetLayerLocked", sheetId, layerId, locked: true } });
+    expect(renderShapeHandlesHtml({ sheet: sheetOf(locked), selection: locked.selection, pxPerIn: 96 })).not.toContain("handle-layer");
+  });
+
   it("sit after the Device layer in the desk, so they paint over tags", () => {
     const desk = readFileSync("src/sheet/desk.ts", "utf8");
     const devices = desk.indexOf('slot("devices"');

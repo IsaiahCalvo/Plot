@@ -281,3 +281,18 @@ export function boxPillsSvg(a: Point, b: Point, zoom: number, scale: number | nu
   const height = hIn > floor ? pillSvg({ x: x0 - off, y: (y0 + y1) / 2 }, formatLength(hIn, scale), -90, zoom) : "";
   return width + height;
 }
+
+/**
+ * Enter in the Angle field places the point, as Enter in Distance does (2, Tab, 90, Enter used to do
+ * nothing). A blank length takes the keys first: an angle alone places no point.
+ */
+export function enterFromAngle(angle: HTMLInputElement | null, distance: HTMLInputElement | null): void {
+  angle?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || !distance) return;
+    event.preventDefault();
+    event.stopPropagation();
+    distance.focus();
+    // The same key, handed on to Distance.
+    if (distance.value.trim() !== "") distance.dispatchEvent(new KeyboardEvent("keydown", { key: event.key, bubbles: true, cancelable: true }));
+  });
+}

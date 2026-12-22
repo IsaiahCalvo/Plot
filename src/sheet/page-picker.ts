@@ -183,13 +183,28 @@ export async function pickPdfPage(input: { bytes: Uint8Array; fileName: string; 
       }
       const cardsNow = shown();
       const at = cardsNow.indexOf(document.activeElement as HTMLElement);
-      const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-      if (step && at >= 0) {
+      const across = cardsNow.filter((card) => card.offsetTop === cardsNow[0]!.offsetTop).length;
+      const to = at < 0 ? null : pageStep(event.key, at, cardsNow.length, across);
+      if (to !== null) {
         event.preventDefault();
-        cardsNow[Math.max(0, Math.min(cardsNow.length - 1, at + step))]?.focus();
+        (to < 0 ? filter : cardsNow[to])?.focus();
       }
     });
   });
+}
+
+/**
+ * The page an arrow key goes to from page `at`, with `across` pages in a row: left and right by one,
+ * up and down by a row. Up from the top row is -1, the search box. Null for any other key.
+ */
+export function pageStep(key: string, at: number, count: number, across: number): number | null {
+  const last = count - 1;
+  if (key === "ArrowRight") return Math.min(last, at + 1);
+  if (key === "ArrowLeft") return Math.max(0, at - 1);
+  if (key === "ArrowUp") return at < across ? -1 : at - across;
+  // Down from above a short last row lands on its last page.
+  if (key === "ArrowDown") return Math.floor(at / across) === Math.floor(last / across) ? at : Math.min(last, at + across);
+  return null;
 }
 
 /** A page of another size: keep the old Drawing Scale, or fit it and calibrate again. Null cancels. */
@@ -243,12 +258,19 @@ async function readPrintedScales(bytes: Uint8Array, pageNumber: number): Promise
   }
 }
 
+/** Why this scale, on the "Place at …" card. A CAD plan is drawn full size: it has no scale of its own to name. */
+export function placeAtScaleWords(input: { printed: string; target: string; cad?: boolean }): string {
+  if (!input.cad && input.printed === input.target) return `This plan says it is drawn at ${input.printed}, and it fits the Viewport at that scale. The title block prints it.`;
+  const drawn = input.cad ? "This CAD plan is drawn full size." : `This plan says it is drawn at ${input.printed}.`;
+  return `${drawn} ${input.target} is the largest standard scale that fits the Viewport, and the title block prints it.`;
+}
+
 /**
  * The plan says what scale it was drawn at: offer the largest standard scale
  * that fits the Viewport, instead of an arbitrary fit. True places at scale,
  * false fits the page, null cancels.
  */
-export function askPlaceAtScale(input: { printed: string; target: string }): Promise<boolean | null> {
+export function askPlaceAtScale(input: { printed: string; target: string; cad?: boolean }): Promise<boolean | null> {
   document.querySelector("[data-place-scale]")?.remove();
   const host = document.createElement("div");
   host.className = "dialog-backdrop";
@@ -256,7 +278,7 @@ export function askPlaceAtScale(input: { printed: string; target: string }): Pro
   host.innerHTML = `
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="place-scale-title">
       <div class="dialog-head"><h2 id="place-scale-title">Place at ${esc(input.target)}?</h2></div>
-      <p class="dialog-sub">This plan says it is drawn at ${esc(input.printed)}. ${esc(input.target)} is the largest standard scale that fits the Viewport, and the title block prints it.</p>
+      <p class="dialog-sub">${esc(placeAtScaleWords(input))}</p>
       <div class="dialog-actions">
         <button type="button" class="secondary" data-place-scale-no>Fit the page</button>
         <button type="button" data-place-scale-yes>Place at ${esc(input.target)}</button>
@@ -289,7 +311,7 @@ export function askPlaceAtScale(input: { printed: string; target: string }): Pro
  * The file he picked, ready to place: the page he chose, and whether the old
  * scale stays. Null when he canceled one of the questions.
  */
-export async function prepareUnderlay(file: File, current: Underlay | null, view?: { w: number; h: number }, paper: "half" | "arch-d" = "half"): Promise<PlaceUnderlayInput | null> {
+export async function prepareUnderlay(file: File, current: Underlay | null, view?: { w: number; h: number }, paper: "half" | "arch-d" = "half", cad = false): Promise<PlaceUnderlayInput | null> {
   let source = await inspectUnderlayFile(file);
   pickedTitle = null;
   if ((source.pageCount ?? 1) > 1) {
@@ -319,7 +341,7 @@ export async function prepareUnderlay(file: File, current: Underlay | null, view
       ? largestFittingScale({ pageWidthIn: source.sourceWidth / 72, pageHeightIn: source.sourceHeight / 72, native, view, paper })
       : null;
     if (native && fit) {
-      const yes = await askPlaceAtScale({ printed: printedScaleLabel(native), target: fit.label });
+      const yes = await askPlaceAtScale({ printed: printedScaleLabel(native), target: fit.label, cad });
       if (yes === null) return null;
       if (yes) source = { ...source, placeAt: { native, target: fit.paperInPerWorldIn, label: fit.label } };
     }

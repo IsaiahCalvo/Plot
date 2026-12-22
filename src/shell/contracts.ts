@@ -206,6 +206,9 @@ export const historyFacts: Slot<HistoryFacts> = createSlot<HistoryFacts>("histor
 /** Undo or redo one step of the one history, for surfaces that own their keys (the terminal editor). */
 export const historyStep: Slot<(direction: "undo" | "redo") => void> = createSlot("historyStep");
 
+/** Work out again where the tool dock stands beside the bottom strip: a split's active pane can change with no size changing. */
+export const placeBars: Slot<() => void> = createSlot("placeBars");
+
 /** Copy or Delete on the pick, as the keys do: a row picked on a schedule page copies its Device or asks to delete it. True when it acted. */
 export const pickVerb: Slot<(verb: "copy" | "delete") => boolean> = createSlot("pickVerb");
 

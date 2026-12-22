@@ -15,7 +15,7 @@ import { parseWorldInches } from "../src/document/scale.ts";
 import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { parseTypedLength } from "../src/sheet/canvas-feedback.ts";
 import { printedNote, type CalibrateSession } from "../src/sheet/calibrate-ui.ts";
-import { deviceCableSection } from "../src/sheet/pathway-panel.ts";
+import { deviceCableSection, pathwayPanelBody } from "../src/sheet/pathway-panel.ts";
 import { makePdfPage } from "./underlay-fixtures.ts";
 
 type Action = Parameters<typeof applyAction>[0]["action"];
@@ -64,7 +64,7 @@ describe("a comma in a long length (bughunt 34 left 3)", () => {
   });
 
   it("still refuses a comma that is not a thousands mark", () => {
-    expect(() => parseWorldInches("1,5'")).toThrow("Type a length such as 20' or 10'-6\"");
+    expect(() => parseWorldInches("1,5'")).toThrow("Type a length such as 20', 10'-6\" or 6 m");
     expect(parseTypedLength("12,5'", 1 / 96)).toBeNull();
   });
 });
@@ -133,6 +133,10 @@ describe("cable limits read the lengths G04 prints (bughunt 35)", () => {
     // The Device card's Cable run reads the same length, so "ft over" adds up.
     const reader = document.devices.find((device) => device.name === "CR-1-06")!;
     expect(deviceCableSection(document, reader)).toContain(`${over.lengthFt} ft · ${over.overFt} ft over`);
+    // On the picked route, Remove stands beside the length: only the feet, the red line below says the rest (KAL-972).
+    const body = pathwayPanelBody(document, sheet, [{ kind: "pathway", id: "path-wing" }])!;
+    expect(body).toMatch(new RegExp(`data-run-over="${reader.id}">${over.lengthFt} ft</span>`));
+    expect(body).toContain("ft over.</p>");
   });
 
   it("warns about an estimate along a home run past the limit, not only one with no route", () => {

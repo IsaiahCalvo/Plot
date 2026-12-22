@@ -1,5 +1,4 @@
 import { BLOCK_FILE_ACCEPT, BLOCK_IMAGE_ACCEPT } from "../shell/custom-block-import.ts";
-import { customSymbolSvg } from "../document/custom-symbol.ts";
 import { blockWord } from "../document/block-words.ts";
 import { categoryOfBlock, isIpBlock, unplacedDevices } from "../document/device.ts";
 import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "../document/underlay-display.ts";
@@ -9,12 +8,14 @@ import { allSheets, viewportBoxInches } from "../document/sheet.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { clampViewportInches, clientRectOf, stencilDropTarget } from "./drop-hit.ts";
 import { clientToViewportWorldInches, liveViewportCam } from "./viewport-camera.ts";
-import { blockFigureKey, figureSvg } from "./figures.ts";
+import { blockArtSvg } from "./block-art.ts";
 import { icon } from "../shell/icons.ts";
 import { applyLibraryFilter, libraryView, renderLibraryPaneHtml, stencilTabsHtml } from "./library-panel.ts";
 import { bindLibrary } from "./library-bind.ts";
+import { leaveSearch } from "./library-place.ts";
 import { blockHaystack, hayMatches, queryWords, searchHost } from "./block-search.ts";
 import { chromeState } from "../shell/chrome-state.ts";
+import { currentDocument } from "../shell/contracts.ts";
 import { paneCloseHtml } from "../shell/pane-close.ts";
 import { slot } from "../shell/paint-slots.ts";
 import { foldContentHeight, foldShownHeight, foldTopScrolledAway, glideFoldRows } from "../shell/fold.ts";
@@ -245,7 +246,7 @@ function blockHtml(document: PlotDocument, block: Block, pendingBlockId: string 
   const about = `${words.name} (${words.series}${category ? `, ${category.name}` : ""}${ip ? ", IP" : ""}). Drag onto the Viewport, or right-click to add an Unplaced Block`;
   return `
     <button type="button" class="tile${extra ? " is-more" : ""}" draggable="true" data-block-id="${escapeAttr(block.id)}" data-block-name="${escapeAttr(block.name)}" aria-pressed="${pending}"${rank !== undefined && rank >= 0 ? ` data-rank="${rank}"` : ""} aria-label="${escapeAttr(words.name)}" title="${escapeAttr(about)}" data-search="${escapeAttr(blockHaystack(document, block, words.name))}" ${hidden ? "hidden" : ""}>
-      <span class="tile-fig">${(block.customArt ? customSymbolSvg(block.customArt) : figureSvg(blockFigureKey(block)))}</span>
+      <span class="tile-fig">${blockArtSvg(document, block)}</span>
       <span class="tile-name">${escapeAttr(words.name)}</span>
       <span class="tile-series">${escapeAttr(words.series)}</span>
     </button>`;
@@ -291,10 +292,10 @@ export function renderDeleteDialogHtml(input: {
 
 export { renderDeviceLayerHtml } from "./device-layer.ts";
 
-export function renderDeviceGhostHtml(block: Block, name = block.name): string {
+export function renderDeviceGhostHtml(block: Block, name: string, document: PlotDocument): string {
   return `
     <div class="device-ghost" data-device-ghost>
-      ${(block.customArt ? customSymbolSvg(block.customArt) : figureSvg(blockFigureKey(block)))}
+      ${blockArtSvg(document, block)}
       <span class="device-label">${escapeAttr(name)}</span>
     </div>`;
 }
@@ -428,7 +429,7 @@ export function bindStencil(input: {
       event.preventDefault();
       openTileMenu({
         blockId,
-        blockName: button.dataset.blockName ?? blockId,
+        blockName: button.getAttribute("aria-label") ?? blockId,
         x: event.clientX,
         y: event.clientY,
         onCreateUnplaced: input.onCreateUnplaced,
@@ -453,7 +454,8 @@ export function bindStencil(input: {
         clientX: event.clientX,
         clientY: event.clientY,
         pendingBlockId: input.pendingBlockId,
-        document: input.document,
+        // The job as it is now: a drop on the plan does not bind this panel again, so a second drag's ghost wore the last drop's tag.
+        document: currentDocument.peek()?.() ?? input.document,
         getZoom: input.getZoom,
         onPickBlock: input.onPickBlock,
         onDropDevice: input.onDropDevice,
@@ -608,29 +610,36 @@ function openTileMenu(input: {
     return;
   }
   document.body.append(menu);
-  const away = (event: Event): void => {
-    if (event.target instanceof Node && menu.contains(event.target)) {
-      return;
-    }
+  // Low in the list it opened past the window's foot, with Delete Block half off screen.
+  const box = menu.getBoundingClientRect();
+  menu.style.left = `${Math.round(Math.max(8, Math.min(input.x, window.innerWidth - box.width - 8)))}px`;
+  menu.style.top = `${Math.round(Math.max(8, Math.min(input.y, window.innerHeight - box.height - 8)))}px`;
+  const close = (): void => {
     menu.remove();
     window.removeEventListener("pointerdown", away, true);
+    window.removeEventListener("keydown", escape, true);
   };
-  menu.querySelector("[data-unplaced-block]")?.addEventListener("click", () => {
-    menu.remove();
-    window.removeEventListener("pointerdown", away, true);
-    input.onCreateUnplaced(input.blockId);
-  });
-  menu.querySelector("[data-edit-block]")?.addEventListener("click", () => {
-    menu.remove();
-    window.removeEventListener("pointerdown", away, true);
-    openEditBlock(input.blockId);
-  });
-  menu.querySelector("[data-delete-block]")?.addEventListener("click", () => {
-    menu.remove();
-    window.removeEventListener("pointerdown", away, true);
-    deleteBlockNow(input.blockId);
-  });
+  const away = (event: Event): void => {
+    if (!(event.target instanceof Node && menu.contains(event.target))) close();
+  };
+  // Escape shuts the menu and nothing more: it went on to the desk and left the Viewport too.
+  const escape = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    close();
+  };
+  const row = (selector: string, run: (blockId: string) => void): void => {
+    menu.querySelector(selector)?.addEventListener("click", () => {
+      close();
+      run(input.blockId);
+    });
+  };
+  row("[data-unplaced-block]", input.onCreateUnplaced);
+  row("[data-edit-block]", openEditBlock);
+  row("[data-delete-block]", deleteBlockNow);
   window.addEventListener("pointerdown", away, true);
+  window.addEventListener("keydown", escape, true);
 }
 
 function startBlockDrag(input: {
@@ -654,7 +663,7 @@ function startBlockDrag(input: {
   // The ghost wears the tag the drop will give, as click-to-place's "next MD-1-01" does, not the bare prefix (KAL-798, B#34).
   const sheetId = document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId;
   const sheet = sheetId ? allSheets(input.document).find((item) => item.id === sheetId) : undefined;
-  ghost.innerHTML = renderDeviceGhostHtml(block, nextTagPreview(input.document, block, sheet?.buildingFloor ?? 1, sheet?.id) || block.name);
+  ghost.innerHTML = renderDeviceGhostHtml(block, nextTagPreview(input.document, block, sheet?.buildingFloor ?? 1, sheet?.id) || block.name, input.document);
   const node = ghost.firstElementChild;
   if (!(node instanceof HTMLElement)) {
     return;
@@ -711,6 +720,7 @@ function startBlockDrag(input: {
     }
     if (target !== "viewport" || !viewport) {
       if (target === "pick") {
+        leaveSearch();
         input.onPickBlock(input.pendingBlockId === input.blockId ? null : input.blockId);
         return;
       }

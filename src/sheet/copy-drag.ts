@@ -124,12 +124,16 @@ export function homeClones(nodes: readonly Element[]): { readonly show: (on: boo
 /** A pick's grips and frame never stay home: the copy under the pointer is what is picked. */
 const PICK_MARKS = "[data-handle-layer], .handle-layer, .select-frame, [data-handle], .handle-pad, [data-resize-layer]";
 
+/** What only sets a mark's look: which side its tag sits, and how a Device that is not new draws. */
+const LOOKS = new Set(["data-tag-side", "data-tag-laid", "data-status"]);
+export const keepsLook = (name: string): boolean => LOOKS.has(name);
+
 function strip(node: Element): void {
   node.querySelectorAll(PICK_MARKS).forEach((mark) => mark.remove());
   for (const el of [node, ...node.querySelectorAll("*")]) {
     el.removeAttribute("id");
     for (const name of [...el.getAttributeNames()]) {
-      if (name.startsWith("data-")) el.removeAttribute(name);
+      if (name.startsWith("data-") && !keepsLook(name)) el.removeAttribute(name);
     }
     el.classList.remove("is-selected", "is-picked", "is-dragging");
   }

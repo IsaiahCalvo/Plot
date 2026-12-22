@@ -34,6 +34,16 @@ function paint(): void {
 }
 
 /**
+ * Where the words' middle goes: the frame's own, moved clear of the left panel,
+ * which floats over the desk in a narrow window, while the frame has room beside it.
+ */
+export function hintMiddle(frame: { left: number; right: number }, width: number, panelRight: number): number {
+  const middle = (frame.left + frame.right) / 2;
+  const clear = panelRight + 8 + width / 2;
+  return clear > middle && clear + width / 2 <= frame.right ? clear : middle;
+}
+
+/**
  * The words over a picked frame. A week-two walk (2026-11-09) pressed and dragged ten doors
  * in Sheet mode: the frame turned blue ten times and nothing on screen said the Devices are
  * worked on inside it. AutoCAD says it in the status bar (PAPER / MODEL); this says it at the pick.
@@ -55,7 +65,8 @@ function paintHint(edge: SVGElement | null): void {
   const box = edge.getBoundingClientRect();
   const deskTop = edge.closest<HTMLElement>("[data-desk]")?.getBoundingClientRect().top ?? 0;
   const minTop = Math.max(8, deskTop + 8);
-  hint.style.left = `${Math.round(box.left + box.width / 2)}px`;
+  const panelRight = document.querySelector<HTMLElement>("[data-left-panel-host]")?.getBoundingClientRect().right ?? 0;
+  hint.style.left = `${Math.round(hintMiddle(box, hint.offsetWidth, panelRight))}px`;
   // Above the frame when there is room, so the chip covers no room names on the plan (real-user
   // audit, Nov 17); inside its top edge when the frame starts at the top of the desk.
   const above = box.top - (hint.offsetHeight || 38) - 6;

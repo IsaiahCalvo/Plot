@@ -112,6 +112,9 @@ export function createHistory(options: { limit?: number; openSheet?: () => strin
       if (policy === "skip") {
         return;
       }
+      // The value picked again, or a thing dropped where it was: nothing to undo, so no step.
+      const top = past[past.length - 1];
+      if (top && sameWork(top.document, document)) return;
       future = [];
       past.push({ label, document, at: Date.now(), pickBefore, sheetBefore: options.openSheet?.() ?? null });
       // The stack holds `limit` undoable steps plus the state they rewind to,
@@ -184,6 +187,23 @@ export function createHistory(options: { limit?: number; openSheet?: () => strin
       };
     },
   };
+}
+
+/** Whether two documents hold the same work: all but what is picked and the time of the write. Parts no edit
+ * touched are the same objects, so only the rebuilt ones are read, and the first difference ends it. */
+export function sameWork(a: PlotDocument, b: PlotDocument): boolean {
+  if (a === b) return true;
+  return sameValue({ ...a, selection: null, project: { ...a.project, updatedAt: "" } }, { ...b, selection: null, project: { ...b.project, updatedAt: "" } });
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const left = a as Record<string, unknown>;
+  const right = b as Record<string, unknown>;
+  const keys = Object.keys(left);
+  return keys.length === Object.keys(right).length && keys.every((key) => key in right && sameValue(left[key], right[key]));
 }
 
 /**

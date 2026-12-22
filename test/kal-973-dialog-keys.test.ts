@@ -8,7 +8,8 @@ describe("a dialog a sheet tool opens itself", () => {
 
   it("Resize this Page closes on Escape and applies on Enter", () => {
     expect(resize).toMatch(/event\.key === "Escape"[\s\S]{0,120}dialog\.remove\(\)/);
-    expect(resize).toMatch(/event\.key === "Enter"[\s\S]{0,220}data-resize-apply/);
+    expect(resize).toMatch(/\[data-resize-apply\]"\)\?\.addEventListener\("click", apply\)/);
+    expect(resize).toMatch(/event\.key === "Enter"[\s\S]{0,220}apply\(\)/);
   });
 
   it("every file that puts a dialog on the page by hand answers Escape", () => {

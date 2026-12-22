@@ -21,7 +21,7 @@
 
 export const FIELD_KINDS = [
   "whole", "number", "signed", "degrees", "degrees-list", "feet", "percent",
-  "length", "height", "tap", "point", "hex", "floor", "prefix", "code", "date", "phone", "money",
+  "length", "real-length", "height", "tap", "point", "hex", "floor", "prefix", "code", "date", "phone", "money",
   "name", "file-name", "text",
 ] as const;
 
@@ -56,6 +56,8 @@ const KINDS: Readonly<Record<FieldKind, KindFacts>> = {
   feet: { char: /[\d.]/, partial: /^\d*\.?\d*$/, say: "Type feet as a number, like 60", numeric: true, unit: /\s*(?:'|ft\.?|feet|foot)$/i },
   percent: { char: /[\d.]/, partial: /^\d*\.?\d*$/, say: "Type a percent as a number, like 50", numeric: true, unit: /\s*%$/ },
   length: { char: LENGTH_CHAR, partial: /^[\d\s.'"\-/a-z]*$/i, words: LENGTH_WORDS, say: "Type a length, like 12'-6\" or 0.5" },
+  // Set scale's length: a plan drawn in metric prints it in meters (scale.ts parseWorldInches).
+  "real-length": { char: LENGTH_CHAR, partial: /^[\d\s.'"\-/a-z]*$/i, words: [...LENGTH_WORDS, "cm", "mm", "meters"], say: "Type a length, like 20', 10'-6\" or 6 m" },
   // A mounting height may say where it is measured from: 10'-0" AFF.
   // Or a place in words, or "Field verify" (clock-heights.ts): Above ceiling, 10 ft coil.
   height: { char: /[\d\s.'"\-/a-z,]/i, partial: /^[\d\s.'"\-/a-z,]*$/i, words: [...LENGTH_WORDS, ...HEIGHT_WORDS], say: "Type a height, like 10 ft or 10'-0\", a place like Above ceiling, or Field verify" },

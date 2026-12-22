@@ -1,5 +1,5 @@
 import { DEFAULT_SNAP_KINDS_OFF } from "../document/snap-curves.ts";
-import { camera, cameraApi, fillSlot, historyFacts, repaintApp, repaintDock, selection, setArrowheads, setPlainScale, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
+import { camera, cameraApi, fillSlot, historyFacts, placeBars, repaintApp, repaintDock, selection, setArrowheads, setPlainScale, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
 import { applyBreakpointClasses, breakpointFor, type BreakpointName } from "./layout.ts";
 import { fitRail } from "./rail-fit.ts";
 import { collapseProps, propsBodyShown, propsFold, toggleProps } from "./props-fold.ts";
@@ -34,6 +34,7 @@ import { animateCommandLine, bindCommandLine, focusCommandLine, setCommandLineRe
 import { animateModeStrip } from "./mode-strip-motion.ts";
 import { syncTitleBlockExpand } from "../sheet/title-block-expand.ts";
 import { pickDevicesNow, showTitleField } from "../sheet/print-ui.ts";
+import { CARRY_MARKS } from "./drag-cursor.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
 import { setPolarSnapStep, setPolarStep, toggleObjectTrack, togglePolarSnap, togglePolarTrack, toggleOrtho, toggleRelativePolar } from "./tracking-toggles.ts";
 
@@ -142,7 +143,7 @@ function onChromeClick(event: MouseEvent): void {
     if (target && !(target as HTMLButtonElement).disabled) {
       event.preventDefault();
       // A click does not put the caret in a box: "Place Blocks" pressed the Blocks search and nothing showed (KAL-614).
-      if (target.matches("input, textarea")) target.focus();
+      if (target.matches('input:not([type="file"]), textarea')) target.focus();
       else target.click();
     }
     applyChromeState();
@@ -358,6 +359,8 @@ function escapeLeftPane(): boolean {
   // still on the tile he had clicked, Esc (and the right-click, which sends it) shut the Stencil and
   // left the tile riding (seen on a slow machine, where the keys reach the plan later).
   if (armed.placing() || armed.closetTag()) return false;
+  // A Block dragged off this panel: Esc puts it back, and the panel stays (suite drag rule 7).
+  if (document.querySelector(CARRY_MARKS)) return false;
   const active = document.activeElement;
   const host = active?.closest("[data-left-panel-host]");
   if (!host || breakpointFor(window.innerWidth) === "phone") return false;
@@ -890,6 +893,9 @@ function syncBarsSize(frame: HTMLElement): void {
   watchStripWidth(frame);
 }
 
+/** The folded dock's one row, its gaps at their least. */
+const DOCK_ROW_PX = 482;
+
 /**
  * The strip at the bottom right is as wide as what it holds (a longer scale, "View" in a Viewport). The
  * tool bar stays centred on the canvas while there is room, and slides left just enough to keep 8 px
@@ -978,23 +984,35 @@ function watchStripWidth(frame: HTMLElement): void {
     const stripBox = shown ? strip!.getBoundingClientRect() : null;
     const width = stripBox ? Math.ceil(stripBox.width) : 0;
     let shift = 0;
+    let clear = width;
+    let lift = 0;
     if (stripBox && bar && room && width > 0) {
+      const roomBox = room.getBoundingClientRect();
+      // In a split the strip keeps the work area's corner while the dock goes with the active pane: the dock gives
+      // way only in the pane the strip is over, and stands above the strip where the two don't fit side by side.
+      if (document.documentElement.classList.contains("has-split")) {
+        const under = stripBox.left < roomBox.right && stripBox.top < roomBox.bottom;
+        const beside = under && roomBox.width - width - 24 >= DOCK_ROW_PX;
+        if (!beside) clear = 0;
+        if (under && !beside) lift = Math.ceil(stripBox.height) + 8;
+      }
       const now = Number.parseFloat(frame.style.getPropertyValue("--dock-shift")) || 0;
       const barBox = bar.getBoundingClientRect();
-      const roomBox = room.getBoundingClientRect();
       // Where the bar's right edge would be, centred, and how far it must move to clear the strip.
       const right = barBox.right - now;
       const left = barBox.left - now;
-      const overlap = right + 8 - stripBox.left;
+      const overlap = clear > 0 ? right + 8 - stripBox.left : 0;
       if (overlap > 0) shift = -Math.min(Math.ceil(overlap), Math.max(0, Math.floor(left - roomBox.left - 8)));
     }
-    if (frame.style.getPropertyValue("--strip-w") !== `${width}px`) frame.style.setProperty("--strip-w", `${width}px`);
+    if (frame.style.getPropertyValue("--strip-w") !== `${clear}px`) frame.style.setProperty("--strip-w", `${clear}px`);
+    if (frame.style.getPropertyValue("--dock-lift") !== `${lift}px`) frame.style.setProperty("--dock-lift", `${lift}px`);
     if (frame.style.getPropertyValue("--dock-shift") !== `${shift}px`) {
       noteShiftShown(frame);
       frame.style.setProperty("--dock-shift", `${shift}px`);
     }
   };
   writeBars = write;
+  placeBars.provide(() => writeBars?.());
   // A full paint brings new elements: watch those (a strip already watched carries the mark).
   if (!strip?.dataset.barsWatched) {
     barsSizes?.disconnect();

@@ -8,7 +8,7 @@ import { selectedDeviceIds } from "../document/select.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
 import { gripPadSvg, handleSize, RING_PX, ROTATE_R_PX } from "./handles.ts";
-import { coneHandlePoint } from "./view-cone-layer.ts";
+import { coneHandlePoint, rotateAtPx, swapLayerHtml } from "./view-cone-layer.ts";
 
 /**
  * Coverage on the desk (docs/ui/build-v4/TOOLS-2.md), only while the Sheet's
@@ -52,7 +52,7 @@ export function renderRangeLayerHtml(input: { document: PlotDocument; sheet: She
     if (chosen && free && kind === "beam") {
       const ax = shape.apex.xIn * px;
       const ay = shape.apex.yIn * px;
-      const pt = coneHandlePoint({ x: ax, y: ay }, { x: shape.tip.xIn * px, y: shape.tip.yIn * px }, zoom);
+      const pt = coneHandlePoint({ x: ax, y: ay }, { x: shape.tip.xIn * px, y: shape.tip.yIn * px }, zoom, undefined, rotateAtPx(document, sheet, device, zoom, px));
       handle =
         `<line class="view-cone-aim" x1="${ax}" y1="${ay}" x2="${pt.x}" y2="${pt.y}" />` +
         gripPadSvg(`data-range-handle="${esc(device.id)}"`, pt.x, pt.y, ROTATE_R_PX * 2, zoom, pt.maxPadPx) +
@@ -84,13 +84,7 @@ function lockMarks(document: PlotDocument, sheet: Sheet, px: number, zoom: numbe
 /** Repaint only the coverage during a turn, like repaintViewCones. */
 export function repaintRanges(input: { document: PlotDocument; sheet: Sheet; pxPerIn: number; zoom: number }): void {
   const layer = document.querySelector("[data-range-layer]");
-  const host = layer?.parentElement;
-  if (!layer || !host) return;
-  const template = document.createElement("template");
-  template.innerHTML = renderRangeLayerHtml(input);
-  layer.before(template.content);
-  host.querySelectorAll(".range-layer, .range-handles").forEach((node) => {
-    if (node === layer || node === layer.nextElementSibling) node.remove();
-  });
+  if (!layer) return;
+  swapLayerHtml(layer, "range-handles", renderRangeLayerHtml(input));
   markSlotDirty("coverage");
 }
