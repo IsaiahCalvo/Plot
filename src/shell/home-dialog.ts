@@ -154,7 +154,7 @@ export function homePrompt(input: { title: string; label: string; value: string;
     const dialog = openHomeDialog({
       title: input.title,
       form: true,
-      bodyHtml: `<label class="home-dialog-label" for="home-prompt-field">${esc(input.label)}</label><input id="home-prompt-field" class="home-dialog-field" name="value" value="${esc(input.value)}" maxlength="${input.maxLength ?? 120}" autocomplete="off" spellcheck="false" autofocus /><p class="home-dialog-error" role="alert" hidden></p>`,
+      bodyHtml: `<label class="home-dialog-label" for="home-prompt-field">${esc(input.label)}</label><input id="home-prompt-field" class="home-dialog-field" data-kind="name" name="value" value="${esc(input.value)}" maxlength="${input.maxLength ?? 120}" autocomplete="off" spellcheck="false" autofocus /><p class="home-dialog-error" role="alert" hidden></p>`,
       footerHtml: `<button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="submit" class="home-dialog-btn is-primary">${esc(input.confirm)}</button>`,
       onClose: () => resolve(answer),
     });
@@ -198,7 +198,7 @@ export function homeTypedConfirm(input: { title: string; message: string; label:
       width: 400,
       form: true,
       role: input.danger ? "alertdialog" : "dialog",
-      bodyHtml: `<label class="home-dialog-label" for="home-typed-field">${esc(input.label)}</label><input id="home-typed-field" class="home-dialog-field" name="value" type="text" value="" aria-label="${esc(input.label)}" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus data-home-typed-field />`,
+      bodyHtml: `<label class="home-dialog-label" for="home-typed-field">${esc(input.label)}</label><input id="home-typed-field" class="home-dialog-field" data-kind="name" name="value" type="text" value="" aria-label="${esc(input.label)}" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus data-home-typed-field />`,
       footerHtml: `<button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="submit" class="home-dialog-btn ${kind}" data-home-dialog-ok disabled>${esc(input.confirm)}</button>`,
       onClose: () => resolve(answer),
       scrimCloses: () => !field?.value,

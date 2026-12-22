@@ -274,8 +274,10 @@ describe("Templates on a phone (P10)", () => {
 describe("Home in Light (owner 2026-12-17: the Appearance choice stays, the same in all three apps)", () => {
   it("takes every colour from Plot's theme tokens: no dark value is baked into Home's styles", () => {
     const colours = [...css.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g)].map((match) => match[0]);
-    // Only the avatar's initials ink, which sits on the person's own pastel colour in both modes.
-    expect(colours).toEqual(["#1c1f26", "#1c1f26"]);
+    expect(colours).toEqual([]);
+    // The avatar's initials ink sits on the person's own pastel colour, so its token is one value in both modes.
+    expect(css).toMatch(/\.home-avatar \{[^}]*color: var\(--ink-on-person\);/);
+    expect(tokens.match(/--ink-on-person: #1c1f26;/g)).toHaveLength(1);
     for (const token of ["--shadow-menu", "--shadow-sheet", "--shadow-card", "--shadow-lift", "--content-doc"]) {
       expect(tokens.split("color-scheme: dark;")[0]).toContain(`${token}:`);
       expect(tokens.split("color-scheme: dark;")[1]).toContain(`${token}:`);

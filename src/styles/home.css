@@ -1109,7 +1109,7 @@
   height: 24px;
   border-radius: 50%;
   /* Survey's initials ink on the person's own colour (utils/userColors.js), in both modes. */
-  color: #1c1f26;
+  color: var(--ink-on-person);
   font-size: 10px;
   font-weight: 600;
 }
@@ -1372,9 +1372,7 @@
     box-sizing: border-box;
     overflow-x: auto;
     overflow-y: hidden;
-    scrollbar-width: none;
   }
-  .home-head .home-bulk-bar::-webkit-scrollbar { display: none; }
   #app .home-head .home-bulk-bar .home-count-btn { flex: none; width: 28px; height: 28px; }
   #app .home-head .home-bulk-bar .home-count-btn.is-word { width: auto; min-width: 36px; padding: 0 10px; }
   .home-head:has(.home-bulk-bar) .home-head-actions { display: none; }
@@ -2275,7 +2273,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.home-avatar { color: #1c1f26; }
 
 /* P19, P20, P34: Survey's icon buttons have no plate; the glyph brightens and
    grows 1.12 on hover, 0.88 on press, 100ms (hub.css .hub-icon-btn). The
@@ -2332,7 +2329,6 @@
 #app .home-menu-item:not(.is-danger) > .ic { color: var(--ink-muted); }
 #app .home-menu-item > .ic { flex: none; width: 14px; height: 14px; }
 #app .home-menu-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.home-menu-gap { flex: none; width: 14px; }
 .home-menu-sep { height: 1px; margin: 4px 0; background: var(--hairline-mid); }
 
 /* P42-P47: the Filter popover, Survey's: a line under each section but the
@@ -2640,10 +2636,7 @@
 .home-dialog-btn.is-danger { border-color: var(--danger-fill); background: var(--danger-fill); color: var(--on-danger); }
 .home-dialog-btn.is-danger:hover { border-color: var(--danger-fill-hover); background: var(--danger-fill-hover); }
 /* Survey's typed-word prompt keeps its action off until the word is right. */
-.home-dialog-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .home-dialog-btn:disabled:hover { background: transparent; filter: none; }
-.home-dialog-btn.is-primary:disabled:hover { background: var(--accent); }
-.home-dialog-btn.is-danger:disabled:hover { border-color: var(--danger-fill); background: var(--danger-fill); }
 .home-dialog-label { display: block; margin-bottom: 6px; color: var(--ink-muted); font-size: 11px; user-select: none; }
 .home-dialog-field {
   display: block;

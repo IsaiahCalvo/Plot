@@ -24,10 +24,11 @@ function fakePage(started: boolean) {
   const listeners: Record<string, ((event: unknown) => void)[]> = {};
   const document = { getElementById: () => app, querySelector: () => (started ? {} : null), createElement: make, body };
   const window: Record<string, unknown> = { addEventListener: (type: string, fn: (event: unknown) => void) => (listeners[type] ??= []).push(fn) };
-  new Function("window", "document", "location", "addEventListener", GUARD)(window, document, { reload() {} }, window.addEventListener);
+  let reloads = 0;
+  new Function("window", "document", "location", "addEventListener", GUARD)(window, document, { reload: () => { reloads += 1; } }, window.addEventListener);
   const fire = (type: string, event: unknown) => listeners[type]?.forEach((fn) => fn(event));
   const words = (node: Node): string => [node.textContent, ...node.children.map(words)].join(" ").replace(/\s+/g, " ").trim();
-  return { app, body, fire, window, words };
+  return { app, body, fire, window, words, reloads: () => reloads };
 }
 
 describe("bughunt 11: the test site says what is going on", () => {
@@ -50,6 +51,33 @@ describe("bughunt 11: the test site says what is going on", () => {
     expect(text).toContain("Reload the page to try again.");
     expect(text).toContain("Missing: assets/tool-settings-AB12.js");
     expect(page.app.children[0]!.attrs["data-load-failure"]).toBe("load");
+  });
+
+  it("loads the page once more by itself when a file is gone before the app starts, then says so", () => {
+    const store = new Map<string, string>();
+    const open = (started: boolean) => {
+      const page = fakePage(started);
+      page.window.navigator = { onLine: true };
+      page.window.sessionStorage = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => store.set(key, value) };
+      return page;
+    };
+    const missing = { target: { tagName: "SCRIPT", src: "https://host/assets/main-AB12.js" } };
+    const first = open(false);
+    first.fire("error", missing);
+    first.fire("error", missing);
+    expect(first.reloads()).toBe(1);
+    expect(first.app.children).toHaveLength(0);
+    // The second load fails too: no loop, the page says what is wrong.
+    const second = open(false);
+    second.fire("error", missing);
+    expect(second.reloads()).toBe(0);
+    expect(second.words(second.app)).toContain("Plot didn't load");
+    // Once the app runs it never reloads over the user's work.
+    store.clear();
+    const running = open(true);
+    running.fire("unhandledrejection", { reason: new Error("Failed to fetch dynamically imported module: https://host/assets/x.js") });
+    expect(running.reloads()).toBe(0);
+    expect(running.body.children[0]!.attrs["data-load-failure"]).toBe("banner");
   });
 
   it("says Plot stopped when it throws while starting", () => {
