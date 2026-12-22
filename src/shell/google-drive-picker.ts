@@ -7,11 +7,19 @@
  */
 import { suiteState } from "../suite/suite-account.ts";
 import {
-  connectGoogle, downloadGoogleFile, googleConnected, GOOGLE_SAVE_FOLDER, listGoogleFiles, needsConnect, saveToGoogleDrive,
-  type GoogleFile,
+  connectGoogle, downloadGoogleFile, googleConnected, googleLink, GOOGLE_SAVE_FOLDER, listGoogleFiles, needsConnect, saveToGoogleDrive, unlinkGoogle,
+  type GoogleFile, type GoogleLink,
 } from "../suite/google-drive.ts";
 
 let known: boolean | null = null;
+/** Whose answer `known` is: another account in this tab asks again. */
+let knownFor: string | null = null;
+const userId = (): string | null => suiteState().userId ?? null;
+function learn(answer: boolean | null): void {
+  known = answer;
+  knownFor = userId();
+}
+const linked = (): boolean | null => (knownFor === userId() ? known : null);
 
 /** Google Drive needs a Kal Voe sign-in: the server keeps the Google one on that account. */
 export function googleDriveAvailable(): boolean {
@@ -19,19 +27,27 @@ export function googleDriveAvailable(): boolean {
 }
 
 export function googleDriveConnected(): boolean {
-  return known === true;
+  return linked() === true;
 }
 
-/** Forgets what this tab knows about the Google Drive link (Settings' Connected services, Unlink). */
-export function disconnectGoogleDrive(): void {
-  known = null;
+/** Settings' Connected services: the account's Google Drive link, or null when the server could not be asked. */
+export async function readGoogleLink(): Promise<GoogleLink | null> {
+  const link = await googleLink();
+  if (link) learn(link.connected);
+  return link;
+}
+
+/** Ends the Google Drive link on the account (Settings' Connected services, Unlink). */
+export async function disconnectGoogleDrive(): Promise<void> {
+  await unlinkGoogle();
+  learn(false);
 }
 
 /** Ask the server once, so the buttons can say Connect when Google isn't connected yet. */
 export function checkGoogleDrive(then?: () => void): void {
   if (!googleDriveAvailable()) return;
   void googleConnected().then((answer) => {
-    if (answer !== null) known = answer;
+    if (answer !== null) learn(answer);
     then?.();
   });
 }
@@ -42,7 +58,7 @@ function words(error: unknown, fallback: string): string {
 
 function googleDialog(label: string): { dialog: HTMLDialogElement; status: HTMLParagraphElement; body: HTMLDivElement } {
   const dialog = document.createElement("dialog");
-  dialog.className = "dialog home-import";
+  dialog.className = "dialog home-import home-google";
   dialog.setAttribute("aria-label", label);
   dialog.innerHTML = `<header><h2>${label}</h2><form method="dialog"><button class="p-btn">Close</button></form></header>
     <p class="home-import-status" role="status"></p><div data-google-body></div>`;
@@ -57,18 +73,21 @@ function googleDialog(label: string): { dialog: HTMLDialogElement; status: HTMLP
  * (browsers block one opened later), and closed again if Google is connected.
  */
 async function ensureConnected(status: HTMLParagraphElement, dialog: HTMLDialogElement): Promise<void> {
-  const tab = known ? null : window.open("about:blank", "_blank");
+  if (linked()) return;
+  const tab = window.open("about:blank", "_blank");
   if (!tab) {
-    if (known) return;
-    throw new Error("Allow pop-ups for Plot, then try Google Drive again.");
+    // A linked account needs no tab, so ask before blaming the browser.
+    if (linked() === null) learn(await googleConnected());
+    if (linked()) return;
+    throw new Error("Your browser stopped the Google sign-in tab. Allow pop-ups for Plot, then try again.");
   }
   tab.opener = null;
   try {
-    known = await googleConnected();
-    if (known) return;
-    status.textContent = "Finish signing in with Google…";
+    learn(await googleConnected());
+    if (linked()) return;
+    status.textContent = "Say yes on the Google page in the new tab. Plot finishes on its own.";
     await connectGoogle(tab, { stopped: () => !dialog.open });
-    known = true;
+    learn(true);
   } finally {
     tab.close();
   }
@@ -86,13 +105,21 @@ export function openGoogleDrive(onFile: (file: File) => void): void {
   const note = document.createElement("p");
   note.className = "landing-empty-note";
   note.textContent = "This list shows files your Kal Voe apps already share with Google Drive. For other files, download them from Google Drive and upload them from this device.";
-  body.append(list, more, note);
+  const again = document.createElement("button");
+  again.type = "button";
+  again.className = "p-btn is-primary";
+  again.dataset.googleAgain = "";
+  again.hidden = true;
+  body.append(list, again, more, note);
   let cursor: string | undefined;
   let busy = false;
 
   const fail = (error: unknown, fallback: string) => {
-    if (needsConnect(error)) known = false;
+    if (needsConnect(error)) learn(false);
     status.textContent = words(error, fallback);
+    // Nothing listed yet: the way on is a button here, not closing and opening the window.
+    again.hidden = list.childElementCount > 0 && linked() === true;
+    again.textContent = linked() === false ? "Connect Google Drive" : "Try again";
   };
   const add = (files: GoogleFile[]) => {
     for (const file of files) {
@@ -110,12 +137,16 @@ export function openGoogleDrive(onFile: (file: File) => void): void {
   };
   const load = async () => {
     status.textContent = "Loading Google Drive…";
-    const page = await listGoogleFiles(cursor);
-    if (!dialog.open) return;
-    add(page.files);
-    cursor = page.cursor;
+    // A page can hold only files Plot does not open; look a few pages on before saying there are none.
+    for (let page = 0; page < 5; page += 1) {
+      const next = await listGoogleFiles(cursor);
+      if (!dialog.open) return;
+      add(next.files);
+      cursor = next.cursor;
+      if (next.files.length || !cursor) break;
+    }
     more.hidden = !cursor;
-    status.textContent = list.childElementCount ? "" : "No Plot files shared with your Kal Voe apps yet.";
+    status.textContent = list.childElementCount ? "" : cursor ? "No Plot files in the newest ones. Load more to look further back." : "No Plot files shared with your Kal Voe apps yet.";
   };
   const pick = async (file: GoogleFile) => {
     if (busy) return;
@@ -134,9 +165,18 @@ export function openGoogleDrive(onFile: (file: File) => void): void {
       body.inert = false;
     }
   };
-  more.onclick = () => void load().catch((error) => fail(error, "Could not list Google Drive files. Try again."));
-  status.textContent = "Opening Google Drive…";
-  void ensureConnected(status, dialog).then(load).catch((error) => fail(error, "Could not open Google Drive. Try again."));
+  more.onclick = () => {
+    more.disabled = true;
+    void load().catch((error) => fail(error, "Could not list Google Drive files. Try again.")).finally(() => { more.disabled = false; });
+  };
+  // Straight from the click, so the browser lets the sign-in tab open.
+  const start = () => {
+    again.hidden = true;
+    status.textContent = "Opening Google Drive…";
+    void ensureConnected(status, dialog).then(load).catch((error) => fail(error, "Could not open Google Drive. Try again."));
+  };
+  again.onclick = start;
+  start();
 }
 
 export type GoogleSaveFormat = { id: string; label: string };
@@ -167,7 +207,7 @@ export function openGoogleSave(
     return;
   }
   // Learn whether Google is linked before the first click, so a linked user gets no blank tab.
-  if (known === null) checkGoogleDrive();
+  if (linked() === null) checkGoogleDrive();
   const actions = document.createElement("div");
   actions.className = "home-import-actions";
   actions.setAttribute("role", "group");
@@ -206,7 +246,7 @@ export function openGoogleSave(
           status.append(link);
         } else status.append(saved.name);
       }).catch((error) => {
-        if (needsConnect(error)) known = false;
+        if (needsConnect(error)) learn(false);
         status.textContent = words(error, "Could not save to Google Drive. Try again.");
       }).finally(() => {
         busy = false;

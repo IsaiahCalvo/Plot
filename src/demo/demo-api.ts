@@ -23,6 +23,7 @@ import { parseToolSettings } from "../document/tool-settings.ts";
 import { createBackupWriter, whenIdle, type Backups } from "./demo-backups.ts";
 import { askToKeep, openBigKeeps, type BigKeeps } from "./demo-idb.ts";
 import { saveState } from "../shell/contracts.ts";
+import { valueOfBody } from "../document/save-body.ts";
 
 /** What a build seeds: each sample job by its `<job folder>/<file>.plt` path, and where the first visit opens. */
 export type DemoOptions = {
@@ -128,6 +129,12 @@ type Revs = Record<string, string>;
 let memory: Store | null = null;
 let seenRevs = "";
 let memoryRevs: Revs = {};
+/** The revisions as storage held them when this tab last read or wrote them: anything else there is another tab's save. */
+let storedRevs: string | null = null;
+/** Jobs this tab saved, moved or removed since its last write. Every other job in storage is left as another tab wrote it. */
+let changed = new Set<string>();
+/** Jobs this tab can't read, such as one a newer Plot saved in another tab. They go back to storage as they are. */
+let unreadable: Store = {};
 
 function readRevs(): Revs {
   // This tab saved last and has not written it yet: its memory is the newest copy.
@@ -137,6 +144,7 @@ function readRevs(): Revs {
     if (raw !== seenRevs) {
       // Another tab saved: read its store again before answering.
       seenRevs = raw;
+      storedRevs = raw;
       memory = null;
       memoryRevs = JSON.parse(raw) as Revs;
     }
@@ -152,6 +160,9 @@ function writeRevs(revs: Revs): void {
   noteUnwritten();
 }
 
+/** True while the page is closing or reloading: nothing that waits for the browser finishes now. */
+let leaving = false;
+
 /**
  * A save keeps the jobs in memory and writes them to browser storage when the
  * browser is idle, or before the page goes away. Writing copies every job
@@ -165,7 +176,25 @@ let revsPending = false;
 function noteUnwritten(): void {
   if (unwritten) return;
   unwritten = true;
-  whenIdle(writeStore);
+  whenIdle(() => writeStore());
+}
+
+/** Put these jobs in the store (null takes one out) with their revisions, and note them as this tab's own. */
+function putJobs(jobs: Record<string, { document: PlotDocument; revision: string } | null>): void {
+  const store: Store = { ...(memory ?? load()) };
+  const revs: Revs = { ...memoryRevs };
+  for (const [path, job] of Object.entries(jobs)) {
+    if (job) {
+      store[path] = job.document;
+      revs[path] = job.revision;
+    } else {
+      delete store[path];
+      delete revs[path];
+    }
+    changed.add(path);
+  }
+  persist(store);
+  writeRevs(revs);
 }
 
 function writeDeduplicatedKeep(storageKey: string, value: unknown): void {
@@ -185,14 +214,88 @@ function pruneOrphanBlobs(): void {
 }
 
 export async function settleDemoWrites(): Promise<void> {
+  await writing;
   await big.settled();
 }
 
-export function writeStore(): void {
+const LOCK_WAIT_MS = 3000;
+let writing: Promise<void> = Promise.resolve();
+let waitingToWrite = false;
+
+/**
+ * All the jobs sit under one key, so a tab that wrote its own copy put back an
+ * old copy of whatever another tab had just saved: two tabs on two jobs lost
+ * one job's edits (KAL-977). Tabs now write one at a time (Web Locks), and a
+ * tab that finds a save it has not read takes it in first, under its own jobs.
+ * A closing page has no time to wait, so it writes what it holds at once.
+ */
+export function writeStore(now = leaving): void {
   if (!unwritten) return;
-  unwritten = false;
+  const locks = (globalThis as { navigator?: { locks?: LockManager } }).navigator?.locks;
+  if (now || !locks) {
+    void putDown();
+    return;
+  }
+  if (waitingToWrite) return;
+  waitingToWrite = true;
+  const write = async (): Promise<void> => {
+    await takeOtherTabsSaves();
+    waitingToWrite = false;
+    await putDown();
+  };
+  writing = writing
+    .then(() => locks.request(`${STORE_KEY}.write`, { signal: AbortSignal.timeout(LOCK_WAIT_MS) }, write))
+    .catch(() => {
+      // Another tab held on too long (a stopped page): this tab's save still goes down.
+      waitingToWrite = false;
+      return putDown();
+    });
+}
+
+/** Read the jobs another tab saved since this tab last looked, and lay this tab's own changed jobs over them. */
+async function takeOtherTabsSaves(): Promise<void> {
   try {
-    if (memory) writeDeduplicatedKeep(STORE_KEY, memory);
+    const raw = localStorage.getItem(REVS_KEY);
+    if (raw === null || raw === storedRevs || !unwritten) return;
+    await big.settled();
+    await big.refresh(STORE_KEY);
+    const kept = big.getItem(STORE_KEY);
+    if (!kept || !unwritten || !memory) return;
+    const store = unpackDeduplicatedJson<Store>(kept, big.getBlob ? (id) => big.getBlob!(id) : undefined);
+    const revs = JSON.parse(raw) as Revs;
+    unreadable = {};
+    for (const [path, document] of Object.entries(store)) {
+      try {
+        store[path] = parsePlotValue(document);
+      } catch {
+        unreadable[path] = document;
+        delete store[path];
+      }
+    }
+    for (const path of changed) {
+      if (memory[path]) store[path] = memory[path]!;
+      else delete store[path];
+      if (memoryRevs[path]) revs[path] = memoryRevs[path]!;
+      else delete revs[path];
+    }
+    memory = store;
+    memoryRevs = revs;
+    seenRevs = JSON.stringify(revs);
+    storedRevs = raw;
+  } catch {
+    // Storage blocked: this tab's memory is the only copy.
+  }
+}
+
+/** Writes the jobs this tab holds, then their revisions. Resolves when both are down. */
+function putDown(): Promise<void> {
+  if (!unwritten) return Promise.resolve();
+  unwritten = false;
+  const mine = changed;
+  changed = new Set();
+  try {
+    for (const path of mine) delete unreadable[path];
+    if (memory) writeDeduplicatedKeep(STORE_KEY, { ...unreadable, ...memory });
   } catch {
     // Storage full or blocked: keep working from memory for this visit.
   }
@@ -202,14 +305,30 @@ export function writeStore(): void {
   // older revision down and clear the flag, so the next save read it back as another tab's and said
   // "changed in another window" (2026-11-02, two arrow nudges on a wall box, then Add a Sheet).
   const revs = seenRevs;
+  // A closing page never hears that its jobs landed. Their write is already on its way, so the revisions go
+  // too: without them another open tab would keep its older copy and write that over this save. A first
+  // save still sends its plan files ahead of the jobs, so there the revisions wait as usual.
+  if (leaving) {
+    try {
+      if (localStorage.getItem(REVS_KEY) !== null) {
+        localStorage.setItem(REVS_KEY, revs);
+        storedRevs = revs;
+      }
+    } catch {
+      // Kept in memory.
+    }
+  }
   const gen = (revsGen += 1);
   revsInFlight += 1;
   revsPending = true;
-  void big.settled().then(() => {
+  return big.settled().then(() => {
     revsInFlight -= 1;
+    // Not written (no room): these stay this tab's own for the next try.
+    if (failed.has("jobs")) for (const path of mine) changed.add(path);
     if (gen === revsGen) {
       try {
         localStorage.setItem(REVS_KEY, revs);
+        storedRevs = revs;
       } catch {
         // Kept in memory.
       }
@@ -255,12 +374,14 @@ function load(): Store {
     fresh = true;
     memory = {};
   }
+  unreadable = {};
   // A job saved by an older demo is brought up to date the way the server
   // brings up an old .plt, so a new field (Typicals, Cable Types) is never missing.
   for (const [path, document] of Object.entries(memory)) {
     try {
       memory[path] = parsePlotValue(document);
     } catch {
+      unreadable[path] = document;
       delete memory[path];
     }
   }
@@ -285,8 +406,10 @@ function takeNewSeeds(store: Store): void {
       let name = `${folder} (${edition.keepOldAs})`;
       for (let n = 2; Object.keys(store).some((p) => p.split("/")[0] === name); n += 1) name = `${folder} (${edition.keepOldAs} ${n})`;
       store[`${name}/${name}.plt`] = { ...old, project: { ...old.project, name } };
+      changed.add(`${name}/${name}.plt`);
     }
     store[path] = parsePlotValue(seed);
+    changed.add(path);
   }
   persist(store);
 }
@@ -388,6 +511,10 @@ function writeTemplates(all: Record<string, { document: unknown; savedAt: string
 }
 
 async function body(init?: RequestInit): Promise<Record<string, unknown>> {
+  if (leaving && init?.body instanceof Blob) {
+    const value = valueOfBody(init.body);
+    if (value) return JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
+  }
   const raw = init?.body instanceof Blob ? await init.body.text() : init?.body;
   return raw ? (JSON.parse(String(raw)) as Record<string, unknown>) : {};
 }
@@ -489,10 +616,9 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     if (input.link !== null && !suite) return json(400, { error: "That Project link is damaged. Pick the Project again." });
     const { suite: _old, ...project } = document.project;
     const revision = nextRev();
-    persist({ ...load(), [path]: { ...document, project: suite ? { ...project, suite } : project } });
-    writeRevs({ ...readRevs(), [path]: revision });
+    putJobs({ [path]: { document: { ...document, project: suite ? { ...project, suite } : project }, revision } });
     writeStore();
-    await big.settled();
+    await settleDemoWrites();
     if (failed.has("jobs")) return json(507, { error: NO_ROOM });
     return json(200, { path, revision, suite });
   }
@@ -508,18 +634,16 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     if (!target || !store[target]) {
       return json(404, { error: "That job is not saved in this browser." });
     }
-    const { [target]: _goneDoc, ...nextStore } = store;
-    const { [target]: _goneRev, ...nextRevs } = readRevs();
     const { [target]: _goneBackups, ...nextBackups } = readBackups();
     failed.delete("jobs");
     failed.delete("backups");
-    persist(nextStore);
-    writeRevs(nextRevs);
+    putJobs({ [target]: null });
     try {
       writeDeduplicatedKeep(BACKUPS_KEY, nextBackups);
     } catch { /* storage full or private mode */ }
     writeStore();
-    pruneOrphanBlobs();
+    // Once the jobs are down, so the files another tab's jobs use are counted.
+    void settleDemoWrites().then(pruneOrphanBlobs);
     try {
       const saved = sessionStorage.getItem(SESSION_KEY);
       if (saved && JSON.parse(saved)?.openPath === target) sessionStorage.removeItem(SESSION_KEY);
@@ -541,20 +665,17 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     }
     if (store[path]) keepBackup(path, store[path]!);
     const revision = nextRev();
-    persist({ ...store, [path]: document });
-    writeRevs({ ...readRevs(), [path]: revision });
+    putJobs({ [path]: { document, revision } });
     noteLastOpen(path);
+    if (leaving) writeStore();
     if (b.waitForCommit === true || failed.has("jobs")) {
       // An agent may reload as soon as the save replies. Wait for IndexedDB to commit.
       // After a failed write, wait so the desk can report the retry's result too.
       writeStore();
-      await big.settled();
+      await settleDemoWrites();
       if (failed.has("jobs")) {
         if (b.create === true && readRevs()[path] === revision) {
-          const { [path]: _unsaved, ...remaining } = load();
-          const { [path]: _revision, ...remainingRevs } = readRevs();
-          persist(remaining);
-          writeRevs(remainingRevs);
+          putJobs({ [path]: null });
         }
         appTold = true;
         showSaveTrouble();
@@ -579,12 +700,8 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     if (!store[from]) return json(409, { error: `${from.split("/")[1]} is not in this browser.`, code: "missing" });
     if (typeof b.baseRevision === "string" && (revs[from] ?? "seed") !== b.baseRevision) return json(409, { error: "This job changed in another window since this one last saved.", code: "stale" });
     if (to !== from && store[to]) return json(409, { error: `${to.split("/")[1]} already exists in this job folder. Pick another name.`, code: "exists" });
-    const next = { ...store, [to]: document };
-    if (to !== from) delete next[from];
     const revision = nextRev();
-    const { [from]: _gone, ...rest } = revs;
-    persist(next);
-    writeRevs({ ...rest, [to]: revision });
+    putJobs({ [from]: null, [to]: { document, revision } });
     return json(200, { document, path: to, revision });
   }
   if (method === "POST" && url === "/api/plots/backups") {
@@ -596,8 +713,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     const found = (readBackups()[String(b.path)] ?? []).find((item) => item.file === b.backup);
     if (!found) return json(404, { error: "That is not one of this job's backups" });
     const revision = nextRev();
-    persist({ ...store, [String(b.path)]: found.document });
-    writeRevs({ ...readRevs(), [String(b.path)]: revision });
+    putJobs({ [String(b.path)]: { document: found.document, revision } });
     return json(200, { document: found.document, path: b.path, revision });
   }
   if (method === "POST" && url === "/api/plots/issue") {
@@ -737,9 +853,17 @@ export async function installDemoApi(next: DemoOptions): Promise<void> {
   askToKeep();
   // For walk scripts: the jobs as this tab holds them (they no longer sit in localStorage).
   (globalThis as { __plotSiteJobs?: () => Store }).__plotSiteJobs = () => load();
+  // Runs before the desk's own `beforeunload`, which saves what he just did (#942).
+  window.addEventListener("beforeunload", () => {
+    leaving = true;
+    // Stayed on the page: saves are read as usual again.
+    window.setTimeout(() => {
+      leaving = false;
+    }, 0);
+  });
   // A backup noted but not yet written goes down before the page does.
   window.addEventListener("pagehide", () => {
-    writeStore();
+    writeStore(true);
     backups.flush();
   });
   window.addEventListener("visibilitychange", () => {

@@ -98,7 +98,31 @@ export function readWalkFile(bytes: Uint8Array, sourceApp?: "walkthru" | "survey
       : "Import job file supports Plot and Walkthru files.";
     throw new Error(`This job file comes from ${from}. ${detail}${pkg.sourceApp === "survey" ? " Use Import field changes for it." : ""}`);
   }
-  return { pkg, files };
+  // An empty entry in a damaged list says nothing: skip it, rather than stop the whole import on it.
+  const real = <T>(list: readonly T[] | undefined): readonly T[] => (Array.isArray(list) ? list.filter((one) => one !== null && typeof one === "object") : []);
+  return { pkg: { ...pkg, pages: real(pkg.pages), items: real(pkg.items) }, files };
+}
+
+/** The longest building name a Page keeps; Walkthru takes up to 120 letters. */
+const BUILDING_MAX = 40;
+
+/**
+ * A walk's building name cut to what a Page keeps, at a word where one ends near the cut. Two long names that start
+ * alike stay two buildings: the second ends in " 2". One long name used to stop the whole import (#955).
+ */
+function shortBuilding(name: string, given: Map<string, string>): string {
+  const had = given.get(name);
+  if (had) return had;
+  const cut = (max: number) => {
+    const head = name.slice(0, max + 1);
+    const space = head.lastIndexOf(" ");
+    return (space >= max - 12 ? head.slice(0, space) : head.slice(0, max)).trim();
+  };
+  const used = new Set([...given.values()].map((one) => one.toLowerCase()));
+  let short = name.length > BUILDING_MAX ? cut(BUILDING_MAX) : name;
+  for (let n = 2; used.has(short.toLowerCase()); n += 1) short = `${cut(BUILDING_MAX - String(n).length - 1)} ${n}`;
+  given.set(name, short);
+  return short;
 }
 
 export { distinctWalkSuiteId, shownSpot, walkPageKey } from "./walk-page.ts";
@@ -165,6 +189,12 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   const pages: { page: string; sheet: string; title: string; isNew: boolean }[] = [];
   const sheetOfPage = new Map<string, Sheet>();
   const belowGradeByBuilding = new Map<string, Map<number, string>>();
+  const buildings = new Map<string, string>();
+  // Names that fit keep themselves, so a cut name never takes one of them.
+  for (const page of walk.pkg.pages ?? []) {
+    const name = clean(page.building).replace(/\s+/g, " ");
+    if (name && name.length <= BUILDING_MAX) buildings.set(name, name);
+  }
   for (const [index, page] of (walk.pkg.pages ?? []).entries()) {
     const label = shownPageLabel(page, index);
     const title = clean(page.title) || clean(page.name);
@@ -227,7 +257,13 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     pageStep({ type: "createSheet", section: "B", name: sheetName, buildingFloor: floor ?? 1 });
     const made = allSheets(draft).find((sheet) => !before.has(sheet.id))!;
     planSheetIds.add(made.id);
-    if (clean(page.building)) pageStep({ type: "setSheetBuilding", sheetId: made.id, building: clean(page.building) });
+    const building = clean(page.building).replace(/\s+/g, " ");
+    if (building) {
+      const known = buildings.has(building);
+      const short = shortBuilding(building, buildings);
+      if (short !== building && !known) notes.push(`"${building}" is over ${BUILDING_MAX} letters, so Plot calls that building "${short}".`);
+      pageStep({ type: "setSheetBuilding", sheetId: made.id, building: short });
+    }
     pageStep({ type: "placeUnderlay", sheetId: made.id, fileName: fileName(page, clean(page.pageId) || `Page ${index + 1}`), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(read.bytes), page: 1, pageCount: 1, sourceWidth: read.width, sourceHeight: read.height, measured: false });
     const importedFloorLabel = typeof page.floor === "string" && floorWords
       && (floor === null || (/[a-z]/i.test(floorWords) && floorWords.toLowerCase() !== floorCode.toLowerCase()))
