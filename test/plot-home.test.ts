@@ -59,7 +59,7 @@ it("shows why a shared project cannot be opened", () => {
   expect(homeProjectMessage(account)).toContain("Loading");
   expect(homeProjectMessage({ ...account, email: null })).toContain("Sign in");
   expect(homeProjectMessage({ ...account, problem: "Offline" })).toContain("couldn't load");
-  expect(homeProjectMessage({ ...account, online: true })).toContain("doesn't have access");
+  expect(homeProjectMessage({ ...account, online: true })).toContain("isn't in your list");
 });
 
 it("keeps document creation out of a read-only project", () => {

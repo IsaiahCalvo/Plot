@@ -46,7 +46,8 @@ export function homeProjectMessage(account: { ready: boolean; email: string | nu
   if (!account.ready || (account.email && !account.online && !account.problem)) return "Loading shared project…";
   if (!account.email) return "Sign in to open this shared project.";
   if (!account.online) return "Plot couldn't load this shared project.";
-  return "This account doesn't have access to this shared project.";
+  // An archived project and one never shared look the same from here, so the words cover both (Survey's own, #2193).
+  return "This project isn't in your list. It may be in Survey's Archive, or not shared with this account.";
 }
 
 export function homeTitle(id: HomeDestination): string {
