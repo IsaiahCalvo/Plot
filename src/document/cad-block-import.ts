@@ -21,6 +21,11 @@ export async function cadBlocks(file: string, bytes: Uint8Array): Promise<{
       node.children.forEach(visit);
     };
     visit(root);
+    // One symbol saved as an SVG names nothing inside: the whole drawing is the Block, called by its file name.
+    if (!names.size) {
+      const whole = file.replace(/^.*[\\/]/, "").replace(/\.svg$/i, "").trim() || "Symbol";
+      return { names: [whole], art: () => artFromSvg(source) };
+    }
     return { names: [...names], art: (name) => artFromSvg(source, name) };
   }
   if (!/\.(dxf|dwg)$/i.test(file)) throw new Error("Give a DXF, DWG, or SVG file.");

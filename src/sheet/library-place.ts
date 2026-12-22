@@ -5,7 +5,7 @@ import { paperSizeOf } from "../document/symbol-actions.ts";
 import { librarySymbol, type LibrarySymbol } from "../library/catalog.ts";
 import { closeOverlaidLeftPanel, closePhoneDrawer } from "../shell/bind-chrome.ts";
 import { placeMode } from "../shell/place-bar.ts";
-import { selectItems } from "../shell/contracts.ts";
+import { currentDocument, selectItems } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { clampViewportInches, clientRectOf, stencilDropTarget } from "./drop-hit.ts";
@@ -52,7 +52,7 @@ function makeGhost(symbol: LibrarySymbol, x: number, y: number): HTMLElement {
   node.dataset.deviceGhost = "";
   node.dataset.symbolId = symbol.id;
   node.innerHTML = symbolPreviewSvg(symbol, "lib-ghost-svg", 0);
-  const sheet = ctx ? sheetOnDesk(ctx.document) : undefined;
+  const sheet = ctx ? sheetNow(ctx) : undefined;
   const size = sheet ? paperSizeOf(symbol, sheet) : { widthIn: symbol.worldW / 72, heightIn: symbol.worldH / 72 };
   // Both cameras: a view zoomed inside its frame shows the drop bigger.
   const k = PX_PER_IN * (ctx?.getZoom() ?? 1) * liveViewportCam().zoom;
@@ -88,7 +88,7 @@ function ghostOnWall(clientX: number, clientY: number): boolean {
   const armed = ghost?.dataset.symbolId;
   const symbol = armed ? librarySymbol(armed) : undefined;
   const viewport = document.querySelector<HTMLElement>("[data-viewport]");
-  const sheet = c ? sheetOnDesk(c.document) : undefined;
+  const sheet = c ? sheetNow(c) : undefined;
   if (!c || !symbol || !viewport || !sheet || !isWallSymbol(symbol) || !openingFactFor(symbol)) {
     return false;
   }
@@ -121,11 +121,19 @@ function target(clientX: number, clientY: number, startX: number, startY: number
   });
 }
 
+/**
+ * The open Sheet as the job is now. The panel is bound once and an edit on the plan does not bind it again, so
+ * the document it was given goes stale: a placed symbol was not found to pick, and a Wall drawn since took no door.
+ */
+function sheetNow(c: PlaceCtx): ReturnType<typeof sheetOnDesk> {
+  return sheetOnDesk(currentDocument.peek()?.() ?? c.document);
+}
+
 /** Put the symbol down at a client point. True when it landed. */
 function place(symbolId: string, clientX: number, clientY: number): boolean {
   const c = ctx;
   const viewport = document.querySelector<HTMLElement>("[data-viewport]");
-  const sheet = c ? sheetOnDesk(c.document) : undefined;
+  const sheet = c ? sheetNow(c) : undefined;
   const symbol = librarySymbol(symbolId);
   if (!c || !viewport || !sheet || !symbol) {
     c?.onRejected("Open a Page to place a symbol");
@@ -143,8 +151,7 @@ function place(symbolId: string, clientX: number, clientY: number): boolean {
   }
   const id = crypto.randomUUID();
   panelAction.peek()?.({ type: "placeSymbol", sheetId: sheet.id, symbolId, at, id, rotationDeg: turn }, `Placed ${symbol.name}`);
-  // main.ts repaints inside panelAction, which hands this file the new document.
-  if (ctx && sheetOnDesk(ctx.document)?.shapes.some((shape) => shape.id === id)) {
+  if (ctx && sheetNow(ctx)?.shapes.some((shape) => shape.id === id)) {
     selectItems.peek()?.([{ kind: "shape", id }]);
   }
   if (wall?.type === "no-kind") {
@@ -162,6 +169,7 @@ export function armSymbol(symbolId: string | null): void {
     // The dock comes back in place of the placing bar.
     if (wasArmed) ctx?.onArmed("");
   } else {
+    leaveSearch();
     closePhoneDrawer();
     // At 1024 the Libraries panel lies over the plan: it gets out of the way, as it does for a Block (UI audit 37).
     closeOverlaidLeftPanel();
@@ -174,6 +182,15 @@ export function armSymbol(symbolId: string | null): void {
   document.querySelectorAll<HTMLElement>(".lib-card").forEach((card) => {
     card.setAttribute("aria-pressed", String(card.dataset.symbolId === symbolId));
   });
+}
+
+/**
+ * What rides the pointer takes the keys, so Esc stops it and R turns it. With them still in the search
+ * box he found it with, Esc cleared the words and R typed an r. Enter in the box lets go the same way.
+ */
+export function leaveSearch(): void {
+  const field = document.activeElement;
+  if (field instanceof HTMLInputElement && field.matches("[data-stencil-search], [data-library-search]")) field.blur();
 }
 
 /** A press on a card: a drag drops it where it lets go; a tap arms it. */
@@ -193,12 +210,23 @@ export function startCardDrag(symbolId: string, event: PointerEvent): void {
     moveGhost(e.clientX, e.clientY);
     document.querySelector("[data-viewport]")?.classList.toggle("is-drop", dragging && target(e.clientX, e.clientY, startX, startY) === "viewport");
   };
-  const finish = (e: PointerEvent): void => {
+  const stop = (): void => {
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", finish);
     window.removeEventListener("pointercancel", finish);
-    const where = target(e.clientX, e.clientY, startX, startY);
+    window.removeEventListener("keydown", escape, true);
     dropGhost();
+  };
+  // Escape drops nothing, as from a Block's tile (suite drag rule 7): it cleared the search, and letting go placed the symbol anyway.
+  const escape = (key: KeyboardEvent): void => {
+    if (key.key !== "Escape" || !dragging) return;
+    key.preventDefault();
+    key.stopImmediatePropagation();
+    stop();
+  };
+  const finish = (e: PointerEvent): void => {
+    const where = target(e.clientX, e.clientY, startX, startY);
+    stop();
     if (e.type === "pointercancel") {
       return;
     }
@@ -218,6 +246,7 @@ export function startCardDrag(symbolId: string, event: PointerEvent): void {
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", finish);
   window.addEventListener("pointercancel", finish);
+  window.addEventListener("keydown", escape, true);
 }
 
 function onArmedMove(event: PointerEvent): void {

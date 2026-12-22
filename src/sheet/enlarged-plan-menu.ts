@@ -51,7 +51,7 @@ export function viewMenuRows(target: Element, sheet: Sheet | undefined): ViewMen
       ? { label: "Take the callout off the plan", run: () => apply({ op: "callout", id, callout: null }, "Took the callout off the plan") }
       : { label: "Add a callout on the plan", run: () => apply({ op: "callout", id, callout: "box" }, "Added a callout on the plan") },
     // VP Freeze: the card's Layers fold, open, with this view picked.
-    { label: "Hide or fade Layers in this view…", run: () => openViewLayers(id) },
+    { label: "Hide or fade Layers…", run: () => openViewLayers(id) },
     ...(vp.hiddenLayerIds.length && Object.keys(vp.layerOpacity).length === 0
       ? [{ label: "Show hidden Layers", run: () => apply({ op: "layers", id, hiddenLayerIds: [] }, "Every Layer shows in the view") }]
       : []),

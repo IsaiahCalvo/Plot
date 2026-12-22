@@ -1,8 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { forgetDeskViews, viewLockedOn } from "../src/sheet/desk.ts";
+import { calibrate, startCalibrate } from "../src/sheet/calibrate-ui.ts";
+import { setLiveViewport } from "../src/sheet/live-viewport.ts";
+import { describe, expect, it, vi } from "vitest";
 import { applyAction, createProject, encodeUnderlayBytes, type PlotAction, type PlotDocument } from "../src/document/index.ts";
 import { pageScaleOf } from "../src/document/scale.ts";
 import { makePng } from "./underlay-fixtures.ts";
 import { viewportWorldToLocal, clampViewportZoom, setViewportZoomBase } from "../src/sheet/viewport-camera.ts";
+
+vi.mock("../src/sheet/pdfjs.ts", () => ({ pdfjs: {} }));
 
 // Isaiah, 2026-11-13: zoom and pan inside a Viewport should stay when he leaves it, "just like it
 // does in AutoCAD". Leaving an unlocked floor plan Viewport makes the view he left what prints.
@@ -65,5 +71,36 @@ describe("the Viewport zoom has no working limit", () => {
     setViewportZoomBase(1);
     expect(clampViewportZoom(40)).toBe(40);
     expect(clampViewportZoom(0.05)).toBe(0.05);
+  });
+});
+
+describe("an added view on a Page whose main view is locked", () => {
+  it("still zooms its own plan, and its strip offers no lock for what prints (KAL-972)", () => {
+    const sheet = sheetOf(act(placed(), { type: "setViewLocked", sheetId: "B1", on: true }));
+    expect(viewLockedOn(sheet)).toBe(true);
+    setLiveViewport("v2");
+    try {
+      expect(viewLockedOn(sheet)).toBe(false);
+    } finally {
+      setLiveViewport(null);
+    }
+    expect(readFileSync("src/main.ts", "utf8")).toContain("!viewCommits(sheet) || liveExtraViewport(sheet)) return null;");
+  });
+});
+
+/** KAL-972: Escape left "Click the second point" up, Done did too, and the card then stood on the next job's Page. */
+describe("a half-done Calibrate Drawing Scale", () => {
+  it("goes when another job opens, whose Pages have the same ids", () => {
+    startCalibrate("B1");
+    forgetDeskViews();
+    expect(calibrate.session).toBeNull();
+  });
+
+  it("ends on Escape, from the desk or its Length field, before the Viewport is left", () => {
+    const main = readFileSync("src/main.ts", "utf8");
+    expect(main).toMatch(/event\.key === "Escape" && event\.code !== LEAVE_MODE_CODE && calibrate\.session\) \{\s*event\.preventDefault\(\);\s*clearCalibrate\(\);/);
+    expect(main).toMatch(/function forgetJobViews\(\): void \{\s*forgetDeskViews\(\);\s*resetDrawSession\(\);\s*state\.tool = "select";/);
+    // One session, the shared one: the desk used to ask a copy that nothing ever set.
+    expect(readFileSync("src/sheet/desk.ts", "utf8")).not.toMatch(/\bcalibrateSession\b/);
   });
 });

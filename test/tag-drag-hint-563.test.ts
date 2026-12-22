@@ -405,4 +405,32 @@ describe("Plot #563: dragging a device tag shows a visible hint that only the ta
 
     expect(historyLabel({ type: "setDeviceTag", deviceIds: ["dev-1"], at: { dxIn: 1, dyIn: 0 } })).toBe("Move tag");
   });
+
+  it("moves nothing for a Device on a locked Layer, or a tag on a locked Tags Layer (KAL-972)", () => {
+    const run = (locked: boolean, tagsLocked: boolean, on: "label" | "figure") => {
+      const { fakeWindow, viewport, figure, label } = setupDom();
+      const moved: string[] = [];
+      const unbind = bindDeviceDrag({
+        viewport: viewport as unknown as HTMLElement,
+        selection: { kind: "pick", sheetId: "B1", items: [{ kind: "device", id: "dev-c1" }] },
+        sheetId: "B1",
+        zoom: () => 1,
+        enabled: () => true,
+        locked: () => locked,
+        tagsLocked: () => tagsLocked,
+        onMoveTag: () => { moved.push("tag"); },
+        onMoveDevices: () => { moved.push("device"); },
+      });
+      const at = (clientX: number, clientY: number) => ({ button: 0, shiftKey: false, pointerId: 1, pointerType: "mouse", clientX, clientY, target: on === "label" ? label : figure, preventDefault: () => {} });
+      viewport.dispatch("pointerdown", at(100, 100));
+      fakeWindow.dispatch("pointermove", at(160, 70));
+      fakeWindow.dispatch("pointerup", at(160, 70));
+      unbind();
+      return moved;
+    };
+    expect(run(true, false, "figure")).toEqual([]);
+    expect(run(true, false, "label")).toEqual([]);
+    expect(run(false, true, "label")).toEqual(["device"]);
+    expect(run(false, false, "label")).toEqual(["tag"]);
+  });
 });

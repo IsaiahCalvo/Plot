@@ -536,7 +536,7 @@ function landingEmptyHtml(listTitle: string, readOnly = false): string {
   return homeEmptyStateHtml({
     glyph: "sDoc",
     line: `No ${listTitle.toLowerCase()} yet`,
-    description: readOnly ? "Nothing has been shared with you yet." : "Start a drawing, or bring in a Visio, PDF or job file. You can drag one here.",
+    description: readOnly ? "Nothing has been shared with you yet." : "Start a drawing, or bring in a PDF, CAD, Visio or job file. You can drag one here.",
     action: readOnly ? undefined : { label: "New / Import", attr: 'data-landing-start="create"' },
     pad: 96,
   });
@@ -825,11 +825,14 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
     </div>`;
 }
 
-/** Version 1 parked popovers on `body`. Nothing does that now; this sweeps up. */
+/**
+ * Version 1 parked popovers on `body`; this sweeps up. A Layer's menu (layers-menu.ts) stands: its Opacity
+ * slider repaints the desk at every step, and the sweep took the slider from under the pointer at the first.
+ */
 export function clearPortaledPopovers(): void {
   if (typeof document === "undefined") {
     return;
   }
-  document.querySelectorAll("body > .popover").forEach((node) => node.remove());
+  document.querySelectorAll("body > .popover:not([data-layer-menu])").forEach((node) => node.remove());
 }
 

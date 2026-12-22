@@ -47,8 +47,9 @@
 }
 
 /* Reached with Tab, the plan shows the 2px ring like every control (issue 844).
-   Drawn inside its edge: the room around the desk clips anything outside it. */
-.desk:focus-visible {
+   Drawn inside its edge: the room around the desk clips anything outside it. Not when a click or Plot itself
+   gave it the keys (tab-start.ts): after a reload or a page turn the browser rings a focus no one chose. */
+html[data-focus-ring="keyboard"] .desk:focus-visible:not([data-auto-focus]) {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
@@ -232,7 +233,9 @@
 /* 2026-10-04, 11x17 is the layout size: the paper on the desk is the whole
    17 x 11 sheet. The drawing canvas is 16.5 in of it; the sheet runs a
    quarter inch (on 11x17) past each side, 0.5455 / 36 of the canvas. The
-   shadow sits on that sheet, not on the canvas. */
+   shadow sits on that sheet, not on the canvas. The half pixel keeps its edge on
+   the canvas's own: it snaps to whole pixels and the scaled canvas doesn't, so
+   the sheet's corners showed a 1px notch. */
 .paper-slot::before {
   content: "";
   position: absolute;

@@ -8,7 +8,7 @@ import { pageDxf } from "./document/dxf-page.ts";
 import { isUuid } from "./document/suite-link.ts";
 import { paintAnnotationStyles } from "./shell/contracts.ts";
 import { installFillStyleListeners } from "./shell/fill-style-bind.ts";
-import { imageBlock, importBlockFile } from "./shell/custom-block-import.ts";
+import { imageBlock, importBlockFile, importedWords, showImported } from "./shell/custom-block-import.ts";
 import { frontOf } from "./document/front-matter.ts";
 import { isNightly } from "./document/nightly.ts";
 import { companyLabor, jobEstimate } from "./document/labor/table.ts";
@@ -34,7 +34,7 @@ import { canMoveToSheet, moveToSheetRows } from "./sheet/move-to-sheet-ui.ts";
 import { newProjectDocument, withProjectSite } from "./document/new-project.ts";
 import { NO_COMPANY, type CompanyChrome } from "./document/template.ts";
 import { importSvg } from "./sheet/svg-import-ui.ts";
-import { checkImportFile, fileRoute, newestPick } from "./shell/file-import.ts";
+import { checkImportFile, FILE_KINDS, fileRoute, newestPick } from "./shell/file-import.ts";
 import { normalizePlanImage } from "./document/image-normalize.ts";
 import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, type ImportStep } from "./document/csv-import.ts";
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
@@ -55,6 +55,7 @@ import { forgetAccountMarks, onAccountMarks, sendLabelChanges, sendOpened, syncA
 import { showHomeImport } from "./shell/home-import.ts";
 import { showHomeProjectAccess } from "./shell/home-project-access.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
+import { readImportFile } from "./sheet/read-import-file.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
 import { bindDialogFade } from "./shell/dialog-fade.ts";
@@ -68,11 +69,12 @@ import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
 import { fieldAtRest, installFieldRest, showSavedInFieldAtRest } from "./shell/field-rest.ts";
 import { installRevisionList } from "./shell/revisions-list.ts";
 import { NOTES_ROOM_IN } from "./sheet/notes-spot.ts";
-import { deskScaleLabel, liveCamFor, liveViewScaleLabel, nearestStandardScale } from "./sheet/live-viewport.ts";
+import { calibrate, clearCalibrate } from "./sheet/calibrate-ui.ts";
+import { deskScaleLabel, liveCamFor, liveExtraViewport, liveViewScaleLabel, nearestStandardScale } from "./sheet/live-viewport.ts";
 import { forgetNotesSettle, giveUpNotesSettle, notesAwaitSettle, pickNotesCorner, settleNotesSpot } from "./sheet/notes-settle.ts";
 import { GENERAL_NOTES_WIDTH_IN } from "./document/general-notes.ts";
 import { warmSetPrintedWords } from "./document/set-printed-words.ts";
-import { isDeviceHidden, isLayerHidden, isLayerLocked } from "./document/layers.ts";
+import { isDeviceHidden, isDeviceLocked, isLayerHidden, isLayerLocked, lockLayerOf } from "./document/layers.ts";
 import { fanShifts } from "./document/device-fan.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
 import { isHiddenOnDesk } from "./sheet/object-view.ts";
@@ -210,7 +212,7 @@ import { repaintViewCones } from "./sheet/view-cone-layer.ts";
 import { repaintRanges } from "./sheet/range-layer.ts";
 import { pathwayDrawAction, pathwayDrawnStatus } from "./sheet/pathway-command.ts";
 import { editPathwayOn } from "./document/pathway-actions.ts";
-import { holdOverRuns, repaintPathways } from "./sheet/pathway-layer.ts";
+import { holdOverRuns, repaintPathways, previewDeviceDrag } from "./sheet/pathway-layer.ts";
 import { PX_PER_IN } from "./sheet/camera.ts";
 import { keepScroll } from "./shell/keep-scroll.ts";
 import { holdStill } from "./shell/hold-still.ts";
@@ -508,9 +510,9 @@ let fieldSaveTimer: number | undefined;
 let fieldSession: { key: string; label?: string; pick?: PlotSelection } | null = null;
 let nudgeTimer: number | undefined;
 
-/** A nudge burst and a View's wheel end their own undo step when they pause, not on a paint. */
+/** A nudge burst, a View's wheel and a Layer's Opacity end their own undo step when they pause, not on a paint. */
 function closesOnPause(key: string): boolean {
-  return key === "nudge" || key.startsWith("nudge:") || key.startsWith("wheel:");
+  return key === "nudge" || key.startsWith("nudge:") || key.startsWith("wheel:") || key.startsWith("layer-opacity:");
 }
 
 function closeFieldSession(): void {
@@ -549,8 +551,8 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
   });
   // Devices on a locked Layer stay too; they used to move (broken-feel audit, 2026-11-10).
   const deviceIds = items.filter((item) => item.kind === "device").map((item) => item.id).filter((id) => {
-    const layerId = state.document?.devices.find((entry) => entry.id === id)?.layerId;
-    return !layerId || !isLayerLocked(sheet.layerStates, layerId);
+    const device = state.document?.devices.find((entry) => entry.id === id);
+    return !device || !isDeviceLocked(sheet.layerStates, device);
   });
   const pathwayIds = pickedPathwayIds();
   if (shapeIds.length + deviceIds.length + pathwayIds.length === 0) {
@@ -759,7 +761,9 @@ function transformPick(edit: PickTransform, policy: CheckpointPolicy): void {
   if (!base || !sheetId) {
     return;
   }
-  const items = selectionItems(base.selection).filter((item) => item.kind === "shape" || item.kind === "device");
+  // Cable routes and Markers scale and turn with the rest, as the typed Scale and Rotate do. The box left
+  // them where they were, and a pick of routes alone had a box whose handles did nothing (KAL-972).
+  const items = selectionItems(base.selection).filter((item) => item.kind !== "note");
   if (policy !== "skip") {
     gestureStart = null;
   }
@@ -951,7 +955,9 @@ function carrySelection(before: PlotDocument, after: PlotDocument, pickBefore?: 
           // Fall through to no pick.
         }
       }
-      if (lost) return pick({ document: after, action: { type: "clearSelection" } });
+      // The job the step brings back also carries the pick of when it was saved, often on the Sheet he left:
+      // the panel beside the Sheet he was taken to read "That Annotation is gone" (KAL-972).
+      if (lost || after.selection.kind !== "none") return pick({ document: after, action: { type: "clearSelection" } });
     }
     return after;
   }
@@ -993,8 +999,13 @@ function dragWrite(key: string, action: PlotAction, label: string, end: "release
     }
   };
   if (end === "pause") {
+    // A slider still held is one drag, however long he rests on it (a Layer's Opacity).
+    const rest = (): void => {
+      if (document.querySelector("input[type='range']:active")) nudgeTimer = window.setTimeout(rest, 600);
+      else close();
+    };
     window.clearTimeout(nudgeTimer);
-    nudgeTimer = window.setTimeout(close, 600);
+    nudgeTimer = window.setTimeout(rest, 600);
   } else if (fresh) {
     window.addEventListener("pointerup", close, { once: true });
   }
@@ -2231,7 +2242,10 @@ function importHomeFile(file: File, survey?: SurveyImportContext, projectId = la
   // opening, a Survey PDF downloading), it waits for that to finish and then looks again, so opening a job stays quiet
   // and a failed download doesn't drop the file.
   const movedOn = () => !isNewest() || !!state.document || landingView.projectId !== projectId;
-  return checkImportFile(file, inspectUnderlayFile).then(
+  // A big file takes seconds to read: say so, or Home looks as if nothing happened.
+  const reading = window.setTimeout(() => { if (isNewest() && !state.document) showHomeToast({ text: `Reading ${file.name}…`, ms: 120_000 }, "reading"); }, 400);
+  const done = () => { window.clearTimeout(reading); if (isNewest()) hideHomeToast("reading"); };
+  return checkImportFile(file, readImportFile).finally(done).then(
     async () => {
       while (!movedOn() && (state.busy || loadingWalk)) await new Promise((done) => setTimeout(done, 200));
       if (movedOn()) return;
@@ -2670,7 +2684,7 @@ function watchHomeDrop(): void {
     el.className = "home-drop-veil";
     el.setAttribute("data-home-drop-veil", "");
     el.style.cssText = `left:${box.left + 8}px;top:${box.top + 8}px;width:${box.width - 16}px;height:${box.height - 16}px`;
-    el.innerHTML = `<span>${icon("sUpload", 24)}Drop to import<small>PDF, Visio, Excel, Kal Voe job (.kvjob)</small></span>`;
+    el.innerHTML = `<span>${icon("sUpload", 24)}Drop to import<small>${FILE_KINDS}</small></span>`;
     document.body.append(el);
   });
   document.addEventListener("dragover", (event) => {
@@ -5699,7 +5713,8 @@ function bind(): void {
           // A frame of the turn paints the cone; the release is the one undo step.
           dragPreview(`drag:camera-turn:${deviceId}`, { type: "setDeviceView", deviceId, view: { headingDeg } }, "Turn camera");
           const sheet = state.selectedSheetId ? findSheet(state.document, state.selectedSheetId) : null;
-          if (sheet) repaintViewCones({ document: state.document, sheet, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id) });
+          // The symbol turns with its view, as the Rotate handle turns both, so the release moves nothing.
+          if (sheet && !paintFrameInPlace(lightDrag?.base ?? state.document, sheet.id)) repaintViewCones({ document: state.document, sheet, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id) });
         } catch (error) {
           setStatus(error instanceof Error ? error.message : "Plot can't turn that camera", "error");
         }
@@ -6119,10 +6134,10 @@ onPlanViewLeft((sheetId, cam) => {
   render();
 });
 
-/** The view lock the Viewport strip offers: only on a floor plan, whose view is what prints. */
+/** The view lock the Viewport strip offers: only on a floor plan's main view, which is what prints. An added view's zoom is for working, and its own card has its lock. */
 provideViewLock(() => {
   const sheet = selectedSheet();
-  if (!sheet || !viewCommits(sheet)) return null;
+  if (!sheet || !viewCommits(sheet) || liveExtraViewport(sheet)) return null;
   return { sheetId: sheet.id, locked: sheet.viewLocked === true };
 });
 
@@ -6427,7 +6442,7 @@ document.addEventListener("change", (event) => {
         ? [await imageBlock(file, file.name.replace(/\.[^.]+$/, "") || "Image")]
         : await importBlockFile(file, [], undefined, before.stencil.blocks.map((block) => block.name));
       if (state.document !== before || blocksEdits()) throw new Error("The job changed. Pick the file again.");
-      runSheetEdit(actions, "Import custom blocks", `Imported ${actions.length} ${actions.length === 1 ? "block" : "blocks"}`);
+      if (runSheetEdit(actions, "Import Blocks", importedWords(actions))) showImported(actions);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not import blocks.", "error");
       render();
@@ -6436,6 +6451,8 @@ document.addEventListener("change", (event) => {
 });
 
 let fileImportActive = false;
+/** From this size a PDF takes long enough to read that the desk says so (about a second on a laptop). */
+const BIG_PLAN_BYTES = 2 * 1024 * 1024;
 
 async function placeUnderlay(file: File): Promise<void> {
   if (!state.document || !state.selectedSheetId || fileImportActive || blocksEdits()) return;
@@ -6481,7 +6498,7 @@ async function placeUnderlay(file: File): Promise<void> {
     if (route === "visio-stencil") {
       const actions = await importBlockFile(file, [], undefined, documentAtStart.stencil.blocks.map((block) => block.name));
       checkTarget();
-      runSheetEdit(actions, "Import Visio stencil", `Imported ${actions.length} blocks`);
+      if (runSheetEdit(actions, "Import Visio stencil", importedWords(actions))) showImported(actions);
       return;
     }
     if (route === "visio-plan") {
@@ -6513,17 +6530,19 @@ async function placeUnderlay(file: File): Promise<void> {
     }
     // A DXF or DWG goes on as a PDF of its lines (sheet/dxf-plan.ts); everything after treats it as a PDF plan.
     let dxfNote = "";
-    if (isDxfFile(file) || isDwgFile(file)) {
+    const cad = isDxfFile(file) || isDwgFile(file);
+    // A big PDF takes a few seconds to read: say so, or the desk looks as if the drop did nothing.
+    if (cad || file.size > BIG_PLAN_BYTES) {
       setStatus(`Reading ${file.name}…`);
       render();
-      ({ file, note: dxfNote } = await openDxfPlan(file));
     }
+    if (cad) ({ file, note: dxfNote } = await openDxfPlan(file));
     checkTarget();
     const before = findSheet(state.document, state.selectedSheetId);
     // A many-page PDF asks which page; a page of another size asks about the scale (audit 6).
-    const source = await prepareUnderlay(file, before?.viewport.underlay ?? null, before ? viewportBoxInches(before) : undefined, state.document?.printPaper === "ansiB" ? "half" : "arch-d");
+    const source = await prepareUnderlay(file, before?.viewport.underlay ?? null, before ? viewportBoxInches(before) : undefined, state.document?.printPaper === "ansiB" ? "half" : "arch-d", cad);
     if (!source || !state.document || !state.selectedSheetId) {
-      setStatus("Kept the floor plan as it was");
+      setStatus(before?.viewport.underlay ? "Kept the floor plan as it was" : "No floor plan placed");
       render();
       return;
     }
@@ -6623,7 +6642,8 @@ async function placeUnderlay(file: File): Promise<void> {
 function lineUpPlanAction(sheetId: string, plan: Underlay, shift: { readonly x: number; readonly y: number }): { moved: string; action: { label: string; run: () => void } } {
   const xIn = -shift.x * plan.placement.widthIn;
   const yIn = -shift.y * plan.placement.heightIn;
-  const inches = Math.hypot(xIn, yIn);
+  // "On its page" is the PDF's own page, not the plan at the size the Sheet shows it.
+  const inches = plan.source.kind === "pdf" ? Math.hypot(shift.x * plan.source.width, shift.y * plan.source.height) / 72 : Math.hypot(xIn, yIn);
   const moved = inches >= 0.1 ? `${inches.toFixed(1)} in` : "a little";
   return {
     moved,
@@ -9195,6 +9215,11 @@ async function selectMarker(markerId: string | null): Promise<void> {
   if (state.document.selection.kind === "marker" && state.document.selection.markerId === markerId) {
     return;
   }
+  // Every press on empty plan clears the Marker pick. With nothing picked that repainted the desk
+  // under the press, and the first window drag after going into the plan was lost (KAL-972).
+  if (markerId === null && state.document.selection.kind === "none") {
+    return;
+  }
   state.selectedDeviceId = null;
   try {
     state.document = applyTracked({
@@ -9560,7 +9585,8 @@ function sayLockedPick(verb: string): boolean {
   if (!doc || !sheet) return false;
   const items: PickItem[] = doc.selection.kind !== "none" && doc.selection.sheetId === sheet.id ? selectionItems(doc.selection) : [];
   const layerIds = items.flatMap((item) => {
-    const layerId = item.kind === "device" ? doc.devices.find((device) => device.id === item.id)?.layerId : item.kind === "shape" ? sheet.shapes.find((shape) => shape.id === item.id)?.layerId : undefined;
+    const device = item.kind === "device" ? doc.devices.find((entry) => entry.id === item.id) : undefined;
+    const layerId = device ? lockLayerOf(sheet.layerStates, device) : item.kind === "shape" ? sheet.shapes.find((shape) => shape.id === item.id)?.layerId : item.kind === "pathway" ? sheet.pathways?.find((route) => route.id === item.id)?.layerId : undefined;
     return layerId && isLayerLocked(sheet.layerStates, layerId) ? [layerId] : [];
   });
   if (layerIds.length === 0) return false;
@@ -9694,29 +9720,32 @@ function selectAllOnSheet(): void {
   if (!sheet) {
     return;
   }
+  // Not hidden, not locked, as AutoCAD's Ctrl+A and Plot's own typed ALL: with one Layer locked, Ctrl+A
+  // then Delete or Move was refused whole (KAL-972).
+  const free = (layerId: string): boolean => !isLayerHidden(sheet.layerStates, layerId) && !isLayerLocked(sheet.layerStates, layerId);
   const items: PickItem[] = [];
   for (const device of state.document.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) {
       continue;
     }
-    if (isDeviceHidden(sheet.layerStates, device)) {
+    if (isDeviceHidden(sheet.layerStates, device) || isDeviceLocked(sheet.layerStates, device)) {
       continue;
     }
     items.push({ kind: "device", id: device.id });
   }
   for (const shape of sheet.shapes) {
-    if (!isLayerHidden(sheet.layerStates, shape.layerId)) {
+    if (free(shape.layerId)) {
       items.push({ kind: "shape", id: shape.id });
     }
   }
   for (const pathway of sheet.pathways ?? []) {
-    if (!isLayerHidden(sheet.layerStates, pathway.layerId)) {
+    if (free(pathway.layerId)) {
       items.push({ kind: "pathway", id: pathway.id });
     }
   }
   // Note markers too, as a box drawn round everything takes them: left out, Ctrl+A then Move left them behind.
   for (const marker of sheet.markers) {
-    if (!isLayerHidden(sheet.layerStates, marker.layerId)) {
+    if (free(marker.layerId)) {
       items.push({ kind: "marker", id: marker.id });
     }
   }
@@ -9866,6 +9895,8 @@ async function selectItems(items: readonly PickItem[]): Promise<void> {
   if (!(items.length === 1 && (items[0]!.kind === "device" || items[0]!.kind === "shape"))) {
     noteStack(null);
   }
+  // A press on empty plan with nothing picked changes nothing, so it paints nothing (KAL-972, as `selectMarker`).
+  if (items.length === 0 && !placing && before.selection.kind === "none" && !state.selectedDeviceId) return;
   try {
     state.document = applyTracked({
       document: state.document,
@@ -10405,6 +10436,12 @@ function editShapes(action: PlotAction, policy: CheckpointPolicy = "normal"): vo
     const sheet = sheetId ? findSheet(state.document, sheetId) : null;
     if (policy === "skip" && sheet) {
       repaintShapeLayers(sheet, state.document.selection);
+      // Runs that ride along (a picked route, a home run ending on a dragged closet tag) move in the same frame.
+      const was = findSheet(before, sheet.id);
+      if (was && was.pathways !== sheet.pathways) {
+        const from = gestureStart ?? before;
+        repaintPathways({ document: state.document, sheet, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id), overFrom: { document: from, sheet: findSheet(from, sheet.id) ?? was } });
+      }
     } else if (!(policy !== "skip" && sheetId && paintPlanFirst(before, sheetId))) {
       // A handle's release shows on the plan now and the whole app in the next task; its pages come
       // with the save. Worked in full it was 206 to 269 ms on a job of 143 Devices (2026-11-10).
@@ -10460,6 +10497,12 @@ async function resizeDevice(deviceId: string, widthIn: number, heightIn: number,
     const sheet = selectedSheet();
     // Only its own tag moves under the drag; the others settle on the release.
     if (sheet && state.document) repaintPickFrame(sheet, state.document, new Set([deviceId]));
+    // Its middle moves as a corner is pulled, and its view and its cable go from the middle.
+    const base = lightDrag?.base ?? state.document;
+    const was = base?.devices.find((item) => item.id === deviceId)?.placement;
+    if (base && state.document && sheet && was?.kind === "placed" && center) {
+      previewDeviceDrag({ document: base, sheet: findSheet(base, sheet.id) ?? sheet, ids: [deviceId], dxIn: center.xIn - was.xIn, dyIn: center.yIn - was.yIn, moved: state.document, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id) });
+    }
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't resize that Block", "error");
     render();
@@ -10971,6 +11014,12 @@ function bindGlobalKeys(): void {
     }
     // One Esc, one step back (round 7 review): placing or a tool stops first and
     // the Viewport keeps its zoom; the next Esc leaves the Viewport.
+    if (event.key === "Escape" && event.code !== LEAVE_MODE_CODE && calibrate.session) {
+      event.preventDefault();
+      clearCalibrate();
+      render();
+      return;
+    }
     if (event.key === "Escape" && event.code !== LEAVE_MODE_CODE && state.pendingBlockId) {
       event.preventDefault();
       state.pendingBlockId = null;
@@ -11014,6 +11063,7 @@ function bindGlobalKeys(): void {
       event.preventDefault();
       if (state.focus === "viewport") dropPlanPick();
       resetDrawSession();
+      clearCalibrate();
       state.pendingBlockId = null;
       state.focus = "sheet";
       state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
@@ -11493,10 +11543,13 @@ function landKeysOnJob(isNew: boolean): void {
 /**
  * What the desk remembers per Sheet (zoom, Viewport view, where the notes were
  * measured) is kept by Sheet id, and every job has the same ids: forget it when
- * another job opens.
+ * another job opens. A half-done draw or crop goes with it: its first point
+ * was on the other job's Page.
  */
 function forgetJobViews(): void {
   forgetDeskViews();
+  resetDrawSession();
+  state.tool = "select";
   forgetNotesSettle();
 }
 
@@ -11900,6 +11953,8 @@ function provideSlots(): void {
     if (!state.document || !state.selectedSheetId) return;
     try {
       state.document = applyTracked({ document: state.document, action: { type: "enlargedPlan", sheetId: state.selectedSheetId, ...op } });
+      // Said before the paint, as every panel step is: the save's own words come after it, and waited for the next one.
+      setStatus(done);
       render();
       void persistOpen(done);
     } catch (error) {

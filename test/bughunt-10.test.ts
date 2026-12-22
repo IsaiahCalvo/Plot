@@ -51,7 +51,7 @@ describe("a scale that is not a standard one reads as a tape says it", () => {
     expect(parseWorldInches(`26'-3/8"`)).toBeCloseTo(312.375, 9);
     expect(parseWorldInches(`6 1/2"`)).toBeCloseTo(6.5, 9);
     expect(parseWorldInches(`20'`)).toBe(240);
-    expect(() => parseWorldInches("abc")).toThrow("Type a length such as 20' or 10'-6\"");
+    expect(() => parseWorldInches("abc")).toThrow("Type a length such as 20', 10'-6\" or 6 m");
   });
 
   it("sets the scale from the command line with a fraction", async () => {

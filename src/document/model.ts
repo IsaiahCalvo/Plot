@@ -33,6 +33,7 @@ import { applyCurveAction, type CurveAction } from "./curve-actions.ts";
 import { defaultLicenseYears, LICENSE_YEARS, licenseYearsOf, savedLicenseYears, type LicenseYears } from "./set-schedules/license-years.ts";
 import { CABLE_ROUNDINGS, followMovedDevices, pathwaysField, prunePathwayLinks, type CableRounding } from "./pathways.ts";
 import { withHomeRunCloset } from "./home-run-closet.ts";
+import { followMovedClosetTags } from "./closet-tag-runs.ts";
 import { applyEnlargedPlanAction, newViewSize, type EnlargedPlanAction } from "./enlarged-plan-actions.ts";
 import { modelViewSpot } from "./view-spot.ts";
 import { fitIntoFrame, scaleWordsFor11x17, slideSheet } from "./old-frame.ts";
@@ -156,6 +157,7 @@ import {
   defaultLayers,
   isLayerHidden,
   isLayerLocked,
+  lockLayerOf,
   parseLayers,
   parseSheetLayerStates,
   requireLayer,
@@ -1911,7 +1913,8 @@ function selectGeometryOn(input: {
 
 function layerIdOfItem(document: PlotDocument, sheet: Sheet, item: PickItem): string | null {
   if (item.kind === "device") {
-    return document.devices.find((device) => device.id === item.id)?.layerId ?? null;
+    const device = document.devices.find((entry) => entry.id === item.id);
+    return device ? lockLayerOf(sheet.layerStates, device) : null;
   }
   if (item.kind === "shape") {
     return sheet.shapes.find((shape) => shape.id === item.id)?.layerId ?? null;
@@ -2350,7 +2353,7 @@ function deleteDeviceActionOn(input: {
         assertUnlocked({
           sheet,
           layers: input.document.layers,
-          layerId: current.layerId,
+          layerId: lockLayerOf(sheet.layerStates, current),
           verb: "delete",
         }),
       );
@@ -3064,10 +3067,10 @@ function setSchedulesInStep(before: PlotDocument, after: PlotDocument): PlotDocu
 /**
  * A Device deleted, unplaced or moved to another Sheet drops off every
  * Pathway, and a Device moved on its Sheet takes its route points with it,
- * in the same step (pathways.ts).
+ * in the same step (pathways.ts). So does a closet's tag (closet-tag-runs.ts).
  */
 function pathwaysInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || after.devices === before.devices) return after;
+  if (after === before || (after.devices === before.devices && after.sections === before.sections)) return after;
   // Most Sections draw no routes, and each one read every Device twice: 2 ms of a drag's release on a
   // 537 Device job, on Sections with nothing to follow.
   if (!after.sections.some((section) => section.sheets.some((sheet) => sheet.pathways?.length))) return after;
@@ -3075,7 +3078,13 @@ function pathwaysInStep(before: PlotDocument, after: PlotDocument): PlotDocument
   const beforeSheets = new Map(before.sections.flatMap((section) => section.sheets.map((sheet) => [sheet.id, sheet] as const)));
   const sections = after.sections.map((section) => {
     if (!section.sheets.some((sheet) => sheet.pathways?.length)) return section;
-    const followed = followMovedDevices(section.sheets, beforeSheets, before.devices, after.devices);
+    const tagged = followMovedClosetTags(section.sheets, before, after.closets ?? []);
+    if (after.devices === before.devices) {
+      if (!tagged) return section;
+      changed = true;
+      return { ...section, sheets: tagged };
+    }
+    const followed = followMovedDevices(tagged ?? section.sheets, beforeSheets, before.devices, after.devices) ?? tagged;
     const sheets = prunePathwayLinks(followed ?? section.sheets, after.devices) ?? followed;
     if (!sheets) return section;
     changed = true;
@@ -4071,7 +4080,7 @@ function applyActionCore(input: {
       const ids = new Set(action.deviceIds);
       const said = action.to ?? action.by;
       if (!action.reset && action.mark === undefined && (!said || !Number.isFinite(said.dxIn) || !Number.isFinite(said.dyIn))) throw new PlotDocumentError("Say how far to move the symbol");
-      for (const device of document.devices) if (ids.has(device.id)) wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId: device.layerId, verb: "move" }));
+      for (const device of document.devices) if (ids.has(device.id)) wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId: lockLayerOf(sheet.layerStates, device), verb: "move" }));
       let changed = false;
       const devices = document.devices.map((device) => {
         const place = device.placement;
@@ -4095,8 +4104,8 @@ function applyActionCore(input: {
       // A Device on a locked Layer can be picked, to read its card, but not moved: Delete and Erase already
       // said so, while the arrow keys still nudged it (broken-feel audit, 2026-11-10).
       for (const id of action.deviceIds) {
-        const layerId = document.devices.find((device) => device.id === id)?.layerId;
-        if (layerId) wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId, verb: "move" }));
+        const device = document.devices.find((item) => item.id === id);
+        if (device) wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId: lockLayerOf(sheet.layerStates, device), verb: "move" }));
       }
       const devices = wrapSelectError(() =>
         moveDevicesOn({ devices: document.devices, sheet, deviceIds: action.deviceIds, dxIn: action.dxIn, dyIn: action.dyIn }),

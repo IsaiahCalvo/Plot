@@ -1,7 +1,7 @@
 import { detectImageFormat, IMAGE_EXTENSIONS, PLAN_IMAGE_MAX_BYTES } from "../document/image-normalize.ts";
 import { TABULAR_EXTENSIONS } from "../document/csv-import.ts";
 
-type FileRoute = "table" | "plan" | "image" | "visio-plan" | "visio-stencil";
+export type FileRoute = "table" | "plan" | "image" | "visio-plan" | "visio-stencil";
 const formats: readonly { route: FileRoute; extensions: readonly string[] }[] = [
   { route: "visio-plan", extensions: ["vsdx"] },
   { route: "visio-stencil", extensions: ["vssx", "vsx"] },
@@ -11,6 +11,9 @@ const formats: readonly { route: FileRoute; extensions: readonly string[] }[] = 
 ];
 
 export const FILE_ACCEPT = formats.flatMap(({ extensions }) => extensions.map((ext) => `.${ext}`)).join(",");
+
+/** The same kinds in words, for Home's drop zones. */
+export const FILE_KINDS = "PDF, DWG, DXF, picture, Visio, Excel, Kal Voe job (.kvjob)";
 
 export async function fileRoute(file: File): Promise<FileRoute> {
   const ext = file.name.split(".").at(-1)?.toLowerCase() ?? "";
@@ -22,14 +25,13 @@ export async function fileRoute(file: File): Promise<FileRoute> {
 
 /**
  * Reads a file picked on Home before Plot makes a document for it (#896). An empty file, a type Plot doesn't take,
- * or a PDF Plot can't open (damaged, not a PDF, password-protected) throws its plain reason here, so the New
- * Document dialog never opens and no blank document is left behind. `readPdf` is the same reader placing the plan
- * uses (sheet/underlay-source.ts), so a PDF that passes here also places.
+ * or one Plot can't open (damaged, password-protected, not what its name says) throws its plain reason here, so the
+ * New Document dialog never opens and no blank document is left behind. `read` reads the file the way placing it
+ * does (sheet/read-import-file.ts), so a file that passes here also places.
  */
-export async function checkImportFile(file: File, readPdf: (file: File) => Promise<unknown>): Promise<void> {
+export async function checkImportFile(file: File, read: (file: File, route: FileRoute) => Promise<unknown>): Promise<void> {
   if (!file.size) throw new Error("That file is empty.");
-  const route = await fileRoute(file);
-  if (route === "plan" && /\.pdf$/i.test(file.name)) await readPdf(file);
+  await read(file, await fileRoute(file));
 }
 
 /**

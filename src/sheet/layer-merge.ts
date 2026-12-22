@@ -71,7 +71,7 @@ export function openMergeLayer(sourceId?: string): void {
     const pick = others.some((layer) => layer.id === keep) ? keep : others[0]?.id ?? "";
     into.innerHTML = others.map((layer) => `<option value="${esc(layer.id)}" ${layer.id === pick ? "selected" : ""}>${esc(layer.name)}</option>`).join("");
     const count = layerContentCount(desk.document, from.value);
-    const holds = count === 0 ? "It is empty." : `Its ${things(count)} move, on every Page.`;
+    const holds = count === 0 ? "It is empty." : `Its ${things(count)} ${count === 1 ? "moves" : "move"}, on every Page.`;
     sub.textContent = `${nameOf(from.value)} goes into the Layer you pick. ${holds} Then ${nameOf(from.value)} is deleted.`;
   };
   fill();

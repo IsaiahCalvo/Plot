@@ -6,7 +6,7 @@ import sharp from "sharp";
 import bmp from "bmp-js";
 import decodeHeic from "heic-decode";
 import { cadBlocks } from "../src/document/cad-block-import.ts";
-import { customSymbolSvg, parseCustomArt, SYMBOL_IMAGE_LIMIT } from "../src/document/custom-symbol.ts";
+import { customSymbolSvg, fitSymbol, parseCustomArt, SYMBOL_IMAGE_LIMIT } from "../src/document/custom-symbol.ts";
 import { readPlot } from "../src/document/plot-store.ts";
 import { FILE, JOB, useJob } from "./agent-cli-kit.ts";
 
@@ -128,6 +128,14 @@ describe("custom block art", () => {
       metadataSpy.mockRestore();
       decode.mockReset();
     }
+  });
+
+  it("takes a plain SVG whole, under its file name, and draws weightless CAD lines at a readable weight (KAL-972)", async () => {
+    const plain = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="black" stroke-width="4"/></svg>');
+    const source = await cadBlocks("/drawings/Pull station.svg", plain);
+    expect(source.names).toEqual(["Pull station"]);
+    expect(source.art("Pull station")).toMatchObject({ kind: "vector", primitives: [{ kind: "path" }] });
+    expect(fitSymbol([{ kind: "path", d: "M 0 0 L 100 0", stroke: "#222222", fill: null, weight: 0 }])).toMatchObject({ primitives: [{ weight: 0.6 }] });
   });
 
   it("normalizes an uploaded picture, prints image XObjects, and rejects invalid image art", async () => {

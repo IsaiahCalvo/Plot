@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { changedSlots, markSlotDirty, slot, splitSlots } from "../src/shell/paint-slots.ts";
 import { jsonBody } from "../src/document/save-body.ts";
@@ -23,6 +24,18 @@ describe("patch painting (feel audit 14)", () => {
     markSlotDirty("devices");
     expect(changedSlots(a.slots, a.slots)).toEqual(["devices"]);
     expect(changedSlots(a.slots, a.slots)).toEqual([]);
+  });
+});
+
+describe("a select that takes another list of choices (KAL-972)", () => {
+  it("keeps the choice the new list has on: it is read before its options move over", () => {
+    const morph = readFileSync("src/shell/paint-slots.ts", "utf8");
+    const read = morph.indexOf("const chosen = next instanceof HTMLSelectElement ? next.value : null;");
+    const move = morph.indexOf("morphChildren(old, next.childNodes);");
+    const write = morph.indexOf("old.value = chosen;");
+    expect(read).toBeGreaterThan(0);
+    expect(move).toBeGreaterThan(read);
+    expect(write).toBeGreaterThan(move);
   });
 });
 

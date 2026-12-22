@@ -213,17 +213,23 @@ export function parseWorldInches(raw: string): number {
     return worldInchesFromParts(0, Number(inchesOnly[1]));
   }
 
+  // A plan drawn in metric prints its lengths in it: 10 m, 250 cm, 3000 mm.
+  const metric = text.match(/^(-?\d+(?:\.\d+)?)\s*(m|cm|mm|met(?:er|re)s?)$/);
+  if (metric) {
+    return worldInchesFromParts(0, Number(metric[1]) / (metric[2] === "mm" ? 25.4 : metric[2] === "cm" ? 2.54 : 0.0254));
+  }
+
   const bare = text.match(/^(-?\d+(?:\.\d+)?)$/);
   if (bare) {
     return worldInchesFromParts(Number(bare[1]), 0);
   }
 
-  throw new Error("Type a length such as 20' or 10'-6\"");
+  throw new Error("Type a length such as 20', 10'-6\" or 6 m");
 }
 
 function worldInchesFromParts(feet: number, inches: number): number {
   if (!Number.isFinite(feet) || !Number.isFinite(inches)) {
-    throw new Error("Type a length such as 20' or 10'-6\"");
+    throw new Error("Type a length such as 20', 10'-6\" or 6 m");
   }
   if (feet < 0 || inches < 0) {
     throw new Error("Type a length above 0");

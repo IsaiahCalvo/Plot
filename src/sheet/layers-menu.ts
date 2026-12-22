@@ -76,6 +76,7 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
     ...desk.document.devices
       .filter((device) => device.layerId === layer.id && device.placement.kind === "placed" && device.placement.sheetId === desk.sheet.id)
       .map((device) => ({ kind: "device" as const, id: device.id })),
+    ...(desk.sheet.pathways ?? []).filter((route) => route.layerId === layer.id).map((route) => ({ kind: "pathway" as const, id: route.id })),
   ];
   // LAYISO from the row: this Layer alone (the floor plan stays). While isolated, the way back.
   const isolated = (desk.sheet.layerIsolation?.layerIds.length ?? 0) > 0;
@@ -199,18 +200,19 @@ export function openDeleteLayer(layerId: string): void {
   const fallback = homeLayer(desk.document, layerId, others.map((item) => item.id));
   const options = others.map((item) => `<option value="${esc(item.id)}" ${item.id === fallback ? "selected" : ""}>${esc(item.name)}</option>`).join("");
   const things = count === 1 ? "1 thing" : `${count} things`;
+  const it = count === 1 ? "it" : "them";
   const host = document.createElement("div");
   host.className = "dialog-backdrop";
   host.dataset.layerDelete = "";
   host.innerHTML = `
     <form class="dialog layer-delete" role="dialog" aria-modal="true" aria-labelledby="layer-delete-title">
       <div class="dialog-head"><h2 id="layer-delete-title">Delete ${esc(layer.name)}?</h2></div>
-      <p class="dialog-sub">It holds ${things}. Where should they go?</p>
+      <p class="dialog-sub">It holds ${things}. Where should ${count === 1 ? "it" : "they"} go?</p>
       <div class="p-seg" role="radiogroup" aria-label="Its things">
-        <label class="p-seg-item"><input type="radio" name="layer-fate" value="move" checked /><span>Move them</span></label>
-        <label class="p-seg-item"><input type="radio" name="layer-fate" value="delete" /><span>Delete them too</span></label>
+        <label class="p-seg-item"><input type="radio" name="layer-fate" value="move" checked /><span>Move ${it}</span></label>
+        <label class="p-seg-item"><input type="radio" name="layer-fate" value="delete" /><span>Delete ${it} too</span></label>
       </div>
-      <label class="p-row" data-layer-delete-row><span class="p-label">To Layer</span><span class="pp-select"><select data-layer-delete-to aria-label="Move them to">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
+      <label class="p-row" data-layer-delete-row><span class="p-label">To Layer</span><span class="pp-select"><select data-layer-delete-to aria-label="Move ${it} to">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
       <div class="dialog-actions">
         <button type="button" class="secondary" data-layer-delete-cancel>Cancel</button>
         <button type="submit" class="is-danger" data-layer-delete-go>Delete Layer</button>

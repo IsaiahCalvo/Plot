@@ -44,8 +44,8 @@ export function kindHover(pick: KindPick): void {
   annotate.hoverRing = null;
   if (annotate.step === "place") return;
   if (annotateModes.kind === "angle") {
-    if (annotate.line) annotate.hoverLine = lineAt(pick.sheet, pick.point, pick.apertureIn);
-    else if (!annotate.vertex) annotate.hoverLine = angleLineAt(pick.sheet, pick.point, { snap: pick.snap, apertureIn: pick.apertureIn });
+    if (annotate.line) annotate.hoverLine = lineAt(pick.sheet, pick.raw, pick.apertureIn);
+    else if (!annotate.vertex) annotate.hoverLine = angleLineAt(pick.sheet, pick.point, pick);
   } else if (annotateModes.kind !== "length") {
     annotate.hoverRing = ringAt(pick.sheet, pick.raw, pick.apertureIn) ?? ringAt(pick.sheet, pick.point, pick.apertureIn);
   }
@@ -71,12 +71,12 @@ export function kindClick(pick: KindPick): void {
     return;
   }
   if (annotate.line) {
-    const seg = lineAt(sheet, point, pick.apertureIn);
+    const seg = lineAt(sheet, pick.raw, pick.apertureIn);
     if (!seg) {
       annotate.note = "Click a line, or press Esc to start again";
       return;
     }
-    if (!angleFromLines(annotate.line.seg, seg, point)) {
+    if (!angleFromLines(annotate.line.seg, seg, pick.raw)) {
       annotate.note = "Those lines are parallel. Click another line";
       return;
     }
@@ -96,9 +96,9 @@ export function kindClick(pick: KindPick): void {
     }
     return;
   }
-  const seg = angleLineAt(sheet, point, { snap: pick.snap, apertureIn: pick.apertureIn });
+  const seg = angleLineAt(sheet, point, pick);
   if (seg) {
-    annotate.line = { seg, pick: point };
+    annotate.line = { seg, pick: pick.raw };
   } else {
     annotate.vertex = point;
   }

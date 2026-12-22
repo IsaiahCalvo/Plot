@@ -1,3 +1,4 @@
+import { symbolTurnDeg } from "../document/plan-symbols.ts";
 import { ALLOWANCE_KEYS, ALLOWANCE_LABELS, ALLOWANCE_LIMITS } from "../document/cable-allowances.ts";
 import { hideFieldTip, REASON_MS, sayAtField } from "./field-guard.ts";
 import { polylineLength } from "../document/polyline-arcs.ts";
@@ -148,6 +149,15 @@ const FIXED_LOOK: Partial<Record<string, string>> = {
   divider: "A Location divider draws as a thin gray dashed line on the Locations Layer. Draw it across a Location to split the Location in two.",
   pathway: "A Pathway draws in its kind's line. Pick the kind in the command bar as you draw.",
 };
+
+/**
+ * A tool that draws a new annotation, so its next look shows here. The rest (Pan, Zoom window, Crop plan, Move, Copy,
+ * Rotate, Offset...) draw nothing with a stroke of their own: "Next annotation" over them was two dead fields.
+ */
+const STROKE_TOOLS: ReadonlySet<string> = new Set(["highlighter", "spline", "ttr", "ttt"]);
+function drawsNew(tool: string): boolean {
+  return isPaintTool(tool) || FIXED_LOOK[tool] !== undefined || STROKE_TOOLS.has(tool);
+}
 
 function stat(value: string, why = "", attrs = ""): string {
   const title = why ? ` title="${esc(why)}"` : "";
@@ -407,10 +417,10 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
       { edit: "device-y", value: num(placed.yIn), label: "Y", unit: "in", numeric: true, data: `${who} data-pp-exact="${placed.yIn}"` },
     ))}
     ${row("W,H", pair(
-      { edit: "device-w", value: num(placed.widthIn), label: "Width", unit: "in", numeric: true, data: who },
-      { edit: "device-h", value: num(placed.heightIn), label: "Height", unit: "in", numeric: true, data: who },
+      { edit: "device-w", value: num(placed.widthIn), label: "Width", unit: "in", numeric: true, data: `${who} data-pp-exact="${placed.widthIn}"` },
+      { edit: "device-h", value: num(placed.heightIn), label: "Height", unit: "in", numeric: true, data: `${who} data-pp-exact="${placed.heightIn}"` },
     ))}
-    ${row("Rotation", input({ edit: "device-turn", value: String(device.rotationDeg ?? 0), label: "Rotation, degrees clockwise", unit: "°", numeric: true, data: who }))}
+    ${row("Rotation", input({ edit: "device-turn", value: String(symbolTurnDeg(device, document.stencil.blocks.find((item) => item.id === device.blockId))), label: "Rotation, degrees clockwise", unit: "°", numeric: true, data: who }))}
     ${pinPos ? pinPosRow(pinPos.value, pinPos.options, who) : ""}
     ${device.placement.kind === "placed" && canEdit() ? row("Symbol", device.symbolAt
       ? `<button type="button" class="pp-btn pp-btn-inline" data-symbol-off="reset" data-device-id="${esc(device.id)}" title="Put the symbol back on the Block's real spot">Back on its spot</button>`
@@ -594,14 +604,14 @@ function lengthOf(shape: Shape): number | null {
 function sizePair(box: { widthIn: number; heightIn: number }, who: string, scale: number | null): string {
   if (!scale) {
     return row("W,H", pair(
-      { edit: "shape-w", value: num(box.widthIn), label: "Width", unit: "in", numeric: true, data: who },
-      { edit: "shape-h", value: num(box.heightIn), label: "Height", unit: "in", numeric: true, data: who },
+      { edit: "shape-w", value: num(box.widthIn), label: "Width", unit: "in", numeric: true, data: `${who} data-pp-exact="${box.widthIn}"` },
+      { edit: "shape-h", value: num(box.heightIn), label: "Height", unit: "in", numeric: true, data: `${who} data-pp-exact="${box.heightIn}"` },
     ));
   }
-  const data = `${who} data-pp-scale="${scale}"`;
+  const data = (exactIn: number): string => `${who} data-pp-scale="${scale}" data-pp-exact="${exactIn}"`;
   const w = formatSpan(box.widthIn, scale);
   const h = formatSpan(box.heightIn, scale);
-  return sizeRows(input({ edit: "shape-w", value: w, label: "Width", kind: "length", data }), input({ edit: "shape-h", value: h, label: "Height", kind: "length", data }), [w, h]);
+  return sizeRows(input({ edit: "shape-w", value: w, label: "Width", kind: "length", data: data(box.widthIn) }), input({ edit: "shape-h", value: h, label: "Height", kind: "length", data: data(box.heightIn) }), [w, h]);
 }
 
 /**
@@ -694,7 +704,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
     ${closetTag ? nextStepHtml(document, sheet) : ""}
     ${section("selection", "Selection", selectionRows + leaderRow, `<span class="pp-kind">${esc(closetTag ? "Closet tag" : shapeWord(shape))}</span>`)}
     ${section("modify", "Modify", modifyRows + lineUpRowHtml(sheet, [{ kind: "shape", id: shape.id }]))}
-    ${section("style", "Style", styleRows)}
+    ${styleRows ? section("style", "Style", styleRows) : ""}
     ${props}
     ${deleteRow()}`;
 }
@@ -737,7 +747,8 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
   ].join("");
   const kindWord = devices ? "Blocks" : shapeIds.length ? "Annotations" : "items";
   const count = oneKind ? `<span class="pp-kind">${items.length} ${kindWord}</span>` : `<span class="pp-kind num">${items.length}</span>`;
-  const style = shapes.length > 0 ? section("style", "Style", styleRowsHtml(shapes) + borderRow(shapes) + textBackgroundRowHtml(shapes)) : "";
+  const manyStyleRows = shapes.length > 0 ? styleRowsHtml(shapes) + borderRow(shapes) + textBackgroundRowHtml(shapes) : "";
+  const style = manyStyleRows ? section("style", "Style", manyStyleRows) : "";
   void document;
   // Rayon's multi-select Align row: the pick's own box is the reference.
   // Only what lies on this Sheet lines up: a riser group's Devices sit on their plan, out of sight,
@@ -1138,6 +1149,12 @@ function positive(field: HTMLInputElement): number | string {
   return value > 0 && value < 1000 ? value : value <= 0 ? "Type a size above 0 inches" : "That is bigger than any Page";
 }
 
+/** One side of a Block's size. The side he left alone keeps its true size, not the rounded number shown: 0.375, never 0.38. */
+export function sideOf(input: HTMLInputElement | null, typed: HTMLElement): number | string {
+  if (!input) return "Type a size above 0 inches";
+  return input !== typed && input.dataset.ppExact ? Number(input.dataset.ppExact) : positive(input);
+}
+
 function finite(field: HTMLInputElement): number | string {
   const value = reads(field);
   if (typeof value === "string") return value;
@@ -1458,8 +1475,8 @@ function actionFor(field: PanelField): Edit | string | null {
     case "device-h": {
       const w = sibling(field, "device-w");
       const h = sibling(field, "device-h");
-      const widthIn = w ? positive(w) : "Type a size above 0 inches";
-      const heightIn = h ? positive(h) : "Type a size above 0 inches";
+      const widthIn = sideOf(w, field);
+      const heightIn = sideOf(h, field);
       if (typeof widthIn === "string") return widthIn;
       if (typeof heightIn === "string") return heightIn;
       return { action: { type: "resizeDevice", deviceId, widthIn, heightIn }, done: "Block resized" };
@@ -1522,8 +1539,10 @@ function actionFor(field: PanelField): Edit | string | null {
       const y = sibling(field, "shape-y");
       const w = sibling(field, "shape-w");
       const h = sibling(field, "shape-h");
-      const widthIn = sizeIn(w);
-      const heightIn = sizeIn(h);
+      // The side he left alone keeps its true size, as a Block's does (`sideOf`): typing a width never rounds the height.
+      const side = (input: HTMLInputElement | null): number | string => (input && input !== field && input.dataset.ppExact ? Number(input.dataset.ppExact) : sizeIn(input));
+      const widthIn = side(w);
+      const heightIn = side(h);
       if (typeof widthIn === "string") return widthIn;
       if (typeof heightIn === "string") return heightIn;
       if (widthIn < 0 || heightIn < 0 || widthIn + heightIn === 0) {
@@ -1604,7 +1623,7 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
     body = matchLineToolBody(input.document, sheet);
   } else if (input.tool === "measure") {
     body = sheetSettingsBody(input.document, sheet);
-  } else if (input.tool !== "select" && input.tool !== "erase" && input.tool !== "trim" && input.tool !== "lasso") {
+  } else if (drawsNew(input.tool) || wallToolBody(input.tool) !== null) {
     installToolPaintListeners();
     // Trace draws its outline in black whatever Polygon's own paint is (draw-ui.ts TRACE_STROKE).
     const tracing = input.tool === "polygon" && isTraceMode();

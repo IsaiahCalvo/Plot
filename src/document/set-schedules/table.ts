@@ -4,6 +4,7 @@ import { isWork } from "../device-status.ts";
 import { floorLabel, floorText as floorWords, isPlainFloor } from "../floor-label.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
+import { doorIndexOf } from "../panel-layout/door-index.ts";
 import type { LinkLists } from "../links/types.ts";
 import type { CableType } from "../cable-types.ts";
 import { findCableType } from "../cable-types.ts";
@@ -344,21 +345,21 @@ export function panelFor(host: SetScheduleHost, device: Device): Device | null {
   // its landed cable, then its Panel field), so Section I and Section H agree.
   // Plot's own guess counts too, on any floor: H02 drew a third-floor door on the MDF's panel while
   // I01 and the Cable Schedule said it ended at a panel in its own closet that was not there (bughunt 13).
-  const job = panelJob(host as unknown as PanelHost);
-  const door = job.doors.find((item) => item.members.some((member) => member.id === device.id));
-  const build = door ? job.builds.find((item) => item.landings.some((landing) => landing.door.id === door.id)) : undefined;
+  const at = doorIndexOf(panelJob(host as unknown as PanelHost));
+  const door = at.doorOf.get(device.id);
+  const build = door ? at.buildOfDoor.get(door.id) : undefined;
   if (door && build) return build.panel.device;
   // A gateway (M1, M2) is no door of its own in the job's door list: find it among the panels' landings,
   // so its cable lands on the panel its Panel field names, as Section H draws it (Avon, Nov 9 audit).
-  const landed = job.builds.find((item) => item.landings.some((landing) => landing.door.members.some((member) => member.id === device.id)));
+  const landed = at.buildOf.get(device.id);
   if (landed) return landed.panel.device;
-  const kept = door ? job.existing.find((item) => item.doors.some((one) => one.id === door.id)) : undefined;
+  const kept = door ? at.keptOfDoor.get(door.id) : undefined;
   if (kept) return kept.panel.device;
   // A wireless lock lands on the panel its gateway lands on, never the nearest ACP (Hillsdale GGW, gap 9).
-  const radio = job.builds.find((item) => item.wireless.some((w) => w.door.members.some((member) => member.id === device.id)));
+  const radio = at.radioOf.get(device.id);
   if (radio) return radio.panel.device;
   // A lock on a gateway that is its own controller (PIM400-1501) has no panel.
-  if (job.ownGateway?.some((w) => w.door.members.some((member) => member.id === device.id))) return null;
+  if (at.onOwnGateway.has(device.id)) return null;
   // Next, a panel in the door's own closet (the closet and panel model): the
   // ACP whose equipment record sits in the room the door's cables run to.
   const closet = homeClosetOf(host, device);

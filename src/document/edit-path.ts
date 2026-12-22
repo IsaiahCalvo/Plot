@@ -61,6 +61,11 @@ export function replaceWith(sheet: Sheet, sourceIds: readonly string[], pieces: 
   return { ...sheet, shapes: [...kept.slice(0, index), ...pieces, ...kept.slice(index)] };
 }
 
+/** A Shape Explode can split: one with sides, not a Line or an Arrow, which are one piece already. */
+export function canExplode(shape: Shape): boolean {
+  return shape.geom.kind !== "line" && shape.geom.kind !== "arrow" && pathOf(shape.geom) !== null;
+}
+
 /** Explode: a Polyline, Polygon or Rectangle becomes one Line per side. */
 export function explodeShapesOn(sheet: Sheet, shapeIds: readonly string[]): { sheet: Sheet; made: Shape[] } {
   let next = sheet;
@@ -68,7 +73,7 @@ export function explodeShapesOn(sheet: Sheet, shapeIds: readonly string[]): { sh
   for (const id of shapeIds) {
     const shape = requireShape(next, id);
     const path = pathOf(shape.geom);
-    if (!path || shape.geom.kind === "line" || shape.geom.kind === "arrow") continue;
+    if (!path || !canExplode(shape)) continue;
     const pts = walk(path);
     const lines: Shape[] = [];
     if (shape.geom.kind === "polyline" && hasArcs(shape.geom)) {

@@ -25,11 +25,14 @@ import { shownPlacement } from "./underlay-clip.ts";
 
 export type PlanTurn = 90 | -90;
 
-/** Why the plan cannot turn, in his words, or null when it can. */
-export function planTurnRefusal(sheet: Sheet): string | null {
+/**
+ * Why the plan cannot turn, in his words, or null when it can. The desk turns a picture plan too (`pictures`): it has
+ * the browser's canvas to turn the pixels (sheet/turn-plan-ui.ts). The command line has --by for those.
+ */
+export function planTurnRefusal(sheet: Sheet, pictures = false): string | null {
   const underlay = sheet.viewport.underlay;
   if (!underlay) return "This Page has no floor plan to rotate. Place one first.";
-  if (underlay.source.kind !== "pdf") return "Rotate plan turns a PDF floor plan. Turn the picture before you place it.";
+  if (!pictures && underlay.source.kind !== "pdf") return "Rotate plan turns a PDF floor plan. Turn the picture before you place it.";
   if (isLayerLocked(sheet.layerStates, underlay.layerId)) return "The floor plan's Layer is locked. Unlock it to rotate the plan.";
   return null;
 }
@@ -75,7 +78,7 @@ function turnUnderlay(underlay: Underlay, deg: PlanTurn, about: Point, bytesBase
  */
 export function turnPlanContents(input: { sheet: Sheet; devices: readonly Device[]; deg: PlanTurn; bytesBase64: string; isCamera?: (device: Device) => boolean }): { sheet: Sheet; devices: Device[] } {
   const { sheet, deg } = input;
-  const refusal = planTurnRefusal(sheet);
+  const refusal = planTurnRefusal(sheet, true);
   if (refusal) throw new Error(refusal);
   const underlay = sheet.viewport.underlay!;
   const shown = shownPlacement(underlay);

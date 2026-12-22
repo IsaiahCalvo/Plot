@@ -37,9 +37,9 @@ export function homeToastHtml(toast: HomeToast): string {
   return `<div class="home-toast" data-kind="${toast.kind ?? "ok"}" role="${toast.kind === "error" ? "alert" : "status"}"><span class="home-toast-text">${esc(toast.text)}</span>${action}</div>`;
 }
 
-/** Take the toast away: it fades and drops 4px (Survey's toast exit), then goes. */
-export function hideHomeToast(): void {
-  if (!shown) return;
+/** Take the toast away: it fades and drops 4px (Survey's toast exit), then goes. With a key, only that toast. */
+export function hideHomeToast(key?: string): void {
+  if (!shown || (key !== undefined && shown.key !== key)) return;
   const { el, timer } = shown;
   shown = null;
   window.clearTimeout(timer);
@@ -59,7 +59,7 @@ export function showHomeToast(toast: HomeToast, key = `${toast.kind ?? "ok"}:${t
   const ms = toast.ms ?? (toast.action || toast.kind === "error" ? 8000 : 3000);
   if (shown && shown.key === key) {
     window.clearTimeout(shown.timer);
-    shown.timer = window.setTimeout(hideHomeToast, ms);
+    shown.timer = window.setTimeout(() => hideHomeToast(), ms);
     return;
   }
   hideHomeToast();
@@ -70,5 +70,5 @@ export function showHomeToast(toast: HomeToast, key = `${toast.kind ?? "ok"}:${t
     hideHomeToast();
     toast.action?.run();
   });
-  shown = { el, timer: window.setTimeout(hideHomeToast, ms), key };
+  shown = { el, timer: window.setTimeout(() => hideHomeToast(), ms), key };
 }

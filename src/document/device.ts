@@ -1125,8 +1125,24 @@ export function findSeries(stencil: Stencil, seriesId: string): Series | undefin
   return stencil.series.find((series) => series.id === seriesId);
 }
 
-export function findBlock(stencil: Stencil, blockId: string): Block | undefined {
-  return stencil.blocks.find((block) => block.id === blockId);
+const blockIndex = new WeakMap<readonly Block[], ReadonlyMap<string, number>>();
+
+/** A Block by id. A long Block list is indexed once, as the Typicals are (typicals.ts findTypical): every schedule asks it for every Device. */
+export function findBlock(stencil: Pick<Stencil, "blocks">, blockId: string): Block | undefined {
+  const blocks = stencil.blocks;
+  if (blocks.length < 8) return blocks.find((block) => block.id === blockId);
+  let index = blockIndex.get(blocks);
+  if (!index) {
+    const made = new Map<string, number>();
+    blocks.forEach((block, i) => {
+      if (!made.has(block.id)) made.set(block.id, i);
+    });
+    blockIndex.set(blocks, (index = made));
+  }
+  const at = index.get(blockId);
+  const hit = at === undefined ? undefined : blocks[at];
+  // A list built up in place after it was indexed is read through.
+  return hit?.id === blockId ? hit : blocks.find((block) => block.id === blockId);
 }
 
 export function requireCategory(stencil: Stencil, categoryId: string): Category {
