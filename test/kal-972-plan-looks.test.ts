@@ -8,7 +8,7 @@ describe("the Viewport strip's width", () => {
   beforeEach(() => vi.unstubAllGlobals());
 
   it("keeps room for its words after a full paint makes the page tabs again", () => {
-    vi.stubGlobal("window", {});
+    vi.stubGlobal("window", { setTimeout: () => 0, clearTimeout: () => undefined });
     vi.stubGlobal("getComputedStyle", () => ({ columnGap: "8px", paddingLeft: "12px", paddingRight: "2px" }));
     const paint = () => {
       const style = new Map<string, string>();

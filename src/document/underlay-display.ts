@@ -320,9 +320,33 @@ const GRAY_PLAN_SHARE = 0.8;
 const BLACK_PLAN_TONE = 0.08;
 const GRAY_PLAN_TONE = 0.28;
 
+/**
+ * A flat fill, such as the gray an architect lays over the rooms outside the work: one tone over this share of the
+ * page (thin lines never cover so much), with darker ink over it. It is not the plan's line tone: landing it on black
+ * turned the walls and room names on it the same gray as the fill, and no one could read them (New Citizens Center, A-110).
+ */
+const FILL_SHARE = 0.05;
+const FILL_INK_SHARE = 0.005;
+const FILL_INK_DARKER = 64;
+
+function flatFills(histogram: ArrayLike<number>): Set<number> {
+  const at = (luma: number): number => histogram[luma] ?? 0;
+  let count = 0;
+  for (let luma = 0; luma < 256; luma += 1) count += at(luma);
+  const fills = new Set<number>();
+  let darker = 0;
+  for (let luma = FILL_INK_DARKER; luma < PAPER_LUMA; luma += 1) {
+    darker += at(luma - FILL_INK_DARKER);
+    if (darker < count * FILL_INK_SHARE || at(luma - 1) + at(luma) + at(luma + 1) < count * FILL_SHARE) continue;
+    for (const near of [luma - 1, luma, luma + 1]) fills.add(near);
+  }
+  return fills;
+}
+
 export function measureLineTone(histogram: ArrayLike<number>): number {
   let total = 0;
-  const weight = (luma: number): number => (histogram[luma] ?? 0) * (1 - luma / 255) ** 2;
+  const fills = flatFills(histogram);
+  const weight = (luma: number): number => (fills.has(luma) ? 0 : (histogram[luma] ?? 0) * (1 - luma / 255) ** 2);
   for (let luma = 0; luma < PAPER_LUMA; luma += 1) {
     total += weight(luma);
   }
