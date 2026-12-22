@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createProject, applyAction, findSheet } from "../src/document/index.ts";
 import { renderSelectionSectionHtml } from "../src/shell/selection-panel.ts";
-import { placeAtScaleWords } from "../src/sheet/page-picker.ts";
+import { pageStep, placeAtScaleWords } from "../src/sheet/page-picker.ts";
 import { carryUnderlayScale } from "../src/document/underlay-carry.ts";
 import type { Underlay } from "../src/document/underlay.ts";
 import { fits } from "../src/shell/field-kinds.ts";
@@ -118,5 +118,16 @@ describe("the Next card's Place the floor plan", () => {
   it("presses a control every Page has, not the empty Viewport's card, which goes with the first Block", () => {
     expect(NEXT_STEP_TARGET.plan).toBe("[data-underlay-proxy]");
     expect(renderToolBarHtml({ tool: "select" } as Parameters<typeof renderToolBarHtml>[0])).toMatch(/<input type="file"[^>]*data-underlay-proxy/);
+  });
+});
+
+describe("the arrow keys in Place which page?", () => {
+  it("go by one left and right, by a row up and down, and up from the top row to the search box", () => {
+    const go = (key: string, at: number) => pageStep(key, at, 52, 4);
+    expect([go("ArrowDown", 0), go("ArrowDown", 4), go("ArrowUp", 6), go("ArrowRight", 3), go("ArrowLeft", 0)]).toEqual([4, 8, 2, 4, 0]);
+    expect(go("ArrowUp", 2)).toBe(-1);
+    expect(go("ArrowDown", 50)).toBe(50);
+    expect(pageStep("ArrowDown", 7, 10, 4)).toBe(9);
+    expect(go("End", 5)).toBeNull();
   });
 });

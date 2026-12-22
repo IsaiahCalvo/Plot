@@ -183,13 +183,28 @@ export async function pickPdfPage(input: { bytes: Uint8Array; fileName: string; 
       }
       const cardsNow = shown();
       const at = cardsNow.indexOf(document.activeElement as HTMLElement);
-      const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-      if (step && at >= 0) {
+      const across = cardsNow.filter((card) => card.offsetTop === cardsNow[0]!.offsetTop).length;
+      const to = at < 0 ? null : pageStep(event.key, at, cardsNow.length, across);
+      if (to !== null) {
         event.preventDefault();
-        cardsNow[Math.max(0, Math.min(cardsNow.length - 1, at + step))]?.focus();
+        (to < 0 ? filter : cardsNow[to])?.focus();
       }
     });
   });
+}
+
+/**
+ * The page an arrow key goes to from page `at`, with `across` pages in a row: left and right by one,
+ * up and down by a row. Up from the top row is -1, the search box. Null for any other key.
+ */
+export function pageStep(key: string, at: number, count: number, across: number): number | null {
+  const last = count - 1;
+  if (key === "ArrowRight") return Math.min(last, at + 1);
+  if (key === "ArrowLeft") return Math.max(0, at - 1);
+  if (key === "ArrowUp") return at < across ? -1 : at - across;
+  // Down from above a short last row lands on its last page.
+  if (key === "ArrowDown") return Math.floor(at / across) === Math.floor(last / across) ? at : Math.min(last, at + across);
+  return null;
 }
 
 /** A page of another size: keep the old Drawing Scale, or fit it and calibrate again. Null cancels. */
