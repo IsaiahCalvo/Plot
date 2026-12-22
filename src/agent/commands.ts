@@ -116,7 +116,8 @@ export function commandsFor(nightly: boolean = isNightly()): readonly Command[] 
   return nightly ? [...COMMANDS, ...NIGHTLY_COMMANDS] : COMMANDS;
 }
 
-export type CommandReply = { ok: true; command: string; result: unknown } | { ok: false; command?: string; error: string; usage?: string; detail?: string };
+/** `ok` says the command ran; `passed` says what a check found (job check, check, spec check, part check). */
+export type CommandReply = { ok: true; command: string; passed?: boolean; result: unknown } | { ok: false; command?: string; error: string; usage?: string; detail?: string };
 
 /** The command the words name: the longest name that starts them ("riser backbone add" before "riser"). */
 export function findCommand(words: readonly string[], nightly: boolean = isNightly()): { command: Command; rest: string[] } | null {
@@ -172,6 +173,12 @@ export async function runCommand(root: string, argv: readonly string[]): Promise
   }
 }
 
+/** What a check found, from its own ok or pass: ok beside it says only that the check ran (issue 911). */
+function passOf(result: unknown): boolean | undefined {
+  const { ok, pass } = (result ?? {}) as { ok?: unknown; pass?: unknown };
+  return typeof ok === "boolean" ? ok : typeof pass === "boolean" ? pass : undefined;
+}
+
 /** A command Plot does not have, with its group's commands, or the ones that hold the word: photo add names device photo (issue 779). */
 function noCommand(words: readonly string[]): CommandReply {
   const names = commandsFor().map((c) => c.name);
@@ -225,7 +232,8 @@ async function runOne(root: string, argv: readonly string[]): Promise<CommandRep
     const result = await command.run({ root }, args);
     // The job's Excel gets the rooms a new or moved Device's plan shows (patching-rooms.ts).
     await settlePatchingRooms();
-    return { ok: true, command: command.name, result };
+    const passed = command.name.endsWith("check") ? passOf(result) : undefined;
+    return { ok: true, command: command.name, ...(passed === undefined ? {} : { passed }), result };
   } catch (error) {
     const message = noFile(error) ?? (error instanceof Error ? error.message : String(error));
     const usage = error instanceof ArgsError || error instanceof AgentRefError || error instanceof AgentError ? command.usage : undefined;

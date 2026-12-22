@@ -78,6 +78,15 @@ describe("help (issue 811) and a command Plot does not have (issue 779)", () => 
   });
 });
 
+describe("a check says what it found beside ok (issue 911)", () => {
+  it("passed follows the check's own ok or pass; a write has none", async () => {
+    const reply = await runCommand(cli.root(), ["job", "check", JOB]);
+    expect(reply).toMatchObject({ ok: true, passed: false, result: { ok: false } });
+    expect(await runCommand(cli.root(), ["check", JOB])).toMatchObject({ ok: true, passed: true, result: { pass: true } });
+    expect(await runCommand(cli.root(), ["jobs"])).not.toHaveProperty("passed");
+  });
+});
+
 describe("schedule camera is the camera grid for Excel and typing (issue 910)", () => {
   it("exports, sets and imports", async () => {
     const out = path.join(cli.root(), "cam.xlsx");
