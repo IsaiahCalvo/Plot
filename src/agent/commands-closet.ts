@@ -10,7 +10,7 @@ import type { NetworkBy, WallKind } from "../document/wall-fields/closets.ts";
 import { SWITCH_MAKERS, type RackChoice, type SwitchMaker } from "../document/wall-fields/catalog.ts";
 import { CHOICE_PROPS, choiceResetActions, closetChoiceOf, type ChoiceProp } from "../document/wall-fields/closet-choices.ts";
 import { ArgsError, arg, bool, flag, flags, need, num, floorFlag, type Args } from "./args.ts";
-import { closetName, findClosetRef, findSheetRef } from "./refs.ts";
+import { closetName, findClosetRef, findPlanSheetRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { clearClosetLabel, closetSpotPt, closetSpotSize, riserSpotText } from "../document/closet-spot.ts";
 import { landAllPlan, landAllPlans, portsWithoutCable } from "../document/land-all.ts";
@@ -375,7 +375,7 @@ export const CLOSET_COMMANDS: Command[] = [
       const place = (doc: PlotDocument): PlotAction[] => [...placeTag(doc), ...placeAfter(doc, findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"')).id)];
       const placeTag = (doc: PlotDocument): PlotAction[] => {
         const closet = findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"'));
-        const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
+        const sheet = findPlanSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"), "Closet tags go");
         const where = flag(args, "at");
         const only = bool(args, "only") ? { only: true } : {};
         // --riser: the tag marks where the riser passes on another floor (Mt Vernon gap 8), "RISER DOWN TO IDF 1 (108)".
@@ -484,7 +484,12 @@ export const CLOSET_COMMANDS: Command[] = [
     name: "sheet building",
     usage: 'plot sheet building <job> <sheet> --building "Gym"',
     summary: "Name the building a plan Sheet shows, on a campus job. Blank for a one-building job. One site Sheet (an aerial) that holds several buildings stays blank: give each closet its own building with `closet edit --building`.",
-    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setSheetBuilding", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, building: flag(args, "building") ?? "" }]),
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const building = flag(args, "building");
+        if (building === undefined) throw new ArgsError('Give --building "Gym", or --building "" to take the name off.');
+        return [{ type: "setSheetBuilding", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, building }];
+      }),
   },
 ];
 

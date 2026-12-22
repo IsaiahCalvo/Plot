@@ -1,5 +1,5 @@
 import type { CableItem } from "./device-links.ts";
-import { closetContentsOf, findingRecorderClosets } from "./closet-network.ts";
+import { closetContentsOf, findingRecorderClosets, findingRecorderClosetsOf } from "./closet-network.ts";
 import type { Device } from "./device.ts";
 import { DEVICE_STATUSES, isDeviceStatus, type DeviceStatus } from "./device-status.ts";
 import type { Closet as LinkCloset, FloorRule as LinkFloorRule } from "./links/types.ts";
@@ -163,10 +163,15 @@ export function riserCloset(closet: LinkCloset): Closet {
 }
 
 let last: { key: readonly unknown[]; plan: ClosetPlan } | null = null;
+/** The plan read while the recorder closets are found, kept apart: every Device asks for it, thousands of times on a big job (KAL-973). */
+let lastRaw: { key: readonly unknown[]; plan: ClosetPlan } | null = null;
 
 export function closetPlanOf(host: ClosetSource): ClosetPlan {
-  const key = [host.closets, host.closetFloorRules, host.riser, host.devices, host.overrides];
-  if (last && last.key.every((item, index) => item === key[index])) return last.plan;
+  const key: unknown[] = [host.closets, host.closetFloorRules, host.riser, host.devices, host.overrides];
+  const finding = findingRecorderClosets();
+  if (finding) key.push(host, findingRecorderClosetsOf(host));
+  const known = finding ? lastRaw : last;
+  if (known && known.key.length === key.length && known.key.every((item, index) => item === key[index])) return known.plan;
   const closets = (host.closets ?? []).map((closet) => ({ ...riserCloset(closet), contents: closetContentsOf(host, closet, DEFAULT_CLOSET_CONTENTS) }));
   const ids = new Set(closets.map((closet) => closet.id));
   const riser = host.riser ?? {};
@@ -176,7 +181,8 @@ export function closetPlanOf(host: ClosetSource): ClosetPlan {
   const backbones = (riser.backbones ?? []).filter((item) => ids.has(item.fromClosetId) && ids.has(item.toClosetId));
   const plan: ClosetPlan = closets.length === 0 && !host.riser ? emptyClosetPlan() : { closets, mainId, floorRules, homes, backbones, hiddenSystems: riser.hiddenSystems ?? [] };
   // A plan read while the recorder closets are found carries the riser words before that rule (closet-network.ts).
-  if (!findingRecorderClosets()) last = { key, plan };
+  if (finding) lastRaw = { key, plan };
+  else last = { key, plan };
   return plan;
 }
 

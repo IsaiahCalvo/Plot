@@ -4,6 +4,7 @@ import { deviceSuiteId, parseChecklistAnswers, type Block, type Category, type D
 import { markupGeometry, pageFraction, paperFromFraction } from "./kvjob.ts";
 import { LAYER_FIELD_MARKS } from "./layers.ts";
 import type { PlotAction, PlotDocument } from "./model.ts";
+import { CANVAS_TO_11X17 } from "./paper-tokens.ts";
 import { PT_PER_IN } from "./pdf-write.ts";
 import { boldWidthIn, shapeTextHeightIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PT } from "./print-text.ts";
 import { locationOf } from "./set-schedules/table.ts";
@@ -449,7 +450,7 @@ export function fieldSuggestions(
       }
     }
     if (!device) continue;
-    moveOf(device, where, item, push, notes, walkthru, pkg.sourceApp);
+    moveOf(device, where, item, push, notes, walkthru, pkg.sourceApp, document.printPaper === "ansiB" ? CANVAS_TO_11X17 : 1);
     if (newTag && newTag !== device.name) push({ kind: "tag", deviceId: device.id, newTag, tag: device.name, words: `Retag ${device.name} as ${newTag}` });
     if (pkg.sourceApp === "survey") {
       const { structured, newDescription } = surveyEvidence(item, device);
@@ -553,6 +554,8 @@ function moveOf(
   notes: string[],
   walkthru: boolean,
   sourceApp: string | undefined,
+  /** Inches on the printed Page for one inch of the canvas: 11/24 on 11x17. */
+  printShare: number,
 ): void {
   const at = device.placement;
   if (at.kind !== "placed" || !isFraction(item.position)) return;
@@ -608,7 +611,7 @@ function moveOf(
   } else if (paperIn <= SAME_SPOT_FALLBACK_IN) {
     return;
   }
-  push({ kind: "move", deviceId: device.id, sheetId: sheet.id, dxIn: to.xIn - at.xIn, dyIn: to.yIn - at.yIn, tag: device.name, sheet: drawingNumber(sheet.id), words: `Move ${device.name} ${paperIn.toFixed(2)} in on the printed ${drawingNumber(sheet.id)}, where the field put it` });
+  push({ kind: "move", deviceId: device.id, sheetId: sheet.id, dxIn: to.xIn - at.xIn, dyIn: to.yIn - at.yIn, tag: device.name, sheet: drawingNumber(sheet.id), words: `Move ${device.name} ${(paperIn * printShare).toFixed(2)} in on the printed ${drawingNumber(sheet.id)}, where the field put it` });
 }
 
 /** The desk actions that accept these suggestions, as one undo step. */

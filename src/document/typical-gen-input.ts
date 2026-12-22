@@ -1,3 +1,4 @@
+import { placeholderOrder } from "./links/label-placeholders.ts";
 import { rowWithMount } from "./typical-gen/intercom-mount.ts";
 import { keyNumbers } from "./typical-gen/parts.ts";
 import type { CableSpec, PartSpec, TypicalSpec } from "./typical-gen/types.ts";
@@ -130,6 +131,24 @@ function withLabelRule(cables: readonly CableSpec[], rule: string): CableSpec[] 
 }
 
 /**
+ * The key to the cable label ("xx-Floor Number") in the letters the labels print with: a rule of DS-yy-zz over a wiring
+ * drawn DS-xx-yy printed "DS-yy-zz" beside a key to xx and yy (KAL-973). A wiring some of whose labels keep the old
+ * letters keeps its key.
+ */
+export function legendUnderRule(legend: readonly string[], before: readonly Pick<CableSpec, "label">[], after: readonly Pick<CableSpec, "label">[]): string[] {
+  const was = placeholderOrder(houseTail(before) ?? "");
+  const now = placeholderOrder(houseTail(after) ?? "");
+  const same = was.length === now.length && was.every((letters, at) => letters === now[at]);
+  if (same || was.length !== now.length) return [...legend];
+  if (after.some((cable) => cable.label && placeholderOrder(cable.label).some((letters) => !now.includes(letters)))) return [...legend];
+  return legend.map((line) => {
+    const key = /^([a-z]{2})-/.exec(line)?.[1];
+    const at = key ? was.indexOf(key) : -1;
+    return at < 0 ? line : `${now[at]!}${line.slice(2)}`;
+  });
+}
+
+/**
  * The notes under a Typical's drawing. A door Typical's heading comes from its
  * wiring's own notes when they name an operation ("Gate Operation" over D2's gate),
  * else from its kind ("Door Operation").
@@ -176,6 +195,7 @@ export function typicalGenInput(typical: Typical, heights?: JobHeights): Typical
   if (!wiring) return null;
   const base = withOutletCallout(withJobHeights(wiring, heights));
   const keys = keyNumbers(base);
+  const cables = withLabelRule(base.cables, typical.cableLabelRule);
   return {
     ...base,
     code: typicalCode(typical),
@@ -183,7 +203,8 @@ export function typicalGenInput(typical: Typical, heights?: JobHeights): Typical
     title: typicalHeading(typical),
     parts: withKeyedParts(base.parts, keys, typical),
     ...keyExtrasOf(keys, typical),
-    cables: withLabelRule(base.cables, typical.cableLabelRule),
+    cables,
+    ...(base.labelLegend ? { labelLegend: legendUnderRule(base.labelLegend, base.cables, cables) } : {}),
     notes: notesOf(typical, wiring.notes?.heading),
   };
 }

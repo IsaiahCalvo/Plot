@@ -1,6 +1,5 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { parseDelimited } from "../document/delimited.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import { customKind, customTablesOf, type CustomColumn, type CustomTable } from "../document/tables/custom.ts";
@@ -8,11 +7,10 @@ import { nextColumnKey, nextTableId, type CustomCell } from "../document/tables/
 import { planCustomImport } from "../document/tables/custom-excel.ts";
 import { TableClashError, tableImportSummary } from "../document/tables/excel.ts";
 import { serializeModelTableTsv, serializeModelTableXlsx, tableFileName } from "../document/tables/index.ts";
-import { readXlsxSheet } from "../document/xlsx.ts";
 import { arg, ArgsError, bool, flag, need, type Args } from "./args.ts";
 import { AgentError, applySteps, openJob } from "./session.ts";
 import type { Command, Ctx } from "./command-types.ts";
-import { clashText } from "./commands-schedule-excel.ts";
+import { clashText, fileRows } from "./commands-schedule-excel.ts";
 
 /**
  * `plot table`: tables he makes himself (BUILD-PLAN slice 17), so an agent
@@ -58,12 +56,6 @@ function rowsOf(table: CustomTable) {
   return table.rows.map((row, index) => ({ row: index + 1, cells: Object.fromEntries(table.columns.map((column, at) => [column.header, row[at] ?? ""])) }));
 }
 
-async function fileRows(file: string): Promise<string[][]> {
-  const bytes = new Uint8Array(readFileSync(file));
-  if (/\.(xlsx|xls|ods)$/i.test(file)) return readXlsxSheet(bytes);
-  return parseDelimited(new TextDecoder().decode(bytes));
-}
-
 function columnOf(table: CustomTable, name: string): CustomColumn {
   const hit = table.columns.find((column) => fold(column.header) === fold(name) || column.key === name);
   if (!hit) throw new ArgsError(`${table.title} has no column "${name}". It has: ${table.columns.map((column) => column.header).join(", ")}.`);
@@ -77,6 +69,7 @@ function list(value: string | undefined): string[] {
 async function tableAdd(ctx: Ctx, args: Args) {
   const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
   const title = need(args, "title", 'the table\'s name, like --title "Owner Equipment"');
+  if (!title.trim()) throw new ArgsError("Type a name for the table.");
   const section = (flag(args, "section") ?? "G").trim().toUpperCase();
   const file = flag(args, "file");
   const fromFile = file ? (await fileRows(path.resolve(file))).filter((row) => row.some((cell) => cell.trim())) : [];
@@ -158,12 +151,12 @@ function tableRows(ctx: Ctx, args: Args) {
   const cells: CustomCell[] = [];
   if (setting) {
     const row = Number(need(args, "row", "the row number, like --row 3")) - 1;
-    if (!Number.isInteger(row) || row < 0) throw new ArgsError("--row takes a row number, 1 or more.");
+    if (!Number.isInteger(row) || row < 0 || row > table.rows.length) throw new ArgsError(`--row takes a row number from 1 to ${table.rows.length + 1} (${table.rows.length + 1} adds a row).`);
     cells.push({ row, col: columnOf(table, need(args, "col", "the column, by name")).key, value: bool(args, "reset") ? "" : need(args, "value", "the cell's words") });
   }
   const rows = bool(args, "clear") ? [] : add !== undefined ? [...table.rows.map((row) => [...row]), ...addedRows(table, add)] : undefined;
   const at = insert === undefined ? undefined : Number(insert) - 1;
-  if (at !== undefined && (!Number.isInteger(at) || at < 0)) throw new ArgsError("--insert takes the row number to put a blank row before, like --insert 3");
+  if (at !== undefined && (!Number.isInteger(at) || at < 0 || at > table.rows.length)) throw new ArgsError(`--insert takes the row number to put a blank row before, from 1 to ${table.rows.length + 1}.`);
   const action: PlotAction = {
     type: "editCustomTable",
     table: table.id,

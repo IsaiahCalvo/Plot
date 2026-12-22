@@ -1,7 +1,7 @@
 import { canExportDxf, pageDxf, type PageDxf } from "../document/dxf-page.ts";
 import { dxfPreviewFacts, dxfToPage } from "../document/dxf-preview-facts.ts";
 import { readDxf } from "../document/dxf-read.ts";
-import { drawingNumber, findSheet, viewportBoxInches } from "../document/sheet.ts";
+import { drawingNumber, findSheet } from "../document/sheet.ts";
 import { pagePdfForPicture } from "./copy-picture.ts";
 import { openDxfPreview } from "./dxf-preview.ts";
 import { sheetHost } from "./sheet-manage.ts";
@@ -62,7 +62,6 @@ export function exportPageDxf(sheetId: string): void {
       plan,
       toPage: dxfToPage(sheet),
       paper: { w: sheet.template.paper.widthIn, h: sheet.template.paper.heightIn },
-      frame: viewportBoxInches(sheet),
       printPaper: doc.printPaper,
       pagePdf: make ? () => make(sheetId) : null,
       onExport: () => writeDxf(sheetId, dxf, Boolean(sheet.viewport.underlay)),

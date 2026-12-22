@@ -136,8 +136,13 @@ const NAMED: readonly [RegExp, string][] = [
   [/\broof\b/i, "Roof"],
 ];
 
+/** A title over a Sheet of several floors: "Chandler Basement and Levels 1 and 2", "Basement & First Floor". */
+const SEVERAL_FLOORS = /\b(?:floors|levels)\b|\b(?:cellar|basement|ground|mezzanine|penthouse|roof|floor|level)\b(?:\s+(?:floor|level))?\s*(?:,|\/|&|\+|and|thru|through|to)\s+(?:the\s+)?(?:\w+\s+(?:floor|level)|cellar|basement|ground|mezzanine|penthouse|roof)\b/i;
+
 /** The floor a plan Sheet's title names ("First Floor Plan" is "1st Floor", "Ground Floor Plan" is "Ground Floor"), or null. */
 export function planFloorName(title: string): string | null {
+  // A Sheet of several floors names none of them: floor 1 of "Basement and Levels 1 and 2" printed "Basement" (KAL-973).
+  if (SEVERAL_FLOORS.test(title)) return null;
   for (const [pattern, name] of NAMED) if (pattern.test(title)) return name;
   const word = new RegExp(`\\b(${ORDINALS.join("|")})\\s+(floor|level)\\b`, "i").exec(title);
   if (word) return floorName(ORDINALS.indexOf(word[1]!.toLowerCase()) + 1);

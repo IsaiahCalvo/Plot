@@ -47,7 +47,7 @@ import { packPdf } from "../document/pdf-pack.ts";
 import { draftPdfName, issuedPdfName, renderDraftPdf, renderIssuePdf, setPaper } from "../document/print.ts";
 import { checkIssuedSet, MIN_TEXT_PT } from "../document/set-check.ts";
 import { blockList, jobSummary, sheetList } from "./describe.ts";
-import { findBlockRef, findSheetRef } from "./refs.ts";
+import { findBlockRef, findPlanSheetRef, findSheetRef } from "./refs.ts";
 import { canDetach } from "../document/recipes/detach.ts";
 import { AgentError, applySteps, EXCEL_KEPT, newJob, openJob, redoStep, undoStep, type OpenJob } from "./session.ts";
 import { underlayMeasure } from "./plan-tone.ts";
@@ -71,6 +71,12 @@ import { typicalByCode } from "./commands-block.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { closetPlanOf } from "../document/closets.ts";
 import { backboneRuleWords } from "../document/backbone-rule.ts";
+
+/** --floor, which the command cannot do without: left out, Sheets went to floor 1 with ok true. */
+function floorNeeded(args: Args): number {
+  need(args, "floor", "the building floor, like 2, P1 or Roof");
+  return floorFlag(args)!;
+}
 
 const jobArg = (args: Args) => arg(args, 0, "the job: a job folder or Folder/File.plt");
 
@@ -231,10 +237,10 @@ export const JOB_COMMANDS: Command[] = [
         }));
       if (accept === undefined) return { from: pkg.sourceApp ?? "unknown", suggestions: view(listed.suggestions), ...(listed.notes.length ? { notes: listed.notes } : {}), next: listed.suggestions.length ? "Accept with --accept all, or name them: --accept 1,3" : fieldSummaryLine(0, listed.notes) };
       const takeAll = accept.trim().toLowerCase() === "all";
-      const picked = takeAll ? listed.suggestions : accept.split(",").map((one) => {
-        const n = Number(one.trim());
+      const picked = takeAll ? listed.suggestions : [...new Set(accept.split(",").map((one) => one.trim()))].map((one) => {
+        const n = Number(one);
         const hit = listed.suggestions.find((s) => s.n === n);
-        if (!hit) throw new ArgsError(`There is no suggestion ${one.trim()}. This file has ${listed.suggestions.length}.`);
+        if (!hit) throw new ArgsError(`There is no suggestion ${one}. This file has ${listed.suggestions.length}.`);
         return hit;
       });
       const canAccept = (s: (typeof picked)[number]) => s.kind !== "ambiguous" && (s.kind !== "new" || s.blockId !== null);
@@ -502,7 +508,11 @@ export const JOB_COMMANDS: Command[] = [
     usage: "plot sheet delete <job> <sheet> [--devices unplace|delete]",
     summary: "Delete a Sheet. Its Devices go back to the Schedule (unplace) unless you say delete.",
     run: (ctx, args) =>
-      write(ctx, args, (doc) => [{ type: "deleteSheet", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, devices: flag(args, "devices") === "delete" ? "delete" : "unplace" }]),
+      write(ctx, args, (doc) => {
+        const devices = flag(args, "devices")?.trim().toLowerCase() ?? "unplace";
+        if (devices !== "unplace" && devices !== "delete") throw new ArgsError(`--devices takes unplace or delete, not "${flag(args, "devices")}".`);
+        return [{ type: "deleteSheet", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, devices }];
+      }),
   },
   {
     name: "sheet title",
@@ -524,7 +534,9 @@ export const JOB_COMMANDS: Command[] = [
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet"));
-        const own = !bool(args, "off");
+        const word = args.positional[2]?.trim().toLowerCase();
+        if (word !== undefined && word !== "on" && word !== "off") throw new ArgsError(`Say on or off, not "${args.positional[2]}".`);
+        const own = !bool(args, "off") && word !== "off";
         // A building is one site: own-site on B04 left B05, the same building's second floor, on the set's site (set 9 job 04 bug 6).
         const building = (sheet.building ?? "").trim().toLowerCase();
         const same = building ? doc.sections.flatMap((section) => section.sheets).filter((one) => one.id !== sheet.id && (one.building ?? "").trim().toLowerCase() === building && Boolean(one.ownSite) !== own) : [];
@@ -611,7 +623,7 @@ export const JOB_COMMANDS: Command[] = [
     usage: "plot sheet north <job> <sheet> [--deg 30] [--off | --on | --unknown | --on-plan] [--corner lower-left] [--shift -3,0]",
     summary: "Turn a floor plan's north arrow to point where north is on the plan (degrees clockwise from straight up), or hide it (--off) or show it (--on). --corner moves the arrow, the key plan and the bar scale together to lower-left, upper-left or upper-right when a Device or camera cone sits in the lower right corner (lower-right puts them back); --shift moves them on from their corner by inches on the Sheet (minus is left and up; 0,0 clears it), for a clear spot along an edge. --unknown: the job's sources give no north (a diagram over a picture of the plan), so the arrow stays off and job check does not ask for one; --deg or --on ends that. --on-plan: the plan already shows its own north arrow, so Plot's stays off and the set prints one; job check does not ask for Plot's; --deg or --on ends that.",
     run: (ctx, args) => {
-      const result = write(ctx, args, (doc) => [{ type: "setNorthArrow", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, ...(num(args, "deg") !== undefined ? { deg: num(args, "deg")! } : {}), ...(bool(args, "on-plan") ? { onPlan: true } : bool(args, "unknown") ? { unknown: true } : bool(args, "off") ? { hidden: true } : bool(args, "on") ? { hidden: false } : {}), ...(flag(args, "corner") !== undefined ? { corner: flag(args, "corner") as "lower-right" } : {}), ...(flag(args, "shift") !== undefined ? { shift: (({ x, y }) => ({ xIn: x, yIn: y }))(parsePairArg(args, "shift", "--shift takes inches across and down, like -3,0.")) } : {}) }]);
+      const result = write(ctx, args, (doc) => [{ type: "setNorthArrow", sheetId: findPlanSheetRef(doc, arg(args, 1, "the Sheet"), "North arrows go").id, ...(num(args, "deg") !== undefined ? { deg: num(args, "deg")! } : {}), ...(bool(args, "on-plan") ? { onPlan: true } : bool(args, "unknown") ? { unknown: true } : bool(args, "off") ? { hidden: true } : bool(args, "on") ? { hidden: false } : {}), ...(flag(args, "corner") !== undefined ? { corner: flag(args, "corner") as "lower-right" } : {}), ...(flag(args, "shift") !== undefined ? { shift: (({ x, y }) => ({ xIn: x, yIn: y }))(parsePairArg(args, "shift", "--shift takes inches across and down, like -3,0.")) } : {}) }]);
       // A plan over a picture or a PDF page may carry its own north arrow: then the set would print two (blind test 5
       // job 02 round 7: B01 and B02 printed the plan's arrow and Plot's). EDC prints the plan's own and no second.
       const sheet = read(ctx, args, (doc) => findSheetRef(doc, arg(args, 1, "the Sheet")));
@@ -623,7 +635,7 @@ export const JOB_COMMANDS: Command[] = [
     name: "sheet floor",
     usage: "plot sheet floor <job> <sheet> --floor 2",
     summary: "Set the building floor a Sheet shows; its Devices take the new floor in their names.",
-    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setSheetBuildingFloor", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, buildingFloor: floorFlag(args) ?? 1 }]),
+    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setSheetBuildingFloor", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, buildingFloor: floorNeeded(args) }]),
   },
   { name: "block list", usage: "plot block list <job>", summary: "The Blocks you can drop as Devices, with their Category and default Typical.", run: (ctx, args) => read(ctx, args, blockList) },
   {

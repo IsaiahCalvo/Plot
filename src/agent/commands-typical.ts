@@ -279,6 +279,7 @@ export const TYPICAL_COMMANDS: Command[] = [
     run: (ctx, args) => {
       const raw = readJson(need(args, "edit", "a terminal editor edit as JSON"), "The edit");
       const edits = Array.isArray(raw) ? raw : [raw];
+      if (edits.length === 0 || edits.some((edit) => !edit || typeof edit !== "object" || typeof (edit as { op?: unknown }).op !== "string")) throw new ArgsError('An edit is JSON with an op, like {"op":"deleteTerminal", ...}.');
       return write(ctx, args, (doc) => {
         const typical = findTypicalRef(doc, arg(args, 1, "the Typical code"));
         return edits.map((edit) => ({ type: "editTypicalWiring", typicalId: typical.id, edit }) as PlotAction);
