@@ -70,4 +70,8 @@ describe("desk looks", () => {
     expect(rule(css("panels"), ".fp-attach .pp-note.fp-attach-pdf")).toContain("margin: var(--sp-1) 0 0");
     expect(rule(css("panels"), ".fp-attach .pp-actions")).toContain("padding: var(--sp-15) 0");
   });
+
+  it("gives a revision's fields the same gap as the panel's other fields", () => {
+    expect(rule(css("panels"), ".rev-fields")).toMatch(/display: flex;\s*flex-direction: column;\s*gap: var\(--sp-2\);/);
+  });
 });
