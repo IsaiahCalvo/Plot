@@ -14,6 +14,10 @@ describe("the Schedules panel", () => {
     expect(card("door")).toContain("is-empty");
     expect(card("cableTypes")).not.toContain("is-empty");
   });
+
+  it("drops an empty card's count under a long name, so the name never breaks over four lines", () => {
+    expect(readFileSync("src/styles/panels.css", "utf8")).toMatch(/\.sc-card\.is-empty \.sc-card-text \{\s*flex-flow: row wrap;/);
+  });
 });
 
 describe("the selection bar in a docked schedule's head", () => {

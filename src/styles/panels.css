@@ -2062,9 +2062,10 @@ html[data-status-off~="sum"] .sc-stat[data-stat="sum"] {
   background: var(--fill);
 }
 .sc-card.is-empty .sc-card-text {
-  flex-direction: row;
+  flex-flow: row wrap;
   justify-content: space-between;
-  gap: var(--sp-2);
+  /* A long name keeps its line and its count goes under it: "Access Control Point Schedule" broke over four. */
+  gap: 0 var(--sp-2);
   flex: 1;
 }
 .sc-card.is-empty .sc-card-title {
