@@ -945,7 +945,9 @@ function carrySelection(before: PlotDocument, after: PlotDocument, pickBefore?: 
           // Fall through to no pick.
         }
       }
-      if (lost) return pick({ document: after, action: { type: "clearSelection" } });
+      // The job the step brings back also carries the pick of when it was saved, often on the Sheet he left:
+      // the panel beside the Sheet he was taken to read "That Annotation is gone" (KAL-972).
+      if (lost || after.selection.kind !== "none") return pick({ document: after, action: { type: "clearSelection" } });
     }
     return after;
   }
