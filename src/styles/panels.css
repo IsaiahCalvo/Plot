@@ -241,7 +241,7 @@
   border-color: var(--error);
 }
 
-/* A Text box's words: the same filled field, three lines tall. */
+/* A Text box's words: the same edged field, three lines tall. */
 .pp-input.pp-text {
   height: auto;
   padding: var(--sp-1) 0;
@@ -252,17 +252,17 @@
   width: 100%;
   margin: 0;
   padding: var(--sp-1) var(--sp-15);
-  border: 1px solid transparent;
+  border: 1px solid var(--edge);
   border-radius: var(--r-control);
   outline: none;
   resize: vertical;
-  background: var(--fill);
+  background: var(--panel);
   color: var(--ink);
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
 }
 
 .pp-input.pp-text textarea:hover {
-  border-color: var(--hairline-strong);
+  background: var(--fill);
 }
 
 /* Focus: the caption grey line on raised-2, never the accent (as the
@@ -275,7 +275,7 @@
 .pp-input.pp-text textarea[readonly]:hover,
 .pp-input.pp-text textarea[readonly]:focus {
   border-color: transparent;
-  background: var(--fill);
+  background: transparent;
 }
 
 /* A field that keeps its lines (a Device's Description): one control tall
@@ -3988,7 +3988,7 @@ button.sc-sync:hover > span {
 /* What it asks takes the panel's full width and grows (UI audit 6). */
 .pp-row.fp-rfi-wide {
   grid-template-columns: minmax(0, 1fr);
-  margin-top: 2px;
+  margin-top: var(--sp-1);
 }
 .fp-rfi-words {
   display: flex;

@@ -47,4 +47,15 @@ describe("desk looks", () => {
     const [row] = headerMenuItems({ kind: "camera", column: { key: "tag", title: "Block Name" }, onHide: () => undefined, onShowAll: () => undefined });
     expect(row).toMatchObject({ title: "Block Name always shows", disabled: true });
   });
+
+  it("draws a field of several lines with the same edge as a field of one, so an empty one reads as a field", () => {
+    const area = rule(css("panels"), ".pp-input.pp-text textarea");
+    expect(area).toContain("border: 1px solid var(--edge)");
+    expect(area).toContain("background: var(--panel)");
+    expect(rule(css("panels"), ".pp-input.pp-text textarea:hover")).toContain("background: var(--fill)");
+  });
+
+  it("asks for your own RFI number, not one company's", () => {
+    expect(readFileSync("src/shell/front-rfi-panel.ts", "utf8")).toContain('placeholder: "Your no."');
+  });
 });
