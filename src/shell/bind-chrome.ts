@@ -142,7 +142,7 @@ function onChromeClick(event: MouseEvent): void {
     if (target && !(target as HTMLButtonElement).disabled) {
       event.preventDefault();
       // A click does not put the caret in a box: "Place Blocks" pressed the Blocks search and nothing showed (KAL-614).
-      if (target.matches("input, textarea")) target.focus();
+      if (target.matches('input:not([type="file"]), textarea')) target.focus();
       else target.click();
     }
     applyChromeState();

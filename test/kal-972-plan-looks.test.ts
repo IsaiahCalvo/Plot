@@ -9,6 +9,8 @@ import { fits } from "../src/shell/field-kinds.ts";
 import { currentDocument } from "../src/shell/contracts.ts";
 import { underlayNeedsLook } from "../src/shell/underlay-panel.ts";
 import type { Sheet } from "../src/document/sheet.ts";
+import { NEXT_STEP_TARGET } from "../src/document/next-step.ts";
+import { renderToolBarHtml } from "../src/shell/tool-bar.ts";
 import { animateModeStrip } from "../src/shell/mode-strip-motion.ts";
 
 vi.mock("../src/sheet/pdfjs.ts", () => ({ pdfjs: {} }));
@@ -109,5 +111,12 @@ describe("the warning that the plan's own scale note is wrong", () => {
     expect(underlayNeedsLook(at((0.125 / 12) * (24 / 11)))).toBe(true);
     clear();
     expect(underlayNeedsLook(at((0.25 / 12) * (12 / 11)))).toBe(false);
+  });
+});
+
+describe("the Next card's Place the floor plan", () => {
+  it("presses a control every Page has, not the empty Viewport's card, which goes with the first Block", () => {
+    expect(NEXT_STEP_TARGET.plan).toBe("[data-underlay-proxy]");
+    expect(renderToolBarHtml({ tool: "select" } as Parameters<typeof renderToolBarHtml>[0])).toMatch(/<input type="file"[^>]*data-underlay-proxy/);
   });
 });

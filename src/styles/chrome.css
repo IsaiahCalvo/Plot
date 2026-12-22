@@ -789,6 +789,8 @@ button:disabled,
 /* "View" before the percent while you work inside a Viewport (KAL-798, B#32). */
 .scale-zoom-in {
   flex: 0 0 auto;
+  /* 1/4" = 1'-0"View read as one word. */
+  margin-left: var(--sp-1);
   color: var(--ink-muted);
 }
 

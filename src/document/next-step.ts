@@ -155,7 +155,8 @@ export function nextStep(host: NextStepHost): NextStep | null {
 
 /** The control each step presses (bind-chrome.ts `data-forward`). */
 export const NEXT_STEP_TARGET: Readonly<Record<NextStepKind, string>> = {
-  plan: ".viewport-file-btn",
+  // The bar's own file input: the card on the empty Viewport goes once a Block is on the Page, and this step went dead with it.
+  plan: "[data-underlay-proxy]",
   scale: "[data-calibrate-start]",
   devices: '[data-left-panel="stencil"][aria-pressed="false"], [data-stencil-search]',
   // Pressed through its own slot (page-rail.ts `data-next-pick`): it picks the Devices so the Typical row is in the panel.
