@@ -52,9 +52,15 @@ export function splitNameMiddle(name: string): { head: string; tail: string } {
   return { head: name.slice(0, cut), tail: name.slice(cut) };
 }
 
-/** A name in two spans, the head cut with an ellipsis and the tail kept whole. */
+/**
+ * A name in two spans, the head cut with an ellipsis and the tail kept whole.
+ * The space before the tail stays with the head, so on a phone, where a long
+ * name's tail takes a second line, that line starts flush.
+ */
 export function middleNameHtml(name: string): string {
-  const { head, tail } = splitNameMiddle(name);
+  const cut = splitNameMiddle(name);
+  const tail = cut.tail.trimStart();
+  const head = name.slice(0, name.length - tail.length);
   return tail ? `<span class="home-name-head">${esc(head)}</span><span class="home-name-tail">${esc(tail)}</span>` : esc(name);
 }
 
@@ -140,7 +146,7 @@ function phoneLineHtml(plot: LandingPlot, look: RowLook): string {
 export function phoneMetaText(plot: LandingPlot, sort: string): string {
   const date = sort === "opened" && plot.openedAt ? `Opened ${relativeTime(plot.openedAt).toLowerCase()}`
     : sort === "created" && plot.createdAt ? `Created ${relativeTime(plot.createdAt).toLowerCase()}`
-      : editedDate(plot.modifiedAt);
+      : relativeTime(plot.modifiedAt);
   const size = plot.bytes ? formatSize(plot.bytes) : "";
   return [plot.projectLabel ?? "", date, size].filter(Boolean).join(" · ");
 }
@@ -284,7 +290,7 @@ export function docTileHtml(plot: LandingPlot, input: DocRowInput & { meta: stri
  * the facts in Survey's order (Last edited, Created, Last opened, Labels)
  * and where it is shared, and at the foot Open file filling the width, then
  * the 28px Share (signed in) and the 28px Download (the drawing PDF), then
- * "Double-click a row to open it".
+ * "Double-click a row or press Enter to open it".
  */
 export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" | "canDelete">): string {
   const name = docName(plot);
@@ -328,7 +334,7 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
             ${share}
             ${download}
           </div>
-          <p class="home-preview-hint">Double-click a row to open it</p>
+          <p class="home-preview-hint">Double-click a row or press Enter to open it</p>
         </aside>`;
 }
 
@@ -371,11 +377,11 @@ export function homeEmptyStateHtml(input: {
   glyph: "sDoc" | "sSearch" | "sTag" | "sShare" | "sUsers" | "sClock" | "sFolder" | "sTemplate";
   line: string;
   description?: string;
-  action?: { label: string; attr: string };
+  action?: { label: string; attr: string; glyph?: "sPlus" | "sDoc" };
   secondary?: { label: string; attr: string };
   pad?: 96 | 48;
 }): string {
-  const action = input.action ? `<button type="button" class="p-btn is-primary home-empty-action" ${input.action.attr}>${icon("sPlus", 11)}${esc(input.action.label)}</button>` : "";
+  const action = input.action ? `<button type="button" class="p-btn is-primary home-empty-action" ${input.action.attr}>${icon(input.action.glyph ?? "sPlus", 11)}${esc(input.action.label)}</button>` : "";
   const secondary = input.secondary ? `<button type="button" class="home-ghost-btn" ${input.secondary.attr}>${esc(input.secondary.label)}</button>` : "";
   const words = input.description
     ? `<div class="home-empty-words"><p class="home-empty-line">${esc(input.line)}</p><p class="home-empty-note">${esc(input.description)}</p></div>`
@@ -459,7 +465,7 @@ function archiveRowHtml(plot: LandingPlot, view: ArchiveView): string {
 }
 
 export function archivePageHtml(plots: readonly LandingPlot[], view: ArchiveView): string {
-  if (!plots.length) return `<section class="home-card home-ledger home-archive"><div class="home-ledger-list">${homeEmptyStateHtml({ glyph: "sClock", line: "Nothing in Archive", description: "Documents you delete wait here. Restore one to put it back.", pad: 96 })}</div></section>`;
+  if (!plots.length) return `<section class="home-card home-ledger home-archive"><div class="home-ledger-list">${homeEmptyStateHtml({ glyph: "sClock", line: "Nothing in Archive", description: "Documents you delete wait here. Restore one to put it back.", action: { label: "Go to documents", attr: 'data-home-view="documents"', glyph: "sDoc" }, pad: 96 })}</div></section>`;
   const shown = archiveMatches(plots, view);
   const picked = view.selectMode ? undefined : shown.find((plot) => plot.path === view.picked) ?? shown[0];
   const order = shown.map((plot) => plot.path);

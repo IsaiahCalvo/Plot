@@ -203,7 +203,7 @@ describe("the Preview pane's foot is Survey's", () => {
     expect(pane).toContain(">Open file</button>");
     expect(pane).toContain('data-suite-share="Adelphi/Security.plt" aria-label="Share" data-tip="Share"><svg class="ic" style="width:16px;height:16px"');
     expect(pane).toContain('data-home-download="Adelphi/Security.plt" aria-label="Download" data-tip="Download PDF"><svg class="ic" style="width:16px;height:16px"');
-    expect(pane).toMatch(/<\/div>\s*<p class="home-preview-hint">Double-click a row to open it<\/p>/);
+    expect(pane).toMatch(/<\/div>\s*<p class="home-preview-hint">Double-click a row or press Enter to open it<\/p>/);
     // Signed out there is no Share: Open file and Download.
     expect(docPreviewHtml(plot, { canDelete: true })).not.toContain("data-suite-share");
     expect(docPreviewHtml(plot, { canDelete: true })).toContain("data-home-download");

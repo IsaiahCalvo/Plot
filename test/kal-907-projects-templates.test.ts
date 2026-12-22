@@ -107,7 +107,7 @@ describe("Projects: the detail card's own head", () => {
     expect(detailHeadOf(detail)).toContain('<span class="home-detail-title"></span>');
     expect(detailHeadOf(detail)).toContain("data-empty-create");
     expect(detailHeadOf(detail)).not.toContain("data-home-access");
-    expect(detail.indexOf("Pick a project to see its documents.")).toBeGreaterThan(detail.indexOf('<div class="home-detail-body">'));
+    expect(detail.indexOf("Pick a project to see its documents")).toBeGreaterThan(detail.indexOf('<div class="home-detail-body">'));
   });
 
   it("drops New / Import for a project you can only view, as before", () => {

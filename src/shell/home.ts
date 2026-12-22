@@ -10,7 +10,7 @@ import { icon, type IconName } from "./icons.ts";
 import { DOCS_VIEWS, docsNavCountPlacement, type DocsCounts, type DocsView } from "./home-docs-nav.ts";
 
 export { DOCS_NAV_OPEN_KEY, docsNavOpenNow, docsViewCounts, inDocsView, readDocsView, toggleDocsNav, type DocsCounts, type DocsView } from "./home-docs-nav.ts";
-export { bindHomeLibrary, homeBlocksHtml, homeCount, homeLibraryCountText, homeListHeadHtml, homeTypicalsHtml, libraryEntryMatches } from "./home-library.ts";
+export { bindHomeLibrary, homeBlocksHtml, countHtml, homeCount, homeLibraryCountText, homeListHeadHtml, homeTypicalsHtml, libraryEntryMatches } from "./home-library.ts";
 
 /**
  * Plot's Home rail, as all three apps have it (KAL-917): Documents, Projects
