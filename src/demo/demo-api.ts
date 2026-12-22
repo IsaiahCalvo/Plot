@@ -23,6 +23,7 @@ import { parseToolSettings } from "../document/tool-settings.ts";
 import { createBackupWriter, whenIdle, type Backups } from "./demo-backups.ts";
 import { askToKeep, openBigKeeps, type BigKeeps } from "./demo-idb.ts";
 import { saveState } from "../shell/contracts.ts";
+import { valueOfBody } from "../document/save-body.ts";
 
 /** What a build seeds: each sample job by its `<job folder>/<file>.plt` path, and where the first visit opens. */
 export type DemoOptions = {
@@ -152,6 +153,9 @@ function writeRevs(revs: Revs): void {
   noteUnwritten();
 }
 
+/** True while the page is closing or reloading: nothing that waits for the browser finishes now. */
+let leaving = false;
+
 /**
  * A save keeps the jobs in memory and writes them to browser storage when the
  * browser is idle, or before the page goes away. Writing copies every job
@@ -202,6 +206,16 @@ export function writeStore(): void {
   // older revision down and clear the flag, so the next save read it back as another tab's and said
   // "changed in another window" (2026-11-02, two arrow nudges on a wall box, then Add a Sheet).
   const revs = seenRevs;
+  // A closing page never hears that its jobs landed. Their write is already on its way, so the revisions go
+  // too: without them another open tab would keep its older copy and write that over this save. A first
+  // save still sends its plan files ahead of the jobs, so there the revisions wait as usual.
+  if (leaving) {
+    try {
+      if (localStorage.getItem(REVS_KEY) !== null) localStorage.setItem(REVS_KEY, revs);
+    } catch {
+      // Kept in memory.
+    }
+  }
   const gen = (revsGen += 1);
   revsInFlight += 1;
   revsPending = true;
@@ -388,6 +402,10 @@ function writeTemplates(all: Record<string, { document: unknown; savedAt: string
 }
 
 async function body(init?: RequestInit): Promise<Record<string, unknown>> {
+  if (leaving && init?.body instanceof Blob) {
+    const value = valueOfBody(init.body);
+    if (value) return JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
+  }
   const raw = init?.body instanceof Blob ? await init.body.text() : init?.body;
   return raw ? (JSON.parse(String(raw)) as Record<string, unknown>) : {};
 }
@@ -544,6 +562,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     persist({ ...store, [path]: document });
     writeRevs({ ...readRevs(), [path]: revision });
     noteLastOpen(path);
+    if (leaving) writeStore();
     if (b.waitForCommit === true || failed.has("jobs")) {
       // An agent may reload as soon as the save replies. Wait for IndexedDB to commit.
       // After a failed write, wait so the desk can report the retry's result too.
@@ -737,6 +756,14 @@ export async function installDemoApi(next: DemoOptions): Promise<void> {
   askToKeep();
   // For walk scripts: the jobs as this tab holds them (they no longer sit in localStorage).
   (globalThis as { __plotSiteJobs?: () => Store }).__plotSiteJobs = () => load();
+  // Runs before the desk's own `beforeunload`, which saves what he just did (#942).
+  window.addEventListener("beforeunload", () => {
+    leaving = true;
+    // Stayed on the page: saves are read as usual again.
+    window.setTimeout(() => {
+      leaving = false;
+    }, 0);
+  });
   // A backup noted but not yet written goes down before the page does.
   window.addEventListener("pagehide", () => {
     writeStore();

@@ -197,6 +197,15 @@ function flushCommit(): void {
   run?.();
 }
 
+/** The page is closing: the cell being typed in goes in the job now, as when he clicks away (#942). */
+export function finishScheduleTyping(): void {
+  for (const state of [live, ...paneGrids]) {
+    const editing = state?.host.isConnected ? editorOf(state) : null;
+    if (state && editing) state.sheet.closeEditor(editing, true);
+  }
+  flushCommit();
+}
+
 function commitAfterPaint(run: () => void): void {
   flushCommit();
   pendingCommit = run;
