@@ -109,6 +109,7 @@ import {
   setPlainScale,
   saveState,
   setHostedSaveWord,
+  sharedSaveWord,
   selection,
   selectItems as selectItemsSlot,
   setArrowheads,
@@ -11643,8 +11644,8 @@ function installHeaderAccount(): void {
     const link = state.document.project.suite;
     if (!link) return "Saved on this device";
     const revision = openedRevision();
-    return revision && suiteState().jobs.some((job) => job.id === link.jobId && job.revision === revision && job.fileKey === plotFileKey(link.jobId, revision))
-      ? "Synced" : "Syncing";
+    const synced = revision !== null && suiteState().jobs.some((job) => job.id === link.jobId && job.revision === revision && job.fileKey === plotFileKey(link.jobId, revision));
+    return sharedSaveWord(synced);
   });
   setAccountSource(() => ({ available: suiteAvailable(), email: suiteState().email, firstName: suiteState().firstName ?? "", lastName: suiteState().lastName ?? "" }));
   document.addEventListener("click", (event) => {

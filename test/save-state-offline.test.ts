@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SAVE_WORD, saveDotClass, saveState, saveWord, type SaveState } from "../src/shell/contracts.ts";
+import { SAVE_WORD, saveDotClass, saveState, saveWord, setHostedSaveWord, sharedSaveWord, type SaveState } from "../src/shell/contracts.ts";
 import { renderPhoneChipHtml } from "../src/shell/phone-bar.ts";
 import { configureSaveGuard } from "../src/shell/save-guard.ts";
 import { renderSaveStateHtml, setSaveDetailsOpen } from "../src/shell/title-bar.ts";
@@ -21,6 +21,17 @@ describe("offline save display", () => {
       expect(saveWord(state, false)).toBe(SAVE_WORD[state]);
       expect(saveDotClass(state, false)).toBe(saveDotClass(state, true));
     }
+  });
+
+  // KAL-977: a shared job edited with no signal said "Syncing" with nothing on its way.
+  it("a shared job waiting to go up says Offline with no signal, Syncing with one", () => {
+    let online = false;
+    setHostedSaveWord(() => sharedSaveWord(false, online));
+    expect(saveWord("saved", false)).toBe("Offline");
+    online = true;
+    expect(saveWord("saved", true)).toBe("Syncing");
+    expect(sharedSaveWord(true, false)).toBe("Synced");
+    setHostedSaveWord(() => undefined);
   });
 
   // Owner 2026-12-08: the phone chip lost its save word; the dot on your picture is the one save state.
