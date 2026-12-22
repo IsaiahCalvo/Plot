@@ -11661,6 +11661,10 @@ function installHeaderAccount(): void {
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest("[data-phone-export-pdf]")) void exportProject("pdf");
+    if (target?.closest("[data-phone-settings]")) {
+      closePhoneDrawer();
+      openSettings();
+    }
     const kind = target?.closest<HTMLElement>("[data-phone-schedule]")?.dataset.phoneSchedule;
     if (kind === "camera" || kind === "patching") {
       void openSchedule(kind);
