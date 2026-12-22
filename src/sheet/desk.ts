@@ -17,7 +17,7 @@ import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { clearTouchMove, isDeviceDragOwning, isTouchMoveArmed } from "./device-drag.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
-import { isLayerHidden, isLayerLocked, LAYER_PLAN_LEGEND, LAYER_SCHEDULE_TABLE } from "../document/layers.ts";
+import { isDeviceLocked, isLayerHidden, isLayerLocked, LAYER_PLAN_LEGEND, LAYER_SCHEDULE_TABLE, LAYER_TAGS } from "../document/layers.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, PlotSelection, ScalePoint, Sheet, ViewportView } from "../document/model.ts";
 import type { ArcConstruction, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
@@ -56,7 +56,7 @@ import {
   type ZoomChoice,
 } from "../shell/contracts.ts";
 import { pageScaleOf } from "../document/scale.ts";
-import { parseTypedLength, parseTypedPoint } from "./canvas-feedback.ts";
+import { enterFromAngle, parseTypedLength, parseTypedPoint } from "./canvas-feedback.ts";
 import { editHost } from "./edit-spec.ts";
 import { endTracking, takeFromBase, trackingActive, trackingDistance, typedPointFilter } from "./snap-override.ts";
 import { replayPointer } from "./tracking-ui.ts";
@@ -3315,6 +3315,11 @@ export function bindDesk(input: {
         zoom: () => camera.zoom * vpCam.zoom,
         // Devices move only in Viewport mode; in Sheet mode a press on one picks the frame.
         enabled: () => input.focus === "viewport" && (input.tool ?? "select") === "select" && !input.pendingBlockId && !input.pendingMarkerNoteId,
+        locked: (id) => {
+          const device = (live.document ?? input.document)?.devices.find((item) => item.id === id);
+          return Boolean(device && isDeviceLocked(live.sheet.layerStates, device));
+        },
+        tagsLocked: () => isLayerLocked(live.sheet.layerStates, LAYER_TAGS),
         onMoveDevices: input.onMoveDevices,
         onMoveTag: input.onMoveTag,
         onTagDrop: input.onTagDrop,
@@ -3605,8 +3610,11 @@ export function bindDesk(input: {
         }
         paintCommandPrompt(input.root, input.tool ?? "wall", currentDrawSession()?.points.length ?? 0);
         distance.value = "";
+        // The angle was for that point only, as in AutoCAD: the next length runs toward the pointer again.
+        if (angleField) angleField.value = "";
       }
     });
+    enterFromAngle(root.querySelector<HTMLInputElement>("[data-command-angle]"), distance);
     // After Enter has used the length, the next point is drawn to the pointer again.
     distance?.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && distance.value.trim() === "") setTypedPreview(null, null);

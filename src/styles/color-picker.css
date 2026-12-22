@@ -91,7 +91,8 @@
   --sw-size: 20px;
   grid-template-columns: repeat(8, var(--sw-size));
   justify-content: space-between;
-  row-gap: var(--sp-2);
+  /* Eight 20 px swatches leave 5 px between them in the 200 px card; a fixed 8 px pushed the last column past its edge. */
+  gap: var(--sp-2) 0;
   padding: 0 var(--sp-05);
 }
 

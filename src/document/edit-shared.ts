@@ -1,6 +1,6 @@
 import type { Device } from "./device.ts";
 import { angleContains, normalizeAngle, type Point } from "./geom.ts";
-import type { Layer } from "./layers.ts";
+import { lockLayerOf, type Layer } from "./layers.ts";
 import type { Pathway } from "./pathways.ts";
 import type { Marker } from "./notes.ts";
 import { assertUnlocked, type PickItem } from "./select.ts";
@@ -50,7 +50,7 @@ export function refuseLockedPicks(sheet: Sheet, layers: readonly Layer[], picks:
     assertUnlocked({ sheet, layers, layerId: shape.layerId, verb });
   }
   for (const device of picks.devices) {
-    assertUnlocked({ sheet, layers, layerId: device.layerId, verb });
+    assertUnlocked({ sheet, layers, layerId: lockLayerOf(sheet.layerStates, device), verb });
   }
   for (const pathway of picks.pathways ?? []) {
     assertUnlocked({ sheet, layers, layerId: pathway.layerId, verb });

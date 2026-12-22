@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
+import type { Sheet } from "../src/document/sheet.ts";
+import { angleLineAt } from "../src/sheet/measure-ui.ts";
 import { annotate, annotateModes, resetAnnotate } from "../src/sheet/annotate-state.ts";
 import { draftDimension } from "../src/sheet/dimension-draft.ts";
 import { applyVertexOp, vertexSpec } from "../src/document/vertex-edit.ts";
@@ -54,5 +56,23 @@ describe("grips", () => {
     const geom: DimensionGeom = { ...base, measure: "radius", a: p(0, 0), b: p(1, 0), at: p(2, 0) };
     const moved = applyVertexOp(geom, { op: "move", index: 2, point: p(0, 3) }) as DimensionGeom;
     expect(moved).toMatchObject({ a: p(0, 0), b: p(1, 0), at: p(0, 3) });
+  });
+});
+
+describe("picking a line for an angle on a busy plan (KAL-972)", () => {
+  const sheet = { id: "s", shapes: [{ id: "l", layerId: "x", stroke: { color: "#000", weightIn: 0.01, dash: [] }, geom: { kind: "line", a: p(0, 0), b: p(8, 0), mid: null } }], viewport: { width: 816, height: 1056 } } as unknown as Sheet;
+  const crossing = { kind: "intersection" as const, point: p(4.4, 0.3), distance: 0.5 };
+
+  it("a press right on a line takes the line, though a spot is in reach beside it", () => {
+    expect(angleLineAt(sheet, crossing.point, { snap: crossing, apertureIn: 0.6, raw: p(4, 0.02) })).toMatchObject({ a: p(0, 0), b: p(8, 0) });
+  });
+
+  it("a plan line crossing his own line doesn't turn the press into a corner", () => {
+    expect(angleLineAt(sheet, p(4, 0), { snap: { ...crossing, point: p(4, 0) }, apertureIn: 0.6, raw: p(4.05, 0) })).not.toBeNull();
+  });
+
+  it("a press on his line's end, or on a spot off his lines, still sets the corner there", () => {
+    expect(angleLineAt(sheet, p(8, 0), { snap: { kind: "endpoint", point: p(8, 0), distance: 0.1 }, apertureIn: 0.6, raw: p(7.9, 0) })).toBeNull();
+    expect(angleLineAt(sheet, crossing.point, { snap: crossing, apertureIn: 0.6, raw: p(4.4, 0.25) })).toBeNull();
   });
 });

@@ -704,7 +704,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
     ${closetTag ? nextStepHtml(document, sheet) : ""}
     ${section("selection", "Selection", selectionRows + leaderRow, `<span class="pp-kind">${esc(closetTag ? "Closet tag" : shapeWord(shape))}</span>`)}
     ${section("modify", "Modify", modifyRows + lineUpRowHtml(sheet, [{ kind: "shape", id: shape.id }]))}
-    ${section("style", "Style", styleRows)}
+    ${styleRows ? section("style", "Style", styleRows) : ""}
     ${props}
     ${deleteRow()}`;
 }
@@ -747,7 +747,8 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
   ].join("");
   const kindWord = devices ? "Blocks" : shapeIds.length ? "Annotations" : "items";
   const count = oneKind ? `<span class="pp-kind">${items.length} ${kindWord}</span>` : `<span class="pp-kind num">${items.length}</span>`;
-  const style = shapes.length > 0 ? section("style", "Style", styleRowsHtml(shapes) + borderRow(shapes) + textBackgroundRowHtml(shapes)) : "";
+  const manyStyleRows = shapes.length > 0 ? styleRowsHtml(shapes) + borderRow(shapes) + textBackgroundRowHtml(shapes) : "";
+  const style = manyStyleRows ? section("style", "Style", manyStyleRows) : "";
   void document;
   // Rayon's multi-select Align row: the pick's own box is the reference.
   // Only what lies on this Sheet lines up: a riser group's Devices sit on their plan, out of sight,

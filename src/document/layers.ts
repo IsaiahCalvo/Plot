@@ -187,6 +187,12 @@ export function isDeviceLocked(states: readonly SheetLayerState[] | undefined, d
   return isLayerLocked(states, device.layerId) || (status !== null && isLayerLocked(states, status));
 }
 
+/** The Layer whose lock holds a Device: its status Layer when that one is locked, else its Category's. */
+export function lockLayerOf(states: readonly SheetLayerState[] | undefined, device: LayeredDevice): string {
+  const status = statusLayerOf(device);
+  return status !== null && isLayerLocked(states, status) ? status : device.layerId;
+}
+
 /** The PDF layer a Device's ink goes in: its status Layer when it has one, so a reader can switch existing work off. */
 export function deviceInkLayer(device: LayeredDevice): string {
   return statusLayerOf(device) ?? device.layerId;
@@ -321,7 +327,7 @@ export const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_CAMERA_COUNTS]: "#dc2626",
   [LAYER_REMOVED_TAGS]: "#131313",
   [LAYER_PATHWAYS]: "#ea580c",
-  [LAYER_HOME_RUNS]: "#16324f",
+  [LAYER_HOME_RUNS]: "#ea580c",
   [LAYER_TAGS]: "#131313",
   [LAYER_VIEWS]: "#2f6fde",
   [LAYER_SCHEDULE_TABLE]: "#4b5563",

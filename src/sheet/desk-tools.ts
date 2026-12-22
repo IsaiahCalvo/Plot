@@ -49,7 +49,7 @@ import { PIN_MOVED_EVENT } from "./pin-pos.ts";
 import { devicePinAt, pinSnapSvg, pinTargetFor, snapPinTo, type PinTarget } from "./pin-drag.ts";
 import type { DevicePin } from "../document/device.ts";
 import { grabForPress, interiorShapeUnderPointer, shapeUnderPointer } from "./hit.ts";
-import { gripIndex, handleAxesOf, type HandleId } from "./handles.ts";
+import { CORNER_IDS, gripIndex, handleAxesOf, type HandleId } from "./handles.ts";
 import { groupStretch, leastGroupStretch } from "./group-stretch.ts";
 import { pressCount } from "./press-count.ts";
 import { focusPanel } from "./page-go.ts";
@@ -137,7 +137,7 @@ import {
   type DrawCommit,
   type DeskTool,
 } from "./draw-ui.ts";
-import { deviceFrameBox, markPrehighlight, paintedDeviceBox, paintPickOverlay, renderResizeDialogHtml } from "./select-ui.ts";
+import { deviceFrameBox, markPrehighlight, paintedDeviceBox, paintPickOverlay, renderResizeDialogHtml, selectionBox } from "./select-ui.ts";
 import { viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { viewportInchesFromClient } from "./desk.ts";
 import { bindTrimHover } from "./trim-hover.ts";
@@ -1531,7 +1531,7 @@ export function bindShapeEditing(input: {
     const kind = shapeOf(state.id)?.geom.kind;
     const round = kind === "circle" || kind === "arc";
     const centered = event.ctrlKey || event.metaKey || event.altKey;
-    const constrained = event.shiftKey || round;
+    const constrained = event.shiftKey || round || keepsShape(kind, state.handle);
     // The far side holds still, as in Visio, draw.io and Survey; Ctrl or Cmd (Visio) or Alt (Survey) holds the middle.
     const anchor = resizeAnchorFor({ handle: state.handle, box: state.box, centered });
     // Survey (snapGuides.js `snapResizePoint`): the dragged edge pulls onto
@@ -1552,6 +1552,9 @@ export function bindShapeEditing(input: {
     return unpadBox(padded, state.pad);
   };
 
+  /** A picture's corner keeps its proportions without Shift, as Survey's `keepsProportions`; its sides may still stretch it. */
+  const keepsShape = (kind: string | undefined, handle: HandleId): boolean => kind === "image" && CORNER_IDS.includes(handle);
+
   /**
    * Survey's resize of a turned Shape (useSVGInteraction, "rotation-aware
    * resize"): the pointer is turned back into the Shape's upright frame, the
@@ -1565,7 +1568,7 @@ export function bindShapeEditing(input: {
     const kind = shapeOf(state.id)?.geom.kind;
     const round = kind === "circle" || kind === "arc";
     const anchor = resizeAnchorFor({ handle: state.handle, box: state.box, centered: event.ctrlKey || event.metaKey || event.altKey });
-    const upright = unpadBox(resizeAbout({ handle: state.handle, box: state.box, pointer, anchor, constrained: event.shiftKey || round }), state.pad);
+    const upright = unpadBox(resizeAbout({ handle: state.handle, box: state.box, pointer, anchor, constrained: event.shiftKey || round || keepsShape(kind, state.handle) }), state.pad);
     const middle = frameToPaper(state.frame, { xIn: upright.xIn + upright.widthIn / 2, yIn: upright.yIn + upright.heightIn / 2 });
     return { ...upright, xIn: middle.xIn - upright.widthIn / 2, yIn: middle.yIn - upright.heightIn / 2 };
   };
@@ -1754,6 +1757,7 @@ export function bindShapeEditing(input: {
 
   const pickBox = (): Box | null => {
     const doc = input.document;
+    if (selected().length > 1) return selectionBox({ devices: liveDevices(), sheet: input.sheet, zoom: screenScale(), items: selected() });
     const boxes: Box[] = [];
     for (const item of selected()) {
       const shape = item.kind === "shape" ? shapeOf(item.id) : null;
@@ -1762,7 +1766,7 @@ export function bindShapeEditing(input: {
       if (device?.placement.kind === "placed") {
         const painted = paintedDeviceBox(device.placement, screenScale());
         // A lone Device's handles sit on its frame (select-ui.ts), so its pin does too.
-        boxes.push(selected().length === 1 ? deviceFrameBox(painted, screenScale(), coarsePointer()) : painted);
+        boxes.push(deviceFrameBox(painted, screenScale(), coarsePointer()));
       }
     }
     if (boxes.length === 0) return null;

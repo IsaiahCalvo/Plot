@@ -583,7 +583,7 @@ export function prunePathwayLinks<S extends SheetLike>(sheets: readonly S[], dev
 type Moved = { readonly from: Box; readonly dxIn: number; readonly dyIn: number };
 
 /** Whether a route point sits on this glyph: inside it, or within reach of its edge. */
-function onGlyph(point: Point, box: Box, reachIn = LINK_REACH_IN): boolean {
+export function onGlyph(point: Point, box: Box, reachIn = LINK_REACH_IN): boolean {
   return (
     point.xIn >= box.xIn - reachIn &&
     point.xIn <= box.xIn + box.widthIn + reachIn &&

@@ -19,7 +19,7 @@ import { repaintRanges } from "./range-layer.ts";
 
 /**
  * Cable pathways on the desk, from the same scene the PDF prints
- * (pathway-scene.ts), in the Pathways Layer's color. They sit over the
+ * (pathway-scene.ts), in its Layer's color. They sit over the
  * Underlay and the walls and under the Devices. The picked Pathway gets a
  * blue halo, a ring on each Device it serves, and a grip on every point.
  */
@@ -35,7 +35,7 @@ function pathD(points: readonly Point[], px: number, close = false): string {
 }
 
 /** One Pathway as SVG. The floor keeps a hairline visible when he zooms far out. */
-export function pathwaySvg(drawing: PathwayDrawing, px: number, zoom: number): string {
+export function pathwaySvg(drawing: PathwayDrawing, px: number, zoom: number, color?: string): string {
   const floor = 0.75 / Math.max(zoom, 0.05);
   const strokes = drawing.strokes
     .map((stroke) => {
@@ -57,7 +57,7 @@ export function pathwaySvg(drawing: PathwayDrawing, px: number, zoom: number): s
       return `<text class="pathway-label${label.bold ? " is-bold" : ""}" x="${f(label.xIn * px)}" y="${f(label.yIn * px)}" font-size="${f(size)}" stroke-width="${f(halo)}">${esc(label.text)}</text>`;
     })
     .join("");
-  return `<g class="pathway" data-pathway="${esc(drawing.id)}">${halo}${strokes}${fills}${labels}</g>`;
+  return `<g class="pathway" data-pathway="${esc(drawing.id)}"${color ? ` style="--pathway:${esc(color)}"` : ""}>${halo}${strokes}${fills}${labels}</g>`;
 }
 
 /** The one Pathway picked on this Sheet, if exactly one is. */
@@ -170,7 +170,12 @@ export function renderPathwayLayerHtml(input: { document: PlotDocument; sheet: S
   const extra = picked ? pickedHtml(document, sheet, picked, px, zoom) : { under: "", grips: "" };
   // Each route at its own Layer's opacity (layer-fade.ts), as print-pathways.ts prints it.
   const layerOf = new Map((sheet.pathways ?? []).map((pathway) => [pathway.id, pathway.layerId]));
-  const body = pathwayScene(sheet, document.devices, runsLeavingFloor(document, sheet), planTextNow(sheet) ?? [], backboneRouteLabels(document as never, sheet.id)).map((drawing) => fadedSvg(pathwaySvg(drawing, px, zoom), deskFade(layerOf.get(drawing.id)))).join("");
+  // And in its own Layer's color: a home run drew in the Pathways color, so the Home runs swatch did nothing (KAL-972).
+  const colorOf = (id: string): string | undefined => {
+    const layerId = layerOf.get(id);
+    return layerId && layerId !== LAYER_PATHWAYS ? layerColor(layerId, document.layers) : undefined;
+  };
+  const body = pathwayScene(sheet, document.devices, runsLeavingFloor(document, sheet), planTextNow(sheet) ?? [], backboneRouteLabels(document as never, sheet.id)).map((drawing) => fadedSvg(pathwaySvg(drawing, px, zoom, colorOf(drawing.id)), deskFade(layerOf.get(drawing.id)))).join("");
   const over = overRunsSvg(document, sheet, px, zoom, input.overFrom);
   const layer = `<svg class="pathway-layer" data-pathway-layer ${box} ${style} aria-hidden="true">${extra.under}${body}${over}</svg>`;
   const grips = extra.grips ? `<svg class="pathway-grips" data-pathway-grips ${box}>${extra.grips}</svg>` : "";

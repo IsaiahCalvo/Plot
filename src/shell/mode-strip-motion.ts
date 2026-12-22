@@ -64,8 +64,8 @@ export function animateModeStrip(frame: HTMLElement): void {
     const tabs = rail?.textContent ?? "";
     const host = strip.closest<HTMLElement>(".sheet-tabs");
     if (shown && shown.html === html && shown.tabs === tabs) {
-      // A full paint made the tabs again without their widths: the card shrank to its tabs and cut the strip's words.
-      if (host && !host.style.getPropertyValue("--strip-need")) setWidths(host, shown.need, shown.rest);
+      // A paint of the tabs drops their inline widths: arming a tool shut the card to its tabs and cut Done off.
+      if (host && host.style.getPropertyValue("--strip-need") === "") setWidths(host, shown.need, shown.rest);
       return;
     }
     const rest = rail?.getBoundingClientRect().width ?? 0;

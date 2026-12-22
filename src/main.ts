@@ -74,7 +74,7 @@ import { deskScaleLabel, liveCamFor, liveExtraViewport, liveViewScaleLabel, near
 import { forgetNotesSettle, giveUpNotesSettle, notesAwaitSettle, pickNotesCorner, settleNotesSpot } from "./sheet/notes-settle.ts";
 import { GENERAL_NOTES_WIDTH_IN } from "./document/general-notes.ts";
 import { warmSetPrintedWords } from "./document/set-printed-words.ts";
-import { isDeviceHidden, isLayerHidden, isLayerLocked } from "./document/layers.ts";
+import { isDeviceHidden, isDeviceLocked, isLayerHidden, isLayerLocked, lockLayerOf } from "./document/layers.ts";
 import { fanShifts } from "./document/device-fan.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
 import { isHiddenOnDesk } from "./sheet/object-view.ts";
@@ -507,9 +507,9 @@ let fieldSaveTimer: number | undefined;
 let fieldSession: { key: string; label?: string; pick?: PlotSelection } | null = null;
 let nudgeTimer: number | undefined;
 
-/** A nudge burst and a View's wheel end their own undo step when they pause, not on a paint. */
+/** A nudge burst, a View's wheel and a Layer's Opacity end their own undo step when they pause, not on a paint. */
 function closesOnPause(key: string): boolean {
-  return key === "nudge" || key.startsWith("nudge:") || key.startsWith("wheel:");
+  return key === "nudge" || key.startsWith("nudge:") || key.startsWith("wheel:") || key.startsWith("layer-opacity:");
 }
 
 function closeFieldSession(): void {
@@ -548,8 +548,8 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
   });
   // Devices on a locked Layer stay too; they used to move (broken-feel audit, 2026-11-10).
   const deviceIds = items.filter((item) => item.kind === "device").map((item) => item.id).filter((id) => {
-    const layerId = state.document?.devices.find((entry) => entry.id === id)?.layerId;
-    return !layerId || !isLayerLocked(sheet.layerStates, layerId);
+    const device = state.document?.devices.find((entry) => entry.id === id);
+    return !device || !isDeviceLocked(sheet.layerStates, device);
   });
   const pathwayIds = pickedPathwayIds();
   if (shapeIds.length + deviceIds.length + pathwayIds.length === 0) {
@@ -758,7 +758,9 @@ function transformPick(edit: PickTransform, policy: CheckpointPolicy): void {
   if (!base || !sheetId) {
     return;
   }
-  const items = selectionItems(base.selection).filter((item) => item.kind === "shape" || item.kind === "device");
+  // Cable routes and Markers scale and turn with the rest, as the typed Scale and Rotate do. The box left
+  // them where they were, and a pick of routes alone had a box whose handles did nothing (KAL-972).
+  const items = selectionItems(base.selection).filter((item) => item.kind !== "note");
   if (policy !== "skip") {
     gestureStart = null;
   }
@@ -945,7 +947,9 @@ function carrySelection(before: PlotDocument, after: PlotDocument, pickBefore?: 
           // Fall through to no pick.
         }
       }
-      if (lost) return pick({ document: after, action: { type: "clearSelection" } });
+      // The job the step brings back also carries the pick of when it was saved, often on the Sheet he left:
+      // the panel beside the Sheet he was taken to read "That Annotation is gone" (KAL-972).
+      if (lost || after.selection.kind !== "none") return pick({ document: after, action: { type: "clearSelection" } });
     }
     return after;
   }
@@ -987,8 +991,13 @@ function dragWrite(key: string, action: PlotAction, label: string, end: "release
     }
   };
   if (end === "pause") {
+    // A slider still held is one drag, however long he rests on it (a Layer's Opacity).
+    const rest = (): void => {
+      if (document.querySelector("input[type='range']:active")) nudgeTimer = window.setTimeout(rest, 600);
+      else close();
+    };
     window.clearTimeout(nudgeTimer);
-    nudgeTimer = window.setTimeout(close, 600);
+    nudgeTimer = window.setTimeout(rest, 600);
   } else if (fresh) {
     window.addEventListener("pointerup", close, { once: true });
   }
@@ -9183,6 +9192,11 @@ async function selectMarker(markerId: string | null): Promise<void> {
   if (state.document.selection.kind === "marker" && state.document.selection.markerId === markerId) {
     return;
   }
+  // Every press on empty plan clears the Marker pick. With nothing picked that repainted the desk
+  // under the press, and the first window drag after going into the plan was lost (KAL-972).
+  if (markerId === null && state.document.selection.kind === "none") {
+    return;
+  }
   state.selectedDeviceId = null;
   try {
     state.document = applyTracked({
@@ -9548,7 +9562,8 @@ function sayLockedPick(verb: string): boolean {
   if (!doc || !sheet) return false;
   const items: PickItem[] = doc.selection.kind !== "none" && doc.selection.sheetId === sheet.id ? selectionItems(doc.selection) : [];
   const layerIds = items.flatMap((item) => {
-    const layerId = item.kind === "device" ? doc.devices.find((device) => device.id === item.id)?.layerId : item.kind === "shape" ? sheet.shapes.find((shape) => shape.id === item.id)?.layerId : undefined;
+    const device = item.kind === "device" ? doc.devices.find((entry) => entry.id === item.id) : undefined;
+    const layerId = device ? lockLayerOf(sheet.layerStates, device) : item.kind === "shape" ? sheet.shapes.find((shape) => shape.id === item.id)?.layerId : item.kind === "pathway" ? sheet.pathways?.find((route) => route.id === item.id)?.layerId : undefined;
     return layerId && isLayerLocked(sheet.layerStates, layerId) ? [layerId] : [];
   });
   if (layerIds.length === 0) return false;
@@ -9682,29 +9697,32 @@ function selectAllOnSheet(): void {
   if (!sheet) {
     return;
   }
+  // Not hidden, not locked, as AutoCAD's Ctrl+A and Plot's own typed ALL: with one Layer locked, Ctrl+A
+  // then Delete or Move was refused whole (KAL-972).
+  const free = (layerId: string): boolean => !isLayerHidden(sheet.layerStates, layerId) && !isLayerLocked(sheet.layerStates, layerId);
   const items: PickItem[] = [];
   for (const device of state.document.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) {
       continue;
     }
-    if (isDeviceHidden(sheet.layerStates, device)) {
+    if (isDeviceHidden(sheet.layerStates, device) || isDeviceLocked(sheet.layerStates, device)) {
       continue;
     }
     items.push({ kind: "device", id: device.id });
   }
   for (const shape of sheet.shapes) {
-    if (!isLayerHidden(sheet.layerStates, shape.layerId)) {
+    if (free(shape.layerId)) {
       items.push({ kind: "shape", id: shape.id });
     }
   }
   for (const pathway of sheet.pathways ?? []) {
-    if (!isLayerHidden(sheet.layerStates, pathway.layerId)) {
+    if (free(pathway.layerId)) {
       items.push({ kind: "pathway", id: pathway.id });
     }
   }
   // Note markers too, as a box drawn round everything takes them: left out, Ctrl+A then Move left them behind.
   for (const marker of sheet.markers) {
-    if (!isLayerHidden(sheet.layerStates, marker.layerId)) {
+    if (free(marker.layerId)) {
       items.push({ kind: "marker", id: marker.id });
     }
   }
@@ -9854,6 +9872,8 @@ async function selectItems(items: readonly PickItem[]): Promise<void> {
   if (!(items.length === 1 && (items[0]!.kind === "device" || items[0]!.kind === "shape"))) {
     noteStack(null);
   }
+  // A press on empty plan with nothing picked changes nothing, so it paints nothing (KAL-972, as `selectMarker`).
+  if (items.length === 0 && !placing && before.selection.kind === "none" && !state.selectedDeviceId) return;
   try {
     state.document = applyTracked({
       document: state.document,
@@ -10393,6 +10413,12 @@ function editShapes(action: PlotAction, policy: CheckpointPolicy = "normal"): vo
     const sheet = sheetId ? findSheet(state.document, sheetId) : null;
     if (policy === "skip" && sheet) {
       repaintShapeLayers(sheet, state.document.selection);
+      // Runs that ride along (a picked route, a home run ending on a dragged closet tag) move in the same frame.
+      const was = findSheet(before, sheet.id);
+      if (was && was.pathways !== sheet.pathways) {
+        const from = gestureStart ?? before;
+        repaintPathways({ document: state.document, sheet, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id), overFrom: { document: from, sheet: findSheet(from, sheet.id) ?? was } });
+      }
     } else if (!(policy !== "skip" && sheetId && paintPlanFirst(before, sheetId))) {
       // A handle's release shows on the plan now and the whole app in the next task; its pages come
       // with the save. Worked in full it was 206 to 269 ms on a job of 143 Devices (2026-11-10).
