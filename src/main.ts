@@ -209,7 +209,7 @@ import { repaintViewCones } from "./sheet/view-cone-layer.ts";
 import { repaintRanges } from "./sheet/range-layer.ts";
 import { pathwayDrawAction, pathwayDrawnStatus } from "./sheet/pathway-command.ts";
 import { editPathwayOn } from "./document/pathway-actions.ts";
-import { holdOverRuns, repaintPathways } from "./sheet/pathway-layer.ts";
+import { holdOverRuns, repaintPathways, previewDeviceDrag } from "./sheet/pathway-layer.ts";
 import { PX_PER_IN } from "./sheet/camera.ts";
 import { keepScroll } from "./shell/keep-scroll.ts";
 import { holdStill } from "./shell/hold-still.ts";
@@ -10438,6 +10438,12 @@ async function resizeDevice(deviceId: string, widthIn: number, heightIn: number,
     const sheet = selectedSheet();
     // Only its own tag moves under the drag; the others settle on the release.
     if (sheet && state.document) repaintPickFrame(sheet, state.document, new Set([deviceId]));
+    // Its middle moves as a corner is pulled, and its view and its cable go from the middle.
+    const base = lightDrag?.base ?? state.document;
+    const was = base?.devices.find((item) => item.id === deviceId)?.placement;
+    if (base && state.document && sheet && was?.kind === "placed" && center) {
+      previewDeviceDrag({ document: base, sheet: findSheet(base, sheet.id) ?? sheet, ids: [deviceId], dxIn: center.xIn - was.xIn, dyIn: center.yIn - was.yIn, moved: state.document, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id) });
+    }
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't resize that Block", "error");
     render();

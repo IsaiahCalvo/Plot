@@ -1,7 +1,7 @@
 import { MIN_ZOOM } from "../document/drawing-geometry.ts";
 import { isLayerHidden, isLayerLocked, layerColor, LAYER_DORI, LAYER_VIEW_CONES, isDeviceHidden, isDeviceLocked } from "../document/layers.ts";
 import { deskFade, fadeAttr, fadeCss } from "../document/layer-fade.ts";
-import type { PlotDocument } from "../document/model.ts";
+import type { Device, PlotDocument } from "../document/model.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import type { ConePoint } from "../document/view-cone-geometry.ts";
@@ -11,6 +11,7 @@ import { deviceViewCone } from "../document/view-cone-resolve.ts";
 import { coneClipBox, coneColors } from "../document/view-cone-colors.ts";
 import { matchLineCut } from "../document/view-cone-match-cut.ts";
 import { planTextNow } from "../document/plan-text-read.ts";
+import { deviceRotateAt } from "./device-frame.ts";
 import { gripPadSvg, handleSize, RING_PX, ROTATE_R_PX } from "./handles.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
 
@@ -29,6 +30,9 @@ export const HANDLE_MIN_REACH_PX = 36;
 /** On coarse/touch pointers, keep the cone handle past the 22 px device touch target + 22 px handle pad. */
 export const HANDLE_MIN_REACH_COARSE_PX = 48;
 
+/** From the rotate handle's middle to the turn handle's: the two dots and a gap a mouse can aim between. */
+export const HANDLE_APART_PX = 24;
+
 /**
  * Position of a cone or beam turn handle in layout px, plus the maximum screen-px
  * hit-pad radius that keeps the pad strictly clear of the device center.
@@ -38,6 +42,7 @@ export function coneHandlePoint(
   tip: { x: number; y: number },
   zoom: number,
   coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches,
+  rotate: { x: number; y: number } | null = null,
 ): { x: number; y: number; maxPadPx: number } {
   const dx = tip.x - apex.x;
   const dy = tip.y - apex.y;
@@ -46,7 +51,8 @@ export function coneHandlePoint(
   const minReachPx = coarse ? HANDLE_MIN_REACH_COARSE_PX : HANDLE_MIN_REACH_PX;
   const minUnits = handleSize(minReachPx, safeZoom);
   const maxUnits = handleSize(HANDLE_REACH_PX, safeZoom);
-  const reach = far > 1e-9 ? Math.min(maxUnits, Math.max(far, minUnits)) : minUnits;
+  const usual = far > 1e-9 ? Math.min(maxUnits, Math.max(far, minUnits)) : minUnits;
+  const reach = clearOfRotate(usual, far > 1e-9 ? { x: dx / far, y: dy / far } : { x: 0, y: -1 }, apex, rotate, handleSize(HANDLE_APART_PX, safeZoom));
   const scale = far > 1e-9 ? reach / far : 0;
   const x = far > 1e-9 ? apex.x + dx * scale : apex.x;
   const y = far > 1e-9 ? apex.y + dy * scale : apex.y - minUnits;
@@ -56,12 +62,29 @@ export function coneHandlePoint(
   return { x, y, maxPadPx };
 }
 
+/** The reach that keeps the turn handle off the symbol's own rotate handle: past it, on the same line. */
+function clearOfRotate(reach: number, aim: { x: number; y: number }, apex: { x: number; y: number }, rotate: { x: number; y: number } | null, apart: number): number {
+  if (!rotate) return reach;
+  const rx = rotate.x - apex.x;
+  const ry = rotate.y - apex.y;
+  if (Math.hypot(aim.x * reach - rx, aim.y * reach - ry) >= apart) return reach;
+  const along = rx * aim.x + ry * aim.y;
+  const off = Math.abs(rx * aim.y - ry * aim.x);
+  return along + Math.sqrt(Math.max(0, apart * apart - off * off));
+}
+
 function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
 function ringPath(ring: readonly ConePoint[], px: number): string {
   return `M${ring.map((pt) => `${(pt.xIn * px).toFixed(2)} ${(pt.yIn * px).toFixed(2)}`).join("L")}Z`;
+}
+
+/** The picked Device's rotate handle, in layout px. */
+export function rotateAtPx(document: PlotDocument, sheet: Sheet, device: Device, zoom: number, px: number): { x: number; y: number } | null {
+  const at = deviceRotateAt(document, sheet, device, zoom);
+  return at && { x: at.xIn * px, y: at.yIn * px };
 }
 
 /** The cone fill on the desk and in print (print-view-cones.ts FILL_ALPHA, draw.css .view-cone). */
@@ -134,7 +157,7 @@ export function renderViewConeLayerHtml(input: ConeLayerInput): string {
       // Stand off at least HANDLE_MIN_REACH_PX (48 on coarse) and at most HANDLE_REACH_PX
       // along the heading so the turn handle stays clear of the camera body at phone zoom
       // and within reach on a 40 ft cone.
-      const pt = coneHandlePoint({ x: ax, y: ay }, { x: cone.tip.xIn * px, y: cone.tip.yIn * px }, zoom);
+      const pt = coneHandlePoint({ x: ax, y: ay }, { x: cone.tip.xIn * px, y: cone.tip.yIn * px }, zoom, undefined, rotateAtPx(document, sheet, device, zoom, px));
       handle =
         `<line class="view-cone-aim" x1="${ax}" y1="${ay}" x2="${pt.x}" y2="${pt.y}" />` +
         gripPadSvg(`data-cone-handle="${esc(device.id)}"`, pt.x, pt.y, ROTATE_R_PX * 2, zoom, pt.maxPadPx) +
@@ -169,6 +192,18 @@ export function repaintViewCones(input: ConeLayerInput): void {
   markSlotDirty("cones");
 }
 
+/** The picked camera's turn handle again at the zoom now, a screen size like every handle; the cones zoom with the paper. */
+export function resizeConeHandle(input: { document: PlotDocument; sheet: Sheet; pxPerIn: number; zoom: number }): void {
+  const old = document.querySelector(".view-cone-handles");
+  const id = old?.querySelector("[data-cone-handle]")?.getAttribute("data-cone-handle");
+  if (!old || !id) return;
+  const template = document.createElement("template");
+  template.innerHTML = renderViewConeLayerHtml({ ...input, only: new Set([id]) });
+  const now = template.content.querySelector(".view-cone-handles");
+  if (now) old.replaceWith(now);
+  markSlotDirty("cones");
+}
+
 /** Up to this many dragged cones are worked out each frame, cut at the walls where they are now; more slide as one. */
 const LIVE_CONES = 8;
 type Carried = HTMLElement & { __for?: { document: PlotDocument; key: string } };
@@ -179,14 +214,16 @@ type Carried = HTMLElement & { __for?: { document: PlotDocument; key: string } }
  * frame: with 120 cameras on a Sheet, painting them all each frame took 50 ms. The release, or a zero
  * move, paints every cone in one layer again (`repaintViewCones`).
  */
-export function carryViewCones(input: { document: PlotDocument; sheet: Sheet; pxPerIn: number; zoom: number; ids: ReadonlySet<string>; dxIn: number; dyIn: number; moved: PlotDocument }): void {
+export function carryViewCones(input: { document: PlotDocument; sheet: Sheet; pxPerIn: number; zoom: number; ids: ReadonlySet<string>; dxIn: number; dyIn: number; moved: PlotDocument; copy?: boolean; still?: boolean }): void {
   const { document: home, sheet, pxPerIn, zoom, ids, dxIn, dyIn } = input;
-  if (!dxIn && !dyIn) return repaintViewCones({ document: home, sheet, pxPerIn, zoom });
-  const key = [...ids].join(" ");
+  // A corner drag about the middle moves nothing, yet its handle still stands off the growing symbol.
+  if (!dxIn && !dyIn && !input.still) return repaintViewCones({ document: home, sheet, pxPerIn, zoom });
+  const key = `${input.copy ? "copy " : ""}${[...ids].join(" ")}`;
   let carried = document.querySelector<Carried>("[data-cones-carried]");
   const slide = ids.size > LIVE_CONES;
   if (!carried || carried.__for?.document !== home || carried.__for.key !== key) {
-    repaintViewCones({ document: home, sheet, pxPerIn, zoom, skip: ids });
+    // A copy leaves the originals home, their cones with them and unpicked.
+    repaintViewCones(input.copy ? { document: { ...home, selection: { kind: "none" } }, sheet, pxPerIn, zoom } : { document: home, sheet, pxPerIn, zoom, skip: ids });
     const layer = document.querySelector("[data-view-cone-layer]");
     if (!layer) return;
     carried = document.createElement("div") as Carried;

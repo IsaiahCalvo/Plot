@@ -482,6 +482,8 @@ export function bindSelectionBar(): void {
   document.addEventListener("pointercancel", release, { capture: true, passive: true });
   // In Viewport mode the wheel moves the plan, not the Sheet camera: follow that too.
   document.addEventListener("wheel", () => { if (document.querySelector("[data-selection-bar]")) soon(); }, { capture: true, passive: true });
+  // The handles are drawn again once a zoom rests: the bar keeps clear of where they stand now.
+  document.addEventListener("plot-handles-drawn", soon, { capture: true });
   camera.onChange(soon);
   onTextEditChange(soon);
   activeTool.onChange(soon);

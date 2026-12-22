@@ -207,9 +207,10 @@ export function repaintPathways(input: { document: PlotDocument; sheet: Sheet; p
  * on release. A point on a served Device follows it, and a route picked with
  * the Devices rides along, so the cable never lags the symbol (Rayon moves
  * attached geometry live). A view left behind jumped across the plan on the
- * release. A zero move paints them all back as they are.
+ * release. A zero move paints them all back as they are. A corner drag hands over
+ * the document with the Device at its new size, as `moved`.
  */
-export function previewDeviceDrag(input: { document: PlotDocument; sheet: Sheet; ids: readonly string[]; dxIn: number; dyIn: number; pxPerIn: number; zoom: number }): void {
+export function previewDeviceDrag(input: { document: PlotDocument; sheet: Sheet; ids: readonly string[]; dxIn: number; dyIn: number; copy?: boolean; moved?: PlotDocument; pxPerIn: number; zoom: number }): void {
   const { document: doc, sheet } = input;
   const ids = new Set(input.ids);
   const carries = (layer: string, attr: string): boolean => [...document.querySelectorAll(`[${layer}] [${attr}]`)].some((node) => ids.has(node.getAttribute(attr) ?? ""));
@@ -219,8 +220,8 @@ export function previewDeviceDrag(input: { document: PlotDocument; sheet: Sheet;
   const devices = doc.devices.map((device) =>
     ids.has(device.id) && device.placement.kind === "placed" ? { ...device, placement: { ...device.placement, xIn: device.placement.xIn + input.dxIn, yIn: device.placement.yIn + input.dyIn } } : device,
   );
-  const moved = { ...doc, devices };
-  if (cones) carryViewCones({ ...input, ids, moved });
+  const moved = input.moved ?? { ...doc, devices };
+  if (cones) carryViewCones({ ...input, ids, moved, still: Boolean(input.moved) });
   if (ranges) repaintRanges({ ...input, document: moved });
   if (!sheet.pathways?.length) return;
   const riding = new Set(selectionItems(doc.selection).filter((item) => item.kind === "pathway").map((item) => item.id));
