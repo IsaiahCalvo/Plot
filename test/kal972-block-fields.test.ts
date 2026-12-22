@@ -1,0 +1,38 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { applyAction } from "../src/document/index.ts";
+import { parsePlot, type PlotAction, type PlotDocument } from "../src/document/model.ts";
+import { allSheets } from "../src/document/sheet.ts";
+import { renderSelectionSectionHtml, sideOf } from "../src/shell/selection-panel.ts";
+
+/** The demo job with its first placed camera picked, after these actions on it. */
+function panel(...actions: ((id: string) => PlotAction)[]): string {
+  let document: PlotDocument = parsePlot(readFileSync("src/demo/demo-job.json", "utf8"));
+  const cameras = new Set(document.stencil.blocks.filter((block) => block.figure === "camera").map((block) => block.id));
+  const camera = document.devices.find((device) => cameras.has(device.blockId) && device.placement.kind === "placed")!;
+  const sheetId = camera.placement.kind === "placed" ? camera.placement.sheetId : "";
+  for (const action of [...actions, (id: string): PlotAction => ({ type: "selectItems", sheetId, items: [{ kind: "device", id }] })]) document = applyAction({ document, action: action(camera.id) });
+  const sheet = allSheets(document).find((item) => item.id === sheetId)!;
+  return renderSelectionSectionHtml({ document, sheet, tool: "select" });
+}
+const shown = (html: string, edit: string): string | undefined => new RegExp(`<input[^>]*data-pp-edit="${edit}"[^>]*>`).exec(html)?.[0].match(/ value="([^"]*)"/)?.[1];
+
+describe("a camera's Heading and Rotation fields read what the plan shows (KAL-972)", () => {
+  it("shows the turned symbol's heading, which its view follows", () => {
+    expect(shown(panel((id) => ({ type: "setDeviceRotation", deviceIds: [id], rotationDeg: 90 })), "cone-heading")).toBe("90");
+  });
+
+  it("shows the turn the symbol takes from its heading", () => {
+    expect(shown(panel((id) => ({ type: "setDeviceView", deviceId: id, view: { headingDeg: 45 } })), "device-turn")).toBe("45");
+  });
+});
+
+describe("typing a Block's width leaves its height alone (KAL-972)", () => {
+  const field = (value: string, exact: string) => ({ value, dataset: { ppExact: exact } }) as unknown as HTMLInputElement;
+
+  it("keeps the true size of the side he did not type", () => {
+    const w = field("0.6", "0.375");
+    const h = field("0.38", "0.375");
+    expect([sideOf(w, w), sideOf(h, w)]).toEqual([0.6, 0.375]);
+  });
+});

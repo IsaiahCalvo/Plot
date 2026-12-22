@@ -1,3 +1,4 @@
+import { symbolTurnDeg } from "../document/plan-symbols.ts";
 import { ALLOWANCE_KEYS, ALLOWANCE_LABELS, ALLOWANCE_LIMITS } from "../document/cable-allowances.ts";
 import { hideFieldTip, REASON_MS, sayAtField } from "./field-guard.ts";
 import { polylineLength } from "../document/polyline-arcs.ts";
@@ -407,10 +408,10 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
       { edit: "device-y", value: num(placed.yIn), label: "Y", unit: "in", numeric: true, data: `${who} data-pp-exact="${placed.yIn}"` },
     ))}
     ${row("W,H", pair(
-      { edit: "device-w", value: num(placed.widthIn), label: "Width", unit: "in", numeric: true, data: who },
-      { edit: "device-h", value: num(placed.heightIn), label: "Height", unit: "in", numeric: true, data: who },
+      { edit: "device-w", value: num(placed.widthIn), label: "Width", unit: "in", numeric: true, data: `${who} data-pp-exact="${placed.widthIn}"` },
+      { edit: "device-h", value: num(placed.heightIn), label: "Height", unit: "in", numeric: true, data: `${who} data-pp-exact="${placed.heightIn}"` },
     ))}
-    ${row("Rotation", input({ edit: "device-turn", value: String(device.rotationDeg ?? 0), label: "Rotation, degrees clockwise", unit: "°", numeric: true, data: who }))}
+    ${row("Rotation", input({ edit: "device-turn", value: String(symbolTurnDeg(device, document.stencil.blocks.find((item) => item.id === device.blockId))), label: "Rotation, degrees clockwise", unit: "°", numeric: true, data: who }))}
     ${pinPos ? pinPosRow(pinPos.value, pinPos.options, who) : ""}
     ${device.placement.kind === "placed" && canEdit() ? row("Symbol", device.symbolAt
       ? `<button type="button" class="pp-btn pp-btn-inline" data-symbol-off="reset" data-device-id="${esc(device.id)}" title="Put the symbol back on the Block's real spot">Back on its spot</button>`
@@ -1138,6 +1139,12 @@ function positive(field: HTMLInputElement): number | string {
   return value > 0 && value < 1000 ? value : value <= 0 ? "Type a size above 0 inches" : "That is bigger than any Page";
 }
 
+/** One side of a Block's size. The side he left alone keeps its true size, not the rounded number shown: 0.375, never 0.38. */
+export function sideOf(input: HTMLInputElement | null, typed: HTMLElement): number | string {
+  if (!input) return "Type a size above 0 inches";
+  return input !== typed && input.dataset.ppExact ? Number(input.dataset.ppExact) : positive(input);
+}
+
 function finite(field: HTMLInputElement): number | string {
   const value = reads(field);
   if (typeof value === "string") return value;
@@ -1458,8 +1465,8 @@ function actionFor(field: PanelField): Edit | string | null {
     case "device-h": {
       const w = sibling(field, "device-w");
       const h = sibling(field, "device-h");
-      const widthIn = w ? positive(w) : "Type a size above 0 inches";
-      const heightIn = h ? positive(h) : "Type a size above 0 inches";
+      const widthIn = sideOf(w, field);
+      const heightIn = sideOf(h, field);
       if (typeof widthIn === "string") return widthIn;
       if (typeof heightIn === "string") return heightIn;
       return { action: { type: "resizeDevice", deviceId, widthIn, heightIn }, done: "Block resized" };
