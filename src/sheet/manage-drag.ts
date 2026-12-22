@@ -53,11 +53,26 @@ function markerDown(event: PointerEvent, node: HTMLElement): void {
     mark.style.left = `${from.left + delta.dxIn * perIn}px`;
     mark.style.top = `${from.top + delta.dyIn * perIn}px`;
   };
-  const up = (last: PointerEvent): void => {
+  const stop = (): void => {
     window.removeEventListener("pointermove", move, true);
     window.removeEventListener("pointerup", up, true);
     window.removeEventListener("pointercancel", up, true);
+    window.removeEventListener("keydown", escape, true);
     live()?.classList.remove("is-dragging");
+  };
+  // Escape puts the Keynote back where it was, as a Block's drag does (suite drag rule 7).
+  const escape = (key: KeyboardEvent): void => {
+    if (key.key !== "Escape" || !from) return;
+    key.preventDefault();
+    key.stopImmediatePropagation();
+    stop();
+    const mark = live();
+    if (!mark) return;
+    mark.style.left = `${from.left}px`;
+    mark.style.top = `${from.top}px`;
+  };
+  const up = (last: PointerEvent): void => {
+    stop();
     if (!from) return;
     const delta = held(last);
     const sheetId = editDesk()?.sheet.id;
@@ -66,6 +81,7 @@ function markerDown(event: PointerEvent, node: HTMLElement): void {
   window.addEventListener("pointermove", move, true);
   window.addEventListener("pointerup", up, true);
   window.addEventListener("pointercancel", up, true);
+  window.addEventListener("keydown", escape, true);
 }
 
 /** The mark's layout px per Viewport inch, whatever the Sheet and Viewport cameras are: 100 screen px measured in inches. */
@@ -99,13 +115,24 @@ function unplacedDown(event: PointerEvent, button: HTMLElement): void {
     ghost.style.top = `${next.clientY}px`;
     document.querySelector("[data-viewport]")?.classList.toggle("is-drop", overViewport(next));
   };
-  const up = (last: PointerEvent): void => {
+  const stop = (): void => {
     window.removeEventListener("pointermove", move, true);
     window.removeEventListener("pointerup", up, true);
     window.removeEventListener("pointercancel", up, true);
+    window.removeEventListener("keydown", escape, true);
     document.querySelector("[data-viewport]")?.classList.remove("is-drop");
+    ghost?.remove();
+  };
+  // Escape drops nothing, as from a tile (suite drag rule 7): it shut the Blocks panel, and letting go placed the Block anyway.
+  const escape = (key: KeyboardEvent): void => {
+    if (key.key !== "Escape" || !ghost) return;
+    key.preventDefault();
+    key.stopImmediatePropagation();
+    stop();
+  };
+  const up = (last: PointerEvent): void => {
+    stop();
     if (!ghost) return;
-    ghost.remove();
     const desk = editDesk();
     if (!desk || last.type === "pointercancel") return;
     if (!overViewport(last)) {
@@ -117,6 +144,7 @@ function unplacedDown(event: PointerEvent, button: HTMLElement): void {
   window.addEventListener("pointermove", move, true);
   window.addEventListener("pointerup", up, true);
   window.addEventListener("pointercancel", up, true);
+  window.addEventListener("keydown", escape, true);
 }
 
 /** Over the Viewport and not under the chrome that floats on it. */

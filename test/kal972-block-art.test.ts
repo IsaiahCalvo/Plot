@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject } from "../src/document/model.ts";
 import { blockArtSvg } from "../src/sheet/block-art.ts";
+import { newBlockDialogHtml } from "../src/sheet/block-new.ts";
 import { renderDeviceLayerHtml } from "../src/sheet/device-layer.ts";
 import { renderDeviceGhostHtml } from "../src/sheet/stencil.ts";
-import { DRAG_MARKS } from "../src/shell/drag-cursor.ts";
+import { CARRY_MARKS, DRAG_MARKS } from "../src/shell/drag-cursor.ts";
 
 const inner = (svg: string): string => /<svg class="figure-svg"[^>]*>(.*?)<\/svg>/s.exec(svg)![1]!;
 
@@ -24,8 +26,41 @@ describe("a Block's tile and ghost show the symbol its drop puts on the plan (KA
   }
 });
 
+describe("Escape in a drag puts the thing back and shuts nothing else (KAL-972)", () => {
+  const source = (path: string): string => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
+  it("holds for an Unplaced row, a Keynote and the Blocks panel they came off", () => {
+    expect(CARRY_MARKS).toContain("body > .device-ghost");
+    expect(source("shell/bind-chrome.ts")).toContain("if (document.querySelector(CARRY_MARKS)) return false;");
+    expect(source("sheet/manage-drag.ts").match(/addEventListener\("keydown", escape, true\)/g)).toHaveLength(2);
+  });
+  it("shuts a tile's menu without leaving the Viewport", () => {
+    expect(source("sheet/stencil.ts")).toContain('addEventListener("keydown", escape, true)');
+  });
+});
+
 describe("dragging a tag (KAL-972)", () => {
   it("grabs over anything, as dragging its Block does", () => {
     expect(DRAG_MARKS).toContain(".device-mark.is-tag-dragging");
+  });
+});
+
+describe("New Block and Edit Block (KAL-972)", () => {
+
+  it("shows a Block that is not saved yet: New Block and Edit Block preview the symbol picked in the window", () => {
+    const document = createProject({ name: "Art" });
+    const reader = document.stencil.blocks.find((block) => block.figure === "cardReader")!;
+    const saved = blockArtSvg(document, reader);
+    const picked = blockArtSvg(document, { ...reader, figure: "airSensor" });
+    expect(picked).not.toBe(saved);
+    expect(newBlockDialogHtml(document, { ...reader, figure: "airSensor" })).toContain(picked);
+    expect(blockArtSvg(document, { id: "", name: "", seriesId: "", figure: "airSensor" } as typeof reader)).toContain("<svg");
+  });
+
+  it("offers no symbol list for a Block drawn from its own picture, since the pick could not change it", () => {
+    const document = createProject({ name: "Art" });
+    const own = { ...document.stencil.blocks[0]!, customArt: { kind: "image" as const, dataUri: "data:image/png;base64,AA==", width: 1, height: 1 } };
+    const html = newBlockDialogHtml(document, own);
+    expect(html).toContain("Its own picture");
+    expect(html).not.toContain('name="figure"');
   });
 });

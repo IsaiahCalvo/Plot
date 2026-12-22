@@ -427,7 +427,7 @@ export function bindStencil(input: {
       event.preventDefault();
       openTileMenu({
         blockId,
-        blockName: button.dataset.blockName ?? blockId,
+        blockName: button.getAttribute("aria-label") ?? blockId,
         x: event.clientX,
         y: event.clientY,
         onCreateUnplaced: input.onCreateUnplaced,
@@ -607,29 +607,36 @@ function openTileMenu(input: {
     return;
   }
   document.body.append(menu);
-  const away = (event: Event): void => {
-    if (event.target instanceof Node && menu.contains(event.target)) {
-      return;
-    }
+  // Low in the list it opened past the window's foot, with Delete Block half off screen.
+  const box = menu.getBoundingClientRect();
+  menu.style.left = `${Math.round(Math.max(8, Math.min(input.x, window.innerWidth - box.width - 8)))}px`;
+  menu.style.top = `${Math.round(Math.max(8, Math.min(input.y, window.innerHeight - box.height - 8)))}px`;
+  const close = (): void => {
     menu.remove();
     window.removeEventListener("pointerdown", away, true);
+    window.removeEventListener("keydown", escape, true);
   };
-  menu.querySelector("[data-unplaced-block]")?.addEventListener("click", () => {
-    menu.remove();
-    window.removeEventListener("pointerdown", away, true);
-    input.onCreateUnplaced(input.blockId);
-  });
-  menu.querySelector("[data-edit-block]")?.addEventListener("click", () => {
-    menu.remove();
-    window.removeEventListener("pointerdown", away, true);
-    openEditBlock(input.blockId);
-  });
-  menu.querySelector("[data-delete-block]")?.addEventListener("click", () => {
-    menu.remove();
-    window.removeEventListener("pointerdown", away, true);
-    deleteBlockNow(input.blockId);
-  });
+  const away = (event: Event): void => {
+    if (!(event.target instanceof Node && menu.contains(event.target))) close();
+  };
+  // Escape shuts the menu and nothing more: it went on to the desk and left the Viewport too.
+  const escape = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    close();
+  };
+  const row = (selector: string, run: (blockId: string) => void): void => {
+    menu.querySelector(selector)?.addEventListener("click", () => {
+      close();
+      run(input.blockId);
+    });
+  };
+  row("[data-unplaced-block]", input.onCreateUnplaced);
+  row("[data-edit-block]", openEditBlock);
+  row("[data-delete-block]", deleteBlockNow);
   window.addEventListener("pointerdown", away, true);
+  window.addEventListener("keydown", escape, true);
 }
 
 function startBlockDrag(input: {
