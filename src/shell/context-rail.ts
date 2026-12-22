@@ -71,8 +71,12 @@ export function rightStripHtml(open: boolean = propsFold.get().open): string {
 export function issueButtonHtml(document: PlotDocument, busy: boolean): string {
   // Nothing to Issue until there is a Sheet.
   const empty = allSheets(document).length === 0;
-  const next = nextIssueNumber(document);
-  const last = document.issues?.at(-1)?.number;
+  // A revision added by hand waits for this Issue: it goes out next, and the one before it went out last, as the
+  // Issue box says (print-issue-record.ts recordDefaults).
+  const issues = document.issues ?? [];
+  const waiting = issues.at(-1)?.pending ? issues.at(-1) : undefined;
+  const next = waiting ? waiting.number : nextIssueNumber(document);
+  const last = issues.at(waiting ? -2 : -1)?.number;
   const tip = empty ? "Add a Page to Issue" : last !== undefined ? `Revision ${last} went out. Issue checks the set, then makes revision ${next}.` : `Issue checks the set, then makes revision ${next}.`;
   return `<button type="button" class="p-btn is-primary props-issue" id="print-set" ${busy || empty ? "disabled" : ""} data-tip="${escapeAttr(tip)}" data-tip-key="${keyText("issue")}" data-tip-side="bottom"><span class="props-issue-words">Issue Revision ${escapeAttr(next)}</span></button>`;
 }
