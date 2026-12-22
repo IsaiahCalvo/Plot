@@ -58,6 +58,9 @@ function commandStop(): HTMLElement | null {
 }
 
 function onKey(event: KeyboardEvent): void {
+  // A key means the press on a field is over, and the browser has moved the keys there. The timer that says so
+  // (keepPressedField) can be late on a busy machine: Esc in the field just clicked then left the keys on nothing.
+  pressing = null;
   if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey) return;
   // A drawing tool with several snaps in reach: Tab steps through them (tracking-ui.ts), as in AutoCAD.
   const tool = document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool ?? "select";
