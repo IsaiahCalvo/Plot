@@ -3313,8 +3313,7 @@ label.dock-btn {
 /* The tool bar stays centred while there is room; when the strip would touch it, it slides left
    just enough (bind-chrome.ts watchStripWidth), and it never grows past the room left of the strip. */
 #app .desk-stack:not(.is-phone) .region-tool-bar {
-  /* In a split the room is the active pane's (split-view.ts --split-l, --split-r). */
-  max-width: calc(100% - var(--strip-w, 0px) - 3 * var(--sp-2) - var(--split-l, 0px) - var(--split-r, 0px));
+  max-width: calc(100% - var(--strip-w, 0px) - 3 * var(--sp-2));
   /* An offset, not a transform: a transform would become the box the fixed group menus are placed in. */
   position: relative;
   left: var(--dock-shift, 0px);
@@ -3324,7 +3323,7 @@ label.dock-btn {
    wide, a 578 bar can't slide clear, and the strip's scale button sat over Done (issue 859). The words
    end in "…" first; the mark and Done always show. */
 #app .desk-stack:not(.is-phone) .region-tool-bar:has(> [data-slot-shows="command"]) {
-  min-width: min(578px, calc(100% - var(--strip-w, 0px) - 3 * var(--sp-2) - var(--split-l, 0px) - var(--split-r, 0px)));
+  min-width: min(578px, calc(100% - var(--strip-w, 0px) - 3 * var(--sp-2)));
 }
 
 #app .desk-stack:not(.is-phone) .dock.is-fold {

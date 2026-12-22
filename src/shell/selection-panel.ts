@@ -604,14 +604,14 @@ function lengthOf(shape: Shape): number | null {
 function sizePair(box: { widthIn: number; heightIn: number }, who: string, scale: number | null): string {
   if (!scale) {
     return row("W,H", pair(
-      { edit: "shape-w", value: num(box.widthIn), label: "Width", unit: "in", numeric: true, data: who },
-      { edit: "shape-h", value: num(box.heightIn), label: "Height", unit: "in", numeric: true, data: who },
+      { edit: "shape-w", value: num(box.widthIn), label: "Width", unit: "in", numeric: true, data: `${who} data-pp-exact="${box.widthIn}"` },
+      { edit: "shape-h", value: num(box.heightIn), label: "Height", unit: "in", numeric: true, data: `${who} data-pp-exact="${box.heightIn}"` },
     ));
   }
-  const data = `${who} data-pp-scale="${scale}"`;
+  const data = (exactIn: number): string => `${who} data-pp-scale="${scale}" data-pp-exact="${exactIn}"`;
   const w = formatSpan(box.widthIn, scale);
   const h = formatSpan(box.heightIn, scale);
-  return sizeRows(input({ edit: "shape-w", value: w, label: "Width", kind: "length", data }), input({ edit: "shape-h", value: h, label: "Height", kind: "length", data }), [w, h]);
+  return sizeRows(input({ edit: "shape-w", value: w, label: "Width", kind: "length", data: data(box.widthIn) }), input({ edit: "shape-h", value: h, label: "Height", kind: "length", data: data(box.heightIn) }), [w, h]);
 }
 
 /**
@@ -1539,8 +1539,10 @@ function actionFor(field: PanelField): Edit | string | null {
       const y = sibling(field, "shape-y");
       const w = sibling(field, "shape-w");
       const h = sibling(field, "shape-h");
-      const widthIn = sizeIn(w);
-      const heightIn = sizeIn(h);
+      // The side he left alone keeps its true size, as a Block's does (`sideOf`): typing a width never rounds the height.
+      const side = (input: HTMLInputElement | null): number | string => (input && input !== field && input.dataset.ppExact ? Number(input.dataset.ppExact) : sizeIn(input));
+      const widthIn = side(w);
+      const heightIn = side(h);
       if (typeof widthIn === "string") return widthIn;
       if (typeof heightIn === "string") return heightIn;
       if (widthIn < 0 || heightIn < 0 || widthIn + heightIn === 0) {

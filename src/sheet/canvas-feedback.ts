@@ -292,6 +292,7 @@ export function enterFromAngle(angle: HTMLInputElement | null, distance: HTMLInp
     event.preventDefault();
     event.stopPropagation();
     distance.focus();
-    if (distance.value.trim() !== "") distance.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    // The same key, handed on to Distance.
+    if (distance.value.trim() !== "") distance.dispatchEvent(new KeyboardEvent("keydown", { key: event.key, bubbles: true, cancelable: true }));
   });
 }

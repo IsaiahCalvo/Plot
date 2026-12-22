@@ -20,6 +20,7 @@ import { offsetPreview } from "../document/edit-offset.ts";
 import { paintPathArray } from "./path-array-ui.ts";
 import { lassoSvg } from "./select-options.ts";
 import { translation, twoPointMatch, type Placement } from "../document/edit-transform.ts";
+import { canExplode } from "../document/edit-path.ts";
 import { anyLocked, editableItems, offsetPreset } from "./edit-pick.ts";
 import { editHost, isEditTool, PICK_TOOLS, type EditTool } from "./edit-spec.ts";
 import { editSession, endEdit, GRIP_MODES, modeOf, onEditEnd, promptNow, rawArg, startEdit, type EditSession, type GripMode } from "./edit-state.ts";
@@ -239,6 +240,12 @@ export function finishPicking(): void {
   }
   if (s.tool === "patharray" && !items.some((item) => item.kind === "device")) {
     say("Pick a Block to place along the path");
+    return;
+  }
+  if (s.tool === "explode" && !items.some((item) => item.kind === "shape" && desk?.sheet.shapes.some((shape) => shape.id === item.id && canExplode(shape)))) {
+    // Nothing here to split: say what to pick, and keep asking for it.
+    say("Explode splits a Polyline, a Polygon or a Rectangle into Lines. Pick one.");
+    setPicks([]);
     return;
   }
   s.picking = false;

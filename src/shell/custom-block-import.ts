@@ -31,7 +31,14 @@ export async function importBlockFile(file: File, picks: readonly string[] = [],
   const source = await cadBlocks(file.name, bytes);
   const names = picks.length ? [...new Set(picks)] : source.names;
   if (!names.length) throw new Error("This file has no named Blocks to import");
-  return names.map((name) => customBlock(name, source.art(name), category ?? "Imported CAD"));
+  // A name the job already has takes the next number, as a Visio stencil's does: one taken name stopped the whole file.
+  const taken = new Set(existingNames.map((name) => name.toLowerCase()));
+  return names.map((drawn) => {
+    let name = drawn;
+    for (let suffix = 2; taken.has(name.toLowerCase()); suffix += 1) name = `${drawn} (${suffix})`;
+    taken.add(name.toLowerCase());
+    return customBlock(name, source.art(drawn), category ?? "Imported CAD");
+  });
 }
 
 export async function imageBlock(file: File, name: string, category?: string): Promise<PlotAction> {

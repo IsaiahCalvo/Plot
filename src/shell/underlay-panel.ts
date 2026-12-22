@@ -2,7 +2,7 @@ import { removeCrop, startCropPlan, trimMargins } from "../sheet/crop-plan.ts";
 import type { PlotAction } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
-import { turnFitGain } from "../document/turn-plan.ts";
+import { planTurnRefusal, turnFitGain } from "../document/turn-plan.ts";
 import type { Shape } from "../document/shapes.ts";
 import { TEXT_BACKGROUNDS, textBackgroundOf, parseTextBackground } from "../document/text-background.ts";
 import { parseTextSize, textRegular, textSizeChoices, textSizeLabel, textSizeOf } from "../document/text-size.ts";
@@ -188,17 +188,26 @@ export function underlayMoreHtml(sheet: Sheet): string {
  * Rotate plan 90° (turn-plan.ts), and a hint when a quarter turn would let the
  * plan fill the frame at a larger scale (Davion gap 24: a mezzanine strip filled a tenth of the sheet).
  */
-function turnRow(sheet: Sheet, off: string): string {
+function turnRow(sheet: Sheet, canEdit: string): string {
   const underlay = sheet.viewport.underlay;
   if (!underlay) return "";
+  // Greyed on a locked plan, as the right-click menu's own rows are.
+  const off = canEdit || (planTurnRefusal(sheet, true) ? "disabled" : "");
   const gain = turnFitGain(sheet, viewportBoxInches(sheet));
   const hint = gain >= 1.4 ? `<p class="pp-note" data-turn-hint>Turned a quarter, this plan would fit the frame about ${gain.toFixed(1)} times larger. Rotate it, then use Resize everything by ratio on the plan's right-click menu.</p>` : "";
   const buttons = `<div class="pp-inline-actions"><button type="button" class="pp-btn pp-btn-inline" data-turn-plan="-90" title="Turn the plan and everything on it a quarter to the left" ${off}>90° left</button><button type="button" class="pp-btn pp-btn-inline" data-turn-plan="90" title="Turn the plan and everything on it a quarter to the right" ${off}>90° right</button></div>`;
   return `${ppKit.row("Rotate", buttons)}${hint}`;
 }
 
+/** The Underlay's Layer is locked on this Sheet: the plan holds still, so it cannot be cropped or turned. */
+function planIsLocked(sheet: Sheet): boolean {
+  const underlay = sheet.viewport.underlay;
+  return Boolean(underlay && isLayerLocked(sheet.layerStates, underlay.layerId));
+}
+
 /** Crop plan (AutoCAD's XCLIP): pick two corners; Remove crop shows the whole page again. */
-function cropButtons(sheet: Sheet, off: string): string {
+function cropButtons(sheet: Sheet, canEdit: string): string {
+  const off = canEdit || (planIsLocked(sheet) ? "disabled" : "");
   const cropped = Boolean(sheet.viewport.underlay?.clip);
   const crop = `<button type="button" class="pp-btn pp-btn-inline" data-crop-plan title="Pick two corners. The plan outside them hides, on screen and in print." ${off}>${cropped ? "Crop again" : "Crop plan"}</button>`;
   const remove = cropped ? `<button type="button" class="pp-btn pp-btn-inline" data-remove-crop title="Show the whole page again" ${off}>Remove crop</button>` : "";
@@ -212,8 +221,7 @@ function cropButtons(sheet: Sheet, off: string): string {
  * moved; Move plan then slides only the work over it.
  */
 function planLockButton(sheet: Sheet, off: string): string {
-  const underlay = sheet.viewport.underlay;
-  const locked = Boolean(underlay && isLayerLocked(sheet.layerStates, underlay.layerId));
+  const locked = planIsLocked(sheet);
   const tip = locked ? "Let the plan move again" : "Hold the PDF still. Move plan then moves only your work.";
   return `<button type="button" class="p-btn is-ghost ${locked ? "is-on" : ""}" data-plan-lock aria-pressed="${locked}" title="${tip}" ${off}>${icon(locked ? "lock" : "unlock", 14)}<span>${locked ? "Unlock plan" : "Lock plan"}</span></button>`;
 }

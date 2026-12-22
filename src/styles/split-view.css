@@ -54,6 +54,14 @@ html.has-split .desk-stack > .region {
     margin-bottom: calc(var(--dock-gap) + var(--split-b, 0px) + var(--dock-lift, 0px));
   }
 
+  /* The desk's own two widths (chrome.css), in the active pane: the room left of the strip there. */
+  html.has-split #app .desk-stack:not(.is-phone) .region-tool-bar {
+    max-width: calc(100% - var(--strip-w, 0px) - 3 * var(--sp-2) - var(--split-l, 0px) - var(--split-r, 0px));
+  }
+  html.has-split #app .desk-stack:not(.is-phone) .region-tool-bar:has(> [data-slot-shows="command"]) {
+    min-width: min(578px, calc(100% - var(--strip-w, 0px) - 3 * var(--sp-2) - var(--split-l, 0px) - var(--split-r, 0px)));
+  }
+
   /* The schedule strip stays under the whole split area. */
   html.has-split .app.has-schedule .region-desk,
   html.has-split .app.has-schedule .region-canvas-top {
