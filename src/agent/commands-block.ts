@@ -1,7 +1,7 @@
 import { safeUnzip } from "../document/safe-unzip.ts";
 import { isIlluminatorTypical } from "../document/illuminator.ts";
 import { readFileSync, statSync } from "node:fs";
-import { extname } from "node:path";
+import { basename, extname } from "node:path";
 import { cadBlocks } from "../document/cad-block-import.ts";
 import { artFromSvg, createVectorArt, parseCustomArt, SYMBOL_IMAGE_LIMIT, SYMBOL_IMAGE_PIXELS, type CustomArt } from "../document/custom-symbol.ts";
 import { flags, readJson, words } from "./args.ts";
@@ -260,7 +260,9 @@ async function imageArt(file: string): Promise<CustomArt> {
     }
     image = sharp(rgb, { raw: { width, height, channels: 3 } });
   } else {
-    const { format, width, height, compression } = await image.metadata();
+    const { format, width, height, compression } = await image.metadata().catch(() => {
+      throw new ArgsError(`Plot can't read ${basename(file)} as a picture. Give a PNG, JPEG or SVG file.`);
+    });
     if (!format || !["png", "jpeg", "webp", "gif", "tiff", "heif"].includes(format)) throw new ArgsError("Give a supported image file.");
     if (format === "heif" && compression === "hevc") {
       if (!width || !height || width * height > limitInputPixels) throw new ArgsError("That image has too many pixels.");

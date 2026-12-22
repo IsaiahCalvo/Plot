@@ -37,6 +37,15 @@ describe("a table's file", () => {
   });
 });
 
+it("a file that is not what its name says is refused in plain words", async () => {
+  writeFileSync(file("bad.vsdx"), "PK\u0003\u0004 not a drawing");
+  writeFileSync(file("bad.kvjob"), "not a job");
+  writeFileSync(file("bad.png"), "not a picture");
+  expect(await refused("visio", "inspect", file("bad.vsdx"))).toContain("Plot can't read that file");
+  expect(await refused("block", "import-kvjob", JOB, file("bad.kvjob"))).toContain("Plot can't read that file");
+  expect(await refused("block", "from-image", JOB, file("bad.png"), "--name", "X", "--category", "Cameras")).toBe("Plot can't read bad.png as a picture. Give a PNG, JPEG or SVG file.");
+});
+
 it("a table needs a name, and a row number is one it has or the next", async () => {
   expect(await refused("table", "add", JOB, "--title", " ")).toBe("Type a name for the table.");
   await cli.ok("table", "add", JOB, "--title", "Owner", "--columns", "Tag,Room");
