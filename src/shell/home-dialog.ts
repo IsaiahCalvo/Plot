@@ -43,7 +43,7 @@ export function homeDialogHtml(input: HomeDialogInput, id = "home-dialog"): stri
   const tag = input.form ? "form" : "div";
   const message = input.message ? `<p class="home-dialog-message" id="${id}-message">${esc(input.message)}</p>` : "";
   return `<div class="home-dialog-scrim" data-home-dialog-scrim>
-    <${tag} class="home-dialog${input.className ? ` ${input.className}` : ""}" role="${input.role ?? "dialog"}" aria-modal="true" aria-labeledby="${id}-title"${input.message ? ` aria-describedby="${id}-message"` : ""} style="width:${input.width ?? 380}px" data-home-dialog>
+    <${tag} class="home-dialog${input.className ? ` ${input.className}` : ""}" role="${input.role ?? "dialog"}" aria-modal="true" aria-labelledby="${id}-title"${input.message ? ` aria-describedby="${id}-message"` : ""} style="width:${input.width ?? 380}px" data-home-dialog>
       <div class="home-dialog-head"><div class="home-dialog-heading"><h2 class="home-dialog-title" id="${id}-title">${esc(input.title)}</h2>${message}</div><button type="button" class="home-dialog-x" data-home-dialog-close aria-label="Close" data-tip="Close">${icon("sClose", 13)}</button></div>
       ${input.bodyHtml ? `<div class="home-dialog-body">${input.bodyHtml}</div>` : ""}
       ${input.footerHtml ? `<div class="home-dialog-foot">${input.footerHtml}</div>` : ""}

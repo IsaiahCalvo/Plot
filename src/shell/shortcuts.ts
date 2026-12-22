@@ -127,7 +127,7 @@ export function renderShortcutSheetHtml(): string {
     )
     .join("");
   return `<div class="dialog-backdrop keys-backdrop" data-shortcut-sheet>
-      <div class="dialog keys-dialog" role="dialog" aria-modal="true" aria-labeledby="keys-title">
+      <div class="dialog keys-dialog" role="dialog" aria-modal="true" aria-labelledby="keys-title">
         <div class="about-head">
           <h2 id="keys-title">Keyboard shortcuts</h2>
           <button type="button" class="about-close" data-shortcut-close aria-label="Close">${icon("x", 14)}</button>

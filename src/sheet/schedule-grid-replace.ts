@@ -11,7 +11,7 @@ export function askReplace(onReplace: () => void, onCancel: () => void): void {
   wrap.className = "dialog-backdrop";
   wrap.dataset.gridReplace = "";
   wrap.innerHTML = `
-    <form class="dialog" role="alertdialog" aria-modal="true" aria-labeledby="grid-replace-title">
+    <form class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="grid-replace-title">
       <div class="dialog-head"><h2 id="grid-replace-title">There's already data here. Do you want to replace it?</h2></div>
       <p class="dialog-sub">${keyText("undo")} puts it back.</p>
       <div class="dialog-actions">

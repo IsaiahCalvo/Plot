@@ -273,7 +273,7 @@ export function renderDeleteDialogHtml(input: {
 }): string {
   return `
     <div class="dialog-backdrop" data-delete-dialog>
-      <div class="dialog delete-dialog" role="dialog" aria-modal="true" aria-labeledby="delete-device-title">
+      <div class="dialog delete-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-device-title">
         <div class="dialog-head">
           <h2 id="delete-device-title">Delete ${escapeAttr(input.name)}?</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-forward="[data-delete-cancel]" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>

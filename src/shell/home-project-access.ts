@@ -21,7 +21,7 @@ export function showHomeProjectAccess(project: Project): void {
   const links = projectAccessLinks(project.id, window.location.origin, isNightly());
   const dialog = document.createElement("dialog");
   dialog.className = "dialog home-import home-project-access";
-  dialog.setAttribute("aria-labeledby", "project-access-heading");
+  dialog.setAttribute("aria-labelledby", "project-access-heading");
   dialog.innerHTML = `
     <header><h2 id="project-access-heading">Share / Members</h2>
       <form method="dialog"><button class="p-btn">Close</button></form></header>

@@ -12,7 +12,7 @@ function escapeHtml(value: string): string {
 
 function saveDialogHtml(name: string, error: string, busy: boolean): string {
   return `
-    <div class="dialog create-dialog job-template-dialog" role="dialog" aria-modal="true" aria-labeledby="save-job-template-title">
+    <div class="dialog create-dialog job-template-dialog" role="dialog" aria-modal="true" aria-labelledby="save-job-template-title">
       <h2 id="save-job-template-title">Save as job template</h2>
       <form data-job-template-form>
         <label>Job template name

@@ -26,7 +26,7 @@ export function dismissButtonOf(modal: HTMLElement): HTMLButtonElement | null {
 }
 
 function titleOf(modal: HTMLElement): HTMLElement | null {
-  const id = modal.getAttribute("aria-labeledby");
+  const id = modal.getAttribute("aria-labelledby");
   const named = id ? modal.querySelector<HTMLElement>(`#${CSS.escape(id)}`) : null;
   return named ?? modal.querySelector<HTMLElement>("h2");
 }

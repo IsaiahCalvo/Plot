@@ -27,7 +27,7 @@ function dialogHtml(hasUnderlay: boolean): string {
     .join("");
   return `
     <div class="dialog-backdrop" data-map-dialog>
-      <div class="dialog map-dialog" role="dialog" aria-modal="true" aria-labeledby="map-dialog-title">
+      <div class="dialog map-dialog" role="dialog" aria-modal="true" aria-labelledby="map-dialog-title">
         <div class="dialog-head">
           <h2 id="map-dialog-title">Map background</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-map-cancel aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>

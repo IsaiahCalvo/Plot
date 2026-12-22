@@ -35,7 +35,7 @@ export function askSort(input: SortBoxInput): void {
   wrap.className = "dialog-backdrop";
   wrap.dataset.gridSort = "";
   wrap.innerHTML = `
-    <form class="dialog sc-sort-box" role="dialog" aria-modal="true" aria-labeledby="grid-sort-title">
+    <form class="dialog sc-sort-box" role="dialog" aria-modal="true" aria-labelledby="grid-sort-title">
       <div class="dialog-head"><h2 id="grid-sort-title">Sort</h2></div>
       <div class="sc-sort-tools">
         <button type="button" class="secondary" data-sort-add>Add Level</button>

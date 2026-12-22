@@ -35,7 +35,7 @@ export function askPasteSpecial(canWidths: boolean, onOk: (how: PasteHow) => voi
   wrap.className = "dialog-backdrop";
   wrap.dataset.gridPasteSpecial = "";
   wrap.innerHTML = `
-    <form class="dialog sc-paste-special" role="dialog" aria-modal="true" aria-labeledby="grid-paste-special-title">
+    <form class="dialog sc-paste-special" role="dialog" aria-modal="true" aria-labelledby="grid-paste-special-title">
       <div class="dialog-head"><h2 id="grid-paste-special-title">Paste Special</h2></div>
       <fieldset class="sc-paste-group">
         <legend>Paste</legend>

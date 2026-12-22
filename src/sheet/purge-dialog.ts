@@ -96,7 +96,7 @@ export function openPurge(): void {
   dialog.className = "dialog-backdrop";
   dialog.dataset.purge = "";
   dialog.innerHTML = `
-    <div class="dialog purge-dialog" role="dialog" aria-modal="true" aria-labeledby="purge-title">
+    <div class="dialog purge-dialog" role="dialog" aria-modal="true" aria-labelledby="purge-title">
       <h2 id="purge-title">Clean up unused items</h2>${bodyHtml(groups)}
     </div>`;
   document.body.append(dialog);

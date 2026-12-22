@@ -108,7 +108,7 @@ export async function pickPdfPage(input: { bytes: Uint8Array; fileName: string; 
       </button>`;
   }).join("");
   host.innerHTML = `
-    <div class="dialog page-picker" role="dialog" aria-modal="true" aria-labeledby="page-picker-title">
+    <div class="dialog page-picker" role="dialog" aria-modal="true" aria-labelledby="page-picker-title">
       <div class="dialog-head"><h2 id="page-picker-title">Place which page?</h2></div>
       <p class="dialog-sub">${esc(input.fileName)} has ${input.pageCount} pages. Pick the one to place.</p>
       <input type="search" class="page-filter" data-page-filter aria-label="Find a page" placeholder="Find a page, like E-101 or power" autocomplete="off" spellcheck="false" />
@@ -214,7 +214,7 @@ export function askKeepScale(label: string): Promise<boolean | null> {
   host.className = "dialog-backdrop";
   host.dataset.keepScale = "";
   host.innerHTML = `
-    <div class="dialog" role="dialog" aria-modal="true" aria-labeledby="keep-scale-title">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="keep-scale-title">
       <div class="dialog-head"><h2 id="keep-scale-title">Keep ${esc(label)}?</h2></div>
       <p class="dialog-sub">The new page is a different size from the old one. Keep the Drawing Scale if both pages print at the same scale. If not, fit the page and calibrate it again.</p>
       <div class="dialog-actions">
@@ -276,7 +276,7 @@ export function askPlaceAtScale(input: { printed: string; target: string; cad?: 
   host.className = "dialog-backdrop";
   host.dataset.placeScale = "";
   host.innerHTML = `
-    <div class="dialog" role="dialog" aria-modal="true" aria-labeledby="place-scale-title">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="place-scale-title">
       <div class="dialog-head"><h2 id="place-scale-title">Place at ${esc(input.target)}?</h2></div>
       <p class="dialog-sub">${esc(placeAtScaleWords(input))}</p>
       <div class="dialog-actions">

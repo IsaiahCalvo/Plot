@@ -246,7 +246,7 @@ export function exportMenuHtml(canExportCad: boolean): string {
   const rows = exportItems.map(([id, label, glyph]) => `${id === "pdf" ? '<div class="menu-rule" role="separator"></div>' : ""}
       <button type="button" class="menu-item" data-export-format="${id}" ${id === "dxf" && !canExportCad ? 'disabled title="Open a drawing to export CAD"' : ""}>${icon(glyph, 16)}<span>${label}</span></button>`).join("");
   return `<div class="dialog-backdrop" data-export-backdrop>
-    <div class="dialog export-menu" role="dialog" aria-modal="true" aria-labeledby="export-menu-title">
+    <div class="dialog export-menu" role="dialog" aria-modal="true" aria-labelledby="export-menu-title">
       <div class="dialog-head"><h2 id="export-menu-title">Export</h2><button type="button" class="p-btn is-icon dialog-x" data-export-close aria-label="Close Export">${icon("x", 16)}</button></div>
       <div class="export-menu-list">${rows}
       </div>

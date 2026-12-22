@@ -31,7 +31,7 @@ const READER_BASE = {
 } as const satisfies Partial<PartSpec>;
 
 /**
- * OSDP (RS-485) reader: the data pair plus the power pair, labeled as the
+ * OSDP (RS-485) reader: the data pair plus the power pair, labelled as the
  * primer (docs/reference/typicals/component-primer.md) sets out from HID Signo,
  * Verkada AD34 and Brivo: A to A, B to B by letter, no polarity sign. Colours
  * are L1's (SE-011): White A, Green B (the pair), Red +, Black GND.

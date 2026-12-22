@@ -100,7 +100,7 @@ function askCrop(canvas: HTMLCanvasElement, label: string): Promise<Crop | null>
   host.className = "dialog-backdrop";
   host.dataset.tyCrop = "";
   host.innerHTML = `
-    <div class="dialog ty-crop" role="dialog" aria-modal="true" aria-labeledby="ty-crop-title">
+    <div class="dialog ty-crop" role="dialog" aria-modal="true" aria-labelledby="ty-crop-title">
       <div class="dialog-head"><h2 id="ty-crop-title">Crop the detail</h2></div>
       <p class="dialog-sub">${esc(label)}. Drag a box round the detail, or use the whole page.</p>
       <div class="ty-crop-stage" data-ty-crop-stage><img alt="${esc(label)}" draggable="false" /><span class="ty-crop-box" hidden></span></div>

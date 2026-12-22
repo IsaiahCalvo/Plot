@@ -11,7 +11,7 @@ import { letters, turnPath } from "./figures-kit.ts";
  * reads this same SVG (print-figures.ts).
  */
 /**
- * A Block's own figure, as its tile, ghost and plan show it. A labeled box
+ * A Block's own figure, as its tile, ghost and plan show it. A labelled box
  * (equipment, switch, alarm panel) reads the Block's code: a wireless lock
  * gateway is GW and a paging adapter PA, not the amplifier's AMP that every
  * equipment tile used to show (real-user audit, Nov 17).

@@ -79,7 +79,7 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
     : input.newDocumentIn ? "Plot couldn't find any pages or devices it could bring in." : input.survey ? "This document already has this Survey package." : "Nothing to add: this job already has this walk.";
   return `
     <div class="dialog-backdrop" data-walk-review>
-      <div class="dialog import-review" role="dialog" aria-modal="true" aria-labeledby="walk-review-title">
+      <div class="dialog import-review" role="dialog" aria-modal="true" aria-labelledby="walk-review-title">
         <div class="dialog-head">
           <h2 id="walk-review-title">${input.survey ? "Import Survey package" : "Import a walk"} from ${escapeHtml(input.source)}</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-wr-close aria-label="Close">${CLOSE_SVG}</button>

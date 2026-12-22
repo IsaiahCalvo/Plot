@@ -21,7 +21,7 @@ export function askGoToSpecial(onOk: (kind: GoToKind) => void, onCancel: () => v
   wrap.className = "dialog-backdrop";
   wrap.dataset.gridGoto = "";
   wrap.innerHTML = `
-    <form class="dialog sc-paste-special" role="dialog" aria-modal="true" aria-labeledby="grid-goto-title">
+    <form class="dialog sc-paste-special" role="dialog" aria-modal="true" aria-labelledby="grid-goto-title">
       <div class="dialog-head"><h2 id="grid-goto-title">Go To Special</h2></div>
       <fieldset class="sc-paste-group">
         <legend>Select</legend>

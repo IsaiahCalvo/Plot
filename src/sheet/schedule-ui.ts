@@ -332,7 +332,7 @@ function renderCameraDoorScheduleHtml(input: {
   const title = scheduleTitle(input.kind);
   const empty = `<p class="empty-note" data-schedule-empty>No ${input.kind === "camera" ? "camera" : "door"} Blocks yet. Drag a Block onto the Page, or paste rows from Excel.</p>`;
   return `
-    <section class="schedule schedule-card" data-schedule="${input.kind}" aria-labeledby="schedule-card-title">
+    <section class="schedule schedule-card" data-schedule="${input.kind}" aria-labelledby="schedule-card-title">
       ${scheduleHeadHtml({
         kind: input.kind,
         title,
@@ -353,7 +353,7 @@ function renderPatchingScheduleHtml(input: {
   const rows = patchingRowsOf(input.document);
   const empty = `<p class="empty-note" data-schedule-empty>No IP Blocks yet. Cameras, intercoms, switches, WAPs and the ACP get a row here.</p>`;
   return `
-    <section class="schedule schedule-card is-patching" data-schedule="patching" aria-labeledby="schedule-card-title">
+    <section class="schedule schedule-card is-patching" data-schedule="patching" aria-labelledby="schedule-card-title">
       ${scheduleHeadHtml({
         kind: "patching",
         title: "Patching Schedule",
@@ -382,7 +382,7 @@ function renderReadOnlyScheduleHtml(input: { document: PlotDocument; kind: ReadO
   const importBy = tableTakesImport(input.document, input.kind) ? spec.matchBy : undefined;
   const empty = `<p class="empty-note" data-schedule-empty>${escapeAttr(spec.empty)}</p>`;
   return `
-    <section class="schedule schedule-card is-read-only" data-schedule="${input.kind}" aria-labeledby="schedule-card-title">
+    <section class="schedule schedule-card is-read-only" data-schedule="${input.kind}" aria-labelledby="schedule-card-title">
       ${scheduleHeadHtml({ kind: input.kind, title: spec.title, count, unit: spec.unit, extra: [], readOnly: true, ...(importBy ? { importBy } : {}), print: schedulePrintHtml(input.document, input.kind), sync: syncViewOf(input.document, input.kind) })}
       ${gridSlotHtml({ kind: input.kind, empty, rows: count })}
     </section>`;
@@ -392,7 +392,7 @@ function renderReadOnlyScheduleHtml(input: { document: PlotDocument; kind: ReadO
 function renderLaborHtml(document: PlotDocument): string {
   const count = tableData(document, "labor").rows.length;
   return `
-    <section class="schedule schedule-card is-read-only is-labor" data-schedule="labor" aria-labeledby="schedule-card-title">
+    <section class="schedule schedule-card is-read-only is-labor" data-schedule="labor" aria-labelledby="schedule-card-title">
       ${scheduleHeadHtml({ title: "Labor", count, unit: laborSpec.unit, extra: [], readOnly: true, tools: laborToolsHtml(document), print: "" })}
       <div class="schedule-table-wrap sc-wrap" data-schedule-grid-wrap data-scroll-head="thead">
         ${count === 0 ? `<div class="sc-empty-row"><p class="empty-note" data-schedule-empty>${escapeAttr(laborSpec.empty)}</p></div>` : `<div class="sc-grid-slot" data-schedule-grid-slot="labor"></div>`}
@@ -406,7 +406,7 @@ function renderCustomTableHtml(input: { document: PlotDocument; kind: OpenSchedu
   const spec = tableSpec(input.kind);
   const count = tableData(input.document, input.kind).rows.length;
   return `
-    <section class="schedule schedule-card is-read-only is-custom" data-schedule="${escapeAttr(input.kind)}" aria-labeledby="schedule-card-title">
+    <section class="schedule schedule-card is-read-only is-custom" data-schedule="${escapeAttr(input.kind)}" aria-labelledby="schedule-card-title">
       ${scheduleHeadHtml({ title: spec.title, count, unit: "row", extra: [], readOnly: true, importBy: "row number", tools: customColumnsHtml(input.document, input.kind), print: schedulePrintHtml(input.document, input.kind) })}
       ${gridSlotHtml({ kind: input.kind, empty: "", rows: count })}
     </section>`;
@@ -469,7 +469,7 @@ export function renderScheduleClashDialogHtml(prompt: ScheduleClashPrompt): stri
   const also = others > 0 ? `<p class="clash-also">Also applying ${others} other change${others === 1 ? "" : "s"} from Excel.</p>` : "";
   return `
     <div class="dialog-backdrop" data-schedule-clash-dialog>
-      <div class="dialog clash-dialog" role="dialog" aria-modal="true" aria-labeledby="schedule-clash-title">
+      <div class="dialog clash-dialog" role="dialog" aria-modal="true" aria-labelledby="schedule-clash-title">
         <div class="dialog-head">
           <h2 id="schedule-clash-title">Plot and Excel disagree</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-forward="[data-clash-cancel]" aria-label="Close">${CLOSE_SVG}</button>
@@ -489,7 +489,7 @@ export function renderScheduleClashDialogHtml(prompt: ScheduleClashPrompt): stri
 export function renderSchedulePasteDialogHtml(error = ""): string {
   return `
     <div class="dialog-backdrop" data-schedule-paste-dialog>
-      <div class="dialog" role="dialog" aria-modal="true" aria-labeledby="schedule-paste-title">
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="schedule-paste-title">
         <div class="dialog-head">
           <h2 id="schedule-paste-title">Paste from Excel</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-forward="[data-schedule-paste-cancel]" aria-label="Close">${CLOSE_SVG}</button>

@@ -66,7 +66,7 @@ export function openOneDriveModal(options: Options): void {
   const drive = new MicrosoftDrive();
   const modal = document.createElement("dialog");
   modal.className = `dialog onedrive-modal${save ? " is-save" : ""}`;
-  modal.setAttribute("aria-labeledby", "onedrive-title");
+  modal.setAttribute("aria-labelledby", "onedrive-title");
   modal.innerHTML = `
     <header><h2 id="onedrive-title">${save ? saveMicrosoftLabel : mode === "excel-link" ? "Link Excel workbook" : importMicrosoftLabel}</h2>
       <form method="dialog"><button class="p-btn">Close</button></form></header>

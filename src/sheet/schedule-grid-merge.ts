@@ -155,7 +155,7 @@ function askMerge(lost: number, onMerge: () => void): void {
   wrap.dataset.gridMerge = "";
   const cells = `The words in ${lost === 1 ? "1 other cell go" : `${lost} other cells go`}`;
   wrap.innerHTML = `
-    <form class="dialog" role="alertdialog" aria-modal="true" aria-labeledby="grid-merge-title">
+    <form class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="grid-merge-title">
       <div class="dialog-head"><h2 id="grid-merge-title">Merging keeps only the top-left cell's words.</h2></div>
       <p class="dialog-sub">${cells}. ${keyText("undo")} puts them back.</p>
       <div class="dialog-actions">

@@ -76,7 +76,7 @@ export function elsewhereHtml(jobs: readonly ElsewhereJob[]): string {
     )
     .join("");
   return `
-        <section class="landing-elsewhere" aria-labeledby="landing-elsewhere-title">
+        <section class="landing-elsewhere" aria-labelledby="landing-elsewhere-title">
           <h2 class="landing-subtitle" id="landing-elsewhere-title">Shared jobs on other computers</h2>
           <ul class="landing-list is-signed-in" aria-label="Shared jobs on other computers">${rows}
           </ul>
@@ -105,7 +105,7 @@ function behindHtml(dialog: Extract<SuiteDialog, { kind: "behind" }>): string {
   const when = at ? ` (saved ${esc(at)})` : "";
   return `
     <div class="dialog-backdrop" data-suite-dialog>
-      <div class="dialog suite-dialog" role="dialog" aria-modal="true" aria-labeledby="suite-behind-title">
+      <div class="dialog suite-dialog" role="dialog" aria-modal="true" aria-labelledby="suite-behind-title">
         <h2 id="suite-behind-title">${esc(dialog.name)} changed on another computer</h2>
         <p class="dialog-sub">Someone sent a newer save${when} since this computer last had it, and you changed it here too. Plot didn't send your save over theirs. Your changes stay in your file on this computer.</p>
         <div class="dialog-actions">
@@ -128,7 +128,7 @@ function signInHtml(dialog: Extract<SuiteDialog, { kind: "sign-in" }>): string {
   const off = dialog.busy ? "disabled" : "";
   return `
     <div class="dialog-backdrop" data-suite-dialog>
-      <div class="dialog suite-dialog" role="dialog" aria-modal="true" aria-labeledby="suite-sign-in-title">
+      <div class="dialog suite-dialog" role="dialog" aria-modal="true" aria-labelledby="suite-sign-in-title">
         <h2 id="suite-sign-in-title">Sign in</h2>
         <p class="dialog-sub">Use your Kal Voe account. Signed in, you can share jobs in your Survey Projects. Jobs on this computer open either way.</p>
         <div class="suite-oauth" aria-busy="${Boolean(dialog.provider)}">
@@ -174,7 +174,7 @@ function shareHtml(dialog: Extract<SuiteDialog, { kind: "share" }>, projects: re
   const choices = [option("", "Not shared", "Only on this computer."), ...editable.map((project) => option(project.id, project.name, project.role === "owner" ? "You own this Project." : "You can edit in this Project."))].join("");
   return `
     <div class="dialog-backdrop" data-suite-dialog>
-      <div class="dialog suite-dialog" role="dialog" aria-modal="true" aria-labeledby="suite-share-title">
+      <div class="dialog suite-dialog" role="dialog" aria-modal="true" aria-labelledby="suite-share-title">
         <h2 id="suite-share-title">Share ${esc(dialog.name)}</h2>
         <p class="dialog-sub">Pick a Survey Project. Everyone in it sees this job in their Plot.</p>
         <form id="suite-share-form">
@@ -194,7 +194,7 @@ function shareHtml(dialog: Extract<SuiteDialog, { kind: "share" }>, projects: re
 function invitesHtml(part: InvitePart): string {
   const head = `<h3 class="suite-invites-title" id="suite-invites-title">Invite people to ${esc(part.projectName)}</h3>`;
   if (!part.owner) {
-    return `<section class="suite-invites" aria-labeledby="suite-invites-title">${head}<p class="field-hint">Only the Project's owner can invite people. Ask them to add you as owner, or to invite who you need.</p></section>`;
+    return `<section class="suite-invites" aria-labelledby="suite-invites-title">${head}<p class="field-hint">Only the Project's owner can invite people. Ask them to add you as owner, or to invite who you need.</p></section>`;
   }
   const off = part.busy ? "disabled" : "";
   const rows =
@@ -213,7 +213,7 @@ function invitesHtml(part: InvitePart): string {
             )
             .join("");
   return `
-        <section class="suite-invites" aria-labeledby="suite-invites-title">
+        <section class="suite-invites" aria-labelledby="suite-invites-title">
           ${head}
           <form id="suite-invite-form" class="suite-invite-form" novalidate>
             <div class="suite-invite-permission">

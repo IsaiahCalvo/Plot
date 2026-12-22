@@ -86,7 +86,7 @@ export function renderFieldReviewHtml(input: { suggestions: readonly FieldSugges
     : `${count} ready to accept. ${pending} need a choice or must be added by hand.`;
   return `
     <div class="dialog-backdrop" data-field-review>
-      <div class="dialog import-review" role="dialog" aria-modal="true" aria-labeledby="field-review-title">
+      <div class="dialog import-review" role="dialog" aria-modal="true" aria-labelledby="field-review-title">
         <div class="dialog-head">
           <h2 id="field-review-title">Field changes from ${escapeHtml(input.source)}</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-fr-close aria-label="Close">${CLOSE_SVG}</button>

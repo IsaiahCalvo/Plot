@@ -119,7 +119,7 @@ function tagChecks(document: PlotDocument, pages: readonly PageWords[], titles: 
   for (const device of placed) {
     if (rides.has(device.id)) continue;
     const own = pageOf.get(device.placement.kind === "placed" ? device.placement.sheetId : "")!;
-    // Head-end gear is a labeled box on its plan with no bubble (tag ruling, Nov 3): its tag is in the schedules only.
+    // Head-end gear is a labelled box on its plan with no bubble (tag ruling, Nov 3): its tag is in the schedules only.
     if (!isHeadEnd(document, device) && !pageHolds(pages[own], device.name)) notOnPlan.push(device.name);
     // An Existing Device is shown on its plan and kept off every schedule (device-status.ts), so its plan is its only page.
     // The GC's hand-hole is the GC's to buy: its plan and the Legend's Site Work count are its only pages (site-work.ts).

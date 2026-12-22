@@ -88,7 +88,7 @@ export function openWallPhotoTrace(doc: PlotDocument, closetKey: string, run: Ru
   root.className = "dialog-backdrop wpt-backdrop";
   root.dataset.wallPhotoTrace = closetKey;
   root.innerHTML = `
-    <div class="dialog wpt" role="dialog" aria-modal="true" aria-labeledby="wpt-title">
+    <div class="dialog wpt" role="dialog" aria-modal="true" aria-labelledby="wpt-title">
       <div class="dialog-head">
         <h2 id="wpt-title">Trace the wall: ${esc(found.name)}</h2>
         <button type="button" class="p-btn is-icon dialog-x" data-wpt-cancel aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>

@@ -80,7 +80,7 @@ export function openTextCase(): void {
   }
   const radio = (key: TextCase, label: string) => `<label><input type="radio" name="tt-case" value="${key}" ${key === lastCase ? "checked" : ""} /> ${esc(label)}</label>`;
   const dialog = showDialog(`
-    <div class="dialog qselect tt-dialog" role="dialog" aria-modal="true" aria-labeledby="tt-case-title">
+    <div class="dialog qselect tt-dialog" role="dialog" aria-modal="true" aria-labelledby="tt-case-title">
       <h2 id="tt-case-title">Change case</h2>
       <p class="tt-scope">${shapes.length === 1 ? "The box you picked" : `The ${shapes.length} boxes you picked`}</p>
       <fieldset class="qselect-how tt-stack"><legend>Change the words to</legend>${TEXT_CASES.map((c) => radio(c.key, c.label)).join("")}</fieldset>
@@ -138,7 +138,7 @@ export function openTextCount(): void {
   const field = (name: string, label: string, kind: string, value: string, hint = "") =>
     `<label>${label}<input data-tt="${name}" data-kind="${kind}" value="${esc(value)}" spellcheck="false" autocomplete="off" ${hint ? `placeholder="${esc(hint)}"` : ""} aria-label="${label}" /></label>`;
   const dialog = showDialog(`
-    <div class="dialog qselect tt-dialog" role="dialog" aria-modal="true" aria-labeledby="tt-count-title">
+    <div class="dialog qselect tt-dialog" role="dialog" aria-modal="true" aria-labelledby="tt-count-title">
       <h2 id="tt-count-title">Number text boxes</h2>
       <p class="tt-scope">${shapes.length === 1 ? "The box you picked" : `The ${shapes.length} boxes you picked`}</p>
       <fieldset class="qselect-how tt-stack"><legend>Order</legend>${ORDERS.map(([key, label]) => radio("tt-order", key, label, key === f.order)).join("")}</fieldset>

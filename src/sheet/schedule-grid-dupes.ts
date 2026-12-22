@@ -36,7 +36,7 @@ export function askRemoveDuplicates(columns: readonly string[], onOk: (cols: num
   wrap.className = "dialog-backdrop";
   wrap.dataset.gridDupes = "";
   wrap.innerHTML = `
-    <form class="dialog sc-paste-special" role="dialog" aria-modal="true" aria-labeledby="grid-dupes-title">
+    <form class="dialog sc-paste-special" role="dialog" aria-modal="true" aria-labelledby="grid-dupes-title">
       <div class="dialog-head"><h2 id="grid-dupes-title">Remove Duplicates</h2></div>
       <p>To delete duplicate values, select one or more columns that contain duplicates.</p>
       <div class="dialog-actions sc-dupes-all" style="justify-content: flex-start">

@@ -11,7 +11,7 @@ import { planHomeTop } from "./wiring-home-plan.ts";
 import type { CableSpec, TypicalSpec } from "./types.ts";
 
 /**
- * The wiring diagram of a typical, Schneider style: labeled home runs from
+ * The wiring diagram of a typical, Schneider style: labelled home runs from
  * the top, a dashed junction box, pass-through strips, and a fan-out to each
  * device's terminals. Every band height is SE-011's (se011.ts). Returns
  * geometry plus the wire segments per net so tests can prove nothing crosses.

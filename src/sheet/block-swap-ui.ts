@@ -85,7 +85,7 @@ export function openChangeBlock(pick: readonly PickItem[] = currentItems()): voi
   dialog.className = "dialog-backdrop";
   dialog.dataset.changeBlock = "";
   dialog.innerHTML = `
-    <div class="dialog qselect" role="dialog" aria-modal="true" aria-labeledby="change-block-title">
+    <div class="dialog qselect" role="dialog" aria-modal="true" aria-labelledby="change-block-title">
       <h2 id="change-block-title">Change Block</h2>
       <p>${keep}</p>
       <label>Change to<select data-cb-block aria-label="Change to">${options}</select></label>

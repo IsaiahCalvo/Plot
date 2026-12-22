@@ -77,7 +77,7 @@ export const HEAD_END_V10: TypicalSpec = {
     { cable: "GND", from: { part: "AMP", lands: ["GND"] }, drops: [] },
     { cable: "AC", from: { part: "AMP", lands: ["AC"] }, drops: [] },
   ],
-  // Head-end cables are labeled by rack and port, as Schneider labels panel cables (SEC-M01: yy-access control board, zz-port number).
+  // Head-end cables are labelled by rack and port, as Schneider labels panel cables (SEC-M01: yy-access control board, zz-port number).
   labelLegend: ["Cable Label:", "yy-Rack Number", "zz-Port Number"],
   notes: {
     heading: "Notes:",

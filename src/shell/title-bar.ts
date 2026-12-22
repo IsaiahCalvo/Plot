@@ -73,7 +73,7 @@ export function renderSaveStateHtml(): string {
     ? `<div class="save-details-actions"><button type="button" class="save-retry" data-save-retry>Retry</button></div>`
     : "";
   const details = open
-    ? `<div class="save-details" id="save-details" role="dialog" aria-label="Save status details" aria-labeledby="save-details-title"><div class="save-details-head"><h2 class="save-details-title" id="save-details-title">Save status details</h2><button type="button" class="p-btn is-icon save-details-close" data-save-close aria-label="Close">${icon("x", 14)}</button></div><div class="save-details-body"><div class="save-details-status">${shape}<span class="save-details-word">${escapeAttr(word)}</span></div><p class="save-details-why">${escapeAttr(why)}</p>${actions}</div></div>`
+    ? `<div class="save-details" id="save-details" role="dialog" aria-label="Save status details" aria-labelledby="save-details-title"><div class="save-details-head"><h2 class="save-details-title" id="save-details-title">Save status details</h2><button type="button" class="p-btn is-icon save-details-close" data-save-close aria-label="Close">${icon("x", 14)}</button></div><div class="save-details-body"><div class="save-details-status">${shape}<span class="save-details-word">${escapeAttr(word)}</span></div><p class="save-details-why">${escapeAttr(why)}</p>${actions}</div></div>`
     : "";
   return slot(
     "save",

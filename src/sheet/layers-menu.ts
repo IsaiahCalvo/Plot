@@ -157,7 +157,7 @@ function opacityHtml(layerId: string, layers: Parameters<typeof layerOpacity>[0]
   return `<div class="layer-opacity" data-layer-opacity-row>
       <span class="layer-opacity-label" id="layer-opacity-label">Opacity</span>
       <div class="pp-slider">
-        <input type="range" min="0" max="100" step="5" value="${value}" data-layer-opacity aria-labeledby="layer-opacity-label" aria-valuetext="${value}%" style="--fill-pct:${value}%" />
+        <input type="range" min="0" max="100" step="5" value="${value}" data-layer-opacity aria-labelledby="layer-opacity-label" aria-valuetext="${value}%" style="--fill-pct:${value}%" />
         <output class="pp-slider-value num" data-layer-opacity-value>${value}%</output>
       </div>
     </div>`;
@@ -205,7 +205,7 @@ export function openDeleteLayer(layerId: string): void {
   host.className = "dialog-backdrop";
   host.dataset.layerDelete = "";
   host.innerHTML = `
-    <form class="dialog layer-delete" role="dialog" aria-modal="true" aria-labeledby="layer-delete-title">
+    <form class="dialog layer-delete" role="dialog" aria-modal="true" aria-labelledby="layer-delete-title">
       <div class="dialog-head"><h2 id="layer-delete-title">Delete ${esc(layer.name)}?</h2></div>
       <p class="dialog-sub">It holds ${things}. Where should ${count === 1 ? "it" : "they"} go?</p>
       <div class="p-seg" role="radiogroup" aria-label="Its things">

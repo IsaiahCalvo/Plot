@@ -94,7 +94,7 @@ export function newBlockDialogHtml(document: PlotDocument, editing?: Block): str
     // Its Devices keep their tags and spots; the tag prefix and Typical stay as they are.
     return `
     <div class="dialog-backdrop" data-block-new-dialog data-block-edit="${esc(editing.id)}">
-      <form class="dialog block-new-dialog" role="dialog" aria-modal="true" aria-labeledby="block-new-title" novalidate>
+      <form class="dialog block-new-dialog" role="dialog" aria-modal="true" aria-labelledby="block-new-title" novalidate>
         <div class="dialog-head">
           <h2 id="block-new-title">Edit Block</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-block-new-cancel aria-label="Close">${icon("x", 16)}</button>
@@ -122,7 +122,7 @@ export function newBlockDialogHtml(document: PlotDocument, editing?: Block): str
     .join("");
   return `
     <div class="dialog-backdrop" data-block-new-dialog>
-      <form class="dialog block-new-dialog" role="dialog" aria-modal="true" aria-labeledby="block-new-title" novalidate>
+      <form class="dialog block-new-dialog" role="dialog" aria-modal="true" aria-labelledby="block-new-title" novalidate>
         <div class="dialog-head">
           <h2 id="block-new-title">New Block</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-block-new-cancel aria-label="Close">${icon("x", 16)}</button>

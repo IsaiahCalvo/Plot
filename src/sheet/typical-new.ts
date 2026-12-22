@@ -213,7 +213,7 @@ export function newTypicalDialogHtml(): string {
   const doc = typicalsDocument();
   return `
     <div class="dialog-backdrop" data-tn-dialog>
-      <form class="dialog tn-dialog" role="dialog" aria-modal="true" aria-labeledby="tn-title" novalidate>
+      <form class="dialog tn-dialog" role="dialog" aria-modal="true" aria-labelledby="tn-title" novalidate>
         <div class="dialog-head">
           <h2 id="tn-title">New Typical</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-tn-cancel aria-label="Close">${icon("x", 16)}</button>

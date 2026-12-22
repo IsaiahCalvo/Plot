@@ -383,7 +383,7 @@ type FilterPopoverInput = {
  */
 export function filterPopoverHtml(input: FilterPopoverInput): string {
   const section = (id: string, title: string, hint: string, body: string) =>
-    `<section class="home-filter-section" aria-labeledby="home-filter-${id}"><h3 id="home-filter-${id}" class="home-filter-heading">${title}</h3><p class="home-filter-hint">${hint}</p>${body}</section>`;
+    `<section class="home-filter-section" aria-labelledby="home-filter-${id}"><h3 id="home-filter-${id}" class="home-filter-heading">${title}</h3><p class="home-filter-hint">${hint}</p>${body}</section>`;
   // Survey's options (homeLibrary.css .home-filter__option): the input kept for the keyboard and screen
   // readers, and a drawn 16px mark beside it (a round dot for a pick, a tick for a tick box), the words
   // 12px with an optional 11px hint under them.
