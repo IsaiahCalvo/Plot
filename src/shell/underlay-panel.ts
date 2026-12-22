@@ -173,8 +173,8 @@ export function underlayMoreHtml(sheet: Sheet): string {
     ${ppKit.row("Position", `<button type="button" class="p-btn" data-move-plan title="Slide the plan in its frame; everything on an unlocked Layer goes with it" ${off}>Move plan</button>`)}
     ${ppKit.row("Lock", planLockButton(sheet, off))}
     ${ppKit.row("Crop", cropButtons(sheet, off))}
-    ${underlayDisplayOf(sheet.viewport.underlay).tone === "faded" ? ppKit.row("Contrast", `<button type="button" class="pp-btn pp-btn-inline" data-underlay-levels-auto title="Measure the plan's own line tone again, over the part that shows, and set Contrast from it" ${off}>Set from plan</button>`) : ""}
     ${parts.contrast}
+    ${underlayDisplayOf(sheet.viewport.underlay).tone === "faded" ? ppKit.row("", `<button type="button" class="pp-btn pp-btn-inline" data-underlay-levels-auto title="Measure the plan's own line tone again, over the part that shows, and set Contrast from it" ${off}>Set from plan</button>`) : ""}
     ${weightRow(sheet, off)}
     ${scanRow(sheet, off)}
     ${eraseRows(sheet, off)}

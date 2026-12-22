@@ -215,18 +215,6 @@ export type DeskCamera = {
   fitted?: boolean;
 };
 
-type CalibrateSession = {
-  sheetId: string;
-  step: "a" | "b" | "length";
-  a: ScalePoint | null;
-  b: ScalePoint | null;
-  length: string;
-  applyKind: "thisPage" | "allPages" | "range";
-  rangeFrom: string;
-  rangeTo: string;
-  error: string;
-};
-
 const cameras = new Map<string, DeskCamera>();
 const fitFurnitureUndo = new WeakMap<Element, () => void>();
 const visualFits = new Map<string, { base: ViewportCam; cam: ViewportCam }>();
@@ -303,7 +291,6 @@ function layoutMoved(sheetId: string): boolean {
   const was = cameraLayouts.get(sheetId);
   return was !== undefined && was !== layoutNow();
 }
-let calibrateSession: CalibrateSession | null = null;
 
 /**
  * The whole set view (docs/ui/whole-set/DESIGN.md) pins the desk's paper onto
@@ -451,6 +438,8 @@ export function forgetDeskViews(): void {
   workCams.clear();
   viewCenters.clear();
   cameraLayouts.clear();
+  // A half-done calibrate too: its card stood on the next job's Page of the same id.
+  clearCalibrate();
 }
 
 /**
@@ -656,6 +645,8 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
   }
   for (const id of visualFits.keys()) if (id !== input.sheet.id || input.focus !== "viewport") visualFits.delete(id);
   if (input.focus !== "viewport") {
+    // Calibrate works in the Viewport: Done, or a click off it, ends a half-done one.
+    clearCalibrate();
     // The main view keeps the zoom and pan he set inside it when he leaves, as
     // an AutoCAD viewport does (Isaiah, 2026-10-20: "that is one of the main
     // reasons for the viewport"). The printed scale stays the one he set; only
@@ -2879,7 +2870,7 @@ export function bindDesk(input: {
       if (insideFrame(event.clientX, event.clientY) || event.target.closest("[data-viewport]")) {
         return;
       }
-      if (currentDrawSession() || calibrate.session || calibrateSession || input.pendingBlockId || input.pendingMarkerNoteId) {
+      if (currentDrawSession() || calibrate.session || input.pendingBlockId || input.pendingMarkerNoteId) {
         return;
       }
       leavePress = { id: event.pointerId, x: event.clientX, y: event.clientY };
@@ -3128,12 +3119,8 @@ export function bindDesk(input: {
         input.onPlaceMarker?.();
         return;
       }
-      if (calibrateSession?.sheetId === sheet.id) {
-        event.preventDefault();
-        clearCalibrate(sheet.id);
-        input.onFocus("viewport");
-        return;
-      }
+      // Calibrate, two points or the length: the window's handler ends it, from here or from the Length field.
+      if (calibrate.session) return;
       // Placing, or a tool still armed: this Esc stops that and the Viewport
       // keeps its zoom; the window's handler does it (round 7 review).
       if (input.pendingBlockId || (input.tool ?? "select") !== "select" || (input.focus === "viewport" && (pickedNow.get()?.kind ?? "none") !== "none")) {

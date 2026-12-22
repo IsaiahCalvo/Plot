@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { viewLockedOn } from "../src/sheet/desk.ts";
+import { forgetDeskViews, viewLockedOn } from "../src/sheet/desk.ts";
+import { calibrate, startCalibrate } from "../src/sheet/calibrate-ui.ts";
 import { setLiveViewport } from "../src/sheet/live-viewport.ts";
 import { describe, expect, it, vi } from "vitest";
 import { applyAction, createProject, encodeUnderlayBytes, type PlotAction, type PlotDocument } from "../src/document/index.ts";
@@ -84,5 +85,22 @@ describe("an added view on a Page whose main view is locked", () => {
       setLiveViewport(null);
     }
     expect(readFileSync("src/main.ts", "utf8")).toContain("!viewCommits(sheet) || liveExtraViewport(sheet)) return null;");
+  });
+});
+
+/** KAL-972: Escape left "Click the second point" up, Done did too, and the card then stood on the next job's Page. */
+describe("a half-done Calibrate Drawing Scale", () => {
+  it("goes when another job opens, whose Pages have the same ids", () => {
+    startCalibrate("B1");
+    forgetDeskViews();
+    expect(calibrate.session).toBeNull();
+  });
+
+  it("ends on Escape, from the desk or its Length field, before the Viewport is left", () => {
+    const main = readFileSync("src/main.ts", "utf8");
+    expect(main).toMatch(/event\.key === "Escape" && event\.code !== LEAVE_MODE_CODE && calibrate\.session\) \{\s*event\.preventDefault\(\);\s*clearCalibrate\(\);/);
+    expect(main).toMatch(/function forgetJobViews\(\): void \{\s*forgetDeskViews\(\);\s*resetDrawSession\(\);\s*state\.tool = "select";/);
+    // One session, the shared one: the desk used to ask a copy that nothing ever set.
+    expect(readFileSync("src/sheet/desk.ts", "utf8")).not.toMatch(/\bcalibrateSession\b/);
   });
 });

@@ -69,6 +69,7 @@ import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
 import { fieldAtRest, installFieldRest, showSavedInFieldAtRest } from "./shell/field-rest.ts";
 import { installRevisionList } from "./shell/revisions-list.ts";
 import { NOTES_ROOM_IN } from "./sheet/notes-spot.ts";
+import { calibrate, clearCalibrate } from "./sheet/calibrate-ui.ts";
 import { deskScaleLabel, liveCamFor, liveExtraViewport, liveViewScaleLabel, nearestStandardScale } from "./sheet/live-viewport.ts";
 import { forgetNotesSettle, giveUpNotesSettle, notesAwaitSettle, pickNotesCorner, settleNotesSpot } from "./sheet/notes-settle.ts";
 import { GENERAL_NOTES_WIDTH_IN } from "./document/general-notes.ts";
@@ -10957,6 +10958,12 @@ function bindGlobalKeys(): void {
     }
     // One Esc, one step back (round 7 review): placing or a tool stops first and
     // the Viewport keeps its zoom; the next Esc leaves the Viewport.
+    if (event.key === "Escape" && event.code !== LEAVE_MODE_CODE && calibrate.session) {
+      event.preventDefault();
+      clearCalibrate();
+      render();
+      return;
+    }
     if (event.key === "Escape" && event.code !== LEAVE_MODE_CODE && state.pendingBlockId) {
       event.preventDefault();
       state.pendingBlockId = null;
@@ -11000,6 +11007,7 @@ function bindGlobalKeys(): void {
       event.preventDefault();
       if (state.focus === "viewport") dropPlanPick();
       resetDrawSession();
+      clearCalibrate();
       state.pendingBlockId = null;
       state.focus = "sheet";
       state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
@@ -11475,10 +11483,13 @@ function landKeysOnJob(isNew: boolean): void {
 /**
  * What the desk remembers per Sheet (zoom, Viewport view, where the notes were
  * measured) is kept by Sheet id, and every job has the same ids: forget it when
- * another job opens.
+ * another job opens. A half-done draw or crop goes with it: its first point
+ * was on the other job's Page.
  */
 function forgetJobViews(): void {
   forgetDeskViews();
+  resetDrawSession();
+  state.tool = "select";
   forgetNotesSettle();
 }
 
