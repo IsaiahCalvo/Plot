@@ -42,25 +42,43 @@ const defaultCall: SuiteCall = (name, body) => suiteFunction(name, body);
 const problem = (value: unknown): value is DriveProblem => Boolean(value) && typeof (value as DriveProblem).error === "string";
 export const needsConnect = (error: unknown): boolean => error instanceof GoogleDriveError && (error.code === "not_connected" || error.code === "reconnect");
 
+const OFFLINE = "Could not reach Google Drive. Check your connection.";
+
 async function driveCall<T>(action: string, body: Record<string, unknown> = {}, call: SuiteCall = defaultCall): Promise<T | DriveProblem> {
   try {
     const { data, error } = await call(DRIVE_FUNCTION, { action, ...body });
     if (!error) return (data ?? {}) as T;
+    // supabase-js hands a dropped connection back as an error, not a throw.
+    if ((error as { name?: string }).name === "FunctionsFetchError") return { error: OFFLINE };
     const context = (error as { context?: { json?: () => Promise<unknown> } }).context;
     const answer = await context?.json?.().catch(() => null) as { error?: unknown; code?: unknown } | null | undefined;
+    if (answer?.error === "unauthorized") return { error: "Your Plot sign-in has ended. Sign in again.", code: "signed_out" };
     if (answer && typeof answer.error === "string") {
       return { error: answer.error.replace(/\bSurvey\b/g, "Plot"), ...(typeof answer.code === "string" ? { code: answer.code } : {}) };
     }
     return { error: "Google Drive hit a problem. Try again in a moment." };
   } catch {
-    return { error: "Could not reach Google Drive. Check your connection." };
+    return { error: OFFLINE };
   }
+}
+
+export type GoogleLink = { connected: boolean; email: string | null };
+
+/** The account's Google link, or null when the server could not be asked. */
+export async function googleLink(call: SuiteCall = defaultCall): Promise<GoogleLink | null> {
+  const status = await driveCall<{ google?: { connected?: boolean; email?: string | null } }>("status", { provider: "google" }, call);
+  return problem(status) ? null : { connected: Boolean(status.google?.connected), email: status.google?.email || null };
 }
 
 /** True or false once the server answers; null when it could not be asked. */
 export async function googleConnected(call: SuiteCall = defaultCall): Promise<boolean | null> {
-  const status = await driveCall<{ google?: { connected?: boolean } }>("status", { provider: "google" }, call);
-  return problem(status) ? null : Boolean(status.google?.connected);
+  return (await googleLink(call))?.connected ?? null;
+}
+
+/** End the Google Drive link on the account, for every app. */
+export async function unlinkGoogle(call: SuiteCall = defaultCall): Promise<void> {
+  const off = await driveCall("disconnect", { provider: "google" }, call);
+  if (problem(off)) throw new GoogleDriveError(off.error, off.code ?? null);
 }
 
 function readClaim(since: number): string | null {
@@ -70,6 +88,18 @@ function readClaim(since: number): string | null {
       && claim.at >= since - 1000 && Date.now() - claim.at < CLAIM_FRESH_MS) return claim.code;
   } catch { /* Storage off. */ }
   return null;
+}
+
+/** What the finish page said when the sign-in did not work out, or null. */
+function refused(since: number): string | null {
+  try {
+    const result = JSON.parse(localStorage.getItem(CLAIM_RESULT_KEY) ?? "null") as { provider?: unknown; cancelled?: unknown; result?: unknown; at?: unknown } | null;
+    if (result?.provider !== "google" || typeof result.at !== "number" || result.at < since - 1000 || result.cancelled !== true) return null;
+    localStorage.removeItem(CLAIM_RESULT_KEY);
+    if (result.result === "no_access") return "Google was not connected: Plot needs permission to open and save your files.";
+    if (result.result === "cancelled") return "Google was not connected: you stopped before saying yes.";
+  } catch { return null; /* Storage off. */ }
+  return "Google sign-in did not finish. Try again.";
 }
 
 function finishClaim(ok: boolean): void {
@@ -94,8 +124,14 @@ export async function connectGoogle(tab: Window, { stopped = (): boolean => fals
     await new Promise((resolve) => setTimeout(resolve, 2000));
     if (stopped()) throw new GoogleDriveError("Google sign-in was closed. Try again.");
     const code = readClaim(started);
-    if (!code) continue;
+    if (!code) {
+      const ended = refused(started);
+      if (ended) throw new GoogleDriveError(ended);
+      continue;
+    }
     const claimed = await driveCall("claim", { provider: "google", code }, call);
+    // The connection dropped: the code stays good, so the next round tries it again.
+    if (problem(claimed) && claimed.error === OFFLINE) continue;
     finishClaim(!problem(claimed));
     if (problem(claimed)) throw new GoogleDriveError(claimed.error, claimed.code ?? null);
     return;
@@ -110,10 +146,23 @@ async function token(call: SuiteCall = defaultCall): Promise<string> {
   return answer.accessToken;
 }
 
-async function googleJson<T>(response: Response, what: string): Promise<T> {
+/** One Google call. A failure throws in words that say what to do about it. */
+async function google(fetchImpl: typeof fetch, url: string | URL, init: RequestInit, failed: string): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetchImpl(url, { ...init, redirect: "error" });
+  } catch {
+    throw new GoogleDriveError(OFFLINE);
+  }
+  if (response.ok) return response;
   if (response.status === 401) throw new GoogleDriveError("Google needs you to connect again.", "reconnect");
-  if (!response.ok) throw new GoogleDriveError(`Google Drive did not ${what} (${response.status}).`);
-  return response.json() as Promise<T>;
+  const body = await response.json().catch(() => null) as { error?: { errors?: { reason?: string }[] } } | null;
+  const reason = body?.error?.errors?.[0]?.reason ?? "";
+  if (reason === "storageQuotaExceeded") throw new GoogleDriveError("Your Google Drive is full. Free some space and try again.");
+  if (response.status === 429 || /rateLimitExceeded/i.test(reason)) throw new GoogleDriveError("Google Drive is busy. Try again in a moment.");
+  if (response.status === 404) throw new GoogleDriveError("That file was moved or deleted.");
+  if (reason === "exportSizeLimitExceeded") throw new GoogleDriveError("That Google Sheet is too large to bring in. Download it from Google Drive and choose it from this device.");
+  throw new GoogleDriveError(`${failed} Try again in a moment.`);
 }
 
 /** Files Plot opens (plans, Visio, Excel, Google Sheets, job packages), newest first, as the suite's apps can see them. */
@@ -129,7 +178,8 @@ export async function listGoogleFiles(cursor?: string, { call = defaultCall, fet
     supportsAllDrives: "true",
     ...(cursor ? { pageToken: cursor } : {}),
   }).toString();
-  const page = await googleJson<{ files?: GoogleFile[]; nextPageToken?: string }>(await fetchImpl(url, { headers: { Authorization: `Bearer ${access}` }, redirect: "error" }), "list your files");
+  const answer = await google(fetchImpl, url, { headers: { Authorization: `Bearer ${access}` } }, "Could not list your Google Drive files.");
+  const page = await answer.json() as { files?: GoogleFile[]; nextPageToken?: string };
   const opens = /\.(pdf|vsdx|xlsx|xls|csv|kvjob)$/i;
   return { files: (page.files ?? []).filter((file) => file.mimeType === SHEET_TYPE || opens.test(file.name)), cursor: page.nextPageToken };
 }
@@ -139,14 +189,34 @@ export async function downloadGoogleFile(file: GoogleFile, { call = defaultCall,
   const access = await token(call);
   const sheet = file.mimeType === SHEET_TYPE;
   const url = `${FILES}/${encodeURIComponent(file.id)}${sheet ? `/export?mimeType=${encodeURIComponent(XLSX_TYPE)}` : "?alt=media&supportsAllDrives=true"}`;
-  const response = await fetchImpl(url, { headers: { Authorization: `Bearer ${access}` }, redirect: "error" });
-  if (response.status === 401) throw new GoogleDriveError("Google needs you to connect again.", "reconnect");
-  if (!response.ok) throw new GoogleDriveError("Plot couldn't download that Google Drive file.");
-  const blob = await response.blob();
+  const response = await google(fetchImpl, url, { headers: { Authorization: `Bearer ${access}` } }, "Could not download that Google Drive file.");
+  const blob = await response.blob().catch(() => { throw new GoogleDriveError(OFFLINE); });
   return new File([blob], sheet ? `${file.name}.xlsx` : file.name, { type: sheet ? XLSX_TYPE : blob.type });
 }
 
 const quoted = (text: string) => `'${text.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
+
+/**
+ * `name`, or "Name 1.pdf", "Name 2.pdf"... when the folder already has it.
+ * Google keeps two files with one name side by side; OneDrive numbers the
+ * second one, so Plot does the same here, as Survey and Walkthru do.
+ */
+async function freeName(access: string, folder: string, name: string, fetchImpl: typeof fetch): Promise<string> {
+  const dot = name.lastIndexOf(".");
+  const stem = dot > 0 ? name.slice(0, dot) : name;
+  const ending = dot > 0 ? name.slice(dot) : "";
+  const list = new URL(FILES);
+  list.search = new URLSearchParams({
+    q: `name contains ${quoted(stem)} and ${quoted(folder)} in parents and trashed = false`,
+    fields: "files(name)", spaces: "drive", pageSize: "1000",
+  }).toString();
+  const answer = await google(fetchImpl, list, { headers: { Authorization: `Bearer ${access}` } }, "Google Drive did not answer.");
+  const found = await answer.json() as { files?: { name?: string }[] };
+  const taken = new Set((found.files ?? []).map((file) => String(file.name).toLowerCase()));
+  let free = name;
+  for (let n = 1; taken.has(free.toLowerCase()); n += 1) free = `${stem} ${n}${ending}`;
+  return free;
+}
 
 async function folderId(access: string, name: string, fetchImpl: typeof fetch): Promise<string> {
   const auth = { Authorization: `Bearer ${access}` };
@@ -155,13 +225,13 @@ async function folderId(access: string, name: string, fetchImpl: typeof fetch): 
     q: `name = ${quoted(name)} and mimeType = '${FOLDER_TYPE}' and 'root' in parents and trashed = false`,
     fields: "files(id)", spaces: "drive", pageSize: "1",
   }).toString();
-  const found = await googleJson<{ files?: { id?: string }[] }>(await fetchImpl(find, { headers: auth, redirect: "error" }), "answer");
+  const found = await (await google(fetchImpl, find, { headers: auth }, "Google Drive did not answer.")).json() as { files?: { id?: string }[] };
   const id = found.files?.[0]?.id;
   if (id) return id;
-  const made = await googleJson<{ id?: string }>(await fetchImpl(`${FILES}?fields=id`, {
+  const made = await (await google(fetchImpl, `${FILES}?fields=id`, {
     method: "POST", headers: { ...auth, "Content-Type": "application/json" },
-    body: JSON.stringify({ name, mimeType: FOLDER_TYPE, parents: ["root"] }), redirect: "error",
-  }), "make the folder");
+    body: JSON.stringify({ name, mimeType: FOLDER_TYPE, parents: ["root"] }),
+  }, "Google Drive did not make the folder.")).json() as { id?: string };
   if (!made.id) throw new GoogleDriveError("Google Drive did not make the folder.");
   return made.id;
 }
@@ -170,20 +240,19 @@ async function folderId(access: string, name: string, fetchImpl: typeof fetch): 
 export async function saveToGoogleDrive(blob: Blob, name: string, { folderName = GOOGLE_SAVE_FOLDER, call = defaultCall, fetchImpl = fetch } = {}): Promise<GoogleSaved> {
   const access = await token(call);
   const folder = await folderId(access, folderName, fetchImpl);
+  const free = await freeName(access, folder, name, fetchImpl);
   const type = blob.type || "application/octet-stream";
-  const start = await fetchImpl(`${UPLOAD}?uploadType=resumable&fields=id,name,webViewLink`, {
+  const start = await google(fetchImpl, `${UPLOAD}?uploadType=resumable&fields=id,name,webViewLink`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${access}`, "Content-Type": "application/json; charset=UTF-8",
       "X-Upload-Content-Type": type, "X-Upload-Content-Length": String(blob.size),
     },
-    body: JSON.stringify({ name, parents: [folder], mimeType: type }),
-    redirect: "error",
-  });
-  if (start.status === 401) throw new GoogleDriveError("Google needs you to connect again.", "reconnect");
-  const upload = start.ok ? start.headers.get("Location") : null;
-  if (!upload || !upload.startsWith("https://www.googleapis.com/")) throw new GoogleDriveError(`Google Drive did not start the upload${start.ok ? "" : ` (${start.status})`}.`);
-  const saved = await googleJson<{ name?: string; webViewLink?: string }>(
-    await fetchImpl(upload, { method: "PUT", headers: { "Content-Type": type }, body: blob, redirect: "error" }), "take the file");
-  return { name: saved.name || name, webViewLink: saved.webViewLink ?? null, folder: folderName };
+    body: JSON.stringify({ name: free, parents: [folder], mimeType: type }),
+  }, "Google Drive did not start the upload.");
+  const upload = start.headers.get("Location");
+  if (!upload || !upload.startsWith("https://www.googleapis.com/")) throw new GoogleDriveError("Google Drive did not start the upload. Try again in a moment.");
+  const sent = await google(fetchImpl, upload, { method: "PUT", headers: { "Content-Type": type }, body: blob }, "Google Drive did not take the file.");
+  const saved = await sent.json() as { name?: string; webViewLink?: string };
+  return { name: saved.name || free, webViewLink: saved.webViewLink ?? null, folder: folderName };
 }

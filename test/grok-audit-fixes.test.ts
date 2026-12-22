@@ -91,6 +91,10 @@ describe("Plot Grok audit regressions", () => {
     expect(html).toContain('data-phone-schedule="patching"');
     expect(html).toContain("data-phone-export-pdf");
   });
+
+  it("gives phone users a way to Settings from the File drawer (#814)", () => {
+    expect(renderPhoneFileDrawerHtml({ document: project })).toContain("data-phone-settings");
+  });
 });
 
 it("releases only the schedule grid whose host is removed (#789)", async () => {

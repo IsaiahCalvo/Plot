@@ -135,6 +135,7 @@ export function renderPhoneFileDrawerHtml(input: { document: PlotDocument; openF
         <button type="button" class="phone-row" data-show-pane="markups">${icon("annotations", 20)}<span class="phone-row-text"><b>Annotations</b><span>Everything drawn on this Page</span></span></button>
         ${row("New / Import", "folderPlus", "[data-empty-create]", "Start a Document or Project, or bring in a file")}
         ${row("Open another Document", "folder", "[data-open-another]", "Any Document you saved")}
+        <button type="button" class="phone-row" data-phone-settings aria-haspopup="dialog">${icon("settings", 20)}<span class="phone-row-text"><b>Settings</b><span>Appearance, drawing and your account</span></span></button>
         ${row("About Plot", "info", "[data-open-about]", "Credits and licenses")}
       </div>
     </aside>`;

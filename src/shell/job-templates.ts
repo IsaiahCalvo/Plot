@@ -5,6 +5,7 @@ import { openSaveJobTemplate } from "./job-template-save.ts";
 import { icon } from "./icons.ts";
 import { homeListSkeletonHtml, skeletonBlockHtml, skeletonHtml, skeletonWidth } from "./skeleton.ts";
 import { fillHomePreviews, previewSlotHtml } from "./home-preview.ts";
+import { homeEmptyStateHtml } from "./home-docs.ts";
 import { filterHomeRows, homeCount, homeListHeadHtml } from "./home-library.ts";
 
 function escapeHtml(value: string): string {
@@ -132,7 +133,7 @@ export function homeTemplatesHtml(picked: string | null = homePicked): string {
   const list = !start.loaded
     ? homeListSkeletonHtml(3, "Loading Templates…")
     : start.failed ? `<div class="home-pad"><p role="alert">${escapeHtml(start.failed)}</p><button type="button" class="p-btn" data-home-retry-templates>Try again</button></div>`
-      : start.rows.length === 0 ? '<p class="landing-empty-note home-pad">No templates yet. New template starts a job you set up and save as a template.</p>'
+      : start.rows.length === 0 ? homeEmptyStateHtml({ glyph: "sTemplate", line: "No templates yet", description: "New template starts a job you set up and save as a template.", pad: 48 })
         : `<ul class="home-list home-templates-list" aria-label="Job Templates">
             ${start.rows.map((row) => `<li data-library-entry="${escapeHtml(templateCategory(row))}" data-library-search="${escapeHtml(`${row.name} ${templateCategory(row)}`.toLowerCase())}" data-home-template-name="${escapeHtml(row.name.toLowerCase())}">
               <button type="button" class="home-list-row" data-home-template-pick="${escapeHtml(row.name)}" ${row.name === chosen?.name ? 'aria-current="true"' : ""}>

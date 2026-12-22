@@ -41,7 +41,7 @@ import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { openSaveJobTemplate } from "./shell/job-template-save.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTemplateStartHtml, pickedJobTemplate, pickHomeTemplate, homePickedTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
 import { projectDropListHtml, readProjectOrder, writeProjectOrder } from "./shell/home.ts";
-import { accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
+import { homeCount, accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
 import { listProjectMembers } from "./suite/suite-account.ts";
 import { docName, editedDate, formatSize, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
 import { bindSwipeRows, isPhone as isPhoneHome, openDetailsSheet, pushBackLayer, showMenuHtml, type SwipeAction } from "./shell/home-phone.ts";
@@ -83,7 +83,7 @@ import { selectionSheetId } from "./document/select.ts";
 import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
 import { reachOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
 import { jsonBody } from "./document/save-body.ts";
-import { openedRevision, blocksEdits, closed as guardClosed, configureSaveGuard, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError } from "./shell/save-guard.ts";
+import { openedRevision, blocksEdits, closed as guardClosed, configureSaveGuard, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError, typingNotSaved } from "./shell/save-guard.ts";
 import {
   applyBatchWithHistory,
   createHistory,
@@ -111,6 +111,7 @@ import {
   setPlainScale,
   saveState,
   setHostedSaveWord,
+  sharedSaveWord,
   selection,
   selectItems as selectItemsSlot,
   setArrowheads,
@@ -276,7 +277,7 @@ import {
 } from "./sheet/schedule-ui.ts";
 import { closeRailLayers, openWindowKey } from "./shell/rail-more.ts";
 import { bindAreaFilter } from "./sheet/area-filter-pick.ts";
-import { mountScheduleGrid, refreshScheduleGrid, setScheduleColumnWidths, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
+import { finishScheduleTyping, mountScheduleGrid, refreshScheduleGrid, setScheduleColumnWidths, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
 import { scheduleDockEdgeHtml } from "./sheet/schedule-dock.ts";
 import { openImportReview, reviewBlockOptions } from "./sheet/import-review.ts";
 import { hasPreviewChanges, importPreviewOf, openImportPreview } from "./sheet/import-preview.ts";
@@ -356,7 +357,9 @@ import {
 import {
   CHROME_CLOSED,
   clearPortaledPopovers,
+  countHtml,
   isChromeMenu,
+  matchingPlots,
   renderCreateProjectDialogHtml,
   renderFileMenuHtml,
   renderLandingDeskHtml,
@@ -854,9 +857,14 @@ window.addEventListener("beforeunload", () => {
   window.setTimeout(() => {
     leavingPage = false;
   }, 0);
+  // Words typed in a box go in the job when he leaves the box; closing or
+  // reloading the page leaves it too (#942: they were dropped with no question).
+  finishScheduleTyping();
+  if (typingNotSaved()) (document.activeElement as HTMLElement).blur();
   if (fieldSaveTimer !== undefined) {
     void flushPendingFieldSave();
   }
+  for (const go of [...waitingForPaint]) go();
 });
 
 /**
@@ -1211,6 +1219,8 @@ function saveLabelBook(book: LabelBook): void {
 
 /** The Project New Document makes its job in; null for New Project (KAL-907: both buttons show on Projects). */
 let createIn: string | null = null;
+/** The Create dialog's own heading, when it is not New Document (New template). */
+let createTitle: string | null = null;
 let pendingWalk = readWalkTransfer(window.location.search);
 let attemptedWalk: WalkTransfer | null = null;
 let loadingWalk = false;
@@ -1937,6 +1947,12 @@ function redrawLandingRows(): void {
   bindCopyButtons(results);
   // The new rows' page pictures: the ones already drawn are in the markup; the rest are asked for as they come into view.
   fillHomePreviews(results);
+  if (inProject) return;
+  // Survey counts what the search leaves, and shuts the Preview while nothing matches.
+  const found = matchingPlots(plots, landingView.query).length;
+  const count = document.querySelector<HTMLElement>('.home-head .home-count');
+  if (count && !extras.selectMode) count.innerHTML = countHtml(homeCount(found, "file"));
+  results.closest(".home-ledger.has-preview")?.classList.toggle("is-shut", found === 0);
 }
 
 /** Keep the full label for screen readers while the phone toolbar gets a shorter hint. */
@@ -2010,7 +2026,7 @@ function savedHomeProjects(): { id: string; name: string; count: number }[] {
 
 function openNewHomeProject(): void {
   // Survey's DialogCard, not the browser's dialog (decision 15).
-  void homePrompt({ title: "New project", label: "Project name", value: "", confirm: "Create project", maxLength: 120, check: (value) => (value.trim() ? "" : "Give the project a name.") }).then((name) => {
+  void homePrompt({ title: "New project", label: "Project name (kept on this device)", value: "", confirm: "Create project", maxLength: 120, check: (value) => (value.trim() ? "" : "Give the project a name.") }).then((name) => {
     const clean = name?.trim();
     if (!clean) return;
     const id = `local:${crypto.randomUUID()}`;
@@ -3386,7 +3402,7 @@ function bindHome(): void {
     } else if (target?.closest("[data-home-new-template]")) {
       // A job template is a job set up the way you like: make the job, then
       // name it as a template so it shows here at once (KAL-917).
-      openCreateDialog(undefined, "New template");
+      openCreateDialog(undefined, "New template", null, null, "New template");
       afterCreate = () => openSaveJobTemplate(() => void refreshJobTemplates());
     } else if (target?.closest("[data-home-settings]")) {
       openSettings();
@@ -5034,7 +5050,7 @@ function appHtml(): string {
   const createDialog =
     state.fileDialog === "create"
       ? renderCreateProjectDialogHtml({
-          title: !state.document && createIn ? "New Document" : undefined,
+          title: createTitle ?? undefined,
           jobFolder: state.jobFolder,
           projectName: state.projectName,
           jobFolders: state.jobFolders,
@@ -5953,13 +5969,20 @@ function readField(id: string): string {
  * the start, and a page being left writes at once.
  */
 let leavingPage = false;
+/** Saves waiting for their frame; a page being left has no next frame, so they go at once. */
+const waitingForPaint = new Set<() => void>();
 function afterPaint(): Promise<void> {
   return new Promise((resolve) => {
     if (leavingPage || typeof requestAnimationFrame !== "function" || document.hidden) {
       resolve();
       return;
     }
-    requestAnimationFrame(() => window.setTimeout(resolve, 0));
+    const go = (): void => {
+      waitingForPaint.delete(go);
+      resolve();
+    };
+    waitingForPaint.add(go);
+    requestAnimationFrame(() => window.setTimeout(go, 0));
   });
 }
 
@@ -11566,7 +11589,8 @@ let nameFollowsFolder = true;
 /** The open job's folder and name while the Create dialog is up. */
 let createStash: { jobFolder: string; projectName: string } | null = null;
 
-function openCreateDialog(template?: string, title?: string, plan: File | null = null, inProject: string | null = null): void {
+function openCreateDialog(template?: string, title?: string, plan: File | null = null, inProject: string | null = null, heading: string | null = null): void {
+  createTitle = heading;
   microsoftNewPlan = plan;
   afterCreate = null;
   createIn = state.document ? null : inProject;
@@ -11575,9 +11599,10 @@ function openCreateDialog(template?: string, title?: string, plan: File | null =
   // The open job's folder and name are put back on Cancel: saves go to state.jobFolder.
   if (state.document) {
     createStash = { jobFolder: state.jobFolder, projectName: state.projectName };
-    state.jobFolder = "";
-    state.projectName = "";
   }
+  // It opens empty each time: a name he cancelled came back the next time (#940).
+  state.jobFolder = "";
+  state.projectName = "";
   if (title) {
     state.projectName = title.slice(0, PLOT_NAME_MAX);
     if (!hostedPlot()) state.jobFolder = state.projectName;
@@ -11715,13 +11740,17 @@ function installHeaderAccount(): void {
     const link = state.document.project.suite;
     if (!link) return "Saved on this device";
     const revision = openedRevision();
-    return revision && suiteState().jobs.some((job) => job.id === link.jobId && job.revision === revision && job.fileKey === plotFileKey(link.jobId, revision))
-      ? "Synced" : "Syncing";
+    const synced = revision !== null && suiteState().jobs.some((job) => job.id === link.jobId && job.revision === revision && job.fileKey === plotFileKey(link.jobId, revision));
+    return sharedSaveWord(synced);
   });
   setAccountSource(() => ({ available: suiteAvailable(), email: suiteState().email, firstName: suiteState().firstName ?? "", lastName: suiteState().lastName ?? "" }));
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest("[data-phone-export-pdf]")) void exportProject("pdf");
+    if (target?.closest("[data-phone-settings]")) {
+      closePhoneDrawer();
+      openSettings();
+    }
     const kind = target?.closest<HTMLElement>("[data-phone-schedule]")?.dataset.phoneSchedule;
     if (kind === "camera" || kind === "patching") {
       void openSchedule(kind);
@@ -11782,6 +11811,7 @@ async function bootSteps(): Promise<void> {
     paint: () => render(),
     plots: () => state.plots,
     refreshPlots: () => refreshAllPlots({ quiet: true }),
+    open: (path) => openExisting(path),
     // Paint the words now (#690): on the Projects page nothing else repaints, so a failed
     // Copy to this computer said nothing and Sign out left the old error up.
     status: (words, kind) => sayNow(words, kind),
