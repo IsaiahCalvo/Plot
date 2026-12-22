@@ -143,3 +143,8 @@ it("a command's choices take a second row on a narrow canvas instead of sliding 
   expect(rule).toContain("max-width: 100%");
   expect(rule).toContain("height: auto");
 });
+
+it("a tangent Circle draws in the color and weight Circle drew in last", () => {
+  const pointer = readFileSync("src/sheet/edit-pointer.ts", "utf8");
+  expect(pointer).toMatch(/const \{ stroke \} = paintForTool\(toolSettings\(\), "circle"\);\s*send\(\{ type: "drawTangentCircle"[^}]*stroke/);
+});
