@@ -2009,7 +2009,7 @@ function savedHomeProjects(): { id: string; name: string; count: number }[] {
 
 function openNewHomeProject(): void {
   // Survey's DialogCard, not the browser's dialog (decision 15).
-  void homePrompt({ title: "New project", label: "Project name", value: "", confirm: "Create project", maxLength: 120, check: (value) => (value.trim() ? "" : "Give the project a name.") }).then((name) => {
+  void homePrompt({ title: "New project", label: "Project name (kept on this device)", value: "", confirm: "Create project", maxLength: 120, check: (value) => (value.trim() ? "" : "Give the project a name.") }).then((name) => {
     const clean = name?.trim();
     if (!clean) return;
     const id = `local:${crypto.randomUUID()}`;
