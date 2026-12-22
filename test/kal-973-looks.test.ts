@@ -58,4 +58,11 @@ describe("desk looks", () => {
   it("asks for your own RFI number, not one company's", () => {
     expect(readFileSync("src/shell/front-rfi-panel.ts", "utf8")).toContain('placeholder: "Your no."');
   });
+
+  it("gives Add a Page and a tab's menu the one field look", () => {
+    const sheet = css("sheets-history");
+    expect(sheet).not.toMatch(/\.sheet-add \.menu-field input/);
+    expect(rule(sheet, ".sheet-add .menu-field select")).toMatch(/border: 1px solid var\(--edge\);[\s\S]*background: var\(--panel\);/);
+    expect(rule(sheet, ".sheet-add .menu-field select:focus")).toContain("border-color: var(--ink-muted)");
+  });
 });
