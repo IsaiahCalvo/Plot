@@ -559,6 +559,8 @@ function paintTag(label: HTMLElement, dxIn: number, dyIn: number, leader?: TagLe
   label.style.translate = moving ? `${dxIn * PX_PER_IN}px ${dyIn * PX_PER_IN}px` : "";
   const mark = label.closest<HTMLElement>(".device-mark");
   mark?.toggleAttribute("data-tag-dragging", moving);
+  // The class drag-cursor.ts watches: grabbing over anything while a tag moves, as with its Block.
+  if (mark && mark.classList.contains("is-tag-dragging") !== moving) mark.classList.toggle("is-tag-dragging", moving);
   if (mark) drawLiveLeader(mark, moving ? leader : undefined);
 }
 

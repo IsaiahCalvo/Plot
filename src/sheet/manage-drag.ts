@@ -91,7 +91,7 @@ function unplacedDown(event: PointerEvent, button: HTMLElement): void {
       const device = doc?.devices.find((item) => item.id === deviceId);
       const block = device ? doc?.stencil.blocks.find((item) => item.id === device.blockId) : undefined;
       const holder = document.createElement("div");
-      holder.innerHTML = block && device ? renderDeviceGhostHtml(block, device.name) : `<div class="device-ghost" data-device-ghost><span class="device-label"></span></div>`;
+      holder.innerHTML = block && device && doc ? renderDeviceGhostHtml(block, device.name, doc) : `<div class="device-ghost" data-device-ghost><span class="device-label"></span></div>`;
       ghost = holder.firstElementChild as HTMLElement;
       document.body.append(ghost);
     }

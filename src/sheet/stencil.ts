@@ -1,5 +1,4 @@
 import { BLOCK_FILE_ACCEPT, BLOCK_IMAGE_ACCEPT } from "../shell/custom-block-import.ts";
-import { customSymbolSvg } from "../document/custom-symbol.ts";
 import { blockWord } from "../document/block-words.ts";
 import { categoryOfBlock, isIpBlock, unplacedDevices } from "../document/device.ts";
 import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "../document/underlay-display.ts";
@@ -9,7 +8,7 @@ import { allSheets, viewportBoxInches } from "../document/sheet.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { clampViewportInches, clientRectOf, stencilDropTarget } from "./drop-hit.ts";
 import { clientToViewportWorldInches, liveViewportCam } from "./viewport-camera.ts";
-import { blockFigureKey, figureSvg } from "./figures.ts";
+import { blockArtSvg } from "./block-art.ts";
 import { icon } from "../shell/icons.ts";
 import { applyLibraryFilter, libraryView, renderLibraryPaneHtml, stencilTabsHtml } from "./library-panel.ts";
 import { bindLibrary } from "./library-bind.ts";
@@ -245,7 +244,7 @@ function blockHtml(document: PlotDocument, block: Block, pendingBlockId: string 
   const about = `${words.name} (${words.series}${category ? `, ${category.name}` : ""}${ip ? ", IP" : ""}). Drag onto the Viewport, or right-click to add an Unplaced Block`;
   return `
     <button type="button" class="tile${extra ? " is-more" : ""}" draggable="true" data-block-id="${escapeAttr(block.id)}" data-block-name="${escapeAttr(block.name)}" aria-pressed="${pending}"${rank !== undefined && rank >= 0 ? ` data-rank="${rank}"` : ""} aria-label="${escapeAttr(words.name)}" title="${escapeAttr(about)}" data-search="${escapeAttr(blockHaystack(document, block, words.name))}" ${hidden ? "hidden" : ""}>
-      <span class="tile-fig">${(block.customArt ? customSymbolSvg(block.customArt) : figureSvg(blockFigureKey(block)))}</span>
+      <span class="tile-fig">${blockArtSvg(document, block)}</span>
       <span class="tile-name">${escapeAttr(words.name)}</span>
       <span class="tile-series">${escapeAttr(words.series)}</span>
     </button>`;
@@ -291,10 +290,10 @@ export function renderDeleteDialogHtml(input: {
 
 export { renderDeviceLayerHtml } from "./device-layer.ts";
 
-export function renderDeviceGhostHtml(block: Block, name = block.name): string {
+export function renderDeviceGhostHtml(block: Block, name: string, document: PlotDocument): string {
   return `
     <div class="device-ghost" data-device-ghost>
-      ${(block.customArt ? customSymbolSvg(block.customArt) : figureSvg(blockFigureKey(block)))}
+      ${blockArtSvg(document, block)}
       <span class="device-label">${escapeAttr(name)}</span>
     </div>`;
 }
@@ -654,7 +653,7 @@ function startBlockDrag(input: {
   // The ghost wears the tag the drop will give, as click-to-place's "next MD-1-01" does, not the bare prefix (KAL-798, B#34).
   const sheetId = document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId;
   const sheet = sheetId ? allSheets(input.document).find((item) => item.id === sheetId) : undefined;
-  ghost.innerHTML = renderDeviceGhostHtml(block, nextTagPreview(input.document, block, sheet?.buildingFloor ?? 1, sheet?.id) || block.name);
+  ghost.innerHTML = renderDeviceGhostHtml(block, nextTagPreview(input.document, block, sheet?.buildingFloor ?? 1, sheet?.id) || block.name, input.document);
   const node = ghost.firstElementChild;
   if (!(node instanceof HTMLElement)) {
     return;
