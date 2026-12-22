@@ -7,7 +7,7 @@ import { areaCoverage, type AreaCoverage } from "../document/systems/horn-area.t
 import type { SystemHost } from "../document/systems/host.ts";
 import { arg, ArgsError, bool, flag } from "./args.ts";
 import { read, write, type Command } from "./command-types.ts";
-import { findSheetRef } from "./refs.ts";
+import { findPlanSheetRef, findSheetRef } from "./refs.ts";
 import { outlineRoomActions } from "./room-outline.ts";
 
 /**
@@ -119,7 +119,7 @@ export const PAGING_COVERAGE_COMMANDS: Command[] = [
       let sheetId = "";
       // A room the Sheet has by this name is redrawn, not added twice (room-outline.ts); it keeps its high mark.
       const result = write(ctx, args, (doc) => {
-        const sheet = findSheetRef(doc, ref);
+        const sheet = findPlanSheetRef(doc, ref, "Rooms go");
         sheetId = sheet.id;
         const out = outlineRoomActions(sheet, name, points);
         id = out.id;

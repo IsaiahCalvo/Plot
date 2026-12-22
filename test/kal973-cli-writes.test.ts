@@ -33,3 +33,21 @@ describe("a Device put off its plan's frame", () => {
     expect((await cli.ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "-3,5", "--dry-run")) as object).toHaveProperty("warnings");
   });
 });
+
+describe("plan things on a Sheet that is no plan", () => {
+  it.each([
+    [["closet", "spot", JOB, "MDF", "--sheet", "A01", "--at", "5,5"], "Closet tags go"],
+    [["pathway", "add", JOB, "--sheet", "A01", "--kind", "conduit", "--points", "1,1 5,1"], "Pathways go"],
+    [["matchline", "add", JOB, "--sheet", "A01", "--from", "1,1", "--to", "5,1"], "Match lines go"],
+    [["sheet", "north", JOB, "A01", "--deg", "30"], "North arrows go"],
+    [["paging", "room", JOB, "A01", "--name", "Gym", "--area", "1,1 3,3"], "Rooms go"],
+    [["camera", "room", JOB, "A01", "--name", "Gym", "--area", "1,1 3,3"], "Rooms go"],
+  ])("%j", async (argv, words) => {
+    await cli.ok("front", "add", JOB);
+    await cli.ok("closet", "add", JOB, "--floor", "1", "--name", "MDF");
+    const before = cli.revision();
+    expect((await cli.fails(...argv)).error).toBe(`A01 is not a plan Sheet. ${words} on plan Sheets.`);
+    expect(cli.revision()).toBe(before);
+    await cli.ok(...argv.map((word) => (word === "A01" ? "B01" : word)));
+  });
+});
