@@ -10,6 +10,11 @@ Plot, Walkthru and Survey alike.
 `src/home/`) are Home's shared rules: the colour of a person's chip and the
 name the account menu shows. `src/shell/home.ts` reads them.
 
+`kalvoeSharedAuthStorage.js` (Survey's `src/utils/`) writes and reads the
+sign-in Survey, Walkthru and Plot share on kalvoe.com (the chunked
+`kv_sb_auth` cookies). `src/suite/kalvoe-shared-auth-storage.ts` reads it
+with Plot's own old key, `plot.suite.auth`.
+
 `suite-tokens.css` is Survey's `src/styles/suite-tokens.css`: the suite's
 greys, each app's accent and the motion times, made from the tables in
 SUITE-RULES. `src/styles/tokens.css` loads it first and points Plot's own
