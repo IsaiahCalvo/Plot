@@ -145,7 +145,8 @@ describe("schedules worked out ahead in idle time", () => {
     const doc = afresh(sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
     let turns = 0;
     while (warmNextSetSchedule(doc)) turns += 1;
-    expect(turns).toBe(SET_SCHEDULE_KINDS.length);
+    // What several schedules read (closets, tag numbers, cable runs) takes three turns of its own first (KAL-981).
+    expect(turns).toBe(3 + SET_SCHEDULE_KINDS.length);
     expect(warmNextSetSchedule(doc)).toBe(false);
     expect(printed(doc)).toBe(printed(afresh(doc)));
   });
