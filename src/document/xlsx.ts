@@ -99,17 +99,17 @@ function cellXml(value: string, rowIndex: number, colIndex: number, bold: boolea
 }
 
 /** Column widths fitted to the longest cell, in Excel's character units. */
-function colsXml(rows: readonly (readonly string[])[]): string {
+function colWidths(rows: readonly (readonly string[])[]): number[] {
   const count = Math.max(0, ...rows.map((row) => row.length));
-  if (count === 0) {
-    return "";
-  }
-  const cols = Array.from({ length: count }, (_, col) => {
+  return Array.from({ length: count }, (_, col) => {
     const longest = Math.max(0, ...rows.map((row) => (row[col] ?? "").length));
-    const width = Math.min(WIDEST, Math.max(8, longest + 3));
-    return `<col min="${col + 1}" max="${col + 1}" width="${width}" customWidth="1"/>`;
+    return Math.min(WIDEST, Math.max(8, longest + 3));
   });
-  return `<cols>${cols.join("")}</cols>`;
+}
+
+function colsXml(widths: readonly number[]): string {
+  if (widths.length === 0) return "";
+  return `<cols>${widths.map((width, col) => `<col min="${col + 1}" max="${col + 1}" width="${width}" customWidth="1"/>`).join("")}</cols>`;
 }
 
 /** Every cell stands at the top of its row, level with the first line of a wrapped one. */
@@ -125,6 +125,16 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cellXfs count="${WRAP_XF_BASE + 4}">${XF(0, 0)}${XF(0, 1)}${XF(164, 0)}${XF(164, 1)}${XF(165, 0)}${XF(165, 1)}${XF(49, 0)}${XF(49, 1)}${XF(166, 0)}${XF(166, 1)}${XF(167, 0)}${XF(167, 1)}${SHOWN_FORMATS.map((_one, i) => `${XF(SHOWN_FMT_BASE + i, 0)}${XF(SHOWN_FMT_BASE + i, 1)}`).join("")}${XF(0, 0, true)}${XF(0, 1, true)}${XF(49, 0, true)}${XF(49, 1, true)}</cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
+
+const FIT_ACROSS = `<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>`;
+/** What one page on its side holds, in Excel's character units: about 135 at full size, and 11 point words stay readable down to 60%. */
+const PAGE_CHARS = 225;
+
+/** Prints on its side, shrunk to fit across: one page, or as many as keep a wide table's words readable. */
+function pageSetupXml(widths: readonly number[]): string {
+  const across = Math.max(1, Math.ceil(widths.reduce((sum, width) => sum + width, 0) / PAGE_CHARS));
+  return `<pageMargins left="0.5" right="0.5" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="${across}" fitToHeight="0"/>`;
+}
 
 /** A frozen header row, the way a schedule reads in Excel. */
 const FROZEN_HEADER = `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft"/></sheetView></sheetViews>`;
@@ -166,6 +176,7 @@ function tabNames(tabs: readonly XlsxTab[]): string[] {
 
 function sheetXml(tab: XlsxTab): string {
   const { rows } = tab;
+  const widths = colWidths(rows);
   const bold = new Set(tab.boldRows ?? []);
   const text = new Set(tab.textColumns ?? []);
   const sheetRows = rows
@@ -180,7 +191,7 @@ function sheetXml(tab: XlsxTab): string {
   const ignored = ranges.length > 0 ? `<ignoredErrors><ignoredError sqref="${ranges.join(" ")}" numberStoredAsText="1"/></ignoredErrors>` : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-${FROZEN_HEADER}${colsXml(rows)}<sheetData>${sheetRows}</sheetData>${mergesXml(tab.merges)}${ignored}
+${FIT_ACROSS}${FROZEN_HEADER}${colsXml(widths)}<sheetData>${sheetRows}</sheetData>${mergesXml(tab.merges)}${pageSetupXml(widths)}${ignored}
 </worksheet>`;
 }
 
@@ -192,6 +203,8 @@ export function writeXlsxBook(tabs: readonly XlsxTab[]): Uint8Array {
     .map((_, index) => `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`)
     .join("\n");
   const sheets = names.map((name, index) => `<sheet name="${xmlEscape(name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join("");
+  // The header row prints again on every page.
+  const titles = names.map((name, index) => `<definedName name="_xlnm.Print_Titles" localSheetId="${index}">'${xmlEscape(name.replace(/'/g, "''"))}'!$1:$1</definedName>`).join("");
   const rels = list
     .map((_, index) => `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`)
     .join("\n");
@@ -211,6 +224,7 @@ ${overrides}
     "xl/workbook.xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
 <sheets>${sheets}</sheets>
+<definedNames>${titles}</definedNames>
 </workbook>`),
     "xl/_rels/workbook.xml.rels": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
