@@ -137,7 +137,7 @@ export function detailsSheetHtml(input: DetailsInput): string {
   const labels = input.labelsHtml ? `<div><span>Labels</span>${input.labelsHtml}</div>` : "";
   return `<div class="home-details-scrim" data-home-details-scrim>
     <section class="home-details-sheet" role="dialog" aria-modal="true" aria-label="${esc(input.name)} details" tabindex="-1" data-home-details-sheet>
-      <div class="home-details-head"><div><span>Document details</span><strong>${esc(input.name)}</strong></div><button type="button" class="home-icon-btn" data-home-details-close aria-label="Close details" data-tip="Close details">${icon("sClose", 13)}</button></div>
+      <div class="home-details-head"><div><span>Document details</span><strong>${esc(input.name)}</strong></div><button type="button" class="home-dialog-x" data-home-details-close aria-label="Close details" data-tip="Close details">${icon("sClose", 13)}</button></div>
       <div class="home-details-meta">${esc(input.meta)}</div>
       <div class="home-details-page">${input.pageHtml}</div>
       <div class="home-details-facts">${team}${facts}${labels}</div>
