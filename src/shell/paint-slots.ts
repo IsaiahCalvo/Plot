@@ -247,9 +247,12 @@ function morphNode(old: Node, next: Node): void {
     // Drawing that did not change is left alone: the browser compares it faster than a walk does. SVG
     // only, where no field holds a live value its attributes do not show.
     if (old instanceof SVGElement && old.isEqualNode(next)) return;
+    // Read before the children move over: a list with other choices takes its options out of `next`, chosen
+    // one included, and the field then showed the first choice (Dash read "By layer" on a dashed Circle, KAL-972).
+    const chosen = next instanceof HTMLSelectElement ? next.value : null;
     morphAttributes(old, next);
     morphChildren(old, next.childNodes);
-    if (old instanceof HTMLSelectElement && next instanceof HTMLSelectElement && old.value !== next.value) old.value = next.value;
+    if (old instanceof HTMLSelectElement && chosen !== null && old.value !== chosen) old.value = chosen;
   }
 }
 
