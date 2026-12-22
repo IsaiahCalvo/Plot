@@ -63,6 +63,10 @@ const SHOWN_NUMBER = /^(-?)(\d{1,3}(?:,\d{3})+|0|[1-9]\d{0,14})(?:\.(\d{1,3}))?$
 const SHOWN_FORMATS: readonly { comma: boolean; decimals: number }[] = [0, 1, 2, 3].map((decimals) => ({ comma: true, decimals })).concat([1, 2, 3].map((decimals) => ({ comma: false, decimals })));
 const SHOWN_FMT_BASE = 168;
 const SHOWN_XF_BASE = 12;
+/** Wrapped words after the shown numbers: plain, bold, text, bold text. */
+const WRAP_XF_BASE = SHOWN_XF_BASE + SHOWN_FORMATS.length * 2;
+/** The widest a column gets, in Excel's character units. Longer words wrap, or the next cell hid the rest (KAL-973). */
+const WIDEST = 60;
 
 function shownNumber(value: string): { number: number; format: number } | null {
   if (isPlainNumber(value)) return null;
@@ -82,7 +86,9 @@ function cellXml(value: string, rowIndex: number, colIndex: number, bold: boolea
     const s = styleOf(bold, feet[1] ? (feet[3] ? "approx1" : "approx") : feet[3] ? "feet1" : "feet");
     return `<c r="${ref}" s="${s}"><v>${Number(number)}</v></c>`;
   }
-  const s = styleOf(rowIndex === 0 || bold, text && rowIndex > 0 ? "text" : "plain");
+  const asText = text && rowIndex > 0;
+  const heavy = rowIndex === 0 || bold;
+  const s = value.length > WIDEST || value.includes("\n") ? WRAP_XF_BASE + (asText ? 2 : 0) + (heavy ? 1 : 0) : styleOf(heavy, asText ? "text" : "plain");
   const style = s ? ` s="${s}"` : "";
   if (rowIndex > 0 && !text && isPlainNumber(value)) {
     return `<c r="${ref}"${style}><v>${value}</v></c>`;
@@ -100,13 +106,14 @@ function colsXml(rows: readonly (readonly string[])[]): string {
   }
   const cols = Array.from({ length: count }, (_, col) => {
     const longest = Math.max(0, ...rows.map((row) => (row[col] ?? "").length));
-    const width = Math.min(60, Math.max(8, longest + 3));
+    const width = Math.min(WIDEST, Math.max(8, longest + 3));
     return `<col min="${col + 1}" max="${col + 1}" width="${width}" customWidth="1"/>`;
   });
   return `<cols>${cols.join("")}</cols>`;
 }
 
-const XF = (numFmt: number, font: number) => `<xf numFmtId="${numFmt}" fontId="${font}" fillId="0" borderId="0" xfId="0"${font ? ` applyFont="1"` : ""}${numFmt ? ` applyNumberFormat="1"` : ""}/>`;
+/** Every cell stands at the top of its row, level with the first line of a wrapped one. */
+const XF = (numFmt: number, font: number, wrap = false) => `<xf numFmtId="${numFmt}" fontId="${font}" fillId="0" borderId="0" xfId="0"${font ? ` applyFont="1"` : ""}${numFmt ? ` applyNumberFormat="1"` : ""} applyAlignment="1"><alignment vertical="top"${wrap ? ` wrapText="1"` : ""}/></xf>`;
 
 const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
@@ -115,7 +122,7 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="${12 + SHOWN_FORMATS.length * 2}">${XF(0, 0)}${XF(0, 1)}${XF(164, 0)}${XF(164, 1)}${XF(165, 0)}${XF(165, 1)}${XF(49, 0)}${XF(49, 1)}${XF(166, 0)}${XF(166, 1)}${XF(167, 0)}${XF(167, 1)}${SHOWN_FORMATS.map((_one, i) => `${XF(SHOWN_FMT_BASE + i, 0)}${XF(SHOWN_FMT_BASE + i, 1)}`).join("")}</cellXfs>
+<cellXfs count="${WRAP_XF_BASE + 4}">${XF(0, 0)}${XF(0, 1)}${XF(164, 0)}${XF(164, 1)}${XF(165, 0)}${XF(165, 1)}${XF(49, 0)}${XF(49, 1)}${XF(166, 0)}${XF(166, 1)}${XF(167, 0)}${XF(167, 1)}${SHOWN_FORMATS.map((_one, i) => `${XF(SHOWN_FMT_BASE + i, 0)}${XF(SHOWN_FMT_BASE + i, 1)}`).join("")}${XF(0, 0, true)}${XF(0, 1, true)}${XF(49, 0, true)}${XF(49, 1, true)}</cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 
