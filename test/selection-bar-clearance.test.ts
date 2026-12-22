@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { unobstructedBarSpot } from "../src/sheet/selection-bar-pick.ts";
 
@@ -17,5 +18,8 @@ describe("selection bar clearance", () => {
   });
   it("hides when there is no room on any side", () => {
     expect(unobstructedBarSpot(preferred, view, [view], 120, 36, 8)).toBeNull();
+  });
+  it("counts the left panel as chrome: it floats over the desk in a narrow window (KAL-972)", () => {
+    expect(readFileSync("src/sheet/selection-bar.ts", "utf8")).toMatch(/function chromeBlocks\(\): Box\[\] \{[^}]*\[data-left-panel-host\]/);
   });
 });
