@@ -2009,7 +2009,7 @@ function savedHomeProjects(): { id: string; name: string; count: number }[] {
 
 function openNewHomeProject(): void {
   // Survey's DialogCard, not the browser's dialog (decision 15).
-  void homePrompt({ title: "New project", label: "Project name", value: "", confirm: "Create project", maxLength: 120, check: (value) => (value.trim() ? "" : "Give the project a name.") }).then((name) => {
+  void homePrompt({ title: "New project", label: "Project name (kept on this device)", value: "", confirm: "Create project", maxLength: 120, check: (value) => (value.trim() ? "" : "Give the project a name.") }).then((name) => {
     const clean = name?.trim();
     if (!clean) return;
     const id = `local:${crypto.randomUUID()}`;
@@ -11514,9 +11514,10 @@ function openCreateDialog(template?: string, title?: string, plan: File | null =
   // The open job's folder and name are put back on Cancel: saves go to state.jobFolder.
   if (state.document) {
     createStash = { jobFolder: state.jobFolder, projectName: state.projectName };
-    state.jobFolder = "";
-    state.projectName = "";
   }
+  // It opens empty each time: a name he cancelled came back the next time (#940).
+  state.jobFolder = "";
+  state.projectName = "";
   if (title) {
     state.projectName = title.slice(0, PLOT_NAME_MAX);
     if (!hostedPlot()) state.jobFolder = state.projectName;
@@ -11661,6 +11662,10 @@ function installHeaderAccount(): void {
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest("[data-phone-export-pdf]")) void exportProject("pdf");
+    if (target?.closest("[data-phone-settings]")) {
+      closePhoneDrawer();
+      openSettings();
+    }
     const kind = target?.closest<HTMLElement>("[data-phone-schedule]")?.dataset.phoneSchedule;
     if (kind === "camera" || kind === "patching") {
       void openSchedule(kind);
