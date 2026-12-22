@@ -6,7 +6,7 @@ import { icon } from "./icons.ts";
 import { homeListSkeletonHtml, skeletonBlockHtml, skeletonHtml, skeletonWidth } from "./skeleton.ts";
 import { fillHomePreviews, previewSlotHtml } from "./home-preview.ts";
 import { homeEmptyStateHtml } from "./home-docs.ts";
-import { filterHomeRows, homeCount, homeListHeadHtml } from "./home-library.ts";
+import { countHtml, filterHomeRows, homeCount, homeListHeadHtml } from "./home-library.ts";
 
 function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -97,7 +97,7 @@ export function repaintHomeTemplates(): void {
   const home = typeof document === "undefined" ? null : document.querySelector<HTMLElement>("[data-home-templates]");
   if (!home) return;
   const count = document.querySelector<HTMLElement>('[data-home-page="templates"]')?.closest(".home-main")?.querySelector<HTMLElement>(".home-count");
-  if (count) count.textContent = homeTemplatesCountText();
+  if (count) count.innerHTML = countHtml(homeTemplatesCountText());
   home.outerHTML = homeTemplatesHtml();
   fillHomePreviews(document);
   const page = document.querySelector<HTMLElement>("[data-home-page]");
@@ -111,7 +111,7 @@ function savedOn(iso: string): string {
 
 /** The picked template's Preview pane: its first floor plan as it prints, its facts, and Use template. */
 function templatePreviewHtml(row: JobTemplateRow | undefined): string {
-  if (!row) return `<aside class="home-preview" data-home-preview><p class="landing-empty-note">Pick a template to see it.</p></aside>`;
+  if (!row) return `<aside class="home-preview" data-home-preview>${homeEmptyStateHtml({ glyph: "sTemplate", line: "Pick a template to see it", pad: 96 })}</aside>`;
   const facts: [string, string][] = [["Pages", String(row.pages)], ["Group", templateCategory(row)], ["Saved", savedOn(row.savedAt)]];
   return `<aside class="home-preview" data-home-preview aria-label="${escapeHtml(row.name)}">
     <div class="home-preview-head"><button type="button" class="p-btn home-phone-only home-project-back" data-home-template-back aria-label="Back to templates">${icon("sChevRight", 12)}<span>Templates</span></button><span class="home-section-label">Preview</span></div>
@@ -190,8 +190,8 @@ function templateOptions(): string {
   ).join("");
 }
 
-export function jobTemplateStartHtml(hosted = false): string {
-  if (hosted) return `<label>Template (optional)<select data-create-template>${templateOptions()}</select></label>`;
+export function jobTemplateStartHtml(hosted = false, forTemplate = false): string {
+  if (hosted) return `<label>${forTemplate ? "Start from" : "Template (optional)"}<span class="pp-select"><select data-create-template>${templateOptions()}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>`;
   const tab = (id: StartTab, label: string, extra = ""): string =>
     `<button type="button" class="stencil-tab" role="tab" id="start-tab-${id}" data-start-tab="${id}" aria-selected="${start.tab === id}" ${id === "template" ? `aria-controls="start-panel-template"` : ""}>${label}${extra}</button>`;
   return `

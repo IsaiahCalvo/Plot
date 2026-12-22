@@ -96,16 +96,31 @@
   display: flex;
   align-items: center;
   gap: var(--sp-3);
-  min-height: 56px;
-  padding: var(--sp-2) var(--sp-3);
+  min-height: 62px;
+  box-sizing: border-box;
+  padding: 12px;
   border: var(--bd-hairline);
-  border-radius: var(--r-control);
-  background: var(--fill);
+  border-radius: 10px;
 }
 
 .settings-account > .settings-row-words { flex: 1; }
-.settings-account-mark { display: grid; place-items: center; flex: none; width: 20px; height: 20px; }
-.settings-account-mark.sk-block { border-radius: 4px; }
+/* Survey's 36px tile round each company's mark (.account-connected-account-icon). */
+.settings-account-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  border: var(--bd-hairline);
+  border-radius: 6px;
+  background: var(--fill-2);
+}
+.settings-account-mark.sk-block { border: 0; }
+[data-settings-window] .settings-account .settings-row-name { font-size: 14px; }
+@media (pointer: coarse) {
+  [data-settings-window] .settings-account .p-btn { min-height: 44px; }
+}
 .settings-account-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
 .settings-account-ghost { display: block; width: 50%; height: 10px; border-radius: 3px; }
 .settings-account-error:empty { display: none; }

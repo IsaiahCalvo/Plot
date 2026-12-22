@@ -1328,7 +1328,6 @@
   #app .home-profile-chip { position: relative; width: 28px; height: 28px; min-height: 0; padding: 0; justify-content: center; border-radius: 50%; background: transparent; }
   #app .home-profile-chip::after { content: ""; position: absolute; inset: -8px; }
   #app .home-profile.is-open > .home-profile-chip { background: transparent; }
-  .home-profile-chip .home-avatar { flex: 0 0 28px; width: 28px; height: 28px; font-size: 11px; }
   /* Its menu drops from the picture and slides 8px down (Survey's). */
   .home-profile-menu { top: calc(100% + 6px); bottom: auto; left: auto; right: 0; animation-name: home-pop-in; }
   #app .home-menu-row { min-height: 44px; }
@@ -1560,6 +1559,7 @@
 .home-show-visual > .ic { flex: none; width: 12px; height: 12px; }
 .home-show-visual > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #app .home-show-btn.is-filtered .home-show-visual { border-color: var(--fill-2); background: var(--fill-2); color: var(--ink); }
+#app .home-show-btn[aria-expanded="true"] .home-show-visual { background: var(--fill-2); }
 #app .home-show-btn:active .home-show-visual { background: var(--pressed); }
 #app .home-show-btn:focus-visible { outline: none; }
 #app .home-show-btn:focus-visible .home-show-visual { outline: 2px solid var(--focus); outline-offset: 1px; }
@@ -2357,7 +2357,7 @@
   width: 16px;
   height: 16px;
   box-sizing: border-box;
-  border: 1.4px solid var(--hairline-strong);
+  border: 1.4px solid var(--edge);
   border-radius: 4px;
   color: var(--ink-inverse);
 }
@@ -2636,6 +2636,7 @@
 .home-dialog-btn.is-danger { border-color: var(--danger-fill); background: var(--danger-fill); color: var(--on-danger); }
 .home-dialog-btn.is-danger:hover { border-color: var(--danger-fill-hover); background: var(--danger-fill-hover); }
 /* Survey's typed-word prompt keeps its action off until the word is right. */
+.home-dialog-btn:disabled { border-color: var(--hairline-mid); }
 .home-dialog-btn:disabled:hover { background: transparent; filter: none; }
 .home-dialog-label { display: block; margin-bottom: 6px; color: var(--ink-muted); font-size: 11px; user-select: none; }
 .home-dialog-field {
@@ -2644,7 +2645,7 @@
   height: 32px;
   box-sizing: border-box;
   padding: 0 10px;
-  border: 1px solid var(--hairline-strong);
+  border: 1px solid var(--edge);
   border-radius: 6px;
   outline: none;
   background: var(--desk);
@@ -2652,7 +2653,6 @@
   font: 13px var(--font-ui);
 }
 .home-dialog-field:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.home-dialog-error { margin: 6px 0 0; color: var(--error-text); font-size: 12px; }
 @media (max-device-width: 599px), (max-device-height: 599px) {
   .home-dialog-field { font-size: 16px; }
   .home-dialog-btn { min-height: 44px; }
@@ -2883,8 +2883,8 @@
 .home-google > [data-google-body] > .p-btn { justify-self: start; }
 .home-google .home-source-list { max-height: min(40dvh, 320px); overflow: auto; }
 .home-import-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 6px; margin-top: 10px; }
-.home-import-link label { grid-column: 1 / -1; margin: 0; color: var(--ink-muted); font-size: 11px; }
-.home-import-link input { margin: 0; box-sizing: border-box; min-width: 0; min-height: 36px; padding: 4px 9px; border: 1px solid var(--hairline-strong); border-radius: 6px; background: var(--desk); color: var(--ink); font: 13px var(--font-ui); }
+.home-import-link label { grid-column: 1 / -1; margin: 0; color: var(--ink-body); font-size: 12px; }
+.home-import-link input { margin: 0; box-sizing: border-box; min-width: 0; min-height: 36px; padding: 4px 9px; border: 1px solid var(--edge); border-radius: 6px; background: var(--desk); color: var(--ink); font: 13px var(--font-ui); }
 .home-import-link input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .home-import-drop {
   display: flex;
@@ -2894,7 +2894,7 @@
   min-height: 64px;
   box-sizing: border-box;
   padding: 10px 14px;
-  border: 1px dashed var(--hairline-strong);
+  border: 1px dashed var(--edge);
   border-radius: 6px;
   background: var(--desk);
   color: var(--ink);
@@ -2933,6 +2933,12 @@
 .home-tile-name:has(> .home-name-head) { display: flex; min-width: 0; }
 .home-name-head { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .home-name-tail { flex: none; white-space: pre; }
+/* On a phone a name too long for one line puts its end on a second line, so both ends show (Survey issue 2709). */
+@media (max-device-width: 599px), (max-device-height: 599px) {
+  .home-row .landing-row-title:has(> .home-name-head) { flex-wrap: wrap; }
+  .home-row :is(.home-name-head, .home-name-tail) { max-width: 100%; }
+  .home-row .home-name-tail { overflow: hidden; text-overflow: ellipsis; }
+}
 
 /* Decision 15: files dragged over Home light a drop target over the page, Survey's (useFileDropZone). */
 .home-drop-veil {
@@ -3045,7 +3051,7 @@ li.home-row.is-dragging { opacity: .5; }
    that rounds 4-5 added has a hover and a pressed look, from the theme's own steps, and a
    control that can't be used dims its ink, never the whole control. */
 @media (hover: hover) and (pointer: fine) {
-  #app .home-show-btn:hover:not(:active) .home-show-visual { background: var(--hover-ground); }
+  #app .home-show-btn:not([aria-expanded="true"]):hover:not(:active) .home-show-visual { background: var(--hover-ground); }
   .home-swipe-layer:hover { background: color-mix(in srgb, var(--ink) 70%, var(--panel)); }
   .home-swipe-layer.is-danger:hover { background: var(--danger-fill-hover); }
   #app .home-tile-main:hover { background: transparent; }

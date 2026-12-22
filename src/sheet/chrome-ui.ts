@@ -11,7 +11,7 @@ import { nightlyRowHtml } from "../shell/nightly.ts";
 import { homeLedgerSkeletonHtml, homeListSkeletonHtml, homePreviewSkeletonHtml, landingSkeletonHtml } from "../shell/skeleton.ts";
 import type { CrossAppAsset } from "../suite/suite-transfer.ts";
 import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewEmpty, type DocsCounts, type DocsView } from "../shell/home-docs-nav.ts";
-import { ON_THIS_DEVICE, sectionSwitchHtml, homeCount, homeCrossAppAssetsHtml, homeBlocksHtml, homeLibraryCountText, homeListHeadHtml, homeNavHtml, homeTitle, homeTypicalsHtml, templateTabsHtml, projectsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
+import { ON_THIS_DEVICE, countHtml, sectionSwitchHtml, homeCount, homeCrossAppAssetsHtml, homeBlocksHtml, homeLibraryCountText, homeListHeadHtml, homeNavHtml, homeTitle, homeTypicalsHtml, templateTabsHtml, projectsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
 import { homeTemplatesCountText, homeTemplatesHtml } from "../shell/job-templates.ts";
 import { archivePageHtml as archiveLedgerHtml, archiveSortHtml, archiveToolsHtml, type ArchiveView, bulkPaneHtml, docPreviewHtml, docRemoteRowHtml, docRowHtml, docTileHtml, editedDate, homeEmptyStateHtml, phoneMetaText, type RowLook } from "../shell/home-docs.ts";
 import { phoneShowLabel, showButtonHtml } from "../shell/home-phone.ts";
@@ -151,6 +151,8 @@ export function renderFileMenuHtml(input: {
 
 export function renderCreateProjectDialogHtml(input: {
   title?: string;
+  /** Making a job template: the words say so. */
+  forTemplate?: boolean;
   jobFolder: string;
   projectName: string;
   hosted?: boolean;
@@ -178,7 +180,7 @@ export function renderCreateProjectDialogHtml(input: {
             ${input.jobError ? `<span class="field-error" id="job-folder-error" role="alert">${escapeAttr(input.jobError)}</span>` : ""}
           </label>
           <datalist id="job-folders">${jobOptions}</datalist>`}
-          <label>Document name
+          <label>${input.forTemplate ? "Template name" : "Document name"}
             <input id="project-name" data-kind="file-name" maxlength="${PLOT_NAME_MAX}" value="${escapeAttr(input.projectName)}" placeholder="${input.hosted ? "Like Main Street Library" : "Same as the job folder"}" autocomplete="off" ${input.nameError ? `aria-invalid="true" aria-describedby="project-name-error"` : ""} />
             ${input.nameError ? `<span class="field-error" id="project-name-error" role="alert">${escapeAttr(input.nameError)}</span>` : ""}
           </label>
@@ -614,12 +616,6 @@ const NO_ARCHIVE: ArchiveView = { query: "", sort: "archived", selectMode: false
 
 const countWords = homeCount;
 
-/** Survey's count line: the number 600 in the body colour, the word muted ("<b>2</b> documents"). */
-export function countHtml(text: string): string {
-  const match = /^(\d[\d,]*)(.*)$/s.exec(text);
-  return match ? `<b>${match[1]}</b>${escapeAttr(match[2] ?? "")}` : escapeAttr(text);
-}
-
 /**
  * Survey's device-files note (DocumentsLedger.jsx, P36): inside the card, 8px
  * in, 8px corners on a 1px line, 12/1.4 words beside the 14px download
@@ -713,7 +709,7 @@ function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): s
   const body = input.projectMessage
     ? `<p class="landing-empty-note home-pad" role="status">${escapeAttr(input.projectMessage)}</p>`
     : !selected
-      ? homeEmptyStateHtml({ glyph: "sFolder", line: "Pick a project to see its documents.", pad: 96 })
+      ? homeEmptyStateHtml({ glyph: "sFolder", line: "Pick a project to see its documents", pad: 96 })
       : `
               ${input.projectReadOnly ? '<p class="landing-empty-note home-pad">You can view this project. Ask an editor to add documents.</p>' : ""}
               ${input.walkToReview ? `<p class="landing-note home-pad"><button type="button" class="p-btn is-primary" data-review-walk ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? "Loading walkthrough…" : "Review walkthrough from Walkthru"}</button></p>` : ""}
@@ -775,7 +771,7 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
       : library
         ? headSearchHtml(destination === "blocks" ? "Blocks" : destination === "typicals" ? "Typicals" : "Templates", "", "data-home-filter")
         : destination === "archive"
-          ? headSearchHtml("Archive", archive.query, "data-home-archive-search")
+          ? !input.loading && plots.length === 0 ? "" : headSearchHtml("Archive", archive.query, "data-home-archive-search")
           : "";
   // The rail's Documents fold: open as remembered, or by itself while a shared view is picked.
   const docsView = destination === "documents" ? input.docsView ?? "all" : "all";
