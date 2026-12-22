@@ -54,9 +54,11 @@ export function suiteBarHtml(suite: SuiteState): string {
               <button type="button" class="p-btn is-ghost" data-suite-sign-out>Sign out</button>`;
 }
 
-/** One line under the title when the shared list could not be read. */
+/** Why the shared list isn't here, in Home's own note card, with the button that asks for it again. */
 export function suiteNoteHtml(suite: SuiteState): string {
-  return suite.problem ? `<p class="landing-note" data-kind="warn" role="status">${esc(suite.problem)}</p>` : "";
+  return suite.problem
+    ? `<div class="home-device-note is-problem" role="status">${icon("warn", 14)}<span>${esc(suite.problem)}</span><button type="button" class="p-btn" data-suite-refresh>Try again</button></div>`
+    : "";
 }
 
 /** The jobs shared with you that live on another computer. */

@@ -546,6 +546,12 @@ async function cancelInvite(inviteId: string): Promise<void> {
 /** Bind the bar's buttons, the rows' Share buttons and the open dialog. */
 export function bindSuiteLanding(root: ParentNode): void {
   root.querySelector("[data-suite-sign-in]")?.addEventListener("click", () => openSignIn());
+  root.querySelector<HTMLButtonElement>("[data-suite-refresh]")?.addEventListener("click", (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    button.disabled = true;
+    // A second failure leaves the same words, so nothing repaints: the button comes back here.
+    void refreshSuite().finally(() => (button.disabled = false));
+  });
   root.querySelector("[data-suite-connected]")?.addEventListener("click", () => openConnectedAccounts());
   root.querySelector("[data-suite-sign-out]")?.addEventListener("click", () => signOutNow());
   bindShareButtons(root);
