@@ -5,6 +5,7 @@ import { existingGenetec } from "../genetec-existing.ts";
 import { libraryCodeOf } from "../typical-numbers.ts";
 import { gaugeText, isExistingCable, isUnboughtCable } from "../cable-types.ts";
 import { isCoaxReuseType, isDataType } from "../links/slots.ts";
+import { devicesNamedLoosely } from "../device-index.ts";
 import { floorLabel } from "../floor-label.ts";
 import { findBlock, deviceField, type Device } from "../device.ts";
 import { isAmplifier, pagingZones, zoneLine } from "../systems/paging-zones.ts";
@@ -340,7 +341,7 @@ function othersNetwork(host: WallFieldHost, device: Device, code: string): boole
   const typed = device.patch.switch.trim();
   if (typed && /\bby others\b|\bowner\b|\bschool network\b/i.test(typed)) return true;
   // A Switch Device he put on the plan is EDC's switch: the uplink lands there.
-  if (typed && host.devices.some((d) => d.name.trim() === typed && isSwitchDevice(host.stencil, d))) return false;
+  if (typed && devicesNamedLoosely(host.devices, typed.toLowerCase()).some((d) => d.name.trim() === typed && isSwitchDevice(host.stencil, d))) return false;
   // Only a school system's head end reads its Typical's words: a camera's "To PoE Switch (By Others)" is the
   // library's wording, and its closet's own setting says who furnishes that switch. Land all's port on the closet's
   // own SW-MDF still names the owner's switch the Typical sends it to (Saddle River gap 13: a 12U rack, patch panel,

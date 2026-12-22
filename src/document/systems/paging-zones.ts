@@ -169,7 +169,19 @@ export function allIpPaging(host: SystemHost): boolean {
   return speakers.length > 0 && speakers.every((device) => isIpSpeaker(host, device));
 }
 
-export function isAmplifier(host: Pick<SystemHost, "stencil"> & { readonly typicals?: SystemHost["typicals"] }, device: Device): boolean {
+type AmpAsk = Pick<SystemHost, "stencil"> & { readonly typicals?: SystemHost["typicals"] };
+const amplifiers = new WeakMap<Device, { readonly stencil: unknown; readonly typicals: unknown; readonly is: boolean }>();
+
+/** Kept per Device: each schedule finds the job's amplifiers among all its Devices, over and over (KAL-981). */
+export function isAmplifier(host: AmpAsk, device: Device): boolean {
+  const known = amplifiers.get(device);
+  if (known && known.stencil === host.stencil && known.typicals === host.typicals) return known.is;
+  const is = isAmplifierNow(host, device);
+  amplifiers.set(device, { stencil: host.stencil, typicals: host.typicals, is });
+  return is;
+}
+
+function isAmplifierNow(host: AmpAsk, device: Device): boolean {
   if (/^AMP$/i.test(seriesPrefix(host, device)) || productNamedIn(deviceField(device, "model"), isAmpProduct)) return true;
   // The school's own PA head end, kept (Hazlet 1): new speakers tie into its zones, so it feeds the zones its Zone field lists.
   if (!isWork(device) && /^PA$/i.test(seriesPrefix(host, device)) && ampZones(device).length > 0) return true;

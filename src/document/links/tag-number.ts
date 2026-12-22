@@ -43,16 +43,32 @@ function legendOf(typical: Typical): Map<string, string> {
   return out;
 }
 
+/**
+ * What every Device on one Typical shares: its cables, its labels under its own rule and its legend, read once per
+ * Typical. Read again for each Device, they were half a second of every edit on a job of 1,825 Devices (KAL-981).
+ */
+type TypicalLabels = { readonly labels: readonly string[]; readonly codes: readonly string[]; readonly legend: Map<string, string> };
+const typicalLabels = new WeakMap<Typical, TypicalLabels>();
+function labelsOfTypical(typical: Typical): TypicalLabels {
+  let known = typicalLabels.get(typical);
+  if (!known) {
+    const rule = typical.cableLabelRule.trim();
+    const cables = typicalWiring(typical)?.cables ?? [];
+    const labels = [...cables.flatMap((cable) => (cable.label?.trim() ? [labelUnderRule(cable.label.trim(), rule, cables)] : [])), ...(rule ? [rule] : [])];
+    known = { labels: [...new Set(labels)], codes: cables.map((cable) => cable.code), legend: legendOf(typical) };
+    typicalLabels.set(typical, known);
+  }
+  return known;
+}
+
 /** The labels a Device's Typical prints that carry its number: CR-D-xx-yy, DC-D-xx-yy. Not PIM or port labels. */
 function numberedLabels(host: TagHost, device: Device): { label: string; legend: Map<string, string> }[] {
   const typical = device.typical?.kind === "ref" ? findTypical(host.typicals, device.typical.typicalId) : undefined;
   if (!typical) return [];
-  const rule = typical.cableLabelRule.trim();
-  const cables = typicalWiring(typical)?.cables ?? [];
+  const { labels: printed, codes, legend } = labelsOfTypical(typical);
   // One Typical on two Blocks: each Block's cables carry its own letters (shared-typical-head.ts), so GB-1-01's MS-xx-yy
   // is GB-xx-yy, its own to number, not a motion sensor's cable drawn on its detail.
-  const labels = [...cables.flatMap((cable) => (cable.label?.trim() ? [labelUnderRule(cable.label.trim(), rule, cables)] : [])), ...(rule ? [rule] : [])].map((label) => labelOnSharedTypical(host, device, label));
-  const legend = legendOf(typical);
+  const labels = printed.map((label) => labelOnSharedTypical(host, device, label));
   const heads = tagHeadsOf(host.devices);
   const own = tagHead(device.name);
   // A label that is another Device's own tag is that Device's cable, drawn on this one's detail: an alarm panel's
@@ -64,7 +80,7 @@ function numberedLabels(host: TagHost, device: Device): { label: string; legend:
     return !!head && head !== own && heads.has(head);
   };
   // A label that names its cable after a tag he typed (INT-1's cable is INT-1) carries no number to keep apart (KAL-692).
-  const typed = (label: string): boolean => cableFollowsTag(device.name, label.split("-")[0]!, label.slice(label.indexOf("-") + 1), cables.map((cable) => cable.code));
+  const typed = (label: string): boolean => cableFollowsTag(device.name, label.split("-")[0]!, label.slice(label.indexOf("-") + 1), codes);
   return [...new Set(labels)].filter((label) => /^[^-]+-.+/.test(label) && !isPimRule(label) && !anothers(label) && !typed(label) && keyOf(label, legend, 0, 1) !== null).map((label) => ({ label, legend }));
 }
 
@@ -87,30 +103,49 @@ function tagHeadsOf(devices: readonly Device[]): Set<string> {
   return known;
 }
 
-/** The tag a label prints for floor and number, upper case; null when its number is not the Device's. */
-function keyOf(label: string, legend: ReadonlyMap<string, string>, floor: number, n: number): string | null {
+/** A label read into its plain words and the places its floor and number print; null when its number is not the Device's. */
+type LabelParts = readonly (string | { readonly is: "floor" | "number" })[];
+const FLOOR_PART = { is: "floor" } as const;
+const NUMBER_PART = { is: "number" } as const;
+
+function partsOfLabel(label: string, legend: ReadonlyMap<string, string>): LabelParts | null {
   const order = placeholderOrder(label);
   let numbered = false;
   let varies = false;
+  const marks: LabelParts[number][] = [];
   const text = replacePlaceholders(label, (ph) => {
     const at = order.indexOf(ph.toLowerCase());
     const what = legend.get(ph.toLowerCase()) ?? (at === order.length - 1 ? "device" : at === order.length - 2 ? "floor" : "");
-    if (/floor/.test(what)) return floorTwo(floor);
-    if (/port|zone|amp|rack|board|panel|pim/.test(what)) {
-      varies = true;
-      return ph;
-    }
-    if (at === order.length - 1 || /device/.test(what)) {
+    let part: LabelParts[number] = ph;
+    if (/floor/.test(what)) part = FLOOR_PART;
+    else if (/port|zone|amp|rack|board|panel|pim/.test(what)) varies = true;
+    else if (at === order.length - 1 || /device/.test(what)) {
       numbered = true;
-      return two(n);
-    }
-    return at === order.length - 2 ? floorTwo(floor) : ph;
+      part = NUMBER_PART;
+    } else if (at === order.length - 2) part = FLOOR_PART;
+    if (typeof part === "string") return part;
+    marks.push(part);
+    return "\u0001";
   });
-  return numbered && !varies ? text.toUpperCase() : null;
+  if (!numbered || varies) return null;
+  return text.split("\u0001").flatMap((words, index) => (index === 0 ? [words.toUpperCase()] : [marks[index - 1]!, words.toUpperCase()]));
 }
 
-function keysOf(host: TagHost, device: Device, n: number): string[] {
-  return numberedLabels(host, device).flatMap(({ label, legend }) => {
+const labelParts = new WeakMap<ReadonlyMap<string, string>, Map<string, LabelParts | null>>();
+
+/** The tag a label prints for floor and number, upper case; null when its number is not the Device's. */
+function keyOf(label: string, legend: ReadonlyMap<string, string>, floor: number, n: number): string | null {
+  let known = labelParts.get(legend);
+  if (!known) labelParts.set(legend, (known = new Map()));
+  let parts = known.get(label);
+  if (parts === undefined) known.set(label, (parts = partsOfLabel(label, legend)));
+  return parts && parts.map((part) => (typeof part === "string" ? part : part.is === "floor" ? floorTwo(floor) : two(n))).join("").toUpperCase();
+}
+
+type NumberedLabel = { readonly label: string; readonly legend: Map<string, string> };
+
+function keysAt(labels: readonly NumberedLabel[], device: Device, n: number): string[] {
+  return labels.flatMap(({ label, legend }) => {
     const key = keyOf(label, legend, device.buildingFloor, n);
     return key ? [key] : [];
   });
@@ -160,6 +195,13 @@ function build(host: TagHost): Map<string, number> {
 
 function buildWith(host: TagHost, pins: ReadonlyMap<string, number>): Map<string, number> {
   const doors = doorNumbers(host);
+  // A Device's labels, read once: a moved one tries number after number.
+  const labelled = new Map<Device, NumberedLabel[]>();
+  const keysOf = (device: Device, n: number): string[] => {
+    let labels = labelled.get(device);
+    if (!labels) labelled.set(device, (labels = numberedLabels(host, device)));
+    return keysAt(labels, device, n);
+  };
   const places = new Map<Device, TagKey>();
   const keyFor = (device: Device): TagKey => {
     let key = places.get(device);
@@ -193,7 +235,7 @@ function buildWith(host: TagHost, pins: ReadonlyMap<string, number>): Map<string
   const out = new Map<string, number>();
   for (const device of host.devices.filter((item) => pins.has(item.id)).sort(byTag)) {
     const n = pins.get(device.id)!;
-    const keys = keysOf(host, device, n);
+    const keys = keysOf(device, n);
     if (keys.some((key) => taken.has(key, device) || typed.has(key))) continue;
     for (const key of keys) taken.add(key, device);
     out.set(device.id, n);
@@ -201,7 +243,7 @@ function buildWith(host: TagHost, pins: ReadonlyMap<string, number>): Map<string
   const order = host.devices.filter((device) => device.typical?.kind === "ref" && !out.has(device.id)).sort((a, b) => keeps(a) - keeps(b) || byTag(a, b));
   const moving: Device[] = [];
   for (const device of order) {
-    const keys = keysOf(host, device, ownNumber(device));
+    const keys = keysOf(device, ownNumber(device));
     if (keys.some((key) => taken.has(key, device))) moving.push(device);
     else for (const key of keys) taken.add(key, device);
   }
@@ -209,10 +251,10 @@ function buildWith(host: TagHost, pins: ReadonlyMap<string, number>): Map<string
   for (const key of typed) taken.add(key, null);
   for (const device of moving.sort(byTag)) {
     const door = doors.get(device.id);
-    const free = (n: number): boolean => keysOf(host, device, n).every((key) => !taken.has(key, device));
+    const free = (n: number): boolean => keysOf(device, n).every((key) => !taken.has(key, device));
     let n = door !== undefined && door !== ownNumber(device) && free(door) ? door : ownNumber(device) + 1;
     while (!free(n)) n += 1;
-    for (const key of keysOf(host, device, n)) taken.add(key, device);
+    for (const key of keysOf(device, n)) taken.add(key, device);
     out.set(device.id, n);
   }
   return out;

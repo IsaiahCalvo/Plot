@@ -35,6 +35,12 @@ export type DeviceReads = {
   readonly devices: ListReads;
   readonly typicals: ListReads;
   readonly probes: ReadonlyMap<string, Probe>;
+  /**
+   * The reads of each answer the watch used that was worked out in a watch of its own (the cable runs, the tag
+   * numbers). Held by reference: copied into every schedule's own list, they were a tenth of each edit on a job of
+   * 1,825 Devices (KAL-981), and checked here once for all the schedules that used them.
+   */
+  readonly used: ReadonlySet<DeviceReads>;
 };
 
 type Item = { readonly id: string; readonly fields?: Readonly<Record<string, string | undefined>> };
@@ -46,11 +52,18 @@ function valueOf(item: Item, read: Read): unknown {
   return (item as unknown as Record<string, unknown>)[read];
 }
 
-const idsOf = (items: readonly Item[]): string => items.map((item) => item.id).join("\u0001");
+type Listed = { readonly ids: string; readonly byId: ReadonlyMap<string, Item> };
+const listed = new WeakMap<readonly Item[], Listed>();
+/** A list's ids and its items by id, made once: every kept schedule is checked against the same list. */
+function listOf(items: readonly Item[]): Listed {
+  let known = listed.get(items);
+  if (!known) listed.set(items, (known = { ids: items.map((item) => item.id).join("\u0001"), byId: new Map(items.map((item) => [item.id, item])) }));
+  return known;
+}
 
 function sameList(reads: ListReads, items: readonly Item[]): boolean {
-  if (idsOf(items) !== reads.ids) return false;
-  const byId = new Map(items.map((item) => [item.id, item]));
+  const { ids, byId } = listOf(items);
+  if (ids !== reads.ids) return false;
   for (const [id, seen] of reads.seen) {
     const item = byId.get(id);
     if (!item) return false;
@@ -61,37 +74,34 @@ function sameList(reads: ListReads, items: readonly Item[]): boolean {
 
 /** A kept answer used inside a watch: the watch read what it read. */
 export function noteReads(reads: DeviceReads): void {
-  if (!running) return;
-  // Once per watch: a shared answer (the tag numbers) is asked for once per cable, and merging its reads in again
-  // each time was 11 ms of a page settle on a job of 537 Devices (2026-11-10).
-  if (running.noted?.has(reads)) return;
-  (running.noted ??= new Set()).add(reads);
-  mergeInto(running, { probes: new Map(reads.probes), host: running.host, paused: 0, devices: reads.devices.seen as Map<string, Map<Read, unknown>>, typicals: reads.typicals.seen as Map<string, Map<Read, unknown>> });
+  running?.used.add(reads);
 }
 
+type ReadHost = { readonly devices: readonly Device[]; readonly typicals: readonly Typical[] };
+/** Each kept answer's last check: a dozen schedules use the same one. */
+const checked = new WeakMap<DeviceReads, { readonly host: WeakRef<ReadHost>; readonly same: boolean }>();
+
 /** True when every read sees the same value in this job, and every probe gives the same answer. */
-export function sameReads(reads: DeviceReads, host: { readonly devices: readonly Device[]; readonly typicals: readonly Typical[] }): boolean {
+export function sameReads(reads: DeviceReads, host: ReadHost): boolean {
+  const known = checked.get(reads);
+  if (known && known.host.deref() === host) return known.same;
+  const same = sameReadsNow(reads, host);
+  checked.set(reads, { host: new WeakRef(host), same });
+  return same;
+}
+
+function sameReadsNow(reads: DeviceReads, host: ReadHost): boolean {
   if (!sameList(reads.devices, host.devices) || !sameList(reads.typicals, host.typicals)) return false;
   for (const probe of reads.probes.values()) if ((probe.ask as (host: object) => unknown)(host) !== probe.answer) return false;
+  for (const one of reads.used) if (!sameReads(one, host)) return false;
   return true;
 }
 
 /** The watch running now: its probes and the job as it really is. */
-type Running = { probes: Map<string, Probe>; host: object; watched?: object; noted?: Set<DeviceReads>; paused: number; devices: Map<string, Map<Read, unknown>>; typicals: Map<string, Map<Read, unknown>> };
+type Running = { readonly id: number; probes: Map<string, Probe>; host: object; watched?: object; readonly used: Set<DeviceReads>; paused: number };
 
 let running: Running | null = null;
-
-/** A schedule worked out inside another's watch: the outer one read all it read too. */
-function mergeInto(outer: Running, inner: Running): void {
-  for (const [into, from] of [[outer.devices, inner.devices], [outer.typicals, inner.typicals]] as const) {
-    for (const [id, reads] of from) {
-      let mine = into.get(id);
-      if (!mine) into.set(id, (mine = new Map()));
-      for (const [read, value] of reads) if (!mine.has(read)) mine.set(read, value);
-    }
-  }
-  for (const [key, one] of inner.probes) if (!outer.probes.has(key)) outer.probes.set(key, one);
-}
+let watches = 0;
 
 /**
  * An answer worked out from the whole job, noted as one read: `ask` runs on
@@ -128,7 +138,6 @@ export function plainJob<Host extends object>(host: Host): Host {
   return !readsAsked && running && running.watched === host ? (running.host as Host) : host;
 }
 
-const UNREAD = Symbol("unread");
 const fieldReads = new Map<string, Read>();
 const fieldRead = (key: string): Read => {
   let read = fieldReads.get(key);
@@ -136,80 +145,96 @@ const fieldRead = (key: string): Read => {
   return read;
 };
 
-function watchList<T extends Item>(items: readonly T[], seen: Map<string, Map<Read, unknown>>, on: () => boolean): T[] {
-  // The item read last keeps its own list at hand: a schedule reads a Device's parts in a run, and looking
-  // the list up by id on every read was a third of a Cable Schedule's time on Watchung's 537 Devices.
-  let lastItem: Item | null = null;
-  let lastMine: Map<Read, unknown> | null = null;
-  // A get already holds the value it read: passing it on spares working it out again (`valueOf`), and the
-  // "fields.x" names are made once each, not on every read (Watchung settle, 2026-11-15).
-  const note = (item: Item, read: Read, value: unknown = UNREAD): void => {
-    if (!on()) return;
-    let mine = item === lastItem ? lastMine : null;
-    if (!mine) {
-      mine = seen.get(item.id) ?? null;
-      if (!mine) seen.set(item.id, (mine = new Map()));
-      lastItem = item;
-      lastMine = mine;
+type Seen = Map<string, Map<Read, unknown>>;
+
+/**
+ * One watched Device or Typical. Each keeps its own list of reads at hand, and a watch asks for the same property many
+ * times over: looking the list up by id on every read was a fifth of each edit on a job of 1,825 Devices (KAL-981).
+ * The items are plain data, so a property is read straight off the item.
+ */
+class ItemWatch implements ProxyHandler<Item> {
+  readonly item: Item;
+  readonly seen: Seen;
+  readonly watch: Watch;
+  mine: Map<Read, unknown> | null = null;
+  fields: object | null = null;
+  constructor(item: Item, seen: Seen, watch: Watch) {
+    this.item = item;
+    this.seen = seen;
+    this.watch = watch;
+  }
+  on(): boolean {
+    return running === this.watch.running && running !== null && running.paused === 0;
+  }
+  /** Two items with one id share one list, as `sameList` reads them back by id. */
+  list(): Map<Read, unknown> {
+    let mine = this.mine;
+    if (mine === null) {
+      mine = this.seen.get(this.item.id) ?? null;
+      if (mine === null) this.seen.set(this.item.id, (mine = new Map()));
+      this.mine = mine;
     }
-    if (!mine.has(read)) mine.set(read, value === UNREAD ? valueOf(item, read) : value);
-  };
-  const fieldProxies = new Map<object, object>();
-  const watchFields = (item: Item, fields: object): object => {
-    let made = fieldProxies.get(fields);
-    if (!made) {
-      made = new Proxy(fields, {
-        get: (target, key, receiver) => {
-          const value = Reflect.get(target, key, receiver);
-          if (typeof key === "string") note(item, fieldRead(key), value);
-          return value;
-        },
-        has: (target, key) => {
-          if (typeof key === "string") note(item, fieldRead(key));
-          return Reflect.has(target, key);
-        },
-        ownKeys: (target) => {
-          note(item, "fields");
-          return Reflect.ownKeys(target);
-        },
-        getOwnPropertyDescriptor: (target, key) => {
-          if (typeof key === "string") note(item, fieldRead(key));
-          return Reflect.getOwnPropertyDescriptor(target, key);
-        },
-      });
-      fieldProxies.set(fields, made);
+    return mine;
+  }
+  note(read: Read, value: unknown): void {
+    if (!this.on()) return;
+    const mine = this.list();
+    if (!mine.has(read)) mine.set(read, value);
+  }
+  get(target: Item, key: string | symbol): unknown {
+    const value = (target as unknown as Record<string | symbol, unknown>)[key];
+    if (typeof key !== "string") return value;
+    if (key !== "fields") {
+      this.note(key, value);
+      return value;
     }
-    return made;
-  };
-  return items.map(
-    (item) =>
-      new Proxy(item, {
-        get: (target, key, receiver) => {
-          const value = Reflect.get(target, key, receiver);
-          if (typeof key !== "string") return value;
-          if (key !== "fields") {
-            note(target, key, value);
-            return value;
-          }
-          // A Device's fields are watched key by key: a schedule that reads only Location keeps when Model changes.
-          note(target, "fields?");
-          return value && typeof value === "object" && on() ? watchFields(target, value) : value;
-        },
-        has: (target, key) => {
-          if (typeof key === "string") note(target, key);
-          return Reflect.has(target, key);
-        },
-        ownKeys: (target) => {
-          note(target, "*");
-          return Reflect.ownKeys(target);
-        },
-        getOwnPropertyDescriptor: (target, key) => {
-          if (typeof key === "string") note(target, key);
-          return Reflect.getOwnPropertyDescriptor(target, key);
-        },
-      }),
-  );
+    // A Device's fields are watched key by key: a schedule that reads only Location keeps when Model changes.
+    this.note("fields?", Boolean(value));
+    if (!value || typeof value !== "object" || !this.on()) return value;
+    return (this.fields ??= new Proxy(value, new FieldsWatch(this)));
+  }
+  has(target: Item, key: string | symbol): boolean {
+    if (typeof key === "string") this.note(key, valueOf(target, key));
+    return Reflect.has(target, key);
+  }
+  ownKeys(target: Item): (string | symbol)[] {
+    this.note("*", target);
+    return Reflect.ownKeys(target);
+  }
+  getOwnPropertyDescriptor(target: Item, key: string | symbol): PropertyDescriptor | undefined {
+    if (typeof key === "string") this.note(key, valueOf(target, key));
+    return Reflect.getOwnPropertyDescriptor(target, key);
+  }
 }
+
+class FieldsWatch implements ProxyHandler<object> {
+  readonly of: ItemWatch;
+  constructor(of: ItemWatch) {
+    this.of = of;
+  }
+  get(target: object, key: string | symbol): unknown {
+    const value = (target as Record<string | symbol, unknown>)[key];
+    if (typeof key === "string") this.of.note(fieldRead(key), value);
+    return value;
+  }
+  has(target: object, key: string | symbol): boolean {
+    if (typeof key === "string") this.of.note(fieldRead(key), (target as Record<string, unknown>)[key]);
+    return Reflect.has(target, key);
+  }
+  ownKeys(target: object): (string | symbol)[] {
+    this.of.note("fields", target);
+    return Reflect.ownKeys(target);
+  }
+  getOwnPropertyDescriptor(target: object, key: string | symbol): PropertyDescriptor | undefined {
+    if (typeof key === "string") this.of.note(fieldRead(key), (target as Record<string, unknown>)[key]);
+    return Reflect.getOwnPropertyDescriptor(target, key);
+  }
+}
+
+/** A watch's own mark on its Proxies: they note only while it runs. */
+type Watch = { running: Running | null };
+
+const watchList = <T extends Item>(items: readonly T[], seen: Seen, watch: Watch): T[] => items.map((item) => new Proxy(item, new ItemWatch(item, seen, watch) as unknown as ProxyHandler<T>));
 
 /**
  * Work something out over a watched job: `run` gets the job with its Devices
@@ -222,19 +247,19 @@ export function watchDeviceReads<Host extends { readonly devices: readonly Devic
   const typicalSeen = new Map<string, Map<Read, unknown>>();
   const probes = new Map<string, Probe>();
   const outer = running;
-  const mine: Running = { probes, host: host as object, paused: 0, devices: deviceSeen, typicals: typicalSeen };
-  let done = false;
-  const on = (): boolean => !done && running === mine && mine.paused === 0;
-  const watched = { ...host, devices: watchList(host.devices, deviceSeen, on), typicals: watchList(host.typicals as readonly Item[], typicalSeen, on) as unknown as readonly Typical[] };
+  const mine: Running = { id: (watches += 1), probes, host: host as object, paused: 0, used: new Set() };
+  const watch: Watch = { running: mine };
+  const watched = { ...host, devices: watchList(host.devices, deviceSeen, watch), typicals: watchList(host.typicals as readonly Item[], typicalSeen, watch) as unknown as readonly Typical[] };
   mine.watched = watched;
   running = mine;
+  const reads: DeviceReads = { devices: { ids: listOf(host.devices).ids, seen: deviceSeen }, typicals: { ids: listOf(host.typicals as readonly Item[]).ids, seen: typicalSeen }, probes, used: mine.used };
   try {
-    const value = run(watched);
-    return { value, reads: { devices: { ids: idsOf(host.devices), seen: deviceSeen }, typicals: { ids: idsOf(host.typicals), seen: typicalSeen }, probes } };
+    return { value: run(watched), reads };
   } finally {
-    done = true;
+    watch.running = null;
     running = outer;
-    if (outer) mergeInto(outer, mine);
+    // Worked out inside another watch: the outer one read all it read too.
+    outer?.used.add(reads);
   }
 }
 
@@ -250,15 +275,23 @@ export function watchDeviceReads<Host extends { readonly devices: readonly Devic
  */
 export function sharedAnswer<Host extends { readonly devices: readonly Device[]; readonly typicals: readonly Typical[] }, T>(work: (host: Host) => T, keyOf: (host: Host) => readonly unknown[] = jobKey): (host: Host) => T {
   let recent: { key: readonly unknown[]; value: T; reads: DeviceReads | null }[] = [];
+  // The very job asked last, in the same watch: asked once per Device or cable, its key was built and compared
+  // thousands of times on each edit of a big job (KAL-981). Its reads are already noted in that watch.
+  let last: { host: WeakRef<Host>; watch: number; value: T } | null = null;
+  const answer = (host: Host, value: T): T => {
+    last = { host: new WeakRef(host), watch: running?.id ?? 0, value };
+    return value;
+  };
   return (host) => {
     const now = running;
+    if (last && last.watch === (now?.id ?? 0) && last.host.deref() === host) return last.value;
     // Only the watch's own copy stands for the job: a schedule may hand in a job of its own making.
     const job = (now && now.watched === host ? now.host : host) as Host;
     const key = keyOf(job);
     const hit = recent.find((one) => sameJob(one.key, key) && (one.reads || !now));
     if (hit) {
       if (hit.reads) noteReads(hit.reads);
-      return hit.value;
+      return answer(host, hit.value);
     }
     let made: { value: T; reads: DeviceReads | null };
     if (now && job !== host) made = watchDeviceReads(job, work);
@@ -267,6 +300,6 @@ export function sharedAnswer<Host extends { readonly devices: readonly Device[];
     else if (!now) made = watchDeviceReads(host, work);
     else made = { value: work(host), reads: null };
     recent = [{ key, ...made }, ...recent.filter((one) => !sameJob(one.key, key))].slice(0, 4);
-    return made.value;
+    return answer(host, made.value);
   };
 }

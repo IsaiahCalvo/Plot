@@ -1,4 +1,5 @@
 import { findBlock, type Device, type Stencil } from "./device.ts";
+import { devicesPlacedOn } from "./device-index.ts";
 import { isWork } from "./device-status.ts";
 import type { Point } from "./geom.ts";
 import { DEFAULT_CONDUIT_SIZE, nearestOnPolyline, planScaleOf, type Pathway, type PathwayMaterial } from "./pathways.ts";
@@ -67,8 +68,7 @@ export function isHandhole(stencil: Stencil, device: Pick<Device, "blockId">): b
  */
 export function insideRunOf(host: Host, sheet: Sheet): (pathway: Pathway) => boolean {
   if (isSitePlanSheet(sheet)) return () => false;
-  const placedHere = host.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id);
-  if (placedHere.some((device) => isHandhole(host.stencil, device))) return () => false;
+  if (!sheet.pathways?.length || devicesPlacedOn(host.devices, sheet.id).some((device) => isHandhole(host.stencil, device))) return () => false;
   const closets = closetsOf(host as never);
   const poles = new Set(closets.filter((closet) => closet.kind === "pole").map((closet) => closet.id));
   const poleNames = closets.filter((closet) => closet.kind === "pole").map((closet) => closet.name.trim().toLowerCase());
