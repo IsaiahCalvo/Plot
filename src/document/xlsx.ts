@@ -1,7 +1,7 @@
 import { safeUnzip } from "./safe-unzip.ts";
-import { strFromU8, strToU8, zipSync } from "fflate";
+import { strToU8, zipSync } from "fflate";
 import type { CellObject, WorkBook, WorkSheet } from "xlsx";
-import { parseDelimited } from "./delimited.ts";
+import { parseDelimited, tableText } from "./delimited.ts";
 import { headingKey } from "./tables/old-headings.ts";
 
 function xmlEscape(value: string): string {
@@ -63,6 +63,10 @@ const SHOWN_NUMBER = /^(-?)(\d{1,3}(?:,\d{3})+|0|[1-9]\d{0,14})(?:\.(\d{1,3}))?$
 const SHOWN_FORMATS: readonly { comma: boolean; decimals: number }[] = [0, 1, 2, 3].map((decimals) => ({ comma: true, decimals })).concat([1, 2, 3].map((decimals) => ({ comma: false, decimals })));
 const SHOWN_FMT_BASE = 168;
 const SHOWN_XF_BASE = 12;
+/** Wrapped words after the shown numbers: plain, bold, text, bold text. */
+const WRAP_XF_BASE = SHOWN_XF_BASE + SHOWN_FORMATS.length * 2;
+/** The widest a column gets, in Excel's character units. Longer words wrap, or the next cell hid the rest (KAL-973). */
+const WIDEST = 60;
 
 function shownNumber(value: string): { number: number; format: number } | null {
   if (isPlainNumber(value)) return null;
@@ -82,7 +86,9 @@ function cellXml(value: string, rowIndex: number, colIndex: number, bold: boolea
     const s = styleOf(bold, feet[1] ? (feet[3] ? "approx1" : "approx") : feet[3] ? "feet1" : "feet");
     return `<c r="${ref}" s="${s}"><v>${Number(number)}</v></c>`;
   }
-  const s = styleOf(rowIndex === 0 || bold, text && rowIndex > 0 ? "text" : "plain");
+  const asText = text && rowIndex > 0;
+  const heavy = rowIndex === 0 || bold;
+  const s = value.length > WIDEST || value.includes("\n") ? WRAP_XF_BASE + (asText ? 2 : 0) + (heavy ? 1 : 0) : styleOf(heavy, asText ? "text" : "plain");
   const style = s ? ` s="${s}"` : "";
   if (rowIndex > 0 && !text && isPlainNumber(value)) {
     return `<c r="${ref}"${style}><v>${value}</v></c>`;
@@ -93,20 +99,21 @@ function cellXml(value: string, rowIndex: number, colIndex: number, bold: boolea
 }
 
 /** Column widths fitted to the longest cell, in Excel's character units. */
-function colsXml(rows: readonly (readonly string[])[]): string {
+function colWidths(rows: readonly (readonly string[])[]): number[] {
   const count = Math.max(0, ...rows.map((row) => row.length));
-  if (count === 0) {
-    return "";
-  }
-  const cols = Array.from({ length: count }, (_, col) => {
+  return Array.from({ length: count }, (_, col) => {
     const longest = Math.max(0, ...rows.map((row) => (row[col] ?? "").length));
-    const width = Math.min(60, Math.max(8, longest + 3));
-    return `<col min="${col + 1}" max="${col + 1}" width="${width}" customWidth="1"/>`;
+    return Math.min(WIDEST, Math.max(8, longest + 3));
   });
-  return `<cols>${cols.join("")}</cols>`;
 }
 
-const XF = (numFmt: number, font: number) => `<xf numFmtId="${numFmt}" fontId="${font}" fillId="0" borderId="0" xfId="0"${font ? ` applyFont="1"` : ""}${numFmt ? ` applyNumberFormat="1"` : ""}/>`;
+function colsXml(widths: readonly number[]): string {
+  if (widths.length === 0) return "";
+  return `<cols>${widths.map((width, col) => `<col min="${col + 1}" max="${col + 1}" width="${width}" customWidth="1"/>`).join("")}</cols>`;
+}
+
+/** Every cell stands at the top of its row, level with the first line of a wrapped one. */
+const XF = (numFmt: number, font: number, wrap = false) => `<xf numFmtId="${numFmt}" fontId="${font}" fillId="0" borderId="0" xfId="0"${font ? ` applyFont="1"` : ""}${numFmt ? ` applyNumberFormat="1"` : ""} applyAlignment="1"><alignment vertical="top"${wrap ? ` wrapText="1"` : ""}/></xf>`;
 
 const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
@@ -115,9 +122,19 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="${12 + SHOWN_FORMATS.length * 2}">${XF(0, 0)}${XF(0, 1)}${XF(164, 0)}${XF(164, 1)}${XF(165, 0)}${XF(165, 1)}${XF(49, 0)}${XF(49, 1)}${XF(166, 0)}${XF(166, 1)}${XF(167, 0)}${XF(167, 1)}${SHOWN_FORMATS.map((_one, i) => `${XF(SHOWN_FMT_BASE + i, 0)}${XF(SHOWN_FMT_BASE + i, 1)}`).join("")}</cellXfs>
+<cellXfs count="${WRAP_XF_BASE + 4}">${XF(0, 0)}${XF(0, 1)}${XF(164, 0)}${XF(164, 1)}${XF(165, 0)}${XF(165, 1)}${XF(49, 0)}${XF(49, 1)}${XF(166, 0)}${XF(166, 1)}${XF(167, 0)}${XF(167, 1)}${SHOWN_FORMATS.map((_one, i) => `${XF(SHOWN_FMT_BASE + i, 0)}${XF(SHOWN_FMT_BASE + i, 1)}`).join("")}${XF(0, 0, true)}${XF(0, 1, true)}${XF(49, 0, true)}${XF(49, 1, true)}</cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
+
+const FIT_ACROSS = `<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>`;
+/** What one page on its side holds, in Excel's character units: about 135 at full size, and 11 point words stay readable down to 60%. */
+const PAGE_CHARS = 225;
+
+/** Prints on its side, shrunk to fit across: one page, or as many as keep a wide table's words readable. */
+function pageSetupXml(widths: readonly number[]): string {
+  const across = Math.max(1, Math.ceil(widths.reduce((sum, width) => sum + width, 0) / PAGE_CHARS));
+  return `<pageMargins left="0.5" right="0.5" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="${across}" fitToHeight="0"/>`;
+}
 
 /** A frozen header row, the way a schedule reads in Excel. */
 const FROZEN_HEADER = `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft"/></sheetView></sheetViews>`;
@@ -159,6 +176,7 @@ function tabNames(tabs: readonly XlsxTab[]): string[] {
 
 function sheetXml(tab: XlsxTab): string {
   const { rows } = tab;
+  const widths = colWidths(rows);
   const bold = new Set(tab.boldRows ?? []);
   const text = new Set(tab.textColumns ?? []);
   const sheetRows = rows
@@ -173,7 +191,7 @@ function sheetXml(tab: XlsxTab): string {
   const ignored = ranges.length > 0 ? `<ignoredErrors><ignoredError sqref="${ranges.join(" ")}" numberStoredAsText="1"/></ignoredErrors>` : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-${FROZEN_HEADER}${colsXml(rows)}<sheetData>${sheetRows}</sheetData>${mergesXml(tab.merges)}${ignored}
+${FIT_ACROSS}${FROZEN_HEADER}${colsXml(widths)}<sheetData>${sheetRows}</sheetData>${mergesXml(tab.merges)}${pageSetupXml(widths)}${ignored}
 </worksheet>`;
 }
 
@@ -185,6 +203,8 @@ export function writeXlsxBook(tabs: readonly XlsxTab[]): Uint8Array {
     .map((_, index) => `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`)
     .join("\n");
   const sheets = names.map((name, index) => `<sheet name="${xmlEscape(name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join("");
+  // The header row prints again on every page.
+  const titles = names.map((name, index) => `<definedName name="_xlnm.Print_Titles" localSheetId="${index}">'${xmlEscape(name.replace(/'/g, "''"))}'!$1:$1</definedName>`).join("");
   const rels = list
     .map((_, index) => `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`)
     .join("\n");
@@ -204,6 +224,7 @@ ${overrides}
     "xl/workbook.xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
 <sheets>${sheets}</sheets>
+<definedNames>${titles}</definedNames>
 </workbook>`),
     "xl/_rels/workbook.xml.rels": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
@@ -308,7 +329,7 @@ function fromHeader(rows: string[][]): string[][] {
 export async function readXlsxSheet(bytes: Uint8Array, checkRange?: WorkbookRangeCheck): Promise<string[][]> {
   if (!isWorkbookBytes(bytes)) {
     if (checkRange) throw new Error("Plot could not read this workbook. Save it as XLSX, CSV or TSV and try again.");
-    return fromHeader(parseDelimited(strFromU8(bytes)));
+    return fromHeader(parseDelimited(tableText(bytes)));
   }
   // Loaded on the first import only: SheetJS is ~400 kB, and most sessions never read a workbook.
   return readXlsxSheetWith(await import("xlsx"), bytes, checkRange);
@@ -317,7 +338,7 @@ export async function readXlsxSheet(bytes: Uint8Array, checkRange?: WorkbookRang
 /** readXlsxSheet with SheetJS already loaded: the server reads the job's Excel before it writes over it. */
 export function readXlsxSheetWith(sheetjs: SheetJs, bytes: Uint8Array, checkRange?: WorkbookRangeCheck): string[][] {
   if (!isWorkbookBytes(bytes)) {
-    return fromHeader(parseDelimited(strFromU8(bytes)));
+    return fromHeader(parseDelimited(tableText(bytes)));
   }
   let book: WorkBook;
   try {

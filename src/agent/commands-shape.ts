@@ -127,9 +127,16 @@ function findShapes(document: PlotDocument, list: string): { sheet: Sheet; ids: 
   return [...bySheet.entries()].map(([sheet, ids]) => ({ sheet, ids }));
 }
 
+/** A color flag, refused when it is not a hex code: any other word was saved and printed as black. */
+function hexWord(args: Args, name: string, like: string): string | undefined {
+  const color = words(args, name, `a hex code like ${like}`)?.trim();
+  if (color !== undefined && !/^#?[0-9a-f]{6}$/i.test(color)) throw new ArgsError(`--${name} takes a hex code like ${like}, not "${color}".`);
+  return color;
+}
+
 function fillEdit(args: Args): FillStyleInput | undefined {
   const kind = words(args, "fill", "none, solid or hatch:NAME");
-  const color = words(args, "fill-color", "a hex code like 1e6fd9");
+  const color = hexWord(args, "fill-color", "1e6fd9");
   const scale = num(args, "hatch-scale");
   const angle = num(args, "hatch-angle");
   if (kind === undefined && color === undefined && scale === undefined && angle === undefined) return undefined;
@@ -153,7 +160,7 @@ function fillEdit(args: Args): FillStyleInput | undefined {
 }
 
 function strokeEdit(args: Args): ShapeStyleEdit["stroke"] {
-  const color = words(args, "line-color", "a hex code like 16324f");
+  const color = hexWord(args, "line-color", "16324f");
   const weightIn = num(args, "line-weight");
   const dashWord = words(args, "line-dash", DASH_WORDS);
   if (color === undefined && weightIn === undefined && dashWord === undefined) return undefined;
@@ -427,7 +434,7 @@ export const SHAPE_COMMANDS: Command[] = [
       "Type words on a Sheet, as the Text tool does (--at is the box's top left, Viewport inches, or --center puts the words' middle there, turned or not, so a room name centers in its room with no guess at its width, and a name of several lines is centered line by line; --size in the model's canvas points, 9.82 is the Text tool's own 4.5 pt on 11x17, or with pt after it in printed points on 11x17: --size 6pt; a bare size under 9.82, which would print under the set's 4.5 pt, reads as printed points, so --size 7 prints 7 pt), or with --ids change Text already there (--size too). The box fits the words unless --width is given, and has no fill unless --background white or border (none gives the letters a white halo). --color sets the words' color and it prints. --bold or --regular sets the weight (a box drawn with a size is regular unless you say). --rotate turns one line clockwise about its first letter, like AutoCAD's single-line TEXT: a room name leaning 5 degrees, or 270 to read up the Sheet. A turned line, or one with --font or --italic, is one line with no box behind it; a box of wrapped words stays level. One undo step.",
     run: (ctx, args) => {
       const ids = words(args, "ids", "shape ids, comma separated");
-      const color = words(args, "color", "a hex code like 000000");
+      const color = hexWord(args, "color", "000000");
       const turn = num(args, "rotate");
       const font = words(args, "font", "arial, calibri or verdana");
       if (flag(args, "bold") !== undefined && flag(args, "regular") !== undefined) throw new ArgsError("Give --bold or --regular, not both.");

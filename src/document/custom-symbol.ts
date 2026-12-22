@@ -217,12 +217,12 @@ export function blockArt(stencil: { blocks: readonly Block[] }, blockId: string)
 
 /** CLI primitives use a 24 by 24 box. Paths may use any SVG path commands. */
 export function createVectorArt(input: unknown, ports?: unknown): CustomArt {
-  if (!Array.isArray(input) || !input.length || input.length > 5000) return bad();
+  if (!Array.isArray(input) || !input.length || input.length > 5000) throw new Error("Give a list of 1 to 5000 primitives.");
   const attrsByKind: Readonly<Record<string, readonly string[]>> = {
     line: ["x1", "y1", "x2", "y2"], rect: ["x", "y", "width", "height", "rx", "ry"],
     circle: ["cx", "cy", "r"], polyline: ["points"], polygon: ["points"], path: ["d"], arc: ["d"],
   };
-  const parts = input.flatMap((raw): SymbolPrimitive[] => {
+  const partsOf = (raw: unknown): SymbolPrimitive[] => {
     const p = record(raw);
     if (p.kind === "text") return vectorArt([p]).primitives.slice();
     const kind = string(p.kind, 16);
@@ -241,6 +241,15 @@ export function createVectorArt(input: unknown, ports?: unknown): CustomArt {
     const items = readSvg(`<svg><${kind === "arc" ? "path" : kind} ${attrs} stroke="${stroke}" fill="${fill}" stroke-width="${weight}"/></svg>`).items;
     if (!items.length) return bad();
     return items.map(svgPrimitive);
+  };
+  const parts = input.flatMap((raw, at): SymbolPrimitive[] => {
+    try {
+      return partsOf(raw);
+    } catch {
+      const kind = (raw as { kind?: unknown } | null)?.kind;
+      const takes = kind === "text" ? ["x", "y", "size", "text"] : typeof kind === "string" && Object.hasOwn(attrsByKind, kind) ? attrsByKind[kind]! : null;
+      throw new Error(takes ? `Primitive ${at + 1} is a ${kind as string} Plot can't draw. It takes ${takes.join(", ")}, and colors like #222222.` : `Primitive ${at + 1} has no kind Plot knows. Kinds: ${[...Object.keys(attrsByKind), "text"].join(", ")}.`);
+    }
   });
   return vectorArt(parts, ports);
 }

@@ -105,6 +105,44 @@ function tidy(body: string): string {
 
 let cached: ActionEntry[] | null = null;
 
+/** An action's own field names off its type text, each with whether it must be there; `open` when more fields come from a named type. */
+function fieldNames(fields: string): { open: boolean; names: Map<string, boolean> } {
+  const names = new Map<string, boolean>();
+  let depth = 0;
+  let quote = "";
+  let field = "";
+  let end = 0;
+  for (let i = 0; i < fields.length; i++) {
+    const c = fields[i]!;
+    if (quote) {
+      if (c === quote) quote = "";
+    } else if (c === '"') quote = c;
+    else if ("{[(<".includes(c)) {
+      if (depth++ === 0) continue;
+    } else if ("}])".includes(c) || (c === ">" && fields[i - 1] !== "=")) depth--;
+    if (depth === 0 || (depth === 1 && c === ";" && !quote)) {
+      const name = /^\s*(\w+)(\??):/.exec(field);
+      if (name) names.set(name[1]!, name[2] === "");
+      field = "";
+      if (depth === 0) {
+        end = i + 1;
+        break;
+      }
+    } else field += c;
+  }
+  return { open: fields.slice(end).trim() !== "", names };
+}
+
+/** What a typed action's fields get wrong: one it needs is left out, or one it does not take, which was dropped with no word. */
+export function actionFieldProblem(entry: ActionEntry, action: object): string | null {
+  const { open, names } = fieldNames(entry.fields);
+  const given = action as Record<string, unknown>;
+  const missing = [...names].find(([name, must]) => must && given[name] === undefined && !/\bundefined\b/.test(entry.fields));
+  const extra = open ? undefined : Object.keys(given).find((name) => name !== "type" && !names.has(name));
+  if (!missing && extra === undefined) return null;
+  return `The action ${entry.type} ${missing ? `needs ${missing[0]}` : `does not take ${extra}`}. Its fields: ${entry.fields}`;
+}
+
 export function actionCatalog(): ActionEntry[] {
   if (cached) return cached;
   const seen = new Map<string, ActionEntry>();

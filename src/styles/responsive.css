@@ -11,6 +11,15 @@
  * overrides were off.
  */
 
+/* A finger needs 44px: every dialog's buttons, the Export rows, and the DXF preview's Fit and tick box (issue 738). */
+@media (pointer: coarse) {
+  .dialog-backdrop .dialog :is(.dialog-actions button, .export-menu-list .menu-item, .dxp-fit, .dxp-check) {
+    min-height: 44px;
+  }
+
+  .dialog-backdrop .dxp-fit { min-width: 44px; }
+}
+
 @media (max-width: 767px) {
   /* A tag column that stays put while the rest of a wide Schedule scrolls. */
   .schedule-table {

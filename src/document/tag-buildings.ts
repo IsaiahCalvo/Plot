@@ -12,9 +12,14 @@ type Tagged = Pick<Device, "id" | "name"> & { readonly placement?: Device["place
 
 const key = (name: string | undefined): string => (name ?? "").trim().replace(/\s+/g, " ").toUpperCase();
 
-/** Each Sheet's Building as typed, by Sheet id ("" for none). */
-function buildingsBySheet(sections: Sections | undefined): Map<string, string> {
+const kept = new WeakMap<object, ReadonlyMap<string, string>>();
+
+/** Each Sheet's Building as typed, by Sheet id ("" for none). Kept per page list: a big job asks once per cable and Device (KAL-973). */
+function buildingsBySheet(sections: Sections | undefined): ReadonlyMap<string, string> {
+  const known = sections && kept.get(sections);
+  if (known) return known;
   const out = new Map<string, string>();
+  if (sections) kept.set(sections, out);
   for (const section of sections ?? []) for (const sheet of section.sheets) if ((sheet.building ?? "").trim()) out.set(sheet.id, sheet.building!.trim());
   return out;
 }

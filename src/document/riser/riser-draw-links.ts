@@ -39,7 +39,7 @@ export const bottomEdgeU = (placed: Pick<Placed, "bands" | "floors">): number =>
 
 /** A trunk on its closet's page that also takes groups from another building's page: the building and floor they print on. */
 type Away = { building: string; floor: number };
-type Trunk = { away?: Away; feedTurn?: number; col: number; side: "left" | "right"; closetId: string; rows: PlacedRow[]; feed: number | null; ends: number[]; x: number; lo: number; hi: number };
+type Trunk = { away?: Away; /** Which way the feed turns into the trunk at its end, times its bend's radius (u); 0 or none when it meets a trunk that runs on. */ feedTurn?: number; col: number; side: "left" | "right"; closetId: string; rows: PlacedRow[]; feed: number | null; ends: number[]; x: number; lo: number; hi: number };
 
 function slash(u: Units, x: number, y: number, trace?: RiserTrace): RiserItem {
   return line(u.x(x - 1.15), u.x(y + 2.25), u.x(x + 1.15), u.x(y - 2.25), u.pt(U.lineW), trace);
@@ -56,6 +56,29 @@ export function continuation(u: Units, x: number, top: boolean, y: number, lines
   const end = top ? TOP_EDGE_U : y;
   out.push(line(u.x(x + 5.9), u.x(end - 2), u.x(x - 6.2), u.x(end + 2.1), u.pt(U.lineW)));
   return out;
+}
+
+/**
+ * How far a row's bend runs along its trunk toward the feed (u, signed). When every row stands on one side of the feed,
+ * the feed bends into the trunk too, so a row near it takes half the drop: NCC C01's one row, 15 u under the feed, ran
+ * its bend on up past the feed's and left two stubs (KAL-973).
+ */
+function rowBend(trunk: Pick<Trunk, "feed" | "ends" | "rows">, y: number): number {
+  const target = trunk.feed ?? trunk.ends[0]!;
+  const drop = target - y;
+  if (Math.abs(drop) <= 0.5) return 0;
+  const all = [...trunk.rows.map((row) => row.y), ...trunk.ends].filter((at) => Math.abs(at - target) > 0.5);
+  const turns = trunk.feed !== null && (all.every((at) => at > target) || all.every((at) => at < target));
+  return Math.sign(drop) * (turns ? Math.min(U.bend, Math.abs(drop) / 2) : U.bend);
+}
+
+/** A run with one bend, stopped where the bend ends: the trunk carries on from there. */
+function bentInto(points: readonly (readonly [number, number])[], r: number, widthPt: number, trace: RiserTrace, end: "first" | "last"): RiserItem {
+  const run = roundedPath(points, r, widthPt, trace);
+  if (run.kind !== "path") return run;
+  if (end === "last") return { ...run, segments: run.segments.slice(0, -1) };
+  const [start, ...rest] = run.segments;
+  return { ...run, x: start!.x, y: start!.y, segments: rest };
 }
 
 function trunks(input: DrawInput, page: BuildingPage, placed: Placed): Trunk[] {
@@ -93,16 +116,18 @@ function trunks(input: DrawInput, page: BuildingPage, placed: Placed): Trunk[] {
     const target = trunk.feed ?? trunk.ends[0]!;
     // A row level with the feed runs straight on through it and adds nothing to the trunk's span.
     const bent = trunk.rows.filter((row) => trunk.feed === null || Math.abs(row.y - trunk.feed) > 0.5);
-    const ys = [...bent.map((row) => row.y + Math.sign(target - row.y) * U.bend), ...trunk.ends];
+    const ys = [...bent.map((row) => row.y + rowBend(trunk, row.y)), ...trunk.ends];
     // A feed at the trunk's end bends into it, so the trunk starts where that bend ends, not at the feed's level.
     if (trunk.feed !== null) {
       const above = ys.some((y) => y < trunk.feed! - 0.5);
       const below = ys.some((y) => y > trunk.feed! + 0.5);
-      ys.push(above && below ? trunk.feed : above ? trunk.feed - U.bend : below ? trunk.feed + U.bend : trunk.feed);
+      // A row close under (or over) the feed shares the drop with it, half each.
+      const turn = Math.min(U.bend, ...bent.map((row) => Math.abs(row.y - trunk.feed!) / 2));
+      ys.push(above && below ? trunk.feed : above ? trunk.feed - turn : below ? trunk.feed + turn : trunk.feed);
       trunk.lo = Math.min(...ys);
       trunk.hi = Math.max(...ys);
       if (!above && !below) trunk.lo = trunk.hi = trunk.feed;
-      trunk.feedTurn = above && below ? 0 : above ? -1 : below ? 1 : 0;
+      trunk.feedTurn = above && below ? 0 : above ? -turn : below ? turn : 0;
       continue;
     }
     trunk.lo = Math.min(...ys);
@@ -135,13 +160,12 @@ function branchItems(input: DrawInput, page: BuildingPage, trunk: Trunk, row: Pl
   const over = row.dx ?? 0;
   const tickX = (left ? geom.tickLeft : geom.tickRight) + over;
   const start = left ? Math.min(geom.labelRight + over + U.col.slash + dx, tickX - 10) : Math.max(geom.labelLeft + over - 4.2 + dx, tickX + 10);
-  const target = trunk.feed ?? trunk.ends[0]!;
-  const bend = Math.abs(target - row.y) > 0.5 ? Math.sign(target - row.y) * U.bend : 0;
+  const bend = rowBend(trunk, row.y);
   const points: [number, number][] = [[u.x(start), u.x(row.y)], [u.x(trunk.x), u.x(row.y)]];
-  // Run on past the bend so the full 7.7 u radius fits; the trunk covers the rest.
+  // Reach on past the bend so its full radius fits; the drawn run stops where the bend ends.
   if (bend) points.push([u.x(trunk.x), u.x(row.y + 2 * bend)]);
   // A branch across a point-to-point radio link draws dashed, as the link between closets does (job 151).
-  const run = roundedPath(points, u.x(U.bend), u.pt(U.lineW), trace);
+  const run = bend ? bentInto(points, u.x(Math.abs(bend)), u.pt(U.lineW), trace, "last") : roundedPath(points, u.x(U.bend), u.pt(U.lineW), trace);
   const out: RiserItem[] = [row.group.wireless ? ({ ...run, dash: [u.x(WIRELESS_DASH[0]), u.x(WIRELESS_DASH[1])] } as RiserItem) : run, slash(u, start, row.y, trace)];
   if (Math.abs(dy) > 2) out.push(line(u.x(start), u.x(row.y), u.x(start + (left ? -3 : 3)), u.x(row.y + dy + 1), u.pt(U.lineW), trace));
   // A tick marks a cable; a radio link carries none, so its branch only says which it is.
@@ -182,12 +206,12 @@ function feedItems(input: DrawInput, page: BuildingPage, trunk: Trunk, where: Pl
   const info = input.model.closets.find((item) => item.closet.id === trunk.closetId)!;
   const trace: RiserTrace = { kind: "closet", id: trunk.closetId };
   const y = trunk.feed;
-  const turn = (trunk.feedTurn ?? 0) * U.bend;
+  const turn = trunk.feedTurn ?? 0;
   const anchor = trunk.side === "left" ? box.anchors.left : box.anchors.right;
   const points: [number, number][] = [];
   if (turn) points.push([u.x(trunk.x), u.x(y + 2 * turn)]);
   points.push([u.x(trunk.x), u.x(y)], [u.x(anchor.x), u.x(y)]);
-  const out: RiserItem[] = [roundedPath(points, u.x(U.bend), u.pt(U.lineW), trace)];
+  const out: RiserItem[] = [turn ? bentInto(points, u.x(Math.abs(turn)), u.pt(U.lineW), trace, "first") : roundedPath(points, u.x(U.bend), u.pt(U.lineW), trace)];
   // The feed meets a trunk that runs on up and down: a dot says the lines join, not cross (Alpine C01 IDF-2,
   // where a row level with the feed made it a four-way meeting that read as two runs crossing).
   if (!turn && trunk.lo < y - 0.5 && trunk.hi > y + 0.5) out.push({ kind: "tick", cx: u.x(trunk.x), cy: u.x(y), rx: u.x(U.dotR), ry: u.x(U.dotR), widthPt: u.pt(U.lineW), trace, dot: true });
@@ -327,7 +351,7 @@ export function drawLinks(input: DrawInput, page: BuildingPage, where: Placed): 
   const notes: EdgeNote[] = [];
   for (const trunk of all) {
     const trace: RiserTrace = { kind: "closet", id: trunk.closetId };
-    if (trunk.hi - trunk.lo > 0.5) out.push(line(u.x(trunk.x), u.x(trunk.lo), u.x(trunk.x), u.x(trunk.hi), u.pt(U.lineW), trace));
+    if (trunk.hi - trunk.lo > 0.02) out.push(line(u.x(trunk.x), u.x(trunk.lo), u.x(trunk.x), u.x(trunk.hi), u.pt(U.lineW), trace));
     for (const row of trunk.rows) out.push(...branchItems(input, page, trunk, row));
     out.push(...feedItems(input, page, trunk, where, all));
     for (const end of new Set(trunk.ends)) {

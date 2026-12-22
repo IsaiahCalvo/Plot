@@ -241,7 +241,7 @@
   border-color: var(--error);
 }
 
-/* A Text box's words: the same filled field, three lines tall. */
+/* A Text box's words: the same edged field, three lines tall. */
 .pp-input.pp-text {
   height: auto;
   padding: var(--sp-1) 0;
@@ -252,17 +252,17 @@
   width: 100%;
   margin: 0;
   padding: var(--sp-1) var(--sp-15);
-  border: 1px solid transparent;
+  border: 1px solid var(--edge);
   border-radius: var(--r-control);
   outline: none;
   resize: vertical;
-  background: var(--fill);
+  background: var(--panel);
   color: var(--ink);
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
 }
 
 .pp-input.pp-text textarea:hover {
-  border-color: var(--hairline-strong);
+  background: var(--fill);
 }
 
 /* Focus: the caption grey line on raised-2, never the accent (as the
@@ -275,7 +275,7 @@
 .pp-input.pp-text textarea[readonly]:hover,
 .pp-input.pp-text textarea[readonly]:focus {
   border-color: transparent;
-  background: var(--fill);
+  background: transparent;
 }
 
 /* A field that keeps its lines (a Device's Description): one control tall
@@ -1370,7 +1370,9 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
   display: flex;
   flex-direction: column;
   gap: var(--sp-05);
-  width: 180px;
+  /* As wide as its longest row: "Export every schedule to one Excel file" wrapped in a one-line row. */
+  width: max-content;
+  min-width: 180px;
   padding: var(--sp-1);
   border-radius: var(--r-menu);
   background: var(--chrome);
@@ -2060,9 +2062,10 @@ html[data-status-off~="sum"] .sc-stat[data-stat="sum"] {
   background: var(--fill);
 }
 .sc-card.is-empty .sc-card-text {
-  flex-direction: row;
+  flex-flow: row wrap;
   justify-content: space-between;
-  gap: var(--sp-2);
+  /* A long name keeps its line and its count goes under it: "Access Control Point Schedule" broke over four. */
+  gap: 0 var(--sp-2);
   flex: 1;
 }
 .sc-card.is-empty .sc-card-title {
@@ -3246,7 +3249,14 @@ button.sc-sync:hover > span {
 }
 
 .rev-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
   padding: var(--sp-1) 0 var(--sp-2);
+}
+
+.rev-fields .pp-actions {
+  padding: 0;
 }
 
 /* A row set by hand on this Sheet (slice 14): a small "This Sheet only" mark. */
@@ -3886,12 +3896,16 @@ button.sc-sync:hover > span {
   align-items: center;
 }
 
-/* The record fields keep the panel's 34 px row pitch (28 px rows, 6 px apart), as
-   the Advanced rows under them do, instead of five fills touching. */
+/* The record fields sit 6 px apart, as the rows over them do. A dialog's field is
+   32 px tall, so each row is too: at 28 the five boxes all but touched. */
 .print-record-fields {
   display: flex;
   flex-direction: column;
   gap: var(--sp-15);
+}
+
+.dialog-backdrop .print-record-fields label.p-row {
+  min-height: 32px;
 }
 
 /* Issue's two side notes read alike: the revision's file name and what a lock does. */
@@ -3982,7 +3996,7 @@ button.sc-sync:hover > span {
 /* What it asks takes the panel's full width and grows (UI audit 6). */
 .pp-row.fp-rfi-wide {
   grid-template-columns: minmax(0, 1fr);
-  margin-top: 2px;
+  margin-top: var(--sp-1);
 }
 .fp-rfi-words {
   display: flex;
@@ -4001,12 +4015,12 @@ button.sc-sync:hover > span {
   margin-top: 4px;
   padding-top: 4px;
 }
-.fp-attach .fp-attach-pdf {
-  margin: 2px 0 0;
+.fp-attach .pp-note.fp-attach-pdf {
+  margin: var(--sp-1) 0 0;
   overflow-wrap: anywhere;
 }
 .fp-attach .pp-actions {
-  padding: var(--sp-05) 0;
+  padding: var(--sp-15) 0;
 }
 /* The picker is the button itself: the file input covers it (never a 1 px hidden input). */
 .fp-cover-picture {

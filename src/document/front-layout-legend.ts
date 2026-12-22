@@ -4,7 +4,7 @@ import { cablePartText, type CableType } from "./cable-types.ts";
 import type { Labeling, LegendSymbol, TypicalIndexRow } from "./front-data.ts";
 import type { SymbolStyle } from "./plan-symbols.ts";
 import type { FigureLook } from "./figure-look.ts";
-import { STATUS_LEGEND, STATUS_MARK, type DeviceStatus } from "./device-status.ts";
+import { STATUS_LEGEND, STATUS_MARK, statusMarkRing, statusMarkWidthIn, type DeviceStatus } from "./device-status.ts";
 import { DORI_PURPOSES, DORI_TONE, type ViewPurpose } from "./view-cone.ts";
 import { PATHWAY_WORD, type PathwayKind } from "./pathways.ts";
 import { fitName, FRONT_PAD_IN, heading, lineIn, rule, text, widthOf, wrap, type Column, type FrontItem } from "./front-layout-kit.ts";
@@ -62,6 +62,8 @@ export const LABELING_HEADING = "Block Labeling";
 /** The Block Labeling box's own small bold headings. */
 const SUB_PT = 16;
 const BODY_PT = canvasPt(8.04);
+/** The smallest a Building's name goes over its count: 4.6 pt on 11x17, as a plan's smallest letters. */
+const MIN_HEAD_PT = 10;
 /** The bubble's and leaders' weight: SE-011's 0.75 pt, scaled. */
 const LEAD = 0.022;
 
@@ -124,31 +126,55 @@ function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: nu
     if (gear.length > 0) closetGearRows(out, gear, x, y + 0.6 + (pathways.length > 0 ? 0.4 + pathways.length * DORI_ROW : 0), w, BODY_PT);
     return;
   }
+  // A job of several Buildings heads a count column for each. Names too long for one line stand over the rows in lines
+  // of their own: five schools' heads each read four letters and three dots (KAL-973).
+  const split = buildings.length >= 2;
+  const crowded = (colW: number, body: number): boolean => split && buildings.some((one) => widthOf(buildingHead(one), body, true) > (colW * 0.5) / buildings.length - 0.1);
   // SE-011's pitch is 0.21 in on ANSI B, 0.46 in here; a long list tightens to fit, down to 0.3 in.
   // Past that the symbols run in two lists side by side, as the abbreviations do, so the
   // Device Status rows stay on the page (bughunt 34).
-  const room = h - y - 0.2;
+  const headRoom = crowded(w, 9) ? 0.9 : 0;
+  const room = h - y - headRoom - 0.2;
   const cols = room / rows.length < 0.3 ? 2 : 1;
   const per = Math.ceil(rows.length / cols);
   const colW = w / cols;
   // Two lists keep the tightest pitch, so the type does not grow and cut a camera's model off its name.
-  const rowH = cols > 1 ? 0.3 : Math.max(0.3, Math.min(0.55, room / per));
+  let rowH = cols > 1 ? 0.3 : Math.max(0.3, Math.min(0.55, room / per));
   // SE-011's symbols stand about 80 percent of their row.
   const size = Math.min(0.62, rowH * 1.15);
   const body = Math.min(BODY_PT, Math.max(9, rowH * 36));
-  const top = y;
+  let top = y;
   let bottom = y;
   // The count column, as EDC's own plan legends carry one beside each symbol. A job of several Buildings counts each
   // apart, as EDC prints each school's own legend (Amity, blind test 04): a column a Building, headed by its name.
-  const split = buildings.length >= 2;
   // Each column is as wide as its longest name, the counts together never more than half the list's width.
+  const stacked = crowded(colW, body);
   const eachW = split ? Math.min((colW * 0.5) / buildings.length, Math.max(0.75, ...buildings.map((one) => widthOf(buildingHead(one), body, true) + 0.15))) : 0.75;
-  const qtyW = split ? eachW * buildings.length : 0.75;
+  // Stacked, each column is as wide as its own longest word, in type small enough that no word breaks.
+  const wordW = (one: string, pt: number): number => Math.max(0.5, ...buildingHead(one).split(/\s+/).map((word) => widthOf(word, pt, true) + 0.16));
+  let headPt = body;
+  while (stacked && headPt > MIN_HEAD_PT && buildings.reduce((sum, one) => sum + wordW(one, headPt), 0) > colW * 0.62) headPt = Math.max(MIN_HEAD_PT, headPt - 0.5);
+  const asked = buildings.map((one) => (stacked ? wordW(one, headPt) : eachW));
+  const fits = stacked ? Math.min(1, (colW * 0.62) / asked.reduce((sum, one) => sum + one, 0)) : 1;
+  const widths = asked.map((one) => one * fits);
+  const qtyW = split ? widths.reduce((sum, one) => sum + one, 0) : 0.75;
+  /** How far a Building's column ends short of the list's right side. */
+  const short = (k: number): number => widths.slice(k + 1).reduce((sum, one) => sum + one, 0);
+  const heads = stacked ? buildings.map((one, k) => wrap(buildingHead(one), widths[k]! - 0.12, headPt, true)) : [];
+  const deep = Math.max(0, ...heads.map((lines) => lines.length));
+  // Names that take two lines get a taller row where the page has the room.
+  const lastCol = cols > 1 ? 0.3 : 0;
+  if (rowH >= 2 * lineIn(body, 1.1) && rows.some((row) => widthOf(row.name, body, false) > colW - lastCol - 0.95 - qtyW)) rowH = Math.max(rowH, Math.min(0.7, room / per));
   for (let col = 0; col < cols; col += 1) {
     const end = x + (col + 1) * colW - (cols > 1 && col < cols - 1 ? 0.3 : 0);
     if (!split) out.push(text(end, TOP + HEAD_PT / 72, "Qty", body, true, "end"));
-    else buildings.forEach((one, k) => out.push(text(end - (buildings.length - 1 - k) * eachW, TOP + HEAD_PT / 72, fitName(buildingHead(one), eachW - 0.1, body, true), body, true, "end")));
+    else if (stacked) {
+      heads.forEach((lines, k) => lines.forEach((value, at) => {
+        out.push(text(end - short(k), y - 0.06 + headPt / 72 + (deep - lines.length + at) * lineIn(headPt, 1.15), value, headPt, true, "end"));
+      }));
+    } else buildings.forEach((one, k) => out.push(text(end - short(k), TOP + HEAD_PT / 72, fitName(buildingHead(one), eachW - 0.1, body, true), body, true, "end")));
   }
+  if (stacked) top = bottom = y = y + deep * lineIn(headPt, 1.15) + 0.06;
   rows.forEach((row, index) => {
     const left = x + Math.floor(index / per) * colW;
     const right = left + colW - (cols > 1 && left + colW < x + w - 0.01 ? 0.3 : 0);
@@ -160,10 +186,15 @@ function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: nu
     const flip = `legend:${row.blockId}:${row.figure}${row.status ? `:${row.status}` : ""}`;
     out.push({ kind: "figure", figure: row.figure, ...(row.customArt ? { customArt: row.customArt } : {}), style: row.style ?? style, cx: left + 0.35, cy: mid, size, flip: `${flip}:symbol`, ...(row.look ? { look: row.look } : {}) });
     // The name only: the codes live in Abbreviations, as on every Schneider Legend.
-    out.push({ ...(text(left + 0.95, mid + (body / 72) * 0.35, fitName(row.name, right - left - 0.95 - qtyW, body), body) as Extract<FrontItem, { kind: "text" }>), flip: `${flip}:name` });
+    // A name too long for its line takes two while the row has the height: "Fixed dome camera, interior (CD53)" beside three
+    // schools' counts read "Fixed dome camera, interior (..." (KAL-973).
+    const nameW = right - left - 0.95 - qtyW;
+    const two = widthOf(row.name, body, false) > nameW && rowH >= 2 * lineIn(body, 1.1) ? wrap(row.name, nameW, body) : [];
+    if (two.length === 2) two.forEach((line, at) => out.push({ ...(text(left + 0.95, mid + (body / 72) * 0.35 + (at - 0.5) * lineIn(body, 1.1), line, body) as Extract<FrontItem, { kind: "text" }>), flip: `${flip}:name${at || ""}` }));
+    else out.push({ ...(text(left + 0.95, mid + (body / 72) * 0.35, fitName(row.name, nameW, body), body) as Extract<FrontItem, { kind: "text" }>), flip: `${flip}:name` });
     if (split) buildings.forEach((one, k) => {
       const count = row.perBuilding?.[one] ?? 0;
-      if (count > 0) out.push({ ...(text(right - (buildings.length - 1 - k) * eachW, mid + (body / 72) * 0.35, String(count), body, false, "end") as Extract<FrontItem, { kind: "text" }>), flip: `${flip}:qty:${k}` });
+      if (count > 0) out.push({ ...(text(right - short(k), mid + (body / 72) * 0.35, String(count), body, false, "end") as Extract<FrontItem, { kind: "text" }>), flip: `${flip}:qty:${k}` });
     });
     else if (row.placed > 0) out.push({ ...(text(right, mid + (body / 72) * 0.35, String(row.placed), body, false, "end") as Extract<FrontItem, { kind: "text" }>), flip: `${flip}:qty` });
   });
@@ -279,7 +310,8 @@ function statusRows(out: FrontItem[], marks: readonly DeviceStatus[], x: number,
     if (status === "remove") {
       out.push({ kind: "rule", x1: cx - r, y1: cy - r, x2: cx + r, y2: cy + r, weight: 0.012 }, { kind: "rule", x1: cx - r, y1: cy + r, x2: cx + r, y2: cy - r, weight: 0.012 });
     } else {
-      out.push({ kind: "circle", cx, cy, r }, text(cx, cy + (body / 72) * 0.35, STATUS_MARK[status], body, true, "middle"));
+      const markW = statusMarkWidthIn(widthOf(STATUS_MARK[status], body, true), r * 2);
+      out.push(markW > r * 2 ? { kind: "ring", points: statusMarkRing(cx, cy, markW, r * 2), weight: 0.012 } : { kind: "circle", cx, cy, r }, text(cx, cy + (body / 72) * 0.35, STATUS_MARK[status], body, true, "middle"));
     }
     out.push(text(x + 0.95, cy + (body / 72) * 0.35, fitName(STATUS_LEGEND[status], w - 1.05, body), body));
     y += 0.42;
