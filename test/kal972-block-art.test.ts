@@ -33,6 +33,14 @@ describe("Escape in a drag puts the thing back and shuts nothing else (KAL-972)"
     expect(source("shell/bind-chrome.ts")).toContain("if (document.querySelector(CARRY_MARKS)) return false;");
     expect(source("sheet/manage-drag.ts").match(/addEventListener\("keydown", escape, true\)/g)).toHaveLength(2);
   });
+  it("holds for a library symbol, whose search box has one Escape handler, bindStencil's", () => {
+    expect(source("sheet/library-place.ts")).toContain('window.addEventListener("keydown", escape, true)');
+    expect(source("sheet/library-bind.ts")).not.toContain("search.value");
+  });
+  it("places a library symbol in the job as it is now, not as it was when the panel was bound", () => {
+    expect(source("sheet/library-place.ts").match(/sheetOnDesk\(/g)).toHaveLength(2);
+    expect(source("sheet/library-place.ts")).toContain("sheetOnDesk(currentDocument.peek()?.() ?? c.document)");
+  });
   it("shuts a tile's menu without leaving the Viewport", () => {
     expect(source("sheet/stencil.ts")).toContain('addEventListener("keydown", escape, true)');
   });

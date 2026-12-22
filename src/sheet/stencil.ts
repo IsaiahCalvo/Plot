@@ -12,6 +12,7 @@ import { blockArtSvg } from "./block-art.ts";
 import { icon } from "../shell/icons.ts";
 import { applyLibraryFilter, libraryView, renderLibraryPaneHtml, stencilTabsHtml } from "./library-panel.ts";
 import { bindLibrary } from "./library-bind.ts";
+import { leaveSearch } from "./library-place.ts";
 import { blockHaystack, hayMatches, queryWords, searchHost } from "./block-search.ts";
 import { chromeState } from "../shell/chrome-state.ts";
 import { currentDocument } from "../shell/contracts.ts";
@@ -719,6 +720,7 @@ function startBlockDrag(input: {
     }
     if (target !== "viewport" || !viewport) {
       if (target === "pick") {
+        leaveSearch();
         input.onPickBlock(input.pendingBlockId === input.blockId ? null : input.blockId);
         return;
       }
