@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { applyAction, createProject, findSheet, type PlotAction, type PlotDocument } from "../src/document/index.ts";
+import { createHistory } from "../src/document/history.ts";
 import { canExplode } from "../src/document/edit-path.ts";
 import { importBlockFile } from "../src/shell/custom-block-import.ts";
 import { panelAction, renderSelectionSectionHtml } from "../src/shell/selection-panel.ts";
@@ -68,5 +69,21 @@ describe("the Snap keys (#741)", () => {
     expect(matchesShortcut(press("S", true), "snap")).toBe(true);
     expect(matchesShortcut(press("F3"), "snap")).toBe(true);
     expect(matchesShortcut(press("s"), "snap")).toBe(false);
+  });
+});
+
+describe("an edit that changes nothing", () => {
+  it("leaves no step, and keeps Redo", () => {
+    const start = plan();
+    const line = act(start, { type: "drawLine", sheetId: "B1", a: { xIn: 2, yIn: 2 }, b: { xIn: 4, yIn: 2 } } as PlotAction);
+    const history = createHistory();
+    history.reset(start);
+    history.checkpoint({ document: line, label: "Draw a Line" });
+    history.undo();
+    const again = { ...structuredClone(start), project: { ...start.project, updatedAt: "2030-01-01T00:00:00.000Z" } };
+    history.checkpoint({ document: again, label: "Rename Page" });
+    expect(history.depth()).toEqual({ past: 0, future: 1 });
+    history.checkpoint({ document: line, label: "Draw a Line" });
+    expect(history.depth()).toEqual({ past: 1, future: 0 });
   });
 });
