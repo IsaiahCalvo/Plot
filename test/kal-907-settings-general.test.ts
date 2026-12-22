@@ -140,7 +140,7 @@ describe("Settings > General, Survey's layout (KAL-907)", () => {
     expect(html).toContain("data-settings-profile-form");
     expect(html).toMatch(/<label for="settings-first-name">First name<\/label><input id="settings-first-name" name="first" type="text" value="Isaiah" autocomplete="given-name"/);
     expect(html).toMatch(/<label for="settings-last-name">Last name<\/label><input id="settings-last-name" name="last" type="text" value="Calvo" autocomplete="family-name"/);
-    expect(html).toMatch(/<input id="settings-email" type="email" value="isaiah@example.com" autocomplete="email" disabled>/);
+    expect(html).toMatch(/<input id="settings-email" data-kind="name" type="email" value="isaiah@example.com" autocomplete="email" disabled>/);
     expect(html).toContain("You can't change your email.");
     // Nothing changed yet, so Save changes waits.
     expect(html).toMatch(/<button type="submit" class="settings-btn is-primary is-form" disabled data-settings-save-profile>Save changes<\/button>/);

@@ -330,8 +330,8 @@
 }
 
 /* Survey's filled button, off: the panel's fill inside a line (KAL-810). */
-:is(#app, body) :is(.p-btn.is-primary, .p-btn.is-danger, .dialog-actions button:not(.secondary, .p-btn), .calibrate-actions button:not(.secondary, .p-btn)):disabled,
-:is(#app, body) :is(.p-btn.is-primary, .p-btn.is-danger, .dialog-actions button:not(.secondary, .p-btn), .calibrate-actions button:not(.secondary, .p-btn)):disabled:hover {
+:is(#app, body) :is(.p-btn.is-primary, .p-btn.is-danger, .home-dialog-btn.is-primary, .home-dialog-btn.is-danger, .dialog-actions button:not(.secondary, .p-btn), .calibrate-actions button:not(.secondary, .p-btn)):disabled,
+:is(#app, body) :is(.p-btn.is-primary, .p-btn.is-danger, .home-dialog-btn.is-primary, .home-dialog-btn.is-danger, .dialog-actions button:not(.secondary, .p-btn), .calibrate-actions button:not(.secondary, .p-btn)):disabled:hover {
   border-color: var(--hairline-mid);
   background-color: var(--panel);
 }
