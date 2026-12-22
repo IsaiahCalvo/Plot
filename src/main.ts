@@ -69,7 +69,7 @@ import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
 import { fieldAtRest, installFieldRest, showSavedInFieldAtRest } from "./shell/field-rest.ts";
 import { installRevisionList } from "./shell/revisions-list.ts";
 import { NOTES_ROOM_IN } from "./sheet/notes-spot.ts";
-import { deskScaleLabel, liveCamFor, liveViewScaleLabel, nearestStandardScale } from "./sheet/live-viewport.ts";
+import { deskScaleLabel, liveCamFor, liveExtraViewport, liveViewScaleLabel, nearestStandardScale } from "./sheet/live-viewport.ts";
 import { forgetNotesSettle, giveUpNotesSettle, notesAwaitSettle, pickNotesCorner, settleNotesSpot } from "./sheet/notes-settle.ts";
 import { GENERAL_NOTES_WIDTH_IN } from "./document/general-notes.ts";
 import { warmSetPrintedWords } from "./document/set-printed-words.ts";
@@ -6100,10 +6100,10 @@ onPlanViewLeft((sheetId, cam) => {
   render();
 });
 
-/** The view lock the Viewport strip offers: only on a floor plan, whose view is what prints. */
+/** The view lock the Viewport strip offers: only on a floor plan's main view, which is what prints. An added view's zoom is for working, and its own card has its lock. */
 provideViewLock(() => {
   const sheet = selectedSheet();
-  if (!sheet || !viewCommits(sheet)) return null;
+  if (!sheet || !viewCommits(sheet) || liveExtraViewport(sheet)) return null;
   return { sheetId: sheet.id, locked: sheet.viewLocked === true };
 });
 
@@ -11875,6 +11875,8 @@ function provideSlots(): void {
     if (!state.document || !state.selectedSheetId) return;
     try {
       state.document = applyTracked({ document: state.document, action: { type: "enlargedPlan", sheetId: state.selectedSheetId, ...op } });
+      // Said before the paint, as every panel step is: the save's own words come after it, and waited for the next one.
+      setStatus(done);
       render();
       void persistOpen(done);
     } catch (error) {

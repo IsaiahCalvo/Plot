@@ -1,8 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { viewLockedOn } from "../src/sheet/desk.ts";
+import { setLiveViewport } from "../src/sheet/live-viewport.ts";
+import { describe, expect, it, vi } from "vitest";
 import { applyAction, createProject, encodeUnderlayBytes, type PlotAction, type PlotDocument } from "../src/document/index.ts";
 import { pageScaleOf } from "../src/document/scale.ts";
 import { makePng } from "./underlay-fixtures.ts";
 import { viewportWorldToLocal, clampViewportZoom, setViewportZoomBase } from "../src/sheet/viewport-camera.ts";
+
+vi.mock("../src/sheet/pdfjs.ts", () => ({ pdfjs: {} }));
 
 // Isaiah, 2026-11-13: zoom and pan inside a Viewport should stay when he leaves it, "just like it
 // does in AutoCAD". Leaving an unlocked floor plan Viewport makes the view he left what prints.
@@ -65,5 +70,19 @@ describe("the Viewport zoom has no working limit", () => {
     setViewportZoomBase(1);
     expect(clampViewportZoom(40)).toBe(40);
     expect(clampViewportZoom(0.05)).toBe(0.05);
+  });
+});
+
+describe("an added view on a Page whose main view is locked", () => {
+  it("still zooms its own plan, and its strip offers no lock for what prints (KAL-972)", () => {
+    const sheet = sheetOf(act(placed(), { type: "setViewLocked", sheetId: "B1", on: true }));
+    expect(viewLockedOn(sheet)).toBe(true);
+    setLiveViewport("v2");
+    try {
+      expect(viewLockedOn(sheet)).toBe(false);
+    } finally {
+      setLiveViewport(null);
+    }
+    expect(readFileSync("src/main.ts", "utf8")).toContain("!viewCommits(sheet) || liveExtraViewport(sheet)) return null;");
   });
 });

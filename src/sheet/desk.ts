@@ -486,7 +486,8 @@ export function viewCommits(sheet: Pick<Sheet, "id" | "kind">): boolean {
 
 /** Display Locked (AutoCAD): a zoom or pan inside the Viewport moves the Sheet instead, so nothing printed changes. */
 export function viewLockedOn(sheet: Pick<Sheet, "id" | "kind" | "viewLocked">): boolean {
-  return viewCommits(sheet) && sheet.viewLocked === true;
+  // Only the main view: inside an added one a zoom moves that view's plan, whatever the main one is set to.
+  return viewCommits(sheet) && sheet.viewLocked === true && liveViewportId() === null;
 }
 
 let planViewLeft: ((sheetId: string, cam: ViewportCam) => void) | null = null;

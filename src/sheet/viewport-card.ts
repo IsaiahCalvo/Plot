@@ -73,7 +73,7 @@ function opacityPick(layer: { readonly id: string; readonly name: string }, vp: 
   return `<select class="viewport-card-layer-fade" data-viewport-fade="${esc(layer.id)}" aria-label="${esc(layer.name)} opacity in this view"${hidden ? ' disabled title="Show the Layer to set its opacity"' : ' title="Opacity in this view only. Own uses the Layer\'s opacity."'}>${options}</select>`;
 }
 
-/** The view whose Layers fold stays open across repaints (the view menu's "Hide or fade Layers in this view…" opens it). */
+/** The view whose Layers fold stays open across repaints (the view menu's "Hide or fade Layers…" opens it). */
 export const layersFold = { openFor: null as string | null };
 
 /** The Shape pick: what the outline is now, then what it can become. */
@@ -120,7 +120,7 @@ export function viewportCardHtml(host: CardHost, sheet: Sheet, vp: PlotViewport)
   const layers = all.length ? `${empty}${shown.map(box).join("")}${fold}${reset}` : "";
   // A view on the right half opens its card leftward, so it stays on the paper.
   const right = vp.frame.xIn + vp.frame.widthIn / 2 > sheet.template.paper.widthIn / 2 ? " is-right" : "";
-  return `<div class="enlarged-plan-card${right}" data-enlarged-card>
+  return `<div class="enlarged-plan-card theme-chrome${right}" data-enlarged-card>
     <label>Name<input data-enlarged-name data-kind="name" type="text" value="${esc(vp.title)}" placeholder="MDF (120)" maxlength="60"></label>
     ${closets.length ? `<label>Closet<select data-enlarged-closet>${closetOptions}</select></label>` : ""}
     <label>Scale<select data-enlarged-scale${scaled && !vp.locked ? "" : " disabled"}${vp.locked ? ' title="Unlock the view to change its scale"' : ""}>${scaleOptions}</select></label>
@@ -134,7 +134,7 @@ export function viewportCardHtml(host: CardHost, sheet: Sheet, vp: PlotViewport)
     )
       .map(([value, label]) => `<option value="${value}"${(vp.callout ?? "") === value ? " selected" : ""}>${label}</option>`)
       .join("")}</select></label>
-    <label>Annotation<select data-view-shape title="The outline of the view">${shapeOptions(vp)}</select></label>
+    <label>Shape<select data-view-shape title="The outline of the view">${shapeOptions(vp)}</select></label>
     <div class="viewport-card-buttons">
       <button type="button" class="viewport-card-button${vp.locked ? " is-on" : ""}" data-viewport-lock aria-pressed="${vp.locked}" title="${vp.locked ? "Unlock the scale" : "Lock the scale"}">${icon(vp.locked ? "lock" : "unlock", 14)}<span>${vp.locked ? "Locked" : "Lock"}</span></button>
       <button type="button" class="viewport-card-button" data-viewport-pan${locked} title="Drag inside the view to slide the plan">${icon("move", 14)}<span>Pan</span></button>
