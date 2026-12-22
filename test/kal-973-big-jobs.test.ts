@@ -23,7 +23,7 @@ describe("KAL-973 kept answers on big jobs", () => {
   });
 
   it("names a part by its model, and passes over one the caller rules out", () => {
-    const part = [...SYSTEM_PRODUCTS.values()][0];
+    const part = [...SYSTEM_PRODUCTS.values()][0]!;
     expect(productNamedIn(part.model)).toBe(part);
     expect(productNamedIn(part.model, (product) => product !== part)).not.toBe(part);
     expect(productNamedIn("second floor hallway")).toBeNull();
