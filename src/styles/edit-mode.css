@@ -256,6 +256,26 @@
   white-space: normal;
 }
 
+/* Upright, the line stands on its own row under the name and the buttons:
+   between them it was a 100px column, four or five lines tall. */
+@media (max-width: 599px) {
+  .is-phone .mode-strip {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .is-phone .mode-pill {
+    margin-right: auto;
+  }
+
+  .is-phone .mode-line {
+    flex: 1 0 100%;
+    order: 1;
+    box-sizing: border-box;
+    padding: 0 var(--sp-2) 3px;
+  }
+}
+
 .is-moving-plan [data-viewport],
 .is-moving-plan [data-viewport] * {
   cursor: move !important;

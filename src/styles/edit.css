@@ -338,6 +338,12 @@ body:has(:is(.popover, [role="menu"]):not([hidden])) .frame-pick-hint {
   transition: opacity var(--motion-menu-exit) var(--ease-in), visibility 0s linear var(--motion-menu-exit);
 }
 
+/* On a phone a toast takes the same strip of the desk, and the hint covered an error's words. */
+body:has(.is-phone .toast-stack > .toast) .frame-pick-hint {
+  opacity: 0;
+  visibility: hidden;
+}
+
 .selection-bar .sel-bar-btn {
   pointer-events: auto;
 }
