@@ -817,11 +817,14 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
     </div>`;
 }
 
-/** Version 1 parked popovers on `body`. Nothing does that now; this sweeps up. */
+/**
+ * Version 1 parked popovers on `body`; this sweeps up. A Layer's menu (layers-menu.ts) stands: its Opacity
+ * slider repaints the desk at every step, and the sweep took the slider from under the pointer at the first.
+ */
 export function clearPortaledPopovers(): void {
   if (typeof document === "undefined") {
     return;
   }
-  document.querySelectorAll("body > .popover").forEach((node) => node.remove());
+  document.querySelectorAll("body > .popover:not([data-layer-menu])").forEach((node) => node.remove());
 }
 

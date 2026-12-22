@@ -505,9 +505,9 @@ let fieldSaveTimer: number | undefined;
 let fieldSession: { key: string; label?: string; pick?: PlotSelection } | null = null;
 let nudgeTimer: number | undefined;
 
-/** A nudge burst and a View's wheel end their own undo step when they pause, not on a paint. */
+/** A nudge burst, a View's wheel and a Layer's Opacity end their own undo step when they pause, not on a paint. */
 function closesOnPause(key: string): boolean {
-  return key === "nudge" || key.startsWith("nudge:") || key.startsWith("wheel:");
+  return key === "nudge" || key.startsWith("nudge:") || key.startsWith("wheel:") || key.startsWith("layer-opacity:");
 }
 
 function closeFieldSession(): void {
@@ -987,8 +987,13 @@ function dragWrite(key: string, action: PlotAction, label: string, end: "release
     }
   };
   if (end === "pause") {
+    // A slider still held is one drag, however long he rests on it (a Layer's Opacity).
+    const rest = (): void => {
+      if (document.querySelector("input[type='range']:active")) nudgeTimer = window.setTimeout(rest, 600);
+      else close();
+    };
     window.clearTimeout(nudgeTimer);
-    nudgeTimer = window.setTimeout(close, 600);
+    nudgeTimer = window.setTimeout(rest, 600);
   } else if (fresh) {
     window.addEventListener("pointerup", close, { once: true });
   }
