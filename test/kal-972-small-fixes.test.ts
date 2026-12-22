@@ -4,6 +4,7 @@ import { canExplode } from "../src/document/edit-path.ts";
 import { importBlockFile } from "../src/shell/custom-block-import.ts";
 import { panelAction, renderSelectionSectionHtml } from "../src/shell/selection-panel.ts";
 import { underlayMoreHtml } from "../src/shell/underlay-panel.ts";
+import { matchesShortcut } from "../src/shell/keymap.ts";
 import type { Sheet } from "../src/document/sheet.ts";
 
 vi.mock("../src/sheet/pdfjs.ts", () => ({ pdfjs: {} }));
@@ -58,5 +59,14 @@ describe("Explode", () => {
   it("knows a Line is one piece already", () => {
     const doc = act(plan(), { type: "drawLine", sheetId: "B1", a: { xIn: 2, yIn: 2 }, b: { xIn: 4, yIn: 2 } } as PlotAction, { type: "drawRectangle", sheetId: "B1", a: { xIn: 2, yIn: 2 }, b: { xIn: 4, yIn: 4 } } as PlotAction);
     expect(findSheet(doc, "B1")!.shapes.map(canExplode)).toEqual([false, true]);
+  });
+});
+
+describe("the Snap keys (#741)", () => {
+  it("takes Shift+S, as Survey and Walkthru do, and still F3", () => {
+    const press = (key: string, shiftKey = false) => ({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey });
+    expect(matchesShortcut(press("S", true), "snap")).toBe(true);
+    expect(matchesShortcut(press("F3"), "snap")).toBe(true);
+    expect(matchesShortcut(press("s"), "snap")).toBe(false);
   });
 });
