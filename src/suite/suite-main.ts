@@ -251,20 +251,27 @@ async function readRaw(path: string): Promise<string | null> {
   }
 }
 
-/** Copy a job shared from another computer into this computer's jobs folder. */
-async function copyHere(jobId: string, thenOpen = false): Promise<void> {
+/**
+ * Copy a job shared from another computer into this computer's jobs folder. Answers with its path here, or null
+ * once it has said why there is no copy.
+ */
+export async function copyHere(jobId: string, thenOpen = false): Promise<string | null> {
   const job = suiteState().jobs.find((each) => each.id === jobId);
-  if (!hooks || !job || copying.has(jobId)) return;
+  if (!hooks || !job || copying.has(jobId)) return null;
   copying.add(jobId);
   hooks.status(`Copying ${job.name} to this computer…`);
   try {
     const got = await downloadJobFile(jobId);
-    if ("problem" in got) return hooks.status(got.problem, "error");
+    if ("problem" in got) {
+      hooks.status(got.problem, "error");
+      return null;
+    }
     let document: unknown;
     try {
       document = JSON.parse(got.text);
     } catch {
-      return hooks.status(`${job.name} came back damaged. Ask whoever shared it to save it again.`, "error");
+      hooks.status(`${job.name} came back damaged. Ask whoever shared it to save it again.`, "error");
+      return null;
     }
     const base = folderFor(job.name);
     for (const folder of [base, `${base} (2)`, `${base} (3)`]) {
@@ -276,17 +283,19 @@ async function copyHere(jobId: string, thenOpen = false): Promise<void> {
       if (reply.status === 409) continue;
       if (!reply.ok) {
         const body = (await reply.json().catch(() => ({}))) as { error?: string };
-        return hooks.status(body.error ?? `Plot couldn't save ${job.name} on this computer.`, "error");
+        hooks.status(body.error ?? `Plot couldn't save ${job.name} on this computer.`, "error");
+        return null;
       }
       knowSave(jobId, job.revision);
-      const saved = thenOpen ? ((await reply.json().catch(() => ({}))) as { path?: string }) : null;
+      const saved = (await reply.json().catch(() => ({}))) as { path?: string };
       await hooks.refreshPlots();
       hooks.status(`${job.name} is on this computer now, in the ${folder} folder.`, "ok");
       // They may have opened another job while this one came down.
-      if (saved?.path && !hooks.jobOpen()) await hooks.open?.(saved.path);
-      return;
+      if (thenOpen && saved.path && !hooks.jobOpen()) await hooks.open?.(saved.path);
+      return saved.path ?? null;
     }
     hooks.status(`Plot already has folders named ${base}. Rename one, then copy again.`, "error");
+    return null;
   } finally {
     copying.delete(jobId);
   }

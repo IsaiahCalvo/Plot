@@ -384,7 +384,7 @@ import { historyHtml, syncSnapMenu } from "./shell/zoom-control.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords } from "./shell/load-failure.ts";
 import { takeOAuthIntent } from "./suite/oauth-intent.ts";
-import { showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
+import { showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
 import { deleteAccount as deleteSuiteAccount, downloadAccountData, onSuiteChange, refreshSuite, saveProfileName, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
 import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transferUrl, listProjectCrossAppAssets, downloadSurveyAsset, usesSurveyPdf, type CrossAppAsset, type TransferTarget } from "./suite/suite-transfer.ts";
@@ -2013,7 +2013,9 @@ async function openLinkedSharedJob(): Promise<void> {
       return;
     }
     const remote = suiteState().jobs.find((job) => job.id === jobId && job.projectId === projectId);
-    sayNow(remote ? "Copy the shared drawing to this device, then open it." : "This drawing is unavailable in this project.", remote ? "ok" : "error");
+    // Not on this device yet: fetch it, as a double-click on its row does, then open it.
+    if (remote) await copyHere(jobId, true);
+    else sayNow("This drawing is unavailable in this project.", "error");
   } finally {
     resolvingSharedJob = false;
   }
@@ -7958,9 +7960,12 @@ async function reviewWalkTransfer(): Promise<void> {
     const sourceId = downloaded?.sourceId ?? (fieldPackage?.job?.source?.app === "survey" ? fieldPackage.job.suiteJobId : undefined);
     const source = sourceId ? { ...transfer, walkId: sourceId } : transfer;
     const jobId = returnJobId || await walkTransferJobId(source);
-    const { match, remote } = await findWalkTransferJob(transfer, jobId, Boolean(returnJobId));
+    let { match, remote } = await findWalkTransferJob(transfer, jobId, Boolean(returnJobId));
     if (!match && remote) {
-      throw new Error("This walkthrough already has a Plot document. Copy it to this device from the project, then retry.");
+      // Its Plot document was made on another computer: fetch it, as a double-click on its row does, then go on.
+      if (!staysPending() || state.document || !(await copyHere(remote.id))) return;
+      ({ match, remote } = await findWalkTransferJob(transfer, jobId, Boolean(returnJobId)));
+      if (!match) throw new Error("Plot copied this document here but couldn't open it. Reload the page to try again.");
     }
     if (returnJobId) {
       if (!match || !downloaded) throw new Error("Copy the original Plot document to this device before importing the Survey changes.");
