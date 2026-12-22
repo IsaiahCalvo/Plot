@@ -149,6 +149,15 @@ const FIXED_LOOK: Partial<Record<string, string>> = {
   pathway: "A Pathway draws in its kind's line. Pick the kind in the command bar as you draw.",
 };
 
+/**
+ * A tool that draws a new annotation, so its next look shows here. The rest (Pan, Zoom window, Crop plan, Move, Copy,
+ * Rotate, Offset...) draw nothing with a stroke of their own: "Next annotation" over them was two dead fields.
+ */
+const STROKE_TOOLS: ReadonlySet<string> = new Set(["highlighter", "spline", "ttr", "ttt"]);
+function drawsNew(tool: string): boolean {
+  return isPaintTool(tool) || FIXED_LOOK[tool] !== undefined || STROKE_TOOLS.has(tool);
+}
+
 function stat(value: string, why = "", attrs = ""): string {
   const title = why ? ` title="${esc(why)}"` : "";
   return `<span class="pp-static"${title}${attrs ? ` ${attrs}` : ""}>${esc(value)}</span>`;
@@ -1604,7 +1613,7 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
     body = matchLineToolBody(input.document, sheet);
   } else if (input.tool === "measure") {
     body = sheetSettingsBody(input.document, sheet);
-  } else if (input.tool !== "select" && input.tool !== "erase" && input.tool !== "trim" && input.tool !== "lasso") {
+  } else if (drawsNew(input.tool) || wallToolBody(input.tool) !== null) {
     installToolPaintListeners();
     // Trace draws its outline in black whatever Polygon's own paint is (draw-ui.ts TRACE_STROKE).
     const tracing = input.tool === "polygon" && isTraceMode();

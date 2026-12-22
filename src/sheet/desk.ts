@@ -643,7 +643,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
   // Show only these ends on another Page (object-isolate-ui.ts).
   objectViewOn(input.sheet.id);
   // The Viewport frame's pick (frame-pick.ts) lives only in Sheet mode with nothing else picked.
-  if (input.focus !== "sheet" || (input.document?.selection.kind ?? "none") !== "none") clearFramePick();
+  if (input.focus !== "sheet" || (input.tool ?? "select") !== "select" || (input.document?.selection.kind ?? "none") !== "none") clearFramePick();
   // A floor plan left in its Viewport by a jump to another Sheet still takes the view he left as what prints.
   for (const [id, cam] of [...viewportCams]) {
     if (id === input.sheet.id || id === extraLiveOn) continue;
