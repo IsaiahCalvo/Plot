@@ -62,7 +62,12 @@ export function animateModeStrip(frame: HTMLElement): void {
     // again only forced a layout, 20 ms of every patch in Viewport mode.
     const html = strip.outerHTML.replace(" is-opening", "");
     const tabs = rail?.textContent ?? "";
-    if (shown && shown.html === html && shown.tabs === tabs) return;
+    if (shown && shown.html === html && shown.tabs === tabs) {
+      // A paint of the tabs drops their inline widths: arming a tool shut the card to its tabs and cut Done off.
+      const host = strip.closest<HTMLElement>(".sheet-tabs");
+      if (host && host.style.getPropertyValue("--strip-need") === "") setWidths(host, shown.need, shown.rest);
+      return;
+    }
     const rest = rail?.getBoundingClientRect().width ?? 0;
     const need = stripNeed(strip);
     setWidths(strip.closest<HTMLElement>(".sheet-tabs"), need, rest);

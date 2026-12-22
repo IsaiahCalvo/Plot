@@ -1425,10 +1425,12 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
 function draftFeedbackSvg(sheet: Sheet, live: DrawSession, pts: readonly Point[], zoom: number): string {
   const underlay = sheet.viewport.underlay;
   const scale = underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
-  const parts: string[] = live.points.map((point) => crossSvg(point, zoom));
+  // Ink drawn by a drag has no set points: a cross on each one it passed hid the stroke under a blue mesh.
+  const inked = streamsNow(live.tool);
+  const parts: string[] = inked ? [] : live.points.map((point) => crossSvg(point, zoom));
   const last = pts[pts.length - 1];
   const before = pts[pts.length - 2];
-  if (last && before && pts.length >= 2 && live.tool !== "pen" && live.tool !== "highlighter" && live.tool !== "freehand") {
+  if (last && before && pts.length >= 2 && !inked) {
     const byThree = rectangleByThree(live.tool);
     const turn = live.tool === "rectangle" && !byThree ? rectangleTurnNow(live) : 0;
     if (byThree && pts.length >= 3) {

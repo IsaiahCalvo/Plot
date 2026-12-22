@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import { applyAction, createProject } from "../src/document/index.ts";
+import { findSheet } from "../src/document/sheet.ts";
+import { animateModeStrip } from "../src/shell/mode-strip-motion.ts";
 import { enterFromAngle } from "../src/sheet/canvas-feedback.ts";
+import { paintDrawOverlay } from "../src/sheet/draw-ui.ts";
 
 class Field extends EventTarget {
   focus = vi.fn();
@@ -67,6 +71,46 @@ describe("typing a length and an angle while drawing (KAL-972)", () => {
       key({ key: "Tab", target: desk, preventDefault });
       expect(preventDefault).toHaveBeenCalledOnce();
       expect(field.focus).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("what shows while drawing (KAL-972)", () => {
+  function overlayFor(tool: "pen" | "polyline"): string {
+    const doc = applyAction({ document: createProject({ name: "Ink" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+    let html = "";
+    const overlay = { setAttribute: () => undefined, replaceChildren: () => undefined, insertAdjacentHTML: (_: string, more: string) => (html += more) };
+    paintDrawOverlay(overlay as unknown as SVGSVGElement, findSheet(doc, "B1")!, {
+      sheetId: "B1", tool, circle: "radius", arc: "3point", stroke: { color: "#ff0000", weightIn: 0.04, dash: [] },
+      points: [{ xIn: 1, yIn: 1 }, { xIn: 1.1, yIn: 1.2 }, { xIn: 1.2, yIn: 1.1 }], cursor: { xIn: 1.3, yIn: 1.3 }, snap: null, drag: null, shift: false,
+    }, 1);
+    return html;
+  }
+
+  it("Pen ink shows bare, with no cross on every point the drag passed", () => {
+    expect(overlayFor("pen")).not.toContain("draft-cross");
+    expect(overlayFor("polyline")).toContain("draft-cross");
+  });
+
+  it("the Viewport bar keeps its width, and Done, after a paint of the tabs drops it", () => {
+    const props = new Map<string, string>();
+    const host = { style: { setProperty: (name: string, value: string) => props.set(name, value), getPropertyValue: (name: string) => props.get(name) ?? "" } };
+    const box = (width: number) => ({ getBoundingClientRect: () => ({ width }), scrollWidth: width });
+    const strip = {
+      children: [box(300), box(80)], outerHTML: "<div>Viewport</div>", closest: () => host,
+      parentElement: { querySelector: (selector: string) => (selector.includes("rail") ? { ...box(207), textContent: "B01" } : null) },
+    };
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: true }) });
+    vi.stubGlobal("getComputedStyle", () => ({ columnGap: "10px", paddingLeft: "5px", paddingRight: "5px" }));
+    try {
+      const frame = { querySelector: () => strip } as unknown as HTMLElement;
+      animateModeStrip(frame);
+      expect(props.get("--strip-need")).toBe("400px");
+      props.clear();
+      animateModeStrip(frame);
+      expect(props.get("--strip-need")).toBe("400px");
     } finally {
       vi.unstubAllGlobals();
     }
