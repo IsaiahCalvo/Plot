@@ -75,6 +75,8 @@ export const PAGING_COMMANDS: Command[] = [
     run: (ctx, args) => {
       const relayId = flag(args, "relay");
       const clear = bool(args, "clear");
+      const other = ["contact", "supervision", "priority", "cause", "effect", "sheet"].find((one) => flag(args, one) !== undefined);
+      if (!relayId && !clear && other) throw new ArgsError(`Give --relay and --contact NO or NC with --${other}.`);
       if (!relayId && !clear) return read(ctx, args, (doc) => planOf(doc).fireAlarmInterface ?? null);
       const contactState = flag(args, "contact")?.toUpperCase();
       const fireAlarmInterface = clear ? undefined : parseFireAlarmInterface({
@@ -91,6 +93,8 @@ export const PAGING_COMMANDS: Command[] = [
     summary: "Name a zone group the Nyquist controller pages as one: a combined zone (--zones 1,2) or a page-all (--zones all, or all in one --building). Zones go by the speakers' Zone field (its number or name). A group is set up in the controller's software, so it adds no wire: the Paging Zone Schedule lists it under its zones. The same --name again replaces that group; --remove takes it off. With no --name, lists the groups.",
     run: (ctx, args) => {
       const name = flag(args, "name");
+      const other = ["zones", "building", "remove"].find((one) => flag(args, one) !== undefined);
+      if (name === undefined && other) throw new ArgsError(`Give the group's --name with --${other}, like --name "Page All".`);
       if (name === undefined) return read(ctx, args, (doc) => ({ groups: (planOf(doc).groups ?? []).map(groupLine) }));
       if (!name.trim() || name === "true") throw new ArgsError('Give --name a name, like "Page All Pavilion".');
       const remove = bool(args, "remove");

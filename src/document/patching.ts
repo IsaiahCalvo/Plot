@@ -1074,6 +1074,8 @@ export function applyPatchingExcelOn(input: {
   const clashes: PatchingClash[] = [];
   const resolutions = input.resolutions ?? [];
   const updates = new Map<string, Device>();
+  /** Devices whose change shows: the ones the report names. */
+  const seen = new Set<string>();
   const created: Device[] = [];
   const added: { tag: string; block: string }[] = [];
 
@@ -1141,6 +1143,9 @@ export function applyPatchingExcelOn(input: {
     const samePatch = (Object.keys(updated.patch) as (keyof DevicePatch)[]).every((key) => updated.patch[key] === existing.patch[key]);
     if (!samePatch || updated.description !== existing.description || deviceField(updated, "location") !== deviceField(existing, "location")) {
       updates.set(existing.id, updated);
+      // A typed room the plan names too comes back automatic and reads no different, as on the other schedules (schedule.ts).
+      const was = deviceField(existing, "location");
+      if (!samePatch || updated.description !== existing.description || deviceField(updated, "location") !== "" || was !== input.rooms?.[existing.id]) seen.add(existing.id);
     }
   }
 
@@ -1153,7 +1158,7 @@ export function applyPatchingExcelOn(input: {
     devices,
     copies: snapshotPatching({ ...input.document, devices }, input.rooms),
     report: {
-      updated: input.document.devices.filter((device) => updates.has(device.id)).map((device) => device.name),
+      updated: input.document.devices.filter((device) => seen.has(device.id)).map((device) => device.name),
       added,
       skipped,
     },

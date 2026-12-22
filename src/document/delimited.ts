@@ -13,6 +13,21 @@ export type Delimiter = "\t" | "," | "auto";
 const BYTE_ORDER_MARK = 0xfeff;
 
 /**
+ * The words of a CSV or TSV file. Excel on Windows saves "CSV (Comma delimited)" in the Windows code page and
+ * "Unicode Text" as UTF-16, so a file that is not UTF-8 is read as those: "Café" stays "Café". A picture or a PDF
+ * picked by mistake is refused; read as text, it filled a table with noise.
+ */
+export function tableText(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+  if (bytes.includes(0) || String.fromCharCode(...bytes.subarray(0, 5)) === "%PDF-") throw new Error("That file is not a table Plot can read. Save it from Excel as .xlsx or .csv and try again.");
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
+/**
  * Rows of cells. A leading byte-order mark and one trailing line break are
  * dropped (Excel ends every copy with one); a blank line inside stays a blank
  * row. `auto` reads tabs when any line has one, else commas.

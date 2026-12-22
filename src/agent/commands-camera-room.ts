@@ -6,7 +6,7 @@ import { drawingNumber, type Sheet } from "../document/sheet.ts";
 import { arg, ArgsError, bool, flag } from "./args.ts";
 import { areaRoomRow } from "./camera-rooms-row.ts";
 import { read, write, type Command } from "./command-types.ts";
-import { findSheetRef } from "./refs.ts";
+import { findPlanSheetRef, findSheetRef } from "./refs.ts";
 import { outlineRoomActions, roomRing, roomsNamed } from "./room-outline.ts";
 
 type Host = Parameters<typeof cameraSpots>[0];
@@ -65,7 +65,7 @@ export const CAMERA_ROOM_COMMANDS: Command[] = [
       let sheetId = "";
       let replaced = false;
       const result = write(ctx, args, (doc) => {
-        const sheet = findSheetRef(doc, ref);
+        const sheet = findPlanSheetRef(doc, ref, "Rooms go");
         sheetId = sheet.id;
         const out = outlineRoomActions(sheet, name, points);
         replaced = out.replaced;

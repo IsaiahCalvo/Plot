@@ -76,7 +76,7 @@ describe("rebuild gaps 135 (CLI)", () => {
   }, 60_000);
 
   it("re-check: land-all puts every coax camera on the coax switches in turn, none on the CAT6 switch, plan-less too", async () => {
-    const { mkdtempSync } = await import("node:fs");
+    const { mkdtempSync, writeFileSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
     const path = await import("node:path");
     const { runCommand } = await import("../src/agent/commands.ts");
@@ -89,7 +89,8 @@ describe("rebuild gaps 135 (CLI)", () => {
     await run("job", "new", "C", "--name", "C");
     await run("cable", "add", "C", "--code", "X1", "--description", "Existing RG59 Coax (EC-Link)", "--existing", "yes");
     await run("closet", "add", "C", "--floor", "1", "--name", "MDF");
-    await run("device", "add", "C", "--block", "C", ...Array.from({ length: 26 }, (_, k) => ["--at", `${k + 1},5`]).flat());
+    writeFileSync(path.join(root, "rows.json"), JSON.stringify(Array.from({ length: 26 }, () => ({ block: "C" }))));
+    await run("device", "add", "C", "--from", path.join(root, "rows.json"));
     const tags = ((await run("device", "list", "C")) as { device: string }[]).map((d) => d.device);
     await run("device", "set", "C", ...tags, "--cable", "X1");
     const bomParts = async () => {

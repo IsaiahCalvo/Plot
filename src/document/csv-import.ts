@@ -1,6 +1,7 @@
 import { parseQty, type BomItemField } from "./bom-items.ts";
 import { parseFloor } from "./floor-label.ts";
 import { applyActionHoldingPages, applyActionsHoldingAll, type PlotAction, type PlotDocument } from "./model.ts";
+import { tableText } from "./delimited.ts";
 import { ipBlockForTag } from "./patching.ts";
 import Papa from "papaparse";
 import { readXlsxSheet } from "./xlsx.ts";
@@ -40,7 +41,7 @@ export function parseScheduleCsv(text: string): string[][] {
 
 export async function readTabularRows(name: string, bytes: Uint8Array): Promise<string[][]> {
   if (bytes.length > 20 * 1024 * 1024) throw new Error("Use a spreadsheet under 20 MB.");
-  return WORKBOOK.test(name) ? readXlsxSheet(bytes, checkTabularSize) : parseScheduleCsv(new TextDecoder().decode(bytes));
+  return WORKBOOK.test(name) ? readXlsxSheet(bytes, checkTabularSize) : parseScheduleCsv(tableText(bytes));
 }
 
 export const COLUMN_ALIASES = {

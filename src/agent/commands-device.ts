@@ -40,7 +40,7 @@ import { deviceRefWords, findBlockRef, findCableTypeRef, findClosetRef, findDevi
 import { cableRunsOf } from "../document/set-schedules/cable.ts";
 import { renumberPick, renumberSeries } from "./renumber-order.ts";
 import { read, write, type Command } from "./command-types.ts";
-import { actionCatalog } from "./actions-catalog.ts";
+import { actionCatalog, actionFieldProblem } from "./actions-catalog.ts";
 import { homeClosetActions, homeClosetHints } from "./commands-closet.ts";
 import { closetPanelStep, type ClosetPanelWords } from "./closet-panel.ts";
 import { libraryCopySteps } from "./library.ts";
@@ -641,6 +641,7 @@ export function addOneSteps(root: string, given: Args): Step[] {
       before = new Set(doc.devices.map((d) => d.id));
       // A drop with its own Typical brings in only that one, not the Block's default too (bughunt 18, Left 4).
       const own = flag(args, "typical") ? { ownTypical: true } : {};
+      if (!sheet && flag(args, "at") !== undefined) throw new ArgsError("Give --sheet with --at, like --sheet B01 --at 10,8. To put the Device on the Schedule only, leave out both.");
       return [sheet
         ? { type: "dropDevice", sheetId: floorPlanRef(doc, sheet, "Place").id, blockId: block.id, ...xy(parsePairArg(args, "at", "the spot, like 10,8")), ...own }
         : { type: "createUnplacedDevice", blockId: block.id, buildingFloor: unplacedFloor(doc, args), ...own }];
@@ -1371,14 +1372,17 @@ export const DEVICE_COMMANDS: Command[] = [
   {
     name: "act",
     usage: "plot act <job> --action '<json>' | --actions <file.json|-> [--label \"words\"] [--dry-run]",
-    summary: "Apply any desk action (see plot actions) as one undo step. Ids, not tags, inside the JSON.",
+    summary: "Apply any desk action (see plot actions) as one undo step. Ids, not tags, inside the JSON. A field the action needs and does not have, or one it does not take, is refused.",
     run: (ctx, args) => {
       const raw = flag(args, "actions") ?? need(args, "action", "an action as JSON, or --actions with a file");
       const parsed = readJson(raw, "The action");
       const list = (Array.isArray(parsed) ? parsed : [parsed]) as PlotAction[];
-      const known = new Set(actionCatalog().map((entry) => entry.type));
+      const known = new Map(actionCatalog().map((entry) => [entry.type, entry]));
       for (const action of list) {
-        if (!action || typeof action !== "object" || !known.has(action.type)) throw new Error(`Plot has no action "${(action as { type?: string })?.type}". Run plot actions to see them.`);
+        if (!action || typeof action !== "object" || typeof action.type !== "string") throw new ArgsError('An action is JSON with a type, like {"type":"setSheetInSet","sheetId":"B1","inSet":false}. Run plot actions to see them.');
+        if (!known.has(action.type)) throw new Error(`Plot has no action "${(action as { type: string }).type}". Run plot actions to see them.`);
+        const wrong = actionFieldProblem(known.get(action.type)!, action);
+        if (wrong) throw new ArgsError(wrong);
         // Labor is a Plot Nightly feature (docs/suite/plot-nightly.md).
         if (action.type === "setLabor" && !isNightly()) throw new Error(`plot act takes "setLabor" only in Plot Nightly: add --nightly or set PLOT_NIGHTLY=1.`);
       }
