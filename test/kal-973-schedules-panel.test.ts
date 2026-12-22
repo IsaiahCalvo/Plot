@@ -22,3 +22,10 @@ describe("the selection bar in a docked schedule's head", () => {
     expect(bar).toContain("if (!where.squeeze || slot === where.slots?.[0]) letSyncGrow();");
   });
 });
+
+describe("an Excel file with no tag column", () => {
+  it("names both headings a schedule can print it under", async () => {
+    const { parseScheduleTable } = await import("../src/document/schedule.ts");
+    expect(() => parseScheduleTable([["Foo", "Bar"], ["1", "2"]])).toThrow("Plot can't find a Tag or Block Name column. Keep the header row with the rows.");
+  });
+});
