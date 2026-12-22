@@ -8,7 +8,7 @@ import { pageDxf } from "./document/dxf-page.ts";
 import { isUuid } from "./document/suite-link.ts";
 import { paintAnnotationStyles } from "./shell/contracts.ts";
 import { installFillStyleListeners } from "./shell/fill-style-bind.ts";
-import { imageBlock, importBlockFile } from "./shell/custom-block-import.ts";
+import { imageBlock, importBlockFile, importedWords, showImported } from "./shell/custom-block-import.ts";
 import { frontOf } from "./document/front-matter.ts";
 import { isNightly } from "./document/nightly.ts";
 import { companyLabor, jobEstimate } from "./document/labor/table.ts";
@@ -6405,7 +6405,7 @@ document.addEventListener("change", (event) => {
         ? [await imageBlock(file, file.name.replace(/\.[^.]+$/, "") || "Image")]
         : await importBlockFile(file, [], undefined, before.stencil.blocks.map((block) => block.name));
       if (state.document !== before || blocksEdits()) throw new Error("The job changed. Pick the file again.");
-      runSheetEdit(actions, "Import custom blocks", `Imported ${actions.length} ${actions.length === 1 ? "block" : "blocks"}`);
+      if (runSheetEdit(actions, "Import Blocks", importedWords(actions))) showImported(actions);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not import blocks.", "error");
       render();
@@ -6459,7 +6459,7 @@ async function placeUnderlay(file: File): Promise<void> {
     if (route === "visio-stencil") {
       const actions = await importBlockFile(file, [], undefined, documentAtStart.stencil.blocks.map((block) => block.name));
       checkTarget();
-      runSheetEdit(actions, "Import Visio stencil", `Imported ${actions.length} blocks`);
+      if (runSheetEdit(actions, "Import Visio stencil", importedWords(actions))) showImported(actions);
       return;
     }
     if (route === "visio-plan") {

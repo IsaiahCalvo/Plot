@@ -14,6 +14,7 @@ import { applyLibraryFilter, libraryView, renderLibraryPaneHtml, stencilTabsHtml
 import { bindLibrary } from "./library-bind.ts";
 import { blockHaystack, hayMatches, queryWords, searchHost } from "./block-search.ts";
 import { chromeState } from "../shell/chrome-state.ts";
+import { currentDocument } from "../shell/contracts.ts";
 import { paneCloseHtml } from "../shell/pane-close.ts";
 import { slot } from "../shell/paint-slots.ts";
 import { foldContentHeight, foldShownHeight, foldTopScrolledAway, glideFoldRows } from "../shell/fold.ts";
@@ -452,7 +453,8 @@ export function bindStencil(input: {
         clientX: event.clientX,
         clientY: event.clientY,
         pendingBlockId: input.pendingBlockId,
-        document: input.document,
+        // The job as it is now: a drop on the plan does not bind this panel again, so a second drag's ghost wore the last drop's tag.
+        document: currentDocument.peek()?.() ?? input.document,
         getZoom: input.getZoom,
         onPickBlock: input.onPickBlock,
         onDropDevice: input.onDropDevice,
