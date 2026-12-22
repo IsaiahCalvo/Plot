@@ -30,6 +30,7 @@ Written Nov 9, 2026. Code: `src/shell/field-kinds.ts` (the rules, no DOM) and `s
 | `feet` | number (ft sits beside the field) | Type feet as a number, like 60 |
 | `percent` | number (% sits beside the field) | Type a percent as a number, like 50 |
 | `length` | a tape reading: digits, point, space, `'`, `"`, `-`, `/`, and the words ft, feet, foot, in, inch, inches; a leading minus | Type a length, like 12'-6" or 0.5 |
+| `real-length` | a `length`, or metric: m, cm, mm, meters, metres (Set scale's length) | Type a length, like 20', 10'-6" or 6 m |
 | `height` | a `length` that may end in AFF (schedule Mount Height cells) | Type a height, like 10 ft or 10'-0" |
 | `tap` | a speaker tap in watts: digits, point, `/`, `@`, space, and the words W, watt, watts, V (the schedule's Tap cell and the right panel's Tap field) | Type the tap in watts, like 1 or 1/2 |
 | `point` | a length, or a typed point: also `,` `@` `<` `#` `+` | Type a length like 12'-6", or a point like 4,2 |
@@ -58,7 +59,8 @@ No field holds money today: the parts list has no prices (decision, Nov 3). The 
 | Cone "Stop at"; radio Reach; J-hook spacing (panel and command bar); Cable Type longest run; map width | `feet` |
 | Project symbol size | `length` |
 | Project tag size; hatch scale; resize ratio, width, height; typed gear width, height, amps; table print type, row, pad, margins | `number` |
-| Wall length, thickness; opening width, offset; dimension offset; mounting heights; calibrate length; Overkill tolerance; Quick Select value; edit command Distance, Radius, Length, Change, Total | `length` |
+| Wall length, thickness; opening width, offset; dimension offset; mounting heights; Overkill tolerance; Quick Select value; edit command Distance, Radius, Length, Change, Total | `length` |
+| Set scale's length | `real-length` |
 | Draw command Distance (takes `4,2`, `@4,2`, `10<45`) | `point` |
 | Draw and edit command Angle | `degrees` |
 | Edit command Factor | `number` |

@@ -11,7 +11,7 @@ import { previewUnderlayLevels } from "../sheet/underlay-tone.ts";
 import { currentDocument, showStatus } from "./contracts.ts";
 import { findSheet } from "../document/sheet.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
-import { pageScaleOf } from "../document/scale.ts";
+import { pageScaleOf, printedScaleOn, scaleLabelOnPaper } from "../document/scale.ts";
 import { printedScaleLabel } from "../document/printed-scale.ts";
 import { isLayerLocked } from "../document/layers.ts";
 import { icon } from "./icons.ts";
@@ -230,9 +230,11 @@ function planScaleNote(sheet: Sheet): string {
   const du = (scale.b.u - scale.a.u) * underlay.source.width;
   const dv = (scale.b.v - scale.a.v) * underlay.source.height;
   const native = Math.hypot(du, dv) / 72 / scale.worldInches;
-  if (!(native > 0) || Math.abs(native / scale.paperInPerWorldIn - 1) < 0.02) return "";
+  // The scale as the paper prints it: canvas inches are 24/11 of 11x17's, so comparing those called every plan wrong.
+  const paper = currentDocument.peek()?.()?.printPaper === "ansiB" ? "half" : "arch-d";
+  if (!(native > 0) || Math.abs(native / printedScaleOn(scale.paperInPerWorldIn, paper) - 1) < 0.02) return "";
   const own = printedScaleLabel(native);
-  return `<p class="pp-note is-warn">The plan was drawn at ${ppKit.esc(own)}, so its own scale note and bar are wrong on this Page. It prints at ${ppKit.esc(scale.label)}, as the title block says.</p>`;
+  return `<p class="pp-note is-warn">The plan was drawn at ${ppKit.esc(own)}, so its own scale note and bar are wrong on this Page. It prints at ${ppKit.esc(scaleLabelOnPaper(scale.paperInPerWorldIn, paper))}, as the title block says.</p>`;
 }
 
 /** Background on picked Text boxes and Callouts, or "" when none is picked. */

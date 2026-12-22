@@ -154,7 +154,7 @@ export function scalePreview(session: CalibrateSession): string {
     }
     return scaleLabelOnPaper(paper / world, calibratePaper.paper);
   } catch (error) {
-    return error instanceof Error ? error.message : "Type a length such as 20' or 10'-6\"";
+    return error instanceof Error ? error.message : "Type a length such as 20', 10'-6\" or 6 m";
   }
 }
 

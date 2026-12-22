@@ -79,6 +79,7 @@ describe("typed length and Drawing Scale labels", () => {
     expect(parseWorldInches("10 ft 6 in")).toBe(126);
     expect(parseWorldInches("6\"")).toBe(6);
     expect(parseWorldInches("12 in")).toBe(12);
+    for (const ten of ["10m", "10 m", "10 meters", "1000 cm", "10000mm"]) expect(parseWorldInches(ten)).toBeCloseTo(393.7008, 3);
     expect(() => parseWorldInches("")).toThrow(/length/i);
     expect(() => parseWorldInches("0")).toThrow(/above 0/);
     expect(() => parseWorldInches("-10'")).toThrow(/above 0/);

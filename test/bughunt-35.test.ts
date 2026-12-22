@@ -64,7 +64,7 @@ describe("a comma in a long length (bughunt 34 left 3)", () => {
   });
 
   it("still refuses a comma that is not a thousands mark", () => {
-    expect(() => parseWorldInches("1,5'")).toThrow("Type a length such as 20' or 10'-6\"");
+    expect(() => parseWorldInches("1,5'")).toThrow("Type a length such as 20', 10'-6\" or 6 m");
     expect(parseTypedLength("12,5'", 1 / 96)).toBeNull();
   });
 });

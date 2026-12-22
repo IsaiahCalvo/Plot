@@ -5,6 +5,10 @@ import { renderSelectionSectionHtml } from "../src/shell/selection-panel.ts";
 import { placeAtScaleWords } from "../src/sheet/page-picker.ts";
 import { carryUnderlayScale } from "../src/document/underlay-carry.ts";
 import type { Underlay } from "../src/document/underlay.ts";
+import { fits } from "../src/shell/field-kinds.ts";
+import { currentDocument } from "../src/shell/contracts.ts";
+import { underlayNeedsLook } from "../src/shell/underlay-panel.ts";
+import type { Sheet } from "../src/document/sheet.ts";
 import { animateModeStrip } from "../src/shell/mode-strip-motion.ts";
 
 vi.mock("../src/sheet/pdfjs.ts", () => ({ pdfjs: {} }));
@@ -78,5 +82,32 @@ describe("a plan replaced by a page of another size, its scale kept", () => {
     expect(kept.placement.widthIn).toBeCloseTo(17);
     expect(kept.pageScales[0]!.worldInches).toBeCloseTo(3264);
     expect(kept.pageScales[0]!.paperInPerWorldIn).toBe(21 / 4032);
+  });
+});
+
+describe("Set scale's length", () => {
+  it("takes feet, inches and metres as they are typed (#927)", () => {
+    for (const typed of ["1", "10", "10m", "10 m", "250 cm", "3000 mm", "20'", "10'-6\"", "10 ft"]) expect(fits("real-length", typed), typed).toBe(true);
+    expect(fits("real-length", "10 k")).toBe(false);
+    expect(fits("length", "10 cm")).toBe(false);
+  });
+});
+
+describe("the warning that the plan's own scale note is wrong", () => {
+  const at = (canvasPerWorld: number) => ({
+    viewport: {
+      underlay: {
+        source: { kind: "pdf", page: 1, width: 891, height: 675 },
+        // 40 ft across 10 in of the plan's own page: it was drawn at 1/4".
+        pageScales: [{ page: 1, label: "", paperInPerWorldIn: canvasPerWorld, worldInches: 480, a: { u: 0, v: 0 }, b: { u: 720 / 891, v: 0 } }],
+      },
+    },
+  }) as unknown as Sheet;
+  it("stays off while the Page prints the plan at the scale it was drawn at, on either paper", () => {
+    const clear = currentDocument.provide((() => ({ printPaper: "ansiB" })) as never);
+    expect(underlayNeedsLook(at((0.25 / 12) * (24 / 11)))).toBe(false);
+    expect(underlayNeedsLook(at((0.125 / 12) * (24 / 11)))).toBe(true);
+    clear();
+    expect(underlayNeedsLook(at((0.25 / 12) * (12 / 11)))).toBe(false);
   });
 });
