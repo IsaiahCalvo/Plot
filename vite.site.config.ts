@@ -80,6 +80,9 @@ export default defineConfig({
   define: buildIdDefine,
   base: "./",
   plugins: [artAfterFirstScreen(), browserActionCatalog()],
+  worker: {
+    rollupOptions: { output: { entryFileNames: "assets/[name]-[hash]-b.js", chunkFileNames: "assets/[name]-[hash]-b.js", assetFileNames: "assets/[name]-[hash]-b[extname]" } },
+  },
   build: {
     outDir: "dist-site",
     emptyOutDir: true,
@@ -90,7 +93,12 @@ export default defineConfig({
       output: {
         manualChunks: vendorChunk,
         // Every script ends in .js, so any static host serves it as JavaScript (pdf.js ships its worker as .mjs).
-        assetFileNames: (asset) => (asset.names?.[0] ?? asset.name ?? "").endsWith(".mjs") ? "assets/[name]-[hash].js" : "assets/[name]-[hash][extname]",
+        // The "-b" gives every file a new address. While the Dec 22 2026 release went out, the old
+        // site answered some of the new names with its page, marked to keep for a year, and
+        // Cloudflare kept those answers. public/assets/404.html stops that for later releases.
+        entryFileNames: "assets/[name]-[hash]-b.js",
+        chunkFileNames: "assets/[name]-[hash]-b.js",
+        assetFileNames: (asset) => (asset.names?.[0] ?? asset.name ?? "").endsWith(".mjs") ? "assets/[name]-[hash]-b.js" : "assets/[name]-[hash]-b[extname]",
       },
     },
   },

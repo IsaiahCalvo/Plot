@@ -916,7 +916,7 @@ export function parseScheduleTable(rows: readonly (readonly string[])[]): Schedu
   const headers = rows[0] ?? [];
   const tagAt = anyHeaderIndex(headers, TAG_HEADINGS);
   if (tagAt < 0) {
-    throw new Error("Plot can't find a Tag column. Keep the header row with the rows.");
+    throw new Error("Plot can't find a Tag or Block Name column. Keep the header row with the rows.");
   }
   const typeAt = headerIndex(headers, "Type");
   const sheetAt = headerIndex(headers, "Page");

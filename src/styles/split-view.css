@@ -204,6 +204,11 @@ html.has-split .desk-stack > .region {
   background: var(--chrome);
 }
 
+/* The last pane runs under the undo and zoom bar at the window's corner: its last rows scroll clear of it. */
+.split-pane:last-of-type > .split-body.is-table {
+  padding-bottom: calc(var(--h-bar) + 2 * var(--dock-gap));
+}
+
 .split-paper {
   position: absolute;
   inset: 0;

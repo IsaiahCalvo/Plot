@@ -12,17 +12,14 @@ import type { DxfPlan } from "../document/dxf-read.ts";
  * Export writes the file exactly as before; Cancel writes nothing.
  */
 
-type Box = { x: number; y: number; w: number; h: number };
-
 export type DxfPreviewInput = {
   readonly number: string;
   readonly facts: DxfPreviewFacts;
   /** The file read back, or the reason it could not be. */
   readonly plan: DxfPlan | string;
   readonly toPage: (x: number, y: number) => { xIn: number; yIn: number };
+  /** The whole Page, where Fit looks: fitted to the floor plan, the title block hung half off the side (KAL-973). */
   readonly paper: { readonly w: number; readonly h: number };
-  /** The Viewport, where Fit looks. */
-  readonly frame: Box;
   readonly printPaper: "archD" | "ansiB" | undefined;
   /** The Page as a one-page draft PDF; null when the app can't print here. */
   readonly pagePdf: (() => Promise<Uint8Array>) | null;
@@ -102,7 +99,7 @@ export function openDxfPreview(input: DxfPreviewInput): void {
       }).catch(() => undefined);
     }, 160);
   };
-  const shared = sharedView(stages, input.frame, () => {
+  const shared = sharedView(stages, { x: 0, y: 0, ...input.paper }, () => {
     schedule();
     sharpen();
   });

@@ -20,10 +20,10 @@ const ok = async (...argv: string[]): Promise<any> => { const r = await runComma
 const docOf = (job: string): PlotDocument => parsePlot(readFileSync(path.join(root, job, `${job}.plt`), "utf8"));
 type Text = Extract<FrontItem, { kind: "text" }>;
 const legendTexts = (doc: PlotDocument): Text[] => frontItems(doc, allSheets(doc).find((sheet) => sheet.kind === "legend")!).filter((item): item is Text => item.kind === "text");
-/** The counts printed on the row whose name starts with `name`, left to right. */
+/** The counts printed on the row whose name starts with `name`, left to right. A name of two lines has its counts between them. */
 const rowCounts = (texts: Text[], name: string): string[] => {
   const label = texts.find((item) => item.text.startsWith(name))!;
-  return texts.filter((item) => Math.abs(item.y - label.y) < 0.01 && /^\d+$/.test(item.text)).sort((a, b) => a.x - b.x).map((item) => item.text);
+  return texts.filter((item) => Math.abs(item.y - label.y) < 0.2 && /^\d+$/.test(item.text)).sort((a, b) => a.x - b.x).map((item) => item.text);
 };
 
 describe("the Legend counts each Building apart", () => {

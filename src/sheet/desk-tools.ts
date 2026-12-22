@@ -459,6 +459,19 @@ export function bindUnderlay(input: {
         dialog.remove();
       }
     });
+    // The same keys as every other dialog: Escape closes it, Enter in a field applies it.
+    dialog.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        dialog.remove();
+      }
+      if (event.key === "Enter" && !(event.target instanceof HTMLButtonElement)) {
+        event.preventDefault();
+        event.stopPropagation();
+        dialog.querySelector<HTMLButtonElement>("[data-resize-apply]")?.click();
+      }
+    });
     dialog.querySelector("[data-resize-apply]")?.addEventListener("click", () => {
       if (kind === "ratio") {
         const field = dialog.querySelector<HTMLInputElement>("[data-resize-ratio]");

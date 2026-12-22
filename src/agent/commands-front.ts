@@ -47,12 +47,22 @@ export function frontView(document: PlotDocument) {
 
 const REVISION_FIELDS = ["number", "date", "description", "by", "basis"] as const;
 
+/** A date typed in numbers must be on the calendar: 13/45/26 printed in every title block. Words ("TBD", "Oct 2026") pass. */
+function realDate(typed: string | undefined): void {
+  const match = /^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\s*$/.exec(typed ?? "");
+  if (!match) return;
+  const [month, day, year] = [Number(match[1]), Number(match[2]), Number(match[3]) + (match[3]!.length === 2 ? 2000 : 0)];
+  const date = new Date(year, month - 1, day);
+  if (date.getMonth() !== month - 1 || date.getDate() !== day) throw new ArgsError(`--date ${typed!.trim()} is not a day on the calendar. Type month/day/year, like 10/02/26.`);
+}
+
 /** `front revision --edit N ...`: one recorded revision changed in one place, read by every title block. */
 function revisionEdits(doc: PlotDocument, args: Args): PlotAction[] {
   const number = flag(args, "edit");
   const resets = flags(args, "use-set").map((ref) => findSheetRef(doc, ref).id);
   if (number === undefined || number === "true") return resets.map((sheetId): PlotAction => ({ type: "useSetRevisions", sheetId }));
   if (!(doc.issues ?? []).some((issue) => issue.number === number)) throw new AgentError(`There is no revision ${number} in the Drawing List. It has: ${(doc.issues ?? []).map((issue) => issue.number).join(", ") || "none yet"}.`);
+  realDate(flag(args, "date"));
   const patch = Object.fromEntries(REVISION_FIELDS.flatMap((field) => (flag(args, field) === undefined ? [] : [[field, flag(args, field) === "true" ? "" : flag(args, field)!]])));
   const actions: PlotAction[] = [
     ...flags(args, "put-in").map((ref): PlotAction => ({ type: "setIssueSheet", number, sheetId: findSheetRef(doc, ref).id, on: true })),
@@ -187,6 +197,7 @@ export const FRONT_COMMANDS: Command[] = [
         if (gone !== undefined) return [{ type: "deleteIssue", number: gone.trim() }];
         if (flag(args, "edit") !== undefined || flag(args, "use-set") !== undefined) return revisionEdits(doc, args);
         const sheets = flags(args, "sheets");
+        realDate(flag(args, "date"));
         const issue = {
           number: flag(args, "number") ?? nextIssueNumber(doc),
           date: flag(args, "date") ?? "",

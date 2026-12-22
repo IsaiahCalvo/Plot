@@ -319,10 +319,10 @@ function pickOf(text: string | undefined): PickItem | undefined {
  * when asked and list what they find, each line a way to the fault; none of them stops the print. The checks
  * Plot can read off the job are in the list above; these two need the pages drawn first, which takes seconds.
  */
-export function printedHtml(prompt: Pick<PrintPrompt, "printed">, disabled = ""): string {
+export function printedHtml(prompt: Pick<PrintPrompt, "printed"> & Partial<Pick<PrintPrompt, "pageCount">>, disabled = ""): string {
   const printed = prompt.printed;
   if (!printed || printed.state === "failed") {
-    return `<div class="print-check" data-print-printed><button type="button" class="p-btn" data-print-check ${disabled}>Check the printed set</button><span class="print-check-note">${printed ? "Plot could not draw the set to check it. Try again." : "Draws the pages and reads them back for text too small to read and tags no schedule lists."}</span></div>`;
+    return `<div class="print-check" data-print-printed><button type="button" class="p-btn" data-print-check ${prompt.pageCount === 0 ? "disabled" : disabled}>Check the printed set</button><span class="print-check-note">${printed ? "Plot could not draw the set to check it. Try again." : "Draws the pages and reads them back for text too small to read and tags no schedule lists."}</span></div>`;
   }
   if (printed.state === "running") return `<div class="print-check" data-print-printed role="status"><span class="print-check-note">Checking the printed set…</span></div>`;
   const rows = [
@@ -531,7 +531,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
             ${footer}
             <div class="dialog-actions">
               <button type="button" class="secondary" data-print-cancel ${disabled}>Cancel</button>
-              <button type="submit" data-print-confirm ${disabled}>${busy ? "Issuing…" : "Issue PDF"}</button>
+              <button type="submit" data-print-confirm ${busy || prompt.pageCount === 0 ? "disabled" : ""}>${busy ? "Issuing…" : "Issue PDF"}</button>
             </div>
           </div>
         </form>
