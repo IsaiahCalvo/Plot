@@ -6487,13 +6487,15 @@ document.addEventListener("change", (event) => {
   const file = field.files?.[0];
   field.value = "";
   const before = state.document;
+  const pathAtStart = state.openPath;
   if (!file || !before || blocksEdits()) return;
   void (async () => {
     try {
       const actions = field.dataset.customBlockFile === "image"
         ? [await imageBlock(file, file.name.replace(/\.[^.]+$/, "") || "Image")]
         : await importBlockFile(file, [], undefined, before.stencil.blocks.map((block) => block.name));
-      if (state.document !== before || blocksEdits()) throw new Error("The job changed. Pick the file again.");
+      // The same job with the same Blocks: a save or a Tag settling in between is no reason to refuse.
+      if (!state.document || state.openPath !== pathAtStart || state.document.stencil.blocks !== before.stencil.blocks || blocksEdits()) throw new Error("The job changed. Pick the file again.");
       if (runSheetEdit(actions, "Import Blocks", importedWords(actions))) showImported(actions);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not import blocks.", "error");
@@ -6510,8 +6512,12 @@ async function placeUnderlay(file: File): Promise<void> {
   if (!state.document || !state.selectedSheetId || fileImportActive || blocksEdits()) return;
   const sheetIdAtStart = state.selectedSheetId;
   const documentAtStart = state.document;
+  const pathAtStart = state.openPath;
+  // Still on the same Page of the same job. Plot writes to the job by itself too (where each Tag settled just after
+  // the job opened, the view stamped by a save): a plan that took over a second to read was refused for that.
+  // What is placed goes on the job as it stands then, so nothing done in between is lost.
   const checkTarget = () => {
-    if (state.document !== documentAtStart || state.selectedSheetId !== sheetIdAtStart || blocksEdits()) {
+    if (!state.document || state.openPath !== pathAtStart || state.selectedSheetId !== sheetIdAtStart || !findSheet(state.document, sheetIdAtStart) || blocksEdits()) {
       throw new Error("The job or sheet changed. Pick the file again.");
     }
   };
@@ -6541,17 +6547,19 @@ async function placeUnderlay(file: File): Promise<void> {
       const section = documentAtStart.sections.find((item) => item.letter === "G")
         ?? documentAtStart.sections.find((item) => item.sheets.some((sheet) => sheet.id === sheetIdAtStart));
       if (!section) throw new Error("Add a section before importing data.");
-      let actions: ImportStep[] = [];
+      // Worked out again on Import, from the job as it stands then.
+      let steps = (_document: PlotDocument): ImportStep[] => [];
       await showTabularImport(file.name, data, (options) => {
-        const plan = planTabularImport({ document: documentAtStart, title, section: section.letter, data, ...options });
-        actions = plan.actions;
-        return plan;
+        const planOf = (document: PlotDocument) => planTabularImport({ document, title, section: section.letter, data, ...options });
+        steps = (document) => planOf(document).actions;
+        return planOf(state.document ?? documentAtStart);
       }, async () => {
         checkTarget();
         closeFieldSession();
-        const next = applyTabularSteps(documentAtStart, actions);
-        if (next !== documentAtStart) {
-          history.checkpoint({ document: next, label: `Import ${title}`, pickBefore: documentAtStart.selection });
+        const now = state.document ?? documentAtStart;
+        const next = applyTabularSteps(now, steps(now));
+        if (next !== now) {
+          history.checkpoint({ document: next, label: `Import ${title}`, pickBefore: now.selection });
           state.document = next;
         }
         render();
@@ -6620,8 +6628,9 @@ async function placeUnderlay(file: File): Promise<void> {
       return;
     }
     checkTarget();
-    const paper = before ? { ...before.template.paper } : null;
-    const titleBlock = before?.titleBlock;
+    const target = findSheet(state.document, state.selectedSheetId);
+    const paper = target ? { ...target.template.paper } : null;
+    const titleBlock = target?.titleBlock;
     state.document = applyTracked({
       document: state.document,
       action: { type: "placeUnderlay", sheetId: state.selectedSheetId, ...source, ...(levels ? { levels } : {}), ...(photo ? { tone: "photo" as const } : {}) },

@@ -68,11 +68,14 @@ export function isComputedCell(name: string | undefined): boolean {
 
 /** Say where the cell's value comes from, and open the place that sets it. */
 export function explainComputedCell(cell: HTMLElement): boolean {
-  const entry = COMPUTED[cell.dataset.field ?? ""];
+  const name = cell.dataset.field ?? "";
+  const entry = COMPUTED[name];
   if (!entry) return false;
   const words = entry.words(cell);
   entry.go();
-  whenStill(cell, () => sayAtField(cell, words, entry.opened));
+  // The Sheet may be drawn again meanwhile (a floor plan that finishes loading): the tip then goes to the new cell.
+  const now = (): HTMLElement | null => (cell.isConnected ? cell : document.querySelector<HTMLElement>(`.title-strip.is-editing:not(.tb-float-strip) [data-field="${name}"]`));
+  whenStill(now, (at) => sayAtField(at, words, entry.opened));
   return true;
 }
 
@@ -80,18 +83,19 @@ export function explainComputedCell(cell: HTMLElement): boolean {
  * Run once the cell has stopped moving: a panel that opens beside the desk
  * moves the Sheet over, and a tip placed before that points at nothing.
  */
-function whenStill(cell: HTMLElement, run: () => void): void {
+function whenStill(find: () => HTMLElement | null, run: (cell: HTMLElement) => void): void {
   let last = "";
   let same = 0;
   let left = 45;
   const look = (): void => {
-    if (!cell.isConnected) return;
+    const cell = find();
+    if (!cell) return;
     const box = cell.getBoundingClientRect();
     const now = `${box.left.toFixed(1)},${box.top.toFixed(1)}`;
     same = now === last ? same + 1 : 0;
     last = now;
     left -= 1;
-    if (same >= 3 || left <= 0) run();
+    if (same >= 3 || left <= 0) run(cell);
     else requestAnimationFrame(look);
   };
   requestAnimationFrame(look);
