@@ -43,6 +43,9 @@ export type HomeColumn = "project" | "opened" | "created" | "edited" | "size" | 
 /** Their order in a row, Survey's (homeLedgerColumns): Project, Last opened, Created, Last edited, Size, Labels. */
 export const COLUMN_ORDER: readonly HomeColumn[] = ["project", "opened", "created", "edited", "size", "labels"];
 
+/** Their order in the Filter, Survey's: Created before Last opened. */
+const FILTER_COLUMNS: readonly HomeColumn[] = ["project", "created", "opened", "edited", "size", "labels"];
+
 export const COLUMN_LABEL: Readonly<Record<HomeColumn | "file", string>> = {
   file: "File",
   project: "Project",
@@ -388,18 +391,18 @@ export function filterPopoverHtml(input: FilterPopoverInput): string {
     `<label class="home-filter-choice"><input type="radio" name="${name}" value="${esc(value)}"${checked ? " checked" : ""} data-home-filter-${name}="${esc(value)}" /><span class="home-filter-mark" aria-hidden="true"><span class="home-filter-dot"></span></span><span class="home-filter-choice-text"><span>${esc(label)}</span></span></label>`;
   const check = (attr: string, value: string, label: string, checked: boolean, extra = "", hint = "") =>
     `<label class="home-filter-choice"><input type="checkbox" value="${esc(value)}"${checked ? " checked" : ""} ${attr}="${esc(value)}"${extra} /><span class="home-filter-mark" aria-hidden="true">${icon("sCheck", 10)}</span><span class="home-filter-choice-text"><span>${esc(label)}</span>${hint ? `<span class="home-filter-choice-hint">${esc(hint)}</span>` : ""}</span></label>`;
-  const show = section("show", "Show", "Whose files to list.", `<div class="home-filter-choices">${input.shows.map(([value, label]) => radio("show", value, label, input.show === value)).join("")}</div>`);
+  const show = section("show", "Show", "Which files: everything, or only what is shared.", `<div class="home-filter-choices">${input.shows.map(([value, label]) => radio("show", value, label, input.show === value)).join("")}</div>`);
   const project = section("project", "Project", "Only files in the projects you tick.", input.projects.length
     ? `<div class="home-filter-choices is-scroll">${input.projects.map((each) => check("data-home-filter-project", each.key, each.name, input.filter.projects.includes(each.key))).join("")}</div>`
-    : `<p class="home-filter-none">No projects yet.</p>`);
+    : `<p class="home-filter-none">No projects yet</p>`);
   const labels = section("labels", "Labels", "Files with any of the labels you pick.", input.labels.length
     ? `<div class="home-filter-chips">${input.labels.map((label) => {
       const on = hasLabel(input.filter.labels, label);
       return `<button type="button" class="home-label-chip is-toggle${on ? " is-on" : ""}" aria-pressed="${on}" data-home-filter-label="${esc(label)}">${esc(label)}</button>`;
     }).join("")}</div>`
-    : `<p class="home-filter-none">No labels yet.</p>`);
-  const edited = section("edited", "Edited", "When the file was last saved.", `<div class="home-filter-choices">${EDITED_CHOICES.map(([value, label]) => radio("edited", value, label, input.filter.edited === value)).join("")}</div>`);
-  const columns = section("columns", "Columns", "What the list shows for each file.", `<div class="home-filter-choices">${check("data-home-filter-column", "file", COLUMN_LABEL.file, true, " disabled")}${COLUMN_ORDER.map((key) => check("data-home-filter-column", key, COLUMN_LABEL[key], input.columns.includes(key), "", COLUMN_HINT[key] ?? "")).join("")}</div>`);
+    : `<p class="home-filter-none">No labels yet</p>`);
+  const edited = section("edited", "Edited", "When the file was last changed.", `<div class="home-filter-choices">${EDITED_CHOICES.map(([value, label]) => radio("edited", value, label, input.filter.edited === value)).join("")}</div>`);
+  const columns = section("columns", "Columns", "What the list shows. Kept on this device.", `<div class="home-filter-choices">${check("data-home-filter-column", "file", COLUMN_LABEL.file, true, " disabled")}${FILTER_COLUMNS.map((key) => check("data-home-filter-column", key, COLUMN_LABEL[key], input.columns.includes(key), "", COLUMN_HINT[key] ?? "")).join("")}</div>`);
   const any = filterCount(input.filter, input.show) > 0;
   return `<div class="home-pop home-filter-pop" role="dialog" aria-label="Filter documents" data-home-filter-pop>
     ${show}${project}${labels}${edited}${columns}

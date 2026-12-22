@@ -30,6 +30,12 @@ export function homeCount(n: number, one: string): string {
   return `${n} ${n === 1 ? one : `${one}s`}`;
 }
 
+/** Survey's count line: the number 600 in the body colour, the word muted ("<b>2</b> documents"). */
+export function countHtml(text: string): string {
+  const match = /^(\d[\d,]*)(.*)$/s.exec(text);
+  return match ? `<b>${match[1]}</b>${esc(match[2] ?? "")}` : esc(text);
+}
+
 /** The count under the Blocks or Typicals title. */
 export function homeLibraryCountText(kind: Kind): string {
   return kind === "blocks" ? homeCount(homeStencil().blocks.length, "block") : homeCount(currentLibrary().typicals.length, "typical");
