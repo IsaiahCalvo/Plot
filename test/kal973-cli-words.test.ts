@@ -10,6 +10,7 @@ import { JOB, useJob } from "./agent-cli-kit.ts";
 const cli = useJob(async ({ ok }) => {
   await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "4,6", "--at", "6,6");
 });
+const tags = async () => ((await cli.ok("device", "list", JOB)) as { device: string }[]).map((d) => d.device);
 
 const locations = async () => ((await openJob(cli.root(), JOB)).document.devices).map((d) => deviceField(d, "location"));
 
@@ -48,5 +49,14 @@ describe("a flag with no value and an extra word are refused, and nothing is wri
   it("a file that is not there is said in plain words", async () => {
     expect((await cli.fails("schedule", "import", JOB, "cable", "--file", "nope.xlsx")).error).toMatch(/^There is no file .*nope\.xlsx\.$/);
     expect((await cli.fails("schedule", "import", JOB, "cable", "--file", cli.root())).error).toMatch(/is a folder\. Name a file\.$/);
+  });
+});
+
+describe("device add --at with no --sheet (issue 800)", () => {
+  it("is refused, and with neither the Device goes on the Schedule only", async () => {
+    expect((await cli.fails("device", "add", JOB, "--block", "C", "--at", "4,6")).error).toContain("Give --sheet with --at");
+    expect(await tags()).toHaveLength(2);
+    await cli.ok("device", "add", JOB, "--block", "C");
+    expect(await tags()).toHaveLength(3);
   });
 });

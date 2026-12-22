@@ -641,6 +641,7 @@ export function addOneSteps(root: string, given: Args): Step[] {
       before = new Set(doc.devices.map((d) => d.id));
       // A drop with its own Typical brings in only that one, not the Block's default too (bughunt 18, Left 4).
       const own = flag(args, "typical") ? { ownTypical: true } : {};
+      if (!sheet && flag(args, "at") !== undefined) throw new ArgsError("Give --sheet with --at, like --sheet B01 --at 10,8. To put the Device on the Schedule only, leave out both.");
       return [sheet
         ? { type: "dropDevice", sheetId: floorPlanRef(doc, sheet, "Place").id, blockId: block.id, ...xy(parsePairArg(args, "at", "the spot, like 10,8")), ...own }
         : { type: "createUnplacedDevice", blockId: block.id, buildingFloor: unplacedFloor(doc, args), ...own }];
