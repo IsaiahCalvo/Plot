@@ -1374,6 +1374,18 @@
   z-index: 7;
 }
 
+/* The cones under the pointer while their Devices are dragged (carryViewCones). A slide makes the box
+   a layer of its own, so it takes the cones' level. */
+.view-cones-carried {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.view-cones-carried[style*="translate"] {
+  z-index: 2;
+}
+
 .view-cone {
   fill: var(--cone);
   /* As the print (FILL_ALPHA): pale enough that room names under a cone still read. */

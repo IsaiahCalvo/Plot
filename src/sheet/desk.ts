@@ -3328,7 +3328,7 @@ export function bindDesk(input: {
         },
         onDragFrame: (ids, dxIn, dyIn) => {
           const doc = live.document ?? input.document;
-          if (doc && sheet.pathways?.length) previewDeviceDrag({ document: doc, sheet, ids, dxIn, dyIn, pxPerIn: PX_PER_IN, zoom: camera.zoom * vpCam.zoom });
+          if (doc) previewDeviceDrag({ document: doc, sheet: live.sheet, ids, dxIn, dyIn, pxPerIn: PX_PER_IN, zoom: camera.zoom * vpCam.zoom });
         },
       }),
       bindShapeEditing({

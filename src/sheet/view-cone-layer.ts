@@ -71,7 +71,17 @@ export function viewConesOn(sheet: Sheet): boolean {
   return !isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES);
 }
 
-export function renderViewConeLayerHtml(input: { document: PlotDocument; sheet: Sheet; pxPerIn: number; zoom?: number }): string {
+type ConeLayerInput = {
+  document: PlotDocument;
+  sheet: Sheet;
+  pxPerIn: number;
+  zoom?: number;
+  /** Only these Devices' cones, or all but these: a drag's two layers (`carryViewCones`). */
+  only?: ReadonlySet<string>;
+  skip?: ReadonlySet<string>;
+};
+
+export function renderViewConeLayerHtml(input: ConeLayerInput): string {
   const { document, sheet, pxPerIn: px } = input;
   if (!viewConesOn(sheet)) return "";
   const view = viewportBoxInches(sheet);
@@ -86,7 +96,7 @@ export function renderViewConeLayerHtml(input: { document: PlotDocument; sheet: 
   const matchCut = matchLineCut(sheet, planTextNow(sheet) ?? [], document.devices);
   for (const device of document.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) continue;
-    if (isDeviceHidden(sheet.layerStates, device)) continue;
+    if (isDeviceHidden(sheet.layerStates, device) || input.skip?.has(device.id) || (input.only && !input.only.has(device.id))) continue;
     const whole = deviceViewCone(document, sheet, device);
     if (!whole) continue;
     const cone = matchCut ? { ...whole, polygons: matchCut(whole.polygons), ...(whole.bands ? { bands: whole.bands.map((band) => ({ ...band, polygons: matchCut(band.polygons) })) } : {}) } : whole;
@@ -131,7 +141,8 @@ export function renderViewConeLayerHtml(input: { document: PlotDocument; sheet: 
         `<circle class="handle handle-endpoint view-cone-handle" data-cone-handle="${esc(device.id)}" cx="${pt.x}" cy="${pt.y}" r="${r}" stroke-width="${ring}"><title>Drag to turn the camera. Shift snaps to 15°.</title></circle>`;
     }
   }
-  if (fans.length === 0) return "";
+  // The layer stays, empty, while the only cones on the Sheet are being dragged.
+  if (fans.length === 0 && !input.skip) return "";
   const style = `style="--cone:${esc(color)}"`;
   // Cut at the plan picture's edge too, as the Issue prints them: a nested svg is its own clip.
   const clip = coneClipBox(sheet);
@@ -150,16 +161,54 @@ export function renderViewConeLayerHtml(input: { document: PlotDocument; sheet: 
  * one undo step (main.ts `render` closes the field session), so the frames
  * swap these two layers in place and the release paints the rest.
  */
-export function repaintViewCones(input: { document: PlotDocument; sheet: Sheet; pxPerIn: number; zoom: number }): void {
+export function repaintViewCones(input: ConeLayerInput): void {
   const layer = document.querySelector("[data-view-cone-layer]");
-  const host = layer?.parentElement;
-  if (!layer || !host) return;
-  const template = document.createElement("template");
-  template.innerHTML = renderViewConeLayerHtml(input);
-  // In the cones slot, where the old layer stood, never inside the next slot.
-  layer.before(template.content);
-  host.querySelectorAll(".view-cone-layer, .view-cone-handles").forEach((node) => {
-    if (node === layer || node === layer.nextElementSibling) node.remove();
-  });
+  if (!layer) return;
+  document.querySelectorAll("[data-cones-carried]").forEach((node) => node.remove());
+  swapLayerHtml(layer, "view-cone-handles", renderViewConeLayerHtml(input));
   markSlotDirty("cones");
+}
+
+/** Up to this many dragged cones are worked out each frame, cut at the walls where they are now; more slide as one. */
+const LIVE_CONES = 8;
+type Carried = HTMLElement & { __for?: { document: PlotDocument; key: string } };
+
+/**
+ * A Device drag's frame: the dragged cameras' cones, and a picked one's turn handle, go with them, so
+ * the release moves nothing he did not already see. The other cones are painted once, at the first
+ * frame: with 120 cameras on a Sheet, painting them all each frame took 50 ms. The release, or a zero
+ * move, paints every cone in one layer again (`repaintViewCones`).
+ */
+export function carryViewCones(input: { document: PlotDocument; sheet: Sheet; pxPerIn: number; zoom: number; ids: ReadonlySet<string>; dxIn: number; dyIn: number; moved: PlotDocument }): void {
+  const { document: home, sheet, pxPerIn, zoom, ids, dxIn, dyIn } = input;
+  if (!dxIn && !dyIn) return repaintViewCones({ document: home, sheet, pxPerIn, zoom });
+  const key = [...ids].join(" ");
+  let carried = document.querySelector<Carried>("[data-cones-carried]");
+  const slide = ids.size > LIVE_CONES;
+  if (!carried || carried.__for?.document !== home || carried.__for.key !== key) {
+    repaintViewCones({ document: home, sheet, pxPerIn, zoom, skip: ids });
+    const layer = document.querySelector("[data-view-cone-layer]");
+    if (!layer) return;
+    carried = document.createElement("div") as Carried;
+    carried.className = "view-cones-carried";
+    carried.dataset.conesCarried = "";
+    carried.__for = { document: home, key };
+    layer.after(carried);
+    if (slide) carried.innerHTML = renderViewConeLayerHtml({ document: home, sheet, pxPerIn, zoom, only: ids });
+  }
+  if (slide) carried.style.translate = `${dxIn * pxPerIn}px ${dyIn * pxPerIn}px`;
+  else carried.innerHTML = renderViewConeLayerHtml({ document: input.moved, sheet, pxPerIn, zoom, only: ids });
+}
+
+/**
+ * New layer HTML in its slot, where the old layer stood, never inside the next slot. The old turn
+ * handle goes with the old layer: left behind, a turn drew a trail of handles round the camera.
+ */
+export function swapLayerHtml(layer: Element, handlesClass: string, html: string): void {
+  const next = layer.nextElementSibling;
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  layer.before(template.content);
+  layer.remove();
+  if (next?.classList.contains(handlesClass)) next.remove();
 }

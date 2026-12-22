@@ -8,7 +8,7 @@ import { selectedDeviceIds } from "../document/select.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
 import { gripPadSvg, handleSize, RING_PX, ROTATE_R_PX } from "./handles.ts";
-import { coneHandlePoint } from "./view-cone-layer.ts";
+import { coneHandlePoint, swapLayerHtml } from "./view-cone-layer.ts";
 
 /**
  * Coverage on the desk (docs/ui/build-v4/TOOLS-2.md), only while the Sheet's
@@ -84,13 +84,7 @@ function lockMarks(document: PlotDocument, sheet: Sheet, px: number, zoom: numbe
 /** Repaint only the coverage during a turn, like repaintViewCones. */
 export function repaintRanges(input: { document: PlotDocument; sheet: Sheet; pxPerIn: number; zoom: number }): void {
   const layer = document.querySelector("[data-range-layer]");
-  const host = layer?.parentElement;
-  if (!layer || !host) return;
-  const template = document.createElement("template");
-  template.innerHTML = renderRangeLayerHtml(input);
-  layer.before(template.content);
-  host.querySelectorAll(".range-layer, .range-handles").forEach((node) => {
-    if (node === layer || node === layer.nextElementSibling) node.remove();
-  });
+  if (!layer) return;
+  swapLayerHtml(layer, "range-handles", renderRangeLayerHtml(input));
   markSlotDirty("coverage");
 }

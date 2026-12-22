@@ -5683,7 +5683,8 @@ function bind(): void {
           // A frame of the turn paints the cone; the release is the one undo step.
           dragPreview(`drag:camera-turn:${deviceId}`, { type: "setDeviceView", deviceId, view: { headingDeg } }, "Turn camera");
           const sheet = state.selectedSheetId ? findSheet(state.document, state.selectedSheetId) : null;
-          if (sheet) repaintViewCones({ document: state.document, sheet, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id) });
+          // The symbol turns with its view, as the Rotate handle turns both, so the release moves nothing.
+          if (sheet && !paintFrameInPlace(lightDrag?.base ?? state.document, sheet.id)) repaintViewCones({ document: state.document, sheet, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id) });
         } catch (error) {
           setStatus(error instanceof Error ? error.message : "Plot can't turn that camera", "error");
         }

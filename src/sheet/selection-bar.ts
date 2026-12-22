@@ -20,7 +20,7 @@ import { moveToSheetRows } from "./move-to-sheet-ui.ts";
 import { selectionBarHtml, type SelectionBarAction, type SelectionBarFacts } from "./selection-bar-html.ts";
 import { expandProps, propsFold } from "../shell/props-fold.ts";
 import { DEVICE_STATUSES, STATUS_WORDS, statusOf } from "../document/device-status.ts";
-import { anchorBox, clearBarSpot, planPickElements, unobstructedBarSpot, gridRows, slotSpot, notePickFromGrid, pagePickIds, pageSpots, pickGrid, riserLeftOut, type BarMode, type Box } from "./selection-bar-pick.ts";
+import { anchorBox, clearBarSpot, planPickElements, turnHandleElements, unobstructedBarSpot, gridRows, slotSpot, notePickFromGrid, pagePickIds, pageSpots, pickGrid, riserLeftOut, type BarMode, type Box } from "./selection-bar-pick.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { alsoPickedGroups } from "./riser-also-pick.ts";
 import { typicalOptions } from "./typical-fields.ts";
@@ -196,7 +196,7 @@ function whereOf(want: Want): Where | null {
     ? planPickElements(want.d.desk)
     : pageSpots(want.d.desk, want.d.document, deviceIdsOf(want.pick));
   const words = want.mode === "page" ? () => pageWords(want.d.desk, marks, view) : undefined;
-  return { host, floating: false, view, box: anchorBox(marks, view), protectedBoxes: marks.map(boxOf), ...(words ? { words } : {}) };
+  return { host, floating: false, view, box: anchorBox(marks, view), protectedBoxes: [...marks, ...(want.mode === "plan" ? turnHandleElements(want.d.desk) : [])].map(boxOf), ...(words ? { words } : {}) };
 }
 
 function remove(): void {
