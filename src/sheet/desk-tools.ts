@@ -137,7 +137,7 @@ import {
   type DrawCommit,
   type DeskTool,
 } from "./draw-ui.ts";
-import { deviceFrameBox, markPrehighlight, paintedDeviceBox, paintPickOverlay } from "./select-ui.ts";
+import { deviceFrameBox, markPrehighlight, paintedDeviceBox, selectionBox, paintPickOverlay } from "./select-ui.ts";
 import { viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { viewportInchesFromClient } from "./desk.ts";
 import { bindTrimHover } from "./trim-hover.ts";
@@ -1774,6 +1774,7 @@ export function bindShapeEditing(input: {
 
   const pickBox = (): Box | null => {
     const doc = input.document;
+    if (selected().length > 1) return selectionBox({ devices: liveDevices(), sheet: input.sheet, zoom: screenScale(), items: selected() });
     const boxes: Box[] = [];
     for (const item of selected()) {
       const shape = item.kind === "shape" ? shapeOf(item.id) : null;
@@ -1782,7 +1783,7 @@ export function bindShapeEditing(input: {
       if (device?.placement.kind === "placed") {
         const painted = paintedDeviceBox(device.placement, screenScale());
         // A lone Device's handles sit on its frame (select-ui.ts), so its pin does too.
-        boxes.push(selected().length === 1 ? deviceFrameBox(painted, screenScale(), coarsePointer()) : painted);
+        boxes.push(deviceFrameBox(painted, screenScale(), coarsePointer()));
       }
     }
     if (boxes.length === 0) return null;

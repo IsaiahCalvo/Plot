@@ -1,3 +1,4 @@
+import type { Device } from "../document/device.ts";
 import { isLayerHidden, isLayerLocked, isDeviceHidden, isDeviceLocked } from "../document/layers.ts";
 import type { Group, PickItem, PlotDocument, PlotSelection, Sheet } from "../document/model.ts";
 import { deviceBox, shownBox, turnPoint, type Box } from "../document/shapes.ts";
@@ -143,16 +144,14 @@ export function paintedDeviceBox(placement: { xIn: number; yIn: number; widthIn:
   return deviceBox({ xIn: placement.xIn, yIn: placement.yIn, widthIn: placement.widthIn, heightIn: placement.heightIn });
 }
 
-function renderSelectionBoxHtml(input: {
-  document: PlotDocument;
-  sheet: Sheet;
-  pxPerIn: number;
-  zoom?: number;
-  items: readonly PickItem[];
-}): string {
-  const zoom = input.zoom ?? 1;
+/**
+ * The box round a pick of several things: what is painted, and what the drags of its handles measure from
+ * (desk-tools.ts). They each worked it out, and the drags left the cable routes out: a pick with a route in
+ * it scaled from a corner that was not there (KAL-972).
+ */
+export function selectionBox(input: { devices: readonly Device[]; sheet: Sheet; zoom?: number; items: readonly PickItem[] }): Box | null {
   const boxes: Box[] = [];
-  const shifts = fanShifts(input.document.devices, input.sheet.id);
+  const shifts = fanShifts(input.devices, input.sheet.id);
   for (const item of input.items) {
     if (item.kind === "shape") {
       const shape = input.sheet.shapes.find((entry) => entry.id === item.id);
@@ -160,10 +159,10 @@ function renderSelectionBoxHtml(input: {
         boxes.push(shownBox(shape));
       }
     } else if (item.kind === "device") {
-      const device = input.document.devices.find((entry) => entry.id === item.id);
+      const device = input.devices.find((entry) => entry.id === item.id);
       const shown = device ? drawnAt(device, shifts) : null;
       if (shown?.placement.kind === "placed" && shown.placement.sheetId === input.sheet.id) {
-        boxes.push(paintedDeviceBox(shown.placement, zoom));
+        boxes.push(paintedDeviceBox(shown.placement, input.zoom));
       }
     } else if (item.kind === "pathway") {
       const pathway = input.sheet.pathways?.find((entry) => entry.id === item.id);
@@ -174,24 +173,43 @@ function renderSelectionBoxHtml(input: {
       }
     }
   }
-  if (boxes.length === 0) {
-    return "";
-  }
+  if (boxes.length === 0) return null;
   const x0 = Math.min(...boxes.map((box) => box.xIn));
   const y0 = Math.min(...boxes.map((box) => box.yIn));
   const x1 = Math.max(...boxes.map((box) => box.xIn + box.widthIn));
   const y1 = Math.max(...boxes.map((box) => box.yIn + box.heightIn));
+  return { xIn: x0, yIn: y0, widthIn: x1 - x0, heightIn: y1 - y0 };
+}
+
+function renderSelectionBoxHtml(input: {
+  document: PlotDocument;
+  sheet: Sheet;
+  pxPerIn: number;
+  zoom?: number;
+  items: readonly PickItem[];
+}): string {
+  const zoom = input.zoom ?? 1;
+  const whole = selectionBox({ devices: input.document.devices, sheet: input.sheet, zoom, items: input.items });
+  if (!whole) return "";
   const view = viewportBoxInches(input.sheet);
   const key = pinKey(input.items);
   // Survey: while the pick turns, its box is the one from the press, turned about the pin.
   const turning = groupTurnFor(key);
-  const box = turning ? turning.box : { xIn: x0, yIn: y0, widthIn: x1 - x0, heightIn: y1 - y0 };
+  const box = turning ? turning.box : whole;
   const turn = turning && turning.deg ? { deg: turning.deg, ...turning.center } : null;
   const frame = selectFrameSvg(box, input.pxPerIn, zoom);
   // Rayon and draw.io: the box around a multi-selection has the same corner
   // handles and turn zones as one Shape, and they act on the whole pick
-  // (feel audit 9). A locked Shape in the pick leaves the box bare.
+  // (feel audit 9). A locked thing in the pick leaves the box bare: the edit would be refused.
   const locked = input.items.some((item) => {
+    if (item.kind === "device") {
+      const device = input.document.devices.find((entry) => entry.id === item.id);
+      return !!device && isDeviceLocked(input.sheet.layerStates, device);
+    }
+    if (item.kind === "pathway") {
+      const route = input.sheet.pathways?.find((entry) => entry.id === item.id);
+      return !!route && isLayerLocked(input.sheet.layerStates, route.layerId);
+    }
     if (item.kind !== "shape") return false;
     const shape = input.sheet.shapes.find((entry) => entry.id === item.id);
     return !shape || isLayerLocked(input.sheet.layerStates, shape.layerId);

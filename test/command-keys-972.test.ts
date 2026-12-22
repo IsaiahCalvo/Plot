@@ -127,3 +127,11 @@ describe("a press on empty plan with nothing picked (KAL-972)", () => {
     expect(main).toMatch(/async function selectItems[\s\S]{0,1200}items\.length === 0 && !placing && before\.selection\.kind === "none" && !state\.selectedDeviceId\) return;/);
   });
 });
+
+describe("the pick box carries every kind picked (KAL-972)", () => {
+  it("scales and turns cable routes and Markers, not only Shapes and Devices", () => {
+    const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
+    const body = main.slice(main.indexOf("function transformPick("), main.indexOf("function saveSoon("));
+    expect(body).toContain('selectionItems(base.selection).filter((item) => item.kind !== "note")');
+  });
+});

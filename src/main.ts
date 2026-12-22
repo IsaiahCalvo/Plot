@@ -756,7 +756,9 @@ function transformPick(edit: PickTransform, policy: CheckpointPolicy): void {
   if (!base || !sheetId) {
     return;
   }
-  const items = selectionItems(base.selection).filter((item) => item.kind === "shape" || item.kind === "device");
+  // Cable routes and Markers scale and turn with the rest, as the typed Scale and Rotate do. The box left
+  // them where they were, and a pick of routes alone had a box whose handles did nothing (KAL-972).
+  const items = selectionItems(base.selection).filter((item) => item.kind !== "note");
   if (policy !== "skip") {
     gestureStart = null;
   }
