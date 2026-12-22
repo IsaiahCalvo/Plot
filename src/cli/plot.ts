@@ -62,7 +62,8 @@ async function main(): Promise<void> {
     mkdirSync(root, { recursive: true });
     reply = await runCommand(root, words);
   }
-  if (reply.ok && typeof reply.result === "string") process.stdout.write(`${reply.result}\n`);
+  // Help is plain words to read, or the same JSON reply with --json (issue 811).
+  if (reply.ok && typeof reply.result === "string" && !words.includes("--json")) process.stdout.write(`${reply.result}\n`);
   else process.stdout.write(`${JSON.stringify(reply, null, 2)}\n`);
   process.exitCode = reply.ok ? 0 : 1;
 }

@@ -1,7 +1,9 @@
 export const PLOT_NAME_MAX = 80;
+/** A file's whole name: the job's, then what Plot adds after it (" Rev 12.pdf", " B01 Draft.pdf", ".plt"). */
+export const PLOT_FILE_NAME_MAX = 160;
 const ILLEGAL_NAME = /[<>:"/\\|?*\u0000-\u001f]/;
 
-export function validatePlotName(name: string, label: string): string {
+export function validatePlotName(name: string, label: string, max = PLOT_NAME_MAX): string {
   const trimmed = name.trim();
   if (trimmed.length === 0) {
     throw new Error(`${label} is empty. Type a name.`);
@@ -12,8 +14,8 @@ export function validatePlotName(name: string, label: string): string {
   if (ILLEGAL_NAME.test(trimmed)) {
     throw new Error(refusedCharacters(trimmed, label));
   }
-  if (trimmed.length > PLOT_NAME_MAX) {
-    throw new Error(`${label} is too long. Keep it to ${PLOT_NAME_MAX} characters.`);
+  if (trimmed.length > max) {
+    throw new Error(`${label} is too long. Keep it to ${max} characters.`);
   }
   // The jobs root is a Windows folder: CON, PRN, AUX, NUL, COM1 to COM9 and
   // LPT1 to LPT9 are devices there, with or without an extension (critique 6).

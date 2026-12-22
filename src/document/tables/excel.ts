@@ -197,10 +197,11 @@ export function planTableImport(input: {
   };
   const known = new Set(data.rows.flatMap((row) => [fold(row.cells[key] ?? ""), fold(withoutStatusWord(row.cells[key] ?? ""))]).filter(Boolean));
   const groups = new Set(data.rows.map((row) => fold(row.group ?? "")).filter(Boolean));
-  // A Floor or group heading on a row of its own, as the export writes it, is no row.
+  const total = fold(data.total?.[key] ?? "");
+  // A Floor or group heading on a row of its own and the total, as the export writes them, are no rows.
   const lines = input.rows.slice(headerAt + 1).filter((line) => {
     const tag = (line[fileKey] ?? "").trim();
-    return tag && !(groups.has(fold(tag)) && !known.has(fold(tag)) && line.every((cell, at) => at === fileKey || !cell.trim()));
+    return tag && !(total && fold(tag) === total && !known.has(total)) && !(groups.has(fold(tag)) && !known.has(fold(tag)) && line.every((cell, at) => at === fileKey || !cell.trim()));
   });
   const fileKeys = occurrenceKeys(lines.map((line) => line[fileKey] ?? ""));
   const edits: TableCellEdit[] = [];

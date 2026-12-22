@@ -151,11 +151,17 @@
 .pp-title:focus-visible,
 .dialog-actions button:focus-visible,
 .calibrate-actions button:focus-visible,
-.p-seg-item input:focus-visible + span,
 .p-check input:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
   box-shadow: none;
+}
+
+/* A segmented control clips its items to its own rounded corners, so the ring
+   sits inside the item: drawn outside, only its inner side showed. */
+.p-seg-item input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 
 .pp-btn:disabled,

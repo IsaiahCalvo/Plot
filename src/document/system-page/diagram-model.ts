@@ -6,7 +6,7 @@ import { readerSwapOnly } from "../door-takeover.ts";
 import { findCableType, type CableType } from "../cable-types.ts";
 import { deviceHome, deviceSystem, farEndRadio, isHeadEnd, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
 import { closetContentsOf, closetSettingOf, closetSwitchByOthers } from "../closet-network.ts";
-import { closetPlanOf, RISER_SYSTEM_LABELS, type RiserSystem } from "../closets.ts";
+import { closetPlanOf, hasTwin, RISER_SYSTEM_LABELS, type Closet, type RiserSystem } from "../closets.ts";
 import { deviceField, reachValue, findBlock, findCategory, type Block, type Device } from "../device.ts";
 import { isExisting, isOffJob } from "../device-status.ts";
 import type { Equipment } from "../links/types.ts";
@@ -686,18 +686,27 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
   // The job's own switch Devices already stand there. Else the closet each run lands in is named, with a count; the
   // owner's switches read "(By Others)", Schneider's words, and a job that names no switch at all says the same of the network.
   const hasSwitchDevice = all.some((group) => group.facts[0]!.id === "switch");
-  const landed = new Map<string, number>();
+  const landed = new Map<string, { closet: Closet; count: number }>();
   for (const group of all) {
     if (!links.get(group)!.onBar || group.facts[0]!.id === "switch") continue;
     for (const fact of group.facts) {
       if (fact.cell) continue;
-      const closet = deviceHome(host, fact.device)?.closet.name;
-      if (closet) landed.set(closet, (landed.get(closet) ?? 0) + 1);
+      const closet = deviceHome(host, fact.device)?.closet;
+      if (closet) landed.set(closet.id, { closet, count: (landed.get(closet.id)?.count ?? 0) + 1 });
     }
+  }
+  // Three schools with an IDF 1 each printed one "IDF 1 (34 ports)" (KAL-973): where Buildings share closet names, the
+  // list counts each Building's closets together.
+  const homes = [...landed.values()];
+  const perBuilding = homes.some(({ closet }) => hasTwin(closet, closetPlanOf(host).closets));
+  const counts = new Map<string, number>();
+  for (const { closet, count } of homes) {
+    const name = perBuilding ? closet.building?.trim() || closet.name : closet.name;
+    counts.set(name, (counts.get(name) ?? 0) + count);
   }
   const lanHead: DiagramNode[] = [];
   if (!cellular && !hasSwitchDevice && wired(under).length + above.length > 0) {
-    const closets = [...landed].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
+    const closets = [...counts].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
     // Each lands on one switch port; "Block" is the app's word and never prints (KAL-709, Mt Holly C04 "Trove Location 1 (3 Blocks)").
     const lines = closets.slice(0, MAX_LINES).map(([closet, count]) => `${closet} (${count} ${count === 1 ? "port" : "ports"})`);
     if (closets.length > MAX_LINES) lines.push(`and ${closets.length - MAX_LINES} more`);

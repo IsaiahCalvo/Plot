@@ -5,6 +5,16 @@ const MAX_UNCOMPRESSED_BYTES = 150 * 1024 * 1024;
 
 export class ArchiveLimitError extends Error {}
 
+/** unzipSync, with its library errors ("invalid zip data") put in plain words. */
+const unzip: typeof unzipSync = (bytes, options) => {
+  try {
+    return unzipSync(bytes, options);
+  } catch (error) {
+    if (typeof (error as { code?: unknown }).code !== "number") throw error;
+    throw new Error("Plot can't read that file. It is damaged, or it is not the kind its name says.");
+  }
+};
+
 /** Check the whole ZIP directory before allocating any entry output. */
 export function safeUnzip(
   bytes: Uint8Array,
@@ -17,7 +27,7 @@ export function safeUnzip(
   let count = 0;
   let declaredBytes = 0;
   const names = new Set<string>();
-  unzipSync(bytes, {
+  unzip(bytes, {
     filter(file) {
       if (++count > MAX_ENTRIES) throw new ArchiveLimitError("This ZIP has more than 1,000 files.");
       // Stored entries are copied using the compressed size.
@@ -28,7 +38,7 @@ export function safeUnzip(
       return false;
     },
   });
-  const files = unzipSync(bytes, { filter: (file) => include(file.name) });
+  const files = unzip(bytes, { filter: (file) => include(file.name) });
   let actualBytes = 0;
   for (const file of Object.values(files)) actualBytes += file.byteLength;
   if (actualBytes > maxBytes) throw sizeError();

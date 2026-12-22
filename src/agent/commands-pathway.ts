@@ -8,7 +8,7 @@ import { HANDHOLE_ADD, insideRunOf, siteWork, siteWorkRows } from "../document/s
 import { conduitNeeds, sameTradeSize } from "../document/conduit-size.ts";
 import { closetFloorLineUpWords, homeRunParts } from "../document/set-schedules/route-estimate.ts";
 import { ArgsError, arg, bool, flag, flags, need, num, parsePairArg, type Args } from "./args.ts";
-import { deviceRefWords, findDeviceOnSheet, findDeviceRef, findPathwayRef, findSheetRef } from "./refs.ts";
+import { deviceRefWords, findDeviceOnSheet, findDeviceRef, findPathwayRef, findPlanSheetRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { applySteps, openJob, type Step } from "./session.ts";
 import { readFileSync } from "node:fs";
@@ -362,7 +362,7 @@ function refuseConduitFlags(args: Args, kind: PathwayKind): void {
 }
 
 function routeActions(doc: PlotDocument, args: Args, done: (route: Drawn) => void): PlotAction[] {
-  const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
+  const sheet = findPlanSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"), "Pathways go");
   // --joins B04/1: the leg ends on that route and rides it to the closet, with the trunk's kind, size and closet label.
   const trunk = flag(args, "joins") !== undefined ? findPathwayRef(doc, flag(args, "joins")!) : null;
   if (trunk && trunk.sheet.id !== sheet.id) throw new ArgsError(`${flag(args, "joins")} is on another Sheet. A leg joins a route on its own Sheet.`);
@@ -613,7 +613,7 @@ export const PATHWAY_COMMANDS: Command[] = [
     summary: "Draw a match line on a plan Sheet, pointed at the Sheet the plan carries on to.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
-        const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet"));
+        const sheet = findPlanSheetRef(doc, need(args, "sheet", "the plan Sheet"), "Match lines go");
         const a = parsePairArg(args, "from", "one end");
         const b = parsePairArg(args, "to", "the other end");
         const target = flag(args, "target");

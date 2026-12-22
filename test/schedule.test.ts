@@ -284,7 +284,7 @@ describe("save and edge cases", () => {
     let document = drop(withSheet(), "block-c");
     document = drop(document, "block-d", 8, 3);
     expect(parseScheduleTsv("")).toEqual([]);
-    expect(() => parseScheduleTsv("Name\tNote\nC-2-01\tHi")).toThrow(/Tag column/);
+    expect(() => parseScheduleTsv("Name\tNote\nC-2-01\tHi")).toThrow(/Tag or Block Name column/);
     const rows = [
       { tag: "C-2-01", type: "C", sheet: "B1", description: "First", model: "P3265-LVE", mountHeight: "10'-0\"" },
       { tag: "C-2-01", type: "C", sheet: "B1", description: "dup" },

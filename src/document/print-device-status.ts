@@ -1,6 +1,6 @@
 import { regularWidthIn } from "./print-text.ts";
 import { spotToConfirm, type Device } from "./device.ts";
-import { STATUS_MARK, statusOf } from "./device-status.ts";
+import { STATUS_MARK, statusMarkRing, statusMarkWidthIn, statusOf } from "./device-status.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { figureOperators, screened, type FigureLook } from "./print-figures.ts";
 import type { SymbolKey, SymbolStyle } from "./plan-symbols.ts";
@@ -106,10 +106,16 @@ export function drawStatusMark(page: PdfPageBuilder, device: Placed, view: { x: 
   // Just off the corner, so the larger mark covers little of the symbol.
   const mx = cx + p.widthIn / 2 + r * 0.3;
   const my = cy - p.heightIn / 2 - r * 0.3;
-  page.fillRgb("#ffffff").strokeRgb(MARK_INK).lineWidthIn(LINE_IN).dashIn([]).circleIn(mx, my, r, "b");
   // 4.6 pt on 11x17: no letter on a plan prints under 4.5 pt (CSM200 212.1D). It was 2.75 pt.
   const sizePt = STATUS_LETTER_PT;
-  page.textIn({ xIn: mx - regularWidthIn(letter, sizePt) / 2, yIn: my + (sizePt / 72) * 0.36, text: letter, sizePt, color: MARK_INK });
+  const lettersW = regularWidthIn(letter, sizePt);
+  const w = statusMarkWidthIn(lettersW, STATUS_MARK_IN);
+  // A longer mark grows away from the symbol: its near end stays where the ring's is.
+  const midX = mx + (w - STATUS_MARK_IN) / 2;
+  page.fillRgb("#ffffff").strokeRgb(MARK_INK).lineWidthIn(LINE_IN).dashIn([]);
+  if (w > STATUS_MARK_IN) page.ringsIn([statusMarkRing(midX, my, w, STATUS_MARK_IN).map((point) => ({ xIn: point.x, yIn: point.y }))], "b*");
+  else page.circleIn(mx, my, r, "b");
+  page.textIn({ xIn: midX - lettersW / 2, yIn: my + (sizePt / 72) * 0.36, text: letter, sizePt, color: MARK_INK });
 }
 
 /** The mark of a Device whose spot nobody has confirmed (device.ts `spot`): a "?" in a ring off the symbol's top left. */

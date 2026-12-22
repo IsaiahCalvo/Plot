@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { autoRoomsFor, withAutoLocations, type AutoRooms } from "../document/auto-location.ts";
 import { planRoomsCli } from "./plan-rooms-cli.ts";
-import { parseDelimited } from "../document/delimited.ts";
+import { parseDelimited, tableText } from "../document/delimited.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { serializePatchingTsv, serializePatchingXlsx } from "../document/patching.ts";
 import { serializeScheduleTsv, serializeScheduleXlsx } from "../document/schedule.ts";
@@ -32,10 +32,8 @@ const fold = (value: string) => value.trim().toLowerCase();
 const shown = (value: string) => value || "(blank)";
 
 function tableOf(args: Args): TableId {
-  const name = findScheduleRef(arg(args, 1, "the schedule, like cable"));
-  const id = tableIdOf(name);
-  if (!id) throw new ArgsError("The printed Camera Schedule reads its cells from the cameras. Use camera-grid to change them.");
-  return id;
+  // camera is the printed Camera Schedule: its cells and its Excel are the camera grid's (issue 910).
+  return tableIdOf(findScheduleRef(arg(args, 1, "the schedule, like cable"))) ?? "camera";
 }
 
 /** The document as Excel sees it: each blank Location its room (a Zone on the plan, or the room the PDF plan names), as the printed schedule shows it. */
@@ -80,6 +78,8 @@ export function scheduleNote(ctx: Ctx, args: Args) {
   const key = Math.max(data.columns.findIndex((item) => sameHeading(item.header, spec.matchBy)), 0);
   const nameOf = (rowKey: string) => data.rows.find((row) => row.key === rowKey)?.cells[key] || rowKey;
   if (flag(args, "row") === undefined && flag(args, "col") === undefined) {
+    const other = ["text", "delete"].find((name) => flag(args, name) !== undefined);
+    if (other) throw new ArgsError(`Name the cell with --${other}: --row and --col, like --row C-1-01 --col Location.`);
     return { job: job.relative, notes: notes.map((note) => ({ row: nameOf(note.row), col: headerOf(note.col), text: note.text })) };
   }
   const wantCol = need(args, "col", "the column, by its header");
@@ -94,15 +94,16 @@ export function scheduleNote(ctx: Ctx, args: Args) {
   const now = notes.find((note) => note.row === row.key && note.col === column.key)?.text ?? "";
   if (text === undefined) return { job: job.relative, row: wantRow, col: column.header, text: now };
   if (text.trim() === now) return { job: job.relative, changed: false, message: now ? `${column.header} on ${wantRow} already has that note.` : `${column.header} on ${wantRow} has no note.` };
-  return applySteps(job, [{ type: "setCellNote", kind: id, row: row.key, col: column.key, text } as PlotAction], { label: flag(args, "label"), dryRun: bool(args, "dry-run") });
+  const { document: _document, ...result } = applySteps(job, [{ type: "setCellNote", kind: id, row: row.key, col: column.key, text } as PlotAction], { label: flag(args, "label"), dryRun: bool(args, "dry-run") });
+  return result;
 }
 
 /** The file's rows as text: a workbook's first tab, or CSV and TSV (the delimiter told from the text). */
-async function fileRows(file: string): Promise<string[][]> {
+export async function fileRows(file: string): Promise<string[][]> {
   const bytes = new Uint8Array(readFileSync(file));
   if (/\.(xlsx|xls|ods)$/i.test(file)) return readXlsxSheet(bytes);
   // A .csv is commas even when a cell holds a tab; a .tsv is tabs; any other text file is told from its text.
-  return parseDelimited(new TextDecoder().decode(bytes), /\.csv$/i.test(file) ? "," : /\.tsv$/i.test(file) ? "\t" : "auto");
+  return parseDelimited(tableText(bytes), /\.csv$/i.test(file) ? "," : /\.tsv$/i.test(file) ? "\t" : "auto");
 }
 
 function keepOf(args: Args): "mine" | "excel" | undefined {

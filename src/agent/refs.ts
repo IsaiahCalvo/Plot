@@ -36,6 +36,13 @@ export function findSheetRef(document: PlotDocument, ref: string): Sheet {
   return hit ?? miss("Sheet", ref, sheets.map((sheet) => drawingNumber(sheet.id)));
 }
 
+/** A Sheet of kind plan. `what` says what goes on one: "Pathways go". A cover, schedule or detail Sheet took them with no word (KAL-973). */
+export function findPlanSheetRef(document: PlotDocument, ref: string, what: string): Sheet {
+  const sheet = findSheetRef(document, ref);
+  if (sheet.kind !== "plan") throw new AgentRefError(`${drawingNumber(sheet.id)} is not a plan Sheet. ${what} on plan Sheets.`);
+  return sheet;
+}
+
 export function findDeviceRef(document: PlotDocument, ref: string): Device {
   const want = norm(ref);
   const byId = document.devices.find((device) => device.id === ref.trim());

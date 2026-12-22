@@ -1662,13 +1662,13 @@ export function retagDevicesOnSheetFloor(input: {
   buildingFloor: number;
 }): Device[] {
   const floor = requireBuildingFloor(input.buildingFloor);
-  const moving = placedDevicesOnSheet(input.devices, input.sheetId);
+  // A Device already on that floor keeps its tag: setting the floor a Sheet has renamed CR-1-01 to CR-1-07 (KAL-973).
+  const moving = placedDevicesOnSheet(input.devices, input.sheetId).filter((device) => device.buildingFloor !== floor);
   if (moving.length === 0) {
     return [...input.devices];
   }
-  const staying = input.devices.filter(
-    (device) => !(device.placement.kind === "placed" && device.placement.sheetId === input.sheetId),
-  );
+  const going = new Set(moving);
+  const staying = input.devices.filter((device) => !going.has(device));
   const bySeries = new Map<string, Device[]>();
   for (const device of moving) {
     const list = bySeries.get(device.seriesId) ?? [];

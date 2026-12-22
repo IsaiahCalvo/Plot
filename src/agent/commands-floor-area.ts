@@ -188,7 +188,7 @@ export const FLOOR_AREA_COMMANDS: Command[] = [
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const sheet = planSheet(doc, args);
-        if (need(args, "area", "the area's number, or all").trim().toLowerCase() === "all") return [areasStep(sheet, [])];
+        if (need(args, "area", "the area's number, or all").trim().toLowerCase() === "all" && floorAreasOf(sheet).length) return [areasStep(sheet, [])];
         const at = areaIndex(sheet, args);
         return [areasStep(sheet, floorAreasOf(sheet).filter((_, i) => i !== at))];
       }, "Remove a floor area"),
