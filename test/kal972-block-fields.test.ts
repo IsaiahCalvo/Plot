@@ -58,3 +58,12 @@ describe("Resize this Block (KAL-972)", () => {
     expect(html).toContain('data-resize-height data-kind="number" value="0.25"');
   });
 });
+
+describe("KAL-972: a field that keeps its lines", () => {
+  it("shows the same edge as the fields around it", () => {
+    const css = readFileSync("src/styles/panels.css", "utf8");
+    const rule = css.match(/\n\.pp-input\.pp-text textarea \{([^}]*)\}/)?.[1] ?? "";
+    expect(rule).toMatch(/border: 1px solid var\(--edge\);/);
+    expect(rule).toMatch(/background: var\(--panel\);/);
+  });
+});
