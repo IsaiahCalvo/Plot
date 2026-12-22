@@ -50,6 +50,9 @@ describe("dragging a tag (KAL-972)", () => {
   it("grabs over anything, as dragging its Block does", () => {
     expect(DRAG_MARKS).toContain(".device-mark.is-tag-dragging");
   });
+  it("holds for a terminal and a wire end in the Terminals window, which turned back to the open hand over each terminal", () => {
+    expect(DRAG_MARKS).toContain(".te-drop, .te-drag-wire");
+  });
 });
 
 describe("New Block and Edit Block (KAL-972)", () => {

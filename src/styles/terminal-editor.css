@@ -235,8 +235,17 @@
 /* Two classes over the generic dialog field (panels.css), which fills every input. */
 .te-dialog .te-grid .pp-input input[type="text"],
 .te-dialog .te-grid .pp-select select {
+  height: 28px;
+  min-height: 28px;
   padding: var(--sp-1) 22px var(--sp-1) var(--sp-15);
   background: transparent;
+  vertical-align: middle;
+}
+
+/* The dialog field's edge came back on every cell and the boxes ran into each other, row on row. */
+.te-dialog .te-grid tbody .pp-input input[type="text"]:not(:hover, :focus),
+.te-dialog .te-grid tbody .pp-select select:not(:hover, :focus) {
+  border-color: transparent;
 }
 
 .te-dialog .te-grid .pp-input input[type="text"] {
@@ -261,6 +270,10 @@
 .te-dialog .te-grid tfoot .pp-input input[type="text"],
 .te-dialog .te-grid tfoot .pp-select select {
   background: var(--fill);
+}
+
+.te-grid .te-cable {
+  padding-left: var(--sp-2);
 }
 
 .te-pin input {
@@ -586,7 +599,7 @@
 }
 
 .te-hits rect.te-end {
-  cursor: crosshair;
+  cursor: grab;
   fill: var(--accent-soft);
   stroke: var(--accent);
   stroke-width: 1px;
