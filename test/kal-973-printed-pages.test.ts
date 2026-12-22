@@ -116,6 +116,15 @@ describe("names on the pages of a job with several buildings", () => {
   });
 });
 
+describe("a page of several floors", () => {
+  it("names every floor its plans show", () => {
+    const sheet = { kind: "plan" as const, name: "Annex", building: "Annex", wing: "", buildingFloor: 1, titleBlock: { drawingTitle: "Annex" } as never };
+    const area = (buildingFloor: number) => ({ id: String(buildingFloor), xIn: 0, yIn: 0, widthIn: 1, heightIn: 1, buildingFloor }) as never;
+    expect(titleBlockDrawingTitleText(sheet)).toBe("Annex — Floor 1");
+    expect(titleBlockDrawingTitleText({ ...sheet, floorAreas: [area(-1), area(1), area(2)] })).toBe("Annex — Floors P1, 1 and 2");
+  });
+});
+
 describe("the key to a cable label", () => {
   it("uses the letters the label prints with", () => {
     const legend = ["Cable Label:", "xx-Floor Number", "yy-Device Number"];

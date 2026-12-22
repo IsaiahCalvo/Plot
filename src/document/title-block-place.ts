@@ -23,12 +23,15 @@ export function titleBlockSiteText(sheet: Pick<Sheet, "kind" | "building" | "win
  * any floor cue (like an imported walk page), appends "Floor <label>" (#570).
  */
 export function titleBlockDrawingTitleText(
-  sheet: Pick<Sheet, "kind" | "name" | "building" | "wing" | "buildingFloor" | "titleBlock">,
+  sheet: Pick<Sheet, "kind" | "name" | "building" | "wing" | "buildingFloor" | "titleBlock"> & Partial<Pick<Sheet, "floorAreas">>,
 ): string {
   const base = sheet.titleBlock.drawingTitle || sheet.name;
   if (sheet.kind !== "plan") return base;
   if (!base.trim() || HAS_FLOOR_WORD_RE.test(base)) return base;
   const hasPlaceContext = Boolean(sheet.building?.trim() || sheet.wing?.trim() || sheet.buildingFloor !== 1);
   if (!hasPlaceContext) return base;
+  // Several plans on one page name every floor they show: a page of basement, 1st and 2nd printed "Floor 1" (KAL-973).
+  const floors = [...new Set([sheet.buildingFloor, ...(sheet.floorAreas ?? []).map((area) => area.buildingFloor)])].sort((a, b) => a - b).map(floorLabel);
+  if (floors.length > 1) return `${base} — Floors ${floors.slice(0, -1).join(", ")} and ${floors.at(-1)}`;
   return `${base} — Floor ${floorLabel(sheet.buildingFloor)}`;
 }

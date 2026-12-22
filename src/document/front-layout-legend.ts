@@ -139,7 +139,7 @@ function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: nu
   const per = Math.ceil(rows.length / cols);
   const colW = w / cols;
   // Two lists keep the tightest pitch, so the type does not grow and cut a camera's model off its name.
-  const rowH = cols > 1 ? 0.3 : Math.max(0.3, Math.min(0.55, room / per));
+  let rowH = cols > 1 ? 0.3 : Math.max(0.3, Math.min(0.55, room / per));
   // SE-011's symbols stand about 80 percent of their row.
   const size = Math.min(0.62, rowH * 1.15);
   const body = Math.min(BODY_PT, Math.max(9, rowH * 36));
@@ -162,6 +162,9 @@ function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: nu
   const short = (k: number): number => widths.slice(k + 1).reduce((sum, one) => sum + one, 0);
   const heads = stacked ? buildings.map((one, k) => wrap(buildingHead(one), widths[k]! - 0.12, headPt, true)) : [];
   const deep = Math.max(0, ...heads.map((lines) => lines.length));
+  // Names that take two lines get a taller row where the page has the room.
+  const lastCol = cols > 1 ? 0.3 : 0;
+  if (rowH >= 2 * lineIn(body, 1.1) && rows.some((row) => widthOf(row.name, body, false) > colW - lastCol - 0.95 - qtyW)) rowH = Math.max(rowH, Math.min(0.7, room / per));
   for (let col = 0; col < cols; col += 1) {
     const end = x + (col + 1) * colW - (cols > 1 && col < cols - 1 ? 0.3 : 0);
     if (!split) out.push(text(end, TOP + HEAD_PT / 72, "Qty", body, true, "end"));
@@ -183,7 +186,12 @@ function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: nu
     const flip = `legend:${row.blockId}:${row.figure}${row.status ? `:${row.status}` : ""}`;
     out.push({ kind: "figure", figure: row.figure, ...(row.customArt ? { customArt: row.customArt } : {}), style: row.style ?? style, cx: left + 0.35, cy: mid, size, flip: `${flip}:symbol`, ...(row.look ? { look: row.look } : {}) });
     // The name only: the codes live in Abbreviations, as on every Schneider Legend.
-    out.push({ ...(text(left + 0.95, mid + (body / 72) * 0.35, fitName(row.name, right - left - 0.95 - qtyW, body), body) as Extract<FrontItem, { kind: "text" }>), flip: `${flip}:name` });
+    // A name too long for its line takes two while the row has the height: "Fixed dome camera, interior (CD53)" beside three
+    // schools' counts read "Fixed dome camera, interior (..." (KAL-973).
+    const nameW = right - left - 0.95 - qtyW;
+    const two = widthOf(row.name, body, false) > nameW && rowH >= 2 * lineIn(body, 1.1) ? wrap(row.name, nameW, body) : [];
+    if (two.length === 2) two.forEach((line, at) => out.push({ ...(text(left + 0.95, mid + (body / 72) * 0.35 + (at - 0.5) * lineIn(body, 1.1), line, body) as Extract<FrontItem, { kind: "text" }>), flip: `${flip}:name${at || ""}` }));
+    else out.push({ ...(text(left + 0.95, mid + (body / 72) * 0.35, fitName(row.name, nameW, body), body) as Extract<FrontItem, { kind: "text" }>), flip: `${flip}:name` });
     if (split) buildings.forEach((one, k) => {
       const count = row.perBuilding?.[one] ?? 0;
       if (count > 0) out.push({ ...(text(right - short(k), mid + (body / 72) * 0.35, String(count), body, false, "end") as Extract<FrontItem, { kind: "text" }>), flip: `${flip}:qty:${k}` });
