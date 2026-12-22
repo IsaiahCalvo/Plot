@@ -269,8 +269,10 @@ function pickKeyOf(pick: readonly PickItem[]): string {
 function placeBar(bar: HTMLElement, where: Where): void {
   const { box, view } = where;
   const room = where.floating ? { left: 0, top: 0 } : where.host.getBoundingClientRect();
-  if (where.slots && placeInSlots(bar, where.slots)) {
-    if (!where.squeeze) letSyncGrow();
+  const slot = where.slots ? placeInSlots(bar, where.slots) : null;
+  if (slot) {
+    // In the head's own row the bar is not beside the sync line, so the line takes its whole width back.
+    if (!where.squeeze || slot === where.slots?.[0]) letSyncGrow();
     return;
   }
   if (where.squeeze && placeBySync(bar, where.squeeze)) return;
@@ -319,14 +321,17 @@ function placeBySync(bar: HTMLElement, squeeze: Squeeze): boolean {
 }
 
 /** In a schedule's head when it fits there; it stays while the picked row scrolls away, as the pick stays. */
-function placeInSlots(bar: HTMLElement, slots: readonly Box[]): boolean {
+function placeInSlots(bar: HTMLElement, slots: readonly Box[]): Box | null {
   bar.hidden = false;
-  const spot = slotSpot(slots, bar.offsetWidth, bar.offsetHeight);
-  if (!spot) return false;
-  bar.dataset.selBarSpot = "head";
-  bar.style.left = `${Math.round(spot.left)}px`;
-  bar.style.top = `${Math.round(spot.top)}px`;
-  return true;
+  for (const slot of slots) {
+    const spot = slotSpot([slot], bar.offsetWidth, bar.offsetHeight);
+    if (!spot) continue;
+    bar.dataset.selBarSpot = "head";
+    bar.style.left = `${Math.round(spot.left)}px`;
+    bar.style.top = `${Math.round(spot.top)}px`;
+    return slot;
+  }
+  return null;
 }
 
 /** Sends one action through the panels' sender; a refusal shows on the canvas. */
