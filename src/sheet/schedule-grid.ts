@@ -1,10 +1,10 @@
 import { bindGridZoom } from "./grid-zoom.ts";
 import { armed } from "../shell/armed.ts";
-import jspreadsheet from "jspreadsheet-ce";
-import jSuites from "jsuites";
-import { plotGridContextMenu } from "./schedule-grid-engine-menu.ts";
+import type jss from "jspreadsheet-ce";
+import { gridEngineReady, jspreadsheet, loadGridEngine } from "./grid-engine.ts";
 import { wordMeasurer } from "./grid-measure.ts";
 import { fitColumnWidth } from "./grid-fit.ts";
+// The engine loads late, but its styles stay here: Plot's own come after them and win.
 import "jsuites/dist/jsuites.css";
 import "jspreadsheet-ce/dist/jspreadsheet.css";
 import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
@@ -55,8 +55,6 @@ import { gridMerges, guardSort, mergeMenuItems, mergesDiffer, MERGED_SORT, syncE
  * slot, so the selection and focus survive a commit.
  */
 
-jSuites.contextmenu = plotGridContextMenu(jSuites.contextmenu);
-
 export type GridHandlers = {
   readonly onEdits: (kind: OpenScheduleKind, edits: readonly GridEdit[]) => void;
   readonly onPaste: (kind: OpenScheduleKind, plan: GridPastePlan) => void;
@@ -84,9 +82,9 @@ type Sort = { readonly col: number; readonly dir: 0 | 1 };
 type Live = {
   kind: OpenScheduleKind;
   /** The Type column's picks: Blocks of the schedule's kind. */
-  types: readonly jspreadsheet.DropdownSourceItem[];
+  types: readonly jss.DropdownSourceItem[];
   host: HTMLDivElement;
-  sheet: jspreadsheet.WorksheetInstance;
+  sheet: jss.WorksheetInstance;
   sink: HTMLTextAreaElement;
   view: GridView;
   /** Device id for each drawn row, after sort. */
@@ -134,6 +132,9 @@ type Live = {
   fillTo: (target: Box, flip?: boolean) => void;
 };
 
+/** What the card says when the engine could not come down. */
+export const GRID_NOT_LOADED = "Plot couldn't load this schedule. Check your connection, then open it again.";
+
 let live: Live | null = null;
 
 
@@ -141,7 +142,7 @@ function sameCells(a: readonly (readonly unknown[])[], b: readonly (readonly str
   return a.length === b.length && a.every((row, y) => row.length === b[y]?.length && row.every((cell, x) => String(cell ?? "") === b[y]?.[x]));
 }
 
-function typeSource(document: PlotDocument, kind: OpenScheduleKind): jspreadsheet.DropdownSourceItem[] {
+function typeSource(document: PlotDocument, kind: OpenScheduleKind): jss.DropdownSourceItem[] {
   if (kind === "patching") {
     return [];
   }
@@ -157,7 +158,7 @@ function typeSource(document: PlotDocument, kind: OpenScheduleKind): jspreadshee
  * goes back to its Type's Typical (Isaiah, 2026-10-21, could not tell what a
  * pick here changed). Blank reads None: it means no Typical, not the default.
  */
-function typicalPicks(view: GridView): jspreadsheet.DropdownSourceItem[] {
+function typicalPicks(view: GridView): jss.DropdownSourceItem[] {
   return [{ id: "default", name: "Same as its Type" }, ...(view.typicalSource ?? []).map((code) => ({ id: code, name: code || "None" }))];
 }
 
@@ -168,7 +169,7 @@ function typicalPicks(view: GridView): jspreadsheet.DropdownSourceItem[] {
  * Typical" (the cable the Typical gives), and ends with no cable and TBD.
  * Two or more cables ("L, D1", "(2)E1") are typed in the right panel's Cable.
  */
-function cablePicks(view: GridView): jspreadsheet.DropdownSourceItem[] {
+function cablePicks(view: GridView): jss.DropdownSourceItem[] {
   return [{ id: "default", name: "Same as its Typical" }, ...(view.cableSource ?? []).map((code) => ({ id: code, name: code })), { id: NONE_TEXT, name: NONE_TEXT }, { id: TBD_TEXT, name: TBD_TEXT }];
 }
 
@@ -180,7 +181,7 @@ function cablePicks(view: GridView): jspreadsheet.DropdownSourceItem[] {
  * panel's board letters). A `raw` column prints each cell as the schedule
  * reads it ("A1(L01)", blank), not as its pick's name.
  */
-type ColumnPick = { readonly list: readonly jspreadsheet.DropdownSourceItem[]; readonly byRow?: ReadonlyMap<string, readonly string[]>; readonly raw: boolean };
+type ColumnPick = { readonly list: readonly jss.DropdownSourceItem[]; readonly byRow?: ReadonlyMap<string, readonly string[]>; readonly raw: boolean };
 
 /**
  * A typed cell is committed just after the frame that shows it: the cell and
@@ -220,7 +221,7 @@ function commitAfterPaint(run: () => void): void {
   window.setTimeout(flushCommit, 150);
 }
 
-function pickOf(view: GridView, index: number, types: readonly jspreadsheet.DropdownSourceItem[]): ColumnPick | null {
+function pickOf(view: GridView, index: number, types: readonly jss.DropdownSourceItem[]): ColumnPick | null {
   const column = view.columns[index];
   const how = view.setEdits?.[index];
   if (!column || column.readOnly) return null;
@@ -244,7 +245,7 @@ function pickOf(view: GridView, index: number, types: readonly jspreadsheet.Drop
  * the column holds as itself, so a value no pick names still prints (the
  * engine draws a value it can't find as blank). Only the picks open in the list.
  */
-function pickSource(view: GridView, index: number, pick: ColumnPick): jspreadsheet.DropdownSourceItem[] {
+function pickSource(view: GridView, index: number, pick: ColumnPick): jss.DropdownSourceItem[] {
   if (!pick.raw) return [...pick.list];
   const values = new Set(view.cells.map((row) => row[index] ?? ""));
   return [...pick.list, ...[...values].map((value) => ({ id: value, name: value }))];
@@ -610,7 +611,7 @@ function pickRows(state: Live, spans: readonly (readonly [number, number])[]): v
  * looked empty while open. Put the current value in it, selected, the way
  * Excel's list shows its value: typing replaces it and filters the list.
  */
-function showPickedType(td: HTMLTableCellElement, source: readonly jspreadsheet.DropdownSourceItem[], value: string): void {
+function showPickedType(td: HTMLTableCellElement, source: readonly jss.DropdownSourceItem[], value: string): void {
   window.setTimeout(() => {
     keepListInWindow(td);
     const header = td.querySelector<HTMLInputElement>(".jdropdown-header");
@@ -722,20 +723,20 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       ...input.view.cells.map((row) => row[index] ?? "").filter(Boolean).map((value) => ({ text: (column.key === "type" ? typeNames.get(value) : undefined) ?? value, medium: index === key })),
     ]),
   );
-  const columnPick = (index: number): Partial<jspreadsheet.Column> => {
+  const columnPick = (index: number): Partial<jss.Column> => {
     const pick = pickOf(input.view, index, source);
     if (!pick) return { type: "text" };
     // The list itself: only the picks, and on a row-narrowed column only that row's.
-    const filter = (_el: unknown, _cell: unknown, _x: unknown, y: number | string): jspreadsheet.DropdownSourceItem[] => {
+    const filter = (_el: unknown, _cell: unknown, _x: unknown, y: number | string): jss.DropdownSourceItem[] => {
       const now = pickOf(state?.view ?? input.view, index, source) ?? pick;
       const allowed = now.byRow?.get(state?.ids[Number(y)] ?? "");
       return now.byRow ? now.list.filter((item) => typeof item === "object" && allowed?.includes(String(item.id))) : [...now.list];
     };
-    return { type: "dropdown", source: pickSource(input.view, index, pick), autocomplete: true, filter } as Partial<jspreadsheet.Column>;
+    return { type: "dropdown", source: pickSource(input.view, index, pick), autocomplete: true, filter } as Partial<jss.Column>;
   };
   // A width he dragged before stays, as Excel keeps it (tester C#23).
   const kept = storedColumnWidths(input.kind);
-  const columns: jspreadsheet.Column[] = input.view.columns.map((column, index) => ({
+  const columns: jss.Column[] = input.view.columns.map((column, index) => ({
     title: column.title,
     width: kept.get(column.key) ?? fitWidth(input.view, column, index, isPick(input.view, index), column.key === "type" ? typeNames : undefined),
     readOnly: column.readOnly,
@@ -978,7 +979,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       });
       // Each pick column shows its own value: the Typical pick opened blank, its arrow alone (Isaiah, 2026-10-21).
       const own = (worksheets[0]?.options.columns?.[Number(x)] as { source?: unknown } | undefined)?.source;
-      showPickedType(td, Array.isArray(own) ? (own as jspreadsheet.DropdownSourceItem[]) : source, String(worksheets[0]?.getValueFromCoords(Number(x), Number(y)) ?? ""));
+      showPickedType(td, Array.isArray(own) ? (own as jss.DropdownSourceItem[]) : source, String(worksheets[0]?.getValueFromCoords(Number(x), Number(y)) ?? ""));
     },
     onresizecolumn: (_sheet: unknown, column: number | number[], width: number | number[], old: number | number[]) => {
       if (!state || autoFitting) return;
@@ -2844,7 +2845,7 @@ function keyTarget(state: Live): GridKeyTarget {
  * Excel's filter button do; a second click flips it (workflow audit 16). The
  * rest of the header still selects the column.
  */
-function installSortClick(host: HTMLElement, sheet: jspreadsheet.WorksheetInstance): void {
+function installSortClick(host: HTMLElement, sheet: jss.WorksheetInstance): void {
   markHeaderZones(host);
   host.addEventListener("mousedown", (event) => {
     const cell = event.target instanceof Element ? event.target.closest<HTMLElement>("thead td[data-x]") : null;
@@ -2903,8 +2904,8 @@ export function linkScheduleRow(deviceId: string | null): void {
 
 /** The cells the grid held when a press outside let them go, for `focusScheduleGrid` to bring back. */
 /** The cells last held in the table, however they were let go. */
-let lastHeld: { sheet: jspreadsheet.WorksheetInstance; box: { x1: number; y1: number; x2: number; y2: number } } | null = null;
-let letGo: { sheet: jspreadsheet.WorksheetInstance; box: { x1: number; y1: number; x2: number; y2: number } } | null = null;
+let lastHeld: { sheet: jss.WorksheetInstance; box: { x1: number; y1: number; x2: number; y2: number } } | null = null;
+let letGo: { sheet: jss.WorksheetInstance; box: { x1: number; y1: number; x2: number; y2: number } } | null = null;
 
 /**
  * A table opened from its list: the grid takes the keys on its first cell, so an arrow or a typed word
@@ -3011,7 +3012,7 @@ function dropGrid(state: Live): void {
   if (jspreadsheet.current === state.sheet) {
     jspreadsheet.current = null;
   }
-  jspreadsheet.destroy(state.host as unknown as jspreadsheet.JspreadsheetInstanceElement, false);
+  jspreadsheet.destroy(state.host as unknown as jss.JspreadsheetInstanceElement, false);
   state.host.remove();
 }
 
@@ -3035,6 +3036,7 @@ export function setScheduleColumnWidths(kind: OpenScheduleKind, columns: readonl
 }
 
 export function refreshScheduleGrid(document: PlotDocument): void {
+  if (waiting && waiting.kind === document.scheduleView) waiting = { ...waiting, document };
   if (live && live.host.isConnected && document.scheduleView === live.kind) {
     const view = gridViewOf(document, live.kind);
     if (shapeOf(live.view) !== shapeOf(view)) {
@@ -3094,13 +3096,32 @@ function bindGridKeysClass(): void {
   window.document.addEventListener("focusout", () => queueMicrotask(syncGridKeys));
 }
 
-export function mountScheduleGrid(input: {
+type GridMount = {
   slot: HTMLElement | null;
   document: PlotDocument | null;
   kind: OpenScheduleKind | null;
   handlers: GridHandlers;
-}): void {
+};
+
+/** The last mount asked for while the engine is on its way: it goes in when the engine is here, if its card still stands. */
+let waiting: GridMount | null = null;
+
+export function mountScheduleGrid(input: GridMount): void {
   bindGridKeysClass();
+  if (!gridEngineReady()) {
+    waiting = input.slot && input.kind && input.document ? input : null;
+    if (!waiting) return;
+    const slot = waiting.slot!;
+    slot.setAttribute("aria-busy", "true");
+    void loadGridEngine().then((ready) => {
+      const asked = waiting;
+      if (!asked?.slot?.isConnected) return;
+      waiting = null;
+      if (ready) mountScheduleGrid(asked);
+      else asked.slot.innerHTML = `<p class="empty-note">${GRID_NOT_LOADED}</p>`;
+    });
+    return;
+  }
   if (!input.slot || !input.kind || !input.document) {
     destroy();
     syncGridKeys();

@@ -57,3 +57,23 @@ export function deviceNamed(devices: readonly Device[], name: string): Device | 
 export function devicesNamedLoosely(devices: readonly Device[], loose: string): readonly Device[] {
   return namesOf(devices).loose.get(loose) ?? [];
 }
+
+const bySheet = new WeakMap<readonly Device[], Map<string, Device[]>>();
+const NONE: readonly Device[] = [];
+
+/** The Devices placed on a Sheet, in list order. A big set asks once for every Sheet, and each ask walked every Device. */
+export function devicesPlacedOn(devices: readonly Device[], sheetId: string): readonly Device[] {
+  let known = bySheet.get(devices);
+  if (!known) {
+    known = new Map();
+    for (const device of devices) {
+      const placement = device.placement;
+      if (placement.kind !== "placed") continue;
+      const list = known.get(placement.sheetId);
+      if (list) list.push(device);
+      else known.set(placement.sheetId, [device]);
+    }
+    bySheet.set(devices, known);
+  }
+  return known.get(sheetId) ?? NONE;
+}

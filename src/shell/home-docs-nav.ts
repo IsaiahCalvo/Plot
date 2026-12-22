@@ -151,5 +151,4 @@ export function previewPaneFits(cardWidth: number): boolean {
   return !(cardWidth > 0) || cardWidth >= PREVIEW_HIDE_BELOW;
 }
 
-/** Survey's phone layout: the device's short side under 600px, never a narrow desktop window. */
-export const PHONE_DEVICE_QUERY = "(max-device-width: 599px), (max-device-height: 599px)";
+export { PHONE_DEVICE_QUERY } from "./layout.ts";

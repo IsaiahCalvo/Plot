@@ -3,7 +3,7 @@
    the current page on screen with four insets that `whole-set.ts` writes on
    the root. Tokens only, 12 px type, Rayon's grammar. */
 
-@media (min-width: 768px) {
+@media (min-width: 768px) and (min-device-width: 600px) and (min-device-height: 600px) {
   html.has-whole-set .region-desk {
     margin: var(--ws-t, 0px) var(--ws-r, 0px) var(--ws-b, 0px) var(--ws-l, 0px);
     z-index: 2;

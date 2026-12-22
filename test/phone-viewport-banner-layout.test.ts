@@ -75,7 +75,7 @@ describe("phone Viewport mode strip layout and Done re-centering (#631)", () => 
     // Desk uses layout breakpoint rather than legacy 720px threshold. A phone fit puts the paper at
     // the top of the desk, under the top chrome row, not centred with a gray band above (critique 7,
     // review7-leftovers-walk "the phone's paper sits under the Sheet pill").
-    expect(desk).toContain('breakpointFor(window.innerWidth) === "phone"');
+    expect(desk).toContain("const isPhoneViewport = isPhoneWindow;");
     expect(desk).toContain("const top = phone ? PHONE_PAPER_TOP : 0;");
     expect(desk).toContain("leftViewportOnPhone");
     expect(desk).toContain("refitPhoneCanvas()");

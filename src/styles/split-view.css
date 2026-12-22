@@ -39,7 +39,7 @@ html.has-split .desk-stack > .region {
   --split-l: inherit;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 768px) and (min-device-width: 600px) and (min-device-height: 600px) {
   html.has-split .region-desk,
   html.has-split .region-canvas-top {
     margin: var(--split-t, 0px) var(--split-r, 0px) var(--split-b, 0px) var(--split-l, 0px);

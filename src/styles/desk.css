@@ -226,6 +226,18 @@ html[data-focus-ring="keyboard"] .desk:focus-visible:not([data-auto-focus]) {
   pointer-events: auto;
 }
 
+/* Safari paints a layer full size and then shrinks the picture without
+   smoothing, so at Fit page the thin lines and small words of a Page dropped
+   out. One layer inside the paper makes the whole paper a layer there. So in
+   Safari (the one engine with hanging-punctuation) nothing on or round a Page
+   asks for a layer, and the Page is painted at the size it shows. */
+@supports (hanging-punctuation: first) {
+  .title-strip.title-strip [data-field],
+  .device-drag-layer.device-drag-layer {
+    will-change: auto;
+  }
+}
+
 .paper-slot {
   position: relative;
 }

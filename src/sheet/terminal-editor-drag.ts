@@ -1,6 +1,7 @@
 import { canEditWiring, editorState, editorTarget, rootEl, sendWiring } from "./terminal-editor.ts";
 import { moveTerminal, splitWire } from "./terminal-editor-events.ts";
 import { addRowDragKind, cancelRowDrag } from "../shell/legend-row-drag.ts";
+import { screenMatrix } from "./screen-matrix.ts";
 
 /**
  * Drags in the terminal editor, React Flow's handle model on the generator's
@@ -29,7 +30,7 @@ let drag: Drag | null = null;
 const NS = "http://www.w3.org/2000/svg";
 
 function svgPoint(svg: SVGSVGElement, event: PointerEvent): { x: number; y: number } {
-  const m = svg.getScreenCTM();
+  const m = screenMatrix(svg);
   if (!m) return { x: 0, y: 0 };
   const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(m.inverse());
   return { x: p.x, y: p.y };
