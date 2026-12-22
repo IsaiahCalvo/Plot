@@ -237,10 +237,10 @@ export const JOB_COMMANDS: Command[] = [
         }));
       if (accept === undefined) return { from: pkg.sourceApp ?? "unknown", suggestions: view(listed.suggestions), ...(listed.notes.length ? { notes: listed.notes } : {}), next: listed.suggestions.length ? "Accept with --accept all, or name them: --accept 1,3" : fieldSummaryLine(0, listed.notes) };
       const takeAll = accept.trim().toLowerCase() === "all";
-      const picked = takeAll ? listed.suggestions : accept.split(",").map((one) => {
-        const n = Number(one.trim());
+      const picked = takeAll ? listed.suggestions : [...new Set(accept.split(",").map((one) => one.trim()))].map((one) => {
+        const n = Number(one);
         const hit = listed.suggestions.find((s) => s.n === n);
-        if (!hit) throw new ArgsError(`There is no suggestion ${one.trim()}. This file has ${listed.suggestions.length}.`);
+        if (!hit) throw new ArgsError(`There is no suggestion ${one}. This file has ${listed.suggestions.length}.`);
         return hit;
       });
       const canAccept = (s: (typeof picked)[number]) => s.kind !== "ambiguous" && (s.kind !== "new" || s.blockId !== null);

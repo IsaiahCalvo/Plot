@@ -1,3 +1,4 @@
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -71,4 +72,18 @@ it("page dxf says the name it wrote", async () => {
   const reply = (await cli.ok("page", "dxf", JOB, "B01", "--out", "floor.dxf")) as { dxf: string; fileName: string };
   expect(reply.fileName).toBe("floor.dxf");
   expect(readFileSync(file(reply.dxf), "utf8")).toContain("ROOM");
+});
+
+it("a field move is said in inches of the printed Page, and one change is accepted once", async () => {
+  await cli.ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "5,5");
+  await cli.ok("job", "export-kvjob", JOB, "--out", file("sent.kvjob"));
+  const pkg = JSON.parse(strFromU8(unzipSync(new Uint8Array(readFileSync(file("sent.kvjob"))))["package.json"]!));
+  // A tenth of the 17 in wide 11x17 Page.
+  pkg.items[0].position.x += 0.1;
+  writeFileSync(file("back.kvjob"), zipSync({ "package.json": strToU8(JSON.stringify({ ...pkg, sourceApp: "survey" })) }));
+  const listed = (await cli.ok("job", "field-changes", JOB, file("back.kvjob"))) as { suggestions: { words: string }[] };
+  expect(listed.suggestions.map((one) => one.words)).toEqual(["Move C-1-01 1.70 in on the printed B01, where the field put it"]);
+  const taken = (await cli.ok("job", "field-changes", JOB, file("back.kvjob"), "--accept", "1, 1")) as { label: string; accepted: unknown[] };
+  expect(taken.label).toBe("Accept 1 field change");
+  expect(taken.accepted).toHaveLength(1);
 });
