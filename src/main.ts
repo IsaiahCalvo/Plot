@@ -151,7 +151,7 @@ import { installWebMcp } from "./agent/webmcp.ts";
 import { browserToolExecutor } from "./agent/browser-tools.ts";
 import { currentLibrary, loadLibrary } from "./sheet/typicals-library-client.ts";
 import { kvjobZip } from "./document/kvjob.ts";
-import { acceptActions, fieldSuggestions, readFieldPackage, type FieldSuggestion } from "./document/field-changes.ts";
+import { acceptActions, fieldSuggestions, plotReturnJobId, readFieldPackage, type FieldSuggestion } from "./document/field-changes.ts";
 import { walkPageTurns } from "./document/walk-page.ts";
 import { openFieldReview } from "./sheet/field-review.ts";
 import { packPdf } from "./document/pdf-pack.ts";
@@ -2287,8 +2287,10 @@ async function importHomePackage(file: File, surveyCopy?: { transfer: NonNullabl
   const isCurrent = () => !state.document && landingView.projectId === projectId && (!surveyCopy || pendingTransfer === surveyCopy.transfer);
   try {
     if (file.size > 150 * 1024 * 1024) throw new Error("Use a package under 150 MB.");
-    const walk = readWalkFile(new Uint8Array(await file.arrayBuffer()), surveyCopy ? "survey" : "any");
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const walk = readWalkFile(bytes, surveyCopy ? "survey" : "any");
     if (!isCurrent()) return;
+    if (!surveyCopy && (await openPlotReturn(walk, bytes, isCurrent))) return;
     const { title } = walkTransferNames(walk.pkg.job?.name, crypto.randomUUID());
     const made = newProjectDocument({ name: title, company: deskCompany() });
     const project = surveyCopy ? undefined : suiteState().projects.find((entry) => entry.id === projectId);
@@ -2326,6 +2328,26 @@ async function importHomePackage(file: File, surveyCopy?: { transfer: NonNullabl
   } catch (error) {
     sayNow(error instanceof Error ? error.message : "Plot couldn't open that package.", "error");
   }
+}
+
+/**
+ * A Plot job that Survey sent back, opened from Home: its changes belong on the job it came from, so Plot opens that
+ * one and lists them there. As a new document its printed pages came in as plans, a title block inside each (#882).
+ */
+async function openPlotReturn(walk: WalkFile, bytes: Uint8Array, isCurrent: () => boolean): Promise<boolean> {
+  const jobId = plotReturnJobId(readFieldPackage(bytes));
+  if (!jobId) return false;
+  const listed = await api<PlotsResponse>("/api/plots");
+  if (!isCurrent()) return true;
+  const matches = listed.plots.filter((plot) => plot.share?.projectId === jobId || plot.share?.suite?.jobId === jobId);
+  if (matches.length > 1) throw new Error("More than one document on this device matches this file. Open the one you want, then use File, Import field changes.");
+  const match = matches[0];
+  // Not on this device: an older file still holds its drawings, so it opens as a document of its own.
+  if (!match && (walk.pkg.pages ?? []).some((page) => page.file && walk.files[page.file])) return false;
+  if (!match) throw new Error("This file holds Survey's changes to a Plot document that is not on this device. Copy that document here, then import the file again.");
+  await openExisting(match.path);
+  if (state.openPath === match.path) await reviewFieldPackage(bytes, "Survey");
+  return true;
 }
 
 /* ------------------------------------------------------------------ */
@@ -7881,7 +7903,7 @@ async function reviewWalkTransfer(): Promise<void> {
     }
     const fieldPackage = downloaded?.sourceApp === "survey" ? readFieldPackage(downloaded.bytes) : null;
     if (fieldPackage && fieldPackage.sourceApp !== "survey") throw new Error("The transfer does not contain a Survey package.");
-    const returnJobId = fieldPackage?.job?.source?.app === "plot" ? fieldPackage.job.suiteJobId : undefined;
+    const returnJobId = plotReturnJobId(fieldPackage);
     const sourceId = downloaded?.sourceId ?? (fieldPackage?.job?.source?.app === "survey" ? fieldPackage.job.suiteJobId : undefined);
     const source = sourceId ? { ...transfer, walkId: sourceId } : transfer;
     const jobId = returnJobId || await walkTransferJobId(source);

@@ -2,12 +2,13 @@ import { strToU8, zipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
 import { deviceSuiteId, isJobMediaPath, findBlock, findCategory, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
 import type { KvjobMarkup } from "./field-changes.ts";
-import { LAYER_FIELD_MARKS } from "./layers.ts";
+import { deviceInkLayer, LAYER_FIELD_MARKS } from "./layers.ts";
 import type { Shape } from "./shapes.ts";
 import { decodeUnderlayBytes } from "./underlay.ts";
 import { floorAreaAt } from "./floor-areas.ts";
 import { floorLabel, sheetFloorLabel } from "./floor-label.ts";
 import type { PlotDocument } from "./model.ts";
+import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
 import { ARCH_D_HEIGHT_IN, ARCH_D_WIDTH_IN, PT_PER_IN } from "./pdf-write.ts";
 import { bookmarkTitles } from "./set-check.ts";
 import { locationOf } from "./set-schedules/table.ts";
@@ -22,7 +23,14 @@ import { planToPaper, sheetViewports } from "./viewports.ts";
  * (Smart Fill); the spot is where to look. A Block with no Category goes as an annotation, with no shared id.
  */
 
-export type KvjobPage = { readonly pageId: string; readonly file: string; readonly pageIndex: number; readonly widthPt: number; readonly heightPt: number; readonly building?: string; readonly wing?: string; readonly floor?: string; readonly title: string; readonly source: { readonly app: "plot"; readonly nativeId: string } };
+export type KvjobPage = { readonly pageId: string; readonly file: string; readonly pageIndex: number; readonly widthPt: number; readonly heightPt: number; readonly building?: string; readonly wing?: string; readonly floor?: string; readonly title: string; readonly plan?: KvjobPagePlan; readonly source: { readonly app: "plot"; readonly nativeId: string } };
+/**
+ * Where a plan page's drawing sits on its printed page, 0 to 1 from the top left. Plot reads it when the file is imported
+ * again: it brings in the drawing without the title block printed round it (#882). `itemLayers` and `markLayers` are the
+ * page PDF's layers whose ink the package's items and marks draw again, all of it. `notes` is the
+ * Keynotes box: the new Page writes the usual ones itself, so the picture's go off when they say the same.
+ */
+export type KvjobPagePlan = { readonly box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }; readonly itemLayers?: readonly string[]; readonly markLayers?: readonly string[]; readonly notes?: { readonly layer: string; readonly texts: readonly string[] } };
 export type KvjobLibrary = { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName: string; readonly typeName?: string };
 export type KvjobItem = FieldEvidence & {
   readonly suiteId: string;
@@ -161,7 +169,39 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
   return {
     format: "kalvoe.job", version: 1, sourceApp: "plot", exportedAt,
     job: { suiteJobId: document.project.id, name: document.project.name, ...(address ? { address } : {}), source: { app: "plot", nativeId: document.project.id } },
-    pages, items, annotations, media: [...media.values()],
+    pages: pages.map((page, index) => {
+      const sheet = sheetOfPage.get(index);
+      return sheet && page.floor !== undefined ? { ...page, plan: pagePlan(document, sheet, page, exportedDevices, annotations) } : page;
+    }),
+    items, annotations, media: [...media.values()],
+  };
+}
+
+/** The plan's frame on its printed page, and the layers whose every symbol or mark goes out as an item or a mark. */
+function pagePlan(document: PlotDocument, sheet: Sheet, page: KvjobPage, exported: ReadonlySet<string>, annotations: readonly KvjobAnnotation[]): KvjobPagePlan {
+  const { frame } = sheetViewports(sheet)[0]!;
+  const from = pageFraction(frame, page.widthPt, page.heightPt);
+  const to = pageFraction({ xIn: frame.xIn + frame.widthIn, yIn: frame.yIn + frame.heightIn }, page.widthPt, page.heightPt);
+  const nameOf = (id: string) => document.layers.find((layer) => layer.id === id)?.name;
+  const whole = new Map<string, boolean>();
+  for (const device of document.devices) {
+    if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) continue;
+    const layer = deviceInkLayer(device);
+    whole.set(layer, (whole.get(layer) ?? true) && exported.has(device.id));
+  }
+  // A layer that also holds a drawn shape keeps its ink: no item draws that shape again.
+  for (const shape of sheet.shapes) if (whole.has(shape.layerId)) whole.set(shape.layerId, false);
+  const itemLayers = [...whole].filter(([, all]) => all).map(([id]) => nameOf(id)).filter((name): name is string => Boolean(name));
+  const marks = sheet.shapes.filter((shape) => shape.layerId === LAYER_FIELD_MARKS);
+  const sent = new Set(annotations.flatMap((mark) => ("id" in mark && mark.pageId === page.pageId ? [mark.id] : [])));
+  const markLayer = marks.length > 0 && marks.every((shape) => sent.has(shape.id)) ? nameOf(LAYER_FIELD_MARKS) : undefined;
+  const notes = sheet.notes && sheet.markers.length === 0 ? sheet.notes : null;
+  const notesLayer = notes && !sheet.shapes.some((shape) => shape.layerId === notes.layerId) ? nameOf(notes.layerId) : undefined;
+  return {
+    box: { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y },
+    ...(itemLayers.length ? { itemLayers } : {}),
+    ...(markLayer ? { markLayers: [markLayer] } : {}),
+    ...(notes && notesLayer ? { notes: { layer: notesLayer, texts: notes.notes.map((note) => note.text) } } : {}),
   };
 }
 
@@ -268,8 +308,7 @@ export async function kvjobZip(document: PlotDocument, setPdf: Uint8Array, expor
   const files: Record<string, [Uint8Array, { level: 1 | 6 }]> = {};
   for (const [index, page] of pkg.pages.entries()) {
     const one = await PDFDocument.create();
-    const [copied] = await one.copyPages(set, [index]);
-    one.addPage(copied!);
+    one.addPage(copyPageKeepingLayers(set, one, index));
     files[page.file] = [await one.save(), { level: 1 }];
   }
   const media = new Map(pkg.media.map((entry) => [entry.mediaId, entry]));

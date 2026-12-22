@@ -93,6 +93,11 @@ export function readFieldPackage(bytes: Uint8Array): FieldPackage {
   return pkg;
 }
 
+/** The Plot job a package Survey wrote belongs to, or undefined for a job that did not start in Plot. */
+export function plotReturnJobId(pkg: FieldPackage | null | undefined): string | undefined {
+  return pkg?.sourceApp === "survey" && pkg.job?.source?.app === "plot" ? clean(pkg.job.suiteJobId) || undefined : undefined;
+}
+
 const clean = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 const isFraction = (p: unknown): p is Fraction => !!p && Number.isFinite((p as Fraction).x) && Number.isFinite((p as Fraction).y);
 
