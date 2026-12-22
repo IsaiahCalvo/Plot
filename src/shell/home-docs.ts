@@ -228,7 +228,8 @@ export function docRowHtml(plot: LandingPlot, input: DocRowInput): string {
 /**
  * A job saved on another computer, in the same columns: its icon, name,
  * Project and when it was saved; no size until it is here. The row is not a
- * button (it can't open here); the ⋯ column holds Copy to this device.
+ * button; the ⋯ column holds Copy to this device, and a double-click copies it
+ * here, then opens it.
  */
 export function docRemoteRowHtml(plot: LandingPlot, look: RowLook = DEFAULT_LOOK): string {
   const name = docName(plot);

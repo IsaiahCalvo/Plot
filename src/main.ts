@@ -11710,6 +11710,7 @@ async function bootSteps(): Promise<void> {
     paint: () => render(),
     plots: () => state.plots,
     refreshPlots: () => refreshAllPlots({ quiet: true }),
+    open: (path) => openExisting(path),
     // Paint the words now (#690): on the Projects page nothing else repaints, so a failed
     // Copy to this computer said nothing and Sign out left the old error up.
     status: (words, kind) => sayNow(words, kind),
