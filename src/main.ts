@@ -6608,7 +6608,8 @@ async function placeUnderlay(file: File): Promise<void> {
 function lineUpPlanAction(sheetId: string, plan: Underlay, shift: { readonly x: number; readonly y: number }): { moved: string; action: { label: string; run: () => void } } {
   const xIn = -shift.x * plan.placement.widthIn;
   const yIn = -shift.y * plan.placement.heightIn;
-  const inches = Math.hypot(xIn, yIn);
+  // "On its page" is the PDF's own page, not the plan at the size the Sheet shows it.
+  const inches = plan.source.kind === "pdf" ? Math.hypot(shift.x * plan.source.width, shift.y * plan.source.height) / 72 : Math.hypot(xIn, yIn);
   const moved = inches >= 0.1 ? `${inches.toFixed(1)} in` : "a little";
   return {
     moved,

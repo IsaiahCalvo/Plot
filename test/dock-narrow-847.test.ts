@@ -26,4 +26,20 @@ describe("A wrapped dock in a narrow window", () => {
     const chrome = readFileSync(new URL("../src/styles/chrome.css", import.meta.url), "utf8");
     expect(chrome).toMatch(/\.dock\.is-fold \.dock-sep \{\s*flex: 0 1 8px;\s*min-width: 4px;/);
   });
+
+  it("goes with a split's active pane, and stands above the strip where the two don't fit side by side (KAL-972)", () => {
+    const bars = readFileSync("src/shell/bind-chrome.ts", "utf8");
+    expect(bars).toMatch(/const under = stripBox\.left < roomBox\.right && stripBox\.top < roomBox\.bottom;/);
+    expect(bars).toContain('frame.style.setProperty("--dock-lift", `${lift}px`)');
+    expect(split.match(/margin-bottom: calc\([^;]*var\(--dock-lift, 0px\)/g)?.length).toBe(2);
+    // Two panes of one size: nothing the desk's observer watches changes, so the split asks for it.
+    const panes = readFileSync("src/shell/split-view.ts", "utf8");
+    expect(panes).toMatch(/--split-l", `\$\{next\.left\}px`\);[^}]*placeBars\.peek\(\)\?\.\(\);/);
+  });
+
+  it("fits the paper again when a split changes only one edge of the pane, which is not a docked table (KAL-972)", () => {
+    const desk = readFileSync("src/sheet/desk.ts", "utf8");
+    expect(desk.match(/return was\.split === now\.split && /g)?.length).toBe(2);
+    expect(desk).toMatch(/windowHeight: window\.innerHeight, split \};/);
+  });
 });

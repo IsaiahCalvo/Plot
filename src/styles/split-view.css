@@ -50,7 +50,8 @@ html.has-split .desk-stack > .region {
     max-width: calc(100% - var(--sp-4) - var(--split-l, 0px) - var(--split-r, 0px));
     margin-left: var(--split-l, 0px);
     margin-right: var(--split-r, 0px);
-    margin-bottom: calc(var(--dock-gap) + var(--split-b, 0px));
+    /* --dock-lift: above the zoom strip, in the pane the strip sits in (bind-chrome.ts watchStripWidth). */
+    margin-bottom: calc(var(--dock-gap) + var(--split-b, 0px) + var(--dock-lift, 0px));
   }
 
   /* The schedule strip stays under the whole split area. */
@@ -60,7 +61,7 @@ html.has-split .desk-stack > .region {
   }
 
   html.has-split .app.has-schedule .region-tool-bar {
-    margin-bottom: calc(var(--dock-gap) + var(--split-b, 0px) + var(--sc-dock-h, min(420px, 55dvh)));
+    margin-bottom: calc(var(--dock-gap) + var(--split-b, 0px) + var(--dock-lift, 0px) + var(--sc-dock-h, min(420px, 55dvh)));
   }
 }
 

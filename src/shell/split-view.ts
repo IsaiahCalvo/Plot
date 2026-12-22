@@ -12,7 +12,7 @@ import { customIdOf, customTableOf } from "../document/tables/custom.ts";
 import { openMenuAt } from "../sheet/context-menu-bind.ts";
 import type { Row } from "../sheet/context-menu.ts";
 import { icon, type IconName } from "./icons.ts";
-import { camera, cameraApi, showStatus } from "./contracts.ts";
+import { camera, cameraApi, placeBars, showStatus } from "./contracts.ts";
 import { registerCommand } from "./command-registry.ts";
 import { focusDeskForKeys } from "./tab-start.ts";
 import { reducedMotion } from "./dialog-fade.ts";
@@ -384,6 +384,8 @@ function setInsets(next: Insets): void {
   html.style.setProperty("--split-r", `${next.right}px`);
   html.style.setProperty("--split-b", `${next.bottom}px`);
   html.style.setProperty("--split-l", `${next.left}px`);
+  // The room is measured before the desk's own observer runs, so the dock goes with its pane in the same frame.
+  placeBars.peek()?.();
 }
 
 /** Line the host up with the work area and shrink the desk to the active pane. */

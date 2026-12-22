@@ -410,7 +410,7 @@ const PHONE_PAPER_TOP = 12;
 /** Where each Sheet's desk and paper sat on screen when Fit sheet last fitted it. */
 /** `fit` is the desk the fit itself was made in; `rect` moves on with each hold. */
 const fitHolds = new Map<string, { readonly rect: DeskRect; readonly paperLeft: number; readonly paperTop: number; readonly zoom: number; readonly fit: DeskRect }>();
-type DeskRect = { readonly left: number; readonly right: number; readonly top: number; readonly height: number; readonly windowHeight: number };
+type DeskRect = { readonly left: number; readonly right: number; readonly top: number; readonly height: number; readonly windowHeight: number; readonly split: string };
 
 /**
  * A left panel (the Stencil, Typicals, Sheets, Layers) opened or closed beside
@@ -421,7 +421,7 @@ type DeskRect = { readonly left: number; readonly right: number; readonly top: n
  * a pane opened (full job walk, 2026-10-21).
  */
 function onlyLeftEdge(was: DeskRect, now: DeskRect): boolean {
-  return was.height === now.height && Math.abs(was.top - now.top) < 1 && Math.abs(was.right - now.right) < 1;
+  return was.split === now.split && was.height === now.height && Math.abs(was.top - now.top) < 1 && Math.abs(was.right - now.right) < 1;
 }
 
 /**
@@ -433,7 +433,8 @@ function onlyLeftEdge(was: DeskRect, now: DeskRect): boolean {
 function onlyBottomEdge(was: DeskRect, now: DeskRect): boolean {
   // A window made shorter is not a dock: that still fits again (AUDIT SC-8).
   // Phone top-chrome growth moves the desk's top edge, so that refits too.
-  return was.windowHeight === now.windowHeight && Math.abs(was.top - now.top) < 1 && Math.abs(was.left - now.left) < 1 && Math.abs(was.right - now.right) < 1;
+  // Nor is a split: its pane is a desk of its own, and the paper fits it (the lower half stood under the next pane).
+  return was.split === now.split && was.windowHeight === now.windowHeight && Math.abs(was.top - now.top) < 1 && Math.abs(was.left - now.left) < 1 && Math.abs(was.right - now.right) < 1;
 }
 
 /**
@@ -1519,7 +1520,9 @@ export function bindDesk(input: {
 
   const rectNow = (): DeskRect => {
     const box = desk.getBoundingClientRect();
-    return { left: box.left, right: box.right, top: box.top, height: desk.clientHeight, windowHeight: window.innerHeight };
+    const edges = document.documentElement.style;
+    const split = ["t", "r", "b", "l"].map((side) => edges.getPropertyValue(`--split-${side}`) || "0px").join(" ");
+    return { left: box.left, right: box.right, top: box.top, height: desk.clientHeight, windowHeight: window.innerHeight, split };
   };
   const viewKey = (): string => `${sheet.id}|${planMoves() ? "viewport" : "paper"}`;
   const publish = (): void => {
