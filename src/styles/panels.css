@@ -241,7 +241,7 @@
   border-color: var(--error);
 }
 
-/* A Text box's words: the same field as the inputs above, three lines tall. */
+/* A Text box's words: the same edged field, three lines tall. */
 .pp-input.pp-text {
   height: auto;
   padding: var(--sp-1) 0;

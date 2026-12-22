@@ -239,8 +239,10 @@ html[data-focus-ring="keyboard"] .desk:focus-visible:not([data-auto-focus]) {
 .paper-slot::before {
   content: "";
   position: absolute;
-  top: -0.5px;
-  bottom: -0.5px;
+  top: 0;
+  /* The scaled canvas on top rounds up to a whole screen pixel and this rounds
+     to the nearest, so the two ends of the sheet stopped a pixel short of it. */
+  bottom: -1px;
   left: -1.515%;
   right: -1.515%;
   background: var(--paper);

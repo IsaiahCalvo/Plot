@@ -432,7 +432,20 @@ export function bindUnderlay(input: {
         dialog.remove();
       }
     });
-    const apply = (): void => {
+    // The same keys as every other dialog: Escape closes it, Enter in a field applies it.
+    dialog.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        dialog.remove();
+      }
+      if (event.key === "Enter" && !(event.target instanceof HTMLButtonElement)) {
+        event.preventDefault();
+        event.stopPropagation();
+        dialog.querySelector<HTMLButtonElement>("[data-resize-apply]")?.click();
+      }
+    });
+    dialog.querySelector("[data-resize-apply]")?.addEventListener("click", () => {
       if (kind === "ratio") {
         const field = dialog.querySelector<HTMLInputElement>("[data-resize-ratio]");
         input.onResizeRatio?.(Number(field?.value));
@@ -442,13 +455,6 @@ export function bindUnderlay(input: {
         input.onResizeBlock?.(deviceId, width, height);
       }
       dialog.remove();
-    };
-    dialog.querySelector("[data-resize-apply]")?.addEventListener("click", apply);
-    // Esc shuts it and Enter applies it, as every other dialog (block-swap-ui.ts): Esc used to go
-    // through to the plan, dropped the pick there and left the dialog up.
-    dialog.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); dialog.remove(); }
-      if (event.key === "Enter" && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); event.stopPropagation(); apply(); }
     });
   };
 

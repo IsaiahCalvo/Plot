@@ -48,7 +48,7 @@ describe("the Viewport strip's width", () => {
 describe("the sheet on the desk", () => {
   it("covers the canvas's edge, so no corner shows a notch", () => {
     const css = readFileSync("src/styles/desk.css", "utf8");
-    expect(css).toMatch(/\.paper-slot::before \{[^}]*top: -0\.5px;\s*bottom: -0\.5px;/);
+    expect(css).toMatch(/\.paper-slot::before \{[^}]*bottom: -1px;/);
   });
 });
 
