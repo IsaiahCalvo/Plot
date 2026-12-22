@@ -467,6 +467,39 @@ export async function settleWalkImport(
 }
 
 /**
+ * The reviewed walk, on the job as it stands. Plot writes to the open job by itself too (where each Tag settled just
+ * after the job opened, the view stamped by a save), and the plans take a while to measure. So when the job moved on
+ * since the review, the import is worked out again on it, and nothing done in between is lost. `latest` gives the
+ * open job, and throws when it is another one.
+ */
+export async function settleWalkOnLatest(input: {
+  before: PlotDocument;
+  plan: WalkPlan;
+  latest: () => PlotDocument;
+  replan: (document: PlotDocument) => Promise<WalkPlan>;
+  measure: (underlay: Underlay) => Promise<PlanMeasure | null | undefined>;
+}): Promise<{ before: PlotDocument; plan: WalkPlan; after: PlotDocument }> {
+  // A second pass reads no plan twice.
+  const measured = new Map<string, Promise<PlanMeasure | null | undefined>>();
+  const measure = (underlay: Underlay): Promise<PlanMeasure | null | undefined> => {
+    const key = JSON.stringify([underlay.source.page, underlay.clip ?? null, underlay.source.bytesBase64]);
+    let found = measured.get(key);
+    if (!found) measured.set(key, found = input.measure(underlay));
+    return found;
+  };
+  let { before, plan } = input;
+  for (;;) {
+    const now = input.latest();
+    if (now !== before) {
+      before = now;
+      plan = await input.replan(before);
+    }
+    const after = await settleWalkImport(before, plan, measure);
+    if (input.latest() === before) return { before, plan, after };
+  }
+}
+
+/**
  * Turn Walkthru marks into the same page geometry as Survey marks.
  */
 function walkMarkup(raw: unknown): KvjobMarkup | undefined {
