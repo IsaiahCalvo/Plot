@@ -3445,6 +3445,11 @@ label.dock-btn {
   padding-block: var(--sp-1);
 }
 
+.dock.is-fold.is-snug:not(.is-wrap) .dock-sep {
+  flex-basis: 4px;
+  min-width: 4px;
+}
+
 .is-narrow #app .dock-caret,
 #app .is-narrow .dock-caret,
 #app .dock.is-fold .dock-caret {

@@ -19,6 +19,10 @@ describe("A wrapped dock in a narrow window", () => {
 
   it("wraps only after folding, when the folded dock is still too wide", () => {
     const fit = readFileSync("src/shell/dock-fit.ts", "utf8");
-    expect(fit).toMatch(/dock\.classList\.add\("is-fold"\);\s*\/\/[^\n]*\n\s*if \(dock\.scrollWidth > dock\.clientWidth \+ 1\) dock\.classList\.add\("is-wrap"\);/);
+    expect(fit).toMatch(/dock\.classList\.add\("is-fold"\);[\s\S]*if \(dock\.scrollWidth > dock\.clientWidth \+ 1\) dock\.classList\.add\("is-snug"\);\s*\/\/[^\n]*\n\s*if \(dock\.scrollWidth > dock\.clientWidth \+ 1\) dock\.classList\.add\("is-wrap"\);/);
+  });
+
+  it("closes the gaps between its groups before one button takes a second row (KAL-972)", () => {
+    expect(chrome).toMatch(/\.dock\.is-fold\.is-snug:not\(\.is-wrap\) \.dock-sep \{\s*flex-basis: 4px;\s*min-width: 4px;/);
   });
 });

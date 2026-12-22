@@ -56,6 +56,22 @@ describe("a home run's closet", () => {
     expect(route(doc, "B2").toLabel).toBe("IDF 2");
   });
 
+  it("goes to the closet whose tag it ends on, drawn or dragged there (KAL-972)", () => {
+    let doc = withClosets(schoolJob(1, { cameras: 1, doors: 0 }), [{ id: "mdf", name: "MDF", floor: 1 }, { id: "idf1", name: "IDF 1", floor: 1 }]);
+    doc = act(doc, { type: "placeClosetSpot", closetId: "mdf", sheetId: "B1", at: p(20, 9) });
+    doc = act(doc, { type: "placeClosetSpot", closetId: "idf1", sheetId: "B1", at: p(4, 9) });
+    doc = act(doc, { type: "drawPathway", sheetId: "B1", id: "hr", kind: "homeRun", points: [p(2.2, 3.2), p(20, 9)], deviceIds: onSheet(doc, "B1") });
+    // The camera sits by IDF 1, but the run was drawn into the MDF.
+    expect(route(doc, "B1").toLabel).toBe("MDF");
+    doc = act(doc, { type: "editPathway", sheetId: "B1", pathwayId: "hr", patch: { points: [p(2.2, 3.2), p(12, 6), p(20, 9)] } });
+    expect(route(doc, "B1").toLabel).toBe("MDF");
+    doc = act(doc, { type: "editPathway", sheetId: "B1", pathwayId: "hr", patch: { points: [p(2.2, 3.2), p(4, 9)] } });
+    expect(route(doc, "B1").toLabel).toBe("IDF 1");
+    // An end let go on bare paper keeps the closet it had.
+    doc = act(doc, { type: "editPathway", sheetId: "B1", pathwayId: "hr", patch: { points: [p(2.2, 3.2), p(8, 12)] } });
+    expect(route(doc, "B1").toLabel).toBe("IDF 1");
+  });
+
   it("leaves the command bar's closet blank until he types one", () => {
     expect(draftFields()).toEqual({ kind: "homeRun" });
     pathwayDraft.closet = "IDF 3";
