@@ -185,7 +185,7 @@
   min-width: 0;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-device-width: 599px), (max-device-height: 599px) {
   .landing-account-email {
     display: none;
   }

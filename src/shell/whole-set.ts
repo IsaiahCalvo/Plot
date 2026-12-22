@@ -1,3 +1,4 @@
+import { isPhoneWindow } from "./layout.ts";
 import "../styles/whole-set.css";
 import type { PlotDocument } from "../document/model.ts";
 import { drawingNumber } from "../document/sheet.ts";
@@ -51,7 +52,6 @@ export type WholeSetHost = {
   armed?(): boolean;
 };
 
-const PHONE_MAX = 767;
 /** The board rests this long after the last wheel tick or drag before the desk comes back. */
 const REST_MS = 140;
 /** The current page changes only once the board has been still this long: a new Sheet is a full paint of the app. */
@@ -94,7 +94,7 @@ let deskHeld = false;
 let insets = { top: -1, right: -1, bottom: -1, left: -1 };
 
 function isPhone(): boolean {
-  return typeof window !== "undefined" && window.innerWidth <= PHONE_MAX;
+  return isPhoneWindow();
 }
 
 /** True while the whole set is drawn: the split view stays out of the way. */

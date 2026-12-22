@@ -11,6 +11,7 @@
  * observer fits the Sheet again when it was at Fit.
  */
 
+import { isPhoneWindow } from "../shell/layout.ts";
 import { easeEdge, type EdgeEase } from "../shell/edge-ease.ts";
 import { motionMs } from "../shell/motion-time.ts";
 
@@ -21,8 +22,6 @@ export const DOCK_MIN = 168;
 export const PLAN_MIN = 200;
 /** Arrow keys on the edge move it this far; Shift moves it four times as far. */
 export const DOCK_STEP = 24;
-/** Below this width the phone sheet takes over (layout.ts `phone`). */
-const PHONE_MAX = 767;
 
 /** §2.6: `min(420px, 55%)` of the area the desk and the dock share. */
 export function defaultDockHeight(area: number): number {
@@ -92,7 +91,7 @@ let windowHooked = false;
 let liveHeight: number | null = null;
 
 function isPhoneWidth(): boolean {
-  return typeof window !== "undefined" && window.innerWidth <= PHONE_MAX;
+  return isPhoneWindow();
 }
 
 function areaHeight(): number {

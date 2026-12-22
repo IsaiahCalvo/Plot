@@ -1,3 +1,4 @@
+import { isPhoneWindow } from "./layout.ts";
 import "../styles/split-view.css";
 import Split, { type SplitInstance } from "../../vendor/split-grid/split-grid.js";
 import type { OpenScheduleKind, PickItem, PlotDocument } from "../document/model.ts";
@@ -73,8 +74,6 @@ export type SplitHost = {
   closeStrip(): void;
 };
 
-/** Below this the phone layout takes over and the split is drawn as one view. */
-const PHONE_MAX = 767;
 /** View panes repaint at most this often while the job keeps changing (a drag). */
 const REPAINT_MS = 90;
 const MIN_PANE_PX = 160;
@@ -112,7 +111,7 @@ export function currentLayout(): SplitLayout {
 }
 
 function isPhone(): boolean {
-  return typeof window !== "undefined" && window.innerWidth <= PHONE_MAX;
+  return isPhoneWindow();
 }
 
 function context(): SplitContext | null {
