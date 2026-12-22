@@ -622,6 +622,16 @@
   pointer-events: none;
 }
 
+/* A wire end to grab: a firmer edge under the pointer, a fuller one while held. */
+.te-hits rect.te-end:hover {
+  stroke-width: 2px;
+}
+
+.te-hits rect.te-end:active {
+  fill: var(--accent-mid);
+  stroke-width: 2px;
+}
+
 /* --- circuit tracing (terminal-trace.ts) ----------------------------------- */
 
 /* The lit circuit: a wash under the ink, one screen weight at any zoom. */
