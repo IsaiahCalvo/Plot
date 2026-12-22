@@ -25,6 +25,8 @@ type Hooks = {
   paint: () => void;
   plots: () => readonly LandingPlot[];
   refreshPlots: () => Promise<void>;
+  /** Opens a saved job by its path. */
+  open?: (path: string) => Promise<void>;
   status: (words: string, kind?: "ok" | "error") => void;
   /** True while a job is open: the landing isn't on screen, so it needn't paint. */
   jobOpen: () => boolean;
@@ -250,7 +252,7 @@ async function readRaw(path: string): Promise<string | null> {
 }
 
 /** Copy a job shared from another computer into this computer's jobs folder. */
-async function copyHere(jobId: string): Promise<void> {
+async function copyHere(jobId: string, thenOpen = false): Promise<void> {
   const job = suiteState().jobs.find((each) => each.id === jobId);
   if (!hooks || !job || copying.has(jobId)) return;
   copying.add(jobId);
@@ -277,8 +279,12 @@ async function copyHere(jobId: string): Promise<void> {
         return hooks.status(body.error ?? `Plot couldn't save ${job.name} on this computer.`, "error");
       }
       knowSave(jobId, job.revision);
+      const saved = thenOpen ? ((await reply.json().catch(() => ({}))) as { path?: string }) : null;
       await hooks.refreshPlots();
-      return hooks.status(`${job.name} is on this computer now, in the ${folder} folder.`, "ok");
+      hooks.status(`${job.name} is on this computer now, in the ${folder} folder.`, "ok");
+      // They may have opened another job while this one came down.
+      if (saved?.path && !hooks.jobOpen()) await hooks.open?.(saved.path);
+      return;
     }
     hooks.status(`Plot already has folders named ${base}. Rename one, then copy again.`, "error");
   } finally {
@@ -615,6 +621,13 @@ export function bindSuiteLanding(root: ParentNode): void {
 export function bindCopyButtons(root: ParentNode): void {
   root.querySelectorAll<HTMLButtonElement>("[data-suite-copy]").forEach((button) => {
     button.addEventListener("click", () => void copyHere(button.dataset.suiteCopy ?? ""));
+  });
+  // A double-click opens every other row and tile, so on a job that is not here yet it fetches the job, then opens it.
+  root.querySelectorAll<HTMLElement>("[data-elsewhere-job]").forEach((row) => {
+    row.addEventListener("dblclick", (event) => {
+      if (event.target instanceof Element && event.target.closest("button, a, input")) return;
+      void copyHere(row.dataset.elsewhereJob ?? "", true);
+    });
   });
 }
 
