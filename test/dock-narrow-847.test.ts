@@ -21,4 +21,9 @@ describe("A wrapped dock in a narrow window", () => {
     const fit = readFileSync("src/shell/dock-fit.ts", "utf8");
     expect(fit).toMatch(/dock\.classList\.add\("is-fold"\);\s*\/\/[^\n]*\n\s*if \(dock\.scrollWidth > dock\.clientWidth \+ 1\) dock\.classList\.add\("is-wrap"\);/);
   });
+
+  it("lets its gaps give before it wraps, so a longer scale in the strip doesn't flip it to two rows (KAL-972)", () => {
+    const chrome = readFileSync(new URL("../src/styles/chrome.css", import.meta.url), "utf8");
+    expect(chrome).toMatch(/\.dock\.is-fold \.dock-sep \{\s*flex: 0 1 8px;\s*min-width: 4px;/);
+  });
 });

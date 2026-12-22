@@ -3438,10 +3438,12 @@ label.dock-btn {
   align-self: center;
 }
 
+/* The gaps give a little before the row wraps (dock-fit.ts): zooming an unlocked Viewport widens the strip's scale
+   words a few px, and the dock jumped from one row to two under the wheel. */
 .is-narrow .dock-sep,
 .dock.is-fold .dock-sep {
-  flex: 0 0 8px;
-  min-width: 8px;
+  flex: 0 1 8px;
+  min-width: 4px;
   padding-block: var(--sp-1);
 }
 
