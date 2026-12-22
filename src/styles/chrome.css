@@ -1046,6 +1046,17 @@ button:disabled,
   display: none;
 }
 
+/* With both side panels open the canvas is narrower than Pathway's shape, kind and
+   Once/Loop in one row: Line and Arc slid under the left panel (KAL-972). They take a
+   second row instead. */
+.desk-stack:not(.is-phone) .command-modes {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--h-bar);
+}
+
 /* Rayon splits the mode groups in one card with a thin upright line. */
 .seg-rule {
   flex: 0 0 auto;

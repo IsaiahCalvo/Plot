@@ -135,3 +135,11 @@ describe("the pick box carries every kind picked (KAL-972)", () => {
     expect(body).toContain('selectionItems(base.selection).filter((item) => item.kind !== "note")');
   });
 });
+
+it("a command's choices take a second row on a narrow canvas instead of sliding under the left panel", () => {
+  const css = readFileSync("src/styles/chrome.css", "utf8");
+  const rule = /\.desk-stack:not\(\.is-phone\) \.command-modes \{([^}]*)\}/.exec(css)?.[1] ?? "";
+  expect(rule).toContain("flex-wrap: wrap");
+  expect(rule).toContain("max-width: 100%");
+  expect(rule).toContain("height: auto");
+});
