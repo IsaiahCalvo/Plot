@@ -17,7 +17,7 @@ import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { clearTouchMove, isDeviceDragOwning, isTouchMoveArmed } from "./device-drag.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
-import { isLayerHidden, isLayerLocked, LAYER_PLAN_LEGEND, LAYER_SCHEDULE_TABLE } from "../document/layers.ts";
+import { isDeviceLocked, isLayerHidden, isLayerLocked, LAYER_PLAN_LEGEND, LAYER_SCHEDULE_TABLE, LAYER_TAGS } from "../document/layers.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, PlotSelection, ScalePoint, Sheet, ViewportView } from "../document/model.ts";
 import type { ArcConstruction, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
@@ -3318,6 +3318,11 @@ export function bindDesk(input: {
         zoom: () => camera.zoom * vpCam.zoom,
         // Devices move only in Viewport mode; in Sheet mode a press on one picks the frame.
         enabled: () => input.focus === "viewport" && (input.tool ?? "select") === "select" && !input.pendingBlockId && !input.pendingMarkerNoteId,
+        locked: (id) => {
+          const device = (live.document ?? input.document)?.devices.find((item) => item.id === id);
+          return Boolean(device && isDeviceLocked(live.sheet.layerStates, device));
+        },
+        tagsLocked: () => isLayerLocked(live.sheet.layerStates, LAYER_TAGS),
         onMoveDevices: input.onMoveDevices,
         onMoveTag: input.onMoveTag,
         onTagDrop: input.onTagDrop,

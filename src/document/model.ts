@@ -157,6 +157,7 @@ import {
   defaultLayers,
   isLayerHidden,
   isLayerLocked,
+  lockLayerOf,
   parseLayers,
   parseSheetLayerStates,
   requireLayer,
@@ -1925,7 +1926,8 @@ function selectGeometryOn(input: {
 
 function layerIdOfItem(document: PlotDocument, sheet: Sheet, item: PickItem): string | null {
   if (item.kind === "device") {
-    return document.devices.find((device) => device.id === item.id)?.layerId ?? null;
+    const device = document.devices.find((entry) => entry.id === item.id);
+    return device ? lockLayerOf(sheet.layerStates, device) : null;
   }
   if (item.kind === "shape") {
     return sheet.shapes.find((shape) => shape.id === item.id)?.layerId ?? null;
@@ -2364,7 +2366,7 @@ function deleteDeviceActionOn(input: {
         assertUnlocked({
           sheet,
           layers: input.document.layers,
-          layerId: current.layerId,
+          layerId: lockLayerOf(sheet.layerStates, current),
           verb: "delete",
         }),
       );
@@ -4081,7 +4083,7 @@ function applyActionCore(input: {
       const ids = new Set(action.deviceIds);
       const said = action.to ?? action.by;
       if (!action.reset && action.mark === undefined && (!said || !Number.isFinite(said.dxIn) || !Number.isFinite(said.dyIn))) throw new PlotDocumentError("Say how far to move the symbol");
-      for (const device of document.devices) if (ids.has(device.id)) wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId: device.layerId, verb: "move" }));
+      for (const device of document.devices) if (ids.has(device.id)) wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId: lockLayerOf(sheet.layerStates, device), verb: "move" }));
       let changed = false;
       const devices = document.devices.map((device) => {
         const place = device.placement;
@@ -4105,8 +4107,8 @@ function applyActionCore(input: {
       // A Device on a locked Layer can be picked, to read its card, but not moved: Delete and Erase already
       // said so, while the arrow keys still nudged it (broken-feel audit, 2026-11-10).
       for (const id of action.deviceIds) {
-        const layerId = document.devices.find((device) => device.id === id)?.layerId;
-        if (layerId) wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId, verb: "move" }));
+        const device = document.devices.find((item) => item.id === id);
+        if (device) wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId: lockLayerOf(sheet.layerStates, device), verb: "move" }));
       }
       const devices = wrapSelectError(() =>
         moveDevicesOn({ devices: document.devices, sheet, deviceIds: action.deviceIds, dxIn: action.dxIn, dyIn: action.dyIn }),

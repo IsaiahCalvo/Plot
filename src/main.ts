@@ -72,7 +72,7 @@ import { deskScaleLabel, liveCamFor, liveViewScaleLabel, nearestStandardScale } 
 import { forgetNotesSettle, giveUpNotesSettle, notesAwaitSettle, pickNotesCorner, settleNotesSpot } from "./sheet/notes-settle.ts";
 import { GENERAL_NOTES_WIDTH_IN } from "./document/general-notes.ts";
 import { warmSetPrintedWords } from "./document/set-printed-words.ts";
-import { isDeviceHidden, isLayerHidden, isLayerLocked } from "./document/layers.ts";
+import { isDeviceHidden, isDeviceLocked, isLayerHidden, isLayerLocked, lockLayerOf } from "./document/layers.ts";
 import { fanShifts } from "./document/device-fan.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
 import { isHiddenOnDesk } from "./sheet/object-view.ts";
@@ -546,8 +546,8 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
   });
   // Devices on a locked Layer stay too; they used to move (broken-feel audit, 2026-11-10).
   const deviceIds = items.filter((item) => item.kind === "device").map((item) => item.id).filter((id) => {
-    const layerId = state.document?.devices.find((entry) => entry.id === id)?.layerId;
-    return !layerId || !isLayerLocked(sheet.layerStates, layerId);
+    const device = state.document?.devices.find((entry) => entry.id === id);
+    return !device || !isDeviceLocked(sheet.layerStates, device);
   });
   const pathwayIds = pickedPathwayIds();
   if (shapeIds.length + deviceIds.length + pathwayIds.length === 0) {
@@ -9544,7 +9544,8 @@ function sayLockedPick(verb: string): boolean {
   if (!doc || !sheet) return false;
   const items: PickItem[] = doc.selection.kind !== "none" && doc.selection.sheetId === sheet.id ? selectionItems(doc.selection) : [];
   const layerIds = items.flatMap((item) => {
-    const layerId = item.kind === "device" ? doc.devices.find((device) => device.id === item.id)?.layerId : item.kind === "shape" ? sheet.shapes.find((shape) => shape.id === item.id)?.layerId : undefined;
+    const device = item.kind === "device" ? doc.devices.find((entry) => entry.id === item.id) : undefined;
+    const layerId = device ? lockLayerOf(sheet.layerStates, device) : item.kind === "shape" ? sheet.shapes.find((shape) => shape.id === item.id)?.layerId : item.kind === "pathway" ? sheet.pathways?.find((route) => route.id === item.id)?.layerId : undefined;
     return layerId && isLayerLocked(sheet.layerStates, layerId) ? [layerId] : [];
   });
   if (layerIds.length === 0) return false;
@@ -9678,29 +9679,32 @@ function selectAllOnSheet(): void {
   if (!sheet) {
     return;
   }
+  // Not hidden, not locked, as AutoCAD's Ctrl+A and Plot's own typed ALL: with one Layer locked, Ctrl+A
+  // then Delete or Move was refused whole (KAL-972).
+  const free = (layerId: string): boolean => !isLayerHidden(sheet.layerStates, layerId) && !isLayerLocked(sheet.layerStates, layerId);
   const items: PickItem[] = [];
   for (const device of state.document.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) {
       continue;
     }
-    if (isDeviceHidden(sheet.layerStates, device)) {
+    if (isDeviceHidden(sheet.layerStates, device) || isDeviceLocked(sheet.layerStates, device)) {
       continue;
     }
     items.push({ kind: "device", id: device.id });
   }
   for (const shape of sheet.shapes) {
-    if (!isLayerHidden(sheet.layerStates, shape.layerId)) {
+    if (free(shape.layerId)) {
       items.push({ kind: "shape", id: shape.id });
     }
   }
   for (const pathway of sheet.pathways ?? []) {
-    if (!isLayerHidden(sheet.layerStates, pathway.layerId)) {
+    if (free(pathway.layerId)) {
       items.push({ kind: "pathway", id: pathway.id });
     }
   }
   // Note markers too, as a box drawn round everything takes them: left out, Ctrl+A then Move left them behind.
   for (const marker of sheet.markers) {
-    if (!isLayerHidden(sheet.layerStates, marker.layerId)) {
+    if (free(marker.layerId)) {
       items.push({ kind: "marker", id: marker.id });
     }
   }

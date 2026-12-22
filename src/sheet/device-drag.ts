@@ -106,6 +106,10 @@ export function bindDeviceDrag(input: {
   sheetId: string;
   zoom: () => number;
   enabled: () => boolean;
+  /** A Device on a locked Layer: a press picks it, and a drag of it or its tag moves nothing. */
+  locked?: (deviceId: string) => boolean;
+  /** The Tags Layer is locked: a press on a tag takes its Device. */
+  tagsLocked?: () => boolean;
   onMoveDevices?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => void;
   /**
    * A press on a Device's tag drags the tag alone, as Visio's text handle and
@@ -119,6 +123,7 @@ export function bindDeviceDrag(input: {
   /** Each frame of a Device drag, and (0, 0) when it ends: the routes follow live. */
   onDragFrame?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => void;
 }): () => void {
+  const free = (id: string): boolean => !input.locked?.(id);
   let press: { pointerId: number; x: number; y: number; ids: string[]; live: boolean; tag?: HTMLElement } | null = null;
 
   /**
@@ -504,14 +509,17 @@ export function bindDeviceDrag(input: {
       if (!armed && !selected) {
         return;
       }
-      const ids = armed ? [...touchMoveIds] : picked;
+      const ids = (armed ? [...touchMoveIds] : picked).filter(free);
+      if (!free(id)) return;
       pressPlan = null;
       press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, ids, live: false };
       activePointerId = event.pointerId;
       attach();
       return;
     }
-    const tag = padTag && input.onMoveTag ? padTag : hit && input.onMoveTag && target ? target.closest<HTMLElement>(".device-label") : null;
+    // A locked Device slid along with the pointer, then jumped back with an error; its tag moved for good.
+    if (!free(id) && !picked.some(free)) return;
+    const tag = !free(id) || input.tagsLocked?.() ? null : padTag && input.onMoveTag ? padTag : hit && input.onMoveTag && target ? target.closest<HTMLElement>(".device-label") : null;
     if (tag) {
       pressPlan = null;
       press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, ids: [id], live: false, tag };
@@ -523,7 +531,8 @@ export function bindDeviceDrag(input: {
     // In a stack, the picked Device under the press is the one that moves,
     // even when another is drawn on top of it (feel audit 10).
     const held = picked.includes(id) || devicesAt(event.clientX, event.clientY).some((itemId) => picked.includes(itemId));
-    const ids = armed ? [...touchMoveIds] : held ? picked : [id];
+    const ids = (armed ? [...touchMoveIds] : held ? picked : [id]).filter(free);
+    if (ids.length === 0) return;
     pressPlan = null;
     press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, ids, live: false };
     activePointerId = event.pointerId;

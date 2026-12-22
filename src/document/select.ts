@@ -1,5 +1,5 @@
 import { marqueeMode, type MarqueeMode } from "./drawing-geometry.ts";
-import { isLayerHidden, isLayerLocked, type Layer } from "./layers.ts";
+import { isDeviceHidden, isDeviceLocked, isLayerHidden, isLayerLocked, type Layer } from "./layers.ts";
 import {
   boxContains,
   boxFullyInside,
@@ -124,6 +124,16 @@ function visibleOnSheet(sheet: Sheet, layerId: string): boolean {
   return !isLayerHidden(sheet.layerStates, layerId);
 }
 
+/**
+ * What a box, a lasso or a fence may take: the shown things that no lock holds. One Block on a locked
+ * Layer inside the box stopped the whole pick from being moved or deleted (KAL-972); the typed ALL
+ * already left it out (select-fence.ts `pickAll`).
+ */
+export function unlockedPickables(input: { sheet: Sheet; devices: readonly Device[] }): Pickable[] {
+  const held = new Set(input.devices.filter((device) => isDeviceLocked(input.sheet.layerStates, device)).map((device) => device.id));
+  return pickablesOnSheet(input).filter((entry) => (entry.item.kind === "device" ? !held.has(entry.item.id) : !isLayerLocked(input.sheet.layerStates, entry.layerId)));
+}
+
 function noteLayerId(sheet: Sheet): string | null {
   return sheet.notes?.layerId ?? null;
 }
@@ -148,7 +158,8 @@ export function pickablesOnSheet(input: {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== input.sheet.id) {
       continue;
     }
-    if (!visibleOnSheet(input.sheet, device.layerId)) {
+    // Its status Layer hides it too: a window took a Demolition Device that was switched off.
+    if (isDeviceHidden(input.sheet.layerStates, device)) {
       continue;
     }
     found.push({ item: { kind: "device", id: device.id }, box: deviceBox(symbolPlacement({ placement: device.placement, symbolAt: device.symbolAt })), layerId: device.layerId });
@@ -203,7 +214,7 @@ export function pickByWindow(input: {
   y1: number;
 }): PickItem[] {
   const outer = normalizeBox(input.x0, input.y0, input.x1, input.y1);
-  const hits = pickablesOnSheet(input)
+  const hits = unlockedPickables(input)
     .filter((entry) => boxFullyInside(entry.box, outer))
     .map((entry) => entry.item);
   return expandGroups(groupsOfSheet(input.groups, input.sheet.id), uniquePicks(hits));
@@ -220,7 +231,7 @@ export function pickByCrossing(input: {
 }): PickItem[] {
   const outer = normalizeBox(input.x0, input.y0, input.x1, input.y1);
   // A route is crossed when one of its legs enters the box, not its bounds.
-  const hits = pickablesOnSheet(input)
+  const hits = unlockedPickables(input)
     .filter((entry) => (entry.points ? polylineToBox(entry.points, outer) === 0 : boxesOverlap(entry.box, outer)))
     .map((entry) => entry.item);
   return expandGroups(groupsOfSheet(input.groups, input.sheet.id), uniquePicks(hits));
@@ -376,7 +387,7 @@ export function pickByLasso(input: {
   if (input.points.length < 3) {
     return [];
   }
-  const hits = pickablesOnSheet(input)
+  const hits = unlockedPickables(input)
     .filter((entry) => lassoTouches(entry.box, input.points))
     .map((entry) => entry.item);
   return expandGroups(groupsOfSheet(input.groups, input.sheet.id), uniquePicks(hits));
@@ -569,7 +580,7 @@ function pickByTurnedBox(input: { sheet: Sheet; devices: readonly Device[]; grou
   ];
   const lineTouches = (points: readonly Point[]): boolean =>
     points.some(inside) || points.some((p, i) => i > 0 && quad.some((q, j) => segmentsIntersect(points[i - 1]!, p, q, quad[(j + 1) % quad.length]!)));
-  const hits = pickablesOnSheet(input)
+  const hits = unlockedPickables(input)
     .filter((entry) => {
       if (mode === "window") return (entry.points ?? cornersOf(entry.box)).every(inside);
       return entry.points ? lineTouches(entry.points) : lassoTouches(entry.box, quad);
