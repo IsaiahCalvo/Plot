@@ -95,11 +95,12 @@ export function arg(args: Args, index: number, hint: string): string {
 
 /** JSON from a file path, `-` for stdin, or the JSON text itself. */
 export function readJson(value: string, what: string): unknown {
-  const text = value === "-" ? readFileSync(0, "utf8") : existsSync(value) ? readFileSync(value, "utf8") : value;
+  const file = value !== "-" && existsSync(value);
+  const text = value === "-" ? readFileSync(0, "utf8") : file ? readFileSync(value, "utf8") : value;
   try {
     return JSON.parse(text);
   } catch {
-    throw new ArgsError(`${what} is not JSON, and there is no file by that name`);
+    throw new ArgsError(file ? `${what} is in ${value}, which does not read as JSON` : `${what} is not JSON, and there is no file by that name`);
   }
 }
 

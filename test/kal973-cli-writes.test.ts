@@ -24,3 +24,12 @@ describe("a Sheet's floor set to the floor it has", () => {
     expect(await tags()).toEqual(before);
   });
 });
+
+describe("a Device put off its plan's frame", () => {
+  it("says so in warnings, and a spot on the plan says nothing", async () => {
+    const off = (await cli.ok("device", "move", JOB, "C-1-02", "--to", "9000,1")) as { warnings?: string[] };
+    expect(off.warnings?.[0]).toMatch(/^C-1-02 is off B01, so it prints on no plan\. The plan runs from 0 to [\d.]+ across and 0 to [\d.]+ down\.$/);
+    expect(await cli.ok("device", "move", JOB, "C-1-02", "--to", "4,8")).not.toHaveProperty("warnings");
+    expect((await cli.ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "-3,5", "--dry-run")) as object).toHaveProperty("warnings");
+  });
+});
