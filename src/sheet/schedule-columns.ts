@@ -104,7 +104,8 @@ export function headerMenuItems(input: {
   if (column) {
     items.push(
       column.key === "tag"
-        ? { title: "Tag always shows. Plot matches rows by Tag.", disabled: true }
+        // Plot matches rows by it. In the header's own word, and short: the menu cut the longer line off.
+        ? { title: `${column.title} always shows`, disabled: true }
         : { title: `Hide ${column.title}`, onclick: () => input.onHide(column.key) },
     );
   }

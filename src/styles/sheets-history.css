@@ -181,22 +181,22 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   color: var(--error);
 }
 
+/* The one field look, as the text fields beside them take from chrome.css .menu-field: the edge line on the panel. */
 .sheet-menu .menu-field select,
-.sheet-add .menu-field select,
-.sheet-add .menu-field input {
+.sheet-add .menu-field select {
   width: 100%;
   height: var(--h-control);
   margin: 0;
   padding: var(--sp-1) var(--sp-15);
-  border: 1px solid transparent;
+  border: 1px solid var(--edge);
   border-radius: var(--r-control);
-  background: var(--fill);
+  background: var(--panel);
   color: var(--ink);
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
 }
 
-/* The panel's select: no native arrow, the Lucide caret at the right, the
-   hairline edge on hover (src/shell/selection-panel.ts selectBox). */
+/* The panel's select: no native arrow, the Lucide caret at the right, raised
+   on hover (src/shell/selection-panel.ts selectBox). */
 .sheet-menu .menu-field .pp-select select,
 .sheet-add .menu-field .pp-select select {
   appearance: none;
@@ -205,15 +205,14 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
 }
 
 .sheet-menu .menu-field .pp-select select:hover:not(:disabled),
-.sheet-add .menu-field .pp-select select:hover:not(:disabled),
-.sheet-add .menu-field input:hover {
-  border-color: var(--hairline-strong);
+.sheet-add .menu-field .pp-select select:hover:not(:disabled) {
+  background: var(--fill);
 }
 
-.sheet-add .menu-field input:focus,
 .sheet-menu .menu-field select:focus,
 .sheet-add .menu-field select:focus {
-  border-color: var(--accent);
+  border-color: var(--ink-muted);
+  background: var(--fill-2);
   outline: none;
 }
 
