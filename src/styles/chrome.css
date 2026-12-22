@@ -789,6 +789,8 @@ button:disabled,
 /* "View" before the percent while you work inside a Viewport (KAL-798, B#32). */
 .scale-zoom-in {
   flex: 0 0 auto;
+  /* 1/4" = 1'-0"View read as one word. */
+  margin-left: var(--sp-1);
   color: var(--ink-muted);
 }
 
@@ -1044,6 +1046,17 @@ button:disabled,
 
 .command-card[hidden] {
   display: none;
+}
+
+/* With both side panels open the canvas is narrower than Pathway's shape, kind and
+   Once/Loop in one row: Line and Arc slid under the left panel (KAL-972). They take a
+   second row instead. */
+.desk-stack:not(.is-phone) .command-modes {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--h-bar);
 }
 
 /* Rayon splits the mode groups in one card with a thin upright line. */
@@ -3443,11 +3456,18 @@ label.dock-btn {
   align-self: center;
 }
 
+/* The gaps give a little before the row wraps (dock-fit.ts): zooming an unlocked Viewport widens the strip's scale
+   words a few px, and the dock jumped from one row to two under the wheel. */
 .is-narrow .dock-sep,
 .dock.is-fold .dock-sep {
-  flex: 0 0 8px;
-  min-width: 8px;
+  flex: 0 1 8px;
+  min-width: 4px;
   padding-block: var(--sp-1);
+}
+
+.dock.is-fold.is-snug:not(.is-wrap) .dock-sep {
+  flex-basis: 4px;
+  min-width: 4px;
 }
 
 .is-narrow #app .dock-caret,
@@ -3807,6 +3827,10 @@ label.dock-btn {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* The close X takes a finger over 44px and keeps its 28px look (KAL-976). */
+.phone-drawer-head .icon-btn { position: relative; }
+.phone-drawer-head .icon-btn::after { content: ""; position: absolute; inset: -8px; }
 
 .phone-drawer-body {
   min-height: 0;

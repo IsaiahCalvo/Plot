@@ -69,6 +69,16 @@ export async function suiteSession() {
   return error ? null : data.session;
 }
 
+/** The project's documents that are in Survey's Archive. The asset list still names them (Survey #2222). */
+export async function archivedSurveyDocuments(projectId: string): Promise<Set<string>> {
+  try {
+    const { data } = await suite().from("documents").select("id").eq("project_id", projectId).not("user_archived_at", "is", null);
+    return new Set((data ?? []).map((row) => String(row.id)));
+  } catch {
+    return new Set();
+  }
+}
+
 /** Read the original PDF with the caller's document and Storage permissions. */
 export async function downloadSurveyPdf(projectId: string, documentId: string): Promise<Blob> {
   const db = suite();
@@ -363,7 +373,7 @@ export async function refreshSuite(): Promise<void> {
   } catch (error) {
     if (!current()) return;
     const message = error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error);
-    set({ online: false, problem: /fetch|network/i.test(message) ? "Offline. Shared jobs send when Plot is back online." : "The shared job list didn't load. Try again." });
+    set({ online: false, problem: /fetch|network/i.test(message) ? "Offline. Shared jobs send when Plot is back online." : "Your shared jobs didn't load." });
   }
 }
 

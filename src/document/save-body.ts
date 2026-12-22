@@ -13,7 +13,21 @@ const BIG = 64 * 1024;
 
 let kept = new Map<string, Blob>();
 
+/** What each body was made from: reading a Blob back takes a moment that a closing page does not have. */
+const madeFrom = new WeakMap<Blob, unknown>();
+
+/** The value `jsonBody` made this body from, or undefined for any other Blob. */
+export function valueOfBody(blob: Blob): unknown {
+  return madeFrom.get(blob);
+}
+
 export function jsonBody(value: unknown): Blob {
+  const blob = blobOf(value);
+  madeFrom.set(blob, value);
+  return blob;
+}
+
+function blobOf(value: unknown): Blob {
   const big: string[] = [];
   const nonce = Math.random().toString(36).slice(2);
   const text = JSON.stringify(value, (_key, item: unknown) => {

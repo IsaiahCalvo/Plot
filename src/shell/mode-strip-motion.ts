@@ -62,10 +62,15 @@ export function animateModeStrip(frame: HTMLElement): void {
     // again only forced a layout, 20 ms of every patch in Viewport mode.
     const html = strip.outerHTML.replace(" is-opening", "");
     const tabs = rail?.textContent ?? "";
-    if (shown && shown.html === html && shown.tabs === tabs) return;
+    const host = strip.closest<HTMLElement>(".sheet-tabs");
+    if (shown && shown.html === html && shown.tabs === tabs) {
+      // A paint of the tabs drops their inline widths: arming a tool shut the card to its tabs and cut Done off.
+      if (host && host.style.getPropertyValue("--strip-need") === "") setWidths(host, shown.need, shown.rest);
+      return;
+    }
     const rest = rail?.getBoundingClientRect().width ?? 0;
     const need = stripNeed(strip);
-    setWidths(strip.closest<HTMLElement>(".sheet-tabs"), need, rest);
+    setWidths(host, need, rest);
     // The last mode's copy still folding (the first click of a double-click from the
     // Viewport into the title block left the Viewport): this is a switch between modes,
     // so the strip stays still. Folding one while the next dropped showed both, stacked.

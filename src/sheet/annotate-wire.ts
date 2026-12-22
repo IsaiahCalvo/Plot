@@ -161,7 +161,12 @@ export function bindAnnotate(input: { root: HTMLElement; sheet: Sheet | null; do
         // Show which line a click would take: the first, or the second once one is picked.
         const looking = !annotate.done && annotate.points.length === 0;
         const aperture = apertureInches(annotateScreenScale(viewport));
-        annotate.hoverLine = looking ? angleLineAt(sheet, point, { snap: annotate.line ? null : snap, apertureIn: aperture }) : null;
+        annotate.hoverLine = looking ? angleLineAt(sheet, annotate.line ? raw : point, { snap: annotate.line ? null : snap, apertureIn: aperture, raw }) : null;
+      }
+      if (annotate.hoverLine && (input.tool === "dimension" ? annotateModes.kind : annotateModes.measure) === "angle") {
+        // The press takes this line, so the cursor doesn't also point at a spot beside it.
+        annotate.cursor = raw;
+        annotate.snap = null;
       }
       repaintAnnotate();
     },
@@ -184,7 +189,7 @@ export function bindAnnotate(input: { root: HTMLElement; sheet: Sheet | null; do
         dimensionClick(point, snap, raw);
       } else {
         const zoom = annotateScreenScale(viewport);
-        measureClick(sheet, point, 8 / 96 / zoom, { snap, apertureIn: apertureInches(zoom) });
+        measureClick(sheet, point, 8 / 96 / zoom, { snap, apertureIn: apertureInches(zoom), raw });
         repaintAnnotate();
       }
     },

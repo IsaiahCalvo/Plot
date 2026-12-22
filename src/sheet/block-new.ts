@@ -1,10 +1,11 @@
 import { FIGURE_IDS, type FigureId } from "../document/device.ts";
+import { blockWord } from "../document/block-words.ts";
 import type { Block, PlotDocument } from "../document/model.ts";
 import { compareTypicals, typicalCode, TYPICAL_KIND_INFO } from "../document/typicals.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { saveState } from "../shell/contracts.ts";
 import { icon } from "../shell/icons.ts";
-import { figureSvg } from "./figures.ts";
+import { blockArtSvg } from "./block-art.ts";
 
 /**
  * New Block: a device kind the Stencil has no Block for (a vape sensor, a
@@ -71,6 +72,11 @@ function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
+/** The picture beside the symbol list: what a drop puts on the plan, in the job's own symbol set. */
+function previewSvg(document: PlotDocument, figure: FigureId, editing?: Block): string {
+  return blockArtSvg(document, { id: "", name: "", seriesId: "", ...editing, figure } as Block);
+}
+
 /** The button at the foot of the Blocks list. */
 export function newBlockButtonHtml(edit: boolean): string {
   return `<div class="stencil-new"><button type="button" class="p-btn is-ghost" data-block-new ${edit ? "" : "disabled"} title="Add a Block for a device the Template does not have">${icon("plus", 14)}New Block</button></div>`;
@@ -96,8 +102,8 @@ export function newBlockDialogHtml(document: PlotDocument, editing?: Block): str
         <p class="dialog-sub">Its Blocks on the plan keep their tags and spots.</p>
         <label>Name<input type="text" data-kind="name" name="name" maxlength="40" value="${esc(editing.name)}" autocomplete="off" spellcheck="false" /></label>
         <div class="block-new-symbol">
-          <label>Plan symbol<select name="figure">${symbols}</select></label>
-          <span class="block-new-figure" data-block-new-figure aria-hidden="true">${figureSvg(figure)}</span>
+          ${editing.customArt ? "<span>Its own picture</span>" : `<label>Plan symbol<select name="figure">${symbols}</select></label>`}
+          <span class="block-new-figure" data-block-new-figure aria-hidden="true">${previewSvg(document, figure, editing)}</span>
         </div>
         <label>Category<input type="text" data-kind="name" name="category" list="block-new-groups" value="${esc(group)}" data-was="${esc(group)}" placeholder="None" autocomplete="off" spellcheck="false" /></label>
         <datalist id="block-new-groups">${groupsList}</datalist>
@@ -125,7 +131,7 @@ export function newBlockDialogHtml(document: PlotDocument, editing?: Block): str
         <label>Name<input type="text" data-kind="name" name="name" maxlength="40" placeholder="Pool alarm" autocomplete="off" spellcheck="false" /></label>
         <div class="block-new-symbol">
           <label>Plan symbol<select name="figure">${symbols}</select></label>
-          <span class="block-new-figure" data-block-new-figure aria-hidden="true">${figureSvg("equipment")}</span>
+          <span class="block-new-figure" data-block-new-figure aria-hidden="true">${previewSvg(document, "equipment")}</span>
         </div>
         <label>Tag prefix<input type="text" data-kind="prefix" name="prefix" maxlength="6" placeholder="PA" autocomplete="off" spellcheck="false" /></label>
         <label>Category<input type="text" data-kind="name" name="category" list="block-new-groups" placeholder="None" autocomplete="off" spellcheck="false" /></label>
@@ -182,7 +188,8 @@ export function deleteBlockNow(blockId: string): void {
   const block = current?.stencil.blocks.find((item) => item.id === blockId);
   const sender = panelAction.peek();
   if (!block || !sender || saveState.get() === "readonly") return;
-  sender({ type: "deleteBlock", blockId }, `Block ${block.name} deleted`);
+  const series = current?.stencil.series.find((item) => item.id === block.seriesId)?.name ?? "";
+  sender({ type: "deleteBlock", blockId }, `Block ${blockWord(block, series)} deleted`);
 }
 
 function submitEdit(form: HTMLFormElement, blockId: string): void {
@@ -234,11 +241,23 @@ function submit(form: HTMLFormElement): void {
   if (typeof refused === "string") return refuse(refused);
   close();
   // The new tile, in view and under the keyboard, so he can drag it or press Enter to place it.
-  requestAnimationFrame(() => {
-    const tile = document.querySelector<HTMLElement>(`[data-stencil] [data-block-name="${CSS.escape(name)}"]`);
-    tile?.scrollIntoView({ block: "nearest" });
-    tile?.focus({ preventScroll: true });
-  });
+  requestAnimationFrame(() => showTile(name));
+}
+
+/** The named tile in view and focused, out of whatever hid it: a search that misses it, a folded group, a group's More. */
+export function showTile(name: string): void {
+  const tile = document.querySelector<HTMLElement>(`[data-stencil] .tile[data-block-name="${CSS.escape(name)}"]`);
+  if (!tile) return;
+  const hidden = (): boolean => tile.getClientRects().length === 0 || tile.closest(".cat.is-folded") !== null;
+  const search = document.querySelector<HTMLInputElement>("[data-stencil] [data-stencil-search]");
+  if (hidden() && search?.value) {
+    search.value = "";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  if (hidden()) tile.closest(".cat.is-folded")?.querySelector<HTMLElement>("[data-cat-fold]")?.click();
+  if (hidden()) tile.closest(".cat")?.querySelector<HTMLElement>('[data-cat-more][aria-expanded="false"]')?.click();
+  tile.scrollIntoView({ block: "nearest" });
+  tile.focus({ preventScroll: true });
 }
 
 let bound = false;
@@ -266,7 +285,8 @@ export function bindNewBlock(): void {
     dialog.querySelector<HTMLElement>("[data-block-new-error]")?.setAttribute("hidden", "");
     if (field instanceof HTMLSelectElement && field.name === "figure") {
       const shown = dialog.querySelector<HTMLElement>("[data-block-new-figure]");
-      if (shown) shown.innerHTML = figureSvg(field.value as FigureId);
+      const editing = dialog instanceof HTMLElement ? current?.stencil.blocks.find((block) => block.id === dialog.dataset.blockEdit) : undefined;
+      if (shown && current) shown.innerHTML = previewSvg(current, field.value as FigureId, editing);
     }
     if (field instanceof HTMLInputElement && field.name === "name") {
       const prefix = dialog.querySelector<HTMLInputElement>('input[name="prefix"]');

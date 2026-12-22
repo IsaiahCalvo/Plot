@@ -27,6 +27,11 @@ export function carriedScaleLabel(old: Underlay, next: { width: number; height: 
   return scale ? { label: scale.label, sameSize: sameUnderlaySize(old.source, next) } : null;
 }
 
+/** The scale's two points, in paper inches on the placed plan. */
+function spanOn(placement: { widthIn: number; heightIn: number }, scale: UnderlayPageScale): number {
+  return Math.hypot((scale.b.u - scale.a.u) * placement.widthIn, (scale.b.v - scale.a.v) * placement.heightIn);
+}
+
 export function carryUnderlayScale(
   old: Underlay,
   next: Underlay,
@@ -55,7 +60,7 @@ export function carryUnderlayScale(
     return null;
   }
   const kept = sameFile ? old.pageScales.filter((scale) => scale.page !== next.source.page) : [];
-  const scale = known ?? { ...current!, page: next.source.page };
+  const scale = known ?? { ...current!, page: next.source.page, ...(sameSize ? {} : { worldInches: spanOn(placement, current!) / current!.paperInPerWorldIn }) };
   return {
     drawingScale: scale.label,
     underlay: { ...next, ...look, placement, pageScales: [...kept, scale], layerId: old.layerId },

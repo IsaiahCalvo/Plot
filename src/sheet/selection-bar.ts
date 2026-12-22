@@ -20,7 +20,7 @@ import { moveToSheetRows } from "./move-to-sheet-ui.ts";
 import { selectionBarHtml, type SelectionBarAction, type SelectionBarFacts } from "./selection-bar-html.ts";
 import { expandProps, propsFold } from "../shell/props-fold.ts";
 import { DEVICE_STATUSES, STATUS_WORDS, statusOf } from "../document/device-status.ts";
-import { anchorBox, clearBarSpot, planPickElements, unobstructedBarSpot, gridRows, slotSpot, notePickFromGrid, pagePickIds, pageSpots, pickGrid, riserLeftOut, type BarMode, type Box } from "./selection-bar-pick.ts";
+import { anchorBox, clearBarSpot, FLOATING_CHROME, planPickElements, turnHandleElements, unobstructedBarSpot, gridRows, slotSpot, notePickFromGrid, pagePickIds, pageSpots, pickGrid, riserLeftOut, type BarMode, type Box } from "./selection-bar-pick.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { alsoPickedGroups } from "./riser-also-pick.ts";
 import { typicalOptions } from "./typical-fields.ts";
@@ -168,9 +168,9 @@ function paneSlots(pane: Element): Box[] {
   return [{ left: boxOf(head).right + GAP, top: p.top, right: p.right - GAP, bottom: boxOf(body).top }];
 }
 
-/** The desk's own chrome the bar never covers: the page tabs and the draw dock. */
+/** The desk's own chrome the bar never covers: the page tabs, the Viewport strip with its Done, the draw dock, and the left panel, which floats over the desk in a narrow window. */
 function chromeBlocks(): Box[] {
-  return [...document.querySelectorAll("[data-sheet-tab-rail], [data-dock]")].map(boxOf).filter((r) => r.right > r.left && r.bottom > r.top);
+  return [...document.querySelectorAll(FLOATING_CHROME)].map(boxOf).filter((r) => r.right > r.left && r.bottom > r.top);
 }
 
 /** A page's words on screen, outside the pick, for the bar to keep off (UI audit 7). */
@@ -196,7 +196,7 @@ function whereOf(want: Want): Where | null {
     ? planPickElements(want.d.desk)
     : pageSpots(want.d.desk, want.d.document, deviceIdsOf(want.pick));
   const words = want.mode === "page" ? () => pageWords(want.d.desk, marks, view) : undefined;
-  return { host, floating: false, view, box: anchorBox(marks, view), protectedBoxes: marks.map(boxOf), ...(words ? { words } : {}) };
+  return { host, floating: false, view, box: anchorBox(marks, view), protectedBoxes: [...marks, ...(want.mode === "plan" ? turnHandleElements(want.d.desk) : [])].map(boxOf), ...(words ? { words } : {}) };
 }
 
 function remove(): void {
@@ -487,6 +487,8 @@ export function bindSelectionBar(): void {
   document.addEventListener("pointercancel", release, { capture: true, passive: true });
   // In Viewport mode the wheel moves the plan, not the Sheet camera: follow that too.
   document.addEventListener("wheel", () => { if (document.querySelector("[data-selection-bar]")) soon(); }, { capture: true, passive: true });
+  // The handles are drawn again once a zoom rests: the bar keeps clear of where they stand now.
+  document.addEventListener("plot-handles-drawn", soon, { capture: true });
   camera.onChange(soon);
   onTextEditChange(soon);
   activeTool.onChange(soon);

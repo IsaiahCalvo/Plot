@@ -17,7 +17,7 @@ import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { clearTouchMove, isDeviceDragOwning, isTouchMoveArmed } from "./device-drag.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
-import { isLayerHidden, isLayerLocked, LAYER_PLAN_LEGEND, LAYER_SCHEDULE_TABLE } from "../document/layers.ts";
+import { isDeviceLocked, isLayerHidden, isLayerLocked, LAYER_PLAN_LEGEND, LAYER_SCHEDULE_TABLE, LAYER_TAGS } from "../document/layers.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, PlotSelection, ScalePoint, Sheet, ViewportView } from "../document/model.ts";
 import type { ArcConstruction, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
@@ -56,7 +56,7 @@ import {
   type ZoomChoice,
 } from "../shell/contracts.ts";
 import { pageScaleOf } from "../document/scale.ts";
-import { parseTypedLength, parseTypedPoint } from "./canvas-feedback.ts";
+import { enterFromAngle, parseTypedLength, parseTypedPoint } from "./canvas-feedback.ts";
 import { editHost } from "./edit-spec.ts";
 import { endTracking, takeFromBase, trackingActive, trackingDistance, typedPointFilter } from "./snap-override.ts";
 import { replayPointer } from "./tracking-ui.ts";
@@ -71,7 +71,7 @@ export function enterTracking(): boolean {
   return true;
 }
 import { bindDeviceDrag } from "./device-drag.ts";
-import { previewDeviceDrag } from "./pathway-layer.ts";
+import { previewDeviceDrag, repaintPathways } from "./pathway-layer.ts";
 import { calibrate, calibratePaper, clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
 import { bindDrawGestures, bindShapeEditing, bindUnderlay, type EditPolicy, type PickTransform } from "./desk-tools.ts";
@@ -132,11 +132,11 @@ import { paintEnlargedPlans } from "./enlarged-plan-paint.ts";
 import { pickHint, renderPickOverlayHtml, renderResizeHandlesHtml, renderShapeHandlesHtml, renderShapeLayerHtml } from "./select-ui.ts";
 import { renderWipeoutLayerHtml } from "./draw-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
-import { renderViewConeLayerHtml } from "./view-cone-layer.ts";
+import { renderViewConeLayerHtml, resizeConeHandle } from "./view-cone-layer.ts";
 import { renderPlanChangesChipHtml, renderPlanChangesLayerHtml } from "./plan-changes.ts";
 import { renderFindMarkHtml } from "./find-mark.ts";
 import { renderPartSpotLayerHtml } from "./desk-part-spots.ts";
-import { renderRangeLayerHtml } from "./range-layer.ts";
+import { renderRangeLayerHtml, repaintRanges } from "./range-layer.ts";
 import { renderPathwayLayerHtml } from "./pathway-layer.ts";
 import { renderFloorAreaLayerHtml } from "./floor-area-layer.ts";
 import type { PathwayPatch } from "../document/pathway-actions.ts";
@@ -215,18 +215,6 @@ export type DeskCamera = {
   fitted?: boolean;
 };
 
-type CalibrateSession = {
-  sheetId: string;
-  step: "a" | "b" | "length";
-  a: ScalePoint | null;
-  b: ScalePoint | null;
-  length: string;
-  applyKind: "thisPage" | "allPages" | "range";
-  rangeFrom: string;
-  rangeTo: string;
-  error: string;
-};
-
 const cameras = new Map<string, DeskCamera>();
 const fitFurnitureUndo = new WeakMap<Element, () => void>();
 const visualFits = new Map<string, { base: ViewportCam; cam: ViewportCam }>();
@@ -303,7 +291,6 @@ function layoutMoved(sheetId: string): boolean {
   const was = cameraLayouts.get(sheetId);
   return was !== undefined && was !== layoutNow();
 }
-let calibrateSession: CalibrateSession | null = null;
 
 /**
  * The whole set view (docs/ui/whole-set/DESIGN.md) pins the desk's paper onto
@@ -410,7 +397,7 @@ const PHONE_PAPER_TOP = 12;
 /** Where each Sheet's desk and paper sat on screen when Fit sheet last fitted it. */
 /** `fit` is the desk the fit itself was made in; `rect` moves on with each hold. */
 const fitHolds = new Map<string, { readonly rect: DeskRect; readonly paperLeft: number; readonly paperTop: number; readonly zoom: number; readonly fit: DeskRect }>();
-type DeskRect = { readonly left: number; readonly right: number; readonly top: number; readonly height: number; readonly windowHeight: number };
+type DeskRect = { readonly left: number; readonly right: number; readonly top: number; readonly height: number; readonly windowHeight: number; readonly split: string };
 
 /**
  * A left panel (the Stencil, Typicals, Sheets, Layers) opened or closed beside
@@ -421,7 +408,7 @@ type DeskRect = { readonly left: number; readonly right: number; readonly top: n
  * a pane opened (full job walk, 2026-10-21).
  */
 function onlyLeftEdge(was: DeskRect, now: DeskRect): boolean {
-  return was.height === now.height && Math.abs(was.top - now.top) < 1 && Math.abs(was.right - now.right) < 1;
+  return was.split === now.split && was.height === now.height && Math.abs(was.top - now.top) < 1 && Math.abs(was.right - now.right) < 1;
 }
 
 /**
@@ -433,7 +420,8 @@ function onlyLeftEdge(was: DeskRect, now: DeskRect): boolean {
 function onlyBottomEdge(was: DeskRect, now: DeskRect): boolean {
   // A window made shorter is not a dock: that still fits again (AUDIT SC-8).
   // Phone top-chrome growth moves the desk's top edge, so that refits too.
-  return was.windowHeight === now.windowHeight && Math.abs(was.top - now.top) < 1 && Math.abs(was.left - now.left) < 1 && Math.abs(was.right - now.right) < 1;
+  // Nor is a split: its pane is a desk of its own, and the paper fits it (the lower half stood under the next pane).
+  return was.split === now.split && was.windowHeight === now.windowHeight && Math.abs(was.top - now.top) < 1 && Math.abs(was.left - now.left) < 1 && Math.abs(was.right - now.right) < 1;
 }
 
 /**
@@ -450,6 +438,8 @@ export function forgetDeskViews(): void {
   workCams.clear();
   viewCenters.clear();
   cameraLayouts.clear();
+  // A half-done calibrate too: its card stood on the next job's Page of the same id.
+  clearCalibrate();
 }
 
 /**
@@ -485,7 +475,8 @@ export function viewCommits(sheet: Pick<Sheet, "id" | "kind">): boolean {
 
 /** Display Locked (AutoCAD): a zoom or pan inside the Viewport moves the Sheet instead, so nothing printed changes. */
 export function viewLockedOn(sheet: Pick<Sheet, "id" | "kind" | "viewLocked">): boolean {
-  return viewCommits(sheet) && sheet.viewLocked === true;
+  // Only the main view: inside an added one a zoom moves that view's plan, whatever the main one is set to.
+  return viewCommits(sheet) && sheet.viewLocked === true && liveViewportId() === null;
 }
 
 let planViewLeft: ((sheetId: string, cam: ViewportCam) => void) | null = null;
@@ -643,7 +634,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
   // Show only these ends on another Page (object-isolate-ui.ts).
   objectViewOn(input.sheet.id);
   // The Viewport frame's pick (frame-pick.ts) lives only in Sheet mode with nothing else picked.
-  if (input.focus !== "sheet" || (input.document?.selection.kind ?? "none") !== "none") clearFramePick();
+  if (input.focus !== "sheet" || (input.tool ?? "select") !== "select" || (input.document?.selection.kind ?? "none") !== "none") clearFramePick();
   // A floor plan left in its Viewport by a jump to another Sheet still takes the view he left as what prints.
   for (const [id, cam] of [...viewportCams]) {
     if (id === input.sheet.id || id === extraLiveOn) continue;
@@ -654,6 +645,8 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
   }
   for (const id of visualFits.keys()) if (id !== input.sheet.id || input.focus !== "viewport") visualFits.delete(id);
   if (input.focus !== "viewport") {
+    // Calibrate works in the Viewport: Done, or a click off it, ends a half-done one.
+    clearCalibrate();
     // The main view keeps the zoom and pan he set inside it when he leaves, as
     // an AutoCAD viewport does (Isaiah, 2026-10-20: "that is one of the main
     // reasons for the viewport"). The printed scale stays the one he set; only
@@ -1287,6 +1280,12 @@ export function bindDesk(input: {
       paintedZoom = zoom;
       repaintShapeLayers(live.sheet, doc.selection, desk);
       paintResizeLayer(doc, zoom);
+      // The handles that live in their own layers: a camera's and a radio's turn handle, a route's points.
+      const at = { document: deskDocument(doc, sheet.id), sheet: deskSheet(live.sheet), pxPerIn: PX_PER_IN, zoom };
+      resizeConeHandle(at);
+      if (desk.querySelector("[data-range-handle], [data-range-miss]")) repaintRanges(at);
+      if (desk.querySelector("[data-pathway-grip]")) repaintPathways(at);
+      desk.dispatchEvent(new Event("plot-handles-drawn"));
     }
     if (live.document) {
       if (input.focus === "viewport" && viewCommits(live.sheet) && !liveExtraViewport(live.sheet)) paintLivePaperTags();
@@ -1519,7 +1518,9 @@ export function bindDesk(input: {
 
   const rectNow = (): DeskRect => {
     const box = desk.getBoundingClientRect();
-    return { left: box.left, right: box.right, top: box.top, height: desk.clientHeight, windowHeight: window.innerHeight };
+    const edges = document.documentElement.style;
+    const split = ["t", "r", "b", "l"].map((side) => edges.getPropertyValue(`--split-${side}`) || "0px").join(" ");
+    return { left: box.left, right: box.right, top: box.top, height: desk.clientHeight, windowHeight: window.innerHeight, split };
   };
   const viewKey = (): string => `${sheet.id}|${planMoves() ? "viewport" : "paper"}`;
   const publish = (): void => {
@@ -2875,7 +2876,7 @@ export function bindDesk(input: {
       if (insideFrame(event.clientX, event.clientY) || event.target.closest("[data-viewport]")) {
         return;
       }
-      if (currentDrawSession() || calibrate.session || calibrateSession || input.pendingBlockId || input.pendingMarkerNoteId) {
+      if (currentDrawSession() || calibrate.session || input.pendingBlockId || input.pendingMarkerNoteId) {
         return;
       }
       leavePress = { id: event.pointerId, x: event.clientX, y: event.clientY };
@@ -3124,12 +3125,8 @@ export function bindDesk(input: {
         input.onPlaceMarker?.();
         return;
       }
-      if (calibrateSession?.sheetId === sheet.id) {
-        event.preventDefault();
-        clearCalibrate(sheet.id);
-        input.onFocus("viewport");
-        return;
-      }
+      // Calibrate, two points or the length: the window's handler ends it, from here or from the Length field.
+      if (calibrate.session) return;
       // Placing, or a tool still armed: this Esc stops that and the Viewport
       // keeps its zoom; the window's handler does it (round 7 review).
       if (input.pendingBlockId || (input.tool ?? "select") !== "select" || (input.focus === "viewport" && (pickedNow.get()?.kind ?? "none") !== "none")) {
@@ -3318,6 +3315,11 @@ export function bindDesk(input: {
         zoom: () => camera.zoom * vpCam.zoom,
         // Devices move only in Viewport mode; in Sheet mode a press on one picks the frame.
         enabled: () => input.focus === "viewport" && (input.tool ?? "select") === "select" && !input.pendingBlockId && !input.pendingMarkerNoteId,
+        locked: (id) => {
+          const device = (live.document ?? input.document)?.devices.find((item) => item.id === id);
+          return Boolean(device && isDeviceLocked(live.sheet.layerStates, device));
+        },
+        tagsLocked: () => isLayerLocked(live.sheet.layerStates, LAYER_TAGS),
         onMoveDevices: input.onMoveDevices,
         onMoveTag: input.onMoveTag,
         onTagDrop: input.onTagDrop,
@@ -3326,9 +3328,9 @@ export function bindDesk(input: {
           const boxes = (live.document ?? input.document)?.devices.filter((device) => ids.includes(device.id)).flatMap((device) => placedDeviceBox(device) ?? []);
           return holdDelta(boxes ?? [], dxIn, dyIn, reachOf(sheet));
         },
-        onDragFrame: (ids, dxIn, dyIn) => {
+        onDragFrame: (ids, dxIn, dyIn, copy) => {
           const doc = live.document ?? input.document;
-          if (doc && sheet.pathways?.length) previewDeviceDrag({ document: doc, sheet, ids, dxIn, dyIn, pxPerIn: PX_PER_IN, zoom: camera.zoom * vpCam.zoom });
+          if (doc) previewDeviceDrag({ document: doc, sheet: live.sheet, ids, dxIn, dyIn, copy, pxPerIn: PX_PER_IN, zoom: camera.zoom * vpCam.zoom });
         },
       }),
       bindShapeEditing({
@@ -3608,8 +3610,11 @@ export function bindDesk(input: {
         }
         paintCommandPrompt(input.root, input.tool ?? "wall", currentDrawSession()?.points.length ?? 0);
         distance.value = "";
+        // The angle was for that point only, as in AutoCAD: the next length runs toward the pointer again.
+        if (angleField) angleField.value = "";
       }
     });
+    enterFromAngle(root.querySelector<HTMLInputElement>("[data-command-angle]"), distance);
     // After Enter has used the length, the next point is drawn to the pointer again.
     distance?.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && distance.value.trim() === "") setTypedPreview(null, null);

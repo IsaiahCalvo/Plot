@@ -943,7 +943,9 @@ body.is-layer-picking [data-dock-slot] > :not(.layer-pick-stack) {
   width: 32px;
   height: 32px;
   flex: none;
-  color: var(--ink);
+  border-radius: var(--r-small);
+  background: var(--paper);
+  color: var(--paper-ink);
 }
 
 .block-new-figure svg {

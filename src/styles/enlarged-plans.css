@@ -195,6 +195,7 @@
 }
 
 .enlarged-plan-card label {
+  margin: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -205,13 +206,14 @@
 .enlarged-plan-card select {
   /* Border inside the 28 px, so the Name box stands as tall as the picks and the labels share a line (UI audit 3). */
   box-sizing: border-box;
+  margin: 0;
   font: inherit;
   color: var(--ink);
   height: 28px;
-  border: 1px solid var(--hairline-strong);
+  border: 1px solid var(--edge);
   border-radius: 6px;
   padding: 0 6px;
-  background: var(--paper);
+  background: transparent;
 }
 
 .enlarged-plan-card input {
@@ -221,9 +223,9 @@
 .enlarged-plan-delete {
   height: 28px;
   padding: 0 10px;
-  border: 1px solid var(--hairline-strong);
+  border: 1px solid var(--edge);
   border-radius: 6px;
-  background: var(--paper);
+  background: transparent;
   color: var(--error);
   font: inherit;
   cursor: pointer;
@@ -301,9 +303,9 @@
   gap: 4px;
   height: 28px;
   padding: 0 8px;
-  border: 1px solid var(--hairline-strong);
+  border: 1px solid var(--edge);
   border-radius: 6px;
-  background: var(--paper);
+  background: transparent;
   color: var(--ink);
   font: inherit;
   cursor: pointer;
@@ -413,7 +415,11 @@
   transform-origin: 100% 100%;
 }
 
-.enlarged-plan-card.is-lifted .viewport-card-layer-list {
+.enlarged-plan-card.is-list-up .viewport-card-layer-list {
+  max-height: min(240px, var(--list-room, 240px));
+}
+
+.enlarged-plan-card:is(.is-lifted, .is-list-up) .viewport-card-layer-list {
   top: auto;
   bottom: calc(100% + 4px);
 }

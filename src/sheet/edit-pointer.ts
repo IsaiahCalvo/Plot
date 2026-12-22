@@ -21,6 +21,8 @@ import { paintMinimap } from "./minimap.ts";
 import { paintSelectionBar } from "./selection-bar.ts";
 import { editSession, endEdit, modeOf, numberArg, rawArg, setArg, type EditSession } from "./edit-state.ts";
 import { lassoClick } from "./select-options.ts";
+import { paintForTool } from "../document/tool-settings.ts";
+import { toolSettings } from "./tool-settings-client.ts";
 import { armTool, cameraApi } from "../shell/contracts.ts";
 import { cropPlanTo } from "./crop-plan.ts";
 import { commitPathArray, pathArrayClick } from "./path-array-ui.ts";
@@ -355,7 +357,9 @@ function tangentClick(d: EditDesk, tool: "ttr" | "ttt", shape: Shape | null, poi
   }
   const picks = s.shapes.map((shapeId, i) => ({ shapeId, at: s.clicks![i]! }));
   const radius = tool === "ttr" ? (lengthArg("radius", scaleOf(d.sheet)) ?? 0.25) : undefined;
-  send({ type: "drawTangentCircle", sheetId: d.sheet.id, picks, ...(radius !== undefined ? { radiusIn: radius } : {}) }, "Circle drawn", true);
+  // It is a Circle, so it draws in the color and weight Circle drew in last.
+  const { stroke } = paintForTool(toolSettings(), "circle");
+  send({ type: "drawTangentCircle", sheetId: d.sheet.id, picks, stroke, ...(radius !== undefined ? { radiusIn: radius } : {}) }, "Circle drawn", true);
 }
 
 function lengthArg(key: "distance" | "radius" | "length", scale: number | null): number | null {

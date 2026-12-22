@@ -1,4 +1,4 @@
-import { BY_OTHERS_CAMERA_BLOCK_ID, deviceField, type Block, type Device } from "./device.ts";
+import { BY_OTHERS_CAMERA_BLOCK_ID, deviceField, findBlock, type Block, type Device } from "./device.ts";
 import { isLayerHidden, LAYER_DORI } from "./layers.ts";
 import { cameraMountIn } from "./systems/clock-heights.ts";
 import { pageScaleOf } from "./scale.ts";
@@ -145,7 +145,7 @@ export function deviceTypical(document: Doc, device: Device): Typical | null {
   const link = device.typical;
   if (link && link.kind === "ref") return findTypical(typicals, link.typicalId) ?? null;
   if (link) return null;
-  const block = document.stencil.blocks.find((item) => item.id === device.blockId);
+  const block = findBlock(document.stencil, device.blockId);
   return block?.defaultTypicalId ? (findTypical(typicals, block.defaultTypicalId) ?? null) : null;
 }
 

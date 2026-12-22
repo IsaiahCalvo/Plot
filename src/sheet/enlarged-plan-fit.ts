@@ -7,10 +7,15 @@
  */
 
 const EDGE_PX = 8;
+/** The least room worth opening the Layers list into: a few rows. */
+const LIST_PX = 120;
+/** The Layers button's top, up from the card's foot: the list stands on it. */
+const LIST_FROM_PX = 40;
 
 export function fitViewCard(card: HTMLElement): void {
-  card.classList.remove("is-above", "is-lifted");
+  card.classList.remove("is-above", "is-lifted", "is-list-up");
   card.style.removeProperty("--card-lift");
+  card.style.removeProperty("--list-room");
   const paper = card.closest<HTMLElement>(".paper");
   const frame = card.parentElement;
   if (!paper || !frame || frame.offsetHeight === 0) return;
@@ -22,6 +27,12 @@ export function fitViewCard(card: HTMLElement): void {
   const scale = f.height / frame.offsetHeight;
   if (f.top - 12 - r.height >= p.top + EDGE_PX) {
     card.classList.add("is-above");
+    // The Layers list opens up too, off the view: under the card, the view's handles sat over its rows.
+    const room = f.top - 12 - p.top - EDGE_PX - r.height + LIST_FROM_PX;
+    if (room >= LIST_PX) {
+      card.classList.add("is-list-up");
+      card.style.setProperty("--list-room", `${Math.floor(room)}px`);
+    }
     return;
   }
   const lift = Math.min(r.bottom - (p.bottom - EDGE_PX), r.top - (p.top + EDGE_PX));

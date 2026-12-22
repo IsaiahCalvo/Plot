@@ -68,11 +68,11 @@ export function nextStep(host: NextStepHost): NextStep | null {
   const bare = plans.find((sheet) => sheet.id === host.openSheetId && !sheet.viewport.underlay)
     ?? plans.find((sheet) => !sheet.viewport.underlay);
   if (bare && plans.every((sheet) => !sheet.viewport.underlay)) {
-    return { kind: "plan", label: "Place the floor plan", why: "A PDF, DXF or picture from the architect.", sheetId: bare.id };
+    return { kind: "plan", label: "Place the floor plan", why: "The architect's PDF, CAD file or picture.", sheetId: bare.id };
   }
   // A second floor added later (2026-11-09): the card on its blank Sheet said "Issue the set".
   if (host.barePlanHere && plans.some((sheet) => sheet.id === host.barePlanHere && !sheet.viewport.underlay)) {
-    return { kind: "plan", label: "Place this floor's plan", why: "A PDF, DXF or picture from the architect.", sheetId: host.barePlanHere };
+    return { kind: "plan", label: "Place this floor's plan", why: "The architect's PDF, CAD file or picture.", sheetId: host.barePlanHere };
   }
   // On B04 with B03 and B04 both unscaled, the card said "Set the scale on B03" (Plot #541): the open one goes first.
   const needsScale = (sheet: Sheet) => Boolean(sheet.viewport.underlay) && !sheet.viewport.drawingScale?.trim();
@@ -155,7 +155,8 @@ export function nextStep(host: NextStepHost): NextStep | null {
 
 /** The control each step presses (bind-chrome.ts `data-forward`). */
 export const NEXT_STEP_TARGET: Readonly<Record<NextStepKind, string>> = {
-  plan: ".viewport-file-btn",
+  // The bar's own file input: the card on the empty Viewport goes once a Block is on the Page, and this step went dead with it.
+  plan: "[data-underlay-proxy]",
   scale: "[data-calibrate-start]",
   devices: '[data-left-panel="stencil"][aria-pressed="false"], [data-stencil-search]',
   // Pressed through its own slot (page-rail.ts `data-next-pick`): it picks the Devices so the Typical row is in the panel.

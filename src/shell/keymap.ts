@@ -55,7 +55,8 @@ export const KEYMAP = {
   "prev-sheet": { label: "Previous Page", keys: ["Control+PageUp"] },
   "next-pane": { label: "Next pane", keys: ["F6"] },
   "prev-pane": { label: "Previous pane", keys: ["Shift+F6"] },
-  snap: { label: "Snap on or off", keys: ["F3"] },
+  // F3 is AutoCAD's; Shift+S is Survey's and Walkthru's (#741).
+  snap: { label: "Snap on or off", keys: ["F3", "Shift+s"] },
   // AutoCAD's keys. F10 and F11 opened Notes and Schedules; Alt 8 and Alt 4 still do.
   "polar-track": { label: "Polar tracking on or off", keys: ["F10"] },
   ortho: { label: "Ortho on or off", keys: ["F8"] },

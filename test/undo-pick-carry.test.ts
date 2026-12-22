@@ -42,4 +42,10 @@ describe("the pick an undo carries over", () => {
     // Five writes: the pick kept or revived, the pick cleared, (PR #303) the pick an undone Duplicate goes back to, and (PR #378) the wall box an undone Delete picks again.
     expect(body.match(/pick\(\{ document: after/g)).toHaveLength(5);
   });
+
+  it("a step that takes him to another Sheet drops the old pick the saved job carries", () => {
+    const main = readFileSync("src/main.ts", "utf8");
+    const body = main.slice(main.indexOf("function carrySelection("), main.indexOf("function typeIntoField("));
+    expect(body).toContain('if (lost || after.selection.kind !== "none") return pick({ document: after, action: { type: "clearSelection" } });');
+  });
 });

@@ -2,7 +2,7 @@ import { removeCrop, startCropPlan, trimMargins } from "../sheet/crop-plan.ts";
 import type { PlotAction } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
-import { turnFitGain } from "../document/turn-plan.ts";
+import { planTurnRefusal, turnFitGain } from "../document/turn-plan.ts";
 import type { Shape } from "../document/shapes.ts";
 import { TEXT_BACKGROUNDS, textBackgroundOf, parseTextBackground } from "../document/text-background.ts";
 import { parseTextSize, textRegular, textSizeChoices, textSizeLabel, textSizeOf } from "../document/text-size.ts";
@@ -11,7 +11,7 @@ import { previewUnderlayLevels } from "../sheet/underlay-tone.ts";
 import { currentDocument, showStatus } from "./contracts.ts";
 import { findSheet } from "../document/sheet.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
-import { pageScaleOf } from "../document/scale.ts";
+import { pageScaleOf, printedScaleOn, scaleLabelOnPaper } from "../document/scale.ts";
 import { printedScaleLabel } from "../document/printed-scale.ts";
 import { isLayerLocked } from "../document/layers.ts";
 import { icon } from "./icons.ts";
@@ -173,8 +173,8 @@ export function underlayMoreHtml(sheet: Sheet): string {
     ${ppKit.row("Position", `<button type="button" class="p-btn" data-move-plan title="Slide the plan in its frame; everything on an unlocked Layer goes with it" ${off}>Move plan</button>`)}
     ${ppKit.row("Lock", planLockButton(sheet, off))}
     ${ppKit.row("Crop", cropButtons(sheet, off))}
-    ${underlayDisplayOf(sheet.viewport.underlay).tone === "faded" ? ppKit.row("Contrast", `<button type="button" class="pp-btn pp-btn-inline" data-underlay-levels-auto title="Measure the plan's own line tone again, over the part that shows, and set Contrast from it" ${off}>Set from plan</button>`) : ""}
     ${parts.contrast}
+    ${underlayDisplayOf(sheet.viewport.underlay).tone === "faded" ? ppKit.row("", `<button type="button" class="pp-btn pp-btn-inline" data-underlay-levels-auto title="Measure the plan's own line tone again, over the part that shows, and set Contrast from it" ${off}>Set from plan</button>`) : ""}
     ${weightRow(sheet, off)}
     ${scanRow(sheet, off)}
     ${eraseRows(sheet, off)}
@@ -188,17 +188,26 @@ export function underlayMoreHtml(sheet: Sheet): string {
  * Rotate plan 90° (turn-plan.ts), and a hint when a quarter turn would let the
  * plan fill the frame at a larger scale (Davion gap 24: a mezzanine strip filled a tenth of the sheet).
  */
-function turnRow(sheet: Sheet, off: string): string {
+function turnRow(sheet: Sheet, canEdit: string): string {
   const underlay = sheet.viewport.underlay;
-  if (!underlay || underlay.source.kind !== "pdf") return "";
+  if (!underlay) return "";
+  // Greyed on a locked plan, as the right-click menu's own rows are.
+  const off = canEdit || (planTurnRefusal(sheet, true) ? "disabled" : "");
   const gain = turnFitGain(sheet, viewportBoxInches(sheet));
   const hint = gain >= 1.4 ? `<p class="pp-note" data-turn-hint>Turned a quarter, this plan would fit the frame about ${gain.toFixed(1)} times larger. Rotate it, then use Resize everything by ratio on the plan's right-click menu.</p>` : "";
   const buttons = `<div class="pp-inline-actions"><button type="button" class="pp-btn pp-btn-inline" data-turn-plan="-90" title="Turn the plan and everything on it a quarter to the left" ${off}>90° left</button><button type="button" class="pp-btn pp-btn-inline" data-turn-plan="90" title="Turn the plan and everything on it a quarter to the right" ${off}>90° right</button></div>`;
   return `${ppKit.row("Rotate", buttons)}${hint}`;
 }
 
+/** The Underlay's Layer is locked on this Sheet: the plan holds still, so it cannot be cropped or turned. */
+function planIsLocked(sheet: Sheet): boolean {
+  const underlay = sheet.viewport.underlay;
+  return Boolean(underlay && isLayerLocked(sheet.layerStates, underlay.layerId));
+}
+
 /** Crop plan (AutoCAD's XCLIP): pick two corners; Remove crop shows the whole page again. */
-function cropButtons(sheet: Sheet, off: string): string {
+function cropButtons(sheet: Sheet, canEdit: string): string {
+  const off = canEdit || (planIsLocked(sheet) ? "disabled" : "");
   const cropped = Boolean(sheet.viewport.underlay?.clip);
   const crop = `<button type="button" class="pp-btn pp-btn-inline" data-crop-plan title="Pick two corners. The plan outside them hides, on screen and in print." ${off}>${cropped ? "Crop again" : "Crop plan"}</button>`;
   const remove = cropped ? `<button type="button" class="pp-btn pp-btn-inline" data-remove-crop title="Show the whole page again" ${off}>Remove crop</button>` : "";
@@ -212,8 +221,7 @@ function cropButtons(sheet: Sheet, off: string): string {
  * moved; Move plan then slides only the work over it.
  */
 function planLockButton(sheet: Sheet, off: string): string {
-  const underlay = sheet.viewport.underlay;
-  const locked = Boolean(underlay && isLayerLocked(sheet.layerStates, underlay.layerId));
+  const locked = planIsLocked(sheet);
   const tip = locked ? "Let the plan move again" : "Hold the PDF still. Move plan then moves only your work.";
   return `<button type="button" class="p-btn is-ghost ${locked ? "is-on" : ""}" data-plan-lock aria-pressed="${locked}" title="${tip}" ${off}>${icon(locked ? "lock" : "unlock", 14)}<span>${locked ? "Unlock plan" : "Lock plan"}</span></button>`;
 }
@@ -230,9 +238,11 @@ function planScaleNote(sheet: Sheet): string {
   const du = (scale.b.u - scale.a.u) * underlay.source.width;
   const dv = (scale.b.v - scale.a.v) * underlay.source.height;
   const native = Math.hypot(du, dv) / 72 / scale.worldInches;
-  if (!(native > 0) || Math.abs(native / scale.paperInPerWorldIn - 1) < 0.02) return "";
+  // The scale as the paper prints it: canvas inches are 24/11 of 11x17's, so comparing those called every plan wrong.
+  const paper = currentDocument.peek()?.()?.printPaper === "ansiB" ? "half" : "arch-d";
+  if (!(native > 0) || Math.abs(native / printedScaleOn(scale.paperInPerWorldIn, paper) - 1) < 0.02) return "";
   const own = printedScaleLabel(native);
-  return `<p class="pp-note is-warn">The plan was drawn at ${ppKit.esc(own)}, so its own scale note and bar are wrong on this Page. It prints at ${ppKit.esc(scale.label)}, as the title block says.</p>`;
+  return `<p class="pp-note is-warn">The plan was drawn at ${ppKit.esc(own)}, so its own scale note and bar are wrong on this Page. It prints at ${ppKit.esc(scaleLabelOnPaper(scale.paperInPerWorldIn, paper))}, as the title block says.</p>`;
 }
 
 /** Background on picked Text boxes and Callouts, or "" when none is picked. */

@@ -1,8 +1,7 @@
 import type { Device } from "./device.ts";
 import { segmentsIntersect, type Point } from "./geom.ts";
-import { isLayerLocked } from "./layers.ts";
 import type { Group, PickItem } from "./model.ts";
-import { expandGroups, groupsOfSheet, pickablesOnSheet, uniquePicks } from "./select.ts";
+import { expandGroups, groupsOfSheet, unlockedPickables, uniquePicks } from "./select.ts";
 import { geomSegments, type Box, type Shape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 
@@ -50,7 +49,7 @@ function shapeSegs(shape: Shape): Seg[] {
 
 function outlines(input: Input): { item: PickItem; segs: Seg[] }[] {
   const shapes = new Map(input.sheet.shapes.map((s) => [s.id, s]));
-  return pickablesOnSheet(input).map((entry) => {
+  return unlockedPickables(input).map((entry) => {
     const shape = entry.item.kind === "shape" ? shapes.get(entry.item.id) : undefined;
     const own = shape ? shapeSegs(shape) : entry.points && entry.points.length > 1 ? entry.points.slice(1).map((p, i): Seg => [entry.points![i]!, p]) : [];
     return { item: entry.item, segs: own.length > 0 ? own : boxSegs(entry.box) };
@@ -98,8 +97,8 @@ export function pickByPolygon(input: Input & { mode: "window" | "crossing" }): P
 
 /** ALL: what is shown, less what sits on a locked Layer. */
 export function pickAll(input: Omit<Input, "points">): PickItem[] {
-  const hits = pickablesOnSheet(input)
-    .filter((e) => (e.item.kind === "shape" || e.item.kind === "device" || e.item.kind === "pathway") && !isLayerLocked(input.sheet.layerStates, e.layerId))
+  const hits = unlockedPickables(input)
+    .filter((e) => e.item.kind === "shape" || e.item.kind === "device" || e.item.kind === "pathway")
     .map((e) => e.item);
   return finish({ ...input, points: [] }, hits);
 }

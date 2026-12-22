@@ -106,6 +106,10 @@ export function bindDeviceDrag(input: {
   sheetId: string;
   zoom: () => number;
   enabled: () => boolean;
+  /** A Device on a locked Layer: a press picks it, and a drag of it or its tag moves nothing. */
+  locked?: (deviceId: string) => boolean;
+  /** The Tags Layer is locked: a press on a tag takes its Device. */
+  tagsLocked?: () => boolean;
   onMoveDevices?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => void;
   /**
    * A press on a Device's tag drags the tag alone, as Visio's text handle and
@@ -116,9 +120,10 @@ export function bindDeviceDrag(input: {
   onTagDrop?: TagDropPreview;
   /** Hold the dragged marks inside the Viewport's frame: the delta that keeps them in. */
   hold?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => { dxIn: number; dyIn: number };
-  /** Each frame of a Device drag, and (0, 0) when it ends: the routes follow live. */
-  onDragFrame?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => void;
+  /** Each frame of a Device drag, and (0, 0) when it ends: the routes and views follow live. `copy`: the originals stay home. */
+  onDragFrame?: (deviceIds: readonly string[], dxIn: number, dyIn: number, copy: boolean) => void;
 }): () => void {
+  const free = (id: string): boolean => !input.locked?.(id);
   let press: { pointerId: number; x: number; y: number; ids: string[]; live: boolean; tag?: HTMLElement } | null = null;
 
   /**
@@ -270,7 +275,7 @@ export function bindDeviceDrag(input: {
       return;
     }
     const moving = Boolean(dxIn || dyIn);
-    input.onDragFrame?.(press?.ids ?? [], dxIn, dyIn);
+    input.onDragFrame?.(press?.ids ?? [], dxIn, dyIn, Boolean(copying?.keys.copy()));
     const transform = moving ? `translate(${dxIn * PX_PER_IN}px, ${dyIn * PX_PER_IN}px)` : "";
     if (moving) {
       const wrap = lift(press?.ids ?? []);
@@ -504,14 +509,17 @@ export function bindDeviceDrag(input: {
       if (!armed && !selected) {
         return;
       }
-      const ids = armed ? [...touchMoveIds] : picked;
+      const ids = (armed ? [...touchMoveIds] : picked).filter(free);
+      if (!free(id)) return;
       pressPlan = null;
       press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, ids, live: false };
       activePointerId = event.pointerId;
       attach();
       return;
     }
-    const tag = padTag && input.onMoveTag ? padTag : hit && input.onMoveTag && target ? target.closest<HTMLElement>(".device-label") : null;
+    // A locked Device slid along with the pointer, then jumped back with an error; its tag moved for good.
+    if (!free(id) && !picked.some(free)) return;
+    const tag = !free(id) || input.tagsLocked?.() ? null : padTag && input.onMoveTag ? padTag : hit && input.onMoveTag && target ? target.closest<HTMLElement>(".device-label") : null;
     if (tag) {
       pressPlan = null;
       press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, ids: [id], live: false, tag };
@@ -523,7 +531,8 @@ export function bindDeviceDrag(input: {
     // In a stack, the picked Device under the press is the one that moves,
     // even when another is drawn on top of it (feel audit 10).
     const held = picked.includes(id) || devicesAt(event.clientX, event.clientY).some((itemId) => picked.includes(itemId));
-    const ids = armed ? [...touchMoveIds] : held ? picked : [id];
+    const ids = (armed ? [...touchMoveIds] : held ? picked : [id]).filter(free);
+    if (ids.length === 0) return;
     pressPlan = null;
     press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, ids, live: false };
     activePointerId = event.pointerId;
@@ -559,6 +568,8 @@ function paintTag(label: HTMLElement, dxIn: number, dyIn: number, leader?: TagLe
   label.style.translate = moving ? `${dxIn * PX_PER_IN}px ${dyIn * PX_PER_IN}px` : "";
   const mark = label.closest<HTMLElement>(".device-mark");
   mark?.toggleAttribute("data-tag-dragging", moving);
+  // The class drag-cursor.ts watches: grabbing over anything while a tag moves, as with its Block.
+  if (mark && mark.classList.contains("is-tag-dragging") !== moving) mark.classList.toggle("is-tag-dragging", moving);
   if (mark) drawLiveLeader(mark, moving ? leader : undefined);
 }
 

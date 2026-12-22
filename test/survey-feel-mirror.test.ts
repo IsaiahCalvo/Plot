@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { verifyMirror } from "../scripts/sync-survey-feel.mjs";
 import { createZoomGlide, retargetZoomGlide, rubberZoom, stepZoomGlide, unrubberZoom } from "../src/sheet/zoom-glide.ts";
 import { accountName, avatarFill } from "../src/shell/home.ts";
+import { focusSourceFromKey, installFocusRingSource, LATE_FOCUS_MS } from "../src/vendor/survey-feel/focusRingSource.js";
 import { createPanGlide, createPanVelocityTracker, glideDistance, releaseIdleScale } from "../src/sheet/pan-momentum.ts";
 
 describe("Survey's zoom feel mirror (KAL-966)", () => {
@@ -147,5 +148,38 @@ describe("Survey's suite colour and motion file (KAL-966)", () => {
     expect(used.filter((name) => !values.has(name))).toEqual([]);
     expect(css).toContain("--accent: var(--kv-dark-plot-accent);");
     expect(css).toContain("--accent: var(--kv-light-plot-accent);");
+  });
+});
+
+describe("Survey's focus ring rule in Plot (KAL-966)", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("turns rings on when Enter opens a box that takes focus, not when a shortcut is pressed", () => {
+    vi.useFakeTimers();
+    const attributes = new Map<string, string>();
+    const doc = Object.assign(new EventTarget(), {
+      activeElement: "opener" as unknown,
+      visibilityState: "visible",
+      documentElement: {
+        getAttribute: (name: string) => attributes.get(name) ?? null,
+        setAttribute: (name: string, value: string) => void attributes.set(name, value),
+      },
+    });
+    const win = Object.assign(new EventTarget(), { document: doc, setTimeout: (run: () => void, ms: number) => setTimeout(run, ms) });
+    const ring = () => attributes.get("data-focus-ring") ?? null;
+    const send = (type: string, key?: string) => win.dispatchEvent(Object.assign(new Event(type), { key, metaKey: false, ctrlKey: false, altKey: false }));
+
+    installFocusRingSource(win as unknown as Window);
+    expect(ring()).toBeNull();
+    send("pointerdown");
+    send("keydown", "v");
+    vi.advanceTimersByTime(LATE_FOCUS_MS);
+    expect(ring()).toBe("pointer");
+
+    send("keydown", "Enter");
+    doc.activeElement = "box";
+    send("focusin");
+    expect(ring()).toBe("keyboard");
+    expect(focusSourceFromKey({ key: "Escape", metaKey: false, ctrlKey: false, altKey: false })).toBeNull();
   });
 });

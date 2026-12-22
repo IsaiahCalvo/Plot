@@ -45,6 +45,21 @@ const MAX_PIXELS = 8_000_000;
 const cache = new Map<string, Promise<HTMLCanvasElement | null>>();
 /** The canvas last put on screen for each render: a full paint drops it, and the next paint moves it back instead of copying it again. */
 const shownCanvas = new Map<string, HTMLCanvasElement>();
+/** What each view last showed, and the part of the plan it was: the stand-in while a pan, a resize or a new scale draws. */
+const lastPicture = new Map<string, { readonly canvas: HTMLCanvasElement; readonly plan: string; readonly crop: { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number } }>();
+
+/** The plan itself, whatever part of it a view shows. */
+function planOf(underlay: Underlay): string {
+  const { source, placement: p } = underlay;
+  return [source.page, source.bytesBase64.length, source.bytesBase64.slice(-64), p.xIn, p.yIn, p.widthIn, p.heightIn, planLayersKey(underlay)].join("|");
+}
+
+/** The picture already drawn, laid where its part of the plan sits in the view now. A heavy plan takes a second to draw, and the view stood blank for it. */
+export function standInBox(was: { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number }, vp: PlotViewport): { left: number; top: number; width: number; height: number } {
+  const now = viewportCrop(vp);
+  const px = vp.k * PX_PER_IN;
+  return { left: (was.xIn - now.xIn) * px, top: (was.yIn - now.yIn) * px, width: was.widthIn * px, height: was.heightIn * px };
+}
 
 function viewUnderlay(sheet: Sheet, vp: PlotViewport): { underlay: Underlay | null; marks: boolean } {
   return viewShownUnderlay(sheet, vp.hiddenLayerIds);
@@ -191,6 +206,14 @@ export async function paintEnlargedPlans(root: ParentNode, sheet: Sheet, extra: 
     // A new view stays hidden until its plan is drawn, so it comes in whole: it
     // used to show an empty frame for a few frames first (full job walk,
     // 2026-10-21). A view already showing keeps its picture until the new one is ready.
+    const lastKey = `${sheet.id}|${id}`;
+    const last = lastPicture.get(lastKey);
+    if (!cache.has(key) && last && last.plan === planOf(shown) && (!last.canvas.isConnected || last.canvas.parentElement === crop)) {
+      const at = standInBox(last.crop, plan);
+      last.canvas.style.cssText = `left:${at.left}px;top:${at.top}px;width:${at.width}px;height:${at.height}px;opacity:${display.opacity}`;
+      last.canvas.dataset.tone = display.tone;
+      crop.replaceChildren(last.canvas);
+    }
     const fresh = !cache.has(key) && crop.childElementCount === 0;
     if (fresh) frame.dataset.painting = "";
     if (!cache.has(key)) cache.set(key, renderCrop(shown, plan).catch(() => null));
@@ -215,6 +238,8 @@ export async function paintEnlargedPlans(root: ParentNode, sheet: Sheet, extra: 
     delete canvas.dataset.seed;
     canvas.dataset.tone = display.tone;
     const size = boxOf(plan);
+    lastPicture.set(lastKey, { canvas, plan: planOf(shown), crop: size.crop });
+    if (lastPicture.size > 24) lastPicture.delete(lastPicture.keys().next().value!);
     canvas.style.cssText = `left:0;top:0;width:${size.widthIn * PX_PER_IN}px;height:${size.heightIn * PX_PER_IN}px;opacity:${display.opacity}`;
     // The customer's marks over the plan, on their own clear canvas, when the Customer marks Layer is on.
     const marksKey = `${key}|customer`;

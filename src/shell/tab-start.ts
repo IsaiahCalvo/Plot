@@ -50,6 +50,13 @@ export function chromeStops(root: ParentNode = document): HTMLElement[] {
   return [...frame.querySelectorAll<HTMLElement>(TABBABLE)].filter(shown);
 }
 
+/** The running command's first field once it has a point, else the first control in its bar. */
+function commandStop(): HTMLElement | null {
+  const stack = document.querySelector<HTMLElement>("[data-command-stack]");
+  if (!stack) return null;
+  return [...stack.querySelectorAll<HTMLElement>("[data-command-fields] input")].find(shown) ?? [...stack.querySelectorAll<HTMLElement>(TABBABLE)].find(shown) ?? null;
+}
+
 function onKey(event: KeyboardEvent): void {
   if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey) return;
   // A drawing tool with several snaps in reach: Tab steps through them (tracking-ui.ts), as in AutoCAD.
@@ -57,6 +64,15 @@ function onKey(event: KeyboardEvent): void {
   if (!event.shiftKey && tool !== "select" && tool !== "hand" && (window as unknown as Record<string, boolean>).__plotSnapTab) return;
   const target = event.target;
   const desk = document.querySelector<HTMLElement>('[data-desk="sheet"]:not(.sp-desk)');
+  // A command is running: Tab goes to its own fields (Distance, Angle), as in AutoCAD, not to the Keynotes on the
+  // paper, where the next number typed renumbered a note and Esc no longer reached the draw.
+  const field = tool !== "select" && !event.shiftKey && desk && (target === document.body || target === desk) ? commandStop() : null;
+  if (field) {
+    event.preventDefault();
+    field.focus();
+    if (field instanceof HTMLInputElement) field.select();
+    return;
+  }
   if (!desk || (target !== document.body && (target !== desk || desk.dataset[AUTO] === undefined))) return;
   const stops = chromeStops();
   const first = stops.find((node) => node.matches('[data-sheet-tab][aria-selected="true"], [data-tab-picker], .phone-chip'))

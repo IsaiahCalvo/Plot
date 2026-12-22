@@ -89,6 +89,10 @@ describe("Rotate plan 90°", () => {
   it("says why it can't: no plan, or a locked plan Layer", () => {
     const doc = demo();
     const sheet = b1(doc);
+    // The desk turns a picture plan too (issue 782); the command line turns one with --by.
+    const picture = { ...sheet, viewport: { ...sheet.viewport, underlay: { ...sheet.viewport.underlay!, source: { ...sheet.viewport.underlay!.source, kind: "image" } } } } as never;
+    expect(planTurnRefusal(picture, true)).toBeNull();
+    expect(planTurnRefusal(picture)).toMatch(/PDF floor plan/);
     expect(planTurnRefusal({ ...sheet, viewport: { ...sheet.viewport, underlay: null } } as never)).toMatch(/no floor plan/);
     expect(planTurnRefusal({ ...sheet, layerStates: [...sheet.layerStates.filter((s) => s.layerId !== sheet.viewport.underlay!.layerId), { layerId: sheet.viewport.underlay!.layerId, hidden: false, locked: true }] } as never)).toMatch(/locked/);
   });

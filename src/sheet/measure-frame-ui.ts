@@ -45,7 +45,7 @@ function frameZoom(paper: HTMLElement, sheet: Sheet): number {
   return annotate.frame.kind === "view" ? z * annotate.frame.k : z;
 }
 
-function resolve(l: LiveAnnotate, paper: HTMLElement, event: MouseEvent): { point: Point; snap: SnapHit | null; zoom: number } {
+function resolve(l: LiveAnnotate, paper: HTMLElement, event: MouseEvent): { point: Point; raw: Point; snap: SnapHit | null; zoom: number } {
   const raw = frameInches(l.sheet, annotate.frame, paperInchesFromClient(paper, l.sheet, event.clientX, event.clientY));
   const zoom = frameZoom(paper, l.sheet);
   const from = annotateAnchor();
@@ -53,7 +53,7 @@ function resolve(l: LiveAnnotate, paper: HTMLElement, event: MouseEvent): { poin
   const snap = snaps ? snapPoint({ cursor: raw, sheet: l.sheet, devices: l.devices, from, zoom }) : null;
   let point = snap?.point ?? raw;
   if (!snap && from && event.shiftKey) point = constrainSegmentTo15(from, point, true);
-  return { point, snap, zoom };
+  return { point, raw, snap, zoom };
 }
 
 /** The live Measure on this paper, unless `busy` says a pan or Calibrate has the pointer. */
@@ -92,7 +92,7 @@ export function bindMeasureFrames(root: HTMLElement, busy: () => boolean): void 
       annotate.snap = hit.snap;
       if (annotateModes.measure === "angle") {
         const looking = !annotate.done && annotate.points.length === 0;
-        annotate.hoverLine = looking ? angleLineAt(l.sheet, hit.point, { snap: annotate.line ? null : hit.snap, apertureIn: apertureInches(hit.zoom) }) : null;
+        annotate.hoverLine = looking ? angleLineAt(l.sheet, annotate.line ? hit.raw : hit.point, { snap: annotate.line ? null : hit.snap, apertureIn: apertureInches(hit.zoom), raw: hit.raw }) : null;
       }
       repaintAnnotate();
     },
@@ -115,7 +115,7 @@ export function bindMeasureFrames(root: HTMLElement, busy: () => boolean): void 
       event.preventDefault();
       const hit = resolve(l, paper, event);
       annotate.cursor = hit.point;
-      measureClick(l.sheet, hit.point, 8 / PX_PER_IN / hit.zoom, { snap: hit.snap, apertureIn: apertureInches(hit.zoom) });
+      measureClick(l.sheet, hit.point, 8 / PX_PER_IN / hit.zoom, { snap: hit.snap, apertureIn: apertureInches(hit.zoom), raw: hit.raw });
       repaintAnnotate();
     },
     opts,

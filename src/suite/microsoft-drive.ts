@@ -39,6 +39,22 @@ export class DriveError extends Error {
   }
 }
 
+const offline = "Could not reach Microsoft. Check your connection.";
+const isOffline = (error: unknown) => error instanceof TypeError || (error instanceof DOMException && error.name !== "AbortError");
+
+/** Microsoft's refusal in words that say what to do. Its own text ("itemNotFound", "The resource could not be found.") never shows. */
+function refusal(status: number, code = ""): string {
+  if (status === 507 || /insufficientStorage|quotaLimitReached/i.test(code)) return "There is no room left in OneDrive for this file.";
+  if (status === 401) return "The Microsoft sign-in has ended. Connect Microsoft again.";
+  if (status === 403) return "Your Microsoft account does not have access to that file or folder.";
+  if (status === 404 || status === 410) return "That file or folder was moved or deleted.";
+  if (status === 409) return "A file with that name already exists.";
+  if (status === 412) return "Someone changed that file in OneDrive. Open it again.";
+  if (status === 423) return "That file is open or checked out in OneDrive. Close it and try again.";
+  if (status === 429 || status === 503) return "Microsoft is busy. Try again in a moment.";
+  return "Microsoft could not finish. Try again in a moment.";
+}
+
 function clientId(): string {
   return import.meta.env.VITE_MS_CLIENT_ID?.trim() || sharedClientId;
 }
@@ -158,8 +174,11 @@ async function exchange(fields: Record<string, string>): Promise<Token> {
     credentials: "omit",
     redirect: "error",
     body: new URLSearchParams({ client_id: clientId(), scope, ...fields }),
-  });
-  if (!response.ok) throw new DriveError(response.status, "Microsoft sign-in expired or failed. Connect Microsoft again. If Entra rejects this site, check its registered redirect URL.");
+  }).catch((error: unknown) => { throw isOffline(error) ? new Error(offline) : error; });
+  if (!response.ok) {
+    throw new DriveError(response.status, response.status === 429 || response.status >= 500 ? refusal(response.status)
+      : fields.grant_type === "refresh_token" ? refusal(401) : "Microsoft sign-in did not finish. Connect Microsoft again.");
+  }
   const token = await response.json() as Token;
   if (!token.access_token || !Number.isFinite(token.expires_in)) throw new Error("Microsoft did not return a valid session.");
   return { ...token, expiresAt: Date.now() + token.expires_in * 1000 };
@@ -269,8 +288,8 @@ async function accessToken(rejected?: string): Promise<string> {
 
 async function checked(response: Response): Promise<Response> {
   if (response.ok) return response;
-  const detail: { error?: { message?: string } } = await response.json().catch(() => ({}));
-  throw new DriveError(response.status, detail.error?.message ?? `Microsoft could not finish the request (${response.status}).`);
+  const detail: { error?: { code?: string } } = await response.json().catch(() => ({}));
+  throw new DriveError(response.status, refusal(response.status, detail.error?.code));
 }
 
 export function microsoftFileUrl(value: string | undefined, openInBrowser = false): URL {
@@ -292,7 +311,8 @@ export class MicrosoftDrive {
   private readonly request: typeof fetch;
   constructor(authorize: typeof accessToken = accessToken, request: typeof fetch = globalThis.fetch.bind(globalThis)) {
     this.authorize = authorize;
-    this.request = request;
+    // A dropped connection reads "Failed to fetch"; say what it is.
+    this.request = (input, init) => request(input, init).catch((error: unknown) => { throw isOffline(error) ? new Error(offline) : error; });
   }
 
   private async graph(path: string, init?: RequestInit): Promise<Response> {
@@ -373,7 +393,7 @@ export class MicrosoftDrive {
   async downloadItem(item: DriveItem): Promise<Blob> {
     const url = microsoftFileUrl(item["@microsoft.graph.downloadUrl"]);
     const response = await checked(await this.request(url, { credentials: "omit", redirect: "error", referrerPolicy: "no-referrer" }));
-    return response.blob();
+    return response.blob().catch(() => { throw new Error(offline); });
   }
 
   async uploadDriveFile(driveId: string, parentId: string | undefined, filename: string, bytes: Blob, contentType: string,

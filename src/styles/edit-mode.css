@@ -189,8 +189,14 @@
 }
 
 /* A toast drops below the strip, not onto it: tab card 30, strip 30. */
-.region-canvas-top:has(.mode-strip) .toast-stack {
+.region-canvas-top:has(.mode-strip) :is(.toast-stack, .opacity-pill) {
   top: calc(var(--sp-2) + 60px + var(--sp-15));
+}
+
+/* On a phone the tabs are one chip at the left, so the pill keeps that row's free end. */
+.is-phone .region-canvas-top .opacity-pill,
+.is-phone .region-canvas-top:has(.mode-strip) .opacity-pill {
+  top: 12px;
 }
 
 .is-phone .region-canvas-top:has(.mode-strip) .toast-stack {

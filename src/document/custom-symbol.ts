@@ -110,6 +110,9 @@ function pathFrom(start: { xIn: number; yIn: number }, segments: readonly PathSe
   return [`M ${point(start)}`, ...segments.map((s) => s.kind === "C" ? `C ${point(s.c1)} ${point(s.c2)} ${point(s.to)}` : `L ${point(s.to)}`), ...(closed ? ["Z"] : [])].join(" ");
 }
 
+/** A line with no weight of its own, as CAD blocks draw: AutoCAD's default 0.25 mm on a 3/8 inch symbol. It was the thinnest line there is, near invisible on a tile. */
+const DEFAULT_WEIGHT = 0.6;
+
 export function fitSymbol(parts: readonly SymbolPrimitive[]): CustomArt {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   const take = (x: number, y: number): void => {
@@ -135,7 +138,7 @@ export function fitSymbol(parts: readonly SymbolPrimitive[]): CustomArt {
   const y = (v: number): number => 12 + (v - (minY + maxY) / 2) * scale;
   return vectorArt(parts.map((p, i) => p.kind === "text"
     ? { ...p, x: x(p.x), y: y(p.y), size: p.size * scale }
-    : { ...p, weight: Math.min(2, Math.max(0.15, p.weight * scale)), d: paths[i]!.map((cmd) => cmd.c === "Z" ? "Z" : `${cmd.c} ${cmd.p.map((v, j) => j % 2 ? y(v) : x(v)).join(" ")}`).join(" ") }));
+    : { ...p, weight: p.weight ? Math.min(2, Math.max(0.15, p.weight * scale)) : DEFAULT_WEIGHT, d: paths[i]!.map((cmd) => cmd.c === "Z" ? "Z" : `${cmd.c} ${cmd.p.map((v, j) => j % 2 ? y(v) : x(v)).join(" ")}`).join(" ") }));
 }
 
 export function artFromShapes(shapes: readonly Shape[]): CustomArt {
