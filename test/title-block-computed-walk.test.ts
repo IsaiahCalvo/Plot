@@ -142,6 +142,26 @@ describe("a double-click on a title block cell that cannot be typed", () => {
     }, 120_000);
   }
 
+  it("says it even when the Sheet is drawn again while the panel opens", async () => {
+    const { page, errors } = await open();
+    // The moment the Pages list is up, every cell is swapped for a new one, as a full paint of the desk does.
+    await page.evaluate((selector) => {
+      const look = (): void => {
+        const old = document.querySelector(selector);
+        if (old?.closest(".is-editing") && document.querySelector("[data-sheets-list]")) old.replaceWith(old.cloneNode(true));
+        else requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    }, cell("sheetInSet"));
+    await page.locator(cell("sheetInSet")).first().dblclick({ force: true });
+    await expect.poll(async () => {
+      const one = await tip(page, cell("sheetInSet"));
+      return Boolean(one && /^Plot counts the Pages in the set/.test(one.words) && one.gap < 8);
+    }, SETTLE).toBe(true);
+    expect(errors).toEqual([]);
+    await page.context().close();
+  }, 120_000);
+
   it("already in the mode, a double-click on a computed cell does the same", async () => {
     const { page, errors } = await open();
     await page.locator(cell("drawingTitle")).first().dblclick({ force: true });
