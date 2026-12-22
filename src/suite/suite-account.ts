@@ -69,6 +69,16 @@ export async function suiteSession() {
   return error ? null : data.session;
 }
 
+/** The project's documents that are in Survey's Archive. The asset list still names them (Survey #2222). */
+export async function archivedSurveyDocuments(projectId: string): Promise<Set<string>> {
+  try {
+    const { data } = await suite().from("documents").select("id").eq("project_id", projectId).not("user_archived_at", "is", null);
+    return new Set((data ?? []).map((row) => String(row.id)));
+  } catch {
+    return new Set();
+  }
+}
+
 /** Read the original PDF with the caller's document and Storage permissions. */
 export async function downloadSurveyPdf(projectId: string, documentId: string): Promise<Blob> {
   const db = suite();

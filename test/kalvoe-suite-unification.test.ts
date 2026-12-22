@@ -15,9 +15,13 @@ const mocks = vi.hoisted(() => ({
   linkIdentity: vi.fn(),
   unlinkIdentity: vi.fn(),
   rpc: vi.fn(),
+  archivedRows: [] as { id: string }[],
 }));
 vi.mock("@supabase/supabase-js", () => ({
-  createClient: () => ({ auth: mocks, rpc: mocks.rpc }),
+  createClient: () => ({
+    auth: mocks, rpc: mocks.rpc,
+    from: () => ({ select: () => ({ eq: () => ({ not: async () => ({ data: mocks.archivedRows }) }) }) }),
+  }),
 }));
 
 const projectId = "5d06fd02-7c4d-4599-bf87-b43ee49f71bc";
@@ -205,6 +209,14 @@ describe("suite packages", () => {
     expect(await listProjectCrossAppAssets(projectId)).toEqual(surveyDocuments.map((doc, index) => ({
       ...doc, app: "survey", transferId: surveyImports[index]!.id,
     })));
+  });
+
+  it("leaves out a Survey document that is in Survey's Archive (Survey #2222)", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: { documents: surveyDocuments } });
+    mocks.archivedRows = [{ id: surveyDocuments[1]!.id }];
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({ transfers: [] })));
+    expect((await listProjectCrossAppAssets(projectId)).map((doc) => doc.name)).toEqual(["First floor"]);
+    mocks.archivedRows = [];
   });
 
   it.each([
