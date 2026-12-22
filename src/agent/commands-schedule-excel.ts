@@ -32,10 +32,8 @@ const fold = (value: string) => value.trim().toLowerCase();
 const shown = (value: string) => value || "(blank)";
 
 function tableOf(args: Args): TableId {
-  const name = findScheduleRef(arg(args, 1, "the schedule, like cable"));
-  const id = tableIdOf(name);
-  if (!id) throw new ArgsError("The printed Camera Schedule reads its cells from the cameras. Use camera-grid to change them.");
-  return id;
+  // camera is the printed Camera Schedule: its cells and its Excel are the camera grid's (issue 910).
+  return tableIdOf(findScheduleRef(arg(args, 1, "the schedule, like cable"))) ?? "camera";
 }
 
 /** The document as Excel sees it: each blank Location its room (a Zone on the plan, or the room the PDF plan names), as the printed schedule shows it. */

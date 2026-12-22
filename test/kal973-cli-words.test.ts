@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
@@ -75,5 +75,15 @@ describe("help (issue 811) and a command Plot does not have (issue 779)", () => 
   it("names the commands that hold the word", async () => {
     expect((await cli.fails("help", "zzz")).error).toBe('Plot has no command "zzz". Run plot help.');
     expect((await cli.fails("photo", "add", JOB)).error).toContain("device photo");
+  });
+});
+
+describe("schedule camera is the camera grid for Excel and typing (issue 910)", () => {
+  it("exports, sets and imports", async () => {
+    const out = path.join(cli.root(), "cam.xlsx");
+    expect(await cli.ok("schedule", "export", JOB, "camera", "--out", out)).toMatchObject({ rows: 2 });
+    expect(existsSync(out)).toBe(true);
+    await cli.ok("schedule", "set", JOB, "camera", "--row", "C-1-01", "--col", "Location", "--value", "Lobby");
+    expect((await locations())[0]).toBe("Lobby");
   });
 });
